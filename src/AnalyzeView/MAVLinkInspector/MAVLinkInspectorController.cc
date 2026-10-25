@@ -264,7 +264,7 @@ void MAVLinkInspectorController::setMessageInterval(int32_t rate) const
     }
 
     // TODO: Make QGCMAVLinkMessage a part of comm and use signals/slots for msg rate changes
-    vehicle->setMessageRate(compId, msg->id(), rate);
+    vehicle->setMessageRate(compId, msg->id(), rate, true /* retryRefused */);
 }
 
 quint32 MAVLinkInspectorController::_selectedSystemID() const

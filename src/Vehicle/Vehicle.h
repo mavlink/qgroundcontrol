@@ -1174,7 +1174,7 @@ public:
 
 public:
     int32_t getMessageRate(uint8_t compId, uint16_t msgId);
-    void setMessageRate(uint8_t compId, uint16_t msgId, int32_t rate);
+    void setMessageRate(uint8_t compId, uint16_t msgId, int32_t rate, bool retryRefused = false);
 
 signals:
     // Re-emitted from MessageIntervalManager so existing consumers keep working.

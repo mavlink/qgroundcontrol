@@ -2443,11 +2443,24 @@ void MockLink::_handleCommandLong(const mavlink_message_t &msg)
         return;
     case MAV_CMD_SET_MESSAGE_INTERVAL:
     {
-        bool accepted = false;
+        const uint16_t messageId = static_cast<uint16_t>(request.param1);
+        QMutexLocker locker(&_setMessageIntervalMutex);
+        if (_setMessageIntervalNoAckIds.contains(messageId)) {
+            return;
+        }
 
-        _handleCommandLongSetMessageInterval(request, accepted);
-        if (accepted) {
-            commandResult = MAV_RESULT_ACCEPTED;
+        if (_setMessageIntervalResults.contains(messageId)) {
+            commandResult = _setMessageIntervalResults.value(messageId);
+        } else {
+            bool accepted = false;
+
+            _handleCommandLongSetMessageInterval(request, accepted);
+            if (accepted) {
+                commandResult = MAV_RESULT_ACCEPTED;
+            }
+        }
+        if (commandResult == MAV_RESULT_ACCEPTED) {
+            _acceptedMessageIntervalsUs.insert(messageId, static_cast<int32_t>(request.param2));
         }
         break;
     }
@@ -3416,6 +3429,26 @@ void MockLink::_handleRequestMessageAvailableModes(const mavlink_command_long_t 
     }
 }
 
+void MockLink::_handleRequestMessageMessageInterval(const mavlink_command_long_t& request, bool& accepted)
+{
+    const uint16_t messageId = static_cast<uint16_t>(request.param2);
+    int32_t intervalUs = 0;
+    {
+        QMutexLocker locker(&_setMessageIntervalMutex);
+        if (!_reportMessageIntervals || !_acceptedMessageIntervalsUs.contains(messageId)) {
+            return;
+        }
+        intervalUs = _acceptedMessageIntervalsUs.value(messageId);
+    }
+
+    accepted = true;
+
+    mavlink_message_t responseMsg{};
+    (void) mavlink_msg_message_interval_pack_chan(_vehicleSystemId, _vehicleComponentId, _outgoingMavlinkChannel,
+                                                  &responseMsg, messageId, intervalUs);
+    respondWithMavlinkMessage(responseMsg);
+}
+
 void MockLink::_handleRequestMessage(const mavlink_command_long_t &request, bool &accepted, bool &noAck)
 {
     accepted = false;
@@ -3447,6 +3480,9 @@ void MockLink::_handleRequestMessage(const mavlink_command_long_t &request, bool
         break;
     case MAVLINK_MSG_ID_AVAILABLE_MODES:
         _handleRequestMessageAvailableModes(request, accepted);
+        break;
+    case MAVLINK_MSG_ID_MESSAGE_INTERVAL:
+        _handleRequestMessageMessageInterval(request, accepted);
         break;
     }
 }

@@ -25,6 +25,8 @@ struct SetRateData {
     QPointer<MessageIntervalManager> manager;
     uint8_t                          compId;
     uint16_t                         msgId;
+    int32_t rate;
+    bool unambiguous;  ///< No other SET_MESSAGE_INTERVAL to compId was pending when this was sent
 };
 
 } // namespace
@@ -59,17 +61,49 @@ void MessageIntervalManager::_requestMessageIntervalResultHandler(void* resultHa
         return;
     }
 
+    MessageIntervalManager* const manager = ctx->manager;
+
     if ((result != MAV_RESULT_ACCEPTED) || (failureCode != RequestMessageNoFailure)) {
-        (void) ctx->manager->_unsupportedMessageIds.insert(ctx->compId, ctx->msgId);
+        (void) manager->_unsupportedMessageIds.insert(ctx->compId, ctx->msgId);
     }
+
+    QQueue<uint16_t>& queue = manager->_intervalRequestQueues[ctx->compId];
+    if (!queue.isEmpty()) {
+        (void) queue.dequeue();
+    }
+    manager->_sendQueuedMessageIntervalRequest(ctx->compId);
 }
 
-void MessageIntervalManager::_requestMessageInterval(uint8_t compId, uint16_t msgId)
+void MessageIntervalManager::_requestMessageInterval(uint8_t compId, uint16_t msgId, bool rateChanged)
 {
-    if (_unsupportedMessageIds.contains(compId, msgId)) {
+    // RequestMessageCoordinator fails a MESSAGE_INTERVAL request while another to the same component
+    // is outstanding, whichever message it is for, so send them one at a time
+    QQueue<uint16_t>& queue = _intervalRequestQueues[compId];
+
+    // The head is in flight, and its reply can be the rate from before a change, so after a change only
+    // a query which hasn't been sent yet makes this one redundant
+    const qsizetype firstRedundant = rateChanged ? 1 : 0;
+    if (_unsupportedMessageIds.contains(compId, msgId) || (queue.indexOf(msgId, firstRedundant) != -1)) {
         return;
     }
 
+    queue.enqueue(msgId);
+    if (queue.count() == 1) {
+        _sendQueuedMessageIntervalRequest(compId);
+    }
+}
+
+void MessageIntervalManager::_sendQueuedMessageIntervalRequest(uint8_t compId)
+{
+    QQueue<uint16_t>& queue = _intervalRequestQueues[compId];
+    while (!queue.isEmpty() && _unsupportedMessageIds.contains(compId, queue.head())) {
+        (void) queue.dequeue();
+    }
+    if (queue.isEmpty()) {
+        return;
+    }
+
+    const uint16_t msgId = queue.head();
     auto* ctx = new RequestIntervalData{this, compId, msgId};
     _reqMsgCoord->requestMessage(
         &MessageIntervalManager::_requestMessageIntervalResultHandler,
@@ -87,7 +121,7 @@ int32_t MessageIntervalManager::getMessageRate(uint8_t compId, uint16_t msgId)
     if (_mavlinkMsgIntervals.contains(compMsgId)) {
         rate = _mavlinkMsgIntervals.value(compMsgId);
     } else {
-        _requestMessageInterval(compId, msgId);
+        _requestMessageInterval(compId, msgId, false /* rateChanged */);
     }
     return rate;
 }
@@ -98,15 +132,83 @@ void MessageIntervalManager::_setMessageRateCommandResultHandler(void* resultHan
     if (!ctx || !ctx->manager) {
         return;
     }
+    MessageIntervalManager* const manager = ctx->manager;
 
-    if ((ack.result == MAV_RESULT_ACCEPTED) && (failureCode == MavCmdResultCommandResultOnly)) {
-        ctx->manager->_requestMessageInterval(ctx->compId, ctx->msgId);
+    if (failureCode == MavCmdResultCommandResultOnly) {
+        switch (ack.result) {
+            case MAV_RESULT_ACCEPTED:
+                (void) manager->_refusedSetRates.remove({ctx->compId, ctx->msgId}, ctx->rate);
+                manager->_requestMessageInterval(ctx->compId, ctx->msgId, true /* rateChanged */);
+                break;
+            case MAV_RESULT_DENIED:  // ArduPilot: no such message
+            case MAV_RESULT_UNSUPPORTED:
+                // COMMAND_ACK doesn't say which message it is for, and acks are matched to the oldest
+                // pending command, so if this command's ack was lost a later one's could be matched to
+                // it. So only remember the refusal if no other SET_MESSAGE_INTERVAL to the component
+                // was pending, either when this was sent or now.
+                if (ctx->unambiguous && !manager->_commandQueue->isPending(ctx->compId, MAV_CMD_SET_MESSAGE_INTERVAL) &&
+                    !manager->_messageRateRefused(ctx->compId, ctx->msgId, ctx->rate)) {
+                    qCDebug(MessageIntervalManagerLog) << "compId" << ctx->compId << "refused msgId" << ctx->msgId
+                                                       << "rate" << ctx->rate << "- not requesting it again";
+                    (void) manager->_refusedSetRates.insert({ctx->compId, ctx->msgId}, ctx->rate);
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    QQueue<SetRateRequest>& queue = manager->_setRateQueues[ctx->compId];
+    if (!queue.isEmpty()) {
+        (void) queue.dequeue();
+    }
+    manager->_sendQueuedMessageRate(ctx->compId);
+}
+
+bool MessageIntervalManager::_messageRateRefused(uint8_t compId, uint16_t msgId, int32_t rate) const
+{
+    return _refusedSetRates.contains({compId, msgId}, rate);
+}
+
+void MessageIntervalManager::setMessageRate(uint8_t compId, uint16_t msgId, int32_t rate, bool retryRefused)
+{
+    QQueue<SetRateRequest>& queue = _setRateQueues[compId];
+
+    // Callers repeat their requests, and the head can wait a long time for its ack, so don't queue a
+    // request again behind an unsent one for the same message and rate
+    for (qsizetype i = queue.count() - 1; i >= 1; i--) {
+        if (queue[i].msgId == msgId) {
+            if (queue[i].rate == rate) {
+                queue[i].retryRefused = queue[i].retryRefused || retryRefused;
+                return;
+            }
+            break;
+        }
+    }
+
+    queue.enqueue({msgId, rate, retryRefused});
+    if (queue.count() == 1) {
+        _sendQueuedMessageRate(compId);
     }
 }
 
-void MessageIntervalManager::setMessageRate(uint8_t compId, uint16_t msgId, int32_t rate)
+void MessageIntervalManager::_sendQueuedMessageRate(uint8_t compId)
 {
-    auto* ctx = new SetRateData{this, compId, msgId};
+    QQueue<SetRateRequest>& queue = _setRateQueues[compId];
+    while (!queue.isEmpty() && !queue.head().retryRefused &&
+           _messageRateRefused(compId, queue.head().msgId, queue.head().rate)) {
+        qCDebug(MessageIntervalManagerLog)
+            << "skipping SET_MESSAGE_INTERVAL for msgId" << queue.head().msgId << "refused by compId" << compId;
+        (void) queue.dequeue();
+    }
+    if (queue.isEmpty()) {
+        return;
+    }
+
+    const uint16_t msgId = queue.head().msgId;
+    const int32_t rate = queue.head().rate;
+    const bool unambiguous = !_commandQueue->isPending(compId, MAV_CMD_SET_MESSAGE_INTERVAL);
+    auto* ctx = new SetRateData{this, compId, msgId, rate, unambiguous};
     const MavCmdAckHandlerInfo_t handlerInfo = {
         /* .resultHandler        = */ &MessageIntervalManager::_setMessageRateCommandResultHandler,
         /* .resultHandlerData    = */ ctx,
@@ -116,6 +218,7 @@ void MessageIntervalManager::setMessageRate(uint8_t compId, uint16_t msgId, int3
 
     const float interval = (rate > 0) ? 1000000.0 / rate : rate;
 
+    // The result handler sends the next queued request, possibly before this returns
     _commandQueue->sendCommandWithHandler(
         &handlerInfo,
         compId,
@@ -123,4 +226,3 @@ void MessageIntervalManager::setMessageRate(uint8_t compId, uint16_t msgId, int3
         static_cast<float>(msgId),
         interval);
 }
-

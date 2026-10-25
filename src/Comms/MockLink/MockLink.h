@@ -187,6 +187,33 @@ public:
         }
     }
 
+    /// Ignore MAV_CMD_SET_MESSAGE_INTERVAL requests for a specific message ID, as if the command were lost.
+    void setSetMessageIntervalNoAck(uint16_t messageId, bool noAck = true)
+    {
+        QMutexLocker locker(&_setMessageIntervalMutex);
+        if (noAck) {
+            _setMessageIntervalNoAckIds.insert(messageId);
+        } else {
+            _setMessageIntervalNoAckIds.remove(messageId);
+        }
+    }
+
+    /// Answer MAV_CMD_SET_MESSAGE_INTERVAL requests for a specific message ID with this result, rather than
+    /// accepting only the messages MockLink streams.
+    void setSetMessageIntervalResult(uint16_t messageId, MAV_RESULT result)
+    {
+        QMutexLocker locker(&_setMessageIntervalMutex);
+        _setMessageIntervalResults.insert(messageId, result);
+    }
+
+    /// Answer MAV_CMD_REQUEST_MESSAGE for MESSAGE_INTERVAL with the interval last accepted for the message.
+    /// Otherwise MockLink reports MESSAGE_INTERVAL as unsupported.
+    void setReportMessageIntervals(bool report)
+    {
+        QMutexLocker locker(&_setMessageIntervalMutex);
+        _reportMessageIntervals = report;
+    }
+
     enum ParamSetFailureMode_t {
         FailParamSetNone,               ///< Normal behavior
         FailParamSetNoAck,              ///< Do not send PARAM_VALUE ack
@@ -374,6 +401,7 @@ private:
     void _handleRequestMessageAutopilotVersion(const mavlink_command_long_t &request, bool &accepted);
     void _handleRequestMessageDebug(const mavlink_command_long_t &request, bool &accepted, bool &noAck);
     void _handleRequestMessageAvailableModes(const mavlink_command_long_t &request, bool &accepted);
+    void _handleRequestMessageMessageInterval(const mavlink_command_long_t& request, bool& accepted);
 
     void _sendHeartBeat();
     void _sendCompanionHeartBeat();
@@ -555,6 +583,11 @@ private:
     RequestMessageFailureMode_t _requestMessageFailureMode = FailRequestMessageNone;
     mutable QMutex _requestMessageNoResponseMutex;
     QSet<uint32_t> _requestMessageNoResponseIds;
+    mutable QMutex _setMessageIntervalMutex;
+    QSet<uint16_t> _setMessageIntervalNoAckIds;
+    QHash<uint16_t, MAV_RESULT> _setMessageIntervalResults;
+    QHash<uint16_t, int32_t> _acceptedMessageIntervalsUs;
+    bool _reportMessageIntervals = false;
     ParamSetFailureMode_t _paramSetFailureMode = FailParamSetNone;
     bool _paramSetFailureFirstAttemptPending = false;
     ParamRequestReadFailureMode_t _paramRequestReadFailureMode = FailParamRequestReadNone;
