@@ -33,6 +33,7 @@ private slots:
     void _queueContinuesAfterLostAck();
     void _repeatedRequestsCoalesced();
     void _componentsQueuedSeparately();
+    void _ardupilotRefusedRatesNotRequestedOnReinit();
 
 private:
     /// Calls setMessageRate() and waits for its SET_MESSAGE_INTERVAL to be acked

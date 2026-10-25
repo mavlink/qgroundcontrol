@@ -2,6 +2,7 @@
 
 #include <QtTest/QSignalSpy>
 
+#include "APMFirmwarePlugin.h"
 #include "Fixtures/RAIIFixtures.h"
 #include "MavCommandQueue.h"
 #include "MockLink.h"
@@ -350,6 +351,28 @@ void MessageIntervalManagerTest::_componentsQueuedSeparately()
     QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_USER1, MAV_CMD_SET_MESSAGE_INTERVAL),
                       TestTimeout::longMs());
     verifyExpectedLogMessage();
+}
+
+void MessageIntervalManagerTest::_ardupilotRefusedRatesNotRequestedOnReinit()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot support not registered in this build");
+    }
+
+    _disconnectMockLink();
+    _connectMockLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    Vehicle* vehicle = MultiVehicleManager::instance()->activeVehicle();
+    QVERIFY(vehicle);
+    auto* const firmwarePlugin = qobject_cast<APMFirmwarePlugin*>(vehicle->firmwarePlugin());
+    QVERIFY(firmwarePlugin);
+
+    // MockLink refuses the three rates ArduPilot is asked for on connect, as firmware without them does
+    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL),
+                      TestTimeout::longMs());
+    QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL, MAV_COMP_ID_AUTOPILOT1), 3);
+
+    firmwarePlugin->initializeStreamRates(vehicle);
+    QVERIFY(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL));
 }
 
 UT_REGISTER_TEST(MessageIntervalManagerTest, TestLabel::Integration, TestLabel::Vehicle)
