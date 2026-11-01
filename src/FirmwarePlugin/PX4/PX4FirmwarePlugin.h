@@ -80,6 +80,7 @@ public:
 
 private:
     void    _handleAutopilotVersion         (Vehicle* vehicle, mavlink_message_t* message);
+    void    _handleNavControllerOutput      (Vehicle* vehicle, mavlink_message_t* message);
 
     QString _getLatestVersionFileUrl        (Vehicle* vehicle) const override;
     QString _versionRegex                   () const override;

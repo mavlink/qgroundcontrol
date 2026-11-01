@@ -60,6 +60,7 @@ public:
     bool supportsSmartRTL() const override { return true; }
 
     void updateAvailableFlightModes(FlightModeList &modeList) override;
+    bool adjustIncomingMavlinkMessage(Vehicle *vehicle, mavlink_message_t *message) override;
 
 protected:
     uint32_t _convertToCustomFlightModeEnum(uint32_t val) const override;
