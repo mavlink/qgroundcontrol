@@ -450,6 +450,17 @@ int FirmwarePlugin::versionCompare(const Vehicle *vehicle, int major, int minor,
     return -1;
 }
 
+void FirmwarePlugin::_negateNavControllerOutputAltError(mavlink_message_t *message)
+{
+    mavlink_nav_controller_output_t navControllerOutput{};
+    mavlink_msg_nav_controller_output_decode(message, &navControllerOutput);
+    navControllerOutput.alt_error = -navControllerOutput.alt_error;
+
+    mavlink_status_t status{};
+    (void) mavlink_msg_nav_controller_output_encode_status(message->sysid, message->compid, &status, message,
+                                                           &navControllerOutput);
+}
+
 int FirmwarePlugin::versionCompare(const Vehicle *vehicle, const QString &compare) const
 {
     const QStringList versionNumbers = compare.split(".");

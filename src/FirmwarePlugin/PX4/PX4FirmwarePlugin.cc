@@ -699,9 +699,24 @@ bool PX4FirmwarePlugin::adjustIncomingMavlinkMessage(Vehicle* vehicle, mavlink_m
     case MAVLINK_MSG_ID_AUTOPILOT_VERSION:
         _handleAutopilotVersion(vehicle, message);
         break;
+    case MAVLINK_MSG_ID_NAV_CONTROLLER_OUTPUT:
+        _handleNavControllerOutput(vehicle, message);
+        break;
     }
 
     return true;
+}
+
+void PX4FirmwarePlugin::_handleNavControllerOutput(Vehicle* vehicle, mavlink_message_t* message)
+{
+    // alt_error is setpoint minus current altitude, but PX4 before 1.14 sent current minus setpoint.
+    // Other components of the vehicle are not running the firmware whose version is checked.
+    if (!vehicle || (message->compid != vehicle->defaultComponentId()) ||
+        (vehicle->firmwareMajorVersion() == Vehicle::versionNotSetValue) || (versionCompare(vehicle, 1, 14, 0) >= 0)) {
+        return;
+    }
+
+    _negateNavControllerOutputAltError(message);
 }
 
 void PX4FirmwarePlugin::_handleAutopilotVersion(Vehicle* vehicle, mavlink_message_t* message)
