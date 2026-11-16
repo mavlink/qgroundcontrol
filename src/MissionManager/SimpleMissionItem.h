@@ -189,6 +189,7 @@ private:
     CameraSection*  _cameraSection =             nullptr;
 
     bool _syncingHeadingDegreesAndParam4 = false;   ///< true: already in a sync signal, prevents signal loop
+    MAV_CMD _commandBeforeChange = static_cast<MAV_CMD>(0);  ///< Command in effect before the latest command change
 
     Fact                _supportedCommandFact;
 
