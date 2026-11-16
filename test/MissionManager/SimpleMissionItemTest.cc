@@ -197,6 +197,58 @@ void SimpleMissionItemTest::_testDefaultValues()
              SettingsManager::instance()->appSettings()->defaultMissionItemAltitude()->rawValue().toDouble());
 }
 
+void SimpleMissionItemTest::_testCommandChangeCoordinateCarryOver_data()
+{
+    QTest::addColumn<int>("fromCommand");
+    QTest::addColumn<double>("param5");
+    QTest::addColumn<double>("param6");
+    QTest::addColumn<int>("toCommand");
+    QTest::addColumn<bool>("viaCommandFact");
+    QTest::addColumn<bool>("expectHint");
+
+    const int waypoint = MAV_CMD_NAV_WAYPOINT;
+    const int setActuator = MAV_CMD_DO_SET_ACTUATOR;
+
+    // 0 is the command of a newly created item, which is given its coordinate before its command
+    QTest::addRow("newItemKeepsCoordinate") << 0 << 10.0 << 20.0 << waypoint << false << false;
+    QTest::addRow("coordinateCommandKeepsCoordinate")
+        << waypoint << 10.0 << 20.0 << static_cast<int>(MAV_CMD_NAV_LOITER_TIME) << false << false;
+    QTest::addRow("setActuatorUnsetUsesHint") << setActuator << qQNaN() << qQNaN() << waypoint << false << true;
+    QTest::addRow("setActuatorEnteredUsesHint") << setActuator << 0.5 << -0.25 << waypoint << false << true;
+    // The raw edit command selector writes the command Fact directly
+    QTest::addRow("setActuatorUnsetUsesHintViaCommandFact")
+        << setActuator << qQNaN() << qQNaN() << waypoint << true << true;
+    QTest::addRow("setActuatorEnteredUsesHintViaCommandFact")
+        << setActuator << 0.5 << -0.25 << waypoint << true << true;
+}
+
+void SimpleMissionItemTest::_testCommandChangeCoordinateCarryOver()
+{
+    QFETCH(int, fromCommand);
+    QFETCH(double, param5);
+    QFETCH(double, param6);
+    QFETCH(int, toCommand);
+    QFETCH(bool, viaCommandFact);
+    QFETCH(bool, expectHint);
+
+    const QGeoCoordinate mapCenterHint(47.3769, 8.549444);
+    SimpleMissionItem item(planController(), false /* flyView */, false /* forLoad */);
+    item.setCommand(fromCommand);
+    item.missionItem().setParam5(param5);
+    item.missionItem().setParam6(param6);
+    item.setMapCenterHintForCommandChange(mapCenterHint);
+
+    if (viaCommandFact) {
+        item.missionItem().setCommand(static_cast<MAV_CMD>(toCommand));
+    } else {
+        item.setCommand(toCommand);
+    }
+
+    QVERIFY(item.specifiesCoordinate());
+    QCOMPARE(item.coordinate().latitude(), expectHint ? mapCenterHint.latitude() : param5);
+    QCOMPARE(item.coordinate().longitude(), expectHint ? mapCenterHint.longitude() : param6);
+}
+
 void SimpleMissionItemTest::_testSignals()
 {
     MissionItem& missionItem = _simpleItem->missionItem();

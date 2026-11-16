@@ -106,6 +106,9 @@ SimpleMissionItem::SimpleMissionItem(PlanMasterController* masterController, boo
 
 void SimpleMissionItem::_connectSignals(void)
 {
+    // Command changes are only tracked from here on, so this is the command the first change switches away from
+    _commandBeforeChange = _missionItem.command();
+
     // Connect to change signals to track dirty state
     connect(&_missionItem._param1Fact,          &Fact::rawValueChanged,                     this, &SimpleMissionItem::_setDirty);
     connect(&_missionItem._param2Fact,          &Fact::rawValueChanged,                     this, &SimpleMissionItem::_setDirty);
@@ -835,11 +838,20 @@ void SimpleMissionItem::_setDefaultsForCommand(void)
     _missionItem._param3Fact.setRawValue(0);
     _missionItem._param4Fact.setRawValue(0);
 
+    // Params 5/6 of a known command without a coordinate are not lat/lon and must not carry across. A new item has
+    // no command yet and keeps the coordinate it was given.
+    const MissionCommandUIInfo* previousUIInfo =
+        MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, _commandBeforeChange);
+    const bool previousCommandHadNoCoordinate =
+        previousUIInfo && !previousUIInfo->specifiesCoordinate() && !previousUIInfo->isStandaloneCoordinate();
+    _commandBeforeChange = _missionItem.command();
+
     if (!specifiesCoordinate() && !isStandaloneCoordinate()) {
         // No need to carry across previous lat/lon
         _missionItem._param5Fact.setRawValue(0);
         _missionItem._param6Fact.setRawValue(0);
-    } else if ((specifiesCoordinate() || isStandaloneCoordinate()) && _missionItem._param5Fact.rawValue().toDouble() == 0 && _missionItem._param6Fact.rawValue().toDouble() == 0) {
+    } else if (previousCommandHadNoCoordinate || (_missionItem._param5Fact.rawValue().toDouble() == 0 &&
+                                                  _missionItem._param6Fact.rawValue().toDouble() == 0)) {
         // We switched from a command without a coordinate to a command with a coordinate. Use the hint.
         _missionItem._param5Fact.setRawValue(_mapCenterHint.latitude());
         _missionItem._param6Fact.setRawValue(_mapCenterHint.longitude());

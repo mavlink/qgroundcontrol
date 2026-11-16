@@ -23,6 +23,8 @@ private slots:
     void _testSignals();
     void _testEditorFacts();
     void _testDefaultValues();
+    void _testCommandChangeCoordinateCarryOver_data();
+    void _testCommandChangeCoordinateCarryOver();
     void _testCameraSectionDirty();
     void _testSpeedSectionDirty();
     void _testCameraSection();
