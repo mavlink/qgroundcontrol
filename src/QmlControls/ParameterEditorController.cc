@@ -464,13 +464,13 @@ bool convertParamFileInteger(const FactMetaData& metaData, const QString& fileVa
         value = integerStr.toULongLong(&ok);
     }
     if (!ok) {
-        errorString = QStringLiteral("Not a whole number within the parameter's range");
+        errorString = ParameterEditorController::tr("Not a whole number within the parameter's range");
         return false;
     }
 
     if ((value < static_cast<Wide>(std::numeric_limits<T>::min())) ||
         (value > static_cast<Wide>(std::numeric_limits<T>::max()))) {
-        errorString = QStringLiteral("Out of range for the parameter's type");
+        errorString = ParameterEditorController::tr("Out of range for the parameter's type");
         return false;
     }
 

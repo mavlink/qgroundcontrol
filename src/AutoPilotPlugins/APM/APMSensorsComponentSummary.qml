@@ -38,24 +38,25 @@ Item {
 
                     text:  sensorParams.rgCompassAvailable[index] ?
                                 (sensorParams.rgCompassCalibrated[index] ?
-                                     getPriority(index) +
                                      (sensorParams.rgCompassExternalParamAvailable[index] ?
-                                          (sensorParams.rgCompassExternal[index] ? ", External" : ", Internal" ) :
-                                          "") :
+                                          qsTr("%1, %2", "compass priority, then External or Internal")
+                                              .arg(getPriority(index))
+                                              .arg(sensorParams.rgCompassExternal[index] ? qsTr("External") : qsTr("Internal")) :
+                                          getPriority(index)) :
                                      qsTr("Setup required")) :
                                 qsTr("Not installed")
 
                     function getPriority (index) {
                         if (sensorParams.rgCompassId[index].value == sensorParams.rgCompassPrio[0].value) {
-                            return "Primary"
+                            return qsTr("Primary")
                         }
                         if (sensorParams.rgCompassId[index].value == sensorParams.rgCompassPrio[1].value) {
-                            return "Secondary"
+                            return qsTr("Secondary")
                         }
                         if (sensorParams.rgCompassId[index].value == sensorParams.rgCompassPrio[2].value) {
-                            return "Tertiary"
+                            return qsTr("Tertiary")
                         }
-                        return "Unused"
+                        return qsTr("Unused")
                     }
                 }
 

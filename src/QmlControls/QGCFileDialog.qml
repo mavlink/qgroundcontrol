@@ -18,6 +18,8 @@ Item {
     property bool   selectFolder:   false
     property string defaultSuffix:  ""
 
+    readonly property string allFilesFilter: qsTr("All Files") + " (*)"
+
     signal acceptedForLoad(string file)
     signal acceptedForSave(string file)
     signal rejected

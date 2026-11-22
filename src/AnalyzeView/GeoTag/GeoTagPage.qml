@@ -155,7 +155,7 @@ AnalyzePage {
                             QGCFileDialog {
                                 id:             openLogFile
                                 title:          qsTr("Select Flight Log")
-                                nameFilters:    [qsTr("Flight logs (*.ulg *.bin)"), qsTr("ULog (*.ulg)"), qsTr("DataFlash (*.bin)"), qsTr("All Files (*)")]
+                                nameFilters:    [qsTr("Flight logs") + " (*.ulg *.bin)", qsTr("ULog") + " (*.ulg)", qsTr("DataFlash") + " (*.bin)", openLogFile.allFilesFilter]
                                 defaultSuffix:  "ulg"
                                 onAcceptedForLoad: (file) => {
                                     GeoTagController.logFile = file
