@@ -108,12 +108,13 @@ bool ShapeFileHelper::loadPointsFromFile(const QString &file, QList<QGeoCoordina
 
 QStringList ShapeFileHelper::fileDialogKMLFilters()
 {
-    static const QStringList filters = QStringList(tr("KML Files (*%1)").arg(kmlFileExtension));
+    static const QStringList filters = QStringList(tr("KML Files") + QStringLiteral(" (*%1)").arg(kmlFileExtension));
     return filters;
 }
 
 QStringList ShapeFileHelper::fileDialogKMLOrSHPFilters()
 {
-    static const QStringList filters = QStringList(tr("KML/SHP Files (*%1 *%2)").arg(kmlFileExtension, shpFileExtension));
+    static const QStringList filters =
+        QStringList(tr("KML/SHP Files") + QStringLiteral(" (*%1 *%2)").arg(kmlFileExtension, shpFileExtension));
     return filters;
 }

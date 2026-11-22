@@ -91,7 +91,7 @@ Item {
     QGCFileDialog {
         id:             fileDialog
         folder:         _appSettings.missionSavePath
-        nameFilters:    [ qsTr("Tile Sets (*.%1)").arg(defaultSuffix) ]
+        nameFilters:    [ qsTr("Tile Sets") + " (*.%1)".arg(defaultSuffix) ]
         defaultSuffix:  _appSettings.tilesetFileExtension
 
         onAcceptedForSave: (file) => {

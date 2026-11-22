@@ -19,7 +19,7 @@ SetupPage {
             spacing: ScreenTools.defaultFontPixelHeight * 0.75
 
             readonly property string scriptRoot: "/APM/scripts/"
-            readonly property var luaNameFilters: [ qsTr("Lua Scripts (*.lua)"), qsTr("All Files (*)") ]
+            readonly property var luaNameFilters: [ qsTr("Lua Scripts") + " (*.lua)", uploadDialog.allFilesFilter ]
             readonly property Fact scriptingEnabledFact: factController.getParameterFact(-1, "SCR_ENABLE", false)
 
             readonly property var filteredEntries: {

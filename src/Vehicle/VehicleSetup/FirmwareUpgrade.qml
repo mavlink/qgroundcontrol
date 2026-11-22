@@ -200,7 +200,7 @@ SetupPage {
                     QGCFileDialog {
                         id:                 customFirmwareDialog
                         title:              qsTr("Select Firmware File")
-                        nameFilters:        [qsTr("Firmware Files (*.px4 *.apj *.bin *.ihx)"), qsTr("All Files (*)")]
+                        nameFilters:        [qsTr("Firmware Files") + " (*.px4 *.apj *.bin *.ihx)", customFirmwareDialog.allFilesFilter]
                         folder:             QGroundControl.settingsManager.appSettings.logSavePath
                         onAcceptedForLoad: (file) => {
                             controller.flashFirmwareUrl(file)

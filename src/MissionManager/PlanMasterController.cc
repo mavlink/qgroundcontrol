@@ -594,8 +594,11 @@ QStringList PlanMasterController::loadNameFilters(void) const
 {
     QStringList filters;
 
-    filters << tr("Supported types (*.%1 *.%2 *.%3)").arg(AppSettings::planFileExtension).arg(AppSettings::waypointsFileExtension).arg("txt") <<
-               tr("All Files (*)");
+    filters << tr("Supported types") + QStringLiteral(" (*.%1 *.%2 *.%3)")
+                                           .arg(AppSettings::planFileExtension)
+                                           .arg(AppSettings::waypointsFileExtension)
+                                           .arg("txt")
+            << tr("All Files") + QStringLiteral(" (*)");
     return filters;
 }
 
@@ -604,7 +607,8 @@ QStringList PlanMasterController::saveNameFilters(void) const
 {
     QStringList filters;
 
-    filters << tr("Plan Files (*.%1)").arg(fileExtension()) << tr("All Files (*)");
+    filters << tr("Plan Files") + QStringLiteral(" (*.%1)").arg(fileExtension())
+            << tr("All Files") + QStringLiteral(" (*)");
     return filters;
 }
 
