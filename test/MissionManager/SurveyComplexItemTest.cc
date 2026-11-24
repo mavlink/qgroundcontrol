@@ -5,9 +5,12 @@
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QScopeGuard>
 #include <QtTest/QSignalSpy>
 
 #include "CoordFixtures.h"
+#include "FirmwarePlugin.h"
+#include "FirmwarePluginManager.h"
 #include "JsonParsing.h"
 #include "MissionItem.h"
 #include "MultiSignalSpy.h"
@@ -637,6 +640,32 @@ void SurveyComplexItemTest::_testSplitConcaveLegacyLoad()
     QVERIFY2(errorString.isEmpty(), qPrintable(errorString));
     QVERIFY(!loadedItem->splitConcavePolygons()->rawValue().toBool());
     loadedItem->deleteLater();
+}
+
+void SurveyComplexItemTest::_testConditionGateFirmwareSupport()
+{
+    // ArduPilot rejects MAV_CMD_CONDITION_GATE at mission upload, so the gate
+    // setting must only make patterns use gates on PX4
+    _planViewSettings->useConditionGate()->setRawValue(true);
+    const auto restoreSetting = qScopeGuard([this] { _planViewSettings->useConditionGate()->setRawValue(false); });
+
+    // No ArduPilot plugin exists for the generic vehicle type. Patterns ask the vehicle's own plugin about
+    // VehicleClassGeneric, so each plugin is checked with both its own class and the generic one.
+    static const QList<QGCMAVLink::VehicleClass_t> vehicleClasses = {
+        QGCMAVLink::VehicleClassFixedWing, QGCMAVLink::VehicleClassMultiRotor, QGCMAVLink::VehicleClassVTOL,
+        QGCMAVLink::VehicleClassRoverBoat, QGCMAVLink::VehicleClassSub,
+    };
+    for (const QGCMAVLink::VehicleClass_t vehicleClass : vehicleClasses) {
+        const MAV_TYPE mavType = QGCMAVLink::vehicleClassToMavType(vehicleClass);
+        const FirmwarePlugin* const apmPlugin =
+            FirmwarePluginManager::instance()->firmwarePluginForAutopilot(MAV_AUTOPILOT_ARDUPILOTMEGA, mavType);
+        const FirmwarePlugin* const px4Plugin =
+            FirmwarePluginManager::instance()->firmwarePluginForAutopilot(MAV_AUTOPILOT_PX4, mavType);
+        for (const QGCMAVLink::VehicleClass_t queryClass : {vehicleClass, QGCMAVLink::VehicleClassGeneric}) {
+            QVERIFY(!apmPlugin->supportedMissionCommands(queryClass).contains(MAV_CMD_CONDITION_GATE));
+            QVERIFY(px4Plugin->supportedMissionCommands(queryClass).contains(MAV_CMD_CONDITION_GATE));
+        }
+    }
 }
 
 UT_REGISTER_TEST(SurveyComplexItemTest, TestLabel::Unit, TestLabel::MissionManager)
