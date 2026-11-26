@@ -151,7 +151,9 @@ private:
     /// @param movable Whether the file is the import's own (QGCImportTileTask)
     QGCImportTileTask* _newImportTask(const QString& path, bool movable = false);
     /// @param tileSetEntries How many entries of the archive have the name of a tile set file
-    void _handleExtractionFinished(const Compression::Outcome& outcome, int tileSetEntries);
+    /// @param sizeLimitMessage What to tell the user if the archive unpacks to more than its limit
+    void _handleExtractionFinished(const Compression::Outcome& outcome, int tileSetEntries,
+                                   const QString& sizeLimitMessage);
 
     QmlObjectListModel *_tileSets = nullptr;
     QGCTileSet _imageSet;
