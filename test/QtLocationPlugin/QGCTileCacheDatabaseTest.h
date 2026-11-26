@@ -57,6 +57,7 @@ private slots:
     void _testMergeOfAFileWithNoTilesNamesTheElevationSetItLeavesOut();
     void _testReplaceImportThatCannotDropUnknownTerrainKeepsTheCache();
     void _testImportSetsMergeDeduplicatesName();
+    void _testDeduplicatedNameKeepsMarkers();
     void _testGetTileDownloadListBatch();
     void _testSaveTileLinksToDifferentSet();
     void _testExportImportNoLingeringConnections();
