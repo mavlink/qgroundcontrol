@@ -66,9 +66,12 @@ APMMotorIdentificationController::~APMMotorIdentificationController()
 std::optional<APMMotorIdentificationController::Layout> APMMotorIdentificationController::loadLayout(int frameClass,
                                                                                                      int frameType)
 {
+    // A resource of QGC, of some tens of KiB
+    constexpr qint64 kMaxMotorLayoutsFileBytes = 1024 * 1024;
     QJsonDocument layoutsDocument;
     QString errorString;
-    if (!JsonParsing::isJsonFile(QStringLiteral(":/json/APMMotorLayouts.json"), layoutsDocument, errorString)) {
+    if (!JsonParsing::isJsonFile(QStringLiteral(":/json/APMMotorLayouts.json"), layoutsDocument, errorString,
+                                 kMaxMotorLayoutsFileBytes)) {
         qCWarning(APMMotorIdentificationControllerLog) << "Unable to load motor layouts:" << errorString;
         return std::nullopt;
     }
