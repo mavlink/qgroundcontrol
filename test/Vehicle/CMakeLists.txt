@@ -74,6 +74,8 @@ target_sources(
         VehicleEstimatorStatusFactGroupTest.h
         VehicleFactGroupTest.cc
         VehicleFactGroupTest.h
+        VehicleFileFetchTest.cc
+        VehicleFileFetchTest.h
         VehicleFirmwareUpdateTest.cc
         VehicleFirmwareUpdateTest.h
         VehicleGPSFactGroupTest.cc
@@ -137,6 +139,7 @@ add_qgc_test(VehicleDistanceSensorFactGroupTest LABELS Integration Vehicle)
 add_qgc_test(VehicleEFIFactGroupTest LABELS Unit Vehicle)
 add_qgc_test(VehicleEstimatorStatusFactGroupTest LABELS Unit Vehicle)
 add_qgc_test(VehicleFactGroupTest LABELS Integration Vehicle)
+add_qgc_test(VehicleFileFetchTest LABELS Integration Vehicle)
 add_qgc_test(VehicleFirmwareUpdateTest LABELS Integration Vehicle)
 add_qgc_test(VehicleGPSFactGroupTest LABELS Unit GPS)
 add_qgc_test(VehicleLinkManagerTest LABELS Integration Vehicle SERIAL)
