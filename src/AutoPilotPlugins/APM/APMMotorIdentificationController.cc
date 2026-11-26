@@ -70,8 +70,8 @@ std::optional<APMMotorIdentificationController::Layout> APMMotorIdentificationCo
     constexpr qint64 kMaxMotorLayoutsFileBytes = 1024 * 1024;
     QJsonDocument layoutsDocument;
     QString errorString;
-    if (!JsonParsing::isJsonFile(QStringLiteral(":/json/APMMotorLayouts.json"), layoutsDocument, errorString,
-                                 kMaxMotorLayoutsFileBytes)) {
+    if (!JsonParsing::readJsonFile(QStringLiteral(":/json/APMMotorLayouts.json"), layoutsDocument, errorString,
+                                   kMaxMotorLayoutsFileBytes)) {
         qCWarning(APMMotorIdentificationControllerLog) << "Unable to load motor layouts:" << errorString;
         return std::nullopt;
     }
