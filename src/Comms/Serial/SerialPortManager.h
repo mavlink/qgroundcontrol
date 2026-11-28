@@ -97,6 +97,9 @@ public:
     static QString linkTarget(const QString& name);
     /// The device that @a name opens now: where it leads if it is a link (see linkTarget()), else the name itself.
     static QString deviceLocation(const QString& name);
+    /// The links in @a directory that lead to listed ports, such as the ones udev makes in /dev/serial/by-id, which
+    /// are named after each USB device's maker, product and serial number. Only on Linux.
+    QStringList portLinks(const QString& directory = QStringLiteral("/dev/serial/by-id")) const;
     /// A link to a device is reserved as the device that it leads to now, which the reservation then holds even if
     /// the link is pointed at another one.
     ReservationPtr reservePort(const QString& systemLocation, const QString& owner = {});
