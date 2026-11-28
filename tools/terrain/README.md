@@ -32,9 +32,10 @@ URL; see [Required QGC Client Changes](#required-qgc-client-changes).
 
 ## Required QGC Client Changes
 
-None of these exist yet: QGC still reads Tilezen (`TerrariumElevationProvider::kProviderURL` in
-`src/QtLocationPlugin/Providers/ElevationMapProvider.h`). They must ship together with the URL
-switch, otherwise fixes published here never reach users.
+QGC still reads Tilezen (`TerrariumElevationProvider::kProviderURL` in
+`src/QtLocationPlugin/Providers/ElevationMapProvider.h`). Items 2 and 3 exist, but nothing
+fetches tiles through them yet. The rest must ship together with the URL switch, otherwise fixes
+published here never reach users.
 
 1. **URL and zoom.** Point the provider at
    `https://terrain.assets.qgroundcontrol.com/terrarium/{z}/{x}/{y}.png` and lower
@@ -45,14 +46,20 @@ switch, otherwise fixes published here never reach users.
    cache size limit evicts them. Reusing the `Terrarium` provider key would mix users' cached
    Tilezen tiles with these. Give the new source its own provider key, or clear the old one's
    tiles on upgrade.
+   - Done: `QGCTerrainElevationProvider`, key `QGC Terrain`. It is the last entry of
+     `UrlFactory::_providers` because a provider's id in the cache is its position in that list:
+     one inserted earlier, or one removed before it, would relabel the tiles users already have.
 3. **Follow the data version, and tell the user.** Tiles are updated in place when a generator
    bug is fixed (see [Publishing and Updates](#publishing-and-updates)), and the tile cache
    would otherwise keep the old ones indefinitely.
    - Fetch `tilejson.json` at startup and again periodically while running (it is cached for
      five minutes), so long sessions see an update too.
-   - If its `version` differs from the version last stored in settings, delete this provider's
-     cached tiles, then store the new version. Store it only after the cache is cleared. On the
-     first run (no stored version) just store it.
+   - Keep the version the cached tiles belong to in the tile cache database, with the tiles,
+     not in the application settings: settings can be cleared on their own, after which stale
+     tiles would pass for current ones. If the published `version` differs, delete this
+     provider's cached tiles and record the new version in one transaction. With no recorded
+     version, do the same if the cache holds tiles of the provider (they are of unknown age,
+     as after importing another cache), and just record the version if it holds none.
    - Never discard tiles silently: show the `notice` text (`{"severity", "text"}`). An `info`
      notice can be a non-blocking message; a `critical` one must stay until the user
      acknowledges it, because data that already left the cache (saved plans with terrain
@@ -60,11 +67,27 @@ switch, otherwise fixes published here never reach users.
      If a newer version arrives without a notice, still say that terrain data was updated.
    - If the fetch fails, keep the cache and the stored version. Users flying offline keep the
      old tiles until QGC next starts online.
+   - Done: `TerrainDataMonitor` (`src/Terrain`), checking at startup and hourly (sooner after
+     a check that did not reach the server: after 1 minute, then twice as long each time), and
+     `QGCTileCacheDatabase::updateDataVersion` (table `DataVersions`). It deletes every cached
+     tile of the provider and, only if there were any, shows a dialog the user dismisses, the
+     same for both severities: a user with no terrain downloaded is told nothing. QGC words
+     the dialog itself (the data was updated, downloaded terrain was removed and, for
+     `critical`, plans and vehicle terrain are not fixed) and quotes the notice text after
+     "What changed:", so a notice need only say what changed and anything particular to it that
+     users must do. Tiles merged in from another tile cache are of unknown version: the import
+     drops the recorded version of each provider it brought tiles of, so the next check deletes
+     that provider's tiles. Offline tile sets of this provider do not exist yet; when they do,
+     an `info` update should keep theirs until the replacements are downloaded, and an export
+     should carry its version so that an import of current tiles need not discard them.
 4. **403 is a failure, not ocean.** Every key exists in a full upload, and missing keys return
    403 (not 404) because CloudFront cannot list the bucket. A 403 must not be cached or decoded
    as sea level.
-5. **Attribution.** Show the Copernicus notice (`tilejson.json` `attribution`, or
-   `ATTRIBUTION.txt`) wherever this terrain is surfaced, replacing the Tilezen attribution.
+5. **Attribution.** In the user guide, where GeoMap's terrain is credited today
+   (`docs/en/qgc-user-guide/fly_view/geoview.md`): replace the Tilezen credit there with the
+   Copernicus notice (`tilejson.json` `attribution`, or `ATTRIBUTION.txt`) when GeoMap switches.
+   There is no in-app credit unless the licence review asks for one (see
+   [Open Items](#open-items)).
 6. **Vertical datum.** Heights are above EGM2008 (`vertical_datum` in `tilejson.json`). Anything
    that compares them with vehicle or GPS altitudes must use the same datum.
 7. **Vehicle terrain (planned, [#15252](https://github.com/mavlink/qgroundcontrol/issues/15252)).**

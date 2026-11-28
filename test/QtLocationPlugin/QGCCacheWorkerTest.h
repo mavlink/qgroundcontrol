@@ -21,6 +21,7 @@ private slots:
     void _testCreateAndDeleteTileSet();
     void _testPruneCache();
     void _testResetDatabase();
+    void _testUpdateDataVersion();
     void _testStopWhileProcessing();
     void _testMapEngineCloseStopsWorkerAndRefusesInit();
     void _testMapEngineEnsureInitializedAcceptsTasks();

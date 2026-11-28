@@ -77,3 +77,30 @@ public:
 private:
     QString _getURL(int x, int y, int zoom) const final;
 };
+
+/// \brief QGC's own terrain pyramid: Copernicus GLO-30 (GLO-90 where GLO-30 has no cell) as
+/// terrarium PNG tiles, zooms 0-13, built by tools/terrain (see its README).
+/// The tiles are updated in place when the generator is fixed. tilejson.json carries the data
+/// version, which TerrainDataMonitor follows to discard cached tiles that were replaced.
+/// Not user selectable: the shared terrain pipeline cannot decode terrarium tiles yet.
+class QGCTerrainElevationProvider : public ElevationProvider
+{
+public:
+    QGCTerrainElevationProvider()
+        : ElevationProvider(kProviderKey, kProviderURL, QStringLiteral("png"), kAvgElevSize, MapProvider::TerrainMap)
+    {}
+
+    QByteArray serialize(const QByteArray& image) const final { return image; }
+
+    bool isUserSelectable() const final { return false; }
+
+    static constexpr const char* kProviderKey = "QGC Terrain";
+    static constexpr const char* kProviderURL = "https://terrain.assets.qgroundcontrol.com";
+    static constexpr const char* kTileJsonURL = "https://terrain.assets.qgroundcontrol.com/tilejson.json";
+    static constexpr int kMaxZoom = 13;
+    /// Mean tile size of the published pyramid, its sea tiles included
+    static constexpr quint32 kAvgElevSize = 12300;
+
+private:
+    QString _getURL(int x, int y, int zoom) const final;
+};

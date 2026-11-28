@@ -16,6 +16,7 @@
 
 QGC_LOGGING_CATEGORY(QGCMapUrlEngineLog, "QtLocationPlugin.QGCMapUrlEngine")
 
+// clang-format off: one provider per line
 const QList<SharedMapProvider> UrlFactory::_providers = {
 #ifndef QGC_NO_GOOGLE_MAPS
     std::make_shared<GoogleStreetMapProvider>(),
@@ -71,7 +72,12 @@ const QList<SharedMapProvider> UrlFactory::_providers = {
     std::make_shared<CustomURLMapProvider>(),
 
     std::make_shared<CopernicusElevationProvider>(),
-    std::make_shared<TerrariumElevationProvider>()};
+    std::make_shared<TerrariumElevationProvider>(),
+
+    // Append new providers here. A provider's map id is its position in this list and the tile
+    // cache stores it with each tile, so inserting one earlier would relabel cached tiles.
+    std::make_shared<QGCTerrainElevationProvider>()};
+// clang-format on
 
 QString UrlFactory::getImageFormat(int qtMapId, QByteArrayView image)
 {

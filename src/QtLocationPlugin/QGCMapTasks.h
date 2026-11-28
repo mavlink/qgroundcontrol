@@ -242,6 +242,37 @@ private:
 
 //-----------------------------------------------------------------------------
 
+/// Records a provider's data version, deleting its cached tiles if they belong to another one
+class QGCUpdateDataVersionTask : public QGCMapTask
+{
+    Q_OBJECT
+
+public:
+    QGCUpdateDataVersionTask(const QString& type, const QString& version, QObject* parent = nullptr)
+        : QGCMapTask(TaskType::taskUpdateDataVersion, parent)
+        , m_type(type)
+        , m_version(version)
+    {}
+
+    ~QGCUpdateDataVersionTask() = default;
+
+    QString mapType() const { return m_type; }
+
+    QString version() const { return m_version; }
+
+    void setVersionUpdated(bool tilesDeleted) { emit versionUpdated(tilesDeleted); }
+
+signals:
+    /// @param tilesDeleted true if the cache held tiles of another version, now deleted
+    void versionUpdated(bool tilesDeleted);
+
+private:
+    const QString m_type;
+    const QString m_version;
+};
+
+//-----------------------------------------------------------------------------
+
 class QGCResetTask : public QGCMapTask
 {
     Q_OBJECT
