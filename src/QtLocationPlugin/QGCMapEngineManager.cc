@@ -409,7 +409,7 @@ bool QGCMapEngineManager::exportSets(const QString &path)
             rec.bottomRightLon = set->bottomRightLon();
             rec.minZoom = set->minZoom();
             rec.maxZoom = set->maxZoom();
-            rec.type = UrlFactory::getQtMapIdFromProviderType(set->type());
+            rec.type = UrlFactory::cacheIdFromProviderType(set->type());
             rec.numTiles = set->totalTileCount();
             rec.defaultSet = set->defaultSet();
             rec.date = set->creationDate().toSecsSinceEpoch();

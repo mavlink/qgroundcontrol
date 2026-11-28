@@ -184,7 +184,7 @@ bool QGCTileCacheDatabase::saveTile(const QString &hash, const QString &format, 
     query.addBindValue(format);
     query.addBindValue(img);
     query.addBindValue(img.size());
-    query.addBindValue(UrlFactory::getQtMapIdFromProviderType(type));
+    query.addBindValue(UrlFactory::cacheIdFromProviderType(type));
     query.addBindValue(QDateTime::currentSecsSinceEpoch());
     if (!query.exec()) {
         qCWarning(QGCTileCacheDatabaseLog) << "Map Cache SQL error (saveTile INSERT):" << query.lastError().text();
@@ -241,7 +241,7 @@ std::unique_ptr<QGCCacheTile> QGCTileCacheDatabase::getTile(const QString &hash)
     if (query.exec() && query.next()) {
         const QByteArray tileData = query.value(0).toByteArray();
         const QString format = query.value(1).toString();
-        const QString type = UrlFactory::getProviderTypeFromQtMapId(query.value(2).toInt());
+        const QString type = UrlFactory::providerTypeFromCacheId(query.value(2).toInt());
         qCDebug(QGCTileCacheDatabaseLog) << "(Found in DB) HASH:" << hash;
         return std::make_unique<QGCCacheTile>(hash, tileData, format, type);
     }
@@ -334,7 +334,7 @@ std::optional<quint64> QGCTileCacheDatabase::createTileSet(const QString &name, 
     query.addBindValue(bottomRightLon);
     query.addBindValue(minZoom);
     query.addBindValue(maxZoom);
-    query.addBindValue(UrlFactory::getQtMapIdFromProviderType(type));
+    query.addBindValue(UrlFactory::cacheIdFromProviderType(type));
     query.addBindValue(numTiles);
     query.addBindValue(QDateTime::currentSecsSinceEpoch());
     if (!query.exec()) {
@@ -346,7 +346,7 @@ std::optional<quint64> QGCTileCacheDatabase::createTileSet(const QString &name, 
 
     // Process tiles in streaming batches to avoid holding all coordinates in memory
     constexpr int kHashBatchSize = 500;
-    const int mapTypeId = UrlFactory::getQtMapIdFromProviderType(type);
+    const int cacheId = UrlFactory::cacheIdFromProviderType(type);
 
     struct TileCoord { int x, y; QString hash; };
 
@@ -383,7 +383,7 @@ std::optional<quint64> QGCTileCacheDatabase::createTileSet(const QString &name, 
                 }
                 query.addBindValue(setID);
                 query.addBindValue(tc.hash);
-                query.addBindValue(mapTypeId);
+                query.addBindValue(cacheId);
                 query.addBindValue(tc.x);
                 query.addBindValue(tc.y);
                 query.addBindValue(z);
@@ -728,8 +728,8 @@ std::optional<bool> QGCTileCacheDatabase::updateDataVersion(const QString& type,
         return std::nullopt;
     }
 
-    const int mapId = UrlFactory::getQtMapIdFromProviderType(type);
-    if (mapId < 0) {
+    const int cacheId = UrlFactory::cacheIdFromProviderType(type);
+    if (cacheId < 0) {
         return std::nullopt;
     }
 
@@ -758,7 +758,7 @@ std::optional<bool> QGCTileCacheDatabase::updateDataVersion(const QString& type,
     if (!query.prepare(QStringLiteral("DELETE FROM Tiles WHERE type = ?"))) {
         return std::nullopt;
     }
-    query.addBindValue(mapId);
+    query.addBindValue(cacheId);
     if (!query.exec()) {
         qCWarning(QGCTileCacheDatabaseLog) << "Failed to delete outdated tiles:" << query.lastError().text();
         return std::nullopt;
@@ -1438,7 +1438,7 @@ bool QGCTileCacheDatabase::_forgetDataVersionsOfTilesAfter(quint64 tileID)
         if (!query.prepare(QStringLiteral("SELECT EXISTS(SELECT 1 FROM Tiles WHERE type = ? AND tileID > ?)"))) {
             return false;
         }
-        query.addBindValue(UrlFactory::getQtMapIdFromProviderType(provider));
+        query.addBindValue(UrlFactory::cacheIdFromProviderType(provider));
         query.addBindValue(tileID);
         if (!query.exec() || !query.next()) {
             return false;
