@@ -287,3 +287,8 @@ QMap<QString, FactGroup*>* ArduSubFirmwarePlugin::factGroups()
 {
     return &_nameToFactGroupMap;
 }
+
+QList<int> ArduSubFirmwarePlugin::_fenceBreachActions(const Vehicle* /*vehicle*/) const
+{
+    return {MAV_FENCE_ACTION_REPORT};
+}
