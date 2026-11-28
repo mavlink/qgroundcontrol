@@ -73,6 +73,12 @@ def _selected_jobs(args: argparse.Namespace) -> list[TileKey]:
 
 
 def _cmd_generate(args: argparse.Namespace) -> int:
+    from .published import SOURCE_NAME
+
+    # generate skips the jobs marked done there, which would leave fetched tiles in a build.
+    if (args.out / SOURCE_NAME).exists():
+        raise SystemExit(f"{args.out} holds fetched tiles; generate into a directory of its own")
+
     from .generate import generate
 
     jobs = _selected_jobs(args)
@@ -317,6 +323,42 @@ def _cmd_upload(args: argparse.Namespace) -> int:
         raise SystemExit(str(error)) from None
 
 
+def _cmd_verify_upload(args: argparse.Namespace) -> int:
+    from .upload import verify_upload
+
+    try:
+        return verify_upload(
+            args.out,
+            None if args.production else args.prefix,
+            profile=args.profile,
+            workers=args.workers,
+        )
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
+
+
+def _cmd_fetch(args: argparse.Namespace) -> int:
+    from .published import FETCHED_STATUS, fetch_jobs
+
+    try:
+        if args.job:
+            jobs = sorted({parse_job(text) for text in args.job})
+        else:
+            from .generate import job_cells
+
+            # Land as generate sees it: a job with no source cell is one shared sea tile.
+            cells = load_cells(_source_cache(args.out))
+            land = [job for job in all_tiles(JOB_ZOOM) if job_cells(job, cells)]
+            jobs = select_jobs(
+                dict.fromkeys(land, FETCHED_STATUS), sample=args.sample_jobs, seed=args.seed
+            )
+        problems = fetch_jobs(args.out, jobs, args.prefix, args.workers)
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
+    print("\n".join(problems) if problems else f"Fetched {len(jobs)} job(s) into {args.out}")
+    return 1 if problems else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="terrain_tiles.py", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -445,6 +487,41 @@ def build_parser() -> argparse.ArgumentParser:
     )
     upload.add_argument("--profile", help="AWS CLI profile")
     upload.add_argument("--dryrun", action="store_true")
+
+    verify = add_command(
+        "verify-upload",
+        "Compare every tile of the build with the bucket, by name and MD5",
+        _cmd_verify_upload,
+    )
+    verified = verify.add_mutually_exclusive_group(required=True)
+    verified.add_argument("--production", action="store_true", help="Compare with the bucket root")
+    verified.add_argument("--prefix", help="Compare with this test folder instead of production")
+    verify.add_argument(
+        "--workers",
+        type=_positive_int,
+        default=min(16, os.cpu_count() or 1),
+        help="Tile directories compared at once",
+    )
+    verify.add_argument("--profile", help="AWS CLI profile")
+
+    fetch = add_command(
+        "fetch",
+        "Download published jobs into an --out of their own, to validate what clients get",
+        _cmd_fetch,
+    )
+    fetched = fetch.add_mutually_exclusive_group(required=True)
+    fetched.add_argument(
+        "--job", action="append", metavar="Z/X/Y", help="Fetch this job (repeatable)"
+    )
+    fetched.add_argument(
+        "--sample-jobs",
+        type=_positive_int,
+        metavar="N",
+        help="Fetch N random land jobs (seeded by --seed)",
+    )
+    fetch.add_argument("--seed", type=int, default=0)
+    fetch.add_argument("--prefix", help="Fetch from this test folder instead of production")
+    fetch.add_argument("--workers", type=_positive_int, default=16, help="Tiles downloaded at once")
     return parser
 
 

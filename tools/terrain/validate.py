@@ -24,6 +24,7 @@ from .tilemath import (
     MERCATOR_HALF_EXTENT,
     TILE_SIZE,
     TileKey,
+    job_tile_keys,
     lonlat_bounds,
     lonlat_to_mercator,
     mercator_bounds,
@@ -72,15 +73,6 @@ MAX_FIT_POINTS = 1_000_000
 # shift to be told from a vertical bias, as on a plane or flat ground.
 MAX_FIT_CONDITION = 100.0
 _LATTICE_TOLERANCE = 1e-6
-
-
-def job_tile_keys(job: TileKey) -> list[TileKey]:
-    depth = MAX_ZOOM - job.z
-    return [
-        TileKey(MAX_ZOOM, (job.x << depth) + tx, (job.y << depth) + ty)
-        for ty in range(1 << depth)
-        for tx in range(1 << depth)
-    ]
 
 
 def read_job_heights(out: Path, job: TileKey) -> np.ndarray:

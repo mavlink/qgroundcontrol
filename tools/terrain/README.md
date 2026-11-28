@@ -267,6 +267,34 @@ The default `info` is for routine improvements. Each upload replaces the notice,
 that skips a release never sees the skipped notice: restate any guidance users must still act
 on in later critical notices.
 
+**After an upload**, two checks cover what the steps above take on trust:
+
+- `verify-upload` (`--production` or `--prefix NAME`) compares every tile of the local build
+  with the bucket. `aws s3 sync` exiting with 0 is otherwise the only word that the bucket holds
+  the build. It lists each `<zoom>/<x>` directory, `--workers` at once (default 16), each in
+  its own process, and compares each tile's MD5 with the object's ETag, which for these
+  single-part uploads is the MD5 of what S3 stored. It exits nonzero if a tile is missing or
+  different, a directory could not be compared, or the build has no tiles. Objects the build
+  does not have are counted but do not fail it, including any nested below a tile directory:
+  without `--mirror`, a test prefix keeps the tiles of earlier uploads. Run
+  it before the instance and its build are gone. It has not been timed on a full build: on a
+  laptop, 16 workers listed about 40,000 objects a second and 8 hashed about 26,000 tiles a
+  second, which puts a full tree near an hour. Hashing in threads was slower than in one.
+- `fetch` downloads the z13 tiles of jobs through CloudFront into a directory of its own
+  (`--sample-jobs N` random land jobs, or `--job Z/X/Y`), which `validate` then reads like a
+  build. This is the only check of what clients receive, and it needs no local build. A job is
+  marked only when all 256 of its tiles arrived, and is downloaded again on every run, since
+  its tiles may have been republished. The directory records where it was fetched from
+  (`_fetched_from`); one holding other tiles, generated or fetched from another prefix, is
+  refused, and `generate` refuses a fetched directory. Fetching named jobs needs none of the
+  `terrain` group's packages; sampling and `validate` do.
+
+The first publication (1.0.0, November 2026) had 89,478,485 objects, a complete z0–z13
+pyramid with none missing. A fetched sample of 200 land jobs matched the source (80,000 pixels,
+worst job mean 0.09 m) and failed the ArduPilot comparison in two Antarctic jobs, both
+[expected differences](#expected-differences-between-datasets): an ice shelf, and an offset fit
+on nearly flat ice.
+
 **Publishing a fix:**
 
 1. Fix the generator and add a regression test (see [Unit Tests](#unit-tests)).
@@ -276,6 +304,7 @@ on in later critical notices.
    (see [Comparing Builds](#comparing-builds)).
 4. Upload to a test prefix and inspect it, then `upload --production` with a higher
    `--data-version` and a `critical` notice.
+5. `verify-upload --production`, then `fetch` and `validate` a random sample and the fixed jobs.
 
 Missing keys return **403**, not 404: CloudFront's access to the bucket excludes listing.
 
@@ -288,15 +317,16 @@ Missing keys return **403**, not 404: CloudFront's access to the bucket excludes
 | [`copernicus.py`](copernicus.py) | Cell naming, tile lists, GLO-30/GLO-90 cell map, cell selection |
 | [`terrarium.py`](terrarium.py) | Terrarium encode/decode, 0.25 m rounding, height averaging, PNG I/O |
 | [`generate.py`](generate.py) | Per-lattice grids, void fill, warp, pyramid, overviews, process pool |
-| [`jobs.py`](jobs.py) | Tile paths (`TILES_DIR`), job done markers and failure records, progress lines, bounded job scheduling and validation job selection (pure Python) |
+| [`jobs.py`](jobs.py) | Tile paths (`TILES_DIR`), job done markers and failure records, progress lines, the spawned process pool, bounded job scheduling and validation job selection (pure Python) |
 | [`validate.py`](validate.py) | Source, ArduPilot and Tilezen checks, their pass/fail thresholds, per-job worker pool |
 | [`check.py`](check.py) | Whole-build check of every tile: structure, seams, height jumps |
 | [`compare.py`](compare.py) | Tile-by-tile comparison of two builds |
 | [`stats.py`](stats.py) | Tile count and size report per zoom |
 | [`ardupilot.py`](ardupilot.py) | Independent numpy reader for ArduPilot's SRTM1 `.hgt` cells |
 | [`metadata.py`](metadata.py) | `tilejson.json` and `ATTRIBUTION.txt` contents |
-| [`upload.py`](upload.py) | `aws` commands for tile sync, CloudFront invalidation and metadata; cache policy |
-| [`cli.py`](cli.py) | `generate`, `overviews`, `validate`, `stats`, `check`, `diff`, `upload` subcommands |
+| [`upload.py`](upload.py) | `aws` commands for tile sync, CloudFront invalidation and metadata; cache policy; comparison of the build with the bucket |
+| [`published.py`](published.py) | Download of published jobs for validation (pure Python) |
+| [`cli.py`](cli.py) | `generate`, `overviews`, `validate`, `stats`, `check`, `diff`, `upload`, `verify-upload`, `fetch` subcommands |
 
 ## Safeguards Against Known Terrain Bugs
 
@@ -316,8 +346,9 @@ pipeline handles it, plus one class this pipeline had itself (the antimeridian):
 ## Validation
 
 `terrain_tiles.py validate` checks completed jobs and exits nonzero on any problem. Run it on
-the sample areas before a global run, and on a random sample of jobs before uploading to
-production:
+the sample areas before a global run, on a random sample of jobs before uploading to
+production, and on a `fetch`ed sample of the published tiles after it (see
+[Publishing and Updates](#publishing-and-updates)):
 
 - No option validates every completed job; `--sample-jobs N` validates N random land jobs
   (reproducible with `--seed`; ocean jobs have nothing to compare); `--job Z/X/Y` (repeatable)
@@ -428,6 +459,14 @@ regenerating.
   AW3D30 on up to 3.3% of gentle land above 5,000 m near Everest (radar penetration into snow,
   glacier change, AW3D30 void fill), but under 0.2% below 5,000 m. Hence the 5% limit for
   too-low pixels; real failures are far above it.
+- **Sea level on Antarctic ice shelves.** Copernicus gives 0 m over parts of floating ice
+  shelves where AW3D30 has the ice surface. In job 9/126/408 (72.5°S 91°W) that is 2.4% of
+  AW3D30's land, typically 17 m and at most 64 m high, which fails the land-as-sea limit. The
+  tiles there match the source to 0.12 m, so only another source could change it. How much of
+  the Antarctic coast this covers has not been measured.
+- **An offset over the limit on flat ice.** Job 9/234/408 (72.5°S 15°W) fits a 50 m offset
+  while its heights agree with AW3D30 (median −1.5 m, 99% within 11 m): the surface slopes
+  0.12 m per pixel, too little for the fit to mean much.
 
 Run against tiles from the first version of this pipeline, which treated GLO-30's missing cells
 as ocean, the validator flagged the Aragats job: 97.6% of its land written as sea.
@@ -531,7 +570,10 @@ PUT fees and ~400 GB.
 
 [`../tests/test_terrain.py`](../tests/test_terrain.py) (stdlib only) covers tile math, cell
 naming and selection, GLO-90 gap filling in the cell map, bounded job scheduling, the CLI's
-argument checks, and the upload targets, cache policy, publish order and production checks;
+argument checks, the upload targets, cache policy, publish order and production checks, the
+comparison of a build with the bucket (missing, changed and extra objects, a failed listing),
+and the fetch of published jobs (marked only when complete, downloaded again on a rerun,
+refused where other tiles are);
 [`../tests/test_net.py`](../tests/test_net.py) covers the download retry policy. [`../tests/test_terrain_pipeline.py`](../tests/test_terrain_pipeline.py) needs the
 `terrain` group and skips without it. Its core tests write small synthetic Copernicus-style
 cells holding a **linear height ramp** in lon/lat: bilinear interpolation reproduces a linear
@@ -599,6 +641,9 @@ $TT check --out build/terrain                         # Every tile; required for
 $TT diff --out build/terrain --against build/terrain-previous --list changed.txt
 $TT upload --out build/terrain --prefix validation --data-version 0.1.0 --profile qgc-terrain --dryrun
 $TT upload --out build/terrain --production --data-version 1.0.0 --notice "Initial terrain data" --profile qgc-terrain --dryrun
+$TT verify-upload --out build/terrain --production --profile qgc-terrain   # Is the build in the bucket?
+$TT fetch --out build/published --sample-jobs 200                          # What clients get
+$TT validate --out build/published --workers 8
 ```
 
 - Run the global `generate --all` on EC2. From us-west-2 a land job's source reads and warp

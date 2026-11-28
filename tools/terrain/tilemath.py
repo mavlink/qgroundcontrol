@@ -73,6 +73,16 @@ def all_tiles(z: int) -> list[TileKey]:
     return [TileKey(z, x, y) for y in range(n) for x in range(n)]
 
 
+def job_tile_keys(job: TileKey) -> list[TileKey]:
+    """The MAX_ZOOM tiles under *job*, row by row."""
+    depth = MAX_ZOOM - job.z
+    return [
+        TileKey(MAX_ZOOM, (job.x << depth) + tx, (job.y << depth) + ty)
+        for ty in range(1 << depth)
+        for tx in range(1 << depth)
+    ]
+
+
 def parent(key: TileKey) -> TileKey:
     if key.z == 0:
         raise ValueError("Zoom 0 tile has no parent")
