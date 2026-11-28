@@ -179,3 +179,9 @@ uint32_t ArduCopterFirmwarePlugin::_convertToCustomFlightModeEnum(uint32_t val) 
         return UINT32_MAX;
     }
 }
+
+QList<int> ArduCopterFirmwarePlugin::_fenceBreachActions(const Vehicle* /*vehicle*/) const
+{
+    // not DESCEND: Land uses its position estimate when it has one
+    return {MAV_FENCE_ACTION_REPORT, MAV_FENCE_ACTION_HOLD, MAV_FENCE_ACTION_BREADCRUMB_RETURN, MAV_FENCE_ACTION_RTL, MAV_FENCE_ACTION_LAND};
+}
