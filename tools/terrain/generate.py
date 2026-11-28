@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-import multiprocessing
 import time
 import traceback
 from collections import Counter, defaultdict
@@ -34,6 +33,7 @@ from .jobs import (
     mark_done,
     periodic_progress,
     print_line,
+    spawned_pool,
     tile_path,
 )
 from .tilemath import (
@@ -406,17 +406,6 @@ def _listed(jobs: list[TileKey], limit: int | None) -> str:
     return listed + (f" ... and {more} more" if more > 0 else "")
 
 
-def _spawned_pool(max_workers: int) -> Executor:
-    """A process pool whose workers are spawned, never forked.
-
-    Fork is still the Linux default on Python 3.12. A worker forked while the progress thread
-    holds a lock (stdout's, while it prints) inherits it locked, and hangs on its next use.
-    """
-    return ProcessPoolExecutor(
-        max_workers=max_workers, mp_context=multiprocessing.get_context("spawn")
-    )
-
-
 def _run_pass(
     out: Path,
     jobs: list[TileKey],
@@ -518,7 +507,7 @@ def generate(
     cells: Mapping[tuple[int, int], str],
     workers: int,
     force: bool,
-    executor_factory: Callable[..., Executor] = _spawned_pool,
+    executor_factory: Callable[..., Executor] = spawned_pool,
     retries: int = 0,
 ) -> int:
     """Run all jobs in a process pool; returns the number of failed jobs.

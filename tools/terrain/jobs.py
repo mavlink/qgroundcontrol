@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import itertools
+import multiprocessing
 import random
 import threading
 import time
-from concurrent.futures import FIRST_COMPLETED, wait
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -15,7 +16,7 @@ from .tilemath import JOB_ZOOM, TileKey
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-    from concurrent.futures import Future
+    from concurrent.futures import Executor, Future
 
 # Tile tree under a build's output directory and the bucket; a new encoding gets a new root.
 TILES_DIR = "terrarium"
@@ -101,6 +102,17 @@ def periodic_progress(
     finally:
         stop.set()
         thread.join()
+
+
+def spawned_pool(max_workers: int) -> Executor:
+    """A process pool whose workers are spawned, never forked.
+
+    Fork is still the Linux default on Python 3.12. A worker forked while the progress thread
+    holds a lock (stdout's, while it prints) inherits it locked, and hangs on its next use.
+    """
+    return ProcessPoolExecutor(
+        max_workers=max_workers, mp_context=multiprocessing.get_context("spawn")
+    )
 
 
 def bounded_completion[T, R](

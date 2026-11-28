@@ -2,20 +2,24 @@
 
 from __future__ import annotations
 
+import email.message
 import functools
+import hashlib
+import json
 import os
 import subprocess
 import sys
 import threading
-from concurrent.futures import Future
+import urllib.error
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from terrain import cli, copernicus, jobs, metadata, tilemath, upload
+from terrain import cli, copernicus, jobs, metadata, published, tilemath, upload
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator
+    from collections.abc import Callable, Iterable, Iterator
 
 TileKey = tilemath.TileKey
 
@@ -647,6 +651,210 @@ def test_published_version_fails_when_the_bucket_cannot_be_read(
         upload.published_version(profile=None)
 
 
+def _built(out: Path, tiles: dict[str, bytes]) -> None:
+    for name, data in tiles.items():
+        path = out / "terrarium" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+
+
+def _verify(out: Path, prefix: str | None, workers: int = 1) -> int:
+    # In threads, so that the patched subprocess.run is the one the comparison calls.
+    return upload.verify_upload(
+        out, prefix, profile=None, workers=workers, executor_factory=ThreadPoolExecutor
+    )
+
+
+def _raise(error: Exception) -> Callable[[str], bytes]:
+    def fetch(_url: str) -> bytes:
+        raise error
+
+    return fetch
+
+
+def _listing(prefix: str, tiles: dict[str, bytes]) -> str:
+    return json.dumps(
+        [
+            [f"{prefix}/{name}", f'"{hashlib.md5(data, usedforsecurity=False).hexdigest()}"']
+            for name, data in tiles.items()
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    ("uploaded", "returncode", "expected"),
+    [
+        ({"13/5/1.png": b"one", "13/5/2.png": b"two", "13/6/1.png": b"three"}, 0, []),
+        # A tile of an earlier upload to a test prefix is reported, not held against this one.
+        (
+            {
+                "13/5/1.png": b"one",
+                "13/5/2.png": b"two",
+                "13/5/9.png": b"x",
+                "13/6/1.png": b"three",
+            },
+            0,
+            ["1 not in the build: 13/5/9.png"],
+        ),
+        (
+            {"13/5/1.png": b"one", "13/5/2.png": b"stale"},
+            1,
+            ["1 missing: 13/6/1.png", "1 different: 13/5/2.png"],
+        ),
+        # A copy nested below the directory is not the tile, whatever its name and content.
+        (
+            {"13/5/1.png": b"one", "13/5/old/2.png": b"two", "13/6/1.png": b"three"},
+            1,
+            ["1 missing: 13/5/2.png", "1 not in the build: 13/5/old/2.png"],
+        ),
+    ],
+    ids=["same", "extra", "missing-and-stale", "nested"],
+)
+def test_verify_upload_compares_each_tile_with_the_etag_of_its_object(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    uploaded: dict[str, bytes],
+    returncode: int,
+    expected: list[str],
+) -> None:
+    _built(tmp_path, {"13/5/1.png": b"one", "13/5/2.png": b"two", "13/6/1.png": b"three"})
+
+    def run(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        prefix = command[command.index("--prefix") + 1]
+        directory = prefix.removeprefix("validation/terrarium/").rstrip("/")
+        listed = {name: data for name, data in uploaded.items() if name.startswith(directory)}
+        # aws prints null, not an empty list, when nothing is under the prefix.
+        stdout = _listing("validation/terrarium", listed) if listed else "null\n"
+        return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr="")
+
+    monkeypatch.setattr(upload.subprocess, "run", run)
+    assert _verify(tmp_path, "validation", workers=2) == returncode
+    printed = capsys.readouterr().out.splitlines()
+    assert [line for line in printed if line[:1].isdigit()] == expected
+    assert any(line.startswith("[summary] 3 tiles in ") for line in printed)
+
+
+def test_verify_upload_lists_the_first_few_of_many_faults_in_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _built(tmp_path, {f"13/{x}/{y}.png": b"tile" for x in (5, 6, 7) for y in range(10)})
+    nothing = subprocess.CompletedProcess([], 0, stdout="null\n", stderr="")
+    monkeypatch.setattr(upload.subprocess, "run", lambda *_args, **_kwargs: nothing)
+    assert _verify(tmp_path, None, workers=3) == 1
+    names = sorted(f"13/{x}/{y}.png" for x in (5, 6, 7) for y in range(10))
+    listed = " ".join(names[: upload.MAX_LISTED_FAILURES])
+    assert f"30 missing: {listed} ... and 10 more" in capsys.readouterr().out.splitlines()
+
+
+@pytest.mark.parametrize("directories", [[], ["13/5"]], ids=["no-directory", "empty-directory"])
+def test_verify_upload_fails_on_a_build_without_tiles(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    directories: list[str],
+) -> None:
+    (tmp_path / "terrarium").mkdir()
+    for directory in directories:
+        (tmp_path / "terrarium" / directory).mkdir(parents=True)
+    nothing = subprocess.CompletedProcess([], 0, stdout="null\n", stderr="")
+    monkeypatch.setattr(upload.subprocess, "run", lambda *_args, **_kwargs: nothing)
+    assert _verify(tmp_path, None) == 1
+    assert "nothing was compared" in capsys.readouterr().out
+
+
+@pytest.mark.skipif(
+    os.name == "nt" or os.geteuid() == 0, reason="needs a directory it may not read"
+)
+def test_verify_upload_fails_on_a_tile_directory_it_cannot_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tiles = {"13/5/1.png": b"one", "13/6/1.png": b"three"}
+    _built(tmp_path, tiles)
+
+    def run(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        directory = command[command.index("--prefix") + 1].removeprefix("terrarium/").rstrip("/")
+        listed = {name: data for name, data in tiles.items() if name.startswith(directory)}
+        return subprocess.CompletedProcess(command, 0, stdout=_listing("terrarium", listed))
+
+    monkeypatch.setattr(upload.subprocess, "run", run)
+    unreadable = tmp_path / "terrarium" / "13" / "5"
+    unreadable.chmod(0)
+    try:
+        assert _verify(tmp_path, None) == 1
+    finally:
+        unreadable.chmod(0o755)
+    assert "1 of 2 directories not compared" in capsys.readouterr().out
+
+
+def test_verify_upload_fails_when_a_directory_cannot_be_listed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _built(tmp_path, {"13/5/1.png": b"one"})
+    denied = subprocess.CompletedProcess([], 254, stdout="", stderr="An error occurred (403)")
+    monkeypatch.setattr(upload.subprocess, "run", lambda *_args, **_kwargs: denied)
+    assert _verify(tmp_path, None) == 1
+    printed = capsys.readouterr().out
+    assert "Could not compare 13/5: An error occurred (403)" in printed
+    assert "1 of 1 directories not compared" in printed
+
+
+def test_fetch_marks_a_job_only_when_every_published_tile_arrived(tmp_path: Path) -> None:
+    job, other = tilemath.TileKey(9, 267, 182), tilemath.TileKey(9, 268, 182)
+    base = "https://terrain.assets.qgroundcontrol.com/validation/terrarium"
+    republished = False
+    forbidden: set[str] = {f"{base}/13/{268 * 16 + 3}/{182 * 16 + 4}.png"}
+
+    def fetch(url: str) -> bytes:
+        if url in forbidden:
+            raise urllib.error.HTTPError(url, 403, "Forbidden", email.message.Message(), None)
+        return f"{url} {republished}".encode()
+
+    problems = published.fetch_jobs(tmp_path, [job, other], "validation", 4, fetch)
+    assert problems == [f"13/{268 * 16 + 3}/{182 * 16 + 4}: HTTP Error 403: Forbidden"]
+    assert jobs.completed_jobs(tmp_path) == {job: published.FETCHED_STATUS}
+
+    # A job is downloaded again: what was fetched before may since have been republished.
+    republished = True
+    first = jobs.tile_path(tmp_path, tilemath.TileKey(13, 267 * 16, 182 * 16))
+    assert published.fetch_jobs(tmp_path, [job], "validation", 4, fetch) == []
+    assert first.read_bytes() == f"{base}/13/{267 * 16}/{182 * 16}.png True".encode()
+
+    # One that no longer arrives whole loses its marker with it.
+    forbidden.add(f"{base}/13/{267 * 16}/{182 * 16}.png")
+    assert len(published.fetch_jobs(tmp_path, [job], "validation", 4, fetch)) == 1
+    assert jobs.completed_jobs(tmp_path) == {}
+
+
+@pytest.mark.parametrize("left", ["job", "job-generated-since", "tiles", "another-prefix"])
+def test_fetch_refuses_a_directory_holding_other_tiles(tmp_path: Path, left: str) -> None:
+    job = tilemath.TileKey(9, 1, 1)
+    if left == "job":
+        jobs.mark_done(tmp_path, tilemath.TileKey(9, 267, 182), "4 cells, 0 void px filled")
+    elif left == "job-generated-since":
+        # The directory was fetched from here, but generate has since written a job into it.
+        assert published.fetch_jobs(tmp_path, [], None, 1) == []
+        jobs.mark_done(tmp_path, tilemath.TileKey(9, 267, 182), "4 cells, 0 void px filled")
+    elif left == "tiles":
+        # A generation interrupted before its first job completed has no marker to tell by.
+        _built(tmp_path, {"13/5/1.png": b"generated"})
+    else:
+        # Nor has a fetch whose every job failed, so the directory itself records its source.
+        gone = urllib.error.HTTPError("", 403, "Forbidden", email.message.Message(), None)
+        assert published.fetch_jobs(tmp_path, [job], "validation", 1, _raise(gone))
+        assert jobs.completed_jobs(tmp_path) == {}
+    refused = r"holds (tiles that were not fetched|tiles fetched from|generated jobs)"
+    with pytest.raises(ValueError, match=refused):
+        published.fetch_jobs(tmp_path, [job], None, 1, lambda _url: b"")
+    assert not jobs.tile_path(tmp_path, tilemath.TileKey(13, 16, 16)).exists()
+
+
+def test_generate_refuses_a_directory_of_fetched_tiles(tmp_path: Path) -> None:
+    assert published.fetch_jobs(tmp_path, [], None, 1) == []
+    with pytest.raises(SystemExit, match="holds fetched tiles"):
+        cli.main(["generate", "--out", str(tmp_path), "--area", "alps"])
+
+
 def test_notice_severity_needs_notice_text(tmp_path: Path) -> None:
     (tmp_path / "terrarium").mkdir()
     with pytest.raises(SystemExit, match="--notice"):
@@ -715,15 +923,19 @@ def test_validate_defaults_to_one_worker() -> None:
     assert cli.build_parser().parse_args(["validate", "--out", "out"]).workers == 1
 
 
-def test_upload_needs_none_of_the_terrain_dependencies(tmp_path: Path) -> None:
+def test_upload_and_a_fetch_of_named_jobs_need_none_of_the_terrain_dependencies(
+    tmp_path: Path,
+) -> None:
     script = """
 import sys
 from pathlib import Path
 for name in ("numpy", "rasterio", "PIL"):
     sys.modules[name] = None
-from terrain import cli, metadata
+from terrain import cli, metadata, published
 cli.build_parser()
 metadata.write_metadata(Path(sys.argv[1]), "https://example.test", None, "1.0.0")
+published.fetch_jobs = lambda *_args: []
+assert cli.main(["fetch", "--out", sys.argv[1], "--job", "9/267/182"]) == 0
 """
     tools_dir = Path(__file__).resolve().parents[1]
     result = subprocess.run(

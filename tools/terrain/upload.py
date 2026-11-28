@@ -7,6 +7,7 @@ target is mutable: a fix overwrites tiles in place, CloudFront is invalidated, a
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -16,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING
 
 from .jobs import (
+    IN_FLIGHT_PER_WORKER,
     PROGRESS_INTERVAL_S,
     TILES_DIR,
     bounded_completion,
@@ -23,11 +25,14 @@ from .jobs import (
     done_markers,
     periodic_progress,
     print_line,
+    spawned_pool,
 )
 from .metadata import TILEJSON_NAME, write_metadata
 from .tilemath import JOB_ZOOM
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+    from concurrent.futures import Executor
     from pathlib import Path
 
     from .metadata import MetadataFile, Notice
@@ -311,6 +316,154 @@ def _sync_tiles(
             flush=True,
         )
     return returncode
+
+
+def _directory_prefix(prefix: str | None, directory: str) -> str:
+    return f"{_key_path(prefix, _key_path(TILES_DIR, directory))}/"
+
+
+def list_command(prefix: str | None, directory: str, *, profile: str | None) -> list[str]:
+    """Name and ETag of every object of one of the bucket's tile directories."""
+    validate_prefix(prefix)
+    return [
+        "aws",
+        "s3api",
+        "list-objects-v2",
+        "--bucket",
+        BUCKET,
+        "--prefix",
+        _directory_prefix(prefix, directory),
+        "--query",
+        "Contents[].[Key,ETag]",
+        "--output",
+        "json",
+        *_aws_options(profile),
+    ]
+
+
+def _uploaded_tiles(prefix: str | None, directory: str, profile: str | None) -> dict[str, str]:
+    result = subprocess.run(
+        list_command(prefix, directory, profile=profile),
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or f"aws exited with {result.returncode}")
+    # The listing is everything under the directory. Named by its path below it, an object
+    # nested deeper cannot stand in for a tile of the same file name.
+    listed = _directory_prefix(prefix, directory)
+    # No object under the prefix leaves the query nothing to select: aws prints null.
+    return {
+        key.removeprefix(listed): etag.strip('"') for key, etag in json.loads(result.stdout) or []
+    }
+
+
+def _built_tiles(out: Path, directory: str) -> dict[str, str]:
+    # Not glob: it passes over a directory it may not read, as if it held no tiles.
+    return {
+        path.name: hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest()
+        for path in (out / TILES_DIR / directory).iterdir()
+        if path.suffix == ".png"
+    }
+
+
+def _compare_directory(
+    out: Path, prefix: str | None, directory: str, profile: str | None
+) -> tuple[dict[str, str], dict[str, str]]:
+    return _built_tiles(out, directory), _uploaded_tiles(prefix, directory, profile)
+
+
+def verify_upload(
+    out: Path,
+    prefix: str | None,
+    *,
+    profile: str | None,
+    workers: int = 1,
+    executor_factory: Callable[..., Executor] = spawned_pool,
+) -> int:
+    """Compare every tile of the build with its object in the bucket; nonzero unless all match.
+
+    ``aws s3 sync`` exiting with 0 is the only word the upload has that the bucket holds the
+    build. This lists the bucket, *workers* tile directories at once, and compares each tile's
+    MD5 with the object's ETag, which is the MD5 of what a single-part upload stored. Objects
+    the build does not have are reported but are not a failure: without ``--mirror`` a test
+    prefix keeps the tiles of earlier uploads.
+
+    The directories are compared in processes: hashing millions of small files in threads is
+    slower than in one, since opening and hashing each holds the interpreter lock.
+    """
+    if not (out / TILES_DIR).is_dir():
+        raise ValueError(f"No tiles found under {out / TILES_DIR}")
+    validate_prefix(prefix)
+    directories = tile_directories(out)
+    target = f"s3://{BUCKET}/{_key_path(prefix, TILES_DIR)}"
+    print(f"Comparing {len(directories)} tile directories with {target}", flush=True)
+    start = time.monotonic()
+    count = 0
+    kinds = ("missing", "different", "not in the build")
+    totals: dict[str, int] = dict.fromkeys(kinds, 0)
+    # The first few of each kind in sorted order, whatever order the directories finish in:
+    # a failed upload, or a test prefix with leftovers, can have millions.
+    listed: dict[str, list[str]] = {kind: [] for kind in kinds}
+    uncompared = 0
+
+    def progress(rate: float) -> str:
+        return f"{count} tiles in {time.monotonic() - start:.0f}s; {rate:.0f} tiles/s"
+
+    with (
+        executor_factory(max_workers=workers) as pool,
+        periodic_progress(lambda: count, progress, PROGRESS_INTERVAL_S),
+    ):
+        compared = bounded_completion(
+            lambda directory: pool.submit(_compare_directory, out, prefix, directory, profile),
+            directories,
+            limit=workers * IN_FLIGHT_PER_WORKER,
+        )
+        for directory, future in compared:
+            try:
+                built, uploaded = future.result()
+            except (OSError, RuntimeError, ValueError) as error:
+                uncompared += 1
+                print_line(f"Could not compare {directory}: {error}")
+                continue
+            count += len(built)
+            found: dict[str, list[str]] = {kind: [] for kind in kinds}
+            for name in built.keys() | uploaded.keys():
+                if built.get(name) != uploaded.get(name):
+                    kind = (
+                        "missing"
+                        if name not in uploaded
+                        else "different"
+                        if name in built
+                        else "not in the build"
+                    )
+                    found[kind].append(f"{directory}/{name}")
+            for kind, tiles in found.items():
+                totals[kind] += len(tiles)
+                listed[kind] = sorted(listed[kind] + tiles)[:MAX_LISTED_FAILURES]
+    print(f"[summary] {count} tiles in {time.monotonic() - start:.0f}s", flush=True)
+    for kind, total in totals.items():
+        if total:
+            more = total - len(listed[kind])
+            print(
+                f"{total} {kind}: {' '.join(listed[kind])}"
+                + (f" ... and {more} more" if more > 0 else ""),
+                flush=True,
+            )
+    if uncompared:
+        print(f"{uncompared} of {len(directories)} directories not compared", flush=True)
+    elif not count:
+        print(f"No tiles found under {out / TILES_DIR}: nothing was compared", flush=True)
+        return 1
+    failed = bool(totals["missing"] or totals["different"] or uncompared)
+    print(
+        "The bucket does not hold this build; rerun upload"
+        if failed
+        else "Every tile of the build is in the bucket, unchanged",
+        flush=True,
+    )
+    return 1 if failed else 0
 
 
 def _invalidate(prefix: str | None, profile: str | None) -> int:

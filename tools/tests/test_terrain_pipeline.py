@@ -731,7 +731,7 @@ def test_generate_spawns_its_workers_instead_of_forking_them(
         start_methods.append(mp_context.get_start_method())
         return ThreadPoolExecutor(max_workers=max_workers)
 
-    monkeypatch.setattr(generate, "ProcessPoolExecutor", pool)
+    monkeypatch.setattr(jobs, "ProcessPoolExecutor", pool)
     assert generate.generate(tmp_path, [TileKey(generate.JOB_ZOOM, 0, 0)], {}, 1, False) == 0
     assert start_methods == ["spawn"]
 
