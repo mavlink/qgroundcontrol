@@ -56,6 +56,7 @@ public:
 
     bool supportsFenceHomeCircle(const Vehicle* vehicle) const override;
     bool supportsFenceBreachReturnPoint(const Vehicle* vehicle) const override;
+    QList<int> supportedFenceBreachActions(const Vehicle* vehicle) const override;
     QString missionCommandOverrides(QGCMAVLink::VehicleClass_t vehicleClass) const override;
     QString _internalParameterMetaDataFile(const Vehicle* vehicle) const override;
     MAV_AUTOPILOT _autopilotType() const override { return MAV_AUTOPILOT_ARDUPILOTMEGA; }
@@ -87,6 +88,9 @@ protected:
     virtual ~APMFirmwarePlugin();
 
     void setSupportedModes(QList<APMCustomMode> supportedModes) { _supportedModes = supportedModes; }
+
+    /// MAV_FENCE_ACTION values this vehicle type accepts in MAV_CMD_NAV_SET_FENCE_ACTION fence items
+    virtual QList<int> _fenceBreachActions(const Vehicle* /*vehicle*/) const { return {}; }
 
     bool _coaxialMotors = false;
 

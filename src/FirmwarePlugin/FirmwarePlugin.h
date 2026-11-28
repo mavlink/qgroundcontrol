@@ -286,6 +286,10 @@ public:
     /// Returns true if the vehicle flies to the fence breach return point. Default is false.
     virtual bool supportsFenceBreachReturnPoint(const Vehicle* /*vehicle*/) const { return false; }
 
+    /// Returns the MAV_FENCE_ACTION values the firmware accepts in MAV_CMD_NAV_SET_FENCE_ACTION fence items,
+    /// excluding MAV_FENCE_ACTION_DEFAULT. Default is none: the item is not supported.
+    virtual QList<int> supportedFenceBreachActions(const Vehicle* /*vehicle*/) const { return {}; }
+
     /// Called before any mavlink message is processed by Vehicle such that the firmwre plugin
     /// can adjust any message characteristics. This is handy to adjust or differences in mavlink
     /// spec implementations such that the base code can remain mavlink generic.
