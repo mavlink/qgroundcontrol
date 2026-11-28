@@ -2,10 +2,13 @@
 
 #include <cstdlib>
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QScopeGuard>
+#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "SerialLink.h"
@@ -27,6 +30,14 @@ QString openPseudoTerminal(QFile& master)
     }
     const char* name = ::ptsname(descriptor);
     return name ? QString::fromLocal8Bit(name) : QString();
+}
+
+/// Whether @a descriptor is open on the device file at @a path.
+bool isOpenOn(int descriptor, const QString& path)
+{
+    struct stat opened{};
+    struct stat device{};
+    return (::fstat(descriptor, &opened) == 0) && (::stat(QFile::encodeName(path).constData(), &device) == 0) && (opened.st_rdev == device.st_rdev);
 }
 
 }  // namespace
@@ -153,6 +164,52 @@ void SerialWorkerTest::_reservationLifetime()
         // No setup or open: early destruction must also release the claim safely.
     }
     QVERIFY(ports.reservePort(name));
+}
+
+void SerialWorkerTest::_linkRetargetedWhileOpen()
+{
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    QFile firstMaster;
+    QFile secondMaster;
+    const QString first = openPseudoTerminal(firstMaster);
+    const QString second = openPseudoTerminal(secondMaster);
+    QVERIFY(!first.isEmpty());
+    QVERIFY(!second.isEmpty());
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString alias = dir.filePath(QStringLiteral("pixhawk"));
+    QVERIFY(QFile::link(first, alias));
+
+    const SerialPortManager::Port firstPort{first, QFileInfo(first).fileName(), QGCSerialPortInfo::BoardTypeUnknown, QString()};
+    const SerialPortManager::Port secondPort{second, QFileInfo(second).fileName(), QGCSerialPortInfo::BoardTypeUnknown, QString()};
+    const QList<SerialPortManager::Port> inventory{firstPort, secondPort};
+    SerialPortManager ports(nullptr, [&inventory] { return inventory; });
+    (void) ports.availablePorts();
+    SerialConnectionSettings settings;
+    settings.portName = alias;
+    auto worker = std::make_unique<SerialWorker>(settings, ports.reservePort(alias, QStringLiteral("the alias")));
+    worker->connectToPort();
+    QVERIFY(worker->isConnected());
+
+    // The device opened is the one the alias led to
+    QVERIFY(isOpenOn(worker->port()->handle(), first));
+
+    // Pointed at the other device, the alias leaves the reservation with the device that is open
+    QVERIFY(QFile::remove(alias));
+    QVERIFY(QFile::link(second, alias));
+    QVERIFY(!ports.canReservePort(first));
+    QVERIFY(ports.canReservePort(second));
+    QVERIFY(ports.canReservePort(alias));
+    QVERIFY(isOpenOn(worker->port()->handle(), first));
+
+    // and the next scan closes it, both devices still being there
+    worker->checkPortAvailability({first, second});
+    QVERIFY(!worker->isConnected());
+    worker.reset();
+    QVERIFY(ports.canReservePort(first));
+#else
+    QSKIP("Links to ports are followed only on Linux");
+#endif
 }
 
 void SerialWorkerTest::_missingPort_data()

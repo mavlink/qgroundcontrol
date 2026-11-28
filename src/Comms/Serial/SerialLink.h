@@ -202,6 +202,8 @@ private:
 
     const SerialConnectionSettings _settings;
     const SerialPortManager::ReservationPtr _reservation;
+    /// The device opened: the port name's, or where the name led as a link when the port was reserved.
+    QString _location;
     QSerialPort* _port = nullptr;
     std::atomic<bool> _isConnected{false};
     bool _errorEmitted = false;

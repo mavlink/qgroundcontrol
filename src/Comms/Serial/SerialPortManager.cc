@@ -5,6 +5,7 @@
 #include <utility>
 
 #include <QtCore/QApplicationStatic>
+#include <QtCore/QFileInfo>
 #include <QtCore/QSet>
 
 #include "QGCLoggingCategory.h"
@@ -126,8 +127,10 @@ SerialPortManager::ReservationPtr SerialPortManager::reservePort(const QString& 
     for (auto it = _reservations.begin(); it != _reservations.end();) {
         it = it->reservation.expired() ? _reservations.erase(it) : std::next(it);
     }
-    auto reservation = std::make_shared<const Reservation>(Reservation{.systemLocation = port, .owner = owner});
-    _reservations.insert(port, {.reservation = reservation, .listedLocation = _systemLocation(port)});
+    // Held while the device is open, which a link can stop leading to in that time
+    const QString location = deviceLocation(port);
+    auto reservation = std::make_shared<const Reservation>(Reservation{.systemLocation = location, .owner = owner});
+    _reservations.insert(location, {.reservation = reservation, .listedLocation = _systemLocation(location)});
     return reservation;
 }
 
@@ -143,14 +146,51 @@ const SerialPortManager::Port* SerialPortManager::_portNamed(const QString& name
         }
         found = &port;
     }
-    return found;
+    if (found) {
+        return found;
+    }
+    const QString target = linkTarget(name);
+    if (target.isEmpty()) {
+        return nullptr;
+    }
+    for (const Port& port : _ports) {
+        if (port.systemLocation == target) {
+            return &port;
+        }
+    }
+    return nullptr;
+}
+
+QString SerialPortManager::linkTarget([[maybe_unused]] const QString& name)
+{
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    QString path = name.trimmed();
+    if (path.isEmpty()) {
+        return {};
+    }
+    // As QSerialPortInfoPrivate::portNameToSystemLocation() on Unix
+    if (!path.startsWith(QLatin1Char('/')) && !path.startsWith(QLatin1String("./")) && !path.startsWith(QLatin1String("../"))) {
+        path.prepend(QLatin1String("/dev/"));
+    }
+    // Empty when the path, or what it leads to, does not exist
+    const QString target = QFileInfo(path).canonicalFilePath();
+    return (target == path) ? QString() : target;
+#else
+    return {};
+#endif
+}
+
+QString SerialPortManager::deviceLocation(const QString& name)
+{
+    const QString target = linkTarget(name);
+    return target.isEmpty() ? name.trimmed() : target;
 }
 
 QString SerialPortManager::_systemLocation(const QString& name) const
 {
     const QString trimmed = name.trimmed();
     const Port* const port = _portNamed(trimmed);
-    return port ? port->systemLocation : trimmed;
+    return port ? port->systemLocation : deviceLocation(trimmed);
 }
 
 SerialPortManager::ReservationPtr SerialPortManager::_reservationOf(const QString& name) const

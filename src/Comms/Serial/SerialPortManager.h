@@ -57,6 +57,7 @@ public:
 
     struct Reservation
     {
+        /// The reserved device: for a link to one (see linkTarget()), the device that it led to when it was reserved.
         QString systemLocation;
         /// What holds the port, in words for the user; empty when the holder gave none.
         QString owner = {};
@@ -88,6 +89,16 @@ public:
     QStringList serialPorts() const { return _serialPorts; }
 
     static QStringList supportedBaudRates();
+    /// Where the path @a name leads once its links are followed, when that is somewhere else: the port that a
+    /// link such as /dev/serial/by-id/usb-ArduPilot_Pixhawk6X_<serial>-if00 or a udev alias points to. A port is
+    /// found by such a path as by its own names. A name that is not a path is one in /dev, as QSerialPort opens
+    /// it: serial/by-id/... is /dev/serial/by-id/.... Empty when @a name is not such a path, or leads nowhere.
+    /// Only on Linux.
+    static QString linkTarget(const QString& name);
+    /// The device that @a name opens now: where it leads if it is a link (see linkTarget()), else the name itself.
+    static QString deviceLocation(const QString& name);
+    /// A link to a device is reserved as the device that it leads to now, which the reservation then holds even if
+    /// the link is pointed at another one.
     ReservationPtr reservePort(const QString& systemLocation, const QString& owner = {});
     bool canReservePort(const QString& systemLocation) const;
     bool isPortReserved(const QString& systemLocation) const;
@@ -133,9 +144,11 @@ private:
     static bool _requestPlatformAccess(const QString& name);
     static bool _platformAccessDenied(const QString& name);
     /// The only listed port with this name, or null. A stable name that several listed ports share stands for
-    /// none of them: the first one found could be on another vehicle than the one that was meant.
+    /// none of them: the first one found could be on another vehicle than the one that was meant. A name that
+    /// is none of a port's names may be a link to it (see linkTarget()).
     const Port* _portNamed(const QString& name) const;
-    /// The system location of the listed port with this name, or the name itself if it stands for no listed port.
+    /// The system location of the listed port with this name, or the device that the name opens if it stands for no
+    /// listed port.
     QString _systemLocation(const QString& name) const;
     /// The live reservation of the port with this name, under whichever of the port's names it was made.
     ReservationPtr _reservationOf(const QString& name) const;

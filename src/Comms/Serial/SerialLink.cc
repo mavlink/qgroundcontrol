@@ -117,7 +117,9 @@ QStringList SerialConfiguration::supportedBaudRates()
 SerialConnectionSettings SerialConfiguration::connectionSettings() const
 {
     const auto ports = SerialPortManager::instance()->availablePorts();
-    const bool bootloader = std::ranges::any_of(ports, [this](const auto& port) { return port.hasName(_portName) && port.bootloader; });
+    const QString target = SerialPortManager::linkTarget(_portName);
+    const auto isThisPort = [this, &target](const auto& port) { return port.hasName(_portName) || (!target.isEmpty() && (port.systemLocation == target)); };
+    const bool bootloader = std::ranges::any_of(ports, [&isThisPort](const auto& port) { return isThisPort(port) && port.bootloader; });
     return {_portName, _baud, _dataBits, _flowControl, _stopBits, _parity, _dtrForceLow, isAutoConnect(), bootloader};
 }
 
@@ -177,7 +179,9 @@ void SerialWorker::connectToPort()
         return;
     }
 
-    _port->setPortName(_settings.portName);
+    // Through a link, the device that the reservation holds (see SerialPortManager::reservePort())
+    _location = _reservation ? _reservation->systemLocation : SerialPortManager::deviceLocation(_settings.portName);
+    _port->setPortName(_location);
 
     if (_settings.bootloader) {
         qCWarning(SerialLinkLog) << "Not connecting to bootloader" << _port->portName();
@@ -326,7 +330,18 @@ void SerialWorker::_onPortErrorOccurred(QSerialPort::SerialPortError portError)
 
 void SerialWorker::checkPortAvailability(const QStringList& availablePorts)
 {
-    if (isConnected() && !availablePorts.contains(_settings.portName)) {
+    if (!isConnected()) {
+        return;
+    }
+    if (_location == _settings.portName) {
+        if (!availablePorts.contains(_location)) {
+            _port->close();
+        }
+        return;
+    }
+    // Opened through a link, such as /dev/serial/by-id/...: gone with its device, and closed once the link leads to
+    // another device, so that the device's reservation goes before the link is opened again
+    if (!availablePorts.contains(_location) || (SerialPortManager::linkTarget(_settings.portName) != _location)) {
         _port->close();
     }
 }
