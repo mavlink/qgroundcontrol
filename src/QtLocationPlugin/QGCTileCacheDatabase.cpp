@@ -80,6 +80,7 @@ bool QGCTileCacheDatabase::_checkSchemaVersion()
             query.exec("DROP TABLE IF EXISTS SetTiles");
             query.exec("DROP TABLE IF EXISTS Tiles");
             query.exec("DROP TABLE IF EXISTS TileSets");
+            query.exec("DROP TABLE IF EXISTS DataVersions");
         }
         return true;
     }
@@ -91,6 +92,7 @@ bool QGCTileCacheDatabase::_checkSchemaVersion()
     query.exec("DROP TABLE IF EXISTS SetTiles");
     query.exec("DROP TABLE IF EXISTS Tiles");
     query.exec("DROP TABLE IF EXISTS TileSets");
+    query.exec("DROP TABLE IF EXISTS DataVersions");
     return true;
 }
 
@@ -548,10 +550,9 @@ bool QGCTileCacheDatabase::resetDatabase()
         return false;
     }
     QSqlQuery query(_database());
-    if (!query.exec("DROP TABLE IF EXISTS TilesDownload") ||
-        !query.exec("DROP TABLE IF EXISTS SetTiles") ||
-        !query.exec("DROP TABLE IF EXISTS Tiles") ||
-        !query.exec("DROP TABLE IF EXISTS TileSets")) {
+    if (!query.exec("DROP TABLE IF EXISTS TilesDownload") || !query.exec("DROP TABLE IF EXISTS SetTiles") ||
+        !query.exec("DROP TABLE IF EXISTS Tiles") || !query.exec("DROP TABLE IF EXISTS TileSets") ||
+        !query.exec("DROP TABLE IF EXISTS DataVersions")) {
         qCWarning(QGCTileCacheDatabaseLog) << "Failed to drop tables:" << query.lastError().text();
         return false;
     }
@@ -719,6 +720,65 @@ bool QGCTileCacheDatabase::pruneCache(quint64 amount)
     }
 
     return true;
+}
+
+std::optional<bool> QGCTileCacheDatabase::updateDataVersion(const QString& type, const QString& version)
+{
+    if (!_ensureConnected()) {
+        return std::nullopt;
+    }
+
+    const int mapId = UrlFactory::getQtMapIdFromProviderType(type);
+    if (mapId < 0) {
+        return std::nullopt;
+    }
+
+    QGCSqlHelper::Transaction txn(_database());
+    if (!txn.ok()) {
+        return std::nullopt;
+    }
+
+    QSqlQuery query(_database());
+    if (!query.prepare(QStringLiteral("SELECT version FROM DataVersions WHERE provider = ?"))) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to prepare data version lookup:" << query.lastError().text();
+        return std::nullopt;
+    }
+    query.addBindValue(type);
+    if (!query.exec()) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to read the data version:" << query.lastError().text();
+        return std::nullopt;
+    }
+    const bool recorded = query.next();
+    if (recorded && (query.value(0).toString() == version)) {
+        return false;
+    }
+
+    // The cached tiles belong to another version, or to none: those are of unknown age, as after
+    // importing another cache
+    if (!query.prepare(QStringLiteral("DELETE FROM Tiles WHERE type = ?"))) {
+        return std::nullopt;
+    }
+    query.addBindValue(mapId);
+    if (!query.exec()) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to delete outdated tiles:" << query.lastError().text();
+        return std::nullopt;
+    }
+    const bool tilesDeleted = query.numRowsAffected() > 0;
+
+    if (!query.prepare(QStringLiteral("INSERT OR REPLACE INTO DataVersions(provider, version) VALUES(?, ?)"))) {
+        return std::nullopt;
+    }
+    query.addBindValue(type);
+    query.addBindValue(version);
+    if (!query.exec()) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to record the data version:" << query.lastError().text();
+        return std::nullopt;
+    }
+
+    if (!txn.commit()) {
+        return std::nullopt;
+    }
+    return tilesDeleted;
 }
 
 void QGCTileCacheDatabase::deleteBingNoTileTiles()
@@ -947,6 +1007,14 @@ DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString &path, Progre
 
     bool tilesImported = false;
 
+    quint64 lastOwnTileID = 0;
+    {
+        QSqlQuery ownQuery(_database());
+        if (ownQuery.exec("SELECT COALESCE(MAX(tileID), 0) FROM Tiles") && ownQuery.next()) {
+            lastOwnTileID = ownQuery.value(0).toULongLong();
+        }
+    }
+
     if (tileCount > 0) {
         if (query.exec("SELECT * FROM TileSets ORDER BY defaultSet DESC, name ASC")) {
             quint64 currentCount = 0;
@@ -1018,6 +1086,10 @@ DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString &path, Progre
                                 (void) cQuery.exec();
                             }
                         }
+                    }
+                    if (!_forgetDataVersionsOfTilesAfter(lastOwnTileID)) {
+                        result.errorString = "Error invalidating the data version of imported tiles";
+                        break;
                     }
                 }
 
@@ -1267,13 +1339,26 @@ bool QGCTileCacheDatabase::_createDB(QSqlDatabase db, bool createDefault)
         return false;
     }
 
-    static const char *indexStatements[] = {
+    // The data version a provider's cached tiles belong to, kept with the tiles so that the two
+    // cannot disagree. Created on every open: caches from before this table get it added.
+    // Not a reason to fail: a failed init deletes the cache with everything in it, and on a cache
+    // from before this table, creating it can fail where the tables above already exist. Without
+    // the table updateDataVersion fails and keeps the tiles.
+    if (!query.exec("CREATE TABLE IF NOT EXISTS DataVersions ("
+                    "provider TEXT PRIMARY KEY NOT NULL, "
+                    "version TEXT NOT NULL)")) {
+        qCWarning(QGCTileCacheDatabaseLog)
+            << "Map Cache SQL error (create DataVersions db):" << query.lastError().text();
+    }
+
+    static const char* indexStatements[] = {
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_settiles_unique ON SetTiles(tileID, setID)",
         "CREATE INDEX IF NOT EXISTS idx_settiles_setid ON SetTiles(setID)",
         "CREATE INDEX IF NOT EXISTS idx_settiles_tileid ON SetTiles(tileID)",
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_tilesdownload_setid_hash ON TilesDownload(setID, hash)",
         "CREATE INDEX IF NOT EXISTS idx_tilesdownload_setid_state ON TilesDownload(setID, state)",
         "CREATE INDEX IF NOT EXISTS idx_tiles_date ON Tiles(date)",
+        "CREATE INDEX IF NOT EXISTS idx_tiles_type ON Tiles(type)",
     };
     for (const char *sql : indexStatements) {
         if (!query.exec(QLatin1String(sql))) {
@@ -1335,6 +1420,41 @@ quint64 QGCTileCacheDatabase::_getDefaultTileSet()
 
     qCWarning(QGCTileCacheDatabaseLog) << "Default tile set not found in database";
     return kInvalidTileSet;
+}
+
+bool QGCTileCacheDatabase::_forgetDataVersionsOfTilesAfter(quint64 tileID)
+{
+    QSqlQuery query(_database());
+    if (!query.exec(QStringLiteral("SELECT provider FROM DataVersions"))) {
+        // Without the table no provider has a version to forget
+        return true;
+    }
+    QStringList providers;
+    while (query.next()) {
+        providers.append(query.value(0).toString());
+    }
+
+    for (const QString& provider : std::as_const(providers)) {
+        if (!query.prepare(QStringLiteral("SELECT EXISTS(SELECT 1 FROM Tiles WHERE type = ? AND tileID > ?)"))) {
+            return false;
+        }
+        query.addBindValue(UrlFactory::getQtMapIdFromProviderType(provider));
+        query.addBindValue(tileID);
+        if (!query.exec() || !query.next()) {
+            return false;
+        }
+        if (!query.value(0).toBool()) {
+            continue;
+        }
+        if (!query.prepare(QStringLiteral("DELETE FROM DataVersions WHERE provider = ?"))) {
+            return false;
+        }
+        query.addBindValue(provider);
+        if (!query.exec()) {
+            return false;
+        }
+    }
+    return true;
 }
 
 bool QGCTileCacheDatabase::_deleteTilesByIDs(const QList<quint64> &ids)

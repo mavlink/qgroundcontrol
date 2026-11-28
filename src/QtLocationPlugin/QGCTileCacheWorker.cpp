@@ -184,6 +184,9 @@ void QGCCacheWorker::_runTask(QGCMapTask *task)
     case QGCMapTask::TaskType::taskImport:
         _importSets(task);
         break;
+    case QGCMapTask::TaskType::taskUpdateDataVersion:
+        _updateDataVersion(task);
+        break;
     default:
         qCWarning(QGCTileCacheWorkerLog) << "given unhandled task type" << task->type();
         break;
@@ -410,6 +413,24 @@ void QGCCacheWorker::_resetCacheDatabase(QGCMapTask *mtask)
     }
     _dbValid = _database->isValid();
     task->setResetCompleted();
+}
+
+void QGCCacheWorker::_updateDataVersion(QGCMapTask* mtask)
+{
+    if (!_testTask(mtask)) {
+        return;
+    }
+
+    QGCUpdateDataVersionTask* task = static_cast<QGCUpdateDataVersionTask*>(mtask);
+    const std::optional<bool> tilesDeleted = _database->updateDataVersion(task->mapType(), task->version());
+    if (!tilesDeleted) {
+        mtask->setError("Error updating a data version");
+        return;
+    }
+    if (*tilesDeleted) {
+        _emitTotals();
+    }
+    task->setVersionUpdated(*tilesDeleted);
 }
 
 void QGCCacheWorker::_importSets(QGCMapTask *mtask)

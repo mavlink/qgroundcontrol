@@ -65,6 +65,7 @@ private:
     void _deleteTileSet(QGCMapTask *task);
     void _renameTileSet(QGCMapTask *task);
     void _resetCacheDatabase(QGCMapTask *task);
+    void _updateDataVersion(QGCMapTask* task);
     void _importSets(QGCMapTask *task);
     void _exportSets(QGCMapTask *task);
     bool _testTask(QGCMapTask *task);

@@ -52,6 +52,12 @@ public:
 
     // Cache
     bool pruneCache(quint64 amount);
+    /// Records the data version of a provider whose tiles are replaced in place. If it differs
+    /// from the version the cached tiles belong to, or they have none, every tile of the provider
+    /// is deleted in the same transaction, in every tile set.
+    /// @return true if tiles were deleted, false if the cache held none of another version,
+    ///         nullopt if nothing was written
+    std::optional<bool> updateDataVersion(const QString& type, const QString& version);
     void deleteBingNoTileTiles();
 
     // Stats
@@ -75,6 +81,10 @@ private:
     bool _createDB(QSqlDatabase db, bool createDefault = true);
     quint64 _getDefaultTileSet();
     bool _deleteTilesByIDs(const QList<quint64> &ids);
+    /// Drops the recorded data version of every provider with a tile added after @a tileID.
+    /// Tiles merged in from another cache are of unknown version, and with the version gone
+    /// updateDataVersion deletes that provider's tiles.
+    bool _forgetDataVersionsOfTilesAfter(quint64 tileID);
     QString _deduplicateSetName(const QString &name);
     quint64 _copyTilesForSet(QSqlDatabase srcDB, quint64 srcSetID, quint64 dstSetID,
                               quint64 &currentCount, quint64 tileCount,

@@ -35,6 +35,10 @@ private slots:
     void _testOperationsAfterDisconnect();
     void _testPruneCacheCleansSetTiles();
     void _testDeleteTileSetCleansTiles();
+    void _testUpdateDataVersion();
+    void _testUpdateDataVersionKeepsTheTilesWhenTheVersionIsNotWritten();
+    void _testInitKeepsTheCacheWhenDataVersionsCannotBeCreated();
+    void _testImportSetsMergeForgetsTheDataVersionOfImportedTiles();
     void _testImportSetsMergeDeduplicatesName();
     void _testGetTileDownloadListBatch();
     void _testSaveTileLinksToDifferentSet();

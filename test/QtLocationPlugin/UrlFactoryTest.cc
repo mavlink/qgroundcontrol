@@ -306,6 +306,25 @@ void UrlFactoryTest::_testTerrariumNotUserSelectable()
     QVERIFY(copernicus->isUserSelectable());
 }
 
+// --- QGC terrain pyramid ---
+
+void UrlFactoryTest::_testQGCTerrainProvider()
+{
+    const QString terrain = QStringLiteral("QGC Terrain");
+    auto provider = UrlFactory::getMapProviderFromProviderType(terrain);
+    QVERIFY(provider != nullptr);
+    QVERIFY(provider->isElevationProvider());
+    QVERIFY(!provider->isUserSelectable());
+
+    QCOMPARE(UrlFactory::getTileURL(terrain, 1308, 2865, 13).toString(),
+             QStringLiteral("https://terrain.assets.qgroundcontrol.com/terrarium/13/1308/2865.png"));
+
+    // Map ids follow the order of the provider list and are stored with every cached tile, so a
+    // provider added anywhere but the end would relabel the tiles users already have
+    QVERIFY(provider->getMapId() > UrlFactory::getQtMapIdFromProviderType(kTerrarium));
+    QVERIFY(provider->getMapId() > UrlFactory::getQtMapIdFromProviderType(kCopernicus));
+}
+
 // --- getTileCount ---
 
 void UrlFactoryTest::_testGetTileCountValid()

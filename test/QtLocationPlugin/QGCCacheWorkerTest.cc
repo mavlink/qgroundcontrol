@@ -381,6 +381,43 @@ void QGCCacheWorkerTest::_testPruneCache()
     worker.wait(TestTimeout::mediumMs());
 }
 
+void QGCCacheWorkerTest::_testUpdateDataVersion()
+{
+    QTemporaryDir tempDir;
+    QGCCacheWorker worker;
+    worker.setDatabaseFile(tempDir.filePath("data_version.db"));
+    QVERIFY(_startWorker(worker));
+
+    const QString terrain = QStringLiteral("QGC Terrain");
+    QVERIFY(worker.enqueueTask(new QGCSaveTileTask(
+        new QGCCacheTile(QStringLiteral("terrain"), QByteArray(100, 'T'), QStringLiteral("png"), terrain))));
+    QVERIFY(worker.enqueueTask(new QGCSaveTileTask(
+        new QGCCacheTile(QStringLiteral("imagery"), QByteArray(100, 'I'), QStringLiteral("png"), kTestProviderType))));
+
+    quint32 remaining = UINT32_MAX;
+    auto conn = connect(
+        &worker, &QGCCacheWorker::updateTotals, this,
+        [&](quint32 tiles, quint64, quint32, quint64) { remaining = tiles; }, Qt::QueuedConnection);
+
+    // The cached terrain tile has no recorded version, so it is discarded
+    QList<bool> results;
+    for (int update = 0; update < 2; update++) {
+        auto* task = new QGCUpdateDataVersionTask(terrain, QStringLiteral("1.0.1"));
+        connect(
+            task, &QGCUpdateDataVersionTask::versionUpdated, this,
+            [&](bool tilesDeleted) { results.append(tilesDeleted); }, Qt::QueuedConnection);
+        QVERIFY(worker.enqueueTask(task));
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(results, (QList<bool>{true, false}), TestTimeout::mediumMs());
+
+    // The totals the offline map page shows follow without a restart
+    QTRY_COMPARE_WITH_TIMEOUT(remaining, static_cast<quint32>(1), TestTimeout::mediumMs());
+    disconnect(conn);
+
+    worker.stop();
+    worker.wait(TestTimeout::mediumMs());
+}
+
 void QGCCacheWorkerTest::_testResetDatabase()
 {
     QTemporaryDir tempDir;

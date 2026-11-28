@@ -37,6 +37,7 @@
 #include "QGCNetworkHelper.h"
 #include "QGCVersionCheck.h"
 #include "SettingsManager.h"
+#include "TerrainDataMonitor.h"
 #include "Vehicle.h"
 #include "VideoBackend.h"
 #include "VideoManager.h"
@@ -334,6 +335,7 @@ void QGCApplication::_initForNormalAppBoot()
     LinkManager::instance()->init();
     GPSManager::instance()->init();
     VideoManager::instance()->init(mainRootWindow());
+    TerrainDataMonitor::instance()->start();
 
     // Set the window icon now that custom plugin has a chance to override it
 #ifdef Q_OS_LINUX

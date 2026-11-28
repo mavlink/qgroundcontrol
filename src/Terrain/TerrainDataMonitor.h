@@ -1,0 +1,80 @@
+#pragma once
+
+#include <chrono>
+#include <functional>
+#include <optional>
+
+#include <QtCore/QByteArray>
+#include <QtCore/QObject>
+#include <QtCore/QString>
+#include <QtCore/QTimer>
+
+class QNetworkAccessManager;
+
+/// What tilejson.json says about the published QGC terrain tiles
+struct TerrainDataInfo
+{
+    QString version;
+    bool critical = false;  ///< the notice is an error users must act on
+    QString noticeText;     ///< empty when the publisher gave none
+
+    /// Empty, with a warning saying which, if the body is not JSON or has no version
+    static std::optional<TerrainDataInfo> fromTileJson(const QByteArray& tileJson);
+};
+
+/// Follows the data version of the QGC terrain tiles (QGCTerrainElevationProvider).
+///
+/// The tiles are replaced in place when a generator bug is fixed, and the tile cache never expires
+/// a tile, so cached tiles of an older version would be used indefinitely. The tile cache records
+/// the version its tiles of this provider belong to. When the published version differs, the
+/// cache deletes those tiles as it records the new version, and the user is told why with the
+/// publisher's notice. A failed check changes nothing: offline users keep their tiles.
+class TerrainDataMonitor : public QObject
+{
+    Q_OBJECT
+
+public:
+    explicit TerrainDataMonitor(QObject* parent = nullptr);
+
+    static TerrainDataMonitor* instance();
+
+    /// Checks the published version now, then at every kCheckInterval. A check that cannot
+    /// reach the server is retried sooner, after kFirstRetryDelay and then twice as long each time.
+    void start();
+
+    /// Acts on a fetched tilejson.json
+    void processTileJson(const QByteArray& tileJson);
+
+signals:
+    /// The cached tiles of the previous version are gone: drop anything decoded from them
+    void dataVersionChanged(const QString& version);
+
+protected:
+    /// Fetches tilejson.json and reports its body, or nothing if the server was not reached
+    virtual void _fetchTileJson(std::function<void(std::optional<QByteArray> tileJson)> done);
+
+    /// Has the tile cache record the published version, deleting the provider's tiles if they
+    /// belong to another one. Reports whether any were deleted, or nothing if the cache failed.
+    virtual void _updateCachedVersion(const QString& version,
+                                      std::function<void(std::optional<bool> tilesDeleted)> done);
+
+    void _check();
+
+    /// Single shot: each check sets the delay to the next one
+    QTimer _checkTimer;
+
+    /// tilejson.json is served with a five-minute max-age; a session that runs for days still
+    /// sees an update within the hour
+    static constexpr std::chrono::minutes kCheckInterval{60};
+    /// QGC is often started before the network is up
+    static constexpr std::chrono::minutes kFirstRetryDelay{1};
+
+private:
+    void _cachedVersionUpdated(const TerrainDataInfo& info, std::optional<bool> tilesDeleted);
+
+    QNetworkAccessManager* _networkManager = nullptr;
+    std::chrono::minutes _retryDelay = kFirstRetryDelay;
+    bool _started = false;
+    bool _checking = false;
+    bool _updating = false;
+};
