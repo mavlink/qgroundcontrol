@@ -681,7 +681,7 @@ void QGCTileCacheDatabaseTest::_testUpdateDataVersion()
     QCOMPARE(db->updateDataVersion(terrain, QStringLiteral("1.0.2")), std::optional<bool>(false));
 
     expectLogMessage("QtLocationPlugin.QGCMapUrlEngine", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("type not found")));
+                     QRegularExpression(QStringLiteral("provider not found for type")));
     QVERIFY(!db->updateDataVersion(QStringLiteral("No Such Provider"), QStringLiteral("1.0.0")).has_value());
     verifyExpectedLogMessage();
 }
@@ -1129,8 +1129,8 @@ void QGCTileCacheDatabaseTest::_testSaveTileTypeStoredAsInteger()
     QTemporaryDir tempDir;
     auto db = _createInitializedDB(tempDir);
 
-    const int expectedMapId = UrlFactory::getQtMapIdFromProviderType(kFixedProviderType);
-    QVERIFY(expectedMapId != -1);
+    const int expectedCacheId = UrlFactory::cacheIdFromProviderType(kFixedProviderType);
+    QVERIFY(expectedCacheId != -1);
 
     const QString hash = QStringLiteral("type_int_test");
     QVERIFY(db->saveTile(hash, QStringLiteral("png"), QByteArray("data"), kFixedProviderType,
@@ -1143,7 +1143,7 @@ void QGCTileCacheDatabaseTest::_testSaveTileTypeStoredAsInteger()
         query.addBindValue(hash);
         QVERIFY(query.exec());
         QVERIFY(query.next());
-        QCOMPARE(query.value(0).toInt(), expectedMapId);
+        QCOMPARE(query.value(0).toInt(), expectedCacheId);
     }
 
     // Verify getTile converts the integer back to the provider name string
@@ -1157,8 +1157,8 @@ void QGCTileCacheDatabaseTest::_testCreateTileSetTypeStoredAsInteger()
     QTemporaryDir tempDir;
     auto db = _createInitializedDB(tempDir);
 
-    const int expectedMapId = UrlFactory::getQtMapIdFromProviderType(kFixedProviderType);
-    QVERIFY(expectedMapId != -1);
+    const int expectedCacheId = UrlFactory::cacheIdFromProviderType(kFixedProviderType);
+    QVERIFY(expectedCacheId != -1);
 
     const auto setID = db->createTileSet(QStringLiteral("TypeInt Set"), QStringLiteral("TestMap"), 37.0, -122.0, 36.0,
                                          -121.0, 5, 5, kFixedProviderType, 100);
@@ -1170,7 +1170,7 @@ void QGCTileCacheDatabaseTest::_testCreateTileSetTypeStoredAsInteger()
     for (const auto& rec : sets) {
         if (rec.setID == setID.value()) {
             found = true;
-            QCOMPARE(rec.type, expectedMapId);
+            QCOMPARE(rec.type, expectedCacheId);
             break;
         }
     }

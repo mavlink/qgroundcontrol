@@ -15,10 +15,10 @@ private slots:
     void _testMapIdFromEmptyType();
     void _testMapIdFromInvalidType();
     void _testProviderTypeFromInvalidId();
-    void _testHashFromProviderTypeValid();
-    void _testProviderTypeFromHashRoundtrip();
-    void _testHashFromInvalidType();
-    void _testProviderTypeFromInvalidHash();
+    void _testCacheIdsArePermanent();
+    void _testProviderTypeFromCacheIdRoundtrip();
+    void _testCacheIdFromInvalidType();
+    void _testProviderTypeFromInvalidCacheId();
     void _testGetTileHashFormat();
     void _testTileHashToTypeRoundtrip();
     void _testTileHashToTypeInvalid();

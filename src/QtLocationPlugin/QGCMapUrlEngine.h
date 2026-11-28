@@ -41,13 +41,18 @@ public:
     static QString getProviderTypeFromQtMapId(int qtMapId);
     static std::shared_ptr<const MapProvider> getMapProviderFromQtMapId(int qtMapId);
     static std::shared_ptr<const MapProvider> getMapProviderFromProviderType(QStringView type);
-    static QString providerTypeFromHash(int hash);
+    static QString providerTypeFromCacheId(int cacheId);
 
-    static int hashFromProviderType(QStringView type);
+    /// The provider's permanent cache id (MapProvider::cacheId). The tile cache stores it as the
+    /// provider of each tile, and it is the first ten digits of every tile hash.
+    static int cacheIdFromProviderType(QStringView type);
     static QString tileHashToType(QStringView tileHash);
     static QString getTileHash(QStringView type, int x, int y, int z);
 
 private:
+    template <typename Provider>
+    static std::shared_ptr<const MapProvider> _provider(int cacheId);
+
     static const QList<std::shared_ptr<const MapProvider>> _providers;
 };
 

@@ -33,7 +33,7 @@ QAtomicInt s_forcedMissCount;
 /// "not found" warnings on garbage hashes.
 QString _providerTypeFromHash(const QString& hash)
 {
-    // Hash format: "%010d%08d%08d%03d" (provider map id, x, y, zoom)
+    // Hash format: "%010d%08d%08d%03d" (provider cache id, x, y, zoom)
     if (hash.size() != 29) {
         return QString();
     }
@@ -45,7 +45,7 @@ QString _providerTypeFromHash(const QString& hash)
     }
 
     for (const QString& type : UrlFactory::getProviderTypes()) {
-        if (UrlFactory::getQtMapIdFromProviderType(type) == providerId) {
+        if (UrlFactory::cacheIdFromProviderType(type) == providerId) {
             return type;
         }
     }

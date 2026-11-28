@@ -44,7 +44,12 @@ public:
 
     MapStyle getMapStyle() const { return _mapStyle; }
     const QString& getMapName() const { return _mapName; }
+
+    /// Position in the provider list, for QtLocation only: it changes with the list
     int getMapId() const { return _mapId; }
+
+    /// Permanent number the tile cache stores with every tile, tile set and pending download
+    int cacheId() const { return _cacheId; }
     const QString& getReferrer() const { return _referrer; }
     virtual QByteArray getToken() const { return QByteArray(); }
 
@@ -78,5 +83,8 @@ protected:
     const int _mapId;
 
 private:
+    friend class UrlFactory;
+
+    int _cacheId = -1;
     static int _mapIdIndex;
 };

@@ -1,5 +1,8 @@
 #include "UrlFactoryTest.h"
 
+#include <QtCore/QHash>
+#include <QtCore/QSet>
+
 #include "MapProvider.h"
 #include "QGCMapUrlEngine.h"
 #include "QGCTileSet.h"
@@ -77,38 +80,77 @@ void UrlFactoryTest::_testProviderTypeFromInvalidId()
     verifyExpectedLogMessage();
 }
 
-// --- Hash <-> ProviderType roundtrip ---
+// --- Cache id <-> ProviderType roundtrip ---
 
-void UrlFactoryTest::_testHashFromProviderTypeValid()
+void UrlFactoryTest::_testCacheIdsArePermanent()
 {
-    const int hash = UrlFactory::hashFromProviderType(kBingRoad);
-    const int id = UrlFactory::getQtMapIdFromProviderType(kBingRoad);
-    QCOMPARE(hash, id);
+    // The tile cache stores these with every tile, tile set and pending download, so a changed
+    // number hands cached tiles to another provider. Never edit or reuse one: a new provider
+    // gets a new number, wherever it sits in the provider list, and a removed one keeps its row.
+    const QHash<QString, int> permanentIds = {
+        {QStringLiteral("Google Street Map"), 1},    {QStringLiteral("Google Satellite"), 2},
+        {QStringLiteral("Google Terrain"), 3},       {QStringLiteral("Google Hybrid"), 4},
+        {QStringLiteral("Google Labels"), 5},        {QStringLiteral("Bing Road"), 6},
+        {QStringLiteral("Bing Satellite"), 7},       {QStringLiteral("Bing Hybrid"), 8},
+        {QStringLiteral("TianDiTu Road"), 9},        {QStringLiteral("TianDiTu Satellite"), 10},
+        {QStringLiteral("Statkart Topo"), 11},       {QStringLiteral("Statkart Basemap"), 12},
+        {QStringLiteral("Svalbard Topo"), 13},       {QStringLiteral("Eniro Topo"), 14},
+        {QStringLiteral("Esri World Street"), 15},   {QStringLiteral("Esri World Satellite"), 16},
+        {QStringLiteral("Esri Terrain"), 17},        {QStringLiteral("Mapbox Streets"), 18},
+        {QStringLiteral("Mapbox Light"), 19},        {QStringLiteral("Mapbox Dark"), 20},
+        {QStringLiteral("Mapbox Satellite"), 21},    {QStringLiteral("Mapbox Hybrid"), 22},
+        {QStringLiteral("Mapbox StreetsBasic"), 23}, {QStringLiteral("Mapbox Outdoors"), 24},
+        {QStringLiteral("Mapbox Bright"), 25},       {QStringLiteral("Mapbox Custom"), 26},
+        {QStringLiteral("MapQuest Map"), 27},        {QStringLiteral("MapQuest Sat"), 28},
+        {QStringLiteral("VWorld Street Map"), 29},   {QStringLiteral("VWorld Satellite Map"), 30},
+        {QStringLiteral("Japan-GSI Contour"), 31},   {QStringLiteral("Japan-GSI Seamless"), 32},
+        {QStringLiteral("Japan-GSI Anaglyph"), 33},  {QStringLiteral("Japan-GSI Slope"), 34},
+        {QStringLiteral("Japan-GSI Relief"), 35},    {QStringLiteral("LINZ Basemap"), 36},
+        {QStringLiteral("Street Map"), 37},          {QStringLiteral("OpenAIP"), 38},
+        {QStringLiteral("CustomURL Custom"), 39},    {QStringLiteral("Copernicus"), 40},
+        {QStringLiteral("Terrarium"), 41},           {QStringLiteral("QGC Terrain"), 42},
+    };
+
+    // The whole table, not only the providers of this build: some are compiled out or removed
+    const QList<int> numbers = permanentIds.values();
+    QCOMPARE(QSet<int>(numbers.cbegin(), numbers.cend()).size(), numbers.size());
+
+    const QStringList types = UrlFactory::getProviderTypes();
+    for (const QString& type : types) {
+        QVERIFY2(permanentIds.contains(type), qPrintable(type));
+        QCOMPARE(UrlFactory::cacheIdFromProviderType(type), permanentIds.value(type));
+    }
 }
 
-void UrlFactoryTest::_testProviderTypeFromHashRoundtrip()
+void UrlFactoryTest::_testProviderTypeFromCacheIdRoundtrip()
 {
     const QStringList types = UrlFactory::getProviderTypes();
     for (const auto& type : types) {
-        const int hash = UrlFactory::hashFromProviderType(type);
-        QVERIFY2(hash > 0, qPrintable(QStringLiteral("Bad hash for: %1").arg(type)));
-        const QString recovered = UrlFactory::providerTypeFromHash(hash);
+        const int cacheId = UrlFactory::cacheIdFromProviderType(type);
+        QVERIFY2(cacheId > 0, qPrintable(QStringLiteral("Bad cache id for: %1").arg(type)));
+        const QString recovered = UrlFactory::providerTypeFromCacheId(cacheId);
         QCOMPARE(recovered, type);
     }
 }
 
-void UrlFactoryTest::_testHashFromInvalidType()
+void UrlFactoryTest::_testCacheIdFromInvalidType()
 {
-    expectLogMessage("QtLocationPlugin.QGCMapUrlEngine", QtWarningMsg, QRegularExpression("provider not found for type:"));
-    QCOMPARE(UrlFactory::hashFromProviderType(QString()), -1);
+    QCOMPARE(UrlFactory::cacheIdFromProviderType(QString()), -1);
+
+    expectLogMessage("QtLocationPlugin.QGCMapUrlEngine", QtWarningMsg,
+                     QRegularExpression("provider not found for type:"));
+    QCOMPARE(UrlFactory::cacheIdFromProviderType(QStringLiteral("Nonexistent")), -1);
     verifyExpectedLogMessage();
 }
 
-void UrlFactoryTest::_testProviderTypeFromInvalidHash()
+void UrlFactoryTest::_testProviderTypeFromInvalidCacheId()
 {
-    expectLogMessage("QtLocationPlugin.QGCMapUrlEngine", QtWarningMsg, QRegularExpression("provider not found from hash:"));
-    QVERIFY(UrlFactory::providerTypeFromHash(0).isEmpty());
+    expectLogMessage("QtLocationPlugin.QGCMapUrlEngine", QtWarningMsg,
+                     QRegularExpression("provider not found from cache id:"));
+    QVERIFY(UrlFactory::providerTypeFromCacheId(0).isEmpty());
     verifyExpectedLogMessage();
+
+    QVERIFY(UrlFactory::providerTypeFromCacheId(-1).isEmpty());
 }
 
 // --- Tile hash encode/decode ---
@@ -132,7 +174,8 @@ void UrlFactoryTest::_testTileHashToTypeRoundtrip()
 
 void UrlFactoryTest::_testTileHashToTypeInvalid()
 {
-    expectLogMessage("QtLocationPlugin.QGCMapUrlEngine", QtWarningMsg, QRegularExpression("provider not found from hash:"));
+    expectLogMessage("QtLocationPlugin.QGCMapUrlEngine", QtWarningMsg,
+                     QRegularExpression("provider not found from cache id:"));
     QVERIFY(UrlFactory::tileHashToType(QStringLiteral("garbage")).isEmpty());
     verifyExpectedLogMessage();
 }
@@ -318,11 +361,6 @@ void UrlFactoryTest::_testQGCTerrainProvider()
 
     QCOMPARE(UrlFactory::getTileURL(terrain, 1308, 2865, 13).toString(),
              QStringLiteral("https://terrain.assets.qgroundcontrol.com/terrarium/13/1308/2865.png"));
-
-    // Map ids follow the order of the provider list and are stored with every cached tile, so a
-    // provider added anywhere but the end would relabel the tiles users already have
-    QVERIFY(provider->getMapId() > UrlFactory::getQtMapIdFromProviderType(kTerrarium));
-    QVERIFY(provider->getMapId() > UrlFactory::getQtMapIdFromProviderType(kCopernicus));
 }
 
 // --- getTileCount ---
