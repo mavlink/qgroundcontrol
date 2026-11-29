@@ -119,7 +119,7 @@ Then [confirm](fly_tools.md#confirmation) the action to continue the mission.
 You can press the switcher anywhere to toggle _Video_ and _Map_ to foreground.
 
 :::info
-비디오 스트리밍은 [애플리케이션 설정 > 일반 탭 > 비디오](../settings_view/general.md#video)에서 활성화하거나 설정할 수 있습니다.
+Video streaming is configured/enabled in [Application Settings > Video](../settings_view/video.md).
 :::
 
 스위처의 컨트롤을 사용하여, 비디오 디스플레이를 추가로 설정할 수 있습니다.
@@ -142,15 +142,12 @@ You can press the switcher anywhere to toggle _Video_ and _Map_ to foreground.
 Video stream recording is controlled on the [video stream instrument page](camera_tools.md#video_instrument_page).
 새 비디오 녹화를 시작하려면, 빨간색 원을 누르십시오(원을 누를 때마다 새 비디오 파일이 생성됨).
 
-비디오 스트림 녹화는 [애플리케이션 설정 > 일반 탭](../settings_view/general.md)에서 설정합니다.
+Video stream recording is configured in the Application Settings:
 
-- [동영상 녹화](../settings_view/general.md#video-recording) - 녹화 파일 형식 및 저장 제한을 지정합니다.
-
-  **참고** 동영상은 기본적으로 Matroska 형식(.mkv)으로 저장됩니다.
-  이 형식은 오류 발생으로 인한 손상에 대해 상대적으로 강건합니다.
-  :::
-
-- [Miscellaneous](../settings_view/general.md#miscellaneous) - 스트리밍된 동영상은 **애플리케이션 로드/저장 경로** 아래에 저장됩니다.
+- [Video > Local Video Storage](../settings_view/video.md#local-video-storage) - the recording file format (MP4 by
+  default; MOV and Matroska can be chosen instead) and the storage limits.
+- [General > Application Load/Save Path](../settings_view/general.md#load_save_path) - recordings are saved in its
+  `Video` folder.
 
 :::tip
 저장된 동영상에는 동영상 스트림 자체만 포함됩니다.
@@ -159,5 +156,5 @@ QGroundControl 애플리케이션을 포함하여 비디오를 녹화하려면 �
 
 #### 카메라 비디오 녹화
 
-Start/stop video recording _on the camera itself_ using the [camera instrument page](hud.md#camera_instrument_page).
+Start/stop video recording _on the camera itself_ using the [camera tools](camera_tools.md).
 먼저 비디오 모드로 전환한 다음, 빨간색 버튼을 클릭하여 녹화를 시작합니다.

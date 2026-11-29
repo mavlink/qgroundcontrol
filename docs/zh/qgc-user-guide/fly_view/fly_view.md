@@ -114,7 +114,7 @@ Then [confirm](fly_tools.md#confirmation) the action to continue the mission.
 You can press the switcher anywhere to toggle _Video_ and _Map_ to foreground.
 
 :::info
-视频流已配置/启用在 [应用程序设置 > 常规 > 视频](../settings_view/general.md#video)。
+Video streaming is configured/enabled in [Application Settings > Video](../settings_view/video.md).
 :::
 
 您可以在开关上使用控件来进一步配置视频显示：
@@ -136,15 +136,12 @@ You can press the switcher anywhere to toggle _Video_ and _Map_ to foreground.
 Video stream recording is controlled on the [video stream instrument page](camera_tools.md#video_instrument_page).
 按下红色圆圈开始录制新视频(每次按下圆圈时创建新视频文件)； 正在录制时，圆圈将会变成红色正方形。
 
-视频流录制已配置在 [应用程序设置 > 常规](../settings_view/general.md)：
+Video stream recording is configured in the Application Settings:
 
-- [视频录制](../settings_view/general.md#video-recording) - 指定录制文件格式和存储限制。
-
-  ::: info
-  视频默认保存为 Matroska 格式 (.mkv) 。这种格式在出现错误的情况下，相对不容易损坏。
-  :::
-
-- [杂项](../settings_view/general.md#miscellaneous) - 流视频保存在**应用程序加载/保存路径**下。
+- [Video > Local Video Storage](../settings_view/video.md#local-video-storage) - the recording file format (MP4 by
+  default; MOV and Matroska can be chosen instead) and the storage limits.
+- [General > Application Load/Save Path](../settings_view/general.md#load_save_path) - recordings are saved in its
+  `Video` folder.
 
 :::tip
 存储的视频仅包括视频流本身。要使用显示的 QGroundControl 应用程序元素录制视频，您应该使用单独的屏幕录制软件。
@@ -152,5 +149,5 @@ Video stream recording is controlled on the [video stream instrument page](camer
 
 #### 在相机上录制视频
 
-Start/stop video recording _on the camera itself_ using the [camera instrument page](hud.md#camera_instrument_page).
+Start/stop video recording _on the camera itself_ using the [camera tools](camera_tools.md).
 首先切换到视频模式，然后选择红色按钮开始录制。

@@ -119,7 +119,7 @@ Video akışı etkinleştirildiğinde, _QGroundControl_ haritanın sol altında 
 You can press the switcher anywhere to toggle _Video_ and _Map_ to foreground.
 
 :::info
-video akışı [Application Settings > General tab > Video](../settings_view/general.md#video)'dan etkinleştirilebilir/düzenlenebilir.
+Video streaming is configured/enabled in [Application Settings > Video](../settings_view/video.md).
 :::
 
 Video görüntüsünü geçiş penceresindeki kontrolleri kullanararak daha da düzenleyebilirsiniz:
@@ -142,16 +142,12 @@ Kameranın kendisinde kaydedilen video daha kaliteli olacak olsa da, yüksek iht
 Video stream recording is controlled on the [video stream instrument page](camera_tools.md#video_instrument_page).
 Yeni bir video kaydı başlatmak için kırmızı daireye tıklayın (daireye her tıklanıldığında yeni bir video dosyası oluşturulur); kayıt devam ederken çember kırmızı bir kareye dönüşecektir.
 
-Video akışı kaydı [Application Settings > General tab](../settings_view/general.md)'dan düzenlenir:
+Video stream recording is configured in the Application Settings:
 
-- [Video Recording](../settings_view/general.md#video-recording) - kayıt dosyası formatını ve depolama sınırlarını belirtir.
-
-  ::: info
-  Videolar varsayılan olarak Matroska format (.mkv) olarak kaydedilir.
-  Bu format, hata durumunda bozulmaya karşı nispeten dayanıklıdır.
-  :::
-
-- [Miscellaneous](../settings_view/general.md#miscellaneous) - Video **Application Load/Save Path**'e kaydedilir.
+- [Video > Local Video Storage](../settings_view/video.md#local-video-storage) - the recording file format (MP4 by
+  default; MOV and Matroska can be chosen instead) and the storage limits.
+- [General > Application Load/Save Path](../settings_view/general.md#load_save_path) - recordings are saved in its
+  `Video` folder.
 
 :::tip
 Kaydedilen video, sadece video akışının kendisini içerir.
@@ -160,5 +156,5 @@ QGroundControl uygulamasının öğeleriyle videoyu kaydetmek için başka bir e
 
 #### Videoyu Kamerada Kaydetme
 
-Start/stop video recording _on the camera itself_ using the [camera instrument page](hud.md#camera_instrument_page).
+Start/stop video recording _on the camera itself_ using the [camera tools](camera_tools.md).
 İlk olarak video moduna geçiş yapın, ardından kırmızı butona basarak kaydı başlatabilirsiniz.

@@ -67,6 +67,9 @@ Values are settable even if no vehicle is connected. 차량 재시동이 필요�
 설정 항목들은 다음과 같습니다:
 
 - <a id="autosave_log"></a>**Save log after each flight**: Telemetry logs (`.tlog`) automatically saved to the _Application Load/Save Path_ ([above](#load_save_path)) after flight.
+  Each log is named for the time its recording started.
+  Unless **Disable all data persistence** is on, recording starts when a vehicle connects, whether or not this setting is on.
+  Turning this setting on during a flight therefore still saves a log of the whole flight, provided the vehicle was armed or the next setting is on.
 - **차량 비시동시 로그 저장**: 차량이 _QGroundContro&#x6C;_&#xC5D0; 연결시 기록을 저장합니다.
   차량 연결이 끊어지면 기록을 중지합니다.
 - [**CSV 로깅**](csv.md): 원격 측정 데이터의 하위 집합을 CSV 파일에 기록합니다.
@@ -156,34 +159,7 @@ One way to get ADSB information from nearby vehicles is to use [dump1090](https:
 
 ## 비디오 {#video}
 
-_비디오_ 섹션은 _비행 화&#xBA74;_&#xC5D0; 표시될 비디오의 소스 및 연결 설정을 정의합니다.
-
-설정 항목들은 다음과 같습니다:
-
-- **Video Source**: Video Stream Disabled | RTSP Video Stream | UDP h.264 Video Stream | UDP h.265 Video Stream | TCP-MPEG2 Video Stream | MPEG-TS Video Stream | Integrated Camera
-
-  ::: info
-  If no video source is specified then no other video or _video recording_ settings will be displayed.
-  :::
-
-- **URL/포트**: 연결 유형별 스트림 주소(포트 또는 URL일 수 있음).
-
-- **Aspect Ratio**: 비디오 위젯에서 비디오 크기 조정을 위한 종횡비(크기 조정을 무시하려면 0.0으로 설정)
-
-- **Disabled When Disarmed**: Stop the video stream, and any recording, when the vehicle disarms. The stream starts again when the vehicle arms, when this setting is turned off, when the active vehicle changes, or when video is started again.
-
-- **낮은 대기 시간 모드**: 짧은 대기 시간 모드를 사용하면 동영상 스트림 대기 시간이 줄어들지만 프레임 손실과 끊김 현상이 발생할 수 있습니다(특히 네트워크 연결이 불량한 경우). <!-- disables the internal jitter buffer -->
-
-## 비디오 녹화
-
-_동영상 녹화_ 섹션은 파일 형식과 동영상 저장을 위해 할당된 최대 파일 저장 공간을 지정하는 데 사용됩니다.
-비디오는 [애플리케이션 로드/저장 경로](#load_save_path)의 하위 디렉토리("비디오")에 저장됩니다.
-
-The settings are:
-
-- **파일 자동 삭제**: 이 옵션을 선택하면 지정된 저장용량을 사용하면 파일이 자동으로 삭제됩니다.
-- **최대 저장용량**: 동영상 파일이 자동 삭제되기 전의 최대 동영상 파일 저장용량입니다.
-- **동영상 파일 형식**: 저장된 동영상 녹화를 위한 파일 형식: mkv, mov, mp4.
+The video source, connection, display and recording settings have a page of their own: [Video](video.md).
 
 ## 브랜드 이미지
 
