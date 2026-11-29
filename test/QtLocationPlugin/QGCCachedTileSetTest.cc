@@ -1,10 +1,7 @@
 #include "QGCCachedTileSetTest.h"
 
-#include <algorithm>
-
 #include <QtCore/QBuffer>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QScopeGuard>
 #include <QtGui/QImage>
 #include <QtTest/QSignalSpy>
 
@@ -15,7 +12,7 @@
 #include "QGCMapTasks.h"
 #include "QGCMapUrlEngine.h"
 #include "QGCTile.h"
-#include "TerrainDataMonitor.h"
+#include "ScriptedTerrainDataMonitor.h"
 #include "UnitTestTileGenerator.h"
 
 void QGCCachedTileSetTest::_testConstructorSetsName()
@@ -274,86 +271,92 @@ void QGCCachedTileSetTest::_testPendingTileIsRequestedFromItsOwnProvider()
     QCOMPARE(QGCCachedTileSet::downloadRequest(tile).url(), UrlFactory::getTileURL(terrain, 1308, 2865, 13));
 }
 
-void QGCCachedTileSetTest::_testTileOfAReplacedDataVersionIsNotSaved_data()
+void QGCCachedTileSetTest::_testDownloadWaitsForTheDataVersionCheck_data()
 {
-    QTest::addColumn<bool>("requestedBeforeTheChange");
-    QTest::addColumn<double>("longitude");
-
-    QTest::newRow("requested before the data version changed") << true << 20.02;
-    QTest::newRow("requested since") << false << 21.02;
-}
-
-void QGCCachedTileSetTest::_testTileOfAReplacedDataVersionIsNotSaved()
-{
-    QFETCH(bool, requestedBeforeTheChange);
-    QFETCH(double, longitude);
+    QTest::addColumn<QString>("type");
+    QTest::addColumn<bool>("waits");
+    QTest::addColumn<bool>("checkSucceeds");
+    QTest::addColumn<bool>("cancelled");
 
     const QString terrain = QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey);
-    QGCMapEngine* const engine = getQGCMapEngine();
-    engine->ensureInitialized();
+    QTest::newRow("terrain, the check succeeds") << terrain << true << true << false;
+    QTest::newRow("terrain, the check fails") << terrain << true << false << false;
+    QTest::newRow("terrain, cancelled before the check fails") << terrain << true << false << true;
+    // Imagery is not replaced in place on its server: it has no version to wait for
+    QTest::newRow("imagery") << QStringLiteral("Bing Road") << false << false << false;
+}
 
-    // An offline terrain set of a small area, not downloaded yet
-    QGCCachedTileSet* const tileSet =
-        new QGCCachedTileSet(QStringLiteral("Replaced Data ") + QString::number(longitude));
-    tileSet->setMapTypeStr(terrain);
-    tileSet->setType(terrain);
-    tileSet->setTopleftLat(10.021);
-    tileSet->setTopleftLon(longitude);
-    tileSet->setBottomRightLat(10.02);
-    tileSet->setBottomRightLon(longitude + 0.001);
-    tileSet->setMinZoom(QGCTerrainElevationProvider::kMaxZoom);
-    tileSet->setMaxZoom(QGCTerrainElevationProvider::kMaxZoom);
-    tileSet->setTotalTileCount(1);
-    // Receives the cache's answers: destroyed with this scope, so that a late one finds no handler
-    QObject receiver;
-    bool saved = false;
-    QGCCreateTileSetTask* const createTask = new QGCCreateTileSetTask(tileSet);
-    (void) connect(createTask, &QGCCreateTileSetTask::tileSetSaved, &receiver, [&saved]() { saved = true; });
-    QVERIFY(engine->addTask(createTask));
-    QTRY_VERIFY_WITH_TIMEOUT(saved, TestTimeout::mediumMs());
-    const auto cleanup = qScopeGuard([engine, tileSet]() {
-        (void) engine->addTask(new QGCDeleteTileSetTask(tileSet->id()));
-        delete tileSet;
-    });
+void QGCCachedTileSetTest::_testDownloadWaitsForTheDataVersionCheck()
+{
+    QFETCH(QString, type);
+    QFETCH(bool, waits);
+    QFETCH(bool, checkSucceeds);
+    QFETCH(bool, cancelled);
 
-    // What the set still has to download. Asking marks the tiles as downloading, as a download does.
-    const auto tilesToDownload = [engine, tileSet]() {
-        QList<QGCTile> tiles;
-        bool fetched = false;
-        QObject listReceiver;
-        QGCGetTileDownloadListTask* const task = new QGCGetTileDownloadListTask(tileSet->id(), 16);
-        (void) connect(task, &QGCGetTileDownloadListTask::tileListFetched, &listReceiver,
-                       [&tiles, &fetched](const QQueue<QGCTile*>& queue) {
-                           for (const QGCTile* const tile : queue) {
-                               tiles.append(*tile);
-                           }
-                           qDeleteAll(queue);
-                           fetched = true;
+    getQGCMapEngine()->ensureInitialized();
+    // QGC has just started: the published data version is still being asked for
+    ScriptedTerrainDataMonitor monitor;
+    // In no tile cache, so with nothing to download: its download ends as soon as it may begin
+    QGCCachedTileSet tileSet(QStringLiteral("Waiting"));
+    tileSet.setType(type);
+    tileSet.setDataMonitor(&monitor);
+    // The tile cache has answered every task queued so far once it answers this one
+    const auto waitForTileCache = []() {
+        bool answered = false;
+        QObject receiver;
+        QGCGetTileDownloadListTask* const task = new QGCGetTileDownloadListTask(UINT64_MAX, 1);
+        (void) connect(task, &QGCGetTileDownloadListTask::tileListFetched, &receiver,
+                       [&answered](const QQueue<QGCTile*>& tiles) {
+                           qDeleteAll(tiles);
+                           answered = true;
                        });
-        if (!engine->addTask(task)) {
-            return tiles;
-        }
-        (void) UnitTest::waitForCondition([&fetched]() { return fetched; }, TestTimeout::mediumMs(),
-                                          QStringLiteral("tile download list fetched"));
-        return tiles;
+        return getQGCMapEngine()->addTask(task) &&
+               UnitTest::waitForCondition([&answered]() { return answered; }, TestTimeout::mediumMs(),
+                                          QStringLiteral("tile cache answered"));
     };
 
-    const QList<QGCTile> requested = tilesToDownload();
-    QVERIFY(!requested.isEmpty());
-    const QGCTile tile = requested.constFirst();
-    const QByteArray image = UnitTestTileGenerator::syntheticTerrariumTileData(tile.x, tile.y, tile.z);
+    // What a download that saved nothing ends with
+    ignoreLogMessage("QtLocationPlugin.QGCCachedTileSet", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("_savedTileCount=0")));
 
-    // Saved behind the deletion of the old version's tiles, a tile fetched before it would be
-    // kept as one of the new version, with nothing left to replace it
-    const int currentGeneration = TerrainDataMonitor::instance()->dataGeneration();
-    tileSet->tileDownloaded(tile.hash, image, requestedBeforeTheChange ? currentGeneration - 1 : currentGeneration);
+    tileSet.createDownloadTask();
+    QVERIFY(waitForTileCache());
+    QCOMPARE(monitor.fetchCount, waits ? 1 : 0);
+    // Fetched before the check, a tile would be saved as one of the version the cache has
+    // recorded, which the check may be about to find replaced
+    QCOMPARE(tileSet.downloading(), waits);
+    if (!waits) {
+        return;
+    }
 
-    QCOMPARE(tileSet->savedTileCount(), static_cast<quint32>(requestedBeforeTheChange ? 0 : 1));
-    // It is downloaded again in place of being saved
-    const QList<QGCTile> remaining = tilesToDownload();
-    const bool queuedAgain = std::any_of(remaining.cbegin(), remaining.cend(),
-                                         [&tile](const QGCTile& other) { return other.hash == tile.hash; });
-    QCOMPARE(queuedAgain, requestedBeforeTheChange);
+    if (checkSucceeds) {
+        monitor.answerHeldCheck(QByteArray(R"({"version": "1.0.1"})"));
+        QTRY_VERIFY_WITH_TIMEOUT(!tileSet.downloading(), TestTimeout::mediumMs());
+    } else if (cancelled) {
+        // A download its user gave up on has nothing left to explain
+        tileSet.cancelDownloadTask();
+        static int appMessages;
+        static QtMessageHandler previousHandler;
+        appMessages = 0;
+        previousHandler =
+            qInstallMessageHandler([](QtMsgType msgType, const QMessageLogContext& context, const QString& message) {
+                if (qstrcmp(context.category, "API.QGCApplication.AppMessage") == 0) {
+                    appMessages++;
+                }
+                previousHandler(msgType, context, message);
+            });
+        monitor.answerHeldCheck(std::nullopt);
+        (void) qInstallMessageHandler(previousHandler);
+        QVERIFY(!tileSet.downloading());
+        QCOMPARE(appMessages, 0);
+    } else {
+        // Nothing would tell the user why a set they asked for stays empty
+        expectAppMessage(QRegularExpression(QStringLiteral("Terrain Not Downloaded.*Waiting.*did not start")));
+        monitor.answerHeldCheck(std::nullopt);
+        verifyExpectedLogMessage();
+        QVERIFY(!tileSet.downloading());
+        QVERIFY(waitForTileCache());
+    }
 }
 
 void QGCCachedTileSetTest::_testUnusableTileIsCountedAsAnError_data()
@@ -389,8 +392,7 @@ void QGCCachedTileSetTest::_testUnusableTileIsCountedAsAnError()
     QGCCachedTileSet tileSet(QStringLiteral("Unusable"));
 
     expectLogMessage("QtLocationPlugin.QGCCachedTileSet", QtWarningMsg, QRegularExpression(warning));
-    tileSet.tileDownloaded(UrlFactory::getTileHash(terrain, 1, 1, QGCTerrainElevationProvider::kMaxZoom), body,
-                           TerrainDataMonitor::instance()->dataGeneration());
+    tileSet.tileDownloaded(UrlFactory::getTileHash(terrain, 1, 1, QGCTerrainElevationProvider::kMaxZoom), body);
     verifyExpectedLogMessage();
 
     QCOMPARE(tileSet.errorCount(), static_cast<quint32>(1));

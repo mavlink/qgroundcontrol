@@ -1,6 +1,7 @@
 #include "QGCCachedTileSet.h"
 
 #include "ElevationMapProvider.h"
+#include "QGCApplication.h"
 #include "QGCFormat.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMapEngine.h"
@@ -57,6 +58,10 @@ void QGCCachedTileSet::createDownloadTask()
         _noMoreTiles = false;
     }
 
+    if (_awaitDataVersionCheck()) {
+        return;
+    }
+
     QGCGetTileDownloadListTask *task = new QGCGetTileDownloadListTask(_id, kTileBatchSize);
     (void) connect(task, &QGCGetTileDownloadListTask::tileListFetched, this, &QGCCachedTileSet::_tileListFetched);
     if (_manager) {
@@ -70,6 +75,35 @@ void QGCCachedTileSet::createDownloadTask()
     emit totalTilesSizeChanged();
 
     _batchRequested = true;
+}
+
+bool QGCCachedTileSet::_awaitDataVersionCheck()
+{
+    const SharedMapProvider provider = UrlFactory::getMapProviderFromProviderType(_type);
+    if (!provider || !provider->hasDataVersion()) {
+        return false;
+    }
+    TerrainDataMonitor* const monitor = _dataMonitor ? _dataMonitor : TerrainDataMonitor::instance();
+    if (monitor->versionChecked()) {
+        return false;
+    }
+
+    monitor->whenVersionChecked(this, [this](bool versionChecked) {
+        if (versionChecked) {
+            createDownloadTask();
+            return;
+        }
+        setDownloading(false);
+        if (_cancelPending) {
+            return;
+        }
+        qgcApp()->showAppMessage(
+            tr("The download of \"%1\" did not start: QGroundControl could not check the version of its terrain "
+               "data, which needs an internet connection. Resume the download once connected.")
+                .arg(_name),
+            tr("Terrain Not Downloaded"));
+    });
+    return true;
 }
 
 void QGCCachedTileSet::resumeDownloadTask()
@@ -173,7 +207,6 @@ void QGCCachedTileSet::_prepareDownload()
         }
         request.setOriginatingObject(this);
         request.setAttribute(kHashAttribute, tile->hash);
-        request.setAttribute(kDataGenerationAttribute, TerrainDataMonitor::instance()->dataGeneration());
 
         QNetworkReply* const reply = _networkManager->get(request);
         reply->setParent(this);
@@ -230,7 +263,7 @@ void QGCCachedTileSet::_networkReplyFinished()
     }
     qCDebug(QGCCachedTileSetLog) << "Tile fetched:" << hash;
 
-    tileDownloaded(hash, reply->readAll(), reply->request().attribute(kDataGenerationAttribute).toInt());
+    tileDownloaded(hash, reply->readAll());
     _prepareDownload();
 }
 
@@ -250,7 +283,7 @@ void QGCCachedTileSet::_tileUnusable(const QString& hash)
     }
 }
 
-void QGCCachedTileSet::tileDownloaded(const QString& hash, QByteArray image, int dataGeneration)
+void QGCCachedTileSet::tileDownloaded(const QString& hash, QByteArray image)
 {
     if (image.isEmpty()) {
         qCWarning(QGCCachedTileSetLog) << "Empty Image";
@@ -263,18 +296,6 @@ void QGCCachedTileSet::tileDownloaded(const QString& hash, QByteArray image, int
     if (!mapProvider) {
         qCWarning(QGCCachedTileSetLog) << "Invalid map provider for type:" << type;
         _tileUnusable(hash);
-        return;
-    }
-
-    if (mapProvider->hasDataVersion() && TerrainDataMonitor::instance()->tileMayBeReplaced(dataGeneration)) {
-        qCDebug(QGCCachedTileSetLog) << "Tile" << hash << "may be of a replaced data version, downloading it again";
-        QGCUpdateTileDownloadStateTask* const task =
-            new QGCUpdateTileDownloadStateTask(_id, QGCTile::StatePending, hash);
-        if (!getQGCMapEngine()->addTask(task)) {
-            task->deleteLater();
-        }
-        // The batch this tile came in may have been the last one
-        _noMoreTiles = false;
         return;
     }
 

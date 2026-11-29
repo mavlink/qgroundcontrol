@@ -335,7 +335,7 @@ void QGCApplication::_initForNormalAppBoot()
     LinkManager::instance()->init();
     GPSManager::instance()->init();
     VideoManager::instance()->init(mainRootWindow());
-    TerrainDataMonitor::instance()->start();
+    TerrainDataMonitor::instance()->check();
 
     // Set the window icon now that custom plugin has a chance to override it
 #ifdef Q_OS_LINUX

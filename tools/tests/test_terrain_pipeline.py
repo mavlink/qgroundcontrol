@@ -191,9 +191,9 @@ def test_tilejson_describes_the_published_tiles(prefix: str | None, tiles: str) 
 
 
 def test_tilejson_carries_the_update_notice_for_users() -> None:
-    notice = metadata.Notice("critical", "Coastal heights were too low; re-plan missions.")
+    notice = metadata.Notice("Coastal heights were too low; re-plan missions.")
     doc = metadata.tilejson("https://example.test", None, "1.1.0", notice)
-    assert doc["notice"] == {"severity": "critical", "text": notice.text}
+    assert doc["notice"] == {"text": notice.text}
     assert "notice" not in metadata.tilejson("https://example.test", "validation", "0.1.0")
 
 

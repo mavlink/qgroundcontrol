@@ -21,18 +21,15 @@ class MetadataFile(NamedTuple):
     content_type: str
 
 
-NOTICE_SEVERITIES = ("info", "critical")
-
-
 class Notice(NamedTuple):
-    """Why the data version changed; QGC shows it when it discards its cached tiles."""
+    """What was wrong with the data before this version.
 
-    severity: str
+    QGC shows it when it discards its cached tiles.
+    """
+
     text: str
 
     def validate(self) -> None:
-        if self.severity not in NOTICE_SEVERITIES:
-            raise ValueError(f"Notice severity must be one of {', '.join(NOTICE_SEVERITIES)}")
         if not self.text.strip():
             raise ValueError("Notice text must not be empty")
 
@@ -50,8 +47,8 @@ def tilejson(
 ) -> dict[str, object]:
     """TileJSON 3.0.0 plus the elevation conventions consumers need (extra keys are allowed).
 
-    ``version`` is the data version: clients key their tile caches on it, so it changes
-    whenever published tiles change. ``notice`` tells users why.
+    ``version`` is the data version: clients discard their cached tiles when it changes, so it
+    changes only to correct an error in the published tiles. ``notice`` tells users what was wrong.
     """
     base = f"{public_url}/{prefix}" if prefix else public_url
     doc: dict[str, object] = {
@@ -76,7 +73,7 @@ def tilejson(
     }
     if notice is not None:
         notice.validate()
-        doc["notice"] = {"severity": notice.severity, "text": notice.text}
+        doc["notice"] = {"text": notice.text}
     return doc
 
 

@@ -1,51 +1,19 @@
 #include "TerrainDataMonitorTest.h"
 
 #include <QtCore/QRegularExpression>
+#include <QtCore/QScopedPointer>
 #include <QtTest/QSignalSpy>
 
 #include "ElevationMapProvider.h"
 #include "QGCCacheTile.h"
+#include "QGCCachedTileSet.h"
 #include "QGCMapEngine.h"
 #include "QGCMapTasks.h"
 #include "QGCMapUrlEngine.h"
+#include "ScriptedTerrainDataMonitor.h"
 #include "TerrainDataMonitor.h"
 
-using namespace std::chrono_literals;
-
 namespace {
-
-/// A monitor whose server and tile cache answer as they are told to
-class ScriptedTerrainDataMonitor : public TerrainDataMonitor
-{
-public:
-    explicit ScriptedTerrainDataMonitor(std::optional<bool> tilesDeleted)
-        : _tilesDeleted(tilesDeleted)
-    {}
-
-    /// What the server answers to each check in turn; nothing when it is not reached
-    QList<std::optional<QByteArray>> fetches;
-    QStringList versionsGiven;
-
-    void check() { _check(); }
-
-    std::chrono::milliseconds nextCheckDelay() const { return _checkTimer.intervalAsDuration(); }
-
-protected:
-    void _fetchTileJson(std::function<void(std::optional<QByteArray> tileJson)> done) override
-    {
-        done(fetches.takeFirst());
-    }
-
-    void _updateCachedVersion(const QString& version,
-                              std::function<void(std::optional<bool> tilesDeleted)> done) override
-    {
-        versionsGiven.append(version);
-        done(_tilesDeleted);
-    }
-
-private:
-    const std::optional<bool> _tilesDeleted;
-};
 
 /// The monitor as shipped, with its tile cache reachable
 class RealCacheMonitor : public TerrainDataMonitor
@@ -59,96 +27,80 @@ public:
 void TerrainDataMonitorTest::_testNoticeWhenTilesWereDiscarded_data()
 {
     QTest::addColumn<QByteArray>("tileJson");
+    QTest::addColumn<bool>("tilesDeleted");
+    QTest::addColumn<QStringList>("deletedTileSets");
     QTest::addColumn<QString>("expectedMessage");
 
-    QTest::newRow("info notice")
-        << QByteArray(R"({"version": "1.0.1", "notice": {"severity": "info", "text": "Finer coastlines"}})")
-        << QStringLiteral(
-               "^(?!.*stored on a vehicle).*Terrain Data Updated.*updated to version 1\\.0\\.1"
-               ".*What changed: Finer coastlines.*downloaded was removed.*Offline map sets that were complete download "
-               "their terrain");
-    QTest::newRow("critical notice")
-        << QByteArray(R"({"version": "1.0.1", "notice": {"severity": "critical", "text": "Re-plan near Aragats"}})")
-        << QStringLiteral(
-               "Terrain Data Corrected.*error.*corrected in version 1\\.0\\.1"
-               ".*What changed: Re-plan near Aragats.*downloaded was removed.*Offline map sets that were complete "
-               "download their terrain"
-               ".*stored on a vehicle");
+    const QString always = QStringLiteral("Terrain Data Corrected.*error.*corrected in version 1\\.0\\.1");
+    const QString tilesRemoved = QStringLiteral(".*may hold the error and was removed");
+    const QString setsRemoved =
+        QStringLiteral(".*offline terrain tile sets were removed: Home Elevation, Field Elevation\\.");
+    const QString leftToDo = QStringLiteral(".*stored on a vehicle");
+    const QStringList tileSets{QStringLiteral("Home Elevation"), QStringLiteral("Field Elevation")};
+
+    QTest::newRow("notice") << QByteArray(R"({"version": "1.0.1", "notice": {"text": "Re-plan near Aragats"}})") << true
+                            << QStringList()
+                            << QStringLiteral("^(?!.*tile sets were removed).*") + always +
+                                   QStringLiteral(".*What changed: Re-plan near Aragats") + tilesRemoved + leftToDo;
     // Tiles are never discarded silently, even when the publisher said nothing
-    QTest::newRow("no notice") << QByteArray(R"({"version": "1.0.1"})")
-                               << QStringLiteral(
-                                      "^(?!.*What changed).*Terrain Data Updated"
-                                      ".*updated to version 1\\.0\\.1.*downloaded was removed"
-                                      ".*Offline map sets that were complete download their terrain");
+    QTest::newRow("no notice") << QByteArray(R"({"version": "1.0.1"})") << true << QStringList()
+                               << QStringLiteral("^(?!.*What changed).*") + always + tilesRemoved + leftToDo;
+    // Nothing downloads their terrain again: their user has to know which to create anew
+    QTest::newRow("offline tile sets deleted")
+        << QByteArray(R"({"version": "1.0.1"})") << true << tileSets << always + tilesRemoved + setsRemoved + leftToDo;
+    // Sets that had yet to download their first tile: no terrain was removed, and saying so would be false
+    QTest::newRow("only empty offline tile sets deleted")
+        << QByteArray(R"({"version": "1.0.1"})") << false << tileSets
+        << QStringLiteral("^(?!.*may hold the error).*") + always + setsRemoved + leftToDo;
 }
 
 void TerrainDataMonitorTest::_testNoticeWhenTilesWereDiscarded()
 {
     QFETCH(QByteArray, tileJson);
+    QFETCH(bool, tilesDeleted);
+    QFETCH(QStringList, deletedTileSets);
     QFETCH(QString, expectedMessage);
 
-    ScriptedTerrainDataMonitor monitor(true /* tilesDeleted */);
+    ScriptedTerrainDataMonitor monitor(
+        TerrainCacheUpdate{.tilesDeleted = tilesDeleted, .deletedTileSets = deletedTileSets});
+    monitor.fetches = {tileJson};
     QSignalSpy changedSpy(&monitor, &TerrainDataMonitor::dataVersionChanged);
 
     expectAppMessage(QRegularExpression(expectedMessage));
-    monitor.processTileJson(tileJson);
+    monitor.check();
     verifyExpectedLogMessage();
 
     QCOMPARE(monitor.versionsGiven, QStringList{QStringLiteral("1.0.1")});
-    QCOMPARE(changedSpy.count(), 1);
-    QCOMPARE(changedSpy.first().first().toString(), QStringLiteral("1.0.1"));
+    // Only tiles can have been decoded: whatever did so drops them
+    QCOMPARE(changedSpy.count(), tilesDeleted ? 1 : 0);
+    QVERIFY(monitor.versionChecked());
 }
 
 void TerrainDataMonitorTest::_testNothingIsAnnouncedWhenNoTilesWereDiscarded()
 {
-    const QByteArray tileJson(R"({"version": "1.0.1", "notice": {"severity": "critical", "text": "Re-plan"}})");
-
     // The cache held this version already, or held no terrain: telling a user that terrain they
     // never downloaded was removed would be false
-    ScriptedTerrainDataMonitor untouched(false /* tilesDeleted */);
+    ScriptedTerrainDataMonitor untouched;
     QSignalSpy untouchedSpy(&untouched, &TerrainDataMonitor::dataVersionChanged);
-    untouched.processTileJson(tileJson);
+    untouched.succeedCheck();
     QCOMPARE(untouchedSpy.count(), 0);
+    QVERIFY(untouched.versionChecked());
 
-    // The cache could not record the version: it kept its tiles, and the next check asks again
+    // The cache could not record the version: it kept its tiles, which are still not known to be
+    // of the published version
     ScriptedTerrainDataMonitor failing(std::nullopt);
     QSignalSpy failingSpy(&failing, &TerrainDataMonitor::dataVersionChanged);
-    for (int check = 0; check < 2; check++) {
-        expectLogMessage("Terrain.TerrainDataMonitor", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("did not record")));
-        failing.processTileJson(tileJson);
-        verifyExpectedLogMessage();
-    }
-    QCOMPARE(failing.versionsGiven.count(), 2);
+    expectLogMessage("Terrain.TerrainDataMonitor", QtWarningMsg, QRegularExpression(QStringLiteral("did not record")));
+    failing.succeedCheck();
+    verifyExpectedLogMessage();
+    QCOMPARE(failing.versionsGiven.count(), 1);
     QCOMPARE(failingSpy.count(), 0);
-}
-
-void TerrainDataMonitorTest::_testAVersionReplacedDuringTheSessionIsSignalled()
-{
-    // With persistence disabled the cache never holds the tiles a session decoded, so it has
-    // none to delete. Whatever decoded them must still drop them, and no dialog claims that
-    // downloaded terrain was removed.
-    ScriptedTerrainDataMonitor monitor(false /* tilesDeleted */);
-    QSignalSpy changedSpy(&monitor, &TerrainDataMonitor::dataVersionChanged);
-
-    monitor.processTileJson(R"({"version": "1.0.0"})");
-    monitor.processTileJson(R"({"version": "1.0.0"})");
-    QCOMPARE(changedSpy.count(), 0);
-
-    // A tile requested before this point may be of the version that was replaced
-    const int generationBefore = monitor.dataGeneration();
-    QVERIFY(!monitor.tileMayBeReplaced(generationBefore));
-
-    monitor.processTileJson(R"({"version": "1.0.1"})");
-    QCOMPARE(changedSpy.count(), 1);
-    QCOMPARE(changedSpy.first().first().toString(), QStringLiteral("1.0.1"));
-    QVERIFY(monitor.tileMayBeReplaced(generationBefore));
-    QVERIFY(!monitor.tileMayBeReplaced(monitor.dataGeneration()));
+    QVERIFY(!failing.versionChecked());
 }
 
 void TerrainDataMonitorTest::_testUnusableTileJsonNeverReachesTheCache()
 {
-    ScriptedTerrainDataMonitor monitor(true /* tilesDeleted */);
+    ScriptedTerrainDataMonitor monitor(TerrainCacheUpdate{.tilesDeleted = true, .deletedTileSets = {}});
 
     // The log tells an answer from something other than the server, such as an error page served
     // with HTTP 200, from a published document that is wrong
@@ -157,52 +109,66 @@ void TerrainDataMonitorTest::_testUnusableTileJsonNeverReachesTheCache()
         {QByteArray(R"({"name": "x"})"), QStringLiteral("has no version")},
     };
     for (const auto& [tileJson, warning] : unusable) {
+        monitor.fetches = {tileJson};
         expectLogMessage("Terrain.TerrainDataMonitor", QtWarningMsg, QRegularExpression(warning));
-        monitor.processTileJson(tileJson);
+        monitor.check();
         verifyExpectedLogMessage();
     }
 
     QVERIFY(monitor.versionsGiven.isEmpty());
+    QVERIFY(!monitor.versionChecked());
 }
 
-void TerrainDataMonitorTest::_testAnUnreachableServerIsRetriedSooner()
+void TerrainDataMonitorTest::_testTheVersionIsCheckedAgainOnlyWhenAskedFor()
 {
-    ScriptedTerrainDataMonitor monitor(false /* tilesDeleted */);
-    const QByteArray tileJson(R"({"version": "1.0.1"})");
-    // QGC started before the network was up, which then stays away for a while
-    monitor.fetches = {std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt,
-                       std::nullopt, std::nullopt, std::nullopt, tileJson,     std::nullopt};
+    ScriptedTerrainDataMonitor monitor;
+    QList<bool> answers;
+    const auto answer = [&answers](bool versionChecked) { answers.append(versionChecked); };
 
-    QList<std::chrono::milliseconds> delays;
-    monitor.start();
-    delays.append(monitor.nextCheckDelay());
-    while (!monitor.fetches.isEmpty()) {
-        monitor.check();
-        delays.append(monitor.nextCheckDelay());
+    // QGC started before the network was up: nothing tries again by itself
+    monitor.fetches = {std::nullopt};
+    monitor.check();
+    QCOMPARE(monitor.fetchCount, 1);
+    QVERIFY(!monitor.versionChecked());
+
+    // Whatever needs a tile from the network asks, and waits for the answer of one check
+    monitor.whenVersionChecked(this, answer);
+    monitor.whenVersionChecked(this, answer);
+    {
+        QObject gone;
+        monitor.whenVersionChecked(&gone, answer);
     }
+    monitor.check();
+    QCOMPARE(monitor.fetchCount, 2);
+    QVERIFY(answers.isEmpty());
+    monitor.answerHeldCheck(std::nullopt);
+    QCOMPARE(answers, (QList<bool>{false, false}));
 
-    // Twice as long each time, never rarer than the routine check; once reached, the routine
-    // check; and from the start again when the server is next out of reach
-    const QList<std::chrono::milliseconds> expected = {1min, 2min, 4min, 8min, 16min, 32min, 60min, 60min, 60min, 1min};
-    QCOMPARE(delays, expected);
+    monitor.whenVersionChecked(this, answer);
+    QCOMPARE(monitor.fetchCount, 3);
+    monitor.answerHeldCheck(QByteArray(R"({"version": "1.0.1"})"));
+    QCOMPARE(answers, (QList<bool>{false, false, true}));
+    QVERIFY(monitor.versionChecked());
+
+    // Once checked, the version is not asked for again in this session
+    monitor.check();
+    monitor.whenVersionChecked(this, answer);
+    QCOMPARE(monitor.fetchCount, 3);
+    QCOMPARE(answers, (QList<bool>{false, false, true, true}));
     QCOMPARE(monitor.versionsGiven, QStringList{QStringLiteral("1.0.1")});
-
-    // start() is for the application's boot only
-    monitor.fetches = {tileJson};
-    monitor.start();
-    QCOMPARE(monitor.fetches.count(), 1);
 }
 
-void TerrainDataMonitorTest::_testTheTileCacheReportsWhetherItDiscardedTiles()
+void TerrainDataMonitorTest::_testTheTileCacheReportsWhatItDiscarded()
 {
     RealCacheMonitor monitor;
     QGCMapEngine* const engine = getQGCMapEngine();
     engine->ensureInitialized();
     const QString terrain = QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey);
 
-    QList<std::optional<bool>> results;
+    QList<std::optional<TerrainCacheUpdate>> results;
     const auto update = [&](const QString& version) {
-        monitor._updateCachedVersion(version, [&](std::optional<bool> tilesDeleted) { results.append(tilesDeleted); });
+        monitor._updateCachedVersion(
+            version, [&](std::optional<TerrainCacheUpdate> cacheUpdate) { results.append(cacheUpdate); });
     };
 
     // Whatever an earlier test left in this run's cache goes with the first version
@@ -210,18 +176,42 @@ void TerrainDataMonitorTest::_testTheTileCacheReportsWhetherItDiscardedTiles()
     QTRY_COMPARE_WITH_TIMEOUT(results.count(), 1, TestTimeout::mediumMs());
     QVERIFY(results.last().has_value());
 
-    auto* tile = new QGCCacheTile(UrlFactory::getTileHash(terrain, 1, 1, 13), QByteArray(100, 'T'),
-                                  QStringLiteral("png"), terrain);
-    QVERIFY(engine->addTask(new QGCSaveTileTask(tile)));
+    // Terrain that was only looked at, and an offline tile set that holds some
+    QVERIFY(engine->addTask(new QGCSaveTileTask(new QGCCacheTile(
+        UrlFactory::getTileHash(terrain, 1, 1, 13), QByteArray(100, 'T'), QStringLiteral("png"), terrain))));
+    const QString setName = QStringLiteral("Monitor Test Elevation");
+    QGCCachedTileSet* const tileSet = new QGCCachedTileSet(setName);
+    tileSet->setMapTypeStr(terrain);
+    tileSet->setType(terrain);
+    tileSet->setTopleftLat(10.021);
+    tileSet->setTopleftLon(40.02);
+    tileSet->setBottomRightLat(10.02);
+    tileSet->setBottomRightLon(40.021);
+    tileSet->setMinZoom(QGCTerrainElevationProvider::kMaxZoom);
+    tileSet->setMaxZoom(QGCTerrainElevationProvider::kMaxZoom);
+    tileSet->setTotalTileCount(1);
+    bool saved = false;
+    QGCCreateTileSetTask* const createTask = new QGCCreateTileSetTask(tileSet);
+    (void) connect(createTask, &QGCCreateTileSetTask::tileSetSaved, this, [&saved]() { saved = true; });
+    QVERIFY(engine->addTask(createTask));
+    QTRY_VERIFY_WITH_TIMEOUT(saved, TestTimeout::mediumMs());
+    const QScopedPointer<QGCCachedTileSet> tileSetOwner(tileSet);
+    QVERIFY(engine->addTask(
+        new QGCSaveTileTask(new QGCCacheTile(UrlFactory::getTileHash(terrain, 2, 2, 13), QByteArray(100, 'T'),
+                                             QStringLiteral("png"), terrain, tileSet->id()))));
 
     update(QStringLiteral("0.0.2"));
     QTRY_COMPARE_WITH_TIMEOUT(results.count(), 2, TestTimeout::mediumMs());
-    QCOMPARE(results.last(), std::optional<bool>(true));
+    QVERIFY(results.last().has_value());
+    QVERIFY(results.last()->tilesDeleted);
+    QCOMPARE(results.last()->deletedTileSets, QStringList{setName});
 
     // A version that differs is nothing to report once no tile of the old one is left
     update(QStringLiteral("0.0.3"));
     QTRY_COMPARE_WITH_TIMEOUT(results.count(), 3, TestTimeout::mediumMs());
-    QCOMPARE(results.last(), std::optional<bool>(false));
+    QVERIFY(results.last().has_value());
+    QVERIFY(!results.last()->tilesDeleted);
+    QVERIFY(results.last()->deletedTileSets.isEmpty());
 }
 
 UT_REGISTER_TEST(TerrainDataMonitorTest, TestLabel::Unit, TestLabel::Terrain)

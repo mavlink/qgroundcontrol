@@ -6,6 +6,7 @@
 target_sources(
     QGCUnitTests
     PRIVATE
+        ScriptedTerrainDataMonitor.h
         TerrainDataMonitorTest.cc
         TerrainDataMonitorTest.h
         TerrainQueryTest.cc

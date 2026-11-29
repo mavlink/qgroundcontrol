@@ -20,7 +20,6 @@
 #include "HeightField.h"
 #include "QGCMapUrlEngine.h"
 #include "QGeoFileTileCacheQGC.h"
-#include "TerrainDataMonitor.h"
 #include "TerrariumTileFetcher.h"
 #include "TileMath.h"
 #include "UnitTestTileGenerator.h"
@@ -300,7 +299,7 @@ void TerrariumTileFetcherTest::_oversizeGridSizeFails()
     // A gridSize beyond the supported maximum is a programming error: warn and
     // fail async like the other invalid inputs
     MockNam nam;
-    TerrariumTileFetcher source(nullptr, &nam);
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
     QSignalSpy readySpy(&source, &HeightSource::patchHeightsReady);
     QSignalSpy failedSpy(&source, &HeightSource::patchHeightsFailed);
 
@@ -321,7 +320,7 @@ void TerrariumTileFetcherTest::_invalidKeyFails()
     // An invalid key must fail asynchronously before any shift arithmetic or
     // fetch machinery runs
     MockNam nam;
-    TerrariumTileFetcher source(nullptr, &nam);
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
     QSignalSpy readySpy(&source, &HeightSource::patchHeightsReady);
     QSignalSpy failedSpy(&source, &HeightSource::patchHeightsFailed);
 
@@ -345,7 +344,7 @@ void TerrariumTileFetcherTest::_networkFallbackDeliversAndCaches()
 
     MockNam nam;
     nam.body = UnitTestTileGenerator::syntheticTerrariumTileData(key.x, key.y, key.zoom);
-    TerrariumTileFetcher source(nullptr, &nam);
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
     QSignalSpy readySpy(&source, &HeightSource::patchHeightsReady);
 
     // Two forced generator misses: the first request must fall back to the
@@ -370,52 +369,59 @@ void TerrariumTileFetcherTest::_networkFallbackDeliversAndCaches()
     QCOMPARE(nam.requestCount, 1);  // cached by write-back: no second network fetch
 }
 
-void TerrariumTileFetcherTest::_tileFetchedBeforeDataReplacementNotCached_data()
+void TerrariumTileFetcherTest::_networkFetchWaitsForTheDataVersionCheck_data()
 {
-    QTest::addColumn<bool>("updatePending");
+    QTest::addColumn<bool>("checkSucceeds");
     QTest::addColumn<int>("zoom");
 
-    // A tile each: one that was stored would answer the other row's first request
-    QTest::newRow("version update pending in the cache") << true << 3;
-    QTest::newRow("data replaced") << false << 11;
+    // A tile each: one that was stored would answer the other row's request
+    QTest::newRow("the check succeeds") << true << 3;
+    QTest::newRow("the check fails") << false << 11;
 }
 
-void TerrariumTileFetcherTest::_tileFetchedBeforeDataReplacementNotCached()
+void TerrariumTileFetcherTest::_networkFetchWaitsForTheDataVersionCheck()
 {
-    QFETCH(bool, updatePending);
+    QFETCH(bool, checkSucceeds);
     QFETCH(int, zoom);
 
     const TileMath::TileKey key = keyOver(flat10Region().center(), zoom);
 
     MockNam nam;
     nam.body = UnitTestTileGenerator::syntheticTerrariumTileData(key.x, key.y, key.zoom);
-    nam.holdReplies = true;
-    TerrariumTileFetcher source(nullptr, &nam);
+    // QGC has just started: the published data version is still being asked for
+    ScriptedTerrainDataMonitor monitor;
+    TerrariumTileFetcher source(nullptr, &nam, &monitor);
     QSignalSpy readySpy(&source, &HeightSource::patchHeightsReady);
-    QSignalSpy replacedSpy(&source, &HeightSource::sourceDataReplaced);
+    QSignalSpy failedSpy(&source, &HeightSource::patchHeightsFailed);
 
-    UnitTestTileGenerator::setForcedMissCount(2);
+    UnitTestTileGenerator::setForcedMissCount(1);
     const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
 
+    // Two requests for the tile share the one wait
     source.requestPatchHeights(key, kGridSize);
-    QTRY_COMPARE_WITH_TIMEOUT(nam.requestCount, 1, TestTimeout::mediumMs());
+    source.requestPatchHeights(key, kGridSize);
+    QTRY_COMPARE_WITH_TIMEOUT(monitor.fetchCount, 1, TestTimeout::mediumMs());
 
-    // The reply was sent before the server replaced its data, and arrives after the cache was
-    // told to drop the tiles of that version
-    TerrainDataMonitor* const monitor = TerrainDataMonitor::instance();
-    if (updatePending) {
-        monitor->processTileJson(R"({"version": "fetcher-test"})");
-        QVERIFY(monitor->updatingCachedVersion());
+    // Fetched now, the tile would be stored as one of the version the cache has recorded, which
+    // the check may be about to find replaced
+    QCOMPARE(nam.requestCount, 0);
+    QVERIFY(readySpy.isEmpty());
+    QVERIFY(failedSpy.isEmpty());
+
+    if (checkSucceeds) {
+        monitor.answerHeldCheck(QByteArray(R"({"version": "1.0.1"})"));
+        QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 2, TestTimeout::mediumMs());
+        QCOMPARE(nam.requestCount, 1);
+        QVERIFY(failedSpy.isEmpty());
     } else {
-        emit monitor->dataVersionChanged(QStringLiteral("fetcher-test"));
-        QCOMPARE(replacedSpy.count(), 1);
+        expectLogMessage("GeoMap.TerrariumTileFetcher", QtWarningMsg,
+                         QRegularExpression(QStringLiteral("data version could not be checked")));
+        monitor.answerHeldCheck(std::nullopt);
+        QTRY_COMPARE_WITH_TIMEOUT(failedSpy.count(), 2, TestTimeout::mediumMs());
+        QCOMPARE(nam.requestCount, 0);
+        QVERIFY(readySpy.isEmpty());
+        verifyExpectedLogMessage();
     }
-    nam.replies.at(0)->finishNormally();
-    QCOMPARE(readySpy.count(), 1);
-
-    // Stored, the tile would answer this request in the network's place
-    source.requestPatchHeights(key, kGridSize);
-    QTRY_COMPARE_WITH_TIMEOUT(nam.requestCount, 2, TestTimeout::mediumMs());
 }
 
 void TerrariumTileFetcherTest::_networkErrorFails()
@@ -423,7 +429,7 @@ void TerrariumTileFetcherTest::_networkErrorFails()
     constexpr int zoom = 12;
 
     MockNam nam;  // empty body: canned network error
-    TerrariumTileFetcher source(nullptr, &nam);
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
     QSignalSpy readySpy(&source, &HeightSource::patchHeightsReady);
     QSignalSpy failedSpy(&source, &HeightSource::patchHeightsFailed);
 
@@ -453,7 +459,7 @@ void TerrariumTileFetcherTest::_networkGarbageBodyFailsAndNotCached()
 
     MockNam nam;
     nam.body = QByteArrayLiteral("this is not a png");
-    TerrariumTileFetcher source(nullptr, &nam);
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
     QSignalSpy readySpy(&source, &HeightSource::patchHeightsReady);
     QSignalSpy failedSpy(&source, &HeightSource::patchHeightsFailed);
 
@@ -488,7 +494,7 @@ void TerrariumTileFetcherTest::_networkWrongSizeImageFailsAndNotCached()
     QVERIFY(buffer.open(QIODevice::WriteOnly));
     QVERIFY(placeholder.save(&buffer, "PNG"));
 
-    TerrariumTileFetcher source(nullptr, &nam);
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
     QSignalSpy readySpy(&source, &HeightSource::patchHeightsReady);
     QSignalSpy failedSpy(&source, &HeightSource::patchHeightsFailed);
 
@@ -523,7 +529,7 @@ void TerrariumTileFetcherTest::_cachedUnusableTileFallsBackToNetwork()
 
     MockNam nam;
     nam.body = UnitTestTileGenerator::syntheticTerrariumTileData(key.x, key.y, key.zoom);
-    TerrariumTileFetcher source(nullptr, &nam);
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
     QSignalSpy readySpy(&source, &HeightSource::patchHeightsReady);
     QSignalSpy failedSpy(&source, &HeightSource::patchHeightsFailed);
 
@@ -545,7 +551,7 @@ void TerrariumTileFetcherTest::_duplicateRequestsShareOneFetch()
 
     MockNam nam;
     nam.body = UnitTestTileGenerator::syntheticTerrariumTileData(key.x, key.y, key.zoom);
-    TerrariumTileFetcher source(nullptr, &nam);
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
     QSignalSpy readySpy(&source, &HeightSource::patchHeightsReady);
 
     UnitTestTileGenerator::setForcedMissCount(2);
@@ -571,7 +577,7 @@ void TerrariumTileFetcherTest::_cancelOneWaiterKeepsSharedFetchAlive()
 
     MockNam nam;
     nam.body = UnitTestTileGenerator::syntheticTerrariumTileData(key.x, key.y, key.zoom);
-    TerrariumTileFetcher source(nullptr, &nam);
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
     QSignalSpy readySpy(&source, &HeightSource::patchHeightsReady);
     QSignalSpy failedSpy(&source, &HeightSource::patchHeightsFailed);
 
@@ -598,7 +604,7 @@ void TerrariumTileFetcherTest::_cancelDestroysAbortedReply()
     MockNam nam;
     nam.body = UnitTestTileGenerator::syntheticTerrariumTileData(key.x, key.y, key.zoom);
     nam.holdReplies = true;
-    TerrariumTileFetcher source(nullptr, &nam);
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
 
     UnitTestTileGenerator::setForcedMissCount(1);
     const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
@@ -621,7 +627,7 @@ void TerrariumTileFetcherTest::_staleCancelledReplyDoesNotFailNewRequest()
     MockNam nam;
     nam.body = UnitTestTileGenerator::syntheticTerrariumTileData(key.x, key.y, key.zoom);
     nam.holdReplies = true;
-    TerrariumTileFetcher source(nullptr, &nam);
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
     QSignalSpy readySpy(&source, &HeightSource::patchHeightsReady);
     QSignalSpy failedSpy(&source, &HeightSource::patchHeightsFailed);
 
@@ -700,7 +706,7 @@ void TerrariumTileFetcherTest::_duplicateTileRequestsShareOneFetch()
     MockNam nam;
     nam.body = UnitTestTileGenerator::syntheticTerrariumTileData(key.x, key.y, key.zoom);
     HeightField field;
-    TerrariumTileFetcher source(nullptr, &nam);
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
     source.setHeightField(&field);
     QSignalSpy regionSpy(&field, &HeightField::regionChanged);
 
@@ -724,7 +730,7 @@ void TerrariumTileFetcherTest::_heldTileNotRefetched()
     MockNam nam;
     nam.body = UnitTestTileGenerator::syntheticTerrariumTileData(key.x, key.y, key.zoom);
     HeightField field;
-    TerrariumTileFetcher source(nullptr, &nam);
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
     source.setHeightField(&field);
     QSignalSpy regionSpy(&field, &HeightField::regionChanged);
 
@@ -749,7 +755,7 @@ void TerrariumTileFetcherTest::_tileFetchFailureLeavesFieldIntact()
 
     MockNam nam;  // empty body: canned network error
     HeightField field;
-    TerrariumTileFetcher source(nullptr, &nam);
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
     source.setHeightField(&field);
     QSignalSpy regionSpy(&field, &HeightField::regionChanged);
     QSignalSpy replyFinishedSpy(&nam, &QNetworkAccessManager::finished);
@@ -782,7 +788,7 @@ void TerrariumTileFetcherTest::_fieldRequestKeepsFetchAliveAfterCancel()
     nam.body = UnitTestTileGenerator::syntheticTerrariumTileData(key.x, key.y, key.zoom);
     nam.holdReplies = true;
     HeightField field;
-    TerrariumTileFetcher source(nullptr, &nam);
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
     source.setHeightField(&field);
     QSignalSpy regionSpy(&field, &HeightField::regionChanged);
     QSignalSpy readySpy(&source, &HeightSource::patchHeightsReady);
@@ -809,7 +815,7 @@ void TerrariumTileFetcherTest::_fieldRequestKeepsFetchAliveAfterCancel()
 void TerrariumTileFetcherTest::_tileRequestGuards()
 {
     MockNam nam;
-    TerrariumTileFetcher source(nullptr, &nam);
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
 
     // No field attached: rejected before any fetch machinery runs
     expectLogMessage("GeoMap.TerrariumTileFetcher", QtWarningMsg,
@@ -859,7 +865,7 @@ void TerrariumTileFetcherTest::_fineTileHeldUntilAnchorsArrive()
     nam.body = UnitTestTileGenerator::syntheticTerrariumTileData(key.x, key.y, key.zoom);
     nam.holdReplies = true;
     HeightField field;
-    TerrariumTileFetcher source(nullptr, &nam);
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
     source.setHeightField(&field);
     QSignalSpy regionSpy(&field, &HeightField::regionChanged);
 
@@ -942,7 +948,7 @@ void TerrariumTileFetcherTest::_edgePatchKeepsItsHeightsWhereNoDataLiesBeyond()
         return inSet ? flatTile : QByteArray();
     };
     HeightField field;
-    TerrariumTileFetcher source(nullptr, &nam);
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
     source.setHeightField(&field);
 
     constexpr int kFetchCount = 5;  // the tile, its anchor and the three anchors beyond the corner

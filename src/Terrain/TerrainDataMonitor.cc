@@ -1,7 +1,5 @@
 #include "TerrainDataMonitor.h"
 
-#include <algorithm>
-
 #include <QtCore/QApplicationStatic>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
@@ -36,11 +34,9 @@ std::optional<TerrainDataInfo> TerrainDataInfo::fromTileJson(const QByteArray& t
         return std::nullopt;
     }
 
-    const QJsonObject notice = document.value(QStringLiteral("notice")).toObject();
     return TerrainDataInfo{
         .version = version,
-        .critical = notice.value(QStringLiteral("severity")).toString() == QStringLiteral("critical"),
-        .noticeText = notice.value(QStringLiteral("text")).toString(),
+        .noticeText = document.value(QStringLiteral("notice")).toObject().value(QStringLiteral("text")).toString(),
     };
 }
 
@@ -49,12 +45,6 @@ TerrainDataMonitor::TerrainDataMonitor(QObject* parent)
     , _networkManager(new QNetworkAccessManager(this))
 {
     QGCNetworkHelper::configureProxy(_networkManager);
-
-    _checkTimer.setSingleShot(true);
-    (void) connect(&_checkTimer, &QTimer::timeout, this, &TerrainDataMonitor::_check);
-
-    // Connected first, so that whoever else hears the signal already sees the new generation
-    (void) connect(this, &TerrainDataMonitor::dataVersionChanged, this, [this]() { _dataGeneration++; });
 }
 
 TerrainDataMonitor* TerrainDataMonitor::instance()
@@ -62,34 +52,56 @@ TerrainDataMonitor* TerrainDataMonitor::instance()
     return _terrainDataMonitor();
 }
 
-void TerrainDataMonitor::start()
+void TerrainDataMonitor::check()
 {
-    if (_started) {
-        return;
-    }
-
-    _started = true;
-    _check();
-}
-
-void TerrainDataMonitor::_check()
-{
-    if (_checking) {
+    if (_versionChecked || _checking) {
         return;
     }
 
     _checking = true;
     _fetchTileJson([this](std::optional<QByteArray> tileJson) {
-        _checking = false;
-        if (!tileJson) {
-            _checkTimer.start(_retryDelay);
-            _retryDelay = std::min(_retryDelay * 2, kCheckInterval);
+        const std::optional<TerrainDataInfo> info = tileJson ? TerrainDataInfo::fromTileJson(*tileJson) : std::nullopt;
+        if (!info) {
+            _finishCheck(false);
             return;
         }
-        _retryDelay = kFirstRetryDelay;
-        _checkTimer.start(kCheckInterval);
-        processTileJson(*tileJson);
+
+        _updateCachedVersion(info->version, [this, info = *info](std::optional<TerrainCacheUpdate> update) {
+            if (!update) {
+                // The cache kept its tiles and their version
+                qCWarning(TerrainDataMonitorLog) << "tile cache did not record terrain data version" << info.version;
+                _finishCheck(false);
+                return;
+            }
+            if (update->tilesDeleted) {
+                qCDebug(TerrainDataMonitorLog) << "cached terrain tiles discarded for data version" << info.version;
+                emit dataVersionChanged(info.version);
+            }
+            // A set that had yet to download its first tile is deleted with the others
+            if (update->tilesDeleted || !update->deletedTileSets.isEmpty()) {
+                _tellUser(info, *update);
+            }
+            _finishCheck(true);
+        });
     });
+}
+
+void TerrainDataMonitor::whenVersionChecked(const QObject* context, std::function<void(bool versionChecked)> done)
+{
+    if (_versionChecked) {
+        done(true);
+        return;
+    }
+
+    (void) connect(this, &TerrainDataMonitor::checkFinished, context, done, Qt::SingleShotConnection);
+    check();
+}
+
+void TerrainDataMonitor::_finishCheck(bool versionChecked)
+{
+    _checking = false;
+    _versionChecked = versionChecked;
+    emit checkFinished(versionChecked);
 }
 
 void TerrainDataMonitor::_fetchTileJson(std::function<void(std::optional<QByteArray> tileJson)> done)
@@ -108,70 +120,35 @@ void TerrainDataMonitor::_fetchTileJson(std::function<void(std::optional<QByteAr
     });
 }
 
-void TerrainDataMonitor::processTileJson(const QByteArray& tileJson)
+void TerrainDataMonitor::_tellUser(const TerrainDataInfo& info, const TerrainCacheUpdate& update)
 {
-    const std::optional<TerrainDataInfo> info = TerrainDataInfo::fromTileJson(tileJson);
-    if (!info || _updating) {
-        return;
-    }
-
-    _updating = true;
-    _updateCachedVersion(info->version, [this, info = *info](std::optional<bool> tilesDeleted) {
-        _cachedVersionUpdated(info, tilesDeleted);
-    });
-}
-
-void TerrainDataMonitor::_cachedVersionUpdated(const TerrainDataInfo& info, std::optional<bool> tilesDeleted)
-{
-    _updating = false;
-    if (!tilesDeleted) {
-        // The cache kept its tiles and their version, so the next check tries again
-        qCWarning(TerrainDataMonitorLog) << "tile cache did not record terrain data version" << info.version;
-        return;
-    }
-
-    // With persistence disabled the cache never holds the tiles this session decoded, so it
-    // reports nothing deleted when their version is replaced
-    const bool replacedThisSession = !_sessionVersion.isEmpty() && (_sessionVersion != info.version);
-    _sessionVersion = info.version;
-    if (*tilesDeleted || replacedThisSession) {
-        emit dataVersionChanged(info.version);
-    }
-    if (!*tilesDeleted) {
-        // Nothing this installation had downloaded is affected, so there is nothing to tell
-        return;
-    }
-
-    qCDebug(TerrainDataMonitorLog) << "cached terrain tiles discarded for data version" << info.version;
-
-    // The publisher's notice says what changed in the data. What that did to this installation,
-    // and what is left for the user to do, it cannot know.
+    // The publisher's notice says what was wrong with the data. What that did to this
+    // installation, and what is left for the user to do, it cannot know.
     QStringList paragraphs;
     paragraphs.append(
-        info.critical
-            ? tr("An error in QGroundControl's terrain elevation data was corrected in version %1.").arg(info.version)
-            : tr("QGroundControl's terrain elevation data was updated to version %1.").arg(info.version));
+        tr("An error in QGroundControl's terrain elevation data was corrected in version %1.").arg(info.version));
     if (!info.noticeText.isEmpty()) {
         paragraphs.append(tr("What changed: %1").arg(info.noticeText));
     }
-    QString consequences =
-        tr("Terrain you had already downloaded was removed. Offline map sets that were complete "
-           "download their terrain again now. Other terrain downloads again as you use it. Both need "
-           "an internet connection.");
-    if (info.critical) {
-        consequences += QLatin1Char(' ');
-        consequences +=
-            tr("Plans made with the old data are not updated: check any that use terrain heights in the "
-               "affected area. Terrain already stored on a vehicle is not updated either.");
+    if (update.tilesDeleted) {
+        paragraphs.append(
+            tr("Terrain you had already downloaded may hold the error and was removed. It downloads "
+               "again as you use it, which needs an internet connection."));
     }
-    paragraphs.append(consequences);
+    if (!update.deletedTileSets.isEmpty()) {
+        paragraphs.append(tr("These offline terrain tile sets were removed: %1. Create them again to have "
+                             "their terrain offline.")
+                              .arg(update.deletedTileSets.join(QStringLiteral(", "))));
+    }
+    paragraphs.append(
+        tr("Plans made with the old data are not updated: check any that use terrain heights in "
+           "the affected area. Terrain already stored on a vehicle is not updated either."));
 
-    qgcApp()->showAppMessage(paragraphs.join(QStringLiteral("\n\n")),
-                             info.critical ? tr("Terrain Data Corrected") : tr("Terrain Data Updated"));
+    qgcApp()->showAppMessage(paragraphs.join(QStringLiteral("\n\n")), tr("Terrain Data Corrected"));
 }
 
 void TerrainDataMonitor::_updateCachedVersion(const QString& version,
-                                              std::function<void(std::optional<bool> tilesDeleted)> done)
+                                              std::function<void(std::optional<TerrainCacheUpdate> update)> done)
 {
     getQGCMapEngine()->ensureInitialized();
 
@@ -180,13 +157,11 @@ void TerrainDataMonitor::_updateCachedVersion(const QString& version,
     // The cache worker thread emits the task's signals. With this object as their context, the
     // handlers are queued to its thread, the main one, where the tile sets and dialogs live.
     (void) connect(task, &QGCUpdateDataVersionTask::versionUpdated, this,
-                   [done](bool tilesDeleted, const QList<quint64>& requeuedSets) {
-                       done(tilesDeleted);
-                       if (!requeuedSets.isEmpty()) {
-                           // Unlike the rest of the cache, an offline tile set is not downloaded
-                           // again by being used
-                           QGCMapEngineManager::instance()->resumeTileSets(requeuedSets);
+                   [done](bool tilesDeleted, const QList<quint64>& deletedSetIDs, const QStringList& deletedSetNames) {
+                       if (!deletedSetIDs.isEmpty()) {
+                           QGCMapEngineManager::instance()->removeDeletedTileSets(deletedSetIDs);
                        }
+                       done(TerrainCacheUpdate{.tilesDeleted = tilesDeleted, .deletedTileSets = deletedSetNames});
                    });
     (void) connect(task, &QGCMapTask::error, this, [done]() { done(std::nullopt); });
     if (!getQGCMapEngine()->addTask(task)) {
