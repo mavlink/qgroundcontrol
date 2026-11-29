@@ -56,10 +56,14 @@ public:
     bool pruneCache(quint64 amount);
     /// Records the data version of a provider whose tiles are replaced in place. If it differs
     /// from the version recorded for the cached tiles, every tile of the provider is deleted in
-    /// the same transaction, in every tile set. With no version recorded the tiles are kept.
+    /// the same transaction, in every tile set. Offline tile sets get theirs back in their
+    /// download queue. With no version recorded the tiles are kept.
+    /// @param requeuedSets if set, receives the offline tile sets that had tiles deleted and
+    ///        were complete until then: a set that was not is left for its user to resume
     /// @return true if tiles were deleted, false if the cache held none of another version,
     ///         nullopt if nothing was written
-    std::optional<bool> updateDataVersion(const QString& type, const QString& version);
+    std::optional<bool> updateDataVersion(const QString& type, const QString& version,
+                                          QList<quint64>* requeuedSets = nullptr);
     void deleteBingNoTileTiles();
 
     // Stats
@@ -95,7 +99,16 @@ private:
     /// After another cache replaced this one: deletes the incoming tiles of versioned providers
     /// unless it records a data version for them that agrees with @a ownVersions, what this cache
     /// had recorded. Where this cache had a version, it is kept.
-    bool _deleteImportedTilesOfOtherDataVersions(const QHash<int, QString>& ownVersions);
+    /// @return how many tiles were deleted, nullopt if deleting failed
+    std::optional<quint64> _deleteImportedTilesOfOtherDataVersions(const QHash<int, QString>& ownVersions);
+    /// Puts the cached tiles of a provider back in the download queue of each offline tile set
+    /// that holds them. For tiles about to be deleted for their data version: without it, a set
+    /// would have nothing left to download and stay empty.
+    /// @param queuedSets if set, receives those of the tile sets that had no other tile to download
+    bool _queueTilesForDownload(int cacheId, QList<quint64>* queuedSets = nullptr);
+    /// Records in an exported file the data version of the tiles it holds, for providers that
+    /// have one. An import leaves out such tiles when it cannot tell their version.
+    void _exportDataVersions(QSqlDatabase exportDB);
     QString _deduplicateSetName(const QString &name);
     quint64 _copyTilesForSet(QSqlDatabase srcDB, quint64 srcSetID, quint64 dstSetID, quint64& currentCount,
                              quint64 tileCount, int& lastProgress, ProgressCallback progressCb,

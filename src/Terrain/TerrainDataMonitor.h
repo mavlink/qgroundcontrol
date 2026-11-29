@@ -49,6 +49,17 @@ public:
     /// a tile saved now would be taken for the new version
     bool updatingCachedVersion() const { return _updating; }
 
+    /// Counts the data versions this session has seen replaced: one for each dataVersionChanged
+    int dataGeneration() const { return _dataGeneration; }
+
+    /// True if a tile requested when dataGeneration() was @a generationWhenRequested may be of a
+    /// version that was replaced since, or is being replaced now. Saved behind the deletion of that
+    /// version's tiles, it would be kept as one of the new version.
+    bool tileMayBeReplaced(int generationWhenRequested) const
+    {
+        return (generationWhenRequested != _dataGeneration) || _updating;
+    }
+
 signals:
     /// Tiles of the previous version were deleted from the cache, or were replaced on the server
     /// during this session: drop anything decoded from them
@@ -59,7 +70,8 @@ protected:
     virtual void _fetchTileJson(std::function<void(std::optional<QByteArray> tileJson)> done);
 
     /// Has the tile cache record the published version, deleting the provider's tiles if they
-    /// belong to another one. Reports whether any were deleted, or nothing if the cache failed.
+    /// belong to another one. Offline tile sets then start to download theirs again.
+    /// Reports whether any were deleted, or nothing if the cache failed.
     virtual void _updateCachedVersion(const QString& version,
                                       std::function<void(std::optional<bool> tilesDeleted)> done);
 
@@ -82,6 +94,7 @@ private:
     /// Published version as of the last check that the tile cache recorded, empty before the
     /// first. A different version at a later check means tiles decoded this session were replaced.
     QString _sessionVersion;
+    int _dataGeneration = 0;
     bool _started = false;
     bool _checking = false;
     bool _updating = false;

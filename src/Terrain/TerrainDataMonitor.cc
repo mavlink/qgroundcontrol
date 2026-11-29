@@ -13,6 +13,7 @@
 #include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMapEngine.h"
+#include "QGCMapEngineManager.h"
 #include "QGCMapTasks.h"
 #include "QGCNetworkHelper.h"
 
@@ -51,6 +52,9 @@ TerrainDataMonitor::TerrainDataMonitor(QObject* parent)
 
     _checkTimer.setSingleShot(true);
     (void) connect(&_checkTimer, &QTimer::timeout, this, &TerrainDataMonitor::_check);
+
+    // Connected first, so that whoever else hears the signal already sees the new generation
+    (void) connect(this, &TerrainDataMonitor::dataVersionChanged, this, [this]() { _dataGeneration++; });
 }
 
 TerrainDataMonitor* TerrainDataMonitor::instance()
@@ -151,8 +155,9 @@ void TerrainDataMonitor::_cachedVersionUpdated(const TerrainDataInfo& info, std:
         paragraphs.append(tr("What changed: %1").arg(info.noticeText));
     }
     QString consequences =
-        tr("Terrain you had already downloaded was removed and will download again as you use "
-           "it, which needs an internet connection.");
+        tr("Terrain you had already downloaded was removed. Offline map sets that were complete "
+           "download their terrain again now. Other terrain downloads again as you use it. Both need "
+           "an internet connection.");
     if (info.critical) {
         consequences += QLatin1Char(' ');
         consequences +=
@@ -172,8 +177,17 @@ void TerrainDataMonitor::_updateCachedVersion(const QString& version,
 
     QGCUpdateDataVersionTask* const task =
         new QGCUpdateDataVersionTask(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey), version);
+    // The cache worker thread emits the task's signals. With this object as their context, the
+    // handlers are queued to its thread, the main one, where the tile sets and dialogs live.
     (void) connect(task, &QGCUpdateDataVersionTask::versionUpdated, this,
-                   [done](bool tilesDeleted) { done(tilesDeleted); });
+                   [done](bool tilesDeleted, const QList<quint64>& requeuedSets) {
+                       done(tilesDeleted);
+                       if (!requeuedSets.isEmpty()) {
+                           // Unlike the rest of the cache, an offline tile set is not downloaded
+                           // again by being used
+                           QGCMapEngineManager::instance()->resumeTileSets(requeuedSets);
+                       }
+                   });
     (void) connect(task, &QGCMapTask::error, this, [done]() { done(std::nullopt); });
     if (!getQGCMapEngine()->addTask(task)) {
         task->deleteLater();

@@ -56,3 +56,5 @@ The GeoMap engine drapes the same map imagery you have selected in **Application
 - Produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 
 Parts of the floating ice shelves around Antarctica read as sea level (0 m), because the source data has no ice surface there.
+
+To have the terrain of an area without an internet connection, download an [offline tile set](../settings_view/maps.md#offline-terrain-elevation) of it with **Fetch elevation data** checked.

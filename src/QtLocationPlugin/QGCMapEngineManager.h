@@ -6,6 +6,7 @@
 #include "QGCMapTaskBase.h"
 
 class QGCCachedTileSet;
+class QGCImportTileTask;
 class QGCCompressionJob;
 class QmlObjectListModel;
 
@@ -55,6 +56,8 @@ public:
     Q_INVOKABLE bool importArchive(const QString &archivePath);
     Q_INVOKABLE QString getUniqueName() const;
     Q_INVOKABLE void deleteTileSet(QGCCachedTileSet *tileSet);
+    /// Loads the tile sets. One that is listed already keeps its object, which the page and an
+    /// open editor are bound to: it is brought up to date, unless it is downloading.
     Q_INVOKABLE void loadTileSets();
     Q_INVOKABLE void renameTileSet(QGCCachedTileSet *tileSet, const QString &newName);
     Q_INVOKABLE void resetAction() { setImportAction(ImportAction::ActionNone); }
@@ -66,6 +69,10 @@ public:
     Q_INVOKABLE static QString loadSetting(const QString &key, const QString &defaultValue);
     Q_INVOKABLE static QStringList mapTypeList(const QString &provider);
     Q_INVOKABLE static void saveSetting(const QString &key, const QString &value);
+
+    /// Loads the tile sets as loadTileSets does, and resumes the download of the given ones, as
+    /// after a data version change deleted tiles of theirs from the cache
+    void resumeTileSets(const QList<quint64>& setIDs);
 
     ImportAction importAction() const { return _importAction; }
     int actionProgress() const { return _actionProgress; }
@@ -100,18 +107,33 @@ signals:
 public slots:
     void taskError(QGCMapTask::TaskType type, const QString &error);
 
+protected:
+    /// Overridden by tests, which must not download
+    virtual void _resumeDownload(QGCCachedTileSet* tileSet);
+
 private slots:
     void _actionCompleted();
     void _actionProgressHandler(int percentage) { setActionProgress(percentage); }
-    void _resetCompleted() { loadTileSets(); }
+
+    void _importLeftOutTiles(quint64 count);
+
+    void _resetCompleted() { _reloadTileSets(); }
     void _tileSetDeleted(quint64 setID);
-    void _tileSetFetched(QGCCachedTileSet *tileSets);
+    void _tileSetFetched(QGCCachedTileSet* tileSets);
     void _tileSetSaved(QGCCachedTileSet *set);
     void _updateTotals(quint32 totaltiles, quint64 totalsize, quint32 defaulttiles, quint64 defaultsize);
     void _handleExtractionProgress(qreal progress);
     void _handleExtractionFinished(bool success);
 
 private:
+    /// @param anew true to list new objects for every set, as when the cache was replaced or reset
+    void _fetchTileSets(const QList<quint64>& setIDsToResume, bool anew);
+    /// Loads every tile set anew: for when their ids no longer stand for the same sets
+    void _reloadTileSets();
+    QGCCachedTileSet* _listedTileSet(quint64 setID) const;
+    /// An import of a tile cache file, connected as every import is. Not queued yet.
+    QGCImportTileTask* _newImportTask(const QString& path);
+
     QmlObjectListModel *_tileSets = nullptr;
     QGCTileSet _imageSet;
     QGCTileSet _elevationSet;

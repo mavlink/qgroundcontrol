@@ -1,11 +1,22 @@
 #include "QGCCachedTileSetTest.h"
 
+#include <algorithm>
+
+#include <QtCore/QBuffer>
+#include <QtCore/QRegularExpression>
+#include <QtCore/QScopeGuard>
+#include <QtGui/QImage>
 #include <QtTest/QSignalSpy>
 
+#include "ElevationMapProvider.h"
 #include "PropertyTestHelper.h"
 #include "QGCCachedTileSet.h"
+#include "QGCMapEngine.h"
+#include "QGCMapTasks.h"
 #include "QGCMapUrlEngine.h"
 #include "QGCTile.h"
+#include "TerrainDataMonitor.h"
+#include "UnitTestTileGenerator.h"
 
 void QGCCachedTileSetTest::_testConstructorSetsName()
 {
@@ -261,6 +272,129 @@ void QGCCachedTileSetTest::_testPendingTileIsRequestedFromItsOwnProvider()
     tile.y = 2865;
     tile.z = 13;
     QCOMPARE(QGCCachedTileSet::downloadRequest(tile).url(), UrlFactory::getTileURL(terrain, 1308, 2865, 13));
+}
+
+void QGCCachedTileSetTest::_testTileOfAReplacedDataVersionIsNotSaved_data()
+{
+    QTest::addColumn<bool>("requestedBeforeTheChange");
+    QTest::addColumn<double>("longitude");
+
+    QTest::newRow("requested before the data version changed") << true << 20.02;
+    QTest::newRow("requested since") << false << 21.02;
+}
+
+void QGCCachedTileSetTest::_testTileOfAReplacedDataVersionIsNotSaved()
+{
+    QFETCH(bool, requestedBeforeTheChange);
+    QFETCH(double, longitude);
+
+    const QString terrain = QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey);
+    QGCMapEngine* const engine = getQGCMapEngine();
+    engine->ensureInitialized();
+
+    // An offline terrain set of a small area, not downloaded yet
+    QGCCachedTileSet* const tileSet =
+        new QGCCachedTileSet(QStringLiteral("Replaced Data ") + QString::number(longitude));
+    tileSet->setMapTypeStr(terrain);
+    tileSet->setType(terrain);
+    tileSet->setTopleftLat(10.021);
+    tileSet->setTopleftLon(longitude);
+    tileSet->setBottomRightLat(10.02);
+    tileSet->setBottomRightLon(longitude + 0.001);
+    tileSet->setMinZoom(QGCTerrainElevationProvider::kMaxZoom);
+    tileSet->setMaxZoom(QGCTerrainElevationProvider::kMaxZoom);
+    tileSet->setTotalTileCount(1);
+    // Receives the cache's answers: destroyed with this scope, so that a late one finds no handler
+    QObject receiver;
+    bool saved = false;
+    QGCCreateTileSetTask* const createTask = new QGCCreateTileSetTask(tileSet);
+    (void) connect(createTask, &QGCCreateTileSetTask::tileSetSaved, &receiver, [&saved]() { saved = true; });
+    QVERIFY(engine->addTask(createTask));
+    QTRY_VERIFY_WITH_TIMEOUT(saved, TestTimeout::mediumMs());
+    const auto cleanup = qScopeGuard([engine, tileSet]() {
+        (void) engine->addTask(new QGCDeleteTileSetTask(tileSet->id()));
+        delete tileSet;
+    });
+
+    // What the set still has to download. Asking marks the tiles as downloading, as a download does.
+    const auto tilesToDownload = [engine, tileSet]() {
+        QList<QGCTile> tiles;
+        bool fetched = false;
+        QObject listReceiver;
+        QGCGetTileDownloadListTask* const task = new QGCGetTileDownloadListTask(tileSet->id(), 16);
+        (void) connect(task, &QGCGetTileDownloadListTask::tileListFetched, &listReceiver,
+                       [&tiles, &fetched](const QQueue<QGCTile*>& queue) {
+                           for (const QGCTile* const tile : queue) {
+                               tiles.append(*tile);
+                           }
+                           qDeleteAll(queue);
+                           fetched = true;
+                       });
+        if (!engine->addTask(task)) {
+            return tiles;
+        }
+        (void) UnitTest::waitForCondition([&fetched]() { return fetched; }, TestTimeout::mediumMs(),
+                                          QStringLiteral("tile download list fetched"));
+        return tiles;
+    };
+
+    const QList<QGCTile> requested = tilesToDownload();
+    QVERIFY(!requested.isEmpty());
+    const QGCTile tile = requested.constFirst();
+    const QByteArray image = UnitTestTileGenerator::syntheticTerrariumTileData(tile.x, tile.y, tile.z);
+
+    // Saved behind the deletion of the old version's tiles, a tile fetched before it would be
+    // kept as one of the new version, with nothing left to replace it
+    const int currentGeneration = TerrainDataMonitor::instance()->dataGeneration();
+    tileSet->tileDownloaded(tile.hash, image, requestedBeforeTheChange ? currentGeneration - 1 : currentGeneration);
+
+    QCOMPARE(tileSet->savedTileCount(), static_cast<quint32>(requestedBeforeTheChange ? 0 : 1));
+    // It is downloaded again in place of being saved
+    const QList<QGCTile> remaining = tilesToDownload();
+    const bool queuedAgain = std::any_of(remaining.cbegin(), remaining.cend(),
+                                         [&tile](const QGCTile& other) { return other.hash == tile.hash; });
+    QCOMPARE(queuedAgain, requestedBeforeTheChange);
+}
+
+void QGCCachedTileSetTest::_testUnusableTileIsCountedAsAnError_data()
+{
+    QTest::addColumn<QByteArray>("body");
+    QTest::addColumn<QString>("warning");
+
+    // What a captive portal answers in place of every tile, with HTTP 200. Saved as terrain, it
+    // would leave a set that reports itself complete and holds no heights.
+    QTest::newRow("a sign-in page") << QByteArrayLiteral("<html>Sign in to continue</html>")
+                                    << QStringLiteral("Failed to Serialize Terrain Tile");
+    QTest::newRow("an empty body") << QByteArray() << QStringLiteral("Empty Image");
+
+    // GeoMap decodes neither of these: a set holding them must not report itself complete
+    const QByteArray tile =
+        UnitTestTileGenerator::syntheticTerrariumTileData(1, 1, QGCTerrainElevationProvider::kMaxZoom);
+    QTest::newRow("a truncated tile") << tile.left(tile.size() / 2)
+                                      << QStringLiteral("Failed to Serialize Terrain Tile");
+    QByteArray smallTile;
+    QBuffer buffer(&smallTile);
+    QVERIFY(buffer.open(QIODevice::WriteOnly));
+    QVERIFY(QImage(128, 128, QImage::Format_RGB32).save(&buffer, "PNG"));
+    QTest::newRow("a tile of another size") << smallTile << QStringLiteral("Failed to Serialize Terrain Tile");
+}
+
+void QGCCachedTileSetTest::_testUnusableTileIsCountedAsAnError()
+{
+    QFETCH(QByteArray, body);
+    QFETCH(QString, warning);
+
+    const QString terrain = QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey);
+    getQGCMapEngine()->ensureInitialized();
+    QGCCachedTileSet tileSet(QStringLiteral("Unusable"));
+
+    expectLogMessage("QtLocationPlugin.QGCCachedTileSet", QtWarningMsg, QRegularExpression(warning));
+    tileSet.tileDownloaded(UrlFactory::getTileHash(terrain, 1, 1, QGCTerrainElevationProvider::kMaxZoom), body,
+                           TerrainDataMonitor::instance()->dataGeneration());
+    verifyExpectedLogMessage();
+
+    QCOMPARE(tileSet.errorCount(), static_cast<quint32>(1));
+    QCOMPARE(tileSet.savedTileCount(), static_cast<quint32>(0));
 }
 
 UT_REGISTER_TEST(QGCCachedTileSetTest, TestLabel::Unit)

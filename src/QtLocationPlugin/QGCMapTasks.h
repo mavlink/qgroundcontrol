@@ -1,12 +1,13 @@
 #pragma once
 
+#include <QtCore/QList>
 #include <QtCore/QObject>
 #include <QtCore/QQueue>
 #include <QtCore/QString>
 
 #include "QGCMapTaskBase.h"
-#include "QGCTileCacheTypes.h"
 #include "QGCTile.h"
+#include "QGCTileCacheTypes.h"
 
 struct QGCCacheTile;
 class QGCCachedTileSet;
@@ -260,11 +261,15 @@ public:
 
     QString version() const { return m_version; }
 
-    void setVersionUpdated(bool tilesDeleted) { emit versionUpdated(tilesDeleted); }
+    void setVersionUpdated(bool tilesDeleted, const QList<quint64>& requeuedSets)
+    {
+        emit versionUpdated(tilesDeleted, requeuedSets);
+    }
 
 signals:
     /// @param tilesDeleted true if the cache held tiles of another version, now deleted
-    void versionUpdated(bool tilesDeleted);
+    /// @param requeuedSets the offline tile sets that were complete until then, to download again
+    void versionUpdated(bool tilesDeleted, const QList<quint64>& requeuedSets);
 
 private:
     const QString m_type;
@@ -351,6 +356,8 @@ public:
         emit actionCompleted();
     }
 
+    void setTilesLeftOut(quint64 count) { emit tilesLeftOut(count); }
+
     void setProgress(int percentage)
     {
         m_progress = percentage;
@@ -360,6 +367,8 @@ public:
 signals:
     void actionCompleted();
     void actionProgress(int percentage);
+    /// The import left out tiles whose data version the file does not record as this cache's
+    void tilesLeftOut(quint64 count);
 
 private:
     const QString m_path;

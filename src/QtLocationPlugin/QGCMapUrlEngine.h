@@ -55,6 +55,12 @@ public:
     static QString tileHashToType(QStringView tileHash);
     static QString getTileHash(QStringView type, int x, int y, int z);
 
+    /// Digits of the fields of a tile hash, which follow each other as cache id, x, y, zoom.
+    /// Every tile cache stores the hashes of its tiles, so the layout is permanent.
+    static constexpr int kHashCacheIdDigits = 10;
+    static constexpr int kHashXYDigits = 8;
+    static constexpr int kHashZoomDigits = 3;
+
 private:
     template <typename Provider>
     static std::shared_ptr<const MapProvider> _provider(int cacheId);

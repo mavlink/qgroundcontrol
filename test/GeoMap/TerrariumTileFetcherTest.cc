@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <functional>
 #include <limits>
 #include <utility>
 
@@ -103,6 +104,8 @@ public:
     using QNetworkAccessManager::QNetworkAccessManager;
 
     QByteArray body;
+    /// When set, the body of each reply in place of \a body: empty for the tiles that are out of reach
+    std::function<QByteArray(const QUrl&)> bodyForUrl;
     int requestCount = 0;
     QUrl lastUrl;                 ///< of the most recent request
     bool holdReplies = false;     ///< replies stay open until finished manually
@@ -113,7 +116,8 @@ protected:
     {
         requestCount++;
         lastUrl = request.url();
-        CannedReply* const reply = new CannedReply(request, body, this, holdReplies);
+        CannedReply* const reply =
+            new CannedReply(request, bodyForUrl ? bodyForUrl(request.url()) : body, this, holdReplies);
         if (holdReplies) {
             replies.append(reply);
         }
@@ -896,6 +900,70 @@ void TerrariumTileFetcherTest::_fineTileHeldUntilAnchorsArrive()
     QVERIFY(field.hasTile(anchor));
     QCOMPARE(regionSpy.count(), anchorCount + 1);
     QCOMPARE(regionSpy.last()[0].toRectF().width(), TileMath::tileSpanAtZoom(kFineZoom));
+}
+
+void TerrariumTileFetcherTest::_edgePatchKeepsItsHeightsWhereNoDataLiesBeyond_data()
+{
+    QTest::addColumn<double>("longitudeOffset");
+    QTest::addColumn<int>("fineX");
+    QTest::addColumn<int>("fineY");
+
+    // Longitude offsets as in _fineTileHeldUntilAnchorsArrive. A patch asks the cell east or
+    // south of an edge vertex before its own, so the SE corner is the one that could take
+    // heights from where there are none.
+    QTest::newRow("in its anchor's NW corner") << 5.0 << 0 << 0;
+    QTest::newRow("in its anchor's SE corner") << 6.0 << 7 << 7;
+}
+
+void TerrariumTileFetcherTest::_edgePatchKeepsItsHeightsWhereNoDataLiesBeyond()
+{
+    QFETCH(double, longitudeOffset);
+    QFETCH(int, fineX);
+    QFETCH(int, fineY);
+
+    const QGeoCoordinate coord(flat10Region().center().latitude(),
+                               flat10Region().center().longitude() + longitudeOffset);
+    const TileMath::TileKey anchor = keyOver(coord, TerrariumTileFetcher::kAnchorZoom);
+    const int shift = kFineZoom - TerrariumTileFetcher::kAnchorZoom;
+    const TileMath::TileKey key{(anchor.x << shift) + fineX, (anchor.y << shift) + fineY, kFineZoom};
+
+    // The tiles of an offline tile set with no connection: the corner tile of the area and its
+    // own anchor can be had, the three anchors beyond the corner cannot. Both hold 10 m ground.
+    const TileMath::TileKey flatKey = keyOver(flat10Region().center(), kFineZoom);
+    const QByteArray flatTile = UnitTestTileGenerator::syntheticTerrariumTileData(flatKey.x, flatKey.y, flatKey.zoom);
+    const QStringList reachable = {
+        QStringLiteral("/%1/%2/%3.png").arg(key.zoom).arg(key.x).arg(key.y),
+        QStringLiteral("/%1/%2/%3.png").arg(anchor.zoom).arg(anchor.x).arg(anchor.y),
+    };
+    MockNam nam;
+    nam.bodyForUrl = [&](const QUrl& url) {
+        const bool inSet = std::any_of(reachable.cbegin(), reachable.cend(),
+                                       [&url](const QString& path) { return url.path().endsWith(path); });
+        return inSet ? flatTile : QByteArray();
+    };
+    HeightField field;
+    TerrariumTileFetcher source(nullptr, &nam);
+    source.setHeightField(&field);
+
+    constexpr int kFetchCount = 5;  // the tile, its anchor and the three anchors beyond the corner
+    UnitTestTileGenerator::setForcedMissCount(kFetchCount);
+    const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+
+    ignoreLogMessage("GeoMap.TerrariumTileFetcher", QtWarningMsg, QRegularExpression(QStringLiteral("failed")));
+    QVERIFY(source.requestTile(key));
+    QTRY_VERIFY_WITH_TIMEOUT(field.hasTile(key), TestTimeout::mediumMs());
+    QCOMPARE(nam.requestCount, kFetchCount);
+    QVERIFY(field.hasTile(anchor));
+    QCOMPARE(field.tileCount(), 2);
+
+    // An edge that took the height of the ground beyond it, where the field has none, would
+    // draw the rim of the area sloping down to 0 m
+    const QList<float> heights = field.samplePatch(key, kGridSize);
+    QCOMPARE(heights.count(), kExpectedCount);
+    for (int i = 0; i < heights.count(); i++) {
+        QVERIFY2(heights.at(i) == static_cast<float>(UnitTestTerrainData::Flat10Region::amslElevation),
+                 qPrintable(QStringLiteral("vertex %1 is at %2 m").arg(i).arg(heights.at(i))));
+    }
 }
 
 UT_REGISTER_TEST(TerrariumTileFetcherTest, TestLabel::Integration, TestLabel::Terrain)

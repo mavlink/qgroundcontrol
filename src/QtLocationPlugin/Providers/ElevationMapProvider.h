@@ -57,8 +57,8 @@ private:
 /// The tiles are updated in place when the generator is fixed. tilejson.json carries the data
 /// version, which TerrainDataMonitor follows to discard cached tiles that were replaced.
 /// Standard slippy z/x/y tiles; height = (R*256 + G + B/256) - 32768 meters.
-/// GeoMap renders from it. Not user selectable: the shared terrain pipeline cannot decode
-/// terrarium tiles yet.
+/// GeoMap renders from it, and the elevation of an offline tile set is this provider's tiles at
+/// every zoom. Not user selectable: the shared terrain pipeline cannot decode terrarium tiles yet.
 class QGCTerrainElevationProvider : public ElevationProvider
 {
 public:
@@ -66,8 +66,10 @@ public:
         : ElevationProvider(kProviderKey, kProviderURL, QStringLiteral("png"), kAvgElevSize, MapProvider::TerrainMap)
     {}
 
-    /// Tiles are stored as-is: the terrarium PNG is already the cache format
-    QByteArray serialize(const QByteArray& image) const final { return image; }
+    /// Tiles are stored as-is: the terrarium PNG is already the cache format. A body that does not
+    /// decode to a tile, such as the sign-in page of a captive portal or a truncated transfer, is
+    /// refused: GeoMap could not use it.
+    QByteArray serialize(const QByteArray& image) const final;
 
     bool isUserSelectable() const final { return false; }
 
@@ -77,8 +79,11 @@ public:
     static constexpr const char* kProviderURL = "https://terrain.assets.qgroundcontrol.com";
     static constexpr const char* kTileJsonURL = "https://terrain.assets.qgroundcontrol.com/tilejson.json";
     static constexpr int kMaxZoom = 13;
-    /// Mean tile size of the published pyramid, its sea tiles included
-    static constexpr quint32 kAvgElevSize = 12300;
+    static constexpr int kTileSizePixels = 256;
+    /// Mean tile size of an offline tile set over land: zoom 13 tiles averaged 45 KB at 60 places
+    /// worldwide, and the lower zooms are larger. The mean of the whole pyramid is a quarter of
+    /// that, most of its tiles being sea tiles of 757 bytes.
+    static constexpr quint32 kAvgElevSize = 48000;
 
 private:
     QString _getURL(int x, int y, int zoom) const final;

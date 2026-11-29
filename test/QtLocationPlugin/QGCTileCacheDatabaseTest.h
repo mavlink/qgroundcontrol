@@ -37,9 +37,12 @@ private slots:
     void _testDeleteTileSetCleansTiles();
     void _testUpdateDataVersion();
     void _testUpdateDataVersionKeepsTheTilesWhenTheVersionIsNotWritten();
+    void _testTilesDeletedForTheirDataVersionAreQueuedInTheirOfflineSets_data();
+    void _testTilesDeletedForTheirDataVersionAreQueuedInTheirOfflineSets();
     void _testInitKeepsTheCacheWhenDataVersionsCannotBeCreated();
     void _testImportLeavesOutTerrainOfUnknownVersion_data();
     void _testImportLeavesOutTerrainOfUnknownVersion();
+    void _testMergeThatOnlyLeavesOutTerrainIsNotAnError();
     void _testReplaceImportThatCannotDropUnknownTerrainLeavesNoTiles();
     void _testReplaceImportThatCannotBeResetIsDiscarded();
     void _testImportSetsMergeDeduplicatesName();
@@ -47,6 +50,7 @@ private slots:
     void _testSaveTileLinksToDifferentSet();
     void _testExportImportNoLingeringConnections();
     void _testCreateTileSet();
+    void _testCreateTileSetQueuesTheWorldTileAtZoomZero();
     void _testDeleteBingNoTileTiles();
     void _testDeleteDefaultSetInvalidatesCache();
     void _testPruneCacheMultipleBatches();

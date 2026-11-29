@@ -172,7 +172,7 @@ QGCTileSet UrlFactory::getTileCount(int zoom, double topleftLon, double topleftL
     const SharedMapProvider provider = getMapProviderFromProviderType(mapType);
     if (provider) {
         // TODO: zoom = qBound(QGeoCameraCapabilities.minimumZoomLevel(), zoom, QGeoCameraCapabilities.maximumZoomLevel());
-        zoom = qBound(1, zoom, QGC_MAX_MAP_ZOOM);
+        zoom = qBound(0, zoom, QGC_MAX_MAP_ZOOM);
         return provider->getTileCount(zoom, topleftLon, topleftLat, bottomRightLon, bottomRightLat);
     }
 
@@ -299,12 +299,13 @@ int UrlFactory::cacheIdFromProviderType(QStringView type)
 
 QString UrlFactory::tileHashToType(QStringView tileHash)
 {
-    const int cacheId = tileHash.mid(0, 10).toInt();
+    const int cacheId = tileHash.mid(0, kHashCacheIdDigits).toInt();
     return providerTypeFromCacheId(cacheId);
 }
 
 QString UrlFactory::getTileHash(QStringView type, int x, int y, int z)
 {
     const int cacheId = cacheIdFromProviderType(type);
-    return QString::asprintf("%010d%08d%08d%03d", cacheId, x, y, z);
+    return QString::asprintf("%0*d%0*d%0*d%0*d", kHashCacheIdDigits, cacheId, kHashXYDigits, x, kHashXYDigits, y,
+                             kHashZoomDigits, z);
 }

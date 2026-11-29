@@ -1,9 +1,11 @@
 #include "ElevationMapProvider.h"
-#include "QGCTileSet.h"
-#include "TerrainTileCopernicus.h"
 
 #include <QtCore/QDir>
 #include <QtCore/QTemporaryFile>
+#include <QtGui/QImage>
+
+#include "QGCTileSet.h"
+#include "TerrainTileCopernicus.h"
 
 int CopernicusElevationProvider::long2tileX(double lon, int z) const
 {
@@ -51,6 +53,14 @@ QGCTileSet CopernicusElevationProvider::getTileCount(int zoom, double topleftLon
 QByteArray CopernicusElevationProvider::serialize(const QByteArray &image) const
 {
     return TerrainTileCopernicus::serializeFromData(image);
+}
+
+QByteArray QGCTerrainElevationProvider::serialize(const QByteArray& image) const
+{
+    QImage tile;
+    const bool usable =
+        tile.loadFromData(image, "PNG") && (tile.width() == kTileSizePixels) && (tile.height() == kTileSizePixels);
+    return usable ? image : QByteArray();
 }
 
 QString QGCTerrainElevationProvider::_getURL(int x, int y, int zoom) const

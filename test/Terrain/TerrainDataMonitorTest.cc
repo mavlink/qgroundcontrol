@@ -65,17 +65,21 @@ void TerrainDataMonitorTest::_testNoticeWhenTilesWereDiscarded_data()
         << QByteArray(R"({"version": "1.0.1", "notice": {"severity": "info", "text": "Finer coastlines"}})")
         << QStringLiteral(
                "^(?!.*stored on a vehicle).*Terrain Data Updated.*updated to version 1\\.0\\.1"
-               ".*What changed: Finer coastlines.*downloaded was removed");
+               ".*What changed: Finer coastlines.*downloaded was removed.*Offline map sets that were complete download "
+               "their terrain");
     QTest::newRow("critical notice")
         << QByteArray(R"({"version": "1.0.1", "notice": {"severity": "critical", "text": "Re-plan near Aragats"}})")
         << QStringLiteral(
                "Terrain Data Corrected.*error.*corrected in version 1\\.0\\.1"
-               ".*What changed: Re-plan near Aragats.*downloaded was removed.*stored on a vehicle");
+               ".*What changed: Re-plan near Aragats.*downloaded was removed.*Offline map sets that were complete "
+               "download their terrain"
+               ".*stored on a vehicle");
     // Tiles are never discarded silently, even when the publisher said nothing
     QTest::newRow("no notice") << QByteArray(R"({"version": "1.0.1"})")
                                << QStringLiteral(
                                       "^(?!.*What changed).*Terrain Data Updated"
-                                      ".*updated to version 1\\.0\\.1.*downloaded was removed");
+                                      ".*updated to version 1\\.0\\.1.*downloaded was removed"
+                                      ".*Offline map sets that were complete download their terrain");
 }
 
 void TerrainDataMonitorTest::_testNoticeWhenTilesWereDiscarded()
@@ -131,9 +135,15 @@ void TerrainDataMonitorTest::_testAVersionReplacedDuringTheSessionIsSignalled()
     monitor.processTileJson(R"({"version": "1.0.0"})");
     QCOMPARE(changedSpy.count(), 0);
 
+    // A tile requested before this point may be of the version that was replaced
+    const int generationBefore = monitor.dataGeneration();
+    QVERIFY(!monitor.tileMayBeReplaced(generationBefore));
+
     monitor.processTileJson(R"({"version": "1.0.1"})");
     QCOMPARE(changedSpy.count(), 1);
     QCOMPARE(changedSpy.first().first().toString(), QStringLiteral("1.0.1"));
+    QVERIFY(monitor.tileMayBeReplaced(generationBefore));
+    QVERIFY(!monitor.tileMayBeReplaced(monitor.dataGeneration()));
 }
 
 void TerrainDataMonitorTest::_testUnusableTileJsonNeverReachesTheCache()
