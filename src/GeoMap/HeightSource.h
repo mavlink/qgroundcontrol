@@ -55,6 +55,9 @@ signals:
     /// heights has (gridSize+1)^2 entries, row-major from the north-west corner
     void patchHeightsReady(int requestId, const QList<float>& heights);
     void patchHeightsFailed(int requestId);
+    /// Every height delivered so far came from data that has since been replaced: drop them
+    /// and request again
+    void sourceDataReplaced();
 
 protected:
     int _nextRequestId();

@@ -50,16 +50,9 @@ Keyboard modifiers provide alternatives to the multi-button mouse gestures (usef
 
 ## Imagery and Terrain
 
-The GeoMap engine drapes the same map imagery you have selected in **Application Settings > Maps** over its terrain surface. Terrain elevation comes from the [Mapzen/Tilezen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) dataset, which combines the following sources:
+The GeoMap engine drapes the same map imagery you have selected in **Application Settings > Maps** over its terrain surface. Terrain elevation comes from QGroundControl's own terrain tiles, which are built from the Copernicus DEM: a height sample about every 30 m, and every 90 m where the 30 m data has no coverage.
 
-- ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736
-- Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017
-- Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich
-- Canada terrain data contains information licensed under the Open Government Licence – Canada
-- Europe terrain data produced using Copernicus data and information funded by the European Union – EU-DEM layers
-- Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration
-- Mexico terrain data source: INEGI, Continental relief, 2016
-- New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved)
-- Norway terrain data © Kartverket
-- United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved
-- United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey
+- Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+- Produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+
+Parts of the floating ice shelves around Antarctica read as sea level (0 m), because the source data has no ice surface there.

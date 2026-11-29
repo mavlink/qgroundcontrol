@@ -119,6 +119,23 @@ void TerrainDataMonitorTest::_testNothingIsAnnouncedWhenNoTilesWereDiscarded()
     QCOMPARE(failingSpy.count(), 0);
 }
 
+void TerrainDataMonitorTest::_testAVersionReplacedDuringTheSessionIsSignalled()
+{
+    // With persistence disabled the cache never holds the tiles a session decoded, so it has
+    // none to delete. Whatever decoded them must still drop them, and no dialog claims that
+    // downloaded terrain was removed.
+    ScriptedTerrainDataMonitor monitor(false /* tilesDeleted */);
+    QSignalSpy changedSpy(&monitor, &TerrainDataMonitor::dataVersionChanged);
+
+    monitor.processTileJson(R"({"version": "1.0.0"})");
+    monitor.processTileJson(R"({"version": "1.0.0"})");
+    QCOMPARE(changedSpy.count(), 0);
+
+    monitor.processTileJson(R"({"version": "1.0.1"})");
+    QCOMPARE(changedSpy.count(), 1);
+    QCOMPARE(changedSpy.first().first().toString(), QStringLiteral("1.0.1"));
+}
+
 void TerrainDataMonitorTest::_testUnusableTileJsonNeverReachesTheCache()
 {
     ScriptedTerrainDataMonitor monitor(true /* tilesDeleted */);

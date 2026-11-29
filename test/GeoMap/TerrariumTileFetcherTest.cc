@@ -17,7 +17,9 @@
 
 #include "ElevationMapProvider.h"
 #include "HeightField.h"
+#include "QGCMapUrlEngine.h"
 #include "QGeoFileTileCacheQGC.h"
+#include "TerrainDataMonitor.h"
 #include "TerrariumTileFetcher.h"
 #include "TileMath.h"
 #include "UnitTestTileGenerator.h"
@@ -30,7 +32,7 @@
 namespace {
 constexpr int kGridSize = 16;
 constexpr int kExpectedCount = (kGridSize + 1) * (kGridSize + 1);
-constexpr int kFineZoom = 14;  ///< patch span ~1.6km at this latitude, well inside the 11km test regions
+constexpr int kFineZoom = 13;  ///< patch span ~3.2km at this latitude, inside the 11km test regions
 
 TileMath::TileKey keyOver(const QGeoCoordinate& coord, int zoom)
 {
@@ -102,6 +104,7 @@ public:
 
     QByteArray body;
     int requestCount = 0;
+    QUrl lastUrl;                 ///< of the most recent request
     bool holdReplies = false;     ///< replies stay open until finished manually
     QList<CannedReply*> replies;  ///< creation order, only tracked while holding
 
@@ -109,6 +112,7 @@ protected:
     QNetworkReply* createRequest(Operation, const QNetworkRequest& request, QIODevice*) final
     {
         requestCount++;
+        lastUrl = request.url();
         CannedReply* const reply = new CannedReply(request, body, this, holdReplies);
         if (holdReplies) {
             replies.append(reply);
@@ -150,7 +154,7 @@ void TerrariumTileFetcherTest::_deliversSlopeRegionHeights()
     QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, TestTimeout::mediumMs());
 
     // The slope rises 100m/km west to east: each row must rise substantially
-    // across the ~1.6km ground span of a zoom-14 patch at this latitude
+    // across the ~3.2km ground span of a zoom-13 patch at this latitude
     const auto heights = readySpy.first().at(1).value<QList<float>>();
     QCOMPARE(heights.count(), kExpectedCount);
     const int verticesPerEdge = kGridSize + 1;
@@ -158,11 +162,12 @@ void TerrariumTileFetcherTest::_deliversSlopeRegionHeights()
         const float west = heights.at(row * verticesPerEdge);
         const float east = heights.at((row * verticesPerEdge) + kGridSize);
         QCOMPARE_GT(east - west, 50.0f);
-        // Bilinear sampling keeps adjacent vertices smooth on a linear slope
+        // Bilinear sampling keeps adjacent vertices smooth on a linear slope:
+        // vertices are ~200m apart, a rise of ~30m
         for (int col = 0; col < kGridSize; col++) {
             const float a = heights.at((row * verticesPerEdge) + col);
             const float b = heights.at((row * verticesPerEdge) + col + 1);
-            QCOMPARE_LT(qAbs(b - a), 20.0f);
+            QCOMPARE_LT(qAbs(b - a), 40.0f);
         }
     }
 }
@@ -330,10 +335,9 @@ void TerrariumTileFetcherTest::_invalidKeyFails()
 
 void TerrariumTileFetcherTest::_networkFallbackDeliversAndCaches()
 {
-    // Distinct zoom from other tests: write-back puts this tile in the shared
-    // per-process cache DB, which must not shadow other tests' generator path
-    constexpr int zoom = 13;
-    const TileMath::TileKey key = keyOver(flat10Region().center(), zoom);
+    // Write-back puts this tile in the shared per-process cache DB. Other tests
+    // read the same tile, and get from the DB the body the generator would serve.
+    const TileMath::TileKey key = keyOver(flat10Region().center(), kFineZoom);
 
     MockNam nam;
     nam.body = UnitTestTileGenerator::syntheticTerrariumTileData(key.x, key.y, key.zoom);
@@ -349,6 +353,8 @@ void TerrariumTileFetcherTest::_networkFallbackDeliversAndCaches()
     source.requestPatchHeights(key, kGridSize);
     QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, TestTimeout::mediumMs());
     QCOMPARE(nam.requestCount, 1);
+    QCOMPARE(nam.lastUrl, UrlFactory::getTileURL(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey), key.x,
+                                                 key.y, key.zoom));
     const auto heights = readySpy.first().at(1).value<QList<float>>();
     QCOMPARE(heights.count(), kExpectedCount);
     for (float h : heights) {
@@ -358,6 +364,54 @@ void TerrariumTileFetcherTest::_networkFallbackDeliversAndCaches()
     source.requestPatchHeights(key, kGridSize);
     QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 2, TestTimeout::mediumMs());
     QCOMPARE(nam.requestCount, 1);  // cached by write-back: no second network fetch
+}
+
+void TerrariumTileFetcherTest::_tileFetchedBeforeDataReplacementNotCached_data()
+{
+    QTest::addColumn<bool>("updatePending");
+    QTest::addColumn<int>("zoom");
+
+    // A tile each: one that was stored would answer the other row's first request
+    QTest::newRow("version update pending in the cache") << true << 3;
+    QTest::newRow("data replaced") << false << 11;
+}
+
+void TerrariumTileFetcherTest::_tileFetchedBeforeDataReplacementNotCached()
+{
+    QFETCH(bool, updatePending);
+    QFETCH(int, zoom);
+
+    const TileMath::TileKey key = keyOver(flat10Region().center(), zoom);
+
+    MockNam nam;
+    nam.body = UnitTestTileGenerator::syntheticTerrariumTileData(key.x, key.y, key.zoom);
+    nam.holdReplies = true;
+    TerrariumTileFetcher source(nullptr, &nam);
+    QSignalSpy readySpy(&source, &HeightSource::patchHeightsReady);
+    QSignalSpy replacedSpy(&source, &HeightSource::sourceDataReplaced);
+
+    UnitTestTileGenerator::setForcedMissCount(2);
+    const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+
+    source.requestPatchHeights(key, kGridSize);
+    QTRY_COMPARE_WITH_TIMEOUT(nam.requestCount, 1, TestTimeout::mediumMs());
+
+    // The reply was sent before the server replaced its data, and arrives after the cache was
+    // told to drop the tiles of that version
+    TerrainDataMonitor* const monitor = TerrainDataMonitor::instance();
+    if (updatePending) {
+        monitor->processTileJson(R"({"version": "fetcher-test"})");
+        QVERIFY(monitor->updatingCachedVersion());
+    } else {
+        emit monitor->dataVersionChanged(QStringLiteral("fetcher-test"));
+        QCOMPARE(replacedSpy.count(), 1);
+    }
+    nam.replies.at(0)->finishNormally();
+    QCOMPARE(readySpy.count(), 1);
+
+    // Stored, the tile would answer this request in the network's place
+    source.requestPatchHeights(key, kGridSize);
+    QTRY_COMPARE_WITH_TIMEOUT(nam.requestCount, 2, TestTimeout::mediumMs());
 }
 
 void TerrariumTileFetcherTest::_networkErrorFails()
@@ -388,8 +442,10 @@ void TerrariumTileFetcherTest::_networkGarbageBodyFailsAndNotCached()
 {
     // An HTTP-200 non-PNG body (e.g. an error page) must fail the request and
     // must NOT be written back to the cache
-    constexpr int zoom = 15;
-    const TileMath::TileKey key = keyOver(flat10Region().center(), zoom);
+    const TileMath::TileKey centerKey = keyOver(flat10Region().center(), kFineZoom);
+    // Off other tests' keys: the valid retry is written back to the shared per-process cache DB.
+    // This tile lies outside the flat region, which is fine here: no heights are checked.
+    const TileMath::TileKey key{centerKey.x, centerKey.y + 2, kFineZoom};
 
     MockNam nam;
     nam.body = QByteArrayLiteral("this is not a png");
@@ -453,13 +509,12 @@ void TerrariumTileFetcherTest::_cachedUnusableTileFallsBackToNetwork()
     // Pre-seed the shared cache with an undecodable body: the cache-hit path
     // must treat it as a miss and recover via the network — failing would
     // wedge the tile on the same bytes every retry until cache eviction
-    constexpr int zoom = 15;  // tile span ~0.8km: the +2 offset stays well inside the 11km flat region
-    const TileMath::TileKey centerKey = keyOver(flat10Region().center(), zoom);
-    // Offset off other tests' write-back keys: the seeded garbage stays in the
-    // shared per-process cache DB
-    const TileMath::TileKey key{centerKey.x + 2, centerKey.y, zoom};
+    const TileMath::TileKey centerKey = keyOver(flat10Region().center(), kFineZoom);
+    // Off other tests' keys: the seeded garbage stays in the shared per-process cache DB.
+    // The tile north of the center one is the only other one wholly inside the flat region.
+    const TileMath::TileKey key{centerKey.x, centerKey.y - 1, kFineZoom};
     // The cache worker runs tasks in order: the store lands before the lookup
-    QGeoFileTileCacheQGC::cacheTile(QString::fromLatin1(TerrariumElevationProvider::kProviderKey), key.x, key.y,
+    QGeoFileTileCacheQGC::cacheTile(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey), key.x, key.y,
                                     key.zoom, QByteArrayLiteral("garbage"), QStringLiteral("png"));
 
     MockNam nam;
@@ -778,8 +833,8 @@ void TerrariumTileFetcherTest::_fineTileHeldUntilAnchorsArrive_data()
 
     // Longitude offsets keep each row's anchors apart and off the test regions:
     // no other test writes tiles back to the shared cache there
-    QTest::newRow("inside its anchor") << 1.0 << 8 << 8 << 1;
-    QTest::newRow("on its anchor's west edge") << 2.0 << 0 << 8 << 2;
+    QTest::newRow("inside its anchor") << 1.0 << 4 << 4 << 1;
+    QTest::newRow("on its anchor's west edge") << 2.0 << 0 << 4 << 2;
     QTest::newRow("in its anchor's NW corner") << 3.0 << 0 << 0 << 4;
 }
 

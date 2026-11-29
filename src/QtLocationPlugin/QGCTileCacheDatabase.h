@@ -1,14 +1,16 @@
 #pragma once
 
-#include <QtCore/QByteArray>
-#include <QtCore/QList>
-#include <QtCore/QString>
-
 #include <memory>
 #include <optional>
 
-#include "QGCTileCacheTypes.h"
+#include <QtCore/QByteArray>
+#include <QtCore/QHash>
+#include <QtCore/QList>
+#include <QtCore/QSet>
+#include <QtCore/QString>
+
 #include "QGCTile.h"
+#include "QGCTileCacheTypes.h"
 
 struct QGCCacheTile;
 class QSqlDatabase;
@@ -53,8 +55,8 @@ public:
     // Cache
     bool pruneCache(quint64 amount);
     /// Records the data version of a provider whose tiles are replaced in place. If it differs
-    /// from the version the cached tiles belong to, or they have none, every tile of the provider
-    /// is deleted in the same transaction, in every tile set.
+    /// from the version recorded for the cached tiles, every tile of the provider is deleted in
+    /// the same transaction, in every tile set. With no version recorded the tiles are kept.
     /// @return true if tiles were deleted, false if the cache held none of another version,
     ///         nullopt if nothing was written
     std::optional<bool> updateDataVersion(const QString& type, const QString& version);
@@ -79,17 +81,25 @@ private:
     QSqlDatabase _database() const;
     bool _checkSchemaVersion();
     bool _createDB(QSqlDatabase db, bool createDefault = true);
+    /// Nothing can use the cached tiles of a provider that was removed, and nothing else would
+    /// ever delete those that are in no user tile set
+    void _deleteRetiredProviderTiles();
     quint64 _getDefaultTileSet();
     bool _deleteTilesByIDs(const QList<quint64> &ids);
-    /// Drops the recorded data version of every provider with a tile added after @a tileID.
-    /// Tiles merged in from another cache are of unknown version, and with the version gone
-    /// updateDataVersion deletes that provider's tiles.
-    bool _forgetDataVersionsOfTilesAfter(quint64 tileID);
+    /// The data version recorded in a tile cache for each provider, by cache id
+    static QHash<int, QString> _recordedDataVersions(QSqlDatabase db);
+    /// Providers whose tiles a merge must leave out: their tiles are replaced in place on the
+    /// server, and the import does not record the same data version for them as this cache does.
+    /// A tile of an unknown or another version could carry an error that has since been fixed.
+    QSet<int> _typesNotToMerge(QSqlDatabase importDB);
+    /// After another cache replaced this one: deletes the incoming tiles of versioned providers
+    /// unless it records a data version for them that agrees with @a ownVersions, what this cache
+    /// had recorded. Where this cache had a version, it is kept.
+    bool _deleteImportedTilesOfOtherDataVersions(const QHash<int, QString>& ownVersions);
     QString _deduplicateSetName(const QString &name);
-    quint64 _copyTilesForSet(QSqlDatabase srcDB, quint64 srcSetID, quint64 dstSetID,
-                              quint64 &currentCount, quint64 tileCount,
-                              int &lastProgress, ProgressCallback progressCb,
-                              quint64 *tilesIteratedOut, bool useTransaction = true);
+    quint64 _copyTilesForSet(QSqlDatabase srcDB, quint64 srcSetID, quint64 dstSetID, quint64& currentCount,
+                             quint64 tileCount, int& lastProgress, ProgressCallback progressCb,
+                             quint64* tilesIteratedOut, const QSet<int>& skippedTypes, bool useTransaction = true);
 
     QString _databasePath;
     QString _connectionName;

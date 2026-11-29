@@ -52,16 +52,17 @@ private:
     const QString _mapUrl = QString(kProviderURL) + QStringLiteral("/api/v1/carpet?points=%1,%2,%3,%4");
 };
 
-/// \brief AWS Open Data Terrain Tiles (Mapzen/Tilezen terrarium encoding).
-/// Standard slippy z/x/y PNG tiles, zooms 0-15; height = (R*256 + G + B/256) - 32768 meters.
-/// GeoMap-only: not user selectable, so the shared terrain pipeline never sees it.
-/// Attribution (required when surfaced in UI): Terrain Tiles by Mapzen/Tilezen —
-/// SRTM (NASA), 3DEP (USGS), GMTED2010 (USGS), ETOPO1 (NOAA), and other sources.
-/// https://registry.opendata.aws/terrain-tiles/
-class TerrariumElevationProvider : public ElevationProvider
+/// \brief QGC's own terrain pyramid: Copernicus GLO-30 (GLO-90 where GLO-30 has no cell) as
+/// terrarium PNG tiles, zooms 0-13, built by tools/terrain (see its README).
+/// The tiles are updated in place when the generator is fixed. tilejson.json carries the data
+/// version, which TerrainDataMonitor follows to discard cached tiles that were replaced.
+/// Standard slippy z/x/y tiles; height = (R*256 + G + B/256) - 32768 meters.
+/// GeoMap renders from it. Not user selectable: the shared terrain pipeline cannot decode
+/// terrarium tiles yet.
+class QGCTerrainElevationProvider : public ElevationProvider
 {
 public:
-    TerrariumElevationProvider()
+    QGCTerrainElevationProvider()
         : ElevationProvider(kProviderKey, kProviderURL, QStringLiteral("png"), kAvgElevSize, MapProvider::TerrainMap)
     {}
 
@@ -70,29 +71,7 @@ public:
 
     bool isUserSelectable() const final { return false; }
 
-    static constexpr const char* kProviderKey = "Terrarium";
-    static constexpr const char* kProviderURL = "https://s3.amazonaws.com/elevation-tiles-prod";
-    static constexpr quint32 kAvgElevSize = 45000;
-
-private:
-    QString _getURL(int x, int y, int zoom) const final;
-};
-
-/// \brief QGC's own terrain pyramid: Copernicus GLO-30 (GLO-90 where GLO-30 has no cell) as
-/// terrarium PNG tiles, zooms 0-13, built by tools/terrain (see its README).
-/// The tiles are updated in place when the generator is fixed. tilejson.json carries the data
-/// version, which TerrainDataMonitor follows to discard cached tiles that were replaced.
-/// Not user selectable: the shared terrain pipeline cannot decode terrarium tiles yet.
-class QGCTerrainElevationProvider : public ElevationProvider
-{
-public:
-    QGCTerrainElevationProvider()
-        : ElevationProvider(kProviderKey, kProviderURL, QStringLiteral("png"), kAvgElevSize, MapProvider::TerrainMap)
-    {}
-
-    QByteArray serialize(const QByteArray& image) const final { return image; }
-
-    bool isUserSelectable() const final { return false; }
+    bool hasDataVersion() const final { return true; }
 
     static constexpr const char* kProviderKey = "QGC Terrain";
     static constexpr const char* kProviderURL = "https://terrain.assets.qgroundcontrol.com";

@@ -300,6 +300,9 @@ void SurfacePatchModel::_rebuildSurfaceModel()
         _heightField = new HeightField(this);
         connect(_heightField, &HeightField::regionChanged, this, &SurfacePatchModel::terrainDataChanged);
         _heightSource->setHeightField(_heightField);
+        // Queued: the rebuild deletes the source that is emitting
+        connect(_heightSource, &HeightSource::sourceDataReplaced, this, &SurfacePatchModel::_rebuildSurfaceModel,
+                Qt::QueuedConnection);
         _surfaceModel = new SurfaceModel(camera, _heightSource, _heightField, this);
         // Via the surface model, so patches are re-meshed before consumers re-query
         connect(_surfaceModel, &SurfaceModel::surfaceHeightsChanged, this, &SurfacePatchModel::terrainHeightsChanged);

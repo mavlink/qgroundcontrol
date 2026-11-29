@@ -389,6 +389,7 @@ void QGCCacheWorkerTest::_testUpdateDataVersion()
     QVERIFY(_startWorker(worker));
 
     const QString terrain = QStringLiteral("QGC Terrain");
+    QVERIFY(worker.enqueueTask(new QGCUpdateDataVersionTask(terrain, QStringLiteral("1.0.0"))));
     QVERIFY(worker.enqueueTask(new QGCSaveTileTask(
         new QGCCacheTile(QStringLiteral("terrain"), QByteArray(100, 'T'), QStringLiteral("png"), terrain))));
     QVERIFY(worker.enqueueTask(new QGCSaveTileTask(
@@ -399,7 +400,7 @@ void QGCCacheWorkerTest::_testUpdateDataVersion()
         &worker, &QGCCacheWorker::updateTotals, this,
         [&](quint32 tiles, quint64, quint32, quint64) { remaining = tiles; }, Qt::QueuedConnection);
 
-    // The cached terrain tile has no recorded version, so it is discarded
+    // The cached terrain tile belongs to the version before, so it is discarded
     QList<bool> results;
     for (int update = 0; update < 2; update++) {
         auto* task = new QGCUpdateDataVersionTask(terrain, QStringLiteral("1.0.1"));

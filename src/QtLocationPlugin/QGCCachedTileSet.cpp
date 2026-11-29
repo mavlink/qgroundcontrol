@@ -125,6 +125,12 @@ void QGCCachedTileSet::_doneWithDownload()
     emit completeChanged();
 }
 
+QNetworkRequest QGCCachedTileSet::downloadRequest(const QGCTile& tile)
+{
+    const int mapId = UrlFactory::getQtMapIdFromProviderType(UrlFactory::providerTypeFromCacheId(tile.type));
+    return QGeoTileFetcherQGC::getNetworkRequest(mapId, tile.x, tile.y, tile.z);
+}
+
 void QGCCachedTileSet::_prepareDownload()
 {
     if (_tilesToDownload.isEmpty()) {
@@ -142,8 +148,7 @@ void QGCCachedTileSet::_prepareDownload()
         }
 
         QGCTile* const tile = _tilesToDownload.dequeue();
-        const int mapId = UrlFactory::getQtMapIdFromProviderType(UrlFactory::providerTypeFromCacheId(tile->type));
-        QNetworkRequest request = QGeoTileFetcherQGC::getNetworkRequest(mapId, tile->x, tile->y, tile->z);
+        QNetworkRequest request = downloadRequest(*tile);
         if (!request.url().isValid()) {
             qCWarning(QGCCachedTileSetLog) << "Invalid URL for tile" << tile->hash << "- skipping";
             setErrorCount(_errorCount + 1);
