@@ -70,9 +70,8 @@ public:
     Q_INVOKABLE static QStringList mapTypeList(const QString &provider);
     Q_INVOKABLE static void saveSetting(const QString &key, const QString &value);
 
-    /// Loads the tile sets as loadTileSets does, and resumes the download of the given ones, as
-    /// after a data version change deleted tiles of theirs from the cache
-    void resumeTileSets(const QList<quint64>& setIDs);
+    /// Drops from the list the tile sets that the tile cache deleted for their data version
+    void removeDeletedTileSets(const QList<quint64>& setIDs);
 
     ImportAction importAction() const { return _importAction; }
     int actionProgress() const { return _actionProgress; }
@@ -107,10 +106,6 @@ signals:
 public slots:
     void taskError(QGCMapTask::TaskType type, const QString &error);
 
-protected:
-    /// Overridden by tests, which must not download
-    virtual void _resumeDownload(QGCCachedTileSet* tileSet);
-
 private slots:
     void _actionCompleted();
     void _actionProgressHandler(int percentage) { setActionProgress(percentage); }
@@ -127,7 +122,7 @@ private slots:
 
 private:
     /// @param anew true to list new objects for every set, as when the cache was replaced or reset
-    void _fetchTileSets(const QList<quint64>& setIDsToResume, bool anew);
+    void _fetchTileSets(bool anew);
     /// Loads every tile set anew: for when their ids no longer stand for the same sets
     void _reloadTileSets();
     QGCCachedTileSet* _listedTileSet(quint64 setID) const;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ScriptedTerrainDataMonitor.h"
 #include "TerrainTest.h"
 
 class TerrariumTileFetcherTest : public TerrainTest
@@ -17,8 +18,8 @@ private slots:
     void _oversizeGridSizeFails();
     void _invalidKeyFails();
     void _networkFallbackDeliversAndCaches();
-    void _tileFetchedBeforeDataReplacementNotCached_data();
-    void _tileFetchedBeforeDataReplacementNotCached();
+    void _networkFetchWaitsForTheDataVersionCheck_data();
+    void _networkFetchWaitsForTheDataVersionCheck();
     void _networkErrorFails();
     void _networkGarbageBodyFailsAndNotCached();
     void _networkWrongSizeImageFailsAndNotCached();
@@ -38,4 +39,16 @@ private slots:
     void _fineTileHeldUntilAnchorsArrive();
     void _edgePatchKeepsItsHeightsWhereNoDataLiesBeyond_data();
     void _edgePatchKeepsItsHeightsWhereNoDataLiesBeyond();
+
+private:
+    /// A monitor whose check succeeded, as some time after startup: the network may be used
+    ScriptedTerrainDataMonitor* _checkedDataMonitor()
+    {
+        if (!_dataMonitor.versionChecked()) {
+            _dataMonitor.succeedCheck();
+        }
+        return &_dataMonitor;
+    }
+
+    ScriptedTerrainDataMonitor _dataMonitor;
 };

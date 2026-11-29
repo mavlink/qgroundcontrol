@@ -1,6 +1,5 @@
 #include "QGCTileCacheDatabaseTest.h"
 
-#include <algorithm>
 
 #include <QtCore/QDateTime>
 #include <QtCore/QFile>
@@ -681,9 +680,13 @@ void QGCTileCacheDatabaseTest::_testUpdateDataVersion()
                  qPrintable(query.value(3).toString()));
     }
 
-    // A reset cache has no tiles and so no version
+    // A reset cache has no tiles, and still knows the version this session saw published: terrain
+    // downloaded from here on is of that version, not of whichever one the next session finds
     QVERIFY(db->resetDatabase());
-    QCOMPARE(db->updateDataVersion(terrain, QStringLiteral("1.0.2")), std::optional<bool>(false));
+    QVERIFY(db->saveTile(QStringLiteral("terrain_after_reset"), QStringLiteral("png"), data, terrain,
+                         QGCTileCacheDatabase::kInvalidTileSet));
+    QCOMPARE(db->updateDataVersion(terrain, QStringLiteral("1.0.3")), std::optional<bool>(true));
+    QVERIFY(!db->findTile(QStringLiteral("terrain_after_reset")).has_value());
 
     expectLogMessage("QtLocationPlugin.QGCMapUrlEngine", QtWarningMsg,
                      QRegularExpression(QStringLiteral("provider not found for type")));
@@ -729,7 +732,7 @@ void QGCTileCacheDatabaseTest::_testUpdateDataVersionKeepsTheTilesWhenTheVersion
     QCOMPARE(db->updateDataVersion(terrain, QStringLiteral("1.0.1")), std::optional<bool>(true));
 }
 
-void QGCTileCacheDatabaseTest::_testTilesDeletedForTheirDataVersionAreQueuedInTheirOfflineSets_data()
+void QGCTileCacheDatabaseTest::_testTilesDeletedForTheirDataVersionTakeTheirOfflineSetsAlong_data()
 {
     QTest::addColumn<bool>("byReplaceImport");
 
@@ -737,13 +740,12 @@ void QGCTileCacheDatabaseTest::_testTilesDeletedForTheirDataVersionAreQueuedInTh
     QTest::newRow("a replace import of unknown version") << true;
 }
 
-void QGCTileCacheDatabaseTest::_testTilesDeletedForTheirDataVersionAreQueuedInTheirOfflineSets()
+void QGCTileCacheDatabaseTest::_testTilesDeletedForTheirDataVersionTakeTheirOfflineSetsAlong()
 {
     QFETCH(bool, byReplaceImport);
 
     QTemporaryDir tempDir;
     const QString terrain = QStringLiteral("QGC Terrain");
-    const QString setName = QStringLiteral("Area Elevation");
     const QByteArray data(50, 'T');
 
     auto db = _createInitializedDB(tempDir);
@@ -751,88 +753,78 @@ void QGCTileCacheDatabaseTest::_testTilesDeletedForTheirDataVersionAreQueuedInTh
         QCOMPARE(db->updateDataVersion(terrain, QStringLiteral("1.0.0")), std::optional<bool>(false));
     }
 
-    // An offline terrain set, downloaded in full
-    const auto setID = db->createTileSet(setName, terrain, 47.38, 8.54, 47.37, 8.55, 12, 13, terrain, 2);
-    QVERIFY(setID.has_value());
-    const QList<QGCTile> downloaded = db->getTileDownloadList(*setID, 100);
-    QVERIFY(downloaded.size() >= 2);
-    for (const QGCTile& tile : downloaded) {
-        QVERIFY(db->saveTile(tile.hash, QStringLiteral("png"), data, terrain, *setID));
-        QVERIFY(db->updateTileDownloadState(*setID, QGCTile::StateComplete, tile.hash));
-    }
-    QVERIFY(db->saveTile(QStringLiteral("imagery"), QStringLiteral("png"), data, kFixedProviderType, *setID));
-    // A tile that was saved when QGC quit before its download was marked complete
-    _insertDownloadRecord(db.get(), *setID, downloaded.constFirst().hash, QGCTile::StateDownloading);
-    // Terrain in no offline set downloads again when it is next used
-    QVERIFY(db->saveTile(UrlFactory::getTileHash(terrain, 1, 1, 5), QStringLiteral("png"), data, terrain,
-                         QGCTileCacheDatabase::kInvalidTileSet));
-    // A set whose download the user stopped part of the way
+    // Two offline terrain sets with tiles: one downloaded in full, one stopped part of the way
+    const QString completeName = QStringLiteral("Complete Elevation");
     const QString pausedName = QStringLiteral("Paused Elevation");
-    const auto pausedSetID = db->createTileSet(pausedName, terrain, 46.38, 8.54, 46.37, 8.55, 12, 13, terrain, 2);
-    QVERIFY(pausedSetID.has_value());
-    const QList<QGCTile> pausedTiles = db->getTileDownloadList(*pausedSetID, 100);
-    QVERIFY(pausedTiles.size() >= 2);
-    const QString pausedHash = pausedTiles.constFirst().hash;
-    QVERIFY(db->saveTile(pausedHash, QStringLiteral("png"), data, terrain, *pausedSetID));
-    QVERIFY(db->updateTileDownloadState(*pausedSetID, QGCTile::StateComplete, pausedHash));
-    // Another set of the same region holds the tiles the paused one has yet to download, as
-    // terrain sets share their lower zooms. That does not make the paused set complete.
-    quint64 overlappingSetID = 0;
-    _insertTileSet(db.get(), QStringLiteral("Overlapping Elevation"), overlappingSetID);
-    for (qsizetype i = 1; i < pausedTiles.size(); i++) {
-        QVERIFY(db->saveTile(pausedTiles.at(i).hash, QStringLiteral("png"), data, terrain, overlappingSetID));
+    quint64 tilesSaved = 0;
+    for (const QString& name : {completeName, pausedName}) {
+        const double latitude = (name == completeName) ? 47.38 : 46.38;
+        const auto setID = db->createTileSet(name, terrain, latitude, 8.54, latitude - 0.01, 8.55, 12, 13, terrain, 2);
+        QVERIFY(setID.has_value());
+        QList<QGCTile> toDownload = db->getTileDownloadList(*setID, 100);
+        QVERIFY(toDownload.size() >= 2);
+        if (name == pausedName) {
+            toDownload.removeLast();
+        }
+        for (const QGCTile& tile : toDownload) {
+            QVERIFY(db->saveTile(tile.hash, QStringLiteral("png"), data, terrain, *setID));
+            QVERIFY(db->updateTileDownloadState(*setID, QGCTile::StateComplete, tile.hash));
+            tilesSaved++;
+        }
     }
+    // One that has downloaded nothing yet
+    const QString emptyName = QStringLiteral("Empty Elevation");
+    QVERIFY(db->createTileSet(emptyName, terrain, 45.38, 8.54, 45.37, 8.55, 13, 13, terrain, 1).has_value());
+    // A set of another provider
+    const QString imageryName = QStringLiteral("Imagery");
+    const auto imagerySetID =
+        db->createTileSet(imageryName, kFixedProviderType, 47.38, 8.54, 47.37, 8.55, 12, 12, kFixedProviderType, 1);
+    QVERIFY(imagerySetID.has_value());
+    QVERIFY(db->saveTile(QStringLiteral("imagery"), QStringLiteral("png"), data, kFixedProviderType, *imagerySetID));
+    // Terrain in no offline set
+    const QString looseHash = UrlFactory::getTileHash(terrain, 1, 1, 5);
+    QVERIFY(db->saveTile(looseHash, QStringLiteral("png"), data, terrain, QGCTileCacheDatabase::kInvalidTileSet));
+    tilesSaved++;
 
-    quint64 queuedSetID = *setID;
     if (byReplaceImport) {
         db.reset();
         db = std::make_unique<QGCTileCacheDatabase>(tempDir.filePath("tiles2.db"));
         QVERIFY(db->init());
         QVERIFY(db->connectDB());
-        QVERIFY(db->importSetsReplace(tempDir.filePath("tiles.db"), nullptr).success);
-        const auto importedSetID = db->findTileSetID(setName);
-        QVERIFY(importedSetID.has_value());
-        queuedSetID = *importedSetID;
+        const DatabaseResult result = db->importSetsReplace(tempDir.filePath("tiles.db"), nullptr);
+        QVERIFY(result.success);
+        QCOMPARE(result.tilesLeftOut, tilesSaved);
     } else {
-        QList<quint64> requeuedSets;
-        QCOMPARE(db->updateDataVersion(terrain, QStringLiteral("1.0.1"), &requeuedSets), std::optional<bool>(true));
-        // Only the sets that were complete are to start again: the paused one stays as its user left it
-        std::sort(requeuedSets.begin(), requeuedSets.end());
-        QList<quint64> completeSets{*setID, overlappingSetID};
-        std::sort(completeSets.begin(), completeSets.end());
-        QCOMPARE(requeuedSets, completeSets);
+        QList<DeletedTileSet> deletedSets;
+        QCOMPARE(db->updateDataVersion(terrain, QStringLiteral("1.0.1"), &deletedSets), std::optional<bool>(true));
+        // Their user is told which sets to create again
+        QStringList deletedNames;
+        for (const DeletedTileSet& set : deletedSets) {
+            deletedNames.append(set.name);
+        }
+        QCOMPARE(deletedNames, (QStringList{completeName, emptyName, pausedName}));
     }
 
-    // The paused set has the tile it lost in its queue all the same, for when it is resumed
-    {
-        const auto queuedPausedSetID = db->findTileSetID(pausedName);
-        QVERIFY(queuedPausedSetID.has_value());
-        const QList<QGCTile> pausedQueue = db->getTileDownloadList(*queuedPausedSetID, 100);
-        QVERIFY(std::any_of(pausedQueue.cbegin(), pausedQueue.cend(),
-                            [&pausedHash](const QGCTile& tile) { return tile.hash == pausedHash; }));
-    }
-
-    QVERIFY(db->findTile(QStringLiteral("imagery")).has_value());
-
-    // Without them in its queue, the set would stay empty: resuming it would download nothing
-    QList<QGCTile> queued = db->getTileDownloadList(queuedSetID, 100);
-    QCOMPARE(queued.size(), downloaded.size());
-    for (const QGCTile& tile : downloaded) {
-        QVERIFY(!db->findTile(tile.hash).has_value());
-        const auto match =
-            std::find_if(queued.cbegin(), queued.cend(), [&tile](const QGCTile& q) { return q.hash == tile.hash; });
-        QVERIFY2(match != queued.cend(), qPrintable(tile.hash));
-        QCOMPARE(match->x, tile.x);
-        QCOMPARE(match->y, tile.y);
-        QCOMPARE(match->z, tile.z);
-        QCOMPARE(match->type, tile.type);
-    }
+    // Nothing downloads the terrain again: left without it, a set would look complete
+    QVERIFY(!db->findTileSetID(completeName).has_value());
+    QVERIFY(!db->findTileSetID(pausedName).has_value());
+    QVERIFY(!db->findTileSetID(emptyName).has_value());
+    QVERIFY(!db->findTile(looseHash).has_value());
     {
         QSqlQuery query(db->database());
-        QVERIFY(query.exec(QStringLiteral("SELECT COUNT(*) FROM TilesDownload WHERE setID = %1").arg(queuedSetID)));
+        QVERIFY(query.exec(QStringLiteral("SELECT COUNT(*) FROM Tiles WHERE type = %1")
+                               .arg(UrlFactory::cacheIdFromProviderType(terrain))));
         QVERIFY(query.next());
-        QCOMPARE(query.value(0).toLongLong(), downloaded.size());
+        QCOMPARE(query.value(0).toInt(), 0);
+        // What the deleted sets had left to download went with them
+        QVERIFY(query.exec(
+            QStringLiteral("SELECT COUNT(*) FROM TilesDownload WHERE setID NOT IN (SELECT setID FROM TileSets)")));
+        QVERIFY(query.next());
+        QCOMPARE(query.value(0).toInt(), 0);
     }
+
+    QVERIFY(db->findTileSetID(imageryName).has_value());
+    QVERIFY(db->findTile(QStringLiteral("imagery")).has_value());
 }
 
 void QGCTileCacheDatabaseTest::_testInitKeepsTheCacheWhenDataVersionsCannotBeCreated()
@@ -867,33 +859,38 @@ void QGCTileCacheDatabaseTest::_testInitKeepsTheCacheWhenDataVersionsCannotBeCre
 void QGCTileCacheDatabaseTest::_testImportLeavesOutTerrainOfUnknownVersion_data()
 {
     QTest::addColumn<bool>("replace");
+    QTest::addColumn<QString>("ownVersion");
     QTest::addColumn<QString>("importedVersion");
     QTest::addColumn<bool>("exported");
     QTest::addColumn<bool>("terrainImported");
 
     // This cache's own terrain is of version 1.0.1, the last one it saw published. Terrain comes
     // in only if the import records that same version for it.
-    QTest::newRow("merge, version unknown") << false << QString() << false << false;
-    QTest::newRow("merge, same version") << false << QStringLiteral("1.0.1") << false << true;
-    QTest::newRow("merge, another version") << false << QStringLiteral("1.0.0") << false << false;
-    QTest::newRow("replace, version unknown") << true << QString() << false << false;
-    QTest::newRow("replace, same version") << true << QStringLiteral("1.0.1") << false << true;
-    QTest::newRow("replace, another version") << true << QStringLiteral("1.0.0") << false << false;
+    const QString own = QStringLiteral("1.0.1");
+    QTest::newRow("merge, version unknown") << false << own << QString() << false << false;
+    QTest::newRow("merge, same version") << false << own << own << false << true;
+    QTest::newRow("merge, another version") << false << own << QStringLiteral("1.0.0") << false << false;
+    QTest::newRow("replace, version unknown") << true << own << QString() << false << false;
+    QTest::newRow("replace, same version") << true << own << own << false << true;
+    QTest::newRow("replace, another version") << true << own << QStringLiteral("1.0.0") << false << false;
     // An exported file records the version of the terrain it holds
-    QTest::newRow("merge of an export, same version") << false << QStringLiteral("1.0.1") << true << true;
-    QTest::newRow("replace by an export, same version") << true << QStringLiteral("1.0.1") << true << true;
+    QTest::newRow("merge of an export, same version") << false << own << own << true << true;
+    QTest::newRow("replace by an export, same version") << true << own << own << true << true;
+    // A cache that has yet to see a version published cannot tell whether the import's is current
+    QTest::newRow("merge into a cache with no version") << false << QString() << own << false << false;
+    QTest::newRow("replace of a cache with no version") << true << QString() << own << false << false;
 }
 
 void QGCTileCacheDatabaseTest::_testImportLeavesOutTerrainOfUnknownVersion()
 {
     QFETCH(bool, replace);
+    QFETCH(QString, ownVersion);
     QFETCH(QString, importedVersion);
     QFETCH(bool, exported);
     QFETCH(bool, terrainImported);
 
     QTemporaryDir tempDir;
     const QString terrain = QStringLiteral("QGC Terrain");
-    const QString ownVersion = QStringLiteral("1.0.1");
     const QByteArray data(40, 'M');
 
     QString importPath = tempDir.filePath("other.db");
@@ -916,7 +913,9 @@ void QGCTileCacheDatabaseTest::_testImportLeavesOutTerrainOfUnknownVersion()
     }
 
     auto db = _createInitializedDB(tempDir);
-    QCOMPARE(db->updateDataVersion(terrain, ownVersion), std::optional<bool>(false));
+    if (!ownVersion.isEmpty()) {
+        QCOMPARE(db->updateDataVersion(terrain, ownVersion), std::optional<bool>(false));
+    }
     QVERIFY(db->saveTile(QStringLiteral("own_terrain"), QStringLiteral("png"), data, terrain,
                          QGCTileCacheDatabase::kInvalidTileSet));
 
@@ -931,11 +930,12 @@ void QGCTileCacheDatabaseTest::_testImportLeavesOutTerrainOfUnknownVersion()
     // A merge leaves this cache's own terrain as it was
     QCOMPARE(db->findTile(QStringLiteral("own_terrain")).has_value(), !replace);
 
-    // What this cache knew of the published version outlives the import: terrain downloaded
-    // next is not taken for another version's
+    // What this cache knew of the published version outlives the import, be it that it knew
+    // none: terrain downloaded next is not taken for the import's version
     QVERIFY(db->saveTile(QStringLiteral("fresh_terrain"), QStringLiteral("png"), data, terrain,
                          QGCTileCacheDatabase::kInvalidTileSet));
-    QCOMPARE(db->updateDataVersion(terrain, ownVersion), std::optional<bool>(false));
+    const QString published = ownVersion.isEmpty() ? QStringLiteral("1.0.2") : ownVersion;
+    QCOMPARE(db->updateDataVersion(terrain, published), std::optional<bool>(false));
     QVERIFY(db->findTile(QStringLiteral("fresh_terrain")).has_value());
 }
 
@@ -979,15 +979,23 @@ void QGCTileCacheDatabaseTest::_testReplaceImportThatCannotDropUnknownTerrainLea
                                       "BEGIN SELECT RAISE(ABORT, 'refused'); END")));
     }
 
+    const QString terrain = QStringLiteral("QGC Terrain");
     auto db = _createInitializedDB(tempDir);
+    QCOMPARE(db->updateDataVersion(terrain, QStringLiteral("1.0.1")), std::optional<bool>(false));
     expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Failed to delete imported tiles")));
+                     QRegularExpression(QStringLiteral("Failed to delete outdated tiles")));
     QVERIFY(!db->importSetsReplace(importPath, nullptr).success);
     verifyExpectedLogMessage();
 
     // Terrain of unknown version that stayed would pass for current at the next version check
     QVERIFY(!db->findTile(QStringLiteral("other_terrain")).has_value());
     QCOMPARE(db->computeTotals().totalCount, static_cast<quint32>(0));
+
+    // The emptied cache still knows the version it saw published: terrain downloaded from here
+    // on is of that version
+    QVERIFY(db->saveTile(QStringLiteral("fresh_terrain"), QStringLiteral("png"), data, terrain,
+                         QGCTileCacheDatabase::kInvalidTileSet));
+    QCOMPARE(db->updateDataVersion(terrain, QStringLiteral("1.0.2")), std::optional<bool>(true));
 }
 
 void QGCTileCacheDatabaseTest::_testReplaceImportThatCannotBeResetIsDiscarded()
@@ -1010,7 +1018,7 @@ void QGCTileCacheDatabaseTest::_testReplaceImportThatCannotBeResetIsDiscarded()
 
     auto db = _createInitializedDB(tempDir);
     expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Failed to delete imported tiles")));
+                     QRegularExpression(QStringLiteral("Failed to delete outdated tiles")));
     expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtWarningMsg,
                      QRegularExpression(QStringLiteral("Failed to drop tables")));
     QVERIFY(!db->importSetsReplace(importPath, nullptr).success);
@@ -1018,6 +1026,43 @@ void QGCTileCacheDatabaseTest::_testReplaceImportThatCannotBeResetIsDiscarded()
     verifyExpectedLogMessage();
 
     // The terrain is still in the file: nothing may read it, in this session or the next
+    QVERIFY(!db->isValid());
+    QVERIFY(!QFile::exists(tempDir.filePath("tiles.db")));
+}
+
+void QGCTileCacheDatabaseTest::_testReplaceImportThatCannotRestoreItsVersionsIsDiscarded()
+{
+    QTemporaryDir tempDir;
+    const QString terrain = QStringLiteral("QGC Terrain");
+
+    const QString importPath = tempDir.filePath("other.db");
+    {
+        QGCTileCacheDatabase other(importPath);
+        QVERIFY(other.init());
+        QVERIFY(other.connectDB());
+        QVERIFY(other.saveTile(QStringLiteral("other_terrain"), QStringLiteral("png"), QByteArray(40, 'M'), terrain,
+                               QGCTileCacheDatabase::kInvalidTileSet));
+        QSqlQuery query(other.database());
+        QVERIFY(
+            query.exec(QStringLiteral("CREATE TRIGGER refuse_delete BEFORE DELETE ON Tiles "
+                                      "BEGIN SELECT RAISE(ABORT, 'refused'); END")));
+        QVERIFY(
+            query.exec(QStringLiteral("CREATE TRIGGER refuse_version BEFORE INSERT ON DataVersions "
+                                      "BEGIN SELECT RAISE(ABORT, 'refused'); END")));
+    }
+
+    auto db = _createInitializedDB(tempDir);
+    QCOMPARE(db->updateDataVersion(terrain, QStringLiteral("1.0.1")), std::optional<bool>(false));
+    expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Failed to delete outdated tiles")));
+    expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Failed to restore the data versions")));
+    QVERIFY(!db->importSetsReplace(importPath, nullptr).success);
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
+
+    // The emptied cache no longer knows the version this session saw published: terrain saved
+    // in it would be taken for whichever version the next session finds
     QVERIFY(!db->isValid());
     QVERIFY(!QFile::exists(tempDir.filePath("tiles.db")));
 }

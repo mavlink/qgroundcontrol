@@ -51,35 +51,33 @@ published here never reach users.
      one inserted earlier, or one removed before it, would relabel the tiles users already have.
 3. **Follow the data version, and tell the user.** Tiles are updated in place when a generator
    bug is fixed (see [Publishing and Updates](#publishing-and-updates)), and the tile cache
-   would otherwise keep the old ones indefinitely.
-   - Fetch `tilejson.json` at startup and again periodically while running (it is cached for
-     five minutes), so long sessions see an update too.
+   would otherwise keep the old ones indefinitely. A new version is published only to correct
+   an error, so a client treats every version change as one.
+   - Fetch `tilejson.json` once, at startup. Fetch no tile from the network before that check
+     has succeeded: the cache would take it for a tile of the version it has recorded. Cached
+     tiles are used all the while. If the check fails, try again when a tile is next needed
+     from the network, not on a timer: a ground station does not run for days.
    - Keep the version the cached tiles belong to in the tile cache database, with the tiles,
      not in the application settings: settings can be cleared on their own, after which stale
      tiles would pass for current ones. If the published `version` differs, delete this
-     provider's cached tiles and record the new version in one transaction. With no recorded
-     version, do the same if the cache holds tiles of the provider (they are of unknown age,
-     as after importing another cache), and just record the version if it holds none.
-   - Never discard tiles silently: show the `notice` text (`{"severity", "text"}`). An `info`
-     notice can be a non-blocking message; a `critical` one must stay until the user
-     acknowledges it, because data that already left the cache (saved plans with terrain
-     altitudes, missions on a vehicle, vehicle SD card terrain) is not fixed by re-downloading.
-     If a newer version arrives without a notice, still say that terrain data was updated.
+     provider's cached tiles and its offline tile sets, and record the new
+     version in one transaction. Download nothing again in their place: the user decides what
+     to fetch anew. With no recorded version, just record it.
+   - Never discard tiles silently: show the `notice` text in a dialog that stays until the
+     user acknowledges it, because data that already left the cache (saved plans with terrain
+     altitudes, missions on a vehicle, vehicle SD card terrain) is not fixed by deleting tiles.
+     If a newer version arrives without a notice, still say that terrain data was corrected.
    - If the fetch fails, keep the cache and the stored version. Users flying offline keep the
      old tiles until QGC next starts online.
-   - Done: `TerrainDataMonitor` (`src/Terrain`), checking at startup and hourly (sooner after
-     a check that did not reach the server: after 1 minute, then twice as long each time), and
-     `QGCTileCacheDatabase::updateDataVersion` (table `DataVersions`). It deletes every cached
-     tile of the provider and, only if there were any, shows a dialog the user dismisses, the
-     same for both severities: a user with no terrain downloaded is told nothing. QGC words
-     the dialog itself (the data was updated, downloaded terrain was removed and, for
-     `critical`, plans and vehicle terrain are not fixed) and quotes the notice text after
-     "What changed:", so a notice need only say what changed and anything particular to it that
-     users must do. Tiles merged in from another tile cache are of unknown version: the import
-     drops the recorded version of each provider it brought tiles of, so the next check deletes
-     that provider's tiles. Offline tile sets of this provider do not exist yet; when they do,
-     an `info` update should keep theirs until the replacements are downloaded, and an export
-     should carry its version so that an import of current tiles need not discard them.
+   - Take terrain from an imported tile cache only if it records the same version as this
+     cache does. Otherwise leave it out and say how many tiles were left out. An export
+     records the version of the terrain it holds.
+   - Done: `TerrainDataMonitor` (`src/Terrain`) and `QGCTileCacheDatabase::updateDataVersion`
+     (table `DataVersions`). Only if tiles were deleted does the user see the dialog: a user
+     with no terrain downloaded is told nothing. QGC words the dialog itself (an error was
+     corrected, downloaded terrain and the named offline tile sets were removed, plans and
+     vehicle terrain are not fixed) and quotes the notice text after "What changed:", so a
+     notice need only say what was wrong and anything particular to it that users must do.
 4. **403 is a failure, not ocean.** Every key exists in a full upload, and missing keys return
    403 (not 404) because CloudFront cannot list the bucket. A 403 must not be cached or decoded
    as sea level.
@@ -279,16 +277,20 @@ Before anything is uploaded to production, `upload` also refuses:
   the overviews, so every tile was checked after the last change.
 
 **Data version:** `MAJOR.MINOR.PATCH` in TileJSON's `version` field, compared numerically. QGC
-only checks it for equality. Format changes are not updates (see
+only checks it for equality, once at startup. Format changes are not updates (see
 [Design Decisions](#design-decisions)).
 
+**Every production upload costs every user their downloaded terrain.** QGC treats a version
+change as the correction of an error: it deletes its cached tiles and the offline tile sets that
+hold them, and downloads nothing again by itself. Publish only to correct an error, not for a
+routine improvement.
+
 **Notice:** production uploads require `--notice TEXT`, which QGC shows when it discards its
-cached tiles for the new version. `--notice-severity critical` is for errors users must act on:
-say what was wrong, where and since when, and what to do (re-plan terrain-following missions;
-ArduPilot users clear `/APM/TERRAIN`, since updated tiles never replace vehicle terrain caches).
-The default `info` is for routine improvements. Each upload replaces the notice, so a client
-that skips a release never sees the skipped notice: restate any guidance users must still act
-on in later critical notices.
+cached tiles for the new version. Say what was wrong, where and since when, and what to do
+(re-plan terrain-following missions; ArduPilot users clear `/APM/TERRAIN`, since updated tiles
+never replace vehicle terrain caches). Each upload replaces the notice, so a client that skips a
+release never sees the skipped notice: restate any guidance users must still act on in later
+notices.
 
 **After an upload**, two checks cover what the steps above take on trust:
 
@@ -326,7 +328,7 @@ on nearly flat ice.
 3. `diff` the new build against the previous one to confirm the fix changed only what it should
    (see [Comparing Builds](#comparing-builds)).
 4. Upload to a test prefix and inspect it, then `upload --production` with a higher
-   `--data-version` and a `critical` notice.
+   `--data-version` and a notice.
 5. `verify-upload --production`, then `fetch` and `validate` a random sample and the fixed jobs.
 
 Missing keys return **403**, not 404: CloudFront's access to the bucket excludes listing.

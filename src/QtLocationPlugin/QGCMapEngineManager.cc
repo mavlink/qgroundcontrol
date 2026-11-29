@@ -95,22 +95,19 @@ QString QGCMapEngineManager::tileSizeStr() const
 
 void QGCMapEngineManager::loadTileSets()
 {
-    _fetchTileSets({}, false /* anew */);
+    _fetchTileSets(false /* anew */);
 }
 
 void QGCMapEngineManager::_reloadTileSets()
 {
-    _fetchTileSets({}, true /* anew */);
+    _fetchTileSets(true /* anew */);
 }
 
-void QGCMapEngineManager::resumeTileSets(const QList<quint64>& setIDs)
+void QGCMapEngineManager::removeDeletedTileSets(const QList<quint64>& setIDs)
 {
-    _fetchTileSets(setIDs, false /* anew */);
-}
-
-void QGCMapEngineManager::_resumeDownload(QGCCachedTileSet* tileSet)
-{
-    tileSet->resumeDownloadTask();
+    for (const quint64 setID : setIDs) {
+        _tileSetDeleted(setID);
+    }
 }
 
 QGCCachedTileSet* QGCMapEngineManager::_listedTileSet(quint64 setID) const
@@ -124,7 +121,7 @@ QGCCachedTileSet* QGCMapEngineManager::_listedTileSet(quint64 setID) const
     return nullptr;
 }
 
-void QGCMapEngineManager::_fetchTileSets(const QList<quint64>& setIDsToResume, bool anew)
+void QGCMapEngineManager::_fetchTileSets(bool anew)
 {
     if (anew && (_tileSets->count() > 0)) {
         _tileSets->clear();
@@ -132,8 +129,8 @@ void QGCMapEngineManager::_fetchTileSets(const QList<quint64>& setIDsToResume, b
     }
 
     QGCFetchTileSetTask *task = new QGCFetchTileSetTask();
-    (void) connect(task, &QGCFetchTileSetTask::tileSetFetched, this, [this, setIDsToResume](QGCCachedTileSet* tileSet) {
-        QGCCachedTileSet* listed = _listedTileSet(tileSet->id());
+    (void) connect(task, &QGCFetchTileSetTask::tileSetFetched, this, [this](QGCCachedTileSet* tileSet) {
+        QGCCachedTileSet* const listed = _listedTileSet(tileSet->id());
         if (listed) {
             // The page, and an editor open on the set, are bound to the listed object. It is
             // brought up to date in place of being replaced, unless it is downloading: then it
@@ -150,10 +147,6 @@ void QGCMapEngineManager::_fetchTileSets(const QList<quint64>& setIDsToResume, b
             delete tileSet;
         } else {
             _tileSetFetched(tileSet);
-            listed = tileSet;
-        }
-        if (setIDsToResume.contains(listed->id()) && !listed->downloading()) {
-            _resumeDownload(listed);
         }
     });
     (void) connect(task, &QGCMapTask::error, this, &QGCMapEngineManager::taskError);
@@ -259,6 +252,11 @@ QStringList QGCMapEngineManager::mapTypeList(const QString &provider)
 
 void QGCMapEngineManager::deleteTileSet(QGCCachedTileSet *tileSet)
 {
+    if (!tileSet) {
+        // QML passes null for a set that was deleted while its confirmation was open
+        return;
+    }
+
     qCDebug(QGCMapEngineManagerLog) << "Deleting tile set" << tileSet->name();
 
     if (tileSet->defaultSet()) {

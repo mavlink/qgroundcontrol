@@ -37,14 +37,15 @@ private slots:
     void _testDeleteTileSetCleansTiles();
     void _testUpdateDataVersion();
     void _testUpdateDataVersionKeepsTheTilesWhenTheVersionIsNotWritten();
-    void _testTilesDeletedForTheirDataVersionAreQueuedInTheirOfflineSets_data();
-    void _testTilesDeletedForTheirDataVersionAreQueuedInTheirOfflineSets();
+    void _testTilesDeletedForTheirDataVersionTakeTheirOfflineSetsAlong_data();
+    void _testTilesDeletedForTheirDataVersionTakeTheirOfflineSetsAlong();
     void _testInitKeepsTheCacheWhenDataVersionsCannotBeCreated();
     void _testImportLeavesOutTerrainOfUnknownVersion_data();
     void _testImportLeavesOutTerrainOfUnknownVersion();
     void _testMergeThatOnlyLeavesOutTerrainIsNotAnError();
     void _testReplaceImportThatCannotDropUnknownTerrainLeavesNoTiles();
     void _testReplaceImportThatCannotBeResetIsDiscarded();
+    void _testReplaceImportThatCannotRestoreItsVersionsIsDiscarded();
     void _testImportSetsMergeDeduplicatesName();
     void _testGetTileDownloadListBatch();
     void _testSaveTileLinksToDifferentSet();

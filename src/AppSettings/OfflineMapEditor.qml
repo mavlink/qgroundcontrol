@@ -289,7 +289,8 @@ FlightMap {
                         visible: !_defaultSet
                         enabled: editSetName.text !== ""
                         onClicked: {
-                            if (editSetName.text !== tileSet.name) {
+                            // The set is gone if a terrain data version change deleted it meanwhile
+                            if (tileSet && editSetName.text !== tileSet.name) {
                                 QGroundControl.mapEngineManager.renameTileSet(tileSet, editSetName.text)
                             }
                             _map.destroy()
@@ -719,13 +720,22 @@ FlightMap {
 
         QGCSimpleMessageDialog {
             title: qsTr("Confirm Delete")
-            text: tileSet.defaultSet ?
-                            qsTr("This will delete all tiles INCLUDING the tile sets you have created yourself.\n\nIs this really what you want?") :
-                            qsTr("Delete %1 and all its tiles.\n\nIs this really what you want?").arg(tileSet.name)
+            // The set is gone if a terrain data version change deleted it while this was open
+            text: {
+                if (!tileSet) {
+                    return ""
+                }
+                if (tileSet.defaultSet) {
+                    return qsTr("This will delete all tiles INCLUDING the tile sets you have created yourself.\n\nIs this really what you want?")
+                }
+                return qsTr("Delete %1 and all its tiles.\n\nIs this really what you want?").arg(tileSet.name)
+            }
             buttons: Dialog.Yes | Dialog.No
 
             onAccepted: {
-                QGroundControl.mapEngineManager.deleteTileSet(tileSet)
+                if (tileSet) {
+                    QGroundControl.mapEngineManager.deleteTileSet(tileSet)
+                }
                 _map.destroy()
             }
         }

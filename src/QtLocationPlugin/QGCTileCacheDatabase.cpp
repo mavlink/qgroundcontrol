@@ -569,9 +569,10 @@ bool QGCTileCacheDatabase::resetDatabase()
         return false;
     }
     QSqlQuery query(_database());
+    // DataVersions stays: tiles downloaded from here on are of the versions it records, and
+    // without them the next version check would take those tiles for whatever is published then
     if (!query.exec("DROP TABLE IF EXISTS TilesDownload") || !query.exec("DROP TABLE IF EXISTS SetTiles") ||
-        !query.exec("DROP TABLE IF EXISTS Tiles") || !query.exec("DROP TABLE IF EXISTS TileSets") ||
-        !query.exec("DROP TABLE IF EXISTS DataVersions")) {
+        !query.exec("DROP TABLE IF EXISTS Tiles") || !query.exec("DROP TABLE IF EXISTS TileSets")) {
         qCWarning(QGCTileCacheDatabaseLog) << "Failed to drop tables:" << query.lastError().text();
         return false;
     }
@@ -742,7 +743,7 @@ bool QGCTileCacheDatabase::pruneCache(quint64 amount)
 }
 
 std::optional<bool> QGCTileCacheDatabase::updateDataVersion(const QString& type, const QString& version,
-                                                            QList<quint64>* requeuedSets)
+                                                            QList<DeletedTileSet>* deletedSets)
 {
     if (!_ensureConnected()) {
         return std::nullopt;
@@ -773,23 +774,17 @@ std::optional<bool> QGCTileCacheDatabase::updateDataVersion(const QString& type,
         return false;
     }
 
-    // With no version recorded, the tiles were downloaded since the cache was last without one, as
-    // after it was cleared: they are current. An import never adds tiles of an unknown version.
+    // With no version recorded there is nothing to delete: no tile is fetched before a version is
+    // recorded, a reset keeps the version, and an import never adds tiles of an unknown one. A
+    // cache from before those rules keeps the tiles it holds.
     bool tilesDeleted = false;
-    QList<quint64> queuedSets;
+    QList<DeletedTileSet> setsDeleted;
     if (recorded) {
-        if (!_queueTilesForDownload(cacheId, &queuedSets)) {
+        const std::optional<quint64> deletedCount = _deleteTilesAndTheirTileSets(cacheId, &setsDeleted);
+        if (!deletedCount) {
             return std::nullopt;
         }
-        if (!query.prepare(QStringLiteral("DELETE FROM Tiles WHERE type = ?"))) {
-            return std::nullopt;
-        }
-        query.addBindValue(cacheId);
-        if (!query.exec()) {
-            qCWarning(QGCTileCacheDatabaseLog) << "Failed to delete outdated tiles:" << query.lastError().text();
-            return std::nullopt;
-        }
-        tilesDeleted = query.numRowsAffected() > 0;
+        tilesDeleted = *deletedCount > 0;
     }
 
     if (!query.prepare(QStringLiteral("INSERT OR REPLACE INTO DataVersions(provider, version) VALUES(?, ?)"))) {
@@ -805,8 +800,8 @@ std::optional<bool> QGCTileCacheDatabase::updateDataVersion(const QString& type,
     if (!txn.commit()) {
         return std::nullopt;
     }
-    if (requeuedSets) {
-        *requeuedSets = queuedSets;
+    if (deletedSets) {
+        *deletedSets = setsDeleted;
     }
     return tilesDeleted;
 }
@@ -1010,8 +1005,10 @@ DatabaseResult QGCTileCacheDatabase::importSetsReplace(const QString &path, Prog
             // Left in place, terrain of unknown version would pass for current at the next
             // version check: better no tiles at all
             result.errorString = QStringLiteral("Failed to remove imported tiles of unknown data version");
-            if (!resetDatabase()) {
-                // Whatever kept the tiles from being deleted keeps the tables too: without the
+            // The reset keeps the versions the import recorded, which are not this cache's
+            if (!resetDatabase() || !_restoreDataVersions(ownDataVersions)) {
+                // Whatever kept the tiles from being deleted keeps the tables too, or the emptied
+                // cache records versions that terrain saved from here on is not of: without the
                 // file, the next start begins an empty cache
                 _valid = false;
                 _failed = true;
@@ -1520,101 +1517,104 @@ std::optional<quint64> QGCTileCacheDatabase::_deleteImportedTilesOfOtherDataVers
             continue;
         }
         const bool ownKnown = ownVersions.contains(cacheId);
-        if (imported.contains(cacheId) && (!ownKnown || (imported.value(cacheId) == ownVersions.value(cacheId)))) {
+        if (ownKnown && imported.contains(cacheId) && (imported.value(cacheId) == ownVersions.value(cacheId))) {
             continue;
         }
 
-        // The imported sets keep their place and can download the terrain again
-        if (!_queueTilesForDownload(cacheId)) {
+        const std::optional<quint64> deletedCount = _deleteTilesAndTheirTileSets(cacheId);
+        if (!deletedCount) {
             return std::nullopt;
         }
-        if (!query.prepare(QStringLiteral("DELETE FROM Tiles WHERE type = ?"))) {
-            return std::nullopt;
-        }
-        query.addBindValue(cacheId);
-        if (!query.exec()) {
-            qCWarning(QGCTileCacheDatabaseLog)
-                << "Failed to delete imported tiles of another data version:" << query.lastError().text();
-            return std::nullopt;
-        }
-        tilesDeleted += static_cast<quint64>(qMax(0, query.numRowsAffected()));
+        tilesDeleted += *deletedCount;
 
-        // Keep what this cache knew of the published version, so that terrain downloaded from
-        // here on is not taken for the import's version
+        // The import's version goes with its tiles: this cache records what it knew of the published
+        // version, so that terrain downloaded from here on is not taken for the import's
+        const bool restored =
+            ownKnown
+                ? query.prepare(QStringLiteral("INSERT OR REPLACE INTO DataVersions(provider, version) VALUES(?, ?)"))
+                : query.prepare(QStringLiteral("DELETE FROM DataVersions WHERE provider = ?"));
+        if (!restored) {
+            return std::nullopt;
+        }
+        query.addBindValue(provider->getMapName());
         if (ownKnown) {
-            if (!query.prepare(QStringLiteral("INSERT OR REPLACE INTO DataVersions(provider, version) VALUES(?, ?)"))) {
-                return std::nullopt;
-            }
-            query.addBindValue(provider->getMapName());
             query.addBindValue(ownVersions.value(cacheId));
-            if (!query.exec()) {
-                qCWarning(QGCTileCacheDatabaseLog) << "Failed to restore the data version:" << query.lastError().text();
-                return std::nullopt;
-            }
+        }
+        if (!query.exec()) {
+            qCWarning(QGCTileCacheDatabaseLog) << "Failed to restore the data version:" << query.lastError().text();
+            return std::nullopt;
         }
     }
     return tilesDeleted;
 }
 
-bool QGCTileCacheDatabase::_queueTilesForDownload(int cacheId, QList<quint64>* queuedSets)
+bool QGCTileCacheDatabase::_restoreDataVersions(const QHash<int, QString>& versions)
 {
-    static const QString tilesInOfflineSets = QStringLiteral(
-        "FROM Tiles T "
-        "INNER JOIN SetTiles S ON S.tileID = T.tileID "
-        "INNER JOIN TileSets TS ON TS.setID = S.setID "
-        "WHERE T.type = ? AND TS.defaultSet = 0");
-
+    QGCSqlHelper::Transaction txn(_database());
     QSqlQuery query(_database());
-    if (queuedSets) {
-        // A set that already has a tile to download is one its user stopped, or one that is
-        // downloading. A row left behind for a tile the set holds does not count. One for a tile
-        // that only another set holds does: sets of a region share the tiles of their lower zooms.
-        if (!query.prepare(QStringLiteral("SELECT DISTINCT S.setID ") + tilesInOfflineSets +
-                           QStringLiteral(" AND NOT EXISTS (SELECT 1 FROM TilesDownload D WHERE D.setID = S.setID "
-                                          "AND NOT EXISTS (SELECT 1 FROM Tiles T2 "
-                                          "INNER JOIN SetTiles S2 ON S2.tileID = T2.tileID "
-                                          "WHERE T2.hash = D.hash AND S2.setID = D.setID))"))) {
-            qCWarning(QGCTileCacheDatabaseLog)
-                << "Failed to prepare finding the tile sets to queue:" << query.lastError().text();
-            return false;
-        }
-        query.addBindValue(cacheId);
-        if (!query.exec()) {
-            qCWarning(QGCTileCacheDatabaseLog) << "Failed to find the tile sets to queue:" << query.lastError().text();
-            return false;
-        }
-        while (query.next()) {
-            queuedSets->append(query.value(0).toULongLong());
+    bool restored = txn.ok() && query.exec(QStringLiteral("DELETE FROM DataVersions"));
+    for (auto it = versions.cbegin(); restored && (it != versions.cend()); ++it) {
+        restored = query.prepare(QStringLiteral("INSERT INTO DataVersions(provider, version) VALUES(?, ?)"));
+        if (restored) {
+            query.addBindValue(UrlFactory::providerTypeFromCacheId(it.key()));
+            query.addBindValue(it.value());
+            restored = query.exec();
         }
     }
+    restored = restored && txn.commit();
+    if (!restored) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to restore the data versions:" << query.lastError().text();
+    }
+    return restored;
+}
 
-    // x, y and z are read back from the hash. SQL counts characters from 1.
-    constexpr int xStart = UrlFactory::kHashCacheIdDigits + 1;
-    constexpr int yStart = xStart + UrlFactory::kHashXYDigits;
-    constexpr int zStart = yStart + UrlFactory::kHashXYDigits;
-    // A row an interrupted download left behind for a tile is replaced, and so pending again.
+std::optional<quint64> QGCTileCacheDatabase::_deleteTilesAndTheirTileSets(int cacheId,
+                                                                          QList<DeletedTileSet>* deletedSets)
+{
+    QSqlQuery query(_database());
+
+    // A set of the provider holds its tiles only
     if (!query.prepare(
-            QStringLiteral("INSERT OR REPLACE INTO TilesDownload(setID, hash, type, x, y, z, state) "
-                           "SELECT S.setID, T.hash, T.type, CAST(substr(T.hash, %1, %4) AS INTEGER), "
-                           "CAST(substr(T.hash, %2, %4) AS INTEGER), CAST(substr(T.hash, %3, %5) AS INTEGER), ? "
-                           "%6")
-                .arg(xStart)
-                .arg(yStart)
-                .arg(zStart)
-                .arg(UrlFactory::kHashXYDigits)
-                .arg(UrlFactory::kHashZoomDigits)
-                .arg(tilesInOfflineSets))) {
+            QStringLiteral("SELECT setID, name FROM TileSets WHERE defaultSet = 0 AND type = ? ORDER BY name"))) {
         qCWarning(QGCTileCacheDatabaseLog)
-            << "Failed to prepare queueing tiles for download:" << query.lastError().text();
-        return false;
+            << "Failed to prepare finding the tile sets of outdated tiles:" << query.lastError().text();
+        return std::nullopt;
     }
-    query.addBindValue(static_cast<int>(QGCTile::StatePending));
     query.addBindValue(cacheId);
     if (!query.exec()) {
-        qCWarning(QGCTileCacheDatabaseLog) << "Failed to queue tiles for download:" << query.lastError().text();
-        return false;
+        qCWarning(QGCTileCacheDatabaseLog)
+            << "Failed to find the tile sets of outdated tiles:" << query.lastError().text();
+        return std::nullopt;
     }
-    return true;
+    QList<DeletedTileSet> sets;
+    while (query.next()) {
+        sets.append(DeletedTileSet{.setID = query.value(0).toULongLong(), .name = query.value(1).toString()});
+    }
+
+    // Their download queues and their links to the tiles go with them
+    if (!query.prepare(QStringLiteral("DELETE FROM TileSets WHERE defaultSet = 0 AND type = ?"))) {
+        return std::nullopt;
+    }
+    query.addBindValue(cacheId);
+    if (!query.exec()) {
+        qCWarning(QGCTileCacheDatabaseLog)
+            << "Failed to delete the tile sets of outdated tiles:" << query.lastError().text();
+        return std::nullopt;
+    }
+
+    if (!query.prepare(QStringLiteral("DELETE FROM Tiles WHERE type = ?"))) {
+        return std::nullopt;
+    }
+    query.addBindValue(cacheId);
+    if (!query.exec()) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to delete outdated tiles:" << query.lastError().text();
+        return std::nullopt;
+    }
+
+    if (deletedSets) {
+        *deletedSets = sets;
+    }
+    return static_cast<quint64>(qMax(0, query.numRowsAffected()));
 }
 
 void QGCTileCacheDatabase::_exportDataVersions(QSqlDatabase exportDB)
@@ -1627,8 +1627,7 @@ void QGCTileCacheDatabase::_exportDataVersions(QSqlDatabase exportDB)
         if (!provider->hasDataVersion() || !ownVersions.contains(cacheId)) {
             continue;
         }
-        // Only for tiles the file holds: a cache that records no version would take this one
-        // over in a replace import, and the next check would delete terrain downloaded since
+        // A file that holds no such tiles has no version to record
         if (!query.prepare(QStringLiteral("SELECT 1 FROM Tiles WHERE type = ? LIMIT 1"))) {
             continue;
         }

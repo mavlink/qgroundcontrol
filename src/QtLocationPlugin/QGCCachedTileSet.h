@@ -10,6 +10,7 @@
 
 struct QGCTile;
 class QGCMapEngineManager;
+class TerrainDataMonitor;
 class QNetworkAccessManager;
 
 class QGCCachedTileSet : public QObject
@@ -59,11 +60,8 @@ public:
     /// provider's cache id, which is not the map id QtLocation requests go by.
     static QNetworkRequest downloadRequest(const QGCTile& tile);
 
-    /// Saves a tile of this set that was downloaded. A tile whose provider's data was replaced
-    /// since it was requested is queued to be downloaded again, and one that cannot be used is
-    /// counted as an error.
-    /// @param dataGeneration TerrainDataMonitor::dataGeneration() when the tile was requested
-    void tileDownloaded(const QString& hash, QByteArray image, int dataGeneration);
+    /// Saves a tile of this set that was downloaded. One that cannot be used is counted as an error.
+    void tileDownloaded(const QString& hash, QByteArray image);
 
     Q_INVOKABLE void createDownloadTask();
     Q_INVOKABLE void resumeDownloadTask();
@@ -107,7 +105,10 @@ public:
     QString errorCountStr() const;
     bool selected() const { return _selected; }
 
-    void setManager(QGCMapEngineManager *mgr) { _manager = mgr; }
+    void setManager(QGCMapEngineManager* mgr) { _manager = mgr; }
+
+    /// For unit tests: the monitor to ask in place of TerrainDataMonitor::instance()
+    void setDataMonitor(TerrainDataMonitor* monitor) { _dataMonitor = monitor; }
     void setSelected(bool sel);
     void setName(const QString &name) { if (name != _name) { _name = name; emit nameChanged(); } }
 
@@ -154,6 +155,10 @@ private slots:
     void _networkReplyError(QNetworkReply::NetworkError error);
 
 private:
+    /// True if the download has to wait: tiles whose provider has a data version are not fetched
+    /// before that version is checked (TerrainDataMonitor). The download then goes on, or ends
+    /// if the check fails.
+    bool _awaitDataVersionCheck();
     void _prepareDownload();
     /// For a reply that ends with no hash to take it off the list by: the download is done only
     /// once no reply is listed
@@ -193,12 +198,10 @@ private:
     QMutex _repliesMutex;
     QQueue<QGCTile*> _tilesToDownload;
     QGCMapEngineManager *_manager = nullptr;
+    TerrainDataMonitor* _dataMonitor = nullptr;
     QNetworkAccessManager *_networkManager = nullptr;
 
     static constexpr int kTileBatchSize = 256;
-    /// Attributes of a tile's download request, read back from its reply: the tile's hash, and
-    /// TerrainDataMonitor::dataGeneration() when the tile was requested
+    /// Attribute of a tile's download request, read back from its reply: the tile's hash
     static constexpr QNetworkRequest::Attribute kHashAttribute = QNetworkRequest::User;
-    static constexpr QNetworkRequest::Attribute kDataGenerationAttribute =
-        static_cast<QNetworkRequest::Attribute>(QNetworkRequest::User + 1);
 };

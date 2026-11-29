@@ -144,16 +144,17 @@ QVarLengthArray<TileMath::TileKey, 4> anchorKeysFor(const TileMath::TileKey& fet
 
 }  // namespace
 
-TerrariumTileFetcher::TerrariumTileFetcher(QObject* parent, QNetworkAccessManager* networkManager)
-    : HeightSource(parent),
-      _networkManager(networkManager ? networkManager : new QNetworkAccessManager(this)),
-      _mapId(UrlFactory::getQtMapIdFromProviderType(terrariumProviderType()))
+TerrariumTileFetcher::TerrariumTileFetcher(QObject* parent, QNetworkAccessManager* networkManager,
+                                           TerrainDataMonitor* dataMonitor)
+    : HeightSource(parent)
+    , _networkManager(networkManager ? networkManager : new QNetworkAccessManager(this))
+    , _dataMonitor(dataMonitor ? dataMonitor : TerrainDataMonitor::instance())
+    , _mapId(UrlFactory::getQtMapIdFromProviderType(terrariumProviderType()))
 {
     // Only a QtLocation map initializes the shared tile cache on its own
     getQGCMapEngine()->ensureInitialized();
 
-    connect(TerrainDataMonitor::instance(), &TerrainDataMonitor::dataVersionChanged, this,
-            &TerrariumTileFetcher::sourceDataReplaced);
+    connect(_dataMonitor, &TerrainDataMonitor::dataVersionChanged, this, &TerrariumTileFetcher::sourceDataReplaced);
 }
 
 int TerrariumTileFetcher::requestPatchHeights(const TileMath::TileKey& key, int gridSize)
@@ -338,13 +339,31 @@ void TerrariumTileFetcher::_fetchFromNetwork(const TileMath::TileKey& fetchKey)
     if (_activeReplies.contains(fetchKey)) {
         return;  // a reply is already in flight for this tile
     }
+    if (!_dataMonitor->versionChecked()) {
+        // The cache would take the tile for one of the version it has recorded
+        if (_awaitingVersionCheck.contains(fetchKey)) {
+            return;
+        }
+        _awaitingVersionCheck.insert(fetchKey);
+        _dataMonitor->whenVersionChecked(this, [this, fetchKey](bool versionChecked) {
+            _awaitingVersionCheck.remove(fetchKey);
+            if (!_fetchInFlight(fetchKey)) {
+                return;  // all interest cancelled
+            }
+            if (versionChecked) {
+                _fetchFromNetwork(fetchKey);
+            } else {
+                _failAll(fetchKey, QStringLiteral("terrain data version could not be checked"));
+            }
+        });
+        return;
+    }
     const QNetworkRequest request =
         QGeoTileFetcherQGC::getNetworkRequest(_mapId, fetchKey.x, fetchKey.y, fetchKey.zoom);
     QNetworkReply* const reply = _networkManager->get(request);
     _activeReplies.insert(fetchKey, reply);
 
-    const int generation = TerrainDataMonitor::instance()->dataGeneration();
-    connect(reply, &QNetworkReply::finished, this, [this, fetchKey, reply, generation] {
+    connect(reply, &QNetworkReply::finished, this, [this, fetchKey, reply] {
         reply->deleteLater();
         if (_activeReplies.value(fetchKey) != reply) {
             return;  // stale: cancelled (and possibly superseded by a newer fetch)
@@ -371,17 +390,12 @@ void TerrariumTileFetcher::_fetchFromNetwork(const TileMath::TileKey& fetchKey)
             _failAll(fetchKey, QStringLiteral("network body is not a terrarium tile, %1 bytes").arg(data.size()));
             return;
         }
-        // A tile fetched before a version update is not stored: saved behind the update's
-        // deletion of the old tiles, it would be kept as one of the new version
-        const bool mayBeReplaced = TerrainDataMonitor::instance()->tileMayBeReplaced(generation);
-        qCDebug(GeoMapTerrariumTileFetcherVerboseLog) << "tile" << fetchKey << "fetched from network," << data.size()
-                                                      << "bytes," << (mayBeReplaced ? "not caching" : "caching");
-        if (!mayBeReplaced) {
-            // Store back so the shared cache serves this tile from now on
-            const QString providerType = terrariumProviderType();
-            QGeoFileTileCacheQGC::cacheTile(providerType, fetchKey.x, fetchKey.y, fetchKey.zoom, data,
-                                            UrlFactory::getImageFormat(providerType, data));
-        }
+        qCDebug(GeoMapTerrariumTileFetcherVerboseLog)
+            << "tile" << fetchKey << "fetched from network," << data.size() << "bytes, caching";
+        // Store back so the shared cache serves this tile from now on
+        const QString providerType = terrariumProviderType();
+        QGeoFileTileCacheQGC::cacheTile(providerType, fetchKey.x, fetchKey.y, fetchKey.zoom, data,
+                                        UrlFactory::getImageFormat(providerType, data));
         _deliverAll(fetchKey, image);
     });
 }

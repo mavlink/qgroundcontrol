@@ -12,7 +12,6 @@ private slots:
     void _importArchiveRejectsWhenAlreadyImporting();
     void _importTellsTheUserOfTerrainItLeftOut();
     void _newSetTileCountIncludesEveryZoomOfItsTerrain();
-    void _resumesTheDownloadOfTheNamedTileSetsOnly();
-    void _listedTileSetsKeepTheirObjects_data();
     void _listedTileSetsKeepTheirObjects();
+    void _tileSetsDeletedForTheirDataVersionLeaveTheList();
 };

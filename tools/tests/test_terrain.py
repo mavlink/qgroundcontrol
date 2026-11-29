@@ -232,12 +232,10 @@ def test_production_uploads_must_explain_the_update_to_users(tmp_path: Path) -> 
         )
 
 
-@pytest.mark.parametrize(
-    ("severity", "text"), [("urgent", "Coastal heights fixed"), ("info", ""), ("critical", "  ")]
-)
-def test_notice_needs_known_severity_and_text(severity: str, text: str) -> None:
+@pytest.mark.parametrize("text", ["", "  "])
+def test_notice_needs_text(text: str) -> None:
     with pytest.raises(ValueError):
-        metadata.Notice(severity, text).validate()
+        metadata.Notice(text).validate()
 
 
 class _FakeSync:
@@ -298,7 +296,7 @@ def test_upload_publishes_metadata_only_after_invalidation_completes(
         tmp_path,
         None,
         data_version="1.0.0",
-        notice=metadata.Notice("info", "Initial terrain data"),
+        notice=metadata.Notice("Initial terrain data"),
         mirror=False,
         profile=None,
         dryrun=False,
@@ -853,25 +851,6 @@ def test_generate_refuses_a_directory_of_fetched_tiles(tmp_path: Path) -> None:
     assert published.fetch_jobs(tmp_path, [], None, 1) == []
     with pytest.raises(SystemExit, match="holds fetched tiles"):
         cli.main(["generate", "--out", str(tmp_path), "--area", "alps"])
-
-
-def test_notice_severity_needs_notice_text(tmp_path: Path) -> None:
-    (tmp_path / "terrarium").mkdir()
-    with pytest.raises(SystemExit, match="--notice"):
-        cli.main(
-            [
-                "upload",
-                "--out",
-                str(tmp_path),
-                "--prefix",
-                "validation",
-                "--data-version",
-                "1.0.0",
-                "--notice-severity",
-                "critical",
-                "--dryrun",
-            ]
-        )
 
 
 @pytest.mark.parametrize(

@@ -18,16 +18,6 @@
 
 namespace {
 
-/// Records the tile sets whose download would be resumed, in place of downloading them
-class ResumeRecordingManager : public QGCMapEngineManager
-{
-public:
-    QList<quint64> resumed;
-
-protected:
-    void _resumeDownload(QGCCachedTileSet* tileSet) final { resumed.append(tileSet->id()); }
-};
-
 /// Returns once the tile cache has run every task queued so far and its answers were delivered
 void waitForTileCache()
 {
@@ -76,6 +66,18 @@ QGCCachedTileSet* createTerrainTileSet(double longitude)
                                       QStringLiteral("tile set saved"))
                ? tileSet
                : nullptr;
+}
+
+/// The object a manager lists for a tile set, null if it lists none
+QGCCachedTileSet* listedTileSet(QGCMapEngineManager& manager, quint64 setID)
+{
+    for (int i = 0; i < manager.tileSets()->count(); i++) {
+        QGCCachedTileSet* const tileSet = qobject_cast<QGCCachedTileSet*>(manager.tileSets()->get(i));
+        if (tileSet && (tileSet->id() == setID)) {
+            return tileSet;
+        }
+    }
+    return nullptr;
 }
 
 /// Deletes tile sets made by createTerrainTileSet, from the tile cache too
@@ -193,37 +195,8 @@ void QGCMapEngineManagerTest::_newSetTileCountIncludesEveryZoomOfItsTerrain()
     QCOMPARE(manager.tileCount(), static_cast<quint64>(1 + QGCTerrainElevationProvider::kMaxZoom + 1));
 }
 
-void QGCMapEngineManagerTest::_resumesTheDownloadOfTheNamedTileSetsOnly()
-{
-    getQGCMapEngine()->ensureInitialized();
-
-    // Two offline terrain sets that both have tiles left to download
-    const QList<QGCCachedTileSet*> tileSets{createTerrainTileSet(30.02), createTerrainTileSet(31.02)};
-    const auto cleanup = qScopeGuard([&tileSets]() { deleteTerrainTileSets(tileSets); });
-    QVERIFY(tileSets.at(0) && tileSets.at(1));
-    const quint64 requeuedID = tileSets.at(0)->id();
-
-    ResumeRecordingManager manager;
-    const auto deleteLoaded = qScopeGuard([&manager]() { deleteLoadedTileSets(manager); });
-
-    // The one whose tiles a data version change deleted. The other is as its user left it.
-    manager.resumeTileSets({requeuedID});
-    waitForTileCache();
-    QCOMPARE(manager.resumed, QList<quint64>{requeuedID});
-}
-
-void QGCMapEngineManagerTest::_listedTileSetsKeepTheirObjects_data()
-{
-    QTest::addColumn<bool>("byResume");
-
-    QTest::newRow("the offline maps page is opened again") << false;
-    QTest::newRow("a data version change resumes a set") << true;
-}
-
 void QGCMapEngineManagerTest::_listedTileSetsKeepTheirObjects()
 {
-    QFETCH(bool, byResume);
-
     getQGCMapEngine()->ensureInitialized();
     const QList<QGCCachedTileSet*> tileSets{createTerrainTileSet(32.02), createTerrainTileSet(33.02)};
     const auto cleanup = qScopeGuard([&tileSets]() { deleteTerrainTileSets(tileSets); });
@@ -231,24 +204,14 @@ void QGCMapEngineManagerTest::_listedTileSetsKeepTheirObjects()
     const quint64 idleID = tileSets.at(0)->id();
     const quint64 downloadingID = tileSets.at(1)->id();
 
-    ResumeRecordingManager manager;
+    QGCMapEngineManager manager;
     const auto deleteLoaded = qScopeGuard([&manager]() { deleteLoadedTileSets(manager); });
-    const auto listed = [&manager](quint64 setID) -> QGCCachedTileSet* {
-        for (int i = 0; i < manager.tileSets()->count(); i++) {
-            QGCCachedTileSet* const tileSet = qobject_cast<QGCCachedTileSet*>(manager.tileSets()->get(i));
-            if (tileSet && (tileSet->id() == setID)) {
-                return tileSet;
-            }
-        }
-        return nullptr;
-    };
 
-    // The offline maps page shows both sets. One has lost its tiles to a data version change
-    // since, and the other is downloading.
+    // The offline maps page shows both sets. One is downloading.
     manager.loadTileSets();
     waitForTileCache();
-    QGCCachedTileSet* const idle = listed(idleID);
-    QGCCachedTileSet* const downloading = listed(downloadingID);
+    QGCCachedTileSet* const idle = listedTileSet(manager, idleID);
+    QGCCachedTileSet* const downloading = listedTileSet(manager, downloadingID);
     QVERIFY(idle);
     QVERIFY(downloading);
     idle->setSavedTileCount(7);
@@ -256,22 +219,43 @@ void QGCMapEngineManagerTest::_listedTileSetsKeepTheirObjects()
     downloading->setSavedTileCount(5);
     const int listedCount = manager.tileSets()->count();
 
-    if (byResume) {
-        manager.resumeTileSets({idleID});
-    } else {
-        manager.loadTileSets();
-    }
+    // The page is opened again
+    manager.loadTileSets();
     waitForTileCache();
 
     // The page, and an editor that is open on a set, are bound to these objects: a replacement
     // would leave them showing a set that nothing updates any more
-    QCOMPARE(listed(idleID), idle);
-    QCOMPARE(listed(downloadingID), downloading);
+    QCOMPARE(listedTileSet(manager, idleID), idle);
+    QCOMPARE(listedTileSet(manager, downloadingID), downloading);
     QCOMPARE(manager.tileSets()->count(), listedCount);
     // An idle set is brought up to date with the cache. One that is downloading counts for itself.
     QCOMPARE(idle->savedTileCount(), static_cast<quint32>(0));
     QCOMPARE(downloading->savedTileCount(), static_cast<quint32>(5));
-    QCOMPARE(manager.resumed, byResume ? QList<quint64>{idleID} : QList<quint64>{});
+}
+
+void QGCMapEngineManagerTest::_tileSetsDeletedForTheirDataVersionLeaveTheList()
+{
+    getQGCMapEngine()->ensureInitialized();
+    const QList<QGCCachedTileSet*> tileSets{createTerrainTileSet(34.02), createTerrainTileSet(35.02)};
+    const auto cleanup = qScopeGuard([&tileSets]() { deleteTerrainTileSets(tileSets); });
+    QVERIFY(tileSets.at(0) && tileSets.at(1));
+    const quint64 deletedID = tileSets.at(0)->id();
+    const quint64 keptID = tileSets.at(1)->id();
+
+    QGCMapEngineManager manager;
+    const auto deleteLoaded = qScopeGuard([&manager]() { deleteLoadedTileSets(manager); });
+    manager.loadTileSets();
+    waitForTileCache();
+    QVERIFY(listedTileSet(manager, deletedID));
+    QGCCachedTileSet* const kept = listedTileSet(manager, keptID);
+    QVERIFY(kept);
+
+    // The page would go on showing a set that is no longer in the cache
+    QSignalSpy changedSpy(&manager, &QGCMapEngineManager::tileSetsChanged);
+    manager.removeDeletedTileSets({deletedID});
+    QVERIFY(!listedTileSet(manager, deletedID));
+    QCOMPARE(listedTileSet(manager, keptID), kept);
+    QCOMPARE(changedSpy.count(), 1);
 }
 
 UT_REGISTER_TEST(QGCMapEngineManagerTest, TestLabel::Unit)

@@ -41,9 +41,10 @@ are in the field, so fine data doesn't land next to a region with no data at all
 fine data with a cliff risk beats no fine data.
 
 The published tiles are replaced in place when the data is corrected. `TerrainDataMonitor`
-follows their data version; when it changes, the fetcher emits
-`HeightSource::sourceDataReplaced` and `SurfacePatchModel` rebuilds its terrain from
-fresh tiles.
+checks their data version once, when QGC starts, and the fetcher goes to the network only
+after that check has succeeded: until then a cache miss waits. If the version changed, the
+cached tiles are deleted, the fetcher emits `HeightSource::sourceDataReplaced` and
+`SurfacePatchModel` rebuilds its terrain from fresh tiles.
 
 Decoded tiles land in the `HeightField`, which presents **one continuous
 heightfield**: it can answer "how high is the ground here?" for *any* position —

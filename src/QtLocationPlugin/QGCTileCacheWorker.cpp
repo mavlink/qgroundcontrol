@@ -422,9 +422,9 @@ void QGCCacheWorker::_updateDataVersion(QGCMapTask* mtask)
     }
 
     QGCUpdateDataVersionTask* task = static_cast<QGCUpdateDataVersionTask*>(mtask);
-    QList<quint64> requeuedSets;
+    QList<DeletedTileSet> deletedSets;
     const std::optional<bool> tilesDeleted =
-        _database->updateDataVersion(task->mapType(), task->version(), &requeuedSets);
+        _database->updateDataVersion(task->mapType(), task->version(), &deletedSets);
     if (!tilesDeleted) {
         mtask->setError("Error updating a data version");
         return;
@@ -432,7 +432,13 @@ void QGCCacheWorker::_updateDataVersion(QGCMapTask* mtask)
     if (*tilesDeleted) {
         _emitTotals();
     }
-    task->setVersionUpdated(*tilesDeleted, requeuedSets);
+    QList<quint64> deletedSetIDs;
+    QStringList deletedSetNames;
+    for (const DeletedTileSet& set : deletedSets) {
+        deletedSetIDs.append(set.setID);
+        deletedSetNames.append(set.name);
+    }
+    task->setVersionUpdated(*tilesDeleted, deletedSetIDs, deletedSetNames);
 }
 
 void QGCCacheWorker::_importSets(QGCMapTask *mtask)

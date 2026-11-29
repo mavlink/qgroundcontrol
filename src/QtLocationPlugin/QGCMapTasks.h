@@ -4,6 +4,7 @@
 #include <QtCore/QObject>
 #include <QtCore/QQueue>
 #include <QtCore/QString>
+#include <QtCore/QStringList>
 
 #include "QGCMapTaskBase.h"
 #include "QGCTile.h"
@@ -243,7 +244,8 @@ private:
 
 //-----------------------------------------------------------------------------
 
-/// Records a provider's data version, deleting its cached tiles if they belong to another one
+/// Records a provider's data version. If its cached tiles belong to another one, deletes them and
+/// the provider's offline tile sets.
 class QGCUpdateDataVersionTask : public QGCMapTask
 {
     Q_OBJECT
@@ -261,15 +263,16 @@ public:
 
     QString version() const { return m_version; }
 
-    void setVersionUpdated(bool tilesDeleted, const QList<quint64>& requeuedSets)
+    void setVersionUpdated(bool tilesDeleted, const QList<quint64>& deletedSetIDs, const QStringList& deletedSetNames)
     {
-        emit versionUpdated(tilesDeleted, requeuedSets);
+        emit versionUpdated(tilesDeleted, deletedSetIDs, deletedSetNames);
     }
 
 signals:
     /// @param tilesDeleted true if the cache held tiles of another version, now deleted
-    /// @param requeuedSets the offline tile sets that were complete until then, to download again
-    void versionUpdated(bool tilesDeleted, const QList<quint64>& requeuedSets);
+    /// @param deletedSetIDs the offline tile sets of the provider, deleted too
+    /// @param deletedSetNames their names, in the same order
+    void versionUpdated(bool tilesDeleted, const QList<quint64>& deletedSetIDs, const QStringList& deletedSetNames);
 
 private:
     const QString m_type;

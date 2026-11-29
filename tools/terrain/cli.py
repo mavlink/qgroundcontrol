@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING
 
 from .copernicus import load_cells
 from .jobs import ACCEPTED_FINDINGS, completed_jobs, parse_job, select_jobs
-from .metadata import NOTICE_SEVERITIES
 from .tilemath import JOB_ZOOM, MAX_ZOOM, TileKey, all_tiles, tiles_in_bbox
 
 if TYPE_CHECKING:
@@ -303,11 +302,7 @@ def _cmd_upload(args: argparse.Namespace) -> int:
     from .metadata import Notice
     from .upload import upload
 
-    if args.notice is None and args.notice_severity is not None:
-        raise SystemExit("--notice-severity needs --notice")
-    notice = (
-        Notice(args.notice_severity or "info", args.notice) if args.notice is not None else None
-    )
+    notice = Notice(args.notice) if args.notice is not None else None
     try:
         return upload(
             args.out,
@@ -461,18 +456,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--data-version",
         required=True,
         metavar="X.Y.Z",
-        help="tilejson.json version; must change whenever published tiles change",
+        help="tilejson.json version; raise it only to correct an error: QGC then discards every "
+        "user's cached terrain",
     )
     upload.add_argument(
         "--notice",
         metavar="TEXT",
-        help="What changed, shown to users when QGC discards cached tiles (required for production)",
-    )
-    upload.add_argument(
-        "--notice-severity",
-        choices=NOTICE_SEVERITIES,
-        help="info (default) or critical: users must act, e.g. re-plan missions or clear "
-        "vehicle terrain",
+        help="What was wrong and what users must do, shown when QGC discards cached tiles "
+        "(required for production)",
     )
     upload.add_argument(
         "--mirror",

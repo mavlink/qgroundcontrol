@@ -20,6 +20,12 @@ struct TileSetRecord {
     quint64 date = 0;
 };
 
+struct DeletedTileSet
+{
+    quint64 setID = 0;
+    QString name;
+};
+
 struct TotalsResult {
     quint32 totalCount = 0;
     quint64 totalSize = 0;
