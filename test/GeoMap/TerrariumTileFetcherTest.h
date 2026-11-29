@@ -36,4 +36,6 @@ private slots:
     void _tileRequestGuards();
     void _fineTileHeldUntilAnchorsArrive_data();
     void _fineTileHeldUntilAnchorsArrive();
+    void _edgePatchKeepsItsHeightsWhereNoDataLiesBeyond_data();
+    void _edgePatchKeepsItsHeightsWhereNoDataLiesBeyond();
 };

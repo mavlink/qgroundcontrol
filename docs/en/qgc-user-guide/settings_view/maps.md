@@ -17,6 +17,15 @@ Download map tiles for use without an internet connection. You can create multip
 - **Import** — load a previously exported tile set file (append to or replace existing tiles)
 - **Export** — save selected tile sets to a file for transfer to another device
 
+### Offline Terrain Elevation
+
+With **Fetch elevation data** checked, **Add New Set** creates a second tile set, named after the first with "Elevation" appended. It holds QGroundControl's own terrain tiles for the area at every zoom level (0 to 13). Tiles over land average about 48 KB, so a 50 × 50 km area is roughly 7 to 20 MB, depending on latitude and terrain.
+
+- The [GeoMap engine](../fly_view/geoview.md) renders its terrain from these tiles when there is no internet connection.
+- Mission planning does not read them yet. It takes terrain heights from the **Elevation Provider** above, which are available offline only where they were fetched while online, or are in an elevation tile set created by an earlier version.
+- When QGroundControl's terrain data is updated, cached terrain of the old version is removed, in offline tile sets too. Tile sets that were complete download their terrain again automatically, which needs an internet connection. A tile set that was not complete, or whose download is interrupted, is left as it is: open it and press **Resume Download**.
+- **Import** takes terrain tiles from a file that records the same terrain data version as this installation has. An installation that has not yet checked the terrain data version, which it does when it is online, has none: it takes the terrain of a file that records one, along with that version, but only when the import replaces the existing tiles. In every other case the terrain is left out, because it could hold errors that have since been corrected, and QGroundControl reports how many tiles were left out. Download the terrain of those areas again.
+
 ## Tokens
 
 API tokens for accessing additional map providers:

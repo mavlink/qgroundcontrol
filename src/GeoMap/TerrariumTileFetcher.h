@@ -110,6 +110,5 @@ private:
     QHash<TileMath::TileKey, HeldTile> _held;                 ///< delivered finer tiles waiting on their anchors
     QHash<TileMath::TileKey, QNetworkReply*> _activeReplies;  ///< in-flight network fetches by tile
     TileMath::TileKey _lastFetchKey;
-    int _dataGeneration = 0;                                  ///< counts replacements of the published data
     QElapsedTimer _failureWarnTimer;                          ///< restarted on each emitted failure warning
 };

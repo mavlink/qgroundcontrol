@@ -33,13 +33,14 @@ QAtomicInt s_forcedMissCount;
 /// "not found" warnings on garbage hashes.
 QString _providerTypeFromHash(const QString& hash)
 {
-    // Hash format: "%010d%08d%08d%03d" (provider cache id, x, y, zoom)
-    if (hash.size() != 29) {
+    // Hash layout: provider cache id, x, y, zoom (see UrlFactory::getTileHash)
+    if (hash.size() !=
+        (UrlFactory::kHashCacheIdDigits + (2 * UrlFactory::kHashXYDigits) + UrlFactory::kHashZoomDigits)) {
         return QString();
     }
 
     bool ok = false;
-    const int providerId = hash.left(10).toInt(&ok);
+    const int providerId = hash.left(UrlFactory::kHashCacheIdDigits).toInt(&ok);
     if (!ok) {
         return QString();
     }
@@ -161,9 +162,12 @@ QGCCacheTile* generateTile(const QString& hash)
         bool okX = false;
         bool okY = false;
         bool okZoom = false;
-        const int x = hash.mid(10, 8).toInt(&okX);
-        const int y = hash.mid(18, 8).toInt(&okY);
-        const int zoom = hash.mid(26, 3).toInt(&okZoom);
+        const int xStart = UrlFactory::kHashCacheIdDigits;
+        const int yStart = xStart + UrlFactory::kHashXYDigits;
+        const int zoomStart = yStart + UrlFactory::kHashXYDigits;
+        const int x = hash.mid(xStart, UrlFactory::kHashXYDigits).toInt(&okX);
+        const int y = hash.mid(yStart, UrlFactory::kHashXYDigits).toInt(&okY);
+        const int zoom = hash.mid(zoomStart, UrlFactory::kHashZoomDigits).toInt(&okZoom);
         if (!okX || !okY || !okZoom) {
             qCWarning(UnitTestTileGeneratorLog) << "Internal error: unparsable x/y/zoom in tile hash" << hash;
             return nullptr;

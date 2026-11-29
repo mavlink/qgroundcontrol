@@ -350,10 +350,18 @@ void UrlFactoryTest::_testGetTileCountInvalidType()
 
 void UrlFactoryTest::_testGetTileCountZoomClamped()
 {
-    // zoom=0 should be clamped to 1 internally
-    const auto setLow = UrlFactory::getTileCount(0, -179.9, 85.0, 179.9, -85.0, kBingRoad);
-    const auto setOne = UrlFactory::getTileCount(1, -179.9, 85.0, 179.9, -85.0, kBingRoad);
-    QCOMPARE(setLow.tileCount, setOne.tileCount);
+    // Zoom 0 is the one tile of the whole world, wherever the area is. Counted as zoom 1, an area
+    // east of Greenwich or south of the equator gave tile 1 of a zoom that only has tile 0.
+    const auto setZero = UrlFactory::getTileCount(0, 100.0, -10.0, 110.0, -20.0, QStringLiteral("QGC Terrain"));
+    QCOMPARE(setZero.tileCount, static_cast<quint64>(1));
+    QCOMPARE(setZero.tileX0, 0);
+    QCOMPARE(setZero.tileX1, 0);
+    QCOMPARE(setZero.tileY0, 0);
+    QCOMPARE(setZero.tileY1, 0);
+
+    // A zoom below 0 is clamped to it
+    const auto setLow = UrlFactory::getTileCount(-1, -179.9, 85.0, 179.9, -85.0, kBingRoad);
+    QCOMPARE(setLow.tileCount, static_cast<quint64>(1));
 
     // zoom=99 should be clamped to 23
     const auto setHigh = UrlFactory::getTileCount(99, 0.0, 0.001, 0.001, 0.0, kBingRoad);

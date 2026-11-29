@@ -85,7 +85,10 @@ FlightMap {
     function showInfo() {
         isMapInteractive = false
         if (!tileSet.defaultSet) {
-            mapType = tileSet.mapTypeStr
+            // Elevation tiles are not pictures: their area is shown on the flight map
+            if (!tileSet.elevation) {
+                mapType = tileSet.mapTypeStr
+            }
             _map.center = midPoint(tileSet.topleftLat, tileSet.bottomRightLat, tileSet.topleftLon, tileSet.bottomRightLon)
             //-- Delineate Set Region
             var x0 = tileSet.topleftLon
@@ -210,7 +213,8 @@ FlightMap {
                 Row {
                     spacing: ScreenTools.defaultFontPixelWidth
                     anchors.horizontalCenter: parent.horizontalCenter
-                    visible: !_defaultSet && mapType !== QGroundControl.elevationProviderName
+                    // Tile sets of the planning elevation provider have no zoom levels. Those of QGC Terrain do.
+                    visible: tileSet && !_defaultSet && tileSet.mapTypeStr !== QGroundControl.elevationProviderName
                     QGCLabel { text: qsTr("Zoom Levels:"); width: infoView._labelWidth }
                     QGCLabel { text: tileSet ? (tileSet.minZoom + " - " + tileSet.maxZoom) : ""; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
                 }

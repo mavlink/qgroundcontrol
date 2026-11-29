@@ -38,6 +38,9 @@ struct SetTotalsResult {
 struct DatabaseResult {
     bool success = false;
     QString errorString;
+    /// Import only: tiles left out because the file does not record this cache's data version
+    /// for them
+    quint64 tilesLeftOut = 0;
 };
 
 using ProgressCallback = std::function<void(int)>;
