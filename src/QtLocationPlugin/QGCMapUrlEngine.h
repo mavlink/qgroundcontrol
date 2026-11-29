@@ -1,13 +1,14 @@
 #pragma once
 
+#include <array>
+#include <memory>
+
 #include <QtCore/QByteArrayView>
 #include <QtCore/QList>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtCore/QStringView>
 #include <QtCore/QUrl>
-
-#include <memory>
 
 #include "QGCTileSet.h"
 
@@ -35,6 +36,11 @@ public:
                             QStringView mapType);
 
     static const QList<std::shared_ptr<const MapProvider>>& getProviders() { return _providers; }
+
+    /// Cache ids of providers that were removed. The tile cache deletes their tiles.
+    /// 41: Tilezen terrarium elevation
+    static constexpr std::array<int, 1> kRetiredCacheIds = {41};
+
     static QStringList getElevationProviderTypes();
     static QStringList getProviderTypes();
     static int getQtMapIdFromProviderType(QStringView type);

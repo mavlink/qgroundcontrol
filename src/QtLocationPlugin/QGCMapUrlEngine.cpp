@@ -26,7 +26,8 @@ SharedMapProvider UrlFactory::_provider(int cacheId)
 }
 
 // Cache ids are permanent: the tile cache stores them, so never change or reuse one. A new
-// provider takes the next unused number, wherever it goes in the list.
+// provider takes the next unused number, wherever it goes in the list. A removed provider's
+// number goes into kRetiredCacheIds.
 // clang-format off: one provider per line
 const QList<SharedMapProvider> UrlFactory::_providers = {
 #ifndef QGC_NO_GOOGLE_MAPS
@@ -83,7 +84,6 @@ const QList<SharedMapProvider> UrlFactory::_providers = {
     _provider<CustomURLMapProvider>(39),
 
     _provider<CopernicusElevationProvider>(40),
-    _provider<TerrariumElevationProvider>(41),
     _provider<QGCTerrainElevationProvider>(42)};
 // clang-format on
 

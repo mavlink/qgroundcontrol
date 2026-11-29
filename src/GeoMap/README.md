@@ -28,9 +28,10 @@ tilting the camera while scaling terrain displacement between 0 (flat 2D) and 1
 
 ## Elevation: where the terrain shape comes from
 
-Elevation data is the **AWS Open Data Terrain Tiles** dataset — worldwide elevation
+Elevation data is **QGC's own terrain tiles** (`QGCTerrainElevationProvider`, built from
+the Copernicus DEM by `tools/terrain`) — worldwide elevation
 encoded as "terrarium" PNGs, addressed exactly like map tiles (z/x/y, available up to
-zoom 15; requests above z15 are satisfied from the z15 ancestor, so imagery keeps
+zoom 13; requests above z13 are satisfied from the z13 ancestor, so imagery keeps
 refining past the elevation ceiling). `TerrariumTileFetcher` fetches them
 cache-first: it checks QGC's shared tile database, falls back to the network on a
 miss, and stores fetched tiles back into the cache. Every tile finer than z10 also
@@ -38,6 +39,11 @@ fetches the z10 ancestors of itself and its neighbors, and is held back until th
 are in the field, so fine data doesn't land next to a region with no data at all
 (which would render at 0 m and draw a cliff). A failed anchor stops holding it back:
 fine data with a cliff risk beats no fine data.
+
+The published tiles are replaced in place when the data is corrected. `TerrainDataMonitor`
+follows their data version; when it changes, the fetcher emits
+`HeightSource::sourceDataReplaced` and `SurfacePatchModel` rebuilds its terrain from
+fresh tiles.
 
 Decoded tiles land in the `HeightField`, which presents **one continuous
 heightfield**: it can answer "how high is the ground here?" for *any* position —

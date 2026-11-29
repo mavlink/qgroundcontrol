@@ -52,6 +52,10 @@ public:
     explicit QGCCachedTileSet(const QString &name, QObject *parent = nullptr);
     ~QGCCachedTileSet();
 
+    /// The request that downloads a pending tile of an offline tile set. The tile carries its
+    /// provider's cache id, which is not the map id QtLocation requests go by.
+    static QNetworkRequest downloadRequest(const QGCTile& tile);
+
     Q_INVOKABLE void createDownloadTask();
     Q_INVOKABLE void resumeDownloadTask();
     Q_INVOKABLE void cancelDownloadTask();

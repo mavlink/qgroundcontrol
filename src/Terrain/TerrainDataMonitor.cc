@@ -125,13 +125,20 @@ void TerrainDataMonitor::_cachedVersionUpdated(const TerrainDataInfo& info, std:
         qCWarning(TerrainDataMonitorLog) << "tile cache did not record terrain data version" << info.version;
         return;
     }
+
+    // With persistence disabled the cache never holds the tiles this session decoded, so it
+    // reports nothing deleted when their version is replaced
+    const bool replacedThisSession = !_sessionVersion.isEmpty() && (_sessionVersion != info.version);
+    _sessionVersion = info.version;
+    if (*tilesDeleted || replacedThisSession) {
+        emit dataVersionChanged(info.version);
+    }
     if (!*tilesDeleted) {
         // Nothing this installation had downloaded is affected, so there is nothing to tell
         return;
     }
 
     qCDebug(TerrainDataMonitorLog) << "cached terrain tiles discarded for data version" << info.version;
-    emit dataVersionChanged(info.version);
 
     // The publisher's notice says what changed in the data. What that did to this installation,
     // and what is left for the user to do, it cannot know.

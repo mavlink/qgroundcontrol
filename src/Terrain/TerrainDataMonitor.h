@@ -45,8 +45,13 @@ public:
     /// Acts on a fetched tilejson.json
     void processTileJson(const QByteArray& tileJson);
 
+    /// The tile cache has yet to answer a version update, which may delete the provider's tiles:
+    /// a tile saved now would be taken for the new version
+    bool updatingCachedVersion() const { return _updating; }
+
 signals:
-    /// The cached tiles of the previous version are gone: drop anything decoded from them
+    /// Tiles of the previous version were deleted from the cache, or were replaced on the server
+    /// during this session: drop anything decoded from them
     void dataVersionChanged(const QString& version);
 
 protected:
@@ -74,6 +79,9 @@ private:
 
     QNetworkAccessManager* _networkManager = nullptr;
     std::chrono::minutes _retryDelay = kFirstRetryDelay;
+    /// Published version as of the last check that the tile cache recorded, empty before the
+    /// first. A different version at a later check means tiles decoded this session were replaced.
+    QString _sessionVersion;
     bool _started = false;
     bool _checking = false;
     bool _updating = false;

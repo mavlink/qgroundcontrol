@@ -38,7 +38,10 @@ private slots:
     void _testUpdateDataVersion();
     void _testUpdateDataVersionKeepsTheTilesWhenTheVersionIsNotWritten();
     void _testInitKeepsTheCacheWhenDataVersionsCannotBeCreated();
-    void _testImportSetsMergeForgetsTheDataVersionOfImportedTiles();
+    void _testImportLeavesOutTerrainOfUnknownVersion_data();
+    void _testImportLeavesOutTerrainOfUnknownVersion();
+    void _testReplaceImportThatCannotDropUnknownTerrainLeavesNoTiles();
+    void _testReplaceImportThatCannotBeResetIsDiscarded();
     void _testImportSetsMergeDeduplicatesName();
     void _testGetTileDownloadListBatch();
     void _testSaveTileLinksToDifferentSet();
@@ -47,6 +50,7 @@ private slots:
     void _testDeleteBingNoTileTiles();
     void _testDeleteDefaultSetInvalidatesCache();
     void _testPruneCacheMultipleBatches();
+    void _testInitDeletesTilesOfRetiredProviders();
     void _testSchemaVersionSetOnFreshDB();
     void _testSchemaVersionResetsLegacyDB();
     void _testSaveTileTypeStoredAsInteger();

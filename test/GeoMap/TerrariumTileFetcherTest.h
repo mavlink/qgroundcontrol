@@ -17,6 +17,8 @@ private slots:
     void _oversizeGridSizeFails();
     void _invalidKeyFails();
     void _networkFallbackDeliversAndCaches();
+    void _tileFetchedBeforeDataReplacementNotCached_data();
+    void _tileFetchedBeforeDataReplacementNotCached();
     void _networkErrorFails();
     void _networkGarbageBodyFailsAndNotCached();
     void _networkWrongSizeImageFailsAndNotCached();

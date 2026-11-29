@@ -64,6 +64,10 @@ public:
     /// False hides the provider from user-facing provider selection lists
     virtual bool isUserSelectable() const { return true; }
 
+    /// True if the provider's tiles are replaced in place on its server. The tile cache then
+    /// records which data version its tiles of this provider belong to.
+    virtual bool hasDataVersion() const { return false; }
+
     virtual QGCTileSet getTileCount(int zoom, double topleftLon,
                                     double topleftLat, double bottomRightLon,
                                     double bottomRightLat) const;

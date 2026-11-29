@@ -168,7 +168,7 @@ QGCCacheTile* generateTile(const QString& hash)
             qCWarning(UnitTestTileGeneratorLog) << "Internal error: unparsable x/y/zoom in tile hash" << hash;
             return nullptr;
         }
-        if (type == QLatin1String(TerrariumElevationProvider::kProviderKey)) {
+        if (type == QLatin1String(QGCTerrainElevationProvider::kProviderKey)) {
             return new QGCCacheTile(hash, _syntheticTerrariumTileData(x, y, zoom), QStringLiteral("png"), type);
         }
         return new QGCCacheTile(hash, _syntheticTerrainTileData(x, y), QStringLiteral("bin"), type);

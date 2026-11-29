@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include <QtCore/QPointF>
+#include <QtCore/QPointer>
 #include <QtCore/QtNumeric>
 #include <QtTest/QSignalSpy>
 
@@ -11,6 +12,7 @@
 #include "HeightField.h"
 #include "SurfaceModel.h"
 #include "SurfacePatchModel.h"
+#include "TerrainDataMonitor.h"
 #include "TileMath.h"
 
 namespace {
@@ -420,6 +422,26 @@ void SurfacePatchModelTest::_terrainDataChangedOnlyOnFieldChanges()
     QCOMPARE(dataSpy.count(), 0);
 
     QVERIFY(model.heightField()->insertTile(TileMath::TileKey{0, 0, 0}, uniformGrid(100.0f)));
+    QCOMPARE_GT(dataSpy.count(), 0);
+}
+
+void SurfacePatchModelTest::_terrainRefetchedWhenItsDataIsReplaced()
+{
+    GeoMapCamera camera;
+    GeoScene scene;
+    SurfacePatchModel model;
+    setupCamera(camera);
+    model.setTerrain(true);
+    attach(model, scene, camera);
+
+    const QPointer<HeightField> staleField = model.heightField();
+    QVERIFY(staleField);
+    QSignalSpy dataSpy(&model, &SurfacePatchModel::terrainDataChanged);
+
+    TerrainDataMonitor* const monitor = TerrainDataMonitor::instance();
+    emit monitor->dataVersionChanged(QStringLiteral("1.0.1"));
+    QTRY_VERIFY_WITH_TIMEOUT(!staleField, TestTimeout::mediumMs());
+    QVERIFY(model.heightField());
     QCOMPARE_GT(dataSpy.count(), 0);
 }
 

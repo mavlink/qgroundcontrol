@@ -22,8 +22,8 @@ class QImage;
 class QNetworkAccessManager;
 class QNetworkReply;
 
-/// Fetcher over the AWS Open Data Terrain Tiles (terrarium encoding): real
-/// elevations at every patch zoom from one slippy PNG tile per patch, cache-first
+/// Fetcher over the QGC terrain tiles (QGCTerrainElevationProvider, terrarium
+/// encoding): real elevations at every patch zoom from one slippy PNG tile per patch, cache-first
 /// through QGC's shared tile database with a direct network fallback on miss
 /// (fetched tiles are stored back).
 ///
@@ -33,8 +33,8 @@ class QNetworkReply;
 ///
 /// A tile at z/x/y maps to the terrarium tile at the same z/x/y, so fetch cost
 /// is constant across the LOD range — no flat floor or blend band like the fixed
-/// resolution Copernicus pipeline needed. Above the dataset's top zoom the z15
-/// ancestor tile is fetched instead.
+/// resolution Copernicus pipeline needed. Above the dataset's top zoom the
+/// kMaxTileZoom ancestor tile is fetched instead.
 ///
 /// The legacy per-patch HeightSource API (bilinear vertex-grid sampling with
 /// edge clamp) remains until SurfaceModel switches to sampling the field.
@@ -47,7 +47,7 @@ public:
     explicit TerrariumTileFetcher(QObject* parent = nullptr, QNetworkAccessManager* networkManager = nullptr);
 
     /// Highest zoom the terrarium dataset serves (deeper patches sample the ancestor)
-    static constexpr int kMaxTileZoom = 15;
+    static constexpr int kMaxTileZoom = 13;
 
     /// Coarse ancestor zoom fetched alongside every finer tile, for the tile and
     /// its neighbors; finer tiles wait for all of them so no region ever has fine
@@ -60,7 +60,7 @@ public:
     int requestPatchHeights(const TileMath::TileKey& key, int gridSize) final;
     void cancelRequest(int requestId) final;
 
-    /// Ensures the attached field holds this tile (clamped to the z15 ancestor
+    /// Ensures the attached field holds this tile (clamped to its ancestor
     /// above kMaxTileZoom), plus the kAnchorZoom ancestors of it and its neighbors. Returns false when no
     /// field is attached, the key is invalid, or the fetch could not start; true
     /// when the tile is already held, already in flight, or a fetch was started.
@@ -110,5 +110,6 @@ private:
     QHash<TileMath::TileKey, HeldTile> _held;                 ///< delivered finer tiles waiting on their anchors
     QHash<TileMath::TileKey, QNetworkReply*> _activeReplies;  ///< in-flight network fetches by tile
     TileMath::TileKey _lastFetchKey;
+    int _dataGeneration = 0;                                  ///< counts replacements of the published data
     QElapsedTimer _failureWarnTimer;                          ///< restarted on each emitted failure warning
 };

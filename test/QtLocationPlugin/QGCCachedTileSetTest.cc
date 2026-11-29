@@ -1,8 +1,11 @@
 #include "QGCCachedTileSetTest.h"
-#include "PropertyTestHelper.h"
+
 #include <QtTest/QSignalSpy>
 
+#include "PropertyTestHelper.h"
 #include "QGCCachedTileSet.h"
+#include "QGCMapUrlEngine.h"
+#include "QGCTile.h"
 
 void QGCCachedTileSetTest::_testConstructorSetsName()
 {
@@ -243,6 +246,21 @@ void QGCCachedTileSetTest::_testSetSelectedEmitsSignal()
     ts.setSelected(false);
     QCOMPARE(spy.count(), 2);
     QVERIFY(!ts.selected());
+}
+
+void QGCCachedTileSetTest::_testPendingTileIsRequestedFromItsOwnProvider()
+{
+    // QGC Terrain is the provider whose cache id and map id differ: a provider ahead of it in
+    // the list was removed. Passing one id where the other belongs asks another provider, or none.
+    const QString terrain = QStringLiteral("QGC Terrain");
+    QVERIFY(UrlFactory::cacheIdFromProviderType(terrain) != UrlFactory::getQtMapIdFromProviderType(terrain));
+
+    QGCTile tile;
+    tile.type = UrlFactory::cacheIdFromProviderType(terrain);
+    tile.x = 1308;
+    tile.y = 2865;
+    tile.z = 13;
+    QCOMPARE(QGCCachedTileSet::downloadRequest(tile).url(), UrlFactory::getTileURL(terrain, 1308, 2865, 13));
 }
 
 UT_REGISTER_TEST(QGCCachedTileSetTest, TestLabel::Unit)
