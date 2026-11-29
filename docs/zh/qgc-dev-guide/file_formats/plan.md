@@ -416,8 +416,13 @@ The items define the centre and radius of the circle, and whether it is an inclu
 | 键           | 描述                                                                                                                                                              |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `version`   | The version number for the geofence "circle" plan format. 拉力点计划格式的版本号。 记录的版本是2。                                                                 |
-| `circle`    | 圆的定义。 包括 centre (中心)（纬度，经度）和半径，如上所示。 Includes `centre` (latitude, longitude) and `radisu` as shown above. |
+| `circle`    | 圆的定义。 包括 centre (中心)（纬度，经度）和半径，如上所示。 Includes `center` (latitude, longitude) and `radius` as shown above. |
 | `inclusion` | `true`: inclusion fence; `false`: exclusion fence.                                                              |
+
+A circle that the vehicle centres on its home position (`MAV_CMD_NAV_FENCE_HOME_CIRCLE_INCLUSION`) is written as
+version 2 with an additional `"homeCentered": true` key, so that readers which only understand version 1 reject it
+rather than loading it as a fixed circle. Such circles are always inclusion fences and their saved `center` is ignored.
+A circle whose version and `homeCentered` key do not agree is rejected.
 
 ### 多边形地理围栏 {#polygon_geofence}
 

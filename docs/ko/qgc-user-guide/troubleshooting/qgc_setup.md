@@ -12,7 +12,8 @@ Windows에서 UI 렌더링 문제 또는 비디오 드라이버 충돌이 발생
 
 - **QGroundControl:** QGroundControl은 OpenGL 그래픽 드라이버를 직접 사용합니다.
 - **GPU 호환성 모드:** QGC는 DirectX 위에 OpenGL을 구현하는 ANGLE 드라이버를 사용합니다.
-- **GPU 안전 모드:** QGroundControl은 UI에 소프트웨어 래스터라이저를 사용합니다(매우 느림).
+- **GPU Safe Mode:** QGC uses a software rasterizer for the UI (this is very slow).
+  Video is decoded in software too, unless a hardware decoder is selected in the video settings.
 
 ## Windows: WiFi 기체 연결 불량 {#waiting_for_connection}
 
@@ -33,29 +34,29 @@ _Windows Defende&#x72;_&#xB97C; 사용하는 경우:
   **Tip** 프로그램은 파일 이름이 아닌 설명의 알파벳 순서로 나열됩니다.
   _QGroundControl 개발 팀에서 제공하는 오픈 소스 지상 관제 앱_
 
-## Ubuntu: 비디오 스트리밍 실패(Gstreamer 누락) {#missing_gstreamer}
+## Video Does Not Show {#video_troubleshooting}
 
-Ubuntu에서 비디오 스트림을 보려면 _Gstreamer_ 구성요소를 설치하여야 합니다.
-이것들이 설치되어 있지 않으면, _QGroundContro&#x6C;_&#xC774; gstreamer 노드를 생성할 수 없고 다음과 같은 에러가 발생합니다.
+The [Video indicator](../fly_view/fly_view_toolbar.md#video) in the Fly View toolbar tells whether a stream arrives:
+its dropdown shows the bitrate, decoder, display path and packet loss of each stream
+(see [Video Statistics](../fly_view/video.md#video-statistics)).
 
-```sh
-VideoReceiver::start()가 실패했습니다. gst_element_factory_make('avdec_h264') 오류
-```
+- **Nothing arrives** (the view says **WAITING FOR VIDEO**, and the dropdown shows no frame rate): check the
+  **Source** and its address in [Application Settings > Video](../settings_view/video.md), that no other program
+  listens on the same UDP port, and that no firewall blocks the stream (on Windows, allow _QGroundControl_ through the
+  firewall as described [above](#waiting_for_connection)). To receive an RTSP stream over TCP, enter its address as
+  `rtspt://`.
+- **The stream arrives but has no picture**: _QGroundControl_ says in a message why it can't decode the stream. When
+  the dropdown names a hardware **Decoder**, set **Force video decoder priority** to **Software**.
+- **The picture is wrong** (wrong colours, or a green or torn picture): turn on **Force CPU video path**. If that
+  doesn't help, set **Force video decoder priority** to **Software**.
+- **_QGroundControl_ says at startup that GStreamer failed to initialize**: it plays the streams with Qt Multimedia
+  instead, which the **Video backend** setting can also choose. The application log has the cause.
 
-[Ubuntu용 다운로드/설치 지침](../getting_started/download_and_install.md#ubuntu)에는 _GStreamer_ 설정 정보가 포함되어 있습니다.
+These settings are described in [Application Settings > Video](../settings_view/video.md#settings). When you report a
+video problem, attach the [application log](console_logging.md), with the logging categories
+`Video.GStreamer.GstVideoReceiver` and `Video.VideoManager` turned on.
 
-## Ubuntu 18.04: 듀얼 비디오 어댑터 시스템에서 비디오 스트리밍 실패 {#dual_vga}
-
-The version of GStreamer in Ubuntu 18.04 has a bug that prevents video displaying when using a VA API based decoder (i.e. vaapih264dec etc.) on systems that have both Intel and NVidia video display adapters.
-
-:::info
-더 일반적인 문제는 Intel 및 NVidia VGA가 있는 Ubuntu 18.04에서 발생하는 것으로 알려져 있지만, 모든 Linux 시스템 및 기타 유형의 (이중) VGA에서 발생할 수 있습니다.
-:::
-
-이 경우 _QGroundControl_ 실행하는 가장 쉬운 방법은 다음 명령어를 사용하여 시작하는 것입니다.
-
-```sh
-LIBVA_DRIVER_NAME=fakedriver ./QGroundControl
-```
-
-다른 대안은 VGA 중 하나를 비활성화하거나 VA API 구성 요소를 제거하거나 GStreamer 1.16으로 업그레이드하는 것입니다(Ubuntu 18.04에서는 이를 수행하는 쉬운 방법이 없습니다.
+When a stream played with GStreamer fails or stalls, _QGroundControl_ also saves a graph of its video pipeline as a
+`.dot` file in the `qgc-pipeline-dot` folder of its cache directory (on Linux, under `~/.cache/QGroundControl/`). It
+keeps the 10 newest files, and the log names each file it saves. Attach the newest one as well: it shows the pipeline's
+elements and formats but not their settings, so it holds no stream address or password.

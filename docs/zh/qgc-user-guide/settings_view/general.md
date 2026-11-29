@@ -66,6 +66,9 @@ Settable values include: display units, autoconnection devices, video display an
 设置如下：
 
 - <a id="autosave_log"></a>**Save log after each flight**: Telemetry logs (`.tlog`) automatically saved to the _Application Load/Save Path_ ([above](#load_save_path)) after flight.
+  Each log is named for the time its recording started.
+  Unless **Disable all data persistence** is on, recording starts when a vehicle connects, whether or not this setting is on.
+  Turning this setting on during a flight therefore still saves a log of the whole flight, provided the vehicle was armed or the next setting is on.
 - **保存日志，即使载具没有解锁设备**: 当载具连接到 _QGroundControl_ 时记录日志。当最后一辆载具断开时停止日志记录。
 - [**CSV 日志**](csv.md)：将遥测数据子集记录到一个CSV文件。
 
@@ -154,33 +157,7 @@ One way to get ADSB information from nearby vehicles is to use [dump1090](https:
 
 ## 视频 {#video}
 
-_视频_ 部分用于定义视频的源和连接设置，将显示在 _飞行视图_中。
-
-设置如下：
-
-- **视频源** ：视频流已禁用 | RTSP 视频流| UDP h.264 视频流| UDP h. 65 视频流 | TCP-MPEG2 视频流 | MPEGTS 视频流 | 集成摄像头
-
-  ::: info
-  If no video source is specified then no other video or _video recording_ settings will be displayed.
-  :::
-
-- **URL/端口**：连接类型特定流地址 (可能是端口或URL)。
-
-- **宽高比**：视频小部件中缩放视频的宽高比(设置为0.0 忽略缩放)
-
-- **Disabled When Disarmed**: Stop the video stream, and any recording, when the vehicle disarms. The stream starts again when the vehicle arms, when this setting is turned off, when the active vehicle changes, or when video is started again.
-
-- **低延迟模式**：启用低延迟模式可降低视频流延迟，但可能会导致丢帧和视频卡顿（特别是在网络连接不佳的情况下）。 <!-- disables the internal jitter buffer -->
-
-## 视频录制
-
-使用 _视频录制_ 部分指定文件格式和最大分配的文件存储以存储视频。视频被保存到 [应用程序加载/保存路径]的子目录 ("视频") (#load_save_path)。
-
-The settings are:
-
-- **自动删除文件**：如果选中，当使用指定的存储量时，文件将被自动删除。
-- **最大存储使用率**：视频文件自动删除前最大视频存储。
-- **视频文件格式**：保存的视频录制文件格式：mkv、mov、mp4。
+The video source, connection, display and recording settings have a page of their own: [Video](video.md).
 
 ## 品牌图像
 
@@ -188,7 +165,7 @@ The settings are:
 
 品牌图像将以图标取代工具栏右上角的连接自动化图标。提供它是为了用户能够轻松创建屏幕/视频捕获，包括公司标志/品牌。
 
-设置为：
+设置如下：
 
 - **内部图像**：[内部颜色方案]中使用的品牌图像(#colour_scheme)
 - **外部图像**：[外部色彩方案]中使用的品牌图像(#colour_scheme)
