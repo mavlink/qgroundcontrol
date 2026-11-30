@@ -55,7 +55,7 @@ private slots:
     void _testDeleteBingNoTileTiles();
     void _testDeleteDefaultSetInvalidatesCache();
     void _testPruneCacheMultipleBatches();
-    void _testInitDeletesTilesOfRetiredProviders();
+    void _testInitDeletesTilesAndTileSetsOfRetiredProviders();
     void _testSchemaVersionSetOnFreshDB();
     void _testSchemaVersionResetsLegacyDB();
     void _testSaveTileTypeStoredAsInteger();

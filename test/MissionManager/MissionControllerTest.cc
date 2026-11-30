@@ -25,8 +25,8 @@
 #include "StructureScanComplexItem.h"
 #include "SurveyComplexItem.h"
 #include "TakeoffMissionItem.h"
+#include "TerrainElevation.h"
 #include "TerrainTest.h"
-#include "TerrainTileCopernicus.h"
 #include "TestFixtures.h"
 #include "UnitTestCoords.h"
 #include "UnitsSettings.h"
@@ -1713,8 +1713,8 @@ void MissionControllerTest::_testSplineTerrainProfile()
 
     // Terrain is sampled along the curve: the samples span the arc length at the path query spacing. The segment
     // first samples its chord when created, so wait for the curve's own sample count rather than any result.
-    const int heightCount = qCeil(splineLeg->totalDistance() / TerrainTileCopernicus::kTileValueSpacingMeters) + 1;
-    QVERIFY(heightCount > qCeil(chordLength / TerrainTileCopernicus::kTileValueSpacingMeters) + 1);
+    const int heightCount = qCeil(splineLeg->totalDistance() / TerrainElevation::kPathSpacingMeters) + 1;
+    QVERIFY(heightCount > qCeil(chordLength / TerrainElevation::kPathSpacingMeters) + 1);
     QTRY_COMPARE_WITH_TIMEOUT(splineLeg->amslTerrainHeights().count(), heightCount, TestTimeout::longMs());
     QVERIFY(qAbs((splineLeg->distanceBetween() * (heightCount - 1)) - splineLeg->totalDistance()) < 1.0);
     for (const QVariant& height : splineLeg->amslTerrainHeights()) {

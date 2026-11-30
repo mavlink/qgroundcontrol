@@ -7,8 +7,7 @@
 
 #include "QGCLoggingCategory.h"
 #include "QGCMath.h"
-#include "TerrainQuery.h"
-#include "TerrainTileCopernicus.h"
+#include "TerrainElevation.h"
 
 QGC_LOGGING_CATEGORY(FlightPathSegmentLog, "Plan.FlightPathSegment")
 
@@ -168,14 +167,13 @@ double FlightPathSegment::terrainFrameAltitudeAt(int heightIndex, double distanc
     return altitude;
 }
 
-QList<QGeoCoordinate> FlightPathSegment::_splineTerrainQueryCoords(double& distanceBetween,
-                                                                   double& finalDistanceBetween) const
+QList<QGeoCoordinate> FlightPathSegment::_splineTerrainQueryCoords(double& distanceBetween) const
 {
     QList<QGeoCoordinate> coordinates;
 
     const double totalDistance = _splineSampleDistances.last();
-    const int numPoints = qMax(2, qCeil(totalDistance / TerrainTileCopernicus::kTileValueSpacingMeters) + 1);
-    distanceBetween = finalDistanceBetween = totalDistance / (numPoints - 1);
+    const int numPoints = qMax(2, qCeil(totalDistance / TerrainElevation::kPathSpacingMeters) + 1);
+    distanceBetween = totalDistance / (numPoints - 1);
 
     for (int i = 0; i < numPoints; i++) {
         double fraction = 0;
@@ -323,74 +321,47 @@ void FlightPathSegment::_splineTangents(const QList<SplinePoint>& points, int in
     }
 }
 
-void FlightPathSegment::_cancelTerrainQuery(void)
-{
-    // We don't care about the results of a query still in flight any more
-    if (_currentTerrainPathQuery) {
-        disconnect(_currentTerrainPathQuery, &TerrainPathQuery::terrainDataReceived, this,
-                   &FlightPathSegment::_terrainDataReceived);
-        _currentTerrainPathQuery = nullptr;
-    }
-    if (_currentTerrainCoordinateQuery) {
-        disconnect(_currentTerrainCoordinateQuery, nullptr, this, nullptr);
-        _currentTerrainCoordinateQuery = nullptr;
-    }
-}
-
 void FlightPathSegment::_sendTerrainPathQuery(void)
 {
     if (_queryTerrainData && _coord1.isValid() && _coord2.isValid()) {
         qCDebug(FlightPathSegmentLog) << this << "_sendTerrainPathQuery";
-        _cancelTerrainQuery();
 
         // Clear old terrain data
         _amslTerrainHeights.clear();
         _distanceBetween = 0;
-        _finalDistanceBetween = 0;
         emit distanceBetweenChanged(0);
-        emit finalDistanceBetweenChanged(0);
         emit amslTerrainHeightsChanged();
 
+        // Either request replaces one still in flight, whose answer is of no use any more
         if (_splineSampleDistances.count() > 1) {
             // A spline leg is sampled along its curve rather than along the chord between its endpoints
             double distanceBetween = 0;
-            double finalDistanceBetween = 0;
-            const QList<QGeoCoordinate> coordinates = _splineTerrainQueryCoords(distanceBetween, finalDistanceBetween);
-            _currentTerrainCoordinateQuery = new TerrainAtCoordinateQuery(true /* autoDelete */);
-            connect(_currentTerrainCoordinateQuery, &TerrainAtCoordinateQuery::terrainDataReceived, this,
-                    [this, distanceBetween, finalDistanceBetween](bool success, const QList<double>& heights) {
-                        _currentTerrainCoordinateQuery = nullptr;
-                        _terrainHeightsReceived(success, distanceBetween, finalDistanceBetween, heights);
-                    });
-            _currentTerrainCoordinateQuery->requestData(coordinates);
+            const QList<QGeoCoordinate> coordinates = _splineTerrainQueryCoords(distanceBetween);
+            _terrainRequest = TerrainElevation::instance()->requestHeights(
+                coordinates, this, [this, distanceBetween](const TerrainHeights& result) {
+                    _terrainHeightsReceived(result.ok(), distanceBetween, result.heights);
+                });
         } else {
-            _currentTerrainPathQuery = new TerrainPathQuery(true /* autoDelete */);
-            connect(_currentTerrainPathQuery, &TerrainPathQuery::terrainDataReceived, this,
-                    &FlightPathSegment::_terrainDataReceived);
-            _currentTerrainPathQuery->requestData(_coord1, _coord2);
+            _terrainRequest = TerrainElevation::instance()->requestPathHeights(
+                {_coord1, _coord2}, this, [this](const TerrainPathHeights& result) {
+                    if (result.ok()) {
+                        const TerrainPathHeights::Segment& segment = result.segments.first();
+                        _terrainHeightsReceived(true, segment.distanceBetween, segment.heights);
+                    } else {
+                        _terrainHeightsReceived(false, 0, {});
+                    }
+                });
         }
     }
 }
 
-void FlightPathSegment::_terrainDataReceived(bool success, const TerrainPathHeightInfo& pathHeightInfo)
-{
-    _currentTerrainPathQuery = nullptr;
-    _terrainHeightsReceived(success, pathHeightInfo.distanceBetween, pathHeightInfo.finalDistanceBetween,
-                            pathHeightInfo.heights);
-}
-
-void FlightPathSegment::_terrainHeightsReceived(bool success, double distanceBetween, double finalDistanceBetween,
-                                                const QList<double>& heights)
+void FlightPathSegment::_terrainHeightsReceived(bool success, double distanceBetween, const QList<double>& heights)
 {
     qCDebug(FlightPathSegmentLog) << this << "_terrainHeightsReceived" << success << heights.count();
     if (success) {
         if (!QGC::fuzzyCompare(distanceBetween, _distanceBetween)) {
             _distanceBetween = distanceBetween;
             emit distanceBetweenChanged(_distanceBetween);
-        }
-        if (!QGC::fuzzyCompare(finalDistanceBetween, _finalDistanceBetween)) {
-            _finalDistanceBetween = finalDistanceBetween;
-            emit finalDistanceBetweenChanged(_finalDistanceBetween);
         }
 
         _amslTerrainHeights.clear();
@@ -455,11 +426,7 @@ void FlightPathSegment::_updateTerrainCollision(void)
                 }
             }
 
-            if (i == _amslTerrainHeights.count() - 2) {
-                x += _finalDistanceBetween;
-            } else {
-                x += _distanceBetween;
-            }
+            x += _distanceBetween;
         }
     }
 

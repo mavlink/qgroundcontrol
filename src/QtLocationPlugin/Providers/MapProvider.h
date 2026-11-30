@@ -61,9 +61,6 @@ public:
     virtual bool isElevationProvider() const { return false; }
     virtual bool isBingProvider() const { return false; }
 
-    /// False hides the provider from user-facing provider selection lists
-    virtual bool isUserSelectable() const { return true; }
-
     /// True if the provider's tiles are replaced in place on its server. The tile cache then
     /// records which data version its tiles of this provider belong to.
     virtual bool hasDataVersion() const { return false; }

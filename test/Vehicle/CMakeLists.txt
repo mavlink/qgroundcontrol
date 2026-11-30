@@ -60,6 +60,8 @@ target_sources(
         SetHomeTest.h
         StandardModesTest.cc
         StandardModesTest.h
+        TerrainProtocolHandlerTest.cc
+        TerrainProtocolHandlerTest.h
         TrajectoryPointsTest.cc
         TrajectoryPointsTest.h
         VehicleAirborneTest.cc
@@ -122,6 +124,7 @@ add_qgc_test(SendMavCommandWithSignallingTest LABELS Integration Vehicle)
 add_qgc_test(SetEstimatorOriginTest LABELS Integration Vehicle)
 add_qgc_test(SetHomeTest LABELS Integration Vehicle)
 add_qgc_test(StandardModesTest LABELS Integration Vehicle)
+add_qgc_test(TerrainProtocolHandlerTest LABELS Integration Vehicle Terrain)
 add_qgc_test(TrajectoryPointsTest LABELS Unit Vehicle)
 add_qgc_test(VehicleAirborneTest LABELS Integration Vehicle)
 add_qgc_test(VehicleDistanceSensorFactGroupTest LABELS Integration Vehicle)

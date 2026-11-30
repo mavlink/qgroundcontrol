@@ -201,10 +201,13 @@ double polygonArea(const QList<QGeoCoordinate> &polygon);
 /// @return Perimeter in meters, or 0 if fewer than 2 points.
 double polygonPerimeter(const QList<QGeoCoordinate> &polygon);
 
+/// The most points interpolatePath returns
+inline constexpr int kInterpolatePathMaxPoints = 10000;
+
 /// Interpolate evenly-spaced points along a geodesic path using WGS84 ellipsoid.
 /// @param from Starting coordinate.
 /// @param to Ending coordinate.
-/// @param numPoints Number of points to generate (must be >= 2).
+/// @param numPoints Number of points to generate (must be >= 2, clamped to kInterpolatePathMaxPoints with a warning).
 /// @return List of coordinates including start and end points, evenly spaced along the geodesic.
 /// @note Uses GeodesicLine internally for efficiency. Altitude is linearly interpolated.
 QList<QGeoCoordinate> interpolatePath(const QGeoCoordinate &from, const QGeoCoordinate &to, int numPoints);

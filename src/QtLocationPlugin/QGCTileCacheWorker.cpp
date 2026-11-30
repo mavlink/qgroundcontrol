@@ -99,6 +99,11 @@ void QGCCacheWorker::run()
 
     _dbValid = _database->isValid();
 
+    const QStringList retiredTileSets = _database->retiredTileSetsDeleted();
+    if (!retiredTileSets.isEmpty()) {
+        emit retiredTileSetsDeleted(retiredTileSets);
+    }
+
     _updateTimer.start();
 
     QMutexLocker lock(&_taskQueueMutex);

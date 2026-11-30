@@ -19,46 +19,13 @@ public:
     virtual QByteArray serialize(const QByteArray &image) const = 0;
 };
 
-/// \brief https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model
-///
-class CopernicusElevationProvider : public ElevationProvider
-{
-public:
-    CopernicusElevationProvider()
-        : ElevationProvider(
-            kProviderKey,
-            kProviderURL,
-            QStringLiteral("bin"),
-            kAvgElevSize,
-            MapProvider::TerrainMap) {}
-
-    int long2tileX(double lon, int z) const final;
-    int lat2tileY(double lat, int z) const final;
-
-    QGCTileSet getTileCount(int zoom, double topleftLon,
-                            double topleftLat, double bottomRightLon,
-                            double bottomRightLat) const final;
-
-    QByteArray serialize(const QByteArray &image) const final;
-
-    static constexpr const char *kProviderKey = "Copernicus";
-    static constexpr const char *kProviderNotice = "© Airbus Defence and Space GmbH";
-    static constexpr const char *kProviderURL = "https://terrain-ce.suite.auterion.com";
-    static constexpr quint32 kAvgElevSize = 2786;
-
-private:
-    QString _getURL(int x, int y, int zoom) const final;
-
-    const QString _mapUrl = QString(kProviderURL) + QStringLiteral("/api/v1/carpet?points=%1,%2,%3,%4");
-};
-
 /// \brief QGC's own terrain pyramid: Copernicus GLO-30 (GLO-90 where GLO-30 has no cell) as
 /// terrarium PNG tiles, zooms 0-13, built by tools/terrain (see its README).
 /// The tiles are updated in place when the generator is fixed. tilejson.json carries the data
 /// version, which TerrainDataMonitor follows to discard cached tiles that were replaced.
 /// Standard slippy z/x/y tiles; height = (R*256 + G + B/256) - 32768 meters.
-/// GeoMap renders from it, and the elevation of an offline tile set is this provider's tiles at
-/// every zoom. Not user selectable: the shared terrain pipeline cannot decode terrarium tiles yet.
+/// GeoMap renders from it, terrain heights are read from its highest zoom (TerrainElevation), and
+/// the elevation of an offline tile set is this provider's tiles at every zoom.
 class QGCTerrainElevationProvider : public ElevationProvider
 {
 public:
@@ -68,10 +35,8 @@ public:
 
     /// Tiles are stored as-is: the terrarium PNG is already the cache format. A body that does not
     /// decode to a tile, such as the sign-in page of a captive portal or a truncated transfer, is
-    /// refused: GeoMap could not use it.
+    /// refused: nothing could use it.
     QByteArray serialize(const QByteArray& image) const final;
-
-    bool isUserSelectable() const final { return false; }
 
     bool hasDataVersion() const final { return true; }
 

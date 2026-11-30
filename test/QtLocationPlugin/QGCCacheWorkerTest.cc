@@ -1,9 +1,9 @@
 #include "QGCCacheWorkerTest.h"
 
-#include <cmath>
-
 #include <QtCore/QTemporaryDir>
 #include <QtPositioning/QGeoCoordinate>
+#include <QtSql/QSqlQuery>
+#include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
 #include "BaseClasses/TerrainTest.h"
@@ -13,9 +13,9 @@
 #include "QGCMapEngine.h"
 #include "QGCMapTasks.h"
 #include "QGCMapUrlEngine.h"
+#include "QGCTileCacheDatabase.h"
 #include "QGCTileCacheWorker.h"
 #include "TerrainTile.h"
-#include "TerrainTileCopernicus.h"
 
 static const QString kTestProviderType = QStringLiteral("Bing Road");
 
@@ -204,13 +204,12 @@ void QGCCacheWorkerTest::_testFetchElevationTileMissServesSyntheticTerrain()
 
     // An elevation tile cache miss serves a synthetic terrain tile built from the
     // unit test terrain regions, with 0 height everywhere else.
-    const QString elevationType = QString::fromLatin1(CopernicusElevationProvider::kProviderKey);
+    const QString elevationType = QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey);
     const QGeoCoordinate flatCenter = UnitTestTerrainData::flat10Region.center();
-    const int x =
-        static_cast<int>(std::floor((flatCenter.longitude() + 180.0) / TerrainTileCopernicus::kTileSizeDegrees));
-    const int y =
-        static_cast<int>(std::floor((flatCenter.latitude() + 90.0) / TerrainTileCopernicus::kTileSizeDegrees));
-    const QString hash = UrlFactory::getTileHash(elevationType, x, y, 1);
+    const std::optional<TerrainSample> flatSample = TerrainSample::at(flatCenter);
+    QVERIFY(flatSample.has_value());
+    const QString hash =
+        UrlFactory::getTileHash(elevationType, flatSample->tile().x, flatSample->tile().y, TerrainTile::kZoom);
 
     auto* fetchTask = new QGCFetchTileTask(hash);
     QGCCacheTile* fetched = nullptr;
@@ -228,20 +227,19 @@ void QGCCacheWorkerTest::_testFetchElevationTileMissServesSyntheticTerrain()
     QVERIFY(!fetchError);
     QCOMPARE(fetched->hash, hash);
     QCOMPARE(fetched->type, elevationType);
-    QCOMPARE(fetched->format, QStringLiteral("bin"));
+    QCOMPARE(fetched->format, QStringLiteral("png"));
 
-    const TerrainTile tile(fetched->img);
-    QVERIFY(tile.isValid());
-    QCOMPARE(tile.elevation(flatCenter), UnitTestTerrainData::Flat10Region::amslElevation);
+    const std::optional<TerrainTile> tile = TerrainTile::fromPng(fetched->img);
+    QVERIFY(tile.has_value());
+    QCOMPARE(flatSample->height([&tile](const TerrainTile::Key&) { return &*tile; }),
+             UnitTestTerrainData::Flat10Region::amslElevation);
     delete fetched;
 
     // A tile far away from the test regions serves 0 heights
-    const QGeoCoordinate elsewhere(0.005, 0.005);
-    const int farX =
-        static_cast<int>(std::floor((elsewhere.longitude() + 180.0) / TerrainTileCopernicus::kTileSizeDegrees));
-    const int farY =
-        static_cast<int>(std::floor((elsewhere.latitude() + 90.0) / TerrainTileCopernicus::kTileSizeDegrees));
-    auto* farTask = new QGCFetchTileTask(UrlFactory::getTileHash(elevationType, farX, farY, 1));
+    const std::optional<TerrainSample> farSample = TerrainSample::at(QGeoCoordinate(0.005, 0.005));
+    QVERIFY(farSample.has_value());
+    auto* farTask = new QGCFetchTileTask(
+        UrlFactory::getTileHash(elevationType, farSample->tile().x, farSample->tile().y, TerrainTile::kZoom));
     QGCCacheTile* farFetched = nullptr;
     bool farError = false;
     connect(
@@ -254,9 +252,9 @@ void QGCCacheWorkerTest::_testFetchElevationTileMissServesSyntheticTerrain()
     QVERIFY2(farFetched != nullptr, "Expected synthetic terrain tile for coordinate outside test regions");
     QVERIFY(!farError);
 
-    const TerrainTile farTile(farFetched->img);
-    QVERIFY(farTile.isValid());
-    QCOMPARE(farTile.elevation(elsewhere), 0.0);
+    const std::optional<TerrainTile> farTile = TerrainTile::fromPng(farFetched->img);
+    QVERIFY(farTile.has_value());
+    QCOMPARE(farSample->height([&farTile](const TerrainTile::Key&) { return &*farTile; }), 0.0);
     delete farFetched;
 
     worker.stop();
@@ -414,6 +412,36 @@ void QGCCacheWorkerTest::_testUpdateDataVersion()
     // The totals the offline map page shows follow without a restart
     QTRY_COMPARE_WITH_TIMEOUT(remaining, static_cast<quint32>(1), TestTimeout::mediumMs());
     disconnect(conn);
+
+    worker.stop();
+    worker.wait(TestTimeout::mediumMs());
+}
+
+void QGCCacheWorkerTest::_testRetiredTileSetsAreAnnounced()
+{
+    QTemporaryDir tempDir;
+    const QString path = tempDir.filePath("retired.db");
+    const QString setName = QStringLiteral("Field Elevation");
+    {
+        // A cache from a build that still had the provider
+        QGCTileCacheDatabase db(path);
+        QVERIFY(db.init());
+        QVERIFY(db.connectDB());
+        QSqlQuery query(db.database());
+        QVERIFY(query.prepare("INSERT INTO TileSets(name, typeStr, type, numTiles) VALUES(?, 'Retired', ?, 1)"));
+        query.addBindValue(setName);
+        query.addBindValue(UrlFactory::kRetiredCacheIds.front());
+        QVERIFY(query.exec());
+    }
+
+    QGCCacheWorker worker;
+    worker.setDatabaseFile(path);
+    QSignalSpy announcedSpy(&worker, &QGCCacheWorker::retiredTileSetsDeleted);
+    QVERIFY(_startWorker(worker));
+
+    // Opening the cache deleted the set: nothing else tells its user where it went
+    QCOMPARE(announcedSpy.count(), 1);
+    QCOMPARE(announcedSpy.first().first().toStringList(), QStringList{setName});
 
     worker.stop();
     worker.wait(TestTimeout::mediumMs());

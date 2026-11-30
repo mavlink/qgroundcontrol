@@ -4,7 +4,6 @@
 #include "AppSettings.h"
 #include "AudioOutput.h"
 #include "FirmwarePluginManager.h"
-#include "FlightMapSettings.h"
 #include "GPSManager.h"
 #include "LinkManager.h"
 #include "LoggingCategoryModel.h"
@@ -300,16 +299,6 @@ void QGroundControlQmlGlobal::testAudioOutput()
 void QGroundControlQmlGlobal::copyToClipboard(const QString& text)
 {
     QGuiApplication::clipboard()->setText(text);
-}
-
-QString QGroundControlQmlGlobal::elevationProviderName()
-{
-    return _settingsManager->flightMapSettings()->elevationMapProvider()->rawValue().toString();
-}
-
-QString QGroundControlQmlGlobal::elevationProviderNotice()
-{
-    return _settingsManager->flightMapSettings()->elevationMapProvider()->rawValue().toString();
 }
 
 QString QGroundControlQmlGlobal::parameterFileExtension() const

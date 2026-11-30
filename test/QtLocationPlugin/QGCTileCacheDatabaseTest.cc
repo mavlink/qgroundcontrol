@@ -1351,18 +1351,22 @@ void QGCTileCacheDatabaseTest::_testPruneCacheMultipleBatches()
     QVERIFY(after.totalSize <= 5000);
 }
 
-void QGCTileCacheDatabaseTest::_testInitDeletesTilesOfRetiredProviders()
+void QGCTileCacheDatabaseTest::_testInitDeletesTilesAndTileSetsOfRetiredProviders()
 {
     QTemporaryDir tempDir;
     const QString path = tempDir.filePath("tiles.db");
     const QString keptHash = QStringLiteral("kept");
+    const QString keptSet = QStringLiteral("Field Imagery");
     QStringList retiredHashes;
+    QStringList retiredSets;
     {
         QGCTileCacheDatabase db(path);
         QVERIFY(db.init());
         QVERIFY(db.connectDB());
         QVERIFY(db.saveTile(keptHash, QStringLiteral("png"), QByteArray("data"), kFixedProviderType,
                             QGCTileCacheDatabase::kInvalidTileSet));
+        QVERIFY(db.createTileSet(keptSet, kFixedProviderType, 47.38, 8.54, 47.37, 8.55, 12, 12, kFixedProviderType, 1)
+                    .has_value());
 
         // As a build that still had the provider cached them
         QSqlQuery query(db.database());
@@ -1375,9 +1379,27 @@ void QGCTileCacheDatabaseTest::_testInitDeletesTilesOfRetiredProviders()
             QVERIFY(query.exec());
             QVERIFY(db.findTile(hash).has_value());
             retiredHashes.append(hash);
+
+            // Its offline tile set, as the elevation of an area was until QGC had its own terrain tiles
+            const QString setName = QStringLiteral("Field Elevation %1").arg(cacheId);
+            QVERIFY(query.prepare("INSERT INTO TileSets(name, typeStr, type, numTiles) VALUES(?, 'Retired', ?, 1)"));
+            query.addBindValue(setName);
+            query.addBindValue(cacheId);
+            QVERIFY(query.exec());
+            retiredSets.append(setName);
         }
     }
     QVERIFY(!retiredHashes.isEmpty());
+
+    const auto tileSetNames = [](QGCTileCacheDatabase& db) {
+        QStringList names;
+        for (const TileSetRecord& set : db.getTileSets()) {
+            if (!set.defaultSet) {
+                names.append(set.name);
+            }
+        }
+        return names;
+    };
 
     QGCTileCacheDatabase db(path);
     QVERIFY(db.init());
@@ -1386,6 +1408,15 @@ void QGCTileCacheDatabaseTest::_testInitDeletesTilesOfRetiredProviders()
         QVERIFY2(!db.findTile(hash).has_value(), qPrintable(hash));
     }
     QVERIFY(db.findTile(keptHash).has_value());
+    // The sets could never be completed. Their names are kept for telling the user.
+    QCOMPARE(tileSetNames(db), QStringList{keptSet});
+    QCOMPARE(db.retiredTileSetsDeleted(), retiredSets);
+    db.disconnectDB();
+
+    // Only the session that deleted them says so
+    QGCTileCacheDatabase reopened(path);
+    QVERIFY(reopened.init());
+    QVERIFY(reopened.retiredTileSetsDeleted().isEmpty());
 }
 
 void QGCTileCacheDatabaseTest::_testSchemaVersionSetOnFreshDB()

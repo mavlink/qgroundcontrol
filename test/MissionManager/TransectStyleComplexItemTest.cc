@@ -3,7 +3,7 @@
 #include "MultiSignalSpy.h"
 #include "PlanMasterController.h"
 #include "QGroundControlQmlGlobal.h"
-#include "TerrainQueryTest.h"
+#include "TerrainTest.h"
 
 void TransectStyleComplexItemTest::init()
 {

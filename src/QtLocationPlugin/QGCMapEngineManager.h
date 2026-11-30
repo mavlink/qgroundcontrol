@@ -28,7 +28,6 @@ class QGCMapEngineManager : public QObject
     Q_PROPERTY(QString              tileSizeStr     READ tileSizeStr                                NOTIFY tileSizeChanged)
     Q_PROPERTY(QStringList          mapList         READ mapList                                    CONSTANT)
     Q_PROPERTY(QStringList          mapProviderList READ mapProviderList                            CONSTANT)
-    Q_PROPERTY(QStringList          elevationProviderList   READ elevationProviderList              CONSTANT)
     Q_PROPERTY(quint64              tileCount       READ tileCount                                  NOTIFY tileCountChanged)
     Q_PROPERTY(quint64              tileSize        READ tileSize                                   NOTIFY tileSizeChanged)
 
@@ -89,7 +88,6 @@ public:
 
     static QStringList mapList();
     static QStringList mapProviderList();
-    static QStringList elevationProviderList();
 
 signals:
     void actionProgressChanged();

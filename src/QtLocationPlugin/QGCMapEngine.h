@@ -2,6 +2,7 @@
 
 #include <QtCore/QObject>
 #include <QtCore/QString>
+#include <QtCore/QStringList>
 
 class QGCMapTask;
 class QGCCacheWorker;
@@ -41,6 +42,8 @@ signals:
 private slots:
     void _updateTotals(quint32 totaltiles, quint64 totalsize, quint32 defaulttiles, quint64 defaultsize);
     void _pruned() { m_pruning = false; }
+
+    void _retiredTileSetsDeleted(const QStringList& names);
 
 private:
     QGCCacheWorker *m_worker = nullptr;

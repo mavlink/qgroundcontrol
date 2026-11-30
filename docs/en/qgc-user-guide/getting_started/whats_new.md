@@ -40,10 +40,15 @@ To fix this, delete the cache once: in **Application Settings > Maps**, under **
 This also deletes the tile sets you created, so download those again afterwards.
 See [Maps](../settings_view/maps.md#offline-maps) for details. Other platforms are not affected.
 
-### Offline Elevation Sets Hold QGroundControl's Terrain
+### Terrain Elevation From QGroundControl's Own Terrain Tiles
 
-**Fetch elevation data** in a new offline tile set now downloads QGroundControl's own terrain tiles, which the GeoMap engine renders from when offline.
-Mission planning does not read these tiles yet, so a new elevation tile set no longer gives planning its terrain heights offline. Elevation tile sets created by earlier versions still do.
+Terrain heights for mission planning, the terrain profile and the terrain sent to a vehicle now come from QGroundControl's own terrain tiles, built from the Copernicus DEM. The GeoMap engine renders from the same tiles.
+
+- **Planned heights can change.** A height is now interpolated between the data points around it, where it used to be that of the nearest 30 m cell, and the earlier source differs from the Copernicus DEM on steep terrain. On flat and moderate terrain heights stay within about a meter. On very steep terrain they can move by 10 m or more: check existing plans that use terrain heights there.
+- **The Elevation Provider setting is removed.** There is one source of terrain elevation.
+- **Offline elevation tile sets serve planning.** **Fetch elevation data** in a new offline tile set downloads these tiles, which give mission planning, a vehicle's terrain and the GeoMap engine their terrain without an internet connection.
+- **Elevation tile sets from V5.1 are removed.** They hold data of the earlier source. The first start of this version removes them and names them in a message: create them again.
+
 See [Offline Terrain Elevation](../settings_view/maps.md#offline-terrain-elevation) for details.
 
 ## Telemetry Logs
@@ -54,6 +59,11 @@ Telemetry logs (`.tlog`) are now named for the time recording started, instead o
 See [Telemetry Logs from Vehicle](../settings_view/general.md#telemetry_logs) for details.
 
 ## Custom Builds
+
+### Terrain Query Classes Replaced
+
+`TerrainAtCoordinateQuery`, `TerrainPathQuery`, `TerrainPolyPathQuery` and `TerrainAreaQuery` are removed, along with the `elevationMapProvider` setting and `QGroundControl.elevationProviderName`.
+Custom code that needs terrain heights uses `TerrainElevation` (`src/Terrain/TerrainElevation.h`): `requestHeights` and `requestPathHeights` answer through a callback, and `heightsIfLoaded` answers at once.
 
 ### Custom Settings Pages
 

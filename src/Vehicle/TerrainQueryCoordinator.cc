@@ -5,7 +5,7 @@
 #include "AppMessages.h"
 #include "MAVLinkEnums.h"
 #include "QGCLoggingCategory.h"
-#include "TerrainQuery.h"
+#include "TerrainElevation.h"
 #include "Vehicle.h"
 
 QGC_LOGGING_CATEGORY(TerrainQueryCoordinatorLog, "Vehicle.TerrainQueryCoordinator")
@@ -34,30 +34,18 @@ void TerrainQueryCoordinator::doSetHomeWithTerrain(const QGeoCoordinate& coord)
         return;
     }
 
-    // If a prior query is still in-flight, disconnect it and start a new one. TerrainQuery
-    // auto-deletes the old query; we just let it go. This matters when two doSetHome
-    // commands arrive back-to-back: only the most recent should drive the outbound command.
-    if (_doSetHomeQuery) {
-        disconnect(_doSetHomeQuery, &TerrainAtCoordinateQuery::terrainDataReceived,
-                   this, &TerrainQueryCoordinator::_doSetHomeTerrainReceived);
-        _doSetHomeQuery = nullptr;
-    }
-
     _doSetHomeCoordinate = coord;
 
-    _doSetHomeQuery = new TerrainAtCoordinateQuery(true /* autoDelete */);
-    connect(_doSetHomeQuery, &TerrainAtCoordinateQuery::terrainDataReceived,
-            this, &TerrainQueryCoordinator::_doSetHomeTerrainReceived);
-
-    QList<QGeoCoordinate> rgCoord;
-    rgCoord.append(coord);
-    _doSetHomeQuery->requestData(rgCoord);
+    // Replaces a request still in flight: when two doSetHome commands arrive back-to-back,
+    // only the most recent should drive the outbound command.
+    _doSetHomeRequest = TerrainElevation::instance()->requestHeights(
+        {coord}, this, [this](const TerrainHeights& result) { _doSetHomeTerrainReceived(result); });
 }
 
-void TerrainQueryCoordinator::_doSetHomeTerrainReceived(bool success, QList<double> heights)
+void TerrainQueryCoordinator::_doSetHomeTerrainReceived(const TerrainHeights& result)
 {
-    if (success) {
-        const double terrainAltitude = heights[0];
+    if (result.ok()) {
+        const double terrainAltitude = result.heights.first();
         if (_doSetHomeCoordinate.isValid()
             && terrainAltitude <= kSetHomeTerrainAltMax
             && terrainAltitude >= kSetHomeTerrainAltMin) {
@@ -81,7 +69,6 @@ void TerrainQueryCoordinator::_doSetHomeTerrainReceived(bool success, QList<doub
         QGC::showAppMessage(tr("Set Home failed, terrain data not available for selected coordinate"));
     }
 
-    _doSetHomeQuery = nullptr;
     _doSetHomeCoordinate = QGeoCoordinate(); // Invalidate for extra safety
 }
 
@@ -111,31 +98,18 @@ void TerrainQueryCoordinator::updateAltAboveTerrain()
     _altLastCoord  = currentCoord;
     _altLastRelAlt = currentRelAlt;
 
-    if (_altQuery) {
-        disconnect(_altQuery, &TerrainAtCoordinateQuery::terrainDataReceived,
-                   this, &TerrainQueryCoordinator::_altitudeAboveTerrainReceived);
-        _altQuery = nullptr;
-    }
-
-    _altQuery = new TerrainAtCoordinateQuery(true /* autoDelete */);
-    connect(_altQuery, &TerrainAtCoordinateQuery::terrainDataReceived,
-            this, &TerrainQueryCoordinator::_altitudeAboveTerrainReceived);
-
-    QList<QGeoCoordinate> rgCoord;
-    rgCoord.append(currentCoord);
-    _altQuery->requestData(rgCoord);
+    _altRequest = TerrainElevation::instance()->requestHeights(
+        {currentCoord}, this, [this](const TerrainHeights& result) { _altitudeAboveTerrainReceived(result); });
     _altQueryTimer.restart();
 }
 
-void TerrainQueryCoordinator::_altitudeAboveTerrainReceived(bool success, QList<double> heights)
+void TerrainQueryCoordinator::_altitudeAboveTerrainReceived(const TerrainHeights& result)
 {
-    if (!success) {
+    if (!result.ok()) {
         qCDebug(TerrainQueryCoordinatorLog) << "_altitudeAboveTerrainReceived: terrain data not available";
     } else {
-        const double terrainAltitude     = heights[0];
+        const double terrainAltitude = result.heights.first();
         const double altitudeAboveTerrain = _vehicle->altitudeAMSL()->rawValue().toDouble() - terrainAltitude;
         _vehicle->altitudeAboveTerr()->setRawValue(altitudeAboveTerrain);
     }
-
-    _altQuery = nullptr;
 }

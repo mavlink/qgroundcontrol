@@ -113,7 +113,7 @@ bool QGCTileCacheDatabase::init()
                 _failed = true;
                 (void) QFile::remove(_databasePath);
             } else {
-                _deleteRetiredProviderTiles();
+                _deleteRetiredProviders();
             }
         } else {
             _failed = true;
@@ -127,18 +127,19 @@ bool QGCTileCacheDatabase::init()
     return !_failed;
 }
 
-void QGCTileCacheDatabase::_deleteRetiredProviderTiles()
+void QGCTileCacheDatabase::_deleteRetiredProviders()
 {
-    QSqlQuery query(_database());
-    if (!query.prepare(QStringLiteral("DELETE FROM Tiles WHERE type = ?"))) {
-        qCWarning(QGCTileCacheDatabaseLog) << "Failed to prepare retired provider cleanup:" << query.lastError().text();
-        return;
-    }
+    _retiredTileSetsDeleted.clear();
+
     for (const int cacheId : UrlFactory::kRetiredCacheIds) {
-        query.bindValue(0, cacheId);
-        if (!query.exec()) {
-            qCWarning(QGCTileCacheDatabaseLog)
-                << "Failed to delete tiles of retired provider" << cacheId << query.lastError().text();
+        QGCSqlHelper::Transaction txn(_database());
+        QList<DeletedTileSet> deletedSets;
+        if (!txn.ok() || !_deleteTilesAndTheirTileSets(cacheId, &deletedSets) || !txn.commit()) {
+            qCWarning(QGCTileCacheDatabaseLog) << "Failed to delete tiles of retired provider" << cacheId;
+            continue;
+        }
+        for (const DeletedTileSet& set : std::as_const(deletedSets)) {
+            _retiredTileSetsDeleted.append(set.name);
         }
     }
 }

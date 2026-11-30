@@ -6,10 +6,7 @@
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
 
-#include "TerrainPathHeightInfo.h"
-
-class TerrainAtCoordinateQuery;
-class TerrainPathQuery;
+#include "TerrainRequest.h"
 
 // Important Note: The altitudes in the coordinates must be AMSL
 class FlightPathSegment : public QObject
@@ -35,7 +32,6 @@ public:
     Q_PROPERTY(bool             specialVisual           READ specialVisual              WRITE setSpecialVisual  NOTIFY specialVisualChanged)
     Q_PROPERTY(QVariantList     amslTerrainHeights      MEMBER _amslTerrainHeights                              NOTIFY amslTerrainHeightsChanged)
     Q_PROPERTY(double           distanceBetween         MEMBER _distanceBetween                                 NOTIFY distanceBetweenChanged)
-    Q_PROPERTY(double           finalDistanceBetween    MEMBER _finalDistanceBetween                            NOTIFY finalDistanceBetweenChanged)
     Q_PROPERTY(double           totalDistance           MEMBER _totalDistance                                   NOTIFY totalDistanceChanged)
     Q_PROPERTY(bool             terrainCollision        MEMBER _terrainCollision                                NOTIFY terrainCollisionChanged)
     Q_PROPERTY(SegmentType      segmentType             MEMBER _segmentType                                     CONSTANT)
@@ -60,7 +56,6 @@ public:
     double              coord2AMSLAlt       (void) const { return _coord2AMSLAlt; }
     const QVariantList& amslTerrainHeights  (void) const { return _amslTerrainHeights; }
     double              distanceBetween     (void) const { return _distanceBetween; }
-    double              finalDistanceBetween(void) const { return _finalDistanceBetween; }
     double              totalDistance       (void) const { return _totalDistance; }
     bool                specialVisual       (void) const { return _specialVisual; }
     bool                terrainCollision    (void) const { return _terrainCollision; }
@@ -106,23 +101,19 @@ signals:
     void specialVisualChanged       (bool specialVisual);
     void amslTerrainHeightsChanged  (void);
     void distanceBetweenChanged     (double distanceBetween);
-    void finalDistanceBetweenChanged(double finalDistanceBetween);
     void totalDistanceChanged       (double totalDistance);
     void terrainCollisionChanged    (bool terrainCollision);
     void splinePathChanged(void);
 
 private slots:
     void _sendTerrainPathQuery      (void);
-    void _terrainDataReceived       (bool success, const TerrainPathHeightInfo& pathHeightInfo);
     void _updateTotalDistance       (void);
     void _updateTerrainCollision    (void);
 
 private:
-    void _cancelTerrainQuery(void);
-    void _terrainHeightsReceived(bool success, double distanceBetween, double finalDistanceBetween,
-                                 const QList<double>& heights);
+    void _terrainHeightsReceived(bool success, double distanceBetween, const QList<double>& heights);
     /// Coordinates at even spacing along the spline for a terrain query, matching the path query spacing
-    QList<QGeoCoordinate> _splineTerrainQueryCoords(double& distanceBetween, double& finalDistanceBetween) const;
+    QList<QGeoCoordinate> _splineTerrainQueryCoords(double& distanceBetween) const;
     /// Spline sample index whose span contains `distance`, and the fraction into that span
     int _splineSpanAtDistance(double distance, double& fraction) const;
 
@@ -146,11 +137,9 @@ private:
     bool                _terrainCollision =             false;
     bool                _specialVisual =                false;
     QTimer              _delayedTerrainPathQueryTimer;
-    TerrainPathQuery*   _currentTerrainPathQuery =      nullptr;
-    TerrainAtCoordinateQuery* _currentTerrainCoordinateQuery = nullptr;
+    TerrainRequest _terrainRequest;
     QVariantList        _amslTerrainHeights;
     double              _distanceBetween =              0;
-    double              _finalDistanceBetween =         0;
     double              _totalDistance =                0;
     SegmentType         _segmentType =                  SegmentTypeGeneric;
     QVariantList _splinePath;

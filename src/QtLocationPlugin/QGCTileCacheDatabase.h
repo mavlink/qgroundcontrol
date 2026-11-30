@@ -8,6 +8,7 @@
 #include <QtCore/QList>
 #include <QtCore/QSet>
 #include <QtCore/QString>
+#include <QtCore/QStringList>
 
 #include "QGCTile.h"
 #include "QGCTileCacheTypes.h"
@@ -30,6 +31,10 @@ public:
 
     bool isValid() const { return _valid; }
     bool hasFailed() const { return _failed; }
+
+    /// Names of the offline tile sets init() deleted because their provider was removed
+    /// (UrlFactory::kRetiredCacheIds)
+    QStringList retiredTileSetsDeleted() const { return _retiredTileSetsDeleted; }
 
     // Tiles
     bool saveTile(const QString &hash, const QString &format, const QByteArray &img, const QString &type, quint64 tileSet);
@@ -85,8 +90,9 @@ private:
     bool _checkSchemaVersion();
     bool _createDB(QSqlDatabase db, bool createDefault = true);
     /// Nothing can use the cached tiles of a provider that was removed, and nothing else would
-    /// ever delete those that are in no user tile set
-    void _deleteRetiredProviderTiles();
+    /// ever delete those that are in no user tile set. Its offline tile sets go with them: they
+    /// could never be completed, and would look as if they still held something.
+    void _deleteRetiredProviders();
     quint64 _getDefaultTileSet();
     bool _deleteTilesByIDs(const QList<quint64> &ids);
     /// The data version recorded in a tile cache for each provider, by cache id
@@ -122,6 +128,7 @@ private:
     bool _connected = false;
     bool _valid = false;
     bool _failed = false;
+    QStringList _retiredTileSetsDeleted;
     static constexpr int kPruneBatchSize = 128;
     static constexpr const char *kUniqueTilesSubquery =
         "SELECT A.tileID FROM SetTiles A JOIN SetTiles B ON A.tileID = B.tileID "

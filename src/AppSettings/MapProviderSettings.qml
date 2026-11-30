@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import QGroundControl
 import QGroundControl.Controls
 
-/// Map provider, type, and elevation provider selection.
+/// Map provider and type selection.
 /// Wraps a QGCGroupBox with cascading comboboxes driven by QGCMapEngineManager.
 QGCGroupBox {
     Layout.fillWidth: true
@@ -12,7 +12,6 @@ QGCGroupBox {
     property var _mapEngineManager:     QGroundControl.mapEngineManager
     property Fact _mapProviderFact:     QGroundControl.settingsManager.flightMapSettings.mapProvider
     property Fact _mapTypeFact:         QGroundControl.settingsManager.flightMapSettings.mapType
-    property Fact _elevationProviderFact: QGroundControl.settingsManager.flightMapSettings.elevationMapProvider
 
     LabelledComboBox {
         label: qsTr("Provider")
@@ -38,19 +37,6 @@ QGCGroupBox {
 
         Component.onCompleted: {
             var index = comboBox.find(_mapTypeFact.rawValue)
-            if (index < 0) index = 0
-            comboBox.currentIndex = index
-        }
-    }
-
-    LabelledComboBox {
-        label: qsTr("Elevation Provider")
-        model: _mapEngineManager.elevationProviderList
-
-        onActivated: (index) => { _elevationProviderFact.rawValue = comboBox.textAt(index) }
-
-        Component.onCompleted: {
-            var index = comboBox.find(_elevationProviderFact.rawValue)
             if (index < 0) index = 0
             comboBox.currentIndex = index
         }
