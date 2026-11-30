@@ -166,7 +166,8 @@ qt_add_android_permission(
 # Need MulticastLock to receive broadcast UDP packets
 qt_add_android_permission(${CMAKE_PROJECT_NAME} NAME android.permission.CHANGE_WIFI_MULTICAST_STATE)
 
-# Needed for read/write to SD Card Path in AppSettings
+# The save path in AppSettings needs these before Android 11, for the SD card root or the shared Documents folder.
+# Later versions don't ask for them: they use all files access, below.
 qt_add_android_permission(
     ${CMAKE_PROJECT_NAME} NAME android.permission.WRITE_EXTERNAL_STORAGE ATTRIBUTES maxSdkVersion 32
 )

@@ -277,16 +277,26 @@ public class QGCActivity extends QtActivity {
         return displayName.toLowerCase(java.util.Locale.ROOT).endsWith(".plan");
     }
 
-    public static String getSDCardPath() {
+    private static QGCStoragePermissionController storagePermissionController() {
         final QGCActivity activity = m_instance;
         if (activity == null) {
             QGCLogger.e(TAG, "Activity instance is null");
-            return "";
+            return null;
         }
         if (activity.m_storagePermissionController == null) {
             activity.m_storagePermissionController = new QGCStoragePermissionController(activity);
         }
-        return activity.m_storagePermissionController.getSDCardPath();
+        return activity.m_storagePermissionController;
+    }
+
+    public static String getSDCardPath() {
+        final QGCStoragePermissionController controller = storagePermissionController();
+        return (controller == null) ? "" : controller.getSDCardPath();
+    }
+
+    public static String getDocumentsPath() {
+        final QGCStoragePermissionController controller = storagePermissionController();
+        return (controller == null) ? "" : controller.getDocumentsPath();
     }
 
     /**
@@ -297,15 +307,8 @@ public class QGCActivity extends QtActivity {
      * @return true if permissions are granted, false otherwise
      */
     public static boolean checkStoragePermissions() {
-        final QGCActivity activity = m_instance;
-        if (activity == null) {
-            QGCLogger.e(TAG, "Activity instance is null");
-            return false;
-        }
-        if (activity.m_storagePermissionController == null) {
-            activity.m_storagePermissionController = new QGCStoragePermissionController(activity);
-        }
-        return activity.m_storagePermissionController.checkStoragePermissions();
+        final QGCStoragePermissionController controller = storagePermissionController();
+        return (controller == null) ? false : controller.checkStoragePermissions();
     }
 
     /**

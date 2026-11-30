@@ -12,9 +12,13 @@
 #include "AndroidInterface.h"
 #endif
 
-#include <QtCore/QStandardPaths>
+#include <ranges>
+
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
+#include <QtCore/QFileInfo>
 #include <QtCore/QSettings>
+#include <QtCore/QStandardPaths>
 
 QGC_LOGGING_CATEGORY(AppSettingsLog, "Settings.AppSettings")
 
@@ -58,6 +62,70 @@ AppSettings::LanguageInfo_t AppSettings::_rgLanguageInfo[] = {
     { QLocale::Turkish,         "Türk (Turkish)" }
 };
 
+#ifdef Q_OS_ANDROID
+static bool androidSaveRootUsable(const QString& rootPath)
+{
+    return !rootPath.isEmpty() && QDir(rootPath).exists() && QFileInfo(rootPath).isWritable();
+}
+
+static QString androidAppSpecificSaveRoot()
+{
+    // Not GenericDataLocation, which before Android 11 is the root of shared storage. The app's directory on shared
+    // storage is listed after its internal one, and is the one a user can reach.
+    const QStringList appDataPaths = QStandardPaths::standardLocations(QStandardPaths::AppDataLocation);
+    for (const QString& appDataPath : appDataPaths | std::views::reverse) {
+        if (androidSaveRootUsable(appDataPath)) {
+            return appDataPath;
+        }
+    }
+
+    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+}
+
+void AppSettings::updateAndroidSavePath()
+{
+    QString rootPath;
+
+    if (!androidDontSaveToSDCard()->rawValue().toBool()) {
+        // Without the storage permission this returns empty and launches the system permission UI. The result
+        // comes back through AndroidInterface, which calls here again on a grant and turns the setting off on a
+        // denial.
+        rootPath = AndroidInterface::getSDCardPath();
+        qCDebug(AppSettingsLog) << "AndroidInterface::getSDCardPath()" << rootPath;
+        if (rootPath.isEmpty() || !QDir(rootPath).exists()) {
+            rootPath.clear();
+            qCWarning(AppSettingsLog) << "Save to SD card specified for application data. But no SD card present or "
+                                         "permissions not granted. Using Documents folder.";
+        } else if (!QFileInfo(rootPath).isWritable()) {
+            rootPath.clear();
+            if (QNativeInterface::QAndroidApplication::sdkVersion() < 30) {
+                // Android 9 and 10 only let system apps write to the root of an SD card. Turning the setting off
+                // keeps this from showing at every start.
+                QGC::showAppMessage(
+                    tr("This version of Android does not allow saving to the SD card. Application "
+                       "data is saved in the Documents folder."));
+                androidDontSaveToSDCard()->setRawValue(true);
+            } else {
+                QGC::showAppMessage(tr(
+                    "Save to SD card specified for application data. But SD card is write protected. Using Documents "
+                    "folder."));
+            }
+        }
+    }
+
+    if (rootPath.isEmpty()) {
+        rootPath = AndroidInterface::getDocumentsPath();
+        qCDebug(AppSettingsLog) << "AndroidInterface::getDocumentsPath()" << rootPath;
+        if (!androidSaveRootUsable(rootPath)) {
+            rootPath = androidAppSpecificSaveRoot();
+            qCWarning(AppSettingsLog) << "Documents folder is not writable. Using app-specific storage:" << rootPath;
+        }
+    }
+
+    savePath()->setRawValue(QDir(rootPath).filePath(QCoreApplication::applicationName()));
+}
+#endif
+
 DECLARE_SETTINGGROUP(App, "")
 {
     // Don't offer firmware classes whose plugin factory is not registered in this build
@@ -95,7 +163,6 @@ DECLARE_SETTINGGROUP(App, "")
     // Instantiate savePath so we can check for override and setup default path if needed
 
     SettingsFact* savePathFact = qobject_cast<SettingsFact*>(savePath());
-    QString appName = QCoreApplication::applicationName();
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
     // Mobile builds always use the runtime generated location for savePath.
     bool userHasModifiedSavePath = false;
@@ -104,32 +171,14 @@ DECLARE_SETTINGGROUP(App, "")
 #endif
 
     if (!userHasModifiedSavePath) {
-#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
-    #ifdef Q_OS_IOS
+#if defined(Q_OS_ANDROID)
+        updateAndroidSavePath();
+        savePathFact->setUserVisible(false);
+#elif defined(Q_OS_IOS)
         // This will expose the directories directly to the File iOs app
         QDir rootDir = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
         savePathFact->setRawValue(rootDir.absolutePath());
-    #else
-        QString rootDirPath;
-        #ifdef Q_OS_ANDROID
-            if (!androidDontSaveToSDCard()->rawValue().toBool()) {
-                rootDirPath = AndroidInterface::getSDCardPath();
-                qCDebug(AppSettingsLog) << "AndroidInterface::getSDCardPath()" << rootDirPath;
-                if (rootDirPath.isEmpty() || !QDir(rootDirPath).exists()) {
-                    rootDirPath.clear();
-                    qCWarning(AppSettingsLog) << "Save to SD card specified for application data. But no SD card present or permissions not granted. Using internal storage.";
-                } else if (!QFileInfo(rootDirPath).isWritable()) {
-                    rootDirPath.clear();
-                    QGC::showAppMessage(AppSettings::tr("Save to SD card specified for application data. But SD card is write protected. Using internal storage."));
-                }
-            }
-        #endif
-        if (rootDirPath.isEmpty()) {
-            rootDirPath = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
-        }
-        savePathFact->setRawValue(QDir(rootDirPath).filePath(appName));
-    #endif
-    savePathFact->setUserVisible(false);
+        savePathFact->setUserVisible(false);
 #else
         QDir rootDir;
         if (QGC::runningUnitTests() || qgcApp()->simpleBootTest()) {
@@ -137,30 +186,16 @@ DECLARE_SETTINGGROUP(App, "")
         } else {
             rootDir = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
         }
-        savePathFact->setRawValue(rootDir.filePath(appName));
+        savePathFact->setRawValue(rootDir.filePath(QCoreApplication::applicationName()));
 #endif
     }
 
-    connect(savePathFact, &Fact::rawValueChanged, this, &AppSettings::savePathsChanged);
+    // Before savePathsChanged, whose listeners read the child directories
     connect(savePathFact, &Fact::rawValueChanged, this, &AppSettings::_checkSavePathDirectories);
+    connect(savePathFact, &Fact::rawValueChanged, this, &AppSettings::savePathsChanged);
 
 #ifdef Q_OS_ANDROID
-    // React to runtime toggling of the SD card setting
-    connect(androidDontSaveToSDCard(), &Fact::rawValueChanged, this, [this, appName](QVariant value) {
-        Fact* const fact = savePath();
-        if (value.toBool()) {
-            const QString internalBasePath = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
-            fact->setRawValue(QDir(internalBasePath).filePath(appName));
-        } else {
-            // If permission is already granted this returns the SD card root and we set the path here.
-            // If not, it returns empty and launches the system permission UI. The result comes back through
-            // jniStoragePermissionsResult, which sets the SD card save path (or reverts this setting on denial).
-            const QString sdRootPath = AndroidInterface::getSDCardPath();
-            if (!sdRootPath.isEmpty() && QDir(sdRootPath).exists() && QFileInfo(sdRootPath).isWritable()) {
-                fact->setRawValue(QDir(sdRootPath).filePath(appName));
-            }
-        }
-    });
+    connect(androidDontSaveToSDCard(), &Fact::rawValueChanged, this, &AppSettings::updateAndroidSavePath);
 #endif
 
     _checkSavePathDirectories();

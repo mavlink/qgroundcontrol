@@ -4,19 +4,15 @@
 #include <QtAndroidHelpers/QAndroidPartialWakeLocker.h>
 #include <QtAndroidHelpers/QAndroidWiFiLocker.h>
 #include <QtCore/QCoreApplication>
-#include <QtCore/QDir>
-#include <QtCore/QFileInfo>
 #include <QtCore/QJniEnvironment>
 #include <QtCore/QJniObject>
 #include <QtCore/QMetaObject>
 #include <QtCore/QSharedPointer>
-#include <QtCore/QStandardPaths>
 #include <QtCore/private/qandroidextras_p.h>
 
 #include "AppSettings.h"
 #include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
-#include "SettingsFact.h"
 #include "SettingsManager.h"
 
 QGC_LOGGING_CATEGORY(AndroidInterfaceLog, "Android.AndroidInterface")
@@ -52,66 +48,26 @@ static void jniStoragePermissionsResult(JNIEnv*, jobject, jboolean granted)
         return;
     }
 
-    if (!granted) {
-        qCWarning(AndroidInterfaceLog) << "Storage permission request denied; disabling save to SD card";
-
-        (void)QMetaObject::invokeMethod(
-            qgcApp(),
-            []() {
-                SettingsManager* const settingsManager = SettingsManager::instance();
-                if (!settingsManager) {
-                    return;
-                }
-
-                AppSettings* const appSettings = settingsManager->appSettings();
-                if (!appSettings) {
-                    return;
-                }
-
-                if (!appSettings->androidDontSaveToSDCard()->rawValue().toBool()) {
-                    appSettings->androidDontSaveToSDCard()->setRawValue(true);
-                }
-            },
-            Qt::QueuedConnection);
-        return;
-    }
-
-    (void)QMetaObject::invokeMethod(
+    const bool storageGranted = granted;
+    (void) QMetaObject::invokeMethod(
         qgcApp(),
-        []() {
+        [storageGranted]() {
             SettingsManager* const settingsManager = SettingsManager::instance();
             if (!settingsManager) {
                 return;
             }
 
             AppSettings* const appSettings = settingsManager->appSettings();
-            if (!appSettings || appSettings->androidDontSaveToSDCard()->rawValue().toBool()) {
+            if (!appSettings) {
                 return;
             }
 
-            SettingsFact* const savePathFact = qobject_cast<SettingsFact*>(appSettings->savePath());
-            if (!savePathFact) {
-                return;
-            }
-
-            const QString appName = QCoreApplication::applicationName();
-            const QString currentSavePath = savePathFact->rawValue().toString();
-            const QString internalBasePath = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
-            const QString internalSavePath = QDir(internalBasePath).filePath(appName);
-
-            if (!currentSavePath.isEmpty() && (currentSavePath != internalSavePath)) {
-                return;
-            }
-
-            const QString sdCardRootPath = getSDCardPath();
-            if (sdCardRootPath.isEmpty() || !QDir(sdCardRootPath).exists() || !QFileInfo(sdCardRootPath).isWritable()) {
-                return;
-            }
-
-            const QString sdSavePath = QDir(sdCardRootPath).filePath(appName);
-            if (currentSavePath != sdSavePath) {
-                qCDebug(AndroidInterfaceLog) << "Applying SD card save path after permission grant:" << sdSavePath;
-                savePathFact->setRawValue(sdSavePath);
+            if (storageGranted) {
+                // Before Android 11 the grant also opens the shared Documents folder, whatever the SD card setting
+                appSettings->updateAndroidSavePath();
+            } else if (!appSettings->androidDontSaveToSDCard()->rawValue().toBool()) {
+                qCWarning(AndroidInterfaceLog) << "Storage permission request denied; disabling save to SD card";
+                appSettings->androidDontSaveToSDCard()->setRawValue(true);
             }
         },
         Qt::QueuedConnection);
@@ -148,6 +104,23 @@ void setNativeMethods()
     }
 }
 
+static QString activityStringMethod(const char* methodName)
+{
+    const QJniObject result =
+        QJniObject::callStaticObjectMethod(kJniQGCActivityClassName, methodName, "()Ljava/lang/String;");
+    QJniEnvironment env;
+    if (env.checkAndClearExceptions()) {
+        qCWarning(AndroidInterfaceLog) << "Exception in" << methodName;
+        return QString();
+    }
+    if (!result.isValid()) {
+        qCWarning(AndroidInterfaceLog) << "Call to java" << methodName << "failed: Invalid Result";
+        return QString();
+    }
+
+    return result.toString();
+}
+
 bool checkStoragePermissions()
 {
     const bool hasPermission =
@@ -174,19 +147,12 @@ QString getSDCardPath()
         return QString();
     }
 
-    const QJniObject result =
-        QJniObject::callStaticObjectMethod(kJniQGCActivityClassName, "getSDCardPath", "()Ljava/lang/String;");
-    QJniEnvironment env;
-    if (env.checkAndClearExceptions()) {
-        qCWarning(AndroidInterfaceLog) << "Exception in getSDCardPath";
-        return QString();
-    }
-    if (!result.isValid()) {
-        qCWarning(AndroidInterfaceLog) << "Call to java getSDCardPath failed: Invalid Result";
-        return QString();
-    }
+    return activityStringMethod("getSDCardPath");
+}
 
-    return result.toString();
+QString getDocumentsPath()
+{
+    return activityStringMethod("getDocumentsPath");
 }
 
 void openFileImportDialog(const QString& destPath, std::function<void(const QString&)> callback)
