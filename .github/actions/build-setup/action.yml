@@ -91,7 +91,7 @@ runs:
     # The one CMake and Ninja for CI builds. After setup-python, so they precede the CMake and
     # Ninja that the build and dev groups add to tools/.venv (local development keeps those).
     - id: cmake
-      uses: lukka/get-cmake@fffaaafeea488556c2c12dad60690008bc1caacb # v4.4.2
+      uses: lukka/get-cmake@a1a8216777d3cbbf5602c73b9ddd3e98257ecdc4 # v4.5.1
       with:
         cmakeVersion: ${{ steps.plan.outputs.cmake_version }}
         ninjaVersion: ${{ steps.plan.outputs.ninja_version }}
@@ -183,7 +183,7 @@ runs:
     - name: Setup MSVC environment (Windows desktop)
       id: msvc
       if: inputs.mode == 'desktop' && runner.os == 'Windows'
-      uses: TheMrMilchmann/setup-msvc-dev@368ef7d1ee4d1171b31d4a7f67f4d954f903f5a9 # v4.1.0
+      uses: TheMrMilchmann/setup-msvc-dev@b01428496a7be6ea8716337c299ffccc9fadc0c8 # v4.1.1
       with:
         arch: ${{ steps.plan.outputs.msvc_arch }}
 
