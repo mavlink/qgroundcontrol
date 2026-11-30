@@ -92,6 +92,12 @@ public:
     QString mavlinkActionsSavePath();
     QString settingsSavePath      ();
 
+#ifdef Q_OS_ANDROID
+    /// Points savePath at the SD card root when saving there is enabled and possible, otherwise at the shared
+    /// Documents folder. App-specific storage is the last resort, when neither can be written to.
+    void updateAndroidSavePath();
+#endif
+
     // Helper methods for working with firstRunPromptIds QVariant settings string list
     static QList<int> firstRunPromptsIdsVariantToList   (const QVariant& firstRunPromptIds);
     static QVariant   firstRunPromptsIdsListToVariant   (const QList<int>& rgIds);

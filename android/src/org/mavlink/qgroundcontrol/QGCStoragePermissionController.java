@@ -2,6 +2,7 @@ package org.mavlink.qgroundcontrol;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -22,9 +23,15 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class QGCStoragePermissionController {
     private static final String TAG = QGCStoragePermissionController.class.getSimpleName();
     static final int STORAGE_PERMISSION_REQUEST_CODE = 1;
+    private static final String ALL_FILES_ACCESS_REQUESTED_PREFERENCE = "allFilesAccessRequested";
+    private static final String[] RUNTIME_STORAGE_PERMISSIONS = {
+        android.Manifest.permission.READ_EXTERNAL_STORAGE,
+        android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+    };
 
     private final QGCActivity _activity;
     private volatile boolean _storagePermissionRequestInFlight = false;
+    private volatile boolean _runtimeStoragePermissionDenied = false;
     private final AtomicBoolean _allFilesAccessRequestInFlight = new AtomicBoolean(false);
     private final AtomicBoolean _pausedSinceAllFilesAccessRequest = new AtomicBoolean(false);
 
@@ -166,6 +173,60 @@ final class QGCStoragePermissionController {
         return "";
     }
 
+    private boolean hasRuntimeStoragePermissions() {
+        for (String permission : RUNTIME_STORAGE_PERMISSIONS) {
+            if (ContextCompat.checkSelfPermission(_activity, permission) != PackageManager.PERMISSION_GRANTED) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// The shared Documents folder of primary storage, or "" when it is known to be unavailable. The caller checks
+    /// that it can be written to.
+    /// Asks for the storage access that goes with it: the result comes back through nativeStoragePermissionsResult.
+    /// Before Android 11 the folder is unavailable without the storage permission. Android 11+ needs nothing for
+    /// the files this install creates there, and all files access for any other file.
+    String getDocumentsPath() {
+        if (requiresRuntimeStoragePermission(Build.VERSION.SDK_INT)) {
+            if (!hasRuntimeStoragePermissions()) {
+                QGCLogger.w(TAG, "Storage permissions not granted, shared Documents folder unavailable");
+                // Not asked again in a run after a denial, as the denial itself leads back here
+                if (!_runtimeStoragePermissionDenied) {
+                    checkStoragePermissions();
+                }
+                return "";
+            }
+
+            // Android 10 only reaches shared storage by path with the manifest's requestLegacyExternalStorage
+            if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && !Environment.isExternalStorageLegacy()) {
+                QGCLogger.w(TAG, "Legacy external storage not enabled, shared Documents folder unavailable");
+                return "";
+            }
+        } else if (usesAllFilesAccess() && !isExternalStorageManager()) {
+            requestAllFilesAccessOnce();
+        }
+
+        final File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS);
+        if (!dir.isDirectory() && !dir.mkdirs()) {
+            QGCLogger.w(TAG, "Failed to create shared Documents folder " + dir.getAbsolutePath());
+            return "";
+        }
+
+        return dir.getAbsolutePath();
+    }
+
+    // Asking opens a system settings page, which is too much to do at every start for something optional
+    private void requestAllFilesAccessOnce() {
+        final SharedPreferences preferences = _activity.getPreferences(Context.MODE_PRIVATE);
+        if (preferences.getBoolean(ALL_FILES_ACCESS_REQUESTED_PREFERENCE, false)) {
+            return;
+        }
+
+        preferences.edit().putBoolean(ALL_FILES_ACCESS_REQUESTED_PREFERENCE, true).apply();
+        checkStoragePermissions();
+    }
+
     boolean checkStoragePermissions() {
         if (!requiresRuntimeStoragePermission(Build.VERSION.SDK_INT)) {
             if (!usesAllFilesAccess()) {
@@ -188,24 +249,11 @@ final class QGCStoragePermissionController {
             return false;
         }
 
-        String[] permissions = {
-            android.Manifest.permission.READ_EXTERNAL_STORAGE,
-            android.Manifest.permission.WRITE_EXTERNAL_STORAGE
-        };
-
-        boolean allGranted = true;
-        for (String permission : permissions) {
-            if (ContextCompat.checkSelfPermission(_activity, permission) != PackageManager.PERMISSION_GRANTED) {
-                allGranted = false;
-                break;
-            }
-        }
-
-        if (!allGranted) {
+        if (!hasRuntimeStoragePermissions()) {
             if (!_storagePermissionRequestInFlight) {
                 QGCLogger.i(TAG, "Storage permissions not granted, requesting...");
                 _storagePermissionRequestInFlight = true;
-                _activity.runOnUiThread(() -> ActivityCompat.requestPermissions(_activity, permissions, STORAGE_PERMISSION_REQUEST_CODE));
+                _activity.runOnUiThread(() -> ActivityCompat.requestPermissions(_activity, RUNTIME_STORAGE_PERMISSIONS, STORAGE_PERMISSION_REQUEST_CODE));
             } else {
                 QGCLogger.d(TAG, "Storage permission request already in flight");
             }
@@ -223,6 +271,7 @@ final class QGCStoragePermissionController {
 
         _storagePermissionRequestInFlight = false;
         final boolean granted = areAllPermissionsGranted(grantResults);
+        _runtimeStoragePermissionDenied = !granted;
 
         if (granted) {
             QGCLogger.i(TAG, "Storage permissions granted via runtime prompt");
