@@ -418,12 +418,12 @@ QList<QGeoCoordinate> interpolatePath(const QGeoCoordinate &from, const QGeoCoor
     QList<QGeoCoordinate> result;
 
     // Clamp to reasonable bounds to prevent excessive memory allocation
-    constexpr int kMaxPoints = 10000;
     if (numPoints < 2) {
         numPoints = 2;
-    } else if (numPoints > kMaxPoints) {
-        qCWarning(QGCGeoLog) << "interpolatePath: numPoints" << numPoints << "exceeds maximum, clamping to" << kMaxPoints;
-        numPoints = kMaxPoints;
+    } else if (numPoints > kInterpolatePathMaxPoints) {
+        qCWarning(QGCGeoLog) << "interpolatePath: numPoints" << numPoints << "exceeds maximum, clamping to"
+                             << kInterpolatePathMaxPoints;
+        numPoints = kInterpolatePathMaxPoints;
     }
 
     if (from == to) {

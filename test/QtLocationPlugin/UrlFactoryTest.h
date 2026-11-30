@@ -35,9 +35,6 @@ private slots:
     void _testLong2tileXDelegates();
     void _testLat2tileYDelegates();
     void _testCoordConversionInvalidType();
-    void _testCopernicusLong2tileX();
-    void _testCopernicusLat2tileY();
-    void _testCopernicusTileCount();
     void _testQGCTerrainProvider();
     void _testGetTileCountValid();
     void _testGetTileCountInvalidType();

@@ -7,7 +7,7 @@
 #include "MAVLinkEnums.h"
 #include "QGroundControlQmlGlobal.h"
 #include "RallyPoint.h"
-#include "TerrainQuery.h"
+#include "TerrainElevation.h"
 #include "UnitTestCoords.h"
 
 namespace {
@@ -258,7 +258,18 @@ void RallyPointTest::_answerTerrainQuery(RallyPoint& rp, bool success, const QLi
 {
     rp._lastTerrainQueryLatitude = rp.coordinate().latitude();
     rp._lastTerrainQueryLongitude = rp.coordinate().longitude();
-    rp._terrainDataReceived(success, heights);
+    // The answer delivered here takes the place of the one a request in flight would bring
+    rp._terrainRequest.cancel();
+    rp._terrainHeightsReceived(
+        TerrainHeights{.status = success ? TerrainStatus::Ok : TerrainStatus::Unavailable, .heights = heights});
+}
+
+void RallyPointTest::_waitForTerrainAnswerAt(const QGeoCoordinate& coordinate)
+{
+    bool answered = false;
+    const TerrainRequest request = TerrainElevation::instance()->requestHeights(
+        {coordinate}, this, [&answered](const TerrainHeights&) { answered = true; });
+    QTRY_VERIFY_WITH_TIMEOUT(answered, TestTimeout::mediumMs());
 }
 
 void RallyPointTest::_testTerrainAltitudeSeedsAbsoluteFrame()
@@ -310,13 +321,13 @@ void RallyPointTest::_testEditingAltitudeDiscardsPendingTerrainAnswer()
 {
     RallyPoint rp(referenceCoord());
 
-    // Stands in for the request a frame change to AMSL has in flight
-    TerrainAtCoordinateQuery pendingQuery(false /* autoDelete */);
-    connect(&pendingQuery, &TerrainAtCoordinateQuery::terrainDataReceived, &rp, &RallyPoint::_terrainDataReceived);
-    rp._terrainQuery = &pendingQuery;
+    // As a frame change to AMSL does: a request is in flight
+    rp.useTerrainAltitude();
+    QVERIFY(rp.terrainQueryPending());
 
     rp.altitude()->setRawValue(400.0);
-    pendingQuery.signalTerrainData(true, {321.5});
+    QVERIFY(!rp.terrainQueryPending());
+    _waitForTerrainAnswerAt(rp.coordinate());
 
     QCOMPARE(int(rp.altitudeFrame()), int(QGroundControlQmlGlobal::AltitudeFrameRelative));
     QCOMPARE(rp.coordinate().altitude(), 400.0);
@@ -330,13 +341,13 @@ void RallyPointTest::_testTerrainAnswerForMovedPointIsDiscarded()
 
     const QGeoCoordinate movedCoord(referenceCoord().latitude() + 0.001, referenceCoord().longitude(), 125.5);
     rp.setCoordinate(movedCoord);
-    rp._terrainDataReceived(true, {321.5});
+    rp._terrainHeightsReceived(TerrainHeights{.status = TerrainStatus::Ok, .heights = {321.5}});
 
     QCOMPARE(int(rp.altitudeFrame()), int(QGroundControlQmlGlobal::AltitudeFrameRelative));
     QCOMPARE(rp.coordinate().altitude(), referenceCoord().altitude());
     QVERIFY(!rp._followTerrain);
     // A new request for the new position replaced the stale one
-    QVERIFY(rp._terrainQuery);
+    QVERIFY(rp._terrainRequest.isActive());
     QCOMPARE(rp._lastTerrainQueryLatitude, movedCoord.latitude());
 }
 
@@ -350,7 +361,7 @@ void RallyPointTest::_testUseTerrainAltitudeSupersedesPendingMoveRequest()
     rp.useTerrainAltitude();
 
     QVERIFY(!rp._terrainQueryTimer.isActive());
-    QVERIFY(rp._terrainQuery);
+    QVERIFY(rp._terrainRequest.isActive());
 }
 
 void RallyPointTest::_testTerrainQueryPending()
@@ -380,13 +391,12 @@ void RallyPointTest::_testSelectingFrameCancelsPendingTerrainAnswer()
 {
     RallyPoint rp(referenceCoord());
 
-    // Stands in for the request that selecting AMSL has in flight while the frame is still Relative
-    TerrainAtCoordinateQuery pendingQuery(false /* autoDelete */);
-    connect(&pendingQuery, &TerrainAtCoordinateQuery::terrainDataReceived, &rp, &RallyPoint::_terrainDataReceived);
-    rp._terrainQuery = &pendingQuery;
+    // As selecting AMSL does while the frame is still Relative: a request is in flight
+    rp.useTerrainAltitude();
+    QVERIFY(rp.terrainQueryPending());
 
     rp.changeAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrameRelative, 0);
-    pendingQuery.signalTerrainData(true, {321.5});
+    _waitForTerrainAnswerAt(rp.coordinate());
 
     QCOMPARE(int(rp.altitudeFrame()), int(QGroundControlQmlGlobal::AltitudeFrameRelative));
     QCOMPARE(rp.coordinate().altitude(), referenceCoord().altitude());

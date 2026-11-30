@@ -48,4 +48,7 @@ private slots:
 private:
     /// Delivers a terrain answer as if it were for the point's current position
     static void _answerTerrainQuery(RallyPoint& rp, bool success, const QList<double>& heights);
+    /// Waits for the terrain at @a coordinate to be answered. A request made earlier for the
+    /// same place would have been answered by then, unless it was cancelled.
+    void _waitForTerrainAnswerAt(const QGeoCoordinate& coordinate);
 };

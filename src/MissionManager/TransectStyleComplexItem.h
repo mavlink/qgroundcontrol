@@ -5,7 +5,7 @@
 #include "SettingsFact.h"
 #include "QGCMapPolygon.h"
 #include "CameraCalc.h"
-#include "TerrainQuery.h"
+#include "TerrainRequest.h"
 
 class PlanMasterController;
 
@@ -130,8 +130,8 @@ protected slots:
     void _setDirty                          (void);
     void _setIfDirty                        (bool dirty);
     void _updateCoordinateAltitudes         (void);
-    void _polyPathTerrainData               (bool success, const QList<TerrainPathQuery::PathHeightInfo_t>& rgPathHeightInfo);
-    void _missionItemCoordTerrainData       (bool success, QList<double> heights);
+    void _polyPathTerrainData(const TerrainPathHeights& result);
+    void _missionItemCoordTerrainData(const TerrainHeights& result);
     void _rebuildTransects                  (void);
 
 protected:
@@ -180,7 +180,7 @@ protected:
     QList<int> _visualTransectEntryIndices;
     QList<int> _visualTransectExitIndices;
     QList<QList<CoordInfo_t>>                   _transects;
-    QList<TerrainPathQuery::PathHeightInfo_t>   _rgPathHeightInfo;                              ///< Path height for each segment includes turn segments
+    QList<TerrainPathHeights::Segment> _rgPathHeightInfo;  ///< Path height for each segment includes turn segments
     QList<QGeoCoordinate>                       _rgFlyThroughMissionItemCoords;
     QList<double>                               _rgFlyThroughMissionItemCoordsTerrainHeights;
     QList<CoordInfo_t>                          _rgFlightPathCoordInfo;                         ///< Fully calculated flight path (including terrain if needed)
@@ -242,11 +242,12 @@ private:
     void    _adjustForMaxRates                                              (void);
     void    _adjustForTolerance                                             (void);
     double  _altitudeBetweenCoords                                          (const QGeoCoordinate& fromCoord, const QGeoCoordinate& toCoord, double percentTowardsTo);
-    int     _maxPathHeight                                                  (const TerrainPathQuery::PathHeightInfo_t& pathHeightInfo, int fromIndex, int toIndex, double& maxHeight);
+    int _maxPathHeight(const TerrainPathHeights::Segment& pathHeightInfo, int fromIndex, int toIndex,
+                       double& maxHeight);
     BuildMissionItemsState_t _buildMissionItemsState                        (void) const;
 
-    TerrainPolyPathQuery*       _currentTerrainPolyPathQuery        = nullptr;
-    TerrainAtCoordinateQuery*   _currentTerrainAtCoordinateQuery    = nullptr;
+    TerrainRequest _terrainPathRequest;
+    TerrainRequest _terrainCoordRequest;
     QTimer                      _terrainPolyPathQueryTimer;
 
     // Deprecated json keys

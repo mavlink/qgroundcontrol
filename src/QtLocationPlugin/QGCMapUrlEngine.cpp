@@ -83,7 +83,6 @@ const QList<SharedMapProvider> UrlFactory::_providers = {
 
     _provider<CustomURLMapProvider>(39),
 
-    _provider<CopernicusElevationProvider>(40),
     _provider<QGCTerrainElevationProvider>(42)};
 // clang-format on
 

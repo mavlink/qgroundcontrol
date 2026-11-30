@@ -2,6 +2,7 @@
 
 #include <QtCore/QApplicationStatic>
 
+#include "QGCApplication.h"
 #include "QGCCachedTileSet.h"
 #include "QGCCacheTile.h"
 #include "QGCLoggingCategory.h"
@@ -87,6 +88,7 @@ void QGCMapEngine::init(const QString &databasePath)
     m_worker = new QGCCacheWorker(this);
     m_worker->setDatabaseFile(databasePath);
     (void) connect(m_worker, &QGCCacheWorker::updateTotals, this, &QGCMapEngine::_updateTotals);
+    (void) connect(m_worker, &QGCCacheWorker::retiredTileSetsDeleted, this, &QGCMapEngine::_retiredTileSetsDeleted);
 
     QGCMapTask *task = new QGCMapTask(QGCMapTask::TaskType::taskInit);
     if (!addTask(task)) {
@@ -135,4 +137,16 @@ void QGCMapEngine::_updateTotals(quint32 totaltiles, quint64 totalsize, quint32 
             m_pruning = false;
         }
     }
+}
+
+void QGCMapEngine::_retiredTileSetsDeleted(const QStringList& names)
+{
+    // The only provider that had offline tile sets and was removed is the earlier source of
+    // terrain elevation
+    qgcApp()->showAppMessage(
+        tr("QGroundControl now takes terrain elevation from its own terrain tiles. These offline elevation "
+           "tile sets hold data of the earlier source, which is no longer used, and were removed: %1.\n\n"
+           "Create them again to have terrain elevation without an internet connection.")
+            .arg(names.join(QStringLiteral(", "))),
+        tr("Offline Elevation Removed"));
 }

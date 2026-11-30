@@ -213,8 +213,7 @@ FlightMap {
                 Row {
                     spacing: ScreenTools.defaultFontPixelWidth
                     anchors.horizontalCenter: parent.horizontalCenter
-                    // Tile sets of the planning elevation provider have no zoom levels. Those of QGC Terrain do.
-                    visible: tileSet && !_defaultSet && tileSet.mapTypeStr !== QGroundControl.elevationProviderName
+                    visible: tileSet && !_defaultSet
                     QGCLabel { text: qsTr("Zoom Levels:"); width: infoView._labelWidth }
                     QGCLabel { text: tileSet ? (tileSet.minZoom + " - " + tileSet.maxZoom) : ""; horizontalAlignment: Text.AlignRight; width: infoView._valueWidth }
                 }

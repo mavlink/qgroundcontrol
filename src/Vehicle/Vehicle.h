@@ -73,7 +73,6 @@ class RetryableRequestMessageStateTest;
 class SendMavCommandWithHandlerTest;
 class SendMavCommandWithSignallingTest;
 class StandardModes;
-class TerrainAtCoordinateQuery;
 class TerrainQueryCoordinator;
 class TerrainProtocolHandler;
 class TrajectoryPoints;

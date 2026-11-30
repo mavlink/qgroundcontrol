@@ -11,8 +11,7 @@
 #include "Fact.h"
 #include "MAVLinkEnums.h"
 #include "QGroundControlQmlGlobal.h"
-
-class TerrainAtCoordinateQuery;
+#include "TerrainRequest.h"
 
 /// \brief This class is used to encapsulate the QGeoCoordinate associated with a Rally Point into a QObject such
 /// that it can be used in a QmlObjectListMode for Qml.
@@ -57,7 +56,7 @@ public:
     bool terrainQueryFailed(void) const { return _terrainQueryFailed; }
 
     /// true: a terrain answer is on its way and will change the altitude. A failed query is not pending.
-    bool terrainQueryPending(void) const { return _terrainQuery || _terrainQueryTimer.isActive(); }
+    bool terrainQueryPending(void) const { return _terrainRequest.isActive() || _terrainQueryTimer.isActive(); }
 
     bool dirty(void) const { return _dirty; }
     void setDirty(bool dirty);
@@ -89,7 +88,7 @@ private slots:
     void _sendCoordinateChanged(void);
     void _altitudeFactRawValueChanged(void);
     void _requestTerrainAltitude(void);
-    void _terrainDataReceived(bool success, const QList<double>& heights);
+    void _terrainHeightsReceived(const TerrainHeights& result);
 
 private:
     void _factSetup(void);
@@ -110,7 +109,7 @@ private:
     bool _switchToAbsoluteOnTerrainFailure = false;
     double _lastTerrainQueryLatitude = qQNaN();
     double _lastTerrainQueryLongitude = qQNaN();
-    TerrainAtCoordinateQuery* _terrainQuery = nullptr;
+    TerrainRequest _terrainRequest;
     QTimer _terrainQueryTimer;
 
     static QMap<QString, FactMetaData*> _metaDataMap;

@@ -16,13 +16,6 @@
             "type": "string",
             "default": "Hybrid",
             "label": "Currently selected map type for flight maps"
-        },
-        {
-            "name": "elevationMapProvider",
-            "shortDesc": "Currently selected elevation map provider",
-            "type": "string",
-            "default": "Copernicus",
-            "label": "Currently selected elevation map provider"
         }
     ]
 }

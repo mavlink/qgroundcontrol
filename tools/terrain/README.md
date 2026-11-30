@@ -5,11 +5,13 @@
 ([#15090](https://github.com/mavlink/qgroundcontrol/issues/15090)). The entry point is
 [`../terrain_tiles.py`](../terrain_tiles.py).
 
-The tiles serve two consumers, and the format decisions below are driven by the second:
+The tiles serve three consumers, and the format decisions below are driven by the third:
 
 - **GeoMap display:** the 3D terrain surface, through `TerrariumTileFetcher`.
-- **Vehicle terrain (planned):** `TerrainProtocolHandler` answers ArduPilot's `TERRAIN_REQUEST`
-  with `TERRAIN_DATA` sampled from these tiles, replacing the Auterion source
+- **Mission planning:** terrain heights at coordinates and along paths, through
+  `TerrainElevation` (`src/Terrain`), which reads the z13 tiles.
+- **Vehicle terrain:** `TerrainProtocolHandler` answers ArduPilot's `TERRAIN_REQUEST` with
+  `TERRAIN_DATA` sampled from these tiles through `TerrainElevation`
   ([#15252](https://github.com/mavlink/qgroundcontrol/issues/15252)). The vehicle also caches
   that data on its SD card, so this is the only way these tiles reach a vehicle. QGC never writes
   ArduPilot `.DAT` files.
@@ -32,23 +34,28 @@ URL; see [Required QGC Client Changes](#required-qgc-client-changes).
 
 ## Required QGC Client Changes
 
-QGC still reads Tilezen (`TerrariumElevationProvider::kProviderURL` in
-`src/QtLocationPlugin/Providers/ElevationMapProvider.h`). Items 2 and 3 exist, but nothing
-fetches tiles through them yet. The rest must ship together with the URL switch, otherwise fixes
-published here never reach users.
+QGC reads these tiles through `QGCTerrainElevationProvider`
+(`src/QtLocationPlugin/Providers/ElevationMapProvider.h`) for GeoMap, offline tile sets, mission
+planning and vehicle terrain
+([#15506](https://github.com/mavlink/qgroundcontrol/issues/15506)). The list below is what a
+client of the tiles must do. Known to be open in QGC: the grid point positions of item 7
+([#15515](https://github.com/mavlink/qgroundcontrol/issues/15515)).
 
-1. **URL and zoom.** Point the provider at
-   `https://terrain.assets.qgroundcontrol.com/terrarium/{z}/{x}/{y}.png` and lower
-   `TerrariumTileFetcher::kMaxTileZoom` from 15 to 13. The fetcher already derives deeper
-   zooms from their z13 ancestor.
+1. **URL and zoom.** Read
+   `https://terrain.assets.qgroundcontrol.com/terrarium/{z}/{x}/{y}.png`, zooms 0 to 13. Derive
+   deeper zooms from the z13 ancestor.
+   - Done: `QGCTerrainElevationProvider::kMaxZoom` and `TerrariumTileFetcher::kMaxTileZoom` are
+     13, held equal by a compile-time check.
 2. **A cache identity of its own.** QGC's tile cache keys tiles by provider type and x/y/z
    (`UrlFactory::getTileHash`), ignores HTTP cache headers, and never expires a tile; only the
    cache size limit evicts them. Reusing the `Terrarium` provider key would mix users' cached
    Tilezen tiles with these. Give the new source its own provider key, or clear the old one's
    tiles on upgrade.
-   - Done: `QGCTerrainElevationProvider`, key `QGC Terrain`. It is the last entry of
-     `UrlFactory::_providers` because a provider's id in the cache is its position in that list:
-     one inserted earlier, or one removed before it, would relabel the tiles users already have.
+   - Done: `QGCTerrainElevationProvider`, key `QGC Terrain`, with the permanent cache id 42
+     (`MapProvider::cacheId()`). Cache ids are set per provider and never reused, so adding or
+     removing a provider does not relabel the tiles users already have. The Tilezen provider is
+     removed and its id retired (`UrlFactory::kRetiredCacheIds`): the cache deletes its tiles
+     when it opens.
 3. **Follow the data version, and tell the user.** Tiles are updated in place when a generator
    bug is fixed (see [Publishing and Updates](#publishing-and-updates)), and the tile cache
    would otherwise keep the old ones indefinitely. A new version is published only to correct
@@ -81,21 +88,24 @@ published here never reach users.
 4. **403 is a failure, not ocean.** Every key exists in a full upload, and missing keys return
    403 (not 404) because CloudFront cannot list the bucket. A 403 must not be cached or decoded
    as sea level.
-5. **Attribution.** In the user guide, where GeoMap's terrain is credited today
-   (`docs/en/qgc-user-guide/fly_view/geoview.md`): replace the Tilezen credit there with the
-   Copernicus notice (`tilejson.json` `attribution`, or `ATTRIBUTION.txt`) when GeoMap switches.
-   There is no in-app credit unless the licence review asks for one (see
-   [Open Items](#open-items)).
+5. **Attribution.** Credit the Copernicus notice (`tilejson.json` `attribution`, or
+   `ATTRIBUTION.txt`) in the user guide, where GeoMap's terrain is credited
+   (`docs/en/qgc-user-guide/fly_view/geoview.md`). There is no in-app credit unless the licence
+   review asks for one (see [Open Items](#open-items)).
+   - Done: the user guide carries the Copernicus notices in place of the Tilezen credit.
 6. **Vertical datum.** Heights are above EGM2008 (`vertical_datum` in `tilejson.json`). Anything
    that compares them with vehicle or GPS altitudes must use the same datum.
-7. **Vehicle terrain (planned, [#15252](https://github.com/mavlink/qgroundcontrol/issues/15252)).**
-   If `TerrainProtocolHandler` answers `TERRAIN_REQUEST` from these tiles:
-   - Round heights to the nearest meter when converting to `int16`; truncating reports ground
-     up to 1 m low, the unsafe direction.
-   - Unit-test what is sent the way the vehicle samples it, as terraingen's `slice_graph.py`
-     does for its files: grid point positions against `AP_Terrain`'s single flat-earth offset
-     (QGC chains geodesic steps today), and rounded heights on a synthetic linear ramp. The
-     generator's validation checks the tiles, not the points QGC samples from them. Details in
+7. **Vehicle terrain ([#15252](https://github.com/mavlink/qgroundcontrol/issues/15252)).**
+   `TerrainProtocolHandler` answers `TERRAIN_REQUEST` from these tiles:
+   - Done: heights are rounded to the nearest meter when converting to `int16`; truncating
+     reports ground up to 1 m low, the unsafe direction.
+   - Done: `TerrainProtocolHandlerTest` checks the order and rounding of the heights sent for a
+     request. The generator's validation checks the tiles, not the points QGC samples from them.
+   - Still to do: grid point positions. QGC steps from the corner the request names, where
+     `AP_Terrain` places each point by a single flat-earth offset from the whole-degree corner.
+     The two differ by up to half a grid spacing at 60° latitude, and the test pins QGC's
+     positions as they are until that is settled:
+     [#15515](https://github.com/mavlink/qgroundcontrol/issues/15515). Background in
      [#15252](https://github.com/mavlink/qgroundcontrol/issues/15252#issuecomment-6255256391).
    - The vehicle caches `TERRAIN_DATA` on its SD card, stamping each block with the firmware's
      `TERRAIN_VERSION_MINOR_MIN`. Updated tiles never reach those caches: only ArduPilot raising
@@ -151,13 +161,13 @@ lighting.
 Copernicus heights are above the EGM2008 geoid; ArduPilot's SRTM/AW3D30 data uses EGM96.
 Measured differences: median 0.2 m globally, 95% within 1.1 m, 99% within 2.5 m, at most ~9.5 m
 (Antarctica); 0.1–2.3 m at the sample areas. ArduPilot's arming correction (`TERRAIN_OFS_MAX`)
-absorbs a constant local offset, GPS receivers use various geoid models anyway, and QGC already
-sends EGM2008 heights through the Auterion source. Recorded in `tilejson.json`.
+absorbs a constant local offset, GPS receivers use various geoid models anyway, and the Auterion
+source QGC read before these tiles was EGM2008 too. Recorded in `tilejson.json`.
 
 ### Surface model
 
-Copernicus is a DSM, as is ArduPilot's AW3D30 and today's Auterion source. Trees, buildings and
-snow are part of the surface.
+Copernicus is a DSM, as is ArduPilot's AW3D30 and the Auterion source QGC read before. Trees,
+buildings and snow are part of the surface.
 
 ## Source Data
 
@@ -406,8 +416,8 @@ production, and on a `fetch`ed sample of the published tiles after it (see
    steeper ground the datasets' horizontal offset alone produces such differences. **Fails** if
    land-as-sea exceeds 1% of land, too-low exceeds 5% of gentle land, or the offset exceeds
    40 m.
-3. **Tilezen (informational).** Sub-pixel offset of today's client dataset on the most rugged
-   z13 tiles, to see how far terrain moves when the client switches.
+3. **Tilezen (informational).** Sub-pixel offset of the dataset GeoMap read before these tiles,
+   on the most rugged z13 tiles: how far terrain moved when the client switched.
 
 ### Whole-build Check
 

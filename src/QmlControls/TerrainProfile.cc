@@ -234,11 +234,7 @@ void TerrainProfile::_addTerrainPoints(FlightPathSegment* segment, double curren
 
     double terrainDistance = 0;
     for (int heightIndex=0; heightIndex<segment->amslTerrainHeights().count(); heightIndex++) {
-        if (heightIndex == 0) {
-            // First point at start of segment
-        } else if (heightIndex == segment->amslTerrainHeights().count() - 2) {
-            terrainDistance += segment->finalDistanceBetween();
-        } else {
+        if (heightIndex > 0) {
             terrainDistance += segment->distanceBetween();
         }
 
@@ -276,11 +272,7 @@ void TerrainProfile::_addTerrainFrameAltitudePoints(FlightPathSegment* segment, 
 
     double terrainDistance = 0;
     for (int heightIndex = 0; heightIndex < segment->amslTerrainHeights().count(); heightIndex++) {
-        if (heightIndex == 0) {
-            // First point
-        } else if (heightIndex == segment->amslTerrainHeights().count() - 2) {
-            terrainDistance += segment->finalDistanceBetween();
-        } else {
+        if (heightIndex > 0) {
             terrainDistance += segment->distanceBetween();
         }
 

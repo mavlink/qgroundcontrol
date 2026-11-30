@@ -1,6 +1,6 @@
 #include "RallyPoint.h"
 
-#include "TerrainQuery.h"
+#include "TerrainElevation.h"
 
 QMap<QString, FactMetaData*> RallyPoint::_metaDataMap;
 
@@ -160,19 +160,12 @@ void RallyPoint::_requestTerrainAltitude(void)
     _lastTerrainQueryLatitude = coord.latitude();
     _lastTerrainQueryLongitude = coord.longitude();
 
-    if (_terrainQuery) {
-        disconnect(_terrainQuery, &TerrainAtCoordinateQuery::terrainDataReceived, this,
-                   &RallyPoint::_terrainDataReceived);
-    }
-    _terrainQuery = new TerrainAtCoordinateQuery(true /* autoDelete */);
-    connect(_terrainQuery, &TerrainAtCoordinateQuery::terrainDataReceived, this, &RallyPoint::_terrainDataReceived);
-    _terrainQuery->requestData({coord});
+    _terrainRequest = TerrainElevation::instance()->requestHeights(
+        {coord}, this, [this](const TerrainHeights& result) { _terrainHeightsReceived(result); });
 }
 
-void RallyPoint::_terrainDataReceived(bool success, const QList<double>& heights)
+void RallyPoint::_terrainHeightsReceived(const TerrainHeights& result)
 {
-    _terrainQuery = nullptr;
-
     const QGeoCoordinate coord = coordinate();
     if (coord.latitude() != _lastTerrainQueryLatitude || coord.longitude() != _lastTerrainQueryLongitude) {
         // The point moved while the request was in flight, the answer is for the old position
@@ -183,7 +176,7 @@ void RallyPoint::_terrainDataReceived(bool success, const QList<double>& heights
     const bool switchToAbsoluteOnFailure = _switchToAbsoluteOnTerrainFailure;
     _switchToAbsoluteOnTerrainFailure = false;
 
-    if (!success || heights.isEmpty()) {
+    if (!result.ok() || result.heights.isEmpty()) {
         if (switchToAbsoluteOnFailure) {
             setAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrameAbsolute);
         }
@@ -193,7 +186,7 @@ void RallyPoint::_terrainDataReceived(bool success, const QList<double>& heights
 
     _setTerrainQueryFailed(false);
     _followTerrain = true;
-    _setAltitudeFromTerrain(heights.first());
+    _setAltitudeFromTerrain(result.heights.first());
 }
 
 void RallyPoint::_setAltitudeFromTerrain(double altitude)
@@ -221,11 +214,7 @@ void RallyPoint::_stopFollowingTerrain(void)
     _terrainQueryTimer.stop();
 
     // A late answer must not overwrite an altitude the user has taken over
-    if (_terrainQuery) {
-        disconnect(_terrainQuery, &TerrainAtCoordinateQuery::terrainDataReceived, this,
-                   &RallyPoint::_terrainDataReceived);
-        _terrainQuery = nullptr;
-    }
+    _terrainRequest.cancel();
 }
 
 void RallyPoint::_setTerrainQueryFailed(bool failed)

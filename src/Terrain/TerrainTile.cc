@@ -1,113 +1,104 @@
 #include "TerrainTile.h"
-#include "QGCLoggingCategory.h"
 
-#include <QtCore/QtNumeric>
+#include <cmath>
+#include <numbers>
+
+#include <QtCore/QHashFunctions>
+#include <QtGui/QImage>
 #include <QtPositioning/QGeoCoordinate>
 
-QGC_LOGGING_CATEGORY(TerrainTileLog, "Terrain.terraintile");
+#include "ElevationMapProvider.h"
 
-TerrainTile::TerrainTile(const QByteArray &byteArray)
+static_assert(TerrainTile::kZoom == QGCTerrainElevationProvider::kMaxZoom,
+              "terrain heights are read from the highest zoom of the published tiles");
+static_assert(TerrainTile::kSizePixels == QGCTerrainElevationProvider::kTileSizePixels);
+
+std::optional<TerrainTile> TerrainTile::fromPng(const QByteArray& png)
 {
-    qCDebug(TerrainTileLog) << this;
-
-    constexpr int cTileHeaderBytes = static_cast<int>(sizeof(TileInfo_t));
-    const int cTileBytesAvailable = byteArray.size();
-
-    if (cTileBytesAvailable < cTileHeaderBytes) {
-        qCWarning(TerrainTileLog) << "Terrain tile binary data too small for TileInfo_t header";
-        return;
+    QImage image;
+    if (!image.loadFromData(png, "PNG") || (image.width() != kSizePixels) || (image.height() != kSizePixels)) {
+        return std::nullopt;
     }
+    image = image.convertToFormat(QImage::Format_RGB888);
 
-    _tileInfo = *reinterpret_cast<const TileInfo_t*>(byteArray.constData());
-
-    if (_tileInfo.gridSizeLat <= 0 || _tileInfo.gridSizeLon <= 0) {
-        qCWarning(TerrainTileLog) << "Invalid grid dimensions:" << _tileInfo.gridSizeLat << _tileInfo.gridSizeLon;
-        return;
-    }
-
-    constexpr int16_t kMaxGridSize = 10000;
-    if (_tileInfo.gridSizeLat > kMaxGridSize || _tileInfo.gridSizeLon > kMaxGridSize) {
-        qCWarning(TerrainTileLog) << "Grid dimensions exceed safety limits:" << _tileInfo.gridSizeLat << _tileInfo.gridSizeLon;
-        return;
-    }
-
-    const int cTileDataBytes = static_cast<int>(sizeof(int16_t)) * _tileInfo.gridSizeLat * _tileInfo.gridSizeLon;
-    if (cTileBytesAvailable < cTileHeaderBytes + cTileDataBytes) {
-        qCWarning(TerrainTileLog) << "Terrain tile binary data too small for tile data";
-        return;
-    }
-
-    if (((_tileInfo.neLon - _tileInfo.swLon) < 0.0) || ((_tileInfo.neLat - _tileInfo.swLat) < 0.0)) {
-        qCWarning(TerrainTileLog) << this << "Tile extent is infeasible";
-        return;
-    }
-
-    _cellSizeLat = (_tileInfo.neLat - _tileInfo.swLat) / _tileInfo.gridSizeLat;
-    _cellSizeLon = (_tileInfo.neLon - _tileInfo.swLon) / _tileInfo.gridSizeLon;
-
-    qCDebug(TerrainTileLog) << this << "TileInfo: south west:" << _tileInfo.swLat << _tileInfo.swLon;
-    qCDebug(TerrainTileLog) << this << "TileInfo: north east:" << _tileInfo.neLat << _tileInfo.neLon;
-    qCDebug(TerrainTileLog) << this << "TileInfo: dimensions:" << _tileInfo.gridSizeLat << "by" << _tileInfo.gridSizeLon;
-    qCDebug(TerrainTileLog) << this << "TileInfo: min, max, avg:" << _tileInfo.minElevation << _tileInfo.maxElevation << _tileInfo.avgElevation;
-    qCDebug(TerrainTileLog) << this << "TileInfo: cell size:" << _cellSizeLat << _cellSizeLon;
-
-    _elevationData.resize(_tileInfo.gridSizeLat);
-    for (int k = 0; k < _tileInfo.gridSizeLat; k++) {
-        _elevationData[k].resize(_tileInfo.gridSizeLon);
-    }
-
-    int valueIndex = 0;
-    const int16_t* const pTileData = reinterpret_cast<const int16_t*>(&reinterpret_cast<const uint8_t*>(byteArray.constData())[cTileHeaderBytes]);
-    for (int i = 0; i < _tileInfo.gridSizeLat; i++) {
-        for (int j = 0; j < _tileInfo.gridSizeLon; j++) {
-            _elevationData[i][j] = pTileData[valueIndex++];
+    TerrainTile tile;
+    tile._heights.reserve(static_cast<qsizetype>(kSizePixels) * kSizePixels);
+    for (int py = 0; py < kSizePixels; py++) {
+        const uchar* const row = image.constScanLine(py);
+        for (qsizetype px = 0; px < kSizePixels; px++) {
+            const uchar* const rgb = row + (px * 3);
+            // Terrarium encoding
+            tile._heights.append(static_cast<float>((rgb[0] * 256.0) + rgb[1] + (rgb[2] / 256.0) - 32768.0));
         }
     }
-
-    _isValid = true;
+    return tile;
 }
 
-TerrainTile::~TerrainTile()
+size_t qHash(const TerrainTile::Key& key, size_t seed) noexcept
 {
-    qCDebug(TerrainTileLog) << this;
+    return qHashMulti(seed, key.x, key.y);
 }
 
-double TerrainTile::elevation(const QGeoCoordinate &coordinate) const
+std::optional<TerrainSample> TerrainSample::at(const QGeoCoordinate& coordinate)
 {
-    if (!_isValid) {
-        qCWarning(TerrainTileLog) << this << "Request for elevation, but tile is invalid.";
-        return qQNaN();
+    if (!coordinate.isValid() || (std::abs(coordinate.latitude()) > kMaxLatitude)) {
+        return std::nullopt;
     }
 
-    const double latDeltaSw = coordinate.latitude() - _tileInfo.swLat;
-    const double lonDeltaSw = coordinate.longitude() - _tileInfo.swLon;
-
-    const int16_t latIndex = qFloor(latDeltaSw / _cellSizeLat);
-    const int16_t lonIndex = qFloor(lonDeltaSw / _cellSizeLon);
-
-    const bool latIndexInvalid = (latIndex < 0) || (latIndex > (_tileInfo.gridSizeLat - 1));
-    const bool lonIndexInvalid = (lonIndex < 0) || (lonIndex > (_tileInfo.gridSizeLon - 1));
-
-    if (latIndexInvalid || lonIndexInvalid) {
-        qCWarning(TerrainTileLog) << this << "Internal error: coordinate" << coordinate << "outside tile bounds";
-        return qQNaN();
+    // Web Mercator, in pixels of the whole world from its north-west corner
+    const double worldPixels = static_cast<double>(TerrainTile::kTilesPerSide) * TerrainTile::kSizePixels;
+    const double latitude = coordinate.latitude() * (std::numbers::pi / 180.0);
+    double x = ((coordinate.longitude() + 180.0) / 360.0) * worldPixels;
+    const double y = ((1.0 - (std::asinh(std::tan(latitude)) / std::numbers::pi)) / 2.0) * worldPixels;
+    if (x >= worldPixels) {
+        // 180 degrees east is the west edge. No valid coordinate lies further east.
+        x -= worldPixels;
     }
 
-    if ((latIndex >= _elevationData.size()) || (lonIndex >= _elevationData[latIndex].size())) {
-        qCWarning(TerrainTileLog).noquote() << this << "Internal error: _elevationData size inconsistent _tileInfo << coordinate" << coordinate
-            << "\n\t_tileInfo.gridSizeLat:" << _tileInfo.gridSizeLat << "_tileInfo.gridSizeLon:" << _tileInfo.gridSizeLon
-            << "\n\t_data.size():" << _elevationData.size() << "_elevationData[latIndex].size():" << _elevationData[latIndex].size();
-        return qQNaN();
+    TerrainSample sample;
+    sample._tile.x =
+        qBound(0, static_cast<int>(std::floor(x / TerrainTile::kSizePixels)), TerrainTile::kTilesPerSide - 1);
+    sample._tile.y =
+        qBound(0, static_cast<int>(std::floor(y / TerrainTile::kSizePixels)), TerrainTile::kTilesPerSide - 1);
+
+    // A pixel's center is half a pixel in from its edges
+    const double px = x - (static_cast<double>(sample._tile.x) * TerrainTile::kSizePixels) - 0.5;
+    const double py = y - (static_cast<double>(sample._tile.y) * TerrainTile::kSizePixels) - 0.5;
+    sample._px = qBound(-1, static_cast<int>(std::floor(px)), TerrainTile::kSizePixels - 1);
+    sample._py = qBound(-1, static_cast<int>(std::floor(py)), TerrainTile::kSizePixels - 1);
+    sample._fx = qBound(0.0, px - sample._px, 1.0);
+    sample._fy = qBound(0.0, py - sample._py, 1.0);
+    return sample;
+}
+
+std::optional<TerrainTile::Key> TerrainSample::_neighbor(int dx, int dy) const
+{
+    const int y = _tile.y + dy;
+    if ((y < 0) || (y >= TerrainTile::kTilesPerSide)) {
+        return std::nullopt;
     }
+    return TerrainTile::Key{.x = (_tile.x + dx + TerrainTile::kTilesPerSide) % TerrainTile::kTilesPerSide, .y = y};
+}
 
-    const int16_t elevation = _elevationData[latIndex][lonIndex];
-    if (elevation < _tileInfo.minElevation) {
-        qCWarning(TerrainTileLog) << this << "Warning: elevation read is below min elevation in tile:" << elevation << "<" << _tileInfo.minElevation;
-    } else if (elevation > _tileInfo.maxElevation) {
-        qCWarning(TerrainTileLog) << this << "Warning: elevation read is above max elevation in tile:" << elevation << ">" << _tileInfo.maxElevation;
+QVarLengthArray<TerrainTile::Key, 3> TerrainSample::neighborTiles() const
+{
+    const int dx = (_px < 0) ? -1 : _tileOffset(_px + 1);
+    const int dy = (_py < 0) ? -1 : _tileOffset(_py + 1);
+
+    QVarLengthArray<TerrainTile::Key, 3> tiles;
+    const auto add = [this, &tiles](int tileDx, int tileDy) {
+        if (const std::optional<TerrainTile::Key> key = _neighbor(tileDx, tileDy)) {
+            tiles.append(*key);
+        }
+    };
+    if (dx != 0) {
+        add(dx, 0);
     }
-
-    qCDebug(TerrainTileLog) << this << "latIndex, lonIndex:" << latIndex << lonIndex << "elevation:" << elevation;
-
-    return static_cast<double>(elevation);
+    if (dy != 0) {
+        add(0, dy);
+    }
+    if ((dx != 0) && (dy != 0)) {
+        add(dx, dy);
+    }
+    return tiles;
 }

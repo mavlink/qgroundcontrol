@@ -12,7 +12,7 @@
 static const QString kBingRoad = QStringLiteral("Bing Road");
 static const QString kBingSatellite = QStringLiteral("Bing Satellite");
 static const QString kBingHybrid = QStringLiteral("Bing Hybrid");
-static const QString kCopernicus = QStringLiteral("Copernicus");
+static const QString kQGCTerrain = QStringLiteral("QGC Terrain");
 
 // --- Provider registry ---
 
@@ -34,7 +34,7 @@ void UrlFactoryTest::_testGetElevationProviderTypes()
 {
     const QStringList elevTypes = UrlFactory::getElevationProviderTypes();
     QVERIFY(!elevTypes.isEmpty());
-    QVERIFY(elevTypes.contains(kCopernicus));
+    QVERIFY(elevTypes.contains(kQGCTerrain));
 
     const QStringList allTypes = UrlFactory::getProviderTypes();
     for (const auto& t : elevTypes) {
@@ -243,7 +243,6 @@ void UrlFactoryTest::_testAverageSizeForKnownProviders()
 {
     QCOMPARE(UrlFactory::averageSizeForType(kBingRoad), static_cast<quint32>(1297));
     QCOMPARE(UrlFactory::averageSizeForType(kBingSatellite), static_cast<quint32>(19597));
-    QCOMPARE(UrlFactory::averageSizeForType(kCopernicus), static_cast<quint32>(2786));
 }
 
 void UrlFactoryTest::_testAverageSizeForInvalidType()
@@ -257,7 +256,7 @@ void UrlFactoryTest::_testAverageSizeForInvalidType()
 
 void UrlFactoryTest::_testIsElevationTrue()
 {
-    const int id = UrlFactory::getQtMapIdFromProviderType(kCopernicus);
+    const int id = UrlFactory::getQtMapIdFromProviderType(kQGCTerrain);
     QVERIFY(UrlFactory::isElevation(id));
 }
 
@@ -288,46 +287,15 @@ void UrlFactoryTest::_testCoordConversionInvalidType()
     QCOMPARE(UrlFactory::lat2tileY(QString(), 40.7128, 10), 0);
 }
 
-// --- Copernicus elevation specifics ---
-
-void UrlFactoryTest::_testCopernicusLong2tileX()
-{
-    // floor((0+180)/0.01) = 18000
-    QCOMPARE(UrlFactory::long2tileX(kCopernicus, 0.0, 1), 18000);
-    // floor((-180+180)/0.01) = 0
-    QCOMPARE(UrlFactory::long2tileX(kCopernicus, -180.0, 1), 0);
-}
-
-void UrlFactoryTest::_testCopernicusLat2tileY()
-{
-    // floor((0+90)/0.01) = 9000
-    QCOMPARE(UrlFactory::lat2tileY(kCopernicus, 0.0, 1), 9000);
-    // floor((-90+90)/0.01) = 0
-    QCOMPARE(UrlFactory::lat2tileY(kCopernicus, -90.0, 1), 0);
-}
-
-void UrlFactoryTest::_testCopernicusTileCount()
-{
-    // Small 0.05° box near origin
-    // Copernicus getTileCount swaps lat semantics: tileY0 = lat2tileY(bottomRightLat), tileY1 = lat2tileY(topleftLat)
-    const auto set = UrlFactory::getTileCount(1, 0.0, 0.05, 0.05, 0.0, kCopernicus);
-    // tileX: floor((0+180)/0.01)=18000 to floor((0.05+180)/0.01)=18005 → 6 tiles
-    // tileY: floor((0+90)/0.01)=9000 to floor((0.05+90)/0.01)=9005 → 6 tiles
-    // total = 6*6 = 36
-    QCOMPARE(set.tileCount, static_cast<quint64>(36));
-}
-
 // --- QGC terrain pyramid ---
 
 void UrlFactoryTest::_testQGCTerrainProvider()
 {
-    const QString terrain = QStringLiteral("QGC Terrain");
-    auto provider = UrlFactory::getMapProviderFromProviderType(terrain);
+    auto provider = UrlFactory::getMapProviderFromProviderType(kQGCTerrain);
     QVERIFY(provider != nullptr);
     QVERIFY(provider->isElevationProvider());
-    QVERIFY(!provider->isUserSelectable());
 
-    QCOMPARE(UrlFactory::getTileURL(terrain, 1308, 2865, 13).toString(),
+    QCOMPARE(UrlFactory::getTileURL(kQGCTerrain, 1308, 2865, 13).toString(),
              QStringLiteral("https://terrain.assets.qgroundcontrol.com/terrarium/13/1308/2865.png"));
 }
 

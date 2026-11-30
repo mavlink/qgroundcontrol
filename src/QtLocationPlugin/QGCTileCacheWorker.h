@@ -4,6 +4,7 @@
 #include <QtCore/QMutex>
 #include <QtCore/QQueue>
 #include <QtCore/QString>
+#include <QtCore/QStringList>
 #include <QtCore/QThread>
 #include <QtCore/QWaitCondition>
 
@@ -48,6 +49,8 @@ public slots:
 
 signals:
     void updateTotals(quint32 totaltiles, quint64 totalsize, quint32 defaulttiles, quint64 defaultsize);
+    /// Opening the cache deleted these offline tile sets: their provider was removed
+    void retiredTileSetsDeleted(const QStringList& names);
 
 protected:
     void run() final;

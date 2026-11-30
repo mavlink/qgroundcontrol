@@ -59,7 +59,7 @@ the last, so you get the parent's setup/teardown for free.
 | `JsonTest`                    | `UnitTest`    | Tests parsing/validating JSON documents              |
 | `StateMachineTest`            | `UnitTest`    | Tests driving a `QStateMachine`-based controller     |
 | `CommsTest`                   | `UnitTest`    | Tests requiring LinkManager/MockLink                 |
-| `TerrainTest`                 | `UnitTest`    | Tests requiring TerrainQuery                         |
+| `TerrainTest`                 | `UnitTest`    | Tests requiring terrain heights                      |
 | `VehicleTest`                 | `UnitTest`    | Tests requiring a connected Vehicle                  |
 | `VehicleTestManualConnect`    | `VehicleTest` | Vehicle tests that connect explicitly mid-test       |
 | `VehicleTestNoInitialConnect` | `VehicleTest` | Vehicle tests that skip the default auto-connect     |

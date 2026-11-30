@@ -13,6 +13,7 @@
 #include "KMLPlanDomDocument.h"
 #include "Vehicle.h"
 #include "QGCLoggingCategory.h"
+#include "TerrainElevation.h"
 
 #include <QtCore/QJsonArray>
 
@@ -595,16 +596,10 @@ void TransectStyleComplexItem::_reallyQueryTransectsPathHeightInfo(void)
     qCDebug(TransectStyleComplexItemLog) << "_reallyQueryTransectsPathHeightInfo";
 
     // Clear any previous queries
-    if (_currentTerrainPolyPathQuery) {
-        disconnect(_currentTerrainPolyPathQuery);
-        _currentTerrainPolyPathQuery = nullptr;
-    }
-    if (_currentTerrainAtCoordinateQuery) {
-        disconnect(_currentTerrainAtCoordinateQuery);
-        _currentTerrainAtCoordinateQuery = nullptr;
-    }
+    _terrainPathRequest.cancel();
+    _terrainCoordRequest.cancel();
 
-    // Append all transects into a single PolyPath query
+    // Append all transects into a single path query
     QList<QGeoCoordinate> transectPoints;
     for (const QList<CoordInfo_t>& transect: _transects) {
         for (const CoordInfo_t& coordInfo: transect) {
@@ -613,9 +608,8 @@ void TransectStyleComplexItem::_reallyQueryTransectsPathHeightInfo(void)
     }
 
     if (transectPoints.count() > 1) {
-        _currentTerrainPolyPathQuery = new TerrainPolyPathQuery(true /* autoDelete */);
-        connect(_currentTerrainPolyPathQuery, &TerrainPolyPathQuery::terrainDataReceived, this, &TransectStyleComplexItem::_polyPathTerrainData);
-        _currentTerrainPolyPathQuery->requestData(transectPoints);
+        _terrainPathRequest = TerrainElevation::instance()->requestPathHeights(
+            transectPoints, this, [this](const TerrainPathHeights& result) { _polyPathTerrainData(result); });
     }
 }
 
@@ -625,11 +619,9 @@ void TransectStyleComplexItem::_queryMissionItemCoordHeights(void)
 
     _rgFlyThroughMissionItemCoords.clear();
 
-    if (_currentTerrainAtCoordinateQuery) {
-        qCWarning(TransectStyleComplexItemLog) << "Internal error: _queryMissionItemCoordHeights called multiple times";
+    if (_terrainCoordRequest.isActive()) {
         // We are already waiting on another query. We don't care about those results any more.
-        disconnect(_currentTerrainPolyPathQuery);
-        _currentTerrainPolyPathQuery = nullptr;
+        qCWarning(TransectStyleComplexItemLog) << "Internal error: _queryMissionItemCoordHeights called multiple times";
     }
 
     // We need terrain heights below each mission item we fly through which is terrain frame
@@ -643,42 +635,40 @@ void TransectStyleComplexItem::_queryMissionItemCoordHeights(void)
     }
 
     if (_rgFlyThroughMissionItemCoords.count()) {
-        _currentTerrainAtCoordinateQuery = new TerrainAtCoordinateQuery(true /* autoDelete */);
-        connect(_currentTerrainAtCoordinateQuery, &TerrainAtCoordinateQuery::terrainDataReceived, this, &TransectStyleComplexItem::_missionItemCoordTerrainData);
-        _currentTerrainAtCoordinateQuery->requestData(_rgFlyThroughMissionItemCoords);
+        _terrainCoordRequest = TerrainElevation::instance()->requestHeights(
+            _rgFlyThroughMissionItemCoords, this,
+            [this](const TerrainHeights& result) { _missionItemCoordTerrainData(result); });
     }
 }
 
-void TransectStyleComplexItem::_polyPathTerrainData(bool success, const QList<TerrainPathQuery::PathHeightInfo_t>& rgPathHeightInfo)
+void TransectStyleComplexItem::_polyPathTerrainData(const TerrainPathHeights& result)
 {
-    qCDebug(TransectStyleComplexItemLog) << "_polyPathTerrainData" << success;
+    qCDebug(TransectStyleComplexItemLog) << "_polyPathTerrainData" << result.ok();
 
     _rgPathHeightInfo.clear();
     emit readyForSaveStateChanged();
 
-    if (success) {
+    if (result.ok()) {
         // Now that we have terrain data we can adjust
-        _rgPathHeightInfo = rgPathHeightInfo;
+        _rgPathHeightInfo = result.segments;
         _adjustForAvailableTerrainData();
         emit readyForSaveStateChanged();
     }
-    _currentTerrainPolyPathQuery = nullptr;
 }
 
-void TransectStyleComplexItem::_missionItemCoordTerrainData(bool success, QList<double> heights)
+void TransectStyleComplexItem::_missionItemCoordTerrainData(const TerrainHeights& result)
 {
-    qCDebug(TransectStyleComplexItemLog) << "_polyPathTerrainData" << success;
+    qCDebug(TransectStyleComplexItemLog) << "_missionItemCoordTerrainData" << result.ok();
 
     _rgPathHeightInfo.clear();
     emit readyForSaveStateChanged();
 
-    if (success) {
+    if (result.ok()) {
         // Now that we have terrain data we can adjust
-        _rgFlyThroughMissionItemCoordsTerrainHeights = heights;
+        _rgFlyThroughMissionItemCoordsTerrainHeights = result.heights;
         _adjustForAvailableTerrainData();
         emit readyForSaveStateChanged();
     }
-    _currentTerrainPolyPathQuery = nullptr;
 }
 
 TransectStyleComplexItem::ReadyForSaveState TransectStyleComplexItem::readyForSaveState(void) const
@@ -755,8 +745,10 @@ double TransectStyleComplexItem::_altitudeBetweenCoords(const QGeoCoordinate& fr
 ///     @param fromIndex First height index to consider
 ///     @param fromIndex Last height index to consider
 ///     @param[out] maxHeight Maximum height
-/// @return index within PathHeightInfo_t.heights which contains maximum height, -1 no height data in between from and to indices
-int TransectStyleComplexItem::_maxPathHeight(const TerrainPathQuery::PathHeightInfo_t& pathHeightInfo, int fromIndex, int toIndex, double& maxHeight)
+/// @return index within pathHeightInfo.heights which contains maximum height, -1 no height data in between from and to
+/// indices
+int TransectStyleComplexItem::_maxPathHeight(const TerrainPathHeights::Segment& pathHeightInfo, int fromIndex,
+                                             int toIndex, double& maxHeight)
 {
     maxHeight = qQNaN();
 

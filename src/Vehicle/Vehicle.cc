@@ -56,7 +56,6 @@
 #include "SysStatusSensorInfo.h"
 #include "TerrainFactGroup.h"
 #include "TerrainProtocolHandler.h"
-#include "TerrainQuery.h"
 #include "TerrainQueryCoordinator.h"
 #include "TrajectoryPoints.h"
 #include "VehicleClockFactGroup.h"
