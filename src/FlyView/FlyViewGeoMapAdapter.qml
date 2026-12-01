@@ -15,13 +15,13 @@ import QGroundControl.Controls
 import QGroundControl.FlightMap
 import QGroundControl.GeoMap
 
-/// GeoMap-engine drop-in for FlyViewMap: hosts a FlyViewGeoMap and implements
+/// Hosts a FlyViewGeoMap and implements
 /// the mapControl contract the Fly View overlays consume (pipState,
 /// isSatelliteMap, toCoordinate/fromCoordinate, zoomLevel, ...).
 Item {
     id: root
 
-    // mapControl contract (parity with FlyViewMap)
+    // mapControl contract
     property Item pipView
     property Item pipState: _pipState
     property var rightPanelWidth
@@ -46,7 +46,7 @@ Item {
     /// every frame of a gesture or animation; the delay matches the one for the shared map position and zoom.
     readonly property int cameraViewSaveDelayMs: 1000
 
-    // PiP analog of FlyViewMap._adjustMapZoomForPipMode: pull the camera back
+    // Pull the camera back
     // 3 zoom levels in the small window for situational context; the swap-back
     // re-applies the shared saved zoom. PiP is also too small for a useful
     // 3D view, so force 2D and restore the previous camera mode with it.
@@ -100,7 +100,7 @@ Item {
     // MapFitFunctions contract (FlightMap.setVisibleRegion parity)
     function setVisibleRegion(region) {
         geoMapControl.setVisibleRegion(region)
-        // PiP zoom is otherwise never shared: save the fit so the swap back keeps it (FlyViewMap parity)
+        // PiP zoom is otherwise never shared: save the fit so the swap back keeps it
         if (pipMode && visible) {
             const camera = geoMapControl.camera
             QGroundControl.flightMapZoom = camera.zoomLevelForDistance(camera.distance)
@@ -125,7 +125,7 @@ Item {
         // The PiP window is too small for free camera panning to be useful
         keepVehicleCentered: root.pipMode || root._flyViewSettings.keepMapCenteredOnVehicle.rawValue
 
-        // Guided-action popup on click (FlyViewMap.onMapClicked parity).
+        // Guided-action popup on click.
         // Allowed at any tilt: toCoordinate picks the rendered terrain
         // surface, so the click lands where the user sees it even in 3D.
         onMapClicked: (position) => {
@@ -183,7 +183,7 @@ Item {
         planMasterController: root.planMasterController
     }
 
-    // Zoom to a mission downloaded from the vehicle (FlyViewMap parity)
+    // Zoom to a mission downloaded from the vehicle
     Connections {
         target: root.planMasterController ? root.planMasterController.missionController : null
 

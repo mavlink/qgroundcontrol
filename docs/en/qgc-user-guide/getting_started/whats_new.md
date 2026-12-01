@@ -2,12 +2,12 @@
 
 This page highlights user-facing changes since the last stable release (V5.1).
 
-## GeoMap Engine (Tech Preview)
+## Fly View Map
 
-A new experimental map engine that renders a single, seamless 2D/3D map: your selected map imagery draped over real terrain elevation, with Google Earth-style camera controls.
-When enabled it replaces the Fly View map, displaying vehicles, the planned mission, the flown flight path, launch and ground station locations in true 3D.
-Map click actions are available in 2D mode only (3D is view-only for now), and the goal is for the engine to eventually replace all map usage in QGroundControl.
-It is disabled by default — see [GeoMap Engine (Tech Preview)](../fly_view/geoview.md) for how to enable it and full details.
+Fly View now uses the GeoMap 2D/3D map, with your selected map imagery draped over terrain elevation and Google Earth-style camera controls.
+It displays vehicles, the active vehicle's mission, the flown flight path, and launch and ground station locations.
+With several vehicles connected, only the active vehicle's mission is drawn, where the earlier map drew the mission of every vehicle.
+Map click actions work in both 2D and 3D. See [Fly View Map](../fly_view/geoview.md) for details.
 
 ## Fly View
 
@@ -59,6 +59,12 @@ Telemetry logs (`.tlog`) are now named for the time recording started, instead o
 See [Telemetry Logs from Vehicle](../settings_view/general.md#telemetry_logs) for details.
 
 ## Custom Builds
+
+### Fly View Map Items
+
+`QGCCorePlugin::customMapItems` is removed, because Fly View no longer displays QtLocation map items.
+Custom builds must provide GeoMap items through `customGeoMapItems` and replace any custom layer code that adds QtLocation items directly to the map.
+See [Fly View Customization](../../qgc-dev-guide/custom_build/fly_view.md#map-items).
 
 ### Terrain Query Classes Replaced
 

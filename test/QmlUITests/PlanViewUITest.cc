@@ -88,12 +88,6 @@ QGeoCoordinate PlanViewUITest::_plannedHomePosition()
 
 void PlanViewUITest::_navigateToPlanAndCenterMap()
 {
-    // Without an RHI backend the GeoMap View3D warns when it renders
-    if (_geoMapEngine) {
-        const std::optional<bool> rhiBased = expectSoftwareBackendWarnings(/*strict*/ false);
-        QVERIFY2(rhiBased.has_value(), "No renderer interface on the main window");
-    }
-
     QVERIFY2(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewPlan")), "Failed to navigate to Plan view");
     QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("mainView_plan"), 2000), "Plan view did not appear");
     QTest::qWait(_viewDelay);

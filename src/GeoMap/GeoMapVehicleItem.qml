@@ -45,6 +45,9 @@ GeoMapItem {
     readonly property real _roll: vehicle && !isNaN(vehicle.roll.value) ? vehicle.roll.value : 0
     readonly property real _pitch: vehicle && !isNaN(vehicle.pitch.value) ? vehicle.pitch.value : 0
     readonly property var _camera: scene ? scene.camera : null
+    readonly property real _cameraHeading: _camera ? _camera.heading : 0
+    readonly property bool _multiVehicle: QGroundControl.multiVehicleManager.vehicles.count > 1
+    readonly property bool _showGimbalAzimuth: QGroundControl.settingsManager.gimbalControllerSettings.showAzimuthIndicatorOnMap.rawValue
 
     // DEM height minus vehicle-reported AMSL, sampled at home. terrainHeightAt
     // is not a binding dependency, so re-sampled explicitly below as terrain
@@ -68,6 +71,62 @@ GeoMapItem {
         ? root.size * _camera.distance * _camera.unitsPerPixelAtUnitDistance / 100
         : 1
 
+    QGCPalette { id: qgcPal }
+
+    // Gimbal azimuth arrows, one per gimbal. They stay in screen space in 3D too, where the
+    // direction is exact for a top-down camera and approximate under tilt.
+    Repeater {
+        model: root.vehicle ? root.vehicle.gimbalController.gimbals : []
+
+        Item {
+            objectName: "geoMapVehicleGimbalAzimuth"
+            anchors.centerIn: parent
+            width: root.width * 2
+            height: root.height * 2
+            // Camera heading rotates map north on screen; the arrow follows
+            rotation: gimbalYaw + root._cameraHeading + 180
+            visible: !isNaN(gimbalYaw) && root._showGimbalAzimuth
+            opacity: root._dimming * (root.vehicle && object === root.vehicle.gimbalController.activeGimbal ? 1.0 : 0.4)
+
+            readonly property real gimbalYaw: object.absoluteYaw.rawValue
+
+            Canvas {
+                anchors.centerIn: parent
+                anchors.verticalCenterOffset: root.width
+                width: root.width
+                height: root.height
+
+                onPaint: {
+                    const context = getContext("2d")
+                    context.clearRect(0, 0, width, height)
+
+                    const centerX = width / 2
+                    const centerY = height / 2
+                    const halfWidth = width * 0.6
+
+                    context.save()
+                    context.globalAlpha = 0.9
+                    context.beginPath()
+                    context.moveTo(centerX, centerY + height * 0.2)
+                    context.lineTo(centerX - halfWidth, centerY + height * 0.6)
+                    context.lineTo(centerX, centerY - height * 0.5)
+                    context.lineTo(centerX + halfWidth, centerY + height * 0.6)
+                    context.lineTo(centerX, centerY + height * 0.2)
+                    context.closePath()
+
+                    const gradient = context.createLinearGradient(centerX, height, centerX, 0)
+                    gradient.addColorStop(0.3, Qt.rgba(255, 255, 255, 0))
+                    gradient.addColorStop(0.5, Qt.rgba(255, 255, 255, 0.5))
+                    gradient.addColorStop(1, qgcPal.mapIndicator)
+
+                    context.fillStyle = gradient
+                    context.fill()
+                    context.restore()
+                }
+            }
+        }
+    }
+
     Image {
         id: vehicleIcon
 
@@ -78,7 +137,20 @@ GeoMapItem {
         fillMode: Image.PreserveAspectFit
         opacity: root.contentOpacity2D * root._dimming
         // Camera heading rotates map north on screen; the icon follows
-        rotation: root._heading + (root._camera ? root._camera.heading : 0)
+        rotation: root._heading + root._cameraHeading
+    }
+
+    QGCLabel {
+        objectName: "geoMapVehicleLabel"
+        anchors.top: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        color: "white"
+        style: Text.Outline
+        styleColor: "black"
+        font.bold: true
+        font.pointSize: ScreenTools.smallFontPointSize
+        visible: root._multiVehicle
+        text: visible && root.vehicle ? qsTr("Vehicle %1").arg(root.vehicle.id) : ""
     }
 
     delegate3D: Component {

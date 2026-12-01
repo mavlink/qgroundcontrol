@@ -1,6 +1,6 @@
 # ============================================================================
 # GeoMap Module
-# Experimental custom 2D/3D map engine (preview feature)
+# Custom 2D/3D map engine
 # ============================================================================
 
 target_sources(

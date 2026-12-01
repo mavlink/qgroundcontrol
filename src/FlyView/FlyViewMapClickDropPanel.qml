@@ -14,16 +14,13 @@ import QGroundControl
 import QGroundControl.Controls
 
 /// Guided-action popup for a click on the fly view map (Go to / Orbit / ROI /
-/// Set home / Set Estimator Origin / Set Heading). Shared between the
-/// QtLocation FlyViewMap and the GeoMap engine adapter: the map indicator
-/// properties are optional, engines without those visuals still get the
-/// actions (confirmAction works without an indicator).
+/// Set home / Set Estimator Origin / Set Heading).
 DropPanel {
     id: root
 
     property var mapClickCoord
 
-    // Optional map indicators (QtLocation engine only)
+    // Optional map indicators
     property var gotoIndicator: null
     property var orbitIndicator: null
 

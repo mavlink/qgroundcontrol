@@ -175,11 +175,13 @@ protected:
     /// log checking passes. With \a strict true the warnings MUST occur (caller
     /// must call verifyExpectedLogMessage() twice after showing the 3D view —
     /// catches Qt behavior changes); with \a strict false 0..N occurrences are
-    /// tolerated (for tests where no frame is guaranteed to render the View3D).
+    /// tolerated. startUI() makes the non-strict call for every test, because the
+    /// Fly View map is a View3D. Its warnings also satisfy a strict call, which
+    /// therefore no longer proves that a later View3D emitted them.
     /// On RHI backends nothing is registered, so the warnings would fail the
     /// test — as they should. Returns whether the backend is RHI-based, or
     /// std::nullopt when it cannot be determined (caller must fail the test).
-    /// Call after startUI(), before showing any View3D.
+    /// Call after startUI().
     std::optional<bool> expectSoftwareBackendWarnings(bool strict = true);
 
     /// Scroll the QQuickFlickable identified by \a flickableObjectName so that

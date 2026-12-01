@@ -2,17 +2,16 @@
 
 #include "QmlUITestBase.h"
 
-/// UI test for the experimental GeoMap Fly View engine (preview feature).
+/// UI test for the GeoMap Fly View.
 ///
-/// Verifies that enabling the reboot-required engine setting before startup
-/// loads the GeoMap adapter as the Fly View map, that toggling the setting at
-/// runtime does NOT swap the engine, and that camera gestures (pan, orbit,
+/// Verifies that the GeoMap adapter loads at startup and camera gestures (pan, orbit,
 /// wheel zoom, pinch zoom, two-finger twist) drive the camera correctly. Also
 /// covers the 2D/3D mode toggle and compass, orbit/loiter circle editing, and
 /// restoring the camera mode, heading and tilt at startup and saving them outside PiP,
 /// restoring the map position and zoom at startup and sharing them with Plan view,
 /// including across window resizes and PiP swaps, zooming to a mission
-/// downloaded from the vehicle, and picking among overlapping waypoint markers.
+/// downloaded from the vehicle, picking among overlapping waypoint markers, and the
+/// gimbal azimuth arrow and vehicle label of the vehicle markers.
 class FlyViewGeoUITest : public QmlUITestBase
 {
     Q_OBJECT
@@ -23,7 +22,6 @@ private slots:
     void _testCameraViewRestoredAtStartup();
     void _testCameraViewSavedOutsidePip();
     void _testCloseInPipKeepsSavedCameraView();
-    void _testFlyViewEngineSwap();
     void _testCameraGestures();
     void _testModeToggleAndCompass();
     void _testDebugHillsToggle();
@@ -37,4 +35,6 @@ private slots:
     void _testZoomToMissionFromVehicle();
     void _testOverlappingMarkersPicker_data();
     void _testOverlappingMarkersPicker();
+    void _testVehicleMarkerGimbalAzimuth();
+    void _testVehicleMarkerLabelsWithSeveralVehicles();
 };
