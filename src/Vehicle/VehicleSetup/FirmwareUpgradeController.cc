@@ -30,9 +30,9 @@ struct FirmwareToUrlElement_t {
 };
 
 // See PX4 Bootloader board_types.txt - https://raw.githubusercontent.com/PX4/PX4-Bootloader/master/board_types.txt
-static QMap<int, QString> px4_board_name_map {
+static QMap<int, QString> px4_board_name_map{
     {9, "px4_fmu-v2_default"},
-    {255, "px4_fmu-v3_default"}, // Simulated board id for V3 which is a V2 board which supports larger flash space
+    {255, "px4_fmu-v3_default"},  // Simulated board id for V3 which is a V2 board which supports larger flash space
     {11, "px4_fmu-v4_default"},
     {13, "px4_fmu-v4pro_default"},
     {20, "uvify_core_default"},
@@ -99,8 +99,7 @@ static QMap<int, QString> px4_board_name_map {
     {7004, "cuav_x25-mega_default"},
     {7120, "accton-godwit_ga1_default"},
     {7122, "accton-godwit_gfh7_default"},
-	{1183, "narinfc_h7_default"}
-};
+    {1183, "narinfc_h7_default"}};
 
 uint qHash(const FirmwareUpgradeController::FirmwareIdentifier& firmwareId)
 {
@@ -389,7 +388,10 @@ void FirmwareUpgradeController::_getFirmwareFile(FirmwareIdentifier firmwareId)
 /// @brief Begins the process of downloading the selected firmware file.
 void FirmwareUpgradeController::_downloadFirmware(void)
 {
-    Q_ASSERT(!_firmwareFilename.isEmpty());
+    if (_firmwareFilename.isEmpty()) {
+        _errorCancel(tr("No firmware file selected"));
+        return;
+    }
 
     _flashCancelled = false;
 
@@ -524,7 +526,9 @@ void FirmwareUpgradeController::_eraseProgressTick(void)
 /// Appends the specified text to the status log area in the ui
 void FirmwareUpgradeController::_appendStatusLog(const QString& text, bool critical)
 {
-    Q_ASSERT(_statusLog);
+    if (!_statusLog) {
+        return;
+    }
 
     QString varText;
 
