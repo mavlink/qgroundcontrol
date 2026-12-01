@@ -359,7 +359,7 @@ public:
         emit actionCompleted();
     }
 
-    void setTilesLeftOut(quint64 count) { emit tilesLeftOut(count); }
+    void setTilesLeftOut(quint64 count, const QStringList& setNames) { emit tilesLeftOut(count, setNames); }
 
     void setProgress(int percentage)
     {
@@ -370,8 +370,9 @@ public:
 signals:
     void actionCompleted();
     void actionProgress(int percentage);
-    /// The import left out tiles whose data version the file does not record as this cache's
-    void tilesLeftOut(quint64 count);
+    /// The import left out tiles whose data version the file does not record as this cache's,
+    /// and the tile sets that held them, named even when they held no tiles yet
+    void tilesLeftOut(quint64 count, const QStringList& setNames);
 
 private:
     const QString m_path;

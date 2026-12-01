@@ -8,13 +8,16 @@
 #include <QtTest/QSignalSpy>
 
 #include "ElevationMapProvider.h"
+#include "Fixtures/CannedNetwork.h"
 #include "QGCCachedTileSet.h"
 #include "QGCMapEngine.h"
 #include "QGCMapEngineManager.h"
 #include "QGCMapTasks.h"
 #include "QGCTileCacheDatabase.h"
 #include "QmlObjectListModel.h"
+#include "ScriptedTerrainDataMonitor.h"
 #include "UnitTest.h"
+#include "UnitTestTileGenerator.h"
 
 namespace {
 
@@ -162,6 +165,12 @@ void QGCMapEngineManagerTest::_importTellsTheUserOfTerrainItLeftOut()
         QVERIFY(other.saveTile(QStringLiteral("left_out_test_terrain"), QStringLiteral("png"), data,
                                QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey),
                                QGCTileCacheDatabase::kInvalidTileSet));
+        // An elevation tile set that holds no tiles yet is named, for it adds nothing to the count
+        const QString terrain = QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey);
+        QVERIFY(other
+                    .createTileSet(QStringLiteral("Empty Elevation"), terrain, 10.021, 10.02, 10.02, 10.021, 13, 13,
+                                   terrain, 1)
+                    .has_value());
     }
 
     getQGCMapEngine()->ensureInitialized();
@@ -169,7 +178,8 @@ void QGCMapEngineManagerTest::_importTellsTheUserOfTerrainItLeftOut()
     // A finished import loads the tile sets
     const auto cleanup = qScopeGuard([&manager]() { deleteLoadedTileSets(manager); });
 
-    expectAppMessage(QRegularExpression(QStringLiteral("Terrain Not Imported.*left out of the import: 1\\.")));
+    expectAppMessage(QRegularExpression(QStringLiteral(
+        "Terrain Not Imported.*left out of the import: 1\\. Elevation tile sets left out: Empty Elevation\\.")));
     QVERIFY(manager.importSets(importPath));
     QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone,
                               TestTimeout::mediumMs());
@@ -256,6 +266,51 @@ void QGCMapEngineManagerTest::_tileSetsDeletedForTheirDataVersionLeaveTheList()
     QVERIFY(!listedTileSet(manager, deletedID));
     QCOMPARE(listedTileSet(manager, keptID), kept);
     QCOMPARE(changedSpy.count(), 1);
+}
+
+void QGCMapEngineManagerTest::_deletingATileSetStopsItsDownload()
+{
+    getQGCMapEngine()->ensureInitialized();
+    QGCCachedTileSet* created = createTerrainTileSet(36.02);
+    QVERIFY(created);
+    const quint64 setID = created->id();
+    // If the manager does not come to delete it
+    bool deletedByManager = false;
+    const auto cleanup = qScopeGuard([&created, &deletedByManager]() {
+        if (deletedByManager) {
+            delete created;
+        } else {
+            deleteTerrainTileSets({created});
+        }
+    });
+
+    QGCMapEngineManager manager;
+    const auto deleteLoaded = qScopeGuard([&manager]() { deleteLoadedTileSets(manager); });
+    manager.loadTileSets();
+    waitForTileCache();
+    QGCCachedTileSet* const listed = listedTileSet(manager, setID);
+    QVERIFY(listed);
+
+    ScriptedTerrainDataMonitor monitor;
+    monitor.succeedCheck();
+    CannedNetworkAccessManager server;
+    server.holdReplies = true;
+    server.body = UnitTestTileGenerator::syntheticTerrariumTileData(1, 1, QGCTerrainElevationProvider::kMaxZoom);
+    listed->setDataMonitor(&monitor);
+    listed->setNetworkManager(&server);
+    listed->createDownloadTask();
+    QTRY_VERIFY_WITH_TIMEOUT(!server.replies.isEmpty(), TestTimeout::mediumMs());
+
+    manager.deleteTileSet(listed);
+
+    // A tile that arrives now would be saved into the set's row after the cache has deleted it,
+    // which the cache warns of (a failed foreign key), and a warning fails this test
+    for (CannedNetworkReply* const reply : std::as_const(server.replies)) {
+        reply->finishNormally();
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(!listedTileSet(manager, setID), TestTimeout::mediumMs());
+    deletedByManager = true;
+    waitForTileCache();
 }
 
 UT_REGISTER_TEST(QGCMapEngineManagerTest, TestLabel::Unit)

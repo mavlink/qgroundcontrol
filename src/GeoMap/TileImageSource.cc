@@ -158,9 +158,14 @@ void TileImageSource::_fetchFromNetwork(int requestId, const TileMath::TileKey& 
             return;
         }
         // Store back so the shared cache serves this tile from now on
-        qCDebug(GeoMapTileImageSourceVerboseLog) << "tile" << key << "fetched from network, caching";
-        QGeoFileTileCacheQGC::cacheTile(_mapType, key.x, key.y, key.zoom, data,
-                                        UrlFactory::getImageFormat(_mapType, data));
+        const QString format = UrlFactory::getImageFormat(_mapType, data);
+        if (format.isEmpty()) {
+            // Decodable, but of no format the cache would be read back with
+            qCDebug(GeoMapTileImageSourceLog) << "tile" << key << "of an unknown image format, not cached";
+        } else {
+            qCDebug(GeoMapTileImageSourceVerboseLog) << "tile" << key << "fetched from network, caching";
+            QGeoFileTileCacheQGC::cacheTile(_mapType, key.x, key.y, key.zoom, data, format);
+        }
         _finishSucceeded(requestId, image);
     });
 }

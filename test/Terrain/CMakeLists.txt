@@ -11,6 +11,8 @@ target_sources(
         TerrainDataMonitorTest.h
         TerrainElevationTest.cc
         TerrainElevationTest.h
+        TerrainTileLoaderTest.cc
+        TerrainTileLoaderTest.h
         TerrainTileTest.cc
         TerrainTileTest.h
 )
@@ -26,4 +28,5 @@ qt_add_resources(
 
 add_qgc_test(TerrainDataMonitorTest LABELS Unit Terrain)
 add_qgc_test(TerrainElevationTest LABELS Integration Terrain)
+add_qgc_test(TerrainTileLoaderTest LABELS Integration Terrain)
 add_qgc_test(TerrainTileTest LABELS Unit Terrain)

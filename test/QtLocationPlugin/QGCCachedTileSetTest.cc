@@ -1,11 +1,16 @@
 #include "QGCCachedTileSetTest.h"
 
+#include <memory>
+
 #include <QtCore/QBuffer>
+#include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QScopeGuard>
 #include <QtGui/QImage>
 #include <QtTest/QSignalSpy>
 
 #include "ElevationMapProvider.h"
+#include "Fixtures/CannedNetwork.h"
 #include "PropertyTestHelper.h"
 #include "QGCCachedTileSet.h"
 #include "QGCMapEngine.h"
@@ -397,6 +402,85 @@ void QGCCachedTileSetTest::_testUnusableTileIsCountedAsAnError()
 
     QCOMPARE(tileSet.errorCount(), static_cast<quint32>(1));
     QCOMPARE(tileSet.savedTileCount(), static_cast<quint32>(0));
+}
+
+void QGCCachedTileSetTest::_testCancelBeforeTheTileListArrivesEndsTheDownload()
+{
+    getQGCMapEngine()->ensureInitialized();
+    // An imagery set, with no data version to wait for. In no tile cache: its list of tiles to
+    // download comes back empty.
+    QGCCachedTileSet tileSet(QStringLiteral("Cancelled"));
+    tileSet.setType(QStringLiteral("Bing Road"));
+
+    tileSet.createDownloadTask();
+    QVERIFY(tileSet.downloading());
+
+    // The tile cache has yet to answer with the list, and no reply is outstanding to end the
+    // download: left as downloading, the set would never offer to resume
+    tileSet.cancelDownloadTask();
+    QTRY_VERIFY_WITH_TIMEOUT(!tileSet.downloading(), TestTimeout::mediumMs());
+}
+
+void QGCCachedTileSetTest::_testStopDownloadAbortsOutstandingReplies()
+{
+    getQGCMapEngine()->ensureInitialized();
+
+    // An imagery set (no data version to wait for) whose download list holds one tile
+    const QString type = QStringLiteral("Bing Road");
+    QGCCachedTileSet* const tileSet = new QGCCachedTileSet(QStringLiteral("Stopped"));
+    tileSet->setMapTypeStr(type);
+    tileSet->setType(type);
+    tileSet->setTopleftLat(10.021);
+    tileSet->setTopleftLon(10.02);
+    tileSet->setBottomRightLat(10.02);
+    tileSet->setBottomRightLon(10.021);
+    tileSet->setMinZoom(13);
+    tileSet->setMaxZoom(13);
+    tileSet->setTotalTileCount(1);
+
+    bool saved = false;
+    QGCCreateTileSetTask* const createTask = new QGCCreateTileSetTask(tileSet);
+    (void) connect(createTask, &QGCCreateTileSetTask::tileSetSaved, this, [&saved]() { saved = true; });
+    QVERIFY(getQGCMapEngine()->addTask(createTask));
+    QVERIFY(waitForCondition([&saved]() { return saved; }, TestTimeout::mediumMs(), QStringLiteral("tile set saved")));
+    // Saved: the tile set is no longer the task's to delete
+    const std::unique_ptr<QGCCachedTileSet> guard(tileSet);
+
+    // Left in the tile cache, the set would keep the next run in this process from creating it
+    const auto deleteFromCache = qScopeGuard([tileSet]() {
+        bool deleted = false;
+        QObject receiver;
+        QGCDeleteTileSetTask* const deleteTask = new QGCDeleteTileSetTask(tileSet->id());
+        (void) connect(deleteTask, &QGCDeleteTileSetTask::tileSetDeleted, &receiver, [&deleted]() { deleted = true; });
+        if (getQGCMapEngine()->addTask(deleteTask)) {
+            (void) QTest::qWaitFor([&deleted]() { return deleted; }, TestTimeout::mediumMs());
+        }
+    });
+
+    CannedNetworkAccessManager server;
+    server.holdReplies = true;
+    // The first bytes of a PNG: a body the set would save
+    server.body = QByteArray(
+        "\x89\x50\x4E\x47\x0D\x0A\x1A\x0A"
+        "tile",
+        12);
+    tileSet->setNetworkManager(&server);
+    tileSet->createDownloadTask();
+    QTRY_VERIFY_WITH_TIMEOUT(server.requestCount >= 1, TestTimeout::mediumMs());
+    QVERIFY(tileSet->downloading());
+
+    // As before the row of a set about to be deleted is dropped
+    const QPointer<CannedNetworkReply> reply(server.replies.at(0));
+    tileSet->stopDownload();
+    QVERIFY(!tileSet->downloading());
+
+    // The reply answers all the same, as one that was already on its way would: its tile is not
+    // saved, which the cache would do after the row is gone, and nothing counts as an error
+    QVERIFY(!reply.isNull());
+    reply->finishNormally();
+    QCOMPARE(tileSet->savedTileCount(), static_cast<quint32>(0));
+    QCOMPARE(tileSet->errorCount(), static_cast<quint32>(0));
+    QTRY_VERIFY_WITH_TIMEOUT(reply.isNull(), TestTimeout::shortMs());
 }
 
 UT_REGISTER_TEST(QGCCachedTileSetTest, TestLabel::Unit)

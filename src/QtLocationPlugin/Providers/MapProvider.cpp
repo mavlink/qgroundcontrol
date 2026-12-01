@@ -57,10 +57,6 @@ QUrl MapProvider::getTileURL(int x, int y, int zoom) const
 
 QString MapProvider::getImageFormat(QByteArrayView image) const
 {
-    if (image.size() < 3) {
-        return QString();
-    }
-
     static constexpr QByteArrayView pngSignature("\x89\x50\x4E\x47\x0D\x0A\x1A\x0A");
     if (image.startsWith(pngSignature)) {
         return QStringLiteral("png");
@@ -76,7 +72,16 @@ QString MapProvider::getImageFormat(QByteArrayView image) const
         return QStringLiteral("gif");
     }
 
-    return _imageFormat;
+    static constexpr QByteArrayView riffSignature("RIFF");
+    static constexpr QByteArrayView webpSignature("WEBP");
+    if ((image.size() >= 12) && image.startsWith(riffSignature) && (image.sliced(8, 4) == webpSignature)) {
+        return QStringLiteral("webp");
+    }
+
+    // Not an image this knows, such as an error page a server sent with HTTP 200: empty, so that
+    // the body is not saved as a tile. The provider's declared format must not stand in: it would
+    // put a name to any body at all.
+    return QString();
 }
 
 QString MapProvider::_tileXYToQuadKey(int tileX, int tileY, int levelOfDetail) const

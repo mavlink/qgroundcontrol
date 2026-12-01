@@ -263,6 +263,9 @@ void QGCMapEngineManager::deleteTileSet(QGCCachedTileSet *tileSet)
         for (qsizetype i = 0; i < _tileSets->count(); i++ ) {
             QGCCachedTileSet* const set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i));
             if (set) {
+                // The reset deletes every set's row: a download left running would save tiles
+                // into a row that is gone
+                set->stopDownload();
                 set->setDeleting(true);
             }
         }
@@ -274,6 +277,9 @@ void QGCMapEngineManager::deleteTileSet(QGCCachedTileSet *tileSet)
             task->deleteLater();
         }
     } else {
+        // Stopped before the deletion is queued: a reply that answered in between would save its
+        // tile into the set's row after that is gone
+        tileSet->stopDownload();
         tileSet->setDeleting(true);
 
         QGCDeleteTileSetTask *task = new QGCDeleteTileSetTask(tileSet->id());
@@ -494,16 +500,21 @@ QGCImportTileTask* QGCMapEngineManager::_newImportTask(const QString& path)
     return task;
 }
 
-void QGCMapEngineManager::_importLeftOutTiles(quint64 count)
+void QGCMapEngineManager::_importLeftOutTiles(quint64 count, const QStringList& setNames)
 {
     // The count is of every provider with a data version (MapProvider::hasDataVersion). The wording
     // holds while QGC Terrain is the only one.
-    qgcApp()->showAppMessage(
-        tr("Terrain elevation tiles left out of the import: %1. QGroundControl could not confirm that they "
-           "are of the current terrain data version, so they could hold errors that have since been "
-           "corrected. Download the terrain of those areas again.")
-            .arg(count),
-        tr("Terrain Not Imported"));
+    QStringList parts;
+    if (count > 0) {
+        parts.append(tr("Terrain elevation tiles left out of the import: %1.").arg(count));
+    }
+    if (!setNames.isEmpty()) {
+        parts.append(tr("Elevation tile sets left out: %1.").arg(setNames.join(QStringLiteral(", "))));
+    }
+    parts.append(
+        tr("QGroundControl could not confirm that their terrain is of the current data version, so it "
+           "could hold errors that have since been corrected. Download the terrain of those areas again."));
+    qgcApp()->showAppMessage(parts.join(QStringLiteral(" ")), tr("Terrain Not Imported"));
 }
 
 void QGCMapEngineManager::_actionCompleted()

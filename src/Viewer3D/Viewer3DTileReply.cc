@@ -111,7 +111,10 @@ void Viewer3DTileReply::_onRequestFinished()
     const SharedMapProvider mapProvider = UrlFactory::getMapProviderFromQtMapId(_tile.mapId);
     if (mapProvider && !_tile.data.isEmpty()) {
         const QString format = mapProvider->getImageFormat(_tile.data);
-        QGeoFileTileCacheQGC::cacheTile(mapProvider->getMapName(), _tile.x, _tile.y, _tile.zoomLevel, _tile.data, format);
+        if (!format.isEmpty()) {
+            QGeoFileTileCacheQGC::cacheTile(mapProvider->getMapName(), _tile.x, _tile.y, _tile.zoomLevel, _tile.data,
+                                            format);
+        }
     }
 
     emit tileDone(_tile);

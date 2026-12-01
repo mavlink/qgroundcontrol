@@ -2,6 +2,8 @@
 
 #include "MapProvider.h"
 
+class QImage;
+
 class ElevationProvider : public MapProvider
 {
 protected:
@@ -37,6 +39,13 @@ public:
     /// decode to a tile, such as the sign-in page of a captive portal or a truncated transfer, is
     /// refused: nothing could use it.
     QByteArray serialize(const QByteArray& image) const final;
+
+    /// @a body decoded as an image: null unless it is a PNG of kTileSizePixels square, which is
+    /// all the provider serves. The one check of whether a body is a tile.
+    static QImage decodeTileImage(const QByteArray& body);
+
+    /// The height in meters encoded in one pixel of the tiles (terrarium encoding)
+    static constexpr double terrariumHeight(int r, int g, int b) { return (r * 256.0) + g + (b / 256.0) - 32768.0; }
 
     bool hasDataVersion() const final { return true; }
 

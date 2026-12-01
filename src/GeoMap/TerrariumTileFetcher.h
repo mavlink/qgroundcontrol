@@ -20,14 +20,13 @@
 class HeightField;
 class QImage;
 class QNetworkAccessManager;
-class QNetworkReply;
 class TerrainDataMonitor;
+class TerrainTileLoader;
 
 /// Fetcher over the QGC terrain tiles (QGCTerrainElevationProvider, terrarium
-/// encoding): real elevations at every patch zoom from one slippy PNG tile per patch, cache-first
-/// through QGC's shared tile database with a direct network fallback on miss
-/// (fetched tiles are stored back). Nothing is fetched from the network before the data version
-/// of the tiles is checked (TerrainDataMonitor): a miss waits for the check, and fails if it does.
+/// encoding): real elevations at every patch zoom from one slippy PNG tile per patch, loaded
+/// through TerrainTileLoader (the shared tile cache first, with a network fallback on miss once
+/// the data version of the tiles is checked).
 ///
 /// requestTile delivers whole decoded tiles into an attached HeightField, which
 /// notifies consumers via regionChanged. A failed fetch inserts nothing: the
@@ -66,8 +65,8 @@ public:
 
     /// Ensures the attached field holds this tile (clamped to its ancestor
     /// above kMaxTileZoom), plus the kAnchorZoom ancestors of it and its neighbors. Returns false when no
-    /// field is attached, the key is invalid, or the fetch could not start; true
-    /// when the tile is already held, already in flight, or a fetch was started.
+    /// field is attached or the key is invalid; true when the tile is already held, already in
+    /// flight, or a fetch was started. A fetch that fails inserts nothing.
     bool requestTile(const TileMath::TileKey& key) override;
 
     int pendingCount() const { return _pending.count(); }
@@ -96,8 +95,6 @@ private:
     int _releaseHeld(const TileMath::TileKey& anchor);
     void _failAsync(int requestId);
     bool _fetchInFlight(const TileMath::TileKey& fetchKey) const;
-    bool _startFetch(const TileMath::TileKey& fetchKey);
-    void _fetchFromNetwork(const TileMath::TileKey& fetchKey);
     void _deliverAll(const TileMath::TileKey& fetchKey, const QImage& image);
     void _failAll(const TileMath::TileKey& fetchKey, const QString& reason);
     void _deliver(int requestId, const QImage& image);
@@ -106,15 +103,11 @@ private:
 
     static constexpr int kFailureWarnIntervalMs = 10000;  ///< throttle for fetch-failure warnings
 
-    QNetworkAccessManager* _networkManager = nullptr;
-    TerrainDataMonitor* _dataMonitor = nullptr;
-    const int _mapId;
+    TerrainTileLoader* _loader = nullptr;
     QHash<int, PendingRequest> _pending;
-    QHash<TileMath::TileKey, QList<int>> _waiters;            ///< request ids sharing the in-flight fetch of a tile
-    QSet<TileMath::TileKey> _fieldRequests;                   ///< tiles awaiting delivery into the field
-    QHash<TileMath::TileKey, HeldTile> _held;                 ///< delivered finer tiles waiting on their anchors
-    QHash<TileMath::TileKey, QNetworkReply*> _activeReplies;  ///< in-flight network fetches by tile
-    QSet<TileMath::TileKey> _awaitingVersionCheck;            ///< misses held until the data version is checked
+    QHash<TileMath::TileKey, QList<int>> _waiters;  ///< request ids sharing the in-flight fetch of a tile
+    QSet<TileMath::TileKey> _fieldRequests;         ///< tiles awaiting delivery into the field
+    QHash<TileMath::TileKey, HeldTile> _held;       ///< delivered finer tiles waiting on their anchors
     TileMath::TileKey _lastFetchKey;
-    QElapsedTimer _failureWarnTimer;                          ///< restarted on each emitted failure warning
+    QElapsedTimer _failureWarnTimer;                ///< restarted on each emitted failure warning
 };
