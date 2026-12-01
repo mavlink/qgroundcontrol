@@ -6,13 +6,9 @@ accept = ["200", "204"]
 exclude = [
     # Example addresses have no public server.
     '^https?://(localhost|127\.0\.0\.1|192\.168\.[0-9.]+|10\.[0-9.]+)([:/]|$)',
-    # Expires: 2026-12-01. The Pages workflow first deploys this site from master after the pull
-    # request adding it merges; remove the exception once the site is live.
-    '^https://mavlink\.github\.io/qgroundcontrol/',
-    # Expires: 2026-12-01. Existing unavailable/bot-blocked URLs; replace or recheck individually.
-    # Partner Center currently fails certificate verification.
+    # Expires: 2027-03-01. Existing URLs that were unavailable or bot-blocked in CI; replace or recheck
+    # individually. All of them answered a developer machine on 2026-12-01.
     '^https://partner\.microsoft\.com/$',
-    '^http://ardupilot\.org/copter/docs/ac2_simple_geofence\.html$',
     '^http://ardupilot\.org/copter/docs/common\-gps\-how\-it\-works\.html\#rtk\-corrections$',
     '^http://ardupilot\.org/copter/docs/common\-rc\-transmitter\-flight\-mode\-configuration\.html\#common\-rc\-transmitter\-flight\-mode\-configuration$',
     '^http://ardupilot\.org/copter/docs/failsafe\-battery\.html$',
@@ -36,20 +32,13 @@ exclude = [
     '^http://ardupilot\.org/copter/docs/parameters\.html\#rtl\-alt\-final\-rtl\-final\-altitude$',
     '^http://ardupilot\.org/copter/docs/parameters\.html\#rtl\-alt\-rtl\-altitude$',
     '^http://ardupilot\.org/copter/docs/parameters\.html\#rtl\-loit\-time\-rtl\-loiter\-time$',
-    '^http://ardupilot\.org/copter/docs/prearm_safety_check\.html$',
     '^http://ardupilot\.org/copter/docs/rtl\-mode\.html$',
     '^http://discuss\.px4\.io/c/qgroundcontrol$',
     '^http://discuss\.px4\.io/c/qgroundcontrol/qgroundcontrol\-developers$',
     '^http://discuss\.px4\.io/c/qgroundcontrol/qgroundcontrol\-usage$',
     '^http://docs\.px4\.io/main/en/advanced_config/parameters\.html\#parameter\-not\-in\-firmware$',
-    '^http://docs\.px4\.io/main/en/config/autotune\.html$',
-    '^http://docs\.px4\.io/main/en/config/autotune\.html\#see\-also$',
-    '^http://docs\.px4\.io/main/en/config/autotune\.html\#troubleshooting$',
-    '^http://docs\.px4\.io/main/en/config/motors\.html$',
     '^http://docs\.px4\.io/main/en/getting_started/flight_modes\.html$',
     '^http://docs\.px4\.io/main/en/peripherals/camera\.html$',
-    '^http://gaming\.logitech\.com/en\-ch/product/extreme\-3d\-pro\-joystick$',
-    '^http://www\.cplusplus\.com/reference/iostream/istream/$',
     '^http://www\.gnu\.org/licenses/gpl\-3\.0\.en\.html$',
     '^https://ardupilot\.org/copter/docs/channel\-7\-and\-8\-options\.html\#channel\-7\-and\-8\-options$',
     '^https://ardupilot\.org/copter/docs/connect\-escs\-and\-motors\.html\#motor\-order\-diagrams$',
@@ -60,10 +49,6 @@ exclude = [
     '^https://d176tv9ibo4jno\.cloudfront\.net/builds/master/QGroundControl\.apk$',
     '^https://d176tv9ibo4jno\.cloudfront\.net/builds/master/QGroundControl\.dmg$',
     '^https://discuss\.px4\.io/c/qgroundcontrol$',
-    '^https://docs\.px4\.io/en/advanced_features/rtk\-gps\.html$',
-    '^https://docs\.px4\.io/en/config/safety\.html$',
-    '^https://docs\.px4\.io/en/flight_modes/follow_me\.html$',
-    '^https://docs\.px4\.io/en/main/advanced_config/parameter_reference\.html\#COM_RC_IN_MODE$',
     '^https://docs\.px4\.io/main/en/config/flight_mode\.html\#what\-flight\-modes\-and\-switches\-should\-i\-set$',
     '^https://docs\.px4\.io/main/en/contribute/docs$',
     '^https://docs\.px4\.io/main/en/contribute/docs\.html$',
@@ -71,7 +56,6 @@ exclude = [
     '^https://docs\.px4\.io/main/en/flight_modes/$',
     '^https://docs\.px4\.io/main/en/simulation/$',
     '^https://gstreamer\.freedesktop\.org/documentation/gstreamer/running\.html$',
-    '^https://jstest\-gtk\.gitlab\.io/$',
     '^https://logs\.px4\.io$',
     '^https://review\.px4\.io$',
 ]

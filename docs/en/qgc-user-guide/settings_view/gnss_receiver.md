@@ -55,7 +55,7 @@ A configured base can survey its own position, or start from a known position fo
 The _Survey-In_ process is a startup procedure required by RTK GPS systems to get an accurate estimate of the base station position.
 The process takes measurements over time, leading to increasing position accuracy.
 Both of the setting conditions must be met for the Survey-In process to complete.
-For more information see [RTK GPS](https://docs.px4.io/en/advanced_features/rtk-gps.html) (PX4 docs) and [GPS- How it works](http://ardupilot.org/copter/docs/common-gps-how-it-works.html#rtk-corrections) (ArduPilot docs).
+For more information see [RTK GPS](https://docs.px4.io/main/en/gps_compass/rtk_gps.html) (PX4 docs) and [GPS- How it works](http://ardupilot.org/copter/docs/common-gps-how-it-works.html#rtk-corrections) (ArduPilot docs).
 :::
 
 ::: tip
@@ -83,7 +83,7 @@ In that case the RTK base station stays the receiver; select the NMEA device aga
 ## GCS Position {#gcs_position}
 
 _QGroundControl_ will automatically use an internal GPS to display its own location on the map with a purple `Q` icon (if the GPS provides a heading, this will be also indicated by the icon).
-It may also use the GPS as a location source for _Follow Me Mode_ - currently supported on [PX4 Multicopters only](https://docs.px4.io/en/flight_modes/follow_me.html).
+It may also use the GPS as a location source for _Follow Me Mode_.
 
 A connected GNSS receiver can provide the ground station position instead; use the [Passive](#passive) role for a receiver that only does that.
 The settings are:
