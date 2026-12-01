@@ -6,10 +6,16 @@
 
 QByteArray QGCTerrainElevationProvider::serialize(const QByteArray& image) const
 {
+    return decodeTileImage(image).isNull() ? QByteArray() : image;
+}
+
+QImage QGCTerrainElevationProvider::decodeTileImage(const QByteArray& body)
+{
     QImage tile;
-    const bool usable =
-        tile.loadFromData(image, "PNG") && (tile.width() == kTileSizePixels) && (tile.height() == kTileSizePixels);
-    return usable ? image : QByteArray();
+    if (!tile.loadFromData(body, "PNG") || (tile.width() != kTileSizePixels) || (tile.height() != kTileSizePixels)) {
+        return QImage();
+    }
+    return tile;
 }
 
 QString QGCTerrainElevationProvider::_getURL(int x, int y, int zoom) const

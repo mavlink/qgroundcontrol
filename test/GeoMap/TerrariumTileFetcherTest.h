@@ -27,6 +27,9 @@ private slots:
     void _duplicateRequestsShareOneFetch();
     void _cancelOneWaiterKeepsSharedFetchAlive();
     void _cancelDestroysAbortedReply();
+    void _cancelledFetchDoesNotReachTheNetwork_data();
+    void _cancelledFetchDoesNotReachTheNetwork();
+    void _downloadsDoNotWaitTheirTurn();
     void _staleCancelledReplyDoesNotFailNewRequest();
     void _tileRequestPopulatesField();
     void _deepZoomTileRequestFetchesAncestor();

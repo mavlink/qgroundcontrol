@@ -37,6 +37,8 @@ public:
 
     QUrl getTileURL(int x, int y, int zoom) const;
 
+    /// The image format of @a image from its first bytes, or empty if it is no image this knows:
+    /// such a body, for instance an error page sent with HTTP 200, must not be saved as a tile
     QString getImageFormat(QByteArrayView image) const;
 
     // TODO: Download Random Tile And Use That Size Instead?

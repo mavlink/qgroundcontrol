@@ -9,6 +9,7 @@
 #include <QtCore/QtNumeric>
 
 class QGeoCoordinate;
+class QImage;
 
 /// A decoded QGC terrain tile (QGCTerrainElevationProvider) of the highest zoom: 256 x 256
 /// heights in meters, each the height at the center of its pixel.
@@ -30,6 +31,9 @@ public:
 
     /// @return nothing if @a png is not a terrarium tile of kSizePixels square
     static std::optional<TerrainTile> fromPng(const QByteArray& png);
+
+    /// @return nothing if @a image is not kSizePixels square
+    static std::optional<TerrainTile> fromImage(const QImage& image);
 
     /// @param px column from the west edge, @param py row from the north edge
     double heightAt(int px, int py) const { return _heights[(py * kSizePixels) + px]; }

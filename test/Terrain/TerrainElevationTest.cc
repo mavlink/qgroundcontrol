@@ -292,10 +292,14 @@ void TerrainElevationTest::_testUndecodableCachedTileIsFetchedAgain()
     QCOMPARE(answer->heights, QList<double>{0.0});
     QCOMPARE(scripted.server.requests, QList<QUrl>{tileUrl(tile)});
 
-    // The cache keeps the body it had, so only this session is spared reading it again
-    const std::optional<TerrainHeights> again = scripted.terrain.heightsIfLoaded({coordinate});
-    QVERIFY(again.has_value());
+    // The fetched tile replaced the bad entry (the tile cache saves an upsert): a service that
+    // has not decoded it reads it from the cache, with no network
+    ScriptedTerrain later;
+    std::optional<TerrainHeights> again;
+    QTRY_VERIFY_WITH_TIMEOUT((again = later.terrain.heightsIfLoaded({coordinate})).has_value(),
+                             TestTimeout::mediumMs());
     QVERIFY(again->ok());
+    QVERIFY(later.server.requests.isEmpty());
     QCOMPARE(scripted.server.requests.count(), 1);
 }
 
@@ -616,6 +620,81 @@ void TerrainElevationTest::_testDataVersionChangeDropsDecodedTiles()
     // The cache deleted the tiles these heights were decoded from: an error in them was corrected
     emit scripted.monitor.dataVersionChanged(QStringLiteral("1.0.1"));
     QVERIFY(!scripted.terrain.heightsIfLoaded({flatCoordinate()}).has_value());
+}
+
+void TerrainElevationTest::_testDecodedTilesAreBounded()
+{
+    // Two tiles no other test reads, in different tiles, each needing only its own
+    const QGeoCoordinate first(6.2, 30.1);
+    const QGeoCoordinate second(6.2, 31.1);
+    const std::optional<TerrainSample> firstSample = TerrainSample::at(first);
+    const std::optional<TerrainSample> secondSample = TerrainSample::at(second);
+    QVERIFY(firstSample.has_value() && secondSample.has_value());
+    QVERIFY(firstSample->neighborTiles().isEmpty());
+    QVERIFY(secondSample->neighborTiles().isEmpty());
+    QVERIFY(!(firstSample->tile() == secondSample->tile()));
+
+    TerrainElevation terrain;
+    terrain.setMaxTilesKept(1);
+
+    QTRY_VERIFY_WITH_TIMEOUT(terrain.heightsIfLoaded({first}).has_value(), TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(terrain.heightsIfLoaded({second}).has_value(), TestTimeout::mediumMs());
+
+    // Loading the second tile dropped the first, the least recently used
+    QVERIFY(!terrain.heightsIfLoaded({first}).has_value());
+
+    // A request that needs more tiles at once than are kept holds all of them until it is answered
+    std::optional<TerrainHeights> answer;
+    const TerrainRequest request =
+        terrain.requestHeights({first, second}, this, [&answer](const TerrainHeights& result) { answer = result; });
+    QTRY_VERIFY_WITH_TIMEOUT(answer.has_value(), TestTimeout::mediumMs());
+    QVERIFY(answer->ok());
+    QCOMPARE(answer->heights.count(), 2);
+
+    // Answered, the request holds them no longer: one of the two was dropped
+    QVERIFY(!terrain.heightsIfLoaded({first}).has_value() || !terrain.heightsIfLoaded({second}).has_value());
+}
+
+void TerrainElevationTest::_testPendingRequestDoesNotCostAPollItsTile()
+{
+    // Four sea tiles no other test reads, each needing only its own
+    QList<QGeoCoordinate> coordinates;
+    for (int i = 0; i < 4; i++) {
+        const QGeoCoordinate coordinate(7.3, 40.1 + i);
+        const std::optional<TerrainSample> sample = TerrainSample::at(coordinate);
+        QVERIFY(sample.has_value());
+        QVERIFY(sample->neighborTiles().isEmpty());
+        coordinates.append(coordinate);
+    }
+    const QGeoCoordinate polled = coordinates.takeLast();
+
+    ScriptedTerrain scripted;
+    scripted.monitor.succeedCheck();
+    scripted.server.holdReplies = true;
+    scripted.server.body = syntheticTile(TerrainSample::at(polled)->tile());  // sea level, as all four are
+    scripted.terrain.setMaxTilesKept(1);
+
+    // A request that holds more tiles than are kept while it waits for the download of another:
+    // as a long plan does
+    UnitTestTileGenerator::setForcedMissCount(1);
+    const auto forcedMisses = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+    std::optional<TerrainHeights> answer;
+    const TerrainRequest request = scripted.terrain.requestHeights(
+        coordinates, this, [&answer](const TerrainHeights& result) { answer = result; });
+    QTRY_COMPARE_WITH_TIMEOUT(scripted.server.replies.count(), 1, TestTimeout::mediumMs());
+
+    // A vehicle's terrain handler polls. Its tile is the only one the request does not hold: were
+    // it dropped as it loads to make up for those held, every poll would load it again
+    std::optional<TerrainHeights> heights;
+    QTRY_VERIFY_WITH_TIMEOUT((heights = scripted.terrain.heightsIfLoaded({polled})).has_value(),
+                             TestTimeout::mediumMs());
+    QVERIFY(heights->ok());
+    QVERIFY(!answer.has_value());
+
+    scripted.server.replies.first()->finishNormally();
+    QTRY_VERIFY_WITH_TIMEOUT(answer.has_value(), TestTimeout::mediumMs());
+    QVERIFY(answer->ok());
+    QCOMPARE(answer->heights, QList<double>(coordinates.count(), 0.0));
 }
 
 UT_REGISTER_TEST(TerrainElevationTest, TestLabel::Integration, TestLabel::Terrain)

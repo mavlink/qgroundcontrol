@@ -81,11 +81,19 @@ void MapProviderTest::_testGetImageFormatGif()
     QCOMPARE(p.getImageFormat(gif), QStringLiteral("gif"));
 }
 
-void MapProviderTest::_testGetImageFormatFallback()
+void MapProviderTest::_testGetImageFormatWebp()
 {
-    TestableMapProvider p(QStringLiteral("Test"), QStringLiteral("webp"));
-    const QByteArray unknown("RIFF____WEBP", 12);
-    QCOMPARE(p.getImageFormat(unknown), QStringLiteral("webp"));
+    TestableMapProvider p;
+    const QByteArray webp("RIFF____WEBP", 12);
+    QCOMPARE(p.getImageFormat(webp), QStringLiteral("webp"));
+}
+
+void MapProviderTest::_testGetImageFormatUnknownBodyIsNotNamed()
+{
+    // The declared format must not stand in: the body would be saved as a tile
+    TestableMapProvider p(QStringLiteral("Test"), QStringLiteral("png"));
+    QVERIFY(p.getImageFormat(QByteArray("<html>Sign in to continue</html>")).isEmpty());
+    QVERIFY(p.getImageFormat(QByteArray("RIFF____WAVE", 12)).isEmpty());
 }
 
 void MapProviderTest::_testGetImageFormatTooSmall()

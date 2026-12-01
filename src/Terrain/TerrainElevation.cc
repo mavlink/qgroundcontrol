@@ -1,29 +1,26 @@
 #include "TerrainElevation.h"
 
-#include <memory>
+#include <algorithm>
 #include <utility>
 
 #include <QtCore/QApplicationStatic>
 #include <QtCore/QDateTime>
 #include <QtCore/QtMath>
-#include <QtNetwork/QNetworkAccessManager>
-#include <QtNetwork/QNetworkReply>
 
-#include "ElevationMapProvider.h"
-#include "QGCCacheTile.h"
 #include "QGCGeo.h"
 #include "QGCLoggingCategory.h"
-#include "QGCMapEngine.h"
-#include "QGCMapTasks.h"
-#include "QGCMapUrlEngine.h"
-#include "QGCNetworkHelper.h"
-#include "QGeoFileTileCacheQGC.h"
-#include "QGeoTileFetcherQGC.h"
 #include "TerrainDataMonitor.h"
+#include "TerrainTileLoader.h"
 
 QGC_LOGGING_CATEGORY(TerrainElevationLog, "Terrain.TerrainElevation")
 
 Q_APPLICATION_STATIC(TerrainElevation, _terrainElevation);
+
+/// The loader's key of a tile of the zoom heights are read from
+static TerrainTileLoader::TileKey terrainLoaderKey(const TerrainTile::Key& key)
+{
+    return TerrainTileLoader::TileKey{.x = key.x, .y = key.y, .zoom = TerrainTile::kZoom};
+}
 
 TerrainElevation* TerrainElevation::instance()
 {
@@ -33,28 +30,36 @@ TerrainElevation* TerrainElevation::instance()
 TerrainElevation::TerrainElevation(QObject* parent, QNetworkAccessManager* networkManager,
                                    TerrainDataMonitor* dataMonitor)
     : QObject(parent)
-    , _networkManager(networkManager)
     , _dataMonitor(dataMonitor ? dataMonitor : TerrainDataMonitor::instance())
-    , _providerType(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey))
-    , _mapId(UrlFactory::getQtMapIdFromProviderType(_providerType))
+    , _loader(new TerrainTileLoader(this, networkManager, _dataMonitor))
 {
-    if (!_networkManager) {
-        _networkManager = new QNetworkAccessManager(this);
-        QGCNetworkHelper::configureProxy(_networkManager);
-    }
+    // Heights decoded from tiles the cache has just deleted would outlive the correction. What
+    // failed to load before it is forgotten too: the next request tries every tile afresh.
+    (void) connect(_dataMonitor, &TerrainDataMonitor::dataVersionChanged, this, [this]() {
+        _tiles.clear();
+        _failed.clear();
+    });
 
-    // Heights decoded from tiles the cache has just deleted would outlive the correction
-    (void) connect(_dataMonitor, &TerrainDataMonitor::dataVersionChanged, this, [this]() { _tiles.clear(); });
+    (void) connect(_loader, &TerrainTileLoader::tileLoaded, this,
+                   [this](const TerrainTileLoader::TileKey& key, const QImage& image) {
+                       const std::optional<TerrainTile> tile = TerrainTile::fromImage(image);
+                       if (tile) {
+                           _tileLoaded({key.x, key.y}, *tile);
+                       } else {
+                           // The loader answers with decoded tiles: not expected
+                           _tileFailed({key.x, key.y}, QStringLiteral("the tile could not be decoded"));
+                       }
+                   });
+    (void) connect(
+        _loader, &TerrainTileLoader::tileFailed, this,
+        [this](const TerrainTileLoader::TileKey& key, const QString& reason) { _tileFailed({key.x, key.y}, reason); });
+    (void) connect(_loader, &TerrainTileLoader::tileBlockedOnVersionCheck, this, [this]() {
+        // No request waits for such a tile any longer
+        _scheduleAnswers();
+    });
 }
 
-TerrainElevation::~TerrainElevation()
-{
-    for (QNetworkReply* const reply : std::as_const(_downloads)) {
-        (void) disconnect(reply, nullptr, this, nullptr);
-        reply->abort();
-        reply->deleteLater();
-    }
-}
+TerrainElevation::~TerrainElevation() = default;
 
 std::optional<TerrainElevation::SampleSet> TerrainElevation::_sampleSet(const QList<QGeoCoordinate>& coordinates)
 {
@@ -196,26 +201,29 @@ void TerrainElevation::_answerRequests()
         *request.finished = true;
         request.done(status, (status == TerrainStatus::Ok) ? _heights(request.sampleSet.samples) : QList<double>());
     }
+
+    // The requests just answered no longer hold their tiles
+    _evictStaleTiles();
 }
 
 TerrainElevation::Readiness TerrainElevation::_readiness(const SampleSet& sampleSet)
 {
     bool loading = false;
     for (const TerrainTile::Key& key : sampleSet.tiles) {
-        if (_tiles.contains(key)) {
+        if (_touchTile(key)) {
             continue;
         }
         if (_failedRecently(key)) {
             return Readiness::Failed;
         }
-        _loadTile(key);
-        if (_awaitsCheckAfterOneFailed(key)) {
+        _loader->load(terrainLoaderKey(key));
+        if (_loader->blockedOnFailedVersionCheck(terrainLoaderKey(key))) {
             return Readiness::Failed;
         }
         loading = true;
     }
     for (const TerrainTile::Key& key : sampleSet.neighborTiles) {
-        if (_tiles.contains(key)) {
+        if (_touchTile(key)) {
             continue;
         }
         // One that has failed is done without (see TerrainSample) until it loads. It is tried
@@ -223,20 +231,30 @@ TerrainElevation::Readiness TerrainElevation::_readiness(const SampleSet& sample
         // otherwise leave the first out of its backoff, and loading again, as the last one fails
         const bool failedBefore = _failed.contains(key);
         if (!_failedRecently(key)) {
-            _loadTile(key);
+            _loader->load(terrainLoaderKey(key));
         }
-        if (!failedBefore && !_awaitsCheckAfterOneFailed(key)) {
+        if (!failedBefore && !_loader->blockedOnFailedVersionCheck(terrainLoaderKey(key))) {
             loading = true;
         }
     }
     return loading ? Readiness::Loading : Readiness::Ready;
 }
 
+bool TerrainElevation::_touchTile(const TerrainTile::Key& key)
+{
+    const auto it = _tiles.find(key);
+    if (it == _tiles.end()) {
+        return false;
+    }
+    it->lastUsed = ++_useCounter;
+    return true;
+}
+
 QList<double> TerrainElevation::_heights(const QList<TerrainSample>& samples) const
 {
     const auto tileAt = [this](const TerrainTile::Key& key) -> const TerrainTile* {
         const auto it = _tiles.constFind(key);
-        return (it == _tiles.constEnd()) ? nullptr : &it.value();
+        return (it == _tiles.constEnd()) ? nullptr : &it->tile;
     };
 
     QList<double> heights;
@@ -247,112 +265,51 @@ QList<double> TerrainElevation::_heights(const QList<TerrainSample>& samples) co
     return heights;
 }
 
-void TerrainElevation::_loadTile(const TerrainTile::Key& key)
+void TerrainElevation::_evictStaleTiles()
 {
-    if (_loading.contains(key)) {
-        return;
-    }
-    _loading.insert(key);
-
-    // Only a QtLocation map initializes the shared tile cache on its own
-    getQGCMapEngine()->ensureInitialized();
-
-    QGCFetchTileTask* const task =
-        QGeoFileTileCacheQGC::createFetchTileTask(_providerType, key.x, key.y, TerrainTile::kZoom);
-    (void) connect(task, &QGCFetchTileTask::tileFetched, this, [this, key](QGCCacheTile* cacheTile) {
-        const std::unique_ptr<QGCCacheTile> guard(cacheTile);  // the task hands over ownership
-        const std::optional<TerrainTile> tile = cacheTile ? TerrainTile::fromPng(cacheTile->img) : std::nullopt;
-        if (tile) {
-            _tileLoaded(key, *tile);
-        } else {
-            // A cached body that does not decode is a miss: failing would read it again on every try
-            _fetchFromNetwork(key);
-        }
-    });
-    (void) connect(task, &QGCMapTask::error, this, [this, key]() { _fetchFromNetwork(key); });
-    if (!getQGCMapEngine()->addTask(task)) {
-        task->deleteLater();
-        _tileFailed(key, QStringLiteral("the tile cache is not available"));
-    }
-}
-
-void TerrainElevation::_fetchFromNetwork(const TerrainTile::Key& key)
-{
-    // _loadTile starts only one load of a tile at a time (_loading), and a load queues its tile
-    // here once: a tile is never queued or downloaded twice at once
-    if (_dataMonitor->versionChecked()) {
-        _downloadQueue.enqueue(key);
-        _startDownloads();
+    if (_tiles.count() <= _maxTilesKept) {
         return;
     }
 
-    // The cache would take the tile for one of the version it has recorded
-    _awaitingVersionCheck.insert(key);
-    _dataMonitor->whenVersionChecked(this, [this, key](bool versionChecked) {
-        _awaitingVersionCheck.remove(key);
-        _versionCheckFailed = !versionChecked;
-        if (versionChecked) {
-            _fetchFromNetwork(key);
-        } else {
-            _tileFailed(key, QStringLiteral("the terrain data version could not be checked"));
-        }
-    });
-    if (_versionCheckFailed) {
-        // No request waits for this tile any longer
-        _scheduleAnswers();
+    // A request in progress must never lose a tile it is waiting to read
+    QSet<TerrainTile::Key> needed;
+    for (const Request& request : std::as_const(_requests)) {
+        needed.unite(request.sampleSet.tiles);
+        needed.unite(request.sampleSet.neighborTiles);
     }
-}
 
-bool TerrainElevation::_awaitsCheckAfterOneFailed(const TerrainTile::Key& key) const
-{
-    return _versionCheckFailed && _awaitingVersionCheck.contains(key);
-}
-
-void TerrainElevation::_startDownloads()
-{
-    while (!_downloadQueue.isEmpty() && (_downloads.count() < kMaxConcurrentDownloads)) {
-        const TerrainTile::Key key = _downloadQueue.dequeue();
-        const QNetworkRequest request = QGeoTileFetcherQGC::getNetworkRequest(_mapId, key.x, key.y, TerrainTile::kZoom);
-        QNetworkReply* const reply = _networkManager->get(request);
-        _downloads.insert(key, reply);
-        (void) connect(reply, &QNetworkReply::finished, this, [this, key, reply]() { _downloadFinished(key, reply); });
-    }
-}
-
-void TerrainElevation::_downloadFinished(const TerrainTile::Key& key, QNetworkReply* reply)
-{
-    reply->deleteLater();
-    _downloads.remove(key);
-
-    if (reply->error() != QNetworkReply::NoError) {
-        _tileFailed(key, reply->errorString());
-    } else {
-        const QByteArray body = reply->readAll();
-        const std::optional<TerrainTile> tile = TerrainTile::fromPng(body);
-        if (tile) {
-            QGeoFileTileCacheQGC::cacheTile(_providerType, key.x, key.y, TerrainTile::kZoom, body,
-                                            UrlFactory::getImageFormat(_providerType, body));
-            _tileLoaded(key, *tile);
-        } else {
-            // Such as the sign-in page of a captive portal: caching it would fail every later read
-            _tileFailed(key, QStringLiteral("the reply is not a terrain tile, %1 bytes").arg(body.size()));
+    QList<std::pair<qint64, TerrainTile::Key>> droppable;
+    for (auto it = _tiles.cbegin(); it != _tiles.cend(); ++it) {
+        if (!needed.contains(it.key())) {
+            droppable.append({it->lastUsed, it.key()});
         }
     }
 
-    _startDownloads();
+    // The limit is on the tiles no pending request needs. Counting those it does need against
+    // it, a request that needs more than the limit would have every other tile dropped as it
+    // loads, and a caller that polls (heightsIfLoaded) would never find its tile.
+    const qsizetype excess = droppable.count() - _maxTilesKept;
+    if (excess <= 0) {
+        return;
+    }
+    // Only which tiles are the least recently used matters, not their order
+    std::nth_element(droppable.begin(), droppable.begin() + excess, droppable.end(),
+                     [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (qsizetype i = 0; i < excess; i++) {
+        (void) _tiles.remove(droppable[i].second);
+    }
 }
 
 void TerrainElevation::_tileLoaded(const TerrainTile::Key& key, const TerrainTile& tile)
 {
-    _loading.remove(key);
     _failed.remove(key);
-    _tiles.insert(key, tile);
+    _tiles.insert(key, DecodedTile{.tile = tile, .lastUsed = ++_useCounter});
+    _evictStaleTiles();
     _scheduleAnswers();
 }
 
 void TerrainElevation::_tileFailed(const TerrainTile::Key& key, const QString& reason)
 {
-    _loading.remove(key);
     _failed.insert(key, QDateTime::currentMSecsSinceEpoch());
     if (_shouldWarnFailure()) {
         qCWarning(TerrainElevationLog) << "terrain tile" << key.x << key.y << "not loaded:" << reason;

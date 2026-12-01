@@ -67,6 +67,10 @@ public:
     Q_INVOKABLE void resumeDownloadTask();
     Q_INVOKABLE void cancelDownloadTask();
 
+    /// Stops the download at once, for a set about to be deleted: pending tiles are dropped and the
+    /// outstanding replies aborted unanswered, so nothing is saved once the set's row is gone.
+    void stopDownload();
+
     const QString &name() const { return _name; }
     const QString &mapTypeStr() const { return _mapTypeStr; }
 
@@ -109,6 +113,11 @@ public:
 
     /// For unit tests: the monitor to ask in place of TerrainDataMonitor::instance()
     void setDataMonitor(TerrainDataMonitor* monitor) { _dataMonitor = monitor; }
+
+    /// For unit tests: the network manager to download with, in place of one of its own. The caller
+    /// keeps ownership: set it before a download starts, and keep it alive until the set's
+    /// downloads have ended.
+    void setNetworkManager(QNetworkAccessManager* networkManager) { _networkManager = networkManager; }
     void setSelected(bool sel);
     void setName(const QString &name) { if (name != _name) { _name = name; emit nameChanged(); } }
 

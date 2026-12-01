@@ -12,7 +12,8 @@ private slots:
     void _testGetImageFormatPng();
     void _testGetImageFormatJpeg();
     void _testGetImageFormatGif();
-    void _testGetImageFormatFallback();
+    void _testGetImageFormatWebp();
+    void _testGetImageFormatUnknownBodyIsNotNamed();
     void _testGetImageFormatTooSmall();
     void _testLong2tileXZoom0();
     void _testLong2tileXZoom1();

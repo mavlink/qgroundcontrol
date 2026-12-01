@@ -475,8 +475,8 @@ void QGCCacheWorker::_importSets(QGCMapTask *mtask)
         _database->deleteBingNoTileTiles();
     }
 
-    if (result.tilesLeftOut > 0) {
-        task->setTilesLeftOut(result.tilesLeftOut);
+    if ((result.tilesLeftOut > 0) || !result.setsLeftOut.isEmpty()) {
+        task->setTilesLeftOut(result.tilesLeftOut, result.setsLeftOut);
     }
     task->setImportCompleted();
 }

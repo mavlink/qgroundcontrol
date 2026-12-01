@@ -1,25 +1,30 @@
 #include "TerrainTile.h"
 
 #include <cmath>
-#include <numbers>
 
 #include <QtCore/QHashFunctions>
 #include <QtGui/QImage>
 #include <QtPositioning/QGeoCoordinate>
 
 #include "ElevationMapProvider.h"
+#include "TileMath.h"
 
 static_assert(TerrainTile::kZoom == QGCTerrainElevationProvider::kMaxZoom,
               "terrain heights are read from the highest zoom of the published tiles");
 static_assert(TerrainTile::kSizePixels == QGCTerrainElevationProvider::kTileSizePixels);
+static_assert(TerrainSample::kMaxLatitude <= TileMath::kMaxLatitude, "TileMath clamps latitudes beyond its own limit");
 
 std::optional<TerrainTile> TerrainTile::fromPng(const QByteArray& png)
 {
-    QImage image;
-    if (!image.loadFromData(png, "PNG") || (image.width() != kSizePixels) || (image.height() != kSizePixels)) {
+    return fromImage(QGCTerrainElevationProvider::decodeTileImage(png));
+}
+
+std::optional<TerrainTile> TerrainTile::fromImage(const QImage& tileImage)
+{
+    if ((tileImage.width() != kSizePixels) || (tileImage.height() != kSizePixels)) {
         return std::nullopt;
     }
-    image = image.convertToFormat(QImage::Format_RGB888);
+    const QImage image = tileImage.convertToFormat(QImage::Format_RGB888);
 
     TerrainTile tile;
     tile._heights.reserve(static_cast<qsizetype>(kSizePixels) * kSizePixels);
@@ -27,8 +32,8 @@ std::optional<TerrainTile> TerrainTile::fromPng(const QByteArray& png)
         const uchar* const row = image.constScanLine(py);
         for (qsizetype px = 0; px < kSizePixels; px++) {
             const uchar* const rgb = row + (px * 3);
-            // Terrarium encoding
-            tile._heights.append(static_cast<float>((rgb[0] * 256.0) + rgb[1] + (rgb[2] / 256.0) - 32768.0));
+            tile._heights.append(
+                static_cast<float>(QGCTerrainElevationProvider::terrariumHeight(rgb[0], rgb[1], rgb[2])));
         }
     }
     return tile;
@@ -45,14 +50,17 @@ std::optional<TerrainSample> TerrainSample::at(const QGeoCoordinate& coordinate)
         return std::nullopt;
     }
 
-    // Web Mercator, in pixels of the whole world from its north-west corner
+    // In pixels of the whole world from its north-west corner
     const double worldPixels = static_cast<double>(TerrainTile::kTilesPerSide) * TerrainTile::kSizePixels;
-    const double latitude = coordinate.latitude() * (std::numbers::pi / 180.0);
-    double x = ((coordinate.longitude() + 180.0) / 360.0) * worldPixels;
-    const double y = ((1.0 - (std::asinh(std::tan(latitude)) / std::numbers::pi)) / 2.0) * worldPixels;
-    if (x >= worldPixels) {
-        // 180 degrees east is the west edge. No valid coordinate lies further east.
-        x -= worldPixels;
+    const QPointF world = TileMath::geoToWorld(coordinate);
+    const double pixelsPerMeter = worldPixels / TileMath::worldSize();
+    const double halfWorld = TileMath::worldSize() / 2.0;
+    double x = (world.x() + halfWorld) * pixelsPerMeter;
+    const double y = (halfWorld - world.y()) * pixelsPerMeter;
+    if (coordinate.longitude() >= 180.0) {
+        // 180 degrees east is the west edge. No valid coordinate lies further east. Decided on
+        // the longitude: the projected x can round to either side of the edge.
+        x = 0.0;
     }
 
     TerrainSample sample;

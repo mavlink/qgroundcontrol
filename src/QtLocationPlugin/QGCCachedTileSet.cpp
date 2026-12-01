@@ -123,9 +123,39 @@ void QGCCachedTileSet::cancelDownloadTask()
     _cancelPending = true;
 }
 
+void QGCCachedTileSet::stopDownload()
+{
+    _cancelPending = true;
+
+    qDeleteAll(_tilesToDownload);
+    _tilesToDownload.clear();
+
+    QList<QNetworkReply*> replies;
+    {
+        QMutexLocker lock(&_repliesMutex);
+        replies = _replies.values();
+        _replies.clear();
+    }
+    for (QNetworkReply* const reply : replies) {
+        // Disconnected first: the abort must not be taken for a failed download
+        (void) disconnect(reply, nullptr, this, nullptr);
+        reply->abort();
+        reply->deleteLater();
+    }
+
+    setDownloading(false);
+}
+
 void QGCCachedTileSet::_tileListFetched(const QQueue<QGCTile*> &tiles)
 {
     _batchRequested = false;
+    if (_cancelPending) {
+        // Such as a batch that was in flight when stopDownload dropped the queue
+        qDeleteAll(tiles);
+        // Ends a download its user cancelled: with no reply outstanding nothing else would
+        _prepareDownload();
+        return;
+    }
     if (tiles.size() < kTileBatchSize) {
         _noMoreTiles = true;
     }

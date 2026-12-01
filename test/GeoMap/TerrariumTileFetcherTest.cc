@@ -18,6 +18,7 @@
 #include "HeightField.h"
 #include "QGCMapUrlEngine.h"
 #include "QGeoFileTileCacheQGC.h"
+#include "TerrainTileLoader.h"
 #include "TerrariumTileFetcher.h"
 #include "TileMath.h"
 #include "UnitTestTileGenerator.h"
@@ -531,6 +532,102 @@ void TerrariumTileFetcherTest::_cancelDestroysAbortedReply()
     const QPointer<CannedReply> reply(nam.replies.at(0));
     source.cancelRequest(requestId);
     QTRY_VERIFY_WITH_TIMEOUT(reply.isNull(), TestTimeout::mediumMs());
+}
+
+void TerrariumTileFetcherTest::_cancelledFetchDoesNotReachTheNetwork_data()
+{
+    QTest::addColumn<QString>("state");
+    QTest::addColumn<double>("longitude");
+
+    // Where the load of the tile is when its only request is cancelled. A tile each: the one
+    // fetched at the end is written back to the shared per-process cache DB.
+    QTest::newRow("looked up in the cache") << QStringLiteral("lookup") << 50.1;
+    QTest::newRow("waiting for the data version check") << QStringLiteral("versionCheck") << 70.1;
+}
+
+void TerrariumTileFetcherTest::_cancelledFetchDoesNotReachTheNetwork()
+{
+    QFETCH(QString, state);
+    QFETCH(double, longitude);
+    const bool versionCheck = (state == QStringLiteral("versionCheck"));
+
+    // Sea tiles no other test reads: the synthetic tile of one is that of all of them
+    const TileMath::TileKey key = keyOver(QGeoCoordinate(5.123, longitude), kFineZoom);
+    const QUrl url =
+        UrlFactory::getTileURL(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey), key.x, key.y, key.zoom);
+
+    MockNam nam;
+    nam.body = UnitTestTileGenerator::syntheticTerrariumTileData(key.x, key.y, key.zoom);
+    ScriptedTerrainDataMonitor monitor;
+    if (!versionCheck) {
+        monitor.succeedCheck();
+    }
+    TerrariumTileFetcher source(nullptr, &nam, &monitor);
+    QSignalSpy readySpy(&source, &HeightSource::patchHeightsReady);
+    QSignalSpy failedSpy(&source, &HeightSource::patchHeightsFailed);
+    const auto answered = [](const QSignalSpy& spy, int requestId) {
+        for (const QList<QVariant>& arguments : spy) {
+            if (arguments.at(0).toInt() == requestId) {
+                return true;
+            }
+        }
+        return false;
+    };
+    // The tile cache answers in turn: once it has served this tile, which is at hand without the
+    // network, it has answered for every tile asked for before
+    const auto tileCacheAnswered = [&source, &readySpy, &answered]() {
+        const int barrierId = source.requestPatchHeights(keyOver(flat10Region().center(), 6), kGridSize);
+        return QTest::qWaitFor([&readySpy, &answered, barrierId]() { return answered(readySpy, barrierId); },
+                               TestTimeout::mediumMs());
+    };
+
+    const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+
+    UnitTestTileGenerator::setForcedMissCount(1);
+    const int cancelledId = source.requestPatchHeights(key, kGridSize);
+    if (versionCheck) {
+        QTRY_COMPARE_WITH_TIMEOUT(monitor.fetchCount, 1, TestTimeout::mediumMs());
+    }
+
+    source.cancelRequest(cancelledId);
+
+    // What the load was waiting for comes about, and the tile is still not fetched: on a map
+    // that is panned, tiles nobody waits for would hold up those wanted now
+    if (versionCheck) {
+        monitor.answerHeldCheck(QByteArray(R"({"version": "1.0.1"})"));
+    }
+    QVERIFY(tileCacheAnswered());
+    QVERIFY(!nam.requests.contains(url));
+    QVERIFY(!answered(readySpy, cancelledId));
+    QVERIFY(!answered(failedSpy, cancelledId));
+
+    // Asked for again, it is fetched as if for the first time
+    UnitTestTileGenerator::setForcedMissCount(1);
+    const int requestId = source.requestPatchHeights(key, kGridSize);
+    QTRY_VERIFY_WITH_TIMEOUT(nam.requests.contains(url), TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(answered(readySpy, requestId), TestTimeout::mediumMs());
+    QCOMPARE(nam.requests.count(url), 1);
+}
+
+void TerrariumTileFetcherTest::_downloadsDoNotWaitTheirTurn()
+{
+    // More sea tiles no other test reads than a loader with a limit downloads at once
+    constexpr int tileCount = TerrainTileLoader::kMaxConcurrentDownloads + 2;
+    const TileMath::TileKey first = keyOver(QGeoCoordinate(5.123, 80.1), kFineZoom);
+
+    MockNam nam;
+    nam.holdReplies = true;
+    TerrariumTileFetcher source(nullptr, &nam, _checkedDataMonitor());
+
+    UnitTestTileGenerator::setForcedMissCount(tileCount);
+    const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+    for (int i = 0; i < tileCount; i++) {
+        source.requestPatchHeights(TileMath::TileKey{first.x + i, first.y, first.zoom}, kGridSize);
+    }
+
+    // None of the downloads ends, and all of them start: the map gives up no tile it has asked
+    // for, so behind a limit the tiles in view would wait for those of everywhere it has been
+    QTRY_COMPARE_WITH_TIMEOUT(nam.requestCount, tileCount, TestTimeout::mediumMs());
 }
 
 void TerrariumTileFetcherTest::_staleCancelledReplyDoesNotFailNewRequest()

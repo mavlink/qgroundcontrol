@@ -9,7 +9,6 @@
 #include <QtCore/QList>
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
-#include <QtCore/QQueue>
 #include <QtCore/QSet>
 #include <QtPositioning/QGeoCoordinate>
 
@@ -17,16 +16,17 @@
 #include "TerrainTile.h"
 
 class QNetworkAccessManager;
-class QNetworkReply;
 class TerrainDataMonitor;
+class TerrainTileLoader;
 
 /// Terrain heights from the QGC terrain tiles (QGCTerrainElevationProvider), read at their highest
 /// zoom as the generator defines them: see TerrainSample.
 ///
-/// A tile is read from the tile cache, and from the network only if it is not cached and the data
-/// version of the tiles is checked (TerrainDataMonitor): the cache would take the tile for one of
-/// the version it has recorded. Tiles of an offline elevation tile set are therefore enough to
-/// answer without a connection. Decoded tiles are kept for the session.
+/// A tile is read through TerrainTileLoader: from the tile cache, and from the network only if it
+/// is not cached and the data version of the tiles is checked. Tiles of an offline elevation tile
+/// set are therefore enough to answer without a connection. The decoded tiles most recently used
+/// are kept in memory, at most kMaxTilesKept of them besides those a pending request needs, which
+/// are never dropped.
 ///
 /// Main thread only.
 class TerrainElevation : public QObject
@@ -44,6 +44,9 @@ public:
 
     /// How long a tile that failed to load is left before it is tried again. For unit tests.
     void setFailedTileBackoffMs(qint64 backoffMs) { _failedTileBackoffMs = backoffMs; }
+
+    /// How many decoded tiles are kept in memory. For unit tests.
+    void setMaxTilesKept(qsizetype count) { _maxTilesKept = count; }
 
     /// Distance between the heights of a path: a pixel of the tiles at the equator, where it is largest
     static constexpr double kPathSpacingMeters = 19.1;
@@ -91,6 +94,12 @@ private:
         std::function<void(TerrainStatus status, const QList<double>& heights)> done;
     };
 
+    struct DecodedTile
+    {
+        TerrainTile tile;
+        qint64 lastUsed = 0;  ///< of the monotonic _useCounter, not a time
+    };
+
     TerrainRequest _addRequest(const QList<QGeoCoordinate>& coordinates, TerrainStatus status, const QObject* context,
                                std::function<void(TerrainStatus status, const QList<double>& heights)> done);
     /// @return nothing if a coordinate is outside the coverage of the tiles
@@ -101,39 +110,34 @@ private:
     Readiness _readiness(const SampleSet& sampleSet);
     QList<double> _heights(const QList<TerrainSample>& samples) const;
 
-    void _loadTile(const TerrainTile::Key& key);
-    void _fetchFromNetwork(const TerrainTile::Key& key);
-    /// The tile is not cached and the last check of the data version failed: there is no
-    /// connection, so the wait for the next check can be long and for nothing. The tile counts
-    /// as failed until that check is answered, and is fetched then if it succeeds.
-    bool _awaitsCheckAfterOneFailed(const TerrainTile::Key& key) const;
-    void _startDownloads();
-    void _downloadFinished(const TerrainTile::Key& key, QNetworkReply* reply);
+    /// Marks the decoded tile as just used, so that it is among the last to be dropped
+    /// @return false if the tile is not decoded
+    bool _touchTile(const TerrainTile::Key& key);
+    /// Drops the least recently used of the decoded tiles no pending request needs, down to
+    /// _maxTilesKept of them
+    void _evictStaleTiles();
     void _tileLoaded(const TerrainTile::Key& key, const TerrainTile& tile);
     void _tileFailed(const TerrainTile::Key& key, const QString& reason);
     bool _failedRecently(const TerrainTile::Key& key) const;
     bool _shouldWarnFailure();
 
-    QNetworkAccessManager* _networkManager = nullptr;
     TerrainDataMonitor* _dataMonitor = nullptr;
-    const QString _providerType;
-    const int _mapId;
+    TerrainTileLoader* _loader = nullptr;
 
     QList<Request> _requests;
     bool _answersScheduled = false;
 
-    QHash<TerrainTile::Key, TerrainTile> _tiles;
-    QSet<TerrainTile::Key> _loading;
-    QHash<TerrainTile::Key, qint64> _failed;       ///< when the last load failed, ms since epoch; kept until it loads
-    QSet<TerrainTile::Key> _awaitingVersionCheck;  ///< not cached, and the data version is not checked
-    bool _versionCheckFailed = false;              ///< the last check of the data version to be answered
-    QQueue<TerrainTile::Key> _downloadQueue;
-    QHash<TerrainTile::Key, QNetworkReply*> _downloads;
-    QElapsedTimer _failureWarnTimer;  ///< restarted with each warning of a tile that did not load
+    QHash<TerrainTile::Key, DecodedTile> _tiles;
+    qint64 _useCounter = 0;
+    QHash<TerrainTile::Key, qint64> _failed;  ///< when the last load failed, ms since epoch; kept until it loads
+    QElapsedTimer _failureWarnTimer;          ///< restarted with each warning of a tile that did not load
 
     static constexpr qint64 kFailedTileBackoffMs = 5000;
-    static constexpr int kMaxConcurrentDownloads = 6;
     static constexpr int kFailureWarnIntervalMs = 10000;  ///< with no connection every tile fails
+    /// About 64 MB decoded, at 256 KB a tile. Kept besides the tiles pending requests need, which
+    /// they hold for as long as they are pending.
+    static constexpr qsizetype kMaxTilesKept = 256;
 
     qint64 _failedTileBackoffMs = kFailedTileBackoffMs;
+    qsizetype _maxTilesKept = kMaxTilesKept;
 };

@@ -1,8 +1,9 @@
 #pragma once
 
-#include <QtCore/QString>
-
 #include <functional>
+
+#include <QtCore/QString>
+#include <QtCore/QStringList>
 
 struct TileSetRecord {
     quint64 setID = 0;
@@ -47,6 +48,9 @@ struct DatabaseResult {
     /// Import only: tiles left out because the file does not record this cache's data version
     /// for them
     quint64 tilesLeftOut = 0;
+    /// Import only: names of the tile sets left out with those tiles, among them sets that held
+    /// no tiles yet and would otherwise go unmentioned
+    QStringList setsLeftOut;
 };
 
 using ProgressCallback = std::function<void(int)>;

@@ -108,7 +108,7 @@ private slots:
     void _actionCompleted();
     void _actionProgressHandler(int percentage) { setActionProgress(percentage); }
 
-    void _importLeftOutTiles(quint64 count);
+    void _importLeftOutTiles(quint64 count, const QStringList& setNames);
 
     void _resetCompleted() { _reloadTileSets(); }
     void _tileSetDeleted(quint64 setID);

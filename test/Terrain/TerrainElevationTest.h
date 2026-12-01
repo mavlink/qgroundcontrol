@@ -24,4 +24,6 @@ private slots:
     void _testNeighborDoesNotWaitForACheckAfterOneFailed();
     void _testDownloadsAreLimited();
     void _testDataVersionChangeDropsDecodedTiles();
+    void _testDecodedTilesAreBounded();
+    void _testPendingRequestDoesNotCostAPollItsTile();
 };

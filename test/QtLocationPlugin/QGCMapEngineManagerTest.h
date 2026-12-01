@@ -14,4 +14,5 @@ private slots:
     void _newSetTileCountIncludesEveryZoomOfItsTerrain();
     void _listedTileSetsKeepTheirObjects();
     void _tileSetsDeletedForTheirDataVersionLeaveTheList();
+    void _deletingATileSetStopsItsDownload();
 };

@@ -104,8 +104,10 @@ private:
     /// After another cache replaced this one: deletes the incoming tiles of versioned providers,
     /// and those providers' tile sets, unless it records the data version for them that this
     /// cache had recorded, @a ownVersions. What this cache had recorded stays as it was.
+    /// @param setsLeftOut if set, receives the names of the deleted tile sets
     /// @return how many tiles were deleted, nullopt if deleting failed
-    std::optional<quint64> _deleteImportedTilesOfOtherDataVersions(const QHash<int, QString>& ownVersions);
+    std::optional<quint64> _deleteImportedTilesOfOtherDataVersions(const QHash<int, QString>& ownVersions,
+                                                                   QStringList* setsLeftOut = nullptr);
     /// Records @a versions, by cache id, in place of the data versions the cache records.
     /// @return false if the cache may record other versions than those
     [[nodiscard]] bool _restoreDataVersions(const QHash<int, QString>& versions);

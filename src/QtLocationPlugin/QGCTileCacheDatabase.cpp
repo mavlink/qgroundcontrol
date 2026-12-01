@@ -196,7 +196,12 @@ bool QGCTileCacheDatabase::saveTile(const QString &hash, const QString &format, 
     }
 
     QSqlQuery query(_database());
-    if (!query.prepare("INSERT OR IGNORE INTO Tiles(hash, format, tile, size, type, date) VALUES(?, ?, ?, ?, ?, ?)")) {
+    // An upsert: a tile fetched again replaces the stored body, so an entry whose body a consumer
+    // rejected (treating it as a cache miss) does not outlive the fetch that corrects it. The
+    // tileID is kept, so the SetTiles rows of other sets holding the tile stand.
+    if (!query.prepare("INSERT INTO Tiles(hash, format, tile, size, type, date) VALUES(?, ?, ?, ?, ?, ?) "
+                       "ON CONFLICT(hash) DO UPDATE SET format = excluded.format, tile = excluded.tile, "
+                       "size = excluded.size, type = excluded.type, date = excluded.date")) {
         qCWarning(QGCTileCacheDatabaseLog) << "Map Cache SQL error (prepare saveTile):" << query.lastError().text();
         return false;
     }
@@ -999,9 +1004,11 @@ DatabaseResult QGCTileCacheDatabase::importSetsReplace(const QString &path, Prog
         connectDB();
         if (!_valid) {
             result.errorString = QStringLiteral("Failed to connect to tile cache database after import");
-        } else if (const std::optional<quint64> tilesDeleted =
-                       _deleteImportedTilesOfOtherDataVersions(ownDataVersions)) {
+        } else if (QStringList setsLeftOut;
+                   const std::optional<quint64> tilesDeleted =
+                       _deleteImportedTilesOfOtherDataVersions(ownDataVersions, &setsLeftOut)) {
             result.tilesLeftOut = *tilesDeleted;
+            result.setsLeftOut = setsLeftOut;
         } else {
             // Left in place, terrain of unknown version would pass for current at the next
             // version check: better no tiles at all
@@ -1068,6 +1075,19 @@ DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString &path, Progre
         }
     }
 
+    // Named: such a set may hold no tiles to count, and the file may hold no tiles at all. The
+    // sets are left out below, as sets none of whose tiles came in.
+    if (query.exec(QStringLiteral("SELECT name, type FROM TileSets WHERE defaultSet = 0 ORDER BY name"))) {
+        while (query.next()) {
+            if (skippedTypes.contains(query.value(1).toInt())) {
+                result.setsLeftOut.append(query.value(0).toString());
+            }
+        }
+    } else {
+        qCWarning(QGCTileCacheDatabaseLog)
+            << "Failed to find the tile sets an import leaves out:" << query.lastError().text();
+    }
+
     if (tileCount > 0) {
         if (query.exec("SELECT * FROM TileSets ORDER BY defaultSet DESC, name ASC")) {
             quint64 currentCount = 0;
@@ -1084,6 +1104,7 @@ DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString &path, Progre
                 const int type = query.value("type").toInt();
                 const quint32 numTiles = query.value("numTiles").toUInt();
                 const int defaultSet = query.value("defaultSet").toInt();
+
                 quint64 insertSetID = _getDefaultTileSet();
 
                 // Wrap each set creation + tile copy in a single transaction
@@ -1161,8 +1182,8 @@ DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString &path, Progre
         }
     }
 
-    // When tiles were left out, their count is what the user is told
-    if (!tilesImported && (result.tilesLeftOut == 0) && result.errorString.isEmpty()) {
+    // When tiles or sets were left out, that is what the user is told
+    if (!tilesImported && (result.tilesLeftOut == 0) && result.setsLeftOut.isEmpty() && result.errorString.isEmpty()) {
         result.errorString = "No unique tiles in imported database";
     }
     result.success = result.errorString.isEmpty();
@@ -1506,7 +1527,7 @@ QSet<int> QGCTileCacheDatabase::_typesNotToMerge(QSqlDatabase importDB)
 }
 
 std::optional<quint64> QGCTileCacheDatabase::_deleteImportedTilesOfOtherDataVersions(
-    const QHash<int, QString>& ownVersions)
+    const QHash<int, QString>& ownVersions, QStringList* setsLeftOut)
 {
     const QHash<int, QString> imported = _recordedDataVersions(_database());
 
@@ -1522,11 +1543,17 @@ std::optional<quint64> QGCTileCacheDatabase::_deleteImportedTilesOfOtherDataVers
             continue;
         }
 
-        const std::optional<quint64> deletedCount = _deleteTilesAndTheirTileSets(cacheId);
+        QList<DeletedTileSet> deletedSets;
+        const std::optional<quint64> deletedCount = _deleteTilesAndTheirTileSets(cacheId, &deletedSets);
         if (!deletedCount) {
             return std::nullopt;
         }
         tilesDeleted += *deletedCount;
+        if (setsLeftOut) {
+            for (const DeletedTileSet& set : deletedSets) {
+                setsLeftOut->append(set.name);
+            }
+        }
 
         // The import's version goes with its tiles: this cache records what it knew of the published
         // version, so that terrain downloaded from here on is not taken for the import's
