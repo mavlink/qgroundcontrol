@@ -82,7 +82,7 @@ void Viewer3DUITest::_test3DViewShowsVehicle()
 
             if (!*rhiBased) {
                 // Software backend: the View3D fallback warnings must have
-                // been emitted while the 3D view was up.
+                // been emitted, by this view or the Fly View map.
                 verifyExpectedLogMessage();
                 verifyExpectedLogMessage();
             }

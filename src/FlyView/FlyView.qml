@@ -3,7 +3,6 @@ import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 
-import QtLocation
 import QtPositioning
 import QtQuick.Window
 import QtQml.Models
@@ -59,32 +58,10 @@ Item {
         id:                 mapHolder
         anchors.fill:       parent
 
-        // Map engine switch (issue #14901): QtLocation FlyViewMap or the
-        // experimental GeoMap engine, only one instantiated at a time. The
-        // loaded item is positioned/reparented by its PipState, not the Loader.
-        // Engine choice is snapshotted at startup (setting is
-        // qgcRebootRequired): a live swap would leave stale cross-map state
-        // (guided controller registrations, ROI coordinate).
+        // The loaded item is positioned/reparented by its PipState, not the Loader.
         Loader {
             id: mapEngineLoader
-            Component.onCompleted: sourceComponent = QGroundControl.settingsManager.flyViewSettings.useGeoMapEngine.rawValue ? geoMapEngineComponent : qtLocationEngineComponent
-        }
-
-        Component {
-            id: qtLocationEngineComponent
-
-            FlyViewMap {
-                objectName:             "flyViewMap"
-                planMasterController:   _planController
-                rightPanelWidth:        ScreenTools.defaultFontPixelHeight * 9
-                pipView:                _pipView
-                pipMode:                !_mainWindowIsMap
-                viewportRect:           Qt.rect(widgetLayer.x, widgetLayer.y, widgetLayer.width, widgetLayer.height)
-                occluders:              _mapOccluders
-                mapName:                "FlightDisplayView"
-                enabled:                !_is3DMode
-                visible:                !_is3DMode
-            }
+            Component.onCompleted: sourceComponent = geoMapEngineComponent
         }
 
         Component {

@@ -12,15 +12,6 @@
 
 namespace {
 
-constexpr const char* kFlightMapItemQml = R"(
-import QtQuick
-import QGroundControl.FlightMap
-
-ADSBVehicleMapItem {
-    map: QtObject { property bool isSatelliteMap: false }
-}
-)";
-
 constexpr const char* kGeoMapItemQml = R"(
 import QtQuick
 import QGroundControl.GeoMap
@@ -36,24 +27,8 @@ QString labelText(QObject* item)
 
 }  // namespace
 
-void ADSBMapItemUnitsTest::_altitudeLabelFollowsUnitsChange_data()
-{
-    QTest::addColumn<QByteArray>("qml");
-    QTest::addColumn<QVariantMap>("extraProperties");
-
-    const QVariantMap geoMapProperties = {
-        {QStringLiteral("scene"), QVariant::fromValue<QObject*>(nullptr)},
-        {QStringLiteral("surfaceModel"), QVariant::fromValue<QObject*>(nullptr)},
-    };
-    QTest::newRow("FlightMap") << QByteArray(kFlightMapItemQml) << QVariantMap();
-    QTest::newRow("GeoMap") << QByteArray(kGeoMapItemQml) << geoMapProperties;
-}
-
 void ADSBMapItemUnitsTest::_altitudeLabelFollowsUnitsChange()
 {
-    QFETCH(QByteArray, qml);
-    QFETCH(QVariantMap, extraProperties);
-
     Fact* const verticalUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
     const QVariant savedUnits = verticalUnitsFact->rawValue();
     const auto restoreUnits =
@@ -63,13 +38,14 @@ void ADSBMapItemUnitsTest::_altitudeLabelFollowsUnitsChange()
     QQmlEngine engine;
     engine.addImportPath(QStringLiteral("qrc:/qml"));
     QQmlComponent component(&engine);
-    component.setData(qml, QUrl());
-    QVariantMap properties = {
+    component.setData(kGeoMapItemQml, QUrl());
+    const QVariantMap properties = {
         {QStringLiteral("altitude"), 100.0},
         {QStringLiteral("callsign"), QStringLiteral("TEST")},
         {QStringLiteral("coordinate"), QVariant::fromValue(QGeoCoordinate(47.0, 8.0))},
+        {QStringLiteral("scene"), QVariant::fromValue<QObject*>(nullptr)},
+        {QStringLiteral("surfaceModel"), QVariant::fromValue<QObject*>(nullptr)},
     };
-    properties.insert(extraProperties);
     const std::unique_ptr<QObject> item(component.createWithInitialProperties(properties));
     QVERIFY2(item, qPrintable(component.errorString()));
 

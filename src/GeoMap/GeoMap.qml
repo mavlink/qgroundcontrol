@@ -16,7 +16,7 @@ import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.GeoMap
 
-/// Experimental 2D/3D map control (preview feature): the GeoMap-engine
+/// 2D/3D map control: the GeoMap-engine
 /// counterpart of FlightMap. Renders the LOD surface patch quadtree with full
 /// Google Earth-style camera gestures (pan, orbit, zoom, twist, first-person
 /// look) and no view chrome.

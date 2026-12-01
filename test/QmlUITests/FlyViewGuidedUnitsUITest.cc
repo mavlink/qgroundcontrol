@@ -43,7 +43,7 @@ void FlyViewGuidedUnitsUITest::_testSliderFollowsUnitsChange()
             QVERIFY_TRUE_WAIT(vehicle->airborne(), TestTimeout::longMs());
 
             // Off-center so the click can't land on the vehicle icon (map is centered on the vehicle)
-            QVERIFY(clickItemFraction(QStringLiteral("flyViewMap"), 0.35, 0.65));
+            QVERIFY(clickItemFraction(QStringLiteral("flyViewGeoMapAdapter"), 0.35, 0.65));
             QVERIFY(clickButton(QStringLiteral("mapClickROI")));
             QVERIFY(verifyVisibility(QStringLiteral("guidedValueSlider"), true, QStringLiteral("after choosing ROI")));
             QQuickItem* const slider = findVisibleItem(_rootItem, QStringLiteral("guidedValueSlider"));

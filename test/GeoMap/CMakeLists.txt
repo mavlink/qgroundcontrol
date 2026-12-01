@@ -1,6 +1,6 @@
 # ============================================================================
 # GeoMap Unit Tests
-# Tests for the experimental GeoMap engine backend
+# Tests for the GeoMap engine backend
 # ============================================================================
 
 target_sources(

@@ -8,7 +8,7 @@
     "groups": [
         {
             "heading": "General",
-            "keywords": ["checklist", "preflight", "multi vehicle", "center map", "log replay", "camera control", "home position", "mission popup", "geomap", "3d map", "map engine", "debug", "force arm"],
+            "keywords": ["checklist", "preflight", "multi vehicle", "center map", "log replay", "camera control", "home position", "mission popup", "force arm"],
             "controls": [
                 {
                     "setting": "appSettings.useChecklist"
@@ -40,11 +40,8 @@
                     "setting": "flyViewSettings.allowForceArm"
                 },
                 {
-                    "setting": "flyViewSettings.useGeoMapEngine"
-                },
-                {
                     "setting": "flyViewSettings.geoMapDebugUI",
-                    "showWhen": "QGroundControl.settingsManager.flyViewSettings.useGeoMapEngine.rawValue"
+                    "showWhen": "ScreenTools.isDebug"
                 }
             ]
         },

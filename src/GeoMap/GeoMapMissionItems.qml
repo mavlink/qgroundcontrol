@@ -34,8 +34,7 @@ Item {
     property bool interactive: false   ///< The current item's marker can be dragged
     property bool pickable: true       ///< The markers take clicks; false lets them through to the map
 
-    /// A marker was clicked; item is its VisualMissionItem (mirrors
-    /// MissionItemMapVisual.clicked as consumed by PlanMapItems)
+    /// A marker was clicked; item is its VisualMissionItem
     signal itemClicked(var item)
 
     /// The current item's marker was dragged; coordinate is the horizontal position it was dragged to

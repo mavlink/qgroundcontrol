@@ -224,6 +224,7 @@ void QmlUITestBase::startUI()
     QVERIFY(_window);
 
     QVERIFY(QTest::qWaitForWindowExposed(_window));
+    QVERIFY2(expectSoftwareBackendWarnings(/*strict*/ false).has_value(), "No renderer interface on the main window");
 
     _viewDelay = (qApp->platformName() != QLatin1String("offscreen")) ? 700 : 0;
     _pageDelay = (qApp->platformName() != QLatin1String("offscreen")) ? 400 : 0;

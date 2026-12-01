@@ -8,5 +8,4 @@ class FlyViewSettingsTest : public UnitTest
 
 private slots:
     void _defaults();
-    void _useGeoMapEngineToggle();
 };

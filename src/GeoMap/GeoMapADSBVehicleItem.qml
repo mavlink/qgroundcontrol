@@ -15,7 +15,7 @@ import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.GeoMap
 
-/// ADS-B traffic marker: the GeoMap counterpart of ADSBVehicleMapItem.qml.
+/// ADS-B traffic marker.
 /// The 2D screen-space icon crossfades into a flat quad lying on the map
 /// plane in 3D (traffic reports heading only — no attitude — so no full 3D
 /// model), anchored at the reported AMSL altitude with a circular drop

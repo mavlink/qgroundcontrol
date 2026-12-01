@@ -18,8 +18,7 @@ import "GeoMapAltitude.js" as GeoMapAltitude
 /// General flight-path direction indicators for the GeoMap: one arrow per
 /// entry in MissionController.directionArrows (added to the second flight
 /// path segment and every 5 segments thereafter, regardless of simple vs
-/// complex item — see MissionController::_recalcFlightPathSegments),
-/// mirroring the MapLineArrow Repeater in src/FlightMap/MapItems/PlanMapItems.qml.
+/// complex item — see MissionController::_recalcFlightPathSegments).
 Item {
     id: root
 

@@ -163,12 +163,6 @@ void PlanPanelUITest::_startPlanPanel(bool geoMapEngine)
     if (QTest::currentTestFailed())
         return;
 
-    // Without an RHI backend the GeoMap View3D warns when it renders
-    if (geoMapEngine) {
-        const std::optional<bool> rhiBased = expectSoftwareBackendWarnings(/*strict*/ false);
-        QVERIFY2(rhiBased.has_value(), "No renderer interface on the main window");
-    }
-
     _openPlanView();
 }
 
@@ -2004,8 +1998,6 @@ void PlanPanelUITest::_testGeoMapDoesNotRecenterOnOffscreenVehicleInPlanView()
     runWithMockLink(
         [] { return MockLink::startPX4MockLink(); },
         [this](QPointer<MockLink>, Vehicle* vehicle) {
-            QVERIFY2(expectSoftwareBackendWarnings(/*strict*/ false).has_value(),
-                     "No renderer interface on the main window");
             _openPlanView();
             if (QTest::currentTestFailed())
                 return;

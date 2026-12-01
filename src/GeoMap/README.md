@@ -1,11 +1,10 @@
 # GeoMap
 
-A custom 2D/3D map engine built on Qt Quick 3D, currently an experimental preview
-alternative to QtLocation's `Map`. The ground is a mesh shaped by real elevation
+A custom 2D/3D map engine built on Qt Quick 3D. The ground is a mesh shaped by real elevation
 data and draped with standard map tile imagery, viewed through a gesture-driven
 camera that smoothly transitions between a classic top-down 2D map and a tilted 3D
-view. Used by the FlyView (`FlyViewGeoMapAdapter.qml` / `FlyViewGeoMap.qml`) and by the Plan View
-(`PlanViewGeoMap.qml`), where the current simple mission item can be dragged.
+view. Used by Fly View (`FlyViewGeoMapAdapter.qml` / `FlyViewGeoMap.qml`) and optionally by the
+experimental Plan View map (`PlanViewGeoMap.qml`), where the current simple mission item can be dragged.
 
 ## The big picture
 

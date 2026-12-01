@@ -46,7 +46,6 @@ class QGCCorePlugin : public QObject
     Q_PROPERTY(int defaultSettings                      READ defaultSettings                                                CONSTANT)
     Q_PROPERTY(int initialSetupPromptId                 MEMBER kInitialSetupPromptId                                       CONSTANT)
     Q_PROPERTY(const QGCOptions *options                READ options                                                        CONSTANT)
-    Q_PROPERTY(const QmlObjectListModel *customMapItems READ customMapItems                                                 CONSTANT)
     Q_PROPERTY(const QmlObjectListModel* customGeoMapItems READ customGeoMapItems CONSTANT)
     Q_PROPERTY(QString showAdvancedUIMessage            READ showAdvancedUIMessage                                          CONSTANT)
     Q_PROPERTY(QString stableDownloadUrl                READ stableDownloadUrl                                              CONSTANT)
@@ -131,12 +130,10 @@ public:
     /// @return true: Allow vehicle to continue processing, false: Vehicle should not process message
     virtual bool mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const mavlink_message_t &message) { Q_UNUSED(vehicle); Q_UNUSED(link); Q_UNUSED(message); return true; }
 
-    /// Allows custom builds to add custom items to the FlightMap. Objects put into QmlObjectListModel should derive from QmlComponentInfo and set the url property.
-    virtual const QmlObjectListModel *customMapItems();
-
-    /// GeoMap counterpart of customMapItems, shown when the Fly View uses the GeoMap engine. Same QmlComponentInfo/url
-    /// contract; each component is created in the map with its customMapObject, scene and surfaceModel properties set,
-    /// so its root should be a GeoMapItem (or declare those properties and pass scene/surfaceModel on to GeoMap items).
+    /// Allows custom builds to add custom items to the Fly View map. Objects put into QmlObjectListModel should derive
+    /// from QmlComponentInfo and set the url property. Each component is created in the map with its customMapObject,
+    /// scene and surfaceModel properties set, so its root should be a GeoMapItem (or declare those properties and pass
+    /// scene/surfaceModel on to GeoMap items).
     virtual const QmlObjectListModel* customGeoMapItems();
 
     /// Allows custom builds to add custom items to the plan file before the document is created.
@@ -254,5 +251,5 @@ private:
     void _setShowAdvancedUI(bool show);
 
     QGCOptions *_defaultOptions = nullptr;
-    QmlObjectListModel *_emptyCustomMapItems = nullptr;
+    QmlObjectListModel* _emptyCustomGeoMapItems = nullptr;
 };

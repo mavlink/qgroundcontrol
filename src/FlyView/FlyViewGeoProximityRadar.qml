@@ -16,18 +16,17 @@ import QGroundControl.Controls
 import QGroundControl.FlyView
 import QGroundControl.GeoMap
 
-/// Proximity sensor sector arcs around a vehicle: GeoMap-engine port of
-/// ProximityRadarMapView. The meters-to-pixels ratio is sampled through the
-/// camera pick ray at the vehicle's screen position instead of QtLocation's
-/// map-wide zoom-level sampling.
+/// Proximity sensor sector arcs around a vehicle. The meters-to-pixels ratio
+/// is sampled through the camera pick ray at the vehicle's screen position.
 GeoMapItem {
     id: root
+    objectName: "flyViewGeoProximityRadar"
 
     property var vehicle
     property double heading: vehicle ? vehicle.heading.value : Number.NaN
 
     coordinate: vehicle ? vehicle.coordinate : QtPositioning.coordinate()
-    visible: proximityValues.telemetryAvailable
+    visible: proximityValues.telemetryAvailable && coordinate.isValid
     width: detectionLimitCircle.width
     height: detectionLimitCircle.height
     anchorPoint: Qt.point(width / 2, height / 2)
