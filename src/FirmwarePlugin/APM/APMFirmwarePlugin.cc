@@ -660,6 +660,14 @@ bool APMFirmwarePlugin::supportsFenceHomeCircle(const Vehicle* vehicle) const
     return vehicle && (vehicle->versionCompare(4, 8, 0) >= 0);
 }
 
+// Only Plane (including QuadPlane) flies to the breach return point, at FENCE_RET_ALT rather than the point's altitude.
+// Checked against the vehicle type rather than the plugin, since an offline vehicle keeps its plugin when only its
+// vehicle type changes.
+bool APMFirmwarePlugin::supportsFenceBreachReturnPoint(const Vehicle* vehicle) const
+{
+    return vehicle && (vehicle->fixedWing() || vehicle->vtol());
+}
+
 const QVariantList &APMFirmwarePlugin::toolIndicators(const Vehicle *vehicle)
 {
     if (_toolIndicatorList.isEmpty()) {

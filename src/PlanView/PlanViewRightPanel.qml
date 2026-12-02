@@ -102,4 +102,14 @@ Item {
         _openPanel()
         planPanel.showItemInspector()
     }
+
+    function showBreachReturnPoint() {
+        _openPanel()
+        planPanel.showBreachReturnPoint()
+    }
+
+    function showFenceInspector() {
+        _openPanel()
+        planPanel.showFenceInspector()
+    }
 }

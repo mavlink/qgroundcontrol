@@ -38,8 +38,7 @@ You can create multiple regions by pressing the buttons multiple times, allowing
 1. Check a circular region's _Center on home_ checkbox in the fence inspector to keep it centred on the vehicle home position.
    The checkbox is offered when connected to a vehicle whose firmware supports these circles.
 
-The list also has a **Breach return point** entry.
-Select it and press **Set at map center** to add an optional point (with altitude) that the vehicle will fly to if it breaches the fence.
+Depending on the firmware, the GeoFence section may also show fence parameters, for example the breach action. ArduPilot planes also offer a **Breach Return Point** that the vehicle flies to if it breaches the fence (with `FENCE_ACTION` set to Guided), at the altitude of the `FENCE_RET_ALT` parameter. Other ArduPilot vehicles and PX4 do not use a breach return point.
 
 ## Edit/Delete a GeoFence
 

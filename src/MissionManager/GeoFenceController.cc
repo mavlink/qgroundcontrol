@@ -106,12 +106,17 @@ void GeoFenceController::_managerVehicleChanged(Vehicle* managerVehicle)
     });
     (void) connect(_managerVehicle, &Vehicle::firmwareVersionChanged, this,
                    &GeoFenceController::homeCircleSupportedChanged);
+    (void) connect(_managerVehicle, &Vehicle::firmwareTypeChanged, this,
+                   &GeoFenceController::breachReturnSupportedChanged);
+    (void) connect(_managerVehicle, &Vehicle::vehicleTypeChanged, this,
+                   &GeoFenceController::breachReturnSupportedChanged);
 
     connect(_managerVehicle->parameterManager(), &ParameterManager::parametersReadyChanged, this, &GeoFenceController::_parametersReady);
     _parametersReady();
 
     emit supportedChanged(supported());
     emit homeCircleSupportedChanged();
+    emit breachReturnSupportedChanged();
 }
 
 bool GeoFenceController::load(const QJsonObject& json, QString& errorString)
@@ -255,7 +260,9 @@ void GeoFenceController::sendToVehicle(void)
         qCCritical(GeoFenceControllerLog) << "GeoFenceController::sendToVehicle called while syncInProgress";
     } else {
         qCDebug(GeoFenceControllerLog) << "GeoFenceController::sendToVehicle";
-        _geoFenceManager->sendToVehicle(_breachReturnPoint, _polygons, _circles);
+        // A point from a plan made for another vehicle stays in the plan but is not sent to one that has no use for it
+        _geoFenceManager->sendToVehicle(breachReturnSupported() ? _breachReturnPoint : QGeoCoordinate(), _polygons,
+                                        _circles);
         setDirty(false);
     }
 }
@@ -389,31 +396,17 @@ bool GeoFenceController::showPlanFromManagerVehicle(void)
 
 void GeoFenceController::addInclusionPolygon(QGeoCoordinate topLeft, QGeoCoordinate bottomRight)
 {
-    QGeoCoordinate topRight(topLeft.latitude(), bottomRight.longitude());
-    QGeoCoordinate bottomLeft(bottomRight.latitude(), topLeft.longitude());
-
-    double halfWidthMeters = topLeft.distanceTo(topRight) / 2.0;
-    double halfHeightMeters = topLeft.distanceTo(bottomLeft) / 2.0;
-
-    QGeoCoordinate centerLeftEdge = topLeft.atDistanceAndAzimuth(halfHeightMeters, 180);
-    QGeoCoordinate centerTopEdge = topLeft.atDistanceAndAzimuth(halfWidthMeters, 90);
-    QGeoCoordinate center(centerLeftEdge.latitude(), centerTopEdge.longitude());
-
-    // Initial polygon is inset to take 3/4s of viewport with max width/height of 3000 meters
-    halfWidthMeters =   qMin(halfWidthMeters * 0.75, 1500.0);
-    halfHeightMeters =  qMin(halfHeightMeters * 0.75, 1500.0);
-
-    // Initial polygon has max width and height of 3000 meters
-    topLeft =           center.atDistanceAndAzimuth(halfWidthMeters, -90).atDistanceAndAzimuth(halfHeightMeters, 0);
-    topRight =          center.atDistanceAndAzimuth(halfWidthMeters, 90).atDistanceAndAzimuth(halfHeightMeters, 0);
-    bottomLeft =        center.atDistanceAndAzimuth(halfWidthMeters, -90).atDistanceAndAzimuth(halfHeightMeters, 180);
-    bottomRight =       center.atDistanceAndAzimuth(halfWidthMeters, 90).atDistanceAndAzimuth(halfHeightMeters, 180);
+    const QGCMapPolygon::DefaultShape shape = QGCMapPolygon::defaultShape(topLeft, bottomRight);
+    const auto corner = [&shape](double eastWest, double northSouth) {
+        return shape.center.atDistanceAndAzimuth(shape.halfWidthMeters, eastWest)
+            .atDistanceAndAzimuth(shape.halfHeightMeters, northSouth);
+    };
 
     QGCFencePolygon* polygon = new QGCFencePolygon(true /* inclusion */, this);
-    polygon->appendVertex(topLeft);
-    polygon->appendVertex(topRight);
-    polygon->appendVertex(bottomRight);
-    polygon->appendVertex(bottomLeft);
+    polygon->appendVertex(corner(-90, 0));
+    polygon->appendVertex(corner(90, 0));
+    polygon->appendVertex(corner(90, 180));
+    polygon->appendVertex(corner(-90, 180));
     _polygons.append(polygon);
 
     clearAllInteractive();
@@ -422,19 +415,10 @@ void GeoFenceController::addInclusionPolygon(QGeoCoordinate topLeft, QGeoCoordin
 
 void GeoFenceController::addInclusionCircle(QGeoCoordinate topLeft, QGeoCoordinate bottomRight)
 {
-    QGeoCoordinate topRight(topLeft.latitude(), bottomRight.longitude());
-    QGeoCoordinate bottomLeft(bottomRight.latitude(), topLeft.longitude());
+    const QGCMapPolygon::DefaultShape shape = QGCMapPolygon::defaultShape(topLeft, bottomRight);
+    const double radius = qMin(shape.halfWidthMeters, shape.halfHeightMeters);
 
-    // Initial radius is inset to take 3/4s of viewport and max of 1500 meters
-    double halfWidthMeters = topLeft.distanceTo(topRight) / 2.0;
-    double halfHeightMeters = topLeft.distanceTo(bottomLeft) / 2.0;
-    double radius = qMin(qMin(halfWidthMeters, halfHeightMeters) * 0.75, 1500.0);
-
-    QGeoCoordinate centerLeftEdge = topLeft.atDistanceAndAzimuth(halfHeightMeters, 180);
-    QGeoCoordinate centerTopEdge = topLeft.atDistanceAndAzimuth(halfWidthMeters, 90);
-    QGeoCoordinate center(centerLeftEdge.latitude(), centerTopEdge.longitude());
-
-    QGCFenceCircle* circle = new QGCFenceCircle(center, radius, true /* inclusion */, this);
+    QGCFenceCircle* circle = new QGCFenceCircle(shape.center, radius, true /* inclusion */, this);
     _appendCircle(circle);
 
     clearAllInteractive();
@@ -491,6 +475,16 @@ bool GeoFenceController::hasHomeCircle(void) const
     return false;
 }
 
+bool GeoFenceController::polygonTraceInProgress(void) const
+{
+    for (int i = 0; i < _polygons.count(); i++) {
+        if (_polygons.value<QGCFencePolygon*>(i)->traceMode()) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void GeoFenceController::_appendCircle(QGCFenceCircle* circle)
 {
     connect(circle, &QGCFenceCircle::homeCenteredChanged, this, &GeoFenceController::_updateHomeCircleCenters);
@@ -520,6 +514,11 @@ void GeoFenceController::_updateHomeCircleCenters(void)
         }
     }
     _circles.setDirty(listWasDirty);
+}
+
+bool GeoFenceController::breachReturnSupported(void) const
+{
+    return _managerVehicle && _managerVehicle->firmwarePlugin()->supportsFenceBreachReturnPoint(_managerVehicle);
 }
 
 /* Returns the radius of the "paramCircularFence"

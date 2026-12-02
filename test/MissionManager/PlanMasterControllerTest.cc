@@ -913,6 +913,24 @@ void PlanMasterControllerTest::_testPendingRallyTerrainBlocksSaveAndUpload()
     QCOMPARE(_masterController->readyForSaveState(), int(VisualMissionItem::ReadyForSave));
 }
 
+void PlanMasterControllerTest::_testFencePolygonTraceBlocksSaveAndUpload()
+{
+    const QGeoCoordinate center(47.3977, 8.5456);
+    GeoFenceController* const geoFenceController = _masterController->geoFenceController();
+    geoFenceController->addInclusionPolygon(center.atDistanceAndAzimuth(500, 315),
+                                            center.atDistanceAndAzimuth(500, 135));
+    QCOMPARE(_masterController->readyForSaveState(), int(VisualMissionItem::ReadyForSave));
+
+    // Tracing starts by clearing the polygon, so a save or upload meanwhile would drop the fence
+    QGCMapPolygon* const polygon = geoFenceController->polygons()->value<QGCMapPolygon*>(0);
+    QVERIFY(polygon);
+    polygon->setTraceMode(true);
+    QCOMPARE(_masterController->readyForSaveState(), int(VisualMissionItem::NotReadyForSaveData));
+
+    polygon->setTraceMode(false);
+    QCOMPARE(_masterController->readyForSaveState(), int(VisualMissionItem::ReadyForSave));
+}
+
 #include "UnitTest.h"
 
 UT_REGISTER_TEST(PlanMasterControllerTest, TestLabel::Integration, TestLabel::MissionManager)

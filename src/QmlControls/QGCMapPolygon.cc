@@ -600,6 +600,28 @@ bool QGCMapPolygon::isClockwise() const
     return sum >= 0.0;
 }
 
+QGCMapPolygon::DefaultShape QGCMapPolygon::defaultShape(const QGeoCoordinate& topLeft,
+                                                        const QGeoCoordinate& bottomRight)
+{
+    const QGeoCoordinate topRight(topLeft.latitude(), bottomRight.longitude());
+    const QGeoCoordinate bottomLeft(bottomRight.latitude(), topLeft.longitude());
+    const double halfWidthMeters = topLeft.distanceTo(topRight) / 2.0;
+    const double halfHeightMeters = topLeft.distanceTo(bottomLeft) / 2.0;
+    const QGeoCoordinate center(topLeft.atDistanceAndAzimuth(halfHeightMeters, 180).latitude(),
+                                topLeft.atDistanceAndAzimuth(halfWidthMeters, 90).longitude());
+
+    return {center, qMin(halfWidthMeters * 0.75, 1500.0), qMin(halfHeightMeters * 0.75, 1500.0)};
+}
+
+QVariantMap QGCMapPolygon::defaultShapeForBounds(const QGeoCoordinate& topLeft, const QGeoCoordinate& bottomRight)
+{
+    const DefaultShape shape = defaultShape(topLeft, bottomRight);
+
+    return {{QStringLiteral("center"), QVariant::fromValue(shape.center)},
+            {QStringLiteral("halfWidth"), shape.halfWidthMeters},
+            {QStringLiteral("halfHeight"), shape.halfHeightMeters}};
+}
+
 void QGCMapPolygon::verifyClockwiseWinding(void)
 {
     if (_polygonPath.count() <= 2) {
