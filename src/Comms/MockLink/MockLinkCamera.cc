@@ -849,7 +849,8 @@ void MockLinkCamera::_sendVideoStreamInformation(uint8_t compId, uint8_t streamI
         0,            // rotation
         70,           // hfov
         nameBA.constData(), uriBA.constData(), encoding,
-        0);           // encoding_sub
+        0,            // camera_device_id
+        0);           // vfov
     _mockLink->respondWithMavlinkMessage(msg);
 
     qCDebug(MockLinkCameraLog) << "Sent VIDEO_STREAM_INFORMATION for compId:" << compId << "stream:" << streamId
@@ -886,7 +887,8 @@ void MockLinkCamera::_sendVideoStreamStatus(uint8_t compId, uint8_t streamId)
                                                      2'000'000,  // bitrate (bits/s, matches encoder settings)
                                                      0,          // rotation
                                                      70,         // hfov
-                                                     0);         // encoding (reserved in status)
+                                                     0,          // camera_device_id
+                                                     0);         // vfov
     _mockLink->respondWithMavlinkMessage(msg);
 
     qCDebug(MockLinkCameraLog) << "Sent VIDEO_STREAM_STATUS for compId:" << compId << "stream:" << streamId;

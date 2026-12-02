@@ -21,6 +21,9 @@ import _bootstrap as _bootstrap
 from common.io import write_text_if_changed
 
 ENUM_DECL_RE = re.compile(r"^\s*typedef\s+enum\s+([A-Z_][A-Z0-9_]*)\b", re.MULTILINE)
+# mavgen tags WIP/deprecated/superseded enums with macros defined only in protocol.h, which
+# MAVLinkEnums.h does not include.
+ENUM_STATUS_MACRO_RE = re.compile(r"\s+MAVLINK_ENUM_(?:WIP|DEPRECATED|SUPERSEDED)\b")
 
 
 def extract_enum_block(dialect_header_path):
@@ -40,7 +43,7 @@ def extract_enum_block(dialect_header_path):
             break
         if in_enums:
             out.append(line)
-    return "".join(out)
+    return ENUM_STATUS_MACRO_RE.sub("", "".join(out))
 
 
 def find_dialects(mavlink_dir):

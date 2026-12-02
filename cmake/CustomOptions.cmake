@@ -161,7 +161,7 @@ set(QGC_MAVLINK_GIT_REPO
     CACHE STRING "MAVLink repository URL"
 )
 set(QGC_MAVLINK_GIT_TAG
-    "87da370c02e40f6f9a2eacf1b162d7f07e640467"
+    "4e2d89b80930fcf03b5f55b50adffa43547e1157"
     CACHE STRING "MAVLink repository commit/tag"
 )
 set(QGC_MAVLINK_DIALECT
