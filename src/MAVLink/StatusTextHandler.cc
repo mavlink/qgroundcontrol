@@ -66,13 +66,8 @@ bool StatusText::severityIsWarning() const
 
 StatusTextHandler::StatusTextHandler(QObject *parent)
     : QObject(parent)
-    , m_chunkedStatusTextTimer(new QTimer(this))
 {
     // qCDebug(StatusTextHandlerLog) << Q_FUNC_INFO << this;
-
-    m_chunkedStatusTextTimer->setSingleShot(true);
-    m_chunkedStatusTextTimer->setInterval(1000);
-    (void) connect(m_chunkedStatusTextTimer, &QTimer::timeout, this, &StatusTextHandler::_chunkedStatusTextTimeout);
 }
 
 StatusTextHandler::~StatusTextHandler()
@@ -301,9 +296,7 @@ void StatusTextHandler::_handleStatusText(const mavlink_message_t &message)
 
     const MAV_COMPONENT compId = static_cast<MAV_COMPONENT>(message.compid);
     if (m_chunkedStatusTextInfoMap.contains(compId) && (m_chunkedStatusTextInfoMap.value(compId).chunkId != statustext.id)) {
-        // We have an incomplete chunked status still pending
-        appendMissingChunk(m_chunkedStatusTextInfoMap[compId].rgMessageChunks);
-        _chunkedStatusTextCompleted(compId);
+        _chunkedStatusTextIncomplete(compId);
     }
 
     if (statustext.id == 0) {
@@ -322,32 +315,40 @@ void StatusTextHandler::_handleStatusText(const mavlink_message_t &message)
             (void) m_chunkedStatusTextInfoMap.insert(compId, chunkedInfo);
         }
 
-        QList<std::optional<QByteArray>>& chunks = m_chunkedStatusTextInfoMap[compId].rgMessageChunks;
+        ChunkedStatusTextInfo_t& chunkedInfo = m_chunkedStatusTextInfoMap[compId];
+        QList<std::optional<QByteArray>>& chunks = chunkedInfo.rgMessageChunks;
         if (statustext.chunk_seq >= chunks.size()) {
             // Chunks skipped in between stay nullopt and are rendered as missing
             chunks.resize(statustext.chunk_seq + 1);
         }
         chunks[statustext.chunk_seq] = chunkBytes;
 
-        m_chunkedStatusTextTimer->start();
+        if (!includesNullTerminator) {
+            if (!chunkedInfo.timer) {
+                chunkedInfo.timer = new QTimer(this);
+                chunkedInfo.timer->setSingleShot(true);
+                chunkedInfo.timer->setInterval(kChunkedStatusTextTimeoutMs);
+                (void) connect(chunkedInfo.timer, &QTimer::timeout, this,
+                               [this, compId]() { _chunkedStatusTextIncomplete(compId); });
+            }
+            chunkedInfo.timer->start();
+        }
     }
 
     if ((statustext.id == 0) || includesNullTerminator) {
         _chunkedStatusTextCompleted(compId);
     }
-
-    if (m_chunkedStatusTextInfoMap.empty()) {
-        m_chunkedStatusTextTimer->stop();
-    }
 }
 
-void StatusTextHandler::_chunkedStatusTextTimeout()
+void StatusTextHandler::_chunkedStatusTextIncomplete(MAV_COMPONENT compId)
 {
-    for (auto compId : m_chunkedStatusTextInfoMap.keys()) {
-        auto& chunkedInfo = m_chunkedStatusTextInfoMap[compId];
-        appendMissingChunk(chunkedInfo.rgMessageChunks);
-        _chunkedStatusTextCompleted(compId);
+    if (!m_chunkedStatusTextInfoMap.contains(compId)) {
+        return;
     }
+
+    auto& chunkedInfo = m_chunkedStatusTextInfoMap[compId];
+    appendMissingChunk(chunkedInfo.rgMessageChunks);
+    _chunkedStatusTextCompleted(compId);
 }
 
 void StatusTextHandler::_chunkedStatusTextCompleted(MAV_COMPONENT compId)
@@ -369,6 +370,10 @@ void StatusTextHandler::_chunkedStatusTextCompleted(MAV_COMPONENT compId)
     }
     (void) messageText.append(QString::fromUtf8(pendingBytes));
 
+    if (chunkedInfo.timer) {
+        chunkedInfo.timer->stop();
+        chunkedInfo.timer->deleteLater();
+    }
     (void) m_chunkedStatusTextInfoMap.remove(compId);
 
     emit textMessageReceived(compId, severity, messageText, "");

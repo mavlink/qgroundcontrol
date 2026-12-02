@@ -71,6 +71,9 @@ public:
 
     static QString getMessageText(const mavlink_message_t &message);
 
+    /// A chunked message is emitted as incomplete when its component sends no further chunk for this long.
+    static constexpr int kChunkedStatusTextTimeoutMs = 1000;
+
 signals:
     void newFormattedMessage(QString message);
     void textMessageReceived(MAV_COMPONENT componentid, MAV_SEVERITY severity, QString text, QString description);
@@ -81,16 +84,12 @@ signals:
     void formattedMessagesChanged();
     void newErrorMessage(QString message);
 
-private slots:
-    void _chunkedStatusTextTimeout();
-
 private:
     void _handleStatusText(const mavlink_message_t &message);
+    void _chunkedStatusTextIncomplete(MAV_COMPONENT compId);
     void _chunkedStatusTextCompleted(MAV_COMPONENT compId);
     void _resetUnreadSeverityCounts();
     static QString _displayText(const StatusText& message);
-
-    QTimer *m_chunkedStatusTextTimer = nullptr;
 
     bool m_multiComp = false;
     MAV_COMPONENT m_activeComponent = MAV_COMPONENT::MAV_COMPONENT_ENUM_END;
@@ -105,6 +104,7 @@ private:
         MAV_SEVERITY severity;
         // nullopt marks a chunk that was never received; an empty value is a received NUL-first terminator
         QList<std::optional<QByteArray>> rgMessageChunks;
+        QTimer* timer = nullptr;
     } ChunkedStatusTextInfo_t;
 
     QMap<MAV_COMPONENT, ChunkedStatusTextInfo_t> m_chunkedStatusTextInfoMap;
