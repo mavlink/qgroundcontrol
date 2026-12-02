@@ -105,6 +105,11 @@ TestCase {
               names: ["FD_ESCS_EN", "FD_ACT_EN"], params: ["FD_ESCS_EN"] },
             { tag: "escArmingFallsBackToMotorSwitch", row: "escArming",
               names: ["FD_ACT_EN"], params: ["FD_ACT_EN"] },
+            { tag: "reactionOverrideSpeedOnV118", row: "behavior",
+              names: ["COM_FAIL_ACT_T", "MAN_OVERRIDE_SPD"], params: ["COM_FAIL_ACT_T", "MAN_OVERRIDE_SPD"] },
+            { tag: "attitudeTiltErrorOnMain", row: "attitude",
+              names: ["FD_TILT_ERROR", "FD_TILT_ERROR_T", "COM_LKDOWN_TKO"],
+              params: ["FD_TILT_ERROR", "FD_TILT_ERROR_T", "COM_LKDOWN_TKO"] },
         ]
     }
 
@@ -201,6 +206,9 @@ TestCase {
             { tag: "windWarnParamMissingEnabled",  row: "highWind", values: { COM_WIND_MAX: 15, COM_WIND_MAX_ACT: 3 }, active: true },
             { tag: "attitudeRollParamMissingDisabled", row: "attitude", values: { FD_FAIL_P: 0 },                    active: false },
             { tag: "attitudeRollParamMissingEnabled",  row: "attitude", values: { FD_FAIL_P: 60 },                   active: true },
+            { tag: "attitudeTiltErrorDisabled", row: "attitude",   values: { FD_TILT_ERROR: -1 },                    active: false },
+            { tag: "attitudeTiltErrorZero",     row: "attitude",   values: { FD_TILT_ERROR: 0 },                     active: false },
+            { tag: "attitudeTiltErrorEnabled",  row: "attitude",   values: { FD_TILT_ERROR: 60 },                    active: true },
             { tag: "gnssNoneRequired",       row: "gnssLoss",     values: { SYS_HAS_NUM_GNSS: 0 },                   active: false },
             { tag: "gnssRequired",           row: "gnssLoss",     values: { SYS_HAS_NUM_GNSS: 1 },                   active: true },
             { tag: "imbalancedDisabledAction", row: "imbalancedPropeller", values: { FD_IMB_PROP_THR: 30, COM_IMB_PROP_ACT: -1 }, active: false },
