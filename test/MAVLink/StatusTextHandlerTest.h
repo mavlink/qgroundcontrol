@@ -19,9 +19,9 @@ private slots:
     void _testChunkedStatusTextReassembly_data();
     void _testChunkedStatusTextReassembly();
     void _testChunkedStatusTextLateChunkStartsNewSequence();
-    void _testChunkedStatusTextTimeoutAddsEllipsis();
-    void _testOtherComponentCompletionKeepsChunkTimeout_data();
-    void _testOtherComponentCompletionKeepsChunkTimeout();
+    void _testOtherComponentTrafficDoesNotDelayTimeout_data();
+    void _testOtherComponentTrafficDoesNotDelayTimeout();
+    void _testChunkIdChangeRestartsChunkTimeout();
     void _testChunkedStatusTextResetsWhenChunkIdChanges();
     void _testMavlinkMessageReceivedIgnoresNonStatusText();
 };

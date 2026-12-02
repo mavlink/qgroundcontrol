@@ -1,11 +1,13 @@
 #include "StatusTextHandlerTest.h"
 
+#include <cstring>
+
+#include <QtCore/QElapsedTimer>
+#include <QtCore/QTimer>
+#include <QtTest/QSignalSpy>
+
 #include "MAVLinkLib.h"
 #include "StatusTextHandler.h"
-
-#include <cstring>
-#include <QtCore/QMetaObject>
-#include <QtTest/QSignalSpy>
 
 namespace {
 
@@ -341,55 +343,101 @@ void StatusTextHandlerTest::_testChunkedStatusTextLateChunkStartsNewSequence()
     QCOMPARE(textSpy.takeFirst().at(2).toString(), QStringLiteral(" ... mid"));
 }
 
-void StatusTextHandlerTest::_testChunkedStatusTextTimeoutAddsEllipsis()
+void StatusTextHandlerTest::_testOtherComponentTrafficDoesNotDelayTimeout_data()
 {
-    StatusTextHandler statusTextHandler;
-
-    QSignalSpy textSpy(&statusTextHandler, &StatusTextHandler::textMessageReceived);
-    QVERIFY(textSpy.isValid());
-
-    const QByteArray chunk0(MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN, 'B');
-    statusTextHandler.mavlinkMessageReceived(_makeStatusTextMessage(MAV_COMP_ID_USER1, MAV_SEVERITY_INFO, chunk0, 7, 0));
-
-    const bool invoked = QMetaObject::invokeMethod(&statusTextHandler, "_chunkedStatusTextTimeout", Qt::DirectConnection);
-    QVERIFY(invoked);
-
-    QCOMPARE(textSpy.count(), 1);
-    const QString text = textSpy.takeFirst().at(2).toString();
-    QCOMPARE(text.length(), MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN + QStringLiteral(" ... ").length());
-    QVERIFY(text.endsWith(QStringLiteral(" ... ")));
+    QTest::addColumn<int>("otherChunkId");
+    QTest::addColumn<bool>("completeMessages");
+    QTest::addColumn<bool>("finishPending");
+    QTest::newRow("pendingThenTimeout") << 8 << false << false;
+    QTest::newRow("pendingThenComplete") << 8 << false << true;
+    QTest::newRow("completedChunked") << 8 << true << false;
+    QTest::newRow("completedIdZero") << 0 << true << false;
 }
 
-void StatusTextHandlerTest::_testOtherComponentCompletionKeepsChunkTimeout_data()
+void StatusTextHandlerTest::_testOtherComponentTrafficDoesNotDelayTimeout()
 {
-    QTest::addColumn<bool>("chunkedCompletion");
-    QTest::newRow("chunked") << true;
-    QTest::newRow("idZero") << false;
-}
-
-void StatusTextHandlerTest::_testOtherComponentCompletionKeepsChunkTimeout()
-{
-    QFETCH(bool, chunkedCompletion);
+    QFETCH(int, otherChunkId);
+    QFETCH(bool, completeMessages);
+    QFETCH(bool, finishPending);
+    const uint16_t otherId = static_cast<uint16_t>(otherChunkId);
 
     StatusTextHandler statusTextHandler;
     QSignalSpy textSpy(&statusTextHandler, &StatusTextHandler::textMessageReceived);
     QVERIFY(textSpy.isValid());
+
+    QString timedOutText;
+    (void) connect(&statusTextHandler, &StatusTextHandler::textMessageReceived, this,
+                   [&timedOutText](MAV_COMPONENT compId, MAV_SEVERITY, const QString& text, const QString&) {
+                       if (compId == MAV_COMP_ID_USER1) {
+                           timedOutText = text;
+                       }
+                   });
 
     const QByteArray pendingChunk(MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN, 'A');
+    const QByteArray otherChunk =
+        completeMessages ? QByteArrayLiteral("complete") : QByteArray(MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN, 'B');
     statusTextHandler.mavlinkMessageReceived(
         _makeStatusTextMessage(MAV_COMP_ID_USER1, MAV_SEVERITY_INFO, pendingChunk, 7, 0));
-    QCOMPARE(textSpy.count(), 0);
+    const auto otherMessage = _makeStatusTextMessage(MAV_COMP_ID_USER2, MAV_SEVERITY_INFO, otherChunk, otherId, 0);
+    statusTextHandler.mavlinkMessageReceived(otherMessage);
 
-    statusTextHandler.mavlinkMessageReceived(_makeStatusTextMessage(
-        MAV_COMP_ID_USER2, MAV_SEVERITY_INFO, QByteArrayLiteral("complete"), chunkedCompletion ? 8 : 0, 0));
-    QCOMPARE(textSpy.count(), 1);
-    QCOMPARE(textSpy.at(0).at(0).toInt(), static_cast<int>(MAV_COMP_ID_USER2));
+    QTimer trafficTimer;
+    int trafficCount = 0;
+    (void) connect(&trafficTimer, &QTimer::timeout, &statusTextHandler, [&]() {
+        ++trafficCount;
+        statusTextHandler.mavlinkMessageReceived(otherMessage);
+    });
+    trafficTimer.start(StatusTextHandler::kChunkedStatusTextTimeoutMs / 10);
 
-    QTRY_COMPARE_WITH_TIMEOUT(textSpy.count(), 2, 3000);
-    const QList<QVariant> pendingArgs = textSpy.at(1);
-    QCOMPARE(pendingArgs.at(0).toInt(), static_cast<int>(MAV_COMP_ID_USER1));
-    QCOMPARE(pendingArgs.at(2).toString(),
+    QVERIFY_TRUE_WAIT(!timedOutText.isEmpty(), TestTimeout::mediumMs());
+    trafficTimer.stop();
+    QVERIFY(trafficCount > 0);
+    QCOMPARE(timedOutText, QString(MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN, 'A') + QStringLiteral(" ... "));
+
+    if (completeMessages) {
+        // The first message, one per traffic tick, and the timed out sequence
+        QCOMPARE(textSpy.count(), trafficCount + 2);
+    } else {
+        QCOMPARE(textSpy.count(), 1);
+        if (finishPending) {
+            statusTextHandler.mavlinkMessageReceived(
+                _makeStatusTextMessage(MAV_COMP_ID_USER2, MAV_SEVERITY_INFO, QByteArrayLiteral("end"), otherId, 1));
+            QCOMPARE(textSpy.count(), 2);
+        } else {
+            QCOMPARE_TRUE_WAIT(textSpy.count(), 2, TestTimeout::mediumMs());
+        }
+        QCOMPARE(textSpy.at(1).at(0).toInt(), static_cast<int>(MAV_COMP_ID_USER2));
+        QCOMPARE(textSpy.at(1).at(2).toString(), QString(MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN, 'B') +
+                                                     (finishPending ? QStringLiteral("end") : QStringLiteral(" ... ")));
+    }
+}
+
+void StatusTextHandlerTest::_testChunkIdChangeRestartsChunkTimeout()
+{
+    StatusTextHandler statusTextHandler;
+    QSignalSpy textSpy(&statusTextHandler, &StatusTextHandler::textMessageReceived);
+    QVERIFY(textSpy.isValid());
+
+    const QByteArray firstChunk(MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN, 'A');
+    const QByteArray secondChunk(MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN, 'B');
+    statusTextHandler.mavlinkMessageReceived(
+        _makeStatusTextMessage(MAV_COMP_ID_USER1, MAV_SEVERITY_INFO, firstChunk, 7, 0));
+
+    // Sent at half the chunk timeout: a timer left over from the first sequence would end the second one
+    // after about half its timeout. The stopwatch starts first so a stall can only lengthen the measurement.
+    QElapsedTimer secondSequenceTimer;
+    QTimer::singleShot(StatusTextHandler::kChunkedStatusTextTimeoutMs / 2, &statusTextHandler, [&]() {
+        secondSequenceTimer.start();
+        statusTextHandler.mavlinkMessageReceived(
+            _makeStatusTextMessage(MAV_COMP_ID_USER1, MAV_SEVERITY_INFO, secondChunk, 8, 0));
+    });
+
+    QCOMPARE_TRUE_WAIT(textSpy.count(), 2, TestTimeout::mediumMs());
+    QVERIFY(secondSequenceTimer.elapsed() >= StatusTextHandler::kChunkedStatusTextTimeoutMs * 3 / 4);
+    QCOMPARE(textSpy.at(0).at(2).toString(),
              QString(MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN, 'A') + QStringLiteral(" ... "));
+    QCOMPARE(textSpy.at(1).at(2).toString(),
+             QString(MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN, 'B') + QStringLiteral(" ... "));
 }
 
 void StatusTextHandlerTest::_testChunkedStatusTextResetsWhenChunkIdChanges()
