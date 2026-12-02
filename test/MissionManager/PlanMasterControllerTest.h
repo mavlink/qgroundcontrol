@@ -55,6 +55,7 @@ private slots:
     void _testRallyPointDefaultAltitude();
     void _testRallyPointFramesSurviveVehicleRoundTrip();
     void _testPendingRallyTerrainBlocksSaveAndUpload();
+    void _testFencePolygonTraceBlocksSaveAndUpload();
 
 private:
     enum DirtyScenario

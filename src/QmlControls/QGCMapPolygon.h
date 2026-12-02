@@ -84,6 +84,21 @@ public:
     Q_INVOKABLE void beginReset (void);
     Q_INVOKABLE void endReset   (void);
 
+    struct DefaultShape
+    {
+        QGeoCoordinate center;
+        double halfWidthMeters = 0;
+        double halfHeightMeters = 0;
+    };
+
+    /// Center and half sizes of the shape a new polygon or circle starts with in the bounds of the ground in view:
+    /// three quarters of them, at most 3000 meters across
+    static DefaultShape defaultShape(const QGeoCoordinate& topLeft, const QGeoCoordinate& bottomRight);
+
+    /// defaultShape() for QML, as {center, halfWidth, halfHeight}
+    Q_INVOKABLE static QVariantMap defaultShapeForBounds(const QGeoCoordinate& topLeft,
+                                                         const QGeoCoordinate& bottomRight);
+
     /// Saves the polygon to the json object.
     ///     @param json Json object to save to
     void saveToJson(QJsonObject& json);

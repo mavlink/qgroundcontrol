@@ -27,7 +27,7 @@ public:
     Q_PROPERTY(QmlObjectListModel*  polygons                READ polygons                                           CONSTANT)
     Q_PROPERTY(QmlObjectListModel*  circles                 READ circles                                            CONSTANT)
     Q_PROPERTY(QGeoCoordinate       breachReturnPoint       READ breachReturnPoint      WRITE setBreachReturnPoint  NOTIFY breachReturnPointChanged)
-    Q_PROPERTY(Fact*                breachReturnAltitude    READ breachReturnAltitude                               CONSTANT)
+    Q_PROPERTY(bool breachReturnSupported READ breachReturnSupported NOTIFY breachReturnSupportedChanged)
 
     // Radius of the "paramCircularFence" which is called the "Geofence Failsafe" in PX4 and the "Circular Geofence" on ArduPilot
     Q_PROPERTY(double               paramCircularFence      READ paramCircularFence                                 NOTIFY paramCircularFenceChanged)
@@ -62,7 +62,12 @@ public:
     double  paramCircularFence  (void);
     bool homeCircleSupported(void) const;
     bool hasHomeCircle(void) const;
-    Fact*   breachReturnAltitude(void) { return &_breachReturnAltitudeFact; }
+
+    /// A polygon is being traced on the map: tracing starts by clearing it, so the fence is incomplete until it ends
+    bool polygonTraceInProgress(void) const;
+
+    /// The vehicle flies to the breach return point, see FirmwarePlugin::supportsFenceBreachReturnPoint
+    bool breachReturnSupported(void) const;
 
     // Overrides from PlanElementController
     bool supported                  (void) const final;
@@ -93,6 +98,7 @@ signals:
     void paramCircularFenceChanged      (void);
     void homeCircleSupportedChanged(void);
     void hasHomeCircleChanged(void);
+    void breachReturnSupportedChanged(void);
 
 private slots:
     void _fenceListDirtyChanged     (bool dirty);

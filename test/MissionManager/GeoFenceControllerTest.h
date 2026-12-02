@@ -3,7 +3,7 @@
 #include "MissionTest.h"
 
 /// Tests GeoFenceController support for home-centered circular fences
-/// (MAV_CMD_NAV_FENCE_HOME_CIRCLE_INCLUSION) against an ArduPilot MockLink.
+/// (MAV_CMD_NAV_FENCE_HOME_CIRCLE_INCLUSION) and the breach return point against an ArduPilot MockLink.
 class GeoFenceControllerTest : public MissionTest
 {
     Q_OBJECT
@@ -20,4 +20,5 @@ private slots:
     void _testHomeCircleJsonRoundTrip();
     void _testCircleJsonVersionMatchesHomeCentered_data();
     void _testCircleJsonVersionMatchesHomeCentered();
+    void _testBreachReturnPointNotSentWhenUnsupported();
 };

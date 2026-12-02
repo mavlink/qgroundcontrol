@@ -245,4 +245,28 @@ void GeoFenceControllerTest::_testCircleJsonVersionMatchesHomeCentered()
     }
 }
 
+void GeoFenceControllerTest::_testBreachReturnPointNotSentWhenUnsupported()
+{
+    // The fixture's vehicle is an ArduCopter, which does not fly to a breach return point
+    GeoFenceController* const controller = geoFenceController();
+    QVERIFY(!controller->breachReturnSupported());
+    addCircle(controller);
+    const QGeoCoordinate home = home2D();
+    controller->setBreachReturnPoint(QGeoCoordinate(home.latitude(), home.longitude(), 50.0));
+
+    GeoFenceManager* const manager = vehicle()->geoFenceManager();
+    QSignalSpy sendSpy(manager, &GeoFenceManager::sendComplete);
+    controller->sendToVehicle();
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 1, TestTimeout::mediumMs());
+    QCOMPARE(sendSpy.takeFirst().at(0).toBool(), false);
+
+    QSignalSpy loadSpy(controller, &GeoFenceController::loadComplete);
+    controller->loadFromVehicle();
+    QTRY_COMPARE_WITH_TIMEOUT(loadSpy.count(), 1, TestTimeout::mediumMs());
+
+    QCOMPARE(manager->missionItems().count(), 1);
+    QCOMPARE(manager->missionItems().first()->command(), MAV_CMD_NAV_FENCE_CIRCLE_INCLUSION);
+    QVERIFY(!manager->breachReturnPoint().isValid());
+}
+
 UT_REGISTER_TEST(GeoFenceControllerTest, TestLabel::Integration, TestLabel::MissionManager)

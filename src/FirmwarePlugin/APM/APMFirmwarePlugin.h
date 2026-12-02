@@ -55,6 +55,7 @@ public:
     bool sendHomePositionToVehicle() const override { return true; }
 
     bool supportsFenceHomeCircle(const Vehicle* vehicle) const override;
+    bool supportsFenceBreachReturnPoint(const Vehicle* vehicle) const override;
     QString missionCommandOverrides(QGCMAVLink::VehicleClass_t vehicleClass) const override;
     QString _internalParameterMetaDataFile(const Vehicle* vehicle) const override;
     MAV_AUTOPILOT _autopilotType() const override { return MAV_AUTOPILOT_ARDUPILOTMEGA; }

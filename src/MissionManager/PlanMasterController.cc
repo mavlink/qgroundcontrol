@@ -772,6 +772,10 @@ int PlanMasterController::readyForSaveState(void) const
         return missionState;
     }
 
+    if (_geoFenceController.polygonTraceInProgress()) {
+        return VisualMissionItem::NotReadyForSaveData;
+    }
+
     if (_rallyPointController.terrainQueryPending()) {
         return VisualMissionItem::NotReadyForSaveTerrain;
     }
