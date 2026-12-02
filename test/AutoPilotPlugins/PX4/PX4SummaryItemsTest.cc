@@ -105,6 +105,15 @@ void PX4SummaryItemsTest::_summaryItems_data()
     QTest::newRow("flightModes/externalModeNotRunning")
         << "Flight Modes" << QVariantMap{{"RC_MAP_FLTM_BTN", 1}, {"COM_FLTMODE2", 100}}
         << QStringList{"Flight Mode 2=External Mode 1 (not running):Normal"};
+
+    // MockLink has the PX4 v1.18 DShot parameters: no DSHOT_BIDIR_EN or MOT_POLE_COUNT, a pole count per motor
+    QTest::newRow("esc/pwm") << "ESC" << QVariantMap{} << QStringList{"Output=PWM:Normal"};
+    QTest::newRow("esc/dshot") << "ESC" << QVariantMap{{"PWM_MAIN_TIM0", -3}}
+                               << QStringList{"Output=DShot:Normal", "Bidirectional DShot=Disabled:Muted",
+                                              "Motor Poles=14:Normal"};
+    QTest::newRow("esc/bidirectionalDShotMixedPoles")
+        << "ESC" << QVariantMap{{"PWM_MAIN_TIM0", -6}, {"DSHOT_MOT_POL2", 12}}
+        << QStringList{"Output=DShot:Normal", "Bidirectional DShot=Enabled:Normal", "Motor Poles=Mixed:Normal"};
 }
 
 void PX4SummaryItemsTest::_summaryItems()
