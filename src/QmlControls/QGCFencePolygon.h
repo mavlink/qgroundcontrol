@@ -15,6 +15,11 @@ public:
     const QGCFencePolygon& operator=(const QGCFencePolygon& other);
 
     Q_PROPERTY(bool inclusion READ inclusion WRITE setInclusion NOTIFY inclusionChanged)
+    /// MAV_FENCE_ACTION values tried in order on breach; empty: the vehicle's configured action
+    Q_PROPERTY(QList<int> breachActions READ breachActions WRITE setBreachActions NOTIFY breachActionsChanged)
+
+    /// Sets breach action index (0: action, 1-2: fallbacks); MAV_FENCE_ACTION_DEFAULT clears it and the ones after it
+    Q_INVOKABLE void setBreachAction(int index, int action);
 
     /// Saves the QGCFencePolygon to the json object.
     ///     @param json Json object to save to
@@ -32,8 +37,13 @@ public:
     bool inclusion      (void) const { return _inclusion; }
     void setInclusion   (bool inclusion);
 
+    QList<int> breachActions(void) const { return _breachActions; }
+
+    void setBreachActions(const QList<int>& breachActions);
+
 signals:
     void inclusionChanged   (bool inclusion);
+    void breachActionsChanged(void);
 
 private slots:
     void _setDirty(void);
@@ -42,8 +52,12 @@ private:
     void _init(void);
 
     bool _inclusion;
+    QList<int> _breachActions;
 
     static constexpr int _jsonCurrentVersion = 1;
+    /// Polygons with breach actions are written as version 2 so older readers reject them rather than
+    /// loading them without their actions
+    static constexpr int _jsonBreachActionsVersion = 2;
 
     static constexpr const char* _jsonInclusionKey = "inclusion";
 };

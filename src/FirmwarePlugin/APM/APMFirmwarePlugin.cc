@@ -668,6 +668,14 @@ bool APMFirmwarePlugin::supportsFenceBreachReturnPoint(const Vehicle* vehicle) c
     return vehicle && (vehicle->fixedWing() || vehicle->vtol());
 }
 
+QList<int> APMFirmwarePlugin::supportedFenceBreachActions(const Vehicle* vehicle) const
+{
+    if (!vehicle || (vehicle->versionCompare(4, 8, 0) < 0)) {
+        return {};
+    }
+    return _fenceBreachActions(vehicle);
+}
+
 const QVariantList &APMFirmwarePlugin::toolIndicators(const Vehicle *vehicle)
 {
     if (_toolIndicatorList.isEmpty()) {

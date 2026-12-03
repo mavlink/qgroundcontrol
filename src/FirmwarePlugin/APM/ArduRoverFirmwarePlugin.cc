@@ -115,3 +115,9 @@ uint32_t ArduRoverFirmwarePlugin::_convertToCustomFlightModeEnum(uint32_t val) c
         return UINT32_MAX;
     }
 }
+
+QList<int> ArduRoverFirmwarePlugin::_fenceBreachActions(const Vehicle* /*vehicle*/) const
+{
+    return {MAV_FENCE_ACTION_REPORT, MAV_FENCE_ACTION_HOLD, MAV_FENCE_ACTION_SMART_RTL, MAV_FENCE_ACTION_RTL,
+            MAV_FENCE_ACTION_TERMINATE};
+}

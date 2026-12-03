@@ -194,3 +194,14 @@ uint32_t ArduPlaneFirmwarePlugin::_convertToCustomFlightModeEnum(uint32_t val) c
         return UINT32_MAX;
     }
 }
+
+QList<int> ArduPlaneFirmwarePlugin::_fenceBreachActions(const Vehicle* vehicle) const
+{
+    QList<int> actions = {MAV_FENCE_ACTION_REPORT, MAV_FENCE_ACTION_HOLD, MAV_FENCE_ACTION_GOTO_RETURN_POINT,
+                          MAV_FENCE_ACTION_RTL};
+    // Land is QLAND, which lands where the vehicle is; only a QuadPlane has it
+    if (vehicle && vehicle->vtol()) {
+        actions.append(MAV_FENCE_ACTION_LAND);
+    }
+    return actions;
+}
