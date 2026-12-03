@@ -36,6 +36,8 @@ target_sources(
         APMLoggingComponent.h
         APMMotorComponent.cc
         APMMotorComponent.h
+        APMMotorIdentificationController.cc
+        APMMotorIdentificationController.h
         APMServoComponent.cc
         APMServoComponent.h
         APMPowerComponent.cc
@@ -121,6 +123,7 @@ qt_add_qml_module(
         APMLightsComponent.qml
         APMLightsComponentSummary.qml
         APMMotorComponent.qml
+        APMMotorIdentification.qml
         APMServoComponent.qml
         APMNotSupported.qml
         APMPowerComponentSummary.qml
@@ -155,6 +158,7 @@ qt_add_resources(
     PREFIX "/json"
     FILES
         APMFollowComponent.FactMetaData.json
+        APMMotorLayouts.json
 )
 
 qt_add_resources(

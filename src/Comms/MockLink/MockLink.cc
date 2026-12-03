@@ -2321,7 +2321,7 @@ void MockLink::_handleCommandLong(const mavlink_message_t &msg)
         break;
     }
     case MAV_CMD_DO_MOTOR_TEST:
-        commandResult = MAV_RESULT_ACCEPTED;
+        commandResult = _motorTestRejected ? MAV_RESULT_DENIED : MAV_RESULT_ACCEPTED;
         break;
     case MAV_CMD_FIXED_MAG_CAL_YAW:
         // PX4 large vehicle compass calibration: the tests send the result as a status text
