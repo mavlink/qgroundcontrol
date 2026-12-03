@@ -121,7 +121,7 @@ GeoMapItem {
             const coordinate = root.altitudeMode === GeoMapItem.Absolute
                 ? GeoMapAltitude.coordinateUnderCursor(camera, target, root.scenePosition.z,
                                                        root.scene.verticalScale * root.scene.terrainScale, root.dragHeightAt)
-                : root.surfaceModel.surfaceCoordinateAtScreenPoint(camera, target, root.scene.verticalScale * root.scene.terrainScale)
+                : GeoMapAltitude.groundCoordinateUnderCursor(root.scene, root.surfaceModel, target)
             if (coordinate.isValid) {
                 root.dragged(coordinate)
             }

@@ -28,6 +28,7 @@
 #include "Fact.h"
 #include "FactMetaData.h"
 #include "FlightPathGeometry.h"
+#include "FlightPathSegment.h"
 #include "GeoFenceController.h"
 #include "GeoMapCamera.h"
 #include "GeoMapItem.h"
@@ -76,6 +77,10 @@ const char* kRallyVisuals = "planView_rallyPointMapVisuals";
 const char* kStatusHint = "planToolbar_statusHint";
 const char* kTakeoffButton = "planToolStrip_takeoffButton";
 const char* kWaypointButton = "planToolStrip_waypointButton";
+const char* kHomeMarker = "planView_homeMarker";
+
+// The home pin stands on its tip, under the marker of a takeoff from home: a point in its head, clear of that marker
+constexpr qreal kHomeMarkerHeadFractionY = 0.25;
 
 PlanViewSettings* planViewSettings()
 {
@@ -975,8 +980,30 @@ void PlanPanelUITest::_testItemMenuActsOnInspectedItem()
              "Move to previous did not move the inspected item");
 }
 
+void PlanPanelUITest::_testGeoMapMarkerClickSelectsItem_data()
+{
+    QTest::addColumn<int>("itemIndex");
+    QTest::addColumn<bool>("arduCopter");
+
+    QTest::newRow("mission item") << 1 << false;
+    QTest::newRow("home") << 0 << false;
+    // An ArduCopter takeoff climbs over the launch position and has no coordinate of its own
+    QTest::newRow("takeoff without a coordinate") << 1 << true;
+}
+
 void PlanPanelUITest::_testGeoMapMarkerClickSelectsItem()
 {
+    QFETCH(int, itemIndex);
+    QFETCH(bool, arduCopter);
+
+    if (arduCopter && !apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware support is not built");
+    }
+    std::optional<OfflineVehicleScope> vehicleScope;
+    if (arduCopter) {
+        vehicleScope.emplace(QGCMAVLink::FirmwareClassArduPilot, QGCMAVLink::VehicleClassMultiRotor);
+    }
+
     _startPlanPanel(true /* geoMapEngine */);
     if (QTest::currentTestFailed())
         return;
@@ -990,20 +1017,27 @@ void PlanPanelUITest::_testGeoMapMarkerClickSelectsItem()
     MissionController* const controller = _missionController();
     QVERIFY(controller);
     const int itemCount = controller->visualItems()->count();
-    VisualMissionItem* const target = controller->visualItems()->value<VisualMissionItem*>(1);
+    VisualMissionItem* const target = controller->visualItems()->value<VisualMissionItem*>(itemIndex);
     QVERIFY(target);
     QVERIFY2(controller->currentPlanViewItem() != target, "The target item must start unselected");
+    QCOMPARE(target->specifiesCoordinate(), !arduCopter);
+    // Without a coordinate the item is shown where the vehicle launches from
+    const QGeoCoordinate shownAt = arduCopter ? controller->plannedHomePosition() : target->coordinate();
 
-    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
-    QVERIFY(map);
-    QVariant screenPoint;
-    QVERIFY(QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, screenPoint),
-                                      Q_ARG(QVariant, QVariant::fromValue(target->coordinate())),
-                                      Q_ARG(QVariant, false)));
-    const QPointF point = screenPoint.toPointF();
-    QVERIFY2(QRectF(QPointF(0, 0), map->size()).contains(point), "The target item is not on screen");
-    QVERIFY2(clickItemFraction(QStringLiteral("planView_map"), point.x() / map->width(), point.y() / map->height()),
-             "Failed to click the item marker");
+    if (itemIndex == 0) {
+        QVERIFY2(clickItemFraction(QLatin1String(kHomeMarker), 0.5, kHomeMarkerHeadFractionY),
+                 "Failed to click the home marker");
+    } else {
+        QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+        QVERIFY(map);
+        QVariant screenPoint;
+        QVERIFY(QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, screenPoint),
+                                          Q_ARG(QVariant, QVariant::fromValue(shownAt)), Q_ARG(QVariant, false)));
+        const QPointF point = screenPoint.toPointF();
+        QVERIFY2(QRectF(QPointF(0, 0), map->size()).contains(point), "The target item is not on screen");
+        QVERIFY2(clickItemFraction(QStringLiteral("planView_map"), point.x() / map->width(), point.y() / map->height()),
+                 "Failed to click the item marker");
+    }
 
     QVERIFY2(waitForCondition([&] { return controller->currentPlanViewItem() == target; }, 2000,
                               QStringLiteral("marker selects item")),
@@ -1014,27 +1048,52 @@ void PlanPanelUITest::_testGeoMapMarkerClickSelectsItem()
 
 void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem_data()
 {
+    QTest::addColumn<QString>("marker");
     QTest::addColumn<bool>("dragCurrentItem");
     QTest::addColumn<QString>("tab");
     QTest::addColumn<int>("modifier");
 
-    QTest::newRow("current item moves") << true << QStringLiteral("mission") << int(Qt::NoModifier);
-    QTest::newRow("other item pans the map") << false << QStringLiteral("mission") << int(Qt::NoModifier);
+    QTest::newRow("current item moves") << QStringLiteral("item") << true << QStringLiteral("mission")
+                                        << int(Qt::NoModifier);
+    QTest::newRow("other item pans the map")
+        << QStringLiteral("item") << false << QStringLiteral("mission") << int(Qt::NoModifier);
     QTest::newRow("current item off the mission layer pans the map")
-        << true << QStringLiteral("fence") << int(Qt::NoModifier);
+        << QStringLiteral("item") << true << QStringLiteral("fence") << int(Qt::NoModifier);
     QTest::newRow("shift drag of the current item orbits the map")
-        << true << QStringLiteral("mission") << int(Qt::ShiftModifier);
+        << QStringLiteral("item") << true << QStringLiteral("mission") << int(Qt::ShiftModifier);
     QTest::newRow("control drag of the current item looks around")
-        << true << QStringLiteral("mission") << int(Qt::ControlModifier);
+        << QStringLiteral("item") << true << QStringLiteral("mission") << int(Qt::ControlModifier);
+    QTest::newRow("selected home moves") << QStringLiteral("home") << true << QStringLiteral("mission")
+                                         << int(Qt::NoModifier);
+    QTest::newRow("unselected home pans the map")
+        << QStringLiteral("home") << false << QStringLiteral("mission") << int(Qt::NoModifier);
+    // Home is placed on the Plan tab, where no item is selected on the map
+    QTest::newRow("home on the plan layer moves")
+        << QStringLiteral("home") << false << QStringLiteral("plan") << int(Qt::NoModifier);
+    // An ArduCopter takeoff climbs over the launch position and has no coordinate of its own
+    QTest::newRow("selected takeoff without a coordinate moves the launch position")
+        << QStringLiteral("launchTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier);
 }
 
 void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
 {
+    QFETCH(QString, marker);
     QFETCH(bool, dragCurrentItem);
     QFETCH(QString, tab);
     QFETCH(int, modifier);
     const auto modifiers = Qt::KeyboardModifiers(modifier);
-    const bool expectMove = dragCurrentItem && (tab == QStringLiteral("mission")) && !modifiers;
+    const bool homeMarker = marker == QStringLiteral("home");
+    const bool launchTakeoff = marker == QStringLiteral("launchTakeoff");
+    const bool homeOnPlanLayer = homeMarker && (tab == QStringLiteral("plan"));
+    const bool expectMove = (homeOnPlanLayer || (dragCurrentItem && (tab == QStringLiteral("mission")))) && !modifiers;
+
+    if (launchTakeoff && !apmFirmwareSupported()) {
+        QSKIP("ArduPilot firmware support is not built");
+    }
+    std::optional<OfflineVehicleScope> vehicleScope;
+    if (launchTakeoff) {
+        vehicleScope.emplace(QGCMAVLink::FirmwareClassArduPilot, QGCMAVLink::VehicleClassMultiRotor);
+    }
 
     _startPlanPanel(true /* geoMapEngine */);
     if (QTest::currentTestFailed())
@@ -1052,11 +1111,27 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
     MissionController* const controller = _missionController();
     QVERIFY(controller);
     const int itemCount = controller->visualItems()->count();
-    VisualMissionItem* const current = controller->currentPlanViewItem();
-    VisualMissionItem* const target =
-        dragCurrentItem ? current : controller->visualItems()->value<VisualMissionItem*>(itemCount - 2);
+    VisualMissionItem* target = controller->currentPlanViewItem();
+    if (homeMarker) {
+        target = controller->visualItems()->value<VisualMissionItem*>(0);
+    } else if (launchTakeoff) {
+        target = controller->visualItems()->value<VisualMissionItem*>(1);
+    } else if (!dragCurrentItem) {
+        target = controller->visualItems()->value<VisualMissionItem*>(itemCount - 2);
+    }
     QVERIFY(target);
+    if (dragCurrentItem) {
+        controller->setCurrentPlanViewSeqNum(target->sequenceNumber(), true /* force */);
+    }
+    VisualMissionItem* const current = controller->currentPlanViewItem();
     QCOMPARE(target == current, dragCurrentItem);
+    QCOMPARE(target->specifiesCoordinate(), !launchTakeoff);
+    // The home and takeoff altitudes follow the ground under the launch position
+    const bool movesLaunchPosition = homeMarker || launchTakeoff;
+    // Without a coordinate the item is shown where the vehicle launches from
+    const auto markerCoordinate = [&] {
+        return launchTakeoff ? controller->plannedHomePosition() : target->coordinate();
+    };
 
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
@@ -1068,33 +1143,69 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
         return projected ? map->mapToScene(screenPoint.toPointF()).toPoint() : QPoint(-1, -1);
     };
 
-    const QGeoCoordinate before = target->coordinate();
+    // A home altitude that no terrain answer gives, to tell a drag that keeps it from one that resets it
+    constexpr double homeAltitudeBefore = 123.0;
+    auto* const homeAltitudeFact =
+        controller->visualItems()->value<VisualMissionItem*>(0)->property("plannedHomePositionAltitude").value<Fact*>();
+    QVERIFY(homeAltitudeFact);
+    homeAltitudeFact->setRawValue(homeAltitudeBefore);
+    QCOMPARE(controller->plannedHomePosition().altitude(), homeAltitudeBefore);
+
+    const QGeoCoordinate before = markerCoordinate();
     const double altitudeBefore = target->property("amslEntryAlt").toDouble();
     const QPoint start = windowPoint(before);
     QVERIFY2(map->contains(map->mapFromScene(start)), "The marker is not on screen");
     const QPoint delta(-70, 50);
+    // As after a save: only the drag can mark the plan as changed
+    controller->setDirty(false);
+    // The home altitude as the drag first moves home, before a terrain query for the new position can answer
+    double homeAltitudeOnMove = qQNaN();
+    bool homeMoved = false;
+    const auto altitudeConnection =
+        connect(controller, &MissionController::plannedHomePositionChanged, controller, [&] {
+            if (!homeMoved) {
+                homeMoved = true;
+                homeAltitudeOnMove = controller->plannedHomePosition().altitude();
+            }
+        });
+    const auto altitudeGuard = qScopeGuard([&] { disconnect(altitudeConnection); });
+    QPoint press = start;
+    if (homeMarker) {
+        QQuickItem* const pin = findVisibleItem(_rootItem, QLatin1String(kHomeMarker));
+        QVERIFY2(pin, "The home marker is not shown");
+        press = pin->mapToScene(QPointF(pin->width() / 2, pin->height() * kHomeMarkerHeadFractionY)).toPoint();
+    }
 
-    QTest::mousePress(_window, Qt::LeftButton, modifiers, start);
+    QTest::mousePress(_window, Qt::LeftButton, modifiers, press);
     constexpr int steps = 10;
     for (int i = 1; i <= steps; i++) {
-        QTest::mouseMove(_window, start + ((delta * i) / steps));
+        QTest::mouseMove(_window, press + ((delta * i) / steps));
     }
-    QTest::mouseRelease(_window, Qt::LeftButton, modifiers, start + delta);
+    QTest::mouseRelease(_window, Qt::LeftButton, modifiers, press + delta);
 
     if (expectMove) {
-        QVERIFY2(waitForCondition([&] { return target->coordinate().distanceTo(before) > 1.0; }, 2000,
+        QVERIFY2(waitForCondition([&] { return markerCoordinate().distanceTo(before) > 1.0; }, 2000,
                                   QStringLiteral("item moved")),
                  "Dragging the current item's marker did not move the item");
-        // The marker ends up under the cursor, with the item's altitude untouched
-        const QPoint end = windowPoint(target->coordinate());
+        // The marker follows the cursor from where it was grabbed, so the item moves as far as the cursor did, with
+        // its altitude untouched
+        const QPoint end = windowPoint(markerCoordinate());
         QVERIFY2((end - (start + delta)).manhattanLength() <= 4,
-                 qPrintable(QStringLiteral("Marker ended at %1,%2 instead of under the cursor at %3,%4")
+                 qPrintable(QStringLiteral("Item ended at %1,%2 instead of the drag distance away at %3,%4")
                                 .arg(end.x())
                                 .arg(end.y())
                                 .arg(start.x() + delta.x())
                                 .arg(start.y() + delta.y())));
-        QVERIFY(qFuzzyCompare(target->property("amslEntryAlt").toDouble(), altitudeBefore));
-        QCOMPARE(controller->currentPlanViewItem(), target);
+        if (!movesLaunchPosition) {
+            QVERIFY(qFuzzyCompare(target->property("amslEntryAlt").toDouble(), altitudeBefore));
+        }
+        // A drag of the launch position only moves it horizontally: it keeps the home altitude
+        if (movesLaunchPosition) {
+            QVERIFY(homeMoved);
+            QCOMPARE(homeAltitudeOnMove, homeAltitudeBefore);
+        }
+        QVERIFY2(controller->dirty(), "The drag did not mark the plan as changed");
+        QCOMPARE(controller->currentPlanViewItem(), current);
     } else {
         // The press went to the map gesture: the map followed the cursor and the item stayed put
         if (!modifiers) {
@@ -1102,9 +1213,134 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
                                       QStringLiteral("map panned")),
                      "Dragging another item's marker did not pan the map");
         }
-        QVERIFY2(target->coordinate().distanceTo(before) < 0.01, "Dragging a non-current marker moved its item");
+        QVERIFY2(markerCoordinate().distanceTo(before) < 0.01, "Dragging a non-current marker moved its item");
+        QVERIFY2(!controller->dirty(), "A drag that moved nothing marked the plan as changed");
     }
     QCOMPARE(controller->visualItems()->count(), itemCount);
+}
+
+void PlanPanelUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg_data()
+{
+    QTest::addColumn<bool>("geoMapEngine");
+    QTest::addColumn<bool>("invalidEditorValue");
+    QTest::addColumn<bool>("steepLegIn3D");
+
+    QTest::newRow("QtLocation") << false << false << false;
+    QTest::newRow("GeoMap") << true << false << false;
+    // Inserting switches the item being edited, which an invalid value in its editor blocks
+    QTest::newRow("QtLocation, invalid value in the editor") << false << true << false;
+    QTest::newRow("GeoMap, invalid value in the editor") << true << true << false;
+    // A climb has no length on the ground, but is long on screen in a tilted view
+    QTest::newRow("GeoMap, steep leg in 3D") << true << false << true;
+}
+
+void PlanPanelUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg()
+{
+    QFETCH(bool, geoMapEngine);
+    QFETCH(bool, invalidEditorValue);
+    QFETCH(bool, steepLegIn3D);
+
+    _startPlanPanel(geoMapEngine);
+    if (QTest::currentTestFailed())
+        return;
+
+    _buildMission(2);
+    if (QTest::currentTestFailed())
+        return;
+    // Disarm the Waypoint tool so that only the split indicator can insert an item
+    QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to disarm the Waypoint tool");
+
+    MissionController* const controller = _missionController();
+    QVERIFY(controller);
+    const int itemCount = controller->visualItems()->count();
+    VisualMissionItem* const current = controller->currentPlanViewItem();
+    QCOMPARE(current, controller->visualItems()->value<VisualMissionItem*>(itemCount - 1));
+    const auto* const segment = controller->property("splitSegment").value<FlightPathSegment*>();
+    QVERIFY2(segment, "The leg arriving at the current item is not the split segment");
+    const QGeoCoordinate midpoint = segment->midpoint();
+    QVERIFY(midpoint.isValid());
+
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    const QString indicatorName =
+        geoMapEngine ? QStringLiteral("geoMapMissionSplitIndicator") : QStringLiteral("planView_splitIndicator");
+    QVERIFY2(waitForCondition(
+                 [&] {
+                     const auto indicators = findGeoMapItems(map, indicatorName);
+                     return !indicators.isEmpty() && indicators.first()->isVisible();
+                 },
+                 3000, QStringLiteral("split indicator shown")),
+             "The split indicator is not shown on the current leg");
+
+    if (geoMapEngine) {
+        QQuickItem* const indicator = findGeoMapItems(map, indicatorName).first();
+        const QGeoCoordinate shownAt = indicator->property("coordinate").value<QGeoCoordinate>();
+        QVERIFY2(shownAt.distanceTo(midpoint) < 1.0, "The split indicator is not in the middle of the leg");
+    }
+    if (steepLegIn3D) {
+        const auto indicatorVisible = [&] { return findGeoMapItems(map, indicatorName).first()->isVisible(); };
+        // The current item climbs 400 m straight up from the previous one: the leg is a point on a top-down map
+        auto* const previous = controller->visualItems()->value<SimpleMissionItem*>(itemCount - 2);
+        auto* const climbTo = qobject_cast<SimpleMissionItem*>(current);
+        QVERIFY(previous && climbTo);
+        climbTo->altitude()->setRawValue(previous->altitude()->rawValue().toDouble() + 400.0);
+        climbTo->setCoordinate(previous->coordinate());
+        QVERIFY2(waitForCondition([&] { return !indicatorVisible(); }, 3000, QStringLiteral("split indicator hidden")),
+                 "The split indicator shows on a leg with no length on screen");
+
+        auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
+        QVERIFY2(camera, "GeoMapCamera not found");
+        camera->setMode(GeoMapCamera::Mode::Mode3D);
+        QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000,
+                                  QStringLiteral("3D tilt")),
+                 "The camera did not tilt into 3D");
+        QVERIFY2(waitForCondition(indicatorVisible, 3000, QStringLiteral("split indicator shown in 3D")),
+                 "The split indicator is not shown on a climb that is long on screen in 3D");
+
+        // Halfway up the climb, clear of the markers at its two ends
+        const auto* const climb = controller->property("splitSegment").value<FlightPathSegment*>();
+        QVERIFY(climb);
+        QVERIFY(qAbs(climb->coord2AMSLAlt() - climb->coord1AMSLAlt() - 400.0) < 0.01);
+        const double shownAltitude =
+            findGeoMapItems(map, indicatorName).first()->property("coordinate").value<QGeoCoordinate>().altitude();
+        QVERIFY2(qAbs(shownAltitude - (climb->coord1AMSLAlt() + 200.0)) < 0.01,
+                 qPrintable(QStringLiteral("The split indicator is at %1 m on a climb from %2 m to %3 m")
+                                .arg(shownAltitude)
+                                .arg(climb->coord1AMSLAlt())
+                                .arg(climb->coord2AMSLAlt())));
+        return;
+    }
+    if (invalidEditorValue) {
+        QQuickItem* editorField = nullptr;
+        QVERIFY2(waitForCondition(
+                     [&] {
+                         editorField = findFactTextField(
+                             findVisibleItem(_rootItem, QStringLiteral("planPanel_inspectorEditor"), 0));
+                         return editorField != nullptr;
+                     },
+                     2000, QStringLiteral("editor field")),
+                 "The item editor shows no Fact text field");
+        const QVariant validValue = editorField->property("fact").value<QObject*>()->property("valueString");
+        QVERIFY2(enterInvalidValue(editorField), "Non-numeric value was accepted");
+        QVERIFY2(clickButton(indicatorName), "Failed to click the split indicator");
+        QCOMPARE(controller->visualItems()->count(), itemCount);
+        QCOMPARE(controller->currentPlanViewItem(), current);
+        QVERIFY(restoreValidValue(editorField, validValue));
+        return;
+    }
+    QVERIFY2(clickButton(indicatorName), "Failed to click the split indicator");
+
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == itemCount + 1; }, 2000,
+                              QStringLiteral("waypoint inserted")),
+             "Clicking the split indicator did not insert a waypoint");
+    // The new waypoint is in the middle of the leg, before the item the leg arrived at, and is the one being edited
+    VisualMissionItem* const inserted = controller->visualItems()->value<VisualMissionItem*>(itemCount - 1);
+    QVERIFY(inserted);
+    QCOMPARE(controller->visualItems()->value<VisualMissionItem*>(itemCount), current);
+    QVERIFY2(inserted->coordinate().distanceTo(midpoint) < 1.0,
+             qPrintable(QStringLiteral("Inserted %1 m from the middle of the leg")
+                            .arg(inserted->coordinate().distanceTo(midpoint))));
+    QCOMPARE(controller->currentPlanViewItem(), inserted);
 }
 
 void PlanPanelUITest::_testGeoMapRallyMarkerClickSelectsPoint()

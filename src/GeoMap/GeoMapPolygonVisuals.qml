@@ -27,6 +27,7 @@ Item {
     property color borderColor: QGroundControl.globalPalette.mapMissionTrajectory
     property real borderWidth: 3
     property color fillColor: "transparent"
+    property color altColor: "transparent"  ///< Fill while mapPolygon.showAltColor is set (a terrain collision)
     property real extrudeHeightMeters: 0    ///< 3D fence wall height, see GeoMapPolygon
     property color extrudeColor: Qt.alpha(borderColor, 0.25)
     property real node3DOpacity: 1          ///< Dimming of the wall, see GeoMapItem.node3DOpacity
@@ -144,7 +145,7 @@ Item {
         coordinates: root._path
         strokeColor: root.borderColor
         strokeWidth: root.borderWidth
-        fillColor: root.fillColor
+        fillColor: (root.mapPolygon && root.mapPolygon.showAltColor) ? root.altColor : root.fillColor
         extrudeHeightMeters: root.extrudeHeightMeters
         extrudeColor: root.extrudeColor
         node3DOpacity: root.node3DOpacity

@@ -7,6 +7,8 @@ import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.GeoMap
 
+import "GeoMapAltitude.js" as GeoMapAltitude
+
 /// Screen-space handle that reports the coordinate it is dragged to, on the
 /// same surface the handle is drawn on so it stays under the cursor at any tilt
 GeoMapItem {
@@ -99,7 +101,7 @@ GeoMapItem {
             // ground-clamped ones on the rendered terrain
             const coordinate = (handle.altitudeMode === GeoMapItem.Absolute)
                 ? scene.camera.coordinateAtScreenPoint(target, handle.scenePosition.z)
-                : handle.surfaceModel.surfaceCoordinateAtScreenPoint(scene.camera, target, scene.verticalScale * scene.terrainScale)
+                : GeoMapAltitude.groundCoordinateUnderCursor(scene, handle.surfaceModel, target)
             if (coordinate.isValid) {
                 if (!handle._dragging) {
                     handle._dragging = true

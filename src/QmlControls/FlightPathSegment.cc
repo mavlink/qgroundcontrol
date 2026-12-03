@@ -34,9 +34,9 @@ void FlightPathSegment::setCoordinate1(const QGeoCoordinate &coordinate)
 {
     if (_coord1 != coordinate) {
         _coord1 = coordinate;
+        _updateTotalDistance();
         emit coordinate1Changed(_coord1);
         _delayedTerrainPathQueryTimer.start();
-        _updateTotalDistance();
     }
 }
 
@@ -44,9 +44,9 @@ void FlightPathSegment::setCoordinate2(const QGeoCoordinate &coordinate)
 {
     if (_coord2 != coordinate) {
         _coord2 = coordinate;
+        _updateTotalDistance();
         emit coordinate2Changed(_coord2);
         _delayedTerrainPathQueryTimer.start();
-        _updateTotalDistance();
     }
 }
 
@@ -92,8 +92,8 @@ bool FlightPathSegment::setSplinePath(const QVariantList& splinePath)
         _splineSampleDistances.append(distance);
     }
 
-    emit splinePathChanged();
     _updateTotalDistance();
+    emit splinePathChanged();
     // The terrain under the leg follows the samples, so it must be sampled again
     _delayedTerrainPathQueryTimer.start();
     return true;
@@ -126,6 +126,29 @@ double FlightPathSegment::amslAltitudeAtDistance(double distance) const
         return _coord1AMSLAlt;
     }
     return _coord1AMSLAlt + ((_coord2AMSLAlt - _coord1AMSLAlt) * qBound(0.0, distance / _totalDistance, 1.0));
+}
+
+QGeoCoordinate FlightPathSegment::midpoint() const
+{
+    if (!_coord1.isValid() || !_coord2.isValid()) {
+        return QGeoCoordinate();
+    }
+
+    const double halfDistance = _totalDistance / 2;
+    QGeoCoordinate from = _coord1;
+    QGeoCoordinate to = _coord2;
+    double fraction = 0.5;
+    if (_splineSampleDistances.count() > 1) {
+        const int span = _splineSpanAtDistance(halfDistance, fraction);
+        from = _splinePath[span].value<QGeoCoordinate>();
+        to = _splinePath[span + 1].value<QGeoCoordinate>();
+    }
+
+    const QGeoCoordinate point = from.atDistanceAndAzimuth(from.distanceTo(to) * fraction, from.azimuthTo(to));
+    // A climb straight up has no distance to be halfway along: its midpoint is halfway up
+    const double altitude =
+        (_totalDistance > 0) ? amslAltitudeAtDistance(halfDistance) : ((_coord1AMSLAlt + _coord2AMSLAlt) / 2);
+    return QGeoCoordinate(point.latitude(), point.longitude(), altitude);
 }
 
 double FlightPathSegment::splineParameterAtDistance(double distance) const

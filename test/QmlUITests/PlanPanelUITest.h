@@ -32,7 +32,10 @@ private slots:
     void _testPanelHeightSelectsLayout();
     void _testDividerResizesListAndInspector();
     void _testItemMenuActsOnInspectedItem();
+    void _testGeoMapMarkerClickSelectsItem_data();
     void _testGeoMapMarkerClickSelectsItem();
+    void _testSplitIndicatorInsertsWaypointOnTheCurrentLeg_data();
+    void _testSplitIndicatorInsertsWaypointOnTheCurrentLeg();
     void _testGeoMapMarkerShowsWhileTerrainAltitudePending();
     void _testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCursor_data();
     void _testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCursor();

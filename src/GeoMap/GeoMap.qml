@@ -56,6 +56,7 @@ Item {
     property rect followViewportRect: Qt.rect(0, 0, width, height)   ///< Map area the followed vehicle is kept within
     property var followOccluders: []                                ///< Rects within the viewport covered by host UI
     property bool followOffscreenVehicle: true                      ///< false: the map is not recentered when the vehicle leaves the viewport
+    property bool showGCSLocation: true                             ///< false: the ground station marker is not shown
 
     // Live SurfaceModel stats for debug overlays
     property alias patchCount: patchModel.patchCount
@@ -600,7 +601,7 @@ Item {
         anchorPoint: Qt.point(gcsImage.width / 2, gcsImage.height / 2)
         width: gcsImage.width
         height: gcsImage.height
-        visible: gcsIndicator._gcsPosition.isValid
+        visible: root.showGCSLocation && gcsIndicator._gcsPosition.isValid
 
         readonly property var _gcsPosition: QGroundControl.positionManager.gcsPosition
         readonly property real _gcsHeading: QGroundControl.positionManager.gcsHeading

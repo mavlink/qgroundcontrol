@@ -13,6 +13,7 @@
 #include "CameraCalc.h"
 #include "CorridorScanComplexItem.h"
 #include "FlightPathSegment.h"
+#include "GeoFenceController.h"
 #include "LandingComplexItem.h"
 #include "MissionController.h"
 #include "MissionSettingsItem.h"
@@ -20,6 +21,7 @@
 #include "PlanMasterController.h"
 #include "PlanViewSettings.h"
 #include "QmlObjectListModel.h"
+#include "RallyPointController.h"
 #include "SettingsManager.h"
 #include "SimpleMissionItem.h"
 #include "StructureScanComplexItem.h"
@@ -1416,6 +1418,133 @@ void MissionControllerTest::_testTerrainSplineBelowTerrainCollides()
     // Arriving level, the climb has no overshoot
     verticalSegment.setSplinePath(verticalSplinePath(5.0));
     QTRY_VERIFY_WITH_TIMEOUT(!verticalSegment.terrainCollision(), TestTimeout::longMs());
+}
+
+void MissionControllerTest::_testHomeMoveMarksPlanWithItemsChanged_data()
+{
+    QTest::addColumn<QString>("content");
+    QTest::addColumn<bool>("expectDirty");
+
+    // A plan with only its home position has nothing to save
+    QTest::newRow("empty plan") << QString() << false;
+    QTest::newRow("mission item") << QStringLiteral("mission") << true;
+    // The home position is saved with a plan that has no mission items too
+    QTest::newRow("fence only") << QStringLiteral("fence") << true;
+    QTest::newRow("rally point only") << QStringLiteral("rally") << true;
+}
+
+void MissionControllerTest::_testHomeMoveMarksPlanWithItemsChanged()
+{
+    QFETCH(QString, content);
+    QFETCH(bool, expectDirty);
+
+    _initForFirmwareType(MAV_AUTOPILOT_PX4);
+    const QGeoCoordinate home = Coord::zurich();
+    _missionController->setHomePosition(home);
+
+    if (content == QStringLiteral("mission")) {
+        _missionController->insertSimpleMissionItem(home.atDistanceAndAzimuth(100, 0), 1);
+    } else if (content == QStringLiteral("fence")) {
+        _masterController->geoFenceController()->addInclusionPolygon(home.atDistanceAndAzimuth(200, 315),
+                                                                     home.atDistanceAndAzimuth(200, 135));
+    } else if (content == QStringLiteral("rally")) {
+        _masterController->rallyPointController()->addPoint(home.atDistanceAndAzimuth(100, 90));
+    }
+    QCOMPARE(_masterController->containsItems(), !content.isEmpty());
+
+    // As after a save
+    _masterController->missionController()->setDirty(false);
+    _masterController->geoFenceController()->setDirty(false);
+    _masterController->rallyPointController()->setDirty(false);
+    QVERIFY(!_missionController->dirty());
+
+    _missionController->setHomePosition(home.atDistanceAndAzimuth(50, 90));
+    QCOMPARE(_missionController->dirty(), expectDirty);
+}
+
+void MissionControllerTest::_testSegmentMidpointIsHalfwayAlongTheLeg_data()
+{
+    QTest::addColumn<bool>("spline");
+    QTest::addColumn<bool>("vertical");
+    QTest::addColumn<double>("originAlt");
+    QTest::addColumn<double>("destinationAlt");
+
+    QTest::newRow("straight leg") << false << false << 100.0 << 200.0;
+    QTest::newRow("straight leg with an unknown altitude") << false << false << 100.0 << qQNaN();
+    QTest::newRow("spline leg") << true << false << 100.0 << 200.0;
+    // A climb straight up has no length to be halfway along: its midpoint is halfway up
+    QTest::newRow("vertical leg") << false << true << 100.0 << 200.0;
+}
+
+void MissionControllerTest::_testSegmentMidpointIsHalfwayAlongTheLeg()
+{
+    QFETCH(bool, spline);
+    QFETCH(bool, vertical);
+    QFETCH(double, originAlt);
+    QFETCH(double, destinationAlt);
+
+    const QGeoCoordinate start = Coord::zurich();
+    const QGeoCoordinate launch = start.atDistanceAndAzimuth(300, 0);
+    const QGeoCoordinate origin(launch.latitude(), launch.longitude(), originAlt);
+    const QGeoCoordinate target = vertical ? launch : launch.atDistanceAndAzimuth(300, 90);
+    const QGeoCoordinate destination(target.latitude(), target.longitude(), destinationAlt);
+    FlightPathSegment segment(FlightPathSegment::SegmentTypeGeneric, origin, originAlt, destination, destinationAlt,
+                              false /* queryTerrainData */, nullptr);
+
+    // The legs of the path the vehicle flies: the two ends, or the samples of a spline arriving from the south
+    QList<QGeoCoordinate> path = {origin, destination};
+    if (spline) {
+        const QList<FlightPathSegment::SplinePoint> points = {
+            {.coord = QGeoCoordinate(start.latitude(), start.longitude(), originAlt), .navTarget = true},
+            {.coord = origin, .flyThrough = true, .navTarget = true},
+            {.coord = destination, .spline = true, .navTarget = true},
+        };
+        const QVariantList splinePath = FlightPathSegment::splineSegmentPath(points, 2);
+        QVERIFY(splinePath.count() > 2);
+        // The map moves its split button when the path changes, so the midpoint must already be that of the new path
+        QGeoCoordinate midpointOnChange;
+        connect(&segment, &FlightPathSegment::splinePathChanged, &segment,
+                [&] { midpointOnChange = segment.midpoint(); });
+        segment.setSplinePath(splinePath);
+        QCOMPARE(midpointOnChange, segment.midpoint());
+        path.clear();
+        for (const QVariant& sample : splinePath) {
+            path.append(sample.value<QGeoCoordinate>());
+        }
+    }
+
+    const QGeoCoordinate midpoint = segment.midpoint();
+    QVERIFY(midpoint.isValid());
+
+    // The midpoint is on the path, with as much of it behind as ahead, at the altitude the path has there
+    double lengthBefore = qQNaN();
+    double altitudeOnPath = qQNaN();
+    double travelled = 0;
+    for (int i = 1; i < path.count(); i++) {
+        const double legLength = path[i - 1].distanceTo(path[i]);
+        const double toMidpoint = path[i - 1].distanceTo(midpoint);
+        if (qIsNaN(lengthBefore) && (qAbs(toMidpoint + midpoint.distanceTo(path[i]) - legLength) < 0.01)) {
+            lengthBefore = travelled + toMidpoint;
+            const double along = (legLength > 0) ? (toMidpoint / legLength) : 0.5;
+            altitudeOnPath = path[i - 1].altitude() + ((path[i].altitude() - path[i - 1].altitude()) * along);
+        }
+        travelled += legLength;
+    }
+    QVERIFY2(!qIsNaN(lengthBefore), "The midpoint is not on the path");
+    QVERIFY2(qAbs(lengthBefore - (travelled / 2)) < 0.1, qPrintable(QString::number(lengthBefore)));
+    QVERIFY(qAbs(travelled - segment.totalDistance()) < 0.01);
+
+    if (qIsNaN(originAlt) || qIsNaN(destinationAlt)) {
+        QVERIFY(qIsNaN(midpoint.altitude()));
+    } else {
+        QVERIFY2(qAbs(midpoint.altitude() - altitudeOnPath) < 0.01, qPrintable(QString::number(midpoint.altitude())));
+        QVERIFY((midpoint.altitude() > originAlt) && (midpoint.altitude() < destinationAlt));
+    }
+
+    if (spline) {
+        // The curve leaves the chord between the two ends, so their midpoint is not on it
+        QVERIFY(midpoint.distanceTo(origin.atDistanceAndAzimuth(150, 90)) > 5.0);
+    }
 }
 
 void MissionControllerTest::_testSplineExitIgnoresNextRun()

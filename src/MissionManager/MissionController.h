@@ -98,7 +98,7 @@ public:
     /// Returns the visual item index for the given VisualMissionItem object, or -1 if not found
     Q_INVOKABLE int visualItemIndexForObject(QObject* object) const;
 
-    /// Set the planned home position from a map click
+    /// The user moved the planned home position on the map. Marks a plan that has items as changed.
     Q_INVOKABLE void setHomePosition(QGeoCoordinate coordinate);
 
     /// Add a new simple mission item to the list

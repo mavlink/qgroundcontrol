@@ -14,6 +14,8 @@ import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.GeoMap
 
+import "GeoMapAltitude.js" as GeoMapAltitude
+
 /// Google Maps-style teardrop marker anchored at its tip. Shows an inner dot
 /// by default, or a short label when one is set.
 GeoMapItem {
@@ -21,6 +23,8 @@ GeoMapItem {
 
     property color color: qgcPal.mapIndicator
     property alias label: labelText.text
+    property bool pickable: false   ///< The marker takes clicks and drags; false lets them through to the map
+    property bool draggable: false  ///< The marker can be dragged; the map is not panned meanwhile
 
     readonly property real _headRadius: width / 2
 
@@ -30,6 +34,9 @@ GeoMapItem {
     readonly property real _tangentAngle: Math.acos(Math.min(1, _headRadius / (height - _headRadius)))
     readonly property real _tangentDX: _headRadius * Math.sin(_tangentAngle)
     readonly property real _tangentY: _headRadius + _headRadius * Math.cos(_tangentAngle)
+
+    signal clicked()
+    signal dragged(var coordinate)  ///< Position on the terrain the marker was dragged to
 
     width: ScreenTools.defaultFontPixelHeight * 1.25
     height: width * 1.4
@@ -84,5 +91,20 @@ GeoMapItem {
         y: root._headRadius - height / 2
         color: "white"
         font.bold: true
+    }
+
+    GeoMapMarkerMouseArea {
+        anchors.fill: parent
+        marker: root
+        enabled: root.pickable
+        draggable: root.draggable
+
+        onMarkerClicked: root.clicked()
+        onDragged: (target) => {
+            const coordinate = GeoMapAltitude.groundCoordinateUnderCursor(root.scene, root.surfaceModel, target)
+            if (coordinate.isValid) {
+                root.dragged(coordinate)
+            }
+        }
     }
 }
