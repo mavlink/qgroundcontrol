@@ -331,12 +331,6 @@ public:
     /// Return VehicleTypes::versionNotSetValue if remapping is not supported for the given major version.
     virtual int remapParamNameHigestMinorVersionNumber(int /*majorVersionNumber*/) const { return VehicleTypes::versionNotSetValue; }
 
-    /// @return true: Motors are coaxial like an X8 config, false: Quadcopter for example
-    virtual bool multiRotorCoaxialMotors(Vehicle* /*vehicle*/) const { return false; }
-
-    /// @return true: X confiuration, false: Plus configuration
-    virtual bool multiRotorXConfig(Vehicle* /*vehicle*/) const { return false; }
-
     /// Return the resource file which contains the set of params loaded for offline editing.
     virtual QString offlineEditingParamFile(Vehicle* /*vehicle*/) const { return QString(); }
 

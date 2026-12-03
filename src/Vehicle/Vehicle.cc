@@ -1456,16 +1456,6 @@ int Vehicle::motorCount()
     return QGCMAVLink::motorCount(_vehicleType, frameType);
 }
 
-bool Vehicle::coaxialMotors()
-{
-    return _firmwarePlugin->multiRotorCoaxialMotors(this);
-}
-
-bool Vehicle::xConfigMotors()
-{
-    return _firmwarePlugin->multiRotorXConfig(this);
-}
-
 void Vehicle::_activeVehicleChanged(Vehicle *newActiveVehicle)
 {
     _isActiveVehicle = newActiveVehicle == this;

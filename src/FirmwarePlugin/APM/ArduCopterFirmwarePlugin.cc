@@ -1,5 +1,4 @@
 #include "ArduCopterFirmwarePlugin.h"
-#include "ParameterManager.h"
 #include "Vehicle.h"
 
 bool ArduCopterFirmwarePlugin::_remapParamNameIntialized = false;
@@ -172,11 +171,6 @@ ArduCopterFirmwarePlugin::~ArduCopterFirmwarePlugin()
 int ArduCopterFirmwarePlugin::remapParamNameHigestMinorVersionNumber(int majorVersionNumber) const
 {
     return ((majorVersionNumber == 4) ? 7 : Vehicle::versionNotSetValue);
-}
-
-bool ArduCopterFirmwarePlugin::multiRotorXConfig(Vehicle *vehicle) const
-{
-    return (vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, "FRAME")->rawValue().toInt() != 0);
 }
 
 QString ArduCopterFirmwarePlugin::pauseFlightMode() const

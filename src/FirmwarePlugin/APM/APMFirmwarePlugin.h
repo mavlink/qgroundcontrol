@@ -88,8 +88,6 @@ protected:
 
     void setSupportedModes(QList<APMCustomMode> supportedModes) { _supportedModes = supportedModes; }
 
-    bool _coaxialMotors = false;
-
     const QString _guidedFlightMode = tr("Guided");
     const QString _rtlFlightMode = tr("RTL");
     const QString _smartRtlFlightMode = tr("Smart RTL");
