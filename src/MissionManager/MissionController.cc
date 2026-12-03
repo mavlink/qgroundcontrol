@@ -1932,6 +1932,12 @@ void MissionController::setHomePosition(QGeoCoordinate coordinate)
 {
     if (_settingsItem) {
         _settingsItem->setCoordinate(coordinate);
+        // MissionSettingsItem::setCoordinate is also used while loading, so it does not mark the plan as changed. A
+        // plan with only its home position has nothing to save yet, while one with only a fence or rally points
+        // saves its home position too.
+        if (_masterController->containsItems()) {
+            setDirty(true);
+        }
     }
 }
 

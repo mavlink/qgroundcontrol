@@ -8,9 +8,10 @@ import QGroundControl.GeoMap
 
 /// GeoMap-engine drop-in for the QtLocation FlightMap of Plan View. GeoMapView provides the editorMap contract Plan
 /// View and its panels consume (center, zoomLevel, toCoordinate/fromCoordinate, setVisibleRegion, mapClicked, ...).
-/// The plan is displayed; the current simple mission item and rally point can be dragged, a fence is selected by
-/// clicking it, and the selected fence and the breach return point can be edited. Editing pattern items on this map
-/// is not supported yet.
+/// The plan is displayed; the current simple mission item, the home position (while it is selected or being placed)
+/// and the current rally point can be dragged, the current leg can be split, a fence is selected by clicking it, and
+/// the selected fence and the breach return point can be edited. Editing pattern items on this map is not supported
+/// yet.
 GeoMapView {
     id: root
 
@@ -18,6 +19,7 @@ GeoMapView {
     property rect centerViewport: Qt.rect(0, 0, width, height) ///< Part of the map not covered by Plan View tools
     property real missionOpacity: 1                            ///< Dims the mission while another layer is edited
     property bool missionInteractive: false                    ///< The current mission item can be dragged on the map
+    property bool homeInteractive: false                       ///< Home is being placed: its marker can be dragged
     property real rallyOpacity: 1                              ///< Dims the rally points while another layer is edited
     property bool rallyInteractive: false                      ///< Rally points can be selected and the current one dragged
     property real fenceOpacity: 1                              ///< Dims the fence while another layer is edited
@@ -27,12 +29,16 @@ GeoMapView {
     readonly property var _missionController: planMasterController ? planMasterController.missionController : null
     readonly property var _rallyPointController: planMasterController ? planMasterController.rallyPointController : null
     readonly property var _geoFenceController: planMasterController ? planMasterController.geoFenceController : null
+    readonly property var _settingsItem: _missionController && _missionController.visualItems.count > 0
+                                         ? _missionController.visualItems.get(0) : null
     readonly property var _plannedHomePosition: _missionController ? _missionController.plannedHomePosition : QtPositioning.coordinate()
 
     property var _missionItemSelectionPanel: null
 
     /// A mission item marker was picked on the map
     signal itemSelected(int sequenceNumber)
+    /// The split button of the current leg was clicked; coordinate is where a waypoint goes
+    signal splitRequested(var coordinate)
     /// The breach return point marker was picked on the map
     signal breachReturnPointSelected()
     /// A fence was picked on the map and is now the selected one
@@ -97,13 +103,28 @@ GeoMapView {
     allowVehicleLocationCenter: true
     // The plan is edited away from the vehicle: only the one-time centering applies
     followOffscreenVehicle: false
+    showGCSLocation: false
 
     GeoMapPin {
+        objectName: "planView_homeMarker"
         scene: root.scene
         surfaceModel: root.surfaceModel
         coordinate: root._plannedHomePosition
         visible: root._plannedHomePosition.isValid
         label: qsTr("H")
+        pickable: root.missionInteractive || root.homeInteractive
+        draggable: root.homeInteractive
+                   || (root.missionInteractive && !!root._settingsItem && root._settingsItem.isCurrentItem)
+
+        // While home is being placed there is no mission item to select
+        onClicked: {
+            if (root.missionInteractive && root._settingsItem) {
+                root.itemSelected(root._settingsItem.sequenceNumber)
+            }
+        }
+        // The drag only moves home horizontally, keeping its altitude: the ground pick has none
+        onDragged: (coordinate) => root._missionController.setHomePosition(QtPositioning.coordinate(
+                       coordinate.latitude, coordinate.longitude, root._plannedHomePosition.altitude))
     }
 
     Repeater {
@@ -126,7 +147,19 @@ GeoMapView {
         opacity: root.missionOpacity
     }
 
+    // Under the mission item markers, so that on a short leg the markers at its ends still take their clicks and drags
+    GeoMapMissionSplitIndicator {
+        scene: root.scene
+        surfaceModel: root.surfaceModel
+        // Only while the mission is being edited
+        missionController: root.missionInteractive ? root._missionController : null
+        minimumLegLength: missionItems.groupingDistance * 2
+
+        onClicked: (coordinate) => root.splitRequested(coordinate)
+    }
+
     GeoMapMissionItems {
+        id: missionItems
         scene: root.scene
         surfaceModel: root.surfaceModel
         missionController: root._missionController
@@ -136,6 +169,12 @@ GeoMapView {
         onItemClicked: (item) => root.itemSelected(item.sequenceNumber)
         // Dragging only moves the item horizontally: its altitude is kept apart from its coordinate
         onItemDragged: (item, coordinate) => item.coordinate = QtPositioning.coordinate(coordinate.latitude, coordinate.longitude)
+        // The launch position is the home position, which does not mark the plan as changed by itself
+        onLaunchPositionDragged: (item, coordinate) => {
+            item.launchCoordinate = QtPositioning.coordinate(coordinate.latitude, coordinate.longitude,
+                                                             item.launchCoordinate.altitude)
+            root._missionController.dirty = true
+        }
         onGroupClicked: (items, marker) => {
             root._closeMissionItemSelectionPanel()
             const topLeft = marker.mapToItem(globals.parent, 0, 0)

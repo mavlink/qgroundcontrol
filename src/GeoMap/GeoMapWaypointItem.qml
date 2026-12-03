@@ -23,7 +23,8 @@ import "GeoMapAltitude.js" as GeoMapAltitude
 /// current item highlighted, everything else a plain indicator color.
 /// Renders nothing for complex mission items, the home item, or items with
 /// no real coordinate (e.g. RTL, which flies to home dynamically rather than
-/// a mission-encoded lat/lon) — see visible.
+/// a mission-encoded lat/lon) — see visible. A takeoff without a coordinate
+/// of its own (ArduCopter climbs over the launch position) stands there.
 GeoMapItem {
     id: root
 
@@ -38,14 +39,19 @@ GeoMapItem {
     property bool draggable: false  ///< The marker can be dragged to move its item; the map is not panned meanwhile
     property bool pickable: true    ///< The marker takes clicks and drags; false lets them through to the map
 
-    readonly property bool hasMarker: item ? item.isSimpleItem && item.specifiesCoordinate : false
+    readonly property bool atLaunchPosition: item ? item.isTakeoffItem && !item.specifiesCoordinate : false
+    readonly property bool hasMarker: !!item && item.isSimpleItem
+                                      && (item.specifiesCoordinate || (atLaunchPosition && _position.isValid))
     readonly property real smallIndicatorSize: size * 0.75
+
+    readonly property var _position: !item ? QtPositioning.coordinate()
+                                           : (atLaunchPosition ? item.launchCoordinate : item.coordinate)
 
     // terrainHeightAt does not notify, so _terrainRev re-evaluates the fallback as terrain tiles arrive.
     property int _terrainRev: 0
     readonly property real _pendingTerrainHeight: {
         root._terrainRev
-        return item && isNaN(item.amslEntryAlt) && surfaceModel ? surfaceModel.terrainHeightAt(item.coordinate) : NaN
+        return item && isNaN(item.amslEntryAlt) && surfaceModel ? surfaceModel.terrainHeightAt(root._position) : NaN
     }
     // item.amslEntryAlt is AMSL per QGC's own terrain-query pipeline, which
     // can disagree with GeoMap's own DEM tiles; bias-corrected the same way
@@ -99,9 +105,7 @@ GeoMapItem {
     height: size
     anchorPoint: Qt.point(width / 2, height / 2)
     altitudeMode: GeoMapItem.Absolute
-    coordinate: item ? QtPositioning.coordinate(item.coordinate.latitude,
-                                                item.coordinate.longitude,
-                                                _amsl + homeTerrainBias)
+    coordinate: item ? QtPositioning.coordinate(_position.latitude, _position.longitude, _amsl + homeTerrainBias)
                      : QtPositioning.coordinate()
     visible: hasMarker && !collapsed
 

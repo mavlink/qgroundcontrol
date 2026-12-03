@@ -231,6 +231,14 @@ Item {
         }
     }
 
+    function _splitCurrentLeg(coordinate) {
+        if (!mainWindow.allowViewSwitch()) {
+            return
+        }
+        _missionController.insertSimpleMissionItem(coordinate, _missionController.currentPlanViewVIIndex,
+                                                   true /* makeCurrentItem */)
+    }
+
     function insertSimpleItemAfterCurrent(coordinate) {
         var nextIndex = _missionController.currentPlanViewVIIndex + 1
         _missionController.insertSimpleMissionItem(coordinate, nextIndex, true /* makeCurrentItem */)
@@ -343,6 +351,7 @@ Item {
                 centerViewport: _root._centerViewport
                 missionOpacity: _root._editingLayer == _root._layerMission ? 1 : _root._nonInteractiveOpacity
                 missionInteractive: _root._editingLayer == _root._layerMission
+                homeInteractive: _root._editingLayer == _root._layerPlan
                 rallyOpacity: _root._editingLayer == _root._layerRally ? 1 : _root._nonInteractiveOpacity
                 rallyInteractive: _root._editingLayer == _root._layerRally
                 fenceOpacity: _root._editingLayer == _root._layerFence ? 1 : _root._nonInteractiveOpacity
@@ -355,6 +364,7 @@ Item {
 
                 onMapClicked: (mouse) => _root._onEditorMapClicked(mouse)
                 onItemSelected: (sequenceNumber) => _root._onMapItemSelected(sequenceNumber)
+                onSplitRequested: (coordinate) => _root._splitCurrentLeg(coordinate)
                 onBreachReturnPointSelected: rightPanel.showBreachReturnPoint()
                 onFenceSelected: rightPanel.showFenceInspector()
             }
@@ -445,9 +455,8 @@ Item {
                              && _screenLegLength > _missionItemIndicatorGroup.groupingDistance * 2
 
                     sourceItem: SplitIndicator {
-                        onClicked: _missionController.insertSimpleMissionItem(splitSegmentItem.coordinate,
-                                                                               _missionController.currentPlanViewVIIndex,
-                                                                               true /* makeCurrentItem */)
+                        objectName: "planView_splitIndicator"
+                        onClicked: _root._splitCurrentLeg(splitSegmentItem.coordinate)
                     }
 
                     function _updateScreenLegLength() {
@@ -471,37 +480,10 @@ Item {
                         }
                     }
 
-                    // Halfway along a spline leg by distance: its samples are evenly spaced in the curve's parameter
-                    function _splineMidpoint(splinePath) {
-                        let remaining = 0
-                        for (let i = 1; i < splinePath.length; i++) {
-                            remaining += splinePath[i - 1].distanceTo(splinePath[i])
-                        }
-                        remaining /= 2
-                        for (let i = 1; i < splinePath.length; i++) {
-                            const from = splinePath[i - 1]
-                            const step = from.distanceTo(splinePath[i])
-                            if (step >= remaining) {
-                                const point = from.atDistanceAndAzimuth(remaining, from.azimuthTo(splinePath[i]))
-                                return QtPositioning.coordinate(point.latitude, point.longitude)
-                            }
-                            remaining -= step
-                        }
-                        const last = splinePath[splinePath.length - 1]
-                        return QtPositioning.coordinate(last.latitude, last.longitude)
-                    }
-
                     function _updateSplitCoord() {
                         const segment = _missionController.splitSegment
-                        if (segment && segment.splinePath.length > 1) {
-                            splitSegmentItem.coordinate = _splineMidpoint(segment.splinePath)
-                        } else if (segment) {
-                            var distance = segment.coordinate1.distanceTo(segment.coordinate2)
-                            var azimuth = segment.coordinate1.azimuthTo(segment.coordinate2)
-                            splitSegmentItem.coordinate = segment.coordinate1.atDistanceAndAzimuth(distance / 2, azimuth)
-                        } else {
-                            coordinate = QtPositioning.coordinate()
-                        }
+                        const midpoint = segment ? segment.midpoint() : QtPositioning.coordinate()
+                        splitSegmentItem.coordinate = QtPositioning.coordinate(midpoint.latitude, midpoint.longitude)
                         _updateScreenLegLength()
                     }
 

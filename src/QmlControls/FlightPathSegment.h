@@ -74,6 +74,10 @@ public:
     /// leg, otherwise a straight ramp between the endpoint altitudes
     [[nodiscard]] double amslAltitudeAtDistance(double distance) const;
 
+    /// Point halfway along the leg by distance, on the curve of a spline leg, at the AMSL altitude flown there (NaN
+    /// while unknown). A leg straight up or down is halved by altitude. Invalid when the leg has no valid ends.
+    [[nodiscard]] Q_INVOKABLE QGeoCoordinate midpoint() const;
+
     /// How far through the leg `distance` meters is, from 0 to 1. A spline's samples are evenly spaced in the curve's
     /// own parameter rather than in distance, so on a spline leg this is the position among the samples; on a
     /// straight leg it is the fraction of the leg's length.
@@ -107,6 +111,8 @@ signals:
 
 private slots:
     void _sendTerrainPathQuery      (void);
+    /// The setters of the leg's ends and spline call this before notifying their change, so that the handlers of the
+    /// change read a midpoint() of the new leg
     void _updateTotalDistance       (void);
     void _updateTerrainCollision    (void);
 

@@ -42,6 +42,8 @@ private slots:
     void _testSplineSampleAltitudeUnknownWithUnknownEndpoint_data();
     void _testSplineSampleAltitudeUnknownWithUnknownEndpoint();
     void _testTerrainSplineBelowTerrainCollides();
+    void _testSegmentMidpointIsHalfwayAlongTheLeg_data();
+    void _testSegmentMidpointIsHalfwayAlongTheLeg();
     void _testSplineExitIgnoresNextRun();
     void _testNavigationStopBlocksSplineVelocity_data();
     void _testNavigationStopBlocksSplineVelocity();
@@ -63,6 +65,8 @@ private slots:
     void _testInsertNonSurveyComplexItemMixedModeNoCrash();
     void _testInsertComplexItemFromKML();
     void _testInsertValidityHomePositionGating();
+    void _testHomeMoveMarksPlanWithItemsChanged_data();
+    void _testHomeMoveMarksPlanWithItemsChanged();
     void _testLandToolInsertsSingleRtl_data();
     void _testLandToolInsertsSingleRtl();
     void _testVTOLTakeoffModes_data();

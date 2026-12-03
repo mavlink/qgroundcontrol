@@ -89,6 +89,7 @@ qt_add_qml_module(
         GeoMapMissionItems.qml
         GeoMapMissionLabel.qml
         GeoMapMissionPath.qml
+        GeoMapMissionSplitIndicator.qml
         GeoMapPin.qml
         GeoMapPolygon.qml
         GeoMapPolygonVisuals.qml

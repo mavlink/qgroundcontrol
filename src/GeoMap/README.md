@@ -148,7 +148,7 @@ above the `View3D`. It supports clamp-to-ground or absolute altitude, and an
 optional `delegate3D` — a Quick 3D node placed *inside* the scene that crossfades
 with the 2D content during mode transitions. Built on it:
 
-- **`GeoMapPin.qml`** — teardrop marker.
+- **`GeoMapPin.qml`** — teardrop marker, optionally clickable and draggable.
 - **`GeoMapVehicleItem.qml`** — vehicle marker: 2D icon in map mode, a
   `PaperPlaneGeometry` dart with full attitude in 3D.
 - **`GeoMapFlightPath.qml`** — the flown-trail ribbon (`FlightPathGeometry`, a

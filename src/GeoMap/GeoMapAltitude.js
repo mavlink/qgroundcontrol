@@ -14,6 +14,12 @@ function displayAmsl(amsl, aglAltitude, terrainHeight, terrainBias) {
     return ground - terrainBias + (isNaN(aglAltitude) ? 0 : aglAltitude)
 }
 
+// Coordinate of the rendered terrain under the screen point target: where a marker standing on the ground is dragged
+// to. Invalid where the point is not over the terrain.
+function groundCoordinateUnderCursor(scene, surfaceModel, target) {
+    return surfaceModel.surfaceCoordinateAtScreenPoint(scene.camera, target, scene.verticalScale * scene.terrainScale)
+}
+
 // Coordinate the screen point target is over, on the horizontal plane at the height of a dragged marker. startZ is the
 // marker's scene height. heightAt(coordinate) is the height in meters the marker has at a position, or null when its
 // height does not depend on the position. Such a marker moves to the height it has at the picked position, so the pick

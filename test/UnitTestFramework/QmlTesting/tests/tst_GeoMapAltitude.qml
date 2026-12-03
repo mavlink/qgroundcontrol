@@ -51,6 +51,27 @@ TestCase {
         compare(coordinate.z, data.z)
     }
 
+    // The terrain is picked at the scale it is drawn at: flat in 2D, where the terrain scale is 0
+    function test_groundCoordinateUnderCursor_data() {
+        return [
+            { tag: "flatIn2D", terrainScale: 0, expectedScale: 0 },
+            { tag: "exaggeratedIn3D", terrainScale: 1, expectedScale: 2 },
+        ]
+    }
+
+    function test_groundCoordinateUnderCursor(data) {
+        const scene = { camera: "camera", verticalScale: 2, terrainScale: data.terrainScale }
+        const surfaceModel = {
+            surfaceCoordinateAtScreenPoint: function (camera, target, scale) {
+                return { camera: camera, target: target, scale: scale }
+            }
+        }
+        const picked = GeoMapAltitude.groundCoordinateUnderCursor(scene, surfaceModel, Qt.point(3, 4))
+        compare(picked.camera, "camera")
+        compare(picked.target, Qt.point(3, 4))
+        compare(picked.scale, data.expectedScale)
+    }
+
     function test_splineVerticalShape_data() {
         return [
             { tag: "straightRampHasNoShape", altitudes: [100, 110, 120], index: 1, expected: 0 },
