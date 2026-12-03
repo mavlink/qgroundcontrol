@@ -25,6 +25,8 @@ target_sources(
         ${CMAKE_CURRENT_SOURCE_DIR}/PX4SensorsCalibrationUITest.h
         ${CMAKE_CURRENT_SOURCE_DIR}/APMSensorsCalibrationUITest.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/APMSensorsCalibrationUITest.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/APMMotorIdentificationUITest.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/APMMotorIdentificationUITest.h
         ${CMAKE_CURRENT_SOURCE_DIR}/APMFreshFlashUITest.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/APMFreshFlashUITest.h
         ${CMAKE_CURRENT_SOURCE_DIR}/PX4AirframeSetupUITest.cc
@@ -93,6 +95,7 @@ add_qgc_test(ToolbarIndicatorUITest LABELS Integration NoSanitizer TIMEOUT 180 S
 add_qgc_test(PX4SensorsCalibrationUITest LABELS Integration NoSanitizer TIMEOUT 180)
 add_qgc_test(APMSensorsCalibrationUITest LABELS Integration NoSanitizer TIMEOUT 240)
 add_qgc_test(APMFreshFlashUITest LABELS Integration NoSanitizer TIMEOUT 180)
+add_qgc_test(APMMotorIdentificationUITest LABELS Integration NoSanitizer TIMEOUT 180)
 # StockUI: asserts stock UI elements that custom builds intentionally replace/omit
 add_qgc_test(PX4AirframeSetupUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120)
 add_qgc_test(PX4BatteryUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120)

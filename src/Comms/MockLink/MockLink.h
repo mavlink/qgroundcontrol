@@ -96,6 +96,9 @@ public:
     /// Test API: makes the simulated PX4 refuse the large vehicle compass calibration command, as it does when armed
     void setLargeVehicleCalibrationRejected(bool rejected) { _largeVehicleCalibrationRejected = rejected; }
 
+    /// Test API: makes the simulated vehicle refuse motor tests, as ArduPilot does when its checks fail
+    void setMotorTestRejected(bool rejected) { _motorTestRejected = rejected; }
+
     MockLinkFTP *mockLinkFTP() const;
     MockLinkGimbal *mockLinkGimbal() const { return _mockLinkGimbal; }
 
@@ -490,6 +493,7 @@ private:
     std::atomic<bool> _levelCalibrationFails = false;
     std::atomic<bool> _gyroCalibrationFails = false;
     std::atomic<bool> _largeVehicleCalibrationRejected = false;
+    std::atomic<bool> _motorTestRejected = false;
     MockLinkFTP *const _mockLinkFTP = nullptr;
 
     // Written by test thread, read by worker thread in _sendAttitudeQuaternion; one lock so a frame never mixes old and new angles
