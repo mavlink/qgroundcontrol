@@ -170,8 +170,6 @@ public:
     Q_PROPERTY(VehicleReadiness* readiness READ readiness CONSTANT)
     Q_PROPERTY(QString              prearmError                 READ prearmError                WRITE setPrearmError                NOTIFY prearmErrorChanged)
     Q_PROPERTY(int                  motorCount                  READ motorCount                                                     CONSTANT)
-    Q_PROPERTY(bool                 coaxialMotors               READ coaxialMotors                                                  CONSTANT)
-    Q_PROPERTY(bool                 xConfigMotors               READ xConfigMotors                                                  CONSTANT)
     Q_PROPERTY(bool                 isOfflineEditingVehicle     READ isOfflineEditingVehicle                                        CONSTANT)
     Q_PROPERTY(int                  sensorsPresentBits          READ sensorsPresentBits                                             NOTIFY sensorsPresentBitsChanged)
     Q_PROPERTY(int                  sensorsEnabledBits          READ sensorsEnabledBits                                             NOTIFY sensorsEnabledBitsChanged)
@@ -712,12 +710,6 @@ public:
 
     /// @return -1 = Unknown, Number of motors on vehicle
     int motorCount();
-
-    /// @return true: Motors are coaxial like an X8 config, false: Quadcopter for example
-    bool coaxialMotors();
-
-    /// @return true: X confiuration, false: Plus configuration
-    bool xConfigMotors();
 
     /// @return Firmware plugin instance data associated with this Vehicle
     class FirmwarePluginInstanceData* firmwarePluginInstanceData() { return _firmwarePluginInstanceData; }

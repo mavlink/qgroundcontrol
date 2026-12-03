@@ -251,15 +251,6 @@ bool APMFirmwarePlugin::_handleIncomingStatusText(Vehicle* /*vehicle*/, mavlink_
     const QString messageText = StatusTextHandler::getMessageText(*message);
     if (messageText.contains("Place vehicle") || messageText.contains("Calibration successful")) {
         _adjustCalibrationMessageSeverity(message);
-        return true;
-    }
-
-    static const QRegularExpression APM_FRAME_REXP("^Frame: (\\S*)");
-    const QRegularExpressionMatch match = APM_FRAME_REXP.match(messageText);
-    if (match.hasMatch()) {
-        static const QSet<QString> coaxialFrames = {"Y6", "OCTA_QUAD", "COAX", "QUAD/PLUS"};
-        const QString frameType = match.captured(1);
-        _coaxialMotors = coaxialFrames.contains(frameType);
     }
 
     return true;
