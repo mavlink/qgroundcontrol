@@ -25,4 +25,5 @@ target_include_directories(${CMAKE_PROJECT_NAME}
 # ----------------------------------------------------------------------------
 add_subdirectory(Common)
 add_subdirectory(APM)
+add_subdirectory(Betaflight)
 add_subdirectory(PX4)

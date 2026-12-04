@@ -3,6 +3,7 @@
 #include <QtCore/QString>
 
 #include "AppMessages.h"
+#include "BetaflightAutoPilotPlugin.h"
 #include "BetaflightParameterMetaData.h"
 #include "MAVLinkLib.h"
 #include "ParameterManager.h"
@@ -44,6 +45,11 @@ BetaflightFirmwarePlugin::BetaflightFirmwarePlugin(QObject* parent)
         modeNames[static_cast<uint32_t>(entry.mode)] = QString::fromLatin1(entry.name);
     }
     _setModeEnumToModeStringMapping(modeNames);
+}
+
+AutoPilotPlugin* BetaflightFirmwarePlugin::autopilotPlugin(Vehicle* vehicle) const
+{
+    return new BetaflightAutoPilotPlugin(vehicle, vehicle);
 }
 
 void BetaflightFirmwarePlugin::initializeVehicle(Vehicle* vehicle)

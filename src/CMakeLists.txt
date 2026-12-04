@@ -150,6 +150,7 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 # Optional/Conditional Modules
 # ----------------------------------------------------------------------------
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE AutoPilotPluginsAPMModule)
+target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE AutoPilotPluginsBetaflightModule)
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE AutoPilotPluginsPX4Module)
 
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Viewer3DModule)
