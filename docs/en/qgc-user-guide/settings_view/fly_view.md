@@ -30,7 +30,7 @@ Settings that control the behavior and appearance of the [Fly View](../fly_view/
 ## Virtual Joystick
 
 - **Virtual joystick** — enable on-screen virtual thumbsticks for vehicle control
-- **Auto-center throttle** — return throttle to center when released
+- **Auto-center throttle** — return throttle to center when released (ignored for Betaflight, which only arms with the throttle low)
 - **Left-handed mode** — swap the throttle and direction sticks
 
 ## Instrument Panel

@@ -23,6 +23,8 @@ public:
 
     bool MAV_CMD_DO_SET_MODE_is_supported() const override { return true; }
 
+    bool supportsVirtualJoystickAutoCenterThrottle() const override { return false; }
+
     void updateAvailableFlightModes(FlightModeList& flightModeList) override;
 
     QString pauseFlightMode() const override { return _modeName(BetaflightCustomMode::Guided); }
