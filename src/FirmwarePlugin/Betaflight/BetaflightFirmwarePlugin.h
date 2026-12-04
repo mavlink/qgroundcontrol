@@ -14,6 +14,7 @@ class BetaflightFirmwarePlugin : public FirmwarePlugin
 public:
     explicit BetaflightFirmwarePlugin(QObject* parent = nullptr);
 
+    AutoPilotPlugin* autopilotPlugin(Vehicle* vehicle) const override;
     void initializeVehicle(Vehicle* vehicle) override;
     bool isCapable(const Vehicle* vehicle, FirmwareCapabilities capabilities) const override;
 

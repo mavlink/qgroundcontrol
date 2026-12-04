@@ -27,4 +27,5 @@ target_include_directories(
 # ----------------------------------------------------------------------------
 add_subdirectory(Common)
 add_subdirectory(APM)
+add_subdirectory(Betaflight)
 add_subdirectory(PX4)
