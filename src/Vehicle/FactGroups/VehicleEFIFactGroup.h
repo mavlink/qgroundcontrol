@@ -54,7 +54,7 @@ public:
 private:
     void _handleEFIStatus(const mavlink_message_t &message);
 
-    Fact _healthFact = Fact(0, QStringLiteral("health"), FactMetaData::valueTypeInt8);
+    Fact _healthFact = Fact(0, QStringLiteral("health"), FactMetaData::valueTypeFloat);
     Fact _ecuIndexFact = Fact(0, QStringLiteral("ecuIndex"), FactMetaData::valueTypeFloat);
     Fact _rpmFact = Fact(0, QStringLiteral("rpm"), FactMetaData::valueTypeFloat);
     Fact _fuelConsumedFact = Fact(0, QStringLiteral("fuelConsumed"), FactMetaData::valueTypeFloat);
