@@ -40,6 +40,7 @@
 #include "QGroundControlQmlGlobal.h"
 #include "QmlObjectListModel.h"
 #include "SettingsManager.h"
+#include "SimpleMissionItem.h"
 #include "SurfacePatchModel.h"
 #include "TileMath.h"
 #include "Vehicle.h"
@@ -1242,6 +1243,64 @@ void FlyViewGeoUITest::_testOverlappingMarkersPicker()
                                      kSettleTimeoutMs);
             QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("guidedActionConfirmButton"), kSettleTimeoutMs),
                      "Set waypoint confirmation not shown");
+        });
+}
+
+// A loiter item of the vehicle's mission shows its circle and direction, which only Plan View edits
+void FlyViewGeoUITest::_testMissionLoiterCircleIsNotEditable()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot support not registered in this build");
+    }
+
+    // Only a vehicle that flies forward circles a loiter point
+    runWithMockLink(
+        [] { return MockLink::startAPMArduPlaneMockLink(MockConfiguration::OptionPreloadMission); },
+        [this](QPointer<MockLink>, Vehicle* vehicle) {
+            QVERIFY(vehicle->fixedWing());
+            QQuickItem* const adapter =
+                findVisibleItem(_rootItem, QStringLiteral("flyViewGeoMapAdapter"), kItemAppearTimeoutMs);
+            QVERIFY2(adapter, "GeoMap adapter not visible");
+            auto* const planController = adapter->property("planMasterController").value<PlanMasterController*>();
+            QVERIFY2(planController, "Fly View PlanMasterController not found");
+            QQuickItem* const viewport =
+                findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), kItemAppearTimeoutMs);
+            QVERIFY2(viewport, "GeoMap 3D viewport not visible");
+            QQuickItem* const geoMap = viewport->parentItem();
+            auto* const cam = geoMap->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
+            QVERIFY2(cam, "GeoMapCamera not found");
+            auto* const positionTracker = geoMap->findChild<MapPositionTracker*>();
+            QVERIFY2(positionTracker, "MapPositionTracker not found");
+            QTRY_VERIFY_WITH_TIMEOUT(positionTracker->firstVehiclePositionReceived(), kItemAppearTimeoutMs);
+
+            // Completing the initial plan download refits the view, which would undo the camera pose below
+            QTRY_VERIFY_WITH_TIMEOUT(vehicle->initialPlanRequestComplete(), kItemAppearTimeoutMs);
+            QSignalSpy newItemsSpy(planController->missionController(), &MissionController::newItemsFromVehicle);
+            vehicle->missionManager()->loadFromVehicle();
+            QVERIFY(newItemsSpy.wait(kItemAppearTimeoutMs));
+
+            QmlObjectListModel* const visualItems = planController->missionController()->visualItems();
+            SimpleMissionItem* loiter = nullptr;
+            for (int i = visualItems->count() - 1; (i > 0) && !loiter; i--) {
+                auto* const item = visualItems->value<SimpleMissionItem*>(i);
+                if (item && item->specifiesCoordinate() && !item->isTakeoffItem()) {
+                    loiter = item;
+                }
+            }
+            QVERIFY2(loiter, "The vehicle's mission has no waypoint to loiter at");
+            constexpr double radius = 80.0;
+            loiter->setCommand(MAV_CMD_NAV_LOITER_UNLIM);
+            loiter->setRadius(radius);
+            QVERIFY(loiter->showLoiterRadius());
+            cam->lookAt(loiter->coordinate(), 0, 0, 1500);
+
+            const QString arrowName = QStringLiteral("geoMapCircleRotationIndicator");
+            QQuickItem* const arrow = findVisibleItem(geoMap, arrowName, kItemAppearTimeoutMs);
+            QVERIFY2(arrow, "The loiter circle is not shown");
+            QVERIFY2(!findVisibleItem(geoMap, QStringLiteral("geoMapCircleRadiusHandle"), 0),
+                     "The loiter radius can be dragged in Fly View");
+            QVERIFY(_clickItemAt(arrow, 0.5, 0.5, arrowName));
+            QCOMPARE(loiter->loiterRadius(), radius);
         });
 }
 

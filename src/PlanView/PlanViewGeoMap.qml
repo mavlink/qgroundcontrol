@@ -8,10 +8,11 @@ import QGroundControl.GeoMap
 
 /// GeoMap-engine drop-in for the QtLocation FlightMap of Plan View. GeoMapView provides the editorMap contract Plan
 /// View and its panels consume (center, zoomLevel, toCoordinate/fromCoordinate, setVisibleRegion, mapClicked, ...).
-/// The plan is displayed; the current simple mission item, the home position (while it is selected or being placed)
-/// and the current rally point can be dragged, the current leg can be split, a fence is selected by clicking it, and
-/// the selected fence and the breach return point can be edited. Editing pattern items on this map is not supported
-/// yet.
+/// The plan is displayed; the current simple mission item and its loiter radius, the points and loiter radius of the
+/// current landing pattern, the home position (while it is selected, being placed, or the launch position of the
+/// current takeoff) and the current rally point can be dragged, the current leg can be split, a fence is selected by
+/// clicking it, and the selected fence and the breach return point can be edited. Placing a landing pattern and the
+/// other pattern items are not supported on this map yet.
 GeoMapView {
     id: root
 
@@ -32,6 +33,13 @@ GeoMapView {
     readonly property var _settingsItem: _missionController && _missionController.visualItems.count > 0
                                          ? _missionController.visualItems.get(0) : null
     readonly property var _plannedHomePosition: _missionController ? _missionController.plannedHomePosition : QtPositioning.coordinate()
+    readonly property var _currentItem: _missionController ? _missionController.currentPlanViewItem : null
+    // A takeoff away from the launch position (the climb out point of a fixed wing) has the home marker as its launch
+    // marker. One on the launch position moves it by its own marker.
+    readonly property bool _currentTakeoffAwayFromLaunch: !!_currentItem && _currentItem.isTakeoffItem
+                                                          && !_currentItem.launchTakeoffAtSameLocation
+    readonly property bool _homeIsLaunchOfCurrentItem: (!!_settingsItem && _settingsItem.isCurrentItem)
+                                                       || _currentTakeoffAwayFromLaunch
 
     property var _missionItemSelectionPanel: null
 
@@ -113,8 +121,7 @@ GeoMapView {
         visible: root._plannedHomePosition.isValid
         label: qsTr("H")
         pickable: root.missionInteractive || root.homeInteractive
-        draggable: root.homeInteractive
-                   || (root.missionInteractive && !!root._settingsItem && root._settingsItem.isCurrentItem)
+        draggable: root.homeInteractive || (root.missionInteractive && root._homeIsLaunchOfCurrentItem)
 
         // While home is being placed there is no mission item to select
         onClicked: {

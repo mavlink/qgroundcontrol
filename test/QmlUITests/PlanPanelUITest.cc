@@ -33,6 +33,7 @@
 #include "GeoMapCamera.h"
 #include "GeoMapItem.h"
 #include "GeoMapProjectedPath.h"
+#include "LandingComplexItem.h"
 #include "MissionController.h"
 #include "MockLink.h"
 #include "PlanMasterController.h"
@@ -78,6 +79,8 @@ const char* kStatusHint = "planToolbar_statusHint";
 const char* kTakeoffButton = "planToolStrip_takeoffButton";
 const char* kWaypointButton = "planToolStrip_waypointButton";
 const char* kHomeMarker = "planView_homeMarker";
+const char* kCircleRadiusHandle = "geoMapCircleRadiusHandle";
+const char* kCircleRotationIndicator = "geoMapCircleRotationIndicator";
 
 // The home pin stands on its tip, under the marker of a takeoff from home: a point in its head, clear of that marker
 constexpr qreal kHomeMarkerHeadFractionY = 0.25;
@@ -114,6 +117,36 @@ QPointF mapScreenPoint(QQuickItem* map, const QGeoCoordinate& coordinate)
         QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, screenPoint),
                                   Q_ARG(QVariant, QVariant::fromValue(coordinate)), Q_ARG(QVariant, false));
     return projected ? screenPoint.toPointF() : QPointF(-1, -1);
+}
+
+/// Text of the marker of \a item on the GeoMap \a map; empty while the marker is not loaded
+QString geoMapMarkerLabelText(QQuickItem* map, const QObject* item)
+{
+    for (QQuickItem* const marker : findGeoMapWaypointMarkers(map)) {
+        if (marker->property("item").value<QObject*>() == item) {
+            const QObject* const label = marker->findChild<QObject*>(QStringLiteral("geoMapWaypointMarkerLabel"));
+            return label ? label->property("text").toString() : QString();
+        }
+    }
+    return QString();
+}
+
+/// Center of \a item in window coordinates
+QPoint itemWindowCenter(const QQuickItem* item)
+{
+    return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+}
+
+/// Drags the left button between two window positions in steps, as a hand does
+void dragMouse(QQuickWindow* window, const QPoint& from, const QPoint& to,
+               Qt::KeyboardModifiers modifiers = Qt::NoModifier)
+{
+    QTest::mousePress(window, Qt::LeftButton, modifiers, from);
+    constexpr int steps = 10;
+    for (int i = 1; i <= steps; i++) {
+        QTest::mouseMove(window, from + (((to - from) * i) / steps));
+    }
+    QTest::mouseRelease(window, Qt::LeftButton, modifiers, to);
 }
 
 QString tabObjectName(const QString& tab)
@@ -984,17 +1017,21 @@ void PlanPanelUITest::_testGeoMapMarkerClickSelectsItem_data()
 {
     QTest::addColumn<int>("itemIndex");
     QTest::addColumn<bool>("arduCopter");
+    QTest::addColumn<bool>("fixedWing");
 
-    QTest::newRow("mission item") << 1 << false;
-    QTest::newRow("home") << 0 << false;
+    QTest::newRow("mission item") << 1 << false << false;
+    QTest::newRow("home") << 0 << false << false;
     // An ArduCopter takeoff climbs over the launch position and has no coordinate of its own
-    QTest::newRow("takeoff without a coordinate") << 1 << true;
+    QTest::newRow("takeoff without a coordinate") << 1 << true << false;
+    // A fixed wing takeoff is its climb out point, which starts away from the launch position
+    QTest::newRow("fixed wing takeoff away from the launch position") << 1 << false << true;
 }
 
 void PlanPanelUITest::_testGeoMapMarkerClickSelectsItem()
 {
     QFETCH(int, itemIndex);
     QFETCH(bool, arduCopter);
+    QFETCH(bool, fixedWing);
 
     if (arduCopter && !apmFirmwareSupported()) {
         QSKIP("ArduPilot firmware support is not built");
@@ -1002,6 +1039,8 @@ void PlanPanelUITest::_testGeoMapMarkerClickSelectsItem()
     std::optional<OfflineVehicleScope> vehicleScope;
     if (arduCopter) {
         vehicleScope.emplace(QGCMAVLink::FirmwareClassArduPilot, QGCMAVLink::VehicleClassMultiRotor);
+    } else if (fixedWing) {
+        vehicleScope.emplace(QGCMAVLink::FirmwareClassPX4, QGCMAVLink::VehicleClassFixedWing);
     }
 
     _startPlanPanel(true /* geoMapEngine */);
@@ -1023,6 +1062,21 @@ void PlanPanelUITest::_testGeoMapMarkerClickSelectsItem()
     QCOMPARE(target->specifiesCoordinate(), !arduCopter);
     // Without a coordinate the item is shown where the vehicle launches from
     const QGeoCoordinate shownAt = arduCopter ? controller->plannedHomePosition() : target->coordinate();
+    if (fixedWing) {
+        QVERIFY2(shownAt.isValid(), "The takeoff has no climb out point");
+        QCOMPARE_GT(shownAt.distanceTo(controller->plannedHomePosition()), 1.0);
+    }
+
+    if (itemIndex != 0) {
+        // A marker shows the first letter of the item's abbreviation, or its sequence number when it has none
+        QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+        QVERIFY(map);
+        VisualMissionItem* const waypoint = controller->visualItems()->value<VisualMissionItem*>(itemCount - 1);
+        QVERIFY(waitForCondition([&] { return !geoMapMarkerLabelText(map, waypoint).isEmpty(); }, 3000,
+                                 QStringLiteral("markers")));
+        QCOMPARE(geoMapMarkerLabelText(map, target), QStringLiteral("T"));
+        QCOMPARE(geoMapMarkerLabelText(map, waypoint), QString::number(waypoint->sequenceNumber()));
+    }
 
     if (itemIndex == 0) {
         QVERIFY2(clickItemFraction(QLatin1String(kHomeMarker), 0.5, kHomeMarkerHeadFractionY),
@@ -1073,6 +1127,12 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem_data()
     // An ArduCopter takeoff climbs over the launch position and has no coordinate of its own
     QTest::newRow("selected takeoff without a coordinate moves the launch position")
         << QStringLiteral("launchTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier);
+    // A fixed wing takeoff is its climb out point, away from the launch position that the home marker shows
+    QTest::newRow("home moves while a takeoff away from it is selected")
+        << QStringLiteral("homeAwayFromTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier);
+    // The takeoff marker moves both
+    QTest::newRow("home under the selected takeoff pans the map")
+        << QStringLiteral("homeUnderTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier);
 }
 
 void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
@@ -1082,10 +1142,15 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
     QFETCH(QString, tab);
     QFETCH(int, modifier);
     const auto modifiers = Qt::KeyboardModifiers(modifier);
-    const bool homeMarker = marker == QStringLiteral("home");
+    const bool homeAwayFromTakeoff = marker == QStringLiteral("homeAwayFromTakeoff");
+    const bool homeUnderTakeoff = marker == QStringLiteral("homeUnderTakeoff");
+    // The home marker is dragged while the takeoff is the selected item
+    const bool takeoffSelected = homeAwayFromTakeoff || homeUnderTakeoff;
+    const bool homeMarker = (marker == QStringLiteral("home")) || takeoffSelected;
     const bool launchTakeoff = marker == QStringLiteral("launchTakeoff");
     const bool homeOnPlanLayer = homeMarker && (tab == QStringLiteral("plan"));
-    const bool expectMove = (homeOnPlanLayer || (dragCurrentItem && (tab == QStringLiteral("mission")))) && !modifiers;
+    const bool expectMove =
+        (homeOnPlanLayer || (dragCurrentItem && (tab == QStringLiteral("mission")))) && !modifiers && !homeUnderTakeoff;
 
     if (launchTakeoff && !apmFirmwareSupported()) {
         QSKIP("ArduPilot firmware support is not built");
@@ -1093,6 +1158,8 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
     std::optional<OfflineVehicleScope> vehicleScope;
     if (launchTakeoff) {
         vehicleScope.emplace(QGCMAVLink::FirmwareClassArduPilot, QGCMAVLink::VehicleClassMultiRotor);
+    } else if (homeAwayFromTakeoff) {
+        vehicleScope.emplace(QGCMAVLink::FirmwareClassPX4, QGCMAVLink::VehicleClassFixedWing);
     }
 
     _startPlanPanel(true /* geoMapEngine */);
@@ -1120,11 +1187,20 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
         target = controller->visualItems()->value<VisualMissionItem*>(itemCount - 2);
     }
     QVERIFY(target);
+    VisualMissionItem* const takeoff = controller->visualItems()->value<VisualMissionItem*>(1);
+    VisualMissionItem* const selected = takeoffSelected ? takeoff : target;
     if (dragCurrentItem) {
-        controller->setCurrentPlanViewSeqNum(target->sequenceNumber(), true /* force */);
+        controller->setCurrentPlanViewSeqNum(selected->sequenceNumber(), true /* force */);
     }
     VisualMissionItem* const current = controller->currentPlanViewItem();
-    QCOMPARE(target == current, dragCurrentItem);
+    QCOMPARE(selected == current, dragCurrentItem);
+    if (takeoffSelected) {
+        QCOMPARE(takeoff->property("launchTakeoffAtSameLocation").toBool(), homeUnderTakeoff);
+    }
+    if (homeAwayFromTakeoff) {
+        // Clear of the home marker, which the takeoff marker at its first climb out point stands over
+        takeoff->setCoordinate(controller->plannedHomePosition().atDistanceAndAzimuth(400, 0));
+    }
     QCOMPARE(target->specifiesCoordinate(), !launchTakeoff);
     // The home and takeoff altitudes follow the ground under the launch position
     const bool movesLaunchPosition = homeMarker || launchTakeoff;
@@ -1176,12 +1252,7 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
         press = pin->mapToScene(QPointF(pin->width() / 2, pin->height() * kHomeMarkerHeadFractionY)).toPoint();
     }
 
-    QTest::mousePress(_window, Qt::LeftButton, modifiers, press);
-    constexpr int steps = 10;
-    for (int i = 1; i <= steps; i++) {
-        QTest::mouseMove(_window, press + ((delta * i) / steps));
-    }
-    QTest::mouseRelease(_window, Qt::LeftButton, modifiers, press + delta);
+    dragMouse(_window, press, press + delta, modifiers);
 
     if (expectMove) {
         QVERIFY2(waitForCondition([&] { return markerCoordinate().distanceTo(before) > 1.0; }, 2000,
@@ -1217,6 +1288,336 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
         QVERIFY2(!controller->dirty(), "A drag that moved nothing marked the plan as changed");
     }
     QCOMPARE(controller->visualItems()->count(), itemCount);
+}
+
+void PlanPanelUITest::_testGeoMapLandingPatternDragMovesLandingAndTurnsApproach_data()
+{
+    QTest::addColumn<bool>("dragLandingPoint");
+    QTest::addColumn<bool>("selected");
+
+    QTest::newRow("landing point moves the pattern") << true << true;
+    QTest::newRow("approach point turns about the landing point") << false << true;
+    QTest::newRow("unselected pattern pans the map") << true << false;
+}
+
+void PlanPanelUITest::_testGeoMapLandingPatternDragMovesLandingAndTurnsApproach()
+{
+    QFETCH(bool, dragLandingPoint);
+    QFETCH(bool, selected);
+
+    _startPlanPanel(true /* geoMapEngine */);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    _buildMission(1);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    // Disarm the Waypoint tool so a marker press can only select or drag
+    QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to disarm the Waypoint tool");
+
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    const QGeoCoordinate mapCenter = map->property("center").value<QGeoCoordinate>();
+
+    MissionController* const controller = _missionController();
+    QVERIFY(controller);
+    const int itemCount = controller->visualItems()->count();
+    auto* const pattern = qobject_cast<LandingComplexItem*>(controller->insertComplexMissionItem(
+        QStringLiteral("Fixed Wing Landing"), mapCenter, itemCount, selected /* makeCurrentItem */));
+    QVERIFY(pattern);
+    QCOMPARE(pattern->isCurrentItem(), selected);
+    pattern->setLandingCoordinate(mapCenter.atDistanceAndAzimuth(150, 135));
+    QVERIFY(pattern->landingCoordSet());
+
+    const auto windowPoint = [map](const QGeoCoordinate& coordinate) {
+        return map->mapToScene(mapScreenPoint(map, coordinate)).toPoint();
+    };
+    const auto approachDistance = [&] {
+        return pattern->landingCoordinate().distanceTo(pattern->finalApproachCoordinate());
+    };
+    const auto approachAzimuth = [&] {
+        return pattern->landingCoordinate().azimuthTo(pattern->finalApproachCoordinate());
+    };
+    const auto azimuthDifference = [](double first, double second) {
+        return qAbs(std::remainder(first - second, 360.0));
+    };
+
+    const QGeoCoordinate landingBefore = pattern->landingCoordinate();
+    const QGeoCoordinate approachBefore = pattern->finalApproachCoordinate();
+    const double distanceBefore = approachDistance();
+    const double azimuthBefore = approachAzimuth();
+    const QPoint start = windowPoint(dragLandingPoint ? landingBefore : approachBefore);
+    QVERIFY2(map->contains(map->mapFromScene(start)), "The marker is not on screen");
+    QVERIFY2(waitForCondition(
+                 [&] {
+                     const auto labels = findGeoMapItems(map, QStringLiteral("geoMapMissionLabel"));
+                     return std::any_of(labels.cbegin(), labels.cend(), [&](QQuickItem* label) {
+                         const QPointF center = label->mapToScene(QPointF(label->width() / 2, label->height() / 2));
+                         return label->isVisible() && ((center.toPoint() - start).manhattanLength() <= 2);
+                     });
+                 },
+                 3000, QStringLiteral("landing pattern marker")),
+             "The landing pattern marker is not shown");
+    // Across the approach direction, so that the approach point has to turn to follow
+    const QPoint delta(-90, -60);
+    // As after a save: only the drag can mark the plan as changed
+    controller->setDirty(false);
+
+    dragMouse(_window, start, start + delta);
+
+    if (!selected) {
+        QVERIFY2(waitForCondition([&] { return (windowPoint(landingBefore) - start).manhattanLength() > 20; }, 2000,
+                                  QStringLiteral("map panned")),
+                 "Dragging the marker of an unselected landing pattern did not pan the map");
+        QCOMPARE(pattern->landingCoordinate(), landingBefore);
+        QCOMPARE(pattern->finalApproachCoordinate(), approachBefore);
+        QVERIFY2(!controller->dirty(), "A drag that moved nothing marked the plan as changed");
+        return;
+    }
+
+    if (dragLandingPoint) {
+        // The whole pattern follows the landing point
+        QVERIFY2(
+            waitForCondition(
+                [&] { return (windowPoint(pattern->landingCoordinate()) - (start + delta)).manhattanLength() <= 4; },
+                2000, QStringLiteral("landing point dragged")),
+            "Dragging the landing point did not move it under the cursor");
+        QCOMPARE_LT(azimuthDifference(approachAzimuth(), azimuthBefore), 0.1);
+    } else {
+        // The approach point only turns about the landing point, towards the cursor
+        QVariant cursor;
+        QVERIFY(QMetaObject::invokeMethod(map, "toCoordinate", Q_RETURN_ARG(QVariant, cursor),
+                                          Q_ARG(QVariant, QVariant::fromValue(map->mapFromScene(start + delta))),
+                                          Q_ARG(QVariant, false)));
+        const double cursorAzimuth = landingBefore.azimuthTo(cursor.value<QGeoCoordinate>());
+        QCOMPARE_GT(azimuthDifference(cursorAzimuth, azimuthBefore), 5.0);
+        QVERIFY2(waitForCondition([&] { return azimuthDifference(approachAzimuth(), cursorAzimuth) < 1.0; }, 2000,
+                                  QStringLiteral("approach point turned")),
+                 "Dragging the approach point did not turn it towards the cursor");
+        QCOMPARE_LT(pattern->landingCoordinate().distanceTo(landingBefore), 0.01);
+    }
+    QCOMPARE_LT(qAbs(approachDistance() - distanceBefore), 0.5);
+    QVERIFY2(controller->dirty(), "The drag did not mark the plan as changed");
+    QCOMPARE(controller->visualItems()->count(), itemCount + 1);
+}
+
+void PlanPanelUITest::_testGeoMapLoiterCircleEditsTheSelectedItem()
+{
+    // Only a vehicle that flies forward circles a loiter point
+    const OfflineVehicleScope fixedWing(QGCMAVLink::FirmwareClassPX4, QGCMAVLink::VehicleClassFixedWing);
+
+    _startPlanPanel(true /* geoMapEngine */);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    _buildMission(1);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    // Disarm the Waypoint tool so a press on the map adds nothing
+    QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to disarm the Waypoint tool");
+
+    MissionController* const controller = _missionController();
+    QVERIFY(controller);
+    const int itemCount = controller->visualItems()->count();
+    auto* const loiter = controller->visualItems()->value<SimpleMissionItem*>(itemCount - 1);
+    QVERIFY(loiter);
+    QCOMPARE(controller->currentPlanViewItem(), loiter);
+
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    const auto visibleItem = [&](const QString& objectName) { return findVisibleItem(map, objectName, 0); };
+    const QString radiusHandleName = QLatin1String(kCircleRadiusHandle);
+    const QString rotationIndicatorName = QLatin1String(kCircleRotationIndicator);
+
+    QVERIFY2(!visibleItem(rotationIndicatorName), "A waypoint must not show a loiter circle");
+
+    // The item holds the direction as the sign of its radius: counter-clockwise, as a loaded plan can be
+    constexpr double radiusBefore = 80.0;
+    loiter->setCommand(MAV_CMD_NAV_LOITER_UNLIM);
+    loiter->setRadius(-radiusBefore);
+    QVERIFY(loiter->showLoiterRadius());
+    QVERIFY2(waitForCondition([&] { return visibleItem(radiusHandleName) != nullptr; }, 3000,
+                              QStringLiteral("radius handle")),
+             "The selected loiter item shows no radius handle");
+    QQuickItem* const circleVisuals = visibleItem(QStringLiteral("geoMapWaypointLoiterCircle"));
+    QVERIFY(circleVisuals);
+    auto* const circle = qobject_cast<QGCMapCircle*>(circleVisuals->property("mapCircle").value<QObject*>());
+    QVERIFY(circle);
+    QCOMPARE(circle->radius()->rawValue().toDouble(), radiusBefore);
+    QVERIFY2(!circle->clockwiseRotation(), "The circle of a negative radius is not drawn counter-clockwise");
+    // A loiter item is marked by the first letter of its abbreviation
+    QQuickItem* loiterMarker = nullptr;
+    for (QQuickItem* const marker : findGeoMapWaypointMarkers(map)) {
+        if (marker->property("item").value<QObject*>() == loiter) {
+            loiterMarker = marker;
+        }
+    }
+    QVERIFY(loiterMarker);
+    QCOMPARE(geoMapMarkerLabelText(map, loiter), QStringLiteral("L"));
+    controller->setDirty(false);
+
+    // Drag the handle, which is drawn due east of the item, to where the handle of a larger circle is drawn
+    constexpr double radiusAfter = 150.0;
+    const QPoint start = itemWindowCenter(visibleItem(radiusHandleName));
+    const QPoint end =
+        map->mapToScene(mapScreenPoint(map, loiter->coordinate().atDistanceAndAzimuth(radiusAfter, 90))).toPoint();
+    QVERIFY2(map->contains(map->mapFromScene(end)), "The larger circle is not on screen");
+    QCOMPARE_GT(end.x() - start.x(), 10);
+    // Ground distance of the two pixels the ends of a drag are rounded by
+    const double tolerance = 2.0 * (radiusAfter - radiusBefore) / (end.x() - start.x());
+    dragMouse(_window, start, end);
+    QVERIFY2(
+        waitForCondition([&] { return qAbs(loiter->loiterRadius() + radiusAfter) < tolerance; }, 2000,
+                         QStringLiteral("radius dragged")),
+        qPrintable(QStringLiteral("Dragging the radius handle left the radius at %1").arg(loiter->loiterRadius())));
+    QVERIFY2(controller->dirty(), "The drag did not mark the plan as changed");
+
+    // The drag kept the direction, which the arrow reverses
+    const double draggedRadius = loiter->loiterRadius();
+    QQuickItem* const arrow = visibleItem(rotationIndicatorName);
+    QVERIFY2(arrow, "The loiter circle shows no direction arrow");
+    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(arrow));
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(loiter->loiterRadius(), -draggedRadius); }, 2000,
+                              QStringLiteral("direction flipped")),
+             "Clicking the direction arrow did not reverse the loiter direction");
+
+    // A handle dragged onto the loiter point leaves a radius: none would lose the direction, which is its sign
+    dragMouse(_window, itemWindowCenter(visibleItem(radiusHandleName)), itemWindowCenter(loiterMarker));
+    QVERIFY2(waitForCondition([&] { return loiter->loiterRadius() != -draggedRadius; }, 2000,
+                              QStringLiteral("radius dragged to the loiter point")),
+             "Dragging the radius handle to the loiter point did not change the radius");
+    QCOMPARE(loiter->loiterRadius(), 1.0);
+    loiter->setRadius(-draggedRadius);
+
+    // Another item selected: the circle stays, without its handle and with arrows that no longer take clicks
+    controller->setCurrentPlanViewSeqNum(0, true /* force */);
+    QVERIFY2(
+        waitForCondition([&] { return !visibleItem(radiusHandleName); }, 2000, QStringLiteral("radius handle hidden")),
+        "The radius handle of an unselected loiter item is still shown");
+    QVERIFY2(visibleItem(rotationIndicatorName), "The loiter circle of an unselected item is not shown");
+    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(arrow));
+    QCOMPARE(loiter->loiterRadius(), -draggedRadius);
+    QCOMPARE(controller->visualItems()->count(), itemCount);
+
+    // Zoomed far out the takeoff marker stands for both items, and the circle stays
+    map->setProperty("zoomLevel", 3.0);
+    QVERIFY2(waitForCondition([&] { return loiterMarker->property("collapsed").toBool(); }, 3000,
+                              QStringLiteral("markers grouped")),
+             "The loiter marker did not join the overlap group of the takeoff marker");
+    QVERIFY2(visibleItem(QStringLiteral("geoMapWaypointLoiterCircle")),
+             "The loiter circle is hidden with its collapsed marker");
+}
+
+void PlanPanelUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
+{
+    _startPlanPanel(true /* geoMapEngine */);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    _buildMission(1);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    // Disarm the Waypoint tool so a press on the map adds nothing
+    QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to disarm the Waypoint tool");
+
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    const QGeoCoordinate mapCenter = map->property("center").value<QGeoCoordinate>();
+
+    MissionController* const controller = _missionController();
+    QVERIFY(controller);
+    const int itemCount = controller->visualItems()->count();
+    auto* const pattern = qobject_cast<LandingComplexItem*>(controller->insertComplexMissionItem(
+        QStringLiteral("Fixed Wing Landing"), mapCenter, itemCount, true /* makeCurrentItem */));
+    QVERIFY(pattern);
+    QVERIFY(pattern->isCurrentItem());
+    constexpr double radiusBefore = 80.0;
+    pattern->useLoiterToAlt()->setRawValue(true);
+    pattern->loiterRadius()->setRawValue(radiusBefore);
+    pattern->loiterClockwise()->setRawValue(true);
+    pattern->setLandingCoordinate(mapCenter.atDistanceAndAzimuth(150, 135));
+    QVERIFY(pattern->landingCoordSet());
+
+    const auto visibleItem = [&](const QString& objectName) { return findVisibleItem(map, objectName, 0); };
+    const QString radiusHandleName = QLatin1String(kCircleRadiusHandle);
+    const QString rotationIndicatorName = QLatin1String(kCircleRotationIndicator);
+    QVERIFY2(waitForCondition([&] { return visibleItem(radiusHandleName) != nullptr; }, 3000,
+                              QStringLiteral("radius handle")),
+             "The loiter circle of the selected landing pattern shows no radius handle");
+    controller->setDirty(false);
+
+    // A radius change keeps the point the glide slope starts at and moves the loiter point, so the handle is across
+    // the circle from that point. Drag it to where the handle of a larger circle is drawn, and then off to the side:
+    // the handle only moves along the diameter.
+    constexpr double radiusAfter = 150.0;
+    const QGeoCoordinate slopeStart = pattern->slopeStartCoordinate();
+    const double diameterAzimuth = slopeStart.azimuthTo(pattern->finalApproachCoordinate());
+    const auto windowPoint = [map](const QGeoCoordinate& coordinate) {
+        return map->mapToScene(mapScreenPoint(map, coordinate)).toPoint();
+    };
+    const QGeoCoordinate handleBefore = slopeStart.atDistanceAndAzimuth(2 * radiusBefore, diameterAzimuth);
+    const QGeoCoordinate handleAfter = slopeStart.atDistanceAndAzimuth(2 * radiusAfter, diameterAzimuth);
+    const QPoint start = itemWindowCenter(visibleItem(radiusHandleName));
+    QVERIFY2((start - windowPoint(handleBefore)).manhattanLength() <= 4,
+             "The radius handle is not across the circle from the start of the glide slope");
+    const QPoint end = windowPoint(handleAfter.atDistanceAndAzimuth(60, diameterAzimuth + 90));
+    QVERIFY2(map->contains(map->mapFromScene(end)), "The drag ends off screen");
+    // Ground distance of the two pixels the ends of a drag are rounded by
+    const QPoint handleTravel = windowPoint(handleAfter) - windowPoint(handleBefore);
+    QCOMPARE_GT(handleTravel.manhattanLength(), 10);
+    const double tolerance = 2.0 * (2 * (radiusAfter - radiusBefore)) / std::hypot(handleTravel.x(), handleTravel.y());
+    dragMouse(_window, start, end);
+    QVERIFY2(
+        waitForCondition([&] { return qAbs(pattern->loiterRadius()->rawValue().toDouble() - radiusAfter) < tolerance; },
+                         2000, QStringLiteral("radius dragged")),
+        qPrintable(QStringLiteral("Dragging the radius handle left the radius at %1")
+                       .arg(pattern->loiterRadius()->rawValue().toDouble())));
+    QCOMPARE_LT(pattern->slopeStartCoordinate().distanceTo(slopeStart), 0.01);
+    QVERIFY2((itemWindowCenter(visibleItem(radiusHandleName)) - windowPoint(handleAfter)).manhattanLength() <= 4,
+             "The radius handle did not stay on the diameter through the start of the glide slope");
+    QVERIFY2(controller->dirty(), "The drag did not mark the plan as changed");
+
+    // A handle dragged past the start of the glide slope stops at the smallest radius the pattern allows
+    const double minimumRadius = pattern->loiterRadius()->rawMin().toDouble();
+    QCOMPARE_GT(minimumRadius, 0.0);
+    const QPoint pastSlopeStart = windowPoint(slopeStart.atDistanceAndAzimuth(100, diameterAzimuth + 180));
+    QVERIFY2(map->contains(map->mapFromScene(pastSlopeStart)), "The drag ends off screen");
+    dragMouse(_window, itemWindowCenter(visibleItem(radiusHandleName)), pastSlopeStart);
+    QVERIFY2(waitForCondition([&] { return pattern->loiterRadius()->rawValue().toDouble() < radiusBefore; }, 2000,
+                              QStringLiteral("radius dragged past the glide slope start")),
+             "Dragging the radius handle past the start of the glide slope did not shrink the circle");
+    QCOMPARE(pattern->loiterRadius()->rawValue().toDouble(), minimumRadius);
+    pattern->loiterRadius()->setRawValue(radiusAfter);
+
+    QQuickItem* const arrow = visibleItem(rotationIndicatorName);
+    QVERIFY2(arrow, "The loiter circle shows no direction arrow");
+    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(arrow));
+    QVERIFY2(waitForCondition([&] { return !pattern->loiterClockwise()->rawValue().toBool(); }, 2000,
+                              QStringLiteral("direction flipped")),
+             "Clicking the direction arrow did not reverse the loiter direction");
+
+    // Another item selected: the circle stays, without its handle and with arrows that no longer take clicks
+    const double draggedRadius = pattern->loiterRadius()->rawValue().toDouble();
+    controller->setCurrentPlanViewSeqNum(0, true /* force */);
+    QVERIFY2(
+        waitForCondition([&] { return !visibleItem(radiusHandleName); }, 2000, QStringLiteral("radius handle hidden")),
+        "The radius handle of an unselected landing pattern is still shown");
+    QVERIFY2(visibleItem(rotationIndicatorName), "The loiter circle of an unselected landing pattern is not shown");
+    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(arrow));
+    QVERIFY(!pattern->loiterClockwise()->rawValue().toBool());
+    QCOMPARE(pattern->loiterRadius()->rawValue().toDouble(), draggedRadius);
+
+    // Without a loiter the pattern has no circle
+    pattern->useLoiterToAlt()->setRawValue(false);
+    QVERIFY2(
+        waitForCondition([&] { return !visibleItem(rotationIndicatorName); }, 2000, QStringLiteral("circle hidden")),
+        "A landing pattern without a loiter still shows a loiter circle");
 }
 
 void PlanPanelUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg_data()
@@ -1426,12 +1827,7 @@ void PlanPanelUITest::_testGeoMapRallyMarkerDragMovesOnlyTheCurrentPoint()
     QVERIFY2(map->contains(map->mapFromScene(start)), "The marker is not on screen");
     const QPoint delta(-70, 50);
 
-    QTest::mousePress(_window, Qt::LeftButton, Qt::NoModifier, start);
-    constexpr int steps = 10;
-    for (int i = 1; i <= steps; i++) {
-        QTest::mouseMove(_window, start + ((delta * i) / steps));
-    }
-    QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, start + delta);
+    dragMouse(_window, start, start + delta);
 
     if (expectMove) {
         QVERIFY2(waitForCondition([&] { return targetCoordinate().distanceTo(before) > 1.0; }, 2000,
@@ -2920,12 +3316,7 @@ void PlanPanelUITest::_testGeoMapFencePolygonToolsReshapeThePolygon()
                  "The radius handle is not on screen");
         const QPoint start = handleInWindow();
         const QPoint delta(40, 0);
-        QTest::mousePress(_window, Qt::LeftButton, Qt::NoModifier, start);
-        constexpr int steps = 10;
-        for (int i = 1; i <= steps; i++) {
-            QTest::mouseMove(_window, start + ((delta * i) / steps));
-        }
-        QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, start + delta);
+        dragMouse(_window, start, start + delta);
         QVariant cursor;
         QMetaObject::invokeMethod(map, "toCoordinate", Q_RETURN_ARG(QVariant, cursor),
                                   Q_ARG(QVariant, QVariant::fromValue(QPointF(map->mapFromScene(start + delta)))),
@@ -3080,12 +3471,7 @@ void PlanPanelUITest::_testGeoMapBreachReturnPointDragsOnlyOnTheFenceLayer()
     const QGeoCoordinate before = fence->breachReturnPoint();
     const QPoint start = windowPoint(before);
     const QPoint delta(-60, 40);
-    QTest::mousePress(_window, Qt::LeftButton, Qt::NoModifier, start);
-    constexpr int steps = 10;
-    for (int i = 1; i <= steps; i++) {
-        QTest::mouseMove(_window, start + ((delta * i) / steps));
-    }
-    QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, start + delta);
+    dragMouse(_window, start, start + delta);
 
     if (expectMove) {
         // The point ends up under the cursor and keeps the altitude set in the inspector

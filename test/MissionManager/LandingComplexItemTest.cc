@@ -108,6 +108,73 @@ void LandingComplexItemTest::_testDirty()
     _viMultiSpy->clearAllSignals();
 }
 
+void LandingComplexItemTest::_testTurnFinalApproachKeepsItsDistance_data()
+{
+    QTest::addColumn<double>("targetAzimuth");
+    QTest::addColumn<double>("targetDistance");
+
+    // The target only gives the direction: how far away it is does not matter
+    QTest::newRow("target beyond the approach point") << 75.0 << 5000.0;
+    QTest::newRow("target short of the approach point") << 200.0 << 20.0;
+    QTest::newRow("target west of north") << 350.0 << 800.0;
+}
+
+void LandingComplexItemTest::_testTurnFinalApproachKeepsItsDistance()
+{
+    QFETCH(double, targetAzimuth);
+    QFETCH(double, targetDistance);
+
+    const QGeoCoordinate landing = _item->landingCoordinate();
+    const double distanceBefore = landing.distanceTo(_item->finalApproachCoordinate());
+    QCOMPARE_GT(distanceBefore, 1.0);
+
+    _item->turnFinalApproachTowards(landing.atDistanceAndAzimuth(targetDistance, targetAzimuth));
+
+    QCOMPARE(_item->landingCoordinate(), landing);
+    QCOMPARE_LT(qAbs(landing.distanceTo(_item->finalApproachCoordinate()) - distanceBefore), 0.01);
+    QCOMPARE_LT(qAbs(landing.azimuthTo(_item->finalApproachCoordinate()) - targetAzimuth), 0.01);
+    QVERIFY(_item->dirty());
+
+    // No direction to turn to
+    const QGeoCoordinate approach = _item->finalApproachCoordinate();
+    _item->turnFinalApproachTowards(QGeoCoordinate());
+    QCOMPARE(_item->finalApproachCoordinate(), approach);
+}
+
+void LandingComplexItemTest::_testRadiusChangeKeepsTheGlideSlopeStart_data()
+{
+    QTest::addColumn<double>("newRadius");
+    QTest::addColumn<bool>("pastOldLoiterDistance");
+
+    QTest::newRow("step within the old loiter distance") << 85.0 << false;
+    // Further than the loiter point was from the landing point
+    QTest::newRow("jump past the old loiter distance") << 150.0 << true;
+}
+
+void LandingComplexItemTest::_testRadiusChangeKeepsTheGlideSlopeStart()
+{
+    QFETCH(double, newRadius);
+    QFETCH(bool, pastOldLoiterDistance);
+
+    // A short approach: the loiter point is not much further from the landing point than its radius
+    constexpr double oldRadius = 80.0;
+    _item->useLoiterToAlt()->setRawValue(true);
+    _item->landingDistance()->setRawValue(50.0);
+    _item->loiterRadius()->setRawValue(oldRadius);
+    const QGeoCoordinate slopeStart = _item->slopeStartCoordinate();
+    const double heading = _item->landingHeading()->rawValue().toDouble();
+    QCOMPARE_LT(qAbs(slopeStart.distanceTo(_item->finalApproachCoordinate()) - oldRadius), 0.1);
+    QCOMPARE(newRadius > _item->landingCoordinate().distanceTo(_item->finalApproachCoordinate()),
+             pastOldLoiterDistance);
+
+    _item->loiterRadius()->setRawValue(newRadius);
+
+    // The loiter point moves away from the start of the glide slope, which the circle still touches
+    QCOMPARE_LT(_item->slopeStartCoordinate().distanceTo(slopeStart), 0.01);
+    QCOMPARE(_item->landingHeading()->rawValue().toDouble(), heading);
+    QCOMPARE_LT(qAbs(slopeStart.distanceTo(_item->finalApproachCoordinate()) - newRadius), 0.1);
+}
+
 void LandingComplexItemTest::_testItemCount()
 {
     QList<MissionItem*> items;

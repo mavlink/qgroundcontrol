@@ -25,6 +25,10 @@ public:
     QGeoCoordinate launchCoordinate(void) const;
     bool launchTakeoffAtSameLocation(void) const { return _launchTakeoffAtSameLocation; }
 
+    /// Puts the takeoff where a new one starts for its altitude: on the launch position, or at the climb out point away
+    /// from it. Does nothing until the launch position is set.
+    void placeAtDefaultPosition();
+
     static bool isTakeoffCommand(MAV_CMD command);
     static bool isVTOLMulticopterTakeoff(Vehicle* vehicle, MAV_CMD command);
 
@@ -54,6 +58,7 @@ private:
     void _init(bool forLoad);
     void _initLaunchTakeoffAtSameLocation(void);
     void _setLaunchCoordinate(const QGeoCoordinate& launchCoordinate);
+    QGeoCoordinate _defaultTakeoffCoordinate(const QGeoCoordinate& launchCoordinate);
     void _setLaunchTakeoffAtSameLocation(bool launchTakeoffAtSameLocation);
 
 

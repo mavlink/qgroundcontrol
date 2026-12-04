@@ -24,6 +24,10 @@ private slots:
     void _testAppendSectionItems();
     void _testScanForItems();
     void _testSaveLoad();
+    void _testTurnFinalApproachKeepsItsDistance_data();
+    void _testTurnFinalApproachKeepsItsDistance();
+    void _testRadiusChangeKeepsTheGlideSlopeStart_data();
+    void _testRadiusChangeKeepsTheGlideSlopeStart();
 
 private:
     void _validateItem(LandingComplexItem* actualItem, LandingComplexItem* expectedItem);

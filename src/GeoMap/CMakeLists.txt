@@ -82,6 +82,7 @@ qt_add_qml_module(
         GeoMapFWLandingPatternVisual.qml
         GeoMapGeoFenceVisuals.qml
         GeoMapLandingPatternVisuals.qml
+        GeoMapLoiterCircle.qml
         GeoMapMarkerMouseArea.qml
         GeoMapMissionArrow.qml
         GeoMapMissionDirectionArrows.qml

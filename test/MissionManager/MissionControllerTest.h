@@ -76,6 +76,9 @@ private slots:
     void _testVTOLMulticopterTakeoffAfterFixedWingTransition();
     void _testVTOLTakeoffJsonRoundTrip_data();
     void _testVTOLTakeoffJsonRoundTrip();
+    void _testAltitudeOnlyTakeoffFromVehicleStandsOnHome();
+    void _testTakeoffClimbOutDistanceFollowsItsHeightAboveLaunch_data();
+    void _testTakeoffClimbOutDistanceFollowsItsHeightAboveLaunch();
     void _testUnitsChangeDoesNotDirtyPlan_data();
     void _testUnitsChangeDoesNotDirtyPlan();
     void _testApplyDefaultMissionAltitudeOfferedOnlyForExistingItems_data();

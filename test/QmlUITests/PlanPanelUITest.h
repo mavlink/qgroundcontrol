@@ -64,6 +64,10 @@ private slots:
     void _testGeoMapMarkerClickOutsideTheMissionLayerReachesTheMap();
     void _testGeoMapMarkerDragMovesOnlyTheCurrentItem_data();
     void _testGeoMapMarkerDragMovesOnlyTheCurrentItem();
+    void _testGeoMapLandingPatternDragMovesLandingAndTurnsApproach_data();
+    void _testGeoMapLandingPatternDragMovesLandingAndTurnsApproach();
+    void _testGeoMapLoiterCircleEditsTheSelectedItem();
+    void _testGeoMapLandingLoiterCircleEditsTheSelectedPattern();
     void _testGeoMapRallyMarkerClickSelectsPoint();
     void _testGeoMapRallyMarkerDragMovesOnlyTheCurrentPoint_data();
     void _testGeoMapRallyMarkerDragMovesOnlyTheCurrentPoint();

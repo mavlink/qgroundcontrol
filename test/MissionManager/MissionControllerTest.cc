@@ -147,6 +147,9 @@ void MissionControllerTest::_testVTOLTakeoffModes()
     QVERIFY(takeoffItem);
     QCOMPARE(takeoffItem->mavCommand(), static_cast<MAV_CMD>(expectedCommand));
     QCOMPARE(takeoffItem->launchTakeoffAtSameLocation(), expectedSameLocation);
+    // With home already set the takeoff is placed without a map click: on it, or at the climb out point away from it
+    QVERIFY2(takeoffItem->coordinate().isValid(), "The takeoff was not placed");
+    QCOMPARE(takeoffItem->coordinate().distanceTo(home) < 1.0, expectedSameLocation);
     if (useMulticopterTakeoff) {
         QCOMPARE(takeoffItem->commandName(), QStringLiteral("Multicopter takeoff"));
         QCOMPARE(takeoffItem->commandDescription(),
@@ -283,6 +286,77 @@ void MissionControllerTest::_testVTOLTakeoffJsonRoundTrip()
     TakeoffMissionItem* loadedTakeoff = visualItems->value<TakeoffMissionItem*>(1);
     QVERIFY(loadedTakeoff);
     QCOMPARE(loadedTakeoff->mavCommand(), static_cast<MAV_CMD>(expectedCommand));
+}
+
+void MissionControllerTest::_testAltitudeOnlyTakeoffFromVehicleStandsOnHome()
+{
+    if (!apmFirmwareSupported()) {
+        QSKIP("ArduPilot support not registered in this build");
+    }
+
+    _initForVehicleType(MAV_AUTOPILOT_ARDUPILOTMEGA, MAV_TYPE_QUADROTOR);
+
+    const QGeoCoordinate home = Coord::zurich();
+    _missionController->setHomePosition(home);
+    MissionSettingsItem* settingsItem = _missionController->visualItems()->value<MissionSettingsItem*>(0);
+    QVERIFY(settingsItem);
+
+    // An ArduCopter takeoff only has an altitude: the vehicle reports its position as 0, 0
+    const MissionItem vehicleItem(1, MAV_CMD_NAV_TAKEOFF, MAV_FRAME_GLOBAL_RELATIVE_ALT, 0, 0, 0, 0, 0, 0, 10,
+                                  true /* autoContinue */, false /* isCurrentItem */);
+    const TakeoffMissionItem takeoffItem(vehicleItem, _masterController.get(), false /* flyView */, settingsItem,
+                                         false /* forLoad */);
+    QVERIFY(!takeoffItem.specifiesCoordinate());
+    QCOMPARE_LT(takeoffItem.coordinate().distanceTo(home), 1.0);
+}
+
+void MissionControllerTest::_testTakeoffClimbOutDistanceFollowsItsHeightAboveLaunch_data()
+{
+    QTest::addColumn<int>("altitudeFrame");
+    QTest::addColumn<double>("altitude");
+    QTest::addColumn<double>("expectedDistance");
+
+    constexpr double climbHeight = 200.0;
+    // The takeoff takes its altitude from the item before it, after it was created
+    QTest::newRow("relative altitude") << int(QGroundControlQmlGlobal::AltitudeFrameRelative) << climbHeight
+                                       << (climbHeight / qTan(qDegreesToRadians(30.0)));
+    // An AMSL altitude includes the height of the launch position
+    QTest::newRow("AMSL altitude") << int(QGroundControlQmlGlobal::AltitudeFrameAbsolute)
+                                   << (Coord::zurich().altitude() + climbHeight) << (climbHeight * 1.5);
+    // No climb to place the point by: it starts the default distance away, not behind the launch position
+    QTest::newRow("relative altitude below the launch position")
+        << int(QGroundControlQmlGlobal::AltitudeFrameRelative) << -climbHeight
+        << SettingsManager::instance()->planViewSettings()->vtolTransitionDistance()->rawValue().toDouble();
+    QTest::newRow("AMSL altitude below the launch position")
+        << int(QGroundControlQmlGlobal::AltitudeFrameAbsolute) << (Coord::zurich().altitude() - climbHeight)
+        << SettingsManager::instance()->planViewSettings()->vtolTransitionDistance()->rawValue().toDouble();
+}
+
+void MissionControllerTest::_testTakeoffClimbOutDistanceFollowsItsHeightAboveLaunch()
+{
+    QFETCH(int, altitudeFrame);
+    QFETCH(double, altitude);
+    QFETCH(double, expectedDistance);
+
+    _initForVehicleType(MAV_AUTOPILOT_PX4, MAV_TYPE_FIXED_WING);
+
+    const QGeoCoordinate home = Coord::zurich();
+    QVERIFY(!qIsNaN(home.altitude()));
+    _missionController->setHomePosition(home);
+    QCOMPARE(_missionController->plannedHomePosition().altitude(), home.altitude());
+
+    SimpleMissionItem* waypoint = qobject_cast<SimpleMissionItem*>(
+        _missionController->insertSimpleMissionItem(home.atDistanceAndAzimuth(500.0, 90.0), 1));
+    QVERIFY(waypoint);
+    waypoint->setAltitudeFrame(static_cast<QGroundControlQmlGlobal::AltitudeFrame>(altitudeFrame));
+    waypoint->altitude()->setRawValue(altitude);
+
+    VisualMissionItem* takeoffItem = _missionController->insertTakeoffItem(home, 2);
+    QVERIFY(takeoffItem);
+    QCOMPARE(takeoffItem->property("altitude").value<Fact*>()->rawValue().toDouble(), altitude);
+    QCOMPARE_LT(qAbs(takeoffItem->coordinate().distanceTo(home) - expectedDistance), 1.0);
+    // The climb out point starts north of the launch position
+    QCOMPARE_GT(qCos(qDegreesToRadians(home.azimuthTo(takeoffItem->coordinate()))), 0.99);
 }
 
 void MissionControllerTest::_testEmptyVehicle_data()

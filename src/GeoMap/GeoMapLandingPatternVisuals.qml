@@ -14,11 +14,13 @@ import QGroundControl
 import QGroundControl.GeoMap
 
 /// Base visual shared by Fixed Wing and VTOL landing patterns on GeoMap:
-/// read-only GeoMap-native port of the common elements in
+/// GeoMap-native port of the common elements in
 /// src/PlanView/FWLandingPatternMapVisual.qml / VTOLLandingPatternMapVisual.qml
-/// (flight path, loiter ring, final-approach/landing markers). No
-/// drag-to-place code ports over — FlyView missions are already loaded and
-/// immutable; the markers are clickable only to change the current item.
+/// (flight path, loiter circle, final-approach/landing markers). The markers
+/// are clickable to change the current item and, while draggable, move the
+/// pattern; the loiter circle then edits its radius and direction, which the
+/// QtLocation visuals do not. Placing the landing point by a map click is
+/// not ported.
 Item {
     id: root
 
@@ -29,7 +31,8 @@ Item {
     property real homeTerrainBias: 0
     property string landingLabel: ""   ///< Label for the landing-point marker (VTOL overrides to "Land")
     property real node3DOpacity: 1     ///< Dimming of the markers' 3D nodes, see GeoMapItem.node3DOpacity
-    property bool pickable: true       ///< The markers take clicks
+    property bool pickable: true       ///< The markers take clicks and drags; false lets them through to the map
+    property bool draggable: false     ///< The pattern is edited by its markers and loiter circle, not the map panned
 
     signal clicked()
 
@@ -64,31 +67,25 @@ Item {
         }
     }
 
-    GeoMapProjectedPath {
-        id: loiterPath
+    // Loiter circle: the radius and direction are edited on it while the markers are draggable
+    GeoMapLoiterCircle {
+        objectName: "geoMapLandingLoiterCircle"
         scene: root.scene
         surfaceModel: root.surfaceModel
-        altitudeMode: GeoMapItem.Absolute
-        // Static invokables aren't callable via the QML type name; call
-        // through the instance instead. Ring altitude rides on the center
-        // coordinate (atDistanceAndAzimuth preserves it).
-        coordinates: root._useLoiterToAlt
-                     ? loiterPath.circleCoordinates(QtPositioning.coordinate(root.item.finalApproachCoordinate.latitude,
-                                                                             root.item.finalApproachCoordinate.longitude,
-                                                                             root._approachAltAMSL),
-                                                    root.item.loiterRadius.rawValue)
-                     : []
-    }
+        center: QtPositioning.coordinate(root.item.finalApproachCoordinate.latitude,
+                                         root.item.finalApproachCoordinate.longitude,
+                                         root._approachAltAMSL)
+        radius: root.item.loiterRadius.rawValue
+        clockwise: root.item.loiterClockwise.rawValue
+        // A radius change keeps the point the glide slope starts at, and moves the loiter point
+        fixedPoint: root.item.slopeStartCoordinate
+        interactive: root.draggable
+        borderColor: "green"
+        borderWidth: 2
+        visible: root._useLoiterToAlt && root.item.landingCoordSet
 
-    // Loiter ring
-    Shape {
-        visible: root._useLoiterToAlt && loiterPath.projected
-        ShapePath {
-            strokeColor: "green"
-            strokeWidth: 2
-            fillColor: "transparent"
-            PathPolyline { path: loiterPath.screenPoints }
-        }
+        onRadiusEdited: (radius) => root.item.loiterRadius.rawValue = radius
+        onClockwiseEdited: (clockwise) => root.item.loiterClockwise.rawValue = clockwise
     }
 
     // Final approach / loiter point
@@ -104,12 +101,12 @@ Item {
         checked: root.item.isCurrentItem
         node3DOpacity: root.node3DOpacity
         visible: root.item.landingCoordSet
+        pickable: root.pickable
+        draggable: root.draggable
 
-        MouseArea {
-            anchors.fill: parent
-            enabled: root.pickable
-            onClicked: root.clicked()
-        }
+        onClicked: root.clicked()
+        // Only turns about the landing point: the distance from it is set in the editor
+        onDragged: (coordinate) => root.item.turnFinalApproachTowards(coordinate)
     }
 
     // Landing point
@@ -125,11 +122,13 @@ Item {
         checked: root.item.isCurrentItem
         node3DOpacity: root.node3DOpacity
         visible: root.item.landingCoordSet
+        pickable: root.pickable
+        draggable: root.draggable
 
-        MouseArea {
-            anchors.fill: parent
-            enabled: root.pickable
-            onClicked: root.clicked()
+        onClicked: root.clicked()
+        // The whole pattern follows, keeping its heading and distances
+        onDragged: (coordinate) => {
+            root.item.coordinate = QtPositioning.coordinate(coordinate.latitude, coordinate.longitude)
         }
     }
 }
