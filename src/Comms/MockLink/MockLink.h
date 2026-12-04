@@ -12,6 +12,7 @@
 #include <QtCore/QSet>
 #include <QtPositioning/QGeoCoordinate>
 
+#include "BetaflightCustomMode.h"
 #include "LinkInterface.h"
 #include "MAVLinkEnums.h"
 #include "MAVLinkMessageType.h"
@@ -307,6 +308,9 @@ public:
     /// Starts a MockLink from a fully caller-configured MockConfiguration (ownership transfers to LinkManager)
     static MockLink *startMockLink(MockConfiguration *mockConfig) { return _startMockLink(mockConfig); }
     static MockLink *startPX4MockLinkWithMission(MockConfiguration::Options options = MockConfiguration::OptionNone, MockConfiguration::FailureMode_t failureMode = MockConfiguration::FailNone);
+    static MockLink* startBetaflightMockLink(
+        MockConfiguration::Options options = MockConfiguration::OptionNone,
+        MockConfiguration::FailureMode_t failureMode = MockConfiguration::FailNone);
     static MockLink *startGenericMockLink(MockConfiguration::Options options = MockConfiguration::OptionNone, MockConfiguration::FailureMode_t failureMode = MockConfiguration::FailNone, MockConfiguration::VideoStreamType videoStreamType = MockConfiguration::VideoStreamNone);
     static MockLink *startNoInitialConnectMockLink(MockConfiguration::Options options = MockConfiguration::OptionNone, MockConfiguration::FailureMode_t failureMode = MockConfiguration::FailNone);
     static MockLink *startAPMArduCopterMockLink(MockConfiguration::Options options = MockConfiguration::OptionNone, MockConfiguration::FailureMode_t failureMode = MockConfiguration::FailNone, MockConfiguration::VideoStreamType videoStreamType = MockConfiguration::VideoStreamNone);
@@ -701,6 +705,7 @@ private:
     static QList<FlightMode_t> _apmPlaneAvailableFlightModes;
     static QList<FlightMode_t> _apmRoverAvailableFlightModes;
     static QList<FlightMode_t> _apmSubAvailableFlightModes;
+    static QList<FlightMode_t> _betaflightAvailableFlightModes;
 
     /// Returns the flight mode list appropriate for the simulated firmware/vehicle type
     const QList<FlightMode_t> &_flightModeList() const;

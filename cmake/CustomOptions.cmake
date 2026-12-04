@@ -183,6 +183,9 @@ option(QGC_DISABLE_APM_PLUGIN_FACTORY "Disable ArduPilot plugin factory" OFF)
 # PX4 Plugin
 option(QGC_DISABLE_PX4_PLUGIN_FACTORY "Disable PX4 plugin factory" OFF)
 
+# Betaflight Plugin
+option(QGC_DISABLE_BETAFLIGHT_PLUGIN_FACTORY "Disable Betaflight plugin factory" OFF)
+
 # ============================================================================
 # Platform-Specific Configuration
 # ============================================================================

@@ -1,0 +1,325 @@
+{
+    "parameters": [
+        {
+            "category": "Standard",
+            "default": 0,
+            "group": "Autopilot",
+            "longDesc": "CLI setting ap_geofence_action.",
+            "max": 1,
+            "min": 0,
+            "name": "AP_FENCE_ACTION",
+            "shortDesc": "Geofence action",
+            "type": "Uint8",
+            "values": [
+                {
+                    "description": "LAND",
+                    "value": 0
+                },
+                {
+                    "description": "RTH",
+                    "value": 1
+                }
+            ]
+        },
+        {
+            "category": "Standard",
+            "default": 1275,
+            "group": "Autopilot",
+            "longDesc": "CLI setting ap_hover_throttle. 0 captures the throttle when altitude hold starts.",
+            "max": 1700,
+            "min": 0,
+            "name": "AP_HOVER_THR",
+            "shortDesc": "Hover throttle",
+            "type": "Uint16",
+            "units": "us"
+        },
+        {
+            "category": "Standard",
+            "default": 7,
+            "group": "Autopilot",
+            "longDesc": "CLI setting ap_landing_altitude_m. Altitude below which the landing behaviours change.",
+            "max": 200,
+            "min": 5,
+            "name": "AP_LAND_ALT",
+            "shortDesc": "Landing altitude",
+            "type": "Uint8",
+            "units": "m"
+        },
+        {
+            "category": "Standard",
+            "default": 50,
+            "group": "Autopilot",
+            "longDesc": "CLI setting ap_landing_descent_rate.",
+            "max": 200,
+            "min": 10,
+            "name": "AP_LAND_RATE",
+            "shortDesc": "Landing descent rate",
+            "type": "Uint8",
+            "units": "cm/s"
+        },
+        {
+            "category": "Standard",
+            "default": 50,
+            "group": "Autopilot",
+            "longDesc": "CLI setting ap_max_angle. The autopilot reads it at startup, so a change takes effect after a save and reboot.",
+            "max": 70,
+            "min": 10,
+            "name": "AP_MAX_ANGLE",
+            "rebootRequired": true,
+            "shortDesc": "Maximum tilt angle",
+            "type": "Uint8",
+            "units": "deg"
+        },
+        {
+            "category": "Standard",
+            "default": 0,
+            "group": "Autopilot",
+            "longDesc": "CLI setting ap_max_distance_from_home. 0 disables the geofence.",
+            "max": 10000,
+            "min": 0,
+            "name": "AP_MAX_DIST",
+            "shortDesc": "Geofence distance from home",
+            "type": "Uint16",
+            "units": "m"
+        },
+        {
+            "category": "Standard",
+            "default": 500,
+            "group": "Autopilot",
+            "longDesc": "CLI setting ap_max_velocity. Maximum velocity setpoint, also the full stick velocity in position hold.",
+            "max": 5000,
+            "min": 100,
+            "name": "AP_MAX_VEL",
+            "shortDesc": "Maximum velocity",
+            "type": "Uint16",
+            "units": "cm/s"
+        },
+        {
+            "category": "Standard",
+            "default": 5,
+            "group": "Autopilot",
+            "longDesc": "CLI setting ap_min_nav_altitude_m. Height above ground before horizontal navigation starts.",
+            "max": 50,
+            "min": 0,
+            "name": "AP_MIN_NAV_ALT",
+            "shortDesc": "Minimum navigation altitude",
+            "type": "Uint8",
+            "units": "m"
+        },
+        {
+            "category": "Standard",
+            "default": 0,
+            "group": "Autopilot",
+            "longDesc": "CLI setting ap_rx_loss_policy. Action when the receiver link is lost in AUTOPILOT. DISABLE leaves it to the standard failsafe.",
+            "max": 2,
+            "min": 0,
+            "name": "AP_RX_LOSS",
+            "shortDesc": "Receiver loss policy",
+            "type": "Uint8",
+            "values": [
+                {
+                    "description": "DISABLE",
+                    "value": 0
+                },
+                {
+                    "description": "CONTINUE",
+                    "value": 1
+                },
+                {
+                    "description": "LAND",
+                    "value": 2
+                }
+            ]
+        },
+        {
+            "category": "Standard",
+            "default": 0,
+            "group": "Autopilot",
+            "longDesc": "CLI setting ap_yaw_mode. DAMPENER is for wings.",
+            "max": 4,
+            "min": 0,
+            "name": "AP_YAW_MODE",
+            "shortDesc": "Autopilot yaw mode",
+            "type": "Uint8",
+            "values": [
+                {
+                    "description": "VELOCITY",
+                    "value": 0
+                },
+                {
+                    "description": "BEARING",
+                    "value": 1
+                },
+                {
+                    "description": "HYBRID",
+                    "value": 2
+                },
+                {
+                    "description": "FIXED",
+                    "value": 3
+                },
+                {
+                    "description": "DAMPENER",
+                    "value": 4
+                }
+            ]
+        },
+        {
+            "category": "Standard",
+            "default": 0,
+            "group": "GCS",
+            "longDesc": "CLI setting mavlink_gcs_fs_action. OFF disables the GCS failsafe, so the receiver failsafe handles link loss.",
+            "max": 2,
+            "min": 0,
+            "name": "GCS_FS_ACTION",
+            "shortDesc": "GCS failsafe action",
+            "type": "Uint8",
+            "values": [
+                {
+                    "description": "OFF",
+                    "value": 0
+                },
+                {
+                    "description": "AUTO-LAND",
+                    "value": 1
+                },
+                {
+                    "description": "GPS-RESCUE",
+                    "value": 2
+                }
+            ]
+        },
+        {
+            "category": "Standard",
+            "default": 5,
+            "group": "GCS",
+            "longDesc": "CLI setting mavlink_gcs_fs_timeout. Time with no ground station heartbeat before the GCS failsafe starts.",
+            "max": 60,
+            "min": 1,
+            "name": "GCS_FS_TIMEOUT",
+            "shortDesc": "GCS failsafe timeout",
+            "type": "Uint8",
+            "units": "s"
+        },
+        {
+            "category": "Standard",
+            "default": 0,
+            "group": "GCS",
+            "longDesc": "CLI setting mavlink_gcs_sysid. 0 locks to the first ground station that sends a heartbeat.",
+            "max": 255,
+            "min": 0,
+            "name": "GCS_SYSID",
+            "shortDesc": "Ground station system ID",
+            "type": "Uint8"
+        },
+        {
+            "category": "Standard",
+            "default": 2,
+            "group": "Telemetry",
+            "longDesc": "CLI setting mavlink_extra1_rate. Sends ATTITUDE. 0 stops the stream.",
+            "max": 50,
+            "min": 0,
+            "name": "SR_EXTRA1",
+            "shortDesc": "Extra 1 stream rate",
+            "type": "Uint8",
+            "units": "Hz"
+        },
+        {
+            "category": "Standard",
+            "default": 1,
+            "group": "Telemetry",
+            "longDesc": "CLI setting mavlink_extra2_rate. Sends VFR_HUD. 0 stops the stream.",
+            "max": 50,
+            "min": 0,
+            "name": "SR_EXTRA2",
+            "shortDesc": "Extra 2 stream rate",
+            "type": "Uint8",
+            "units": "Hz"
+        },
+        {
+            "category": "Standard",
+            "default": 1,
+            "group": "Telemetry",
+            "longDesc": "CLI setting mavlink_extra3_rate. Sends BATTERY_STATUS. 0 stops the stream.",
+            "max": 50,
+            "min": 0,
+            "name": "SR_EXTRA3",
+            "shortDesc": "Extra 3 stream rate",
+            "type": "Uint8",
+            "units": "Hz"
+        },
+        {
+            "category": "Standard",
+            "default": 1,
+            "group": "Telemetry",
+            "longDesc": "CLI setting mavlink_ext_status_rate. Sends SYS_STATUS, SYSTEM_TIME and EXTENDED_SYS_STATE. 0 stops the stream.",
+            "max": 50,
+            "min": 0,
+            "name": "SR_EXT_STAT",
+            "shortDesc": "Extended status stream rate",
+            "type": "Uint8",
+            "units": "Hz"
+        },
+        {
+            "category": "Standard",
+            "default": 1,
+            "group": "Telemetry",
+            "longDesc": "CLI setting mavlink_pos_rate. Sends GPS_RAW_INT and GLOBAL_POSITION_INT. 0 stops the stream.",
+            "max": 50,
+            "min": 0,
+            "name": "SR_POS",
+            "shortDesc": "Position stream rate",
+            "type": "Uint8",
+            "units": "Hz"
+        },
+        {
+            "category": "Standard",
+            "default": 1,
+            "group": "Telemetry",
+            "longDesc": "CLI setting mavlink_rc_chan_rate. Sends RC_CHANNELS_RAW. 0 stops the stream.",
+            "max": 50,
+            "min": 0,
+            "name": "SR_RC_CHAN",
+            "shortDesc": "RC channels stream rate",
+            "type": "Uint8",
+            "units": "Hz"
+        },
+        {
+            "category": "Standard",
+            "default": 200,
+            "group": "Waypoints",
+            "longDesc": "CLI setting ap_waypoint_hold_radius. Radius for hold and land waypoints.",
+            "max": 1000,
+            "min": 50,
+            "name": "WP_HOLD_RADIUS",
+            "shortDesc": "Waypoint hold radius",
+            "type": "Uint16",
+            "units": "cm"
+        },
+        {
+            "category": "Standard",
+            "default": 1000,
+            "group": "Waypoints",
+            "longDesc": "CLI setting ap_hold_orbit_radius.",
+            "max": 5000,
+            "min": 300,
+            "name": "WP_ORBIT_RADIUS",
+            "shortDesc": "Orbit hold radius",
+            "type": "Uint16",
+            "units": "cm"
+        },
+        {
+            "category": "Standard",
+            "default": 500,
+            "group": "Waypoints",
+            "longDesc": "CLI setting ap_waypoint_arrival_radius.",
+            "max": 5000,
+            "min": 100,
+            "name": "WP_RADIUS",
+            "shortDesc": "Waypoint arrival radius",
+            "type": "Uint16",
+            "units": "cm"
+        }
+    ],
+    "version": 1
+}

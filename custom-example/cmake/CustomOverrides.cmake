@@ -41,6 +41,7 @@ endif()
 # All firmware plugin code is always compiled; UI adapts at runtime via
 # FirmwarePluginManager::supportedFirmwareClasses().
 set(QGC_DISABLE_APM_PLUGIN_FACTORY ON CACHE BOOL "Disable APM Plugin Factory" FORCE)
+set(QGC_DISABLE_BETAFLIGHT_PLUGIN_FACTORY ON CACHE BOOL "Disable Betaflight Plugin Factory" FORCE)
 
 # Implement custom PX4 plugin factory
 set(QGC_DISABLE_PX4_PLUGIN_FACTORY ON CACHE BOOL "Disable PX4 Plugin Factory" FORCE)

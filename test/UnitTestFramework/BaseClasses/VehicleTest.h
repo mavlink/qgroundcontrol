@@ -174,6 +174,19 @@ public:
     }
 };
 
+/// Convenience class for Betaflight-specific vehicle tests
+class VehicleTestBetaflight : public VehicleTest
+{
+    Q_OBJECT
+
+public:
+    explicit VehicleTestBetaflight(QObject* parent = nullptr)
+        : VehicleTest(parent)
+    {
+        setAutopilotType(MAV_AUTOPILOT_BETAFLIGHT);
+    }
+};
+
 /// Test fixture that connects MockLink but skips the initial connect sequence.
 class VehicleTestNoInitialConnect : public VehicleTest
 {
