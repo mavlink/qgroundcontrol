@@ -13,8 +13,10 @@ Transformation applied to each translatable string:
   - ASCII letters are replaced with accented look-alikes
   - The result is wrapped in [brackets] and padded with underscores
     to increase length by ~35% (surface layout overflow testing)
-  - Qt format markers (%1, %L2, etc.), HTML tags, and XML entities
+  - Qt format markers (%1, %L2, %n, %Ln), HTML tags, and XML entities
     are passed through unchanged
+
+Plural (numerus="yes") messages get the same string in every <numerusform>.
 """
 
 import re
@@ -88,15 +90,20 @@ _CHAR_MAP: dict[str, str] = {
 
 # Pattern that matches tokens to pass through unchanged:
 #   %1 %2 %L1  — Qt positional format markers
+#   %n %Ln      — Qt plural count markers
 #   <tag ...>   — HTML/XML tags
 #   &name;      — XML/HTML entities
 #   &           — Qt accelerator prefix (standalone ampersand)
 _PASSTHROUGH = re.compile(
-    r"%L?\d+"  # Qt format markers
+    r"%L?(?:\d+|n)"  # Qt format markers
     r"|<[^>]+>"  # HTML/XML tags
     r"|&\w+;"  # HTML entities (&amp; &lt; etc.)
     r"|&(?=\w)"  # Qt accelerator prefix (&File, &Edit …)
 )
+
+# Qt plural form count per supported target language (Esperanto: singular, plural);
+# lrelease expects one <numerusform> per form.
+_PLURAL_FORM_COUNTS: dict[str, int] = {"eo": 2}
 
 
 def pseudo_loc(text: str) -> str:
@@ -136,6 +143,12 @@ def _substitute(segment: str) -> str:
 
 def process_ts(src_path: Path, dst_path: Path, language: str) -> int:
     """Read *src_path*, write pseudo-loc *dst_path*. Returns message count."""
+    plural_form_count = _PLURAL_FORM_COUNTS.get(language)
+    if plural_form_count is None:
+        raise ValueError(
+            f"unsupported pseudo-loc language {language!r}: add its Qt plural form count"
+        )
+
     tree = xml_parse(src_path)
     root = tree.getroot()
     if root is None:
@@ -159,7 +172,16 @@ def process_ts(src_path: Path, dst_path: Path, language: str) -> int:
         if "type" in trans_el.attrib:
             del trans_el.attrib["type"]
 
-        trans_el.text = pseudo_loc(source_el.text)
+        pseudo_text = pseudo_loc(source_el.text)
+        if message.get("numerus") == "yes":
+            # lrelease rejects text placed directly in a numerus <translation>
+            trans_el.text = None
+            for child in list(trans_el):
+                trans_el.remove(child)
+            for _ in range(plural_form_count):
+                ET.SubElement(trans_el, "numerusform").text = pseudo_text
+        else:
+            trans_el.text = pseudo_text
         count += 1
 
     ET.indent(tree, space="    ")
