@@ -16,6 +16,7 @@ public:
     explicit VehicleSupports(Vehicle *vehicle);
 
     Q_PROPERTY(bool throttleModeCenterZero          READ throttleModeCenterZero         CONSTANT)
+    Q_PROPERTY(bool virtualJoystickAutoCenterThrottle READ virtualJoystickAutoCenterThrottle CONSTANT)
     Q_PROPERTY(bool negativeThrust                  READ negativeThrust                 CONSTANT)
     Q_PROPERTY(bool jsButton                        READ jsButton                       CONSTANT)
     Q_PROPERTY(bool radio                           READ radio                          CONSTANT)
@@ -33,6 +34,7 @@ public:
     Q_PROPERTY(bool vtolMulticopterTakeoff          READ vtolMulticopterTakeoff         NOTIFY vtolMulticopterTakeoffChanged)
 
     bool throttleModeCenterZero() const;
+    bool virtualJoystickAutoCenterThrottle() const;
     bool negativeThrust() const;
     bool jsButton() const;
     bool radio() const;

@@ -4,6 +4,7 @@
 
 #include "ArduCopterFirmwarePlugin.h"
 #include "ArduSubFirmwarePlugin.h"
+#include "BetaflightFirmwarePlugin.h"
 #include "FirmwarePlugin.h"
 
 void FirmwarePluginTest::_stableFirmwareNotifiedOncePerVersion_data()
@@ -55,6 +56,12 @@ void FirmwarePluginTest::_apmSplineWaypointOnlyForMultiRotor()
 
     const QList<MAV_CMD> commands = ArduCopterFirmwarePlugin().supportedMissionCommands(vehicleClass);
     QCOMPARE(commands.contains(MAV_CMD_NAV_SPLINE_WAYPOINT), expected);
+}
+
+void FirmwarePluginTest::_virtualJoystickAutoCenterThrottle()
+{
+    QVERIFY(FirmwarePlugin().supportsVirtualJoystickAutoCenterThrottle());
+    QVERIFY(!BetaflightFirmwarePlugin().supportsVirtualJoystickAutoCenterThrottle());
 }
 
 UT_REGISTER_TEST(FirmwarePluginTest, TestLabel::Unit, TestLabel::Vehicle)
