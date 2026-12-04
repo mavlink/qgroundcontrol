@@ -31,7 +31,7 @@ Item {
     property var scene
     property var surfaceModel
     property real homeTerrainBias: 0   ///< See GeoMapWaypointItem.homeTerrainBias
-    property bool interactive: false   ///< The current item's marker can be dragged
+    property bool interactive: false   ///< The current item can be edited by dragging its markers
     property bool pickable: true       ///< The markers take clicks; false lets them through to the map
 
     /// Screen distance within which waypoint markers are grouped: a small marker's radius, as
@@ -219,10 +219,12 @@ Item {
                     // The 3D node does not follow this container's opacity
                     visual.node3DOpacity = Qt.binding(() => root.opacity)
                 }
+                if (visual.draggable !== undefined) {
+                    visual.draggable = Qt.binding(() => root.interactive && object.isCurrentItem)
+                }
                 if (visual.hasOwnProperty("collapsed")) {
                     root._trackMarkerSize()
                     visual.clicked.connect(() => root._markerClicked(visual))
-                    visual.draggable = Qt.binding(() => root.interactive && object.isCurrentItem)
                     visual.dragged.connect((coordinate) => {
                         if (visual.atLaunchPosition) {
                             root.launchPositionDragged(object, coordinate)

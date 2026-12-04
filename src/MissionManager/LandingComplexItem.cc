@@ -107,6 +107,16 @@ void LandingComplexItem::setLandingHeadingToTakeoffHeading()
     }
 }
 
+void LandingComplexItem::turnFinalApproachTowards(const QGeoCoordinate& coordinate)
+{
+    if (!coordinate.isValid() || !_landingCoordSet) {
+        return;
+    }
+    const double distance = _landingCoordinate.distanceTo(_finalApproachCoordinate);
+    const double azimuth = _landingCoordinate.azimuthTo(coordinate);
+    setFinalApproachCoordinate(_landingCoordinate.atDistanceAndAzimuth(distance, azimuth));
+}
+
 double LandingComplexItem::complexDistance(void) const
 {
     return finalApproachCoordinate().distanceTo(slopeStartCoordinate()) + slopeStartCoordinate().distanceTo(landingCoordinate());
@@ -203,28 +213,19 @@ void LandingComplexItem::_recalcFromRadiusChange(void)
         double distance = landingDistance()->rawValue().toDouble();
         double heading = landingHeading()->rawValue().toDouble();
 
-        double landToLoiterDistance = _landingCoordinate.distanceTo(_finalApproachCoordinate);
-        if (landToLoiterDistance < radius) {
-            // Degnenerate case: Move tangent to loiter point
-            _slopeStartCoordinate = _finalApproachCoordinate;
+        // The loiter point is the radius away from the slope start, at a right angle to the approach, so it is always
+        // further from the landing point than the radius
+        double loiterDistance = qSqrt(qPow(radius, 2) + qPow(distance, 2));
+        double angleLoiterToTangent =
+            qRadiansToDegrees(qAsin(radius / loiterDistance)) * (_loiterClockwise()->rawValue().toBool() ? -1 : 1);
 
-            double slopeStartHeading = _landingCoordinate.azimuthTo(_slopeStartCoordinate);
+        _finalApproachCoordinate =
+            _landingCoordinate.atDistanceAndAzimuth(loiterDistance, heading + 180 + angleLoiterToTangent);
+        _finalApproachCoordinate.setAltitude(finalApproachAltitude()->rawValue().toDouble());
 
-            _ignoreRecalcSignals = true;
-            landingHeading()->setRawValue(slopeStartHeading);
-            emit slopeStartCoordinateChanged(_slopeStartCoordinate);
-            _ignoreRecalcSignals = false;
-        } else {
-            double loiterDistance = qSqrt(qPow(radius, 2) + qPow(distance, 2));
-            double angleLoiterToTangent = qRadiansToDegrees(qAsin(radius/loiterDistance)) * (_loiterClockwise()->rawValue().toBool() ? -1 : 1);
-
-            _finalApproachCoordinate = _landingCoordinate.atDistanceAndAzimuth(loiterDistance, heading + 180 + angleLoiterToTangent);
-            _finalApproachCoordinate.setAltitude(finalApproachAltitude()->rawValue().toDouble());
-
-            _ignoreRecalcSignals = true;
-            emit finalApproachCoordinateChanged(_finalApproachCoordinate);
-            _ignoreRecalcSignals = false;
-        }
+        _ignoreRecalcSignals = true;
+        emit finalApproachCoordinateChanged(_finalApproachCoordinate);
+        _ignoreRecalcSignals = false;
     }
 }
 

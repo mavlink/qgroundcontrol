@@ -36,6 +36,9 @@ public:
 
     Q_INVOKABLE void setLandingHeadingToTakeoffHeading();
 
+    /// Turns the final approach point about the landing point to the bearing of \a coordinate, keeping its distance
+    Q_INVOKABLE void turnFinalApproachTowards(const QGeoCoordinate& coordinate);
+
     const Fact* finalApproachAltitude   (void) const { return _finalApproachAltitude(); }
     const Fact* useDoChangeSpeed        (void) const { return _useDoChangeSpeed(); }
     const Fact* finalApproachSpeed      (void) const { return _finalApproachSpeed(); }

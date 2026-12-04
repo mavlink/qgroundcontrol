@@ -215,9 +215,7 @@ Item {
                 if (!_preventReentrancy) {
                     if (Drag.active) {
                         _preventReentrancy = true
-                        var angle = _missionItem.landingCoordinate.azimuthTo(itemCoordinate)
-                        var distance = _missionItem.landingCoordinate.distanceTo(_missionItem.finalApproachCoordinate)
-                        _missionItem.finalApproachCoordinate = _missionItem.landingCoordinate.atDistanceAndAzimuth(distance, angle)
+                        _missionItem.turnFinalApproachTowards(itemCoordinate)
                         _preventReentrancy = false
                     }
                 }

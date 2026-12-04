@@ -35,6 +35,9 @@ Item {
     property real node3DOpacity: 1          ///< Dimming of the wall, see GeoMapItem.node3DOpacity
     property bool centerDragHandleVisible: true
     property bool radiusLabelVisible: false
+    property real radiusHandleAzimuth: 90       ///< Bearing from the center the radius handle is drawn at
+    /// function(coordinate): radius for the handle dragged to a position; null measures from the center
+    property var radiusForHandlePosition: null
     property int altitudeMode: GeoMapItem.ClampToGround
 
     signal clicked()
@@ -120,12 +123,16 @@ Item {
         scene: root.scene
         surfaceModel: root.surfaceModel
         altitudeMode: root.altitudeMode
-        coordinate: root._center.isValid ? root._center.atDistanceAndAzimuth(root._radius, 90) : QtPositioning.coordinate()
+        coordinate: root._center.isValid ? root._center.atDistanceAndAzimuth(root._radius, root.radiusHandleAzimuth)
+                                         : QtPositioning.coordinate()
         visible: root.interactive
         labelVisible: root.radiusLabelVisible
         labelText: QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnits(root._radius).toFixed(0) + " "
                    + QGroundControl.unitsConversion.appSettingsHorizontalDistanceUnitsString
         onClicked: root.clicked()
-        onDragged: (coordinate) => root.mapCircle.radius.rawValue = root._center.distanceTo(coordinate)
+        onDragged: (coordinate) => {
+            root.mapCircle.radius.rawValue = root.radiusForHandlePosition ? root.radiusForHandlePosition(coordinate)
+                                                                          : root._center.distanceTo(coordinate)
+        }
     }
 }

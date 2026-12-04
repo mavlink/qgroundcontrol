@@ -65,8 +65,13 @@ void TakeoffMissionItem::_init(bool forLoad)
     }
 
     _initLaunchTakeoffAtSameLocation();
-    if (_launchTakeoffAtSameLocation && homePosition.isValid()) {
-        SimpleMissionItem::setCoordinate(homePosition);
+    if (homePosition.isValid()) {
+        if (_launchTakeoffAtSameLocation) {
+            SimpleMissionItem::setCoordinate(homePosition);
+        } else {
+            // Only places a takeoff that has no climb out point yet: one from a vehicle or a file keeps its own
+            _setLaunchCoordinate(homePosition);
+        }
     }
 
     // Wizard mode is set if:
@@ -183,25 +188,45 @@ void TakeoffMissionItem::_setLaunchCoordinate(const QGeoCoordinate& launchCoordi
     _settingsItem->setCoordinate(launchCoordinate);
 
     if (!coordinate().isValid()) {
-        QGeoCoordinate takeoffCoordinate;
-        if (_launchTakeoffAtSameLocation) {
-            takeoffCoordinate = launchCoordinate;
-        } else {
-            double distance = SettingsManager::instance()->planViewSettings()->vtolTransitionDistance()->rawValue().toDouble(); // Default distance is VTOL transition to takeoff point distance
-            if (_controllerVehicle->fixedWing()) {
-                double altitude = this->altitude()->rawValue().toDouble();
-
-                if (altitudeFrame() == QGroundControlQmlGlobal::AltitudeFrameRelative) {
-                    // Offset for fixed wing climb out of 30 degrees to specified altitude
-                    if (altitude != 0.0) {
-                        distance = altitude / tan(qDegreesToRadians(30.0));
-                    }
-                } else {
-                    distance = altitude * 1.5;
-                }
-            }
-            takeoffCoordinate = launchCoordinate.atDistanceAndAzimuth(distance, 0);
-        }
-        SimpleMissionItem::setCoordinate(takeoffCoordinate);
+        SimpleMissionItem::setCoordinate(_defaultTakeoffCoordinate(launchCoordinate));
     }
+}
+
+void TakeoffMissionItem::placeAtDefaultPosition()
+{
+    const QGeoCoordinate launchCoordinate = this->launchCoordinate();
+    if (launchCoordinate.isValid()) {
+        SimpleMissionItem::setCoordinate(_defaultTakeoffCoordinate(launchCoordinate));
+    }
+}
+
+QGeoCoordinate TakeoffMissionItem::_defaultTakeoffCoordinate(const QGeoCoordinate& launchCoordinate)
+{
+    if (_launchTakeoffAtSameLocation) {
+        return launchCoordinate;
+    }
+
+    // Default distance is VTOL transition to takeoff point distance
+    double distance = SettingsManager::instance()->planViewSettings()->vtolTransitionDistance()->rawValue().toDouble();
+    if (_controllerVehicle->fixedWing()) {
+        double altitude = this->altitude()->rawValue().toDouble();
+
+        if (altitudeFrame() == QGroundControlQmlGlobal::AltitudeFrameRelative) {
+            // Offset for fixed wing climb out of 30 degrees to specified altitude
+            if (altitude > 0.0) {
+                distance = altitude / tan(qDegreesToRadians(30.0));
+            }
+        } else {
+            // An AMSL altitude includes the height of the launch position, which is no part of the climb
+            if ((altitudeFrame() == QGroundControlQmlGlobal::AltitudeFrameAbsolute) &&
+                !qIsNaN(launchCoordinate.altitude())) {
+                altitude -= launchCoordinate.altitude();
+            }
+            // Without a climb the point would be on or behind the launch position
+            if (altitude > 0.0) {
+                distance = altitude * 1.5;
+            }
+        }
+    }
+    return launchCoordinate.atDistanceAndAzimuth(distance, 0);
 }

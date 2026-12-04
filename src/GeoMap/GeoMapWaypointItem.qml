@@ -18,13 +18,16 @@ import QGroundControl.GeoMap
 import "GeoMapAltitude.js" as GeoMapAltitude
 
 /// Simple-mission waypoint marker for the GeoMap: a colored dot that
-/// crossfades into a 3D sphere, with an always-visible sequence-number label.
+/// crossfades into a 3D sphere, with an always-visible label: the sequence
+/// number, or the first letter of the item's abbreviation when it has one.
 /// Marker color matches the existing 2D FlyView convention (MissionItemIndexLabel):
 /// current item highlighted, everything else a plain indicator color.
 /// Renders nothing for complex mission items, the home item, or items with
 /// no real coordinate (e.g. RTL, which flies to home dynamically rather than
 /// a mission-encoded lat/lon) — see visible. A takeoff without a coordinate
 /// of its own (ArduCopter climbs over the launch position) stands there.
+/// A loiter item of a vehicle that circles it also shows the circle, with a
+/// radius handle and clickable direction arrows while draggable.
 GeoMapItem {
     id: root
 
@@ -36,7 +39,7 @@ GeoMapItem {
     property real size: ScreenTools.defaultFontPixelHeight * 1.5
     property bool collapsed: false  ///< Drawn by another marker of its overlap group (see GeoMapMissionItems)
     property bool grouped: false    ///< Stands for an overlap group: shows a "…" badge
-    property bool draggable: false  ///< The marker can be dragged to move its item; the map is not panned meanwhile
+    property bool draggable: false  ///< Dragging the marker or its loiter radius edits the item, not the map view
     property bool pickable: true    ///< The marker takes clicks and drags; false lets them through to the map
 
     readonly property bool atLaunchPosition: item ? item.isTakeoffItem && !item.specifiesCoordinate : false
@@ -133,6 +136,33 @@ GeoMapItem {
 
     QGCPalette { id: qgcPal; colorGroupEnabled: root.enabled }
 
+    Loader {
+        // Next to the marker instead of in it: the circle stays while another marker of an overlap group draws this one
+        parent: root.parent
+        z: -1
+        active: root.hasMarker && !!root.item.showLoiterRadius
+        sourceComponent: loiterCircleComponent
+    }
+
+    Component {
+        id: loiterCircleComponent
+
+        GeoMapLoiterCircle {
+            objectName: "geoMapWaypointLoiterCircle"
+            scene: root.scene
+            surfaceModel: root.surfaceModel
+            center: root.coordinate
+            // The item holds the direction as the sign of its radius
+            radius: isNaN(root.item.loiterRadius) ? 0 : Math.abs(root.item.loiterRadius)
+            clockwise: !(root.item.loiterRadius < 0)
+            interactive: root.draggable
+            borderColor: root.item.terrainCollision ? "red" : QGroundControl.globalPalette.mapMissionTrajectory
+
+            onRadiusEdited: (radius) => root.item.loiterRadius = clockwise ? radius : -radius
+            onClockwiseEdited: (clockwise) => root.item.loiterRadius = clockwise ? radius : -radius
+        }
+    }
+
     Rectangle {
         anchors.centerIn: parent
         width: root._indicatorSize
@@ -156,8 +186,15 @@ GeoMapItem {
     }
 
     QGCLabel {
+        objectName: "geoMapWaypointMarkerLabel"
         anchors.centerIn: parent
-        text: root.item ? root.item.sequenceNumber : ""
+        // MissionItemIndicator convention: the first letter of an abbreviation ("T" for takeoff) replaces the number
+        text: {
+            if (!root.item) {
+                return ""
+            }
+            return root.item.abbreviation !== "" ? root.item.abbreviation.charAt(0) : root.item.sequenceNumber
+        }
         color: "white"
         font.bold: true
     }

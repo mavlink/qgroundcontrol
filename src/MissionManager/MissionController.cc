@@ -353,6 +353,8 @@ VisualMissionItem* MissionController::_insertTakeoffItemWorker(MAV_CMD command, 
         if (_findPreviousAltitude(visualItemIndex, &prevAltitude, &prevAltFrame)) {
             _takeoffMissionItem->altitude()->setRawValue(prevAltitude);
             _takeoffMissionItem->setAltitudeFrame(static_cast<QGroundControlQmlGlobal::AltitudeFrame>(prevAltFrame));
+            // The climb out point was placed for the altitude the item was created with
+            _takeoffMissionItem->placeAtDefaultPosition();
         }
     }
     if (visualItemIndex == -1) {
