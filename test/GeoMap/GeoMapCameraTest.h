@@ -18,6 +18,7 @@ private slots:
     void _screenToGroundNoViewport();
     void _groundPointCapped();
     void _worldToScreen();
+    void _segmentIsCutAtTheNearPlane();
     void _sceneUnitsPerPixel();
     void _distanceForZoomLevel();
     void _zoomLevelForDistance();

@@ -581,6 +581,30 @@ void MissionControllerTest::_testVehicleYawRecalc()
     }
 }
 
+void MissionControllerTest::_testMissionTimeKnownWhenReturningFromTerrainFrameSurvey()
+{
+    _initForVehicleType(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
+
+    const QGeoCoordinate coordinate = Coord::zurich();
+    _missionController->setHomePosition(coordinate);
+    auto* const survey = qobject_cast<TransectStyleComplexItem*>(
+        _missionController->insertComplexMissionItem(QStringLiteral("Survey"), coordinate, 1));
+    QVERIFY(survey);
+    survey->surveyAreaPolygon()->appendVertices(
+        QList<QGeoCoordinate>{coordinate.atDistanceAndAzimuth(100, 315), coordinate.atDistanceAndAzimuth(100, 45),
+                              coordinate.atDistanceAndAzimuth(100, 135), coordinate.atDistanceAndAzimuth(100, 225)});
+    // The vehicle follows the terrain: the survey has no altitude to descend home from
+    survey->cameraCalc()->setDistanceMode(QGroundControlQmlGlobal::AltitudeFrameTerrain);
+    QVERIFY(qIsNaN(survey->amslExitAlt()));
+    auto* const rtl = qobject_cast<SimpleMissionItem*>(_missionController->insertSimpleMissionItem(coordinate, 2));
+    QVERIFY(rtl);
+    rtl->setCommand(MAV_CMD_NAV_RETURN_TO_LAUNCH);
+
+    QVERIFY_TRUE_WAIT(_missionController->missionTotalDistance() > 0.0, TestTimeout::mediumMs());
+    QVERIFY2(!qIsNaN(_missionController->missionTime()), "The mission time is unknown");
+    QCOMPARE_GT(_missionController->missionTime(), 0.0);
+}
+
 void MissionControllerTest::_testLoiterTurnsDistance()
 {
     _initForVehicleType(MAV_AUTOPILOT_PX4, MAV_TYPE_FIXED_WING);

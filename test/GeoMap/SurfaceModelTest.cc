@@ -15,6 +15,7 @@
 #include <QtCore/QtNumeric>
 #include <QtTest/QSignalSpy>
 
+#include "DrapedPolygon.h"
 #include "ElevationTilePyramid.h"
 #include "Fact.h"
 #include "FlyViewSettings.h"
@@ -1133,6 +1134,96 @@ void SurfaceModelTest::_renderedHeightFollowsStitchedEdges()
 
     const Probe probe = *findProbe();
     QCOMPARE_LT(std::abs(model.renderedHeightAt(probe.world).value_or(qQNaN()) - probe.drawn), 1e-3);
+}
+
+void SurfaceModelTest::_renderedTrianglesCoverARegionOnceAsDrawn_data()
+{
+    QTest::addColumn<bool>("zoomJump");
+
+    QTest::newRow("across a detail boundary") << false;
+    // PR 15537 review: a retiring patch whose replacements are smaller than its cells
+    QTest::newRow("replacements partly resident after a zoom jump") << true;
+}
+
+void SurfaceModelTest::_renderedTrianglesCoverARegionOnceAsDrawn()
+{
+    QFETCH(bool, zoomJump);
+
+    GeoMapCamera camera;
+    DebugHeightSource source;
+    HeightField field;
+    source.setHeightField(&field);
+    SurfaceModel model(&camera, &source, &field);
+    camera.setViewportSize(kViewport);
+
+    QRectF region;
+    if (zoomJump) {
+        camera.lookAt(kCenter, 0, 0, 40000);
+        model.drainUpdates();
+        camera.lookAt(kCenter, 0, 0, 300);
+        // One pass adds only the first replacements
+        model.update();
+
+        // A cell of a retiring patch with a replacement inside it
+        const int cellZoomDelta = qRound(std::log2(SurfaceModel::kGridSize));
+        const QList<SurfaceModel::Patch> patches = model.patches();
+        for (const SurfaceModel::Patch& retiring : patches) {
+            const int cellZoom = retiring.key.zoom + cellZoomDelta;
+            for (const SurfaceModel::Patch& replacement : patches) {
+                const int zoomDelta = replacement.key.zoom - retiring.key.zoom;
+                if ((replacement.key.zoom > cellZoom) && ((replacement.key.x >> zoomDelta) == retiring.key.x) &&
+                    ((replacement.key.y >> zoomDelta) == retiring.key.y)) {
+                    const int cellDelta = replacement.key.zoom - cellZoom;
+                    const QRectF cell = tileRect(
+                        TileMath::TileKey{replacement.key.x >> cellDelta, replacement.key.y >> cellDelta, cellZoom});
+                    const double inset = cell.width() * 0.03;
+                    region = cell.adjusted(inset, inset, -inset, -inset);
+                }
+            }
+        }
+        QVERIFY2(!region.isNull(), "No retiring patch with a replacement smaller than its cells");
+    } else {
+        // Tilted, so that patches of different detail are side by side
+        camera.lookAt(kCenter, 0, 45, 2000);
+        model.drainUpdates();
+
+        // A patch and half as much again of its coarser east neighbor
+        for (const SurfaceModel::Patch& patch : model.patches()) {
+            if (model.edgeLodDeltas(patch.key).at(3) > 0) {
+                const QRectF rect = tileRect(patch.key);
+                // Off the cell boundaries
+                const double inset = rect.width() * 0.03;
+                region = rect.adjusted(inset, inset, rect.width() / 2, -inset);
+                break;
+            }
+        }
+        QVERIFY2(!region.isNull(), "No patch with a coarser east neighbor");
+    }
+
+    QList<PatchMesh::Triangle> triangles;
+    for (const SurfaceModel::RenderedPatch& patch : model.renderedPatches(region)) {
+        triangles.append(model.renderedTriangles(patch, region));
+    }
+    QVERIFY(!triangles.isEmpty());
+    for (const PatchMesh::Triangle& triangle : triangles) {
+        const QPointF centroid = (triangle.corners[0] + triangle.corners[1] + triangle.corners[2]) / 3;
+        const double height = (triangle.heights[0] + triangle.heights[1] + triangle.heights[2]) / 3;
+        const double rendered = model.renderedHeightAt(centroid).value_or(qQNaN());
+        QVERIFY2(qAbs(height - rendered) < 1e-3,
+                 qPrintable(QStringLiteral("triangle at %1 m, surface at %2 m").arg(height).arg(rendered)));
+    }
+
+    // Cut to the region the triangles have its area: all of it is covered, and none of it twice
+    const QList<QPointF> ring = {region.topLeft(), region.topRight(), region.bottomRight(), region.bottomLeft()};
+    const QList<DrapedPolygon::Vertex> covered = DrapedPolygon::Shape(ring).drape(triangles).area;
+    double coveredArea = 0.0;
+    for (qsizetype i = 0; (i + 2) < covered.count(); i += 3) {
+        coveredArea += qAbs(((covered[i + 1].x - covered[i].x) * (covered[i + 2].y - covered[i].y)) -
+                            ((covered[i + 1].y - covered[i].y) * (covered[i + 2].x - covered[i].x))) /
+                       2;
+    }
+    QVERIFY2(qAbs(coveredArea - (region.width() * region.height())) < (coveredArea * 1e-6),
+             qPrintable(QStringLiteral("%1 of %2 m2 covered").arg(coveredArea).arg(region.width() * region.height())));
 }
 
 void SurfaceModelTest::_surfaceHeightsNotifiedOnPatchChurn()

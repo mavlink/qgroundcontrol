@@ -14,12 +14,14 @@
 #include <QtCore/QHash>
 #include <QtCore/QList>
 #include <QtCore/QPointF>
+#include <QtCore/QRectF>
 #include <QtCore/QSet>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtGui/QImage>
 #include <QtQmlIntegration/QtQmlIntegration>
 
+#include "PatchMesh.h"
 #include "TileMath.h"
 
 class GeoScene;
@@ -108,6 +110,14 @@ public:
     /// estimate, or 0; see HeightField). Emits terrainHeightsChanged when
     /// either changes.
     Q_INVOKABLE double terrainHeightAt(const QGeoCoordinate& coordinate) const;
+
+    using RenderedPatch = PatchMesh::RenderedPatch<TileMath::TileKey>;
+
+    /// The patches that draw the surface in a world region and each one's triangles there (see
+    /// SurfaceModel::renderedPatches), for items drawn on the surface itself. terrainHeightsChanged is emitted when
+    /// they may have changed.
+    QList<RenderedPatch> renderedPatches(const QRectF& region) const;
+    QList<PatchMesh::Triangle> renderedTriangles(const RenderedPatch& patch, const QRectF& region) const;
 
     /// The field's estimate alone (see HeightField), independent of the drawn
     /// detail level: for the camera pivot and altitude datums, where following

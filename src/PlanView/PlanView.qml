@@ -346,6 +346,7 @@ Item {
             id: geoMapEngineComponent
 
             PlanViewGeoMap {
+                id: geoMap
                 objectName: "planView_map"
                 planMasterController: _root._planMasterController
                 centerViewport: _root._centerViewport
@@ -362,7 +363,11 @@ Item {
                 controlsTopMargin: _root._toolsMargin
                 _nonInteractiveOpacity: _root._nonInteractiveOpacity
 
-                onMapClicked: (mouse) => _root._onEditorMapClicked(mouse)
+                onMapClicked: (mouse) => {
+                    if (!geoMap.tracingMissionItemArea) {
+                        _root._onEditorMapClicked(mouse)
+                    }
+                }
                 onItemSelected: (sequenceNumber) => _root._onMapItemSelected(sequenceNumber)
                 onSplitRequested: (coordinate) => _root._splitCurrentLeg(coordinate)
                 onBreachReturnPointSelected: rightPanel.showBreachReturnPoint()

@@ -155,6 +155,10 @@ with the 2D content during mode transitions. Built on it:
   shader-billboarded strip with constant on-screen width), flattening back to the
   classic 2D trail as `terrainScale` animates to 0.
 
+- **`GeoMapDrapedArea.qml`** — a polygon drawn on the terrain itself (survey areas, geofences).
+  `DrapedPolygonGeometry` cuts its area and outline along the triangles the surface is drawn with
+  (`SurfaceModel::renderedTriangles`, `DrapedPolygon`), so both follow the ground and hills hide them.
+
 Vehicle-related items apply a **home terrain bias** — the difference between the
 elevation dataset's height at the home position and the vehicle's reported home
 altitude — so a landed vehicle sits exactly on the rendered ground even when the

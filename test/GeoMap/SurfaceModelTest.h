@@ -34,5 +34,7 @@ private slots:
     void _cliffMonitorFollowsSetting();
     void _renderedHeightFollowsMesh();
     void _renderedHeightFollowsStitchedEdges();
+    void _renderedTrianglesCoverARegionOnceAsDrawn_data();
+    void _renderedTrianglesCoverARegionOnceAsDrawn();
     void _surfaceHeightsNotifiedOnPatchChurn();
 };

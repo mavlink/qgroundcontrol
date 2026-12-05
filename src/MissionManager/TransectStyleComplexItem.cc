@@ -1363,6 +1363,13 @@ double TransectStyleComplexItem::editableAlt() const
     return _cameraCalc.distanceToSurface()->rawValue().toDouble();
 }
 
+bool TransectStyleComplexItem::_flightPathAltitudesAreAmsl(void) const
+{
+    // A terrain frame flight path is built at its height above the terrain, until terrain heights are added to it
+    return _cameraCalc.distanceMode() != QGroundControlQmlGlobal::AltitudeFrameTerrain ||
+           _rgPathHeightInfo.count() != 0;
+}
+
 double TransectStyleComplexItem::amslEntryAlt(void) const
 {
     double alt                  = qQNaN();
@@ -1396,7 +1403,7 @@ double TransectStyleComplexItem::amslEntryAlt(void) const
                 }
             }
         } else {
-            if (_rgFlightPathCoordInfo.count() != 0) {
+            if (_rgFlightPathCoordInfo.count() != 0 && _flightPathAltitudesAreAmsl()) {
                 alt = _rgFlightPathCoordInfo.first().coord.altitude();
             }
         }
@@ -1440,7 +1447,7 @@ double TransectStyleComplexItem::amslExitAlt(void) const
                 }
             }
         } else {
-            if (_rgFlightPathCoordInfo.count() != 0) {
+            if (_rgFlightPathCoordInfo.count() != 0 && _flightPathAltitudesAreAmsl()) {
                 alt = _rgFlightPathCoordInfo.last().coord.altitude();
             }
         }

@@ -2,14 +2,16 @@
 # OSM Provider
 # ============================================================================
 
-qt_add_library(Osm3D STATIC
+qt_add_library(
+    Osm3D STATIC
     OsmParserThread.cc
     OsmParserThread.h
 )
 
 target_include_directories(Osm3D PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
-target_link_libraries(Osm3D
+target_link_libraries(
+    Osm3D
     PUBLIC
         Qt6::Core
         Qt6::Gui
@@ -22,7 +24,8 @@ target_link_libraries(Osm3D
 # libosmium pulls <windows.h> via std::filesystem; without these the
 # min/max macros and missing M_PI break MSVC compilation of OsmParserThread.cc.
 if(WIN32)
-    target_compile_definitions(Osm3D
+    target_compile_definitions(
+        Osm3D
         PRIVATE
             _USE_MATH_DEFINES
             NOMINMAX
@@ -85,8 +88,8 @@ CPMAddPackage(
     DOWNLOAD_ONLY YES
 )
 
-target_include_directories(Osm3D
-    SYSTEM
+target_include_directories(
+    Osm3D SYSTEM
     PRIVATE
         ${protozero_SOURCE_DIR}/include
         ${libosmium_SOURCE_DIR}/include
@@ -98,7 +101,8 @@ target_include_directories(Osm3D
 # on ${CMAKE_PROJECT_NAME}. They use Osm3D via the link below.
 # ============================================================================
 
-target_sources(${CMAKE_PROJECT_NAME}
+target_sources(
+    ${CMAKE_PROJECT_NAME}
     PRIVATE
         CityMapGeometry.cc
         CityMapGeometry.h
@@ -108,25 +112,11 @@ target_sources(${CMAKE_PROJECT_NAME}
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-# ----------------------------------------------------------------------------
-# earcut.hpp — header-only polygon triangulation, only used by OsmParser.cc
-# (which lives on the main target). EXCLUDE_FROM_ALL prevents earcut's
-# unconditional "fixtures" object library from compiling.
-# ----------------------------------------------------------------------------
+# Triangulates building footprints in OsmParser.cc, which lives on the main target
+include(Earcut)
 
-CPMAddPackage(
-    NAME earcut_hpp
-    GITHUB_REPOSITORY mapbox/earcut.hpp
-    GIT_TAG f36ced7e50254738c4e5af1a239f5fb7b1094007
-    EXCLUDE_FROM_ALL YES
-    OPTIONS
-        "EARCUT_BUILD_TESTS OFF"
-        "EARCUT_BUILD_BENCH OFF"
-        "EARCUT_BUILD_VIZ OFF"
-    SYSTEM YES
-)
-
-target_link_libraries(${CMAKE_PROJECT_NAME}
+target_link_libraries(
+    ${CMAKE_PROJECT_NAME}
     PRIVATE
         Osm3D
         earcut_hpp::earcut_hpp

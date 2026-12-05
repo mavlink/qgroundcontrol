@@ -54,6 +54,7 @@ private slots:
     void _testSplitSegmentNotOnLegFromHome();
     void _testGimbalRecalc();
     void _testVehicleYawRecalc();
+    void _testMissionTimeKnownWhenReturningFromTerrainFrameSurvey();
     void _testLoiterTurnsDistance();
     void _testMissionReposition();
     void _testMissionOffset_data();

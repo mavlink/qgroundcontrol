@@ -302,7 +302,7 @@ Item {
             position: geoCamera.scenePosition
             rotation: geoCamera.sceneRotation
             fieldOfView: geoCamera.verticalFieldOfView
-            clipNear: Math.max(1, geoCamera.distance / 1000)
+            clipNear: geoCamera.clipNear
             // Ray length to the farthest retained ground point is at most
             // maxRange + camera height <= (maxRangeMultiplier + 1) * distance
             clipFar: Math.max(100000, geoCamera.distance * (patchModel.maxRangeMultiplier + 1))
