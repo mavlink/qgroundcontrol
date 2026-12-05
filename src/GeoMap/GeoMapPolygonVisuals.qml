@@ -30,7 +30,7 @@ Item {
     property color altColor: "transparent"  ///< Fill while mapPolygon.showAltColor is set (a terrain collision)
     property real extrudeHeightMeters: 0    ///< 3D fence wall height, see GeoMapPolygon
     property color extrudeColor: Qt.alpha(borderColor, 0.25)
-    property real node3DOpacity: 1          ///< Dimming of the wall, see GeoMapItem.node3DOpacity
+    property real node3DOpacity: 1          ///< Dimming of the wall and the fill, see GeoMapItem.node3DOpacity
     property var mapView                    ///< GeoMapView hosting the toolbar and trace clicks; no tools without it
 
     readonly property bool _dragging: mapPolygon ? (mapPolygon.vertexDrag || mapPolygon.centerDrag) : false

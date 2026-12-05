@@ -11,8 +11,9 @@ import QGroundControl.GeoMap
 /// The plan is displayed; the current simple mission item and its loiter radius, the points and loiter radius of the
 /// current landing pattern, the home position (while it is selected, being placed, or the launch position of the
 /// current takeoff) and the current rally point can be dragged, the current leg can be split, a fence is selected by
-/// clicking it, and the selected fence and the breach return point can be edited. Placing a landing pattern and the
-/// other pattern items are not supported on this map yet.
+/// clicking it, and the selected fence and the breach return point can be edited. The area of the current Survey is
+/// edited with the polygon tools. Placing a landing pattern and the Corridor Scan and Structure Scan items are not
+/// supported on this map yet.
 GeoMapView {
     id: root
 
@@ -26,6 +27,10 @@ GeoMapView {
     property real fenceOpacity: 1                              ///< Dims the fence while another layer is edited
     property bool fenceInteractive: false                      ///< The selected fence can be edited on the map
     property real _nonInteractiveOpacity: 0.5                  ///< Consumed by the Plan View panels
+
+    /// The area of the current mission item is being traced: map clicks add its vertices and nothing else
+    readonly property bool tracingMissionItemArea: missionInteractive && !!_currentItem && !!_currentItem.surveyAreaPolygon
+                                                   && _currentItem.surveyAreaPolygon.traceMode
 
     readonly property var _missionController: planMasterController ? planMasterController.missionController : null
     readonly property var _rallyPointController: planMasterController ? planMasterController.rallyPointController : null
@@ -173,6 +178,7 @@ GeoMapView {
         opacity: root.missionOpacity
         interactive: root.missionInteractive
         pickable: root.missionInteractive
+        mapView: root
         onItemClicked: (item) => root.itemSelected(item.sequenceNumber)
         // Dragging only moves the item horizontally: its altitude is kept apart from its coordinate
         onItemDragged: (item, coordinate) => item.coordinate = QtPositioning.coordinate(coordinate.latitude, coordinate.longitude)

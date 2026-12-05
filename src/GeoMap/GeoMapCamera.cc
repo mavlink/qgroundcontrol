@@ -74,11 +74,9 @@ Ray pickRay(const QPointF& centerWorld, qreal heading, qreal tilt, qreal distanc
     return Ray{Vec3{centerWorld.x() + offset.x, centerWorld.y() + offset.y, centerElevation + offset.z}, dir};
 }
 
-// Inverse of pickRay: world point (mercator meters, z in scene units) to screen
-// pixels; std::nullopt at or behind the camera plane
-std::optional<QPointF> projectToScreen(const QPointF& centerWorld, qreal heading, qreal tilt, qreal distance,
-                                       qreal centerElevation, const QSizeF& viewport, qreal fov,
-                                       const QPointF& worldGround, double worldZ)
+// World point (mercator meters, z in scene units) in camera space: the camera looks along -z
+Vec3 worldToCameraSpace(const QPointF& centerWorld, qreal heading, qreal tilt, qreal distance, qreal centerElevation,
+                        const QPointF& worldGround, double worldZ)
 {
     const Vec3 offset = cameraOffset(heading, tilt, distance);
     const Vec3 d{worldGround.x() - (centerWorld.x() + offset.x), worldGround.y() - (centerWorld.y() + offset.y),
@@ -88,19 +86,32 @@ std::optional<QPointF> projectToScreen(const QPointF& centerWorld, qreal heading
     const double h = qDegreesToRadians(heading);
     const double t = qDegreesToRadians(tilt);
     const Vec3 a{(d.x * std::cos(h)) + (d.y * std::sin(h)), (-d.x * std::sin(h)) + (d.y * std::cos(h)), d.z};
-    const Vec3 c{a.x, (a.y * std::cos(t)) + (a.z * std::sin(t)), (-a.y * std::sin(t)) + (a.z * std::cos(t))};
+    return Vec3{a.x, (a.y * std::cos(t)) + (a.z * std::sin(t)), (-a.y * std::sin(t)) + (a.z * std::cos(t))};
+}
 
-    // Camera looks along -z; the epsilon guards the projection divide (not a near plane)
+// Camera-space point in front of the camera to screen pixels
+QPointF cameraSpaceToScreen(const Vec3& c, const QSizeF& viewport, qreal fov)
+{
     const double depth = -c.z;
-    if (depth <= 1e-9) {
-        return std::nullopt;
-    }
-
     const double aspect = viewport.width() / viewport.height();
     const double tanHalfFov = std::tan(qDegreesToRadians(fov) / 2.0);
     const double ndcX = c.x / (depth * tanHalfFov * aspect);
     const double ndcY = c.y / (depth * tanHalfFov);
     return QPointF(((ndcX + 1.0) / 2.0) * viewport.width(), ((1.0 - ndcY) / 2.0) * viewport.height());
+}
+
+// Inverse of pickRay: world point (mercator meters, z in scene units) to screen
+// pixels; std::nullopt at or behind the camera plane
+std::optional<QPointF> projectToScreen(const QPointF& centerWorld, qreal heading, qreal tilt, qreal distance,
+                                       qreal centerElevation, const QSizeF& viewport, qreal fov,
+                                       const QPointF& worldGround, double worldZ)
+{
+    const Vec3 c = worldToCameraSpace(centerWorld, heading, tilt, distance, centerElevation, worldGround, worldZ);
+    // The epsilon guards the projection divide (not a near plane)
+    if (-c.z <= 1e-9) {
+        return std::nullopt;
+    }
+    return cameraSpaceToScreen(c, viewport, fov);
 }
 
 }  // namespace
@@ -359,6 +370,39 @@ std::optional<QPointF> GeoMapCamera::worldToScreen(const QPointF& worldGround, d
 
     return projectToScreen(_centerWorld, _heading, _tilt, _distance, _centerElevation, _viewportSize,
                            verticalFieldOfView(), worldGround, worldZ);
+}
+
+qreal GeoMapCamera::clipNear() const
+{
+    return std::max<qreal>(1.0, _distance / 1000.0);
+}
+
+std::optional<GeoMapCamera::ScreenSegment> GeoMapCamera::worldSegmentToScreen(const QPointF& fromGround, double fromZ,
+                                                                              const QPointF& toGround, double toZ) const
+{
+    if (_viewportSize.isEmpty()) {
+        return std::nullopt;
+    }
+
+    Vec3 from = worldToCameraSpace(_centerWorld, _heading, _tilt, _distance, _centerElevation, fromGround, fromZ);
+    Vec3 to = worldToCameraSpace(_centerWorld, _heading, _tilt, _distance, _centerElevation, toGround, toZ);
+    const double nearDepth = clipNear();
+    const double fromDepth = -from.z;
+    const double toDepth = -to.z;
+    ScreenSegment segment;
+    segment.fromCut = fromDepth < nearDepth;
+    segment.toCut = toDepth < nearDepth;
+    if (segment.fromCut && segment.toCut) {
+        return std::nullopt;
+    }
+    if (segment.fromCut || segment.toCut) {
+        const double fraction = (nearDepth - fromDepth) / (toDepth - fromDepth);
+        const Vec3 cut{from.x + ((to.x - from.x) * fraction), from.y + ((to.y - from.y) * fraction), -nearDepth};
+        (segment.fromCut ? from : to) = cut;
+    }
+    segment.from = cameraSpaceToScreen(from, _viewportSize, verticalFieldOfView());
+    segment.to = cameraSpaceToScreen(to, _viewportSize, verticalFieldOfView());
+    return segment;
 }
 
 qreal GeoMapCamera::sceneUnitsPerPixel() const

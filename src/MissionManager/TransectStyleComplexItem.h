@@ -236,6 +236,7 @@ private:
     void    _queryMissionItemCoordHeights                                   (void);
     void    _adjustForAvailableTerrainData                                  (void);
     void    _buildFlightPathCoordInfoFromTransects                          (void);
+    bool _flightPathAltitudesAreAmsl(void) const;
     void    _buildFlightPathCoordInfoFromPathHeightInfoForCalcAboveTerrain  (void);
     void    _buildFlightPathCoordInfoFromPathHeightInfoForTerrainFrame      (void);
     void    _buildFlightPathCoordInfoFromMissionItems                       (void);

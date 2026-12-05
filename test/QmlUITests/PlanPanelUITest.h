@@ -7,6 +7,7 @@
 class MissionController;
 class PlanMasterController;
 class QQuickItem;
+class TransectStyleComplexItem;
 
 /// UI test for the tabbed Plan View panel. Tests are offline unless they connect a MockLink.
 class PlanPanelUITest : public QmlUITestBase
@@ -68,6 +69,10 @@ private slots:
     void _testGeoMapLandingPatternDragMovesLandingAndTurnsApproach();
     void _testGeoMapLoiterCircleEditsTheSelectedItem();
     void _testGeoMapLandingLoiterCircleEditsTheSelectedPattern();
+    void _testGeoMapSurveyAreaIsEditedOnlyWhileCurrent();
+    void _testGeoMapSurveyShowsAllTransectsOnlyWhileCurrent();
+    void _testGeoMapSurveyTransectsFollowTheTerrainTheVehicleDoes();
+    void _testGeoMapSurveyTraceClicksOnlyAddAreaVertices();
     void _testGeoMapRallyMarkerClickSelectsPoint();
     void _testGeoMapRallyMarkerDragMovesOnlyTheCurrentPoint_data();
     void _testGeoMapRallyMarkerDragMovesOnlyTheCurrentPoint();
@@ -107,6 +112,10 @@ private:
 
     /// Home set, then one rally point added at the map center on the GeoMap engine. \a marker is its map marker.
     void _addGeoMapRallyPoint(QQuickItem*& marker);
+
+    /// A takeoff and a waypoint, then a Survey without an area as the current item on the GeoMap engine. The Waypoint
+    /// tool is left armed.
+    void _addGeoMapSurvey(TransectStyleComplexItem*& survey);
 
     bool _selectTab(const QString& tab);
     QString _currentTab();

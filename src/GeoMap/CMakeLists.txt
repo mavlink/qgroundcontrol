@@ -7,6 +7,8 @@ target_sources(
     ${CMAKE_PROJECT_NAME}
     PRIVATE
         BilinearUV.h
+        DrapedPolygon.cc
+        DrapedPolygon.h
         ElevationTilePyramid.cc
         ElevationTilePyramid.h
         HeightField.cc
@@ -30,6 +32,10 @@ target_sources(
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
+# Triangulates the polygon in DrapedPolygon.cc
+include(Earcut)
+target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE earcut_hpp::earcut_hpp)
+
 qt_add_library(GeoMapModule STATIC)
 
 qt_add_qml_module(
@@ -45,6 +51,8 @@ qt_add_qml_module(
     SOURCES
         CheckerboardTextureData.cc
         CheckerboardTextureData.h
+        DrapedPolygonGeometry.cc
+        DrapedPolygonGeometry.h
         FenceWallGeometry.cc
         FenceWallGeometry.h
         FlightPathGeometry.cc
@@ -75,6 +83,7 @@ qt_add_qml_module(
         GeoMapCircleVisuals.qml
         GeoMapControls.qml
         GeoMapDragHandle.qml
+        GeoMapDrapedArea.qml
         GeoMapDropLine.qml
         GeoMapDropShadow.qml
         GeoMapFenceWall.qml
@@ -96,6 +105,7 @@ qt_add_qml_module(
         GeoMapPolygonVisuals.qml
         GeoMapRallyPoint.qml
         GeoMapSegmentArrow.qml
+        GeoMapTransectStyleVisuals.qml
         GeoMapVehicleItem.qml
         GeoMapView.qml
         GeoMapVTOLLandingPatternVisual.qml

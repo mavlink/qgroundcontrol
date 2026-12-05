@@ -25,6 +25,7 @@
 #include <QtTest/QTest>
 
 #include "AppSettings.h"
+#include "CameraCalc.h"
 #include "Fact.h"
 #include "FactMetaData.h"
 #include "FlightPathGeometry.h"
@@ -41,12 +42,15 @@
 #include "QGCFileDialogController.h"
 #include "QGCMAVLink.h"
 #include "QGCMapCircle.h"
+#include "QGCMapPolygon.h"
 #include "QGroundControlQmlGlobal.h"
 #include "QmlObjectListModel.h"
 #include "RallyPoint.h"
 #include "RallyPointController.h"
 #include "SettingsManager.h"
 #include "SimpleMissionItem.h"
+#include "SurfacePatchModel.h"
+#include "TransectStyleComplexItem.h"
 #include "Vehicle.h"
 #include "VisualMissionItem.h"
 
@@ -81,6 +85,9 @@ const char* kWaypointButton = "planToolStrip_waypointButton";
 const char* kHomeMarker = "planView_homeMarker";
 const char* kCircleRadiusHandle = "geoMapCircleRadiusHandle";
 const char* kCircleRotationIndicator = "geoMapCircleRotationIndicator";
+const char* kTransectVisuals = "geoMapTransectStyleVisuals";
+const char* kPolygonToolbar = "geoMapPolygonToolbar";
+const char* kPolygonVertexHandle = "geoMapPolygonVertexHandle";
 
 // The home pin stands on its tip, under the marker of a takeoff from home: a point in its head, clear of that marker
 constexpr qreal kHomeMarkerHeadFractionY = 0.25;
@@ -129,6 +136,22 @@ QString geoMapMarkerLabelText(QQuickItem* map, const QObject* item)
         }
     }
     return QString();
+}
+
+/// Gives \a survey a square area of \a size meters around \a center
+void setSquareSurveyArea(TransectStyleComplexItem* survey, const QGeoCoordinate& center, double size)
+{
+    const double cornerDistance = size / std::sqrt(2.0);
+    survey->surveyAreaPolygon()->appendVertices(QList<QGeoCoordinate>{
+        center.atDistanceAndAzimuth(cornerDistance, 315), center.atDistanceAndAzimuth(cornerDistance, 45),
+        center.atDistanceAndAzimuth(cornerDistance, 135), center.atDistanceAndAzimuth(cornerDistance, 225)});
+}
+
+int visibleGeoMapItemCount(QQuickItem* map, const QString& objectName)
+{
+    QList<QQuickItem*> items = findGeoMapItems(map, objectName);
+    items.removeIf([](QQuickItem* item) { return !item->isVisible(); });
+    return items.count();
 }
 
 /// Center of \a item in window coordinates
@@ -1618,6 +1641,290 @@ void PlanPanelUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
     QVERIFY2(
         waitForCondition([&] { return !visibleItem(rotationIndicatorName); }, 2000, QStringLiteral("circle hidden")),
         "A landing pattern without a loiter still shows a loiter circle");
+}
+
+void PlanPanelUITest::_addGeoMapSurvey(TransectStyleComplexItem*& survey)
+{
+    _startPlanPanel(true /* geoMapEngine */);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    _buildMission(1);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    MissionController* const controller = _missionController();
+    QVERIFY(controller);
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    survey = qobject_cast<TransectStyleComplexItem*>(
+        controller->insertComplexMissionItem(QStringLiteral("Survey"), map->property("center").value<QGeoCoordinate>(),
+                                             controller->visualItems()->count(), true /* makeCurrentItem */));
+    QVERIFY2(survey, "The Survey was not inserted");
+    QVERIFY2(waitForCondition([&] { return !findGeoMapItems(map, QLatin1String(kTransectVisuals)).isEmpty(); }, 3000,
+                              QStringLiteral("survey visuals")),
+             "The Survey has no visuals on the GeoMap");
+}
+
+void PlanPanelUITest::_testGeoMapSurveyAreaIsEditedOnlyWhileCurrent()
+{
+    TransectStyleComplexItem* survey = nullptr;
+    _addGeoMapSurvey(survey);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    MissionController* const controller = _missionController();
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    const auto vertexHandles = [&] { return visibleGeoMapItemCount(map, QLatin1String(kPolygonVertexHandle)); };
+
+    // A new survey has no area: the polygon tools are what gives it one
+    QCOMPARE(survey->surveyAreaPolygon()->count(), 0);
+    QVERIFY2(findVisibleItem(_rootItem, QLatin1String(kPolygonToolbar), 2000),
+             "The current survey has no polygon tools");
+
+    setSquareSurveyArea(survey, map->property("center").value<QGeoCoordinate>(), 200);
+    QVERIFY2(waitForCondition([&] { return vertexHandles() == 4; }, 2000, QStringLiteral("vertex handles")),
+             "The area of the current survey has no vertex handles");
+
+    // Another item is edited
+    controller->setCurrentPlanViewSeqNum(survey->sequenceNumber() - 1, true /* force */);
+    QVERIFY(!survey->isCurrentItem());
+    QVERIFY2(waitForCondition([&] { return vertexHandles() == 0; }, 2000, QStringLiteral("vertex handles hidden")),
+             "The area of a survey that is not current can be edited");
+    verifyVisibility(QLatin1String(kPolygonToolbar), false, QStringLiteral("polygon tools of a survey not current"));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    // Its entry marker selects the survey, as a waypoint marker does
+    QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to disarm the Waypoint tool");
+    QQuickItem* entryMarker = nullptr;
+    QVERIFY2(waitForCondition(
+                 [&] {
+                     for (QQuickItem* const label : findGeoMapItems(map, QStringLiteral("geoMapMissionLabel"))) {
+                         if (label->isVisible() && label->property("index").toInt() == survey->sequenceNumber()) {
+                             entryMarker = label;
+                         }
+                     }
+                     return entryMarker != nullptr;
+                 },
+                 3000, QStringLiteral("entry marker")),
+             "The survey has no entry marker");
+    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(entryMarker));
+    QVERIFY2(waitForCondition([&] { return survey->isCurrentItem(); }, 2000, QStringLiteral("survey selected")),
+             "Clicking the entry marker did not select the survey");
+    QVERIFY2(waitForCondition([&] { return vertexHandles() == 4; }, 2000, QStringLiteral("vertex handles again")),
+             "The area of the survey selected again has no vertex handles");
+
+    // Off the Mission tab no mission item is edited
+    QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
+    QVERIFY2(waitForCondition([&] { return vertexHandles() == 0; }, 2000, QStringLiteral("vertex handles hidden")),
+             "The survey area can be edited outside the mission layer");
+    verifyVisibility(QLatin1String(kPolygonToolbar), false, QStringLiteral("polygon tools off the Mission tab"));
+}
+
+void PlanPanelUITest::_testGeoMapSurveyShowsAllTransectsOnlyWhileCurrent()
+{
+    TransectStyleComplexItem* survey = nullptr;
+    _addGeoMapSurvey(survey);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    MissionController* const controller = _missionController();
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    const auto visuals = findGeoMapItems(map, QLatin1String(kTransectVisuals));
+    QCOMPARE(visuals.count(), 1);
+    auto* const transects = visuals.first()->findChild<GeoMapProjectedPath*>(QStringLiteral("geoMapTransects"));
+    QVERIFY2(transects, "The survey visuals draw no transects");
+    const auto drawnPoints = [&] {
+        qsizetype points = 0;
+        const QVariantList lines = transects->screenLines();
+        for (const QVariant& line : lines) {
+            points += line.toList().count();
+        }
+        return points;
+    };
+    const auto arrows = [&] { return visibleGeoMapItemCount(map, QStringLiteral("geoMapTransectArrow")); };
+
+    QCOMPARE(drawnPoints(), 0);
+    survey->turnAroundDistance()->setRawValue(10);
+    setSquareSurveyArea(survey, map->property("center").value<QGeoCoordinate>(), 400);
+    // Four transects, each with its turnarounds: enough for every direction arrow
+    QVERIFY2(waitForCondition([&] { return survey->visualTransectPoints().count() >= 4 * 4; }, 3000,
+                              QStringLiteral("transects built")),
+             "The survey area did not get enough transects");
+    const int pointCount = survey->visualTransectPoints().count();
+    QVERIFY2(waitForCondition([&] { return drawnPoints() == pointCount; }, 3000, QStringLiteral("all transects")),
+             qPrintable(QStringLiteral("%1 of the %2 transect points of the current survey are drawn")
+                            .arg(drawnPoints())
+                            .arg(pointCount)));
+    QVERIFY2(waitForCondition([&] { return arrows() == 4; }, 2000, QStringLiteral("direction arrows")),
+             "The transects of the current survey have no direction arrows");
+
+    // A survey that is not current only shows how it is entered and left
+    controller->setCurrentPlanViewSeqNum(survey->sequenceNumber() - 1, true /* force */);
+    QVERIFY2(
+        waitForCondition([&] { return drawnPoints() == 4; }, 3000, QStringLiteral("entry and exit transects")),
+        qPrintable(QStringLiteral("%1 transect points of a survey that is not current are drawn").arg(drawnPoints())));
+    QCOMPARE(arrows(), 0);
+
+    // Without turnarounds the mission path already enters and leaves at the area
+    survey->turnAroundDistance()->setRawValue(0);
+    QVERIFY2(waitForCondition([&] { return drawnPoints() == 0; }, 3000, QStringLiteral("no transects")),
+             "A survey without turnarounds that is not current draws transects");
+}
+
+void PlanPanelUITest::_testGeoMapSurveyTransectsFollowTheTerrainTheVehicleDoes()
+{
+    TransectStyleComplexItem* survey = nullptr;
+    _addGeoMapSurvey(survey);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    auto* const surface = map->findChild<SurfacePatchModel*>(QStringLiteral("geoMapPatchModel"));
+    QVERIFY2(surface, "The map has no surface model");
+    // Hills, without terrain data to fetch
+    surface->setDebugHills(true);
+    const auto visuals = findGeoMapItems(map, QLatin1String(kTransectVisuals));
+    QCOMPARE(visuals.count(), 1);
+    auto* const transects = visuals.first()->findChild<GeoMapProjectedPath*>(QStringLiteral("geoMapTransects"));
+    QVERIFY2(transects, "The survey visuals draw no transects");
+
+    setSquareSurveyArea(survey, map->property("center").value<QGeoCoordinate>(), 1000);
+    QVERIFY2(waitForCondition([&] { return survey->visualTransectPoints().count() >= 4; }, 3000,
+                              QStringLiteral("transects built")),
+             "The survey area did not get transects");
+    const int pointCount = survey->visualTransectPoints().count();
+    QVERIFY2(waitForCondition([&] { return transects->coordinates().count() == pointCount; }, 3000,
+                              QStringLiteral("level transects")),
+             "A level survey is not drawn straight through its transect points");
+
+    // The vehicle follows the terrain between the ends of a transect, which is all the plan has
+    survey->cameraCalc()->setDistanceMode(QGroundControlQmlGlobal::AltitudeFrameTerrain);
+    QVERIFY2(waitForCondition([&] { return transects->coordinates().count() > (pointCount * 4); }, 3000,
+                              QStringLiteral("transects over the terrain")),
+             "A terrain frame survey is drawn straight between its transect points");
+    const double distanceToSurface = survey->cameraCalc()->distanceToSurface()->rawValue().toDouble();
+    // Highest above lowest drawn point, or -1 when a point is not at the survey's height over the terrain under it
+    const auto climb = [&] {
+        double lowest = qInf();
+        double highest = -qInf();
+        const QVariantList drawn = transects->coordinates();
+        for (const QVariant& variant : drawn) {
+            const QGeoCoordinate point = variant.value<QGeoCoordinate>();
+            if (qAbs(point.altitude() - (surface->terrainDataHeightAt(point) + distanceToSurface)) > 0.01) {
+                return -1.0;
+            }
+            lowest = qMin(lowest, point.altitude());
+            highest = qMax(highest, point.altitude());
+        }
+        return highest - lowest;
+    };
+    // The terrain data arrives after the survey is drawn
+    QVERIFY2(
+        waitForCondition([&] { return climb() > 5.0; }, 5000, QStringLiteral("transects over the hills")),
+        qPrintable(
+            QStringLiteral("The transects climb %1 m over the hills (-1: not at the survey's height)").arg(climb())));
+
+    // A direction arrow is on a leg of the line as it is drawn over the hills, not on the straight line between the
+    // ends of its transect. Counts the arrows, or -1 when one is elsewhere.
+    const auto arrowsOnDrawnLegs = [&] {
+        const QVariantList drawn = transects->coordinates();
+        const auto samePoint = [](const QGeoCoordinate& a, const QGeoCoordinate& b) {
+            return (a.distanceTo(b) < 0.01) && (qAbs(a.altitude() - b.altitude()) < 0.01);
+        };
+        int arrows = 0;
+        for (const QQuickItem* const arrow : findGeoMapItems(map, QStringLiteral("geoMapTransectArrow"))) {
+            if (!arrow->isVisible()) {
+                continue;
+            }
+            const QGeoCoordinate from = arrow->property("fromCoord").value<QGeoCoordinate>();
+            const QGeoCoordinate to = arrow->property("toCoord").value<QGeoCoordinate>();
+            bool onLeg = false;
+            for (qsizetype i = 0; ((i + 1) < drawn.count()) && !onLeg; i++) {
+                onLeg = samePoint(drawn[i].value<QGeoCoordinate>(), from) &&
+                        samePoint(drawn[i + 1].value<QGeoCoordinate>(), to);
+            }
+            if (!onLeg) {
+                return -1;
+            }
+            arrows++;
+        }
+        return arrows;
+    };
+    QVERIFY2(waitForCondition([&] { return arrowsOnDrawnLegs() > 0; }, 3000, QStringLiteral("arrows on the transects")),
+             qPrintable(QStringLiteral("%1 direction arrows are on the drawn transects (-1: one is off them)")
+                            .arg(arrowsOnDrawnLegs())));
+
+    // The mission path arrives at the survey in the air where its first transect starts, not at the survey's height
+    // above the terrain taken as an altitude
+    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"), 3000);
+    QVERIFY(missionPath);
+    const QGeoCoordinate entry = survey->entryCoordinate();
+    const auto entryHeightAboveTerrain = [&] {
+        const QVariantList points = missionPath->property("_routePoints").toList();
+        for (const QVariant& point : points) {
+            const QGeoCoordinate coordinate = point.toMap().value(QStringLiteral("coordinate")).value<QGeoCoordinate>();
+            if (coordinate.distanceTo(entry) < 0.5) {
+                return coordinate.altitude() - surface->terrainDataHeightAt(entry);
+            }
+        }
+        return qQNaN();
+    };
+    QCOMPARE_GT(surface->terrainDataHeightAt(entry), distanceToSurface);
+    QVERIFY2(waitForCondition([&] { return qAbs(entryHeightAboveTerrain() - distanceToSurface) < 0.01; }, 3000,
+                              QStringLiteral("path to the survey entry")),
+             qPrintable(QStringLiteral("The mission path reaches the survey %1 m above the terrain")
+                            .arg(entryHeightAboveTerrain())));
+}
+
+void PlanPanelUITest::_testGeoMapSurveyTraceClicksOnlyAddAreaVertices()
+{
+    TransectStyleComplexItem* survey = nullptr;
+    _addGeoMapSurvey(survey);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    MissionController* const controller = _missionController();
+    QGCMapPolygon* const area = survey->surveyAreaPolygon();
+    QQuickItem* const planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
+    QVERIFY(planView);
+    QVERIFY2(planView->property("_addWaypointOnClick").toBool(), "The Waypoint tool must be armed");
+    const int itemCount = controller->visualItems()->count();
+
+    QVERIFY2(clickButton(QStringLiteral("geoMapPolygonTrace")), "Failed to click Trace");
+    QVERIFY2(waitForCondition([&] { return area->traceMode(); }, 2000, QStringLiteral("tracing")),
+             "Trace did not start tracing the survey area");
+    const QList<QPointF> fractions = {QPointF(0.45, 0.45), QPointF(0.55, 0.45), QPointF(0.5, 0.55)};
+    for (int i = 0; i < fractions.count(); i++) {
+        _clickMap(fractions[i].x(), fractions[i].y());
+        QVERIFY2(waitForCondition([&] { return area->count() == i + 1; }, 2000, QStringLiteral("traced")),
+                 "A map click did not add a vertex to the survey area");
+    }
+    QCOMPARE(controller->visualItems()->count(), itemCount);
+    QVERIFY2(survey->isCurrentItem(), "Tracing moved the selection off the survey");
+
+    QVERIFY2(clickButton(QStringLiteral("geoMapPolygonTrace")), "Failed to click Done Tracing");
+    QVERIFY2(waitForCondition([&] { return !area->traceMode(); }, 2000, QStringLiteral("tracing done")),
+             "Done Tracing did not end tracing");
+    QCOMPARE(area->count(), fractions.count());
+
+    // The Waypoint tool takes the map clicks again
+    _clickMap(0.6, 0.65);
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == itemCount + 1; }, 2000,
+                              QStringLiteral("waypoint added")),
+             "A map click after tracing did not add a waypoint");
+    QCOMPARE(area->count(), fractions.count());
 }
 
 void PlanPanelUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg_data()
