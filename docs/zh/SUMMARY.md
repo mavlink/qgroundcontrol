@@ -16,7 +16,7 @@
     - [视频](qgc-user-guide/fly_view/video.md)
     - [视频覆盖](qgc-user-guide/fly_view/video_overlay.md)
   - [3D View](qgc-user-guide/viewer_3d/viewer_3d.md)
-  - [GeoMap Engine (Tech Preview)](qgc-user-guide/fly_view/geoview.md)
+  - [Fly View Map](qgc-user-guide/fly_view/geoview.md)
 
 - [Plan](qgc-user-guide/plan_view/plan_view.md)
   - [GeoFence](qgc-user-guide/plan_view/plan_geofence.md)

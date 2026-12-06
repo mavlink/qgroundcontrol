@@ -2,12 +2,12 @@
 
 This page highlights user-facing changes since the last stable release (V5.1).
 
-## GeoMap Engine (Tech Preview)
+## Fly View Map
 
-A new experimental map engine that renders a single, seamless 2D/3D map: your selected map imagery draped over real terrain elevation, with Google Earth-style camera controls.
-When enabled it replaces the Fly View map, displaying vehicles, the planned mission, the flown flight path, launch and ground station locations in true 3D.
-Map click actions are available in 2D mode only (3D is view-only for now), and the goal is for the engine to eventually replace all map usage in QGroundControl.
-It is disabled by default — see [GeoMap Engine (Tech Preview)](../fly_view/geoview.md) for how to enable it and full details.
+Fly View now uses the GeoMap 2D/3D map, with your selected map imagery draped over terrain elevation and Google Earth-style camera controls.
+It displays vehicles, the active vehicle's mission, the flown flight path, and launch and ground station locations.
+With several vehicles connected, only the active vehicle's mission is drawn, where the earlier map drew the mission of every vehicle.
+Map click actions work in both 2D and 3D. See [Fly View Map](../fly_view/geoview.md) for details.
 
 ## Fly View
 
@@ -40,6 +40,17 @@ To fix this, delete the cache once: in **Application Settings > Maps**, under **
 This also deletes the tile sets you created, so download those again afterwards.
 See [Maps](../settings_view/maps.md#offline-maps) for details. Other platforms are not affected.
 
+### Terrain Elevation From QGroundControl's Own Terrain Tiles
+
+Terrain heights for mission planning, the terrain profile and the terrain sent to a vehicle now come from QGroundControl's own terrain tiles, built from the Copernicus DEM. The GeoMap engine renders from the same tiles.
+
+- **Planned heights can change.** A height is now interpolated between the data points around it, where it used to be that of the nearest 30 m cell, and the earlier source differs from the Copernicus DEM on steep terrain. On flat and moderate terrain heights stay within about a meter. On very steep terrain they can move by 10 m or more: check existing plans that use terrain heights there.
+- **The Elevation Provider setting is removed.** There is one source of terrain elevation.
+- **Offline elevation tile sets serve planning.** **Fetch elevation data** in a new offline tile set downloads these tiles, which give mission planning, a vehicle's terrain and the GeoMap engine their terrain without an internet connection.
+- **Elevation tile sets from V5.1 are removed.** They hold data of the earlier source. The first start of this version removes them and names them in a message: create them again.
+
+See [Offline Terrain Elevation](../settings_view/maps.md#offline-terrain-elevation) for details.
+
 ## Telemetry Logs
 
 ### Log Files Named for Flight Start
@@ -48,6 +59,17 @@ Telemetry logs (`.tlog`) are now named for the time recording started, instead o
 See [Telemetry Logs from Vehicle](../settings_view/general.md#telemetry_logs) for details.
 
 ## Custom Builds
+
+### Fly View Map Items
+
+`QGCCorePlugin::customMapItems` is removed, because Fly View no longer displays QtLocation map items.
+Custom builds must provide GeoMap items through `customGeoMapItems` and replace any custom layer code that adds QtLocation items directly to the map.
+See [Fly View Customization](../../qgc-dev-guide/custom_build/fly_view.md#map-items).
+
+### Terrain Query Classes Replaced
+
+`TerrainAtCoordinateQuery`, `TerrainPathQuery`, `TerrainPolyPathQuery` and `TerrainAreaQuery` are removed, along with the `elevationMapProvider` setting and `QGroundControl.elevationProviderName`.
+Custom code that needs terrain heights uses `TerrainElevation` (`src/Terrain/TerrainElevation.h`): `requestHeights` and `requestPathHeights` answer through a callback, and `heightsIfLoaded` answers at once.
 
 ### Custom Settings Pages
 

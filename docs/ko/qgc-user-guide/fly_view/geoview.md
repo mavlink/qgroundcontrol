@@ -1,27 +1,12 @@
-# GeoMap Engine (Tech Preview)
+# Fly View Map
 
-:::warning
-The GeoMap engine is an experimental technology preview and is under active development. Expect missing features and rough edges.
-It is too early to report issues against this feature — there is still too much work left to do.
-:::
-
-The GeoMap engine is a new map engine for QGroundControl that renders a single, seamless 2D/3D map: satellite/street imagery draped over real terrain elevation, with Google Earth-style camera controls. When enabled it replaces the map in the [Fly View](fly_view.md), displaying your vehicles, the planned mission (with waypoint markers, connecting path drawn in red where a leg passes below the terrain, and drop lines showing each waypoint's height above the terrain), the flown flight path, the launch location, and the ground station position — all in true 3D.
+The [Fly View](fly_view.md) map renders satellite/street imagery over real terrain elevation in a seamless 2D/3D view, with Google Earth-style camera controls. It displays your vehicles, the active vehicle's mission (with waypoint markers, a connecting path drawn in red where a leg passes below the terrain, and drop lines showing each waypoint's height above the terrain), the flown flight path, the launch location, and the ground station position.
 
 :::info
-Map interaction (click-to-goto, orbit, ROI, and other map click actions, including dragging the orbit and loiter circles) works in both 2D and 3D modes. All other Fly View controls (arm, takeoff, guided actions, instruments, and so on) work as usual.
+Map interaction (click-to-goto, orbit, ROI, and other map click actions, including dragging the orbit and loiter circles) works in both 2D and 3D modes.
 :::
 
 The long-term goal is for the GeoMap engine to eventually replace all map usage throughout QGroundControl, including the Plan view, providing one consistent 2D/3D map experience everywhere.
-
-## Enabling the GeoMap Engine
-
-The GeoMap engine is disabled by default. To enable it, go to **Application Settings > Fly View** and turn on **Use GeoMap engine (preview)**, then restart QGroundControl. After the restart the Fly View map is rendered by the GeoMap engine.
-
-### Plan View
-
-The [Plan View](../plan_view/plan_view.md) map can use the GeoMap engine too. Go to **Application Settings > Plan View**, turn on **Use GeoMap engine (preview)** under **Experimental**, then restart QGroundControl. The setting is only available with the tabbed Plan panel.
-
-In this preview the Plan View displays the plan on the GeoMap: mission items and path, the planned home position, and the geofence and rally points. Clicking the map sets the home position and inserts waypoints, ROIs and rally points as usual, and clicking a mission item marker selects that item. Drag the marker of the selected waypoint to move it. Dragging other items, editing fence polygons and circles, and editing patterns directly on the map are not supported yet, use the Plan panel instead.
 
 ## View Controls
 
@@ -50,16 +35,17 @@ Keyboard modifiers provide alternatives to the multi-button mouse gestures (usef
 
 ## Imagery and Terrain
 
-The GeoMap engine drapes the same map imagery you have selected in **Application Settings > Maps** over its terrain surface. Terrain elevation comes from the [Mapzen/Tilezen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) dataset, which combines the following sources:
+The GeoMap engine drapes the same map imagery you have selected in **Application Settings > Maps** over its terrain surface. Terrain elevation comes from QGroundControl's own terrain tiles, which are built from the Copernicus DEM: a height sample about every 30 m, and every 90 m where the 30 m data has no coverage.
 
-- ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736
-- Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017
-- Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich
-- Canada terrain data contains information licensed under the Open Government Licence – Canada
-- Europe terrain data produced using Copernicus data and information funded by the European Union – EU-DEM layers
-- Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration
-- Mexico terrain data source: INEGI, Continental relief, 2016
-- New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved)
-- Norway terrain data © Kartverket
-- United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved
-- United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey
+- Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+- Produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+
+Parts of the floating ice shelves around Antarctica read as sea level (0 m), because the source data has no ice surface there.
+
+To have the terrain of an area without an internet connection, download an [offline tile set](../settings_view/maps.md#offline-terrain-elevation) of it with **Fetch elevation data** checked.
+
+## Plan View
+
+The [Plan View](../plan_view/plan_view.md) map can use the GeoMap engine too. Go to **Application Settings > Plan View**, turn on **Use GeoMap engine (preview)** under **Experimental**, then restart QGroundControl.
+
+In this preview, the Plan View map displays the plan, mission path, home position, fences, and rally points. Clicking the map sets the home position or adds a mission item or rally point. Clicking a mission marker or the home marker selects it, and dragging the selected mission, home, or rally marker moves it. On the Plan tab the home marker can be dragged without selecting it. Click the **+** on the leg arriving at the selected mission item to insert a waypoint in the middle of that leg. The ground station position is not shown. On the Fence tab, click a fence to select it; when fences overlap, the smallest is selected. Drag the breach return point or the selected fence's handles to edit them. A circle has center and radius handles; a polygon has center and vertex handles. Click the **+** on a polygon edge to add a vertex. The vertex and center menus can remove a vertex or set its position. The toolbar can replace the selected polygon with a rectangle (**Basic**) or circle (**Circular**), trace a polygon from map clicks (**Trace**), or load a KML or SHP file. Use the Plan panel to edit patterns.

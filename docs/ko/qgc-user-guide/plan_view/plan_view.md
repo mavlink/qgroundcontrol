@@ -186,7 +186,7 @@ The Fence tab allows you to define [GeoFence](plan_geofence.md) boundaries:
 
 - **+ Polygon** and **+ Circle** add a polygon or circular fence to the map and to the list.
 - Select a fence in the list to edit it on the map and in the inspector, where it can be switched between _Include_ and _Exclude_, given a radius (circular fences), or deleted.
-- **Breach return point** — Optionally set a return point (with altitude) that the vehicle will fly to if it breaches the geofence.
+- **Breach Return Point:** ArduPilot planes can use an optional point after a fence breach when `FENCE_ACTION` is Guided. The vehicle flies to it at the altitude of `FENCE_RET_ALT`.
 
 ### Rally Tab {#rally_points}
 

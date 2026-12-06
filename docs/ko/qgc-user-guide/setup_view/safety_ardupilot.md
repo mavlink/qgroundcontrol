@@ -49,7 +49,7 @@ _QGroundContro&#x6C;_&#xC740; ArduPilot에서 폴리곤 펜스 또는 랠리 포
 
 ### 지오펜스 {#geofence_copter}
 
-이 패널은 원통형 [Simple Geofence](http://ardupilot.org/copter/docs/ac2_simple_geofence.html)에 대한 매개변수를 설정합니다.
+This panel sets the parameters for the cylindrical [Simple Geofence](https://ardupilot.org/copter/docs/common-ac2_simple_geofence.html).
 울타리 반경 또는 높이 활성화 여부, 위반 최대값 및 위반 시 조치를 설정할 수 있습니다.
 
 설정 옵션은 다음과 같습니다:
@@ -78,7 +78,7 @@ _QGroundContro&#x6C;_&#xC740; ArduPilot에서 폴리곤 펜스 또는 랠리 포
 
 ### 시동 검사 {#arming_checks_copter}
 
-이 패널은 어떤 [사전 ARM 안전 검사](http://ardupilot.org/copter/docs/prearm_safety_check.html) 활성 여부를 설정합니다.
+This panel sets which [Pre-ARM Safety Checks](https://ardupilot.org/copter/docs/common-prearm-safety-checks.html) are enabled.
 
 설정 옵션은 다음과 같습니다:
 
