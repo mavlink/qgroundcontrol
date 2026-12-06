@@ -357,7 +357,10 @@ void GstVideoReceiverPipelineTest::_testRtspAudioPlaysBesideVideo()
     // As in _testDecodesMockLinkStreams: a gst-rtsp-server defect, seen on a loaded macOS host.
     ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtWarningMsg,
                      QRegularExpression(QStringLiteral("poll\\(2\\) failed due to: Bad file descriptor")));
-    // A host without an audio device: the audio stops, the video goes on, which the test checks below.
+    // A host without an audio device or sound server: the sink that autoaudiosink tries warns, the audio stops and the
+    // video goes on, which the test checks below.
+    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("GStreamer warning: .*autoaudiosink\\d*-actual-sink")));
     ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
                      QRegularExpression(QStringLiteral("The audio of .* stops, the video goes on")));
 
