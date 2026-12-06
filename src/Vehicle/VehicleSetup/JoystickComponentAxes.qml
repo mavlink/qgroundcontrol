@@ -14,6 +14,11 @@ ColumnLayout {
     property int _calibrationRevision: 0
 
     readonly property real _margins: ScreenTools.defaultFontPixelHeight / 2
+    readonly property real _trimStep: 0.01
+
+    function _setTrim(axis, trim) {
+        joystick.setAxisTrim(axis, Math.round(trim / _trimStep) * _trimStep)
+    }
 
     spacing: _margins
 
@@ -25,7 +30,8 @@ ColumnLayout {
                        "released, sticks centered) and click Finish.") :
                   qsTr("Calibrate every axis at once, for wheels, pedals and other controllers that do not fit the " +
                        "stick calibration. Axes resting at one end of their travel, such as pedals, go from 0 to " +
-                       "100%; the others go from -100% to 100%. Use the Mixing tab to send them to the vehicle.")
+                       "100%; the others go from -100% to 100%. Trim offsets an axis, for example to center the " +
+                       "steering. Use the Mixing tab to send the axes to the vehicle.")
     }
 
     RowLayout {
@@ -94,6 +100,35 @@ ColumnLayout {
                 enabled: !root.joystick.axisCalibrationActive
 
                 onClicked: root.joystick.setAxisReversed(index, checked)
+            }
+
+            QGCLabel { text: qsTr("Trim") }
+
+            QGCButton {
+                text: "-"
+                enabled: !root.joystick.axisCalibrationActive
+
+                onClicked: root._setTrim(index, _info.trim - root._trimStep)
+            }
+
+            QGCLabel {
+                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 6
+                horizontalAlignment: Text.AlignHCenter
+                text: qsTr("%1%").arg(Math.round(_info.trim * 100))
+            }
+
+            QGCButton {
+                text: "+"
+                enabled: !root.joystick.axisCalibrationActive
+
+                onClicked: root._setTrim(index, _info.trim + root._trimStep)
+            }
+
+            QGCButton {
+                text: qsTr("Reset")
+                enabled: !root.joystick.axisCalibrationActive && _info.trim !== 0
+
+                onClicked: root.joystick.setAxisTrim(index, 0)
             }
         }
     }
