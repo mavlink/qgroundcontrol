@@ -373,27 +373,25 @@ void GstVideoReceiverPipelineTest::_testRtspAudioPlaysBesideVideo()
 
     // The decoded audio reaches the player's audioconvert, in a bin of the audio branch.
     bool probed = false;
+    const auto probeAudio = [&audioBuffers, &probed](GstElement* pipeline) {
+        const GStreamer::GstElementPtr convert = GstTest::findByFactory(pipeline, "audioconvert");
+        if (!convert || (GStreamer::branchOf(GST_OBJECT(convert.get())) != GStreamer::PipelineBranch::Audio)) {
+            return;
+        }
+        const GStreamer::GstPadPtr sink = GStreamer::adoptPad(gst_element_get_static_pad(convert.get(), "sink"));
+        probed = (gst_pad_add_probe(sink.get(), GST_PAD_PROBE_TYPE_BUFFER, GstTest::countBuffers, &audioBuffers,
+                                    nullptr) != 0);
+    };
     QVERIFY(UnitTest::waitForCondition(
-        [&stream, &audioBuffers, &probed] {
-            (void) GstVideoReceiverTestBase::runOnPipeline(
-                stream.receiver.get(), [&audioBuffers, &probed](GstElement* pipeline) {
-                    const GStreamer::GstElementPtr convert = GstTest::findByFactory(pipeline, "audioconvert");
-                    if (!convert || (GStreamer::branchOf(GST_OBJECT(convert.get())) != GStreamer::PipelineBranch::Audio)) {
-                        return;
-                    }
-                    const GStreamer::GstPadPtr sink =
-                        GStreamer::adoptPad(gst_element_get_static_pad(convert.get(), "sink"));
-                    probed = (gst_pad_add_probe(sink.get(), GST_PAD_PROBE_TYPE_BUFFER, GstTest::countBuffers,
-                                                &audioBuffers, nullptr) != 0);
-                });
+        [&stream, &probeAudio, &probed] {
+            (void) GstVideoReceiverTestBase::runOnPipeline(stream.receiver.get(), probeAudio);
             return probed;
         },
         TestTimeout::mediumDuration(), u"audio player"));
     QVERIFY_TRUE_WAIT(audioBuffers.load() > 0, TestTimeout::mediumMs());
 
     // The video plays on.
-    QVERIFY_TRUE_WAIT(stream.receiver->stats().valid && (stream.receiver->stats().fps > 10.0),
-                      TestTimeout::longMs());
+    QVERIFY_TRUE_WAIT(stream.receiver->stats().valid && (stream.receiver->stats().fps > 10.0), TestTimeout::longMs());
     QCOMPARE(stream.receiver->state(), State::Streaming);
     QVERIFY(stream.errorSpy.isEmpty());
 }
