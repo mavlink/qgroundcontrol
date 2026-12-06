@@ -441,6 +441,141 @@ void JoystickTest::_adjustRangeTest()
     js->_close();
 }
 
+void JoystickTest::_calibrationFromRecordedRangeTest_data()
+{
+    QTest::addColumn<int>("recordedMin");
+    QTest::addColumn<int>("recordedMax");
+    QTest::addColumn<int>("rest");
+    QTest::addColumn<int>("expectedMin");
+    QTest::addColumn<int>("expectedMax");
+    QTest::addColumn<int>("expectedCenter");
+    QTest::addColumn<bool>("expectedReversed");
+
+    const int axisMin = Joystick::AxisMin;
+    const int axisMax = Joystick::AxisMax;
+    QTest::newRow("not moved keeps full range") << 0 << 1000 << 500 << axisMin << axisMax << 0 << false;
+    QTest::newRow("two-sided") << -30000 << 30000 << 100 << -30000 << 30000 << 100 << false;
+    QTest::newRow("pedal resting at min") << axisMin << axisMax << -32000 << axisMin << axisMax << axisMin << false;
+    QTest::newRow("pedal resting at max") << axisMin << axisMax << 32000 << axisMin << axisMax << axisMax << true;
+}
+
+void JoystickTest::_calibrationFromRecordedRangeTest()
+{
+    QFETCH(int, recordedMin);
+    QFETCH(int, recordedMax);
+    QFETCH(int, rest);
+    QFETCH(int, expectedMin);
+    QFETCH(int, expectedMax);
+    QFETCH(int, expectedCenter);
+    QFETCH(bool, expectedReversed);
+
+    const Joystick::AxisCalibration_t calibration =
+        Joystick::_calibrationFromRecordedRange(recordedMin, recordedMax, rest);
+    QCOMPARE(calibration.min, expectedMin);
+    QCOMPARE(calibration.max, expectedMax);
+    QCOMPARE(calibration.center, expectedCenter);
+    QCOMPARE(calibration.reversed, expectedReversed);
+}
+
+void JoystickTest::_axisCalibrationTest()
+{
+    _mockJoystick =
+        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Axis Calibration Test"), 3, 8, 0));
+    QVERIFY(_mockJoystick->isValid());
+    _pumpEvents();
+    _discoveredJoysticks = JoystickSDL::discover();
+    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
+    QVERIFY(js != nullptr);
+    js->settings()->calibrated()->setRawValue(false);
+
+    // Wheel on axis 0, a pedal resting at min on axis 1 and one resting at max on axis 2
+    const QList<int> rest = {0, Joystick::AxisMin, Joystick::AxisMax};
+    const QList<int> pressed = {Joystick::AxisMax, Joystick::AxisMax, Joystick::AxisMin};
+    js->startAxisCalibration();
+    QVERIFY(js->axisCalibrationActive());
+    js->_recordAxisCalibrationValues({Joystick::AxisMin, Joystick::AxisMin, Joystick::AxisMax});
+    js->_recordAxisCalibrationValues(pressed);
+    js->_recordAxisCalibrationValues(rest);
+    js->finishAxisCalibration();
+    QVERIFY(!js->axisCalibrationActive());
+    QVERIFY(js->settings()->calibrated()->rawValue().toBool());
+
+    for (int axis = 0; axis < 3; axis++) {
+        QCOMPARE(js->calibratedAxisValue(axis, rest), 0.0);
+        QCOMPARE(js->calibratedAxisValue(axis, pressed), 1.0);
+    }
+    QVERIFY(js->axisCalibrationInfo(1).value("oneSided").toBool());
+    QVERIFY(!js->axisCalibrationInfo(0).value("oneSided").toBool());
+
+    // Calibration without any stick function assigned survives a reload
+    js->_loadFromSettingsIntoCalibrationData();
+    QVERIFY(js->settings()->calibrated()->rawValue().toBool());
+    QCOMPARE(js->getAxisCalibration(2).center, static_cast<int>(Joystick::AxisMax));
+    QVERIFY(js->getAxisCalibration(2).reversed);
+
+    // Finishing without recorded values keeps the calibration
+    js->startAxisCalibration();
+    expectLogMessage("Joystick.Joystick", QtWarningMsg, QRegularExpression("No axis values recorded"));
+    js->finishAxisCalibration();
+    verifyExpectedLogMessage();
+    QCOMPARE(js->calibratedAxisValue(1, pressed), 1.0);
+
+    js->settings()->calibrated()->setRawValue(false);
+}
+
+void JoystickTest::_axisMixTest()
+{
+    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Axis Mix Test"), 4, 8, 0));
+    QVERIFY(_mockJoystick->isValid());
+    _pumpEvents();
+    _discoveredJoysticks = JoystickSDL::discover();
+    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
+    QVERIFY(js != nullptr);
+
+    Joystick::AxisCalibration_t pedalCalibration;
+    pedalCalibration.center = Joystick::AxisMin;
+    js->setAxisCalibration(2, pedalCalibration);
+    js->setAxisCalibration(3, pedalCalibration);
+
+    const auto mixInput = [](int axis, double weight) {
+        return QVariantMap{{"axis", axis}, {"weight", weight}, {"inverted", false}};
+    };
+    const auto throttleFor = [js](int gas, int brake) {
+        return js->axisMixPreview(Joystick::throttleFunction, {0, 0, gas, brake});
+    };
+
+    // Gas minus brake: forward, stopped and reverse
+    js->setAxisMixInputs(Joystick::throttleFunction, {mixInput(2, 1.0), mixInput(3, -1.0)});
+    QCOMPARE(throttleFor(Joystick::AxisMax, Joystick::AxisMin), 1.0);
+    QCOMPARE(throttleFor(Joystick::AxisMax, Joystick::AxisMax), 0.0);
+    QCOMPARE(throttleFor(Joystick::AxisMin, Joystick::AxisMax), -1.0);
+
+    // Weights are limited to their range and the sum to -1:1
+    js->setAxisMixInputs(Joystick::throttleFunction, {mixInput(2, 5.0), mixInput(3, -1.0)});
+    QCOMPARE(js->axisMixInputs(Joystick::throttleFunction).at(0).toMap().value("weight").toFloat(),
+             Joystick::kAxisMixWeightMax);
+    QCOMPARE(throttleFor(0, Joystick::AxisMin), 1.0);
+
+    // Mixes are saved and reloaded
+    js->setAxisMixInputs(Joystick::throttleFunction, {mixInput(2, 0.5), mixInput(3, -1.0)});
+    js->_axisMixes.clear();
+    js->_loadAxisMixSettings();
+    QCOMPARE(js->axisMixInputs(Joystick::throttleFunction).count(), 2);
+    QCOMPARE(throttleFor(Joystick::AxisMax, Joystick::AxisMin), 0.5);
+
+    // Inputs on axes the joystick does not have are dropped
+    expectLogMessage("Joystick.Joystick", QtWarningMsg, QRegularExpression("Invalid axis index"));
+    js->setAxisMixInputs(Joystick::yawFunction, {mixInput(99, 1.0)});
+    verifyExpectedLogMessage();
+    QVERIFY(js->axisMixInputs(Joystick::yawFunction).isEmpty());
+
+    // An empty mix leaves the function without input and clears the saved mix
+    js->setAxisMixInputs(Joystick::throttleFunction, {});
+    js->_loadAxisMixSettings();
+    QVERIFY(js->axisMixInputs(Joystick::throttleFunction).isEmpty());
+    QVERIFY(!js->_axisFunctionAvailable(Joystick::throttleFunction));
+}
+
 //-----------------------------------------------------------------------------
 // Error Handling Tests
 //-----------------------------------------------------------------------------

@@ -153,6 +153,24 @@ SetupPage {
                             }
 
                             QGCGroupBoxTab {
+                                title: qsTr("Axes")
+
+                                JoystickComponentAxes {
+                                    Layout.fillWidth: true
+                                    joystick: _activeJoystick
+                                }
+                            }
+
+                            QGCGroupBoxTab {
+                                title: qsTr("Mixing")
+
+                                JoystickComponentMixing {
+                                    Layout.fillWidth: true
+                                    joystick: _activeJoystick
+                                }
+                            }
+
+                            QGCGroupBoxTab {
                                 title: qsTr("Settings")
 
                                 JoystickComponentSettings {

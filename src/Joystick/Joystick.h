@@ -1,18 +1,18 @@
 #pragma once
 
-#include "QGCMAVLink.h"
+#include <array>
+#include <functional>
 
+#include <QtCore/QMutex>
 #include <QtCore/QObject>
 #include <QtCore/QThread>
 #include <QtCore/QVariantMap>
 #include <QtGui/QVector3D>
 #include <QtQmlIntegration/QtQmlIntegration>
 
-#include <functional>
-#include <array>
-
-#include "RemoteControlCalibrationController.h"
 #include "JoystickSettings.h"
+#include "QGCMAVLink.h"
+#include "RemoteControlCalibrationController.h"
 
 class MavlinkActionManager;
 class QmlObjectListModel;
@@ -105,6 +105,8 @@ public:
     Q_PROPERTY(QString                  buttonActionNone        READ    buttonActionNone                                    CONSTANT)
     Q_PROPERTY(QString                  linkedGroupId           READ    linkedGroupId           WRITE setLinkedGroupId      NOTIFY linkedGroupChanged)
     Q_PROPERTY(QString                  linkedGroupRole         READ    linkedGroupRole         WRITE setLinkedGroupRole    NOTIFY linkedGroupChanged)
+    Q_PROPERTY(QStringList axisMixFunctionNames READ axisMixFunctionNames CONSTANT)
+    Q_PROPERTY(bool axisCalibrationActive READ axisCalibrationActive NOTIFY axisCalibrationActiveChanged)
 
     Joystick(const QString &name, int axisCount, int buttonCount, int hatCount, QObject *parent = nullptr);
     virtual ~Joystick();
@@ -151,6 +153,19 @@ public:
         maxAxisFunction
     };
     static QString axisFunctionToString(AxisFunction_t function);
+
+    /// One joystick axis contributing to a mixed axis function
+    struct AxisMixInput_t
+    {
+        int axis = 0;
+        float weight = 1.0f;  ///< Portion of the axis value in the mix, kAxisMixWeightMin to kAxisMixWeightMax
+        bool inverted = false;
+    };
+
+    using AxisMixInputs_t = QList<AxisMixInput_t>;
+
+    static constexpr float kAxisMixWeightMin = -2.0f;
+    static constexpr float kAxisMixWeightMax = 2.0f;
 
     /// Standard gamepad hat/D-pad directions
     enum HatDirection : quint8 {
@@ -330,6 +345,28 @@ public:
     void setFunctionForChannel(RemoteControlCalibrationController::StickFunction stickFunction, int channel);
     int getChannelForFunction(RemoteControlCalibrationController::StickFunction stickFunction) const ;
 
+    /// Per-axis calibration: records the travel of every axis, then takes their rest positions on finish.
+    /// Axes resting at one end of their travel (pedals) become one-sided 0:1 axes, the others -1:1 axes.
+    bool axisCalibrationActive() const { return _axisCalibrationActive; }
+
+    Q_INVOKABLE void startAxisCalibration();
+    Q_INVOKABLE void finishAxisCalibration();
+    Q_INVOKABLE void cancelAxisCalibration();
+    /// @return { oneSided, reversed } for @p axis
+    Q_INVOKABLE QVariantMap axisCalibrationInfo(int axis) const;
+    Q_INVOKABLE void setAxisReversed(int axis, bool reversed);
+    /// @return The calibrated -1:1 value of @p axis for the given raw axis values (for config UI display)
+    Q_INVOKABLE double calibratedAxisValue(int axis, const QList<int>& rawAxisValues) const;
+
+    /// A function with mix inputs uses their clamped weighted sum instead of its calibrated axis
+    QStringList axisMixFunctionNames() const;
+    /// @return List of { axis, weight, inverted } maps for @p function
+    Q_INVOKABLE QVariantList axisMixInputs(int function) const;
+    /// Replaces the mix inputs of @p function and saves them; an empty list restores the calibrated axis
+    Q_INVOKABLE void setAxisMixInputs(int function, const QVariantList& inputs);
+    /// @return The -1:1 value @p function would have for the given raw axis values (for config UI display)
+    Q_INVOKABLE double axisMixPreview(int function, const QList<int>& rawAxisValues) const;
+
     Q_INVOKABLE void startConfiguration(); ///< Tells the joystick that the configuration UI is being displayed so it can do any special processing required
     Q_INVOKABLE void stopConfiguration(); ///< Tells the joystick that the configuration UI is being closed so it can do any special processing required
 
@@ -342,6 +379,9 @@ signals:
     void batteryStateChanged();
     void connectionStateChanged(const QString &newState);
     void linkedGroupChanged();
+    void axisMixesChanged();
+    void axisCalibrationActiveChanged();
+    void axisCalibrationChanged();
     void axisValues(float roll, float pitch, float yaw, float throttle);
     void startContinuousZoom(int direction);
     void stopContinuousZoom();
@@ -442,7 +482,20 @@ private:
     void _clearButtonSettings();
 
     /// Adjust the raw axis value to the -1:1 range given calibration information
-    float _adjustRange(int reversedAxisValue, const AxisCalibration_t &calibration, bool withDeadbands);
+    static float _adjustRange(int reversedAxisValue, const AxisCalibration_t& calibration, bool withDeadbands);
+    float _mixAxisInputs(const AxisMixInputs_t& inputs, const std::function<int(int)>& rawAxisValue,
+                         bool withDeadbands) const;
+    AxisMixInputs_t _axisMixInputsForFunction(AxisFunction_t function) const;
+    /// @return true if @p function has an assigned axis or a mix
+    bool _axisFunctionAvailable(AxisFunction_t function) const;
+    /// Value of @p function: its mix when it has one, otherwise its calibrated axis (0 when it has neither)
+    float _axisFunctionValue(AxisFunction_t function, bool withDeadbands);
+    uint16_t _axisFunctionRcOverridePwm(AxisFunction_t function, bool withDeadbands);
+    void _loadAxisMixSettings();
+    static AxisCalibration_t _calibrationFromRecordedRange(int min, int max, int rest);
+    void _recordAxisCalibrationValues(const QVector<int>& values);
+    void _setAxisCalibrationActive(bool active);
+    void _saveAxisMixSettings();
     uint16_t _adjustRangeToRcOverridePwm(int value, const AxisCalibration_t &calibration, bool withDeadbands);
 
     void _executeButtonAction(const QString &action, const ButtonEvent_t buttonEvent);
@@ -480,6 +533,17 @@ private:
 
     AxisFunctionMap_t _axisFunctionToJoystickAxisMap; ///< Map from AxisFunction_t to axis index, kJoystickAxisNotAssigned if not assigned
     static constexpr const int kJoystickAxisNotAssigned = -1;
+
+    mutable QMutex _axisMixMutex;  ///< Guards _axisMixes, edited by the UI while the polling thread reads it
+    QMap<AxisFunction_t, AxisMixInputs_t> _axisMixes;
+
+    /// Axes moved less than this during per-axis calibration keep the full raw range
+    static constexpr int kMinAxisCalibrationTravel = (AxisMax - AxisMin) / 10;
+    std::atomic<bool> _axisCalibrationActive = false;
+    mutable QMutex _axisCalibrationMutex;  ///< Guards the recorded values, written by the polling thread
+    QVector<int> _recordedAxisMin;
+    QVector<int> _recordedAxisMax;
+    QVector<int> _recordedAxisRest;
 
     QElapsedTimer _axisElapsedTimer;
     QStringList _availableActionTitles;
