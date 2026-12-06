@@ -472,7 +472,7 @@ void JoystickManager::setCommandActions(const QVariantList& commandActions)
         newCommandActions.append(commandAction);
     }
 
-    _commandActions = newCommandActions;
+    _commandActions = std::move(newCommandActions);
     _saveCommandActions();
     emit commandActionsChanged();
 }
@@ -590,7 +590,8 @@ void JoystickManager::_runRestCommand(const CommandAction_t& commandAction)
 
     QNetworkRequest request(url);
     request.setTransferTimeout(kRestCommandTimeoutMs);
-    for (const QString& header : commandAction.headers.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+    const QStringList headers = commandAction.headers.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (const QString& header : headers) {
         const qsizetype separator = header.indexOf(QLatin1Char(':'));
         if (separator <= 0) {
             qCWarning(JoystickManagerLog) << "Command action" << name << "ignoring invalid header:" << header;
@@ -634,7 +635,8 @@ void JoystickManager::_loadCommandActions()
     for (int i = 0; i < count; i++) {
         settings.setArrayIndex(i);
         QVariantMap map;
-        for (const QString& key : settings.childKeys()) {
+        const QStringList keys = settings.childKeys();
+        for (const QString& key : keys) {
             map[key] = settings.value(key);
         }
         const CommandAction_t commandAction = _commandActionFromMap(map);
