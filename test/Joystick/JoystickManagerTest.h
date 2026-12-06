@@ -26,6 +26,8 @@ private slots:
     void _sensorUpdateRoutesToCorrectSignalsTest();
     void _multipleControllerManagementTest();
     void _linkedGroupMembersTest();
+    void _commandActionsTest();
+    void _runCommandActionTest();
 
 private:
     void _refreshJoysticks(JoystickManager* manager);
