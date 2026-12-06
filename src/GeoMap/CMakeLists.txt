@@ -82,10 +82,12 @@ qt_add_qml_module(
         GeoMapCircle.qml
         GeoMapCircleVisuals.qml
         GeoMapControls.qml
+        GeoMapCorridorScanVisual.qml
         GeoMapDragHandle.qml
         GeoMapDrapedArea.qml
         GeoMapDropLine.qml
         GeoMapDropShadow.qml
+        GeoMapEditToolbar.qml
         GeoMapFenceWall.qml
         GeoMapFlightPath.qml
         GeoMapFWLandingPatternVisual.qml
@@ -103,8 +105,12 @@ qt_add_qml_module(
         GeoMapPin.qml
         GeoMapPolygon.qml
         GeoMapPolygonVisuals.qml
+        GeoMapPolyline.qml
+        GeoMapPolylineVisuals.qml
         GeoMapRallyPoint.qml
         GeoMapSegmentArrow.qml
+        GeoMapSegmentLengthLabel.qml
+        GeoMapSplitHandle.qml
         GeoMapTransectStyleVisuals.qml
         GeoMapVehicleItem.qml
         GeoMapView.qml

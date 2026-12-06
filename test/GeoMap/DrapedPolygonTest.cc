@@ -1,7 +1,9 @@
 #include "DrapedPolygonTest.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <functional>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QList>
@@ -54,20 +56,26 @@ void DrapedPolygonTest::_areaIsThePolygonOnTheSurface_data()
 {
     QTest::addColumn<QList<QPointF>>("ring");
     QTest::addColumn<double>("expectedArea");
+    QTest::addColumn<QList<QList<QPointF>>>("holes");
 
-    QTest::newRow("over the ridge") << QList<QPointF>{{5, 2}, {15, 2}, {15, 8}, {5, 8}} << 60.0;
-    QTest::newRow("clockwise") << QList<QPointF>{{5, 8}, {15, 8}, {15, 2}, {5, 2}} << 60.0;
+    const QList<QList<QPointF>> kNoHoles;
+
+    QTest::newRow("over the ridge") << QList<QPointF>{{5, 2}, {15, 2}, {15, 8}, {5, 8}} << 60.0 << kNoHoles;
+    QTest::newRow("clockwise") << QList<QPointF>{{5, 8}, {15, 8}, {15, 2}, {5, 2}} << 60.0 << kNoHoles;
     QTest::newRow("concave") << QList<QPointF>{{2, 2}, {18, 2}, {18, 8}, {12, 8}, {12, 5}, {8, 5}, {8, 8}, {2, 8}}
-                             << 84.0;
+                             << 84.0 << kNoHoles;
     // As a split handle leaves it: a vertex on the line between its neighbors
-    QTest::newRow("vertex on an edge") << QList<QPointF>{{5, 2}, {10, 2}, {15, 2}, {15, 8}, {5, 8}} << 60.0;
+    QTest::newRow("vertex on an edge") << QList<QPointF>{{5, 2}, {10, 2}, {15, 2}, {15, 8}, {5, 8}} << 60.0 << kNoHoles;
     // PR 15537 review: a double click while tracing, and a ring a file closes itself
-    QTest::newRow("vertex twice in a row") << QList<QPointF>{{5, 2}, {15, 2}, {15, 2}, {15, 8}, {5, 8}} << 60.0;
-    QTest::newRow("closed on its first vertex") << QList<QPointF>{{5, 2}, {15, 2}, {15, 8}, {5, 8}, {5, 2}} << 60.0;
+    QTest::newRow("vertex twice in a row")
+        << QList<QPointF>{{5, 2}, {15, 2}, {15, 2}, {15, 8}, {5, 8}} << 60.0 << kNoHoles;
+    QTest::newRow("closed on its first vertex")
+        << QList<QPointF>{{5, 2}, {15, 2}, {15, 8}, {5, 8}, {5, 2}} << 60.0 << kNoHoles;
     // Surface triangles away from the polygon's edges are taken whole
-    QTest::newRow("around the surface") << QList<QPointF>{{-5, -5}, {25, -5}, {25, 15}, {-5, 15}} << 200.0;
-    QTest::newRow("beside the surface") << QList<QPointF>{{30, 0}, {40, 0}, {40, 10}, {30, 10}} << 0.0;
-    QTest::newRow("reaching past the surface") << QList<QPointF>{{15, 2}, {25, 2}, {25, 8}, {15, 8}} << 30.0;
+    QTest::newRow("around the surface") << QList<QPointF>{{-5, -5}, {25, -5}, {25, 15}, {-5, 15}} << 200.0 << kNoHoles;
+    QTest::newRow("beside the surface") << QList<QPointF>{{30, 0}, {40, 0}, {40, 10}, {30, 10}} << 0.0 << kNoHoles;
+    QTest::newRow("reaching past the surface")
+        << QList<QPointF>{{15, 2}, {25, 2}, {25, 8}, {15, 8}} << 30.0 << kNoHoles;
     // Many vertices, as a loaded file has: a regular polygon and a star, whose areas are known
     const auto radial = [](int count, double evenRadius, double oddRadius) {
         QList<QPointF> ring;
@@ -78,23 +86,38 @@ void DrapedPolygonTest::_areaIsThePolygonOnTheSurface_data()
         }
         return ring;
     };
-    QTest::newRow("200 vertices") << radial(200, 4.0, 4.0) << (100.0 * 16.0 * std::sin(2.0 * M_PI / 200));
-    QTest::newRow("concave with 200 vertices") << radial(200, 4.0, 2.0) << (100.0 * 8.0 * std::sin(2.0 * M_PI / 200));
+    QTest::newRow("200 vertices") << radial(200, 4.0, 4.0) << (100.0 * 16.0 * std::sin(2.0 * M_PI / 200)) << kNoHoles;
+    QTest::newRow("concave with 200 vertices")
+        << radial(200, 4.0, 2.0) << (100.0 * 8.0 * std::sin(2.0 * M_PI / 200)) << kNoHoles;
     // A bow tie, as a vertex dragged across an edge leaves it: it has no area that is in or out of it everywhere
-    QTest::newRow("self-crossing") << QList<QPointF>{{2, 2}, {18, 8}, {18, 2}, {2, 8}} << 0.0;
+    QTest::newRow("self-crossing") << QList<QPointF>{{2, 2}, {18, 8}, {18, 2}, {2, 8}} << 0.0 << kNoHoles;
     // Two far apart vertices changing places: the crossing edges reach across most of the ring
     QList<QPointF> crossed = radial(200, 4.0, 4.0);
     crossed.swapItemsAt(10, 110);
-    QTest::newRow("self-crossing with 200 vertices") << crossed << 0.0;
-    QTest::newRow("too few vertices") << QList<QPointF>{{5, 2}, {15, 2}} << 0.0;
+    QTest::newRow("self-crossing with 200 vertices") << crossed << 0.0 << kNoHoles;
+    QTest::newRow("too few vertices") << QList<QPointF>{{5, 2}, {15, 2}} << 0.0 << kNoHoles;
+    // PR 15541 review: a corridor that closes on itself has an area with a hole
+    const QList<QPointF> outer = {{2, 2}, {18, 2}, {18, 8}, {2, 8}};
+    QTest::newRow("hole over the ridge") << outer << 88.0 << QList<QList<QPointF>>{{{8, 4}, {12, 4}, {12, 6}, {8, 6}}};
+    QTest::newRow("hole in the other winding, closed on its first vertex")
+        << outer << 88.0 << QList<QList<QPointF>>{{{8, 4}, {8, 6}, {12, 6}, {12, 4}, {8, 4}}};
+    QTest::newRow("two holes") << outer << 84.0
+                               << QList<QList<QPointF>>{{{4, 4}, {6, 4}, {6, 6}, {4, 6}},
+                                                        {{11, 3}, {15, 3}, {15, 5}, {11, 5}}};
+    QTest::newRow("hole with too few vertices") << outer << 96.0 << QList<QList<QPointF>>{{{8, 4}, {12, 4}}};
+    // As a self-crossing ring: no area that is in or out of it everywhere
+    QTest::newRow("hole across the ring")
+        << outer << 0.0 << QList<QList<QPointF>>{{{16, 4}, {20, 4}, {20, 6}, {16, 6}}};
 }
 
 void DrapedPolygonTest::_areaIsThePolygonOnTheSurface()
 {
     QFETCH(QList<QPointF>, ring);
     QFETCH(double, expectedArea);
+    QFETCH(QList<QList<QPointF>>, holes);
 
-    const QList<DrapedPolygon::Vertex> vertices = DrapedPolygon::Shape(ring).drape(ridgeSurface()).area;
+    const QList<DrapedPolygon::Vertex> vertices =
+        DrapedPolygon::Shape(ring, true /* closed */, holes).drape(ridgeSurface()).area;
     QCOMPARE(vertices.count() % 3, 0);
     double area = 0.0;
     for (qsizetype i = 0; i < vertices.count(); i += 3) {
@@ -105,6 +128,53 @@ void DrapedPolygonTest::_areaIsThePolygonOnTheSurface()
         QVERIFY2(qAbs(vertex.z - ridgeHeight(QPointF(vertex.x, vertex.y))) < 1e-9,
                  qPrintable(QStringLiteral("(%1, %2) at %3 m").arg(vertex.x).arg(vertex.y).arg(vertex.z)));
     }
+}
+
+void DrapedPolygonTest::_openPathIsItsLineOnTheSurface_data()
+{
+    QTest::addColumn<QList<QPointF>>("path");
+    QTest::addColumn<bool>("endsOnSurface");
+
+    // A corridor centerline: two vertices are enough for an open path
+    QTest::newRow("across the ridge") << QList<QPointF>{{5, 5}, {13, 5}} << true;
+    QTest::newRow("several vertices") << QList<QPointF>{{5, 2}, {15, 2}, {13, 8}} << true;
+    // A corridor boundary ring comes closed: an open path keeps a last vertex that repeats the first
+    QTest::newRow("ends where it starts") << QList<QPointF>{{5, 2}, {15, 2}, {15, 8}, {5, 8}, {5, 2}} << true;
+    QTest::newRow("ends beyond the surface") << QList<QPointF>{{5, 5}, {25, 5}} << false;
+}
+
+void DrapedPolygonTest::_openPathIsItsLineOnTheSurface()
+{
+    QFETCH(QList<QPointF>, path);
+    QFETCH(bool, endsOnSurface);
+
+    const DrapedPolygon::Shape shape(path, false /* closed */);
+    QVERIFY(shape.isValid());
+    const DrapedPolygon::Piece piece = shape.drape(ridgeSurface());
+    QVERIFY2(piece.area.isEmpty(), "An open path has no area");
+
+    // The surface gives the height of every vertex it covers, the last one of the path included (PR 15541 review):
+    // only a vertex beyond it takes the height it is given
+    constexpr double kHeightBeyondSurface = 42.0;
+    std::function<double(const QPointF&)> heightBeyondSurface;
+    if (!endsOnSurface) {
+        heightBeyondSurface = [](const QPointF&) { return kHeightBeyondSurface; };
+    }
+    const QList<DrapedPolygon::Vertex> outline = shape.outline({piece.crossings}, heightBeyondSurface);
+    QVERIFY(outline.count() > path.count());
+    QCOMPARE(outline.first().x, path.first().x());
+    QCOMPARE(outline.first().y, path.first().y());
+    QCOMPARE(outline.last().x, path.last().x());
+    QCOMPARE(outline.last().y, path.last().y());
+    bool onTheRidge = false;
+    for (const DrapedPolygon::Vertex& vertex : outline) {
+        const double expected = (vertex.x > 20.0) ? kHeightBeyondSurface : ridgeHeight(QPointF(vertex.x, vertex.y));
+        QVERIFY2(qAbs(vertex.z - expected) < 1e-9,
+                 qPrintable(QStringLiteral("(%1, %2) at %3 m").arg(vertex.x).arg(vertex.y).arg(vertex.z)));
+        onTheRidge |= qAbs(vertex.x - 10.0) < 1e-9;
+    }
+    QVERIFY2(onTheRidge, "The line cuts through the ridge instead of climbing it");
+    QCOMPARE(outline.last().z, endsOnSurface ? ridgeHeight(path.last()) : kHeightBeyondSurface);
 }
 
 void DrapedPolygonTest::_outlineBendsWhereTheSurfaceDoes()
@@ -140,6 +210,31 @@ void DrapedPolygonTest::_outlineBendsWhereTheSurfaceDoes()
         QCOMPARE(joined[i].x, outline[i].x);
         QCOMPARE(joined[i].y, outline[i].y);
         QCOMPARE(joined[i].z, outline[i].z);
+    }
+}
+
+void DrapedPolygonTest::_outlineGoesAroundEachHole()
+{
+    const QList<QPointF> ring = {{2, 2}, {18, 2}, {18, 8}, {2, 8}};
+    const QList<QPointF> hole = {{8, 4}, {12, 4}, {12, 6}, {8, 6}};
+    const DrapedPolygon::Shape shape(ring, true /* closed */, {hole});
+    const QList<DrapedPolygon::Vertex> outline = shape.outline({shape.drape(ridgeSurface()).crossings}, nullptr);
+
+    // Two closed lines: the ring, then the hole
+    const auto isBreak = [](const DrapedPolygon::Vertex& vertex) { return vertex.isBreak(); };
+    QCOMPARE(std::count_if(outline.cbegin(), outline.cend(), isBreak), 1);
+    const qsizetype breakIndex = std::find_if(outline.cbegin(), outline.cend(), isBreak) - outline.cbegin();
+    const QList<QList<DrapedPolygon::Vertex>> lines = {outline.mid(0, breakIndex), outline.mid(breakIndex + 1)};
+    const QList<QPointF> starts = {ring.first(), hole.first()};
+    for (qsizetype i = 0; i < lines.count(); i++) {
+        const QList<DrapedPolygon::Vertex>& line = lines[i];
+        QVERIFY(line.count() > 5);
+        QCOMPARE(QPointF(line.first().x, line.first().y), starts[i]);
+        QCOMPARE(QPointF(line.last().x, line.last().y), starts[i]);
+        for (const DrapedPolygon::Vertex& vertex : line) {
+            QVERIFY2(qAbs(vertex.z - ridgeHeight(QPointF(vertex.x, vertex.y))) < 1e-9,
+                     qPrintable(QStringLiteral("(%1, %2) at %3 m").arg(vertex.x).arg(vertex.y).arg(vertex.z)));
+        }
     }
 }
 
@@ -227,6 +322,43 @@ void DrapedPolygonTest::_geometryDrapesOverTheRenderedSurface()
     QCoreApplication::processEvents();
     QCOMPARE(geometry.vertexData().size(), 0);
     QCOMPARE(geometry.outline(), outline);
+
+    // A hole is left out of the area, and outlined after a break
+    geometry.setFilled(true);
+    QCoreApplication::processEvents();
+    const qsizetype filledSize = geometry.vertexData().size();
+    // Wrapped by hand: a braced list of one list would copy it instead of nesting it
+    const QVariantList hole = {QVariant::fromValue(center.atDistanceAndAzimuth(100, 315)),
+                               QVariant::fromValue(center.atDistanceAndAzimuth(100, 45)),
+                               QVariant::fromValue(center.atDistanceAndAzimuth(100, 135)),
+                               QVariant::fromValue(center.atDistanceAndAzimuth(100, 225))};
+    QVariantList holes;
+    holes.append(QVariant(hole));
+    geometry.setHoles(holes);
+    QCoreApplication::processEvents();
+    QVERIFY(!geometry.vertexData().isEmpty());
+    QVERIFY(geometry.vertexData().size() != filledSize);
+    const QVariantList withHole = geometry.outline();
+    QCOMPARE(std::count_if(withHole.cbegin(), withHole.cend(),
+                           [](const QVariant& point) { return !point.value<QGeoCoordinate>().isValid(); }),
+             1);
+    geometry.setHoles(QVariantList());
+
+    // An open path drapes from two coordinates on, and its line ends at the last one instead of closing. Due north,
+    // as Basic makes the centerline of a corridor: its bounds have no width (PR 15541 review).
+    geometry.setClosed(false);
+    const QGeoCoordinate south(center.latitude() - 0.003, center.longitude());
+    const QGeoCoordinate north(center.latitude() + 0.003, center.longitude());
+    geometry.setCoordinates({QVariant::fromValue(south), QVariant::fromValue(north)});
+    QCoreApplication::processEvents();
+    const QVariantList line = geometry.outline();
+    QVERIFY2(line.count() > 2, "A line due north is not laid over the surface between its ends");
+    QCOMPARE_LT(line.first().value<QGeoCoordinate>().distanceTo(south), 0.01);
+    QCOMPARE_LT(line.last().value<QGeoCoordinate>().distanceTo(north), 0.01);
+    for (const QVariant& variant : line) {
+        const QGeoCoordinate point = variant.value<QGeoCoordinate>();
+        QVERIFY(qAbs(point.altitude() - model.terrainHeightAt(point)) < 0.01);
+    }
 }
 
 void DrapedPolygonTest::_geometryRebuildsOnlyWhenItsSurfaceChanges()

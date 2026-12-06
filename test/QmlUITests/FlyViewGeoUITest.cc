@@ -211,7 +211,7 @@ void FlyViewGeoUITest::_testCameraViewRestoredAtStartup()
 
     constexpr double kSavedHeading = 120.0;
     flyViewSettings->geoMapCameraMode()->setRawValue(static_cast<int>(savedMode));
-    flyViewSettings->geoMapCameraHeading()->setRawValue(kSavedHeading);
+    setSavedSharedMapHeading(kSavedHeading);
     flyViewSettings->geoMapCameraTilt()->setRawValue(30.0);
 
     startUI();
@@ -235,8 +235,9 @@ void FlyViewGeoUITest::_testCameraViewRestoredAtStartup()
     stopUI();
 }
 
-// Camera changes reach the settings once they settle, on entering PiP and when the UI closes, but not
-// while in PiP, which forces its own 2D top-down view
+// Mode and tilt changes reach the settings once they settle, on entering PiP and when the UI closes, but not
+// while in PiP, which forces its own 2D top-down view. The heading is shared with the other views as it changes,
+// but not while in PiP either: the full view gets the shared heading back, as it does the shared zoom.
 void FlyViewGeoUITest::_testCameraViewSavedOutsidePip()
 {
     FlyViewSettings* const flyViewSettings = SettingsManager::instance()->flyViewSettings();
@@ -261,7 +262,6 @@ void FlyViewGeoUITest::_testCameraViewSavedOutsidePip()
     QVERIFY2(cam, "GeoMapCamera not found");
 
     Fact* const modeFact = flyViewSettings->geoMapCameraMode();
-    Fact* const headingFact = flyViewSettings->geoMapCameraHeading();
     Fact* const tiltFact = flyViewSettings->geoMapCameraTilt();
     constexpr int kMode3D = static_cast<int>(GeoMapCamera::Mode::Mode3D);
     constexpr double kFullViewHeading = 90.0;
@@ -276,11 +276,10 @@ void FlyViewGeoUITest::_testCameraViewSavedOutsidePip()
     QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
     QTRY_VERIFY_WITH_TIMEOUT(adapter->property("pipMode").toBool(), kSettleTimeoutMs);
     QCOMPARE(modeFact->rawValue().toInt(), kMode3D);
-    QCOMPARE(headingFact->rawValue().toDouble(), kFullViewHeading);
+    QCOMPARE(QGroundControlQmlGlobal::flightMapHeading(), kFullViewHeading);
     QCOMPARE(tiltFact->rawValue().toDouble(), GeoMapCamera::kDefault3DTilt);
 
     QSignalSpy modeSpy(modeFact, &Fact::rawValueChanged);
-    QSignalSpy headingSpy(headingFact, &Fact::rawValueChanged);
     QSignalSpy tiltSpy(tiltFact, &Fact::rawValueChanged);
     QCOMPARE(cam->mode(), GeoMapCamera::Mode::Mode2D);
     QTRY_COMPARE_WITH_TIMEOUT(cam->tilt(), 0.0, kSettleTimeoutMs);
@@ -291,21 +290,24 @@ void FlyViewGeoUITest::_testCameraViewSavedOutsidePip()
     const int saveDelayMs = adapter->property("cameraViewSaveDelayMs").toInt();
     QCOMPARE_GT(saveDelayMs, 0);
     QVERIFY_NO_SIGNAL_WAIT(modeSpy, saveDelayMs * 2);
-    QCOMPARE(headingSpy.count(), 0);
     QCOMPARE(tiltSpy.count(), 0);
+    QCOMPARE(QGroundControlQmlGlobal::flightMapHeading(), kFullViewHeading);
 
-    // Back in the full view, the heading PiP left behind is saved with the restored mode
+    // Back in the full view, the shared heading applies again instead of the one PiP was turned to, with the
+    // restored mode
     QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
     QTRY_VERIFY_WITH_TIMEOUT(!adapter->property("pipMode").toBool(), kSettleTimeoutMs);
-    QTRY_COMPARE_WITH_TIMEOUT(headingFact->rawValue().toDouble(), kPipHeading, kSettleTimeoutMs);
+    QTRY_COMPARE_WITH_TIMEOUT(cam->heading(), kFullViewHeading, kSettleTimeoutMs);
+    QCOMPARE(QGroundControlQmlGlobal::flightMapHeading(), kFullViewHeading);
     QCOMPARE(modeFact->rawValue().toInt(), kMode3D);
     QCOMPARE(tiltFact->rawValue().toDouble(), GeoMapCamera::kDefault3DTilt);
 
     // A change still waiting to be saved is not lost when the UI closes
-    constexpr double kClosingHeading = 300.0;
-    cam->setHeading(kClosingHeading);
+    QTRY_COMPARE_WITH_TIMEOUT(cam->tilt(), GeoMapCamera::kDefault3DTilt, kSettleTimeoutMs);
+    constexpr double kClosingTilt = 40.0;
+    cam->setTilt(kClosingTilt);
     stopUI();
-    QCOMPARE(headingFact->rawValue().toDouble(), kClosingHeading);
+    QCOMPARE(tiltFact->rawValue().toDouble(), kClosingTilt);
 }
 
 // Quitting with the map in PiP keeps the saved full view, although the video going away during the close swaps the
@@ -338,7 +340,6 @@ void FlyViewGeoUITest::_testCloseInPipKeepsSavedCameraView()
     QVERIFY2(pipView, "PiP view not visible");
 
     Fact* const modeFact = flyViewSettings->geoMapCameraMode();
-    Fact* const headingFact = flyViewSettings->geoMapCameraHeading();
     Fact* const tiltFact = flyViewSettings->geoMapCameraTilt();
     constexpr double kFullViewHeading = 90.0;
     // Not the 3D default, which leaving PiP animates to
@@ -362,7 +363,7 @@ void FlyViewGeoUITest::_testCloseInPipKeepsSavedCameraView()
     stopUI();
 
     QCOMPARE(modeFact->rawValue().toInt(), static_cast<int>(GeoMapCamera::Mode::Mode3D));
-    QCOMPARE(headingFact->rawValue().toDouble(), kFullViewHeading);
+    QCOMPARE(QGroundControlQmlGlobal::flightMapHeading(), kFullViewHeading);
     QCOMPARE(tiltFact->rawValue().toDouble(), kFullViewTilt);
 }
 
@@ -943,6 +944,51 @@ void FlyViewGeoUITest::_testMapViewSharedWithPlanView()
              "GeoMap 3D viewport not visible after returning to Fly view");
     QTRY_COMPARE_LT_WITH_TIMEOUT(cam->center().distanceTo(planCenter), 1.0, kSettleTimeoutMs);
     QCOMPARE_LT(qAbs(cam->zoomLevelForDistance(cam->distance()) - kPlanZoom), 0.01);
+
+    stopUI();
+}
+
+// The heading is shared with the Plan View map in both directions, as the position and zoom are; the 2D/3D mode and
+// the tilt are each view's own
+void FlyViewGeoUITest::_testHeadingSharedWithPlanViewModeAndTiltAreNot()
+{
+    setUseGeoMapPlanEngine(true);
+    startUI();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), kItemAppearTimeoutMs);
+    QVERIFY2(viewport, "GeoMap 3D viewport not visible");
+    QQuickItem* const flyMap = viewport->parentItem();
+    auto* const flyCamera = flyMap->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
+    QVERIFY2(flyCamera, "GeoMapCamera not found");
+
+    constexpr double kFlyHeading = 120.0;
+    constexpr double kFlyTilt = 30.0;
+    flyCamera->setMode(GeoMapCamera::Mode::Mode3D);
+    QVERIFY(QMetaObject::invokeMethod(flyMap, "completeCameraAnimations"));
+    flyCamera->setTilt(kFlyTilt);
+    flyCamera->setHeading(kFlyHeading);
+
+    QVERIFY2(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewPlan")), "Failed to navigate to Plan view");
+    QQuickItem* const planMap = findVisibleItem(_rootItem, QStringLiteral("planView_map"), kItemAppearTimeoutMs);
+    QVERIFY2(planMap, "planView_map not visible");
+    auto* const planCamera = planMap->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
+    QVERIFY2(planCamera, "The Plan map has no GeoMapCamera");
+    QTRY_COMPARE_WITH_TIMEOUT(planCamera->heading(), kFlyHeading, kSettleTimeoutMs);
+    QCOMPARE(planCamera->mode(), GeoMapCamera::Mode::Mode2D);
+    QCOMPARE(planCamera->tilt(), 0.0);
+
+    constexpr double kPlanHeading = 250.0;
+    planCamera->setHeading(kPlanHeading);
+
+    QVERIFY2(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewFly")), "Failed to navigate to Fly view");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), kItemAppearTimeoutMs),
+             "GeoMap 3D viewport not visible after returning to Fly view");
+    QTRY_COMPARE_WITH_TIMEOUT(flyCamera->heading(), kPlanHeading, kSettleTimeoutMs);
+    QCOMPARE(flyCamera->mode(), GeoMapCamera::Mode::Mode3D);
+    QCOMPARE(flyCamera->tilt(), kFlyTilt);
 
     stopUI();
 }

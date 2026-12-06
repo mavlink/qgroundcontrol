@@ -6,6 +6,7 @@
 #include <QtCore/QEventLoop>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
+#include <QtCore/QSettings>
 #include <QtCore/QVariant>
 #include <QtCore/QtMath>
 #include <QtQml/QQmlApplicationEngine>
@@ -29,6 +30,7 @@
 #include "QGCCorePlugin.h"
 #include "QGCFileDialogController.h"
 #include "QGCImageProvider.h"
+#include "QGroundControlQmlGlobal.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
 
@@ -82,14 +84,28 @@ void QmlUITestBase::_restoreUseGeoMapPlanEngine()
     }
 }
 
-void QmlUITestBase::_resetFlyViewGeoMapCameraView()
+void QmlUITestBase::setSavedSharedMapHeading(double heading)
 {
-    // The Fly View map saves these as its camera moves, and settings Facts outlive a test function
+    // The saved heading is loaded when the UI starts, and is also cached in memory
+    QSettings settings;
+    settings.beginGroup(QStringLiteral("FlightMapPosition"));
+    settings.setValue(QStringLiteral("FlightMapHeading"), heading);
+    QGroundControlQmlGlobal::setFlightMapHeadingForTest(heading);
+}
+
+void QmlUITestBase::_resetGeoMapCameraViews()
+{
+    // The GeoMap engine maps save these as their cameras move, and they outlive a test function
     FlyViewSettings* const flyViewSettings = SettingsManager::instance()->flyViewSettings();
-    for (Fact* const fact : {flyViewSettings->geoMapCameraMode(), flyViewSettings->geoMapCameraHeading(),
-                             flyViewSettings->geoMapCameraTilt()}) {
+    PlanViewSettings* const planViewSettings = SettingsManager::instance()->planViewSettings();
+    for (Fact* const fact : {flyViewSettings->geoMapCameraMode(), flyViewSettings->geoMapCameraTilt(),
+                             planViewSettings->geoMapCameraMode(), planViewSettings->geoMapCameraTilt()}) {
         fact->setRawValue(fact->rawDefaultValue());
     }
+    QSettings settings;
+    settings.beginGroup(QStringLiteral("FlightMapPosition"));
+    settings.remove(QStringLiteral("FlightMapHeading"));
+    QGroundControlQmlGlobal::setFlightMapHeadingForTest(0.0);
 }
 
 void QmlUITestBase::_setUseGeoMapPlanEngineFact(bool use)

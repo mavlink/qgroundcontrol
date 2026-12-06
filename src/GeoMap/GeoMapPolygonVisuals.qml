@@ -154,57 +154,34 @@ Item {
     Repeater {
         model: (root.interactive && !root._dragging && !root._circleMode) ? root._path : []
 
-        GeoMapItem {
-            id: splitHandle
+        GeoMapSplitHandle {
             objectName: "geoMapPolygonSplitHandle"
 
             required property var modelData
             required property int index
 
-            readonly property var _nextVertex: root._path[(index + 1) % root._path.length]
-
             scene: root.scene
             surfaceModel: root.surfaceModel
-            coordinate: modelData.atDistanceAndAzimuth(modelData.distanceTo(_nextVertex) / 2, modelData.azimuthTo(_nextVertex))
-            width: splitIndicator.width
-            height: splitIndicator.height
-            anchorPoint: Qt.point(width / 2, height / 2)
+            fromCoordinate: modelData
+            toCoordinate: root._path[(index + 1) % root._path.length]
 
-            SplitIndicator {
-                id: splitIndicator
-                onClicked: root.mapPolygon.splitPolygonSegment(splitHandle.index)
-            }
+            onClicked: root.mapPolygon.splitPolygonSegment(index)
         }
     }
 
     Repeater {
         model: root._vertexBeingDragged ? root._path : []
 
-        GeoMapItem {
-            id: edgeLength
+        GeoMapSegmentLengthLabel {
             objectName: "geoMapPolygonEdgeLength"
 
             required property var modelData
             required property int index
 
-            readonly property var _nextVertex: root._path[(index + 1) % root._path.length]
-            readonly property real distance: modelData.distanceTo(_nextVertex)
-
             scene: root.scene
             surfaceModel: root.surfaceModel
-            coordinate: modelData.atDistanceAndAzimuth(distance / 2, modelData.azimuthTo(_nextVertex))
-            width: edgeLengthLabel.implicitWidth
-            height: edgeLengthLabel.implicitHeight
-            anchorPoint: Qt.point(width / 2, height / 2)
-
-            QGCLabel {
-                id: edgeLengthLabel
-                color: "white"
-                style: Text.Outline
-                styleColor: "black"
-                text: QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnits(edgeLength.distance).toFixed(1) + " "
-                      + QGroundControl.unitsConversion.appSettingsHorizontalDistanceUnitsString
-            }
+            fromCoordinate: modelData
+            toCoordinate: root._path[(index + 1) % root._path.length]
         }
     }
 
@@ -304,69 +281,41 @@ Item {
         }
     }
 
-    Rectangle {
-        id: toolbar
+    GeoMapEditToolbar {
         objectName: "geoMapPolygonToolbar"
-        parent: root.mapView
+        mapView: root.mapView
         visible: root.interactive && !!root.mapView
-        z: QGroundControl.zOrderWidgets
-        x: _viewport.x + (_viewport.width - width) / 2
-        y: _viewport.y + _margins
-        width: Math.min(toolbarRow.implicitWidth + (_margins * 2), _viewport.width)
-        height: toolbarRow.implicitHeight + (_margins * 2)
-        radius: _margins
-        color: QGroundControl.globalPalette.toolbarBackground
 
-        readonly property real _margins: ScreenTools.defaultFontPixelWidth / 2
-        readonly property rect _viewport: root.mapView ? MapViewportTools.viewportRect(root.mapView) : Qt.rect(0, 0, 0, 0)
+        QGCButton {
+            objectName: "geoMapPolygonBasic"
+            text: qsTr("Basic")
+            visible: !root._traceMode
+            onClicked: root._resetPolygon()
+        }
 
-        // Scrolls sideways when the map is too narrow for the tools
-        QGCFlickable {
-            objectName: "geoMapPolygonToolbarFlickable"
-            x: toolbar._margins
-            y: toolbar._margins
-            width: toolbar.width - (toolbar._margins * 2)
-            height: toolbarRow.implicitHeight
-            flickableDirection: Flickable.HorizontalFlick
-            contentWidth: toolbarRow.implicitWidth
-            contentHeight: height
+        QGCButton {
+            objectName: "geoMapPolygonCircular"
+            text: qsTr("Circular")
+            visible: !root._traceMode
+            onClicked: root._resetCircle()
+        }
 
-            RowLayout {
-                id: toolbarRow
-                spacing: toolbar._margins
+        QGCButton {
+            objectName: "geoMapPolygonTrace"
+            text: root._traceMode ? qsTr("Done Tracing") : qsTr("Trace")
+            onClicked: root._toggleTrace()
+        }
 
-                QGCButton {
-                    objectName: "geoMapPolygonBasic"
-                    text: qsTr("Basic")
-                    visible: !root._traceMode
-                    onClicked: root._resetPolygon()
-                }
+        QGCButton {
+            objectName: "geoMapPolygonLoadFile"
+            text: qsTr("Load KML/SHP...")
+            visible: !root._traceMode
+            onClicked: kmlOrSHPLoadDialog.openForLoad()
+        }
 
-                QGCButton {
-                    objectName: "geoMapPolygonCircular"
-                    text: qsTr("Circular")
-                    visible: !root._traceMode
-                    onClicked: root._resetCircle()
-                }
-
-                QGCButton {
-                    objectName: "geoMapPolygonTrace"
-                    text: root._traceMode ? qsTr("Done Tracing") : qsTr("Trace")
-                    onClicked: root._toggleTrace()
-                }
-
-                QGCButton {
-                    objectName: "geoMapPolygonLoadFile"
-                    text: qsTr("Load KML/SHP...")
-                    visible: !root._traceMode
-                    onClicked: kmlOrSHPLoadDialog.openForLoad()
-                }
-
-                QGCLabel {
-                    text: root._traceMode ? qsTr("Click in the map to add vertices. Click 'Done Tracing' when finished.")
-                                          : qsTr("Polygon Tools")
-                }
-            }
+        QGCLabel {
+            text: root._traceMode ? qsTr("Click in the map to add vertices. Click 'Done Tracing' when finished.")
+                                  : qsTr("Polygon Tools")
         }
     }
 

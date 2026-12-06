@@ -26,6 +26,8 @@
 
 #include "AppSettings.h"
 #include "CameraCalc.h"
+#include "CorridorScanComplexItem.h"
+#include "DrapedPolygonGeometry.h"
 #include "Fact.h"
 #include "FactMetaData.h"
 #include "FlightPathGeometry.h"
@@ -88,6 +90,8 @@ const char* kCircleRotationIndicator = "geoMapCircleRotationIndicator";
 const char* kTransectVisuals = "geoMapTransectStyleVisuals";
 const char* kPolygonToolbar = "geoMapPolygonToolbar";
 const char* kPolygonVertexHandle = "geoMapPolygonVertexHandle";
+const char* kPolylineToolbar = "geoMapPolylineToolbar";
+const char* kPolylineVertexHandle = "geoMapPolylineVertexHandle";
 
 // The home pin stands on its tip, under the marker of a takeoff from home: a point in its head, clear of that marker
 constexpr qreal kHomeMarkerHeadFractionY = 0.25;
@@ -1643,7 +1647,7 @@ void PlanPanelUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
         "A landing pattern without a loiter still shows a loiter circle");
 }
 
-void PlanPanelUITest::_addGeoMapSurvey(TransectStyleComplexItem*& survey)
+void PlanPanelUITest::_addGeoMapComplexItem(const QString& itemName, VisualMissionItem*& item)
 {
     _startPlanPanel(true /* geoMapEngine */);
     if (QTest::currentTestFailed()) {
@@ -1659,13 +1663,23 @@ void PlanPanelUITest::_addGeoMapSurvey(TransectStyleComplexItem*& survey)
     QVERIFY(controller);
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
-    survey = qobject_cast<TransectStyleComplexItem*>(
-        controller->insertComplexMissionItem(QStringLiteral("Survey"), map->property("center").value<QGeoCoordinate>(),
-                                             controller->visualItems()->count(), true /* makeCurrentItem */));
-    QVERIFY2(survey, "The Survey was not inserted");
+    item = controller->insertComplexMissionItem(itemName, map->property("center").value<QGeoCoordinate>(),
+                                                controller->visualItems()->count(), true /* makeCurrentItem */);
+    QVERIFY2(item, qPrintable(QStringLiteral("The %1 was not inserted").arg(itemName)));
     QVERIFY2(waitForCondition([&] { return !findGeoMapItems(map, QLatin1String(kTransectVisuals)).isEmpty(); }, 3000,
-                              QStringLiteral("survey visuals")),
-             "The Survey has no visuals on the GeoMap");
+                              QStringLiteral("item visuals")),
+             qPrintable(QStringLiteral("The %1 has no visuals on the GeoMap").arg(itemName)));
+}
+
+void PlanPanelUITest::_addGeoMapSurvey(TransectStyleComplexItem*& survey)
+{
+    VisualMissionItem* item = nullptr;
+    _addGeoMapComplexItem(QStringLiteral("Survey"), item);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    survey = qobject_cast<TransectStyleComplexItem*>(item);
+    QVERIFY2(survey, "The Survey is not a transect style item");
 }
 
 void PlanPanelUITest::_testGeoMapSurveyAreaIsEditedOnlyWhileCurrent()
@@ -1887,7 +1901,7 @@ void PlanPanelUITest::_testGeoMapSurveyTransectsFollowTheTerrainTheVehicleDoes()
                             .arg(entryHeightAboveTerrain())));
 }
 
-void PlanPanelUITest::_testGeoMapSurveyTraceClicksOnlyAddAreaVertices()
+void PlanPanelUITest::_testGeoMapMissionPathIsNotDrawnAcrossAComplexItem()
 {
     TransectStyleComplexItem* survey = nullptr;
     _addGeoMapSurvey(survey);
@@ -1895,36 +1909,361 @@ void PlanPanelUITest::_testGeoMapSurveyTraceClicksOnlyAddAreaVertices()
         return;
     }
 
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    setSquareSurveyArea(survey, map->property("center").value<QGeoCoordinate>(), 400);
+    QVERIFY2(waitForCondition([&] { return survey->visualTransectPoints().count() >= 4; }, 3000,
+                              QStringLiteral("transects built")),
+             "The survey area did not get transects");
+
+    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"), 3000);
+    QVERIFY(missionPath);
+    auto* const geometry = qobject_cast<FlightPathGeometry*>(missionPath->property("_geometry").value<QObject*>());
+    QVERIFY(geometry);
+    const auto drawnPath = [&] {
+        QVariant path;
+        QMetaObject::invokeMethod(missionPath, "_expandedPath", Q_RETURN_ARG(QVariant, path));
+        if (path.metaType() == QMetaType::fromType<QJSValue>()) {
+            path = path.value<QJSValue>().toVariant();
+        }
+        return path.toMap().value(QStringLiteral("coordinates")).toList();
+    };
+    // The vehicle flies the transects from the entry to the exit, which the survey draws: the path ends at the one
+    // and starts again at the other. -1 while it does not.
+    const auto pointsDrawnAroundTheBreak = [&] {
+        const QVariantList path = drawnPath();
+        for (qsizetype i = 1; (i + 1) < path.count(); i++) {
+            if (!path[i].value<QGeoCoordinate>().isValid()) {
+                const bool atEntry = path[i - 1].value<QGeoCoordinate>().distanceTo(survey->entryCoordinate()) < 0.5;
+                const bool atExit = path[i + 1].value<QGeoCoordinate>().distanceTo(survey->exitCoordinate()) < 0.5;
+                return (atEntry && atExit) ? static_cast<int>(path.count() - 1) : -1;
+            }
+        }
+        return -1;
+    };
+    QVERIFY2(waitForCondition(
+                 [&] {
+                     const int points = pointsDrawnAroundTheBreak();
+                     return (points > 0) && (geometry->pointCount() == points);
+                 },
+                 3000, QStringLiteral("path broken at the survey")),
+             "The mission path is drawn from the entry of the survey to its exit");
+}
+
+void PlanPanelUITest::_testGeoMapTraceClicksOnlyAddVerticesOfTheTracedShape_data()
+{
+    QTest::addColumn<QString>("itemName");
+    QTest::addColumn<QString>("shapeProperty");
+    QTest::addColumn<QString>("traceButton");
+
+    QTest::newRow("survey area") << QStringLiteral("Survey") << QStringLiteral("surveyAreaPolygon")
+                                 << QStringLiteral("geoMapPolygonTrace");
+    QTest::newRow("corridor centerline") << QStringLiteral("Corridor Scan") << QStringLiteral("corridorPolyline")
+                                         << QStringLiteral("geoMapPolylineTrace");
+}
+
+void PlanPanelUITest::_testGeoMapTraceClicksOnlyAddVerticesOfTheTracedShape()
+{
+    QFETCH(QString, itemName);
+    QFETCH(QString, shapeProperty);
+    QFETCH(QString, traceButton);
+
+    VisualMissionItem* item = nullptr;
+    _addGeoMapComplexItem(itemName, item);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
     MissionController* const controller = _missionController();
-    QGCMapPolygon* const area = survey->surveyAreaPolygon();
+    QObject* const shape = item->property(qPrintable(shapeProperty)).value<QObject*>();
+    QVERIFY2(shape, "The item has no shape to trace");
+    const auto vertexCount = [shape] { return shape->property("count").toInt(); };
+    const auto tracing = [shape] { return shape->property("traceMode").toBool(); };
     QQuickItem* const planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
     QVERIFY(planView);
     QVERIFY2(planView->property("_addWaypointOnClick").toBool(), "The Waypoint tool must be armed");
     const int itemCount = controller->visualItems()->count();
 
-    QVERIFY2(clickButton(QStringLiteral("geoMapPolygonTrace")), "Failed to click Trace");
-    QVERIFY2(waitForCondition([&] { return area->traceMode(); }, 2000, QStringLiteral("tracing")),
-             "Trace did not start tracing the survey area");
+    QVERIFY2(clickButton(traceButton), "Failed to click Trace");
+    QVERIFY2(waitForCondition(tracing, 2000, QStringLiteral("tracing")), "Trace did not start tracing the shape");
     const QList<QPointF> fractions = {QPointF(0.45, 0.45), QPointF(0.55, 0.45), QPointF(0.5, 0.55)};
     for (int i = 0; i < fractions.count(); i++) {
         _clickMap(fractions[i].x(), fractions[i].y());
-        QVERIFY2(waitForCondition([&] { return area->count() == i + 1; }, 2000, QStringLiteral("traced")),
-                 "A map click did not add a vertex to the survey area");
+        QVERIFY2(waitForCondition([&] { return vertexCount() == i + 1; }, 2000, QStringLiteral("traced")),
+                 "A map click did not add a vertex to the shape");
     }
     QCOMPARE(controller->visualItems()->count(), itemCount);
-    QVERIFY2(survey->isCurrentItem(), "Tracing moved the selection off the survey");
+    QVERIFY2(item->isCurrentItem(), "Tracing moved the selection off the item");
 
-    QVERIFY2(clickButton(QStringLiteral("geoMapPolygonTrace")), "Failed to click Done Tracing");
-    QVERIFY2(waitForCondition([&] { return !area->traceMode(); }, 2000, QStringLiteral("tracing done")),
+    QVERIFY2(clickButton(traceButton), "Failed to click Done Tracing");
+    QVERIFY2(waitForCondition([&] { return !tracing(); }, 2000, QStringLiteral("tracing done")),
              "Done Tracing did not end tracing");
-    QCOMPARE(area->count(), fractions.count());
+    QCOMPARE(vertexCount(), fractions.count());
 
     // The Waypoint tool takes the map clicks again
     _clickMap(0.6, 0.65);
     QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == itemCount + 1; }, 2000,
                               QStringLiteral("waypoint added")),
              "A map click after tracing did not add a waypoint");
-    QCOMPARE(area->count(), fractions.count());
+    QCOMPARE(vertexCount(), fractions.count());
+}
+
+void PlanPanelUITest::_addGeoMapCorridorScan(CorridorScanComplexItem*& corridor)
+{
+    VisualMissionItem* item = nullptr;
+    _addGeoMapComplexItem(QStringLiteral("Corridor Scan"), item);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    corridor = qobject_cast<CorridorScanComplexItem*>(item);
+    QVERIFY2(corridor, "The Corridor Scan is not a corridor scan item");
+}
+
+void PlanPanelUITest::_testGeoMapCorridorCenterlineIsEditedOnlyWhileCurrent()
+{
+    CorridorScanComplexItem* corridor = nullptr;
+    _addGeoMapCorridorScan(corridor);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    MissionController* const controller = _missionController();
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    QGCMapPolyline* const centerline = corridor->corridorPolyline();
+    const auto vertexHandles = [&] { return visibleGeoMapItemCount(map, QLatin1String(kPolylineVertexHandle)); };
+
+    // A new corridor has no centerline: the polyline tools are what gives it one, and the area polygon that follows
+    // the centerline brings no polygon tools of its own
+    QCOMPARE(centerline->count(), 0);
+    QVERIFY2(findVisibleItem(_rootItem, QLatin1String(kPolylineToolbar), 2000),
+             "The current corridor has no polyline tools");
+    verifyVisibility(QLatin1String(kPolygonToolbar), false, QStringLiteral("polygon tools of a corridor"));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    const QGeoCoordinate center = map->property("center").value<QGeoCoordinate>();
+    centerline->appendVertices({center.atDistanceAndAzimuth(100, 180), center.atDistanceAndAzimuth(100, 0)});
+    QVERIFY2(waitForCondition([&] { return vertexHandles() == 2; }, 2000, QStringLiteral("vertex handles")),
+             "The centerline of the current corridor has no vertex handles");
+    QVERIFY2(waitForCondition([&] { return corridor->corridorBoundaries().count() > 0; }, 2000,
+                              QStringLiteral("boundaries")),
+             "The centerline got no corridor boundaries");
+
+    // The split handle halfway along the only segment inserts a vertex there
+    const auto splitHandles = [&] { return findGeoMapItems(map, QStringLiteral("geoMapPolylineSplitHandle")); };
+    QVERIFY2(waitForCondition([&] { return splitHandles().count() == 1; }, 2000, QStringLiteral("split handle")),
+             qPrintable(QStringLiteral("%1 split handles for 1 segment").arg(splitHandles().count())));
+    QQuickItem* const handle = splitHandles().first();
+    const QGeoCoordinate midpoint = handle->property("coordinate").value<QGeoCoordinate>();
+    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier,
+                      handle->mapToScene(handle->property("anchorPoint").toPointF()).toPoint());
+    QVERIFY2(waitForCondition([&] { return centerline->count() == 3; }, 2000, QStringLiteral("vertex inserted")),
+             "Clicking the split handle did not insert a vertex");
+    QVERIFY2(centerline->vertexCoordinate(1).distanceTo(midpoint) < 1.0,
+             "The vertex was not inserted at the split handle");
+
+    // Another item is edited
+    controller->setCurrentPlanViewSeqNum(corridor->sequenceNumber() - 1, true /* force */);
+    QVERIFY(!corridor->isCurrentItem());
+    QVERIFY2(waitForCondition([&] { return vertexHandles() == 0; }, 2000, QStringLiteral("vertex handles hidden")),
+             "The centerline of a corridor that is not current can be edited");
+    verifyVisibility(QLatin1String(kPolylineToolbar), false,
+                     QStringLiteral("polyline tools of a corridor not current"));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    controller->setCurrentPlanViewSeqNum(corridor->sequenceNumber(), true /* force */);
+    QVERIFY2(waitForCondition([&] { return vertexHandles() == 3; }, 2000, QStringLiteral("vertex handles again")),
+             "The centerline of the corridor selected again has no vertex handles");
+}
+
+void PlanPanelUITest::_testGeoMapCorridorAreaIsDrawnAroundItsHoles_data()
+{
+    QTest::addColumn<bool>("loop");
+    QTest::addColumn<double>("width");
+    QTest::addColumn<bool>("areaFromBoundaries");
+    QTest::addColumn<int>("holeCount");
+
+    QTest::newRow("open centerline") << false << 20.0 << true << 0;
+    // PR 15541 review: the area polygon joins the hole to the outer boundary with a bridge, which cannot be filled
+    QTest::newRow("centerline that closes on itself") << true << 20.0 << true << 1;
+    // PR 15541 review: the only boundary of a single pass is its centerline, which encloses no corridor
+    QTest::newRow("single pass that closes on itself") << true << 0.0 << false << 0;
+}
+
+void PlanPanelUITest::_testGeoMapCorridorAreaIsDrawnAroundItsHoles()
+{
+    QFETCH(bool, loop);
+    QFETCH(double, width);
+    QFETCH(bool, areaFromBoundaries);
+    QFETCH(int, holeCount);
+
+    CorridorScanComplexItem* corridor = nullptr;
+    _addGeoMapCorridorScan(corridor);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    const QGeoCoordinate center = map->property("center").value<QGeoCoordinate>();
+    corridor->corridorWidth()->setRawValue(width);
+    QList<QGeoCoordinate> centerline = {center.atDistanceAndAzimuth(150, 225), center.atDistanceAndAzimuth(150, 315),
+                                        center.atDistanceAndAzimuth(150, 45), center.atDistanceAndAzimuth(150, 135)};
+    if (loop) {
+        centerline.append(centerline.first());
+    }
+    corridor->corridorPolyline()->appendVertices(centerline);
+    QVERIFY2(waitForCondition([&] { return corridor->corridorBoundaries().count() == holeCount + 1; }, 3000,
+                              QStringLiteral("corridor boundaries")),
+             qPrintable(QStringLiteral("The corridor has %1 boundaries").arg(corridor->corridorBoundaries().count())));
+
+    if (!areaFromBoundaries) {
+        const auto areas = findGeoMapItems(map, QStringLiteral("geoMapTransectAreaRings"));
+        QCOMPARE(areas.count(), 1);
+        QVERIFY2(!areas.first()->isVisible() && areas.first()->property("coordinates").toList().isEmpty(),
+                 "The centerline of a single pass is drawn as an area");
+        return;
+    }
+
+    // The area is the outer boundary with the holes left out of it
+    QQuickItem* area = nullptr;
+    QVERIFY2(waitForCondition(
+                 [&] {
+                     const auto areas = findGeoMapItems(map, QStringLiteral("geoMapTransectAreaRings"));
+                     area = areas.isEmpty() ? nullptr : areas.first();
+                     return area && area->isVisible() &&
+                            (area->property("coordinates").toList().count() ==
+                             corridor->corridorBoundaries().first().toList().count());
+                 },
+                 3000, QStringLiteral("corridor area")),
+             "The corridor area is not drawn from its outer boundary");
+    QCOMPARE(area->property("holes").toList().count(), holeCount);
+
+    // The holes reach the geometry that lays the area on the terrain as rings of their own. It lives in the 3D scene:
+    // the closed one with the outer boundary's vertices is the area's.
+    const qsizetype outerCount = corridor->corridorBoundaries().first().toList().count();
+    const auto areaGeometry = [&]() -> DrapedPolygonGeometry* {
+        const auto geometries = _window->findChildren<DrapedPolygonGeometry*>();
+        for (DrapedPolygonGeometry* const geometry : geometries) {
+            if (geometry->closed() && (geometry->coordinates().count() == outerCount)) {
+                return geometry;
+            }
+        }
+        return nullptr;
+    };
+    QVERIFY2(waitForCondition([&] { return areaGeometry() && (areaGeometry()->holes().count() == holeCount); }, 3000,
+                              QStringLiteral("holes of the draped area")),
+             "The holes of the corridor area did not reach its draped geometry");
+    const QVariantList holes = areaGeometry()->holes();
+    for (const QVariant& hole : holes) {
+        QCOMPARE_GT(hole.toList().count(), 3);
+    }
+}
+
+void PlanPanelUITest::_testGeoMapCorridorPolylineToolsReshapeTheCenterline_data()
+{
+    QTest::addColumn<QString>("tool");
+
+    QTest::newRow("basic") << QStringLiteral("basic");
+    QTest::newRow("vertex drag") << QStringLiteral("vertexDrag");
+}
+
+void PlanPanelUITest::_testGeoMapCorridorPolylineToolsReshapeTheCenterline()
+{
+    QFETCH(QString, tool);
+
+    CorridorScanComplexItem* corridor = nullptr;
+    _addGeoMapCorridorScan(corridor);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    QGCMapPolyline* const centerline = corridor->corridorPolyline();
+    QVERIFY2(findVisibleItem(_rootItem, QLatin1String(kPolylineToolbar), 2000), "No polyline tools toolbar");
+
+    if (tool == QStringLiteral("basic")) {
+        // Basic is what gives a new corridor its centerline: a line in the part of the map that is in view
+        QCOMPARE(centerline->count(), 0);
+        QVERIFY2(clickButton(QStringLiteral("geoMapPolylineBasic")), "Failed to click Basic");
+        QVERIFY2(waitForCondition([&] { return centerline->count() == 2; }, 2000, QStringLiteral("new centerline")),
+                 "Basic did not start over with a line of two vertices");
+        QCOMPARE_GT(centerline->vertexCoordinate(0).distanceTo(centerline->vertexCoordinate(1)), 10.0);
+        const QRectF viewport = map->property("centerViewport").toRectF();
+        for (int i = 0; i < centerline->count(); i++) {
+            QVariant point;
+            QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, point),
+                                      Q_ARG(QVariant, QVariant::fromValue(centerline->vertexCoordinate(i))),
+                                      Q_ARG(QVariant, false));
+            QVERIFY2(viewport.contains(point.toPointF()),
+                     qPrintable(QStringLiteral("Vertex %1 of the new centerline is out of view").arg(i)));
+        }
+        QVERIFY2(waitForCondition([&] { return !corridor->visualTransectPoints().isEmpty(); }, 3000,
+                                  QStringLiteral("transects built")),
+                 "The new centerline got no transects");
+        return;
+    }
+
+    const QGeoCoordinate center = map->property("center").value<QGeoCoordinate>();
+    centerline->appendVertices({center.atDistanceAndAzimuth(100, 180), center.atDistanceAndAzimuth(100, 0)});
+    const auto visuals = findGeoMapItems(map, QLatin1String(kTransectVisuals));
+    QCOMPARE(visuals.count(), 1);
+    auto* const transects = visuals.first()->findChild<GeoMapProjectedPath*>(QStringLiteral("geoMapTransects"));
+    QVERIFY2(transects, "The corridor visuals draw no transects");
+    QVERIFY2(waitForCondition([&] { return !transects->coordinates().isEmpty(); }, 3000, QStringLiteral("transects")),
+             "The transects of the current corridor are not drawn");
+    // Looked up each time: nothing here keeps a handle alive across a change to the centerline
+    const auto firstVertexHandle = [&]() -> QQuickItem* {
+        for (QQuickItem* const item : findGeoMapItems(map, QLatin1String(kPolylineVertexHandle))) {
+            if (item->isVisible() && item->property("index").toInt() == 0) {
+                return item;
+            }
+        }
+        return nullptr;
+    };
+    QVERIFY2(waitForCondition([&] { return firstVertexHandle() != nullptr; }, 2000, QStringLiteral("vertex handle")),
+             "The first vertex of the centerline has no handle");
+    const auto segmentLengths = [&] {
+        return visibleGeoMapItemCount(map, QStringLiteral("geoMapPolylineSegmentLength"));
+    };
+    const QGeoCoordinate original = centerline->vertexCoordinate(0);
+
+    const QPoint start = itemWindowCenter(firstVertexHandle());
+    const QPoint delta(80, 0);
+    QTest::mousePress(_window, Qt::LeftButton, Qt::NoModifier, start);
+    constexpr int steps = 10;
+    for (int i = 1; i <= steps; i++) {
+        QTest::mouseMove(_window, start + ((delta * i) / steps));
+    }
+    // The corridor is only rebuilt when the drag ends: until then the length of the segments shows instead of the
+    // transects of the centerline as it was
+    QVERIFY2(waitForCondition([&] { return centerline->vertexDrag() && segmentLengths() == 1; }, 2000,
+                              QStringLiteral("segment length while dragging")),
+             qPrintable(QStringLiteral("%1 segment lengths show while dragging").arg(segmentLengths())));
+    QVERIFY2(
+        waitForCondition([&] { return transects->coordinates().isEmpty(); }, 2000, QStringLiteral("transects hidden")),
+        "The transects of the centerline as it was show during the drag");
+    QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, start + delta);
+
+    QVERIFY2(waitForCondition([&] { return !centerline->vertexDrag() && segmentLengths() == 0; }, 2000,
+                              QStringLiteral("drag ended")),
+             "The centerline was left in its drag state");
+    QCOMPARE_GT(centerline->vertexCoordinate(0).distanceTo(original), 5.0);
+    QVERIFY2(waitForCondition(
+                 [&] {
+                     const QQuickItem* const handle = firstVertexHandle();
+                     return handle && ((itemWindowCenter(handle) - (start + delta)).manhattanLength() <= 4);
+                 },
+                 2000, QStringLiteral("handle dragged")),
+             "The dragged vertex did not end up under the cursor");
+    QVERIFY2(waitForCondition([&] { return !transects->coordinates().isEmpty(); }, 3000,
+                              QStringLiteral("transects rebuilt")),
+             "The transects were not drawn again after the drag");
 }
 
 void PlanPanelUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg_data()
@@ -3963,6 +4302,71 @@ void PlanPanelUITest::_testGeoMapModeButtonTogglesCameraMode()
     QVERIFY2(
         waitForCondition([&] { return camera->mode() == GeoMapCamera::Mode::Mode2D; }, 2000, QStringLiteral("2D mode")),
         "The 2D/3D button did not switch the Plan map back to 2D");
+}
+
+void PlanPanelUITest::_testGeoMapCameraModeAndTiltRestoredAtStartup_data()
+{
+    QTest::addColumn<GeoMapCamera::Mode>("savedMode");
+    QTest::addColumn<double>("expectedTilt");
+
+    // A tilt other than the mode's default, which the mode transition animation would replace
+    QTest::addRow("3D keeps the saved tilt") << GeoMapCamera::Mode::Mode3D << 30.0;
+    QTest::addRow("2D stays top-down") << GeoMapCamera::Mode::Mode2D << 0.0;
+}
+
+void PlanPanelUITest::_testGeoMapCameraModeAndTiltRestoredAtStartup()
+{
+    QFETCH(GeoMapCamera::Mode, savedMode);
+    QFETCH(double, expectedTilt);
+
+    planViewSettings()->geoMapCameraMode()->setRawValue(static_cast<int>(savedMode));
+    planViewSettings()->geoMapCameraTilt()->setRawValue(30.0);
+
+    _startPlanPanel(true /* geoMapEngine */);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
+    QVERIFY2(camera, "GeoMapCamera not found");
+
+    // A mode transition left running would land on the mode's default tilt here
+    QVERIFY(QMetaObject::invokeMethod(map, "completeCameraAnimations"));
+    QCOMPARE(camera->mode(), savedMode);
+    QCOMPARE(camera->tilt(), expectedTilt);
+}
+
+void PlanPanelUITest::_testGeoMapCameraModeAndTiltSavedOnceSettled()
+{
+    _startPlanPanel(true /* geoMapEngine */);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
+    QVERIFY2(camera, "GeoMapCamera not found");
+    Fact* const modeFact = planViewSettings()->geoMapCameraMode();
+    Fact* const tiltFact = planViewSettings()->geoMapCameraTilt();
+    constexpr int kMode3D = static_cast<int>(GeoMapCamera::Mode::Mode3D);
+    QCOMPARE(modeFact->rawValue().toInt(), static_cast<int>(GeoMapCamera::Mode::Mode2D));
+
+    QVERIFY2(clickButton(QStringLiteral("geoMapModeButton")), "Failed to click the 2D/3D button");
+    const int saveDelayMs = map->property("cameraViewSaveDelayMs").toInt();
+    QCOMPARE_GT(saveDelayMs, 0);
+    QVERIFY2(waitForCondition([&] { return modeFact->rawValue().toInt() == kMode3D; }, saveDelayMs + 3000,
+                              QStringLiteral("mode saved")),
+             "The 3D mode the Plan map was switched to was not saved");
+    QCOMPARE(tiltFact->rawValue().toDouble(), GeoMapCamera::kDefault3DTilt);
+
+    // A change still waiting to be saved is not lost when the UI closes
+    constexpr double kClosingTilt = 40.0;
+    camera->setTilt(kClosingTilt);
+    stopUI();
+    QCOMPARE(tiltFact->rawValue().toDouble(), kClosingTilt);
 }
 
 void PlanPanelUITest::_testVehicleClassComboChangesToolStrip_data()

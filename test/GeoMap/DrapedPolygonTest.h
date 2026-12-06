@@ -9,7 +9,10 @@ class DrapedPolygonTest : public UnitTest
 private slots:
     void _areaIsThePolygonOnTheSurface_data();
     void _areaIsThePolygonOnTheSurface();
+    void _openPathIsItsLineOnTheSurface_data();
+    void _openPathIsItsLineOnTheSurface();
     void _outlineBendsWhereTheSurfaceDoes();
+    void _outlineGoesAroundEachHole();
     void _outlineSpansGroundWithoutSurface();
     void _geometryDrapesOverTheRenderedSurface();
     void _geometryRebuildsOnlyWhenItsSurfaceChanges();

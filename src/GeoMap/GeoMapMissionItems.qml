@@ -18,8 +18,8 @@ import QGroundControl.GeoMap
 /// — every item type states its own visual, simple items included, rather
 /// than special-casing GeoMapWaypointItem outside the dispatch). Items with
 /// no GeoMap-native visual render nothing: the home item (already shown via
-/// its own GeoMapPin) and the Corridor/Structure complex items, which
-/// never appear in the fly-view controller (vehicle downloads reconstruct
+/// its own GeoMapPin) and the Structure Scan complex item, which never
+/// appears in the fly-view controller (vehicle downloads reconstruct
 /// only simple items and landing patterns).
 /// Overlapping waypoint markers are grouped (MissionItemIndicatorGroup parity): a
 /// click reports the whole group in either mode, and settled top-down 2D also

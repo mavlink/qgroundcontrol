@@ -8,8 +8,9 @@ import QGroundControl.GeoMap
 
 /// GeoMap that speaks the interface of the QtLocation FlightMap, so the views and controls written against
 /// FlightMap (center, zoomLevel, toCoordinate/fromCoordinate, setVisibleRegion, isSatelliteMap, ...) work unchanged.
-/// It also keeps the map view shared with the other views (QGroundControl.flightMapPosition/flightMapZoom) and can
-/// show the camera controls and map scale itself. Views add their own content on top.
+/// It also keeps the map view shared with the other views (QGroundControl.flightMapPosition/flightMapZoom/
+/// flightMapHeading) and can show the camera controls and map scale itself. The 2D/3D mode and the tilt are each
+/// view's own. Views add their own content on top.
 GeoMap {
     id: root
 
@@ -20,6 +21,10 @@ GeoMap {
     /// false: the zoom is neither restored from nor saved to the shared view, and survives resizes untouched.
     /// For a map that has its own zoom, such as a small picture-in-picture one.
     property bool sharedZoom: true
+
+    /// false: the heading is neither restored from nor saved to the shared view, as sharedZoom for the zoom. The
+    /// shared heading applies again when this is set back.
+    property bool sharedHeading: true
 
     /// Camera controls (2D/3D toggle and compass), optionally followed by the map scale, at the top left
     property bool showControls: false
@@ -85,6 +90,9 @@ GeoMap {
         if (sharedZoom) {
             zoomLevel = QGroundControl.flightMapZoom
         }
+        if (sharedHeading) {
+            root.camera.heading = QGroundControl.flightMapHeading
+        }
     }
 
     onCenterChanged: {
@@ -113,6 +121,13 @@ GeoMap {
         }
     }
 
+    // Back from a map with its own heading: the shared heading applies again
+    onSharedHeadingChanged: {
+        if (sharedHeading) {
+            root.camera.heading = QGroundControl.flightMapHeading
+        }
+    }
+
     Connections {
         target: root.camera
 
@@ -128,6 +143,12 @@ GeoMap {
             root._echoCameraZoom()
             if (root.visible && root.sharedZoom && root._viewportValid()) {
                 QGroundControl.flightMapZoom = root.zoomLevel
+            }
+        }
+
+        function onHeadingChanged() {
+            if (root.visible && root.sharedHeading) {
+                QGroundControl.flightMapHeading = root.camera.heading
             }
         }
 

@@ -26,6 +26,9 @@ Item {
     property var scene
     property var surfaceModel
     property var coordinates: []        ///< QGeoCoordinate vertices, unclosed ring
+    /// Rings of QGeoCoordinates inside the polygon that its area leaves out. Only on the terrain: a polygon at its own
+    /// altitude, and the flat shape shown until the draped area is built, are filled across them.
+    property var holes: []
     property color strokeColor: QGroundControl.globalPalette.mapMissionTrajectory
     property real strokeWidth: 3
     property color fillColor: "transparent"
@@ -41,6 +44,7 @@ Item {
         scene: root.scene
         surfaceModel: root.surfaceModel
         coordinates: (root._hasRing && root.altitudeMode === GeoMapItem.ClampToGround) ? root.coordinates : []
+        holes: root.holes
         fillColor: root.fillColor
         strokeColor: root.strokeColor
         strokeWidth: root.strokeWidth
@@ -62,7 +66,8 @@ Item {
 
         ShapePath {
             strokeColor: root.strokeColor
-            strokeWidth: root.strokeWidth
+            // 0 draws a hairline in a Shape: negative is what disables the stroke
+            strokeWidth: root.strokeWidth > 0 ? root.strokeWidth : -1
             fillColor: root.fillColor
             PathPolyline { path: pathProjector.screenPoints }
         }

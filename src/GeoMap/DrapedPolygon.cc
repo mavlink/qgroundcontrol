@@ -78,14 +78,18 @@ double heightOn(const PatchMesh::Triangle& triangle, const QPointF& point)
            ((triangle.heights[2] - triangle.heights[0]) * weight2);
 }
 
-/// A simple polygon as counterclockwise triangles
-QList<Corners> triangulate(const QList<QPointF>& ring)
+/// A simple polygon as counterclockwise triangles. ring has its outer ring first, then its holes: ringStarts is where
+/// each of them starts.
+QList<Corners> triangulate(const QList<QPointF>& ring, const QList<qsizetype>& ringStarts)
 {
-    std::vector<std::vector<std::array<double, 2>>> polygon(1);
-    polygon[0].reserve(static_cast<size_t>(ring.count()));
-    for (const QPointF& point : ring) {
-        polygon[0].push_back({point.x(), point.y()});
+    std::vector<std::vector<std::array<double, 2>>> polygon(static_cast<size_t>(ringStarts.count()));
+    for (qsizetype i = 0; i < ringStarts.count(); i++) {
+        const qsizetype end = ((i + 1) < ringStarts.count()) ? ringStarts[i + 1] : ring.count();
+        for (qsizetype vertex = ringStarts[i]; vertex < end; vertex++) {
+            polygon[static_cast<size_t>(i)].push_back({ring[vertex].x(), ring[vertex].y()});
+        }
     }
+    // The indices count through the rings in order, as ring does
     const std::vector<uint32_t> indices = mapbox::earcut<uint32_t>(polygon);
 
     QList<Corners> triangles;
@@ -169,9 +173,10 @@ std::optional<std::pair<double, double>> xExtentInBand(const Corners& triangle, 
     return std::pair{low, high};
 }
 
-/// The ring without a point that repeats the one before it, around the end too: the edges on either side of such a
-/// point meet there without being neighbors, which would pass for the ring crossing itself
-QList<QPointF> withoutRepeatedPoints(const QList<QPointF>& ring)
+/// The ring without a point that repeats the one before it and, when closed, around the end too: the edges on either
+/// side of such a point meet there without being neighbors, which would pass for the ring crossing itself. An open
+/// path may end where it starts, so its last point stays.
+QList<QPointF> withoutRepeatedPoints(const QList<QPointF>& ring, bool closed)
 {
     QList<QPointF> points;
     points.reserve(ring.count());
@@ -180,7 +185,7 @@ QList<QPointF> withoutRepeatedPoints(const QList<QPointF>& ring)
             points.append(point);
         }
     }
-    while ((points.count() > 1) && (points.last() == points.first())) {
+    while (closed && (points.count() > 1) && (points.last() == points.first())) {
         points.removeLast();
     }
     return points;
@@ -188,11 +193,30 @@ QList<QPointF> withoutRepeatedPoints(const QList<QPointF>& ring)
 
 }  // namespace
 
-Shape::Shape(const QList<QPointF>& ring)
-    : _ring(withoutRepeatedPoints(ring))
+Shape::Shape(const QList<QPointF>& ring, bool closed, const QList<QList<QPointF>>& holes)
+    : _ring(withoutRepeatedPoints(ring, closed))
+    , _closed(closed)
 {
     if (!isValid()) {
         return;
+    }
+    _ringStarts.append(0);
+    if (_closed) {
+        for (const QList<QPointF>& hole : holes) {
+            const QList<QPointF> points = withoutRepeatedPoints(hole, true /* closed */);
+            if (points.count() >= 3) {
+                _ringStarts.append(_ring.count());
+                _ring.append(points);
+            }
+        }
+    }
+    _edgeEnds.resize(_ring.count());
+    for (qsizetype i = 0; i < _ringStarts.count(); i++) {
+        const qsizetype first = _ringStarts[i];
+        const qsizetype end = ((i + 1) < _ringStarts.count()) ? _ringStarts[i + 1] : _ring.count();
+        for (qsizetype vertex = first; vertex < end; vertex++) {
+            _edgeEnds[vertex] = ((vertex + 1) < end) ? (vertex + 1) : first;
+        }
     }
     _bounds = QRectF(_ring.first(), _ring.first());
     for (const QPointF& point : std::as_const(_ring)) {
@@ -201,17 +225,17 @@ Shape::Shape(const QList<QPointF>& ring)
     _gridSize = std::clamp(static_cast<int>(std::ceil(std::sqrt(static_cast<double>(_ring.count())))), 1, kMaxGridSize);
 
     _bandEdges.resize(_gridSize);
-    for (qsizetype edge = 0; edge < _ring.count(); edge++) {
+    for (qsizetype edge = 0; edge < _edgeCount(); edge++) {
         const double fromY = _ring[edge].y();
-        const double toY = _ring[(edge + 1) % _ring.count()].y();
+        const double toY = _edgeEnd(edge).y();
         for (int band = _band(std::min(fromY, toY)); band <= _band(std::max(fromY, toY)); band++) {
             _bandEdges[band].append(edge);
         }
     }
 
-    // A ring that crosses itself has no area that is in or out of it everywhere
-    if (!_crossesItself()) {
-        _parts = triangulate(_ring);
+    // A ring that crosses itself has no area that is in or out of it everywhere; an open path has none to begin with
+    if (_closed && !_crossesItself()) {
+        _parts = triangulate(_ring, _ringStarts);
     }
     _partBounds.reserve(_parts.count());
     _cellParts.resize(qsizetype(_gridSize) * _gridSize);
@@ -239,23 +263,23 @@ bool Shape::_crossesItself() const
     const qsizetype count = _ring.count();
     std::vector<int> firstBand(static_cast<size_t>(count));
     for (qsizetype edge = 0; edge < count; edge++) {
-        firstBand[static_cast<size_t>(edge)] = _band(std::min(_ring[edge].y(), _ring[(edge + 1) % count].y()));
+        firstBand[static_cast<size_t>(edge)] = _band(std::min(_ring[edge].y(), _edgeEnd(edge).y()));
     }
     for (int band = 0; band < _gridSize; band++) {
         const QList<qsizetype>& edges = _bandEdges[band];
         for (qsizetype i = 0; i < edges.count(); i++) {
             const qsizetype edge = edges[i];
             const QPointF& from = _ring[edge];
-            const QPointF& to = _ring[(edge + 1) % count];
+            const QPointF& to = _edgeEnd(edge);
             for (qsizetype j = i + 1; j < edges.count(); j++) {
                 const qsizetype other = edges[j];
                 // Edges that share a vertex meet without crossing; two that share several bands are tested in the first
-                if ((other == (edge + 1)) || ((edge == 0) && (other == (count - 1))) ||
+                if ((_edgeEnds[edge] == other) || (_edgeEnds[other] == edge) ||
                     (band != std::max(firstBand[static_cast<size_t>(edge)], firstBand[static_cast<size_t>(other)]))) {
                     continue;
                 }
                 const QPointF& otherFrom = _ring[other];
-                const QPointF& otherTo = _ring[(other + 1) % count];
+                const QPointF& otherTo = _edgeEnd(other);
                 if (((cross(from, to, otherFrom) > 0.0) != (cross(from, to, otherTo) > 0.0)) &&
                     ((cross(otherFrom, otherTo, from) > 0.0) != (cross(otherFrom, otherTo, to) > 0.0))) {
                     return true;
@@ -291,7 +315,7 @@ bool Shape::_contains(const QPointF& point) const
     // Only the edges at the height of the point can be on its ray
     for (const qsizetype edge : _bandEdges[_band(point.y())]) {
         const QPointF& from = _ring[edge];
-        const QPointF& to = _ring[(edge + 1) % _ring.count()];
+        const QPointF& to = _edgeEnd(edge);
         if (((from.y() > point.y()) != (to.y() > point.y())) &&
             (point.x() < (from.x() + ((to.x() - from.x()) * (point.y() - from.y()) / (to.y() - from.y()))))) {
             inside = !inside;
@@ -314,8 +338,8 @@ Piece Shape::drape(const QList<PatchMesh::Triangle>& surface, bool withArea) con
         surfaceBounds = united(surfaceBounds, boundsOf(triangle.corners));
     }
     QVarLengthArray<qsizetype, 16> edges;
-    for (qsizetype i = 0; i < _ring.count(); i++) {
-        if (segmentTouches(_ring[i], _ring[(i + 1) % _ring.count()], surfaceBounds)) {
+    for (qsizetype i = 0; i < _edgeCount(); i++) {
+        if (segmentTouches(_ring[i], _edgeEnd(i), surfaceBounds)) {
             edges.append(i);
         }
     }
@@ -347,7 +371,7 @@ Piece Shape::drape(const QList<PatchMesh::Triangle>& surface, bool withArea) con
         bool crossed = false;
         for (const qsizetype edge : edges) {
             const QPointF& from = _ring[edge];
-            const QPointF& to = _ring[(edge + 1) % _ring.count()];
+            const QPointF& to = _edgeEnd(edge);
             if (!segmentTouches(from, to, bounds)) {
                 continue;
             }
@@ -425,9 +449,19 @@ QList<Vertex> Shape::outline(const QList<QList<Crossing>>& crossings,
     });
 
     qsizetype next = 0;
-    for (qsizetype edge = 0; edge < _ring.count(); edge++) {
+    qsizetype lineStart = 0;  // of the ring being laid, in vertices
+    qsizetype ring = 0;
+    std::optional<double> pathEndHeight;  // of an open path's last vertex, where the surface covers it
+    for (qsizetype edge = 0; edge < _edgeCount(); edge++) {
+        if (((ring + 1) < _ringStarts.count()) && (edge == _ringStarts[ring + 1])) {
+            // A hole is a closed line of its own
+            ring++;
+            vertices.append(vertices[lineStart]);
+            vertices.append(Vertex{std::nan(""), std::nan(""), 0.0});
+            lineStart = vertices.count();
+        }
         const QPointF& from = _ring[edge];
-        const QPointF& to = _ring[(edge + 1) % _ring.count()];
+        const QPointF& to = _edgeEnd(edge);
         const bool startsOnSurface =
             (next < all.count()) && (all[next].edge == edge) && (all[next].fraction <= kSameFraction);
         double previousFraction = -1.0;
@@ -437,9 +471,12 @@ QList<Vertex> Shape::outline(const QList<QList<Crossing>>& crossings,
         }
         for (; (next < all.count()) && (all[next].edge == edge); next++) {
             const Crossing& crossing = all[next];
-            // The end of the edge is the start of the next one
-            if (((crossing.fraction - previousFraction) <= kSameFraction) ||
-                (crossing.fraction >= (1.0 - kSameFraction))) {
+            const bool atEdgeEnd = crossing.fraction >= (1.0 - kSameFraction);
+            // The end of the edge is the start of the next one, which an open path's last edge does not have
+            if (atEdgeEnd && !_closed && (edge == (_edgeCount() - 1))) {
+                pathEndHeight = crossing.height;
+            }
+            if (((crossing.fraction - previousFraction) <= kSameFraction) || atEdgeEnd) {
                 continue;
             }
             const QPointF point = from + ((to - from) * crossing.fraction);
@@ -447,7 +484,12 @@ QList<Vertex> Shape::outline(const QList<QList<Crossing>>& crossings,
             previousFraction = crossing.fraction;
         }
     }
-    vertices.append(vertices.first());
+    if (_closed) {
+        vertices.append(vertices[lineStart]);
+    } else {
+        const QPointF& last = _ring.last();
+        vertices.append(Vertex{last.x(), last.y(), pathEndHeight ? *pathEndHeight : (heightAt ? heightAt(last) : 0.0)});
+    }
     return vertices;
 }
 
