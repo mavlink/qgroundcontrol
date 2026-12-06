@@ -479,6 +479,43 @@ QGeoCoordinate SurfacePatchModel::surfaceCoordinateAtScreenPoint(const GeoMapCam
     return QGeoCoordinate();  // sky: no crossing within the rendered range
 }
 
+bool SurfacePatchModel::surfaceHidesPoint(const GeoMapCamera* camera, const QGeoCoordinate& coordinate,
+                                          double zScale) const
+{
+    if (!camera || !_heightField || !coordinate.isValid() || !std::isfinite(coordinate.altitude()) || (zScale <= 0.0)) {
+        return false;
+    }
+    // Every pick ray starts at the camera
+    const auto ray = camera->pickRayAt(QPointF());
+    if (!ray) {
+        return false;
+    }
+    const QPointF from(ray->originX, ray->originY);
+    const QPointF to = TileMath::geoToWorld(coordinate);
+    const double fromZ = ray->originZ;
+    const double toZ = coordinate.altitude() * zScale;
+
+    // The step of the surface pick, which a visible ridge cannot fall between
+    constexpr double kStepsPerCameraDistance = 64.0;
+    constexpr int kMaxSteps = 4096;
+    const double stepMeters = std::max(camera->distance() / kStepsPerCameraDistance, 1.0);
+    const double length = std::hypot(to.x() - from.x(), to.y() - from.y(), toZ - fromZ);
+    // Checked and capped before it is converted: a count that is not a number, or too large for an int, has no
+    // defined conversion
+    const double stepCount = std::ceil(length / stepMeters);
+    if (!std::isfinite(stepCount)) {
+        return false;
+    }
+    const int steps = static_cast<int>(std::clamp(stepCount, 1.0, static_cast<double>(kMaxSteps)));
+    for (int i = 1; i <= steps; i++) {
+        const double fraction = static_cast<double>(i) / steps;
+        if ((fromZ + ((toZ - fromZ) * fraction)) < (_surfaceHeightAt(from + ((to - from) * fraction)) * zScale)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 int SurfacePatchModel::gridSize() const
 {
     return SurfaceModel::kGridSize;

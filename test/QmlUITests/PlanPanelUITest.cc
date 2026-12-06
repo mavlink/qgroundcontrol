@@ -4,8 +4,10 @@
 #include <cmath>
 #include <functional>
 #include <optional>
+#include <utility>
 
 #include <QtCore/QList>
+#include <QtCore/QMap>
 #include <QtCore/QMetaObject>
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
@@ -36,8 +38,10 @@
 #include "GeoMapCamera.h"
 #include "GeoMapItem.h"
 #include "GeoMapProjectedPath.h"
+#include "GeoScene.h"
 #include "LandingComplexItem.h"
 #include "MissionController.h"
+#include "MissionItem.h"
 #include "MockLink.h"
 #include "PlanMasterController.h"
 #include "PlanViewSettings.h"
@@ -51,7 +55,9 @@
 #include "RallyPointController.h"
 #include "SettingsManager.h"
 #include "SimpleMissionItem.h"
+#include "StructureScanComplexItem.h"
 #include "SurfacePatchModel.h"
+#include "TileMath.h"
 #include "TransectStyleComplexItem.h"
 #include "Vehicle.h"
 #include "VisualMissionItem.h"
@@ -88,6 +94,7 @@ const char* kHomeMarker = "planView_homeMarker";
 const char* kCircleRadiusHandle = "geoMapCircleRadiusHandle";
 const char* kCircleRotationIndicator = "geoMapCircleRotationIndicator";
 const char* kTransectVisuals = "geoMapTransectStyleVisuals";
+const char* kStructureScanVisuals = "geoMapStructureScanVisual";
 const char* kPolygonToolbar = "geoMapPolygonToolbar";
 const char* kPolygonVertexHandle = "geoMapPolygonVertexHandle";
 const char* kPolylineToolbar = "geoMapPolylineToolbar";
@@ -142,13 +149,24 @@ QString geoMapMarkerLabelText(QQuickItem* map, const QObject* item)
     return QString();
 }
 
-/// Gives \a survey a square area of \a size meters around \a center
-void setSquareSurveyArea(TransectStyleComplexItem* survey, const QGeoCoordinate& center, double size)
+/// Gives \a polygon a square of \a size meters around \a center
+void setSquareArea(QGCMapPolygon* polygon, const QGeoCoordinate& center, double size)
 {
     const double cornerDistance = size / std::sqrt(2.0);
-    survey->surveyAreaPolygon()->appendVertices(QList<QGeoCoordinate>{
+    polygon->appendVertices(QList<QGeoCoordinate>{
         center.atDistanceAndAzimuth(cornerDistance, 315), center.atDistanceAndAzimuth(cornerDistance, 45),
         center.atDistanceAndAzimuth(cornerDistance, 135), center.atDistanceAndAzimuth(cornerDistance, 225)});
+}
+
+/// The visible GeoMapMissionLabel of \a map that shows \a index; null if none
+QQuickItem* visibleGeoMapMissionLabel(QQuickItem* map, int index)
+{
+    for (QQuickItem* const label : findGeoMapItems(map, QStringLiteral("geoMapMissionLabel"))) {
+        if (label->isVisible() && label->property("index").toInt() == index) {
+            return label;
+        }
+    }
+    return nullptr;
 }
 
 int visibleGeoMapItemCount(QQuickItem* map, const QString& objectName)
@@ -1647,7 +1665,8 @@ void PlanPanelUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
         "A landing pattern without a loiter still shows a loiter circle");
 }
 
-void PlanPanelUITest::_addGeoMapComplexItem(const QString& itemName, VisualMissionItem*& item)
+void PlanPanelUITest::_addGeoMapComplexItem(const QString& itemName, VisualMissionItem*& item,
+                                            const QString& visualsObjectName)
 {
     _startPlanPanel(true /* geoMapEngine */);
     if (QTest::currentTestFailed()) {
@@ -1666,7 +1685,7 @@ void PlanPanelUITest::_addGeoMapComplexItem(const QString& itemName, VisualMissi
     item = controller->insertComplexMissionItem(itemName, map->property("center").value<QGeoCoordinate>(),
                                                 controller->visualItems()->count(), true /* makeCurrentItem */);
     QVERIFY2(item, qPrintable(QStringLiteral("The %1 was not inserted").arg(itemName)));
-    QVERIFY2(waitForCondition([&] { return !findGeoMapItems(map, QLatin1String(kTransectVisuals)).isEmpty(); }, 3000,
+    QVERIFY2(waitForCondition([&] { return !findGeoMapItems(map, visualsObjectName).isEmpty(); }, 3000,
                               QStringLiteral("item visuals")),
              qPrintable(QStringLiteral("The %1 has no visuals on the GeoMap").arg(itemName)));
 }
@@ -1674,7 +1693,7 @@ void PlanPanelUITest::_addGeoMapComplexItem(const QString& itemName, VisualMissi
 void PlanPanelUITest::_addGeoMapSurvey(TransectStyleComplexItem*& survey)
 {
     VisualMissionItem* item = nullptr;
-    _addGeoMapComplexItem(QStringLiteral("Survey"), item);
+    _addGeoMapComplexItem(QStringLiteral("Survey"), item, QLatin1String(kTransectVisuals));
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -1682,10 +1701,26 @@ void PlanPanelUITest::_addGeoMapSurvey(TransectStyleComplexItem*& survey)
     QVERIFY2(survey, "The Survey is not a transect style item");
 }
 
-void PlanPanelUITest::_testGeoMapSurveyAreaIsEditedOnlyWhileCurrent()
+void PlanPanelUITest::_testGeoMapItemPolygonIsEditedOnlyWhileCurrent_data()
 {
-    TransectStyleComplexItem* survey = nullptr;
-    _addGeoMapSurvey(survey);
+    QTest::addColumn<QString>("itemName");
+    QTest::addColumn<QString>("polygonProperty");
+    QTest::addColumn<QString>("visualsName");
+
+    QTest::newRow("survey area") << QStringLiteral("Survey") << QStringLiteral("surveyAreaPolygon")
+                                 << QString::fromLatin1(kTransectVisuals);
+    QTest::newRow("structure polygon") << QStringLiteral("Structure Scan") << QStringLiteral("structurePolygon")
+                                       << QString::fromLatin1(kStructureScanVisuals);
+}
+
+void PlanPanelUITest::_testGeoMapItemPolygonIsEditedOnlyWhileCurrent()
+{
+    QFETCH(QString, itemName);
+    QFETCH(QString, polygonProperty);
+    QFETCH(QString, visualsName);
+
+    VisualMissionItem* item = nullptr;
+    _addGeoMapComplexItem(itemName, item, visualsName);
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -1693,51 +1728,48 @@ void PlanPanelUITest::_testGeoMapSurveyAreaIsEditedOnlyWhileCurrent()
     MissionController* const controller = _missionController();
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
+    auto* const polygon = qobject_cast<QGCMapPolygon*>(item->property(qPrintable(polygonProperty)).value<QObject*>());
+    QVERIFY2(polygon, "The item has no polygon to edit");
     const auto vertexHandles = [&] { return visibleGeoMapItemCount(map, QLatin1String(kPolygonVertexHandle)); };
 
-    // A new survey has no area: the polygon tools are what gives it one
-    QCOMPARE(survey->surveyAreaPolygon()->count(), 0);
-    QVERIFY2(findVisibleItem(_rootItem, QLatin1String(kPolygonToolbar), 2000),
-             "The current survey has no polygon tools");
+    // A new item has no polygon: the polygon tools are what gives it one
+    QCOMPARE(polygon->count(), 0);
+    QVERIFY2(findVisibleItem(_rootItem, QLatin1String(kPolygonToolbar), 2000), "The current item has no polygon tools");
 
-    setSquareSurveyArea(survey, map->property("center").value<QGeoCoordinate>(), 200);
+    setSquareArea(polygon, map->property("center").value<QGeoCoordinate>(), 200);
     QVERIFY2(waitForCondition([&] { return vertexHandles() == 4; }, 2000, QStringLiteral("vertex handles")),
-             "The area of the current survey has no vertex handles");
+             "The polygon of the current item has no vertex handles");
 
     // Another item is edited
-    controller->setCurrentPlanViewSeqNum(survey->sequenceNumber() - 1, true /* force */);
-    QVERIFY(!survey->isCurrentItem());
+    controller->setCurrentPlanViewSeqNum(item->sequenceNumber() - 1, true /* force */);
+    QVERIFY(!item->isCurrentItem());
     QVERIFY2(waitForCondition([&] { return vertexHandles() == 0; }, 2000, QStringLiteral("vertex handles hidden")),
-             "The area of a survey that is not current can be edited");
-    verifyVisibility(QLatin1String(kPolygonToolbar), false, QStringLiteral("polygon tools of a survey not current"));
+             "The polygon of an item that is not current can be edited");
+    verifyVisibility(QLatin1String(kPolygonToolbar), false, QStringLiteral("polygon tools of an item not current"));
     if (QTest::currentTestFailed()) {
         return;
     }
 
-    // Its entry marker selects the survey, as a waypoint marker does
+    // Its entry marker selects the item, as a waypoint marker does
     QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to disarm the Waypoint tool");
     QQuickItem* entryMarker = nullptr;
     QVERIFY2(waitForCondition(
                  [&] {
-                     for (QQuickItem* const label : findGeoMapItems(map, QStringLiteral("geoMapMissionLabel"))) {
-                         if (label->isVisible() && label->property("index").toInt() == survey->sequenceNumber()) {
-                             entryMarker = label;
-                         }
-                     }
+                     entryMarker = visibleGeoMapMissionLabel(map, item->sequenceNumber());
                      return entryMarker != nullptr;
                  },
                  3000, QStringLiteral("entry marker")),
-             "The survey has no entry marker");
+             "The item has no entry marker");
     QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(entryMarker));
-    QVERIFY2(waitForCondition([&] { return survey->isCurrentItem(); }, 2000, QStringLiteral("survey selected")),
-             "Clicking the entry marker did not select the survey");
+    QVERIFY2(waitForCondition([&] { return item->isCurrentItem(); }, 2000, QStringLiteral("item selected")),
+             "Clicking the entry marker did not select the item");
     QVERIFY2(waitForCondition([&] { return vertexHandles() == 4; }, 2000, QStringLiteral("vertex handles again")),
-             "The area of the survey selected again has no vertex handles");
+             "The polygon of the item selected again has no vertex handles");
 
     // Off the Mission tab no mission item is edited
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
     QVERIFY2(waitForCondition([&] { return vertexHandles() == 0; }, 2000, QStringLiteral("vertex handles hidden")),
-             "The survey area can be edited outside the mission layer");
+             "The polygon can be edited outside the mission layer");
     verifyVisibility(QLatin1String(kPolygonToolbar), false, QStringLiteral("polygon tools off the Mission tab"));
 }
 
@@ -1768,7 +1800,7 @@ void PlanPanelUITest::_testGeoMapSurveyShowsAllTransectsOnlyWhileCurrent()
 
     QCOMPARE(drawnPoints(), 0);
     survey->turnAroundDistance()->setRawValue(10);
-    setSquareSurveyArea(survey, map->property("center").value<QGeoCoordinate>(), 400);
+    setSquareArea(survey->surveyAreaPolygon(), map->property("center").value<QGeoCoordinate>(), 400);
     // Four transects, each with its turnarounds: enough for every direction arrow
     QVERIFY2(waitForCondition([&] { return survey->visualTransectPoints().count() >= 4 * 4; }, 3000,
                               QStringLiteral("transects built")),
@@ -1813,7 +1845,7 @@ void PlanPanelUITest::_testGeoMapSurveyTransectsFollowTheTerrainTheVehicleDoes()
     auto* const transects = visuals.first()->findChild<GeoMapProjectedPath*>(QStringLiteral("geoMapTransects"));
     QVERIFY2(transects, "The survey visuals draw no transects");
 
-    setSquareSurveyArea(survey, map->property("center").value<QGeoCoordinate>(), 1000);
+    setSquareArea(survey->surveyAreaPolygon(), map->property("center").value<QGeoCoordinate>(), 1000);
     QVERIFY2(waitForCondition([&] { return survey->visualTransectPoints().count() >= 4; }, 3000,
                               QStringLiteral("transects built")),
              "The survey area did not get transects");
@@ -1911,7 +1943,7 @@ void PlanPanelUITest::_testGeoMapMissionPathIsNotDrawnAcrossAComplexItem()
 
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
-    setSquareSurveyArea(survey, map->property("center").value<QGeoCoordinate>(), 400);
+    setSquareArea(survey->surveyAreaPolygon(), map->property("center").value<QGeoCoordinate>(), 400);
     QVERIFY2(waitForCondition([&] { return survey->visualTransectPoints().count() >= 4; }, 3000,
                               QStringLiteral("transects built")),
              "The survey area did not get transects");
@@ -1955,11 +1987,16 @@ void PlanPanelUITest::_testGeoMapTraceClicksOnlyAddVerticesOfTheTracedShape_data
     QTest::addColumn<QString>("itemName");
     QTest::addColumn<QString>("shapeProperty");
     QTest::addColumn<QString>("traceButton");
+    QTest::addColumn<QString>("visualsName");
 
     QTest::newRow("survey area") << QStringLiteral("Survey") << QStringLiteral("surveyAreaPolygon")
-                                 << QStringLiteral("geoMapPolygonTrace");
+                                 << QStringLiteral("geoMapPolygonTrace") << QString::fromLatin1(kTransectVisuals);
     QTest::newRow("corridor centerline") << QStringLiteral("Corridor Scan") << QStringLiteral("corridorPolyline")
-                                         << QStringLiteral("geoMapPolylineTrace");
+                                         << QStringLiteral("geoMapPolylineTrace")
+                                         << QString::fromLatin1(kTransectVisuals);
+    QTest::newRow("structure polygon") << QStringLiteral("Structure Scan") << QStringLiteral("structurePolygon")
+                                       << QStringLiteral("geoMapPolygonTrace")
+                                       << QString::fromLatin1(kStructureScanVisuals);
 }
 
 void PlanPanelUITest::_testGeoMapTraceClicksOnlyAddVerticesOfTheTracedShape()
@@ -1967,9 +2004,10 @@ void PlanPanelUITest::_testGeoMapTraceClicksOnlyAddVerticesOfTheTracedShape()
     QFETCH(QString, itemName);
     QFETCH(QString, shapeProperty);
     QFETCH(QString, traceButton);
+    QFETCH(QString, visualsName);
 
     VisualMissionItem* item = nullptr;
-    _addGeoMapComplexItem(itemName, item);
+    _addGeoMapComplexItem(itemName, item, visualsName);
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -1984,6 +2022,11 @@ void PlanPanelUITest::_testGeoMapTraceClicksOnlyAddVerticesOfTheTracedShape()
     QVERIFY2(planView->property("_addWaypointOnClick").toBool(), "The Waypoint tool must be armed");
     const int itemCount = controller->visualItems()->count();
 
+    // The markers of a corridor are at the ends of its centerline: under the handles of its vertices unless it is wide
+    if (Fact* const corridorWidth = item->property("corridorWidth").value<Fact*>()) {
+        corridorWidth->setRawValue(400.0);
+    }
+
     QVERIFY2(clickButton(traceButton), "Failed to click Trace");
     QVERIFY2(waitForCondition(tracing, 2000, QStringLiteral("tracing")), "Trace did not start tracing the shape");
     const QList<QPointF> fractions = {QPointF(0.45, 0.45), QPointF(0.55, 0.45), QPointF(0.5, 0.55)};
@@ -1995,23 +2038,53 @@ void PlanPanelUITest::_testGeoMapTraceClicksOnlyAddVerticesOfTheTracedShape()
     QCOMPARE(controller->visualItems()->count(), itemCount);
     QVERIFY2(item->isCurrentItem(), "Tracing moved the selection off the item");
 
+    // PR 15546 review: the item gets its markers while it is traced, which must not take the clicks of the trace
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    QQuickItem* marker = nullptr;
+    QVERIFY2(waitForCondition(
+                 [&] {
+                     marker = visibleGeoMapMissionLabel(map, item->sequenceNumber());
+                     return marker != nullptr;
+                 },
+                 3000, QStringLiteral("item marker")),
+             "The traced item has no marker");
+    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(marker));
+    QVERIFY2(waitForCondition([&] { return vertexCount() == fractions.count() + 1; }, 2000,
+                              QStringLiteral("traced on marker")),
+             "A click on a marker of the item did not add a vertex to the shape");
+    // Nor the home marker, or the split button of the leg that now arrives at the item
+    QQuickItem* const homeMarker = findVisibleItem(_rootItem, QStringLiteral("planView_homeMarker"));
+    QVERIFY(homeMarker);
+    const int tracedCount = fractions.count() + 2;
+    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(homeMarker));
+    QVERIFY2(waitForCondition([&] { return vertexCount() == tracedCount; }, 2000, QStringLiteral("traced on home")),
+             "A click on the home marker did not add a vertex to the shape");
+    const QString splitIndicatorName = QStringLiteral("geoMapMissionSplitIndicator");
+    QCOMPARE(visibleGeoMapItemCount(map, splitIndicatorName), 0);
+    QCOMPARE(controller->visualItems()->count(), itemCount);
+    QVERIFY2(item->isCurrentItem(), "Tracing over the markers moved the selection off the item");
+
     QVERIFY2(clickButton(traceButton), "Failed to click Done Tracing");
     QVERIFY2(waitForCondition([&] { return !tracing(); }, 2000, QStringLiteral("tracing done")),
              "Done Tracing did not end tracing");
-    QCOMPARE(vertexCount(), fractions.count());
+    QCOMPARE(vertexCount(), tracedCount);
+    QVERIFY2(waitForCondition([&] { return visibleGeoMapItemCount(map, splitIndicatorName) == 1; }, 3000,
+                              QStringLiteral("split indicator")),
+             "The leg to the traced item has no split button once the trace is done");
 
     // The Waypoint tool takes the map clicks again
     _clickMap(0.6, 0.65);
     QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == itemCount + 1; }, 2000,
                               QStringLiteral("waypoint added")),
              "A map click after tracing did not add a waypoint");
-    QCOMPARE(vertexCount(), fractions.count());
+    QCOMPARE(vertexCount(), tracedCount);
 }
 
 void PlanPanelUITest::_addGeoMapCorridorScan(CorridorScanComplexItem*& corridor)
 {
     VisualMissionItem* item = nullptr;
-    _addGeoMapComplexItem(QStringLiteral("Corridor Scan"), item);
+    _addGeoMapComplexItem(QStringLiteral("Corridor Scan"), item, QLatin1String(kTransectVisuals));
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -2264,6 +2337,463 @@ void PlanPanelUITest::_testGeoMapCorridorPolylineToolsReshapeTheCenterline()
     QVERIFY2(waitForCondition([&] { return !transects->coordinates().isEmpty(); }, 3000,
                               QStringLiteral("transects rebuilt")),
              "The transects were not drawn again after the drag");
+}
+
+void PlanPanelUITest::_addGeoMapStructureScan(StructureScanComplexItem*& structureScan)
+{
+    VisualMissionItem* item = nullptr;
+    _addGeoMapComplexItem(QStringLiteral("Structure Scan"), item, QLatin1String(kStructureScanVisuals));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    structureScan = qobject_cast<StructureScanComplexItem*>(item);
+    QVERIFY2(structureScan, "The Structure Scan is not a structure scan item");
+}
+
+void PlanPanelUITest::_setSquareStructurePolygon(StructureScanComplexItem* structureScan)
+{
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    setSquareArea(structureScan->structurePolygon(), map->property("center").value<QGeoCoordinate>(), 200);
+    QVERIFY2(waitForCondition([&] { return structureScan->flightPolygon()->count() >= 4; }, 2000,
+                              QStringLiteral("flight polygon")),
+             "The structure polygon got no flight polygon");
+}
+
+void PlanPanelUITest::_testGeoMapStructureScanIsDrawnAtTheAltitudesFlown_data()
+{
+    QTest::addColumn<bool>("startFromTop");
+
+    QTest::newRow("from the top") << true;
+    QTest::newRow("from the bottom") << false;
+}
+
+void PlanPanelUITest::_testGeoMapStructureScanIsDrawnAtTheAltitudesFlown()
+{
+    QFETCH(bool, startFromTop);
+
+    StructureScanComplexItem* structureScan = nullptr;
+    _addGeoMapStructureScan(structureScan);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    const auto visuals = findGeoMapItems(map, QLatin1String(kStructureScanVisuals));
+    QCOMPARE(visuals.count(), 1);
+    const auto flightPaths = findGeoMapItems(visuals.first(), QStringLiteral("geoMapStructureScanFlightPath"));
+    QVERIFY2(flightPaths.count() == 1, "The structure scan visuals draw no flight path");
+    QQuickItem* const flightPath = flightPaths.first();
+
+    structureScan->startFromTop()->setRawValue(startFromTop);
+    structureScan->scanBottomAlt()->setRawValue(40);
+    structureScan->structureHeight()->setRawValue(140);
+    // PR 15546 review: a scan with no path yet has no layers to work out, however many its height makes
+    QCOMPARE_GT(structureScan->layers()->rawValue().toInt(), 1);
+    QVariant layerAltitudes = visuals.first()->property("_layerAltitudes");
+    if (layerAltitudes.metaType() == QMetaType::fromType<QJSValue>()) {
+        layerAltitudes = layerAltitudes.value<QJSValue>().toVariant();
+    }
+    QCOMPARE(layerAltitudes.toList().count(), 0);
+    // Entered from below the layers, so that the way up to them ends at the entrance altitude
+    structureScan->entranceAlt()->setRawValue(20);
+    _setSquareStructurePolygon(structureScan);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    const int layers = structureScan->layers()->rawValue().toInt();
+    QCOMPARE_GT(layers, 1);
+
+    // The altitudes the vehicle is sent to, above home: the entrance and each layer
+    QObject missionItemParent;
+    QList<MissionItem*> missionItems;
+    structureScan->appendMissionItems(missionItems, &missionItemParent);
+    QList<double> flownAltitudes;
+    for (const MissionItem* const missionItem : std::as_const(missionItems)) {
+        if (missionItem->command() == MAV_CMD_NAV_WAYPOINT && !flownAltitudes.contains(missionItem->param7())) {
+            flownAltitudes.append(missionItem->param7());
+        }
+    }
+    QCOMPARE(flownAltitudes.count(), layers + 1);
+    std::sort(flownAltitudes.begin(), flownAltitudes.end());
+
+    // The marker stands at the entrance altitude, which places home for the lines
+    QQuickItem* marker = nullptr;
+    QVERIFY2(waitForCondition(
+                 [&] {
+                     marker = visibleGeoMapMissionLabel(map, structureScan->sequenceNumber());
+                     return marker != nullptr;
+                 },
+                 3000, QStringLiteral("marker")),
+             "The structure scan has no marker");
+    const auto homeAltitude = [&] {
+        return marker->property("coordinate").value<QGeoCoordinate>().altitude() -
+               structureScan->entranceAlt()->rawValue().toDouble();
+    };
+
+    // Altitude above home of each line drawn, with how many points are drawn there
+    const auto drawnAltitudes = [&] {
+        QMap<int, int> pointsByAltitude;
+        const QVariantList coordinates = flightPath->property("coordinates").toList();
+        for (const QVariant& value : coordinates) {
+            const QGeoCoordinate coordinate = value.value<QGeoCoordinate>();
+            if (coordinate.isValid()) {
+                pointsByAltitude[qRound((coordinate.altitude() - homeAltitude()) * 100)]++;
+            }
+        }
+        return pointsByAltitude;
+    };
+    const auto drawnPointCount = [&] {
+        int points = 0;
+        const QMap<int, int> pointsByAltitude = drawnAltitudes();
+        for (const int count : pointsByAltitude) {
+            points += count;
+        }
+        return points;
+    };
+    QVERIFY2(waitForCondition([&] { return drawnAltitudes().count() == flownAltitudes.count(); }, 3000,
+                              QStringLiteral("layers drawn")),
+             qPrintable(QStringLiteral("Lines are drawn at %1 altitudes for the entrance and %2 layers")
+                            .arg(drawnAltitudes().count())
+                            .arg(layers)));
+    const QMap<int, int> drawn = drawnAltitudes();
+    const int ringPoints = structureScan->flightPolygon()->count() + 1;
+    for (const double altitude : std::as_const(flownAltitudes)) {
+        const int points = drawn.value(qRound(altitude * 100));
+        const bool isEntrance = qAbs(altitude - structureScan->entranceAlt()->rawValue().toDouble()) < 0.01;
+        // A layer is the closed flight polygon; the entrance is one end of the way up or down to the layers
+        QVERIFY2(isEntrance ? (points >= 1) : (points >= ringPoints),
+                 qPrintable(QStringLiteral("%1 points are drawn %2 m above home").arg(points).arg(altitude)));
+    }
+
+    // PR 15546 review: the lines are in the scene like the mission path, where the terrain hides what is behind it
+    const auto* const geometry = qobject_cast<FlightPathGeometry*>(flightPath->property("_geometry").value<QObject*>());
+    QVERIFY2(geometry, "The flight path is not drawn in the scene");
+    QVERIFY2(waitForCondition([&] { return geometry->pointCount() == drawnPointCount(); }, 2000,
+                              QStringLiteral("path in the scene")),
+             qPrintable(QStringLiteral("%1 of the %2 points of the flight path are in the scene")
+                            .arg(geometry->pointCount())
+                            .arg(drawnPointCount())));
+}
+
+void PlanPanelUITest::_testGeoMapDimmedStructureScanIsOneOutlineFromAbove()
+{
+    StructureScanComplexItem* structureScan = nullptr;
+    _addGeoMapStructureScan(structureScan);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
+    QVERIFY2(camera, "GeoMapCamera not found");
+    QCOMPARE(camera->mode(), GeoMapCamera::Mode::Mode2D);
+    const auto flightPaths = findGeoMapItems(map, QStringLiteral("geoMapStructureScanFlightPath"));
+    QVERIFY2(flightPaths.count() == 1, "The structure scan visuals draw no flight path");
+    QQuickItem* const flightPath = flightPaths.first();
+
+    structureScan->scanBottomAlt()->setRawValue(40);
+    structureScan->structureHeight()->setRawValue(140);
+    _setSquareStructurePolygon(structureScan);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    const int layers = structureScan->layers()->rawValue().toInt();
+    QCOMPARE_GT(layers, 1);
+
+    const auto drawnPoints = [&] {
+        int points = 0;
+        const QVariantList coordinates = flightPath->property("coordinates").toList();
+        for (const QVariant& coordinate : coordinates) {
+            if (coordinate.value<QGeoCoordinate>().isValid()) {
+                points++;
+            }
+        }
+        return points;
+    };
+    const int ringPoints = structureScan->flightPolygon()->count() + 1;
+    // Every layer and the two ends of the way up or down to them
+    const int allPoints = (layers * ringPoints) + 2;
+    QVERIFY2(waitForCondition([&] { return drawnPoints() == allPoints; }, 3000, QStringLiteral("layers drawn")),
+             qPrintable(QStringLiteral("%1 points are drawn for %2 layers").arg(drawnPoints()).arg(layers)));
+
+    // The tabs are rebuilt when the mission stops being incomplete
+    verifyVisibility(QStringLiteral("planPanel_tabBadge_mission"), false, QStringLiteral("mission tab warning badge"));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    // PR 15546 review: blended on each other, the layers of a dimmed scan would not look dimmed
+    QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
+    QVERIFY2(waitForCondition([&] { return drawnPoints() == ringPoints; }, 3000, QStringLiteral("one outline")),
+             qPrintable(QStringLiteral("%1 points are drawn for the %2 of the outline of a dimmed scan in 2D")
+                            .arg(drawnPoints())
+                            .arg(ringPoints)));
+
+    // Tilted, the layers are apart again
+    camera->setMode(GeoMapCamera::Mode::Mode3D);
+    QVERIFY2(
+        waitForCondition([&] { return drawnPoints() == allPoints; }, 3000, QStringLiteral("layers drawn in 3D")),
+        qPrintable(
+            QStringLiteral("%1 points are drawn for %2 layers of a dimmed scan in 3D").arg(drawnPoints()).arg(layers)));
+}
+
+void PlanPanelUITest::_testGeoMapStructureScanShowsItsDirectionOnlyWhileCurrent_data()
+{
+    QTest::addColumn<bool>("startFromTop");
+
+    QTest::newRow("from the top") << true;
+    QTest::newRow("from the bottom") << false;
+}
+
+void PlanPanelUITest::_testGeoMapStructureScanShowsItsDirectionOnlyWhileCurrent()
+{
+    QFETCH(bool, startFromTop);
+
+    StructureScanComplexItem* structureScan = nullptr;
+    _addGeoMapStructureScan(structureScan);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    MissionController* const controller = _missionController();
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    const QString arrowName = QStringLiteral("geoMapStructureScanArrow");
+    const auto visibleArrows = [&] {
+        QList<QQuickItem*> arrows = findGeoMapItems(map, arrowName);
+        arrows.removeIf([](QQuickItem* arrow) { return !arrow->isVisible(); });
+        return arrows;
+    };
+
+    structureScan->startFromTop()->setRawValue(startFromTop);
+    structureScan->scanBottomAlt()->setRawValue(40);
+    structureScan->structureHeight()->setRawValue(140);
+    _setSquareStructurePolygon(structureScan);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    QCOMPARE_GT(structureScan->layers()->rawValue().toInt(), 1);
+
+    // One arrow where the first layer is entered and one where the last layer is left
+    QVERIFY2(
+        waitForCondition([&] { return visibleArrows().count() == 2; }, 3000, QStringLiteral("direction arrows")),
+        qPrintable(QStringLiteral("%1 direction arrows on the current structure scan").arg(visibleArrows().count())));
+    const QGeoCoordinate entry = structureScan->coordinate();
+    // The arrows are told apart by the leg they are on, not by the order they are found in
+    const auto arrowWithEndAtEntry = [&](const char* endProperty) -> QQuickItem* {
+        for (QQuickItem* const arrow : visibleArrows()) {
+            if (arrow->property(endProperty).value<QGeoCoordinate>().distanceTo(entry) < 0.01) {
+                return arrow;
+            }
+        }
+        return nullptr;
+    };
+    QQuickItem* const entryArrow = arrowWithEndAtEntry("fromCoord");
+    QQuickItem* const exitArrow = arrowWithEndAtEntry("toCoord");
+    QVERIFY2(entryArrow, "No arrow is on the leg that leaves the entry point");
+    QVERIFY2(exitArrow, "No arrow is on the leg that arrives at the entry point");
+    QVERIFY(entryArrow != exitArrow);
+    const QGeoCoordinate firstLegStart = entryArrow->property("fromCoord").value<QGeoCoordinate>();
+    const QGeoCoordinate lastLegEnd = exitArrow->property("toCoord").value<QGeoCoordinate>();
+    // The scan starts on the layer at one end of the structure and ends on the one at the other end
+    const double climb = lastLegEnd.altitude() - firstLegStart.altitude();
+    QVERIFY2(startFromTop ? (climb < -1.0) : (climb > 1.0),
+             qPrintable(QStringLiteral("The arrows mark a scan that climbs %1 m").arg(climb)));
+    // Both layers are flown the same way around
+    const int vertexCount = structureScan->flightPolygon()->count();
+    int entryVertex = -1;
+    for (int i = 0; i < vertexCount; i++) {
+        if (structureScan->flightPolygon()->vertexCoordinate(i).distanceTo(entry) < 0.01) {
+            entryVertex = i;
+        }
+    }
+    QCOMPARE_GE(entryVertex, 0);
+    const QGeoCoordinate next = structureScan->flightPolygon()->vertexCoordinate((entryVertex + 1) % vertexCount);
+    const QGeoCoordinate previous =
+        structureScan->flightPolygon()->vertexCoordinate((entryVertex + vertexCount - 1) % vertexCount);
+    QCOMPARE_LT(entryArrow->property("toCoord").value<QGeoCoordinate>().distanceTo(next), 0.01);
+    QCOMPARE_LT(exitArrow->property("fromCoord").value<QGeoCoordinate>().distanceTo(previous), 0.01);
+
+    // Another item is edited
+    controller->setCurrentPlanViewSeqNum(structureScan->sequenceNumber() - 1, true /* force */);
+    QVERIFY2(waitForCondition([&] { return visibleArrows().isEmpty(); }, 2000, QStringLiteral("arrows hidden")),
+             "A structure scan that is not current shows direction arrows");
+}
+
+void PlanPanelUITest::_testGeoMapStructureScanArrowsAreHiddenBehindTerrain()
+{
+    StructureScanComplexItem* structureScan = nullptr;
+    _addGeoMapStructureScan(structureScan);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    MissionController* const controller = _missionController();
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
+    QVERIFY2(camera, "GeoMapCamera not found");
+    auto* const surface = map->findChild<SurfacePatchModel*>(QStringLiteral("geoMapPatchModel"));
+    QVERIFY2(surface, "The map has no surface model");
+    auto* const homeAltitudeFact =
+        controller->visualItems()->value<VisualMissionItem*>(0)->property("plannedHomePositionAltitude").value<Fact*>();
+    QVERIFY(homeAltitudeFact);
+    const auto shownChevrons = [&] {
+        int shown = 0;
+        for (QQuickItem* const arrow : findGeoMapItems(map, QStringLiteral("geoMapStructureScanArrow"))) {
+            const auto* const chevron = arrow->findChild<QQuickItem*>(QStringLiteral("geoMapSegmentArrowChevron"));
+            if (chevron && chevron->isVisible()) {
+                shown++;
+            }
+        }
+        return shown;
+    };
+
+    structureScan->scanBottomAlt()->setRawValue(40);
+    structureScan->structureHeight()->setRawValue(140);
+    _setSquareStructurePolygon(structureScan);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    const double terrainHeight = surface->terrainHeightAt(structureScan->coordinate());
+    homeAltitudeFact->setRawValue(terrainHeight);
+    camera->setMode(GeoMapCamera::Mode::Mode3D);
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000,
+                              QStringLiteral("3D transition")),
+             "The camera did not finish the transition to 3D");
+    QVERIFY2(waitForCondition([&] { return shownChevrons() == 2; }, 3000, QStringLiteral("direction arrows")),
+             qPrintable(QStringLiteral("%1 direction arrows on a scan above the terrain").arg(shownChevrons())));
+
+    // PR 15546 review: a chevron is at the point of its leg that is checked against the terrain. Seen tilted, that
+    // point is not as far between the ends of the leg on screen as it is along the leg.
+    auto* const scene = map->findChild<GeoScene*>(QStringLiteral("geoMapScene"));
+    QVERIFY2(scene, "The map has no scene");
+    const auto chevronOffItsLegPoint = [&](const QQuickItem* arrow) {
+        const QGeoCoordinate from = arrow->property("fromCoord").value<QGeoCoordinate>();
+        const QGeoCoordinate to = arrow->property("toCoord").value<QGeoCoordinate>();
+        const double fraction = arrow->property("fraction").toDouble();
+        const QGeoCoordinate legPoint = from.atDistanceAndAzimuth(from.distanceTo(to) * fraction, from.azimuthTo(to));
+        const double altitude = from.altitude() + ((to.altitude() - from.altitude()) * fraction);
+        const auto projected = camera->worldToScreen(TileMath::geoToWorld(legPoint),
+                                                     altitude * scene->verticalScale() * scene->terrainScale());
+        const auto* const chevron = arrow->findChild<QQuickItem*>(QStringLiteral("geoMapSegmentArrowChevron"));
+        if (!projected || !chevron) {
+            return qInf();
+        }
+        const QPointF offset = chevron->property("screenPoint").toPointF() - *projected;
+        return std::hypot(offset.x(), offset.y());
+    };
+    // Close enough for a leg to be seen in perspective
+    camera->setDistance(1000.0);
+    for (const QQuickItem* const arrow : findGeoMapItems(map, QStringLiteral("geoMapStructureScanArrow"))) {
+        QVERIFY2(waitForCondition([&] { return chevronOffItsLegPoint(arrow) < 0.5; }, 3000,
+                                  QStringLiteral("chevron on its leg point")),
+                 qPrintable(QStringLiteral("A chevron is %1 px off the point of its leg that the terrain is checked at")
+                                .arg(chevronOffItsLegPoint(arrow))));
+    }
+
+    // PR 15546 review: the terrain hides the path of a scan flown under it, and its arrows with it. Every layer is
+    // under home, which is on the terrain: a home altitude under the terrain would not last, as home takes the
+    // terrain height where it is.
+    structureScan->structureHeight()->setRawValue(1);
+    structureScan->scanBottomAlt()->setRawValue(-99);
+    QCOMPARE_GT(structureScan->layers()->rawValue().toInt(), 1);
+    QVERIFY2(waitForCondition([&] { return shownChevrons() == 0; }, 3000, QStringLiteral("arrows hidden")),
+             qPrintable(QStringLiteral("%1 direction arrows on a scan under the terrain").arg(shownChevrons())));
+
+    // PR 15546 review: the terrain is not looked up for arrows that are off the map, which are then not hidden
+    const QGeoCoordinate center = camera->center();
+    camera->setCenter(center.atDistanceAndAzimuth(camera->distance() * 5.0, 90));
+    QVERIFY2(waitForCondition([&] { return shownChevrons() == 2; }, 3000, QStringLiteral("arrows off the map")),
+             qPrintable(QStringLiteral("%1 direction arrows left unchecked off the map").arg(shownChevrons())));
+    camera->setCenter(center);
+    QVERIFY2(
+        waitForCondition([&] { return shownChevrons() == 0; }, 3000, QStringLiteral("arrows hidden again")),
+        qPrintable(
+            QStringLiteral("%1 direction arrows on a scan under the terrain, back on the map").arg(shownChevrons())));
+
+    // Flat, the map has nothing in front of anything
+    camera->setMode(GeoMapCamera::Mode::Mode2D);
+    QVERIFY2(waitForCondition([&] { return shownChevrons() == 2; }, 3000, QStringLiteral("arrows in 2D")),
+             qPrintable(QStringLiteral("%1 direction arrows on the scan in 2D").arg(shownChevrons())));
+}
+
+void PlanPanelUITest::_testGeoMapMissionPathMeetsTheStructureScanMarker_data()
+{
+    QTest::addColumn<bool>("homeAltitudeKnown");
+
+    QTest::newRow("home altitude known") << true;
+    // Until home has an altitude the scan stands at its entrance altitude above the terrain
+    QTest::newRow("home altitude unknown") << false;
+}
+
+void PlanPanelUITest::_testGeoMapMissionPathMeetsTheStructureScanMarker()
+{
+    QFETCH(bool, homeAltitudeKnown);
+
+    StructureScanComplexItem* structureScan = nullptr;
+    _addGeoMapStructureScan(structureScan);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    MissionController* const controller = _missionController();
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    // Unlike the distance the scan keeps from the structure, which is not an altitude
+    structureScan->entranceAlt()->setRawValue(75);
+    QVERIFY(!qFuzzyCompare(structureScan->cameraCalc()->distanceToSurface()->rawValue().toDouble(), 75.0));
+    _setSquareStructurePolygon(structureScan);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    // Changed once the scan is shown, which must follow. Not 0, where an altitude above home is also the one above
+    // sea level.
+    constexpr double homeAltitude = 123.0;
+    if (homeAltitudeKnown) {
+        auto* const homeAltitudeFact = controller->visualItems()
+                                           ->value<VisualMissionItem*>(0)
+                                           ->property("plannedHomePositionAltitude")
+                                           .value<Fact*>();
+        QVERIFY(homeAltitudeFact);
+        homeAltitudeFact->setRawValue(homeAltitude);
+        QCOMPARE(controller->plannedHomePosition().altitude(), homeAltitude);
+    } else {
+        // Issue 15545: a home position set without an altitude keeps none. Once that is fixed this row needs another
+        // way to leave home without an altitude.
+        const QGeoCoordinate home = controller->plannedHomePosition();
+        controller->setHomePosition(QGeoCoordinate(home.latitude(), home.longitude()));
+    }
+
+    QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"), 3000);
+    QVERIFY(missionPath);
+    const QGeoCoordinate entry = structureScan->coordinate();
+    const auto pathAltitudeAtEntry = [&] {
+        const QVariantList points = missionPath->property("_routePoints").toList();
+        for (const QVariant& point : points) {
+            const QGeoCoordinate coordinate = point.toMap().value(QStringLiteral("coordinate")).value<QGeoCoordinate>();
+            if (coordinate.distanceTo(entry) < 0.5) {
+                return coordinate.altitude();
+            }
+        }
+        return qQNaN();
+    };
+    const auto markerAltitude = [&] {
+        const QQuickItem* const marker = visibleGeoMapMissionLabel(map, structureScan->sequenceNumber());
+        return marker ? marker->property("coordinate").value<QGeoCoordinate>().altitude() : qQNaN();
+    };
+    QVERIFY2(waitForCondition([&] { return qAbs(pathAltitudeAtEntry() - markerAltitude()) < 0.01; }, 3000,
+                              QStringLiteral("path at the marker")),
+             qPrintable(QStringLiteral("The mission path arrives at %1 m and the marker is at %2 m")
+                            .arg(pathAltitudeAtEntry())
+                            .arg(markerAltitude())));
+    QCOMPARE(qIsNaN(structureScan->amslEntryAlt()), !homeAltitudeKnown);
+    if (homeAltitudeKnown) {
+        QCOMPARE_LT(qAbs(markerAltitude() - (homeAltitude + structureScan->entranceAlt()->rawValue().toDouble())),
+                    0.01);
+    }
 }
 
 void PlanPanelUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg_data()

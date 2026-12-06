@@ -25,6 +25,8 @@ private slots:
     void _surfacePickFlatMatchesPlanePick();
     void _surfacePickLandsOnPlateau();
     void _surfacePickOccludesGroundBehindRidge();
+    void _surfaceHidesPointBehindIt_data();
+    void _surfaceHidesPointBehindIt();
     void _surfacePickSkyInvalid();
     void _surfacePickZeroZScaleMatchesPlanePick();
 };
