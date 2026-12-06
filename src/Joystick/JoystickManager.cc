@@ -1,12 +1,14 @@
 #include "JoystickManager.h"
+
+#include "AppMessages.h"
 #include "Joystick.h"
-#include "Vehicle.h"
-#include "MultiVehicleManager.h"
-#include "SettingsManager.h"
 #include "JoystickManagerSettings.h"
 #include "JoystickSDL.h"
-#include "SDLJoystick.h"
+#include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
+#include "SDLJoystick.h"
+#include "SettingsManager.h"
+#include "Vehicle.h"
 
 #ifdef Q_OS_ANDROID
 #include "AndroidEvents.h"
@@ -14,14 +16,25 @@
 
 using JoystickBackend = JoystickSDL;
 
+#include <algorithm>
+
 #include <QtCore/QApplicationStatic>
 #include <QtCore/QPointer>
+#if !defined(Q_OS_IOS) && !defined(Q_OS_ANDROID)
+#include <QtCore/QProcess>
+#endif
 #include <QtCore/QSettings>
 #include <QtGui/QVector3D>
 
 QGC_LOGGING_CATEGORY(JoystickManagerLog, "Joystick.JoystickManager")
 
 Q_APPLICATION_STATIC(JoystickManager, _joystickManager);
+
+namespace {
+constexpr const char* kCommandActionsArray = "JoystickCommandActions";
+constexpr const char* kCommandActionNameKey = "name";
+constexpr const char* kCommandActionCommandKey = "command";
+}  // namespace
 
 JoystickManager::JoystickManager(QObject *parent)
     : QObject(parent)
@@ -55,6 +68,8 @@ JoystickManager::JoystickManager(QObject *parent)
     });
 
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged, this, &JoystickManager::_activeVehicleChanged);
+
+    _loadCommandActions();
 
 #ifdef Q_OS_ANDROID
     // Re-scan for joysticks when app resumes - devices may have connected/disconnected while backgrounded
@@ -421,4 +436,125 @@ void JoystickManager::_updatePollingTimer()
         qCDebug(JoystickManagerLog) << "Starting SDL event pump timer";
         _pollTimer.start();
     }
+}
+
+QVariantList JoystickManager::commandActions() const
+{
+    QVariantList list;
+    for (const CommandAction_t& commandAction : _commandActions) {
+        list.append(QVariantMap{
+            {QString::fromLatin1(kCommandActionNameKey), commandAction.name},
+            {QString::fromLatin1(kCommandActionCommandKey), commandAction.command},
+        });
+    }
+    return list;
+}
+
+void JoystickManager::setCommandActions(const QVariantList& commandActions)
+{
+    QList<CommandAction_t> newCommandActions;
+    QStringList names;
+    for (const QVariant& commandActionVariant : commandActions) {
+        const QVariantMap commandActionMap = commandActionVariant.toMap();
+        CommandAction_t commandAction;
+        commandAction.name = commandActionMap.value(QString::fromLatin1(kCommandActionNameKey)).toString().trimmed();
+        commandAction.command =
+            commandActionMap.value(QString::fromLatin1(kCommandActionCommandKey)).toString().trimmed();
+        if (commandAction.name.isEmpty() || names.contains(commandAction.name)) {
+            continue;
+        }
+        names.append(commandAction.name);
+        newCommandActions.append(commandAction);
+    }
+
+    _commandActions = newCommandActions;
+    _saveCommandActions();
+    emit commandActionsChanged();
+}
+
+bool JoystickManager::commandActionsSupported()
+{
+#if !defined(Q_OS_IOS) && !defined(Q_OS_ANDROID)
+    return true;
+#else
+    return false;
+#endif
+}
+
+QString JoystickManager::commandActionTitle(const QString& name)
+{
+    return QStringLiteral("Command: %1").arg(name);
+}
+
+void JoystickManager::runCommandAction(const QString& name)
+{
+    const auto it = std::find_if(_commandActions.cbegin(), _commandActions.cend(),
+                                 [&name](const CommandAction_t& commandAction) { return commandAction.name == name; });
+    if (it == _commandActions.cend()) {
+        qCWarning(JoystickManagerLog) << "Unknown command action" << name;
+        return;
+    }
+    if (it->command.isEmpty()) {
+        return;
+    }
+
+#if !defined(Q_OS_IOS) && !defined(Q_OS_ANDROID)
+    qCDebug(JoystickManagerLog) << "Running command action" << name << ":" << it->command;
+
+    QProcess* const process = new QProcess(this);
+    process->setProcessChannelMode(QProcess::MergedChannels);
+    (void) connect(process, &QProcess::finished, this, [process, name](int exitCode, QProcess::ExitStatus exitStatus) {
+        if ((exitStatus != QProcess::NormalExit) || (exitCode != 0)) {
+            qCWarning(JoystickManagerLog)
+                << "Command action" << name << "failed, exit code:" << exitCode << "output:" << process->readAll();
+            QGC::showAppMessage(tr("Joystick command \"%1\" failed (exit code %2).").arg(name).arg(exitCode));
+        }
+        process->deleteLater();
+    });
+    (void) connect(process, &QProcess::errorOccurred, this, [process, name](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            qCWarning(JoystickManagerLog) << "Command action" << name << "failed to start:" << process->errorString();
+            QGC::showAppMessage(tr("Joystick command \"%1\" could not be started.").arg(name));
+            process->deleteLater();
+        }
+    });
+#ifdef Q_OS_WIN
+    process->start(QStringLiteral("cmd.exe"), {QStringLiteral("/C"), it->command});
+#else
+    process->start(QStringLiteral("/bin/sh"), {QStringLiteral("-c"), it->command});
+#endif
+#else
+    qCWarning(JoystickManagerLog) << "Command actions are not supported on this platform:" << name;
+#endif
+}
+
+void JoystickManager::_loadCommandActions()
+{
+    _commandActions.clear();
+
+    QSettings settings;
+    const int count = settings.beginReadArray(QString::fromLatin1(kCommandActionsArray));
+    for (int i = 0; i < count; i++) {
+        settings.setArrayIndex(i);
+        CommandAction_t commandAction;
+        commandAction.name = settings.value(QString::fromLatin1(kCommandActionNameKey)).toString();
+        commandAction.command = settings.value(QString::fromLatin1(kCommandActionCommandKey)).toString();
+        if (!commandAction.name.isEmpty()) {
+            _commandActions.append(commandAction);
+        }
+    }
+    settings.endArray();
+}
+
+void JoystickManager::_saveCommandActions()
+{
+    QSettings settings;
+    settings.remove(QString::fromLatin1(kCommandActionsArray));
+    settings.beginWriteArray(QString::fromLatin1(kCommandActionsArray), static_cast<int>(_commandActions.size()));
+    for (int i = 0; i < _commandActions.size(); i++) {
+        settings.setArrayIndex(i);
+        settings.setValue(QString::fromLatin1(kCommandActionNameKey), _commandActions[i].name);
+        settings.setValue(QString::fromLatin1(kCommandActionCommandKey), _commandActions[i].command);
+    }
+    settings.endArray();
 }
