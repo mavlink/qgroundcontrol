@@ -1093,7 +1093,8 @@ QVariantList Joystick::axisMixInputs(int function) const
         return list;
     }
 
-    for (const AxisMixInput_t& input : _axisMixInputsForFunction(static_cast<AxisFunction_t>(function))) {
+    const AxisMixInputs_t inputs = _axisMixInputsForFunction(static_cast<AxisFunction_t>(function));
+    for (const AxisMixInput_t& input : inputs) {
         list.append(QVariantMap{
             {QString::fromLatin1(kAxisMixAxisKey), input.axis},
             {QString::fromLatin1(kAxisMixWeightKey), input.weight},
@@ -1129,7 +1130,7 @@ void Joystick::setAxisMixInputs(int function, const QVariantList& inputs)
         if (mixInputs.isEmpty()) {
             _axisMixes.remove(static_cast<AxisFunction_t>(function));
         } else {
-            _axisMixes[static_cast<AxisFunction_t>(function)] = mixInputs;
+            _axisMixes[static_cast<AxisFunction_t>(function)] = std::move(mixInputs);
         }
     }
 
@@ -1200,7 +1201,7 @@ void Joystick::_loadAxisMixSettings()
     settings.endGroup();
 
     QMutexLocker locker(&_axisMixMutex);
-    _axisMixes = axisMixes;
+    _axisMixes = std::move(axisMixes);
 }
 
 void Joystick::_saveAxisMixSettings()
@@ -2103,7 +2104,8 @@ void Joystick::_buildAvailableButtonsActionList(Vehicle *vehicle)
     }
 
     if (_joystickManager) {
-        for (const QVariant& commandAction : _joystickManager->commandActions()) {
+        const QVariantList commandActions = _joystickManager->commandActions();
+        for (const QVariant& commandAction : commandActions) {
             const QString name = commandAction.toMap().value(QStringLiteral("name")).toString();
             // Buttons are handled on the polling thread, the command runs on the manager's thread
             _availableButtonActions->append(new AvailableButtonAction(
