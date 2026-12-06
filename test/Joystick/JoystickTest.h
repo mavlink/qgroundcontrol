@@ -35,6 +35,7 @@ private slots:
     void _calibrationFromRecordedRangeTest_data();
     void _calibrationFromRecordedRangeTest();
     void _axisCalibrationTest();
+    void _axisTrimTest();
     void _axisMixTest();
     void _invalidIndexTest();
     void _zeroCapabilityJoystickTest();
