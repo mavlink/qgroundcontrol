@@ -1,13 +1,49 @@
 #include "JoystickTest.h"
 
-#include "Joystick.h"
-#include "JoystickSDL.h"
-#include "MockJoystick.h"
-#include "SDLJoystick.h"
+#include <cmath>
 
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSettings>
+#include <QtNetwork/QNetworkReply>
+#include <QtTest/QSignalSpy>
+
+#include "Joystick.h"
+#include "JoystickManager.h"
+#include "JoystickSDL.h"
+#include "LocalHttpTestServer.h"
+#include "MockJoystick.h"
+#include "QmlObjectListModel.h"
+#include "SDLJoystick.h"
+
+namespace {
+
+// A wheel base and pedal set reported as one 8-axis device, as a Moza R3 with its pedals is. The pedals rest at
+// the top of their travel and report AxisMin when floored.
+constexpr int kWheelAxisCount = 8;
+constexpr int kSteeringAxis = 0;
+constexpr int kGasAxis = 1;
+constexpr int kBrakeAxis = 2;
+constexpr int kClutchAxis = 3;
+constexpr int kPedalReleased = Joystick::AxisMax;
+constexpr int kPedalFloored = Joystick::AxisMin;
+
+QList<int> wheelAxisValues(int steering, int gas, int brake, int clutch = kPedalReleased)
+{
+    QList<int> values(kWheelAxisCount, 0);
+    values[kSteeringAxis] = steering;
+    values[kGasAxis] = gas;
+    values[kBrakeAxis] = brake;
+    values[kClutchAxis] = clutch;
+    return values;
+}
+
+QVariantMap mixInput(int axis, double weight, bool inverted = false)
+{
+    return QVariantMap{{"axis", axis}, {"weight", weight}, {"inverted", inverted}};
+}
+
+}  // namespace
 
 void JoystickTest::initTestCase()
 {
@@ -39,6 +75,17 @@ JoystickSDL* JoystickTest::_findJoystickByInstanceId(int instanceId)
         }
     }
     return nullptr;
+}
+
+JoystickSDL* JoystickTest::_createWheel(const QString& name, int axisCount)
+{
+    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(name, axisCount, 16, 1));
+    if (!_mockJoystick || !_mockJoystick->isValid()) {
+        return nullptr;
+    }
+    _pumpEvents();
+    _discoveredJoysticks = JoystickSDL::discover();
+    return _findJoystickByInstanceId(_mockJoystick->instanceId());
 }
 
 void JoystickTest::_pumpEvents()
@@ -1144,6 +1191,256 @@ void JoystickTest::_buttonActionAvailableListRebuildTest()
     // Assignment and its presence in the available list must both survive
     QCOMPARE(js->getButtonAction(1), vehicleOnlyAction);
     QVERIFY(js->assignableActionTitles().contains(vehicleOnlyAction));
+}
+
+void JoystickTest::_axisAssignmentSaveLoadTest()
+{
+    JoystickSDL* js = _createWheel(QStringLiteral("Wheel Assignment Test"), kWheelAxisCount);
+    QVERIFY(js != nullptr);
+    js->settings()->calibrated()->setRawValue(true);
+
+    // Steering drives roll directly while the pedals stay unassigned and only feed mixes
+    js->_setJoystickAxisForAxisFunction(Joystick::rollFunction, kSteeringAxis);
+    js->_saveFromCalibrationDataIntoSettings();
+    js->_loadFromSettingsIntoCalibrationData();
+    QCOMPARE(js->_getJoystickAxisForAxisFunction(Joystick::rollFunction), kSteeringAxis);
+    QCOMPARE(js->_getAxisFunctionForJoystickAxis(kGasAxis), Joystick::maxAxisFunction);
+
+    js->settings()->calibrated()->setRawValue(false);
+}
+
+void JoystickTest::_axisCalibrationCancelTest()
+{
+    JoystickSDL* js = _createWheel(QStringLiteral("Wheel Calibration Cancel Test"), kWheelAxisCount);
+    QVERIFY(js != nullptr);
+    js->settings()->calibrated()->setRawValue(false);
+    const Joystick::AxisCalibration_t gasBefore = js->getAxisCalibration(kGasAxis);
+    QSignalSpy activeSpy(js, &Joystick::axisCalibrationActiveChanged);
+
+    // Cancelling halfway through, after only the gas pedal was pressed, keeps the previous calibration
+    js->startAxisCalibration();
+    js->_recordAxisCalibrationValues(wheelAxisValues(0, kPedalReleased, kPedalReleased));
+    js->_recordAxisCalibrationValues(wheelAxisValues(0, kPedalFloored, kPedalReleased));
+    js->cancelAxisCalibration();
+
+    QVERIFY(!js->axisCalibrationActive());
+    QCOMPARE(activeSpy.count(), 2);
+    QVERIFY(!js->settings()->calibrated()->rawValue().toBool());
+    QCOMPARE(js->getAxisCalibration(kGasAxis).center, gasBefore.center);
+    QCOMPARE(js->getAxisCalibration(kGasAxis).reversed, gasBefore.reversed);
+
+    // Cancelling when no calibration runs changes nothing
+    js->cancelAxisCalibration();
+    QCOMPARE(activeSpy.count(), 2);
+}
+
+void JoystickTest::_axisReversedTest()
+{
+    JoystickSDL* js = _createWheel(QStringLiteral("Wheel Reverse Test"), kWheelAxisCount);
+    QVERIFY(js != nullptr);
+    js->settings()->calibrated()->setRawValue(false);
+
+    js->startAxisCalibration();
+    js->_recordAxisCalibrationValues(wheelAxisValues(Joystick::AxisMin, kPedalFloored, kPedalFloored));
+    js->_recordAxisCalibrationValues(wheelAxisValues(Joystick::AxisMax, kPedalReleased, kPedalReleased));
+    js->_recordAxisCalibrationValues(wheelAxisValues(0, kPedalReleased, kPedalReleased));
+    js->finishAxisCalibration();
+
+    // Pedals resting at the top of their travel are reversed, so a floored pedal reads 100%
+    const QList<int> brakeFloored = wheelAxisValues(0, kPedalReleased, kPedalFloored);
+    QVERIFY(js->axisCalibrationInfo(kBrakeAxis).value("reversed").toBool());
+    QCOMPARE(js->calibratedAxisValue(kBrakeAxis, brakeFloored), 1.0);
+
+    // Turning steering right should read negative on this wheel, so its direction is reversed by hand
+    QSignalSpy changedSpy(js, &Joystick::axisCalibrationChanged);
+    const QList<int> halfRight = wheelAxisValues(16384, kPedalReleased, kPedalReleased);
+    const double halfRightBefore = js->calibratedAxisValue(kSteeringAxis, halfRight);
+    js->setAxisReversed(kSteeringAxis, true);
+    QCOMPARE(changedSpy.count(), 1);
+    QCOMPARE(js->calibratedAxisValue(kSteeringAxis, halfRight), -halfRightBefore);
+
+    // Setting the same direction again does nothing
+    js->setAxisReversed(kSteeringAxis, true);
+    QCOMPARE(changedSpy.count(), 1);
+
+    // The direction is saved with the calibration
+    js->_loadFromSettingsIntoCalibrationData();
+    QVERIFY(js->axisCalibrationInfo(kSteeringAxis).value("reversed").toBool());
+
+    // Without a calibration the direction applies but is not saved
+    js->settings()->calibrated()->setRawValue(false);
+    js->setAxisReversed(kSteeringAxis, false);
+    QVERIFY(!js->axisCalibrationInfo(kSteeringAxis).value("reversed").toBool());
+}
+
+void JoystickTest::_axisCalibrationInvalidArgumentsTest()
+{
+    JoystickSDL* js = _createWheel(QStringLiteral("Wheel Invalid Arguments Test"), kWheelAxisCount);
+    QVERIFY(js != nullptr);
+    const QList<int> values = wheelAxisValues(16384, kPedalReleased, kPedalReleased);
+    QSignalSpy changedSpy(js, &Joystick::axisCalibrationChanged);
+
+    // Axes beyond the device's axis count are ignored
+    const QRegularExpression invalidAxis(QStringLiteral("Invalid axis index 8"));
+    for (int i = 0; i < 4; i++) {
+        expectLogMessage("Joystick.Joystick", QtWarningMsg, invalidAxis);
+    }
+    QVERIFY(js->axisCalibrationInfo(kWheelAxisCount).isEmpty());
+    QCOMPARE(js->calibratedAxisValue(kWheelAxisCount, values), 0.0);
+    js->setAxisTrim(kWheelAxisCount, 0.1);
+    js->setAxisReversed(kWheelAxisCount, true);
+    for (int i = 0; i < 4; i++) {
+        verifyExpectedLogMessage();
+    }
+
+    // Trim ignores non-numbers and values it already has
+    js->setAxisTrim(kSteeringAxis, std::nan(""));
+    js->setAxisTrim(kSteeringAxis, 0.0);
+    QCOMPARE(changedSpy.count(), 0);
+
+    // Functions outside the axis function list are rejected
+    expectLogMessage("Joystick.Joystick", QtWarningMsg, QRegularExpression(QStringLiteral("Invalid axis function")));
+    QVERIFY(js->axisMixInputs(Joystick::maxAxisFunction).isEmpty());
+    verifyExpectedLogMessage();
+    expectLogMessage("Joystick.Joystick", QtWarningMsg, QRegularExpression(QStringLiteral("Invalid axis function")));
+    js->setAxisMixInputs(-1, {mixInput(kGasAxis, 1.0)});
+    verifyExpectedLogMessage();
+    expectLogMessage("Joystick.Joystick", QtWarningMsg, QRegularExpression(QStringLiteral("Invalid axis function")));
+    QCOMPARE(js->axisMixPreview(Joystick::maxAxisFunction, values), 0.0);
+    verifyExpectedLogMessage();
+}
+
+void JoystickTest::_axisMixFunctionNamesTest()
+{
+    JoystickSDL* js = _createWheel(QStringLiteral("Wheel Mix Names Test"), kWheelAxisCount);
+    QVERIFY(js != nullptr);
+
+    // The Mixing tab lists the outputs in AxisFunction_t order
+    const QStringList names = js->property("axisMixFunctionNames").toStringList();
+    QCOMPARE(names.count(), static_cast<qsizetype>(Joystick::maxAxisFunction));
+    QCOMPARE(names.at(Joystick::rollFunction), QStringLiteral("Roll"));
+    QCOMPARE(names.at(Joystick::throttleFunction), QStringLiteral("Throttle"));
+    QCOMPARE(names.at(Joystick::rollExtensionFunction), QStringLiteral("Roll Extension"));
+    QCOMPARE(names.at(Joystick::additionalAxis6Function), QStringLiteral("Aux 6"));
+}
+
+void JoystickTest::_axisMixPreviewWithoutMixTest()
+{
+    JoystickSDL* js = _createWheel(QStringLiteral("Wheel Preview Test"), kWheelAxisCount);
+    QVERIFY(js != nullptr);
+    js->_setJoystickAxisForAxisFunction(Joystick::rollFunction, kSteeringAxis);
+
+    // An output without a mix previews its assigned axis, and an output with neither previews zero
+    const QList<int> halfRight = wheelAxisValues(16384, kPedalReleased, kPedalReleased);
+    QVERIFY(qAbs(js->axisMixPreview(Joystick::rollFunction, halfRight) - 0.5) < 0.001);
+    QCOMPARE(js->axisMixPreview(Joystick::yawFunction, halfRight), 0.0);
+}
+
+void JoystickTest::_axisMixInvalidStoredAxisTest()
+{
+    const QString name = QStringLiteral("Wheel Axis Count Change Test");
+
+    // Throttle mixed from the gas pedal and an eighth axis, saved while the wheel reported 8 axes
+    JoystickSDL* js = _createWheel(name, kWheelAxisCount);
+    QVERIFY(js != nullptr);
+    js->setAxisMixInputs(Joystick::throttleFunction, {mixInput(kGasAxis, 1.0), mixInput(kWheelAxisCount - 1, 0.5)});
+    QCOMPARE(js->axisMixInputs(Joystick::throttleFunction).count(), 2);
+    _discoveredJoysticks.clear();
+    _mockJoystick.reset();
+    _pumpEvents();
+    (void) JoystickSDL::discover();
+
+    // The same wheel reconnected in a mode reporting 4 axes drops the input on the missing axis. The virtual
+    // wheel and the joystick discovered for it are both Joysticks that load the saved mix, so it warns twice.
+    const QRegularExpression missingAxis(QStringLiteral("Ignoring mix input with invalid axis 7"));
+    expectLogMessage("Joystick.Joystick", QtWarningMsg, missingAxis);
+    expectLogMessage("Joystick.Joystick", QtWarningMsg, missingAxis);
+    js = _createWheel(name, 4);
+    QVERIFY(js != nullptr);
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
+    const QVariantList inputs = js->axisMixInputs(Joystick::throttleFunction);
+    QCOMPARE(inputs.count(), 1);
+    QCOMPARE(inputs.at(0).toMap().value("axis").toInt(), kGasAxis);
+
+    js->setAxisMixInputs(Joystick::throttleFunction, {});
+}
+
+void JoystickTest::_axisCalibrationFromPollingTest()
+{
+    JoystickSDL* js = _createWheel(QStringLiteral("Wheel Polling Calibration Test"), kWheelAxisCount);
+    QVERIFY(js != nullptr);
+    QVERIFY(js->_open());
+    js->settings()->calibrated()->setRawValue(false);
+    js->_pollingFlags = Joystick::PollingForConfiguration;
+    js->_axisElapsedTimer.start();
+    QSignalSpy rawSpy(js, &Joystick::rawChannelValuesChanged);
+
+    // Reports the axis positions through the polling loop, as the Axes tab sees them
+    const auto poll = [this, js, &rawSpy](int steering, int gas, int brake) {
+        if (!_mockJoystick->setAxis(kSteeringAxis, steering) || !_mockJoystick->setAxis(kGasAxis, gas) ||
+            !_mockJoystick->setAxis(kBrakeAxis, brake) || !_mockJoystick->setAxis(kClutchAxis, kPedalReleased)) {
+            return false;
+        }
+        _pumpEvents();
+        if (!js->_update()) {
+            return false;
+        }
+        const qsizetype reports = rawSpy.count();
+        return QTest::qWaitFor(
+            [js, &rawSpy, reports]() {
+                js->_handleAxis();
+                return rawSpy.count() > reports;
+            },
+            TestTimeout::mediumMs());
+    };
+
+    // Full lock both ways with the pedals floored, then everything released
+    js->startAxisCalibration();
+    QVERIFY(poll(Joystick::AxisMin, kPedalFloored, kPedalFloored));
+    QVERIFY(poll(Joystick::AxisMax, kPedalFloored, kPedalFloored));
+    QVERIFY(poll(0, kPedalReleased, kPedalReleased));
+    js->finishAxisCalibration();
+
+    QVERIFY(js->settings()->calibrated()->rawValue().toBool());
+    QCOMPARE(rawSpy.last().at(0).value<QVector<int>>().value(kGasAxis), kPedalReleased);
+    QVERIFY(js->axisCalibrationInfo(kGasAxis).value("oneSided").toBool());
+    QVERIFY(!js->axisCalibrationInfo(kSteeringAxis).value("oneSided").toBool());
+    QCOMPARE(js->calibratedAxisValue(kGasAxis, wheelAxisValues(0, kPedalFloored, kPedalReleased)), 1.0);
+    QCOMPARE(js->calibratedAxisValue(kSteeringAxis, wheelAxisValues(Joystick::AxisMax, 0, 0)), 1.0);
+
+    js->_pollingFlags = Joystick::PollingNone;
+    js->_close();
+    js->settings()->calibrated()->setRawValue(false);
+}
+
+void JoystickTest::_commandButtonActionTest()
+{
+    JoystickManager* manager = JoystickManager::instance();
+    TestFixtures::LocalHttpTestServer server;
+    QVERIFY(server.listen());
+    server.installHttpResponder(QByteArray(), 200, "text/plain");
+    manager->setCommandActions(
+        {QVariantMap{{"name", "Lights"}, {"type", "rest"}, {"method", "PUT"}, {"url", server.url("/flash?state=on")}}});
+
+    JoystickSDL* js = _createWheel(QStringLiteral("Wheel Command Button Test"), kWheelAxisCount);
+    QVERIFY(js != nullptr);
+
+    AvailableButtonAction* lights = nullptr;
+    for (int i = 0; i < js->_availableButtonActions->count(); i++) {
+        auto* const action = qobject_cast<AvailableButtonAction*>(js->_availableButtonActions->get(i));
+        if (action && (action->action() == JoystickManager::commandActionTitle(QStringLiteral("Lights")))) {
+            lights = action;
+        }
+    }
+    QVERIFY(lights != nullptr);
+
+    // Pressing the button runs the command on the manager's thread
+    lights->onDown()();
+    QTRY_VERIFY_WITH_TIMEOUT(server.lastRequest().startsWith("PUT /flash?state=on HTTP/1.1"), TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(manager->findChildren<QNetworkReply*>().isEmpty(), TestTimeout::mediumMs());
+
+    manager->setCommandActions({});
 }
 
 UT_REGISTER_TEST(JoystickTest, TestLabel::Unit, TestLabel::Joystick)
