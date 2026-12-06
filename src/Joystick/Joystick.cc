@@ -51,6 +51,7 @@ static constexpr const char* kAxisMaxKey = "max";
 static constexpr const char* kAxisCenterKey = "center";
 static constexpr const char* kAxisDeadbandKey = "deadband";
 static constexpr const char* kAxisReversedKey = "reversed";
+static constexpr const char* kAxisTrimKey = "trim";
 static constexpr const char* kAxisMixArrayGroup = "JoystickAxisMixArray";
 static constexpr const char* kAxisMixInputsArray = "inputs";
 static constexpr const char* kAxisMixAxisKey = "axis";
@@ -348,6 +349,8 @@ void Joystick::_loadAxisSettings(bool joystickCalibrated, int transmitterMode)
         axisCalibration.max = axisSettings.value(maxKey, axisCalibration.max).toInt();
         axisCalibration.deadband = axisSettings.value(deadbandKey, axisCalibration.deadband).toInt();
         axisCalibration.reversed = axisSettings.value(reversedKey, axisCalibration.reversed).toBool();
+        axisCalibration.trim = std::clamp(axisSettings.value(QString::fromLatin1(kAxisTrimKey), 0.0f).toFloat(),
+                                          kAxisTrimMin, kAxisTrimMax);
 
         qCDebug(JoystickLog)
             << "    "
@@ -432,6 +435,7 @@ void Joystick::_saveAxisSettings(int transmitterMode)
         axisSettings.setValue(maxKey, calibration->max);
         axisSettings.setValue(deadbandKey, calibration->deadband);
         axisSettings.setValue(reversedKey, calibration->reversed);
+        axisSettings.setValue(QString::fromLatin1(kAxisTrimKey), calibration->trim);
         if (function == maxAxisFunction) {
             axisSettings.remove(functionKey);
         } else {
@@ -836,6 +840,7 @@ float Joystick::_adjustRange(int value, const AxisCalibration_t &calibration, bo
     if (calibration.reversed) {
         correctedValue *= -1.0f;
     }
+    correctedValue += calibration.trim;
 
     return std::max(-1.0f, std::min(correctedValue, 1.0f));
 }
@@ -990,7 +995,9 @@ void Joystick::finishAxisCalibration()
     }
 
     for (int axis = 0; axis < _axisCount; axis++) {
+        const float trim = _rgCalibration[axis].trim;
         _rgCalibration[axis] = _calibrationFromRecordedRange(recordedMin[axis], recordedMax[axis], recordedRest[axis]);
+        _rgCalibration[axis].trim = trim;
         qCDebug(JoystickLog) << "axis:" << axis << "min:" << _rgCalibration[axis].min
                              << "max:" << _rgCalibration[axis].max << "center:" << _rgCalibration[axis].center
                              << "reversed:" << _rgCalibration[axis].reversed;
@@ -1012,7 +1019,26 @@ QVariantMap Joystick::axisCalibrationInfo(int axis) const
         {QStringLiteral("oneSided"),
          (calibration.center == calibration.min) || (calibration.center == calibration.max)},
         {QStringLiteral("reversed"), calibration.reversed},
+        {QStringLiteral("trim"), calibration.trim},
     };
+}
+
+void Joystick::setAxisTrim(int axis, double trim)
+{
+    if (!_validAxis(axis) || !std::isfinite(trim)) {
+        return;
+    }
+
+    const float clampedTrim = std::clamp(static_cast<float>(trim), kAxisTrimMin, kAxisTrimMax);
+    if (_rgCalibration[axis].trim == clampedTrim) {
+        return;
+    }
+
+    _rgCalibration[axis].trim = clampedTrim;
+    if (_joystickSettings.calibrated()->rawValue().toBool()) {
+        _saveFromCalibrationDataIntoSettings();
+    }
+    emit axisCalibrationChanged();
 }
 
 void Joystick::setAxisReversed(int axis, bool reversed)

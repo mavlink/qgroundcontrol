@@ -523,6 +523,42 @@ void JoystickTest::_axisCalibrationTest()
     js->settings()->calibrated()->setRawValue(false);
 }
 
+void JoystickTest::_axisTrimTest()
+{
+    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Axis Trim Test"), 2, 8, 0));
+    QVERIFY(_mockJoystick->isValid());
+    _pumpEvents();
+    _discoveredJoysticks = JoystickSDL::discover();
+    JoystickSDL* js = _findJoystickByInstanceId(_mockJoystick->instanceId());
+    QVERIFY(js != nullptr);
+    js->settings()->calibrated()->setRawValue(true);
+
+    const QList<int> centered = {0, 0};
+    const QList<int> fullRight = {Joystick::AxisMax, 0};
+
+    // Trim offsets the calibrated value, which stays within -1:1
+    js->setAxisTrim(0, 0.1);
+    QVERIFY(qAbs(js->calibratedAxisValue(0, centered) - 0.1) < 0.0001);
+    QCOMPARE(js->calibratedAxisValue(0, fullRight), 1.0);
+
+    // Trim is limited to its range
+    js->setAxisTrim(0, 2.0);
+    QCOMPARE(js->axisCalibrationInfo(0).value("trim").toFloat(), Joystick::kAxisTrimMax);
+
+    // Trim is saved, and kept when the axes are calibrated again
+    js->setAxisTrim(0, -0.05);
+    js->_loadFromSettingsIntoCalibrationData();
+    QVERIFY(qAbs(js->axisCalibrationInfo(0).value("trim").toDouble() + 0.05) < 0.0001);
+    js->startAxisCalibration();
+    js->_recordAxisCalibrationValues({Joystick::AxisMin, 0});
+    js->_recordAxisCalibrationValues({Joystick::AxisMax, 0});
+    js->_recordAxisCalibrationValues(centered);
+    js->finishAxisCalibration();
+    QVERIFY(qAbs(js->calibratedAxisValue(0, centered) + 0.05) < 0.0001);
+
+    js->settings()->calibrated()->setRawValue(false);
+}
+
 void JoystickTest::_axisMixTest()
 {
     _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Axis Mix Test"), 4, 8, 0));
