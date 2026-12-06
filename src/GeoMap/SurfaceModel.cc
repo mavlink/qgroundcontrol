@@ -57,6 +57,10 @@ float maxHeightOf(const QList<float>& heights)
     return maxHeight;
 }
 
+/// Zoom levels from a patch to the tiles of the size of its cells
+constexpr int kCellZoomDelta = 4;
+static_assert((1 << kCellZoomDelta) == SurfaceModel::kGridSize);
+
 /// Edge of a boundary vertex; the cliff metric never reports corners
 QString boundaryLabel(int row, int col, int gridSize)
 {
@@ -366,6 +370,172 @@ std::optional<double> SurfaceModel::renderedHeightAt(const QPointF& world) const
         return PatchMesh::surfaceHeight(it->heights, kGridSize, deltas, row, col);
     }
     return std::nullopt;
+}
+
+QHash<TileMath::TileKey, size_t> SurfaceModel::_overlappedPatches(int& finestZoom) const
+{
+    QHash<TileMath::TileKey, size_t> overlapped;
+    finestZoom = TileMath::kMinZoom;
+    for (auto it = _patches.cbegin(); it != _patches.cend(); ++it) {
+        finestZoom = std::max(finestZoom, it.key().zoom);
+        TileMath::TileKey ancestor = it.key();
+        while (ancestor.zoom > TileMath::kMinZoom) {
+            ancestor = TileMath::TileKey{ancestor.x >> 1, ancestor.y >> 1, ancestor.zoom - 1};
+            if (_patches.contains(ancestor)) {
+                // Order-independent: the patches are walked in no particular order
+                overlapped[ancestor] += qHash(it.key());
+            }
+        }
+    }
+    return overlapped;
+}
+
+QList<SurfaceModel::RenderedPatch> SurfaceModel::renderedPatches(const QRectF& region) const
+{
+    QList<RenderedPatch> patches;
+    const QRectF bounds = region.normalized();
+    int finestZoom = 0;
+    const QHash<TileMath::TileKey, size_t> overlapped = _overlappedPatches(finestZoom);
+    for (auto it = _patches.cbegin(); it != _patches.cend(); ++it) {
+        if (!patchRect(it.key()).intersects(bounds)) {
+            continue;
+        }
+        const QList<int> deltas = edgeLodDeltas(it.key());
+        const size_t heightsHash = qHashBits(it->heights.constData(), it->heights.size() * sizeof(float));
+        const auto overlap = overlapped.constFind(it.key());
+        const bool isOverlapped = overlap != overlapped.cend();
+        patches.append(RenderedPatch{
+            it.key(),
+            qHashMulti(0, heightsHash, deltas[0], deltas[1], deltas[2], deltas[3], isOverlapped ? *overlap : size_t(0)),
+            isOverlapped ? finestZoom : -1});
+    }
+    return patches;
+}
+
+QList<PatchMesh::Triangle> SurfaceModel::renderedTriangles(const RenderedPatch& patch, const QRectF& region) const
+{
+    QList<PatchMesh::Triangle> triangles;
+    const TileMath::TileKey& key = patch.key;
+    const QRectF bounds = region.normalized();
+    const QRectF rect = patchRect(key);
+    const auto it = _patches.constFind(key);
+    if ((it == _patches.cend()) || !rect.intersects(bounds)) {
+        return triangles;
+    }
+    // A patch retiring behind resident replacements still overlaps them
+    const bool isOverlapped = patch.maskZoom > key.zoom;
+    const int finestZoom = patch.maskZoom;
+
+    const double cell = rect.width() / kGridSize;
+    // Row 0 is the north (max y) edge
+    const double north = rect.top() + rect.height();
+    const auto cellIndex = [cell](double offset) {
+        return std::clamp(static_cast<int>(std::floor(offset / cell)), 0, kGridSize - 1);
+    };
+    const int firstCol = cellIndex(bounds.left() - rect.left());
+    const int lastCol = cellIndex(bounds.right() - rect.left());
+    const int firstRow = cellIndex(north - bounds.bottom());
+    const int lastRow = cellIndex(north - bounds.top());
+    const QList<int> edgeDeltas = edgeLodDeltas(key);
+    const PatchMesh::LodDeltas deltas{edgeDeltas[0], edgeDeltas[1], edgeDeltas[2], edgeDeltas[3]};
+    const auto corner = [&](int row, int col) { return QPointF(rect.left() + (col * cell), north - (row * cell)); };
+    // The tiles, from the size of a cell down, that have a patch inside them: such a patch draws only part of the cell
+    const int cellZoom = key.zoom + kCellZoomDelta;
+    QSet<TileMath::TileKey> partlyDrawnFiner;
+    if (isOverlapped && (finestZoom > cellZoom)) {
+        for (auto finer = _patches.cbegin(); finer != _patches.cend(); ++finer) {
+            TileMath::TileKey tile = finer.key();
+            const int zoomDelta = tile.zoom - key.zoom;
+            if ((tile.zoom <= cellZoom) || ((tile.x >> zoomDelta) != key.x) || ((tile.y >> zoomDelta) != key.y)) {
+                continue;
+            }
+            while (tile.zoom > cellZoom) {
+                tile = TileMath::TileKey{tile.x >> 1, tile.y >> 1, tile.zoom - 1};
+                if (partlyDrawnFiner.contains(tile)) {
+                    break;
+                }
+                partlyDrawnFiner.insert(tile);
+            }
+        }
+    }
+    // heights are those of the north-west, north-east, south-west and south-east corners
+    const auto appendQuad = [&triangles](const QPointF& southWest, const QPointF& northEast,
+                                         const std::array<double, 4>& heights) {
+        const QPointF northWest(southWest.x(), northEast.y());
+        const QPointF southEast(northEast.x(), southWest.y());
+        // The two triangles of a cell share the north-east to south-west diagonal, see PatchMesh::surfaceHeight
+        triangles.append(PatchMesh::Triangle{{northWest, southWest, northEast}, {heights[0], heights[2], heights[1]}});
+        triangles.append(PatchMesh::Triangle{{southEast, northEast, southWest}, {heights[3], heights[1], heights[2]}});
+    };
+    // The parts of a cell that no finer patch draws, as the cell is drawn there. Each is split along the same
+    // diagonal as the cell, so that its two triangles each lie within one of the cell's.
+    const auto appendPartsNotDrawnFiner = [&](const TileMath::TileKey& cellTile) {
+        const auto drawnHeight = [&](const QPointF& world) {
+            return PatchMesh::surfaceHeight(it->heights, kGridSize, deltas, (north - world.y()) / cell,
+                                            (world.x() - rect.left()) / cell);
+        };
+        QVarLengthArray<TileMath::TileKey, 16> tiles{cellTile};
+        while (!tiles.isEmpty()) {
+            const TileMath::TileKey tile = tiles.last();
+            tiles.removeLast();
+            if (_patches.contains(tile)) {
+                continue;
+            }
+            if (partlyDrawnFiner.contains(tile)) {
+                for (int quarter = 0; quarter < 4; quarter++) {
+                    tiles.append(TileMath::TileKey{(tile.x << 1) + (quarter & 1), (tile.y << 1) + (quarter >> 1),
+                                                   tile.zoom + 1});
+                }
+                continue;
+            }
+            const QRectF quad = patchRect(tile);
+            const QPointF southWest = quad.topLeft();
+            const QPointF northEast = quad.bottomRight();
+            appendQuad(southWest, northEast,
+                       {drawnHeight(QPointF(southWest.x(), northEast.y())), drawnHeight(northEast),
+                        drawnHeight(southWest), drawnHeight(QPointF(northEast.x(), southWest.y()))});
+        }
+    };
+    // Drawn heights of the vertices from firstCol on, a row at a time: every cell shares its corners
+    const size_t rowVertices = static_cast<size_t>(lastCol - firstCol) + 2;
+    std::vector<double> northHeights(rowVertices);
+    std::vector<double> southHeights(rowVertices);
+    const auto fillRowHeights = [&](int row, std::vector<double>& heights) {
+        for (int col = firstCol; col <= (lastCol + 1); col++) {
+            heights[static_cast<size_t>(col - firstCol)] =
+                PatchMesh::vertexHeight(it->heights, kGridSize, deltas, row, col);
+        }
+    };
+    triangles.reserve(qsizetype(lastRow - firstRow + 1) * (lastCol - firstCol + 1) * 2);
+    fillRowHeights(firstRow, northHeights);
+    for (int row = firstRow; row <= lastRow; row++) {
+        fillRowHeights(row + 1, southHeights);
+        for (int col = firstCol; col <= lastCol; col++) {
+            bool finerPatchDraws = false;
+            if (isOverlapped) {
+                const QPointF center = corner(row, col) + QPointF(cell / 2, -cell / 2);
+                // Down to the patches of the size of the cell, which draw all of it
+                for (int zoom = key.zoom + 1; (zoom <= std::min(finestZoom, cellZoom)) && !finerPatchDraws; zoom++) {
+                    finerPatchDraws = _patches.contains(TileMath::tileForWorld(center, zoom));
+                }
+                if (!finerPatchDraws && (finestZoom > cellZoom)) {
+                    const TileMath::TileKey cellTile = TileMath::tileForWorld(center, cellZoom);
+                    if (partlyDrawnFiner.contains(cellTile)) {
+                        appendPartsNotDrawnFiner(cellTile);
+                        continue;
+                    }
+                }
+            }
+            if (finerPatchDraws) {
+                continue;
+            }
+            const size_t west = static_cast<size_t>(col - firstCol);
+            appendQuad(corner(row + 1, col), corner(row, col + 1),
+                       {northHeights[west], northHeights[west + 1], southHeights[west], southHeights[west + 1]});
+        }
+        std::swap(northHeights, southHeights);
+    }
+    return triangles;
 }
 
 QList<int> SurfaceModel::edgeLodDeltas(const TileMath::TileKey& key) const

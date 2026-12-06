@@ -246,6 +246,50 @@ void GeoMapCameraTest::_worldToScreen()
     }
 }
 
+void GeoMapCameraTest::_segmentIsCutAtTheNearPlane()
+{
+    {
+        const GeoMapCamera camera;
+        QVERIFY(!camera.worldSegmentToScreen(QPointF(0, 0), 0, QPointF(1, 1), 0).has_value());
+    }
+
+    GeoMapCamera camera;
+    setupCamera(camera, 60.0);
+    const QPointF center = TileMath::geoToWorld(kCenter);
+    // Heading 0: the camera looks north from south of the center
+    const QPointF behind = camera.cameraGroundPosition() - QPointF(0, camera.distance());
+    const QPointF farBehind = behind - QPointF(0, camera.distance());
+    const QPointF inFront = center + ((behind - center) * 0.1);
+    QVERIFY(!camera.worldToScreen(behind).has_value());
+
+    const auto whole = camera.worldSegmentToScreen(center, 0, inFront, 0);
+    QVERIFY(whole.has_value());
+    QVERIFY(!whole->fromCut && !whole->toCut);
+    QCOMPARE_LT(groundDistance(whole->from, *camera.worldToScreen(center)), 0.01);
+    QCOMPARE_LT(groundDistance(whole->to, *camera.worldToScreen(inFront)), 0.01);
+
+    // The part in front stays on the line through the segment, which goes on past inFront to where it is cut
+    const auto cut = camera.worldSegmentToScreen(center, 0, behind, 0);
+    QVERIFY(cut.has_value());
+    QVERIFY(!cut->fromCut && cut->toCut);
+    QCOMPARE_LT(groundDistance(cut->from, whole->from), 0.01);
+    const QPointF drawn = cut->to - cut->from;
+    const QPointF known = whole->to - whole->from;
+    const double drawnLength = std::hypot(drawn.x(), drawn.y());
+    const double knownLength = std::hypot(known.x(), known.y());
+    QVERIFY(std::isfinite(drawnLength));
+    QCOMPARE_GT(drawnLength, knownLength);
+    QCOMPARE_GT(((drawn.x() * known.x()) + (drawn.y() * known.y())) / (drawnLength * knownLength), 1.0 - 1e-9);
+
+    const auto reversed = camera.worldSegmentToScreen(behind, 0, center, 0);
+    QVERIFY(reversed.has_value());
+    QVERIFY(reversed->fromCut && !reversed->toCut);
+    QCOMPARE_LT(groundDistance(reversed->from, cut->to), 0.01);
+    QCOMPARE_LT(groundDistance(reversed->to, cut->from), 0.01);
+
+    QVERIFY(!camera.worldSegmentToScreen(behind, 0, farBehind, 0).has_value());
+}
+
 void GeoMapCameraTest::_groundPointCapped()
 {
     // No viewport: the only failure mode

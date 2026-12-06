@@ -48,6 +48,7 @@ class GeoMapCamera : public QObject
     Q_PROPERTY(bool isTopDown READ isTopDown NOTIFY tiltChanged)
     Q_PROPERTY(Mode mode READ mode WRITE setMode NOTIFY modeChanged)
     Q_PROPERTY(qreal default3DTilt READ default3DTilt CONSTANT)
+    Q_PROPERTY(qreal clipNear READ clipNear NOTIFY distanceChanged)
     Q_PROPERTY(QPointF sceneOrigin READ sceneOrigin WRITE setSceneOrigin NOTIFY scenePoseChanged)
     Q_PROPERTY(QVector3D scenePosition READ scenePosition NOTIFY scenePoseChanged)
     Q_PROPERTY(QQuaternion sceneRotation READ sceneRotation NOTIFY scenePoseChanged)
@@ -133,6 +134,10 @@ public:
     void setMode(Mode mode);
 
     qreal default3DTilt() const { return kDefault3DTilt; }
+
+    /// Depth of the near clip plane the scene is drawn with. Scales with distance so the surface stays visible
+    /// from close-up through whole-earth views.
+    qreal clipNear() const;
 
     /// Restore the default pose at the current center (heading 0, tilt 0, default distance)
     Q_INVOKABLE void reset();
@@ -287,6 +292,20 @@ public:
     /// pixels. Double precision throughout. Returns std::nullopt when the point is
     /// at or behind the camera plane or the viewport is not set.
     std::optional<QPointF> worldToScreen(const QPointF& worldGround, double worldZ = 0.0) const;
+
+    /// The part of a world-space segment that is drawn, in screen pixels
+    struct ScreenSegment
+    {
+        QPointF from;
+        QPointF to;
+        bool fromCut = false;  ///< from is where the segment comes through the near clip plane, not its start
+        bool toCut = false;    ///< to is where the segment goes through the near clip plane, not its end
+    };
+
+    /// Projects the part of a world-space segment (as for worldToScreen) that is beyond the near clip plane, where
+    /// the scene is drawn. Returns std::nullopt when none of it is or the viewport is not set.
+    std::optional<ScreenSegment> worldSegmentToScreen(const QPointF& fromGround, double fromZ, const QPointF& toGround,
+                                                      double toZ) const;
 
 signals:
     void centerChanged();

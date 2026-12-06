@@ -39,6 +39,32 @@ function coordinateUnderCursor(camera, target, startZ, sceneScale, heightAt) {
     return coordinate
 }
 
+// Points to draw a path through so that it can follow the ground between its own points: every leg longer than spacing
+// gets evenly spaced points in between, at most spacing apart. lengthOf(from, to) answers the length of a leg and
+// between(from, to, fraction) a point of it. A spacing of 0 keeps the points.
+function subdividedPath(points, spacing, lengthOf, between) {
+    const path = []
+    for (let i = 0; i < points.length; i++) {
+        if (i > 0 && spacing > 0) {
+            const steps = Math.ceil(lengthOf(points[i - 1], points[i]) / spacing)
+            for (let step = 1; step < steps; step++) {
+                path.push(between(points[i - 1], points[i], step / steps))
+            }
+        }
+        path.push(points[i])
+    }
+    return path
+}
+
+// The leg of a path of pointCount evenly spaced points that is fraction of the way along it: the index of the point the
+// leg starts at and how far along the leg that is.
+function legAtFraction(pointCount, fraction) {
+    const legs = pointCount - 1
+    const position = fraction * legs
+    const index = Math.min(Math.floor(position), legs - 1)
+    return { index: index, fraction: position - index }
+}
+
 // Height of spline sample `index` above the straight altitude ramp between the first and last samples: the curve's own
 // vertical shape (FlightPathSegment::_hermiteSplinePath), 0 while an altitude is unknown. A terrain-frame spline adds
 // this to its height-above-terrain ramp.

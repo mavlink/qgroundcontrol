@@ -20,6 +20,7 @@
 #include <QtCore/QSet>
 #include <QtCore/QVarLengthArray>
 
+#include "PatchMesh.h"
 #include "TileMath.h"
 
 class GeoMapCamera;
@@ -105,6 +106,15 @@ public:
     /// mesh (triangles, stitched edges) of the finest resident patch covering
     /// it, so items sit on what is drawn. std::nullopt where no patch renders.
     std::optional<double> renderedHeightAt(const QPointF& world) const;
+
+    using RenderedPatch = PatchMesh::RenderedPatch<TileMath::TileKey>;
+
+    /// The patches that draw the surface in a world region
+    QList<RenderedPatch> renderedPatches(const QRectF& region) const;
+
+    /// The triangles of a patch from renderedPatches that reach into a world region, as drawn (stitched edges
+    /// included). Where patches overlap only the finest one has triangles, as for renderedHeightAt.
+    QList<PatchMesh::Triangle> renderedTriangles(const RenderedPatch& patch, const QRectF& region) const;
 
     /// How many LOD levels coarser the resident neighbor across each edge
     /// renders, as {north, south, west, east} for PatchGeometry stitching.
@@ -197,6 +207,8 @@ private:
                             QVarLengthArray<QRectF, 8>& churnRects);
     void _notifyEdgeChurn(const QVarLengthArray<QRectF, 8>& churnRects);
     void _repinAncestors();
+    /// Resident patches that still overlap resident replacements, with a hash of those; sets the finest resident zoom
+    QHash<TileMath::TileKey, size_t> _overlappedPatches(int& finestZoom) const;
 
     GeoMapCamera* const _camera;
     HeightSource* const _heightSource;

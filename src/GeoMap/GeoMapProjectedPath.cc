@@ -10,6 +10,7 @@
 #include "GeoMapProjectedPath.h"
 
 #include <cmath>
+#include <optional>
 
 #include "GeoMapCamera.h"
 #include "GeoScene.h"
@@ -118,6 +119,17 @@ void GeoMapProjectedPath::_rebuild()
     QVariantList points;
     points.reserve(_coordinates.size());
     bool allProjected = !_coordinates.isEmpty();
+    QVariantList lines;
+    QVariantList line;
+    const auto endLine = [&lines, &line] {
+        if (!line.isEmpty()) {
+            lines.append(QVariant(line));
+            line.clear();
+        }
+    };
+    // The point before, unless the line was ended there
+    std::optional<QPointF> previousWorld;
+    double previousSceneZ = 0.0;
 
     GeoMapCamera* const camera = _scene ? _scene->camera() : nullptr;
 
@@ -125,6 +137,8 @@ void GeoMapProjectedPath::_rebuild()
         const QGeoCoordinate coordinate = variant.value<QGeoCoordinate>();
         if (!_scene || !camera || !coordinate.isValid()) {
             allProjected = false;
+            endLine();
+            previousWorld.reset();
             continue;
         }
 
@@ -137,6 +151,21 @@ void GeoMapProjectedPath::_rebuild()
 
         const QPointF world = TileMath::geoToWorld(coordinate);
         const double sceneZ = altitude * _scene->verticalScale() * _scene->terrainScale();
+        if (previousWorld) {
+            const auto segment = camera->worldSegmentToScreen(*previousWorld, previousSceneZ, world, sceneZ);
+            if (segment) {
+                if (line.isEmpty()) {
+                    line.append(segment->from);
+                }
+                line.append(segment->to);
+            }
+            if (!segment || segment->toCut) {
+                endLine();
+            }
+        }
+        previousWorld = world;
+        previousSceneZ = sceneZ;
+
         const auto screen = camera->worldToScreen(world, sceneZ);
         if (!screen) {
             allProjected = false;
@@ -152,6 +181,11 @@ void GeoMapProjectedPath::_rebuild()
     if (allProjected != _projected) {
         _projected = allProjected;
         emit projectedChanged();
+    }
+    endLine();
+    if (lines != _screenLines) {
+        _screenLines = lines;
+        emit screenLinesChanged();
     }
 }
 

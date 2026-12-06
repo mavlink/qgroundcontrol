@@ -332,6 +332,16 @@ double SurfacePatchModel::terrainHeightAt(const QGeoCoordinate& coordinate) cons
     return _surfaceHeightAt(TileMath::geoToWorld(coordinate));
 }
 
+QList<SurfacePatchModel::RenderedPatch> SurfacePatchModel::renderedPatches(const QRectF& region) const
+{
+    return _surfaceModel ? _surfaceModel->renderedPatches(region) : QList<RenderedPatch>();
+}
+
+QList<PatchMesh::Triangle> SurfacePatchModel::renderedTriangles(const RenderedPatch& patch, const QRectF& region) const
+{
+    return _surfaceModel ? _surfaceModel->renderedTriangles(patch, region) : QList<PatchMesh::Triangle>();
+}
+
 double SurfacePatchModel::terrainDataHeightAt(const QGeoCoordinate& coordinate) const
 {
     if (!_heightField || !coordinate.isValid()) {

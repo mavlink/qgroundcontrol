@@ -54,7 +54,7 @@ void TransectStyleComplexItemTest::_testDirty()
         _multiSpy->clearAllSignals();
     }
     rgFacts.clear();
-    _transectStyleItem->adjustSurveAreaPolygon();
+    _transectStyleItem->adjustSurveyAreaPolygon();
     QVERIFY_TRUE_WAIT(_transectStyleItem->dirty(), TestTimeout::mediumMs());
     _transectStyleItem->setDirty(false);
     QVERIFY(!_transectStyleItem->surveyAreaPolygon()->dirty());
@@ -73,7 +73,7 @@ void TransectStyleComplexItemTest::_testRebuildTransects()
     //  _rebuildTransects calls
     //  coveredAreaChanged signal
     //  lastSequenceNumberChanged signal
-    _transectStyleItem->adjustSurveAreaPolygon();
+    _transectStyleItem->adjustSurveyAreaPolygon();
     QVERIFY_TRUE_WAIT(_transectStyleItem->rebuildTransectsPhase1Called, TestTimeout::mediumMs());
     QVERIFY_TRUE_WAIT(_transectStyleItem->recalcCameraShotsCalled, TestTimeout::mediumMs());
     QVERIFY_TRUE_WAIT(_multiSpy->emitted("coveredAreaChanged", "lastSequenceNumberChanged"),
@@ -125,7 +125,7 @@ void TransectStyleComplexItemTest::_testRebuildTransects()
 
 void TransectStyleComplexItemTest::_testDistanceSignalling()
 {
-    _transectStyleItem->adjustSurveAreaPolygon();
+    _transectStyleItem->adjustSurveyAreaPolygon();
     QVERIFY_TRUE_WAIT(_multiSpy->emitted("complexDistanceChanged", "greatestDistanceToChanged"),
                       TestTimeout::mediumMs());
     _transectStyleItem->setDirty(false);
@@ -155,6 +155,38 @@ void TransectStyleComplexItemTest::_testAltitudes()
         if (missionItem->command() == MAV_CMD_NAV_WAYPOINT) {
             qCDebug(UnitTestLog) << missionItem->param7();
         }
+    }
+}
+
+void TransectStyleComplexItemTest::_amslAltitudeIsUnknownWithoutTerrainHeights_data()
+{
+    QTest::addColumn<int>("distanceMode");
+    QTest::addColumn<bool>("known");
+
+    QTest::newRow("absolute") << static_cast<int>(QGroundControlQmlGlobal::AltitudeFrameAbsolute) << true;
+    // The vehicle follows the terrain: the plan only has the height above it, which is not an AMSL altitude
+    QTest::newRow("terrain frame") << static_cast<int>(QGroundControlQmlGlobal::AltitudeFrameTerrain) << false;
+}
+
+void TransectStyleComplexItemTest::_amslAltitudeIsUnknownWithoutTerrainHeights()
+{
+    QFETCH(int, distanceMode);
+    QFETCH(bool, known);
+
+    _transectStyleItem->cameraCalc()->distanceToSurface()->setRawValue(50);
+    _transectStyleItem->cameraCalc()->setDistanceMode(
+        static_cast<QGroundControlQmlGlobal::AltitudeFrame>(distanceMode));
+    _transectStyleItem->adjustSurveyAreaPolygon();
+    QVERIFY(_transectStyleItem->visualTransectPoints().count() >= 2);
+
+    if (known) {
+        QCOMPARE(_transectStyleItem->amslEntryAlt(), 50.0);
+        QCOMPARE(_transectStyleItem->amslExitAlt(), 50.0);
+    } else {
+        QVERIFY2(qIsNaN(_transectStyleItem->amslEntryAlt()),
+                 qPrintable(QStringLiteral("entry at %1").arg(_transectStyleItem->amslEntryAlt())));
+        QVERIFY2(qIsNaN(_transectStyleItem->amslExitAlt()),
+                 qPrintable(QStringLiteral("exit at %1").arg(_transectStyleItem->amslExitAlt())));
     }
 }
 
@@ -190,7 +222,7 @@ void TestTransectStyleItem::_recalcCameraShots()
     recalcCameraShotsCalled = true;
 }
 
-void TestTransectStyleItem::adjustSurveAreaPolygon()
+void TestTransectStyleItem::adjustSurveyAreaPolygon()
 {
     QGeoCoordinate vertex = surveyAreaPolygon()->vertexCoordinate(0);
     vertex.setLatitude(vertex.latitude() + 1);

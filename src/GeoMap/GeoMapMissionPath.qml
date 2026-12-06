@@ -75,14 +75,27 @@ GeoMapItem {
     // Last interior drawn for each spline leg ({to, interior}), keyed by the leg's origin item
     property var _splineInteriors: new Map()
 
-    // Altitude to draw a route point at; amsl is NaN while a terrain-frame item waits on its terrain query
+    // Altitude to draw a route point at; amsl is NaN while a terrain-frame item waits on its terrain query, and for
+    // a survey that follows the terrain, which only has its height above it. Such a survey is drawn over the terrain
+    // data (see GeoMapTransectStyleVisuals), so the path meets it there.
     function _displayAmsl(visualItem, coordinate, amsl) {
         root._terrainRev
-        return GeoMapAltitude.displayAmsl(
-            amsl,
-            visualItem.isSimpleItem ? visualItem.altitude.rawValue : NaN,
-            isNaN(amsl) && root.surfaceModel ? root.surfaceModel.terrainHeightAt(coordinate) : NaN,
-            root.homeTerrainBias)
+        let aglAltitude = NaN
+        let terrainHeight = NaN
+        if (visualItem.isSimpleItem) {
+            aglAltitude = visualItem.altitude.rawValue
+            if (isNaN(amsl) && root.surfaceModel) {
+                terrainHeight = root.surfaceModel.terrainHeightAt(coordinate)
+            }
+        } else {
+            if (visualItem.cameraCalc) {
+                aglAltitude = visualItem.cameraCalc.distanceToSurface.rawValue
+            }
+            if (isNaN(amsl) && root.surfaceModel) {
+                terrainHeight = root.surfaceModel.terrainDataHeightAt(coordinate)
+            }
+        }
+        return GeoMapAltitude.displayAmsl(amsl, aglAltitude, terrainHeight, root.homeTerrainBias)
     }
 
     // Ordered route points ({coordinate, leg}) of every item the vehicle
@@ -151,6 +164,7 @@ GeoMapItem {
                                                              root._displayAmsl(visualItem, visualItem.entryCoordinate,
                                                                                visualItem.amslEntryAlt)),
                         pendingAmsl: isNaN(visualItem.amslEntryAlt),
+                        pendingOnTerrainData: isNaN(visualItem.amslEntryAlt) && !visualItem.isSimpleItem,
                         leg: visualItem.isTakeoffItem ? GeoMapMissionPath.Takeoff
                              : visualItem.isLandCommand ? GeoMapMissionPath.Land
                              : (visualItem.isSimpleItem && visualItem.altitudeFrame === QGroundControl.AltitudeFrameTerrain) ? GeoMapMissionPath.Terrain
@@ -167,6 +181,7 @@ GeoMapItem {
                                                                  root._displayAmsl(visualItem, visualItem.exitCoordinate,
                                                                                    visualItem.amslExitAlt)),
                             pendingAmsl: isNaN(visualItem.amslExitAlt),
+                            pendingOnTerrainData: isNaN(visualItem.amslExitAlt) && !visualItem.isSimpleItem,
                             leg: GeoMapMissionPath.Interior,
                             item: visualItem
                         })
@@ -185,6 +200,7 @@ GeoMapItem {
                                                              home.coordinate.longitude,
                                                              root._displayAmsl(home, home.coordinate, home.amslEntryAlt)),
                         pendingAmsl: isNaN(home.amslEntryAlt),
+                        pendingOnTerrainData: isNaN(home.amslEntryAlt) && !home.isSimpleItem,
                         leg: GeoMapMissionPath.Generic,
                         item: climb ? null : home
                     }]
@@ -460,14 +476,18 @@ GeoMapItem {
     }
 
     readonly property bool _hasTerrainLeg: _routePoints.some(p => p.leg === GeoMapMissionPath.Terrain)
-    readonly property bool _hasPendingAmsl: _routePoints.some(p => p.pendingAmsl)
+    // A route point with an unknown altitude stands on the terrain, see _displayAmsl: a simple item on the drawn
+    // surface, which changes with the view, and any other on the terrain data. A survey that follows the terrain
+    // never gets an altitude, so it must not have the route worked out again whenever the view changes.
+    readonly property bool _hasPendingOnSurface: _routePoints.some(p => p.pendingAmsl && !p.pendingOnTerrainData)
+    readonly property bool _hasPendingOnTerrainData: _routePoints.some(p => p.pendingOnTerrainData)
 
     Connections {
         target: root.surfaceModel
 
         // Draped legs follow the drawn mesh, which also changes on patch churn
         function onTerrainHeightsChanged() {
-            if (root._hasPendingAmsl) {
+            if (root._hasPendingOnSurface) {
                 root._terrainRev++
             }
             if (root._hasTerrainLeg) {
@@ -476,6 +496,9 @@ GeoMapItem {
         }
 
         function onTerrainDataChanged() {
+            if (root._hasPendingOnTerrainData) {
+                root._terrainRev++
+            }
             root._scheduleCollisionRefresh()
         }
     }

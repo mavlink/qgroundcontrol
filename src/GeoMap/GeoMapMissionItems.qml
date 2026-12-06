@@ -18,7 +18,7 @@ import QGroundControl.GeoMap
 /// — every item type states its own visual, simple items included, rather
 /// than special-casing GeoMapWaypointItem outside the dispatch). Items with
 /// no GeoMap-native visual render nothing: the home item (already shown via
-/// its own GeoMapPin) and the Survey/Corridor/Structure complex items, which
+/// its own GeoMapPin) and the Corridor/Structure complex items, which
 /// never appear in the fly-view controller (vehicle downloads reconstruct
 /// only simple items and landing patterns).
 /// Overlapping waypoint markers are grouped (MissionItemIndicatorGroup parity): a
@@ -33,6 +33,7 @@ Item {
     property real homeTerrainBias: 0   ///< See GeoMapWaypointItem.homeTerrainBias
     property bool interactive: false   ///< The current item can be edited by dragging its markers
     property bool pickable: true       ///< The markers take clicks; false lets them through to the map
+    property var mapView               ///< GeoMapView for the polygon tools of the items edited by an area
 
     /// Screen distance within which waypoint markers are grouped: a small marker's radius, as
     /// MissionItemIndicatorGroup. 0 while no waypoint marker is loaded.
@@ -221,6 +222,9 @@ Item {
                 }
                 if (visual.draggable !== undefined) {
                     visual.draggable = Qt.binding(() => root.interactive && object.isCurrentItem)
+                }
+                if (visual.hasOwnProperty("mapView")) {
+                    visual.mapView = Qt.binding(() => root.mapView)
                 }
                 if (visual.hasOwnProperty("collapsed")) {
                     root._trackMarkerSize()

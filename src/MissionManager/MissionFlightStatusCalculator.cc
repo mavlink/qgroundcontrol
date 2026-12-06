@@ -302,7 +302,11 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems,
             // Calculate time/distance
             double hoverTime = distance / _status.hoverSpeed;
             double cruiseTime = distance / _status.cruiseSpeed;
-            double landTime = qAbs(altDifference) / appSettings->offlineEditingDescentSpeed()->rawValue().toDouble();
+            // An item that follows the terrain has no altitude to descend from
+            double landTime =
+                qIsNaN(altDifference)
+                    ? 0.0
+                    : qAbs(altDifference) / appSettings->offlineEditingDescentSpeed()->rawValue().toDouble();
             _addTimeDistance(controllerVehicle, _status.vtolMode == QGCMAVLink::VehicleClassMultiRotor, hoverTime, cruiseTime, landTime, distance, -1);
         }
     }

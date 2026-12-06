@@ -13,6 +13,7 @@
 #include <array>
 
 #include <QtCore/QList>
+#include <QtCore/QPointF>
 
 /// The drawn surface of a patch height grid ((gridSize+1)^2 heights, row-major
 /// from the NW corner, row 0 north). PatchGeometry draws it and SurfaceModel
@@ -62,6 +63,23 @@ inline float vertexHeight(const QList<float>& heights, int gridSize, const LodDe
     const float b = alongCol ? raw(r, base + step) : raw(base + step, c);
     return a + ((b - a) * t);
 }
+
+/// A triangle of the drawn surface: corners in world meters with their drawn heights in true meters
+struct Triangle
+{
+    std::array<QPointF, 3> corners;
+    std::array<double, 3> heights;
+};
+
+/// A patch of the drawn surface, for consumers that keep what they derive from its triangles
+/// (SurfaceModel::renderedPatches) until its signature changes
+template <typename Key>
+struct RenderedPatch
+{
+    Key key;
+    size_t signature = 0;  ///< changes with the triangles the patch draws
+    int maskZoom = -1;     ///< finest resident zoom while finer resident patches overlap this one, else -1
+};
 
 /// Drawn height at a fractional grid position (clamped to [0, gridSize]):
 /// linear within the triangle PatchGeometry draws there. Each cell's two

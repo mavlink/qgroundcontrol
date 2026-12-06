@@ -41,6 +41,7 @@ class GeoMapProjectedPath : public QObject
     Q_PROPERTY(GeoMapItem::AltitudeMode altitudeMode READ altitudeMode WRITE setAltitudeMode NOTIFY altitudeModeChanged)
     Q_PROPERTY(QVariantList screenPoints READ screenPoints NOTIFY screenPointsChanged)
     Q_PROPERTY(bool projected READ projected NOTIFY projectedChanged)
+    Q_PROPERTY(QVariantList screenLines READ screenLines NOTIFY screenLinesChanged)
 
 public:
     explicit GeoMapProjectedPath(QObject* parent = nullptr);
@@ -67,6 +68,11 @@ public:
     /// behind the camera plane, or beyond the horizon)
     bool projected() const { return _projected; }
 
+    /// The path as the lines of it that can be drawn, each a list of screen points: it is cut where it goes
+    /// through the camera's near clip plane, and an invalid coordinate ends a line. For a path that reaches behind
+    /// the camera, which screenPoints cannot draw.
+    QVariantList screenLines() const { return _screenLines; }
+
     /// Points evenly spaced around a circle (great-circle distance/azimuth
     /// from center, closed back to the first point), for consumers that want
     /// a loiter-ring outline as an ordinary coordinates list
@@ -80,6 +86,7 @@ signals:
     void altitudeModeChanged();
     void screenPointsChanged();
     void projectedChanged();
+    void screenLinesChanged();
 
 private slots:
     void _rebuild();
@@ -95,4 +102,5 @@ private:
     GeoMapItem::AltitudeMode _altitudeMode = GeoMapItem::AltitudeMode::ClampToGround;
     QVariantList _screenPoints;
     bool _projected = false;
+    QVariantList _screenLines;
 };
