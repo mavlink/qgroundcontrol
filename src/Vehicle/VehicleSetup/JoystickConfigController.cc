@@ -155,6 +155,7 @@ void JoystickConfigController::_saveStoredCalibrationValues()
         joystickAxisInfo.max = channelInfo->channelMax;
         joystickAxisInfo.reversed = channelInfo->channelReversed;
         joystickAxisInfo.deadband = channelInfo->deadband;
+        joystickAxisInfo.trim = _joystick->getAxisCalibration(chan).trim;
         _joystick->setAxisCalibration(chan, joystickAxisInfo);
 
         if (channelInfo->stickFunction != stickFunctionMax) {

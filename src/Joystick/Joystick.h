@@ -130,6 +130,7 @@ public:
         int center = 0;
         int deadband = 0;
         bool reversed = false;
+        float trim = 0.0f;  ///< Offset added to the -1:1 value, kAxisTrimMin to kAxisTrimMax
 
         void reset() {
             min = AxisMin;
@@ -137,6 +138,7 @@ public:
             center = 0;
             deadband = 0;
             reversed = false;
+            trim = 0.0f;
         }
     };
 
@@ -166,6 +168,9 @@ public:
     };
 
     using AxisMixInputs_t = QList<AxisMixInput_t>;
+
+    static constexpr float kAxisTrimMin = -0.5f;
+    static constexpr float kAxisTrimMax = 0.5f;
 
     static constexpr float kAxisMixWeightMin = -2.0f;
     static constexpr float kAxisMixWeightMax = 2.0f;
@@ -375,9 +380,11 @@ public:
     Q_INVOKABLE void startAxisCalibration();
     Q_INVOKABLE void finishAxisCalibration();
     Q_INVOKABLE void cancelAxisCalibration();
-    /// @return { oneSided, reversed } for @p axis
+    /// @return { oneSided, reversed, trim } for @p axis
     Q_INVOKABLE QVariantMap axisCalibrationInfo(int axis) const;
     Q_INVOKABLE void setAxisReversed(int axis, bool reversed);
+    /// Sets the -0.5:0.5 offset added to the calibrated value of @p axis
+    Q_INVOKABLE void setAxisTrim(int axis, double trim);
     /// @return The calibrated -1:1 value of @p axis for the given raw axis values (for config UI display)
     Q_INVOKABLE double calibratedAxisValue(int axis, const QList<int>& rawAxisValues) const;
 
