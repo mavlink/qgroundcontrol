@@ -18,7 +18,7 @@ Joystick and Gamepad support is enabled using the cross-platform [SDL2](https://
 
 ## PX4 조이스틱 활성화
 
-To enable Joystick support in PX4 you need to set the parameter [`COM_RC_IN_MODE`](https://docs.px4.io/en/main/advanced_config/parameter_reference.html#COM_RC_IN_MODE) to `1` - _Joystick_.
+To enable Joystick support in PX4 you need to set the parameter [`COM_RC_IN_MODE`](https://docs.px4.io/main/en/advanced_config/parameter_reference.html#COM_RC_IN_MODE) to `1` - _Joystick_.
 이 매개변수가 `0`이면 _조이스&#xD2F1;_&#xC774; 설정 옵션으로 제공되지 않습니다.
 
 This is enabled by default for PX4 SITL builds (see the [Parameters](../setup_view/parameters.md) topic for information on how to find and set a particular parameter).
@@ -128,7 +128,7 @@ These options may be useful for specific, unusual setups, for increasing sensibi
 
 ##### 리눅스 우분투 설정
 
-컨트롤러가 Linux에서 무선 환경에서 작동하도록 하려면 [jstest-gtk](https://jstest-gtk.gitlab.io/) 및 [ds4drv](https://github.com/chrippa/ds4drv) 유틸리티를 설치하여야 합니다.
+To make the controller work wirelessly under Linux the [jstest-gtk](https://github.com/Grumbel/jstest-gtk) and [ds4drv](https://github.com/chrippa/ds4drv) utilities are needed.
 
 과정은 다음과 같습니다:
 
@@ -190,7 +190,7 @@ Logitech Gamepad F310은 MacOS "Sierra"에서 USB를 통해 테스트되었습�
 
 ### 로지텍 익스트림 3D 프로
 
-[Logitech Extreme 3D Pro](http://gaming.logitech.com/en-ch/product/extreme-3d-pro-joystick) 조이스틱은 모든 플랫폼(Linux, Windows, Mac OSX)에서 테스트되었습니다.
+The Logitech Extreme 3D Pro Joystick has been tested on all platforms (Linux, Windows, Mac OSX).
 이것은 또한 비틀 수 있는 단일 스틱 컨트롤러입니다. 주 스틱 축은 피치 및 롤에 사용되는 반면 트위스트 동작은 요에 사용됩니다. 스로틀은 별도의 휠에 매핑됩니다.
 
 ### 로지텍 F710 게임패드

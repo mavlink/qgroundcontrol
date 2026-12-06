@@ -14,7 +14,7 @@ To check your data, open your written file in a hex editor. You should see after
 
 ## C++ Sketch for logging MAVLink
 
-The code fragment below shows how to implement logging using [C++ streams](http://www.cplusplus.com/reference/iostream/istream/) from the C++ standard library.
+The code fragment below shows how to implement logging using C++ streams from the C++ standard library.
 
 ```cpp
 //write into mavlink logfile
