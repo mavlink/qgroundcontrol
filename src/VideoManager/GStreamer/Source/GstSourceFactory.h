@@ -32,7 +32,15 @@ struct Config
     /// doesn't end a stream whose TCP-interleaved data stops: there rtspsrc only sends a keep-alive when the time is
     /// up, and it is the receiver's watchdog that notices the stall.
     std::chrono::milliseconds rtspTcpTimeout{5000};
+    /// RTSP only: also sets up the session's audio streams, and exposes the first one's RTP as kAudioPadName.
+    bool audio = false;
 };
+
+/// The source bin's pad that carries the RTP of an RTSP session's audio (Config::audio); its other pad is the video.
+inline constexpr const char* kAudioPadName = "audio_src";
+
+/// Whether @p pad is a source bin's audio pad (kAudioPadName).
+bool isAudioPad(GstPad* pad);
 
 /// Build a source bin for `uri`: `source` [+ `tsdemux`] + `parsebin`, or for RTP over UDP `udpsrc`
 /// [+ `rtpjitterbuffer`] + the codec's depayloader and parser. The same depayloader and parser take the place of an
@@ -44,7 +52,8 @@ struct Config
 /// The RTP over UDP bin has its source pad from the start, and counts its RTP packets itself
 /// (GStreamer::rtpPacketCounts()). The others' ghost pads are wired lazily; for
 /// `rtspsrc`/`tsdemux`/`parsebin` they appear only after upstream produces pads, so callers must connect any
-/// downstream `pad-added` handlers before transitioning to PLAYING.
+/// downstream `pad-added` handlers before transitioning to PLAYING. With Config::audio, an RTSP bin adds its audio pad
+/// (kAudioPadName) the same way.
 ///
 /// Returns the source bin or nullptr on failure.
 GstElement* create(const QString& uri, const Config& config);

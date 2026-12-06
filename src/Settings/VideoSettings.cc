@@ -207,6 +207,7 @@ DECLARE_VIDEO_SETTINGSFACT_VISIBLE(forceVideoDecoder, hasDecoderSettings())
 DECLARE_VIDEO_SETTINGSFACT_VISIBLE(softwareDecoderThreads, hasDecoderSettings())
 DECLARE_SETTINGSFACT(VideoSettings, lowLatencyMode)
 DECLARE_VIDEO_SETTINGSFACT_VISIBLE(rtpJitterLatencyMs, hasDecoderSettings())
+DECLARE_VIDEO_SETTINGSFACT_VISIBLE(audioEnabled, hasPipelineSettings())
 DECLARE_SETTINGSFACT(VideoSettings, rtspAutoReconnect)
 DECLARE_VIDEO_SETTINGSFACT_VISIBLE(forceCpuVideoPath, VideoBackend::instance().capabilities().gpuVideoPath)
 

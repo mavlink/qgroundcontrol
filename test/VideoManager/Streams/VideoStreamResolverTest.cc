@@ -135,6 +135,7 @@ void VideoStreamResolverTest::_testStreamSettingsPassThrough()
     settings.rtpJitterLatencyMs = 250;
     settings.softwareDecoderThreads = 3;
     settings.autoReconnect = false;
+    settings.audio = true;
     const auto streamInfo = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal");
 
     for (const auto& [info, role] :
@@ -146,6 +147,8 @@ void VideoStreamResolverTest::_testStreamSettingsPassThrough()
         QCOMPARE(config->rtpJitterLatencyMs, 250);
         QCOMPARE(config->softwareDecoderThreads, 3);
         QVERIFY(!config->autoReconnect);
+        // One stream is heard at a time: the main one.
+        QCOMPARE(config->audio, role == Role::Primary);
     }
 }
 

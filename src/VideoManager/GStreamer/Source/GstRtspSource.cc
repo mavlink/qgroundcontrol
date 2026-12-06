@@ -48,15 +48,16 @@ void connectRtspJitterBufferPolicy([[maybe_unused]] GstElement* rtspsrc, GstElem
 
 // Runs before SETUP, so skipped SDP streams cost no bandwidth and can't claim the video parser. The caps are
 // still named application/x-unknown here (rtspsrc renames them to the transport's media type only after
-// SETUP), so only the SDP media type decides.
-gboolean selectVideoStream([[maybe_unused]] GstElement* rtspsrc, guint num, GstCaps* caps,
-                           [[maybe_unused]] gpointer data)
+// SETUP), so only the SDP media type decides. @p data: non-null to take the audio streams as well.
+gboolean selectRtspStream([[maybe_unused]] GstElement* rtspsrc, guint num, GstCaps* caps, gpointer data)
 {
-    if (caps && (gst_caps_get_size(caps) > 0) && isVideoMedia(gst_caps_get_structure(caps, 0))) {
+    const GstStructure* const structure =
+        (caps && (gst_caps_get_size(caps) > 0)) ? gst_caps_get_structure(caps, 0) : nullptr;
+    if (structure && (isVideoMedia(structure) || (data && isAudioMedia(structure)))) {
         return TRUE;
     }
 
-    qCDebug(GstSourceFactoryLog) << "Skipping non-video RTSP stream" << num;
+    qCDebug(GstSourceFactoryLog) << "Skipping RTSP stream" << num;
     return FALSE;
 }
 
@@ -127,6 +128,11 @@ bool isVideoMedia(const GstStructure* structure)
     return g_strcmp0(gst_structure_get_string(structure, "media"), "video") == 0;
 }
 
+bool isAudioMedia(const GstStructure* structure)
+{
+    return g_strcmp0(gst_structure_get_string(structure, "media"), "audio") == 0;
+}
+
 GstElementPtr buildRtspSource(const QString& uri, const QUrl& sourceUrl, const Config& config, guint latencyMs)
 {
     if (!isValidRtspUri(uri.toUtf8().constData())) {
@@ -173,7 +179,8 @@ GstElementPtr buildRtspSource(const QString& uri, const QUrl& sourceUrl, const C
     // messages about dropped packets.
     (void) g_signal_connect(source.get(), "new-manager", G_CALLBACK(connectRtspJitterBufferPolicy),
                             doRetransmission ? GINT_TO_POINTER(TRUE) : nullptr);
-    (void) g_signal_connect(source.get(), "select-stream", G_CALLBACK(selectVideoStream), nullptr);
+    (void) g_signal_connect(source.get(), "select-stream", G_CALLBACK(selectRtspStream),
+                            config.audio ? GINT_TO_POINTER(TRUE) : nullptr);
     (void) g_signal_connect(source.get(), "on-sdp", G_CALLBACK(advertiseKeyframeRequests), nullptr);
     (void) g_signal_connect(source.get(), "before-send", G_CALLBACK(skipPauseRequest), nullptr);
     g_object_set(source.get(), "teardown-timeout", kRtspTeardownTimeoutNs, nullptr);

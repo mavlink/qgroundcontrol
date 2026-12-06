@@ -61,6 +61,8 @@ public:
         std::chrono::seconds timeout{3};
         bool lowLatency = false;
         int rtpJitterLatencyMs = 80;
+        /// Play the stream's audio: only the GStreamer receiver does, and only for RTSP.
+        bool audio = false;
         /// Frames a software decoder decodes at once, each on a thread of its own; above 1, each delays the picture
         /// by a frame at most. For the software decoders of the GStreamer receiver (libav) and of the FFmpeg receiver.
         int softwareDecoderThreads = 1;

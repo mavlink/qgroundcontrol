@@ -121,6 +121,7 @@ VideoStreamResolver::Settings VideoStreamResolver::snapshot(VideoSettings* video
     settings.lowLatency = videoSettings->lowLatencyMode()->rawValue().toBool();
     settings.rtpJitterLatencyMs = static_cast<int>(
         std::min(videoSettings->rtpJitterLatencyMs()->rawValue().toUInt(), static_cast<uint>(INT_MAX)));
+    settings.audio = videoSettings->audioEnabled()->rawValue().toBool();
     settings.softwareDecoderThreads = videoSettings->softwareDecoderThreads()->rawValue().toInt();
     settings.autoReconnect = videoSettings->rtspAutoReconnect()->rawValue().toBool();
     settings.conversionElement = videoSettings->videoConversionElement()->rawValue().toString().toUtf8();
@@ -166,6 +167,8 @@ std::optional<VideoReceiver::Config> VideoStreamResolver::resolve(const Settings
     }
     config.lowLatency = settings.lowLatency;
     config.rtpJitterLatencyMs = settings.rtpJitterLatencyMs;
+    // One stream heard at a time: the tiles stay silent.
+    config.audio = settings.audio && (role == Role::Primary);
     config.softwareDecoderThreads = settings.softwareDecoderThreads;
     config.autoReconnect = settings.autoReconnect;
     return config;
