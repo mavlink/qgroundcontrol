@@ -51,6 +51,10 @@ private slots:
     void _calibrationDataTest();
     void _adjustRangeTest();
     void _adjustRangeToRcOverridePwmTest();
+    void _calibrationFromRecordedRangeTest_data();
+    void _calibrationFromRecordedRangeTest();
+    void _axisCalibrationTest();
+    void _axisMixTest();
 
     // Error handling tests
     void _invalidAxisIndexTest();
