@@ -1,9 +1,13 @@
 #include "JoystickManagerTest.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDir>
 #include <QtCore/QEventLoop>
+#include <QtCore/QFile>
 #include <QtCore/QPointer>
+#include <QtCore/QProcess>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "JoystickManager.h"
@@ -438,6 +442,66 @@ void JoystickManagerTest::_joystickByNameTest()
 
     Joystick* missing = manager->joystickByName(QStringLiteral("Missing Controller"));
     QVERIFY(missing == nullptr);
+}
+
+void JoystickManagerTest::_commandActionsTest()
+{
+    JoystickManager* manager = JoystickManager::instance();
+    const auto command = [](const QString& name, const QString& commandLine) {
+        return QVariantMap{{"name", name}, {"command", commandLine}};
+    };
+
+    // Entries without a name or with a repeated name are dropped, the rest are trimmed and saved
+    manager->setCommandActions({command("Flash", "echo flash"), command("", "echo nameless"),
+                                command("Flash", "echo repeated"), command(" Lights ", " echo lights ")});
+    manager->_loadCommandActions();
+    const QVariantList commandActions = manager->commandActions();
+    QCOMPARE(commandActions.count(), 2);
+    QCOMPARE(commandActions.at(1).toMap().value("name").toString(), QStringLiteral("Lights"));
+    QCOMPARE(commandActions.at(1).toMap().value("command").toString(), QStringLiteral("echo lights"));
+
+    // Joysticks offer every command as a button action
+    _mockJoystick1 =
+        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Command Action Controller"), 6, 16, 1));
+    QVERIFY(_mockJoystick1->isValid());
+    QVERIFY(_waitForJoystickNames(manager, {QStringLiteral("Command Action Controller")}));
+    Joystick* joystick = manager->joystickByName(QStringLiteral("Command Action Controller"));
+    QVERIFY(joystick != nullptr);
+    QVERIFY(joystick->assignableActionTitles().contains(JoystickManager::commandActionTitle(QStringLiteral("Lights"))));
+
+    manager->setCommandActions({});
+    QVERIFY(
+        !joystick->assignableActionTitles().contains(JoystickManager::commandActionTitle(QStringLiteral("Lights"))));
+}
+
+void JoystickManagerTest::_runCommandActionTest()
+{
+    if (!JoystickManager::commandActionsSupported()) {
+        QSKIP("Command actions are not supported on this platform");
+    }
+
+    JoystickManager* manager = JoystickManager::instance();
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    const QString outputPath = tempDir.filePath(QStringLiteral("command-ran"));
+    manager->setCommandActions({
+        QVariantMap{{"name", "Write"},
+                    {"command", QStringLiteral("echo ran > \"%1\"").arg(QDir::toNativeSeparators(outputPath))}},
+        QVariantMap{{"name", "Fail"}, {"command", "exit 3"}},
+    });
+
+    manager->runCommandAction(QStringLiteral("Write"));
+    QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(outputPath), TestTimeout::mediumMs());
+
+    // A failing command is logged and reported to the user
+    expectLogMessage("Joystick.JoystickManager", QtWarningMsg, QRegularExpression(QStringLiteral("exit code: 3")));
+    expectAppMessage(QRegularExpression(QStringLiteral("Fail.{0,2} failed \\(exit code 3\\)")));
+    manager->runCommandAction(QStringLiteral("Fail"));
+    QTRY_VERIFY_WITH_TIMEOUT(manager->findChildren<QProcess*>().isEmpty(), TestTimeout::mediumMs());
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
+
+    manager->setCommandActions({});
 }
 
 UT_REGISTER_TEST(JoystickManagerTest, TestLabel::Unit, TestLabel::Joystick)

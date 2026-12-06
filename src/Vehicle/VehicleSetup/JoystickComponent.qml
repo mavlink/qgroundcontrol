@@ -150,6 +150,10 @@ SetupPage {
                                     joystick: _activeJoystick
                                     controller: _controller
                                 }
+
+                                JoystickComponentCommands {
+                                    Layout.fillWidth: true
+                                }
                             }
 
                             QGCGroupBoxTab {
