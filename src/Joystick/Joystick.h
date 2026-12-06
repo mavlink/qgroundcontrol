@@ -71,6 +71,8 @@ class Joystick : public QThread
     friend class JoystickConfigController;
 #ifdef QGC_UNITTEST_BUILD
     friend class JoystickTest;
+    friend class JoystickSetupUITest;
+    friend class JoystickVehicleTest;
     friend class VehicleReadinessPX4Test;
 #endif
 

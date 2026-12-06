@@ -36,6 +36,8 @@ class JoystickManager : public QObject
 
 #ifdef QGC_UNITTEST_BUILD
     friend class JoystickManagerTest;
+    friend class JoystickSetupUITest;
+    friend class JoystickVehicleTest;
 #endif
 
 public:
