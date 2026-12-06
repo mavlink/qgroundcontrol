@@ -51,6 +51,11 @@ static constexpr const char* kAxisMaxKey = "max";
 static constexpr const char* kAxisCenterKey = "center";
 static constexpr const char* kAxisDeadbandKey = "deadband";
 static constexpr const char* kAxisReversedKey = "reversed";
+static constexpr const char* kAxisMixArrayGroup = "JoystickAxisMixArray";
+static constexpr const char* kAxisMixInputsArray = "inputs";
+static constexpr const char* kAxisMixAxisKey = "axis";
+static constexpr const char* kAxisMixWeightKey = "weight";
+static constexpr const char* kAxisMixInvertedKey = "inverted";
 }
 
 /*===========================================================================*/
@@ -164,6 +169,7 @@ Joystick::Joystick(const QString &name, int axisCount, int buttonCount, int hatC
     _buildAvailableButtonsActionList(MultiVehicleManager::instance()->activeVehicle());
 
     _loadFromSettingsIntoCalibrationData();
+    _loadAxisMixSettings();
 }
 
 Joystick::~Joystick()
@@ -332,12 +338,10 @@ void Joystick::_loadAxisSettings(bool joystickCalibrated, int transmitterMode)
             axisSettings.endGroup();
             continue;
         }
-        if (axisFunction == maxAxisFunction) {
-            // Older code would save unassigned axes with maxAxisFunction, we now skip loading those since that is not a valid function assignment
-            axisSettings.endGroup();
-            continue;
+        // Axes without a function keep their calibration for use in axis mixes
+        if (axisFunction != maxAxisFunction) {
+            _setJoystickAxisForAxisFunction(static_cast<AxisFunction_t>(axisFunction), axis);
         }
-        _setJoystickAxisForAxisFunction(static_cast<AxisFunction_t>(axisFunction), axis);
 
         axisCalibration.center = axisSettings.value(centerKey, axisCalibration.center).toInt();
         axisCalibration.min = axisSettings.value(minKey, axisCalibration.min).toInt();
@@ -358,91 +362,6 @@ void Joystick::_loadAxisSettings(bool joystickCalibrated, int transmitterMode)
         axisSettings.endGroup();
     }
     axisSettings.endGroup();
-
-    // All axis information is loaded, verify that we have all the required control mappings
-    bool rollFunctionNotAssigned = _axisFunctionToJoystickAxisMap[rollFunction] == kJoystickAxisNotAssigned;
-    if (rollFunctionNotAssigned) {
-        qCWarning(JoystickLog) << "Roll axis function not assigned";
-    }
-    bool pitchFunctionNotAssigned = _axisFunctionToJoystickAxisMap[pitchFunction] == kJoystickAxisNotAssigned;
-    if (pitchFunctionNotAssigned) {
-        qCWarning(JoystickLog) << "Pitch axis function not assigned";
-    }
-    bool yawFunctionNotAssigned = _axisFunctionToJoystickAxisMap[yawFunction] == kJoystickAxisNotAssigned;
-    if (yawFunctionNotAssigned) {
-        qCWarning(JoystickLog) << "Yaw axis function not assigned";
-    }
-    bool throttleFunctionNotAssigned = _axisFunctionToJoystickAxisMap[throttleFunction] == kJoystickAxisNotAssigned;
-    if (throttleFunctionNotAssigned) {
-        qCWarning(JoystickLog) << "Throttle axis function not assigned";
-    }
-    bool pitchExtensionFunctionRequiredButNotAssigned = false;
-    if (_joystickSettings.enableManualControlPitchExtension()->rawValue().toBool()) {
-        pitchExtensionFunctionRequiredButNotAssigned = _getJoystickAxisForAxisFunction(pitchExtensionFunction) == kJoystickAxisNotAssigned;
-        if (pitchExtensionFunctionRequiredButNotAssigned) {
-            qCWarning(JoystickLog) << "Internal Error: Missing pitch extension axis function mapping!";
-        }
-    }
-    bool rollExtensionFunctionRequiredButNotAssigned = false;
-    if (_joystickSettings.enableManualControlRollExtension()->rawValue().toBool()) {
-        rollExtensionFunctionRequiredButNotAssigned = _getJoystickAxisForAxisFunction(rollExtensionFunction) == kJoystickAxisNotAssigned;
-        if (rollExtensionFunctionRequiredButNotAssigned) {
-            qCWarning(JoystickLog) << "Internal Error: Missing roll extension axis function mapping!";
-        }
-    }
-    bool additionalAxis1FunctionRequiredButNotAssigned = false;
-    if (_joystickSettings.enableAdditionalAxis1()->rawValue().toBool()) {
-        additionalAxis1FunctionRequiredButNotAssigned = _getJoystickAxisForAxisFunction(additionalAxis1Function) == kJoystickAxisNotAssigned;
-        if (additionalAxis1FunctionRequiredButNotAssigned) {
-            qCWarning(JoystickLog) << "Internal Error: Missing additional axis 1 function mapping!";
-        }
-    }
-    bool additionalAxis2FunctionRequiredButNotAssigned = false;
-    if (_joystickSettings.enableAdditionalAxis2()->rawValue().toBool()) {
-        additionalAxis2FunctionRequiredButNotAssigned = _getJoystickAxisForAxisFunction(additionalAxis2Function) == kJoystickAxisNotAssigned;
-        if (additionalAxis2FunctionRequiredButNotAssigned) {
-            qCWarning(JoystickLog) << "Internal Error: Missing additional axis 2 function mapping!";
-        }
-    }
-    bool additionalAxis3FunctionRequiredButNotAssigned = false;
-    if (_joystickSettings.enableAdditionalAxis3()->rawValue().toBool()) {
-        additionalAxis3FunctionRequiredButNotAssigned = _getJoystickAxisForAxisFunction(additionalAxis3Function) == kJoystickAxisNotAssigned;
-        if (additionalAxis3FunctionRequiredButNotAssigned) {
-            qCWarning(JoystickLog) << "Internal Error: Missing additional axis 3 function mapping!";
-        }
-    }
-    bool additionalAxis4FunctionRequiredButNotAssigned = false;
-    if (_joystickSettings.enableAdditionalAxis4()->rawValue().toBool()) {
-        additionalAxis4FunctionRequiredButNotAssigned = _getJoystickAxisForAxisFunction(additionalAxis4Function) == kJoystickAxisNotAssigned;
-        if (additionalAxis4FunctionRequiredButNotAssigned) {
-            qCWarning(JoystickLog) << "Internal Error: Missing additional axis 4 function mapping!";
-        }
-    }
-    bool additionalAxis5FunctionRequiredButNotAssigned = false;
-    if (_joystickSettings.enableAdditionalAxis5()->rawValue().toBool()) {
-        additionalAxis5FunctionRequiredButNotAssigned = _getJoystickAxisForAxisFunction(additionalAxis5Function) == kJoystickAxisNotAssigned;
-        if (additionalAxis5FunctionRequiredButNotAssigned) {
-            qCWarning(JoystickLog) << "Internal Error: Missing additional axis 5 function mapping!";
-        }
-    }
-    bool additionalAxis6FunctionRequiredButNotAssigned = false;
-    if (_joystickSettings.enableAdditionalAxis6()->rawValue().toBool()) {
-        additionalAxis6FunctionRequiredButNotAssigned = _getJoystickAxisForAxisFunction(additionalAxis6Function) == kJoystickAxisNotAssigned;
-        if (additionalAxis6FunctionRequiredButNotAssigned) {
-            qCWarning(JoystickLog) << "Internal Error: Missing additional axis 6 function mapping!";
-        }
-    }
-    if (rollFunctionNotAssigned || pitchFunctionNotAssigned || yawFunctionNotAssigned || throttleFunctionNotAssigned ||
-            pitchExtensionFunctionRequiredButNotAssigned || rollExtensionFunctionRequiredButNotAssigned ||
-            additionalAxis1FunctionRequiredButNotAssigned || additionalAxis2FunctionRequiredButNotAssigned || additionalAxis3FunctionRequiredButNotAssigned ||
-            additionalAxis4FunctionRequiredButNotAssigned || additionalAxis5FunctionRequiredButNotAssigned || additionalAxis6FunctionRequiredButNotAssigned) {
-        qCWarning(JoystickLog) << "Missing control axis function(s), resetting all axis settings, marking joystick as uncalibrated and disabled";
-        _resetAxisCalibrationData();
-        _clearAxisSettings();
-        _joystickSettings.calibrated()->setRawValue(false);
-        _joystickManager->setActiveJoystickEnabledForActiveVehicle(false);
-        return;
-    }
 
    // FunctionAxis mappings are always stored in TX mode 2
     // Remap to stored TX mode in settings for UI display
@@ -504,11 +423,7 @@ void Joystick::_saveAxisSettings(int transmitterMode)
     const QString reversedKey = QString::fromLatin1(kAxisReversedKey);
 
     for (int axis = 0; axis < _axisCount; axis++) {
-        AxisFunction_t function = _getAxisFunctionForJoystickAxis(axis);
-        if (function == maxAxisFunction) {
-            // No function assigned to axis, nothing to save
-            continue;
-        }
+        const AxisFunction_t function = _getAxisFunctionForJoystickAxis(axis);
         AxisCalibration_t *const calibration = &_rgCalibration[axis];
         axisSettings.beginGroup(QString::number(axis));
 
@@ -517,7 +432,11 @@ void Joystick::_saveAxisSettings(int transmitterMode)
         axisSettings.setValue(maxKey, calibration->max);
         axisSettings.setValue(deadbandKey, calibration->deadband);
         axisSettings.setValue(reversedKey, calibration->reversed);
-        axisSettings.setValue(functionKey, static_cast<int>(function));
+        if (function == maxAxisFunction) {
+            axisSettings.remove(functionKey);
+        } else {
+            axisSettings.setValue(functionKey, static_cast<int>(function));
+        }
 
         qCDebug(JoystickLog)
             << "    "
@@ -936,6 +855,358 @@ uint16_t Joystick::_adjustRangeToRcOverridePwm(int value, const AxisCalibration_
     return static_cast<uint16_t>(std::lround(std::clamp(pwmValue, 1000.0f, 2000.0f)));
 }
 
+float Joystick::_mixAxisInputs(const AxisMixInputs_t& inputs, const std::function<int(int)>& rawAxisValue,
+                               bool withDeadbands) const
+{
+    float mixed = 0.0f;
+    for (const AxisMixInput_t& input : inputs) {
+        if (!_validAxis(input.axis)) {
+            continue;
+        }
+        const float value = _adjustRange(rawAxisValue(input.axis), _rgCalibration[input.axis], withDeadbands);
+        mixed += input.weight * (input.inverted ? -value : value);
+    }
+
+    return std::clamp(mixed, -1.0f, 1.0f);
+}
+
+bool Joystick::_axisFunctionAvailable(AxisFunction_t function) const
+{
+    return (_getJoystickAxisForAxisFunction(function) != kJoystickAxisNotAssigned) ||
+           !_axisMixInputsForFunction(function).isEmpty();
+}
+
+Joystick::AxisMixInputs_t Joystick::_axisMixInputsForFunction(AxisFunction_t function) const
+{
+    QMutexLocker locker(&_axisMixMutex);
+    return _axisMixes.value(function);
+}
+
+float Joystick::_axisFunctionValue(AxisFunction_t function, bool withDeadbands)
+{
+    const AxisMixInputs_t inputs = _axisMixInputsForFunction(function);
+    if (!inputs.isEmpty()) {
+        return _mixAxisInputs(inputs, [this](int axis) { return _getAxisValue(axis); }, withDeadbands);
+    }
+
+    const int axis = _getJoystickAxisForAxisFunction(function);
+    if (axis == kJoystickAxisNotAssigned) {
+        return 0.0f;
+    }
+    return _adjustRange(_getAxisValue(axis), _rgCalibration[axis], withDeadbands);
+}
+
+uint16_t Joystick::_axisFunctionRcOverridePwm(AxisFunction_t function, bool withDeadbands)
+{
+    const AxisMixInputs_t inputs = _axisMixInputsForFunction(function);
+    const int axis = _getJoystickAxisForAxisFunction(function);
+    if (inputs.isEmpty() && (axis != kJoystickAxisNotAssigned)) {
+        return _adjustRangeToRcOverridePwm(_getAxisValue(axis), _rgCalibration[axis], withDeadbands);
+    }
+
+    const float mixed = _mixAxisInputs(inputs, [this](int axis) { return _getAxisValue(axis); }, withDeadbands);
+    return static_cast<uint16_t>(std::lround(1500.0f + (mixed * 500.0f)));
+}
+
+Joystick::AxisCalibration_t Joystick::_calibrationFromRecordedRange(int min, int max, int rest)
+{
+    AxisCalibration_t calibration;
+    if ((max - min) < kMinAxisCalibrationTravel) {
+        return calibration;
+    }
+
+    calibration.min = min;
+    calibration.max = max;
+    const int restMargin = (max - min) / 10;
+    if ((rest - min) <= restMargin) {
+        calibration.center = min;
+    } else if ((max - rest) <= restMargin) {
+        // One-sided axis resting at its maximum: reverse it so pressing it still goes from 0 to 1
+        calibration.center = max;
+        calibration.reversed = true;
+    } else {
+        calibration.center = rest;
+    }
+    return calibration;
+}
+
+void Joystick::_recordAxisCalibrationValues(const QVector<int>& values)
+{
+    QMutexLocker locker(&_axisCalibrationMutex);
+    if (_recordedAxisRest.isEmpty()) {
+        _recordedAxisMin = values;
+        _recordedAxisMax = values;
+    }
+    for (int axis = 0; axis < std::min(values.size(), _recordedAxisMin.size()); axis++) {
+        _recordedAxisMin[axis] = std::min(_recordedAxisMin[axis], values[axis]);
+        _recordedAxisMax[axis] = std::max(_recordedAxisMax[axis], values[axis]);
+    }
+    _recordedAxisRest = values;
+}
+
+void Joystick::_setAxisCalibrationActive(bool active)
+{
+    if (_axisCalibrationActive != active) {
+        _axisCalibrationActive = active;
+        emit axisCalibrationActiveChanged();
+    }
+}
+
+void Joystick::startAxisCalibration()
+{
+    {
+        QMutexLocker locker(&_axisCalibrationMutex);
+        _recordedAxisMin.clear();
+        _recordedAxisMax.clear();
+        _recordedAxisRest.clear();
+    }
+    _setAxisCalibrationActive(true);
+}
+
+void Joystick::cancelAxisCalibration()
+{
+    _setAxisCalibrationActive(false);
+}
+
+void Joystick::finishAxisCalibration()
+{
+    if (!_axisCalibrationActive) {
+        return;
+    }
+    _setAxisCalibrationActive(false);
+
+    QVector<int> recordedMin;
+    QVector<int> recordedMax;
+    QVector<int> recordedRest;
+    {
+        QMutexLocker locker(&_axisCalibrationMutex);
+        recordedMin = _recordedAxisMin;
+        recordedMax = _recordedAxisMax;
+        recordedRest = _recordedAxisRest;
+    }
+    if (recordedRest.size() < _axisCount) {
+        qCWarning(JoystickLog) << "No axis values recorded, calibration not changed";
+        return;
+    }
+
+    for (int axis = 0; axis < _axisCount; axis++) {
+        _rgCalibration[axis] = _calibrationFromRecordedRange(recordedMin[axis], recordedMax[axis], recordedRest[axis]);
+        qCDebug(JoystickLog) << "axis:" << axis << "min:" << _rgCalibration[axis].min
+                             << "max:" << _rgCalibration[axis].max << "center:" << _rgCalibration[axis].center
+                             << "reversed:" << _rgCalibration[axis].reversed;
+    }
+
+    _joystickSettings.calibrated()->setRawValue(true);
+    _saveFromCalibrationDataIntoSettings();
+    emit axisCalibrationChanged();
+}
+
+QVariantMap Joystick::axisCalibrationInfo(int axis) const
+{
+    if (!_validAxis(axis)) {
+        return QVariantMap();
+    }
+
+    const AxisCalibration_t& calibration = _rgCalibration[axis];
+    return QVariantMap{
+        {QStringLiteral("oneSided"),
+         (calibration.center == calibration.min) || (calibration.center == calibration.max)},
+        {QStringLiteral("reversed"), calibration.reversed},
+    };
+}
+
+void Joystick::setAxisReversed(int axis, bool reversed)
+{
+    if (!_validAxis(axis) || (_rgCalibration[axis].reversed == reversed)) {
+        return;
+    }
+
+    _rgCalibration[axis].reversed = reversed;
+    if (_joystickSettings.calibrated()->rawValue().toBool()) {
+        _saveFromCalibrationDataIntoSettings();
+    }
+    emit axisCalibrationChanged();
+}
+
+double Joystick::calibratedAxisValue(int axis, const QList<int>& rawAxisValues) const
+{
+    if (!_validAxis(axis)) {
+        return 0.0;
+    }
+
+    return _adjustRange(rawAxisValues.value(axis, 0), _rgCalibration[axis], false);
+}
+
+QStringList Joystick::axisMixFunctionNames() const
+{
+    // Indexed by AxisFunction_t
+    static constexpr const char* functionNames[] = {
+        QT_TR_NOOP("Roll"),     QT_TR_NOOP("Pitch"),           QT_TR_NOOP("Yaw"),
+        QT_TR_NOOP("Throttle"), QT_TR_NOOP("Pitch Extension"), QT_TR_NOOP("Roll Extension"),
+        QT_TR_NOOP("Aux 1"),    QT_TR_NOOP("Aux 2"),           QT_TR_NOOP("Aux 3"),
+        QT_TR_NOOP("Aux 4"),    QT_TR_NOOP("Aux 5"),           QT_TR_NOOP("Aux 6"),
+    };
+    static_assert(std::size(functionNames) == maxAxisFunction);
+
+    QStringList names;
+    for (const char* functionName : functionNames) {
+        names.append(tr(functionName));
+    }
+    return names;
+}
+
+QVariantList Joystick::axisMixInputs(int function) const
+{
+    QVariantList list;
+    if ((function < 0) || (function >= maxAxisFunction)) {
+        qCWarning(JoystickLog) << "Invalid axis function" << function;
+        return list;
+    }
+
+    for (const AxisMixInput_t& input : _axisMixInputsForFunction(static_cast<AxisFunction_t>(function))) {
+        list.append(QVariantMap{
+            {QString::fromLatin1(kAxisMixAxisKey), input.axis},
+            {QString::fromLatin1(kAxisMixWeightKey), input.weight},
+            {QString::fromLatin1(kAxisMixInvertedKey), input.inverted},
+        });
+    }
+    return list;
+}
+
+void Joystick::setAxisMixInputs(int function, const QVariantList& inputs)
+{
+    if ((function < 0) || (function >= maxAxisFunction)) {
+        qCWarning(JoystickLog) << "Invalid axis function" << function;
+        return;
+    }
+
+    AxisMixInputs_t mixInputs;
+    for (const QVariant& inputVariant : inputs) {
+        const QVariantMap inputMap = inputVariant.toMap();
+        AxisMixInput_t input;
+        input.axis = inputMap.value(QString::fromLatin1(kAxisMixAxisKey), -1).toInt();
+        if (!_validAxis(input.axis)) {
+            continue;
+        }
+        const float weight = inputMap.value(QString::fromLatin1(kAxisMixWeightKey), 1.0).toFloat();
+        input.weight = std::isfinite(weight) ? std::clamp(weight, kAxisMixWeightMin, kAxisMixWeightMax) : 1.0f;
+        input.inverted = inputMap.value(QString::fromLatin1(kAxisMixInvertedKey), false).toBool();
+        mixInputs.append(input);
+    }
+
+    {
+        QMutexLocker locker(&_axisMixMutex);
+        if (mixInputs.isEmpty()) {
+            _axisMixes.remove(static_cast<AxisFunction_t>(function));
+        } else {
+            _axisMixes[static_cast<AxisFunction_t>(function)] = mixInputs;
+        }
+    }
+
+    _saveAxisMixSettings();
+    emit axisMixesChanged();
+}
+
+double Joystick::axisMixPreview(int function, const QList<int>& rawAxisValues) const
+{
+    if ((function < 0) || (function >= maxAxisFunction)) {
+        qCWarning(JoystickLog) << "Invalid axis function" << function;
+        return 0.0;
+    }
+
+    const AxisMixInputs_t inputs = _axisMixInputsForFunction(static_cast<AxisFunction_t>(function));
+    const auto rawAxisValue = [&rawAxisValues](int axis) { return rawAxisValues.value(axis, 0); };
+    if (!inputs.isEmpty()) {
+        return _mixAxisInputs(inputs, rawAxisValue, false);
+    }
+
+    const int axis = _getJoystickAxisForAxisFunction(static_cast<AxisFunction_t>(function));
+    if (axis == kJoystickAxisNotAssigned) {
+        return 0.0;
+    }
+    return _adjustRange(rawAxisValue(axis), _rgCalibration[axis], false);
+}
+
+void Joystick::_loadAxisMixSettings()
+{
+    QMap<AxisFunction_t, AxisMixInputs_t> axisMixes;
+
+    QSettings settings;
+    settings.beginGroup(_joystickSettings.settingsGroup());
+    settings.beginGroup(QString::fromLatin1(kAxisMixArrayGroup));
+    for (int function = 0; function < maxAxisFunction; function++) {
+        if (!settings.childGroups().contains(QString::number(function))) {
+            continue;
+        }
+
+        settings.beginGroup(QString::number(function));
+        AxisMixInputs_t inputs;
+        const int inputCount = settings.beginReadArray(QString::fromLatin1(kAxisMixInputsArray));
+        for (int i = 0; i < inputCount; i++) {
+            settings.setArrayIndex(i);
+            AxisMixInput_t input;
+            input.axis = settings.value(QString::fromLatin1(kAxisMixAxisKey), -1).toInt();
+            if ((input.axis < 0) || (input.axis >= _axisCount)) {
+                qCWarning(JoystickLog) << "Ignoring mix input with invalid axis" << input.axis << "for"
+                                       << axisFunctionToString(static_cast<AxisFunction_t>(function));
+                continue;
+            }
+            input.weight = std::clamp(settings.value(QString::fromLatin1(kAxisMixWeightKey), 1.0).toFloat(),
+                                      kAxisMixWeightMin, kAxisMixWeightMax);
+            input.inverted = settings.value(QString::fromLatin1(kAxisMixInvertedKey), false).toBool();
+            inputs.append(input);
+
+            qCDebug(JoystickLog) << "Axis mix:" << axisFunctionToString(static_cast<AxisFunction_t>(function))
+                                 << "axis:" << input.axis << "weight:" << input.weight << "inverted:" << input.inverted;
+        }
+        settings.endArray();
+        settings.endGroup();
+
+        if (!inputs.isEmpty()) {
+            axisMixes[static_cast<AxisFunction_t>(function)] = inputs;
+        }
+    }
+    settings.endGroup();
+    settings.endGroup();
+
+    QMutexLocker locker(&_axisMixMutex);
+    _axisMixes = axisMixes;
+}
+
+void Joystick::_saveAxisMixSettings()
+{
+    QMap<AxisFunction_t, AxisMixInputs_t> axisMixes;
+    {
+        QMutexLocker locker(&_axisMixMutex);
+        axisMixes = _axisMixes;
+    }
+
+    QSettings settings;
+    settings.beginGroup(_joystickSettings.settingsGroup());
+    settings.remove(QString::fromLatin1(kAxisMixArrayGroup));
+    if (axisMixes.isEmpty()) {
+        settings.endGroup();
+        return;
+    }
+
+    settings.beginGroup(QString::fromLatin1(kAxisMixArrayGroup));
+    for (auto it = axisMixes.cbegin(); it != axisMixes.cend(); ++it) {
+        settings.beginGroup(QString::number(static_cast<int>(it.key())));
+        settings.beginWriteArray(QString::fromLatin1(kAxisMixInputsArray), static_cast<int>(it.value().size()));
+        for (int i = 0; i < it.value().size(); i++) {
+            const AxisMixInput_t& input = it.value().at(i);
+            settings.setArrayIndex(i);
+            settings.setValue(QString::fromLatin1(kAxisMixAxisKey), input.axis);
+            settings.setValue(QString::fromLatin1(kAxisMixWeightKey), input.weight);
+            settings.setValue(QString::fromLatin1(kAxisMixInvertedKey), input.inverted);
+        }
+        settings.endArray();
+        settings.endGroup();
+    }
+    settings.endGroup();
+    settings.endGroup();
+}
+
 void Joystick::_handleAxis()
 {
     const int axisDelay = static_cast<int>(1000.0 / _joystickSettings.axisFrequencyHz()->rawValue().toDouble());
@@ -956,6 +1227,9 @@ void Joystick::_handleAxis()
         QVector<int> channelValues(_axisCount);
         for (int axisIndex = 0; axisIndex < _axisCount; axisIndex++) {
             channelValues[axisIndex] = _getAxisValue(axisIndex);
+        }
+        if (_axisCalibrationActive) {
+            _recordAxisCalibrationValues(channelValues);
         }
         emit rawChannelValuesChanged(channelValues);
     } else if (_pollingFlags.testFlag(PollingForVehicle)) {
@@ -980,124 +1254,85 @@ void Joystick::_handleAxis()
         bool additionalAxesFunctionIsManualControl = _joystickSettings.additionalAxesFunction()->rawValue().toUInt() == 0;
         double exponentialPercent = _joystickSettings.exponentialPct()->rawValue().toDouble();
 
-        if (_getJoystickAxisForAxisFunction(rollFunction) == kJoystickAxisNotAssigned ||
-            _getJoystickAxisForAxisFunction(pitchFunction) == kJoystickAxisNotAssigned ||
-            _getJoystickAxisForAxisFunction(yawFunction) == kJoystickAxisNotAssigned ||
-            _getJoystickAxisForAxisFunction(throttleFunction) == kJoystickAxisNotAssigned) {
-            qCWarning(JoystickLog) << "Internal Error: Missing attitude control axis function mapping!";
-            return;
+        // Attitude functions with neither an assigned axis nor a mix stay centered, and throttle at zero
+        float roll = _axisFunctionAvailable(rollFunction) ? _axisFunctionValue(rollFunction, useDeadband) : 0.0f;
+        float pitch = _axisFunctionAvailable(pitchFunction) ? _axisFunctionValue(pitchFunction, useDeadband) : 0.0f;
+        float yaw = _axisFunctionAvailable(yawFunction) ? _axisFunctionValue(yawFunction, useDeadband) : 0.0f;
+        float throttle = throttleModeCenterZero ? 0.0f : -1.0f;
+        if (_axisFunctionAvailable(throttleFunction)) {
+            throttle = _axisFunctionValue(throttleFunction, throttleModeCenterZero ? useDeadband : false);
         }
-        int axisIndex = _getJoystickAxisForAxisFunction(rollFunction);
-        float roll = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
-        axisIndex = _getJoystickAxisForAxisFunction(pitchFunction);
-        float pitch = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
-        axisIndex = _getJoystickAxisForAxisFunction(yawFunction);
-        float yaw = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex],useDeadband);
-        axisIndex = _getJoystickAxisForAxisFunction(throttleFunction);
-        float throttle = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], throttleModeCenterZero ? useDeadband : false);
 
         float pitchExtension = qQNaN();
-        if (_joystickSettings.enableManualControlPitchExtension()->rawValue().toBool()) {
-            if (_getJoystickAxisForAxisFunction(pitchExtensionFunction) == kJoystickAxisNotAssigned) {
-                qCWarning(JoystickLog) << "Internal Error: Missing pitch extension axis function mapping!";
-                return;
-            }
-            axisIndex = _getJoystickAxisForAxisFunction(pitchExtensionFunction);
-            pitchExtension = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+        if (_joystickSettings.enableManualControlPitchExtension()->rawValue().toBool() &&
+            _axisFunctionAvailable(pitchExtensionFunction)) {
+            pitchExtension = _axisFunctionValue(pitchExtensionFunction, useDeadband);
         }
         float rollExtension = qQNaN();
-        if (_joystickSettings.enableManualControlRollExtension()->rawValue().toBool()) {
-            if (_getJoystickAxisForAxisFunction(rollExtensionFunction) == kJoystickAxisNotAssigned) {
-                qCWarning(JoystickLog) << "Internal Error: Missing roll extension axis function mapping!";
-                return;
-            }
-            axisIndex = _getJoystickAxisForAxisFunction(rollExtensionFunction);
-            rollExtension = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+        if (_joystickSettings.enableManualControlRollExtension()->rawValue().toBool() &&
+            _axisFunctionAvailable(rollExtensionFunction)) {
+            rollExtension = _axisFunctionValue(rollExtensionFunction, useDeadband);
         }
         std::array<uint16_t, 6> auxRcOverridePwm{};
         std::array<bool, 6> auxRcOverrideEnabled{};
 
         float auxManualControl1 = qQNaN();
-        if (_joystickSettings.enableAdditionalAxis1()->rawValue().toBool()) {
-            if (_getJoystickAxisForAxisFunction(additionalAxis1Function) == kJoystickAxisNotAssigned) {
-                qCWarning(JoystickLog) << "Internal Error: Missing additional axis 1 function mapping!";
-                return;
-            }
-            axisIndex = _getJoystickAxisForAxisFunction(additionalAxis1Function);
+        if (_joystickSettings.enableAdditionalAxis1()->rawValue().toBool() &&
+            _axisFunctionAvailable(additionalAxis1Function)) {
             if (additionalAxesFunctionIsManualControl) {
-                auxManualControl1 = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxManualControl1 = _axisFunctionValue(additionalAxis1Function, useDeadband);
             } else {
-                auxRcOverridePwm[0] = _adjustRangeToRcOverridePwm(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxRcOverridePwm[0] = _axisFunctionRcOverridePwm(additionalAxis1Function, useDeadband);
                 auxRcOverrideEnabled[0] = true;
             }
         }
         float auxManualControl2 = qQNaN();
-        if (_joystickSettings.enableAdditionalAxis2()->rawValue().toBool()) {
-            if (_getJoystickAxisForAxisFunction(additionalAxis2Function) == kJoystickAxisNotAssigned) {
-                qCWarning(JoystickLog) << "Internal Error: Missing additional axis 2 function mapping!";
-                return;
-            }
-            axisIndex = _getJoystickAxisForAxisFunction(additionalAxis2Function);
+        if (_joystickSettings.enableAdditionalAxis2()->rawValue().toBool() &&
+            _axisFunctionAvailable(additionalAxis2Function)) {
             if (additionalAxesFunctionIsManualControl) {
-                auxManualControl2 = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxManualControl2 = _axisFunctionValue(additionalAxis2Function, useDeadband);
             } else {
-                auxRcOverridePwm[1] = _adjustRangeToRcOverridePwm(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxRcOverridePwm[1] = _axisFunctionRcOverridePwm(additionalAxis2Function, useDeadband);
                 auxRcOverrideEnabled[1] = true;
             }
         }
         float auxManualControl3 = qQNaN();
-        if (_joystickSettings.enableAdditionalAxis3()->rawValue().toBool()) {
-            if (_getJoystickAxisForAxisFunction(additionalAxis3Function) == kJoystickAxisNotAssigned) {
-                qCWarning(JoystickLog) << "Internal Error: Missing additional axis 3 function mapping!";
-                return;
-            }
-            axisIndex = _getJoystickAxisForAxisFunction(additionalAxis3Function);
+        if (_joystickSettings.enableAdditionalAxis3()->rawValue().toBool() &&
+            _axisFunctionAvailable(additionalAxis3Function)) {
             if (additionalAxesFunctionIsManualControl) {
-                auxManualControl3 = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxManualControl3 = _axisFunctionValue(additionalAxis3Function, useDeadband);
             } else {
-                auxRcOverridePwm[2] = _adjustRangeToRcOverridePwm(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxRcOverridePwm[2] = _axisFunctionRcOverridePwm(additionalAxis3Function, useDeadband);
                 auxRcOverrideEnabled[2] = true;
             }
         }
         float auxManualControl4 = qQNaN();
-        if (_joystickSettings.enableAdditionalAxis4()->rawValue().toBool()) {
-            if (_getJoystickAxisForAxisFunction(additionalAxis4Function) == kJoystickAxisNotAssigned) {
-                qCWarning(JoystickLog) << "Internal Error: Missing additional axis 4 function mapping!";
-                return;
-            }
-            axisIndex = _getJoystickAxisForAxisFunction(additionalAxis4Function);
+        if (_joystickSettings.enableAdditionalAxis4()->rawValue().toBool() &&
+            _axisFunctionAvailable(additionalAxis4Function)) {
             if (additionalAxesFunctionIsManualControl) {
-                auxManualControl4 = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxManualControl4 = _axisFunctionValue(additionalAxis4Function, useDeadband);
             } else {
-                auxRcOverridePwm[3] = _adjustRangeToRcOverridePwm(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxRcOverridePwm[3] = _axisFunctionRcOverridePwm(additionalAxis4Function, useDeadband);
                 auxRcOverrideEnabled[3] = true;
             }
         }
         float auxManualControl5 = qQNaN();
-        if (_joystickSettings.enableAdditionalAxis5()->rawValue().toBool()) {
-            if (_getJoystickAxisForAxisFunction(additionalAxis5Function) == kJoystickAxisNotAssigned) {
-                qCWarning(JoystickLog) << "Internal Error: Missing additional axis 5 function mapping!";
-                return;
-            }
-            axisIndex = _getJoystickAxisForAxisFunction(additionalAxis5Function);
+        if (_joystickSettings.enableAdditionalAxis5()->rawValue().toBool() &&
+            _axisFunctionAvailable(additionalAxis5Function)) {
             if (additionalAxesFunctionIsManualControl) {
-                auxManualControl5 = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxManualControl5 = _axisFunctionValue(additionalAxis5Function, useDeadband);
             } else {
-                auxRcOverridePwm[4] = _adjustRangeToRcOverridePwm(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxRcOverridePwm[4] = _axisFunctionRcOverridePwm(additionalAxis5Function, useDeadband);
                 auxRcOverrideEnabled[4] = true;
             }
         }
         float auxManualControl6 = qQNaN();
-        if (_joystickSettings.enableAdditionalAxis6()->rawValue().toBool()) {
-            if (_getJoystickAxisForAxisFunction(additionalAxis6Function) == kJoystickAxisNotAssigned) {
-                qCWarning(JoystickLog) << "Internal Error: Missing additional axis 6 function mapping!";
-                return;
-            }
-            axisIndex = _getJoystickAxisForAxisFunction(additionalAxis6Function);
+        if (_joystickSettings.enableAdditionalAxis6()->rawValue().toBool() &&
+            _axisFunctionAvailable(additionalAxis6Function)) {
             if (additionalAxesFunctionIsManualControl) {
-                auxManualControl6 = _adjustRange(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxManualControl6 = _axisFunctionValue(additionalAxis6Function, useDeadband);
             } else {
-                auxRcOverridePwm[5] = _adjustRangeToRcOverridePwm(_getAxisValue(axisIndex), _rgCalibration[axisIndex], useDeadband);
+                auxRcOverridePwm[5] = _axisFunctionRcOverridePwm(additionalAxis6Function, useDeadband);
                 auxRcOverrideEnabled[5] = true;
             }
         }
