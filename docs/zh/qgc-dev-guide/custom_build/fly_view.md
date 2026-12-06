@@ -31,12 +31,9 @@ This provides the simplest customization ability to the Fly View. Allowing you t
 
 ### Map items
 
-To add your own items to the Fly View map, override `QGCCorePlugin::customMapItems` and `QGCCorePlugin::customGeoMapItems`. Each returns a list of `QmlComponentInfo` objects whose `url` points to the QML for an item. Which list is used depends on the map engine:
+To add your own items to the Fly View map, override `QGCCorePlugin::customGeoMapItems`. It returns a list of `QmlComponentInfo` objects whose `url` points to the QML for an item. Each item is created in the map with its `customMapObject`, `scene` and `surfaceModel` properties set. Its root should be a `GeoMapItem`, or declare those properties and pass `scene` and `surfaceModel` on to its own GeoMap items.
 
-- `customMapItems` is used by the QtLocation map. Each item is added with `addMapItem`, so it must be a QtLocation map item such as `MapQuickItem`. Its `customMapObject` property is set to the `QmlComponentInfo`.
-- `customGeoMapItems` is used by the GeoMap engine (the **Use GeoMap engine (preview)** Fly View setting). Each item is created in the map with its `customMapObject`, `scene` and `surfaceModel` properties set. Its root should be a `GeoMapItem`, or declare those properties and pass `scene` and `surfaceModel` on to its own GeoMap items.
-
-With the GeoMap engine, `mapControl` in `FlyViewCustomLayer.qml` is not a QtLocation map, so it can't be used to add map items. Use `customGeoMapItems` instead.
+`QGCCorePlugin::customMapItems`, which added QtLocation items, is removed. Migrate those items to `customGeoMapItems`. The `mapControl` in `FlyViewCustomLayer.qml` is not a QtLocation map, so custom layers must not use it to add QtLocation items.
 
 ## Recommendations
 

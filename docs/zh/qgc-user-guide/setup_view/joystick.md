@@ -18,7 +18,7 @@ The joystick is _enabled_ as the last step of the calibration process.
 
 ## Enabling PX4 Joystick Support
 
-若要在 PX4 中启用操纵杆支持，您需要将参数 [`COM_RC_IN_MODE`](https://docs.px4.io/en/main/advanced_config/parameter_reference.html#COM_RC_IN_MODE) 设置为 `1` - _操纵杆_。
+To enable Joystick support in PX4 you need to set the parameter [`COM_RC_IN_MODE`](https://docs.px4.io/main/en/advanced_config/parameter_reference.html#COM_RC_IN_MODE) to `1` - _Joystick_.
 If this parameter is `0` then _Joystick_ will not be offered as a setup option.
 
 This is enabled by default for PX4 SITL builds (see the [Parameters](../setup_view/parameters.md) topic for information on how to find and set a particular parameter).
@@ -128,7 +128,7 @@ The wireless connection needs some setup.
 
 ##### Linux Ubuntu setup
 
-To make the controller work wirelessly under Linux the [jstest-gtk](https://jstest-gtk.gitlab.io/) and [ds4drv](https://github.com/chrippa/ds4drv) utilities are needed.
+To make the controller work wirelessly under Linux the [jstest-gtk](https://github.com/Grumbel/jstest-gtk) and [ds4drv](https://github.com/chrippa/ds4drv) utilities are needed.
 
 The steps are:
 
@@ -190,7 +190,7 @@ The Logitech Gamepad F310 has been tested via USB on MacOSX "Sierra".
 
 ### Logitech Extreme 3D Pro
 
-The [Logitech Extreme 3D Pro](http://gaming.logitech.com/en-ch/product/extreme-3d-pro-joystick) Joystick has been tested on all platforms (Linux, Windows, Mac OSX).
+The Logitech Extreme 3D Pro Joystick has been tested on all platforms (Linux, Windows, Mac OSX).
 This is a single stick controller that can also be twisted. The main stick axes are used for pitch and roll, while the twist action is used for yaw. The throttle is mapped onto a separate wheel.
 
 ### Logitech F710 Gamepad

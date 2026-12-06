@@ -18,7 +18,7 @@ Belirli bir kontrolcüyle uyumluluk, SDL'ye bağlıdır (bu API tarafından gös
 
 ## PX4 Joystick Desteğini Etkinleştirme
 
-To enable Joystick support in PX4 you need to set the parameter [`COM_RC_IN_MODE`](https://docs.px4.io/en/main/advanced_config/parameter_reference.html#COM_RC_IN_MODE) to `1` - _Joystick_.
+To enable Joystick support in PX4 you need to set the parameter [`COM_RC_IN_MODE`](https://docs.px4.io/main/en/advanced_config/parameter_reference.html#COM_RC_IN_MODE) to `1` - _Joystick_.
 If this parameter is `0` then _Joystick_ will not be offered as a setup option.
 
 Bu, PX4 SITL yapıları için varsayılan olarak etkindir (belirli bir parametrenin nasıl bulunacağı ve ayarlanacağı hakkında bilgi için [Parametreler](../setup_view/parameters.md) konusuna bakın).
@@ -128,7 +128,7 @@ Kablosuz bağlantı için bazı kurulumlara ihtiyacı vardır.
 
 ##### Linux Ubuntu'da Kurulumu
 
-Kontrolcünün Linux altında kablosuz olarak çalışmasını sağlamak için [ jstest-gtk ](https://jstest-gtk.gitlab.io/) ve [ ds4drv ](https://github.com/chrippa/ds4drv) yardımcı programlarına ihtiyaç vardır.
+To make the controller work wirelessly under Linux the [jstest-gtk](https://github.com/Grumbel/jstest-gtk) and [ds4drv](https://github.com/chrippa/ds4drv) utilities are needed.
 
 Adımlar şunlardır:
 
@@ -190,7 +190,7 @@ Logitech Gamepad F310, MacOS "Sierra" üzerinde USB aracılığıyla test edilmi
 
 ### Logitech Extreme 3D Pro
 
-[ Logitech Extreme 3D Pro ](http://gaming.logitech.com/en-ch/product/extreme-3d-pro-joystick) Joystick tüm platformlarda (Linux, Windows, Mac OSX) test edilmiştir.
+The Logitech Extreme 3D Pro Joystick has been tested on all platforms (Linux, Windows, Mac OSX).
 Bu, aynı zamanda bükülebilen tek çubuklu bir kontrolcüdür. Ana çubuk eksenleri eğim ve yuvarlanma için kullanılırken, bükme hareketi sapma için kullanılır. Gaz pedalı ayrı bir tekerleğe yerleştirilmiştir.
 
 ### Logitech F710 Gamepad
