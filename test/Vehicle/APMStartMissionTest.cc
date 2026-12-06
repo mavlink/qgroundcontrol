@@ -148,3 +148,18 @@ void APMStartMissionTest::_armedPlaneSwitchesToAuto()
     QCOMPARE(vehicle()->flightMode(), vehicle()->firmwarePlugin()->missionFlightMode());
     _verifyNoMissionStartSent();
 }
+
+void APMStartMissionTest::_pauseSendsPauseMode()
+{
+    _connectAPMVehicle(false /* plane */);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    vehicle()->pauseVehicle();
+
+    // Pause returns before the heartbeat reports the mode. The command itself must still go out.
+    QCOMPARE_TRUE_WAIT(vehicle()->flightMode(), vehicle()->firmwarePlugin()->pauseFlightMode(),
+                       TestTimeout::mediumMs());
+    QVERIFY(mockLink()->receivedMavCommandCount(MAV_CMD_DO_SET_MODE) >= 1);
+}

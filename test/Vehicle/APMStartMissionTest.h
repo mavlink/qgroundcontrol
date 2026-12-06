@@ -19,6 +19,7 @@ private slots:
     void _armedCopterSendsMissionStart();
     void _disarmedPlaneSwitchesToAutoThenArms();
     void _armedPlaneSwitchesToAuto();
+    void _pauseSendsPauseMode();
 
 private:
     void _connectAPMVehicle(bool plane);
