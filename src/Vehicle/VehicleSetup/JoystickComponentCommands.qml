@@ -74,6 +74,7 @@ ColumnLayout {
                 spacing: ScreenTools.defaultFontPixelWidth
 
                 QGCTextField {
+                    objectName: "joystickCommands_name_" + index
                     Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 16
                     text: modelData.name
                     placeholderText: qsTr("Name")
@@ -86,6 +87,7 @@ ColumnLayout {
                 }
 
                 QGCComboBox {
+                    objectName: "joystickCommands_type_" + index
                     model: root._typeNames
                     currentIndex: root._types.indexOf(modelData.type)
 
@@ -93,6 +95,7 @@ ColumnLayout {
                 }
 
                 QGCTextField {
+                    objectName: "joystickCommands_command_" + index
                     Layout.fillWidth: true
                     visible: !_isRest
                     text: modelData.command
@@ -106,6 +109,7 @@ ColumnLayout {
                 }
 
                 QGCComboBox {
+                    objectName: "joystickCommands_method_" + index
                     visible: _isRest
                     model: root._methods
                     currentIndex: root._methods.indexOf(modelData.method)
@@ -114,6 +118,7 @@ ColumnLayout {
                 }
 
                 QGCTextField {
+                    objectName: "joystickCommands_url_" + index
                     Layout.fillWidth: true
                     visible: _isRest
                     text: modelData.url
@@ -127,6 +132,7 @@ ColumnLayout {
                 }
 
                 QGCCheckBox {
+                    objectName: "joystickCommands_insecure_" + index
                     visible: _isRest
                     text: qsTr("Insecure")
                     checked: modelData.insecure
@@ -135,6 +141,7 @@ ColumnLayout {
                 }
 
                 QGCButton {
+                    objectName: "joystickCommands_remove_" + index
                     text: qsTr("Remove")
 
                     onClicked: root._remove(index)
@@ -142,12 +149,14 @@ ColumnLayout {
             }
 
             QGCLabel {
+                objectName: "joystickCommands_shellUnsupported_" + index
                 visible: !_isRest && !joystickManager.shellCommandsSupported
                 font.pointSize: ScreenTools.smallFontPointSize
                 text: qsTr("Shell commands are not supported on this platform.")
             }
 
             TextArea {
+                objectName: "joystickCommands_headers_" + index
                 Layout.fillWidth: true
                 visible: _isRest
                 text: modelData.headers
@@ -172,6 +181,7 @@ ColumnLayout {
             }
 
             QGCTextField {
+                objectName: "joystickCommands_body_" + index
                 Layout.fillWidth: true
                 visible: _isRest
                 text: modelData.body
@@ -187,6 +197,7 @@ ColumnLayout {
     }
 
     QGCButton {
+        objectName: "joystickCommands_add"
         text: qsTr("Add Command")
 
         onClicked: root._add()

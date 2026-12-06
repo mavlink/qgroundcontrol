@@ -37,6 +37,15 @@ private slots:
     void _axisCalibrationTest();
     void _axisTrimTest();
     void _axisMixTest();
+    void _axisAssignmentSaveLoadTest();
+    void _axisCalibrationCancelTest();
+    void _axisReversedTest();
+    void _axisCalibrationInvalidArgumentsTest();
+    void _axisMixFunctionNamesTest();
+    void _axisMixPreviewWithoutMixTest();
+    void _axisMixInvalidStoredAxisTest();
+    void _axisCalibrationFromPollingTest();
+    void _commandButtonActionTest();
     void _invalidIndexTest();
     void _zeroCapabilityJoystickTest();
     void _instanceIdReuseNameMismatchTest();
