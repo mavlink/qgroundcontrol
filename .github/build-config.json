@@ -47,6 +47,10 @@
     "plugins": {
       "common": [
         "app",
+        "audioconvert",
+        "audioparsers",
+        "audioresample",
+        "autodetect",
         "coreelements",
         "coretracers",
         "isomp4",
@@ -73,21 +77,26 @@
       ],
       "android": [
         "androidmedia",
-        "dav1d"
+        "dav1d",
+        "opensles"
       ],
       "apple": [
         "applemedia",
-        "dav1d"
+        "dav1d",
+        "osxaudio"
       ],
       "windows": [
         "d3d",
         "d3d11",
         "d3d12",
         "dav1d",
-        "nvcodec"
+        "nvcodec",
+        "wasapi"
       ],
       "linux": [
+        "alsa",
         "nvcodec",
+        "pulseaudio",
         "qsv",
         "switchbin",
         "va"

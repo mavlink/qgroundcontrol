@@ -6,7 +6,7 @@ import QGroundControl.Controls
 import QGroundControl.FactControls
 
 // How a network stream is received: Low Latency Mode or, without it, the RTP jitter latency of GStreamer or of the
-// experimental FFmpeg backend. Shown only for a network stream.
+// experimental FFmpeg backend, and whether GStreamer plays an RTSP stream's audio. Shown only for a network stream.
 QGCGroupBox {
     id: root
 
@@ -30,5 +30,15 @@ QGCGroupBox {
         // Of the backends that take it (VideoSettings::backendTakesDecoderSettings()), not of Qt Multimedia's.
         visible:    fact.userVisible && !root._videoSettings.lowLatencyMode.rawValue
                     && root._videoSettings.backendTakesDecoderSettings(root._videoSettings.videoBackend.rawValue)
+    }
+
+    FactCheckBoxSlider {
+        objectName:         "videoAudioEnabled"
+        text:               qsTr("Play Audio (RTSP)")
+        fact:               root._videoSettings.audioEnabled
+        // Only the GStreamer backend plays audio.
+        visible:            fact.userVisible
+                            && root._videoSettings.videoBackend.rawValue === VideoSettings.VideoBackendGStreamer
+        Layout.fillWidth:   true
     }
 }
