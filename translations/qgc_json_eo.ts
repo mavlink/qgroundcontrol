@@ -5359,6 +5359,18 @@
             <translation>[Ȧċṫũȧṫǒŕ 4___]</translation>
         </message>
         <message>
+            <extracomment>.mavCmdInfo[MAV_CMD_DO_SET_ACTUATOR].param5.label</extracomment>
+            <location filename="../src/MissionManager/MavCmdInfoCommon.json" />
+            <source>Actuator 5</source>
+            <translation>[Ȧċṫũȧṫǒŕ 5___]</translation>
+        </message>
+        <message>
+            <extracomment>.mavCmdInfo[MAV_CMD_DO_SET_ACTUATOR].param6.label</extracomment>
+            <location filename="../src/MissionManager/MavCmdInfoCommon.json" />
+            <source>Actuator 6</source>
+            <translation>[Ȧċṫũȧṫǒŕ 6___]</translation>
+        </message>
+        <message>
             <extracomment>.mavCmdInfo[MAV_CMD_DO_FLIGHTTERMINATION].friendlyName</extracomment>
             <location filename="../src/MissionManager/MavCmdInfoCommon.json" />
             <source>Flight termination</source>
@@ -11098,14 +11110,14 @@
         <message>
             <extracomment>.QGC.MetaData.Facts[ecuIndex].shortDesc</extracomment>
             <location filename="../src/Vehicle/FactGroups/EFIFact.json" />
-            <source>Ecu Index</source>
-            <translation>[Ėċũ İńḋėẋ___]</translation>
+            <source>ECU Index</source>
+            <translation>[ĖĊŨ İńḋėẋ___]</translation>
         </message>
         <message>
             <extracomment>.QGC.MetaData.Facts[rpm].shortDesc</extracomment>
             <location filename="../src/Vehicle/FactGroups/EFIFact.json" />
-            <source>Rpm</source>
-            <translation>[Ŕṗm̃_]</translation>
+            <source>RPM</source>
+            <translation>[ŔṖM̃_]</translation>
         </message>
         <message>
             <extracomment>.QGC.MetaData.Facts[fuelConsumed].shortDesc</extracomment>
@@ -11140,8 +11152,8 @@
         <message>
             <extracomment>.QGC.MetaData.Facts[baroPress].shortDesc</extracomment>
             <location filename="../src/Vehicle/FactGroups/EFIFact.json" />
-            <source>BarometricPressure</source>
-            <translation>[Ɓȧŕǒm̃ėṫŕıċṖŕėŝŝũŕė______]</translation>
+            <source>Barometric Pressure</source>
+            <translation>[Ɓȧŕǒm̃ėṫŕıċ Ṗŕėŝŝũŕė______]</translation>
         </message>
         <message>
             <extracomment>.QGC.MetaData.Facts[intakePress].shortDesc</extracomment>
