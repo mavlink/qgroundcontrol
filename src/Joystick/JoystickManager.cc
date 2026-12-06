@@ -1,12 +1,14 @@
 #include "JoystickManager.h"
+
+#include "AppMessages.h"
 #include "Joystick.h"
-#include "Vehicle.h"
-#include "MultiVehicleManager.h"
-#include "SettingsManager.h"
 #include "JoystickManagerSettings.h"
 #include "JoystickSDL.h"
-#include "SDLJoystick.h"
+#include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
+#include "SDLJoystick.h"
+#include "SettingsManager.h"
+#include "Vehicle.h"
 
 #ifdef Q_OS_ANDROID
 #include "AndroidEvents.h"
@@ -14,13 +16,36 @@
 
 using JoystickBackend = JoystickSDL;
 
+#include <algorithm>
+
 #include <QtCore/QApplicationStatic>
+#if !defined(Q_OS_IOS) && !defined(Q_OS_ANDROID)
+#include <QtCore/QProcess>
+#endif
 #include <QtCore/QSettings>
 #include <QtGui/QVector3D>
+#include <QtNetwork/QNetworkAccessManager>
+#include <QtNetwork/QNetworkReply>
+#include <QtNetwork/QNetworkRequest>
 
 QGC_LOGGING_CATEGORY(JoystickManagerLog, "Joystick.JoystickManager")
 
 Q_APPLICATION_STATIC(JoystickManager, _joystickManager);
+
+namespace {
+constexpr const char* kCommandActionsArray = "JoystickCommandActions";
+constexpr const char* kCommandActionNameKey = "name";
+constexpr const char* kCommandActionCommandKey = "command";
+constexpr const char* kCommandActionTypeKey = "type";
+constexpr const char* kCommandActionMethodKey = "method";
+constexpr const char* kCommandActionUrlKey = "url";
+constexpr const char* kCommandActionHeadersKey = "headers";
+constexpr const char* kCommandActionBodyKey = "body";
+constexpr const char* kCommandActionInsecureKey = "insecure";
+constexpr const char* kCommandTypeShell = "shell";
+constexpr const char* kCommandTypeRest = "rest";
+constexpr int kRestCommandTimeoutMs = 10000;
+}  // namespace
 
 JoystickManager::JoystickManager(QObject *parent)
     : QObject(parent)
@@ -54,6 +79,8 @@ JoystickManager::JoystickManager(QObject *parent)
     });
 
     (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged, this, &JoystickManager::_activeVehicleChanged);
+
+    _loadCommandActions();
 
 #ifdef Q_OS_ANDROID
     // Re-scan for joysticks when app resumes - devices may have connected/disconnected while backgrounded
@@ -372,4 +399,216 @@ void JoystickManager::_updatePollingTimer()
         qCDebug(JoystickManagerLog) << "Starting SDL event pump timer";
         _pollTimer.start();
     }
+}
+
+QVariantList JoystickManager::commandActions() const
+{
+    QVariantList list;
+    for (const CommandAction_t& commandAction : _commandActions) {
+        list.append(_commandActionToMap(commandAction));
+    }
+    return list;
+}
+
+void JoystickManager::setCommandActions(const QVariantList& commandActions)
+{
+    QList<CommandAction_t> newCommandActions;
+    QStringList names;
+    for (const QVariant& commandActionVariant : commandActions) {
+        const CommandAction_t commandAction = _commandActionFromMap(commandActionVariant.toMap());
+        if (commandAction.name.isEmpty() || names.contains(commandAction.name)) {
+            continue;
+        }
+        names.append(commandAction.name);
+        newCommandActions.append(commandAction);
+    }
+
+    _commandActions = std::move(newCommandActions);
+    _saveCommandActions();
+    emit commandActionsChanged();
+}
+
+bool JoystickManager::shellCommandsSupported()
+{
+#if !defined(Q_OS_IOS) && !defined(Q_OS_ANDROID)
+    return true;
+#else
+    return false;
+#endif
+}
+
+QString JoystickManager::commandActionTitle(const QString& name)
+{
+    return QStringLiteral("Command: %1").arg(name);
+}
+
+JoystickManager::CommandAction_t JoystickManager::_commandActionFromMap(const QVariantMap& map)
+{
+    CommandAction_t commandAction;
+    commandAction.name = map.value(QString::fromLatin1(kCommandActionNameKey)).toString().trimmed();
+    commandAction.type = map.value(QString::fromLatin1(kCommandActionTypeKey)).toString();
+    if (commandAction.type != QLatin1String(kCommandTypeRest)) {
+        commandAction.type = QString::fromLatin1(kCommandTypeShell);
+    }
+    commandAction.command = map.value(QString::fromLatin1(kCommandActionCommandKey)).toString().trimmed();
+    commandAction.method = map.value(QString::fromLatin1(kCommandActionMethodKey)).toString().trimmed().toUpper();
+    if (commandAction.method.isEmpty()) {
+        commandAction.method = QStringLiteral("GET");
+    }
+    commandAction.url = map.value(QString::fromLatin1(kCommandActionUrlKey)).toString().trimmed();
+    commandAction.headers = map.value(QString::fromLatin1(kCommandActionHeadersKey)).toString().trimmed();
+    commandAction.body = map.value(QString::fromLatin1(kCommandActionBodyKey)).toString();
+    commandAction.insecure = map.value(QString::fromLatin1(kCommandActionInsecureKey), false).toBool();
+    return commandAction;
+}
+
+QVariantMap JoystickManager::_commandActionToMap(const CommandAction_t& commandAction)
+{
+    return QVariantMap{
+        {QString::fromLatin1(kCommandActionNameKey), commandAction.name},
+        {QString::fromLatin1(kCommandActionTypeKey), commandAction.type},
+        {QString::fromLatin1(kCommandActionCommandKey), commandAction.command},
+        {QString::fromLatin1(kCommandActionMethodKey), commandAction.method},
+        {QString::fromLatin1(kCommandActionUrlKey), commandAction.url},
+        {QString::fromLatin1(kCommandActionHeadersKey), commandAction.headers},
+        {QString::fromLatin1(kCommandActionBodyKey), commandAction.body},
+        {QString::fromLatin1(kCommandActionInsecureKey), commandAction.insecure},
+    };
+}
+
+void JoystickManager::runCommandAction(const QString& name)
+{
+    const auto it = std::find_if(_commandActions.cbegin(), _commandActions.cend(),
+                                 [&name](const CommandAction_t& commandAction) { return commandAction.name == name; });
+    if (it == _commandActions.cend()) {
+        qCWarning(JoystickManagerLog) << "Unknown command action" << name;
+        return;
+    }
+
+    if (it->type == QLatin1String(kCommandTypeRest)) {
+        _runRestCommand(*it);
+    } else {
+        _runShellCommand(*it);
+    }
+}
+
+void JoystickManager::_runShellCommand(const CommandAction_t& commandAction)
+{
+    if (commandAction.command.isEmpty()) {
+        return;
+    }
+
+#if !defined(Q_OS_IOS) && !defined(Q_OS_ANDROID)
+    const QString name = commandAction.name;
+    qCDebug(JoystickManagerLog) << "Running command action" << name << ":" << commandAction.command;
+
+    QProcess* const process = new QProcess(this);
+    process->setProcessChannelMode(QProcess::MergedChannels);
+    (void) connect(process, &QProcess::finished, this, [process, name](int exitCode, QProcess::ExitStatus exitStatus) {
+        if ((exitStatus != QProcess::NormalExit) || (exitCode != 0)) {
+            qCWarning(JoystickManagerLog)
+                << "Command action" << name << "failed, exit code:" << exitCode << "output:" << process->readAll();
+            QGC::showAppMessage(tr("Joystick command \"%1\" failed (exit code %2).").arg(name).arg(exitCode));
+        }
+        process->deleteLater();
+    });
+    (void) connect(process, &QProcess::errorOccurred, this, [process, name](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            qCWarning(JoystickManagerLog) << "Command action" << name << "failed to start:" << process->errorString();
+            QGC::showAppMessage(tr("Joystick command \"%1\" could not be started.").arg(name));
+            process->deleteLater();
+        }
+    });
+#ifdef Q_OS_WIN
+    process->start(QStringLiteral("cmd.exe"), {QStringLiteral("/C"), commandAction.command});
+#else
+    process->start(QStringLiteral("/bin/sh"), {QStringLiteral("-c"), commandAction.command});
+#endif
+#else
+    qCWarning(JoystickManagerLog) << "Shell commands are not supported on this platform:" << commandAction.name;
+#endif
+}
+
+void JoystickManager::_runRestCommand(const CommandAction_t& commandAction)
+{
+    const QString name = commandAction.name;
+    const QUrl url(commandAction.url, QUrl::StrictMode);
+    if (!url.isValid() || ((url.scheme() != QLatin1String("http")) && (url.scheme() != QLatin1String("https")))) {
+        qCWarning(JoystickManagerLog) << "Command action" << name << "has an invalid URL:" << commandAction.url;
+        QGC::showAppMessage(tr("Joystick command \"%1\" has an invalid http or https URL.").arg(name));
+        return;
+    }
+
+    QNetworkRequest request(url);
+    request.setTransferTimeout(kRestCommandTimeoutMs);
+    const QStringList headers = commandAction.headers.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (const QString& header : headers) {
+        const qsizetype separator = header.indexOf(QLatin1Char(':'));
+        if (separator <= 0) {
+            qCWarning(JoystickManagerLog) << "Command action" << name << "ignoring invalid header:" << header;
+            continue;
+        }
+        request.setRawHeader(header.left(separator).trimmed().toUtf8(), header.mid(separator + 1).trimmed().toUtf8());
+    }
+
+    if (!_networkAccessManager) {
+        _networkAccessManager = new QNetworkAccessManager(this);
+    }
+
+    qCDebug(JoystickManagerLog) << "Running command action" << name << ":" << commandAction.method << url;
+    QNetworkReply* const reply =
+        _networkAccessManager->sendCustomRequest(request, commandAction.method.toLatin1(), commandAction.body.toUtf8());
+#if QT_CONFIG(ssl)
+    if (commandAction.insecure) {
+        (void) connect(reply, &QNetworkReply::sslErrors, reply,
+                       [reply](const QList<QSslError>&) { reply->ignoreSslErrors(); });
+    }
+#endif
+    (void) connect(reply, &QNetworkReply::finished, this, [reply, name]() {
+        const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (reply->error() != QNetworkReply::NoError) {
+            qCWarning(JoystickManagerLog)
+                << "Command action" << name << "failed, HTTP status:" << statusCode << "error:" << reply->errorString();
+            QGC::showAppMessage(tr("Joystick command \"%1\" failed: %2").arg(name, reply->errorString()));
+        } else {
+            qCDebug(JoystickManagerLog) << "Command action" << name << "HTTP status:" << statusCode;
+        }
+        reply->deleteLater();
+    });
+}
+
+void JoystickManager::_loadCommandActions()
+{
+    _commandActions.clear();
+
+    QSettings settings;
+    const int count = settings.beginReadArray(QString::fromLatin1(kCommandActionsArray));
+    for (int i = 0; i < count; i++) {
+        settings.setArrayIndex(i);
+        QVariantMap map;
+        const QStringList keys = settings.childKeys();
+        for (const QString& key : keys) {
+            map[key] = settings.value(key);
+        }
+        const CommandAction_t commandAction = _commandActionFromMap(map);
+        if (!commandAction.name.isEmpty()) {
+            _commandActions.append(commandAction);
+        }
+    }
+    settings.endArray();
+}
+
+void JoystickManager::_saveCommandActions()
+{
+    QSettings settings;
+    settings.remove(QString::fromLatin1(kCommandActionsArray));
+    settings.beginWriteArray(QString::fromLatin1(kCommandActionsArray), static_cast<int>(_commandActions.size()));
+    for (int i = 0; i < _commandActions.size(); i++) {
+        settings.setArrayIndex(i);
+        const QVariantMap map = _commandActionToMap(_commandActions[i]);
+        for (auto it = map.cbegin(); it != map.cend(); ++it) {
+            settings.setValue(it.key(), it.value());
+        }
+    }
+    settings.endArray();
 }
