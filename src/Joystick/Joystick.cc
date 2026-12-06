@@ -895,7 +895,7 @@ float Joystick::_axisFunctionValue(AxisFunction_t function, bool withDeadbands)
 {
     const AxisMixInputs_t inputs = _axisMixInputsForFunction(function);
     if (!inputs.isEmpty()) {
-        return _mixAxisInputs(inputs, [this](int axis) { return _getAxisValue(axis); }, withDeadbands);
+        return _mixAxisInputs(inputs, [this](int rawAxis) { return _getAxisValue(rawAxis); }, withDeadbands);
     }
 
     const int axis = _getJoystickAxisForAxisFunction(function);
@@ -913,7 +913,7 @@ uint16_t Joystick::_axisFunctionRcOverridePwm(AxisFunction_t function, bool with
         return _adjustRangeToRcOverridePwm(_getAxisValue(axis), _rgCalibration[axis], withDeadbands);
     }
 
-    const float mixed = _mixAxisInputs(inputs, [this](int axis) { return _getAxisValue(axis); }, withDeadbands);
+    const float mixed = _mixAxisInputs(inputs, [this](int rawAxis) { return _getAxisValue(rawAxis); }, withDeadbands);
     return static_cast<uint16_t>(std::lround(1500.0f + (mixed * 500.0f)));
 }
 
