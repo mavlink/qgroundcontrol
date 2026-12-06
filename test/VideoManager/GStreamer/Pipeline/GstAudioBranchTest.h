@@ -11,4 +11,6 @@ private slots:
     void _testPlaysDecodedAudio();
     void _testUndecodableAudioNeverFailsTheSource();
     void _testMissingAudioSinkDiscardsAudio();
+    void _testLinkedPadIsLeftAlone();
+    void _testOnlyTheFirstErrorWarns();
 };

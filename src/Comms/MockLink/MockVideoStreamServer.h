@@ -32,6 +32,7 @@ public:
         RtpUdpH265,  ///< RTP/H.265 over UDP   -> udp265://
         RtspH264,    ///< RTSP (H.264)         -> rtsp://
         RtspH265,    ///< RTSP (H.265)         -> rtsp://
+        RtspH264Audio,  ///< RTSP (H.264 and L16 audio) -> rtsp://
         MpegTsUdp,   ///< MPEG-TS over UDP     -> mpegts://
         MpegTsTcp,   ///< MPEG-TS over TCP     -> tcp://
     };

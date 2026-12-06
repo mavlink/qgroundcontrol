@@ -117,4 +117,50 @@ void GstAudioBranchTest::_testMissingAudioSinkDiscardsAudio()
     QVERIFY(fixture.push(kRawAudioCaps, 5));
 }
 
+void GstAudioBranchTest::_testLinkedPadIsLeftAlone()
+{
+    GSTTEST_SKIP_UNLESS_FACTORIES("decodebin", "audioconvert", "audioresample");
+
+    AudioBranchFixture fixture("fakesink");
+    QVERIFY(fixture.playing);
+    const GStreamer::GstPadPtr peer = GStreamer::adoptFloating(gst_pad_new("peer", GST_PAD_SINK));
+    QCOMPARE(gst_pad_link(fixture.pad.get(), peer.get()), GST_PAD_LINK_OK);
+
+    // Neither the player nor the fakesink can take a pad that is linked: both are taken out of the pipeline again.
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Unable to start the audio player")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Unable to discard the audio")));
+    QVERIFY(!fixture.branch.link(fixture.pad.get()));
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
+
+    const GStreamer::GstPadPtr linkedPeer = GStreamer::adoptPad(gst_pad_get_peer(fixture.pad.get()));
+    QCOMPARE(linkedPeer.get(), peer.get());
+    QVERIFY(!GstTest::findByFactory(fixture.pipeline.get(), "decodebin"));
+    QVERIFY(!GstTest::findByFactory(fixture.pipeline.get(), "fakesink"));
+    QVERIFY(gst_pad_unlink(fixture.pad.get(), peer.get()));
+
+    // The branch already failed: its errors are for debugging only.
+    fixture.branch.onError(QStringLiteral("Internal data stream error."), nullptr);
+}
+
+void GstAudioBranchTest::_testOnlyTheFirstErrorWarns()
+{
+    GSTTEST_SKIP_UNLESS_FACTORIES("decodebin", "audioconvert", "audioresample");
+
+    AudioBranchFixture fixture("fakesink");
+    QVERIFY(fixture.playing);
+    QVERIFY(fixture.branch.link(fixture.pad.get()));
+
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("stops, the video goes on: .*No decoder.*debug: .*decodebin")));
+    fixture.branch.onError(QStringLiteral("No decoder available."), "decodebin: missing plugin");
+    verifyExpectedLogMessage();
+
+    // The ones that follow from it don't warn again.
+    fixture.branch.onError(QStringLiteral("Internal data stream error."), "queue: not-negotiated");
+    fixture.branch.onError(QStringLiteral("Internal data stream error."), nullptr);
+}
+
 UT_REGISTER_TEST(GstAudioBranchTest, TestLabel::Integration)
