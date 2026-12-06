@@ -154,6 +154,8 @@ with the 2D content during mode transitions. Built on it:
 - **`GeoMapFlightPath.qml`** — the flown-trail ribbon (`FlightPathGeometry`, a
   shader-billboarded strip with constant on-screen width), flattening back to the
   classic 2D trail as `terrainScale` animates to 0.
+- **`GeoMapPathRibbon.qml`** — the same ribbon through a list of coordinates at their altitudes (the layers of a
+  Structure Scan).
 
 - **`GeoMapDrapedArea.qml`** — a polygon drawn on the terrain itself (survey areas, geofences).
   `DrapedPolygonGeometry` cuts its area and outline along the triangles the surface is drawn with

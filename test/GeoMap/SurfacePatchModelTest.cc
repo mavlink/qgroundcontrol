@@ -603,6 +603,58 @@ void SurfacePatchModelTest::_surfacePickOccludesGroundBehindRidge()
                 groundDistance(camera.cameraGroundPosition(), behind));
 }
 
+void SurfacePatchModelTest::_surfaceHidesPointBehindIt_data()
+{
+    QTest::addColumn<double>("northOfPlateauMeters");  // from the plateau's north edge, negative is on the plateau
+    QTest::addColumn<double>("altitude");
+    QTest::addColumn<double>("zScale");
+    QTest::addColumn<bool>("hidden");
+
+    // A 500 m plateau under a camera that looks north over its edge from above it
+    QTest::addRow("ground behind the edge") << 1000.0 << 0.0 << 1.0 << true;
+    QTest::addRow("above the line of sight over the edge") << 1000.0 << 2000.0 << 1.0 << false;
+    QTest::addRow("inside the plateau") << -2000.0 << 100.0 << 1.0 << true;
+    QTest::addRow("above the plateau") << -2000.0 << 600.0 << 1.0 << false;
+    QTest::addRow("on the plateau is not behind it") << -2000.0 << 500.0 << 1.0 << false;
+    // PR 15546 review: the point itself is checked, not only the way to it
+    QTest::addRow("just under the plateau") << -2000.0 << 499.0 << 1.0 << true;
+    QTest::addRow("scaled with the terrain") << 1000.0 << 0.0 << 2.0 << true;
+    QTest::addRow("flattened terrain hides nothing") << 1000.0 << 0.0 << 0.0 << false;
+    QTest::addRow("no altitude") << 1000.0 << qQNaN() << 1.0 << false;
+    // PR 15546 review: the way to it cannot be sampled
+    QTest::addRow("no finite altitude") << 1000.0 << -qInf() << 1.0 << false;
+    QTest::addRow("no finite scale") << 1000.0 << 0.0 << qQNaN() << false;
+}
+
+void SurfacePatchModelTest::_surfaceHidesPointBehindIt()
+{
+    QFETCH(double, northOfPlateauMeters);
+    QFETCH(double, altitude);
+    QFETCH(double, zScale);
+    QFETCH(bool, hidden);
+
+    const TileMath::TileKey key = TileMath::tileForWorld(TileMath::geoToWorld(kCenter), 12);
+    const double span = TileMath::tileSpanAtZoom(12);
+    const QPointF tileCenter = TileMath::tileMinCorner(key) + QPointF(span / 2.0, span / 2.0);
+    const double tileMaxY = TileMath::tileMinCorner(key).y() + span;
+    QGeoCoordinate point = TileMath::worldToGeo(QPointF(tileCenter.x(), tileMaxY + northOfPlateauMeters));
+    point.setAltitude(altitude);
+
+    GeoMapCamera camera;
+    GeoScene scene;
+    SurfacePatchModel model;
+    setupCamera(camera, TileMath::worldToGeo(tileCenter));
+    camera.setTilt(70);
+    camera.setDistance(3000);
+    // No field without a scene: nothing to be behind
+    QVERIFY(!model.surfaceHidesPoint(&camera, point, zScale));
+    attach(model, scene, camera);
+    QVERIFY(model.heightField()->insertTile(key, uniformGrid(500.0f)));
+
+    QVERIFY(!model.surfaceHidesPoint(nullptr, point, zScale));
+    QCOMPARE(model.surfaceHidesPoint(&camera, point, zScale), hidden);
+}
+
 void SurfacePatchModelTest::_surfacePickSkyInvalid()
 {
     GeoMapCamera camera;

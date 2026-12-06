@@ -11,9 +11,9 @@ import QGroundControl.GeoMap
 /// The plan is displayed; the current simple mission item and its loiter radius, the points and loiter radius of the
 /// current landing pattern, the home position (while it is selected, being placed, or the launch position of the
 /// current takeoff) and the current rally point can be dragged, the current leg can be split, a fence is selected by
-/// clicking it, and the selected fence and the breach return point can be edited. The area of the current Survey is
-/// edited with the polygon tools and the centerline of the current Corridor Scan with the polyline tools. Placing a
-/// landing pattern and the Structure Scan item are not supported on this map yet.
+/// clicking it, and the selected fence and the breach return point can be edited. The area of the current Survey and
+/// the structure polygon of the current Structure Scan are edited with the polygon tools and the centerline of the
+/// current Corridor Scan with the polyline tools. Placing a landing pattern is not supported on this map yet.
 /// The 2D/3D mode and the tilt the map is left in are saved as Plan View settings. The heading is shared with the other
 /// views, like the position and zoom (see GeoMapView).
 GeoMapView {
@@ -34,10 +34,15 @@ GeoMapView {
     /// or animation; the delay matches the one for the shared map position, zoom and heading.
     readonly property int cameraViewSaveDelayMs: 1000
 
-    /// The area or centerline of the current mission item is being traced: map clicks add its vertices and nothing else
+    /// The area, centerline or structure polygon of the current mission item is being traced: map clicks add its
+    /// vertices and nothing else
     readonly property bool tracingMissionItemArea: missionInteractive && !!_currentItem
                                                    && ((!!_currentItem.surveyAreaPolygon && _currentItem.surveyAreaPolygon.traceMode)
-                                                       || (!!_currentItem.corridorPolyline && _currentItem.corridorPolyline.traceMode))
+                                                       || (!!_currentItem.corridorPolyline && _currentItem.corridorPolyline.traceMode)
+                                                       || (!!_currentItem.structurePolygon && _currentItem.structurePolygon.traceMode))
+
+    // The clicks of a trace are the map's, also over a marker
+    readonly property bool _missionPickable: missionInteractive && !tracingMissionItemArea
 
     readonly property var _missionController: planMasterController ? planMasterController.missionController : null
     readonly property var _rallyPointController: planMasterController ? planMasterController.rallyPointController : null
@@ -147,7 +152,7 @@ GeoMapView {
         coordinate: root._plannedHomePosition
         visible: root._plannedHomePosition.isValid
         label: qsTr("H")
-        pickable: root.missionInteractive || root.homeInteractive
+        pickable: root._missionPickable || root.homeInteractive
         draggable: root.homeInteractive || (root.missionInteractive && root._homeIsLaunchOfCurrentItem)
 
         // While home is being placed there is no mission item to select
@@ -185,8 +190,8 @@ GeoMapView {
     GeoMapMissionSplitIndicator {
         scene: root.scene
         surfaceModel: root.surfaceModel
-        // Only while the mission is being edited
-        missionController: root.missionInteractive ? root._missionController : null
+        // Only while the mission is being edited, and not over the clicks of a trace
+        missionController: root._missionPickable ? root._missionController : null
         minimumLegLength: missionItems.groupingDistance * 2
 
         onClicked: (coordinate) => root.splitRequested(coordinate)
@@ -199,7 +204,7 @@ GeoMapView {
         missionController: root._missionController
         opacity: root.missionOpacity
         interactive: root.missionInteractive
-        pickable: root.missionInteractive
+        pickable: root._missionPickable
         mapView: root
         onItemClicked: (item) => root.itemSelected(item.sequenceNumber)
         // Dragging only moves the item horizontally: its altitude is kept apart from its coordinate

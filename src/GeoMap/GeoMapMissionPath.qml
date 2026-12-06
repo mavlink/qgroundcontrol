@@ -77,7 +77,8 @@ GeoMapItem {
 
     // Altitude to draw a route point at; amsl is NaN while a terrain-frame item waits on its terrain query, and for
     // a survey that follows the terrain, which only has its height above it. Such a survey is drawn over the terrain
-    // data (see GeoMapTransectStyleVisuals), so the path meets it there.
+    // data (see GeoMapTransectStyleVisuals), so the path meets it there. A structure scan is entered at its entrance
+    // altitude: the distance of its camera to the surface is the one it keeps from the structure.
     function _displayAmsl(visualItem, coordinate, amsl) {
         root._terrainRev
         let aglAltitude = NaN
@@ -88,7 +89,9 @@ GeoMapItem {
                 terrainHeight = root.surfaceModel.terrainHeightAt(coordinate)
             }
         } else {
-            if (visualItem.cameraCalc) {
+            if (visualItem.entranceAlt) {
+                aglAltitude = visualItem.entranceAlt.rawValue
+            } else if (visualItem.cameraCalc) {
                 aglAltitude = visualItem.cameraCalc.distanceToSurface.rawValue
             }
             if (isNaN(amsl) && root.surfaceModel) {

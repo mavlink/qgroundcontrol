@@ -102,6 +102,7 @@ qt_add_qml_module(
         GeoMapMissionLabel.qml
         GeoMapMissionPath.qml
         GeoMapMissionSplitIndicator.qml
+        GeoMapPathRibbon.qml
         GeoMapPin.qml
         GeoMapPolygon.qml
         GeoMapPolygonVisuals.qml
@@ -111,6 +112,7 @@ qt_add_qml_module(
         GeoMapSegmentArrow.qml
         GeoMapSegmentLengthLabel.qml
         GeoMapSplitHandle.qml
+        GeoMapStructureScanVisual.qml
         GeoMapTransectStyleVisuals.qml
         GeoMapVehicleItem.qml
         GeoMapView.qml

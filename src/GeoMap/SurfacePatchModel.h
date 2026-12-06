@@ -142,6 +142,14 @@ public:
     Q_INVOKABLE QGeoCoordinate surfaceCoordinateAtScreenPoint(const GeoMapCamera* camera, const QPointF& screenPos,
                                                               double zScale) const;
 
+    /// True when the rendered surface is between the camera and coordinate at its altitude (true meters), where a
+    /// view of the scene does not show what is drawn there: the straight line between them is sampled as
+    /// surfaceCoordinateAtScreenPoint marches its ray, up to the coordinate itself, which a surface it is on does
+    /// not hide. zScale as there; nothing is hidden at 0. False without a camera, a finite altitude or a finite
+    /// zScale.
+    Q_INVOKABLE bool surfaceHidesPoint(const GeoMapCamera* camera, const QGeoCoordinate& coordinate,
+                                       double zScale) const;
+
     /// SurfaceModel::kMaxRangeMultiplier, exposed so the scene camera's far
     /// clip plane can cover the full retained patch range
     double maxRangeMultiplier() const;
