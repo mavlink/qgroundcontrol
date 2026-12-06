@@ -14,20 +14,7 @@
 
 namespace {
 
-constexpr int kWheelAxisCount = WheelJoystick::kAxisCount;
-constexpr int kSteeringAxis = WheelJoystick::kSteeringAxis;
-constexpr int kGasAxis = WheelJoystick::kGasAxis;
-constexpr int kBrakeAxis = WheelJoystick::kBrakeAxis;
-constexpr int kClutchAxis = WheelJoystick::kClutchAxis;
-constexpr int kHandbrakeAxis = WheelJoystick::kHandbrakeAxis;
-constexpr int kPedalReleased = WheelJoystick::kPedalReleased;
-constexpr int kPedalFloored = WheelJoystick::kPedalFloored;
 constexpr int kHalfRight = 16384;
-
-QVariantMap mixInput(int axis, double weight, bool inverted = false)
-{
-    return QVariantMap{{"axis", axis}, {"weight", weight}, {"inverted", inverted}};
-}
 
 }  // namespace
 
@@ -83,11 +70,13 @@ bool JoystickVehicleTest::_calibrateWheel()
 {
     // On the Axes tab: full lock both ways with every pedal and the handbrake fully used, then everything released
     _wheel->startAxisCalibration();
-    _wheel->setPosition(Joystick::AxisMin, kPedalFloored, kPedalFloored, kPedalFloored, Joystick::AxisMax);
+    _wheel->setPosition(Joystick::AxisMin, WheelJoystick::kPedalFloored, WheelJoystick::kPedalFloored,
+                        WheelJoystick::kPedalFloored, Joystick::AxisMax);
     _wheel->_recordAxisCalibrationValues(_wheel->axisValues());
-    _wheel->setPosition(Joystick::AxisMax, kPedalFloored, kPedalFloored, kPedalFloored, Joystick::AxisMax);
+    _wheel->setPosition(Joystick::AxisMax, WheelJoystick::kPedalFloored, WheelJoystick::kPedalFloored,
+                        WheelJoystick::kPedalFloored, Joystick::AxisMax);
     _wheel->_recordAxisCalibrationValues(_wheel->axisValues());
-    _wheel->setPosition(0, kPedalReleased, kPedalReleased);
+    _wheel->setPosition(0, WheelJoystick::kPedalReleased, WheelJoystick::kPedalReleased);
     _wheel->_recordAxisCalibrationValues(_wheel->axisValues());
     _wheel->finishAxisCalibration();
     return _wheel->settings()->calibrated()->rawValue().toBool();
@@ -139,8 +128,9 @@ bool JoystickVehicleTest::_receivedRcOverride(int previousCount, mavlink_rc_chan
 void JoystickVehicleTest::_wheelAndPedalsMixTest()
 {
     // An RC car: the wheel steers on roll and throttle is the gas pedal minus the brake pedal
-    _wheel->setAxisMixInputs(Joystick::rollFunction, {mixInput(kSteeringAxis, 1.0)});
-    _wheel->setAxisMixInputs(Joystick::throttleFunction, {mixInput(kGasAxis, 1.0), mixInput(kBrakeAxis, -1.0)});
+    _wheel->setAxisMixInputs(Joystick::rollFunction, {WheelJoystick::mixInput(WheelJoystick::kSteeringAxis, 1.0)});
+    _wheel->setAxisMixInputs(Joystick::throttleFunction, {WheelJoystick::mixInput(WheelJoystick::kGasAxis, 1.0),
+                                                          WheelJoystick::mixInput(WheelJoystick::kBrakeAxis, -1.0)});
     mavlink_manual_control_t manualControl{};
 
     // Wheel centered and pedals released: straight ahead, throttle in the middle of its 0 to 1000 range
@@ -153,25 +143,25 @@ void JoystickVehicleTest::_wheelAndPedalsMixTest()
     QCOMPARE(manualControl.enabled_extensions, static_cast<uint8_t>(0));
 
     // Half right with the gas floored
-    _wheel->setPosition(kHalfRight, kPedalFloored, kPedalReleased);
+    _wheel->setPosition(kHalfRight, WheelJoystick::kPedalFloored, WheelJoystick::kPedalReleased);
     QVERIFY(_sendAxes(manualControl));
     QCOMPARE(manualControl.y, static_cast<int16_t>(500));
     QCOMPARE(manualControl.z, static_cast<int16_t>(1000));
 
     // Full left with the brake floored
-    _wheel->setPosition(Joystick::AxisMin, kPedalReleased, kPedalFloored);
+    _wheel->setPosition(Joystick::AxisMin, WheelJoystick::kPedalReleased, WheelJoystick::kPedalFloored);
     QVERIFY(_sendAxes(manualControl));
     QCOMPARE(manualControl.y, static_cast<int16_t>(-1000));
     QCOMPARE(manualControl.z, static_cast<int16_t>(0));
 
     // Both pedals floored cancel out
-    _wheel->setPosition(0, kPedalFloored, kPedalFloored);
+    _wheel->setPosition(0, WheelJoystick::kPedalFloored, WheelJoystick::kPedalFloored);
     QVERIFY(_sendAxes(manualControl));
     QCOMPARE(manualControl.z, static_cast<int16_t>(500));
 
     // The car pulls left, so the steering is trimmed 2% right
-    _wheel->setAxisTrim(kSteeringAxis, 0.02);
-    _wheel->setPosition(0, kPedalReleased, kPedalReleased);
+    _wheel->setAxisTrim(WheelJoystick::kSteeringAxis, 0.02);
+    _wheel->setPosition(0, WheelJoystick::kPedalReleased, WheelJoystick::kPedalReleased);
     QVERIFY(_sendAxes(manualControl));
     QCOMPARE(manualControl.y, static_cast<int16_t>(20));
 }
@@ -179,8 +169,8 @@ void JoystickVehicleTest::_wheelAndPedalsMixTest()
 void JoystickVehicleTest::_assignedAxesTest()
 {
     // The wheel assigned directly to yaw through the stick mapping, without any mix
-    _wheel->_setJoystickAxisForAxisFunction(Joystick::yawFunction, kSteeringAxis);
-    _wheel->setPosition(kHalfRight, kPedalFloored, kPedalReleased);
+    _wheel->_setJoystickAxisForAxisFunction(Joystick::yawFunction, WheelJoystick::kSteeringAxis);
+    _wheel->setPosition(kHalfRight, WheelJoystick::kPedalFloored, WheelJoystick::kPedalReleased);
     mavlink_manual_control_t manualControl{};
     QVERIFY(_sendAxes(manualControl));
     QCOMPARE(manualControl.r, static_cast<int16_t>(500));
@@ -207,17 +197,27 @@ void JoystickVehicleTest::_auxAxesManualControlTest()
     QVERIFY(!settings->calibrated()->rawValue().toBool());
     QVERIFY(_calibrateWheel());
 
-    _wheel->setAxisMixInputs(Joystick::pitchExtensionFunction, {mixInput(kClutchAxis, 1.0)});
-    _wheel->setAxisMixInputs(Joystick::rollExtensionFunction, {mixInput(kSteeringAxis, 1.0)});
-    _wheel->setAxisMixInputs(Joystick::additionalAxis1Function, {mixInput(kClutchAxis, 0.5)});
-    _wheel->setAxisMixInputs(Joystick::additionalAxis2Function, {mixInput(kHandbrakeAxis, 1.0)});
-    _wheel->setAxisMixInputs(Joystick::additionalAxis3Function, {mixInput(kGasAxis, 1.0, true)});
-    _wheel->setAxisMixInputs(Joystick::additionalAxis4Function, {mixInput(kSteeringAxis, 2.0)});
-    _wheel->setAxisMixInputs(Joystick::additionalAxis5Function, {mixInput(kClutchAxis, 1.0), mixInput(kGasAxis, -1.0)});
-    _wheel->setAxisMixInputs(Joystick::additionalAxis6Function, {mixInput(kBrakeAxis, 1.0)});
+    _wheel->setAxisMixInputs(Joystick::pitchExtensionFunction,
+                             {WheelJoystick::mixInput(WheelJoystick::kClutchAxis, 1.0)});
+    _wheel->setAxisMixInputs(Joystick::rollExtensionFunction,
+                             {WheelJoystick::mixInput(WheelJoystick::kSteeringAxis, 1.0)});
+    _wheel->setAxisMixInputs(Joystick::additionalAxis1Function,
+                             {WheelJoystick::mixInput(WheelJoystick::kClutchAxis, 0.5)});
+    _wheel->setAxisMixInputs(Joystick::additionalAxis2Function,
+                             {WheelJoystick::mixInput(WheelJoystick::kHandbrakeAxis, 1.0)});
+    _wheel->setAxisMixInputs(Joystick::additionalAxis3Function,
+                             {WheelJoystick::mixInput(WheelJoystick::kGasAxis, 1.0, true)});
+    _wheel->setAxisMixInputs(Joystick::additionalAxis4Function,
+                             {WheelJoystick::mixInput(WheelJoystick::kSteeringAxis, 2.0)});
+    _wheel->setAxisMixInputs(Joystick::additionalAxis5Function,
+                             {WheelJoystick::mixInput(WheelJoystick::kClutchAxis, 1.0),
+                              WheelJoystick::mixInput(WheelJoystick::kGasAxis, -1.0)});
+    _wheel->setAxisMixInputs(Joystick::additionalAxis6Function,
+                             {WheelJoystick::mixInput(WheelJoystick::kBrakeAxis, 1.0)});
 
     // Half right, gas and clutch floored, brake released, handbrake pulled halfway
-    _wheel->setPosition(kHalfRight, kPedalFloored, kPedalReleased, kPedalFloored, 0);
+    _wheel->setPosition(kHalfRight, WheelJoystick::kPedalFloored, WheelJoystick::kPedalReleased,
+                        WheelJoystick::kPedalFloored, 0);
     mavlink_manual_control_t manualControl{};
     QVERIFY(_sendAxes(manualControl));
     QCOMPARE(manualControl.enabled_extensions, static_cast<uint8_t>(0xFF));
@@ -249,14 +249,20 @@ void JoystickVehicleTest::_auxAxesRcOverrideTest()
     QVERIFY(_calibrateWheel());
 
     // RC channels 5 to 10: the clutch, the handbrake lever assigned directly, and mixes of the other axes
-    _wheel->setAxisMixInputs(Joystick::additionalAxis1Function, {mixInput(kClutchAxis, 1.0)});
-    _wheel->_setJoystickAxisForAxisFunction(Joystick::additionalAxis2Function, kHandbrakeAxis);
-    _wheel->setAxisMixInputs(Joystick::additionalAxis3Function, {mixInput(kGasAxis, 1.0, true)});
-    _wheel->setAxisMixInputs(Joystick::additionalAxis4Function, {mixInput(kSteeringAxis, 1.0)});
-    _wheel->setAxisMixInputs(Joystick::additionalAxis5Function, {mixInput(kBrakeAxis, 1.0)});
-    _wheel->setAxisMixInputs(Joystick::additionalAxis6Function, {mixInput(kClutchAxis, 0.5)});
+    _wheel->setAxisMixInputs(Joystick::additionalAxis1Function,
+                             {WheelJoystick::mixInput(WheelJoystick::kClutchAxis, 1.0)});
+    _wheel->_setJoystickAxisForAxisFunction(Joystick::additionalAxis2Function, WheelJoystick::kHandbrakeAxis);
+    _wheel->setAxisMixInputs(Joystick::additionalAxis3Function,
+                             {WheelJoystick::mixInput(WheelJoystick::kGasAxis, 1.0, true)});
+    _wheel->setAxisMixInputs(Joystick::additionalAxis4Function,
+                             {WheelJoystick::mixInput(WheelJoystick::kSteeringAxis, 1.0)});
+    _wheel->setAxisMixInputs(Joystick::additionalAxis5Function,
+                             {WheelJoystick::mixInput(WheelJoystick::kBrakeAxis, 1.0)});
+    _wheel->setAxisMixInputs(Joystick::additionalAxis6Function,
+                             {WheelJoystick::mixInput(WheelJoystick::kClutchAxis, 0.5)});
 
-    _wheel->setPosition(kHalfRight, kPedalFloored, kPedalReleased, kPedalFloored, 0);
+    _wheel->setPosition(kHalfRight, WheelJoystick::kPedalFloored, WheelJoystick::kPedalReleased,
+                        WheelJoystick::kPedalFloored, 0);
     int previousCount = mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_RC_CHANNELS_OVERRIDE);
     mavlink_manual_control_t manualControl{};
     QVERIFY(_sendAxes(manualControl));
@@ -292,7 +298,7 @@ void JoystickVehicleTest::_auxAxesRcOverrideTest()
 void JoystickVehicleTest::_stickWizardKeepsTrimTest()
 {
     // The steering was trimmed 3% right on the Axes tab before the stick wizard calibrated the wheel again
-    _wheel->setAxisTrim(kSteeringAxis, 0.03);
+    _wheel->setAxisTrim(WheelJoystick::kSteeringAxis, 0.03);
     {
         JoystickConfigController controller;
         controller._setJoystick(_wheel.get());
@@ -300,11 +306,11 @@ void JoystickVehicleTest::_stickWizardKeepsTrimTest()
         // The wizard maps only the four stick functions, and warns for the other wheel axes it leaves unassigned
         const QRegularExpression unassignedAxis(
             QStringLiteral("maxAxisFunction passed to _setJoystickAxisForAxisFunction"));
-        for (int axis = 0; axis < kWheelAxisCount; axis++) {
+        for (int axis = 0; axis < WheelJoystick::kAxisCount; axis++) {
             expectLogMessage("Joystick.Joystick", QtWarningMsg, unassignedAxis);
         }
         controller._saveStoredCalibrationValues();
-        for (int axis = 0; axis < kWheelAxisCount; axis++) {
+        for (int axis = 0; axis < WheelJoystick::kAxisCount; axis++) {
             verifyExpectedLogMessage();
         }
 
@@ -314,9 +320,9 @@ void JoystickVehicleTest::_stickWizardKeepsTrimTest()
     }
     verifyExpectedLogMessage();
 
-    QVERIFY(qAbs(_wheel->getAxisCalibration(kSteeringAxis).trim - 0.03f) < 0.0001f);
+    QVERIFY(qAbs(_wheel->getAxisCalibration(WheelJoystick::kSteeringAxis).trim - 0.03f) < 0.0001f);
     _wheel->_loadFromSettingsIntoCalibrationData();
-    QVERIFY(qAbs(_wheel->getAxisCalibration(kSteeringAxis).trim - 0.03f) < 0.0001f);
+    QVERIFY(qAbs(_wheel->getAxisCalibration(WheelJoystick::kSteeringAxis).trim - 0.03f) < 0.0001f);
 }
 
 UT_REGISTER_TEST(JoystickVehicleTest, TestLabel::Integration, TestLabel::Joystick)

@@ -3,6 +3,8 @@
 #include <array>
 #include <atomic>
 
+#include <QtCore/QVariantMap>
+
 #include "Joystick.h"
 
 /// A racing wheel with pedals reported as one device with 8 axes and 16 buttons, as a Moza R3 with its pedals is. It
@@ -38,6 +40,12 @@ public:
         _axisValues[kBrakeAxis] = brake;
         _axisValues[kClutchAxis] = clutch;
         _axisValues[kHandbrakeAxis] = handbrake;
+    }
+
+    /// One input of an axis mix, as Joystick::setAxisMixInputs takes it
+    static QVariantMap mixInput(int axis, double weight, bool inverted = false)
+    {
+        return QVariantMap{{"axis", axis}, {"weight", weight}, {"inverted", inverted}};
     }
 
     QVector<int> axisValues() const

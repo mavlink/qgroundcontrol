@@ -18,11 +18,6 @@ UT_REGISTER_TEST(JoystickSetupUITest, TestLabel::Integration, TestLabel::Joystic
 namespace {
 
 const QString kWheelName = QStringLiteral("JoystickSetupUITest Wheel");
-constexpr int kSteeringAxis = WheelJoystick::kSteeringAxis;
-constexpr int kGasAxis = WheelJoystick::kGasAxis;
-constexpr int kBrakeAxis = WheelJoystick::kBrakeAxis;
-constexpr int kPedalReleased = WheelJoystick::kPedalReleased;
-constexpr int kPedalFloored = WheelJoystick::kPedalFloored;
 
 constexpr int kButtonsTab = 0;
 constexpr int kAxesTab = 1;
@@ -84,11 +79,11 @@ Joystick* JoystickSetupUITest::_openJoystickPage(int tabIndex)
 void JoystickSetupUITest::_calibrate()
 {
     _wheel->startAxisCalibration();
-    _wheel->setPosition(Joystick::AxisMin, kPedalFloored, kPedalFloored);
+    _wheel->setPosition(Joystick::AxisMin, WheelJoystick::kPedalFloored, WheelJoystick::kPedalFloored);
     _wheel->_recordAxisCalibrationValues(_wheel->axisValues());
-    _wheel->setPosition(Joystick::AxisMax, kPedalFloored, kPedalFloored);
+    _wheel->setPosition(Joystick::AxisMax, WheelJoystick::kPedalFloored, WheelJoystick::kPedalFloored);
     _wheel->_recordAxisCalibrationValues(_wheel->axisValues());
-    _wheel->setPosition(0, kPedalReleased, kPedalReleased);
+    _wheel->setPosition(0, WheelJoystick::kPedalReleased, WheelJoystick::kPedalReleased);
     _wheel->_recordAxisCalibrationValues(_wheel->axisValues());
     _wheel->finishAxisCalibration();
 }
@@ -144,75 +139,76 @@ bool JoystickSetupUITest::_trigger(const QString& objectName)
 
 void JoystickSetupUITest::_calibrateReverseAndTrimAxes()
 {
-    runWithMockLink([] { return MockLink::startPX4MockLink(); },
-                    [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
-                        Joystick* const joystick = _openJoystickPage(kAxesTab);
-                        if (!joystick) {
-                            return;
-                        }
-                        joystick->settings()->calibrated()->setRawValue(false);
+    runWithMockLink(
+        [] { return MockLink::startPX4MockLink(); },
+        [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
+            Joystick* const joystick = _openJoystickPage(kAxesTab);
+            if (!joystick) {
+                return;
+            }
+            joystick->settings()->calibrated()->setRawValue(false);
 
-                        // Full lock both ways with both pedals floored, then everything released. The value
-                        // column shows each raw position once it is recorded.
-                        QVERIFY(_click(QStringLiteral("joystickAxes_calibrate")));
-                        _moveWheel(Joystick::AxisMin, kPedalFloored, kPedalFloored);
-                        QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_value_0")),
-                                                  QStringLiteral("-32768"), TestTimeout::mediumMs());
-                        QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_value_1")),
-                                                  QStringLiteral("-32768"), TestTimeout::mediumMs());
-                        _moveWheel(Joystick::AxisMax, kPedalFloored, kPedalFloored);
-                        QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_value_0")),
-                                                  QStringLiteral("32767"), TestTimeout::mediumMs());
-                        _moveWheel(0, kPedalReleased, kPedalReleased);
-                        QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_value_0")), QStringLiteral("0"),
-                                                  TestTimeout::mediumMs());
-                        QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_value_2")),
-                                                  QStringLiteral("32767"), TestTimeout::mediumMs());
-                        QVERIFY(_click(QStringLiteral("joystickAxes_finish")));
+            // Full lock both ways with both pedals floored, then everything released. The value
+            // column shows each raw position once it is recorded.
+            QVERIFY(_click(QStringLiteral("joystickAxes_calibrate")));
+            _moveWheel(Joystick::AxisMin, WheelJoystick::kPedalFloored, WheelJoystick::kPedalFloored);
+            QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_value_0")), QStringLiteral("-32768"),
+                                      TestTimeout::mediumMs());
+            QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_value_1")), QStringLiteral("-32768"),
+                                      TestTimeout::mediumMs());
+            _moveWheel(Joystick::AxisMax, WheelJoystick::kPedalFloored, WheelJoystick::kPedalFloored);
+            QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_value_0")), QStringLiteral("32767"),
+                                      TestTimeout::mediumMs());
+            _moveWheel(0, WheelJoystick::kPedalReleased, WheelJoystick::kPedalReleased);
+            QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_value_0")), QStringLiteral("0"),
+                                      TestTimeout::mediumMs());
+            QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_value_2")), QStringLiteral("32767"),
+                                      TestTimeout::mediumMs());
+            QVERIFY(_click(QStringLiteral("joystickAxes_finish")));
 
-                        QTRY_VERIFY(joystick->settings()->calibrated()->rawValue().toBool());
-                        QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_side_0")),
-                                                  QStringLiteral("Two-sided"), TestTimeout::mediumMs());
-                        QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_side_1")),
-                                                  QStringLiteral("One-sided"), TestTimeout::mediumMs());
-                        QVERIFY(verifyChecked(QStringLiteral("joystickAxes_reverse_1"), true, QStringLiteral("gas")));
+            QTRY_VERIFY(joystick->settings()->calibrated()->rawValue().toBool());
+            QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_side_0")), QStringLiteral("Two-sided"),
+                                      TestTimeout::mediumMs());
+            QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_side_1")), QStringLiteral("One-sided"),
+                                      TestTimeout::mediumMs());
+            QVERIFY(verifyChecked(QStringLiteral("joystickAxes_reverse_1"), true, QStringLiteral("gas")));
 
-                        // The value column shows calibrated percentages again
-                        _moveWheel(Joystick::AxisMax, kPedalFloored, kPedalReleased);
-                        QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_value_0")), QStringLiteral("100%"),
-                                                  TestTimeout::mediumMs());
-                        QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_value_1")), QStringLiteral("100%"),
-                                                  TestTimeout::mediumMs());
-                        QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_value_2")), QStringLiteral("0%"),
-                                                  TestTimeout::mediumMs());
+            // The value column shows calibrated percentages again
+            _moveWheel(Joystick::AxisMax, WheelJoystick::kPedalFloored, WheelJoystick::kPedalReleased);
+            QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_value_0")), QStringLiteral("100%"),
+                                      TestTimeout::mediumMs());
+            QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_value_1")), QStringLiteral("100%"),
+                                      TestTimeout::mediumMs());
+            QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_value_2")), QStringLiteral("0%"),
+                                      TestTimeout::mediumMs());
 
-                        // Reversing the steering by hand
-                        QVERIFY(_click(QStringLiteral("joystickAxes_reverse_0")));
-                        QTRY_VERIFY(joystick->getAxisCalibration(kSteeringAxis).reversed);
-                        QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_value_0")),
-                                                  QStringLiteral("-100%"), TestTimeout::mediumMs());
+            // Reversing the steering by hand
+            QVERIFY(_click(QStringLiteral("joystickAxes_reverse_0")));
+            QTRY_VERIFY(joystick->getAxisCalibration(WheelJoystick::kSteeringAxis).reversed);
+            QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_value_0")), QStringLiteral("-100%"),
+                                      TestTimeout::mediumMs());
 
-                        // Trim steps by 1%, and Reset clears it
-                        QVERIFY(_click(QStringLiteral("joystickAxes_trimUp_0")));
-                        QVERIFY(_click(QStringLiteral("joystickAxes_trimUp_0")));
-                        QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_trim_0")), QStringLiteral("2%"),
-                                                  TestTimeout::mediumMs());
-                        QVERIFY(qAbs(joystick->getAxisCalibration(kSteeringAxis).trim - 0.02f) < 0.0001f);
-                        QVERIFY(_click(QStringLiteral("joystickAxes_trimDown_0")));
-                        QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_trim_0")), QStringLiteral("1%"),
-                                                  TestTimeout::mediumMs());
-                        QVERIFY(_click(QStringLiteral("joystickAxes_trimReset_0")));
-                        QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_trim_0")), QStringLiteral("0%"),
-                                                  TestTimeout::mediumMs());
-                        QCOMPARE(joystick->getAxisCalibration(kSteeringAxis).trim, 0.0f);
+            // Trim steps by 1%, and Reset clears it
+            QVERIFY(_click(QStringLiteral("joystickAxes_trimUp_0")));
+            QVERIFY(_click(QStringLiteral("joystickAxes_trimUp_0")));
+            QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_trim_0")), QStringLiteral("2%"),
+                                      TestTimeout::mediumMs());
+            QVERIFY(qAbs(joystick->getAxisCalibration(WheelJoystick::kSteeringAxis).trim - 0.02f) < 0.0001f);
+            QVERIFY(_click(QStringLiteral("joystickAxes_trimDown_0")));
+            QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_trim_0")), QStringLiteral("1%"),
+                                      TestTimeout::mediumMs());
+            QVERIFY(_click(QStringLiteral("joystickAxes_trimReset_0")));
+            QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_trim_0")), QStringLiteral("0%"),
+                                      TestTimeout::mediumMs());
+            QCOMPARE(joystick->getAxisCalibration(WheelJoystick::kSteeringAxis).trim, 0.0f);
 
-                        // Cancelling a new calibration keeps the one just made
-                        QVERIFY(_click(QStringLiteral("joystickAxes_calibrate")));
-                        QVERIFY(_click(QStringLiteral("joystickAxes_cancel")));
-                        QTRY_VERIFY(!joystick->axisCalibrationActive());
-                        QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_side_1")),
-                                                  QStringLiteral("One-sided"), TestTimeout::mediumMs());
-                    });
+            // Cancelling a new calibration keeps the one just made
+            QVERIFY(_click(QStringLiteral("joystickAxes_calibrate")));
+            QVERIFY(_click(QStringLiteral("joystickAxes_cancel")));
+            QTRY_VERIFY(!joystick->axisCalibrationActive());
+            QTRY_COMPARE_WITH_TIMEOUT(_text(QStringLiteral("joystickAxes_side_1")), QStringLiteral("One-sided"),
+                                      TestTimeout::mediumMs());
+        });
 }
 
 void JoystickSetupUITest::_mixPedalsIntoThrottle()
@@ -231,37 +227,37 @@ void JoystickSetupUITest::_mixPedalsIntoThrottle()
             QVERIFY(_activate(QStringLiteral("joystickMixing_output"), Joystick::throttleFunction));
             QVERIFY(_click(QStringLiteral("joystickMixing_addInput")));
             QVERIFY(_click(QStringLiteral("joystickMixing_addInput")));
-            QVERIFY(_activate(QStringLiteral("joystickMixing_axis_0"), kGasAxis));
-            QVERIFY(_activate(QStringLiteral("joystickMixing_axis_1"), kBrakeAxis));
+            QVERIFY(_activate(QStringLiteral("joystickMixing_axis_0"), WheelJoystick::kGasAxis));
+            QVERIFY(_activate(QStringLiteral("joystickMixing_axis_1"), WheelJoystick::kBrakeAxis));
             QVERIFY(_click(QStringLiteral("joystickMixing_invert_1")));
 
             const auto inputs = [joystick]() { return joystick->axisMixInputs(Joystick::throttleFunction); };
             QTRY_COMPARE(inputs().count(), 2);
-            QCOMPARE(inputs().at(0).toMap().value("axis").toInt(), kGasAxis);
-            QCOMPARE(inputs().at(1).toMap().value("axis").toInt(), kBrakeAxis);
+            QCOMPARE(inputs().at(0).toMap().value("axis").toInt(), WheelJoystick::kGasAxis);
+            QCOMPARE(inputs().at(1).toMap().value("axis").toInt(), WheelJoystick::kBrakeAxis);
             QVERIFY(inputs().at(1).toMap().value("inverted").toBool());
 
             // The output value follows the pedals
             const QString outputValue = QStringLiteral("joystickMixing_outputValue");
-            _moveWheel(0, kPedalFloored, kPedalReleased);
+            _moveWheel(0, WheelJoystick::kPedalFloored, WheelJoystick::kPedalReleased);
             QTRY_COMPARE_WITH_TIMEOUT(_text(outputValue), QStringLiteral("Output value: 100%"),
                                       TestTimeout::mediumMs());
-            _moveWheel(0, kPedalFloored, kPedalFloored);
+            _moveWheel(0, WheelJoystick::kPedalFloored, WheelJoystick::kPedalFloored);
             QTRY_COMPARE_WITH_TIMEOUT(_text(outputValue), QStringLiteral("Output value: 0%"), TestTimeout::mediumMs());
-            _moveWheel(0, kPedalReleased, kPedalFloored);
+            _moveWheel(0, WheelJoystick::kPedalReleased, WheelJoystick::kPedalFloored);
             QTRY_COMPARE_WITH_TIMEOUT(_text(outputValue), QStringLiteral("Output value: -100%"),
                                       TestTimeout::mediumMs());
 
             // Half the gas pedal's weight halves its share
             QVERIFY(_enterText(QStringLiteral("joystickMixing_weight_0"), QStringLiteral("50")));
             QTRY_COMPARE(inputs().at(0).toMap().value("weight").toDouble(), 0.5);
-            _moveWheel(0, kPedalFloored, kPedalReleased);
+            _moveWheel(0, WheelJoystick::kPedalFloored, WheelJoystick::kPedalReleased);
             QTRY_COMPARE_WITH_TIMEOUT(_text(outputValue), QStringLiteral("Output value: 50%"), TestTimeout::mediumMs());
 
             // Removing the brake leaves only the gas pedal
             QVERIFY(_click(QStringLiteral("joystickMixing_remove_1")));
             QTRY_COMPARE(inputs().count(), 1);
-            QCOMPARE(inputs().at(0).toMap().value("axis").toInt(), kGasAxis);
+            QCOMPARE(inputs().at(0).toMap().value("axis").toInt(), WheelJoystick::kGasAxis);
         });
 }
 
