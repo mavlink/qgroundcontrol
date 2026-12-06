@@ -343,8 +343,6 @@ void CorridorScanComplexItemTest::_testEntryPointCameraTriggers()
 void CorridorScanComplexItemTest::_testZeroWidthCorridor()
 {
     // Zero width is a single pass along the path; the area must stay valid so the item can be saved
-    ignoreLogMessage("Plan.CorridorScanComplexItem", QtWarningMsg,
-                     QRegularExpression("Corridor width 0 is invalid, skipping transect count cap"));
     _corridorItem->corridorWidth()->setRawValue(0.0);
 
     QGCMapPolygon* corridorPolygon = _corridorItem->surveyAreaPolygon();

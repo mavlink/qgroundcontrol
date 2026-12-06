@@ -530,7 +530,11 @@ double CorridorScanComplexItem::_calcTransectSpacing(void) const
     // Cap spacing so the corridor never generates more than maxTransectCount transects.
     // The relevant extent is the corridor width (transects run perpendicular to the path).
     const double corridorWidth = _corridorWidthFact.rawValue().toDouble();
-    if (corridorWidth <= 0.0) {
+    if (corridorWidth == 0.0) {
+        // A single pass along the path: there are no transects across a width to count
+        return transectSpacing;
+    }
+    if (corridorWidth < 0.0) {
         qCWarning(CorridorScanComplexItemLog) << "Corridor width" << corridorWidth << "is invalid, skipping transect count cap";
         return transectSpacing;
     }

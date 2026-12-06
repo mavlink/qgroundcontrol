@@ -21,7 +21,8 @@ Q_MOC_INCLUDE("GeoScene.h")
 Q_MOC_INCLUDE("SurfacePatchModel.h")
 
 /// The area of a polygon lying on the terrain of the GeoMap 3D scene, as triangles cut from the ones the surface is
-/// drawn with (see DrapedPolygon), and its outline on the same surface. The surface changes its detail all the time
+/// drawn with (see DrapedPolygon), and its outline on the same surface. closed false lays an open path (a polyline)
+/// instead: its line only, with no closing edge and no area. The surface changes its detail all the time
 /// while the camera moves, so what each surface patch gives is kept and only the patches that changed are cut again.
 ///
 /// Positions are scene-unit offsets relative to anchorCoordinate, with z as in FenceWallGeometry: pre-scaled by the
@@ -34,6 +35,8 @@ class DrapedPolygonGeometry : public QQuick3DGeometry
     Q_PROPERTY(SurfacePatchModel* surfaceModel READ surfaceModel WRITE setSurfaceModel NOTIFY surfaceModelChanged)
     Q_PROPERTY(QVariantList coordinates READ coordinates WRITE setCoordinates NOTIFY coordinatesChanged)
     Q_PROPERTY(bool filled READ filled WRITE setFilled NOTIFY filledChanged)
+    Q_PROPERTY(bool closed READ closed WRITE setClosed NOTIFY closedChanged)
+    Q_PROPERTY(QVariantList holes READ holes WRITE setHoles NOTIFY holesChanged)
     Q_PROPERTY(QGeoCoordinate anchorCoordinate READ anchorCoordinate NOTIFY anchorCoordinateChanged)
     Q_PROPERTY(QVariantList outline READ outline NOTIFY outlineChanged)
 
@@ -48,7 +51,8 @@ public:
 
     void setSurfaceModel(SurfacePatchModel* surfaceModel);
 
-    /// Polygon vertices (QGeoCoordinate variants), unclosed. Fewer than three valid ones is no polygon.
+    /// Polygon vertices (QGeoCoordinate variants), unclosed. Fewer than three valid ones is no polygon; an open
+    /// path needs only two.
     QVariantList coordinates() const { return _coordinates; }
 
     void setCoordinates(const QVariantList& coordinates);
@@ -58,11 +62,23 @@ public:
 
     void setFilled(bool filled);
 
+    /// False makes coordinates an open path: its line ends at the last vertex instead of closing on the first
+    bool closed() const { return _closed; }
+
+    void setClosed(bool closed);
+
+    /// Rings inside the polygon that its area leaves out, each a list of vertices as coordinates is. The outline
+    /// goes around each of them too.
+    QVariantList holes() const { return _holes; }
+
+    void setHoles(const QVariantList& holes);
+
     /// Where the model's node goes: the first polygon vertex, at the terrain altitude it had when the polygon was
     /// set (invalid without a polygon)
     QGeoCoordinate anchorCoordinate() const { return _anchorCoordinate; }
 
-    /// The polygon's edges on the surface: a closed line of QGeoCoordinates at their terrain altitude
+    /// The polygon's edges on the surface: a line of QGeoCoordinates at their terrain altitude, closed unless the
+    /// shape is an open path. Each hole follows as a closed line of its own, after an invalid coordinate.
     QVariantList outline() const { return _outline; }
 
 signals:
@@ -70,6 +86,8 @@ signals:
     void surfaceModelChanged();
     void coordinatesChanged();
     void filledChanged();
+    void closedChanged();
+    void holesChanged();
     void anchorCoordinateChanged();
     void outlineChanged();
 
@@ -104,10 +122,13 @@ private:
     QVariantList _coordinates;
     QList<QPointF> _ring;  ///< valid vertices in world meters
     bool _filled = true;
+    bool _closed = true;
+    QVariantList _holes;
+    QList<QList<QPointF>> _holeRings;  ///< their valid vertices in world meters
     QGeoCoordinate _anchorCoordinate;
     QVariantList _outline;
     DrapedPolygon::Shape _shape;
-    QRectF _bounds;  ///< of the ring
+    QRectF _bounds;  ///< of the ring, with a margin: the surface under the polygon
     QHash<TileMath::TileKey, Piece> _pieces;
     /// Outline vertices beyond the surface, at the height they got
     QList<DrapedPolygon::Vertex> _beyondSurface;

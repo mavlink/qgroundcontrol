@@ -6,7 +6,6 @@ DECLARE_SETTINGGROUP(FlyView, "FlyView")
 
 DECLARE_SETTINGSFACT(FlyViewSettings, geoMapDebugUI)
 DECLARE_SETTINGSFACT(FlyViewSettings, geoMapCameraMode)
-DECLARE_SETTINGSFACT(FlyViewSettings, geoMapCameraHeading)
 DECLARE_SETTINGSFACT(FlyViewSettings, geoMapCameraTilt)
 DECLARE_SETTINGSFACT(FlyViewSettings, guidedMinimumAltitude)
 DECLARE_SETTINGSFACT(FlyViewSettings, guidedMaximumAltitude)

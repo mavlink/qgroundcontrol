@@ -20,16 +20,6 @@
             "label": "GeoMap camera mode"
         },
         {
-            "name": "geoMapCameraHeading",
-            "shortDesc": "Heading the GeoMap engine Fly View map was last left at.",
-            "type": "double",
-            "units": "deg",
-            "min": 0,
-            "max": 360,
-            "default": 0,
-            "label": "GeoMap camera heading"
-        },
-        {
             "name": "geoMapCameraTilt",
             "shortDesc": "Tilt from top-down the GeoMap engine Fly View map was last left at.",
             "type": "double",

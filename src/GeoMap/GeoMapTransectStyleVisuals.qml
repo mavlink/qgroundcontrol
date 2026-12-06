@@ -9,10 +9,10 @@ import QGroundControl.GeoMap
 
 import "GeoMapAltitude.js" as GeoMapAltitude
 
-/// GeoMap counterpart of TransectStyleMapVisuals, used by Survey: the survey area polygon, editable while the item
-/// is being edited, the transects (all of them for the current item, otherwise only the entry and exit ones of a
-/// survey with turnarounds), their direction arrows and the entry and exit markers. The area is draped over the
-/// terrain; the transects and markers are at the flight altitude.
+/// GeoMap counterpart of TransectStyleMapVisuals, used by Survey and as the base of GeoMapCorridorScanVisual: the
+/// survey area polygon, editable while the item is being edited, the transects (all of them for the current item,
+/// otherwise only the entry and exit ones of a survey with turnarounds), their direction arrows and the entry and
+/// exit markers. The area is draped over the terrain; the transects and markers are at the flight altitude.
 Item {
     id: root
 
@@ -26,13 +26,21 @@ Item {
     property real node3DOpacity: 1     ///< Dimming of the markers' 3D nodes, see GeoMapItem.node3DOpacity
     property bool pickable: true       ///< The markers take clicks; false lets them through to the map
     property bool draggable: false     ///< The item is being edited: its survey area can be reshaped
+    property bool polygonInteractive: true  ///< False keeps the area display-only, for an item edited by other means
+    property bool hideMapPolygon: false     ///< Hides the area, the transects and the markers while they are stale
+    property real polygonBorderWidth: 1
+    /// The outer ring of the area, then its holes, each a list of coordinates: drawn as the area instead of the
+    /// polygon, for an area whose polygon joins its holes to the outer ring with bridges. Empty draws the polygon.
+    property var areaRings: []
 
     signal clicked()
 
     readonly property var _mapPolygon: item.surveyAreaPolygon
+    readonly property color _areaColor: Qt.alpha(QGroundControl.globalPalette.surveyPolygonInterior, 0.5)
+    readonly property color _areaAltColor: Qt.alpha(QGroundControl.globalPalette.surveyPolygonTerrainCollision, 0.5)
     readonly property bool _currentItem: item.isCurrentItem
     // The transects are only rebuilt when a drag ends
-    readonly property bool _vertexDrag: _mapPolygon.vertexDrag
+    readonly property bool _vertexDrag: _mapPolygon.vertexDrag || hideMapPolygon
     readonly property var _transectPoints: item.visualTransectPoints
     readonly property var _entryIndices: item.visualTransectEntryIndices
     readonly property var _exitIndices: item.visualTransectExitIndices
@@ -136,12 +144,25 @@ Item {
         surfaceModel: root.surfaceModel
         mapPolygon: root._mapPolygon
         mapView: root.mapView
-        interactive: root.draggable
+        interactive: root.draggable && root.polygonInteractive
+        visible: !root.hideMapPolygon && root.areaRings.length === 0
         borderColor: "black"
-        borderWidth: 1
-        fillColor: Qt.alpha(QGroundControl.globalPalette.surveyPolygonInterior, 0.5)
-        altColor: Qt.alpha(QGroundControl.globalPalette.surveyPolygonTerrainCollision, 0.5)
+        borderWidth: root.polygonBorderWidth
+        fillColor: root._areaColor
+        altColor: root._areaAltColor
         // The area is drawn on the terrain, which does not follow this item's opacity
+        node3DOpacity: root.node3DOpacity
+    }
+
+    GeoMapPolygon {
+        objectName: "geoMapTransectAreaRings"
+        scene: root.scene
+        surfaceModel: root.surfaceModel
+        visible: !root.hideMapPolygon && root.areaRings.length > 0
+        coordinates: root.areaRings.length > 0 ? root.areaRings[0] : []
+        holes: root.areaRings.slice(1)
+        strokeWidth: 0
+        fillColor: root._mapPolygon.showAltColor ? root._areaAltColor : root._areaColor
         node3DOpacity: root.node3DOpacity
     }
 

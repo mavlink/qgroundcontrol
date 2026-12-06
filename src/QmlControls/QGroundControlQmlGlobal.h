@@ -79,6 +79,9 @@ public:
     Q_PROPERTY(bool                 apmFirmwareSupported    READ    apmFirmwareSupported    CONSTANT)
     Q_PROPERTY(QGeoCoordinate       flightMapPosition       READ    flightMapPosition       WRITE setFlightMapPosition  NOTIFY flightMapPositionChanged)
     Q_PROPERTY(double               flightMapZoom           READ    flightMapZoom           WRITE setFlightMapZoom      NOTIFY flightMapZoomChanged)
+    /// Heading in degrees of the maps that can be turned (the GeoMap engine), shared between the views like the
+    /// position and zoom
+    Q_PROPERTY(double flightMapHeading READ flightMapHeading WRITE setFlightMapHeading NOTIFY flightMapHeadingChanged)
     Q_PROPERTY(double               flightMapInitialZoom    MEMBER  _flightMapInitialZoom   CONSTANT)   ///< Zoom level to use when either gcs or vehicle shows up for first time
 
     Q_PROPERTY(QString  parameterFileExtension  READ parameterFileExtension CONSTANT)
@@ -169,12 +172,16 @@ public:
 
     static double flightMapZoom() { return _zoom; }
 
+    static double flightMapHeading() { return _heading; }
+
 #ifdef QGC_UNITTEST_BUILD
     static void setFlightMapViewForTest(const QGeoCoordinate& position, double zoom)
     {
         _coord = position;
         _zoom = zoom;
     }
+
+    static void setFlightMapHeadingForTest(double heading) { _heading = heading; }
 #endif
 
     qreal zOrderTopMost             () { return 1000; }
@@ -190,6 +197,7 @@ public:
 
     void    setFlightMapPosition        (QGeoCoordinate& coordinate);
     void    setFlightMapZoom            (double zoom);
+    void setFlightMapHeading(double heading);
 
     QString parameterFileExtension  (void) const;
     QString telemetryFileExtension  (void) const;
@@ -208,6 +216,7 @@ signals:
     void mavlinkSystemIDChanged         (int id);
     void flightMapPositionChanged       (QGeoCoordinate flightMapPosition);
     void flightMapZoomChanged           (double flightMapZoom);
+    void flightMapHeadingChanged(double flightMapHeading);
     void newStableVersionChanged();
     void showMessageDialogRequested     (QObject* owner, QString title, QString text, int buttons, QJSValue acceptFunction, QJSValue closeFunction);
 
@@ -230,6 +239,7 @@ private:
 
     static QGeoCoordinate   _coord;
     static double           _zoom;
+    static double _heading;
     QTimer                  _flightMapPositionSettledTimer;
 
     static constexpr const char* kQmlGlobalKeyName = "QGCQml";
@@ -238,4 +248,5 @@ private:
     static constexpr const char* _flightMapPositionLatitudeSettingsKey =    "Latitude";
     static constexpr const char* _flightMapPositionLongitudeSettingsKey =   "Longitude";
     static constexpr const char* _flightMapZoomSettingsKey =                "FlightMapZoom";
+    static constexpr const char* _flightMapHeadingSettingsKey = "FlightMapHeading";
 };

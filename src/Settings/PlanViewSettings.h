@@ -23,4 +23,6 @@ public:
     DEFINE_SETTINGFACT(showGimbalOnlyWhenSet)
     DEFINE_SETTINGFACT(vtolTransitionDistance)
     DEFINE_SETTINGFACT(useGeoMapEngine)
+    DEFINE_SETTINGFACT(geoMapCameraMode)
+    DEFINE_SETTINGFACT(geoMapCameraTilt)
 };

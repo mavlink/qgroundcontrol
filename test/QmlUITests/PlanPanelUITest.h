@@ -4,10 +4,12 @@
 
 #include "QmlUITestBase.h"
 
+class CorridorScanComplexItem;
 class MissionController;
 class PlanMasterController;
 class QQuickItem;
 class TransectStyleComplexItem;
+class VisualMissionItem;
 
 /// UI test for the tabbed Plan View panel. Tests are offline unless they connect a MockLink.
 class PlanPanelUITest : public QmlUITestBase
@@ -72,7 +74,14 @@ private slots:
     void _testGeoMapSurveyAreaIsEditedOnlyWhileCurrent();
     void _testGeoMapSurveyShowsAllTransectsOnlyWhileCurrent();
     void _testGeoMapSurveyTransectsFollowTheTerrainTheVehicleDoes();
-    void _testGeoMapSurveyTraceClicksOnlyAddAreaVertices();
+    void _testGeoMapMissionPathIsNotDrawnAcrossAComplexItem();
+    void _testGeoMapTraceClicksOnlyAddVerticesOfTheTracedShape_data();
+    void _testGeoMapTraceClicksOnlyAddVerticesOfTheTracedShape();
+    void _testGeoMapCorridorCenterlineIsEditedOnlyWhileCurrent();
+    void _testGeoMapCorridorAreaIsDrawnAroundItsHoles_data();
+    void _testGeoMapCorridorAreaIsDrawnAroundItsHoles();
+    void _testGeoMapCorridorPolylineToolsReshapeTheCenterline_data();
+    void _testGeoMapCorridorPolylineToolsReshapeTheCenterline();
     void _testGeoMapRallyMarkerClickSelectsPoint();
     void _testGeoMapRallyMarkerDragMovesOnlyTheCurrentPoint_data();
     void _testGeoMapRallyMarkerDragMovesOnlyTheCurrentPoint();
@@ -81,6 +90,9 @@ private slots:
     void _testGeoMapRallyGroundMarkingMatchesMarkerSize_data();
     void _testGeoMapRallyGroundMarkingMatchesMarkerSize();
     void _testGeoMapModeButtonTogglesCameraMode();
+    void _testGeoMapCameraModeAndTiltRestoredAtStartup_data();
+    void _testGeoMapCameraModeAndTiltRestoredAtStartup();
+    void _testGeoMapCameraModeAndTiltSavedOnceSettled();
     void _testVehicleClassComboChangesToolStrip_data();
     void _testVehicleClassComboChangesToolStrip();
     void _testComplexItemEditorFitsInspector();
@@ -113,9 +125,15 @@ private:
     /// Home set, then one rally point added at the map center on the GeoMap engine. \a marker is its map marker.
     void _addGeoMapRallyPoint(QQuickItem*& marker);
 
-    /// A takeoff and a waypoint, then a Survey without an area as the current item on the GeoMap engine. The Waypoint
-    /// tool is left armed.
+    /// A takeoff and a waypoint, then the complex item \a itemName, without a shape yet, as the current item on the
+    /// GeoMap engine. The Waypoint tool is left armed.
+    void _addGeoMapComplexItem(const QString& itemName, VisualMissionItem*& item);
+
+    /// _addGeoMapComplexItem for a Survey, which has no area yet
     void _addGeoMapSurvey(TransectStyleComplexItem*& survey);
+
+    /// _addGeoMapComplexItem for a Corridor Scan, which has no centerline yet
+    void _addGeoMapCorridorScan(CorridorScanComplexItem*& corridor);
 
     bool _selectTab(const QString& tab);
     QString _currentTab();

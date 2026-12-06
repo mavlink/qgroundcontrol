@@ -5,11 +5,13 @@ import QtPositioning
 import QGroundControl.GeoMap
 
 /// A polygon drawn on the terrain itself, so that its area and outline follow the ground and are hidden behind it like
-/// the map imagery. Backs GeoMapPolygon.
+/// the map imagery. Backs GeoMapPolygon; with closed false it draws an open path instead, backing GeoMapPolyline.
 GeoMapItem {
     id: root
 
-    property var coordinates: []        ///< QGeoCoordinate vertices, unclosed ring
+    property var coordinates: []        ///< QGeoCoordinate vertices, unclosed ring (or path vertices, see closed)
+    property bool closed: true          ///< False draws coordinates as an open path: no closing edge, no fill
+    property var holes: []              ///< Rings of QGeoCoordinates inside the polygon that its area leaves out
     property color fillColor: "transparent"
     property color strokeColor: "transparent"
     property real strokeWidth: 0        ///< Pixels
@@ -59,6 +61,8 @@ GeoMapItem {
                             scene: root.scene
                             surfaceModel: root.surfaceModel
                             filled: root.fillColor.a > 0
+                            closed: root.closed
+                            holes: (root.visible && root.holes) ? root.holes : []
                             // Skip the geometry work entirely while hidden
                             coordinates: (root.visible && root.coordinates) ? root.coordinates : []
 

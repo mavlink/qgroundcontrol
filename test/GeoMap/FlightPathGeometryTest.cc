@@ -208,13 +208,62 @@ void FlightPathGeometryTest::_highlightFlags()
 
     // Each point's flag reaches both of its vertices; a dropped invalid
     // coordinate takes its flag with it
-    geometry.setPath(makePath({kStart, QGeoCoordinate(), second, third}), QVariantList{false, true, true, false});
+    geometry.setPath(makePath({QGeoCoordinate(), kStart, second, third}), QVariantList{true, false, true, false});
     QCOMPARE(highlightsOf(), QList<float>({0.0f, 1.0f, 0.0f}));
 
     // Missing trailing flags and appended points are unhighlighted
     geometry.setPath(makePath({kStart, second}), QVariantList{true});
     geometry.appendPoint(third);
     QCOMPARE(highlightsOf(), QList<float>({1.0f, 0.0f, 0.0f}));
+}
+
+void FlightPathGeometryTest::_invalidCoordinateBreaksTheRibbon()
+{
+    GeoScene scene;
+    FlightPathGeometry geometry;
+    geometry.setScene(&scene);
+
+    // East to a complex item's entry, then north from its exit
+    const QGeoCoordinate entry = kStart.atDistanceAndAzimuth(100, 90);
+    const QGeoCoordinate exit = entry.atDistanceAndAzimuth(200, 135);
+    const QGeoCoordinate end = exit.atDistanceAndAzimuth(100, 0);
+    geometry.setPath(makePath({kStart, entry, QGeoCoordinate(), exit, end}), {false, false, false, true, true});
+    QCOMPARE(geometry.pointCount(), 4);
+
+    // The strip gets from one line to the next through a pair without width at the end of the first line and one
+    // at the start of the second, which leaves no area between the lines
+    const QByteArray data = geometry.vertexData();
+    const int pairCount = static_cast<int>(data.size() / (2 * sizeof(float) * FlightPathGeometry::kFloatsPerVertex));
+    QCOMPARE(pairCount, 6);
+    const auto position = [&](int pair) {
+        const auto vertex = vertexAt(data, pair * 2);
+        return QVector3D(vertex[0], vertex[1], vertex[2]);
+    };
+    const auto tangent = [&](int pair) {
+        const auto vertex = vertexAt(data, pair * 2);
+        return QVector3D(vertex[kTangentOffset], vertex[kTangentOffset + 1], vertex[kTangentOffset + 2]);
+    };
+    for (int pair = 0; pair < pairCount; pair++) {
+        const bool hasWidth = (pair != 2) && (pair != 3);
+        QCOMPARE(vertexAt(data, pair * 2)[kSideOffset], hasWidth ? -1.0f : 0.0f);
+        QCOMPARE(vertexAt(data, (pair * 2) + 1)[kSideOffset], hasWidth ? 1.0f : 0.0f);
+    }
+    QCOMPARE(position(2), position(1));
+    QCOMPARE(position(3), position(4));
+
+    // Each line ends squarely: the direction across the break does not turn the ends towards each other
+    QCOMPARE_GT(tangent(1).x(), 0.999f);
+    QCOMPARE_GT(tangent(4).y(), 0.999f);
+
+    // The highlight of a point is the one given at its place in the path, the break included
+    QCOMPARE(vertexAt(data, 2)[kHighlightOffset], 0.0f);
+    QCOMPARE(vertexAt(data, 8)[kHighlightOffset], 1.0f);
+
+    // A break that no line follows, or that none comes before, is nothing to draw
+    geometry.setPath(makePath({QGeoCoordinate(), kStart, entry, QGeoCoordinate()}));
+    QCOMPARE(geometry.pointCount(), 2);
+    QCOMPARE(geometry.vertexData().size(),
+             2 * 2 * FlightPathGeometry::kFloatsPerVertex * static_cast<int>(sizeof(float)));
 }
 
 void FlightPathGeometryTest::_pathMutations()

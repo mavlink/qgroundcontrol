@@ -42,7 +42,7 @@ Item {
     // Escape hatch for GeoMap-specific chrome/controls
     readonly property var geoMap: geoMapControl
 
-    /// How long the camera mode, heading and tilt must be unchanged before they are saved. They change
+    /// How long the camera mode and tilt must be unchanged before they are saved. They change
     /// every frame of a gesture or animation; the delay matches the one for the shared map position and zoom.
     readonly property int cameraViewSaveDelayMs: 1000
 
@@ -57,7 +57,6 @@ Item {
     function _saveCameraView() {
         const camera = geoMapControl.camera
         _flyViewSettings.geoMapCameraMode.rawValue = camera.mode
-        _flyViewSettings.geoMapCameraHeading.rawValue = camera.heading
         _flyViewSettings.geoMapCameraTilt.rawValue = camera.tilt
     }
 
@@ -91,8 +90,6 @@ Item {
             camera.distance = camera.distanceForZoomLevel(camera.zoomLevelForDistance(camera.distance) - 3)
         } else {
             camera.mode = _fullViewCameraMode
-            // Covers a heading changed in PiP, which the mode switch alone would not save
-            _scheduleCameraViewSave()
         }
         geoMapControl.sharedZoom = Qt.binding(() => !root.pipMode)
     }
@@ -122,6 +119,7 @@ Item {
         followOccluders: root.occluders
 
         sharedZoom: !root.pipMode
+        sharedHeading: !root.pipMode
         // The PiP window is too small for free camera panning to be useful
         keepVehicleCentered: root.pipMode || root._flyViewSettings.keepMapCenteredOnVehicle.rawValue
 
@@ -209,10 +207,6 @@ Item {
             root._scheduleCameraViewSave()
         }
 
-        function onHeadingChanged() {
-            root._scheduleCameraViewSave()
-        }
-
         function onTiltChanged() {
             root._scheduleCameraViewSave()
         }
@@ -222,7 +216,7 @@ Item {
         // An unknown stored mode falls back to 2D, as in restoreCameraView
         const mode = (_flyViewSettings.geoMapCameraMode.rawValue === GeoMapCamera.Mode3D)
                      ? GeoMapCamera.Mode3D : GeoMapCamera.Mode2D
-        const heading = _flyViewSettings.geoMapCameraHeading.rawValue
+        const heading = QGroundControl.flightMapHeading
         if (pipMode) {
             // Starting in PiP, which shows its own 2D view: the saved mode applies on the swap to the full view
             _fullViewCameraMode = mode

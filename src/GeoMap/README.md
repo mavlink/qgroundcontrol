@@ -158,6 +158,8 @@ with the 2D content during mode transitions. Built on it:
 - **`GeoMapDrapedArea.qml`** — a polygon drawn on the terrain itself (survey areas, geofences).
   `DrapedPolygonGeometry` cuts its area and outline along the triangles the surface is drawn with
   (`SurfaceModel::renderedTriangles`, `DrapedPolygon`), so both follow the ground and hills hide them.
+  With `closed: false` it draws an open path the same way (corridor centerlines and boundaries,
+  see `GeoMapPolyline.qml`).
 
 Vehicle-related items apply a **home terrain bias** — the difference between the
 elevation dataset's height at the home position and the vehicle's reported home

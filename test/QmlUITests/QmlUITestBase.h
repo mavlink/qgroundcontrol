@@ -52,7 +52,7 @@ protected slots:
         stopUI();
         _qmlUrlOverrides.clear();
         _restoreUseGeoMapPlanEngine();
-        _resetFlyViewGeoMapCameraView();
+        _resetGeoMapCameraViews();
         UnitTest::cleanup();
     }
 
@@ -70,6 +70,9 @@ protected:
     /// Selects the GeoMap engine (true) or the QtLocation map (false) for the Plan View map on the next startUI().
     /// The setting is restored after each test because settings Facts are not reset between test functions.
     void setUseGeoMapPlanEngine(bool use);
+
+    /// Sets the map heading the views share, as an earlier run would have left it. Call before startUI().
+    void setSavedSharedMapHeading(double heading);
 
     /// Close the QML window and wait for it to settle.
     void closeUIWindow();
@@ -235,7 +238,7 @@ private:
     std::optional<bool> _savedUseGeoMapPlanEngine;
 
     void _restoreUseGeoMapPlanEngine();
-    void _resetFlyViewGeoMapCameraView();
+    void _resetGeoMapCameraViews();
     void _setUseGeoMapPlanEngineFact(bool use);
 
     /// Shared implementation for the verify* helpers: find the visible item,

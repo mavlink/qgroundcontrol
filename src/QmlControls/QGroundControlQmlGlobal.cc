@@ -38,6 +38,7 @@ QGC_LOGGING_CATEGORY(GuidedActionsControllerLog, "QMLControls.GuidedActionsContr
 
 QGeoCoordinate QGroundControlQmlGlobal::_coord = QGeoCoordinate(0.0,0.0);
 double QGroundControlQmlGlobal::_zoom = 2;
+double QGroundControlQmlGlobal::_heading = 0;
 
 QGroundControlQmlGlobal::QGroundControlQmlGlobal(QObject *parent)
     : QObject(parent)
@@ -61,15 +62,17 @@ QGroundControlQmlGlobal::QGroundControlQmlGlobal(QObject *parent)
     _coord.setLatitude(settings.value(_flightMapPositionLatitudeSettingsKey,    _coord.latitude()).toDouble());
     _coord.setLongitude(settings.value(_flightMapPositionLongitudeSettingsKey,  _coord.longitude()).toDouble());
     _zoom = settings.value(_flightMapZoomSettingsKey, _zoom).toDouble();
+    _heading = settings.value(_flightMapHeadingSettingsKey, _heading).toDouble();
     _flightMapPositionSettledTimer.setSingleShot(true);
     _flightMapPositionSettledTimer.setInterval(1000);
     (void) connect(&_flightMapPositionSettledTimer, &QTimer::timeout, this, []() {
-        // When they settle, save flightMapPosition and Zoom to the config file
+        // When they settle, save flightMapPosition, Zoom and Heading to the config file
         QSettings settingsInner;
         settingsInner.beginGroup(_flightMapPositionSettingsGroup);
         settingsInner.setValue(_flightMapPositionLatitudeSettingsKey, _coord.latitude());
         settingsInner.setValue(_flightMapPositionLongitudeSettingsKey, _coord.longitude());
         settingsInner.setValue(_flightMapZoomSettingsKey, _zoom);
+        settingsInner.setValue(_flightMapHeadingSettingsKey, _heading);
     });
     connect(this, &QGroundControlQmlGlobal::flightMapPositionChanged, this, [this](QGeoCoordinate){
         if (!_flightMapPositionSettledTimer.isActive()) {
@@ -77,6 +80,11 @@ QGroundControlQmlGlobal::QGroundControlQmlGlobal(QObject *parent)
         }
     });
     connect(this, &QGroundControlQmlGlobal::flightMapZoomChanged, this, [this](double){
+        if (!_flightMapPositionSettledTimer.isActive()) {
+            _flightMapPositionSettledTimer.start();
+        }
+    });
+    connect(this, &QGroundControlQmlGlobal::flightMapHeadingChanged, this, [this](double) {
         if (!_flightMapPositionSettledTimer.isActive()) {
             _flightMapPositionSettledTimer.start();
         }
@@ -211,6 +219,14 @@ void QGroundControlQmlGlobal::setFlightMapZoom(double zoom)
     if (zoom != flightMapZoom()) {
         _zoom = zoom;
         emit flightMapZoomChanged(zoom);
+    }
+}
+
+void QGroundControlQmlGlobal::setFlightMapHeading(double heading)
+{
+    if (heading != flightMapHeading()) {
+        _heading = heading;
+        emit flightMapHeadingChanged(heading);
     }
 }
 

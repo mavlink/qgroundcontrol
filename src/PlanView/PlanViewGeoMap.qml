@@ -12,8 +12,10 @@ import QGroundControl.GeoMap
 /// current landing pattern, the home position (while it is selected, being placed, or the launch position of the
 /// current takeoff) and the current rally point can be dragged, the current leg can be split, a fence is selected by
 /// clicking it, and the selected fence and the breach return point can be edited. The area of the current Survey is
-/// edited with the polygon tools. Placing a landing pattern and the Corridor Scan and Structure Scan items are not
-/// supported on this map yet.
+/// edited with the polygon tools and the centerline of the current Corridor Scan with the polyline tools. Placing a
+/// landing pattern and the Structure Scan item are not supported on this map yet.
+/// The 2D/3D mode and the tilt the map is left in are saved as Plan View settings. The heading is shared with the other
+/// views, like the position and zoom (see GeoMapView).
 GeoMapView {
     id: root
 
@@ -28,13 +30,19 @@ GeoMapView {
     property bool fenceInteractive: false                      ///< The selected fence can be edited on the map
     property real _nonInteractiveOpacity: 0.5                  ///< Consumed by the Plan View panels
 
-    /// The area of the current mission item is being traced: map clicks add its vertices and nothing else
-    readonly property bool tracingMissionItemArea: missionInteractive && !!_currentItem && !!_currentItem.surveyAreaPolygon
-                                                   && _currentItem.surveyAreaPolygon.traceMode
+    /// How long the camera mode and tilt must be unchanged before they are saved. They change every frame of a gesture
+    /// or animation; the delay matches the one for the shared map position, zoom and heading.
+    readonly property int cameraViewSaveDelayMs: 1000
+
+    /// The area or centerline of the current mission item is being traced: map clicks add its vertices and nothing else
+    readonly property bool tracingMissionItemArea: missionInteractive && !!_currentItem
+                                                   && ((!!_currentItem.surveyAreaPolygon && _currentItem.surveyAreaPolygon.traceMode)
+                                                       || (!!_currentItem.corridorPolyline && _currentItem.corridorPolyline.traceMode))
 
     readonly property var _missionController: planMasterController ? planMasterController.missionController : null
     readonly property var _rallyPointController: planMasterController ? planMasterController.rallyPointController : null
     readonly property var _geoFenceController: planMasterController ? planMasterController.geoFenceController : null
+    readonly property var _planViewSettings: QGroundControl.settingsManager.planViewSettings
     readonly property var _settingsItem: _missionController && _missionController.visualItems.count > 0
                                          ? _missionController.visualItems.get(0) : null
     readonly property var _plannedHomePosition: _missionController ? _missionController.plannedHomePosition : QtPositioning.coordinate()
@@ -56,6 +64,20 @@ GeoMapView {
     signal breachReturnPointSelected()
     /// A fence was picked on the map and is now the selected one
     signal fenceSelected()
+
+    function _saveCameraView() {
+        _planViewSettings.geoMapCameraMode.rawValue = camera.mode
+        _planViewSettings.geoMapCameraTilt.rawValue = camera.tilt
+    }
+
+    // Saves a pending change now, at the pose its animations are heading for
+    function _flushCameraViewSave() {
+        if (cameraViewSaveTimer.running) {
+            cameraViewSaveTimer.stop()
+            completeCameraAnimations()
+            _saveCameraView()
+        }
+    }
 
     function _closeMissionItemSelectionPanel() {
         if (_missionItemSelectionPanel) {
@@ -283,4 +305,33 @@ GeoMapView {
             root._closeMissionItemSelectionPanel()
         }
     }
+
+    Timer {
+        id: cameraViewSaveTimer
+        interval: root.cameraViewSaveDelayMs
+        onTriggered: root._saveCameraView()
+    }
+
+    Connections {
+        target: root.camera
+
+        function onModeChanged() {
+            cameraViewSaveTimer.restart()
+        }
+
+        function onTiltChanged() {
+            cameraViewSaveTimer.restart()
+        }
+    }
+
+    Component.onCompleted: {
+        // An unknown stored mode falls back to 2D, as in restoreCameraView
+        const mode = (_planViewSettings.geoMapCameraMode.rawValue === GeoMapCamera.Mode3D)
+                     ? GeoMapCamera.Mode3D : GeoMapCamera.Mode2D
+        restoreCameraView(mode, QGroundControl.flightMapHeading, _planViewSettings.geoMapCameraTilt.rawValue)
+        // Restoring is not a change to save
+        cameraViewSaveTimer.stop()
+    }
+
+    Component.onDestruction: _flushCameraViewSave()
 }

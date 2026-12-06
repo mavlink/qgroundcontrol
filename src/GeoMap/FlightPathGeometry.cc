@@ -51,14 +51,26 @@ void FlightPathGeometry::setPath(const QVariantList& coordinates, const QVariant
 {
     _points.clear();
     _highlights.clear();
+    _collapsed.clear();
+    _breakCount = 0;
     _points.reserve(coordinates.size());
     _highlights.reserve(coordinates.size());
+    _collapsed.reserve(coordinates.size());
+    bool breakPending = false;
     for (qsizetype i = 0; i < coordinates.size(); i++) {
         const QGeoCoordinate coordinate = coordinates[i].value<QGeoCoordinate>();
-        if (coordinate.isValid()) {
-            _points.append(coordinate);
-            _highlights.append((i < highlights.size()) && highlights[i].toBool());
+        if (!coordinate.isValid()) {
+            breakPending = !_points.isEmpty();
+            continue;
         }
+        const bool highlight = (i < highlights.size()) && highlights[i].toBool();
+        if (breakPending) {
+            breakPending = false;
+            _breakCount++;
+            _appendPoint(_points.last(), _highlights.last(), true /* collapsed */);
+            _appendPoint(coordinate, highlight, true /* collapsed */);
+        }
+        _appendPoint(coordinate, highlight, false /* collapsed */);
     }
     emit anchorCoordinateChanged();
     emit pointCountChanged();
@@ -70,8 +82,7 @@ void FlightPathGeometry::appendPoint(const QGeoCoordinate& coordinate)
     if (!coordinate.isValid()) {
         return;
     }
-    _points.append(coordinate);
-    _highlights.append(false);
+    _appendPoint(coordinate, false /* highlight */, false /* collapsed */);
     if (_points.size() == 1) {
         emit anchorCoordinateChanged();
     }
@@ -100,6 +111,11 @@ void FlightPathGeometry::updateLastPoint(const QGeoCoordinate& coordinate)
         return;
     }
     _points.last() = coordinate;
+    const bool startsLine = (_points.size() > 1) && _collapsed[_points.size() - 2];
+    if (startsLine) {
+        // The pair that brings the strip here over a break stays with the point
+        _points[_points.size() - 2] = coordinate;
+    }
     if (_points.size() == 1) {
         emit anchorCoordinateChanged();
     }
@@ -111,6 +127,9 @@ void FlightPathGeometry::updateLastPoint(const QGeoCoordinate& coordinate)
     // Incremental: rewrite the last two vertex pairs and upload just that byte range
     const qsizetype last = _points.size() - 1;
     _positions.last() = _positionFor(coordinate);
+    if (startsLine) {
+        _positions[last - 1] = _positions.last();
+    }
     _segmentDirections.last() = _segmentDirection(last - 1);
     _writeVertexPair(last - 1, _tangentAt(last - 1));
     _writeVertexPair(last, _tangentAt(last));
@@ -129,9 +148,18 @@ void FlightPathGeometry::clearPath()
     }
     _points.clear();
     _highlights.clear();
+    _collapsed.clear();
+    _breakCount = 0;
     emit anchorCoordinateChanged();
     emit pointCountChanged();
     _rebuild();
+}
+
+void FlightPathGeometry::_appendPoint(const QGeoCoordinate& coordinate, bool highlight, bool collapsed)
+{
+    _points.append(coordinate);
+    _highlights.append(highlight);
+    _collapsed.append(collapsed);
 }
 
 void FlightPathGeometry::_rebuild()
@@ -203,14 +231,17 @@ QVector3D FlightPathGeometry::_segmentDirection(qsizetype index) const
     return (index > 0) ? _segmentDirections[index - 1] : QVector3D(0.0f, 1.0f, 0.0f);
 }
 
-// Interior points blend adjacent segments for a smooth join
+// Interior points blend adjacent segments for a smooth join. A line ends at a break as it does at the end of the
+// path: the direction across the break is not its own.
 QVector3D FlightPathGeometry::_tangentAt(qsizetype index) const
 {
+    const bool startsLine = (index == 0) || _collapsed[index - 1];
+    const bool endsLine = (index == _positions.size() - 1) || _collapsed[index + 1];
     QVector3D direction;
-    if (index == 0) {
-        direction = _segmentDirections.first();
-    } else if (index == _positions.size() - 1) {
-        direction = _segmentDirections.last();
+    if (startsLine && (!endsLine || (index == 0))) {
+        direction = _segmentDirections[index];
+    } else if (endsLine) {
+        direction = _segmentDirections[index - 1];
     } else {
         direction = _segmentDirections[index - 1] + _segmentDirections[index];
     }
@@ -226,7 +257,9 @@ void FlightPathGeometry::_writeVertexPair(qsizetype index, const QVector3D& tang
     const QVector3D& position = _positions[index];
     const float highlight = _highlights[index] ? 1.0f : 0.0f;
     float* vertex = reinterpret_cast<float*>(_vertexData.data()) + (index * 2 * kFloatsPerVertex);
-    for (const float side : {-1.0f, 1.0f}) {
+    // Without a side the shader gives the pair no width
+    const float width = _collapsed[index] ? 0.0f : 1.0f;
+    for (const float side : {-width, width}) {
         *vertex++ = position.x();
         *vertex++ = position.y();
         *vertex++ = position.z();

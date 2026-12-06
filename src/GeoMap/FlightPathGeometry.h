@@ -24,7 +24,8 @@ Q_MOC_INCLUDE("GeoScene.h")
 /// Flight-path trail ribbon for the GeoMap 3D scene: a triangle strip along
 /// the vehicle's trajectory, depth-tested against terrain (hills hide it).
 /// Each trail point yields two centerline vertices carrying the path's unit
-/// 3D tangent (normal slot), a side flag (texcoord0.x, -1 left / +1 right)
+/// 3D tangent (normal slot), a side flag (texcoord0.x, -1 left / +1 right, 0
+/// for a pair without width at a break in the path)
 /// and a highlight flag (texcoord0.y, 0 or 1, for the fragment shader's
 /// highlight color); the ribbon has zero width until a vertex shader expands each
 /// vertex perpendicular to both the tangent and the view direction
@@ -61,11 +62,14 @@ public:
     /// to its altitude.
     QGeoCoordinate anchorCoordinate() const { return _points.isEmpty() ? QGeoCoordinate() : _points.first(); }
 
-    int pointCount() const { return static_cast<int>(_points.size()); }
+    /// The points of the path, without what a break adds to the strip
+    int pointCount() const { return static_cast<int>(_points.size()) - (2 * _breakCount); }
 
     /// Replace the whole path (QGeoCoordinate variants, TrajectoryPoints::list() format).
     /// highlights[i] (bool) highlights point i; missing entries are false. A
     /// segment between differently highlighted points blends along its length.
+    /// An invalid coordinate between two points breaks the ribbon there: nothing
+    /// is drawn from the point before it to the one after it.
     Q_INVOKABLE void setPath(const QVariantList& coordinates, const QVariantList& highlights = QVariantList());
 
     Q_INVOKABLE void appendPoint(const QGeoCoordinate& coordinate);
@@ -87,10 +91,15 @@ private:
     QVector3D _tangentAt(qsizetype index) const;
     void _writeVertexPair(qsizetype index, const QVector3D& tangent);
     void _growBounds(const QVector3D& position);
+    void _appendPoint(const QGeoCoordinate& coordinate, bool highlight, bool collapsed);
 
     GeoScene* _scene = nullptr;
+    /// One vertex pair each. A break is the point before it and the point after it once more, both collapsed,
+    /// so that the strip has no area from one line to the next.
     QList<QGeoCoordinate> _points;
     QList<bool> _highlights;
+    QList<bool> _collapsed;  ///< the pair has no width
+    int _breakCount = 0;
 
     // Incremental mirrors of the GPU buffer so mutations avoid full rebuilds
     QList<QVector3D> _positions;

@@ -17,10 +17,10 @@ import QGroundControl.GeoMap
 
 import "GeoMapAltitude.js" as GeoMapAltitude
 
-/// Mission path for the GeoMap: a 3D ribbon connecting every mission item in
-/// sequence order (simple items at their coordinate; complex items via their
-/// generic entryCoordinate/exitCoordinate, so the ribbon routes straight
-/// through a complex item's own footprint rather than skipping it), at true
+/// Mission path for the GeoMap: a 3D ribbon connecting the mission items in
+/// sequence order (simple items at their coordinate; complex items at their
+/// generic entryCoordinate/exitCoordinate, with nothing drawn between the two:
+/// what is flown inside a complex item is drawn by its own visual), at true
 /// (AMSL) altitude. A leg is flown in its destination item's frame (ArduPilot
 /// AC_WPNav): legs arriving at a terrain-frame item are draped over the DEM
 /// with a linear AGL ramp, legs arriving at a NAV_SPLINE_WAYPOINT follow the
@@ -105,8 +105,8 @@ GeoMapItem {
     // standalone items like ROI); a qualifying item contributes its
     // entryCoordinate, plus its exitCoordinate too when that differs
     // (exitCoordinateSameAsEntry false) — for a simple item these are always
-    // the same point, for a complex item this routes the ribbon straight
-    // through its footprint edge-to-edge. Hitting RTL stops the walk and
+    // the same point, for a complex item the ribbon ends at its entry and
+    // starts again at its exit. Hitting RTL stops the walk and
     // links the last point to home instead (linkEndToHome); a multirotor gets
     // a level point over home first, then descends. A land item ends
     // the walk at its entry: its interior path (loiter exit -> touchdown) is
@@ -237,7 +237,8 @@ GeoMapItem {
     // Terrain sampling can't live in the _routePoints binding: terrainHeightAt
     // is not NOTIFY-reactive, so draping is re-run explicitly here on route
     // changes and on terrainHeightsChanged as DEM patches stream in.
-    // Returns the ribbon points and a highlight flag per point.
+    // Returns the ribbon points and a highlight flag per point. An invalid
+    // coordinate breaks the ribbon (see FlightPathGeometry.setPath).
     function _expandedPath() {
         const points = root._routePoints
         const collisions = root._legCollisions
@@ -245,7 +246,12 @@ GeoMapItem {
         const highlights = []
         for (let i = 0; i < points.length; ++i) {
             const coord = points[i].coordinate
-            if (i > 0) {
+            if (i > 0 && points[i].leg === GeoMapMissionPath.Interior) {
+                // No segment is flown from a complex item's entry to its exit: the ribbon starts again at the exit
+                const collision = (i + 1) < points.length && collisions[i + 1]
+                coordinates.push(QtPositioning.coordinate(), coord)
+                highlights.push(false, collision)
+            } else if (i > 0) {
                 const prev = points[i - 1].coordinate
                 const collision = collisions[i]
                 // Restart a recolored leg at a copy of its start point so the color

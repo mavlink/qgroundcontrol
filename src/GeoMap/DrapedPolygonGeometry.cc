@@ -10,6 +10,23 @@
 
 namespace {
 constexpr int kDrapedFloatsPerVertex = 3;
+
+/// World meters around the polygon's bounds the surface is asked for. A line due north or due east has bounds
+/// without an area, which overlap no patch.
+constexpr double kDrapedBoundsMargin = 1.0;
+
+QList<QPointF> worldRing(const QVariantList& coordinates)
+{
+    QList<QPointF> ring;
+    ring.reserve(coordinates.size());
+    for (const QVariant& variant : coordinates) {
+        const QGeoCoordinate coordinate = variant.value<QGeoCoordinate>();
+        if (coordinate.isValid()) {
+            ring.append(TileMath::geoToWorld(coordinate));
+        }
+    }
+    return ring;
+}
 }  // namespace
 
 DrapedPolygonGeometry::DrapedPolygonGeometry(QQuick3DObject* parent)
@@ -69,14 +86,7 @@ void DrapedPolygonGeometry::setCoordinates(const QVariantList& coordinates)
         return;
     }
     _coordinates = coordinates;
-    _ring.clear();
-    _ring.reserve(coordinates.size());
-    for (const QVariant& variant : coordinates) {
-        const QGeoCoordinate coordinate = variant.value<QGeoCoordinate>();
-        if (coordinate.isValid()) {
-            _ring.append(TileMath::geoToWorld(coordinate));
-        }
-    }
+    _ring = worldRing(coordinates);
     emit coordinatesChanged();
     _scheduleRebuild();
 }
@@ -88,6 +98,30 @@ void DrapedPolygonGeometry::setFilled(bool filled)
     }
     _filled = filled;
     emit filledChanged();
+    _scheduleRebuild();
+}
+
+void DrapedPolygonGeometry::setClosed(bool closed)
+{
+    if (closed == _closed) {
+        return;
+    }
+    _closed = closed;
+    emit closedChanged();
+    _scheduleRebuild();
+}
+
+void DrapedPolygonGeometry::setHoles(const QVariantList& holes)
+{
+    if (holes == _holes) {
+        return;
+    }
+    _holes = holes;
+    _holeRings.clear();
+    for (const QVariant& hole : holes) {
+        _holeRings.append(worldRing(hole.toList()));
+    }
+    emit holesChanged();
     _scheduleRebuild();
 }
 
@@ -168,6 +202,10 @@ void DrapedPolygonGeometry::_updateOutline(bool hasPolygon)
         });
         outline.reserve(line.size());
         for (const DrapedPolygon::Vertex& vertex : line) {
+            if (vertex.isBreak()) {
+                outline.append(QVariant::fromValue(QGeoCoordinate()));
+                continue;
+            }
             QGeoCoordinate coordinate = TileMath::worldToGeo(QPointF(vertex.x, vertex.y));
             coordinate.setAltitude(vertex.z);
             outline.append(QVariant::fromValue(coordinate));
@@ -190,10 +228,10 @@ void DrapedPolygonGeometry::_rebuild()
 {
     _rebuildPending = false;
 
-    const bool hasPolygon = _scene && _surfaceModel && (_ring.size() >= 3);
+    const bool hasPolygon = _scene && _surfaceModel && (_ring.size() >= (_closed ? 3 : 2));
     if (_inputsChanged) {
         _pieces.clear();
-        _shape = DrapedPolygon::Shape(hasPolygon ? _ring : QList<QPointF>());
+        _shape = DrapedPolygon::Shape(hasPolygon ? _ring : QList<QPointF>(), _closed, _holeRings);
         if (hasPolygon) {
             QPointF minCorner = _ring.first();
             QPointF maxCorner = _ring.first();
@@ -201,7 +239,8 @@ void DrapedPolygonGeometry::_rebuild()
                 minCorner = QPointF(qMin(minCorner.x(), point.x()), qMin(minCorner.y(), point.y()));
                 maxCorner = QPointF(qMax(maxCorner.x(), point.x()), qMax(maxCorner.y(), point.y()));
             }
-            _bounds = QRectF(minCorner, maxCorner);
+            _bounds = QRectF(minCorner - QPointF(kDrapedBoundsMargin, kDrapedBoundsMargin),
+                             maxCorner + QPointF(kDrapedBoundsMargin, kDrapedBoundsMargin));
             _anchorHeight = _surfaceModel->terrainHeightAt(TileMath::worldToGeo(_ring.first()));
         }
     }
