@@ -12,6 +12,10 @@ class JoystickConfigController : public RemoteControlCalibrationController
     QML_ELEMENT
     Q_MOC_INCLUDE("Joystick.h")
 
+#ifdef QGC_UNITTEST_BUILD
+    friend class JoystickVehicleTest;
+#endif
+
 public:
     JoystickConfigController(QObject *parent = nullptr);
     ~JoystickConfigController();

@@ -63,6 +63,7 @@ ColumnLayout {
 
         QGCComboBox {
             id: functionCombo
+            objectName: "joystickMixing_output"
             sizeToContents: true
             model: joystick.axisMixFunctionNames
 
@@ -80,6 +81,7 @@ ColumnLayout {
             spacing: ScreenTools.defaultFontPixelWidth
 
             QGCComboBox {
+                objectName: "joystickMixing_axis_" + index
                 sizeToContents: true
                 model: root._axisNames
                 currentIndex: modelData.axis
@@ -88,6 +90,7 @@ ColumnLayout {
             }
 
             QGCTextField {
+                objectName: "joystickMixing_weight_" + index
                 Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 10
                 text: Math.round(modelData.weight * 100)
                 numericValuesOnly: true
@@ -98,6 +101,7 @@ ColumnLayout {
             }
 
             QGCCheckBox {
+                objectName: "joystickMixing_invert_" + index
                 text: qsTr("Invert")
                 checked: modelData.inverted
 
@@ -105,6 +109,7 @@ ColumnLayout {
             }
 
             QGCButton {
+                objectName: "joystickMixing_remove_" + index
                 text: qsTr("Remove")
 
                 onClicked: root._removeInput(index)
@@ -116,6 +121,7 @@ ColumnLayout {
         spacing: ScreenTools.defaultFontPixelWidth
 
         QGCButton {
+            objectName: "joystickMixing_addInput"
             text: qsTr("Add Input")
             enabled: joystick.axisCount > 0
 
@@ -123,6 +129,7 @@ ColumnLayout {
         }
 
         QGCLabel {
+            objectName: "joystickMixing_outputValue"
             text: qsTr("Output value: %1%").arg(Math.round(root._previewValue * 100))
             visible: root._inputs.length > 0
         }

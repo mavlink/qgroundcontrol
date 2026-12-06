@@ -38,6 +38,7 @@ ColumnLayout {
         spacing: ScreenTools.defaultFontPixelWidth
 
         QGCButton {
+            objectName: "joystickAxes_calibrate"
             text: qsTr("Calibrate Axes")
             visible: !joystick.axisCalibrationActive
 
@@ -45,6 +46,7 @@ ColumnLayout {
         }
 
         QGCButton {
+            objectName: "joystickAxes_finish"
             text: qsTr("Finish")
             visible: joystick.axisCalibrationActive
 
@@ -52,6 +54,7 @@ ColumnLayout {
         }
 
         QGCButton {
+            objectName: "joystickAxes_cancel"
             text: qsTr("Cancel")
             visible: joystick.axisCalibrationActive
 
@@ -78,11 +81,13 @@ ColumnLayout {
             }
 
             QGCLabel {
+                objectName: "joystickAxes_side_" + index
                 Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 10
                 text: _info.oneSided ? qsTr("One-sided") : qsTr("Two-sided")
             }
 
             QGCLabel {
+                objectName: "joystickAxes_value_" + index
                 Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 10
                 horizontalAlignment: Text.AlignRight
                 text: {
@@ -95,6 +100,7 @@ ColumnLayout {
             }
 
             QGCCheckBox {
+                objectName: "joystickAxes_reverse_" + index
                 text: qsTr("Reverse")
                 checked: _info.reversed
                 enabled: !root.joystick.axisCalibrationActive
@@ -105,6 +111,7 @@ ColumnLayout {
             QGCLabel { text: qsTr("Trim") }
 
             QGCButton {
+                objectName: "joystickAxes_trimDown_" + index
                 text: "-"
                 enabled: !root.joystick.axisCalibrationActive
 
@@ -112,12 +119,14 @@ ColumnLayout {
             }
 
             QGCLabel {
+                objectName: "joystickAxes_trim_" + index
                 Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 6
                 horizontalAlignment: Text.AlignHCenter
                 text: qsTr("%1%").arg(Math.round(_info.trim * 100))
             }
 
             QGCButton {
+                objectName: "joystickAxes_trimUp_" + index
                 text: "+"
                 enabled: !root.joystick.axisCalibrationActive
 
@@ -125,6 +134,7 @@ ColumnLayout {
             }
 
             QGCButton {
+                objectName: "joystickAxes_trimReset_" + index
                 text: qsTr("Reset")
                 enabled: !root.joystick.axisCalibrationActive && _info.trim !== 0
 

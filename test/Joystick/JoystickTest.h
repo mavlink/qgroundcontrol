@@ -56,6 +56,15 @@ private slots:
     void _axisCalibrationTest();
     void _axisTrimTest();
     void _axisMixTest();
+    void _axisAssignmentSaveLoadTest();
+    void _axisCalibrationCancelTest();
+    void _axisReversedTest();
+    void _axisCalibrationInvalidArgumentsTest();
+    void _axisMixFunctionNamesTest();
+    void _axisMixPreviewWithoutMixTest();
+    void _axisMixInvalidStoredAxisTest();
+    void _axisCalibrationFromPollingTest();
+    void _commandButtonActionTest();
 
     // Error handling tests
     void _invalidAxisIndexTest();
@@ -100,6 +109,8 @@ private slots:
 private:
     JoystickSDL* _findJoystickByInstanceId(int instanceId);
     void _pumpEvents();
+    /// Creates and discovers a virtual racing wheel with pedals, reported as one device
+    JoystickSDL* _createWheel(const QString& name, int axisCount);
     static void _seedButtonActionSetting(const QString &joystickName, int buttonIndex, const QString &actionName);
     static void _seedRawJoystickSetting(const QString& joystickName, bool rawJoystick);
 

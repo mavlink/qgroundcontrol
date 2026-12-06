@@ -149,6 +149,7 @@ SetupPage {
                         id: _additionalSetupComponent
 
                         QGCGroupBox {
+                            objectName: "joystickSetup_tabs"
                             contentSpacing: ScreenTools.defaultFontPixelHeight / 2
                             showDividers: false
                             enabled: !controller.calibrating
