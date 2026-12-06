@@ -17,13 +17,18 @@ class JoystickManager : public QObject
     Q_MOC_INCLUDE("Joystick.h")
 
     // clang-format off
+    /// false on platforms that cannot run shell commands (Android, iOS)
+    Q_PROPERTY(bool commandActionsSupported READ commandActionsSupported CONSTANT)
+
     /// List of available joystick names
     ///     Note: The active joystick name may be not in this list if the joystick is not currently connected
-    Q_PROPERTY(QStringList availableJoystickNames                READ availableJoystickNames                                                               NOTIFY availableJoystickNamesChanged)
-    Q_PROPERTY(Joystick*   activeJoystick                        READ activeJoystick                                                                       NOTIFY activeJoystickChanged)
-    Q_PROPERTY(bool        activeJoystickEnabledForActiveVehicle READ activeJoystickEnabledForActiveVehicle WRITE setActiveJoystickEnabledForActiveVehicle NOTIFY activeJoystickEnabledForActiveVehicleChanged)
+    Q_PROPERTY(QStringList  availableJoystickNames                READ availableJoystickNames                                                               NOTIFY availableJoystickNamesChanged)
+    Q_PROPERTY(Joystick*    activeJoystick                        READ activeJoystick                                                                       NOTIFY activeJoystickChanged)
+    Q_PROPERTY(bool         activeJoystickEnabledForActiveVehicle READ activeJoystickEnabledForActiveVehicle WRITE setActiveJoystickEnabledForActiveVehicle NOTIFY activeJoystickEnabledForActiveVehicleChanged)
     /// Number of connected joysticks
-    Q_PROPERTY(int         joystickCount                         READ joystickCount                                                                        NOTIFY availableJoystickNamesChanged)
+    Q_PROPERTY(int          joystickCount                         READ joystickCount                                                                        NOTIFY availableJoystickNamesChanged)
+    /// Shell commands that can be assigned to joystick buttons, as a list of { name, command } maps
+    Q_PROPERTY(QVariantList commandActions                        READ commandActions                        WRITE setCommandActions                        NOTIFY commandActionsChanged)
     // clang-format on
 
 #ifdef QGC_UNITTEST_BUILD
@@ -50,10 +55,20 @@ public:
     /// Get joystick by name (returns nullptr if not found)
     Q_INVOKABLE Joystick* joystickByName(const QString& name) const;
 
+    QVariantList commandActions() const;
+    /// Replaces and saves the command list; entries without a name or with a repeated name are dropped
+    void setCommandActions(const QVariantList& commandActions);
+    static bool commandActionsSupported();
+    /// @return The button action title for the command named @p name
+    static QString commandActionTitle(const QString& name);
+    /// Runs the command named @p name through the platform shell; must be called on the manager's thread
+    void runCommandAction(const QString& name);
+
 signals:
     void activeJoystickChanged(Joystick* joystick);
     void activeJoystickEnabledForActiveVehicleChanged();
     void availableJoystickNamesChanged();
+    void commandActionsChanged();
 
 public slots:
     void init();
@@ -81,6 +96,17 @@ private:
     /// Recreates the joystick when its raw-joystick setting changes the effective mode,
     /// since the axis layout changes and any stored calibration becomes invalid
     void _handleRawJoystickModeChanged(Joystick* joystick);
+
+    void _loadCommandActions();
+    void _saveCommandActions();
+
+    struct CommandAction_t
+    {
+        QString name;
+        QString command;
+    };
+
+    QList<CommandAction_t> _commandActions;
 
     JoystickManagerSettings* _joystickManagerSettings = nullptr;
     Joystick* _activeJoystick = nullptr;
