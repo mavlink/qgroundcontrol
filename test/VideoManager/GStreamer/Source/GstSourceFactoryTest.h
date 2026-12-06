@@ -3,7 +3,7 @@
 #include "GStreamerTestBase.h"
 
 /// GStreamer::SourceFactory without a stream: the source bin built for each URI scheme, its jitter-buffer and
-/// retransmission policy, RTSP stream selection and dynamic-pad linking.
+/// retransmission policy, RTSP stream selection (audio included) and dynamic-pad linking.
 class GstSourceFactoryTest : public GStreamerTestBase
 {
     Q_OBJECT
@@ -18,8 +18,10 @@ private slots:
     void _testSourceFactoryRtspJitterBufferPolicy();
     void _testSourceFactoryRtspUdpBufferSize();
     void _testSourceFactoryRtspTimestampsTcpPackets();
-    void _testSourceFactoryRtspSelectsOnlyVideoStreams_data();
-    void _testSourceFactoryRtspSelectsOnlyVideoStreams();
+    void _testSourceFactoryRtspSelectsStreams_data();
+    void _testSourceFactoryRtspSelectsStreams();
+    void _testSourceFactoryRtspExposesAudioPad_data();
+    void _testSourceFactoryRtspExposesAudioPad();
     void _testSourceFactoryRtspAdvertisesKeyframeRequests_data();
     void _testSourceFactoryRtspAdvertisesKeyframeRequests();
     void _testSourceFactoryRtspCredentials();

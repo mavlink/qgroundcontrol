@@ -213,6 +213,10 @@ std::optional<PipelineSession::Failure> PipelineSession::start()
     sourceConfig.doRetransmission = (_settings.rtpJitterLatencyMs >= kMinRetransmissionLatencyMs) &&
                                     (sourceConfig.jitterBuffer != GStreamer::SourceFactory::JitterBuffer::None);
     sourceConfig.rtspTcpTimeout = _settings.timings.rtspTcpTimeout;
+    sourceConfig.audio = _settings.audio;
+    if (_settings.audio) {
+        _audio = std::make_unique<AudioBranch>(_pipeline.get(), _settings.redactedUri);
+    }
     // Floating: the pipeline takes it over.
     _source = GStreamer::SourceFactory::create(_settings.uri, sourceConfig);
     if (!_source || !gst_bin_add(GST_BIN(_pipeline.get()), _source)) {
@@ -340,6 +344,7 @@ void PipelineSession::shutdown()
         qCDebug(GstVideoReceiverLog) << "Stopped" << _settings.redactedUri;
     }
     _pipeline.reset();
+    _audio.reset();
     _tee = nullptr;
     _source = nullptr;
 }
@@ -426,6 +431,12 @@ void PipelineSession::_onBusError(GstMessage* message)
         _recording->onBusError(message, error.get(), text, debug.get());
         return;
     }
+    if (branch == GStreamer::PipelineBranch::Audio) {
+        if (_audio) {
+            _audio->onError(text, debug.get());
+        }
+        return;
+    }
 
     const char* const debugText = debug ? debug.get() : "(none)";
     if (_phase != Phase::Running) {
@@ -507,6 +518,14 @@ void PipelineSession::_linkSourcePad(GstPad* pad)
     _dotDumper.dump(_pipeline.get(), "pipeline-with-new-source-pad");
 }
 
+void PipelineSession::_linkAudioPad(GstPad* pad)
+{
+    if (_audio) {
+        (void) _audio->link(pad);
+    }
+    _dotDumper.dump(_pipeline.get(), "pipeline-with-audio");
+}
+
 void PipelineSession::_onFirstFrame()
 {
     if (_streaming) {
@@ -550,7 +569,12 @@ void PipelineSession::_onSourcePadAdded(GstElement* source, GstPad* pad, gpointe
 
     // Runs on a streaming thread; the pipeline is only changed on the worker.
     self->_post(GStreamer::holdPadUntilLinked(pad, [self, padSource = GStreamer::shareObject(source)](GstPad* newPad) {
-        if (padSource.get() == self->_source) {
+        if (padSource.get() != self->_source) {
+            return;
+        }
+        if (GStreamer::SourceFactory::isAudioPad(newPad)) {
+            self->_linkAudioPad(newPad);
+        } else {
             self->_linkSourcePad(newPad);
         }
     }));

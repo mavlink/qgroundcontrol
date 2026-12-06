@@ -178,6 +178,7 @@ void GstReceiverWorker::_startSession()
         .redactedUri = _redactedUri(),
         .lowLatency = _requested.config.lowLatency,
         .rtpJitterLatencyMs = _requested.config.rtpJitterLatencyMs,
+        .audio = _requested.config.audio,
         .softwareDecoderThreads = _requested.config.softwareDecoderThreads,
         .timings = _timings,
     };

@@ -68,15 +68,22 @@ WRAP_ARGS = {
 PLUGIN_OPTIONS = {
     "coretracers": "gstreamer:coretracers",
     "app": "gst-plugins-base:app",
+    "alsa": "gst-plugins-base:alsa",
+    "audioconvert": "gst-plugins-base:audioconvert",
+    "audioresample": "gst-plugins-base:audioresample",
     "opengl": "gst-plugins-base:gl",
     "playback": "gst-plugins-base:playback",
     "tcp": "gst-plugins-base:tcp",
     "typefindfunctions": "gst-plugins-base:typefind",
     "videoconvertscale": "gst-plugins-base:videoconvertscale",
     "videotestsrc": "gst-plugins-base:videotestsrc",
+    "audioparsers": "gst-plugins-good:audioparsers",
+    "autodetect": "gst-plugins-good:autodetect",
     "isomp4": "gst-plugins-good:isomp4",
     "jpeg": "gst-plugins-good:jpeg",
     "matroska": "gst-plugins-good:matroska",
+    "osxaudio": "gst-plugins-good:osxaudio",
+    "pulseaudio": "gst-plugins-good:pulse",
     "rtp": "gst-plugins-good:rtp",
     "rtpmanager": "gst-plugins-good:rtpmanager",
     "rtsp": "gst-plugins-good:rtsp",
@@ -96,6 +103,7 @@ PLUGIN_OPTIONS = {
     "switchbin": "gst-plugins-bad:switchbin",
     "va": "gst-plugins-bad:va",
     "videoparsersbad": "gst-plugins-bad:videoparsers",
+    "wasapi": "gst-plugins-bad:wasapi",
 }
 
 # Allowlisted plugins without a plugin option here, and why.
@@ -106,6 +114,7 @@ PLUGINS_WITHOUT_OPTION = {
     "videoscale": "folded into videoconvertscale in GStreamer 1.22",
     "dav1d": "gst-plugins-rs, which needs Rust and this build leaves out",
     "androidmedia": "Android, which Cerbero builds",
+    "opensles": "Android, which Cerbero builds",
 }
 
 # The gstreamer.plugins key of build-config.json that adds to the common plugins on each Meson platform.

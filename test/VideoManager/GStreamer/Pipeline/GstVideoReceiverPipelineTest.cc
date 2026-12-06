@@ -341,6 +341,64 @@ void GstVideoReceiverPipelineTest::_testDecodesMockLinkStreams()
     QVERIFY(stream.receiver->videoSize().isValid());
 }
 
+void GstVideoReceiverPipelineTest::_testRtspAudioPlaysBesideVideo()
+{
+    using StreamType = MockVideoStreamServer::StreamType;
+    if (!MockVideoStreamServer::isStreamTypeAvailable(StreamType::RtspH264Audio)) {
+        QSKIP("This GStreamer install lacks gst-rtsp-server, an H.264 encoder or audiotestsrc");
+    }
+    GSTTEST_SKIP_UNLESS_FACTORIES("decodebin", "audioconvert", "audioresample", "autoaudiosink");
+
+    const GstTest::DecoderRankSnapshot decoderRanks;
+    GStreamer::setCodecPriorities(VideoDecoderOption::Software);
+
+    MockVideoStreamServer server;
+    QVERIFY(server.start(StreamType::RtspH264Audio, QStringLiteral("127.0.0.1"), 0));
+    // As in _testDecodesMockLinkStreams: a gst-rtsp-server defect, seen on a loaded macOS host.
+    ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("poll\\(2\\) failed due to: Bad file descriptor")));
+    // A host without an audio device or sound server: the sink that autoaudiosink tries warns, the audio stops and the
+    // video goes on, which the test checks below.
+    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("GStreamer warning: .*autoaudiosink\\d*-actual-sink")));
+    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("The audio of .* stops, the video goes on")));
+
+    // Outlives the receiver, whose pipeline holds the probe counting into it.
+    std::atomic<int> audioBuffers{0};
+    Receiver stream(server.servedUri());
+    VideoReceiver::Config config = stream.receiver->config();
+    config.audio = true;
+    stream.receiver->setConfig(config);
+    stream.receiver->setActive(true);
+    QVERIFY(stream.waitForState(State::Streaming));
+    QVERIFY(stream.display());
+
+    // The decoded audio reaches the player's audioconvert, in a bin of the audio branch.
+    bool probed = false;
+    const auto probeAudio = [&audioBuffers, &probed](GstElement* pipeline) {
+        const GStreamer::GstElementPtr convert = GstTest::findByFactory(pipeline, "audioconvert");
+        if (!convert || (GStreamer::branchOf(GST_OBJECT(convert.get())) != GStreamer::PipelineBranch::Audio)) {
+            return;
+        }
+        const GStreamer::GstPadPtr sink = GStreamer::adoptPad(gst_element_get_static_pad(convert.get(), "sink"));
+        probed = (gst_pad_add_probe(sink.get(), GST_PAD_PROBE_TYPE_BUFFER, GstTest::countBuffers, &audioBuffers,
+                                    nullptr) != 0);
+    };
+    QVERIFY(UnitTest::waitForCondition(
+        [&stream, &probeAudio, &probed] {
+            (void) GstVideoReceiverTestBase::runOnPipeline(stream.receiver.get(), probeAudio);
+            return probed;
+        },
+        TestTimeout::mediumDuration(), u"audio player"));
+    QVERIFY_TRUE_WAIT(audioBuffers.load() > 0, TestTimeout::mediumMs());
+
+    // The video plays on.
+    QVERIFY_TRUE_WAIT(stream.receiver->stats().valid && (stream.receiver->stats().fps > 10.0), TestTimeout::longMs());
+    QCOMPARE(stream.receiver->state(), State::Streaming);
+    QVERIFY(stream.errorSpy.isEmpty());
+}
+
 void GstVideoReceiverPipelineTest::_testConfigChangeRestarts()
 {
     Receiver stream;

@@ -19,6 +19,7 @@ enum class PipelineBranch
     None,  ///< The source, the tee, or the pipeline itself.
     Decoding,
     Recording,
+    Audio,  ///< The AudioBranch, behind the source's audio pad rather than the tee.
 };
 
 inline GQuark pipelineBranchQuark()

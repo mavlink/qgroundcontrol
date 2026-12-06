@@ -48,11 +48,12 @@ void configureAutopluggedElement([[maybe_unused]] GstBin* bin, [[maybe_unused]] 
     SourceFactory::configureH26xRtpDepayloader(element, data != nullptr);
 }
 
-/// Exposes @p pad of @p element on the bin that holds the element. False when the bin didn't get the pad.
-bool addGhostPad(GstElement* element, GstPad* pad)
+/// Exposes @p pad of @p element on the bin that holds the element, under @p ghostName or else the pad's own name. False
+/// when the bin didn't get the pad.
+bool addGhostPad(GstElement* element, GstPad* pad, const char* ghostName = nullptr)
 {
     const GCharPtr name = adoptGChar(gst_pad_get_name(pad));
-    GstPadPtr ghostpad = adoptPad(gst_ghost_pad_new(name.get(), pad));
+    GstPadPtr ghostpad = adoptPad(gst_ghost_pad_new(ghostName ? ghostName : name.get(), pad));
     (void) gst_pad_set_active(ghostpad.get(), TRUE);
 
     // gst_object_get_parent takes a ref (GST_ELEMENT_PARENT does not) — guards against a
@@ -84,6 +85,11 @@ bool addStaticGhostPad(GstElement* element)
 bool isVideoRtp(const GstStructure* structure)
 {
     return gst_structure_has_name(structure, "application/x-rtp") && SourceFactory::isVideoMedia(structure);
+}
+
+bool isAudioRtp(const GstStructure* structure)
+{
+    return gst_structure_has_name(structure, "application/x-rtp") && SourceFactory::isAudioMedia(structure);
 }
 
 }  // namespace
@@ -135,6 +141,8 @@ struct DynamicLinkContext
     /// filter (plugTsCodec()) that took its place.
     GstElement* binParser;
     bool isRtsp;
+    /// The RTSP session's audio is exposed as kAudioPadName.
+    bool audio;
     /// The codec whose elements took parsebin's place.
     const H26xCodec* codec;
     /// rtspsrc adds the pads of each of a session's streams on a thread of their own.
@@ -143,6 +151,7 @@ struct DynamicLinkContext
 
 void plugRtspCodec(DynamicLinkContext* ctx, const QByteArray& encoding);
 void plugTsCodec(DynamicLinkContext* ctx, GstPad* pad);
+void exposeRtspAudioPad(GstElement* element, GstPad* pad);
 
 // rtspsrc names the pad of each RTP stream it receives "recv_rtp_src_<stream>_<SSRC>_<payload type>", the stream
 // being the one of the session, in the SDP's order. nullopt for any other pad.
@@ -197,6 +206,7 @@ void linkPad(GstElement* element, GstPad* pad, gpointer data)
 
     bool isVideo = false;
     bool isRtp = false;
+    bool isAudio = false;
     GstCapsPtr caps = adoptCaps(gst_pad_get_current_caps(pad));
     if (!caps) {
         caps = adoptCaps(gst_pad_query_caps(pad, nullptr));
@@ -211,10 +221,16 @@ void linkPad(GstElement* element, GstPad* pad, gpointer data)
                 isVideo = true;
             } else if (g_str_has_prefix(gst_structure_get_name(st), "video/")) {
                 isVideo = true;
+            } else if (isAudioRtp(st)) {
+                isAudio = true;
             }
         }
     }
     if (!isVideo) {
+        if (isAudio && ctx->audio && ctx->isRtsp) {
+            const std::lock_guard lock(ctx->linking);
+            exposeRtspAudioPad(element, pad);
+        }
         return;
     }
 
@@ -391,13 +407,15 @@ void storeParsedCapsOnPad([[maybe_unused]] GstElement* parser, GstPad* pad, [[ma
 }
 
 // Wires upstream → binParser once upstream's video pad appears: rtspsrc and tsdemux have no source pad before they
-// stream. Neither gets a jitter buffer here: rtspsrc runs its own, and tsdemux's pads carry no RTP.
-void linkSourceToParserOnPadAdded(GstElement* upstream, GstElement* binParser, bool isRtsp)
+// stream. Neither gets a jitter buffer here: rtspsrc runs its own, and tsdemux's pads carry no RTP. @p audio: rtspsrc's
+// audio pad is exposed too.
+void linkSourceToParserOnPadAdded(GstElement* upstream, GstElement* binParser, bool isRtsp, bool audio)
 {
     // The context lives as long as the handler: binParser may be replaced (plugRtspCodec(), plugTsCodec()).
     auto* ctx = new DynamicLinkContext{
         .binParser = binParser,
         .isRtsp = isRtsp,
+        .audio = audio,
         .codec = nullptr,
         .linking = {},
     };
@@ -583,7 +601,32 @@ void plugTsCodec(DynamicLinkContext* ctx, GstPad* pad)
     ctx->codec = codec;
 }
 
+// Exposes rtspsrc's audio pad on the source bin as kAudioPadName: the first one only, as one stream is heard at a time.
+// Like the video, the audio goes on on the pad of a new SSRC or payload type of its stream, which the ghost pad then
+// targets instead.
+void exposeRtspAudioPad(GstElement* element, GstPad* pad)
+{
+    const GstObjectPtr bin = adoptObject(gst_object_get_parent(GST_OBJECT(element)));
+    if (!bin) {
+        return;
+    }
+    const GstPadPtr ghost = adoptPad(gst_element_get_static_pad(GST_ELEMENT(bin.get()), kAudioPadName));
+    if (!ghost) {
+        (void) addGhostPad(element, pad, kAudioPadName);
+        return;
+    }
+    const GstPadPtr target = adoptPad(gst_ghost_pad_get_target(GST_GHOST_PAD(ghost.get())));
+    if (target && continuesRtspStream(pad, target.get()) && gst_ghost_pad_set_target(GST_GHOST_PAD(ghost.get()), pad)) {
+        qCDebug(GstSourceFactoryLog) << "The RTSP audio goes on on a new pad:" << GST_PAD_NAME(pad);
+    }
+}
+
 }  // namespace
+
+bool isAudioPad(GstPad* pad)
+{
+    return pad && (g_strcmp0(GST_PAD_NAME(pad), kAudioPadName) == 0);
+}
 
 int udpReceiveBufferSize()
 {
@@ -710,7 +753,7 @@ GstElement* create(const QString& uri, const Config& config)
             return nullptr;
         }
     } else {
-        linkSourceToParserOnPadAdded(upstream, binParser, isRtsp);
+        linkSourceToParserOnPadAdded(upstream, binParser, isRtsp, isRtsp && config.audio);
     }
 
     return bin.release();
