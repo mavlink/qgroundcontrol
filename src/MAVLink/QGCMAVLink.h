@@ -27,6 +27,7 @@ public:
     static constexpr const FirmwareClass_t FirmwareClassPX4       = MAV_AUTOPILOT_PX4;
     static constexpr const FirmwareClass_t FirmwareClassArduPilot = MAV_AUTOPILOT_ARDUPILOTMEGA;
     static constexpr const FirmwareClass_t FirmwareClassGeneric   = MAV_AUTOPILOT_GENERIC;
+    static constexpr const FirmwareClass_t FirmwareClassBetaflight = MAV_AUTOPILOT_BETAFLIGHT;
 
     static constexpr const VehicleClass_t VehicleClassAirship     = MAV_TYPE_AIRSHIP;
     static constexpr const VehicleClass_t VehicleClassFixedWing   = MAV_TYPE_FIXED_WING;

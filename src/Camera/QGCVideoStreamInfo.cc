@@ -48,20 +48,20 @@ bool QGCVideoStreamInfo::update(const mavlink_video_stream_information_t& info)
 bool QGCVideoStreamInfo::update(const mavlink_video_stream_status_t &status)
 {
     bool changed = false;
-    const auto assign = [&changed](auto& field, auto value) {
+    const auto track = [&changed](auto field, auto value) {
         if (field != value) {
-            field = value;
             changed = true;
         }
+        return value;
     };
 
-    assign(_streamInfo.hfov, status.hfov);
-    assign(_streamInfo.flags, status.flags);
-    assign(_streamInfo.bitrate, status.bitrate);
-    assign(_streamInfo.rotation, status.rotation);
-    assign(_streamInfo.framerate, status.framerate);
-    assign(_streamInfo.resolution_h, status.resolution_h);
-    assign(_streamInfo.resolution_v, status.resolution_v);
+    _streamInfo.hfov = track(_streamInfo.hfov, status.hfov);
+    _streamInfo.flags = track(_streamInfo.flags, status.flags);
+    _streamInfo.bitrate = track(_streamInfo.bitrate, status.bitrate);
+    _streamInfo.rotation = track(_streamInfo.rotation, status.rotation);
+    _streamInfo.framerate = track(_streamInfo.framerate, status.framerate);
+    _streamInfo.resolution_h = track(_streamInfo.resolution_h, status.resolution_h);
+    _streamInfo.resolution_v = track(_streamInfo.resolution_v, status.resolution_v);
 
     if (changed) {
         emit infoChanged();

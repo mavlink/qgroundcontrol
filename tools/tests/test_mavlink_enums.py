@@ -120,6 +120,26 @@ def test_unterminated_enum_is_rejected(tmp_path):
         mavlink_enums.build_enums_header(mavlink_enums.find_dialects(tmp_path))
 
 
+def test_enum_status_macros_are_dropped(tmp_path):
+    dialect = tmp_path / "tagged"
+    dialect.mkdir()
+    tagged = (
+        STATE_ENUM.replace("TEST_STATE_UNKNOWN=-1", "TEST_STATE_UNKNOWN MAVLINK_ENUM_DEPRECATED=-1")
+        .replace("TEST_STATE_OK=1", "TEST_STATE_OK MAVLINK_ENUM_WIP=1")
+        .replace("} TEST_STATE;", "} TEST_STATE MAVLINK_ENUM_SUPERSEDED;")
+    )
+    (dialect / "tagged.h").write_text(f"// ENUM DEFINITIONS\n{tagged}// MESSAGE DEFINITIONS\n")
+
+    enums_header, enum_bodies = mavlink_enums.build_enums_header(
+        mavlink_enums.find_dialects(tmp_path)
+    )
+    qml_header = mavlink_enums.build_qml_header(enum_bodies)
+
+    assert STATE_ENUM in enums_header
+    for header in (enums_header, qml_header):
+        assert "MAVLINK_ENUM_" not in header
+
+
 @pytest.mark.parametrize(
     "values,base",
     [

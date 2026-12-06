@@ -110,6 +110,8 @@ QGCMAVLink::FirmwareClass_t QGCMAVLink::firmwareClass(MAV_AUTOPILOT autopilot)
         return FirmwareClassPX4;
     } else if (isArduPilotFirmwareClass(autopilot)) {
         return FirmwareClassArduPilot;
+    } else if (autopilot == MAV_AUTOPILOT_BETAFLIGHT) {
+        return FirmwareClassBetaflight;
     } else {
         return FirmwareClassGeneric;
     }
@@ -124,6 +126,8 @@ QString QGCMAVLink::firmwareClassToString(FirmwareClass_t firmwareClass)
         return QCoreApplication::translate("Firmware Class", "ArduPilot");
     case FirmwareClassGeneric:
         return QCoreApplication::translate("Firmware Class", "Generic");
+    case FirmwareClassBetaflight:
+        return QCoreApplication::translate("Firmware Class", "Betaflight");
     default:
         return QCoreApplication::translate("Firmware Class", "Unknown");
     }
@@ -138,6 +142,8 @@ const char* QGCMAVLink::firmwareClassToCanonicalString(FirmwareClass_t firmwareC
         return "ArduPilot";
     case FirmwareClassGeneric:
         return "Generic";
+    case FirmwareClassBetaflight:
+        return "Betaflight";
     default:
         return "Unknown";
     }
@@ -151,6 +157,9 @@ MAV_AUTOPILOT QGCMAVLink::firmwareTypeFromString(const QString &firmwareTypeStr)
     }
     if (type == QLatin1String("PX4 Pro")) {
         return MAV_AUTOPILOT_PX4;
+    }
+    if (type == QLatin1String("Betaflight")) {
+        return MAV_AUTOPILOT_BETAFLIGHT;
     }
     return MAV_AUTOPILOT_GENERIC;
 }

@@ -12,4 +12,5 @@ private slots:
     void _arduSubHasNoRtlFlightMode();
     void _apmSplineWaypointOnlyForMultiRotor_data();
     void _apmSplineWaypointOnlyForMultiRotor();
+    void _virtualJoystickAutoCenterThrottle();
 };

@@ -467,6 +467,9 @@ protected:
     /// builds (e.g. custom) don't register one; APM-specific tests should QSKIP.
     static bool apmFirmwareSupported();
 
+    /// True when a Betaflight firmware plugin factory is registered.
+    static bool betaflightFirmwareSupported();
+
     /// Emits a one-time failure context dump for the currently running test function.
     void dumpFailureContextIfTestFailed(QStringView reason = {});
 

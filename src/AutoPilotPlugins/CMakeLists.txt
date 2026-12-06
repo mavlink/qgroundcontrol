@@ -3,7 +3,8 @@
 # Provides autopilot-specific UI and configuration handling
 # ============================================================================
 
-target_sources(${CMAKE_PROJECT_NAME}
+target_sources(
+    ${CMAKE_PROJECT_NAME}
     PRIVATE
         AutoPilotPlugin.cc
         AutoPilotPlugin.h
@@ -14,7 +15,8 @@ target_sources(${CMAKE_PROJECT_NAME}
         VehicleSummaryItem.h
 )
 
-target_include_directories(${CMAKE_PROJECT_NAME}
+target_include_directories(
+    ${CMAKE_PROJECT_NAME}
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
         Generic
@@ -25,4 +27,5 @@ target_include_directories(${CMAKE_PROJECT_NAME}
 # ----------------------------------------------------------------------------
 add_subdirectory(Common)
 add_subdirectory(APM)
+add_subdirectory(Betaflight)
 add_subdirectory(PX4)

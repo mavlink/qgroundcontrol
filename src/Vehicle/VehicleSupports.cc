@@ -17,6 +17,11 @@ bool VehicleSupports::throttleModeCenterZero() const
     return _vehicle->firmwarePlugin()->supportsThrottleModeCenterZero();
 }
 
+bool VehicleSupports::virtualJoystickAutoCenterThrottle() const
+{
+    return _vehicle->firmwarePlugin()->supportsVirtualJoystickAutoCenterThrottle();
+}
+
 bool VehicleSupports::negativeThrust() const
 {
     return _vehicle->firmwarePlugin()->supportsNegativeThrust(_vehicle);
