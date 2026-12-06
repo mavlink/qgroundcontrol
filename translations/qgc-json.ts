@@ -5359,6 +5359,18 @@
             <translation type="unfinished" />
         </message>
         <message>
+            <extracomment>.mavCmdInfo[MAV_CMD_DO_SET_ACTUATOR].param5.label</extracomment>
+            <location filename="../src/MissionManager/MavCmdInfoCommon.json" />
+            <source>Actuator 5</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <extracomment>.mavCmdInfo[MAV_CMD_DO_SET_ACTUATOR].param6.label</extracomment>
+            <location filename="../src/MissionManager/MavCmdInfoCommon.json" />
+            <source>Actuator 6</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
             <extracomment>.mavCmdInfo[MAV_CMD_DO_FLIGHTTERMINATION].friendlyName</extracomment>
             <location filename="../src/MissionManager/MavCmdInfoCommon.json" />
             <source>Flight termination</source>
@@ -11098,13 +11110,13 @@
         <message>
             <extracomment>.QGC.MetaData.Facts[ecuIndex].shortDesc</extracomment>
             <location filename="../src/Vehicle/FactGroups/EFIFact.json" />
-            <source>Ecu Index</source>
+            <source>ECU Index</source>
             <translation type="unfinished" />
         </message>
         <message>
             <extracomment>.QGC.MetaData.Facts[rpm].shortDesc</extracomment>
             <location filename="../src/Vehicle/FactGroups/EFIFact.json" />
-            <source>Rpm</source>
+            <source>RPM</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -11140,7 +11152,7 @@
         <message>
             <extracomment>.QGC.MetaData.Facts[baroPress].shortDesc</extracomment>
             <location filename="../src/Vehicle/FactGroups/EFIFact.json" />
-            <source>BarometricPressure</source>
+            <source>Barometric Pressure</source>
             <translation type="unfinished" />
         </message>
         <message>

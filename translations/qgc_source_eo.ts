@@ -7008,22 +7008,22 @@ ________________________________________________________________________________
     <context>
         <name>FWLandingPatternMapVisual</name>
         <message>
-            <location filename="../src/PlanView/FWLandingPatternMapVisual.qml" line="267" />
+            <location filename="../src/PlanView/FWLandingPatternMapVisual.qml" line="265" />
             <source>Loiter</source>
             <translation>[Ĺǒıṫėŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/FWLandingPatternMapVisual.qml" line="267" />
+            <location filename="../src/PlanView/FWLandingPatternMapVisual.qml" line="265" />
             <source>Approach</source>
             <translation>[Ȧṗṗŕǒȧċħ___]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/FWLandingPatternMapVisual.qml" line="321" />
+            <location filename="../src/PlanView/FWLandingPatternMapVisual.qml" line="319" />
             <source>Landing Area</source>
             <translation>[Ĺȧńḋıńġ Ȧŕėȧ____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/FWLandingPatternMapVisual.qml" line="359" />
+            <location filename="../src/PlanView/FWLandingPatternMapVisual.qml" line="357" />
             <source>Glide Slope</source>
             <translation>[Ġĺıḋė Ŝĺǒṗė____]</translation>
         </message>
@@ -9479,12 +9479,12 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>GeoMapLandingPatternVisuals</name>
         <message>
-            <location filename="../src/GeoMap/GeoMapLandingPatternVisuals.qml" line="103" />
+            <location filename="../src/GeoMap/GeoMapLandingPatternVisuals.qml" line="100" />
             <source>Loiter</source>
             <translation>[Ĺǒıṫėŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/GeoMap/GeoMapLandingPatternVisuals.qml" line="103" />
+            <location filename="../src/GeoMap/GeoMapLandingPatternVisuals.qml" line="100" />
             <source>Approach</source>
             <translation>[Ȧṗṗŕǒȧċħ___]</translation>
         </message>
@@ -11629,12 +11629,12 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>LandingComplexItem</name>
         <message>
-            <location filename="../src/MissionManager/LandingComplexItem.cc" line="768" />
+            <location filename="../src/MissionManager/LandingComplexItem.cc" line="769" />
             <source>%1 does not support loading this complex mission item type: %2:%3</source>
             <translation>[%1 ḋǒėŝ ńǒṫ ŝũṗṗǒŕṫ ĺǒȧḋıńġ ṫħıŝ ċǒm̃ṗĺėẋ m̃ıŝŝıǒń ıṫėm̃ ṫẏṗė: %2:%3________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/LandingComplexItem.cc" line="788" />
+            <location filename="../src/MissionManager/LandingComplexItem.cc" line="789" />
             <source>Fixed Wing Landing Pattern: Setting the loiter and landing altitudes with different settings for altitude relative is no longer supported. Both have been set to relative altitude. Be sure to adjust/check your plan prior to flight.</source>
             <translation>[Ƒıẋėḋ Ẇıńġ Ĺȧńḋıńġ Ṗȧṫṫėŕń: Ŝėṫṫıńġ ṫħė ĺǒıṫėŕ ȧńḋ ĺȧńḋıńġ ȧĺṫıṫũḋėŝ ẇıṫħ ḋıƒƒėŕėńṫ ŝėṫṫıńġŝ ƒǒŕ ȧĺṫıṫũḋė ŕėĺȧṫıv̇ė ıŝ ńǒ ĺǒńġėŕ ŝũṗṗǒŕṫėḋ. Ɓǒṫħ ħȧv̇ė ƀėėń ŝėṫ ṫǒ ŕėĺȧṫıv̇ė ȧĺṫıṫũḋė. Ɓė ŝũŕė ṫǒ ȧḋĵũŝṫ/ċħėċķ ẏǒũŕ ṗĺȧń ṗŕıǒŕ ṫǒ ƒĺıġħṫ.__________________________________________________________________]</translation>
         </message>
@@ -14051,38 +14051,38 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>MissionController</name>
         <message>
-            <location filename="../src/MissionManager/MissionController.cc" line="687" />
+            <location filename="../src/MissionManager/MissionController.cc" line="689" />
             <source>Mission item %1 is not an object</source>
             <translation>[M̃ıŝŝıǒń ıṫėm̃ %1 ıŝ ńǒṫ ȧń ǒƀĵėċṫ________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/MissionController.cc" line="730" />
+            <location filename="../src/MissionManager/MissionController.cc" line="732" />
             <source>Unsupported complex item type: %1</source>
             <translation>[Ũńŝũṗṗǒŕṫėḋ ċǒm̃ṗĺėẋ ıṫėm̃ ṫẏṗė: %1_________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/MissionController.cc" line="741" />
+            <location filename="../src/MissionManager/MissionController.cc" line="743" />
             <source>Unknown item type: %1</source>
             <translation>[Ũńķńǒẇń ıṫėm̃ ṫẏṗė: %1_____]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/MissionController.cc" line="764" />
+            <location filename="../src/MissionManager/MissionController.cc" line="766" />
             <source>Could not find doJumpId: %1</source>
             <translation>[Ċǒũĺḋ ńǒṫ ƒıńḋ ḋǒĴũm̃ṗİḋ: %1_______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/MissionController.cc" line="814" />
+            <location filename="../src/MissionManager/MissionController.cc" line="816" />
             <source>The mission file is corrupted.</source>
             <translation>[Ṫħė m̃ıŝŝıǒń ƒıĺė ıŝ ċǒŕŕũṗṫėḋ._________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/MissionController.cc" line="819" />
+            <location filename="../src/MissionManager/MissionController.cc" line="821" />
             <source>The mission file is not compatible with this version of %1.</source>
             <translation>[Ṫħė m̃ıŝŝıǒń ƒıĺė ıŝ ńǒṫ ċǒm̃ṗȧṫıƀĺė ẇıṫħ ṫħıŝ v̇ėŕŝıǒń ǒƒ %1.________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/MissionController.cc" line="854" />
-            <location filename="../src/MissionManager/MissionController.cc" line="869" />
+            <location filename="../src/MissionManager/MissionController.cc" line="856" />
+            <location filename="../src/MissionManager/MissionController.cc" line="871" />
             <source>Mission: %1</source>
             <translation>[M̃ıŝŝıǒń: %1__]</translation>
         </message>
@@ -21227,188 +21227,188 @@ Note that this will also completely reset everything, including UAVCAN nodes, al
     <context>
         <name>PlanManager</name>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="177" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="210" />
             <source>Internal error occurred during Mission Item communication: _ackTimeOut:_expectedAck == AckNone</source>
             <translation>[İńṫėŕńȧĺ ėŕŕǒŕ ǒċċũŕŕėḋ ḋũŕıńġ M̃ıŝŝıǒń İṫėm̃ ċǒm̃m̃ũńıċȧṫıǒń: _ȧċķṪım̃ėǑũṫ:_ėẋṗėċṫėḋȦċķ == ȦċķŃǒńė____________________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="182" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="215" />
             <source>Mission request list failed, maximum retries exceeded.</source>
             <translation>[M̃ıŝŝıǒń ŕėq̈ũėŝṫ ĺıŝṫ ƒȧıĺėḋ, m̃ȧẋım̃ũm̃ ŕėṫŕıėŝ ėẋċėėḋėḋ.________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="186" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="219" />
             <source>Retrying %1 REQUEST_LIST retry Count</source>
             <translation>[Ŕėṫŕẏıńġ %1 ŔĖQ̈ŨĖŜṪ_ĹİŜṪ ŕėṫŕẏ Ċǒũńṫ__________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="193" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="226" />
             <source>Mission read failed, maximum retries exceeded.</source>
             <translation>[M̃ıŝŝıǒń ŕėȧḋ ƒȧıĺėḋ, m̃ȧẋım̃ũm̃ ŕėṫŕıėŝ ėẋċėėḋėḋ.______________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="197" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="230" />
             <source>Retrying %1 MISSION_REQUEST retry Count</source>
             <translation>[Ŕėṫŕẏıńġ %1 M̃İŜŜİǑŃ_ŔĖQ̈ŨĖŜṪ ŕėṫŕẏ Ċǒũńṫ___________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="207" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="240" />
             <source>Mission write failed, vehicle failed to send final ack.</source>
             <translation>[M̃ıŝŝıǒń ẇŕıṫė ƒȧıĺėḋ, v̇ėħıċĺė ƒȧıĺėḋ ṫǒ ŝėńḋ ƒıńȧĺ ȧċķ.________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="210" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="243" />
             <source>Mission write failed, maximum retries exceeded waiting for final ack.</source>
             <translation>[M̃ıŝŝıǒń ẇŕıṫė ƒȧıĺėḋ, m̃ȧẋım̃ũm̃ ŕėṫŕıėŝ ėẋċėėḋėḋ ẇȧıṫıńġ ƒǒŕ ƒıńȧĺ ȧċķ.____________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="223" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="256" />
             <source>Mission write mission count failed, maximum retries exceeded.</source>
             <translation>[M̃ıŝŝıǒń ẇŕıṫė m̃ıŝŝıǒń ċǒũńṫ ƒȧıĺėḋ, m̃ȧẋım̃ũm̃ ŕėṫŕıėŝ ėẋċėėḋėḋ.__________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="232" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="265" />
             <source>Vehicle did not request all items from ground station: %1</source>
             <translation>[V̇ėħıċĺė ḋıḋ ńǒṫ ŕėq̈ũėŝṫ ȧĺĺ ıṫėm̃ŝ ƒŕǒm̃ ġŕǒũńḋ ŝṫȧṫıǒń: %1________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="240" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="273" />
             <source>Mission remove all, maximum retries exceeded.</source>
             <translation>[M̃ıŝŝıǒń ŕėm̃ǒv̇ė ȧĺĺ, m̃ȧẋım̃ũm̃ ŕėṫŕıėŝ ėẋċėėḋėḋ._____________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="244" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="277" />
             <source>Retrying %1 MISSION_CLEAR_ALL retry Count</source>
             <translation>[Ŕėṫŕẏıńġ %1 M̃İŜŜİǑŃ_ĊĹĖȦŔ_ȦĹĹ ŕėṫŕẏ Ċǒũńṫ____________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="251" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="284" />
             <source>Vehicle did not respond to mission item communication: %1</source>
             <translation>[V̇ėħıċĺė ḋıḋ ńǒṫ ŕėŝṗǒńḋ ṫǒ m̃ıŝŝıǒń ıṫėm̃ ċǒm̃m̃ũńıċȧṫıǒń: %1________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="368" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="401" />
             <source>Internal Error: Call to Vehicle _requestNextMissionItem with no more indices to read</source>
             <translation>[İńṫėŕńȧĺ Ėŕŕǒŕ: Ċȧĺĺ ṫǒ V̇ėħıċĺė _ŕėq̈ũėŝṫŃėẋṫM̃ıŝŝıǒńİṫėm̃ ẇıṫħ ńǒ m̃ǒŕė ıńḋıċėŝ ṫǒ ŕėȧḋ_________________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="528" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="561" />
             <source>Vehicle requested item outside range, count:request %1:%2. Send to Vehicle failed.</source>
             <translation>[V̇ėħıċĺė ŕėq̈ũėŝṫėḋ ıṫėm̃ ǒũṫŝıḋė ŕȧńġė, ċǒũńṫ:ŕėq̈ũėŝṫ %1:%2. Ŝėńḋ ṫǒ V̇ėħıċĺė ƒȧıĺėḋ.______________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="648" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="670" />
             <source>Mission write could not be confirmed, the vehicle never acknowledged the final item. The mission may have been uploaded, load it from the vehicle to verify.</source>
             <translation>[M̃ıŝŝıǒń ẇŕıṫė ċǒũĺḋ ńǒṫ ƀė ċǒńƒıŕm̃ėḋ, ṫħė v̇ėħıċĺė ńėv̇ėŕ ȧċķńǒẇĺėḋġėḋ ṫħė ƒıńȧĺ ıṫėm̃. Ṫħė m̃ıŝŝıǒń m̃ȧẏ ħȧv̇ė ƀėėń ũṗĺǒȧḋėḋ, ĺǒȧḋ ıṫ ƒŕǒm̃ ṫħė v̇ėħıċĺė ṫǒ v̇ėŕıƒẏ.____________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="658" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="680" />
             <source>Vehicle remove all failed. Error: %1</source>
             <translation>[V̇ėħıċĺė ŕėm̃ǒv̇ė ȧĺĺ ƒȧıĺėḋ. Ėŕŕǒŕ: %1_________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="733" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="755" />
             <source>Item #%1 Command: %2</source>
             <translation>[İṫėm̃ #%1 Ċǒm̃m̃ȧńḋ: %2____]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="737" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="759" />
             <source>Frame: %1</source>
             <translation>[Ƒŕȧm̃ė: %1__]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="743" />
-            <location filename="../src/MissionManager/PlanManager.cc" line="746" />
-            <location filename="../src/MissionManager/PlanManager.cc" line="749" />
-            <location filename="../src/MissionManager/PlanManager.cc" line="752" />
-            <location filename="../src/MissionManager/PlanManager.cc" line="755" />
-            <location filename="../src/MissionManager/PlanManager.cc" line="758" />
-            <location filename="../src/MissionManager/PlanManager.cc" line="761" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="765" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="768" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="771" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="774" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="777" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="780" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="783" />
             <source>Value: %1</source>
             <translation>[V̇ȧĺũė: %1__]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="780" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="802" />
             <source>Mission accepted.</source>
             <translation>[M̃ıŝŝıǒń ȧċċėṗṫėḋ._____]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="783" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="805" />
             <source>Unspecified error.</source>
             <translation>[Ũńŝṗėċıƒıėḋ ėŕŕǒŕ.______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="786" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="808" />
             <source>Coordinate frame is not supported.</source>
             <translation>[Ċǒǒŕḋıńȧṫė ƒŕȧm̃ė ıŝ ńǒṫ ŝũṗṗǒŕṫėḋ.__________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="789" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="811" />
             <source>Command is not supported.</source>
             <translation>[Ċǒm̃m̃ȧńḋ ıŝ ńǒṫ ŝũṗṗǒŕṫėḋ._______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="792" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="814" />
             <source>Mission item exceeds storage space.</source>
             <translation>[M̃ıŝŝıǒń ıṫėm̃ ėẋċėėḋŝ ŝṫǒŕȧġė ŝṗȧċė.__________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="795" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="817" />
             <source>One of the parameters has an invalid value.</source>
             <translation>[Ǒńė ǒƒ ṫħė ṗȧŕȧm̃ėṫėŕŝ ħȧŝ ȧń ıńv̇ȧĺıḋ v̇ȧĺũė.____________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="798" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="820" />
             <source>Param 1 invalid value.</source>
             <translation>[Ṗȧŕȧm̃ 1 ıńv̇ȧĺıḋ v̇ȧĺũė.______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="801" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="823" />
             <source>Param 2 invalid value.</source>
             <translation>[Ṗȧŕȧm̃ 2 ıńv̇ȧĺıḋ v̇ȧĺũė.______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="804" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="826" />
             <source>Param 3 invalid value.</source>
             <translation>[Ṗȧŕȧm̃ 3 ıńv̇ȧĺıḋ v̇ȧĺũė.______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="807" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="829" />
             <source>Param 4 invalid value.</source>
             <translation>[Ṗȧŕȧm̃ 4 ıńv̇ȧĺıḋ v̇ȧĺũė.______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="810" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="832" />
             <source>Param 5 invalid value.</source>
             <translation>[Ṗȧŕȧm̃ 5 ıńv̇ȧĺıḋ v̇ȧĺũė.______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="813" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="835" />
             <source>Param 6 invalid value.</source>
             <translation>[Ṗȧŕȧm̃ 6 ıńv̇ȧĺıḋ v̇ȧĺũė.______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="816" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="838" />
             <source>Param 7 invalid value.</source>
             <translation>[Ṗȧŕȧm̃ 7 ıńv̇ȧĺıḋ v̇ȧĺũė.______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="819" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="841" />
             <source>Received mission item out of sequence.</source>
             <translation>[Ŕėċėıv̇ėḋ m̃ıŝŝıǒń ıṫėm̃ ǒũṫ ǒƒ ŝėq̈ũėńċė.___________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="822" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="844" />
             <source>Not accepting any mission commands.</source>
             <translation>[Ńǒṫ ȧċċėṗṫıńġ ȧńẏ m̃ıŝŝıǒń ċǒm̃m̃ȧńḋŝ.__________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="826" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="848" />
             <source>Unknown error: %1.</source>
             <translation>[Ũńķńǒẇń ėŕŕǒŕ: %1.____]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="669" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="691" />
             <source>Vehicle returned error: %1. %2Vehicle did not accept guided item.</source>
             <translation>[V̇ėħıċĺė ŕėṫũŕńėḋ ėŕŕǒŕ: %1. %2V̇ėħıċĺė ḋıḋ ńǒṫ ȧċċėṗṫ ġũıḋėḋ ıṫėm̃._________________]</translation>
         </message>
@@ -21673,17 +21673,17 @@ Note that this will also completely reset everything, including UAVCAN nodes, al
             <translation>[Ŝȧv̇ė ĶM̃Ĺ__]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="599" />
+            <location filename="../src/PlanView/PlanView.qml" line="604" />
             <source>Waypoint</source>
             <translation>[Ẇȧẏṗǒıńṫ___]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="617" />
+            <location filename="../src/PlanView/PlanView.qml" line="622" />
             <source>ROI</source>
             <translation>[ŔǑİ_]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="585" />
+            <location filename="../src/PlanView/PlanView.qml" line="590" />
             <source>Pattern</source>
             <translation>[Ṗȧṫṫėŕń__]</translation>
         </message>
@@ -21703,82 +21703,82 @@ Note that this will also completely reset everything, including UAVCAN nodes, al
             <translation>[Ċĺıċķ ıń m̃ȧṗ ṫǒ ȧḋḋ ŕȧĺĺẏ ṗǒıńṫŝ_________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="617" />
+            <location filename="../src/PlanView/PlanView.qml" line="622" />
             <source>Cancel ROI</source>
             <translation>[Ċȧńċėĺ ŔǑİ___]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="641" />
+            <location filename="../src/PlanView/PlanView.qml" line="646" />
             <source>Stats</source>
             <translation>[Ŝṫȧṫŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="831" />
+            <location filename="../src/PlanView/PlanView.qml" line="836" />
             <source>Choose takeoff mode:</source>
             <translation>[Ċħǒǒŝė ṫȧķėǒƒƒ m̃ǒḋė:______]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="835" />
+            <location filename="../src/PlanView/PlanView.qml" line="840" />
             <source>VTOL takeoff</source>
             <translation>[V̇ṪǑĹ ṫȧķėǒƒƒ____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="847" />
+            <location filename="../src/PlanView/PlanView.qml" line="852" />
             <source>Multicopter takeoff</source>
             <translation>[M̃ũĺṫıċǒṗṫėŕ ṫȧķėǒƒƒ______]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="867" />
+            <location filename="../src/PlanView/PlanView.qml" line="872" />
             <source>Plan View - Vehicle Disconnected</source>
             <translation>[Ṗĺȧń V̇ıėẇ - V̇ėħıċĺė Ḋıŝċǒńńėċṫėḋ_________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="867" />
+            <location filename="../src/PlanView/PlanView.qml" line="872" />
             <source>Plan View - Vehicle Changed</source>
             <translation>[Ṗĺȧń V̇ıėẇ - V̇ėħıċĺė Ċħȧńġėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="875" />
+            <location filename="../src/PlanView/PlanView.qml" line="880" />
             <source>The vehicle associated with the plan in the Plan View is no longer available. What would you like to do with that plan?</source>
             <translation>[Ṫħė v̇ėħıċĺė ȧŝŝǒċıȧṫėḋ ẇıṫħ ṫħė ṗĺȧń ıń ṫħė Ṗĺȧń V̇ıėẇ ıŝ ńǒ ĺǒńġėŕ ȧv̇ȧıĺȧƀĺė. Ẇħȧṫ ẇǒũĺḋ ẏǒũ ĺıķė ṫǒ ḋǒ ẇıṫħ ṫħȧṫ ṗĺȧń?_________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="875" />
+            <location filename="../src/PlanView/PlanView.qml" line="880" />
             <source>The plan being worked on in the Plan View is not from the current vehicle. What would you like to do with that plan?</source>
             <translation>[Ṫħė ṗĺȧń ƀėıńġ ẇǒŕķėḋ ǒń ıń ṫħė Ṗĺȧń V̇ıėẇ ıŝ ńǒṫ ƒŕǒm̃ ṫħė ċũŕŕėńṫ v̇ėħıċĺė. Ẇħȧṫ ẇǒũĺḋ ẏǒũ ĺıķė ṫǒ ḋǒ ẇıṫħ ṫħȧṫ ṗĺȧń?________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="882" />
+            <location filename="../src/PlanView/PlanView.qml" line="887" />
             <source>Discard Unsaved Changes</source>
             <translation>[Ḋıŝċȧŕḋ Ũńŝȧv̇ėḋ Ċħȧńġėŝ_______]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="882" />
+            <location filename="../src/PlanView/PlanView.qml" line="887" />
             <source>Discard Unsaved Changes, Load New Plan From Vehicle</source>
             <translation>[Ḋıŝċȧŕḋ Ũńŝȧv̇ėḋ Ċħȧńġėŝ, Ĺǒȧḋ Ńėẇ Ṗĺȧń Ƒŕǒm̃ V̇ėħıċĺė_______________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="882" />
+            <location filename="../src/PlanView/PlanView.qml" line="887" />
             <source>Load New Plan From Vehicle</source>
             <translation>[Ĺǒȧḋ Ńėẇ Ṗĺȧń Ƒŕǒm̃ V̇ėħıċĺė________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="893" />
+            <location filename="../src/PlanView/PlanView.qml" line="898" />
             <source>Keep Current Plan</source>
             <translation>[Ķėėṗ Ċũŕŕėńṫ Ṗĺȧń_____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="893" />
+            <location filename="../src/PlanView/PlanView.qml" line="898" />
             <source>Keep Current Plan, Don't Update From Vehicle</source>
             <translation>[Ķėėṗ Ċũŕŕėńṫ Ṗĺȧń, Ḋǒń'ṫ Ũṗḋȧṫė Ƒŕǒm̃ V̇ėħıċĺė_____________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="918" />
+            <location filename="../src/PlanView/PlanView.qml" line="923" />
             <source>Insert ROI</source>
             <translation>[İńŝėŕṫ ŔǑİ___]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="928" />
+            <location filename="../src/PlanView/PlanView.qml" line="933" />
             <source>Insert Cancel ROI</source>
             <translation>[İńŝėŕṫ Ċȧńċėĺ ŔǑİ_____]</translation>
         </message>
@@ -21802,7 +21802,7 @@ Click 'Ok' to upload the Plan anyway.</source>
             <translation>[Ċũŕŕėńṫ m̃ıŝŝıǒń m̃ũŝṫ ƀė ṗȧũŝėḋ ṗŕıǒŕ ṫǒ ũṗĺǒȧḋıńġ ȧ ńėẇ Ṗĺȧń__________________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="572" />
+            <location filename="../src/PlanView/PlanView.qml" line="577" />
             <source>Takeoff</source>
             <translation>[Ṫȧķėǒƒƒ__]</translation>
         </message>
@@ -21822,7 +21822,7 @@ Click 'Ok' to upload the Plan anyway.</source>
             <translation>[Ĺȧńḋ_]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="807" />
+            <location filename="../src/PlanView/PlanView.qml" line="812" />
             <source>Create complex pattern:</source>
             <translation>[Ċŕėȧṫė ċǒm̃ṗĺėẋ ṗȧṫṫėŕń:_______]</translation>
         </message>
@@ -21853,7 +21853,7 @@ Click 'Ok' to upload the Plan anyway.</source>
     <context>
         <name>PlanViewGeoMap</name>
         <message>
-            <location filename="../src/PlanView/PlanViewGeoMap.qml" line="114" />
+            <location filename="../src/PlanView/PlanViewGeoMap.qml" line="127" />
             <source>H</source>
             <translation>[Ħ_]</translation>
         </message>
@@ -25712,42 +25712,42 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>SimpleMissionItem</name>
         <message>
-            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="380" />
+            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="383" />
             <source>Unknown: %1</source>
             <translation>[Ũńķńǒẇń: %1__]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="387" />
+            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="390" />
             <source>L</source>
             <translation>[Ĺ_]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="391" />
+            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="394" />
             <source>Takeoff</source>
             <translation>[Ṫȧķėǒƒƒ__]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="393" />
+            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="396" />
             <source>Land</source>
             <translation>[Ĺȧńḋ_]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="395" />
+            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="398" />
             <source>Transition Direction</source>
             <translation>[Ṫŕȧńŝıṫıǒń Ḋıŕėċṫıǒń_______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="397" />
+            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="400" />
             <source>VTOL Land</source>
             <translation>[V̇ṪǑĹ Ĺȧńḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="400" />
+            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="403" />
             <source>ROI</source>
             <translation>[ŔǑİ_]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="405" />
+            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="408" />
             <source>Loiter</source>
             <translation>[Ĺǒıṫėŕ__]</translation>
         </message>
@@ -26059,14 +26059,14 @@ If a vehicle still has this key configured, you will no longer be able to commun
             <translation>[%1 ƀũṫ %2 ǒƀĵėċṫ ıŝ m̃ıŝŝıńġ______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SurveyComplexItem.h" line="46" />
-            <location filename="../src/MissionManager/SurveyComplexItem.h" line="47" />
-            <location filename="../src/MissionManager/SurveyComplexItem.h" line="62" />
+            <location filename="../src/MissionManager/SurveyComplexItem.h" line="49" />
+            <location filename="../src/MissionManager/SurveyComplexItem.h" line="50" />
+            <location filename="../src/MissionManager/SurveyComplexItem.h" line="65" />
             <source>Survey</source>
             <translation>[Ŝũŕv̇ėẏ__]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SurveyComplexItem.h" line="48" />
+            <location filename="../src/MissionManager/SurveyComplexItem.h" line="51" />
             <source>S</source>
             <translation>[Ŝ_]</translation>
         </message>
@@ -26260,12 +26260,12 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>TakeoffMissionItem</name>
         <message>
-            <location filename="../src/MissionManager/TakeoffMissionItem.cc" line="124" />
+            <location filename="../src/MissionManager/TakeoffMissionItem.cc" line="129" />
             <source>Take off vertically and continue the mission in multicopter mode.</source>
             <translation>[Ṫȧķė ǒƒƒ v̇ėŕṫıċȧĺĺẏ ȧńḋ ċǒńṫıńũė ṫħė m̃ıŝŝıǒń ıń m̃ũĺṫıċǒṗṫėŕ m̃ǒḋė.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/TakeoffMissionItem.cc" line="131" />
+            <location filename="../src/MissionManager/TakeoffMissionItem.cc" line="136" />
             <source>Multicopter takeoff</source>
             <translation>[M̃ũĺṫıċǒṗṫėŕ ṫȧķėǒƒƒ______]</translation>
         </message>
@@ -27265,17 +27265,17 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>VTOLLandingPatternMapVisual</name>
         <message>
-            <location filename="../src/PlanView/VTOLLandingPatternMapVisual.qml" line="226" />
+            <location filename="../src/PlanView/VTOLLandingPatternMapVisual.qml" line="224" />
             <source>Loiter</source>
             <translation>[Ĺǒıṫėŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/VTOLLandingPatternMapVisual.qml" line="226" />
+            <location filename="../src/PlanView/VTOLLandingPatternMapVisual.qml" line="224" />
             <source>Approach</source>
             <translation>[Ȧṗṗŕǒȧċħ___]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/VTOLLandingPatternMapVisual.qml" line="247" />
+            <location filename="../src/PlanView/VTOLLandingPatternMapVisual.qml" line="245" />
             <source>Land</source>
             <translation>[Ĺȧńḋ_]</translation>
         </message>
