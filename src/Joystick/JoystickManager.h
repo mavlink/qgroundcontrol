@@ -78,6 +78,9 @@ private:
     void _setJoystickEnabledForVehicle(Vehicle *vehicle, bool enabled);
     Joystick *_findJoystickByInstanceId(int instanceId);
     void _updatePollingTimer();
+    /// Recreates the joystick when its raw-joystick setting changes the effective mode,
+    /// since the axis layout changes and any stored calibration becomes invalid
+    void _handleRawJoystickModeChanged(Joystick* joystick);
 
     JoystickManagerSettings *_joystickManagerSettings = nullptr;
     Joystick *_activeJoystick = nullptr;

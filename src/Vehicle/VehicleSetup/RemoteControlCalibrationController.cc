@@ -1,13 +1,17 @@
 #include "RemoteControlCalibrationController.h"
-#include "Fact.h"
-#include "ParameterManager.h"
-#include "AppMessages.h"
-#include "QGCLoggingCategory.h"
-#include "Vehicle.h"
+
+#include <algorithm>
+#include <limits>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QSettings>
-#include <algorithm>
+
+#include "AppMessages.h"
+#include "Fact.h"
+#include "ParameterManager.h"
+#include "QGCLoggingCategory.h"
+#include "QGCMAVLink.h"
+#include "Vehicle.h"
 
 QGC_LOGGING_CATEGORY(RemoteControlCalibrationControllerLog, "RemoteControl.RemoteControlCalibrationController")
 QGC_LOGGING_CATEGORY(RemoteControlCalibrationControllerVerboseLog, "RemoteControl.RemoteControlCalibrationController:verbose")
@@ -387,8 +391,19 @@ void RemoteControlCalibrationController::_setupCurrentState()
 
     _stickDetectChannel = _chanMax;
     _stickDetectSettleStarted = false;
+    _halfRangeSuspectSettleStarted = false;
+    _halfRangeSuspectChannel = _chanMax;
+    for (int i = 0; i < _chanMax; i++) {
+        _stepObservedMin[i] = std::numeric_limits<int>::max();
+        _stepObservedMax[i] = std::numeric_limits<int>::min();
+    }
 
     _saveCurrentRawValues();
+
+    qCDebug(RemoteControlCalibrationControllerLog)
+        << "Step" << _currentStep << "function:" << _stickFunctionToString(state.stickFunction)
+        << "stepFunction:" << state.stepFunction << "mappedChannel:"
+        << (state.stickFunction != stickFunctionMax ? _rgFunctionChannelMapping[state.stickFunction] : _chanMax);
 
     _nextButton->setEnabled(state.nextButtonFn != nullptr);
     emit oneSidedButtonVisibleChanged(oneSidedButtonVisible());
@@ -462,6 +477,9 @@ void RemoteControlCalibrationController::_processChannelValues(QVector<int> chan
                 emit channelCountChanged(_chanCount);
             }
         } else {
+            _stepObservedMin[channel] = qMin(_stepObservedMin[channel], channelValue);
+            _stepObservedMax[channel] = qMax(_stepObservedMax[channel], channelValue);
+
             auto state = _getStateMachineEntry(_currentStep);
             if (state.channelInputFn) {
                 (this->*state.channelInputFn)(state.stickFunction, channel, channelValue);
@@ -498,6 +516,22 @@ void RemoteControlCalibrationController::oneSidedButtonClicked()
 
 void RemoteControlCalibrationController::cancelButtonClicked()
 {
+    if (_currentStep >= 0 && _currentStep < _stateMachine.size()) {
+        const StateMachineEntry& state = _stateMachine[_currentStep];
+        const int channel =
+            state.stickFunction != stickFunctionMax ? _rgFunctionChannelMapping[state.stickFunction] : _chanMax;
+        QStringList observedRanges;
+        for (int i = 0; i < _chanCount; i++) {
+            observedRanges.append(_stepObservedMin[i] <= _stepObservedMax[i]
+                                      ? QStringLiteral("%1..%2").arg(_stepObservedMin[i]).arg(_stepObservedMax[i])
+                                      : QStringLiteral("n/a"));
+        }
+        qCDebug(RemoteControlCalibrationControllerLog)
+            << "Calibration cancelled at step" << _currentStep
+            << "function:" << _stickFunctionToString(state.stickFunction) << "mappedChannel:" << channel
+            << "observed range per channel this step:" << observedRanges
+            << "current raw values:" << QList<int>(_channelRawValue, _channelRawValue + _chanCount);
+    }
     _stopCalibration();
 }
 
@@ -512,20 +546,42 @@ void RemoteControlCalibrationController::_saveAllTrims()
         qCDebug(RemoteControlCalibrationControllerLog) << "_saveAllTrims channel:trim" << i << _channelRawValue[i];
         _rgChannelInfo[i].channelTrim = _channelRawValue[i];
     }
+    if (_joystickMode) {
+        // A centered stick that rests far from _calCenterPoint is the signature of a half-range trigger binding
+        for (int i = 0; i < _chanCount; i++) {
+            if (abs(_channelRawValue[i] - _calCenterPoint) > _calRoughCenterDelta) {
+                qCDebug(RemoteControlCalibrationControllerLog)
+                    << "Channel" << i << "rest value" << _channelRawValue[i] << "is not near center" << _calCenterPoint
+                    << "- may be a trigger/one-sided axis";
+            }
+        }
+    }
     _advanceState();
 }
 
 void RemoteControlCalibrationController::_inputCenterWaitBegin(StickFunction /*stickFunction*/, int channel, int value)
 {
     if (_joystickMode) {
-        // Track deadband adjustments in joystick mode
-        int newDeadband = abs(value) * 1.1; // add 10% on top for fudge factor
-        if (newDeadband > _rgChannelInfo[channel].deadband) {
-            _rgChannelInfo[channel].deadband = qMin(newDeadband, _calValidMaxValue  );
-            qCDebug(RemoteControlCalibrationControllerLog) << "Channel:" << channel << "Deadband:" << _rgChannelInfo[channel].deadband;
-            StickFunction stickFunction = _rgChannelInfo[channel].stickFunction;
-            if (stickFunction != stickFunctionMax) {
-                _emitDeadbandChanged(stickFunction);
+        // Deadband is a center concept. An axis that rests or moves well away from the center
+        // point during this step is being positioned (a throttle at the bottom, a switch or
+        // slider at an extreme), not gently wiggled, so it gets no deadband at all.
+        static constexpr int deadbandCaptureWindow = 8192;
+        if (abs(value - _calCenterPoint) > deadbandCaptureWindow) {
+            if (!_deadbandCaptureInhibited[channel]) {
+                _deadbandCaptureInhibited[channel] = true;
+                _rgChannelInfo[channel].deadband = 0;
+            }
+        } else if (!_deadbandCaptureInhibited[channel]) {
+            // Track deadband adjustments from gently wiggling the axis
+            int newDeadband = static_cast<int>(abs(value - _calCenterPoint) * 1.1);  // add 10% on top for fudge factor
+            if (newDeadband > _rgChannelInfo[channel].deadband) {
+                _rgChannelInfo[channel].deadband = qMin(newDeadband, _calValidMaxValue);
+                qCDebug(RemoteControlCalibrationControllerLog)
+                    << "Channel:" << channel << "Deadband:" << _rgChannelInfo[channel].deadband;
+                StickFunction stickFunction = _rgChannelInfo[channel].stickFunction;
+                if (stickFunction != stickFunctionMax) {
+                    _emitDeadbandChanged(stickFunction);
+                }
             }
         }
     }
@@ -588,6 +644,8 @@ void RemoteControlCalibrationController::_inputStickDetect(StickFunction stickFu
             // Setup up to detect stick being pegged to min or max value
             _stickDetectChannel = channel;
             _stickDetectValue = value;
+        } else {
+            _checkForHalfRangeStickAtDetect(stickFunction, channel, value);
         }
     } else if (channel == _stickDetectChannel) {
         if (_stickSettleComplete(value)) {
@@ -605,10 +663,11 @@ void RemoteControlCalibrationController::_inputStickDetect(StickFunction stickFu
                 _rgChannelInfo[channel].channelMax = value;
             }
 
-            qCDebug(RemoteControlCalibrationControllerLog) <<
-                QStringLiteral("Stick detected - function:channel:reversed:trim:%1").arg(info->channelReversed ? "min" : "max") <<
-                _stickFunctionToString(stickFunction) << channel << info->channelReversed << info->channelTrim <<
-                (info->channelReversed ? info->channelMin : info->channelMax);
+            qCDebug(RemoteControlCalibrationControllerLog)
+                << QStringLiteral("Stick detected - function:channel:reversed:trim:%1:restValue:detectValue")
+                       .arg(info->channelReversed ? "min" : "max")
+                << _stickFunctionToString(stickFunction) << channel << info->channelReversed << info->channelTrim
+                << (info->channelReversed ? info->channelMin : info->channelMax) << _channelValueSave[channel] << value;
 
             _signalAllAttitudeValueChanges();
 
@@ -629,15 +688,27 @@ void RemoteControlCalibrationController::_inputStickMin(StickFunction stickFunct
     if (_stickDetectChannel == _chanMax) {
         if (_rgChannelInfo[channel].channelReversed) {
             if (value > _calCenterPoint + _calMoveDelta) {
-                qCDebug(RemoteControlCalibrationControllerLog) << "Movement detected, starting settle wait";
+                qCDebug(RemoteControlCalibrationControllerLog)
+                    << "Movement detected, starting settle wait - value:threshold" << value
+                    << (_calCenterPoint + _calMoveDelta);
                 _stickDetectChannel = channel;
                 _stickDetectValue = value;
             }
         } else {
             if (value < _calCenterPoint - _calMoveDelta) {
-                qCDebug(RemoteControlCalibrationControllerLog) << "Movement detected, starting settle wait";
+                qCDebug(RemoteControlCalibrationControllerLog)
+                    << "Movement detected, starting settle wait - value:threshold" << value
+                    << (_calCenterPoint - _calMoveDelta);
                 _stickDetectChannel = channel;
                 _stickDetectValue = value;
+            } else {
+                // Only the non-reversed path can exhibit the half-range signature: a trigger
+                // output spans center..max, so only movement below center can be clamped away.
+                // Steps offering one-sided calibration are excluded: a genuine trigger stalls
+                // there too, and the One-Sided button is its recovery path.
+                if (!_isOneSidedCalibrationStep(_currentStep)) {
+                    _checkForHalfRangeStick(stickFunction, channel, value);
+                }
             }
         }
     } else {
@@ -661,6 +732,73 @@ void RemoteControlCalibrationController::_inputStickMin(StickFunction stickFunct
 
             _advanceState();
         }
+    }
+}
+
+void RemoteControlCalibrationController::_checkForHalfRangeStick(StickFunction stickFunction, int channel, int value)
+{
+    // A full-range stick bound to a half-range gamepad trigger output is clamped at the center
+    // point: full upward travel was seen during stick detection, but the low half of the travel
+    // never goes below center, so a minimum-position step can never complete (#11017). The
+    // detection-step maximum (channelMax) is used because a fast pull-down can reach the clamp
+    // before this step records a high sample.
+    const int fullTravel = _calDefaultMaxValue - _calCenterPoint;
+    const bool clampedAtCenter = (qAbs(value - _calCenterPoint) <= _calSettleDelta) &&
+                                 (_stepObservedMin[channel] >= (_calCenterPoint - _calSettleDelta)) &&
+                                 (_rgChannelInfo[channel].channelMax >= (_calCenterPoint + ((fullTravel * 3) / 4)));
+    _updateHalfRangeSuspect(stickFunction, channel, clampedAtCenter);
+}
+
+void RemoteControlCalibrationController::_checkForHalfRangeStickAtDetect(StickFunction stickFunction, int channel,
+                                                                         int value)
+{
+    // A centering stick bound to a trigger output rests mid-range, so its remaining travel to
+    // the trigger ceiling never satisfies _calMoveDelta and stick detection stalls. The
+    // signature: a channel pinned at the ceiling after real movement from rest that stayed
+    // below the detection threshold, never going below center (#11017). The movement floor
+    // keeps a channel already resting at the ceiling (e.g. a switch) from arming the dwell;
+    // a genuine full-range stick cannot match either, since its movement from a near-center
+    // rest exceeds the threshold and completes detection instead.
+    const int travelFromRest = abs(value - _channelValueSave[channel]);
+    const bool pinnedAtCeiling = (value >= (_calDefaultMaxValue - _calSettleDelta)) &&
+                                 (travelFromRest > _calSettleDelta) && (travelFromRest <= _calMoveDelta) &&
+                                 (_stepObservedMin[channel] >= (_calCenterPoint - _calSettleDelta));
+    _updateHalfRangeSuspect(stickFunction, channel, pinnedAtCeiling);
+}
+
+void RemoteControlCalibrationController::_updateHalfRangeSuspect(StickFunction stickFunction, int channel,
+                                                                 bool signatureMatched)
+{
+    // Only channels bound to half-range trigger outputs can exhibit the clamp; gating on them
+    // keeps a full-range stick that idles at center or at the ceiling from arming the dwell
+    if (!_joystickMode || _halfRangeStickSignalled || !_halfRangeCandidateChannels.contains(channel)) {
+        return;
+    }
+
+    if (!signatureMatched) {
+        // Detection steps stream every channel through here: only the channel which armed the
+        // dwell may disarm it
+        if (_halfRangeSuspectChannel == channel) {
+            _halfRangeSuspectSettleStarted = false;
+            _halfRangeSuspectChannel = _chanMax;
+        }
+        return;
+    }
+
+    if (!_halfRangeSuspectSettleStarted) {
+        _halfRangeSuspectSettleStarted = true;
+        _halfRangeSuspectChannel = channel;
+        _halfRangeSuspectElapsed.start();
+        return;
+    }
+
+    if ((_halfRangeSuspectChannel == channel) && (_halfRangeSuspectElapsed.elapsed() >= _halfRangeSuspectSettleMSecs)) {
+        _halfRangeStickSignalled = true;
+        qCDebug(RemoteControlCalibrationControllerLog)
+            << "Half-range stick suspected - function:" << _stickFunctionToString(stickFunction)
+            << "channel:" << channel << "observed range this step:" << _stepObservedMin[channel] << ".."
+            << _stepObservedMax[channel];
+        emit halfRangeStickSuspected(_stickFunctionToString(stickFunction), channel);
     }
 }
 
@@ -756,6 +894,7 @@ void RemoteControlCalibrationController::_resetInternalCalibrationValues()
         info->channelMax = RemoteControlCalibrationController::_calCenterPoint;
         info->channelTrim = RemoteControlCalibrationController::_calCenterPoint;
         info->deadband = 0;
+        _deadbandCaptureInhibited[i] = false;
     }
 
     // Initialize attitude function mapping to function channel not set
@@ -839,6 +978,11 @@ void RemoteControlCalibrationController::_startCalibration()
 
     _resetInternalCalibrationValues();
 
+    qCDebug(RemoteControlCalibrationControllerLog)
+        << "Starting calibration - joystickMode:" << _joystickMode << "centeredThrottle:" << _centeredThrottle
+        << "chanCount:" << _chanCount << "centerPoint:" << _calCenterPoint << "moveDelta:" << _calMoveDelta
+        << "validMin:" << _calValidMinValue << "validMax:" << _calValidMaxValue;
+
     if (!_calibrating) {
         _calibrating = true;
         emit calibratingChanged(true);
@@ -847,6 +991,7 @@ void RemoteControlCalibrationController::_startCalibration()
     _nextButton->setProperty("text", tr("Next"));
     _cancelButton->setEnabled(true);
 
+    _halfRangeStickSignalled = false;
     _currentStep = 0;
     _setupCurrentState();
 }
@@ -1443,7 +1588,6 @@ void RemoteControlCalibrationController::setJoystickMode(bool joystickMode)
     }
 
     _joystickMode = joystickMode;
-    setCenteredThrottle(joystickMode);
     emit joystickModeChanged(_joystickMode);
 }
 

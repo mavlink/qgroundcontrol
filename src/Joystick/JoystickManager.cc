@@ -15,6 +15,7 @@
 using JoystickBackend = JoystickSDL;
 
 #include <QtCore/QApplicationStatic>
+#include <QtCore/QPointer>
 #include <QtCore/QSettings>
 #include <QtGui/QVector3D>
 
@@ -112,7 +113,8 @@ void JoystickManager::_checkForAddedOrRemovedJoysticks()
     }
 
     if (_activeJoystick && (activeJoystickName.isEmpty() || !newJoystickMap.contains(activeJoystickName))) {
-        qCInfo(JoystickManagerLog) << "Active joystick removed:" << (activeJoystickName.isEmpty() ? QStringLiteral("<stale>") : activeJoystickName);
+        qCDebug(JoystickManagerLog) << "Active joystick removed:"
+                                    << (activeJoystickName.isEmpty() ? QStringLiteral("<stale>") : activeJoystickName);
         _setActiveJoystick(nullptr);
     }
 
@@ -122,16 +124,22 @@ void JoystickManager::_checkForAddedOrRemovedJoysticks()
         if (!newJoystickMap.contains(it->first)) {
             auto key = it->first;
             auto joystick = it->second;
-            qCInfo(JoystickManagerLog) << "Joystick disconnected, releasing:" << key;
+            qCDebug(JoystickManagerLog) << "Joystick disconnected, releasing:" << key;
             joystick->_stopAllPollingForVehicle();
             joystick->stop();
             joystick->deleteLater();
         }
     }
 
-    for (const auto &key : newJoystickMap.keys()) {
-        if (!_name2JoystickMap.contains(key)) {
-            qCInfo(JoystickManagerLog) << "New joystick added:" << key;
+    for (auto it = newJoystickMap.keyValueBegin(); it != newJoystickMap.keyValueEnd(); ++it) {
+        Joystick* joystick = it->second;
+        // A recreated joystick keeps its name but is a new object, so key the connection on the pointer
+        if (_name2JoystickMap.value(it->first) != joystick) {
+            if (!_name2JoystickMap.contains(it->first)) {
+                qCDebug(JoystickManagerLog) << "New joystick added:" << it->first;
+            }
+            (void) connect(joystick->settings()->rawJoystick(), &Fact::rawValueChanged, this,
+                           [this, joystick]() { _handleRawJoystickModeChanged(joystick); });
         }
     }
 
@@ -141,6 +149,47 @@ void JoystickManager::_checkForAddedOrRemovedJoysticks()
     _updatePollingTimer();
 
     emit availableJoystickNamesChanged();
+}
+
+void JoystickManager::_handleRawJoystickModeChanged(Joystick* joystick)
+{
+    // Everything is deferred: rediscovery swaps the active joystick, which synchronously tears
+    // down and reloads the QML joystick setup page, so queueing unwinds the stack of the fact
+    // change that got us here (typically a click handler inside that very page). Deferring the
+    // effective-change check and cleanup as well coalesces rapid toggles within one event-loop
+    // turn into a no-op, instead of stopping a joystick that rediscovery then reuses stopped.
+    // The QPointer guards against an earlier queued change having already recreated the object.
+    QMetaObject::invokeMethod(
+        this,
+        [this, joystick = QPointer<Joystick>(joystick)]() {
+            if (!joystick) {
+                return;
+            }
+
+            const bool rawJoystickMode = joystick->settings()->rawJoystick()->rawValue().toBool();
+            if (!joystick->gamepadMappingAvailable() || (joystick->rawJoystickMode() == rawJoystickMode)) {
+                // No effective change
+                return;
+            }
+
+            qCDebug(JoystickManagerLog) << "Raw joystick mode for" << joystick->name() << "changed to"
+                                        << rawJoystickMode << "- recreating joystick, calibration must be redone";
+
+            // Rediscovery does this too, before it builds a replacement. Doing it here as well covers
+            // a device that has been unplugged by then, which rediscovery never sees.
+            joystick->_invalidateModeDependentSettings();
+
+            // Clear configuration polling first: a dead thread with PollingForConfiguration still set
+            // would be force-restarted by _stopAllPollingForVehicle() on an object slated for deletion
+            if (joystick->_pollingFlags.testFlag(Joystick::PollingForConfiguration)) {
+                joystick->_stopPollingForConfiguration();
+            }
+            joystick->_stopAllPollingForVehicle();
+            joystick->stop();
+
+            _checkForAddedOrRemovedJoysticks();
+        },
+        Qt::QueuedConnection);
 }
 
 void JoystickManager::_setActiveJoystickFromSettings()

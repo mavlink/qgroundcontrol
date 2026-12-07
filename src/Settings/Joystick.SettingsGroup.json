@@ -10,6 +10,13 @@
             "label": "Joystick calibrated"
         },
         {
+            "name": "rawJoystick",
+            "shortDesc": "Use as raw joystick (ignore gamepad mapping)",
+            "type": "bool",
+            "default": false,
+            "label": "Use as raw joystick (ignore gamepad mapping)"
+        },
+        {
             "name": "circleCorrection",
             "shortDesc": "Enable circle correction for joystick input",
             "type": "bool",

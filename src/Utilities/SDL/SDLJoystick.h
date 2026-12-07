@@ -161,8 +161,16 @@ QString getConnectionStateForInstanceId(int instanceId);
 // Virtual Joystick
 // ============================================================================
 
+/// SDL_GamepadAxis bitmask covering leftx, lefty, rightx, righty, lefttrigger, righttrigger,
+/// for createVirtualJoystick's gamepadAxisMask parameter
+inline constexpr quint32 kSixAxisGamepadMask = 0x3F;
+
 /// Create a virtual joystick
-int createVirtualJoystick(const QString &name, int axisCount, int buttonCount, int hatCount);
+/// @param vendorId/productId Optional USB ids reported by the device
+/// @param gamepadAxisMask Optional SDL_GamepadAxis bitmask; when set, SDL synthesizes a gamepad
+///                        mapping binding the virtual axes to those gamepad axes in order
+int createVirtualJoystick(const QString& name, int axisCount, int buttonCount, int hatCount, quint16 vendorId = 0,
+                          quint16 productId = 0, quint32 gamepadAxisMask = 0);
 
 /// Destroy a virtual joystick
 bool destroyVirtualJoystick(int instanceId);

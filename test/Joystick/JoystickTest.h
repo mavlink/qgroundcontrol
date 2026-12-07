@@ -81,10 +81,18 @@ private slots:
     // Gamepad binding query tests
     void _gamepadBindingQueryTest();
 
+    // Raw joystick mode tests (#11017)
+    void _rcTransmitterForcedRawModeTest();
+    void _rawJoystickUserOverrideTest();
+    void _rawJoystickExplicitGamepadOverrideTest();
+    void _rawJoystickCalibratedDeviceKeepsGamepadModeTest();
+    void _rawJoystickButtonAssignedDeviceKeepsGamepadModeTest();
+
 private:
     JoystickSDL* _findJoystickByInstanceId(int instanceId);
     void _pumpEvents();
     static void _seedButtonActionSetting(const QString &joystickName, int buttonIndex, const QString &actionName);
+    static void _seedRawJoystickSetting(const QString& joystickName, bool rawJoystick);
 
     std::unique_ptr<MockJoystick> _mockJoystick;
     QMap<QString, Joystick*> _discoveredJoysticks;

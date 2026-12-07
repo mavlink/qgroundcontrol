@@ -53,7 +53,7 @@ static void loadGamepadMappings()
     const QString userMappingsPath = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
                                    + QStringLiteral("/gamecontrollerdb.txt");
     if (loadMappingsFromFile(userMappingsPath, "user config")) {
-        qCInfo(SDLJoystickLog) << "Loaded user gamepad mappings from" << userMappingsPath;
+        qCDebug(SDLJoystickLog) << "Loaded user gamepad mappings from" << userMappingsPath;
     }
 }
 
@@ -567,7 +567,8 @@ QString getConnectionStateForInstanceId(int instanceId)
 // Virtual Joystick
 // ============================================================================
 
-int createVirtualJoystick(const QString &name, int axisCount, int buttonCount, int hatCount)
+int createVirtualJoystick(const QString& name, int axisCount, int buttonCount, int hatCount, quint16 vendorId,
+                          quint16 productId, quint32 gamepadAxisMask)
 {
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
@@ -575,6 +576,9 @@ int createVirtualJoystick(const QString &name, int axisCount, int buttonCount, i
     desc.naxes = static_cast<Uint16>(axisCount);
     desc.nbuttons = static_cast<Uint16>(buttonCount);
     desc.nhats = static_cast<Uint16>(hatCount);
+    desc.vendor_id = vendorId;
+    desc.product_id = productId;
+    desc.axis_mask = gamepadAxisMask;
     const QByteArray utf8Name = name.toUtf8();
     desc.name = utf8Name.constData();
 

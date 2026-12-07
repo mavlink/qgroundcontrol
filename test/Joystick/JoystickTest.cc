@@ -1,13 +1,14 @@
 #include "JoystickTest.h"
 
-#include "Joystick.h"
-#include "JoystickSDL.h"
-#include "MockJoystick.h"
-#include "SDLJoystick.h"
-
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSettings>
+
+#include "Joystick.h"
+#include "JoystickSDL.h"
+#include "JoystickSettings.h"
+#include "MockJoystick.h"
+#include "SDLJoystick.h"
 
 void JoystickTest::initTestCase()
 {
@@ -55,6 +56,14 @@ void JoystickTest::_seedButtonActionSetting(const QString &joystickName, int but
     settings.beginGroup(QString::number(buttonIndex));
     settings.setValue(QStringLiteral("actionName"), actionName);
     settings.setValue(QStringLiteral("repeat"), false);
+}
+
+// Seeds a stored raw-joystick mode setting as if it was saved by a previous session
+void JoystickTest::_seedRawJoystickSetting(const QString& joystickName, bool rawJoystick)
+{
+    QSettings settings;
+    settings.beginGroup(JoystickSettings::settingsGroupName(joystickName));
+    settings.setValue(QStringLiteral("rawJoystick"), rawJoystick);
 }
 
 //-----------------------------------------------------------------------------
@@ -973,6 +982,187 @@ void JoystickTest::_buttonActionAvailableListRebuildTest()
     // Assignment and its presence in the available list must both survive
     QCOMPARE(js->getButtonAction(1), vehicleOnlyAction);
     QVERIFY(js->assignableActionTitles().contains(vehicleOnlyAction));
+}
+
+//-----------------------------------------------------------------------------
+// Raw Joystick Mode Tests (#11017)
+//-----------------------------------------------------------------------------
+
+// Shared by the tests using the reserved RC transmitter test VID:PID: SDL registers the synthesized
+// gamepad mapping under the CRC-masked GUID (bus + VID:PID) and reports the mapping's name for any
+// later device with the same ids, so these tests must agree on one name (kVirtualRCRadioName,
+// shared through MockJoystick.h with every suite in the process)
+
+// A device with a known RC transmitter VID:PID defaults to the raw joystick path even though
+// SDL reports it as a gamepad. Uses the reserved test VID:PID so the test never couples to
+// real hardware that may be attached.
+void JoystickTest::_rcTransmitterForcedRawModeTest()
+{
+    const int instanceId = SDLJoystick::createVirtualJoystick(kVirtualRCRadioName, 6, 8, 0, 0x0F0F, 0x0F0F,
+                                                              SDLJoystick::kSixAxisGamepadMask);
+    QVERIFY(instanceId >= 0);
+    _pumpEvents();
+    _discoveredJoysticks = JoystickSDL::discover();
+    JoystickSDL* js = _findJoystickByInstanceId(instanceId);
+    QVERIFY(js != nullptr);
+    QVERIFY(js->gamepadMappingAvailable());
+    QVERIFY(js->rawJoystickMode());
+    QVERIFY(!js->isGamepad());
+    QVERIFY(js->requiresCalibration());
+    QCOMPARE(js->axisCount(), 6);
+
+    {
+        // The list decision is pinned at first discovery so later stored state (e.g. button
+        // assignments made in raw mode) can't be mistaken for legacy gamepad settings
+        QSettings settings;
+        settings.beginGroup(JoystickSettings::settingsGroupName(kVirtualRCRadioName));
+        QVERIFY(settings.contains(JoystickSettings::rawJoystickName));
+        QVERIFY(settings.value(JoystickSettings::rawJoystickName).toBool());
+    }
+
+    SDLJoystick::destroyVirtualJoystick(instanceId);
+    _pumpEvents();
+    _discoveredJoysticks = JoystickSDL::discover();
+}
+
+// Setting the per-device rawJoystick override recreates the joystick through the raw joystick
+// path, and clearing it recreates it through the gamepad path again
+void JoystickTest::_rawJoystickUserOverrideTest()
+{
+    const QString name = QStringLiteral("Override Gamepad");
+    const int instanceId = SDLJoystick::createVirtualJoystick(name, 6, 8, 0, 0, 0, SDLJoystick::kSixAxisGamepadMask);
+    QVERIFY(instanceId >= 0);
+    _pumpEvents();
+    _discoveredJoysticks = JoystickSDL::discover();
+    QPointer<JoystickSDL> gamepadJs = _findJoystickByInstanceId(instanceId);
+    QVERIFY(gamepadJs != nullptr);
+    QVERIFY(gamepadJs->gamepadMappingAvailable());
+    QVERIFY(gamepadJs->isGamepad());
+    QVERIFY(!gamepadJs->rawJoystickMode());
+    QVERIFY(!gamepadJs->requiresCalibration());
+
+    _seedRawJoystickSetting(name, true);
+
+    _discoveredJoysticks = JoystickSDL::discover();
+    QPointer<JoystickSDL> rawJs = _findJoystickByInstanceId(instanceId);
+    QVERIFY(rawJs != nullptr);
+    QVERIFY(rawJs.data() != gamepadJs.data());
+    QVERIFY(rawJs->gamepadMappingAvailable());
+    QVERIFY(rawJs->rawJoystickMode());
+    QVERIFY(!rawJs->isGamepad());
+    QVERIFY(rawJs->requiresCalibration());
+    QCOMPARE(rawJs->axisCount(), 6);
+
+    _seedRawJoystickSetting(name, false);
+
+    _discoveredJoysticks = JoystickSDL::discover();
+    JoystickSDL* gamepadAgainJs = _findJoystickByInstanceId(instanceId);
+    QVERIFY(gamepadAgainJs != nullptr);
+    QVERIFY(gamepadAgainJs != rawJs.data());
+    QVERIFY(gamepadAgainJs->isGamepad());
+    QVERIFY(!gamepadAgainJs->rawJoystickMode());
+
+    SDLJoystick::destroyVirtualJoystick(instanceId);
+    _pumpEvents();
+    _discoveredJoysticks = JoystickSDL::discover();
+}
+
+// An explicit rawJoystick=false setting takes precedence over the built-in VID:PID list
+void JoystickTest::_rawJoystickExplicitGamepadOverrideTest()
+{
+    const QString name = kVirtualRCRadioName;
+    _seedRawJoystickSetting(name, false);
+
+    const int instanceId =
+        SDLJoystick::createVirtualJoystick(name, 6, 8, 0, 0x0F0F, 0x0F0F, SDLJoystick::kSixAxisGamepadMask);
+    QVERIFY(instanceId >= 0);
+    _pumpEvents();
+    _discoveredJoysticks = JoystickSDL::discover();
+    JoystickSDL* js = _findJoystickByInstanceId(instanceId);
+    QVERIFY(js != nullptr);
+    QCOMPARE(js->name(), name);
+    QCOMPARE(js->instanceId(), instanceId);
+    QVERIFY(js->gamepadMappingAvailable());
+    QVERIFY(!js->rawJoystickMode());
+    QVERIFY(js->isGamepad());
+
+    SDLJoystick::destroyVirtualJoystick(instanceId);
+    _pumpEvents();
+    _discoveredJoysticks = JoystickSDL::discover();
+}
+
+// A device calibrated before the built-in list existed (no stored rawJoystick key) was
+// calibrated in gamepad mode: it must stay there so the stored per-axis calibration keeps
+// matching the axis layout, instead of being flipped to raw mode by the list
+void JoystickTest::_rawJoystickCalibratedDeviceKeepsGamepadModeTest()
+{
+    const QString name = kVirtualRCRadioName;
+    {
+        QSettings settings;
+        settings.beginGroup(JoystickSettings::settingsGroupName(name));
+        settings.setValue(QStringLiteral("calibrated"), true);
+    }
+
+    const int instanceId =
+        SDLJoystick::createVirtualJoystick(name, 6, 8, 0, 0x0F0F, 0x0F0F, SDLJoystick::kSixAxisGamepadMask);
+    QVERIFY(instanceId >= 0);
+    _pumpEvents();
+    _discoveredJoysticks = JoystickSDL::discover();
+    JoystickSDL* js = _findJoystickByInstanceId(instanceId);
+    QVERIFY(js != nullptr);
+    QVERIFY(js->gamepadMappingAvailable());
+    QVERIFY(!js->rawJoystickMode());
+    QVERIFY(js->isGamepad());
+
+    {
+        // The gamepad decision must be pinned explicitly: the calibrated flag is cleared by
+        // unrelated setting changes and losing it must not flip the device to raw mode
+        QSettings settings;
+        settings.beginGroup(JoystickSettings::settingsGroupName(name));
+        QVERIFY(settings.contains(JoystickSettings::rawJoystickName));
+        QVERIFY(!settings.value(JoystickSettings::rawJoystickName).toBool());
+    }
+
+    SDLJoystick::destroyVirtualJoystick(instanceId);
+    _pumpEvents();
+    _discoveredJoysticks = JoystickSDL::discover();
+}
+
+// A legacy device can have button assignments without ever being calibrated (buttons work
+// uncalibrated). Those assignments were made against the gamepad button layout, so the device
+// must stay in gamepad mode and have the decision pinned, instead of being flipped to raw mode
+// by the built-in list
+void JoystickTest::_rawJoystickButtonAssignedDeviceKeepsGamepadModeTest()
+{
+    const QString name = kVirtualRCRadioName;
+    {
+        QSettings settings;
+        settings.beginGroup(JoystickSettings::settingsGroupName(name));
+        settings.setValue(QStringLiteral("%1/0/actionName").arg(JoystickSettings::buttonActionArrayGroup),
+                          QStringLiteral("Arm"));
+    }
+
+    const int instanceId =
+        SDLJoystick::createVirtualJoystick(name, 6, 8, 0, 0x0F0F, 0x0F0F, SDLJoystick::kSixAxisGamepadMask);
+    QVERIFY(instanceId >= 0);
+    _pumpEvents();
+    _discoveredJoysticks = JoystickSDL::discover();
+    JoystickSDL* js = _findJoystickByInstanceId(instanceId);
+    QVERIFY(js != nullptr);
+    QVERIFY(js->gamepadMappingAvailable());
+    QVERIFY(!js->rawJoystickMode());
+    QVERIFY(js->isGamepad());
+
+    {
+        QSettings settings;
+        settings.beginGroup(JoystickSettings::settingsGroupName(name));
+        QVERIFY(settings.contains(JoystickSettings::rawJoystickName));
+        QVERIFY(!settings.value(JoystickSettings::rawJoystickName).toBool());
+    }
+
+    SDLJoystick::destroyVirtualJoystick(instanceId);
+    _pumpEvents();
+    _discoveredJoysticks = JoystickSDL::discover();
 }
 
 UT_REGISTER_TEST(JoystickTest, TestLabel::Unit, TestLabel::Joystick)

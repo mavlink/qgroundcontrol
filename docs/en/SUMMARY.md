@@ -93,6 +93,7 @@
     - [Setup Problems](qgc-user-guide/troubleshooting/qgc_setup.md)
     - [Usage Problems](qgc-user-guide/troubleshooting/qgc_usage.md)
       - [Connection problems](qgc-user-guide/troubleshooting/vehicle_connection.md)
+      - [Joystick Calibration failures](qgc-user-guide/troubleshooting/joystick_calibration.md)
       - [Parameter Download failures](qgc-user-guide/troubleshooting/parameter_download.md)
       - [Plan Upload/Download failures](qgc-user-guide/troubleshooting/plan_upload_download.md)
       - [Resume Mission failures](qgc-user-guide/troubleshooting/resume_mission.md)

@@ -5,7 +5,7 @@
 #include <QtQuick/QQuickItem>
 
 #include "FactPanelController.h"
-#include "QGCMAVLink.h"
+#include "QGCMAVLinkTypes.h"
 
 /// \brief Abstract base class for calibrating RC and Joystick controller.
 ///
@@ -254,6 +254,9 @@ signals:
     void singleStickDisplayChanged(bool singleStickDisplay);
     void oneSidedButtonVisibleChanged(bool visible);
     void calibrationCompleted();
+    /// A stick whose channel only covers the top half of the expected range was detected during a
+    /// minimum-position step: the signature of a full-range stick bound to a gamepad trigger output
+    void halfRangeStickSuspected(const QString& stickFunctionName, int channel);
 
 public slots:
     void _rawChannelValuesChanged(QVector<int> channelValues) { _processChannelValues(channelValues); }
@@ -261,7 +264,7 @@ public slots:
 
 protected:
     /// A set of information associated with a radio channel.
-    static constexpr int _chanMax = QGCMAVLink::maxRcChannels; ///< Maximum number of supported channels by this implementation
+    static constexpr int _chanMax = QGCMAVLinkTypes::maxRcChannels; ///< Maximum number of supported channels by this implementation
     struct ChannelInfo {
         enum StickFunction stickFunction; ///< Function mapped to this channel, stickFunctionMax for none
         bool channelReversed;
@@ -282,6 +285,10 @@ protected:
     int _calMoveDelta;        ///< Amount of delta past center which is considered stick movement
     int _calSettleDelta;      ///< Amount of delta which is considered no stick movement
     int _stickDetectSettleMSecs = 1000;      ///< Time in ms stick must be stable before detection completes
+
+    /// Channels bound to half-range trigger outputs, set by the super class; misdetected-gamepad
+    /// recovery detection only watches these channels
+    QList<int> _halfRangeCandidateChannels;
 
     int _chanCount = 0;                     ///< Number of actual rc channels available
     static constexpr int _chanMinimum = 4;  ///< Minimum numner of channels required to run
@@ -349,6 +356,9 @@ private:
     void _inputCenterWaitBegin(StickFunction stickFunction, int channel, int value);
     void _inputStickDetect(StickFunction stickFunction, int channel, int value);
     void _inputStickMin(StickFunction stickFunction, int channel, int value);
+    void _checkForHalfRangeStick(StickFunction stickFunction, int channel, int value);
+    void _checkForHalfRangeStickAtDetect(StickFunction stickFunction, int channel, int value);
+    void _updateHalfRangeSuspect(StickFunction stickFunction, int channel, bool signatureMatched);
     void _inputCenterWait(StickFunction stickFunction, int channel, int value);
     void _inputSwitchMinMax(StickFunction stickFunction, int channel, int value);    ///< Saves min/max for non-mapped channels
     void _applyOneSidedCalibration();
@@ -383,11 +393,20 @@ private:
 
     int _channelValueSave[_chanMax]{};  ///< Saved values prior to detecting channel movement
     int _channelRawValue[_chanMax]{};   ///< Current set of raw channel values
+    bool _deadbandCaptureInhibited[_chanMax]{};  ///< Channel left the center region during the neutral step: no center deadband applies
 
     int _stickDetectChannel = 0;
     int _stickDetectValue = 0;
     bool _stickDetectSettleStarted = false;
     QElapsedTimer _stickDetectSettleElapsed;
+    int _stepObservedMin[_chanMax]{};   ///< Per-channel min/max seen during the current step, for diagnosing stuck steps
+    int _stepObservedMax[_chanMax]{};
+
+    bool _halfRangeStickSignalled = false;  ///< halfRangeStickSuspected already emitted this calibration
+    bool _halfRangeSuspectSettleStarted = false;
+    int _halfRangeSuspectChannel = _chanMax;  ///< channel currently in the suspect settle dwell
+    QElapsedTimer _halfRangeSuspectElapsed;
+    static constexpr int _halfRangeSuspectSettleMSecs = 2000;
 
     QQuickItem *_statusText = nullptr;
     QQuickItem *_cancelButton = nullptr;

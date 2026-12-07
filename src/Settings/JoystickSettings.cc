@@ -9,8 +9,8 @@
 
 #include "JoystickSettings.h"
 
-JoystickSettings::JoystickSettings(const QString &joystickName, int axisCount, int buttonCount, QObject* parent)
-    : SettingsGroup("Joystick", QString("JoystickSettingsV2/%1").arg(joystickName), parent)
+JoystickSettings::JoystickSettings(const QString& joystickName, int axisCount, int buttonCount, QObject* parent)
+    : SettingsGroup("Joystick", settingsGroupName(joystickName), parent)
     , _joystickName(joystickName)
     , _axisCount(axisCount)
     , _buttonCount(buttonCount)
@@ -18,7 +18,13 @@ JoystickSettings::JoystickSettings(const QString &joystickName, int axisCount, i
 
 }
 
+QString JoystickSettings::settingsGroupName(const QString& joystickName)
+{
+    return QStringLiteral("JoystickSettingsV2/%1").arg(joystickName);
+}
+
 DECLARE_SETTINGSFACT(JoystickSettings, calibrated)
+DECLARE_SETTINGSFACT(JoystickSettings, rawJoystick)
 DECLARE_SETTINGSFACT(JoystickSettings, circleCorrection)
 DECLARE_SETTINGSFACT(JoystickSettings, useDeadband)
 DECLARE_SETTINGSFACT(JoystickSettings, negativeThrust)

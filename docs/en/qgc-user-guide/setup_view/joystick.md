@@ -71,6 +71,14 @@ The slider adjusts the curvature of the exponential curve.
 
 The higher the Expo value, the flatter the curve is at the center, and steeper it is at the edges.
 
+### Raw Joystick Mode
+
+The **Use as raw joystick** setting is only shown for controllers that SDL reports as gamepads.
+When enabled, the device is read through SDL's plain joystick interface so every axis keeps its full range, instead of being squeezed into the standard gamepad layout.
+Turn this on when some axes only show half their range — common for RC transmitters used as USB joysticks, see [Joystick Calibration failures](../troubleshooting/joystick_calibration.md).
+RC transmitters with known USB ids enable it automatically.
+Changing it requires recalibration.
+
 ### Advanced Settings
 
 The advanced settings are not recommended for everyday users.

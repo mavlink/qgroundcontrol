@@ -41,7 +41,7 @@ static QDebug operator<<(QDebug debug, Joystick::ButtonEvent_t event)
 
 namespace
 {
-static constexpr const char* kButtonActionArrayGroup = "JoystickButtonActionSettingsArray";
+static constexpr const char* kButtonActionArrayGroup = JoystickSettings::buttonActionArrayGroup;
 static constexpr const char* kButtonActionNameKey = "actionName";
 static constexpr const char* kButtonRepeatKey = "repeat";
 static constexpr const char* kAxisSettingsArrayGroup = "JoystickAxisSettingsArray";
@@ -1887,6 +1887,17 @@ QString Joystick::axisFunctionToString(AxisFunction_t function)
         return QStringLiteral("Unassigned");
     }
     Q_UNREACHABLE();
+}
+
+void Joystick::setRawJoystickMode(bool rawJoystickMode)
+{
+    _joystickSettings.rawJoystick()->forceSetRawValue(rawJoystickMode);
+}
+
+void Joystick::_invalidateModeDependentSettings()
+{
+    _joystickSettings.calibrated()->setRawValue(false);
+    _clearButtonSettings();
 }
 
 void Joystick::startConfiguration()
