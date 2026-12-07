@@ -127,7 +127,7 @@ Item {
                                          : QtPositioning.coordinate()
         visible: root.interactive
         labelVisible: root.radiusLabelVisible
-        labelText: QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnits(root._radius).toFixed(0) + " "
+        labelText: QGroundControl.unitsConversion.metersToAppSettingsHorizontalDistanceUnits(root._radius).toFixed(QGroundControl.unitsConversion.appSettingsHorizontalDistanceUnitsDecimalPlaces()) + " "
                    + QGroundControl.unitsConversion.appSettingsHorizontalDistanceUnitsString
         onClicked: root.clicked()
         onDragged: (coordinate) => {
