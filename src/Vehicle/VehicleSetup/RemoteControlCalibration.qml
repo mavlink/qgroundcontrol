@@ -186,7 +186,6 @@ ColumnLayout {
                             text: qsTr("Centered Throttle")
                             checked: controller.centeredThrottle
                             enabled: !controller.calibrating
-                            visible: !controller.joystickMode
 
                             onClicked: controller.centeredThrottle = checked
                         }

@@ -4,6 +4,7 @@
 #include <QtCore/QEventLoop>
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QSettings>
 #include <QtTest/QSignalSpy>
 
 #include "JoystickManager.h"
@@ -205,6 +206,158 @@ void JoystickManagerTest::_instanceIdReuseNameMismatchManagerTest()
 
     QVERIFY(UnitTest::waitForDeleted(staleGuard, TestTimeout::shortMs(),
                                      QStringLiteral("stale manager joystick after id/name mismatch")));
+}
+
+void JoystickManagerTest::_rawJoystickModeToggleRecreatesJoystickTest_data()
+{
+    QTest::addColumn<bool>("rescanQueuedFirst");
+
+    QTest::newRow("mode change only") << false;
+    // A hotplug rescan already in the event queue recreates the joystick before the manager's
+    // deferred mode-change handling runs
+    QTest::newRow("rescan queued before mode change") << true;
+}
+
+// Changing the per-device rawJoystick setting must recreate the joystick with the new axis
+// layout and invalidate the stored calibration (#11017)
+void JoystickManagerTest::_rawJoystickModeToggleRecreatesJoystickTest()
+{
+    QFETCH(bool, rescanQueuedFirst);
+
+    JoystickManager* manager = JoystickManager::instance();
+    const QString name = QStringLiteral("Raw Toggle Gamepad");
+
+    // Gamepad axis mask so SDL synthesizes a gamepad mapping for the device
+    const int instanceId = SDLJoystick::createVirtualJoystick(name, 6, 8, 0, 0, 0, SDLJoystick::kSixAxisGamepadMask);
+    QVERIFY(instanceId >= 0);
+    QVERIFY(_waitForJoystickNames(manager, {name}));
+
+    auto* gamepadJoystick = qobject_cast<JoystickSDL*>(manager->joystickByName(name));
+    QVERIFY(gamepadJoystick != nullptr);
+    QVERIFY(gamepadJoystick->isGamepad());
+    QPointer<QObject> staleGuard(gamepadJoystick);
+
+    gamepadJoystick->settings()->calibrated()->setRawValue(true);
+
+    // Stored button assignments must not survive the mode change: button numbering differs
+    // between standardized gamepad buttons and raw indices
+    {
+        QSettings settings;
+        settings.beginGroup(QStringLiteral("JoystickSettingsV2/%1/JoystickButtonActionSettingsArray/0").arg(name));
+        settings.setValue(QStringLiteral("actionName"), QStringLiteral("Arm"));
+    }
+
+    // Match the real flow: the joystick setup page keeps configuration polling running
+    // while the user toggles the setting, so the polling thread is up (crash regression)
+    manager->_setActiveJoystickByName(name);
+    gamepadJoystick->startConfiguration();
+
+    // The manager reacts to the setting change by recreating the joystick through the raw path.
+    // Rediscovery is queued to unwind the UI stack, so wait for the recreated object to appear.
+    if (rescanQueuedFirst) {
+        QVERIFY(QMetaObject::invokeMethod(manager, "_checkForAddedOrRemovedJoysticks", Qt::QueuedConnection));
+    }
+    gamepadJoystick->setRawJoystickMode(true);
+    QTRY_VERIFY_WITH_TIMEOUT(qobject_cast<JoystickSDL*>(manager->joystickByName(name)) != gamepadJoystick,
+                             TestTimeout::shortMs());
+
+    auto* rawJoystick = qobject_cast<JoystickSDL*>(manager->joystickByName(name));
+    QVERIFY(rawJoystick != nullptr);
+    QVERIFY(rawJoystick != gamepadJoystick);
+    QVERIFY(rawJoystick->rawJoystickMode());
+    QVERIFY(!rawJoystick->isGamepad());
+    QVERIFY(!rawJoystick->settings()->calibrated()->rawValue().toBool());
+    QCOMPARE(rawJoystick->getButtonAction(0), rawJoystick->buttonActionNone());
+
+    {
+        QSettings settings;
+        settings.beginGroup(QStringLiteral("JoystickSettingsV2/%1").arg(name));
+        QVERIFY(!settings.childGroups().contains(QStringLiteral("JoystickButtonActionSettingsArray")));
+    }
+
+    QVERIFY(UnitTest::waitForDeleted(staleGuard, TestTimeout::shortMs(),
+                                     QStringLiteral("stale joystick after raw mode toggle")));
+
+    SDLJoystick::destroyVirtualJoystick(instanceId);
+    _refreshJoysticks(manager);
+}
+
+// Unchecking raw mode on a device that defaults to it through the built-in RC transmitter list
+// must persist an explicit override and recreate the joystick through the gamepad path (#11017).
+// A plain fact write can't express this: false equals the fact default, so nothing would be
+// stored or signalled; the setRawJoystickMode force-write is what makes this work.
+void JoystickManagerTest::_rawJoystickModeUncheckListedDeviceTest()
+{
+    JoystickManager* manager = JoystickManager::instance();
+    // The reserved VID:PID shares a synthesized-mapping name across the whole process (see
+    // kVirtualRCRadioName in MockJoystick.h)
+    const QString name = kVirtualRCRadioName;
+
+    const int instanceId =
+        SDLJoystick::createVirtualJoystick(name, 6, 8, 0, 0x0F0F, 0x0F0F, SDLJoystick::kSixAxisGamepadMask);
+    QVERIFY(instanceId >= 0);
+    QVERIFY(_waitForJoystickNames(manager, {name}));
+
+    auto* rawJoystick = qobject_cast<JoystickSDL*>(manager->joystickByName(name));
+    QVERIFY(rawJoystick != nullptr);
+    QVERIFY(rawJoystick->gamepadMappingAvailable());
+    QVERIFY(rawJoystick->rawJoystickMode());
+
+    rawJoystick->setRawJoystickMode(false);
+    QTRY_VERIFY_WITH_TIMEOUT(qobject_cast<JoystickSDL*>(manager->joystickByName(name)) != rawJoystick,
+                             TestTimeout::shortMs());
+
+    auto* gamepadJoystick = qobject_cast<JoystickSDL*>(manager->joystickByName(name));
+    QVERIFY(gamepadJoystick != nullptr);
+    QVERIFY(gamepadJoystick->isGamepad());
+    QVERIFY(!gamepadJoystick->rawJoystickMode());
+
+    SDLJoystick::destroyVirtualJoystick(instanceId);
+    _refreshJoysticks(manager);
+}
+
+// Toggling raw mode away and back within one event-loop turn must coalesce into a no-op: the
+// deferred handler re-checks the effective mode when it runs, so the joystick is neither
+// stopped nor recreated and its stored button assignments survive (#11017 review)
+void JoystickManagerTest::_rawJoystickModeFlapCoalescesTest()
+{
+    JoystickManager* manager = JoystickManager::instance();
+    const QString name = kVirtualRCRadioName;
+
+    const int instanceId =
+        SDLJoystick::createVirtualJoystick(name, 6, 8, 0, 0x0F0F, 0x0F0F, SDLJoystick::kSixAxisGamepadMask);
+    QVERIFY(instanceId >= 0);
+    QVERIFY(_waitForJoystickNames(manager, {name}));
+
+    auto* rawJoystick = qobject_cast<JoystickSDL*>(manager->joystickByName(name));
+    QVERIFY(rawJoystick != nullptr);
+    QVERIFY(rawJoystick->rawJoystickMode());
+    QPointer<QObject> flapGuard(rawJoystick);
+
+    {
+        QSettings settings;
+        settings.beginGroup(QStringLiteral("JoystickSettingsV2/%1/JoystickButtonActionSettingsArray/0").arg(name));
+        settings.setValue(QStringLiteral("actionName"), QStringLiteral("Arm"));
+    }
+
+    // Change and restore before the deferred handler can run
+    rawJoystick->setRawJoystickMode(false);
+    rawJoystick->setRawJoystickMode(true);
+    QCoreApplication::processEvents();
+    QCoreApplication::processEvents();
+
+    QVERIFY(!flapGuard.isNull());
+    QCOMPARE(manager->joystickByName(name), rawJoystick);
+    QVERIFY(rawJoystick->rawJoystickMode());
+
+    {
+        QSettings settings;
+        settings.beginGroup(QStringLiteral("JoystickSettingsV2/%1").arg(name));
+        QVERIFY(settings.childGroups().contains(QStringLiteral("JoystickButtonActionSettingsArray")));
+    }
+
+    SDLJoystick::destroyVirtualJoystick(instanceId);
+    _refreshJoysticks(manager);
 }
 
 //-----------------------------------------------------------------------------

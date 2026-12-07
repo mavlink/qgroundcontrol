@@ -44,18 +44,18 @@ MockJoystick* MockJoystick::create(const QString& name, int axisCount, int butto
 MockJoystick::MockJoystick(const QString& name, int axisCount, int buttonCount, int hatCount, int ballCount,
                            int touchpadCount, int virtualInstanceId, QObject* parent)
     : JoystickSDL(name,
-                  QList<int>(),             // No gamepad axes (virtual joystick isn't recognized as gamepad)
-                  makeAxisList(axisCount),  // All axes are non-gamepad axes
-                  buttonCount, hatCount, virtualInstanceId, parent),
-      _virtualInstanceId(virtualInstanceId),
-      _mockAxisCount(axisCount),
-      _mockButtonCount(buttonCount),
-      _mockHatCount(hatCount),
-      _mockBallCount(ballCount),
-      _mockTouchpadCount(touchpadCount),
-      _axisStates(axisCount, 0),
-      _buttonStates(buttonCount, false),
-      _hatStates(hatCount, HatCentered)
+                  QList<int>(),             // MockJoystick bypasses discover() and always models its axes as raw
+                  makeAxisList(axisCount),  // joystick axes, even though SDL may report the virtual device as a gamepad
+                  buttonCount, hatCount, virtualInstanceId, false /* rawJoystickMode */, parent)
+    , _virtualInstanceId(virtualInstanceId)
+    , _mockAxisCount(axisCount)
+    , _mockButtonCount(buttonCount)
+    , _mockHatCount(hatCount)
+    , _mockBallCount(ballCount)
+    , _mockTouchpadCount(touchpadCount)
+    , _axisStates(axisCount, 0)
+    , _buttonStates(buttonCount, false)
+    , _hatStates(hatCount, HatCentered)
 {
 }
 

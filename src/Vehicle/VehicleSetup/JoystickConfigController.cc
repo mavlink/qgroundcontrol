@@ -31,9 +31,16 @@ JoystickConfigController::JoystickConfigController(QObject *parent)
 
 JoystickConfigController::~JoystickConfigController()
 {
-    if (_joystick) {
+    // The manager may already have cleared configuration polling when the joystick was
+    // recreated for a raw-joystick mode change
+    if (_joystick && _joystick->_pollingFlags.testFlag(Joystick::PollingForConfiguration)) {
         _joystick->_stopPollingForConfiguration();
     }
+}
+
+Joystick* JoystickConfigController::joystick() const
+{
+    return _joystick;
 }
 
 void JoystickConfigController::start(void)
@@ -60,6 +67,11 @@ void JoystickConfigController::_setJoystick(Joystick* joystick)
     }
 
     _joystick = joystick;
+    // A gamepad's sticks self-center; RC transmitters and flight sticks typically have a throttle
+    // whose neutral position is at the bottom. Rovers always use a centered throttle (center is
+    // stop). The user can override this with the Centered Throttle checkbox.
+    setCenteredThrottle(_joystick->isGamepad() || (_vehicle && _vehicle->rover()));
+    _halfRangeCandidateChannels = _joystick->halfRangeTriggerChannels();
     _readStoredCalibrationValues();
     connect(_joystick, &Joystick::rawChannelValuesChanged, this, &JoystickConfigController::_rawChannelValuesChanged);
 
@@ -106,6 +118,17 @@ void JoystickConfigController::_saveStoredCalibrationValues()
     _joystick->settings()->calibrated()->setRawValue(true);
     _joystick->settings()->transmitterMode()->setRawValue(transmitterMode());
 
+    // Pin the mapping mode this calibration was made in: an explicit setting takes precedence over
+    // the built-in RC transmitter list, so later list changes can't silently invalidate the
+    // calibration. forceSetRawValue persists the value even when it matches the fact default.
+    if (_joystick->gamepadMappingAvailable()) {
+        _joystick->settings()->rawJoystick()->forceSetRawValue(_joystick->rawJoystickMode());
+    }
+
+    // Clear all function assignments first so functions that were mapped by a previous
+    // calibration but not by this one don't keep their stale axis
+    _joystick->_resetFunctionToAxisMap();
+
     for (int chan = 0; chan < _joystick->axisCount(); chan++) {
         ChannelInfo *const channelInfo = &_rgChannelInfo[chan];
         Joystick::AxisCalibration_t joystickAxisInfo;
@@ -119,14 +142,24 @@ void JoystickConfigController::_saveStoredCalibrationValues()
             << "reversed:" <<   channelInfo->channelReversed
             << "deadband:" <<   channelInfo->deadband;
 
-        joystickAxisInfo.center = channelInfo->channelTrim;
+        // A non-centering throttle rests at its minimum during the neutral step, but manual
+        // control conversion expects a -1..1 range around the center: a bottom-rest center
+        // would command 50% throttle at stick fully down. Use the travel midpoint instead.
+        if ((channelInfo->stickFunction == stickFunctionThrottle) && !centeredThrottle()) {
+            joystickAxisInfo.center =
+                channelInfo->channelMin + ((channelInfo->channelMax - channelInfo->channelMin) / 2);
+        } else {
+            joystickAxisInfo.center = channelInfo->channelTrim;
+        }
         joystickAxisInfo.min = channelInfo->channelMin;
         joystickAxisInfo.max = channelInfo->channelMax;
         joystickAxisInfo.reversed = channelInfo->channelReversed;
         joystickAxisInfo.deadband = channelInfo->deadband;
         _joystick->setAxisCalibration(chan, joystickAxisInfo);
 
-        _joystick->setFunctionForChannel(channelInfo->stickFunction, chan);
+        if (channelInfo->stickFunction != stickFunctionMax) {
+            _joystick->setFunctionForChannel(channelInfo->stickFunction, chan);
+        }
     }
 
     _joystick->_saveFromCalibrationDataIntoSettings();

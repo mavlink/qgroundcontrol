@@ -92,6 +92,9 @@ public:
     Q_PROPERTY(int                      batteryPercent          READ    batteryPercent                                      NOTIFY batteryStateChanged)
     Q_PROPERTY(QString                  powerState              READ    powerState                                          NOTIFY batteryStateChanged)
     Q_PROPERTY(bool                     isGamepad               READ    isGamepad                                           CONSTANT)
+    Q_PROPERTY(bool gamepadMappingAvailable READ gamepadMappingAvailable CONSTANT)
+    Q_PROPERTY(bool rawJoystickMode READ rawJoystickMode CONSTANT)
+    Q_PROPERTY(bool gamepadMappingSuspect READ gamepadMappingSuspect NOTIFY gamepadMappingSuspectChanged)
     Q_PROPERTY(QString                  gamepadType             READ    gamepadType                                         CONSTANT)
     Q_PROPERTY(QString                  path                    READ    path                                                CONSTANT)
     Q_PROPERTY(bool                     isVirtual               READ    isVirtual                                           CONSTANT)
@@ -220,6 +223,26 @@ public:
     virtual int batteryPercent() const { return -1; }
     virtual QString powerState() const { return QString(); }
     virtual bool isGamepad() const { return false; }
+
+    /// true: SDL can treat this device as a gamepad (a mapping exists or was synthesized)
+    virtual bool gamepadMappingAvailable() const { return false; }
+
+    /// true: the device is used through the raw joystick path even though a gamepad mapping is available
+    virtual bool rawJoystickMode() const { return false; }
+
+    /// Persists the raw-joystick mode setting explicitly, even when the value matches the fact
+    /// default. An explicit setting overrides the built-in RC transmitter list, which a plain
+    /// fact write can't express when the value equals the default (no change, nothing stored).
+    Q_INVOKABLE void setRawJoystickMode(bool rawJoystickMode);
+
+    /// true: a trigger-bound axis rested mid-range at open, which suggests the gamepad mapping is
+    /// wrong for this device (a real trigger rests at 0)
+    virtual bool gamepadMappingSuspect() const { return false; }
+
+    /// Channels bound to half-range gamepad trigger outputs (0..max instead of min..max). Only
+    /// these channels can exhibit the misdetected-gamepad clamp during calibration (#11017).
+    virtual QList<int> halfRangeTriggerChannels() const { return {}; }
+
     virtual QString gamepadType() const { return QString(); }
     virtual QString path() const { return QString(); }
     virtual bool isVirtual() const { return false; }
@@ -341,6 +364,7 @@ signals:
     void playerIndexChanged();
     void batteryStateChanged();
     void connectionStateChanged(const QString &newState);
+    void gamepadMappingSuspectChanged();
     void linkedGroupChanged();
     void axisValues(float roll, float pitch, float yaw, float throttle);
     void startContinuousZoom(int direction);
@@ -388,6 +412,11 @@ protected:
     int _axisCount = 0;
     int _buttonCount = 0;
     int _hatCount = 0;
+
+    /// Drops the stored calibration and button assignments. Both are tied to one raw-joystick mode:
+    /// the axis layout and the button numbering (standardized gamepad buttons vs raw indices)
+    /// differ between modes.
+    void _invalidateModeDependentSettings();
 
 private slots:
     void _flightModesChanged() { _buildAvailableButtonsActionList(_pollingVehicle); }

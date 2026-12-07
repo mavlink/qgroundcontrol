@@ -26,6 +26,10 @@ private slots:
     void _joystickAddedSignalTest();
     void _joystickRemovedSignalTest();
     void _instanceIdReuseNameMismatchManagerTest();
+    void _rawJoystickModeToggleRecreatesJoystickTest_data();
+    void _rawJoystickModeToggleRecreatesJoystickTest();
+    void _rawJoystickModeUncheckListedDeviceTest();
+    void _rawJoystickModeFlapCoalescesTest();
 
     // Active joystick selection
     void _setActiveJoystickTest();

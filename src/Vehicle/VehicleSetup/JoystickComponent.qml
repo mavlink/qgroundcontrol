@@ -131,6 +131,18 @@ SetupPage {
                                         Dialog.Yes | Dialog.No,
                                         function() { joystickManager.activeJoystickEnabledForActiveVehicle = true });
                         }
+
+                        function onHalfRangeStickSuspected(stickFunctionName, channel) {
+                            if (!_activeJoystick || !_activeJoystick.gamepadMappingAvailable || _activeJoystick.rawJoystickMode) {
+                                return;
+                            }
+                            QGroundControl.showMessageDialog(
+                                        root,
+                                        qsTr("Joystick Misdetected as Gamepad?"),
+                                        qsTr("The %1 input only moves through the top half of its range. This usually means an RC transmitter was misdetected as a gamepad.\n\nSwitch to raw joystick mode and calibrate again?").arg(stickFunctionName),
+                                        Dialog.Yes | Dialog.No,
+                                        function() { _activeJoystick.setRawJoystickMode(true) });
+                        }
                     }
 
                     Component {

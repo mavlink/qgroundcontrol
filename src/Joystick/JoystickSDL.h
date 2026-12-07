@@ -25,7 +25,9 @@ class JoystickSDL : public Joystick
     friend class MockJoystick;
 
 public:
-    explicit JoystickSDL(const QString &name, const QList<int> &gamepadAxes, const QList<int> &nonGamepadAxes, int buttonCount, int hatCount, int instanceId, QObject *parent = nullptr);
+    explicit JoystickSDL(const QString& name, const QList<int>& gamepadAxes, const QList<int>& nonGamepadAxes,
+                         int buttonCount, int hatCount, int instanceId, bool rawJoystickMode = false,
+                         QObject* parent = nullptr);
     ~JoystickSDL() override;
 
     // Instance management
@@ -64,6 +66,13 @@ public:
     // Gamepad type
     bool isGamepad() const override;
     QString gamepadType() const override;
+    bool gamepadMappingAvailable() const override;
+
+    bool rawJoystickMode() const override { return _rawJoystickMode; }
+
+    bool gamepadMappingSuspect() const override { return _gamepadMappingSuspect; }
+
+    QList<int> halfRangeTriggerChannels() const override;
 
     // Control labels
     QString axisLabel(int axis) const override;
@@ -156,9 +165,17 @@ private:
     bool _checkVirtualJoystick(const char *methodName) const;
     bool _hasGamepadCapability(const char *propertyName) const;
 
+    /// RC transmitters that enumerate as gamepads: SDL's synthesized mapping binds their
+    /// full-range sticks to half-range trigger outputs, so they need the raw joystick path
+    static bool _isKnownRCTransmitter(quint16 vendorId, quint16 productId);
+    /// Raw-joystick mode for the device: the per-device setting when explicitly stored,
+    /// otherwise the built-in RC transmitter list. false for non-gamepads.
+    static bool _effectiveRawJoystickMode(const QString& name, int instanceId);
+
     QList<int> _gamepadAxes;
     QList<int> _nonGamepadAxes;
     int _instanceId = -1;
+    bool _rawJoystickMode = false;
 
     SDL_Joystick *_sdlJoystick = nullptr;
     SDL_Gamepad *_sdlGamepad = nullptr;
@@ -178,6 +195,9 @@ private:
     // Axis drift detection
     QVector<int> _initialAxisValues;
     bool _driftWarningEmitted = false;
+
+    // Written on the polling thread in _open(), read from QML
+    std::atomic<bool> _gamepadMappingSuspect{false};
 
 public:
     // Called by JoystickManager when sensor events are received

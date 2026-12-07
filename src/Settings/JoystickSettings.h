@@ -21,7 +21,14 @@ class JoystickSettings : public SettingsGroup
 public:
     JoystickSettings(const QString &joystickName, int axisCount, int buttonCount, QObject* parent = nullptr);
 
+    /// QSettings group holding the settings for the named joystick
+    static QString settingsGroupName(const QString& joystickName);
+
+    /// QSettings child group under settingsGroupName() holding per-button action assignments
+    static constexpr const char* buttonActionArrayGroup = "JoystickButtonActionSettingsArray";
+
     DEFINE_SETTINGFACT(calibrated)
+    DEFINE_SETTINGFACT(rawJoystick)
     DEFINE_SETTINGFACT(circleCorrection)
     DEFINE_SETTINGFACT(useDeadband)
     DEFINE_SETTINGFACT(negativeThrust)

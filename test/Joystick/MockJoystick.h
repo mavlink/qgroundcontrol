@@ -4,6 +4,11 @@
 
 #include "JoystickSDL.h"
 
+/// Shared name for the reserved 0x0F0F:0x0F0F virtual RC radios: SDL registers the synthesized
+/// gamepad mapping under the CRC-masked GUID (bus + VID:PID) and reports the mapping's name for
+/// later devices with the same ids, so every suite in the process must use the same name.
+inline const QString kVirtualRCRadioName = QStringLiteral("Virtual RC Radio");
+
 /// MockJoystick - A JoystickSDL subclass backed by an SDL virtual joystick for testing
 ///
 /// This class creates an SDL virtual joystick and provides methods to simulate input.
@@ -36,6 +41,12 @@ public:
 
     /// @return true if the virtual joystick is valid and open
     [[nodiscard]] bool isValid() const;
+
+    QList<int> halfRangeTriggerChannels() const override { return _halfRangeTriggerChannels; }
+
+    /// Marks channels as half-range trigger outputs for misdetection-recovery tests. MockJoystick
+    /// models all axes as raw, so JoystickSDL's _gamepadAxes-based detection never applies.
+    void setHalfRangeTriggerChannels(const QList<int>& channels) { _halfRangeTriggerChannels = channels; }
 
     // =========================================================================
     // Axis Control
@@ -383,4 +394,6 @@ private:
     QVector<int> _axisStates;
     QVector<bool> _buttonStates;
     QVector<HatDirection> _hatStates;
+
+    QList<int> _halfRangeTriggerChannels;
 };
