@@ -71,6 +71,7 @@ Item {
 
             QGCCheckBox {
                 id:         advancedCheckBox
+                objectName: "setupPage_advancedCheckBox"
                 text:       qsTr("Advanced")
                 visible:    showAdvanced
             }

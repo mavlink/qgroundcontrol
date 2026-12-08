@@ -39,6 +39,8 @@ target_sources(
         ${CMAKE_CURRENT_SOURCE_DIR}/PX4FlightModesUITest.h
         ${CMAKE_CURRENT_SOURCE_DIR}/PX4SerialPortsUITest.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/PX4SerialPortsUITest.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/RebootToRomBootloaderUITest.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/RebootToRomBootloaderUITest.h
         ${CMAKE_CURRENT_SOURCE_DIR}/FailureInjectionUITest.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/FailureInjectionUITest.h
         ${CMAKE_CURRENT_SOURCE_DIR}/AppCloseWarningUITest.cc
@@ -110,6 +112,7 @@ add_qgc_test(PX4BatteryUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120
 add_qgc_test(PX4FailsafesUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120)
 add_qgc_test(PX4FlightModesUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120)
 add_qgc_test(PX4SerialPortsUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120)
+add_qgc_test(RebootToRomBootloaderUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120)
 add_qgc_test(FailureInjectionUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120)
 add_qgc_test(AppCloseWarningUITest LABELS Integration NoSanitizer TIMEOUT 120 SHARDS 5)
 add_qgc_test(FlyViewCameraCaptureUITest LABELS Integration NoSanitizer TIMEOUT 120)

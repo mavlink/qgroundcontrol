@@ -2367,12 +2367,28 @@ void MockLink::_handleCommandLong(const mavlink_message_t &msg)
         }
         commandResult = MAV_RESULT_ACCEPTED;
         break;
-    case MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN:
+    case MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN: {
+        emit rebootShutdownCommandReceived(request.param1, request.param2, request.param3, request.param4);
+        const bool romBootloader = static_cast<int>(request.param1) == REBOOT_SHUTDOWN_ACTION_REBOOT_TO_ROM_BOOTLOADER;
+        const bool romBootloaderLegacy = (request.param1 == VehicleTypes::kApmLegacyRomBootloaderParam1) &&
+                                         (request.param2 == VehicleTypes::kApmLegacyRomBootloaderParam2) &&
+                                         (request.param3 == VehicleTypes::kApmLegacyRomBootloaderParam3) &&
+                                         (request.param4 == VehicleTypes::kApmLegacyRomBootloaderParam4);
+        if (romBootloader || romBootloaderLegacy) {
+            const std::optional<MAV_RESULT> result =
+                romBootloader ? _rebootToRomBootloaderResult : _rebootToRomBootloaderLegacyResult;
+            if (!result) {
+                return;
+            }
+            commandResult = *result;
+            break;
+        }
         // Unit test support: accept the reboot command so tests can exercise
         // flows which restart the vehicle (e.g. airframe Apply and Restart).
         // The actual reboot is not simulated.
         commandResult = MAV_RESULT_ACCEPTED;
         break;
+    }
     case MAV_CMD_REQUEST_AUTOPILOT_CAPABILITIES:
         commandResult = MAV_RESULT_ACCEPTED;
         _respondWithAutopilotVersion();

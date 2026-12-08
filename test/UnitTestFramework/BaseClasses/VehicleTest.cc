@@ -171,6 +171,12 @@ void VehicleTest::_connectMockLink(MAV_AUTOPILOT autopilot, MockConfiguration::F
              "Timeout waiting for vehicle connection");
     _vehicle = MultiVehicleManager::instance()->activeVehicle();
     QVERIFY2(_vehicle != nullptr, "Vehicle should not be null after connection");
+    // A test can close the vehicle itself (e.g. an accepted reboot), which destroys it without _disconnectMockLink
+    (void) connect(_vehicle, &QObject::destroyed, this, [this, vehicle = _vehicle]() {
+        if (_vehicle == vehicle) {
+            _vehicle = nullptr;
+        }
+    });
 
     if (autopilot != MAV_AUTOPILOT_INVALID) {
         QVERIFY2(waitForInitialConnect(), "Timeout waiting for initial connect");
