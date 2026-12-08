@@ -151,7 +151,6 @@ qt_add_qml_module(
         QGCColumnButton.qml
         QGCComboBox.qml
         QGCDelayButton.qml
-        QGCDynamicObjectManager.qml
         QGCFileDialog.qml
         QGCFlickable.qml
         QGCFlickableScrollIndicator.qml

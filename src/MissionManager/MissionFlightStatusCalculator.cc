@@ -150,8 +150,7 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems,
                 _addTimeDistance(controllerVehicle, _status.vtolMode == QGCMAVLink::VehicleClassMultiRotor, 0, 0, item->additionalTimeDelay(), 0, -1);
 
             if (item->specifiesCoordinate()) {
-
-                // Keep track of the min/max AMSL altitude for entire mission so we can calculate altitude percentages in terrain status display
+                // Keep track of the min/max AMSL altitude for the entire mission
                 if (simpleItem) {
                     double amslAltitude = item->amslEntryAlt();
                     _minAMSLAltitude = std::fmin(_minAMSLAltitude, amslAltitude);
@@ -323,28 +322,13 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems,
         _maxAMSLAltitude = std::fmax(_maxAMSLAltitude, settingsItem->plannedHomePositionAltitude()->rawValue().toDouble());
     }
 
-    // Walk the list calculating altitude percentages
-    double altRange = _maxAMSLAltitude - _minAMSLAltitude;
+    // Walk the list flagging the items that are below the terrain
     for (int i=0; i<visualItems->count(); i++) {
         VisualMissionItem* item = qobject_cast<VisualMissionItem*>(visualItems->get(i));
 
         if (item->specifiesCoordinate()) {
-            double amslAlt = item->amslEntryAlt();
-            if (altRange == 0.0) {
-                item->setAltPercent(0.0);
-                item->setTerrainPercent(qQNaN());
-                item->setTerrainCollision(false);
-            } else {
-                item->setAltPercent((amslAlt - _minAMSLAltitude) / altRange);
-                double terrainAltitude = item->terrainAltitude();
-                if (qIsNaN(terrainAltitude)) {
-                    item->setTerrainPercent(qQNaN());
-                    item->setTerrainCollision(false);
-                } else {
-                    item->setTerrainPercent((terrainAltitude - _minAMSLAltitude) / altRange);
-                    item->setTerrainCollision(amslAlt < terrainAltitude);
-                }
-            }
+            const double terrainAltitude = item->terrainAltitude();
+            item->setTerrainCollision(!qIsNaN(terrainAltitude) && item->amslEntryAlt() < terrainAltitude);
         }
     }
 }

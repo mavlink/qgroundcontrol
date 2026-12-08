@@ -50,8 +50,6 @@ const VisualMissionItem& VisualMissionItem::operator=(const VisualMissionItem& o
     _homePositionSpecialCase = other._homePositionSpecialCase;
     _terrainAltitude = other._terrainAltitude;
     setAltDifference(other._altDifference);
-    setAltPercent(other._altPercent);
-    setTerrainPercent(other._terrainPercent);
     setAzimuth(other._azimuth);
     setDistance(other._distance);
     setDistanceFromStart(other._distance);
@@ -100,22 +98,6 @@ void VisualMissionItem::setAltDifference(double altDifference)
     if (!QGC::fuzzyCompare(_altDifference, altDifference)) {
         _altDifference = altDifference;
         emit altDifferenceChanged(_altDifference);
-    }
-}
-
-void VisualMissionItem::setAltPercent(double altPercent)
-{
-    if (!QGC::fuzzyCompare(_altPercent, altPercent)) {
-        _altPercent = altPercent;
-        emit altPercentChanged(_altPercent);
-    }
-}
-
-void VisualMissionItem::setTerrainPercent(double terrainPercent)
-{
-    if (!QGC::fuzzyCompare(_terrainPercent, terrainPercent)) {
-        _terrainPercent = terrainPercent;
-        emit terrainPercentChanged(terrainPercent);
     }
 }
 

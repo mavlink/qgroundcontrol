@@ -92,7 +92,6 @@ public:
     void setCommand(int command);
 
     void setAltDifference   (double altDifference);
-    void setAltPercent      (double altPercent);
     void setAzimuth         (double azimuth);
     void setDistance        (double distance);
     void setRadius          (double loiterRadius);
@@ -124,7 +123,6 @@ public:
     double          specifiedGimbalYaw          (void) override;
     double          specifiedGimbalPitch        (void) override;
     double          specifiedVehicleYaw         (void) override;
-    QString         mapVisualQML                (void) const override { return QStringLiteral("SimpleItemMapVisual.qml"); }
     QString         geoMapVisualQML             (void) const override { return QStringLiteral("GeoMapWaypointItem.qml"); }
     bool            terrainAltitudeRequiredInFlyView(void) const final { return _altitudeFrame == QGroundControlQmlGlobal::AltitudeFrameTerrain; }
     void            appendMissionItems          (QList<MissionItem*>& items, QObject* missionItemParent) final;

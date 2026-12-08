@@ -70,7 +70,6 @@ public:
 
     // Overrides from ComplexMissionItem
     int     lastSequenceNumber  (void) const final;
-    QString mapVisualQML        (void) const override = 0;
     bool    load                (const QJsonObject& complexObject, int sequenceNumber, QString& errorString) override = 0;
     void    addKMLVisuals       (KMLPlanDomDocument& domDocument) final;
     double  complexDistance     (void) const final { return _complexDistance; }

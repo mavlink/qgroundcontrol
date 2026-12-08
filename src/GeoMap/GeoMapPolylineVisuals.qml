@@ -8,7 +8,7 @@ import QGroundControl.Controls
 import QGroundControl.FlightMap
 import QGroundControl.GeoMap
 
-/// GeoMap counterpart of QGCMapPolylineVisuals: a QGCMapPolyline drawn on the
+/// Map visuals of a QGCMapPolyline: the line drawn on the
 /// terrain and, while interactive, vertex drag handles and a split handle on
 /// each segment to insert a vertex. Clicking a vertex opens its menu; segment
 /// lengths show while a vertex is dragged. With a mapView, an interactive
@@ -169,6 +169,15 @@ Item {
                 root.mapPolyline.appendVertex(coordinate)
             }
         }
+    }
+
+    Binding {
+        target: root.mapView
+        property: "tracing"
+        value: true
+        when: !!root.mapView && root.interactive && root._traceMode
+        // Back to false when the trace ends
+        restoreMode: Binding.RestoreBindingOrValue
     }
 
     GeoMapEditToolbar {

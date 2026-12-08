@@ -43,7 +43,6 @@ public:
 
     // Overrides from ComplexMissionItem
     bool    load                (const QJsonObject& complexObject, int sequenceNumber, QString& errorString) final;
-    QString mapVisualQML        (void) const final { return QStringLiteral("CorridorScanMapVisual.qml"); }
 
     QString geoMapVisualQML(void) const final { return QStringLiteral("GeoMapCorridorScanVisual.qml"); }
 

@@ -42,6 +42,8 @@ private slots:
     void _testSplineSampleAltitudeUnknownWithUnknownEndpoint_data();
     void _testSplineSampleAltitudeUnknownWithUnknownEndpoint();
     void _testTerrainSplineBelowTerrainCollides();
+    void _itemBelowTerrainIsFlaggedAsCollision_data();
+    void _itemBelowTerrainIsFlaggedAsCollision();
     void _testSegmentMidpointIsHalfwayAlongTheLeg_data();
     void _testSegmentMidpointIsHalfwayAlongTheLeg();
     void _testSplineExitIgnoresNextRun();

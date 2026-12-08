@@ -68,14 +68,6 @@ void FlightPathSegment::setCoord2AMSLAlt(double alt)
     }
 }
 
-void FlightPathSegment::setSpecialVisual(bool specialVisual)
-{
-    if (_specialVisual != specialVisual) {
-        _specialVisual = specialVisual;
-        emit specialVisualChanged(specialVisual);
-    }
-}
-
 bool FlightPathSegment::setSplinePath(const QVariantList& splinePath)
 {
     if (_splinePath == splinePath) {

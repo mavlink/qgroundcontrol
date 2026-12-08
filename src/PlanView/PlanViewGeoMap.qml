@@ -6,8 +6,8 @@ import QGroundControl.Controls
 import QGroundControl.FlightMap
 import QGroundControl.GeoMap
 
-/// GeoMap-engine drop-in for the QtLocation FlightMap of Plan View. GeoMapView provides the editorMap contract Plan
-/// View and its panels consume (center, zoomLevel, toCoordinate/fromCoordinate, setVisibleRegion, mapClicked, ...).
+/// The Plan View map. GeoMapView provides the editorMap contract Plan View and its panels consume (center, zoomLevel,
+/// toCoordinate/fromCoordinate, setVisibleRegion, mapClicked, ...).
 /// The plan is displayed; the current simple mission item and its loiter radius, the points and loiter radius of the
 /// current landing pattern, the home position (while it is selected, being placed, or the launch position of the
 /// current takeoff) and the current rally point can be dragged, the current leg can be split, a fence is selected by
@@ -28,18 +28,13 @@ GeoMapView {
     property bool rallyInteractive: false                      ///< Rally points can be selected and the current one dragged
     property real fenceOpacity: 1                              ///< Dims the fence while another layer is edited
     property bool fenceInteractive: false                      ///< The selected fence can be edited on the map
-    property real _nonInteractiveOpacity: 0.5                  ///< Consumed by the Plan View panels
 
     /// How long the camera mode and tilt must be unchanged before they are saved. They change every frame of a gesture
     /// or animation; the delay matches the one for the shared map position, zoom and heading.
     readonly property int cameraViewSaveDelayMs: 1000
 
-    /// The area, centerline or structure polygon of the current mission item is being traced: map clicks add its
-    /// vertices and nothing else
-    readonly property bool tracingMissionItemArea: missionInteractive && !!_currentItem
-                                                   && ((!!_currentItem.surveyAreaPolygon && _currentItem.surveyAreaPolygon.traceMode)
-                                                       || (!!_currentItem.corridorPolyline && _currentItem.corridorPolyline.traceMode)
-                                                       || (!!_currentItem.structurePolygon && _currentItem.structurePolygon.traceMode))
+    /// A polygon or polyline of the current mission item is being traced: map clicks add its vertices and nothing else
+    readonly property bool tracingMissionItemArea: missionInteractive && tracing
 
     // The clicks of a trace are the map's, also over a marker
     readonly property bool _missionPickable: missionInteractive && !tracingMissionItemArea

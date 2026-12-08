@@ -32,12 +32,6 @@ public:
     QGCMapPolygon *perimeterPolygon() { return &_perimeterPolygon; }
     Fact          *altitude()         { return &_altitudeFact; }
 
-    // These are called by the editor QML's polygon-capture callbacks.
-    Q_INVOKABLE void clearPolygon()                                              { _perimeterPolygon.clear(); }
-    Q_INVOKABLE void addPolygonCoordinate(const QGeoCoordinate &coordinate)     { _perimeterPolygon.appendVertex(coordinate); }
-    Q_INVOKABLE void adjustPolygonCoordinate(int vertexIndex,
-                                             const QGeoCoordinate &coordinate)  { _perimeterPolygon.adjustVertex(vertexIndex, coordinate); }
-
     static constexpr const char *canonicalName           = "Perimeter Scan";
     static constexpr const char *jsonComplexItemTypeValue = "perimeterScan";
     static constexpr const char *settingsGroup            = "PerimeterScan";
@@ -50,7 +44,11 @@ public:
     int                 lastSequenceNumber  () const final;
     bool                load                (const QJsonObject &complexObject, int sequenceNumber, QString &errorString) final;
     double              greatestDistanceTo  (const QGeoCoordinate &other) const final;
-    QString             mapVisualQML        () const final { return QStringLiteral("qrc:/qml/Custom/Plan/PerimeterScanMapVisual.qml"); }
+
+    QString geoMapVisualQML() const final
+    {
+        return QStringLiteral("qrc:/qml/Custom/Plan/PerimeterScanGeoMapVisual.qml");
+    }
 
     // VisualMissionItem overrides
     bool                dirty                     () const final { return _dirty; }

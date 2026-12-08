@@ -28,6 +28,7 @@
 
 #include "AppSettings.h"
 #include "CameraCalc.h"
+#include "CameraSection.h"
 #include "CorridorScanComplexItem.h"
 #include "DrapedPolygonGeometry.h"
 #include "Fact.h"
@@ -86,7 +87,6 @@ const char* kInspectorTitle = "planPanel_inspectorTitle";
 const char* kTemplatesColumn = "planPanel_templatesColumn";
 const char* kHomeStatus = "planPanel_homeStatus";
 const char* kGeoFenceVisuals = "planView_geoFenceMapVisuals";
-const char* kRallyVisuals = "planView_rallyPointMapVisuals";
 const char* kStatusHint = "planToolbar_statusHint";
 const char* kTakeoffButton = "planToolStrip_takeoffButton";
 const char* kWaypointButton = "planToolStrip_waypointButton";
@@ -125,17 +125,6 @@ QList<QQuickItem*> findGeoMapItems(QQuickItem* parent, const QString& objectName
 QList<QQuickItem*> findGeoMapWaypointMarkers(QQuickItem* parent)
 {
     return findGeoMapItems(parent, QStringLiteral("geoMapWaypointMarker"));
-}
-
-/// Position in \a map of \a coordinate
-/// Screen point of \a coordinate on the QtLocation \a map, whose function takes and returns typed values where the
-/// GeoMap's JavaScript one has variants
-QPointF qtLocationMapScreenPoint(QQuickItem* map, const QGeoCoordinate& coordinate)
-{
-    QPointF screenPoint(-1, -1);
-    QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QPointF, screenPoint),
-                              Q_ARG(QGeoCoordinate, coordinate), Q_ARG(bool, false));
-    return screenPoint;
 }
 
 QPointF mapScreenPoint(QQuickItem* map, const QGeoCoordinate& coordinate)
@@ -281,10 +270,8 @@ bool restoreValidValue(QObject* textField, const QVariant& validText)
 }
 }  // namespace
 
-void PlanPanelUITest::_startPlanPanel(bool geoMapEngine)
+void PlanPanelUITest::_startPlanPanel()
 {
-    setUseGeoMapPlanEngine(geoMapEngine);
-
     startUI();
     if (QTest::currentTestFailed())
         return;
@@ -411,11 +398,6 @@ void PlanPanelUITest::_buildMission(int waypointCount)
                  },
                  3000, QStringLiteral("mission built")),
              "Mission items were not inserted");
-}
-
-void PlanPanelUITest::_testFlagDefaults()
-{
-    QVERIFY2(!planViewSettings()->useGeoMapEngine()->rawDefaultValue().toBool(), "The GeoMap Plan map must be opt-in");
 }
 
 void PlanPanelUITest::_testEmptyPlanStartsOnPlanTab()
@@ -563,8 +545,8 @@ void PlanPanelUITest::_testTabSelectionDrivesEditingLayer()
         verifyProperty(tabObjectName(tab), "current", true, tab);
         verifyVisibility(pageObjectName(tab), true, tab);
         verifyVisibility(QString::fromLatin1(kTakeoffButton), state.toolStripVisible, tab);
-        verifyProperty(QLatin1String(kGeoFenceVisuals), "interactive", state.fenceInteractive, tab);
-        verifyProperty(QLatin1String(kRallyVisuals), "interactive", state.rallyInteractive, tab);
+        verifyProperty(QStringLiteral("planView_map"), "fenceInteractive", state.fenceInteractive, tab);
+        verifyProperty(QStringLiteral("planView_map"), "rallyInteractive", state.rallyInteractive, tab);
         const QString statusHint = QLatin1String(state.statusHint);
         verifyVisibility(QLatin1String(kStatusHint), !statusHint.isEmpty(), tab);
         if (!statusHint.isEmpty()) {
@@ -583,19 +565,9 @@ void PlanPanelUITest::_testTabSelectionDrivesEditingLayer()
     }
 }
 
-void PlanPanelUITest::_testDisabledTabsDoNotPassClicksToTheMap_data()
-{
-    QTest::addColumn<bool>("geoMapEngine");
-
-    QTest::newRow("QtLocation map") << false;
-    QTest::newRow("GeoMap") << true;
-}
-
 void PlanPanelUITest::_testDisabledTabsDoNotPassClicksToTheMap()
 {
-    QFETCH(bool, geoMapEngine);
-
-    _startPlanPanel(geoMapEngine);
+    _startPlanPanel();
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -626,25 +598,22 @@ void PlanPanelUITest::_testDisabledTabsDoNotPassClicksToTheMap()
     QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, gap.toPoint());
     QVERIFY2(!controller->homePositionSet(), "Clicking between two tabs set home");
 
-    // The other buttons stay on the tab bar too: on the GeoMap a right drag would orbit the camera
-    if (geoMapEngine) {
-        QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
-        QVERIFY(map);
-        auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-        QVERIFY2(camera, "GeoMapCamera not found");
-        const double headingBefore = camera->heading();
-        const QPoint start = fenceTab->mapToScene(QPointF(fenceTab->width() / 2, fenceTab->height() / 2)).toPoint();
-        QTest::mousePress(_window, Qt::RightButton, Qt::NoModifier, start);
-        constexpr int steps = 10;
-        for (int i = 1; i <= steps; i++) {
-            QTest::mouseMove(_window, start + (QPoint(-80, 0) * i / steps));
-        }
-        QTest::mouseRelease(_window, Qt::RightButton, Qt::NoModifier, start + QPoint(-80, 0));
-        QVERIFY2(
-            qFuzzyCompare(camera->heading() + 1, headingBefore + 1),
-            qPrintable(
-                QStringLiteral("A right drag on the tab bar turned the map to heading %1").arg(camera->heading())));
+    // The other buttons stay on the tab bar too: a right drag on the map would orbit the camera
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
+    QVERIFY2(camera, "GeoMapCamera not found");
+    const double headingBefore = camera->heading();
+    const QPoint start = fenceTab->mapToScene(QPointF(fenceTab->width() / 2, fenceTab->height() / 2)).toPoint();
+    QTest::mousePress(_window, Qt::RightButton, Qt::NoModifier, start);
+    constexpr int steps = 10;
+    for (int i = 1; i <= steps; i++) {
+        QTest::mouseMove(_window, start + (QPoint(-80, 0) * i / steps));
     }
+    QTest::mouseRelease(_window, Qt::RightButton, Qt::NoModifier, start + QPoint(-80, 0));
+    QVERIFY2(
+        qFuzzyCompare(camera->heading() + 1, headingBefore + 1),
+        qPrintable(QStringLiteral("A right drag on the tab bar turned the map to heading %1").arg(camera->heading())));
 }
 
 void PlanPanelUITest::_testDefaultAltitudeChipOpensPlanTab()
@@ -736,9 +705,9 @@ void PlanPanelUITest::_testMissionListFollowsItemsAndSelection()
     QVERIFY2(enterInvalidValue(editorField), "Non-numeric value was accepted");
     QVERIFY2(clickButton(QLatin1String(kInspectorDelete)), "Failed to click the inspector delete button");
     QCOMPARE(controller->visualItems()->count(), 4);
-    QObject* const mapIndicators = findItem(_rootItem, QStringLiteral("planView_missionItemIndicators"));
-    QVERIFY(mapIndicators);
-    QVERIFY(QMetaObject::invokeMethod(mapIndicators, "itemSelected", Q_ARG(int, 1)));
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    QVERIFY(QMetaObject::invokeMethod(map, "itemSelected", Q_ARG(int, 1)));
     QCOMPARE(controller->currentPlanViewSeqNum(), 3);
     QVERIFY(restoreValidValue(editorField, validValue));
 
@@ -921,9 +890,9 @@ void PlanPanelUITest::_testMapItemSelectionOpensClosedPanel()
     QVERIFY2(waitForCondition([&] { return !panelOnScreen(); }, 2000, QStringLiteral("panel closed")),
              "The toggle did not close the panel");
 
-    QObject* const mapIndicators = findItem(_rootItem, QStringLiteral("planView_missionItemIndicators"));
-    QVERIFY(mapIndicators);
-    QVERIFY(QMetaObject::invokeMethod(mapIndicators, "itemSelected", Q_ARG(int, 2)));
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    QVERIFY(QMetaObject::invokeMethod(map, "itemSelected", Q_ARG(int, 2)));
     QCOMPARE(controller->currentPlanViewSeqNum(), 2);
     QVERIFY2(waitForCondition(panelOnScreen, 2000, QStringLiteral("panel reopened")),
              "Selecting a mission item on the map did not reopen the closed panel");
@@ -1098,7 +1067,7 @@ void PlanPanelUITest::_testGeoMapMarkerClickSelectsItem()
         vehicleScope.emplace(QGCMAVLink::FirmwareClassPX4, QGCMAVLink::VehicleClassFixedWing);
     }
 
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed())
         return;
 
@@ -1153,6 +1122,67 @@ void PlanPanelUITest::_testGeoMapMarkerClickSelectsItem()
              "Clicking the item marker did not select the item");
     QCOMPARE(controller->visualItems()->count(), itemCount);
     verifyText(QString::fromLatin1(kInspectorTitle), target->commandName(), QStringLiteral("inspector title"));
+}
+
+// The marker of a waypoint the mission has a gimbal yaw at shows which way the gimbal points there
+void PlanPanelUITest::_testGeoMapWaypointMarkerShowsMissionGimbalYaw()
+{
+    _startPlanPanel();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    _buildMission(2);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    MissionController* const controller = _missionController();
+    QVERIFY(controller);
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
+    QVERIFY2(camera, "GeoMapCamera not found");
+    auto* const waypoint = controller->visualItems()->value<SimpleMissionItem*>(controller->visualItems()->count() - 1);
+    QVERIFY(waypoint);
+
+    const auto gimbalYawIndicator = [&]() -> QQuickItem* {
+        for (QQuickItem* const marker : findGeoMapWaypointMarkers(map)) {
+            if (marker->property("item").value<QObject*>() == waypoint) {
+                return marker->findChild<QQuickItem*>(QStringLiteral("geoMapWaypointGimbalYaw"));
+            }
+        }
+        return nullptr;
+    };
+    QVERIFY2(waitForCondition([&] { return gimbalYawIndicator() != nullptr; }, 3000, QStringLiteral("marker loaded")),
+             "The waypoint marker has no gimbal yaw indicator");
+    QVERIFY(qIsNaN(waypoint->missionGimbalYaw()));
+    QVERIFY2(!gimbalYawIndicator()->isVisible(), "A waypoint without a gimbal yaw shows one");
+
+    constexpr double gimbalYaw = 90.0;
+    waypoint->cameraSection()->setSpecifyGimbal(true);
+    waypoint->cameraSection()->gimbalYaw()->setRawValue(gimbalYaw);
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(waypoint->missionGimbalYaw(), gimbalYaw); }, 3000,
+                              QStringLiteral("mission gimbal yaw")),
+             "The mission has no gimbal yaw at the waypoint");
+    QVERIFY2(
+        waitForCondition([&] { return gimbalYawIndicator()->isVisible(); }, 2000, QStringLiteral("gimbal yaw shown")),
+        "The waypoint marker does not show the gimbal yaw");
+
+    // Relative to the vehicle's yaw there, and turned with the map
+    const auto turnedTo = [&](double degrees) {
+        return qAbs(std::remainder(gimbalYawIndicator()->rotation() - degrees, 360.0)) < 0.01;
+    };
+    const double bearing = waypoint->missionVehicleYaw() + gimbalYaw;
+    QVERIFY2(turnedTo(bearing + camera->heading()),
+             qPrintable(QStringLiteral("The gimbal yaw is drawn at %1 for a bearing of %2")
+                            .arg(gimbalYawIndicator()->rotation())
+                            .arg(bearing)));
+    const double headingBefore = camera->heading();
+    camera->setHeading(headingBefore + 30.0);
+    QVERIFY2(waitForCondition([&] { return turnedTo(bearing + camera->heading()); }, 2000,
+                              QStringLiteral("turned with the map")),
+             "The gimbal yaw did not turn with the map");
+    QVERIFY(!qFuzzyCompare(camera->heading() + 1, headingBefore + 1));
 }
 
 void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem_data()
@@ -1217,7 +1247,7 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
         vehicleScope.emplace(QGCMAVLink::FirmwareClassPX4, QGCMAVLink::VehicleClassFixedWing);
     }
 
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed())
         return;
 
@@ -1360,7 +1390,7 @@ void PlanPanelUITest::_testGeoMapLandingPatternDragMovesLandingAndTurnsApproach(
     QFETCH(bool, dragLandingPoint);
     QFETCH(bool, selected);
 
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -1463,7 +1493,7 @@ void PlanPanelUITest::_testGeoMapLoiterCircleEditsTheSelectedItem()
     // Only a vehicle that flies forward circles a loiter point
     const OfflineVehicleScope fixedWing(QGCMAVLink::FirmwareClassPX4, QGCMAVLink::VehicleClassFixedWing);
 
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -1569,7 +1599,7 @@ void PlanPanelUITest::_testGeoMapLoiterCircleEditsTheSelectedItem()
 
 void PlanPanelUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
 {
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -1678,7 +1708,7 @@ void PlanPanelUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
 void PlanPanelUITest::_addGeoMapComplexItem(const QString& itemName, VisualMissionItem*& item,
                                             const QString& visualsObjectName)
 {
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -2808,26 +2838,22 @@ void PlanPanelUITest::_testGeoMapMissionPathMeetsTheStructureScanMarker()
 
 void PlanPanelUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg_data()
 {
-    QTest::addColumn<bool>("geoMapEngine");
     QTest::addColumn<bool>("invalidEditorValue");
     QTest::addColumn<bool>("steepLegIn3D");
 
-    QTest::newRow("QtLocation") << false << false << false;
-    QTest::newRow("GeoMap") << true << false << false;
+    QTest::newRow("level leg") << false << false;
     // Inserting switches the item being edited, which an invalid value in its editor blocks
-    QTest::newRow("QtLocation, invalid value in the editor") << false << true << false;
-    QTest::newRow("GeoMap, invalid value in the editor") << true << true << false;
+    QTest::newRow("invalid value in the editor") << true << false;
     // A climb has no length on the ground, but is long on screen in a tilted view
-    QTest::newRow("GeoMap, steep leg in 3D") << true << false << true;
+    QTest::newRow("steep leg in 3D") << false << true;
 }
 
 void PlanPanelUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg()
 {
-    QFETCH(bool, geoMapEngine);
     QFETCH(bool, invalidEditorValue);
     QFETCH(bool, steepLegIn3D);
 
-    _startPlanPanel(geoMapEngine);
+    _startPlanPanel();
     if (QTest::currentTestFailed())
         return;
 
@@ -2849,8 +2875,7 @@ void PlanPanelUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg()
 
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
-    const QString indicatorName =
-        geoMapEngine ? QStringLiteral("geoMapMissionSplitIndicator") : QStringLiteral("planView_splitIndicator");
+    const QString indicatorName = QStringLiteral("geoMapMissionSplitIndicator");
     QVERIFY2(waitForCondition(
                  [&] {
                      const auto indicators = findGeoMapItems(map, indicatorName);
@@ -2859,11 +2884,9 @@ void PlanPanelUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg()
                  3000, QStringLiteral("split indicator shown")),
              "The split indicator is not shown on the current leg");
 
-    if (geoMapEngine) {
-        QQuickItem* const indicator = findGeoMapItems(map, indicatorName).first();
-        const QGeoCoordinate shownAt = indicator->property("coordinate").value<QGeoCoordinate>();
-        QVERIFY2(shownAt.distanceTo(midpoint) < 1.0, "The split indicator is not in the middle of the leg");
-    }
+    QQuickItem* const indicator = findGeoMapItems(map, indicatorName).first();
+    const QGeoCoordinate shownAt = indicator->property("coordinate").value<QGeoCoordinate>();
+    QVERIFY2(shownAt.distanceTo(midpoint) < 1.0, "The split indicator is not in the middle of the leg");
     if (steepLegIn3D) {
         const auto indicatorVisible = [&] { return findGeoMapItems(map, indicatorName).first()->isVisible(); };
         // The current item climbs 400 m straight up from the previous one: the leg is a point on a top-down map
@@ -2932,7 +2955,7 @@ void PlanPanelUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg()
 
 void PlanPanelUITest::_testGeoMapRallyMarkerClickSelectsPoint()
 {
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed())
         return;
     _setHome();
@@ -2978,7 +3001,7 @@ void PlanPanelUITest::_testGeoMapRallyMarkerDragMovesOnlyTheCurrentPoint()
     QFETCH(QString, tab);
     const bool expectMove = dragCurrentPoint && (tab == QStringLiteral("rally"));
 
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed())
         return;
     _setHome();
@@ -3042,7 +3065,7 @@ void PlanPanelUITest::_testGeoMapRallyMarkerDragMovesOnlyTheCurrentPoint()
 void PlanPanelUITest::_addGeoMapRallyPoint(QQuickItem*& marker)
 {
     marker = nullptr;
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed())
         return;
 
@@ -3273,7 +3296,7 @@ void PlanPanelUITest::_testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCursor
         targetCoordinate = [point] { return point->coordinate(); };
         findMarker = [rallyMarker] { return rallyMarker; };
     } else {
-        _startPlanPanel(true /* geoMapEngine */);
+        _startPlanPanel();
         if (QTest::currentTestFailed())
             return;
         MissionController* const controller = _missionController();
@@ -3367,7 +3390,7 @@ void PlanPanelUITest::_testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCursor
 
 void PlanPanelUITest::_testGeoMapMarkerShowsWhileTerrainAltitudePending()
 {
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed())
         return;
 
@@ -3477,7 +3500,7 @@ void PlanPanelUITest::_testGeoMapMarkerShowsWhileTerrainAltitudePending()
 
 void PlanPanelUITest::_testGeoMapMissionPathReturnsToPlannedHome()
 {
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed())
         return;
 
@@ -3528,7 +3551,7 @@ void PlanPanelUITest::_testGeoMapMissionPathClimbsOverHome()
     const auto restoreGuard = qScopeGuard([=] { firmwareFact->setRawValue(savedFirmwareClass); });
     firmwareFact->setRawValue(QGCMAVLink::FirmwareClassArduPilot);
 
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed())
         return;
 
@@ -3572,7 +3595,7 @@ void PlanPanelUITest::_testGeoMapMissionPathDropsTheCurveOfADeletedSpline()
     const auto restoreGuard = qScopeGuard([=] { firmwareFact->setRawValue(savedFirmwareClass); });
     firmwareFact->setRawValue(QGCMAVLink::FirmwareClassArduPilot);
 
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed())
         return;
 
@@ -3651,7 +3674,7 @@ void PlanPanelUITest::_testFenceTabAddsFenceInsideTheGeoMapViewport()
     QFETCH(bool, steepTilt);
     QFETCH(double, heading);
 
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed())
         return;
     _setHome();
@@ -3724,12 +3747,9 @@ void PlanPanelUITest::_testFenceTabAddsFenceInsideTheViewportOverTheDateline_dat
     QTest::addColumn<double>("latitude");
     QTest::addColumn<double>("longitude");
     QTest::addColumn<bool>("wide");
-    QTest::addColumn<bool>("geoMapEngine");
 
-    QTest::newRow("over the dateline") << 3.0 << 20.0 << 180.0 << false << false;
-    QTest::newRow("wider than a half turn") << 0.0 << 0.0 << 0.0 << true << false;
-    QTest::newRow("GeoMap, over the dateline") << 3.0 << 20.0 << 180.0 << false << true;
-    QTest::newRow("GeoMap, wider than a half turn") << 0.0 << 0.0 << 0.0 << true << true;
+    QTest::newRow("over the dateline") << 3.0 << 20.0 << 180.0 << false;
+    QTest::newRow("wider than a half turn") << 0.0 << 0.0 << 0.0 << true;
 }
 
 void PlanPanelUITest::_testFenceTabAddsFenceInsideTheViewportOverTheDateline()
@@ -3738,9 +3758,8 @@ void PlanPanelUITest::_testFenceTabAddsFenceInsideTheViewportOverTheDateline()
     QFETCH(double, latitude);
     QFETCH(double, longitude);
     QFETCH(bool, wide);
-    QFETCH(bool, geoMapEngine);
 
-    _startPlanPanel(geoMapEngine);
+    _startPlanPanel();
     if (QTest::currentTestFailed())
         return;
     _setHome();
@@ -3771,18 +3790,12 @@ void PlanPanelUITest::_testFenceTabAddsFenceInsideTheViewportOverTheDateline()
              "The map did not move to the longitude");
 
     // The viewport must show the world beyond the antimeridian, or more than a half turn of it, for this test
-    // The GeoMap's functions are JavaScript, which take and return variants
+    // The map's functions are JavaScript, which take and return variants
     const auto cornerLongitude = [&](const QPointF& corner) {
-        if (geoMapEngine) {
-            QVariant coordinate;
-            QMetaObject::invokeMethod(map, "toCoordinate", Q_RETURN_ARG(QVariant, coordinate),
-                                      Q_ARG(QVariant, QVariant::fromValue(corner)), Q_ARG(QVariant, false));
-            return coordinate.value<QGeoCoordinate>().longitude();
-        }
-        QGeoCoordinate coordinate;
-        QMetaObject::invokeMethod(map, "toCoordinate", Q_RETURN_ARG(QGeoCoordinate, coordinate), Q_ARG(QPointF, corner),
-                                  Q_ARG(bool, false));
-        return coordinate.longitude();
+        QVariant coordinate;
+        QMetaObject::invokeMethod(map, "toCoordinate", Q_RETURN_ARG(QVariant, coordinate),
+                                  Q_ARG(QVariant, QVariant::fromValue(corner)), Q_ARG(QVariant, false));
+        return coordinate.value<QGeoCoordinate>().longitude();
     };
     const QRectF mapViewport = map->property("centerViewport").toRectF();
     const double leftLongitude = cornerLongitude(mapViewport.topLeft());
@@ -3806,7 +3819,7 @@ void PlanPanelUITest::_testFenceTabAddsFenceInsideTheViewportOverTheDateline()
     for (int i = 0; i < vertexCount; i++) {
         QGeoCoordinate vertex;
         QMetaObject::invokeMethod(polygon, "vertexCoordinate", Q_RETURN_ARG(QGeoCoordinate, vertex), Q_ARG(int, i));
-        const QPointF screenPoint = geoMapEngine ? mapScreenPoint(map, vertex) : qtLocationMapScreenPoint(map, vertex);
+        const QPointF screenPoint = mapScreenPoint(map, vertex);
         QVERIFY2(viewport.adjusted(-2, -2, 2, 2).contains(screenPoint),
                  qPrintable(QStringLiteral("Fence vertex %1 at %2,%3 is outside the viewport at %4,%5")
                                 .arg(i)
@@ -3819,7 +3832,7 @@ void PlanPanelUITest::_testFenceTabAddsFenceInsideTheViewportOverTheDateline()
 
 void PlanPanelUITest::_testGeoMapDimsMissionOutsideTheMissionLayer()
 {
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed())
         return;
 
@@ -3864,7 +3877,7 @@ void PlanPanelUITest::_testGeoMapDimsMissionOutsideTheMissionLayer()
 
 void PlanPanelUITest::_testGeoMapControlsReceiveClicksOverMissionMarkers()
 {
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed())
         return;
 
@@ -3917,7 +3930,6 @@ void PlanPanelUITest::_testGeoMapControlsReceiveClicksOverMissionMarkers()
 
 void PlanPanelUITest::_testGeoMapDoesNotRecenterOnOffscreenVehicleInPlanView()
 {
-    setUseGeoMapPlanEngine(true);
     runWithMockLink(
         [] { return MockLink::startPX4MockLink(); },
         [this](QPointer<MockLink>, Vehicle* vehicle) {
@@ -3948,7 +3960,7 @@ void PlanPanelUITest::_testGeoMapDoesNotRecenterOnOffscreenVehicleInPlanView()
 
 void PlanPanelUITest::_testGeoMapMarkerClickOutsideTheMissionLayerReachesTheMap()
 {
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed())
         return;
 
@@ -3987,7 +3999,7 @@ void PlanPanelUITest::_testGeoMapMarkerClickOutsideTheMissionLayerReachesTheMap(
 
 void PlanPanelUITest::_testGeoMapDimsLandingPatternOutsideTheMissionLayer()
 {
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed())
         return;
 
@@ -4056,7 +4068,7 @@ void PlanPanelUITest::_testGeoMapFenceIsEditedOnlyOnTheFenceLayer()
     QFETCH(QPoint, delta);
     QFETCH(bool, edgeLengths);
 
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -4177,7 +4189,7 @@ void PlanPanelUITest::_testGeoMapFenceIsEditedOnlyOnTheFenceLayer()
 
 void PlanPanelUITest::_testGeoMapFencePolygonSplitHandleInsertsVertex()
 {
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -4249,7 +4261,7 @@ void PlanPanelUITest::_testGeoMapFencePolygonMenuActsOnClickedHandle()
     QFETCH(QString, menuItem);
     QFETCH(int, vertexCountBefore);
 
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -4390,7 +4402,7 @@ void PlanPanelUITest::_testGeoMapFencePolygonToolsReshapeThePolygon()
 {
     QFETCH(QString, tool);
 
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -4632,7 +4644,7 @@ void PlanPanelUITest::_testGeoMapBreachReturnPointDragsOnlyOnTheFenceLayer()
     }
     const OfflineVehicleScope arduPlane(QGCMAVLink::FirmwareClassArduPilot, QGCMAVLink::VehicleClassFixedWing);
 
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -4723,7 +4735,7 @@ void PlanPanelUITest::_testGeoMapFenceClickSelectsTheFenceUnderIt()
         arduPlane.emplace(QGCMAVLink::FirmwareClassArduPilot, QGCMAVLink::VehicleClassFixedWing);
     }
 
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -4828,7 +4840,7 @@ void PlanPanelUITest::_testGeoMapFenceClickSelectsTheFenceUnderIt()
 
 void PlanPanelUITest::_testGeoMapModeButtonTogglesCameraMode()
 {
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed())
         return;
 
@@ -4870,7 +4882,7 @@ void PlanPanelUITest::_testGeoMapCameraModeAndTiltRestoredAtStartup()
     planViewSettings()->geoMapCameraMode()->setRawValue(static_cast<int>(savedMode));
     planViewSettings()->geoMapCameraTilt()->setRawValue(30.0);
 
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -4888,7 +4900,7 @@ void PlanPanelUITest::_testGeoMapCameraModeAndTiltRestoredAtStartup()
 
 void PlanPanelUITest::_testGeoMapCameraModeAndTiltSavedOnceSettled()
 {
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -5061,18 +5073,9 @@ void PlanPanelUITest::_testOpenedPlanShowsMissionTab()
     QVERIFY2(findVisibleItem(_rootItem, rowObjectName(lastSeq), 2000), "Loaded plan has no row for its last item");
 }
 
-void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea_data()
-{
-    QTest::addColumn<bool>("geoMapEngine");
-    QTest::newRow("QtLocation") << false;
-    QTest::newRow("GeoMap") << true;
-}
-
 void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea()
 {
-    QFETCH(bool, geoMapEngine);
-
-    _startPlanPanel(geoMapEngine);
+    _startPlanPanel();
     if (QTest::currentTestFailed())
         return;
     // A plan that is taller than it is wide: its height is what the fit makes room for
@@ -5123,8 +5126,7 @@ void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea()
         const QRectF viewport = map->property("centerViewport").toRectF().adjusted(-2, -2, 2, 2);
         for (int i = 1; i < controller->visualItems()->count(); i++) {
             const VisualMissionItem* const item = controller->visualItems()->value<VisualMissionItem*>(i);
-            const QPointF point = geoMapEngine ? mapScreenPoint(map, item->coordinate())
-                                               : qtLocationMapScreenPoint(map, item->coordinate());
+            const QPointF point = mapScreenPoint(map, item->coordinate());
             if (!viewport.contains(point)) {
                 outside = QStringLiteral("item %1 at %2,%3, free area %4,%5 %6x%7")
                               .arg(i)
@@ -5368,7 +5370,7 @@ void PlanPanelUITest::_testBreachReturnPointOnlyForArduPilotPlanes()
     }
     const OfflineVehicleScope offlineVehicle(firmwareClass, vehicleClass);
 
-    _startPlanPanel(true /* geoMapEngine */);
+    _startPlanPanel();
     if (QTest::currentTestFailed()) {
         return;
     }

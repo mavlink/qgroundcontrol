@@ -19,24 +19,14 @@ public:
     PlanViewUITest() = default;
 
 private slots:
-    void _testPlanViewStates_data();
     void _testPlanViewStates();
-    void _testSaveAsMenu_data();
     void _testSaveAsMenu();
-    void _testRoverWaypointOnEmptyPlan_data();
     void _testRoverWaypointOnEmptyPlan();
-    void _testTakeoffNotRequiredWaypointOnEmptyPlan_data();
     void _testTakeoffNotRequiredWaypointOnEmptyPlan();
     void _testVTOLTakeoffChoices_data();
     void _testVTOLTakeoffChoices();
 
 private:
-    /// Adds the "geoMapEngine" column with one row per Plan map engine; these tests run against both.
-    static void _addMapEngineData();
-
-    /// Fetches the "geoMapEngine" column and selects the map engine; call before startUI().
-    void _selectMapEngineFromTestData();
-
     enum class PanelTab
     {
         Plan,
@@ -46,8 +36,6 @@ private:
     /// Opens a Plan panel tab. A map click sets home only on the Plan tab, and the tool strip is only shown on
     /// the Mission tab.
     void _showPanelTab(PanelTab tab);
-
-    bool _geoMapEngine = false;
 
     /// Complete expected state of all Plan view UI under test
     struct PlanUIState {

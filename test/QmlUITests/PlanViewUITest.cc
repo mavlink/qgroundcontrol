@@ -24,19 +24,6 @@
 
 UT_REGISTER_TEST(PlanViewUITest, TestLabel::Integration, TestLabel::MissionManager)
 
-namespace {
-struct MapEngineConfig
-{
-    const char* name;
-    bool geoMapEngine;
-};
-
-constexpr MapEngineConfig kMapEngineConfigs[] = {
-    {"QtLocation map", false},
-    {"GeoMap engine", true},
-};
-}  // namespace
-
 // Offline Plan view lifecycle test. No vehicle is connected for the entire
 // test, so Upload must remain disabled and un-highlighted throughout.
 
@@ -96,11 +83,6 @@ void PlanViewUITest::_navigateToPlanAndCenterMap()
     // are deterministic and offset clicks produce nearby waypoints.
     QQuickItem *map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY2(map, "planView_map not found");
-    // Only the GeoMap engine has a camera, so this keeps the GeoMap rows from silently running on QtLocation
-    QCOMPARE(map->property("camera").isValid(), _geoMapEngine);
-    verifyVisibility(QStringLiteral("geoMapModeButton"), _geoMapEngine, QStringLiteral("GeoMap camera controls"));
-    if (QTest::currentTestFailed())
-        return;
     const QGeoCoordinate mapCenter(47.397742, 8.545594); // Zurich
     map->setProperty("center", QVariant::fromValue(mapCenter));
     map->setProperty("zoomLevel", 15.0);
@@ -112,21 +94,6 @@ void PlanViewUITest::_navigateToPlanAndCenterMap()
                  },
                  1000),
              "Map did not settle on the requested center/zoom");
-}
-
-void PlanViewUITest::_addMapEngineData()
-{
-    QTest::addColumn<bool>("geoMapEngine");
-    for (const MapEngineConfig& config : kMapEngineConfigs) {
-        QTest::newRow(config.name) << config.geoMapEngine;
-    }
-}
-
-void PlanViewUITest::_selectMapEngineFromTestData()
-{
-    QFETCH(bool, geoMapEngine);
-    _geoMapEngine = geoMapEngine;
-    setUseGeoMapPlanEngine(_geoMapEngine);
 }
 
 void PlanViewUITest::_showPanelTab(PanelTab panelTab)
@@ -146,7 +113,6 @@ void PlanViewUITest::_showPanelTab(PanelTab panelTab)
 
 void PlanViewUITest::_verifyWaypointToolAddsWaypointOnEmptyPlan(bool expectTakeoffButtonVisible)
 {
-    _selectMapEngineFromTestData();
     startUI();
     if (QTest::currentTestFailed()) return;
 
@@ -204,11 +170,6 @@ void PlanViewUITest::_verifyWaypointToolAddsWaypointOnEmptyPlan(bool expectTakeo
              "Map click with Waypoint tool armed moved the home position");
 }
 
-void PlanViewUITest::_testRoverWaypointOnEmptyPlan_data()
-{
-    _addMapEngineData();
-}
-
 void PlanViewUITest::_testRoverWaypointOnEmptyPlan()
 {
     // Rover has no takeoff item, so the Waypoint tool is the first insert tool
@@ -220,11 +181,6 @@ void PlanViewUITest::_testRoverWaypointOnEmptyPlan()
 
     // Rover Land tool inserts RTL, so the label must read Return (issue #14957)
     verifyText(QStringLiteral("planToolStrip_landButton"), QStringLiteral("Return"), QStringLiteral("rover land tool"));
-}
-
-void PlanViewUITest::_testTakeoffNotRequiredWaypointOnEmptyPlan_data()
-{
-    _addMapEngineData();
 }
 
 void PlanViewUITest::_testTakeoffNotRequiredWaypointOnEmptyPlan()
@@ -243,14 +199,9 @@ void PlanViewUITest::_testVTOLTakeoffChoices_data()
 {
     QTest::addColumn<QString>("choiceButton");
     QTest::addColumn<int>("expectedCommand");
-    QTest::addColumn<bool>("geoMapEngine");
 
-    for (const MapEngineConfig& config : kMapEngineConfigs) {
-        QTest::addRow("VTOL takeoff, %s", config.name)
-            << QStringLiteral("planTakeoff_vtolButton") << int(MAV_CMD_NAV_VTOL_TAKEOFF) << config.geoMapEngine;
-        QTest::addRow("multicopter takeoff, %s", config.name)
-            << QStringLiteral("planTakeoff_mcButton") << int(MAV_CMD_NAV_TAKEOFF) << config.geoMapEngine;
-    }
+    QTest::newRow("VTOL takeoff") << QStringLiteral("planTakeoff_vtolButton") << int(MAV_CMD_NAV_VTOL_TAKEOFF);
+    QTest::newRow("multicopter takeoff") << QStringLiteral("planTakeoff_mcButton") << int(MAV_CMD_NAV_TAKEOFF);
 }
 
 void PlanViewUITest::_testVTOLTakeoffChoices()
@@ -262,7 +213,6 @@ void PlanViewUITest::_testVTOLTakeoffChoices()
     appSettings->offlineEditingFirmwareClass()->setRawValue(QGCMAVLink::FirmwareClassPX4);
     appSettings->offlineEditingVehicleClass()->setRawValue(QGCMAVLink::VehicleClassMultiRotor);
 
-    _selectMapEngineFromTestData();
     startUI();
     if (QTest::currentTestFailed()) return;
 
@@ -381,14 +331,8 @@ void PlanViewUITest::_verifyFullState(const PlanUIState &state, const QString &c
     }
 }
 
-void PlanViewUITest::_testPlanViewStates_data()
-{
-    _addMapEngineData();
-}
-
 void PlanViewUITest::_testPlanViewStates()
 {
-    _selectMapEngineFromTestData();
     startUI();
     if (QTest::currentTestFailed()) return;
 
@@ -754,15 +698,9 @@ void PlanViewUITest::_testPlanViewStates()
     stopUI();
 }
 
-void PlanViewUITest::_testSaveAsMenu_data()
-{
-    _addMapEngineData();
-}
-
 // Save as... lives in the hamburger drop panel.
 void PlanViewUITest::_testSaveAsMenu()
 {
-    _selectMapEngineFromTestData();
     startUI();
     if (QTest::currentTestFailed()) return;
 
