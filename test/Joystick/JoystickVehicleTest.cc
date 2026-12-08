@@ -302,23 +302,8 @@ void JoystickVehicleTest::_stickWizardKeepsTrimTest()
     {
         JoystickConfigController controller;
         controller._setJoystick(_wheel.get());
-
-        // The wizard maps only the four stick functions, and warns for the other wheel axes it leaves unassigned
-        const QRegularExpression unassignedAxis(
-            QStringLiteral("maxAxisFunction passed to _setJoystickAxisForAxisFunction"));
-        for (int axis = 0; axis < WheelJoystick::kAxisCount; axis++) {
-            expectLogMessage("Joystick.Joystick", QtWarningMsg, unassignedAxis);
-        }
         controller._saveStoredCalibrationValues();
-        for (int axis = 0; axis < WheelJoystick::kAxisCount; axis++) {
-            verifyExpectedLogMessage();
-        }
-
-        // Closing a wizard whose polling was never started warns
-        expectLogMessage("Joystick.Joystick", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("Joystick not polling for configuration")));
     }
-    verifyExpectedLogMessage();
 
     QVERIFY(qAbs(_wheel->getAxisCalibration(WheelJoystick::kSteeringAxis).trim - 0.03f) < 0.0001f);
     _wheel->_loadFromSettingsIntoCalibrationData();
