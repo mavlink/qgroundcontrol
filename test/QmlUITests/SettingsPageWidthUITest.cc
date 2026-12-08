@@ -48,21 +48,7 @@ void SettingsPageWidthUITest::_testPageFitsHerelinkWidth()
     _window->resize(kHerelinkWidth, kHerelinkHeight);
     QTRY_COMPARE_WITH_TIMEOUT(_rootItem->width(), qreal(kHerelinkWidth), TestTimeout::shortMs());
 
-    QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
-
-    const QString buttonName = QStringLiteral("settingsButton_") + pageName;
-    QQuickItem* const button = findVisibleItem(_rootItem, buttonName);
-    QVERIFY2(button, qPrintable(QStringLiteral("Settings page button not found: %1").arg(buttonName)));
-    scrollIntoView(button, QStringLiteral("settings_buttonList"));
-
-    const QPointF center = button->mapToScene(QPointF(button->width() / 2, button->height() / 2));
-    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, center.toPoint());
-
-    // Page root objectNames are sanitized to [A-Za-z0-9_]
-    QString wrapperName = QStringLiteral("settingsPage_") + pageName;
-    wrapperName.remove(QRegularExpression(QStringLiteral("[^A-Za-z0-9_]")));
-    QVERIFY2(findVisibleItem(_rootItem, wrapperName),
-             qPrintable(QStringLiteral("Settings page not found: %1").arg(wrapperName)));
+    QVERIFY(openSettingsPage(pageName));
 
     QQuickItem* const flickable = findVisibleItem(_rootItem, QStringLiteral("settingsPageFlickable"));
     QVERIFY2(flickable, "settingsPageFlickable not found");

@@ -39,6 +39,7 @@ class DrapedPolygonGeometry : public QQuick3DGeometry
     Q_PROPERTY(QVariantList holes READ holes WRITE setHoles NOTIFY holesChanged)
     Q_PROPERTY(QGeoCoordinate anchorCoordinate READ anchorCoordinate NOTIFY anchorCoordinateChanged)
     Q_PROPERTY(QVariantList outline READ outline NOTIFY outlineChanged)
+    Q_PROPERTY(qreal outlineStartOffsetX READ outlineStartOffsetX NOTIFY outlineStartOffsetXChanged)
 
 public:
     explicit DrapedPolygonGeometry(QQuick3DObject* parent = nullptr);
@@ -73,13 +74,19 @@ public:
 
     void setHoles(const QVariantList& holes);
 
-    /// Where the model's node goes: the first polygon vertex, at the terrain altitude it had when the polygon was
-    /// set (invalid without a polygon)
+    /// Where the model's node goes: the ring's longitude midpoint, at the terrain altitude it had when the polygon
+    /// was set (invalid without a polygon). Its nearest world copy is the one the mesh is built on, so a node placed
+    /// by it lands the offsets on that copy (GeoMapItem unwraps the anchor on its own).
     QGeoCoordinate anchorCoordinate() const { return _anchorCoordinate; }
 
     /// The polygon's edges on the surface: a line of QGeoCoordinates at their terrain altitude, closed unless the
     /// shape is an open path. Each hole follows as a closed line of its own, after an invalid coordinate.
     QVariantList outline() const { return _outline; }
+
+    /// World-meters x of the outline's first point relative to anchorCoordinate, exact on the mesh's world copy.
+    /// A full-world ring's seam vertex is half a world from the anchor, where re-unwrapping its wrapped longitude
+    /// is ambiguous: feed this to FlightPathGeometry::startWorldXOffset instead (0 without an outline).
+    qreal outlineStartOffsetX() const { return _outlineStartOffsetX; }
 
 signals:
     void sceneChanged();
@@ -90,6 +97,7 @@ signals:
     void holesChanged();
     void anchorCoordinateChanged();
     void outlineChanged();
+    void outlineStartOffsetXChanged();
 
 private slots:
     void _rebuild();
@@ -115,10 +123,12 @@ private:
     /// The terrain beyond the surface changed under the outline, which no piece shows
     bool _heightsBeyondSurfaceChanged() const;
     void _setAnchorCoordinate(const QGeoCoordinate& anchorCoordinate);
+    void _setOutlineStartOffsetX(double offsetX);
     /// The rings of the coordinates and holes. Each edge takes the short way, over the antimeridian when that is
     /// nearer, so the rings are whole in world meters.
     void _updateRings();
-    /// Moves the rings to the copy of the world that the scene shows, where the surface under the polygon is
+    /// Moves the rings to the copy of the world that the scene shows, where the surface under the polygon is,
+    /// and anchors the offsets at the ring's longitude midpoint on that copy
     void _moveToViewedCopy();
     void _setOutline(const QVariantList& outline);
 
@@ -130,8 +140,10 @@ private:
     bool _closed = true;
     QVariantList _holes;
     QList<QList<QPointF>> _holeRings;  ///< their valid vertices in world meters
+    QPointF _anchorWorld;              ///< ring longitude midpoint on the viewed copy: the origin of the offsets
     QGeoCoordinate _anchorCoordinate;
     QVariantList _outline;
+    double _outlineStartOffsetX = 0.0;
     DrapedPolygon::Shape _shape;
     QRectF _bounds;  ///< of the ring, with a margin: the surface under the polygon
     QHash<TileMath::TileKey, Piece> _pieces;

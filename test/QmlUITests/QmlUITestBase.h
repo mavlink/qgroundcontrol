@@ -120,6 +120,15 @@ protected:
     /// clicks it. Returns false (after recording a test failure) if any step fails.
     bool clickToolSelectDropdownButton(const QString& viewObjectName, int timeoutMs = 2000);
 
+    /// Open Settings and click the page button titled \a pageName (e.g. "Maps",
+    /// "RTK Corrections"), then wait for that page to show. Returns false (after
+    /// recording a test failure) if any step fails.
+    bool openSettingsPage(const QString& pageName);
+
+    /// Drags \a button between two window positions in steps, as a hand does
+    void dragMouse(const QPoint& from, const QPoint& to, Qt::MouseButton button = Qt::LeftButton,
+                   Qt::KeyboardModifiers modifiers = Qt::NoModifier);
+
     /// Wait up to \a timeoutMs for a QGCPopupDialog whose title contains
     /// \a titleSubstring to become visible. Matches against the dialog title
     /// label (objectName "popupDialog_title"). Returns true once found.

@@ -16,6 +16,8 @@ private slots:
     void _outlineSpansGroundWithoutSurface();
     void _geometryDrapesOverTheRenderedSurface_data();
     void _geometryDrapesOverTheRenderedSurface();
+    void _wideRingDrapesOnTheViewedCopy();
+    void _fullWorldOutlineStaysOnTheViewedCopy();
     void _geometryRebuildsOnlyWhenItsSurfaceChanges();
     void _outlineFollowsTheTerrainBeyondTheSurface();
 };

@@ -181,18 +181,6 @@ QPoint itemWindowCenter(const QQuickItem* item)
     return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
 }
 
-/// Drags the left button between two window positions in steps, as a hand does
-void dragMouse(QQuickWindow* window, const QPoint& from, const QPoint& to,
-               Qt::KeyboardModifiers modifiers = Qt::NoModifier)
-{
-    QTest::mousePress(window, Qt::LeftButton, modifiers, from);
-    constexpr int steps = 10;
-    for (int i = 1; i <= steps; i++) {
-        QTest::mouseMove(window, from + (((to - from) * i) / steps));
-    }
-    QTest::mouseRelease(window, Qt::LeftButton, modifiers, to);
-}
-
 QString tabObjectName(const QString& tab)
 {
     return QStringLiteral("planPanel_tab_") + tab;
@@ -1337,7 +1325,7 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
         press = pin->mapToScene(QPointF(pin->width() / 2, pin->height() * kHomeMarkerHeadFractionY)).toPoint();
     }
 
-    dragMouse(_window, press, press + delta, modifiers);
+    dragMouse(press, press + delta, Qt::LeftButton, modifiers);
 
     if (expectMove) {
         QVERIFY2(waitForCondition([&] { return markerCoordinate().distanceTo(before) > 1.0; }, 2000,
@@ -1450,7 +1438,7 @@ void PlanPanelUITest::_testGeoMapLandingPatternDragMovesLandingAndTurnsApproach(
     // As after a save: only the drag can mark the plan as changed
     controller->setDirty(false);
 
-    dragMouse(_window, start, start + delta);
+    dragMouse(start, start + delta);
 
     if (!selected) {
         QVERIFY2(waitForCondition([&] { return (windowPoint(landingBefore) - start).manhattanLength() > 20; }, 2000,
@@ -1554,7 +1542,7 @@ void PlanPanelUITest::_testGeoMapLoiterCircleEditsTheSelectedItem()
     QCOMPARE_GT(end.x() - start.x(), 10);
     // Ground distance of the two pixels the ends of a drag are rounded by
     const double tolerance = 2.0 * (radiusAfter - radiusBefore) / (end.x() - start.x());
-    dragMouse(_window, start, end);
+    dragMouse(start, end);
     QVERIFY2(
         waitForCondition([&] { return qAbs(loiter->loiterRadius() + radiusAfter) < tolerance; }, 2000,
                          QStringLiteral("radius dragged")),
@@ -1571,7 +1559,7 @@ void PlanPanelUITest::_testGeoMapLoiterCircleEditsTheSelectedItem()
              "Clicking the direction arrow did not reverse the loiter direction");
 
     // A handle dragged onto the loiter point leaves a radius: none would lose the direction, which is its sign
-    dragMouse(_window, itemWindowCenter(visibleItem(radiusHandleName)), itemWindowCenter(loiterMarker));
+    dragMouse(itemWindowCenter(visibleItem(radiusHandleName)), itemWindowCenter(loiterMarker));
     QVERIFY2(waitForCondition([&] { return loiter->loiterRadius() != -draggedRadius; }, 2000,
                               QStringLiteral("radius dragged to the loiter point")),
              "Dragging the radius handle to the loiter point did not change the radius");
@@ -1657,7 +1645,7 @@ void PlanPanelUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
     const QPoint handleTravel = windowPoint(handleAfter) - windowPoint(handleBefore);
     QCOMPARE_GT(handleTravel.manhattanLength(), 10);
     const double tolerance = 2.0 * (2 * (radiusAfter - radiusBefore)) / std::hypot(handleTravel.x(), handleTravel.y());
-    dragMouse(_window, start, end);
+    dragMouse(start, end);
     QVERIFY2(
         waitForCondition([&] { return qAbs(pattern->loiterRadius()->rawValue().toDouble() - radiusAfter) < tolerance; },
                          2000, QStringLiteral("radius dragged")),
@@ -1673,7 +1661,7 @@ void PlanPanelUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
     QCOMPARE_GT(minimumRadius, 0.0);
     const QPoint pastSlopeStart = windowPoint(slopeStart.atDistanceAndAzimuth(100, diameterAzimuth + 180));
     QVERIFY2(map->contains(map->mapFromScene(pastSlopeStart)), "The drag ends off screen");
-    dragMouse(_window, itemWindowCenter(visibleItem(radiusHandleName)), pastSlopeStart);
+    dragMouse(itemWindowCenter(visibleItem(radiusHandleName)), pastSlopeStart);
     QVERIFY2(waitForCondition([&] { return pattern->loiterRadius()->rawValue().toDouble() < radiusBefore; }, 2000,
                               QStringLiteral("radius dragged past the glide slope start")),
              "Dragging the radius handle past the start of the glide slope did not shrink the circle");
@@ -3036,7 +3024,7 @@ void PlanPanelUITest::_testGeoMapRallyMarkerDragMovesOnlyTheCurrentPoint()
     QVERIFY2(map->contains(map->mapFromScene(start)), "The marker is not on screen");
     const QPoint delta(-70, 50);
 
-    dragMouse(_window, start, start + delta);
+    dragMouse(start, start + delta);
 
     if (expectMove) {
         QVERIFY2(waitForCondition([&] { return targetCoordinate().distanceTo(before) > 1.0; }, 2000,
@@ -4522,7 +4510,7 @@ void PlanPanelUITest::_testGeoMapFencePolygonToolsReshapeThePolygon()
                  "The radius handle is not on screen");
         const QPoint start = handleInWindow();
         const QPoint delta(40, 0);
-        dragMouse(_window, start, start + delta);
+        dragMouse(start, start + delta);
         QVariant cursor;
         QMetaObject::invokeMethod(map, "toCoordinate", Q_RETURN_ARG(QVariant, cursor),
                                   Q_ARG(QVariant, QVariant::fromValue(QPointF(map->mapFromScene(start + delta)))),
@@ -4677,7 +4665,7 @@ void PlanPanelUITest::_testGeoMapBreachReturnPointDragsOnlyOnTheFenceLayer()
     const QGeoCoordinate before = fence->breachReturnPoint();
     const QPoint start = windowPoint(before);
     const QPoint delta(-60, 40);
-    dragMouse(_window, start, start + delta);
+    dragMouse(start, start + delta);
 
     if (expectMove) {
         // The point ends up under the cursor and keeps the altitude set in the inspector

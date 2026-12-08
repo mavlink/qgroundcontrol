@@ -33,6 +33,19 @@ Item {
     // thumbs are down (issue #13450)
     property bool pinchZoomDisabledByVirtualJoysticks: false
 
+    /// Imagery draped on the surface, as "Provider Type" (see QGCMapUrlEngine);
+    /// defaults to the shared map setting. Empty disables imagery.
+    property string mapType: QGroundControl.settingsManager.flightMapSettings.mapProvider.rawValue
+                             + " " + QGroundControl.settingsManager.flightMapSettings.mapType.rawValue
+
+    /// false: flat ground with no elevation fetches, for a plain 2D map
+    property bool terrain: true
+
+    /// false: gestures cannot rotate or tilt the camera (orbit, look, two-finger
+    /// twist), leaving a north-up pan/zoom-only map. Programmatic pose changes
+    /// still apply.
+    property bool rotationGesturesEnabled: true
+
     // Same contract as FlightMap: plain left-click/tap (no drag, no modifier)
     // in viewport coordinates; consumers convert via surfaceCoordinateAt
     signal mapClicked(var position)
@@ -218,11 +231,9 @@ Item {
         id: patchModel
         objectName: "geoMapPatchModel"
         scene: geoScene
-        terrain: true
+        terrain: root.terrain
         statsEnabled: root.renderStats
-        // Drape the map imagery the rest of QGC uses (empty disables imagery)
-        mapType: QGroundControl.settingsManager.flightMapSettings.mapProvider.rawValue
-                 + " " + QGroundControl.settingsManager.flightMapSettings.mapType.rawValue
+        mapType: root.mapType
     }
 
     MapPositionTracker {
@@ -267,6 +278,21 @@ Item {
             const vehiclePoint = (screenPos === undefined) ? Qt.point(-1, -1) : screenPos
             _positionTracker.evaluateOccluderFollow(vehiclePoint, root.followViewportRect, root.followOccluders)
         }
+    }
+
+    // Pointer-event floor (QtLocation Map parity): consumes the presses, hovers
+    // and wheel the gesture handlers leave unaccepted, so UI stacked behind a
+    // full-screen map cannot react to them, race the handlers for the drag grab
+    // (which kills panning), or set its cursor through the map. Stacked below
+    // the View3D so the handlers keep first claim, and stealing stays allowed
+    // (unlike DeadMouseArea): taking the grab at the drag threshold is how the
+    // handlers activate over it.
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.AllButtons
+        hoverEnabled: true
+        cursorShape: Qt.ArrowCursor
+        onWheel: (wheel) => { wheel.accepted = true }
     }
 
     View3D {
@@ -420,6 +446,7 @@ Item {
         DragHandler {
             id: orbitHandler
             target: null
+            enabled: root.rotationGesturesEnabled
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             acceptedButtons: Qt.RightButton | Qt.MiddleButton
             // Unmodified only: macOS synthesizes Ctrl+left-click as a right-click
@@ -458,6 +485,7 @@ Item {
         DragHandler {
             id: shiftOrbitHandler
             target: null
+            enabled: root.rotationGesturesEnabled
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             acceptedButtons: Qt.LeftButton
             acceptedModifiers: Qt.ShiftModifier
@@ -482,6 +510,7 @@ Item {
         DragHandler {
             id: lookHandler
             target: null
+            enabled: root.rotationGesturesEnabled
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             acceptedButtons: Qt.LeftButton
             acceptedModifiers: Qt.ControlModifier
@@ -508,7 +537,7 @@ Item {
         DragHandler {
             id: metaLookHandler
             target: null
-            enabled: Qt.platform.os === "osx"
+            enabled: Qt.platform.os === "osx" && root.rotationGesturesEnabled
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             acceptedModifiers: Qt.MetaModifier
@@ -540,7 +569,11 @@ Item {
                 }
             }
             onScaleChanged: (delta) => geoCamera.zoomBy(1 / delta, centroid.position)
-            onRotationChanged: (delta) => geoCamera.rotateBy(delta, centroid.position)
+            onRotationChanged: (delta) => {
+                if (root.rotationGesturesEnabled) {
+                    geoCamera.rotateBy(delta, centroid.position)
+                }
+            }
         }
 
         // Plain click/tap: the default DragThreshold gesture policy means any

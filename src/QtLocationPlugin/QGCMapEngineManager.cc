@@ -28,20 +28,22 @@ QGC_LOGGING_CATEGORY(QGCMapEngineManagerLog, "QtLocationPlugin.QGCMapEngineManag
 
 Q_APPLICATION_STATIC(QGCMapEngineManager, _mapEngineManager);
 
-QGCMapEngineManager *QGCMapEngineManager::instance()
+QGCMapEngineManager* QGCMapEngineManager::instance()
 {
     return _mapEngineManager();
 }
 
-QGCMapEngineManager::QGCMapEngineManager(QObject *parent)
+QGCMapEngineManager::QGCMapEngineManager(QObject* parent)
     : QObject(parent)
     , _tileSets(new QmlObjectListModel(this))
 {
     qCDebug(QGCMapEngineManagerLog) << this;
 
-    (void) qmlRegisterUncreatableType<QGCMapEngineManager>("QGroundControl.QGCMapEngineManager", 1, 0, "QGCMapEngineManager", "Reference only");
+    (void) qmlRegisterUncreatableType<QGCMapEngineManager>("QGroundControl.QGCMapEngineManager", 1, 0,
+                                                           "QGCMapEngineManager", "Reference only");
 
-    (void) connect(getQGCMapEngine(), &QGCMapEngine::updateTotals, this, &QGCMapEngineManager::_updateTotals, Qt::UniqueConnection);
+    (void) connect(getQGCMapEngine(), &QGCMapEngine::updateTotals, this, &QGCMapEngineManager::_updateTotals,
+                   Qt::UniqueConnection);
 }
 
 QGCMapEngineManager::~QGCMapEngineManager()
@@ -51,7 +53,8 @@ QGCMapEngineManager::~QGCMapEngineManager()
     qCDebug(QGCMapEngineManagerLog) << this;
 }
 
-void QGCMapEngineManager::updateForCurrentView(double lon0, double lat0, double lon1, double lat1, int minZoom, int maxZoom, const QString &mapName)
+void QGCMapEngineManager::updateForCurrentView(double lon0, double lat0, double lon1, double lat1, int minZoom,
+                                               int maxZoom, const QString& mapName)
 {
     _topleftLat = lat0;
     _topleftLon = lon0;
@@ -128,7 +131,7 @@ void QGCMapEngineManager::_fetchTileSets(bool anew)
         emit tileSetsChanged();
     }
 
-    QGCFetchTileSetTask *task = new QGCFetchTileSetTask();
+    QGCFetchTileSetTask* task = new QGCFetchTileSetTask();
     (void) connect(task, &QGCFetchTileSetTask::tileSetFetched, this, [this](QGCCachedTileSet* tileSet) {
         QGCCachedTileSet* const listed = _listedTileSet(tileSet->id());
         if (listed) {
@@ -166,7 +169,7 @@ void QGCMapEngineManager::_tileSetFetched(QGCCachedTileSet* tileSet)
     emit tileSetsChanged();
 }
 
-void QGCMapEngineManager::startDownload(const QString &name, const QString &mapType)
+void QGCMapEngineManager::startDownload(const QString& name, const QString& mapType)
 {
     if (_imageSet.tileSize > 0) {
         QGCCachedTileSet* const set = new QGCCachedTileSet(name);
@@ -181,7 +184,7 @@ void QGCMapEngineManager::startDownload(const QString &name, const QString &mapT
         set->setTotalTileCount(static_cast<quint32>(_imageSet.tileCount));
         set->setType(mapType);
 
-        QGCCreateTileSetTask *task = new QGCCreateTileSetTask(set);
+        QGCCreateTileSetTask* task = new QGCCreateTileSetTask(set);
         (void) connect(task, &QGCCreateTileSetTask::tileSetSaved, this, &QGCMapEngineManager::_tileSetSaved);
         (void) connect(task, &QGCMapTask::error, this, &QGCMapEngineManager::taskError);
         if (!getQGCMapEngine()->addTask(task)) {
@@ -206,7 +209,7 @@ void QGCMapEngineManager::startDownload(const QString &name, const QString &mapT
         set->setTotalTileCount(static_cast<quint32>(_elevationSet.tileCount));
         set->setType(elevationType);
 
-        QGCCreateTileSetTask *task = new QGCCreateTileSetTask(set);
+        QGCCreateTileSetTask* task = new QGCCreateTileSetTask(set);
         (void) connect(task, &QGCCreateTileSetTask::tileSetSaved, this, &QGCMapEngineManager::_tileSetSaved);
         (void) connect(task, &QGCMapTask::error, this, &QGCMapEngineManager::taskError);
         if (!getQGCMapEngine()->addTask(task)) {
@@ -215,30 +218,33 @@ void QGCMapEngineManager::startDownload(const QString &name, const QString &mapT
     }
 }
 
-void QGCMapEngineManager::_tileSetSaved(QGCCachedTileSet *set)
+void QGCMapEngineManager::_tileSetSaved(QGCCachedTileSet* set)
 {
     qCDebug(QGCMapEngineManagerLog) << "New tile set saved (" << set->name() << "). Starting download...";
 
     _tileSets->append(set);
     emit tileSetsChanged();
+    if (_tileSetNetworkManager) {
+        set->setNetworkManager(_tileSetNetworkManager);
+    }
     set->createDownloadTask();
 }
 
-void QGCMapEngineManager::saveSetting(const QString &key, const QString &value)
+void QGCMapEngineManager::saveSetting(const QString& key, const QString& value)
 {
     QSettings settings;
     settings.beginGroup(kQmlOfflineMapKeyName);
     settings.setValue(key, value);
 }
 
-QString QGCMapEngineManager::loadSetting(const QString &key, const QString &defaultValue)
+QString QGCMapEngineManager::loadSetting(const QString& key, const QString& defaultValue)
 {
     QSettings settings;
     settings.beginGroup(kQmlOfflineMapKeyName);
     return settings.value(key, defaultValue).toString();
 }
 
-QStringList QGCMapEngineManager::mapTypeList(const QString &provider)
+QStringList QGCMapEngineManager::mapTypeList(const QString& provider)
 {
     QStringList mapStringList = mapList();
     mapStringList = mapStringList.filter(QRegularExpression(provider));
@@ -250,7 +256,7 @@ QStringList QGCMapEngineManager::mapTypeList(const QString &provider)
     return mapStringList;
 }
 
-void QGCMapEngineManager::deleteTileSet(QGCCachedTileSet *tileSet)
+void QGCMapEngineManager::deleteTileSet(QGCCachedTileSet* tileSet)
 {
     if (!tileSet) {
         // QML passes null for a set that was deleted while its confirmation was open
@@ -260,7 +266,7 @@ void QGCMapEngineManager::deleteTileSet(QGCCachedTileSet *tileSet)
     qCDebug(QGCMapEngineManagerLog) << "Deleting tile set" << tileSet->name();
 
     if (tileSet->defaultSet()) {
-        for (qsizetype i = 0; i < _tileSets->count(); i++ ) {
+        for (qsizetype i = 0; i < _tileSets->count(); i++) {
             QGCCachedTileSet* const set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i));
             if (set) {
                 // The reset deletes every set's row: a download left running would save tiles
@@ -270,7 +276,7 @@ void QGCMapEngineManager::deleteTileSet(QGCCachedTileSet *tileSet)
             }
         }
 
-        QGCResetTask *task = new QGCResetTask();
+        QGCResetTask* task = new QGCResetTask();
         (void) connect(task, &QGCResetTask::resetCompleted, this, &QGCMapEngineManager::_resetCompleted);
         (void) connect(task, &QGCMapTask::error, this, &QGCMapEngineManager::taskError);
         if (!getQGCMapEngine()->addTask(task)) {
@@ -282,7 +288,7 @@ void QGCMapEngineManager::deleteTileSet(QGCCachedTileSet *tileSet)
         tileSet->stopDownload();
         tileSet->setDeleting(true);
 
-        QGCDeleteTileSetTask *task = new QGCDeleteTileSetTask(tileSet->id());
+        QGCDeleteTileSetTask* task = new QGCDeleteTileSetTask(tileSet->id());
         (void) connect(task, &QGCDeleteTileSetTask::tileSetDeleted, this, &QGCMapEngineManager::_tileSetDeleted);
         (void) connect(task, &QGCMapTask::error, this, &QGCMapEngineManager::taskError);
         if (!getQGCMapEngine()->addTask(task)) {
@@ -291,7 +297,7 @@ void QGCMapEngineManager::deleteTileSet(QGCCachedTileSet *tileSet)
     }
 }
 
-void QGCMapEngineManager::renameTileSet(QGCCachedTileSet *tileSet, const QString &newName)
+void QGCMapEngineManager::renameTileSet(QGCCachedTileSet* tileSet, const QString& newName)
 {
     int idx = 1;
     QString name = newName;
@@ -303,7 +309,7 @@ void QGCMapEngineManager::renameTileSet(QGCCachedTileSet *tileSet, const QString
     tileSet->setName(name);
     emit tileSet->nameChanged();
 
-    QGCRenameTileSetTask *task = new QGCRenameTileSetTask(tileSet->id(), name);
+    QGCRenameTileSetTask* task = new QGCRenameTileSetTask(tileSet->id(), name);
     (void) connect(task, &QGCMapTask::error, this, &QGCMapEngineManager::taskError);
     if (!getQGCMapEngine()->addTask(task)) {
         task->deleteLater();
@@ -312,8 +318,8 @@ void QGCMapEngineManager::renameTileSet(QGCCachedTileSet *tileSet, const QString
 
 void QGCMapEngineManager::_tileSetDeleted(quint64 setID)
 {
-    for (qsizetype i = 0; i < _tileSets->count(); i++ ) {
-        QGCCachedTileSet *set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i));
+    for (int i = 0; i < _tileSets->count(); i++) {
+        QGCCachedTileSet* set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i));
         if (set && (set->id() == setID)) {
             (void) _tileSets->removeAt(i);
             delete set;
@@ -323,34 +329,34 @@ void QGCMapEngineManager::_tileSetDeleted(quint64 setID)
     }
 }
 
-void QGCMapEngineManager::taskError(QGCMapTask::TaskType type, const QString &error)
+void QGCMapEngineManager::taskError(QGCMapTask::TaskType type, const QString& error)
 {
     QString task;
     switch (type) {
-    case QGCMapTask::TaskType::taskFetchTileSets:
-        task = tr("Fetch Tile Set");
-        break;
-    case QGCMapTask::TaskType::taskCreateTileSet:
-        task = tr("Create Tile Set");
-        break;
-    case QGCMapTask::TaskType::taskGetTileDownloadList:
-        task = tr("Get Tile Download List");
-        break;
-    case QGCMapTask::TaskType::taskUpdateTileDownloadState:
-        task = tr("Update Tile Download Status");
-        break;
-    case QGCMapTask::TaskType::taskDeleteTileSet:
-        task = tr("Delete Tile Set");
-        break;
-    case QGCMapTask::TaskType::taskReset:
-        task = tr("Reset Tile Sets");
-        break;
-    case QGCMapTask::TaskType::taskExport:
-        task = tr("Export Tile Sets");
-        break;
-    default:
-        task = tr("Database Error");
-        break;
+        case QGCMapTask::TaskType::taskFetchTileSets:
+            task = tr("Fetch Tile Set");
+            break;
+        case QGCMapTask::TaskType::taskCreateTileSet:
+            task = tr("Create Tile Set");
+            break;
+        case QGCMapTask::TaskType::taskGetTileDownloadList:
+            task = tr("Get Tile Download List");
+            break;
+        case QGCMapTask::TaskType::taskUpdateTileDownloadState:
+            task = tr("Update Tile Download Status");
+            break;
+        case QGCMapTask::TaskType::taskDeleteTileSet:
+            task = tr("Delete Tile Set");
+            break;
+        case QGCMapTask::TaskType::taskReset:
+            task = tr("Reset Tile Sets");
+            break;
+        case QGCMapTask::TaskType::taskExport:
+            task = tr("Export Tile Sets");
+            break;
+        default:
+            task = tr("Database Error");
+            break;
     }
 
     const QString serror = tr("Error in task: %1\nError description:\n%2").arg(task, error);
@@ -360,7 +366,8 @@ void QGCMapEngineManager::taskError(QGCMapTask::TaskType type, const QString &er
     qCWarning(QGCMapEngineManagerLog) << "type:" << type << "error:" << error;
 }
 
-void QGCMapEngineManager::_updateTotals(quint32 totaltiles, quint64 totalsize, quint32 defaulttiles, quint64 defaultsize)
+void QGCMapEngineManager::_updateTotals(quint32 totaltiles, quint64 totalsize, quint32 defaulttiles,
+                                        quint64 defaultsize)
 {
     for (qsizetype i = 0; i < _tileSets->count(); i++) {
         QGCCachedTileSet* const set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i));
@@ -374,7 +381,7 @@ void QGCMapEngineManager::_updateTotals(quint32 totaltiles, quint64 totalsize, q
     }
 }
 
-bool QGCMapEngineManager::findName(const QString &name) const
+bool QGCMapEngineManager::findName(const QString& name) const
 {
     for (qsizetype i = 0; i < _tileSets->count(); i++) {
         const QGCCachedTileSet* const set = qobject_cast<const QGCCachedTileSet*>(_tileSets->get(i));
@@ -420,7 +427,7 @@ int QGCMapEngineManager::selectedCount() const
     return count;
 }
 
-bool QGCMapEngineManager::importSets(const QString &path)
+bool QGCMapEngineManager::importSets(const QString& path)
 {
     setImportAction(ImportAction::ActionNone);
 
@@ -441,7 +448,7 @@ bool QGCMapEngineManager::importSets(const QString &path)
     return true;
 }
 
-bool QGCMapEngineManager::exportSets(const QString &path)
+bool QGCMapEngineManager::exportSets(const QString& path)
 {
     setImportAction(ImportAction::ActionNone);
 
@@ -478,7 +485,7 @@ bool QGCMapEngineManager::exportSets(const QString &path)
 
     setImportAction(ImportAction::ActionExporting);
 
-    QGCExportTileTask *task = new QGCExportTileTask(records, path);
+    QGCExportTileTask* task = new QGCExportTileTask(records, path);
     (void) connect(task, &QGCExportTileTask::actionCompleted, this, &QGCMapEngineManager::_actionCompleted);
     (void) connect(task, &QGCExportTileTask::actionProgress, this, &QGCMapEngineManager::_actionProgressHandler);
     (void) connect(task, &QGCMapTask::error, this, &QGCMapEngineManager::taskError);
@@ -546,7 +553,7 @@ QStringList QGCMapEngineManager::mapProviderList()
     QStringList mapStringList = mapList();
     // Elevation providers are not imagery
     const QStringList elevationStringList = UrlFactory::getElevationProviderTypes();
-    for (const QString &elevationProviderName : elevationStringList) {
+    for (const QString& elevationProviderName : elevationStringList) {
         (void) mapStringList.removeAll(elevationProviderName);
     }
 
@@ -557,7 +564,7 @@ QStringList QGCMapEngineManager::mapProviderList()
     return mapStringList;
 }
 
-bool QGCMapEngineManager::importArchive(const QString &archivePath)
+bool QGCMapEngineManager::importArchive(const QString& archivePath)
 {
     if (archivePath.isEmpty()) {
         setErrorMessage(tr("No archive path specified"));
@@ -579,7 +586,8 @@ bool QGCMapEngineManager::importArchive(const QString &archivePath)
         return false;
     }
 
-    const QString tempPath = QDir::temp().filePath(QStringLiteral("qgc_tiles_") + QString::number(QDateTime::currentMSecsSinceEpoch()));
+    const QString tempPath =
+        QDir::temp().filePath(QStringLiteral("qgc_tiles_") + QString::number(QDateTime::currentMSecsSinceEpoch()));
     if (!QDir().mkpath(tempPath)) {
         setErrorMessage(tr("Could not create temporary directory"));
         return false;
@@ -589,10 +597,9 @@ bool QGCMapEngineManager::importArchive(const QString &archivePath)
 
     if (_extractionJob == nullptr) {
         _extractionJob = new QGCCompressionJob(this);
-        connect(_extractionJob, &QGCCompressionJob::progressChanged,
-                this, &QGCMapEngineManager::_handleExtractionProgress);
-        connect(_extractionJob, &QGCCompressionJob::finished,
-                this, &QGCMapEngineManager::_handleExtractionFinished);
+        connect(_extractionJob, &QGCCompressionJob::progressChanged, this,
+                &QGCMapEngineManager::_handleExtractionProgress);
+        connect(_extractionJob, &QGCCompressionJob::finished, this, &QGCMapEngineManager::_handleExtractionFinished);
     }
 
     setImportAction(ImportAction::ActionImporting);
@@ -619,8 +626,8 @@ void QGCMapEngineManager::_handleExtractionFinished(bool success)
     }
 
     QString dbPath;
-    QDirIterator it(_extractionOutputDir, {QStringLiteral("*.db"), QStringLiteral("*.sqlite")},
-                    QDir::Files, QDirIterator::Subdirectories);
+    QDirIterator it(_extractionOutputDir, {QStringLiteral("*.db"), QStringLiteral("*.sqlite")}, QDir::Files,
+                    QDirIterator::Subdirectories);
     if (it.hasNext()) {
         dbPath = it.next();
     }
@@ -641,9 +648,8 @@ void QGCMapEngineManager::_handleExtractionFinished(bool success)
         QDir(_extractionOutputDir).removeRecursively();
         _extractionOutputDir.clear();
     });
-    (void) connect(task, &QGCImportTileTask::actionProgress, this, [this](int percentage) {
-        setActionProgress(50 + (percentage / 2));
-    });
+    (void) connect(task, &QGCImportTileTask::actionProgress, this,
+                   [this](int percentage) { setActionProgress(50 + (percentage / 2)); });
     if (!getQGCMapEngine()->addTask(task)) {
         task->deleteLater();
         setErrorMessage(tr("Failed to start import task"));

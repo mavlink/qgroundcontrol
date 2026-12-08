@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <functional>
+#include <limits>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QList>
@@ -14,6 +15,7 @@
 #include "DrapedPolygon.h"
 #include "DrapedPolygonGeometry.h"
 #include "ElevationTilePyramid.h"
+#include "FlightPathGeometry.h"
 #include "GeoMapCamera.h"
 #include "GeoScene.h"
 #include "HeightField.h"
@@ -369,6 +371,123 @@ void DrapedPolygonTest::_geometryDrapesOverTheRenderedSurface()
         const QGeoCoordinate point = variant.value<QGeoCoordinate>();
         QVERIFY(qAbs(point.altitude() - model.terrainHeightAt(point)) < 0.01);
     }
+}
+
+void DrapedPolygonTest::_wideRingDrapesOnTheViewedCopy()
+{
+    // The offline maps editor outlines a tile set spanning -170 to 170 degrees eastward with
+    // midpoints keeping each edge shorter than 180 degrees. With the camera inside the region,
+    // the area must drape the surface there: choosing the world copy by the ring's first vertex
+    // would put the whole ring a world width east of the camera (PR 15556 review).
+    const QGeoCoordinate center(0.0, 20.0);
+    GeoMapCamera camera;
+    camera.setViewportSize(QSizeF(800, 600));
+    camera.lookAt(center, 0, 45, 2000);
+    GeoScene scene;
+    scene.setCamera(&camera);
+    scene.setTerrainScale(1.0);
+    SurfacePatchModel model;
+    model.setScene(&scene);
+    model.setDebugHills(true);
+    model.drainUpdates();
+
+    DrapedPolygonGeometry geometry;
+    geometry.setScene(&scene);
+    geometry.setSurfaceModel(&model);
+    geometry.setCoordinates({QVariant::fromValue(QGeoCoordinate(5, -170)), QVariant::fromValue(QGeoCoordinate(5, 0)),
+                             QVariant::fromValue(QGeoCoordinate(5, 170)), QVariant::fromValue(QGeoCoordinate(-5, 170)),
+                             QVariant::fromValue(QGeoCoordinate(-5, 0)),
+                             QVariant::fromValue(QGeoCoordinate(-5, -170))});
+    QCoreApplication::processEvents();
+
+    // The surface around the camera is inside the ring, so the area is drawn there
+    const QByteArray data = geometry.vertexData();
+    const qsizetype vertexCount = data.size() / qsizetype(3 * sizeof(float));
+    QVERIFY2(vertexCount >= 3, "no area draped over the surface inside the ring");
+    // GeoMapItem places the node by unwrapping the anchor on its own: composed with the vertex
+    // offsets, every vertex must stay on the primary world copy the camera views, never a world
+    // width east or west of it
+    const QPointF placed = scene.worldFor(geometry.anchorCoordinate());
+    const double eastEdge = TileMath::geoToWorld(QGeoCoordinate(0, 180.0 - 1e-9)).x();
+    for (qsizetype i = 0; i < vertexCount; i++) {
+        float position[3];
+        std::memcpy(position, data.constData() + (i * qsizetype(sizeof(position))), sizeof(position));
+        QCOMPARE_LE(placed.x() + position[0], eastEdge);
+        QCOMPARE_GE(placed.x() + position[0], -eastEdge);
+    }
+
+    // The outline model shares the anchor through anchorOverride (GeoMapDrapedArea): placed by the
+    // same node, its vertices stay on that copy too
+    FlightPathGeometry outlineGeometry;
+    outlineGeometry.setScene(&scene);
+    outlineGeometry.setAnchorOverride(geometry.anchorCoordinate());
+    outlineGeometry.setPath(geometry.outline());
+    const QByteArray outlineData = outlineGeometry.vertexData();
+    const qsizetype vertexSize = FlightPathGeometry::kFloatsPerVertex * qsizetype(sizeof(float));
+    QVERIFY(outlineData.size() >= 2 * vertexSize);
+    for (qsizetype offset = 0; offset < outlineData.size(); offset += vertexSize) {
+        float x;
+        std::memcpy(&x, outlineData.constData() + offset, sizeof(x));
+        QCOMPARE_LE(placed.x() + x, eastEdge);
+        QCOMPARE_GE(placed.x() + x, -eastEdge);
+    }
+}
+
+void DrapedPolygonTest::_fullWorldOutlineStaysOnTheViewedCopy()
+{
+    // A full-world ring anchors at its longitude midpoint, so its seam vertex is exactly half a
+    // world from the anchor, and the sign of its wrapped longitude follows the viewed copy: +180
+    // once the camera has panned east across the antimeridian. Re-unwrapping that longitude is
+    // ambiguous and lands the outline a world east of the fill; the producer's exact offset must
+    // carry it instead (PR 15556 review).
+    GeoMapCamera camera;
+    camera.setViewportSize(QSizeF(800, 600));
+    camera.lookAt(QGeoCoordinate(0.0, 170.0), 0, 45, 2000);
+    GeoScene scene;
+    scene.setCamera(&camera);
+    scene.setTerrainScale(1.0);
+    // Panning on east across the antimeridian: the center world x grows past half a world and the
+    // scene origin re-anchors beyond it
+    camera.setCenter(QGeoCoordinate(0.0, -150.0));
+    SurfacePatchModel model;
+    model.setScene(&scene);
+    model.setDebugHills(true);
+    model.drainUpdates();
+
+    DrapedPolygonGeometry geometry;
+    geometry.setScene(&scene);
+    geometry.setSurfaceModel(&model);
+    geometry.setCoordinates({QVariant::fromValue(QGeoCoordinate(5, -180)), QVariant::fromValue(QGeoCoordinate(5, -60)),
+                             QVariant::fromValue(QGeoCoordinate(5, 60)), QVariant::fromValue(QGeoCoordinate(5, 180)),
+                             QVariant::fromValue(QGeoCoordinate(-5, 180)), QVariant::fromValue(QGeoCoordinate(-5, 60)),
+                             QVariant::fromValue(QGeoCoordinate(-5, -60)),
+                             QVariant::fromValue(QGeoCoordinate(-5, -180))});
+    QCoreApplication::processEvents();
+
+    const qsizetype vertexCount = geometry.vertexData().size() / qsizetype(3 * sizeof(float));
+    QVERIFY2(vertexCount >= 3, "no area draped over the surface inside the ring");
+
+    // Composed as GeoMapDrapedArea does, the outline circles the copy the camera views: the
+    // camera's own meridian is within its extent, not a world west of it
+    const QPointF placed = scene.worldFor(geometry.anchorCoordinate());
+    FlightPathGeometry outlineGeometry;
+    outlineGeometry.setScene(&scene);
+    outlineGeometry.setAnchorOverride(geometry.anchorCoordinate());
+    outlineGeometry.setStartWorldXOffset(geometry.outlineStartOffsetX());
+    outlineGeometry.setPath(geometry.outline());
+    const QByteArray outlineData = outlineGeometry.vertexData();
+    const qsizetype vertexSize = FlightPathGeometry::kFloatsPerVertex * qsizetype(sizeof(float));
+    QVERIFY(outlineData.size() >= 2 * vertexSize);
+    double minX = std::numeric_limits<double>::max();
+    double maxX = std::numeric_limits<double>::lowest();
+    for (qsizetype offset = 0; offset < outlineData.size(); offset += vertexSize) {
+        float x;
+        std::memcpy(&x, outlineData.constData() + offset, sizeof(x));
+        minX = qMin(minX, placed.x() + x);
+        maxX = qMax(maxX, placed.x() + x);
+    }
+    QCOMPARE_LE(minX, scene.sceneOrigin().x());
+    QCOMPARE_GE(maxX, scene.sceneOrigin().x());
 }
 
 void DrapedPolygonTest::_geometryRebuildsOnlyWhenItsSurfaceChanges()

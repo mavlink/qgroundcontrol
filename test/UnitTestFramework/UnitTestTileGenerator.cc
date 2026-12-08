@@ -13,9 +13,11 @@
 #include "QGCCacheTile.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMapEngine.h"
+#include "QGCMapTasks.h"
 #include "QGCMapUrlEngine.h"
 #include "QGCTileCacheWorker.h"
 #include "TileMath.h"
+#include "UnitTest.h"
 
 QGC_LOGGING_CATEGORY(UnitTestTileGeneratorLog, "Test.UnitTestTileGenerator")
 
@@ -117,6 +119,11 @@ QGCCacheTile* generateTile(const QString& hash)
         return new QGCCacheTile(hash, _syntheticTerrariumTileData(x, y, zoom), QStringLiteral("png"), type);
     }
 
+    return new QGCCacheTile(hash, syntheticImageTileData(), QStringLiteral("png"), type);
+}
+
+QByteArray syntheticImageTileData()
+{
     static const QByteArray placeholderImage = []() {
         QFile file(QStringLiteral(":/res/notile.png"));
         if (!file.open(QFile::ReadOnly)) {
@@ -125,7 +132,26 @@ QGCCacheTile* generateTile(const QString& hash)
         }
         return file.readAll();
     }();
-    return new QGCCacheTile(hash, placeholderImage, QStringLiteral("png"), type);
+    return placeholderImage;
+}
+
+bool waitForTileCache()
+{
+    // The cache runs its tasks in order: when it answers this one, it has answered the others
+    bool answered = false;
+    QObject receiver;
+    QGCGetTileDownloadListTask* const task = new QGCGetTileDownloadListTask(UINT64_MAX, 1);
+    (void) QObject::connect(task, &QGCGetTileDownloadListTask::tileListFetched, &receiver,
+                            [&answered](const QQueue<QGCTile*>& tiles) {
+                                qDeleteAll(tiles);
+                                answered = true;
+                            });
+    if (!getQGCMapEngine()->addTask(task)) {
+        task->deleteLater();  // addTask leaves a task it could not queue with the caller
+        return false;
+    }
+    return UnitTest::waitForCondition([&answered]() { return answered; }, TestTimeout::mediumMs(),
+                                      QStringLiteral("tile cache answered"));
 }
 
 void setForcedMissCount(int count)
