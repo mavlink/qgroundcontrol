@@ -75,6 +75,14 @@ public:
 
     void setContent3D(QObject* node);
 
+    /// The copy of a world point (mercator meters) that the scene shows: the world repeats east-west, and the one
+    /// nearest to the scene origin is where the view is. Everything placed in the scene goes through this, so a
+    /// coordinate across the antimeridian from the view lands next to it rather than a world away.
+    QPointF nearestWorld(const QPointF& world) const;
+
+    /// nearestWorld of a geographic coordinate
+    QPointF worldFor(const QGeoCoordinate& coordinate) const;
+
     /// Scene position for a geographic coordinate (double math internally;
     /// once a camera has anchored the origin the result is origin-relative
     /// and small enough for floats). Altitude (true meters, NaN treated as 0)

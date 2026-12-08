@@ -46,6 +46,19 @@ bool patchTouchesRegion(const TileMath::TileKey& key, const QRectF& region)
     return rect.marginsAdded(QMarginsF(margin, margin, margin, margin)).intersects(region);
 }
 
+/// patchTouchesRegion for a region of the canonical world, which is where terrain data is. A patch of any copy of
+/// the world draws it, and the world's east and west edges are one edge: a patch at either samples data at both.
+bool patchTouchesCanonicalRegion(const TileMath::TileKey& key, const QRectF& region)
+{
+    const TileMath::TileKey canonical = TileMath::canonicalKey(key);
+    for (const double copy : {0.0, -TileMath::worldSize(), TileMath::worldSize()}) {
+        if (patchTouchesRegion(canonical, region.translated(copy, 0))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 float maxHeightOf(const QList<float>& heights)
 {
     float maxHeight = 0.0f;
@@ -188,7 +201,7 @@ SurfaceModel::AddResult SurfaceModel::_addDesiredPatches(const QList<TileMath::T
         _samplePatch(key, data);
         _patches.insert(key, std::move(data));
         churnRects.append(patchRect(key));
-        _heightSource->requestTile(key);
+        _heightSource->requestTile(TileMath::canonicalKey(key));
         emit patchAdded(key);
         result.adds++;
     }
@@ -286,7 +299,7 @@ void SurfaceModel::_repinAncestors()
         const TileMath::TileKey key = it.key();
         for (int dy = -1; dy <= 1; dy++) {
             for (int dx = -1; dx <= 1; dx++) {
-                const TileMath::TileKey neighbor{key.x + dx, key.y + dy, key.zoom};
+                const TileMath::TileKey neighbor = TileMath::canonicalKey({key.x + dx, key.y + dy, key.zoom});
                 if (TileMath::isValidKey(neighbor)) {
                     pinChain(neighbor);
                 }
@@ -327,11 +340,13 @@ std::optional<SurfaceModel::Patch> SurfaceModel::patch(const TileMath::TileKey& 
         key, it.value().heights, true, false, it.value().edgeStep, it.value().edgeStepAt, it.value().edgeCliff};
 }
 
-std::optional<double> SurfaceModel::renderedHeightAt(const QPointF& world) const
+std::optional<double> SurfaceModel::renderedHeightAt(const QPointF& anyWorld) const
 {
+    // The patches are those of the copy of the world around the view
+    const QPointF world(TileMath::unwrapWorldX(anyWorld.x(), _camera->centerWorld().x()), anyWorld.y());
     // Finest first: a patch retiring behind resident replacements still overlaps them
     for (int zoom = TileMath::kMaxZoom; zoom >= TileMath::kMinZoom; zoom--) {
-        const TileMath::TileKey owner = TileMath::tileForWorld(world, zoom);
+        const TileMath::TileKey owner = TileMath::unwrappedTileForWorld(world, zoom);
         const QRectF ownerRect = patchRect(owner);
         // A point on a tile boundary maps to the east/south tile, but the west/north one draws it too
         const double onEdge = ownerRect.width() * 1e-9;
@@ -342,7 +357,7 @@ std::optional<double> SurfaceModel::renderedHeightAt(const QPointF& world) const
         for (int dy = 0; (dy <= northSteps) && (it == _patches.cend()); dy++) {
             for (int dx = 0; (dx <= westSteps) && (it == _patches.cend()); dx++) {
                 key = TileMath::TileKey{owner.x - dx, owner.y - dy, zoom};
-                it = TileMath::isValidKey(key) ? _patches.constFind(key) : _patches.cend();
+                it = _patches.constFind(key);
             }
         }
         if (it == _patches.cend()) {
@@ -516,10 +531,10 @@ QList<PatchMesh::Triangle> SurfaceModel::renderedTriangles(const RenderedPatch& 
                 const QPointF center = corner(row, col) + QPointF(cell / 2, -cell / 2);
                 // Down to the patches of the size of the cell, which draw all of it
                 for (int zoom = key.zoom + 1; (zoom <= std::min(finestZoom, cellZoom)) && !finerPatchDraws; zoom++) {
-                    finerPatchDraws = _patches.contains(TileMath::tileForWorld(center, zoom));
+                    finerPatchDraws = _patches.contains(TileMath::unwrappedTileForWorld(center, zoom));
                 }
                 if (!finerPatchDraws && (finestZoom > cellZoom)) {
-                    const TileMath::TileKey cellTile = TileMath::tileForWorld(center, cellZoom);
+                    const TileMath::TileKey cellTile = TileMath::unwrappedTileForWorld(center, cellZoom);
                     if (partlyDrawnFiner.contains(cellTile)) {
                         appendPartsNotDrawnFiner(cellTile);
                         continue;
@@ -553,7 +568,9 @@ QList<int> SurfaceModel::edgeLodDeltas(const TileMath::TileKey& key) const
 int SurfaceModel::_edgeDelta(const TileMath::TileKey& key, int dx, int dy) const
 {
     const TileMath::TileKey neighbor{key.x + dx, key.y + dy, key.zoom};
-    if (!TileMath::isValidKey(neighbor) || _patches.contains(neighbor)) {
+    // The world has a north and a south edge only: east and west it carries on into its next copy
+    const bool beyondWorldEdge = (neighbor.y < 0) || (neighbor.y >= (1 << key.zoom));
+    if (beyondWorldEdge || _patches.contains(neighbor)) {
         return 0;  // world edge or same-zoom neighbor: unconstrained
     }
     // First resident ancestor of the missing same-zoom neighbor is the coarse
@@ -624,9 +641,11 @@ QRectF SurfaceModel::_visibleGroundRect(double terrainZ) const
     // tiles near the camera could otherwise never be discovered
     include(cameraGround);
 
-    const double half = TileMath::worldSize() / 2.0;
-    return QRectF(QPointF(minX, minY), QPointF(maxX, maxY))
-        .intersected(QRectF(-half, -half, TileMath::worldSize(), TileMath::worldSize()));
+    // The world repeats east-west, so the view is not cut at the antimeridian: the patches are those of one world's
+    // width around the center, whichever copies of the world that takes
+    const double size = TileMath::worldSize();
+    const QRectF viewedWorld(_camera->centerWorld().x() - (size / 2.0), -size / 2.0, size, size);
+    return QRectF(QPointF(minX, minY), QPointF(maxX, maxY)).intersected(viewedWorld);
 }
 
 /// Tallest resident terrain in scene units (heights render scaled by the
@@ -677,9 +696,15 @@ QList<TileMath::TileKey> SurfaceModel::_desiredPatches(const QRectF& visible, co
 
     QList<TileMath::TileKey> desired;
 
-    const TileMath::TileKey root{0, 0, 0};
-    if (visible.intersects(patchRect(root))) {
-        queue.push(Entry{_projectedPixels(root, cameraGround, cameraHeight), root});
+    // One root for each copy of the world in view: more than one over the antimeridian
+    const double half = TileMath::worldSize() / 2.0;
+    const int firstRoot = static_cast<int>(std::floor((visible.left() + half) / TileMath::worldSize()));
+    const int lastRoot = static_cast<int>(std::floor((visible.right() + half) / TileMath::worldSize()));
+    for (int rootX = firstRoot; rootX <= lastRoot; rootX++) {
+        const TileMath::TileKey root{rootX, 0, 0};
+        if (visible.intersects(patchRect(root))) {
+            queue.push(Entry{_projectedPixels(root, cameraGround, cameraHeight), root});
+        }
     }
 
     while (!queue.empty()) {
@@ -728,7 +753,7 @@ void SurfaceModel::_fieldRegionChanged(const QRectF& worldRect)
     // the inflated-rect contact test.
     int remeshed = 0;
     for (auto it = _patches.begin(); it != _patches.end(); ++it) {
-        if (!patchTouchesRegion(it.key(), worldRect)) {
+        if (!patchTouchesCanonicalRegion(it.key(), worldRect)) {
             continue;
         }
         _samplePatch(it.key(), it.value());
@@ -751,7 +776,7 @@ void SurfaceModel::_samplePatch(const TileMath::TileKey& key, PatchData& data)
 {
     const bool monitorCliffs = SettingsManager::instance()->flyViewSettings()->geoMapDebugUI()->rawValue().toBool();
     PatchSampler::EdgeStep edgeStep;
-    data.heights = _field->samplePatch(key, kGridSize, monitorCliffs ? &edgeStep : nullptr);
+    data.heights = _field->samplePatch(TileMath::canonicalKey(key), kGridSize, monitorCliffs ? &edgeStep : nullptr);
     data.maxHeight = maxHeightOf(data.heights);
     data.edgeStep = edgeStep.step;
     data.edgeCliff = false;

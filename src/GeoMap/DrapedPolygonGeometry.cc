@@ -1,5 +1,8 @@
 #include "DrapedPolygonGeometry.h"
 
+#include <cmath>
+#include <optional>
+
 #include <QtCore/QByteArray>
 #include <QtCore/QRectF>
 
@@ -15,14 +18,21 @@ constexpr int kDrapedFloatsPerVertex = 3;
 /// without an area, which overlap no patch.
 constexpr double kDrapedBoundsMargin = 1.0;
 
-QList<QPointF> worldRing(const QVariantList& coordinates)
+/// Each vertex is the copy nearest to the one before it, the first to referenceX when there is one: an edge takes
+/// the short way, over the antimeridian when that is nearer
+QList<QPointF> worldRing(const QVariantList& coordinates, std::optional<double> referenceX = std::nullopt)
 {
     QList<QPointF> ring;
     ring.reserve(coordinates.size());
     for (const QVariant& variant : coordinates) {
         const QGeoCoordinate coordinate = variant.value<QGeoCoordinate>();
         if (coordinate.isValid()) {
-            ring.append(TileMath::geoToWorld(coordinate));
+            QPointF world = TileMath::geoToWorld(coordinate);
+            if (referenceX) {
+                world.setX(TileMath::unwrapWorldX(world.x(), *referenceX));
+            }
+            referenceX = world.x();
+            ring.append(world);
         }
     }
     return ring;
@@ -86,7 +96,7 @@ void DrapedPolygonGeometry::setCoordinates(const QVariantList& coordinates)
         return;
     }
     _coordinates = coordinates;
-    _ring = worldRing(coordinates);
+    _updateRings();
     emit coordinatesChanged();
     _scheduleRebuild();
 }
@@ -117,12 +127,40 @@ void DrapedPolygonGeometry::setHoles(const QVariantList& holes)
         return;
     }
     _holes = holes;
-    _holeRings.clear();
-    for (const QVariant& hole : holes) {
-        _holeRings.append(worldRing(hole.toList()));
-    }
+    _updateRings();
     emit holesChanged();
     _scheduleRebuild();
+}
+
+void DrapedPolygonGeometry::_updateRings()
+{
+    _ring = worldRing(_coordinates);
+    _holeRings.clear();
+    for (const QVariant& hole : std::as_const(_holes)) {
+        _holeRings.append(worldRing(hole.toList(), _ring.isEmpty() ? std::nullopt : std::optional(_ring.first().x())));
+    }
+}
+
+void DrapedPolygonGeometry::_moveToViewedCopy()
+{
+    if (!_scene || _ring.isEmpty()) {
+        return;
+    }
+    const double offset = _scene->nearestWorld(_ring.first()).x() - _ring.first().x();
+    const double copies = std::round(offset / TileMath::worldSize());
+    if (copies == 0.0) {
+        return;
+    }
+    const double shift = copies * TileMath::worldSize();
+    for (QPointF& point : _ring) {
+        point.rx() += shift;
+    }
+    for (QList<QPointF>& hole : _holeRings) {
+        for (QPointF& point : hole) {
+            point.rx() += shift;
+        }
+    }
+    _inputsChanged = true;
 }
 
 void DrapedPolygonGeometry::_scheduleRebuild(bool surfaceOnly)
@@ -228,6 +266,7 @@ void DrapedPolygonGeometry::_rebuild()
 {
     _rebuildPending = false;
 
+    _moveToViewedCopy();
     const bool hasPolygon = _scene && _surfaceModel && (_ring.size() >= (_closed ? 3 : 2));
     if (_inputsChanged) {
         _pieces.clear();

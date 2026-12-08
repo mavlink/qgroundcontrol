@@ -296,7 +296,7 @@ void GeoMapItem::_updatePosition()
         altitude = _surfaceModel->terrainHeightAt(_coordinate);
     }
 
-    const QPointF world = TileMath::geoToWorld(_coordinate);
+    const QPointF world = _scene->worldFor(_coordinate);
     const double sceneZ = altitude * _scene->verticalScale() * _scene->terrainScale();
     const QPointF origin = _scene->sceneOrigin();
     _setScenePosition(QVector3D(static_cast<float>(world.x() - origin.x()), static_cast<float>(world.y() - origin.y()),

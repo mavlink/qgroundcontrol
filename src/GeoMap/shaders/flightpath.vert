@@ -1,11 +1,12 @@
-// Flight-path ribbon expansion: each centerline vertex carries the path's
-// unit 3D tangent (NORMAL) and a side flag (UV0.x). Expand perpendicular to
-// both the tangent and the view direction (billboarding) so the ribbon faces
-// the camera for any segment orientation — including vertical climbs, which
-// a fixed horizontal expansion would render edge-on and invisible. Half the
-// line width is converted from pixels to scene units at this vertex's
-// distance from the camera so the width stays constant on screen. UV0.y is
-// the highlight flag (see FlightPathGeometry).
+// Flight-path ribbon expansion: each centerline vertex carries the unit 3D
+// directions of the segments into and out of its point (NORMAL and TANGENT,
+// the same at an end of a line) and a side flag (UV0.x). Expand across the
+// view (billboarding) so the ribbon faces the camera for any segment
+// orientation, including vertical climbs, which a fixed horizontal expansion
+// would render edge-on and invisible. Half the line width is converted from
+// pixels to scene units at this vertex's distance from the camera so the
+// width stays constant on screen. UV0.y is the highlight flag (see
+// FlightPathGeometry).
 VARYING float vHighlight;
 
 void MAIN()
@@ -15,16 +16,33 @@ void MAIN()
     vec3 viewVec = worldCenter - CAMERA_POSITION;
     float dist = length(viewVec);
     float unitsPerPixel = screenFactor * dist;
-    // Model-space tangent transforms with the model matrix (this also
-    // flattens vertical tangents along with the terrain in 2D mode)
-    vec3 worldTangent = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
-    vec3 perp = cross(worldTangent, viewVec / max(dist, 1e-6));
-    float perpLen = length(perp);
-    // Degenerate (segment seen end-on or flattened to a point): any
-    // perpendicular works; use the camera's right vector
-    vec3 sideDir = (perpLen > 1e-4) ? (perp / perpLen)
-                                    : vec3(VIEW_MATRIX[0][0], VIEW_MATRIX[1][0], VIEW_MATRIX[2][0]);
-    vec3 worldPos = worldCenter + (sideDir * (UV0.x * 0.5 * lineWidth * unitsPerPixel));
+    // Model-space directions transform with the model matrix (this also
+    // flattens vertical ones along with the terrain in 2D mode). Across a
+    // segment is perpendicular to it and to the view.
+    vec3 viewDir = viewVec / max(dist, 1e-6);
+    vec3 acrossIn = cross((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz, viewDir);
+    vec3 acrossOut = cross((MODEL_MATRIX * vec4(TANGENT, 0.0)).xyz, viewDir);
+    float inLen = length(acrossIn);
+    float outLen = length(acrossOut);
+    // Degenerate (segment seen end-on or flattened to a point): the other
+    // segment's stands in, or the camera's right vector when both are
+    vec3 cameraRight = vec3(VIEW_MATRIX[0][0], VIEW_MATRIX[1][0], VIEW_MATRIX[2][0]);
+    vec3 unitIn = (inLen > 1e-4) ? (acrossIn / inLen) : ((outLen > 1e-4) ? (acrossOut / outLen) : cameraRight);
+    vec3 unitOut = (outLen > 1e-4) ? (acrossOut / outLen) : unitIn;
+    // The pair is shared by both segments. Set out along the direction
+    // between theirs, it is longer by as much as that is narrower across
+    // each, which keeps the line's width through the bend as it is seen: a
+    // climb seen from above has no bend. The widening is capped, so a bend
+    // back on itself narrows instead of reaching far beyond the point.
+    vec3 between = unitIn + unitOut;
+    float betweenLen = length(between);
+    vec3 sideDir = unitOut;
+    float widen = 1.0;
+    if (betweenLen > 1e-4) {
+        sideDir = between / betweenLen;
+        widen = min(1.0 / max(dot(sideDir, unitOut), 1e-4), 4.0);
+    }
+    vec3 worldPos = worldCenter + (sideDir * (UV0.x * 0.5 * lineWidth * unitsPerPixel * widen));
     // Scaling view-space position leaves the screen position unchanged but
     // shrinks depth: in 2D mode (depthPull > 0) this defeats the depth test
     // against the flattened terrain, which keeps a residual height above the

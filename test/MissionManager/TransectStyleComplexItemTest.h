@@ -26,6 +26,8 @@ private slots:
     void _testAltitudes();
     void _amslAltitudeIsUnknownWithoutTerrainHeights_data();
     void _amslAltitudeIsUnknownWithoutTerrainHeights();
+    void _boundingCubeHoldsTransects_data();
+    void _boundingCubeHoldsTransects();
 
 private:
     std::unique_ptr<MultiSignalSpy> _multiSpy;

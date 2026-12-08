@@ -23,6 +23,10 @@
 ///
 /// Tile addressing: standard slippy scheme — tile (0,0) is the north-west corner,
 /// x grows east, y grows south.
+///
+/// The world repeats east-west. A world x beyond the +/-180 degree edges, and a tile x beyond the tiles of its
+/// zoom, are "unwrapped": they address a copy of the world next to the canonical one, so that a view over the
+/// antimeridian is continuous. canonicalKey and wrapWorldX map them back onto the canonical world.
 namespace TileMath {
 
 constexpr double kEarthRadius = 6378137.0;    ///< WGS84 equatorial radius (m)
@@ -60,10 +64,20 @@ double worldSize();
 /// True if zoom is within [kMinZoom, kMaxZoom] and x/y address a tile at that zoom
 bool isValidKey(const TileKey& key);
 
+/// The tile of the canonical world that an unwrapped key is a copy of
+TileKey canonicalKey(const TileKey& key);
+
+/// World x on the canonical world, in [-worldSize/2, worldSize/2]. An x already there is returned as it is, so
+/// both edges stay themselves.
+double wrapWorldX(double worldX);
+
+/// World x of the copy of worldX that is nearest to referenceX
+double unwrapWorldX(double worldX, double referenceX);
+
 /// Geo -> world meters. Latitude is clamped to +/-kMaxLatitude.
 QPointF geoToWorld(const QGeoCoordinate& coord);
 
-/// World meters -> geo (altitude 0)
+/// World meters -> geo (altitude 0). An unwrapped x gives the longitude of its place on the canonical world.
 QGeoCoordinate worldToGeo(const QPointF& world);
 
 /// Mercator scale factor 1/cos(lat): how many mercator meters one true ground
@@ -75,11 +89,14 @@ double mercatorScale(double latitude);
 /// Edge length of one tile at zoom, in world meters
 double tileSpanAtZoom(int zoom);
 
-/// South-west (minimum x/y) corner of a tile in world meters
+/// South-west (minimum x/y) corner of a tile in world meters. An unwrapped key gives the corner of that copy.
 QPointF tileMinCorner(const TileKey& key);
 
 /// Tile containing a world point. World coordinates are clamped to the world extent.
 TileKey tileForWorld(const QPointF& world, int zoom);
+
+/// As tileForWorld, but x is not clamped: a point beyond the world's east or west edge gives an unwrapped key
+TileKey unwrappedTileForWorld(const QPointF& world, int zoom);
 
 /// World meters spanned by one pixel of a kTilePixels tile at zoom (equator)
 double metersPerPixelAtZoom(int zoom);

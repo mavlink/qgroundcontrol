@@ -439,13 +439,7 @@ void TransectStyleComplexItem::_rebuildTransects(void)
         break;
     }
 
-    // Calc bounding cube
-    double north = 0.0;
-    double south = 180.0;
-    double east  = 0.0;
-    double west  = 360.0;
-    double bottom = 100000.;
-    double top = 0.;
+    QList<QGeoCoordinate> transectCoordinates;
     // Generate the visuals transect representation
     _visualTransectPoints.clear();
     _visualTransectEntryIndices.clear();
@@ -458,20 +452,11 @@ void TransectStyleComplexItem::_rebuildTransects(void)
                 _visualTransectExitIndices.append(_visualTransectPoints.count());
             }
             _visualTransectPoints.append(QVariant::fromValue(coordInfo.coord));
-            double lat = coordInfo.coord.latitude()  + 90.0;
-            double lon = coordInfo.coord.longitude() + 180.0;
-            north   = fmax(north, lat);
-            south   = fmin(south, lat);
-            east    = fmax(east,  lon);
-            west    = fmin(west,  lon);
-            bottom  = fmin(bottom, coordInfo.coord.altitude());
-            top     = fmax(top, coordInfo.coord.altitude());
+            transectCoordinates.append(coordInfo.coord);
         }
     }
     //-- Update bounding cube for airspace management control
-    _setBoundingCube(QGCGeoBoundingCube(
-                         QGeoCoordinate(north - 90.0, west - 180.0, bottom),
-                         QGeoCoordinate(south - 90.0, east - 180.0, top)));
+    _setBoundingCube(QGCGeoBoundingCube::around(transectCoordinates));
     emit visualTransectPointsChanged();
 
     _entryCoordinate = _visualTransectPoints.count() ? _visualTransectPoints.first().value<QGeoCoordinate>() : QGeoCoordinate();

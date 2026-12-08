@@ -78,7 +78,13 @@ public:
     static constexpr qreal kDefault3DTilt = 55.0;
 
     QGeoCoordinate center() const;
+    /// The world repeats east-west: the view moves to the copy of center nearest to where it is, so a center
+    /// across the antimeridian is a short move over it rather than a trip around the world.
     void setCenter(const QGeoCoordinate& center);
+
+    /// The center in world meters. Its x is unwrapped (see TileMath): it leaves the canonical world when the view
+    /// pans over the antimeridian. Everything the camera reports in world meters is in this frame.
+    QPointF centerWorld() const { return _centerWorld; }
 
     /// False until the camera is explicitly positioned (setCenter/lookAt). The
     /// construction-default pose is null island; consumers must not treat it as
@@ -324,6 +330,8 @@ signals:
 
 private:
     void _setCenterWorld(const QPointF& world);
+    /// The copy of a world point nearest to referenceX; the point itself until the camera is positioned
+    QPointF _nearestWorld(const QPointF& world, double referenceX) const;
     /// Shift the center so the point anchorWorld (at height anchorZ) appears under screenPos
     void _anchorToScreen(const QPointF& anchorWorld, const QPointF& screenPos, double anchorZ = 0.0);
     static qreal _normalizedHeading(qreal heading);

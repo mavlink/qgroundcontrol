@@ -107,6 +107,8 @@ private slots:
     void _testVehicleClassComboChangesToolStrip();
     void _testComplexItemEditorFitsInspector();
     void _testOpenedPlanShowsMissionTab();
+    void _testOpenedPlanFitsTheFreeMapArea_data();
+    void _testOpenedPlanFitsTheFreeMapArea();
     void _testConnectedVehicleFixesVehicleChoiceAndEnablesVehicleActions();
     void _testFenceTabAddsSelectsAndEditsFences();
     void _testBreachReturnPointOnlyForArduPilotPlanes_data();

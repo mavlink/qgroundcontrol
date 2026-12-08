@@ -46,8 +46,12 @@ bool HeightField::insertTile(const TileMath::TileKey& key, ElevationTilePyramid:
     return true;
 }
 
-double HeightField::heightAt(const QPointF& world) const
+double HeightField::heightAt(const QPointF& unwrappedWorld) const
 {
+    // The east edge of the world is its west edge: one answer for the antimeridian, from the tile to its east
+    const double half = TileMath::worldSize() / 2.0;
+    const double wrappedX = TileMath::wrapWorldX(unwrappedWorld.x());
+    const QPointF world((wrappedX >= half) ? -half : wrappedX, unwrappedWorld.y());
     const TileMath::TileKey query = TileMath::tileForWorld(world, TileMath::kMaxZoom);
 
     // Memoized fast path: the last resolved tile answers when the position

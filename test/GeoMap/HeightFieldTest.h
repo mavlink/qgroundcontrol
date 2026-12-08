@@ -16,6 +16,7 @@ private slots:
     void _pinnedTilesSurviveInsertPressure();
     void _evictionEmitsRegionChanged();
     void _sharedEdgeIdentity();
+    void _sharedEdgeIdentityAcrossBackingTiles_data();
     void _sharedEdgeIdentityAcrossBackingTiles();
     void _sharedEdgeIdentityFineNextToAncestorBacked();
     void _crossZoomVertexIdentity();

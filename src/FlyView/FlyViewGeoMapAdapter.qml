@@ -28,6 +28,8 @@ Item {
     property var planMasterController
     property bool pipMode: false // true: map is shown in a small pip mode
     property rect viewportRect: Qt.rect(0, 0, width, height)  // Map area the vehicle is kept within
+    // Map area a mission is fit to, see MapFitFunctions. viewportRect is in the full view whichever map shows there.
+    readonly property rect centerViewport: pipMode ? Qt.rect(0, 0, width, height) : viewportRect
     property var occluders: []                               // Rects within the viewport covered by UI
     property real chromeTopMargin: 0     // Map controls on the right edge start below this
     property real chromeBottomMargin: 0  // Map overlays on the bottom left stay above this

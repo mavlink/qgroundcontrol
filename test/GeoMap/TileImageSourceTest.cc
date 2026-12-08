@@ -90,6 +90,7 @@ public:
     using QNetworkAccessManager::QNetworkAccessManager;
 
     QByteArray body;
+    QList<QByteArray> bodySequence;  ///< served one a request, in order, before body
     QNetworkReply::NetworkError error = QNetworkReply::NoError;
     int requestCount = 0;
     bool holdReplies = false;     ///< replies stay open until finished manually
@@ -99,7 +100,8 @@ protected:
     QNetworkReply* createRequest(Operation, const QNetworkRequest& request, QIODevice*) final
     {
         requestCount++;
-        CannedReply* const reply = new CannedReply(request, body, error, this, holdReplies);
+        const QByteArray replyBody = bodySequence.isEmpty() ? body : bodySequence.takeFirst();
+        CannedReply* const reply = new CannedReply(request, replyBody, error, this, holdReplies);
         if (holdReplies) {
             replies.append(reply);
         }
@@ -112,6 +114,31 @@ QByteArray pngBody()
 {
     QImage image(32, 32, QImage::Format_RGB32);
     image.fill(Qt::darkGreen);
+    QByteArray data;
+    QBuffer buffer(&data);
+    if (!buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "PNG")) {
+        return QByteArray();
+    }
+    return data;
+}
+
+/// What Bing serves, instead of an HTTP error, for a tile it has no imagery of
+QByteArray bingNoTileBody()
+{
+    QFile file(QStringLiteral(":/res/BingNoTileBytes.dat"));
+    return file.open(QFile::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+/// A tile image with a different color in each quarter
+QByteArray quarteredPngBody()
+{
+    QImage image(64, 64, QImage::Format_RGB32);
+    const QColor colors[2][2] = {{Qt::red, Qt::green}, {Qt::blue, Qt::yellow}};
+    for (int y = 0; y < image.height(); y++) {
+        for (int x = 0; x < image.width(); x++) {
+            image.setPixelColor(x, y, colors[y / 32][x / 32]);
+        }
+    }
     QByteArray data;
     QBuffer buffer(&data);
     if (!buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "PNG")) {
@@ -319,32 +346,171 @@ void TileImageSourceTest::_networkGarbageBodyFailsAndNotCached()
     QCOMPARE(nam.requestCount, 2);
 }
 
-void TileImageSourceTest::_bingPlaceholderNotDelivered()
+void TileImageSourceTest::_tileWithoutImageryShowsCoarserTile_data()
 {
+    QTest::addColumn<bool>("coarserImagery");
+    QTest::newRow("a coarser tile has imagery") << true;
+    QTest::newRow("no coarser tile has imagery either") << false;
+}
+
+void TileImageSourceTest::_tileWithoutImageryShowsCoarserTile()
+{
+    QFETCH(bool, coarserImagery);
+
     // Bing serves a placeholder image instead of an HTTP error where it has
     // no imagery: it decodes fine, but delivering or caching it would drape
     // it onto patches
-    QFile file(QStringLiteral(":/res/BingNoTileBytes.dat"));
-    QVERIFY(file.open(QFile::ReadOnly));
-    const QByteArray placeholder = file.readAll();
+    const QByteArray placeholder = bingNoTileBody();
     QVERIFY(!placeholder.isEmpty());
 
-    const TileMath::TileKey key{kKey.x + 14, kKey.y, kKey.zoom};
+    // The north-east quarter of its parent; each row has tiles of its own, which the cache keeps
+    const TileMath::TileKey key{coarserImagery ? 4321 : 4341, 2866, 13};
     MockNam nam;
     nam.body = placeholder;
+    if (coarserImagery) {
+        nam.bodySequence = {placeholder, quarteredPngBody()};
+    }
     TileImageSource source(QStringLiteral("Bing Hybrid"), nullptr, &nam);
     QSignalSpy readySpy(&source, &TileImageSource::tileImageReady);
     QSignalSpy failedSpy(&source, &TileImageSource::tileImageFailed);
 
-    UnitTestTileGenerator::setForcedMissCount(1);
+    // Every cache lookup misses, so each tile is asked of the network
+    UnitTestTileGenerator::setForcedMissCount(100);
     const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
 
-    expectLogMessage("GeoMap.TileImageSource", QtWarningMsg, QRegularExpression(QStringLiteral("no-tile placeholder")));
+    if (coarserImagery) {
+        const int requestId = source.requestTileImage(key);
+        QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, 5000);
+        QCOMPARE(readySpy.first().at(0).toInt(), requestId);
+        QCOMPARE(nam.requestCount, 2);
+        // The part of the coarser tile that the tile covers
+        const QImage image = readySpy.first().at(1).value<QImage>();
+        QCOMPARE(image.size(), QSize(32, 32));
+        QCOMPARE(image.pixelColor(0, 0), QColor(Qt::green));
+        QCOMPARE(image.pixelColor(31, 31), QColor(Qt::green));
+        QVERIFY(failedSpy.isEmpty());
+
+        // The tile is known to have no imagery: asked for again, only the coarser one is fetched
+        source.requestTileImage(key);
+        QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 2, 5000);
+        QCOMPARE(nam.requestCount, 2);  // the coarser tile was cached
+        return;
+    }
+
+    expectLogMessage("GeoMap.TileImageSource", QtWarningMsg, QRegularExpression(QStringLiteral("no imagery")));
     source.requestTileImage(key);
     QTRY_COMPARE_WITH_TIMEOUT(failedSpy.count(), 1, 5000);
     verifyExpectedLogMessage();
-    QCOMPARE(nam.requestCount, 1);
+    QCOMPARE(nam.requestCount, TileImageSource::kMaxCoarserTileLevels + 1);
     QVERIFY(readySpy.isEmpty());
+
+    // All of them are known to have no imagery: asked for again, the tile fails without another fetch
+    source.requestTileImage(key);
+    QTRY_COMPARE_WITH_TIMEOUT(failedSpy.count(), 2, 5000);
+    QCOMPARE(nam.requestCount, TileImageSource::kMaxCoarserTileLevels + 1);
+    QVERIFY(readySpy.isEmpty());
+}
+
+void TileImageSourceTest::_imageWithinStaysInsideTheImage()
+{
+    // An image of fewer pixels than the tiles within it at this depth, as a tile shown from a far coarser one has:
+    // the last tile's part starts past the last pixel when rounded, and is that pixel
+    QImage image(8, 8, QImage::Format_RGB32);
+    image.fill(Qt::blue);
+    image.setPixelColor(7, 7, Qt::red);
+    const TileMath::TileKey imageKey{3, 5, 6};
+    const TileMath::TileKey lastTileWithin{(3 << 4) + 15, (5 << 4) + 15, 10};
+
+    const QImage part = TileImageSource::imageWithin(image, imageKey, lastTileWithin);
+    QCOMPARE(part.size(), QSize(1, 1));
+    QCOMPARE(part.pixelColor(0, 0), QColor(Qt::red));
+
+    const QImage firstPart = TileImageSource::imageWithin(image, imageKey, TileMath::TileKey{3 << 4, 5 << 4, 10});
+    QCOMPARE(firstPart.pixelColor(0, 0), QColor(Qt::blue));
+}
+
+void TileImageSourceTest::_tilesWithoutImageryAreForgottenBeyondLimit()
+{
+    const QByteArray placeholder = bingNoTileBody();
+    QVERIFY(!placeholder.isEmpty());
+
+    // Three tiles without imagery, each within a coarser tile of its own that has some
+    const QList<TileMath::TileKey> keys = {{4401, 2860, 13}, {4403, 2860, 13}, {4405, 2860, 13}};
+    MockNam nam;
+    nam.body = placeholder;
+    for (qsizetype i = 0; i < keys.size(); i++) {
+        nam.bodySequence.append(placeholder);
+        nam.bodySequence.append(quarteredPngBody());
+    }
+    TileImageSource source(QStringLiteral("Bing Hybrid"), nullptr, &nam);
+    source.setMaxTilesWithoutImagery(2);
+    QSignalSpy readySpy(&source, &TileImageSource::tileImageReady);
+    QSignalSpy failedSpy(&source, &TileImageSource::tileImageFailed);
+
+    UnitTestTileGenerator::setForcedMissCount(100);
+    const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+
+    for (qsizetype i = 0; i < keys.size(); i++) {
+        source.requestTileImage(keys[i]);
+        QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), i + 1, 5000);
+    }
+    QCOMPARE(nam.requestCount, 6);
+
+    // The last tile is remembered: only its coarser tile is looked up, and that one was cached
+    source.requestTileImage(keys.last());
+    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 4, 5000);
+    QCOMPARE(nam.requestCount, 6);
+
+    // The third tile was one more than are remembered, which forgot the first: it is asked for once more
+    source.requestTileImage(keys.first());
+    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 5, 5000);
+    QCOMPARE(nam.requestCount, 7);
+    QVERIFY(failedSpy.isEmpty());
+}
+
+void TileImageSourceTest::_tilesWithinOneCoarserTileShareItsFetch()
+{
+    const QByteArray placeholder = bingNoTileBody();
+    QVERIFY(!placeholder.isEmpty());
+
+    // The four tiles of one coarser tile, none with imagery of its own, and the color of the quarter each one is
+    const QList<TileMath::TileKey> keys = {{4420, 2860, 13}, {4421, 2860, 13}, {4420, 2861, 13}, {4421, 2861, 13}};
+    const QList<QColor> colors = {Qt::red, Qt::green, Qt::blue, Qt::yellow};
+    MockNam nam;
+    nam.body = placeholder;
+    nam.bodySequence = {placeholder, placeholder, placeholder, placeholder, quarteredPngBody()};
+    nam.holdReplies = true;
+    TileImageSource source(QStringLiteral("Bing Hybrid"), nullptr, &nam);
+    QSignalSpy readySpy(&source, &TileImageSource::tileImageReady);
+    QSignalSpy failedSpy(&source, &TileImageSource::tileImageFailed);
+
+    UnitTestTileGenerator::setForcedMissCount(100);
+    const auto guard = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
+
+    QList<int> requestIds;
+    for (const TileMath::TileKey& key : keys) {
+        requestIds.append(source.requestTileImage(key));
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(nam.replies.count(), 4, 5000);
+    for (int i = 0; i < 4; i++) {
+        nam.replies.at(i)->finishNow();
+    }
+    QTRY_COMPARE_GE_WITH_TIMEOUT(nam.replies.count(), 5, 5000);
+
+    // One of them is no longer wanted: the fetch goes on for the others
+    source.cancelRequest(requestIds.last());
+
+    // The one fetch of the coarser tile answers all of them, each with its own quarter
+    nam.replies.at(4)->finishNow();
+    QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 3, 5000);
+    for (const QList<QVariant>& ready : readySpy) {
+        const qsizetype index = requestIds.indexOf(ready.at(0).toInt());
+        QVERIFY(index >= 0 && index < 3);
+        QCOMPARE(ready.at(1).value<QImage>().pixelColor(0, 0), colors.at(index));
+    }
+    QCOMPARE(nam.requestCount, 5);
+    QCOMPARE(source.pendingCount(), 0);
+    QVERIFY(failedSpy.isEmpty());
 }
 
 void TileImageSourceTest::_cachedUnusableTileFallsBackToNetwork()

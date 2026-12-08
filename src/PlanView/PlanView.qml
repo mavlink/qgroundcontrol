@@ -205,8 +205,10 @@ Item {
             fileDialog.openForSave()
         }
 
+        // Once the panel has moved to the tab of the new items, which it does later: the mission status of the
+        // Mission tab takes part of the map
         function fitViewportToItems() {
-            mapFitFunctions.fitMapViewportToMissionItems()
+            Qt.callLater(() => mapFitFunctions.fitMapViewportToMissionItems())
         }
 
         function saveKmlToSelectedFile() {
@@ -225,7 +227,7 @@ Item {
 
         function onNewItemsFromVehicle() {
             if (_visualItems && _visualItems.count !== 1) {
-                mapFitFunctions.fitMapViewportToMissionItems()
+                _planMasterController.fitViewportToItems()
             }
             _missionController.setCurrentPlanViewSeqNum(0, true)
         }

@@ -78,9 +78,22 @@ void GeoScene::setContent3D(QObject* node)
     emit content3DChanged();
 }
 
+QPointF GeoScene::nearestWorld(const QPointF& world) const
+{
+    if (!_originSet) {
+        return world;
+    }
+    return QPointF(TileMath::unwrapWorldX(world.x(), _origin.x()), world.y());
+}
+
+QPointF GeoScene::worldFor(const QGeoCoordinate& coordinate) const
+{
+    return nearestWorld(TileMath::geoToWorld(coordinate));
+}
+
 QVector3D GeoScene::scenePositionFor(const QGeoCoordinate& coordinate) const
 {
-    const QPointF world = TileMath::geoToWorld(coordinate);
+    const QPointF world = worldFor(coordinate);
     const double altitude = std::isfinite(coordinate.altitude()) ? coordinate.altitude() : 0.0;
     return QVector3D(static_cast<float>(world.x() - _origin.x()), static_cast<float>(world.y() - _origin.y()),
                      static_cast<float>(altitude * verticalScale()));
@@ -91,7 +104,7 @@ QVariant GeoScene::screenPositionFor(const QGeoCoordinate& coordinate) const
     if (!_camera) {
         return {};
     }
-    const QPointF world = TileMath::geoToWorld(coordinate);
+    const QPointF world = worldFor(coordinate);
     const double altitude = std::isfinite(coordinate.altitude()) ? coordinate.altitude() : 0.0;
     const auto screen = _camera->worldToScreen(world, altitude * verticalScale() * _terrainScale);
     return screen ? QVariant(*screen) : QVariant();
@@ -115,7 +128,7 @@ void GeoScene::_maybeReanchor()
     if (!_camera) {
         return;
     }
-    const QPointF cameraWorld = TileMath::geoToWorld(_camera->center());
+    const QPointF cameraWorld = _camera->centerWorld();
     if (_originSet) {
         const QPointF offset = cameraWorld - _origin;
         if (QPointF::dotProduct(offset, offset) < (kReanchorDistance * kReanchorDistance)) {

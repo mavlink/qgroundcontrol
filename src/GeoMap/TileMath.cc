@@ -30,7 +30,7 @@ QPointF geoToWorld(const QGeoCoordinate& coord)
 
 QGeoCoordinate worldToGeo(const QPointF& world)
 {
-    const double lon = qRadiansToDegrees(world.x() / kEarthRadius);
+    const double lon = (wrapWorldX(world.x()) / worldSize()) * 360.0;
     const double lat = qRadiansToDegrees(2.0 * std::atan(std::exp(world.y() / kEarthRadius)) - M_PI_2);
     return QGeoCoordinate(lat, lon, 0);
 }
@@ -48,6 +48,26 @@ bool isValidKey(const TileKey& key)
     }
     const int tilesAtZoom = 1 << key.zoom;
     return (key.x >= 0) && (key.x < tilesAtZoom) && (key.y >= 0) && (key.y < tilesAtZoom);
+}
+
+TileKey canonicalKey(const TileKey& key)
+{
+    const int tilesAtZoom = 1 << std::clamp(key.zoom, kMinZoom, kMaxZoom);
+    return TileKey{((key.x % tilesAtZoom) + tilesAtZoom) % tilesAtZoom, key.y, key.zoom};
+}
+
+double wrapWorldX(double worldX)
+{
+    const double half = worldSize() / 2.0;
+    if ((worldX >= -half) && (worldX <= half)) {
+        return worldX;
+    }
+    return std::remainder(worldX, worldSize());
+}
+
+double unwrapWorldX(double worldX, double referenceX)
+{
+    return referenceX + std::remainder(worldX - referenceX, worldSize());
 }
 
 double tileSpanAtZoom(int zoom)
@@ -78,6 +98,16 @@ TileKey tileForWorld(const QPointF& world, int zoom)
     key.zoom = clampedZoom;
     key.x = std::clamp(static_cast<int>(std::floor((x + half) / span)), 0, tileCount - 1);
     key.y = std::clamp(static_cast<int>(std::floor((half - y) / span)), 0, tileCount - 1);
+    return key;
+}
+
+TileKey unwrappedTileForWorld(const QPointF& world, int zoom)
+{
+    const int clampedZoom = std::clamp(zoom, kMinZoom, kMaxZoom);
+    const double span = tileSpanAtZoom(clampedZoom);
+    const double half = worldSize() / 2.0;
+    TileKey key = tileForWorld(world, clampedZoom);
+    key.x = static_cast<int>(std::floor((world.x() + half) / span));
     return key;
 }
 

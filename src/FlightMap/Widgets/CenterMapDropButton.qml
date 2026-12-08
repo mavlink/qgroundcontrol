@@ -6,6 +6,8 @@ import QtPositioning
 import QGroundControl
 import QGroundControl.Controls
 
+import "MapFit.js" as MapFit
+
 DropButton {
     id:                 dropButton
     dropDirection:      dropRight
@@ -35,17 +37,7 @@ DropButton {
         return homePosition
     }
 
-    /// Normalize latitude to range: 0 to 180, S to N
-    function normalizeLat(lat) {
-        return lat + 90.0
-    }
-
-    /// Normalize longitude to range: 0 to 360, W to E
-    function normalizeLon(lon) {
-        return lon  + 180.0
-    }
-
-    /// Fits the visible region of the map to inclues all of the specified coordinates. If no coordinates
+    /// Fits the visible region of the map to include all of the specified coordinates. If no coordinates
     /// are specified the map will center to fitHomePosition()
     function fitMapViewportToAllCoordinates(coordList) {
         if (coordList.length === 0) {
@@ -53,33 +45,9 @@ DropButton {
             return
         }
 
-        // Create the normalized lat/lon corners for the coordinate bounding rect from the list of coordinates
-        var north = normalizeLat(coordList[0].latitude)
-        var south = north
-        var east = normalizeLon(coordList[0].longitude)
-        var west = east
-        for (var i=1; i<coordList.length; i++) {
-            var lat = normalizeLat(coordList[i].latitude)
-            var lon = normalizeLon(coordList[i].longitude)
-
-            north = Math.max(north, lat)
-            south = Math.min(south, lat)
-            east = Math.max(east, lon)
-            west = Math.min(west, lon)
-        }
-
-        // Expand the coordinate bounding rect to make room for the tools around the edge of the map
-        var latDegreesPerPixel = (north - south) / mapFitViewport.width
-        var lonDegreesPerPixel = (east - west) / mapFitViewport.height
-        north = Math.min(north + (mapFitViewport.y * latDegreesPerPixel), 180)
-        south = Math.max(south - ((map.height - mapFitViewport.bottom) * latDegreesPerPixel), 0)
-        west = Math.max(west - (mapFitViewport.x * lonDegreesPerPixel), 0)
-        east = Math.min(east + ((map.width - mapFitViewport.right) * lonDegreesPerPixel), 360)
-
-        // Fix the map region to the new bounding rect
-        var topLeftCoord = QtPositioning.coordinate(north - 90.0, west - 180.0)
-        var bottomRightCoord  = QtPositioning.coordinate(south - 90.0, east - 180.0)
-        map.setVisibleRegion(QtPositioning.rectangle(topLeftCoord, bottomRightCoord))
+        var region = MapFit.fitRegion(coordList, map.width, map.height, mapFitViewport)
+        map.setVisibleRegion(QtPositioning.rectangle(QtPositioning.coordinate(region.north, region.west),
+                                                     QtPositioning.coordinate(region.south, region.east)))
     }
 
     function addMissionItemCoordsForFit(coordList) {
