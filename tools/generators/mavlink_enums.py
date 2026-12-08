@@ -21,6 +21,9 @@ import _bootstrap as _bootstrap
 from common.io import write_text_if_changed
 
 ENUM_DECL_RE = re.compile(r"^\s*typedef\s+enum\s+([A-Z_][A-Z0-9_]*)\b", re.MULTILINE)
+# mavgen's opt-in diagnostic macros on enum entries and typedef names; mavlink's protocol.h,
+# which the generated headers do not include, defines them.
+ENUM_DIAGNOSTIC_MACRO_RE = re.compile(r"(?:[ \t]+MAVLINK_ENUM_[A-Z_]+)+(?=[ \t]*[=;])")
 
 
 def extract_enum_block(dialect_header_path):
@@ -40,7 +43,7 @@ def extract_enum_block(dialect_header_path):
             break
         if in_enums:
             out.append(line)
-    return "".join(out)
+    return ENUM_DIAGNOSTIC_MACRO_RE.sub("", "".join(out))
 
 
 def find_dialects(mavlink_dir):

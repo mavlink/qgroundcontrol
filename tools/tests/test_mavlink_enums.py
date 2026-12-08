@@ -120,6 +120,31 @@ def test_unterminated_enum_is_rejected(tmp_path):
         mavlink_enums.build_enums_header(mavlink_enums.find_dialects(tmp_path))
 
 
+def test_enum_diagnostic_macros_are_dropped(tmp_path):
+    annotated = (
+        STATE_ENUM.replace("TEST_STATE_OK=1", "TEST_STATE_OK MAVLINK_ENUM_WIP=1")
+        .replace(
+            "TEST_STATE_UNKNOWN=-1",
+            "TEST_STATE_UNKNOWN MAVLINK_ENUM_DEPRECATED MAVLINK_ENUM_SUPERSEDED=-1",
+        )
+        .replace("} TEST_STATE;", "} TEST_STATE MAVLINK_ENUM_DEPRECATED;")
+    )
+    dialect = tmp_path / "annotated"
+    dialect.mkdir()
+    (dialect / "annotated.h").write_text(
+        f"// ENUM DEFINITIONS\n{annotated}// MESSAGE DEFINITIONS\n"
+    )
+
+    enums_header, enum_bodies = mavlink_enums.build_enums_header(
+        mavlink_enums.find_dialects(tmp_path)
+    )
+
+    # MAVLinkEnums.h does not include mavlink's protocol.h, which defines the macros.
+    assert STATE_ENUM in enums_header
+    for header in (enums_header, mavlink_enums.build_qml_header(enum_bodies)):
+        assert "MAVLINK_ENUM_" not in header
+
+
 @pytest.mark.parametrize(
     "values,base",
     [

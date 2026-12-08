@@ -30,6 +30,13 @@ struct VehicleTypes
 
     static const int versionNotSetValue = -1;
 
+    /// MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN params 1-4 of ArduPilot's legacy form of
+    /// REBOOT_SHUTDOWN_ACTION_REBOOT_TO_ROM_BOOTLOADER
+    static constexpr float kApmLegacyRomBootloaderParam1 = 42;
+    static constexpr float kApmLegacyRomBootloaderParam2 = 24;
+    static constexpr float kApmLegacyRomBootloaderParam3 = 71;
+    static constexpr float kApmLegacyRomBootloaderParam4 = 99;
+
     /// Callback for sendMavCommandWithHandler which handles MAV_RESULT_IN_PROGRESS acks.
     typedef void (*MavCmdProgressHandler)(void* progressHandlerData, int compId, const mavlink_command_ack_t& ack);
 
