@@ -146,12 +146,22 @@ void DrapedPolygonGeometry::_moveToViewedCopy()
     if (!_scene || _ring.isEmpty()) {
         return;
     }
-    const double offset = _scene->nearestWorld(_ring.first()).x() - _ring.first().x();
-    const double copies = std::round(offset / TileMath::worldSize());
-    if (copies == 0.0) {
+    // The copy is chosen by the ring's longitude midpoint, which also anchors the offsets: the
+    // nearest copy of the first vertex of a ring wider than 180 degrees can be a world width away
+    // from the camera inside the ring, for the mesh and for GeoMapItem unwrapping the anchor
+    double minX = _ring.first().x();
+    double maxX = minX;
+    for (const QPointF& point : std::as_const(_ring)) {
+        minX = qMin(minX, point.x());
+        maxX = qMax(maxX, point.x());
+    }
+    const QPointF mid((minX + maxX) / 2, _ring.first().y());
+    const double offset = _scene->nearestWorld(mid).x() - mid.x();
+    const double shift = std::round(offset / TileMath::worldSize()) * TileMath::worldSize();
+    _anchorWorld = QPointF(mid.x() + shift, mid.y());
+    if (shift == 0.0) {
         return;
     }
-    const double shift = copies * TileMath::worldSize();
     for (QPointF& point : _ring) {
         point.rx() += shift;
     }
@@ -181,7 +191,7 @@ bool DrapedPolygonGeometry::_updatePieces()
     QHash<TileMath::TileKey, Piece> pieces;
     const QList<SurfacePatchModel::RenderedPatch> patches = _surfaceModel->renderedPatches(_bounds);
     pieces.reserve(patches.size());
-    const QPointF origin = _ring.first();
+    const QPointF origin = _anchorWorld;
     const double verticalScale = _scene->verticalScale();
     for (const SurfacePatchModel::RenderedPatch& patch : patches) {
         const auto kept = _pieces.constFind(patch.key);
@@ -226,6 +236,8 @@ bool DrapedPolygonGeometry::_updatePieces()
 void DrapedPolygonGeometry::_updateOutline(bool hasPolygon)
 {
     QVariantList outline;
+    double startOffsetX = 0.0;
+    bool haveStart = false;
     _beyondSurface.clear();
     if (hasPolygon) {
         QList<QList<DrapedPolygon::Crossing>> crossings;
@@ -244,11 +256,17 @@ void DrapedPolygonGeometry::_updateOutline(bool hasPolygon)
                 outline.append(QVariant::fromValue(QGeoCoordinate()));
                 continue;
             }
+            if (!haveStart) {
+                haveStart = true;
+                startOffsetX = vertex.x - _anchorWorld.x();
+            }
             QGeoCoordinate coordinate = TileMath::worldToGeo(QPointF(vertex.x, vertex.y));
             coordinate.setAltitude(vertex.z);
             outline.append(QVariant::fromValue(coordinate));
         }
     }
+    // Published before the outline, so its FlightPathGeometry takes the new offset with the new path
+    _setOutlineStartOffsetX(startOffsetX);
     _setOutline(outline);
 }
 
@@ -280,7 +298,7 @@ void DrapedPolygonGeometry::_rebuild()
             }
             _bounds = QRectF(minCorner - QPointF(kDrapedBoundsMargin, kDrapedBoundsMargin),
                              maxCorner + QPointF(kDrapedBoundsMargin, kDrapedBoundsMargin));
-            _anchorHeight = _surfaceModel->terrainHeightAt(TileMath::worldToGeo(_ring.first()));
+            _anchorHeight = _surfaceModel->terrainHeightAt(TileMath::worldToGeo(_anchorWorld));
         }
     }
     const bool piecesChanged = hasPolygon && _updatePieces();
@@ -292,6 +310,14 @@ void DrapedPolygonGeometry::_rebuild()
         return;
     }
     _inputsChanged = false;
+
+    QGeoCoordinate anchor;
+    if (hasPolygon) {
+        anchor = TileMath::worldToGeo(_anchorWorld);
+        anchor.setAltitude(_anchorHeight);
+    }
+    // Published before the outline, so its FlightPathGeometry re-anchors before taking the new path
+    _setAnchorCoordinate(anchor);
 
     _updateOutline(hasPolygon);
 
@@ -316,13 +342,6 @@ void DrapedPolygonGeometry::_rebuild()
         }
     }
 
-    QGeoCoordinate anchor;
-    if (hasPolygon) {
-        anchor = TileMath::worldToGeo(_ring.first());
-        anchor.setAltitude(_anchorHeight);
-    }
-    _setAnchorCoordinate(anchor);
-
     QByteArray vertexData;
     vertexData.reserve(dataSize);
     for (const Piece& piece : std::as_const(_pieces)) {
@@ -346,6 +365,15 @@ void DrapedPolygonGeometry::_setAnchorCoordinate(const QGeoCoordinate& anchorCoo
     }
     _anchorCoordinate = anchorCoordinate;
     emit anchorCoordinateChanged();
+}
+
+void DrapedPolygonGeometry::_setOutlineStartOffsetX(double offsetX)
+{
+    if (offsetX == _outlineStartOffsetX) {
+        return;
+    }
+    _outlineStartOffsetX = offsetX;
+    emit outlineStartOffsetXChanged();
 }
 
 void DrapedPolygonGeometry::_setOutline(const QVariantList& outline)

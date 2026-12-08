@@ -30,29 +30,7 @@ void NTRIPSettingsUITest::cleanup()
 
 bool NTRIPSettingsUITest::_navigateToNtripPage()
 {
-    if (!clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings"))) {
-        return false;
-    }
-
-    QQuickItem* btn = findVisibleItem(_rootItem, QStringLiteral("settingsButton_RTK Corrections"));
-    if (!btn) {
-        QTest::qFail("Settings page button not found: settingsButton_RTK Corrections", __FILE__, __LINE__);
-        return false;
-    }
-
-    scrollIntoView(btn, QStringLiteral("settings_buttonList"));
-
-    const QPointF center = btn->mapToScene(QPointF(btn->width() / 2, btn->height() / 2));
-    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, center.toPoint());
-    QTest::qWait(_pageDelay);
-
-    // Page root objectNames are sanitized to [A-Za-z0-9_], so "RTK Corrections" becomes "RTKCorrections"
-    if (!findVisibleItem(_rootItem, QStringLiteral("settingsPage_RTKCorrections"))) {
-        QTest::qFail("RTK Corrections settings page wrapper not found: settingsPage_RTKCorrections", __FILE__,
-                     __LINE__);
-        return false;
-    }
-    return true;
+    return openSettingsPage(QStringLiteral("RTK Corrections"));
 }
 
 void NTRIPSettingsUITest::_testControlsGated()

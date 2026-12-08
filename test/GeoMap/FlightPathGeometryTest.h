@@ -14,4 +14,5 @@ private slots:
     void _invalidCoordinateBreaksTheRibbon();
     void _pathMutations();
     void _incrementalMatchesRebuild();
+    void _anchorOverrideAnchorsOffsets();
 };

@@ -48,6 +48,27 @@ void FlightPathGeometry::setScene(GeoScene* scene)
     _rebuild();
 }
 
+void FlightPathGeometry::setAnchorOverride(const QGeoCoordinate& anchorOverride)
+{
+    if (anchorOverride == _anchorOverride) {
+        return;
+    }
+    _anchorOverride = anchorOverride;
+    emit anchorOverrideChanged();
+    emit anchorCoordinateChanged();
+    _rebuild();
+}
+
+void FlightPathGeometry::setStartWorldXOffset(qreal offsetX)
+{
+    if ((offsetX == _startWorldXOffset) || (qIsNaN(offsetX) && qIsNaN(_startWorldXOffset))) {
+        return;
+    }
+    _startWorldXOffset = offsetX;
+    emit startWorldXOffsetChanged();
+    _rebuild();
+}
+
 void FlightPathGeometry::setPath(const QVariantList& coordinates, const QVariantList& highlights)
 {
     _points.clear();
@@ -218,17 +239,26 @@ void FlightPathGeometry::_rebuild()
     update();
 }
 
-// The copy nearest to the point before index: a path over the antimeridian carries on across it
+// The copy nearest to the point before index, the first nearest to the anchor (itself, unless
+// overridden) or at the producer's exact startWorldXOffset: a path over the antimeridian carries
+// on across it
 double FlightPathGeometry::_worldXFor(const QGeoCoordinate& coordinate, qsizetype index) const
 {
     const double worldX = TileMath::geoToWorld(coordinate).x();
-    return (index > 0) ? TileMath::unwrapWorldX(worldX, _worldXs[index - 1]) : worldX;
+    if (index > 0) {
+        return TileMath::unwrapWorldX(worldX, _worldXs[index - 1]);
+    }
+    const double anchorX = TileMath::geoToWorld(anchorCoordinate()).x();
+    if (std::isfinite(_startWorldXOffset)) {
+        return anchorX + _startWorldXOffset;
+    }
+    return TileMath::unwrapWorldX(worldX, anchorX);
 }
 
 // Anchor-relative offset in double: exact regardless of scene origin
 QVector3D FlightPathGeometry::_positionFor(const QGeoCoordinate& coordinate, double worldX) const
 {
-    const QGeoCoordinate& anchor = _points.first();
+    const QGeoCoordinate anchor = anchorCoordinate();
     const QPointF anchorWorld = TileMath::geoToWorld(anchor);
     const double anchorAltitude = std::isfinite(anchor.altitude()) ? anchor.altitude() : 0.0;
     const QPointF world = TileMath::geoToWorld(coordinate);

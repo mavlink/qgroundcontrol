@@ -21,23 +21,7 @@
 
 namespace {
 
-/// Returns once the tile cache has run every task queued so far and its answers were delivered
-void waitForTileCache()
-{
-    // The cache runs its tasks in order: when it answers this one, it has answered the others
-    bool answered = false;
-    QObject receiver;
-    QGCGetTileDownloadListTask* const task = new QGCGetTileDownloadListTask(UINT64_MAX, 1);
-    (void) QObject::connect(task, &QGCGetTileDownloadListTask::tileListFetched, &receiver,
-                            [&answered](const QQueue<QGCTile*>& tiles) {
-                                qDeleteAll(tiles);
-                                answered = true;
-                            });
-    if (getQGCMapEngine()->addTask(task)) {
-        (void) UnitTest::waitForCondition([&answered]() { return answered; }, TestTimeout::mediumMs(),
-                                          QStringLiteral("tile cache answered"));
-    }
-}
+using UnitTestTileGenerator::waitForTileCache;
 
 /// An offline terrain tile set of a small area in the tile cache, with its tiles left to download.
 /// Null if the cache did not create it.

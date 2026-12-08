@@ -57,6 +57,14 @@ target_sources(
         ${CMAKE_CURRENT_SOURCE_DIR}/FlyViewGeoUITest.h
         ${CMAKE_CURRENT_SOURCE_DIR}/FlyViewOccluderUITest.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/FlyViewOccluderUITest.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/OfflineMapUITestBase.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/OfflineMapUITestBase.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/OfflineMapEditorUITest.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/OfflineMapEditorUITest.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/OfflineMapSetInfoUITest.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/OfflineMapSetInfoUITest.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/OfflineMapImportExportUITest.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/OfflineMapImportExportUITest.h
         # Manual perf benchmark: standalone-registered, deliberately NOT added
         # via add_qgc_test so no ctest/CI sweep ever runs it
         ${CMAKE_CURRENT_SOURCE_DIR}/GeoMapPerfUITest.cc
@@ -131,6 +139,10 @@ add_qgc_test(FlyViewGuidedUnitsUITest LABELS Integration NoSanitizer TIMEOUT 120
 add_qgc_test(FlyViewProximityRadarUITest LABELS Integration NoSanitizer TIMEOUT 120 ${_viewer3d_env_mod})
 add_qgc_test(FlyViewROIUITest LABELS Integration NoSanitizer TIMEOUT 120 ${_viewer3d_env_mod})
 add_qgc_test(FlyViewROIAPMUITest LABELS Integration NoSanitizer TIMEOUT 120 ${_viewer3d_env_mod})
+# These open the offline maps tile set editor, which is a GeoMap
+add_qgc_test(OfflineMapEditorUITest LABELS Integration NoSanitizer TIMEOUT 180 SHARDS 3 ${_viewer3d_env_mod})
+add_qgc_test(OfflineMapSetInfoUITest LABELS Integration NoSanitizer TIMEOUT 180 SHARDS 2 ${_viewer3d_env_mod})
+add_qgc_test(OfflineMapImportExportUITest LABELS Integration NoSanitizer TIMEOUT 180 ${_viewer3d_env_mod})
 # Runs rows on the GeoMap Plan map, so it needs the same RHI environment
 add_qgc_test(PlanViewUITest LABELS Integration NoSanitizer TIMEOUT 180 ${_viewer3d_env_mod})
 # StockUI: asserts stock UI elements that custom builds intentionally replace/omit

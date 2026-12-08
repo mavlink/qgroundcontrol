@@ -37,4 +37,12 @@ void setForcedMissCount(int count);
 /// The terrarium-encoded PNG the generator would serve for a slippy tile (for
 /// mock network replies in network-fallback tests).
 QByteArray syntheticTerrariumTileData(int x, int y, int zoom);
+
+/// The placeholder PNG the generator serves for an imagery tile (for mock network
+/// replies in tile download tests: downloaded bytes must carry an image signature).
+QByteArray syntheticImageTileData();
+
+/// Returns once the tile cache has run every task queued so far and delivered its
+/// answers, false if the task could not be queued or the cache never answered.
+bool waitForTileCache();
 }  // namespace UnitTestTileGenerator

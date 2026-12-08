@@ -290,8 +290,8 @@ void QmlUITestBase::destroyUIEngine()
     }
     QGCCorePlugin::instance()->destroyQmlApplicationEngine(_engine);
     _qmlUrlInterceptor.reset();
-    _engine   = nullptr;
-    _window   = nullptr;
+    _engine = nullptr;
+    _window = nullptr;
     _rootItem = nullptr;
     QCoreApplication::processEvents();
 }
@@ -461,6 +461,53 @@ bool QmlUITestBase::clickToolSelectDropdownButton(const QString& viewObjectName,
         return false;
     }
     return true;
+}
+
+bool QmlUITestBase::openSettingsPage(const QString& pageName)
+{
+    if (!clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings"))) {
+        return false;
+    }
+    const QString buttonName = QStringLiteral("settingsButton_") + pageName;
+    QQuickItem* const button = findVisibleItem(_rootItem, buttonName);
+    if (!button) {
+        QTest::qFail(qPrintable(QStringLiteral("Settings page button not found: %1").arg(buttonName)), __FILE__,
+                     __LINE__);
+        return false;
+    }
+    // scrollIntoView fails the test itself when the item never settles into view; the silent
+    // false (the flickable is missing) gets its own failure so the click cannot land elsewhere
+    if (!scrollIntoView(button, QStringLiteral("settings_buttonList"))) {
+        if (!QTest::currentTestFailed()) {
+            QTest::qFail(
+                qPrintable(QStringLiteral("Settings page list not found to scroll %1 into view").arg(buttonName)),
+                __FILE__, __LINE__);
+        }
+        return false;
+    }
+    if (!_clickItemAt(button, 0.5, 0.5, buttonName)) {
+        return false;
+    }
+    QTest::qWait(_pageDelay);
+    // Page root objectNames are sanitized to [A-Za-z0-9_]
+    QString wrapperName = QStringLiteral("settingsPage_") + pageName;
+    wrapperName.remove(QRegularExpression(QStringLiteral("[^A-Za-z0-9_]")));
+    if (!findVisibleItem(_rootItem, wrapperName)) {
+        QTest::qFail(qPrintable(QStringLiteral("Settings page not found: %1").arg(wrapperName)), __FILE__, __LINE__);
+        return false;
+    }
+    return true;
+}
+
+void QmlUITestBase::dragMouse(const QPoint& from, const QPoint& to, Qt::MouseButton button,
+                              Qt::KeyboardModifiers modifiers)
+{
+    QTest::mousePress(_window, button, modifiers, from);
+    constexpr int steps = 10;
+    for (int i = 1; i <= steps; i++) {
+        QTest::mouseMove(_window, from + (((to - from) * i) / steps));
+    }
+    QTest::mouseRelease(_window, button, modifiers, to);
 }
 
 // Recursively search the visible item tree for an item with the given

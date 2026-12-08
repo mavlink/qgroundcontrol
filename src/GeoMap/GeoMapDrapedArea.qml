@@ -80,43 +80,38 @@ GeoMapItem {
                         Component.onDestruction: root._geometry = null
                     }
 
-                    // The outline, as wide on screen wherever it is (see GeoMapMissionPath). Its own geometry is
-                    // relative to its first point, which is on the terrain as it is now.
-                    Node {
-                        z: (root._geometry && root.scene)
-                           ? (outlineGeometry.anchorCoordinate.altitude - root._geometry.anchorCoordinate.altitude)
-                             * root.scene.verticalScale
-                           : 0
+                    // The outline, as wide on screen wherever it is (see GeoMapMissionPath). It shares the area's
+                    // anchor through anchorOverride, so its offsets need no correction of their own.
+                    Model {
+                        visible: root.strokeColor.a > 0 && root.strokeWidth > 0
 
-                        Model {
-                            visible: root.strokeColor.a > 0 && root.strokeWidth > 0
-
-                            geometry: FlightPathGeometry {
-                                id: outlineGeometry
-                                scene: root.scene
-                            }
-
-                            materials: CustomMaterial {
-                                shadingMode: CustomMaterial.Unshaded
-                                cullMode: Material.NoCulling
-                                // Opaque unless the polygon is dimmed or its stroke translucent: blending would move it
-                                // to the transparent pass
-                                sourceBlend: root._strokeOpacity < 1 ? CustomMaterial.SrcAlpha : CustomMaterial.NoBlend
-                                destinationBlend: root._strokeOpacity < 1 ? CustomMaterial.OneMinusSrcAlpha
-                                                                          : CustomMaterial.NoBlend
-                                vertexShader: "shaders/flightpath.vert"
-                                fragmentShader: "shaders/flightpath.frag"
-
-                                property real lineWidth: root.strokeWidth
-                                property real screenFactor: root._camera ? root._camera.unitsPerPixelAtUnitDistance : 0
-                                property color pathColor: root.strokeColor
-                                property color highlightColor: root.strokeColor
-                                property real pathOpacity: root._strokeOpacity
-                                property real depthPull: root._towardsCamera
-                            }
-
-                            Component.onCompleted: outlineGeometry.setPath(areaGeometry.outline)
+                        geometry: FlightPathGeometry {
+                            id: outlineGeometry
+                            scene: root.scene
+                            anchorOverride: areaGeometry.anchorCoordinate
+                            startWorldXOffset: areaGeometry.outlineStartOffsetX
                         }
+
+                        materials: CustomMaterial {
+                            shadingMode: CustomMaterial.Unshaded
+                            cullMode: Material.NoCulling
+                            // Opaque unless the polygon is dimmed or its stroke translucent: blending would move it
+                            // to the transparent pass
+                            sourceBlend: root._strokeOpacity < 1 ? CustomMaterial.SrcAlpha : CustomMaterial.NoBlend
+                            destinationBlend: root._strokeOpacity < 1 ? CustomMaterial.OneMinusSrcAlpha
+                                                                      : CustomMaterial.NoBlend
+                            vertexShader: "shaders/flightpath.vert"
+                            fragmentShader: "shaders/flightpath.frag"
+
+                            property real lineWidth: root.strokeWidth
+                            property real screenFactor: root._camera ? root._camera.unitsPerPixelAtUnitDistance : 0
+                            property color pathColor: root.strokeColor
+                            property color highlightColor: root.strokeColor
+                            property real pathOpacity: root._strokeOpacity
+                            property real depthPull: root._towardsCamera
+                        }
+
+                        Component.onCompleted: outlineGeometry.setPath(areaGeometry.outline)
                     }
                 }
             }

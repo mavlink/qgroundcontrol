@@ -59,34 +59,15 @@ void RemoteIDSettingsUITest::cleanup()
 
 bool RemoteIDSettingsUITest::_navigateToRemoteIDPage()
 {
-    if (!clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings"))) {
-        return false;
-    }
-
-    QQuickItem* btn = findVisibleItem(_rootItem, QStringLiteral("settingsButton_Remote ID"));
-    if (!btn) {
-        QTest::qFail("Settings page button not found: settingsButton_Remote ID", __FILE__, __LINE__);
-        return false;
-    }
-
-    scrollIntoView(btn, QStringLiteral("settings_buttonList"));
-
-    const QPointF center = btn->mapToScene(QPointF(btn->width() / 2, btn->height() / 2));
-    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, center.toPoint());
-    QTest::qWait(_pageDelay);
-
-    if (!findVisibleItem(_rootItem, QStringLiteral("settingsPage_RemoteID"))) {
-        QTest::qFail("Remote ID settings page wrapper not found: settingsPage_RemoteID", __FILE__, __LINE__);
-        return false;
-    }
-    return true;
+    return openSettingsPage(QStringLiteral("Remote ID"));
 }
 
 QQuickItem* RemoteIDSettingsUITest::_operatorIDTextField(const QString& wrapperObjectName)
 {
     QQuickItem* wrapper = findVisibleItem(_rootItem, wrapperObjectName);
     if (!wrapper) {
-        QTest::qFail(qPrintable(QStringLiteral("Operator ID field wrapper not found: %1").arg(wrapperObjectName)), __FILE__, __LINE__);
+        QTest::qFail(qPrintable(QStringLiteral("Operator ID field wrapper not found: %1").arg(wrapperObjectName)),
+                     __FILE__, __LINE__);
         return nullptr;
     }
 
@@ -122,7 +103,8 @@ bool RemoteIDSettingsUITest::_typeIntoField(QQuickItem* field, const QString& te
 void RemoteIDSettingsUITest::_testInvalidOperatorIDShowsError()
 {
     startUI();
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed())
+        return;
 
     QVERIFY(_navigateToRemoteIDPage());
 
@@ -139,15 +121,13 @@ void RemoteIDSettingsUITest::_testInvalidOperatorIDShowsError()
 
     // The invalid value must have been rejected: the stored fact stays empty
     RemoteIDSettings* settings = SettingsManager::instance()->remoteIDSettings();
-    QVERIFY2(settings->operatorIDEU()->rawValue().toString().isEmpty(),
-             "Invalid operator ID was stored in the fact");
+    QVERIFY2(settings->operatorIDEU()->rawValue().toString().isEmpty(), "Invalid operator ID was stored in the fact");
 
     // Editing one invalid ID into another must keep the error shown
     QVERIFY(_typeIntoField(field, QStringLiteral("STILLNOTVALIDEITHER1")));
     QTRY_VERIFY2_WITH_TIMEOUT(field->property("validationError").toBool(),
                               "Validation error lost after editing invalid ID into another invalid ID", 2000);
-    QVERIFY2(settings->operatorIDEU()->rawValue().toString().isEmpty(),
-             "Invalid operator ID was stored in the fact");
+    QVERIFY2(settings->operatorIDEU()->rawValue().toString().isEmpty(), "Invalid operator ID was stored in the fact");
 
     stopUI();
 }
@@ -155,7 +135,8 @@ void RemoteIDSettingsUITest::_testInvalidOperatorIDShowsError()
 void RemoteIDSettingsUITest::_testValidOperatorIDClearsErrorAndSanitizes()
 {
     startUI();
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed())
+        return;
 
     QVERIFY(_navigateToRemoteIDPage());
 
@@ -176,8 +157,7 @@ void RemoteIDSettingsUITest::_testValidOperatorIDClearsErrorAndSanitizes()
     RemoteIDSettings* settings = SettingsManager::instance()->remoteIDSettings();
     QTRY_COMPARE_WITH_TIMEOUT(settings->operatorIDEU()->rawValue().toString(),
                               QString::fromLatin1(kValidPublicOperatorID), 2000);
-    QTRY_COMPARE_WITH_TIMEOUT(field->property("text").toString(),
-                              QString::fromLatin1(kValidPublicOperatorID), 2000);
+    QTRY_COMPARE_WITH_TIMEOUT(field->property("text").toString(), QString::fromLatin1(kValidPublicOperatorID), 2000);
 
     stopUI();
 }
@@ -185,7 +165,8 @@ void RemoteIDSettingsUITest::_testValidOperatorIDClearsErrorAndSanitizes()
 void RemoteIDSettingsUITest::_testMaximumLengthEnforced()
 {
     startUI();
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed())
+        return;
 
     QVERIFY(_navigateToRemoteIDPage());
 
@@ -206,7 +187,8 @@ void RemoteIDSettingsUITest::_testMaximumLengthEnforced()
 void RemoteIDSettingsUITest::_testRegionSwitchSwapsOperatorIDFields()
 {
     startUI();
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed())
+        return;
 
     QVERIFY(_navigateToRemoteIDPage());
 
@@ -224,8 +206,9 @@ void RemoteIDSettingsUITest::_testRegionSwitchSwapsOperatorIDFields()
     // FAA region: fields swap, FAA field starts with its own (empty) value
     settings->region()->setRawValue(static_cast<int>(RemoteIDSettings::RegionOperation::FAA));
     QQuickItem* faaField = nullptr;
-    QTRY_VERIFY2_WITH_TIMEOUT((faaField = findVisibleItem(_rootItem, QString::fromLatin1(kFAAFieldObjectName))) != nullptr,
-                              "FAA operator ID field not visible in FAA region", 2000);
+    QTRY_VERIFY2_WITH_TIMEOUT(
+        (faaField = findVisibleItem(_rootItem, QString::fromLatin1(kFAAFieldObjectName))) != nullptr,
+        "FAA operator ID field not visible in FAA region", 2000);
     QTRY_VERIFY2_WITH_TIMEOUT(!findVisibleItem(_rootItem, QString::fromLatin1(kEUFieldObjectName), 0),
                               "EU operator ID field still visible in FAA region", 2000);
 
@@ -235,8 +218,8 @@ void RemoteIDSettingsUITest::_testRegionSwitchSwapsOperatorIDFields()
 
     // Freeform FAA ID is accepted as-is (no published spec to validate against)
     QVERIFY(_typeIntoField(faaField, QString::fromLatin1(kInvalidOperatorID)));
-    QTRY_COMPARE_WITH_TIMEOUT(settings->operatorIDFAA()->rawValue().toString(),
-                              QString::fromLatin1(kInvalidOperatorID), 2000);
+    QTRY_COMPARE_WITH_TIMEOUT(settings->operatorIDFAA()->rawValue().toString(), QString::fromLatin1(kInvalidOperatorID),
+                              2000);
 
     // Back to EU: the EU field returns with its preserved, sanitized value
     settings->region()->setRawValue(static_cast<int>(RemoteIDSettings::RegionOperation::EU));
@@ -254,7 +237,8 @@ void RemoteIDSettingsUITest::_testRegionSwitchSwapsOperatorIDFields()
 void RemoteIDSettingsUITest::_testFAARegionForcesLiveLocationInUI()
 {
     startUI();
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed())
+        return;
 
     QVERIFY(_navigateToRemoteIDPage());
 
@@ -313,7 +297,8 @@ void RemoteIDSettingsUITest::_testLocationTypeShowsItsRows()
 void RemoteIDSettingsUITest::_testEUVehicleInfoGroupFollowsRegion()
 {
     startUI();
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed())
+        return;
 
     QVERIFY(_navigateToRemoteIDPage());
 
@@ -336,7 +321,8 @@ void RemoteIDSettingsUITest::_testEUVehicleInfoGroupFollowsRegion()
 void RemoteIDSettingsUITest::_testEURegionForcesOperatorIDBroadcastInUI()
 {
     startUI();
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed())
+        return;
 
     QVERIFY(_navigateToRemoteIDPage());
 
@@ -346,12 +332,15 @@ void RemoteIDSettingsUITest::_testEURegionForcesOperatorIDBroadcastInUI()
     settings->region()->setRawValue(static_cast<int>(RemoteIDSettings::RegionOperation::FAA));
     settings->sendOperatorID()->setRawValue(false);
     QVERIFY(verifyEnabled(QStringLiteral("settingsCheckBox_sendOperatorID"), true, QStringLiteral("FAA region")));
-    QVERIFY(verifyChecked(QStringLiteral("settingsCheckBox_sendOperatorID"), false, QStringLiteral("FAA region, broadcast off")));
+    QVERIFY(verifyChecked(QStringLiteral("settingsCheckBox_sendOperatorID"), false,
+                          QStringLiteral("FAA region, broadcast off")));
 
     // EU region: broadcast is forced on and the checkbox is disabled
     settings->region()->setRawValue(static_cast<int>(RemoteIDSettings::RegionOperation::EU));
-    QVERIFY(verifyChecked(QStringLiteral("settingsCheckBox_sendOperatorID"), true, QStringLiteral("EU region forces broadcast")));
-    QVERIFY(verifyEnabled(QStringLiteral("settingsCheckBox_sendOperatorID"), false, QStringLiteral("EU region locks broadcast")));
+    QVERIFY(verifyChecked(QStringLiteral("settingsCheckBox_sendOperatorID"), true,
+                          QStringLiteral("EU region forces broadcast")));
+    QVERIFY(verifyEnabled(QStringLiteral("settingsCheckBox_sendOperatorID"), false,
+                          QStringLiteral("EU region locks broadcast")));
 
     stopUI();
 }

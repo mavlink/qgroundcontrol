@@ -368,4 +368,33 @@ void FlightPathGeometryTest::_incrementalMatchesRebuild()
     QCOMPARE(incremental.boundsMax(), reference.boundsMax());
 }
 
+void FlightPathGeometryTest::_anchorOverrideAnchorsOffsets()
+{
+    GeoScene scene;
+    FlightPathGeometry geometry;
+    geometry.setScene(&scene);
+
+    // A ribbon under another item (GeoMapDrapedArea's outline) shares its anchor: offsets are
+    // relative to the override, and the first point takes the world copy nearest to it, which for
+    // a point past halfway around the world is not its canonical one (PR 15556 review)
+    const QGeoCoordinate anchor(0.0, 20.0, 50.0);
+    const QGeoCoordinate start(0.0, -170.0, 60.0);
+    geometry.setAnchorOverride(anchor);
+    geometry.setPath(makePath({start, QGeoCoordinate(0.01, -170.0, 60.0)}));
+    QCOMPARE(geometry.anchorCoordinate(), anchor);
+
+    const auto first = vertexAt(geometry.vertexData(), 0);
+    const double anchorX = TileMath::geoToWorld(anchor).x();
+    const double expectedX = TileMath::unwrapWorldX(TileMath::geoToWorld(start).x(), anchorX) - anchorX;
+    QCOMPARE_GT(expectedX, 0.0);  // east of the anchor on its nearest copy, not a world west
+    QCOMPARE_LT(std::abs(first[0] - static_cast<float>(expectedX)), 10.0f);
+    QCOMPARE(first[2], 10.0f);    // z offsets relative to the override's altitude
+
+    // Clearing the override re-anchors at the first point
+    geometry.setAnchorOverride(QGeoCoordinate());
+    QCOMPARE(geometry.anchorCoordinate(), start);
+    QCOMPARE(vertexAt(geometry.vertexData(), 0)[0], 0.0f);
+    QCOMPARE(vertexAt(geometry.vertexData(), 0)[2], 0.0f);
+}
+
 UT_REGISTER_TEST_LIGHTWEIGHT(FlightPathGeometryTest, TestLabel::Unit)
