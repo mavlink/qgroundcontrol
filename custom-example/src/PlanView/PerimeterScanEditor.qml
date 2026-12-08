@@ -11,7 +11,7 @@ import QGroundControl.FlightMap
 ///
 /// Appears in the right-hand mission item list when the item is selected.
 /// The polygon tools toolbar on the map is provided automatically by
-/// QGCMapPolygonVisuals — no extra wiring is needed here.
+/// GeoMapPolygonVisuals — no extra wiring is needed here.
 
 Rectangle {
     id:     _root
@@ -26,18 +26,6 @@ Rectangle {
     property real _margin:     ScreenTools.defaultFontPixelWidth / 2
     property real _fieldWidth: ScreenTools.defaultFontPixelWidth * 10.5
     property real _radius:     ScreenTools.defaultFontPixelWidth / 2
-
-    // These callbacks are invoked by QGCMapPolygonVisuals when it is used
-    // in a "capture" mode (legacy path — kept for API completeness).
-    function polygonCaptureStarted()                              { missionItem.clearPolygon() }
-    function polygonCaptureFinished(coordinates) {
-        for (var i = 0; i < coordinates.length; i++) {
-            missionItem.addPolygonCoordinate(coordinates[i])
-        }
-    }
-    function polygonAdjustVertex(vertexIndex, vertexCoordinate)   { missionItem.adjustPolygonCoordinate(vertexIndex, vertexCoordinate) }
-    function polygonAdjustStarted()  {}
-    function polygonAdjustFinished() {}
 
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
 

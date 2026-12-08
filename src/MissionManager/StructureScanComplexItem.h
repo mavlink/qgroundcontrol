@@ -54,7 +54,6 @@ public:
     int     lastSequenceNumber  (void) const final;
     bool    load                (const QJsonObject& complexObject, int sequenceNumber, QString& errorString) final;
     double  greatestDistanceTo  (const QGeoCoordinate &other) const final;
-    QString mapVisualQML        (void) const final { return QStringLiteral("StructureScanMapVisual.qml"); }
 
     QString geoMapVisualQML(void) const final { return QStringLiteral("GeoMapStructureScanVisual.qml"); }
 

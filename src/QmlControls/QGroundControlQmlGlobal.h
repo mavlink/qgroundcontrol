@@ -94,9 +94,6 @@ public:
 
     Q_PROPERTY(qreal zOrderTopMost              READ zOrderTopMost              CONSTANT) ///< z order for top most items, toolbar, main window sub view
     Q_PROPERTY(qreal zOrderWidgets              READ zOrderWidgets              CONSTANT) ///< z order value to widgets, for example: zoom controls, hud widgetss
-    Q_PROPERTY(qreal zOrderMapItems             READ zOrderMapItems             CONSTANT)
-    Q_PROPERTY(qreal zOrderWaypointIndicators   READ zOrderWaypointIndicators   CONSTANT)
-    Q_PROPERTY(qreal zOrderWaypointLines        READ zOrderWaypointLines        CONSTANT)
 
     Q_INVOKABLE void    saveGlobalSetting       (const QString& key, const QString& value);
     Q_INVOKABLE QString loadGlobalSetting       (const QString& key, const QString& defaultValue);
@@ -186,9 +183,6 @@ public:
 
     qreal zOrderTopMost             () { return 1000; }
     qreal zOrderWidgets             () { return 100; }
-    qreal zOrderMapItems            () { return 50; }
-    qreal zOrderWaypointIndicators  () { return 50; }
-    qreal zOrderWaypointLines       () { return 47; }
 
     bool    singleFirmwareSupport   ();
     bool    singleVehicleSupport    ();

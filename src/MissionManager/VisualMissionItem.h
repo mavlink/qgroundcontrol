@@ -66,7 +66,6 @@ public:
     Q_PROPERTY(bool             isLandCommand                       READ isLandCommand                                                      NOTIFY isLandCommandChanged)
     Q_PROPERTY(bool             isSurveyItem                        READ isSurveyItem                                                       )                                                   ///< true: Survey item special case for editing center position through mission item list menue
     Q_PROPERTY(QString          editorQml                           MEMBER _editorQml                                                       CONSTANT)                                           ///< Qml code for editing this item
-    Q_PROPERTY(QString          mapVisualQML                        READ mapVisualQML                                                       CONSTANT)                                           ///< QMl code for map visuals
     Q_PROPERTY(QString          geoMapVisualQML                     READ geoMapVisualQML                                                    CONSTANT)                                           ///< QGroundControl.GeoMap-native QML code for this item's visuals, empty if none
     Q_PROPERTY(double           specifiedFlightSpeed                READ specifiedFlightSpeed                                               NOTIFY specifiedFlightSpeedChanged)                 ///< NaN for not specified
     Q_PROPERTY(double           specifiedGimbalYaw                  READ specifiedGimbalYaw                                                 NOTIFY specifiedGimbalYawChanged)                   ///< NaN for not specified
@@ -87,8 +86,6 @@ public:
     // The following properties are calculated/set by the MissionController recalc methods
 
     Q_PROPERTY(double altDifference     READ altDifference          WRITE setAltDifference      NOTIFY altDifferenceChanged)        ///< Change in altitude from previous waypoint
-    Q_PROPERTY(double altPercent        READ altPercent             WRITE setAltPercent         NOTIFY altPercentChanged)           ///< Percent of total altitude change in mission altitude
-    Q_PROPERTY(double terrainPercent    READ terrainPercent         WRITE setTerrainPercent     NOTIFY terrainPercentChanged)       ///< Percent of terrain altitude in mission altitude
     Q_PROPERTY(bool   terrainCollision  READ terrainCollision       WRITE setTerrainCollision   NOTIFY terrainCollisionChanged)     ///< true: Item collides with terrain
     Q_PROPERTY(double azimuth           READ azimuth                WRITE setAzimuth            NOTIFY azimuthChanged)              ///< Azimuth to previous waypoint
     Q_PROPERTY(double distance          READ distance               WRITE setDistance           NOTIFY distanceChanged)             ///< Distance to previous waypoint
@@ -97,8 +94,6 @@ public:
     // Property accesors
     bool    homePosition        (void) const { return _homePositionSpecialCase; }
     double  altDifference       (void) const { return _altDifference; }
-    double  altPercent          (void) const { return _altPercent; }
-    double  terrainPercent      (void) const { return _terrainPercent; }
     bool    terrainCollision    (void) const { return _terrainCollision; }
     double  azimuth             (void) const { return _azimuth; }
     double  distance            (void) const { return _distance; }
@@ -116,8 +111,6 @@ public:
     void setIsCurrentItem           (bool isCurrentItem);
     void setHasCurrentChildItem     (bool hasCurrentChildItem);
     void setAltDifference           (double altDifference);
-    void setAltPercent              (double altPercent);
-    void setTerrainPercent          (double terrainPercent);
     void setTerrainCollision        (bool terrainCollision);
     void setAzimuth                 (double azimuth);
     void setDistance                (double distance);
@@ -179,11 +172,8 @@ public:
     ///     @param missionItems Current set of mission items, new items should be appended to the end
     virtual void save(QJsonArray&  missionItems) = 0;
 
-    /// @return The QML resource file which contains the control which visualizes the item on the map.
-    virtual QString mapVisualQML(void) const = 0;
-
-    /// @return The QGroundControl.GeoMap-native QML resource file which visualizes the item on
-    /// GeoMap, or an empty string if this item type has none (the default).
+    /// @return The QML resource file which visualizes the item on the map, or an empty string if this item type
+    /// has none (the default).
     virtual QString geoMapVisualQML(void) const { return QString(); }
 
     /// FlyView items normally skip terrain queries to save resources. Override to return true
@@ -214,8 +204,6 @@ public:
 
 signals:
     void altDifferenceChanged           (double altDifference);
-    void altPercentChanged              (double altPercent);
-    void terrainPercentChanged          (double terrainPercent);
     void terrainCollisionChanged        (bool terrainCollision);
     void azimuthChanged                 (double azimuth);
     void commandDescriptionChanged      (void);
@@ -271,8 +259,6 @@ protected:
     double                      _terrainAltitude            = qQNaN();                          ///< Altitude of terrain at coordinate position, NaN for not known
     bool                        _terrainQueryFailed         = false;                            ///< true: Last terrain query failed
     double                      _altDifference              = 0;                                ///< Difference in altitude from previous waypoint
-    double                      _altPercent                 = 0;                                ///< Percent of total altitude change in mission
-    double                      _terrainPercent             = qQNaN();                          ///< Percent of terrain altitude for coordinate
     bool                        _terrainCollision           = false;                            ///< true: item collides with terrain
     double                      _azimuth                    = 0;                                ///< Azimuth to previous waypoint
     double                      _distance                   = 0;                                ///< Distance to previous waypoint

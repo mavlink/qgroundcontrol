@@ -17,10 +17,8 @@ import QGroundControl.GeoMap
 
 /// Fixed Wing landing pattern visual for GeoMap: the shared landing-pattern
 /// base plus the FW-only landing-area/glide-slope polygons, labels and
-/// height annotations (src/PlanView/FWLandingPatternMapVisual.qml). Polygon
-/// shapes are exact
-/// geo-math ports (great-circle distance/azimuth, camera-orientation
-/// independent); label rotation uses on-screen bearing instead of geographic
+/// height annotations. Polygon shapes are exact geo-math (great-circle
+/// distance/azimuth, camera-orientation independent); label rotation uses on-screen bearing instead of geographic
 /// azimuth since GeoMap's 2D camera heading is user-rotatable (see
 /// GeoMapMissionArrow for the same adaptation).
 GeoMapLandingPatternVisuals {

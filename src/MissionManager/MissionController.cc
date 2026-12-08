@@ -1043,7 +1043,6 @@ void MissionController::_recalcFlightPathSegments(void)
     bool                linkStartToHome =           _controllerVehicle->rover() ? true : false;
     bool                foundRTL =                  false;
     bool                homePositionValid =         _settingsItem->coordinate().isValid();
-    bool                roiActive =                 false;
     bool                previousItemIsIncomplete =  false;
 
     FlightPathSegment* newSplitSegment = nullptr;
@@ -1080,16 +1079,6 @@ void MissionController::_recalcFlightPathSegments(void)
         visualItem->clearSimpleFlighPathSegment();
 
         if (simpleItem) {
-            if (roiActive) {
-                if (_isROICancelItem(simpleItem)) {
-                    roiActive = false;
-                }
-            } else {
-                if (_isROIBeginItem(simpleItem)) {
-                    roiActive = true;
-                }
-            }
-
             MAV_CMD command = simpleItem->mavCommand();
             switch (command) {
             // A takeoff before any coordinate item means the mission starts from the ground: link it back to home
@@ -1158,7 +1147,6 @@ void MissionController::_recalcFlightPathSegments(void)
                     // A leg is flown in its destination item's frame (ArduPilot AC_WPNav)
                     bool mavlinkTerrainFrame = simpleItem ? simpleItem->missionItem().frame() == MAV_FRAME_GLOBAL_TERRAIN_ALT : false;
                     FlightPathSegment* segment = _addFlightPathSegment(oldSegmentTable, lastSegmentVisualItemPair, mavlinkTerrainFrame);
-                    segment->setSpecialVisual(roiActive);
                     if (addDirectionArrow) {
                         _directionArrows.append(segment);
                     }
@@ -1180,7 +1168,6 @@ void MissionController::_recalcFlightPathSegments(void)
     if (linkEndToHome && lastFlyThroughVI != _settingsItem && homePositionValid) {
         lastSegmentVisualItemPair = VisualItemPair(lastFlyThroughVI, _settingsItem);
         FlightPathSegment* segment = _addFlightPathSegment(oldSegmentTable, lastSegmentVisualItemPair, false /* mavlinkTerrainFrame */);
-        segment->setSpecialVisual(roiActive);
         lastFlyThroughVI->setSimpleFlighPathSegment(segment);
     }
 
@@ -2061,7 +2048,6 @@ void MissionController::setCurrentPlanViewSeqNum(int sequenceNumber, bool force)
         _isInsertLandValid =            true;
         _isInsertROIValid =             false;
         _isROIActive =                  false;
-        _isROIBeginCurrentItem =        false;
         _flyThroughCommandsAllowed =    true;
         _previousCoordinate =           QGeoCoordinate();
 
@@ -2126,9 +2112,6 @@ void MissionController::setCurrentPlanViewSeqNum(int sequenceNumber, bool force)
                             _isROIActive = true;
                         }
                     }
-                }
-                if (currentSeqNumber == sequenceNumber && _isROIBeginItem(simpleItem)) {
-                    _isROIBeginCurrentItem = true;
                 }
             }
 

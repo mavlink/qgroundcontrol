@@ -13,14 +13,11 @@ import QtQuick.Shapes
 import QGroundControl
 import QGroundControl.GeoMap
 
-/// Base visual shared by Fixed Wing and VTOL landing patterns on GeoMap:
-/// GeoMap-native port of the common elements in
-/// src/PlanView/FWLandingPatternMapVisual.qml / VTOLLandingPatternMapVisual.qml
-/// (flight path, loiter circle, final-approach/landing markers). The markers
-/// are clickable to change the current item and, while draggable, move the
-/// pattern; the loiter circle then edits its radius and direction, which the
-/// QtLocation visuals do not. Placing the landing point by a map click is
-/// not ported.
+/// Base visual shared by Fixed Wing and VTOL landing patterns: the flight
+/// path, loiter circle and final-approach/landing markers. The markers are
+/// clickable to change the current item and, while draggable, move the
+/// pattern; the loiter circle then edits its radius and direction. Placing
+/// the landing point by a map click is not supported.
 Item {
     id: root
 

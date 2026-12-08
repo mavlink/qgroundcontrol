@@ -29,7 +29,6 @@ public:
     Q_PROPERTY(QGeoCoordinate   coordinate2             MEMBER _coord2                                          NOTIFY coordinate2Changed)
     Q_PROPERTY(double           coord1AMSLAlt           MEMBER _coord1AMSLAlt                                   NOTIFY coord1AMSLAltChanged)
     Q_PROPERTY(double           coord2AMSLAlt           MEMBER _coord2AMSLAlt                                   NOTIFY coord2AMSLAltChanged)
-    Q_PROPERTY(bool             specialVisual           READ specialVisual              WRITE setSpecialVisual  NOTIFY specialVisualChanged)
     Q_PROPERTY(QVariantList     amslTerrainHeights      MEMBER _amslTerrainHeights                              NOTIFY amslTerrainHeightsChanged)
     Q_PROPERTY(double           distanceBetween         MEMBER _distanceBetween                                 NOTIFY distanceBetweenChanged)
     Q_PROPERTY(double           totalDistance           MEMBER _totalDistance                                   NOTIFY totalDistanceChanged)
@@ -57,7 +56,6 @@ public:
     const QVariantList& amslTerrainHeights  (void) const { return _amslTerrainHeights; }
     double              distanceBetween     (void) const { return _distanceBetween; }
     double              totalDistance       (void) const { return _totalDistance; }
-    bool                specialVisual       (void) const { return _specialVisual; }
     bool                terrainCollision    (void) const { return _terrainCollision; }
     SegmentType         segmentType         (void) const { return _segmentType; }
 
@@ -66,7 +64,6 @@ public:
     /// Distance along the leg of each splinePath sample
     const QList<double>& splineSampleDistances(void) const { return _splineSampleDistances; }
 
-    void setSpecialVisual(bool specialVisual);
     /// @return true if the path changed
     bool setSplinePath(const QVariantList& splinePath);
 
@@ -102,7 +99,6 @@ signals:
     void coordinate2Changed         (QGeoCoordinate coordinate);
     void coord1AMSLAltChanged       (void);
     void coord2AMSLAltChanged       (void);
-    void specialVisualChanged       (bool specialVisual);
     void amslTerrainHeightsChanged  (void);
     void distanceBetweenChanged     (double distanceBetween);
     void totalDistanceChanged       (double totalDistance);
@@ -141,7 +137,6 @@ private:
     double              _coord2AMSLAlt =                qQNaN();
     bool                _queryTerrainData;
     bool                _terrainCollision =             false;
-    bool                _specialVisual =                false;
     QTimer              _delayedTerrainPathQueryTimer;
     TerrainRequest _terrainRequest;
     QVariantList        _amslTerrainHeights;

@@ -21,11 +21,9 @@ public:
     PlanPanelUITest() = default;
 
 private slots:
-    void _testFlagDefaults();
     void _testEmptyPlanStartsOnPlanTab();
     void _testLockedTabsKeepClicksFromTheMap();
     void _testTabSelectionDrivesEditingLayer();
-    void _testDisabledTabsDoNotPassClicksToTheMap_data();
     void _testDisabledTabsDoNotPassClicksToTheMap();
     void _testDefaultAltitudeChipOpensPlanTab();
     void _testMissionListFollowsItemsAndSelection();
@@ -38,6 +36,7 @@ private slots:
     void _testItemMenuActsOnInspectedItem();
     void _testGeoMapMarkerClickSelectsItem_data();
     void _testGeoMapMarkerClickSelectsItem();
+    void _testGeoMapWaypointMarkerShowsMissionGimbalYaw();
     void _testSplitIndicatorInsertsWaypointOnTheCurrentLeg_data();
     void _testSplitIndicatorInsertsWaypointOnTheCurrentLeg();
     void _testGeoMapMarkerShowsWhileTerrainAltitudePending();
@@ -107,7 +106,6 @@ private slots:
     void _testVehicleClassComboChangesToolStrip();
     void _testComplexItemEditorFitsInspector();
     void _testOpenedPlanShowsMissionTab();
-    void _testOpenedPlanFitsTheFreeMapArea_data();
     void _testOpenedPlanFitsTheFreeMapArea();
     void _testConnectedVehicleFixesVehicleChoiceAndEnablesVehicleActions();
     void _testFenceTabAddsSelectsAndEditsFences();
@@ -120,7 +118,7 @@ private slots:
 private:
     /// Turns the panel flag on, boots the UI and opens the Plan view with the map at a known center.
     /// \a geoMapEngine selects the GeoMap engine for the Plan map instead of QtLocation.
-    void _startPlanPanel(bool geoMapEngine = false);
+    void _startPlanPanel();
 
     /// Opens the Plan view of an already booted UI and puts the map at a known center
     void _openPlanView();

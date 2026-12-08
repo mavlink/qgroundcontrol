@@ -954,7 +954,6 @@ void FlyViewGeoUITest::_testMapViewSharedWithPlanView()
 // the tilt are each view's own
 void FlyViewGeoUITest::_testHeadingSharedWithPlanViewModeAndTiltAreNot()
 {
-    setUseGeoMapPlanEngine(true);
     startUI();
     if (QTest::currentTestFailed()) {
         return;
@@ -1205,8 +1204,8 @@ void FlyViewGeoUITest::_testOverlappingMarkersPicker_data()
     QTest::addRow("3D keeps every marker") << true;
 }
 
-// Waypoint markers drawn on top of each other open a picker listing them all
-// (MissionItemIndicatorGroup parity); only top-down 2D collapses them into one marker
+// Waypoint markers drawn on top of each other open a picker listing them all;
+// only top-down 2D collapses them into one marker
 void FlyViewGeoUITest::_testOverlappingMarkersPicker()
 {
     QFETCH(bool, mode3D);

@@ -58,15 +58,6 @@
             "keywords": "vtol transition"
         },
         {
-            "name": "useGeoMapEngine",
-            "shortDesc": "Use the experimental GeoMap 2D/3D engine for the Plan View map (preview feature). Waypoints, rally points and fences can be edited on the map, but pattern editing on the map is not supported yet.",
-            "type": "bool",
-            "default": false,
-            "label": "Use GeoMap engine (preview)",
-            "keywords": "geomap 3d map engine preview experimental plan",
-            "qgcRebootRequired": true
-        },
-        {
             "name": "geoMapCameraMode",
             "shortDesc": "2D or 3D mode the GeoMap engine Plan View map was last left in.",
             "type": "uint32",

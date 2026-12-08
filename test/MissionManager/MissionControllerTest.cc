@@ -1453,6 +1453,42 @@ void MissionControllerTest::_testSplineSampleAltitudeUnknownWithUnknownEndpoint(
     }
 }
 
+void MissionControllerTest::_itemBelowTerrainIsFlaggedAsCollision_data()
+{
+    QTest::addColumn<double>("secondHeightAboveTerrain");
+
+    QTest::newRow("oneItemAboveTerrain") << 50.0;
+    // Every altitude in the mission is the same: there is no range of altitudes to place the items in
+    QTest::newRow("allItemsAtTheSameAltitude") << -5.0;
+}
+
+void MissionControllerTest::_itemBelowTerrainIsFlaggedAsCollision()
+{
+    QFETCH(double, secondHeightAboveTerrain);
+
+    _initForFirmwareType(MAV_AUTOPILOT_PX4);
+
+    const QGeoCoordinate center = TerrainTest::flat10Region().center();
+    _missionController->setHomePosition(center);
+    const double terrain = UnitTestTerrainData::Flat10Region::amslElevation;
+    const QList<double> heightsAboveTerrain = {-5.0, secondHeightAboveTerrain};
+    QList<SimpleMissionItem*> waypoints;
+    for (int i = 0; i < heightsAboveTerrain.count(); i++) {
+        auto* const waypoint = qobject_cast<SimpleMissionItem*>(
+            _missionController->insertSimpleMissionItem(center.atDistanceAndAzimuth(100.0 * (i + 1), 0.0), i + 1));
+        QVERIFY(waypoint);
+        waypoint->setAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrameAbsolute);
+        waypoint->altitude()->setRawValue(terrain + heightsAboveTerrain[i]);
+        waypoints.append(waypoint);
+    }
+
+    for (int i = 0; i < waypoints.count(); i++) {
+        QTRY_COMPARE_WITH_TIMEOUT(waypoints[i]->terrainAltitude(), terrain, TestTimeout::longMs());
+        QTRY_COMPARE_WITH_TIMEOUT(waypoints[i]->terrainCollision(), heightsAboveTerrain[i] < 0.0,
+                                  TestTimeout::longMs());
+    }
+}
+
 void MissionControllerTest::_testTerrainSplineBelowTerrainCollides()
 {
     // Flat terrain, with a terrain-frame spline between two points 5 m above it. The next waypoint is 100 m up, and

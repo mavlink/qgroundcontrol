@@ -59,11 +59,6 @@ public:
         return false;
     };
 
-    QString mapVisualQML() const final
-    {
-        return QStringLiteral("FWLandingPatternMapVisual.qml");
-    }
-
     QString geoMapVisualQML() const final
     {
         return QStringLiteral("GeoMapFWLandingPatternVisual.qml");

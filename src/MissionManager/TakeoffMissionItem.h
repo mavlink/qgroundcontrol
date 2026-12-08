@@ -42,7 +42,6 @@ public:
     double specifiedFlightSpeed(void) final { return std::numeric_limits<double>::quiet_NaN(); }
     double specifiedGimbalYaw(void) final { return std::numeric_limits<double>::quiet_NaN(); }
     double specifiedGimbalPitch(void) final { return std::numeric_limits<double>::quiet_NaN(); }
-    QString mapVisualQML(void) const override { return QStringLiteral("TakeoffItemMapVisual.qml"); }
 
     // Overrides from SimpleMissionItem
     bool load(QTextStream &loadStream) final;

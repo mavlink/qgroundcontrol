@@ -171,14 +171,14 @@ qt_add_qml_module(CustomModule
 )
 
 # ============================================================================
-# Custom Plan Module (PerimeterScan map visual + editor)
+# Custom Plan Module (PerimeterScan map visuals + editor)
 # ============================================================================
 
 qt_add_library(CustomPlanModule STATIC)
 qgc_configure_target(CustomPlanModule)
 
 qgc_set_qt_resource_alias(
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/PlanView/PerimeterScanMapVisual.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/PlanView/PerimeterScanGeoMapVisual.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/src/PlanView/PerimeterScanEditor.qml
 )
 
@@ -187,7 +187,7 @@ qt_add_qml_module(CustomPlanModule
     VERSION 1.0
     RESOURCE_PREFIX /qml
     QML_FILES
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/PlanView/PerimeterScanMapVisual.qml
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/PlanView/PerimeterScanGeoMapVisual.qml
         ${CMAKE_CURRENT_SOURCE_DIR}/src/PlanView/PerimeterScanEditor.qml
     NO_PLUGIN
 )
