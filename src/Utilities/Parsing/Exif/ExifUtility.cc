@@ -335,16 +335,13 @@ void writeGpsCoordinate(ExifEntry *entry, ExifByteOrder order, double value)
 {
     if (!entry || !entry->data || entry->size < 24) return;
 
-    double absVal = fabs(value);
-    int degrees = static_cast<int>(absVal);
-    double minutesF = (absVal - degrees) * 60.0;
-    int minutes = static_cast<int>(minutesF);
-    double seconds = (minutesF - minutes) * 60.0;
+    // Round once in thousandths of a second, instead of truncating each part toward zero
+    const long long thousandths = std::llround(fabs(value) * 3600000.0);
 
     ExifRational rationals[3] = {
-        {static_cast<ExifLong>(degrees), 1},
-        {static_cast<ExifLong>(minutes), 1},
-        {static_cast<ExifLong>(static_cast<int>(seconds * 1000)), 1000}
+        {static_cast<ExifLong>(thousandths / 3600000), 1},
+        {static_cast<ExifLong>((thousandths / 60000) % 60), 1},
+        {static_cast<ExifLong>(thousandths % 60000), 1000}
     };
 
     for (int i = 0; i < 3; i++) {
@@ -357,7 +354,7 @@ void writeRational(ExifEntry *entry, ExifByteOrder order, double value, int deno
     if (!entry || !entry->data || entry->size < 8) return;
 
     ExifRational rational = {
-        static_cast<ExifLong>(static_cast<int>(fabs(value) * denominator)),
+        static_cast<ExifLong>(std::llround(fabs(value) * denominator)),
         static_cast<ExifLong>(denominator)
     };
     exif_set_rational(entry->data, order, rational);

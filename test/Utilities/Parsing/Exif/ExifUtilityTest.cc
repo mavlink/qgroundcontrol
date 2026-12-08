@@ -305,6 +305,13 @@ void ExifUtilityTest::_testWriteGpsCoordinate()
     // Should be within tolerance (DMS conversion loses some precision)
     QVERIFY2(qAbs(readBack - testLat) < 0.001, qPrintable(QString("Expected %1, got %2").arg(testLat).arg(readBack)));
 
+    // 10.1 is 10° 6' 0", not 10° 5' 59.999" from truncating each part
+    ExifUtility::writeGpsCoordinate(entry, order, 10.1);
+    const ExifRational minutes = exif_get_rational(entry->data + 8, order);
+    const ExifRational seconds = exif_get_rational(entry->data + 16, order);
+    QCOMPARE(minutes.numerator, 6u);
+    QCOMPARE(seconds.numerator, 0u);
+
     exif_data_unref(data);
 }
 
@@ -329,6 +336,10 @@ void ExifUtilityTest::_testWriteRational()
     double readBack = static_cast<double>(rational.numerator) / static_cast<double>(rational.denominator);
 
     QVERIFY2(qAbs(readBack - testAlt) < 0.1, qPrintable(QString("Expected %1, got %2").arg(testAlt).arg(readBack)));
+
+    // 0.29 * 100 is 28.999999999999996 in double, which must still store 29
+    ExifUtility::writeRational(entry, order, 0.29, 100);
+    QCOMPARE(exif_get_rational(entry->data, order).numerator, 29u);
 
     exif_data_unref(data);
 }
