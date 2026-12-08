@@ -9,13 +9,14 @@
 
 #include "FlightPathGeometry.h"
 
+#include <cmath>
+#include <utility>
+
 #include <QtCore/QByteArray>
 #include <QtCore/QPointF>
 #include <QtCore/qminmax.h>
 #include <QtCore/qnumeric.h>
 #include <QtGui/QVector3D>
-
-#include <cmath>
 
 #include "GeoScene.h"
 #include "TileMath.h"
@@ -92,13 +93,14 @@ void FlightPathGeometry::appendPoint(const QGeoCoordinate& coordinate)
         return;
     }
 
-    // Incremental: only the new vertex pair and the previous point's blended tangent change
+    // Incremental: only the new vertex pair and the previous point's outgoing direction change
     const qsizetype last = _points.size() - 1;
-    _positions.append(_positionFor(coordinate));
+    _worldXs.append(_worldXFor(coordinate, last));
+    _positions.append(_positionFor(coordinate, _worldXs.last()));
     _segmentDirections.append(_segmentDirection(last - 1));
     _vertexData.resize(_vertexData.size() + (2 * kFloatsPerVertex * static_cast<qsizetype>(sizeof(float))));
-    _writeVertexPair(last - 1, _tangentAt(last - 1));
-    _writeVertexPair(last, _tangentAt(last));
+    _writeVertexPair(last - 1);
+    _writeVertexPair(last);
     _growBounds(_positions.last());
     setVertexData(_vertexData);
     setBounds(_minBounds, _maxBounds);
@@ -126,13 +128,17 @@ void FlightPathGeometry::updateLastPoint(const QGeoCoordinate& coordinate)
 
     // Incremental: rewrite the last two vertex pairs and upload just that byte range
     const qsizetype last = _points.size() - 1;
-    _positions.last() = _positionFor(coordinate);
+    if (startsLine) {
+        _worldXs[last - 1] = _worldXFor(coordinate, last - 1);
+    }
+    _worldXs.last() = _worldXFor(coordinate, last);
+    _positions.last() = _positionFor(coordinate, _worldXs.last());
     if (startsLine) {
         _positions[last - 1] = _positions.last();
     }
     _segmentDirections.last() = _segmentDirection(last - 1);
-    _writeVertexPair(last - 1, _tangentAt(last - 1));
-    _writeVertexPair(last, _tangentAt(last));
+    _writeVertexPair(last - 1);
+    _writeVertexPair(last);
     _growBounds(_positions.last());  // grow-only: bounds stay conservative if the point retreats
     const qsizetype offset = (last - 1) * 2 * kFloatsPerVertex * static_cast<qsizetype>(sizeof(float));
     const qsizetype length = 4 * kFloatsPerVertex * static_cast<qsizetype>(sizeof(float));
@@ -164,6 +170,7 @@ void FlightPathGeometry::_appendPoint(const QGeoCoordinate& coordinate, bool hig
 
 void FlightPathGeometry::_rebuild()
 {
+    _worldXs.clear();
     _positions.clear();
     _segmentDirections.clear();
     _vertexData.clear();
@@ -178,9 +185,11 @@ void FlightPathGeometry::_rebuild()
         return;
     }
 
+    _worldXs.reserve(_points.size());
     _positions.reserve(_points.size());
-    for (const QGeoCoordinate& point : _points) {
-        _positions.append(_positionFor(point));
+    for (qsizetype i = 0; i < _points.size(); i++) {
+        _worldXs.append(_worldXFor(_points[i], i));
+        _positions.append(_positionFor(_points[i], _worldXs.last()));
     }
 
     _segmentDirections.reserve(_positions.size() - 1);
@@ -192,7 +201,7 @@ void FlightPathGeometry::_rebuild()
     _minBounds = _positions.first();
     _maxBounds = _positions.first();
     for (qsizetype i = 0; i < _positions.size(); i++) {
-        _writeVertexPair(i, _tangentAt(i));
+        _writeVertexPair(i);
         _growBounds(_positions[i]);
     }
 
@@ -202,21 +211,29 @@ void FlightPathGeometry::_rebuild()
     setPrimitiveType(QQuick3DGeometry::PrimitiveType::TriangleStrip);
     addAttribute(QQuick3DGeometry::Attribute::PositionSemantic, 0, QQuick3DGeometry::Attribute::F32Type);
     addAttribute(QQuick3DGeometry::Attribute::NormalSemantic, 3 * sizeof(float), QQuick3DGeometry::Attribute::F32Type);
-    addAttribute(QQuick3DGeometry::Attribute::TexCoord0Semantic, 6 * sizeof(float),
+    addAttribute(QQuick3DGeometry::Attribute::TangentSemantic, 6 * sizeof(float), QQuick3DGeometry::Attribute::F32Type);
+    addAttribute(QQuick3DGeometry::Attribute::TexCoord0Semantic, 9 * sizeof(float),
                  QQuick3DGeometry::Attribute::F32Type);
     setBounds(_minBounds, _maxBounds);
     update();
 }
 
+// The copy nearest to the point before index: a path over the antimeridian carries on across it
+double FlightPathGeometry::_worldXFor(const QGeoCoordinate& coordinate, qsizetype index) const
+{
+    const double worldX = TileMath::geoToWorld(coordinate).x();
+    return (index > 0) ? TileMath::unwrapWorldX(worldX, _worldXs[index - 1]) : worldX;
+}
+
 // Anchor-relative offset in double: exact regardless of scene origin
-QVector3D FlightPathGeometry::_positionFor(const QGeoCoordinate& coordinate) const
+QVector3D FlightPathGeometry::_positionFor(const QGeoCoordinate& coordinate, double worldX) const
 {
     const QGeoCoordinate& anchor = _points.first();
     const QPointF anchorWorld = TileMath::geoToWorld(anchor);
     const double anchorAltitude = std::isfinite(anchor.altitude()) ? anchor.altitude() : 0.0;
     const QPointF world = TileMath::geoToWorld(coordinate);
     const double altitude = std::isfinite(coordinate.altitude()) ? coordinate.altitude() : 0.0;
-    return QVector3D(static_cast<float>(world.x() - anchorWorld.x()), static_cast<float>(world.y() - anchorWorld.y()),
+    return QVector3D(static_cast<float>(worldX - anchorWorld.x()), static_cast<float>(world.y() - anchorWorld.y()),
                      static_cast<float>((altitude - anchorAltitude) * _scene->verticalScale()));
 }
 
@@ -231,30 +248,25 @@ QVector3D FlightPathGeometry::_segmentDirection(qsizetype index) const
     return (index > 0) ? _segmentDirections[index - 1] : QVector3D(0.0f, 1.0f, 0.0f);
 }
 
-// Interior points blend adjacent segments for a smooth join. A line ends at a break as it does at the end of the
-// path: the direction across the break is not its own.
-QVector3D FlightPathGeometry::_tangentAt(qsizetype index) const
+// The directions of the segments into and out of a point. A line ends at a break as it does at the end of the path:
+// the direction across the break is not its own, so the one segment the point has stands for both.
+std::pair<QVector3D, QVector3D> FlightPathGeometry::_directionsAt(qsizetype index) const
 {
     const bool startsLine = (index == 0) || _collapsed[index - 1];
     const bool endsLine = (index == _positions.size() - 1) || _collapsed[index + 1];
-    QVector3D direction;
     if (startsLine && (!endsLine || (index == 0))) {
-        direction = _segmentDirections[index];
-    } else if (endsLine) {
-        direction = _segmentDirections[index - 1];
-    } else {
-        direction = _segmentDirections[index - 1] + _segmentDirections[index];
+        return {_segmentDirections[index], _segmentDirections[index]};
     }
-    if (qFuzzyIsNull(direction.lengthSquared())) {
-        direction = _segmentDirections[index - 1];  // 180-degree reversal: either side works
+    if (endsLine) {
+        return {_segmentDirections[index - 1], _segmentDirections[index - 1]};
     }
-    direction.normalize();
-    return direction;
+    return {_segmentDirections[index - 1], _segmentDirections[index]};
 }
 
-void FlightPathGeometry::_writeVertexPair(qsizetype index, const QVector3D& tangent)
+void FlightPathGeometry::_writeVertexPair(qsizetype index)
 {
     const QVector3D& position = _positions[index];
+    const auto [incoming, outgoing] = _directionsAt(index);
     const float highlight = _highlights[index] ? 1.0f : 0.0f;
     float* vertex = reinterpret_cast<float*>(_vertexData.data()) + (index * 2 * kFloatsPerVertex);
     // Without a side the shader gives the pair no width
@@ -263,9 +275,12 @@ void FlightPathGeometry::_writeVertexPair(qsizetype index, const QVector3D& tang
         *vertex++ = position.x();
         *vertex++ = position.y();
         *vertex++ = position.z();
-        *vertex++ = tangent.x();
-        *vertex++ = tangent.y();
-        *vertex++ = tangent.z();
+        *vertex++ = incoming.x();
+        *vertex++ = incoming.y();
+        *vertex++ = incoming.z();
+        *vertex++ = outgoing.x();
+        *vertex++ = outgoing.y();
+        *vertex++ = outgoing.z();
         *vertex++ = side;
         *vertex++ = highlight;
     }

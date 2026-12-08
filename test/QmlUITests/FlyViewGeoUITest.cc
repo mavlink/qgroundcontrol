@@ -5,6 +5,7 @@
 #include <optional>
 
 #include <QtCore/QDebug>
+#include <QtCore/QLineF>
 #include <QtCore/QList>
 #include <QtCore/QPointer>
 #include <QtCore/QRectF>
@@ -16,6 +17,7 @@
 #include <QtGui/QGuiApplication>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPointingDevice>
+#include <QtGui/QPolygonF>
 #include <QtGui/QQuaternion>
 #include <QtGui/QVector3D>
 #include <QtPositioning/QGeoCoordinate>
@@ -1127,30 +1129,70 @@ void FlyViewGeoUITest::_testZoomToMissionFromVehicle()
                 QTRY_VERIFY_WITH_TIMEOUT(adapter->property("pipMode").toBool(), kSettleTimeoutMs);
             }
 
+            // Widgets over the right half of the map: the mission is to be fit to the half they leave free. The PiP
+            // map is fit as it is, and shows the same region once it is the full view again.
+            const QRectF leftHalf(0, 0, cam->viewportSize().width() / 2, cam->viewportSize().height());
+            if (!inPip) {
+                QVERIFY(adapter->setProperty("viewportRect", leftHalf));
+            }
+
             QSignalSpy newItemsSpy(planController->missionController(), &MissionController::newItemsFromVehicle);
             vehicle->missionManager()->loadFromVehicle();
             QVERIFY(newItemsSpy.wait(kItemAppearTimeoutMs));
 
+            // Where the mission is drawn: the rectangle around its items, null if one of them is not on the map
+            QmlObjectListModel* const visualItems = planController->missionController()->visualItems();
+            int coordinateItems = 0;
+            const auto missionOnScreen = [&] {
+                QPolygonF points;
+                for (int i = 1; i < visualItems->count(); i++) {
+                    const auto* const item = visualItems->value<VisualMissionItem*>(i);
+                    if (!item->specifiesCoordinate() || item->isStandaloneCoordinate()) {
+                        continue;
+                    }
+                    const auto projected = cam->worldToScreen(TileMath::geoToWorld(item->coordinate()));
+                    if (!projected) {
+                        return QRectF();
+                    }
+                    points.append(*projected);
+                }
+                coordinateItems = points.count();
+                return points.boundingRect();
+            };
+            const auto describe = [](const QRectF& mission, const QRectF& area) {
+                return QStringLiteral("Mission at %1,%2 %3x%4, free area %5,%6 %7x%8")
+                    .arg(mission.x())
+                    .arg(mission.y())
+                    .arg(mission.width())
+                    .arg(mission.height())
+                    .arg(area.x())
+                    .arg(area.y())
+                    .arg(area.width())
+                    .arg(area.height());
+            };
+
             if (inPip) {
+                // The small map shows the mission in its middle: it is fit to the map it is, not to the full view's
+                // free area
+                QTRY_COMPARE_GT_WITH_TIMEOUT(cam->zoomLevelForDistance(cam->distance()), kFarZoom + 5.0,
+                                             kSettleTimeoutMs);
+                QVERIFY(QMetaObject::invokeMethod(geoMap, "completeCameraAnimations"));
+                const QRectF pipMap(QPointF(0, 0), cam->viewportSize());
+                const QRectF missionInPip = missionOnScreen();
+                QVERIFY2(pipMap.contains(missionInPip), qPrintable(describe(missionInPip, pipMap)));
+                QVERIFY2(QLineF(missionInPip.center(), pipMap.center()).length() < 3.0,
+                         qPrintable(describe(missionInPip, pipMap)));
+
                 QVERIFY(_clickItemAt(pipView, 0.5, 0.5, pipName));
                 QTRY_VERIFY_WITH_TIMEOUT(!adapter->property("pipMode").toBool(), kSettleTimeoutMs);
             }
 
-            // The mission fills the view: fitted well past the far zoom, every item on screen
+            // The mission fills the view: fitted well past the far zoom, every item in the part of the map that the
+            // Fly View widgets leave free
             QTRY_COMPARE_GT_WITH_TIMEOUT(cam->zoomLevelForDistance(cam->distance()), kFarZoom + 5.0, kSettleTimeoutMs);
-            const QRectF screen(QPointF(0, 0), cam->viewportSize());
-            QmlObjectListModel* const visualItems = planController->missionController()->visualItems();
-            int coordinateItems = 0;
-            for (int i = 1; i < visualItems->count(); i++) {
-                const auto* const item = visualItems->value<VisualMissionItem*>(i);
-                if (!item->specifiesCoordinate() || item->isStandaloneCoordinate()) {
-                    continue;
-                }
-                coordinateItems++;
-                const auto projected = cam->worldToScreen(TileMath::geoToWorld(item->coordinate()));
-                QVERIFY(projected.has_value());
-                QVERIFY2(screen.contains(*projected), qPrintable(QStringLiteral("Mission item %1 off screen").arg(i)));
-            }
+            const QRectF freeArea = inPip ? QRectF(QPointF(0, 0), cam->viewportSize()) : leftHalf;
+            const QRectF mission = missionOnScreen();
+            QVERIFY2(freeArea.adjusted(-2, -2, 2, 2).contains(mission), qPrintable(describe(mission, freeArea)));
             QCOMPARE_GT(coordinateItems, 1);
         });
 }

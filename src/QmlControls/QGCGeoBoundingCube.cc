@@ -1,6 +1,9 @@
 #include "QGCGeoBoundingCube.h"
-#include <QtCore/QDebug>
+
+#include <algorithm>
 #include <cmath>
+
+#include <QtCore/QDebug>
 
 double QGCGeoBoundingCube::MaxAlt    =  1000000.0;
 double QGCGeoBoundingCube::MinAlt    = -1000000.0;
@@ -17,11 +20,50 @@ QGCGeoBoundingCube::QGCGeoBoundingCube(QObject* parent)
 }
 
 //-----------------------------------------------------------------------------
+QGCGeoBoundingCube QGCGeoBoundingCube::around(const QList<QGeoCoordinate>& coordinates)
+{
+    QList<double> longitudes;
+    double north = MaxSouth;
+    double south = MaxNorth;
+    double bottom = 100000.0;
+    double top = 0.0;
+    for (const QGeoCoordinate& coordinate : coordinates) {
+        if (!coordinate.isValid()) {
+            continue;
+        }
+        longitudes.append(coordinate.longitude());
+        north = fmax(north, coordinate.latitude());
+        south = fmin(south, coordinate.latitude());
+        bottom = fmin(bottom, coordinate.altitude());
+        top = fmax(top, coordinate.altitude());
+    }
+    if (longitudes.isEmpty()) {
+        return QGCGeoBoundingCube();
+    }
+
+    // The range is the whole circle less the widest gap between neighbors
+    std::sort(longitudes.begin(), longitudes.end());
+    double west = longitudes.first();
+    double east = longitudes.last();
+    double widestGap = (west + 360.0) - east;
+    for (int i = 1; i < longitudes.count(); i++) {
+        const double gap = longitudes[i] - longitudes[i - 1];
+        if (gap > widestGap) {
+            widestGap = gap;
+            west = longitudes[i];
+            east = longitudes[i - 1];
+        }
+    }
+    return QGCGeoBoundingCube(QGeoCoordinate(north, west, bottom), QGeoCoordinate(south, east, top));
+}
+
+//-----------------------------------------------------------------------------
 bool
 QGCGeoBoundingCube::isValid() const
 {
-    return pointNW.isValid() && pointSE.isValid() && pointNW.latitude() != MaxSouth && pointSE.latitude() != MaxNorth && \
-           pointNW.longitude() != MaxEast && pointSE.longitude() != MaxWest && pointNW.altitude() < MaxAlt && pointSE.altitude() > MinAlt;
+    // Not by longitude: a cube can have its west edge at 180 or its east edge at -180, on the antimeridian
+    return pointNW.isValid() && pointSE.isValid() && pointNW.latitude() != MaxSouth && pointSE.latitude() != MaxNorth &&
+           pointNW.altitude() < MaxAlt && pointSE.altitude() > MinAlt;
 }
 
 //-----------------------------------------------------------------------------
@@ -39,7 +81,12 @@ QGCGeoBoundingCube::center() const
     if(!isValid())
         return QGeoCoordinate();
     double lat = (((pointNW.latitude()  + 90.0)  + (pointSE.latitude()  + 90.0))  / 2.0) - 90.0;
-    double lon = (((pointNW.longitude() + 180.0) + (pointSE.longitude() + 180.0)) / 2.0) - 180.0;
+    // East is less than west for a cube over the antimeridian
+    const double east = pointSE.longitude() + ((pointSE.longitude() < pointNW.longitude()) ? 360.0 : 0.0);
+    double lon = (pointNW.longitude() + east) / 2.0;
+    if (lon > 180.0) {
+        lon -= 360.0;
+    }
     double alt = (pointNW.altitude() + pointSE.altitude()) / 2.0;
     return QGeoCoordinate(lat, lon, alt);
 }

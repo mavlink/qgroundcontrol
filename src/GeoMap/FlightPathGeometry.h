@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include <utility>
+
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
 #include <QtCore/QVariant>
@@ -23,14 +25,15 @@ Q_MOC_INCLUDE("GeoScene.h")
 
 /// Flight-path trail ribbon for the GeoMap 3D scene: a triangle strip along
 /// the vehicle's trajectory, depth-tested against terrain (hills hide it).
-/// Each trail point yields two centerline vertices carrying the path's unit
-/// 3D tangent (normal slot), a side flag (texcoord0.x, -1 left / +1 right, 0
-/// for a pair without width at a break in the path)
-/// and a highlight flag (texcoord0.y, 0 or 1, for the fragment shader's
-/// highlight color); the ribbon has zero width until a vertex shader expands each
-/// vertex perpendicular to both the tangent and the view direction
-/// (billboarding), keeping the width constant in screen pixels for any
-/// segment orientation — including straight vertical climbs.
+/// Each trail point yields two centerline vertices carrying the unit 3D
+/// directions of the segments into and out of the point (normal and tangent
+/// slots; the same at an end of a line), a side flag (texcoord0.x, -1 left /
+/// +1 right, 0 for a pair without width at a break in the path) and a
+/// highlight flag (texcoord0.y, 0 or 1, for the fragment shader's highlight
+/// color); the ribbon has zero width until a vertex shader expands each
+/// vertex across the view (billboarding), keeping the width constant in
+/// screen pixels for any segment orientation, including straight vertical
+/// climbs, and through a bend as it is seen.
 ///
 /// Positions are scene-unit offsets relative to anchorCoordinate (the first
 /// path point), so the buffer is immune to scene-origin re-anchors and to any
@@ -51,7 +54,8 @@ class FlightPathGeometry : public QQuick3DGeometry
 public:
     explicit FlightPathGeometry(QQuick3DObject* parent = nullptr);
 
-    static constexpr int kFloatsPerVertex = 8;  ///< position 3, tangent 3, side flag, highlight flag
+    /// position 3, incoming direction 3, outgoing direction 3, side flag, highlight flag
+    static constexpr int kFloatsPerVertex = 11;
 
     GeoScene* scene() const { return _scene; }
 
@@ -86,10 +90,11 @@ signals:
 
 private:
     void _rebuild();
-    QVector3D _positionFor(const QGeoCoordinate& coordinate) const;
+    double _worldXFor(const QGeoCoordinate& coordinate, qsizetype index) const;
+    QVector3D _positionFor(const QGeoCoordinate& coordinate, double worldX) const;
     QVector3D _segmentDirection(qsizetype index) const;
-    QVector3D _tangentAt(qsizetype index) const;
-    void _writeVertexPair(qsizetype index, const QVector3D& tangent);
+    std::pair<QVector3D, QVector3D> _directionsAt(qsizetype index) const;
+    void _writeVertexPair(qsizetype index);
     void _growBounds(const QVector3D& position);
     void _appendPoint(const QGeoCoordinate& coordinate, bool highlight, bool collapsed);
 
@@ -102,6 +107,7 @@ private:
     int _breakCount = 0;
 
     // Incremental mirrors of the GPU buffer so mutations avoid full rebuilds
+    QList<double> _worldXs;  ///< world x of each point, on the copy of the world nearest to the point before
     QList<QVector3D> _positions;
     QList<QVector3D> _segmentDirections;
     QByteArray _vertexData;

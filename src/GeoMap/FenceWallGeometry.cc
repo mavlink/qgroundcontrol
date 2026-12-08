@@ -156,9 +156,13 @@ void FenceWallGeometry::_rebuild()
     float* vertex = reinterpret_cast<float*>(vertexData.data());
     QVector3D minBounds;
     QVector3D maxBounds;
+    double previousWorldX = anchorWorld.x();
     for (qsizetype i = 0; i < points.size(); i++) {
         const QPointF world = TileMath::geoToWorld(points[i]);
-        const float x = static_cast<float>(world.x() - anchorWorld.x());
+        // The copy nearest to the point before: a fence over the antimeridian carries on across it
+        const double worldX = TileMath::unwrapWorldX(world.x(), previousWorldX);
+        previousWorldX = worldX;
+        const float x = static_cast<float>(worldX - anchorWorld.x());
         const float y = static_cast<float>(world.y() - anchorWorld.y());
         const float zBottom = static_cast<float>((_terrainHeight(points[i]) - anchorTerrain) * verticalScale);
         *vertex++ = x;

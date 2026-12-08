@@ -55,8 +55,9 @@ public:
     void setPinnedKeys(QSet<TileMath::TileKey> keys) { _pyramid.setPinnedKeys(std::move(keys)); }
 
     /// Best-estimate height (meters) at a mercator world position; 0.0 where
-    /// no stored tile covers the position
-    double heightAt(const QPointF& world) const;
+    /// no stored tile covers the position. The world repeats east-west: an
+    /// unwrapped x answers for its place on the canonical world.
+    double heightAt(const QPointF& unwrappedWorld) const;
 
     /// The (gridSize+1)^2 vertex heights of a patch, row-major from the NW
     /// corner. Empty for invalid keys or gridSize outside [1, kMaxGridSize].

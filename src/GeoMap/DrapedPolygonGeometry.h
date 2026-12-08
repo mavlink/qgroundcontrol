@@ -115,6 +115,11 @@ private:
     /// The terrain beyond the surface changed under the outline, which no piece shows
     bool _heightsBeyondSurfaceChanged() const;
     void _setAnchorCoordinate(const QGeoCoordinate& anchorCoordinate);
+    /// The rings of the coordinates and holes. Each edge takes the short way, over the antimeridian when that is
+    /// nearer, so the rings are whole in world meters.
+    void _updateRings();
+    /// Moves the rings to the copy of the world that the scene shows, where the surface under the polygon is
+    void _moveToViewedCopy();
     void _setOutline(const QVariantList& outline);
 
     GeoScene* _scene = nullptr;

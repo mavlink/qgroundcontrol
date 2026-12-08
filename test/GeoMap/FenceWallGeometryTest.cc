@@ -135,6 +135,25 @@ void FenceWallGeometryTest::_wallLayout()
     const QPointF expected = TileMath::geoToWorld(kOrigin.atDistanceAndAzimuth(40, 90)) - TileMath::geoToWorld(kOrigin);
     QCOMPARE_LT(std::abs(vertexAt(data, 2)[0] - expected.x()), 1e-3);
     QCOMPARE_LT(std::abs(vertexAt(data, 2)[1] - expected.y()), 1e-3);
+
+    // Over the antimeridian the wall carries on across it: about 111 m wide, not the width of the world
+    geometry.setCoordinates(makeRing({QGeoCoordinate(0.001, 179.9995), QGeoCoordinate(0.001, -179.9995),
+                                      QGeoCoordinate(0.002, -179.9995), QGeoCoordinate(0.002, 179.9995)}));
+    processRebuild();
+    QCOMPARE_LT(std::abs((geometry.boundsMax().x() - geometry.boundsMin().x()) - 111.3f), 1.0f);
+
+    // Past halfway around the world from its first vertex the wall carries on from point to point
+    geometry.setCoordinates(
+        makeRing({QGeoCoordinate(0.0, 100.0), QGeoCoordinate(0.0, 0.0), QGeoCoordinate(0.0, -81.0),
+                  QGeoCoordinate(0.0, -79.0), QGeoCoordinate(1.0, -40.0), QGeoCoordinate(1.0, 100.0)}));
+    processRebuild();
+    const QByteArray wideWall = geometry.vertexData();
+    const int pairCount = static_cast<int>(wideWall.size() / (2 * kFloatsPerVertex * sizeof(float)));
+    QCOMPARE_GT(pairCount, 6);
+    for (int pair = 1; pair < pairCount; pair++) {
+        QCOMPARE_LT(std::abs(vertexAt(wideWall, pair * 2)[0] - vertexAt(wideWall, (pair - 1) * 2)[0]),
+                    TileMath::worldSize() / 4.0);
+    }
 }
 
 void FenceWallGeometryTest::_ringNormalization()

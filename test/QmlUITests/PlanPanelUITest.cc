@@ -128,6 +128,16 @@ QList<QQuickItem*> findGeoMapWaypointMarkers(QQuickItem* parent)
 }
 
 /// Position in \a map of \a coordinate
+/// Screen point of \a coordinate on the QtLocation \a map, whose function takes and returns typed values where the
+/// GeoMap's JavaScript one has variants
+QPointF qtLocationMapScreenPoint(QQuickItem* map, const QGeoCoordinate& coordinate)
+{
+    QPointF screenPoint(-1, -1);
+    QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QPointF, screenPoint),
+                              Q_ARG(QGeoCoordinate, coordinate), Q_ARG(bool, false));
+    return screenPoint;
+}
+
 QPointF mapScreenPoint(QQuickItem* map, const QGeoCoordinate& coordinate)
 {
     QVariant screenPoint;
@@ -3714,9 +3724,12 @@ void PlanPanelUITest::_testFenceTabAddsFenceInsideTheViewportOverTheDateline_dat
     QTest::addColumn<double>("latitude");
     QTest::addColumn<double>("longitude");
     QTest::addColumn<bool>("wide");
+    QTest::addColumn<bool>("geoMapEngine");
 
-    QTest::newRow("over the dateline") << 3.0 << 20.0 << 180.0 << false;
-    QTest::newRow("wider than a half turn") << 0.0 << 0.0 << 0.0 << true;
+    QTest::newRow("over the dateline") << 3.0 << 20.0 << 180.0 << false << false;
+    QTest::newRow("wider than a half turn") << 0.0 << 0.0 << 0.0 << true << false;
+    QTest::newRow("GeoMap, over the dateline") << 3.0 << 20.0 << 180.0 << false << true;
+    QTest::newRow("GeoMap, wider than a half turn") << 0.0 << 0.0 << 0.0 << true << true;
 }
 
 void PlanPanelUITest::_testFenceTabAddsFenceInsideTheViewportOverTheDateline()
@@ -3725,9 +3738,9 @@ void PlanPanelUITest::_testFenceTabAddsFenceInsideTheViewportOverTheDateline()
     QFETCH(double, latitude);
     QFETCH(double, longitude);
     QFETCH(bool, wide);
+    QFETCH(bool, geoMapEngine);
 
-    // The QtLocation map is the one that shows both sides of the antimeridian
-    _startPlanPanel();
+    _startPlanPanel(geoMapEngine);
     if (QTest::currentTestFailed())
         return;
     _setHome();
@@ -3758,7 +3771,14 @@ void PlanPanelUITest::_testFenceTabAddsFenceInsideTheViewportOverTheDateline()
              "The map did not move to the longitude");
 
     // The viewport must show the world beyond the antimeridian, or more than a half turn of it, for this test
+    // The GeoMap's functions are JavaScript, which take and return variants
     const auto cornerLongitude = [&](const QPointF& corner) {
+        if (geoMapEngine) {
+            QVariant coordinate;
+            QMetaObject::invokeMethod(map, "toCoordinate", Q_RETURN_ARG(QVariant, coordinate),
+                                      Q_ARG(QVariant, QVariant::fromValue(corner)), Q_ARG(QVariant, false));
+            return coordinate.value<QGeoCoordinate>().longitude();
+        }
         QGeoCoordinate coordinate;
         QMetaObject::invokeMethod(map, "toCoordinate", Q_RETURN_ARG(QGeoCoordinate, coordinate), Q_ARG(QPointF, corner),
                                   Q_ARG(bool, false));
@@ -3786,9 +3806,7 @@ void PlanPanelUITest::_testFenceTabAddsFenceInsideTheViewportOverTheDateline()
     for (int i = 0; i < vertexCount; i++) {
         QGeoCoordinate vertex;
         QMetaObject::invokeMethod(polygon, "vertexCoordinate", Q_RETURN_ARG(QGeoCoordinate, vertex), Q_ARG(int, i));
-        QPointF screenPoint;
-        QVERIFY(QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QPointF, screenPoint),
-                                          Q_ARG(QGeoCoordinate, vertex), Q_ARG(bool, false)));
+        const QPointF screenPoint = geoMapEngine ? mapScreenPoint(map, vertex) : qtLocationMapScreenPoint(map, vertex);
         QVERIFY2(viewport.adjusted(-2, -2, 2, 2).contains(screenPoint),
                  qPrintable(QStringLiteral("Fence vertex %1 at %2,%3 is outside the viewport at %4,%5")
                                 .arg(i)
@@ -5041,6 +5059,88 @@ void PlanPanelUITest::_testOpenedPlanShowsMissionTab()
     const int lastSeq =
         controller->visualItems()->value<VisualMissionItem*>(controller->visualItems()->count() - 1)->sequenceNumber();
     QVERIFY2(findVisibleItem(_rootItem, rowObjectName(lastSeq), 2000), "Loaded plan has no row for its last item");
+}
+
+void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea_data()
+{
+    QTest::addColumn<bool>("geoMapEngine");
+    QTest::newRow("QtLocation") << false;
+    QTest::newRow("GeoMap") << true;
+}
+
+void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea()
+{
+    QFETCH(bool, geoMapEngine);
+
+    _startPlanPanel(geoMapEngine);
+    if (QTest::currentTestFailed())
+        return;
+    // A plan that is taller than it is wide: its height is what the fit makes room for
+    _setHomeAndOpenMission();
+    if (QTest::currentTestFailed())
+        return;
+    QVERIFY2(clickButton(QLatin1String(kTakeoffButton)), "Failed to click Takeoff button");
+    QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to arm the Waypoint tool");
+    _clickMap(0.4, 0.2);
+    _clickMap(0.42, 0.7);
+    if (QTest::currentTestFailed())
+        return;
+    QVERIFY2(waitForCondition([&] { return _missionController() && _missionController()->visualItems()->count() == 4; },
+                              3000, QStringLiteral("mission built")),
+             "Mission items were not inserted");
+    PlanMasterController* const masterController = _planMasterController();
+    QVERIFY(masterController);
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    const QString planFile = tempDir.filePath(QStringLiteral("PlanPanelUITest.plan"));
+    QVERIFY(masterController->saveToFile(planFile));
+
+    // Opened from the Plan tab, where the map has no mission status over its bottom edge: it comes with the Mission
+    // tab the opened plan switches to
+    masterController->removeAll();
+    QVERIFY2(
+        waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, 2000, QStringLiteral("cleared plan")),
+        "Clearing the plan did not return to the Plan tab");
+    QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QVERIFY(map);
+    const double planTabViewportHeight = map->property("centerViewport").toRectF().height();
+
+    QGCFileDialogController::setTestNextFileForAccept(planFile);
+    QVERIFY2(clickButton(QStringLiteral("planToolbar_openButton")), "Failed to click Open");
+    MissionController* const controller = _missionController();
+    QVERIFY(controller);
+    QVERIFY2(
+        waitForCondition([&] { return controller->visualItems()->count() == 4; }, 5000, QStringLiteral("plan loaded")),
+        "Open did not load the saved plan");
+    QVERIFY2(waitForCondition(
+                 [&] { return map->property("centerViewport").toRectF().height() < planTabViewportHeight - 10; }, 3000,
+                 QStringLiteral("mission status shown")),
+             "The mission status did not take its part of the map");
+
+    // Every item is in the part of the map that the tools leave free
+    QString outside;
+    const auto itemsInFreeArea = [&] {
+        const QRectF viewport = map->property("centerViewport").toRectF().adjusted(-2, -2, 2, 2);
+        for (int i = 1; i < controller->visualItems()->count(); i++) {
+            const VisualMissionItem* const item = controller->visualItems()->value<VisualMissionItem*>(i);
+            const QPointF point = geoMapEngine ? mapScreenPoint(map, item->coordinate())
+                                               : qtLocationMapScreenPoint(map, item->coordinate());
+            if (!viewport.contains(point)) {
+                outside = QStringLiteral("item %1 at %2,%3, free area %4,%5 %6x%7")
+                              .arg(i)
+                              .arg(point.x())
+                              .arg(point.y())
+                              .arg(viewport.x())
+                              .arg(viewport.y())
+                              .arg(viewport.width())
+                              .arg(viewport.height());
+                return false;
+            }
+        }
+        return true;
+    };
+    QVERIFY2(waitForCondition(itemsInFreeArea, 3000, QStringLiteral("plan fit to the free map area")),
+             qPrintable(outside));
 }
 
 void PlanPanelUITest::_testConnectedVehicleFixesVehicleChoiceAndEnablesVehicleActions()

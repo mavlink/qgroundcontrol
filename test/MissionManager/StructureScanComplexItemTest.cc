@@ -151,6 +151,45 @@ void StructureScanComplexItemTest::_testLargeStandoffFlightPolygon()
     QCOMPARE(_structureScanItem->readyForSaveState(), VisualMissionItem::ReadyForSave);
 }
 
+void StructureScanComplexItemTest::_boundingCubeHoldsFlightPolygon_data()
+{
+    QTest::addColumn<QGeoCoordinate>("southWest");
+
+    QTest::newRow("awayFromAntimeridian") << TestFixtures::Coord::missionTestOrigin();
+    // The structure is 100m wide from 50m west of the line (mavlink/qgroundcontrol#15551)
+    QTest::newRow("acrossAntimeridian") << QGeoCoordinate(-17.0, 179.9995);
+}
+
+void StructureScanComplexItemTest::_boundingCubeHoldsFlightPolygon()
+{
+    QFETCH(QGeoCoordinate, southWest);
+
+    const QGeoCoordinate northWest = southWest.atDistanceAndAzimuth(100.0, 0.0);
+    _structureScanItem->structurePolygon()->appendVertices({
+        southWest,
+        northWest,
+        northWest.atDistanceAndAzimuth(100.0, 90.0),
+        southWest.atDistanceAndAzimuth(100.0, 90.0),
+    });
+    const QList<QGeoCoordinate> flightPath = _structureScanItem->flightPolygon()->coordinateList();
+    QCOMPARE_GE(flightPath.count(), 4);
+
+    // From its west edge eastward the cube is as wide as the flight path, not the rest of the way around the world
+    const QGCGeoBoundingCube* const cube = _structureScanItem->boundingCube();
+    QVERIFY(cube->isValid());
+    const auto degreesEastOfWestEdge = [cube](double longitude) {
+        const double degrees = longitude - cube->pointNW.longitude();
+        return (degrees < 0.0) ? (degrees + 360.0) : degrees;
+    };
+    const double width = degreesEastOfWestEdge(cube->pointSE.longitude());
+    QCOMPARE_LT(width, 0.01);
+    for (const QGeoCoordinate& vertex : flightPath) {
+        QCOMPARE_LE(degreesEastOfWestEdge(vertex.longitude()), width);
+        QCOMPARE_LE(vertex.latitude(), cube->pointNW.latitude());
+        QCOMPARE_GE(vertex.latitude(), cube->pointSE.latitude());
+    }
+}
+
 void StructureScanComplexItemTest::_testAcuteStructureCorner()
 {
     // The ~11 degree corner at the origin is squared off, which adds a flight path vertex (mavlink/qgroundcontrol#5917)

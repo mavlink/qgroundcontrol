@@ -149,7 +149,11 @@ void GeoMapProjectedPath::_rebuild()
             altitude = _surfaceModel->terrainHeightAt(coordinate);
         }
 
-        const QPointF world = TileMath::geoToWorld(coordinate);
+        // A line takes the short way to its next point, over the antimeridian when that is nearer
+        QPointF world = _scene->worldFor(coordinate);
+        if (previousWorld) {
+            world.setX(TileMath::unwrapWorldX(world.x(), previousWorld->x()));
+        }
         const double sceneZ = altitude * _scene->verticalScale() * _scene->terrainScale();
         if (previousWorld) {
             const auto segment = camera->worldSegmentToScreen(*previousWorld, previousSceneZ, world, sceneZ);

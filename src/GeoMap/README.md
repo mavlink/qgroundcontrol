@@ -182,6 +182,16 @@ DEM and GPS altitudes disagree.
 World-coordinate and projection math is double precision; elevation samples and
 render-boundary data are stored as floats.
 
+The world repeats east-west, so a view over the antimeridian (±180° longitude)
+is continuous. World x is *unwrapped*: the camera center is free to leave the
+canonical world, and `SurfaceModel` patches next to it carry tile keys whose x
+is beyond the tiles of their zoom (`TileMath::unwrappedTileForWorld`). Keys are
+made canonical (`TileMath::canonicalKey`) only where they name terrain or
+imagery data, and `worldToGeo` gives the longitude of any copy. Overlays go
+through `GeoScene::worldFor`, which gives the copy of a coordinate nearest to
+the view, and shapes with several vertices take the short way from one vertex
+to the next.
+
 ## Threading
 
 Effectively single-threaded (GUI thread) by design. All asynchrony is event-loop

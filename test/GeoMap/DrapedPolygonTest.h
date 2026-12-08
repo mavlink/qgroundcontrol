@@ -14,6 +14,7 @@ private slots:
     void _outlineBendsWhereTheSurfaceDoes();
     void _outlineGoesAroundEachHole();
     void _outlineSpansGroundWithoutSurface();
+    void _geometryDrapesOverTheRenderedSurface_data();
     void _geometryDrapesOverTheRenderedSurface();
     void _geometryRebuildsOnlyWhenItsSurfaceChanges();
     void _outlineFollowsTheTerrainBeyondTheSurface();

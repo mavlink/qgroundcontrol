@@ -29,7 +29,9 @@ class HeightSource;
 
 /// Maintains the active set of surface mesh patches for the current camera view.
 ///
-/// Patches follow the slippy-tile quadtree. On every camera change the model
+/// Patches follow the slippy-tile quadtree, in the camera's frame: the world repeats east-west, and a patch of a
+/// copy of the world next to the canonical one has an unwrapped key (see TileMath). Keys are canonical only where
+/// they name terrain data. On every camera change the model
 /// refines the quadtree by screen-space error (a patch subdivides while its
 /// projected size exceeds the refinement threshold), culls against the visible
 /// ground region, and diffs the result against the current set.
@@ -105,11 +107,12 @@ public:
     /// Height of the rendered surface at a world point (true meters): the drawn
     /// mesh (triangles, stitched edges) of the finest resident patch covering
     /// it, so items sit on what is drawn. std::nullopt where no patch renders.
-    std::optional<double> renderedHeightAt(const QPointF& world) const;
+    /// Any copy of the point answers for the one in view.
+    std::optional<double> renderedHeightAt(const QPointF& anyWorld) const;
 
     using RenderedPatch = PatchMesh::RenderedPatch<TileMath::TileKey>;
 
-    /// The patches that draw the surface in a world region
+    /// The patches that draw the surface in a world region of the camera's frame
     QList<RenderedPatch> renderedPatches(const QRectF& region) const;
 
     /// The triangles of a patch from renderedPatches that reach into a world region, as drawn (stitched edges

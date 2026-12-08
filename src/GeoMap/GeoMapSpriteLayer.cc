@@ -257,7 +257,7 @@ QSGNode* GeoMapSpriteLayer::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeDat
     std::vector<QPointF> screenPositions;
     screenPositions.reserve(_points.size());
     for (const CachedPoint& point : _points) {
-        const auto screen = camera->worldToScreen(point.world, point.terrainAlt * zScale);
+        const auto screen = camera->worldToScreen(_scene->nearestWorld(point.world), point.terrainAlt * zScale);
         if (screen) {
             screenPositions.push_back(*screen);
         }

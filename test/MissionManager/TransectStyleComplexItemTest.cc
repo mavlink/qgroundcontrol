@@ -190,6 +190,48 @@ void TransectStyleComplexItemTest::_amslAltitudeIsUnknownWithoutTerrainHeights()
     }
 }
 
+void TransectStyleComplexItemTest::_boundingCubeHoldsTransects_data()
+{
+    QTest::addColumn<QGeoCoordinate>("southWest");
+
+    QTest::newRow("awayFromAntimeridian") << UnitTestTerrainData::linearSlopeRegion.center();
+    // The survey area is 100m wide from 50m west of the line (mavlink/qgroundcontrol#15551)
+    QTest::newRow("acrossAntimeridian") << QGeoCoordinate(-17.0, 179.9995);
+}
+
+void TransectStyleComplexItemTest::_boundingCubeHoldsTransects()
+{
+    QFETCH(QGeoCoordinate, southWest);
+
+    const QGeoCoordinate northWest = southWest.atDistanceAndAzimuth(100.0, 0.0);
+    QGCMapPolygon* const surveyArea = _transectStyleItem->surveyAreaPolygon();
+    surveyArea->clear();
+    surveyArea->appendVertices({
+        southWest,
+        northWest,
+        northWest.atDistanceAndAzimuth(100.0, 90.0),
+        southWest.atDistanceAndAzimuth(100.0, 90.0),
+    });
+    const QVariantList transectPoints = _transectStyleItem->visualTransectPoints();
+    QCOMPARE_GE(transectPoints.count(), 2);
+
+    // From its west edge eastward the cube is as wide as the transects, not the rest of the way around the world
+    const QGCGeoBoundingCube* const cube = _transectStyleItem->boundingCube();
+    QVERIFY(cube->isValid());
+    const auto degreesEastOfWestEdge = [cube](double longitude) {
+        const double degrees = longitude - cube->pointNW.longitude();
+        return (degrees < 0.0) ? (degrees + 360.0) : degrees;
+    };
+    const double width = degreesEastOfWestEdge(cube->pointSE.longitude());
+    QCOMPARE_LT(width, 0.01);
+    for (const QVariant& point : transectPoints) {
+        const QGeoCoordinate coordinate = point.value<QGeoCoordinate>();
+        QCOMPARE_LE(degreesEastOfWestEdge(coordinate.longitude()), width);
+        QCOMPARE_LE(coordinate.latitude(), cube->pointNW.latitude());
+        QCOMPARE_GE(coordinate.latitude(), cube->pointSE.latitude());
+    }
+}
+
 TestTransectStyleItem::TestTransectStyleItem(PlanMasterController* masterController)
     : TransectStyleComplexItem(masterController, false /* flyView */, QStringLiteral("UnitTestTransect")),
       rebuildTransectsPhase1Called(false),

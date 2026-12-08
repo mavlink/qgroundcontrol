@@ -161,7 +161,7 @@ void SurfacePatchModel::_requestTileImage(const TileMath::TileKey& key)
     if (!_tileSource) {
         return;
     }
-    const int requestId = _tileSource->requestTileImage(key);
+    const int requestId = _tileSource->requestTileImage(TileMath::canonicalKey(key));
     _imageRequestKey.insert(requestId, key);
     _imageRequestByKey.insert(key, requestId);
 }
@@ -361,7 +361,8 @@ bool SurfacePatchModel::segmentBelowTerrain(const QGeoCoordinate& from, const QG
         std::clamp(static_cast<int>(std::ceil(distance / kSegmentSampleSpacingMeters)), 1, kMaxSegmentSamples);
     // Linear in mercator, as the mission path draws the segment
     const QPointF fromWorld = TileMath::geoToWorld(from);
-    const QPointF toWorld = TileMath::geoToWorld(to);
+    QPointF toWorld = TileMath::geoToWorld(to);
+    toWorld.setX(TileMath::unwrapWorldX(toWorld.x(), fromWorld.x()));
     for (int i = 0; i <= steps; i++) {
         const double fraction = static_cast<double>(i) / steps;
         const double along = distance * fraction;
@@ -491,7 +492,8 @@ bool SurfacePatchModel::surfaceHidesPoint(const GeoMapCamera* camera, const QGeo
         return false;
     }
     const QPointF from(ray->originX, ray->originY);
-    const QPointF to = TileMath::geoToWorld(coordinate);
+    QPointF to = TileMath::geoToWorld(coordinate);
+    to.setX(TileMath::unwrapWorldX(to.x(), from.x()));
     const double fromZ = ray->originZ;
     const double toZ = coordinate.altitude() * zScale;
 
@@ -868,14 +870,8 @@ QImage SurfacePatchModel::_cropFromAncestor(const TileMath::TileKey& key) const
         if (image.isNull()) {
             continue;
         }
-        const int split = 1 << up;
-        const double cellWidth = static_cast<double>(image.width()) / split;
-        const double cellHeight = static_cast<double>(image.height()) / split;
-        const int cellX = key.x - (ancestor.x << up);
-        const int cellY = key.y - (ancestor.y << up);
         _statComposites++;
-        return image.copy(QRect(qRound(cellX * cellWidth), qRound(cellY * cellHeight), qMax(1, qRound(cellWidth)),
-                                qMax(1, qRound(cellHeight))));
+        return TileImageSource::imageWithin(image, ancestor, key);
     }
     return {};
 }

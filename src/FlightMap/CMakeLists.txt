@@ -29,6 +29,7 @@ qt_add_qml_module(
         Widgets/HorizontalCompassAttitude.qml
         Widgets/IntegratedAttitudeIndicator.qml
         Widgets/IntegratedCompassAttitude.qml
+        Widgets/MapFit.js
         Widgets/MapFitFunctions.qml
         Widgets/PhotoVideoControl.qml
         Widgets/QGCArtificialHorizon.qml

@@ -125,13 +125,33 @@ QGeoCoordinate GeoMapCamera::center() const
 
 void GeoMapCamera::setCenter(const QGeoCoordinate& center)
 {
-    _setCenterWorld(TileMath::geoToWorld(center));
+    _setCenterWorld(_nearestWorld(TileMath::geoToWorld(center), _centerWorld.x()));
+}
+
+QPointF GeoMapCamera::_nearestWorld(const QPointF& world, double referenceX) const
+{
+    if (!_positioned) {
+        return world;
+    }
+    return QPointF(TileMath::unwrapWorldX(world.x(), referenceX), world.y());
 }
 
 void GeoMapCamera::_setCenterWorld(const QPointF& world)
 {
     const double half = TileMath::worldSize() / 2.0;
-    const QPointF clamped(std::clamp(world.x(), -half, half), std::clamp(world.y(), -half, half));
+    QPointF clamped(world.x(), std::clamp(world.y(), -half, half));
+    // The world repeats east-west, so x is free to leave the canonical world: the view pans over the antimeridian
+    // without a jump. It comes back only a whole world away, which keeps x bounded without ever jumping
+    // where the view was just panned to.
+    if (std::abs(clamped.x()) > TileMath::worldSize()) {
+        const double shift = TileMath::wrapWorldX(clamped.x()) - clamped.x();
+        clamped.rx() += shift;
+        for (std::optional<QPointF>* const anchor : {&_panAnchorWorld, &_orbitAnchorWorld, &_lookCameraGround}) {
+            if (*anchor) {
+                (*anchor)->rx() += shift;
+            }
+        }
+    }
     const bool firstPosition = !_positioned;
     _positioned = true;  // any explicit center counts, even one equal to the default
     if ((clamped == _centerWorld) && !firstPosition) {
@@ -466,7 +486,7 @@ QGeoCoordinate GeoMapCamera::centerForCoordinateAtScreenPoint(const QGeoCoordina
     }
 
     const QPointF hit(ray.origin.x + (s * ray.dir.x), ray.origin.y + (s * ray.dir.y));
-    const QPointF delta = TileMath::geoToWorld(coordinate) - hit;
+    const QPointF delta = _nearestWorld(TileMath::geoToWorld(coordinate), hit.x()) - hit;
     return TileMath::worldToGeo(_centerWorld + delta);
 }
 
@@ -476,14 +496,26 @@ void GeoMapCamera::fitToRegion(const QGeoRectangle& region)
         return;
     }
 
-    const QPointF topLeft = TileMath::geoToWorld(region.topLeft());
-    const QPointF bottomRight = TileMath::geoToWorld(region.bottomRight());
-    const std::array<QPointF, 4> corners{topLeft, bottomRight, QPointF(topLeft.x(), bottomRight.y()),
-                                         QPointF(bottomRight.x(), topLeft.y())};
+    QPointF topLeft = TileMath::geoToWorld(region.topLeft());
+    QPointF bottomRight = TileMath::geoToWorld(region.bottomRight());
+    if (bottomRight.x() < topLeft.x()) {
+        bottomRight.rx() += TileMath::worldSize();  // the region is over the antimeridian
+    }
+    const double middleX = (topLeft.x() + bottomRight.x()) / 2.0;
+    const double nearestCopy = _nearestWorld(QPointF(middleX, 0), _centerWorld.x()).x() - middleX;
+    topLeft.rx() += nearestCopy;
+    bottomRight.rx() += nearestCopy;
 
     // Center first: consumers re-sample centerElevation on centerChanged, and
     // the corners are fitted on that pivot plane
-    _setCenterWorld((topLeft + bottomRight) / 2.0);
+    const QPointF requestedCenter = (topLeft + bottomRight) / 2.0;
+    _setCenterWorld(requestedCenter);
+    // The center comes back by a world when it is more than one out: the corners are those of the copy it is in
+    const double centerCopy = _centerWorld.x() - requestedCenter.x();
+    topLeft.rx() += centerCopy;
+    bottomRight.rx() += centerCopy;
+    const std::array<QPointF, 4> corners{topLeft, bottomRight, QPointF(topLeft.x(), bottomRight.y()),
+                                         QPointF(bottomRight.x(), topLeft.y())};
 
     const QRectF viewport(QPointF(0, 0), _viewportSize);
     const qreal fov = verticalFieldOfView();

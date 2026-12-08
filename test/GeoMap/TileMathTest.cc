@@ -26,11 +26,27 @@ void TileMathTest::_geoWorldRoundTrip()
         QGeoCoordinate(64.15, -21.95),          // Reykjavik
         QGeoCoordinate(0.0, 0.0),
         QGeoCoordinate(-85.0, 179.9),
+        QGeoCoordinate(20.0, 180.0),
+        QGeoCoordinate(20.0, -180.0),
     };
     for (const QGeoCoordinate& coord : coords) {
         const QGeoCoordinate back = worldToGeo(geoToWorld(coord));
+        QVERIFY(back.isValid());
         QCOMPARE_LT(qAbs(back.latitude() - coord.latitude()), 1e-9);
         QCOMPARE_LT(qAbs(back.longitude() - coord.longitude()), 1e-9);
+    }
+
+    // A copy of the world to either side is the same place
+    for (const double longitude : {-179.9, 0.0, 179.9}) {
+        const QPointF world = geoToWorld(QGeoCoordinate(20.0, longitude));
+        for (const double copies : {-2.0, -1.0, 1.0, 2.0}) {
+            const QPointF copy = world + QPointF(copies * worldSize(), 0);
+            const QGeoCoordinate back = worldToGeo(copy);
+            QVERIFY(back.isValid());
+            QCOMPARE_LT(qAbs(back.longitude() - longitude), 1e-6);
+            QCOMPARE_LT(qAbs(wrapWorldX(copy.x()) - world.x()), 1e-3);
+            QCOMPARE_LT(qAbs(unwrapWorldX(world.x(), copy.x() + 1000.0) - copy.x()), 1e-3);
+        }
     }
 }
 
@@ -90,6 +106,15 @@ void TileMathTest::_tileEdgeClamp()
     const int last = (1 << 5) - 1;
     QCOMPARE(tileForWorld(QPointF(half, -half), 5), (TileKey{last, last, 5}));
     QCOMPARE(tileForWorld(QPointF(-half - 1000.0, half + 1000.0), 5), (TileKey{0, 0, 5}));
+
+    // Unwrapped, a point beyond the east or west edge is in a tile of the next copy of the world; y still clamps
+    QCOMPARE(unwrappedTileForWorld(QPointF(-half - 1000.0, half + 1000.0), 5), (TileKey{-1, 0, 5}));
+    QCOMPARE(unwrappedTileForWorld(QPointF(half + 1000.0, -half), 5), (TileKey{last + 1, last, 5}));
+    QCOMPARE(canonicalKey(TileKey{-1, 0, 5}), (TileKey{last, 0, 5}));
+    QCOMPARE(canonicalKey(TileKey{last + 1, last, 5}), (TileKey{0, last, 5}));
+    QCOMPARE(canonicalKey(TileKey{3, 4, 5}), (TileKey{3, 4, 5}));
+    const QPointF copyCorner = tileMinCorner(TileKey{last + 1, last, 5});
+    QCOMPARE_LT(qAbs(copyCorner.x() - half), 1e-6);
 }
 
 void TileMathTest::_zoomForMetersPerPixel()

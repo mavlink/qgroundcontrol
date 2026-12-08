@@ -262,9 +262,17 @@ void DrapedPolygonTest::_outlineSpansGroundWithoutSurface()
     QVERIFY(shape.drape(ridgeSurface(), false /* withArea */).area.isEmpty());
 }
 
+void DrapedPolygonTest::_geometryDrapesOverTheRenderedSurface_data()
+{
+    QTest::addColumn<QGeoCoordinate>("center");
+    QTest::newRow("inland") << QGeoCoordinate(47.3977419, 8.5455938);
+    // The view is on the world's west edge, and the polygon's first vertex across it at the east edge
+    QTest::newRow("over the antimeridian") << QGeoCoordinate(-17.7, -180.0);
+}
+
 void DrapedPolygonTest::_geometryDrapesOverTheRenderedSurface()
 {
-    const QGeoCoordinate center(47.3977419, 8.5455938);
+    QFETCH(QGeoCoordinate, center);
     GeoMapCamera camera;
     camera.setViewportSize(QSizeF(800, 600));
     camera.lookAt(center, 0, 45, 2000);
@@ -309,6 +317,8 @@ void DrapedPolygonTest::_geometryDrapesOverTheRenderedSurface()
     for (qsizetype i = 0; i < vertexCount; i++) {
         float position[3];
         std::memcpy(position, data.constData() + (i * qsizetype(sizeof(position))), sizeof(position));
+        // Within the polygon, 300 m from its center
+        QCOMPARE_LT(std::hypot(position[0], position[1]), 1000.0f);
         const QGeoCoordinate onGround = TileMath::worldToGeo(anchorWorld + QPointF(position[0], position[1]));
         const double height = anchor.altitude() + (position[2] / scene.verticalScale());
         QVERIFY2(

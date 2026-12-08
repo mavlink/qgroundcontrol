@@ -108,6 +108,11 @@ void HeightFieldTest::_exactValuesAtSampleCenters()
     const double half = span / 2.0;
     const QPointF world((0.625 * span) - half, half - (0.375 * span));
     QCOMPARE(field.heightAt(world), 60.0);  // 2*10 + 1*40
+
+    // The world repeats east-west: a copy of the position is the same place
+    for (const double copy : {-span, span}) {
+        QCOMPARE_LT(qAbs(field.heightAt(world + QPointF(copy, 0)) - 60.0), 1e-6);
+    }
 }
 
 void HeightFieldTest::_bilinearBetweenCenters()
@@ -131,7 +136,16 @@ void HeightFieldTest::_clampAtTileEdges()
     // Beyond the outermost sample centers the height clamps to the edge value
     const double half = worldSize() / 2.0;
     QCOMPARE(field.heightAt(QPointF(-half, half)), 0.0);    // NW corner: h(0,0)
-    QCOMPARE(field.heightAt(QPointF(half, -half)), 150.0);  // SE corner: h(3,3)
+    QCOMPARE(field.heightAt(QPointF(-half, -half)), 120.0);  // SW corner: h(3,0)
+    QCOMPARE(field.heightAt(QPointF(0.0, -half)), 135.0);    // south edge, between h(3,1) and h(3,2)
+
+    // The world's east and west edges are one meridian, which the tile to its east answers for however it is asked
+    QVERIFY(field.insertTile(TileKey{7, 3, 3}, gradientGrid()));
+    QVERIFY(field.insertTile(TileKey{0, 3, 3}, transposedGradientGrid()));
+    const QPointF westEdge = vertexWorld(TileKey{0, 3, 3}, 2, 1, 0);
+    QCOMPARE(westEdge.x(), -half);
+    QCOMPARE(field.heightAt(westEdge), 15.0);
+    QCOMPARE(field.heightAt(QPointF(half, westEdge.y())), 15.0);
 }
 
 void HeightFieldTest::_finestTileWins()
@@ -211,18 +225,30 @@ void HeightFieldTest::_sharedEdgeIdentity()
     }
 }
 
+void HeightFieldTest::_sharedEdgeIdentityAcrossBackingTiles_data()
+{
+    QTest::addColumn<int>("westTileX");
+    QTest::addColumn<int>("eastTileX");
+    QTest::newRow("neighbors") << 5 << 6;
+    // The world's east and west edges are one edge: the last tile's east neighbor is the first tile
+    QTest::newRow("across the antimeridian") << 7 << 0;
+}
+
 void HeightFieldTest::_sharedEdgeIdentityAcrossBackingTiles()
 {
+    QFETCH(int, westTileX);
+    QFETCH(int, eastTileX);
+
     HeightField field;
-    QVERIFY(field.insertTile(TileKey{5, 6, 3}, gradientGrid()));
-    QVERIFY(field.insertTile(TileKey{6, 6, 3}, transposedGradientGrid()));
+    QVERIFY(field.insertTile(TileKey{westTileX, 6, 3}, gradientGrid()));
+    QVERIFY(field.insertTile(TileKey{eastTileX, 6, 3}, transposedGradientGrid()));
 
     // Adjacent exact tiles with disagreeing data: both patches must resolve
     // the shared edge canonically (east side owns it), or A clamps its own
     // last pixel column while B reads its first — a crack
     const int gridSize = 4;
-    const QList<float> a = field.samplePatch(TileKey{5, 6, 3}, gridSize);
-    const QList<float> b = field.samplePatch(TileKey{6, 6, 3}, gridSize);
+    const QList<float> a = field.samplePatch(TileKey{westTileX, 6, 3}, gridSize);
+    const QList<float> b = field.samplePatch(TileKey{eastTileX, 6, 3}, gridSize);
     for (int row = 0; row <= gridSize; row++) {
         QCOMPARE_EQ(a[(row * (gridSize + 1)) + gridSize], b[row * (gridSize + 1)]);
     }

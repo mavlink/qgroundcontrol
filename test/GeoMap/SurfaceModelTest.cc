@@ -216,8 +216,11 @@ QString coverageHole(const SurfaceModel& model, const GeoMapCamera& camera)
                 continue;  // sky
             }
             const double half = TileMath::worldSize() / 2.0;
-            if ((std::abs(ground->x()) > half) || (std::abs(ground->y()) > half)) {
-                continue;  // off-world: no tile exists beyond the mercator square
+            if (std::abs(ground->y()) > half) {
+                continue;  // off-world: no tile exists north or south of the mercator square
+            }
+            if (std::abs(ground->x() - camera.centerWorld().x()) > half) {
+                continue;  // the world repeats east-west, and one world's width of it is covered
             }
             const double range = std::hypot(ground->x() - cameraGround.x(), ground->y() - cameraGround.y());
             if (range > demandRange) {
@@ -354,6 +357,30 @@ void SurfaceModelTest::_reMeshScopeGate()
     QCOMPARE_GT(touching, 0);
     QCOMPARE_LT(touching, model.patchCount());
     QCOMPARE(meshSpy.count(), touching);
+
+    // Over the antimeridian a patch of the next copy of the world shows the terrain of a tile of the world itself
+    camera.lookAt(QGeoCoordinate(-17.7, 180.0), 0, 0, 2000);
+    model.drainUpdates();
+    std::optional<TileMath::TileKey> beyondWorldEdge;
+    for (const SurfaceModel::Patch& patch : model.patches()) {
+        if (!TileMath::isValidKey(patch.key)) {
+            beyondWorldEdge = patch.key;
+            break;
+        }
+    }
+    QVERIFY(beyondWorldEdge.has_value());
+    meshSpy.clear();
+    QVERIFY(field.insertTile(TileMath::canonicalKey(*beyondWorldEdge), constantGrid(75.0f)));
+    bool remeshedBeyondWorldEdge = false;
+    for (const QList<QVariant>& args : meshSpy) {
+        remeshedBeyondWorldEdge =
+            remeshedBeyondWorldEdge || (args.first().value<TileMath::TileKey>() == *beyondWorldEdge);
+    }
+    QVERIFY(remeshedBeyondWorldEdge);
+    const auto shown = model.patch(*beyondWorldEdge);
+    QVERIFY(shown.has_value());
+    const int centerVertex = ((SurfaceModel::kGridSize + 1) * (SurfaceModel::kGridSize + 1)) / 2;
+    QCOMPARE(shown->heights.at(centerVertex), 75.0f);
 }
 
 void SurfaceModelTest::_requestsTileCoverage()
@@ -371,6 +398,22 @@ void SurfaceModelTest::_requestsTileCoverage()
     QCOMPARE_GT(model.patchCount(), 0);
     for (const SurfaceModel::Patch& patch : model.patches()) {
         QVERIFY2(source.requested.contains(patch.key), "no tile coverage requested for resident patch");
+    }
+
+    // Over the antimeridian the patches to one side are of the next copy of the world: the tiles they ask for are
+    // the ones of the world itself
+    source.requested.clear();
+    camera.lookAt(QGeoCoordinate(-17.7, 180.0), 0, 0, 2000);
+    model.drainUpdates();
+    bool anyBeyondWorldEdge = false;
+    for (const SurfaceModel::Patch& patch : model.patches()) {
+        anyBeyondWorldEdge = anyBeyondWorldEdge || !TileMath::isValidKey(patch.key);
+        QVERIFY2(source.requested.contains(TileMath::canonicalKey(patch.key)),
+                 "no tile coverage requested for resident patch");
+    }
+    QVERIFY(anyBeyondWorldEdge);
+    for (const TileMath::TileKey& key : std::as_const(source.requested)) {
+        QVERIFY(TileMath::isValidKey(key));
     }
 }
 
@@ -936,13 +979,17 @@ void SurfaceModelTest::_coverageSweepAcrossPoses()
     const QList<qreal> tilts = {0, 30, 55, 70, 80, GeoMapCamera::kMaxTilt};
     const QList<qreal> distances = {200, 2000, 50000, 2000000};
     const QList<qreal> headings = {0, 135};
-    for (const qreal heading : headings) {
-        for (const qreal distance : distances) {
-            for (const qreal tilt : tilts) {
-                camera.lookAt(kCenter, heading, tilt, distance);
-                model.drainUpdates();
-                const QString hole = coverageHole(model, camera);
-                QVERIFY2(hole.isEmpty(), qPrintable(hole));
+    // On the antimeridian the view is of two copies of the world, one to each side
+    const QList<QGeoCoordinate> centers = {kCenter, QGeoCoordinate(-17.7, 180.0), QGeoCoordinate(-17.7, -180.0)};
+    for (const QGeoCoordinate& center : centers) {
+        for (const qreal heading : headings) {
+            for (const qreal distance : distances) {
+                for (const qreal tilt : tilts) {
+                    camera.lookAt(center, heading, tilt, distance);
+                    model.drainUpdates();
+                    const QString hole = coverageHole(model, camera);
+                    QVERIFY2(hole.isEmpty(), qPrintable(hole));
+                }
             }
         }
     }

@@ -80,6 +80,19 @@ void GeoMapProjectedPathTest::_projectsAbsolute()
     QCOMPARE(path.screenPoints().count(), 2);
     QCOMPARE_LT(screenError(path.screenPoints()[0], expectedScreen(camera, scene, kCenter, 0)), 0.01);
     QCOMPARE_LT(screenError(path.screenPoints()[1], expectedScreen(camera, scene, elevated, 150.0)), 0.01);
+
+    // A path over the antimeridian is one short line across it, whichever side the view is on
+    const QRectF viewport(QPointF(0, 0), kViewport);
+    for (const double centerLongitude : {179.999, -179.999}) {
+        camera.lookAt(QGeoCoordinate(0.0, centerLongitude), 0, 0, 2000);
+        path.setCoordinates(coordinateList({QGeoCoordinate(0.0, 179.998, 0.0), QGeoCoordinate(0.0, -179.998, 0.0)}));
+        QVERIFY(path.projected());
+        QCOMPARE(path.screenPoints().count(), 2);
+        QCOMPARE(path.screenLines().count(), 1);
+        for (const QVariant& point : path.screenPoints()) {
+            QVERIFY(viewport.contains(point.toPointF()));
+        }
+    }
 }
 
 void GeoMapProjectedPathTest::_clampToGroundTracksTerrain()

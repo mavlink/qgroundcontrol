@@ -11,6 +11,7 @@
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QHash>
+#include <QtCore/QList>
 #include <QtCore/QObject>
 #include <QtCore/QSet>
 #include <QtCore/QString>
@@ -27,7 +28,8 @@ class QNetworkReply;
 /// the shared tile cache database first, fall back to a provider network fetch
 /// on miss (URL/headers from the provider registry), and store fetched tiles
 /// back into the cache. Patches are slippy-tile addressed, so one request maps
-/// to exactly one provider tile.
+/// to exactly one provider tile. Where the provider has no imagery as fine as
+/// the tile, the tile's image is its part of the nearest coarser tile that has.
 ///
 /// Results are always delivered asynchronously. No signal is emitted for a
 /// cancelled request. No internal retries: a failed request stays failed, and
@@ -45,6 +47,16 @@ public:
     explicit TileImageSource(const QString& mapType, QObject* parent = nullptr,
                              QNetworkAccessManager* networkManager = nullptr);
 
+    /// How many levels coarser than the tile asked for the imagery shown in its place may be
+    static constexpr int kMaxCoarserTileLevels = 5;
+
+    /// How many tiles are remembered as having no imagery, so that they are not asked for again. Beyond it they
+    /// are all forgotten, which only costs asking for them once more.
+    static constexpr int kMaxTilesWithoutImagery = 10000;
+
+    /// The part of a tile's image that key, a tile within it, covers
+    static QImage imageWithin(const QImage& image, const TileMath::TileKey& imageKey, const TileMath::TileKey& key);
+
     QString mapType() const { return _mapType; }
 
     /// Request the image for a tile. Returns a request id (> 0).
@@ -55,15 +67,43 @@ public:
 
     int pendingCount() const { return _pending.count(); }
 
+#ifdef QGC_UNITTEST_BUILD
+    /// Test hook: kMaxTilesWithoutImagery takes too many tiles to reach in a test
+    void setMaxTilesWithoutImagery(int count) { _maxTilesWithoutImagery = count; }
+#endif
+
 signals:
     void tileImageReady(int requestId, const QImage& image);
     void tileImageFailed(int requestId);
 
 private:
-    void _fetchFromNetwork(int requestId, const TileMath::TileKey& key);
+    /// A request waiting for the image of a tile: the tile it asked for, or a coarser one that tile is within
+    struct Waiter
+    {
+        int requestId = 0;
+        TileMath::TileKey requestedKey;
+    };
+
+    /// The lookup of one tile's image, in the cache and then on the network, shared by every request that waits
+    /// for it: tiles without imagery of their own all wait for the coarser tile they are within
+    struct Lookup
+    {
+        QList<Waiter> waiters;
+        QNetworkReply* reply = nullptr;  ///< the network fetch, once the cache has missed
+    };
+
+    /// Has the request wait for the image of key, which is requestedKey or a coarser tile it is within
+    void _lookUp(int requestId, const TileMath::TileKey& requestedKey, const TileMath::TileKey& key);
+    /// Has it wait for the tile that key is within instead; false when that would be too coarse for requestedKey
+    bool _lookUpCoarserTile(int requestId, const TileMath::TileKey& requestedKey, const TileMath::TileKey& key);
+    /// A request still waits for the lookup of key; a lookup whose requests were all cancelled is dropped
+    bool _stillWanted(const TileMath::TileKey& key);
+    /// Ends the lookup of key
+    QList<Waiter> _takeWaiters(const TileMath::TileKey& key);
+    void _fetchFromNetwork(const TileMath::TileKey& key);
     void _failAsync(int requestId);
-    void _deliver(int requestId, const TileMath::TileKey& key, const QByteArray& data);
-    void _finishSucceeded(int requestId, const QImage& image);
+    void _deliver(const TileMath::TileKey& key, const QByteArray& data);
+    void _finishSucceeded(const QList<Waiter>& waiters, const TileMath::TileKey& key, const QImage& image);
     void _finishFailed(int requestId);
     void _warnFailure(const TileMath::TileKey& key, const QString& reason);
 
@@ -74,6 +114,9 @@ private:
     QNetworkAccessManager* _networkManager = nullptr;
     int _requestIdCounter = 0;
     QSet<int> _pending;                         ///< ids that have not finished or been cancelled
-    QHash<int, QNetworkReply*> _activeReplies;  ///< in-flight network fetches by request id
+    QHash<TileMath::TileKey, Lookup> _lookups;  ///< in flight
+    QHash<int, TileMath::TileKey> _requestLookup;  ///< the lookup each pending request waits for
     QElapsedTimer _failureWarnTimer;            ///< restarted on each emitted failure warning
+    QSet<TileMath::TileKey> _tilesWithoutImagery;  ///< the provider answered that it has none this fine
+    int _maxTilesWithoutImagery = kMaxTilesWithoutImagery;
 };
