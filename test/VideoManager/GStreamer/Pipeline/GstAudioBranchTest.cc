@@ -72,6 +72,8 @@ void GstAudioBranchTest::_testPlaysDecodedAudio()
 {
     GSTTEST_SKIP_UNLESS_FACTORIES("decodebin", "audioconvert", "audioresample");
 
+    // Before the fixture, as the sink's streaming thread may count buffers until the pipeline stops.
+    std::atomic<int> buffers{0};
     AudioBranchFixture fixture("fakesink");
     QVERIFY(fixture.playing);
     QVERIFY(fixture.branch.link(fixture.pad.get()));
@@ -83,7 +85,6 @@ void GstAudioBranchTest::_testPlaysDecodedAudio()
     g_object_get(sink.get(), "sync", &sync, nullptr);
     QCOMPARE(sync, FALSE);
 
-    std::atomic<int> buffers{0};
     const GStreamer::GstPadPtr sinkPad = GStreamer::adoptPad(gst_element_get_static_pad(sink.get(), "sink"));
     QVERIFY(gst_pad_add_probe(sinkPad.get(), GST_PAD_PROBE_TYPE_BUFFER, GstTest::countBuffers, &buffers, nullptr));
 
