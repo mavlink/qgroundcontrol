@@ -9,12 +9,69 @@ import QGroundControl.VehicleSetup
 import QGroundControl.FactControls
 
 ColumnLayout {
-    spacing: ScreenTools.defaultFontPixelHeight / 2
+    id: root
 
     required property var joystick
     required property var controller
 
     property int _maxButtons: 64
+    readonly property var _selectableActions: joystick.assignableActionTitles.filter(
+        (actionTitle) => actionTitle !== joystick.buttonActionNone)
+    property var _unassignedButtons: []
+
+    function _actionCanRepeat(actionTitle) {
+        const assignableActions = joystick.assignableActions
+        for (let i = 0; i < assignableActions.count; i++) {
+            const assignableAction = assignableActions.get(i)
+            if (assignableAction.action === actionTitle) {
+                return assignableAction.canRepeat
+            }
+        }
+        return false
+    }
+
+    // Updates the rows in place rather than rebuilding the model, so the row being edited is not destroyed
+    // while its own combo box or check box is still handling the edit.
+    function _syncAssignments() {
+        const buttonActions = joystick.buttonActions
+        const unassignedButtons = []
+        let row = 0
+        for (let buttonIndex = 0; buttonIndex < buttonActions.length; buttonIndex++) {
+            const rowIsForButton = row < assignedButtonModel.count
+                                   && assignedButtonModel.get(row).buttonIndex === buttonIndex
+            if (buttonActions[buttonIndex] === joystick.buttonActionNone) {
+                unassignedButtons.push(buttonIndex)
+                if (rowIsForButton) {
+                    assignedButtonModel.remove(row)
+                }
+                continue
+            }
+            const assignment = {
+                "buttonIndex": buttonIndex,
+                "buttonAction": buttonActions[buttonIndex],
+                "repeat": joystick.getButtonRepeat(buttonIndex)
+            }
+            if (rowIsForButton) {
+                assignedButtonModel.set(row, assignment)
+            } else {
+                assignedButtonModel.insert(row, assignment)
+            }
+            row++
+        }
+        // Left over from a previous joystick which had more buttons
+        if (assignedButtonModel.count > row) {
+            assignedButtonModel.remove(row, assignedButtonModel.count - row)
+        }
+        _unassignedButtons = unassignedButtons
+    }
+
+    spacing: ScreenTools.defaultFontPixelHeight / 2
+
+    onJoystickChanged: _syncAssignments()
+
+    ListModel {
+        id: assignedButtonModel
+    }
 
     QGCLabel {
         Layout.preferredWidth: parent.width
@@ -23,86 +80,104 @@ ColumnLayout {
     }
 
     RowLayout {
-        id: buttonAssignmentRow
         spacing: ScreenTools.defaultFontPixelWidth
 
-        property int selectedButtonIndex: 0
-        property var _assignedButtonModel: assignedButtonModel
-
-        function _rebuildAssignedButtonModel() {
-            assignedButtonModel.clear()
-            let buttonActions = joystick.buttonActions
-            for (let i = 0; i < joystick.buttonCount; i++) {
-                if (buttonActions[i] !== joystick.buttonActionNone) {
-                    assignedButtonModel.append( { "buttonIndex": i, "buttonAction": buttonActions[i], "repeat": joystick.getButtonRepeat(i) } )
-                }
-            }
-        }
-
-        Component.onCompleted: _rebuildAssignedButtonModel()
-        Connections { target: joystick; function onButtonActionsChanged() { buttonAssignmentRow._rebuildAssignedButtonModel() } }
-
-        ListModel {
-            id: assignedButtonModel
+        QGCLabel {
+            text: qsTr("Button")
         }
 
         QGCComboBox {
-            id: buttonIndexCombo
-            model: joystick.buttonCount
-
-            onActivated: (index) => { buttonAssignmentRow.selectedButtonIndex = index }
+            id: newButtonCombo
+            objectName: "joystickButtons_newButtonCombo"
+            model: root._unassignedButtons
         }
 
         QGCComboBox {
-            id: buttonActionCombo
-            model: joystick.assignableActionTitles
+            id: newActionCombo
+            objectName: "joystickButtons_newActionCombo"
+            model: root._selectableActions
             sizeToContents: true
-
-            onActivated: (index) => { joystick.setButtonAction(buttonAssignmentRow.selectedButtonIndex, textAt(index)) }
-
-            function _findCurrentButtonAction() {
-                let buttonActionIndex = find(joystick.buttonActions[buttonAssignmentRow.selectedButtonIndex])
-                if (buttonActionIndex < 0) {
-                    buttonActionIndex = 0
-                }
-                currentIndex = buttonActionIndex
-            }
-
-            Component.onCompleted: _findCurrentButtonAction()
-            Connections { target: buttonAssignmentRow; function onSelectedButtonIndexChanged() { buttonActionCombo._findCurrentButtonAction() } }
         }
 
-        QGCCheckBox {
-            text: qsTr("Repeat")
-            checked: joystick.getButtonRepeat(buttonAssignmentRow.selectedButtonIndex)
-            enabled: buttonActionCombo.currentIndex === -1 ? false : (joystick.assignableActions.get(buttonActionCombo.currentIndex) ? joystick.assignableActions.get(buttonActionCombo.currentIndex).canRepeat : false)
+        QGCButton {
+            objectName: "joystickButtons_addButton"
+            text: qsTr("Add")
+            enabled: newButtonCombo.currentIndex >= 0 && newActionCombo.currentIndex >= 0
 
             onClicked: {
-                joystick.setButtonRepeat(buttonAssignmentRow.selectedButtonIndex, checked)
-                buttonAssignmentRow._rebuildAssignedButtonModel()
+                const buttonIndex = root._unassignedButtons[newButtonCombo.currentIndex]
+                root.joystick.setButtonAction(buttonIndex, newActionCombo.currentText)
             }
         }
     }
 
-    GridLayout {
-        rows: buttonAssignmentRow._assignedButtonModel.count
-        columnSpacing: ScreenTools.defaultFontPixelWidth
-        rowSpacing: 0
-        flow: GridLayout.TopToBottom
+    QGCLabel {
+        text: qsTr("Assigned buttons")
+        visible: assignedButtonModel.count > 0
+    }
 
-        Repeater {
-            model: buttonAssignmentRow._assignedButtonModel
-            QGCLabel { text: buttonIndex }
-        }
-        Repeater {
-            model: buttonAssignmentRow._assignedButtonModel
-            QGCLabel { text: buttonAction }
-        }
-        Repeater {
-            model: buttonAssignmentRow._assignedButtonModel
-            QGCLabel { text: repeat ? "Repeat" : "" }
+    Repeater {
+        model: assignedButtonModel
+
+        RowLayout {
+            id: assignmentRow
+
+            required property int buttonIndex
+            required property string buttonAction
+            required property bool repeat
+
+            objectName: "joystickButtons_assignmentRow"
+            spacing: ScreenTools.defaultFontPixelWidth
+
+            QGCButton {
+                objectName: "joystickButtons_deleteButton"
+                Layout.preferredWidth: implicitHeight
+                leftPadding: topPadding
+                rightPadding: topPadding
+                iconSource: "/res/TrashCan.svg"
+                Accessible.name: qsTr("Delete")
+
+                onClicked: root.joystick.setButtonAction(assignmentRow.buttonIndex, root.joystick.buttonActionNone)
+            }
+
+            QGCLabel {
+                Layout.preferredWidth: ScreenTools.defaultFontPixelWidth * 3
+                horizontalAlignment: Text.AlignRight
+                text: assignmentRow.buttonIndex
+            }
+
+            QGCComboBox {
+                objectName: "joystickButtons_actionCombo"
+                model: root._selectableActions
+                currentIndex: root._selectableActions.indexOf(assignmentRow.buttonAction)
+                sizeToContents: true
+
+                onActivated: (index) => { root.joystick.setButtonAction(assignmentRow.buttonIndex, textAt(index)) }
+            }
+
+            QGCCheckBox {
+                objectName: "joystickButtons_repeatCheckBox"
+                text: qsTr("Repeat")
+                checked: assignmentRow.repeat
+                visible: root._actionCanRepeat(assignmentRow.buttonAction)
+
+                onClicked: {
+                    root.joystick.setButtonRepeat(assignmentRow.buttonIndex, checked)
+                    root._syncAssignments()
+                }
+            }
         }
     }
+
+    Connections {
+        target: root.joystick
+
+        function onButtonActionsChanged() {
+            root._syncAssignments()
+        }
+    }
+
+    Component.onCompleted: _syncAssignments()
 
     /*Column {
         id:         buttonCol
