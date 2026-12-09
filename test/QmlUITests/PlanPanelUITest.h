@@ -117,7 +117,6 @@ private slots:
 
 private:
     /// Turns the panel flag on, boots the UI and opens the Plan view with the map at a known center.
-    /// \a geoMapEngine selects the GeoMap engine for the Plan map instead of QtLocation.
     void _startPlanPanel();
 
     /// Opens the Plan view of an already booted UI and puts the map at a known center

@@ -12,19 +12,6 @@
             "default": 1024,
             "label": "Max disk cache",
             "keywords": "cache,disk size,tile cache"
-        },
-        {
-            "name": "maxCacheMemorySize",
-            "shortDesc": "Maximum RAM in megabytes for caching map tiles in memory.",
-            "type": "Uint32",
-            "units": "MB",
-            "min": 1,
-            "max": 1024,
-            "default": 128,
-            "mobileDefault": 16,
-            "qgcRebootRequired": true,
-            "label": "Max memory cache",
-            "keywords": "cache,memory size,tile cache"
         }
     ]
 }

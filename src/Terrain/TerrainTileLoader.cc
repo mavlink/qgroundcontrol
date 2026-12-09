@@ -13,8 +13,6 @@
 #include "QGCMapTasks.h"
 #include "QGCMapUrlEngine.h"
 #include "QGCNetworkHelper.h"
-#include "QGeoFileTileCacheQGC.h"
-#include "QGeoTileFetcherQGC.h"
 #include "TerrainDataMonitor.h"
 
 TerrainTileLoader::TerrainTileLoader(QObject* parent, QNetworkAccessManager* networkManager,
@@ -23,7 +21,7 @@ TerrainTileLoader::TerrainTileLoader(QObject* parent, QNetworkAccessManager* net
     , _networkManager(networkManager)
     , _dataMonitor(dataMonitor ? dataMonitor : TerrainDataMonitor::instance())
     , _providerType(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey))
-    , _mapId(UrlFactory::getQtMapIdFromProviderType(_providerType))
+    , _mapId(UrlFactory::getMapIdFromProviderType(_providerType))
     , _maxConcurrentDownloads(maxConcurrentDownloads)
 {
     if (!_networkManager) {
@@ -31,7 +29,6 @@ TerrainTileLoader::TerrainTileLoader(QObject* parent, QNetworkAccessManager* net
         QGCNetworkHelper::configureProxy(_networkManager);
     }
 
-    // Only a QtLocation map initializes the shared tile cache on its own
     getQGCMapEngine()->ensureInitialized();
 }
 
@@ -62,7 +59,7 @@ void TerrainTileLoader::load(const TileKey& key)
         return;
     }
 
-    QGCFetchTileTask* const task = QGeoFileTileCacheQGC::createFetchTileTask(_providerType, key.x, key.y, key.zoom);
+    QGCFetchTileTask* const task = QGCMapEngine::createFetchTileTask(_providerType, key.x, key.y, key.zoom);
     (void) connect(task, &QGCFetchTileTask::tileFetched, this, [this, key](QGCCacheTile* cacheTile) {
         const std::unique_ptr<QGCCacheTile> guard(cacheTile);  // the task hands over ownership
         const QImage image = cacheTile ? QGCTerrainElevationProvider::decodeTileImage(cacheTile->img) : QImage();
@@ -144,7 +141,7 @@ void TerrainTileLoader::_startDownloads()
 {
     while (!_downloadQueue.isEmpty() && (_downloads.count() < _maxConcurrentDownloads)) {
         const TileKey key = _downloadQueue.dequeue();
-        const QNetworkRequest request = QGeoTileFetcherQGC::getNetworkRequest(_mapId, key.x, key.y, key.zoom);
+        const QNetworkRequest request = UrlFactory::getNetworkRequest(_mapId, key.x, key.y, key.zoom);
         QNetworkReply* const reply = _networkManager->get(request);
         (void) _downloads.insert(key, reply);
         (void) connect(reply, &QNetworkReply::finished, this, [this, key, reply]() { _downloadFinished(key, reply); });
@@ -162,7 +159,7 @@ void TerrainTileLoader::_downloadFinished(const TileKey& key, QNetworkReply* rep
         const QByteArray body = reply->readAll();
         const QImage image = QGCTerrainElevationProvider::decodeTileImage(body);
         if (!image.isNull()) {
-            QGeoFileTileCacheQGC::cacheTile(_providerType, key.x, key.y, key.zoom, body,
+            QGCMapEngine::cacheTile(_providerType, key.x, key.y, key.zoom, body,
                                             UrlFactory::getImageFormat(_providerType, body));
             _finishLoad(key, image);
         } else {

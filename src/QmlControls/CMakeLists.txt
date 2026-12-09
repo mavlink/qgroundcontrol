@@ -116,7 +116,6 @@ qt_add_qml_module(
         FileButton.qml
         FixStatusDot.qml
         FlightModeMenu.qml
-        HeightIndicator.qml
         HorizontalFactValueGrid.qml
         IndicatorButton.qml
         InstrumentValueEditDialog.qml

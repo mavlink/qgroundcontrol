@@ -13,7 +13,7 @@
 
          1.0
 
-        FlightMap {
+        GeoMapView {
             id:             map
             anchors.fill:   parent
 

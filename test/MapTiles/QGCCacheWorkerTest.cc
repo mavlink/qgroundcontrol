@@ -22,7 +22,7 @@ static const QString kTestProviderType = QStringLiteral("Bing Road");
 void QGCCacheWorkerTest::initTestCase()
 {
     UnitTest::initTestCase();
-    QVERIFY2(UrlFactory::getQtMapIdFromProviderType(kTestProviderType) != -1,
+    QVERIFY2(UrlFactory::getMapIdFromProviderType(kTestProviderType) != -1,
              ("Provider type '" + kTestProviderType.toLatin1() + "' not available in this build").constData());
 }
 
@@ -519,7 +519,7 @@ void QGCCacheWorkerTest::_testMapEngineCloseStopsWorkerAndRefusesInit()
     afterReinit->deleteLater();
 }
 
-// GeoMap needs the tile cache without ever creating a QtLocation map, which is what normally initializes it
+// Whatever uses the tile cache initializes it through the engine
 void QGCCacheWorkerTest::_testMapEngineEnsureInitializedAcceptsTasks()
 {
     QGCMapEngine engine;

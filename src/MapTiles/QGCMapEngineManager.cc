@@ -19,18 +19,17 @@
 #include "QGCMapEngine.h"
 #include "QGCMapTasks.h"
 #include "QGCMapUrlEngine.h"
-#include "QGeoFileTileCacheQGC.h"
 #include "QmlObjectListModel.h"
 
 using namespace Qt::StringLiterals;
 
-QGC_LOGGING_CATEGORY(QGCMapEngineManagerLog, "QtLocationPlugin.QGCMapEngineManager")
+QGC_LOGGING_CATEGORY(QGCMapEngineManagerLog, "MapTiles.QGCMapEngineManager")
 
-Q_APPLICATION_STATIC(QGCMapEngineManager, _mapEngineManager);
+Q_APPLICATION_STATIC(QGCMapEngineManager, qgcMapEngineManagerInstance);
 
 QGCMapEngineManager* QGCMapEngineManager::instance()
 {
-    return _mapEngineManager();
+    return qgcMapEngineManagerInstance();
 }
 
 QGCMapEngineManager::QGCMapEngineManager(QObject* parent)
@@ -194,7 +193,7 @@ void QGCMapEngineManager::startDownload(const QString& name, const QString& mapT
         qCWarning(QGCMapEngineManagerLog) << "No Tiles to save";
     }
 
-    const int mapid = UrlFactory::getQtMapIdFromProviderType(mapType);
+    const int mapid = UrlFactory::getMapIdFromProviderType(mapType);
     if (_fetchElevation && !UrlFactory::isElevation(mapid)) {
         QGCCachedTileSet* const set = new QGCCachedTileSet(name + QStringLiteral(" Elevation"));
         const QString elevationType = QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey);
@@ -266,7 +265,7 @@ void QGCMapEngineManager::deleteTileSet(QGCCachedTileSet* tileSet)
     qCDebug(QGCMapEngineManagerLog) << "Deleting tile set" << tileSet->name();
 
     if (tileSet->defaultSet()) {
-        for (qsizetype i = 0; i < _tileSets->count(); i++) {
+        for (int i = 0; i < _tileSets->count(); i++) {
             QGCCachedTileSet* const set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i));
             if (set) {
                 // The reset deletes every set's row: a download left running would save tiles
@@ -369,7 +368,7 @@ void QGCMapEngineManager::taskError(QGCMapTask::TaskType type, const QString& er
 void QGCMapEngineManager::_updateTotals(quint32 totaltiles, quint64 totalsize, quint32 defaulttiles,
                                         quint64 defaultsize)
 {
-    for (qsizetype i = 0; i < _tileSets->count(); i++) {
+    for (int i = 0; i < _tileSets->count(); i++) {
         QGCCachedTileSet* const set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i));
         if (set && set->defaultSet()) {
             set->setSavedTileSize(totalsize);
@@ -383,7 +382,7 @@ void QGCMapEngineManager::_updateTotals(quint32 totaltiles, quint64 totalsize, q
 
 bool QGCMapEngineManager::findName(const QString& name) const
 {
-    for (qsizetype i = 0; i < _tileSets->count(); i++) {
+    for (int i = 0; i < _tileSets->count(); i++) {
         const QGCCachedTileSet* const set = qobject_cast<const QGCCachedTileSet*>(_tileSets->get(i));
         if (set && (set->name() == name)) {
             return true;
@@ -395,7 +394,7 @@ bool QGCMapEngineManager::findName(const QString& name) const
 
 void QGCMapEngineManager::selectAll()
 {
-    for (qsizetype i = 0; i < _tileSets->count(); i++) {
+    for (int i = 0; i < _tileSets->count(); i++) {
         QGCCachedTileSet* const set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i));
         if (set) {
             set->setSelected(true);
@@ -405,7 +404,7 @@ void QGCMapEngineManager::selectAll()
 
 void QGCMapEngineManager::selectNone()
 {
-    for (qsizetype i = 0; i < _tileSets->count(); i++) {
+    for (int i = 0; i < _tileSets->count(); i++) {
         QGCCachedTileSet* const set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i));
         if (set) {
             set->setSelected(false);
@@ -417,7 +416,7 @@ int QGCMapEngineManager::selectedCount() const
 {
     int count = 0;
 
-    for (qsizetype i = 0; i < _tileSets->count(); i++) {
+    for (int i = 0; i < _tileSets->count(); i++) {
         const QGCCachedTileSet* const set = qobject_cast<const QGCCachedTileSet*>(_tileSets->get(i));
         if (set && set->selected()) {
             count++;
@@ -458,7 +457,7 @@ bool QGCMapEngineManager::exportSets(const QString& path)
 
     QList<TileSetRecord> records;
 
-    for (qsizetype i = 0; i < _tileSets->count(); i++) {
+    for (int i = 0; i < _tileSets->count(); i++) {
         QGCCachedTileSet* const set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i));
         if (set && set->selected()) {
             TileSetRecord rec;

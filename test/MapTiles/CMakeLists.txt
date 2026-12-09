@@ -1,5 +1,5 @@
 # ============================================================================
-# QtLocationPlugin Unit Tests
+# MapTiles Unit Tests
 # Tests for tile cache database operations
 # ============================================================================
 
@@ -8,8 +8,6 @@ target_sources(
     PRIVATE
         MapProviderTest.cc
         MapProviderTest.h
-        QGeoMapReplyQGCTest.cc
-        QGeoMapReplyQGCTest.h
         QGCMapEngineManagerTest.cc
         QGCMapEngineManagerTest.h
         QGCCachedTileSetTest.cc
@@ -27,7 +25,6 @@ target_sources(
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_qgc_test(MapProviderTest LABELS Unit)
-add_qgc_test(QGeoMapReplyQGCTest LABELS Unit)
 add_qgc_test(QGCCacheWorkerTest LABELS Unit)
 add_qgc_test(QGCCachedTileSetTest LABELS Unit)
 add_qgc_test(QGCMapEngineManagerTest LABELS Unit RESOURCE_LOCK TempFiles)

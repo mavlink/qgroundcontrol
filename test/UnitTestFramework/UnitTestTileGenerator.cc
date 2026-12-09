@@ -125,7 +125,7 @@ QGCCacheTile* generateTile(const QString& hash)
 QByteArray syntheticImageTileData()
 {
     static const QByteArray placeholderImage = []() {
-        QFile file(QStringLiteral(":/res/notile.png"));
+        QFile file(QStringLiteral(":/unittest/notile.png"));
         if (!file.open(QFile::ReadOnly)) {
             qFatal("UnitTestTileGenerator: failed to open placeholder tile %s: %s", qPrintable(file.fileName()),
                    qPrintable(file.errorString()));

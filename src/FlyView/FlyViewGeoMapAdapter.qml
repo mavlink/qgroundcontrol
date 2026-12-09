@@ -96,7 +96,7 @@ Item {
         geoMapControl.sharedZoom = Qt.binding(() => !root.pipMode)
     }
 
-    // MapFitFunctions contract (FlightMap.setVisibleRegion parity)
+    // MapFitFunctions contract
     function setVisibleRegion(region) {
         geoMapControl.setVisibleRegion(region)
         // PiP zoom is otherwise never shared: save the fit so the swap back keeps it

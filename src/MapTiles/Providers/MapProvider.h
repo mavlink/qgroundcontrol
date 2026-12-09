@@ -9,13 +9,9 @@
 #define QGC_MAX_MAP_ZOOM 23
 static constexpr const quint32 QGC_AVERAGE_TILE_SIZE = 13652;
 
-// TODO: Inherit from QGeoMapType
 class MapProvider
 {
 public:
-    // Mirror of QGeoMapType::MapStyle (kept in sync manually so this header
-    // doesn't need to pull QtLocation/private/qgeomaptype_p.h). Converted at
-    // the boundary in QGeoTiledMappingManagerEngineQGC.cpp.
     enum MapStyle {
         NoMap = 0,
         StreetMap,
@@ -47,7 +43,7 @@ public:
     MapStyle getMapStyle() const { return _mapStyle; }
     const QString& getMapName() const { return _mapName; }
 
-    /// Position in the provider list, for QtLocation only: it changes with the list
+    /// Position in the provider list: it changes with the list
     int getMapId() const { return _mapId; }
 
     /// Permanent number the tile cache stores with every tile, tile set and pending download

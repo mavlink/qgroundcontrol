@@ -86,12 +86,12 @@ void OfflineMapImportExportUITest::_importErrorShowsErrorDialog()
     QVERIFY(clickButtonScrolled(QStringLiteral("offlineMaps_importButton"), QStringLiteral("settingsPageFlickable")));
     QVERIFY(waitForDialog(QStringLiteral("Import TileSets")));
     // The worker warns while it fails to read the bogus file, before the error reaches the dialog
-    expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtWarningMsg,
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg,
                      QRegularExpression(QStringLiteral("Failed to count the tiles an import leaves out")));
-    expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtWarningMsg,
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg,
                      QRegularExpression(QStringLiteral("Failed to find the tile sets an import leaves out")));
     // The manager logs the task error once per connected consumer: count is an implementation detail
-    ignoreLogMessage("QtLocationPlugin.QGCMapEngineManager", QtWarningMsg,
+    ignoreLogMessage("MapTiles.QGCMapEngineManager", QtWarningMsg,
                      QRegularExpression(QStringLiteral("taskImport")));
     QGCFileDialogController::setTestNextFileForAccept(bogusPath);
     QVERIFY(acceptDialog());

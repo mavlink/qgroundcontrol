@@ -23,6 +23,14 @@ set_source_files_properties(
 
 target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
+# The tile UnitTestTileGenerator answers with
+qt_add_resources(
+    ${CMAKE_PROJECT_NAME} "UnitTestFramework_res"
+    PREFIX "/unittest"
+    FILES
+        notile.png
+)
+
 add_subdirectory(BaseClasses)
 add_subdirectory(Benchmarking)
 add_subdirectory(Fixtures)

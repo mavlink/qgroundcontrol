@@ -3,8 +3,9 @@
 A custom 2D/3D map engine built on Qt Quick 3D. The ground is a mesh shaped by real elevation
 data and draped with standard map tile imagery, viewed through a gesture-driven
 camera that smoothly transitions between a classic top-down 2D map and a tilted 3D
-view. Used by Fly View (`FlyViewGeoMapAdapter.qml` / `FlyViewGeoMap.qml`) and optionally by the
-experimental Plan View map (`PlanViewGeoMap.qml`), where the current simple mission item can be dragged.
+view. Every map in QGC is a GeoMap: Fly View (`FlyViewGeoMapAdapter.qml` / `FlyViewGeoMap.qml`),
+Plan View (`PlanViewGeoMap.qml`), the offline maps editor (`OfflineMapEditor.qml`) and the Log Viewer
+(`LogViewerMap.qml`) all use it.
 
 ## The big picture
 
@@ -69,10 +70,10 @@ displacement and LOD offline).
 ## Imagery: where the map picture comes from
 
 Patch imagery is the same provider tiles QGC uses everywhere else (Google Satellite,
-OpenStreetMap, ...). `TileImageSource` exists because QGC's normal tile fetching is
-buried inside a QtLocation plugin that can only feed a QtLocation `Map`; GeoMap
-needs raw `QImage`s to upload as Quick 3D textures. It reuses the shared pieces
-(cache database, provider/URL registry) with the same cache-first policy.
+OpenStreetMap, ...). `TileImageSource` fetches them as raw `QImage`s to upload as Quick 3D
+textures. It goes through the shared pieces in `src/MapTiles` with a cache-first policy:
+the tile cache database (`QGCMapEngine`) and the provider/URL registry (`UrlFactory`), which also
+builds the download request.
 
 While a patch's own image is loading, `SurfacePatchModel` composites a stand-in from
 whatever is available — the patch's four child tiles when present (sharper), else a
@@ -125,8 +126,8 @@ scene consistently.
 distance, with 2D/3D modes. Gestures mirror Google Earth: pan, orbit (right,
 middle, or Shift+left drag), and zoom are cursor-anchored — the ground point
 under the cursor at gesture start stays pinned — plus first-person look about a
-fixed camera position (Ctrl+drag). Zoom levels match
-QtLocation's for familiar behavior. Its outputs drive the `View3D`'s
+fixed camera position (Ctrl+drag). Zoom levels keep the meaning they had on the
+Qt Location map QGC used before. Its outputs drive the `View3D`'s
 `PerspectiveCamera`, and its projection math (`screenToGround`, `worldToScreen`)
 underpins visibility estimation and overlay placement.
 
@@ -136,7 +137,7 @@ and the 2D↔3D mode animation.
 
 `GeoMapView.qml` extends it into the shared base of the Fly and Plan views: the writable
 `center`/`zoomLevel` and the `toCoordinate`/`fromCoordinate`/`setVisibleRegion` functions that
-`FlightMap` offers, the view shared across both views and restarts, and optionally the
+the views and map controls are written against, the view shared across both views and restarts, and optionally the
 `GeoMapControls` (2D/3D toggle, compass) and a map scale. The Plan View embeds them; the Fly View
 places them itself, because it also positions the occluders and the picture-in-picture swap.
 

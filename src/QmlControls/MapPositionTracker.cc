@@ -155,8 +155,8 @@ void MapPositionTracker::_evaluateGCSOneShot()
         !_gcsPosition.isValid()) {
         return;
     }
-    // Deliberately latched even when no centering occurs below (legacy
-    // FlightMap parity): the one-shot is spent on the first valid fix
+    // Deliberately latched even when no centering occurs below: the one-shot
+    // is spent on the first valid fix
     _firstGCSPositionReceived = true;
     // Only center on the GCS when there is no vehicle to look at, or when the
     // map is going to keep following the vehicle anyway

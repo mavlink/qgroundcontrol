@@ -7,7 +7,7 @@ import QGroundControl.FlightMap
 import QGroundControl.GeoMap
 
 /// "+" button halfway along MissionController.splitSegment, the leg arriving at the current item, for inserting a
-/// waypoint there (the GeoMap counterpart of the split indicator of the QtLocation Plan map). It sits on the mission
+/// waypoint there. It sits on the mission
 /// path, so it follows the leg's altitude in 3D, and is hidden while the leg is too short on screen to hold it between
 /// the markers of its two ends.
 GeoMapItem {

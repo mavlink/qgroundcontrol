@@ -57,7 +57,7 @@ public:
     ~QGCCachedTileSet();
 
     /// The request that downloads a pending tile of an offline tile set. The tile carries its
-    /// provider's cache id, which is not the map id QtLocation requests go by.
+    /// provider's cache id, which is not the map id tile requests go by.
     static QNetworkRequest downloadRequest(const QGCTile& tile);
 
     /// Saves a tile of this set that was downloaded. One that cannot be used is counted as an error.
@@ -211,6 +211,9 @@ private:
     QNetworkAccessManager *_networkManager = nullptr;
 
     static constexpr int kTileBatchSize = 256;
+    /// QNetworkAccessManager queues the requests it receives, and for HTTP on desktop platforms executes 6 in
+    /// parallel for one host/port combination
+    static constexpr int kConcurrentDownloads = 6;
     /// Attribute of a tile's download request, read back from its reply: the tile's hash
     static constexpr QNetworkRequest::Attribute kHashAttribute = QNetworkRequest::User;
 };

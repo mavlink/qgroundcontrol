@@ -1,5 +1,4 @@
 import QtQuick
-import QtLocation
 import QtPositioning
 
 import QGroundControl

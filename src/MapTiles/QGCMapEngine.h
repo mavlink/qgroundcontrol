@@ -1,9 +1,13 @@
 #pragma once
 
+#include <atomic>
+
+#include <QtCore/QByteArray>
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 
+class QGCFetchTileTask;
 class QGCMapTask;
 class QGCCacheWorker;
 
@@ -17,8 +21,8 @@ public:
 
     void init(const QString &databasePath);
 
-    /// Initializes the engine with the application's tile cache database unless that already happened. Maps other
-    /// than QtLocation's (GeoMap) call this, since only a QtLocation map initializes the engine on its own.
+    /// Initializes the engine with the application's tile cache database unless that already happened. Whatever
+    /// uses the tile cache calls this first.
     void ensureInitialized();
     bool addTask(QGCMapTask *task);
 
@@ -36,6 +40,15 @@ public:
 
     static QGCMapEngine *instance();
 
+    /// Saves a tile to the application's tile cache, in tile set \a set when given. Nothing is saved while
+    /// persistence is disabled, or for an unknown provider type.
+    static void cacheTile(const QString &type, int x, int y, int z, const QByteArray &image, const QString &format, qulonglong set = UINT64_MAX);
+    static void cacheTile(const QString &type, const QString &hash, const QByteArray &image, const QString &format, qulonglong set = UINT64_MAX);
+
+    /// A task which fetches a tile from the cache. The caller connects to it and adds it with addTask. For an
+    /// unknown provider type the task finds no tile.
+    static QGCFetchTileTask *createFetchTileTask(const QString &type, int x, int y, int z);
+
 signals:
     void updateTotals(quint32 totaltiles, quint64 totalsize, quint32 defaulttiles, quint64 defaultsize);
 
@@ -46,6 +59,13 @@ private slots:
     void _retiredTileSetsDeleted(const QStringList& names);
 
 private:
+    static void _initCachePath();
+    static bool _wipeDirectory(const QString &dirPath);
+    static void _wipeOldCaches();
+
+    static QString _databaseFilePath;
+    static std::atomic<bool> _cacheWasReset;
+
     QGCCacheWorker *m_worker = nullptr;
     bool m_pruning = false;
     std::atomic<bool> m_initialized = false;
