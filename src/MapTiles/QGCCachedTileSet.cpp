@@ -9,11 +9,9 @@
 #include "QGCMapTasks.h"
 #include "QGCMapUrlEngine.h"
 #include "QGCNetworkHelper.h"
-#include "QGeoFileTileCacheQGC.h"
-#include "QGeoTileFetcherQGC.h"
 #include "TerrainDataMonitor.h"
 
-QGC_LOGGING_CATEGORY(QGCCachedTileSetLog, "QtLocationPlugin.QGCCachedTileSet")
+QGC_LOGGING_CATEGORY(QGCCachedTileSetLog, "MapTiles.QGCCachedTileSet")
 
 QGCCachedTileSet::QGCCachedTileSet(const QString &name, QObject *parent)
     : QObject(parent)
@@ -188,7 +186,7 @@ void QGCCachedTileSet::_doneWithDownload()
             qCWarning(QGCCachedTileSetLog) << "_savedTileCount=0";
         }
 
-        setUniqueTileSize(_uniqueTileCount * avg);
+        setUniqueTileSize(static_cast<quint64>(_uniqueTileCount) * avg);
     }
 
     setDownloading(false);
@@ -198,8 +196,8 @@ void QGCCachedTileSet::_doneWithDownload()
 
 QNetworkRequest QGCCachedTileSet::downloadRequest(const QGCTile& tile)
 {
-    const int mapId = UrlFactory::getQtMapIdFromProviderType(UrlFactory::providerTypeFromCacheId(tile.type));
-    return QGeoTileFetcherQGC::getNetworkRequest(mapId, tile.x, tile.y, tile.z);
+    const int mapId = UrlFactory::getMapIdFromProviderType(UrlFactory::providerTypeFromCacheId(tile.type));
+    return UrlFactory::getNetworkRequest(mapId, tile.x, tile.y, tile.z);
 }
 
 void QGCCachedTileSet::_prepareDownload()
@@ -222,7 +220,7 @@ void QGCCachedTileSet::_prepareDownload()
         return;
     }
 
-    for (qsizetype i = _replies.count(); i < QGeoTileFetcherQGC::concurrentDownloads(_type); i++) {
+    for (qsizetype i = _replies.count(); i < kConcurrentDownloads; i++) {
         if (_tilesToDownload.isEmpty()) {
             break;
         }
@@ -249,7 +247,7 @@ void QGCCachedTileSet::_prepareDownload()
         }
 
         delete tile;
-        if (!_batchRequested && !_noMoreTiles && (_tilesToDownload.count() < (QGeoTileFetcherQGC::concurrentDownloads(_type) * 10))) {
+        if (!_batchRequested && !_noMoreTiles && (_tilesToDownload.count() < (qsizetype{kConcurrentDownloads} * 10))) {
             createDownloadTask();
         }
     }
@@ -300,7 +298,7 @@ void QGCCachedTileSet::_networkReplyFinished()
 void QGCCachedTileSet::_forgetReply(const QNetworkReply* reply)
 {
     QMutexLocker lock(&_repliesMutex);
-    (void) _replies.remove(_replies.key(const_cast<QNetworkReply*>(reply)));
+    (void) _replies.removeIf([reply](const auto& entry) { return entry.value() == reply; });
 }
 
 void QGCCachedTileSet::_tileUnusable(const QString& hash)
@@ -346,7 +344,7 @@ void QGCCachedTileSet::tileDownloaded(const QString& hash, QByteArray image)
         return;
     }
 
-    QGeoFileTileCacheQGC::cacheTile(type, hash, image, format, _id);
+    QGCMapEngine::cacheTile(type, hash, image, format, _id);
 
     QGCUpdateTileDownloadStateTask *task = new QGCUpdateTileDownloadStateTask(_id, QGCTile::StateComplete, hash);
     if (!getQGCMapEngine()->addTask(task)) {
@@ -358,8 +356,8 @@ void QGCCachedTileSet::tileDownloaded(const QString& hash, QByteArray image)
 
     if (_savedTileCount % 10 == 0) {
         const quint32 avg = _savedTileSize / _savedTileCount;
-        setTotalTileSize(avg * _totalTileCount);
-        setUniqueTileSize(avg * _uniqueTileCount);
+        setTotalTileSize(static_cast<quint64>(avg) * _totalTileCount);
+        setUniqueTileSize(static_cast<quint64>(avg) * _uniqueTileCount);
     }
 }
 

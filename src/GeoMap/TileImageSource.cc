@@ -21,8 +21,6 @@
 #include "QGCMapEngine.h"
 #include "QGCMapTasks.h"
 #include "QGCMapUrlEngine.h"
-#include "QGeoFileTileCacheQGC.h"
-#include "QGeoTileFetcherQGC.h"
 
 QGC_LOGGING_CATEGORY(GeoMapTileImageSourceLog, "GeoMap.TileImageSource")
 QGC_LOGGING_CATEGORY(GeoMapTileImageSourceVerboseLog, "GeoMap.TileImageSource.Verbose")
@@ -41,7 +39,7 @@ bool isBingEmptyTile(int mapId, const QByteArray& data)
     if (bingNoTileImage.isEmpty() || (data != bingNoTileImage)) {
         return false;
     }
-    const SharedMapProvider provider = UrlFactory::getMapProviderFromQtMapId(mapId);
+    const SharedMapProvider provider = UrlFactory::getMapProviderFromMapId(mapId);
     return provider && provider->isBingProvider();
 }
 
@@ -50,10 +48,9 @@ bool isBingEmptyTile(int mapId, const QByteArray& data)
 TileImageSource::TileImageSource(const QString& mapType, QObject* parent, QNetworkAccessManager* networkManager)
     : QObject(parent),
       _mapType(mapType),
-      _mapId(UrlFactory::getQtMapIdFromProviderType(mapType)),
+      _mapId(UrlFactory::getMapIdFromProviderType(mapType)),
       _networkManager(networkManager ? networkManager : new QNetworkAccessManager(this))
 {
-    // Only a QtLocation map initializes the shared tile cache on its own
     getQGCMapEngine()->ensureInitialized();
 
     if (_mapId < 0) {
@@ -112,7 +109,7 @@ void TileImageSource::_lookUp(int requestId, const TileMath::TileKey& requestedK
     }
     _lookups.insert(key, Lookup{{Waiter{requestId, requestedKey}}, nullptr});
 
-    QGCFetchTileTask* const task = QGeoFileTileCacheQGC::createFetchTileTask(_mapType, key.x, key.y, key.zoom);
+    QGCFetchTileTask* const task = QGCMapEngine::createFetchTileTask(_mapType, key.x, key.y, key.zoom);
     connect(task, &QGCFetchTileTask::tileFetched, this, [this, key](QGCCacheTile* tile) {
         const std::unique_ptr<QGCCacheTile> guard(tile);  // caller-owned per task contract
         if (!_stillWanted(key)) {
@@ -209,7 +206,7 @@ void TileImageSource::cancelRequest(int requestId)
 
 void TileImageSource::_fetchFromNetwork(const TileMath::TileKey& key)
 {
-    const QNetworkRequest request = QGeoTileFetcherQGC::getNetworkRequest(_mapId, key.x, key.y, key.zoom);
+    const QNetworkRequest request = UrlFactory::getNetworkRequest(_mapId, key.x, key.y, key.zoom);
     QNetworkReply* const reply = _networkManager->get(request);
     _lookups[key].reply = reply;
 
@@ -272,7 +269,7 @@ void TileImageSource::_fetchFromNetwork(const TileMath::TileKey& key)
             qCDebug(GeoMapTileImageSourceLog) << "tile" << key << "of an unknown image format, not cached";
         } else {
             qCDebug(GeoMapTileImageSourceVerboseLog) << "tile" << key << "fetched from network, caching";
-            QGeoFileTileCacheQGC::cacheTile(_mapType, key.x, key.y, key.zoom, data, format);
+            QGCMapEngine::cacheTile(_mapType, key.x, key.y, key.zoom, data, format);
         }
         _finishSucceeded(waiters, key, image);
     });

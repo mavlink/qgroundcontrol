@@ -10,7 +10,7 @@
 #include "Fixtures/CannedNetwork.h"
 #include "QGCGeo.h"
 #include "QGCMapUrlEngine.h"
-#include "QGeoFileTileCacheQGC.h"
+#include "QGCMapEngine.h"
 #include "ScriptedTerrainDataMonitor.h"
 #include "TerrainElevation.h"
 #include "UnitTestTileGenerator.h"
@@ -276,7 +276,7 @@ void TerrainElevationTest::_testUndecodableCachedTileIsFetchedAgain()
     const TerrainTile::Key tile = sample->tile();
 
     // The cache worker runs its tasks in order: this is stored before the tile is looked up
-    QGeoFileTileCacheQGC::cacheTile(QStringLiteral("QGC Terrain"), tile.x, tile.y, TerrainTile::kZoom,
+    QGCMapEngine::cacheTile(QStringLiteral("QGC Terrain"), tile.x, tile.y, TerrainTile::kZoom,
                                     QByteArrayLiteral("not a tile"), QStringLiteral("png"));
 
     ScriptedTerrain scripted;

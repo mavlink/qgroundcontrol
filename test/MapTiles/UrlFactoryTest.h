@@ -19,7 +19,10 @@ private slots:
     void _testProviderTypeFromCacheIdRoundtrip();
     void _testCacheIdFromInvalidType();
     void _testProviderTypeFromInvalidCacheId();
+    void _testNetworkRequestIsForTheTileOfItsProvider();
+    void _testNetworkRequestOfUnknownMapIdHasNoUrl();
     void _testGetTileHashFormat();
+    void _testGetTileHashUnknownType();
     void _testTileHashToTypeRoundtrip();
     void _testTileHashToTypeInvalid();
     void _testGetImageFormatByType();

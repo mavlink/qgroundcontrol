@@ -40,6 +40,10 @@ To fix this, delete the cache once: in **Application Settings > Maps**, under **
 This also deletes the tile sets you created, so download those again afterwards.
 See [Maps](../settings_view/maps.md#offline-maps) for details. Other platforms are not affected.
 
+### Max Memory Cache Setting Removed
+
+The **Max memory cache** setting is removed from the Maps settings. It applied to the earlier map only.
+
 ### Terrain Elevation From QGroundControl's Own Terrain Tiles
 
 Terrain heights for mission planning, the terrain profile and the terrain sent to a vehicle now come from QGroundControl's own terrain tiles, built from the Copernicus DEM. The GeoMap engine renders from the same tiles.
@@ -65,6 +69,14 @@ See [Telemetry Logs from Vehicle](../settings_view/general.md#telemetry_logs) fo
 `QGCCorePlugin::customMapItems` is removed, because Fly View no longer displays QtLocation map items.
 Custom builds must provide GeoMap items through `customGeoMapItems` and replace any custom layer code that adds QtLocation items directly to the map.
 See [Fly View Customization](../../qgc-dev-guide/custom_build/fly_view.md#map-items).
+
+### Qt Location Map Removed
+
+The `FlightMap` QML control and the `QGroundControl` Qt Location map plugin are removed: every map in QGC is now a GeoMap.
+Custom QML which uses `FlightMap`, or a Qt Location `Map` with `Plugin { name: "QGroundControl" }`, must move to `GeoMapView` (`src/GeoMap/GeoMapView.qml`), and its Qt Location map items to GeoMap items.
+The `HeightIndicator` QML control is removed with it: `GeoMapMissionHeightBadge` (`src/GeoMap/GeoMapMissionHeightBadge.qml`) is its GeoMap equivalent.
+`QGeoFileTileCacheQGC` and `QGeoTileFetcherQGC` are removed as well: custom C++ uses `QGCMapEngine::cacheTile`, `QGCMapEngine::createFetchTileTask` and `UrlFactory::getNetworkRequest`.
+The map tile code moved from `src/QtLocationPlugin` to `src/MapTiles`. Its log categories are now named `MapTiles.*`, and the `UrlFactory` functions lost the `Qt` in their names (`getQtMapIdFromProviderType` is `getMapIdFromProviderType`, `getMapProviderFromQtMapId` is `getMapProviderFromMapId`, `getProviderTypeFromQtMapId` is `getProviderTypeFromMapId`).
 
 ### Terrain Query Classes Replaced
 

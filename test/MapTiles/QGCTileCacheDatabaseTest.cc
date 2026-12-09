@@ -66,7 +66,7 @@ void QGCTileCacheDatabaseTest::_testInitWithValidPath()
 void QGCTileCacheDatabaseTest::_testInitWithEmptyPath()
 {
     // Expected: critical about missing cache directory
-    expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtCriticalMsg, QRegularExpression("Could not find suitable cache directory"));
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtCriticalMsg, QRegularExpression("Could not find suitable cache directory"));
 
     const QString emptyPath;
     QGCTileCacheDatabase db(emptyPath);
@@ -111,7 +111,7 @@ void QGCTileCacheDatabaseTest::_testSaveTileAndGetTile()
     const QString hash = QStringLiteral("test_hash_1234");
     const QString format = QStringLiteral("png");
     const QByteArray img("fake_tile_data_bytes");
-    QVERIFY(UrlFactory::getQtMapIdFromProviderType(kFixedProviderType) != -1);
+    QVERIFY(UrlFactory::getMapIdFromProviderType(kFixedProviderType) != -1);
 
     QVERIFY(db->saveTile(hash, format, img, kFixedProviderType, QGCTileCacheDatabase::kInvalidTileSet));
 
@@ -527,7 +527,7 @@ void QGCTileCacheDatabaseTest::_testOperationsAfterDisconnect()
     auto db = _createInitializedDB(tempDir);
     db->disconnectDB();
 
-    const char *categoryPattern = "QtLocationPlugin.QGCTileCacheDatabase";
+    const char *categoryPattern = "MapTiles.QGCTileCacheDatabase";
     const QRegularExpression disconnectedPattern(QStringLiteral("Database not connected"));
 
     expectLogMessage(categoryPattern, QtWarningMsg, disconnectedPattern);
@@ -694,7 +694,7 @@ void QGCTileCacheDatabaseTest::_testUpdateDataVersion()
     QCOMPARE(db->updateDataVersion(terrain, QStringLiteral("1.0.3")), std::optional<bool>(true));
     QVERIFY(!db->findTile(QStringLiteral("terrain_after_reset")).has_value());
 
-    expectLogMessage("QtLocationPlugin.QGCMapUrlEngine", QtWarningMsg,
+    expectLogMessage("MapTiles.QGCMapUrlEngine", QtWarningMsg,
                      QRegularExpression(QStringLiteral("provider not found for type")));
     QVERIFY(!db->updateDataVersion(QStringLiteral("No Such Provider"), QStringLiteral("1.0.0")).has_value());
     verifyExpectedLogMessage();
@@ -720,7 +720,7 @@ void QGCTileCacheDatabaseTest::_testUpdateDataVersionKeepsTheTilesWhenTheVersion
                                   "BEGIN SELECT RAISE(ABORT, 'refused'); END")));
 
     // The tiles are deleted before the version is written: both must be undone together
-    expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtWarningMsg,
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg,
                      QRegularExpression(QStringLiteral("Failed to record the data version")));
     QVERIFY(!db->updateDataVersion(terrain, QStringLiteral("1.0.1")).has_value());
     verifyExpectedLogMessage();
@@ -849,14 +849,14 @@ void QGCTileCacheDatabaseTest::_testInitKeepsTheCacheWhenDataVersionsCannotBeCre
 
     // A failed init deletes the cache file, with the imagery and offline sets of every provider
     QGCTileCacheDatabase db(tempDir.filePath("tiles.db"));
-    expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtWarningMsg,
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg,
                      QRegularExpression(QStringLiteral("create DataVersions")));
     QVERIFY(db.init());
     verifyExpectedLogMessage();
     QVERIFY(db.connectDB());
     QVERIFY(db.findTile(QStringLiteral("imagery")).has_value());
 
-    expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtWarningMsg,
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg,
                      QRegularExpression(QStringLiteral("data version lookup")));
     QVERIFY(!db.updateDataVersion(QStringLiteral("QGC Terrain"), QStringLiteral("1.0.0")).has_value());
     verifyExpectedLogMessage();
@@ -1022,7 +1022,7 @@ void QGCTileCacheDatabaseTest::_testReplaceImportThatCannotDropUnknownTerrainLea
     const QString terrain = QStringLiteral("QGC Terrain");
     auto db = _createInitializedDB(tempDir);
     QCOMPARE(db->updateDataVersion(terrain, QStringLiteral("1.0.1")), std::optional<bool>(false));
-    expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtWarningMsg,
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg,
                      QRegularExpression(QStringLiteral("Failed to delete outdated tiles")));
     QVERIFY(!db->importSetsReplace(importPath, nullptr).success);
     verifyExpectedLogMessage();
@@ -1057,9 +1057,9 @@ void QGCTileCacheDatabaseTest::_testReplaceImportThatCannotBeResetIsDiscarded()
     }
 
     auto db = _createInitializedDB(tempDir);
-    expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtWarningMsg,
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg,
                      QRegularExpression(QStringLiteral("Failed to delete outdated tiles")));
-    expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtWarningMsg,
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg,
                      QRegularExpression(QStringLiteral("Failed to drop tables")));
     QVERIFY(!db->importSetsReplace(importPath, nullptr).success);
     verifyExpectedLogMessage();
@@ -1093,9 +1093,9 @@ void QGCTileCacheDatabaseTest::_testReplaceImportThatCannotRestoreItsVersionsIsD
 
     auto db = _createInitializedDB(tempDir);
     QCOMPARE(db->updateDataVersion(terrain, QStringLiteral("1.0.1")), std::optional<bool>(false));
-    expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtWarningMsg,
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg,
                      QRegularExpression(QStringLiteral("Failed to delete outdated tiles")));
-    expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtWarningMsg,
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg,
                      QRegularExpression(QStringLiteral("Failed to restore the data versions")));
     QVERIFY(!db->importSetsReplace(importPath, nullptr).success);
     verifyExpectedLogMessage();
@@ -1268,7 +1268,7 @@ void QGCTileCacheDatabaseTest::_testCreateTileSet()
     QTemporaryDir tempDir;
     auto db = _createInitializedDB(tempDir);
 
-    QVERIFY(UrlFactory::getQtMapIdFromProviderType(kFixedProviderType) != -1);
+    QVERIFY(UrlFactory::getMapIdFromProviderType(kFixedProviderType) != -1);
 
     const auto setID = db->createTileSet(QStringLiteral("Test Set"), QStringLiteral("TestMap"), 37.0, -122.0, 36.0,
                                          -121.0, 5, 5, kFixedProviderType, 100);
@@ -1359,9 +1359,9 @@ void QGCTileCacheDatabaseTest::_testDeleteDefaultSetInvalidatesCache()
 
     // After deleting default set, saveTile with kInvalidTileSet should fail gracefully
     // (no default set to link to), not crash or use stale ID
-    expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtWarningMsg,
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg,
                      QRegularExpression(QStringLiteral("Default tile set not found in database")));
-    expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtWarningMsg,
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg,
                      QRegularExpression(QStringLiteral("Cannot save tile: no valid tile set")));
     QVERIFY(!db->saveTile(QStringLiteral("orphan"), QStringLiteral("png"), QByteArray(10, 'O'), kFixedProviderType,
                           QGCTileCacheDatabase::kInvalidTileSet));
@@ -1502,7 +1502,7 @@ void QGCTileCacheDatabaseTest::_testSchemaVersionResetsLegacyDB()
 
     // Open with the versioned code — should detect legacy and reset
     QGCTileCacheDatabase db(path);
-    expectLogMessage("QtLocationPlugin.QGCTileCacheDatabase", QtWarningMsg,
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg,
                      QRegularExpression(QStringLiteral(
                          "Legacy database detected \\(no schema version\\)\\. Discarding cached tiles and "
                          "rebuilding\\.")));
@@ -1551,6 +1551,21 @@ void QGCTileCacheDatabaseTest::_testSaveTileTypeStoredAsInteger()
     auto tile = db->getTile(hash);
     QVERIFY(tile != nullptr);
     QCOMPARE(tile->type, kFixedProviderType);
+}
+
+void QGCTileCacheDatabaseTest::_testCreateTileSetUnknownTypeFails()
+{
+    QTemporaryDir tempDir;
+    auto db = _createInitializedDB(tempDir);
+    const qsizetype setCount = db->getTileSets().size();
+
+    expectLogMessage("MapTiles.QGCMapUrlEngine", QtWarningMsg, QRegularExpression("provider not found for type:"));
+    const auto setID = db->createTileSet(QStringLiteral("Unknown Type Set"), QStringLiteral("Nonexistent"), 37.0, -122.0,
+                                         36.99, -121.99, 5, 5, QStringLiteral("Nonexistent"), 1);
+    verifyExpectedLogMessage();
+
+    QVERIFY(!setID.has_value());
+    QCOMPARE(db->getTileSets().size(), setCount);
 }
 
 void QGCTileCacheDatabaseTest::_testCreateTileSetTypeStoredAsInteger()
@@ -1903,7 +1918,7 @@ void QGCTileCacheDatabaseTest::_testForeignKeyCascadeDelete()
     auto db = _createInitializedDB(tempDir);
     QVERIFY(db);
 
-    QVERIFY(UrlFactory::getQtMapIdFromProviderType(kFixedProviderType) != -1);
+    QVERIFY(UrlFactory::getMapIdFromProviderType(kFixedProviderType) != -1);
 
     const QString hash = QStringLiteral("fk_cascade_hash");
     QVERIFY(

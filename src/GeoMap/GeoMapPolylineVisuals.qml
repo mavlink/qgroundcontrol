@@ -48,7 +48,7 @@ Item {
         mapPolyline.endReset()
     }
 
-    /// Starts over with a line down the middle of the ground in view, as a new polyline on the QtLocation map
+    /// Starts over with a line down the middle of the ground in view
     function _resetPolyline() {
         const bounds = MapViewportTools.groundBounds(mapView)
         if (!bounds) {

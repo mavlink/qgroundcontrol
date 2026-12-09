@@ -35,7 +35,7 @@ URL; see [Required QGC Client Changes](#required-qgc-client-changes).
 ## Required QGC Client Changes
 
 QGC reads these tiles through `QGCTerrainElevationProvider`
-(`src/QtLocationPlugin/Providers/ElevationMapProvider.h`) for GeoMap, offline tile sets, mission
+(`src/MapTiles/Providers/ElevationMapProvider.h`) for GeoMap, offline tile sets, mission
 planning and vehicle terrain
 ([#15506](https://github.com/mavlink/qgroundcontrol/issues/15506)). The list below is what a
 client of the tiles must do. Known to be open in QGC: the grid point positions of item 7

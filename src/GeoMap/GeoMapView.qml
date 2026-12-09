@@ -6,15 +6,15 @@ import QGroundControl.Controls
 import QGroundControl.FlightMap
 import QGroundControl.GeoMap
 
-/// GeoMap that speaks the interface of the QtLocation FlightMap, so the views and controls written against
-/// FlightMap (center, zoomLevel, toCoordinate/fromCoordinate, setVisibleRegion, isSatelliteMap, ...) work unchanged.
+/// GeoMap with the interface the views and map controls are written against: center, zoomLevel,
+/// toCoordinate/fromCoordinate, setVisibleRegion, isSatelliteMap, ...
 /// It also keeps the map view shared with the other views (QGroundControl.flightMapPosition/flightMapZoom/
 /// flightMapHeading) and can show the camera controls and map scale itself. The 2D/3D mode and the tilt are each
 /// view's own. Views add their own content on top.
 GeoMap {
     id: root
 
-    // Writable like FlightMap's: assignments move the camera, camera moves are echoed back
+    // Writable: assignments move the camera, camera moves are echoed back
     property var center
     property real zoomLevel: 0
 
@@ -46,14 +46,14 @@ GeoMap {
 
     readonly property bool isSatelliteMap: mapType.indexOf("Satellite") > -1 || mapType.indexOf("Hybrid") > -1
 
-    /// GCS position for the map controls written against FlightMap (CenterMapDropButton)
+    /// GCS position for the map controls (CenterMapDropButton)
     readonly property var gcsPosition: QGroundControl.positionManager.gcsPosition
 
     // Breaks the center/zoomLevel <-> camera cycle: camera moves echo into them and must not be written back
     property bool _echoingCamera: false
 
     // Screen point -> coordinate of the rendered terrain surface under it, invalid on a sky pick.
-    // clipToViewPort is accepted for FlightMap parity and ignored: every caller passes false.
+    // clipToViewPort is accepted for the callers written with it and ignored: every caller passes false.
     function toCoordinate(point, clipToViewPort) {
         return root.surfaceCoordinateAt(point)
     }
@@ -70,7 +70,7 @@ GeoMap {
         root.fitToRegion(region)
     }
 
-    // CenterMapDropButton contract, as FlightMap
+    // CenterMapDropButton contract
     function centerToSpecifiedLocation() {
         specifyMapPositionDialogFactory.open()
     }

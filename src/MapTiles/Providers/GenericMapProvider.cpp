@@ -68,14 +68,14 @@ QString VWorldMapProvider::_getURL(int x, int y, int zoom) const
 
     const int gap = zoom - 6;
 
-    const int x_min = 53 * pow(2, gap);
-    const int x_max = (55 * pow(2, gap)) + (2 * gap - 1);
+    const int x_min = static_cast<int>(53 * pow(2, gap));
+    const int x_max = static_cast<int>((55 * pow(2, gap)) + (2 * gap - 1));
     if ((x < x_min) || (x > x_max)) {
         return QString();
     }
 
-    const int y_min = 22 * pow(2, gap);
-    const int y_max = (26 * pow(2, gap)) + (2 * gap - 1);
+    const int y_min = static_cast<int>(22 * pow(2, gap));
+    const int y_max = static_cast<int>((26 * pow(2, gap)) + (2 * gap - 1));
     if ((y < y_min) || (y > y_max)) {
         return QString();
     }

@@ -17,7 +17,7 @@
 #include "Fixtures/CannedNetwork.h"
 #include "HeightField.h"
 #include "QGCMapUrlEngine.h"
-#include "QGeoFileTileCacheQGC.h"
+#include "QGCMapEngine.h"
 #include "TerrainTileLoader.h"
 #include "TerrariumTileFetcher.h"
 #include "TileMath.h"
@@ -441,7 +441,7 @@ void TerrariumTileFetcherTest::_cachedUnusableTileFallsBackToNetwork()
     // The tile north of the center one is the only other one wholly inside the flat region.
     const TileMath::TileKey key{centerKey.x, centerKey.y - 1, kFineZoom};
     // The cache worker runs tasks in order: the store lands before the lookup
-    QGeoFileTileCacheQGC::cacheTile(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey), key.x, key.y,
+    QGCMapEngine::cacheTile(QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey), key.x, key.y,
                                     key.zoom, QByteArrayLiteral("garbage"), QStringLiteral("png"));
 
     MockNam nam;

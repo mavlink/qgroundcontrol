@@ -403,7 +403,7 @@ def test_application_changes_build_native_platforms_but_not_docker(path: str) ->
     [
         "src/CMakeLists.txt",
         "src/Vehicle/CMakeLists.txt",
-        "src/QtLocationPlugin/Sources.cmake",
+        "src/MapTiles/Sources.cmake",
         "test/CMakeLists.txt",
         "cmake/CustomOptions.cmake",
         ".github/actions/cache/action.yml",

@@ -68,7 +68,7 @@ add_subdirectory(Viewer3D)
 add_subdirectory(Android)
 
 # Qt plugins
-add_subdirectory(QtLocationPlugin)
+add_subdirectory(MapTiles)
 
 # ============================================================================
 # Main Application Sources
@@ -119,9 +119,7 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
         Qt6::QuickControls2
         Qt6::QuickVectorImage
 
-        # Qt6 Location
-        Qt6::Location
-        Qt6::LocationPrivate
+        # Qt6 Positioning
         Qt6::Positioning
         Qt6::PositioningPrivate
         Qt6::Sql

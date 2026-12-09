@@ -46,7 +46,7 @@ void UrlFactoryTest::_testGetElevationProviderTypes()
 
 void UrlFactoryTest::_testMapIdFromProviderTypeValid()
 {
-    const int id = UrlFactory::getQtMapIdFromProviderType(kBingRoad);
+    const int id = UrlFactory::getMapIdFromProviderType(kBingRoad);
     QVERIFY(id > 0);
 }
 
@@ -54,30 +54,30 @@ void UrlFactoryTest::_testProviderTypeFromMapIdRoundtrip()
 {
     const QStringList types = UrlFactory::getProviderTypes();
     for (const auto& type : types) {
-        const int id = UrlFactory::getQtMapIdFromProviderType(type);
+        const int id = UrlFactory::getMapIdFromProviderType(type);
         QVERIFY2(id > 0, qPrintable(QStringLiteral("Bad id for type: %1").arg(type)));
-        const QString recovered = UrlFactory::getProviderTypeFromQtMapId(id);
+        const QString recovered = UrlFactory::getProviderTypeFromMapId(id);
         QCOMPARE(recovered, type);
     }
 }
 
 void UrlFactoryTest::_testMapIdFromEmptyType()
 {
-    QCOMPARE(UrlFactory::getQtMapIdFromProviderType(QString()), -1);
+    QCOMPARE(UrlFactory::getMapIdFromProviderType(QString()), -1);
 }
 
 void UrlFactoryTest::_testMapIdFromInvalidType()
 {
-    expectLogMessage("QtLocationPlugin.QGCMapUrlEngine", QtWarningMsg, QRegularExpression("type not found:"));
-    QCOMPARE(UrlFactory::getQtMapIdFromProviderType(QStringLiteral("Nonexistent")), -1);
+    expectLogMessage("MapTiles.QGCMapUrlEngine", QtWarningMsg, QRegularExpression("type not found:"));
+    QCOMPARE(UrlFactory::getMapIdFromProviderType(QStringLiteral("Nonexistent")), -1);
     verifyExpectedLogMessage();
 }
 
 void UrlFactoryTest::_testProviderTypeFromInvalidId()
 {
-    QVERIFY(UrlFactory::getProviderTypeFromQtMapId(-1).isEmpty());
-    expectLogMessage("QtLocationPlugin.QGCMapUrlEngine", QtWarningMsg, QRegularExpression("map id not found:"));
-    QVERIFY(UrlFactory::getProviderTypeFromQtMapId(99999).isEmpty());
+    QVERIFY(UrlFactory::getProviderTypeFromMapId(-1).isEmpty());
+    expectLogMessage("MapTiles.QGCMapUrlEngine", QtWarningMsg, QRegularExpression("map id not found:"));
+    QVERIFY(UrlFactory::getProviderTypeFromMapId(99999).isEmpty());
     verifyExpectedLogMessage();
 }
 
@@ -142,7 +142,7 @@ void UrlFactoryTest::_testCacheIdFromInvalidType()
 {
     QCOMPARE(UrlFactory::cacheIdFromProviderType(QString()), -1);
 
-    expectLogMessage("QtLocationPlugin.QGCMapUrlEngine", QtWarningMsg,
+    expectLogMessage("MapTiles.QGCMapUrlEngine", QtWarningMsg,
                      QRegularExpression("provider not found for type:"));
     QCOMPARE(UrlFactory::cacheIdFromProviderType(QStringLiteral("Nonexistent")), -1);
     verifyExpectedLogMessage();
@@ -150,12 +150,32 @@ void UrlFactoryTest::_testCacheIdFromInvalidType()
 
 void UrlFactoryTest::_testProviderTypeFromInvalidCacheId()
 {
-    expectLogMessage("QtLocationPlugin.QGCMapUrlEngine", QtWarningMsg,
+    expectLogMessage("MapTiles.QGCMapUrlEngine", QtWarningMsg,
                      QRegularExpression("provider not found from cache id:"));
     QVERIFY(UrlFactory::providerTypeFromCacheId(0).isEmpty());
     verifyExpectedLogMessage();
 
     QVERIFY(UrlFactory::providerTypeFromCacheId(-1).isEmpty());
+}
+
+// --- Tile download request ---
+
+void UrlFactoryTest::_testNetworkRequestIsForTheTileOfItsProvider()
+{
+    const int id = UrlFactory::getMapIdFromProviderType(kBingRoad);
+    const SharedMapProvider provider = UrlFactory::getMapProviderFromMapId(id);
+    QVERIFY(provider);
+
+    const QNetworkRequest request = UrlFactory::getNetworkRequest(id, 301, 385, 10);
+    QVERIFY(request.url().isValid());
+    QCOMPARE(request.url(), UrlFactory::getTileURL(id, 301, 385, 10));
+    QCOMPARE(request.rawHeader("Referer"), provider->getReferrer().toUtf8());
+    QVERIFY(!request.header(QNetworkRequest::UserAgentHeader).toString().isEmpty());
+}
+
+void UrlFactoryTest::_testNetworkRequestOfUnknownMapIdHasNoUrl()
+{
+    QVERIFY(UrlFactory::getNetworkRequest(-1, 301, 385, 10).url().isEmpty());
 }
 
 // --- Tile hash encode/decode ---
@@ -165,6 +185,14 @@ void UrlFactoryTest::_testGetTileHashFormat()
     const QString hash = UrlFactory::getTileHash(kBingRoad, 100, 200, 5);
     // Format: "%010d%08d%08d%03d" = 10+8+8+3 = 29 chars
     QCOMPARE(hash.length(), 29);
+}
+
+void UrlFactoryTest::_testGetTileHashUnknownType()
+{
+    // No hash rather than one of cache id -1, which the tiles of every unknown provider would share
+    expectLogMessage("MapTiles.QGCMapUrlEngine", QtWarningMsg, QRegularExpression("provider not found for type:"));
+    QVERIFY(UrlFactory::getTileHash(QStringLiteral("Nonexistent"), 100, 200, 5).isEmpty());
+    verifyExpectedLogMessage();
 }
 
 void UrlFactoryTest::_testTileHashToTypeRoundtrip()
@@ -179,7 +207,7 @@ void UrlFactoryTest::_testTileHashToTypeRoundtrip()
 
 void UrlFactoryTest::_testTileHashToTypeInvalid()
 {
-    expectLogMessage("QtLocationPlugin.QGCMapUrlEngine", QtWarningMsg,
+    expectLogMessage("MapTiles.QGCMapUrlEngine", QtWarningMsg,
                      QRegularExpression("provider not found from cache id:"));
     QVERIFY(UrlFactory::tileHashToType(QStringLiteral("garbage")).isEmpty());
     verifyExpectedLogMessage();
@@ -198,7 +226,7 @@ void UrlFactoryTest::_testGetImageFormatByType()
 
 void UrlFactoryTest::_testGetImageFormatByMapId()
 {
-    const int id = UrlFactory::getQtMapIdFromProviderType(kBingRoad);
+    const int id = UrlFactory::getMapIdFromProviderType(kBingRoad);
     const QByteArray jpeg(
         "\xFF\xD8\xFF\xE0"
         "data",
@@ -223,7 +251,7 @@ void UrlFactoryTest::_testGetTileURLByType()
 
 void UrlFactoryTest::_testGetTileURLByMapId()
 {
-    const int id = UrlFactory::getQtMapIdFromProviderType(kBingRoad);
+    const int id = UrlFactory::getMapIdFromProviderType(kBingRoad);
     QVERIFY(id > 0);
     const QUrl url = UrlFactory::getTileURL(id, 301, 385, 10);
     QVERIFY(url.isValid());
@@ -247,7 +275,7 @@ void UrlFactoryTest::_testAverageSizeForKnownProviders()
 
 void UrlFactoryTest::_testAverageSizeForInvalidType()
 {
-    expectLogMessage("QtLocationPlugin.QGCMapUrlEngine", QtWarningMsg, QRegularExpression("type not found:"));
+    expectLogMessage("MapTiles.QGCMapUrlEngine", QtWarningMsg, QRegularExpression("type not found:"));
     QCOMPARE(UrlFactory::averageSizeForType(QStringLiteral("Nonexistent")), QGC_AVERAGE_TILE_SIZE);
     verifyExpectedLogMessage();
 }
@@ -256,13 +284,13 @@ void UrlFactoryTest::_testAverageSizeForInvalidType()
 
 void UrlFactoryTest::_testIsElevationTrue()
 {
-    const int id = UrlFactory::getQtMapIdFromProviderType(kQGCTerrain);
+    const int id = UrlFactory::getMapIdFromProviderType(kQGCTerrain);
     QVERIFY(UrlFactory::isElevation(id));
 }
 
 void UrlFactoryTest::_testIsElevationFalse()
 {
-    const int id = UrlFactory::getQtMapIdFromProviderType(kBingRoad);
+    const int id = UrlFactory::getMapIdFromProviderType(kBingRoad);
     QVERIFY(!UrlFactory::isElevation(id));
     QVERIFY(!UrlFactory::isElevation(-1));
 }
@@ -341,8 +369,8 @@ void UrlFactoryTest::_testGetTileCountZoomClamped()
 
 void UrlFactoryTest::_testGetMapProviderValid()
 {
-    const int id = UrlFactory::getQtMapIdFromProviderType(kBingRoad);
-    auto provider = UrlFactory::getMapProviderFromQtMapId(id);
+    const int id = UrlFactory::getMapIdFromProviderType(kBingRoad);
+    auto provider = UrlFactory::getMapProviderFromMapId(id);
     QVERIFY(provider != nullptr);
     QCOMPARE(provider->getMapName(), kBingRoad);
     QVERIFY(provider->isBingProvider());
@@ -354,9 +382,9 @@ void UrlFactoryTest::_testGetMapProviderValid()
 
 void UrlFactoryTest::_testGetMapProviderInvalid()
 {
-    QVERIFY(UrlFactory::getMapProviderFromQtMapId(-1) == nullptr);
+    QVERIFY(UrlFactory::getMapProviderFromMapId(-1) == nullptr);
     QVERIFY(UrlFactory::getMapProviderFromProviderType(QString()) == nullptr);
-    expectLogMessage("QtLocationPlugin.QGCMapUrlEngine", QtWarningMsg, QRegularExpression("type not found:"));
+    expectLogMessage("MapTiles.QGCMapUrlEngine", QtWarningMsg, QRegularExpression("type not found:"));
     QVERIFY(UrlFactory::getMapProviderFromProviderType(QStringLiteral("Nonexistent")) == nullptr);
     verifyExpectedLogMessage();
 }

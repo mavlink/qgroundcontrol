@@ -61,6 +61,7 @@ private slots:
     void _testSchemaVersionResetsLegacyDB();
     void _testSaveTileTypeStoredAsInteger();
     void _testCreateTileSetTypeStoredAsInteger();
+    void _testCreateTileSetUnknownTypeFails();
     void _testTablesExist();
     void _testTilesTableColumns();
     void _testTileSetsTableColumns();

@@ -3,7 +3,6 @@ import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 
-import QtLocation
 import QtPositioning
 import QtQuick.Window
 import QtQml.Models

@@ -20,7 +20,7 @@
 #include "QGCTile.h"
 #include "QGCTileSet.h"
 
-QGC_LOGGING_CATEGORY(QGCTileCacheDatabaseLog, "QtLocationPlugin.QGCTileCacheDatabase")
+QGC_LOGGING_CATEGORY(QGCTileCacheDatabaseLog, "MapTiles.QGCTileCacheDatabase")
 
 static std::atomic<quint64> s_connectionCounter{0};
 
@@ -338,6 +338,12 @@ std::optional<quint64> QGCTileCacheDatabase::createTileSet(const QString &name, 
         return std::nullopt;
     }
 
+    // Its tiles would have no hash
+    const int cacheId = UrlFactory::cacheIdFromProviderType(type);
+    if (cacheId < 0) {
+        return std::nullopt;
+    }
+
     QGCSqlHelper::Transaction txn(_database());
     if (!txn.ok()) {
         qCWarning(QGCTileCacheDatabaseLog) << "Failed to start transaction for createTileSet";
@@ -359,7 +365,7 @@ std::optional<quint64> QGCTileCacheDatabase::createTileSet(const QString &name, 
     query.addBindValue(bottomRightLon);
     query.addBindValue(minZoom);
     query.addBindValue(maxZoom);
-    query.addBindValue(UrlFactory::cacheIdFromProviderType(type));
+    query.addBindValue(cacheId);
     query.addBindValue(numTiles);
     query.addBindValue(QDateTime::currentSecsSinceEpoch());
     if (!query.exec()) {
@@ -371,7 +377,6 @@ std::optional<quint64> QGCTileCacheDatabase::createTileSet(const QString &name, 
 
     // Process tiles in streaming batches to avoid holding all coordinates in memory
     constexpr int kHashBatchSize = 500;
-    const int cacheId = UrlFactory::cacheIdFromProviderType(type);
 
     struct TileCoord { int x, y; QString hash; };
 
@@ -379,7 +384,7 @@ std::optional<quint64> QGCTileCacheDatabase::createTileSet(const QString &name, 
         QHash<QString, quint64> existingTiles;
         QSqlQuery lookup(_database());
         lookup.setForwardOnly(true);
-        if (lookup.prepare(QStringLiteral("SELECT hash, tileID FROM Tiles WHERE hash IN (%1)").arg(QGCSqlHelper::placeholders(tiles.size())))) {
+        if (lookup.prepare(QStringLiteral("SELECT hash, tileID FROM Tiles WHERE hash IN (%1)").arg(QGCSqlHelper::placeholders(static_cast<int>(tiles.size()))))) {
             for (const auto &tc : tiles) {
                 lookup.addBindValue(tc.hash);
             }
@@ -500,7 +505,7 @@ bool QGCTileCacheDatabase::deleteTileSet(quint64 id)
 
     // Delete unique tiles (no longer referenced by any set)
     if (!uniqueTileIDs.isEmpty()) {
-        if (query.prepare(QStringLiteral("DELETE FROM Tiles WHERE tileID IN (%1)").arg(QGCSqlHelper::placeholders(uniqueTileIDs.size())))) {
+        if (query.prepare(QStringLiteral("DELETE FROM Tiles WHERE tileID IN (%1)").arg(QGCSqlHelper::placeholders(static_cast<int>(uniqueTileIDs.size()))))) {
             for (const quint64 tileID : uniqueTileIDs) {
                 query.addBindValue(tileID);
             }
@@ -626,7 +631,7 @@ QList<QGCTile> QGCTileCacheDatabase::getTileDownloadList(quint64 setID, int coun
     }
 
     if (!tiles.isEmpty()) {
-        if (query.prepare(QStringLiteral("UPDATE TilesDownload SET state = ? WHERE setID = ? AND hash IN (%1)").arg(QGCSqlHelper::placeholders(tiles.size())))) {
+        if (query.prepare(QStringLiteral("UPDATE TilesDownload SET state = ? WHERE setID = ? AND hash IN (%1)").arg(QGCSqlHelper::placeholders(static_cast<int>(tiles.size()))))) {
             query.addBindValue(static_cast<int>(QGCTile::StateDownloading));
             query.addBindValue(setID);
             for (qsizetype i = 0; i < tiles.size(); i++) {
@@ -1685,7 +1690,7 @@ bool QGCTileCacheDatabase::_deleteTilesByIDs(const QList<quint64> &ids)
     }
 
     QSqlQuery query(_database());
-    if (!query.prepare(QStringLiteral("DELETE FROM Tiles WHERE tileID IN (%1)").arg(QGCSqlHelper::placeholders(ids.size())))) {
+    if (!query.prepare(QStringLiteral("DELETE FROM Tiles WHERE tileID IN (%1)").arg(QGCSqlHelper::placeholders(static_cast<int>(ids.size()))))) {
         return false;
     }
     for (const quint64 id : ids) {

@@ -2,6 +2,8 @@
 
 #include "QGCTileSet.h"
 
+#include <chrono>
+
 #include <QtCore/QtMinMax>
 #include <QtCore/QUrl>
 
@@ -14,7 +16,65 @@
 #include "TianDiTuProvider.h"
 #include "QGCLoggingCategory.h"
 
-QGC_LOGGING_CATEGORY(QGCMapUrlEngineLog, "QtLocationPlugin.QGCMapUrlEngine")
+QGC_LOGGING_CATEGORY(QGCMapUrlEngineLog, "MapTiles.QGCMapUrlEngine")
+
+namespace {
+// Keep pooled sockets warm across sparse tile/terrain fetches; Qt 6.11 otherwise reaps idle ones after 2 min.
+constexpr int kConnectionCacheExpirySecs = 300;
+constexpr std::chrono::seconds kTcpKeepAliveIdle{60};
+constexpr std::chrono::seconds kTcpKeepAliveInterval{30};
+constexpr int kTcpKeepAliveProbeCount = 3;
+
+#if defined Q_OS_MACOS
+constexpr const char* kTileUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14.5; rv:125.0) Gecko/20100101 Firefox/125.0";
+#elif defined Q_OS_WIN
+constexpr const char* kTileUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:100.0) Gecko/20100101 Firefox/112.0";
+#elif defined Q_OS_ANDROID
+constexpr const char* kTileUserAgent = "Mozilla/5.0 (Android 13; Tablet; rv:68.0) Gecko/68.0 Firefox/112.0";
+#elif defined Q_OS_LINUX
+constexpr const char* kTileUserAgent = "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/112.0";
+#else
+constexpr const char* kTileUserAgent = "Qt Location based application";
+#endif
+}  // namespace
+
+QNetworkRequest UrlFactory::getNetworkRequest(int mapId, int x, int y, int zoom)
+{
+    const SharedMapProvider mapProvider = getMapProviderFromMapId(mapId);
+    if (!mapProvider) {
+        return QNetworkRequest();
+    }
+
+    QNetworkRequest request;
+    request.setUrl(mapProvider->getTileURL(x, y, zoom));
+    request.setPriority(QNetworkRequest::NormalPriority);
+    request.setTransferTimeout(10000);
+
+    request.setRawHeader(QByteArrayLiteral("Accept"), QByteArrayLiteral("*/*"));
+    request.setHeader(QNetworkRequest::UserAgentHeader, kTileUserAgent);
+    const QByteArray referrer = mapProvider->getReferrer().toUtf8();
+    if (!referrer.isEmpty()) {
+        request.setRawHeader(QByteArrayLiteral("Referer"), referrer);
+    }
+    const QByteArray token = mapProvider->getToken();
+    if (!token.isEmpty()) {
+        request.setRawHeader(QByteArrayLiteral("User-Token"), token);
+    }
+    request.setRawHeader(QByteArrayLiteral("Connection"), QByteArrayLiteral("keep-alive"));
+    request.setAttribute(QNetworkRequest::ConnectionCacheExpiryTimeoutSecondsAttribute, kConnectionCacheExpirySecs);
+    request.setTcpKeepAliveIdleTimeBeforeProbes(kTcpKeepAliveIdle);
+    request.setTcpKeepAliveIntervalBetweenProbes(kTcpKeepAliveInterval);
+    request.setTcpKeepAliveProbeCount(kTcpKeepAliveProbeCount);
+
+    request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::PreferCache);
+    request.setAttribute(QNetworkRequest::BackgroundRequestAttribute, true);
+    request.setAttribute(QNetworkRequest::CacheSaveControlAttribute, true);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setAttribute(QNetworkRequest::Http2AllowedAttribute, true);
+    request.setAttribute(QNetworkRequest::DoNotBufferUploadDataAttribute, false);
+
+    return request;
+}
 
 template <typename Provider>
 SharedMapProvider UrlFactory::_provider(int cacheId)
@@ -86,9 +146,9 @@ const QList<SharedMapProvider> UrlFactory::_providers = {
     _provider<QGCTerrainElevationProvider>(42)};
 // clang-format on
 
-QString UrlFactory::getImageFormat(int qtMapId, QByteArrayView image)
+QString UrlFactory::getImageFormat(int mapId, QByteArrayView image)
 {
-    const SharedMapProvider provider = getMapProviderFromQtMapId(qtMapId);
+    const SharedMapProvider provider = getMapProviderFromMapId(mapId);
     if (provider) {
         return provider->getImageFormat(image);
     }
@@ -106,9 +166,9 @@ QString UrlFactory::getImageFormat(QStringView type, QByteArrayView image)
     return QString("");
 }
 
-QUrl UrlFactory::getTileURL(int qtMapId, int x, int y, int zoom)
+QUrl UrlFactory::getTileURL(int mapId, int x, int y, int zoom)
 {
-    const SharedMapProvider provider = getMapProviderFromQtMapId(qtMapId);
+    const SharedMapProvider provider = getMapProviderFromMapId(mapId);
     if (provider) {
         return provider->getTileURL(x, y, zoom);
     }
@@ -136,9 +196,9 @@ quint32 UrlFactory::averageSizeForType(QStringView type)
     return QGC_AVERAGE_TILE_SIZE;
 }
 
-bool UrlFactory::isElevation(int qtMapId)
+bool UrlFactory::isElevation(int mapId)
 {
-    const SharedMapProvider provider = getMapProviderFromQtMapId(qtMapId);
+    const SharedMapProvider provider = getMapProviderFromMapId(mapId);
     if (provider) {
         return provider->isElevationProvider();
     }
@@ -178,35 +238,35 @@ QGCTileSet UrlFactory::getTileCount(int zoom, double topleftLon, double topleftL
     return QGCTileSet();
 }
 
-QString UrlFactory::getProviderTypeFromQtMapId(int qtMapId)
+QString UrlFactory::getProviderTypeFromMapId(int mapId)
 {
-    if (qtMapId == -1) {
+    if (mapId == -1) {
         return QString();
     }
 
     for (const SharedMapProvider &provider : _providers) {
-        if (provider->getMapId() == qtMapId) {
+        if (provider->getMapId() == mapId) {
             return provider->getMapName();
         }
     }
 
-    qCWarning(QGCMapUrlEngineLog) << "map id not found:" << qtMapId;
+    qCWarning(QGCMapUrlEngineLog) << "map id not found:" << mapId;
     return QString();
 }
 
-SharedMapProvider UrlFactory::getMapProviderFromQtMapId(int qtMapId)
+SharedMapProvider UrlFactory::getMapProviderFromMapId(int mapId)
 {
-    if (qtMapId == -1) {
+    if (mapId == -1) {
         return nullptr;
     }
 
     for (const SharedMapProvider &provider : _providers) {
-        if (provider->getMapId() == qtMapId) {
+        if (provider->getMapId() == mapId) {
             return provider;
         }
     }
 
-    qCWarning(QGCMapUrlEngineLog) << "provider not found from id:" << qtMapId;
+    qCWarning(QGCMapUrlEngineLog) << "provider not found from id:" << mapId;
     return nullptr;
 }
 
@@ -226,7 +286,7 @@ SharedMapProvider UrlFactory::getMapProviderFromProviderType(QStringView type)
     return nullptr;
 }
 
-int UrlFactory::getQtMapIdFromProviderType(QStringView type)
+int UrlFactory::getMapIdFromProviderType(QStringView type)
 {
     if (type.isEmpty()) {
         return -1;
@@ -305,6 +365,9 @@ QString UrlFactory::tileHashToType(QStringView tileHash)
 QString UrlFactory::getTileHash(QStringView type, int x, int y, int z)
 {
     const int cacheId = cacheIdFromProviderType(type);
+    if (cacheId < 0) {
+        return QString();
+    }
     return QString::asprintf("%0*d%0*d%0*d%0*d", kHashCacheIdDigits, cacheId, kHashXYDigits, x, kHashXYDigits, y,
                              kHashZoomDigits, z);
 }

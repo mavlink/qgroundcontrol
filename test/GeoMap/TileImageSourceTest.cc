@@ -12,7 +12,7 @@
 #include <cstring>
 
 #include "QGCMapUrlEngine.h"
-#include "QGeoFileTileCacheQGC.h"
+#include "QGCMapEngine.h"
 #include "TileImageSource.h"
 #include "TileMath.h"
 #include "UnitTestTileGenerator.h"
@@ -217,7 +217,7 @@ void TileImageSourceTest::_multipleRequestsIndependent()
 void TileImageSourceTest::_unknownProviderFails()
 {
     // Both the provider lookup and the source itself deliberately warn once at construction
-    expectLogMessage("QtLocationPlugin.QGCMapUrlEngine", QtWarningMsg,
+    expectLogMessage("MapTiles.QGCMapUrlEngine", QtWarningMsg,
                      QRegularExpression(QStringLiteral("type not found: \"No Such Provider\"")));
     expectLogMessage("GeoMap.TileImageSource", QtWarningMsg, QRegularExpression(QStringLiteral("unknown map type")));
     TileImageSource source(QStringLiteral("No Such Provider"));
@@ -522,7 +522,7 @@ void TileImageSourceTest::_cachedUnusableTileFallsBackToNetwork()
     QVERIFY2(!type.isEmpty(), "no non-elevation map provider registered");
     const TileMath::TileKey key{kKey.x + 15, kKey.y, kKey.zoom};
     // The cache worker runs tasks in order: the store lands before the lookup
-    QGeoFileTileCacheQGC::cacheTile(type, key.x, key.y, key.zoom, QByteArrayLiteral("garbage"), QStringLiteral("png"));
+    QGCMapEngine::cacheTile(type, key.x, key.y, key.zoom, QByteArrayLiteral("garbage"), QStringLiteral("png"));
 
     MockNam nam;
     nam.body = pngBody();

@@ -14,7 +14,7 @@
 #include "AppMessages.h"
 #endif
 
-QGC_LOGGING_CATEGORY(QGCTileCacheWorkerLog, "QtLocationPlugin.QGCTileCacheWorker")
+QGC_LOGGING_CATEGORY(QGCTileCacheWorkerLog, "MapTiles.QGCTileCacheWorker")
 
 #ifdef QGC_UNITTEST_BUILD
 std::function<QGCCacheTile*(const QString&)> QGCCacheWorker::_unitTestTileGenerator;
@@ -281,7 +281,7 @@ void QGCCacheWorker::_getTileSets(QGCMapTask *mtask)
         set->setType(UrlFactory::providerTypeFromCacheId(rec.type));
         set->setTotalTileCount(rec.numTiles);
         set->setDefaultSet(rec.defaultSet);
-        set->setCreationDate(QDateTime::fromSecsSinceEpoch(rec.date));
+        set->setCreationDate(QDateTime::fromSecsSinceEpoch(static_cast<qint64>(rec.date)));
 
         const SetTotalsResult totals = _database->computeSetTotals(rec.setID, rec.defaultSet, rec.numTiles, set->type());
         set->setSavedTileCount(totals.savedTileCount);

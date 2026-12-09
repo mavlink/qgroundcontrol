@@ -266,7 +266,7 @@ void QGCCachedTileSetTest::_testPendingTileIsRequestedFromItsOwnProvider()
     // QGC Terrain is the provider whose cache id and map id differ: a provider ahead of it in
     // the list was removed. Passing one id where the other belongs asks another provider, or none.
     const QString terrain = QStringLiteral("QGC Terrain");
-    QVERIFY(UrlFactory::cacheIdFromProviderType(terrain) != UrlFactory::getQtMapIdFromProviderType(terrain));
+    QVERIFY(UrlFactory::cacheIdFromProviderType(terrain) != UrlFactory::getMapIdFromProviderType(terrain));
 
     QGCTile tile;
     tile.type = UrlFactory::cacheIdFromProviderType(terrain);
@@ -321,7 +321,7 @@ void QGCCachedTileSetTest::_testDownloadWaitsForTheDataVersionCheck()
     };
 
     // What a download that saved nothing ends with
-    ignoreLogMessage("QtLocationPlugin.QGCCachedTileSet", QtWarningMsg,
+    ignoreLogMessage("MapTiles.QGCCachedTileSet", QtWarningMsg,
                      QRegularExpression(QStringLiteral("_savedTileCount=0")));
 
     tileSet.createDownloadTask();
@@ -396,7 +396,7 @@ void QGCCachedTileSetTest::_testUnusableTileIsCountedAsAnError()
     getQGCMapEngine()->ensureInitialized();
     QGCCachedTileSet tileSet(QStringLiteral("Unusable"));
 
-    expectLogMessage("QtLocationPlugin.QGCCachedTileSet", QtWarningMsg, QRegularExpression(warning));
+    expectLogMessage("MapTiles.QGCCachedTileSet", QtWarningMsg, QRegularExpression(warning));
     tileSet.tileDownloaded(UrlFactory::getTileHash(terrain, 1, 1, QGCTerrainElevationProvider::kMaxZoom), body);
     verifyExpectedLogMessage();
 
