@@ -68,6 +68,10 @@ private slots:
 
     // Button action tests
     void _buttonActionAssignmentTest();
+    void _buttonAssignmentEditorListsAssignedButtonsInOrderTest();
+    void _buttonAssignmentEditorAddAssignsSelectedButtonTest();
+    void _buttonAssignmentEditorRowEditsApplyImmediatelyTest();
+    void _buttonAssignmentEditorFollowsJoystickChangeTest();
     void _buttonActionUnknownActionPreservedTest();
     void _buttonActionUnknownActionSaveRoundTripTest();
     void _buttonActionAvailableListRebuildTest();

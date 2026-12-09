@@ -46,7 +46,8 @@ To configure a joystick:
     :::
 
 1. Test the buttons and sticks work as intended by pressing them, and viewing the result in the Axis/Button monitor in the **General** tab.
-1. Select the flight modes/vehicle functions activated by each joystick button.
+1. In the **Buttons** tab, select a button number and the flight mode/vehicle function it should activate, then select **Add**.
+   Assigned buttons are listed by button number: change the action directly in the list, or select the trash can icon to remove the assignment.
 
 ## Advanced Options
 
