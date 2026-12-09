@@ -25,6 +25,9 @@ private slots:
     void _gpsPathULogVehicleGnssTest();
     void _gpsPathAPMDataFlashPOSTest();
     void _gpsPathAPMDataFlashMultiInstanceTest();
+    void _gpsGroundPointIsFirstPointLoggedOnGround_data();
+    void _gpsGroundPointIsFirstPointLoggedOnGround();
+    void _gpsGroundPointIsOfLastParsedLog();
     void _startTimeAPMFromGwkGmsTest();
     void _startTimeAPMInvalidGwkTest();
     void _startTimePX4FromSensorGpsTest();

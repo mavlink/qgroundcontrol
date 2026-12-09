@@ -73,6 +73,8 @@ target_sources(
         ${CMAKE_CURRENT_SOURCE_DIR}/GeoMapPerfUITest.h
         ${CMAKE_CURRENT_SOURCE_DIR}/NTRIPSettingsUITest.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/NTRIPSettingsUITest.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/LogViewerMapUITest.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/LogViewerMapUITest.h
         ${CMAKE_CURRENT_SOURCE_DIR}/OnboardLogUITest.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/OnboardLogUITest.h
         ${CMAKE_CURRENT_SOURCE_DIR}/ParameterDiffDialogUITest.cc
@@ -146,6 +148,8 @@ add_qgc_test(FlyViewROIAPMUITest LABELS Integration NoSanitizer TIMEOUT 120 ${_v
 add_qgc_test(OfflineMapEditorUITest LABELS Integration NoSanitizer TIMEOUT 180 SHARDS 3 ${_viewer3d_env_mod})
 add_qgc_test(OfflineMapSetInfoUITest LABELS Integration NoSanitizer TIMEOUT 180 SHARDS 2 ${_viewer3d_env_mod})
 add_qgc_test(OfflineMapImportExportUITest LABELS Integration NoSanitizer TIMEOUT 180 ${_viewer3d_env_mod})
+# Opens the Log Viewer map, which is a GeoMap
+add_qgc_test(LogViewerMapUITest LABELS Integration NoSanitizer TIMEOUT 120 ${_viewer3d_env_mod})
 # Runs rows on the GeoMap Plan map, so it needs the same RHI environment
 add_qgc_test(PlanViewUITest LABELS Integration NoSanitizer TIMEOUT 180 ${_viewer3d_env_mod})
 # StockUI: asserts stock UI elements that custom builds intentionally replace/omit

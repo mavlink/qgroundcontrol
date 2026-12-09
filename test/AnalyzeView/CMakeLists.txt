@@ -27,6 +27,7 @@ target_sources(
         MavlinkLogTest.h
         APMDataFlashLogParserTest.cc
         APMDataFlashLogParserTest.h
+        DataFlashTestLog.h
         LogFileParserTest.cc
         LogFileParserTest.h
         LogViewerControllerTest.cc
