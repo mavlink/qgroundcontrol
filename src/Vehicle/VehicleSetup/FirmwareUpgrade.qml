@@ -58,6 +58,15 @@ SetupPage {
 
             function setupPageCompleted() {
                 controller.startBoardSearch()
+                if (!QGroundControl.px4ProFirmwareSupported &&
+                        QGroundControl.apmFirmwareSupported &&
+                        _defaultFirmwareFact.rawValue !== _defaultFimwareTypeAPM) {
+                    _defaultFirmwareFact.rawValue = _defaultFimwareTypeAPM
+                } else if (QGroundControl.px4ProFirmwareSupported &&
+                           !QGroundControl.apmFirmwareSupported &&
+                           _defaultFirmwareFact.rawValue !== _defaultFimwareTypePX4) {
+                    _defaultFirmwareFact.rawValue = _defaultFimwareTypePX4
+                }
                 _defaultFirmwareIsPX4 = _defaultFirmwareFact.rawValue === _defaultFimwareTypePX4 // we don't want this to be bound and change as radios are selected
                 _lastKnownCount = 0
             }
@@ -261,6 +270,12 @@ SetupPage {
                             }
                         } else {
                             var firmwareBuildType = firmwareBuildTypeCombo.model.get(firmwareBuildTypeCombo.currentIndex).firmwareType
+                            if (!QGroundControl.px4ProFirmwareSupported && !QGroundControl.apmFirmwareSupported &&
+                                    firmwareBuildType !== FirmwareUpgradeController.CustomFirmware) {
+                                QGroundControl.showMessageDialog(firmwarePage, firmwareSelectDialog.title, qsTr("No supported flight stack is available for firmware upgrade."))
+                                firmwareSelectDialog.preventClose = true
+                                return
+                            }
                             var vehicleType = FirmwareUpgradeController.DefaultVehicleFirmware
 
                             var stack = apmFlightStack.checked ? FirmwareUpgradeController.AutoPilotStackAPM : FirmwareUpgradeController.AutoPilotStackPX4
@@ -359,7 +374,7 @@ SetupPage {
                             visible: !_singleFirmwareMode && QGroundControl.apmFirmwareSupported
 
                             Component.onCompleted: {
-                                if(!QGroundControl.apmFirmwareSupported) {
+                                if (!QGroundControl.apmFirmwareSupported && QGroundControl.px4ProFirmwareSupported) {
                                     _defaultFirmwareFact.rawValue = _defaultFimwareTypePX4
                                     firmwareVersionChanged(firmwareBuildTypeList)
                                 }
@@ -370,6 +385,7 @@ SetupPage {
                                 text:           qsTr("PX4 Pro ")
                                 font.bold:      _defaultFirmwareIsPX4
                                 checked:        _defaultFirmwareIsPX4
+                                visible:        QGroundControl.px4ProFirmwareSupported
 
                                 onClicked: {
                                     _defaultFirmwareFact.rawValue = _defaultFimwareTypePX4
