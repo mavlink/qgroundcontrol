@@ -201,10 +201,12 @@ def set_mode(master: mavutil.mavfile, mode: str, timeout: float = 10.0) -> None:
     mapping = master.mode_mapping() or {}
     if mode not in mapping:
         raise RuntimeError(f"vehicle has no {mode} mode")
-    master.set_mode(mapping[mode])
+    # Pass the name, which pymavlink looks up itself: PX4's mapping values are tuples it cannot send.
+    # PX4 refuses Mission mode until it has a position, so keep asking until the timeout.
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        master.recv_match(type="HEARTBEAT", blocking=True, timeout=1)
+        master.set_mode(mode)
+        master.recv_match(type="HEARTBEAT", blocking=True, timeout=2)
         if master.flightmode == mode:
             return
     raise TimeoutError(f"vehicle did not change to {mode}")
@@ -224,9 +226,9 @@ def start_mission(
     master: mavutil.mavfile, autopilot: int, takeoff_alt: float, timeout: float
 ) -> None:
     if autopilot == mavlink.MAV_AUTOPILOT_PX4:
+        # PX4 does not support MAV_CMD_MISSION_START; armed in Mission mode it takes off and flies it
+        set_mode(master, "MISSION", timeout)
         arm(master, timeout)
-        if command_long(master, mavlink.MAV_CMD_MISSION_START, 0, 0) != mavlink.MAV_RESULT_ACCEPTED:
-            raise RuntimeError("vehicle did not start the mission")
         return
 
     # ArduCopter does not arm in AUTO by default, so take off in GUIDED first

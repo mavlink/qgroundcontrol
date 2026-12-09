@@ -93,9 +93,9 @@ class FakeMaster:
         self._messages = messages
 
     def mode_mapping(self) -> dict[str, int]:
-        return {"GUIDED": 4, "AUTO": 3}
+        return {"GUIDED": 4, "AUTO": 3, "MISSION": 4}
 
-    def set_mode(self, mode: int) -> None:
+    def set_mode(self, mode: str) -> None:
         self.mav.sent.append(("set_mode", (mode,)))
 
     def recv_match(
@@ -287,6 +287,23 @@ def test_recording_keeps_messages_read_while_starting(capsys: pytest.CaptureFixt
     fly_plan.wait_for_completion(cast("Any", master), recording, timeout=5)
     assert recording.complete
     assert "mission item 6" in capsys.readouterr().out
+
+
+def test_px4_mission_starts_in_mission_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    commands: list[int] = []
+    monkeypatch.setattr(
+        fly_plan,
+        "command_long",
+        lambda _master, command, *_params, **_: (
+            commands.append(command) or mavlink.MAV_RESULT_ACCEPTED
+        ),
+    )
+    master = FakeMaster([FakeMessage("HEARTBEAT", mode="MISSION")])
+
+    fly_plan.start_mission(cast("Any", master), mavlink.MAV_AUTOPILOT_PX4, 10, timeout=5)
+
+    assert ("set_mode", ("MISSION",)) in master.mav.sent
+    assert commands == [mavlink.MAV_CMD_COMPONENT_ARM_DISARM]
 
 
 def test_camera_feedback_is_not_streamed(monkeypatch: pytest.MonkeyPatch) -> None:
