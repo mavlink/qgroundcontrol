@@ -155,7 +155,9 @@ FirmwareUpgradeController::FirmwareUpgradeController(void)
         connect(_apmVehicleTypeSetting, &Fact::rawValueChanged, this, &FirmwareUpgradeController::_buildAPMFirmwareNames);
     }
 
-    _determinePX4StableVersion();
+    if (FirmwarePluginManager::instance()->firmwareClassSupported(QGCMAVLink::FirmwareClassPX4)) {
+        _determinePX4StableVersion();
+    }
 
     if (FirmwarePluginManager::instance()->firmwareClassSupported(QGCMAVLink::FirmwareClassArduPilot)) {
         _downloadArduPilotManifest();
