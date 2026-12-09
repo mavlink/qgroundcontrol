@@ -150,8 +150,8 @@ position of every image the autopilot reports.
 The plan's simple items and the mission items QGC saves for surveys and corridor scans are uploaded
 as QGC would upload them. Structure scans and landing patterns do not save their mission items, so
 upload those plans from QGC. ArduPilot takes off in GUIDED to `--takeoff-alt` before switching to
-AUTO, since it does not arm in AUTO by default; PX4 starts the mission on the ground. Afterwards the
-vehicle returns to launch unless `--no-rtl` is given.
+AUTO, since it does not arm in AUTO by default; PX4 switches to Mission mode and arms on the
+ground. Afterwards the vehicle returns to launch unless `--no-rtl` is given.
 
 The JSON output has the uploaded mission, the track (position, altitude, heading and current
 mission item), the images, and the vehicle's status messages. `--svg` plots the planned path
