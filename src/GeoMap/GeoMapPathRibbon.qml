@@ -13,6 +13,8 @@ GeoMapItem {
     property var coordinates: []    ///< QGeoCoordinates with their altitude (AMSL, as drawn)
     property real lineWidth: 2
     property color lineColor: "white"
+    /// Raises the whole path. Applied at the anchor, so a change does not rebuild the path.
+    property real altitudeBias: 0
 
     // The geometry lives inside the 3D delegate (created/destroyed with the scene); this bridges its anchor out
     // for the coordinate binding below
@@ -28,7 +30,13 @@ GeoMapItem {
 
     altitudeMode: GeoMapItem.Absolute
     crossfade3D: false
-    coordinate: _geometry ? _geometry.anchorCoordinate : QtPositioning.coordinate()
+    coordinate: {
+        if (!_geometry || !_geometry.anchorCoordinate.isValid) {
+            return QtPositioning.coordinate()
+        }
+        const anchor = _geometry.anchorCoordinate
+        return QtPositioning.coordinate(anchor.latitude, anchor.longitude, anchor.altitude + altitudeBias)
+    }
 
     onCoordinatesChanged: _reloadPath()
 

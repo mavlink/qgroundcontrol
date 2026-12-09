@@ -13,11 +13,71 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <limits>
 
 QGC_LOGGING_CATEGORY(LogFileParserLog, "AnalyzeView.LogFileParser")
 
 namespace {
+
+/// What the log records about the vehicle being on the ground, as steps in time order: x is the time a state starts
+/// at, y is 1 on the ground and 0 flying. Empty when the log does not record it.
+QVector<QPointF> _groundStateSteps(const QHash<QString, QVector<QPointF>>& fieldSamples, const QString& vehicleType)
+{
+    // A rover or boat never leaves the surface, and its log has nothing that says so
+    if (vehicleType == QStringLiteral("ArduRover")) {
+        return {QPointF(-std::numeric_limits<double>::infinity(), 1.0)};
+    }
+
+    // PX4 land detector
+    const auto landedIt = fieldSamples.constFind(QStringLiteral("vehicle_land_detected.landed"));
+    if (landedIt != fieldSamples.cend()) {
+        return landedIt.value();
+    }
+
+    QVector<QPointF> steps;
+
+    // ArduPlane status
+    const auto flyingIt = fieldSamples.constFind(QStringLiteral("STAT.isFlying"));
+    if (flyingIt != fieldSamples.cend()) {
+        steps.reserve(flyingIt.value().size());
+        for (const QPointF& sample : flyingIt.value()) {
+            steps.append(QPointF(sample.x(), qFuzzyIsNull(sample.y()) ? 1.0 : 0.0));
+        }
+        return steps;
+    }
+
+    // ArduCopter logs an event when the state changes: until the first one the vehicle was in the other state.
+    // The event id column is named Id or Event: LogViewerDataFlashParser reads either.
+    auto eventIt = fieldSamples.constFind(QStringLiteral("EV.Id"));
+    if (eventIt == fieldSamples.cend()) {
+        eventIt = fieldSamples.constFind(QStringLiteral("EV.Event"));
+    }
+    if (eventIt != fieldSamples.cend()) {
+        constexpr int kLandCompleteEvent = 18;
+        constexpr int kNotLandedEvent = 28;
+        for (const QPointF& sample : eventIt.value()) {
+            const int eventId = static_cast<int>(sample.y());
+            if ((eventId != kLandCompleteEvent) && (eventId != kNotLandedEvent)) {
+                continue;
+            }
+            const double onGround = (eventId == kLandCompleteEvent) ? 1.0 : 0.0;
+            if (steps.isEmpty()) {
+                steps.append(QPointF(-std::numeric_limits<double>::infinity(), 1.0 - onGround));
+            }
+            steps.append(QPointF(sample.x(), onGround));
+        }
+    }
+    return steps;
+}
+
+/// False also where the steps do not say: before the first of them
+bool _onGroundAt(const QVector<QPointF>& groundStateSteps, double timestampSeconds)
+{
+    const auto next = std::upper_bound(groundStateSteps.cbegin(), groundStateSteps.cend(), timestampSeconds,
+                                       [](double time, const QPointF& step) { return time < step.x(); });
+    return (next != groundStateSteps.cbegin()) && !qFuzzyIsNull(std::prev(next)->y());
+}
 
 LogParseResult _parseFile(const QString &filePath, const ProgressCallback &progressCallback = nullptr, const CancelToken &cancelToken = nullptr)
 {
@@ -217,6 +277,8 @@ void LogFileParser::clear()
     _gpsLatField.clear();
     _gpsLonField.clear();
     _gpsAltField.clear();
+    _gpsPathHasAltitude = false;
+    _gpsGroundPoint = QGeoCoordinate();
     if (_minTimestamp != -1.0 || _maxTimestamp != -1.0) {
         _minTimestamp = -1.0;
         _maxTimestamp = -1.0;
@@ -411,7 +473,12 @@ QString LogFileParser::gpsAltitudeFieldName() const
     return _gpsAltField;
 }
 
-QVariantMap LogFileParser::gpsCoordAt(double timestampSeconds) const
+QGeoCoordinate LogFileParser::gpsGroundPoint() const
+{
+    return _gpsGroundPoint;
+}
+
+QGeoCoordinate LogFileParser::gpsCoordAt(double timestampSeconds) const
 {
     if (_gpsLatField.isEmpty() || _gpsLonField.isEmpty()) {
         return {};
@@ -450,9 +517,13 @@ QVariantMap LogFileParser::gpsCoordAt(double timestampSeconds) const
     }
 
     const int lonIdx = std::min(lo, static_cast<int>(lonPts.size()) - 1);
-    QVariantMap coord;
-    coord[QStringLiteral("latitude")]  = latPts[lo].y();
-    coord[QStringLiteral("longitude")] = lonPts[lonIdx].y();
+    QGeoCoordinate coord(latPts[lo].y(), lonPts[lonIdx].y());
+    if (_gpsPathHasAltitude) {
+        const auto altIt = _fieldSamples.constFind(_gpsAltField);
+        if (altIt != _fieldSamples.cend() && lo < altIt.value().size()) {
+            coord.setAltitude(altIt.value()[lo].y());
+        }
+    }
     return coord;
 }
 
@@ -493,6 +564,8 @@ QVariantList LogFileParser::gpsPath() const
     };
     // clang-format on
 
+    const QVector<QPointF> groundStateSteps = _groundStateSteps(_fieldSamples, _detectedVehicleType);
+
     for (const auto &c : candidates) {
         const auto latIt = _fieldSamples.constFind(QLatin1String(c.latField));
         const auto lonIt = _fieldSamples.constFind(QLatin1String(c.lonField));
@@ -524,6 +597,15 @@ QVariantList LogFileParser::gpsPath() const
         const int n = std::min(latPts.size(), lonPts.size());
         path.reserve(n);
 
+        // Same message as lat/lon, so index-aligned with them. All points or none: a path with some altitudes
+        // missing cannot be drawn at altitude.
+        const QLatin1String altField(c.altField);
+        const auto altIt = _fieldSamples.constFind(altField);
+        const bool altFieldHasSamples = (altIt != _fieldSamples.cend()) && !altIt.value().isEmpty();
+        bool hasAltitude = altFieldHasSamples && (altIt.value().size() >= n);
+        bool altitudesFinite = true;
+        QGeoCoordinate groundPoint;
+
         for (int i = 0; i < n; i++) {
             // Skip samples that don't have a valid GPS fix.
             if (statusPts && i < statusPts->size() && (*statusPts)[i].y() < c.statusMinValue) {
@@ -537,10 +619,25 @@ QVariantList LogFileParser::gpsPath() const
                     || (qFuzzyIsNull(lat) && qFuzzyIsNull(lon))) {
                 continue;
             }
-            QVariantMap coord;
-            coord[QStringLiteral("latitude")]  = lat;
-            coord[QStringLiteral("longitude")] = lon;
-            path.append(coord);
+            QGeoCoordinate coord(lat, lon);
+            if (hasAltitude) {
+                coord.setAltitude(altIt.value()[i].y());
+                altitudesFinite = altitudesFinite && std::isfinite(coord.altitude());
+                if (!groundPoint.isValid() && _onGroundAt(groundStateSteps, latPts[i].x())) {
+                    groundPoint = coord;
+                }
+            }
+            path.append(QVariant::fromValue(coord));
+        }
+
+        // The parsers keep altitudes which are not numbers. Drawn, one would take the path down to sea level.
+        if (hasAltitude && !altitudesFinite) {
+            hasAltitude = false;
+            groundPoint = QGeoCoordinate();
+            for (QVariant& point : path) {
+                const QGeoCoordinate coord = point.value<QGeoCoordinate>();
+                point = QVariant::fromValue(QGeoCoordinate(coord.latitude(), coord.longitude()));
+            }
         }
 
         qCDebug(LogFileParserLog) << "gpsPath: valid points after filter:" << path.size();
@@ -550,9 +647,9 @@ QVariantList LogFileParser::gpsPath() const
             _gpsLonField = QLatin1String(c.lonField);
             // Only cache the alt field if it actually exists and has samples;
             // otherwise the altitude chart would be shown with no data.
-            const QLatin1String altField(c.altField);
-            const auto altIt = _fieldSamples.constFind(altField);
-            _gpsAltField = (altIt != _fieldSamples.cend() && !altIt.value().isEmpty()) ? altField : QLatin1String{};
+            _gpsAltField = altFieldHasSamples ? altField : QLatin1String{};
+            _gpsPathHasAltitude = hasAltitude;
+            _gpsGroundPoint = groundPoint;
             return path;
         }
 

@@ -1,5 +1,9 @@
 #pragma once
 
+#include <atomic>
+#include <memory>
+
+#include <QtCore/QDateTime>
 #include <QtCore/QHash>
 #include <QtCore/QObject>
 #include <QtCore/QPointF>
@@ -7,13 +11,10 @@
 #include <QtCore/QStringList>
 #include <QtCore/QVariant>
 #include <QtCore/QVariantList>
-#include <QtCore/QDateTime>
 #include <QtCore/QVector>
 #include <QtCore/QtGlobal>
+#include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
-
-#include <atomic>
-#include <memory>
 
 /// \brief Unified log file parser for both DataFlash (.bin/.log) and PX4 ULog (.ulg) files.
 ///
@@ -85,8 +86,8 @@ public:
     Q_INVOKABLE QString modeColor(const QString &modeName) const;
     Q_INVOKABLE QVariantList eventsNear(double timestampSeconds, double thresholdSeconds) const;
 
-    /// Returns a list of GPS path points as QVariantMap entries with `latitude` and `longitude` keys
-    /// (compatible with QML MapPolyline.path via implicit coordinate coercion).
+    /// Returns the GPS path as a list of QGeoCoordinate. The points carry their altitude (meters AMSL) when the
+    /// log has a finite one for every point, and none of them do otherwise.
     /// Tries known field name patterns for both PX4 ULog and APM DataFlash.
     /// Returns an empty list if no GPS data is found.
     Q_INVOKABLE QVariantList gpsPath() const;
@@ -96,9 +97,15 @@ public:
     /// Must be called after gpsPath() has been evaluated.
     Q_INVOKABLE QString gpsAltitudeFieldName() const;
 
-    /// Returns {latitude, longitude} for the GPS position nearest to timestampSeconds.
-    /// Returns an empty map if GPS data is not available.
-    Q_INVOKABLE QVariantMap gpsCoordAt(double timestampSeconds) const;
+    /// Returns the first point of the GPS path at which the log records the vehicle on the ground (the PX4 land
+    /// detector, ArduCopter land events, ArduPlane flying status), with its altitude. An ArduRover log is on the
+    /// ground throughout. Invalid when the log does not say so for any point, or the path has no altitudes. Must be
+    /// called after gpsPath() has been evaluated.
+    Q_INVOKABLE QGeoCoordinate gpsGroundPoint() const;
+
+    /// Returns the GPS position nearest to timestampSeconds, with its altitude when the path has altitudes
+    /// (see gpsPath). Returns an invalid coordinate if GPS data is not available.
+    Q_INVOKABLE QGeoCoordinate gpsCoordAt(double timestampSeconds) const;
 
 signals:
     void parseCompleteChanged();
@@ -150,4 +157,6 @@ private:
     mutable QString _gpsLatField;
     mutable QString _gpsLonField;
     mutable QString _gpsAltField;
+    mutable bool _gpsPathHasAltitude = false;
+    mutable QGeoCoordinate _gpsGroundPoint;
 };

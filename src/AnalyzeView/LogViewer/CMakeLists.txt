@@ -56,6 +56,7 @@ qt_add_qml_module(
         LogViewerChart.qml
         LogViewerCursorPopup.qml
         LogViewerFieldsPanel.qml
+        LogViewerMap.qml
         LogViewerMessagesTab.qml
         LogViewerParametersTab.qml
     NO_PLUGIN

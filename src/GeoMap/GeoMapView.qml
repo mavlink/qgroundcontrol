@@ -31,6 +31,10 @@ GeoMap {
     /// views, such as the offline maps editor.
     property bool saveSharedView: true
 
+    /// false: the shared view is restored when the map is created only, not each time it is shown again. For a map
+    /// that keeps its own view while hidden, such as the Log Viewer's on a tab.
+    property bool restoreSharedViewWhenShown: true
+
     /// Camera controls (2D/3D toggle and compass), optionally followed by the map scale, at the top left
     property bool showControls: false
     property bool showScale: false
@@ -123,7 +127,7 @@ GeoMap {
     }
 
     onVisibleChanged: {
-        if (visible) {
+        if (visible && restoreSharedViewWhenShown) {
             _restoreSharedView()
         }
     }

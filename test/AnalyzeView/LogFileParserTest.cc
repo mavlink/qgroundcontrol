@@ -1,9 +1,11 @@
 #include "LogFileParserTest.h"
 
+#include "DataFlashTestLog.h"
 #include "LogFileParser.h"
 #include "LogViewerDataFlashParser.h"
 #include "LogViewerULogParser.h"
 
+#include <cmath>
 #include <cstring>
 #include <functional>
 #include <vector>
@@ -671,25 +673,8 @@ QByteArray makePOSPayload(uint64_t timeUs, double latDeg, double lonDeg)
     return payload;
 }
 
-void appendBinMessage(QByteArray &bytes, uint8_t type, const QByteArray &payload)
-{
-    bytes.append(static_cast<char>(0xA3));
-    bytes.append(static_cast<char>(0x95));
-    bytes.append(static_cast<char>(type));
-    bytes.append(payload);
-}
-
-QByteArray makeFmtPayloadStr(uint8_t type, uint8_t length, const char *name,
-                              const char *format, const char *columns)
-{
-    QByteArray p(86, '\0');
-    p[0] = static_cast<char>(type);
-    p[1] = static_cast<char>(length);
-    memcpy(p.data() + 2,  name,    qMin<int>(4,  static_cast<int>(strlen(name))));
-    memcpy(p.data() + 6,  format,  qMin<int>(16, static_cast<int>(strlen(format))));
-    memcpy(p.data() + 22, columns, qMin<int>(64, static_cast<int>(strlen(columns))));
-    return p;
-}
+using DataFlashTestLog::appendBinMessage;
+using DataFlashTestLog::makeFmtPayloadStr;
 
 // DataFlash GPS message payload: Q(TimeUS) + H(GWk) + I(GMS) = 14 bytes
 QByteArray makeGPSBinPayload(uint64_t timeUs, uint16_t gwk, uint32_t gms)
@@ -762,9 +747,9 @@ void LogFileParserTest::_gpsPathULogVehicleGlobalPositionTest()
     QCOMPARE(path.size(), static_cast<int>(std::size(samples)));
 
     for (int i = 0; i < path.size(); i++) {
-        const QVariantMap coord = path[i].toMap();
-        QVERIFY(qAbs(coord.value(QStringLiteral("latitude")).toDouble()  - samples[i].lat) < 1e-6);
-        QVERIFY(qAbs(coord.value(QStringLiteral("longitude")).toDouble() - samples[i].lon) < 1e-6);
+        const QGeoCoordinate coord = path[i].value<QGeoCoordinate>();
+        QVERIFY(qAbs(coord.latitude() - samples[i].lat) < 1e-6);
+        QVERIFY(qAbs(coord.longitude() - samples[i].lon) < 1e-6);
     }
 }
 
@@ -810,9 +795,9 @@ void LogFileParserTest::_gpsPathULogVehicleGpsPositionLatDegTest()
     QCOMPARE(path.size(), static_cast<int>(std::size(samples)));
 
     for (int i = 0; i < path.size(); i++) {
-        const QVariantMap coord = path[i].toMap();
-        QVERIFY(qAbs(coord.value(QStringLiteral("latitude")).toDouble()  - samples[i].lat) < 1e-6);
-        QVERIFY(qAbs(coord.value(QStringLiteral("longitude")).toDouble() - samples[i].lon) < 1e-6);
+        const QGeoCoordinate coord = path[i].value<QGeoCoordinate>();
+        QVERIFY(qAbs(coord.latitude() - samples[i].lat) < 1e-6);
+        QVERIFY(qAbs(coord.longitude() - samples[i].lon) < 1e-6);
     }
 }
 
@@ -863,9 +848,9 @@ void LogFileParserTest::_gpsPathULogVehicleGnssTest()
     QCOMPARE(path.size(), static_cast<int>(std::size(samples)));
 
     for (int i = 0; i < path.size(); i++) {
-        const QVariantMap coord = path[i].toMap();
-        QVERIFY(qAbs(coord.value(QStringLiteral("latitude")).toDouble() - samples[i].lat) < 1e-6);
-        QVERIFY(qAbs(coord.value(QStringLiteral("longitude")).toDouble() - samples[i].lon) < 1e-6);
+        const QGeoCoordinate coord = path[i].value<QGeoCoordinate>();
+        QVERIFY(qAbs(coord.latitude() - samples[i].lat) < 1e-6);
+        QVERIFY(qAbs(coord.longitude() - samples[i].lon) < 1e-6);
     }
 }
 
@@ -902,45 +887,23 @@ void LogFileParserTest::_gpsPathAPMDataFlashPOSTest()
     QCOMPARE(path.size(), static_cast<int>(std::size(samples)));
 
     for (int i = 0; i < path.size(); i++) {
-        const QVariantMap coord = path[i].toMap();
+        const QGeoCoordinate coord = path[i].value<QGeoCoordinate>();
         // 'L' precision is 1e-7 degrees; allow a small rounding tolerance
-        QVERIFY(qAbs(coord.value(QStringLiteral("latitude")).toDouble()  - samples[i].lat) < 1e-6);
-        QVERIFY(qAbs(coord.value(QStringLiteral("longitude")).toDouble() - samples[i].lon) < 1e-6);
+        QVERIFY(qAbs(coord.latitude() - samples[i].lat) < 1e-6);
+        QVERIFY(qAbs(coord.longitude() - samples[i].lon) < 1e-6);
     }
 }
 
 void LogFileParserTest::_gpsPathAPMDataFlashMultiInstanceTest()
 {
-    // GPS: Q(TimeUS) + B(I) + B(Status) + L(Lat) + L(Lng) + e(Alt) = 22 byte payload
     QByteArray bytes;
-    appendBinMessage(bytes, 128, makeFmtPayloadStr(153, 25, "GPS", "QBBLLe", "TimeUS,I,Status,Lat,Lng,Alt"));
-    appendBinMessage(bytes, 128, makeFmtPayloadStr(177, 44, "FMTU", "QBNN", "TimeUS,FmtType,UnitIds,MultIds"));
-
-    QByteArray fmtu(41, '\0');
-    fmtu[8] = static_cast<char>(153);
-    memcpy(fmtu.data() + 9, "s#-DUm", 6);
-    memcpy(fmtu.data() + 25, "F--GGB", 6);
-    appendBinMessage(bytes, 177, fmtu);
-
-    const auto makeGps = [](int i, uint8_t instance, uint8_t status, double lat, double lon) {
-        QByteArray payload(22, '\0');
-        const uint64_t timeUs = static_cast<uint64_t>(i + 1) * 1000000ULL;
-        const int32_t latRaw = static_cast<int32_t>(lat * 1.0e7);
-        const int32_t lonRaw = static_cast<int32_t>(lon * 1.0e7);
-        const int32_t altRaw = 58400;
-        memcpy(payload.data(), &timeUs, 8);
-        payload[8] = static_cast<char>(instance);
-        payload[9] = static_cast<char>(status);
-        memcpy(payload.data() + 10, &latRaw, 4);
-        memcpy(payload.data() + 14, &lonRaw, 4);
-        memcpy(payload.data() + 18, &altRaw, 4);
-        return payload;
-    };
+    DataFlashTestLog::appendGpsFormat(bytes);
 
     // Instance 0 never gets a 3D fix, so the path must come from instance 1
     for (int i = 0; i < 3; i++) {
-        appendBinMessage(bytes, 153, makeGps(i, 0, 1, 10.0, 20.0));
-        appendBinMessage(bytes, 153, makeGps(i, 1, 3, -35.0 + (i * 0.001), 149.0));
+        const uint64_t timeUs = static_cast<uint64_t>(i + 1) * 1000000ULL;
+        DataFlashTestLog::appendGps(bytes, timeUs, 0, 1, QGeoCoordinate(10.0, 20.0, 584.0 + i));
+        DataFlashTestLog::appendGps(bytes, timeUs, 1, 3, QGeoCoordinate(-35.0 + (i * 0.001), 149.0, 584.0 + i));
     }
 
     QTemporaryFile tmp;
@@ -954,11 +917,243 @@ void LogFileParserTest::_gpsPathAPMDataFlashMultiInstanceTest()
     const QVariantList path = parser.gpsPath();
     QCOMPARE(path.size(), 3);
     for (int i = 0; i < path.size(); i++) {
-        const QVariantMap coord = path[i].toMap();
-        QVERIFY(qAbs(coord.value(QStringLiteral("latitude")).toDouble() - (-35.0 + (i * 0.001))) < 1e-6);
-        QVERIFY(qAbs(coord.value(QStringLiteral("longitude")).toDouble() - 149.0) < 1e-6);
+        const QGeoCoordinate coord = path[i].value<QGeoCoordinate>();
+        QVERIFY(qAbs(coord.latitude() - (-35.0 + (i * 0.001))) < 1e-6);
+        QVERIFY(qAbs(coord.longitude() - 149.0) < 1e-6);
+        QCOMPARE(coord.altitude(), 584.0 + i);
     }
     QCOMPARE(parser.gpsAltitudeFieldName(), QStringLiteral("GPS[1].Alt"));
+
+    // Nearest sample in time (samples are at 1, 2 and 3 seconds), with its altitude
+    const QGeoCoordinate nearest = parser.gpsCoordAt(2.4);
+    QVERIFY(qAbs(nearest.latitude() - (-35.0 + 0.001)) < 1e-6);
+    QCOMPARE(nearest.altitude(), 585.0);
+}
+
+namespace {
+
+// The path of the ground point test logs: one point a second, from 1 second
+const QList<QGeoCoordinate> groundPointLogPath = {
+    QGeoCoordinate(47.3977, 8.5455, 100.0),
+    QGeoCoordinate(47.3978, 8.5456, 110.0),
+    QGeoCoordinate(47.3979, 8.5457, 120.0),
+    QGeoCoordinate(47.3980, 8.5458, 130.0),
+};
+
+uint64_t microseconds(double seconds)
+{
+    return static_cast<uint64_t>(seconds * 1.0e6);
+}
+
+// What a ground point test log has for the altitude of its path
+enum class PathAltitude
+{
+    Finite,
+    None,
+    NotANumberAtThirdPoint,
+};
+
+// A PX4 log of groundPointLogPath, with the land detector at states: (seconds, landed)
+QByteArray buildGroundPointULog(bool landDetector, const QList<QPointF>& states, PathAltitude altitudes)
+{
+    const bool pathAltitude = altitudes != PathAltitude::None;
+    return buildULog(
+        [pathAltitude](ulog_cpp::Writer& w) {
+            std::vector<ulog_cpp::Field> positionFields = {ulog_cpp::Field{"uint64_t", "timestamp"},
+                                                           ulog_cpp::Field{"double", "lat"},
+                                                           ulog_cpp::Field{"double", "lon"}};
+            if (pathAltitude) {
+                positionFields.push_back(ulog_cpp::Field{"float", "alt"});
+            }
+            w.messageFormat(ulog_cpp::MessageFormat{"vehicle_global_position", positionFields});
+            w.messageFormat(
+                ulog_cpp::MessageFormat{"vehicle_land_detected",
+                                        {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"bool", "landed"}}});
+        },
+        [&](ulog_cpp::Writer& w) {
+            w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "vehicle_global_position"});
+            for (qsizetype i = 0; i < groundPointLogPath.size(); i++) {
+                const QGeoCoordinate& point = groundPointLogPath[i];
+                std::vector<uint8_t> payload =
+                    makePayload64DoubleDouble(microseconds(i + 1), point.latitude(), point.longitude());
+                if (pathAltitude) {
+                    const bool notANumber = (altitudes == PathAltitude::NotANumberAtThirdPoint) && (i == 2);
+                    const float altitude = notANumber ? qQNaN() : static_cast<float>(point.altitude());
+                    payload.resize(payload.size() + sizeof(altitude));
+                    memcpy(payload.data() + 24, &altitude, sizeof(altitude));
+                }
+                w.data(ulog_cpp::Data{1, payload});
+            }
+            if (landDetector) {
+                w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 2, "vehicle_land_detected"});
+                for (const QPointF& state : states) {
+                    std::vector<uint8_t> payload(9);
+                    const uint64_t timeUs = microseconds(state.x());
+                    memcpy(payload.data(), &timeUs, 8);
+                    payload[8] = static_cast<uint8_t>(state.y());
+                    w.data(ulog_cpp::Data{2, payload});
+                }
+            }
+        });
+}
+
+// An ArduPilot log of groundPointLogPath. stateSource is the message with states: "EV" (seconds, event id), "EV.Event"
+// (the same with the event id in a column named Event) or "STAT" (seconds, isFlying). Any other is the firmware name
+// of the log's version message, with no states.
+QByteArray buildGroundPointDataFlashLog(const QString& stateSource, const QList<QPointF>& states)
+{
+    constexpr uint8_t kPosType = 155;
+    constexpr uint8_t kEventType = 160;
+    constexpr uint8_t kStatusType = 161;
+    constexpr uint8_t kTextType = 162;
+    const bool eventColumn = stateSource == QStringLiteral("EV.Event");
+    const bool events = eventColumn || (stateSource == QStringLiteral("EV"));
+    const bool status = stateSource == QStringLiteral("STAT");
+
+    QByteArray bytes;
+    // POS: Q(TimeUS) + L(Lat) + L(Lng) + f(Alt) = 20 byte payload
+    appendBinMessage(bytes, 128, makeFmtPayloadStr(kPosType, 23, "POS", "QLLf", "TimeUS,Lat,Lng,Alt"));
+    // EV and STAT: Q(TimeUS) + B = 9 byte payload
+    appendBinMessage(bytes, 128,
+                     makeFmtPayloadStr(kEventType, 12, "EV", "QB", eventColumn ? "TimeUS,Event" : "TimeUS,Id"));
+    appendBinMessage(bytes, 128, makeFmtPayloadStr(kStatusType, 12, "STAT", "QB", "TimeUS,isFlying"));
+    // MSG: Q(TimeUS) + Z(Message, 64 chars) = 72 byte payload
+    appendBinMessage(bytes, 128, makeFmtPayloadStr(kTextType, 75, "MSG", "QZ", "TimeUS,Message"));
+
+    if (!events && !status) {
+        QByteArray payload(72, '\0');
+        const uint64_t timeUs = microseconds(0.5);
+        const QByteArray version = stateSource.toLatin1() + " V4.5.0";
+        memcpy(payload.data(), &timeUs, 8);
+        memcpy(payload.data() + 8, version.constData(), qMin<qsizetype>(64, version.size()));
+        appendBinMessage(bytes, kTextType, payload);
+    }
+    for (qsizetype i = 0; i < groundPointLogPath.size(); i++) {
+        const QGeoCoordinate& point = groundPointLogPath[i];
+        QByteArray payload = makePOSPayload(microseconds(i + 1), point.latitude(), point.longitude());
+        const float altitude = static_cast<float>(point.altitude());
+        payload.append(reinterpret_cast<const char*>(&altitude), sizeof(altitude));
+        appendBinMessage(bytes, kPosType, payload);
+    }
+    for (const QPointF& state : states) {
+        QByteArray payload(9, '\0');
+        const uint64_t timeUs = microseconds(state.x());
+        memcpy(payload.data(), &timeUs, 8);
+        payload[8] = static_cast<char>(state.y());
+        appendBinMessage(bytes, events ? kEventType : kStatusType, payload);
+    }
+    return bytes;
+}
+
+}  // namespace
+
+void LogFileParserTest::_gpsGroundPointIsFirstPointLoggedOnGround_data()
+{
+    QTest::addColumn<QString>("stateSource");    // what the log records the ground state with
+    QTest::addColumn<QList<QPointF>>("states");  // (seconds, value) of that source
+    QTest::addColumn<PathAltitude>("pathAltitude");
+    QTest::addColumn<int>("expectedPathIndex");  // -1: the log does not say the vehicle was on the ground
+
+    // The path points are at 1, 2, 3 and 4 seconds
+    constexpr double kLandComplete = 18;
+    constexpr double kNotLanded = 28;
+    constexpr double kArmed = 10;
+    const QString px4 = QStringLiteral("vehicle_land_detected");
+    const QString copter = QStringLiteral("EV");
+    const QString plane = QStringLiteral("STAT");
+
+    QTest::newRow("PX4 landed at log start") << px4 << QList<QPointF>{{0.5, 1}, {2.5, 0}} << PathAltitude::Finite << 0;
+    QTest::newRow("PX4 lands after starting in the air")
+        << px4 << QList<QPointF>{{0.5, 0}, {2.5, 1}} << PathAltitude::Finite << 2;
+    QTest::newRow("PX4 never landed") << px4 << QList<QPointF>{{0.5, 0}} << PathAltitude::Finite << -1;
+    QTest::newRow("PX4 without land detector") << QString() << QList<QPointF>{} << PathAltitude::Finite << -1;
+    // A point without altitude cannot be put on the terrain
+    QTest::newRow("PX4 landed, path without altitude") << px4 << QList<QPointF>{{0.5, 1}} << PathAltitude::None << -1;
+    // All points or none: one altitude which is not a number leaves the path without any
+    QTest::newRow("PX4 landed, one altitude not a number")
+        << px4 << QList<QPointF>{{0.5, 1}} << PathAltitude::NotANumberAtThirdPoint << -1;
+    // ArduCopter logs the changes only: it was landed before a Not Landed event
+    QTest::newRow("Copter takes off") << copter << QList<QPointF>{{2.5, kNotLanded}} << PathAltitude::Finite << 0;
+    // The event id column can also be named Event
+    QTest::newRow("Copter takes off, Event column")
+        << QStringLiteral("EV.Event") << QList<QPointF>{{2.5, kNotLanded}} << PathAltitude::Finite << 0;
+    QTest::newRow("Copter lands after starting in the air")
+        << copter << QList<QPointF>{{2.5, kLandComplete}} << PathAltitude::Finite << 2;
+    QTest::newRow("Copter without land events")
+        << copter << QList<QPointF>{{0.5, kArmed}} << PathAltitude::Finite << -1;
+    QTest::newRow("Plane on the ground at log start")
+        << plane << QList<QPointF>{{0.5, 0}, {2.5, 1}} << PathAltitude::Finite << 0;
+    QTest::newRow("Plane flying throughout") << plane << QList<QPointF>{{0.5, 1}} << PathAltitude::Finite << -1;
+    // A rover never leaves the ground, and its log has nothing to say so
+    QTest::newRow("Rover") << QStringLiteral("ArduRover") << QList<QPointF>{} << PathAltitude::Finite << 0;
+    QTest::newRow("Copter without ground state")
+        << QStringLiteral("ArduCopter") << QList<QPointF>{} << PathAltitude::Finite << -1;
+}
+
+void LogFileParserTest::_gpsGroundPointIsFirstPointLoggedOnGround()
+{
+    QFETCH(QString, stateSource);
+    QFETCH(QList<QPointF>, states);
+    QFETCH(PathAltitude, pathAltitude);
+    QFETCH(int, expectedPathIndex);
+
+    const bool ulog = stateSource.isEmpty() || (stateSource == QStringLiteral("vehicle_land_detected"));
+    const QByteArray bytes = ulog ? buildGroundPointULog(!stateSource.isEmpty(), states, pathAltitude)
+                                  : buildGroundPointDataFlashLog(stateSource, states);
+
+    QTemporaryFile tmp;
+    tmp.setFileTemplate(QDir::tempPath() +
+                        (ulog ? QStringLiteral("/logtest_XXXXXX.ulg") : QStringLiteral("/logtest_XXXXXX.bin")));
+    QVERIFY(writeTempFile(tmp, bytes));
+
+    LogFileParser parser;
+    QVERIFY(parser.parseFile(tmp.fileName()));
+    const QVariantList path = parser.gpsPath();
+    QCOMPARE(path.size(), groundPointLogPath.size());
+    for (const QVariant& point : path) {
+        QCOMPARE(std::isfinite(point.value<QGeoCoordinate>().altitude()), pathAltitude == PathAltitude::Finite);
+    }
+
+    const QGeoCoordinate groundPoint = parser.gpsGroundPoint();
+    if (expectedPathIndex < 0) {
+        QVERIFY2(!groundPoint.isValid(), qPrintable(groundPoint.toString()));
+        return;
+    }
+    QVERIFY(groundPoint.isValid());
+    QVERIFY(groundPoint.distanceTo(groundPointLogPath[expectedPathIndex]) < 1.0);
+    QCOMPARE(groundPoint.altitude(), groundPointLogPath[expectedPathIndex].altitude());
+}
+
+void LogFileParserTest::_gpsGroundPointIsOfLastParsedLog()
+{
+    QTemporaryFile landedLog;
+    landedLog.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
+    QVERIFY(writeTempFile(landedLog, buildGroundPointULog(true, {{0.5, 1}}, PathAltitude::Finite)));
+
+    // No position topic at all
+    QTemporaryFile pathlessLog;
+    pathlessLog.setFileTemplate(QDir::tempPath() + QStringLiteral("/logtest_XXXXXX.ulg"));
+    QVERIFY(writeTempFile(pathlessLog,
+                          buildULog(
+                              [](ulog_cpp::Writer& w) {
+                                  w.messageFormat(ulog_cpp::MessageFormat{
+                                      "sensor_combined",
+                                      {ulog_cpp::Field{"uint64_t", "timestamp"}, ulog_cpp::Field{"float", "gyro"}}});
+                              },
+                              [](ulog_cpp::Writer& w) {
+                                  w.addLoggedMessage(ulog_cpp::AddLoggedMessage{0, 1, "sensor_combined"});
+                                  w.data(ulog_cpp::Data{1, makePayload64Float(500000ULL, 0.1f)});
+                              })));
+
+    LogFileParser parser;
+    QVERIFY(parser.parseFile(landedLog.fileName()));
+    QVERIFY(!parser.gpsPath().isEmpty());
+    QVERIFY(parser.gpsGroundPoint().isValid());
+
+    // Parsing a new log resets what the previous one cached
+    QVERIFY(parser.parseFile(pathlessLog.fileName()));
+    QVERIFY(parser.gpsPath().isEmpty());
+    QVERIFY(!parser.gpsGroundPoint().isValid());
 }
 
 void LogFileParserTest::_parseDataFlashMultiInstanceTest()

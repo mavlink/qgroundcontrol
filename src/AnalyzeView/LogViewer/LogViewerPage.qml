@@ -1,12 +1,10 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtLocation
 import QtPositioning
 
 import QGroundControl
 import QGroundControl.Controls
-import QGroundControl.FlightMap
 import QGroundControl.LogViewer
 
 AnalyzePage {
@@ -111,6 +109,7 @@ AnalyzePage {
                 spacing: ScreenTools.defaultFontPixelWidth
 
                 QGCButton {
+                    objectName: "logViewer_openBinButton"
                     text: qsTr("Open .bin")
                     visible: QGroundControl.apmFirmwareSupported
                     onClicked: {
@@ -262,6 +261,7 @@ AnalyzePage {
 
                 QGCGroupBoxTab {
                     title: qsTr("Charting")
+                    buttonObjectName: "logViewer_chartingTabButton"
                     Layout.fillHeight: true
 
                     RowLayout {
@@ -324,6 +324,7 @@ AnalyzePage {
 
                 QGCGroupBoxTab {
                     title: qsTr("Map")
+                    buttonObjectName: "logViewer_mapTabButton"
                     Layout.fillHeight: true
 
                     Item {
@@ -337,11 +338,12 @@ AnalyzePage {
                         readonly property bool _hasPath: _pathLen >= 2
                         readonly property string _altFieldName: _hasPath ? logParser.gpsAltitudeFieldName() : ""
                         readonly property bool _hasAltField: _altFieldName.length > 0
+                        readonly property var _groundPoint: _hasPath ? logParser.gpsGroundPoint() : QtPositioning.coordinate()
                         readonly property bool _showAltChart: _hasAltField && _hasPath
 
                         // Shared cursor state (driven by altitude chart, displayed on map)
                         property bool _markerVisible: false
-                        property var _markerCoord: ({})
+                        property var _markerCoord: QtPositioning.coordinate()
 
                         // Collapsed state for the altitude chart, so the map can use the full tab height
                         property bool _altChartCollapsed: false
@@ -370,70 +372,14 @@ AnalyzePage {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
 
-                                FlightMap {
-                                    id: _flightMap
+                                LogViewerMap {
+                                    objectName: "logViewer_map"
                                     anchors.fill: parent
-                                    mapName: "LogViewerMap"
-                                    allowGCSLocationCenter: true
-
-                                    readonly property var _path: _mapTab._gpsPath
-
-                                    function _fitPath() {
-                                        const p = _mapTab._gpsPath
-                                        if (!_mapTab._hasPath) return
-                                        var minLat = p[0].latitude, maxLat = minLat
-                                        var minLon = p[0].longitude, maxLon = minLon
-                                        for (var i = 1; i < p.length; i++) {
-                                            var c = p[i]
-                                            if (c.latitude  < minLat) minLat = c.latitude
-                                            if (c.latitude  > maxLat) maxLat = c.latitude
-                                            if (c.longitude < minLon) minLon = c.longitude
-                                            if (c.longitude > maxLon) maxLon = c.longitude
-                                        }
-                                        setVisibleRegion(QtPositioning.rectangle(
-                                            QtPositioning.coordinate(maxLat, minLon),
-                                            QtPositioning.coordinate(minLat, maxLon)))
-                                    }
-
-                                    Connections {
-                                        target: logParser
-                                        function onParseCompleteChanged() {
-                                            if (logParser.parseComplete) Qt.callLater(_flightMap._fitPath)
-                                        }
-                                    }
-
-                                    MapPolyline {
-                                        line.width: 3
-                                        line.color: QGroundControl.globalPalette.colorRed
-                                        path: _flightMap._path
-                                    }
-
-                                    // Position dot driven by altitude chart cursor
-                                    MapQuickItem {
-                                        readonly property var _coord: _mapTab._markerCoord
-                                        visible: _mapTab._markerVisible && _mapTab._hasPath
-                                                      && _coord && _coord.latitude !== undefined
-                                        coordinate: (_coord && _coord.latitude !== undefined)
-                                                      ? QtPositioning.coordinate(_coord.latitude, _coord.longitude)
-                                                      : QtPositioning.coordinate(0, 0)
-                                        anchorPoint: Qt.point(_posDot.width / 2, _posDot.height / 2)
-                                        sourceItem: Rectangle {
-                                            id: _posDot
-                                            width: ScreenTools.defaultFontPixelHeight * 1.2
-                                            height: width
-                                            radius: width / 2
-                                            color: QGroundControl.globalPalette.colorYellow
-                                            border.color: "white"
-                                            border.width: 2
-                                        }
-                                    }
-
-                                    MapScale {
-                                        anchors.margins: ScreenTools.defaultFontPixelWidth
-                                        anchors.left: parent.left
-                                        anchors.bottom: parent.bottom
-                                        mapControl: _flightMap
-                                    }
+                                    path: _mapTab._gpsPath
+                                    groundPoint: _mapTab._groundPoint
+                                    // Driven by the chart cursors
+                                    markerCoordinate: _mapTab._markerCoord
+                                    markerVisible: _mapTab._markerVisible
                                 }
 
                                 QGCLabel {
