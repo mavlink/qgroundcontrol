@@ -6,6 +6,8 @@
 #include <QtQml/QQmlEngine>
 #include <QtQuick/QQuickItem>
 
+#include "QGCPalette.h"
+
 namespace {
 
 constexpr const char* kSliderQml = R"(
@@ -96,6 +98,39 @@ void QGCCheckBoxSliderTest::_noTextIsIndicatorOnly_test()
     QVERIFY(indicator);
     QVERIFY(!label->isVisible());
     QCOMPARE(slider->implicitWidth(), indicator->width());
+}
+
+void QGCCheckBoxSliderTest::_explicitTextColorReachesLabel_test()
+{
+    QQmlEngine engine;
+    QString error;
+    const auto slider = createSlider(engine, kLongText, error);
+    QVERIFY2(slider, qPrintable(error));
+
+    QQuickItem* const label = sliderLabel(slider.get());
+    QVERIFY(label);
+    const QColor explicitColor(128, 32, 64);
+    slider->setProperty("textColor", explicitColor);
+    QCOMPARE(label->property("color").value<QColor>(), explicitColor);
+}
+
+void QGCCheckBoxSliderTest::_defaultTextColorFollowsEnabledPalette_test()
+{
+    QQmlEngine engine;
+    QString error;
+    const auto slider = createSlider(engine, kLongText, error);
+    QVERIFY2(slider, qPrintable(error));
+
+    QQuickItem* const label = sliderLabel(slider.get());
+    QVERIFY(label);
+    QGCPalette enabledPalette;
+    enabledPalette.setColorGroupEnabled(true);
+    QCOMPARE(label->property("color").value<QColor>(), enabledPalette.textPrimary());
+
+    slider->setProperty("enabled", false);
+    QGCPalette disabledPalette;
+    disabledPalette.setColorGroupEnabled(false);
+    QTRY_COMPARE(label->property("color").value<QColor>(), disabledPalette.textPrimary());
 }
 
 UT_REGISTER_TEST(QGCCheckBoxSliderTest, TestLabel::Unit)

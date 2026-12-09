@@ -139,21 +139,19 @@ SetupPage {
             Row {
                 spacing: ScreenTools.defaultFontPixelWidth
 
-                Switch {
+                QGCCheckBoxSlider {
                     id:         safetySwitch
                     objectName: "motorSetup_safetySwitch"
+                    textColor:  qgcPal.warningText
+                    text:       checked
+                                    ? qsTr("Careful: Motors are enabled")
+                                    : qsTr("Propellers are removed - Enable slider and motors")
                     onClicked: {
                         if (!checked) {
                             motorPage.motorsStopped()
                             sliderThrottle.setValue(0);
                         }
                     }
-                }
-
-                QGCLabel {
-                    anchors.verticalCenter:     parent.verticalCenter
-                    color:  qgcPal.warningText
-                    text:   safetySwitch.checked ? qsTr("Careful : Motors are enabled") : qsTr("Propellers are removed - Enable slider and motors")
                 }
             } // Row
 

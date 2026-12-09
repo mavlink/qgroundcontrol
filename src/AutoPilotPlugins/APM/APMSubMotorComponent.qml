@@ -155,8 +155,12 @@ SetupPage {
 
             Row {
                 spacing: ScreenTools.defaultFontPixelWidth
-                Switch {
+                QGCCheckBoxSlider {
                     id: safetySwitch
+                    textColor: qgcPal.warningText
+                    text: coolDownTimer.running
+                              ? qsTr("A 10 second cooldown is required before testing again, please stand by...")
+                              : qsTr("Slide this switch to arm the vehicle and enable the motor test (CAUTION!)")
                     onToggled: {
                         if (controller.vehicle.armed) {
                             shouldRunManualTest = false
@@ -185,14 +189,6 @@ SetupPage {
                                 sliderRepeater.itemAt(sliderIndex).motorSlider.value = neutralValue
                             }
                         }
-                }
-
-                QGCLabel {
-                    anchors.verticalCenter: safetySwitch.verticalCenter
-                    color:  qgcPal.warningText
-                    text:   coolDownTimer.running
-                                ? qsTr("A 10 second coooldown is required before testing again, please stand by...")
-                                : qsTr("Slide this switch to arm the vehicle and enable the motor test (CAUTION!)")
                 }
             } // Row
 
