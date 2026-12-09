@@ -36,7 +36,7 @@ MESON_COMMON = {
 # gst-libav builds FFmpeg from GStreamer's wrap, whose Meson port makes every codec a feature option, so
 # auto_features=disabled turns them all off (Meson has no auto_features of a subproject's own). These are the ones
 # the libav plugin gets. Its decoders are for the video a stream QGC plays can carry, less MJPEG, VP8 and VP9, which
-# the jpeg and vpx plugins decode.
+# the jpeg and vpx plugins decode, and for AAC, the audio an RTSP camera most often sends beside H.264.
 FFMPEG_FEATURES = (
     "h264_decoder",
     "hevc_decoder",
@@ -46,6 +46,7 @@ FFMPEG_FEATURES = (
     "mpeg4_decoder",
     "h263_decoder",
     "h263_parser",
+    "aac_decoder",
     # The one encoder: QGC's tests play MPEG-2 video as an MPEG-TS camera sends it, and nothing else encodes it.
     "mpeg2video_encoder",
 )
