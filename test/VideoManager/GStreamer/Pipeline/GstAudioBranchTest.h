@@ -13,4 +13,5 @@ private slots:
     void _testMissingAudioSinkDiscardsAudio();
     void _testLinkedPadIsLeftAlone();
     void _testOnlyTheFirstErrorWarns();
+    void _testPinnedErrorOfAFailedSinkStaysAudio();
 };

@@ -550,9 +550,11 @@ void PipelineSession::_logLatency()
 GstBusSyncReply PipelineSession::_onBusSync(GstMessage* message)
 {
     if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_ERROR) {
+        // Pinned now, while the source is still in its branch: an element that fails to start is taken out of the
+        // pipeline before the message is handled, and would then be blamed on the pipeline.
+        const GStreamer::PipelineBranch branch = GStreamer::pinBranch(GST_MESSAGE_SRC(message));
         // Closed now, before the failing element returns its flow error: the valve reports OK for a push that fails
         // after drop was set, which keeps the error out of the tee and so out of the other branch.
-        const GStreamer::PipelineBranch branch = GStreamer::branchOf(GST_MESSAGE_SRC(message));
         GstElement* const valve = (branch == GStreamer::PipelineBranch::Decoding)
                                       ? _displayValve
                                       : ((branch == GStreamer::PipelineBranch::Recording) ? _recordingValve : nullptr);

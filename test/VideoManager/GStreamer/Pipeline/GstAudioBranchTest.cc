@@ -57,6 +57,15 @@ struct AudioBranchFixture
     bool playing = false;
 };
 
+/// Pins the branch of an error's source, as PipelineSession's bus sync handler does.
+GstBusSyncReply pinErrorBranch([[maybe_unused]] GstBus* bus, GstMessage* message, [[maybe_unused]] gpointer data)
+{
+    if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_ERROR) {
+        (void) GStreamer::pinBranch(GST_MESSAGE_SRC(message));
+    }
+    return GST_BUS_PASS;
+}
+
 }  // namespace
 
 void GstAudioBranchTest::_testPlaysDecodedAudio()
@@ -161,6 +170,30 @@ void GstAudioBranchTest::_testOnlyTheFirstErrorWarns()
     // The ones that follow from it don't warn again.
     fixture.branch.onError(QStringLiteral("Internal data stream error."), "queue: not-negotiated");
     fixture.branch.onError(QStringLiteral("Internal data stream error."), nullptr);
+}
+
+void GstAudioBranchTest::_testPinnedErrorOfAFailedSinkStaysAudio()
+{
+    GSTTEST_SKIP_UNLESS_FACTORIES("decodebin", "audioconvert", "audioresample", "filesink");
+
+    // A filesink without a location fails to start: its error is posted, then the player is taken out of the pipeline.
+    AudioBranchFixture fixture("filesink");
+    QVERIFY(fixture.playing);
+    const GStreamer::GstBusPtr bus = GStreamer::adoptBus(gst_element_get_bus(fixture.pipeline.get()));
+    gst_bus_set_sync_handler(bus.get(), pinErrorBranch, nullptr, nullptr);
+
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Unable to start the audio player")));
+    QVERIFY(!fixture.branch.link(fixture.pad.get()));
+    verifyExpectedLogMessage();
+
+    const GStreamer::GstMessagePtr error = fixture.pipeline.waitForEosOrError();
+    QVERIFY(error);
+    QCOMPARE(GST_MESSAGE_TYPE(error.get()), GST_MESSAGE_ERROR);
+    const GStreamer::GstObjectPtr parent = GStreamer::adoptObject(gst_object_get_parent(GST_MESSAGE_SRC(error.get())));
+    QVERIFY(!parent);
+    QCOMPARE(GStreamer::branchOf(GST_MESSAGE_SRC(error.get())), GStreamer::PipelineBranch::Audio);
+    gst_bus_set_sync_handler(bus.get(), nullptr, nullptr, nullptr);
 }
 
 UT_REGISTER_TEST(GstAudioBranchTest, TestLabel::Integration)
