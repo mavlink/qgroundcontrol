@@ -42,11 +42,13 @@ bool generateULog(const QString& filename, const QList<CameraCaptureEvent>& even
 
         // Define camera_capture message format
         // Fields ordered by decreasing size to avoid padding
+        // clang-format off
         std::vector<ulog_cpp::Field> fields = {
             {"uint64_t", "timestamp"}, {"uint64_t", "timestamp_utc"}, {"double", "lat"},        {"double", "lon"},
             {"float", "alt"},          {"float", "ground_distance"},  {"float", "q", 4},  // Array of 4 floats
             {"uint32_t", "seq"},       {"int8_t", "result"},          {"uint8_t", "camera_id"},
         };
+        // clang-format on
         writer.writeMessageFormat("camera_capture", fields);
 
         // Complete header

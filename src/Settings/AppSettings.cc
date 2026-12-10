@@ -38,6 +38,7 @@ QList<QLocale::Language> AppSettings::_rgPartialLanguages = {
     QLocale::Ukrainian,
 };
 
+// clang-format off
 AppSettings::LanguageInfo_t AppSettings::_rgLanguageInfo[] = {
     { QLocale::AnyLanguage,     "System" },                     // Must be first
     { QLocale::Azerbaijani,     "Azerbaijani (Azerbaijani)" },
@@ -61,6 +62,7 @@ AppSettings::LanguageInfo_t AppSettings::_rgLanguageInfo[] = {
     { QLocale::Swedish,         "Svenska (Swedish)" },
     { QLocale::Turkish,         "Türk (Turkish)" }
 };
+// clang-format on
 
 #ifdef Q_OS_ANDROID
 static bool androidSaveRootUsable(const QString& rootPath)

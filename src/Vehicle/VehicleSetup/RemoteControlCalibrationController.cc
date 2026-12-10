@@ -27,54 +27,58 @@ static constexpr const char *msgBeginThrottleCenter = QT_TRANSLATE_NOOP("RemoteC
     "* Please ensure all motor power is disconnected from the vehicle.\n"
     "* Click Next to continue"
 );
-static constexpr const char *msgThrottleUp =            QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the Throttle stick all the way up and hold it there...");
-static constexpr const char *msgThrottleDown =          QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the Throttle stick all the way down and leave it there...");
-static constexpr const char *msgYawLeft =               QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the Yaw stick all the way to the left and hold it there...");
-static constexpr const char *msgYawRight =              QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the Yaw stick all the way to the right and hold it there...");
-static constexpr const char *msgRollLeft =              QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the Roll stick all the way to the left and hold it there...");
-static constexpr const char *msgRollRight =             QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the Roll stick all the way to the right and hold it there...");
-static constexpr const char *msgPitchDown =             QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the Pitch stick all the way down and hold it there...");
-static constexpr const char *msgPitchUp =               QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the Pitch stick all the way up and hold it there...");
-static constexpr const char *msgPitchCenter =           QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Allow the Pitch stick to move back to center...");
-static constexpr const char *msgExtensionHigh =         QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the %1 Extension stick to its high value position and hold it there...");
-static constexpr const char *msgExtensionLow =          QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "* Move the %1 Extension stick to its low value position and hold it there...\n* Select 'One-Sided' for controls like gamepad triggers.");
-static constexpr const char *msgSwitchMinMaxRC =        QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move all the transmitter switches and/or dials back and forth to their extreme positions.");
-static constexpr const char *msgComplete =              QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "All settings have been captured. Click Next to write the new parameters to your board.");
+// clang-format off
+static constexpr const char *msgThrottleUp       = QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the Throttle stick all the way up and hold it there...");
+static constexpr const char *msgThrottleDown     = QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the Throttle stick all the way down and leave it there...");
+static constexpr const char *msgYawLeft          = QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the Yaw stick all the way to the left and hold it there...");
+static constexpr const char *msgYawRight         = QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the Yaw stick all the way to the right and hold it there...");
+static constexpr const char *msgRollLeft         = QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the Roll stick all the way to the left and hold it there...");
+static constexpr const char *msgRollRight        = QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the Roll stick all the way to the right and hold it there...");
+static constexpr const char *msgPitchDown        = QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the Pitch stick all the way down and hold it there...");
+static constexpr const char *msgPitchUp          = QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the Pitch stick all the way up and hold it there...");
+static constexpr const char *msgPitchCenter      = QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Allow the Pitch stick to move back to center...");
+static constexpr const char *msgExtensionHigh    = QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move the %1 Extension stick to its high value position and hold it there...");
+static constexpr const char *msgExtensionLow     = QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "* Move the %1 Extension stick to its low value position and hold it there...\n* Select 'One-Sided' for controls like gamepad triggers.");
+static constexpr const char *msgSwitchMinMaxRC   = QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Move all the transmitter switches and/or dials back and forth to their extreme positions.");
+static constexpr const char *msgComplete         = QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "All settings have been captured. Click Next to write the new parameters to your board.");
+// clang-format on
 
+// clang-format off
 RemoteControlCalibrationController::RemoteControlCalibrationController(QObject *parent)
     : FactPanelController(parent)
     , _stateMachine{
-        // stickFunction,               stepFunction,                   channelInputFn,                                             nextButtonFn
-        { stickFunctionMax,             StateMachineStepStickNeutral,   &RemoteControlCalibrationController::_inputCenterWaitBegin, &RemoteControlCalibrationController::_saveAllTrims },
-        { stickFunctionThrottle,        StateMachineStepThrottleUp,     &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
-        { stickFunctionThrottle,        StateMachineStepThrottleDown,   &RemoteControlCalibrationController::_inputStickMin,        nullptr },
-        { stickFunctionYaw,             StateMachineStepYawRight,       &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
-        { stickFunctionYaw,             StateMachineStepYawLeft,        &RemoteControlCalibrationController::_inputStickMin,        nullptr },
-        { stickFunctionRoll,            StateMachineStepRollRight,      &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
-        { stickFunctionRoll,            StateMachineStepRollLeft,       &RemoteControlCalibrationController::_inputStickMin,        nullptr },
-        { stickFunctionPitch,           StateMachineStepPitchUp,        &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
-        { stickFunctionPitch,           StateMachineStepPitchDown,      &RemoteControlCalibrationController::_inputStickMin,        nullptr },
-        { stickFunctionPitchExtension,  StateMachineStepExtensionHighVert, &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
-        { stickFunctionPitchExtension,  StateMachineStepExtensionLowVert,  &RemoteControlCalibrationController::_inputStickMin,        nullptr },
-        { stickFunctionRollExtension,   StateMachineStepExtensionHighHorz, &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
-        { stickFunctionRollExtension,   StateMachineStepExtensionLowHorz,  &RemoteControlCalibrationController::_inputStickMin,        nullptr },
-        { stickFunctionAdditionalAxis1,   StateMachineStepExtensionHighHorz, &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
-        { stickFunctionAdditionalAxis1,   StateMachineStepExtensionLowHorz,  &RemoteControlCalibrationController::_inputStickMin,        nullptr },
-        { stickFunctionAdditionalAxis2,   StateMachineStepExtensionHighHorz, &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
-        { stickFunctionAdditionalAxis2,   StateMachineStepExtensionLowHorz,  &RemoteControlCalibrationController::_inputStickMin,        nullptr },
-        { stickFunctionAdditionalAxis3,   StateMachineStepExtensionHighHorz, &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
-        { stickFunctionAdditionalAxis3,   StateMachineStepExtensionLowHorz,  &RemoteControlCalibrationController::_inputStickMin,        nullptr },
-        { stickFunctionAdditionalAxis4,   StateMachineStepExtensionHighHorz, &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
-        { stickFunctionAdditionalAxis4,   StateMachineStepExtensionLowHorz,  &RemoteControlCalibrationController::_inputStickMin,        nullptr },
-        { stickFunctionAdditionalAxis5,   StateMachineStepExtensionHighHorz, &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
-        { stickFunctionAdditionalAxis5,   StateMachineStepExtensionLowHorz,  &RemoteControlCalibrationController::_inputStickMin,        nullptr },
-        { stickFunctionAdditionalAxis6,   StateMachineStepExtensionHighHorz, &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
-        { stickFunctionAdditionalAxis6,   StateMachineStepExtensionLowHorz,  &RemoteControlCalibrationController::_inputStickMin,        nullptr },
+        // stickFunction,                stepFunction,                       channelInputFn,                                            nextButtonFn
+        { stickFunctionMax,               StateMachineStepStickNeutral,       &RemoteControlCalibrationController::_inputCenterWaitBegin, &RemoteControlCalibrationController::_saveAllTrims },
+        { stickFunctionThrottle,          StateMachineStepThrottleUp,         &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
+        { stickFunctionThrottle,          StateMachineStepThrottleDown,       &RemoteControlCalibrationController::_inputStickMin,        nullptr },
+        { stickFunctionYaw,               StateMachineStepYawRight,           &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
+        { stickFunctionYaw,               StateMachineStepYawLeft,            &RemoteControlCalibrationController::_inputStickMin,        nullptr },
+        { stickFunctionRoll,              StateMachineStepRollRight,          &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
+        { stickFunctionRoll,              StateMachineStepRollLeft,           &RemoteControlCalibrationController::_inputStickMin,        nullptr },
+        { stickFunctionPitch,             StateMachineStepPitchUp,            &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
+        { stickFunctionPitch,             StateMachineStepPitchDown,          &RemoteControlCalibrationController::_inputStickMin,        nullptr },
+        { stickFunctionPitchExtension,    StateMachineStepExtensionHighVert,  &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
+        { stickFunctionPitchExtension,    StateMachineStepExtensionLowVert,   &RemoteControlCalibrationController::_inputStickMin,        nullptr },
+        { stickFunctionRollExtension,     StateMachineStepExtensionHighHorz,  &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
+        { stickFunctionRollExtension,     StateMachineStepExtensionLowHorz,   &RemoteControlCalibrationController::_inputStickMin,        nullptr },
+        { stickFunctionAdditionalAxis1,   StateMachineStepExtensionHighHorz,  &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
+        { stickFunctionAdditionalAxis1,   StateMachineStepExtensionLowHorz,   &RemoteControlCalibrationController::_inputStickMin,        nullptr },
+        { stickFunctionAdditionalAxis2,   StateMachineStepExtensionHighHorz,  &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
+        { stickFunctionAdditionalAxis2,   StateMachineStepExtensionLowHorz,   &RemoteControlCalibrationController::_inputStickMin,        nullptr },
+        { stickFunctionAdditionalAxis3,   StateMachineStepExtensionHighHorz,  &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
+        { stickFunctionAdditionalAxis3,   StateMachineStepExtensionLowHorz,   &RemoteControlCalibrationController::_inputStickMin,        nullptr },
+        { stickFunctionAdditionalAxis4,   StateMachineStepExtensionHighHorz,  &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
+        { stickFunctionAdditionalAxis4,   StateMachineStepExtensionLowHorz,   &RemoteControlCalibrationController::_inputStickMin,        nullptr },
+        { stickFunctionAdditionalAxis5,   StateMachineStepExtensionHighHorz,  &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
+        { stickFunctionAdditionalAxis5,   StateMachineStepExtensionLowHorz,   &RemoteControlCalibrationController::_inputStickMin,        nullptr },
+        { stickFunctionAdditionalAxis6,   StateMachineStepExtensionHighHorz,  &RemoteControlCalibrationController::_inputStickDetect,     nullptr },
+        { stickFunctionAdditionalAxis6,   StateMachineStepExtensionLowHorz,   &RemoteControlCalibrationController::_inputStickMin,        nullptr },
 
-        { stickFunctionMax,             StateMachineStepSwitchMinMax,   &RemoteControlCalibrationController::_inputSwitchMinMax,    &RemoteControlCalibrationController::_advanceState },
-        { stickFunctionMax,             StateMachineStepComplete,       nullptr,                                                    &RemoteControlCalibrationController::_saveCalibrationValues },
+        { stickFunctionMax,               StateMachineStepSwitchMinMax,       &RemoteControlCalibrationController::_inputSwitchMinMax,    &RemoteControlCalibrationController::_advanceState },
+        { stickFunctionMax,               StateMachineStepComplete,           nullptr,                                                    &RemoteControlCalibrationController::_saveCalibrationValues },
     }
 {
+    // clang-format on
     _resetInternalCalibrationValues();
     _loadCalibrationUISettings();
 
@@ -85,6 +89,7 @@ RemoteControlCalibrationController::RemoteControlCalibrationController(QObject *
         _centeredThrottle = true;
     }
 
+    // clang-format off
     _stepFunctionToMsgStringMap = {
         { StateMachineStepStickNeutral,      msgBeginThrottleCenter }, // Adjusted based on throttle centered or not
         { StateMachineStepThrottleUp,        msgThrottleUp },
@@ -103,8 +108,10 @@ RemoteControlCalibrationController::RemoteControlCalibrationController(QObject *
         { StateMachineStepSwitchMinMax,      msgSwitchMinMaxRC },
         { StateMachineStepComplete,          msgComplete },
     };
+    // clang-format on
 
     // Map for throttle centered neutral position
+    // clang-format off
     _bothStickDisplayPositionThrottleCenteredMap = {
         { StateMachineStepStickNeutral, {
             { 1, { _stickDisplayPositionCentered, _stickDisplayPositionCentered } },
@@ -203,8 +210,10 @@ RemoteControlCalibrationController::RemoteControlCalibrationController(QObject *
             { 4, { _stickDisplayPositionCentered, _stickDisplayPositionCentered } },
         }},
     };
+    // clang-format on
 
     // Map for throttle down neutral position
+    // clang-format off
     _bothStickDisplayPositionThrottleDownMap = {
         { StateMachineStepStickNeutral, {
             { 1, { _stickDisplayPositionCentered,       _stickDisplayPositionXCenteredYDown } },
@@ -304,6 +313,7 @@ RemoteControlCalibrationController::RemoteControlCalibrationController(QObject *
             { 4, { _stickDisplayPositionXCenteredYDown, _stickDisplayPositionCentered } },
         }},
     };
+    // clang-format on
 }
 
 RemoteControlCalibrationController::~RemoteControlCalibrationController()
@@ -367,9 +377,10 @@ void RemoteControlCalibrationController::_setupCurrentState()
     QString msg = QCoreApplication::translate("RemoteControlCalibrationController", _stepFunctionToMsgStringMap.value(state.stepFunction, ""));
     if (state.stepFunction == StateMachineStepExtensionHighHorz || state.stepFunction == StateMachineStepExtensionHighVert ||
         state.stepFunction == StateMachineStepExtensionLowHorz  || state.stepFunction == StateMachineStepExtensionLowVert) {
+        // clang-format off
         static const QMap <StickFunction, const char*> extensionNameMap = {
-            { stickFunctionPitchExtension,  QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Pitch") },
-            { stickFunctionRollExtension,   QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Roll") },
+            { stickFunctionPitchExtension,    QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Pitch") },
+            { stickFunctionRollExtension,     QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Roll") },
             { stickFunctionAdditionalAxis1,   QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Aux 1") },
             { stickFunctionAdditionalAxis2,   QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Aux 2") },
             { stickFunctionAdditionalAxis3,   QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Aux 3") },
@@ -377,6 +388,7 @@ void RemoteControlCalibrationController::_setupCurrentState()
             { stickFunctionAdditionalAxis5,   QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Aux 5") },
             { stickFunctionAdditionalAxis6,   QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Aux 6") },
         };
+        // clang-format on
         const char* extName = extensionNameMap.value(state.stickFunction, QT_TRANSLATE_NOOP("RemoteControlCalibrationController", "Unknown"));
         msg = msg.arg(QCoreApplication::translate("RemoteControlCalibrationController", extName));
     }

@@ -77,10 +77,12 @@ bool RallyPointController::load(const QJsonObject& json, QString& errorString)
         return true;
     }
 
+    // clang-format off
     QList<JsonParsing::KeyValidateInfo> keyInfoList = {
-        { JsonParsing::jsonVersionKey,   QJsonValue::Double, true },
+        { JsonParsing::jsonVersionKey,  QJsonValue::Double, true },
         { _jsonPointsKey,               QJsonValue::Array,  true },
     };
+    // clang-format on
     if (!JsonParsing::validateKeys(json, keyInfoList, errorString)) {
         return false;
     }

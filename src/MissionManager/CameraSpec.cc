@@ -55,6 +55,7 @@ void CameraSpec::save(QJsonObject& json) const
 
 bool CameraSpec::load(const QJsonObject& json, QString& errorString)
 {
+    // clang-format off
     QList<JsonParsing::KeyValidateInfo> keyInfoList = {
         { _sensorWidthName,         QJsonValue::Double, true },
         { _sensorHeightName,        QJsonValue::Double, true },
@@ -65,6 +66,7 @@ bool CameraSpec::load(const QJsonObject& json, QString& errorString)
         { _fixedOrientationName,    QJsonValue::Bool,   true },
         { _minTriggerIntervalName,  QJsonValue::Double, true },
     };
+    // clang-format on
     if (!JsonParsing::validateKeys(json, keyInfoList, errorString)) {
         return false;
     }

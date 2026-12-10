@@ -70,11 +70,13 @@ SimpleMissionItem::SimpleMissionItem(PlanMasterController* masterController, boo
         QGroundControlQmlGlobal::AltitudeFrame   altFrame;
     };
 
+    // clang-format off
     const struct MavFrame2AltFrame_s rgMavFrame2AltFrame[] = {
         { MAV_FRAME_GLOBAL_TERRAIN_ALT,     QGroundControlQmlGlobal::AltitudeFrameTerrain },
         { MAV_FRAME_GLOBAL,                 QGroundControlQmlGlobal::AltitudeFrameAbsolute },
         { MAV_FRAME_GLOBAL_RELATIVE_ALT,    QGroundControlQmlGlobal::AltitudeFrameRelative },
     };
+    // clang-format on
     _altitudeFrame = QGroundControlQmlGlobal::AltitudeFrameRelative;
     for (size_t i=0; i<sizeof(rgMavFrame2AltFrame)/sizeof(rgMavFrame2AltFrame[0]); i++) {
         const MavFrame2AltFrame_s& pMavFrame2AltFrame = rgMavFrame2AltFrame[i];
@@ -297,11 +299,13 @@ bool SimpleMissionItem::load(const QJsonObject& json, int sequenceNumber, QStrin
 
     if (specifiesAltitude()) {
         if (json.contains(_jsonAltitudeModeKey) || json.contains(_jsonAltitudeKey) || json.contains(_jsonAMSLAltAboveTerrainKey)) {
+            // clang-format off
             QList<JsonParsing::KeyValidateInfo> keyInfoList = {
                 { _jsonAltitudeModeKey,         QJsonValue::Double, true },
                 { _jsonAltitudeKey,             QJsonValue::Double, true },
-                { _jsonAMSLAltAboveTerrainKey,  QJsonValue::Null, true },
+                { _jsonAMSLAltAboveTerrainKey,  QJsonValue::Null,   true },
             };
+            // clang-format on
             if (!JsonParsing::validateKeys(json, keyInfoList, errorString)) {
                 return false;
             }

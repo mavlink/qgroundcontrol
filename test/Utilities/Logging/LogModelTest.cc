@@ -120,6 +120,7 @@ void LogModelTest::_maxEntries()
 
 static void populateWithMixedEntries(LogModel &model)
 {
+    // clang-format off
     const struct { LogEntry::Level level; QString category; QString message; } data[] = {
         {LogEntry::Debug,    QStringLiteral("cat.a"), QStringLiteral("debug msg")},
         {LogEntry::Info,     QStringLiteral("cat.b"), QStringLiteral("info msg")},
@@ -127,6 +128,7 @@ static void populateWithMixedEntries(LogModel &model)
         {LogEntry::Critical, QStringLiteral("cat.c"), QStringLiteral("error 42")},
         {LogEntry::Info,     QStringLiteral("cat.b"), QStringLiteral("another info")},
     };
+    // clang-format on
     for (const auto &d : data) {
         LogEntry entry;
         entry.level = d.level;

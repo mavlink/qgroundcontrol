@@ -46,10 +46,12 @@ void CompInfoGeneral::setJson(const QString& metadataJsonFileName)
 
     QJsonObject jsonObj = jsonDoc.object();
 
+    // clang-format off
     QList<JsonParsing::KeyValidateInfo> keyInfoList = {
-        { JsonParsing::jsonVersionKey,           QJsonValue::Double, true },
-        { _jsonMetadataTypesKey,   QJsonValue::Array,  true },
+        { JsonParsing::jsonVersionKey, QJsonValue::Double, true },
+        { _jsonMetadataTypesKey,       QJsonValue::Array,  true },
     };
+    // clang-format on
     if (!JsonParsing::validateKeys(jsonObj, keyInfoList, errorString)) {
         qCWarning(CompInfoGeneralLog) << "Metadata json validation failed: compid:" << compId << errorString;
         return;

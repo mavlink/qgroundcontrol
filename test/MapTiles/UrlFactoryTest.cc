@@ -88,6 +88,7 @@ void UrlFactoryTest::_testCacheIdsArePermanent()
     // The tile cache stores these with every tile, tile set and pending download, so a changed
     // number hands cached tiles to another provider. Never edit or reuse one: a new provider
     // gets a new number, wherever it sits in the provider list, and a removed one keeps its row.
+    // clang-format off
     const QHash<QString, int> permanentIds = {
         {QStringLiteral("Google Street Map"), 1},    {QStringLiteral("Google Satellite"), 2},
         {QStringLiteral("Google Terrain"), 3},       {QStringLiteral("Google Hybrid"), 4},
@@ -111,6 +112,7 @@ void UrlFactoryTest::_testCacheIdsArePermanent()
         {QStringLiteral("CustomURL Custom"), 39},    {QStringLiteral("Copernicus"), 40},
         {QStringLiteral("Terrarium"), 41},           {QStringLiteral("QGC Terrain"), 42},
     };
+    // clang-format on
 
     // The whole table, not only the providers of this build: some are compiled out or removed
     const QList<int> numbers = permanentIds.values();

@@ -234,6 +234,7 @@ bool SurveyComplexItem::load(const QJsonObject& complexObject, int sequenceNumbe
 
 bool SurveyComplexItem::_loadV4V5(const QJsonObject& complexObject, int sequenceNumber, QString& errorString, int version, bool forPresets)
 {
+    // clang-format off
     QList<JsonParsing::KeyValidateInfo> keyInfoList = {
         { VisualMissionItem::jsonTypeKey,               QJsonValue::String, true },
         { ComplexMissionItem::jsonComplexItemTypeKey,   QJsonValue::String, true },
@@ -241,6 +242,7 @@ bool SurveyComplexItem::_loadV4V5(const QJsonObject& complexObject, int sequence
         { _jsonGridAngleKey,                            QJsonValue::Double, true },
         { _jsonFlyAlternateTransectsKey,                QJsonValue::Bool,   false },
     };
+    // clang-format on
 
     if(version == 5) {
         JsonParsing::KeyValidateInfo jSplitPolygon = { _jsonSplitConcavePolygonsKey, QJsonValue::Bool, true };
@@ -289,6 +291,7 @@ bool SurveyComplexItem::_loadV4V5(const QJsonObject& complexObject, int sequence
 
 bool SurveyComplexItem::_loadV3(const QJsonObject& complexObject, int sequenceNumber, QString& errorString)
 {
+    // clang-format off
     QList<JsonParsing::KeyValidateInfo> mainKeyInfoList = {
         { VisualMissionItem::jsonTypeKey,               QJsonValue::String, true },
         { ComplexMissionItem::jsonComplexItemTypeKey,   QJsonValue::String, true },
@@ -302,6 +305,7 @@ bool SurveyComplexItem::_loadV3(const QJsonObject& complexObject, int sequenceNu
         { _jsonV3Refly90DegreesKey,                     QJsonValue::Bool,   false },
         { _jsonV3CameraTriggerInTurnaroundKey,          QJsonValue::Bool,   false },    // Should really be required, but it was missing from initial code due to bug
     };
+    // clang-format on
     if (!JsonParsing::validateKeys(complexObject, mainKeyInfoList, errorString)) {
         return false;
     }
@@ -327,6 +331,7 @@ bool SurveyComplexItem::_loadV3(const QJsonObject& complexObject, int sequenceNu
 
     bool manualGrid = complexObject[_jsonV3ManualGridKey].toBool(true);
 
+    // clang-format off
     QList<JsonParsing::KeyValidateInfo> gridKeyInfoList = {
         { _jsonV3GridAltitudeKey,           QJsonValue::Double, true },
         { _jsonV3GridAltitudeRelativeKey,   QJsonValue::Bool,   true },
@@ -335,6 +340,7 @@ bool SurveyComplexItem::_loadV3(const QJsonObject& complexObject, int sequenceNu
         { _jsonEntryPointKey,               QJsonValue::Double, false },
         { _jsonV3TurnaroundDistKey,         QJsonValue::Double, true },
     };
+    // clang-format on
     QJsonObject gridObject = complexObject[_jsonV3GridObjectKey].toObject();
     if (!JsonParsing::validateKeys(gridObject, gridKeyInfoList, errorString)) {
         _ignoreRecalc = false;
@@ -372,6 +378,7 @@ bool SurveyComplexItem::_loadV3(const QJsonObject& complexObject, int sequenceNu
             cameraObject.remove(incorrectImageSideOverlap);
         }
 
+        // clang-format off
         QList<JsonParsing::KeyValidateInfo> cameraKeyInfoList = {
             { _jsonV3GroundResolutionKey,           QJsonValue::Double, true },
             { _jsonV3FrontalOverlapKey,             QJsonValue::Double, true },
@@ -385,6 +392,7 @@ bool SurveyComplexItem::_loadV3(const QJsonObject& complexObject, int sequenceNu
             { _jsonV3CameraOrientationLandscapeKey, QJsonValue::Bool,   true },
             { _jsonV3CameraMinTriggerIntervalKey,   QJsonValue::Double, false },
         };
+        // clang-format on
         if (!JsonParsing::validateKeys(cameraObject, cameraKeyInfoList, errorString)) {
             _ignoreRecalc = false;
             return false;

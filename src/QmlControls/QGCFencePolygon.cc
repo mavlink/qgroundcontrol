@@ -45,10 +45,12 @@ bool QGCFencePolygon::loadFromJson(const QJsonObject& json, bool required, QStri
 {
     errorString.clear();
 
+    // clang-format off
     QList<JsonParsing::KeyValidateInfo> keyInfoList = {
-        { JsonParsing::jsonVersionKey,   QJsonValue::Double, true },
+        { JsonParsing::jsonVersionKey,  QJsonValue::Double, true },
         { _jsonInclusionKey,            QJsonValue::Bool,   true },
     };
+    // clang-format on
     if (!JsonParsing::validateKeys(json, keyInfoList, errorString)) {
         return false;
     }

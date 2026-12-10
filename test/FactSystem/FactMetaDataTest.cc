@@ -15,6 +15,7 @@
 
 void FactMetaDataTest::_stringToTypeRoundTrip_test()
 {
+    // clang-format off
     const QList<QPair<QString, FactMetaData::ValueType_t>> knownTypes = {
         {"Uint8",          FactMetaData::valueTypeUint8},
         {"Int8",           FactMetaData::valueTypeInt8},
@@ -31,6 +32,7 @@ void FactMetaDataTest::_stringToTypeRoundTrip_test()
         {"ElapsedSeconds", FactMetaData::valueTypeElapsedTimeInSeconds},
         {"Custom",         FactMetaData::valueTypeCustom},
     };
+    // clang-format on
 
     for (const auto &[typeStr, expectedType] : knownTypes) {
         bool unknownType = false;

@@ -8,6 +8,7 @@ FirmwarePlugin::remapParamNameMajorVersionMap_t ArduCopterFirmwarePlugin::_remap
 ArduCopterFirmwarePlugin::ArduCopterFirmwarePlugin(QObject *parent)
     : APMFirmwarePlugin(parent)
 {
+    // clang-format off
     _setModeEnumToModeStringMapping({
         { APMCopterMode::STABILIZE,    _stabilizeFlightMode     },
         { APMCopterMode::ACRO,         _acroFlightMode          },
@@ -36,7 +37,9 @@ ArduCopterFirmwarePlugin::ArduCopterFirmwarePlugin(QObject *parent)
         { APMCopterMode::AUTO_RTL,     _autoRTLFlightMode       },
         { APMCopterMode::TURTLE,       _turtleFlightMode        },
     });
+    // clang-format on
 
+    // clang-format off
     static FlightModeList availableFlightModes = {
         // Mode Name             , Custom Mode                CanBeSet  adv
         { _stabilizeFlightMode   , APMCopterMode::STABILIZE,     true , true },
@@ -66,6 +69,7 @@ ArduCopterFirmwarePlugin::ArduCopterFirmwarePlugin(QObject *parent)
         { _autoRTLFlightMode     , APMCopterMode::AUTO_RTL,      true , true },
         { _turtleFlightMode      , APMCopterMode::TURTLE,        true , true },
     };
+    // clang-format on
     updateAvailableFlightModes(availableFlightModes);
 
     if (!_remapParamNameIntialized) {

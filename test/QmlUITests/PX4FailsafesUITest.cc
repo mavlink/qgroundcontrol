@@ -123,10 +123,12 @@ void PX4FailsafesUITest::_activeFilterHidesInactiveFailsafes()
                         // Turn off every Vehicle Health failsafe the vehicle has on, with the page open so it marks the
                         // reboot-required ones instead of showing the reboot notice
                         const QList<QPair<QString, int>> disabled = {
+                            // clang-format off
                             {QStringLiteral("FD_FAIL_R"), 0},       {QStringLiteral("FD_FAIL_P"), 0},
                             {QStringLiteral("FD_ACT_EN"), 0},       {QStringLiteral("FD_ESCS_EN"), 0},
                             {QStringLiteral("FD_IMB_PROP_THR"), 0},
                         };
+                        // clang-format on
                         for (const auto& [name, value] : disabled) {
                             Fact* const fact =
                                 vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, name);

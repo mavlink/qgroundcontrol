@@ -12,6 +12,7 @@ namespace {
 // Port index -> tag, from serial_ports in PX4's Tools/serial/generate_config.py. PX4 never reuses or changes an index.
 const QHash<int, QString>& portTags()
 {
+    // clang-format off
     static const QHash<int, QString> tags = {
         {1, QStringLiteral("URT1")},   {2, QStringLiteral("URT2")},   {3, QStringLiteral("URT3")},
         {4, QStringLiteral("URT4")},   {5, QStringLiteral("URT5")},   {6, QStringLiteral("URT6")},
@@ -21,6 +22,7 @@ const QHash<int, QString>& portTags()
         {203, QStringLiteral("GPS3")}, {300, QStringLiteral("RC")},   {301, QStringLiteral("WIFI")},
         {401, QStringLiteral("EXT2")},
     };
+    // clang-format on
     return tags;
 }
 
