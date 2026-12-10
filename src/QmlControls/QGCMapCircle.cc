@@ -1,5 +1,4 @@
 #include "QGCMapCircle.h"
-#include "GeoJsonHelper.h"
 #include "JsonParsing.h"
 #include "ParameterManager.h"
 
@@ -70,7 +69,7 @@ void QGCMapCircle::saveToJson(QJsonObject& json)
     QJsonValue jsonValue;
     QJsonObject circleObject;
 
-    GeoJsonHelper::saveGeoCoordinate(_center, false /* writeAltitude*/, jsonValue);
+    JsonParsing::saveGeoCoordinate(_center, false /* writeAltitude*/, jsonValue);
     circleObject.insert(_jsonCenterKey, jsonValue);
     circleObject.insert(_jsonRadiusKey, _radius.rawValue().toDouble());
 
@@ -99,7 +98,8 @@ bool QGCMapCircle::loadFromJson(const QJsonObject& json, QString& errorString)
     }
 
     QGeoCoordinate center;
-    if (!GeoJsonHelper::loadGeoCoordinate(circleObject[_jsonCenterKey], false /* altitudeRequired */, center, errorString)) {
+    if (!JsonParsing::loadGeoCoordinate(circleObject[_jsonCenterKey], false /* altitudeRequired */, center,
+                                        errorString)) {
         return false;
     }
     setCenter(center);

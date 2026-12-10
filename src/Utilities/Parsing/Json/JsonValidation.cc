@@ -7,7 +7,7 @@
 #include <QtCore/QUtf8StringView>
 #include <QtCore/QVarLengthArray>
 
-namespace {
+namespace JsonParsing {
 
 QString jsonValueTypeToString(QJsonValue::Type type)
 {
@@ -32,6 +32,10 @@ QString jsonValueTypeToString(QJsonValue::Type type)
     return QObject::tr("Unknown type: %1").arg(type);
 }
 
+}  // namespace JsonParsing
+
+namespace {
+
 bool validateMissingKeys(const QStringList& missingKeys, QString& errorString)
 {
     if (missingKeys.isEmpty()) {
@@ -54,8 +58,9 @@ bool validateValueType(const QString& key, QJsonValue::Type actual, QJsonValue::
     if (valueTypeMatches(actual, expected)) {
         return true;
     }
-    errorString = QObject::tr("Incorrect value type - key:type:expected %1:%2:%3")
-                      .arg(key, jsonValueTypeToString(actual), jsonValueTypeToString(expected));
+    errorString =
+        QObject::tr("Incorrect value type - key:type:expected %1:%2:%3")
+            .arg(key, JsonParsing::jsonValueTypeToString(actual), JsonParsing::jsonValueTypeToString(expected));
     return false;
 }
 

@@ -51,7 +51,7 @@ qgc_add_portable_test(SecureMemoryTest ../Utilities/SecureMemoryTest)
 target_include_directories(SecureMemoryTest PRIVATE ${PROJECT_SOURCE_DIR}/src/Utilities/Memory)
 
 qgc_add_portable_test(JsonHelperTest ../Utilities/Parsing/Json/JsonHelperTest)
-target_link_libraries(JsonHelperTest PRIVATE QGCGeoFormats QGCParsing)
+target_link_libraries(JsonHelperTest PRIVATE QGCParsing)
 
 qgc_add_portable_test(GeoTest ../Utilities/Geo/GeoTest)
 target_link_libraries(GeoTest PRIVATE QGCGeoMath)

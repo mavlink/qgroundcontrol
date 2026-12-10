@@ -7,7 +7,6 @@
 #include "AppSettings.h"
 #include "FirmwarePlugin.h"
 #include "GeoFenceManager.h"
-#include "GeoJsonHelper.h"
 #include "JsonParsing.h"
 #include "MissionController.h"
 #include "ParameterManager.h"
@@ -176,7 +175,8 @@ bool GeoFenceController::load(const QJsonObject& json, QString& errorString)
     _updateHomeCircleCenters();
 
     if (json.contains(_jsonBreachReturnKey)) {
-        if (!GeoJsonHelper::loadGeoCoordinate(json[_jsonBreachReturnKey], true /* altitudeRequred */, _breachReturnPoint, errorString)) {
+        if (!JsonParsing::loadGeoCoordinate(json[_jsonBreachReturnKey], true /* altitudeRequired */, _breachReturnPoint,
+                                            errorString)) {
             return false;
         }
         _breachReturnAltitudeFact.setRawValue(_breachReturnPoint.altitude());
@@ -217,7 +217,7 @@ void GeoFenceController::save(QJsonObject& json)
         QJsonValue jsonCoordinate;
 
         _breachReturnPoint.setAltitude(_breachReturnAltitudeFact.rawValue().toDouble());
-        GeoJsonHelper::saveGeoCoordinate(_breachReturnPoint, true /* writeAltitude */, jsonCoordinate);
+        JsonParsing::saveGeoCoordinate(_breachReturnPoint, true /* writeAltitude */, jsonCoordinate);
         json[_jsonBreachReturnKey] = jsonCoordinate;
     }
 }
