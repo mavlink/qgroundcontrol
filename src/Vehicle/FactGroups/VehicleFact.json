@@ -25,6 +25,20 @@
     "units":            "deg"
 },
 {
+    "name":             "headingSetpoint",
+    "shortDesc": "Heading Setpoint",
+    "type":             "double",
+    "decimalPlaces":    0,
+    "units":            "deg"
+},
+{
+    "name":             "courseSetpoint",
+    "shortDesc": "Course Setpoint",
+    "type":             "double",
+    "decimalPlaces":    0,
+    "units":            "deg"
+},
+{
     "name":             "rollRate",
     "shortDesc": "Roll Rate",
     "type":             "double",
@@ -48,6 +62,21 @@
 {
     "name":             "groundSpeed",
     "shortDesc": "Ground Speed",
+    "type":             "double",
+    "decimalPlaces":    1,
+    "units":            "m/s"
+},
+{
+    "name":             "groundSpeedSetpoint",
+    "shortDesc": "Ground Speed Setpoint",
+    "type":             "double",
+    "decimalPlaces":    1,
+    "units":            "m/s"
+},
+{
+    "name":             "speedError",
+    "shortDesc": "Speed Error",
+    "longDesc": "Speed setpoint minus current speed, of the setpoint's type (air, ground or water speed)",
     "type":             "double",
     "decimalPlaces":    1,
     "units":            "m/s"

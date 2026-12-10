@@ -10,10 +10,14 @@ class VehicleFactGroup : public FactGroup
     Q_PROPERTY(Fact* roll                   READ roll                   CONSTANT)
     Q_PROPERTY(Fact* pitch                  READ pitch                  CONSTANT)
     Q_PROPERTY(Fact* heading                READ heading                CONSTANT)
+    Q_PROPERTY(Fact* headingSetpoint        READ headingSetpoint        CONSTANT)
+    Q_PROPERTY(Fact* courseSetpoint         READ courseSetpoint         CONSTANT)
     Q_PROPERTY(Fact* rollRate               READ rollRate               CONSTANT)
     Q_PROPERTY(Fact* pitchRate              READ pitchRate              CONSTANT)
     Q_PROPERTY(Fact* yawRate                READ yawRate                CONSTANT)
     Q_PROPERTY(Fact* groundSpeed            READ groundSpeed            CONSTANT)
+    Q_PROPERTY(Fact* groundSpeedSetpoint    READ groundSpeedSetpoint    CONSTANT)
+    Q_PROPERTY(Fact* speedError             READ speedError             CONSTANT)
     Q_PROPERTY(Fact* airSpeed               READ airSpeed               CONSTANT)
     Q_PROPERTY(Fact* airSpeedSetpoint       READ airSpeedSetpoint       CONSTANT)
     Q_PROPERTY(Fact* climbRate              READ climbRate              CONSTANT)
@@ -46,12 +50,16 @@ public:
     Fact* roll() { return &_rollFact; }
     Fact* pitch() { return &_pitchFact; }
     Fact* heading() { return &_headingFact; }
+    Fact* headingSetpoint() { return &_headingSetpointFact; }
+    Fact* courseSetpoint() { return &_courseSetpointFact; }
     Fact* rollRate() { return &_rollRateFact; }
     Fact* pitchRate() { return &_pitchRateFact; }
     Fact* yawRate() { return &_yawRateFact; }
     Fact* airSpeed() { return &_airSpeedFact; }
     Fact* airSpeedSetpoint() { return &_airSpeedSetpointFact; }
     Fact* groundSpeed() { return &_groundSpeedFact; }
+    Fact* groundSpeedSetpoint() { return &_groundSpeedSetpointFact; }
+    Fact* speedError() { return &_speedErrorFact; }
     Fact* climbRate() { return &_climbRateFact; }
     Fact* altitudeRelative() { return &_altitudeRelativeFact; }
     Fact* altitudeAMSL() { return &_altitudeAMSLFact; }
@@ -89,14 +97,20 @@ protected:
     void _handleRawImuTemp(const mavlink_message_t& message);
     void _handleNavControllerOutput(const mavlink_message_t& message);
     void _handleRangefinder(const mavlink_message_t& message);
+    /// Setpoints from a NAV_CONTROLLER_OUTPUT sender which fills in setpoint_flags
+    void _updateNavControllerSetpoints(uint8_t flags, uint8_t speedType, uint16_t navHeading, uint16_t navCourse, float navAlt, float navSpeed, float navSpeedError);
 
     Fact _rollFact = Fact(0, QStringLiteral("roll"), FactMetaData::valueTypeDouble);
     Fact _pitchFact = Fact(0, QStringLiteral("pitch"), FactMetaData::valueTypeDouble);
     Fact _headingFact = Fact(0, QStringLiteral("heading"), FactMetaData::valueTypeDouble);
+    Fact _headingSetpointFact = Fact(0, QStringLiteral("headingSetpoint"), FactMetaData::valueTypeDouble);
+    Fact _courseSetpointFact = Fact(0, QStringLiteral("courseSetpoint"), FactMetaData::valueTypeDouble);
     Fact _rollRateFact = Fact(0, QStringLiteral("rollRate"), FactMetaData::valueTypeDouble);
     Fact _pitchRateFact = Fact(0, QStringLiteral("pitchRate"), FactMetaData::valueTypeDouble);
     Fact _yawRateFact = Fact(0, QStringLiteral("yawRate"), FactMetaData::valueTypeDouble);
     Fact _groundSpeedFact = Fact(0, QStringLiteral("groundSpeed"), FactMetaData::valueTypeDouble);
+    Fact _groundSpeedSetpointFact = Fact(0, QStringLiteral("groundSpeedSetpoint"), FactMetaData::valueTypeDouble);
+    Fact _speedErrorFact = Fact(0, QStringLiteral("speedError"), FactMetaData::valueTypeDouble);
     Fact _airSpeedFact = Fact(0, QStringLiteral("airSpeed"), FactMetaData::valueTypeDouble);
     Fact _airSpeedSetpointFact = Fact(0, QStringLiteral("airSpeedSetpoint"), FactMetaData::valueTypeDouble);
     Fact _climbRateFact = Fact(0, QStringLiteral("climbRate"), FactMetaData::valueTypeDouble);
@@ -132,6 +146,10 @@ private:
     void _handleAttitudeWorker(double rollRadians, double pitchRadians, double yawRadians);
 
     bool _receivingAttitudeQuaternion = false;
+
+    // Set once a NAV_CONTROLLER_OUTPUT has had setpoint_flags, and never cleared: such a sender sends no flags while
+    // it controls nothing, which is not the same as a sender that predates the setpoint fields
+    bool _navControllerSetpointFlagsSeen = false;
 
     // Low-pass filter state for rcRSSI. 255 is the sentinel "invalid/uninitialized" value.
     double _rcRSSIStore = 255.0;
