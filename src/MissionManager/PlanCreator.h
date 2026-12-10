@@ -20,9 +20,11 @@ public:
     /// @param planMasterController also used as the QObject parent
     PlanCreator(PlanMasterController* planMasterController, QString name, QString imageResource, QList<QGCMAVLinkTypes::VehicleClass_t> supportedVehicleClasses, bool blankPlan = false);
 
-    Q_PROPERTY(QString  name            MEMBER _name            CONSTANT)
-    Q_PROPERTY(QString  imageResource   MEMBER _imageResource   CONSTANT)
-    Q_PROPERTY(bool     blankPlan       MEMBER _blankPlan       CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString name          MEMBER _name          CONSTANT)
+    Q_PROPERTY(QString imageResource MEMBER _imageResource CONSTANT)
+    Q_PROPERTY(bool    blankPlan     MEMBER _blankPlan     CONSTANT)
+    // clang-format on
 
     Q_INVOKABLE virtual void createPlan(const QGeoCoordinate& mapCenterCoord) = 0;
 

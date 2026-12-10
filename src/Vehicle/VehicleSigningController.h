@@ -27,8 +27,9 @@ class VehicleSigningController : public QObject
     QML_UNCREATABLE("")
 
 public:
-    Q_PROPERTY(
-        SigningStatus signingStatus READ signingStatus BINDABLE bindableSigningStatus NOTIFY signingStatusChanged)
+    // clang-format off
+    Q_PROPERTY(SigningStatus signingStatus READ signingStatus BINDABLE bindableSigningStatus NOTIFY signingStatusChanged)
+    // clang-format on
 
     explicit VehicleSigningController(Vehicle* vehicle);
     ~VehicleSigningController() override;

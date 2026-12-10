@@ -78,7 +78,10 @@ private:
 class DirtyObject : public QObject
 {
     Q_OBJECT
+
+    // clang-format off
     Q_PROPERTY(bool dirty READ dirty WRITE setDirty NOTIFY dirtyChanged)
+    // clang-format on
 
 public:
     explicit DirtyObject(QObject* parent = nullptr) : QObject(parent) {}

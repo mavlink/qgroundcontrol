@@ -17,8 +17,10 @@ class CityMapGeometry : public QQuick3DGeometry
 
     friend class CityMapGeometryTest;
 
+    // clang-format off
     Q_PROPERTY(QString              modelName   READ modelName   WRITE setModelName   NOTIFY modelNameChanged)
-    Q_PROPERTY(Viewer3DMapProvider *mapProvider  READ mapProvider WRITE setMapProvider NOTIFY mapProviderChanged)
+    Q_PROPERTY(Viewer3DMapProvider* mapProvider READ mapProvider WRITE setMapProvider NOTIFY mapProviderChanged)
+    // clang-format on
 
 public:
     CityMapGeometry();

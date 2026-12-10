@@ -13,10 +13,13 @@ class SettingsFact : public Fact
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
+
+    // clang-format off
     /// Whether this setting should be shown in the UI. When false the setting is
     /// hidden from the user and its value is forced to the default. Controlled by
     /// QGCCorePlugin::adjustSettingMetaData and settings-override JSON files.
     Q_PROPERTY(bool userVisible MEMBER _userVisible CONSTANT)
+    // clang-format on
 
 public:
     explicit SettingsFact(QObject *parent = nullptr);

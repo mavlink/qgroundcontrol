@@ -20,18 +20,20 @@ public:
     Actuators(QObject* parent, Vehicle* vehicle);
     ~Actuators() = default;
 
-    Q_PROPERTY(QmlObjectListModel* actuatorOutputs         READ actuatorOutputs           NOTIFY actuatorOutputsChanged)
-    Q_PROPERTY(QmlObjectListModel* actuatorActions         READ actuatorActions           NOTIFY actuatorActionsChanged)
-    Q_PROPERTY(bool isMultirotor                           READ isMultirotor              CONSTANT)
-    Q_PROPERTY(bool imageRefreshFlag                       READ imageRefreshFlag          NOTIFY imageRefreshFlagChanged)
-    Q_PROPERTY(bool hasUnsetRequiredFunctions              READ hasUnsetRequiredFunctions NOTIFY hasUnsetRequiredFunctionsChanged)
-    Q_PROPERTY(bool motorAssignmentActive                  READ motorAssignmentActive     NOTIFY motorAssignmentActiveChanged)
-    Q_PROPERTY(bool motorAssignmentEnabled                 READ motorAssignmentEnabled    NOTIFY motorAssignmentEnabledChanged)
-    Q_PROPERTY(QString motorAssignmentMessage              READ motorAssignmentMessage    NOTIFY motorAssignmentMessageChanged)
+    // clang-format off
+    Q_PROPERTY(bool                           isMultirotor READ isMultirotor CONSTANT)
+    Q_PROPERTY(ActuatorTesting::ActuatorTest* actuatorTest READ actuatorTest CONSTANT)
+    Q_PROPERTY(Mixer::Mixers*                 mixer        READ mixer        CONSTANT)
 
-    Q_PROPERTY(ActuatorTesting::ActuatorTest* actuatorTest                      READ actuatorTest              CONSTANT)
-    Q_PROPERTY(Mixer::Mixers* mixer                                             READ mixer                     CONSTANT)
-    Q_PROPERTY(ActuatorOutputs::ActuatorOutput* selectedActuatorOutput          READ selectedActuatorOutput    NOTIFY selectedActuatorOutputChanged)
+    Q_PROPERTY(QmlObjectListModel*              actuatorOutputs           READ actuatorOutputs           NOTIFY actuatorOutputsChanged)
+    Q_PROPERTY(QmlObjectListModel*              actuatorActions           READ actuatorActions           NOTIFY actuatorActionsChanged)
+    Q_PROPERTY(bool                             imageRefreshFlag          READ imageRefreshFlag          NOTIFY imageRefreshFlagChanged)
+    Q_PROPERTY(bool                             hasUnsetRequiredFunctions READ hasUnsetRequiredFunctions NOTIFY hasUnsetRequiredFunctionsChanged)
+    Q_PROPERTY(bool                             motorAssignmentActive     READ motorAssignmentActive     NOTIFY motorAssignmentActiveChanged)
+    Q_PROPERTY(bool                             motorAssignmentEnabled    READ motorAssignmentEnabled    NOTIFY motorAssignmentEnabledChanged)
+    Q_PROPERTY(QString                          motorAssignmentMessage    READ motorAssignmentMessage    NOTIFY motorAssignmentMessageChanged)
+    Q_PROPERTY(ActuatorOutputs::ActuatorOutput* selectedActuatorOutput    READ selectedActuatorOutput    NOTIFY selectedActuatorOutputChanged)
+    // clang-format on
 
     Q_INVOKABLE void imageClicked(QSizeF displaySize, float x, float y);
 

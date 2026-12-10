@@ -35,11 +35,14 @@ class GeoScene : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(GeoMapCamera* camera READ camera WRITE setCamera NOTIFY cameraChanged)
-    Q_PROPERTY(QPointF sceneOrigin READ sceneOrigin NOTIFY sceneOriginChanged)
-    Q_PROPERTY(qreal verticalScale READ verticalScale NOTIFY sceneOriginChanged)
-    Q_PROPERTY(qreal terrainScale READ terrainScale WRITE setTerrainScale NOTIFY terrainScaleChanged)
-    Q_PROPERTY(QObject* content3D READ content3D WRITE setContent3D NOTIFY content3DChanged)
+
+    // clang-format off
+    Q_PROPERTY(GeoMapCamera* camera        READ camera        WRITE setCamera       NOTIFY cameraChanged)
+    Q_PROPERTY(QPointF       sceneOrigin   READ sceneOrigin                         NOTIFY sceneOriginChanged)
+    Q_PROPERTY(qreal         verticalScale READ verticalScale                       NOTIFY sceneOriginChanged)
+    Q_PROPERTY(qreal         terrainScale  READ terrainScale  WRITE setTerrainScale NOTIFY terrainScaleChanged)
+    Q_PROPERTY(QObject*      content3D     READ content3D     WRITE setContent3D    NOTIFY content3DChanged)
+    // clang-format on
 
 public:
     explicit GeoScene(QObject* parent = nullptr);

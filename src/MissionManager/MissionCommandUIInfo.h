@@ -45,19 +45,21 @@ public:
     MissionCmdParamInfo(const MissionCmdParamInfo& other, QObject* parent = nullptr);
     const MissionCmdParamInfo& operator=(const MissionCmdParamInfo& other);
 
-    Q_PROPERTY(int          decimalPlaces   READ decimalPlaces  CONSTANT)
-    Q_PROPERTY(double       defaultValue    READ defaultValue   CONSTANT)
-    Q_PROPERTY(QStringList  enumStrings     READ enumStrings    CONSTANT)
-    Q_PROPERTY(QVariantList enumValues      READ enumValues     CONSTANT)
-    Q_PROPERTY(QString      label           READ label          CONSTANT)
-    Q_PROPERTY(int          param           READ param          CONSTANT)
-    Q_PROPERTY(QString      units           READ units          CONSTANT)
-    Q_PROPERTY(bool         nanUnchanged    READ nanUnchanged   CONSTANT)
-    Q_PROPERTY(double       min             READ min            CONSTANT)
-    Q_PROPERTY(double       max             READ max            CONSTANT)
-    Q_PROPERTY(double       userMin         READ userMin        CONSTANT)
-    Q_PROPERTY(double       userMax         READ userMax        CONSTANT)
-    Q_PROPERTY(bool         advanced        READ advanced       CONSTANT)
+    // clang-format off
+    Q_PROPERTY(int          decimalPlaces READ decimalPlaces CONSTANT)
+    Q_PROPERTY(double       defaultValue  READ defaultValue  CONSTANT)
+    Q_PROPERTY(QStringList  enumStrings   READ enumStrings   CONSTANT)
+    Q_PROPERTY(QVariantList enumValues    READ enumValues    CONSTANT)
+    Q_PROPERTY(QString      label         READ label         CONSTANT)
+    Q_PROPERTY(int          param         READ param         CONSTANT)
+    Q_PROPERTY(QString      units         READ units         CONSTANT)
+    Q_PROPERTY(bool         nanUnchanged  READ nanUnchanged  CONSTANT)
+    Q_PROPERTY(double       min           READ min           CONSTANT)
+    Q_PROPERTY(double       max           READ max           CONSTANT)
+    Q_PROPERTY(double       userMin       READ userMin       CONSTANT)
+    Q_PROPERTY(double       userMax       READ userMax       CONSTANT)
+    Q_PROPERTY(bool         advanced      READ advanced      CONSTANT)
+    // clang-format on
 
     int             decimalPlaces   (void) const { return _decimalPlaces; }
     double          defaultValue    (void) const { return _defaultValue; }
@@ -125,18 +127,20 @@ public:
     MissionCommandUIInfo(const MissionCommandUIInfo& other, QObject* parent = nullptr);
     const MissionCommandUIInfo& operator=(const MissionCommandUIInfo& other);
 
-    Q_PROPERTY(QString  category                READ category               CONSTANT)
-    Q_PROPERTY(QString  description             READ description            CONSTANT)
-    Q_PROPERTY(bool     friendlyEdit            READ friendlyEdit           CONSTANT)
-    Q_PROPERTY(QString  friendlyName            READ friendlyName           CONSTANT)
-    Q_PROPERTY(QString  rawName                 READ rawName                CONSTANT)
-    Q_PROPERTY(bool     isStandaloneCoordinate  READ isStandaloneCoordinate CONSTANT)
-    Q_PROPERTY(bool     specifiesCoordinate     READ specifiesCoordinate    CONSTANT)
-    Q_PROPERTY(bool     specifiesAltitudeOnly   READ specifiesAltitudeOnly  CONSTANT)
-    Q_PROPERTY(bool     isLandCommand           READ isLandCommand          CONSTANT)
-    Q_PROPERTY(bool     isTakeoffCommand        READ isTakeoffCommand       CONSTANT)
-    Q_PROPERTY(bool     isLoiterCommand         READ isLoiterCommand        CONSTANT)
-    Q_PROPERTY(int      command                 READ intCommand             CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString category               READ category               CONSTANT)
+    Q_PROPERTY(QString description            READ description            CONSTANT)
+    Q_PROPERTY(bool    friendlyEdit           READ friendlyEdit           CONSTANT)
+    Q_PROPERTY(QString friendlyName           READ friendlyName           CONSTANT)
+    Q_PROPERTY(QString rawName                READ rawName                CONSTANT)
+    Q_PROPERTY(bool    isStandaloneCoordinate READ isStandaloneCoordinate CONSTANT)
+    Q_PROPERTY(bool    specifiesCoordinate    READ specifiesCoordinate    CONSTANT)
+    Q_PROPERTY(bool    specifiesAltitudeOnly  READ specifiesAltitudeOnly  CONSTANT)
+    Q_PROPERTY(bool    isLandCommand          READ isLandCommand          CONSTANT)
+    Q_PROPERTY(bool    isTakeoffCommand       READ isTakeoffCommand       CONSTANT)
+    Q_PROPERTY(bool    isLoiterCommand        READ isLoiterCommand        CONSTANT)
+    Q_PROPERTY(int     command                READ intCommand             CONSTANT)
+    // clang-format on
 
     MAV_CMD command(void) const { return _command; }
     int     intCommand(void) const { return (int)_command; }

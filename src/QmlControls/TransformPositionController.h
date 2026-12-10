@@ -14,21 +14,25 @@ class TransformPositionController : public QObject
     Q_OBJECT
     QML_ELEMENT
     Q_MOC_INCLUDE("Fact.h")
-    Q_PROPERTY(QGeoCoordinate   coordinate          READ coordinate WRITE setCoordinate NOTIFY coordinateChanged)
-    Q_PROPERTY(Fact             *latitude           READ latitude                       CONSTANT)
-    Q_PROPERTY(Fact             *longitude          READ longitude                      CONSTANT)
-    Q_PROPERTY(Fact             *latitudeDMS        READ latitudeDMS                    CONSTANT)
-    Q_PROPERTY(Fact             *longitudeDMS       READ longitudeDMS                   CONSTANT)
-    Q_PROPERTY(Fact             *zone               READ zone                           CONSTANT)
-    Q_PROPERTY(Fact             *hemisphere         READ hemisphere                     CONSTANT)
-    Q_PROPERTY(Fact             *easting            READ easting                        CONSTANT)
-    Q_PROPERTY(Fact             *northing           READ northing                       CONSTANT)
-    Q_PROPERTY(Fact             *mgrs               READ mgrs                           CONSTANT)
-    Q_PROPERTY(Fact             *offsetEast         READ offsetEast                     CONSTANT)
-    Q_PROPERTY(Fact             *offsetNorth        READ offsetNorth                    CONSTANT)
-    Q_PROPERTY(Fact             *offsetUp           READ offsetUp                       CONSTANT)
-    Q_PROPERTY(Fact             *rotateDegreesCW    READ rotateDegreesCW                CONSTANT)
-    Q_PROPERTY(int              defaultCoordinateSystem READ defaultCoordinateSystem    CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* latitude                READ latitude                CONSTANT)
+    Q_PROPERTY(Fact* longitude               READ longitude               CONSTANT)
+    Q_PROPERTY(Fact* latitudeDMS             READ latitudeDMS             CONSTANT)
+    Q_PROPERTY(Fact* longitudeDMS            READ longitudeDMS            CONSTANT)
+    Q_PROPERTY(Fact* zone                    READ zone                    CONSTANT)
+    Q_PROPERTY(Fact* hemisphere              READ hemisphere              CONSTANT)
+    Q_PROPERTY(Fact* easting                 READ easting                 CONSTANT)
+    Q_PROPERTY(Fact* northing                READ northing                CONSTANT)
+    Q_PROPERTY(Fact* mgrs                    READ mgrs                    CONSTANT)
+    Q_PROPERTY(Fact* offsetEast              READ offsetEast              CONSTANT)
+    Q_PROPERTY(Fact* offsetNorth             READ offsetNorth             CONSTANT)
+    Q_PROPERTY(Fact* offsetUp                READ offsetUp                CONSTANT)
+    Q_PROPERTY(Fact* rotateDegreesCW         READ rotateDegreesCW         CONSTANT)
+    Q_PROPERTY(int   defaultCoordinateSystem READ defaultCoordinateSystem CONSTANT)
+
+    Q_PROPERTY(QGeoCoordinate coordinate READ coordinate WRITE setCoordinate NOTIFY coordinateChanged)
+    // clang-format on
 
 public:
     explicit TransformPositionController(QObject *parent = nullptr);

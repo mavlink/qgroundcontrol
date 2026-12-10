@@ -31,11 +31,13 @@ class QGCCameraManager : public QObject
     Q_MOC_INCLUDE("Joystick.h")
     Q_MOC_INCLUDE("MavlinkCameraControlInterface.h")
 
-    Q_PROPERTY(QmlObjectListModel* cameras READ cameras NOTIFY camerasChanged)
-    Q_PROPERTY(QStringList cameraLabels READ cameraLabels NOTIFY cameraLabelsChanged)
-    Q_PROPERTY(MavlinkCameraControlInterface* currentCameraInstance READ currentCameraInstance NOTIFY currentCameraChanged)
-    Q_PROPERTY(int currentCamera READ currentCamera WRITE setCurrentCamera NOTIFY currentCameraChanged)
-    Q_PROPERTY(int currentZoomLevel READ currentZoomLevel NOTIFY currentZoomLevelChanged)
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel*            cameras               READ cameras                                      NOTIFY camerasChanged)
+    Q_PROPERTY(QStringList                    cameraLabels          READ cameraLabels                                 NOTIFY cameraLabelsChanged)
+    Q_PROPERTY(MavlinkCameraControlInterface* currentCameraInstance READ currentCameraInstance                        NOTIFY currentCameraChanged)
+    Q_PROPERTY(int                            currentCamera         READ currentCamera         WRITE setCurrentCamera NOTIFY currentCameraChanged)
+    Q_PROPERTY(int                            currentZoomLevel      READ currentZoomLevel                             NOTIFY currentZoomLevelChanged)
+    // clang-format on
 
 #ifdef QGC_UNITTEST_BUILD
     friend class QGCCameraManagerTest;

@@ -62,35 +62,28 @@ class QGCFileDownload : public QObject
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(QGCFileDownload)
 
+    // clang-format off
     /// Current download progress (0.0 to 1.0)
-    Q_PROPERTY(qreal progress READ progress NOTIFY progressChanged FINAL)
-
+    Q_PROPERTY(qreal   progress       READ progress                               NOTIFY progressChanged       FINAL)
     /// Whether a download is currently in progress
-    Q_PROPERTY(bool running READ isRunning NOTIFY runningChanged FINAL)
-
+    Q_PROPERTY(bool    running        READ isRunning                              NOTIFY runningChanged        FINAL)
     /// Error message from last failed download (empty if successful)
-    Q_PROPERTY(QString errorString READ errorString NOTIFY errorStringChanged FINAL)
-
+    Q_PROPERTY(QString errorString    READ errorString                            NOTIFY errorStringChanged    FINAL)
     /// Remote URL being downloaded
-    Q_PROPERTY(QUrl url READ url NOTIFY urlChanged FINAL)
-
+    Q_PROPERTY(QUrl    url            READ url                                    NOTIFY urlChanged            FINAL)
     /// Local file path where download is saved
-    Q_PROPERTY(QString localPath READ localPath NOTIFY localPathChanged FINAL)
-
+    Q_PROPERTY(QString localPath      READ localPath                              NOTIFY localPathChanged      FINAL)
     /// Total bytes to download (-1 if unknown)
-    Q_PROPERTY(qint64 totalBytes READ totalBytes NOTIFY totalBytesChanged FINAL)
-
+    Q_PROPERTY(qint64  totalBytes     READ totalBytes                             NOTIFY totalBytesChanged     FINAL)
     /// Bytes downloaded so far
-    Q_PROPERTY(qint64 bytesReceived READ bytesReceived NOTIFY bytesReceivedChanged FINAL)
-
+    Q_PROPERTY(qint64  bytesReceived  READ bytesReceived                          NOTIFY bytesReceivedChanged  FINAL)
     /// Whether to auto-decompress compressed files after download
-    Q_PROPERTY(bool autoDecompress READ autoDecompress WRITE setAutoDecompress NOTIFY autoDecompressChanged FINAL)
-
+    Q_PROPERTY(bool    autoDecompress READ autoDecompress WRITE setAutoDecompress NOTIFY autoDecompressChanged FINAL)
     /// Custom output path (empty = auto-generate in temp directory)
-    Q_PROPERTY(QString outputPath READ outputPath WRITE setOutputPath NOTIFY outputPathChanged FINAL)
-
+    Q_PROPERTY(QString outputPath     READ outputPath     WRITE setOutputPath     NOTIFY outputPathChanged     FINAL)
     /// Expected SHA-256 hash for verification (empty = skip verification)
-    Q_PROPERTY(QString expectedHash READ expectedHash WRITE setExpectedHash NOTIFY expectedHashChanged FINAL)
+    Q_PROPERTY(QString expectedHash   READ expectedHash   WRITE setExpectedHash   NOTIFY expectedHashChanged   FINAL)
+    // clang-format on
 
 public:
     /// Download state

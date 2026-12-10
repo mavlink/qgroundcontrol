@@ -14,13 +14,16 @@ class MAVLinkLogFiles : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(QString  name        READ name                            CONSTANT)
-    Q_PROPERTY(bool     selected    READ selected    WRITE setSelected   NOTIFY selectedChanged)
-    Q_PROPERTY(bool     uploaded    READ uploaded                        NOTIFY uploadedChanged)
-    Q_PROPERTY(bool     uploading   READ uploading                       NOTIFY uploadingChanged)
-    Q_PROPERTY(bool     writing     READ writing                         NOTIFY writingChanged)
-    Q_PROPERTY(qreal    progress    READ progress                        NOTIFY progressChanged)
-    Q_PROPERTY(quint32  size        READ size                            NOTIFY sizeChanged)
+    // clang-format off
+    Q_PROPERTY(QString name READ name CONSTANT)
+
+    Q_PROPERTY(bool    selected  READ selected  WRITE setSelected NOTIFY selectedChanged)
+    Q_PROPERTY(bool    uploaded  READ uploaded                    NOTIFY uploadedChanged)
+    Q_PROPERTY(bool    uploading READ uploading                   NOTIFY uploadingChanged)
+    Q_PROPERTY(bool    writing   READ writing                     NOTIFY writingChanged)
+    Q_PROPERTY(qreal   progress  READ progress                    NOTIFY progressChanged)
+    Q_PROPERTY(quint32 size      READ size                        NOTIFY sizeChanged)
+    // clang-format on
 
 public:
     MAVLinkLogFiles(MAVLinkLogManager *manager, const QString &filePath, bool newFile = false);
@@ -102,21 +105,24 @@ class MAVLinkLogManager : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("")
     Q_MOC_INCLUDE("QmlObjectListModel.h")
-    Q_PROPERTY(QString              emailAddress        READ emailAddress       WRITE setEmailAddress       NOTIFY emailAddressChanged)
-    Q_PROPERTY(QString              description         READ description        WRITE setDescription        NOTIFY descriptionChanged)
-    Q_PROPERTY(QString              uploadURL           READ uploadURL          WRITE setUploadURL          NOTIFY uploadURLChanged)
-    Q_PROPERTY(QString              feedback            READ feedback           WRITE setFeedback           NOTIFY feedbackChanged)
-    Q_PROPERTY(QString              videoURL            READ videoURL           WRITE setVideoURL           NOTIFY videoURLChanged)
-    Q_PROPERTY(bool                 enableAutoUpload    READ enableAutoUpload   WRITE setEnableAutoUpload   NOTIFY enableAutoUploadChanged)
-    Q_PROPERTY(bool                 enableAutoStart     READ enableAutoStart    WRITE setEnableAutoStart    NOTIFY enableAutoStartChanged)
-    Q_PROPERTY(bool                 deleteAfterUpload   READ deleteAfterUpload  WRITE setDeleteAfterUpload  NOTIFY deleteAfterUploadChanged)
-    Q_PROPERTY(bool                 publicLog           READ publicLog          WRITE setPublicLog          NOTIFY publicLogChanged)
-    Q_PROPERTY(bool                 uploading           READ uploading                                      NOTIFY uploadingChanged)
-    Q_PROPERTY(bool                 logRunning          READ logRunning                                     NOTIFY logRunningChanged)
-    Q_PROPERTY(bool                 canStartLog         READ canStartLog                                    NOTIFY canStartLogChanged)
-    Q_PROPERTY(QmlObjectListModel   *logFiles           READ logFiles                                       NOTIFY logFilesChanged)
-    Q_PROPERTY(int                  windSpeed           READ windSpeed          WRITE setWindSpeed          NOTIFY windSpeedChanged)
-    Q_PROPERTY(QString              rating              READ rating             WRITE setRating             NOTIFY ratingChanged)
+
+    // clang-format off
+    Q_PROPERTY(QString             emailAddress      READ emailAddress      WRITE setEmailAddress      NOTIFY emailAddressChanged)
+    Q_PROPERTY(QString             description       READ description       WRITE setDescription       NOTIFY descriptionChanged)
+    Q_PROPERTY(QString             uploadURL         READ uploadURL         WRITE setUploadURL         NOTIFY uploadURLChanged)
+    Q_PROPERTY(QString             feedback          READ feedback          WRITE setFeedback          NOTIFY feedbackChanged)
+    Q_PROPERTY(QString             videoURL          READ videoURL          WRITE setVideoURL          NOTIFY videoURLChanged)
+    Q_PROPERTY(bool                enableAutoUpload  READ enableAutoUpload  WRITE setEnableAutoUpload  NOTIFY enableAutoUploadChanged)
+    Q_PROPERTY(bool                enableAutoStart   READ enableAutoStart   WRITE setEnableAutoStart   NOTIFY enableAutoStartChanged)
+    Q_PROPERTY(bool                deleteAfterUpload READ deleteAfterUpload WRITE setDeleteAfterUpload NOTIFY deleteAfterUploadChanged)
+    Q_PROPERTY(bool                publicLog         READ publicLog         WRITE setPublicLog         NOTIFY publicLogChanged)
+    Q_PROPERTY(bool                uploading         READ uploading                                    NOTIFY uploadingChanged)
+    Q_PROPERTY(bool                logRunning        READ logRunning                                   NOTIFY logRunningChanged)
+    Q_PROPERTY(bool                canStartLog       READ canStartLog                                  NOTIFY canStartLogChanged)
+    Q_PROPERTY(QmlObjectListModel* logFiles          READ logFiles                                     NOTIFY logFilesChanged)
+    Q_PROPERTY(int                 windSpeed         READ windSpeed         WRITE setWindSpeed         NOTIFY windSpeedChanged)
+    Q_PROPERTY(QString             rating            READ rating            WRITE setRating            NOTIFY ratingChanged)
+    // clang-format on
 
 public:
     /// Constructs an MAVLinkLogManager object.

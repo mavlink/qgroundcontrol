@@ -31,7 +31,9 @@ public:
         DescriptionColumn,
     };
 
+    // clang-format off
     Q_PROPERTY(int rowCount READ rowCount NOTIFY rowCountChanged)
+    // clang-format on
 
     void append      (Fact* fact);
     void insert      (int row, Fact* fact);
@@ -65,8 +67,10 @@ class ParameterEditorGroup : public QObject
 public:
     ParameterEditorGroup(QObject* parent);
 
-    Q_PROPERTY(QString              name    MEMBER name     CONSTANT)
-    Q_PROPERTY(QAbstractTableModel* facts   READ getFacts   CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString              name  MEMBER name     CONSTANT)
+    Q_PROPERTY(QAbstractTableModel* facts READ   getFacts CONSTANT)
+    // clang-format on
 
     QAbstractTableModel*  getFacts(void) { return &facts; }
 
@@ -82,8 +86,10 @@ class ParameterEditorCategory : public QObject
 public:
     ParameterEditorCategory(QObject* parent) : QObject(parent) { }
 
-    Q_PROPERTY(QString              name    MEMBER name     CONSTANT)
-    Q_PROPERTY(QmlObjectListModel*  groups  READ getGroups  CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString             name   MEMBER name      CONSTANT)
+    Q_PROPERTY(QmlObjectListModel* groups READ   getGroups CONSTANT)
+    // clang-format on
 
     QmlObjectListModel*  getGroups(void) { return &groups; }
 
@@ -99,15 +105,18 @@ class ParameterEditorDiff : public QObject
 public:
     ParameterEditorDiff(QObject* parent) : QObject(parent) { }
 
-    Q_PROPERTY(int      componentId         MEMBER componentId      CONSTANT)
-    Q_PROPERTY(QString  name                MEMBER name             CONSTANT)
-    Q_PROPERTY(QString  fileValue           MEMBER fileValue        CONSTANT)
-    Q_PROPERTY(QString  vehicleValue        MEMBER vehicleValue     CONSTANT)
-    Q_PROPERTY(bool     noVehicleValue      MEMBER noVehicleValue   CONSTANT)
-    Q_PROPERTY(bool     cannotSend          MEMBER cannotSend       CONSTANT)
-    Q_PROPERTY(bool     invalidFileValue    MEMBER invalidFileValue CONSTANT)
-    Q_PROPERTY(QString  units               MEMBER units            CONSTANT)
-    Q_PROPERTY(bool     load                MEMBER load             NOTIFY loadChanged)
+    // clang-format off
+    Q_PROPERTY(int     componentId      MEMBER componentId      CONSTANT)
+    Q_PROPERTY(QString name             MEMBER name             CONSTANT)
+    Q_PROPERTY(QString fileValue        MEMBER fileValue        CONSTANT)
+    Q_PROPERTY(QString vehicleValue     MEMBER vehicleValue     CONSTANT)
+    Q_PROPERTY(bool    noVehicleValue   MEMBER noVehicleValue   CONSTANT)
+    Q_PROPERTY(bool    cannotSend       MEMBER cannotSend       CONSTANT)
+    Q_PROPERTY(bool    invalidFileValue MEMBER invalidFileValue CONSTANT)
+    Q_PROPERTY(QString units            MEMBER units            CONSTANT)
+
+    Q_PROPERTY(bool load MEMBER load NOTIFY loadChanged)
+    // clang-format on
 
     int                         componentId;
     QString                     name;
@@ -129,28 +138,31 @@ class ParameterEditorController : public FactPanelController
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(QString              searchText              MEMBER _searchText                                          NOTIFY searchTextChanged)
-    Q_PROPERTY(QmlObjectListModel*  categories              READ categories                                             CONSTANT)
-    Q_PROPERTY(QObject*             currentCategory         READ currentCategory            WRITE setCurrentCategory    NOTIFY currentCategoryChanged)
-    Q_PROPERTY(QObject*             currentGroup            READ currentGroup               WRITE setCurrentGroup       NOTIFY currentGroupChanged)
-    Q_PROPERTY(QAbstractTableModel* parameters              MEMBER _parameters                                          NOTIFY parametersChanged)
-    Q_PROPERTY(bool                 showModifiedOnly        MEMBER _showModifiedOnly                                    NOTIFY showModifiedOnlyChanged)
-    Q_PROPERTY(bool                 showFavoritesOnly       MEMBER _showFavoritesOnly                                   NOTIFY showFavoritesOnlyChanged)
-    Q_PROPERTY(bool                 hideReadOnly            MEMBER _hideReadOnly                                        NOTIFY hideReadOnlyChanged)
-    Q_PROPERTY(QStringList          favoriteParameterNames  READ favoriteParameterNames                                 NOTIFY favoritesChanged)
 
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* categories READ categories CONSTANT)
+    Q_PROPERTY(QmlObjectListModel* diffList   READ diffList   CONSTANT)
+
+    Q_PROPERTY(QString              searchText             MEMBER _searchText                                     NOTIFY searchTextChanged)
+    Q_PROPERTY(QObject*             currentCategory        READ   currentCategory        WRITE setCurrentCategory NOTIFY currentCategoryChanged)
+    Q_PROPERTY(QObject*             currentGroup           READ   currentGroup           WRITE setCurrentGroup    NOTIFY currentGroupChanged)
+    Q_PROPERTY(QAbstractTableModel* parameters             MEMBER _parameters                                     NOTIFY parametersChanged)
+    Q_PROPERTY(bool                 showModifiedOnly       MEMBER _showModifiedOnly                               NOTIFY showModifiedOnlyChanged)
+    Q_PROPERTY(bool                 showFavoritesOnly      MEMBER _showFavoritesOnly                              NOTIFY showFavoritesOnlyChanged)
+    Q_PROPERTY(bool                 hideReadOnly           MEMBER _hideReadOnly                                   NOTIFY hideReadOnlyChanged)
+    Q_PROPERTY(QStringList          favoriteParameterNames READ   favoriteParameterNames                          NOTIFY favoritesChanged)
     // These property are related to the diff associated with a load from file
-    Q_PROPERTY(bool                 diffOtherVehicle        READ diffOtherVehicle                                       NOTIFY diffOtherVehicleChanged)
-    Q_PROPERTY(bool                 diffMultipleComponents  READ diffMultipleComponents                                 NOTIFY diffMultipleComponentsChanged)
-    Q_PROPERTY(QmlObjectListModel*  diffList                READ diffList                                               CONSTANT)
-    Q_PROPERTY(int                  diffParsedCount         READ diffParsedCount                                        NOTIFY diffParsedCountChanged)
-    Q_PROPERTY(int                  diffUnchangedCount      READ diffUnchangedCount                                     NOTIFY diffUnchangedCountChanged)
-    Q_PROPERTY(int                  diffReadOnlyCount       READ diffReadOnlyCount                                      NOTIFY diffReadOnlyCountChanged)
-    Q_PROPERTY(int                  diffNoVehicleCount      READ diffNoVehicleCount                                     NOTIFY diffNoVehicleCountChanged)
-    Q_PROPERTY(int                  diffSendableCount       READ diffSendableCount                                      NOTIFY diffSendableCountChanged)
-    Q_PROPERTY(int                  diffSelectedCount       READ diffSelectedCount                                      NOTIFY diffSelectedCountChanged)
-    Q_PROPERTY(QStringList          diffMissingParams       READ diffMissingParams                                      NOTIFY diffMissingParamsChanged)
-    Q_PROPERTY(QStringList          diffInvalidParams       READ diffInvalidParams                                      NOTIFY diffInvalidParamsChanged)
+    Q_PROPERTY(bool                 diffOtherVehicle       READ   diffOtherVehicle                                NOTIFY diffOtherVehicleChanged)
+    Q_PROPERTY(bool                 diffMultipleComponents READ   diffMultipleComponents                          NOTIFY diffMultipleComponentsChanged)
+    Q_PROPERTY(int                  diffParsedCount        READ   diffParsedCount                                 NOTIFY diffParsedCountChanged)
+    Q_PROPERTY(int                  diffUnchangedCount     READ   diffUnchangedCount                              NOTIFY diffUnchangedCountChanged)
+    Q_PROPERTY(int                  diffReadOnlyCount      READ   diffReadOnlyCount                               NOTIFY diffReadOnlyCountChanged)
+    Q_PROPERTY(int                  diffNoVehicleCount     READ   diffNoVehicleCount                              NOTIFY diffNoVehicleCountChanged)
+    Q_PROPERTY(int                  diffSendableCount      READ   diffSendableCount                               NOTIFY diffSendableCountChanged)
+    Q_PROPERTY(int                  diffSelectedCount      READ   diffSelectedCount                               NOTIFY diffSelectedCountChanged)
+    Q_PROPERTY(QStringList          diffMissingParams      READ   diffMissingParams                               NOTIFY diffMissingParamsChanged)
+    Q_PROPERTY(QStringList          diffInvalidParams      READ   diffInvalidParams                               NOTIFY diffInvalidParamsChanged)
+    // clang-format on
 
 public:
     explicit ParameterEditorController(QObject *parent = nullptr);

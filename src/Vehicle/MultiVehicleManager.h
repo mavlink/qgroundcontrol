@@ -16,12 +16,16 @@ class MultiVehicleManager : public QObject
     Q_MOC_INCLUDE("QmlObjectListModel.h")
     Q_MOC_INCLUDE("LinkInterface.h")
     Q_MOC_INCLUDE("Vehicle.h")
-    Q_PROPERTY(bool                 activeVehicleAvailable          READ activeVehicleAvailable                                             NOTIFY activeVehicleAvailableChanged)
-    Q_PROPERTY(bool                 parameterReadyVehicleAvailable  READ parameterReadyVehicleAvailable                                     NOTIFY parameterReadyVehicleAvailableChanged)
-    Q_PROPERTY(Vehicle              *activeVehicle                  READ activeVehicle                      WRITE setActiveVehicle          NOTIFY activeVehicleChanged)
-    Q_PROPERTY(QmlObjectListModel   *vehicles                       READ vehicles                                                           CONSTANT)
-    Q_PROPERTY(QmlObjectListModel   *selectedVehicles               READ selectedVehicles                                                   CONSTANT)
-    Q_PROPERTY(Vehicle              *offlineEditingVehicle          READ offlineEditingVehicle                                              CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* vehicles              READ vehicles              CONSTANT)
+    Q_PROPERTY(QmlObjectListModel* selectedVehicles      READ selectedVehicles      CONSTANT)
+    Q_PROPERTY(Vehicle*            offlineEditingVehicle READ offlineEditingVehicle CONSTANT)
+
+    Q_PROPERTY(bool     activeVehicleAvailable         READ activeVehicleAvailable                                NOTIFY activeVehicleAvailableChanged)
+    Q_PROPERTY(bool     parameterReadyVehicleAvailable READ parameterReadyVehicleAvailable                        NOTIFY parameterReadyVehicleAvailableChanged)
+    Q_PROPERTY(Vehicle* activeVehicle                  READ activeVehicle                  WRITE setActiveVehicle NOTIFY activeVehicleChanged)
+    // clang-format on
 
 public:
     explicit MultiVehicleManager(QObject *parent = nullptr);

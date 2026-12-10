@@ -22,8 +22,10 @@ public:
     };
     Q_ENUM(Reason)
 
+    // clang-format off
     Q_PROPERTY(SigningFailure::Reason reason MEMBER reason)
-    Q_PROPERTY(QString detail MEMBER detail)
+    Q_PROPERTY(QString                detail MEMBER detail)
+    // clang-format on
 
     Reason reason{};
     QString detail;

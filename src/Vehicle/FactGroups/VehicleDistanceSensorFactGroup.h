@@ -5,18 +5,21 @@
 class VehicleDistanceSensorFactGroup : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *rotationNone       READ rotationNone       CONSTANT)
-    Q_PROPERTY(Fact *rotationYaw45      READ rotationYaw45      CONSTANT)
-    Q_PROPERTY(Fact *rotationYaw90      READ rotationYaw90      CONSTANT)
-    Q_PROPERTY(Fact *rotationYaw135     READ rotationYaw135     CONSTANT)
-    Q_PROPERTY(Fact *rotationYaw180     READ rotationYaw180     CONSTANT)
-    Q_PROPERTY(Fact *rotationYaw225     READ rotationYaw225     CONSTANT)
-    Q_PROPERTY(Fact *rotationYaw270     READ rotationYaw270     CONSTANT)
-    Q_PROPERTY(Fact *rotationYaw315     READ rotationYaw315     CONSTANT)
-    Q_PROPERTY(Fact *rotationPitch90    READ rotationPitch90    CONSTANT)
-    Q_PROPERTY(Fact *rotationPitch270   READ rotationPitch270   CONSTANT)
-    Q_PROPERTY(Fact *minDistance        READ minDistance        CONSTANT)
-    Q_PROPERTY(Fact *maxDistance        READ maxDistance        CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* rotationNone     READ rotationNone     CONSTANT)
+    Q_PROPERTY(Fact* rotationYaw45    READ rotationYaw45    CONSTANT)
+    Q_PROPERTY(Fact* rotationYaw90    READ rotationYaw90    CONSTANT)
+    Q_PROPERTY(Fact* rotationYaw135   READ rotationYaw135   CONSTANT)
+    Q_PROPERTY(Fact* rotationYaw180   READ rotationYaw180   CONSTANT)
+    Q_PROPERTY(Fact* rotationYaw225   READ rotationYaw225   CONSTANT)
+    Q_PROPERTY(Fact* rotationYaw270   READ rotationYaw270   CONSTANT)
+    Q_PROPERTY(Fact* rotationYaw315   READ rotationYaw315   CONSTANT)
+    Q_PROPERTY(Fact* rotationPitch90  READ rotationPitch90  CONSTANT)
+    Q_PROPERTY(Fact* rotationPitch270 READ rotationPitch270 CONSTANT)
+    Q_PROPERTY(Fact* minDistance      READ minDistance      CONSTANT)
+    Q_PROPERTY(Fact* maxDistance      READ maxDistance      CONSTANT)
+    // clang-format on
 
 public:
     explicit VehicleDistanceSensorFactGroup(QObject *parent = nullptr);

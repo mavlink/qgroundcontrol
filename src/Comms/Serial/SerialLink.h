@@ -30,6 +30,8 @@ struct SerialConnectionSettings
 class SerialConfiguration : public LinkConfiguration
 {
     Q_OBJECT
+
+    // clang-format off
     Q_PROPERTY(qint32                   baud            READ baud            WRITE setBaud        NOTIFY baudChanged)
     Q_PROPERTY(QSerialPort::DataBits    dataBits        READ dataBits        WRITE setDataBits    NOTIFY dataBitsChanged)
     Q_PROPERTY(QSerialPort::FlowControl flowControl     READ flowControl     WRITE setFlowControl NOTIFY flowControlChanged)
@@ -39,6 +41,7 @@ class SerialConfiguration : public LinkConfiguration
     Q_PROPERTY(QString                  portDisplayName READ portDisplayName                      NOTIFY portDisplayNameChanged)
     Q_PROPERTY(bool                     usbDirect       READ usbDirect       WRITE setUsbDirect   NOTIFY usbDirectChanged)
     Q_PROPERTY(bool                     dtrForceLow     READ dtrForceLow     WRITE setdtrForceLow NOTIFY dtrForceLowChanged)
+    // clang-format on
 
 public:
     explicit SerialConfiguration(const QString &name, QObject *parent = nullptr);

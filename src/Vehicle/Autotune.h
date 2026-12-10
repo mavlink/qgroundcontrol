@@ -18,9 +18,11 @@ class Autotune : public QObject
 public:
     explicit Autotune(Vehicle *vehicle);
 
-    Q_PROPERTY(bool      autotuneInProgress   READ autotuneInProgress     NOTIFY autotuneChanged)
-    Q_PROPERTY(float     autotuneProgress     READ autotuneProgress       NOTIFY autotuneChanged)
-    Q_PROPERTY(QString   autotuneStatus       READ autotuneStatus         NOTIFY autotuneChanged)
+    // clang-format off
+    Q_PROPERTY(bool    autotuneInProgress READ autotuneInProgress NOTIFY autotuneChanged)
+    Q_PROPERTY(float   autotuneProgress   READ autotuneProgress   NOTIFY autotuneChanged)
+    Q_PROPERTY(QString autotuneStatus     READ autotuneStatus     NOTIFY autotuneChanged)
+    // clang-format on
 
     Q_INVOKABLE void autotuneRequest ();
 

@@ -41,11 +41,12 @@ class QGCStateMachine : public QStateMachine
     Q_OBJECT
     Q_DISABLE_COPY(QGCStateMachine)
 
+    // clang-format off
     /// Current progress from 0.0 to 1.0
-    Q_PROPERTY(float progress READ progress NOTIFY progressUpdate)
-
+    Q_PROPERTY(float progress   READ progress   NOTIFY progressUpdate)
     /// Whether the machine is in progress
-    Q_PROPERTY(bool inProgress READ inProgress NOTIFY inProgressChanged)
+    Q_PROPERTY(bool  inProgress READ inProgress NOTIFY inProgressChanged)
+    // clang-format on
 
 public:
     /// @param scheduler Times the waits and delays of the machine's states. The machine creates its own when none

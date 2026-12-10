@@ -24,11 +24,14 @@ class MAVLinkInspectorController : public QObject
     Q_MOC_INCLUDE("MAVLinkSystem.h")
     Q_MOC_INCLUDE("MAVLinkChartController.h")
     Q_MOC_INCLUDE("QmlObjectListModel.h")
-    Q_PROPERTY(QmlObjectListModel   *systems        READ systems        NOTIFY systemsChanged)
-    Q_PROPERTY(QGCMAVLinkSystem     *activeSystem   READ activeSystem   NOTIFY activeSystemChanged)
-    Q_PROPERTY(QStringList          timeScales      READ timeScales     NOTIFY timeScalesChanged)
-    Q_PROPERTY(QStringList          rangeList       READ rangeList      NOTIFY rangeListChanged)
-    Q_PROPERTY(QStringList          systemNames     READ systemNames    NOTIFY systemsChanged)
+
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* systems      READ systems      NOTIFY systemsChanged)
+    Q_PROPERTY(QGCMAVLinkSystem*   activeSystem READ activeSystem NOTIFY activeSystemChanged)
+    Q_PROPERTY(QStringList         timeScales   READ timeScales   NOTIFY timeScalesChanged)
+    Q_PROPERTY(QStringList         rangeList    READ rangeList    NOTIFY rangeListChanged)
+    Q_PROPERTY(QStringList         systemNames  READ systemNames  NOTIFY systemsChanged)
+    // clang-format on
 
     struct TimeScale_st
     {

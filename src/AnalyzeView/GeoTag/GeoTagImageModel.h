@@ -11,7 +11,9 @@ class GeoTagImageModel : public QAbstractListModel
     Q_OBJECT
     QML_ELEMENT
 
+    // clang-format off
     Q_PROPERTY(int count READ count NOTIFY countChanged)
+    // clang-format on
 
 public:
     enum Status {

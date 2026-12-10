@@ -17,15 +17,18 @@ class LinkConfiguration : public QObject
     QML_UNCREATABLE("")
     Q_MOC_INCLUDE("LinkInterface.h")
 
-    Q_PROPERTY(QString          name            READ name           WRITE setName           NOTIFY nameChanged)
-    Q_PROPERTY(LinkInterface    *link           READ link                                   NOTIFY linkChanged)
-    Q_PROPERTY(bool             linkActive      READ linkActive                             NOTIFY linkActiveChanged)
-    Q_PROPERTY(LinkType         linkType        READ type                                   CONSTANT)
-    Q_PROPERTY(bool             dynamic         READ isDynamic      WRITE setDynamic        NOTIFY dynamicChanged)
-    Q_PROPERTY(bool             autoConnect     READ isAutoConnect  WRITE setAutoConnect    NOTIFY autoConnectChanged)
-    Q_PROPERTY(QString          settingsURL     READ settingsURL                            CONSTANT)
-    Q_PROPERTY(QString          settingsTitle   READ settingsTitle                          CONSTANT)
-    Q_PROPERTY(bool             highLatency     READ isHighLatency  WRITE setHighLatency    NOTIFY highLatencyChanged)
+    // clang-format off
+    Q_PROPERTY(LinkType linkType      READ type          CONSTANT)
+    Q_PROPERTY(QString  settingsURL   READ settingsURL   CONSTANT)
+    Q_PROPERTY(QString  settingsTitle READ settingsTitle CONSTANT)
+
+    Q_PROPERTY(QString        name        READ name          WRITE setName        NOTIFY nameChanged)
+    Q_PROPERTY(LinkInterface* link        READ link                               NOTIFY linkChanged)
+    Q_PROPERTY(bool           linkActive  READ linkActive                         NOTIFY linkActiveChanged)
+    Q_PROPERTY(bool           dynamic     READ isDynamic     WRITE setDynamic     NOTIFY dynamicChanged)
+    Q_PROPERTY(bool           autoConnect READ isAutoConnect WRITE setAutoConnect NOTIFY autoConnectChanged)
+    Q_PROPERTY(bool           highLatency READ isHighLatency WRITE setHighLatency NOTIFY highLatencyChanged)
+    // clang-format on
 
 public:
     LinkConfiguration(const QString &name, QObject *parent = nullptr);

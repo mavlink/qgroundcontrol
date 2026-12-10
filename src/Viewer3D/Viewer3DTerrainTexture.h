@@ -21,13 +21,15 @@ class Viewer3DTerrainTexture : public QQuick3DTextureData
 
     friend class Viewer3DTerrainTextureTest;
 
-    Q_PROPERTY(Viewer3DMapProvider *mapProvider              READ mapProvider              WRITE setMapProvider              NOTIFY mapProviderChanged)
-    Q_PROPERTY(QGeoCoordinate       fallbackCenter           READ fallbackCenter           WRITE setFallbackCenter           NOTIFY fallbackCenterChanged)
-    Q_PROPERTY(QGeoCoordinate       roiMinCoordinate         READ roiMinCoordinate         WRITE setRoiMinCoordinate         NOTIFY roiMinCoordinateChanged)
-    Q_PROPERTY(QGeoCoordinate       roiMaxCoordinate         READ roiMaxCoordinate         WRITE setRoiMaxCoordinate         NOTIFY roiMaxCoordinateChanged)
-    Q_PROPERTY(QSize                tileCount                READ tileCount                                                  NOTIFY tileCountChanged)
-    Q_PROPERTY(bool                 textureLoaded            READ textureLoaded                                              NOTIFY textureLoadedChanged)
-    Q_PROPERTY(bool                 textureGeometryDone      READ textureGeometryDone                                        NOTIFY textureGeometryDoneChanged)
+    // clang-format off
+    Q_PROPERTY(Viewer3DMapProvider* mapProvider         READ mapProvider         WRITE setMapProvider      NOTIFY mapProviderChanged)
+    Q_PROPERTY(QGeoCoordinate       fallbackCenter      READ fallbackCenter      WRITE setFallbackCenter   NOTIFY fallbackCenterChanged)
+    Q_PROPERTY(QGeoCoordinate       roiMinCoordinate    READ roiMinCoordinate    WRITE setRoiMinCoordinate NOTIFY roiMinCoordinateChanged)
+    Q_PROPERTY(QGeoCoordinate       roiMaxCoordinate    READ roiMaxCoordinate    WRITE setRoiMaxCoordinate NOTIFY roiMaxCoordinateChanged)
+    Q_PROPERTY(QSize                tileCount           READ tileCount                                     NOTIFY tileCountChanged)
+    Q_PROPERTY(bool                 textureLoaded       READ textureLoaded                                 NOTIFY textureLoadedChanged)
+    Q_PROPERTY(bool                 textureGeometryDone READ textureGeometryDone                           NOTIFY textureGeometryDoneChanged)
+    // clang-format on
 
 public:
     explicit Viewer3DTerrainTexture();

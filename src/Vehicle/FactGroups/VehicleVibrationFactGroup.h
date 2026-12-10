@@ -5,12 +5,15 @@
 class VehicleVibrationFactGroup : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *xAxis      READ xAxis      CONSTANT)
-    Q_PROPERTY(Fact *yAxis      READ yAxis      CONSTANT)
-    Q_PROPERTY(Fact *zAxis      READ zAxis      CONSTANT)
-    Q_PROPERTY(Fact *clipCount1 READ clipCount1 CONSTANT)
-    Q_PROPERTY(Fact *clipCount2 READ clipCount2 CONSTANT)
-    Q_PROPERTY(Fact *clipCount3 READ clipCount3 CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* xAxis      READ xAxis      CONSTANT)
+    Q_PROPERTY(Fact* yAxis      READ yAxis      CONSTANT)
+    Q_PROPERTY(Fact* zAxis      READ zAxis      CONSTANT)
+    Q_PROPERTY(Fact* clipCount1 READ clipCount1 CONSTANT)
+    Q_PROPERTY(Fact* clipCount2 READ clipCount2 CONSTANT)
+    Q_PROPERTY(Fact* clipCount3 READ clipCount3 CONSTANT)
+    // clang-format on
 
 public:
     explicit VehicleVibrationFactGroup(QObject *parent = nullptr);

@@ -15,13 +15,16 @@ class PX4FlightModesController : public FactPanelController
 {
     Q_OBJECT
     QML_ELEMENT
+
+    // clang-format off
     /// true: rcChannelValues follows the vehicle's RC input. Off by default, for users that only need the mode names.
-    Q_PROPERTY(bool monitorRc READ monitorRc WRITE setMonitorRc NOTIFY monitorRcChanged)
+    Q_PROPERTY(bool         monitorRc         READ monitorRc         WRITE setMonitorRc NOTIFY monitorRcChanged)
     /// Raw PWM of each RC channel the vehicle reports, while monitorRc is on. Empty when no RC_CHANNELS has arrived
     /// for a while.
-    Q_PROPERTY(QVariantList rcChannelValues READ rcChannelValues NOTIFY rcChannelValuesChanged)
+    Q_PROPERTY(QVariantList rcChannelValues   READ rcChannelValues                      NOTIFY rcChannelValuesChanged)
     /// Name the vehicle reports for each of External Mode 1-8, empty if it has not reported one
-    Q_PROPERTY(QStringList externalModeNames READ externalModeNames NOTIFY externalModeNamesChanged)
+    Q_PROPERTY(QStringList  externalModeNames READ externalModeNames                    NOTIFY externalModeNamesChanged)
+    // clang-format on
 
 public:
     explicit PX4FlightModesController(QObject* parent = nullptr);

@@ -47,8 +47,11 @@ struct GPSSerialPortEntry
     Q_GADGET
     QML_VALUE_TYPE(gpsSerialPortEntry)
     QML_STRUCTURED_VALUE
+
+    // clang-format off
     Q_PROPERTY(QString value MEMBER value FINAL)
     Q_PROPERTY(QString label MEMBER label FINAL)
+    // clang-format on
 
 public:
     /// The name the device setting stores for the port.
@@ -70,35 +73,36 @@ class GPSReceiver : public QObject, private GPSReceiverConnector
     QML_UNCREATABLE("Managed by GPSManager")
     Q_MOC_INCLUDE("GPSReceiverFactGroup.h")
 
-    Q_PROPERTY(GPSReceiverFactGroup* facts READ facts CONSTANT FINAL)
-    Q_PROPERTY(QList<GPSSerialPortEntry> serialPortEntries READ serialPortEntries NOTIFY serialPortEntriesChanged FINAL)
-    Q_PROPERTY(QList<int> serialBaudRates READ serialBaudRates CONSTANT FINAL)
-    Q_PROPERTY(bool hasReceiver READ hasReceiver NOTIFY receiverChanged FINAL)
-    Q_PROPERTY(bool serialSupported READ serialSupported CONSTANT FINAL)
-    Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged FINAL)
-    Q_PROPERTY(int activeBaseMode READ activeBaseMode NOTIFY receiverChanged FINAL)
-    Q_PROPERTY(QString activeEndpoint READ activeEndpoint NOTIFY receiverChanged FINAL)
-    Q_PROPERTY(QString receiverIdentity READ receiverIdentity NOTIFY receiverChanged FINAL)
-    Q_PROPERTY(QString detectedReceiver READ detectedReceiver NOTIFY receiverChanged FINAL)
-    Q_PROPERTY(bool reconnecting READ reconnecting NOTIFY receiverChanged FINAL)
-    Q_PROPERTY(GPSReceiverPresentation activePresentation READ activePresentation NOTIFY receiverChanged FINAL)
-    Q_PROPERTY(RTKSettings::ReceiverRole activeRole READ activeRole NOTIFY receiverChanged FINAL)
+    // clang-format off
+    Q_PROPERTY(GPSReceiverFactGroup* facts           READ facts           CONSTANT FINAL)
+    Q_PROPERTY(QList<int>            serialBaudRates READ serialBaudRates CONSTANT FINAL)
+    Q_PROPERTY(bool                  serialSupported READ serialSupported CONSTANT FINAL)
+
+    Q_PROPERTY(QList<GPSSerialPortEntry>   serialPortEntries        READ serialPortEntries                                          NOTIFY serialPortEntriesChanged        FINAL)
+    Q_PROPERTY(bool                        hasReceiver              READ hasReceiver                                                NOTIFY receiverChanged                 FINAL)
+    Q_PROPERTY(QString                     errorMessage             READ errorMessage                                               NOTIFY errorMessageChanged             FINAL)
+    Q_PROPERTY(int                         activeBaseMode           READ activeBaseMode                                             NOTIFY receiverChanged                 FINAL)
+    Q_PROPERTY(QString                     activeEndpoint           READ activeEndpoint                                             NOTIFY receiverChanged                 FINAL)
+    Q_PROPERTY(QString                     receiverIdentity         READ receiverIdentity                                           NOTIFY receiverChanged                 FINAL)
+    Q_PROPERTY(QString                     detectedReceiver         READ detectedReceiver                                           NOTIFY receiverChanged                 FINAL)
+    Q_PROPERTY(bool                        reconnecting             READ reconnecting                                               NOTIFY receiverChanged                 FINAL)
+    Q_PROPERTY(GPSReceiverPresentation     activePresentation       READ activePresentation                                         NOTIFY receiverChanged                 FINAL)
+    Q_PROPERTY(RTKSettings::ReceiverRole   activeRole               READ activeRole                                                 NOTIFY receiverChanged                 FINAL)
     /// The active receiver's RTCM output is a correction source.
-    Q_PROPERTY(bool forwardingCorrections READ forwardingCorrections NOTIFY receiverChanged FINAL)
+    Q_PROPERTY(bool                        forwardingCorrections    READ forwardingCorrections                                      NOTIFY receiverChanged                 FINAL)
     /// The one-use permission to write receiver flash, for the configuration currently selected.
-    Q_PROPERTY(bool persistentChangesAllowed READ persistentChangesAllowed WRITE setPersistentChangesAllowed NOTIFY
-                   persistentChangesAllowedChanged FINAL)
-    Q_PROPERTY(RTKSettings::ConnectionType effectiveConnectionType READ effectiveConnectionType NOTIFY
-                   configurationChanged FINAL)
-    Q_PROPERTY(bool connectionSupported READ connectionSupported NOTIFY configurationChanged FINAL)
+    Q_PROPERTY(bool                        persistentChangesAllowed READ persistentChangesAllowed WRITE setPersistentChangesAllowed NOTIFY persistentChangesAllowedChanged FINAL)
+    Q_PROPERTY(RTKSettings::ConnectionType effectiveConnectionType  READ effectiveConnectionType                                    NOTIFY configurationChanged            FINAL)
+    Q_PROPERTY(bool                        connectionSupported      READ connectionSupported                                        NOTIFY configurationChanged            FINAL)
     /// Short state for compact views: a configured base's survey state, otherwise the fix type.
-    Q_PROPERTY(QString summaryLabel READ summaryLabel NOTIFY summaryLabelChanged FINAL)
+    Q_PROPERTY(QString                     summaryLabel             READ summaryLabel                                               NOTIFY summaryLabelChanged             FINAL)
     /// What the receiver is doing, as a sentence; empty when no receiver is connected or being connected.
-    Q_PROPERTY(QString statusText READ statusText NOTIFY statusTextChanged FINAL)
+    Q_PROPERTY(QString                     statusText               READ statusText                                                 NOTIFY statusTextChanged               FINAL)
     /// The configured receiver supports the selected base mode; a passive receiver has none to support.
-    Q_PROPERTY(bool baseModeSupported READ baseModeSupported NOTIFY configurationChanged FINAL)
+    Q_PROPERTY(bool                        baseModeSupported        READ baseModeSupported                                          NOTIFY configurationChanged            FINAL)
     /// Connect may start the configured receiver: a selected receiver type, base mode and connection it supports.
-    Q_PROPERTY(bool canConnect READ canConnect NOTIFY configurationChanged FINAL)
+    Q_PROPERTY(bool                        canConnect               READ canConnect                                                 NOTIFY configurationChanged            FINAL)
+    // clang-format on
 
     friend class GPSReceiverTest;
     friend class GPSReceiverSettingsBindingTest;

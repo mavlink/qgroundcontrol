@@ -13,10 +13,13 @@ public:
     /// @param kmlOrShpFile Polyline comes from this file, empty for default polyline
     CorridorScanComplexItem(PlanMasterController* masterController, bool flyView, const QString& kmlOrShpFile);
 
-    Q_PROPERTY(QGCMapPolyline*  corridorPolyline    READ corridorPolyline   CONSTANT)
-    Q_PROPERTY(Fact*            corridorWidth       READ corridorWidth      CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QGCMapPolyline* corridorPolyline READ corridorPolyline CONSTANT)
+    Q_PROPERTY(Fact*           corridorWidth    READ corridorWidth    CONSTANT)
+
     /// Corridor area outlines to draw on the map: each closed boundary ring, or the path itself for a single pass
     Q_PROPERTY(QVariantList corridorBoundaries READ corridorBoundaries NOTIFY corridorBoundariesChanged)
+    // clang-format on
 
     // Note1: These values are persisted to plan files so they cannot be changed with breaking plan file back compat
     // Note2: rotateEntryPoint expects these values in this order

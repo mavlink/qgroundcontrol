@@ -24,8 +24,10 @@ public:
     explicit ObjectItemModelBase(QObject* parent = nullptr);
     ~ObjectItemModelBase() override;
 
-    Q_PROPERTY(int count READ count NOTIFY countChanged)
+    // clang-format off
+    Q_PROPERTY(int  count READ count                NOTIFY countChanged)
     Q_PROPERTY(bool dirty READ dirty WRITE setDirty NOTIFY dirtyChanged)
+    // clang-format on
 
     bool dirty() const { return _dirty; }
 

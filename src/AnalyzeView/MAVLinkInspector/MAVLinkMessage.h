@@ -14,17 +14,21 @@ class QGCMAVLinkMessage : public QObject
     Q_OBJECT
     // QML_ELEMENT
     Q_MOC_INCLUDE("QmlObjectListModel.h")
-    Q_PROPERTY(quint32              id              READ id             CONSTANT)
-    Q_PROPERTY(quint32              sysId           READ sysId          CONSTANT)
-    Q_PROPERTY(quint32              compId          READ compId         CONSTANT)
-    Q_PROPERTY(QString              name            READ name           CONSTANT)
-    Q_PROPERTY(QString              instanceValue   READ instanceValue  CONSTANT)
-    Q_PROPERTY(qreal                actualRateHz    READ actualRateHz   NOTIFY actualRateHzChanged)
-    Q_PROPERTY(int32_t              targetRateHz    READ targetRateHz   NOTIFY targetRateHzChanged)
-    Q_PROPERTY(quint64              count           READ count          NOTIFY countChanged)
-    Q_PROPERTY(QmlObjectListModel   *fields         READ fields         CONSTANT)
-    Q_PROPERTY(bool                 fieldSelected   READ fieldSelected  NOTIFY fieldSelectedChanged)
-    Q_PROPERTY(bool                 selected        READ selected       NOTIFY selectedChanged)
+
+    // clang-format off
+    Q_PROPERTY(quint32             id            READ id            CONSTANT)
+    Q_PROPERTY(quint32             sysId         READ sysId         CONSTANT)
+    Q_PROPERTY(quint32             compId        READ compId        CONSTANT)
+    Q_PROPERTY(QString             name          READ name          CONSTANT)
+    Q_PROPERTY(QString             instanceValue READ instanceValue CONSTANT)
+    Q_PROPERTY(QmlObjectListModel* fields        READ fields        CONSTANT)
+
+    Q_PROPERTY(qreal   actualRateHz  READ actualRateHz  NOTIFY actualRateHzChanged)
+    Q_PROPERTY(int32_t targetRateHz  READ targetRateHz  NOTIFY targetRateHzChanged)
+    Q_PROPERTY(quint64 count         READ count         NOTIFY countChanged)
+    Q_PROPERTY(bool    fieldSelected READ fieldSelected NOTIFY fieldSelectedChanged)
+    Q_PROPERTY(bool    selected      READ selected      NOTIFY selectedChanged)
+    // clang-format on
 
 public:
     explicit QGCMAVLinkMessage(const mavlink_message_t &message, const QString &instanceValue = QString(), QObject *parent = nullptr);

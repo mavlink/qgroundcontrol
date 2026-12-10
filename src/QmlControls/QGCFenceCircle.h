@@ -15,9 +15,11 @@ public:
 
     const QGCFenceCircle& operator=(const QGCFenceCircle& other);
 
-    Q_PROPERTY(bool inclusion READ inclusion WRITE setInclusion NOTIFY inclusionChanged)
+    // clang-format off
+    Q_PROPERTY(bool inclusion    READ inclusion    WRITE setInclusion    NOTIFY inclusionChanged)
     /// true: circle follows the vehicle home position (MAV_CMD_NAV_FENCE_HOME_CIRCLE_INCLUSION)
     Q_PROPERTY(bool homeCentered READ homeCentered WRITE setHomeCentered NOTIFY homeCenteredChanged)
+    // clang-format on
 
     /// Saves the QGCFenceCircle to the json object.
     ///     @param json Json object to save to

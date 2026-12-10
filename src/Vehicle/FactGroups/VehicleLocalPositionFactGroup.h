@@ -5,12 +5,15 @@
 class VehicleLocalPositionFactGroup : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *x  READ x  CONSTANT)
-    Q_PROPERTY(Fact *y  READ y  CONSTANT)
-    Q_PROPERTY(Fact *z  READ z  CONSTANT)
-    Q_PROPERTY(Fact *vx READ vx CONSTANT)
-    Q_PROPERTY(Fact *vy READ vy CONSTANT)
-    Q_PROPERTY(Fact *vz READ vz CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* x  READ x  CONSTANT)
+    Q_PROPERTY(Fact* y  READ y  CONSTANT)
+    Q_PROPERTY(Fact* z  READ z  CONSTANT)
+    Q_PROPERTY(Fact* vx READ vx CONSTANT)
+    Q_PROPERTY(Fact* vy READ vy CONSTANT)
+    Q_PROPERTY(Fact* vz READ vz CONSTANT)
+    // clang-format on
 
 public:
     explicit VehicleLocalPositionFactGroup(QObject *parent = nullptr);

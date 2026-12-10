@@ -12,10 +12,14 @@ class SyslinkComponentController : public FactPanelController
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(int          radioChannel    READ radioChannel   WRITE setRadioChannel   NOTIFY radioChannelChanged)
-    Q_PROPERTY(QString      radioAddress    READ radioAddress   WRITE setRadioAddress   NOTIFY radioAddressChanged)
-    Q_PROPERTY(int          radioRate       READ radioRate      WRITE setRadioRate      NOTIFY radioRateChanged)
-    Q_PROPERTY(QStringList  radioRates      READ radioRates                             CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(QStringList radioRates READ radioRates CONSTANT)
+
+    Q_PROPERTY(int     radioChannel READ radioChannel WRITE setRadioChannel NOTIFY radioChannelChanged)
+    Q_PROPERTY(QString radioAddress READ radioAddress WRITE setRadioAddress NOTIFY radioAddressChanged)
+    Q_PROPERTY(int     radioRate    READ radioRate    WRITE setRadioRate    NOTIFY radioRateChanged)
+    // clang-format on
 
 public:
     explicit SyslinkComponentController(QObject *parent = nullptr);

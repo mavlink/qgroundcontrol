@@ -47,12 +47,15 @@ class GPSCorrectionManager : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("Provided by the GPS manager")
-    Q_PROPERTY(State state READ state NOTIFY stateChanged FINAL)
-    Q_PROPERTY(GPSCorrectionStream selectedStream READ selectedStream NOTIFY stateChanged FINAL)
-    Q_PROPERTY(quint64 selectedBytesPerSecond READ selectedBytesPerSecond NOTIFY selectedBytesPerSecondChanged FINAL)
-    Q_PROPERTY(quint64 vehicleBytesSubmitted READ vehicleBytesSubmitted NOTIFY vehicleBytesSubmittedChanged FINAL)
-    Q_PROPERTY(QString udpInputError READ udpInputError NOTIFY udpInputChanged FINAL)
-    Q_PROPERTY(QString udpOutputError READ udpOutputError NOTIFY udpOutputChanged FINAL)
+
+    // clang-format off
+    Q_PROPERTY(State               state                  READ state                  NOTIFY stateChanged                  FINAL)
+    Q_PROPERTY(GPSCorrectionStream selectedStream         READ selectedStream         NOTIFY stateChanged                  FINAL)
+    Q_PROPERTY(quint64             selectedBytesPerSecond READ selectedBytesPerSecond NOTIFY selectedBytesPerSecondChanged FINAL)
+    Q_PROPERTY(quint64             vehicleBytesSubmitted  READ vehicleBytesSubmitted  NOTIFY vehicleBytesSubmittedChanged  FINAL)
+    Q_PROPERTY(QString             udpInputError          READ udpInputError          NOTIFY udpInputChanged               FINAL)
+    Q_PROPERTY(QString             udpOutputError         READ udpOutputError         NOTIFY udpOutputChanged              FINAL)
+    // clang-format on
 
     friend class GPSCorrectionSourceHandle;
 

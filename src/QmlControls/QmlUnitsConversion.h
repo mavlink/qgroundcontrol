@@ -11,11 +11,13 @@ public:
     explicit QmlUnitsConversion(QObject* parent = nullptr);
     ~QmlUnitsConversion() = default;
 
+    // clang-format off
     Q_PROPERTY(QString appSettingsHorizontalDistanceUnitsString READ appSettingsHorizontalDistanceUnitsString NOTIFY unitsChanged)
     Q_PROPERTY(QString appSettingsVerticalDistanceUnitsString   READ appSettingsVerticalDistanceUnitsString   NOTIFY unitsChanged)
     Q_PROPERTY(QString appSettingsAreaUnitsString               READ appSettingsAreaUnitsString               NOTIFY unitsChanged)
     Q_PROPERTY(QString appSettingsWeightUnitsString             READ appSettingsWeightUnitsString             NOTIFY unitsChanged)
     Q_PROPERTY(QString appSettingsSpeedUnitsString              READ appSettingsSpeedUnitsString              NOTIFY unitsChanged)
+    // clang-format on
 
     /// Converts from meters to the user specified distance unit
     Q_INVOKABLE QVariant metersToAppSettingsHorizontalDistanceUnits(const QVariant& meters) const { return FactMetaData::metersToAppSettingsHorizontalDistanceUnits(meters); }

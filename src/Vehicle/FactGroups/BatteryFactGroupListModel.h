@@ -20,17 +20,20 @@ protected:
 class BatteryFactGroup : public FactGroupWithId
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *function           READ function           CONSTANT)
-    Q_PROPERTY(Fact *type               READ type               CONSTANT)
-    Q_PROPERTY(Fact *temperature        READ temperature        CONSTANT)
-    Q_PROPERTY(Fact *voltage            READ voltage            CONSTANT)
-    Q_PROPERTY(Fact *current            READ current            CONSTANT)
-    Q_PROPERTY(Fact *mahConsumed        READ mahConsumed        CONSTANT)
-    Q_PROPERTY(Fact *percentRemaining   READ percentRemaining   CONSTANT)
-    Q_PROPERTY(Fact *timeRemaining      READ timeRemaining      CONSTANT)
-    Q_PROPERTY(Fact *timeRemainingStr   READ timeRemainingStr   CONSTANT)
-    Q_PROPERTY(Fact *chargeState        READ chargeState        CONSTANT)
-    Q_PROPERTY(Fact *instantPower       READ instantPower       CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* function         READ function         CONSTANT)
+    Q_PROPERTY(Fact* type             READ type             CONSTANT)
+    Q_PROPERTY(Fact* temperature      READ temperature      CONSTANT)
+    Q_PROPERTY(Fact* voltage          READ voltage          CONSTANT)
+    Q_PROPERTY(Fact* current          READ current          CONSTANT)
+    Q_PROPERTY(Fact* mahConsumed      READ mahConsumed      CONSTANT)
+    Q_PROPERTY(Fact* percentRemaining READ percentRemaining CONSTANT)
+    Q_PROPERTY(Fact* timeRemaining    READ timeRemaining    CONSTANT)
+    Q_PROPERTY(Fact* timeRemainingStr READ timeRemainingStr CONSTANT)
+    Q_PROPERTY(Fact* chargeState      READ chargeState      CONSTANT)
+    Q_PROPERTY(Fact* instantPower     READ instantPower     CONSTANT)
+    // clang-format on
 
 public:
     explicit BatteryFactGroup(uint32_t batteryId, QObject *parent = nullptr);

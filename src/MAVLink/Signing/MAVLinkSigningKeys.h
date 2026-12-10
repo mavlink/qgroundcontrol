@@ -23,7 +23,9 @@ class MAVLinkSigningKey : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("")
 
+    // clang-format off
     Q_PROPERTY(QString name READ name CONSTANT)
+    // clang-format on
 
 public:
     explicit MAVLinkSigningKey(const QString& name, const MAVLinkSigning::SigningKey& keyBytes,
@@ -51,8 +53,11 @@ class MAVLinkSigningKeys : public QObject
     Q_OBJECT
     QML_ANONYMOUS
 
+    // clang-format off
     Q_PROPERTY(QmlObjectListModel* keys READ keys CONSTANT)
+
     Q_PROPERTY(int keyUsageRevision READ keyUsageRevision NOTIFY keyUsageChanged)
+    // clang-format on
 
     friend class SigningTest;
 

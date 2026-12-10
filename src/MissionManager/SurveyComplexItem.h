@@ -14,10 +14,13 @@ public:
     /// @param kmlOrShpFile Polygon comes from this file, empty for default polygon
     SurveyComplexItem(PlanMasterController* masterController, bool flyView, const QString& kmlOrShpFile);
 
-    Q_PROPERTY(Fact*            gridAngle              READ gridAngle              CONSTANT)
-    Q_PROPERTY(Fact*            flyAlternateTransects  READ flyAlternateTransects  CONSTANT)
-    Q_PROPERTY(Fact*            splitConcavePolygons   READ splitConcavePolygons   CONSTANT)
-    Q_PROPERTY(QGeoCoordinate   centerCoordinate       READ centerCoordinate       WRITE setCenterCoordinate)
+    // clang-format off
+    Q_PROPERTY(Fact* gridAngle             READ gridAngle             CONSTANT)
+    Q_PROPERTY(Fact* flyAlternateTransects READ flyAlternateTransects CONSTANT)
+    Q_PROPERTY(Fact* splitConcavePolygons  READ splitConcavePolygons  CONSTANT)
+
+    Q_PROPERTY(QGeoCoordinate centerCoordinate READ centerCoordinate WRITE setCenterCoordinate)
+    // clang-format on
 
     Fact* gridAngle             (void) { return &_gridAngleFact; }
     Fact* flyAlternateTransects (void) { return &_flyAlternateTransectsFact; }

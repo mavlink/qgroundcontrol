@@ -61,20 +61,18 @@ class QGCCompressionJob : public QObject
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(QGCCompressionJob)
 
+    // clang-format off
     /// Current progress (0.0 to 1.0)
-    Q_PROPERTY(qreal progress READ progress NOTIFY progressChanged FINAL)
-
+    Q_PROPERTY(qreal   progress    READ progress    NOTIFY progressChanged    FINAL)
     /// Whether an operation is currently running
-    Q_PROPERTY(bool running READ isRunning NOTIFY runningChanged FINAL)
-
+    Q_PROPERTY(bool    running     READ isRunning   NOTIFY runningChanged     FINAL)
     /// Error string from last failed operation (empty if last operation succeeded)
     Q_PROPERTY(QString errorString READ errorString NOTIFY errorStringChanged FINAL)
-
     /// Source path for current/last operation
-    Q_PROPERTY(QString sourcePath READ sourcePath NOTIFY sourcePathChanged FINAL)
-
+    Q_PROPERTY(QString sourcePath  READ sourcePath  NOTIFY sourcePathChanged  FINAL)
     /// Output path for current/last operation
-    Q_PROPERTY(QString outputPath READ outputPath NOTIFY outputPathChanged FINAL)
+    Q_PROPERTY(QString outputPath  READ outputPath  NOTIFY outputPathChanged  FINAL)
+    // clang-format on
 
 public:
     /// Operation type

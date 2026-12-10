@@ -18,8 +18,10 @@ class TCPConfiguration : public LinkConfiguration
 {
     Q_OBJECT
 
+    // clang-format off
     Q_PROPERTY(QString host READ host WRITE setHost NOTIFY hostChanged)
     Q_PROPERTY(quint16 port READ port WRITE setPort NOTIFY portChanged)
+    // clang-format on
 
 public:
     explicit TCPConfiguration(const QString &name, QObject *parent = nullptr);

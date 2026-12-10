@@ -48,12 +48,14 @@ class FlightPathGeometry : public QQuick3DGeometry
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(GeoScene* scene READ scene WRITE setScene NOTIFY sceneChanged)
-    Q_PROPERTY(QGeoCoordinate anchorOverride READ anchorOverride WRITE setAnchorOverride NOTIFY anchorOverrideChanged)
-    Q_PROPERTY(
-        qreal startWorldXOffset READ startWorldXOffset WRITE setStartWorldXOffset NOTIFY startWorldXOffsetChanged)
-    Q_PROPERTY(QGeoCoordinate anchorCoordinate READ anchorCoordinate NOTIFY anchorCoordinateChanged)
-    Q_PROPERTY(int pointCount READ pointCount NOTIFY pointCountChanged)
+
+    // clang-format off
+    Q_PROPERTY(GeoScene*      scene             READ scene             WRITE setScene             NOTIFY sceneChanged)
+    Q_PROPERTY(QGeoCoordinate anchorOverride    READ anchorOverride    WRITE setAnchorOverride    NOTIFY anchorOverrideChanged)
+    Q_PROPERTY(qreal          startWorldXOffset READ startWorldXOffset WRITE setStartWorldXOffset NOTIFY startWorldXOffsetChanged)
+    Q_PROPERTY(QGeoCoordinate anchorCoordinate  READ anchorCoordinate                             NOTIFY anchorCoordinateChanged)
+    Q_PROPERTY(int            pointCount        READ pointCount                                   NOTIFY pointCountChanged)
+    // clang-format on
 
 public:
     explicit FlightPathGeometry(QQuick3DObject* parent = nullptr);

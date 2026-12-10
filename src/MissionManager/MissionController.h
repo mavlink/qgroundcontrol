@@ -49,47 +49,47 @@ public:
     // Legacy alias kept for source compatibility with external code
     using MissionFlightStatus_t = ::MissionFlightStatus_t;
 
-    Q_PROPERTY(QmlObjectListModel*  visualItems                     READ visualItems                    NOTIFY visualItemsReset)
-    Q_PROPERTY(QmlObjectListModel*  directionArrows                 READ directionArrows                CONSTANT)
-    Q_PROPERTY(QVariantList          complexMissionItems              READ complexMissionItems             NOTIFY complexMissionItemsChanged)  ///< Each entry is a QVariantMap with keys "canonicalName" (insertion key) and "translatedName" (display string)
-    Q_PROPERTY(QGeoCoordinate       plannedHomePosition             READ plannedHomePosition            NOTIFY plannedHomePositionChanged)      ///< Includes AMSL altitude
-    Q_PROPERTY(bool                 homePositionSet                 READ homePositionSet                NOTIFY homePositionSetChanged)          ///< true: Home position has been set by the user
-    Q_PROPERTY(QGeoCoordinate       previousCoordinate              MEMBER _previousCoordinate          NOTIFY planViewStateChanged)
-    Q_PROPERTY(FlightPathSegment*   splitSegment                    MEMBER _splitSegment                NOTIFY splitSegmentChanged)             ///< Segment which show show + split ui element
-    Q_PROPERTY(double               progressPct                     READ progressPct                    NOTIFY progressPctChanged)
-    Q_PROPERTY(int                  currentMissionIndex             READ currentMissionIndex            NOTIFY currentMissionIndexChanged)
-    Q_PROPERTY(int                  resumeMissionIndex              READ resumeMissionIndex             NOTIFY resumeMissionIndexChanged)       ///< Returns the item index two which a mission should be resumed. -1 indicates resume mission not available.
-    Q_PROPERTY(int                  currentPlanViewSeqNum           READ currentPlanViewSeqNum          NOTIFY planViewStateChanged)
-    Q_PROPERTY(int                  currentPlanViewVIIndex          READ currentPlanViewVIIndex         NOTIFY planViewStateChanged)
-    Q_PROPERTY(VisualMissionItem*   currentPlanViewItem             READ currentPlanViewItem            NOTIFY planViewStateChanged)
-    Q_PROPERTY(TakeoffMissionItem*  takeoffMissionItem              READ takeoffMissionItem             NOTIFY takeoffMissionItemChanged)
-    Q_PROPERTY(double               missionTotalDistance            READ missionTotalDistance           NOTIFY missionTotalDistanceChanged)
-    Q_PROPERTY(double               missionPlannedDistance          READ missionPlannedDistance         NOTIFY missionPlannedDistanceChanged)
-    Q_PROPERTY(double               missionTime                     READ missionTime                    NOTIFY missionTimeChanged)
-    Q_PROPERTY(double               missionHoverDistance            READ missionHoverDistance           NOTIFY missionHoverDistanceChanged)
-    Q_PROPERTY(double               missionCruiseDistance           READ missionCruiseDistance          NOTIFY missionCruiseDistanceChanged)
-    Q_PROPERTY(double               missionHoverTime                READ missionHoverTime               NOTIFY missionHoverTimeChanged)
-    Q_PROPERTY(double               missionCruiseTime               READ missionCruiseTime              NOTIFY missionCruiseTimeChanged)
-    Q_PROPERTY(double               missionMaxTelemetry             READ missionMaxTelemetry            NOTIFY missionMaxTelemetryChanged)
-    Q_PROPERTY(int                  batteryChangePoint              READ batteryChangePoint             NOTIFY batteryChangePointChanged)
-    Q_PROPERTY(int                  batteriesRequired               READ batteriesRequired              NOTIFY batteriesRequiredChanged)
-    Q_PROPERTY(QGCGeoBoundingCube*  travelBoundingCube              READ travelBoundingCube             NOTIFY missionBoundingCubeChanged)
-    Q_PROPERTY(bool                 isInsertTakeoffValid            MEMBER _isInsertTakeoffValid        NOTIFY planViewStateChanged)
-    Q_PROPERTY(bool                 isInsertLandValid               MEMBER _isInsertLandValid           NOTIFY planViewStateChanged)
-    Q_PROPERTY(bool                 isInsertROIValid                MEMBER _isInsertROIValid            NOTIFY planViewStateChanged)
-    Q_PROPERTY(bool                 hasLandItem                     MEMBER _hasLandItem                 NOTIFY hasLandItemChanged)
-    Q_PROPERTY(bool                 multipleLandPatternsAllowed     READ multipleLandPatternsAllowed    NOTIFY multipleLandPatternsAllowedChanged)
-    Q_PROPERTY(bool                 isROIActive                     MEMBER _isROIActive                 NOTIFY planViewStateChanged)
-    Q_PROPERTY(bool                 flyThroughCommandsAllowed       MEMBER _flyThroughCommandsAllowed   NOTIFY planViewStateChanged)
-    Q_PROPERTY(double               minAMSLAltitude                 MEMBER _minAMSLAltitude             NOTIFY minAMSLAltitudeChanged)          ///< Minimum altitude associated with this mission. Used to calculate percentages for terrain status.
-    Q_PROPERTY(double               maxAMSLAltitude                 MEMBER _maxAMSLAltitude             NOTIFY maxAMSLAltitudeChanged)          ///< Maximum altitude associated with this mission. Used to calculate percentages for terrain status.
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* directionArrows READ directionArrows CONSTANT)
 
-    Q_PROPERTY(QGroundControlQmlGlobal::AltitudeFrame globalAltitudeFrame         READ globalAltitudeFrame         WRITE setGlobalAltitudeFrame NOTIFY globalAltitudeFrameChanged)
-    Q_PROPERTY(QGroundControlQmlGlobal::AltitudeFrame globalAltitudeFrameDefault  READ globalAltitudeFrameDefault  NOTIFY globalAltitudeFrameChanged)                               ///< Default to use for newly created items
-
+    Q_PROPERTY(QmlObjectListModel*                    visualItems                          READ   visualItems                                                       NOTIFY visualItemsReset)
+    Q_PROPERTY(QVariantList                           complexMissionItems                  READ   complexMissionItems                                               NOTIFY complexMissionItemsChanged)  ///< Each entry is a QVariantMap with keys "canonicalName" (insertion key) and "translatedName" (display string)
+    Q_PROPERTY(QGeoCoordinate                         plannedHomePosition                  READ   plannedHomePosition                                               NOTIFY plannedHomePositionChanged)  ///< Includes AMSL altitude
+    Q_PROPERTY(bool                                   homePositionSet                      READ   homePositionSet                                                   NOTIFY homePositionSetChanged)  ///< true: Home position has been set by the user
+    Q_PROPERTY(QGeoCoordinate                         previousCoordinate                   MEMBER _previousCoordinate                                               NOTIFY planViewStateChanged)
+    Q_PROPERTY(FlightPathSegment*                     splitSegment                         MEMBER _splitSegment                                                     NOTIFY splitSegmentChanged)  ///< Segment which show show + split ui element
+    Q_PROPERTY(double                                 progressPct                          READ   progressPct                                                       NOTIFY progressPctChanged)
+    Q_PROPERTY(int                                    currentMissionIndex                  READ   currentMissionIndex                                               NOTIFY currentMissionIndexChanged)
+    Q_PROPERTY(int                                    resumeMissionIndex                   READ   resumeMissionIndex                                                NOTIFY resumeMissionIndexChanged)  ///< Returns the item index two which a mission should be resumed. -1 indicates resume mission not available.
+    Q_PROPERTY(int                                    currentPlanViewSeqNum                READ   currentPlanViewSeqNum                                             NOTIFY planViewStateChanged)
+    Q_PROPERTY(int                                    currentPlanViewVIIndex               READ   currentPlanViewVIIndex                                            NOTIFY planViewStateChanged)
+    Q_PROPERTY(VisualMissionItem*                     currentPlanViewItem                  READ   currentPlanViewItem                                               NOTIFY planViewStateChanged)
+    Q_PROPERTY(TakeoffMissionItem*                    takeoffMissionItem                   READ   takeoffMissionItem                                                NOTIFY takeoffMissionItemChanged)
+    Q_PROPERTY(double                                 missionTotalDistance                 READ   missionTotalDistance                                              NOTIFY missionTotalDistanceChanged)
+    Q_PROPERTY(double                                 missionPlannedDistance               READ   missionPlannedDistance                                            NOTIFY missionPlannedDistanceChanged)
+    Q_PROPERTY(double                                 missionTime                          READ   missionTime                                                       NOTIFY missionTimeChanged)
+    Q_PROPERTY(double                                 missionHoverDistance                 READ   missionHoverDistance                                              NOTIFY missionHoverDistanceChanged)
+    Q_PROPERTY(double                                 missionCruiseDistance                READ   missionCruiseDistance                                             NOTIFY missionCruiseDistanceChanged)
+    Q_PROPERTY(double                                 missionHoverTime                     READ   missionHoverTime                                                  NOTIFY missionHoverTimeChanged)
+    Q_PROPERTY(double                                 missionCruiseTime                    READ   missionCruiseTime                                                 NOTIFY missionCruiseTimeChanged)
+    Q_PROPERTY(double                                 missionMaxTelemetry                  READ   missionMaxTelemetry                                               NOTIFY missionMaxTelemetryChanged)
+    Q_PROPERTY(int                                    batteryChangePoint                   READ   batteryChangePoint                                                NOTIFY batteryChangePointChanged)
+    Q_PROPERTY(int                                    batteriesRequired                    READ   batteriesRequired                                                 NOTIFY batteriesRequiredChanged)
+    Q_PROPERTY(QGCGeoBoundingCube*                    travelBoundingCube                   READ   travelBoundingCube                                                NOTIFY missionBoundingCubeChanged)
+    Q_PROPERTY(bool                                   isInsertTakeoffValid                 MEMBER _isInsertTakeoffValid                                             NOTIFY planViewStateChanged)
+    Q_PROPERTY(bool                                   isInsertLandValid                    MEMBER _isInsertLandValid                                                NOTIFY planViewStateChanged)
+    Q_PROPERTY(bool                                   isInsertROIValid                     MEMBER _isInsertROIValid                                                 NOTIFY planViewStateChanged)
+    Q_PROPERTY(bool                                   hasLandItem                          MEMBER _hasLandItem                                                      NOTIFY hasLandItemChanged)
+    Q_PROPERTY(bool                                   multipleLandPatternsAllowed          READ   multipleLandPatternsAllowed                                       NOTIFY multipleLandPatternsAllowedChanged)
+    Q_PROPERTY(bool                                   isROIActive                          MEMBER _isROIActive                                                      NOTIFY planViewStateChanged)
+    Q_PROPERTY(bool                                   flyThroughCommandsAllowed            MEMBER _flyThroughCommandsAllowed                                        NOTIFY planViewStateChanged)
+    Q_PROPERTY(double                                 minAMSLAltitude                      MEMBER _minAMSLAltitude                                                  NOTIFY minAMSLAltitudeChanged)  ///< Minimum altitude associated with this mission. Used to calculate percentages for terrain status.
+    Q_PROPERTY(double                                 maxAMSLAltitude                      MEMBER _maxAMSLAltitude                                                  NOTIFY maxAMSLAltitudeChanged)  ///< Maximum altitude associated with this mission. Used to calculate percentages for terrain status.
+    Q_PROPERTY(QGroundControlQmlGlobal::AltitudeFrame globalAltitudeFrame                  READ   globalAltitudeFrame                  WRITE setGlobalAltitudeFrame NOTIFY globalAltitudeFrameChanged)
+    Q_PROPERTY(QGroundControlQmlGlobal::AltitudeFrame globalAltitudeFrameDefault           READ   globalAltitudeFrameDefault                                        NOTIFY globalAltitudeFrameChanged)  ///< Default to use for newly created items
     /// true: Default altitude changed while the mission had items which applyDefaultMissionAltitude can update
-    Q_PROPERTY(bool applyDefaultMissionAltitudeAvailable READ applyDefaultMissionAltitudeAvailable NOTIFY
-                   applyDefaultMissionAltitudeAvailableChanged)
+    Q_PROPERTY(bool                                   applyDefaultMissionAltitudeAvailable READ   applyDefaultMissionAltitudeAvailable                              NOTIFY applyDefaultMissionAltitudeAvailableChanged)
+    // clang-format on
 
     Q_INVOKABLE void removeVisualItem(int viIndex);
 

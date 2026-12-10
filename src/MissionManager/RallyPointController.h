@@ -19,9 +19,12 @@ public:
     explicit RallyPointController(PlanMasterController* masterController, QObject* parent = nullptr);
     ~RallyPointController();
 
-    Q_PROPERTY(QmlObjectListModel*  points                  READ points                                             CONSTANT)
-    Q_PROPERTY(QString              editorQml               READ editorQml                                          CONSTANT)
-    Q_PROPERTY(QObject*             currentRallyPoint       READ currentRallyPoint      WRITE setCurrentRallyPoint  NOTIFY currentRallyPointChanged)
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* points    READ points    CONSTANT)
+    Q_PROPERTY(QString             editorQml READ editorQml CONSTANT)
+
+    Q_PROPERTY(QObject* currentRallyPoint READ currentRallyPoint WRITE setCurrentRallyPoint NOTIFY currentRallyPointChanged)
+    // clang-format on
 
     Q_INVOKABLE void addPoint       (QGeoCoordinate point);
     Q_INVOKABLE void removePoint    (QObject* rallyPoint);

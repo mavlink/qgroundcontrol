@@ -24,16 +24,19 @@ class OnboardLogController : public QObject
     Q_MOC_INCLUDE("Vehicle.h")
     Q_MOC_INCLUDE("QmlObjectListModel.h")
 
-    Q_PROPERTY(QmlObjectListModel *model               READ _getModel                                           CONSTANT)
-    Q_PROPERTY(bool               requestingList       READ _getRequestingList                                  NOTIFY requestingListChanged)
-    Q_PROPERTY(bool               downloadingLogs      READ _getDownloadingLogs                                 NOTIFY downloadingLogsChanged)
-    Q_PROPERTY(bool               allLogsSelected      READ allLogsSelected                                     NOTIFY selectionChanged)
-    Q_PROPERTY(int                selectedCount        READ selectedCount                                       NOTIFY selectionChanged)
-    Q_PROPERTY(bool               sortAscending        READ sortAscending          WRITE setSortAscending       NOTIFY sortAscendingChanged)
-    Q_PROPERTY(bool               compressLogs         READ compressLogs           WRITE setCompressLogs        NOTIFY compressLogsChanged)
-    Q_PROPERTY(bool               compressing          READ compressing                                         NOTIFY compressingChanged)
-    Q_PROPERTY(float              compressionProgress  READ compressionProgress                                 NOTIFY compressionProgressChanged)
-    Q_PROPERTY(QString            transport            READ transport                                           NOTIFY transportChanged)
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* model READ _getModel CONSTANT)
+
+    Q_PROPERTY(bool    requestingList      READ _getRequestingList                         NOTIFY requestingListChanged)
+    Q_PROPERTY(bool    downloadingLogs     READ _getDownloadingLogs                        NOTIFY downloadingLogsChanged)
+    Q_PROPERTY(bool    allLogsSelected     READ allLogsSelected                            NOTIFY selectionChanged)
+    Q_PROPERTY(int     selectedCount       READ selectedCount                              NOTIFY selectionChanged)
+    Q_PROPERTY(bool    sortAscending       READ sortAscending       WRITE setSortAscending NOTIFY sortAscendingChanged)
+    Q_PROPERTY(bool    compressLogs        READ compressLogs        WRITE setCompressLogs  NOTIFY compressLogsChanged)
+    Q_PROPERTY(bool    compressing         READ compressing                                NOTIFY compressingChanged)
+    Q_PROPERTY(float   compressionProgress READ compressionProgress                        NOTIFY compressionProgressChanged)
+    Q_PROPERTY(QString transport           READ transport                                  NOTIFY transportChanged)
+    // clang-format on
 
     friend class OnboardLogDownloadTest;
     friend class OnboardLogFtpDownloadTest;

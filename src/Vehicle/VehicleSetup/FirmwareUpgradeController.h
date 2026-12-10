@@ -78,24 +78,24 @@ public:
     FirmwareUpgradeController(void);
     ~FirmwareUpgradeController();
 
-    Q_PROPERTY(bool                 downloadingFirmwareList     MEMBER _downloadingFirmwareList                                     NOTIFY downloadingFirmwareListChanged)
-    Q_PROPERTY(QString              boardPort                   READ boardPort                                                      NOTIFY boardFound)
-    Q_PROPERTY(QString              boardDescription            READ boardDescription                                               NOTIFY boardFound)
-    Q_PROPERTY(QString              boardType                   MEMBER _boardTypeName                                               NOTIFY boardFound)
-    Q_PROPERTY(bool                 pixhawkBoard                READ pixhawkBoard                                                   NOTIFY boardFound)
-    Q_PROPERTY(FirmwareBuildType_t  selectedFirmwareBuildType   READ selectedFirmwareBuildType  WRITE setSelectedFirmwareBuildType  NOTIFY selectedFirmwareBuildTypeChanged)
-    Q_PROPERTY(QStringList          apmFirmwareNames            MEMBER _apmFirmwareNames                                            NOTIFY apmFirmwareNamesChanged)
-    Q_PROPERTY(int                  apmFirmwareNamesBestIndex   MEMBER _apmFirmwareNamesBestIndex                                   NOTIFY apmFirmwareNamesChanged)
-    Q_PROPERTY(QStringList          apmFirmwareUrls             MEMBER _apmFirmwareUrls                                             NOTIFY apmFirmwareNamesChanged)
-    Q_PROPERTY(QString              px4StableVersion            READ px4StableVersion                                               NOTIFY px4StableVersionChanged)
-    Q_PROPERTY(QString              px4BetaVersion              READ px4BetaVersion                                                 NOTIFY px4BetaVersionChanged)
-    Q_PROPERTY(QVariantList         availablePorts              MEMBER _availablePorts                                              NOTIFY availablePortsChanged)
-
+    // clang-format off
+    Q_PROPERTY(bool                downloadingFirmwareList   MEMBER _downloadingFirmwareList                                      NOTIFY downloadingFirmwareListChanged)
+    Q_PROPERTY(QString             boardPort                 READ   boardPort                                                     NOTIFY boardFound)
+    Q_PROPERTY(QString             boardDescription          READ   boardDescription                                              NOTIFY boardFound)
+    Q_PROPERTY(QString             boardType                 MEMBER _boardTypeName                                                NOTIFY boardFound)
+    Q_PROPERTY(bool                pixhawkBoard              READ   pixhawkBoard                                                  NOTIFY boardFound)
+    Q_PROPERTY(FirmwareBuildType_t selectedFirmwareBuildType READ   selectedFirmwareBuildType  WRITE setSelectedFirmwareBuildType NOTIFY selectedFirmwareBuildTypeChanged)
+    Q_PROPERTY(QStringList         apmFirmwareNames          MEMBER _apmFirmwareNames                                             NOTIFY apmFirmwareNamesChanged)
+    Q_PROPERTY(int                 apmFirmwareNamesBestIndex MEMBER _apmFirmwareNamesBestIndex                                    NOTIFY apmFirmwareNamesChanged)
+    Q_PROPERTY(QStringList         apmFirmwareUrls           MEMBER _apmFirmwareUrls                                              NOTIFY apmFirmwareNamesChanged)
+    Q_PROPERTY(QString             px4StableVersion          READ   px4StableVersion                                              NOTIFY px4StableVersionChanged)
+    Q_PROPERTY(QString             px4BetaVersion            READ   px4BetaVersion                                                NOTIFY px4BetaVersionChanged)
+    Q_PROPERTY(QVariantList        availablePorts            MEMBER _availablePorts                                               NOTIFY availablePortsChanged)
     /// TextArea for log output
-    Q_PROPERTY(QQuickItem* statusLog READ statusLog WRITE setStatusLog)
-
+    Q_PROPERTY(QQuickItem*         statusLog                 READ   statusLog                  WRITE setStatusLog)
     /// Progress bar for you know what
-    Q_PROPERTY(QQuickItem* progressBar READ progressBar WRITE setProgressBar)
+    Q_PROPERTY(QQuickItem*         progressBar               READ   progressBar                WRITE setProgressBar)
+    // clang-format on
 
     /// Starts searching for boards on the background thread
     Q_INVOKABLE void startBoardSearch(void);

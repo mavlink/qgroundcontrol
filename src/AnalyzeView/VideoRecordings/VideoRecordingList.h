@@ -13,8 +13,10 @@ class VideoRecordingList : public QObject
     Q_OBJECT
     QML_ELEMENT
 
-    Q_PROPERTY(QString directory READ directory WRITE setDirectory NOTIFY directoryChanged)
-    Q_PROPERTY(QVariantList recordings READ recordings NOTIFY recordingsChanged)
+    // clang-format off
+    Q_PROPERTY(QString      directory  READ directory  WRITE setDirectory NOTIFY directoryChanged)
+    Q_PROPERTY(QVariantList recordings READ recordings                    NOTIFY recordingsChanged)
+    // clang-format on
 
 public:
     explicit VideoRecordingList(QObject* parent = nullptr);

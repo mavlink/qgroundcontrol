@@ -105,12 +105,14 @@ public:
     /// VideoBackendGStreamer in a build without GStreamer. The settings pages show those settings by it.
     Q_INVOKABLE bool backendTakesDecoderSettings(int backend) const;
 
-    Q_PROPERTY(QString  rtspVideoSource         READ rtspVideoSource        CONSTANT)
-    Q_PROPERTY(QString  udp264VideoSource       READ udp264VideoSource      CONSTANT)
-    Q_PROPERTY(QString  udp265VideoSource       READ udp265VideoSource      CONSTANT)
-    Q_PROPERTY(QString  tcpVideoSource          READ tcpVideoSource         CONSTANT)
-    Q_PROPERTY(QString  mpegtsVideoSource       READ mpegtsVideoSource      CONSTANT)
-    Q_PROPERTY(QString  disabledVideoSource     READ disabledVideoSource    CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString rtspVideoSource     READ rtspVideoSource     CONSTANT)
+    Q_PROPERTY(QString udp264VideoSource   READ udp264VideoSource   CONSTANT)
+    Q_PROPERTY(QString udp265VideoSource   READ udp265VideoSource   CONSTANT)
+    Q_PROPERTY(QString tcpVideoSource      READ tcpVideoSource      CONSTANT)
+    Q_PROPERTY(QString mpegtsVideoSource   READ mpegtsVideoSource   CONSTANT)
+    Q_PROPERTY(QString disabledVideoSource READ disabledVideoSource CONSTANT)
+    // clang-format on
 
     QString  rtspVideoSource        () { return videoSourceRTSP; }
     QString  udp264VideoSource      () { return videoSourceUDPH264; }

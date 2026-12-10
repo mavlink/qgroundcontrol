@@ -25,13 +25,15 @@ class ParameterManager : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
-    Q_PROPERTY(bool     parametersReady             READ parametersReady            NOTIFY parametersReadyChanged)          ///< true: Parameters are ready for use
-    Q_PROPERTY(bool     missingParameters           READ missingParameters          NOTIFY missingParametersChanged)        ///< true: Parameters are missing from firmware response, false: all parameters received from firmware
-    Q_PROPERTY(double   loadProgress                READ loadProgress               NOTIFY loadProgressChanged)
-    Q_PROPERTY(bool     pendingWrites               READ pendingWrites              NOTIFY pendingWritesChanged)            ///< true: There are still pending write updates against the vehicle
-    Q_PROPERTY(
-        bool parameterDownloadSkipped READ parameterDownloadSkipped NOTIFY
-            parameterDownloadSkippedChanged)  ///< true: Parameter download was intentionally skipped (e.g. armed)
+
+    // clang-format off
+    Q_PROPERTY(bool   parametersReady          READ parametersReady          NOTIFY parametersReadyChanged)  ///< true: Parameters are ready for use
+    Q_PROPERTY(bool   missingParameters        READ missingParameters        NOTIFY missingParametersChanged)  ///< true: Parameters are missing from firmware response, false: all parameters received from firmware
+    Q_PROPERTY(double loadProgress             READ loadProgress             NOTIFY loadProgressChanged)
+    Q_PROPERTY(bool   pendingWrites            READ pendingWrites            NOTIFY pendingWritesChanged)  ///< true: There are still pending write updates against the vehicle
+    Q_PROPERTY(bool   parameterDownloadSkipped READ parameterDownloadSkipped NOTIFY parameterDownloadSkippedChanged)  ///< true: Parameter download was intentionally skipped (e.g. armed)
+    // clang-format on
+
     friend class ParameterEditorController;
 
 public:

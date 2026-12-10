@@ -22,21 +22,24 @@ class FTPController : public QObject
     QML_ELEMENT
     Q_MOC_INCLUDE("Vehicle.h")
 
-    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
-    Q_PROPERTY(bool listInProgress READ listInProgress NOTIFY activeOperationChanged)
-    Q_PROPERTY(bool downloadInProgress READ downloadInProgress NOTIFY activeOperationChanged)
-    Q_PROPERTY(bool uploadInProgress READ uploadInProgress NOTIFY activeOperationChanged)
-    Q_PROPERTY(bool deleteInProgress READ deleteInProgress NOTIFY activeOperationChanged)
-    Q_PROPERTY(float progress READ progress NOTIFY progressChanged)
-    Q_PROPERTY(QString errorString READ errorString NOTIFY errorStringChanged)
-    Q_PROPERTY(QString currentPath READ currentPath NOTIFY currentPathChanged)
-    Q_PROPERTY(QStringList directoryEntries READ directoryEntries NOTIFY directoryEntriesChanged)
-    Q_PROPERTY(QString lastDownloadFile READ lastDownloadFile NOTIFY lastDownloadFileChanged)
-    Q_PROPERTY(QString lastUploadTarget READ lastUploadTarget NOTIFY lastUploadTargetChanged)
-    Q_PROPERTY(bool lastDownloadIsArchive READ lastDownloadIsArchive NOTIFY lastDownloadFileChanged)
-    Q_PROPERTY(bool extracting READ extracting NOTIFY extractingChanged)
-    Q_PROPERTY(float extractionProgress READ extractionProgress NOTIFY extractionProgressChanged)
+    // clang-format off
     Q_PROPERTY(QGCArchiveModel* archiveModel READ archiveModel CONSTANT)
+
+    Q_PROPERTY(bool        busy                  READ busy                  NOTIFY busyChanged)
+    Q_PROPERTY(bool        listInProgress        READ listInProgress        NOTIFY activeOperationChanged)
+    Q_PROPERTY(bool        downloadInProgress    READ downloadInProgress    NOTIFY activeOperationChanged)
+    Q_PROPERTY(bool        uploadInProgress      READ uploadInProgress      NOTIFY activeOperationChanged)
+    Q_PROPERTY(bool        deleteInProgress      READ deleteInProgress      NOTIFY activeOperationChanged)
+    Q_PROPERTY(float       progress              READ progress              NOTIFY progressChanged)
+    Q_PROPERTY(QString     errorString           READ errorString           NOTIFY errorStringChanged)
+    Q_PROPERTY(QString     currentPath           READ currentPath           NOTIFY currentPathChanged)
+    Q_PROPERTY(QStringList directoryEntries      READ directoryEntries      NOTIFY directoryEntriesChanged)
+    Q_PROPERTY(QString     lastDownloadFile      READ lastDownloadFile      NOTIFY lastDownloadFileChanged)
+    Q_PROPERTY(QString     lastUploadTarget      READ lastUploadTarget      NOTIFY lastUploadTargetChanged)
+    Q_PROPERTY(bool        lastDownloadIsArchive READ lastDownloadIsArchive NOTIFY lastDownloadFileChanged)
+    Q_PROPERTY(bool        extracting            READ extracting            NOTIFY extractingChanged)
+    Q_PROPERTY(float       extractionProgress    READ extractionProgress    NOTIFY extractionProgressChanged)
+    // clang-format on
 
 public:
     explicit FTPController(QObject *parent = nullptr);

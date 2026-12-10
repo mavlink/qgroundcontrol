@@ -31,15 +31,18 @@ public:
     };
     Q_ENUM(CameraAction)
 
-    Q_PROPERTY(bool     specifyGimbal                   READ specifyGimbal                  WRITE setSpecifyGimbal              NOTIFY specifyGimbalChanged)
-    Q_PROPERTY(Fact*    gimbalPitch                     READ gimbalPitch                                                        CONSTANT)
-    Q_PROPERTY(Fact*    gimbalYaw                       READ gimbalYaw                                                          CONSTANT)
-    Q_PROPERTY(Fact*    cameraAction                    READ cameraAction                                                       CONSTANT)
-    Q_PROPERTY(Fact*    cameraPhotoIntervalTime         READ cameraPhotoIntervalTime                                            CONSTANT)
-    Q_PROPERTY(Fact*    cameraPhotoIntervalDistance     READ cameraPhotoIntervalDistance                                        CONSTANT)
-    Q_PROPERTY(bool     cameraModeSupported             READ cameraModeSupported                                                CONSTANT)   ///< true: cameraMode is supported by this vehicle
-    Q_PROPERTY(bool     specifyCameraMode               READ specifyCameraMode              WRITE setSpecifyCameraMode          NOTIFY specifyCameraModeChanged)
-    Q_PROPERTY(Fact*    cameraMode                      READ cameraMode                                                         CONSTANT)   ///< MAV_CMD_SET_CAMERA_MODE.param2
+    // clang-format off
+    Q_PROPERTY(Fact* gimbalPitch                 READ gimbalPitch                 CONSTANT)
+    Q_PROPERTY(Fact* gimbalYaw                   READ gimbalYaw                   CONSTANT)
+    Q_PROPERTY(Fact* cameraAction                READ cameraAction                CONSTANT)
+    Q_PROPERTY(Fact* cameraPhotoIntervalTime     READ cameraPhotoIntervalTime     CONSTANT)
+    Q_PROPERTY(Fact* cameraPhotoIntervalDistance READ cameraPhotoIntervalDistance CONSTANT)
+    Q_PROPERTY(bool  cameraModeSupported         READ cameraModeSupported         CONSTANT)  ///< true: cameraMode is supported by this vehicle
+    Q_PROPERTY(Fact* cameraMode                  READ cameraMode                  CONSTANT)  ///< MAV_CMD_SET_CAMERA_MODE.param2
+
+    Q_PROPERTY(bool specifyGimbal     READ specifyGimbal     WRITE setSpecifyGimbal     NOTIFY specifyGimbalChanged)
+    Q_PROPERTY(bool specifyCameraMode READ specifyCameraMode WRITE setSpecifyCameraMode NOTIFY specifyCameraModeChanged)
+    // clang-format on
 
     bool    specifyGimbal               (void) const { return _specifyGimbal; }
     Fact*   gimbalYaw                   (void) { return &_gimbalYawFact; }

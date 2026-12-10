@@ -40,25 +40,29 @@ class VideoStreamController : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
-    Q_PROPERTY(VideoStreamResolver::Role role READ role NOTIFY roleChanged FINAL)
+
+    // clang-format off
+    Q_PROPERTY(VideoStreamResolver::Role role              READ role              NOTIFY roleChanged              FINAL)
     /// The source is shown in a tile of the video view, rather than as the main picture or with it.
-    Q_PROPERTY(bool tile READ tile NOTIFY tileChanged FINAL)
+    Q_PROPERTY(bool                      tile              READ tile              NOTIFY tileChanged              FINAL)
     /// What the user knows the source by: the camera's and the stream's names, the video source, or the local camera.
-    Q_PROPERTY(QString displayName READ displayName NOTIFY displayNameChanged FINAL)
-    Q_PROPERTY(bool decoding READ decoding NOTIFY decodingChanged FINAL)
-    Q_PROPERTY(bool reconnecting READ reconnecting NOTIFY reconnectingChanged FINAL)
-    Q_PROPERTY(bool encodesRecordings READ encodesRecordings NOTIFY encodesRecordingsChanged FINAL)
-    Q_PROPERTY(QSize videoSize READ videoSize NOTIFY videoSizeChanged FINAL)
-    Q_PROPERTY(int rotation READ rotation NOTIFY rotationChanged FINAL)
-    Q_PROPERTY(bool mirrored READ mirrored NOTIFY mirroredChanged FINAL)
-    Q_PROPERTY(double aspectRatio READ aspectRatio NOTIFY aspectRatioChanged FINAL)
+    Q_PROPERTY(QString                   displayName       READ displayName       NOTIFY displayNameChanged       FINAL)
+    Q_PROPERTY(bool                      decoding          READ decoding          NOTIFY decodingChanged          FINAL)
+    Q_PROPERTY(bool                      reconnecting      READ reconnecting      NOTIFY reconnectingChanged      FINAL)
+    Q_PROPERTY(bool                      encodesRecordings READ encodesRecordings NOTIFY encodesRecordingsChanged FINAL)
+    Q_PROPERTY(QSize                     videoSize         READ videoSize         NOTIFY videoSizeChanged         FINAL)
+    Q_PROPERTY(int                       rotation          READ rotation          NOTIFY rotationChanged          FINAL)
+    Q_PROPERTY(bool                      mirrored          READ mirrored          NOTIFY mirroredChanged          FINAL)
+    Q_PROPERTY(double                    aspectRatio       READ aspectRatio       NOTIFY aspectRatioChanged       FINAL)
     /// Width over height the stream's outputs stretch its picture to (VideoSettings::forcedAspectRatio); 0 for the
     /// video's own, which any stream but the manually configured one keeps.
-    Q_PROPERTY(double forcedAspectRatio READ forcedAspectRatio NOTIFY forcedAspectRatioChanged FINAL)
-    Q_PROPERTY(VideoStreamStats stats READ stats NOTIFY statsChanged FINAL)
-    Q_PROPERTY(QGCVideoStreamInfo* streamInfo READ streamInfo NOTIFY streamInfoChanged FINAL)
-    Q_PROPERTY(QString uri READ uri NOTIFY uriChanged FINAL)
-    Q_PROPERTY(QString transport READ transport NOTIFY uriChanged FINAL)
+    Q_PROPERTY(double                    forcedAspectRatio READ forcedAspectRatio NOTIFY forcedAspectRatioChanged FINAL)
+    Q_PROPERTY(VideoStreamStats          stats             READ stats             NOTIFY statsChanged             FINAL)
+    Q_PROPERTY(QGCVideoStreamInfo*       streamInfo        READ streamInfo        NOTIFY streamInfoChanged        FINAL)
+    Q_PROPERTY(QString                   uri               READ uri               NOTIFY uriChanged               FINAL)
+    Q_PROPERTY(QString                   transport         READ transport         NOTIFY uriChanged               FINAL)
+    // clang-format on
+
     Q_MOC_INCLUDE("QGCVideoStreamInfo.h")
 
     friend class VideoManagerTest;

@@ -34,10 +34,14 @@ class LinkManager : public QObject
     QML_UNCREATABLE("")
     Q_MOC_INCLUDE("QmlObjectListModel.h")
     Q_MOC_INCLUDE("LogReplayLink.h")
-    Q_PROPERTY(bool isBluetoothAvailable READ isBluetoothAvailable NOTIFY isBluetoothAvailableChanged)
-    Q_PROPERTY(QmlObjectListModel *linkConfigurations READ _qmlLinkConfigurations CONSTANT)
-    Q_PROPERTY(QStringList linkTypeStrings READ linkTypeStrings CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* linkConfigurations READ _qmlLinkConfigurations CONSTANT)
+    Q_PROPERTY(QStringList         linkTypeStrings    READ linkTypeStrings        CONSTANT)
+
+    Q_PROPERTY(bool isBluetoothAvailable            READ isBluetoothAvailable            NOTIFY isBluetoothAvailableChanged)
     Q_PROPERTY(bool mavlinkSupportForwardingEnabled READ mavlinkSupportForwardingEnabled NOTIFY mavlinkSupportForwardingEnabledChanged)
+    // clang-format on
 
     friend class LinkManagerTest;
 
@@ -159,9 +163,12 @@ private:
     static constexpr int _autoconnectUpdateTimerMSecs = 1000;
 #ifndef QGC_NO_SERIAL_LINK
 private:
-    Q_PROPERTY(QStringList serialBaudRates   READ serialBaudRates   CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QStringList serialBaudRates READ serialBaudRates CONSTANT)
+
     Q_PROPERTY(QStringList serialPortStrings READ serialPortStrings NOTIFY commPortStringsChanged)
     Q_PROPERTY(QStringList serialPorts       READ serialPorts       NOTIFY commPortsChanged)
+    // clang-format on
 
 public:
     static QStringList serialBaudRates();

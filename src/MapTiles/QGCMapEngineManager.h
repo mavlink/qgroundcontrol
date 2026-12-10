@@ -18,19 +18,23 @@ class QGCMapEngineManager : public QObject
     // QML_UNCREATABLE("")
     Q_MOC_INCLUDE("QmlObjectListModel.h")
     Q_MOC_INCLUDE("QGCCachedTileSet.h")
-    Q_PROPERTY(bool fetchElevation MEMBER _fetchElevation NOTIFY fetchElevationChanged)
-    Q_PROPERTY(bool importReplace MEMBER _importReplace NOTIFY importReplaceChanged)
-    Q_PROPERTY(ImportAction importAction READ importAction WRITE setImportAction NOTIFY importActionChanged)
-    Q_PROPERTY(int actionProgress READ actionProgress NOTIFY actionProgressChanged)
-    Q_PROPERTY(int selectedCount READ selectedCount NOTIFY selectedCountChanged)
-    Q_PROPERTY(QmlObjectListModel* tileSets READ tileSets NOTIFY tileSetsChanged)
-    Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged)
-    Q_PROPERTY(QString tileCountStr READ tileCountStr NOTIFY tileCountChanged)
-    Q_PROPERTY(QString tileSizeStr READ tileSizeStr NOTIFY tileSizeChanged)
-    Q_PROPERTY(QStringList mapList READ mapList CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(QStringList mapList         READ mapList         CONSTANT)
     Q_PROPERTY(QStringList mapProviderList READ mapProviderList CONSTANT)
-    Q_PROPERTY(quint64 tileCount READ tileCount NOTIFY tileCountChanged)
-    Q_PROPERTY(quint64 tileSize READ tileSize NOTIFY tileSizeChanged)
+
+    Q_PROPERTY(bool                fetchElevation MEMBER _fetchElevation                       NOTIFY fetchElevationChanged)
+    Q_PROPERTY(bool                importReplace  MEMBER _importReplace                        NOTIFY importReplaceChanged)
+    Q_PROPERTY(ImportAction        importAction   READ   importAction    WRITE setImportAction NOTIFY importActionChanged)
+    Q_PROPERTY(int                 actionProgress READ   actionProgress                        NOTIFY actionProgressChanged)
+    Q_PROPERTY(int                 selectedCount  READ   selectedCount                         NOTIFY selectedCountChanged)
+    Q_PROPERTY(QmlObjectListModel* tileSets       READ   tileSets                              NOTIFY tileSetsChanged)
+    Q_PROPERTY(QString             errorMessage   READ   errorMessage                          NOTIFY errorMessageChanged)
+    Q_PROPERTY(QString             tileCountStr   READ   tileCountStr                          NOTIFY tileCountChanged)
+    Q_PROPERTY(QString             tileSizeStr    READ   tileSizeStr                           NOTIFY tileSizeChanged)
+    Q_PROPERTY(quint64             tileCount      READ   tileCount                             NOTIFY tileCountChanged)
+    Q_PROPERTY(quint64             tileSize       READ   tileSize                              NOTIFY tileSizeChanged)
+    // clang-format on
 
 public:
     explicit QGCMapEngineManager(QObject* parent = nullptr);

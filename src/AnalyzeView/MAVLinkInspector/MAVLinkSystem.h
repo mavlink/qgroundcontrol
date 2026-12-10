@@ -12,11 +12,16 @@ class QGCMAVLinkSystem : public QObject
     Q_OBJECT
     // QML_ELEMENT
     Q_MOC_INCLUDE("QmlObjectListModel.h")
-    Q_PROPERTY(quint32 id READ id CONSTANT)
-    Q_PROPERTY(QmlObjectListModel   *messages   READ messages                       CONSTANT)
-    Q_PROPERTY(QList<int>           compIDs     READ compIDs                        NOTIFY compIDsChanged)
-    Q_PROPERTY(QStringList          compIDsStr  READ compIDsStr                     NOTIFY compIDsChanged)
-    Q_PROPERTY(int                  selected    READ selected   WRITE setSelected   NOTIFY selectedChanged)
+
+    // clang-format off
+    Q_PROPERTY(quint32             id       READ id       CONSTANT)
+    Q_PROPERTY(QmlObjectListModel* messages READ messages CONSTANT)
+
+    Q_PROPERTY(QList<int>  compIDs    READ compIDs                      NOTIFY compIDsChanged)
+    Q_PROPERTY(QStringList compIDsStr READ compIDsStr                   NOTIFY compIDsChanged)
+    Q_PROPERTY(int         selected   READ selected   WRITE setSelected NOTIFY selectedChanged)
+    // clang-format on
+
 public:
     QGCMAVLinkSystem(quint32 id, QObject* parent = nullptr);
     ~QGCMAVLinkSystem();

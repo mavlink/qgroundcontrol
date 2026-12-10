@@ -37,26 +37,29 @@ public:
 
     ~PlanMasterController();
 
-    Q_PROPERTY(bool                     flyView                 MEMBER _flyView)
-    Q_PROPERTY(Vehicle*                 controllerVehicle       READ controllerVehicle                      CONSTANT)                               ///< Offline controller vehicle
-    Q_PROPERTY(Vehicle*                 managerVehicle          READ managerVehicle                         NOTIFY managerVehicleChanged)           ///< Either active vehicle or _controllerVehicle if no active vehicle
-    Q_PROPERTY(MissionController*       missionController       READ missionController                      CONSTANT)
-    Q_PROPERTY(GeoFenceController*      geoFenceController      READ geoFenceController                     CONSTANT)
-    Q_PROPERTY(RallyPointController*    rallyPointController    READ rallyPointController                   CONSTANT)
-    Q_PROPERTY(bool                     offline                 READ offline                                NOTIFY offlineChanged)                  ///< true: controller is not connected to an active vehicle
-    Q_PROPERTY(bool                     containsItems           READ containsItems                          NOTIFY containsItemsChanged)            ///< true: Elemement is non-empty
-    Q_PROPERTY(bool                     showCreateFromTemplate  READ showCreateFromTemplate                 NOTIFY showCreateFromTemplateChanged)   ///< true: No plan items and not in manual-creation mode; UI should show "create new plan" template selection
-    Q_PROPERTY(bool                     syncInProgress          READ syncInProgress                         NOTIFY syncInProgressChanged)           ///< true: Information is currently being saved/sent, false: no active save/send in progress
-    Q_PROPERTY(bool                     dirtyForSave            READ dirtyForSave                           NOTIFY dirtyForSaveChanged)             ///< true: Unsaved changes to disk are present, false: no changes since last save to disk
-    Q_PROPERTY(bool                     dirtyForUpload          READ dirtyForUpload                         NOTIFY dirtyForUploadChanged)           ///< true: Unsent changes are present, false: no changes since last upload/download sync
-    Q_PROPERTY(QString                  fileExtension           READ fileExtension                          CONSTANT)                               ///< File extension for missions
-    Q_PROPERTY(QString                  kmlFileExtension        READ kmlFileExtension                       CONSTANT)
-    Q_PROPERTY(QString                  currentPlanFile         READ currentPlanFile                        NOTIFY currentPlanFileChanged)          ///< Fully qualified path, empty if not yet saved
-    Q_PROPERTY(QString                  currentPlanFileName     READ currentPlanFileName                    NOTIFY currentPlanFileChanged)          ///< Base name of currentPlanFile, no path or extension
-    Q_PROPERTY(QStringList              loadNameFilters         READ loadNameFilters                        CONSTANT)                               ///< File filter list loading plan files
-    Q_PROPERTY(QStringList              saveNameFilters         READ saveNameFilters                        CONSTANT)                               ///< File filter list saving plan files
-    Q_PROPERTY(QmlObjectListModel*      planCreators            READ planCreators                           NOTIFY planCreatorsChanged)
-    Q_PROPERTY(bool                     userSelectedManualCreation READ userSelectedManualCreation WRITE setUserSelectedManualCreation NOTIFY userSelectedManualCreationChanged) ///< true: User is not using a template to create the plan
+    // clang-format off
+    Q_PROPERTY(Vehicle*              controllerVehicle    READ controllerVehicle    CONSTANT)  ///< Offline controller vehicle
+    Q_PROPERTY(MissionController*    missionController    READ missionController    CONSTANT)
+    Q_PROPERTY(GeoFenceController*   geoFenceController   READ geoFenceController   CONSTANT)
+    Q_PROPERTY(RallyPointController* rallyPointController READ rallyPointController CONSTANT)
+    Q_PROPERTY(QString               fileExtension        READ fileExtension        CONSTANT)  ///< File extension for missions
+    Q_PROPERTY(QString               kmlFileExtension     READ kmlFileExtension     CONSTANT)
+    Q_PROPERTY(QStringList           loadNameFilters      READ loadNameFilters      CONSTANT)  ///< File filter list loading plan files
+    Q_PROPERTY(QStringList           saveNameFilters      READ saveNameFilters      CONSTANT)  ///< File filter list saving plan files
+
+    Q_PROPERTY(bool                flyView                    MEMBER _flyView)
+    Q_PROPERTY(Vehicle*            managerVehicle             READ   managerVehicle                                                 NOTIFY managerVehicleChanged)  ///< Either active vehicle or _controllerVehicle if no active vehicle
+    Q_PROPERTY(bool                offline                    READ   offline                                                        NOTIFY offlineChanged)  ///< true: controller is not connected to an active vehicle
+    Q_PROPERTY(bool                containsItems              READ   containsItems                                                  NOTIFY containsItemsChanged)  ///< true: Elemement is non-empty
+    Q_PROPERTY(bool                showCreateFromTemplate     READ   showCreateFromTemplate                                         NOTIFY showCreateFromTemplateChanged)  ///< true: No plan items and not in manual-creation mode; UI should show "create new plan" template selection
+    Q_PROPERTY(bool                syncInProgress             READ   syncInProgress                                                 NOTIFY syncInProgressChanged)  ///< true: Information is currently being saved/sent, false: no active save/send in progress
+    Q_PROPERTY(bool                dirtyForSave               READ   dirtyForSave                                                   NOTIFY dirtyForSaveChanged)  ///< true: Unsaved changes to disk are present, false: no changes since last save to disk
+    Q_PROPERTY(bool                dirtyForUpload             READ   dirtyForUpload                                                 NOTIFY dirtyForUploadChanged)  ///< true: Unsent changes are present, false: no changes since last upload/download sync
+    Q_PROPERTY(QString             currentPlanFile            READ   currentPlanFile                                                NOTIFY currentPlanFileChanged)  ///< Fully qualified path, empty if not yet saved
+    Q_PROPERTY(QString             currentPlanFileName        READ   currentPlanFileName                                            NOTIFY currentPlanFileChanged)  ///< Base name of currentPlanFile, no path or extension
+    Q_PROPERTY(QmlObjectListModel* planCreators               READ   planCreators                                                   NOTIFY planCreatorsChanged)
+    Q_PROPERTY(bool                userSelectedManualCreation READ   userSelectedManualCreation WRITE setUserSelectedManualCreation NOTIFY userSelectedManualCreationChanged)  ///< true: User is not using a template to create the plan
+    // clang-format on
 
     /// Should be called immediately upon Component.onCompleted.
     Q_INVOKABLE void start(void);

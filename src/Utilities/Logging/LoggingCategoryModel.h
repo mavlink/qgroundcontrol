@@ -13,7 +13,9 @@ class QGCLoggingCategoryItem : public QObject
 {
     Q_OBJECT
 
+    // clang-format off
     Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY enabledChanged)
+    // clang-format on
 
 public:
     QGCLoggingCategoryItem(const QString& shortCategory_, const QString& fullCategory_, bool enabled_,

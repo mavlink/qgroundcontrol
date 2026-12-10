@@ -17,8 +17,12 @@ class MavlinkActionManager : public QObject
     QML_ELEMENT
     Q_MOC_INCLUDE("Fact.h")
     Q_MOC_INCLUDE("QmlObjectListModel.h")
-    Q_PROPERTY(Fact* actionFileNameFact READ actionFileNameFact WRITE setActionFileNameFact NOTIFY actionFileNameFactChanged)
+
+    // clang-format off
     Q_PROPERTY(QmlObjectListModel* actions READ actions CONSTANT)
+
+    Q_PROPERTY(Fact* actionFileNameFact READ actionFileNameFact WRITE setActionFileNameFact NOTIFY actionFileNameFactChanged)
+    // clang-format on
 
 public:
     explicit MavlinkActionManager(QObject *parent = nullptr);

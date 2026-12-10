@@ -17,20 +17,24 @@ class GPSReceiverFactGroup : public FactGroup
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("Provided by GPSReceiver")
-    Q_PROPERTY(Fact* currentDuration READ currentDuration CONSTANT FINAL)
-    Q_PROPERTY(Fact* currentAccuracy READ currentAccuracy CONSTANT FINAL)
-    Q_PROPERTY(Fact* valid READ valid CONSTANT FINAL)
-    Q_PROPERTY(Fact* active READ active CONSTANT FINAL)
-    Q_PROPERTY(Fact* numSatellites READ numSatellites CONSTANT FINAL)
+
+    // clang-format off
+    Q_PROPERTY(Fact* currentDuration   READ currentDuration   CONSTANT FINAL)
+    Q_PROPERTY(Fact* currentAccuracy   READ currentAccuracy   CONSTANT FINAL)
+    Q_PROPERTY(Fact* valid             READ valid             CONSTANT FINAL)
+    Q_PROPERTY(Fact* active            READ active            CONSTANT FINAL)
+    Q_PROPERTY(Fact* numSatellites     READ numSatellites     CONSTANT FINAL)
     Q_PROPERTY(Fact* numSatellitesUsed READ numSatellitesUsed CONSTANT FINAL)
-    Q_PROPERTY(Fact* fixType READ fixType CONSTANT FINAL)
-    Q_PROPERTY(Fact* jammingState READ jammingState CONSTANT FINAL)
-    Q_PROPERTY(Fact* spoofingState READ spoofingState CONSTANT FINAL)
-    Q_PROPERTY(Fact* antennaState READ antennaState CONSTANT FINAL)
+    Q_PROPERTY(Fact* fixType           READ fixType           CONSTANT FINAL)
+    Q_PROPERTY(Fact* jammingState      READ jammingState      CONSTANT FINAL)
+    Q_PROPERTY(Fact* spoofingState     READ spoofingState     CONSTANT FINAL)
+    Q_PROPERTY(Fact* antennaState      READ antennaState      CONSTANT FINAL)
+
     Q_PROPERTY(bool canSaveCurrentBasePosition READ canSaveCurrentBasePosition NOTIFY currentBasePositionChanged FINAL)
     /// The current base position was saved to the settings since the survey that produced it started.
-    Q_PROPERTY(bool currentBasePositionSaved READ currentBasePositionSaved NOTIFY currentBasePositionChanged FINAL)
-    Q_PROPERTY(bool receiverWarning READ receiverWarning NOTIFY receiverWarningChanged FINAL)
+    Q_PROPERTY(bool currentBasePositionSaved   READ currentBasePositionSaved   NOTIFY currentBasePositionChanged FINAL)
+    Q_PROPERTY(bool receiverWarning            READ receiverWarning            NOTIFY receiverWarningChanged     FINAL)
+    // clang-format on
 
     friend class GPSReceiver;
     friend class GPSManager;

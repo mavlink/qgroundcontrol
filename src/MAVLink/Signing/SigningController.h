@@ -23,7 +23,9 @@ public:
     using FailReason = SigningFailure::Reason;
     using State = SigningStatus::State;
 
+    // clang-format off
     Q_PROPERTY(State state READ state NOTIFY stateChanged)
+    // clang-format on
 
     explicit SigningController(mavlink_channel_t channel, QObject* parent = nullptr);
     ~SigningController() override;

@@ -15,10 +15,13 @@ class Viewer3DManager : public QObject
     QML_SINGLETON
     Q_MOC_INCLUDE("Viewer3DMapProvider.h")
 
-    Q_PROPERTY(Viewer3DMapProvider *mapProvider  READ mapProvider  CONSTANT)
-    Q_PROPERTY(QGeoCoordinate       gpsRef      READ gpsRef       NOTIFY gpsRefChanged)
-    Q_PROPERTY(DisplayMode          displayMode READ displayMode  NOTIFY displayModeChanged)
-    Q_PROPERTY(bool vehicleOutsideMapRegion READ vehicleOutsideMapRegion NOTIFY vehicleOutsideMapRegionChanged)
+    // clang-format off
+    Q_PROPERTY(Viewer3DMapProvider* mapProvider READ mapProvider CONSTANT)
+
+    Q_PROPERTY(QGeoCoordinate gpsRef                  READ gpsRef                  NOTIFY gpsRefChanged)
+    Q_PROPERTY(DisplayMode    displayMode             READ displayMode             NOTIFY displayModeChanged)
+    Q_PROPERTY(bool           vehicleOutsideMapRegion READ vehicleOutsideMapRegion NOTIFY vehicleOutsideMapRegionChanged)
+    // clang-format on
 
 public:
     enum DisplayMode {

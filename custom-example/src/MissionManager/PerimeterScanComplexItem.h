@@ -26,8 +26,10 @@ public:
                                       bool flyView,
                                       const QString &kmlOrShpFile = QString());
 
-    Q_PROPERTY(QGCMapPolygon *perimeterPolygon READ perimeterPolygon CONSTANT)
-    Q_PROPERTY(Fact          *altitude         READ altitude         CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QGCMapPolygon* perimeterPolygon READ perimeterPolygon CONSTANT)
+    Q_PROPERTY(Fact*          altitude         READ altitude         CONSTANT)
+    // clang-format on
 
     QGCMapPolygon *perimeterPolygon() { return &_perimeterPolygon; }
     Fact          *altitude()         { return &_altitudeFact; }

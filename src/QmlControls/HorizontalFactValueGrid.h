@@ -14,8 +14,10 @@ class HorizontalFactValueGrid : public FactValueGrid
 public:
     explicit HorizontalFactValueGrid(QQuickItem *parent = nullptr);
 
-    Q_PROPERTY(QString telemetryBarSettingsGroup    MEMBER telemetryBarSettingsGroup    CONSTANT)
-    Q_PROPERTY(QString vehicleCardSettingsGroup     MEMBER vehicleCardSettingsGroup     CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString telemetryBarSettingsGroup MEMBER telemetryBarSettingsGroup CONSTANT)
+    Q_PROPERTY(QString vehicleCardSettingsGroup  MEMBER vehicleCardSettingsGroup  CONSTANT)
+    // clang-format on
 
     static const QString telemetryBarSettingsGroup;
     static const QString vehicleCardSettingsGroup;

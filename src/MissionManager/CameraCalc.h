@@ -16,33 +16,34 @@ class CameraCalc : public CameraSpec
 public:
     CameraCalc(PlanMasterController* masterController, const QString& settingsGroup, QObject* parent = nullptr);
 
-    Q_PROPERTY(QString          xlatCustomCameraName        READ xlatCustomCameraName                                           CONSTANT)                                   ///< User visible camera name for custom camera setting
-    Q_PROPERTY(QString          xlatManualCameraName        READ xlatManualCameraName                                           CONSTANT)                                   ///< User visible camera name for manual camera setting
-    Q_PROPERTY(bool             isManualCamera              READ isManualCamera                                                 NOTIFY isManualCameraChanged)
-    Q_PROPERTY(bool             isCustomCamera              READ isCustomCamera                                                 NOTIFY isCustomCameraChanged)
-    Q_PROPERTY(QString          cameraBrand                 MEMBER _cameraBrand         WRITE setCameraBrand                    NOTIFY cameraBrandChanged)
-    Q_PROPERTY(QString          cameraModel                 MEMBER _cameraModel         WRITE setCameraModel                    NOTIFY cameraModelChanged)
-    Q_PROPERTY(QStringList      cameraBrandList             MEMBER _cameraBrandList                                             CONSTANT)
-    Q_PROPERTY(QStringList      cameraModelList             MEMBER _cameraModelList                                             NOTIFY cameraModelListChanged)
-    Q_PROPERTY(Fact*            valueSetIsDistance          READ valueSetIsDistance                                             CONSTANT)                                   ///< true: distance specified, resolution calculated
-    Q_PROPERTY(Fact*            distanceToSurface           READ distanceToSurface                                              CONSTANT)                                   ///< Distance to surface for image foot print calculation
-    Q_PROPERTY(Fact*            imageDensity                READ imageDensity                                                   CONSTANT)                                   ///< Image density on surface (cm/px)
-    Q_PROPERTY(Fact*            frontalOverlap              READ frontalOverlap                                                 CONSTANT)
-    Q_PROPERTY(Fact*            sideOverlap                 READ sideOverlap                                                    CONSTANT)
-    Q_PROPERTY(Fact*            adjustedFootprintSide       READ adjustedFootprintSide                                          CONSTANT)                                   ///< Side footprint adjusted down for overlap
-    Q_PROPERTY(Fact*            adjustedFootprintFrontal    READ adjustedFootprintFrontal                                       CONSTANT)                                   ///< Frontal footprint adjusted down for overlap
+    // clang-format off
+    Q_PROPERTY(QString     xlatCustomCameraName     READ   xlatCustomCameraName     CONSTANT)  ///< User visible camera name for custom camera setting
+    Q_PROPERTY(QString     xlatManualCameraName     READ   xlatManualCameraName     CONSTANT)  ///< User visible camera name for manual camera setting
+    Q_PROPERTY(QStringList cameraBrandList          MEMBER _cameraBrandList         CONSTANT)
+    Q_PROPERTY(Fact*       valueSetIsDistance       READ   valueSetIsDistance       CONSTANT)  ///< true: distance specified, resolution calculated
+    Q_PROPERTY(Fact*       distanceToSurface        READ   distanceToSurface        CONSTANT)  ///< Distance to surface for image foot print calculation
+    Q_PROPERTY(Fact*       imageDensity             READ   imageDensity             CONSTANT)  ///< Image density on surface (cm/px)
+    Q_PROPERTY(Fact*       frontalOverlap           READ   frontalOverlap           CONSTANT)
+    Q_PROPERTY(Fact*       sideOverlap              READ   sideOverlap              CONSTANT)
+    Q_PROPERTY(Fact*       adjustedFootprintSide    READ   adjustedFootprintSide    CONSTANT)  ///< Side footprint adjusted down for overlap
+    Q_PROPERTY(Fact*       adjustedFootprintFrontal READ   adjustedFootprintFrontal CONSTANT)  ///< Frontal footprint adjusted down for overlap
 
+    Q_PROPERTY(bool                                   isManualCamera        READ   isManualCamera                              NOTIFY isManualCameraChanged)
+    Q_PROPERTY(bool                                   isCustomCamera        READ   isCustomCamera                              NOTIFY isCustomCameraChanged)
+    Q_PROPERTY(QString                                cameraBrand           MEMBER _cameraBrand          WRITE setCameraBrand  NOTIFY cameraBrandChanged)
+    Q_PROPERTY(QString                                cameraModel           MEMBER _cameraModel          WRITE setCameraModel  NOTIFY cameraModelChanged)
+    Q_PROPERTY(QStringList                            cameraModelList       MEMBER _cameraModelList                            NOTIFY cameraModelListChanged)
     // When we are creating a manual grid we still use CameraCalc to store the manual grid information. It's a bastardization of what
     // CameraCalc is meant for but it greatly simplifies code and persistance of manual grids.
     //  grid altitude -         distanceToSurface
     //  grid altitude mode -    distanceMode
     //  trigger distance -      adjustedFootprintFrontal
     //  transect spacing -      adjustedFootprintSide
-    Q_PROPERTY(QGroundControlQmlGlobal::AltitudeFrame distanceMode READ distanceMode WRITE setDistanceMode NOTIFY distanceModeChanged)
-
+    Q_PROPERTY(QGroundControlQmlGlobal::AltitudeFrame distanceMode          READ   distanceMode          WRITE setDistanceMode NOTIFY distanceModeChanged)
     // The following values are calculated from the camera properties
-    Q_PROPERTY(double imageFootprintSide    READ imageFootprintSide     NOTIFY imageFootprintSideChanged)       ///< Size of image size side in meters
-    Q_PROPERTY(double imageFootprintFrontal READ imageFootprintFrontal  NOTIFY imageFootprintFrontalChanged)    ///< Size of image size frontal in meters
+    Q_PROPERTY(double                                 imageFootprintSide    READ   imageFootprintSide                          NOTIFY imageFootprintSideChanged)  ///< Size of image size side in meters
+    Q_PROPERTY(double                                 imageFootprintFrontal READ   imageFootprintFrontal                       NOTIFY imageFootprintFrontalChanged)  ///< Size of image size frontal in meters
+    // clang-format on
 
     static QString xlatCustomCameraName     (void);
     static QString xlatManualCameraName     (void);

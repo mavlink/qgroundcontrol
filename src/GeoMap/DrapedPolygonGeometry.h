@@ -31,15 +31,18 @@ class DrapedPolygonGeometry : public QQuick3DGeometry
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(GeoScene* scene READ scene WRITE setScene NOTIFY sceneChanged)
-    Q_PROPERTY(SurfacePatchModel* surfaceModel READ surfaceModel WRITE setSurfaceModel NOTIFY surfaceModelChanged)
-    Q_PROPERTY(QVariantList coordinates READ coordinates WRITE setCoordinates NOTIFY coordinatesChanged)
-    Q_PROPERTY(bool filled READ filled WRITE setFilled NOTIFY filledChanged)
-    Q_PROPERTY(bool closed READ closed WRITE setClosed NOTIFY closedChanged)
-    Q_PROPERTY(QVariantList holes READ holes WRITE setHoles NOTIFY holesChanged)
-    Q_PROPERTY(QGeoCoordinate anchorCoordinate READ anchorCoordinate NOTIFY anchorCoordinateChanged)
-    Q_PROPERTY(QVariantList outline READ outline NOTIFY outlineChanged)
-    Q_PROPERTY(qreal outlineStartOffsetX READ outlineStartOffsetX NOTIFY outlineStartOffsetXChanged)
+
+    // clang-format off
+    Q_PROPERTY(GeoScene*          scene               READ scene               WRITE setScene        NOTIFY sceneChanged)
+    Q_PROPERTY(SurfacePatchModel* surfaceModel        READ surfaceModel        WRITE setSurfaceModel NOTIFY surfaceModelChanged)
+    Q_PROPERTY(QVariantList       coordinates         READ coordinates         WRITE setCoordinates  NOTIFY coordinatesChanged)
+    Q_PROPERTY(bool               filled              READ filled              WRITE setFilled       NOTIFY filledChanged)
+    Q_PROPERTY(bool               closed              READ closed              WRITE setClosed       NOTIFY closedChanged)
+    Q_PROPERTY(QVariantList       holes               READ holes               WRITE setHoles        NOTIFY holesChanged)
+    Q_PROPERTY(QGeoCoordinate     anchorCoordinate    READ anchorCoordinate                          NOTIFY anchorCoordinateChanged)
+    Q_PROPERTY(QVariantList       outline             READ outline                                   NOTIFY outlineChanged)
+    Q_PROPERTY(qreal              outlineStartOffsetX READ outlineStartOffsetX                       NOTIFY outlineStartOffsetXChanged)
+    // clang-format on
 
 public:
     explicit DrapedPolygonGeometry(QQuick3DObject* parent = nullptr);

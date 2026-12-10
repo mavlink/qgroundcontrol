@@ -5,9 +5,12 @@
 class VehicleWindFactGroup : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *direction      READ direction      CONSTANT)
-    Q_PROPERTY(Fact *speed          READ speed          CONSTANT)
-    Q_PROPERTY(Fact *verticalSpeed  READ verticalSpeed  CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* direction     READ direction     CONSTANT)
+    Q_PROPERTY(Fact* speed         READ speed         CONSTANT)
+    Q_PROPERTY(Fact* verticalSpeed READ verticalSpeed CONSTANT)
+    // clang-format on
 
 public:
     explicit VehicleWindFactGroup(QObject *parent = nullptr);

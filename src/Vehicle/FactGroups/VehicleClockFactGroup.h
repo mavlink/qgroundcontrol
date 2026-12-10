@@ -5,9 +5,12 @@
 class VehicleClockFactGroup : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *currentTime    READ currentTime    CONSTANT)
-    Q_PROPERTY(Fact *currentUTCTime READ currentUTCTime CONSTANT)
-    Q_PROPERTY(Fact *currentDate    READ currentDate    CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* currentTime    READ currentTime    CONSTANT)
+    Q_PROPERTY(Fact* currentUTCTime READ currentUTCTime CONSTANT)
+    Q_PROPERTY(Fact* currentDate    READ currentDate    CONSTANT)
+    // clang-format on
 
 public:
     explicit VehicleClockFactGroup(QObject *parent = nullptr);

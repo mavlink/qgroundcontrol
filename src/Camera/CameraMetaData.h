@@ -7,18 +7,21 @@
 class CameraMetaData
 {
     Q_GADGET
-    Q_PROPERTY(QString  canonicalName               MEMBER canonicalName            CONSTANT)
-    Q_PROPERTY(QString  deprecatedTranslatedName    MEMBER deprecatedTranslatedName CONSTANT)
-    Q_PROPERTY(QString  brand                       MEMBER brand                    CONSTANT)
-    Q_PROPERTY(QString  model                       MEMBER model                    CONSTANT)
-    Q_PROPERTY(double   sensorWidth                 MEMBER sensorWidth              CONSTANT)
-    Q_PROPERTY(double   sensorHeight                MEMBER sensorHeight             CONSTANT)
-    Q_PROPERTY(double   imageWidth                  MEMBER imageWidth               CONSTANT)
-    Q_PROPERTY(double   imageHeight                 MEMBER imageHeight              CONSTANT)
-    Q_PROPERTY(double   focalLength                 MEMBER focalLength              CONSTANT)
-    Q_PROPERTY(bool     landscape                   MEMBER landscape                CONSTANT)
-    Q_PROPERTY(bool     fixedOrientation            MEMBER fixedOrientation         CONSTANT)
-    Q_PROPERTY(double   minTriggerInterval          MEMBER minTriggerInterval       CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(QString canonicalName            MEMBER canonicalName            CONSTANT)
+    Q_PROPERTY(QString deprecatedTranslatedName MEMBER deprecatedTranslatedName CONSTANT)
+    Q_PROPERTY(QString brand                    MEMBER brand                    CONSTANT)
+    Q_PROPERTY(QString model                    MEMBER model                    CONSTANT)
+    Q_PROPERTY(double  sensorWidth              MEMBER sensorWidth              CONSTANT)
+    Q_PROPERTY(double  sensorHeight             MEMBER sensorHeight             CONSTANT)
+    Q_PROPERTY(double  imageWidth               MEMBER imageWidth               CONSTANT)
+    Q_PROPERTY(double  imageHeight              MEMBER imageHeight              CONSTANT)
+    Q_PROPERTY(double  focalLength              MEMBER focalLength              CONSTANT)
+    Q_PROPERTY(bool    landscape                MEMBER landscape                CONSTANT)
+    Q_PROPERTY(bool    fixedOrientation         MEMBER fixedOrientation         CONSTANT)
+    Q_PROPERTY(double  minTriggerInterval       MEMBER minTriggerInterval       CONSTANT)
+    // clang-format on
 
 public:
     CameraMetaData(const QString &canonicalName_,

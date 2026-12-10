@@ -5,9 +5,12 @@
 class VehicleHygrometerFactGroup : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *hygroID    READ hygroID    CONSTANT)
-    Q_PROPERTY(Fact *hygroTemp  READ hygroTemp  CONSTANT)
-    Q_PROPERTY(Fact *hygroHumi  READ hygroHumi  CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* hygroID   READ hygroID   CONSTANT)
+    Q_PROPERTY(Fact* hygroTemp READ hygroTemp CONSTANT)
+    Q_PROPERTY(Fact* hygroHumi READ hygroHumi CONSTANT)
+    // clang-format on
 
 public:
     explicit VehicleHygrometerFactGroup(QObject *parent = nullptr);

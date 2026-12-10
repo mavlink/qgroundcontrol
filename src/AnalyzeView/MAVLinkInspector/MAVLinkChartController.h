@@ -17,17 +17,19 @@ class MAVLinkChartController : public QObject
     Q_MOC_INCLUDE("MAVLinkMessageField.h")
     Q_MOC_INCLUDE("QtGraphs/qabstractseries.h")
 
-    Q_PROPERTY(MAVLinkInspectorController*  inspectorController READ inspectorController WRITE setInspectorController REQUIRED)
-    Q_PROPERTY(int          chartIndex  MEMBER _chartIndex                          REQUIRED)
-    Q_PROPERTY(QVariantList chartFields READ chartFields                            NOTIFY chartFieldsChanged)
-    Q_PROPERTY(qreal        rangeXMin   READ rangeXMin                              NOTIFY rangeXMinChanged)
-    Q_PROPERTY(qreal        rangeXMax   READ rangeXMax                              NOTIFY rangeXMaxChanged)
-    Q_PROPERTY(qreal        rangeYMin   READ rangeYMin                              NOTIFY rangeYMinChanged)
-    Q_PROPERTY(qreal        rangeYMax   READ rangeYMax                              NOTIFY rangeYMaxChanged)
-    Q_PROPERTY(quint32      rangeYIndex READ rangeYIndex    WRITE setRangeYIndex    NOTIFY rangeYIndexChanged)
-    Q_PROPERTY(quint32      rangeXIndex READ rangeXIndex    WRITE setRangeXIndex    NOTIFY rangeXIndexChanged)
-    Q_PROPERTY(qreal        rangeXMs    READ rangeXMs                               NOTIFY rangeXIndexChanged)
-    Q_PROPERTY(int          plotPixelWidth READ plotPixelWidth WRITE setPlotPixelWidth NOTIFY plotPixelWidthChanged)
+    // clang-format off
+    Q_PROPERTY(int                         chartIndex          MEMBER _chartIndex                                                                   REQUIRED)
+    Q_PROPERTY(QVariantList                chartFields         READ   chartFields                                      NOTIFY chartFieldsChanged)
+    Q_PROPERTY(qreal                       rangeXMin           READ   rangeXMin                                        NOTIFY rangeXMinChanged)
+    Q_PROPERTY(qreal                       rangeXMax           READ   rangeXMax                                        NOTIFY rangeXMaxChanged)
+    Q_PROPERTY(qreal                       rangeYMin           READ   rangeYMin                                        NOTIFY rangeYMinChanged)
+    Q_PROPERTY(qreal                       rangeYMax           READ   rangeYMax                                        NOTIFY rangeYMaxChanged)
+    Q_PROPERTY(quint32                     rangeYIndex         READ   rangeYIndex         WRITE setRangeYIndex         NOTIFY rangeYIndexChanged)
+    Q_PROPERTY(quint32                     rangeXIndex         READ   rangeXIndex         WRITE setRangeXIndex         NOTIFY rangeXIndexChanged)
+    Q_PROPERTY(qreal                       rangeXMs            READ   rangeXMs                                         NOTIFY rangeXIndexChanged)
+    Q_PROPERTY(int                         plotPixelWidth      READ   plotPixelWidth      WRITE setPlotPixelWidth      NOTIFY plotPixelWidthChanged)
+    Q_PROPERTY(MAVLinkInspectorController* inspectorController READ   inspectorController WRITE setInspectorController                              REQUIRED)
+    // clang-format on
 
 public:
     explicit MAVLinkChartController(QObject *parent = nullptr);

@@ -16,15 +16,15 @@ class JoystickManager : public QObject
     QML_UNCREATABLE("")
     Q_MOC_INCLUDE("Joystick.h")
 
+    // clang-format off
     /// List of available joystick names
     ///     Note: The active joystick name may be not in this list if the joystick is not currently connected
-    Q_PROPERTY(QStringList  availableJoystickNames READ availableJoystickNames NOTIFY availableJoystickNamesChanged)
-
-    Q_PROPERTY(Joystick *activeJoystick READ activeJoystick NOTIFY activeJoystickChanged)
-    Q_PROPERTY(bool activeJoystickEnabledForActiveVehicle READ activeJoystickEnabledForActiveVehicle WRITE setActiveJoystickEnabledForActiveVehicle NOTIFY activeJoystickEnabledForActiveVehicleChanged)
-
+    Q_PROPERTY(QStringList availableJoystickNames                READ availableJoystickNames                                                               NOTIFY availableJoystickNamesChanged)
+    Q_PROPERTY(Joystick*   activeJoystick                        READ activeJoystick                                                                       NOTIFY activeJoystickChanged)
+    Q_PROPERTY(bool        activeJoystickEnabledForActiveVehicle READ activeJoystickEnabledForActiveVehicle WRITE setActiveJoystickEnabledForActiveVehicle NOTIFY activeJoystickEnabledForActiveVehicleChanged)
     /// Number of connected joysticks
-    Q_PROPERTY(int joystickCount READ joystickCount NOTIFY availableJoystickNamesChanged)
+    Q_PROPERTY(int         joystickCount                         READ joystickCount                                                                        NOTIFY availableJoystickNamesChanged)
+    // clang-format on
 
 #ifdef QGC_UNITTEST_BUILD
     friend class JoystickManagerTest;

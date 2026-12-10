@@ -24,19 +24,19 @@ public:
     GeoFenceController(PlanMasterController* masterController, QObject* parent = nullptr);
     ~GeoFenceController();
 
-    Q_PROPERTY(QmlObjectListModel*  polygons                READ polygons                                           CONSTANT)
-    Q_PROPERTY(QmlObjectListModel*  circles                 READ circles                                            CONSTANT)
-    Q_PROPERTY(QGeoCoordinate       breachReturnPoint       READ breachReturnPoint      WRITE setBreachReturnPoint  NOTIFY breachReturnPointChanged)
-    Q_PROPERTY(bool breachReturnSupported READ breachReturnSupported NOTIFY breachReturnSupportedChanged)
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* polygons READ polygons CONSTANT)
+    Q_PROPERTY(QmlObjectListModel* circles  READ circles  CONSTANT)
 
+    Q_PROPERTY(QGeoCoordinate breachReturnPoint     READ breachReturnPoint     WRITE setBreachReturnPoint NOTIFY breachReturnPointChanged)
+    Q_PROPERTY(bool           breachReturnSupported READ breachReturnSupported                            NOTIFY breachReturnSupportedChanged)
     // Radius of the "paramCircularFence" which is called the "Geofence Failsafe" in PX4 and the "Circular Geofence" on ArduPilot
-    Q_PROPERTY(double               paramCircularFence      READ paramCircularFence                                 NOTIFY paramCircularFenceChanged)
-
+    Q_PROPERTY(double         paramCircularFence    READ paramCircularFence                               NOTIFY paramCircularFenceChanged)
     /// true: firmware supports circles centered on the vehicle home position
-    Q_PROPERTY(bool homeCircleSupported READ homeCircleSupported NOTIFY homeCircleSupportedChanged)
-
+    Q_PROPERTY(bool           homeCircleSupported   READ homeCircleSupported                              NOTIFY homeCircleSupportedChanged)
     /// true: at least one circle is centered on the vehicle home position
-    Q_PROPERTY(bool hasHomeCircle READ hasHomeCircle NOTIFY hasHomeCircleChanged)
+    Q_PROPERTY(bool           hasHomeCircle         READ hasHomeCircle                                    NOTIFY hasHomeCircleChanged)
+    // clang-format on
 
     /// Add a new inclusion polygon to the fence
     ///     @param topLeft: Top left coordinate or map viewport

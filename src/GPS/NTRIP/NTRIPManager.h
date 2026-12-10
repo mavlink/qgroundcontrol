@@ -55,14 +55,18 @@ class NTRIPManager : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("Provided by the GPS manager")
     Q_MOC_INCLUDE("NTRIPConnectionStats.h")
-    Q_PROPERTY(ConnectionStatus connectionStatus READ connectionStatus NOTIFY connectionStatusChanged FINAL)
-    Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged FINAL)
-    /// Short connection state for compact views.
-    Q_PROPERTY(QString connectionStatusText READ connectionStatusText NOTIFY connectionStatusChanged FINAL)
-    Q_PROPERTY(QString securityWarning READ securityWarning NOTIFY securityWarningChanged FINAL)
-    Q_PROPERTY(QString ggaSource READ ggaSource NOTIFY ggaSourceChanged FINAL)
+
+    // clang-format off
     Q_PROPERTY(NTRIPSourceTableController* sourceTableController READ sourceTableController CONSTANT FINAL)
-    Q_PROPERTY(NTRIPConnectionStats* connectionStats READ connectionStats CONSTANT FINAL)
+    Q_PROPERTY(NTRIPConnectionStats*       connectionStats       READ connectionStats       CONSTANT FINAL)
+
+    Q_PROPERTY(ConnectionStatus connectionStatus     READ connectionStatus     NOTIFY connectionStatusChanged FINAL)
+    Q_PROPERTY(QString          statusMessage        READ statusMessage        NOTIFY statusMessageChanged    FINAL)
+    /// Short connection state for compact views.
+    Q_PROPERTY(QString          connectionStatusText READ connectionStatusText NOTIFY connectionStatusChanged FINAL)
+    Q_PROPERTY(QString          securityWarning      READ securityWarning      NOTIFY securityWarningChanged  FINAL)
+    Q_PROPERTY(QString          ggaSource            READ ggaSource            NOTIFY ggaSourceChanged        FINAL)
+    // clang-format on
 
     friend class NTRIPManagerTest;
 

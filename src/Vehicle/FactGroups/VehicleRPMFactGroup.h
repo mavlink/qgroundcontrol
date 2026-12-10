@@ -5,12 +5,15 @@
 class VehicleRPMFactGroup : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *rpm1 READ rpm1 CONSTANT)
-    Q_PROPERTY(Fact *rpm2 READ rpm2 CONSTANT)
-    Q_PROPERTY(Fact *rpm3 READ rpm3 CONSTANT)
-    Q_PROPERTY(Fact *rpm4 READ rpm4 CONSTANT)
-    Q_PROPERTY(Fact *rpmSensor1 READ rpmSensor1 CONSTANT)
-    Q_PROPERTY(Fact *rpmSensor2 READ rpmSensor2 CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* rpm1       READ rpm1       CONSTANT)
+    Q_PROPERTY(Fact* rpm2       READ rpm2       CONSTANT)
+    Q_PROPERTY(Fact* rpm3       READ rpm3       CONSTANT)
+    Q_PROPERTY(Fact* rpm4       READ rpm4       CONSTANT)
+    Q_PROPERTY(Fact* rpmSensor1 READ rpmSensor1 CONSTANT)
+    Q_PROPERTY(Fact* rpmSensor2 READ rpmSensor2 CONSTANT)
+    // clang-format on
 
 public:
     explicit VehicleRPMFactGroup(QObject *parent = nullptr);

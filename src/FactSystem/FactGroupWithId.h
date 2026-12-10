@@ -10,7 +10,9 @@ class FactGroupWithId : public FactGroup
 {
     Q_OBJECT
 
-    Q_PROPERTY(Fact *id READ id CONSTANT)
+    // clang-format off
+    Q_PROPERTY(Fact* id READ id CONSTANT)
+    // clang-format on
 
 public:
     explicit FactGroupWithId(int updateRateMsecs, const QString &metaDataFile, QObject *parent = nullptr, bool ignoreCamelCase = false);

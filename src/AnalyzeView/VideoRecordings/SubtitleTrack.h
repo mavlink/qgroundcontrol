@@ -18,12 +18,14 @@ class SubtitleTrack : public QObject
     Q_OBJECT
     QML_ELEMENT
 
-    Q_PROPERTY(QUrl source READ source WRITE setSource NOTIFY sourceChanged)
-    Q_PROPERTY(qint64 position READ position WRITE setPosition NOTIFY positionChanged)
-    Q_PROPERTY(int playResX READ playResX NOTIFY sourceChanged)
-    Q_PROPERTY(int playResY READ playResY NOTIFY sourceChanged)
-    Q_PROPERTY(double fontSize READ fontSize NOTIFY sourceChanged)
-    Q_PROPERTY(QVariantList events READ events NOTIFY eventsChanged)
+    // clang-format off
+    Q_PROPERTY(QUrl         source   READ source   WRITE setSource   NOTIFY sourceChanged)
+    Q_PROPERTY(qint64       position READ position WRITE setPosition NOTIFY positionChanged)
+    Q_PROPERTY(int          playResX READ playResX                   NOTIFY sourceChanged)
+    Q_PROPERTY(int          playResY READ playResY                   NOTIFY sourceChanged)
+    Q_PROPERTY(double       fontSize READ fontSize                   NOTIFY sourceChanged)
+    Q_PROPERTY(QVariantList events   READ events                     NOTIFY eventsChanged)
+    // clang-format on
 
 public:
     explicit SubtitleTrack(QObject* parent = nullptr);

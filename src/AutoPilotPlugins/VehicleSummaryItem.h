@@ -23,10 +23,13 @@ class VehicleSummaryItem
 {
     Q_GADGET
     QML_VALUE_TYPE(vehicleSummaryItem)
-    Q_PROPERTY(QString caption MEMBER caption)
-    Q_PROPERTY(QString value MEMBER value)
-    Q_PROPERTY(VehicleSummaryState::State state MEMBER state)
-    Q_PROPERTY(QString group MEMBER group)
+
+    // clang-format off
+    Q_PROPERTY(QString                    caption MEMBER caption)
+    Q_PROPERTY(QString                    value   MEMBER value)
+    Q_PROPERTY(VehicleSummaryState::State state   MEMBER state)
+    Q_PROPERTY(QString                    group   MEMBER group)
+    // clang-format on
 
 public:
     using State = VehicleSummaryState::State;

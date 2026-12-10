@@ -25,17 +25,20 @@ public:
 
     FlightPathSegment(SegmentType segmentType, const QGeoCoordinate& coord1, double coord1AMSLAlt, const QGeoCoordinate& coord2, double coord2AMSLAlt, bool queryTerrainData, QObject* parent);
 
-    Q_PROPERTY(QGeoCoordinate   coordinate1             MEMBER _coord1                                          NOTIFY coordinate1Changed)
-    Q_PROPERTY(QGeoCoordinate   coordinate2             MEMBER _coord2                                          NOTIFY coordinate2Changed)
-    Q_PROPERTY(double           coord1AMSLAlt           MEMBER _coord1AMSLAlt                                   NOTIFY coord1AMSLAltChanged)
-    Q_PROPERTY(double           coord2AMSLAlt           MEMBER _coord2AMSLAlt                                   NOTIFY coord2AMSLAltChanged)
-    Q_PROPERTY(QVariantList     amslTerrainHeights      MEMBER _amslTerrainHeights                              NOTIFY amslTerrainHeightsChanged)
-    Q_PROPERTY(double           distanceBetween         MEMBER _distanceBetween                                 NOTIFY distanceBetweenChanged)
-    Q_PROPERTY(double           totalDistance           MEMBER _totalDistance                                   NOTIFY totalDistanceChanged)
-    Q_PROPERTY(bool             terrainCollision        MEMBER _terrainCollision                                NOTIFY terrainCollisionChanged)
-    Q_PROPERTY(SegmentType      segmentType             MEMBER _segmentType                                     CONSTANT)
+    // clang-format off
+    Q_PROPERTY(SegmentType segmentType MEMBER _segmentType CONSTANT)
+
+    Q_PROPERTY(QGeoCoordinate coordinate1        MEMBER _coord1             NOTIFY coordinate1Changed)
+    Q_PROPERTY(QGeoCoordinate coordinate2        MEMBER _coord2             NOTIFY coordinate2Changed)
+    Q_PROPERTY(double         coord1AMSLAlt      MEMBER _coord1AMSLAlt      NOTIFY coord1AMSLAltChanged)
+    Q_PROPERTY(double         coord2AMSLAlt      MEMBER _coord2AMSLAlt      NOTIFY coord2AMSLAltChanged)
+    Q_PROPERTY(QVariantList   amslTerrainHeights MEMBER _amslTerrainHeights NOTIFY amslTerrainHeightsChanged)
+    Q_PROPERTY(double         distanceBetween    MEMBER _distanceBetween    NOTIFY distanceBetweenChanged)
+    Q_PROPERTY(double         totalDistance      MEMBER _totalDistance      NOTIFY totalDistanceChanged)
+    Q_PROPERTY(bool           terrainCollision   MEMBER _terrainCollision   NOTIFY terrainCollisionChanged)
     /// Curved path of a NAV_SPLINE_WAYPOINT leg with AMSL altitudes, empty when the leg is straight
-    Q_PROPERTY(QVariantList splinePath READ splinePath NOTIFY splinePathChanged)
+    Q_PROPERTY(QVariantList   splinePath         READ   splinePath          NOTIFY splinePathChanged)
+    // clang-format on
 
     /// Route point used to derive the tangents of the spline legs around it
     struct SplinePoint

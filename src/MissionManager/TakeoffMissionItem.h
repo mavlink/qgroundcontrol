@@ -19,8 +19,10 @@ public:
     TakeoffMissionItem(MAV_CMD takeoffCmd, PlanMasterController* masterController, bool flyView, MissionSettingsItem* settingsItem, bool forLoad);
     TakeoffMissionItem(const MissionItem& missionItem, PlanMasterController* masterController, bool flyView, MissionSettingsItem* settingsItem, bool forLoad);
 
-    Q_PROPERTY(QGeoCoordinate   launchCoordinate            READ launchCoordinate               WRITE _setLaunchCoordinate              NOTIFY launchCoordinateChanged)
-    Q_PROPERTY(bool             launchTakeoffAtSameLocation READ launchTakeoffAtSameLocation    WRITE _setLaunchTakeoffAtSameLocation   NOTIFY launchTakeoffAtSameLocationChanged)
+    // clang-format off
+    Q_PROPERTY(QGeoCoordinate launchCoordinate            READ launchCoordinate            WRITE _setLaunchCoordinate            NOTIFY launchCoordinateChanged)
+    Q_PROPERTY(bool           launchTakeoffAtSameLocation READ launchTakeoffAtSameLocation WRITE _setLaunchTakeoffAtSameLocation NOTIFY launchTakeoffAtSameLocationChanged)
+    // clang-format on
 
     QGeoCoordinate launchCoordinate(void) const;
     bool launchTakeoffAtSameLocation(void) const { return _launchTakeoffAtSameLocation; }

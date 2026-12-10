@@ -15,15 +15,18 @@ class ADSBVehicle : public QObject
 
     friend class ADSBTest;
 
-    Q_PROPERTY(uint             icaoAddress READ    icaoAddress CONSTANT)
-    Q_PROPERTY(QString          callsign    READ    callsign    NOTIFY callsignChanged)
-    Q_PROPERTY(QGeoCoordinate   coordinate  READ    coordinate  NOTIFY coordinateChanged)
-    Q_PROPERTY(double           altitude    READ    altitude    NOTIFY altitudeChanged)
-    Q_PROPERTY(double           heading     READ    heading     NOTIFY headingChanged)
-    Q_PROPERTY(double           velocity    READ    velocity    NOTIFY velocityChanged)
-    Q_PROPERTY(double           verticalVel READ    verticalVel NOTIFY verticalVelChanged)
-    Q_PROPERTY(uint16_t         squawk      READ    squawk      NOTIFY squawkChanged)
-    Q_PROPERTY(bool             alert       READ    alert       NOTIFY alertChanged)
+    // clang-format off
+    Q_PROPERTY(uint icaoAddress READ icaoAddress CONSTANT)
+
+    Q_PROPERTY(QString        callsign    READ callsign    NOTIFY callsignChanged)
+    Q_PROPERTY(QGeoCoordinate coordinate  READ coordinate  NOTIFY coordinateChanged)
+    Q_PROPERTY(double         altitude    READ altitude    NOTIFY altitudeChanged)
+    Q_PROPERTY(double         heading     READ heading     NOTIFY headingChanged)
+    Q_PROPERTY(double         velocity    READ velocity    NOTIFY velocityChanged)
+    Q_PROPERTY(double         verticalVel READ verticalVel NOTIFY verticalVelChanged)
+    Q_PROPERTY(uint16_t       squawk      READ squawk      NOTIFY squawkChanged)
+    Q_PROPERTY(bool           alert       READ alert       NOTIFY alertChanged)
+    // clang-format on
 
 public:
     explicit ADSBVehicle(const ADSB::VehicleInfo_t &vehicleInfo, QObject *parent = nullptr);

@@ -23,10 +23,14 @@ class NTRIPSourceTableController : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
-    Q_PROPERTY(FetchStatus fetchStatus READ fetchStatus NOTIFY fetchStatusChanged FINAL)
-    Q_PROPERTY(QString fetchError READ fetchError NOTIFY fetchErrorChanged FINAL)
-    Q_PROPERTY(QString securityWarning READ securityWarning NOTIFY securityWarningChanged FINAL)
+
+    // clang-format off
     Q_PROPERTY(QAbstractItemModel* mountpointModel READ mountpointModel CONSTANT FINAL)
+
+    Q_PROPERTY(FetchStatus fetchStatus     READ fetchStatus     NOTIFY fetchStatusChanged     FINAL)
+    Q_PROPERTY(QString     fetchError      READ fetchError      NOTIFY fetchErrorChanged      FINAL)
+    Q_PROPERTY(QString     securityWarning READ securityWarning NOTIFY securityWarningChanged FINAL)
+    // clang-format on
 
 public:
     enum class FetchStatus

@@ -17,19 +17,22 @@ public:
     /// @param kmlOrSHPFile Polygon comes from this file, empty for default polygon
     StructureScanComplexItem(PlanMasterController* masterController, bool flyView, const QString& kmlOrSHPFile);
 
-    Q_PROPERTY(CameraCalc*      cameraCalc                  READ cameraCalc                                                 CONSTANT)
-    Q_PROPERTY(Fact*            entranceAlt                 READ entranceAlt                                                CONSTANT)
-    Q_PROPERTY(Fact*            structureHeight             READ structureHeight                                            CONSTANT)
-    Q_PROPERTY(Fact*            scanBottomAlt               READ scanBottomAlt                                              CONSTANT)
-    Q_PROPERTY(Fact*            layers                      READ layers                                                     CONSTANT)
-    Q_PROPERTY(Fact*            gimbalPitch                 READ gimbalPitch                                                CONSTANT)
-    Q_PROPERTY(Fact*            startFromTop                READ startFromTop                                               CONSTANT)
-    Q_PROPERTY(double           bottomFlightAlt             READ bottomFlightAlt                                            NOTIFY bottomFlightAltChanged)
-    Q_PROPERTY(double           topFlightAlt                READ topFlightAlt                                               NOTIFY topFlightAltChanged)
-    Q_PROPERTY(int              cameraShots                 READ cameraShots                                                NOTIFY cameraShotsChanged)
-    Q_PROPERTY(double           timeBetweenShots            READ timeBetweenShots                                           NOTIFY timeBetweenShotsChanged)
-    Q_PROPERTY(QGCMapPolygon*   structurePolygon            READ structurePolygon                                           CONSTANT)
-    Q_PROPERTY(QGCMapPolygon*   flightPolygon               READ flightPolygon                                              CONSTANT)
+    // clang-format off
+    Q_PROPERTY(CameraCalc*    cameraCalc       READ cameraCalc       CONSTANT)
+    Q_PROPERTY(Fact*          entranceAlt      READ entranceAlt      CONSTANT)
+    Q_PROPERTY(Fact*          structureHeight  READ structureHeight  CONSTANT)
+    Q_PROPERTY(Fact*          scanBottomAlt    READ scanBottomAlt    CONSTANT)
+    Q_PROPERTY(Fact*          layers           READ layers           CONSTANT)
+    Q_PROPERTY(Fact*          gimbalPitch      READ gimbalPitch      CONSTANT)
+    Q_PROPERTY(Fact*          startFromTop     READ startFromTop     CONSTANT)
+    Q_PROPERTY(QGCMapPolygon* structurePolygon READ structurePolygon CONSTANT)
+    Q_PROPERTY(QGCMapPolygon* flightPolygon    READ flightPolygon    CONSTANT)
+
+    Q_PROPERTY(double bottomFlightAlt  READ bottomFlightAlt  NOTIFY bottomFlightAltChanged)
+    Q_PROPERTY(double topFlightAlt     READ topFlightAlt     NOTIFY topFlightAltChanged)
+    Q_PROPERTY(int    cameraShots      READ cameraShots      NOTIFY cameraShotsChanged)
+    Q_PROPERTY(double timeBetweenShots READ timeBetweenShots NOTIFY timeBetweenShotsChanged)
+    // clang-format on
 
     CameraCalc* cameraCalc  (void) { return &_cameraCalc; }
     Fact* entranceAlt       (void) { return &_entranceAltFact; }

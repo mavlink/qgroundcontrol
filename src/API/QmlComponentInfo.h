@@ -8,10 +8,13 @@
 class QmlComponentInfo : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(QString  title           READ title          CONSTANT)
-    Q_PROPERTY(QUrl     url             READ url            CONSTANT)
-    Q_PROPERTY(QUrl     icon            READ icon           CONSTANT)
-    Q_PROPERTY(bool     requiresVehicle READ requiresVehicle CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(QString title           READ title           CONSTANT)
+    Q_PROPERTY(QUrl    url             READ url             CONSTANT)
+    Q_PROPERTY(QUrl    icon            READ icon            CONSTANT)
+    Q_PROPERTY(bool    requiresVehicle READ requiresVehicle CONSTANT)
+    // clang-format on
 
 public:
     QmlComponentInfo(const QString &title, QUrl url, QUrl icon = QUrl(), QObject *parent = nullptr, bool requiresVehicle = false);

@@ -19,10 +19,14 @@ class QGCLoggingCategoryManager : public QObject
     QML_ELEMENT
     QML_SINGLETON
     Q_MOC_INCLUDE("LoggingCategoryModel.h")
-    Q_PROPERTY(LoggingCategoryTreeModel* treeModel READ treeCategoryModel CONSTANT)
-    Q_PROPERTY(LoggingCategoryFlatModel* flatModel READ flatCategoryModel CONSTANT)
-    Q_PROPERTY(QSortFilterProxyModel* filteredFlatModel READ filteredFlatModel CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(LoggingCategoryTreeModel* treeModel         READ treeCategoryModel CONSTANT)
+    Q_PROPERTY(LoggingCategoryFlatModel* flatModel         READ flatCategoryModel CONSTANT)
+    Q_PROPERTY(QSortFilterProxyModel*    filteredFlatModel READ filteredFlatModel CONSTANT)
+
     Q_PROPERTY(QStringList enabledCategories READ enabledCategories NOTIFY enabledCategoriesChanged)
+    // clang-format on
 
 public:
     static QGCLoggingCategoryManager* instance();

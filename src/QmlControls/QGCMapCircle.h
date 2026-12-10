@@ -21,12 +21,15 @@ public:
 
     const QGCMapCircle& operator=(const QGCMapCircle& other);
 
-    Q_PROPERTY(bool             dirty               READ dirty              WRITE setDirty              NOTIFY dirtyChanged)
-    Q_PROPERTY(QGeoCoordinate   center              READ center             WRITE setCenter             NOTIFY centerChanged)
-    Q_PROPERTY(Fact*            radius              READ radius                                         CONSTANT)
-    Q_PROPERTY(bool             interactive         READ interactive        WRITE setInteractive        NOTIFY interactiveChanged)
-    Q_PROPERTY(bool             showRotation        READ showRotation       WRITE setShowRotation       NOTIFY showRotationChanged)
-    Q_PROPERTY(bool             clockwiseRotation   READ clockwiseRotation  WRITE setClockwiseRotation  NOTIFY clockwiseRotationChanged)
+    // clang-format off
+    Q_PROPERTY(Fact* radius READ radius CONSTANT)
+
+    Q_PROPERTY(bool           dirty             READ dirty             WRITE setDirty             NOTIFY dirtyChanged)
+    Q_PROPERTY(QGeoCoordinate center            READ center            WRITE setCenter            NOTIFY centerChanged)
+    Q_PROPERTY(bool           interactive       READ interactive       WRITE setInteractive       NOTIFY interactiveChanged)
+    Q_PROPERTY(bool           showRotation      READ showRotation      WRITE setShowRotation      NOTIFY showRotationChanged)
+    Q_PROPERTY(bool           clockwiseRotation READ clockwiseRotation WRITE setClockwiseRotation NOTIFY clockwiseRotationChanged)
+    // clang-format on
 
     /// Saves the polygon to the json object.
     ///     @param json Json object to save to

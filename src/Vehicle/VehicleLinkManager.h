@@ -17,12 +17,15 @@ class VehicleLinkManager : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("")
     Q_MOC_INCLUDE("Vehicle.h")
-    Q_PROPERTY(QString      primaryLinkName             READ primaryLinkName            WRITE setPrimaryLinkByName          NOTIFY primaryLinkChanged)
-    Q_PROPERTY(QStringList  linkNames                   READ linkNames                                                      NOTIFY linkNamesChanged)
-    Q_PROPERTY(QStringList  linkStatuses                READ linkStatuses                                                   NOTIFY linkStatusesChanged)
-    Q_PROPERTY(bool         communicationLost           READ communicationLost                                              NOTIFY communicationLostChanged)
-    Q_PROPERTY(bool         communicationLostEnabled    READ communicationLostEnabled   WRITE setCommunicationLostEnabled   NOTIFY communicationLostEnabledChanged)
-    Q_PROPERTY(bool         autoDisconnect              MEMBER _autoDisconnect                                              NOTIFY autoDisconnectChanged)
+
+    // clang-format off
+    Q_PROPERTY(QString     primaryLinkName          READ   primaryLinkName          WRITE setPrimaryLinkByName        NOTIFY primaryLinkChanged)
+    Q_PROPERTY(QStringList linkNames                READ   linkNames                                                  NOTIFY linkNamesChanged)
+    Q_PROPERTY(QStringList linkStatuses             READ   linkStatuses                                               NOTIFY linkStatusesChanged)
+    Q_PROPERTY(bool        communicationLost        READ   communicationLost                                          NOTIFY communicationLostChanged)
+    Q_PROPERTY(bool        communicationLostEnabled READ   communicationLostEnabled WRITE setCommunicationLostEnabled NOTIFY communicationLostEnabledChanged)
+    Q_PROPERTY(bool        autoDisconnect           MEMBER _autoDisconnect                                            NOTIFY autoDisconnectChanged)
+    // clang-format on
 
     friend class Vehicle;
 #ifdef QGC_UNITTEST_BUILD

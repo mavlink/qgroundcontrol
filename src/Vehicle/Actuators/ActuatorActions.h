@@ -37,7 +37,9 @@ public:
     Action(QObject* parent, const Config& action, const QString& label,
             int outputFunction, Vehicle* vehicle);
 
-    Q_PROPERTY(QString label                     READ label              CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString label READ label CONSTANT)
+    // clang-format on
 
     const QString& label() const { return _label; }
 
@@ -62,8 +64,10 @@ class ActionGroup : public QObject
 public:
     ActionGroup(QObject* parent, const QString& label, Config::Type type);
 
-    Q_PROPERTY(QString label                     READ label              CONSTANT)
-    Q_PROPERTY(QmlObjectListModel* actions       READ actions            CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString             label   READ label   CONSTANT)
+    Q_PROPERTY(QmlObjectListModel* actions READ actions CONSTANT)
+    // clang-format on
 
     QmlObjectListModel* actions() { return _actions; }
     const QString& label() const { return _label; }

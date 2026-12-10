@@ -35,6 +35,7 @@ class LogFileParser : public QObject
     Q_OBJECT
     QML_ELEMENT
 
+    // clang-format off
     Q_PROPERTY(bool         parsing             READ parsing             NOTIFY parsingChanged)
     Q_PROPERTY(float        parseProgress       READ parseProgress       NOTIFY parseProgressChanged)
     Q_PROPERTY(bool         parseComplete       READ parseComplete       NOTIFY parseCompleteChanged)
@@ -52,6 +53,7 @@ class LogFileParser : public QObject
     Q_PROPERTY(double       maxTimestamp        READ maxTimestamp        NOTIFY timeRangeChanged)
     Q_PROPERTY(int          sampleCount         READ sampleCount         NOTIFY sampleCountChanged)
     Q_PROPERTY(QDateTime    startTime           READ startTime           NOTIFY startTimeChanged)
+    // clang-format on
 
 public:
     explicit LogFileParser(QObject *parent = nullptr);

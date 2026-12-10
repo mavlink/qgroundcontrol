@@ -11,15 +11,17 @@ public:
 
     const CameraSpec& operator=(const CameraSpec& other);
 
+    // clang-format off
     // These properties are persisted to Json
-    Q_PROPERTY(Fact* sensorWidth        READ sensorWidth        CONSTANT)   ///< Sensor size in millimeters
-    Q_PROPERTY(Fact* sensorHeight       READ sensorHeight       CONSTANT)   ///< Sensor size in millimeters
-    Q_PROPERTY(Fact* imageWidth         READ imageWidth         CONSTANT)   ///< Image size in pixels
-    Q_PROPERTY(Fact* imageHeight        READ imageHeight        CONSTANT)   ///< Image size in pixels
-    Q_PROPERTY(Fact* focalLength        READ focalLength        CONSTANT)   ///< Focal length in millimeters
-    Q_PROPERTY(Fact* landscape          READ landscape          CONSTANT)   ///< true: camera is in landscape orientation
-    Q_PROPERTY(Fact* fixedOrientation   READ fixedOrientation   CONSTANT)   ///< true: camera is in fixed orientation
-    Q_PROPERTY(Fact* minTriggerInterval READ minTriggerInterval CONSTANT)   ///< Minimum time in seconds between each photo taken, 0 for not specified
+    Q_PROPERTY(Fact* sensorWidth        READ sensorWidth        CONSTANT)  ///< Sensor size in millimeters
+    Q_PROPERTY(Fact* sensorHeight       READ sensorHeight       CONSTANT)  ///< Sensor size in millimeters
+    Q_PROPERTY(Fact* imageWidth         READ imageWidth         CONSTANT)  ///< Image size in pixels
+    Q_PROPERTY(Fact* imageHeight        READ imageHeight        CONSTANT)  ///< Image size in pixels
+    Q_PROPERTY(Fact* focalLength        READ focalLength        CONSTANT)  ///< Focal length in millimeters
+    Q_PROPERTY(Fact* landscape          READ landscape          CONSTANT)  ///< true: camera is in landscape orientation
+    Q_PROPERTY(Fact* fixedOrientation   READ fixedOrientation   CONSTANT)  ///< true: camera is in fixed orientation
+    Q_PROPERTY(Fact* minTriggerInterval READ minTriggerInterval CONSTANT)  ///< Minimum time in seconds between each photo taken, 0 for not specified
+    // clang-format on
 
     SettingsFact* sensorWidth       (void) { return &_sensorWidthFact; }
     SettingsFact* sensorHeight      (void) { return &_sensorHeightFact; }

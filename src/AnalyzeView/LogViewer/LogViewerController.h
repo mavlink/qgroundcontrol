@@ -13,12 +13,14 @@ class LogViewerController : public QObject
     Q_OBJECT
     QML_ELEMENT
 
-    Q_PROPERTY(SourceType   sourceType     READ sourceType     NOTIFY sourceTypeChanged)
-    Q_PROPERTY(QString      currentLogPath READ currentLogPath NOTIFY currentLogPathChanged)
-    Q_PROPERTY(bool         hasLoadedLog   READ hasLoadedLog   NOTIFY currentLogPathChanged)
-    Q_PROPERTY(QStringList plottableFields READ plottableFields NOTIFY plottableFieldsChanged)
-    Q_PROPERTY(QVariantList fieldRows      READ fieldRows      NOTIFY fieldRowsChanged)
-    Q_PROPERTY(QStringList  selectedFields READ selectedFields NOTIFY selectedFieldsChanged)
+    // clang-format off
+    Q_PROPERTY(SourceType   sourceType      READ sourceType      NOTIFY sourceTypeChanged)
+    Q_PROPERTY(QString      currentLogPath  READ currentLogPath  NOTIFY currentLogPathChanged)
+    Q_PROPERTY(bool         hasLoadedLog    READ hasLoadedLog    NOTIFY currentLogPathChanged)
+    Q_PROPERTY(QStringList  plottableFields READ plottableFields NOTIFY plottableFieldsChanged)
+    Q_PROPERTY(QVariantList fieldRows       READ fieldRows       NOTIFY fieldRowsChanged)
+    Q_PROPERTY(QStringList  selectedFields  READ selectedFields  NOTIFY selectedFieldsChanged)
+    // clang-format on
 
 public:
     enum class SourceType {

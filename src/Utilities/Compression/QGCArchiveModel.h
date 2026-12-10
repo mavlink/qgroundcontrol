@@ -31,33 +31,27 @@ class QGCArchiveModel : public QAbstractListModel
     Q_OBJECT
     QML_ELEMENT
 
+    // clang-format off
     /// Path to the archive file to display (QString)
-    Q_PROPERTY(QString archivePath READ archivePath WRITE setArchivePath NOTIFY archivePathChanged)
-
+    Q_PROPERTY(QString    archivePath    READ archivePath    WRITE setArchivePath NOTIFY archivePathChanged)
     /// URL to the archive file (QUrl convenience for QML file dialogs)
     /// Supports file://, qrc:/, and plain local paths
-    Q_PROPERTY(QUrl archiveUrl READ archiveUrl WRITE setArchiveUrl NOTIFY archivePathChanged)
-
+    Q_PROPERTY(QUrl       archiveUrl     READ archiveUrl     WRITE setArchiveUrl  NOTIFY archivePathChanged)
     /// Number of entries in the archive (files + directories)
-    Q_PROPERTY(int count READ count NOTIFY countChanged)
-
+    Q_PROPERTY(int        count          READ count                               NOTIFY countChanged)
     /// Number of files in the archive (excludes directories)
-    Q_PROPERTY(int fileCount READ fileCount NOTIFY fileCountChanged)
-
+    Q_PROPERTY(int        fileCount      READ fileCount                           NOTIFY fileCountChanged)
     /// Number of directories in the archive
-    Q_PROPERTY(int directoryCount READ directoryCount NOTIFY directoryCountChanged)
-
+    Q_PROPERTY(int        directoryCount READ directoryCount                      NOTIFY directoryCountChanged)
     /// Total uncompressed size of all files in bytes
-    Q_PROPERTY(qint64 totalSize READ totalSize NOTIFY totalSizeChanged)
-
+    Q_PROPERTY(qint64     totalSize      READ totalSize                           NOTIFY totalSizeChanged)
     /// Whether the model is currently loading archive contents
-    Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
-
+    Q_PROPERTY(bool       loading        READ loading                             NOTIFY loadingChanged)
     /// Error message if loading failed (empty on success)
-    Q_PROPERTY(QString errorString READ errorString NOTIFY errorStringChanged)
-
+    Q_PROPERTY(QString    errorString    READ errorString                         NOTIFY errorStringChanged)
     /// Filter to show only files, only directories, or all entries
-    Q_PROPERTY(FilterMode filterMode READ filterMode WRITE setFilterMode NOTIFY filterModeChanged)
+    Q_PROPERTY(FilterMode filterMode     READ filterMode     WRITE setFilterMode  NOTIFY filterModeChanged)
+    // clang-format on
 
 public:
     /// Roles for accessing entry data from QML/delegates

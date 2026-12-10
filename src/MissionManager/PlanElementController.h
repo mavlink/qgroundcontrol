@@ -18,11 +18,14 @@ public:
     PlanElementController(PlanMasterController* masterController, QObject* parent = nullptr);
     ~PlanElementController();
 
-    Q_PROPERTY(PlanMasterController*    masterController    READ masterController               CONSTANT)
-    Q_PROPERTY(bool                     supported           READ supported                      NOTIFY supportedChanged)        ///< true: Element is supported by Vehicle
-    Q_PROPERTY(bool                     containsItems       READ containsItems                  NOTIFY containsItemsChanged)    ///< true: Elemement is non-empty
-    Q_PROPERTY(bool                     syncInProgress      READ syncInProgress                 NOTIFY syncInProgressChanged)   ///< true: information is currently being saved/sent, false: no active save/send in progress
-    Q_PROPERTY(bool                     dirty               READ dirty          WRITE setDirty  NOTIFY dirtyChanged)            ///< true: unsaved/sent changes are present, false: no changes since last save/send
+    // clang-format off
+    Q_PROPERTY(PlanMasterController* masterController READ masterController CONSTANT)
+
+    Q_PROPERTY(bool supported      READ supported                     NOTIFY supportedChanged)  ///< true: Element is supported by Vehicle
+    Q_PROPERTY(bool containsItems  READ containsItems                 NOTIFY containsItemsChanged)  ///< true: Elemement is non-empty
+    Q_PROPERTY(bool syncInProgress READ syncInProgress                NOTIFY syncInProgressChanged)  ///< true: information is currently being saved/sent, false: no active save/send in progress
+    Q_PROPERTY(bool dirty          READ dirty          WRITE setDirty NOTIFY dirtyChanged)  ///< true: unsaved/sent changes are present, false: no changes since last save/send
+    // clang-format on
 
     PlanMasterController* masterController(void) { return _masterController; }
 

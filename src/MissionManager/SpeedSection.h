@@ -13,8 +13,11 @@ class SpeedSection : public Section
 public:
     SpeedSection(PlanMasterController* masterController, QObject* parent = nullptr);
 
-    Q_PROPERTY(bool     specifyFlightSpeed  READ specifyFlightSpeed WRITE setSpecifyFlightSpeed NOTIFY specifyFlightSpeedChanged)
-    Q_PROPERTY(Fact*    flightSpeed         READ flightSpeed                                    CONSTANT)
+    // clang-format off
+    Q_PROPERTY(Fact* flightSpeed READ flightSpeed CONSTANT)
+
+    Q_PROPERTY(bool specifyFlightSpeed READ specifyFlightSpeed WRITE setSpecifyFlightSpeed NOTIFY specifyFlightSpeedChanged)
+    // clang-format on
 
     bool    specifyFlightSpeed      (void) const { return _specifyFlightSpeed; }
     Fact*   flightSpeed             (void) { return &_flightSpeedFact; }

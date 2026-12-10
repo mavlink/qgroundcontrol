@@ -31,13 +31,14 @@ public:
     const RallyPoint& operator=(const RallyPoint& other);
 
     // clang-format off
-    Q_PROPERTY(QGeoCoordinate   coordinate          READ coordinate         WRITE setCoordinate NOTIFY coordinateChanged)
-    Q_PROPERTY(bool             terrainQueryFailed  READ terrainQueryFailed                     NOTIFY terrainQueryFailedChanged)
-    Q_PROPERTY(bool             dirty               READ dirty              WRITE setDirty      NOTIFY dirtyChanged)
-    Q_PROPERTY(Fact*            latitude            READ latitude                               CONSTANT)
-    Q_PROPERTY(Fact*            longitude           READ longitude                              CONSTANT)
-    Q_PROPERTY(Fact*            altitude            READ altitude                               CONSTANT)
-    Q_PROPERTY(QGroundControlQmlGlobal::AltitudeFrame altitudeFrame READ altitudeFrame WRITE setAltitudeFrame NOTIFY altitudeFrameChanged)
+    Q_PROPERTY(Fact* latitude  READ latitude  CONSTANT)
+    Q_PROPERTY(Fact* longitude READ longitude CONSTANT)
+    Q_PROPERTY(Fact* altitude  READ altitude  CONSTANT)
+
+    Q_PROPERTY(QGeoCoordinate                         coordinate         READ coordinate         WRITE setCoordinate    NOTIFY coordinateChanged)
+    Q_PROPERTY(bool                                   terrainQueryFailed READ terrainQueryFailed                        NOTIFY terrainQueryFailedChanged)
+    Q_PROPERTY(bool                                   dirty              READ dirty              WRITE setDirty         NOTIFY dirtyChanged)
+    Q_PROPERTY(QGroundControlQmlGlobal::AltitudeFrame altitudeFrame      READ altitudeFrame      WRITE setAltitudeFrame NOTIFY altitudeFrameChanged)
     // clang-format on
 
     QGeoCoordinate coordinate(void) const;
