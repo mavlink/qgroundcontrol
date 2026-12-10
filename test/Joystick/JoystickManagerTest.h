@@ -46,6 +46,13 @@ private slots:
     void _linkedGroupMembersTest();
     void _joystickByNameTest();
 
+    // Button command actions
+    void _commandActionsTest();
+    void _runCommandActionTest();
+    void _runRestCommandActionTest();
+    void _runCommandActionErrorsTest();
+    void _runRestCommandActionTlsTest();
+
 private:
     void _refreshJoysticks(JoystickManager* manager);
     bool _waitForJoystickNames(JoystickManager* manager, const QStringList& expectedNames,

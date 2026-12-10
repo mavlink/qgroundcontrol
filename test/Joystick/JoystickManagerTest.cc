@@ -1,16 +1,87 @@
 #include "JoystickManagerTest.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDir>
 #include <QtCore/QEventLoop>
+#include <QtCore/QFile>
 #include <QtCore/QPointer>
+#include <QtCore/QProcess>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSettings>
+#include <QtCore/QTemporaryDir>
+#include <QtNetwork/QNetworkReply>
+#include <QtNetwork/QSslCertificate>
+#include <QtNetwork/QSslConfiguration>
+#include <QtNetwork/QSslKey>
+#include <QtNetwork/QSslServer>
+#include <QtNetwork/QSslSocket>
 #include <QtTest/QSignalSpy>
 
 #include "JoystickManager.h"
 #include "JoystickSDL.h"
+#include "LocalHttpTestServer.h"
 #include "MockJoystick.h"
+#include "NTRIP/Support/NTRIPTlsTestFixtures.h"
 #include "SDLJoystick.h"
+
+namespace {
+
+/// HTTPS server with the self-signed loopback test certificate. It answers each request with 200 OK once the
+/// request, body included, has arrived, and keeps the last request.
+class LocalHttpsTestServer
+{
+public:
+    bool listen()
+    {
+        QSslConfiguration configuration = QSslConfiguration::defaultConfiguration();
+        configuration.setLocalCertificate(QSslCertificate(GPSTest::SERVER_CERT_PEM, QSsl::Pem));
+        configuration.setPrivateKey(QSslKey(GPSTest::PRIVATE_KEY_PEM, QSsl::Rsa, QSsl::Pem));
+        configuration.setPeerVerifyMode(QSslSocket::VerifyNone);
+        _server.setSslConfiguration(configuration);
+        (void) QObject::connect(&_server, &QSslServer::pendingConnectionAvailable, &_server, [this]() {
+            while (QTcpSocket* const socket = _server.nextPendingConnection()) {
+                (void) QObject::connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+                (void) QObject::connect(socket, &QTcpSocket::readyRead, socket, [this, socket]() { _read(socket); });
+                _read(socket);
+            }
+        });
+        return _server.listen(QHostAddress::LocalHost, 0);
+    }
+
+    QString url(const QString& path) const
+    {
+        return QStringLiteral("https://127.0.0.1:%1%2").arg(_server.serverPort()).arg(path);
+    }
+
+    QByteArray lastRequest() const { return _lastRequest; }
+
+private:
+    void _read(QTcpSocket* socket)
+    {
+        QByteArray& request = _pending[socket];
+        request.append(socket->readAll());
+        const qsizetype headerEnd = request.indexOf("\r\n\r\n");
+        if (headerEnd < 0) {
+            return;
+        }
+        static const QRegularExpression contentLength(QStringLiteral("(?i)content-length:\\s*(\\d+)"));
+        const QRegularExpressionMatch match = contentLength.match(QString::fromLatin1(request.left(headerEnd)));
+        const qsizetype bodySize = match.hasMatch() ? match.captured(1).toLongLong() : 0;
+        if ((request.size() - headerEnd - 4) < bodySize) {
+            return;
+        }
+
+        _lastRequest = _pending.take(socket);
+        socket->write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        socket->disconnectFromHost();
+    }
+
+    QSslServer _server;
+    QHash<QTcpSocket*, QByteArray> _pending;
+    QByteArray _lastRequest;
+};
+
+}  // namespace
 
 void JoystickManagerTest::initTestCase()
 {
@@ -591,6 +662,213 @@ void JoystickManagerTest::_joystickByNameTest()
 
     Joystick* missing = manager->joystickByName(QStringLiteral("Missing Controller"));
     QVERIFY(missing == nullptr);
+}
+
+void JoystickManagerTest::_commandActionsTest()
+{
+    JoystickManager* manager = JoystickManager::instance();
+    const auto command = [](const QString& name, const QString& commandLine) {
+        return QVariantMap{{"name", name}, {"command", commandLine}};
+    };
+
+    // Entries without a name or with a repeated name are dropped, the rest are normalized and saved
+    manager->setCommandActions({command("Flash", "echo flash"), command("", "echo nameless"),
+                                command("Flash", "echo repeated"), command(" Lights ", " echo lights "),
+                                QVariantMap{{"name", "Horn"},
+                                            {"type", "rest"},
+                                            {"method", "put"},
+                                            {"url", "https://device/horn"},
+                                            {"insecure", true}}});
+    manager->_loadCommandActions();
+    const QVariantList commandActions = manager->commandActions();
+    QCOMPARE(commandActions.count(), 3);
+    const QVariantMap lights = commandActions.at(1).toMap();
+    QCOMPARE(lights.value("name").toString(), QStringLiteral("Lights"));
+    QCOMPARE(lights.value("type").toString(), QStringLiteral("shell"));
+    QCOMPARE(lights.value("command").toString(), QStringLiteral("echo lights"));
+    const QVariantMap horn = commandActions.at(2).toMap();
+    QCOMPARE(horn.value("type").toString(), QStringLiteral("rest"));
+    QCOMPARE(horn.value("method").toString(), QStringLiteral("PUT"));
+    QVERIFY(horn.value("insecure").toBool());
+
+    // Joysticks offer every command as a button action
+    _mockJoystick1 =
+        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Command Action Controller"), 6, 16, 1));
+    QVERIFY(_mockJoystick1->isValid());
+    QVERIFY(_waitForJoystickNames(manager, {QStringLiteral("Command Action Controller")}));
+    Joystick* joystick = manager->joystickByName(QStringLiteral("Command Action Controller"));
+    QVERIFY(joystick != nullptr);
+    QVERIFY(joystick->assignableActionTitles().contains(JoystickManager::commandActionTitle(QStringLiteral("Lights"))));
+
+    manager->setCommandActions({});
+    QVERIFY(
+        !joystick->assignableActionTitles().contains(JoystickManager::commandActionTitle(QStringLiteral("Lights"))));
+}
+
+void JoystickManagerTest::_runCommandActionTest()
+{
+    if (!JoystickManager::shellCommandsSupported()) {
+        QSKIP("Command actions are not supported on this platform");
+    }
+
+    JoystickManager* manager = JoystickManager::instance();
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    const QString outputPath = tempDir.filePath(QStringLiteral("command-ran"));
+    manager->setCommandActions({
+        QVariantMap{{"name", "Write"},
+                    {"command", QStringLiteral("echo ran > \"%1\"").arg(QDir::toNativeSeparators(outputPath))}},
+        QVariantMap{{"name", "Fail"}, {"command", "exit 3"}},
+    });
+
+    manager->runCommandAction(QStringLiteral("Write"));
+    QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(outputPath), TestTimeout::mediumMs());
+
+    // A failing command is logged and reported to the user
+    expectLogMessage("Joystick.JoystickManager", QtWarningMsg, QRegularExpression(QStringLiteral("exit code: 3")));
+    expectAppMessage(QRegularExpression(QStringLiteral("Fail.{0,2} failed \\(exit code 3\\)")));
+    manager->runCommandAction(QStringLiteral("Fail"));
+    QTRY_VERIFY_WITH_TIMEOUT(manager->findChildren<QProcess*>().isEmpty(), TestTimeout::mediumMs());
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
+
+    manager->setCommandActions({});
+}
+
+void JoystickManagerTest::_runRestCommandActionTest()
+{
+    JoystickManager* manager = JoystickManager::instance();
+    TestFixtures::LocalHttpTestServer server;
+    QVERIFY(server.listen());
+    server.installHttpResponder(QByteArray(), 200, "text/plain");
+
+    const auto restCommand = [](const QString& name, const QString& url) {
+        return QVariantMap{{"name", name},
+                           {"type", "rest"},
+                           {"method", "PUT"},
+                           {"url", url},
+                           {"headers", "X-Api-Key: secret\nnot a header"}};
+    };
+    manager->setCommandActions({restCommand("Flash", server.url("/flash?state=on")),
+                                restCommand("Bad URL", QStringLiteral("ftp://device/flash"))});
+    const auto waitForReplies = [manager]() {
+        return QTest::qWaitFor([manager]() { return manager->findChildren<QNetworkReply*>().isEmpty(); },
+                               TestTimeout::mediumMs());
+    };
+
+    // The request uses the method, URL and extra headers; malformed header lines are skipped
+    expectLogMessage("Joystick.JoystickManager", QtWarningMsg, QRegularExpression(QStringLiteral("invalid header")));
+    manager->runCommandAction(QStringLiteral("Flash"));
+    verifyExpectedLogMessage();
+    QTRY_VERIFY_WITH_TIMEOUT(server.lastRequest().startsWith("PUT /flash?state=on HTTP/1.1"), TestTimeout::mediumMs());
+    QVERIFY(server.lastRequest().toLower().contains("x-api-key: secret"));
+    QVERIFY(waitForReplies());
+
+    // HTTP errors are logged and reported to the user
+    server.installHttpResponder(QByteArray(), 404, "text/plain");
+    expectLogMessage("Joystick.JoystickManager", QtWarningMsg, QRegularExpression(QStringLiteral("invalid header")));
+    expectLogMessage("Joystick.JoystickManager", QtWarningMsg, QRegularExpression(QStringLiteral("HTTP status: 404")));
+    expectAppMessage(QRegularExpression(QStringLiteral("Flash.{0,2} failed")));
+    manager->runCommandAction(QStringLiteral("Flash"));
+    QVERIFY(waitForReplies());
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
+
+    // Only http and https URLs are requested
+    expectLogMessage("Joystick.JoystickManager", QtWarningMsg, QRegularExpression(QStringLiteral("invalid URL")));
+    expectAppMessage(QRegularExpression(QStringLiteral("invalid http or https URL")));
+    manager->runCommandAction(QStringLiteral("Bad URL"));
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
+
+    manager->setCommandActions({});
+}
+
+void JoystickManagerTest::_runCommandActionErrorsTest()
+{
+    JoystickManager* manager = JoystickManager::instance();
+    manager->setCommandActions({
+        QVariantMap{{"name", "Not set up"}, {"type", "shell"}, {"command", ""}},
+        QVariantMap{{"name", "Killed"}, {"type", "shell"}, {"command", "kill -KILL $$"}},
+    });
+
+    // A button still assigned to a command that was removed or renamed
+    expectLogMessage("Joystick.JoystickManager", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Unknown command action \"Horn\"")));
+    manager->runCommandAction(QStringLiteral("Horn"));
+    verifyExpectedLogMessage();
+
+    // A command without a command line does nothing
+    manager->runCommandAction(QStringLiteral("Not set up"));
+    QVERIFY(manager->findChildren<QProcess*>().isEmpty());
+
+    if (!JoystickManager::shellCommandsSupported()) {
+        QSKIP("Shell commands are not supported on this platform");
+    }
+#ifdef Q_OS_WIN
+    QSKIP("The killed command uses a POSIX shell");
+#endif
+
+    // A command that is killed is reported like one that fails
+    expectLogMessage("Joystick.JoystickManager", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Command action \"Killed\" failed, exit code")));
+    expectAppMessage(QRegularExpression(QStringLiteral("Killed.{0,2} failed \\(exit code")));
+    manager->runCommandAction(QStringLiteral("Killed"));
+    QTRY_VERIFY_WITH_TIMEOUT(manager->findChildren<QProcess*>().isEmpty(), TestTimeout::mediumMs());
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
+
+    manager->setCommandActions({});
+}
+
+void JoystickManagerTest::_runRestCommandActionTlsTest()
+{
+    if (!QSslSocket::supportsSsl()) {
+        QSKIP("TLS is not available");
+    }
+
+    JoystickManager* manager = JoystickManager::instance();
+    LocalHttpsTestServer server;
+    QVERIFY(server.listen());
+
+    // A device on the local network with a self-signed certificate, switched with a JSON body
+    const auto lightsCommand = [&server](const QString& name, bool insecure) {
+        return QVariantMap{{"name", name},
+                           {"type", "rest"},
+                           {"method", "POST"},
+                           {"url", server.url(QStringLiteral("/api/v1/lights"))},
+                           {"headers", "Content-Type: application/json\nAuthorization: Bearer 3f9c2a7e"},
+                           {"body", "{\"state\":\"on\",\"brightness\":80}"},
+                           {"insecure", insecure}};
+    };
+    manager->setCommandActions(
+        {lightsCommand(QStringLiteral("Lights"), true), lightsCommand(QStringLiteral("Lights checked"), false)});
+    const auto waitForReplies = [manager]() {
+        return QTest::qWaitFor([manager]() { return manager->findChildren<QNetworkReply*>().isEmpty(); },
+                               TestTimeout::mediumMs());
+    };
+
+    // Without Insecure the self-signed certificate is rejected and reported
+    expectLogMessage("Joystick.JoystickManager", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Command action \"Lights checked\" failed")));
+    expectAppMessage(QRegularExpression(QStringLiteral("Lights checked.{0,2} failed")));
+    manager->runCommandAction(QStringLiteral("Lights checked"));
+    QVERIFY(waitForReplies());
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
+    QVERIFY(server.lastRequest().isEmpty());
+
+    // Insecure accepts the certificate and sends the request with its headers and body
+    manager->runCommandAction(QStringLiteral("Lights"));
+    QTRY_VERIFY_WITH_TIMEOUT(server.lastRequest().startsWith("POST /api/v1/lights HTTP/1.1"), TestTimeout::mediumMs());
+    const QByteArray request = server.lastRequest().toLower();
+    QVERIFY(request.contains("content-type: application/json"));
+    QVERIFY(request.contains("authorization: bearer 3f9c2a7e"));
+    QVERIFY(server.lastRequest().endsWith("{\"state\":\"on\",\"brightness\":80}"));
+    QVERIFY(waitForReplies());
+
+    manager->setCommandActions({});
 }
 
 UT_REGISTER_TEST(JoystickManagerTest, TestLabel::Unit, TestLabel::Joystick)

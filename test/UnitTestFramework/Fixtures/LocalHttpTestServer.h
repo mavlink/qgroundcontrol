@@ -29,11 +29,15 @@ public:
                               int cacheMaxAge = -1);
 
     void installRawResponder(const QByteArray& rawResponse);
+
+    /// Request line and headers of the last request a responder answered
+    QByteArray lastRequest() const { return _lastRequest; }
     QTcpSocket* waitForConnection(int timeoutMs);
     void close();
 
 private:
     QTcpServer _server;
+    QByteArray _lastRequest;
 };
 
 }  // namespace TestFixtures

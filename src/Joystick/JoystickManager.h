@@ -6,6 +6,7 @@
 #include <QtQmlIntegration/QtQmlIntegration>
 
 class Joystick;
+class QNetworkAccessManager;
 class JoystickManagerSettings;
 class Vehicle;
 
@@ -26,8 +27,17 @@ class JoystickManager : public QObject
     /// Number of connected joysticks
     Q_PROPERTY(int joystickCount READ joystickCount NOTIFY availableJoystickNamesChanged)
 
+    /// Commands that can be assigned to joystick buttons, as a list of
+    /// { name, type, command, method, url, headers, body, insecure } maps. type is "shell" (command) or "rest"
+    /// (method, url, headers with one "Name: value" per line, body, insecure to ignore TLS certificate errors).
+    Q_PROPERTY(QVariantList commandActions READ commandActions WRITE setCommandActions NOTIFY commandActionsChanged)
+    /// false on platforms that cannot run shell commands (Android, iOS); REST commands run everywhere
+    Q_PROPERTY(bool shellCommandsSupported READ shellCommandsSupported CONSTANT)
+
 #ifdef QGC_UNITTEST_BUILD
     friend class JoystickManagerTest;
+    friend class JoystickSetupUITest;
+    friend class JoystickVehicleTest;
 #endif
 
 public:
@@ -50,10 +60,21 @@ public:
     /// Get joystick by name (returns nullptr if not found)
     Q_INVOKABLE Joystick *joystickByName(const QString &name) const;
 
+    QVariantList commandActions() const;
+    /// Replaces and saves the command list; entries without a name or with a repeated name are dropped
+    void setCommandActions(const QVariantList& commandActions);
+    static bool shellCommandsSupported();
+    /// @return The button action title for the command named @p name
+    static QString commandActionTitle(const QString& name);
+    /// Runs the command named @p name, through the platform shell or as an HTTP request; must be called on the
+    /// manager's thread
+    void runCommandAction(const QString& name);
+
 signals:
     void activeJoystickChanged(Joystick *joystick);
     void activeJoystickEnabledForActiveVehicleChanged();
     void availableJoystickNamesChanged();
+    void commandActionsChanged();
 
 public slots:
     void init();
@@ -81,6 +102,28 @@ private:
     /// Recreates the joystick when its raw-joystick setting changes the effective mode,
     /// since the axis layout changes and any stored calibration becomes invalid
     void _handleRawJoystickModeChanged(Joystick* joystick);
+
+    struct CommandAction_t
+    {
+        QString name;
+        QString type;
+        QString command;
+        QString method;
+        QString url;
+        QString headers;
+        QString body;
+        bool insecure = false;
+    };
+
+    static CommandAction_t _commandActionFromMap(const QVariantMap& map);
+    static QVariantMap _commandActionToMap(const CommandAction_t& commandAction);
+    void _runShellCommand(const CommandAction_t& commandAction);
+    void _runRestCommand(const CommandAction_t& commandAction);
+    void _loadCommandActions();
+    void _saveCommandActions();
+
+    QList<CommandAction_t> _commandActions;
+    QNetworkAccessManager* _networkAccessManager = nullptr;
 
     JoystickManagerSettings *_joystickManagerSettings = nullptr;
     Joystick *_activeJoystick = nullptr;

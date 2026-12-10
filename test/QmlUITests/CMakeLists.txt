@@ -59,6 +59,8 @@ target_sources(
         ${CMAKE_CURRENT_SOURCE_DIR}/FlyViewGeoUITest.h
         ${CMAKE_CURRENT_SOURCE_DIR}/FlyViewOccluderUITest.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/FlyViewOccluderUITest.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/JoystickSetupUITest.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/JoystickSetupUITest.h
         ${CMAKE_CURRENT_SOURCE_DIR}/OfflineMapUITestBase.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/OfflineMapUITestBase.h
         ${CMAKE_CURRENT_SOURCE_DIR}/OfflineMapEditorUITest.cc
@@ -118,6 +120,7 @@ add_qgc_test(RebootToRomBootloaderUITest LABELS Integration NoSanitizer StockUI 
 add_qgc_test(FailureInjectionUITest LABELS Integration NoSanitizer StockUI TIMEOUT 120)
 add_qgc_test(AppCloseWarningUITest LABELS Integration NoSanitizer TIMEOUT 120 SHARDS 5)
 add_qgc_test(FlyViewCameraCaptureUITest LABELS Integration NoSanitizer TIMEOUT 120)
+add_qgc_test(JoystickSetupUITest LABELS Integration NoSanitizer Joystick TIMEOUT 180)
 add_qgc_test(FlyViewCameraZoomUITest LABELS Integration NoSanitizer TIMEOUT 120)
 add_qgc_test(NTRIPSettingsUITest LABELS Integration NoSanitizer TIMEOUT 120)
 add_qgc_test(OnboardLogUITest LABELS Integration NoSanitizer TIMEOUT 180)
