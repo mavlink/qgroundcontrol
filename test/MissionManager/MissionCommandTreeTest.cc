@@ -3,6 +3,7 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QRegularExpression>
 
+#include "FirmwarePlugin.h"
 #include "Fixtures/RAIIFixtures.h"
 #include "MissionCommandList.h"
 #include "MissionCommandTree.h"
@@ -200,6 +201,58 @@ void MissionCommandTreeTest::testAllTrees()
             delete vehicle;
         }
     }
+}
+
+void MissionCommandTreeTest::testArduPilotResumeRepeatDistanceCommand()
+{
+    ignoreLogMessage("FirmwarePlugin.ParameterMetaData", QtWarningMsg,
+                     QRegularExpression("Skipping invalid enum value"));
+
+    constexpr MAV_CMD command = MAV_CMD_DO_SET_RESUME_REPEAT_DIST;
+    Vehicle apmVehicle(MAV_AUTOPILOT_ARDUPILOTMEGA, MAV_TYPE_QUADROTOR, this);
+    const FirmwarePlugin* const apmPlugin = apmVehicle.firmwarePlugin();
+    QVERIFY(apmPlugin);
+
+    const QList<QGCMAVLink::VehicleClass_t> vehicleClasses = {
+        QGCMAVLink::VehicleClassGeneric, QGCMAVLink::VehicleClassFixedWing, QGCMAVLink::VehicleClassMultiRotor,
+        QGCMAVLink::VehicleClassVTOL,    QGCMAVLink::VehicleClassRoverBoat, QGCMAVLink::VehicleClassSub,
+    };
+    for (const QGCMAVLink::VehicleClass_t vehicleClass : vehicleClasses) {
+        QVERIFY(apmPlugin->supportedMissionCommands(vehicleClass).contains(command));
+    }
+
+    MissionCommandTree* const missionCommandTree = MissionCommandTree::instance();
+    const MissionCommandUIInfo* const uiInfo =
+        missionCommandTree->getUIInfo(&apmVehicle, QGCMAVLink::VehicleClassMultiRotor, command);
+    QVERIFY(uiInfo);
+    QCOMPARE(uiInfo->friendlyName(), QStringLiteral("Rewind on Resume"));
+    QCOMPARE(uiInfo->friendlyEdit(), true);
+
+    bool showParam = false;
+    const MissionCmdParamInfo* const paramInfo = uiInfo->getParamInfo(1, showParam);
+    QVERIFY(paramInfo);
+    QVERIFY(showParam);
+    QCOMPARE(paramInfo->label(), QStringLiteral("Rewind distance"));
+    QCOMPARE(paramInfo->units(), QStringLiteral("m"));
+    QCOMPARE(paramInfo->defaultValue(), 0.0);
+    QCOMPARE(paramInfo->min(), 0.0);
+
+    const QVariantList apmCommands = missionCommandTree->getCommandsForCategory(&apmVehicle, uiInfo->category(), true);
+    bool apmCommandVisible = false;
+    for (const QVariant& commandValue : apmCommands) {
+        const MissionCommandUIInfo* const listedInfo = commandValue.value<MissionCommandUIInfo*>();
+        apmCommandVisible |= listedInfo && listedInfo->command() == command;
+    }
+    QVERIFY(apmCommandVisible);
+
+    Vehicle px4Vehicle(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR, this);
+    const QVariantList px4Commands = missionCommandTree->getCommandsForCategory(&px4Vehicle, uiInfo->category(), true);
+    bool px4CommandVisible = false;
+    for (const QVariant& commandValue : px4Commands) {
+        const MissionCommandUIInfo* const listedInfo = commandValue.value<MissionCommandUIInfo*>();
+        px4CommandVisible |= listedInfo && listedInfo->command() == command;
+    }
+    QVERIFY(!px4CommandVisible);
 }
 
 void MissionCommandTreeTest::testUnknownCommandFallbacks()

@@ -124,6 +124,7 @@ void MissionManager::generateResumeMission(int resumeIndex)
                            << MAV_CMD_VIDEO_STOP_CAPTURE
                            << MAV_CMD_DO_CHANGE_SPEED
                            << MAV_CMD_SET_CAMERA_MODE;
+    includedResumeCommands.append(MAV_CMD_DO_SET_RESUME_REPEAT_DIST);
 
     bool addHomePosition = _vehicle->firmwarePlugin()->sendHomePositionToVehicle();
 

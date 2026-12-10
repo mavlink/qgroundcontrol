@@ -1,8 +1,8 @@
 #pragma once
 
-#include "UnitTest.h"
-
 #include <memory>
+
+#include "UnitTest.h"
 
 class MissionCommandTree;
 class MissionCommandUIInfo;
@@ -19,6 +19,7 @@ private slots:
     void testJsonLoad();
     void testOverride();
     void testAllTrees();
+    void testArduPilotResumeRepeatDistanceCommand();
     void testUnknownCommandFallbacks();
     void testBadCommandSkipped();
     void testOverrideWithoutBaseSkipped();
