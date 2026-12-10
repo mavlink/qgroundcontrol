@@ -3,11 +3,13 @@
 #include <limits>
 
 #include <QtCore/QApplicationStatic>
+#include <QtCore/QCoreApplication>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonParseError>
 #include <QtCore/QObject>
 #include <QtCore/QTranslator>
+#include <QtPositioning/QGeoCoordinate>
 
 #include "QGCCompression.h"
 #include "QGCLoggingCategory.h"
@@ -56,6 +58,114 @@ double possibleNaNJsonValue(const QJsonValue& value)
     }
 
     return value.toDouble();
+}
+
+bool loadGeoCoordinate(const QJsonValue& jsonValue, bool altitudeRequired, QGeoCoordinate& coordinate,
+                       QString& errorString)
+{
+    // Keep the existing translation context for plan coordinate errors.
+    if (!jsonValue.isArray()) {
+        errorString = QCoreApplication::translate("GeoJsonHelper", "value for coordinate is not array");
+        return false;
+    }
+
+    const QJsonArray coordinateArray = jsonValue.toArray();
+    const int requiredCount = altitudeRequired ? 3 : 2;
+    if (coordinateArray.count() != requiredCount) {
+        errorString =
+            QCoreApplication::translate("GeoJsonHelper", "Coordinate array must contain %1 values").arg(requiredCount);
+        return false;
+    }
+
+    for (const QJsonValue& coordinateValue : coordinateArray) {
+        if ((coordinateValue.type() != QJsonValue::Double) && (coordinateValue.type() != QJsonValue::Null)) {
+            errorString = QCoreApplication::translate("GeoJsonHelper",
+                                                      "Coordinate array may only contain double values, found: %1")
+                              .arg(jsonValueTypeToString(coordinateValue.type()));
+            return false;
+        }
+    }
+
+    coordinate = QGeoCoordinate(possibleNaNJsonValue(coordinateArray[0]), possibleNaNJsonValue(coordinateArray[1]));
+
+    if (altitudeRequired) {
+        coordinate.setAltitude(possibleNaNJsonValue(coordinateArray[2]));
+    }
+
+    return true;
+}
+
+void saveGeoCoordinate(const QGeoCoordinate& coordinate, bool writeAltitude, QJsonValue& jsonValue)
+{
+    QJsonArray coordinateArray;
+    coordinateArray << coordinate.latitude() << coordinate.longitude();
+
+    if (writeAltitude) {
+        coordinateArray << coordinate.altitude();
+    }
+
+    jsonValue = QJsonValue(coordinateArray);
+}
+
+bool loadGeoCoordinateArray(const QJsonValue& jsonValue, bool altitudeRequired, QVariantList& rgVarPoints,
+                            QString& errorString)
+{
+    if (!jsonValue.isArray()) {
+        errorString = QCoreApplication::translate("GeoJsonHelper", "value for coordinate array is not array");
+        return false;
+    }
+
+    const QJsonArray rgJsonPoints = jsonValue.toArray();
+
+    rgVarPoints.clear();
+    for (const QJsonValue& point : rgJsonPoints) {
+        QGeoCoordinate coordinate;
+        if (!loadGeoCoordinate(point, altitudeRequired, coordinate, errorString)) {
+            return false;
+        }
+        rgVarPoints.append(QVariant::fromValue(coordinate));
+    }
+
+    return true;
+}
+
+bool loadGeoCoordinateArray(const QJsonValue& jsonValue, bool altitudeRequired, QList<QGeoCoordinate>& rgPoints,
+                            QString& errorString)
+{
+    QVariantList rgVarPoints;
+
+    if (!loadGeoCoordinateArray(jsonValue, altitudeRequired, rgVarPoints, errorString)) {
+        return false;
+    }
+
+    rgPoints.clear();
+    for (const QVariant& point : rgVarPoints) {
+        rgPoints.append(point.value<QGeoCoordinate>());
+    }
+
+    return true;
+}
+
+void saveGeoCoordinateArray(const QVariantList& rgVarPoints, bool writeAltitude, QJsonValue& jsonValue)
+{
+    QJsonArray rgJsonPoints;
+    for (const QVariant& point : rgVarPoints) {
+        QJsonValue jsonPoint;
+        saveGeoCoordinate(point.value<QGeoCoordinate>(), writeAltitude, jsonPoint);
+        rgJsonPoints.append(jsonPoint);
+    }
+
+    jsonValue = rgJsonPoints;
+}
+
+void saveGeoCoordinateArray(const QList<QGeoCoordinate>& rgPoints, bool writeAltitude, QJsonValue& jsonValue)
+{
+    QVariantList rgVarPoints;
+    for (const QGeoCoordinate& coord : rgPoints) {
+        rgVarPoints.append(QVariant::fromValue(coord));
+    }
+
+    saveGeoCoordinateArray(rgVarPoints, writeAltitude, jsonValue);
 }
 
 }  // namespace JsonParsing

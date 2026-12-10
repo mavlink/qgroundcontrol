@@ -1,7 +1,6 @@
 #include "LandingComplexItem.h"
 #include "AppMessages.h"
 #include "QGCApplication.h"
-#include "GeoJsonHelper.h"
 #include "JsonParsing.h"
 #include "MissionController.h"
 #include "MissionCommandTree.h"
@@ -712,7 +711,7 @@ QJsonObject LandingComplexItem::_save(void)
 
     coordinate = _finalApproachCoordinate;
     coordinate.setAltitude(finalApproachAltitude()->rawValue().toDouble());
-    GeoJsonHelper::saveGeoCoordinate(coordinate, true /* writeAltitude */, jsonCoordinate);
+    JsonParsing::saveGeoCoordinate(coordinate, true /* writeAltitude */, jsonCoordinate);
     saveObject[_jsonFinalApproachCoordinateKey] = jsonCoordinate;
 
     saveObject[_jsonUseDoChangeSpeedKey]        = useDoChangeSpeed()->rawValue().toBool();
@@ -720,7 +719,7 @@ QJsonObject LandingComplexItem::_save(void)
 
     coordinate = _landingCoordinate;
     coordinate.setAltitude(landingAltitude()->rawValue().toDouble());
-    GeoJsonHelper::saveGeoCoordinate(coordinate, true /* writeAltitude */, jsonCoordinate);
+    JsonParsing::saveGeoCoordinate(coordinate, true /* writeAltitude */, jsonCoordinate);
     saveObject[_jsonLandingCoordinateKey] = jsonCoordinate;
 
     saveObject[_jsonLoiterRadiusKey]            = loiterRadius()->rawValue().toDouble();
@@ -806,7 +805,8 @@ bool LandingComplexItem::_load(const QJsonObject& complexObject, int sequenceNum
 
     QGeoCoordinate coordinate;
     QString finalApproachKey = complexObject.contains(_jsonFinalApproachCoordinateKey) ? _jsonFinalApproachCoordinateKey : _jsonDeprecatedLoiterCoordinateKey;
-    if (!GeoJsonHelper::loadGeoCoordinate(complexObject[finalApproachKey], true /* altitudeRequired */, coordinate, errorString)) {
+    if (!JsonParsing::loadGeoCoordinate(complexObject[finalApproachKey], true /* altitudeRequired */, coordinate,
+                                        errorString)) {
         return false;
     }
     _finalApproachCoordinate = coordinate;
@@ -817,7 +817,8 @@ bool LandingComplexItem::_load(const QJsonObject& complexObject, int sequenceNum
                                       ? complexObject[_jsonFinalApproachSpeedKey].toDouble()
                                       : finalApproachSpeed()->rawDefaultValue());
 
-    if (!GeoJsonHelper::loadGeoCoordinate(complexObject[_jsonLandingCoordinateKey], true /* altitudeRequired */, coordinate, errorString)) {
+    if (!JsonParsing::loadGeoCoordinate(complexObject[_jsonLandingCoordinateKey], true /* altitudeRequired */,
+                                        coordinate, errorString)) {
         return false;
     }
     _landingCoordinate = coordinate;

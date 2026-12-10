@@ -3,11 +3,14 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QJsonValue>
+#include <QtCore/QList>
 #include <QtCore/QStringList>
+#include <QtCore/QVariantList>
 
 #include "JsonValidation.h"
 
 class QTranslator;
+class QGeoCoordinate;
 
 namespace JsonParsing {
 
@@ -23,6 +26,17 @@ bool isJsonFile(const QByteArray& bytes, QJsonDocument& jsonDoc, QString& errorS
 
 /// Returns NaN if the value is null, or the value converted to double otherwise.
 double possibleNaNJsonValue(const QJsonValue& value);
+
+/// QGC plan coordinates use [latitude, longitude, altitude] ordering.
+bool loadGeoCoordinate(const QJsonValue& jsonValue, bool altitudeRequired, QGeoCoordinate& coordinate,
+                       QString& errorString);
+void saveGeoCoordinate(const QGeoCoordinate& coordinate, bool writeAltitude, QJsonValue& jsonValue);
+bool loadGeoCoordinateArray(const QJsonValue& jsonValue, bool altitudeRequired, QVariantList& points,
+                            QString& errorString);
+bool loadGeoCoordinateArray(const QJsonValue& jsonValue, bool altitudeRequired, QList<QGeoCoordinate>& points,
+                            QString& errorString);
+void saveGeoCoordinateArray(const QVariantList& points, bool writeAltitude, QJsonValue& jsonValue);
+void saveGeoCoordinateArray(const QList<QGeoCoordinate>& points, bool writeAltitude, QJsonValue& jsonValue);
 
 /// Translator used by `openInternalQGCJsonFile` for localized strings.
 QTranslator *translator();

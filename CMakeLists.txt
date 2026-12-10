@@ -269,8 +269,6 @@ find_package(
         Gui
         HttpServer
         LinguistTools
-        Location
-        LocationPrivate
         Multimedia
         MultimediaPrivate
         MultimediaQuickPrivate

@@ -5,6 +5,9 @@
 
 namespace JsonParsing {
 
+/// Returns a readable name for a JSON value type.
+QString jsonValueTypeToString(QJsonValue::Type type);
+
 /// Validates that all listed keys are present in the object.
 bool validateRequiredKeys(const QJsonObject& jsonObject, const QStringList& keys, QString& errorString);
 

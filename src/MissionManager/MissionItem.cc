@@ -2,7 +2,6 @@
 #include <QtCore/QJsonArray>
 
 #include "MissionItem.h"
-#include "GeoJsonHelper.h"
 #include "JsonParsing.h"
 #include "VisualMissionItem.h"
 
@@ -220,7 +219,8 @@ bool MissionItem::_convertJsonV2ToV3(QJsonObject& json, QString& errorString)
     }
 
     QGeoCoordinate coordinate;
-    if (!GeoJsonHelper::loadGeoCoordinate(json[_jsonCoordinateKey], true /* altitudeRequired */, coordinate, errorString)) {
+    if (!JsonParsing::loadGeoCoordinate(json[_jsonCoordinateKey], true /* altitudeRequired */, coordinate,
+                                        errorString)) {
         return false;
     }
 

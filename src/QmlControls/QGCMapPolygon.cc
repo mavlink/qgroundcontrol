@@ -3,7 +3,6 @@
 #include <QMetaMethod>
 
 #include "AppMessages.h"
-#include "GeoJsonHelper.h"
 #include "JsonParsing.h"
 #include "KMLDomDocument.h"
 #include "QGCApplication.h"
@@ -210,7 +209,7 @@ void QGCMapPolygon::saveToJson(QJsonObject& json)
 {
     QJsonValue jsonValue;
 
-    GeoJsonHelper::saveGeoCoordinateArray(_polygonPath, false /* writeAltitude*/, jsonValue);
+    JsonParsing::saveGeoCoordinateArray(_polygonPath, false /* writeAltitude*/, jsonValue);
     json.insert(jsonPolygonKey, jsonValue);
     setDirty(false);
 }
@@ -228,7 +227,8 @@ bool QGCMapPolygon::loadFromJson(const QJsonObject& json, bool required, QString
         return true;
     }
 
-    if (!GeoJsonHelper::loadGeoCoordinateArray(json[jsonPolygonKey], false /* altitudeRequired */, _polygonPath, errorString)) {
+    if (!JsonParsing::loadGeoCoordinateArray(json[jsonPolygonKey], false /* altitudeRequired */, _polygonPath,
+                                             errorString)) {
         return false;
     }
 

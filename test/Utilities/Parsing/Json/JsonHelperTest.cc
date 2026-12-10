@@ -4,7 +4,6 @@
 #include <QtCore/QJsonObject>
 #include <QtPositioning/QGeoCoordinate>
 
-#include "GeoJsonHelper.h"
 #include "JsonParsing.h"
 #include "UnitTestMath.h"
 
@@ -189,12 +188,16 @@ void JsonHelperTest::_loadSaveGeoCoordinate_test()
     const QGeoCoordinate original(47.3764, 8.5481);
 
     QJsonValue jsonValue;
-    GeoJsonHelper::saveGeoCoordinate(original, false, jsonValue);
+    JsonParsing::saveGeoCoordinate(original, false, jsonValue);
     QVERIFY(jsonValue.isArray());
+    const QJsonArray coordinate = jsonValue.toArray();
+    QCOMPARE(coordinate.size(), 2);
+    QCOMPARE(coordinate[0].toDouble(), original.latitude());
+    QCOMPARE(coordinate[1].toDouble(), original.longitude());
 
     QGeoCoordinate loaded;
     QString errorString;
-    QVERIFY(GeoJsonHelper::loadGeoCoordinate(jsonValue, false, loaded, errorString));
+    QVERIFY(JsonParsing::loadGeoCoordinate(jsonValue, false, loaded, errorString));
     QVERIFY(errorString.isEmpty());
     QCOMPARE_FUZZY(loaded.latitude(), original.latitude(), 1e-7);
     QCOMPARE_FUZZY(loaded.longitude(), original.longitude(), 1e-7);
@@ -205,15 +208,25 @@ void JsonHelperTest::_loadSaveGeoCoordinateWithAltitude_test()
     const QGeoCoordinate original(47.3764, 8.5481, 500.0);
 
     QJsonValue jsonValue;
-    GeoJsonHelper::saveGeoCoordinate(original, true, jsonValue);
+    JsonParsing::saveGeoCoordinate(original, true, jsonValue);
 
     QGeoCoordinate loaded;
     QString errorString;
-    QVERIFY(GeoJsonHelper::loadGeoCoordinate(jsonValue, true, loaded, errorString));
+    QVERIFY(JsonParsing::loadGeoCoordinate(jsonValue, true, loaded, errorString));
     QVERIFY(errorString.isEmpty());
     QCOMPARE_FUZZY(loaded.latitude(), original.latitude(), 1e-7);
     QCOMPARE_FUZZY(loaded.longitude(), original.longitude(), 1e-7);
     QCOMPARE_FUZZY(loaded.altitude(), original.altitude(), 1e-7);
+
+    for (int nullIndex = 0; nullIndex < 3; ++nullIndex) {
+        QJsonArray coordinate{47.3764, 8.5481, 500.0};
+        coordinate[nullIndex] = QJsonValue::Null;
+        errorString.clear();
+        QVERIFY(JsonParsing::loadGeoCoordinate(coordinate, true, loaded, errorString));
+        QVERIFY(errorString.isEmpty());
+        const QList<double> values{loaded.latitude(), loaded.longitude(), loaded.altitude()};
+        QVERIFY(qIsNaN(values[nullIndex]));
+    }
 }
 
 void JsonHelperTest::_loadGeoCoordinateInvalidArray_test()
@@ -222,15 +235,20 @@ void JsonHelperTest::_loadGeoCoordinateInvalidArray_test()
     QString errorString;
 
     // Not an array
-    QVERIFY(!GeoJsonHelper::loadGeoCoordinate(QJsonValue("not array"), false, loaded, errorString));
+    QVERIFY(!JsonParsing::loadGeoCoordinate(QJsonValue("not array"), false, loaded, errorString));
     QVERIFY(!errorString.isEmpty());
 
     // Wrong count (3 values when altitude not required = expects 2)
     errorString.clear();
     QJsonArray arr;
     arr << 1.0 << 2.0 << 3.0;
-    QVERIFY(!GeoJsonHelper::loadGeoCoordinate(QJsonValue(arr), false, loaded, errorString));
+    QVERIFY(!JsonParsing::loadGeoCoordinate(QJsonValue(arr), false, loaded, errorString));
     QVERIFY(!errorString.isEmpty());
+
+    errorString.clear();
+    const QJsonArray invalidType{1.0, QStringLiteral("not a number")};
+    QVERIFY(!JsonParsing::loadGeoCoordinate(invalidType, false, loaded, errorString));
+    QVERIFY(errorString.contains(QStringLiteral("String")));
 }
 
 void JsonHelperTest::_loadSaveGeoCoordinateArray_test()
@@ -247,12 +265,12 @@ void JsonHelperTest::_loadSaveGeoCoordinateArray_test()
     }
 
     QJsonValue jsonValue;
-    GeoJsonHelper::saveGeoCoordinateArray(varPoints, true, jsonValue);
+    JsonParsing::saveGeoCoordinateArray(varPoints, true, jsonValue);
     QVERIFY(jsonValue.isArray());
 
     QVariantList loadedVarPoints;
     QString errorString;
-    QVERIFY(GeoJsonHelper::loadGeoCoordinateArray(jsonValue, true, loadedVarPoints, errorString));
+    QVERIFY(JsonParsing::loadGeoCoordinateArray(jsonValue, true, loadedVarPoints, errorString));
     QVERIFY(errorString.isEmpty());
     QCOMPARE(loadedVarPoints.count(), originals.count());
 
@@ -262,6 +280,11 @@ void JsonHelperTest::_loadSaveGeoCoordinateArray_test()
         QCOMPARE_FUZZY(loaded.longitude(), originals[i].longitude(), 1e-7);
         QCOMPARE_FUZZY(loaded.altitude(), originals[i].altitude(), 1e-7);
     }
+
+    const QJsonArray malformed{QJsonArray{47.3764, 8.5481, 100.0}, QJsonArray{47.38, "invalid", 200.0}};
+    errorString.clear();
+    QVERIFY(!JsonParsing::loadGeoCoordinateArray(malformed, true, loadedVarPoints, errorString));
+    QVERIFY(errorString.contains(QStringLiteral("String")));
 }
 
 void JsonHelperTest::_loadSaveGeoCoordinateArrayQList_test()
@@ -272,12 +295,12 @@ void JsonHelperTest::_loadSaveGeoCoordinateArrayQList_test()
     };
 
     QJsonValue jsonValue;
-    GeoJsonHelper::saveGeoCoordinateArray(originals, false, jsonValue);
+    JsonParsing::saveGeoCoordinateArray(originals, false, jsonValue);
     QVERIFY(jsonValue.isArray());
 
     QList<QGeoCoordinate> loadedPoints;
     QString errorString;
-    QVERIFY(GeoJsonHelper::loadGeoCoordinateArray(jsonValue, false, loadedPoints, errorString));
+    QVERIFY(JsonParsing::loadGeoCoordinateArray(jsonValue, false, loadedPoints, errorString));
     QVERIFY(errorString.isEmpty());
     QCOMPARE(loadedPoints.count(), originals.count());
 
@@ -285,6 +308,11 @@ void JsonHelperTest::_loadSaveGeoCoordinateArrayQList_test()
         QCOMPARE_FUZZY(loadedPoints[i].latitude(), originals[i].latitude(), 1e-7);
         QCOMPARE_FUZZY(loadedPoints[i].longitude(), originals[i].longitude(), 1e-7);
     }
+
+    const QJsonArray malformed{QJsonArray{47.3764, 8.5481}, QJsonArray{47.38, "invalid"}};
+    errorString.clear();
+    QVERIFY(!JsonParsing::loadGeoCoordinateArray(malformed, false, loadedPoints, errorString));
+    QVERIFY(errorString.contains(QStringLiteral("String")));
 }
 
 QGC_REGISTER_PORTABLE_TEST(JsonHelperTest, TestLabel::Unit, TestLabel::Utilities)

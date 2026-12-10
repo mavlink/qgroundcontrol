@@ -3,7 +3,6 @@
 #include <QMetaMethod>
 
 #include "AppMessages.h"
-#include "GeoJsonHelper.h"
 #include "JsonParsing.h"
 #include "QGCApplication.h"
 #include "QGCGeo.h"
@@ -167,7 +166,7 @@ void QGCMapPolyline::saveToJson(QJsonObject& json)
 {
     QJsonValue jsonValue;
 
-    GeoJsonHelper::saveGeoCoordinateArray(_polylinePath, false /* writeAltitude*/, jsonValue);
+    JsonParsing::saveGeoCoordinateArray(_polylinePath, false /* writeAltitude*/, jsonValue);
     json.insert(jsonPolylineKey, jsonValue);
     setDirty(false);
 }
@@ -185,7 +184,8 @@ bool QGCMapPolyline::loadFromJson(const QJsonObject& json, bool required, QStrin
         return true;
     }
 
-    if (!GeoJsonHelper::loadGeoCoordinateArray(json[jsonPolylineKey], false /* altitudeRequired */, _polylinePath, errorString)) {
+    if (!JsonParsing::loadGeoCoordinateArray(json[jsonPolylineKey], false /* altitudeRequired */, _polylinePath,
+                                             errorString)) {
         return false;
     }
 

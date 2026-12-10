@@ -1,5 +1,4 @@
 #include "TransectStyleComplexItem.h"
-#include "GeoJsonHelper.h"
 #include "JsonParsing.h"
 #include "MissionController.h"
 #include "QGCApplication.h"
@@ -167,7 +166,7 @@ void TransectStyleComplexItem::_save(QJsonObject& complexObject)
     QJsonValue  transectPointsJson;
 
     // Save transects polyline
-    GeoJsonHelper::saveGeoCoordinateArray(_visualTransectPoints, false /* writeAltitude */, transectPointsJson);
+    JsonParsing::saveGeoCoordinateArray(_visualTransectPoints, false /* writeAltitude */, transectPointsJson);
     innerObject[_jsonVisualTransectPointsKey] = transectPointsJson;
 
     // Save the interal mission items
@@ -249,7 +248,8 @@ bool TransectStyleComplexItem::_load(const QJsonObject& complexObject, bool forP
 
     if (!forPresets) {
         // Load visual transect points
-        if (!GeoJsonHelper::loadGeoCoordinateArray(innerObject[_jsonVisualTransectPointsKey], false /* altitudeRequired */, _visualTransectPoints, errorString)) {
+        if (!JsonParsing::loadGeoCoordinateArray(innerObject[_jsonVisualTransectPointsKey],
+                                                 false /* altitudeRequired */, _visualTransectPoints, errorString)) {
             return false;
         }
         _visualTransectEntryIndices.clear();
