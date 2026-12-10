@@ -84,6 +84,7 @@ inline constexpr MessageId RTCM3_1230{MsgClass::RTCM3, 0xe6};
 namespace UBX {
 
 /// Readable names of the messages above, as the interface description writes them.
+// clang-format off
 inline constexpr std::pair<MessageId, std::string_view> MESSAGE_NAMES[] = {
     {Msg::NAV_STATUS, "UBX-NAV-STATUS"},     {Msg::NAV_DOP, "UBX-NAV-DOP"},         {Msg::NAV_PVT, "UBX-NAV-PVT"},
     {Msg::NAV_HPPOSLLH, "UBX-NAV-HPPOSLLH"}, {Msg::NAV_TIMEGPS, "UBX-NAV-TIMEGPS"}, {Msg::NAV_SVINFO, "UBX-NAV-SVINFO"},
@@ -99,6 +100,7 @@ inline constexpr std::pair<MessageId, std::string_view> MESSAGE_NAMES[] = {
     {Msg::RTCM3_1094, "RTCM3-1094"},         {Msg::RTCM3_1097, "RTCM3-1097"},       {Msg::RTCM3_1124, "RTCM3-1124"},
     {Msg::RTCM3_1127, "RTCM3-1127"},         {Msg::RTCM3_1230, "RTCM3-1230"},
 };
+// clang-format on
 
 /// The name of @a message, such as "UBX-CFG-VALSET", or its class and id in hex when it has none.
 [[nodiscard]] inline QByteArray messageName(MessageId message)

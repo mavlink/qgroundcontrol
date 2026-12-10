@@ -734,8 +734,9 @@ QJsonObject LandingComplexItem::_save(void)
 
 bool LandingComplexItem::_load(const QJsonObject& complexObject, int sequenceNumber, const QString& jsonComplexItemTypeValue, bool useDeprecatedRelAltKeys, QString& errorString)
 {
+    // clang-format off
     QList<JsonParsing::KeyValidateInfo> keyInfoList = {
-        { JsonParsing::jsonVersionKey,                   QJsonValue::Double, true },
+        { JsonParsing::jsonVersionKey,                  QJsonValue::Double, true },
         { VisualMissionItem::jsonTypeKey,               QJsonValue::String, true },
         { ComplexMissionItem::jsonComplexItemTypeKey,   QJsonValue::String, true },
         { _jsonDeprecatedLoiterCoordinateKey,           QJsonValue::Array,  false }, // Loiter changed to Final Approach
@@ -749,6 +750,7 @@ bool LandingComplexItem::_load(const QJsonObject& complexObject, int sequenceNum
         { _jsonStopTakingVideoKey,                      QJsonValue::Bool,   false },
         { _jsonUseLoiterToAltKey,                       QJsonValue::Bool,   false },
     };
+    // clang-format on
     if (!JsonParsing::validateKeys(complexObject, keyInfoList, errorString)) {
         return false;
     }
@@ -774,10 +776,12 @@ bool LandingComplexItem::_load(const QJsonObject& complexObject, int sequenceNum
     _ignoreRecalcSignals = true;
 
     if (useDeprecatedRelAltKeys) {
+        // clang-format off
         QList<JsonParsing::KeyValidateInfo> v1KeyInfoList = {
             { _jsonDeprecatedLoiterAltitudeRelativeKey,   QJsonValue::Bool,  true },
             { _jsonDeprecatedLandingAltitudeRelativeKey,  QJsonValue::Bool,  true },
         };
+        // clang-format on
         if (!JsonParsing::validateKeys(complexObject, v1KeyInfoList, errorString)) {
             return false;
         }

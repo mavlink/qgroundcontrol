@@ -253,19 +253,23 @@ void RadioComponentController::_readStoredCalibrationValues()
 
 QString RadioComponentController::_stickFunctionToParamName(RemoteControlCalibrationController::StickFunction function) const
 {
+    // clang-format off
     static const QHash<StickFunction, QString> rgStickFunctionParamsPX4({
         { stickFunctionRoll,     "RC_MAP_ROLL"     },
         { stickFunctionPitch,    "RC_MAP_PITCH"    },
         { stickFunctionYaw,      "RC_MAP_YAW"      },
         { stickFunctionThrottle, "RC_MAP_THROTTLE" },
     });
+    // clang-format on
 
+    // clang-format off
     static const QHash<StickFunction, QString> rgStickFunctionParamsAPM({
         { stickFunctionRoll,     "RCMAP_ROLL"     },
         { stickFunctionPitch,    "RCMAP_PITCH"    },
         { stickFunctionYaw,      "RCMAP_YAW"      },
         { stickFunctionThrottle, "RCMAP_THROTTLE" },
     });
+    // clang-format on
 
     const auto &rgStickFunctionParams = _vehicle->px4Firmware() ? rgStickFunctionParamsPX4 : rgStickFunctionParamsAPM;
 

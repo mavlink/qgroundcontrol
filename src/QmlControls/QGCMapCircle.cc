@@ -89,10 +89,12 @@ bool QGCMapCircle::loadFromJson(const QJsonObject& json, QString& errorString)
 
     QJsonObject circleObject = json[jsonCircleKey].toObject();
 
+    // clang-format off
     QList<JsonParsing::KeyValidateInfo> circleObjectKeyInfo = {
         { _jsonCenterKey, QJsonValue::Array,    true },
         { _jsonRadiusKey, QJsonValue::Double,   true },
     };
+    // clang-format on
     if (!JsonParsing::validateKeys(circleObject, circleObjectKeyInfo, errorString)) {
         return false;
     }

@@ -34,13 +34,16 @@ QGC_LOGGING_CATEGORY(APMFirmwarePluginLog, "FirmwarePlugin.APMFirmwarePlugin")
 APMFirmwarePlugin::APMFirmwarePlugin(QObject *parent)
     : FirmwarePlugin(parent)
 {
+    // clang-format off
     _setModeEnumToModeStringMapping({
         { APMCustomMode::GUIDED,        _guidedFlightMode   },
         { APMCustomMode::RTL,           _rtlFlightMode      },
         { APMCustomMode::SMART_RTL,     _smartRtlFlightMode },
         { APMCustomMode::AUTO,          _autoFlightMode     },
     });
+    // clang-format on
 
+    // clang-format off
     static FlightModeList modeList {
        // Mode Name          , Custom Mode            CanBeSet  adv
        { _guidedFlightMode   , APMCustomMode::GUIDED,    true , true },
@@ -48,6 +51,7 @@ APMFirmwarePlugin::APMFirmwarePlugin(QObject *parent)
        { _smartRtlFlightMode , APMCustomMode::SMART_RTL, true , true },
        { _autoFlightMode     , APMCustomMode::AUTO,      true , true },
     };
+    // clang-format on
 
     updateAvailableFlightModes(modeList);
 }
@@ -400,6 +404,7 @@ void APMFirmwarePlugin::initializeStreamRates(Vehicle *vehicle)
             int streamRate;
         };
 
+        // clang-format off
         const StreamInfo_s rgStreamInfo[] = {
             { MAV_DATA_STREAM_RAW_SENSORS,      streamRates->streamRateRawSensors()->rawValue().toInt() },
             { MAV_DATA_STREAM_EXTENDED_STATUS,  streamRates->streamRateExtendedStatus()->rawValue().toInt() },
@@ -409,6 +414,7 @@ void APMFirmwarePlugin::initializeStreamRates(Vehicle *vehicle)
             { MAV_DATA_STREAM_EXTRA2,           streamRates->streamRateExtra2()->rawValue().toInt() },
             { MAV_DATA_STREAM_EXTRA3,           streamRates->streamRateExtra3()->rawValue().toInt() },
         };
+        // clang-format on
 
         for (size_t i = 0; i < std::size(rgStreamInfo); i++) {
             const StreamInfo_s &streamInfo = rgStreamInfo[i];

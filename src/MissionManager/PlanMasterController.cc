@@ -404,11 +404,13 @@ bool PlanMasterController::_loadPlanJson(const QByteArray& bytes, QString& error
         return false;
     }
 
+    // clang-format off
     const QList<JsonParsing::KeyValidateInfo> rgKeyInfo = {
         { kJsonMissionObjectKey,        QJsonValue::Object, true },
         { kJsonGeoFenceObjectKey,       QJsonValue::Object, true },
         { kJsonRallyPointsObjectKey,    QJsonValue::Object, true },
     };
+    // clang-format on
     if (!JsonParsing::validateKeys(json, rgKeyInfo, errorString)) {
         return false;
     }

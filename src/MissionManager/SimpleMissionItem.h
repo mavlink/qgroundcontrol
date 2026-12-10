@@ -227,6 +227,7 @@ private:
         MAV_FRAME       frame;
     };
 
+    // clang-format off
     static constexpr const struct EnumInfo_s _rgMavFrameInfo[] = {
         { "MAV_FRAME_GLOBAL",                   MAV_FRAME_GLOBAL },
         { "MAV_FRAME_LOCAL_NED",                MAV_FRAME_LOCAL_NED },
@@ -241,4 +242,5 @@ private:
         { "MAV_FRAME_GLOBAL_TERRAIN_ALT",       MAV_FRAME_GLOBAL_TERRAIN_ALT },
         { "MAV_FRAME_GLOBAL_TERRAIN_ALT_INT",   MAV_FRAME_GLOBAL_TERRAIN_ALT_INT },
     };
+    // clang-format on
 };

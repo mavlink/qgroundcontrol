@@ -81,6 +81,7 @@ bool FTPManager::download(uint8_t fromCompId, const QString& fromURI, const QStr
 
     qCDebug(FTPManagerLog) << "_downloadState.fullPathOnVehicle:_downloadState.fileName" << _downloadState.fullPathOnVehicle << _downloadState.fileName;
 
+    // clang-format off
     static const StateFunctions_t rgDownloadStateMachine[] = {
         { &FTPManager::_openFileROBegin,            &FTPManager::_openFileROAckOrNak,           &FTPManager::_openFileROTimeout },
         { &FTPManager::_burstReadFileBegin,         &FTPManager::_burstReadFileAckOrNak,        &FTPManager::_burstReadFileTimeout },
@@ -88,6 +89,7 @@ bool FTPManager::download(uint8_t fromCompId, const QString& fromURI, const QStr
         { &FTPManager::_resetSessionsBegin,         &FTPManager::_resetSessionsAckOrNak,        &FTPManager::_resetSessionsTimeout },
         { &FTPManager::_downloadCompleteNoError,    nullptr,                                    nullptr },
     };
+    // clang-format on
     _setStateMachine(rgDownloadStateMachine, std::size(rgDownloadStateMachine));
 
     _downloadState.active = true;
@@ -138,12 +140,14 @@ bool FTPManager::upload(uint8_t toCompId, const QString& toURI, const QString& f
         return false;
     }
 
+    // clang-format off
     static const StateFunctions_t rgUploadStateMachine[] = {
         { &FTPManager::_createFileBegin,    &FTPManager::_createFileAckOrNak,       &FTPManager::_createFileTimeout },
         { &FTPManager::_writeFileBegin,     &FTPManager::_writeFileAckOrNak,        &FTPManager::_writeFileTimeout },
         { &FTPManager::_resetSessionsBegin, &FTPManager::_resetSessionsAckOrNak,    &FTPManager::_resetSessionsTimeout },
         { &FTPManager::_uploadFinalize,     nullptr,                                nullptr },
     };
+    // clang-format on
     _setStateMachine(rgUploadStateMachine, std::size(rgUploadStateMachine));
 
     _startStateMachine();
@@ -182,10 +186,12 @@ bool FTPManager::listDirectory(uint8_t fromCompId, const QString& fromURI)
 
     qCDebug(FTPManagerLog) << "_listDirectoryState.fullPathOnVehicle" << _listDirectoryState.fullPathOnVehicle;
 
+    // clang-format off
     static const StateFunctions_t rgStateMachine[] = {
         { &FTPManager::_listDirectoryBegin,             &FTPManager::_listDirectoryAckOrNak,        &FTPManager::_listDirectoryTimeout },
         { &FTPManager::_listDirectoryCompleteNoError,   nullptr,                                    nullptr },
     };
+    // clang-format on
     _setStateMachine(rgStateMachine, std::size(rgStateMachine));
 
     _startStateMachine();
@@ -211,10 +217,12 @@ bool FTPManager::deleteFile(uint8_t fromCompId, const QString& fromURI)
 
     qCDebug(FTPManagerLog) << "_deleteState.fullPathOnVehicle" << _deleteState.fullPathOnVehicle;
 
+    // clang-format off
     static const StateFunctions_t rgStateMachine[] = {
         { &FTPManager::_deleteFileBegin,            &FTPManager::_deleteFileAckOrNak,        &FTPManager::_deleteFileTimeout },
         { &FTPManager::_deleteCompleteNoError,      nullptr,                                 nullptr },
     };
+    // clang-format on
     _setStateMachine(rgStateMachine, std::size(rgStateMachine));
 
     _startStateMachine();

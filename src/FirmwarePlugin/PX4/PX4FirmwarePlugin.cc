@@ -51,6 +51,7 @@ PX4FirmwarePlugin::PX4FirmwarePlugin()
     const QString vtolTakeoffFlightModeName = tr("VTOL Takeoff");
     const QString guidedCourseFlightModeName = tr("Guided Course");
 
+    // clang-format off
     _setModeEnumToModeStringMapping({
         { PX4CustomMode::MANUAL,                manualFlightModeName      },
         { PX4CustomMode::STABILIZED,            stabilizedFlightModeName  },
@@ -75,7 +76,9 @@ PX4FirmwarePlugin::PX4FirmwarePlugin()
         { PX4CustomMode::AUTO_VTOL_TAKEOFF,     vtolTakeoffFlightModeName },
         { PX4CustomMode::AUTO_GUIDED_COURSE,    guidedCourseFlightModeName },
     });
+    // clang-format on
 
+    // clang-format off
     static FlightModeList availableFlightModes = {
         // Mode Name                    Custom Mode                         CanBeSet  adv
         { manualFlightModeName,         PX4CustomMode::MANUAL,              true,   true },
@@ -101,6 +104,7 @@ PX4FirmwarePlugin::PX4FirmwarePlugin()
         { terminationFlightModeName,    PX4CustomMode::TERMINATION,         false,  true },
         { guidedCourseFlightModeName,   PX4CustomMode::AUTO_GUIDED_COURSE,  false,  true },
     };
+    // clang-format on
 
     updateAvailableFlightModes(availableFlightModes);
 }

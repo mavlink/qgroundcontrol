@@ -477,6 +477,7 @@ void NMEASentenceTest::_satelliteIds_data()
         int wireId;
         int expected;
     } cases[] = {
+        // clang-format off
         {GPSConstellation::GLONASS, 64, 64},   {GPSConstellation::GLONASS, 65, 1},
         {GPSConstellation::GLONASS, 96, 32},   {GPSConstellation::GLONASS, 97, 97},
         {GPSConstellation::Galileo, 300, 300}, {GPSConstellation::Galileo, 301, 1},
@@ -494,6 +495,7 @@ void NMEASentenceTest::_satelliteIds_data()
         {GPSConstellation::NavIC, 401, 401},   {GPSConstellation::Unknown, 193, 193},
         {GPSConstellation::Unknown, 999, 999},
     };
+    // clang-format on
 
     for (const auto& entry : cases) {
         const int constellation = static_cast<int>(entry.constellation);

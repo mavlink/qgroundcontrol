@@ -17,11 +17,13 @@ QString jsonValueTypeToString(QJsonValue::Type type)
         const char* string;
     };
 
+    // clang-format off
     static constexpr const TypeToString typeToStringMap[] = {
         {QJsonValue::Null, "NULL"},           {QJsonValue::Bool, "Bool"},   {QJsonValue::Double, "Double"},
         {QJsonValue::String, "String"},       {QJsonValue::Array, "Array"}, {QJsonValue::Object, "Object"},
         {QJsonValue::Undefined, "Undefined"},
     };
+    // clang-format on
 
     for (const TypeToString& entry : typeToStringMap) {
         if (type == entry.type) {

@@ -41,6 +41,7 @@ namespace {
 
 // Parameters PX4 hasn't looked up because nothing uses them: serial port settings no function uses (see
 // PX4MockLink.params for the ones in use) and a second battery the board has no power input for
+// clang-format off
 constexpr std::pair<const char*, int32_t> kPX4UnusedParams[] = {
     {"BAT2_SOURCE", 1},       {"GPS_2_PROTOCOL", 1},     {"MAV_0_BROADCAST", 1},   {"MAV_0_REMOTE_PRT", 14550},
     {"MAV_0_UDP_PRT", 14556}, {"MAV_1_BROADCAST", 0},    {"MAV_1_FLOW_CTRL", 2},   {"MAV_1_FORWARD", 0},
@@ -49,9 +50,15 @@ constexpr std::pair<const char*, int32_t> kPX4UnusedParams[] = {
     {"SER_RC_BAUD", 0},       {"SER_TEL2_BAUD", 921600}, {"SER_TEL3_BAUD", 57600}, {"SER_TEL4_BAUD", 57600},
     {"SER_URT6_BAUD", 57600}, {"SER_WIFI_BAUD", 1},
 };
+// clang-format on
+
+// Use the reserved (deleted RTGS) AUTO sub-mode so QGC has no name for it.
+constexpr uint32_t kUnavailablePX4CustomMode =
+    static_cast<uint32_t>(PX4_CUSTOM_MAIN_MODE_AUTO << 16 | (PX4_CUSTOM_SUB_MODE_AUTO_RESERVED_DO_NOT_USE << 24));
 
 }  // namespace
 
+// clang-format off
 QList<MockLink::FlightMode_t> MockLink::_availableFlightModes = {
     // Mode Name                Standard Mode               Custom Mode                         CanBeSet    adv
     { "Manual",                 0,                          PX4CustomMode::MANUAL,              true,       true },
@@ -68,14 +75,15 @@ QList<MockLink::FlightMode_t> MockLink::_availableFlightModes = {
     { "Precision Landing",      0,                          PX4CustomMode::AUTO_PRECLAND,       true,       true },
     { "Takeoff",                MAV_STANDARD_MODE_TAKEOFF,  PX4CustomMode::AUTO_TAKEOFF,        false,      false},
     { "MockLink Mode",          0,                          PX4CustomMode::RATTITUDE,           true,       false},
-    // Deliberately uses the reserved (deleted RTGS) AUTO sub-mode so QGC has no name for it
-    { "(Mode not available)",   0,                          static_cast<uint32_t>(PX4_CUSTOM_MAIN_MODE_AUTO << 16 | (PX4_CUSTOM_SUB_MODE_AUTO_RESERVED_DO_NOT_USE << 24)), false, false},
+    { "(Mode not available)",   0,                          kUnavailablePX4CustomMode,          false,      false},
     { "MockLink Mode (delayed)",0,                          PX4CustomMode::AUTO_FOLLOW_TARGET,  true,       false},
 };
+// clang-format on
 
 // The ArduPilot lists below mirror the availableFlightModes lists in the corresponding
 // firmware plugins (names and custom mode values must match) so that StandardModes streaming
 // results in the same mode names the plugins use.
+// clang-format off
 QList<MockLink::FlightMode_t> MockLink::_apmCopterAvailableFlightModes = {
     // Mode Name          Standard Mode   Custom Mode     CanBeSet    adv
     { "Stabilize",        0,              0,              true,       true },
@@ -105,7 +113,9 @@ QList<MockLink::FlightMode_t> MockLink::_apmCopterAvailableFlightModes = {
     { "AutoRTL",          0,              27,             true,       true },
     { "Turtle",           0,              28,             true,       true },
 };
+// clang-format on
 
+// clang-format off
 QList<MockLink::FlightMode_t> MockLink::_apmPlaneAvailableFlightModes = {
     // Mode Name              Standard Mode   Custom Mode     CanBeSet    adv
     { "Manual",               0,              0,              true,       true },
@@ -135,7 +145,9 @@ QList<MockLink::FlightMode_t> MockLink::_apmPlaneAvailableFlightModes = {
     { "Loiter to QLand",      0,              25,             true,       true },
     { "Autoland",             0,              26,             true,       true },
 };
+// clang-format on
 
+// clang-format off
 QList<MockLink::FlightMode_t> MockLink::_apmRoverAvailableFlightModes = {
     // Mode Name          Standard Mode   Custom Mode     CanBeSet    adv
     { "Manual",           0,              0,              true,       true },
@@ -154,7 +166,9 @@ QList<MockLink::FlightMode_t> MockLink::_apmRoverAvailableFlightModes = {
     { "Guided",           0,              15,             true,       true },
     { "Initializing",     0,              16,             false,      true },
 };
+// clang-format on
 
+// clang-format off
 QList<MockLink::FlightMode_t> MockLink::_apmSubAvailableFlightModes = {
     // Mode Name          Standard Mode   Custom Mode     CanBeSet    adv
     { "Manual",           0,              19,             true,       true },
@@ -169,6 +183,7 @@ QList<MockLink::FlightMode_t> MockLink::_apmSubAvailableFlightModes = {
     { "Motor Detection",  0,              20,             false,      true },
     { "Surftrak",         0,              21,             true,       true },
 };
+// clang-format on
 
 MockLink::MockLink(SharedLinkConfigurationPtr& config, QObject* parent)
     : LinkInterface(config, parent)
@@ -2903,6 +2918,7 @@ void MockLink::_sendStatusTextMessages()
         const char *msg;
     };
 
+    // clang-format off
     static constexpr struct StatusMessage rgMessages[] = {
         { MAV_SEVERITY_INFO,        "#Testing audio output" },
         { MAV_SEVERITY_EMERGENCY,   "Status text emergency" },
@@ -2914,6 +2930,7 @@ void MockLink::_sendStatusTextMessages()
         { MAV_SEVERITY_INFO,        "Status text info" },
         { MAV_SEVERITY_DEBUG,       "Status text debug" },
     };
+    // clang-format on
 
     mavlink_message_t msg{};
     for (size_t i = 0; i < std::size(rgMessages); i++) {

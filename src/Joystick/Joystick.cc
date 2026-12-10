@@ -637,12 +637,14 @@ void Joystick::_remapFunctionsInFunctionMapToNewTransmittedMode(int fromMode, in
 {
     static constexpr const int modeCount = 4;
     static constexpr const int attitudeControlCount = 4;
+    // clang-format off
     static constexpr const AxisFunction_t mapping[modeCount][attitudeControlCount] = {
         { yawFunction,  pitchFunction,      rollFunction,   throttleFunction },
         { yawFunction,  throttleFunction,   rollFunction,   pitchFunction },
         { rollFunction, pitchFunction,      yawFunction,    throttleFunction },
         { rollFunction, throttleFunction,   yawFunction,    pitchFunction }
     };
+    // clang-format on
 
     // First make a direct copy so the extension stick function are set correctly
     AxisFunctionMap_t tempMap = _axisFunctionToJoystickAxisMap;

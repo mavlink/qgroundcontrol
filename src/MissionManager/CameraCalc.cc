@@ -217,6 +217,7 @@ bool CameraCalc::load(const QJsonObject& originalJson, bool deprecatedFollowTerr
         return false;
     }
 
+    // clang-format off
     QList<JsonParsing::KeyValidateInfo> keyInfoList1 = {
         { cameraNameName,                   QJsonValue::String, true },
         { adjustedFootprintSideName,        QJsonValue::Double, true },
@@ -224,6 +225,7 @@ bool CameraCalc::load(const QJsonObject& originalJson, bool deprecatedFollowTerr
         { distanceToSurfaceName,            QJsonValue::Double, true },
         { distanceModeName,                 QJsonValue::Double, true },
     };
+    // clang-format on
     if (!JsonParsing::validateKeys(json, keyInfoList1, errorString)) {
         return false;
     }
@@ -242,12 +244,14 @@ bool CameraCalc::load(const QJsonObject& originalJson, bool deprecatedFollowTerr
     _distanceToSurfaceFact.setRawValue          (json[distanceToSurfaceName].toDouble());
 
     if (!isManualCamera()) {
+        // clang-format off
         QList<JsonParsing::KeyValidateInfo> keyInfoList2 = {
             { valueSetIsDistanceName,   QJsonValue::Bool,   true },
             { imageDensityName,         QJsonValue::Double, true },
             { frontalOverlapName,       QJsonValue::Double, true },
             { sideOverlapName,          QJsonValue::Double, true },
         };
+        // clang-format on
         if (!JsonParsing::validateKeys(json, keyInfoList2, errorString)) {
             _disableRecalc = false;
             return false;

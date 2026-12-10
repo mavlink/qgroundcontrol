@@ -231,8 +231,9 @@ bool TransectStyleComplexItem::_load(const QJsonObject& complexObject, bool forP
         return false;
     }
 
+    // clang-format off
     QList<JsonParsing::KeyValidateInfo> innerKeyInfoList = {
-        { JsonParsing::jsonVersionKey,       QJsonValue::Double, true },
+        { JsonParsing::jsonVersionKey,      QJsonValue::Double, true },
         { turnAroundDistanceName,           QJsonValue::Double, true },
         { cameraTriggerInTurnAroundName,    QJsonValue::Bool,   true },
         { hoverAndCaptureName,              QJsonValue::Bool,   true },
@@ -242,6 +243,7 @@ bool TransectStyleComplexItem::_load(const QJsonObject& complexObject, bool forP
         { _jsonItemsKey,                    QJsonValue::Array,  !forPresets },
         { _jsonCameraShotsKey,              QJsonValue::Double, true },
     };
+    // clang-format on
     if (!JsonParsing::validateKeys(innerObject, innerKeyInfoList, errorString)) {
         return false;
     }
@@ -290,12 +292,14 @@ bool TransectStyleComplexItem::_load(const QJsonObject& complexObject, bool forP
     }
 
     if (_cameraCalc.distanceMode() == QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain) {
+        // clang-format off
         QList<JsonParsing::KeyValidateInfo> followTerrainKeyInfoList = {
             { terrainAdjustToleranceName,       QJsonValue::Double, true },
             { terrainAdjustMaxClimbRateName,    QJsonValue::Double, true },
             { terrainAdjustMaxDescentRateName,  QJsonValue::Double, true },
             { _jsonTerrainFlightSpeed,          QJsonValue::Double, false },        // Not required since it was missing from initial implementation
         };
+        // clang-format on
         if (!JsonParsing::validateKeys(innerObject, followTerrainKeyInfoList, errorString)) {
             return false;
         }

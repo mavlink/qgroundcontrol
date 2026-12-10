@@ -6,44 +6,46 @@
 
 QGC_LOGGING_CATEGORY(QGCMAVLinkLog, "MAVLink.QGCMAVLink")
 
+// clang-format off
 const QHash<int, QString> QGCMAVLink::mavlinkCompIdHash {
-    { MAV_COMP_ID_AUTOPILOT1, "Autopilot" },
+    { MAV_COMP_ID_AUTOPILOT1,       "Autopilot" },
     { MAV_COMP_ID_ONBOARD_COMPUTER, "Onboard Computer" },
-    { MAV_COMP_ID_CAMERA,   "Camera1" },
-    { MAV_COMP_ID_CAMERA2,  "Camera2" },
-    { MAV_COMP_ID_CAMERA3,  "Camera3" },
-    { MAV_COMP_ID_CAMERA4,  "Camera4" },
-    { MAV_COMP_ID_CAMERA5,  "Camera5" },
-    { MAV_COMP_ID_CAMERA6,  "Camera6" },
-    { MAV_COMP_ID_SERVO1,   "Servo1" },
-    { MAV_COMP_ID_SERVO2,   "Servo2" },
-    { MAV_COMP_ID_SERVO3,   "Servo3" },
-    { MAV_COMP_ID_SERVO4,   "Servo4" },
-    { MAV_COMP_ID_SERVO5,   "Servo5" },
-    { MAV_COMP_ID_SERVO6,   "Servo6" },
-    { MAV_COMP_ID_SERVO7,   "Servo7" },
-    { MAV_COMP_ID_SERVO8,   "Servo8" },
-    { MAV_COMP_ID_SERVO9,   "Servo9" },
-    { MAV_COMP_ID_SERVO10,  "Servo10" },
-    { MAV_COMP_ID_SERVO11,  "Servo11" },
-    { MAV_COMP_ID_SERVO12,  "Servo12" },
-    { MAV_COMP_ID_SERVO13,  "Servo13" },
-    { MAV_COMP_ID_SERVO14,  "Servo14" },
-    { MAV_COMP_ID_GIMBAL,   "Gimbal1" },
-    { MAV_COMP_ID_ADSB,     "ADSB" },
-    { MAV_COMP_ID_OSD,      "OSD" },
-    { MAV_COMP_ID_FLARM,    "FLARM" },
-    { MAV_COMP_ID_GIMBAL2,  "Gimbal2" },
-    { MAV_COMP_ID_GIMBAL3,  "Gimbal3" },
-    { MAV_COMP_ID_GIMBAL4,  "Gimbal4" },
-    { MAV_COMP_ID_GIMBAL5,  "Gimbal5" },
-    { MAV_COMP_ID_GIMBAL6,  "Gimbal6" },
-    { MAV_COMP_ID_IMU,      "IMU1" },
-    { MAV_COMP_ID_IMU_2,    "IMU2" },
-    { MAV_COMP_ID_IMU_3,    "IMU3" },
-    { MAV_COMP_ID_GPS,      "GPS1" },
-    { MAV_COMP_ID_GPS2,     "GPS2" }
+    { MAV_COMP_ID_CAMERA,           "Camera1" },
+    { MAV_COMP_ID_CAMERA2,          "Camera2" },
+    { MAV_COMP_ID_CAMERA3,          "Camera3" },
+    { MAV_COMP_ID_CAMERA4,          "Camera4" },
+    { MAV_COMP_ID_CAMERA5,          "Camera5" },
+    { MAV_COMP_ID_CAMERA6,          "Camera6" },
+    { MAV_COMP_ID_SERVO1,           "Servo1" },
+    { MAV_COMP_ID_SERVO2,           "Servo2" },
+    { MAV_COMP_ID_SERVO3,           "Servo3" },
+    { MAV_COMP_ID_SERVO4,           "Servo4" },
+    { MAV_COMP_ID_SERVO5,           "Servo5" },
+    { MAV_COMP_ID_SERVO6,           "Servo6" },
+    { MAV_COMP_ID_SERVO7,           "Servo7" },
+    { MAV_COMP_ID_SERVO8,           "Servo8" },
+    { MAV_COMP_ID_SERVO9,           "Servo9" },
+    { MAV_COMP_ID_SERVO10,          "Servo10" },
+    { MAV_COMP_ID_SERVO11,          "Servo11" },
+    { MAV_COMP_ID_SERVO12,          "Servo12" },
+    { MAV_COMP_ID_SERVO13,          "Servo13" },
+    { MAV_COMP_ID_SERVO14,          "Servo14" },
+    { MAV_COMP_ID_GIMBAL,           "Gimbal1" },
+    { MAV_COMP_ID_ADSB,             "ADSB" },
+    { MAV_COMP_ID_OSD,              "OSD" },
+    { MAV_COMP_ID_FLARM,            "FLARM" },
+    { MAV_COMP_ID_GIMBAL2,          "Gimbal2" },
+    { MAV_COMP_ID_GIMBAL3,          "Gimbal3" },
+    { MAV_COMP_ID_GIMBAL4,          "Gimbal4" },
+    { MAV_COMP_ID_GIMBAL5,          "Gimbal5" },
+    { MAV_COMP_ID_GIMBAL6,          "Gimbal6" },
+    { MAV_COMP_ID_IMU,              "IMU1" },
+    { MAV_COMP_ID_IMU_2,            "IMU2" },
+    { MAV_COMP_ID_IMU_3,            "IMU3" },
+    { MAV_COMP_ID_GPS,              "GPS1" },
+    { MAV_COMP_ID_GPS2,             "GPS2" }
 };
+// clang-format on
 
 #ifdef MAVLINK_EXTERNAL_RX_STATUS
     mavlink_status_t m_mavlink_status[MAVLINK_COMM_NUM_BUFFERS];
@@ -332,6 +334,7 @@ QString QGCMAVLink::mavSysStatusSensorToString(MAV_SYS_STATUS_SENSOR sysStatusSe
         const char*           sensorName;
     };
 
+    // clang-format off
     static const sensorInfo_s rgSensorInfo[] = {
         { MAV_SYS_STATUS_SENSOR_3D_GYRO,                QT_TRANSLATE_NOOP("MAVLink SYS_STATUS_SENSOR value", "Gyro") },
         { MAV_SYS_STATUS_SENSOR_3D_ACCEL,               QT_TRANSLATE_NOOP("MAVLink SYS_STATUS_SENSOR value", "Accelerometer") },
@@ -365,6 +368,7 @@ QString QGCMAVLink::mavSysStatusSensorToString(MAV_SYS_STATUS_SENSOR sysStatusSe
         { MAV_SYS_STATUS_OBSTACLE_AVOIDANCE,            QT_TRANSLATE_NOOP("MAVLink SYS_STATUS_SENSOR value", "Avoidance/collision prevention") },
         { MAV_SYS_STATUS_SENSOR_PROPULSION,             QT_TRANSLATE_NOOP("MAVLink SYS_STATUS_SENSOR value", "Propulsion") }
     };
+    // clang-format on
 
     for (size_t i=0; i<sizeof(rgSensorInfo)/sizeof(sensorInfo_s); i++) {
         const sensorInfo_s* pSensorInfo = &rgSensorInfo[i];
@@ -517,6 +521,7 @@ uint32_t QGCMAVLink::highLatencyFailuresToMavSysStatus(mavlink_high_latency2_t& 
         MAV_SYS_STATUS_SENSOR   sensorBit;
     };
 
+    // clang-format off
     static constexpr const failure2Sensor_s rgFailure2Sensor[] = {
         { HL_FAILURE_FLAG_GPS,                      MAV_SYS_STATUS_SENSOR_GPS },
         { HL_FAILURE_FLAG_DIFFERENTIAL_PRESSURE,    MAV_SYS_STATUS_SENSOR_DIFFERENTIAL_PRESSURE },
@@ -525,6 +530,7 @@ uint32_t QGCMAVLink::highLatencyFailuresToMavSysStatus(mavlink_high_latency2_t& 
         { HL_FAILURE_FLAG_3D_GYRO,                  MAV_SYS_STATUS_SENSOR_3D_GYRO },
         { HL_FAILURE_FLAG_3D_MAG,                   MAV_SYS_STATUS_SENSOR_3D_MAG },
     };
+    // clang-format on
 
     // Map from MAV_FAILURE bits to standard SYS_STATUS message handling
     uint32_t onboardControlSensorsEnabled = 0;

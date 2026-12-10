@@ -151,11 +151,13 @@ void NTRIPSourceTableTest::_rolesAreReadOnlyProperties()
         int role;
         const char* name;
     } expected[] = {
+        // clang-format off
         {NTRIPSourceTableModel::MountpointRole, "mountpoint"}, {NTRIPSourceTableModel::FormatRole, "format"},
         {NTRIPSourceTableModel::NavSystemRole, "navSystem"},   {NTRIPSourceTableModel::CountryRole, "country"},
         {NTRIPSourceTableModel::BitrateRole, "bitrate"},       {NTRIPSourceTableModel::DistanceKmRole, "distanceKm"},
         {NTRIPSourceTableModel::DetailsRole, "details"},
     };
+    // clang-format on
 
     for (const auto& [role, name] : expected) {
         QCOMPARE(roles.value(role), QByteArray(name));

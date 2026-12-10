@@ -90,6 +90,7 @@ void MavlinkActionManager::_loadActionsFile()
             return;
         }
 
+        // clang-format off
         const QList<JsonParsing::KeyValidateInfo> actionKeyInfoList = {
             { "label",          QJsonValue::String, /* required= */ true },
             { "description",    QJsonValue::String, /* required= */ true },
@@ -104,6 +105,7 @@ void MavlinkActionManager::_loadActionsFile()
             { "param6",         QJsonValue::Double, /* required= */ false },
             { "param7",         QJsonValue::Double, /* required= */ false },
         };
+        // clang-format on
 
         const auto actionObj = actionJson.toObject();
         if (!JsonParsing::validateKeys(actionObj, actionKeyInfoList, errorString)) {

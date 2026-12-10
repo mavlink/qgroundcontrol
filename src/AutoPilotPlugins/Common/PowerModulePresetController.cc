@@ -29,12 +29,14 @@ QVariantList PowerModulePresetController::powerModulePresets() const
         return {};
     }
 
+    // clang-format off
     static const QList<JsonParsing::KeyValidateInfo> keyInfo = {
         { "name",       QJsonValue::String, true },
         { "voltMult",   QJsonValue::Double, true },
         { "ampPerVolt", QJsonValue::Double, true },
         { "ampOffset",  QJsonValue::Double, true },
     };
+    // clang-format on
 
     const QJsonArray modules = root.value(QStringLiteral("powerModules")).toArray();
     QVariantList result;

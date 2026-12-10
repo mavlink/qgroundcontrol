@@ -37,7 +37,8 @@ For complete worked examples, see the reference files:
 - **Indentation**: 4 spaces (no tabs)
 - **Line endings**: LF (Unix-style)
 - **File encoding**: UTF-8
-- **Max line length**: 120 columns (enforced by `.clang-format`, `ColumnLimit: 120`), except `Q_PROPERTY` declarations
+- **Max line length**: 120 columns (enforced by `.clang-format`, `ColumnLimit: 120`), except manually aligned
+  blocks wrapped with `// clang-format off` and `// clang-format on`.
 - **Avoid overengineering**: Prefer the smallest focused solution that satisfies current requirements.
   Do not add abstractions, extensibility, or speculative handling without a concrete need.
 
@@ -385,6 +386,9 @@ Do not run a formatter over an entire existing file as part of an otherwise focu
 the lines or regions you modify and preserve the surrounding style; whole-file formatting creates unrelated
 diffs that make contributions harder to review. Put intentional broad formatting changes in a dedicated
 commit or pull request. Whole-file formatting is appropriate for new files.
+
+For tabular data and aligned declarations where columns aid readability, align the columns manually and
+surround the block with `// clang-format off` and `// clang-format on`.
 
 Run the pre-commit hooks in [.pre-commit-config.yaml](.pre-commit-config.yaml) with `just lint`; see
 [tools/README.md](tools/README.md) for all commands.

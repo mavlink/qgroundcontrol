@@ -108,12 +108,14 @@ void CorridorScanComplexItemTest::_testItemCount()
         bool hasTurnaround;
     };
 
+    // clang-format off
     static const TestCase_t rgTestCases[] = {
         {false, false},
         {true,  false},
         {false, true},
         {true,  true},
     };
+    // clang-format on
     QList<MissionItem*> items;
     for (const TestCase_t& testCase : rgTestCases) {
         qCDebug(UnitTestLog) << "triggerInTurnAround:hasTurnaround" << testCase.triggerInTurnAround << testCase.hasTurnaround;

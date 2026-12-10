@@ -138,7 +138,9 @@ private:
         const int frameType;
         const char *imageResource;
     };
+
     static constexpr const FrameToImageInfo _rgFrameToImageCopter[] = {
+        // clang-format off
         { FRAME_CLASS_QUAD,         FRAME_TYPE_X,       "QuadRotorX" },             // Default
         { FRAME_CLASS_QUAD,         FRAME_TYPE_PLUS,    "QuadRotorPlus" },
         { FRAME_CLASS_QUAD,         FRAME_TYPE_V,       "QuadRotorWide" },
@@ -169,4 +171,5 @@ private:
         { FRAME_CLASS_HELI,         -1,                 "Helicopter" },
         { FRAME_CLASS_TRI,          -1,                 "YPlus" },
     };
+    // clang-format on
 };

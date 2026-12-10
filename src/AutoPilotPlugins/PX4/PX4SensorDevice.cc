@@ -13,6 +13,7 @@ struct SensorDeviceType
 };
 
 // DroneCAN sensors have no entry, they show as the bus
+// clang-format off
 constexpr SensorDeviceType kSensorDeviceTypes[] = {
     {0x01, "HMC5883"},   {0x03, "MAGSIM"},    {0x04, "AK8963"},    {0x05, "LIS3MDL"},    {0x06, "IST8310"},
     {0x07, "RM3100"},    {0x08, "QMC5883L"},  {0x09, "AK09916"},   {0x0A, "VCM1193L"},   {0x0B, "IST8308"},
@@ -34,6 +35,7 @@ constexpr SensorDeviceType kSensorDeviceTypes[] = {
     {0xB8, "ICP201XX"},  {0xE4, "ASP5033"},   {0xE5, "BMM350"},    {0xE6, "AUAV"},       {0xE7, "AUAV"},
     {0xE8, "SPA06"},     {0xF2, "AK09940A"},
 };
+// clang-format on
 
 // Layout of the firmware's DeviceStructure bitfield
 constexpr quint32 kBusTypeMask = 0x7;
