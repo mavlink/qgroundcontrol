@@ -22,29 +22,33 @@ class PX4SerialPortRow : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("Created by PX4SerialPortsController")
     Q_MOC_INCLUDE("Fact.h")
-    Q_PROPERTY(int portId READ portId CONSTANT)
-    Q_PROPERTY(QString label READ label CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(int     portId READ portId CONSTANT)
+    Q_PROPERTY(QString label  READ label  CONSTANT)
+    /// true: several functions can run on the port at once, so each one is turned on or off separately
+    Q_PROPERTY(bool    shared READ shared CONSTANT)
+
     /// "None" first, then each function allowed on the port. "None" is left out while a function that can't be removed
     /// from its default port is on it.
-    Q_PROPERTY(QStringList functionLabels READ functionLabels NOTIFY functionLabelsChanged)
-    /// true: several functions can run on the port at once, so each one is turned on or off separately
-    Q_PROPERTY(bool shared READ shared CONSTANT)
+    Q_PROPERTY(QStringList  functionLabels        READ functionLabels        NOTIFY functionLabelsChanged)
     /// Function on the port, as an index into functionLabels. The first one if there is a conflict.
-    Q_PROPERTY(int functionIndex READ functionIndex NOTIFY functionIndexChanged)
+    Q_PROPERTY(int          functionIndex         READ functionIndex         NOTIFY functionIndexChanged)
     /// Parallel to functionLabels: true if that function is on the port. Used for shared ports.
-    Q_PROPERTY(QVariantList functionEnabled READ functionEnabled NOTIFY functionEnabledChanged)
-    Q_PROPERTY(QString conflictText READ conflictText NOTIFY conflictTextChanged)
+    Q_PROPERTY(QVariantList functionEnabled       READ functionEnabled       NOTIFY functionEnabledChanged)
+    Q_PROPERTY(QString      conflictText          READ conflictText          NOTIFY conflictTextChanged)
     /// Each function parameter that puts a function on the port, as "NAME = value"
-    Q_PROPERTY(QStringList assignments READ assignments NOTIFY assignmentsChanged)
+    Q_PROPERTY(QStringList  assignments           READ assignments           NOTIFY assignmentsChanged)
     /// true: a function which always runs on this port unless it is assigned elsewhere is on it
-    Q_PROPERTY(bool defaultFunctionOnPort READ defaultFunctionOnPort NOTIFY defaultFunctionOnPortChanged)
-    Q_PROPERTY(Fact* baudFact READ baudFact NOTIFY baudFactChanged)
+    Q_PROPERTY(bool         defaultFunctionOnPort READ defaultFunctionOnPort NOTIFY defaultFunctionOnPortChanged)
+    Q_PROPERTY(Fact*        baudFact              READ baudFact              NOTIFY baudFactChanged)
     /// true: the baud rate parameter is being read from the vehicle
-    Q_PROPERTY(bool baudLoading READ baudLoading NOTIFY baudLoadingChanged)
-    Q_PROPERTY(QVariantList optionFacts READ optionFacts NOTIFY optionFactsChanged)
+    Q_PROPERTY(bool         baudLoading           READ baudLoading           NOTIFY baudLoadingChanged)
+    Q_PROPERTY(QVariantList optionFacts           READ optionFacts           NOTIFY optionFactsChanged)
     /// true: some option parameters are being read from the vehicle
-    Q_PROPERTY(bool optionsLoading READ optionsLoading NOTIFY optionsLoadingChanged)
-    Q_PROPERTY(bool rebootRequired READ rebootRequired NOTIFY rebootRequiredChanged)
+    Q_PROPERTY(bool         optionsLoading        READ optionsLoading        NOTIFY optionsLoadingChanged)
+    Q_PROPERTY(bool         rebootRequired        READ rebootRequired        NOTIFY rebootRequiredChanged)
+    // clang-format on
 
 public:
     PX4SerialPortRow(int portId, const QString& label, const QStringList& functionParamNames,
@@ -131,8 +135,12 @@ class PX4SerialPortsController : public FactPanelController
     Q_OBJECT
     QML_ELEMENT
     Q_MOC_INCLUDE("QmlObjectListModel.h")
+
+    // clang-format off
     Q_PROPERTY(QmlObjectListModel* ports READ ports CONSTANT)
+
     Q_PROPERTY(int changedPortCount READ changedPortCount NOTIFY changedPortCountChanged)
+    // clang-format on
 
 public:
     explicit PX4SerialPortsController(QObject* parent = nullptr);

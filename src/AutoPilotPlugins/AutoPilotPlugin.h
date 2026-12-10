@@ -20,8 +20,11 @@ class AutoPilotPlugin : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
-    Q_PROPERTY(QVariantList vehicleComponents   READ vehicleComponents  NOTIFY vehicleComponentsChanged)    ///< List of VehicleComponent objects
-    Q_PROPERTY(bool         setupComplete       READ setupComplete      NOTIFY setupCompleteChanged)        ///< false: One or more vehicle components require setup
+
+    // clang-format off
+    Q_PROPERTY(QVariantList vehicleComponents READ vehicleComponents NOTIFY vehicleComponentsChanged)  ///< List of VehicleComponent objects
+    Q_PROPERTY(bool         setupComplete     READ setupComplete     NOTIFY setupCompleteChanged)  ///< false: One or more vehicle components require setup
+    // clang-format on
 
 public:
     explicit AutoPilotPlugin(Vehicle *vehicle, QObject *parent = nullptr);

@@ -46,11 +46,13 @@ class UVCCameraController : public VideoReceiver
     QML_ELEMENT
     QML_UNCREATABLE("")
 
-    Q_PROPERTY(bool whiteBalanceAdjustable READ whiteBalanceAdjustable NOTIFY controlsChanged FINAL)
-    Q_PROPERTY(qreal minimumZoom READ minimumZoom NOTIFY controlsChanged FINAL)
-    Q_PROPERTY(qreal maximumZoom READ maximumZoom NOTIFY controlsChanged FINAL)
-    Q_PROPERTY(bool exposureAdjustable READ exposureAdjustable NOTIFY controlsChanged FINAL)
-    Q_PROPERTY(bool focusAdjustable READ focusAdjustable NOTIFY controlsChanged FINAL)
+    // clang-format off
+    Q_PROPERTY(bool  whiteBalanceAdjustable READ whiteBalanceAdjustable NOTIFY controlsChanged FINAL)
+    Q_PROPERTY(qreal minimumZoom            READ minimumZoom            NOTIFY controlsChanged FINAL)
+    Q_PROPERTY(qreal maximumZoom            READ maximumZoom            NOTIFY controlsChanged FINAL)
+    Q_PROPERTY(bool  exposureAdjustable     READ exposureAdjustable     NOTIFY controlsChanged FINAL)
+    Q_PROPERTY(bool  focusAdjustable        READ focusAdjustable        NOTIFY controlsChanged FINAL)
+    // clang-format on
 
     friend class UVCCameraControllerTest;
     friend class VideoManagerTest;

@@ -16,13 +16,17 @@ class QGCMAVLinkMessageField : public QObject
     Q_OBJECT
     // QML_ELEMENT
     Q_MOC_INCLUDE(<QtGraphs/QAbstractSeries>)
-    Q_PROPERTY(QString                  name        READ name       CONSTANT)
-    Q_PROPERTY(QString                  label       READ label      CONSTANT)
-    Q_PROPERTY(QString                  type        READ type       CONSTANT)
-    Q_PROPERTY(QString                  value       READ value      NOTIFY valueChanged)
-    Q_PROPERTY(bool                     selectable  READ selectable NOTIFY selectableChanged)
-    Q_PROPERTY(int                      chartIndex  READ chartIndex NOTIFY seriesChanged)
-    Q_PROPERTY(const QAbstractSeries    *series     READ series     NOTIFY seriesChanged)
+
+    // clang-format off
+    Q_PROPERTY(QString name  READ name  CONSTANT)
+    Q_PROPERTY(QString label READ label CONSTANT)
+    Q_PROPERTY(QString type  READ type  CONSTANT)
+
+    Q_PROPERTY(QString                value      READ value      NOTIFY valueChanged)
+    Q_PROPERTY(bool                   selectable READ selectable NOTIFY selectableChanged)
+    Q_PROPERTY(int                    chartIndex READ chartIndex NOTIFY seriesChanged)
+    Q_PROPERTY(const QAbstractSeries* series     READ series     NOTIFY seriesChanged)
+    // clang-format on
 
 public:
     QGCMAVLinkMessageField(const QString &name, const QString &type, QGCMAVLinkMessage *parent = nullptr);

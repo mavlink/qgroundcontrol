@@ -100,9 +100,12 @@ public:
 
     typedef QColor PaletteColorInfo_t[cMaxTheme][cMaxColorGroup];
 
-    Q_PROPERTY(Theme        globalTheme         READ globalTheme        WRITE setGlobalTheme        NOTIFY paletteChanged)
-    Q_PROPERTY(bool         colorGroupEnabled   READ colorGroupEnabled  WRITE setColorGroupEnabled  NOTIFY paletteChanged)
-    Q_PROPERTY(QStringList  colors              READ colors             CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QStringList colors READ colors CONSTANT)
+
+    Q_PROPERTY(Theme globalTheme       READ globalTheme       WRITE setGlobalTheme       NOTIFY paletteChanged)
+    Q_PROPERTY(bool  colorGroupEnabled READ colorGroupEnabled WRITE setColorGroupEnabled NOTIFY paletteChanged)
+    // clang-format on
 
     DEFINE_QGC_COLOR(window,                        setWindow)
     DEFINE_QGC_COLOR(windowTransparent,             setWindowTransparent)

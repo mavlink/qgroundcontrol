@@ -18,11 +18,14 @@ class FactPanelController : public QObject
     QML_ELEMENT
     Q_MOC_INCLUDE("Vehicle.h")
     Q_MOC_INCLUDE("Fact.h")
-    Q_PROPERTY(Vehicle *vehicle MEMBER _vehicle CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Vehicle* vehicle MEMBER _vehicle CONSTANT)
+
     /// Set by pages that mark reboot-required settings themselves. Suppresses the vehicle reboot notice until cleared
     /// or the controller is destroyed.
-    Q_PROPERTY(bool suppressRebootMessage READ suppressRebootMessage WRITE setSuppressRebootMessage NOTIFY
-                   suppressRebootMessageChanged)
+    Q_PROPERTY(bool suppressRebootMessage READ suppressRebootMessage WRITE setSuppressRebootMessage NOTIFY suppressRebootMessageChanged)
+    // clang-format on
 
 public:
     explicit FactPanelController(QObject *parent = nullptr);

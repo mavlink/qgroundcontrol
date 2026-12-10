@@ -29,12 +29,13 @@ class PositionManager : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("Created by QGroundControl")
 
-    Q_PROPERTY(QString selectedSourceName READ selectedSourceName NOTIFY selectionChanged FINAL)
-    Q_PROPERTY(QString sourceStatusText READ sourceStatusText NOTIFY selectionChanged FINAL)
-    Q_PROPERTY(QGeoCoordinate gcsPosition READ gcsPosition NOTIFY gcsPositionChanged FINAL)
-    Q_PROPERTY(qreal gcsHeading READ gcsHeading NOTIFY gcsHeadingChanged FINAL)
-    Q_PROPERTY(qreal gcsPositionHorizontalAccuracy READ gcsPositionHorizontalAccuracy NOTIFY
-                   gcsPositionHorizontalAccuracyChanged FINAL)
+    // clang-format off
+    Q_PROPERTY(QString        selectedSourceName            READ selectedSourceName            NOTIFY selectionChanged                     FINAL)
+    Q_PROPERTY(QString        sourceStatusText              READ sourceStatusText              NOTIFY selectionChanged                     FINAL)
+    Q_PROPERTY(QGeoCoordinate gcsPosition                   READ gcsPosition                   NOTIFY gcsPositionChanged                   FINAL)
+    Q_PROPERTY(qreal          gcsHeading                    READ gcsHeading                    NOTIFY gcsHeadingChanged                    FINAL)
+    Q_PROPERTY(qreal          gcsPositionHorizontalAccuracy READ gcsPositionHorizontalAccuracy NOTIFY gcsPositionHorizontalAccuracyChanged FINAL)
+    // clang-format on
 
     friend class PositionManagerTest;
 

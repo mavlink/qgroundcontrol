@@ -5,9 +5,12 @@
 class VehicleTemperatureFactGroup : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *temperature1 READ temperature1 CONSTANT)
-    Q_PROPERTY(Fact *temperature2 READ temperature2 CONSTANT)
-    Q_PROPERTY(Fact *temperature3 READ temperature3 CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* temperature1 READ temperature1 CONSTANT)
+    Q_PROPERTY(Fact* temperature2 READ temperature2 CONSTANT)
+    Q_PROPERTY(Fact* temperature3 READ temperature3 CONSTANT)
+    // clang-format on
 
 public:
     explicit VehicleTemperatureFactGroup(QObject *parent = nullptr);

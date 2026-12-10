@@ -41,12 +41,15 @@ class GeoMapSpriteLayer : public QQuickItem
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(GeoScene* scene READ scene WRITE setScene NOTIFY sceneChanged)
-    Q_PROPERTY(SurfacePatchModel* surfaceModel READ surfaceModel WRITE setSurfaceModel NOTIFY surfaceModelChanged)
-    Q_PROPERTY(QAbstractItemModel* model READ model WRITE setModel NOTIFY modelChanged)
-    Q_PROPERTY(QVariantList coordinates READ coordinates WRITE setCoordinates NOTIFY coordinatesChanged)
-    Q_PROPERTY(QQuickItem* sprite READ sprite WRITE setSprite NOTIFY spriteChanged)
-    Q_PROPERTY(qreal spriteSize READ spriteSize WRITE setSpriteSize NOTIFY spriteSizeChanged)
+
+    // clang-format off
+    Q_PROPERTY(GeoScene*           scene        READ scene        WRITE setScene        NOTIFY sceneChanged)
+    Q_PROPERTY(SurfacePatchModel*  surfaceModel READ surfaceModel WRITE setSurfaceModel NOTIFY surfaceModelChanged)
+    Q_PROPERTY(QAbstractItemModel* model        READ model        WRITE setModel        NOTIFY modelChanged)
+    Q_PROPERTY(QVariantList        coordinates  READ coordinates  WRITE setCoordinates  NOTIFY coordinatesChanged)
+    Q_PROPERTY(QQuickItem*         sprite       READ sprite       WRITE setSprite       NOTIFY spriteChanged)
+    Q_PROPERTY(qreal               spriteSize   READ spriteSize   WRITE setSpriteSize   NOTIFY spriteSizeChanged)
+    // clang-format on
 
 public:
     explicit GeoMapSpriteLayer(QQuickItem* parent = nullptr);

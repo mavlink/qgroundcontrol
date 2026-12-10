@@ -46,18 +46,22 @@ class SurfacePatchModel : public QAbstractListModel
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(GeoScene* scene READ scene WRITE setScene NOTIFY sceneChanged)
-    Q_PROPERTY(bool terrain READ terrain WRITE setTerrain NOTIFY terrainChanged)
-    Q_PROPERTY(bool debugHills READ debugHills WRITE setDebugHills NOTIFY debugHillsChanged)
-    Q_PROPERTY(QString mapType READ mapType WRITE setMapType NOTIFY mapTypeChanged)
-    Q_PROPERTY(int gridSize READ gridSize CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(int    gridSize           READ gridSize           CONSTANT)
     Q_PROPERTY(double maxRangeMultiplier READ maxRangeMultiplier CONSTANT)
-    Q_PROPERTY(int patchCount READ patchCount NOTIFY statsChanged)
-    Q_PROPERTY(int pendingCount READ pendingCount NOTIFY statsChanged)
-    Q_PROPERTY(int maxZoomLevel READ maxZoomLevel NOTIFY statsChanged)
-    Q_PROPERTY(bool statsEnabled READ statsEnabled WRITE setStatsEnabled NOTIFY statsEnabledChanged)
-    Q_PROPERTY(QString statsText READ statsText NOTIFY statsTextChanged)
-    Q_PROPERTY(bool capturing READ capturing NOTIFY capturingChanged)
+
+    Q_PROPERTY(GeoScene* scene        READ scene        WRITE setScene        NOTIFY sceneChanged)
+    Q_PROPERTY(bool      terrain      READ terrain      WRITE setTerrain      NOTIFY terrainChanged)
+    Q_PROPERTY(bool      debugHills   READ debugHills   WRITE setDebugHills   NOTIFY debugHillsChanged)
+    Q_PROPERTY(QString   mapType      READ mapType      WRITE setMapType      NOTIFY mapTypeChanged)
+    Q_PROPERTY(int       patchCount   READ patchCount                         NOTIFY statsChanged)
+    Q_PROPERTY(int       pendingCount READ pendingCount                       NOTIFY statsChanged)
+    Q_PROPERTY(int       maxZoomLevel READ maxZoomLevel                       NOTIFY statsChanged)
+    Q_PROPERTY(bool      statsEnabled READ statsEnabled WRITE setStatsEnabled NOTIFY statsEnabledChanged)
+    Q_PROPERTY(QString   statsText    READ statsText                          NOTIFY statsTextChanged)
+    Q_PROPERTY(bool      capturing    READ capturing                          NOTIFY capturingChanged)
+    // clang-format on
 
 public:
     explicit SurfacePatchModel(QObject* parent = nullptr);

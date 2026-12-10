@@ -19,10 +19,13 @@ class CheckerboardTextureData : public QQuick3DTextureData
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(int sizePixels READ sizePixels WRITE setSizePixels NOTIFY sizePixelsChanged)
-    Q_PROPERTY(int cells READ cells WRITE setCells NOTIFY cellsChanged)
-    Q_PROPERTY(QColor color1 READ color1 WRITE setColor1 NOTIFY color1Changed)
-    Q_PROPERTY(QColor color2 READ color2 WRITE setColor2 NOTIFY color2Changed)
+
+    // clang-format off
+    Q_PROPERTY(int    sizePixels READ sizePixels WRITE setSizePixels NOTIFY sizePixelsChanged)
+    Q_PROPERTY(int    cells      READ cells      WRITE setCells      NOTIFY cellsChanged)
+    Q_PROPERTY(QColor color1     READ color1     WRITE setColor1     NOTIFY color1Changed)
+    Q_PROPERTY(QColor color2     READ color2     WRITE setColor2     NOTIFY color2Changed)
+    // clang-format on
 
 public:
     explicit CheckerboardTextureData(QQuick3DObject* parent = nullptr);

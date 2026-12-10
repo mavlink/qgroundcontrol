@@ -9,12 +9,15 @@ struct SigningStatus
 {
     Q_GADGET
     QML_VALUE_TYPE(signingStatus)
-    Q_PROPERTY(SigningStatus::State state MEMBER state)
-    Q_PROPERTY(bool enabled MEMBER enabled)
-    Q_PROPERTY(bool pending READ pending)
-    Q_PROPERTY(QString keyName MEMBER keyName)
-    Q_PROPERTY(QString statusText MEMBER statusText)
-    Q_PROPERTY(int streamCount MEMBER streamCount)
+
+    // clang-format off
+    Q_PROPERTY(SigningStatus::State state       MEMBER state)
+    Q_PROPERTY(bool                 enabled     MEMBER enabled)
+    Q_PROPERTY(bool                 pending     READ   pending)
+    Q_PROPERTY(QString              keyName     MEMBER keyName)
+    Q_PROPERTY(QString              statusText  MEMBER statusText)
+    Q_PROPERTY(int                  streamCount MEMBER streamCount)
+    // clang-format on
 
 public:
     enum class State : uint8_t { Off, Enabling, On, Disabling };

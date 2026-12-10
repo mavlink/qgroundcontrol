@@ -5,12 +5,15 @@
 class VehicleSetpointFactGroup : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *roll       READ roll       CONSTANT)
-    Q_PROPERTY(Fact *pitch      READ pitch      CONSTANT)
-    Q_PROPERTY(Fact *yaw        READ yaw        CONSTANT)
-    Q_PROPERTY(Fact *rollRate   READ rollRate   CONSTANT)
-    Q_PROPERTY(Fact *pitchRate  READ pitchRate  CONSTANT)
-    Q_PROPERTY(Fact *yawRate    READ yawRate    CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* roll      READ roll      CONSTANT)
+    Q_PROPERTY(Fact* pitch     READ pitch     CONSTANT)
+    Q_PROPERTY(Fact* yaw       READ yaw       CONSTANT)
+    Q_PROPERTY(Fact* rollRate  READ rollRate  CONSTANT)
+    Q_PROPERTY(Fact* pitchRate READ pitchRate CONSTANT)
+    Q_PROPERTY(Fact* yawRate   READ yawRate   CONSTANT)
+    // clang-format on
 
 public:
     explicit VehicleSetpointFactGroup(QObject *parent = nullptr);

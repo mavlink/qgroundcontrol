@@ -18,14 +18,16 @@ class VehicleObjectAvoidance : public QObject
 public:
     explicit VehicleObjectAvoidance(Vehicle* vehicle, QObject* parent = nullptr);
 
-    Q_PROPERTY(bool             available   READ available      NOTIFY objectAvoidanceChanged)
-    Q_PROPERTY(bool             enabled     READ enabled        NOTIFY objectAvoidanceChanged)
-    Q_PROPERTY(QList<int>       distances   READ distances      NOTIFY objectAvoidanceChanged)
-    Q_PROPERTY(qreal            increment   READ increment      NOTIFY objectAvoidanceChanged)
-    Q_PROPERTY(int              minDistance READ minDistance    NOTIFY objectAvoidanceChanged)
-    Q_PROPERTY(int              maxDistance READ maxDistance    NOTIFY objectAvoidanceChanged)
-    Q_PROPERTY(qreal            angleOffset READ angleOffset    NOTIFY objectAvoidanceChanged)
-    Q_PROPERTY(int              gridSize    READ gridSize       NOTIFY objectAvoidanceChanged)
+    // clang-format off
+    Q_PROPERTY(bool       available   READ available   NOTIFY objectAvoidanceChanged)
+    Q_PROPERTY(bool       enabled     READ enabled     NOTIFY objectAvoidanceChanged)
+    Q_PROPERTY(QList<int> distances   READ distances   NOTIFY objectAvoidanceChanged)
+    Q_PROPERTY(qreal      increment   READ increment   NOTIFY objectAvoidanceChanged)
+    Q_PROPERTY(int        minDistance READ minDistance NOTIFY objectAvoidanceChanged)
+    Q_PROPERTY(int        maxDistance READ maxDistance NOTIFY objectAvoidanceChanged)
+    Q_PROPERTY(qreal      angleOffset READ angleOffset NOTIFY objectAvoidanceChanged)
+    Q_PROPERTY(int        gridSize    READ gridSize    NOTIFY objectAvoidanceChanged)
+    // clang-format on
 
     //-- Start collision avoidance. Argument is minimum distance the vehicle should keep to all obstacles
     Q_INVOKABLE void    start   (int minDistance);

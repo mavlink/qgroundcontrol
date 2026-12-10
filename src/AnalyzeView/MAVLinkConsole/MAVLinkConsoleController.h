@@ -14,7 +14,10 @@ class MAVLinkConsoleController : public QStringListModel
     Q_OBJECT
     QML_ELEMENT
     Q_MOC_INCLUDE("Vehicle.h")
+
+    // clang-format off
     Q_PROPERTY(QString text READ _getText CONSTANT)
+    // clang-format on
 
     class CommandHistory
     {

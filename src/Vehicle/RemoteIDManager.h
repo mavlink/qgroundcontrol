@@ -19,13 +19,15 @@ class RemoteIDManager : public QObject
 public:
     RemoteIDManager(Vehicle* vehicle);
 
-    Q_PROPERTY(bool    available            READ available          NOTIFY availableChanged)             ///< true: the vehicle supports Mavlink Open Drone ID messages
-    Q_PROPERTY(bool    armStatusGoodToArm   READ armStatusGoodToArm NOTIFY armStatusGoodToArmChanged)    ///< true: RID device reports MAV_ODID_ARM_STATUS_GOOD_TO_ARM
-    Q_PROPERTY(QString armStatusError       READ armStatusError     NOTIFY armStatusErrorChanged)
-    Q_PROPERTY(bool    ridDeviceCommsGood   READ ridDeviceCommsGood NOTIFY ridDeviceCommsGoodChanged)    ///< true: receiving ODID_ARM_STATUS from the RID device at the expected rate
-    Q_PROPERTY(bool    gcsPositionUsable    READ gcsPositionUsable  NOTIFY gcsPositionUsableChanged)     ///< true: GCS position is valid/fresh enough to broadcast in OPEN_DRONE_ID_SYSTEM
-    Q_PROPERTY(bool    vehicleReportsBasicIDMissing READ vehicleReportsBasicIDMissing NOTIFY vehicleReportsBasicIDMissingChanged) ///< true: RID device reported it has no basic ID from device parameters or GCS
-    Q_PROPERTY(bool    emergencyDeclared    READ emergencyDeclared  NOTIFY emergencyDeclaredChanged)
+    // clang-format off
+    Q_PROPERTY(bool    available                    READ available                    NOTIFY availableChanged)  ///< true: the vehicle supports Mavlink Open Drone ID messages
+    Q_PROPERTY(bool    armStatusGoodToArm           READ armStatusGoodToArm           NOTIFY armStatusGoodToArmChanged)  ///< true: RID device reports MAV_ODID_ARM_STATUS_GOOD_TO_ARM
+    Q_PROPERTY(QString armStatusError               READ armStatusError               NOTIFY armStatusErrorChanged)
+    Q_PROPERTY(bool    ridDeviceCommsGood           READ ridDeviceCommsGood           NOTIFY ridDeviceCommsGoodChanged)  ///< true: receiving ODID_ARM_STATUS from the RID device at the expected rate
+    Q_PROPERTY(bool    gcsPositionUsable            READ gcsPositionUsable            NOTIFY gcsPositionUsableChanged)  ///< true: GCS position is valid/fresh enough to broadcast in OPEN_DRONE_ID_SYSTEM
+    Q_PROPERTY(bool    vehicleReportsBasicIDMissing READ vehicleReportsBasicIDMissing NOTIFY vehicleReportsBasicIDMissingChanged)  ///< true: RID device reported it has no basic ID from device parameters or GCS
+    Q_PROPERTY(bool    emergencyDeclared            READ emergencyDeclared            NOTIFY emergencyDeclaredChanged)
+    // clang-format on
 
     // Declare emergency
     Q_INVOKABLE void setEmergency(bool declare);

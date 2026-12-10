@@ -14,18 +14,22 @@ class ESP8266ComponentController : public FactPanelController
     Q_OBJECT
     QML_ELEMENT
     Q_MOC_INCLUDE("Vehicle.h")
-    Q_PROPERTY(int          componentID     READ componentID                                    CONSTANT)
-    Q_PROPERTY(QString      version         READ version                                        NOTIFY versionChanged)
-    Q_PROPERTY(QString      wifiIPAddress   READ wifiIPAddress                                  CONSTANT)
-    Q_PROPERTY(QString      wifiSSID        READ wifiSSID           WRITE setWifiSSID           NOTIFY wifiSSIDChanged)
-    Q_PROPERTY(QString      wifiPassword    READ wifiPassword       WRITE setWifiPassword       NOTIFY wifiPasswordChanged)
-    Q_PROPERTY(QString      wifiSSIDSta     READ wifiSSIDSta        WRITE setWifiSSIDSta        NOTIFY wifiSSIDStaChanged)
-    Q_PROPERTY(QString      wifiPasswordSta READ wifiPasswordSta    WRITE setWifiPasswordSta    NOTIFY wifiPasswordStaChanged)
-    Q_PROPERTY(QStringList  wifiChannels    READ wifiChannels                                   CONSTANT)
-    Q_PROPERTY(QStringList  baudRates       READ baudRates                                      CONSTANT)
-    Q_PROPERTY(int          baudIndex       READ baudIndex          WRITE setBaudIndex          NOTIFY baudIndexChanged)
-    Q_PROPERTY(bool         busy            READ busy                                           NOTIFY busyChanged)
-    Q_PROPERTY(Vehicle      *vehicle        READ vehicle                                        CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(int         componentID   READ componentID   CONSTANT)
+    Q_PROPERTY(QString     wifiIPAddress READ wifiIPAddress CONSTANT)
+    Q_PROPERTY(QStringList wifiChannels  READ wifiChannels  CONSTANT)
+    Q_PROPERTY(QStringList baudRates     READ baudRates     CONSTANT)
+    Q_PROPERTY(Vehicle*    vehicle       READ vehicle       CONSTANT)
+
+    Q_PROPERTY(QString version         READ version                                  NOTIFY versionChanged)
+    Q_PROPERTY(QString wifiSSID        READ wifiSSID        WRITE setWifiSSID        NOTIFY wifiSSIDChanged)
+    Q_PROPERTY(QString wifiPassword    READ wifiPassword    WRITE setWifiPassword    NOTIFY wifiPasswordChanged)
+    Q_PROPERTY(QString wifiSSIDSta     READ wifiSSIDSta     WRITE setWifiSSIDSta     NOTIFY wifiSSIDStaChanged)
+    Q_PROPERTY(QString wifiPasswordSta READ wifiPasswordSta WRITE setWifiPasswordSta NOTIFY wifiPasswordStaChanged)
+    Q_PROPERTY(int     baudIndex       READ baudIndex       WRITE setBaudIndex       NOTIFY baudIndexChanged)
+    Q_PROPERTY(bool    busy            READ busy                                     NOTIFY busyChanged)
+    // clang-format on
 
 public:
     explicit ESP8266ComponentController(QObject *parent = nullptr);

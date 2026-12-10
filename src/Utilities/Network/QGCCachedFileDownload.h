@@ -55,34 +55,26 @@ class QGCCachedFileDownload : public QObject
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(QGCCachedFileDownload)
 
+    // clang-format off
     /// Current download progress (0.0 to 1.0)
-    Q_PROPERTY(qreal progress READ progress NOTIFY progressChanged FINAL)
-
+    Q_PROPERTY(qreal   progress       READ progress                               NOTIFY progressChanged       FINAL)
     /// Whether a download is currently in progress
-    Q_PROPERTY(bool running READ isRunning NOTIFY runningChanged FINAL)
-
+    Q_PROPERTY(bool    running        READ isRunning                              NOTIFY runningChanged        FINAL)
     /// Error message from last failed download
-    Q_PROPERTY(QString errorString READ errorString NOTIFY errorStringChanged FINAL)
-
+    Q_PROPERTY(QString errorString    READ errorString                            NOTIFY errorStringChanged    FINAL)
     /// URL being downloaded
-    Q_PROPERTY(QUrl url READ url NOTIFY urlChanged FINAL)
-
+    Q_PROPERTY(QUrl    url            READ url                                    NOTIFY urlChanged            FINAL)
     /// Local file path (cached or downloaded)
-    Q_PROPERTY(QString localPath READ localPath NOTIFY localPathChanged FINAL)
-
+    Q_PROPERTY(QString localPath      READ localPath                              NOTIFY localPathChanged      FINAL)
     /// Whether the last result came from cache
-    Q_PROPERTY(bool fromCache READ isFromCache NOTIFY fromCacheChanged FINAL)
-
+    Q_PROPERTY(bool    fromCache      READ isFromCache                            NOTIFY fromCacheChanged      FINAL)
     /// Cache directory path
-    Q_PROPERTY(QString cacheDirectory READ cacheDirectory WRITE setCacheDirectory
-               NOTIFY cacheDirectoryChanged FINAL)
-
+    Q_PROPERTY(QString cacheDirectory READ cacheDirectory WRITE setCacheDirectory NOTIFY cacheDirectoryChanged FINAL)
     /// Maximum cache size in bytes (0 = unlimited)
-    Q_PROPERTY(qint64 maxCacheSize READ maxCacheSize WRITE setMaxCacheSize
-               NOTIFY maxCacheSizeChanged FINAL)
-
+    Q_PROPERTY(qint64  maxCacheSize   READ maxCacheSize   WRITE setMaxCacheSize   NOTIFY maxCacheSizeChanged   FINAL)
     /// Current cache size in bytes
-    Q_PROPERTY(qint64 cacheSize READ cacheSize NOTIFY cacheSizeChanged FINAL)
+    Q_PROPERTY(qint64  cacheSize      READ cacheSize                              NOTIFY cacheSizeChanged      FINAL)
+    // clang-format on
 
 public:
     /// Construct with cache directory

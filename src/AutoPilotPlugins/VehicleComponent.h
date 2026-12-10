@@ -26,23 +26,26 @@ class VehicleComponent : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("")
 
-    Q_PROPERTY(QString  name                                                READ name                   CONSTANT)
-    Q_PROPERTY(QString  description                                         READ description            CONSTANT)
-    Q_PROPERTY(bool     requiresSetup                                       READ requiresSetup          NOTIFY requiresSetupChanged)
-    Q_PROPERTY(int      setupOrder                                          READ setupOrder             CONSTANT)
-    Q_PROPERTY(bool     setupComplete                                       READ setupComplete          STORED false NOTIFY setupCompleteChanged)
-    Q_PROPERTY(QString  iconResource                                        READ iconResource           CONSTANT)
-    Q_PROPERTY(QUrl     setupSource                                         READ setupSource            NOTIFY setupSourceChanged)
-    Q_PROPERTY(QUrl     summaryQmlSource                                    READ summaryQmlSource       CONSTANT)
-    Q_PROPERTY(QList<VehicleSummaryItem> summaryItems                       READ summaryItems           STORED false NOTIFY summaryItemsChanged)
-    Q_PROPERTY(bool     allowSetupWhileArmed                                READ allowSetupWhileArmed   CONSTANT)
-    Q_PROPERTY(bool     allowSetupWhileFlying                               READ allowSetupWhileFlying  CONSTANT)
-    Q_PROPERTY(AutoPilotPlugin::KnownVehicleComponent KnownVehicleComponent READ KnownVehicleComponent  CONSTANT)
-    Q_PROPERTY(QStringList sectionIds                                       READ sectionIds             NOTIFY sectionIdsChanged)
-    Q_PROPERTY(QVariantMap sectionKeywords                                  READ sectionKeywords        NOTIFY sectionIdsChanged)
-    Q_PROPERTY(QStringList searchKeywords READ searchKeywords CONSTANT)
-    Q_PROPERTY(QString  vehicleConfigJson                                   READ vehicleConfigJson      CONSTANT)
-    Q_PROPERTY(bool     showFirstSectionOnRootClick                         READ showFirstSectionOnRootClick CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString                                name                        READ name                        CONSTANT)
+    Q_PROPERTY(QString                                description                 READ description                 CONSTANT)
+    Q_PROPERTY(int                                    setupOrder                  READ setupOrder                  CONSTANT)
+    Q_PROPERTY(QString                                iconResource                READ iconResource                CONSTANT)
+    Q_PROPERTY(QUrl                                   summaryQmlSource            READ summaryQmlSource            CONSTANT)
+    Q_PROPERTY(bool                                   allowSetupWhileArmed        READ allowSetupWhileArmed        CONSTANT)
+    Q_PROPERTY(bool                                   allowSetupWhileFlying       READ allowSetupWhileFlying       CONSTANT)
+    Q_PROPERTY(AutoPilotPlugin::KnownVehicleComponent KnownVehicleComponent       READ KnownVehicleComponent       CONSTANT)
+    Q_PROPERTY(QStringList                            searchKeywords              READ searchKeywords              CONSTANT)
+    Q_PROPERTY(QString                                vehicleConfigJson           READ vehicleConfigJson           CONSTANT)
+    Q_PROPERTY(bool                                   showFirstSectionOnRootClick READ showFirstSectionOnRootClick CONSTANT)
+
+    Q_PROPERTY(bool                      requiresSetup   READ requiresSetup                NOTIFY requiresSetupChanged)
+    Q_PROPERTY(bool                      setupComplete   READ setupComplete   STORED false NOTIFY setupCompleteChanged)
+    Q_PROPERTY(QUrl                      setupSource     READ setupSource                  NOTIFY setupSourceChanged)
+    Q_PROPERTY(QList<VehicleSummaryItem> summaryItems    READ summaryItems    STORED false NOTIFY summaryItemsChanged)
+    Q_PROPERTY(QStringList               sectionIds      READ sectionIds                   NOTIFY sectionIdsChanged)
+    Q_PROPERTY(QVariantMap               sectionKeywords READ sectionKeywords              NOTIFY sectionIdsChanged)
+    // clang-format on
 
 public:
     explicit VehicleComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, AutoPilotPlugin::KnownVehicleComponent KnownVehicleComponent, QObject *parent = nullptr);

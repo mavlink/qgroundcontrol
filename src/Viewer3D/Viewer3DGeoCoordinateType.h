@@ -9,9 +9,12 @@ class Viewer3DGeoCoordinateType : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(QGeoCoordinate gpsRef          READ gpsRef          WRITE setGpsRef      NOTIFY gpsRefChanged)
-    Q_PROPERTY(QGeoCoordinate coordinate      READ coordinate      WRITE setCoordinate  NOTIFY coordinateChanged)
-    Q_PROPERTY(QVector3D      localCoordinate READ localCoordinate                      NOTIFY localCoordinateChanged)
+
+    // clang-format off
+    Q_PROPERTY(QGeoCoordinate gpsRef          READ gpsRef          WRITE setGpsRef     NOTIFY gpsRefChanged)
+    Q_PROPERTY(QGeoCoordinate coordinate      READ coordinate      WRITE setCoordinate NOTIFY coordinateChanged)
+    Q_PROPERTY(QVector3D      localCoordinate READ localCoordinate                     NOTIFY localCoordinateChanged)
+    // clang-format on
 
 public:
     explicit Viewer3DGeoCoordinateType(QObject *parent = nullptr) : QObject(parent) {}

@@ -21,24 +21,28 @@ class APMMotorIdentificationController : public FactPanelController
 {
     Q_OBJECT
     QML_ELEMENT
+
+    // clang-format off
     /// false: the vehicle is a Rover, or its frame is unknown or has motors which share a position
-    Q_PROPERTY(bool supported READ supported CONSTANT)
-    Q_PROPERTY(int motorCount READ motorCount CONSTANT)
+    Q_PROPERTY(bool         supported      READ supported      CONSTANT)
+    Q_PROPERTY(int          motorCount     READ motorCount     CONSTANT)
     /// Angle of each position in degrees, clockwise from the nose
     Q_PROPERTY(QVariantList positionAngles READ positionAngles CONSTANT)
     /// Smallest angle between two positions in degrees, for sizing the diagram so they don't overlap
-    Q_PROPERTY(double minPositionGap READ minPositionGap CONSTANT)
-    Q_PROPERTY(bool running READ running NOTIFY runningChanged)
+    Q_PROPERTY(double       minPositionGap READ minPositionGap CONSTANT)
+
+    Q_PROPERTY(bool         running           READ running           NOTIFY runningChanged)
     /// Motor being pulsed, -1 when not running
-    Q_PROPERTY(int currentMotor READ currentMotor NOTIFY currentMotorChanged)
+    Q_PROPERTY(int          currentMotor      READ currentMotor      NOTIFY currentMotorChanged)
     /// true: the current motor has been sent its first pulse, so its position can be selected
-    Q_PROPERTY(bool motorPulsing READ motorPulsing NOTIFY motorPulsingChanged)
+    Q_PROPERTY(bool         motorPulsing      READ motorPulsing      NOTIFY motorPulsingChanged)
     /// Position the user selected for each motor, in motor order
     Q_PROPERTY(QVariantList selectedPositions READ selectedPositions NOTIFY selectedPositionsChanged)
-    Q_PROPERTY(bool complete READ complete NOTIFY selectedPositionsChanged)
-    Q_PROPERTY(bool orderCorrect READ orderCorrect NOTIFY selectedPositionsChanged)
+    Q_PROPERTY(bool         complete          READ complete          NOTIFY selectedPositionsChanged)
+    Q_PROPERTY(bool         orderCorrect      READ orderCorrect      NOTIFY selectedPositionsChanged)
     /// One line for each SERVOn_FUNCTION which remapMotors() changes
-    Q_PROPERTY(QStringList remapChanges READ remapChanges NOTIFY selectedPositionsChanged)
+    Q_PROPERTY(QStringList  remapChanges      READ remapChanges      NOTIFY selectedPositionsChanged)
+    // clang-format on
 
 public:
     explicit APMMotorIdentificationController(QObject* parent = nullptr);

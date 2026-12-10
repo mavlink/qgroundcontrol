@@ -8,7 +8,10 @@ class ServoOutputMonitorController : public FactPanelController
 {
     Q_OBJECT
     QML_ELEMENT
+
+    // clang-format off
     Q_PROPERTY(int servoCount READ servoCount NOTIFY servoCountChanged)
+    // clang-format on
 
 public:
     explicit ServoOutputMonitorController(QObject *parent = nullptr);

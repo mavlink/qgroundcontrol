@@ -13,11 +13,15 @@ class HealthAndArmingCheckReportTest;
 class HealthAndArmingCheckProblem : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(QString message      READ message        CONSTANT)
-    Q_PROPERTY(QString description  READ description    CONSTANT)
-    Q_PROPERTY(QString severity     READ severity       CONSTANT)
-    Q_PROPERTY(bool expanded        READ expanded       WRITE setExpanded NOTIFY expandedChanged)
-    Q_PROPERTY(bool acknowledged READ acknowledged NOTIFY acknowledgedChanged)
+
+    // clang-format off
+    Q_PROPERTY(QString message     READ message     CONSTANT)
+    Q_PROPERTY(QString description READ description CONSTANT)
+    Q_PROPERTY(QString severity    READ severity    CONSTANT)
+
+    Q_PROPERTY(bool expanded     READ expanded     WRITE setExpanded NOTIFY expandedChanged)
+    Q_PROPERTY(bool acknowledged READ acknowledged                   NOTIFY acknowledgedChanged)
+    // clang-format on
 
 public:
     HealthAndArmingCheckProblem(const QString& message, const QString& description, const QString& severity, QObject *parent = nullptr);
@@ -51,12 +55,15 @@ class HealthAndArmingCheckReport : public QObject
 {
     Q_OBJECT
     Q_MOC_INCLUDE("QmlObjectListModel.h")
-    Q_PROPERTY(bool supported                              READ supported               NOTIFY updated)
-    Q_PROPERTY(bool hasWarningsOrErrors                    READ hasWarningsOrErrors     NOTIFY updated)
-    Q_PROPERTY(int errorCount READ errorCount NOTIFY updated)
-    Q_PROPERTY(int warningCount READ warningCount NOTIFY updated)
-    Q_PROPERTY(QString gpsState                            READ gpsState                NOTIFY updated)
-    Q_PROPERTY(QmlObjectListModel* problemsForCurrentMode  READ problemsForCurrentMode  NOTIFY updated)
+
+    // clang-format off
+    Q_PROPERTY(bool                supported              READ supported              NOTIFY updated)
+    Q_PROPERTY(bool                hasWarningsOrErrors    READ hasWarningsOrErrors    NOTIFY updated)
+    Q_PROPERTY(int                 errorCount             READ errorCount             NOTIFY updated)
+    Q_PROPERTY(int                 warningCount           READ warningCount           NOTIFY updated)
+    Q_PROPERTY(QString             gpsState               READ gpsState               NOTIFY updated)
+    Q_PROPERTY(QmlObjectListModel* problemsForCurrentMode READ problemsForCurrentMode NOTIFY updated)
+    // clang-format on
 
 public:
     explicit HealthAndArmingCheckReport(QObject *parent = nullptr);

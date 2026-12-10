@@ -51,12 +51,16 @@ class CodingStyle : public QObject
     QML_UNCREATABLE("")
     Q_MOC_INCLUDE("Vehicle.h")  // Use Q_MOC_INCLUDE for forward-declared types used in Q_PROPERTY
 
+    // clang-format off
     /// Q_PROPERTY definitions for QML binding
     /// Format: Q_PROPERTY(Type name READ getter WRITE setter NOTIFY signal)
     /// Use CONSTANT for properties that never change
-    Q_PROPERTY(int exampleProperty READ exampleProperty WRITE setExampleProperty NOTIFY examplePropertyChanged)
+    /// Put CONSTANT properties first, separated by a blank line; align each group's columns independently
     Q_PROPERTY(Vehicle* vehicle READ vehicle CONSTANT)
-    Q_PROPERTY(bool readOnlyProperty READ readOnlyProperty NOTIFY readOnlyPropertyChanged)
+
+    Q_PROPERTY(int  exampleProperty  READ exampleProperty  WRITE setExampleProperty NOTIFY examplePropertyChanged)
+    Q_PROPERTY(bool readOnlyProperty READ readOnlyProperty                          NOTIFY readOnlyPropertyChanged)
+    // clang-format on
 
 public:
     explicit CodingStyle(QObject* parent = nullptr);  // Use nullptr, not NULL

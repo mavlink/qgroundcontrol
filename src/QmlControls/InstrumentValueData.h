@@ -30,24 +30,27 @@ public:
 
     explicit InstrumentValueData(FactValueGrid* factValueGrid, QObject* parent);
 
-    Q_PROPERTY(FactValueGrid*       factValueGrid       MEMBER _factValueGrid                               CONSTANT)
-    Q_PROPERTY(QStringList          factGroupNames      READ    factGroupNames                              NOTIFY factGroupNamesChanged)
-    Q_PROPERTY(QStringList          factValueNames      READ    factValueNames                              NOTIFY factValueNamesChanged)
-    Q_PROPERTY(QString              factGroupName       READ    factGroupName                               NOTIFY factGroupNameChanged)
-    Q_PROPERTY(QString              factName            READ    factName                                    NOTIFY factNameChanged)
-    Q_PROPERTY(Fact*                fact                READ    fact                                        NOTIFY factChanged)
-    Q_PROPERTY(QString              text                READ    text                WRITE setText           NOTIFY textChanged)
-    Q_PROPERTY(QString              icon                READ    icon                WRITE setIcon           NOTIFY iconChanged)             ///< If !isEmpty icon will be show instead of label
-    Q_PROPERTY(bool                 showUnits           READ    showUnits           WRITE setShowUnits      NOTIFY showUnitsChanged)
-    Q_PROPERTY(QStringList          rangeTypeNames      MEMBER _rangeTypeNames                              CONSTANT)
-    Q_PROPERTY(RangeType            rangeType           READ    rangeType           WRITE setRangeType      NOTIFY rangeTypeChanged)
-    Q_PROPERTY(QVariantList         rangeValues         READ    rangeValues         WRITE setRangeValues    NOTIFY rangeValuesChanged)
-    Q_PROPERTY(QVariantList         rangeColors         READ    rangeColors         WRITE setRangeColors    NOTIFY rangeColorsChanged)
-    Q_PROPERTY(QVariantList         rangeIcons          READ    rangeIcons          WRITE setRangeIcons     NOTIFY rangeIconsChanged)
-    Q_PROPERTY(QVariantList         rangeOpacities      READ    rangeOpacities      WRITE setRangeOpacities NOTIFY rangeOpacitiesChanged)
-    Q_PROPERTY(QColor               currentColor        MEMBER _currentColor                                NOTIFY currentColorChanged)
-    Q_PROPERTY(double               currentOpacity      MEMBER _currentOpacity                              NOTIFY currentOpacityChanged)
-    Q_PROPERTY(QString              currentIcon         MEMBER _currentIcon                                 NOTIFY currentIconChanged)
+    // clang-format off
+    Q_PROPERTY(FactValueGrid* factValueGrid  MEMBER _factValueGrid  CONSTANT)
+    Q_PROPERTY(QStringList    rangeTypeNames MEMBER _rangeTypeNames CONSTANT)
+
+    Q_PROPERTY(QStringList  factGroupNames READ   factGroupNames                          NOTIFY factGroupNamesChanged)
+    Q_PROPERTY(QStringList  factValueNames READ   factValueNames                          NOTIFY factValueNamesChanged)
+    Q_PROPERTY(QString      factGroupName  READ   factGroupName                           NOTIFY factGroupNameChanged)
+    Q_PROPERTY(QString      factName       READ   factName                                NOTIFY factNameChanged)
+    Q_PROPERTY(Fact*        fact           READ   fact                                    NOTIFY factChanged)
+    Q_PROPERTY(QString      text           READ   text            WRITE setText           NOTIFY textChanged)
+    Q_PROPERTY(QString      icon           READ   icon            WRITE setIcon           NOTIFY iconChanged)  ///< If !isEmpty icon will be show instead of label
+    Q_PROPERTY(bool         showUnits      READ   showUnits       WRITE setShowUnits      NOTIFY showUnitsChanged)
+    Q_PROPERTY(RangeType    rangeType      READ   rangeType       WRITE setRangeType      NOTIFY rangeTypeChanged)
+    Q_PROPERTY(QVariantList rangeValues    READ   rangeValues     WRITE setRangeValues    NOTIFY rangeValuesChanged)
+    Q_PROPERTY(QVariantList rangeColors    READ   rangeColors     WRITE setRangeColors    NOTIFY rangeColorsChanged)
+    Q_PROPERTY(QVariantList rangeIcons     READ   rangeIcons      WRITE setRangeIcons     NOTIFY rangeIconsChanged)
+    Q_PROPERTY(QVariantList rangeOpacities READ   rangeOpacities  WRITE setRangeOpacities NOTIFY rangeOpacitiesChanged)
+    Q_PROPERTY(QColor       currentColor   MEMBER _currentColor                           NOTIFY currentColorChanged)
+    Q_PROPERTY(double       currentOpacity MEMBER _currentOpacity                         NOTIFY currentOpacityChanged)
+    Q_PROPERTY(QString      currentIcon    MEMBER _currentIcon                            NOTIFY currentIconChanged)
+    // clang-format on
 
     Q_INVOKABLE void    setFact         (const QString& factGroupName, const QString& factName);
     Q_INVOKABLE void    clearFact       (void);

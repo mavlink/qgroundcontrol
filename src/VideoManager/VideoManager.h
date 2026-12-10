@@ -49,43 +49,46 @@ class VideoManager : public QObject
     Q_MOC_INCLUDE("UVCCameraController.h")
     Q_MOC_INCLUDE("VideoStreamController.h")
 
+    // clang-format off
+    Q_PROPERTY(VideoStreamController* thermalStream     READ thermalStream     CONSTANT FINAL)
+    Q_PROPERTY(UVCCameraController*   uvcCamera         READ uvcCamera         CONSTANT FINAL)
+    /// VideoStreamController::kIdleGrace in milliseconds, for the row of tiles.
+    Q_PROPERTY(int                    idleSourceGraceMs READ idleSourceGraceMs CONSTANT FINAL)
+
     /// Every source, for what treats them alike: the primary stream, the thermal stream, the USB camera, then the
     /// streams in tiles, in the tiles' order.
-    Q_PROPERTY(QQmlListProperty<VideoStreamController> sources READ sources NOTIFY sourcesChanged FINAL)
+    Q_PROPERTY(QQmlListProperty<VideoStreamController> sources              READ sources                                  NOTIFY sourcesChanged              FINAL)
     /// The source of the vehicle's current stream, or of the stream the settings configure. Never null.
-    Q_PROPERTY(VideoStreamController* primaryStream READ primaryStream NOTIFY primaryStreamChanged FINAL)
-    Q_PROPERTY(VideoStreamController* thermalStream READ thermalStream CONSTANT FINAL)
+    Q_PROPERTY(VideoStreamController*                  primaryStream        READ primaryStream                            NOTIFY primaryStreamChanged        FINAL)
     /// The source of the main picture: the USB camera while isUvc, else the primary stream. Never null.
-    Q_PROPERTY(VideoStreamController* mainSource READ mainSource NOTIFY mainSourceChanged FINAL)
-    Q_PROPERTY(UVCCameraController* uvcCamera READ uvcCamera CONSTANT FINAL)
-    Q_PROPERTY(bool autoStreamConfigured READ autoStreamConfigured NOTIFY autoStreamConfiguredChanged FINAL)
+    Q_PROPERTY(VideoStreamController*                  mainSource           READ mainSource                               NOTIFY mainSourceChanged           FINAL)
+    Q_PROPERTY(bool                                    autoStreamConfigured READ autoStreamConfigured                     NOTIFY autoStreamConfiguredChanged FINAL)
     /// A source falls short (VideoStreamStats::degraded()) of the frame rate its camera is set up for: the one a
     /// stream's camera advertises, while the stream is decoded, or the USB camera's own.
-    Q_PROPERTY(bool degraded READ degraded NOTIFY degradedChanged FINAL)
-    Q_PROPERTY(bool fullScreen READ fullScreen WRITE setFullScreen NOTIFY fullScreenChanged FINAL)
-    Q_PROPERTY(bool hasThermal READ hasThermal NOTIFY hasThermalChanged FINAL)
+    Q_PROPERTY(bool                                    degraded             READ degraded                                 NOTIFY degradedChanged             FINAL)
+    Q_PROPERTY(bool                                    fullScreen           READ fullScreen           WRITE setFullScreen NOTIFY fullScreenChanged           FINAL)
+    Q_PROPERTY(bool                                    hasThermal           READ hasThermal                               NOTIFY hasThermalChanged           FINAL)
     /// A USB camera is there to play, as the main picture (isUvc) or in a tile: it plays while its tile has room.
-    Q_PROPERTY(bool hasUvcCamera READ hasUvcCamera NOTIFY hasUvcCameraChanged FINAL)
-    Q_PROPERTY(bool hasVideo READ hasVideo NOTIFY hasVideoChanged FINAL)
-    Q_PROPERTY(bool isStreamSource READ isStreamSource NOTIFY isStreamSourceChanged FINAL)
-    Q_PROPERTY(bool isUvc READ isUvc NOTIFY isUvcChanged FINAL)
+    Q_PROPERTY(bool                                    hasUvcCamera         READ hasUvcCamera                             NOTIFY hasUvcCameraChanged         FINAL)
+    Q_PROPERTY(bool                                    hasVideo             READ hasVideo                                 NOTIFY hasVideoChanged             FINAL)
+    Q_PROPERTY(bool                                    isStreamSource       READ isStreamSource                           NOTIFY isStreamSourceChanged       FINAL)
+    Q_PROPERTY(bool                                    isUvc                READ isUvc                                    NOTIFY isUvcChanged                FINAL)
     /// The source whose figures stand for the video's: the first one that is measured, those of the main picture before
     /// those in tiles, which puts the primary stream before the thermal stream; the USB camera runs in the primary
     /// stream's place. The primary stream while none is measured. Never null.
-    Q_PROPERTY(VideoStreamController* measuredSource READ measuredSource NOTIFY measuredSourceChanged FINAL)
-    Q_PROPERTY(NoVideoReason noVideoReason READ noVideoReason NOTIFY noVideoReasonChanged FINAL)
-    Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged FINAL)
+    Q_PROPERTY(VideoStreamController*                  measuredSource       READ measuredSource                           NOTIFY measuredSourceChanged       FINAL)
+    Q_PROPERTY(NoVideoReason                           noVideoReason        READ noVideoReason                            NOTIFY noVideoReasonChanged        FINAL)
+    Q_PROPERTY(bool                                    recording            READ recording                                NOTIFY recordingChanged            FINAL)
     /// How many sources are shown in tiles.
-    Q_PROPERTY(int tileCount READ tileCount NOTIFY tileCountChanged FINAL)
+    Q_PROPERTY(int                                     tileCount            READ tileCount                                NOTIFY tileCountChanged            FINAL)
     /// How many tiles the row of tiles has room for, which it tells while it is shown: no more sources than that play
     /// in tiles, whatever VideoSettings::maxVideoTiles allows. A row that is no longer shown tells 0 once it has been
     /// out of view for idleSourceGraceMs. -1 until a row tells, which leaves no room either: no row shows tiles.
-    Q_PROPERTY(int tileRoom READ tileRoom WRITE setTileRoom NOTIFY tileRoomChanged FINAL)
-    /// VideoStreamController::kIdleGrace in milliseconds, for the row of tiles.
-    Q_PROPERTY(int idleSourceGraceMs READ idleSourceGraceMs CONSTANT FINAL)
+    Q_PROPERTY(int                                     tileRoom             READ tileRoom             WRITE setTileRoom   NOTIFY tileRoomChanged             FINAL)
     /// The telemetry VideoView shows over the primary stream or the USB camera: empty while
     /// VideoSettings::showTelemetryOverlay is off.
-    Q_PROPERTY(QString telemetryOverlayText READ telemetryOverlayText NOTIFY telemetryOverlayTextChanged FINAL)
+    Q_PROPERTY(QString                                 telemetryOverlayText READ telemetryOverlayText                     NOTIFY telemetryOverlayTextChanged FINAL)
+    // clang-format on
 
     friend class TopLevelViewsTest;
     friend class VideoManagerInitTest;

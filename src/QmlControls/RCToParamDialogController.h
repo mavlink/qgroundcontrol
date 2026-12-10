@@ -11,12 +11,16 @@ class RCToParamDialogController : public QObject
     Q_OBJECT
     QML_ELEMENT
     Q_MOC_INCLUDE("Fact.h")
-    Q_PROPERTY(Fact *tuningFact READ tuningFact WRITE setTuningFact NOTIFY tuningFactChanged)
-    Q_PROPERTY(Fact *scale      READ scale                          CONSTANT)
-    Q_PROPERTY(Fact *center     READ center                         CONSTANT)
-    Q_PROPERTY(Fact *min        READ min                            CONSTANT)
-    Q_PROPERTY(Fact *max        READ max                            CONSTANT)
-    Q_PROPERTY(bool  ready      MEMBER _ready                       NOTIFY readyChanged) // true: editing can begin, false: still waiting for param update from vehicle
+
+    // clang-format off
+    Q_PROPERTY(Fact* scale  READ scale  CONSTANT)
+    Q_PROPERTY(Fact* center READ center CONSTANT)
+    Q_PROPERTY(Fact* min    READ min    CONSTANT)
+    Q_PROPERTY(Fact* max    READ max    CONSTANT)
+
+    Q_PROPERTY(Fact* tuningFact READ   tuningFact WRITE setTuningFact NOTIFY tuningFactChanged)
+    Q_PROPERTY(bool  ready      MEMBER _ready                         NOTIFY readyChanged)  // true: editing can begin, false: still waiting for param update from vehicle
+    // clang-format on
 
 public:
     explicit RCToParamDialogController(QObject *parent = nullptr);

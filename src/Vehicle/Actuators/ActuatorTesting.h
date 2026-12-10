@@ -23,12 +23,14 @@ public:
         : QObject(parent), _label(label), _min(min), _max(max), _defaultValue(defaultValue), _function(function),
           _isMotor(isMotor) {}
 
-    Q_PROPERTY(QString label              READ label                             CONSTANT)
-    Q_PROPERTY(float min                  READ min                               CONSTANT)
-    Q_PROPERTY(float max                  READ max                               CONSTANT)
-    Q_PROPERTY(float defaultValue         READ defaultValue                      CONSTANT)
-    Q_PROPERTY(int function               READ function                          CONSTANT)
-    Q_PROPERTY(bool isMotor               READ isMotor                           CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString label        READ label        CONSTANT)
+    Q_PROPERTY(float   min          READ min          CONSTANT)
+    Q_PROPERTY(float   max          READ max          CONSTANT)
+    Q_PROPERTY(float   defaultValue READ defaultValue CONSTANT)
+    Q_PROPERTY(int     function     READ function     CONSTANT)
+    Q_PROPERTY(bool    isMotor      READ isMotor      CONSTANT)
+    // clang-format on
 
     const QString& label() const { return _label; }
     float min() const { return _min; }
@@ -54,9 +56,11 @@ public:
 
     ~ActuatorTest();
 
-    Q_PROPERTY(QmlObjectListModel* actuators         READ actuators                NOTIFY actuatorsChanged)
-    Q_PROPERTY(Actuator* allMotorsActuator           READ allMotorsActuator        NOTIFY actuatorsChanged)
-    Q_PROPERTY(bool hadFailure                       READ hadFailure               NOTIFY hadFailureChanged)
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* actuators         READ actuators         NOTIFY actuatorsChanged)
+    Q_PROPERTY(Actuator*           allMotorsActuator READ allMotorsActuator NOTIFY actuatorsChanged)
+    Q_PROPERTY(bool                hadFailure        READ hadFailure        NOTIFY hadFailureChanged)
+    // clang-format on
 
     QmlObjectListModel* actuators() { return _actuators; }
     Actuator* allMotorsActuator() { return _allMotorsActuator; }

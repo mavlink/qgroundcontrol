@@ -20,14 +20,17 @@
 struct NTRIPMountpoint
 {
     Q_GADGET
+
+    // clang-format off
     Q_PROPERTY(QString mountpoint MEMBER mountpoint FINAL)
-    Q_PROPERTY(QString format MEMBER format FINAL)
-    Q_PROPERTY(QString navSystem MEMBER navSystem FINAL)
-    Q_PROPERTY(QString country MEMBER country FINAL)
-    Q_PROPERTY(int bitrate MEMBER bitrate FINAL)
-    Q_PROPERTY(double distanceKm MEMBER distanceKm FINAL)
+    Q_PROPERTY(QString format     MEMBER format     FINAL)
+    Q_PROPERTY(QString navSystem  MEMBER navSystem  FINAL)
+    Q_PROPERTY(QString country    MEMBER country    FINAL)
+    Q_PROPERTY(int     bitrate    MEMBER bitrate    FINAL)
+    Q_PROPERTY(double  distanceKm MEMBER distanceKm FINAL)
     /// The format, navigation systems, country, bitrate and distance that are known, as one line.
-    Q_PROPERTY(QString details READ details FINAL)
+    Q_PROPERTY(QString details    READ   details    FINAL)
+    // clang-format on
 
 public:
     QString mountpoint;
@@ -59,7 +62,10 @@ struct QRangeModel::RowOptions<NTRIPMountpoint>
 class NTRIPSourceTableModel : public QRangeModel
 {
     Q_OBJECT
+
+    // clang-format off
     Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+    // clang-format on
 
 public:
     /// Roles follow the NTRIPMountpoint property order, as QRangeModel assigns them.
@@ -96,7 +102,10 @@ private:
 class NTRIPSourceTableSortModel : public QSortFilterProxyModel
 {
     Q_OBJECT
+
+    // clang-format off
     Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
+    // clang-format on
 
 public:
     explicit NTRIPSourceTableSortModel(NTRIPSourceTableModel* source, QObject* parent = nullptr);

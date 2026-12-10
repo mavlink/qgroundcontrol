@@ -17,9 +17,12 @@ class FactGroup : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
-    Q_PROPERTY(QStringList  factNames           READ factNames          NOTIFY factNamesChanged)
-    Q_PROPERTY(QStringList  factGroupNames      READ factGroupNames     NOTIFY factGroupNamesChanged)
-    Q_PROPERTY(bool         telemetryAvailable  READ telemetryAvailable NOTIFY telemetryAvailableChanged)   ///< false: No telemetry for these values has been received
+
+    // clang-format off
+    Q_PROPERTY(QStringList factNames          READ factNames          NOTIFY factNamesChanged)
+    Q_PROPERTY(QStringList factGroupNames     READ factGroupNames     NOTIFY factGroupNamesChanged)
+    Q_PROPERTY(bool        telemetryAvailable READ telemetryAvailable NOTIFY telemetryAvailableChanged)  ///< false: No telemetry for these values has been received
+    // clang-format on
 
 public:
     explicit FactGroup(int updateRateMsecs, const QString &metaDataFile, QObject *parent = nullptr, bool ignoreCamelCase = false);

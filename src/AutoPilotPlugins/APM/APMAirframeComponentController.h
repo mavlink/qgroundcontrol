@@ -17,7 +17,11 @@ class APMAirframeComponentController : public FactPanelController
     Q_OBJECT
     QML_ELEMENT
     Q_MOC_INCLUDE("QmlObjectListModel.h")
-    Q_PROPERTY(QmlObjectListModel *frameClassModel MEMBER _frameClassModel CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* frameClassModel MEMBER _frameClassModel CONSTANT)
+    // clang-format on
+
 #ifdef QGC_UNITTEST_BUILD
     friend class APMAirframeComponentControllerTest; // Unit test
 #endif
@@ -46,15 +50,19 @@ private:
 class APMFrameClass : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(QString      name                    MEMBER _name                    CONSTANT)
-    Q_PROPERTY(int          frameClass              MEMBER _frameClass              CONSTANT)
-    Q_PROPERTY(int          frameType               READ   frameType                NOTIFY frameTypeChanged)
-    Q_PROPERTY(QStringList  frameTypeEnumStrings    MEMBER _frameTypeEnumStrings    CONSTANT)
-    Q_PROPERTY(QVariantList frameTypeEnumValues     MEMBER _frameTypeEnumValues     CONSTANT)
-    Q_PROPERTY(int          defaultFrameType        MEMBER _defaultFrameType        CONSTANT)
-    Q_PROPERTY(QString      imageResource           READ   imageResource            NOTIFY imageResourceChanged)
-    Q_PROPERTY(QString      imageResourceDefault    MEMBER _imageResourceDefault    CONSTANT)
-    Q_PROPERTY(bool         frameTypeSupported      MEMBER _frameTypeSupported      CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(QString      name                 MEMBER _name                 CONSTANT)
+    Q_PROPERTY(int          frameClass           MEMBER _frameClass           CONSTANT)
+    Q_PROPERTY(QStringList  frameTypeEnumStrings MEMBER _frameTypeEnumStrings CONSTANT)
+    Q_PROPERTY(QVariantList frameTypeEnumValues  MEMBER _frameTypeEnumValues  CONSTANT)
+    Q_PROPERTY(int          defaultFrameType     MEMBER _defaultFrameType     CONSTANT)
+    Q_PROPERTY(QString      imageResourceDefault MEMBER _imageResourceDefault CONSTANT)
+    Q_PROPERTY(bool         frameTypeSupported   MEMBER _frameTypeSupported   CONSTANT)
+
+    Q_PROPERTY(int     frameType     READ frameType     NOTIFY frameTypeChanged)
+    Q_PROPERTY(QString imageResource READ imageResource NOTIFY imageResourceChanged)
+    // clang-format on
 
 public:
     explicit APMFrameClass(const QString &name, bool copter, int frameClass, Fact *frameTypeFact, QObject *parent = nullptr);

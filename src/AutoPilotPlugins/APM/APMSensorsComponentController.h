@@ -17,57 +17,49 @@ class APMSensorsComponentController : public FactPanelController
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(QQuickItem* statusLog                        MEMBER _statusLog)
-    Q_PROPERTY(QQuickItem* progressBar                      MEMBER _progressBar)
 
-    Q_PROPERTY(QQuickItem* nextButton                       MEMBER _nextButton)
-    Q_PROPERTY(QQuickItem* cancelButton                     MEMBER _cancelButton)
-    Q_PROPERTY(QQuickItem* orientationCalAreaHelpText       MEMBER _orientationCalAreaHelpText)
-
-    Q_PROPERTY(bool compassSetupNeeded                      READ compassSetupNeeded                         NOTIFY setupNeededChanged)
-    Q_PROPERTY(bool accelSetupNeeded                        READ accelSetupNeeded                           NOTIFY setupNeededChanged)
-
-    Q_PROPERTY(bool showOrientationCalArea                  MEMBER _showOrientationCalArea                  NOTIFY showOrientationCalAreaChanged)
-
-    Q_PROPERTY(bool orientationCalDownSideDone              MEMBER _orientationCalDownSideDone              NOTIFY orientationCalSidesDoneChanged)
-    Q_PROPERTY(bool orientationCalUpsideDownSideDone        MEMBER _orientationCalUpsideDownSideDone        NOTIFY orientationCalSidesDoneChanged)
-    Q_PROPERTY(bool orientationCalLeftSideDone              MEMBER _orientationCalLeftSideDone              NOTIFY orientationCalSidesDoneChanged)
-    Q_PROPERTY(bool orientationCalRightSideDone             MEMBER _orientationCalRightSideDone             NOTIFY orientationCalSidesDoneChanged)
-    Q_PROPERTY(bool orientationCalNoseDownSideDone          MEMBER _orientationCalNoseDownSideDone          NOTIFY orientationCalSidesDoneChanged)
-    Q_PROPERTY(bool orientationCalTailDownSideDone          MEMBER _orientationCalTailDownSideDone          NOTIFY orientationCalSidesDoneChanged)
-
-    Q_PROPERTY(bool orientationCalDownSideVisible           MEMBER _orientationCalDownSideVisible           NOTIFY orientationCalSidesVisibleChanged)
-    Q_PROPERTY(bool orientationCalUpsideDownSideVisible     MEMBER _orientationCalUpsideDownSideVisible     NOTIFY orientationCalSidesVisibleChanged)
-    Q_PROPERTY(bool orientationCalLeftSideVisible           MEMBER _orientationCalLeftSideVisible           NOTIFY orientationCalSidesVisibleChanged)
-    Q_PROPERTY(bool orientationCalRightSideVisible          MEMBER _orientationCalRightSideVisible          NOTIFY orientationCalSidesVisibleChanged)
-    Q_PROPERTY(bool orientationCalNoseDownSideVisible       MEMBER _orientationCalNoseDownSideVisible       NOTIFY orientationCalSidesVisibleChanged)
-    Q_PROPERTY(bool orientationCalTailDownSideVisible       MEMBER _orientationCalTailDownSideVisible       NOTIFY orientationCalSidesVisibleChanged)
-
-    Q_PROPERTY(bool orientationCalDownSideInProgress        MEMBER _orientationCalDownSideInProgress        NOTIFY orientationCalSidesInProgressChanged)
-    Q_PROPERTY(bool orientationCalUpsideDownSideInProgress  MEMBER _orientationCalUpsideDownSideInProgress  NOTIFY orientationCalSidesInProgressChanged)
-    Q_PROPERTY(bool orientationCalLeftSideInProgress        MEMBER _orientationCalLeftSideInProgress        NOTIFY orientationCalSidesInProgressChanged)
-    Q_PROPERTY(bool orientationCalRightSideInProgress       MEMBER _orientationCalRightSideInProgress       NOTIFY orientationCalSidesInProgressChanged)
-    Q_PROPERTY(bool orientationCalNoseDownSideInProgress    MEMBER _orientationCalNoseDownSideInProgress    NOTIFY orientationCalSidesInProgressChanged)
-    Q_PROPERTY(bool orientationCalTailDownSideInProgress    MEMBER _orientationCalTailDownSideInProgress    NOTIFY orientationCalSidesInProgressChanged)
-
-    Q_PROPERTY(bool orientationCalDownSideRotate            MEMBER _orientationCalDownSideRotate            NOTIFY orientationCalSidesRotateChanged)
-    Q_PROPERTY(bool orientationCalUpsideDownSideRotate      MEMBER _orientationCalUpsideDownSideRotate      NOTIFY orientationCalSidesRotateChanged)
-    Q_PROPERTY(bool orientationCalLeftSideRotate            MEMBER _orientationCalLeftSideRotate            NOTIFY orientationCalSidesRotateChanged)
-    Q_PROPERTY(bool orientationCalRightSideRotate           MEMBER _orientationCalRightSideRotate           NOTIFY orientationCalSidesRotateChanged)
-    Q_PROPERTY(bool orientationCalNoseDownSideRotate        MEMBER _orientationCalNoseDownSideRotate        NOTIFY orientationCalSidesRotateChanged)
-    Q_PROPERTY(bool orientationCalTailDownSideRotate        MEMBER _orientationCalTailDownSideRotate        NOTIFY orientationCalSidesRotateChanged)
-
-    Q_PROPERTY(bool waitingForCancel                        MEMBER _waitingForCancel                        NOTIFY waitingForCancelChanged)
-
-    Q_PROPERTY(bool calibrationActive                       READ calibrationActive                          NOTIFY calibrationActiveChanged)
-
-    Q_PROPERTY(bool compass1CalSucceeded                    READ compass1CalSucceeded                       NOTIFY compass1CalSucceededChanged)
-    Q_PROPERTY(bool compass2CalSucceeded                    READ compass2CalSucceeded                       NOTIFY compass2CalSucceededChanged)
-    Q_PROPERTY(bool compass3CalSucceeded                    READ compass3CalSucceeded                       NOTIFY compass3CalSucceededChanged)
-
-    Q_PROPERTY(double compass1CalFitness                    READ compass1CalFitness                         NOTIFY compass1CalFitnessChanged)
-    Q_PROPERTY(double compass2CalFitness                    READ compass2CalFitness                         NOTIFY compass2CalFitnessChanged)
-    Q_PROPERTY(double compass3CalFitness                    READ compass3CalFitness                         NOTIFY compass3CalFitnessChanged)
+    // clang-format off
+    Q_PROPERTY(QQuickItem* statusLog                              MEMBER _statusLog)
+    Q_PROPERTY(QQuickItem* progressBar                            MEMBER _progressBar)
+    Q_PROPERTY(QQuickItem* nextButton                             MEMBER _nextButton)
+    Q_PROPERTY(QQuickItem* cancelButton                           MEMBER _cancelButton)
+    Q_PROPERTY(QQuickItem* orientationCalAreaHelpText             MEMBER _orientationCalAreaHelpText)
+    Q_PROPERTY(bool        compassSetupNeeded                     READ   compassSetupNeeded                      NOTIFY setupNeededChanged)
+    Q_PROPERTY(bool        accelSetupNeeded                       READ   accelSetupNeeded                        NOTIFY setupNeededChanged)
+    Q_PROPERTY(bool        showOrientationCalArea                 MEMBER _showOrientationCalArea                 NOTIFY showOrientationCalAreaChanged)
+    Q_PROPERTY(bool        orientationCalDownSideDone             MEMBER _orientationCalDownSideDone             NOTIFY orientationCalSidesDoneChanged)
+    Q_PROPERTY(bool        orientationCalUpsideDownSideDone       MEMBER _orientationCalUpsideDownSideDone       NOTIFY orientationCalSidesDoneChanged)
+    Q_PROPERTY(bool        orientationCalLeftSideDone             MEMBER _orientationCalLeftSideDone             NOTIFY orientationCalSidesDoneChanged)
+    Q_PROPERTY(bool        orientationCalRightSideDone            MEMBER _orientationCalRightSideDone            NOTIFY orientationCalSidesDoneChanged)
+    Q_PROPERTY(bool        orientationCalNoseDownSideDone         MEMBER _orientationCalNoseDownSideDone         NOTIFY orientationCalSidesDoneChanged)
+    Q_PROPERTY(bool        orientationCalTailDownSideDone         MEMBER _orientationCalTailDownSideDone         NOTIFY orientationCalSidesDoneChanged)
+    Q_PROPERTY(bool        orientationCalDownSideVisible          MEMBER _orientationCalDownSideVisible          NOTIFY orientationCalSidesVisibleChanged)
+    Q_PROPERTY(bool        orientationCalUpsideDownSideVisible    MEMBER _orientationCalUpsideDownSideVisible    NOTIFY orientationCalSidesVisibleChanged)
+    Q_PROPERTY(bool        orientationCalLeftSideVisible          MEMBER _orientationCalLeftSideVisible          NOTIFY orientationCalSidesVisibleChanged)
+    Q_PROPERTY(bool        orientationCalRightSideVisible         MEMBER _orientationCalRightSideVisible         NOTIFY orientationCalSidesVisibleChanged)
+    Q_PROPERTY(bool        orientationCalNoseDownSideVisible      MEMBER _orientationCalNoseDownSideVisible      NOTIFY orientationCalSidesVisibleChanged)
+    Q_PROPERTY(bool        orientationCalTailDownSideVisible      MEMBER _orientationCalTailDownSideVisible      NOTIFY orientationCalSidesVisibleChanged)
+    Q_PROPERTY(bool        orientationCalDownSideInProgress       MEMBER _orientationCalDownSideInProgress       NOTIFY orientationCalSidesInProgressChanged)
+    Q_PROPERTY(bool        orientationCalUpsideDownSideInProgress MEMBER _orientationCalUpsideDownSideInProgress NOTIFY orientationCalSidesInProgressChanged)
+    Q_PROPERTY(bool        orientationCalLeftSideInProgress       MEMBER _orientationCalLeftSideInProgress       NOTIFY orientationCalSidesInProgressChanged)
+    Q_PROPERTY(bool        orientationCalRightSideInProgress      MEMBER _orientationCalRightSideInProgress      NOTIFY orientationCalSidesInProgressChanged)
+    Q_PROPERTY(bool        orientationCalNoseDownSideInProgress   MEMBER _orientationCalNoseDownSideInProgress   NOTIFY orientationCalSidesInProgressChanged)
+    Q_PROPERTY(bool        orientationCalTailDownSideInProgress   MEMBER _orientationCalTailDownSideInProgress   NOTIFY orientationCalSidesInProgressChanged)
+    Q_PROPERTY(bool        orientationCalDownSideRotate           MEMBER _orientationCalDownSideRotate           NOTIFY orientationCalSidesRotateChanged)
+    Q_PROPERTY(bool        orientationCalUpsideDownSideRotate     MEMBER _orientationCalUpsideDownSideRotate     NOTIFY orientationCalSidesRotateChanged)
+    Q_PROPERTY(bool        orientationCalLeftSideRotate           MEMBER _orientationCalLeftSideRotate           NOTIFY orientationCalSidesRotateChanged)
+    Q_PROPERTY(bool        orientationCalRightSideRotate          MEMBER _orientationCalRightSideRotate          NOTIFY orientationCalSidesRotateChanged)
+    Q_PROPERTY(bool        orientationCalNoseDownSideRotate       MEMBER _orientationCalNoseDownSideRotate       NOTIFY orientationCalSidesRotateChanged)
+    Q_PROPERTY(bool        orientationCalTailDownSideRotate       MEMBER _orientationCalTailDownSideRotate       NOTIFY orientationCalSidesRotateChanged)
+    Q_PROPERTY(bool        waitingForCancel                       MEMBER _waitingForCancel                       NOTIFY waitingForCancelChanged)
+    Q_PROPERTY(bool        calibrationActive                      READ   calibrationActive                       NOTIFY calibrationActiveChanged)
+    Q_PROPERTY(bool        compass1CalSucceeded                   READ   compass1CalSucceeded                    NOTIFY compass1CalSucceededChanged)
+    Q_PROPERTY(bool        compass2CalSucceeded                   READ   compass2CalSucceeded                    NOTIFY compass2CalSucceededChanged)
+    Q_PROPERTY(bool        compass3CalSucceeded                   READ   compass3CalSucceeded                    NOTIFY compass3CalSucceededChanged)
+    Q_PROPERTY(double      compass1CalFitness                     READ   compass1CalFitness                      NOTIFY compass1CalFitnessChanged)
+    Q_PROPERTY(double      compass2CalFitness                     READ   compass2CalFitness                      NOTIFY compass2CalFitnessChanged)
+    Q_PROPERTY(double      compass3CalFitness                     READ   compass3CalFitness                      NOTIFY compass3CalFitnessChanged)
+    // clang-format on
 
 public:
     explicit APMSensorsComponentController(QObject *parent = nullptr);

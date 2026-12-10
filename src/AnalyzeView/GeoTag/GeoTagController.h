@@ -52,20 +52,23 @@ class GeoTagController : public QObject
     QML_SINGLETON
     Q_MOC_INCLUDE("GeoTagImageModel.h")
 
-    Q_PROPERTY(QString           logFile         READ logFile        WRITE setLogFile        NOTIFY logFileChanged)
-    Q_PROPERTY(QString           imageDirectory  READ imageDirectory WRITE setImageDirectory NOTIFY imageDirectoryChanged)
-    Q_PROPERTY(QString           saveDirectory   READ saveDirectory  WRITE setSaveDirectory  NOTIFY saveDirectoryChanged)
-    Q_PROPERTY(QString           errorMessage    READ errorMessage                           NOTIFY errorMessageChanged)
-    Q_PROPERTY(double            progress        READ progress                               NOTIFY progressChanged)
-    Q_PROPERTY(bool              inProgress      READ inProgress                             NOTIFY inProgressChanged)
-    Q_PROPERTY(int               taggedCount     READ taggedCount                            NOTIFY taggingCompleteChanged)
-    Q_PROPERTY(int               skippedCount    READ skippedCount                           NOTIFY taggingCompleteChanged)
-    Q_PROPERTY(int               failedCount     READ failedCount                            NOTIFY taggingCompleteChanged)
-    Q_PROPERTY(double            timeOffsetSecs  READ timeOffsetSecs  WRITE setTimeOffsetSecs  NOTIFY timeOffsetSecsChanged)
-    Q_PROPERTY(double            toleranceSecs   READ toleranceSecs   WRITE setToleranceSecs   NOTIFY toleranceSecsChanged)
-    Q_PROPERTY(bool              previewMode     READ previewMode     WRITE setPreviewMode     NOTIFY previewModeChanged)
-    Q_PROPERTY(bool              recursiveScan   READ recursiveScan   WRITE setRecursiveScan   NOTIFY recursiveScanChanged)
-    Q_PROPERTY(GeoTagImageModel* imageModel      READ imageModel                             CONSTANT)
+    // clang-format off
+    Q_PROPERTY(GeoTagImageModel* imageModel READ imageModel CONSTANT)
+
+    Q_PROPERTY(QString logFile        READ logFile        WRITE setLogFile        NOTIFY logFileChanged)
+    Q_PROPERTY(QString imageDirectory READ imageDirectory WRITE setImageDirectory NOTIFY imageDirectoryChanged)
+    Q_PROPERTY(QString saveDirectory  READ saveDirectory  WRITE setSaveDirectory  NOTIFY saveDirectoryChanged)
+    Q_PROPERTY(QString errorMessage   READ errorMessage                           NOTIFY errorMessageChanged)
+    Q_PROPERTY(double  progress       READ progress                               NOTIFY progressChanged)
+    Q_PROPERTY(bool    inProgress     READ inProgress                             NOTIFY inProgressChanged)
+    Q_PROPERTY(int     taggedCount    READ taggedCount                            NOTIFY taggingCompleteChanged)
+    Q_PROPERTY(int     skippedCount   READ skippedCount                           NOTIFY taggingCompleteChanged)
+    Q_PROPERTY(int     failedCount    READ failedCount                            NOTIFY taggingCompleteChanged)
+    Q_PROPERTY(double  timeOffsetSecs READ timeOffsetSecs WRITE setTimeOffsetSecs NOTIFY timeOffsetSecsChanged)
+    Q_PROPERTY(double  toleranceSecs  READ toleranceSecs  WRITE setToleranceSecs  NOTIFY toleranceSecsChanged)
+    Q_PROPERTY(bool    previewMode    READ previewMode    WRITE setPreviewMode    NOTIFY previewModeChanged)
+    Q_PROPERTY(bool    recursiveScan  READ recursiveScan  WRITE setRecursiveScan  NOTIFY recursiveScanChanged)
+    // clang-format on
 
 public:
     explicit GeoTagController(QObject *parent = nullptr);

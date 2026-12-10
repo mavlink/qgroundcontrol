@@ -18,17 +18,20 @@ public:
 
     const QGCMapPolyline& operator=(const QGCMapPolyline& other);
 
-    Q_PROPERTY(int                  count       READ count                                  NOTIFY countChanged)
-    Q_PROPERTY(QVariantList         path        READ path                                   NOTIFY pathChanged)
-    Q_PROPERTY(QVariantList         dragPath    READ path                                   NOTIFY dragPathChanged)
-    Q_PROPERTY(QmlObjectListModel*  pathModel   READ qmlPathModel                           CONSTANT)
-    Q_PROPERTY(bool                 dirty       READ dirty          WRITE setDirty          NOTIFY dirtyChanged)
-    Q_PROPERTY(bool                 interactive READ interactive    WRITE setInteractive    NOTIFY interactiveChanged)
-    Q_PROPERTY(bool                 vertexDrag  READ vertexDrag     WRITE setVertexDrag     NOTIFY vertexDragChanged)
-    Q_PROPERTY(bool                 isValid     READ isValid                                NOTIFY isValidChanged)
-    Q_PROPERTY(bool                 empty       READ empty                                  NOTIFY isEmptyChanged)
-    Q_PROPERTY(bool                 traceMode   READ traceMode      WRITE setTraceMode      NOTIFY traceModeChanged)
-    Q_PROPERTY(int              selectedVertex  READ selectedVertex WRITE selectVertex      NOTIFY selectedVertexChanged)
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* pathModel READ qmlPathModel CONSTANT)
+
+    Q_PROPERTY(int          count          READ count                               NOTIFY countChanged)
+    Q_PROPERTY(QVariantList path           READ path                                NOTIFY pathChanged)
+    Q_PROPERTY(QVariantList dragPath       READ path                                NOTIFY dragPathChanged)
+    Q_PROPERTY(bool         dirty          READ dirty          WRITE setDirty       NOTIFY dirtyChanged)
+    Q_PROPERTY(bool         interactive    READ interactive    WRITE setInteractive NOTIFY interactiveChanged)
+    Q_PROPERTY(bool         vertexDrag     READ vertexDrag     WRITE setVertexDrag  NOTIFY vertexDragChanged)
+    Q_PROPERTY(bool         isValid        READ isValid                             NOTIFY isValidChanged)
+    Q_PROPERTY(bool         empty          READ empty                               NOTIFY isEmptyChanged)
+    Q_PROPERTY(bool         traceMode      READ traceMode      WRITE setTraceMode   NOTIFY traceModeChanged)
+    Q_PROPERTY(int          selectedVertex READ selectedVertex WRITE selectVertex   NOTIFY selectedVertexChanged)
+    // clang-format on
 
     Q_INVOKABLE void clear(void);
     Q_INVOKABLE void appendVertex(const QGeoCoordinate& coordinate);

@@ -39,18 +39,22 @@ class QGCCorePlugin : public QObject
     QML_UNCREATABLE("")
     Q_MOC_INCLUDE("QGCOptions.h")
     Q_MOC_INCLUDE("QmlObjectListModel.h")
-    Q_PROPERTY(bool showAdvancedUI                      READ showAdvancedUI                     WRITE _setShowAdvancedUI    NOTIFY showAdvancedUIChanged)
-    Q_PROPERTY(bool showTouchAreas                      READ showTouchAreas                     WRITE _setShowTouchAreas    NOTIFY showTouchAreasChanged)
-    Q_PROPERTY(bool showInitialSetupVehiclePreferences  READ showInitialSetupVehiclePreferences                              CONSTANT)
-    Q_PROPERTY(bool showInitialSetupMeasurementUnits    READ showInitialSetupMeasurementUnits                                CONSTANT)
-    Q_PROPERTY(int defaultSettings                      READ defaultSettings                                                CONSTANT)
-    Q_PROPERTY(int initialSetupPromptId                 MEMBER kInitialSetupPromptId                                       CONSTANT)
-    Q_PROPERTY(const QGCOptions *options                READ options                                                        CONSTANT)
-    Q_PROPERTY(const QmlObjectListModel* customGeoMapItems READ customGeoMapItems CONSTANT)
-    Q_PROPERTY(QString showAdvancedUIMessage            READ showAdvancedUIMessage                                          CONSTANT)
-    Q_PROPERTY(QString stableDownloadUrl                READ stableDownloadUrl                                              CONSTANT)
-    Q_PROPERTY(QVariantList analyzePages                READ analyzePages                                                   CONSTANT)
-    Q_PROPERTY(QVariantList toolBarIndicators           READ toolBarIndicators                                              CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(int                       defaultSettings                    READ   defaultSettings                    CONSTANT)
+    Q_PROPERTY(int                       initialSetupPromptId               MEMBER kInitialSetupPromptId              CONSTANT)
+    Q_PROPERTY(QString                   showAdvancedUIMessage              READ   showAdvancedUIMessage              CONSTANT)
+    Q_PROPERTY(QString                   stableDownloadUrl                  READ   stableDownloadUrl                  CONSTANT)
+    Q_PROPERTY(QVariantList              analyzePages                       READ   analyzePages                       CONSTANT)
+    Q_PROPERTY(QVariantList              toolBarIndicators                  READ   toolBarIndicators                  CONSTANT)
+    Q_PROPERTY(bool                      showInitialSetupVehiclePreferences READ   showInitialSetupVehiclePreferences CONSTANT)
+    Q_PROPERTY(bool                      showInitialSetupMeasurementUnits   READ   showInitialSetupMeasurementUnits   CONSTANT)
+    Q_PROPERTY(const QGCOptions*         options                            READ   options                            CONSTANT)
+    Q_PROPERTY(const QmlObjectListModel* customGeoMapItems                  READ   customGeoMapItems                  CONSTANT)
+
+    Q_PROPERTY(bool showAdvancedUI READ showAdvancedUI WRITE _setShowAdvancedUI NOTIFY showAdvancedUIChanged)
+    Q_PROPERTY(bool showTouchAreas READ showTouchAreas WRITE _setShowTouchAreas NOTIFY showTouchAreasChanged)
+    // clang-format on
 
 public:
     explicit QGCCorePlugin(QObject *parent = nullptr);

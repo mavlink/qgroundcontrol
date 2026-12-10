@@ -25,8 +25,11 @@ class SerialPortManager : public QObject
     friend class GPSReceiverConnectionPolicyTest;
     friend class LinkManagerTest;
 
-    Q_PROPERTY(QStringList serialPorts READ serialPorts NOTIFY serialPortsChanged)
+    // clang-format off
     Q_PROPERTY(QStringList serialBaudRates READ supportedBaudRates CONSTANT)
+
+    Q_PROPERTY(QStringList serialPorts READ serialPorts NOTIFY serialPortsChanged)
+    // clang-format on
 
 public:
     struct Port

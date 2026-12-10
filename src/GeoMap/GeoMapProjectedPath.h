@@ -35,13 +35,16 @@ class GeoMapProjectedPath : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(QVariantList coordinates READ coordinates WRITE setCoordinates NOTIFY coordinatesChanged)
-    Q_PROPERTY(GeoScene* scene READ scene WRITE setScene NOTIFY sceneChanged)
-    Q_PROPERTY(SurfacePatchModel* surfaceModel READ surfaceModel WRITE setSurfaceModel NOTIFY surfaceModelChanged)
+
+    // clang-format off
+    Q_PROPERTY(QVariantList             coordinates  READ coordinates  WRITE setCoordinates  NOTIFY coordinatesChanged)
+    Q_PROPERTY(GeoScene*                scene        READ scene        WRITE setScene        NOTIFY sceneChanged)
+    Q_PROPERTY(SurfacePatchModel*       surfaceModel READ surfaceModel WRITE setSurfaceModel NOTIFY surfaceModelChanged)
     Q_PROPERTY(GeoMapItem::AltitudeMode altitudeMode READ altitudeMode WRITE setAltitudeMode NOTIFY altitudeModeChanged)
-    Q_PROPERTY(QVariantList screenPoints READ screenPoints NOTIFY screenPointsChanged)
-    Q_PROPERTY(bool projected READ projected NOTIFY projectedChanged)
-    Q_PROPERTY(QVariantList screenLines READ screenLines NOTIFY screenLinesChanged)
+    Q_PROPERTY(QVariantList             screenPoints READ screenPoints                       NOTIFY screenPointsChanged)
+    Q_PROPERTY(bool                     projected    READ projected                          NOTIFY projectedChanged)
+    Q_PROPERTY(QVariantList             screenLines  READ screenLines                        NOTIFY screenLinesChanged)
+    // clang-format on
 
 public:
     explicit GeoMapProjectedPath(QObject* parent = nullptr);

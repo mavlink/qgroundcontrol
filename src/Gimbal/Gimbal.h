@@ -8,22 +8,26 @@ class GimbalController;
 class Gimbal : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact     *absoluteRoll           READ absoluteRoll               CONSTANT)
-    Q_PROPERTY(Fact     *absolutePitch          READ absolutePitch              CONSTANT)
-    Q_PROPERTY(Fact     *bodyYaw                READ bodyYaw                    CONSTANT)
-    Q_PROPERTY(Fact     *absoluteYaw            READ absoluteYaw                CONSTANT)
-    Q_PROPERTY(Fact     *deltaYaw               READ deltaYaw                   CONSTANT)
-    Q_PROPERTY(Fact     *deviceId               READ deviceId                   CONSTANT)
-    Q_PROPERTY(Fact     *managerCompid          READ managerCompid              CONSTANT)
-    Q_PROPERTY(QString deviceName READ deviceName NOTIFY deviceNameChanged)
-    Q_PROPERTY(float    pitchRate               READ pitchRate                  NOTIFY pitchRateChanged)
-    Q_PROPERTY(float    yawRate                 READ yawRate                    NOTIFY yawRateChanged)
-    Q_PROPERTY(bool     yawLock                 READ yawLock                    NOTIFY yawLockChanged)
-    Q_PROPERTY(bool     retracted               READ retracted                  NOTIFY retractedChanged)
-    Q_PROPERTY(bool     gimbalHaveControl       READ gimbalHaveControl          NOTIFY gimbalHaveControlChanged)
-    Q_PROPERTY(bool     gimbalOthersHaveControl READ gimbalOthersHaveControl    NOTIFY gimbalOthersHaveControlChanged)
-    Q_PROPERTY(bool     supportsRetract         READ supportsRetract            NOTIFY capabilityFlagsChanged)
-    Q_PROPERTY(bool     supportsYawLock         READ supportsYawLock            NOTIFY capabilityFlagsChanged)
+
+    // clang-format off
+    Q_PROPERTY(Fact* absoluteRoll  READ absoluteRoll  CONSTANT)
+    Q_PROPERTY(Fact* absolutePitch READ absolutePitch CONSTANT)
+    Q_PROPERTY(Fact* bodyYaw       READ bodyYaw       CONSTANT)
+    Q_PROPERTY(Fact* absoluteYaw   READ absoluteYaw   CONSTANT)
+    Q_PROPERTY(Fact* deltaYaw      READ deltaYaw      CONSTANT)
+    Q_PROPERTY(Fact* deviceId      READ deviceId      CONSTANT)
+    Q_PROPERTY(Fact* managerCompid READ managerCompid CONSTANT)
+
+    Q_PROPERTY(QString deviceName              READ deviceName              NOTIFY deviceNameChanged)
+    Q_PROPERTY(float   pitchRate               READ pitchRate               NOTIFY pitchRateChanged)
+    Q_PROPERTY(float   yawRate                 READ yawRate                 NOTIFY yawRateChanged)
+    Q_PROPERTY(bool    yawLock                 READ yawLock                 NOTIFY yawLockChanged)
+    Q_PROPERTY(bool    retracted               READ retracted               NOTIFY retractedChanged)
+    Q_PROPERTY(bool    gimbalHaveControl       READ gimbalHaveControl       NOTIFY gimbalHaveControlChanged)
+    Q_PROPERTY(bool    gimbalOthersHaveControl READ gimbalOthersHaveControl NOTIFY gimbalOthersHaveControlChanged)
+    Q_PROPERTY(bool    supportsRetract         READ supportsRetract         NOTIFY capabilityFlagsChanged)
+    Q_PROPERTY(bool    supportsYawLock         READ supportsYawLock         NOTIFY capabilityFlagsChanged)
+    // clang-format on
 
     friend class GimbalController;
 

@@ -139,138 +139,132 @@ public:
     };
     Q_ENUM(CheckList)
 
-    Q_PROPERTY(quint32 id READ id CONSTANT)
-    Q_PROPERTY(AutoPilotPlugin*     autopilotPlugin             MEMBER _autopilotPlugin                                             CONSTANT)
-    Q_PROPERTY(QGeoCoordinate       coordinate                  READ coordinate                                                     NOTIFY coordinateChanged)
-    Q_PROPERTY(QGeoCoordinate       homePosition                READ homePosition                                                   NOTIFY homePositionChanged)
-    Q_PROPERTY(QGeoCoordinate       armedPosition               READ armedPosition                                                  NOTIFY armedPositionChanged)
-    Q_PROPERTY(bool                 armed                       READ armed                      WRITE setArmedShowError             NOTIFY armedChanged)
-    Q_PROPERTY(bool                 autoDisarm                  READ autoDisarm                                                     NOTIFY autoDisarmChanged)
-    Q_PROPERTY(bool                 flightModeSetAvailable      READ flightModeSetAvailable                                         CONSTANT)
-    Q_PROPERTY(QStringList          flightModes                 READ flightModes                                                    NOTIFY flightModesChanged)
-    Q_PROPERTY(QString              flightMode                  READ flightMode                 WRITE setFlightMode                 NOTIFY flightModeChanged)
-    Q_PROPERTY(TrajectoryPoints*    trajectoryPoints            MEMBER _trajectoryPoints                                            CONSTANT)
-    Q_PROPERTY(QmlObjectListModel*  cameraTriggerPoints         READ cameraTriggerPoints                                            CONSTANT)
-    Q_PROPERTY(float                latitude                    READ latitude                                                       NOTIFY coordinateChanged)
-    Q_PROPERTY(float                longitude                   READ longitude                                                      NOTIFY coordinateChanged)
-    Q_PROPERTY(bool                 px4Firmware                 READ px4Firmware                                                    NOTIFY firmwareTypeChanged)
-    Q_PROPERTY(bool                 apmFirmware                 READ apmFirmware                                                    NOTIFY firmwareTypeChanged)
-    Q_PROPERTY(bool                 soloFirmware                READ soloFirmware               WRITE setSoloFirmware               NOTIFY soloFirmwareChanged)
-    Q_PROPERTY(bool                 genericFirmware             READ genericFirmware                                                CONSTANT)
-    Q_PROPERTY(uint                 messagesReceived            READ messagesReceived                                               NOTIFY messagesReceivedChanged)
-    Q_PROPERTY(uint                 messagesSent                READ messagesSent                                                   NOTIFY messagesSentChanged)
-    Q_PROPERTY(uint                 messagesLost                READ messagesLost                                                   NOTIFY messagesLostChanged)
-    Q_PROPERTY(bool                 airship                     READ airship                                                        NOTIFY vehicleTypeChanged)
-    Q_PROPERTY(bool                 fixedWing                   READ fixedWing                                                      NOTIFY vehicleTypeChanged)
-    Q_PROPERTY(bool                 multiRotor                  READ multiRotor                                                     NOTIFY vehicleTypeChanged)
-    Q_PROPERTY(bool                 vtol                        READ vtol                                                           NOTIFY vehicleTypeChanged)
-    Q_PROPERTY(bool                 rover                       READ rover                                                          NOTIFY vehicleTypeChanged)
-    Q_PROPERTY(bool                 sub                         READ sub                                                            NOTIFY vehicleTypeChanged)
-    Q_PROPERTY(VehicleSupports*     supports                    READ supports                                                       CONSTANT)
-    Q_PROPERTY(VehicleReadiness* readiness READ readiness CONSTANT)
-    Q_PROPERTY(QString              prearmError                 READ prearmError                WRITE setPrearmError                NOTIFY prearmErrorChanged)
-    Q_PROPERTY(int                  motorCount                  READ motorCount                                                     CONSTANT)
-    Q_PROPERTY(bool                 isOfflineEditingVehicle     READ isOfflineEditingVehicle                                        CONSTANT)
-    Q_PROPERTY(int                  sensorsPresentBits          READ sensorsPresentBits                                             NOTIFY sensorsPresentBitsChanged)
-    Q_PROPERTY(int                  sensorsEnabledBits          READ sensorsEnabledBits                                             NOTIFY sensorsEnabledBitsChanged)
-    Q_PROPERTY(int                  sensorsHealthBits           READ sensorsHealthBits                                              NOTIFY sensorsHealthBitsChanged)
-    Q_PROPERTY(int                  sensorsUnhealthyBits        READ sensorsUnhealthyBits                                           NOTIFY sensorsUnhealthyBitsChanged) ///< Combination of enabled and health
-    Q_PROPERTY(QString              missionFlightMode           READ missionFlightMode                                              CONSTANT)
-    Q_PROPERTY(QString              pauseFlightMode             READ pauseFlightMode                                                CONSTANT)
-    Q_PROPERTY(QString              rtlFlightMode               READ rtlFlightMode                                                  CONSTANT)
-    Q_PROPERTY(QString              smartRTLFlightMode          READ smartRTLFlightMode                                             CONSTANT)
-    Q_PROPERTY(QString              landFlightMode              READ landFlightMode                                                 CONSTANT)
-    Q_PROPERTY(QString              takeControlFlightMode       READ takeControlFlightMode                                          CONSTANT)
-    Q_PROPERTY(QString              followFlightMode            READ followFlightMode                                               CONSTANT)
-    Q_PROPERTY(QString              motorDetectionFlightMode    READ motorDetectionFlightMode                                       CONSTANT)
-    Q_PROPERTY(QString              stabilizedFlightMode        READ stabilizedFlightMode                                           CONSTANT)
-    Q_PROPERTY(QString              firmwareTypeString          READ firmwareTypeString                                             NOTIFY firmwareTypeChanged)
-    Q_PROPERTY(QString              vehicleTypeString           READ vehicleTypeString                                              NOTIFY vehicleTypeChanged)
-    Q_PROPERTY(QString              vehicleImageOpaque          READ vehicleImageOpaque                                             CONSTANT)
-    Q_PROPERTY(QString              vehicleImageOutline         READ vehicleImageOutline                                            CONSTANT)
-    Q_PROPERTY(QVariantList         toolIndicators              READ toolIndicators                                                 NOTIFY toolIndicatorsChanged)
-    Q_PROPERTY(bool              initialPlanRequestComplete     READ initialPlanRequestComplete                                     NOTIFY initialPlanRequestCompleteChanged)
-    Q_PROPERTY(QString              hobbsMeter                  READ hobbsMeter                                                     NOTIFY hobbsMeterChanged)
-    Q_PROPERTY(bool                 inFwdFlight                 READ inFwdFlight                                                    NOTIFY inFwdFlightChanged)
-    Q_PROPERTY(bool                 vtolInFwdFlight             READ vtolInFwdFlight            WRITE setVtolInFwdFlight            NOTIFY vtolInFwdFlightChanged)
-    Q_PROPERTY(quint64              mavlinkSentCount            READ mavlinkSentCount                                               NOTIFY mavlinkStatusChanged)
-    Q_PROPERTY(quint64              mavlinkReceivedCount        READ mavlinkReceivedCount                                           NOTIFY mavlinkStatusChanged)
-    Q_PROPERTY(quint64              mavlinkLossCount            READ mavlinkLossCount                                               NOTIFY mavlinkStatusChanged)
-    Q_PROPERTY(float                mavlinkLossPercent          READ mavlinkLossPercent                                             NOTIFY mavlinkStatusChanged)
-    Q_PROPERTY(GimbalController*    gimbalController            READ gimbalController                                               CONSTANT)
-    Q_PROPERTY(bool                 hasGripper                  READ hasGripper                                                     NOTIFY hasGripperChanged)
-    Q_PROPERTY(bool                 isROIEnabled                READ isROIEnabled                                                   NOTIFY isROIEnabledChanged)
-    Q_PROPERTY(double               roiRelativeAltitudeMeters   READ roiRelativeAltitudeMeters                                      NOTIFY roiRelativeAltitudeMetersChanged)
-    Q_PROPERTY(CheckList            checkListState              READ checkListState             WRITE setCheckListState             NOTIFY checkListStateChanged)
-    Q_PROPERTY(bool                 readyToFlyAvailable         READ readyToFlyAvailable                                            NOTIFY readyToFlyAvailableChanged)  ///< true: readyToFly signalling is available on this vehicle
-    Q_PROPERTY(bool                 readyToFly                  READ readyToFly                                                     NOTIFY readyToFlyChanged)
-    Q_PROPERTY(QObject*             sysStatusSensorInfo         READ sysStatusSensorInfo                                            CONSTANT)
-    Q_PROPERTY(bool                 allSensorsHealthy           READ allSensorsHealthy                                              NOTIFY allSensorsHealthyChanged)    //< true: all sensors in SYS_STATUS reported as healthy
-    Q_PROPERTY(bool                 requiresGpsFix              READ requiresGpsFix                                                 NOTIFY requiresGpsFixChanged)
-    Q_PROPERTY(bool                 rebootRequired              READ rebootRequired                                                 NOTIFY rebootRequiredChanged)
-    Q_PROPERTY(QString              newStableFirmwareVersion    READ newStableFirmwareVersion                                       NOTIFY newStableFirmwareVersionChanged) ///< Non-empty when vehicle firmware is older than this stable version
-    Q_PROPERTY(bool                 newStableFirmwareVersionAcknowledged READ newStableFirmwareVersionAcknowledged                  NOTIFY newStableFirmwareVersionChanged)
-    Q_PROPERTY(double               loadProgress                READ loadProgress                                                   NOTIFY loadProgressChanged)
-    Q_PROPERTY(bool                 initialConnectComplete      READ isInitialConnectComplete                                       NOTIFY initialConnectComplete)
-
-    // The following properties relate to Orbit status
-    Q_PROPERTY(bool             orbitActive     READ orbitActive        NOTIFY orbitActiveChanged)
-    Q_PROPERTY(QGCMapCircle*    orbitMapCircle  READ orbitMapCircle     CONSTANT)
-
-    // Vehicle state used for guided control
-    Q_PROPERTY(bool underway READ underway NOTIFY underwayChanged)  ///< Vehicle is flying, driving or diving
-    Q_PROPERTY(
-        bool airborne READ airborne NOTIFY airborneChanged)  ///< Vehicle is underway and is not a rover/boat or sub
-    Q_PROPERTY(bool     landing                 READ landing                                        NOTIFY landingChanged)      ///< Vehicle is in landing pattern (DO_LAND_START)
-    Q_PROPERTY(bool     guidedMode              READ guidedMode                 WRITE setGuidedMode NOTIFY guidedModeChanged)   ///< Vehicle is in Guided mode and can respond to guided commands
-    Q_PROPERTY(QString  gotoFlightMode          READ gotoFlightMode                                 CONSTANT)                   ///< Flight mode vehicle is in while performing goto
-    Q_PROPERTY(bool     haveMRSpeedLimits       READ haveMRSpeedLimits                              NOTIFY haveMRSpeedLimChanged)
-    Q_PROPERTY(bool     haveFWSpeedLimits       READ haveFWSpeedLimits                              NOTIFY haveFWSpeedLimChanged)
-
-    Q_PROPERTY(ParameterManager*        parameterManager    READ parameterManager   CONSTANT)
-    Q_PROPERTY(VehicleLinkManager*      vehicleLinkManager  READ vehicleLinkManager CONSTANT)
-    Q_PROPERTY(VehicleObjectAvoidance*  objectAvoidance     READ objectAvoidance    CONSTANT)
-    Q_PROPERTY(Autotune*                autotune            READ autotune           CONSTANT)
-    Q_PROPERTY(RemoteIDManager*         remoteIDManager     READ remoteIDManager    CONSTANT)
-
+    // clang-format off
+    Q_PROPERTY(quint32                   id                       READ   id                             CONSTANT)
+    Q_PROPERTY(AutoPilotPlugin*          autopilotPlugin          MEMBER _autopilotPlugin               CONSTANT)
+    Q_PROPERTY(bool                      flightModeSetAvailable   READ   flightModeSetAvailable         CONSTANT)
+    Q_PROPERTY(TrajectoryPoints*         trajectoryPoints         MEMBER _trajectoryPoints              CONSTANT)
+    Q_PROPERTY(QmlObjectListModel*       cameraTriggerPoints      READ   cameraTriggerPoints            CONSTANT)
+    Q_PROPERTY(bool                      genericFirmware          READ   genericFirmware                CONSTANT)
+    Q_PROPERTY(VehicleSupports*          supports                 READ   supports                       CONSTANT)
+    Q_PROPERTY(VehicleReadiness*         readiness                READ   readiness                      CONSTANT)
+    Q_PROPERTY(int                       motorCount               READ   motorCount                     CONSTANT)
+    Q_PROPERTY(bool                      isOfflineEditingVehicle  READ   isOfflineEditingVehicle        CONSTANT)
+    Q_PROPERTY(QString                   missionFlightMode        READ   missionFlightMode              CONSTANT)
+    Q_PROPERTY(QString                   pauseFlightMode          READ   pauseFlightMode                CONSTANT)
+    Q_PROPERTY(QString                   rtlFlightMode            READ   rtlFlightMode                  CONSTANT)
+    Q_PROPERTY(QString                   smartRTLFlightMode       READ   smartRTLFlightMode             CONSTANT)
+    Q_PROPERTY(QString                   landFlightMode           READ   landFlightMode                 CONSTANT)
+    Q_PROPERTY(QString                   takeControlFlightMode    READ   takeControlFlightMode          CONSTANT)
+    Q_PROPERTY(QString                   followFlightMode         READ   followFlightMode               CONSTANT)
+    Q_PROPERTY(QString                   motorDetectionFlightMode READ   motorDetectionFlightMode       CONSTANT)
+    Q_PROPERTY(QString                   stabilizedFlightMode     READ   stabilizedFlightMode           CONSTANT)
+    Q_PROPERTY(QString                   vehicleImageOpaque       READ   vehicleImageOpaque             CONSTANT)
+    Q_PROPERTY(QString                   vehicleImageOutline      READ   vehicleImageOutline            CONSTANT)
+    Q_PROPERTY(GimbalController*         gimbalController         READ   gimbalController               CONSTANT)
+    Q_PROPERTY(QObject*                  sysStatusSensorInfo      READ   sysStatusSensorInfo            CONSTANT)
+    Q_PROPERTY(QGCMapCircle*             orbitMapCircle           READ   orbitMapCircle                 CONSTANT)
+    Q_PROPERTY(QString                   gotoFlightMode           READ   gotoFlightMode                 CONSTANT)  ///< Flight mode vehicle is in while performing goto
+    Q_PROPERTY(ParameterManager*         parameterManager         READ   parameterManager               CONSTANT)
+    Q_PROPERTY(VehicleLinkManager*       vehicleLinkManager       READ   vehicleLinkManager             CONSTANT)
+    Q_PROPERTY(VehicleObjectAvoidance*   objectAvoidance          READ   objectAvoidance                CONSTANT)
+    Q_PROPERTY(Autotune*                 autotune                 READ   autotune                       CONSTANT)
+    Q_PROPERTY(RemoteIDManager*          remoteIDManager          READ   remoteIDManager                CONSTANT)
     // FactGroup object model properties
+    Q_PROPERTY(FactGroup*                vehicle                  READ   vehicleFactGroup               CONSTANT)
+    Q_PROPERTY(VehicleGPSFactGroup*      gps                      READ   gpsFactGroup                   CONSTANT)
+    Q_PROPERTY(VehicleGPSFactGroup*      gps2                     READ   gps2FactGroup                  CONSTANT)
+    Q_PROPERTY(FactGroup*                wind                     READ   windFactGroup                  CONSTANT)
+    Q_PROPERTY(FactGroup*                vibration                READ   vibrationFactGroup             CONSTANT)
+    Q_PROPERTY(FactGroup*                temperature              READ   temperatureFactGroup           CONSTANT)
+    Q_PROPERTY(FactGroup*                clock                    READ   clockFactGroup                 CONSTANT)
+    Q_PROPERTY(FactGroup*                setpoint                 READ   setpointFactGroup              CONSTANT)
+    Q_PROPERTY(FactGroup*                estimatorStatus          READ   estimatorStatusFactGroup       CONSTANT)
+    Q_PROPERTY(FactGroup*                terrain                  READ   terrainFactGroup               CONSTANT)
+    Q_PROPERTY(FactGroup*                distanceSensors          READ   distanceSensorFactGroup        CONSTANT)
+    Q_PROPERTY(FactGroup*                localPosition            READ   localPositionFactGroup         CONSTANT)
+    Q_PROPERTY(FactGroup*                localPositionSetpoint    READ   localPositionSetpointFactGroup CONSTANT)
+    Q_PROPERTY(FactGroup*                hygrometer               READ   hygrometerFactGroup            CONSTANT)
+    Q_PROPERTY(FactGroup*                generator                READ   generatorFactGroup             CONSTANT)
+    Q_PROPERTY(FactGroup*                efi                      READ   efiFactGroup                   CONSTANT)
+    Q_PROPERTY(FactGroup*                radioStatus              READ   radioStatusFactGroup           CONSTANT)
+    Q_PROPERTY(Actuators*                actuators                READ   actuators                      CONSTANT)
+    // batteries and escs are dynamic FactGroupListModel properties.
+    Q_PROPERTY(QmlObjectListModel*       batteries                READ   batteries                      CONSTANT)
+    Q_PROPERTY(QmlObjectListModel*       escs                     READ   escs                           CONSTANT)
+    Q_PROPERTY(VehicleSigningController* signingController        READ   signingController              CONSTANT)
 
-    Q_PROPERTY(FactGroup*           vehicle         READ vehicleFactGroup           CONSTANT)
-    Q_PROPERTY(VehicleGPSFactGroup* gps READ gpsFactGroup CONSTANT)
-    Q_PROPERTY(VehicleGPSFactGroup* gps2 READ gps2FactGroup CONSTANT)
-    Q_PROPERTY(FactGroup*           wind            READ windFactGroup              CONSTANT)
-    Q_PROPERTY(FactGroup*           vibration       READ vibrationFactGroup         CONSTANT)
-    Q_PROPERTY(FactGroup*           temperature     READ temperatureFactGroup       CONSTANT)
-    Q_PROPERTY(FactGroup*           clock           READ clockFactGroup             CONSTANT)
-    Q_PROPERTY(FactGroup*           setpoint        READ setpointFactGroup          CONSTANT)
-    Q_PROPERTY(FactGroup*           estimatorStatus READ estimatorStatusFactGroup   CONSTANT)
-    Q_PROPERTY(FactGroup*           terrain         READ terrainFactGroup           CONSTANT)
-    Q_PROPERTY(FactGroup*           distanceSensors READ distanceSensorFactGroup    CONSTANT)
-    Q_PROPERTY(FactGroup*           localPosition   READ localPositionFactGroup     CONSTANT)
-    Q_PROPERTY(FactGroup*           localPositionSetpoint READ localPositionSetpointFactGroup CONSTANT)
-    Q_PROPERTY(FactGroup*           hygrometer      READ hygrometerFactGroup        CONSTANT)
-    Q_PROPERTY(FactGroup*           generator       READ generatorFactGroup         CONSTANT)
-    Q_PROPERTY(FactGroup*           efi             READ efiFactGroup               CONSTANT)
-    Q_PROPERTY(FactGroup*           radioStatus     READ radioStatusFactGroup       CONSTANT)
-    Q_PROPERTY(Actuators*           actuators       READ actuators                  CONSTANT)
-
-    // Dynamic FactGroupListModel properties
-    Q_PROPERTY(QmlObjectListModel*  batteries       READ batteries                  CONSTANT)
-    Q_PROPERTY(QmlObjectListModel*  escs            READ escs                       CONSTANT)
-
-    Q_PROPERTY(int      firmwareMajorVersion        READ firmwareMajorVersion       NOTIFY firmwareVersionChanged)
-    Q_PROPERTY(int      firmwareMinorVersion        READ firmwareMinorVersion       NOTIFY firmwareVersionChanged)
-    Q_PROPERTY(int      firmwarePatchVersion        READ firmwarePatchVersion       NOTIFY firmwareVersionChanged)
-    Q_PROPERTY(int      firmwareVersionType         READ firmwareVersionType        NOTIFY firmwareVersionChanged)
-    Q_PROPERTY(QString  firmwareVersionTypeString   READ firmwareVersionTypeString  NOTIFY firmwareVersionChanged)
-    Q_PROPERTY(int      firmwareCustomMajorVersion  READ firmwareCustomMajorVersion NOTIFY firmwareCustomVersionChanged)
-    Q_PROPERTY(int      firmwareCustomMinorVersion  READ firmwareCustomMinorVersion NOTIFY firmwareCustomVersionChanged)
-    Q_PROPERTY(int      firmwareCustomPatchVersion  READ firmwareCustomPatchVersion NOTIFY firmwareCustomVersionChanged)
-    Q_PROPERTY(QString  gitHash                     READ gitHash                    NOTIFY gitHashChanged)
-    Q_PROPERTY(quint64  vehicleUID                  READ vehicleUID                 NOTIFY vehicleUIDChanged)
-    Q_PROPERTY(QString  vehicleUIDStr               READ vehicleUIDStr              NOTIFY vehicleUIDChanged)
-
-    Q_PROPERTY(VehicleSigningController* signingController READ signingController CONSTANT)
+    Q_PROPERTY(QGeoCoordinate coordinate                           READ coordinate                                                    NOTIFY coordinateChanged)
+    Q_PROPERTY(QGeoCoordinate homePosition                         READ homePosition                                                  NOTIFY homePositionChanged)
+    Q_PROPERTY(QGeoCoordinate armedPosition                        READ armedPosition                                                 NOTIFY armedPositionChanged)
+    Q_PROPERTY(bool           armed                                READ armed                                WRITE setArmedShowError  NOTIFY armedChanged)
+    Q_PROPERTY(bool           autoDisarm                           READ autoDisarm                                                    NOTIFY autoDisarmChanged)
+    Q_PROPERTY(QStringList    flightModes                          READ flightModes                                                   NOTIFY flightModesChanged)
+    Q_PROPERTY(QString        flightMode                           READ flightMode                           WRITE setFlightMode      NOTIFY flightModeChanged)
+    Q_PROPERTY(float          latitude                             READ latitude                                                      NOTIFY coordinateChanged)
+    Q_PROPERTY(float          longitude                            READ longitude                                                     NOTIFY coordinateChanged)
+    Q_PROPERTY(bool           px4Firmware                          READ px4Firmware                                                   NOTIFY firmwareTypeChanged)
+    Q_PROPERTY(bool           apmFirmware                          READ apmFirmware                                                   NOTIFY firmwareTypeChanged)
+    Q_PROPERTY(bool           soloFirmware                         READ soloFirmware                         WRITE setSoloFirmware    NOTIFY soloFirmwareChanged)
+    Q_PROPERTY(uint           messagesReceived                     READ messagesReceived                                              NOTIFY messagesReceivedChanged)
+    Q_PROPERTY(uint           messagesSent                         READ messagesSent                                                  NOTIFY messagesSentChanged)
+    Q_PROPERTY(uint           messagesLost                         READ messagesLost                                                  NOTIFY messagesLostChanged)
+    Q_PROPERTY(bool           airship                              READ airship                                                       NOTIFY vehicleTypeChanged)
+    Q_PROPERTY(bool           fixedWing                            READ fixedWing                                                     NOTIFY vehicleTypeChanged)
+    Q_PROPERTY(bool           multiRotor                           READ multiRotor                                                    NOTIFY vehicleTypeChanged)
+    Q_PROPERTY(bool           vtol                                 READ vtol                                                          NOTIFY vehicleTypeChanged)
+    Q_PROPERTY(bool           rover                                READ rover                                                         NOTIFY vehicleTypeChanged)
+    Q_PROPERTY(bool           sub                                  READ sub                                                           NOTIFY vehicleTypeChanged)
+    Q_PROPERTY(QString        prearmError                          READ prearmError                          WRITE setPrearmError     NOTIFY prearmErrorChanged)
+    Q_PROPERTY(int            sensorsPresentBits                   READ sensorsPresentBits                                            NOTIFY sensorsPresentBitsChanged)
+    Q_PROPERTY(int            sensorsEnabledBits                   READ sensorsEnabledBits                                            NOTIFY sensorsEnabledBitsChanged)
+    Q_PROPERTY(int            sensorsHealthBits                    READ sensorsHealthBits                                             NOTIFY sensorsHealthBitsChanged)
+    Q_PROPERTY(int            sensorsUnhealthyBits                 READ sensorsUnhealthyBits                                          NOTIFY sensorsUnhealthyBitsChanged)  ///< Combination of enabled and health
+    Q_PROPERTY(QString        firmwareTypeString                   READ firmwareTypeString                                            NOTIFY firmwareTypeChanged)
+    Q_PROPERTY(QString        vehicleTypeString                    READ vehicleTypeString                                             NOTIFY vehicleTypeChanged)
+    Q_PROPERTY(QVariantList   toolIndicators                       READ toolIndicators                                                NOTIFY toolIndicatorsChanged)
+    Q_PROPERTY(bool           initialPlanRequestComplete           READ initialPlanRequestComplete                                    NOTIFY initialPlanRequestCompleteChanged)
+    Q_PROPERTY(QString        hobbsMeter                           READ hobbsMeter                                                    NOTIFY hobbsMeterChanged)
+    Q_PROPERTY(bool           inFwdFlight                          READ inFwdFlight                                                   NOTIFY inFwdFlightChanged)
+    Q_PROPERTY(bool           vtolInFwdFlight                      READ vtolInFwdFlight                      WRITE setVtolInFwdFlight NOTIFY vtolInFwdFlightChanged)
+    Q_PROPERTY(quint64        mavlinkSentCount                     READ mavlinkSentCount                                              NOTIFY mavlinkStatusChanged)
+    Q_PROPERTY(quint64        mavlinkReceivedCount                 READ mavlinkReceivedCount                                          NOTIFY mavlinkStatusChanged)
+    Q_PROPERTY(quint64        mavlinkLossCount                     READ mavlinkLossCount                                              NOTIFY mavlinkStatusChanged)
+    Q_PROPERTY(float          mavlinkLossPercent                   READ mavlinkLossPercent                                            NOTIFY mavlinkStatusChanged)
+    Q_PROPERTY(bool           hasGripper                           READ hasGripper                                                    NOTIFY hasGripperChanged)
+    Q_PROPERTY(bool           isROIEnabled                         READ isROIEnabled                                                  NOTIFY isROIEnabledChanged)
+    Q_PROPERTY(double         roiRelativeAltitudeMeters            READ roiRelativeAltitudeMeters                                     NOTIFY roiRelativeAltitudeMetersChanged)
+    Q_PROPERTY(CheckList      checkListState                       READ checkListState                       WRITE setCheckListState  NOTIFY checkListStateChanged)
+    Q_PROPERTY(bool           readyToFlyAvailable                  READ readyToFlyAvailable                                           NOTIFY readyToFlyAvailableChanged)  ///< true: readyToFly signalling is available on this vehicle
+    Q_PROPERTY(bool           readyToFly                           READ readyToFly                                                    NOTIFY readyToFlyChanged)
+    Q_PROPERTY(bool           allSensorsHealthy                    READ allSensorsHealthy                                             NOTIFY allSensorsHealthyChanged)  //< true: all sensors in SYS_STATUS reported as healthy
+    Q_PROPERTY(bool           requiresGpsFix                       READ requiresGpsFix                                                NOTIFY requiresGpsFixChanged)
+    Q_PROPERTY(bool           rebootRequired                       READ rebootRequired                                                NOTIFY rebootRequiredChanged)
+    Q_PROPERTY(QString        newStableFirmwareVersion             READ newStableFirmwareVersion                                      NOTIFY newStableFirmwareVersionChanged)  ///< Non-empty when vehicle firmware is older than this stable version
+    Q_PROPERTY(bool           newStableFirmwareVersionAcknowledged READ newStableFirmwareVersionAcknowledged                          NOTIFY newStableFirmwareVersionChanged)
+    Q_PROPERTY(double         loadProgress                         READ loadProgress                                                  NOTIFY loadProgressChanged)
+    Q_PROPERTY(bool           initialConnectComplete               READ isInitialConnectComplete                                      NOTIFY initialConnectComplete)
+    // Orbit status; orbitMapCircle is listed with the constant properties.
+    Q_PROPERTY(bool           orbitActive                          READ orbitActive                                                   NOTIFY orbitActiveChanged)
+    // Vehicle state used for guided control
+    Q_PROPERTY(bool           underway                             READ underway                                                      NOTIFY underwayChanged)  ///< Vehicle is flying, driving or diving
+    Q_PROPERTY(bool           airborne                             READ airborne                                                      NOTIFY airborneChanged)  ///< Vehicle is underway and is not a rover/boat or sub
+    Q_PROPERTY(bool           landing                              READ landing                                                       NOTIFY landingChanged)  ///< Vehicle is in landing pattern (DO_LAND_START)
+    Q_PROPERTY(bool           guidedMode                           READ guidedMode                           WRITE setGuidedMode      NOTIFY guidedModeChanged)  ///< Vehicle is in Guided mode and can respond to guided commands
+    Q_PROPERTY(bool           haveMRSpeedLimits                    READ haveMRSpeedLimits                                             NOTIFY haveMRSpeedLimChanged)
+    Q_PROPERTY(bool           haveFWSpeedLimits                    READ haveFWSpeedLimits                                             NOTIFY haveFWSpeedLimChanged)
+    Q_PROPERTY(int            firmwareMajorVersion                 READ firmwareMajorVersion                                          NOTIFY firmwareVersionChanged)
+    Q_PROPERTY(int            firmwareMinorVersion                 READ firmwareMinorVersion                                          NOTIFY firmwareVersionChanged)
+    Q_PROPERTY(int            firmwarePatchVersion                 READ firmwarePatchVersion                                          NOTIFY firmwareVersionChanged)
+    Q_PROPERTY(int            firmwareVersionType                  READ firmwareVersionType                                           NOTIFY firmwareVersionChanged)
+    Q_PROPERTY(QString        firmwareVersionTypeString            READ firmwareVersionTypeString                                     NOTIFY firmwareVersionChanged)
+    Q_PROPERTY(int            firmwareCustomMajorVersion           READ firmwareCustomMajorVersion                                    NOTIFY firmwareCustomVersionChanged)
+    Q_PROPERTY(int            firmwareCustomMinorVersion           READ firmwareCustomMinorVersion                                    NOTIFY firmwareCustomVersionChanged)
+    Q_PROPERTY(int            firmwareCustomPatchVersion           READ firmwareCustomPatchVersion                                    NOTIFY firmwareCustomVersionChanged)
+    Q_PROPERTY(QString        gitHash                              READ gitHash                                                       NOTIFY gitHashChanged)
+    Q_PROPERTY(quint64        vehicleUID                           READ vehicleUID                                                    NOTIFY vehicleUIDChanged)
+    Q_PROPERTY(QString        vehicleUIDStr                        READ vehicleUIDStr                                                 NOTIFY vehicleUIDChanged)
+    // clang-format on
 
     /// Resets link status counters
     Q_INVOKABLE void resetCounters  ();
@@ -1208,13 +1202,16 @@ private:
     void _handleCommandRequestOperatorControl(const mavlink_command_long_t commandLong);
     static void _requestOperatorControlAckHandler(void* resultHandlerData, int compId, const mavlink_command_ack_t& ack, MavCmdResultFailureCode_t failureCode);
 
+    // clang-format off
+    Q_PROPERTY(int operatorControlTakeoverTimeoutMsecs  READ operatorControlTakeoverTimeoutMsecs  CONSTANT)
+    Q_PROPERTY(int requestOperatorControlRemainingMsecs READ requestOperatorControlRemainingMsecs CONSTANT)
+
     Q_PROPERTY(uint8_t gcsMain                               READ gcsMain                               NOTIFY gcsControlStatusChanged)
     Q_PROPERTY(bool    gcsControlStatusFlags_SystemManager   READ gcsControlStatusFlags_SystemManager   NOTIFY gcsControlStatusChanged)
     Q_PROPERTY(bool    gcsControlStatusFlags_TakeoverAllowed READ gcsControlStatusFlags_TakeoverAllowed NOTIFY gcsControlStatusChanged)
     Q_PROPERTY(bool    firstControlStatusReceived            READ firstControlStatusReceived            NOTIFY gcsControlStatusChanged)
-    Q_PROPERTY(int     operatorControlTakeoverTimeoutMsecs   READ operatorControlTakeoverTimeoutMsecs   CONSTANT)
-    Q_PROPERTY(int     requestOperatorControlRemainingMsecs  READ requestOperatorControlRemainingMsecs  CONSTANT)
     Q_PROPERTY(bool    sendControlRequestAllowed             READ sendControlRequestAllowed             NOTIFY sendControlRequestAllowedChanged)
+    // clang-format on
 
     uint8_t gcsMain() const { return _gcsMain; }
     bool    gcsControlStatusFlags_SystemManager() const { return _gcsControlStatusFlags_SystemManager; }
@@ -1243,11 +1240,13 @@ signals:
 /*                         STATUS TEXT HANDLER                               */
 /*===========================================================================*/
 private:
-    Q_PROPERTY(int unreadCriticalMessageCount READ unreadCriticalMessageCount NOTIFY unreadCriticalMessageCountChanged)
-    Q_PROPERTY(int unreadWarningMessageCount READ unreadWarningMessageCount NOTIFY unreadWarningMessageCountChanged)
-    Q_PROPERTY(bool hasUnreadMessages READ hasUnreadMessages NOTIFY hasUnreadMessagesChanged)
-    Q_PROPERTY(int unreadMessageCount READ unreadMessageCount NOTIFY unreadMessageCountChanged)
-    Q_PROPERTY(QString formattedMessages READ formattedMessages NOTIFY formattedMessagesChanged)
+    // clang-format off
+    Q_PROPERTY(int     unreadCriticalMessageCount READ unreadCriticalMessageCount NOTIFY unreadCriticalMessageCountChanged)
+    Q_PROPERTY(int     unreadWarningMessageCount  READ unreadWarningMessageCount  NOTIFY unreadWarningMessageCountChanged)
+    Q_PROPERTY(bool    hasUnreadMessages          READ hasUnreadMessages          NOTIFY hasUnreadMessagesChanged)
+    Q_PROPERTY(int     unreadMessageCount         READ unreadMessageCount         NOTIFY unreadMessageCountChanged)
+    Q_PROPERTY(QString formattedMessages          READ formattedMessages          NOTIFY formattedMessagesChanged)
+    // clang-format on
 
     // Q_PROPERTY(StatusTextHandler *statusTextHandler READ statusTextHandler NOTIFY statusTextHandlerChanged)
 
@@ -1293,7 +1292,9 @@ private:
 /*                        Image Protocol Manager                             */
 /*===========================================================================*/
 private:
+    // clang-format off
     Q_PROPERTY(uint flowImageIndex READ flowImageIndex NOTIFY flowImageIndexChanged)
+    // clang-format on
 
 public:
     uint32_t flowImageIndex() const;
@@ -1312,7 +1313,9 @@ private:
 /*                         MAVLink Log Manager                               */
 /*===========================================================================*/
 private:
-    Q_PROPERTY(MAVLinkLogManager *mavlinkLogManager READ mavlinkLogManager NOTIFY mavlinkLogManagerChanged)
+    // clang-format off
+    Q_PROPERTY(MAVLinkLogManager* mavlinkLogManager READ mavlinkLogManager NOTIFY mavlinkLogManagerChanged)
+    // clang-format on
 
 public:
     MAVLinkLogManager *mavlinkLogManager() const;
@@ -1331,8 +1334,12 @@ private:
 /*===========================================================================*/
 private:
     Q_MOC_INCLUDE("QGCCameraManager.h")
-    Q_PROPERTY(QGCCameraManager *cameraManager READ cameraManager NOTIFY cameraManagerChanged)
+
+    // clang-format off
     Q_PROPERTY(QVariantList staticCameraList READ staticCameraList CONSTANT)
+
+    Q_PROPERTY(QGCCameraManager* cameraManager READ cameraManager NOTIFY cameraManagerChanged)
+    // clang-format on
 
 public:
     QGCCameraManager *cameraManager() { return _cameraManager; }
@@ -1352,7 +1359,10 @@ private:
 /*===========================================================================*/
 private:
     Q_MOC_INCLUDE("HealthAndArmingCheckReport.h")
+
+    // clang-format off
     Q_PROPERTY(HealthAndArmingCheckReport* healthAndArmingCheckReport READ healthAndArmingCheckReport CONSTANT)
+    // clang-format on
 
 public:
     HealthAndArmingCheckReport* healthAndArmingCheckReport();

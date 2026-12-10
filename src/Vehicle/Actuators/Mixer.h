@@ -104,9 +104,11 @@ public:
     ConfigParameter(QObject* parent, Fact* fact, const QString& label, bool advanced)
         : QObject(parent), _fact(fact), _label(label), _advanced(advanced) {}
 
-    Q_PROPERTY(QString label          READ label       CONSTANT)
-    Q_PROPERTY(Fact* fact             READ fact        CONSTANT)
-    Q_PROPERTY(bool advanced          READ advanced    CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString label    READ label    CONSTANT)
+    Q_PROPERTY(Fact*   fact     READ fact     CONSTANT)
+    Q_PROPERTY(bool    advanced READ advanced CONSTANT)
+    // clang-format on
 
     const QString& label() const { return _label; }
     Fact* fact() { return _fact; }
@@ -131,9 +133,12 @@ public:
     ChannelConfig(QObject* parent, const MixerParameter& parameter, bool isActuatorTypeConfig=false)
         : QObject(parent), _parameter(parameter), _isActuatorTypeConfig(isActuatorTypeConfig) {}
 
-    Q_PROPERTY(QString label      READ label        CONSTANT)
-    Q_PROPERTY(bool visible       READ visible      NOTIFY visibleChanged)
-    Q_PROPERTY(bool advanced      READ advanced     CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString label    READ label    CONSTANT)
+    Q_PROPERTY(bool    advanced READ advanced CONSTANT)
+
+    Q_PROPERTY(bool visible READ visible NOTIFY visibleChanged)
+    // clang-format on
 
     const QString& label() const { return _parameter.param.label; }
     Function function() const { return _parameter.function; }
@@ -191,10 +196,13 @@ public:
     ChannelConfigInstance(QObject* parent, Fact* fact, ChannelConfig& config)
         : QObject(parent), _fact(fact), _config(config) {}
 
-    Q_PROPERTY(ChannelConfig* config      READ channelConfig    CONSTANT)
-    Q_PROPERTY(Fact* fact                 READ fact             CONSTANT)
-    Q_PROPERTY(bool visible               READ visible          NOTIFY visibleChanged)
-    Q_PROPERTY(bool enabled               READ enabled          NOTIFY enabledChanged)
+    // clang-format off
+    Q_PROPERTY(ChannelConfig* config READ channelConfig CONSTANT)
+    Q_PROPERTY(Fact*          fact   READ fact          CONSTANT)
+
+    Q_PROPERTY(bool visible READ visible NOTIFY visibleChanged)
+    Q_PROPERTY(bool enabled READ enabled NOTIFY enabledChanged)
+    // clang-format on
 
     ChannelConfig* channelConfig() const { return &_config; }
 
@@ -270,8 +278,11 @@ public:
             int paramIndex, int actuatorTypeIndex, QmlObjectListModel& channelConfigs, ParameterManager* parameterManager,
             const Rule* rule, std::function<void(Function, Fact*)> factAddedCb);
 
-    Q_PROPERTY(QString label                            READ label               CONSTANT)
-    Q_PROPERTY(QmlObjectListModel* configInstances      READ configInstances     NOTIFY configInstancesChanged)
+    // clang-format off
+    Q_PROPERTY(QString label READ label CONSTANT)
+
+    Q_PROPERTY(QmlObjectListModel* configInstances READ configInstances NOTIFY configInstancesChanged)
+    // clang-format on
 
     const QString& label() const { return _label; }
     int actuatorFunction() const { return _actuatorFunction; }
@@ -310,11 +321,14 @@ public:
     MixerConfigGroup(QObject* parent, const MixerOption::ActuatorGroup& group)
         : QObject(parent), _group(group) {}
 
-    Q_PROPERTY(QString label                        READ label              CONSTANT)
-    Q_PROPERTY(QmlObjectListModel* channels         READ channels           NOTIFY channelsChanged)
-    Q_PROPERTY(QmlObjectListModel* channelConfigs   READ channelConfigs     NOTIFY channelConfigsChanged)
-    Q_PROPERTY(ConfigParameter* countParam          READ countParam         CONSTANT)
-    Q_PROPERTY(QmlObjectListModel* configParams     READ configParams       CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString             label        READ label        CONSTANT)
+    Q_PROPERTY(ConfigParameter*    countParam   READ countParam   CONSTANT)
+    Q_PROPERTY(QmlObjectListModel* configParams READ configParams CONSTANT)
+
+    Q_PROPERTY(QmlObjectListModel* channels       READ channels       NOTIFY channelsChanged)
+    Q_PROPERTY(QmlObjectListModel* channelConfigs READ channelConfigs NOTIFY channelConfigsChanged)
+    // clang-format on
 
     const QString& label() const { return _group.groupLabel; }
 
@@ -366,9 +380,11 @@ public:
     void reset(const ActuatorTypes& actuatorTypes, const MixerOptions& mixerOptions,
             const QMap<int, OutputFunction>& functions, const Rules& rules);
 
-    Q_PROPERTY(QmlObjectListModel* groups         READ groups        NOTIFY groupsChanged)
-    Q_PROPERTY(QString title                      READ title         NOTIFY groupsChanged)
-    Q_PROPERTY(QString helpUrl                    READ helpUrl       NOTIFY groupsChanged)
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* groups  READ groups  NOTIFY groupsChanged)
+    Q_PROPERTY(QString             title   READ title   NOTIFY groupsChanged)
+    Q_PROPERTY(QString             helpUrl READ helpUrl NOTIFY groupsChanged)
+    // clang-format on
 
     QmlObjectListModel* groups() { return _groups; }
 

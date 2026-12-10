@@ -19,8 +19,11 @@ class GimbalController : public QObject
 
     friend class GimbalControllerDiscoveryTest;
 
-    Q_PROPERTY(Gimbal*              activeGimbal    READ activeGimbal WRITE setActiveGimbal NOTIFY activeGimbalChanged)
-    Q_PROPERTY(QmlObjectListModel*  gimbals         READ gimbals                            CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QmlObjectListModel* gimbals READ gimbals CONSTANT)
+
+    Q_PROPERTY(Gimbal* activeGimbal READ activeGimbal WRITE setActiveGimbal NOTIFY activeGimbalChanged)
+    // clang-format on
 
 public:
     GimbalController(Vehicle *vehicle);

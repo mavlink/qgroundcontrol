@@ -11,8 +11,10 @@ class SensorsComponent : public VehicleComponent
 public:
     SensorsComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent = nullptr);
 
-    Q_PROPERTY(bool airspeedCalSupported    READ _airspeedCalSupported  STORED false NOTIFY setupCompleteChanged)
-    Q_PROPERTY(bool airspeedCalRequired     READ _airspeedCalRequired   STORED false NOTIFY setupCompleteChanged)
+    // clang-format off
+    Q_PROPERTY(bool airspeedCalSupported READ _airspeedCalSupported STORED false NOTIFY setupCompleteChanged)
+    Q_PROPERTY(bool airspeedCalRequired  READ _airspeedCalRequired  STORED false NOTIFY setupCompleteChanged)
+    // clang-format on
 
     // Virtuals from VehicleComponent
     QStringList setupCompleteChangedTriggerList(void) const override;

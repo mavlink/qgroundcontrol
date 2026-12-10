@@ -18,7 +18,10 @@ class LogReplayConfiguration : public LinkConfiguration
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
+
+    // clang-format off
     Q_PROPERTY(QString filename READ logFilename WRITE setLogFilename NOTIFY filenameChanged)
+    // clang-format on
 
 public:
     explicit LogReplayConfiguration(const QString &name, QObject *parent = nullptr);

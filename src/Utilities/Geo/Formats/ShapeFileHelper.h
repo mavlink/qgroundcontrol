@@ -12,8 +12,11 @@ class ShapeFileHelper : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
-    Q_PROPERTY(QStringList fileDialogKMLFilters         READ fileDialogKMLFilters       CONSTANT) ///< File filter list for load/save KML file dialogs
-    Q_PROPERTY(QStringList fileDialogKMLOrSHPFilters    READ fileDialogKMLOrSHPFilters  CONSTANT) ///< File filter list for load/save shape file dialogs
+
+    // clang-format off
+    Q_PROPERTY(QStringList fileDialogKMLFilters      READ fileDialogKMLFilters      CONSTANT)  ///< File filter list for load/save KML file dialogs
+    Q_PROPERTY(QStringList fileDialogKMLOrSHPFilters READ fileDialogKMLOrSHPFilters CONSTANT)  ///< File filter list for load/save shape file dialogs
+    // clang-format on
 
 public:
     static QStringList fileDialogKMLFilters();

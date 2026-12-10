@@ -14,7 +14,9 @@ public:
 
     const QGCFencePolygon& operator=(const QGCFencePolygon& other);
 
+    // clang-format off
     Q_PROPERTY(bool inclusion READ inclusion WRITE setInclusion NOTIFY inclusionChanged)
+    // clang-format on
 
     /// Saves the QGCFencePolygon to the json object.
     ///     @param json Json object to save to

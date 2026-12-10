@@ -5,18 +5,22 @@
 class VehicleGeneratorFactGroup : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *status                     READ status             CONSTANT)
-    Q_PROPERTY(Fact *genSpeed                   READ genSpeed           CONSTANT)
-    Q_PROPERTY(Fact *batteryCurrent             READ batteryCurrent     CONSTANT)
-    Q_PROPERTY(Fact *loadCurrent                READ loadCurrent        CONSTANT)
-    Q_PROPERTY(Fact *powerGenerated             READ powerGenerated     CONSTANT)
-    Q_PROPERTY(Fact *busVoltage                 READ busVoltage         CONSTANT)
-    Q_PROPERTY(Fact *rectifierTemp              READ rectifierTemp      CONSTANT)
-    Q_PROPERTY(Fact *batCurrentSetpoint         READ batCurrentSetpoint CONSTANT)
-    Q_PROPERTY(Fact *genTemp                    READ genTemp            CONSTANT)
-    Q_PROPERTY(Fact *runtime                    READ runtime            CONSTANT)
-    Q_PROPERTY(Fact *timeMaintenance            READ timeMaintenance    CONSTANT)
-    Q_PROPERTY(QVariantList flagsListGenerator  READ flagsListGenerator NOTIFY flagsListGeneratorChanged)
+
+    // clang-format off
+    Q_PROPERTY(Fact* status             READ status             CONSTANT)
+    Q_PROPERTY(Fact* genSpeed           READ genSpeed           CONSTANT)
+    Q_PROPERTY(Fact* batteryCurrent     READ batteryCurrent     CONSTANT)
+    Q_PROPERTY(Fact* loadCurrent        READ loadCurrent        CONSTANT)
+    Q_PROPERTY(Fact* powerGenerated     READ powerGenerated     CONSTANT)
+    Q_PROPERTY(Fact* busVoltage         READ busVoltage         CONSTANT)
+    Q_PROPERTY(Fact* rectifierTemp      READ rectifierTemp      CONSTANT)
+    Q_PROPERTY(Fact* batCurrentSetpoint READ batCurrentSetpoint CONSTANT)
+    Q_PROPERTY(Fact* genTemp            READ genTemp            CONSTANT)
+    Q_PROPERTY(Fact* runtime            READ runtime            CONSTANT)
+    Q_PROPERTY(Fact* timeMaintenance    READ timeMaintenance    CONSTANT)
+
+    Q_PROPERTY(QVariantList flagsListGenerator READ flagsListGenerator NOTIFY flagsListGeneratorChanged)
+    // clang-format on
 
 public:
     explicit VehicleGeneratorFactGroup(QObject *parent = nullptr);

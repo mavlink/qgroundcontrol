@@ -5,8 +5,11 @@
 class TerrainFactGroup : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *blocksPending  READ blocksPending  CONSTANT)
-    Q_PROPERTY(Fact *blocksLoaded   READ blocksLoaded   CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* blocksPending READ blocksPending CONSTANT)
+    Q_PROPERTY(Fact* blocksLoaded  READ blocksLoaded  CONSTANT)
+    // clang-format on
 
 public:
     explicit TerrainFactGroup(QObject *parent = nullptr);

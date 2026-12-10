@@ -37,7 +37,7 @@ For complete worked examples, see the reference files:
 - **Indentation**: 4 spaces (no tabs)
 - **Line endings**: LF (Unix-style)
 - **File encoding**: UTF-8
-- **Max line length**: 120 columns (enforced by `.clang-format`, `ColumnLimit: 120`)
+- **Max line length**: 120 columns (enforced by `.clang-format`, `ColumnLimit: 120`), except `Q_PROPERTY` declarations
 - **Avoid overengineering**: Prefer the smallest focused solution that satisfies current requirements.
   Do not add abstractions, extensibility, or speculative handling without a concrete need.
 
@@ -218,6 +218,16 @@ qDebug() << "..."; // Wrong - never use uncategorized logging
 
 ### Exposing C++ to QML
 
+Keep each `Q_PROPERTY` on one line, even if it exceeds the line limit. Manually align property type,
+name, and attribute columns within each block, and protect the block with `// clang-format off` and
+`// clang-format on`. Put `CONSTANT` properties first, followed by a blank line and the other
+properties; align each group independently. Leave a blank line before and after the protected block,
+except immediately after an access label.
+Prefer short comments after the declaration; longer explanations may go immediately above it.
+`Q_PROPERTY` declarations inside preprocessor macros are excluded from this rule. Keep comments with
+their properties, and check property-order dependencies before moving declarations: reordering changes
+Qt meta-object property indices.
+
 ```cpp
 class MyClass : public QObject
 {
@@ -228,8 +238,12 @@ class MyClass : public QObject
 
     Q_MOC_INCLUDE("Vehicle.h")     // For forward-declared types in Q_PROPERTY
 
-    Q_PROPERTY(int value READ value WRITE setValue NOTIFY valueChanged)
+    // clang-format off
     Q_PROPERTY(Vehicle* vehicle READ vehicle CONSTANT)
+
+    Q_PROPERTY(int value READ value WRITE setValue NOTIFY valueChanged)
+    // clang-format on
+
 };
 ```
 

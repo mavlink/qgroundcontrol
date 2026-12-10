@@ -50,9 +50,11 @@ public:
     /// @param settingsGroup Group to place settings in for QSettings::beingGroup
     SettingsGroup(const QString &name, const QString &settingsGroup, QObject* parent = nullptr);
 
+    // clang-format off
     /// Whether this settings group should be shown in the UI. Custom builds can
     /// override this via QGCCorePlugin::overrideSettingsGroupVisibility.
     Q_PROPERTY(bool userVisible READ userVisible WRITE setUserVisible NOTIFY userVisibleChanged)
+    // clang-format on
 
     virtual bool    userVisible         () { return _userVisible; }
     virtual void    setUserVisible      (bool vis) { _userVisible = vis; emit userVisibleChanged(); }

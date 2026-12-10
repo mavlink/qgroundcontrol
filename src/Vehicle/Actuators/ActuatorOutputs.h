@@ -27,8 +27,10 @@ public:
     ConfigParameter(QObject* parent, Fact* fact, const QString& label, Function function)
         : QObject(parent), _fact(fact), _label(label), _function(function) {}
 
-    Q_PROPERTY(QString label          READ label       CONSTANT)
-    Q_PROPERTY(Fact* fact             READ fact        CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString label READ label CONSTANT)
+    Q_PROPERTY(Fact*   fact  READ fact  CONSTANT)
+    // clang-format on
 
     const QString& label() const { return _label; }
     Fact* fact() { return _fact; }
@@ -62,9 +64,12 @@ public:
             const Condition& visibilityCondition)
         : QObject(parent), _parameter(param), _function(function), _visibilityCondition(visibilityCondition) {}
 
-    Q_PROPERTY(QString label      READ label      CONSTANT)
-    Q_PROPERTY(bool advanced      READ advanced   CONSTANT)
-    Q_PROPERTY(bool visible       READ visible    NOTIFY visibleChanged)
+    // clang-format off
+    Q_PROPERTY(QString label    READ label    CONSTANT)
+    Q_PROPERTY(bool    advanced READ advanced CONSTANT)
+
+    Q_PROPERTY(bool visible READ visible NOTIFY visibleChanged)
+    // clang-format on
 
     const QString& label() const { return _parameter.label; }
     const QString& parameter() const { return _parameter.name; }
@@ -96,8 +101,10 @@ public:
     ChannelConfigInstance(QObject* parent, Fact* fact, ChannelConfig& config)
         : QObject(parent), _fact(fact), _config(config) {}
 
-    Q_PROPERTY(ChannelConfig* config      READ channelConfig   CONSTANT)
-    Q_PROPERTY(Fact* fact                 READ fact            CONSTANT)
+    // clang-format off
+    Q_PROPERTY(ChannelConfig* config READ channelConfig CONSTANT)
+    Q_PROPERTY(Fact*          fact   READ fact          CONSTANT)
+    // clang-format on
 
     Fact* fact() { return _fact; }
 
@@ -116,8 +123,11 @@ public:
     ActuatorOutputChannel(QObject* parent, const QString& label, int paramIndex, QmlObjectListModel& channelConfigs,
             ParameterManager* parameterManager, std::function<void(Fact*)> factAddedCb);
 
-    Q_PROPERTY(QString label                            READ label               CONSTANT)
-    Q_PROPERTY(QmlObjectListModel* configInstances      READ configInstances     NOTIFY configInstancesChanged)
+    // clang-format off
+    Q_PROPERTY(QString label READ label CONSTANT)
+
+    Q_PROPERTY(QmlObjectListModel* configInstances READ configInstances NOTIFY configInstancesChanged)
+    // clang-format on
 
     const QString& label() const { return _label; }
 
@@ -140,11 +150,14 @@ public:
     ActuatorOutputSubgroup(QObject* parent, const QString& label)
         : QObject(parent), _label(label) {}
 
-    Q_PROPERTY(QString label                        READ label            CONSTANT)
-    Q_PROPERTY(QmlObjectListModel* channels         READ channels         NOTIFY channelsChanged)
-    Q_PROPERTY(QmlObjectListModel* channelConfigs   READ channelConfigs   NOTIFY channelConfigsChanged)
-    Q_PROPERTY(ConfigParameter* primaryParam        READ primaryParam     CONSTANT)
-    Q_PROPERTY(QmlObjectListModel* configParams     READ configParams     CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString             label        READ label        CONSTANT)
+    Q_PROPERTY(ConfigParameter*    primaryParam READ primaryParam CONSTANT)
+    Q_PROPERTY(QmlObjectListModel* configParams READ configParams CONSTANT)
+
+    Q_PROPERTY(QmlObjectListModel* channels       READ channels       NOTIFY channelsChanged)
+    Q_PROPERTY(QmlObjectListModel* channelConfigs READ channelConfigs NOTIFY channelConfigsChanged)
+    // clang-format on
 
     const QString& label() const { return _label; }
 
@@ -184,12 +197,15 @@ class ActuatorOutput : public QObject
 public:
     ActuatorOutput(QObject* parent, const QString& label, const Condition& groupVisibilityCondition);
 
-    Q_PROPERTY(QString label                     READ label              CONSTANT)
-    Q_PROPERTY(bool groupsVisible                READ groupsVisible      NOTIFY groupsVisibleChanged)
-    Q_PROPERTY(QmlObjectListModel* subgroups     READ subgroups          NOTIFY subgroupsChanged)
-    Q_PROPERTY(ConfigParameter* enableParam      READ enableParam        CONSTANT)
-    Q_PROPERTY(QmlObjectListModel* configParams  READ configParams       CONSTANT)
-    Q_PROPERTY(QStringList notes                 READ notes              NOTIFY notesChanged)
+    // clang-format off
+    Q_PROPERTY(QString             label        READ label        CONSTANT)
+    Q_PROPERTY(ConfigParameter*    enableParam  READ enableParam  CONSTANT)
+    Q_PROPERTY(QmlObjectListModel* configParams READ configParams CONSTANT)
+
+    Q_PROPERTY(bool                groupsVisible READ groupsVisible NOTIFY groupsVisibleChanged)
+    Q_PROPERTY(QmlObjectListModel* subgroups     READ subgroups     NOTIFY subgroupsChanged)
+    Q_PROPERTY(QStringList         notes         READ notes         NOTIFY notesChanged)
+    // clang-format on
 
     const QString& label() const { return _label; }
 

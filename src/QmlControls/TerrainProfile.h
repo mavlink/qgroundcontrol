@@ -18,13 +18,15 @@ class TerrainProfile : public QQuickItem
 public:
     TerrainProfile(QQuickItem *parent = nullptr);
 
-    Q_PROPERTY(double               visibleWidth        READ visibleWidth   WRITE setVisibleWidth       NOTIFY visibleWidthChanged)
-    Q_PROPERTY(MissionController*   missionController   READ missionController  WRITE setMissionController  NOTIFY missionControllerChanged)
-    Q_PROPERTY(double               pixelsPerMeter      MEMBER _pixelsPerMeter                              NOTIFY pixelsPerMeterChanged)
-    Q_PROPERTY(double               minAMSLAlt          MEMBER _minAMSLAlt                                  NOTIFY minAMSLAltChanged)
-    Q_PROPERTY(double               maxAMSLAlt          MEMBER _maxAMSLAlt                                  NOTIFY maxAMSLAltChanged)
-    Q_PROPERTY(double               horizontalScale     MEMBER _horizontalScale)
-    Q_PROPERTY(double               verticalScale       MEMBER _verticalScale)
+    // clang-format off
+    Q_PROPERTY(double             visibleWidth      READ   visibleWidth      WRITE setVisibleWidth      NOTIFY visibleWidthChanged)
+    Q_PROPERTY(MissionController* missionController READ   missionController WRITE setMissionController NOTIFY missionControllerChanged)
+    Q_PROPERTY(double             pixelsPerMeter    MEMBER _pixelsPerMeter                              NOTIFY pixelsPerMeterChanged)
+    Q_PROPERTY(double             minAMSLAlt        MEMBER _minAMSLAlt                                  NOTIFY minAMSLAltChanged)
+    Q_PROPERTY(double             maxAMSLAlt        MEMBER _maxAMSLAlt                                  NOTIFY maxAMSLAltChanged)
+    Q_PROPERTY(double             horizontalScale   MEMBER _horizontalScale)
+    Q_PROPERTY(double             verticalScale     MEMBER _verticalScale)
+    // clang-format on
 
     MissionController*  missionController(void) { return _missionController; }
     double              visibleWidth(void) const { return _visibleWidth; }

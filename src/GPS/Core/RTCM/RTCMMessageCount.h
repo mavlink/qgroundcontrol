@@ -6,8 +6,11 @@
 struct RTCMMessageCount
 {
     Q_GADGET
-    Q_PROPERTY(int messageId MEMBER messageId FINAL)
-    Q_PROPERTY(quint64 count MEMBER count FINAL)
+
+    // clang-format off
+    Q_PROPERTY(int     messageId MEMBER messageId FINAL)
+    Q_PROPERTY(quint64 count     MEMBER count     FINAL)
+    // clang-format on
 
 public:
     int messageId = 0;

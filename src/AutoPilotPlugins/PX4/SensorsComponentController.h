@@ -46,40 +46,36 @@ public:
     };
     Q_ENUM(CalibrationResult)
 
-    Q_PROPERTY(ActiveCalibration activeCalibration READ activeCalibration NOTIFY calibrationActiveChanged)
-
+    // clang-format off
+    Q_PROPERTY(ActiveCalibration activeCalibration                   READ   activeCalibration                    NOTIFY calibrationActiveChanged)
     /// What the firmware has logged during the calibration, one message per line
-    Q_PROPERTY(QString calibrationLog READ calibrationLog NOTIFY calibrationLogChanged)
-    Q_PROPERTY(CalibrationResult calibrationResult READ calibrationResult NOTIFY calibrationResultChanged)
+    Q_PROPERTY(QString           calibrationLog                      READ   calibrationLog                       NOTIFY calibrationLogChanged)
+    Q_PROPERTY(CalibrationResult calibrationResult                   READ   calibrationResult                    NOTIFY calibrationResultChanged)
     /// The firmware's reason for a failed calibration, empty otherwise
-    Q_PROPERTY(QString calibrationFailureText READ calibrationFailureText NOTIFY calibrationResultChanged)
+    Q_PROPERTY(QString           calibrationFailureText              READ   calibrationFailureText               NOTIFY calibrationResultChanged)
     /// True after the vehicle was put on a side which is already calibrated, until another side is detected
-    Q_PROPERTY(bool sideAlreadyDone MEMBER _sideAlreadyDone NOTIFY orientationCalSidesStateChanged)
-    Q_PROPERTY(bool calibrationActive READ calibrationActive NOTIFY calibrationActiveChanged)
+    Q_PROPERTY(bool              sideAlreadyDone                     MEMBER _sideAlreadyDone                     NOTIFY orientationCalSidesStateChanged)
+    Q_PROPERTY(bool              calibrationActive                   READ   calibrationActive                    NOTIFY calibrationActiveChanged)
     /// 0 to 1, as reported by the firmware's progress messages
-    Q_PROPERTY(double calibrationProgress READ calibrationProgress NOTIFY calibrationProgressChanged)
-    Q_PROPERTY(bool magCalInProgress MEMBER _magCalInProgress NOTIFY calibrationActiveChanged)
-
-    Q_PROPERTY(bool showOrientationCalArea MEMBER _showOrientationCalArea NOTIFY showOrientationCalAreaChanged)
-
-    Q_PROPERTY(SideCalState orientationCalDownSideState MEMBER _orientationCalDownSideState NOTIFY orientationCalSidesStateChanged)
-    Q_PROPERTY(SideCalState orientationCalUpsideDownSideState MEMBER _orientationCalUpsideDownSideState NOTIFY orientationCalSidesStateChanged)
-    Q_PROPERTY(SideCalState orientationCalLeftSideState MEMBER _orientationCalLeftSideState NOTIFY orientationCalSidesStateChanged)
-    Q_PROPERTY(SideCalState orientationCalRightSideState MEMBER _orientationCalRightSideState NOTIFY orientationCalSidesStateChanged)
-    Q_PROPERTY(SideCalState orientationCalNoseDownSideState MEMBER _orientationCalNoseDownSideState NOTIFY orientationCalSidesStateChanged)
-    Q_PROPERTY(SideCalState orientationCalTailDownSideState MEMBER _orientationCalTailDownSideState NOTIFY orientationCalSidesStateChanged)
-
-    Q_PROPERTY(bool orientationCalDownSideVisible MEMBER _orientationCalDownSideVisible NOTIFY orientationCalSidesVisibleChanged)
-    Q_PROPERTY(bool orientationCalUpsideDownSideVisible MEMBER _orientationCalUpsideDownSideVisible NOTIFY orientationCalSidesVisibleChanged)
-    Q_PROPERTY(bool orientationCalLeftSideVisible MEMBER _orientationCalLeftSideVisible NOTIFY orientationCalSidesVisibleChanged)
-    Q_PROPERTY(bool orientationCalRightSideVisible MEMBER _orientationCalRightSideVisible NOTIFY orientationCalSidesVisibleChanged)
-    Q_PROPERTY(bool orientationCalNoseDownSideVisible MEMBER _orientationCalNoseDownSideVisible NOTIFY orientationCalSidesVisibleChanged)
-    Q_PROPERTY(bool orientationCalTailDownSideVisible MEMBER _orientationCalTailDownSideVisible NOTIFY orientationCalSidesVisibleChanged)
-
-    Q_PROPERTY(bool waitingForCancel MEMBER _waitingForCancel NOTIFY waitingForCancelChanged)
+    Q_PROPERTY(double            calibrationProgress                 READ   calibrationProgress                  NOTIFY calibrationProgressChanged)
+    Q_PROPERTY(bool              magCalInProgress                    MEMBER _magCalInProgress                    NOTIFY calibrationActiveChanged)
+    Q_PROPERTY(bool              showOrientationCalArea              MEMBER _showOrientationCalArea              NOTIFY showOrientationCalAreaChanged)
+    Q_PROPERTY(SideCalState      orientationCalDownSideState         MEMBER _orientationCalDownSideState         NOTIFY orientationCalSidesStateChanged)
+    Q_PROPERTY(SideCalState      orientationCalUpsideDownSideState   MEMBER _orientationCalUpsideDownSideState   NOTIFY orientationCalSidesStateChanged)
+    Q_PROPERTY(SideCalState      orientationCalLeftSideState         MEMBER _orientationCalLeftSideState         NOTIFY orientationCalSidesStateChanged)
+    Q_PROPERTY(SideCalState      orientationCalRightSideState        MEMBER _orientationCalRightSideState        NOTIFY orientationCalSidesStateChanged)
+    Q_PROPERTY(SideCalState      orientationCalNoseDownSideState     MEMBER _orientationCalNoseDownSideState     NOTIFY orientationCalSidesStateChanged)
+    Q_PROPERTY(SideCalState      orientationCalTailDownSideState     MEMBER _orientationCalTailDownSideState     NOTIFY orientationCalSidesStateChanged)
+    Q_PROPERTY(bool              orientationCalDownSideVisible       MEMBER _orientationCalDownSideVisible       NOTIFY orientationCalSidesVisibleChanged)
+    Q_PROPERTY(bool              orientationCalUpsideDownSideVisible MEMBER _orientationCalUpsideDownSideVisible NOTIFY orientationCalSidesVisibleChanged)
+    Q_PROPERTY(bool              orientationCalLeftSideVisible       MEMBER _orientationCalLeftSideVisible       NOTIFY orientationCalSidesVisibleChanged)
+    Q_PROPERTY(bool              orientationCalRightSideVisible      MEMBER _orientationCalRightSideVisible      NOTIFY orientationCalSidesVisibleChanged)
+    Q_PROPERTY(bool              orientationCalNoseDownSideVisible   MEMBER _orientationCalNoseDownSideVisible   NOTIFY orientationCalSidesVisibleChanged)
+    Q_PROPERTY(bool              orientationCalTailDownSideVisible   MEMBER _orientationCalTailDownSideVisible   NOTIFY orientationCalSidesVisibleChanged)
+    Q_PROPERTY(bool              waitingForCancel                    MEMBER _waitingForCancel                    NOTIFY waitingForCancelChanged)
     /// True from the large vehicle calibration request until its result
-    Q_PROPERTY(bool largeVehicleCalibrationPending READ largeVehicleCalibrationPending NOTIFY
-                   largeVehicleCalibrationPendingChanged)
+    Q_PROPERTY(bool              largeVehicleCalibrationPending      READ   largeVehicleCalibrationPending       NOTIFY largeVehicleCalibrationPendingChanged)
+    // clang-format on
 
     Q_INVOKABLE void calibrateCompass(void);
     Q_INVOKABLE void calibrateGyro(void);

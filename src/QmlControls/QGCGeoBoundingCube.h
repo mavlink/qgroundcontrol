@@ -32,8 +32,10 @@ public:
     /// greater longitude of the two corners.
     static QGCGeoBoundingCube around(const QList<QGeoCoordinate>& coordinates);
 
+    // clang-format off
     Q_PROPERTY(QGeoCoordinate pointNW MEMBER pointNW CONSTANT)
     Q_PROPERTY(QGeoCoordinate pointSE MEMBER pointSE CONSTANT)
+    // clang-format on
 
     Q_INVOKABLE void            reset   ();
     Q_INVOKABLE bool            isValid () const;

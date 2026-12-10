@@ -14,10 +14,13 @@ class FailureInjection : public QObject
     Q_OBJECT
     QML_NAMED_ELEMENT(FailureInjection)
     QML_SINGLETON
+
+    // clang-format off
     Q_PROPERTY(QVariantList units READ units CONSTANT)  ///< [{ name, unit }]
     Q_PROPERTY(QVariantList types READ types CONSTANT)  ///< [{ name, type }]
-    Q_PROPERTY(QVariantList activity READ activity NOTIFY
-                   activityChanged)  ///< newest first: [{ time, unitName, typeName, instance, result }]
+
+    Q_PROPERTY(QVariantList activity READ activity NOTIFY activityChanged)  ///< newest first: [{ time, unitName, typeName, instance, result }]
+    // clang-format on
 
 public:
     explicit FailureInjection(QObject* parent = nullptr);

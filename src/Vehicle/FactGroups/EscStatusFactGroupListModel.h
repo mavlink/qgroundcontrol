@@ -21,15 +21,17 @@ class EscStatusFactGroup : public FactGroupWithId
 {
     Q_OBJECT
 
-    Q_PROPERTY(Fact *rpm            READ rpm            CONSTANT)
-    Q_PROPERTY(Fact *current        READ current        CONSTANT)
-    Q_PROPERTY(Fact *voltage        READ voltage        CONSTANT)
-    Q_PROPERTY(Fact *count          READ count          CONSTANT)
-    Q_PROPERTY(Fact *connectionType READ connectionType CONSTANT)
-    Q_PROPERTY(Fact *info           READ info           CONSTANT)
-    Q_PROPERTY(Fact *failureFlags   READ failureFlags   CONSTANT)
-    Q_PROPERTY(Fact *errorCount     READ errorCount     CONSTANT)
-    Q_PROPERTY(Fact *temperature    READ temperature    CONSTANT)
+    // clang-format off
+    Q_PROPERTY(Fact* rpm            READ rpm            CONSTANT)
+    Q_PROPERTY(Fact* current        READ current        CONSTANT)
+    Q_PROPERTY(Fact* voltage        READ voltage        CONSTANT)
+    Q_PROPERTY(Fact* count          READ count          CONSTANT)
+    Q_PROPERTY(Fact* connectionType READ connectionType CONSTANT)
+    Q_PROPERTY(Fact* info           READ info           CONSTANT)
+    Q_PROPERTY(Fact* failureFlags   READ failureFlags   CONSTANT)
+    Q_PROPERTY(Fact* errorCount     READ errorCount     CONSTANT)
+    Q_PROPERTY(Fact* temperature    READ temperature    CONSTANT)
+    // clang-format on
 
 public:
     explicit EscStatusFactGroup(uint32_t escIndex, QObject *parent = nullptr);

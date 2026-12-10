@@ -6,14 +6,17 @@
 class APMSubmarineFactGroup : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *camTilt                READ camTilt                CONSTANT)
-    Q_PROPERTY(Fact *tetherTurns            READ tetherTurns            CONSTANT)
-    Q_PROPERTY(Fact *lightsLevel1           READ lightsLevel1           CONSTANT)
-    Q_PROPERTY(Fact *lightsLevel2           READ lightsLevel2           CONSTANT)
-    Q_PROPERTY(Fact *pilotGain              READ pilotGain              CONSTANT)
-    Q_PROPERTY(Fact *inputHold              READ inputHold              CONSTANT)
-    Q_PROPERTY(Fact *rangefinderDistance    READ rangefinderDistance    CONSTANT)
-    Q_PROPERTY(Fact *rangefinderTarget      READ rangefinderTarget      CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* camTilt             READ camTilt             CONSTANT)
+    Q_PROPERTY(Fact* tetherTurns         READ tetherTurns         CONSTANT)
+    Q_PROPERTY(Fact* lightsLevel1        READ lightsLevel1        CONSTANT)
+    Q_PROPERTY(Fact* lightsLevel2        READ lightsLevel2        CONSTANT)
+    Q_PROPERTY(Fact* pilotGain           READ pilotGain           CONSTANT)
+    Q_PROPERTY(Fact* inputHold           READ inputHold           CONSTANT)
+    Q_PROPERTY(Fact* rangefinderDistance READ rangefinderDistance CONSTANT)
+    Q_PROPERTY(Fact* rangefinderTarget   READ rangefinderTarget   CONSTANT)
+    // clang-format on
 
 public:
     explicit APMSubmarineFactGroup(QObject *parent = nullptr);

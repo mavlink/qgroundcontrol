@@ -13,13 +13,16 @@
 class RadioStatusFactGroup : public FactGroup
 {
     Q_OBJECT
-    Q_PROPERTY(Fact *lrssi      READ lrssi      CONSTANT)
-    Q_PROPERTY(Fact *rrssi      READ rrssi      CONSTANT)
-    Q_PROPERTY(Fact *rxErrors   READ rxErrors   CONSTANT)
-    Q_PROPERTY(Fact *fixed      READ fixed      CONSTANT)
-    Q_PROPERTY(Fact *txBuffer   READ txBuffer   CONSTANT)
-    Q_PROPERTY(Fact *lNoise     READ lNoise     CONSTANT)
-    Q_PROPERTY(Fact *rNoise     READ rNoise     CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* lrssi    READ lrssi    CONSTANT)
+    Q_PROPERTY(Fact* rrssi    READ rrssi    CONSTANT)
+    Q_PROPERTY(Fact* rxErrors READ rxErrors CONSTANT)
+    Q_PROPERTY(Fact* fixed    READ fixed    CONSTANT)
+    Q_PROPERTY(Fact* txBuffer READ txBuffer CONSTANT)
+    Q_PROPERTY(Fact* lNoise   READ lNoise   CONSTANT)
+    Q_PROPERTY(Fact* rNoise   READ rNoise   CONSTANT)
+    // clang-format on
 
 public:
     explicit RadioStatusFactGroup(QObject *parent = nullptr);

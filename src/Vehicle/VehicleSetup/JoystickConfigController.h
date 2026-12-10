@@ -16,7 +16,9 @@ public:
     JoystickConfigController(QObject *parent = nullptr);
     ~JoystickConfigController();
 
+    // clang-format off
     Q_PROPERTY(Joystick* joystick READ joystick WRITE _setJoystick NOTIFY joystickChanged REQUIRED)
+    // clang-format on
 
     Joystick* joystick() const;
 

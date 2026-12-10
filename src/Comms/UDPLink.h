@@ -60,8 +60,10 @@ class UDPConfiguration : public LinkConfiguration
 {
     Q_OBJECT
 
-    Q_PROPERTY(QStringList hostList READ hostList NOTIFY hostListChanged)
-    Q_PROPERTY(quint16 localPort READ localPort WRITE setLocalPort NOTIFY localPortChanged)
+    // clang-format off
+    Q_PROPERTY(QStringList hostList  READ hostList                     NOTIFY hostListChanged)
+    Q_PROPERTY(quint16     localPort READ localPort WRITE setLocalPort NOTIFY localPortChanged)
+    // clang-format on
 
 public:
     explicit UDPConfiguration(const QString &name, QObject *parent = nullptr);

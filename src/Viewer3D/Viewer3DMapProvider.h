@@ -12,7 +12,9 @@ class Viewer3DMapProvider : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("Base class")
 
+    // clang-format off
     Q_PROPERTY(bool mapLoaded READ mapLoaded NOTIFY mapChanged)
+    // clang-format on
 
 public:
     explicit Viewer3DMapProvider(QObject *parent = nullptr) : QObject(parent) {}

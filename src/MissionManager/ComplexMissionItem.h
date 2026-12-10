@@ -21,16 +21,19 @@ public:
 
     const ComplexMissionItem& operator=(const ComplexMissionItem& other);
 
-    Q_PROPERTY(QString              patternName         READ patternName            NOTIFY patternNameChanged)
-    Q_PROPERTY(double               complexDistance     READ complexDistance        NOTIFY complexDistanceChanged)
-    Q_PROPERTY(bool                 presetsSupported    READ presetsSupported       CONSTANT)
-    Q_PROPERTY(QStringList          presetNames         READ presetNames            NOTIFY presetNamesChanged)
-    Q_PROPERTY(bool                 isIncomplete        READ isIncomplete           NOTIFY isIncompleteChanged)
-    Q_PROPERTY(double               minAMSLAltitude     READ minAMSLAltitude        NOTIFY minAMSLAltitudeChanged)  ///< Minimum altitude of all coordinates in item
-    Q_PROPERTY(double               maxAMSLAltitude     READ maxAMSLAltitude        NOTIFY maxAMSLAltitudeChanged)  ///< Maximum altitude of all coordinates in item
-    Q_PROPERTY(bool                 isSingleItem        READ isSingleItem           CONSTANT)
-    Q_PROPERTY(QmlObjectListModel*  flightPathSegments  READ flightPathSegments     CONSTANT)
-    Q_PROPERTY(bool                 terrainCollision    READ terrainCollision       NOTIFY terrainCollisionChanged)
+    // clang-format off
+    Q_PROPERTY(bool                presetsSupported   READ presetsSupported   CONSTANT)
+    Q_PROPERTY(bool                isSingleItem       READ isSingleItem       CONSTANT)
+    Q_PROPERTY(QmlObjectListModel* flightPathSegments READ flightPathSegments CONSTANT)
+
+    Q_PROPERTY(QString     patternName      READ patternName      NOTIFY patternNameChanged)
+    Q_PROPERTY(double      complexDistance  READ complexDistance  NOTIFY complexDistanceChanged)
+    Q_PROPERTY(QStringList presetNames      READ presetNames      NOTIFY presetNamesChanged)
+    Q_PROPERTY(bool        isIncomplete     READ isIncomplete     NOTIFY isIncompleteChanged)
+    Q_PROPERTY(double      minAMSLAltitude  READ minAMSLAltitude  NOTIFY minAMSLAltitudeChanged)  ///< Minimum altitude of all coordinates in item
+    Q_PROPERTY(double      maxAMSLAltitude  READ maxAMSLAltitude  NOTIFY maxAMSLAltitudeChanged)  ///< Maximum altitude of all coordinates in item
+    Q_PROPERTY(bool        terrainCollision READ terrainCollision NOTIFY terrainCollisionChanged)
+    // clang-format on
 
     QmlObjectListModel* flightPathSegments  (void) { return &_flightPathSegments; }
 

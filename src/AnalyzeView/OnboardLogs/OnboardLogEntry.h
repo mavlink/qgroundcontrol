@@ -50,13 +50,15 @@ class QGCOnboardLogEntry : public QObject
     Q_OBJECT
     // QML_ELEMENT
 
-    Q_PROPERTY(uint         id          READ id                             NOTIFY idChanged)
-    Q_PROPERTY(QDateTime    time        READ time                           NOTIFY timeChanged)
-    Q_PROPERTY(uint         size        READ size                           NOTIFY sizeChanged)
-    Q_PROPERTY(QString      sizeStr     READ sizeStr                        NOTIFY sizeChanged)
-    Q_PROPERTY(bool         received    READ received                       NOTIFY receivedChanged)
-    Q_PROPERTY(bool         selected    READ selected   WRITE setSelected   NOTIFY selectedChanged)
-    Q_PROPERTY(QString      status      READ status                         NOTIFY statusChanged)
+    // clang-format off
+    Q_PROPERTY(uint      id       READ id                         NOTIFY idChanged)
+    Q_PROPERTY(QDateTime time     READ time                       NOTIFY timeChanged)
+    Q_PROPERTY(uint      size     READ size                       NOTIFY sizeChanged)
+    Q_PROPERTY(QString   sizeStr  READ sizeStr                    NOTIFY sizeChanged)
+    Q_PROPERTY(bool      received READ received                   NOTIFY receivedChanged)
+    Q_PROPERTY(bool      selected READ selected WRITE setSelected NOTIFY selectedChanged)
+    Q_PROPERTY(QString   status   READ status                     NOTIFY statusChanged)
+    // clang-format on
 
 public:
     explicit QGCOnboardLogEntry(uint logId, const QDateTime &dateTime = QDateTime(), uint logSize = 0, bool received = false, QObject *parent = nullptr);

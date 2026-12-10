@@ -36,22 +36,26 @@ class GeoMapCamera : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(QGeoCoordinate center READ center WRITE setCenter NOTIFY centerChanged)
-    Q_PROPERTY(qreal heading READ heading WRITE setHeading NOTIFY headingChanged)
-    Q_PROPERTY(qreal tilt READ tilt WRITE setTilt NOTIFY tiltChanged)
-    Q_PROPERTY(qreal distance READ distance WRITE setDistance NOTIFY distanceChanged)
-    Q_PROPERTY(qreal centerElevation READ centerElevation WRITE setCenterElevation NOTIFY centerElevationChanged)
-    Q_PROPERTY(QSizeF viewportSize READ viewportSize WRITE setViewportSize NOTIFY viewportSizeChanged)
-    Q_PROPERTY(qreal fieldOfView READ fieldOfView WRITE setFieldOfView NOTIFY fieldOfViewChanged)
-    Q_PROPERTY(qreal verticalFieldOfView READ verticalFieldOfView NOTIFY verticalFieldOfViewChanged)
-    Q_PROPERTY(qreal unitsPerPixelAtUnitDistance READ unitsPerPixelAtUnitDistance NOTIFY unitsPerPixelAtUnitDistanceChanged)
-    Q_PROPERTY(bool isTopDown READ isTopDown NOTIFY tiltChanged)
-    Q_PROPERTY(Mode mode READ mode WRITE setMode NOTIFY modeChanged)
+
+    // clang-format off
     Q_PROPERTY(qreal default3DTilt READ default3DTilt CONSTANT)
-    Q_PROPERTY(qreal clipNear READ clipNear NOTIFY distanceChanged)
-    Q_PROPERTY(QPointF sceneOrigin READ sceneOrigin WRITE setSceneOrigin NOTIFY scenePoseChanged)
-    Q_PROPERTY(QVector3D scenePosition READ scenePosition NOTIFY scenePoseChanged)
-    Q_PROPERTY(QQuaternion sceneRotation READ sceneRotation NOTIFY scenePoseChanged)
+
+    Q_PROPERTY(QGeoCoordinate center                      READ center                      WRITE setCenter          NOTIFY centerChanged)
+    Q_PROPERTY(qreal          heading                     READ heading                     WRITE setHeading         NOTIFY headingChanged)
+    Q_PROPERTY(qreal          tilt                        READ tilt                        WRITE setTilt            NOTIFY tiltChanged)
+    Q_PROPERTY(qreal          distance                    READ distance                    WRITE setDistance        NOTIFY distanceChanged)
+    Q_PROPERTY(qreal          centerElevation             READ centerElevation             WRITE setCenterElevation NOTIFY centerElevationChanged)
+    Q_PROPERTY(QSizeF         viewportSize                READ viewportSize                WRITE setViewportSize    NOTIFY viewportSizeChanged)
+    Q_PROPERTY(qreal          fieldOfView                 READ fieldOfView                 WRITE setFieldOfView     NOTIFY fieldOfViewChanged)
+    Q_PROPERTY(qreal          verticalFieldOfView         READ verticalFieldOfView                                  NOTIFY verticalFieldOfViewChanged)
+    Q_PROPERTY(qreal          unitsPerPixelAtUnitDistance READ unitsPerPixelAtUnitDistance                          NOTIFY unitsPerPixelAtUnitDistanceChanged)
+    Q_PROPERTY(bool           isTopDown                   READ isTopDown                                            NOTIFY tiltChanged)
+    Q_PROPERTY(Mode           mode                        READ mode                        WRITE setMode            NOTIFY modeChanged)
+    Q_PROPERTY(qreal          clipNear                    READ clipNear                                             NOTIFY distanceChanged)
+    Q_PROPERTY(QPointF        sceneOrigin                 READ sceneOrigin                 WRITE setSceneOrigin     NOTIFY scenePoseChanged)
+    Q_PROPERTY(QVector3D      scenePosition               READ scenePosition                                        NOTIFY scenePoseChanged)
+    Q_PROPERTY(QQuaternion    sceneRotation               READ sceneRotation                                        NOTIFY scenePoseChanged)
+    // clang-format on
 
 public:
     explicit GeoMapCamera(QObject* parent = nullptr);

@@ -18,15 +18,15 @@ public:
     AirframeComponentController(void);
     ~AirframeComponentController();
 
+    // clang-format off
+    Q_PROPERTY(QVariantList airframeTypes       MEMBER _airframeTypes       CONSTANT)
+    Q_PROPERTY(QString      currentAirframeType MEMBER _currentAirframeType CONSTANT)
+    Q_PROPERTY(QString      currentVehicleName  MEMBER _currentVehicleName  CONSTANT)
+    Q_PROPERTY(int          currentAutostartId  MEMBER _currentAutostartId  CONSTANT)
+
     Q_PROPERTY(bool showCustomConfigPanel MEMBER _showCustomConfigPanel NOTIFY showCustomConfigPanelChanged)
-
-    Q_PROPERTY(QVariantList airframeTypes MEMBER _airframeTypes CONSTANT)
-
-    Q_PROPERTY(QString currentAirframeType MEMBER _currentAirframeType CONSTANT)
-    Q_PROPERTY(QString currentVehicleName MEMBER _currentVehicleName CONSTANT)
-    Q_PROPERTY(int currentAutostartId MEMBER _currentAutostartId CONSTANT)
-
-    Q_PROPERTY(int autostartId MEMBER _autostartId NOTIFY autostartIdChanged)
+    Q_PROPERTY(int  autostartId           MEMBER _autostartId           NOTIFY autostartIdChanged)
+    // clang-format on
 
     Q_INVOKABLE void changeAutostart(void);
 
@@ -63,8 +63,10 @@ public:
     Airframe(const QString& name, int autostartId, QObject* parent = nullptr);
     ~Airframe();
 
-    Q_PROPERTY(QString text MEMBER _name CONSTANT)
-    Q_PROPERTY(int autostartId MEMBER _autostartId CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString text        MEMBER _name        CONSTANT)
+    Q_PROPERTY(int     autostartId MEMBER _autostartId CONSTANT)
+    // clang-format on
 
 private:
     QString _name;
@@ -81,10 +83,12 @@ public:
     AirframeType(const QString& name, const QString& imageResource, const QString& category, QObject* parent = nullptr);
     ~AirframeType();
 
-    Q_PROPERTY(QString name MEMBER _name CONSTANT)
-    Q_PROPERTY(QString imageResource MEMBER _imageResource CONSTANT)
-    Q_PROPERTY(QString category MEMBER _category CONSTANT)
-    Q_PROPERTY(QVariantList airframes MEMBER _airframes CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QString      name          MEMBER _name          CONSTANT)
+    Q_PROPERTY(QString      imageResource MEMBER _imageResource CONSTANT)
+    Q_PROPERTY(QString      category      MEMBER _category      CONSTANT)
+    Q_PROPERTY(QVariantList airframes     MEMBER _airframes     CONSTANT)
+    // clang-format on
 
     void addAirframe(const QString& name, int autostartId);
 

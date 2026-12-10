@@ -15,8 +15,11 @@ class PX4BatteryController : public FactPanelController
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(QStringList pendingParams READ pendingParams NOTIFY pendingParamsChanged)
-    Q_PROPERTY(int addedParamCount READ addedParamCount NOTIFY addedParamCountChanged)
+
+    // clang-format off
+    Q_PROPERTY(QStringList pendingParams   READ pendingParams   NOTIFY pendingParamsChanged)
+    Q_PROPERTY(int         addedParamCount READ addedParamCount NOTIFY addedParamCountChanged)
+    // clang-format on
 
 public:
     explicit PX4BatteryController(QObject* parent = nullptr);

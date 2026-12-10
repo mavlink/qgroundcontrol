@@ -10,8 +10,11 @@
 class SysStatusSensorInfo : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(QStringList sensorNames  READ sensorNames    NOTIFY sensorInfoChanged)
-    Q_PROPERTY(QStringList sensorStatus READ sensorStatus   NOTIFY sensorInfoChanged)
+
+    // clang-format off
+    Q_PROPERTY(QStringList sensorNames  READ sensorNames  NOTIFY sensorInfoChanged)
+    Q_PROPERTY(QStringList sensorStatus READ sensorStatus NOTIFY sensorInfoChanged)
+    // clang-format on
 
 public:
     explicit SysStatusSensorInfo(QObject *parent = nullptr);

@@ -16,9 +16,11 @@ class MissionSettingsItem : public ComplexMissionItem
 public:
     MissionSettingsItem(PlanMasterController* masterController, bool flyView);
 
-    Q_PROPERTY(Fact*    plannedHomePositionAltitude READ plannedHomePositionAltitude                            CONSTANT)
-    Q_PROPERTY(QObject* cameraSection               READ cameraSection                                          CONSTANT)
-    Q_PROPERTY(QObject* speedSection                READ speedSection                                           CONSTANT)
+    // clang-format off
+    Q_PROPERTY(Fact*    plannedHomePositionAltitude READ plannedHomePositionAltitude CONSTANT)
+    Q_PROPERTY(QObject* cameraSection               READ cameraSection               CONSTANT)
+    Q_PROPERTY(QObject* speedSection                READ speedSection                CONSTANT)
+    // clang-format on
 
     Fact*           plannedHomePositionAltitude (void) { return &_plannedHomePositionAltitudeFact; }
     CameraSection*  cameraSection               (void) { return &_cameraSection; }

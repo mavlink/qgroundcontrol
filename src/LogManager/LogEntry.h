@@ -8,14 +8,17 @@ struct LogEntry
 {
     Q_GADGET
     QML_ANONYMOUS
+
+    // clang-format off
     Q_PROPERTY(QDateTime timestamp MEMBER timestamp FINAL)
-    Q_PROPERTY(Level level MEMBER level FINAL)
-    Q_PROPERTY(QString category MEMBER category FINAL)
-    Q_PROPERTY(QString message MEMBER message FINAL)
-    Q_PROPERTY(QString file MEMBER file FINAL)
-    Q_PROPERTY(QString function MEMBER function FINAL)
-    Q_PROPERTY(QString formatted MEMBER formatted FINAL)
-    Q_PROPERTY(int line MEMBER line FINAL)
+    Q_PROPERTY(Level     level     MEMBER level     FINAL)
+    Q_PROPERTY(QString   category  MEMBER category  FINAL)
+    Q_PROPERTY(QString   message   MEMBER message   FINAL)
+    Q_PROPERTY(QString   file      MEMBER file      FINAL)
+    Q_PROPERTY(QString   function  MEMBER function  FINAL)
+    Q_PROPERTY(QString   formatted MEMBER formatted FINAL)
+    Q_PROPERTY(int       line      MEMBER line      FINAL)
+    // clang-format on
 
 public:
     enum Level

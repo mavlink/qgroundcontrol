@@ -61,26 +61,27 @@ public:
     // at startup before SettingsManager is initialized.
     static constexpr const char *clearSettingsNextBootKey = "clearSettingsNextBoot";
 
-    Q_PROPERTY(QString missionSavePath          READ missionSavePath            NOTIFY savePathsChanged)
-    Q_PROPERTY(QString parameterSavePath        READ parameterSavePath          NOTIFY savePathsChanged)
-    Q_PROPERTY(QString telemetrySavePath        READ telemetrySavePath          NOTIFY savePathsChanged)
-    Q_PROPERTY(QString logSavePath              READ logSavePath                NOTIFY savePathsChanged)
-    Q_PROPERTY(QString videoSavePath            READ videoSavePath              NOTIFY savePathsChanged)
-    Q_PROPERTY(QString photoSavePath            READ photoSavePath              NOTIFY savePathsChanged)
-    Q_PROPERTY(QString crashSavePath            READ crashSavePath              NOTIFY savePathsChanged)
-    Q_PROPERTY(QString mavlinkActionsSavePath   READ mavlinkActionsSavePath     NOTIFY savePathsChanged)
-    Q_PROPERTY(QString settingsSavePath         READ settingsSavePath           NOTIFY savePathsChanged)
+    // clang-format off
+    Q_PROPERTY(QString planFileExtension      MEMBER planFileExtension      CONSTANT)
+    Q_PROPERTY(QString waypointsFileExtension MEMBER waypointsFileExtension CONSTANT)
+    Q_PROPERTY(QString parameterFileExtension MEMBER parameterFileExtension CONSTANT)
+    Q_PROPERTY(QString telemetryFileExtension MEMBER telemetryFileExtension CONSTANT)
+    Q_PROPERTY(QString kmlFileExtension       MEMBER kmlFileExtension       CONSTANT)
+    Q_PROPERTY(QString shpFileExtension       MEMBER shpFileExtension       CONSTANT)
+    Q_PROPERTY(QString logFileExtension       MEMBER logFileExtension       CONSTANT)
+    Q_PROPERTY(QString tilesetFileExtension   MEMBER tilesetFileExtension   CONSTANT)
+    Q_PROPERTY(QString settingsFileExtension  MEMBER settingsFileExtension  CONSTANT)
 
-    Q_PROPERTY(QString planFileExtension        MEMBER planFileExtension        CONSTANT)
-    Q_PROPERTY(QString waypointsFileExtension   MEMBER waypointsFileExtension   CONSTANT)
-    Q_PROPERTY(QString parameterFileExtension   MEMBER parameterFileExtension   CONSTANT)
-    Q_PROPERTY(QString telemetryFileExtension   MEMBER telemetryFileExtension   CONSTANT)
-    Q_PROPERTY(QString kmlFileExtension         MEMBER kmlFileExtension         CONSTANT)
-    Q_PROPERTY(QString shpFileExtension         MEMBER shpFileExtension         CONSTANT)
-    Q_PROPERTY(QString logFileExtension         MEMBER logFileExtension         CONSTANT)
-    Q_PROPERTY(QString tilesetFileExtension     MEMBER tilesetFileExtension     CONSTANT)
-    Q_PROPERTY(QString settingsFileExtension    MEMBER settingsFileExtension    CONSTANT)
-
+    Q_PROPERTY(QString missionSavePath        READ missionSavePath        NOTIFY savePathsChanged)
+    Q_PROPERTY(QString parameterSavePath      READ parameterSavePath      NOTIFY savePathsChanged)
+    Q_PROPERTY(QString telemetrySavePath      READ telemetrySavePath      NOTIFY savePathsChanged)
+    Q_PROPERTY(QString logSavePath            READ logSavePath            NOTIFY savePathsChanged)
+    Q_PROPERTY(QString videoSavePath          READ videoSavePath          NOTIFY savePathsChanged)
+    Q_PROPERTY(QString photoSavePath          READ photoSavePath          NOTIFY savePathsChanged)
+    Q_PROPERTY(QString crashSavePath          READ crashSavePath          NOTIFY savePathsChanged)
+    Q_PROPERTY(QString mavlinkActionsSavePath READ mavlinkActionsSavePath NOTIFY savePathsChanged)
+    Q_PROPERTY(QString settingsSavePath       READ settingsSavePath       NOTIFY savePathsChanged)
+    // clang-format on
 
     QString missionSavePath       ();
     QString parameterSavePath     ();

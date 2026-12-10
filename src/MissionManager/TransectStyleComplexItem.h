@@ -16,26 +16,27 @@ class TransectStyleComplexItem : public ComplexMissionItem
 public:
     TransectStyleComplexItem(PlanMasterController* masterController, bool flyView, QString settignsGroup);
 
-    Q_PROPERTY(QGCMapPolygon*   surveyAreaPolygon           READ surveyAreaPolygon                                  CONSTANT)
-    Q_PROPERTY(CameraCalc*      cameraCalc                  READ cameraCalc                                         CONSTANT)
-    Q_PROPERTY(Fact*            turnAroundDistance          READ turnAroundDistance                                 CONSTANT)
-    Q_PROPERTY(Fact*            cameraTriggerInTurnAround   READ cameraTriggerInTurnAround                          CONSTANT)
-    Q_PROPERTY(Fact*            hoverAndCapture             READ hoverAndCapture                                    CONSTANT)
-    Q_PROPERTY(Fact*            refly90Degrees              READ refly90Degrees                                     CONSTANT)
+    // clang-format off
+    Q_PROPERTY(QGCMapPolygon* surveyAreaPolygon           READ surveyAreaPolygon           CONSTANT)
+    Q_PROPERTY(CameraCalc*    cameraCalc                  READ cameraCalc                  CONSTANT)
+    Q_PROPERTY(Fact*          turnAroundDistance          READ turnAroundDistance          CONSTANT)
+    Q_PROPERTY(Fact*          cameraTriggerInTurnAround   READ cameraTriggerInTurnAround   CONSTANT)
+    Q_PROPERTY(Fact*          hoverAndCapture             READ hoverAndCapture             CONSTANT)
+    Q_PROPERTY(Fact*          refly90Degrees              READ refly90Degrees              CONSTANT)
+    Q_PROPERTY(bool           hoverAndCaptureAllowed      READ hoverAndCaptureAllowed      CONSTANT)
+    Q_PROPERTY(Fact*          terrainAdjustTolerance      READ terrainAdjustTolerance      CONSTANT)
+    Q_PROPERTY(Fact*          terrainAdjustMaxDescentRate READ terrainAdjustMaxDescentRate CONSTANT)
+    Q_PROPERTY(Fact*          terrainAdjustMaxClimbRate   READ terrainAdjustMaxClimbRate   CONSTANT)
 
-    Q_PROPERTY(int              cameraShots                 READ cameraShots                                        NOTIFY cameraShotsChanged)
-    Q_PROPERTY(double           timeBetweenShots            READ timeBetweenShots                                   NOTIFY timeBetweenShotsChanged)
-    Q_PROPERTY(double           coveredArea                 READ coveredArea                                        NOTIFY coveredAreaChanged)
-    Q_PROPERTY(bool             hoverAndCaptureAllowed      READ hoverAndCaptureAllowed                             CONSTANT)
-    Q_PROPERTY(QVariantList     visualTransectPoints        READ visualTransectPoints                               NOTIFY visualTransectPointsChanged)
+    Q_PROPERTY(int          cameraShots                READ cameraShots                NOTIFY cameraShotsChanged)
+    Q_PROPERTY(double       timeBetweenShots           READ timeBetweenShots           NOTIFY timeBetweenShotsChanged)
+    Q_PROPERTY(double       coveredArea                READ coveredArea                NOTIFY coveredAreaChanged)
+    Q_PROPERTY(QVariantList visualTransectPoints       READ visualTransectPoints       NOTIFY visualTransectPointsChanged)
     /// Indices into visualTransectPoints of each survey entry/exit. Empty when the transects have not been rebuilt
     /// since load, in which case the transect structure is unknown.
-    Q_PROPERTY(QList<int> visualTransectEntryIndices READ visualTransectEntryIndices NOTIFY visualTransectPointsChanged)
-    Q_PROPERTY(QList<int> visualTransectExitIndices READ visualTransectExitIndices NOTIFY visualTransectPointsChanged)
-
-    Q_PROPERTY(Fact*            terrainAdjustTolerance      READ terrainAdjustTolerance                             CONSTANT)
-    Q_PROPERTY(Fact*            terrainAdjustMaxDescentRate READ terrainAdjustMaxDescentRate                        CONSTANT)
-    Q_PROPERTY(Fact*            terrainAdjustMaxClimbRate   READ terrainAdjustMaxClimbRate                          CONSTANT)
+    Q_PROPERTY(QList<int>   visualTransectEntryIndices READ visualTransectEntryIndices NOTIFY visualTransectPointsChanged)
+    Q_PROPERTY(QList<int>   visualTransectExitIndices  READ visualTransectExitIndices  NOTIFY visualTransectPointsChanged)
+    // clang-format on
 
     QGCMapPolygon*  surveyAreaPolygon   (void) { return &_surveyAreaPolygon; }
     CameraCalc*     cameraCalc          (void) { return &_cameraCalc; }

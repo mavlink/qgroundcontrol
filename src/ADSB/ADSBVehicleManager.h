@@ -17,7 +17,9 @@ class ADSBVehicleManager : public QObject
     Q_OBJECT
     Q_MOC_INCLUDE("QmlObjectListModel.h")
 
-    Q_PROPERTY(const QmlObjectListModel *adsbVehicles READ adsbVehicles CONSTANT)
+    // clang-format off
+    Q_PROPERTY(const QmlObjectListModel* adsbVehicles READ adsbVehicles CONSTANT)
+    // clang-format on
 
 public:
     explicit ADSBVehicleManager(ADSBVehicleManagerSettings *settings, QObject *parent = nullptr);

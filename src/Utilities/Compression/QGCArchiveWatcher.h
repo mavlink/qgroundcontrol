@@ -36,18 +36,16 @@ class QGCArchiveWatcher : public QObject
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(QGCArchiveWatcher)
 
+    // clang-format off
     /// Whether auto-decompression is enabled
-    Q_PROPERTY(bool autoDecompress READ autoDecompress WRITE setAutoDecompress NOTIFY autoDecompressChanged FINAL)
-
+    Q_PROPERTY(bool    autoDecompress  READ autoDecompress  WRITE setAutoDecompress  NOTIFY autoDecompressChanged  FINAL)
     /// Whether an extraction is currently in progress
-    Q_PROPERTY(bool extracting READ isExtracting NOTIFY extractingChanged FINAL)
-
+    Q_PROPERTY(bool    extracting      READ isExtracting                             NOTIFY extractingChanged      FINAL)
     /// Current extraction progress (0.0 to 1.0)
-    Q_PROPERTY(qreal progress READ progress NOTIFY progressChanged FINAL)
-
+    Q_PROPERTY(qreal   progress        READ progress                                 NOTIFY progressChanged        FINAL)
     /// Output directory for extractions (empty = same directory as archive)
-    Q_PROPERTY(QString outputDirectory READ outputDirectory WRITE setOutputDirectory
-               NOTIFY outputDirectoryChanged FINAL)
+    Q_PROPERTY(QString outputDirectory READ outputDirectory WRITE setOutputDirectory NOTIFY outputDirectoryChanged FINAL)
+    // clang-format on
 
 public:
     /// Filter mode for which files to watch

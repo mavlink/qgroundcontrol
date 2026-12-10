@@ -24,9 +24,12 @@ class LogManager : public QObject
 
     Q_MOC_INCLUDE("LogModel.h")
 
-    Q_PROPERTY(LogModel*    model       READ model      CONSTANT)
-    Q_PROPERTY(bool         hasError    READ hasError   NOTIFY hasErrorChanged)
-    Q_PROPERTY(QString      lastError   READ lastError  NOTIFY lastErrorChanged)
+    // clang-format off
+    Q_PROPERTY(LogModel* model READ model CONSTANT)
+
+    Q_PROPERTY(bool    hasError  READ hasError  NOTIFY hasErrorChanged)
+    Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
+    // clang-format on
 
 public:
     ~LogManager();

@@ -9,10 +9,13 @@ class APMFollowComponentController : public FactPanelController
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(Fact *angle          READ angleFact      CONSTANT)
-    Q_PROPERTY(Fact *distance       READ distanceFact   CONSTANT)
-    Q_PROPERTY(Fact *height         READ heightFact     CONSTANT)
-    Q_PROPERTY(bool roverFirmware   READ roverFirmware  CONSTANT)
+
+    // clang-format off
+    Q_PROPERTY(Fact* angle         READ angleFact     CONSTANT)
+    Q_PROPERTY(Fact* distance      READ distanceFact  CONSTANT)
+    Q_PROPERTY(Fact* height        READ heightFact    CONSTANT)
+    Q_PROPERTY(bool  roverFirmware READ roverFirmware CONSTANT)
+    // clang-format on
 
 public:
     explicit APMFollowComponentController(QObject *parent = nullptr);

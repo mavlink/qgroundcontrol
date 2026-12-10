@@ -21,22 +21,25 @@ class BluetoothConfiguration : public LinkConfiguration
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
-    Q_PROPERTY(BluetoothMode mode            READ mode            WRITE setMode           NOTIFY modeChanged)
-    Q_PROPERTY(QString       deviceName      READ deviceName                              NOTIFY deviceChanged)
-    Q_PROPERTY(QString       address         READ address                                 NOTIFY deviceChanged)
-    Q_PROPERTY(QVariantList  devicesModel    READ devicesModel                            NOTIFY devicesModelChanged)
-    Q_PROPERTY(bool          scanning        READ scanning                                NOTIFY scanningChanged)
-    Q_PROPERTY(QString       serviceUuid     READ serviceUuid     WRITE setServiceUuid    NOTIFY serviceUuidChanged)
-    Q_PROPERTY(QString       readUuid        READ readUuid        WRITE setReadUuid       NOTIFY readUuidChanged)
-    Q_PROPERTY(QString       writeUuid       READ writeUuid       WRITE setWriteUuid      NOTIFY writeUuidChanged)
-    Q_PROPERTY(qint16        connectedRssi   READ connectedRssi                           NOTIFY connectedRssiChanged)
-    Q_PROPERTY(qint16        selectedRssi    READ selectedRssi                            NOTIFY selectedRssiChanged)
-    Q_PROPERTY(bool          adapterAvailable READ isAdapterAvailable                     NOTIFY adapterStateChanged)
-    Q_PROPERTY(bool          adapterPoweredOn READ isAdapterPoweredOn                     NOTIFY adapterStateChanged)
-    Q_PROPERTY(bool          adapterDiscoverable READ isDiscoverable                      NOTIFY adapterStateChanged)
-    Q_PROPERTY(QString       adapterName     READ getAdapterName                          NOTIFY adapterStateChanged)
-    Q_PROPERTY(QString       adapterAddress  READ getAdapterAddress                       NOTIFY adapterStateChanged)
-    Q_PROPERTY(QString       hostMode        READ getHostMode                             NOTIFY adapterStateChanged)
+
+    // clang-format off
+    Q_PROPERTY(BluetoothMode mode                READ mode               WRITE setMode        NOTIFY modeChanged)
+    Q_PROPERTY(QString       deviceName          READ deviceName                              NOTIFY deviceChanged)
+    Q_PROPERTY(QString       address             READ address                                 NOTIFY deviceChanged)
+    Q_PROPERTY(QVariantList  devicesModel        READ devicesModel                            NOTIFY devicesModelChanged)
+    Q_PROPERTY(bool          scanning            READ scanning                                NOTIFY scanningChanged)
+    Q_PROPERTY(QString       serviceUuid         READ serviceUuid        WRITE setServiceUuid NOTIFY serviceUuidChanged)
+    Q_PROPERTY(QString       readUuid            READ readUuid           WRITE setReadUuid    NOTIFY readUuidChanged)
+    Q_PROPERTY(QString       writeUuid           READ writeUuid          WRITE setWriteUuid   NOTIFY writeUuidChanged)
+    Q_PROPERTY(qint16        connectedRssi       READ connectedRssi                           NOTIFY connectedRssiChanged)
+    Q_PROPERTY(qint16        selectedRssi        READ selectedRssi                            NOTIFY selectedRssiChanged)
+    Q_PROPERTY(bool          adapterAvailable    READ isAdapterAvailable                      NOTIFY adapterStateChanged)
+    Q_PROPERTY(bool          adapterPoweredOn    READ isAdapterPoweredOn                      NOTIFY adapterStateChanged)
+    Q_PROPERTY(bool          adapterDiscoverable READ isDiscoverable                          NOTIFY adapterStateChanged)
+    Q_PROPERTY(QString       adapterName         READ getAdapterName                          NOTIFY adapterStateChanged)
+    Q_PROPERTY(QString       adapterAddress      READ getAdapterAddress                       NOTIFY adapterStateChanged)
+    Q_PROPERTY(QString       hostMode            READ getHostMode                             NOTIFY adapterStateChanged)
+    // clang-format on
 
 public:
     explicit BluetoothConfiguration(const QString &name, QObject *parent = nullptr);

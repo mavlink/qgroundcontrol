@@ -39,11 +39,14 @@ class PatchGeometry : public QQuick3DGeometry
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(int gridSize READ gridSize WRITE setGridSize NOTIFY gridSizeChanged)
-    Q_PROPERTY(qreal span READ span WRITE setSpan NOTIFY spanChanged)
-    Q_PROPERTY(QList<float> heights READ heights WRITE setHeights NOTIFY heightsChanged)
-    Q_PROPERTY(QList<int> edgeLodDeltas READ edgeLodDeltas WRITE setEdgeLodDeltas NOTIFY edgeLodDeltasChanged)
-    Q_PROPERTY(HeightField* heightField READ heightField WRITE setHeightField NOTIFY heightFieldChanged)
+
+    // clang-format off
+    Q_PROPERTY(int          gridSize      READ gridSize      WRITE setGridSize      NOTIFY gridSizeChanged)
+    Q_PROPERTY(qreal        span          READ span          WRITE setSpan          NOTIFY spanChanged)
+    Q_PROPERTY(QList<float> heights       READ heights       WRITE setHeights       NOTIFY heightsChanged)
+    Q_PROPERTY(QList<int>   edgeLodDeltas READ edgeLodDeltas WRITE setEdgeLodDeltas NOTIFY edgeLodDeltasChanged)
+    Q_PROPERTY(HeightField* heightField   READ heightField   WRITE setHeightField   NOTIFY heightFieldChanged)
+    // clang-format on
 
 public:
     explicit PatchGeometry(QQuick3DObject* parent = nullptr);

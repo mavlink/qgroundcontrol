@@ -7,9 +7,12 @@
 class MotorComponent : public VehicleComponent
 {
     Q_OBJECT
+
+    // clang-format off
     /// true: a motor test started from the setup page may still be running on the vehicle. Kept here so that it
     /// outlives the page, which is recreated each time it is shown.
     Q_PROPERTY(bool motorTestActive READ motorTestActive NOTIFY motorTestActiveChanged)
+    // clang-format on
 
 public:
     explicit MotorComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent = nullptr);

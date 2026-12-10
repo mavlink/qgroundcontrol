@@ -11,7 +11,9 @@ class ToolStripActionList : public QObject
 public:
     explicit ToolStripActionList(QObject* parent = nullptr);
 
+    // clang-format off
     Q_PROPERTY(QQmlListProperty<QObject> model READ model NOTIFY modelChanged)
+    // clang-format on
 
     QQmlListProperty<QObject> model();
 

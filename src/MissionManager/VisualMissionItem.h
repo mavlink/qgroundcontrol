@@ -41,55 +41,55 @@ public:
     };
     Q_ENUM(ReadyForSaveState)
 
-    Q_PROPERTY(bool             homePosition                        READ homePosition                                                       CONSTANT)                                           ///< true: This item is being used as a home position indicator
-    Q_PROPERTY(QGeoCoordinate   coordinate                          READ coordinate                         WRITE setCoordinate             NOTIFY coordinateChanged)                           ///< Does not include altitude
-    Q_PROPERTY(double           amslEntryAlt                        READ amslEntryAlt                                                       NOTIFY amslEntryAltChanged)
-    Q_PROPERTY(double           terrainAltitude                     READ terrainAltitude                                                    NOTIFY terrainAltitudeChanged)                      ///< The altitude of terrain at the coordinate position, NaN if not known
-    Q_PROPERTY(bool             terrainQueryFailed                  READ terrainQueryFailed                                                 NOTIFY terrainQueryFailedChanged)                    ///< true: Last terrain query failed
-    Q_PROPERTY(QGeoCoordinate   entryCoordinate                     READ entryCoordinate                                                    NOTIFY entryCoordinateChanged)                      ///< Does not include altitude
-    Q_PROPERTY(QGeoCoordinate   exitCoordinate                      READ exitCoordinate                                                     NOTIFY exitCoordinateChanged)                       ///< Does not include altitude
-    Q_PROPERTY(double           amslExitAlt                         READ amslExitAlt                                                        NOTIFY amslExitAltChanged)
-    Q_PROPERTY(bool             exitCoordinateSameAsEntry           READ exitCoordinateSameAsEntry                                          NOTIFY exitCoordinateSameAsEntryChanged)            ///< true: entryCoordinate and exitCoordinate are the same value
-    Q_PROPERTY(QString          commandDescription                  READ commandDescription                                                 NOTIFY commandDescriptionChanged)
-    Q_PROPERTY(QString          commandName                         READ commandName                                                        NOTIFY commandNameChanged)
-    Q_PROPERTY(QString          abbreviation                        READ abbreviation                                                       NOTIFY abbreviationChanged)
-    Q_PROPERTY(bool             dirty                               READ dirty                              WRITE setDirty                  NOTIFY dirtyChanged)                                ///< Item is dirty and requires save/send
-    Q_PROPERTY(bool             isCurrentItem                       READ isCurrentItem                      WRITE setIsCurrentItem          NOTIFY isCurrentItemChanged)
-    Q_PROPERTY(bool             hasCurrentChildItem                 READ hasCurrentChildItem                WRITE setHasCurrentChildItem    NOTIFY hasCurrentChildItemChanged)                  ///< true: On of this items children is current
-    Q_PROPERTY(int              sequenceNumber                      READ sequenceNumber                     WRITE setSequenceNumber         NOTIFY sequenceNumberChanged)
-    Q_PROPERTY(int              lastSequenceNumber                  READ lastSequenceNumber                                                 NOTIFY lastSequenceNumberChanged)
-    Q_PROPERTY(bool             specifiesCoordinate                 READ specifiesCoordinate                                                NOTIFY specifiesCoordinateChanged)                  ///< true: Item is associated with a coordinate position
-    Q_PROPERTY(bool             isStandaloneCoordinate              READ isStandaloneCoordinate                                             NOTIFY isStandaloneCoordinateChanged)               ///< true: Waypoint line does not go through item
-    Q_PROPERTY(bool             specifiesAltitudeOnly               READ specifiesAltitudeOnly                                              NOTIFY specifiesAltitudeOnlyChanged)                ///< true: Item has altitude only, no full coordinate
-    Q_PROPERTY(bool             isSimpleItem                        READ isSimpleItem                                                       NOTIFY isSimpleItemChanged)                         ///< Simple or Complex MissionItem
-    Q_PROPERTY(bool             isTakeoffItem                       READ isTakeoffItem                                                      NOTIFY isTakeoffItemChanged)                        ///< true: Takeoff item special case
-    Q_PROPERTY(bool             isLandCommand                       READ isLandCommand                                                      NOTIFY isLandCommandChanged)
-    Q_PROPERTY(bool             isSurveyItem                        READ isSurveyItem                                                       )                                                   ///< true: Survey item special case for editing center position through mission item list menue
-    Q_PROPERTY(QString          editorQml                           MEMBER _editorQml                                                       CONSTANT)                                           ///< Qml code for editing this item
-    Q_PROPERTY(QString          geoMapVisualQML                     READ geoMapVisualQML                                                    CONSTANT)                                           ///< QGroundControl.GeoMap-native QML code for this item's visuals, empty if none
-    Q_PROPERTY(double           specifiedFlightSpeed                READ specifiedFlightSpeed                                               NOTIFY specifiedFlightSpeedChanged)                 ///< NaN for not specified
-    Q_PROPERTY(double           specifiedGimbalYaw                  READ specifiedGimbalYaw                                                 NOTIFY specifiedGimbalYawChanged)                   ///< NaN for not specified
-    Q_PROPERTY(double           specifiedGimbalPitch                READ specifiedGimbalPitch                                               NOTIFY specifiedGimbalPitchChanged)                 ///< NaN for not specified
-    Q_PROPERTY(double           specifiedVehicleYaw                 READ specifiedVehicleYaw                                                NOTIFY specifiedVehicleYawChanged)                  ///< NaN for not specified
-    Q_PROPERTY(double           missionGimbalYaw                    READ missionGimbalYaw                                                   NOTIFY missionGimbalYawChanged)                     ///< Current gimbal yaw state at this point in mission
-    Q_PROPERTY(double           missionVehicleYaw                   READ missionVehicleYaw                                                  NOTIFY missionVehicleYawChanged)                    ///< Expected vehicle yaw at this point in mission
-    Q_PROPERTY(bool             flyView                             READ flyView                                                            CONSTANT)
-    Q_PROPERTY(bool             wizardMode                          READ wizardMode                         WRITE setWizardMode             NOTIFY wizardModeChanged)
-    Q_PROPERTY(int              previousVTOLMode                    MEMBER _previousVTOLMode                                                NOTIFY previousVTOLModeChanged)                     ///< Current VTOL mode (VehicleClass_t) prior to executing this item
+    // clang-format off
+    Q_PROPERTY(bool                  homePosition     READ   homePosition     CONSTANT)  ///< true: This item is being used as a home position indicator
+    Q_PROPERTY(QString               editorQml        MEMBER _editorQml       CONSTANT)  ///< Qml code for editing this item
+    Q_PROPERTY(QString               geoMapVisualQML  READ   geoMapVisualQML  CONSTANT)  ///< QGroundControl.GeoMap-native QML code for this item's visuals, empty if none
+    Q_PROPERTY(bool                  flyView          READ   flyView          CONSTANT)
+    Q_PROPERTY(PlanMasterController* masterController READ   masterController CONSTANT)
+    Q_PROPERTY(QmlObjectListModel*   childItems       READ   childItems       CONSTANT)
 
-    Q_PROPERTY(PlanMasterController*    masterController    READ masterController                                                   CONSTANT)
-    Q_PROPERTY(ReadyForSaveState        readyForSaveState   READ readyForSaveState                                                  NOTIFY readyForSaveStateChanged)
-    Q_PROPERTY(VisualMissionItem*       parentItem          READ parentItem                        WRITE setParentItem              NOTIFY parentItemChanged)
-    Q_PROPERTY(QmlObjectListModel*      childItems          READ childItems                                                         CONSTANT)
-    Q_PROPERTY(QGCGeoBoundingCube*      boundingCube        READ boundingCube                                                       NOTIFY boundingCubeChanged)
-
+    Q_PROPERTY(QGeoCoordinate      coordinate                READ   coordinate                WRITE setCoordinate          NOTIFY coordinateChanged)  ///< Does not include altitude
+    Q_PROPERTY(double              amslEntryAlt              READ   amslEntryAlt                                           NOTIFY amslEntryAltChanged)
+    Q_PROPERTY(double              terrainAltitude           READ   terrainAltitude                                        NOTIFY terrainAltitudeChanged)  ///< The altitude of terrain at the coordinate position, NaN if not known
+    Q_PROPERTY(bool                terrainQueryFailed        READ   terrainQueryFailed                                     NOTIFY terrainQueryFailedChanged)  ///< true: Last terrain query failed
+    Q_PROPERTY(QGeoCoordinate      entryCoordinate           READ   entryCoordinate                                        NOTIFY entryCoordinateChanged)  ///< Does not include altitude
+    Q_PROPERTY(QGeoCoordinate      exitCoordinate            READ   exitCoordinate                                         NOTIFY exitCoordinateChanged)  ///< Does not include altitude
+    Q_PROPERTY(double              amslExitAlt               READ   amslExitAlt                                            NOTIFY amslExitAltChanged)
+    Q_PROPERTY(bool                exitCoordinateSameAsEntry READ   exitCoordinateSameAsEntry                              NOTIFY exitCoordinateSameAsEntryChanged)  ///< true: entryCoordinate and exitCoordinate are the same value
+    Q_PROPERTY(QString             commandDescription        READ   commandDescription                                     NOTIFY commandDescriptionChanged)
+    Q_PROPERTY(QString             commandName               READ   commandName                                            NOTIFY commandNameChanged)
+    Q_PROPERTY(QString             abbreviation              READ   abbreviation                                           NOTIFY abbreviationChanged)
+    Q_PROPERTY(bool                dirty                     READ   dirty                     WRITE setDirty               NOTIFY dirtyChanged)  ///< Item is dirty and requires save/send
+    Q_PROPERTY(bool                isCurrentItem             READ   isCurrentItem             WRITE setIsCurrentItem       NOTIFY isCurrentItemChanged)
+    Q_PROPERTY(bool                hasCurrentChildItem       READ   hasCurrentChildItem       WRITE setHasCurrentChildItem NOTIFY hasCurrentChildItemChanged)  ///< true: On of this items children is current
+    Q_PROPERTY(int                 sequenceNumber            READ   sequenceNumber            WRITE setSequenceNumber      NOTIFY sequenceNumberChanged)
+    Q_PROPERTY(int                 lastSequenceNumber        READ   lastSequenceNumber                                     NOTIFY lastSequenceNumberChanged)
+    Q_PROPERTY(bool                specifiesCoordinate       READ   specifiesCoordinate                                    NOTIFY specifiesCoordinateChanged)  ///< true: Item is associated with a coordinate position
+    Q_PROPERTY(bool                isStandaloneCoordinate    READ   isStandaloneCoordinate                                 NOTIFY isStandaloneCoordinateChanged)  ///< true: Waypoint line does not go through item
+    Q_PROPERTY(bool                specifiesAltitudeOnly     READ   specifiesAltitudeOnly                                  NOTIFY specifiesAltitudeOnlyChanged)  ///< true: Item has altitude only, no full coordinate
+    Q_PROPERTY(bool                isSimpleItem              READ   isSimpleItem                                           NOTIFY isSimpleItemChanged)  ///< Simple or Complex MissionItem
+    Q_PROPERTY(bool                isTakeoffItem             READ   isTakeoffItem                                          NOTIFY isTakeoffItemChanged)  ///< true: Takeoff item special case
+    Q_PROPERTY(bool                isLandCommand             READ   isLandCommand                                          NOTIFY isLandCommandChanged)
+    Q_PROPERTY(bool                isSurveyItem              READ   isSurveyItem)  ///< true: Survey item special case for editing center position through mission item list menue
+    Q_PROPERTY(double              specifiedFlightSpeed      READ   specifiedFlightSpeed                                   NOTIFY specifiedFlightSpeedChanged)  ///< NaN for not specified
+    Q_PROPERTY(double              specifiedGimbalYaw        READ   specifiedGimbalYaw                                     NOTIFY specifiedGimbalYawChanged)  ///< NaN for not specified
+    Q_PROPERTY(double              specifiedGimbalPitch      READ   specifiedGimbalPitch                                   NOTIFY specifiedGimbalPitchChanged)  ///< NaN for not specified
+    Q_PROPERTY(double              specifiedVehicleYaw       READ   specifiedVehicleYaw                                    NOTIFY specifiedVehicleYawChanged)  ///< NaN for not specified
+    Q_PROPERTY(double              missionGimbalYaw          READ   missionGimbalYaw                                       NOTIFY missionGimbalYawChanged)  ///< Current gimbal yaw state at this point in mission
+    Q_PROPERTY(double              missionVehicleYaw         READ   missionVehicleYaw                                      NOTIFY missionVehicleYawChanged)  ///< Expected vehicle yaw at this point in mission
+    Q_PROPERTY(bool                wizardMode                READ   wizardMode                WRITE setWizardMode          NOTIFY wizardModeChanged)
+    Q_PROPERTY(int                 previousVTOLMode          MEMBER _previousVTOLMode                                      NOTIFY previousVTOLModeChanged)  ///< Current VTOL mode (VehicleClass_t) prior to executing this item
+    Q_PROPERTY(ReadyForSaveState   readyForSaveState         READ   readyForSaveState                                      NOTIFY readyForSaveStateChanged)
+    Q_PROPERTY(VisualMissionItem*  parentItem                READ   parentItem                WRITE setParentItem          NOTIFY parentItemChanged)
+    Q_PROPERTY(QGCGeoBoundingCube* boundingCube              READ   boundingCube                                           NOTIFY boundingCubeChanged)
     // The following properties are calculated/set by the MissionController recalc methods
-
-    Q_PROPERTY(double altDifference     READ altDifference          WRITE setAltDifference      NOTIFY altDifferenceChanged)        ///< Change in altitude from previous waypoint
-    Q_PROPERTY(bool   terrainCollision  READ terrainCollision       WRITE setTerrainCollision   NOTIFY terrainCollisionChanged)     ///< true: Item collides with terrain
-    Q_PROPERTY(double azimuth           READ azimuth                WRITE setAzimuth            NOTIFY azimuthChanged)              ///< Azimuth to previous waypoint
-    Q_PROPERTY(double distance          READ distance               WRITE setDistance           NOTIFY distanceChanged)             ///< Distance to previous waypoint
-    Q_PROPERTY(double distanceFromStart READ distanceFromStart      WRITE setDistanceFromStart  NOTIFY distanceFromStartChanged)    ///< Flight path cumalative horizontal distance from home point to this item
+    Q_PROPERTY(double              altDifference             READ   altDifference             WRITE setAltDifference       NOTIFY altDifferenceChanged)  ///< Change in altitude from previous waypoint
+    Q_PROPERTY(bool                terrainCollision          READ   terrainCollision          WRITE setTerrainCollision    NOTIFY terrainCollisionChanged)  ///< true: Item collides with terrain
+    Q_PROPERTY(double              azimuth                   READ   azimuth                   WRITE setAzimuth             NOTIFY azimuthChanged)  ///< Azimuth to previous waypoint
+    Q_PROPERTY(double              distance                  READ   distance                  WRITE setDistance            NOTIFY distanceChanged)  ///< Distance to previous waypoint
+    Q_PROPERTY(double              distanceFromStart         READ   distanceFromStart         WRITE setDistanceFromStart   NOTIFY distanceFromStartChanged)  ///< Flight path cumalative horizontal distance from home point to this item
+    // clang-format on
 
     // Property accesors
     bool    homePosition        (void) const { return _homePositionSpecialCase; }
