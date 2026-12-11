@@ -53,10 +53,8 @@ function(qgc_gst_get_pinned_checksum platform version output_var)
     qgc_config_read(_hash OPTIONAL gstreamer checksums ${version} ${platform})
     if(NOT _hash)
         message(
-            FATAL_ERROR
-                "GStreamer: no checksum is pinned for the ${platform} ${version} package. Add "
-                "gstreamer.checksums.${version}.${platform} to .github/build-config.json, or point "
-                "GStreamer_ROOT_DIR at an installed SDK."
+            FATAL_ERROR "GStreamer: no checksum is pinned for the ${platform} ${version} package. Add "
+                        "gstreamer.checksums.${version}.${platform} to .github/build-config.json, or point " "GStreamer_ROOT_DIR at an installed SDK."
         )
     endif()
     set(${output_var}

@@ -12,8 +12,7 @@ endforeach()
 # Configures the fixture; extra arguments (e.g. --fresh) are passed to cmake.
 function(_qgc_configure_fixture)
     execute_process(
-        COMMAND "${CMAKE_COMMAND}" ${ARGN} -S "${FIXTURE_SOURCE_DIR}" -B "${FIXTURE_BINARY_DIR}"
-                "-DQGC_MODULE_DIR=${QGC_MODULE_DIR}"
+        COMMAND "${CMAKE_COMMAND}" ${ARGN} -S "${FIXTURE_SOURCE_DIR}" -B "${FIXTURE_BINARY_DIR}" "-DQGC_MODULE_DIR=${QGC_MODULE_DIR}"
         RESULT_VARIABLE _result
         OUTPUT_VARIABLE _output
         ERROR_VARIABLE _error

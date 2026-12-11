@@ -6,8 +6,7 @@ if(NOT QGC_MODULE_DIR
 endif()
 
 execute_process(
-    COMMAND "${CMAKE_COMMAND}" --fresh -G "Ninja Multi-Config" -S "${FIXTURE_SOURCE_DIR}" -B "${FIXTURE_BINARY_DIR}"
-            "-DQGC_MODULE_DIR=${QGC_MODULE_DIR}"
+    COMMAND "${CMAKE_COMMAND}" --fresh -G "Ninja Multi-Config" -S "${FIXTURE_SOURCE_DIR}" -B "${FIXTURE_BINARY_DIR}" "-DQGC_MODULE_DIR=${QGC_MODULE_DIR}"
     RESULT_VARIABLE _configure_result
     OUTPUT_VARIABLE _configure_output
     ERROR_VARIABLE _configure_error

@@ -111,10 +111,7 @@ list(LENGTH _apm_param_resources _apm_param_count)
 message(STATUS "APM: Found ${_apm_param_count} parameter definition files")
 if(_apm_param_skipped)
     list(LENGTH _apm_param_skipped _apm_param_skipped_count)
-    message(
-        STATUS
-            "APM: Excluded ${_apm_param_skipped_count} parameter dirs by QGC_APM_PARAMS_EXCLUDE: ${_apm_param_skipped}"
-    )
+    message(STATUS "APM: Excluded ${_apm_param_skipped_count} parameter dirs by QGC_APM_PARAMS_EXCLUDE: ${_apm_param_skipped}")
 endif()
 
 qgc_add_big_resources(

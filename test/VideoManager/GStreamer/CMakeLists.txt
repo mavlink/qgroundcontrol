@@ -196,10 +196,7 @@ if(LINUX AND (_qgc_test_dmabuf OR _qgc_test_glmemory))
     )
     # Needs Qt on EGL, which the offscreen QPA lacks: xcb with xcb_egl, falling back to offscreen (and skipping)
     # without an X display.
-    add_qgc_test(
-        GstHwBuffersGlReadbackTest LABELS Integration GPU ENV_MODIFICATION "QT_QPA_PLATFORM=cmake_list_prepend:xcb"
-                                                                           "QT_XCB_GL_INTEGRATION=set:xcb_egl"
-    )
+    add_qgc_test(GstHwBuffersGlReadbackTest LABELS Integration GPU ENV_MODIFICATION "QT_QPA_PLATFORM=cmake_list_prepend:xcb" "QT_XCB_GL_INTEGRATION=set:xcb_egl")
 endif()
 
 if(LINUX AND _qgc_test_any_gpu_path)
@@ -211,10 +208,7 @@ if(LINUX AND _qgc_test_any_gpu_path)
     )
     # Qt Quick on OpenGL, on the offscreen platform with GLX (Mesa llvmpipe), as VideoStreamOutputRenderTest has it,
     # and with the threaded render loop, whose order of initialisation the test needs.
-    add_qgc_test(
-        GstHwBuffersRhiCaptureTest LABELS Integration NoSanitizer
-        ENV_MODIFICATION "QT_QUICK_BACKEND=set:rhi" "QSG_RHI_BACKEND=set:opengl" "QSG_RENDER_LOOP=set:threaded"
-    )
+    add_qgc_test(GstHwBuffersRhiCaptureTest LABELS Integration NoSanitizer ENV_MODIFICATION "QT_QUICK_BACKEND=set:rhi" "QSG_RHI_BACKEND=set:opengl" "QSG_RENDER_LOOP=set:threaded")
 endif()
 
 if(_qgc_test_dmabuf_vulkan)
@@ -225,9 +219,7 @@ if(_qgc_test_dmabuf_vulkan)
             HwBuffers/GstHwBuffersVulkanReadbackTest.h
     )
     # Needs a platform plugin with Vulkan support, which the offscreen QPA lacks too.
-    add_qgc_test(
-        GstHwBuffersVulkanReadbackTest LABELS Integration GPU ENV_MODIFICATION "QT_QPA_PLATFORM=cmake_list_prepend:xcb"
-    )
+    add_qgc_test(GstHwBuffersVulkanReadbackTest LABELS Integration GPU ENV_MODIFICATION "QT_QPA_PLATFORM=cmake_list_prepend:xcb")
 endif()
 
 # The GstHarness tests need gst-check, which the GStreamer layer finds only for test builds and only where the SDK or

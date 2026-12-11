@@ -20,10 +20,7 @@ foreach(_slice IN ITEMS ios-arm64 ios-arm64_x86_64-simulator tvos-arm64 tvos-arm
     file(WRITE "${_xcfw}/${_slice}/Headers/gst/gst.h" "")
 endforeach()
 file(MAKE_DIRECTORY "${_cache_dir}")
-execute_process(
-    COMMAND "${CMAKE_COMMAND}" -E tar cJf "${_archive}" .gitignore GStreamer.xcframework
-    WORKING_DIRECTORY "${_sandbox}/src" COMMAND_ERROR_IS_FATAL ANY
-)
+execute_process(COMMAND "${CMAKE_COMMAND}" -E tar cJf "${_archive}" .gitignore GStreamer.xcframework WORKING_DIRECTORY "${_sandbox}/src" COMMAND_ERROR_IS_FATAL ANY)
 file(SHA256 "${_archive}" _hash)
 qgc_test_build_config(${QGC_GST_REQUESTED_VERSION} ios ${_hash})
 
@@ -38,9 +35,7 @@ file(
 list(SORT _extracted)
 set(_expected_files "GStreamer.xcframework/Info.plist")
 foreach(_slice IN ITEMS ios-arm64 ios-arm64_x86_64-simulator)
-    list(APPEND _expected_files "GStreamer.xcframework/${_slice}/Headers/gst/gst.h"
-         "GStreamer.xcframework/${_slice}/libGStreamer.a"
-    )
+    list(APPEND _expected_files "GStreamer.xcframework/${_slice}/Headers/gst/gst.h" "GStreamer.xcframework/${_slice}/libGStreamer.a")
 endforeach()
 qgc_test_assert_streq("extracted files" "${_expected_files}" "${_extracted}")
 qgc_test_pass("iOS xcframework tarball extraction skips tvOS")

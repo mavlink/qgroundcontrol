@@ -90,10 +90,7 @@ function(_qgc_gst_android_abi_root root abi out_root)
     if(NOT EXISTS "${_root}/${_pc}")
         _qgc_gst_android_abi_info("${abi}" _abi)
         if(NOT EXISTS "${_root}/${_abi_DIR}/${_pc}")
-            message(
-                FATAL_ERROR "GStreamer: GStreamer_ROOT_DIR '${root}' is neither an Android SDK tree (no ${_pc}) nor a "
-                            "universal SDK with an ${_abi_DIR}/ tree for ${abi}."
-            )
+            message(FATAL_ERROR "GStreamer: GStreamer_ROOT_DIR '${root}' is neither an Android SDK tree (no ${_pc}) nor a " "universal SDK with an ${_abi_DIR}/ tree for ${abi}.")
         endif()
         string(APPEND _root "/${_abi_DIR}")
     endif()
@@ -138,10 +135,7 @@ function(_qgc_gst_discover_android_sdk)
     if(CMAKE_HOST_WIN32)
         list(APPEND _pkg_config_args DONT_DEFINE_PREFIX)
     endif()
-    qgc_gst_apply_pkgconfig_env(
-        MODE SDK ${_pkg_config_args} LIBDIR "${GSTREAMER_LIB_PATH}/pkgconfig" "${GSTREAMER_PLUGIN_PATH}/pkgconfig"
-                                            "${GSTREAMER_GIO_MODULE_PATH}/pkgconfig"
-    )
+    qgc_gst_apply_pkgconfig_env(MODE SDK ${_pkg_config_args} LIBDIR "${GSTREAMER_LIB_PATH}/pkgconfig" "${GSTREAMER_PLUGIN_PATH}/pkgconfig" "${GSTREAMER_GIO_MODULE_PATH}/pkgconfig")
     _qgc_gst_return_discovery()
 endfunction()
 
@@ -188,9 +182,7 @@ function(_qgc_gst_android_hide_archives target)
     set(_archives "")
     foreach(_item IN LISTS _items)
         cmake_path(GET _item FILENAME _name)
-        if(_name MATCHES "\\.a$" AND NOT _name MATCHES
-                                     "^lib(gst[a-z0-9]+-1\\.0|glib-2\\.0|gobject-2\\.0|gio-2\\.0|gmodule-2\\.0)\\.a$"
-        )
+        if(_name MATCHES "\\.a$" AND NOT _name MATCHES "^lib(gst[a-z0-9]+-1\\.0|glib-2\\.0|gobject-2\\.0|gio-2\\.0|gmodule-2\\.0)\\.a$")
             list(APPEND _archives "${_name}")
         endif()
     endforeach()
@@ -254,10 +246,7 @@ function(_qgc_gst_android_stage_sdk_files ndk_build)
     endforeach()
 
     if(_legacy_copies)
-        message(
-            STATUS "GStreamer: removing files earlier builds copied into the Android package sources: "
-                   "${_legacy_copies}"
-        )
+        message(STATUS "GStreamer: removing files earlier builds copied into the Android package sources: " "${_legacy_copies}")
         file(REMOVE ${_legacy_copies})
     endif()
 endfunction()
@@ -302,10 +291,8 @@ function(_qgc_gst_create_android_mobile_target)
     # GStreamer.java (not used, see this file's header) anchors the ndk-build layout whatever the plugin selection.
     if(NOT EXISTS "${_ndk_build}/GStreamer.java")
         message(
-            FATAL_ERROR
-                "GStreamer Android SDK not found at ${_ndk_build} "
-                "(expected ndk-build layout anchor GStreamer.java is missing). "
-                "Verify GStreamer Android SDK installation."
+            FATAL_ERROR "GStreamer Android SDK not found at ${_ndk_build} " "(expected ndk-build layout anchor GStreamer.java is missing). "
+                        "Verify GStreamer Android SDK installation."
         )
     endif()
 
@@ -320,10 +307,7 @@ function(_qgc_gst_create_android_mobile_target)
         endif()
     endforeach()
 
-    cmake_path(
-        SET _jni_state NORMALIZE
-        "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../../../src/VideoManager/GStreamer/Platform/gst_android_jni.c"
-    )
+    cmake_path(SET _jni_state NORMALIZE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../../../src/VideoManager/GStreamer/Platform/gst_android_jni.c")
     qgc_gst_add_mobile_library(SOURCES "${_jni_state}" PLUGINS ${_plugins})
     set_target_properties(
         GStreamerMobile

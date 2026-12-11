@@ -19,10 +19,7 @@ if(DEFINED QGC_BUILD_DIR AND NOT QGC_BUILD_DIR STREQUAL "")
 elseif(DEFINED CMAKE_BINARY_DIR AND NOT CMAKE_BINARY_DIR STREQUAL "")
     set(QGC_APPIMAGE_BUILD_DIR "${CMAKE_BINARY_DIR}")
 else()
-    message(
-        FATAL_ERROR "QGC: Cannot determine build directory for AppImage creation. "
-                    "Neither QGC_BUILD_DIR nor CMAKE_BINARY_DIR is set."
-    )
+    message(FATAL_ERROR "QGC: Cannot determine build directory for AppImage creation. " "Neither QGC_BUILD_DIR nor CMAKE_BINARY_DIR is set.")
 endif()
 
 # Detect AppDir layout: plain install prefix, usr-prefixed, or legacy AppDir
@@ -34,8 +31,7 @@ elseif(EXISTS "${QGC_APPIMAGE_BUILD_DIR}/AppDir/usr/bin/${CMAKE_PROJECT_NAME}")
     set(APPDIR_USR_PATH "${APPDIR_PATH}/usr")
 else()
     message(
-        FATAL_ERROR "QGC: Could not locate staged AppDir for ${CMAKE_PROJECT_NAME}. "
-                    "Checked ${CMAKE_INSTALL_PREFIX}/usr/bin " "and ${QGC_APPIMAGE_BUILD_DIR}/AppDir/usr/bin."
+        FATAL_ERROR "QGC: Could not locate staged AppDir for ${CMAKE_PROJECT_NAME}. " "Checked ${CMAKE_INSTALL_PREFIX}/usr/bin " "and ${QGC_APPIMAGE_BUILD_DIR}/AppDir/usr/bin."
     )
 endif()
 
@@ -88,10 +84,7 @@ function(download_tool var tool)
         endif()
         qgc_resilient_download(${args})
     elseif(NOT dt_ROLLING)
-        message(
-            WARNING "QGC: .github/build-config.json pins no SHA-256 for ${tool} on ${CMAKE_SYSTEM_PROCESSOR} "
-                    "(appimage.${tool}.sha256); downloading it unverified"
-        )
+        message(WARNING "QGC: .github/build-config.json pins no SHA-256 for ${tool} on ${CMAKE_SYSTEM_PROCESSOR} " "(appimage.${tool}.sha256); downloading it unverified")
         qgc_resilient_download(${args})
     endif()
     if(_dest)
@@ -192,11 +185,9 @@ endforeach()
 
 execute_process(
     COMMAND
-        "${LINUXDEPLOY_PATH}" --appdir "${APPDIR_PATH}" --executable "${APPDIR_USR_PATH}/bin/${CMAKE_PROJECT_NAME}"
-        --desktop-file "${APPDIR_USR_PATH}/share/applications/${QGC_PACKAGE_NAME}.desktop" --custom-apprun
-        "${QGC_APPIMAGE_BUILD_DIR}/AppRun" --icon-file
-        "${APPDIR_USR_PATH}/share/icons/hicolor/256x256/apps/${CMAKE_PROJECT_NAME}.png" ${_linuxdeploy_extra_args}
-        COMMAND_ECHO STDOUT COMMAND_ERROR_IS_FATAL ANY
+        "${LINUXDEPLOY_PATH}" --appdir "${APPDIR_PATH}" --executable "${APPDIR_USR_PATH}/bin/${CMAKE_PROJECT_NAME}" --desktop-file
+        "${APPDIR_USR_PATH}/share/applications/${QGC_PACKAGE_NAME}.desktop" --custom-apprun "${QGC_APPIMAGE_BUILD_DIR}/AppRun" --icon-file
+        "${APPDIR_USR_PATH}/share/icons/hicolor/256x256/apps/${CMAKE_PROJECT_NAME}.png" ${_linuxdeploy_extra_args} COMMAND_ECHO STDOUT COMMAND_ERROR_IS_FATAL ANY
 )
 
 # ============================================================================
@@ -215,10 +206,7 @@ set(_appimagetool_args --no-appstream)
 if(QGC_APPIMAGE_UPDATE_INFORMATION)
     list(APPEND _appimagetool_args --updateinformation "${QGC_APPIMAGE_UPDATE_INFORMATION}")
 endif()
-execute_process(
-    COMMAND "${APPIMAGETOOL_PATH}" ${_appimagetool_args} "${APPDIR_PATH}" "${APPIMAGE_PATH}" COMMAND_ECHO STDOUT
-            COMMAND_ERROR_IS_FATAL ANY
-)
+execute_process(COMMAND "${APPIMAGETOOL_PATH}" ${_appimagetool_args} "${APPDIR_PATH}" "${APPIMAGE_PATH}" COMMAND_ECHO STDOUT COMMAND_ERROR_IS_FATAL ANY)
 
 if(QGC_APPIMAGE_UPDATE_INFORMATION AND NOT EXISTS "${APPIMAGE_PATH}.zsync")
     message(FATAL_ERROR "QGC: appimagetool did not create the required update file: ${APPIMAGE_PATH}.zsync")
@@ -241,8 +229,8 @@ elseif(EXISTS "${APPIMAGELINT_PATH}")
     # unprivileged build containers lack. Inheriting this variable makes that
     # helper extract and exit.
     execute_process(
-        COMMAND "${CMAKE_COMMAND}" -E env --unset=APPIMAGE_EXTRACT_AND_RUN "${APPIMAGELINT_PATH}" --json-report
-                "${APPIMAGELINT_REPORT_PATH}" "${APPIMAGE_PATH}" RESULT_VARIABLE LINT_RESULT COMMAND_ECHO STDOUT
+        COMMAND "${CMAKE_COMMAND}" -E env --unset=APPIMAGE_EXTRACT_AND_RUN "${APPIMAGELINT_PATH}" --json-report "${APPIMAGELINT_REPORT_PATH}" "${APPIMAGE_PATH}"
+        RESULT_VARIABLE LINT_RESULT COMMAND_ECHO STDOUT
     )
     if(NOT LINT_RESULT EQUAL 0)
         message(WARNING "QGC: AppImageLint failed to complete - see output above")

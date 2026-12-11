@@ -29,10 +29,7 @@ function(qgc_gst_write_notice dir)
             list(GET _package 1 _sha256)
             string(APPEND _binaries "\n    ${_url} (SHA-256 ${_sha256})")
         endforeach()
-        string(
-            APPEND _binaries "\nbuilt by Cerbero, which also builds the libraries GStreamer uses:\n"
-            "    https://gitlab.freedesktop.org/gstreamer/cerbero/-/tree/${_release}"
-        )
+        string(APPEND _binaries "\nbuilt by Cerbero, which also builds the libraries GStreamer uses:\n" "    https://gitlab.freedesktop.org/gstreamer/cerbero/-/tree/${_release}")
     else()
         string(
             CONCAT _binaries "The libraries and plugins come from the GStreamer installation QGroundControl was "
@@ -42,11 +39,8 @@ function(qgc_gst_write_notice dir)
 
     # <plugin>|<library>|<license>|<source>
     set(_ffmpeg "FFmpeg (libavcodec, libavformat, libavutil and their companions)")
-    set(_libraries
-        "libav|${_ffmpeg}|LGPL-2.1-or-later|https://ffmpeg.org/download.html"
-        "vpx|libvpx|BSD-3-Clause|https://chromium.googlesource.com/webm/libvpx"
-        "dav1d|dav1d|BSD-2-Clause|https://code.videolan.org/videolan/dav1d"
-        "openh264|OpenH264|BSD-2-Clause|https://github.com/cisco/openh264"
+    set(_libraries "libav|${_ffmpeg}|LGPL-2.1-or-later|https://ffmpeg.org/download.html" "vpx|libvpx|BSD-3-Clause|https://chromium.googlesource.com/webm/libvpx"
+                   "dav1d|dav1d|BSD-2-Clause|https://code.videolan.org/videolan/dav1d" "openh264|OpenH264|BSD-2-Clause|https://github.com/cisco/openh264"
     )
     if(NOT LINUX)
         list(APPEND _libraries "|OpenSSL (TLS for GIO)|Apache-2.0|https://openssl-library.org/source/")
@@ -64,17 +58,13 @@ function(qgc_gst_write_notice dir)
         string(APPEND _third_party "    ${_library}, ${_license}: ${_source}\n")
         if(_plugin STREQUAL "openh264")
             string(
-                APPEND _third_party
-                "      Cisco's H.264 (AVC) patent license covers only the OpenH264 binaries Cisco distributes; the "
+                APPEND _third_party "      Cisco's H.264 (AVC) patent license covers only the OpenH264 binaries Cisco distributes; the "
                 "official\n      GStreamer SDKs build their own, which it does not cover.\n"
             )
         endif()
     endforeach()
     if(_third_party)
-        string(
-            PREPEND _third_party "\nThe GStreamer plugins QGroundControl ships use these third-party libraries, under "
-            "their own licenses:\n"
-        )
+        string(PREPEND _third_party "\nThe GStreamer plugins QGroundControl ships use these third-party libraries, under " "their own licenses:\n")
     endif()
 
     set(_relink "")

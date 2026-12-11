@@ -7,7 +7,7 @@
 # Formatting
 # -----------------------------------------------------------------------------
 format:
-  line_width: 120
+  line_width: 180
   tab_size: 4
 
   # Indentation

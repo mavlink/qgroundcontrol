@@ -34,6 +34,6 @@ definitions:
   - ../../test/GPS/CMakeLists.txt
   - ../../test/Portable/CMakeLists.txt
 indent: 4
-line_length: 120
+line_length: 180
 # Qt's commands (qt_add_*) and file-local test helpers are unknown; gersemi keeps their argument layout.
 warn_about_unknown_commands: false

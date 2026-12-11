@@ -11,9 +11,7 @@ file(WRITE "${_sandbox}/sdk/${_tools}/macos/pkg-config" "")
 file(MAKE_DIRECTORY "${_sandbox}/older-sdk")
 
 # root|host|expected pkg-config, paths under the sandbox
-set(_cases "sdk|windows|sdk/${_tools}/windows/pkg-config.exe" "sdk|macos|sdk/${_tools}/macos/pkg-config" "sdk|linux|"
-           "older-sdk|macos|"
-)
+set(_cases "sdk|windows|sdk/${_tools}/windows/pkg-config.exe" "sdk|macos|sdk/${_tools}/macos/pkg-config" "sdk|linux|" "older-sdk|macos|")
 foreach(_case IN LISTS _cases)
     qgc_test_split("${_case}" _root _host _expected)
     if(_expected)

@@ -170,9 +170,7 @@ endfunction()
 # rest, shipped but not usable by this build (OUT_UNUSABLE).
 function(qgc_gst_classify_missing_plugins)
     cmake_parse_arguments(PARSE_ARGV 0 ARG "" "OUT_OPTIONAL;OUT_ABSENT;OUT_UNUSABLE" "REQUESTED;AVAILABLE;SHIPPED")
-    _qgc_gst_check_args(
-        qgc_gst_classify_missing_plugins OUT_OPTIONAL OUT_ABSENT OUT_UNUSABLE ALLOW_EMPTY REQUESTED AVAILABLE SHIPPED
-    )
+    _qgc_gst_check_args(qgc_gst_classify_missing_plugins OUT_OPTIONAL OUT_ABSENT OUT_UNUSABLE ALLOW_EMPTY REQUESTED AVAILABLE SHIPPED)
     qgc_gst_missing_required(
         REQUIRED ${ARG_REQUESTED}
         AVAILABLE ${ARG_AVAILABLE}
@@ -243,10 +241,7 @@ function(qgc_gst_check_plugins)
     endif()
     if(_missing_optional)
         list(JOIN _missing_optional ", " _missing_optional)
-        message(
-            STATUS "GStreamer: optional decoder plugins not in ${ARG_SOURCE}: ${_missing_optional} "
-                   "(hardware-specific or alternatives; decoding uses those present)"
-        )
+        message(STATUS "GStreamer: optional decoder plugins not in ${ARG_SOURCE}: ${_missing_optional} " "(hardware-specific or alternatives; decoding uses those present)")
     endif()
     if(NOT ARG_STATIC)
         return()
@@ -258,9 +253,6 @@ function(qgc_gst_check_plugins)
     )
     if(_missing_required)
         list(JOIN _missing_required ", " _missing_required)
-        message(
-            FATAL_ERROR "GStreamer: bundle-required plugins are missing from ${ARG_SOURCE}: ${_missing_required}. "
-                        "The SDK is incomplete or corrupt — re-download it."
-        )
+        message(FATAL_ERROR "GStreamer: bundle-required plugins are missing from ${ARG_SOURCE}: ${_missing_required}. " "The SDK is incomplete or corrupt — re-download it.")
     endif()
 endfunction()

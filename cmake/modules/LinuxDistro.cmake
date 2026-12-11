@@ -3,6 +3,7 @@
 
 include_guard(GLOBAL)
 
+# Set the detected distro, its ID_LIKE values, and the matching package family in the caller's scope.
 function(_qgc_detect_linux_distro)
     set(_distro "unknown")
     set(_like "")

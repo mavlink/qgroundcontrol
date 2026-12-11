@@ -19,9 +19,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/Platform.cmake")
 # configure when the root, library, plugin or include directory does not exist.
 # cmake-lint: disable=C0103,E1121
 function(qgc_gst_resolve_layout)
-    cmake_parse_arguments(
-        PARSE_ARGV 0 ARG "" "SDK_ROOT;LIB_PATH;PLUGIN_PATH;INCLUDE_PATH;PLUGIN_SCANNER_PATH;GIO_MODULE_PATH" ""
-    )
+    cmake_parse_arguments(PARSE_ARGV 0 ARG "" "SDK_ROOT;LIB_PATH;PLUGIN_PATH;INCLUDE_PATH;PLUGIN_SCANNER_PATH;GIO_MODULE_PATH" "")
     _qgc_gst_check_args(qgc_gst_resolve_layout SDK_ROOT)
 
     cmake_path(SET _root NORMALIZE "${ARG_SDK_ROOT}")
@@ -29,9 +27,7 @@ function(qgc_gst_resolve_layout)
     if(ARG_LIB_PATH)
         set(_lib "${ARG_LIB_PATH}")
     endif()
-    set(_defaults "PLUGIN_PATH|${_lib}/gstreamer-1.0" "INCLUDE_PATH|${_root}/include"
-                  "PLUGIN_SCANNER_PATH|${_root}/libexec/gstreamer-1.0" "GIO_MODULE_PATH|${_lib}/gio/modules"
-    )
+    set(_defaults "PLUGIN_PATH|${_lib}/gstreamer-1.0" "INCLUDE_PATH|${_root}/include" "PLUGIN_SCANNER_PATH|${_root}/libexec/gstreamer-1.0" "GIO_MODULE_PATH|${_lib}/gio/modules")
     foreach(_default IN LISTS _defaults)
         string(REPLACE "|" ";" _default "${_default}")
         list(GET _default 0 _key)
@@ -42,10 +38,7 @@ function(qgc_gst_resolve_layout)
     endforeach()
     foreach(_path IN ITEMS "${_root}" "${_lib}" "${ARG_PLUGIN_PATH}" "${ARG_INCLUDE_PATH}")
         if(NOT EXISTS "${_path}")
-            message(
-                FATAL_ERROR "GStreamer: SDK path does not exist: ${_path}\n"
-                            "Check the installation or set GStreamer_ROOT_DIR."
-            )
+            message(FATAL_ERROR "GStreamer: SDK path does not exist: ${_path}\n" "Check the installation or set GStreamer_ROOT_DIR.")
         endif()
     endforeach()
     set(GStreamer_ROOT_DIR "${_root}")
@@ -53,9 +46,7 @@ function(qgc_gst_resolve_layout)
     foreach(_key IN ITEMS PLUGIN_PATH INCLUDE_PATH PLUGIN_SCANNER_PATH GIO_MODULE_PATH)
         set(GSTREAMER_${_key} "${ARG_${_key}}")
     endforeach()
-    set(_outputs GStreamer_ROOT_DIR GSTREAMER_LIB_PATH GSTREAMER_PLUGIN_PATH GSTREAMER_INCLUDE_PATH
-                 GSTREAMER_PLUGIN_SCANNER_PATH GSTREAMER_GIO_MODULE_PATH
-    )
+    set(_outputs GStreamer_ROOT_DIR GSTREAMER_LIB_PATH GSTREAMER_PLUGIN_PATH GSTREAMER_INCLUDE_PATH GSTREAMER_PLUGIN_SCANNER_PATH GSTREAMER_GIO_MODULE_PATH)
     return(PROPAGATE ${_outputs})
 endfunction()
 

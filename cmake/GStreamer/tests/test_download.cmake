@@ -6,40 +6,22 @@ include(Packages)
 # The package table is the repository's own.
 qgc_test_build_config()
 qgc_gst_get_package_url(android 1.28.2 _u_android)
-qgc_test_assert_streq(
-    "android url"
-    "https://gstreamer.freedesktop.org/data/pkg/android/1.28.2/gstreamer-1.0-android-universal-1.28.2.tar.xz"
-    "${_u_android}"
-)
+qgc_test_assert_streq("android url" "https://gstreamer.freedesktop.org/data/pkg/android/1.28.2/gstreamer-1.0-android-universal-1.28.2.tar.xz" "${_u_android}")
 
 qgc_gst_get_package_url(ios 1.28.8 _u_ios)
-qgc_test_assert_streq(
-    "ios url" "https://gstreamer.freedesktop.org/data/pkg/ios/1.28.8/gstreamer-1.28.8-xcframework.tar.xz" "${_u_ios}"
-)
+qgc_test_assert_streq("ios url" "https://gstreamer.freedesktop.org/data/pkg/ios/1.28.8/gstreamer-1.28.8-xcframework.tar.xz" "${_u_ios}")
 
 qgc_gst_get_package_url(macos 1.28.2 _u_mac)
-qgc_test_assert_streq(
-    "macos url" "https://gstreamer.freedesktop.org/data/pkg/macos/1.28.2/gstreamer-1.0-1.28.2-universal.pkg"
-    "${_u_mac}"
-)
+qgc_test_assert_streq("macos url" "https://gstreamer.freedesktop.org/data/pkg/macos/1.28.2/gstreamer-1.0-1.28.2-universal.pkg" "${_u_mac}")
 
 qgc_gst_get_package_url(macos_devel 1.28.2 _u_macd)
-qgc_test_assert_streq(
-    "macos_devel url"
-    "https://gstreamer.freedesktop.org/data/pkg/macos/1.28.2/gstreamer-1.0-devel-1.28.2-universal.pkg" "${_u_macd}"
-)
+qgc_test_assert_streq("macos_devel url" "https://gstreamer.freedesktop.org/data/pkg/macos/1.28.2/gstreamer-1.0-devel-1.28.2-universal.pkg" "${_u_macd}")
 
 qgc_gst_get_package_url(windows_msvc_x64 1.28.2 _u_winx)
-qgc_test_assert_streq(
-    "windows x64 url"
-    "https://gstreamer.freedesktop.org/data/pkg/windows/1.28.2/msvc/gstreamer-1.0-msvc-x86_64-1.28.2.exe" "${_u_winx}"
-)
+qgc_test_assert_streq("windows x64 url" "https://gstreamer.freedesktop.org/data/pkg/windows/1.28.2/msvc/gstreamer-1.0-msvc-x86_64-1.28.2.exe" "${_u_winx}")
 
 qgc_gst_get_package_url(windows_msvc_arm64 1.28.2 _u_wina)
-qgc_test_assert_streq(
-    "windows arm64 url"
-    "https://gstreamer.freedesktop.org/data/pkg/windows/1.28.2/msvc/gstreamer-1.0-msvc-arm64-1.28.2.exe" "${_u_wina}"
-)
+qgc_test_assert_streq("windows arm64 url" "https://gstreamer.freedesktop.org/data/pkg/windows/1.28.2/msvc/gstreamer-1.0-msvc-arm64-1.28.2.exe" "${_u_wina}")
 
 qgc_test_pass("get_package_url known platforms")
 
@@ -61,9 +43,7 @@ qgc_test_pass("get_s3_mirror_url routing")
 
 # Records each package download's URLS, EXPECTED_HASH and TIMEOUT instead of downloading.
 function(qgc_resilient_download)
-    cmake_parse_arguments(
-        PARSE_ARGV 0 ARG "" "FILENAME;DESTINATION_DIR;RESULT_VAR;TIMEOUT;EXPECTED_HASH;LOG_TAG;FAILURE_HINT" "URLS"
-    )
+    cmake_parse_arguments(PARSE_ARGV 0 ARG "" "FILENAME;DESTINATION_DIR;RESULT_VAR;TIMEOUT;EXPECTED_HASH;LOG_TAG;FAILURE_HINT" "URLS")
     set_property(GLOBAL PROPERTY _qgc_test_urls "${ARG_URLS}")
     set_property(GLOBAL PROPERTY _qgc_test_hash "${ARG_EXPECTED_HASH}")
     set_property(GLOBAL PROPERTY _qgc_test_timeout "${ARG_TIMEOUT}")

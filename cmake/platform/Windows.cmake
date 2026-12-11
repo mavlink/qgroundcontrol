@@ -57,9 +57,7 @@ elseif(EXISTS "${QGC_WINDOWS_RESOURCE_FILE_PATH}")
             QT_TARGET_WINDOWS_RC_FILE "${QGC_WINDOWS_RESOURCE_FILE_PATH}"
     )
 elseif(EXISTS "${CMAKE_SOURCE_DIR}/deploy/windows/QGroundControl.rc.in")
-    configure_file(
-        "${CMAKE_SOURCE_DIR}/deploy/windows/QGroundControl.rc.in" "${CMAKE_BINARY_DIR}/QGroundControl.rc" @ONLY
-    )
+    configure_file("${CMAKE_SOURCE_DIR}/deploy/windows/QGroundControl.rc.in" "${CMAKE_BINARY_DIR}/QGroundControl.rc" @ONLY)
     target_sources(
         ${CMAKE_PROJECT_NAME}
         PRIVATE

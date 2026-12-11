@@ -274,9 +274,7 @@ function(_qgc_configure_directory_targets directory root_directory)
     foreach(_target IN LISTS _targets)
         get_target_property(_dependency_target ${_target} QGC_DEPENDENCY_TARGET)
         get_target_property(_target_type ${_target} TYPE)
-        if(NOT _dependency_target AND _target_type MATCHES
-                                      "^(EXECUTABLE|STATIC_LIBRARY|SHARED_LIBRARY|MODULE_LIBRARY|OBJECT_LIBRARY)$"
-        )
+        if(NOT _dependency_target AND _target_type MATCHES "^(EXECUTABLE|STATIC_LIBRARY|SHARED_LIBRARY|MODULE_LIBRARY|OBJECT_LIBRARY)$")
             qgc_configure_target(${_target})
         endif()
     endforeach()

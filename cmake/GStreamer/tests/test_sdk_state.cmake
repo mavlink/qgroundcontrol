@@ -5,9 +5,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/../SdkState.cmake")
 qgc_test_sandbox(_sandbox sdk-state)
 file(MAKE_DIRECTORY "${_sandbox}/lib/pkgconfig" "${_sandbox}/auto-root")
 
-file(WRITE "${_sandbox}/include/gstreamer-1.0/gst/gstversion.h"
-     "#define GST_VERSION_MAJOR (1)\n#define GST_VERSION_MINOR (24)\n#define GST_VERSION_MICRO (9)\n"
-)
+file(WRITE "${_sandbox}/include/gstreamer-1.0/gst/gstversion.h" "#define GST_VERSION_MAJOR (1)\n#define GST_VERSION_MINOR (24)\n#define GST_VERSION_MICRO (9)\n")
 _qgc_gst_header_version("${_sandbox}/include" _version)
 qgc_test_assert_streq("header version" "1.24.9" "${_version}")
 _qgc_gst_header_version("${_sandbox}/missing" _version)
@@ -16,9 +14,8 @@ qgc_test_pass("SDK version")
 
 # As FFmpeg 5.1 and later write them: the major version in a header of its own.
 file(WRITE "${_sandbox}/include/libavcodec/version_major.h" "#define LIBAVCODEC_VERSION_MAJOR  61\n")
-file(WRITE "${_sandbox}/include/libavcodec/version.h"
-     "#include \"version_major.h\"\n#define LIBAVCODEC_VERSION_MINOR  19\n#define LIBAVCODEC_VERSION_MICRO 100\n"
-     "#define LIBAVCODEC_VERSION_INT  AV_VERSION_INT(LIBAVCODEC_VERSION_MAJOR, \\\n"
+file(WRITE "${_sandbox}/include/libavcodec/version.h" "#include \"version_major.h\"\n#define LIBAVCODEC_VERSION_MINOR  19\n#define LIBAVCODEC_VERSION_MICRO 100\n"
+                                                      "#define LIBAVCODEC_VERSION_INT  AV_VERSION_INT(LIBAVCODEC_VERSION_MAJOR, \\\n"
 )
 _qgc_gst_libavcodec_header_version("${_sandbox}/include" _version)
 qgc_test_assert_streq("libavcodec header version" "61.19.100" "${_version}")
@@ -33,14 +30,9 @@ set(QGC_GST_RESOLVED_PACKAGES
     CACHE INTERNAL ""
 )
 _qgc_gst_record_resolved_sdk("${_sandbox}/auto-root" 1.28.4 TRUE 1.28.4)
-qgc_test_assert_streq(
-    "auto-downloaded SDK keeps its packages" "https://example.invalid/sdk.tar.xz|0123"
-    "$CACHE{QGC_GST_RESOLVED_PACKAGES}"
-)
+qgc_test_assert_streq("auto-downloaded SDK keeps its packages" "https://example.invalid/sdk.tar.xz|0123" "$CACHE{QGC_GST_RESOLVED_PACKAGES}")
 # requested version|user root|expected root|expected auto
-set(_cases "1.28.4|${_sandbox}/user-root|${_sandbox}/user-root|FALSE" "1.28.4||${_sandbox}/auto-root|TRUE"
-           "1.28.5|||FALSE"
-)
+set(_cases "1.28.4|${_sandbox}/user-root|${_sandbox}/user-root|FALSE" "1.28.4||${_sandbox}/auto-root|TRUE" "1.28.5|||FALSE")
 foreach(_case IN LISTS _cases)
     qgc_test_split("${_case}" _requested _user_root _expected_root _expected_auto)
     _qgc_gst_select_sdk_root(_root _auto "${_user_root}" ${_requested})
@@ -69,9 +61,7 @@ set(_stale
     QGC_GST_HAS_DMABUF
     QGC_GST_HAS_D3D11
 )
-set(_kept __pkg_config_checked_LIBURING PC_LibUSB_FOUND PKG_CONFIG_EXECUTABLE GStreamer_ROOT_DIR QGC_GST_RESOLVED_ROOT
-          _xcfw_foundation
-)
+set(_kept __pkg_config_checked_LIBURING PC_LibUSB_FOUND PKG_CONFIG_EXECUTABLE GStreamer_ROOT_DIR QGC_GST_RESOLVED_ROOT _xcfw_foundation)
 # User options share the QGC_GST_ / GStreamer_ prefixes and must survive an SDK change.
 set(_gpu_paths GPU_PATHS AHARDWAREBUFFER)
 list(TRANSFORM _gpu_paths PREPEND QGC_GST_ENABLE_)

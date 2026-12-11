@@ -88,8 +88,7 @@ set(MAVLINK_ENUMS_GENERATOR "${CMAKE_SOURCE_DIR}/tools/generators/mavlink_enums.
 set(MAVLINK_DIALECT_HEADER "${mavlink_BINARY_DIR}/include/mavlink/${QGC_MAVLINK_DIALECT}/mavlink.h")
 add_custom_command(
     OUTPUT "${MAVLINK_ENUMS_H}" "${MAVLINK_ENUMS_QML_H}" "${MAVLINK_ENUMS_QML_CC}"
-    COMMAND Python3::Interpreter "${MAVLINK_ENUMS_GENERATOR}" "${mavlink_BINARY_DIR}/include/mavlink"
-            "${MAVLINK_ENUMS_H}" "${MAVLINK_ENUMS_QML_H}" "${MAVLINK_ENUMS_QML_CC}"
+    COMMAND Python3::Interpreter "${MAVLINK_ENUMS_GENERATOR}" "${mavlink_BINARY_DIR}/include/mavlink" "${MAVLINK_ENUMS_H}" "${MAVLINK_ENUMS_QML_H}" "${MAVLINK_ENUMS_QML_CC}"
     DEPENDS mavlink "${MAVLINK_DIALECT_HEADER}" "${MAVLINK_ENUMS_GENERATOR}" "${CMAKE_SOURCE_DIR}/tools/common/io.py"
     COMMENT "Generating MAVLinkEnums.h + MAVLinkEnumsQml.{h,cc}"
     VERBATIM
@@ -128,10 +127,8 @@ set(MAVLINK_INSTANCE_FIELDS_GENERATOR "${CMAKE_SOURCE_DIR}/tools/generators/mavl
 set(MAVLINK_XML_DIR "${mavlink_SOURCE_DIR}/message_definitions/v1.0")
 add_custom_command(
     OUTPUT "${MAVLINK_INSTANCE_FIELDS_H}"
-    COMMAND Python3::Interpreter "${MAVLINK_INSTANCE_FIELDS_GENERATOR}" "${MAVLINK_XML_DIR}" "${QGC_MAVLINK_DIALECT}"
-            "${MAVLINK_INSTANCE_FIELDS_H}"
-    DEPENDS mavlink "${MAVLINK_DIALECT_HEADER}" "${MAVLINK_INSTANCE_FIELDS_GENERATOR}"
-            "${CMAKE_SOURCE_DIR}/tools/common/io.py" "${CMAKE_SOURCE_DIR}/tools/common/xml.py"
+    COMMAND Python3::Interpreter "${MAVLINK_INSTANCE_FIELDS_GENERATOR}" "${MAVLINK_XML_DIR}" "${QGC_MAVLINK_DIALECT}" "${MAVLINK_INSTANCE_FIELDS_H}"
+    DEPENDS mavlink "${MAVLINK_DIALECT_HEADER}" "${MAVLINK_INSTANCE_FIELDS_GENERATOR}" "${CMAKE_SOURCE_DIR}/tools/common/io.py" "${CMAKE_SOURCE_DIR}/tools/common/xml.py"
     COMMENT "Generating MAVLinkInstanceFields.h"
     VERBATIM
 )
@@ -146,11 +143,8 @@ add_dependencies(${CMAKE_PROJECT_NAME} mavlink_instance_fields)
 # vendored) so ComponentInformation validates metadata against the pinned QGC_MAVLINK_GIT_TAG.
 set(MAVLINK_COMPONENT_METADATA_DIR "${mavlink_SOURCE_DIR}/component_metadata")
 set(MAVLINK_SCHEMA_FILES
-    "${MAVLINK_COMPONENT_METADATA_DIR}/parameter.schema.json"
-    "${MAVLINK_COMPONENT_METADATA_DIR}/general.schema.json"
-    "${MAVLINK_COMPONENT_METADATA_DIR}/actuators.schema.json"
-    "${MAVLINK_COMPONENT_METADATA_DIR}/peripherals.schema.json"
-    "${MAVLINK_COMPONENT_METADATA_DIR}/translation.schema.json"
+    "${MAVLINK_COMPONENT_METADATA_DIR}/parameter.schema.json" "${MAVLINK_COMPONENT_METADATA_DIR}/general.schema.json" "${MAVLINK_COMPONENT_METADATA_DIR}/actuators.schema.json"
+    "${MAVLINK_COMPONENT_METADATA_DIR}/peripherals.schema.json" "${MAVLINK_COMPONENT_METADATA_DIR}/translation.schema.json"
 )
 qt_add_resources(
     ${CMAKE_PROJECT_NAME} mavlink_component_metadata_schemas

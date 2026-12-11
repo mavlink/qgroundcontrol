@@ -45,9 +45,7 @@ add_test(
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
 )
 
-set(_qml_quick_test_environment "QT_QPA_PLATFORM=offscreen" "QT_QUICK_BACKEND=software"
-                                "QT_LOGGING_RULES=*.debug=false" "QML2_IMPORT_PATH=${CMAKE_BINARY_DIR}/qml"
-)
+set(_qml_quick_test_environment "QT_QPA_PLATFORM=offscreen" "QT_QUICK_BACKEND=software" "QT_LOGGING_RULES=*.debug=false" "QML2_IMPORT_PATH=${CMAKE_BINARY_DIR}/qml")
 set_tests_properties(
     QmlQuickTests
     PROPERTIES

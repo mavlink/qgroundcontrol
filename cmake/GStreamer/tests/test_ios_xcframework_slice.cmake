@@ -23,9 +23,7 @@ elseif(DEFINED TEST_CASE)
 endif()
 
 # platform|architectures (comma-separated)|expected slice
-set(_cases "iphoneos|arm64|ios-arm64" "iphoneos||ios-arm64" "iphonesimulator|arm64|ios-arm64_x86_64-simulator"
-           "iphonesimulator|arm64,x86_64|ios-arm64_x86_64-simulator"
-)
+set(_cases "iphoneos|arm64|ios-arm64" "iphoneos||ios-arm64" "iphonesimulator|arm64|ios-arm64_x86_64-simulator" "iphonesimulator|arm64,x86_64|ios-arm64_x86_64-simulator")
 foreach(_case IN LISTS _cases)
     qgc_test_split("${_case}" _platform _architectures _expected)
     set(_args XCFRAMEWORK "${_xcfw}" PLATFORM ${_platform} OUT_VAR _slice)

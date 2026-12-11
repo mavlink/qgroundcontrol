@@ -14,10 +14,7 @@ endif()
 if(DEFINED QGC_CONFIG_NDK_FULL_VERSION)
     string(REGEX MATCH "^([0-9]+\\.[0-9]+)" _ndk_major_minor "${QGC_CONFIG_NDK_FULL_VERSION}")
     if(_ndk_major_minor AND NOT CMAKE_ANDROID_NDK_VERSION VERSION_GREATER_EQUAL "${_ndk_major_minor}")
-        message(
-            FATAL_ERROR "QGC: NDK ${CMAKE_ANDROID_NDK_VERSION} is too old. Qt ${Qt6_VERSION} requires NDK "
-                        "${_ndk_major_minor}+ (${QGC_CONFIG_NDK_VERSION})"
-        )
+        message(FATAL_ERROR "QGC: NDK ${CMAKE_ANDROID_NDK_VERSION} is too old. Qt ${Qt6_VERSION} requires NDK " "${_ndk_major_minor}+ (${QGC_CONFIG_NDK_VERSION})")
     endif()
     unset(_ndk_major_minor)
 endif()
@@ -49,10 +46,7 @@ if(CMAKE_ANDROID_ARCH_ABI STREQUAL "armeabi-v7a" OR CMAKE_ANDROID_ARCH_ABI STREQ
 elseif(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a" OR CMAKE_ANDROID_ARCH_ABI STREQUAL "x86_64")
     set(ANDROID_BITNESS_CODE 66)
 else()
-    message(
-        FATAL_ERROR
-            "QGC: Unsupported Android ABI: ${CMAKE_ANDROID_ARCH_ABI}. Supported: armeabi-v7a, arm64-v8a, x86, x86_64"
-    )
+    message(FATAL_ERROR "QGC: Unsupported Android ABI: ${CMAKE_ANDROID_ARCH_ABI}. Supported: armeabi-v7a, arm64-v8a, x86, x86_64")
 endif()
 
 # ----------------------------------------------------------------------------
@@ -71,10 +65,7 @@ if(NOT ANDROID_DEV_VERSION MATCHES "^[0-9]+$")
     set(ANDROID_DEV_VERSION 0)
 endif()
 if(ANDROID_DEV_VERSION GREATER 999)
-    message(
-        WARNING "QGC: Android dev version ${ANDROID_DEV_VERSION} exceeds 999; clamping. "
-                "Cut a release tag to reset the counter."
-    )
+    message(WARNING "QGC: Android dev version ${ANDROID_DEV_VERSION} exceeds 999; clamping. " "Cut a release tag to reset the counter.")
     set(ANDROID_DEV_VERSION 999)
 endif()
 string(LENGTH "${ANDROID_DEV_VERSION}" _qgc_dev_len)
@@ -85,10 +76,7 @@ elseif(_qgc_dev_len EQUAL 2)
 endif()
 
 # Version code format: BBMIPPDDD (B=Bitness, M=Major, I=Minor, P=Patch, D=Dev)
-string(
-    CONCAT ANDROID_VERSION_CODE "${ANDROID_BITNESS_CODE}${CMAKE_PROJECT_VERSION_MAJOR}${CMAKE_PROJECT_VERSION_MINOR}"
-           "${ANDROID_PATCH_VERSION}${ANDROID_DEV_VERSION}"
-)
+string(CONCAT ANDROID_VERSION_CODE "${ANDROID_BITNESS_CODE}${CMAKE_PROJECT_VERSION_MAJOR}${CMAKE_PROJECT_VERSION_MINOR}" "${ANDROID_PATCH_VERSION}${ANDROID_DEV_VERSION}")
 message(STATUS "QGC: Android version code: ${ANDROID_VERSION_CODE}")
 
 # ----------------------------------------------------------------------------
@@ -168,12 +156,8 @@ qt_add_android_permission(${CMAKE_PROJECT_NAME} NAME android.permission.CHANGE_W
 
 # The save path in AppSettings needs these before Android 11, for the SD card root or the shared Documents folder.
 # Later versions don't ask for them: they use all files access, below.
-qt_add_android_permission(
-    ${CMAKE_PROJECT_NAME} NAME android.permission.WRITE_EXTERNAL_STORAGE ATTRIBUTES maxSdkVersion 32
-)
-qt_add_android_permission(
-    ${CMAKE_PROJECT_NAME} NAME android.permission.READ_EXTERNAL_STORAGE ATTRIBUTES maxSdkVersion 33
-)
+qt_add_android_permission(${CMAKE_PROJECT_NAME} NAME android.permission.WRITE_EXTERNAL_STORAGE ATTRIBUTES maxSdkVersion 32)
+qt_add_android_permission(${CMAKE_PROJECT_NAME} NAME android.permission.READ_EXTERNAL_STORAGE ATTRIBUTES maxSdkVersion 33)
 
 # All files access on Android 11+ so the save path can live at the SD card root.
 # Requires Play Store approval via a permissions declaration if distributed there.

@@ -47,10 +47,7 @@ foreach(_t IN LISTS _qgc_gst_tests)
     )
 endforeach()
 # The stand-in installer and pkgutil are shell scripts, which a Windows host cannot run.
-set_tests_properties(
-    GStreamer.test_windows_sdk_extract GStreamer.test_macos_sdk_extract
-    PROPERTIES SKIP_REGULAR_EXPRESSION "QGC_TEST_SKIPPED"
-)
+set_tests_properties(GStreamer.test_windows_sdk_extract GStreamer.test_macos_sdk_extract PROPERTIES SKIP_REGULAR_EXPRESSION "QGC_TEST_SKIPPED")
 
 # <script>|<test name suffix>|<TEST_CASE>|<expected diagnostic>. GStreamer.<script>[.<suffix>] runs <script>.cmake,
 # with TEST_CASE when given, and must fail with that diagnostic (qgc_add_expected_failure_test).
@@ -112,11 +109,8 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
     )
         add_test(
             NAME "GStreamer.test_orchestrator.${_qgc_scenario}"
-            COMMAND
-                "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake"
-                "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/test_orchestrator/${_qgc_scenario}"
-                "-DSCENARIO=${_qgc_scenario}" "-DGENERATOR=${CMAKE_GENERATOR}" "-DMAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
-                -P "${CMAKE_CURRENT_SOURCE_DIR}/test_orchestrator.cmake"
+            COMMAND "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/test_orchestrator/${_qgc_scenario}"
+                    "-DSCENARIO=${_qgc_scenario}" "-DGENERATOR=${CMAKE_GENERATOR}" "-DMAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_orchestrator.cmake"
         )
         set_tests_properties(
             "GStreamer.test_orchestrator.${_qgc_scenario}"

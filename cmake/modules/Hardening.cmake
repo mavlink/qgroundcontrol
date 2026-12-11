@@ -7,6 +7,7 @@ include(CMakePushCheckState)
 option(QGC_ENABLE_HARDENING "Apply security hardening flags to non-Debug builds" ON)
 option(QGC_REPRODUCIBLE_BUILD "Strip build paths from non-Debug binaries (-ffile-prefix-map)" ON)
 
+# Set out_var when every target architecture matches pattern.
 function(_qgc_target_architectures_match pattern out_var)
     if(CMAKE_OSX_ARCHITECTURES)
         set(_architectures ${CMAKE_OSX_ARCHITECTURES})
@@ -29,7 +30,10 @@ function(_qgc_target_architectures_match pattern out_var)
     )
 endfunction()
 
+# Append flag to out_var if the compiler accepts it.
 function(_qgc_try_compile_flag flag out_var)
+    # CMake's compiler check reads CMAKE_REQUIRED_FLAGS from this scope.
+    # cmake-lint: disable=C0103
     string(MAKE_C_IDENTIFIER "QGC_HARDEN_CXX_${flag}" _probe)
     cmake_push_check_state(RESET)
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -47,7 +51,10 @@ function(_qgc_try_compile_flag flag out_var)
     endif()
 endfunction()
 
+# Append a supported compiler flag scoped to one architecture in a universal build.
 function(_qgc_try_compile_flag_arch flag arch out_var)
+    # CMake's compiler check reads these CMAKE_* variables from this scope.
+    # cmake-lint: disable=C0103
     string(MAKE_C_IDENTIFIER "QGC_HARDEN_CXX_${arch}_${flag}" _probe)
     cmake_push_check_state(RESET)
     set(CMAKE_OSX_ARCHITECTURES "${arch}")
@@ -66,6 +73,7 @@ function(_qgc_try_compile_flag_arch flag arch out_var)
     endif()
 endfunction()
 
+# Append flag to out_var if the linker accepts it.
 function(_qgc_try_link_flag flag out_var)
     string(MAKE_C_IDENTIFIER "QGC_HARDEN_LD_${flag}" _probe)
     cmake_push_check_state(RESET)
@@ -81,7 +89,10 @@ function(_qgc_try_link_flag flag out_var)
     endif()
 endfunction()
 
+# Probe and apply supported hardening and reproducible-build flags to non-Debug configurations.
 function(qgc_apply_global_hardening)
+    # The cache names are consumed by build diagnostics; keep the platform probes together.
+    # cmake-lint: disable=C0103,R0915
     list(APPEND CMAKE_MESSAGE_CONTEXT hardening)
     set(_cxx "")
     set(_link "")

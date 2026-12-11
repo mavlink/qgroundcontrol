@@ -62,10 +62,8 @@ function(qgc_gst_install_macos_sdk app_name plugin_dest_out)
 
     # Entry "<dir>:<rpath>:<glob>" — libexec helpers are extensionless, so * not *.dylib.
     foreach(
-        _rpath_dir IN
-        ITEMS "${_plugin_dest}:@loader_path/../../Frameworks:*.dylib"
-              "${_mac_lib_dest}/gio/modules:@loader_path/../../../Frameworks:*.so"
-              "${_mac_libexec_dest}:@loader_path/../../Frameworks:*"
+        _rpath_dir IN ITEMS "${_plugin_dest}:@loader_path/../../Frameworks:*.dylib" "${_mac_lib_dest}/gio/modules:@loader_path/../../../Frameworks:*.so"
+                            "${_mac_libexec_dest}:@loader_path/../../Frameworks:*"
     )
         string(REPLACE ":" ";" _parts "${_rpath_dir}")
         list(GET _parts 0 _dir)

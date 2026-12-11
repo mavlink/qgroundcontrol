@@ -6,10 +6,8 @@ set(_qgc_cmake_fixture_root "${CMAKE_CURRENT_BINARY_DIR}/ModuleContracts")
 # Registers a test that configures the ModuleContracts fixture for test_case and expects success.
 function(qgc_add_cmake_contract_test test_name test_case)
     add_test(
-        NAME "CMake.${test_name}"
-        COMMAND
-            "${CMAKE_COMMAND}" --fresh -S "${_qgc_cmake_fixture_source}" -B "${_qgc_cmake_fixture_root}/${test_name}"
-            "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DTEST_CASE=${test_case}"
+        NAME "CMake.${test_name}" COMMAND "${CMAKE_COMMAND}" --fresh -S "${_qgc_cmake_fixture_source}" -B "${_qgc_cmake_fixture_root}/${test_name}"
+                                          "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DTEST_CASE=${test_case}"
     )
     set_tests_properties("CMake.${test_name}" PROPERTIES LABELS "CMake;Unit")
 endfunction()
@@ -43,13 +41,10 @@ qgc_add_expected_failure_test(
     NAME CMake.CustomDirEscape
     EXPECTED_REGEX "QGC_CUSTOM_DIR must be a non-empty path"
     LABELS CMake Unit
-    ARGS "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}" "-DBINARY_DIR=${_qgc_cmake_fixture_root}/custom-dir-escape"
-         "-DCONFIGURE_ARGUMENT=-DQGC_CUSTOM_DIR=../outside"
+    ARGS "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}" "-DBINARY_DIR=${_qgc_cmake_fixture_root}/custom-dir-escape" "-DCONFIGURE_ARGUMENT=-DQGC_CUSTOM_DIR=../outside"
 )
 
-add_test(
-    NAME CMake.DownloadHelper COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_download_helper.cmake"
-)
+add_test(NAME CMake.DownloadHelper COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_download_helper.cmake")
 set_tests_properties(
     CMake.DownloadHelper
     PROPERTIES
@@ -57,10 +52,7 @@ set_tests_properties(
         FAIL_REGULAR_EXPRESSION "ASSERT|FATAL_ERROR|CMake Error"
 )
 
-add_test(
-    NAME CMake.GitSparseCheckout COMMAND "${CMAKE_COMMAND}" -P
-                                         "${CMAKE_CURRENT_SOURCE_DIR}/test_git_sparse_checkout.cmake"
-)
+add_test(NAME CMake.GitSparseCheckout COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_git_sparse_checkout.cmake")
 set_tests_properties(
     CMake.GitSparseCheckout
     PROPERTIES
@@ -105,18 +97,15 @@ foreach(qgc_failure_case IN LISTS _qgc_expected_failure_cases)
         NAME "CMake.${_qgc_test_name}"
         EXPECTED_REGEX "${_qgc_expected_regex}"
         LABELS CMake Unit
-        ARGS "-DSOURCE_DIR=${_qgc_cmake_fixture_source}" "-DBINARY_DIR=${_qgc_cmake_fixture_root}/${_qgc_test_name}"
-             "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DTEST_CASE=${_qgc_test_case}"
+        ARGS "-DSOURCE_DIR=${_qgc_cmake_fixture_source}" "-DBINARY_DIR=${_qgc_cmake_fixture_root}/${_qgc_test_name}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake"
+             "-DTEST_CASE=${_qgc_test_case}"
     )
 endforeach()
 
 add_test(
     NAME CMake.QGCTestMultiConfig
-    COMMAND
-        "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake"
-        "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/MultiConfigCTest"
-        "-DFIXTURE_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/MultiConfigCTest" -P
-        "${CMAKE_CURRENT_SOURCE_DIR}/run_multi_config_test.cmake"
+    COMMAND "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/MultiConfigCTest"
+            "-DFIXTURE_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/MultiConfigCTest" -P "${CMAKE_CURRENT_SOURCE_DIR}/run_multi_config_test.cmake"
 )
 set_tests_properties(CMake.QGCTestMultiConfig PROPERTIES LABELS "CMake;Unit")
 
@@ -124,19 +113,15 @@ add_test(
     NAME CMake.CheckResultCache
     COMMAND
         "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DGENERATOR=${CMAKE_GENERATOR}"
-        "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/CheckResultCache"
-        "-DFIXTURE_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/CheckResultCache" -P
+        "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/CheckResultCache" "-DFIXTURE_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/CheckResultCache" -P
         "${CMAKE_CURRENT_SOURCE_DIR}/run_check_result_cache_test.cmake"
 )
 set_tests_properties(CMake.CheckResultCache PROPERTIES LABELS "CMake;Unit")
 
 add_test(
     NAME CMake.MoccacheLauncherStable
-    COMMAND
-        "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake"
-        "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/MoccacheLauncher"
-        "-DFIXTURE_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/MoccacheLauncher" -P
-        "${CMAKE_CURRENT_SOURCE_DIR}/run_moccache_launcher_test.cmake"
+    COMMAND "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/MoccacheLauncher"
+            "-DFIXTURE_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/MoccacheLauncher" -P "${CMAKE_CURRENT_SOURCE_DIR}/run_moccache_launcher_test.cmake"
 )
 set_tests_properties(
     CMake.MoccacheLauncherStable
@@ -147,11 +132,8 @@ set_tests_properties(
 
 add_test(
     NAME CMake.GitConfigureDepends
-    COMMAND
-        "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake"
-        "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/GitConfigureDepends"
-        "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/GitConfigureDepends" -P
-        "${CMAKE_CURRENT_SOURCE_DIR}/run_git_configure_depends_test.cmake"
+    COMMAND "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/GitConfigureDepends"
+            "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/GitConfigureDepends" -P "${CMAKE_CURRENT_SOURCE_DIR}/run_git_configure_depends_test.cmake"
 )
 set_tests_properties(
     CMake.GitConfigureDepends

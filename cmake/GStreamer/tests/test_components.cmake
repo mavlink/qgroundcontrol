@@ -11,10 +11,7 @@ elseif(DEFINED TEST_CASE)
 endif()
 
 # component|pkg-config module
-foreach(
-    _case IN ITEMS "Base|gstreamer-base-1.0" "GlPrototypes|gstreamer-gl-prototypes-1.0"
-                   "RtspServer|gstreamer-rtsp-server-1.0"
-)
+foreach(_case IN ITEMS "Base|gstreamer-base-1.0" "GlPrototypes|gstreamer-gl-prototypes-1.0" "RtspServer|gstreamer-rtsp-server-1.0")
     qgc_test_split("${_case}" _component)
     qgc_gst_component_module(${_component} _module)
     qgc_test_assert_streq("module of ${_component}" "${_case}" "${_component}|${_module}")

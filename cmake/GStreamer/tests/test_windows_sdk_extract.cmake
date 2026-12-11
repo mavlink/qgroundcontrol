@@ -20,8 +20,8 @@ set(_installer "${CPM_SOURCE_CACHE}/${_cache_subdir}/gstreamer-x86_64.exe")
 file(
     WRITE "${_sandbox}/gstreamer-x86_64.exe"
     "#!/bin/sh\n" "for arg in \"$@\"; do case \"$arg\" in /DIR=*) dir=\"\${arg#/DIR=}\" ;; esac; done\n"
-    "mkdir -p \"$dir/bin\" \"$dir/include/gstreamer-1.0\" \"$dir/lib/gstreamer-1.0\" \"$dir/lib/pkgconfig\"\n"
-    ": > \"$dir/bin/pkg-config.exe\"\n" ": > \"$dir/lib/pkgconfig/gstreamer-1.0.pc\"\n"
+    "mkdir -p \"$dir/bin\" \"$dir/include/gstreamer-1.0\" \"$dir/lib/gstreamer-1.0\" \"$dir/lib/pkgconfig\"\n" ": > \"$dir/bin/pkg-config.exe\"\n"
+    ": > \"$dir/lib/pkgconfig/gstreamer-1.0.pc\"\n"
 )
 file(
     COPY "${_sandbox}/gstreamer-x86_64.exe"

@@ -13,9 +13,7 @@ set(ENV{PKG_CONFIG_PATH} "/system/lib/pkgconfig")
 set(ENV{PKG_CONFIG_LIBDIR} "")
 qgc_gst_apply_pkgconfig_env(MODE SDK LIBDIR "/sdk/lib/pkgconfig" "/sdk/lib/gstreamer-1.0/pkgconfig")
 qgc_test_assert_streq("SDK clears PATH" "" "$ENV{PKG_CONFIG_PATH}")
-qgc_test_assert_streq(
-    "SDK sets LIBDIR" "/sdk/lib/pkgconfig${_sep}/sdk/lib/gstreamer-1.0/pkgconfig" "$ENV{PKG_CONFIG_LIBDIR}"
-)
+qgc_test_assert_streq("SDK sets LIBDIR" "/sdk/lib/pkgconfig${_sep}/sdk/lib/gstreamer-1.0/pkgconfig" "$ENV{PKG_CONFIG_LIBDIR}")
 qgc_test_assert_streq("SDK ignores CMAKE_PREFIX_PATH" OFF "${PKG_CONFIG_USE_CMAKE_PREFIX_PATH}")
 qgc_test_pass("SDK mode")
 
@@ -34,14 +32,9 @@ qgc_test_pass("PKG_CONFIG_EXE forwarding")
 set(ENV{PKG_CONFIG_PATH} "/system/lib/pkgconfig")
 set(ENV{PKG_CONFIG_LIBDIR} "")
 qgc_gst_apply_pkgconfig_env(MODE SYSTEM_AUGMENT LIBDIR "/usr/lib/x86_64-linux-gnu/pkgconfig")
-qgc_test_assert_streq(
-    "SYSTEM_AUGMENT prepends" "/usr/lib/x86_64-linux-gnu/pkgconfig${_sep}/system/lib/pkgconfig" "$ENV{PKG_CONFIG_PATH}"
-)
+qgc_test_assert_streq("SYSTEM_AUGMENT prepends" "/usr/lib/x86_64-linux-gnu/pkgconfig${_sep}/system/lib/pkgconfig" "$ENV{PKG_CONFIG_PATH}")
 qgc_gst_apply_pkgconfig_env(MODE SYSTEM_AUGMENT LIBDIR "/usr/lib/x86_64-linux-gnu/pkgconfig")
-qgc_test_assert_streq(
-    "SYSTEM_AUGMENT is idempotent" "/usr/lib/x86_64-linux-gnu/pkgconfig${_sep}/system/lib/pkgconfig"
-    "$ENV{PKG_CONFIG_PATH}"
-)
+qgc_test_assert_streq("SYSTEM_AUGMENT is idempotent" "/usr/lib/x86_64-linux-gnu/pkgconfig${_sep}/system/lib/pkgconfig" "$ENV{PKG_CONFIG_PATH}")
 qgc_test_pass("SYSTEM_AUGMENT prepend")
 
 set(ENV{PKG_CONFIG_PATH} "")

@@ -5,9 +5,7 @@ include_guard(GLOBAL)
 
 # Sets <out_var> TRUE when <root_dir> holds a usable MSVC SDK (pkg-config, headers, plugins and gstreamer-1.0.pc).
 function(_qgc_gst_windows_sdk_complete root_dir out_var)
-    set(_required_paths "bin/pkg-config.exe" "include/gstreamer-1.0" "lib/gstreamer-1.0"
-                        "lib/pkgconfig/gstreamer-1.0.pc"
-    )
+    set(_required_paths "bin/pkg-config.exe" "include/gstreamer-1.0" "lib/gstreamer-1.0" "lib/pkgconfig/gstreamer-1.0.pc")
 
     set(_is_complete TRUE)
     foreach(_path IN LISTS _required_paths)
@@ -39,25 +37,18 @@ function(_qgc_gst_windows_extract staging installer)
     # elevation; nothing is written outside <staging>.
     message(STATUS "Installing GStreamer SDK (silent)...")
     execute_process(
-        COMMAND "${_installer_native}" /VERYSILENT /SUPPRESSMSGBOXES /SP- /NORESTART /CURRENTUSER /portable=1
-                "/LOG=${_installer_log_native}" "/DIR=${_staging_native}"
+        COMMAND "${_installer_native}" /VERYSILENT /SUPPRESSMSGBOXES /SP- /NORESTART /CURRENTUSER /portable=1 "/LOG=${_installer_log_native}" "/DIR=${_staging_native}"
         RESULT_VARIABLE _installer_rc
         ERROR_VARIABLE _installer_err
         TIMEOUT 600
     )
     if(NOT _installer_rc EQUAL 0)
-        message(
-            FATAL_ERROR "GStreamer installer failed (exit code: ${_installer_rc}).\n" "stderr: ${_installer_err}\n"
-                        "See installer log: ${_installer_log}"
-        )
+        message(FATAL_ERROR "GStreamer installer failed (exit code: ${_installer_rc}).\n" "stderr: ${_installer_err}\n" "See installer log: ${_installer_log}")
     endif()
 
     _qgc_gst_windows_sdk_complete("${staging}" _complete)
     if(NOT _complete)
-        message(
-            FATAL_ERROR "GStreamer SDK installed into ${staging} but required files are missing.\n"
-                        "See installer log: ${_installer_log}"
-        )
+        message(FATAL_ERROR "GStreamer SDK installed into ${staging} but required files are missing.\n" "See installer log: ${_installer_log}")
     endif()
 endfunction()
 

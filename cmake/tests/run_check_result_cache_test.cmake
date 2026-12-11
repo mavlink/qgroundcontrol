@@ -16,10 +16,8 @@ file(REMOVE_RECURSE "${FIXTURE_BINARY_DIR}")
 function(_qgc_configure_fixture name salt)
     set(_build "${FIXTURE_BINARY_DIR}/build-${name}")
     execute_process(
-        COMMAND
-            "${CMAKE_COMMAND}" --fresh -G "${GENERATOR}" -S "${FIXTURE_SOURCE_DIR}" -B "${_build}"
-            "-DQGC_MODULE_DIR=${QGC_MODULE_DIR}" "-DQGC_CHECK_RESULT_CACHE_DIR=${_results_dir}"
-            "-DQGC_CHECK_RESULT_CACHE_SALT=${salt}" ${ARGN}
+        COMMAND "${CMAKE_COMMAND}" --fresh -G "${GENERATOR}" -S "${FIXTURE_SOURCE_DIR}" -B "${_build}" "-DQGC_MODULE_DIR=${QGC_MODULE_DIR}"
+                "-DQGC_CHECK_RESULT_CACHE_DIR=${_results_dir}" "-DQGC_CHECK_RESULT_CACHE_SALT=${salt}" ${ARGN}
         RESULT_VARIABLE _result
         OUTPUT_VARIABLE _output
         ERROR_VARIABLE _error
@@ -39,9 +37,7 @@ function(_qgc_configure_fixture name salt)
     )
 endfunction()
 
-set(_all_checks FIXTURE_HAVE_STDIO_H FIXTURE_MISSING_HEADER FIXTURE_HAVE_PRINTF FIXTURE_SIZEOF_INT
-                HAVE_FIXTURE_SIZEOF_INT FIXTURE_COMPILES
-)
+set(_all_checks FIXTURE_HAVE_STDIO_H FIXTURE_MISSING_HEADER FIXTURE_HAVE_PRINTF FIXTURE_SIZEOF_INT HAVE_FIXTURE_SIZEOF_INT FIXTURE_COMPILES)
 
 _qgc_configure_fixture(cold salt-a)
 if(NOT seeded STREQUAL "")

@@ -46,18 +46,13 @@ target_sources(
 function(_qgc_add_gpu_path name)
     # A row's whole decision (platform, switch, requirements, probe, EGL) and its registration, in one scope.
     # cmake-lint: disable=R0912,R0915
-    cmake_parse_arguments(
-        PARSE_ARGV 1 ARG "UNSTABLE_API" "DEFINE;EGL" "PLATFORMS;REQUIRES;PROBE;PROBE_ALSO;SOURCES;LIBS"
-    )
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "UNSTABLE_API" "DEFINE;EGL" "PLATFORMS;REQUIRES;PROBE;PROBE_ALSO;SOURCES;LIBS")
     if(ARG_UNPARSED_ARGUMENTS
        OR NOT ARG_PLATFORMS
        OR NOT ARG_DEFINE
        OR NOT ARG_SOURCES
     )
-        message(
-            FATAL_ERROR "_qgc_add_gpu_path(${name}): PLATFORMS, DEFINE and SOURCES required; "
-                        "unknown: ${ARG_UNPARSED_ARGUMENTS}"
-        )
+        message(FATAL_ERROR "_qgc_add_gpu_path(${name}): PLATFORMS, DEFINE and SOURCES required; unknown: ${ARG_UNPARSED_ARGUMENTS}")
     endif()
     set(_platform_match FALSE)
     foreach(_platform IN LISTS ARG_PLATFORMS)
@@ -260,10 +255,7 @@ endif()
 # feeds Qt's per-plane importer, with the plain tilings EGL reports. Linux builds with both route each stream by the
 # memory its decoder negotiates (DMABuf direct, the rest through glupload) unless QGC_GST_GPU_BIN forces one.
 if(_qgc_gpu_DMABuf)
-    message(
-        STATUS
-            "QGCGStreamer: GPU bins compiled: glupload and direct DMABuf, picked per stream; QGC_GST_GPU_BIN forces one"
-    )
+    message(STATUS "QGCGStreamer: GPU bins compiled: glupload and direct DMABuf, picked per stream; QGC_GST_GPU_BIN forces one")
 elseif(_qgc_gpu_GLMemory)
     message(STATUS "QGCGStreamer: GPU bin routes through glupload (gst-gl EGLImage import)")
 endif()

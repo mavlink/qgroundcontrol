@@ -29,15 +29,11 @@ endfunction()
 function(_qgc_gst_discover_linux_sdk)
     find_package(PkgConfig REQUIRED QUIET)
     if(GStreamer_ROOT_DIR)
-        file(GLOB _pc_files "${GStreamer_ROOT_DIR}/lib*/pkgconfig/gstreamer-1.0.pc"
-             "${GStreamer_ROOT_DIR}/lib/*/pkgconfig/gstreamer-1.0.pc"
-        )
+        file(GLOB _pc_files "${GStreamer_ROOT_DIR}/lib*/pkgconfig/gstreamer-1.0.pc" "${GStreamer_ROOT_DIR}/lib/*/pkgconfig/gstreamer-1.0.pc")
         if(NOT _pc_files)
             message(
-                FATAL_ERROR
-                    "GStreamer: no gstreamer-1.0.pc in ${GStreamer_ROOT_DIR}/lib*/pkgconfig or "
-                    "${GStreamer_ROOT_DIR}/lib/<multiarch>/pkgconfig; point GStreamer_ROOT_DIR at the "
-                    "prefix GStreamer is installed in."
+                FATAL_ERROR "GStreamer: no gstreamer-1.0.pc in ${GStreamer_ROOT_DIR}/lib*/pkgconfig or "
+                            "${GStreamer_ROOT_DIR}/lib/<multiarch>/pkgconfig; point GStreamer_ROOT_DIR at the " "prefix GStreamer is installed in."
             )
         endif()
         list(TRANSFORM _pc_files REPLACE "/gstreamer-1\\.0\\.pc$" "")
@@ -49,13 +45,8 @@ function(_qgc_gst_discover_linux_sdk)
     set(_layout "")
     foreach(
         _entry IN
-        ITEMS
-            "SDK_ROOT|gstreamer-1.0|prefix|REQUIRED"
-            "LIB_PATH|gstreamer-1.0|libdir|REQUIRED"
-            "INCLUDE_PATH|gstreamer-1.0|includedir|REQUIRED"
-            "PLUGIN_PATH|gstreamer-1.0|pluginsdir|REQUIRED"
-            "PLUGIN_SCANNER_PATH|gstreamer-1.0|pluginscannerdir|OPTIONAL"
-            "GIO_MODULE_PATH|gio-2.0|giomoduledir|OPTIONAL"
+        ITEMS "SDK_ROOT|gstreamer-1.0|prefix|REQUIRED" "LIB_PATH|gstreamer-1.0|libdir|REQUIRED" "INCLUDE_PATH|gstreamer-1.0|includedir|REQUIRED"
+              "PLUGIN_PATH|gstreamer-1.0|pluginsdir|REQUIRED" "PLUGIN_SCANNER_PATH|gstreamer-1.0|pluginscannerdir|OPTIONAL" "GIO_MODULE_PATH|gio-2.0|giomoduledir|OPTIONAL"
     )
         string(REPLACE "|" ";" _entry "${_entry}")
         list(GET _entry 0 _key)
@@ -67,10 +58,8 @@ function(_qgc_gst_discover_linux_sdk)
             list(APPEND _layout ${_key} "${_value}")
         elseif(_need STREQUAL "REQUIRED")
             message(
-                FATAL_ERROR
-                    "GStreamer: pkg-config found no ${_module} (its '${_variable}' variable is empty). Install the "
-                    "GStreamer development packages (python3 -m tools.setup.install_dependencies) or set "
-                    "GStreamer_ROOT_DIR."
+                FATAL_ERROR "GStreamer: pkg-config found no ${_module} (its '${_variable}' variable is empty). Install the "
+                            "GStreamer development packages (python3 -m tools.setup.install_dependencies) or set " "GStreamer_ROOT_DIR."
             )
         endif()
     endforeach()
