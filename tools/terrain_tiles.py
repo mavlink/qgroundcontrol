@@ -12,6 +12,7 @@ from __future__ import annotations
 import sys
 
 import _bootstrap as _bootstrap
+
 from terrain.cli import main
 
 if __name__ == "__main__":
