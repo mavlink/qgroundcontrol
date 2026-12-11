@@ -1,10 +1,10 @@
 .pragma library
 
-// Shared row logic for the PX4 setup pages built from row definitions (Failsafes, Battery, Flight Modes).
-// Cells name parameters only; the control, units and choices come from the vehicle's parameter metadata.
+// Shared row logic for setup pages built from row definitions.
+// Cells name parameters only; controls, units and choices come from vehicle parameter metadata.
 //
 // Row:  { id, group, title, description, vehicles?, activeWhen?, activeWhenAny?, cells }
-// Cell: { label, param? | thresholdBar? | fixed?, note?, vehicles?, onlyIfMissing? }
+// Cell: { label, param? | thresholdBar? | fixed?, note?, severity?, vehicles?, onlyIfMissing? }
 //   vehicles        "multiRotor" | "fixedWing" | "vtol" names, any one matching shows the row or cell
 //   activeWhen      [{ param, op: "gt" | "ge" | "ne" | "eq", value, onlyIfMissing? }], all must hold. Omitted means always active.
 //                   A condition with onlyIfMissing is ignored when that parameter is on the vehicle.
@@ -13,6 +13,7 @@
 //   fixed           text for behavior the firmware does not make configurable
 //   onlyIfMissing   shows the cell only when this parameter is not on the vehicle
 //   thresholdBar    [emergency, critical, low] battery threshold parameters
+//   severity        action severity as a fixed value or a map from parameter values
 // Pages add their own fields to rows and cells.
 
 function _matchesVehicle(vehicles, vehicle) {
@@ -150,8 +151,7 @@ function isOptionalRow(row) {
     return row.activeWhen !== undefined || row.activeWhenAny !== undefined
 }
 
-/// Every parameter name the rows use, each once. PX4 leaves parameters no running module looked up out of the
-/// initial download, so a page can request these by name.
+/// Every parameter name used by the rows, each once
 function allParams(rows) {
     var params = []
     for (var r = 0; r < rows.length; r++) {
@@ -200,4 +200,13 @@ function hasShownRowAbove(rowsInGroup, row, shown) {
         }
     }
     return false
+}
+
+/// Severity key for an action cell. rawValue is ignored for a fixed action.
+function actionSeverity(cell, rawValue) {
+    if (typeof cell.severity === "string") {
+        return cell.severity
+    }
+    var severity = cell.severity ? cell.severity[rawValue] : undefined
+    return severity === undefined ? "none" : severity
 }

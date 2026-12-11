@@ -1,7 +1,7 @@
 .pragma library
-.import "PX4ConfigRows.js" as ConfigRows
+.import "../Common/ConfigRows.js" as ConfigRows
 
-// Row definitions and source rules for PX4BatteryComponent.qml. Rows and cells use the PX4ConfigRows.js schema,
+// Row definitions and source rules for PX4BatteryComponent.qml. Rows and cells use the ConfigRows.js schema,
 // so filtering and the active rules are shared. Controls, units and choices come from the parameter metadata.
 //
 // Extra row fields:  instance (1-based battery number), sourceParam, shared?
@@ -141,7 +141,7 @@ function batteryRows() {
     return rows
 }
 
-/// Rows the vehicle has parameters for. See PX4ConfigRows.visibleRows.
+/// Rows the vehicle has parameters for. See ConfigRows.visibleRows.
 function visibleRows(rows, paramExists) {
     return ConfigRows.visibleRows(rows, {}, paramExists)
 }
@@ -212,7 +212,7 @@ function unclaimedTelemetryIds(reportedIds, batteries) {
     return reportedIds.filter(function (id) { return claimed.indexOf(id) < 0 })
 }
 
-/// See PX4ConfigRows.allParams
+/// See ConfigRows.allParams
 function allParams(rows) {
     return ConfigRows.allParams(rows)
 }

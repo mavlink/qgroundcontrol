@@ -1,6 +1,6 @@
 .pragma library
 
-// Row definitions for PX4CollisionComponent.qml, in the PX4ConfigRows.js schema
+// Row definitions for PX4CollisionComponent.qml, in the ConfigRows.js schema
 
 function collisionRows() {
     return [

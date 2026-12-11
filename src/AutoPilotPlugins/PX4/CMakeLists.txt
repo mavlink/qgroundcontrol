@@ -101,7 +101,6 @@ qt_add_qml_module(
         PX4BatteryRows.js
         PX4CollisionComponent.qml
         PX4CollisionRows.js
-        PX4ConfigRows.js
         PX4EscComponent.qml
         PX4EscRows.js
         PX4FailsafeRows.js

@@ -47,6 +47,7 @@ qt_add_qml_module(
         ConfigGroupHeader.qml
         ConfigNote.qml
         ConfigParamCell.qml
+        ConfigRows.js
         ConfigRow.qml
         ConfigRowGroups.qml
         ConfigRowsFilterBar.qml
