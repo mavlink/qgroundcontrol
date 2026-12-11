@@ -145,7 +145,7 @@ void CodingStyle::_privateSlot()
 
 void CodingStyle::_methodWithManyArguments(QObject* parent, const QString& caption, const QString& dir, int options1,
                                            int /* options2 */,  // Unused arguments: comment out name but keep type
-                                           int options3)
+                                           int options3, const QString& acceptedFilenameExtensions, const QString& defaultSaveDirectory)
 {
     // Do not use Q_UNUSED for method parameters - comment out the parameter name instead
     // This makes it clear the parameter is intentionally unused
@@ -185,8 +185,11 @@ void CodingStyle::processData(std::span<const int> data)
 
     // C++20: Use ranges for transformations
     // Example: filter and transform in a pipeline
-    auto positiveDoubled =
-        data | std::views::filter([](int n) { return n > 0; }) | std::views::transform([](int n) { return n * 2; });
+    // clang-format off
+    auto positiveDoubled = data |
+        std::views::filter([](int n) { return n > 0; }) |
+        std::views::transform([](int n) { return n * 2; });
+    // clang-format on
 
     for (const int value : positiveDoubled) {
         qCDebug(CodingStyleLog) << "Positive doubled:" << value;

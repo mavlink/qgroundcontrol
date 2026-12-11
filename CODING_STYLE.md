@@ -37,8 +37,13 @@ For complete worked examples, see the reference files:
 - **Indentation**: 4 spaces (no tabs)
 - **Line endings**: LF (Unix-style)
 - **File encoding**: UTF-8
-- **Max line length**: 120 columns (enforced by `.clang-format`, `ColumnLimit: 120`), except manually aligned
-  blocks wrapped with `// clang-format off` and `// clang-format on`.
+- **Max line length**: 180 columns for C++, QML, and CMake. Break shorter lines when it improves readability;
+  formatters may leave lines longer when they cannot wrap them.
+  - **C++**: `.clang-format` sets the limit. Protect intentional formatting with `// clang-format off` and
+    `// clang-format on` when clang-format would otherwise remove it.
+  - **QML**: `.qmlformat.ini` sets the limit for qmlformat, whose check is currently manual.
+  - **CMake**: `.cmake-format.yaml` sets the limit. Protect intentional formatting with `# cmake-format: off` and
+    `# cmake-format: on` when needed.
 - **Avoid overengineering**: Prefer the smallest focused solution that satisfies current requirements.
   Do not add abstractions, extensibility, or speculative handling without a concrete need.
 

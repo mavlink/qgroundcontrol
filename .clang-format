@@ -6,7 +6,7 @@ BasedOnStyle: Google
 Language: Cpp
 
 # Line length and indentation
-ColumnLimit: 120
+ColumnLimit: 180
 IndentWidth: 4
 TabWidth: 4
 UseTab: Never
@@ -102,7 +102,7 @@ Standard: c++20
 BasedOnStyle: Google
 Language: ObjC
 
-ColumnLimit: 120
+ColumnLimit: 180
 IndentWidth: 4
 TabWidth: 4
 UseTab: Never
