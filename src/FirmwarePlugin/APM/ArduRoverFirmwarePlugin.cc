@@ -8,6 +8,7 @@ FirmwarePlugin::remapParamNameMajorVersionMap_t ArduRoverFirmwarePlugin::_remapP
 ArduRoverFirmwarePlugin::ArduRoverFirmwarePlugin(QObject *parent)
     : APMFirmwarePlugin(parent)
 {
+    // clang-format off
     _setModeEnumToModeStringMapping({
         { APMRoverMode::MANUAL       , _manualFlightMode       },
         { APMRoverMode::ACRO         , _acroFlightMode         },
@@ -25,7 +26,9 @@ ArduRoverFirmwarePlugin::ArduRoverFirmwarePlugin(QObject *parent)
         { APMRoverMode::GUIDED       , _guidedFlightMode       },
         { APMRoverMode::INITIALIZING , _initializingFlightMode },
     });
+    // clang-format on
 
+    // clang-format off
     static FlightModeList availableFlightModes = {
         // Mode Name              , Custom Mode                CanBeSet  adv
         { _manualFlightMode       , APMRoverMode::MANUAL       , true , true},
@@ -44,6 +47,7 @@ ArduRoverFirmwarePlugin::ArduRoverFirmwarePlugin(QObject *parent)
         { _guidedFlightMode       , APMRoverMode::GUIDED       , true , true},
         { _initializingFlightMode , APMRoverMode::INITIALIZING , false, true},
     };
+    // clang-format on
     updateAvailableFlightModes(availableFlightModes);
 
     if (!_remapParamNameIntialized) {

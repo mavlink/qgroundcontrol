@@ -10,10 +10,12 @@
 struct APMCustomMode
 {
     enum Mode : uint32_t {
+        // clang-format off
         AUTO        = 3,
         GUIDED      = 4,
         RTL         = 6,
         SMART_RTL   = 21
+        // clang-format on
     };
 };
 

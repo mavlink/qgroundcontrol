@@ -31,6 +31,7 @@ Q_ENUM_NS(MessageType)
 
 /// Enum for ADSB Info Types Available.
 enum AvailableInfoType {
+    // clang-format off
     LocationAvailable       = 1 << 0,
     AltitudeAvailable       = 1 << 1,
     HeadingAvailable        = 1 << 2,
@@ -39,6 +40,7 @@ enum AvailableInfoType {
     SquawkAvailable         = 1 << 5,
     VerticalVelAvailable    = 1 << 6,
     AlertAvailable          = 1 << 7
+    // clang-format on
 };
 Q_FLAG_NS(AvailableInfoType)
 Q_DECLARE_FLAGS(AvailableInfoTypes, AvailableInfoType)

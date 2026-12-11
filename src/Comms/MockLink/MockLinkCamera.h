@@ -48,10 +48,12 @@ class MockLinkCamera
 public:
     /// Image capture status values
     enum ImageCaptureStatus {
+        // clang-format off
         ImageCaptureIdle            = 0,   ///< No capture in progress
         ImageCaptureInProgress      = 1,   ///< Single image capture in progress
         ImageCaptureInterval        = 2,   ///< Interval capture enabled
         ImageCaptureIntervalCapture = 3,   ///< Interval capture with capture in progress
+        // clang-format on
     };
 
     /// Per-camera simulated state

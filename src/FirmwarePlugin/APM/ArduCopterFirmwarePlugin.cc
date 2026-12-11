@@ -81,6 +81,7 @@ ArduCopterFirmwarePlugin::ArduCopterFirmwarePlugin(QObject *parent)
         // ArduPilot 4.7: massive parameter rename and SI unit conversion
         FirmwarePlugin::remapParamNameMap_t &remapV4_7 = _remapParamName[4][7];
 
+        // clang-format off
         // Position controller: PSC_VELXY_* -> PSC_NE_VEL_*
         remapV4_7["PSC_NE_VEL_P"]    = QStringLiteral("PSC_VELXY_P");
         remapV4_7["PSC_NE_VEL_I"]    = QStringLiteral("PSC_VELXY_I");
@@ -139,7 +140,7 @@ ArduCopterFirmwarePlugin::ArduCopterFirmwarePlugin(QObject *parent)
         remapV4_7["LOIT_SPEED_MS"]   = QStringLiteral("LOIT_SPEED");
         remapV4_7["LOIT_ACC_MAX_M"]  = QStringLiteral("LOIT_ACC_MAX");
         remapV4_7["LOIT_BRK_ACC_M"]  = QStringLiteral("LOIT_BRK_ACCEL");
-        remapV4_7["LOIT_BRK_JRK_M"] = QStringLiteral("LOIT_BRK_JERK");
+        remapV4_7["LOIT_BRK_JRK_M"]  = QStringLiteral("LOIT_BRK_JERK");
 
         // Pilot parameters
         remapV4_7["PILOT_ACC_Z"]     = QStringLiteral("PILOT_ACCEL_Z");
@@ -163,6 +164,7 @@ ArduCopterFirmwarePlugin::ArduCopterFirmwarePlugin(QObject *parent)
 
         // EKF
         remapV4_7["EK3_FLOW_MAX"]    = QStringLiteral("EK3_MAX_FLOW");
+        // clang-format on
 
         _remapParamNameIntialized = true;
     }
