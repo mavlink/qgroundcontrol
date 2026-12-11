@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+
 from terrain import cli, copernicus, jobs, metadata, published, tilemath, upload
 
 if TYPE_CHECKING:

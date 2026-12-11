@@ -31,6 +31,7 @@ import rasterio.windows  # noqa: E402
 from PIL import Image  # noqa: E402
 from rasterio.merge import merge  # noqa: E402
 from rasterio.transform import from_origin  # noqa: E402
+
 from terrain import (  # noqa: E402
     ardupilot,
     check,
