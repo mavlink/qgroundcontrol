@@ -197,8 +197,9 @@ function(qgc_resilient_download)
                         if(ARG_ALLOW_FAILURE)
                             # Optional artifact: soft-fail like a network error rather than
                             # abort, but still don't shop mirrors with a pinned checksum.
-                            message(WARNING "${ARG_LOG_TAG}: ${_hash_algo} mismatch for ${ARG_FILENAME} from ${_url} "
-                                            "(expected ${_expected}, got ${_actual_hash}); skipping (failure allowed)."
+                            message(
+                                WARNING "${ARG_LOG_TAG}: ${_hash_algo} mismatch for ${ARG_FILENAME} from ${_url} "
+                                        "(expected ${_expected}, got ${_actual_hash}); skipping (failure allowed)."
                             )
                             set(${ARG_RESULT_VAR}
                                 ""
@@ -206,9 +207,11 @@ function(qgc_resilient_download)
                             )
                             return()
                         endif()
-                        message(FATAL_ERROR "${ARG_LOG_TAG}: ${_hash_algo} mismatch for ${ARG_FILENAME} from ${_url} "
-                                            "(expected ${_expected}, got ${_actual_hash}). Refusing to fall back to "
-                                            "other mirrors with a pinned checksum."
+                        message(
+                            FATAL_ERROR
+                                "${ARG_LOG_TAG}: ${_hash_algo} mismatch for ${ARG_FILENAME} from ${_url} "
+                                "(expected ${_expected}, got ${_actual_hash}). Refusing to fall back to "
+                                "other mirrors with a pinned checksum."
                         )
                     endif()
                 endif()
@@ -223,15 +226,17 @@ function(qgc_resilient_download)
             file(REMOVE "${_tmp}")
             if(_attempt LESS ARG_RETRIES)
                 math(EXPR _backoff "${_attempt} * ${ARG_RETRY_BACKOFF}")
-                message(WARNING "${ARG_LOG_TAG}: attempt ${_attempt}/${ARG_RETRIES} failed for ${ARG_FILENAME} from "
-                                "${_url}: ${_error}. Retrying in ${_backoff}s..."
+                message(
+                    WARNING "${ARG_LOG_TAG}: attempt ${_attempt}/${ARG_RETRIES} failed for ${ARG_FILENAME} from "
+                            "${_url}: ${_error}. Retrying in ${_backoff}s..."
                 )
                 if(_backoff GREATER 0)
                     execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep "${_backoff}")
                 endif()
             else()
-                message(WARNING "${ARG_LOG_TAG}: Failed to download ${ARG_FILENAME} from ${_url} after ${ARG_RETRIES} "
-                                "attempts: ${_error}"
+                message(
+                    WARNING "${ARG_LOG_TAG}: Failed to download ${ARG_FILENAME} from ${_url} after ${ARG_RETRIES} "
+                            "attempts: ${_error}"
                 )
             endif()
             math(EXPR _attempt "${_attempt} + 1")

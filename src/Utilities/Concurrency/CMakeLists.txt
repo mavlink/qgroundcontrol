@@ -1,6 +1,7 @@
 add_library(QGCConcurrency INTERFACE)
 
-target_sources(QGCConcurrency
+target_sources(
+    QGCConcurrency
     INTERFACE
         AutoSuspendGuard.h
 )

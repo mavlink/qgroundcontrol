@@ -1,4 +1,5 @@
-target_sources(${CMAKE_PROJECT_NAME}
+target_sources(
+    ${CMAKE_PROJECT_NAME}
     PRIVATE
         FactPanelController.cc
         FactPanelController.h
@@ -8,7 +9,8 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_
 
 qt_add_library(FactControlsModule STATIC)
 
-qt_add_qml_module(FactControlsModule
+qt_add_qml_module(
+    FactControlsModule
     URI QGroundControl.FactControls
     VERSION 1.0
     RESOURCE_PREFIX /qml

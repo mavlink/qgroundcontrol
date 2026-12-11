@@ -3,7 +3,8 @@
 # MAVLink camera control and video stream management
 # ============================================================================
 
-target_sources(${CMAKE_PROJECT_NAME}
+target_sources(
+    ${CMAKE_PROJECT_NAME}
     PRIVATE
         CameraMetaData.cc
         CameraMetaData.h
@@ -26,12 +27,15 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_
 # ----------------------------------------------------------------------------
 # Camera Metadata Resources
 # ----------------------------------------------------------------------------
-qt_add_resources(${CMAKE_PROJECT_NAME} json_mavlink_camera
+qt_add_resources(
+    ${CMAKE_PROJECT_NAME} json_mavlink_camera
     PREFIX "/json"
-    FILES CameraMetaData.json
+    FILES
+        CameraMetaData.json
 )
 
-qt_add_resources(${CMAKE_PROJECT_NAME} camera_qmlimages
+qt_add_resources(
+    ${CMAKE_PROJECT_NAME} camera_qmlimages
     PREFIX "/qmlimages"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/images"
     FILES

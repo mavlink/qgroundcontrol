@@ -1,6 +1,7 @@
 add_library(QGCSecureMemory INTERFACE)
 
-target_sources(QGCSecureMemory
+target_sources(
+    QGCSecureMemory
     INTERFACE
         SecureMemory.h
 )

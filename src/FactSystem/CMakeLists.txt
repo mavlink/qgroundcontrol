@@ -3,7 +3,8 @@
 # Parameter management and data binding infrastructure
 # ============================================================================
 
-target_sources(${CMAKE_PROJECT_NAME}
+target_sources(
+    ${CMAKE_PROJECT_NAME}
     PRIVATE
         BulkRefreshJob.cc
         BulkRefreshJob.h

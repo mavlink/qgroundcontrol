@@ -3,7 +3,8 @@
 # Provides autopilot-specific firmware handling and communication
 # ============================================================================
 
-target_sources(${CMAKE_PROJECT_NAME}
+target_sources(
+    ${CMAKE_PROJECT_NAME}
     PRIVATE
         FirmwarePlugin.cc
         FirmwarePlugin.h

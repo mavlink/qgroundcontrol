@@ -23,7 +23,10 @@ function(_qgc_target_architectures_match pattern out_var)
             set(_all_match FALSE)
         endif()
     endforeach()
-    set(${out_var} ${_all_match} PARENT_SCOPE)
+    set(${out_var}
+        ${_all_match}
+        PARENT_SCOPE
+    )
 endfunction()
 
 function(_qgc_try_compile_flag flag out_var)
@@ -37,7 +40,10 @@ function(_qgc_try_compile_flag flag out_var)
     if(${_probe})
         set(_acc ${${out_var}})
         list(APPEND _acc "${flag}")
-        set(${out_var} "${_acc}" PARENT_SCOPE)
+        set(${out_var}
+            "${_acc}"
+            PARENT_SCOPE
+        )
     endif()
 endfunction()
 
@@ -53,7 +59,10 @@ function(_qgc_try_compile_flag_arch flag arch out_var)
     if(${_probe})
         set(_acc ${${out_var}})
         list(APPEND _acc "-Xarch_${arch}" "${flag}")
-        set(${out_var} "${_acc}" PARENT_SCOPE)
+        set(${out_var}
+            "${_acc}"
+            PARENT_SCOPE
+        )
     endif()
 endfunction()
 
@@ -65,7 +74,10 @@ function(_qgc_try_link_flag flag out_var)
     if(${_probe})
         set(_acc ${${out_var}})
         list(APPEND _acc "${flag}")
-        set(${out_var} "${_acc}" PARENT_SCOPE)
+        set(${out_var}
+            "${_acc}"
+            PARENT_SCOPE
+        )
     endif()
 endfunction()
 
@@ -125,8 +137,14 @@ function(qgc_apply_global_hardening)
         add_link_options("$<$<NOT:$<CONFIG:Debug>>:${_flag}>")
     endforeach()
 
-    set(QGC_HARDENING_CXX_FLAGS "${_cxx}" CACHE INTERNAL "Applied hardening/reproducible compile flags")
-    set(QGC_HARDENING_LINK_FLAGS "${_link}" CACHE INTERNAL "Applied hardening link flags")
+    set(QGC_HARDENING_CXX_FLAGS
+        "${_cxx}"
+        CACHE INTERNAL "Applied hardening/reproducible compile flags"
+    )
+    set(QGC_HARDENING_LINK_FLAGS
+        "${_link}"
+        CACHE INTERNAL "Applied hardening link flags"
+    )
 
     list(LENGTH _cxx _n_cxx)
     list(LENGTH _link _n_link)

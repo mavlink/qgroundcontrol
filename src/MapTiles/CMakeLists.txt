@@ -3,8 +3,8 @@
 # Map tile providers and caching engine
 # ============================================================================
 
-qt_add_library(QGCMapTiles
-    STATIC
+qt_add_library(
+    QGCMapTiles STATIC
     Providers/BingMapProvider.cpp
     Providers/BingMapProvider.h
     Providers/ElevationMapProvider.cpp
@@ -46,7 +46,8 @@ if(IOS)
     target_compile_definitions(QGCMapTiles PRIVATE QGC_NO_GOOGLE_MAPS)
 endif()
 
-target_link_libraries(QGCMapTiles
+target_link_libraries(
+    QGCMapTiles
     PRIVATE
         Qt6::Positioning
         QGCCompression
@@ -60,7 +61,8 @@ target_link_libraries(QGCMapTiles
         Qt6::Network
 )
 
-target_include_directories(QGCMapTiles
+target_include_directories(
+    QGCMapTiles
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/Providers
@@ -76,14 +78,16 @@ target_include_directories(QGCMapTiles
 
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE QGCMapTiles)
 
-target_precompile_headers(QGCMapTiles PRIVATE
-    <QtCore/QDir>
-    <QtCore/QLoggingCategory>
-    <QtCore/QObject>
-    <QtCore/QString>
-    <QtCore/QStringList>
-    <QtCore/QVariant>
-    <QtNetwork/QNetworkRequest>
-    <QtPositioning/QGeoCoordinate>
-    <QtQml/QQmlEngine>
+target_precompile_headers(
+    QGCMapTiles
+    PRIVATE
+        <QtCore/QDir>
+        <QtCore/QLoggingCategory>
+        <QtCore/QObject>
+        <QtCore/QString>
+        <QtCore/QStringList>
+        <QtCore/QVariant>
+        <QtNetwork/QNetworkRequest>
+        <QtPositioning/QGeoCoordinate>
+        <QtQml/QQmlEngine>
 )
