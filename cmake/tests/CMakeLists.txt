@@ -141,3 +141,10 @@ set_tests_properties(
         LABELS "CMake;Unit"
         SKIP_REGULAR_EXPRESSION "QGC_TEST_SKIPPED"
 )
+
+add_test(
+    NAME CMake.MavlinkGitTagCache
+    COMMAND "${CMAKE_COMMAND}" "-DQGC_MODULE_DIR=${PROJECT_SOURCE_DIR}/cmake" "-DFIXTURE_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/MavlinkGitTag"
+            "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/MavlinkGitTag" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_mavlink_git_tag_cache.cmake"
+)
+set_tests_properties(CMake.MavlinkGitTagCache PROPERTIES LABELS "CMake;Unit")
