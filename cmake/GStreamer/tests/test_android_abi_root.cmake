@@ -18,8 +18,8 @@ elseif(DEFINED TEST_CASE)
 endif()
 
 # root|ABI|expected tree, paths under the sandbox
-set(_cases "one-abi|arm64-v8a|one-abi" "one-abi/|x86_64|one-abi" "universal|arm64-v8a|universal/arm64"
-           "universal/|x86_64|universal/x86_64" "universal/x86_64|x86_64|universal/x86_64"
+set(_cases "one-abi|arm64-v8a|one-abi" "one-abi/|x86_64|one-abi" "universal|arm64-v8a|universal/arm64" "universal/|x86_64|universal/x86_64"
+           "universal/x86_64|x86_64|universal/x86_64"
 )
 foreach(_case IN LISTS _cases)
     qgc_test_split("${_case}" _root _abi _expected)

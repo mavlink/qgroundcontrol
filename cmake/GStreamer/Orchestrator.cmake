@@ -45,10 +45,7 @@ qgc_gst_platform(_qgc_gst_platform)
 qgc_config_read(QGC_GST_REQUESTED_VERSION gstreamer version ${_qgc_gst_platform_VERSION_KEY})
 
 if(GStreamer_ROOT_DIR AND NOT EXISTS "${GStreamer_ROOT_DIR}")
-    message(
-        FATAL_ERROR "GStreamer: User-provided directory does not exist: ${GStreamer_ROOT_DIR}\n"
-                    "Correct the path or unset GStreamer_ROOT_DIR to allow auto-download."
-    )
+    message(FATAL_ERROR "GStreamer: User-provided directory does not exist: ${GStreamer_ROOT_DIR}\n" "Correct the path or unset GStreamer_ROOT_DIR to allow auto-download.")
 endif()
 if(GStreamer_ROOT_DIR)
     _qgc_gst_require_no_spaces(GStreamer_ROOT_DIR "${GStreamer_ROOT_DIR}")
@@ -60,9 +57,7 @@ set(PKG_CONFIG_ARGN
     ""
     CACHE STRING "Extra arguments for pkg-config"
 )
-_qgc_gst_select_sdk_root(
-    GStreamer_ROOT_DIR GStreamer_AUTO_DOWNLOADED "${GStreamer_ROOT_DIR}" "${QGC_GST_REQUESTED_VERSION}"
-)
+_qgc_gst_select_sdk_root(GStreamer_ROOT_DIR GStreamer_AUTO_DOWNLOADED "${GStreamer_ROOT_DIR}" "${QGC_GST_REQUESTED_VERSION}")
 
 cmake_language(CALL _qgc_gst_discover_${_qgc_gst_platform}_sdk)
 # Discovery recorded the SDK it settled on in the layout store.
@@ -124,10 +119,8 @@ endforeach()
 if(_qgc_gst_missing_mandatory)
     string(REPLACE ";" ", " _qgc_gst_missing_mandatory "${_qgc_gst_missing_mandatory}")
     message(
-        FATAL_ERROR
-            "GStreamer: mandatory pkg-config modules not found for the SDK at ${GStreamer_ROOT_DIR}: "
-            "${_qgc_gst_missing_mandatory}\nInstall the GStreamer development packages (gst-plugins-base) "
-            "or point GStreamer_ROOT_DIR at a complete SDK."
+        FATAL_ERROR "GStreamer: mandatory pkg-config modules not found for the SDK at ${GStreamer_ROOT_DIR}: "
+                    "${_qgc_gst_missing_mandatory}\nInstall the GStreamer development packages (gst-plugins-base) " "or point GStreamer_ROOT_DIR at a complete SDK."
     )
 endif()
 # The requested components found; the optional ones' pkg-config probes are QUIET (Targets.cmake).
@@ -202,15 +195,12 @@ else()
 endif()
 message(
     STATUS "QGCGStreamer: version=${GStreamer_VERSION} path=${_qgc_gst_platform_PATH_LABEL} root=${GStreamer_ROOT_DIR} "
-           "plugins=${_qgc_gst_plugin_count}/${_qgc_gst_plugin_total} auto_downloaded=${GStreamer_AUTO_DOWNLOADED} "
-           "libavcodec=${_qgc_gst_libavcodec}"
+           "plugins=${_qgc_gst_plugin_count}/${_qgc_gst_plugin_total} auto_downloaded=${GStreamer_AUTO_DOWNLOADED} " "libavcodec=${_qgc_gst_libavcodec}"
 )
 
 # Post-configure tooling (tools/ci/packaging/verify_executable.py, generate_cpm_sbom.py) and PrintSummary read the
 # QGC_GST_RESOLVED_* entries from the cache.
-_qgc_gst_record_resolved_sdk(
-    "${GStreamer_ROOT_DIR}" "${QGC_GST_REQUESTED_VERSION}" "${GStreamer_AUTO_DOWNLOADED}" "${GStreamer_VERSION}"
-)
+_qgc_gst_record_resolved_sdk("${GStreamer_ROOT_DIR}" "${QGC_GST_REQUESTED_VERSION}" "${GStreamer_AUTO_DOWNLOADED}" "${GStreamer_VERSION}")
 
 # The app ships the LGPL text and a notice naming this GStreamer and its sources: Android stages them as APK assets,
 # iOS as bundle resources (src/VideoManager/GStreamer/CMakeLists.txt) and desktop installs copy them from

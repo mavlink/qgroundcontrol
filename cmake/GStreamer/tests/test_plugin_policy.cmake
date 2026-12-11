@@ -101,9 +101,7 @@ set(_gpl_files
     /sdk/lib/gstreamer-1.0/libgsta52dec.dylib
     /sdk/bin/dvdread-8.dll
 )
-set(_lgpl_files /sdk/lib/libgstsidebyside.so /sdk/lib/libx2640.so /sdk/lib/gstreamer-1.0/libgstopenh264.so
-                /sdk/lib/libavcodec.so.61
-)
+set(_lgpl_files /sdk/lib/libgstsidebyside.so /sdk/lib/libx2640.so /sdk/lib/gstreamer-1.0/libgstopenh264.so /sdk/lib/libavcodec.so.61)
 qgc_gst_gpl_files(_found ${_gpl_files} ${_lgpl_files})
 qgc_test_assert_streq("GPL files" "${_gpl_files}" "${_found}")
 qgc_test_pass("gpl_files")

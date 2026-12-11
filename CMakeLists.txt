@@ -49,10 +49,7 @@ if(NOT QGC_CUSTOM_DIR
    OR IS_ABSOLUTE "${QGC_CUSTOM_DIR}"
    OR QGC_CUSTOM_DIR MATCHES "(^|[/\\\\])[.][.]([/\\\\]|$)"
 )
-    message(
-        FATAL_ERROR "QGC_CUSTOM_DIR must be a non-empty path relative to the source root without '..': "
-                    "'${QGC_CUSTOM_DIR}'"
-    )
+    message(FATAL_ERROR "QGC_CUSTOM_DIR must be a non-empty path relative to the source root without '..': " "'${QGC_CUSTOM_DIR}'")
 endif()
 
 option(QGC_VERBOSE_CONFIGURE "Prefix configure messages with module context labels" OFF)
@@ -68,10 +65,7 @@ if(IS_DIRECTORY "${CMAKE_SOURCE_DIR}/${QGC_CUSTOM_DIR}")
     message(STATUS "QGC: Custom build directory detected: ${QGC_CUSTOM_DIR}")
     set(_qgc_custom_overrides "${CMAKE_SOURCE_DIR}/${QGC_CUSTOM_DIR}/cmake/CustomOverrides.cmake")
     if(NOT EXISTS "${_qgc_custom_overrides}" OR NOT EXISTS "${CMAKE_SOURCE_DIR}/${QGC_CUSTOM_DIR}/CMakeLists.txt")
-        message(
-            FATAL_ERROR "QGC custom overlay '${QGC_CUSTOM_DIR}' must contain CMakeLists.txt and "
-                        "cmake/CustomOverrides.cmake"
-        )
+        message(FATAL_ERROR "QGC custom overlay '${QGC_CUSTOM_DIR}' must contain CMakeLists.txt and " "cmake/CustomOverrides.cmake")
     endif()
     set(QGC_CUSTOM_BUILD ON)
     list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/${QGC_CUSTOM_DIR}/cmake")
@@ -253,10 +247,8 @@ set(QT_NO_PRIVATE_MODULE_WARNING ON)
 find_package(Qt6 ${QGC_QT_MINIMUM_VERSION} QUIET COMPONENTS Core)
 if(NOT Qt6_FOUND)
     message(
-        FATAL_ERROR
-            "Qt6 ${QGC_QT_MINIMUM_VERSION}+ not found.\n" "Set CMAKE_PREFIX_PATH to your Qt installation, e.g.:\n"
-            "  cmake -DCMAKE_PREFIX_PATH=~/Qt/6.8.3/gcc_64 ..\n" "  (or use qt-cmake which sets this automatically)\n"
-            "Searched: ${CMAKE_PREFIX_PATH}"
+        FATAL_ERROR "Qt6 ${QGC_QT_MINIMUM_VERSION}+ not found.\n" "Set CMAKE_PREFIX_PATH to your Qt installation, e.g.:\n" "  cmake -DCMAKE_PREFIX_PATH=~/Qt/6.8.3/gcc_64 ..\n"
+                    "  (or use qt-cmake which sets this automatically)\n" "Searched: ${CMAKE_PREFIX_PATH}"
     )
 endif()
 
@@ -309,9 +301,7 @@ endif()
 
 qgc_config_rcc_launcher()
 
-qt_standard_project_setup(
-    REQUIRES ${QGC_QT_MINIMUM_VERSION} SUPPORTS_UP_TO ${QGC_QT_MAXIMUM_VERSION} I18N_SOURCE_LANGUAGE en
-)
+qt_standard_project_setup(REQUIRES ${QGC_QT_MINIMUM_VERSION} SUPPORTS_UP_TO ${QGC_QT_MAXIMUM_VERSION} I18N_SOURCE_LANGUAGE en)
 
 # ----------------------------------------------------------------------------
 # Qt Policies (Enable modern Qt6 behaviors)
@@ -368,11 +358,8 @@ set_source_files_properties(
         QT_RESOURCE_ALIAS "SplashScreen"
 )
 
-set(QGC_FONT_RESOURCES
-    "${CMAKE_SOURCE_DIR}/resources/fonts/OpenSans-Regular.ttf"
-    "${CMAKE_SOURCE_DIR}/resources/fonts/OpenSans-Semibold.ttf"
-    "${CMAKE_SOURCE_DIR}/resources/fonts/NanumGothic-Regular.ttf"
-    "${CMAKE_SOURCE_DIR}/resources/fonts/NanumGothic-Bold.ttf"
+set(QGC_FONT_RESOURCES "${CMAKE_SOURCE_DIR}/resources/fonts/OpenSans-Regular.ttf" "${CMAKE_SOURCE_DIR}/resources/fonts/OpenSans-Semibold.ttf"
+                       "${CMAKE_SOURCE_DIR}/resources/fonts/NanumGothic-Regular.ttf" "${CMAKE_SOURCE_DIR}/resources/fonts/NanumGothic-Bold.ttf"
 )
 set_source_files_properties(
     "${CMAKE_SOURCE_DIR}/resources/fonts/OpenSans-Regular.ttf"
@@ -519,9 +506,8 @@ if(QGC_AUTOGEN_TARGET_DEPENDS
    AND CMAKE_GENERATOR STREQUAL "Ninja"
 )
     add_test(
-        NAME CMake.AutogenGraph
-        COMMAND "${CMAKE_COMMAND}" "-DNINJA=${CMAKE_MAKE_PROGRAM}" "-DBUILD_DIR=${PROJECT_BINARY_DIR}"
-                "-DAPP_TARGET=${CMAKE_PROJECT_NAME}" -P "${CMAKE_SOURCE_DIR}/cmake/tests/check_autogen_graph.cmake"
+        NAME CMake.AutogenGraph COMMAND "${CMAKE_COMMAND}" "-DNINJA=${CMAKE_MAKE_PROGRAM}" "-DBUILD_DIR=${PROJECT_BINARY_DIR}" "-DAPP_TARGET=${CMAKE_PROJECT_NAME}" -P
+                                        "${CMAKE_SOURCE_DIR}/cmake/tests/check_autogen_graph.cmake"
     )
     set_tests_properties(CMake.AutogenGraph PROPERTIES LABELS "CMake;Unit")
 endif()

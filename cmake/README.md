@@ -98,6 +98,10 @@ prek run cmake-format --files path/to/file.cmake
 prek run cmake-lint --files path/to/file.cmake
 ```
 
+`cmake-format` and `cmake-lint` use the 180-column limit in [`.cmake-format.yaml`](../.cmake-format.yaml).
+The optional `gersemi` formatter also uses 180 columns, configured in
+[`tools/configs/gersemirc.yaml`](../tools/configs/gersemirc.yaml).
+
 The manual-stage `gersemi` hook trials [gersemi](https://github.com/BlankSpruce/gersemi) as a cmakelang
 replacement: `prek run gersemi --hook-stage manual --files path/to/file.cmake` prints the diff it would apply
 (configured by [`tools/configs/gersemirc.yaml`](../tools/configs/gersemirc.yaml)) without rewriting the file.

@@ -57,10 +57,7 @@ foreach(_qgc_positive_setting IN ITEMS QGC_TEST_PARALLEL_LEVEL)
     endif()
 endforeach()
 
-foreach(
-    _qgc_timeout_setting IN ITEMS QGC_TEST_TIMEOUT_UNIT QGC_TEST_TIMEOUT_INTEGRATION QGC_TEST_TIMEOUT_SLOW
-                                  QGC_TEST_TIMEOUT_DEFAULT
-)
+foreach(_qgc_timeout_setting IN ITEMS QGC_TEST_TIMEOUT_UNIT QGC_TEST_TIMEOUT_INTEGRATION QGC_TEST_TIMEOUT_SLOW QGC_TEST_TIMEOUT_DEFAULT)
     if(NOT "${${_qgc_timeout_setting}}" MATCHES "^[0-9]+$")
         message(FATAL_ERROR "${_qgc_timeout_setting} must be a non-negative integer")
     endif()
@@ -72,8 +69,7 @@ endforeach()
 
 add_custom_target(
     check
-    COMMAND "${CMAKE_CTEST_COMMAND}" --build-config "$<CONFIG>" --no-tests=error --output-on-failure --parallel
-            ${QGC_TEST_PARALLEL_LEVEL}
+    COMMAND "${CMAKE_CTEST_COMMAND}" --build-config "$<CONFIG>" --no-tests=error --output-on-failure --parallel ${QGC_TEST_PARALLEL_LEVEL}
     USES_TERMINAL
     COMMENT "Running all tests"
     VERBATIM
@@ -81,8 +77,7 @@ add_custom_target(
 
 add_custom_target(
     check-unit
-    COMMAND "${CMAKE_CTEST_COMMAND}" --build-config "$<CONFIG>" -L Unit --no-tests=error --output-on-failure --parallel
-            ${QGC_TEST_PARALLEL_LEVEL}
+    COMMAND "${CMAKE_CTEST_COMMAND}" --build-config "$<CONFIG>" -L Unit --no-tests=error --output-on-failure --parallel ${QGC_TEST_PARALLEL_LEVEL}
     USES_TERMINAL
     COMMENT "Running unit tests"
     VERBATIM
@@ -90,8 +85,7 @@ add_custom_target(
 
 add_custom_target(
     check-integration
-    COMMAND "${CMAKE_CTEST_COMMAND}" --build-config "$<CONFIG>" -L Integration --no-tests=error --output-on-failure
-            --parallel 1
+    COMMAND "${CMAKE_CTEST_COMMAND}" --build-config "$<CONFIG>" -L Integration --no-tests=error --output-on-failure --parallel 1
     USES_TERMINAL
     COMMENT "Running integration tests"
     VERBATIM
@@ -99,8 +93,7 @@ add_custom_target(
 
 add_custom_target(
     check-fast
-    COMMAND "${CMAKE_CTEST_COMMAND}" --build-config "$<CONFIG>" -LE Slow --no-tests=error --output-on-failure --parallel
-            ${QGC_TEST_PARALLEL_LEVEL}
+    COMMAND "${CMAKE_CTEST_COMMAND}" --build-config "$<CONFIG>" -LE Slow --no-tests=error --output-on-failure --parallel ${QGC_TEST_PARALLEL_LEVEL}
     USES_TERMINAL
     COMMENT "Running fast tests (excluding Slow)"
     VERBATIM
@@ -108,8 +101,7 @@ add_custom_target(
 
 add_custom_target(
     check-ci
-    COMMAND "${CMAKE_CTEST_COMMAND}" --build-config "$<CONFIG>" -LE "Flaky|Network" --no-tests=error --output-on-failure
-            --parallel ${QGC_TEST_PARALLEL_LEVEL}
+    COMMAND "${CMAKE_CTEST_COMMAND}" --build-config "$<CONFIG>" -LE "Flaky|Network" --no-tests=error --output-on-failure --parallel ${QGC_TEST_PARALLEL_LEVEL}
     USES_TERMINAL
     COMMENT "Running CI-safe tests"
     VERBATIM
@@ -124,9 +116,8 @@ if(NOT QGC_TEST_FLAKY_REPEAT MATCHES "^[1-9][0-9]*$")
 endif()
 add_custom_target(
     check-flaky
-    COMMAND
-        "${CMAKE_CTEST_COMMAND}" --build-config "$<CONFIG>" -LE "Network" --repeat until-fail:${QGC_TEST_FLAKY_REPEAT}
-        --no-tests=error --output-on-failure --parallel ${QGC_TEST_PARALLEL_LEVEL}
+    COMMAND "${CMAKE_CTEST_COMMAND}" --build-config "$<CONFIG>" -LE "Network" --repeat until-fail:${QGC_TEST_FLAKY_REPEAT} --no-tests=error --output-on-failure --parallel
+            ${QGC_TEST_PARALLEL_LEVEL}
     USES_TERMINAL
     COMMENT "Running tests ${QGC_TEST_FLAKY_REPEAT}x (until-fail) to surface flaky failures"
     VERBATIM
@@ -138,8 +129,7 @@ foreach(_category IN LISTS _qgc_test_categories)
     string(TOLOWER ${_category} _target_suffix)
     add_custom_target(
         check-${_target_suffix}
-        COMMAND "${CMAKE_CTEST_COMMAND}" --build-config "$<CONFIG>" -L ${_category} --no-tests=error --output-on-failure
-                --parallel ${QGC_TEST_PARALLEL_LEVEL}
+        COMMAND "${CMAKE_CTEST_COMMAND}" --build-config "$<CONFIG>" -L ${_category} --no-tests=error --output-on-failure --parallel ${QGC_TEST_PARALLEL_LEVEL}
         USES_TERMINAL
         COMMENT "Running ${_category} tests"
         VERBATIM
@@ -358,19 +348,13 @@ function(_qgc_apply_sanitizer_test_environment)
         else()
             set(_detect_leaks 0)
         endif()
-        list(APPEND _options "ASAN_OPTIONS=detect_leaks=${_detect_leaks}:halt_on_error=1:check_initialization_order=1"
-             "LSAN_OPTIONS=suppressions=${_dir}/asan_suppressions.txt"
-        )
+        list(APPEND _options "ASAN_OPTIONS=detect_leaks=${_detect_leaks}:halt_on_error=1:check_initialization_order=1" "LSAN_OPTIONS=suppressions=${_dir}/asan_suppressions.txt")
     endif()
     if(QGC_ENABLE_UBSAN)
-        list(APPEND _options
-             "UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1:suppressions=${_dir}/ubsan_suppressions.txt"
-        )
+        list(APPEND _options "UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1:suppressions=${_dir}/ubsan_suppressions.txt")
     endif()
     if(QGC_ENABLE_TSAN)
-        list(APPEND _options
-             "TSAN_OPTIONS=second_deadlock_stack=1:halt_on_error=1:suppressions=${_dir}/tsan_suppressions.txt"
-        )
+        list(APPEND _options "TSAN_OPTIONS=second_deadlock_stack=1:halt_on_error=1:suppressions=${_dir}/tsan_suppressions.txt")
     endif()
     if(QGC_ENABLE_MSAN)
         list(APPEND _options "MSAN_OPTIONS=halt_on_error=1")

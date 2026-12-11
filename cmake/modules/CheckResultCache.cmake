@@ -26,10 +26,7 @@ set(_qgc_check_result_cache_schema 1)
 # Saving prunes result files that no configure has used for this many days.
 set(_qgc_check_result_cache_max_age_days 30)
 # Help strings that CMake's Check* modules give the result variables they cache.
-string(
-    CONCAT _qgc_check_result_help_regex "^(Have (include|includes|function|symbol|library|variable|"
-           "correct prototype for) |Test |Result of TEST_BIG_ENDIAN$)"
-)
+string(CONCAT _qgc_check_result_help_regex "^(Have (include|includes|function|symbol|library|variable|" "correct prototype for) |Test |Result of TEST_BIG_ENDIAN$)")
 
 # Hashes everything a check's outcome depends on besides the dependency's own CMake code, which
 # QGC_CHECK_RESULT_CACHE_SALT covers.
@@ -106,9 +103,8 @@ function(_qgc_check_result_cache_fingerprint out_var)
         endif()
     endforeach()
 
-    set(_inputs
-        "schema=${_qgc_check_result_cache_schema}" "salt=${QGC_CHECK_RESULT_CACHE_SALT}" "cmake=${CMAKE_VERSION}"
-        "generator=${CMAKE_GENERATOR}|${CMAKE_GENERATOR_PLATFORM}|${CMAKE_GENERATOR_TOOLSET}"
+    set(_inputs "schema=${_qgc_check_result_cache_schema}" "salt=${QGC_CHECK_RESULT_CACHE_SALT}" "cmake=${CMAKE_VERSION}"
+                "generator=${CMAKE_GENERATOR}|${CMAKE_GENERATOR_PLATFORM}|${CMAKE_GENERATOR_TOOLSET}"
     )
     foreach(_var IN LISTS _vars)
         list(APPEND _inputs "${_var}=${${_var}}")

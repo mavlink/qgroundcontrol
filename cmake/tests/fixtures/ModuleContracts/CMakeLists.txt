@@ -125,10 +125,7 @@ if(TEST_CASE STREQUAL "unity-project-targets")
     endif()
 
     string(TOLOWER "${PROJECT_NAME}_qmltyperegistrations.cpp" _registrations)
-    foreach(
-        _aggregate IN ITEMS "${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}_autogen/mocs_compilation.cpp"
-                            "${CMAKE_CURRENT_BINARY_DIR}/${_registrations}"
-    )
+    foreach(_aggregate IN ITEMS "${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}_autogen/mocs_compilation.cpp" "${CMAKE_CURRENT_BINARY_DIR}/${_registrations}")
         get_source_file_property(_skip "${_aggregate}" TARGET_DIRECTORY ${PROJECT_NAME} SKIP_UNITY_BUILD_INCLUSION)
         if(NOT _skip)
             message(FATAL_ERROR "Aggregate unit is batched with sources: ${_aggregate}")
@@ -163,16 +160,12 @@ if(TEST_CASE MATCHES "^autogen-project-targets-(standard|custom)$")
     if(CMAKE_MATCH_1 STREQUAL "standard")
         if(_moc_origin_depends OR NOT _moc_target_depends STREQUAL "own-generator;generated-headers")
             message(
-                FATAL_ERROR
-                    "moc still waits for linked libraries, or lost a prerequisite: "
-                    "AUTOGEN_ORIGIN_DEPENDS=${_moc_origin_depends} AUTOGEN_TARGET_DEPENDS=${_moc_target_depends}"
+                FATAL_ERROR "moc still waits for linked libraries, or lost a prerequisite: "
+                            "AUTOGEN_ORIGIN_DEPENDS=${_moc_origin_depends} AUTOGEN_TARGET_DEPENDS=${_moc_target_depends}"
             )
         endif()
     elseif(NOT _moc_origin_depends OR NOT _moc_target_depends STREQUAL "own-generator")
-        message(
-            FATAL_ERROR "A custom build's autogen graph was changed: "
-                        "AUTOGEN_ORIGIN_DEPENDS=${_moc_origin_depends} AUTOGEN_TARGET_DEPENDS=${_moc_target_depends}"
-        )
+        message(FATAL_ERROR "A custom build's autogen graph was changed: " "AUTOGEN_ORIGIN_DEPENDS=${_moc_origin_depends} AUTOGEN_TARGET_DEPENDS=${_moc_target_depends}")
     endif()
     if(_plain_target_depends)
         message(FATAL_ERROR "A target without AUTOMOC received autogen dependencies: ${_plain_target_depends}")
@@ -310,10 +303,7 @@ if(TEST_CASE STREQUAL "coverage-clean")
     file(MAKE_DIRECTORY "${_coverage_dir}/nested")
     file(WRITE "${_coverage_dir}/one.gcda" "data")
     file(WRITE "${_coverage_dir}/nested/two.profraw" "data")
-    execute_process(
-        COMMAND "${CMAKE_COMMAND}" "-DQGC_COVERAGE_BUILD_DIR=${_coverage_dir}" -P
-                "${QGC_MODULE_DIR}/modules/CleanCoverage.cmake" COMMAND_ERROR_IS_FATAL ANY
-    )
+    execute_process(COMMAND "${CMAKE_COMMAND}" "-DQGC_COVERAGE_BUILD_DIR=${_coverage_dir}" -P "${QGC_MODULE_DIR}/modules/CleanCoverage.cmake" COMMAND_ERROR_IS_FATAL ANY)
     if(EXISTS "${_coverage_dir}/one.gcda" OR EXISTS "${_coverage_dir}/nested/two.profraw")
         message(FATAL_ERROR "Coverage data was not removed")
     endif()
@@ -375,10 +365,7 @@ if(TEST_CASE MATCHES "^helpers-")
         if(CMAKE_HOST_WIN32 AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.29)
             get_target_property(_automoc_command_line_limit AutomocTarget AUTOGEN_COMMAND_LINE_LENGTH_MAX)
             if(NOT "${_automoc_command_line_limit}" STREQUAL "7000")
-                message(
-                    FATAL_ERROR
-                        "AUTOMOC target did not receive Windows response-file limit: ${_automoc_command_line_limit}"
-                )
+                message(FATAL_ERROR "AUTOMOC target did not receive Windows response-file limit: ${_automoc_command_line_limit}")
             endif()
         endif()
         if(NOT "${_custom_launcher}" STREQUAL "${_custom_moc}")
@@ -512,9 +499,8 @@ if(TEST_CASE MATCHES "^helpers-")
         endif()
         # Stand-in ccache that fails (3) when the compile's output already exists.
         set(_fake_ccache "${CMAKE_CURRENT_BINARY_DIR}/fake-ccache/ccache")
-        file(WRITE "${_fake_ccache}"
-             "#!/bin/sh\n[ \"$1\" = --version ] && exit 0\n_prev=\n"
-             "for _arg; do [ \"$_prev\" = -o ] && [ -e \"$_arg\" ] && exit 3; _prev=$_arg; done\nexit 0\n"
+        file(WRITE "${_fake_ccache}" "#!/bin/sh\n[ \"$1\" = --version ] && exit 0\n_prev=\n"
+                                     "for _arg; do [ \"$_prev\" = -o ] && [ -e \"$_arg\" ] && exit 3; _prev=$_arg; done\nexit 0\n"
         )
         # cmake-lint: disable=E1126
         file(CHMOD "${_fake_ccache}" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
@@ -532,16 +518,11 @@ if(TEST_CASE MATCHES "^helpers-")
         set(_object "${CMAKE_CURRENT_BINARY_DIR}/stale.o")
         file(WRITE "${_pch}" "stale")
         file(WRITE "${_object}" "stale")
-        execute_process(
-            COMMAND "${CMAKE_CURRENT_BINARY_DIR}/ccache-launcher" c++ -x c++-header -c in.hxx -o "${_pch}"
-            RESULT_VARIABLE _result
-        )
+        execute_process(COMMAND "${CMAKE_CURRENT_BINARY_DIR}/ccache-launcher" c++ -x c++-header -c in.hxx -o "${_pch}" RESULT_VARIABLE _result)
         if(NOT _result EQUAL 0 OR EXISTS "${_pch}")
             message(FATAL_ERROR "ccache launcher kept the stale PCH (exit ${_result})")
         endif()
-        execute_process(
-            COMMAND "${CMAKE_CURRENT_BINARY_DIR}/ccache-launcher" c++ -c in.cpp -o "${_object}" RESULT_VARIABLE _result
-        )
+        execute_process(COMMAND "${CMAKE_CURRENT_BINARY_DIR}/ccache-launcher" c++ -c in.cpp -o "${_object}" RESULT_VARIABLE _result)
         if(NOT _result EQUAL 3 OR NOT EXISTS "${_object}")
             message(FATAL_ERROR "ccache launcher deleted a non-header compile's output (exit ${_result})")
         endif()
@@ -587,10 +568,7 @@ if(TEST_CASE MATCHES "^helpers-")
             unset(CMAKE_LINKER_TYPE)
             qgc_set_msvc_linker()
             if(NOT "${CMAKE_LINKER_TYPE}" STREQUAL "${expected}")
-                message(
-                    FATAL_ERROR "QGC_USE_LLD_LINK=${use_lld} ${compiler_id} IPO=${ipo} ${linker}: "
-                                "expected linker type '${expected}', got '${CMAKE_LINKER_TYPE}'"
-                )
+                message(FATAL_ERROR "QGC_USE_LLD_LINK=${use_lld} ${compiler_id} IPO=${ipo} ${linker}: " "expected linker type '${expected}', got '${CMAKE_LINKER_TYPE}'")
             endif()
         endfunction()
         if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.29)
@@ -644,9 +622,7 @@ endif()
 if(TEST_CASE STREQUAL "python-venv-missing-uv")
     # No environment to reuse, and nowhere for find_program to look for uv.
     set(ENV{QGC_PYTHON_ENV} "${CMAKE_CURRENT_BINARY_DIR}/missing-venv")
-    foreach(
-        _search IN ITEMS PACKAGE_ROOT_PATH CMAKE_PATH CMAKE_ENVIRONMENT_PATH SYSTEM_ENVIRONMENT_PATH CMAKE_SYSTEM_PATH
-    )
+    foreach(_search IN ITEMS PACKAGE_ROOT_PATH CMAKE_PATH CMAKE_ENVIRONMENT_PATH SYSTEM_ENVIRONMENT_PATH CMAKE_SYSTEM_PATH)
         set(CMAKE_FIND_USE_${_search} OFF)
     endforeach()
     include("${QGC_MODULE_DIR}/modules/PythonVenv.cmake")
@@ -677,9 +653,7 @@ if(TEST_CASE MATCHES "^qml-codegen-")
         if(NOT TARGET generate_qml)
             message(FATAL_ERROR "Code generation target was not created")
         endif()
-        if(NOT generate_qml_OUTPUTS STREQUAL
-           "${CMAKE_CURRENT_BINARY_DIR}/generated/Example.qml;${CMAKE_CURRENT_BINARY_DIR}/generated/Nested/Other.qml"
-        )
+        if(NOT generate_qml_OUTPUTS STREQUAL "${CMAKE_CURRENT_BINARY_DIR}/generated/Example.qml;${CMAKE_CURRENT_BINARY_DIR}/generated/Nested/Other.qml")
             message(FATAL_ERROR "Unexpected generated QML output list: ${generate_qml_OUTPUTS}")
         endif()
     elseif(TEST_CASE STREQUAL "qml-codegen-configure-valid")
@@ -697,9 +671,7 @@ if(TEST_CASE MATCHES "^qml-codegen-")
             DIRECTORY
             PROPERTY CMAKE_CONFIGURE_DEPENDS
         )
-        if(NOT "${CMAKE_CURRENT_SOURCE_DIR}/qml_generator.py" IN_LIST _configure_depends
-           OR "${CMAKE_CURRENT_SOURCE_DIR}/main.cpp" IN_LIST _configure_depends
-        )
+        if(NOT "${CMAKE_CURRENT_SOURCE_DIR}/qml_generator.py" IN_LIST _configure_depends OR "${CMAKE_CURRENT_SOURCE_DIR}/main.cpp" IN_LIST _configure_depends)
             message(FATAL_ERROR "Only DEPENDS should be configure dependencies: ${_configure_depends}")
         endif()
     elseif(TEST_CASE STREQUAL "qml-codegen-configure-list-outputs")
@@ -709,9 +681,7 @@ if(TEST_CASE MATCHES "^qml-codegen-")
             OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated"
             EXTRA_ARGS --write-output Example.qml --write-output Nested/Other.qml
         )
-        if(NOT generate_qml_OUTPUTS STREQUAL
-           "${CMAKE_CURRENT_BINARY_DIR}/generated/Example.qml;${CMAKE_CURRENT_BINARY_DIR}/generated/Nested/Other.qml"
-        )
+        if(NOT generate_qml_OUTPUTS STREQUAL "${CMAKE_CURRENT_BINARY_DIR}/generated/Example.qml;${CMAKE_CURRENT_BINARY_DIR}/generated/Nested/Other.qml")
             message(FATAL_ERROR "Unexpected listed QML output list: ${generate_qml_OUTPUTS}")
         endif()
     elseif(TEST_CASE STREQUAL "qml-codegen-list-outputs-with-names")

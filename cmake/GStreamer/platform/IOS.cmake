@@ -91,10 +91,8 @@ function(_qgc_gst_ios_sdk_version include_dir out_var)
         endif()
     else()
         message(
-            WARNING
-                "GStreamer iOS: could not read GST_VERSION_* from ${include_dir}/gst/gstversion.h. Falling "
-                "back to the REQUESTED version '${QGC_GST_REQUESTED_VERSION}' — the SDK's actual version is "
-                "UNVERIFIED, so a downgraded SDK cannot be detected."
+            WARNING "GStreamer iOS: could not read GST_VERSION_* from ${include_dir}/gst/gstversion.h. Falling "
+                    "back to the REQUESTED version '${QGC_GST_REQUESTED_VERSION}' — the SDK's actual version is " "UNVERIFIED, so a downgraded SDK cannot be detected."
         )
         set(_version "${QGC_GST_REQUESTED_VERSION}")
     endif()
@@ -117,10 +115,7 @@ function(_qgc_gst_discover_ios_sdk)
     if(GStreamer_ROOT_DIR)
         _qgc_gst_ios_bundle_from_root("${GStreamer_ROOT_DIR}" _gst_ios_xcframework)
         if(NOT _gst_ios_xcframework)
-            message(
-                FATAL_ERROR "GStreamer: GStreamer_ROOT_DIR '${GStreamer_ROOT_DIR}' is not a GStreamer.xcframework or "
-                            "a directory containing one."
-            )
+            message(FATAL_ERROR "GStreamer: GStreamer_ROOT_DIR '${GStreamer_ROOT_DIR}' is not a GStreamer.xcframework or " "a directory containing one.")
         endif()
     else()
         _qgc_gst_acquire_ios_sdk(_gst_ios_xcframework)
@@ -403,26 +398,20 @@ function(_qgc_gst_create_ios_targets)
                     "CMAKE_OSX_ARCHITECTURES."
             )
         elseif(NOT _xcfw_nm_rc EQUAL 0)
-            message(
-                STATUS "GStreamer iOS SDK: nm exited ${_xcfw_nm_rc} (unparseable objects, "
-                       "e.g. Rust gstaws bitcode) but emitted usable symbols — continuing."
-            )
+            message(STATUS "GStreamer iOS SDK: nm exited ${_xcfw_nm_rc} (unparseable objects, " "e.g. Rust gstaws bitcode) but emitted usable symbols — continuing.")
         endif()
         file(
             WRITE "${_xcfw_cache_file}"
             "# Auto-generated cache of plugin descriptors enumerated from the iOS merged archive.\n"
-            "# Regenerated when the archive, GStreamer_VERSION or the archive's size or mtime changes.\n"
-            "set(_xcfw_cached_key \"${_xcfw_cache_key}\")\n" "set(_xcfw_descs \"${_xcfw_descs}\")\n"
+            "# Regenerated when the archive, GStreamer_VERSION or the archive's size or mtime changes.\n" "set(_xcfw_cached_key \"${_xcfw_cache_key}\")\n"
+            "set(_xcfw_descs \"${_xcfw_descs}\")\n"
         )
     endif()
     _qgc_gst_ios_select_static_plugins("${_xcfw_descs}" "${GSTREAMER_PLUGINS}" _xcfw_registered)
     list(LENGTH _xcfw_registered _xcfw_registered_count)
     list(LENGTH GSTREAMER_PLUGINS _xcfw_requested_count)
     list(LENGTH _xcfw_descs _xcfw_archived_count)
-    message(
-        STATUS "GStreamer iOS SDK: registering ${_xcfw_registered_count} of the ${_xcfw_requested_count} "
-               "requested plugins (${_xcfw_archived_count} in the archive)"
-    )
+    message(STATUS "GStreamer iOS SDK: registering ${_xcfw_registered_count} of the ${_xcfw_requested_count} " "requested plugins (${_xcfw_archived_count} in the archive)")
     set(GSTREAMER_STATIC_PLUGINS
         "${_xcfw_registered}"
         PARENT_SCOPE

@@ -18,8 +18,7 @@ file(READ "${QGC_MODULE_DIR}/../.github/build-config.json" _qgc_test_real_config
 string(JSON _qgc_test_policy_json GET "${_qgc_test_real_config}" gstreamer_plugin_policy)
 string(
     CONCAT QGC_BUILD_CONFIG_CONTENT "{\"gstreamer\": {\"version\": {\"minimum\": \"1.20.0\", \"sdk\": \"1.22.0\"}, "
-           "\"plugins\": {\"common\": [\"${_qgc_test_plugins_json}\"]}}, "
-           "\"gstreamer_plugin_policy\": ${_qgc_test_policy_json}}"
+           "\"plugins\": {\"common\": [\"${_qgc_test_plugins_json}\"]}}, " "\"gstreamer_plugin_policy\": ${_qgc_test_policy_json}}"
 )
 # The fake SDK's libraries are empty files, so feature probes must compile without linking.
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
@@ -68,10 +67,7 @@ if(EXPECT_PROBE_ROOT)
         LIB_VAR QGC_GST_TEST_PROBE_LIB
     )
     qgc_test_assert_streq("core version" "${EXPECT_VERSION}" "${GStreamer_VERSION}")
-    qgc_test_assert_property(
-        "core include dirs" PkgConfig::PC_GStreamer_Core INTERFACE_INCLUDE_DIRECTORIES
-        "${EXPECT_PROBE_ROOT}/include/gstreamer-1.0"
-    )
+    qgc_test_assert_property("core include dirs" PkgConfig::PC_GStreamer_Core INTERFACE_INCLUDE_DIRECTORIES "${EXPECT_PROBE_ROOT}/include/gstreamer-1.0")
     qgc_test_assert_streq("probe found" TRUE "${QGCProbe_FOUND}")
     qgc_test_assert_streq("probe include dirs" "${EXPECT_PROBE_ROOT}/include/gstreamer-1.0" "${QGCProbe_INCLUDE_DIRS}")
     qgc_test_assert_streq("probe library" "${EXPECT_PROBE_ROOT}/lib/libgstqgcprobe-1.0.so" "${QGCProbe_LIBRARIES}")
@@ -130,18 +126,12 @@ endif()
 set(_qgc_state "")
 foreach(_target IN LISTS _qgc_state_targets)
     qgc_test_assert_target("${_target} exists" ${_target})
-    foreach(
-        _property IN ITEMS INTERFACE_INCLUDE_DIRECTORIES INTERFACE_LINK_LIBRARIES INTERFACE_COMPILE_DEFINITIONS
-                           INTERFACE_COMPILE_OPTIONS INTERFACE_LINK_OPTIONS
-    )
+    foreach(_property IN ITEMS INTERFACE_INCLUDE_DIRECTORIES INTERFACE_LINK_LIBRARIES INTERFACE_COMPILE_DEFINITIONS INTERFACE_COMPILE_OPTIONS INTERFACE_LINK_OPTIONS)
         get_target_property(_value ${_target} ${_property})
         string(APPEND _qgc_state "${_target}.${_property}=${_value}\n")
     endforeach()
 endforeach()
-foreach(
-    _var IN ITEMS GStreamer_VERSION GStreamer_ROOT_DIR GSTREAMER_SELECTED_COMPONENTS GSTREAMER_PLUGINS
-                  QGC_GST_HAS_DMABUF
-)
+foreach(_var IN ITEMS GStreamer_VERSION GStreamer_ROOT_DIR GSTREAMER_SELECTED_COMPONENTS GSTREAMER_PLUGINS QGC_GST_HAS_DMABUF)
     string(APPEND _qgc_state "${_var}=${${_var}}\n")
 endforeach()
 foreach(_key IN ITEMS LIB_PATH PLUGIN_PATH INCLUDE_PATH)
@@ -182,22 +172,12 @@ if(NOT DEFINED EXPECT_ROOT)
 endif()
 
 qgc_test_assert_streq("version" "${EXPECT_VERSION}" "${GStreamer_VERSION}")
-qgc_test_assert_property(
-    "core include dirs" PkgConfig::PC_GStreamer_Core INTERFACE_INCLUDE_DIRECTORIES
-    "${EXPECT_ROOT}/include/gstreamer-1.0"
-)
-qgc_test_assert_property(
-    "video include dirs" PkgConfig::PC_GStreamer_Video INTERFACE_INCLUDE_DIRECTORIES
-    "${EXPECT_ROOT}/include/gstreamer-1.0"
-)
+qgc_test_assert_property("core include dirs" PkgConfig::PC_GStreamer_Core INTERFACE_INCLUDE_DIRECTORIES "${EXPECT_ROOT}/include/gstreamer-1.0")
+qgc_test_assert_property("video include dirs" PkgConfig::PC_GStreamer_Video INTERFACE_INCLUDE_DIRECTORIES "${EXPECT_ROOT}/include/gstreamer-1.0")
 get_target_property(_qgc_core_libs GStreamer::GStreamer INTERFACE_LINK_LIBRARIES)
 qgc_test_assert_in_list("core links video" GStreamer::Video _qgc_core_libs)
-qgc_test_assert_property(
-    "core libraries" PkgConfig::PC_GStreamer_Core INTERFACE_LINK_LIBRARIES "${EXPECT_ROOT}/lib/libgstreamer-1.0.so"
-)
-qgc_test_assert_property(
-    "video libraries" PkgConfig::PC_GStreamer_Video INTERFACE_LINK_LIBRARIES "${EXPECT_ROOT}/lib/libgstvideo-1.0.so"
-)
+qgc_test_assert_property("core libraries" PkgConfig::PC_GStreamer_Core INTERFACE_LINK_LIBRARIES "${EXPECT_ROOT}/lib/libgstreamer-1.0.so")
+qgc_test_assert_property("video libraries" PkgConfig::PC_GStreamer_Video INTERFACE_LINK_LIBRARIES "${EXPECT_ROOT}/lib/libgstvideo-1.0.so")
 # Desktop layouts load plugins at runtime, so no plugin target is created.
 if(TARGET GStreamer::plugin_coreelements)
     message(FATAL_ERROR "ASSERT [shared plugins]: GStreamer::plugin_coreelements was created")

@@ -12,19 +12,14 @@ set(_cache_dir "${CPM_SOURCE_CACHE}/gstreamer-test-${_version}")
 set(_content "${_cache_dir}/sdk")
 
 # Exits non-zero when it can take the lock passed as LOCK, i.e. when nobody else holds it.
-file(WRITE "${_sandbox}/try_lock.cmake" "file(LOCK \"\${LOCK}\" TIMEOUT 0 RESULT_VARIABLE _result)\n"
-                                        "if(_result EQUAL 0)\n    message(FATAL_ERROR \"lock was free\")\nendif()\n"
-)
+file(WRITE "${_sandbox}/try_lock.cmake" "file(LOCK \"\${LOCK}\" TIMEOUT 0 RESULT_VARIABLE _result)\n" "if(_result EQUAL 0)\n    message(FATAL_ERROR \"lock was free\")\nendif()\n")
 
 # Packs <marker> as payload/marker.txt into the cached archive and pins its hash.
 function(_qgc_test_seed_archive marker)
     file(REMOVE_RECURSE "${_sandbox}/src")
     file(WRITE "${_sandbox}/src/payload/marker.txt" "${marker}")
     file(MAKE_DIRECTORY "${_cache_dir}")
-    execute_process(
-        COMMAND "${CMAKE_COMMAND}" -E tar cJf "${_cache_dir}/sdk.tar.xz" payload
-        WORKING_DIRECTORY "${_sandbox}/src" COMMAND_ERROR_IS_FATAL ANY
-    )
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E tar cJf "${_cache_dir}/sdk.tar.xz" payload WORKING_DIRECTORY "${_sandbox}/src" COMMAND_ERROR_IS_FATAL ANY)
     file(SHA256 "${_cache_dir}/sdk.tar.xz" _hash)
     qgc_test_build_config(${_version} android ${_hash})
     set(QGC_BUILD_CONFIG_CONTENT

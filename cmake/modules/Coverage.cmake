@@ -88,9 +88,7 @@ function(qgc_apply_coverage_to_target target_name)
        OR _target_type STREQUAL "INTERFACE_LIBRARY"
        OR _target_type STREQUAL "UTILITY"
     )
-        message(
-            FATAL_ERROR "QGC: qgc_apply_coverage_to_target: '${target_name}' must be a non-imported compiled target"
-        )
+        message(FATAL_ERROR "QGC: qgc_apply_coverage_to_target: '${target_name}' must be a non-imported compiled target")
     endif()
 
     foreach(_option IN LISTS _qgc_coverage_compile_options)
@@ -107,9 +105,7 @@ find_program(GCOVR_EXECUTABLE gcovr)
 
 if(GCOVR_EXECUTABLE)
     message(STATUS "Found gcovr: ${GCOVR_EXECUTABLE}")
-    message(
-        STATUS "Coverage thresholds: lines=${QGC_COVERAGE_LINE_THRESHOLD}%, branches=${QGC_COVERAGE_BRANCH_THRESHOLD}%"
-    )
+    message(STATUS "Coverage thresholds: lines=${QGC_COVERAGE_LINE_THRESHOLD}%, branches=${QGC_COVERAGE_BRANCH_THRESHOLD}%")
 
     # gcovr 8.x prepends CWD to relative filters, which breaks out-of-source builds
     set(GCOVR_COMMON_ARGS
@@ -184,8 +180,7 @@ endif()
 add_custom_target(
     coverage-clean
     COMMAND "${CMAKE_COMMAND}" -E rm -f coverage.xml coverage-summary.json coverage.html
-    COMMAND "${CMAKE_COMMAND}" "-DQGC_COVERAGE_BUILD_DIR=${CMAKE_BINARY_DIR}" -P
-            "${CMAKE_CURRENT_LIST_DIR}/CleanCoverage.cmake"
+    COMMAND "${CMAKE_COMMAND}" "-DQGC_COVERAGE_BUILD_DIR=${CMAKE_BINARY_DIR}" -P "${CMAKE_CURRENT_LIST_DIR}/CleanCoverage.cmake"
     WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
     COMMENT "Cleaning coverage data"
     VERBATIM

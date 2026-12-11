@@ -88,10 +88,8 @@ if(NOT EXISTS "${_ffmpeg_prefix}/include/libavcodec/version_major.h")
     endif()
     message(STATUS "QGC: Generating the FFmpeg ${QGC_FFMPEG_TAG} headers")
     execute_process(
-        COMMAND
-            "${QGC_FFMPEG_SH}" "${ffmpeg_source_SOURCE_DIR}/configure" "--prefix=${_ffmpeg_prefix}" ${_ffmpeg_target}
-            --disable-programs --disable-doc --disable-avdevice --disable-avfilter --disable-autodetect --enable-shared
-            --disable-static
+        COMMAND "${QGC_FFMPEG_SH}" "${ffmpeg_source_SOURCE_DIR}/configure" "--prefix=${_ffmpeg_prefix}" ${_ffmpeg_target} --disable-programs --disable-doc --disable-avdevice
+                --disable-avfilter --disable-autodetect --enable-shared --disable-static
         WORKING_DIRECTORY "${_ffmpeg_header_build}"
         RESULT_VARIABLE _ffmpeg_result
         OUTPUT_FILE "${_ffmpeg_header_build}/configure.log"
@@ -156,11 +154,9 @@ endforeach()
 file(MAKE_DIRECTORY "${_ffmpeg_prefix}/lib/pkgconfig")
 foreach(_lib IN LISTS _ffmpeg_libraries)
     file(CREATE_LINK "${_ffmpeg_qt_libdir}/lib${_lib}.so" "${_ffmpeg_prefix}/lib/lib${_lib}.so" SYMBOLIC)
-    file(
-        WRITE "${_ffmpeg_prefix}/lib/pkgconfig/lib${_lib}.pc"
-        "prefix=${_ffmpeg_prefix}\nlibdir=\${prefix}/lib\nincludedir=\${prefix}/include\n\n"
-        "Name: lib${_lib}\nDescription: Qt's lib${_lib}\nVersion: ${QGC_FFMPEG_TAG}\n"
-        "Libs: -L\${libdir} -l${_lib}\nCflags: -I\${includedir}\n"
+    file(WRITE "${_ffmpeg_prefix}/lib/pkgconfig/lib${_lib}.pc"
+         "prefix=${_ffmpeg_prefix}\nlibdir=\${prefix}/lib\nincludedir=\${prefix}/include\n\n" "Name: lib${_lib}\nDescription: Qt's lib${_lib}\nVersion: ${QGC_FFMPEG_TAG}\n"
+         "Libs: -L\${libdir} -l${_lib}\nCflags: -I\${includedir}\n"
     )
 endforeach()
 set(FFMPEG_DIR "${_ffmpeg_prefix}")

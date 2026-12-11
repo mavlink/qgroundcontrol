@@ -12,10 +12,7 @@ function(_qgc_gst_windows_sdk_arch out_var)
         set(_arch arm64)
     elseif(CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "x64")
         set(_arch x86_64)
-    elseif(
-        CMAKE_GENERATOR_PLATFORM MATCHES "ARM64|aarch64" OR (NOT CMAKE_GENERATOR_PLATFORM AND CMAKE_SYSTEM_PROCESSOR
-                                                                                              MATCHES "ARM64|aarch64")
-    )
+    elseif(CMAKE_GENERATOR_PLATFORM MATCHES "ARM64|aarch64" OR (NOT CMAKE_GENERATOR_PLATFORM AND CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|aarch64"))
         set(_arch arm64)
     else()
         set(_arch x86_64)
@@ -39,15 +36,12 @@ function(_qgc_gst_discover_windows_sdk)
         if(NOT _gst_win_sdk_complete)
             set(_gst_win_problem "is incomplete (missing devel or runtime files)")
         elseif(NOT _gst_win_sdk_version OR _gst_win_sdk_version VERSION_LESS QGC_GST_REQUESTED_VERSION)
-            set(_gst_win_problem
-                "has version '${_gst_win_sdk_version}', but ${QGC_GST_REQUESTED_VERSION} or later is required"
-            )
+            set(_gst_win_problem "has version '${_gst_win_sdk_version}', but ${QGC_GST_REQUESTED_VERSION} or later is required")
         endif()
         if(_gst_win_problem)
             message(
-                FATAL_ERROR
-                    "GStreamer: the SDK at ${GStreamer_ROOT_DIR} (GStreamer_ROOT_DIR) ${_gst_win_problem}. Point "
-                    "GStreamer_ROOT_DIR at a complete SDK of that version, or unset it to download one."
+                FATAL_ERROR "GStreamer: the SDK at ${GStreamer_ROOT_DIR} (GStreamer_ROOT_DIR) ${_gst_win_problem}. Point "
+                            "GStreamer_ROOT_DIR at a complete SDK of that version, or unset it to download one."
             )
         endif()
     endif()
@@ -56,10 +50,8 @@ function(_qgc_gst_discover_windows_sdk)
         if(NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
             message(
                 FATAL_ERROR
-                    "Automatic GStreamer download on Windows requires MSVC 64-bit (x64 or ARM64).\n"
-                    "MinGW and Clang/Windows toolchains are NOT supported by the auto-download "
-                    "path (the MSVC SDK ABI is incompatible).\n"
-                    "Set GStreamer_ROOT_DIR to a complete SDK matching your toolchain/architecture."
+                    "Automatic GStreamer download on Windows requires MSVC 64-bit (x64 or ARM64).\n" "MinGW and Clang/Windows toolchains are NOT supported by the auto-download "
+                    "path (the MSVC SDK ABI is incompatible).\n" "Set GStreamer_ROOT_DIR to a complete SDK matching your toolchain/architecture."
             )
         endif()
 
@@ -70,8 +62,8 @@ function(_qgc_gst_discover_windows_sdk)
     endif()
 
     qgc_gst_resolve_layout(SDK_ROOT "${GStreamer_ROOT_DIR}")
-    list(APPEND PKG_CONFIG_ARGN "--define-variable=prefix=${GStreamer_ROOT_DIR}"
-         "--define-variable=libdir=${GSTREAMER_LIB_PATH}" "--define-variable=includedir=${GSTREAMER_INCLUDE_PATH}"
+    list(APPEND PKG_CONFIG_ARGN "--define-variable=prefix=${GStreamer_ROOT_DIR}" "--define-variable=libdir=${GSTREAMER_LIB_PATH}"
+         "--define-variable=includedir=${GSTREAMER_INCLUDE_PATH}"
     )
 
     qgc_gst_apply_pkgconfig_env(

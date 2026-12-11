@@ -23,17 +23,15 @@ function(_qgc_sync_venv)
     find_program(_qgc_uv NAMES uv NO_CACHE)
     if(NOT _qgc_uv)
         message(
-            FATAL_ERROR
-                "QGC: uv was not found. It creates the Python ${QGC_PYTHON_VERSION} environment that "
-                "the code generators run in (${_qgc_venv_dir}). Install it from "
-                "https://docs.astral.sh/uv/getting-started/installation/ and reconfigure."
+            FATAL_ERROR "QGC: uv was not found. It creates the Python ${QGC_PYTHON_VERSION} environment that " "the code generators run in (${_qgc_venv_dir}). Install it from "
+                        "https://docs.astral.sh/uv/getting-started/installation/ and reconfigure."
         )
     endif()
     # The installer looks for uv on PATH, which need not include the directory CMake found it in.
     get_filename_component(_qgc_uv_dir "${_qgc_uv}" DIRECTORY)
     execute_process(
-        COMMAND "${CMAKE_COMMAND}" -E env --modify "PATH=path_list_prepend:${_qgc_uv_dir}" "${_qgc_uv}" run --no-project
-                --project tools python tools/setup/install_python.py scripts
+        COMMAND "${CMAKE_COMMAND}" -E env --modify "PATH=path_list_prepend:${_qgc_uv_dir}" "${_qgc_uv}" run --no-project --project tools python tools/setup/install_python.py
+                scripts
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         RESULT_VARIABLE _sync_result
         OUTPUT_VARIABLE _sync_output
@@ -41,10 +39,8 @@ function(_qgc_sync_venv)
     )
     if(NOT _sync_result EQUAL 0)
         message(
-            FATAL_ERROR
-                "QGC: failed to set up ${_qgc_venv_dir} (exit ${_sync_result}):\n${_sync_output}\n"
-                "Run from the repository root: "
-                "uv run --no-project --project tools python tools/setup/install_python.py scripts"
+            FATAL_ERROR "QGC: failed to set up ${_qgc_venv_dir} (exit ${_sync_result}):\n${_sync_output}\n" "Run from the repository root: "
+                        "uv run --no-project --project tools python tools/setup/install_python.py scripts"
         )
     endif()
 endfunction()
@@ -98,10 +94,7 @@ if(DEFINED CACHE{Python3_EXECUTABLE})
 endif()
 
 if(EXISTS "${_qgc_venv_dir}" AND NOT EXISTS "${_qgc_venv_python}")
-    message(
-        FATAL_ERROR "QGC: ${_qgc_venv_dir} exists but has no interpreter at "
-                    "${_qgc_venv_python}. Remove it and reconfigure."
-    )
+    message(FATAL_ERROR "QGC: ${_qgc_venv_dir} exists but has no interpreter at " "${_qgc_venv_python}. Remove it and reconfigure.")
 endif()
 
 if(NOT EXISTS "${_qgc_venv_python}" AND QGC_AUTO_PYTHON_VENV)

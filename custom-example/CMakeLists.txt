@@ -87,10 +87,8 @@ qt_add_resources(
         "${CUSTOM_VEHICLE_ICON}"
 )
 
-set(CUSTOM_QML_OVERRIDES
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/CustomGuidedActionsController.qml"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/FlyViewCustomLayer.qml"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/FlyViewToolStripActionList.qml"
+set(CUSTOM_QML_OVERRIDES "${CMAKE_CURRENT_SOURCE_DIR}/src/CustomGuidedActionsController.qml" "${CMAKE_CURRENT_SOURCE_DIR}/src/FlyViewCustomLayer.qml"
+                         "${CMAKE_CURRENT_SOURCE_DIR}/src/FlyViewToolStripActionList.qml"
 )
 set_source_files_properties(
     "${CMAKE_CURRENT_SOURCE_DIR}/src/CustomGuidedActionsController.qml"
@@ -114,9 +112,7 @@ qt_add_resources(
         ${CUSTOM_QML_OVERRIDES}
 )
 
-set(CUSTOM_BRAND_RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/res/Images/QGCLogoFull.svg"
-                           "${CMAKE_CURRENT_SOURCE_DIR}/res/icons/custom_qgroundcontrol.ico"
-)
+set(CUSTOM_BRAND_RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/res/Images/QGCLogoFull.svg" "${CMAKE_CURRENT_SOURCE_DIR}/res/icons/custom_qgroundcontrol.ico")
 set_source_files_properties(
     "${CMAKE_CURRENT_SOURCE_DIR}/res/Images/QGCLogoFull.svg"
     PROPERTIES
@@ -219,10 +215,7 @@ qt_add_qml_module(
 qt_add_library(CustomPlanModule STATIC)
 qgc_configure_target(CustomPlanModule)
 
-qgc_set_qt_resource_alias(
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/PlanView/PerimeterScanGeoMapVisual.qml
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/PlanView/PerimeterScanEditor.qml
-)
+qgc_set_qt_resource_alias(${CMAKE_CURRENT_SOURCE_DIR}/src/PlanView/PerimeterScanGeoMapVisual.qml ${CMAKE_CURRENT_SOURCE_DIR}/src/PlanView/PerimeterScanEditor.qml)
 
 qt_add_qml_module(
     CustomPlanModule
@@ -267,8 +260,7 @@ set(CUSTOM_LIBRARIES
 )
 
 set(CUSTOM_INCLUDE_DIRECTORIES
-    ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/src/AutoPilotPlugin
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/FirmwarePlugin ${CMAKE_CURRENT_SOURCE_DIR}/src/MissionManager
+    ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/src/AutoPilotPlugin ${CMAKE_CURRENT_SOURCE_DIR}/src/FirmwarePlugin ${CMAKE_CURRENT_SOURCE_DIR}/src/MissionManager
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Settings
     PARENT_SCOPE
 )

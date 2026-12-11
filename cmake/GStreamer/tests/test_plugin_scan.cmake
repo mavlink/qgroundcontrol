@@ -15,8 +15,7 @@ file(TOUCH "${_sandbox}/${_prefix}playback.${_ext}")
 file(TOUCH "${_sandbox}/${_prefix}videoconvertscale.${_ext}")
 file(TOUCH "${_sandbox}/${_prefix}x264.${_ext}")
 file(TOUCH "${_sandbox}/notaplugin.${_ext}") # Non-plugin file — must be excluded by the plugin glob
-file(TOUCH "${_sandbox}/${_prefix}-helper.${_ext}"
-)# Dash-prefixed name — alphanumeric regex captures empty group, deduped away
+file(TOUCH "${_sandbox}/${_prefix}-helper.${_ext}") # Dash-prefixed name — alphanumeric regex captures empty group, deduped away
 
 qgc_gst_scan_plugin_basenames(_names "${_sandbox}")
 

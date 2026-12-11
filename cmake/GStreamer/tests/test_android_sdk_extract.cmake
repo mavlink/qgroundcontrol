@@ -28,10 +28,7 @@ foreach(_abi_dir IN LISTS _abi_dirs)
     file(WRITE "${_sandbox}/src/${_abi_dir}/lib/gstreamer-1.0/libgstcoreelements.a" "")
 endforeach()
 file(MAKE_DIRECTORY "${_cache_dir}")
-execute_process(
-    COMMAND "${CMAKE_COMMAND}" -E tar cJf "${_archive}" ${_abi_dirs} WORKING_DIRECTORY "${_sandbox}/src"
-                                                                                       COMMAND_ERROR_IS_FATAL ANY
-)
+execute_process(COMMAND "${CMAKE_COMMAND}" -E tar cJf "${_archive}" ${_abi_dirs} WORKING_DIRECTORY "${_sandbox}/src" COMMAND_ERROR_IS_FATAL ANY)
 file(SHA256 "${_archive}" _hash)
 qgc_test_build_config(${QGC_GST_REQUESTED_VERSION} android ${_hash})
 

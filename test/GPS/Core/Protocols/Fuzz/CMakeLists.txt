@@ -30,8 +30,7 @@ file(
     PATTERN "*.ubx"
 )
 add_test(
-    NAME GPSProtocolFuzzSmoke COMMAND QGCGPSProtocolFuzz -runs=10000 -seed=12345 -max_len=8192
-                                      "${CMAKE_CURRENT_BINARY_DIR}/corpus" "${CMAKE_CURRENT_BINARY_DIR}/fixture-seeds"
+    NAME GPSProtocolFuzzSmoke COMMAND QGCGPSProtocolFuzz -runs=10000 -seed=12345 -max_len=8192 "${CMAKE_CURRENT_BINARY_DIR}/corpus" "${CMAKE_CURRENT_BINARY_DIR}/fixture-seeds"
 )
 set_tests_properties(
     GPSProtocolFuzzSmoke

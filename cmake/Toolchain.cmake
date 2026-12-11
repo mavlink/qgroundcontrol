@@ -151,9 +151,7 @@ endif()
 # ----------------------------------------------------------------------------
 if(CMAKE_CROSSCOMPILING)
     if(NOT DEFINED QT_HOST_PATH OR QT_HOST_PATH STREQUAL "")
-        message(
-            FATAL_ERROR "QGC: Cross-compilation requires QT_HOST_PATH to be set to a valid Qt host installation path"
-        )
+        message(FATAL_ERROR "QGC: Cross-compilation requires QT_HOST_PATH to be set to a valid Qt host installation path")
     endif()
 
     if(NOT IS_DIRECTORY "${QT_HOST_PATH}")

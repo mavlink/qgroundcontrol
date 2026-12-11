@@ -33,10 +33,7 @@ function(_qgc_gst_macos_extract staging archives)
                         get_filename_component(_link_target "${_entry}" REALPATH)
                         cmake_path(IS_PREFIX _expanded_dir "${_link_target}" NORMALIZE _link_safe)
                         if(NOT _link_safe)
-                            message(
-                                FATAL_ERROR "GStreamer: SDK entry '${_entry_name}' symlinks outside the payload: "
-                                            "${_link_target}"
-                            )
+                            message(FATAL_ERROR "GStreamer: SDK entry '${_entry_name}' symlinks outside the payload: " "${_link_target}")
                         endif()
                     endif()
                     file(
@@ -54,9 +51,8 @@ function(_qgc_gst_macos_extract staging archives)
     foreach(_required IN ITEMS lib/gstreamer-1.0 include/gstreamer-1.0 lib/pkgconfig/gstreamer-1.0.pc)
         if(NOT EXISTS "${_root}/${_required}")
             message(
-                FATAL_ERROR
-                    "Downloaded macOS GStreamer SDK is incomplete (${_required} not found).\n"
-                    "Install manually from https://gstreamer.freedesktop.org/download/ or set GStreamer_ROOT_DIR."
+                FATAL_ERROR "Downloaded macOS GStreamer SDK is incomplete (${_required} not found).\n"
+                            "Install manually from https://gstreamer.freedesktop.org/download/ or set GStreamer_ROOT_DIR."
             )
         endif()
     endforeach()

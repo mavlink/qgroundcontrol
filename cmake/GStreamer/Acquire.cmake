@@ -115,9 +115,7 @@ endfunction()
 # tree is stamped with the archive hashes; see _qgc_gst_extract_once.
 # Records the packages in QGC_GST_RESOLVED_PACKAGES (_qgc_gst_record_packages).
 function(qgc_gst_acquire_sdk)
-    cmake_parse_arguments(
-        PARSE_ARGV 0 ARG "" "PLATFORM;VERSION;CACHE_SUBDIR;CONTENT;EXTRACT_FUNCTION;CONTENT_DIR_OUT" "ARCHIVES"
-    )
+    cmake_parse_arguments(PARSE_ARGV 0 ARG "" "PLATFORM;VERSION;CACHE_SUBDIR;CONTENT;EXTRACT_FUNCTION;CONTENT_DIR_OUT" "ARCHIVES")
     _qgc_gst_check_args(
         qgc_gst_acquire_sdk
         PLATFORM

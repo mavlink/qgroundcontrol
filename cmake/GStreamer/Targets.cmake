@@ -30,11 +30,7 @@ function(_qgc_gst_pkg_target name module)
     endif()
     _qgc_gst_foreign_module_dir("${module}" _foreign_dir)
     if(_foreign_dir)
-        message(
-            WARNING
-                "GStreamer: ${module} is missing from GStreamer_ROOT_DIR (${_gst_root}). The one in ${_foreign_dir} "
-                "belongs to another GStreamer and is not used."
-        )
+        message(WARNING "GStreamer: ${module} is missing from GStreamer_ROOT_DIR (${_gst_root}). The one in ${_foreign_dir} " "belongs to another GStreamer and is not used.")
         return()
     endif()
     get_target_property(_libraries ${_imported} INTERFACE_LINK_LIBRARIES)

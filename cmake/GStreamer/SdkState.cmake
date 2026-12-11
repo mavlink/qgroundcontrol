@@ -41,9 +41,7 @@ function(_qgc_gst_libavcodec_header_version include_dir out_var)
     set(_defines "")
     foreach(_header IN ITEMS version_major.h version.h)
         if(EXISTS "${include_dir}/libavcodec/${_header}")
-            file(STRINGS "${include_dir}/libavcodec/${_header}" _lines
-                 REGEX "^#define LIBAVCODEC_VERSION_(MAJOR|MINOR|MICRO) +[0-9]+"
-            )
+            file(STRINGS "${include_dir}/libavcodec/${_header}" _lines REGEX "^#define LIBAVCODEC_VERSION_(MAJOR|MINOR|MICRO) +[0-9]+")
             list(APPEND _defines ${_lines})
         endif()
     endforeach()

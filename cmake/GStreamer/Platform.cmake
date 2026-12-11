@@ -109,8 +109,7 @@ function(_qgc_gst_require_no_spaces what path)
     message(
         FATAL_ERROR
             "GStreamer: ${what} '${path}' contains a space, which pkg-config cannot pass on: it prints paths "
-            "unquoted. Use an SDK in a path without spaces (e.g. C:/gstreamer/1.0/msvc_x86_64) and point "
-            "GStreamer_ROOT_DIR at it, or unset GStreamer_ROOT_DIR to download one."
+            "unquoted. Use an SDK in a path without spaces (e.g. C:/gstreamer/1.0/msvc_x86_64) and point " "GStreamer_ROOT_DIR at it, or unset GStreamer_ROOT_DIR to download one."
     )
 endfunction()
 
@@ -144,8 +143,7 @@ function(_qgc_gst_space_free_download_cache)
         FATAL_ERROR
             "GStreamer: CPM_SOURCE_CACHE '${CPM_SOURCE_CACHE}', where the GStreamer SDK is downloaded, contains a "
             "space${_reason}, which pkg-config cannot pass on: it prints paths unquoted. Set CPM_SOURCE_CACHE (as a "
-            "CMake or environment variable) to a directory without spaces, e.g. C:/cpm-cache or ~/.cache/CPM, or "
-            "point GStreamer_ROOT_DIR at an SDK in such a path."
+            "CMake or environment variable) to a directory without spaces, e.g. C:/cpm-cache or ~/.cache/CPM, or " "point GStreamer_ROOT_DIR at an SDK in such a path."
     )
 endfunction()
 

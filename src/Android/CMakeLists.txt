@@ -124,6 +124,4 @@ target_sources(
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${_qtat_dir})
 
 # Deploy Java sources to QGC_ANDROID_EXTRA_JAVA_SOURCES_DIR (added to build.gradle's source set)
-file(COPY "${_qtat_dir}/src/com/falsinsoft/qtandroidtools/AndroidScreen.java"
-     DESTINATION "${QGC_ANDROID_EXTRA_JAVA_SOURCES_DIR}/com/falsinsoft/qtandroidtools"
-)
+file(COPY "${_qtat_dir}/src/com/falsinsoft/qtandroidtools/AndroidScreen.java" DESTINATION "${QGC_ANDROID_EXTRA_JAVA_SOURCES_DIR}/com/falsinsoft/qtandroidtools")

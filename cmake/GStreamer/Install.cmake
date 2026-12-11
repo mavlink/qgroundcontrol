@@ -47,10 +47,7 @@ function(qgc_gst_install_plugins source_dir dest_dir prefix extension)
     file(GLOB _plugins "${source_dir}/${prefix}*.${extension}")
     _qgc_gst_filter_plugin_paths("${prefix}" "${_plugins}" _plugins)
     if(NOT _plugins)
-        message(
-            FATAL_ERROR "qgc_gst_install_plugins: no requested plugin matches ${source_dir}/${prefix}*.${extension}. "
-                        "Re-run cmake configure against a complete SDK."
-        )
+        message(FATAL_ERROR "qgc_gst_install_plugins: no requested plugin matches ${source_dir}/${prefix}*.${extension}. " "Re-run cmake configure against a complete SDK.")
     endif()
     _qgc_gst_install_files("${dest_dir}" ${_plugins})
     set(QGC_GST_SHIPPED_PLUGINS

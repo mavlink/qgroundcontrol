@@ -21,9 +21,7 @@ set(CPM_SOURCE_CACHE "${_sandbox}/cache")
 qgc_test_isolate_git("${_sandbox}/home")
 # A Windows path has no leading slash to finish file:///.
 string(REGEX REPLACE "^([^/])" "/\\1" _sandbox_url_path "${_sandbox}")
-file(WRITE "${_sandbox}/home/.gitconfig"
-     "[url \"file://${_sandbox_url_path}/github/\"]\n\tinsteadOf = https://github.com/\n"
-)
+file(WRITE "${_sandbox}/home/.gitconfig" "[url \"file://${_sandbox_url_path}/github/\"]\n\tinsteadOf = https://github.com/\n")
 
 # Runs git in the origin repository with a fixed identity and no commit signing.
 function(_qgc_origin_git)
