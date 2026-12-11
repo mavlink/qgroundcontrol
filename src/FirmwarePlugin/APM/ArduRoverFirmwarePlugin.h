@@ -5,6 +5,7 @@
 struct APMRoverMode
 {
     enum Mode : uint32_t{
+        // clang-format off
         MANUAL          = 0,
         ACRO            = 1,
         LEARNING        = 2, // Deprecated
@@ -20,6 +21,7 @@ struct APMRoverMode
         SMART_RTL       = 12,
         GUIDED          = 15,
         INITIALIZING    = 16
+        // clang-format on
     };
 };
 

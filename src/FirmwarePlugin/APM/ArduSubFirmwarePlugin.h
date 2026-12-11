@@ -48,6 +48,7 @@ private:
 struct APMSubMode
 {
     enum Mode : uint32_t {
+        // clang-format off
         STABILIZE         = 0,   // Hold level position
         ACRO              = 1,   // Manual angular rate, throttle
         ALT_HOLD          = 2,   // Depth hold
@@ -70,6 +71,7 @@ struct APMSubMode
         MANUAL            = 19,
         MOTORDETECTION    = 20,
         SURFTRAK          = 21,  // Surface (seafloor) tracking, aka hold range
+        // clang-format on
     };
 };
 

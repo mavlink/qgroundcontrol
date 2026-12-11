@@ -7,6 +7,7 @@ FirmwarePlugin::remapParamNameMajorVersionMap_t ArduPlaneFirmwarePlugin::_remapP
 ArduPlaneFirmwarePlugin::ArduPlaneFirmwarePlugin(QObject *parent)
     : APMFirmwarePlugin(parent)
 {
+    // clang-format off
     _setModeEnumToModeStringMapping({
         { APMPlaneMode::MANUAL        , _manualFlightMode       },
         { APMPlaneMode::CIRCLE        , _circleFlightMode       },
@@ -36,7 +37,9 @@ ArduPlaneFirmwarePlugin::ArduPlaneFirmwarePlugin(QObject *parent)
         { APMPlaneMode::AUTOLAND      , _autolandFlightMode     },
 
     });
+    // clang-format on
 
+    // clang-format off
     static FlightModeList availableFlightModes = {
          // Mode Name              , Custom Mode                CanBeSet  adv
         { _manualFlightMode       , APMPlaneMode::MANUAL        , true , true },
@@ -66,6 +69,7 @@ ArduPlaneFirmwarePlugin::ArduPlaneFirmwarePlugin(QObject *parent)
         { _loiter2qlandFlightMode , APMPlaneMode::LOITER2QLAND  , true , true },
         { _autolandFlightMode     , APMPlaneMode::AUTOLAND      , true , true },
     };
+    // clang-format on
     updateAvailableFlightModes(availableFlightModes);
 
     if (!_remapParamNameIntialized) {
@@ -79,6 +83,7 @@ ArduPlaneFirmwarePlugin::ArduPlaneFirmwarePlugin(QObject *parent)
         // ArduPilot 4.7: QuadPlane parameter renames and SI unit conversion
         FirmwarePlugin::remapParamNameMap_t &remapV4_7 = _remapParamName[4][7];
 
+        // clang-format off
         // Attitude controller
         remapV4_7["Q_A_ANGLE_MAX"]       = QStringLiteral("Q_ANGLE_MAX");
         remapV4_7["Q_A_ACC_R_MAX"]       = QStringLiteral("Q_A_ACCEL_R_MAX");
@@ -139,6 +144,7 @@ ArduPlaneFirmwarePlugin::ArduPlaneFirmwarePlugin(QObject *parent)
 
         // Common
         remapV4_7["ARMING_SKIPCHK"]      = QStringLiteral("ARMING_CHECK");
+        // clang-format on
 
         _remapParamNameIntialized = true;
     }

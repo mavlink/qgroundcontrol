@@ -1344,12 +1344,12 @@ void APMFirmwarePlugin::_setBaroAltOffset(Vehicle* vehicle, qreal offset)
     }
 }
 
-#define ALT_METERS                          (145366.45 * 0.3048)
-#define ALT_EXP                             (1. / 5.225)
-#define SEA_PRESSURE                        101325.
-#define CELSIUS_TO_KELVIN(celsius)          (celsius + 273.15)
-#define ALT_OFFSET_P(pressure)              (1. - pow((pressure / SEA_PRESSURE), ALT_EXP))
-#define ALT_OFFSET_PT(pressure,temperature) ((ALT_OFFSET_P(pressure) * CELSIUS_TO_KELVIN(temperature)) / 0.0065)
+#define ALT_METERS (145366.45 * 0.3048)
+#define ALT_EXP (1. / 5.225)
+#define SEA_PRESSURE 101325.
+#define CELSIUS_TO_KELVIN(celsius) (celsius + 273.15)
+#define ALT_OFFSET_P(pressure) (1. - pow((pressure / SEA_PRESSURE), ALT_EXP))
+#define ALT_OFFSET_PT(pressure, temperature) ((ALT_OFFSET_P(pressure) * CELSIUS_TO_KELVIN(temperature)) / 0.0065)
 
 qreal APMFirmwarePlugin::calcAltOffsetPT(uint32_t atmospheric1, qreal temperature1, uint32_t atmospheric2, qreal temperature2)
 {

@@ -48,6 +48,7 @@ public:
 
     /// Options for the MockLink::start*MockLink helpers
     enum Option {
+        // clang-format off
         OptionNone                = 0,
         OptionSendStatusText      = 1 << 0,
         OptionEnableCamera        = 1 << 1,
@@ -58,7 +59,8 @@ public:
         OptionAPMStartFreshParams = 1 << 6,
         OptionFtpCapability       = 1 << 7,
         OptionNoRadioStatus       = 1 << 8,
-        OptionCompanionParams = 1 << 9,
+        OptionCompanionParams     = 1 << 9,
+        // clang-format on
     };
     Q_DECLARE_FLAGS(Options, Option)
     Q_FLAG(Options)

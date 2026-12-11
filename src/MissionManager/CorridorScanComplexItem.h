@@ -24,10 +24,12 @@ public:
     // Note1: These values are persisted to plan files so they cannot be changed with breaking plan file back compat
     // Note2: rotateEntryPoint expects these values in this order
     enum EntryPointLocation {
-        EntryPointDefaultOrder = 0,                 // Standard transect generation order
-        EntryPointStartSameEndOppositeSide = 1,     // Start at same end, opposite side of center
-        EntryPointStartOppositeEndSameSide = 2,     // Start at opposite end, same side
+        // clang-format off
+        EntryPointDefaultOrder                 = 0, // Standard transect generation order
+        EntryPointStartSameEndOppositeSide     = 1, // Start at same end, opposite side of center
+        EntryPointStartOppositeEndSameSide     = 2, // Start at opposite end, same side
         EntryPointStartOppositeEndOppositeSide = 3, // Start at opposite end, opposite side
+        // clang-format on
     };
     Q_ENUM(EntryPointLocation)
 

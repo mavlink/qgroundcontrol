@@ -5,6 +5,7 @@
 struct APMPlaneMode
 {
     enum Mode : uint32_t {
+        // clang-format off
         MANUAL        = 0,
         CIRCLE        = 1,
         STABILIZE     = 2,
@@ -32,6 +33,7 @@ struct APMPlaneMode
         THERMAL       = 24,
         LOITER2QLAND  = 25,
         AUTOLAND      = 26,
+        // clang-format on
     };
 };
 

@@ -5,6 +5,7 @@
 struct APMCopterMode
 {
     enum Mode : uint32_t{
+        // clang-format off
         STABILIZE   = 0,   // hold level position
         ACRO        = 1,   // rate control
         ALT_HOLD    = 2,   // AUTO control
@@ -34,6 +35,7 @@ struct APMCopterMode
         AUTOROTATE  = 26,
         AUTO_RTL    = 27,
         TURTLE      = 28,
+        // clang-format on
     };
 };
 

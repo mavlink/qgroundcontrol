@@ -313,10 +313,12 @@ QByteArray extractFileDataFromDevice(QIODevice *device, const QString &fileName)
 // ============================================================================
 
 enum class CompressionLevel {
+    // clang-format off
     None    = 0,
     Fast    = 1,
     Default = 6,
     Best    = 9
+    // clang-format on
 };
 
 /// Compress data using qCompress (4-byte size header + zlib payload).

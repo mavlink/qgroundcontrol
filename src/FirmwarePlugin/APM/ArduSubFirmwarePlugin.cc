@@ -96,6 +96,7 @@ ArduSubFirmwarePlugin::ArduSubFirmwarePlugin(QObject *parent)
     : APMFirmwarePlugin(parent)
     , _infoFactGroup(this)
 {
+    // clang-format off
     _setModeEnumToModeStringMapping({
         { APMSubMode::MANUAL            , _manualFlightMode         },
         { APMSubMode::STABILIZE         , _stabilizeFlightMode      },
@@ -109,7 +110,9 @@ ArduSubFirmwarePlugin::ArduSubFirmwarePlugin(QObject *parent)
         { APMSubMode::MOTORDETECTION    , _motorDetectionFlightMode },
         { APMSubMode::SURFTRAK          , _surftrakFlightMode       },
     });
+    // clang-format on
 
+    // clang-format off
     static FlightModeList availableFlightModes = {
         // Mode Name                , Custom Mode                  CanBeSet  adv
         { _manualFlightMode         , APMSubMode::MANUAL            , true , true },
@@ -124,12 +127,14 @@ ArduSubFirmwarePlugin::ArduSubFirmwarePlugin(QObject *parent)
         { _motorDetectionFlightMode , APMSubMode::MOTORDETECTION    , false, true },
         { _surftrakFlightMode       , APMSubMode::SURFTRAK          , true , true },
     };
+    // clang-format on
     updateAvailableFlightModes(availableFlightModes);
 
     if (!_remapParamNameIntialized) {
         // ArduPilot 4.7: parameter renames and SI unit conversion
         FirmwarePlugin::remapParamNameMap_t &remapV4_7 = _remapParamName[4][7];
 
+        // clang-format off
         // Position controller: PSC_VELXY_* -> PSC_NE_VEL_*
         remapV4_7["PSC_NE_VEL_P"]    = QStringLiteral("PSC_VELXY_P");
         remapV4_7["PSC_NE_VEL_I"]    = QStringLiteral("PSC_VELXY_I");
@@ -187,6 +192,7 @@ ArduSubFirmwarePlugin::ArduSubFirmwarePlugin(QObject *parent)
 
         // Common
         remapV4_7["ARMING_SKIPCHK"]  = QStringLiteral("ARMING_CHECK");
+        // clang-format on
 
         _remapParamNameIntialized = true;
     }

@@ -163,6 +163,7 @@ public:
 
     /// Standard gamepad hat/D-pad directions
     enum HatDirection : quint8 {
+        // clang-format off
         HatCentered  = 0x00,
         HatUp        = 0x01,
         HatRight     = 0x02,
@@ -172,6 +173,7 @@ public:
         HatRightDown = HatRight | HatDown,
         HatLeftUp    = HatLeft | HatUp,
         HatLeftDown  = HatLeft | HatDown
+        // clang-format on
     };
     Q_ENUM(HatDirection)
 
@@ -429,9 +431,11 @@ private slots:
 
 private:
     enum PollingFlag {
+        // clang-format off
         PollingNone             = 0x0,
         PollingForVehicle       = 0x1, ///< Normal polling for joystick output to Vehicle
         PollingForConfiguration = 0x2, ///< Polling for configuration/calibration display
+        // clang-format on
     };
     using PollingFlags = QFlags<PollingFlag>;
 

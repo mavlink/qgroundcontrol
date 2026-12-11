@@ -93,6 +93,7 @@ private:
 
     const Fact *_frameTypeFact = nullptr;
 
+    // clang-format off
     // These should match the ArduCopter FRAME_CLASS parameter enum meta data
     #define FRAME_CLASS_UNDEFINED       0
     #define FRAME_CLASS_QUAD            1
@@ -132,6 +133,7 @@ private:
     #define FRAME_TYPE_OMNI3        1
     #define FRAME_TYPE_OMNIX        2
     #define FRAME_TYPE_OMNIPLUS     3
+    // clang-format on
 
     struct FrameToImageInfo {
         const int frameClass;
