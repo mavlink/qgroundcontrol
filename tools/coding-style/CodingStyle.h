@@ -123,9 +123,9 @@ private:
     void _privateMethod();
     void _commonInit();
 
-    // For methods with many arguments, align parameters vertically
-    void _methodWithManyArguments(QObject* parent, const QString& caption, const QString& dir, int options1,
-                                  int options2, int options3);
+    // Align parameters vertically when a method signature spans multiple lines
+    void _methodWithManyArguments(QObject* parent, const QString& caption, const QString& dir, int options1, int options2, int options3, const QString& acceptedFilenameExtensions,
+                                  const QString& defaultSaveDirectory);
 
     /// Document non-obvious variables in the header file. Long descriptions go here.
     int _exampleProperty = 0;
