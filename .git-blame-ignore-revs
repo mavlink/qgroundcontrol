@@ -1,8 +1,14 @@
-# Formatting-only commits that `git blame` should skip.
+# Formatting-focused commits that `git blame` should skip.
 #
 # GitHub's blame view reads this file automatically. For local blame, run once per clone:
 #   git config blame.ignoreRevsFile .git-blame-ignore-revs
 #
-# Add a commit here only if it changes formatting and nothing else (for example a clang-format,
-# cmake-format, or qmlformat sweep). Use the full SHA of the commit as it landed on master,
-# preceded by a comment naming it.
+# Add a commit here only for a formatting sweep (for example clang-format, cmake-format, or
+# qmlformat), including closely related configuration and comment changes but not behavioral
+# changes. Use the full SHA of the commit as it landed on master, preceded by a comment naming it.
+
+# style(cmake): format existing CMake files
+84d215d1ea0c121685da01fe332a798bfb7f9d8c
+
+# style(cmake): raise line limit to 180 columns
+338b5a44b47088c1821d1b359d3529a6f4312315
