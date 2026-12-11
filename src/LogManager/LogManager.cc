@@ -129,7 +129,10 @@ LogManager::~LogManager()
 
 void LogManager::installHandler(bool logOutput)
 {
-    Q_ASSERT(!s_instance.load(std::memory_order_relaxed));
+    if (s_instance.load(std::memory_order_relaxed)) {
+        qCCritical(LogManagerLog) << "LogManager is already initialized";
+        return;
+    }
     auto* mgr = new LogManager();
     Q_UNUSED(mgr)
     s_echoToStderr.store(logOutput, std::memory_order_release);
@@ -334,13 +337,6 @@ void LogManager::clearError()
         emit hasErrorChanged();
         emit lastErrorChanged();
     }
-}
-
-void LogManager::flush()
-{
-    Q_ASSERT(QThread::currentThread() == thread());
-    _flushToDisk();
-    _fileWriter->flush();
 }
 
 void LogManager::_setDiskLoggingEnabled(bool enabled)

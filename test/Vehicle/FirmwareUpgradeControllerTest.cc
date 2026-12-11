@@ -218,4 +218,30 @@ void FirmwareUpgradeControllerTest::_binImageSizeMustBeMultipleOf4()
     QCOMPARE(statusSpy.size(), 1);
 }
 
+void FirmwareUpgradeControllerTest::_emptyFirmwareUrlCancelsUpgrade()
+{
+    FirmwareUpgradeController controller;
+    controller._bootloaderFound = true;
+    QSignalSpy errorSpy(&controller, &FirmwareUpgradeController::error);
+    QVERIFY(errorSpy.isValid());
+
+    expectLogMessage("Vehicle.VehicleSetup.FirmwareUpgradeController", QtWarningMsg,
+                     QRegularExpression("No firmware file selected"));
+    expectLogMessage("Vehicle.VehicleSetup.FirmwareUpgradeController", QtWarningMsg,
+                     QRegularExpression("Upgrade cancelled"));
+    controller.flashFirmwareUrl(QString());
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
+    QCOMPARE(errorSpy.size(), 1);
+}
+
+void FirmwareUpgradeControllerTest::_statusWithoutLogIsReported()
+{
+    FirmwareUpgradeController controller;
+    expectLogMessage("Vehicle.VehicleSetup.FirmwareUpgradeController", QtWarningMsg,
+                     QRegularExpression("status message"));
+    controller._status(QStringLiteral("status message"));
+    verifyExpectedLogMessage();
+}
+
 UT_REGISTER_TEST(FirmwareUpgradeControllerTest, TestLabel::Unit, TestLabel::Vehicle)
