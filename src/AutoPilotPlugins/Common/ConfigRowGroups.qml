@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import QGroundControl
 import QGroundControl.Controls
 
-/// Groups of rows from PX4ConfigRows.groupRows, each under a ConfigGroupHeader. rowDelegate is created for each row
+/// Groups of rows, each under a ConfigGroupHeader. rowDelegate is created for each row
 /// with the required properties modelData (the row) and index (its position in the group).
 Repeater {
     property var        groupShown:         function (group) { return true }

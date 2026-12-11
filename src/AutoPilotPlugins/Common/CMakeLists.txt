@@ -38,7 +38,19 @@ qt_add_qml_module(
     URI QGroundControl.AutoPilotPlugins.Common
     VERSION 1.0
     RESOURCE_PREFIX /qml
+    DEPENDENCIES
+        QGroundControl.Controls
+        QGroundControl.FactControls
     QML_FILES
+        BatteryThresholdBar.qml
+        ConfigChoiceComboBox.qml
+        ConfigGroupHeader.qml
+        ConfigNote.qml
+        ConfigParamCell.qml
+        ConfigRow.qml
+        ConfigRowGroups.qml
+        ConfigRowsFilterBar.qml
+        ConfigRowsPanel.qml
         ESP8266Component.qml
         ESP8266ComponentSummary.qml
         ScriptingComponent.qml

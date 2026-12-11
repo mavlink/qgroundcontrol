@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 import QGroundControl
+import QGroundControl.AutoPilotPlugins.Common
 import QGroundControl.Controls
 
 import "PX4SensorsRows.js" as SensorsRows

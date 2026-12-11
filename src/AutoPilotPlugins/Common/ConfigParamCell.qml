@@ -5,7 +5,7 @@ import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.FactControls
 
-/// Cell for one row-definition cell (see PX4ConfigRows.js). The control comes from the parameter metadata: a combo box
+/// Cell for one row-definition cell. The control comes from the parameter metadata: a combo box
 /// for a list of choices, a slider per bit for a bitmask, otherwise a text field. A parameter that needs a reboot shows
 /// a muted hint, which turns into a warning once the value differs from when the page first showed it.
 QGCCaptionCell {
