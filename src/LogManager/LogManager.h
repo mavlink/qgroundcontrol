@@ -53,7 +53,6 @@ public:
 
     Q_INVOKABLE void writeMessages(const QString& destFile);
     Q_INVOKABLE void clearError();
-    Q_INVOKABLE void flush();
 
     static void setCaptureEnabled(bool enabled);
     static void clearCapturedMessages();

@@ -392,7 +392,10 @@ void FirmwareUpgradeController::_getFirmwareFile(FirmwareIdentifier firmwareId)
 /// @brief Begins the process of downloading the selected firmware file.
 void FirmwareUpgradeController::_downloadFirmware(void)
 {
-    Q_ASSERT(!_firmwareFilename.isEmpty());
+    if (_firmwareFilename.isEmpty()) {
+        _errorCancel(tr("No firmware file selected"));
+        return;
+    }
 
     _flashCancelled = false;
 
@@ -527,7 +530,10 @@ void FirmwareUpgradeController::_eraseProgressTick(void)
 /// Appends the specified text to the status log area in the ui
 void FirmwareUpgradeController::_appendStatusLog(const QString& text, bool critical)
 {
-    Q_ASSERT(_statusLog);
+    if (!_statusLog) {
+        qCWarning(FirmwareUpgradeControllerLog) << "Firmware upgrade status log unavailable:" << text;
+        return;
+    }
 
     QString varText;
 

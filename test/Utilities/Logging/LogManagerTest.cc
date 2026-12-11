@@ -1,6 +1,5 @@
 #include "LogManagerTest.h"
 
-
 #include "LogManager.h"
 #include "UnitTestList.h"
 #include "QGCLoggingCategory.h"
@@ -111,6 +110,17 @@ void LogManagerTest::_hasCapturedUncategorized()
 
     LogManager::clearCapturedMessages();
     LogManager::setCaptureEnabled(false);
+}
+
+void LogManagerTest::_handlerInstalledOnlyOnce()
+{
+    LogManager* const manager = LogManager::instance();
+    QVERIFY(manager);
+
+    expectLogMessage("Utilities.LogManager", QtCriticalMsg, QRegularExpression("already initialized"));
+    LogManager::installHandler(false);
+    verifyExpectedLogMessage();
+    QCOMPARE(LogManager::instance(), manager);
 }
 
 UT_REGISTER_TEST(LogManagerTest, TestLabel::Unit, TestLabel::Utilities)
