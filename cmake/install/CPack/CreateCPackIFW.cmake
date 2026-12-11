@@ -91,8 +91,8 @@ endif()
 # CPACK_IFW_INSTALLERBASE_EXECUTABLE
 # CPACK_IFW_DEVTOOL_EXECUTABLE
 
-cpack_ifw_configure_component(Runtime
-    ESSENTIAL FORCED_INSTALLATION
+cpack_ifw_configure_component(
+    Runtime ESSENTIAL FORCED_INSTALLATION
     NAME ${CMAKE_PROJECT_NAME}
     VERSION ${CMAKE_PROJECT_VERSION}
     DESCRIPTION "Welcome to the ${CMAKE_PROJECT_NAME} installer."

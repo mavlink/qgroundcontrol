@@ -9,10 +9,7 @@ endif()
 # ----------------------------------------------------------------------------
 # Linux-Specific Definitions
 # ----------------------------------------------------------------------------
-target_compile_definitions(${CMAKE_PROJECT_NAME}
-    PRIVATE
-        _GNU_SOURCE
-)
+target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE _GNU_SOURCE)
 
 # ----------------------------------------------------------------------------
 # Linux Desktop Integration
@@ -26,4 +23,6 @@ if(NOT DEFINED QGC_LINUX_DISTRO)
     include(LinuxDistro)
 endif()
 
-message(STATUS "QGC: Linux platform configuration applied (distro: ${QGC_LINUX_DISTRO}, family: ${QGC_LINUX_DISTRO_FAMILY})")
+message(
+    STATUS "QGC: Linux platform configuration applied (distro: ${QGC_LINUX_DISTRO}, family: ${QGC_LINUX_DISTRO_FAMILY})"
+)

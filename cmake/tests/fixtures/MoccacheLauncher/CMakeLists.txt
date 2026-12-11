@@ -10,7 +10,11 @@ include("${QGC_MODULE_DIR}/Helpers.cmake")
 
 # qgc_config_moccache only needs an existing moc path; CMake stands in for it.
 add_executable(Qt6::moc IMPORTED)
-set_target_properties(Qt6::moc PROPERTIES IMPORTED_LOCATION "${CMAKE_COMMAND}")
+set_target_properties(
+    Qt6::moc
+    PROPERTIES
+        IMPORTED_LOCATION "${CMAKE_COMMAND}"
+)
 qgc_config_moccache()
 
 get_property(_launcher GLOBAL PROPERTY QGC_MOCCACHE_EXECUTABLE)

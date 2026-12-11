@@ -12,14 +12,10 @@ endforeach()
 
 if(TEST_CASE STREQUAL "no-matching-arch")
     qgc_find_ios_xcframework_slice(
-        XCFRAMEWORK
-        "${_xcfw}"
-        PLATFORM
-        iphoneos
-        ARCHITECTURES
-        x86_64
-        OUT_VAR
-        _slice
+        XCFRAMEWORK "${_xcfw}"
+        PLATFORM iphoneos
+        ARCHITECTURES x86_64
+        OUT_VAR _slice
     )
     message(FATAL_ERROR "${TEST_CASE} unexpectedly succeeded")
 elseif(DEFINED TEST_CASE)

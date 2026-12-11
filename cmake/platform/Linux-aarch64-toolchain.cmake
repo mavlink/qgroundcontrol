@@ -37,8 +37,9 @@ set(QGC_AARCH64_SYSROOT
 )
 
 if(NOT IS_DIRECTORY "${QGC_AARCH64_SYSROOT}")
-    message(FATAL_ERROR "QGC_AARCH64_SYSROOT='${QGC_AARCH64_SYSROOT}' is not a directory. "
-                        "Run python3 deploy/docker/install_sysroot_aarch64.py or set -DQGC_AARCH64_SYSROOT=<path>."
+    message(
+        FATAL_ERROR "QGC_AARCH64_SYSROOT='${QGC_AARCH64_SYSROOT}' is not a directory. "
+                    "Run python3 deploy/docker/install_sysroot_aarch64.py or set -DQGC_AARCH64_SYSROOT=<path>."
     )
 endif()
 

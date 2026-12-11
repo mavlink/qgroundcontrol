@@ -3,7 +3,8 @@
 # Onboard log list and download functionality
 # ============================================================================
 
-target_sources(${CMAKE_PROJECT_NAME}
+target_sources(
+    ${CMAKE_PROJECT_NAME}
     PRIVATE
         OnboardLogController.cc
         OnboardLogController.h

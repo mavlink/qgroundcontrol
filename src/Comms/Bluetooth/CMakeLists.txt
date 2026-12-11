@@ -1,6 +1,7 @@
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Qt6::Bluetooth)
 
-target_sources(${CMAKE_PROJECT_NAME}
+target_sources(
+    ${CMAKE_PROJECT_NAME}
     PRIVATE
         BluetoothBleWorker.cc
         BluetoothBleWorker.h

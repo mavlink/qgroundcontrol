@@ -3,7 +3,8 @@
 # Components shared across different autopilot types
 # ============================================================================
 
-target_sources(${CMAKE_PROJECT_NAME}
+target_sources(
+    ${CMAKE_PROJECT_NAME}
     PRIVATE
         ESP8266Component.cc
         ESP8266Component.h
@@ -32,7 +33,8 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_
 # ----------------------------------------------------------------------------
 qt_add_library(AutoPilotPluginsCommonModule STATIC)
 
-qt_add_qml_module(AutoPilotPluginsCommonModule
+qt_add_qml_module(
+    AutoPilotPluginsCommonModule
     URI QGroundControl.AutoPilotPlugins.Common
     VERSION 1.0
     RESOURCE_PREFIX /qml
@@ -50,12 +52,15 @@ qt_add_qml_module(AutoPilotPluginsCommonModule
 # ----------------------------------------------------------------------------
 # Common AutoPilot Plugins Resources
 # ----------------------------------------------------------------------------
-qt_add_resources(${CMAKE_PROJECT_NAME} autopilot_plugin_common_resource
+qt_add_resources(
+    ${CMAKE_PROJECT_NAME} autopilot_plugin_common_resource
     PREFIX "/json"
-    FILES PowerModulePresets.json
+    FILES
+        PowerModulePresets.json
 )
 
-qt_add_resources(${CMAKE_PROJECT_NAME} autopilot_plugin_common_images
+qt_add_resources(
+    ${CMAKE_PROJECT_NAME} autopilot_plugin_common_images
     PREFIX "/res"
     BASE "${CMAKE_SOURCE_DIR}/resources"
     FILES
@@ -65,7 +70,8 @@ qt_add_resources(${CMAKE_PROJECT_NAME} autopilot_plugin_common_images
 
 # Airframe icons. URL form: /qmlimages/Airframe/<name>.svg, populated dynamically
 # from PX4 AirframeFactMetaData.xml image="..." values and APM frame-class lookups.
-qt_add_resources(${CMAKE_PROJECT_NAME} autopilot_plugin_common_airframes
+qt_add_resources(
+    ${CMAKE_PROJECT_NAME} autopilot_plugin_common_airframes
     PREFIX "/qmlimages/Airframe"
     BASE "${CMAKE_SOURCE_DIR}/src/AutoPilotPlugins/Common/Images"
     FILES
@@ -106,7 +112,8 @@ qt_add_resources(${CMAKE_PROJECT_NAME} autopilot_plugin_common_airframes
         "${CMAKE_SOURCE_DIR}/src/AutoPilotPlugins/Common/Images/YPlus.svg"
 )
 
-qt_add_resources(${CMAKE_PROJECT_NAME} autopilot_plugin_common_qmlimages
+qt_add_resources(
+    ${CMAKE_PROJECT_NAME} autopilot_plugin_common_qmlimages
     PREFIX "/qmlimages"
     BASE "${CMAKE_SOURCE_DIR}/src/AutoPilotPlugins/Common/Images"
     FILES
