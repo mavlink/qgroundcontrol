@@ -4,6 +4,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 
 import QGroundControl
+import QGroundControl.AutoPilotPlugins.Common
 import QGroundControl.FactControls
 import QGroundControl.Controls
 
