@@ -157,10 +157,8 @@ set(QGC_MAVLINK_GIT_REPO
     "https://github.com/mavlink/mavlink.git"
     CACHE STRING "MAVLink repository URL"
 )
-set(QGC_MAVLINK_GIT_TAG
-    "4e2d89b80930fcf03b5f55b50adffa43547e1157"
-    CACHE STRING "MAVLink repository commit/tag"
-)
+include("${CMAKE_CURRENT_LIST_DIR}/modules/MavlinkGitTag.cmake")
+qgc_set_mavlink_git_tag_default("4e2d89b80930fcf03b5f55b50adffa43547e1157")
 set(QGC_MAVLINK_DIALECT
     "all"
     CACHE STRING "MAVLink dialect"
