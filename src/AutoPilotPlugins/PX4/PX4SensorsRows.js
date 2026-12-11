@@ -1,6 +1,6 @@
 .pragma library
 
-// Row definitions and sensor logic for SensorsSetup.qml, with the parameter rows in the PX4ConfigRows.js schema plus:
+// Row definitions and sensor logic for SensorsSetup.qml, with the parameter rows in the ConfigRows.js schema plus:
 // Row:  advanced?                    puts the row on the page's Advanced tab instead of the Calibration tab
 //       hiddenWhenFixedOrientation?  hides the row when the vehicle's sensors have a fixed orientation
 // Cell: shownWhen?                   { param, value } shows the cell only while the parameter is above value
@@ -367,7 +367,7 @@ function rowShown(row, fixedOrientation) {
     return !(row.hiddenWhenFixedOrientation && fixedOrientation)
 }
 
-/// The groups of one tab of the page: the groups from PX4ConfigRows.js groupRows() with only the rows on that tab,
+/// The groups of one tab of the page: the groups from ConfigRows.js groupRows() with only the rows on that tab,
 /// and without the groups which have none. advanced selects the Advanced tab, otherwise the Calibration tab.
 function tabGroups(groups, advanced) {
     return groups.map(function (group) {

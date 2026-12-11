@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
 
-import "../../../../src/AutoPilotPlugins/PX4/PX4ConfigRows.js" as ConfigRows
+import "../../../../src/AutoPilotPlugins/Common/ConfigRows.js" as ConfigRows
 import "../../../../src/AutoPilotPlugins/PX4/PX4EscRows.js" as Rows
 
 /// Tests the row definitions and output protocol logic behind PX4EscComponent.qml.

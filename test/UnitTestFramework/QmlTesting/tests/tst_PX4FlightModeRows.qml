@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
 
-import "../../../../src/AutoPilotPlugins/PX4/PX4ConfigRows.js" as ConfigRows
+import "../../../../src/AutoPilotPlugins/Common/ConfigRows.js" as ConfigRows
 import "../../../../src/AutoPilotPlugins/PX4/PX4FlightModeRows.js" as Rows
 
 /// Tests the pure row-definition and RC logic behind PX4FlightModes.qml.

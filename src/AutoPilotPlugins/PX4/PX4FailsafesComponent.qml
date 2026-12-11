@@ -6,7 +6,7 @@ import QGroundControl.AutoPilotPlugins.Common
 import QGroundControl.Controls
 import QGroundControl.FactControls
 
-import "PX4ConfigRows.js" as ConfigRows
+import "../Common/ConfigRows.js" as ConfigRows
 import "PX4FailsafeRows.js" as FailsafeRows
 
 SetupPage {
@@ -190,7 +190,7 @@ SetupPage {
                                     id: severityDotComponent
 
                                     SeverityDot {
-                                        severity: FailsafeRows.actionSeverity(paramCell.modelData, paramCell.fact ? paramCell.fact.rawValue : undefined)
+                                        severity: ConfigRows.actionSeverity(paramCell.modelData, paramCell.fact ? paramCell.fact.rawValue : undefined)
                                     }
                                 }
 
@@ -199,7 +199,7 @@ SetupPage {
                                     visible:    paramCell.modelData.fixed !== undefined
 
                                     SeverityDot {
-                                        severity:   FailsafeRows.actionSeverity(paramCell.modelData)
+                                        severity:   ConfigRows.actionSeverity(paramCell.modelData)
                                         visible:    paramCell.modelData.severity !== undefined
                                     }
 

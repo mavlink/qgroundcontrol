@@ -1,6 +1,6 @@
 .pragma library
 
-// Row definitions for PX4FailsafesComponent.qml, in the PX4ConfigRows.js schema plus:
+// Row definitions for PX4FailsafesComponent.qml, in the ConfigRows.js schema plus:
 // Row:  warnOnly?   the failsafe only warns
 // Cell: severity?   marks an action. A string for a fixed action, or a map of the parameter's raw values to a
 //                   severity: none, warning, fallback, hold, return, land or terminate
@@ -290,14 +290,4 @@ function failsafeRows() {
             ]
         }
     ]
-}
-
-/// Severity key for an action cell: none, warning, fallback, hold, return, land or terminate.
-/// rawValue is the parameter's raw value, ignored for a fixed action.
-function actionSeverity(cell, rawValue) {
-    if (typeof cell.severity === "string") {
-        return cell.severity
-    }
-    var severity = cell.severity ? cell.severity[rawValue] : undefined
-    return severity === undefined ? "none" : severity
 }

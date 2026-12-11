@@ -1,6 +1,6 @@
 .pragma library
 
-// Row definitions for PX4EscComponent.qml, in the PX4ConfigRows.js schema plus:
+// Row definitions for PX4EscComponent.qml, in the ConfigRows.js schema plus:
 // Row:  outputs?    "dshot" shows the row only while an output group is set to DShot
 // Cell: shownWhen?  { param, value } shows the cell only while the parameter is above value
 

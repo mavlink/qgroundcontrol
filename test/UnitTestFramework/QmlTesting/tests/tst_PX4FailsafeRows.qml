@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
 
-import "../../../../src/AutoPilotPlugins/PX4/PX4ConfigRows.js" as ConfigRows
+import "../../../../src/AutoPilotPlugins/Common/ConfigRows.js" as ConfigRows
 import "../../../../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" as Rows
 
 /// Tests the pure row-definition and filtering logic behind PX4FailsafesComponent.qml.
@@ -266,11 +266,11 @@ TestCase {
     function test_actionSeverity(data) {
         var cell = _cellForParam(data.param)
         verify(cell, "unknown parameter " + data.param)
-        compare(Rows.actionSeverity(cell, data.value), data.severity)
+        compare(ConfigRows.actionSeverity(cell, data.value), data.severity)
     }
 
     function test_actionSeverity_fixedCellIgnoresText() {
-        compare(Rows.actionSeverity({ fixed: "Zurueck", severity: "return" }), "return")
+        compare(ConfigRows.actionSeverity({ fixed: "Zurueck", severity: "return" }), "return")
     }
 
     function test_rowDefinitions_actionsHaveSeverity() {

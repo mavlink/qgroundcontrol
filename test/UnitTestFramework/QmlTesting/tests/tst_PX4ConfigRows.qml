@@ -1,11 +1,11 @@
 import QtQuick
 import QtTest
 
-import "../../../../src/AutoPilotPlugins/PX4/PX4ConfigRows.js" as Rows
+import "../../../../src/AutoPilotPlugins/Common/ConfigRows.js" as Rows
 
 /// Tests the logic shared by the row-based PX4 setup pages.
 TestCase {
-    name: "PX4ConfigRowsTest"
+    name: "ConfigRowsTest"
 
     // A delegate gets a copy of its row, not the object in the group
     function _copy(row) {

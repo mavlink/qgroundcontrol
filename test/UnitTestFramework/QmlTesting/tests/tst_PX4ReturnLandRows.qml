@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
 
-import "../../../../src/AutoPilotPlugins/PX4/PX4ConfigRows.js" as ConfigRows
+import "../../../../src/AutoPilotPlugins/Common/ConfigRows.js" as ConfigRows
 import "../../../../src/AutoPilotPlugins/PX4/PX4ReturnLandRows.js" as Rows
 
 /// Tests the row definitions and vehicle filtering behind PX4ReturnLandComponent.qml.
