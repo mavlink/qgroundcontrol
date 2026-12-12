@@ -51,20 +51,19 @@ private:
 /// hand, as it adds one for each SSRC and payload type it receives, and what the bin plugs for them runs.
 struct RtspSource
 {
-    RtspSource()
-        : bin(GStreamer::SourceFactory::create(QStringLiteral("rtsp://127.0.0.1:8554/test"),
-                                               GStreamer::SourceFactory::Config{}))
+    explicit RtspSource(const GStreamer::SourceFactory::Config& config = {})
+        : bin(GStreamer::SourceFactory::create(QStringLiteral("rtsp://127.0.0.1:8554/test"), config))
         , source(GstTest::findByFactory(bin.get(), "rtspsrc"))
     {
         started = source && gst_element_set_locked_state(source.get(), TRUE) &&
                   (gst_element_set_state(bin.get(), GST_STATE_PAUSED) != GST_STATE_CHANGE_FAILURE);
     }
 
-    /// An RTP pad of video in @p encoding, added to rtspsrc: null when it refuses it. rtspsrc owns the pad.
-    GstPad* addPad(const QByteArray& name, const QByteArray& encoding) const
+    /// An RTP pad of @p media in @p encoding, added to rtspsrc: null when it refuses it. rtspsrc owns the pad.
+    GstPad* addPad(const QByteArray& name, const QByteArray& encoding, const char* media = "video") const
     {
         const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(
-            gst_caps_new_simple("application/x-rtp", "media", G_TYPE_STRING, "video", "clock-rate", G_TYPE_INT, 90000,
+            gst_caps_new_simple("application/x-rtp", "media", G_TYPE_STRING, media, "clock-rate", G_TYPE_INT, 90000,
                                 "encoding-name", G_TYPE_STRING, encoding.constData(), nullptr));
         GstPadTemplate* const padTemplate = gst_pad_template_new("rtp", GST_PAD_SRC, GST_PAD_SOMETIMES, caps.get());
         GstPad* const pad = gst_pad_new_from_template(padTemplate, name.constData());
@@ -336,30 +335,36 @@ void GstSourceFactoryTest::_testSourceFactoryRtspTimestampsTcpPackets()
     QCOMPARE(tcpTimestamp, TRUE);
 }
 
-void GstSourceFactoryTest::_testSourceFactoryRtspSelectsOnlyVideoStreams_data()
+void GstSourceFactoryTest::_testSourceFactoryRtspSelectsStreams_data()
 {
     QTest::addColumn<QString>("capsName");
     QTest::addColumn<QString>("media");
+    QTest::addColumn<bool>("audio");
     QTest::addColumn<bool>("expectedSelected");
 
     // Before the first SETUP rtspsrc passes SDP-derived caps that are still named application/x-unknown.
     const QString sdpCaps = QStringLiteral("application/x-unknown");
-    QTest::newRow("video") << sdpCaps << QStringLiteral("video") << true;
-    QTest::newRow("audio") << sdpCaps << QStringLiteral("audio") << false;
-    QTest::newRow("metadata") << sdpCaps << QStringLiteral("application") << false;
+    QTest::newRow("video") << sdpCaps << QStringLiteral("video") << false << true;
+    QTest::newRow("audio") << sdpCaps << QStringLiteral("audio") << false << false;
+    QTest::newRow("metadata") << sdpCaps << QStringLiteral("application") << false << false;
+    QTest::newRow("video with audio") << sdpCaps << QStringLiteral("video") << true << true;
+    QTest::newRow("audio wanted") << sdpCaps << QStringLiteral("audio") << true << true;
+    QTest::newRow("metadata with audio") << sdpCaps << QStringLiteral("application") << true << false;
     // On reconnect the stream caps already carry the transport media type.
-    QTest::newRow("reconnect-video") << QStringLiteral("application/x-rtp") << QStringLiteral("video") << true;
+    QTest::newRow("reconnect-video") << QStringLiteral("application/x-rtp") << QStringLiteral("video") << false << true;
 }
 
-void GstSourceFactoryTest::_testSourceFactoryRtspSelectsOnlyVideoStreams()
+void GstSourceFactoryTest::_testSourceFactoryRtspSelectsStreams()
 {
     GSTTEST_SKIP_UNLESS_FACTORIES("rtspsrc");
 
     QFETCH(QString, capsName);
     QFETCH(QString, media);
+    QFETCH(bool, audio);
     QFETCH(bool, expectedSelected);
 
     GStreamer::SourceFactory::Config config;
+    config.audio = audio;
     const GStreamer::GstElementPtr bin = GstTest::createSource(QStringLiteral("rtsp://127.0.0.1:8554/test"), config);
     QVERIFY(bin);
 
@@ -900,6 +905,56 @@ void GstSourceFactoryTest::_testSourceFactoryRtspFollowsStreamToNewPad()
         QVERIFY(RtspSource::pushAccessUnit(second, 2222, keyframe));
         QCOMPARE(packets.load(), int(keyframe.size()));
     }
+}
+
+void GstSourceFactoryTest::_testSourceFactoryRtspExposesAudioPad_data()
+{
+    QTest::addColumn<bool>("audio");
+
+    QTest::newRow("audio wanted") << true;
+    QTest::newRow("video only") << false;
+}
+
+void GstSourceFactoryTest::_testSourceFactoryRtspExposesAudioPad()
+{
+    QFETCH(bool, audio);
+
+    GSTTEST_SKIP_UNLESS_FACTORIES("rtspsrc");
+
+    GStreamer::SourceFactory::Config config;
+    config.audio = audio;
+    const RtspSource rtsp(config);
+    QVERIFY(rtsp.started);
+
+    // rtspsrc names its pads recv_rtp_src_<stream>_<SSRC>_<payload type>; the audio is the session's stream 1.
+    GstPad* const first = rtsp.addPad("recv_rtp_src_1_1111_97", "MPEG4-GENERIC", "audio");
+    QVERIFY(first);
+    const GStreamer::GstElementPtr parser = GstTest::findByFactory(rtsp.bin.get(), "parsebin");
+    const GStreamer::GstPadPtr parserSink =
+        GStreamer::adoptPad(parser ? gst_element_get_static_pad(parser.get(), "sink") : nullptr);
+    QVERIFY(parserSink);
+    QVERIFY2(!gst_pad_is_linked(parserSink.get()), "the audio must not reach the video parser");
+
+    const GStreamer::GstPadPtr exposed =
+        GStreamer::adoptPad(gst_element_get_static_pad(rtsp.bin.get(), GStreamer::SourceFactory::kAudioPadName));
+    QCOMPARE(bool(exposed), audio);
+    if (!audio) {
+        return;
+    }
+    QVERIFY(GStreamer::SourceFactory::isAudioPad(exposed.get()));
+    const auto target = [&exposed]() {
+        return GStreamer::adoptPad(gst_ghost_pad_get_target(GST_GHOST_PAD(exposed.get())));
+    };
+    QCOMPARE(target().get(), first);
+
+    // Another audio stream of the session is not heard.
+    QVERIFY(rtsp.addPad("recv_rtp_src_2_2222_0", "PCMU", "audio"));
+    QCOMPARE(target().get(), first);
+
+    // The camera's audio encoder started over under a new SSRC: its pad carries the audio from now on.
+    GstPad* const restarted = rtsp.addPad("recv_rtp_src_1_3333_97", "MPEG4-GENERIC", "audio");
+    QVERIFY(restarted);
+    QCOMPARE(target().get(), restarted);
 }
 
 void GstSourceFactoryTest::_testTransportFor_data()

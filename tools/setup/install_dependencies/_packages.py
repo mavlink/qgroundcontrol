@@ -129,6 +129,9 @@ DEBIAN_PACKAGES: dict[str, list[str]] = {
         "libjpeg-dev",
         "libvpx-dev",
         "libopenh264-dev",
+        # The alsa and pulseaudio plugins.
+        "libasound2-dev",
+        "libpulse-dev",
     ],
     # Cerbero's Android GStreamer builds (build_gstreamer.py --platform android);
     # Cerbero bootstraps the NDK and target toolchain itself, and installs more packages with apt

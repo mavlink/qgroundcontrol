@@ -213,6 +213,10 @@ std::optional<PipelineSession::Failure> PipelineSession::start()
     sourceConfig.doRetransmission = (_settings.rtpJitterLatencyMs >= kMinRetransmissionLatencyMs) &&
                                     (sourceConfig.jitterBuffer != GStreamer::SourceFactory::JitterBuffer::None);
     sourceConfig.rtspTcpTimeout = _settings.timings.rtspTcpTimeout;
+    sourceConfig.audio = _settings.audio;
+    if (_settings.audio) {
+        _audio = std::make_unique<AudioBranch>(_pipeline.get(), _settings.redactedUri);
+    }
     // Floating: the pipeline takes it over.
     _source = GStreamer::SourceFactory::create(_settings.uri, sourceConfig);
     if (!_source || !gst_bin_add(GST_BIN(_pipeline.get()), _source)) {
@@ -340,6 +344,7 @@ void PipelineSession::shutdown()
         qCDebug(GstVideoReceiverLog) << "Stopped" << _settings.redactedUri;
     }
     _pipeline.reset();
+    _audio.reset();
     _tee = nullptr;
     _source = nullptr;
 }
@@ -426,6 +431,12 @@ void PipelineSession::_onBusError(GstMessage* message)
         _recording->onBusError(message, error.get(), text, debug.get());
         return;
     }
+    if (branch == GStreamer::PipelineBranch::Audio) {
+        if (_audio) {
+            _audio->onError(text, debug.get());
+        }
+        return;
+    }
 
     const char* const debugText = debug ? debug.get() : "(none)";
     if (_phase != Phase::Running) {
@@ -507,6 +518,14 @@ void PipelineSession::_linkSourcePad(GstPad* pad)
     _dotDumper.dump(_pipeline.get(), "pipeline-with-new-source-pad");
 }
 
+void PipelineSession::_linkAudioPad(GstPad* pad)
+{
+    if (_audio) {
+        (void) _audio->link(pad);
+    }
+    _dotDumper.dump(_pipeline.get(), "pipeline-with-audio");
+}
+
 void PipelineSession::_onFirstFrame()
 {
     if (_streaming) {
@@ -531,9 +550,11 @@ void PipelineSession::_logLatency()
 GstBusSyncReply PipelineSession::_onBusSync(GstMessage* message)
 {
     if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_ERROR) {
+        // Pinned now, while the source is still in its branch: an element that fails to start is taken out of the
+        // pipeline before the message is handled, and would then be blamed on the pipeline.
+        const GStreamer::PipelineBranch branch = GStreamer::pinBranch(GST_MESSAGE_SRC(message));
         // Closed now, before the failing element returns its flow error: the valve reports OK for a push that fails
         // after drop was set, which keeps the error out of the tee and so out of the other branch.
-        const GStreamer::PipelineBranch branch = GStreamer::branchOf(GST_MESSAGE_SRC(message));
         GstElement* const valve = (branch == GStreamer::PipelineBranch::Decoding)
                                       ? _displayValve
                                       : ((branch == GStreamer::PipelineBranch::Recording) ? _recordingValve : nullptr);
@@ -550,7 +571,12 @@ void PipelineSession::_onSourcePadAdded(GstElement* source, GstPad* pad, gpointe
 
     // Runs on a streaming thread; the pipeline is only changed on the worker.
     self->_post(GStreamer::holdPadUntilLinked(pad, [self, padSource = GStreamer::shareObject(source)](GstPad* newPad) {
-        if (padSource.get() == self->_source) {
+        if (padSource.get() != self->_source) {
+            return;
+        }
+        if (GStreamer::SourceFactory::isAudioPad(newPad)) {
+            self->_linkAudioPad(newPad);
+        } else {
             self->_linkSourcePad(newPad);
         }
     }));

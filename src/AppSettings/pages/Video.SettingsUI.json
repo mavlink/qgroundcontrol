@@ -10,6 +10,7 @@
         "tilesShown": "QGroundControl.settingsManager.videoSettings.maxVideoTiles.rawValue > 0",
         "usbCamera": "QGroundControl.videoManager.hasUvcCamera",
         "rtpLatencyVisible": "!QGroundControl.settingsManager.videoSettings.lowLatencyMode.rawValue",
+        "gstreamerBackend": "QGroundControl.settingsManager.videoSettings.videoBackend.rawValue === VideoSettings.VideoBackendGStreamer",
         "decoderSettings": "QGroundControl.settingsManager.videoSettings.backendTakesDecoderSettings(QGroundControl.settingsManager.videoSettings.videoBackend.rawValue)",
         "recordingEncoded": "QGroundControl.videoManager.isUvc || (isStreamSource && QGroundControl.videoManager.primaryStream.encodesRecordings)"
     },
@@ -96,7 +97,7 @@
         },
         {
             "heading": "Settings",
-            "keywords": ["aspect ratio", "low latency", "decoder", "hardware decode", "disable when disarmed", "gpu", "zero-copy", "backend", "gstreamer", "qt multimedia", "ffmpeg", "tiles"],
+            "keywords": ["aspect ratio", "low latency", "decoder", "hardware decode", "disable when disarmed", "gpu", "zero-copy", "backend", "gstreamer", "qt multimedia", "ffmpeg", "tiles", "audio", "sound"],
             "showWhen": "!sourceDisabled && isStreamSource",
             "controls": [
                 {
@@ -120,6 +121,10 @@
                 {
                     "setting": "videoSettings.rtpJitterLatencyMs",
                     "showWhen": "rtpLatencyVisible && decoderSettings"
+                },
+                {
+                    "setting": "videoSettings.audioEnabled",
+                    "showWhen": "gstreamerBackend"
                 },
                 {
                     "setting": "videoSettings.rtspAutoReconnect"

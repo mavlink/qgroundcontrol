@@ -37,6 +37,8 @@ public:
     DEFINE_SETTINGFACT(disableWhenDisarmed)
     DEFINE_SETTINGFACT(lowLatencyMode)
     DEFINE_SETTINGFACT(rtpJitterLatencyMs)
+    /// For RTSP streams the GStreamer backend plays only.
+    DEFINE_SETTINGFACT(audioEnabled)
     /// For streams of every transport, despite its name, which is the one settings are stored under.
     DEFINE_SETTINGFACT(rtspAutoReconnect)
     DEFINE_SETTINGFACT(videoBackend)

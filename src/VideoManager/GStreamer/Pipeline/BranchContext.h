@@ -19,6 +19,7 @@ enum class PipelineBranch
     None,  ///< The source, the tee, or the pipeline itself.
     Decoding,
     Recording,
+    Audio,  ///< The AudioBranch, behind the source's audio pad rather than the tee.
 };
 
 inline GQuark pipelineBranchQuark()
@@ -44,6 +45,17 @@ inline PipelineBranch branchOf(GstObject* object)
         current = adoptObject(gst_object_get_parent(current.get()));
     }
     return PipelineBranch::None;
+}
+
+/// Marks @p object with the branch of its nearest marked ancestor and returns it, so the object keeps its branch once
+/// it is taken out of the bin it was found in.
+inline PipelineBranch pinBranch(GstObject* object)
+{
+    const PipelineBranch branch = branchOf(object);
+    if (object && (branch != PipelineBranch::None)) {
+        g_object_set_qdata(G_OBJECT(object), pipelineBranchQuark(), GINT_TO_POINTER(static_cast<int>(branch)));
+    }
+    return branch;
 }
 
 }  // namespace GStreamer
