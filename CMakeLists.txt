@@ -120,6 +120,15 @@ endif()
 # ----------------------------------------------------------------------------
 # Project Declaration
 # ----------------------------------------------------------------------------
+# CMake 4.5 treats qt-cmake's bin/../ path as a toolchain change inside try_compile().
+# Keep the preset or -D toolchain instead of letting the probe inherit the wrapper's default.
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 4.5
+   AND CMAKE_TOOLCHAIN_FILE
+   AND NOT "$ENV{CMAKE_TOOLCHAIN_FILE}" STREQUAL "${CMAKE_TOOLCHAIN_FILE}"
+)
+    unset(ENV{CMAKE_TOOLCHAIN_FILE}) # cmake-lint: disable=W0106
+endif()
+
 project(
     ${QGC_APP_NAME}
     VERSION ${QGC_APP_VERSION}
