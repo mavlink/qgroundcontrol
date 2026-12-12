@@ -1,8 +1,7 @@
-name: pre-commit
+name: pre-commit-required
 
 # Every path, including docs and translations: the hooks select their own files, and a changed docs lint
-# configuration also rechecks every English page. With no path filter the check reports on every pull
-# request and merge group, so a ruleset can require it (none does today).
+# configuration also rechecks every English page.
 on:
   push:
     branches:
@@ -46,18 +45,6 @@ jobs:
         with:
           groups: dev
 
-      - name: Check for QML changes
-        id: qml
-        run: python3 ./tools/pre_commit.py --changed --needs-qt
-
-      - name: Install Qt (for qmllint)
-        if: steps.qml.outputs.needs-qt == 'true'
-        uses: ./.github/actions/qt-install
-        with:
-          host: linux
-          arch: linux_gcc_64
-          archives: qtbase qtdeclarative icu
-
       # Hook environments are reused across config changes; prek reinstalls unhealthy ones. Its
       # download and build caches (Go modules, uv, npm) are only needed while installing hooks.
       - name: Restore prek environments
@@ -73,7 +60,7 @@ jobs:
 
       # Later steps run after hook failures through their !cancelled()/always() conditions.
       - name: Run pre-commit
-        run: python3 ./tools/pre_commit.py --ci --changed --results-dir pre-commit-results
+        run: python3 ./tools/pre_commit.py --ci --changed --category required --results-dir pre-commit-results
 
       # Pull requests restore the base branch's environments without adding cache entries. prek
       # installs only the environments of hooks that run, so a push that misses the cache prepares

@@ -61,6 +61,7 @@ PRE_SETUP_PYTHON_SCRIPTS: tuple[str, ...] = (
     "tools/setup/install_python.py",  # setup-python's own installer
     "tools/setup/install_uv.py",  # VM and runner-image provisioning
     # Local setup scripts, run with the host python3 before tools/.venv exists.
+    "tools/pre_commit.py",
     "tools/setup/build_gstreamer.py",
 )
 

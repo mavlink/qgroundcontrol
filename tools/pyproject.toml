@@ -17,6 +17,7 @@ precommit = [
   # prek runs .pre-commit-config.yaml; pre-commit stays as a fallback runner for one release.
   "prek==0.6.1",
   "pre-commit",
+  "pyyaml>=6",
 ]
 test = [
   {include-group = "scripts"},

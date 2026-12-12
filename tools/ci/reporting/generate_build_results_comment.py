@@ -67,6 +67,7 @@ STATE_LABELS = {
 _STATE_ICONS = {state: label.split(" ", 1)[0] for state, label in STATE_LABELS.items()}
 _PENDING = {"pending", "running", "action_required"}
 _FAILED_JOB_CONCLUSIONS = {"failure", "timed_out", "startup_failure"}
+_ADVISORY_WORKFLOWS = {"pre-commit-required-wip", "pre-commit-optional"}
 # Inputs relative to --base-dir, where build-results.yml's steps write them; an environment
 # variable of the same name overrides each.
 INPUT_PATHS = {
@@ -598,9 +599,13 @@ def render_verdict(report: Report) -> str:
         name
         for name, state in [
             *((entry.get("name", ""), _state(entry)) for entry in report.platforms),
-            ("pre-commit", _state(report.precommit_run)),
+            ("pre-commit-required", _state(report.precommit_run)),
             ("Code Analysis", _state(report.analysis_run)),
-            *((entry.get("name", ""), _state(entry)) for entry in report.others),
+            *(
+                (entry.get("name", ""), _state(entry))
+                for entry in report.others
+                if entry.get("name") not in _ADVISORY_WORKFLOWS
+            ),
         ]
         if state == "failure"
     ]
@@ -725,7 +730,7 @@ def render_table(report: Report) -> str:
     hooks = report.precommit
     rows.append(
         [
-            "pre-commit",
+            "pre-commit-required",
             STATE_LABELS.get(_state(report.precommit_run), "—"),
             _duration_cell(report.precommit_run),
             _counts(hooks.passed, hooks.failed, hooks.skipped, "hooks: ") if hooks else "—",
@@ -879,13 +884,15 @@ def _excerpt_block(case: JUnitCase, limits: Limits) -> str:
 def render_failures(report: Report, limits: Limits) -> str:
     job_lines: list[str] = []
     for entry in [*report.platforms, report.precommit_run, report.analysis_run, *report.others]:
-        if entry and _state(entry) == "failure":
+        if entry and _state(entry) == "failure" and entry.get("name") not in _ADVISORY_WORKFLOWS:
             name = str(entry.get("name", ""))
             jobs = _failed_jobs(entry)
-            if name == "pre-commit" and report.precommit and report.precommit.failed_hooks:
+            if name == "pre-commit-required" and report.precommit and report.precommit.failed_hooks:
                 hooks = ", ".join(code_span(hook) for hook in report.precommit.failed_hooks[:10])
                 url = str(jobs[0].get("url", "")) if jobs else str(entry.get("url", ""))
-                job_lines.append(f"- **pre-commit** · failed hooks: {hooks} · {_link('log', url)}")
+                job_lines.append(
+                    f"- **pre-commit-required** · failed hooks: {hooks} · {_link('log', url)}"
+                )
                 continue
             if not jobs:
                 job_lines.append(

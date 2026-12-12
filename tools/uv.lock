@@ -1969,6 +1969,7 @@ build = [
     { name = "packaging" },
     { name = "pre-commit" },
     { name = "prek" },
+    { name = "pyyaml" },
     { name = "rust-just" },
 ]
 coverage = [
@@ -2024,6 +2025,7 @@ lint = [
 precommit = [
     { name = "pre-commit" },
     { name = "prek" },
+    { name = "pyyaml" },
 ]
 qt = [
     { name = "aqtinstall" },
@@ -2085,6 +2087,7 @@ build = [
     { name = "packaging", specifier = ">=24" },
     { name = "pre-commit" },
     { name = "prek", specifier = "==0.6.1" },
+    { name = "pyyaml", specifier = ">=6" },
     { name = "rust-just", specifier = ">=1.55.1" },
 ]
 coverage = [
@@ -2141,6 +2144,7 @@ lint = [
 precommit = [
     { name = "pre-commit" },
     { name = "prek", specifier = "==0.6.1" },
+    { name = "pyyaml", specifier = ">=6" },
 ]
 qt = [
     { name = "aqtinstall", git = "https://github.com/miurahr/aqtinstall?rev=6f0f842da47c744cdc814cd94da9828d934d7bf0" },
