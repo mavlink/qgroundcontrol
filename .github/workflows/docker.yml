@@ -167,7 +167,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # SBOM generation and vulnerability scans run on pushes and manual runs; PRs skip them.
+      # CPM inventories and scans run only on pushes and manual runs.
       - name: Generate CPM dependency SBOM
         if: github.event_name != 'pull_request'
         env:
@@ -219,7 +219,7 @@ jobs:
           category: 'grype-${{ matrix.platform }}'
 
       - name: Generate builder image SBOM
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' || strategy.job-index == 0
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: ${{ steps.docker-build.outputs.image }}
@@ -227,6 +227,12 @@ jobs:
           output-file: image-sbom.cdx.json
           upload-artifact: false
           upload-release-assets: false
+
+      - name: Validate builder image SBOM
+        if: github.event_name == 'pull_request' && strategy.job-index == 0
+        uses: ./.github/actions/validate-image-sbom
+        with:
+          file: image-sbom.cdx.json
 
       - name: Scan builder image
         if: github.event_name != 'pull_request'

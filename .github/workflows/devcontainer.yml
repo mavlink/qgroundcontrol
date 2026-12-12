@@ -15,6 +15,7 @@ on:
     paths:
       - '.devcontainer/**'
       - '.dockerignore'
+      - '.github/actions/validate-image-sbom/**'
       - '.github/build-config.json'
       - '.github/workflows/devcontainer.yml'
       - 'deploy/docker/Dockerfile'
@@ -44,6 +45,7 @@ on:
     paths:
       - '.devcontainer/**'
       - '.dockerignore'
+      - '.github/actions/validate-image-sbom/**'
       - '.github/build-config.json'
       - '.github/workflows/devcontainer.yml'
       - 'deploy/docker/Dockerfile'
@@ -218,9 +220,9 @@ jobs:
           push: never
           runCmd: qtpaths --qt-version && test -f .vscode/settings.json
 
-      # Pushes and manual runs inventory and scan the image; pull requests skip it.
+      # Pull requests check one local inventory without publishing it.
       - name: Generate image SBOM
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' || strategy.job-index == 0
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: qgc-dev:ci
@@ -228,6 +230,12 @@ jobs:
           output-file: image-sbom.cdx.json
           upload-artifact: false
           upload-release-assets: false
+
+      - name: Validate dev container image SBOM
+        if: github.event_name == 'pull_request' && strategy.job-index == 0
+        uses: ./.github/actions/validate-image-sbom
+        with:
+          file: image-sbom.cdx.json
 
       - name: Install Grype
         if: github.event_name != 'pull_request'

@@ -1,11 +1,34 @@
-"""Repository-wide rules for the runs a newer run may cancel, the runs that upload to an app store, and the token that opens bot pull requests."""
+"""Repository-wide rules for workflow conditions, publication and bot pull requests."""
 
 from __future__ import annotations
 
 import re
 
 from ..._helpers import evaluate_expression, load_workflow, workflow_names
-from .._workflows import step_groups, uses_action
+from .._workflows import local_action, step_groups, uses_action
+
+
+def test_image_inventory_validation_follows_generation_on_pull_requests() -> None:
+    checked = set()
+    for label, _, steps in step_groups(workflows=True, actions=False):
+        for index, producer in enumerate(steps):
+            if not uses_action(producer, "anchore/sbom-action") or "image" not in producer["with"]:
+                continue
+            (validator,) = [
+                step for step in steps[index + 1 :] if local_action(step) == "validate-image-sbom"
+            ]
+            assert producer["with"]["output-file"] == validator["with"]["file"], label
+            assert producer["with"]["upload-artifact"] is False, label
+            assert producer["with"]["upload-release-assets"] is False, label
+            for event in ("pull_request", "push", "workflow_dispatch"):
+                for job in (0, 1):
+                    context = {"github": {"event_name": event}, "strategy": {"job-index": job}}
+                    generated = evaluate_expression(producer.get("if", "true"), context)
+                    validated = evaluate_expression(validator.get("if", "true"), context)
+                    assert generated is (event != "pull_request" or job == 0), label
+                    assert validated is (event == "pull_request" and job == 0), label
+            checked.add(label)
+    assert {"docker.yml:build", "devcontainer.yml:build"} <= checked
 
 
 def _cancels_in_progress(concurrency: object, event: str, ref: str) -> bool:

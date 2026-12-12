@@ -1,0 +1,27 @@
+name: Validate image SBOM
+description: Check a local image inventory against the CycloneDX 1.7 JSON schema
+
+inputs:
+  file:
+    description: CycloneDX JSON file produced by the image build
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Check inventory and schema
+      shell: bash
+      env:
+        SBOM: ${{ inputs.file }}
+      run: |
+        jq -e '.components | type == "array" and length > 0' "$SBOM" >/dev/null || {
+          echo "::error::Expected a nonempty image component inventory"
+          exit 1
+        }
+        # The validator prints the input document on errors. Keep image contents out of CI logs.
+        docker run --rm -i --network none \
+          docker.io/cyclonedx/cyclonedx-cli:0.33.1@sha256:252c2e26f468c25fea1e63ecde1bc3198ad6e9dbb57f5ed3236bddcb2281b3a7 \
+          validate --input-format json --input-version v1_7 --fail-on-errors < "$SBOM" >/dev/null || {
+          echo "::error::Could not validate the image SBOM as CycloneDX 1.7 JSON"
+          exit 1
+        }

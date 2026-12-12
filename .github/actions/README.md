@@ -39,6 +39,7 @@ is not used: on pull requests from forks the runner cannot load actions from the
 | `save-build-cache` | Save compiler and moc caches once per job after successful compilation, as a seven-day snapshot artifact on GitHub storage; release tags save none, and Cache Cleanup deletes superseded snapshots |
 | `setup-python` | Detect the cache backend, set up uv, and sync `tools/uv.lock` groups into `tools/.venv` on the Python named in `tools/.python-version` |
 | `test-phase` | Run the Unit and Integration suites through `run-unit-tests`, one job-summary section each |
+| `validate-image-sbom` | Check a local image inventory for components and CycloneDX 1.7 JSON schema conformance without uploading it |
 | `verify-executable` | Boot-test a built binary, AppImage, DMG, or Windows executable from its directory (a DMG's bundle is first audited: signature, and every library its Mach-O files load); a failure uploads its diagnostics (7 days), linked from the job summary |
 
 ## External Action Reference Policy

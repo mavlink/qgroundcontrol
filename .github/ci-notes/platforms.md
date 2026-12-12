@@ -300,8 +300,11 @@ How CI runs, retries, and reports the application tests is described in
   `tools/ci/packaging/validate_native_package.py --install`, which validates, installs,
   smoke-tests, and always uninstalls the package. `attest_helper.py checksum` requires and
   verifies CPack's `.deb`/`.rpm` checksum sidecar and writes Arch's.
+- On pull requests the first Docker matrix job checks its local image inventory against the
+  CycloneDX 1.7 JSON schema and requires at least one component. It does not upload the inventory.
+  This checks the document format, not whether downstream tools can read it.
 - Pushes and manual runs generate CycloneDX SBOMs for CPM dependencies and the builder image and
-  scan them with Grype (SARIF to code scanning); PRs skip SBOMs and scans. CPM metadata is read
+  scan them with Grype (SARIF to code scanning). CPM metadata is read
   inside the builder, with the build tree mounted where it was built, so container-local
   dependency paths resolve. Master pushes submit the Ubuntu builder's CPM SPDX snapshot to the
   dependency graph.
@@ -317,8 +320,9 @@ How CI runs, retries, and reports the application tests is described in
 `devcontainer.yml` builds the Dockerfile's `devcontainer` target natively for amd64 and arm64 and
 smoke-tests it (`deploy/docker/smoke_devcontainer.py` builds and analyzes a small Qt program, and
 on amd64 compiles it for Android), then opens it through `devcontainer.json` with
-`devcontainers/ci` to check its features and `postCreateCommand`; pushes and manual runs also
-Grype-scan the image. Upstream `master` pushes that change its inputs publish
+`devcontainers/ci` to check its features and `postCreateCommand`. On pull requests the first matrix
+job runs the same local image inventory check as Docker. Pushes and manual runs also Grype-scan
+the image. Upstream `master` pushes that change its inputs publish
 `ghcr.io/mavlink/qgc-dev:latest`, release tags [on a `Stable*` branch](#release-tags) publish their
 version (with provenance and per-platform SBOM attestations), and pull requests, forks, and manual
 runs only build. `.devcontainer/devcontainer.json` reuses the published layers as a build cache.
