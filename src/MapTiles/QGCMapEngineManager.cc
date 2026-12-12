@@ -46,8 +46,7 @@ QGCMapEngineManager::QGCMapEngineManager(QObject* parent)
                    Qt::UniqueConnection);
 
     _networkMonitor = new QGCNetworkAvailabilityMonitor(this);
-    (void) connect(_networkMonitor, &QGCNetworkAvailabilityMonitor::availableChanged, this,
-                   &QGCMapEngineManager::networkAvailableChanged);
+    (void) connect(_networkMonitor, &QGCNetworkAvailabilityMonitor::availableChanged, this, &QGCMapEngineManager::networkAvailableChanged);
 }
 
 QGCMapEngineManager::~QGCMapEngineManager()
