@@ -12,7 +12,7 @@ class HorizontalFactValueGrid : public FactValueGrid
     QML_NAMED_ELEMENT(HorizontalFactValueGridTemplate)
 
 public:
-    explicit HorizontalFactValueGrid(QQuickItem *parent = nullptr);
+    explicit HorizontalFactValueGrid(QQuickItem* parent = nullptr);
 
     // clang-format off
     Q_PROPERTY(QString telemetryBarSettingsGroup MEMBER telemetryBarSettingsGroup CONSTANT)

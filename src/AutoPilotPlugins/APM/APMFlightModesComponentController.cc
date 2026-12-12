@@ -1,11 +1,12 @@
 #include "APMFlightModesComponentController.h"
+
+#include <QtCore/QVariant>
+
 #include "Fact.h"
 #include "ParameterManager.h"
 #include "Vehicle.h"
 
-#include <QtCore/QVariant>
-
-APMFlightModesComponentController::APMFlightModesComponentController(QObject *parent)
+APMFlightModesComponentController::APMFlightModesComponentController(QObject* parent)
     : FactPanelController(parent)
     , _simpleModeFact(parameterExists(-1, _simpleParamName) ? getParameterFact(-1, _simpleParamName) : nullptr)
     , _superSimpleModeFact(parameterExists(-1, _superSimpleParamName) ? getParameterFact(-1, _superSimpleParamName) : nullptr)
@@ -69,7 +70,7 @@ void APMFlightModesComponentController::channelValuesChanged(QVector<int> channe
     int channelValue = channelValues[flightModeChannel];
     if (channelValue != -1) {
         bool found = false;
-        static constexpr const int rgThreshold[] = { 1230, 1360, 1490, 1620, 1749 };
+        static constexpr const int rgThreshold[] = {1230, 1360, 1490, 1620, 1749};
         for (size_t i = 0; i < std::size(rgThreshold); i++) {
             if (channelValue <= rgThreshold[static_cast<size_t>(i)]) {
                 _activeFlightMode = static_cast<int>(i) + 1;

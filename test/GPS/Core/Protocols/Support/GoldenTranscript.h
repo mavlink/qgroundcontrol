@@ -51,8 +51,10 @@
 #include "GPSType.h"
 
 namespace GPSTest {
+
 class GPSTestClock;
 class ScriptedReceiver;
+
 }  // namespace GPSTest
 
 namespace GPSTest::Golden {

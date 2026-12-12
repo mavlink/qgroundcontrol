@@ -133,8 +133,7 @@ public:
     /// the field's frame) passes strictly below the field's estimate anywhere
     /// outside the first ignoreStartMeters and last ignoreEndMeters. False when
     /// either end has no altitude.
-    Q_INVOKABLE bool segmentBelowTerrain(const QGeoCoordinate& from, const QGeoCoordinate& to, double ignoreStartMeters,
-                                         double ignoreEndMeters) const;
+    Q_INVOKABLE bool segmentBelowTerrain(const QGeoCoordinate& from, const QGeoCoordinate& to, double ignoreStartMeters, double ignoreEndMeters) const;
 
     /// Coordinate of the rendered surface under screenPos: marches the camera's
     /// pick ray to its first crossing of z = terrain height(x, y) * zScale, so the pick
@@ -143,16 +142,14 @@ public:
     /// never negative); 0 reduces to a flat z=0 plane pick. The march is capped at
     /// the rendered range (maxRangeMultiplier * camera distance). Invalid coordinate
     /// when nothing is hit (sky pick) or camera is null.
-    Q_INVOKABLE QGeoCoordinate surfaceCoordinateAtScreenPoint(const GeoMapCamera* camera, const QPointF& screenPos,
-                                                              double zScale) const;
+    Q_INVOKABLE QGeoCoordinate surfaceCoordinateAtScreenPoint(const GeoMapCamera* camera, const QPointF& screenPos, double zScale) const;
 
     /// True when the rendered surface is between the camera and coordinate at its altitude (true meters), where a
     /// view of the scene does not show what is drawn there: the straight line between them is sampled as
     /// surfaceCoordinateAtScreenPoint marches its ray, up to the coordinate itself, which a surface it is on does
     /// not hide. zScale as there; nothing is hidden at 0. False without a camera, a finite altitude or a finite
     /// zScale.
-    Q_INVOKABLE bool surfaceHidesPoint(const GeoMapCamera* camera, const QGeoCoordinate& coordinate,
-                                       double zScale) const;
+    Q_INVOKABLE bool surfaceHidesPoint(const GeoMapCamera* camera, const QGeoCoordinate& coordinate, double zScale) const;
 
     /// SurfaceModel::kMaxRangeMultiplier, exposed so the scene camera's far
     /// clip plane can cover the full retained patch range
@@ -168,10 +165,7 @@ public:
 
     /// Network manager for tile imagery fetches, applied at the next
     /// setMapType (test injection seam)
-    void setTileImageNetworkManager(QNetworkAccessManager* networkManager)
-    {
-        _tileImageNetworkManager = networkManager;
-    }
+    void setTileImageNetworkManager(QNetworkAccessManager* networkManager) { _tileImageNetworkManager = networkManager; }
 
     bool statsEnabled() const { return _statsEnabled; }  // GCOVR_EXCL_LINE
 

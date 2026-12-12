@@ -10,7 +10,9 @@
 #include "VideoStreamStats.h"
 
 namespace GstQgc {
+
 struct SinkBin;
+
 }
 
 struct GstRecordingRequest

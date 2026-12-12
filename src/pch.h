@@ -12,8 +12,8 @@
 // Qt Core - fundamentals
 #include <QtCore/QByteArray>
 #include <QtCore/QCoreApplication>
-#include <QtCore/QDebug>
 #include <QtCore/QDateTime>
+#include <QtCore/QDebug>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
@@ -24,11 +24,11 @@
 #include <QtCore/QSettings>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
-#include <QtCore/QtGlobal>
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
 #include <QtCore/QVariant>
 #include <QtCore/QVariantList>
+#include <QtCore/QtGlobal>
 
 // Qt Core - JSON
 #include <QtCore/QJsonArray>

@@ -57,11 +57,9 @@ void OfflineMapImportExportUITest::_exportedSetRoundTripsThroughImport()
     QVERIFY2(manager->errorMessage().isEmpty(), qPrintable(manager->errorMessage()));
 
     QGCCachedTileSet* imported = nullptr;
-    QTRY_VERIFY2_WITH_TIMEOUT((imported = listedSetByName(spec.name)) != nullptr, "imported set not listed",
-                              kSettleTimeoutMs);
+    QTRY_VERIFY2_WITH_TIMEOUT((imported = listedSetByName(spec.name)) != nullptr, "imported set not listed", kSettleTimeoutMs);
     trackSetForCleanup(imported->id());
-    QVERIFY(findVisibleItemScrolled(QStringLiteral("offlineMaps_setRow_") + spec.name,
-                                    QStringLiteral("settingsPageFlickable")));
+    QVERIFY(findVisibleItemScrolled(QStringLiteral("offlineMaps_setRow_") + spec.name, QStringLiteral("settingsPageFlickable")));
 
     stopUI();
 }
@@ -86,13 +84,10 @@ void OfflineMapImportExportUITest::_importErrorShowsErrorDialog()
     QVERIFY(clickButtonScrolled(QStringLiteral("offlineMaps_importButton"), QStringLiteral("settingsPageFlickable")));
     QVERIFY(waitForDialog(QStringLiteral("Import TileSets")));
     // The worker warns while it fails to read the bogus file, before the error reaches the dialog
-    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Failed to count the tiles an import leaves out")));
-    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Failed to find the tile sets an import leaves out")));
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to count the tiles an import leaves out")));
+    expectLogMessage("MapTiles.QGCTileCacheDatabase", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to find the tile sets an import leaves out")));
     // The manager logs the task error once per connected consumer: count is an implementation detail
-    ignoreLogMessage("MapTiles.QGCMapEngineManager", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("taskImport")));
+    ignoreLogMessage("MapTiles.QGCMapEngineManager", QtWarningMsg, QRegularExpression(QStringLiteral("taskImport")));
     QGCFileDialogController::setTestNextFileForAccept(bogusPath);
     QVERIFY(acceptDialog());
 

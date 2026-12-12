@@ -1,10 +1,10 @@
 #include "LocalHttpTestServerTest.h"
 
-#include "Fixtures/LocalHttpTestServer.h"
-
 #include <QtCore/QUrl>
 #include <QtNetwork/QTcpSocket>
 #include <QtTest/QSignalSpy>
+
+#include "Fixtures/LocalHttpTestServer.h"
 
 void LocalHttpTestServerTest::_testFragmentedRequestHeader()
 {
@@ -20,8 +20,7 @@ void LocalHttpTestServerTest::_testFragmentedRequestHeader()
     QVERIFY(client.waitForConnected(TestTimeout::mediumMs()));
 
     QSignalSpy readyReadSpy(&client, &QTcpSocket::readyRead);
-    const QByteArray firstRequestFragment =
-        QByteArrayLiteral("GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n");
+    const QByteArray firstRequestFragment = QByteArrayLiteral("GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n");
     QCOMPARE(client.write(firstRequestFragment), firstRequestFragment.size());
     QVERIFY(client.waitForBytesWritten(TestTimeout::mediumMs()));
     // Negative window: the in-process server reads a loopback fragment well within 250 ms

@@ -11,7 +11,7 @@
 
 QGC_LOGGING_CATEGORY(MAVLinkMessageLog, "AnalyzeView.MAVLinkMessage")
 
-QGCMAVLinkMessage::QGCMAVLinkMessage(const mavlink_message_t &message, const QString &instanceValue, QObject *parent)
+QGCMAVLinkMessage::QGCMAVLinkMessage(const mavlink_message_t& message, const QString& instanceValue, QObject* parent)
     : QObject(parent)
     , _message(message)
     , _fields(new QmlObjectListModel(this))
@@ -34,20 +34,42 @@ QGCMAVLinkMessage::QGCMAVLinkMessage(const mavlink_message_t &message, const QSt
     for (unsigned int i = 0; i < msgInfo->num_fields; ++i) {
         QString type = QStringLiteral("?");
         switch (msgInfo->fields[i].type) {
-            case MAVLINK_TYPE_CHAR:     type = QString("char");     break;
-            case MAVLINK_TYPE_UINT8_T:  type = QString("uint8_t");  break;
-            case MAVLINK_TYPE_INT8_T:   type = QString("int8_t");   break;
-            case MAVLINK_TYPE_UINT16_T: type = QString("uint16_t"); break;
-            case MAVLINK_TYPE_INT16_T:  type = QString("int16_t");  break;
-            case MAVLINK_TYPE_UINT32_T: type = QString("uint32_t"); break;
-            case MAVLINK_TYPE_INT32_T:  type = QString("int32_t");  break;
-            case MAVLINK_TYPE_FLOAT:    type = QString("float");    break;
-            case MAVLINK_TYPE_DOUBLE:   type = QString("double");   break;
-            case MAVLINK_TYPE_UINT64_T: type = QString("uint64_t"); break;
-            case MAVLINK_TYPE_INT64_T:  type = QString("int64_t");  break;
-            default:
-                qCWarning(MAVLinkMessageLog) << "Unknown MAVLink field type:" << msgInfo->fields[i].type;
-                break;
+        case MAVLINK_TYPE_CHAR:
+            type = QString("char");
+            break;
+        case MAVLINK_TYPE_UINT8_T:
+            type = QString("uint8_t");
+            break;
+        case MAVLINK_TYPE_INT8_T:
+            type = QString("int8_t");
+            break;
+        case MAVLINK_TYPE_UINT16_T:
+            type = QString("uint16_t");
+            break;
+        case MAVLINK_TYPE_INT16_T:
+            type = QString("int16_t");
+            break;
+        case MAVLINK_TYPE_UINT32_T:
+            type = QString("uint32_t");
+            break;
+        case MAVLINK_TYPE_INT32_T:
+            type = QString("int32_t");
+            break;
+        case MAVLINK_TYPE_FLOAT:
+            type = QString("float");
+            break;
+        case MAVLINK_TYPE_DOUBLE:
+            type = QString("double");
+            break;
+        case MAVLINK_TYPE_UINT64_T:
+            type = QString("uint64_t");
+            break;
+        case MAVLINK_TYPE_INT64_T:
+            type = QString("int64_t");
+            break;
+        default:
+            qCWarning(MAVLinkMessageLog) << "Unknown MAVLink field type:" << msgInfo->fields[i].type;
+            break;
         }
 
         const unsigned int array_length = msgInfo->fields[i].array_length;
@@ -57,12 +79,12 @@ QGCMAVLinkMessage::QGCMAVLinkMessage(const mavlink_message_t &message, const QSt
             // Expand numeric arrays into individual element fields
             for (unsigned int j = 0; j < array_length; ++j) {
                 const QString elementName = QStringLiteral("%1[%2]").arg(fieldName).arg(j);
-                QGCMAVLinkMessageField *const field = new QGCMAVLinkMessageField(elementName, type, this);
+                QGCMAVLinkMessageField* const field = new QGCMAVLinkMessageField(elementName, type, this);
                 _fields->append(field);
                 _fieldMappings.append({i, static_cast<int>(j)});
             }
         } else {
-            QGCMAVLinkMessageField *const field = new QGCMAVLinkMessageField(fieldName, type, this);
+            QGCMAVLinkMessageField* const field = new QGCMAVLinkMessageField(fieldName, type, this);
             _fields->append(field);
             _fieldMappings.append({i, -1});
         }
@@ -76,7 +98,7 @@ QGCMAVLinkMessage::~QGCMAVLinkMessage()
     qCDebug(MAVLinkMessageLog) << this;
 }
 
-QString QGCMAVLinkMessage::extractInstanceValue(const mavlink_message_t &message)
+QString QGCMAVLinkMessage::extractInstanceValue(const mavlink_message_t& message)
 {
     const QString instanceFieldName = mavlinkInstanceFields().value(message.msgid);
     if (instanceFieldName.isEmpty()) {
@@ -89,7 +111,7 @@ QString QGCMAVLinkMessage::extractInstanceValue(const mavlink_message_t &message
         return QString();
     }
 
-    const uint8_t *const payload = reinterpret_cast<const uint8_t*>(&message.payload64[0]);
+    const uint8_t* const payload = reinterpret_cast<const uint8_t*>(&message.payload64[0]);
 
     for (unsigned int i = 0; i < msgInfo->num_fields; ++i) {
         if (instanceFieldName != QLatin1String(msgInfo->fields[i].name)) {
@@ -151,7 +173,7 @@ QString QGCMAVLinkMessage::extractInstanceValue(const mavlink_message_t &message
     return QString();
 }
 
-QString QGCMAVLinkMessage::_extractDebugInstanceValue(const mavlink_message_t &message)
+QString QGCMAVLinkMessage::_extractDebugInstanceValue(const mavlink_message_t& message)
 {
     switch (message.msgid) {
     case MAVLINK_MSG_ID_NAMED_VALUE_FLOAT: {
@@ -185,7 +207,7 @@ void QGCMAVLinkMessage::updateFieldSelection()
     bool sel = false;
 
     for (int i = 0; i < _fields->count(); ++i) {
-        const QGCMAVLinkMessageField *const field = qobject_cast<const QGCMAVLinkMessageField*>(_fields->get(i));
+        const QGCMAVLinkMessageField* const field = qobject_cast<const QGCMAVLinkMessageField*>(_fields->get(i));
         if (field && field->selected()) {
             sel = true;
             break;
@@ -226,7 +248,7 @@ void QGCMAVLinkMessage::setTargetRateHz(int32_t rate)
     }
 }
 
-void QGCMAVLinkMessage::update(const mavlink_message_t &message)
+void QGCMAVLinkMessage::update(const mavlink_message_t& message)
 {
     _count++;
     _message = message;
@@ -251,15 +273,15 @@ void QGCMAVLinkMessage::_updateFields()
         return;
     }
 
-    uint8_t *const msg = reinterpret_cast<uint8_t*>(&_message.payload64[0]);
+    uint8_t* const msg = reinterpret_cast<uint8_t*>(&_message.payload64[0]);
 
     for (int idx = 0; idx < _fieldMappings.count(); ++idx) {
-        QGCMAVLinkMessageField *const field = qobject_cast<QGCMAVLinkMessageField*>(_fields->get(idx));
+        QGCMAVLinkMessageField* const field = qobject_cast<QGCMAVLinkMessageField*>(_fields->get(idx));
         if (!field) {
             continue;
         }
 
-        const FieldMapping &mapping = _fieldMappings.at(idx);
+        const FieldMapping& mapping = _fieldMappings.at(idx);
         const unsigned int i = mapping.fieldIndex;
         const int element = mapping.arrayElement;
         const unsigned int offset = msgInfo->fields[i].wire_offset;
@@ -268,7 +290,7 @@ void QGCMAVLinkMessage::_updateFields()
         case MAVLINK_TYPE_CHAR:
             field->setSelectable(false);
             if (msgInfo->fields[i].array_length > 0) {
-                char *const str = reinterpret_cast<char*>(msg + offset);
+                char* const str = reinterpret_cast<char*>(msg + offset);
                 str[msgInfo->fields[i].array_length - 1] = '\0';
                 const QString v(str);
                 field->updateValue(v, 0);
@@ -299,8 +321,7 @@ void QGCMAVLinkMessage::_updateFields()
         case MAVLINK_TYPE_UINT16_T: {
             uint16_t n = 0;
             if (element >= 0) {
-                (void) memcpy(&n, msg + offset + element * static_cast<int>(sizeof(uint16_t)),
-                              sizeof(uint16_t));
+                (void) memcpy(&n, msg + offset + element * static_cast<int>(sizeof(uint16_t)), sizeof(uint16_t));
             } else {
                 (void) memcpy(&n, msg + offset, sizeof(uint16_t));
             }
@@ -310,8 +331,7 @@ void QGCMAVLinkMessage::_updateFields()
         case MAVLINK_TYPE_INT16_T: {
             int16_t n = 0;
             if (element >= 0) {
-                (void) memcpy(&n, msg + offset + element * static_cast<int>(sizeof(int16_t)),
-                              sizeof(int16_t));
+                (void) memcpy(&n, msg + offset + element * static_cast<int>(sizeof(int16_t)), sizeof(int16_t));
             } else {
                 (void) memcpy(&n, msg + offset, sizeof(int16_t));
             }
@@ -321,8 +341,7 @@ void QGCMAVLinkMessage::_updateFields()
         case MAVLINK_TYPE_UINT32_T: {
             uint32_t n = 0;
             if (element >= 0) {
-                (void) memcpy(&n, msg + offset + element * static_cast<int>(sizeof(uint32_t)),
-                              sizeof(uint32_t));
+                (void) memcpy(&n, msg + offset + element * static_cast<int>(sizeof(uint32_t)), sizeof(uint32_t));
             } else {
                 (void) memcpy(&n, msg + offset, sizeof(uint32_t));
             }
@@ -337,8 +356,7 @@ void QGCMAVLinkMessage::_updateFields()
         case MAVLINK_TYPE_INT32_T: {
             int32_t n = 0;
             if (element >= 0) {
-                (void) memcpy(&n, msg + offset + element * static_cast<int>(sizeof(int32_t)),
-                              sizeof(int32_t));
+                (void) memcpy(&n, msg + offset + element * static_cast<int>(sizeof(int32_t)), sizeof(int32_t));
             } else {
                 (void) memcpy(&n, msg + offset, sizeof(int32_t));
             }
@@ -348,8 +366,7 @@ void QGCMAVLinkMessage::_updateFields()
         case MAVLINK_TYPE_FLOAT: {
             float fv = 0;
             if (element >= 0) {
-                (void) memcpy(&fv, msg + offset + element * static_cast<int>(sizeof(float)),
-                              sizeof(float));
+                (void) memcpy(&fv, msg + offset + element * static_cast<int>(sizeof(float)), sizeof(float));
             } else {
                 (void) memcpy(&fv, msg + offset, sizeof(float));
             }
@@ -359,8 +376,7 @@ void QGCMAVLinkMessage::_updateFields()
         case MAVLINK_TYPE_DOUBLE: {
             double d = 0;
             if (element >= 0) {
-                (void) memcpy(&d, msg + offset + element * static_cast<int>(sizeof(double)),
-                              sizeof(double));
+                (void) memcpy(&d, msg + offset + element * static_cast<int>(sizeof(double)), sizeof(double));
             } else {
                 (void) memcpy(&d, msg + offset, sizeof(double));
             }
@@ -370,8 +386,7 @@ void QGCMAVLinkMessage::_updateFields()
         case MAVLINK_TYPE_UINT64_T: {
             uint64_t n = 0;
             if (element >= 0) {
-                (void) memcpy(&n, msg + offset + element * static_cast<int>(sizeof(uint64_t)),
-                              sizeof(uint64_t));
+                (void) memcpy(&n, msg + offset + element * static_cast<int>(sizeof(uint64_t)), sizeof(uint64_t));
             } else {
                 (void) memcpy(&n, msg + offset, sizeof(uint64_t));
             }
@@ -386,8 +401,7 @@ void QGCMAVLinkMessage::_updateFields()
         case MAVLINK_TYPE_INT64_T: {
             int64_t n = 0;
             if (element >= 0) {
-                (void) memcpy(&n, msg + offset + element * static_cast<int>(sizeof(int64_t)),
-                              sizeof(int64_t));
+                (void) memcpy(&n, msg + offset + element * static_cast<int>(sizeof(int64_t)), sizeof(int64_t));
             } else {
                 (void) memcpy(&n, msg + offset, sizeof(int64_t));
             }

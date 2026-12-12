@@ -33,8 +33,8 @@ inline QByteArray okResponse(const QByteArray& body)
 /// when @a complete.
 inline QByteArray okChunkedResponse(const QByteArray& body, bool complete = true)
 {
-    return "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + QByteArray::number(body.size(), 16) + "\r\n" +
-           body + "\r\n" + (complete ? QByteArray("0\r\n\r\n") : QByteArray());
+    return "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + QByteArray::number(body.size(), 16) + "\r\n" + body + "\r\n" +
+        (complete ? QByteArray("0\r\n\r\n") : QByteArray());
 }
 
 /// The failure of the @a emission-th NTRIPTransport::error() recorded by @a errors.

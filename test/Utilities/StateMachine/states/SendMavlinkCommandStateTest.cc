@@ -15,8 +15,7 @@ void SendMavlinkCommandStateTest::_testCommandResult_data()
     QTest::addColumn<bool>("accepted");
 
     QTest::newRow("accepted") << MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_ACCEPTED << false << true;
-    QTest::newRow("accepted, set up after construction")
-        << MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_ACCEPTED << true << true;
+    QTest::newRow("accepted, set up after construction") << MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_ACCEPTED << true << true;
     QTest::newRow("failed") << MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_FAILED << false << false;
 }
 
@@ -46,8 +45,7 @@ void SendMavlinkCommandStateTest::_testCommandResult()
     QSignalSpy errorSpy(state, &QGCState::error);
     QSignalSpy finishedSpy(&machine, &QStateMachine::finished);
     if (!accepted) {
-        expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("Command failed = ack.result: %1").arg(MAV_RESULT_FAILED)));
+        expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg, QRegularExpression(QStringLiteral("Command failed = ack.result: %1").arg(MAV_RESULT_FAILED)));
     }
     _mockLink->clearReceivedMavCommandCounts();
     machine.start();
@@ -90,8 +88,7 @@ void SendMavlinkCommandStateTest::_testIgnoresResultThatIsNotItsOwn()
     QSignalSpy advanceSpy(state, &QGCState::advance);
     QSignalSpy errorSpy(state, &QGCState::error);
     machine.start();
-    QVERIFY_TRUE_WAIT(_mockLink->receivedMavCommandCount(MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE) == 1,
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(_mockLink->receivedMavCommandCount(MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE) == 1, TestTimeout::mediumMs());
 
     if (sameCommand && sameComponent) {
         // The vehicle refuses the second sender of a command that is pending, before the call returns
@@ -101,12 +98,10 @@ void SendMavlinkCommandStateTest::_testIgnoresResultThatIsNotItsOwn()
         QCOMPARE(resultSpy.first().at(4).toInt(), static_cast<int>(Vehicle::MavCmdResultFailureDuplicateCommand));
     } else if (sameCommand) {
         // As the vehicle reports the result of a command that something else has sent to a camera
-        emit _vehicle->mavCommandResult(_vehicle->id(), MAV_COMP_ID_CAMERA, MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE,
-                                        MAV_RESULT_ACCEPTED, Vehicle::MavCmdResultCommandResultOnly);
+        emit _vehicle->mavCommandResult(_vehicle->id(), MAV_COMP_ID_CAMERA, MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE, MAV_RESULT_ACCEPTED, Vehicle::MavCmdResultCommandResultOnly);
     } else {
         QSignalSpy resultSpy(_vehicle, &Vehicle::mavCommandResult);
-        _vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_ACCEPTED,
-                                 false /* showError */);
+        _vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_ACCEPTED, false /* showError */);
         QVERIFY_SIGNAL_COUNT_WAIT(resultSpy, 1, TestTimeout::mediumMs());
         QCOMPARE(resultSpy.first().at(2).toInt(), static_cast<int>(MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_ACCEPTED));
     }
@@ -131,16 +126,13 @@ void SendMavlinkCommandStateTest::_testFailsWhenItsCommandGetsNoAck()
     QVERIFY(_vehicle);
 
     // An unanswered command is given up on at once, or not while the test runs
-    TestFixtures::MavCommandAckTimeoutFixture ackTimeout(
-        pendingAlready ? TestTimeout::longMs() : TestFixtures::MavCommandAckTimeoutFixture::kDefaultTimeoutMs);
+    TestFixtures::MavCommandAckTimeoutFixture ackTimeout(pendingAlready ? TestTimeout::longMs() : TestFixtures::MavCommandAckTimeoutFixture::kDefaultTimeoutMs);
     const MAV_CMD command = MockLink::MAV_CMD_MOCKLINK_NO_RESPONSE_NO_RETRY;
     if (pendingAlready) {
         _vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, command, false /* showError */);
-        expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg,
-                         QRegularExpression("Duplicate command pending"));
+        expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg, QRegularExpression("Duplicate command pending"));
     } else {
-        expectLogMessage("Vehicle.MavCommandQueue", QtWarningMsg,
-                         QRegularExpression("Giving up sending command after max retries"));
+        expectLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, QRegularExpression("Giving up sending command after max retries"));
     }
 
     QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle);
@@ -161,8 +153,7 @@ void SendMavlinkCommandStateTest::_testUnconfiguredStateFails()
 {
     QStateMachine machine;
 
-    expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtCriticalMsg,
-                     QRegularExpression("SendMavlinkCommandState not configured"));
+    expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtCriticalMsg, QRegularExpression("SendMavlinkCommandState not configured"));
 
     auto* const state = new SendMavlinkCommandState(&machine);
     state->addTransition(state, &QGCState::error, new QFinalState(&machine));

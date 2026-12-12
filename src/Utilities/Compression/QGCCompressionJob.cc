@@ -1,9 +1,10 @@
 #include "QGCCompressionJob.h"
-#include "QGCCompression.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtConcurrent/QtConcurrent>
 #include <QtCore/QPromise>
+
+#include "QGCCompression.h"
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(QGCCompressionJobLog, "Utilities.QGCCompressionJob")
 
@@ -11,14 +12,12 @@ QGC_LOGGING_CATEGORY(QGCCompressionJobLog, "Utilities.QGCCompressionJob")
 // Construction / Destruction
 // ============================================================================
 
-QGCCompressionJob::QGCCompressionJob(QObject *parent)
+QGCCompressionJob::QGCCompressionJob(QObject* parent)
     : QObject(parent)
     , _watcher(new QFutureWatcher<bool>(this))
 {
-    connect(_watcher, &QFutureWatcher<bool>::progressValueChanged,
-            this, &QGCCompressionJob::_onProgressValueChanged);
-    connect(_watcher, &QFutureWatcher<bool>::finished,
-            this, &QGCCompressionJob::_onFutureFinished);
+    connect(_watcher, &QFutureWatcher<bool>::progressValueChanged, this, &QGCCompressionJob::_onProgressValueChanged);
+    connect(_watcher, &QFutureWatcher<bool>::finished, this, &QGCCompressionJob::_onFutureFinished);
 }
 
 QGCCompressionJob::~QGCCompressionJob()
@@ -33,29 +32,21 @@ QGCCompressionJob::~QGCCompressionJob()
 // Static Async Methods
 // ============================================================================
 
-QFuture<bool> QGCCompressionJob::extractArchiveAsync(const QString &archivePath,
-                                                      const QString &outputDirectoryPath,
-                                                      qint64 maxBytes)
+QFuture<bool> QGCCompressionJob::extractArchiveAsync(const QString& archivePath, const QString& outputDirectoryPath, qint64 maxBytes)
 {
     const auto cancelRequested = std::make_shared<std::atomic_bool>(false);
     auto work = [archivePath, outputDirectoryPath, maxBytes](QGCCompression::ProgressCallback progress) {
-        return QGCCompression::extractArchive(archivePath, outputDirectoryPath,
-                                               QGCCompression::Format::Auto,
-                                               progress, maxBytes);
+        return QGCCompression::extractArchive(archivePath, outputDirectoryPath, QGCCompression::Format::Auto, progress, maxBytes);
     };
 
     return _runWithProgress(work, cancelRequested);
 }
 
-QFuture<bool> QGCCompressionJob::decompressFileAsync(const QString &inputPath,
-                                                      const QString &outputPath,
-                                                      qint64 maxBytes)
+QFuture<bool> QGCCompressionJob::decompressFileAsync(const QString& inputPath, const QString& outputPath, qint64 maxBytes)
 {
     const auto cancelRequested = std::make_shared<std::atomic_bool>(false);
     auto work = [inputPath, outputPath, maxBytes](QGCCompression::ProgressCallback progress) {
-        return QGCCompression::decompressFile(inputPath, outputPath,
-                                               QGCCompression::Format::Auto,
-                                               progress, maxBytes);
+        return QGCCompression::decompressFile(inputPath, outputPath, QGCCompression::Format::Auto, progress, maxBytes);
     };
 
     return _runWithProgress(work, cancelRequested);
@@ -65,59 +56,41 @@ QFuture<bool> QGCCompressionJob::decompressFileAsync(const QString &inputPath,
 // Public Slots
 // ============================================================================
 
-void QGCCompressionJob::extractArchive(const QString &archivePath,
-                                        const QString &outputDirectoryPath,
-                                        qint64 maxBytes)
+void QGCCompressionJob::extractArchive(const QString& archivePath, const QString& outputDirectoryPath, qint64 maxBytes)
 {
     auto work = [archivePath, outputDirectoryPath, maxBytes](QGCCompression::ProgressCallback progress) {
-        return QGCCompression::extractArchive(archivePath, outputDirectoryPath,
-                                               QGCCompression::Format::Auto,
-                                               progress, maxBytes);
+        return QGCCompression::extractArchive(archivePath, outputDirectoryPath, QGCCompression::Format::Auto, progress, maxBytes);
     };
 
     _startOperation(Operation::ExtractArchive, archivePath, outputDirectoryPath, work);
 }
 
-void QGCCompressionJob::extractArchiveAtomic(const QString &archivePath,
-                                              const QString &outputDirectoryPath,
-                                              qint64 maxBytes)
+void QGCCompressionJob::extractArchiveAtomic(const QString& archivePath, const QString& outputDirectoryPath, qint64 maxBytes)
 {
     auto work = [archivePath, outputDirectoryPath, maxBytes](QGCCompression::ProgressCallback progress) {
-        return QGCCompression::extractArchiveAtomic(archivePath, outputDirectoryPath,
-                                                     QGCCompression::Format::Auto,
-                                                     progress, maxBytes);
+        return QGCCompression::extractArchiveAtomic(archivePath, outputDirectoryPath, QGCCompression::Format::Auto, progress, maxBytes);
     };
 
     _startOperation(Operation::ExtractArchiveAtomic, archivePath, outputDirectoryPath, work);
 }
 
-void QGCCompressionJob::decompressFile(const QString &inputPath,
-                                        const QString &outputPath,
-                                        qint64 maxBytes)
+void QGCCompressionJob::decompressFile(const QString& inputPath, const QString& outputPath, qint64 maxBytes)
 {
     auto work = [inputPath, outputPath, maxBytes](QGCCompression::ProgressCallback progress) {
-        return QGCCompression::decompressFile(inputPath, outputPath,
-                                               QGCCompression::Format::Auto,
-                                               progress, maxBytes);
+        return QGCCompression::decompressFile(inputPath, outputPath, QGCCompression::Format::Auto, progress, maxBytes);
     };
 
     _startOperation(Operation::DecompressFile, inputPath, outputPath, work);
 }
 
-void QGCCompressionJob::extractFile(const QString &archivePath,
-                                     const QString &fileName,
-                                     const QString &outputPath)
+void QGCCompressionJob::extractFile(const QString& archivePath, const QString& fileName, const QString& outputPath)
 {
-    auto work = [archivePath, fileName, outputPath](QGCCompression::ProgressCallback) {
-        return QGCCompression::extractFile(archivePath, fileName, outputPath);
-    };
+    auto work = [archivePath, fileName, outputPath](QGCCompression::ProgressCallback) { return QGCCompression::extractFile(archivePath, fileName, outputPath); };
 
     _startOperation(Operation::ExtractFile, archivePath, outputPath, work);
 }
 
-void QGCCompressionJob::extractFiles(const QString &archivePath,
-                                      const QStringList &fileNames,
-                                      const QString &outputDirectoryPath)
+void QGCCompressionJob::extractFiles(const QString& archivePath, const QStringList& fileNames, const QString& outputDirectoryPath)
 {
     auto work = [archivePath, fileNames, outputDirectoryPath](QGCCompression::ProgressCallback) {
         return QGCCompression::extractFiles(archivePath, fileNames, outputDirectoryPath);
@@ -154,8 +127,7 @@ void QGCCompressionJob::_onFutureFinished()
 {
     bool success = false;
     QString error;
-    const bool wasCancelled = _future.isCanceled()
-                              || (_cancelRequested && _cancelRequested->load(std::memory_order_acquire));
+    const bool wasCancelled = _future.isCanceled() || (_cancelRequested && _cancelRequested->load(std::memory_order_acquire));
 
     if (wasCancelled) {
         error = QStringLiteral("Operation cancelled");
@@ -166,14 +138,12 @@ void QGCCompressionJob::_onFutureFinished()
             if (!success) {
                 error = QGCCompression::lastErrorString();
             }
-        } catch (const std::exception &e) {
+        } catch (const std::exception& e) {
             error = QString::fromUtf8(e.what());
         }
     }
 
-    qCDebug(QGCCompressionJobLog) << "Operation finished:" << static_cast<int>(_operation)
-                                   << "success:" << success
-                                   << "error:" << error;
+    qCDebug(QGCCompressionJobLog) << "Operation finished:" << static_cast<int>(_operation) << "success:" << success << "error:" << error;
 
     if (!success && !error.isEmpty()) {
         _setErrorString(error);
@@ -193,17 +163,14 @@ void QGCCompressionJob::_onFutureFinished()
 // Private Methods
 // ============================================================================
 
-void QGCCompressionJob::_startOperation(Operation op, const QString &source,
-                                         const QString &output,
-                                         WorkFunction work)
+void QGCCompressionJob::_startOperation(Operation op, const QString& source, const QString& output, WorkFunction work)
 {
     if (_running) {
         qCWarning(QGCCompressionJobLog) << "Operation already in progress";
         return;
     }
 
-    qCDebug(QGCCompressionJobLog) << "Starting operation:" << static_cast<int>(op)
-                                   << "source:" << source << "output:" << output;
+    qCDebug(QGCCompressionJobLog) << "Starting operation:" << static_cast<int>(op) << "source:" << source << "output:" << output;
 
     _operation = op;
 
@@ -227,8 +194,7 @@ void QGCCompressionJob::_startOperation(Operation op, const QString &source,
     _watcher->setFuture(_future);
 }
 
-QFuture<bool> QGCCompressionJob::_runWithProgress(WorkFunction work,
-                                                  const std::shared_ptr<std::atomic_bool> &cancelRequested)
+QFuture<bool> QGCCompressionJob::_runWithProgress(WorkFunction work, const std::shared_ptr<std::atomic_bool>& cancelRequested)
 {
     // Use QPromise to create a QFuture with progress reporting
     return QtConcurrent::run([work = std::move(work), cancelRequested]() -> bool {
@@ -240,8 +206,7 @@ QFuture<bool> QGCCompressionJob::_runWithProgress(WorkFunction work,
 
         // Progress callback that updates QPromise and checks for cancellation
         auto progressCallback = [&promise, cancelRequested](qint64 bytesProcessed, qint64 totalBytes) -> bool {
-            if (promise.isCanceled()
-                || (cancelRequested && cancelRequested->load(std::memory_order_acquire))) {
+            if (promise.isCanceled() || (cancelRequested && cancelRequested->load(std::memory_order_acquire))) {
                 return false;  // Signal cancellation to the work function
             }
 
@@ -265,7 +230,7 @@ QFuture<bool> QGCCompressionJob::_runWithProgress(WorkFunction work,
             } else {
                 success = work(progressCallback);
             }
-        } catch (const std::exception &e) {
+        } catch (const std::exception& e) {
             qCWarning(QGCCompressionJobLog) << "Exception during compression operation:" << e.what();
             success = false;
         }
@@ -294,7 +259,7 @@ void QGCCompressionJob::_setRunning(bool running)
     }
 }
 
-void QGCCompressionJob::_setErrorString(const QString &error)
+void QGCCompressionJob::_setErrorString(const QString& error)
 {
     if (_errorString != error) {
         _errorString = error;

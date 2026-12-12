@@ -23,20 +23,19 @@ namespace {
 QString fileSuffix(const QMediaFormat& format)
 {
     switch (format.fileFormat()) {
-        case QMediaFormat::Matroska:
-            return QStringLiteral("mkv");
-        case QMediaFormat::QuickTime:
-            return QStringLiteral("mov");
-        case QMediaFormat::MPEG4:
-            return QStringLiteral("mp4");
-        default:
-            return format.mimeType().preferredSuffix();
+    case QMediaFormat::Matroska:
+        return QStringLiteral("mkv");
+    case QMediaFormat::QuickTime:
+        return QStringLiteral("mov");
+    case QMediaFormat::MPEG4:
+        return QStringLiteral("mp4");
+    default:
+        return format.mimeType().preferredSuffix();
     }
 }
 
 /// The containers a recording can go into, as VideoSettings::recordingFormat offers them.
-constexpr QMediaFormat::FileFormat kRecordingContainers[] = {QMediaFormat::MPEG4, QMediaFormat::Matroska,
-                                                             QMediaFormat::QuickTime};
+constexpr QMediaFormat::FileFormat kRecordingContainers[] = {QMediaFormat::MPEG4, QMediaFormat::Matroska, QMediaFormat::QuickTime};
 
 /// The codecs a recording falls back to, best first.
 constexpr QMediaFormat::VideoCodec kFallbackCodecs[] = {
@@ -66,8 +65,7 @@ QtVideoRecorder::QtVideoRecorder(QObject* parent)
     , _recorder(new QMediaRecorder(this))
 {
     (void) connect(_recorder, &QMediaRecorder::recorderStateChanged, this, &QtVideoRecorder::_onRecorderStateChanged);
-    (void) connect(_recorder, &QMediaRecorder::errorOccurred, this,
-                   [this](QMediaRecorder::Error, const QString& errorString) { _onRecorderError(errorString); });
+    (void) connect(_recorder, &QMediaRecorder::errorOccurred, this, [this](QMediaRecorder::Error, const QString& errorString) { _onRecorderError(errorString); });
     // The first encoded frame starts the file: Qt reports RecordingState before its encoder is set up.
     (void) connect(_recorder, &QMediaRecorder::durationChanged, this, [this](qint64 duration) {
         if (!_fileStarted && (duration > 0) && (_recorder->recorderState() == QMediaRecorder::RecordingState)) {
@@ -89,8 +87,7 @@ qint64 QtVideoRecorder::recordedBytes() const
     return _fileStarted ? QFileInfo(_recordingFile).size() : -1;
 }
 
-QList<QMediaFormat> QtVideoRecorder::recordingFormats(QMediaFormat::FileFormat container,
-                                                      QMediaFormat::VideoCodec codec)
+QList<QMediaFormat> QtVideoRecorder::recordingFormats(QMediaFormat::FileFormat container, QMediaFormat::VideoCodec codec)
 {
     QList<QMediaFormat::FileFormat> containers{container};
     for (const QMediaFormat::FileFormat other : kRecordingContainers) {
@@ -139,9 +136,7 @@ QStringList QtVideoRecorder::recordingCodecs()
 
     QStringList keys;
     for (const QMediaFormat::VideoCodec codec : std::as_const(codecs)) {
-        const bool encodable = std::ranges::any_of(kRecordingContainers, [codec](QMediaFormat::FileFormat container) {
-            return encodableFormat(container, codec).has_value();
-        });
+        const bool encodable = std::ranges::any_of(kRecordingContainers, [codec](QMediaFormat::FileFormat container) { return encodableFormat(container, codec).has_value(); });
         if (encodable) {
             keys.append(QString::fromLatin1(codecEnum.valueToKey(static_cast<int>(codec))));
         }
@@ -164,12 +159,12 @@ QString QtVideoRecorder::recordingCodecName(const QString& key)
 QMediaFormat::FileFormat QtVideoRecorder::container(VideoReceiver::FileFormat format)
 {
     switch (format) {
-        case VideoReceiver::FileFormat::Mkv:
-            return QMediaFormat::Matroska;
-        case VideoReceiver::FileFormat::Mov:
-            return QMediaFormat::QuickTime;
-        case VideoReceiver::FileFormat::Mp4:
-            break;
+    case VideoReceiver::FileFormat::Mkv:
+        return QMediaFormat::Matroska;
+    case VideoReceiver::FileFormat::Mov:
+        return QMediaFormat::QuickTime;
+    case VideoReceiver::FileFormat::Mp4:
+        break;
     }
     return QMediaFormat::MPEG4;
 }
@@ -180,8 +175,7 @@ QMediaRecorder::Quality QtVideoRecorder::recordingQuality(int value)
     return valid ? static_cast<QMediaRecorder::Quality>(value) : QMediaRecorder::HighQuality;
 }
 
-void QtVideoRecorder::start(const QString& file, QMediaFormat::FileFormat container, QMediaFormat::VideoCodec codec,
-                            QMediaRecorder::Quality quality)
+void QtVideoRecorder::start(const QString& file, QMediaFormat::FileFormat container, QMediaFormat::VideoCodec codec, QMediaRecorder::Quality quality)
 {
     _pendingFormats = recordingFormats(container, codec);
     if (_pendingFormats.isEmpty()) {
@@ -252,12 +246,11 @@ void QtVideoRecorder::stopAndWait(std::chrono::milliseconds timeout)
     QEventLoop loop;
     QTimer::singleShot(timeout, &loop, &QEventLoop::quit);
     // After _onRecorderStateChanged(), connected first: the recording is reported, or its empty file removed, by then.
-    (void) connect(_recorder, &QMediaRecorder::recorderStateChanged, &loop,
-                   [&loop](QMediaRecorder::RecorderState state) {
-                       if (state == QMediaRecorder::StoppedState) {
-                           loop.quit();
-                       }
-                   });
+    (void) connect(_recorder, &QMediaRecorder::recorderStateChanged, &loop, [&loop](QMediaRecorder::RecorderState state) {
+        if (state == QMediaRecorder::StoppedState) {
+            loop.quit();
+        }
+    });
     stop();
     if (active()) {
         (void) loop.exec();

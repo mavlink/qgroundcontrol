@@ -1,9 +1,10 @@
 #include "GStreamer.h"
 
 #include <algorithm>
-#include <gst/gst.h>
 #include <mutex>
 #include <utility>
+
+#include <gst/gst.h>
 
 #include <QtCore/QByteArrayList>
 #include <QtCore/QCoreApplication>
@@ -70,9 +71,7 @@ bool _verifyPluginFeatures()
     GstRegistry* registry = gst_registry_get();
     if (GStreamerLog().isDebugEnabled()) {
         qCDebug(GStreamerLog) << "Installed GStreamer plugins:";
-        GStreamer::forEachPlugin(registry, [](GstPlugin* plugin) {
-            qCDebug(GStreamerLog) << "  " << gst_plugin_get_name(plugin) << gst_plugin_get_version(plugin);
-        });
+        GStreamer::forEachPlugin(registry, [](GstPlugin* plugin) { qCDebug(GStreamerLog) << "  " << gst_plugin_get_name(plugin) << gst_plugin_get_version(plugin); });
     }
 
     const QList<MissingPluginFeature> missing = missingPluginFeatures(hasElementFactory);
@@ -82,8 +81,7 @@ bool _verifyPluginFeatures()
 
     bool displayAvailable = true;
     for (const MissingPluginFeature& feature : missing) {
-        const QString message = QStringLiteral("%1 unavailable, GStreamer elements not found: %2")
-                                    .arg(feature.feature, feature.factories.join(QStringLiteral(", ")));
+        const QString message = QStringLiteral("%1 unavailable, GStreamer elements not found: %2").arg(feature.feature, feature.factories.join(QStringLiteral(", ")));
         if (feature.required) {
             qCCritical(GStreamerLog).noquote() << message;
             displayAvailable = false;
@@ -99,8 +97,7 @@ bool _verifyPluginFeatures()
             return;
         }
         const gchar* filename = gst_plugin_get_filename(p);
-        qCWarning(GStreamerLog) << "Blacklisted plugin:" << gst_plugin_get_name(p)
-                                << "file:" << (filename ? filename : "(null)");
+        qCWarning(GStreamerLog) << "Blacklisted plugin:" << gst_plugin_get_name(p) << "file:" << (filename ? filename : "(null)");
     });
 
     if (!displayAvailable) {
@@ -120,14 +117,12 @@ QList<MissingPluginFeature> missingPluginFeatures(const std::function<bool(const
         QStringList absent;
         for (const QByteArray& entry : QByteArray(feature.factories).split(' ')) {
             const QList<QByteArray> alternatives = entry.split('|');
-            if (std::ranges::none_of(alternatives,
-                                     [&hasFactory](const QByteArray& name) { return hasFactory(name.constData()); })) {
+            if (std::ranges::none_of(alternatives, [&hasFactory](const QByteArray& name) { return hasFactory(name.constData()); })) {
                 absent.append(QString::fromLatin1(entry));
             }
         }
         if (!absent.isEmpty()) {
-            missing.append(
-                {.feature = QString::fromLatin1(feature.name), .factories = absent, .required = feature.required});
+            missing.append({.feature = QString::fromLatin1(feature.name), .factories = absent, .required = feature.required});
         }
     }
     return missing;
@@ -192,8 +187,8 @@ bool completeInit(std::optional<int> debugLevel)
 
     // A newer runtime is ABI-compatible; an older one may lack API the build used.
     if (std::make_pair(major, minor) < std::make_pair(guint{GST_VERSION_MAJOR}, guint{GST_VERSION_MINOR})) {
-        qCWarning(GStreamerLog) << "GStreamer runtime" << major << "." << minor << "." << micro << "is older than the"
-                                << GST_VERSION_MAJOR << "." << GST_VERSION_MINOR << "QGC was built against";
+        qCWarning(GStreamerLog) << "GStreamer runtime" << major << "." << minor << "." << micro << "is older than the" << GST_VERSION_MAJOR << "." << GST_VERSION_MINOR
+                                << "QGC was built against";
     }
 
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)

@@ -12,8 +12,8 @@ class PipelineDotDumper
 {
 public:
     /// Every pipeline graph QGC writes omits element properties, because source properties can contain credentials.
-    static constexpr GstDebugGraphDetails kDiagnosticDotGraphDetails = static_cast<GstDebugGraphDetails>(
-        GST_DEBUG_GRAPH_SHOW_MEDIA_TYPE | GST_DEBUG_GRAPH_SHOW_CAPS_DETAILS | GST_DEBUG_GRAPH_SHOW_STATES);
+    static constexpr GstDebugGraphDetails kDiagnosticDotGraphDetails =
+        static_cast<GstDebugGraphDetails>(GST_DEBUG_GRAPH_SHOW_MEDIA_TYPE | GST_DEBUG_GRAPH_SHOW_CAPS_DETAILS | GST_DEBUG_GRAPH_SHOW_STATES);
 
     /// Returns @p tag as a file-name part: letters, digits, '-' and '_' only (anything else becomes '_'), at most 57
     /// characters, never empty. A dump tag can then neither leave its directory nor make the file name too long.

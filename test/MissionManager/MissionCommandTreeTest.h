@@ -1,8 +1,8 @@
 #pragma once
 
-#include "UnitTest.h"
-
 #include <memory>
+
+#include "UnitTest.h"
 
 class MissionCommandTree;
 class MissionCommandUIInfo;

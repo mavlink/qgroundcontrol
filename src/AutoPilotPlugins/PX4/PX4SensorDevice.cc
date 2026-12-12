@@ -74,20 +74,20 @@ QString PX4SensorDevice::name(quint32 deviceId)
 QString PX4SensorDevice::busName(quint32 deviceId)
 {
     switch (deviceId & kBusTypeMask) {
-        case SensorBusI2c:
-            return QStringLiteral("I2C");
-        case SensorBusSpi:
-            return QStringLiteral("SPI");
-        case SensorBusDroneCan:
-            return QStringLiteral("DroneCAN");
-        case SensorBusSimulation:
-            return QCoreApplication::translate("PX4SensorDevice", "Simulation");
-        case SensorBusSerial:
-            return QStringLiteral("Serial");
-        case SensorBusMavlink:
-            return QStringLiteral("MAVLink");
-        default:
-            return QString();
+    case SensorBusI2c:
+        return QStringLiteral("I2C");
+    case SensorBusSpi:
+        return QStringLiteral("SPI");
+    case SensorBusDroneCan:
+        return QStringLiteral("DroneCAN");
+    case SensorBusSimulation:
+        return QCoreApplication::translate("PX4SensorDevice", "Simulation");
+    case SensorBusSerial:
+        return QStringLiteral("Serial");
+    case SensorBusMavlink:
+        return QStringLiteral("MAVLink");
+    default:
+        return QString();
     }
 }
 

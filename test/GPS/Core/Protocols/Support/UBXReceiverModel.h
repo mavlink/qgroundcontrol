@@ -190,8 +190,7 @@ private:
 
     void reset(ScriptedReceiver& receiver) override;
     std::optional<QByteArray> takeCommand(QByteArray& pending) override;
-    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& command,
-                                 const ScriptedReceiver::WriteContext& context) override;
+    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& command, const ScriptedReceiver::WriteContext& context) override;
     std::optional<bool> handleBaudrate(ScriptedReceiver& receiver, unsigned baudrate) override;
     void onProtocolReadWait(ScriptedReceiver& receiver, GPSDeadline deadline) override;
     int readChunkSize(const ScriptedReceiver& receiver, int requested, int available) const override;
@@ -204,15 +203,13 @@ private:
     bool _replyToSetting(ScriptedReceiver& receiver, uint8_t messageId, DisableReply reply);
     bool _replyToReadback(ScriptedReceiver& receiver, uint8_t messageId, QByteArray payload, quint32 key);
     bool _replyToRatePoll(ScriptedReceiver& receiver, uint16_t output);
-    void _queueAck(ScriptedReceiver& receiver, uint8_t messageId, bool accepted,
-                   std::chrono::microseconds delay = std::chrono::microseconds::zero());
+    void _queueAck(ScriptedReceiver& receiver, uint8_t messageId, bool accepted, std::chrono::microseconds delay = std::chrono::microseconds::zero());
     static QByteArray _frame(uint8_t messageClass, uint8_t messageId, const QByteArray& payload);
     static QByteArray _frame(uint16_t message, std::span<const uint8_t> payload);
     /// An ACK-ACK or ACK-NAK of @a message.
     static QByteArray _ackFrame(uint16_t message, bool accepted);
     /// Queues @a response to arrive after @a delay or replyDelay, whichever is longer, and after earlier replies.
-    void _queueResponse(ScriptedReceiver& receiver, const Response& response,
-                        std::chrono::microseconds delay = std::chrono::microseconds::zero());
+    void _queueResponse(ScriptedReceiver& receiver, const Response& response, std::chrono::microseconds delay = std::chrono::microseconds::zero());
     /// Delivers the delayed replies due by now.
     void _deliverDelayed(ScriptedReceiver& receiver);
     QByteArray _identityPayload();

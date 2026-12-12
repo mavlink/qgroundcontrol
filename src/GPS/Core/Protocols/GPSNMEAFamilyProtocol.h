@@ -15,8 +15,7 @@ class GPSNMEAFamilyProtocol : public GPSFamilyProtocol
 public:
     GPSReceiveUpdates onFrame(const GPSFrame& frame, GPSDecodeContext& context) final
     {
-        return _nmea.onFrame(frame, context,
-                             [this, &context](std::string_view line) { return _decodeLine(line, context); });
+        return _nmea.onFrame(frame, context, [this, &context](std::string_view line) { return _decodeLine(line, context); });
     }
 
     /// Expires the family's stale state, then flushes the NMEA stream.

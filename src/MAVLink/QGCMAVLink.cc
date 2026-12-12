@@ -1,8 +1,9 @@
 #include "QGCMAVLink.h"
-#include "MAVLinkLib.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QCoreApplication>
+
+#include "MAVLinkLib.h"
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(QGCMAVLinkLog, "MAVLink.QGCMAVLink")
 
@@ -48,7 +49,7 @@ const QHash<int, QString> QGCMAVLink::mavlinkCompIdHash {
 // clang-format on
 
 #ifdef MAVLINK_EXTERNAL_RX_STATUS
-    mavlink_status_t m_mavlink_status[MAVLINK_COMM_NUM_BUFFERS];
+mavlink_status_t m_mavlink_status[MAVLINK_COMM_NUM_BUFFERS];
 #endif
 
 #ifdef MAVLINK_GET_CHANNEL_STATUS
@@ -66,14 +67,14 @@ mavlink_status_t* mavlink_get_channel_status(uint8_t channel)
 }
 #endif
 
-QGCMAVLink::QGCMAVLink(QObject *parent)
+QGCMAVLink::QGCMAVLink(QObject* parent)
     : QObject(parent)
 {
     // qCDebug(StatusTextHandlerLog) << Q_FUNC_INFO << this;
 
-   (void) qRegisterMetaType<mavlink_message_t>("mavlink_message_t");
-   // Removes dependence on Q_ENUM_NS static-init order for queued connections.
-   (void) qRegisterMetaType<GRIPPER_ACTIONS>("GRIPPER_ACTIONS");
+    (void) qRegisterMetaType<mavlink_message_t>("mavlink_message_t");
+    // Removes dependence on Q_ENUM_NS static-init order for queued connections.
+    (void) qRegisterMetaType<GRIPPER_ACTIONS>("GRIPPER_ACTIONS");
 }
 
 QGCMAVLink::~QGCMAVLink()
@@ -83,11 +84,7 @@ QGCMAVLink::~QGCMAVLink()
 
 QList<QGCMAVLink::FirmwareClass_t> QGCMAVLink::allFirmwareClasses(void)
 {
-    static const QList<QGCMAVLink::FirmwareClass_t> classes = {
-        FirmwareClassPX4,
-        FirmwareClassArduPilot,
-        FirmwareClassGeneric
-    };
+    static const QList<QGCMAVLink::FirmwareClass_t> classes = {FirmwareClassPX4, FirmwareClassArduPilot, FirmwareClassGeneric};
 
     return classes;
 }
@@ -95,12 +92,7 @@ QList<QGCMAVLink::FirmwareClass_t> QGCMAVLink::allFirmwareClasses(void)
 QList<QGCMAVLink::VehicleClass_t> QGCMAVLink::allVehicleClasses(void)
 {
     static const QList<QGCMAVLink::VehicleClass_t> classes = {
-        VehicleClassFixedWing,
-        VehicleClassRoverBoat,
-        VehicleClassSub,
-        VehicleClassMultiRotor,
-        VehicleClassVTOL,
-        VehicleClassGeneric,
+        VehicleClassFixedWing, VehicleClassRoverBoat, VehicleClassSub, VehicleClassMultiRotor, VehicleClassVTOL, VehicleClassGeneric,
     };
 
     return classes;
@@ -145,7 +137,7 @@ const char* QGCMAVLink::firmwareClassToCanonicalString(FirmwareClass_t firmwareC
     }
 }
 
-MAV_AUTOPILOT QGCMAVLink::firmwareTypeFromString(const QString &firmwareTypeStr)
+MAV_AUTOPILOT QGCMAVLink::firmwareTypeFromString(const QString& firmwareTypeStr)
 {
     const QString type = firmwareTypeStr.trimmed();
     if (type == QLatin1String("ArduPilot")) {
@@ -250,7 +242,7 @@ QString QGCMAVLink::vehicleClassToUserVisibleString(VehicleClass_t vehicleClass)
     }
 }
 
-MAV_TYPE QGCMAVLink::vehicleTypeFromString(const QString &vehicleStr)
+MAV_TYPE QGCMAVLink::vehicleTypeFromString(const QString& vehicleStr)
 {
     const QString type = vehicleStr.trimmed();
     if (type == QLatin1String("Multi-Rotor")) {
@@ -271,15 +263,24 @@ MAV_TYPE QGCMAVLink::vehicleTypeFromString(const QString &vehicleStr)
 const char* QGCMAVLink::vehicleClassToCanonicalString(VehicleClass_t vehicleClass)
 {
     switch (vehicleClass) {
-    case VehicleClassAirship:   return "Airship";
-    case VehicleClassFixedWing: return "Fixed Wing";
-    case VehicleClassRoverBoat: return "Rover-Boat";
-    case VehicleClassSub:       return "Sub";
-    case VehicleClassSpacecraft:return "Spacecraft";
-    case VehicleClassMultiRotor:return "Multi-Rotor";
-    case VehicleClassVTOL:      return "VTOL";
-    case VehicleClassGeneric:   return "Generic";
-    default:                    return "Unknown";
+    case VehicleClassAirship:
+        return "Airship";
+    case VehicleClassFixedWing:
+        return "Fixed Wing";
+    case VehicleClassRoverBoat:
+        return "Rover-Boat";
+    case VehicleClassSub:
+        return "Sub";
+    case VehicleClassSpacecraft:
+        return "Spacecraft";
+    case VehicleClassMultiRotor:
+        return "Multi-Rotor";
+    case VehicleClassVTOL:
+        return "VTOL";
+    case VehicleClassGeneric:
+        return "Generic";
+    default:
+        return "Unknown";
     }
 }
 
@@ -329,9 +330,10 @@ QString QGCMAVLink::mavResultToString(uint8_t result)
 
 QString QGCMAVLink::mavSysStatusSensorToString(MAV_SYS_STATUS_SENSOR sysStatusSensor)
 {
-    struct sensorInfo_s {
+    struct sensorInfo_s
+    {
         MAV_SYS_STATUS_SENSOR bit;
-        const char*           sensorName;
+        const char* sensorName;
     };
 
     // clang-format off
@@ -370,7 +372,7 @@ QString QGCMAVLink::mavSysStatusSensorToString(MAV_SYS_STATUS_SENSOR sysStatusSe
     };
     // clang-format on
 
-    for (size_t i=0; i<sizeof(rgSensorInfo)/sizeof(sensorInfo_s); i++) {
+    for (size_t i = 0; i < sizeof(rgSensorInfo) / sizeof(sensorInfo_s); i++) {
         const sensorInfo_s* pSensorInfo = &rgSensorInfo[i];
         if (sysStatusSensor == pSensorInfo->bit) {
             return QCoreApplication::translate("MAVLink SYS_STATUS_SENSOR value", pSensorInfo->sensorName);
@@ -382,38 +384,69 @@ QString QGCMAVLink::mavSysStatusSensorToString(MAV_SYS_STATUS_SENSOR sysStatusSe
     return QCoreApplication::translate("MAVLink unknown SYS_STATUS_SENSOR value", "Unknown sensor");
 }
 
-QString QGCMAVLink::mavTypeToString(MAV_TYPE mavType) {
+QString QGCMAVLink::mavTypeToString(MAV_TYPE mavType)
+{
     switch (mavType) {
-    case MAV_TYPE_GENERIC:                      return QCoreApplication::translate("MAV_TYPE", "Generic micro air vehicle");
-    case MAV_TYPE_FIXED_WING:                   return QCoreApplication::translate("MAV_TYPE", "Fixed wing aircraft");
-    case MAV_TYPE_QUADROTOR:                    return QCoreApplication::translate("MAV_TYPE", "Quadrotor");
-    case MAV_TYPE_COAXIAL:                      return QCoreApplication::translate("MAV_TYPE", "Coaxial helicopter");
-    case MAV_TYPE_HELICOPTER:                   return QCoreApplication::translate("MAV_TYPE", "Normal helicopter with tail rotor.");
-    case MAV_TYPE_ANTENNA_TRACKER:              return QCoreApplication::translate("MAV_TYPE", "Ground installation");
-    case MAV_TYPE_GCS:                          return QCoreApplication::translate("MAV_TYPE", "Operator control unit / ground control station");
-    case MAV_TYPE_AIRSHIP:                      return QCoreApplication::translate("MAV_TYPE", "Airship, controlled");
-    case MAV_TYPE_FREE_BALLOON:                 return QCoreApplication::translate("MAV_TYPE", "Free balloon, uncontrolled");
-    case MAV_TYPE_ROCKET:                       return QCoreApplication::translate("MAV_TYPE", "Rocket");
-    case MAV_TYPE_GROUND_ROVER:                 return QCoreApplication::translate("MAV_TYPE", "Ground rover");
-    case MAV_TYPE_SURFACE_BOAT:                 return QCoreApplication::translate("MAV_TYPE", "Surface vessel, boat, ship");
-    case MAV_TYPE_SUBMARINE:                    return QCoreApplication::translate("MAV_TYPE", "Submarine");
-    case MAV_TYPE_SPACECRAFT_ORBITER:           return QCoreApplication::translate("MAV_TYPE", "Spacecraft, orbiter");
-    case MAV_TYPE_HEXAROTOR:                    return QCoreApplication::translate("MAV_TYPE", "Hexarotor");
-    case MAV_TYPE_OCTOROTOR:                    return QCoreApplication::translate("MAV_TYPE", "Octorotor");
-    case MAV_TYPE_TRICOPTER:                    return QCoreApplication::translate("MAV_TYPE", "trirotor");
-    case MAV_TYPE_FLAPPING_WING:                return QCoreApplication::translate("MAV_TYPE", "Flapping wing");
-    case MAV_TYPE_KITE:                         return QCoreApplication::translate("MAV_TYPE", "Kite");
-    case MAV_TYPE_ONBOARD_CONTROLLER:           return QCoreApplication::translate("MAV_TYPE", "Onboard companion controller");
-    case MAV_TYPE_VTOL_TAILSITTER_DUOROTOR:     return QCoreApplication::translate("MAV_TYPE", "Two-rotor VTOL using control surfaces in vertical operation in addition. Tailsitter");
-    case MAV_TYPE_VTOL_TAILSITTER_QUADROTOR:    return QCoreApplication::translate("MAV_TYPE", "Quad-rotor VTOL using a V-shaped quad config in vertical operation. Tailsitter");
-    case MAV_TYPE_VTOL_TILTROTOR:               return QCoreApplication::translate("MAV_TYPE", "Tiltrotor VTOL");
-    case MAV_TYPE_VTOL_FIXEDROTOR:              return QCoreApplication::translate("MAV_TYPE", "VTOL Fixedrotor");
-    case MAV_TYPE_VTOL_TAILSITTER:              return QCoreApplication::translate("MAV_TYPE", "VTOL Tailsitter");
-    case MAV_TYPE_VTOL_TILTWING:                return QCoreApplication::translate("MAV_TYPE", "VTOL Tiltwing");
-    case MAV_TYPE_VTOL_RESERVED5:               return QCoreApplication::translate("MAV_TYPE", "VTOL reserved 5");
-    case MAV_TYPE_GIMBAL:                       return QCoreApplication::translate("MAV_TYPE", "Onboard gimbal");
-    case MAV_TYPE_ADSB:                         return QCoreApplication::translate("MAV_TYPE", "Onboard ADSB peripheral");
-    default:                                    return QStringLiteral("MAV_TYPE_UNKNOWN");
+    case MAV_TYPE_GENERIC:
+        return QCoreApplication::translate("MAV_TYPE", "Generic micro air vehicle");
+    case MAV_TYPE_FIXED_WING:
+        return QCoreApplication::translate("MAV_TYPE", "Fixed wing aircraft");
+    case MAV_TYPE_QUADROTOR:
+        return QCoreApplication::translate("MAV_TYPE", "Quadrotor");
+    case MAV_TYPE_COAXIAL:
+        return QCoreApplication::translate("MAV_TYPE", "Coaxial helicopter");
+    case MAV_TYPE_HELICOPTER:
+        return QCoreApplication::translate("MAV_TYPE", "Normal helicopter with tail rotor.");
+    case MAV_TYPE_ANTENNA_TRACKER:
+        return QCoreApplication::translate("MAV_TYPE", "Ground installation");
+    case MAV_TYPE_GCS:
+        return QCoreApplication::translate("MAV_TYPE", "Operator control unit / ground control station");
+    case MAV_TYPE_AIRSHIP:
+        return QCoreApplication::translate("MAV_TYPE", "Airship, controlled");
+    case MAV_TYPE_FREE_BALLOON:
+        return QCoreApplication::translate("MAV_TYPE", "Free balloon, uncontrolled");
+    case MAV_TYPE_ROCKET:
+        return QCoreApplication::translate("MAV_TYPE", "Rocket");
+    case MAV_TYPE_GROUND_ROVER:
+        return QCoreApplication::translate("MAV_TYPE", "Ground rover");
+    case MAV_TYPE_SURFACE_BOAT:
+        return QCoreApplication::translate("MAV_TYPE", "Surface vessel, boat, ship");
+    case MAV_TYPE_SUBMARINE:
+        return QCoreApplication::translate("MAV_TYPE", "Submarine");
+    case MAV_TYPE_SPACECRAFT_ORBITER:
+        return QCoreApplication::translate("MAV_TYPE", "Spacecraft, orbiter");
+    case MAV_TYPE_HEXAROTOR:
+        return QCoreApplication::translate("MAV_TYPE", "Hexarotor");
+    case MAV_TYPE_OCTOROTOR:
+        return QCoreApplication::translate("MAV_TYPE", "Octorotor");
+    case MAV_TYPE_TRICOPTER:
+        return QCoreApplication::translate("MAV_TYPE", "trirotor");
+    case MAV_TYPE_FLAPPING_WING:
+        return QCoreApplication::translate("MAV_TYPE", "Flapping wing");
+    case MAV_TYPE_KITE:
+        return QCoreApplication::translate("MAV_TYPE", "Kite");
+    case MAV_TYPE_ONBOARD_CONTROLLER:
+        return QCoreApplication::translate("MAV_TYPE", "Onboard companion controller");
+    case MAV_TYPE_VTOL_TAILSITTER_DUOROTOR:
+        return QCoreApplication::translate("MAV_TYPE", "Two-rotor VTOL using control surfaces in vertical operation in addition. Tailsitter");
+    case MAV_TYPE_VTOL_TAILSITTER_QUADROTOR:
+        return QCoreApplication::translate("MAV_TYPE", "Quad-rotor VTOL using a V-shaped quad config in vertical operation. Tailsitter");
+    case MAV_TYPE_VTOL_TILTROTOR:
+        return QCoreApplication::translate("MAV_TYPE", "Tiltrotor VTOL");
+    case MAV_TYPE_VTOL_FIXEDROTOR:
+        return QCoreApplication::translate("MAV_TYPE", "VTOL Fixedrotor");
+    case MAV_TYPE_VTOL_TAILSITTER:
+        return QCoreApplication::translate("MAV_TYPE", "VTOL Tailsitter");
+    case MAV_TYPE_VTOL_TILTWING:
+        return QCoreApplication::translate("MAV_TYPE", "VTOL Tiltwing");
+    case MAV_TYPE_VTOL_RESERVED5:
+        return QCoreApplication::translate("MAV_TYPE", "VTOL reserved 5");
+    case MAV_TYPE_GIMBAL:
+        return QCoreApplication::translate("MAV_TYPE", "Onboard gimbal");
+    case MAV_TYPE_ADSB:
+        return QCoreApplication::translate("MAV_TYPE", "Onboard ADSB peripheral");
+    default:
+        return QStringLiteral("MAV_TYPE_UNKNOWN");
     }
 }
 
@@ -434,7 +467,7 @@ QString QGCMAVLink::firmwareVersionTypeToString(FIRMWARE_VERSION_TYPE firmwareVe
     }
 }
 
-FIRMWARE_VERSION_TYPE QGCMAVLink::firmwareVersionTypeFromString(const QString &typeStr)
+FIRMWARE_VERSION_TYPE QGCMAVLink::firmwareVersionTypeFromString(const QString& typeStr)
 {
     const QString type = typeStr.trimmed();
     if (type == QLatin1String("dev")) {
@@ -468,10 +501,10 @@ int QGCMAVLink::motorCount(MAV_TYPE mavType, uint8_t frameType)
         return 6;
     case MAV_TYPE_OCTOROTOR:
         return 8;
-    case MAV_TYPE_SUBMARINE:
-    {
+    case MAV_TYPE_SUBMARINE: {
         // Supported frame types
-        enum {
+        enum
+        {
             SUB_FRAME_BLUEROV1,
             SUB_FRAME_VECTORED,
             SUB_FRAME_VECTORED_6DOF,
@@ -516,9 +549,10 @@ int QGCMAVLink::motorCount(MAV_TYPE mavType, uint8_t frameType)
 
 uint32_t QGCMAVLink::highLatencyFailuresToMavSysStatus(mavlink_high_latency2_t& highLatency2)
 {
-    struct failure2Sensor_s {
-        HL_FAILURE_FLAG         failureBit;
-        MAV_SYS_STATUS_SENSOR   sensorBit;
+    struct failure2Sensor_s
+    {
+        HL_FAILURE_FLAG failureBit;
+        MAV_SYS_STATUS_SENSOR sensorBit;
     };
 
     // clang-format off
@@ -534,7 +568,7 @@ uint32_t QGCMAVLink::highLatencyFailuresToMavSysStatus(mavlink_high_latency2_t& 
 
     // Map from MAV_FAILURE bits to standard SYS_STATUS message handling
     uint32_t onboardControlSensorsEnabled = 0;
-    for (size_t i=0; i<sizeof(rgFailure2Sensor)/sizeof(failure2Sensor_s); i++) {
+    for (size_t i = 0; i < sizeof(rgFailure2Sensor) / sizeof(failure2Sensor_s); i++) {
         const failure2Sensor_s* pFailure2Sensor = &rgFailure2Sensor[i];
         if (highLatency2.failure_flags & pFailure2Sensor->failureBit) {
             // Assume if reporting as unhealthy that is it present and enabled

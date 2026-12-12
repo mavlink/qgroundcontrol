@@ -5,7 +5,7 @@
 #include "MAVLinkLib.h"
 #include "Vehicle.h"
 
-RadioStatusFactGroup::RadioStatusFactGroup(QObject *parent)
+RadioStatusFactGroup::RadioStatusFactGroup(QObject* parent)
     : FactGroup(1000, QStringLiteral(":/json/Vehicle/RadioStatusFact.json"), parent)
 {
     _addFact(&_lrssiFact);
@@ -17,7 +17,7 @@ RadioStatusFactGroup::RadioStatusFactGroup(QObject *parent)
     _addFact(&_rNoiseFact);
 }
 
-void RadioStatusFactGroup::handleMessage(Vehicle *vehicle, const mavlink_message_t &message)
+void RadioStatusFactGroup::handleMessage(Vehicle* vehicle, const mavlink_message_t& message)
 {
     Q_UNUSED(vehicle);
 
@@ -26,12 +26,12 @@ void RadioStatusFactGroup::handleMessage(Vehicle *vehicle, const mavlink_message
     }
 }
 
-void RadioStatusFactGroup::_handleRadioStatus(const mavlink_message_t &message)
+void RadioStatusFactGroup::_handleRadioStatus(const mavlink_message_t& message)
 {
     mavlink_radio_status_t rstatus{};
     mavlink_msg_radio_status_decode(&message, &rstatus);
 
-    int rssi   = rstatus.rssi;
+    int rssi = rstatus.rssi;
     int remrssi = rstatus.remrssi;
     const int lnoise = static_cast<int>(static_cast<int8_t>(rstatus.noise));
     const int rnoise = static_cast<int>(static_cast<int8_t>(rstatus.remnoise));
@@ -42,10 +42,10 @@ void RadioStatusFactGroup::_handleRadioStatus(const mavlink_message_t &message)
     // Limit to the realistic range [-120, 0] dBm. Non-Si1k radios are assumed
     // to already be signed-8-bit dBm.
     if (message.sysid == '3' && message.compid == 'D') {
-        rssi    = qBound(-120, qRound(static_cast<qreal>(rssi)    / 1.9 - 127.0), 0);
+        rssi = qBound(-120, qRound(static_cast<qreal>(rssi) / 1.9 - 127.0), 0);
         remrssi = qBound(-120, qRound(static_cast<qreal>(remrssi) / 1.9 - 127.0), 0);
     } else {
-        rssi    = static_cast<int>(static_cast<int8_t>(rstatus.rssi));
+        rssi = static_cast<int>(static_cast<int8_t>(rstatus.rssi));
         remrssi = static_cast<int>(static_cast<int8_t>(rstatus.remrssi));
     }
 

@@ -7,8 +7,7 @@
 PX4RadioComponent::PX4RadioComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent)
     : VehicleComponent(vehicle, autopilot, AutoPilotPlugin::KnownRadioVehicleComponent, parent)
     , _name(tr("Radio"))
-{
-}
+{}
 
 QString PX4RadioComponent::name(void) const
 {
@@ -35,7 +34,7 @@ bool PX4RadioComponent::setupComplete(void) const
     if (_vehicle->parameterManager()->getParameter(-1, "COM_RC_IN_MODE")->rawValue().toInt() != 1) {
         // The best we can do to detect the need for a radio calibration is look for attitude
         // controls to be mapped.
-        for(const char* const&mapParam : {"RC_MAP_ROLL", "RC_MAP_PITCH", "RC_MAP_YAW", "RC_MAP_THROTTLE"}) {
+        for (const char* const& mapParam : {"RC_MAP_ROLL", "RC_MAP_PITCH", "RC_MAP_YAW", "RC_MAP_THROTTLE"}) {
             if (_vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, mapParam)->rawValue().toInt() == 0) {
                 return false;
             }
@@ -64,19 +63,17 @@ void PX4RadioComponent::setupTriggerSignals()
 {
     VehicleComponent::setupTriggerSignals();
 
-    (void) connect(_vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, "COM_RC_IN_MODE"),
-                   &Fact::valueChanged, this, &VehicleComponent::requiresSetupChanged);
+    (void) connect(
+        _vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, "COM_RC_IN_MODE"), &Fact::valueChanged, this, &VehicleComponent::requiresSetupChanged);
 }
 
 QList<VehicleSummaryItem> PX4RadioComponent::summaryItems() const
 {
     // Attitude controls must be mapped, unless the vehicle flies without a transmitter
-    const VehicleSummaryItem::State attitudeState =
-        setupComplete() ? VehicleSummaryItem::Muted : VehicleSummaryItem::Attention;
+    const VehicleSummaryItem::State attitudeState = setupComplete() ? VehicleSummaryItem::Muted : VehicleSummaryItem::Attention;
 
     QList<VehicleSummaryItem> items;
-    const auto addChannel = [this, &items](const char* param, const QString& caption, const QString& unmappedText,
-                                           VehicleSummaryItem::State unmappedState) {
+    const auto addChannel = [this, &items](const char* param, const QString& caption, const QString& unmappedText, VehicleSummaryItem::State unmappedState) {
         const Fact* const fact = _parameterFact(QString::fromLatin1(param));
         if (!fact) {
             return;

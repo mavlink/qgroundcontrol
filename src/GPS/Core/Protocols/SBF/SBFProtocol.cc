@@ -36,19 +36,19 @@ constexpr qsizetype DESCRIPTOR_SIZE = 4;
 GPSPositionReport::FixType fixType(uint8_t modeType)
 {
     switch (modeType) {
-        case 0:
-            return GPSPositionReport::FixType::NoFix;
-        case 2:
-        case 6:
-            return GPSPositionReport::FixType::Differential;
-        case 5:
-        case 8:
-            return GPSPositionReport::FixType::RTKFloat;
-        case 4:
-        case 7:
-            return GPSPositionReport::FixType::RTKFixed;
-        default:
-            return GPSPositionReport::FixType::Fix3D;
+    case 0:
+        return GPSPositionReport::FixType::NoFix;
+    case 2:
+    case 6:
+        return GPSPositionReport::FixType::Differential;
+    case 5:
+    case 8:
+        return GPSPositionReport::FixType::RTKFloat;
+    case 4:
+    case 7:
+        return GPSPositionReport::FixType::RTKFixed;
+    default:
+        return GPSPositionReport::FixType::Fix3D;
     }
 }
 
@@ -63,8 +63,7 @@ std::optional<QByteArray> promptDescriptor(QByteArrayView text)
         const QByteArrayView descriptor = text.sliced(end - DESCRIPTOR_SIZE, DESCRIPTOR_SIZE);
         const char before = end > DESCRIPTOR_SIZE ? text[end - DESCRIPTOR_SIZE - 1] : ' ';
         const bool separated = !(NMEA::isAsciiUpper(before) || NMEA::isAsciiDigit(before));
-        const bool tail = (NMEA::isAsciiUpper(descriptor[2]) || NMEA::isAsciiDigit(descriptor[2])) &&
-                          NMEA::isAsciiDigit(descriptor[3]);
+        const bool tail = (NMEA::isAsciiUpper(descriptor[2]) || NMEA::isAsciiDigit(descriptor[2])) && NMEA::isAsciiDigit(descriptor[3]);
         if (separated && NMEA::isAsciiUpper(descriptor[0]) && NMEA::isAsciiUpper(descriptor[1]) && tail) {
             return descriptor.toByteArray();
         }
@@ -142,8 +141,7 @@ private:
     GPSReceiveUpdates _decodeBlock(const GPSFrame& frame, GPSDecodeContext& context);
     /// Fills @a position from one PVTGeodetic block. @return whether its coordinates are usable.
     bool _applyPVTGeodetic(const SBF::PVTGeodetic& pvt, GPSDecodedPosition& position, GPSDecodeContext& context) const;
-    void _publishSurveyStatus(const SBF::PVTGeodetic& pvt, const GPSDecodedPosition& position, bool coordinatesValid,
-                              GPSDecodeContext& context);
+    void _publishSurveyStatus(const SBF::PVTGeodetic& pvt, const GPSDecodedPosition& position, bool coordinatesValid, GPSDecodeContext& context);
 
     bool _ready = false;
     GPSBaseStationConfig _base;
@@ -246,8 +244,7 @@ GPSReceiveUpdates Protocol::_decodeBlock(const GPSFrame& frame, GPSDecodeContext
     return GPSReceiveUpdate::Activity;
 }
 
-bool Protocol::_applyPVTGeodetic(const SBF::PVTGeodetic& pvt, GPSDecodedPosition& position,
-                                 GPSDecodeContext& context) const
+bool Protocol::_applyPVTGeodetic(const SBF::PVTGeodetic& pvt, GPSDecodedPosition& position, GPSDecodeContext& context) const
 {
     position.navigation.fixType = fixType(pvt.modeType());
     if (pvt.error != 0) {
@@ -257,12 +254,11 @@ bool Protocol::_applyPVTGeodetic(const SBF::PVTGeodetic& pvt, GPSDecodedPosition
     }
 
     // Any value beyond the specified maximum is invalid, not only the do-not-use value (-2*10^10).
-    position.velocityValid = position.navigation.fixType > GPSPositionReport::FixType::NoFix && pvt.error == 0 &&
-                             !(fabsf(pvt.vn) > 600.0f || fabsf(pvt.ve) > 600.0f || fabsf(pvt.vu) > 600.0f);
+    position.velocityValid =
+        position.navigation.fixType > GPSPositionReport::FixType::NoFix && pvt.error == 0 && !(fabsf(pvt.vn) > 600.0f || fabsf(pvt.ve) > 600.0f || fabsf(pvt.vu) > 600.0f);
 
-    const bool coordinatesValid = std::isfinite(pvt.latitude) && std::abs(pvt.latitude) <= std::numbers::pi / 2 &&
-                                  std::isfinite(pvt.longitude) && std::abs(pvt.longitude) <= std::numbers::pi &&
-                                  std::isfinite(pvt.height) && std::abs(pvt.height) <= DNU;
+    const bool coordinatesValid = std::isfinite(pvt.latitude) && std::abs(pvt.latitude) <= std::numbers::pi / 2 && std::isfinite(pvt.longitude) &&
+        std::abs(pvt.longitude) <= std::numbers::pi && std::isfinite(pvt.height) && std::abs(pvt.height) <= DNU;
     if (!coordinatesValid || !std::isfinite(pvt.undulation) || std::abs(pvt.undulation) > DNU) {
         position.navigation.fixType = GPSPositionReport::FixType::NoFix;
     }
@@ -277,15 +273,11 @@ bool Protocol::_applyPVTGeodetic(const SBF::PVTGeodetic& pvt, GPSDecodedPosition
     position.navigation.altitudeMslMeters = pvt.height - static_cast<double>(pvt.undulation);
 
     // Accuracy is reported as 2DRMS in cm; halve it for the RMS convention used by the other drivers.
-    position.navigation.horizontalAccuracyMeters =
-        pvt.hAccuracy != UINT16_MAX ? static_cast<float>(pvt.hAccuracy) / 200.0f : NAN;
-    position.navigation.verticalAccuracyMeters =
-        pvt.vAccuracy != UINT16_MAX ? static_cast<float>(pvt.vAccuracy) / 200.0f : NAN;
+    position.navigation.horizontalAccuracyMeters = pvt.hAccuracy != UINT16_MAX ? static_cast<float>(pvt.hAccuracy) / 200.0f : NAN;
+    position.navigation.verticalAccuracyMeters = pvt.vAccuracy != UINT16_MAX ? static_cast<float>(pvt.vAccuracy) / 200.0f : NAN;
 
     position.navigation.speedMetersPerSecond = sqrtf(pvt.vn * pvt.vn + pvt.ve * pvt.ve);
-    position.navigation.courseRadians = std::isfinite(pvt.cog) && pvt.cog >= 0.0f && pvt.cog <= 360.0f
-                                            ? static_cast<float>(pvt.cog * GPSProtocolMath::DEG_TO_RAD)
-                                            : NAN;
+    position.navigation.courseRadians = std::isfinite(pvt.cog) && pvt.cog >= 0.0f && pvt.cog <= 360.0f ? static_cast<float>(pvt.cog * GPSProtocolMath::DEG_TO_RAD) : NAN;
 
     // WNc/TOW is GNSS system time, not UTC. Without receiver UTC/leap information,
     // retain the epoch key internally and let the facade use reception UTC.
@@ -294,8 +286,7 @@ bool Protocol::_applyPVTGeodetic(const SBF::PVTGeodetic& pvt, GPSDecodedPosition
     return coordinatesValid;
 }
 
-void Protocol::_publishSurveyStatus(const SBF::PVTGeodetic& pvt, const GPSDecodedPosition& position,
-                                    bool coordinatesValid, GPSDecodeContext& context)
+void Protocol::_publishSurveyStatus(const SBF::PVTGeodetic& pvt, const GPSDecodedPosition& position, bool coordinatesValid, GPSDecodeContext& context)
 {
     // Mode bit 6 means automatic base determination is still in progress, not completed.
     // Septentrio PolaRx5TR 5.5.0 Reference Guide, SBF Mode definition (p. 382).
@@ -320,8 +311,7 @@ QLatin1StringView signature(const GPSFrame& frame)
 {
     const std::string_view text = frame.text();
     if (frame.kind == GPSFrameKind::ASCIILine) {
-        return text.starts_with("$R:") || text.starts_with("$R?") ? QLatin1StringView("Septentrio command replies")
-                                                                  : QLatin1StringView();
+        return text.starts_with("$R:") || text.starts_with("$R?") ? QLatin1StringView("Septentrio command replies") : QLatin1StringView();
     }
     // A candidate the framer truncated at its capture limit cannot be checked, so only short blocks count.
     if (frame.kind != GPSFrameKind::SBF) {
@@ -339,9 +329,11 @@ bool Protocol::probe(GPSCommandChannel& channel)
     channel.beginCommand({prompt.toByteArray(), SBF::Plan::PROMPT_TIMEOUT});
     QByteArray port;
     const bool answered = detectPort(channel, port);
+    // clang-format off
     channel.finishCommand(answered           ? GPSCommandOutcome::Acknowledged
                           : channel.failed() ? channel.failureOutcome()
                                              : GPSCommandOutcome::TimedOut);
+    // clang-format on
     return answered;
 }
 

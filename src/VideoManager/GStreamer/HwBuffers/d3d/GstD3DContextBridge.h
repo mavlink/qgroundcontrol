@@ -24,8 +24,7 @@ public:
 protected:
     /// @p qrhiBackend is the QRhi backend whose device the bridge shares; under @p secondQrhiBackend, when given, it
     /// also primes, with a device of its own on that backend's adapter.
-    constexpr GstD3DContextBridge(const char* api, std::span<const char* const> contextTypes,
-                                  const QLoggingCategory& (*logCategory)(), int qrhiBackend,
+    constexpr GstD3DContextBridge(const char* api, std::span<const char* const> contextTypes, const QLoggingCategory& (*logCategory)(), int qrhiBackend,
                                   int secondQrhiBackend = -1) noexcept
         : GstContextBridgeBase(api, contextTypes, logCategory)
         , _qrhiBackend(qrhiBackend)

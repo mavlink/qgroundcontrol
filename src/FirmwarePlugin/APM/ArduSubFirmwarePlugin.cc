@@ -6,7 +6,7 @@
 
 QGC_LOGGING_CATEGORY(APMSubmarineFactGroupLog, "FirmwarePlugin.ArduSubFirmwarePlugin")
 
-APMSubmarineFactGroup::APMSubmarineFactGroup(QObject *parent)
+APMSubmarineFactGroup::APMSubmarineFactGroup(QObject* parent)
     : FactGroup(300, QStringLiteral(":/json/Vehicle/SubmarineFact.json"), parent)
 {
     // qCDebug(APMSubmarineFactGroupLog) << Q_FUNC_INFO << this;
@@ -27,7 +27,7 @@ APMSubmarineFactGroup::APMSubmarineFactGroup(QObject *parent)
     _lightsLevel2Fact.setRawValue(std::numeric_limits<float>::quiet_NaN());
     _pilotGainFact.setRawValue(std::numeric_limits<float>::quiet_NaN());
     _inputHoldFact.setRawValue(std::numeric_limits<float>::quiet_NaN());
-    _rollPitchToggleFact.setRawValue(2); // 2 shows "Unavailable" in older firmwares
+    _rollPitchToggleFact.setRawValue(2);  // 2 shows "Unavailable" in older firmwares
     _rangefinderDistanceFact.setRawValue(std::numeric_limits<float>::quiet_NaN());
     _rangefinderTargetFact.setRawValue(std::numeric_limits<float>::quiet_NaN());
 }
@@ -37,12 +37,12 @@ APMSubmarineFactGroup::~APMSubmarineFactGroup()
     // qCDebug(APMSubmarineFactGroupLog) << Q_FUNC_INFO << this;
 }
 
-QString ArduSubFirmwarePlugin::vehicleImageOutline(const Vehicle *vehicle) const
+QString ArduSubFirmwarePlugin::vehicleImageOutline(const Vehicle* vehicle) const
 {
     return vehicleImageOpaque(vehicle);
 }
 
-void ArduSubFirmwarePlugin::adjustMetaData(MAV_TYPE vehicleType, FactMetaData *metaData)
+void ArduSubFirmwarePlugin::adjustMetaData(MAV_TYPE vehicleType, FactMetaData* metaData)
 {
     Q_UNUSED(vehicleType);
 
@@ -65,9 +65,9 @@ QString ArduSubFirmwarePlugin::motorDetectionFlightMode() const
     return _modeEnumToString.value(APMSubMode::MOTORDETECTION, _motorDetectionFlightMode);
 }
 
-void ArduSubFirmwarePlugin::updateAvailableFlightModes(FlightModeList &modeList)
+void ArduSubFirmwarePlugin::updateAvailableFlightModes(FlightModeList& modeList)
 {
-    for (FirmwareFlightMode &mode: modeList) {
+    for (FirmwareFlightMode& mode : modeList) {
         mode.fixedWing = false;
         mode.multiRotor = true;
     }
@@ -92,7 +92,7 @@ uint32_t ArduSubFirmwarePlugin::_convertToCustomFlightModeEnum(uint32_t val) con
 bool ArduSubFirmwarePlugin::_remapParamNameIntialized = false;
 FirmwarePlugin::remapParamNameMajorVersionMap_t ArduSubFirmwarePlugin::_remapParamName;
 
-ArduSubFirmwarePlugin::ArduSubFirmwarePlugin(QObject *parent)
+ArduSubFirmwarePlugin::ArduSubFirmwarePlugin(QObject* parent)
     : APMFirmwarePlugin(parent)
     , _infoFactGroup(this)
 {
@@ -132,7 +132,7 @@ ArduSubFirmwarePlugin::ArduSubFirmwarePlugin(QObject *parent)
 
     if (!_remapParamNameIntialized) {
         // ArduPilot 4.7: parameter renames and SI unit conversion
-        FirmwarePlugin::remapParamNameMap_t &remapV4_7 = _remapParamName[4][7];
+        FirmwarePlugin::remapParamNameMap_t& remapV4_7 = _remapParamName[4][7];
 
         // clang-format off
         // Position controller: PSC_VELXY_* -> PSC_NE_VEL_*
@@ -206,17 +206,14 @@ ArduSubFirmwarePlugin::ArduSubFirmwarePlugin(QObject *parent)
     _factRenameMap[QStringLiteral("airSpeed")] = QStringLiteral("");
 }
 
-ArduSubFirmwarePlugin::~ArduSubFirmwarePlugin()
-{
-
-}
+ArduSubFirmwarePlugin::~ArduSubFirmwarePlugin() {}
 
 int ArduSubFirmwarePlugin::remapParamNameHigestMinorVersionNumber(int majorVersionNumber) const
 {
     return ((majorVersionNumber == 4) ? 7 : Vehicle::versionNotSetValue);
 }
 
-void ArduSubFirmwarePlugin::initializeStreamRates(Vehicle *vehicle)
+void ArduSubFirmwarePlugin::initializeStreamRates(Vehicle* vehicle)
 {
     vehicle->requestDataStream(MAV_DATA_STREAM_RAW_SENSORS, 2);
     vehicle->requestDataStream(MAV_DATA_STREAM_EXTENDED_STATUS, 2);
@@ -230,14 +227,14 @@ void ArduSubFirmwarePlugin::initializeStreamRates(Vehicle *vehicle)
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_ESTIMATOR_STATUS, 1 /* Hz */);
 }
 
-bool ArduSubFirmwarePlugin::isCapable(const Vehicle *vehicle, FirmwareCapabilities capabilities) const
+bool ArduSubFirmwarePlugin::isCapable(const Vehicle* vehicle, FirmwareCapabilities capabilities) const
 {
     Q_UNUSED(vehicle);
     constexpr uint32_t available = SetFlightModeCapability | PauseVehicleCapability | GuidedModeCapability;
     return ((capabilities & available) == capabilities);
 }
 
-void ArduSubFirmwarePlugin::_handleNamedValueFloat(mavlink_message_t *message)
+void ArduSubFirmwarePlugin::_handleNamedValueFloat(mavlink_message_t* message)
 {
     mavlink_named_value_float_t value{};
     mavlink_msg_named_value_float_decode(message, &value);
@@ -263,14 +260,13 @@ void ArduSubFirmwarePlugin::_handleNamedValueFloat(mavlink_message_t *message)
     }
 }
 
-void ArduSubFirmwarePlugin::_handleMavlinkMessage(mavlink_message_t *message)
+void ArduSubFirmwarePlugin::_handleMavlinkMessage(mavlink_message_t* message)
 {
     switch (message->msgid) {
     case (MAVLINK_MSG_ID_NAMED_VALUE_FLOAT):
         _handleNamedValueFloat(message);
         break;
-    case (MAVLINK_MSG_ID_RANGEFINDER):
-    {
+    case (MAVLINK_MSG_ID_RANGEFINDER): {
         mavlink_rangefinder_t msg{};
         mavlink_msg_rangefinder_decode(message, &msg);
         _infoFactGroup.getFact("rangefinderDistance")->setRawValue(msg.distance);
@@ -281,7 +277,7 @@ void ArduSubFirmwarePlugin::_handleMavlinkMessage(mavlink_message_t *message)
     }
 }
 
-bool ArduSubFirmwarePlugin::adjustIncomingMavlinkMessage(Vehicle *vehicle, mavlink_message_t *message)
+bool ArduSubFirmwarePlugin::adjustIncomingMavlinkMessage(Vehicle* vehicle, mavlink_message_t* message)
 {
     _handleMavlinkMessage(message);
     return APMFirmwarePlugin::adjustIncomingMavlinkMessage(vehicle, message);

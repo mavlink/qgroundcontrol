@@ -8,16 +8,17 @@
 #include <array>
 #include <atomic>
 #include <cstddef>
+#include <memory>
+
 #include <gst/gst.h>
 #include <gst/video/video.h>
-#include <memory>
-#include <private/qhwvideobuffer_p.h>
-#include <private/qvideotexturehelper_p.h>
-#include <rhi/qrhi.h>
 
 #include <QtCore/QLoggingCategory>
 #include <QtMultimedia/QVideoFrame>
 #include <QtMultimedia/QVideoFrameFormat>
+#include <private/qhwvideobuffer_p.h>
+#include <private/qvideotexturehelper_p.h>
+#include <rhi/qrhi.h>
 
 #include "GstD3DContextBridge.h"
 #include "GstHwVideoBuffer.h"
@@ -42,8 +43,9 @@ struct PlaneResourceGuard
     ~PlaneResourceGuard()
     {
         for (int j = 0; j < owned; ++j) {
-            if (handles[j])
+            if (handles[j]) {
                 handles[j]->Release();
+            }
         }
     }
 
@@ -73,9 +75,8 @@ int resolvePlanes(GstBuffer* buffer, Api& api, PlaneResourceGuard<typename Api::
     for (int i = 0; i < memCount; ++i) {
         GstMemory* mem = gst_buffer_peek_memory(buffer, guint(i));
         if (!mem || !Api::isMemory(mem)) {
-            QGC_HW_WARN_ONCE(Api::log, "resolve: plane" << i << "memory is not" << Api::kMemoryName << "(allocator="
-                                                        << (mem && mem->allocator ? mem->allocator->mem_type : "null")
-                                                        << ")");
+            QGC_HW_WARN_ONCE(
+                Api::log, "resolve: plane" << i << "memory is not" << Api::kMemoryName << "(allocator=" << (mem && mem->allocator ? mem->allocator->mem_type : "null") << ")");
             return 0;
         }
         auto* d3dmem = reinterpret_cast<Memory*>(mem);
@@ -88,9 +89,9 @@ int resolvePlanes(GstBuffer* buffer, Api& api, PlaneResourceGuard<typename Api::
                 const gint64 bridgeLuid = GstD3DContextBridge::readAdapterLuid(bridgeDev);
                 const gint64 bufLuid = GstD3DContextBridge::readAdapterLuid(d3dmem->device);
                 gst_object_unref(bridgeDev);
-                QGC_HW_WARN_ONCE(Api::log, "resolve:" << Api::kMemoryName << "on foreign device (bridge LUID="
-                                                      << bridgeLuid << "buffer LUID=" << bufLuid
-                                                      << "); not the bridge's device — rejecting frame");
+                QGC_HW_WARN_ONCE(Api::log,
+                                 "resolve:" << Api::kMemoryName << "on foreign device (bridge LUID=" << bridgeLuid << "buffer LUID=" << bufLuid
+                                            << "); not the bridge's device — rejecting frame");
                 return 0;
             }
             if (bridgeDev) {
@@ -182,15 +183,11 @@ public:
         if (_count == 0) {
             return false;
         }
-        return validatePlanes([](GstMemory* mem) {
-            return mem && Resolver::isMemory(mem) &&
-                   (Resolver::resource(reinterpret_cast<typename Resolver::Memory*>(mem)) != nullptr);
-        });
+        return validatePlanes([](GstMemory* mem) { return mem && Resolver::isMemory(mem) && (Resolver::resource(reinterpret_cast<typename Resolver::Memory*>(mem)) != nullptr); });
     }
 
 protected:
-    VideoBuffer(GstSample* sample, const GstVideoInfo& videoInfo, const QVideoFrameFormat& format,
-                HwVideoBufferPath path)
+    VideoBuffer(GstSample* sample, const GstVideoInfo& videoInfo, const QVideoFrameFormat& format, HwVideoBufferPath path)
         : GstHwVideoBuffer(sample, videoInfo, format)
         , _path(path)
     {}
@@ -227,8 +224,7 @@ protected:
     /// for each of its planes, which Qt samples the chroma of through a two-channel view. @p successTag names the
     /// import in the line logged at its first success.
     template <class HandleT>
-    QVideoFrameTexturesUPtr importPlanes(QRhi& rhi, const std::array<HandleT*, kMaxPlanes>& planes, int count,
-                                         const char* successTag)
+    QVideoFrameTexturesUPtr importPlanes(QRhi& rhi, const std::array<HandleT*, kMaxPlanes>& planes, int count, const char* successTag)
     {
         const auto* desc = QVideoTextureHelper::textureDescription(_format.pixelFormat());
         if (!desc || (desc->nplanes <= 0) || (count <= 0) || (count > kMaxPlanes)) {
@@ -241,8 +237,7 @@ protected:
         }
         if (count < textureCount) {
             using Description = QVideoTextureHelper::TextureDescription;
-            const bool chromaIsTwoChannel =
-                (desc->textureFormat[1] == Description::RG_8) || (desc->textureFormat[1] == Description::RG_16);
+            const bool chromaIsTwoChannel = (desc->textureFormat[1] == Description::RG_8) || (desc->textureFormat[1] == Description::RG_16);
             if ((count != 1) || !handles[0] || !chromaIsTwoChannel) {
                 return {};
             }
@@ -250,15 +245,11 @@ protected:
                 handles[std::size_t(i)] = handles[0];
             }
         }
-        return wrapTextures(rhi, std::make_unique<TextureHandles<HandleT>>(refSample(), handles, textureCount),
-                            Resolver::log(), successTag);
+        return wrapTextures(rhi, std::make_unique<TextureHandles<HandleT>>(refSample(), handles, textureCount), Resolver::log(), successTag);
     }
 
     /// Imports the resolved planes, or copies of them in @p planes.
-    QVideoFrameTexturesUPtr importResolved(QRhi& rhi, const std::array<Handle*, kMaxPlanes>& planes)
-    {
-        return importPlanes(rhi, planes, _count, GstHw::toString(_path));
-    }
+    QVideoFrameTexturesUPtr importResolved(QRhi& rhi, const std::array<Handle*, kMaxPlanes>& planes) { return importPlanes(rhi, planes, _count, GstHw::toString(_path)); }
 
     std::array<Handle*, kMaxPlanes> _handles{};
     int _count = 0;

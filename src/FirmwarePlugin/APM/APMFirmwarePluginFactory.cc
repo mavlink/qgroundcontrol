@@ -1,4 +1,5 @@
 #include "APMFirmwarePluginFactory.h"
+
 #include "ArduCopterFirmwarePlugin.h"
 #include "ArduPlaneFirmwarePlugin.h"
 #include "ArduRoverFirmwarePlugin.h"
@@ -9,7 +10,7 @@ QGC_LOGGING_CATEGORY(APMFirmwarePluginFactoryLog, "FirmwarePlugin.APMFirmwarePlu
 
 APMFirmwarePluginFactory APMFirmwarePluginFactory(nullptr);
 
-APMFirmwarePluginFactory::APMFirmwarePluginFactory(QObject */*parent*/)
+APMFirmwarePluginFactory::APMFirmwarePluginFactory(QObject* /*parent*/)
 {
     // qCDebug(FirmwarePluginFactoryLog) << Q_FUNC_INFO << this;
 }
@@ -26,7 +27,7 @@ QList<QGCMAVLink::FirmwareClass_t> APMFirmwarePluginFactory::supportedFirmwareCl
     return list;
 }
 
-FirmwarePlugin *APMFirmwarePluginFactory::firmwarePluginForAutopilot(MAV_AUTOPILOT autopilotType, MAV_TYPE vehicleType)
+FirmwarePlugin* APMFirmwarePluginFactory::firmwarePluginForAutopilot(MAV_AUTOPILOT autopilotType, MAV_TYPE vehicleType)
 {
     if (autopilotType == MAV_AUTOPILOT_ARDUPILOTMEGA) {
         switch (vehicleType) {

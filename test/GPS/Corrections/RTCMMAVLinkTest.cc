@@ -25,14 +25,16 @@ void RTCMMAVLinkTest::_testOutputFanout()
     int firstCalls = 0;
     int secondCalls = 0;
     sender.setOutputProvider([&]() {
-        return QList<RTCMMAVLink::Output>{[&](const GPSRTCMPacket&) {
-                                              ++firstCalls;
-                                              return true;
-                                          },
-                                          [&](const GPSRTCMPacket&) {
-                                              ++secondCalls;
-                                              return true;
-                                          }};
+        return QList<RTCMMAVLink::Output>{
+            [&](const GPSRTCMPacket&) {
+                ++firstCalls;
+                return true;
+            },
+            [&](const GPSRTCMPacket&) {
+                ++secondCalls;
+                return true;
+            },
+        };
     });
     sender.submitToOutputs(bytes);
     // Two fragments and the zero-length terminator to each output.
@@ -56,8 +58,7 @@ void RTCMMAVLinkTest::_testPartialOutput()
     QFETCH(quint64, queuedBytes);
     RTCMMAVLink sender;
     int calls = 0;
-    sender.setOutputProvider(
-        [&]() { return QList<RTCMMAVLink::Output>{[&](const GPSRTCMPacket&) { return ++calls < rejectAt; }}; });
+    sender.setOutputProvider([&]() { return QList<RTCMMAVLink::Output>{[&](const GPSRTCMPacket&) { return ++calls < rejectAt; }}; });
     sender.submitToOutputs(makePayload(360));
     // The output gets no further packet of the frame once it refuses one.
     QCOMPARE(calls, rejectAt);
@@ -90,8 +91,7 @@ void RTCMMAVLinkTest::_testSequenceAdvances()
             return true;
         };
     };
-    sender.setOutputProvider(
-        [&]() { return QList<RTCMMAVLink::Output>{recordSequence(firstSequences), recordSequence(secondSequences)}; });
+    sender.setOutputProvider([&]() { return QList<RTCMMAVLink::Output>{recordSequence(firstSequences), recordSequence(secondSequences)}; });
     const auto bytes = makePayload(360);
     for (int index = 0; index < 33; ++index) {
         sender.submitToOutputs(bytes);

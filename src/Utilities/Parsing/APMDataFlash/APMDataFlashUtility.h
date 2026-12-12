@@ -1,16 +1,15 @@
 #pragma once
 
+#include <cstdint>
+#include <functional>
+
 #include <QtCore/QByteArray>
 #include <QtCore/QMap>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtCore/QVariant>
 
-#include <cstdint>
-#include <functional>
-
-namespace APMDataFlashUtility
-{
+namespace APMDataFlashUtility {
 
 // ============================================================================
 // Constants
@@ -25,7 +24,8 @@ constexpr int kFmtPayloadSize = 86;
 // Message Format Structure
 // ============================================================================
 
-struct MessageFormat {
+struct MessageFormat
+{
     uint8_t type = 0;
     uint8_t length = 0;
     QString name;
@@ -46,7 +46,7 @@ int formatCharSize(char c);
 /// Calculate total payload size from a format string
 /// @param format Format string (e.g., "QBILLefffff")
 /// @return Total size in bytes
-int calculatePayloadSize(const QString &format);
+int calculatePayloadSize(const QString& format);
 
 // ============================================================================
 // Value Parsing
@@ -79,14 +79,14 @@ QMap<QString, QVariant> parseMessage(const char* data, qint64 size, const Messag
 /// @param data Pointer to data
 /// @param size Size of available data
 /// @return true if data starts with 0xA3 0x95
-bool isValidHeader(const char *data, qint64 size);
+bool isValidHeader(const char* data, qint64 size);
 
 /// Find the next message header starting from offset
 /// @param data Pointer to data
 /// @param size Total size of data
 /// @param offset Starting position to search from
 /// @return Offset of next header, or -1 if not found
-qint64 findNextHeader(const char *data, qint64 size, qint64 offset);
+qint64 findNextHeader(const char* data, qint64 size, qint64 offset);
 
 // ============================================================================
 // FMT Message Parsing
@@ -95,7 +95,7 @@ qint64 findNextHeader(const char *data, qint64 size, qint64 offset);
 /// Parse an FMT message payload into a MessageFormat structure
 /// @param data Pointer to FMT payload (86 bytes: Type(1)+Length(1)+Name(4)+Format(16)+Columns(64))
 /// @return Parsed MessageFormat
-MessageFormat parseFmtPayload(const char *data);
+MessageFormat parseFmtPayload(const char* data);
 
 /// Parse all FMT messages from a DataFlash log (first pass)
 /// Also applies FMTU units to set MessageFormat::instanceColumn
@@ -103,7 +103,7 @@ MessageFormat parseFmtPayload(const char *data);
 /// @param size Size of log data
 /// @param formats Output map of message type -> MessageFormat
 /// @return true if any FMT messages were found
-bool parseFmtMessages(const char *data, qint64 size, QMap<uint8_t, MessageFormat> &formats);
+bool parseFmtMessages(const char* data, qint64 size, QMap<uint8_t, MessageFormat>& formats);
 
 // ============================================================================
 // Message Iteration
@@ -115,8 +115,7 @@ bool parseFmtMessages(const char *data, qint64 size, QMap<uint8_t, MessageFormat
 /// @param payloadSize Size of payload
 /// @param fmt MessageFormat for this message type
 /// @return true to continue iteration, false to stop
-using MessageCallback = std::function<bool(uint8_t msgType, const char *payload,
-                                            int payloadSize, const MessageFormat &fmt)>;
+using MessageCallback = std::function<bool(uint8_t msgType, const char* payload, int payloadSize, const MessageFormat& fmt)>;
 
 /// Iterate over all messages in a DataFlash log
 /// @param data Pointer to complete log data
@@ -125,10 +124,8 @@ using MessageCallback = std::function<bool(uint8_t msgType, const char *payload,
 /// @param callback Function called for each message
 /// @param progressCallback Optional callback invoked every ~1000 messages with byte-position progress (0.0–1.0)
 /// @return Number of messages processed
-int iterateMessages(const char *data, qint64 size,
-                    const QMap<uint8_t, MessageFormat> &formats,
-                    const MessageCallback &callback,
-                    const std::function<void(float)> &progressCallback = nullptr);
+int iterateMessages(const char* data, qint64 size, const QMap<uint8_t, MessageFormat>& formats, const MessageCallback& callback,
+                    const std::function<void(float)>& progressCallback = nullptr);
 
 // ============================================================================
 // Half-Precision Float Conversion
@@ -139,4 +136,4 @@ int iterateMessages(const char *data, qint64 size,
 /// @return Converted float value
 float halfToFloat(uint16_t bits);
 
-} // namespace APMDataFlashUtility
+}  // namespace APMDataFlashUtility

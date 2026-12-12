@@ -45,24 +45,22 @@ QString listenUri(QLatin1StringView scheme, const QString& advertised)
 /// doesn't send: mavlink-camera-manager names an H.265 stream udp265:// instead.
 QLatin1StringView rtpUdpScheme(const QGCVideoStreamInfo& streamInfo)
 {
-    const bool namedH265 = (streamInfo.encoding() == VIDEO_STREAM_ENCODING_UNKNOWN) &&
-                           streamInfo.uri().startsWith(QLatin1StringView("udp265://"), Qt::CaseInsensitive);
-    return ((streamInfo.encoding() == VIDEO_STREAM_ENCODING_H265) || namedH265) ? QLatin1StringView("udp265")
-                                                                                : QLatin1StringView("udp");
+    const bool namedH265 = (streamInfo.encoding() == VIDEO_STREAM_ENCODING_UNKNOWN) && streamInfo.uri().startsWith(QLatin1StringView("udp265://"), Qt::CaseInsensitive);
+    return ((streamInfo.encoding() == VIDEO_STREAM_ENCODING_H265) || namedH265) ? QLatin1StringView("udp265") : QLatin1StringView("udp");
 }
 
 QString autoStreamUri(const QGCVideoStreamInfo& streamInfo)
 {
     const QString uri = streamInfo.uri();
     switch (streamInfo.type()) {
-        case VIDEO_STREAM_TYPE_RTPUDP:
-            return listenUri(rtpUdpScheme(streamInfo), uri);
-        case VIDEO_STREAM_TYPE_MPEG_TS:
-            return listenUri(QLatin1StringView("mpegts"), uri);
-        case VIDEO_STREAM_TYPE_RTSP:
-        case VIDEO_STREAM_TYPE_TCP_MPEG:
-        default:
-            return uri;
+    case VIDEO_STREAM_TYPE_RTPUDP:
+        return listenUri(rtpUdpScheme(streamInfo), uri);
+    case VIDEO_STREAM_TYPE_MPEG_TS:
+        return listenUri(QLatin1StringView("mpegts"), uri);
+    case VIDEO_STREAM_TYPE_RTSP:
+    case VIDEO_STREAM_TYPE_TCP_MPEG:
+    default:
+        return uri;
     }
 }
 
@@ -119,8 +117,7 @@ VideoStreamResolver::Settings VideoStreamResolver::snapshot(VideoSettings* video
     settings.rtspUrl = videoSettings->rtspUrl()->rawValue().toString();
     settings.rtspTimeoutSec = videoSettings->rtspTimeout()->rawValue().toUInt();
     settings.lowLatency = videoSettings->lowLatencyMode()->rawValue().toBool();
-    settings.rtpJitterLatencyMs = static_cast<int>(
-        std::min(videoSettings->rtpJitterLatencyMs()->rawValue().toUInt(), static_cast<uint>(INT_MAX)));
+    settings.rtpJitterLatencyMs = static_cast<int>(std::min(videoSettings->rtpJitterLatencyMs()->rawValue().toUInt(), static_cast<uint>(INT_MAX)));
     settings.audio = videoSettings->audioEnabled()->rawValue().toBool();
     settings.softwareDecoderThreads = videoSettings->softwareDecoderThreads()->rawValue().toInt();
     settings.autoReconnect = videoSettings->rtspAutoReconnect()->rawValue().toBool();
@@ -136,8 +133,7 @@ double VideoStreamResolver::forcedAspectRatio(const Settings& settings, const QG
     return ((role == Role::Primary) && !isAutoStream(streamInfo)) ? settings.forcedAspectRatio : 0.0;
 }
 
-VideoReceiver::DisplayConfig VideoStreamResolver::displayConfig(const Settings& settings,
-                                                                const QGCVideoStreamInfo* streamInfo, Role role)
+VideoReceiver::DisplayConfig VideoStreamResolver::displayConfig(const Settings& settings, const QGCVideoStreamInfo* streamInfo, Role role)
 {
     return {
         .conversionElement = settings.conversionElement,
@@ -146,8 +142,7 @@ VideoReceiver::DisplayConfig VideoStreamResolver::displayConfig(const Settings& 
     };
 }
 
-std::optional<VideoReceiver::Config> VideoStreamResolver::resolve(const Settings& settings,
-                                                                  const QGCVideoStreamInfo* streamInfo, Role role)
+std::optional<VideoReceiver::Config> VideoStreamResolver::resolve(const Settings& settings, const QGCVideoStreamInfo* streamInfo, Role role)
 {
     QString uri;
     if (isAutoStream(streamInfo)) {
@@ -194,16 +189,16 @@ QString VideoStreamResolver::transportName(const QString& uri)
         return url.scheme().toUpper();
     }
     switch (*transport) {
-        case Transport::Rtsp:
-            return QStringLiteral("RTSP");
-        case Transport::RtpUdpH264:
-            return QStringLiteral("RTP/UDP (H.264)");
-        case Transport::RtpUdpH265:
-            return QStringLiteral("RTP/UDP (H.265)");
-        case Transport::MpegTsUdp:
-            return QStringLiteral("MPEG-TS/UDP");
-        case Transport::MpegTsTcp:
-            return QStringLiteral("MPEG-TS/TCP");
+    case Transport::Rtsp:
+        return QStringLiteral("RTSP");
+    case Transport::RtpUdpH264:
+        return QStringLiteral("RTP/UDP (H.264)");
+    case Transport::RtpUdpH265:
+        return QStringLiteral("RTP/UDP (H.265)");
+    case Transport::MpegTsUdp:
+        return QStringLiteral("MPEG-TS/UDP");
+    case Transport::MpegTsTcp:
+        return QStringLiteral("MPEG-TS/TCP");
     }
     return QString();
 }

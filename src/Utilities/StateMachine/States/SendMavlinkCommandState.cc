@@ -1,8 +1,10 @@
 #include "SendMavlinkCommandState.h"
+
 #include "MissionCommandTree.h"
 #include "Vehicle.h"
 
-SendMavlinkCommandState::SendMavlinkCommandState(QState* parent, MAV_CMD command, double param1, double param2, double param3, double param4, double param5, double param6, double param7)
+SendMavlinkCommandState::SendMavlinkCommandState(QState* parent, MAV_CMD command, double param1, double param2, double param3, double param4, double param5, double param6,
+                                                 double param7)
     : WaitStateBase(QStringLiteral("SendMavlinkCommandState"), parent, 0)
 {
     setup(command, param1, param2, param3, param4, param5, param6, param7);
@@ -10,8 +12,7 @@ SendMavlinkCommandState::SendMavlinkCommandState(QState* parent, MAV_CMD command
 
 SendMavlinkCommandState::SendMavlinkCommandState(QState* parent)
     : WaitStateBase(QStringLiteral("SendMavlinkCommandState"), parent, 0)
-{
-}
+{}
 
 void SendMavlinkCommandState::setup(MAV_CMD command, double param1, double param2, double param3, double param4, double param5, double param6, double param7)
 {
@@ -58,14 +59,12 @@ void SendMavlinkCommandState::onWaitEntered()
 
     // Vehicle refuses a command that is pending already before this call returns
     _sendingCommand = true;
-    vehicle()->sendMavCommand(_targetComponent, _command, false /* showError */, static_cast<float>(_param1),
-                              static_cast<float>(_param2), static_cast<float>(_param3), static_cast<float>(_param4),
-                              static_cast<float>(_param5), static_cast<float>(_param6), static_cast<float>(_param7));
+    vehicle()->sendMavCommand(_targetComponent, _command, false /* showError */, static_cast<float>(_param1), static_cast<float>(_param2), static_cast<float>(_param3),
+                              static_cast<float>(_param4), static_cast<float>(_param5), static_cast<float>(_param6), static_cast<float>(_param7));
     _sendingCommand = false;
 }
 
-void SendMavlinkCommandState::_mavCommandResult(quint32 vehicleId, int targetComponent, int command, int ackResult,
-                                                int failureCode)
+void SendMavlinkCommandState::_mavCommandResult(quint32 vehicleId, int targetComponent, int command, int ackResult, int failureCode)
 {
     Q_UNUSED(vehicleId);
 
@@ -75,7 +74,7 @@ void SendMavlinkCommandState::_mavCommandResult(quint32 vehicleId, int targetCom
         return;
     }
     if (senderVehicle != vehicle()) {
-        return; // Not for us
+        return;  // Not for us
     }
     if ((command != _command) || (targetComponent != _targetComponent)) {
         return;  // Not our command, or the same command sent to another component

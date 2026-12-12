@@ -104,9 +104,7 @@ enum class GPSReceiverIndex
     Secondary,
 };
 
-inline mavlink_message_t gpsRawMessage(const GPSRawFields& fields,
-                                       GPSReceiverIndex receiver = GPSReceiverIndex::Primary, uint8_t systemId = 1,
-                                       uint8_t componentId = 1)
+inline mavlink_message_t gpsRawMessage(const GPSRawFields& fields, GPSReceiverIndex receiver = GPSReceiverIndex::Primary, uint8_t systemId = 1, uint8_t componentId = 1)
 {
     const auto fill = [&fields](auto& raw) {
         raw.time_usec = fields.timeUsec;

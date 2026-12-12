@@ -38,8 +38,7 @@ void LogViewerMapUITest::init()
 
 QGeoCoordinate LogViewerMapUITest::_logPathCenter()
 {
-    return QGeoCoordinate((_logPath.first().latitude() + _logPath.last().latitude()) / 2.0,
-                          (_logPath.first().longitude() + _logPath.last().longitude()) / 2.0);
+    return QGeoCoordinate((_logPath.first().latitude() + _logPath.last().latitude()) / 2.0, (_logPath.first().longitude() + _logPath.last().longitude()) / 2.0);
 }
 
 GeoMapCamera* LogViewerMapUITest::_mapCamera(QQuickItem* map)
@@ -68,9 +67,7 @@ bool LogViewerMapUITest::_writeGpsBinLog(const QString& filePath, const QList<QG
         // EV: Q(TimeUS) + B(Id) = 9 byte payload. Not Landed between the first two path points.
         constexpr uint8_t kEventType = 160;
         constexpr char kNotLandedEvent = 28;
-        DataFlashTestLog::appendBinMessage(
-            bytes, DataFlashTestLog::kFmtType,
-            DataFlashTestLog::makeFmtPayloadStr(kEventType, 12, "EV", "QB", "TimeUS,Id"));
+        DataFlashTestLog::appendBinMessage(bytes, DataFlashTestLog::kFmtType, DataFlashTestLog::makeFmtPayloadStr(kEventType, 12, "EV", "QB", "TimeUS,Id"));
         QByteArray payload(9, '\0');
         const uint64_t timeUs = 1500000ULL;
         memcpy(payload.data(), &timeUs, 8);
@@ -105,13 +102,11 @@ QQuickItem* LogViewerMapUITest::_openLogOnMapTab(bool takesOff, const QList<QGeo
         return fail("The shared map view is at the log path: the test cannot tell them apart");
     }
 
-    if (!clickToolSelectDropdownButton(QStringLiteral("toolbar_viewAnalyze")) ||
-        !clickButton(QStringLiteral("analyzeButton_Log Viewer"))) {
+    if (!clickToolSelectDropdownButton(QStringLiteral("toolbar_viewAnalyze")) || !clickButton(QStringLiteral("analyzeButton_Log Viewer"))) {
         return fail("Log Viewer page not opened");
     }
     QGCFileDialogController::setTestNextFileForAccept(logFile);
-    if (!clickButton(QStringLiteral("logViewer_openBinButton")) ||
-        !clickButton(QStringLiteral("logViewer_mapTabButton"))) {
+    if (!clickButton(QStringLiteral("logViewer_openBinButton")) || !clickButton(QStringLiteral("logViewer_mapTabButton"))) {
         return fail("Log not opened on the Map tab");
     }
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("logViewer_map"), TestTimeout::mediumMs());
@@ -131,10 +126,9 @@ void LogViewerMapUITest::_pathFittedAndViewKeptAcrossTabs()
     QVERIFY2(camera, "GeoMapCamera not found");
 
     // The log was parsed while the map had no size: the fit happens when the tab is shown
-    QTRY_VERIFY2_WITH_TIMEOUT(camera->center().distanceTo(_logPathCenter()) < 50.0,
-                              qPrintable(QStringLiteral("map is at %1, not on the log path at %2")
-                                             .arg(camera->center().toString(), _logPathCenter().toString())),
-                              TestTimeout::mediumMs());
+    QTRY_VERIFY2_WITH_TIMEOUT(
+        camera->center().distanceTo(_logPathCenter()) < 50.0,
+        qPrintable(QStringLiteral("map is at %1, not on the log path at %2").arg(camera->center().toString(), _logPathCenter().toString())), TestTimeout::mediumMs());
     const QGeoCoordinate sharedPosition = QGroundControlQmlGlobal::flightMapPosition();
 
     // The view the user moved to is still there after a visit to another tab: neither fitted to the path again
@@ -146,12 +140,9 @@ void LogViewerMapUITest::_pathFittedAndViewKeptAcrossTabs()
     QVERIFY(clickButton(QStringLiteral("logViewer_mapTabButton")));
     QTRY_VERIFY_WITH_TIMEOUT(map->isVisible(), TestTimeout::shortMs());
     QCoreApplication::processEvents();
-    QVERIFY2(
-        camera->center().distanceTo(moved) < 1.0,
-        qPrintable(QStringLiteral("map moved to %1 when its tab was shown again").arg(camera->center().toString())));
+    QVERIFY2(camera->center().distanceTo(moved) < 1.0, qPrintable(QStringLiteral("map moved to %1 when its tab was shown again").arg(camera->center().toString())));
 
-    QVERIFY2(QGroundControlQmlGlobal::flightMapPosition().distanceTo(sharedPosition) < 1.0,
-             "the Log Viewer map saved its position to the shared view");
+    QVERIFY2(QGroundControlQmlGlobal::flightMapPosition().distanceTo(sharedPosition) < 1.0, "the Log Viewer map saved its position to the shared view");
 
     stopUI();
 }
@@ -211,12 +202,9 @@ void LogViewerMapUITest::_pathRaisedToTerrainOnlyAtLoggedGroundPoint()
     const auto altitudeBias = [path] { return path->property("altitudeBias").toDouble(); };
     if (takesOff) {
         const QGeoCoordinate groundPoint = _logPath.first();
-        QTRY_VERIFY2_WITH_TIMEOUT(
-            qAbs(altitudeBias() - (surfaceModel->terrainDataHeightAt(groundPoint) - groundPoint.altitude())) < 0.01,
-            qPrintable(QStringLiteral("path raised by %1 with the terrain at %2")
-                           .arg(altitudeBias())
-                           .arg(surfaceModel->terrainDataHeightAt(groundPoint))),
-            TestTimeout::mediumMs());
+        QTRY_VERIFY2_WITH_TIMEOUT(qAbs(altitudeBias() - (surfaceModel->terrainDataHeightAt(groundPoint) - groundPoint.altitude())) < 0.01,
+                                  qPrintable(QStringLiteral("path raised by %1 with the terrain at %2").arg(altitudeBias()).arg(surfaceModel->terrainDataHeightAt(groundPoint))),
+                                  TestTimeout::mediumMs());
         QVERIFY(!qFuzzyIsNull(altitudeBias()));
     } else {
         QCOMPARE(altitudeBias(), 0.0);
@@ -263,21 +251,14 @@ void LogViewerMapUITest::_tallPathFittedInViewOnce()
 
     // The top of the path as it is drawn is inside the map, once the switch to 3D has settled
     const auto topOfPathInView = [&] {
-        if ((camera->mode() != GeoMapCamera::Mode::Mode3D) || !qFuzzyCompare(camera->tilt(), camera->default3DTilt()) ||
-            !qFuzzyCompare(scene->terrainScale(), 1.0)) {
+        if ((camera->mode() != GeoMapCamera::Mode::Mode3D) || !qFuzzyCompare(camera->tilt(), camera->default3DTilt()) || !qFuzzyCompare(scene->terrainScale(), 1.0)) {
             return false;
         }
-        const QGeoCoordinate top(tallPath.last().latitude(), tallPath.last().longitude(),
-                                 topAltitude + path->property("altitudeBias").toDouble());
+        const QGeoCoordinate top(tallPath.last().latitude(), tallPath.last().longitude(), topAltitude + path->property("altitudeBias").toDouble());
         const QVariant screenPosition = scene->screenPositionFor(top);
-        return screenPosition.isValid() &&
-               QRectF(0, 0, map->width(), map->height()).contains(screenPosition.toPointF());
+        return screenPosition.isValid() && QRectF(0, 0, map->width(), map->height()).contains(screenPosition.toPointF());
     };
-    const auto viewMessage = [&] {
-        return QStringLiteral("top of the path not in view: camera %1 m away at tilt %2")
-            .arg(camera->distance())
-            .arg(camera->tilt());
-    };
+    const auto viewMessage = [&] { return QStringLiteral("top of the path not in view: camera %1 m away at tilt %2").arg(camera->distance()).arg(camera->tilt()); };
 
     // Fitted to the path, from where its top is in view in 3D
     QTRY_VERIFY_WITH_TIMEOUT(camera->center().distanceTo(start) < 50.0, TestTimeout::mediumMs());

@@ -71,8 +71,7 @@ public:
 
     [[nodiscard]] static bool isValidFrame(QByteArrayView bytes)
     {
-        return isValidFrame(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(bytes.data()),
-                                                     static_cast<size_t>(bytes.size())));
+        return isValidFrame(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(bytes.data()), static_cast<size_t>(bytes.size())));
     }
 
 private:

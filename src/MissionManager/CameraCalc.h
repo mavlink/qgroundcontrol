@@ -3,8 +3,8 @@
 #include <QtQmlIntegration/QtQmlIntegration>
 
 #include "CameraSpec.h"
-#include "SettingsFact.h"
 #include "QGroundControlQmlGlobal.h"
+#include "SettingsFact.h"
 
 class PlanMasterController;
 
@@ -45,82 +45,82 @@ public:
     Q_PROPERTY(double                                 imageFootprintFrontal READ   imageFootprintFrontal                       NOTIFY imageFootprintFrontalChanged)  ///< Size of image size frontal in meters
     // clang-format on
 
-    static QString xlatCustomCameraName     (void);
-    static QString xlatManualCameraName     (void);
+    static QString xlatCustomCameraName(void);
+    static QString xlatManualCameraName(void);
     static QString canonicalCustomCameraName(void);
     static QString canonicalManualCameraName(void);
 
-    Fact* valueSetIsDistance        (void) { return &_valueSetIsDistanceFact; }
-    Fact* distanceToSurface         (void) { return &_distanceToSurfaceFact; }
-    Fact* imageDensity              (void) { return &_imageDensityFact; }
-    Fact* frontalOverlap            (void) { return &_frontalOverlapFact; }
-    Fact* sideOverlap               (void) { return &_sideOverlapFact; }
-    Fact* adjustedFootprintSide     (void) { return &_adjustedFootprintSideFact; }
-    Fact* adjustedFootprintFrontal  (void) { return &_adjustedFootprintFrontalFact; }
+    Fact* valueSetIsDistance(void) { return &_valueSetIsDistanceFact; }
+    Fact* distanceToSurface(void) { return &_distanceToSurfaceFact; }
+    Fact* imageDensity(void) { return &_imageDensityFact; }
+    Fact* frontalOverlap(void) { return &_frontalOverlapFact; }
+    Fact* sideOverlap(void) { return &_sideOverlapFact; }
+    Fact* adjustedFootprintSide(void) { return &_adjustedFootprintSideFact; }
+    Fact* adjustedFootprintFrontal(void) { return &_adjustedFootprintFrontalFact; }
 
-    const Fact* valueSetIsDistance          (void) const { return &_valueSetIsDistanceFact; }
-    const Fact* distanceToSurface           (void) const { return &_distanceToSurfaceFact; }
-    const Fact* imageDensity                (void) const { return &_imageDensityFact; }
-    const Fact* frontalOverlap              (void) const { return &_frontalOverlapFact; }
-    const Fact* sideOverlap                 (void) const { return &_sideOverlapFact; }
-    const Fact* adjustedFootprintSide       (void) const { return &_adjustedFootprintSideFact; }
-    const Fact* adjustedFootprintFrontal    (void) const { return &_adjustedFootprintFrontalFact; }
+    const Fact* valueSetIsDistance(void) const { return &_valueSetIsDistanceFact; }
+    const Fact* distanceToSurface(void) const { return &_distanceToSurfaceFact; }
+    const Fact* imageDensity(void) const { return &_imageDensityFact; }
+    const Fact* frontalOverlap(void) const { return &_frontalOverlapFact; }
+    const Fact* sideOverlap(void) const { return &_sideOverlapFact; }
+    const Fact* adjustedFootprintSide(void) const { return &_adjustedFootprintSideFact; }
+    const Fact* adjustedFootprintFrontal(void) const { return &_adjustedFootprintFrontalFact; }
 
-    bool    isManualCamera              (void) const { return _cameraNameFact.rawValue().toString() == canonicalManualCameraName(); }
-    bool    isCustomCamera              (void) const { return _cameraNameFact.rawValue().toString() == canonicalCustomCameraName(); }
-    double  imageFootprintSide          (void) const { return _imageFootprintSide; }
-    double  imageFootprintFrontal       (void) const { return _imageFootprintFrontal; }
+    bool isManualCamera(void) const { return _cameraNameFact.rawValue().toString() == canonicalManualCameraName(); }
+    bool isCustomCamera(void) const { return _cameraNameFact.rawValue().toString() == canonicalCustomCameraName(); }
+    double imageFootprintSide(void) const { return _imageFootprintSide; }
+    double imageFootprintFrontal(void) const { return _imageFootprintFrontal; }
     QGroundControlQmlGlobal::AltitudeFrame distanceMode(void) const { return _distanceMode; }
 
-    void setDistanceMode                (QGroundControlQmlGlobal::AltitudeFrame altFrame);
-    void setCameraBrand                 (const QString& cameraBrand);
-    void setCameraModel                 (const QString& cameraModel);
+    void setDistanceMode(QGroundControlQmlGlobal::AltitudeFrame altFrame);
+    void setCameraBrand(const QString& cameraBrand);
+    void setCameraModel(const QString& cameraModel);
 
     void save(QJsonObject& json) const;
     bool load(const QJsonObject& json, bool deprecatedFollowTerrain, QString& errorString, bool forPresets);
 
-    void _setCameraNameFromV3TransectLoad   (const QString& cameraName);
+    void _setCameraNameFromV3TransectLoad(const QString& cameraName);
 
-    static constexpr const char* cameraNameName                  = "CameraName";
-    static constexpr const char* valueSetIsDistanceName          = "ValueSetIsDistance";
-    static constexpr const char* distanceToSurfaceName           = "DistanceToSurface";
-    static constexpr const char* distanceModeName                = "DistanceMode";
-    static constexpr const char* imageDensityName                = "ImageDensity";
-    static constexpr const char* frontalOverlapName              = "FrontalOverlap";
-    static constexpr const char* sideOverlapName                 = "SideOverlap";
-    static constexpr const char* adjustedFootprintFrontalName    = "AdjustedFootprintFrontal";
-    static constexpr const char* adjustedFootprintSideName       = "AdjustedFootprintSide";
+    static constexpr const char* cameraNameName = "CameraName";
+    static constexpr const char* valueSetIsDistanceName = "ValueSetIsDistance";
+    static constexpr const char* distanceToSurfaceName = "DistanceToSurface";
+    static constexpr const char* distanceModeName = "DistanceMode";
+    static constexpr const char* imageDensityName = "ImageDensity";
+    static constexpr const char* frontalOverlapName = "FrontalOverlap";
+    static constexpr const char* sideOverlapName = "SideOverlap";
+    static constexpr const char* adjustedFootprintFrontalName = "AdjustedFootprintFrontal";
+    static constexpr const char* adjustedFootprintSideName = "AdjustedFootprintSide";
 
 signals:
-    void imageFootprintSideChanged          (double imageFootprintSide);
-    void imageFootprintFrontalChanged       (double imageFootprintFrontal);
-    void distanceModeChanged                (int altFrame);
-    void isManualCameraChanged              (void);
-    void isCustomCameraChanged              (void);
-    void cameraBrandChanged                 (void);
-    void cameraModelChanged                 (void);
-    void cameraModelListChanged             (void);
-    void updateCameraStats                  (void);
+    void imageFootprintSideChanged(double imageFootprintSide);
+    void imageFootprintFrontalChanged(double imageFootprintFrontal);
+    void distanceModeChanged(int altFrame);
+    void isManualCameraChanged(void);
+    void isCustomCameraChanged(void);
+    void cameraBrandChanged(void);
+    void cameraModelChanged(void);
+    void cameraModelListChanged(void);
+    void updateCameraStats(void);
 
 private slots:
-    void _recalcTriggerDistance             (void);
-    void _setDirty                          (void);
-    void _cameraNameChanged                 (void);
+    void _recalcTriggerDistance(void);
+    void _setDirty(void);
+    void _cameraNameChanged(void);
 
 private:
-    void    _setBrandModelFromCanonicalName (const QString& cameraName);
-    void    _rebuildCameraModelList         (void);
-    QString _validCanonicalCameraName       (const QString& cameraName);
+    void _setBrandModelFromCanonicalName(const QString& cameraName);
+    void _rebuildCameraModelList(void);
+    QString _validCanonicalCameraName(const QString& cameraName);
 
-    bool                                _disableRecalc              = false;
-    QString                             _cameraBrand;
-    QString                             _cameraModel;
-    QStringList                         _cameraBrandList;
-    QStringList                         _cameraModelList;
-    QGroundControlQmlGlobal::AltitudeFrame    _distanceMode               = QGroundControlQmlGlobal::AltitudeFrameRelative;
-    double                              _imageFootprintSide         = 0;
-    double                              _imageFootprintFrontal      = 0;
-    QVariantList                        _knownCameraList;
+    bool _disableRecalc = false;
+    QString _cameraBrand;
+    QString _cameraModel;
+    QStringList _cameraBrandList;
+    QStringList _cameraModelList;
+    QGroundControlQmlGlobal::AltitudeFrame _distanceMode = QGroundControlQmlGlobal::AltitudeFrameRelative;
+    double _imageFootprintSide = 0;
+    double _imageFootprintFrontal = 0;
+    QVariantList _knownCameraList;
 
     QMap<QString, FactMetaData*> _metaDataMap;
 
@@ -134,13 +134,14 @@ private:
     SettingsFact _adjustedFootprintFrontalFact;
 
     // The following are deprecated and only included in order to convert V0 formats
-    enum CameraSpecType {
+    enum CameraSpecType
+    {
         CameraSpecNone,
         CameraSpecCustom,
         CameraSpecKnown
     };
 
-    static constexpr const char* _jsonCameraSpecTypeKeyDeprecated            = "CameraSpecType";
+    static constexpr const char* _jsonCameraSpecTypeKeyDeprecated = "CameraSpecType";
     // The following are deprecated and only included in order to convert V1 formats
     static constexpr const char* _jsonDistanceToSurfaceRelativeKeyDeprecated = "DistanceToSurfaceRelative";
 };

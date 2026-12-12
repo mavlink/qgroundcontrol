@@ -1,12 +1,12 @@
 #pragma once
 
+#include <cstdint>
+#include <memory>
+
 #include <QtCore/QMap>
 #include <QtCore/QObject>
 #include <QtCore/QSharedPointer>
 #include <QtCore/QString>
-
-#include <cstdint>
-#include <memory>
 
 #include "QGCMAVLinkTypes.h"
 
@@ -15,7 +15,9 @@ class HealthAndArmingCheckReport;
 class Vehicle;
 
 namespace events::parser {
+
 class ParsedEvent;
+
 }
 
 /// \brief Owns per-component EventHandler instances and drives the Health & Arming
@@ -26,17 +28,17 @@ class MAVLinkEventManager : public QObject
     Q_OBJECT
 
 public:
-    explicit MAVLinkEventManager(Vehicle *vehicle);
+    explicit MAVLinkEventManager(Vehicle* vehicle);
     ~MAVLinkEventManager() override;
 
-    HealthAndArmingCheckReport *healthAndArmingCheckReport() const;
+    HealthAndArmingCheckReport* healthAndArmingCheckReport() const;
 
     /// Route MAVLink event protocol messages (EVENT, CURRENT_EVENT_SEQUENCE,
     /// RESPONSE_EVENT_ERROR) to the EventHandler for the source component.
-    void handleEventMessage(const mavlink_message_t &message);
+    void handleEventMessage(const mavlink_message_t& message);
 
     /// Load event metadata JSON for a component.
-    void setMetadata(uint8_t compid, const QString &metadataJsonFileName);
+    void setMetadata(uint8_t compid, const QString& metadataJsonFileName);
 
     /// Health and arming check mode group of a custom mode, from the component's
     /// metadata. -1 if the component or mode is unknown.
@@ -49,14 +51,14 @@ public:
 signals:
     /// Emitted for "default"-group events that should render as a status-text
     /// message. Vehicle routes this into its StatusTextHandler.
-    void statusTextMessageFromEvent(uint8_t compid, int severity, const QString &text, const QString &description);
+    void statusTextMessageFromEvent(uint8_t compid, int severity, const QString& text, const QString& description);
 
 private:
-    EventHandler &_eventHandlerForCompId(uint8_t compid);
+    EventHandler& _eventHandlerForCompId(uint8_t compid);
     void _handleEvent(uint8_t comp_id, std::unique_ptr<events::parser::ParsedEvent> event);
     void _updateHealthReport(uint8_t compid);
 
-    Vehicle *_vehicle{nullptr};
-    QMap<uint8_t, QSharedPointer<EventHandler>> _events; ///< one protocol handler per component id
+    Vehicle* _vehicle{nullptr};
+    QMap<uint8_t, QSharedPointer<EventHandler>> _events;  ///< one protocol handler per component id
     std::unique_ptr<HealthAndArmingCheckReport> _healthAndArmingCheckReport;
 };

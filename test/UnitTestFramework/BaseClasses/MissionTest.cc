@@ -9,8 +9,8 @@
 #include "MissionController.h"
 #include "MissionItem.h"
 #include "PlanMasterController.h"
-#include "QGCMath.h"
 #include "QGCMAVLink.h"
+#include "QGCMath.h"
 #include "RallyPointController.h"
 #include "SettingsManager.h"
 
@@ -18,9 +18,9 @@
 // MissionTest Implementation
 // ============================================================================
 
-MissionTest::MissionTest(QObject* parent) : VehicleTest(parent)
-{
-}
+MissionTest::MissionTest(QObject* parent)
+    : VehicleTest(parent)
+{}
 
 void MissionTest::init()
 {
@@ -80,9 +80,9 @@ void MissionTest::clearAllPlanData()
 // OfflineMissionTest Implementation
 // ============================================================================
 
-OfflineMissionTest::OfflineMissionTest(QObject* parent) : UnitTest(parent)
-{
-}
+OfflineMissionTest::OfflineMissionTest(QObject* parent)
+    : UnitTest(parent)
+{}
 
 void OfflineMissionTest::init()
 {

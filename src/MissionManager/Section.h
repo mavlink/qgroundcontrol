@@ -12,11 +12,9 @@ class Section : public QObject
 
 public:
     Section(PlanMasterController* masterController, QObject* parent = nullptr)
-        : QObject           (parent)
-        , _masterController (masterController)
-    {
-
-    }
+        : QObject(parent)
+        , _masterController(masterController)
+    {}
 
     // clang-format off
     Q_PROPERTY(bool available         READ available         WRITE setAvailable NOTIFY availableChanged)
@@ -24,12 +22,12 @@ public:
     Q_PROPERTY(bool dirty             READ dirty             WRITE setDirty     NOTIFY availableChanged)
     // clang-format on
 
-    virtual bool available          (void) const = 0;
-    virtual bool settingsSpecified  (void) const = 0;
-    virtual bool dirty              (void) const = 0;
+    virtual bool available(void) const = 0;
+    virtual bool settingsSpecified(void) const = 0;
+    virtual bool dirty(void) const = 0;
 
-    virtual void setAvailable       (bool available) = 0;
-    virtual void setDirty           (bool dirty) = 0;
+    virtual void setAvailable(bool available) = 0;
+    virtual void setDirty(bool dirty) = 0;
 
     /// Scans the loaded items for the section items
     ///     @param visualItems Item list
@@ -48,10 +46,10 @@ public:
     virtual int itemCount(void) const = 0;
 
 signals:
-    void availableChanged           (bool available);
-    void settingsSpecifiedChanged   (bool settingsSpecified);
-    void dirtyChanged               (bool dirty);
-    void itemCountChanged           (int itemCount);
+    void availableChanged(bool available);
+    void settingsSpecifiedChanged(bool settingsSpecified);
+    void dirtyChanged(bool dirty);
+    void itemCountChanged(int itemCount);
 
 protected:
     PlanMasterController* _masterController = nullptr;

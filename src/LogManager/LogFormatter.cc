@@ -24,9 +24,8 @@ static QString escapeCsv(const QString& field)
 
 QString formatCsvRow(const LogEntry& entry)
 {
-    return escapeCsv(entry.timestamp.toString(Qt::ISODateWithMs)) + ',' + entry.levelLabel() + ',' +
-           escapeCsv(entry.category) + ',' + escapeCsv(entry.message) + ',' +
-           escapeCsv(entry.file) + ',' + (entry.file.isEmpty() ? QString() : QString::number(entry.line));
+    return escapeCsv(entry.timestamp.toString(Qt::ISODateWithMs)) + ',' + entry.levelLabel() + ',' + escapeCsv(entry.category) + ',' + escapeCsv(entry.message) + ',' +
+        escapeCsv(entry.file) + ',' + (entry.file.isEmpty() ? QString() : QString::number(entry.line));
 }
 
 QString csvHeader()
@@ -41,14 +40,14 @@ QString csvHeader()
 QByteArray format(const QList<LogEntry>& entries, int fmt)
 {
     switch (fmt) {
-        case JSON:
-            return formatAsJson(entries);
-        case CSV:
-            return formatAsCsv(entries);
-        case JSONLines:
-            return formatAsJsonLines(entries);
-        default:
-            return formatAsText(entries);
+    case JSON:
+        return formatAsJson(entries);
+    case CSV:
+        return formatAsCsv(entries);
+    case JSONLines:
+        return formatAsJsonLines(entries);
+    default:
+        return formatAsText(entries);
     }
 }
 

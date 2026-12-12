@@ -52,10 +52,7 @@ struct [[nodiscard]] GPSConfigurationEvidence
     int writtenBytes = 0;
     bool required = true;
 
-    [[nodiscard]] bool succeeded() const
-    {
-        return outcome == GPSCommandOutcome::Acknowledged || outcome == GPSCommandOutcome::ReadbackVerified;
-    }
+    [[nodiscard]] bool succeeded() const { return outcome == GPSCommandOutcome::Acknowledged || outcome == GPSCommandOutcome::ReadbackVerified; }
 };
 
 struct GPSConfigurationStep
@@ -81,10 +78,7 @@ public:
         , _rejected(rejected)
     {}
 
-    bool valid() const
-    {
-        return !_accepted.empty() && _accepted.size() <= _window.size() && _rejected.size() <= _window.size();
-    }
+    bool valid() const { return !_accepted.empty() && _accepted.size() <= _window.size() && _rejected.size() <= _window.size(); }
 
     void append(std::span<const uint8_t> bytes)
     {
@@ -159,12 +153,9 @@ struct GPSCommandOptions
 
 /// One sequence command that writes @a wire and waits up to @a timeout for @a reply. Evidence names it by its label,
 /// or by @a wire without its line ending.
-[[nodiscard]] inline GPSCommandSequence::Command gpsCommand(
-    QByteArray wire, std::chrono::milliseconds timeout,
-    std::variant<GPSTextMatcher, GPSCommandSequence::RawReply> reply, GPSCommandOptions options = {})
+[[nodiscard]] inline GPSCommandSequence::Command gpsCommand(QByteArray wire, std::chrono::milliseconds timeout, std::variant<GPSTextMatcher, GPSCommandSequence::RawReply> reply,
+                                                            GPSCommandOptions options = {})
 {
-    GPSConfigurationStep step{.command = options.label.isEmpty() ? wire.trimmed() : std::move(options.label),
-                              .timeout = timeout,
-                              .required = options.required};
+    GPSConfigurationStep step{.command = options.label.isEmpty() ? wire.trimmed() : std::move(options.label), .timeout = timeout, .required = options.required};
     return {.step = std::move(step), .wire = std::move(wire), .reply = std::move(reply)};
 }

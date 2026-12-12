@@ -1,10 +1,10 @@
 #include "GstHwBuffersGlReadbackTest.h"
 
 #include <array>
+#include <memory>
+
 #include <gst/gst.h>
 #include <gst/video/video.h>
-#include <memory>
-#include <rhi/qrhi.h>
 
 #include <QtCore/QByteArray>
 #include <QtCore/QRegularExpression>
@@ -15,6 +15,7 @@
 #include <QtGui/QOpenGLFunctions>
 #include <QtGui/qopenglcontext_platform.h>
 #include <QtMultimedia/QVideoFrameFormat>
+#include <rhi/qrhi.h>
 
 #include "GStreamerTestHelpers.h"
 #include "GstHwVideoInfo.h"
@@ -28,9 +29,10 @@
 
 #if defined(QGC_HAS_GST_DMABUF_GPU_PATH)
 #include <fcntl.h>
-#include <gst/allocators/gstdmabuf.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
+
+#include <gst/allocators/gstdmabuf.h>
 #if __has_include(<linux/udmabuf.h>)
 #include <linux/udmabuf.h>
 #endif
@@ -42,6 +44,7 @@
 
 #if defined(QGC_HAS_GST_GLMEMORY_GPU_PATH)
 #include <atomic>
+
 #include <gst/gl/gl.h>
 
 #include <QtMultimedia/QVideoFrame>
@@ -73,8 +76,7 @@ QRhi* GstHwBuffersGlReadbackTest::_glRhi()
     if (!_rhi) {
         _rhiUnavailable = QStringLiteral("QRhi::create(OpenGLES2) failed");
     } else if (!shared || !shared->nativeInterface<QNativeInterface::QEGLContext>()) {
-        _rhiUnavailable =
-            QStringLiteral("Qt renders without EGL on the %1 platform").arg(QGuiApplication::platformName());
+        _rhiUnavailable = QStringLiteral("Qt renders without EGL on the %1 platform").arg(QGuiApplication::platformName());
         _rhi.reset();
     }
     return _rhi.get();
@@ -112,8 +114,7 @@ QByteArray readBack(QRhi& rhi, QRhiTexture* texture)
     GLuint fbo = 0;
     gl->glGenFramebuffers(1, &fbo);
     gl->glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    gl->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
-                               static_cast<GLuint>(texture->nativeTexture().object), 0);
+    gl->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, static_cast<GLuint>(texture->nativeTexture().object), 0);
     QByteArray rgba;
     if (gl->glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {
         const QSize size = texture->pixelSize();
@@ -140,12 +141,7 @@ QString firstMismatch(const QByteArray& rgba, int width, int height, int channel
                 const quint8 got = quint8(rgba[(((y * width) + x) * 4) + c]);
                 const quint8 want = expected(x, y, c);
                 if (got != want) {
-                    return QStringLiteral("(%1,%2) channel %3: got %4, expected %5")
-                        .arg(x)
-                        .arg(y)
-                        .arg(c)
-                        .arg(got)
-                        .arg(want);
+                    return QStringLiteral("(%1,%2) channel %3: got %4, expected %5").arg(x).arg(y).arg(c).arg(got).arg(want);
                 }
             }
         }
@@ -221,8 +217,7 @@ int makeDmaBufFd(const QByteArray& bytes, bool& realDmaBuf)
         create.memfd = static_cast<__u32>(memfd);
         create.flags = UDMABUF_FLAGS_CLOEXEC;
         create.size = static_cast<__u64>(lseek(memfd, 0, SEEK_END));
-        const int dmaBuf =
-            (fcntl(memfd, F_ADD_SEALS, F_SEAL_SHRINK) == 0) ? ioctl(device, UDMABUF_CREATE, &create) : -1;
+        const int dmaBuf = (fcntl(memfd, F_ADD_SEALS, F_SEAL_SHRINK) == 0) ? ioctl(device, UDMABUF_CREATE, &create) : -1;
         ::close(device);
         if (dmaBuf >= 0) {
             ::close(memfd);
@@ -259,8 +254,7 @@ void GstHwBuffersGlReadbackTest::_testNv12PlanesReadBack_data()
     QTest::newRow("dma-buf per plane, implicit modifier") << true << legacy.arg(kWidth).arg(kHeight);
     // The buffer's GstVideoMeta keeps the padded size: the import takes the whole frame, and the viewport the picture.
     QTest::newRow("one dma-buf, padded beyond the caps") << false << legacy.arg(kWidth).arg(kHeight - 8);
-    const QString linearDrm =
-        QStringLiteral("video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=NV12,width=%1,height=%2");
+    const QString linearDrm = QStringLiteral("video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=NV12,width=%1,height=%2");
     QTest::newRow("one dma-buf, LINEAR modifier") << false << linearDrm.arg(kWidth).arg(kHeight);
 }
 
@@ -304,8 +298,7 @@ void GstHwBuffersGlReadbackTest::_testNv12PlanesReadBack()
         QSKIP("No /dev/udmabuf access, and only Mesa's software rasterizer imports a plain memfd");
     }
     gint strides[GST_VIDEO_MAX_PLANES] = {kStride, kStride};
-    QVERIFY(gst_buffer_add_video_meta_full(buffer, GST_VIDEO_FRAME_FLAG_NONE, GST_VIDEO_FORMAT_NV12, kWidth, kHeight, 2,
-                                           offsets, strides));
+    QVERIFY(gst_buffer_add_video_meta_full(buffer, GST_VIDEO_FRAME_FLAG_NONE, GST_VIDEO_FORMAT_NV12, kWidth, kHeight, 2, offsets, strides));
 
     const GStreamer::GstCapsPtr sampleCaps = GStreamer::adoptCaps(gst_caps_from_string(qPrintable(caps)));
     QVERIFY(sampleCaps);
@@ -314,10 +307,8 @@ void GstHwBuffersGlReadbackTest::_testNv12PlanesReadBack()
     GstTest::SamplePtr sample(gst_sample_new(buffer, sampleCaps.get(), nullptr, nullptr));
     // The format the sink gives the frame.
     const QSize capsSize(GST_VIDEO_INFO_WIDTH(&info), GST_VIDEO_INFO_HEIGHT(&info));
-    GstDmaBufVideoBuffer frame(
-        sample.get(), info,
-        withFrameGeometry(QVideoFrameFormat(capsSize, QVideoFrameFormat::Format_NV12), frameGeometry(buffer, info)),
-        static_cast<EGLDisplay>(QGCRhiCapture::qtEglDisplay()));
+    GstDmaBufVideoBuffer frame(sample.get(), info, withFrameGeometry(QVideoFrameFormat(capsSize, QVideoFrameFormat::Format_NV12), frameGeometry(buffer, info)),
+                               static_cast<EGLDisplay>(QGCRhiCapture::qtEglDisplay()));
     sample.reset();
     QVERIFY(frame.validatePlaneHandles());
     QCOMPARE(frame.format().viewport(), QRect(QPoint(0, 0), capsSize));
@@ -326,11 +317,9 @@ void GstHwBuffersGlReadbackTest::_testNv12PlanesReadBack()
     const QVideoFrameTexturesUPtr textures = frame.mapTextures(*rhi, none);
     QVERIFY2(textures, "Qt's DMABuf importer rejected the frame");
 
-    const QString luma = firstMismatch(readBack(*rhi, textures->texture(0)), kWidth, kHeight, 1,
-                                       [](int x, int y, int) { return lumaAt(x, y); });
+    const QString luma = firstMismatch(readBack(*rhi, textures->texture(0)), kWidth, kHeight, 1, [](int x, int y, int) { return lumaAt(x, y); });
     QVERIFY2(luma.isEmpty(), qPrintable(QStringLiteral("Y plane %1").arg(luma)));
-    const QString chroma = firstMismatch(readBack(*rhi, textures->texture(1)), kWidth / 2, kHeight / 2, 2,
-                                         [](int x, int y, int c) { return (c == 0) ? cbAt(x, y) : crAt(x, y); });
+    const QString chroma = firstMismatch(readBack(*rhi, textures->texture(1)), kWidth / 2, kHeight / 2, 2, [](int x, int y, int c) { return (c == 0) ? cbAt(x, y) : crAt(x, y); });
     QVERIFY2(chroma.isEmpty(), qPrintable(QStringLiteral("UV plane %1").arg(chroma)));
 }
 
@@ -356,12 +345,8 @@ void GstHwBuffersGlReadbackTest::_testVaDecodedFrameReadBack()
     constexpr int kVaWidth = 320;
     constexpr int kVaHeight = 240;
     GstTest::VaFramePair frames;
-    GstTest::pullVaFramePair(
-        frames,
-        QStringLiteral("video/x-raw,format=NV12,width=%1,height=%2,framerate=30/1 ! vah264enc ! h264parse")
-            .arg(kVaWidth)
-            .arg(kVaHeight),
-        QStringLiteral("vah264dec"), drmCaps, GST_VIDEO_FORMAT_NV12);
+    GstTest::pullVaFramePair(frames, QStringLiteral("video/x-raw,format=NV12,width=%1,height=%2,framerate=30/1 ! vah264enc ! h264parse").arg(kVaWidth).arg(kVaHeight),
+                             QStringLiteral("vah264dec"), drmCaps, GST_VIDEO_FORMAT_NV12);
     if (!frames.gpu) {
         return;
     }
@@ -370,9 +355,8 @@ void GstHwBuffersGlReadbackTest::_testVaDecodedFrameReadBack()
 
     GstVideoInfo gpuInfo;
     QVERIFY(GstHw::dmaDrmAwareVideoInfo(gst_sample_get_caps(gpuSample), &gpuInfo));
-    GstDmaBufVideoBuffer frame(gpuSample, gpuInfo,
-                               QVideoFrameFormat(QSize(kVaWidth, kVaHeight), QVideoFrameFormat::Format_NV12),
-                               static_cast<EGLDisplay>(QGCRhiCapture::qtEglDisplay()));
+    GstDmaBufVideoBuffer frame(
+        gpuSample, gpuInfo, QVideoFrameFormat(QSize(kVaWidth, kVaHeight), QVideoFrameFormat::Format_NV12), static_cast<EGLDisplay>(QGCRhiCapture::qtEglDisplay()));
     QVERIFY(frame.validatePlaneHandles());
     QVideoFrameTexturesUPtr none;
     const QVideoFrameTexturesUPtr textures = frame.mapTextures(*rhi, none);
@@ -385,16 +369,13 @@ void GstHwBuffersGlReadbackTest::_testVaDecodedFrameReadBack()
     QVERIFY(gst_video_frame_map(&reference, &cpuInfo, gst_sample_get_buffer(cpuSample), GST_MAP_READ));
     const auto unmap = qScopeGuard([&reference] { gst_video_frame_unmap(&reference); });
     const auto referenceAt = [&reference](int plane, int x, int y, int c) {
-        const auto* row = static_cast<const quint8*>(GST_VIDEO_FRAME_PLANE_DATA(&reference, plane)) +
-                          (y * GST_VIDEO_FRAME_PLANE_STRIDE(&reference, plane));
+        const auto* row = static_cast<const quint8*>(GST_VIDEO_FRAME_PLANE_DATA(&reference, plane)) + (y * GST_VIDEO_FRAME_PLANE_STRIDE(&reference, plane));
         return row[(x * ((plane == 0) ? 1 : 2)) + c];
     };
 
-    const QString luma = firstMismatch(readBack(*rhi, textures->texture(0)), kVaWidth, kVaHeight, 1,
-                                       [&](int x, int y, int c) { return referenceAt(0, x, y, c); });
+    const QString luma = firstMismatch(readBack(*rhi, textures->texture(0)), kVaWidth, kVaHeight, 1, [&](int x, int y, int c) { return referenceAt(0, x, y, c); });
     QVERIFY2(luma.isEmpty(), qPrintable(QStringLiteral("Y plane %1 (%2)").arg(luma, negotiated.get())));
-    const QString chroma = firstMismatch(readBack(*rhi, textures->texture(1)), kVaWidth / 2, kVaHeight / 2, 2,
-                                         [&](int x, int y, int c) { return referenceAt(1, x, y, c); });
+    const QString chroma = firstMismatch(readBack(*rhi, textures->texture(1)), kVaWidth / 2, kVaHeight / 2, 2, [&](int x, int y, int c) { return referenceAt(1, x, y, c); });
     QVERIFY2(chroma.isEmpty(), qPrintable(QStringLiteral("UV plane %1 (%2)").arg(chroma, negotiated.get())));
 }
 
@@ -422,15 +403,14 @@ void GstHwBuffersGlReadbackTest::_testDmaBufBufferReturnsAfterGpuReads()
         QSKIP("No /dev/udmabuf access, and only Mesa's software rasterizer imports a plain memfd");
     }
     QVERIFY(gst_buffer_add_video_meta(buffer, GST_VIDEO_FRAME_FLAG_NONE, GST_VIDEO_FORMAT_RGBA, kSide, kSide));
-    const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(gst_caps_from_string(
-        qPrintable(QStringLiteral("video/x-raw(memory:DMABuf),format=RGBA,width=%1,height=%1").arg(kSide))));
+    const GStreamer::GstCapsPtr caps =
+        GStreamer::adoptCaps(gst_caps_from_string(qPrintable(QStringLiteral("video/x-raw(memory:DMABuf),format=RGBA,width=%1,height=%1").arg(kSide))));
     QVERIFY(caps);
     GstVideoInfo info;
     QVERIFY(GstHw::dmaDrmAwareVideoInfo(caps.get(), &info));
     GstTest::SamplePtr sample(gst_sample_new(buffer, caps.get(), nullptr, nullptr));
-    GstDmaBufVideoBuffer frame(sample.get(), info,
-                               QVideoFrameFormat(QSize(kSide, kSide), QVideoFrameFormat::Format_RGBA8888),
-                               static_cast<EGLDisplay>(QGCRhiCapture::qtEglDisplay()));
+    GstDmaBufVideoBuffer frame(
+        sample.get(), info, QVideoFrameFormat(QSize(kSide, kSide), QVideoFrameFormat::Format_RGBA8888), static_cast<EGLDisplay>(QGCRhiCapture::qtEglDisplay()));
     sample.reset();
 
     // A pipe the test writes to stands in for the fence of the GPU's work.
@@ -484,15 +464,11 @@ void GstHwBuffersGlReadbackTest::_testGlMemoryFrameReadsBack()
         QSKIP(qPrintable(_rhiUnavailable));
     }
     GSTTEST_SKIP_UNLESS_FACTORIES("videotestsrc", "glupload", "glcolorconvert", "videoconvert");
-    const GstQgc::SinkEnvironment environment{.target = {.backend = GstQgc::RenderBackend::OpenGL, .egl = true},
-                                              .gpuBin = {.mode = static_cast<GstQgc::GpuBinMode>(mode)}};
+    const GstQgc::SinkEnvironment environment{.target = {.backend = GstQgc::RenderBackend::OpenGL, .egl = true}, .gpuBin = {.mode = static_cast<GstQgc::GpuBinMode>(mode)}};
 
     constexpr int kFrameWidth = 64;
     constexpr int kFrameHeight = 48;
-    const QString rawCaps = QStringLiteral("video/x-raw,format=%1,width=%2,height=%3,framerate=30/1")
-                                .arg(format)
-                                .arg(kFrameWidth)
-                                .arg(kFrameHeight);
+    const QString rawCaps = QStringLiteral("video/x-raw,format=%1,width=%2,height=%3,framerate=30/1").arg(format).arg(kFrameWidth).arg(kFrameHeight);
 
     // The same videotestsrc frame in system memory, as RGBA, is the reference.
     GstTest::TestPipeline reference;
@@ -521,12 +497,12 @@ void GstHwBuffersGlReadbackTest::_testGlMemoryFrameReadsBack()
         }
     });
     GstTest::TestPipeline pipeline;
-    const GstQgc::SinkBin sinkBin =
-        GstQgcTest::launchIntoSinkBin(pipeline,
-                                      QStringLiteral("videotestsrc num-buffers=1 pattern=smpte ! %1 ! glupload ! "
-                                                     "video/x-raw(memory:GLMemory),format=%2")
-                                          .arg(rawCaps, format),
-                                      {.gpuZeroCopy = true, .environment = environment});
+    const GstQgc::SinkBin sinkBin = GstQgcTest::launchIntoSinkBin(
+        pipeline,
+        QStringLiteral("videotestsrc num-buffers=1 pattern=smpte ! %1 ! glupload ! "
+                       "video/x-raw(memory:GLMemory),format=%2")
+            .arg(rawCaps, format),
+        {.gpuZeroCopy = true, .environment = environment});
     QVERIFY2(sinkBin, qPrintable(pipeline.error()));
     QVERIFY(GStreamer::setupQVideoSinkElement(sinkBin.qvideosink.get(), &videoSink, &owner));
     QVERIFY(pipeline.play());
@@ -544,17 +520,14 @@ void GstHwBuffersGlReadbackTest::_testGlMemoryFrameReadsBack()
     const auto* const pixels = static_cast<const quint8*>(GST_VIDEO_FRAME_PLANE_DATA(&cpuFrame, 0));
     const int stride = GST_VIDEO_FRAME_PLANE_STRIDE(&cpuFrame, 0);
     if (format == QStringLiteral("RGBA")) {
-        const QString mismatch =
-            firstMismatch(texture, kFrameWidth, kFrameHeight, 4,
-                          [pixels, stride](int x, int y, int c) { return pixels[(y * stride) + (x * 4) + c]; });
+        const QString mismatch = firstMismatch(texture, kFrameWidth, kFrameHeight, 4, [pixels, stride](int x, int y, int c) { return pixels[(y * stride) + (x * 4) + c]; });
         QVERIFY2(mismatch.isEmpty(), qPrintable(QStringLiteral("RGBA texture %1").arg(mismatch)));
         return;
     }
     // glcolorconvert made the texture of the YUV planes. videoconvert's fixed-point matrix lands a few levels below its
     // shader on saturated colours, and the shader filters the subsampled chroma across a bar's edge.
     QCOMPARE(texture.size(), qsizetype(kFrameWidth) * kFrameHeight * 4);
-    const QImage actual(reinterpret_cast<const uchar*>(texture.constData()), kFrameWidth, kFrameHeight, kFrameWidth * 4,
-                        QImage::Format_RGBA8888);
+    const QImage actual(reinterpret_cast<const uchar*>(texture.constData()), kFrameWidth, kFrameHeight, kFrameWidth * 4, QImage::Format_RGBA8888);
     const QImage expected(pixels, kFrameWidth, kFrameHeight, stride, QImage::Format_RGBA8888);
     const QString mismatch = GstTest::firstImageMismatch(actual, expected, /*tolerance=*/6, /*edgeRadius=*/2);
     QVERIFY2(mismatch.isEmpty(), qPrintable(QStringLiteral("texture converted from %1: %2").arg(format, mismatch)));
@@ -594,31 +567,23 @@ void GstHwBuffersGlReadbackTest::_testGlMemoryFrameToImage()
 
     GstVideoInfo info;
     QVERIFY(gst_video_info_from_caps(&info, gst_sample_get_caps(cpuSample.get())));
-    const QVideoFrameFormat format(QSize(GST_VIDEO_INFO_WIDTH(&info), GST_VIDEO_INFO_HEIGHT(&info)),
-                                   QVideoFrameFormat::Format_RGBA8888);
+    const QVideoFrameFormat format(QSize(GST_VIDEO_INFO_WIDTH(&info), GST_VIDEO_INFO_HEIGHT(&info)), QVideoFrameFormat::Format_RGBA8888);
     // The frame as the sink makes it under caps of capsHeight rows.
     GstVideoInfo capsInfo;
-    QVERIFY(
-        gst_video_info_set_format(&capsInfo, GST_VIDEO_INFO_FORMAT(&info), GST_VIDEO_INFO_WIDTH(&info), capsHeight));
+    QVERIFY(gst_video_info_set_format(&capsInfo, GST_VIDEO_INFO_FORMAT(&info), GST_VIDEO_INFO_WIDTH(&info), capsHeight));
     const QSize capsSize(GST_VIDEO_INFO_WIDTH(&capsInfo), capsHeight);
     const QVideoFrameFormat gpuFormat =
-        withFrameGeometry(QVideoFrameFormat(capsSize, QVideoFrameFormat::Format_RGBA8888),
-                          frameGeometry(gst_sample_get_buffer(gpuSample.get()), capsInfo));
+        withFrameGeometry(QVideoFrameFormat(capsSize, QVideoFrameFormat::Format_RGBA8888), frameGeometry(gst_sample_get_buffer(gpuSample.get()), capsInfo));
     HwVideoBufferContext context;
     context.gpuEnabled = true;
     HwVideoBufferPath path = HwVideoBufferPath::None;
-    std::unique_ptr<QHwVideoBuffer> buffer =
-        makeHwVideoBuffer(gst_sample_get_buffer(gpuSample.get()), gst_sample_get_caps(gpuSample.get()), capsInfo,
-                          gpuFormat, context, path);
+    std::unique_ptr<QHwVideoBuffer> buffer = makeHwVideoBuffer(gst_sample_get_buffer(gpuSample.get()), gst_sample_get_caps(gpuSample.get()), capsInfo, gpuFormat, context, path);
     QVERIFY2(buffer, "the GLMemory sample did not create a hardware video buffer");
     QCOMPARE(path, HwVideoBufferPath::GlMemory);
 
     // toImage() converts the whole frame; the viewport is the picture.
-    const QImage actual = QVideoFrame(std::make_unique<GstTest::RhiBoundVideoBuffer>(std::move(buffer), rhi))
-                              .toImage()
-                              .copy(gpuFormat.viewport());
-    const QImage expected =
-        mapCpuFrame(gst_sample_get_buffer(cpuSample.get()), info, format).toImage().copy(QRect(QPoint(0, 0), capsSize));
+    const QImage actual = QVideoFrame(std::make_unique<GstTest::RhiBoundVideoBuffer>(std::move(buffer), rhi)).toImage().copy(gpuFormat.viewport());
+    const QImage expected = mapCpuFrame(gst_sample_get_buffer(cpuSample.get()), info, format).toImage().copy(QRect(QPoint(0, 0), capsSize));
     const QString mismatch = GstTest::firstImageMismatch(actual, expected, /*tolerance=*/2);
     QVERIFY2(mismatch.isEmpty(), qPrintable(mismatch));
 }
@@ -642,10 +607,11 @@ void GstHwBuffersGlReadbackTest::_testTenBitPlanarFrameToImage()
     });
     GstTest::TestPipeline pipeline;
     const GstQgc::SinkBin sinkBin = GstQgcTest::launchIntoSinkBin(
-        pipeline, QStringLiteral("videotestsrc num-buffers=1 pattern=smpte ! "
-                                 "video/x-raw,format=I420_10LE,width=64,height=48,framerate=30/1 ! "
-                                 "tee name=t t. ! queue ! videoconvert ! video/x-raw,format=BGRA ! "
-                                 "appsink name=reference sync=false t. ! queue"));
+        pipeline,
+        QStringLiteral("videotestsrc num-buffers=1 pattern=smpte ! "
+                       "video/x-raw,format=I420_10LE,width=64,height=48,framerate=30/1 ! "
+                       "tee name=t t. ! queue ! videoconvert ! video/x-raw,format=BGRA ! "
+                       "appsink name=reference sync=false t. ! queue"));
     QVERIFY2(sinkBin, qPrintable(pipeline.error()));
     QVERIFY(GStreamer::setupQVideoSinkElement(sinkBin.qvideosink.get(), &videoSink, &owner));
     QVERIFY(pipeline.play());
@@ -662,8 +628,7 @@ void GstHwBuffersGlReadbackTest::_testTenBitPlanarFrameToImage()
     QVERIFY(gst_video_frame_map(&converted, &info, gst_sample_get_buffer(reference.get()), GST_MAP_READ));
     const auto unmapConverted = qScopeGuard([&converted] { gst_video_frame_unmap(&converted); });
     // BGRA bytes are QImage's ARGB32 on a little-endian host.
-    const QImage expected(static_cast<const uchar*>(GST_VIDEO_FRAME_PLANE_DATA(&converted, 0)),
-                          GST_VIDEO_FRAME_WIDTH(&converted), GST_VIDEO_FRAME_HEIGHT(&converted),
+    const QImage expected(static_cast<const uchar*>(GST_VIDEO_FRAME_PLANE_DATA(&converted, 0)), GST_VIDEO_FRAME_WIDTH(&converted), GST_VIDEO_FRAME_HEIGHT(&converted),
                           GST_VIDEO_FRAME_PLANE_STRIDE(&converted, 0), QImage::Format_ARGB32);
     const QString mismatch = GstTest::firstImageMismatch(frame.toImage(), expected, /*tolerance=*/4, /*edgeRadius=*/2);
     QVERIFY2(mismatch.isEmpty(), qPrintable(mismatch));
@@ -699,8 +664,7 @@ void GstHwBuffersGlReadbackTest::_testGlMemoryMapLeavesFrameSyncMeta()
     GstBuffer* const buffer = gst_sample_get_buffer(sample.get());
     GstGLSyncMeta* frameSync = gst_buffer_get_gl_sync_meta(buffer);
     if (!frameSync) {
-        frameSync =
-            gst_buffer_add_gl_sync_meta(GST_GL_BASE_MEMORY_CAST(gst_buffer_peek_memory(buffer, 0))->context, buffer);
+        frameSync = gst_buffer_add_gl_sync_meta(GST_GL_BASE_MEMORY_CAST(gst_buffer_peek_memory(buffer, 0))->context, buffer);
     }
     QVERIFY(frameSync);
     frameSync->set_sync = [](GstGLSyncMeta*, GstGLContext*) { ++s_frameSyncPointsSet; };
@@ -712,8 +676,7 @@ void GstHwBuffersGlReadbackTest::_testGlMemoryMapLeavesFrameSyncMeta()
     hwContext.gpuEnabled = true;
     HwVideoBufferPath path = HwVideoBufferPath::None;
     const std::unique_ptr<QHwVideoBuffer> frame =
-        makeHwVideoBuffer(buffer, gst_sample_get_caps(sample.get()), info,
-                          QVideoFrameFormat(QSize(64, 48), QVideoFrameFormat::Format_RGBA8888), hwContext, path);
+        makeHwVideoBuffer(buffer, gst_sample_get_caps(sample.get()), info, QVideoFrameFormat(QSize(64, 48), QVideoFrameFormat::Format_RGBA8888), hwContext, path);
     QVERIFY2(frame, "the GLMemory sample did not create a hardware video buffer");
     QVideoFrameTexturesUPtr none;
     QVERIFY2(frame->mapTextures(*rhi, none), "GstGlVideoBuffer did not map into the GL QRhi");
@@ -748,11 +711,9 @@ void GstHwBuffersGlReadbackTest::_testUnsharedGlMemoryTakesCpuPath()
     context.gpuEnabled = true;
     HwVideoBufferPath path = HwVideoBufferPath::GlMemory;
     // Warned once per process.
-    ignoreLogMessage("Video.GStreamer.HwBuffers.GstGlBuf", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("doesn't share with Qt's")));
-    const std::unique_ptr<QHwVideoBuffer> buffer =
-        makeHwVideoBuffer(gst_sample_get_buffer(sample.get()), gst_sample_get_caps(sample.get()), info,
-                          QVideoFrameFormat(QSize(64, 48), QVideoFrameFormat::Format_RGBA8888), context, path);
+    ignoreLogMessage("Video.GStreamer.HwBuffers.GstGlBuf", QtWarningMsg, QRegularExpression(QStringLiteral("doesn't share with Qt's")));
+    const std::unique_ptr<QHwVideoBuffer> buffer = makeHwVideoBuffer(
+        gst_sample_get_buffer(sample.get()), gst_sample_get_caps(sample.get()), info, QVideoFrameFormat(QSize(64, 48), QVideoFrameFormat::Format_RGBA8888), context, path);
     QVERIFY2(!buffer, "Qt's context can't sample a texture of a GL context outside its share group");
     QCOMPARE(path, HwVideoBufferPath::None);
 }
@@ -764,20 +725,16 @@ void GstHwBuffersGlReadbackTest::_testGlBridgeKeepsGstGlInQtsApi()
     }
 
     // The display and the wrap of Qt's context, as a pipeline gets them.
-    const GStreamer::GstElementPtr pipeline =
-        GStreamer::adoptElement(GST_ELEMENT(gst_object_ref_sink(gst_pipeline_new(nullptr))));
+    const GStreamer::GstElementPtr pipeline = GStreamer::adoptElement(GST_ELEMENT(gst_object_ref_sink(gst_pipeline_new(nullptr))));
     GstGlContextBridge::instance().provideContexts(pipeline.get());
-    const GStreamer::GstContextPtr displayContext =
-        GStreamer::adoptContext(gst_element_get_context(pipeline.get(), GST_GL_DISPLAY_CONTEXT_TYPE));
+    const GStreamer::GstContextPtr displayContext = GStreamer::adoptContext(gst_element_get_context(pipeline.get(), GST_GL_DISPLAY_CONTEXT_TYPE));
     GstGLDisplay* display = nullptr;
     QVERIFY(displayContext && gst_context_get_gl_display(displayContext.get(), &display));
     const auto unrefDisplay = qScopeGuard([display] { gst_object_unref(display); });
 
-    const GStreamer::GstContextPtr wrapContext =
-        GStreamer::adoptContext(gst_element_get_context(pipeline.get(), "gst.gl.app_context"));
+    const GStreamer::GstContextPtr wrapContext = GStreamer::adoptContext(gst_element_get_context(pipeline.get(), "gst.gl.app_context"));
     GstGLContext* qtContext = nullptr;
-    QVERIFY(wrapContext && gst_structure_get(gst_context_get_structure(wrapContext.get()), "context",
-                                             GST_TYPE_GL_CONTEXT, &qtContext, nullptr));
+    QVERIFY(wrapContext && gst_structure_get(gst_context_get_structure(wrapContext.get()), "context", GST_TYPE_GL_CONTEXT, &qtContext, nullptr));
     const auto unrefQtContext = qScopeGuard([qtContext] { gst_object_unref(qtContext); });
 
     // gst-gl creates its contexts in an API of the display's, whatever the context it is told to share with.
@@ -790,8 +747,7 @@ void GstHwBuffersGlReadbackTest::_testGlBridgeKeepsGstGlInQtsApi()
     const GStreamer::GErrorPtr errorGuard = GStreamer::adoptError(error);
     QVERIFY2(ensured, error ? error->message : "gst-gl created no context sharing with Qt's");
     const auto unrefCreated = qScopeGuard([created] { gst_object_unref(created); });
-    const GStreamer::GCharPtr createdApi =
-        GStreamer::adoptGChar(gst_gl_api_to_string(gst_gl_context_get_gl_api(created)));
+    const GStreamer::GCharPtr createdApi = GStreamer::adoptGChar(gst_gl_api_to_string(gst_gl_context_get_gl_api(created)));
     QVERIFY2(gst_gl_context_get_gl_api(created) & qtApi, createdApi.get());
     QVERIFY(GstGlContextBridge::sharesQtContext(created));
 }

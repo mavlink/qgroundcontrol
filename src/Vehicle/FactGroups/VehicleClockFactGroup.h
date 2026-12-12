@@ -13,11 +13,11 @@ class VehicleClockFactGroup : public FactGroup
     // clang-format on
 
 public:
-    explicit VehicleClockFactGroup(QObject *parent = nullptr);
+    explicit VehicleClockFactGroup(QObject* parent = nullptr);
 
-    Fact *currentTime() { return &_currentTimeFact; }
-    Fact *currentUTCTime() { return &_currentUTCTimeFact; }
-    Fact *currentDate() { return &_currentDateFact; }
+    Fact* currentTime() { return &_currentTimeFact; }
+    Fact* currentUTCTime() { return &_currentUTCTimeFact; }
+    Fact* currentDate() { return &_currentDateFact; }
 
 private slots:
     void _updateAllValues() final;

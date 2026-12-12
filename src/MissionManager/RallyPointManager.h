@@ -37,23 +37,24 @@ public:
     QList<RallyPointData> points(void) const { return _rgPoints; }
 
     /// Error codes returned in error signal
-    typedef enum {
+    typedef enum
+    {
         InternalError,
-        TooFewPoints,           ///< Too few points for valid geofence
-        TooManyPoints,          ///< Too many points for valid geofence
+        TooFewPoints,   ///< Too few points for valid geofence
+        TooManyPoints,  ///< Too many points for valid geofence
         InvalidCircleRadius,
     } ErrorCode_t;
 
 signals:
-    void loadComplete       (void);
-    void inProgressChanged  (bool inProgress);
-    void error              (int errorCode, const QString& errorMsg);
-    void removeAllComplete  (bool error);
-    void sendComplete       (bool error);
+    void loadComplete(void);
+    void inProgressChanged(bool inProgress);
+    void error(int errorCode, const QString& errorMsg);
+    void removeAllComplete(bool error);
+    void sendComplete(bool error);
 
 private slots:
-    void _sendComplete              (bool error);
-    void _planManagerLoadComplete   (bool removeAllRequested);
+    void _sendComplete(bool error);
+    void _planManagerLoadComplete(bool removeAllRequested);
 
 protected:
     void _sendError(ErrorCode_t errorCode, const QString& errorMsg);

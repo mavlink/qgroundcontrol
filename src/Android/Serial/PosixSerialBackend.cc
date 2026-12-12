@@ -20,68 +20,68 @@ namespace {
 speed_t baudRateToSpeed(qint32 baudRate)
 {
     switch (baudRate) {
-        case 50:
-            return B50;
-        case 75:
-            return B75;
-        case 110:
-            return B110;
-        case 134:
-            return B134;
-        case 150:
-            return B150;
-        case 200:
-            return B200;
-        case 300:
-            return B300;
-        case 600:
-            return B600;
-        case 1200:
-            return B1200;
-        case 1800:
-            return B1800;
-        case 2400:
-            return B2400;
-        case 4800:
-            return B4800;
-        case 9600:
-            return B9600;
-        case 19200:
-            return B19200;
-        case 38400:
-            return B38400;
-        case 57600:
-            return B57600;
-        case 115200:
-            return B115200;
-        case 230400:
-            return B230400;
-        case 460800:
-            return B460800;
-        case 500000:
-            return B500000;
-        case 576000:
-            return B576000;
-        case 921600:
-            return B921600;
-        case 1000000:
-            return B1000000;
-        case 1152000:
-            return B1152000;
-        case 1500000:
-            return B1500000;
-        case 2000000:
-            return B2000000;
-        case 2500000:
-            return B2500000;
-        case 3000000:
-            return B3000000;
-        case 3500000:
-            return B3500000;
-        case 4000000:
-            return B4000000;
-        default:
-            return B0;
+    case 50:
+        return B50;
+    case 75:
+        return B75;
+    case 110:
+        return B110;
+    case 134:
+        return B134;
+    case 150:
+        return B150;
+    case 200:
+        return B200;
+    case 300:
+        return B300;
+    case 600:
+        return B600;
+    case 1200:
+        return B1200;
+    case 1800:
+        return B1800;
+    case 2400:
+        return B2400;
+    case 4800:
+        return B4800;
+    case 9600:
+        return B9600;
+    case 19200:
+        return B19200;
+    case 38400:
+        return B38400;
+    case 57600:
+        return B57600;
+    case 115200:
+        return B115200;
+    case 230400:
+        return B230400;
+    case 460800:
+        return B460800;
+    case 500000:
+        return B500000;
+    case 576000:
+        return B576000;
+    case 921600:
+        return B921600;
+    case 1000000:
+        return B1000000;
+    case 1152000:
+        return B1152000;
+    case 1500000:
+        return B1500000;
+    case 2000000:
+        return B2000000;
+    case 2500000:
+        return B2500000;
+    case 3000000:
+        return B3000000;
+    case 3500000:
+        return B3500000;
+    case 4000000:
+        return B4000000;
+    default:
+        return B0;
     }
 }
 
@@ -127,8 +127,7 @@ public:
     bool waitForInput(const QDeadlineTimer& deadline) override;
     qint64 startWrite(const char* data, qint64 maxSize) override;
     bool waitForWritable(const QDeadlineTimer& deadline) override;
-    bool setParameters(qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits,
-                       QSerialPort::Parity parity, const QString& failureText) override;
+    bool setParameters(qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits, QSerialPort::Parity parity, const QString& failureText) override;
     bool setFlowControl(QSerialPort::FlowControl flowControl) override;
     bool setBreakEnabled(bool set) override;
     bool clear(QSerialPort::Directions directions) override;
@@ -140,8 +139,7 @@ private:
     /// Sets a baud rate that termios has no constant for.
     bool _setCustomBaudRate(qint32 baudRate);
     /// Sets the device's whole configuration, as termios takes it.
-    bool _applySettings(qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits,
-                        QSerialPort::Parity parity, QSerialPort::FlowControl flowControl);
+    bool _applySettings(qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits, QSerialPort::Parity parity, QSerialPort::FlowControl flowControl);
     bool _setControlLine(int line, bool set, const char* lineName, const QString& failureText);
     /// Passes what the device has to read on to the port. Returns false if it reported an error instead.
     bool _readActivated();
@@ -178,9 +176,9 @@ bool PosixSerialBackend::open(QIODevice::OpenMode mode)
     if (descriptor == -1) {
         const int openErrno = errno;
         qCWarning(AndroidSerialPortLog) << "Error opening" << _port.systemLocation() << ":" << strerror(openErrno);
-        const QSerialPort::SerialPortError openError = (openErrno == ENOENT)   ? QSerialPort::DeviceNotFoundError
-                                                       : (openErrno == EACCES) ? QSerialPort::PermissionError
-                                                                               : QSerialPort::OpenError;
+        const QSerialPort::SerialPortError openError = (openErrno == ENOENT) ? QSerialPort::DeviceNotFoundError
+            : (openErrno == EACCES)                                          ? QSerialPort::PermissionError
+                                                                             : QSerialPort::OpenError;
         _port.setError(openError, QString::fromLocal8Bit(strerror(openErrno)));
         return false;
     }
@@ -194,8 +192,7 @@ bool PosixSerialBackend::open(QIODevice::OpenMode mode)
 
     // Request exclusive access. Failure is not fatal.
     if (::ioctl(descriptor, TIOCEXCL) == -1) {
-        qCDebug(AndroidSerialPortLog) << "Failed to set exclusive access on" << _port.systemLocation() << ":"
-                                      << strerror(errno);
+        qCDebug(AndroidSerialPortLog) << "Failed to set exclusive access on" << _port.systemLocation() << ":" << strerror(errno);
     }
 
     _descriptor = descriptor;
@@ -333,8 +330,7 @@ bool PosixSerialBackend::_readActivated()
 
 void PosixSerialBackend::_readFailed(int readError)
 {
-    const bool deviceGone =
-        (readError == 0) || (readError == EIO) || (readError == ENODEV) || (readError == ENXIO) || (readError == EBADF);
+    const bool deviceGone = (readError == 0) || (readError == EIO) || (readError == ENODEV) || (readError == ENXIO) || (readError == EBADF);
     if (!deviceGone) {
         qCWarning(AndroidSerialPortLog) << "Read error on" << _port.systemLocation() << ":" << strerror(readError);
         _port.setError(QSerialPort::ReadError, QString::fromLocal8Bit(strerror(readError)));
@@ -346,8 +342,7 @@ void PosixSerialBackend::_readFailed(int readError)
     if (_readNotifier) {
         _readNotifier->setEnabled(false);
     }
-    qCWarning(AndroidSerialPortLog) << "Device lost on" << _port.systemLocation() << ":"
-                                    << (readError == 0 ? "hung up" : strerror(readError));
+    qCWarning(AndroidSerialPortLog) << "Device lost on" << _port.systemLocation() << ":" << (readError == 0 ? "hung up" : strerror(readError));
     _port.setError(QSerialPort::ResourceError, QSerialPort::tr("Device disconnected"));
 }
 
@@ -401,8 +396,7 @@ bool PosixSerialBackend::waitForWritable(const QDeadlineTimer& deadline)
     return true;
 }
 
-bool PosixSerialBackend::setParameters(qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits,
-                                       QSerialPort::Parity parity, const QString&)
+bool PosixSerialBackend::setParameters(qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits, QSerialPort::Parity parity, const QString&)
 {
     return _applySettings(baudRate, dataBits, stopBits, parity, _port.serialPort().flowControl());
 }
@@ -413,8 +407,8 @@ bool PosixSerialBackend::setFlowControl(QSerialPort::FlowControl flowControl)
     return _applySettings(port.baudRate(), port.dataBits(), port.stopBits(), port.parity(), flowControl);
 }
 
-bool PosixSerialBackend::_applySettings(qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits,
-                                        QSerialPort::Parity parity, QSerialPort::FlowControl flowControl)
+bool PosixSerialBackend::_applySettings(qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits, QSerialPort::Parity parity,
+                                        QSerialPort::FlowControl flowControl)
 {
     struct termios tio;
     if (::tcgetattr(_descriptor, &tio) == -1) {
@@ -450,77 +444,77 @@ bool PosixSerialBackend::_applySettings(qint32 baudRate, QSerialPort::DataBits d
 
     tio.c_cflag &= ~CSIZE;
     switch (dataBits) {
-        case QSerialPort::Data5:
-            tio.c_cflag |= CS5;
-            break;
-        case QSerialPort::Data6:
-            tio.c_cflag |= CS6;
-            break;
-        case QSerialPort::Data7:
-            tio.c_cflag |= CS7;
-            break;
-        case QSerialPort::Data8:
-            tio.c_cflag |= CS8;
-            break;
-        default:
-            qCWarning(AndroidSerialPortLog) << "Unsupported data bits:" << dataBits;
-            _port.setError(QSerialPort::UnsupportedOperationError, QSerialPort::tr("Unsupported data bits"));
-            return false;
+    case QSerialPort::Data5:
+        tio.c_cflag |= CS5;
+        break;
+    case QSerialPort::Data6:
+        tio.c_cflag |= CS6;
+        break;
+    case QSerialPort::Data7:
+        tio.c_cflag |= CS7;
+        break;
+    case QSerialPort::Data8:
+        tio.c_cflag |= CS8;
+        break;
+    default:
+        qCWarning(AndroidSerialPortLog) << "Unsupported data bits:" << dataBits;
+        _port.setError(QSerialPort::UnsupportedOperationError, QSerialPort::tr("Unsupported data bits"));
+        return false;
     }
 
     // CMSPAR makes the parity bit constant: a mark with PARODD, otherwise a space.
     tio.c_cflag &= ~(PARENB | PARODD | CMSPAR);
     switch (parity) {
-        case QSerialPort::NoParity:
-            break;
-        case QSerialPort::EvenParity:
-            tio.c_cflag |= PARENB;
-            break;
-        case QSerialPort::OddParity:
-            tio.c_cflag |= (PARENB | PARODD);
-            break;
-        case QSerialPort::SpaceParity:
-            tio.c_cflag |= (PARENB | CMSPAR);
-            break;
-        case QSerialPort::MarkParity:
-            tio.c_cflag |= (PARENB | CMSPAR | PARODD);
-            break;
-        default:
-            qCWarning(AndroidSerialPortLog) << "Unsupported parity:" << parity;
-            _port.setError(QSerialPort::UnsupportedOperationError, QSerialPort::tr("Unsupported parity"));
-            return false;
+    case QSerialPort::NoParity:
+        break;
+    case QSerialPort::EvenParity:
+        tio.c_cflag |= PARENB;
+        break;
+    case QSerialPort::OddParity:
+        tio.c_cflag |= (PARENB | PARODD);
+        break;
+    case QSerialPort::SpaceParity:
+        tio.c_cflag |= (PARENB | CMSPAR);
+        break;
+    case QSerialPort::MarkParity:
+        tio.c_cflag |= (PARENB | CMSPAR | PARODD);
+        break;
+    default:
+        qCWarning(AndroidSerialPortLog) << "Unsupported parity:" << parity;
+        _port.setError(QSerialPort::UnsupportedOperationError, QSerialPort::tr("Unsupported parity"));
+        return false;
     }
 
     switch (stopBits) {
-        case QSerialPort::OneStop:
-            tio.c_cflag &= ~CSTOPB;
-            break;
-        case QSerialPort::TwoStop:
-            tio.c_cflag |= CSTOPB;
-            break;
-        default:
-            qCWarning(AndroidSerialPortLog) << "Unsupported stop bits:" << stopBits;
-            _port.setError(QSerialPort::UnsupportedOperationError, QSerialPort::tr("Unsupported stop bits"));
-            return false;
+    case QSerialPort::OneStop:
+        tio.c_cflag &= ~CSTOPB;
+        break;
+    case QSerialPort::TwoStop:
+        tio.c_cflag |= CSTOPB;
+        break;
+    default:
+        qCWarning(AndroidSerialPortLog) << "Unsupported stop bits:" << stopBits;
+        _port.setError(QSerialPort::UnsupportedOperationError, QSerialPort::tr("Unsupported stop bits"));
+        return false;
     }
 
     switch (flowControl) {
-        case QSerialPort::NoFlowControl:
-            tio.c_cflag &= ~CRTSCTS;
-            tio.c_iflag &= ~(IXON | IXOFF);
-            break;
-        case QSerialPort::HardwareControl:
-            tio.c_cflag |= CRTSCTS;
-            tio.c_iflag &= ~(IXON | IXOFF);
-            break;
-        case QSerialPort::SoftwareControl:
-            tio.c_cflag &= ~CRTSCTS;
-            tio.c_iflag |= (IXON | IXOFF);
-            break;
-        default:
-            qCWarning(AndroidSerialPortLog) << "Unsupported flow control:" << flowControl;
-            _port.setError(QSerialPort::UnsupportedOperationError, QSerialPort::tr("Unsupported flow control"));
-            return false;
+    case QSerialPort::NoFlowControl:
+        tio.c_cflag &= ~CRTSCTS;
+        tio.c_iflag &= ~(IXON | IXOFF);
+        break;
+    case QSerialPort::HardwareControl:
+        tio.c_cflag |= CRTSCTS;
+        tio.c_iflag &= ~(IXON | IXOFF);
+        break;
+    case QSerialPort::SoftwareControl:
+        tio.c_cflag &= ~CRTSCTS;
+        tio.c_iflag |= (IXON | IXOFF);
+        break;
+    default:
+        qCWarning(AndroidSerialPortLog) << "Unsupported flow control:" << flowControl;
+        _port.setError(QSerialPort::UnsupportedOperationError, QSerialPort::tr("Unsupported flow control"));
+        return false;
     }
 
     if (::tcsetattr(_descriptor, TCSANOW, &tio) == -1) {
@@ -547,8 +541,7 @@ bool PosixSerialBackend::_setCustomBaudRate(qint32 baudRate)
     }
 
     const int setErrno = errno;
-    qCWarning(AndroidSerialPortLog) << "Unsupported baud rate" << baudRate << "on" << _port.systemLocation() << ":"
-                                    << strerror(setErrno);
+    qCWarning(AndroidSerialPortLog) << "Unsupported baud rate" << baudRate << "on" << _port.systemLocation() << ":" << strerror(setErrno);
     _port.setError(QSerialPort::UnsupportedOperationError, QSerialPort::tr("Unsupported baud rate"));
     return false;
 }
@@ -622,10 +615,8 @@ bool PosixSerialBackend::_setControlLine(int line, bool set, const char* lineNam
     }
 
     const int lineErrno = errno;
-    const auto code = (lineErrno == ENOTTY) || (lineErrno == EOPNOTSUPP) ? QSerialPort::UnsupportedOperationError
-                                                                         : QSerialPort::UnknownError;
-    qCDebug(AndroidSerialPortLog) << "Failed to set" << lineName << "on" << _port.systemLocation() << ":"
-                                  << strerror(lineErrno);
+    const auto code = (lineErrno == ENOTTY) || (lineErrno == EOPNOTSUPP) ? QSerialPort::UnsupportedOperationError : QSerialPort::UnknownError;
+    qCDebug(AndroidSerialPortLog) << "Failed to set" << lineName << "on" << _port.systemLocation() << ":" << strerror(lineErrno);
     _port.setError(code, failureText);
     return false;
 }

@@ -8,9 +8,10 @@
  ****************************************************************************/
 
 #include "ObjectItemModelBase.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtQml/QQmlEngine>
+
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(ObjectItemModelBaseLog, "API.ObjectItemModelBase")
 
@@ -30,8 +31,8 @@ ObjectItemModelBase::~ObjectItemModelBase()
 QHash<int, QByteArray> ObjectItemModelBase::roleNames() const
 {
     return {
-        { ObjectRole, "object" },
-        { TextRole, "text" },
+        {ObjectRole, "object"},
+        {TextRole, "text"},
     };
 }
 

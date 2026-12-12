@@ -48,8 +48,7 @@ BaseStation averagingBase(std::chrono::seconds maximum)
 
 BaseStation fixedBase(const GPSProtocolMath::Ecef& position)
 {
-    const QByteArray mode = "MODE BASE " + gpsFixedDecimal(position.x, 4) + ' ' + gpsFixedDecimal(position.y, 4) + ' ' +
-                            gpsFixedDecimal(position.z, 4);
+    const QByteArray mode = "MODE BASE " + gpsFixedDecimal(position.x, 4) + ' ' + gpsFixedDecimal(position.y, 4) + ' ' + gpsFixedDecimal(position.z, 4);
     // Read back before subscribing, so queued periodic output cannot satisfy the query.
     QList<Command> commands{{"BESTNAVXYZA", Reply::FixedPosition}};
     commands += output();

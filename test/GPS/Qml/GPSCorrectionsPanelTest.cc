@@ -26,6 +26,7 @@
 using namespace GPSTest;
 
 namespace {
+
 /// An NTRIP manager whose caster connections are scripted; reconnect timers fire only when a test advances them.
 struct ScriptedNTRIP
 {
@@ -39,15 +40,16 @@ struct ScriptedNTRIP
 };
 
 /// The NTRIP connection panel for @a manager inside @a window; null on failure, with the reason in lastError().
-std::unique_ptr<QObject> createConnectionPanel(GPSTest::QmlEngine& engine, const GPSTest::QmlWindowFixture& window,
-                                               NTRIPManager& manager, Fact& enabled)
+std::unique_ptr<QObject> createConnectionPanel(GPSTest::QmlEngine& engine, const GPSTest::QmlWindowFixture& window, NTRIPManager& manager, Fact& enabled)
 {
-    return engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/NTRIPConnectionStatus.qml")),
-                         {{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())},
-                          {QStringLiteral("visible"), true},
-                          {QStringLiteral("ntripManager"), QVariant::fromValue(&manager)},
-                          {QStringLiteral("enabledFact"), QVariant::fromValue(&enabled)}});
+    return engine.create(
+        GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/NTRIPConnectionStatus.qml")),
+        {{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())},
+         {QStringLiteral("visible"), true},
+         {QStringLiteral("ntripManager"), QVariant::fromValue(&manager)},
+         {QStringLiteral("enabledFact"), QVariant::fromValue(&enabled)}});
 }
+
 }  // namespace
 
 void GPSCorrectionsPanelTest::_correctionsStatusShowsSelectedStream()
@@ -57,8 +59,7 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsSelectedStream()
     const auto advanceHealthSample = [&scheduler] { return scheduler.advanceBy(std::chrono::seconds(1)); };
     GPSTest::QmlEngine engine;
     std::unique_ptr<QObject> status =
-        engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")),
-                      {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}});
+        engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")), {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}});
     QVERIFY2(status, qPrintable(engine.lastError()));
     auto* source = status->findChild<QObject*>(QStringLiteral("correctionsSelectedSource"));
     auto* stream = status->findChild<QObject*>(QStringLiteral("correctionsSelectedStream"));
@@ -76,8 +77,7 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsSelectedStream()
     QVERIFY(advanceHealthSample());
     QCOMPARE(corrections.selectedStream().source, static_cast<int>(GPSCorrectionSettings::Ntrip));
     QCOMPARE(corrections.selectedBytesPerSecond(), quint64(frame.size()));
-    QCOMPARE(source->property("labelText").toString(),
-             GPSCorrectionManager::sourceName(static_cast<int>(GPSCorrectionSettings::Ntrip)));
+    QCOMPARE(source->property("labelText").toString(), GPSCorrectionManager::sourceName(static_cast<int>(GPSCorrectionSettings::Ntrip)));
     QVERIFY(stream->property("visible").toBool());
     QCOMPARE(stream->property("text").toString(), instance);
     QVERIFY(rate->property("visible").toBool());
@@ -93,8 +93,7 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsSelectedStream()
 void GPSCorrectionsPanelTest::_ntripErrorActionRetries()
 {
     const auto fail = [this](MockNTRIPTransport* transport) {
-        expectLogMessage("GPS.NTRIPManager", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("NTRIP error:.*Connection failed")));
+        expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("NTRIP error:.*Connection failed")));
         transport->simulateError(NTRIPError::AuthFailed, QStringLiteral("Connection failed"));
         deliverQueuedCalls();
         verifyExpectedLogMessage();
@@ -143,8 +142,7 @@ void GPSCorrectionsPanelTest::_ntripConnectionActionIsIdempotent_data()
     QTest::addColumn<bool>("enabledBefore");
     QTest::addColumn<bool>("enabledAfter");
     QTest::newRow("disconnect") << static_cast<int>(NTRIPManager::ConnectionStatus::Connected) << true << false;
-    QTest::newRow("cancel-reconnect") << static_cast<int>(NTRIPManager::ConnectionStatus::Reconnecting) << true
-                                      << false;
+    QTest::newRow("cancel-reconnect") << static_cast<int>(NTRIPManager::ConnectionStatus::Reconnecting) << true << false;
     QTest::newRow("connect") << static_cast<int>(NTRIPManager::ConnectionStatus::Disconnected) << false << true;
 }
 
@@ -158,8 +156,7 @@ void GPSCorrectionsPanelTest::_ntripConnectionActionIsIdempotent()
         MockNTRIPTransport* transport = ntrip.nextTransport(true);
         ntrip.manager.init();
         if (status == static_cast<int>(NTRIPManager::ConnectionStatus::Reconnecting)) {
-            expectLogMessage("GPS.NTRIPManager", QtWarningMsg,
-                             QRegularExpression(QStringLiteral("NTRIP error:.*caster closed")));
+            expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("NTRIP error:.*caster closed")));
             transport->simulateError(NTRIPError::ServerDisconnected, QStringLiteral("caster closed"));
             deliverQueuedCalls();
             verifyExpectedLogMessage();
@@ -173,8 +170,7 @@ void GPSCorrectionsPanelTest::_ntripConnectionActionIsIdempotent()
     Fact enabled(0, QStringLiteral("enabled"), FactMetaData::valueTypeBool);
     enabled.setRawValue(enabledBefore);
     TestFixtures::SettingsFixture saved;
-    saved.setFactValue(SettingsManager::instance()->ntripSettings()->ntripServerHostAddress(),
-                       QStringLiteral("caster.example.com"));
+    saved.setFactValue(SettingsManager::instance()->ntripSettings()->ntripServerHostAddress(), QStringLiteral("caster.example.com"));
     std::unique_ptr<QObject> panel = createConnectionPanel(engine, window, ntrip.manager, enabled);
     QVERIFY2(panel, qPrintable(engine.lastError()));
     auto* button = panel->findChild<QObject*>(QStringLiteral("ntripConnectButton"));
@@ -193,9 +189,7 @@ void GPSCorrectionsPanelTest::_ntripConnectionActionIsIdempotent()
 void GPSCorrectionsPanelTest::_ntripMountpointLockedWhileActive()
 {
     GPSTest::QmlEngine engine;
-    std::unique_ptr<QObject> panel =
-        engine.create(QUrl(QStringLiteral("qrc:/qml/QGroundControl/GPS/NTRIPMountpointBrowser.qml")),
-                      {{QStringLiteral("_isActive"), true}});
+    std::unique_ptr<QObject> panel = engine.create(QUrl(QStringLiteral("qrc:/qml/QGroundControl/GPS/NTRIPMountpointBrowser.qml")), {{QStringLiteral("_isActive"), true}});
     QVERIFY2(panel, qPrintable(engine.lastError()));
     auto* list = panel->findChild<QObject*>(QStringLiteral("ntripMountpointList"));
     QVERIFY(list);
@@ -236,9 +230,8 @@ void GPSCorrectionsPanelTest::_ntripLongStatusWrapsWithinPanel()
     QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Error);
     QCOMPARE(ntrip.manager.statusMessage(), longMessage);
     const auto statusLabel = [&]() -> QQuickItem* {
-        const auto labels = GPSTest::findItems(panelItem, [&](QQuickItem* item) {
-            return item->property("text").toString() == longMessage && item->property("lineCount").isValid();
-        });
+        const auto labels =
+            GPSTest::findItems(panelItem, [&](QQuickItem* item) { return item->property("text").toString() == longMessage && item->property("lineCount").isValid(); });
         return labels.isEmpty() ? nullptr : labels.first();
     };
     QTRY_VERIFY_WITH_TIMEOUT(statusLabel(), TestTimeout::mediumMs());
@@ -246,8 +239,7 @@ void GPSCorrectionsPanelTest::_ntripLongStatusWrapsWithinPanel()
     // The message wraps inside the panel instead of widening every settings group on the page.
     QCOMPARE(panelItem->implicitWidth(), shortWidth);
     QVERIFY(statusLabel()->property("lineCount").toInt() > 1);
-    const auto buttons = GPSTest::findItems(
-        panelItem, [](QQuickItem* item) { return item->objectName() == QLatin1String("ntripConnectButton"); });
+    const auto buttons = GPSTest::findItems(panelItem, [](QQuickItem* item) { return item->objectName() == QLatin1String("ntripConnectButton"); });
     QCOMPARE(buttons.size(), 1);
     const QPointF buttonRight = buttons.first()->mapToItem(panelItem, QPointF(buttons.first()->width(), 0));
     QVERIFY2(buttonRight.x() <= panelItem->width(), qPrintable(QString::number(buttonRight.x())));
@@ -263,25 +255,21 @@ void GPSCorrectionsPanelTest::_ntripMountpointButtonsAligned()
     QCOMPARE(model.rowCount(), 2);
     GPSTest::QmlWindowFixture window(640, 400);
     GPSTest::QmlEngine engine;
-    std::unique_ptr<QObject> list =
-        engine.create(QUrl(QStringLiteral("qrc:/qml/QGroundControl/GPS/NTRIPMountpointList.qml")),
-                      {{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())},
-                       {QStringLiteral("width"), 480},
-                       {QStringLiteral("height"), 300},
-                       {QStringLiteral("model"), QVariant::fromValue(&model)}});
+    std::unique_ptr<QObject> list = engine.create(
+        QUrl(QStringLiteral("qrc:/qml/QGroundControl/GPS/NTRIPMountpointList.qml")),
+        {{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())},
+         {QStringLiteral("width"), 480},
+         {QStringLiteral("height"), 300},
+         {QStringLiteral("model"), QVariant::fromValue(&model)}});
     QVERIFY2(list, qPrintable(engine.lastError()));
     auto* listItem = qobject_cast<QQuickItem*>(list.get());
     QVERIFY(listItem);
     QVERIFY(window.show());
     const auto buttons = [&]() {
-        return GPSTest::findItems(listItem, [](QQuickItem* item) {
-            return item->inherits("QQuickAbstractButton") && item->isVisible() && item->width() > 0;
-        });
+        return GPSTest::findItems(listItem, [](QQuickItem* item) { return item->inherits("QQuickAbstractButton") && item->isVisible() && item->width() > 0; });
     };
     QTRY_COMPARE_WITH_TIMEOUT(buttons().size(), 2, TestTimeout::mediumMs());
-    const auto right = [listItem](QQuickItem* button) {
-        return button->mapToItem(listItem, QPointF(button->width(), 0)).x();
-    };
+    const auto right = [listItem](QQuickItem* button) { return button->mapToItem(listItem, QPointF(button->width(), 0)).x(); };
     QTRY_COMPARE_WITH_TIMEOUT(right(buttons().at(0)), right(buttons().at(1)), TestTimeout::mediumMs());
 }
 

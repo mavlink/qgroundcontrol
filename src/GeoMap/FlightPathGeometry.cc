@@ -21,7 +21,8 @@
 #include "GeoScene.h"
 #include "TileMath.h"
 
-FlightPathGeometry::FlightPathGeometry(QQuick3DObject* parent) : QQuick3DGeometry(parent)
+FlightPathGeometry::FlightPathGeometry(QQuick3DObject* parent)
+    : QQuick3DGeometry(parent)
 {
     _rebuild();
 }
@@ -233,8 +234,7 @@ void FlightPathGeometry::_rebuild()
     addAttribute(QQuick3DGeometry::Attribute::PositionSemantic, 0, QQuick3DGeometry::Attribute::F32Type);
     addAttribute(QQuick3DGeometry::Attribute::NormalSemantic, 3 * sizeof(float), QQuick3DGeometry::Attribute::F32Type);
     addAttribute(QQuick3DGeometry::Attribute::TangentSemantic, 6 * sizeof(float), QQuick3DGeometry::Attribute::F32Type);
-    addAttribute(QQuick3DGeometry::Attribute::TexCoord0Semantic, 9 * sizeof(float),
-                 QQuick3DGeometry::Attribute::F32Type);
+    addAttribute(QQuick3DGeometry::Attribute::TexCoord0Semantic, 9 * sizeof(float), QQuick3DGeometry::Attribute::F32Type);
     setBounds(_minBounds, _maxBounds);
     update();
 }
@@ -263,8 +263,8 @@ QVector3D FlightPathGeometry::_positionFor(const QGeoCoordinate& coordinate, dou
     const double anchorAltitude = std::isfinite(anchor.altitude()) ? anchor.altitude() : 0.0;
     const QPointF world = TileMath::geoToWorld(coordinate);
     const double altitude = std::isfinite(coordinate.altitude()) ? coordinate.altitude() : 0.0;
-    return QVector3D(static_cast<float>(worldX - anchorWorld.x()), static_cast<float>(world.y() - anchorWorld.y()),
-                     static_cast<float>((altitude - anchorAltitude) * _scene->verticalScale()));
+    return QVector3D(
+        static_cast<float>(worldX - anchorWorld.x()), static_cast<float>(world.y() - anchorWorld.y()), static_cast<float>((altitude - anchorAltitude) * _scene->verticalScale()));
 }
 
 // Unit 3D tangent of the segment starting at point index (vertical climbs keep
@@ -318,8 +318,6 @@ void FlightPathGeometry::_writeVertexPair(qsizetype index)
 
 void FlightPathGeometry::_growBounds(const QVector3D& position)
 {
-    _minBounds = QVector3D(qMin(_minBounds.x(), position.x()), qMin(_minBounds.y(), position.y()),
-                           qMin(_minBounds.z(), position.z()));
-    _maxBounds = QVector3D(qMax(_maxBounds.x(), position.x()), qMax(_maxBounds.y(), position.y()),
-                           qMax(_maxBounds.z(), position.z()));
+    _minBounds = QVector3D(qMin(_minBounds.x(), position.x()), qMin(_minBounds.y(), position.y()), qMin(_minBounds.z(), position.z()));
+    _maxBounds = QVector3D(qMax(_maxBounds.x(), position.x()), qMax(_maxBounds.y(), position.y()), qMax(_maxBounds.z(), position.z()));
 }

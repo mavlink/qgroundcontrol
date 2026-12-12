@@ -17,10 +17,12 @@
 using namespace GPSTest;
 
 namespace {
+
 QByteArray requestFor(const NTRIPConnectionConfig& config)
 {
     return NTRIPHttpRequest::build(config).bytes;
 }
+
 }  // namespace
 
 void NTRIPHttpSessionTest::_responseEndsWithFinished()

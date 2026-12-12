@@ -1,15 +1,17 @@
 #include "HeightSourceTest.h"
 
-#include <QtTest/QSignalSpy>
-
 #include <cmath>
+
+#include <QtTest/QSignalSpy>
 
 #include "HeightSource.h"
 
 namespace {
+
 constexpr TileMath::TileKey kKey{34, 22, 6};
 constexpr int kGridSize = 4;
 constexpr int kExpectedCount = (kGridSize + 1) * (kGridSize + 1);
+
 }  // namespace
 
 void HeightSourceTest::_flatDeliversZeros()
@@ -111,8 +113,7 @@ void HeightSourceTest::_debugRowMajorFromNorthWest()
     const double phase = (2.0 * M_PI) / DebugHeightSource::kWavelength;
     const double nwX = minCorner.x();
     const double nwY = minCorner.y() + span;
-    const float expected = static_cast<float>(((std::sin(nwX * phase) * std::cos(nwY * phase)) + 1.0) / 2.0 *
-                                              DebugHeightSource::kAmplitude);
+    const float expected = static_cast<float>(((std::sin(nwX * phase) * std::cos(nwY * phase)) + 1.0) / 2.0 * DebugHeightSource::kAmplitude);
 
     QCOMPARE(heights.first(), expected);
 }

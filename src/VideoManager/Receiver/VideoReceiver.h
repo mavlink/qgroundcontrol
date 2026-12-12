@@ -87,7 +87,7 @@ public:
         /// Frames keep non-square pixels instead of being scaled to square ones: for a picture its output stretches
         /// to a forced ratio.
         bool disablePixelAspectRatio = false;
-        bool gpuZeroCopy = true;       ///< Off when the CPU video path or a software decoder is forced.
+        bool gpuZeroCopy = true;  ///< Off when the CPU video path or a software decoder is forced.
 
         friend bool operator==(const DisplayConfig&, const DisplayConfig&) = default;
     };

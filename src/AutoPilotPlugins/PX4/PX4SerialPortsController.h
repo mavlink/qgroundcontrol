@@ -51,8 +51,7 @@ class PX4SerialPortRow : public QObject
     // clang-format on
 
 public:
-    PX4SerialPortRow(int portId, const QString& label, const QStringList& functionParamNames,
-                     const QStringList& functionLabels, QObject* parent = nullptr);
+    PX4SerialPortRow(int portId, const QString& label, const QStringList& functionParamNames, const QStringList& functionLabels, QObject* parent = nullptr);
 
     int portId() const { return _portId; }
 

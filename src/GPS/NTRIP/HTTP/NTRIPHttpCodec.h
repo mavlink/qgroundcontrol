@@ -24,8 +24,7 @@ struct NTRIPHttpRequest
     QByteArray bytes;
     QString error;
 
-    [[nodiscard]] static NTRIPHttpRequest build(const NTRIPConnectionConfig& config,
-                                                NTRIPHttpPurpose purpose = NTRIPHttpPurpose::Corrections);
+    [[nodiscard]] static NTRIPHttpRequest build(const NTRIPConnectionConfig& config, NTRIPHttpPurpose purpose = NTRIPHttpPurpose::Corrections);
 };
 
 /// Private transport parser; buffers framing, never correction payloads.

@@ -1,11 +1,12 @@
 #pragma once
 
-#include "MAVLinkEnums.h"
-
 #include <QtCore/QMetaType>
 #include <QtPositioning/QGeoCoordinate>
 
+#include "MAVLinkEnums.h"
+
 namespace ADSB {
+
 Q_NAMESPACE
 
 /*=======================================================================*
@@ -18,7 +19,8 @@ Q_NAMESPACE
 *=======================================================================*/
 
 /// Enum for ADSB message types.
-enum MessageType {
+enum MessageType
+{
     IdentificationAndCategory = 1,
     SurfacePosition = 2,
     AirbornePosition = 3,
@@ -30,7 +32,8 @@ enum MessageType {
 Q_ENUM_NS(MessageType)
 
 /// Enum for ADSB Info Types Available.
-enum AvailableInfoType {
+enum AvailableInfoType
+{
     // clang-format off
     LocationAvailable       = 1 << 0,
     AltitudeAvailable       = 1 << 1,
@@ -46,7 +49,8 @@ Q_FLAG_NS(AvailableInfoType)
 Q_DECLARE_FLAGS(AvailableInfoTypes, AvailableInfoType)
 Q_DECLARE_OPERATORS_FOR_FLAGS(AvailableInfoTypes)
 
-struct VehicleInfo_t {
+struct VehicleInfo_t
+{
     AvailableInfoTypes availableFlags = AvailableInfoType();
     uint32_t icaoAddress = 0;
     QString callsign;
@@ -63,6 +67,7 @@ struct VehicleInfo_t {
     ADSB_EMITTER_TYPE emitterType = ADSB_EMITTER_TYPE_NO_INFO;
     // TODO: Use QGeoPositionInfo, QGeoPositionInfoSource, QGeoPositionInfoSourceFactory
 };
-} // namespace ADSB
+
+}  // namespace ADSB
 
 Q_DECLARE_METATYPE(ADSB::VehicleInfo_t)

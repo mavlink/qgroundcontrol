@@ -33,11 +33,9 @@ public:
 
     /// Add a log row (prepended, newest first, result "pending") without tracking the unit for Reset.
     /// instanceLabel is a display descriptor for the affected instance(s), e.g. "all", "2", "1, 3, 5".
-    Q_INVOKABLE void logRow(const QString& unitName, const QString& typeName, const QString& instanceLabel,
-                            const QString& time);
+    Q_INVOKABLE void logRow(const QString& unitName, const QString& typeName, const QString& instanceLabel, const QString& time);
     /// Record one injected failure: adds a log row and remembers the unit so Reset can restore it.
-    Q_INVOKABLE void logInjection(const QString& unitName, const QString& typeName, int unitEnum,
-                                  const QString& instanceLabel, const QString& time);
+    Q_INVOKABLE void logInjection(const QString& unitName, const QString& typeName, int unitEnum, const QString& instanceLabel, const QString& time);
     /// Resolve the oldest still-pending injection with a MAV_RESULT ack code; sets the row result.
     /// failureCode (Vehicle::MavCmdResultFailureCode_t) carries the reason when the command never
     /// reached the vehicle, which ackResult alone cannot express.

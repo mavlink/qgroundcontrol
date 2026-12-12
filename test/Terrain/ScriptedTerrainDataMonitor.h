@@ -46,8 +46,7 @@ protected:
         done(fetches.takeFirst());
     }
 
-    void _updateCachedVersion(const QString& version,
-                              std::function<void(std::optional<TerrainCacheUpdate> update)> done) override
+    void _updateCachedVersion(const QString& version, std::function<void(std::optional<TerrainCacheUpdate> update)> done) override
     {
         versionsGiven.append(version);
         done(_cacheUpdate);

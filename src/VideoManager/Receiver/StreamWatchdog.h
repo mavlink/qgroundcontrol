@@ -47,8 +47,7 @@ public:
     /// frame it stalls after @p timeout plus @p firstFrameGrace, or never without one (nullopt).
     void start(std::chrono::seconds timeout, std::optional<std::chrono::milliseconds> firstFrameGrace, SinkLimits sink);
     /// With the default SinkLimits.
-    void start(std::chrono::seconds timeout,
-               std::optional<std::chrono::milliseconds> firstFrameGrace = std::chrono::milliseconds{0});
+    void start(std::chrono::seconds timeout, std::optional<std::chrono::milliseconds> firstFrameGrace = std::chrono::milliseconds{0});
 
     /// Returns the number of source frames since start().
     quint64 noteSourceFrame(qint64 nowMs);

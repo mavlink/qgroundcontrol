@@ -19,8 +19,7 @@ class GstDmaBufVideoBuffer final : public GstHwVideoBuffer
 {
 public:
     /// @p eglDisplay is Qt's EGLDisplay for an import under OpenGL (eglDisplayFor()); EGL_NO_DISPLAY otherwise.
-    GstDmaBufVideoBuffer(GstSample* sample, const GstVideoInfo& videoInfo, const QVideoFrameFormat& format,
-                         EGLDisplay eglDisplay);
+    GstDmaBufVideoBuffer(GstSample* sample, const GstVideoInfo& videoInfo, const QVideoFrameFormat& format, EGLDisplay eglDisplay);
 
     /// @p context's importer when it is Qt's EGLDisplay, as under OpenGL. EGL_NO_DISPLAY when it is the Vulkan device,
     /// which EGL must never be asked about.

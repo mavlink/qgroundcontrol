@@ -1,20 +1,21 @@
 #include "MAVLinkMessageField.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include <QtGraphs/QAbstractSeries>
+#include <QtGraphs/QLineSeries>
+
 #include "MAVLinkChartController.h"
 #include "MAVLinkMessage.h"
 #include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 
-#include <QtGraphs/QLineSeries>
-#include <QtGraphs/QAbstractSeries>
-
-#include <algorithm>
-#include <cmath>
-
 static constexpr qreal kMinDelta = 1e-6;
 
 QGC_LOGGING_CATEGORY(MAVLinkMessageFieldLog, "AnalyzeView.MAVLinkMessageField")
 
-QGCMAVLinkMessageField::QGCMAVLinkMessageField(const QString &name, const QString &type, QGCMAVLinkMessage *parent)
+QGCMAVLinkMessageField::QGCMAVLinkMessageField(const QString& name, const QString& type, QGCMAVLinkMessage* parent)
     : QObject(parent)
     , _type(type)
     , _name(name)
@@ -30,7 +31,7 @@ QGCMAVLinkMessageField::~QGCMAVLinkMessageField()
     // qCDebug(MAVLinkMessageFieldLog) << Q_FUNC_INFO << this;
 }
 
-void QGCMAVLinkMessageField::addSeries(MAVLinkChartController *chartController, QAbstractSeries *series)
+void QGCMAVLinkMessageField::addSeries(MAVLinkChartController* chartController, QAbstractSeries* series)
 {
     if (_pSeries) {
         return;
@@ -56,7 +57,7 @@ void QGCMAVLinkMessageField::delSeries()
     _values.clear();
     _rangeMin = std::numeric_limits<qreal>::max();
     _rangeMax = std::numeric_limits<qreal>::lowest();
-    QLineSeries *const lineSeries = static_cast<QLineSeries*>(_pSeries);
+    QLineSeries* const lineSeries = static_cast<QLineSeries*>(_pSeries);
     lineSeries->replace(_values);
     _pSeries = nullptr;
     _chartController = nullptr;
@@ -103,7 +104,7 @@ int QGCMAVLinkMessageField::chartIndex() const
     return 0;
 }
 
-void QGCMAVLinkMessageField::updateValue(const QString &newValue, qreal v)
+void QGCMAVLinkMessageField::updateValue(const QString& newValue, qreal v)
 {
     if (_value != newValue) {
         _value = newValue;
@@ -174,7 +175,7 @@ void QGCMAVLinkMessageField::updateValue(const QString &newValue, qreal v)
 
     qreal vmin = _currentBucketMin;
     qreal vmax = _currentBucketMax;
-    for (const QPointF &point : _values) {
+    for (const QPointF& point : _values) {
         vmin = std::min(vmin, point.y());
         vmax = std::max(vmax, point.y());
     }
@@ -245,7 +246,7 @@ void QGCMAVLinkMessageField::updateSeries()
         }
     }
 
-    QLineSeries *const lineSeries = static_cast<QLineSeries*>(_pSeries);
+    QLineSeries* const lineSeries = static_cast<QLineSeries*>(_pSeries);
     if (s.isEmpty()) {
         lineSeries->clear();
         return;

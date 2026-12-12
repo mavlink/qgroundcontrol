@@ -5,7 +5,8 @@
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 
-struct TileSetRecord {
+struct TileSetRecord
+{
     quint64 setID = 0;
     QString name;
     QString mapTypeStr;
@@ -27,14 +28,16 @@ struct DeletedTileSet
     QString name;
 };
 
-struct TotalsResult {
+struct TotalsResult
+{
     quint32 totalCount = 0;
     quint64 totalSize = 0;
     quint32 defaultCount = 0;
     quint64 defaultSize = 0;
 };
 
-struct SetTotalsResult {
+struct SetTotalsResult
+{
     quint32 savedTileCount = 0;
     quint64 savedTileSize = 0;
     quint64 totalTileSize = 0;
@@ -42,7 +45,8 @@ struct SetTotalsResult {
     quint64 uniqueTileSize = 0;
 };
 
-struct DatabaseResult {
+struct DatabaseResult
+{
     bool success = false;
     QString errorString;
     /// Import only: tiles left out because the file does not record this cache's data version

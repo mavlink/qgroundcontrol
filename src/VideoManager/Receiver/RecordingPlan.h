@@ -23,8 +23,7 @@ public:
     /// remove a long recording's oldest parts, and what an MP4 or MOV muxer must reserve header space for.
     static constexpr std::chrono::minutes kMaxPartDuration{60};
 
-    RecordingPlan(const QString& file, VideoReceiver::FileFormat format,
-                  std::chrono::milliseconds maxPartDuration = kMaxPartDuration);
+    RecordingPlan(const QString& file, VideoReceiver::FileFormat format, std::chrono::milliseconds maxPartDuration = kMaxPartDuration);
 
     /// "<base><tag>.<ext>" for @p file "<base>.<ext>", and "<file><tag>" for one without an extension.
     static QString insertBeforeExtension(const QString& file, const QString& tag);

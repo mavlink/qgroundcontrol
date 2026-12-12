@@ -24,33 +24,23 @@ class CameraMetaData
     // clang-format on
 
 public:
-    CameraMetaData(const QString &canonicalName_,
-                   const QString &brand_,
-                   const QString &model_,
-                   double sensorWidth_,
-                   double sensorHeight_,
-                   double imageWidth_,
-                   double imageHeight_,
-                   double focalLength_,
-                   bool landscape_,
-                   bool fixedOrientation_,
-                   double minTriggerInterval_,
-                   const QString &deprecatedTranslatedName_);
+    CameraMetaData(const QString& canonicalName_, const QString& brand_, const QString& model_, double sensorWidth_, double sensorHeight_, double imageWidth_, double imageHeight_,
+                   double focalLength_, bool landscape_, bool fixedOrientation_, double minTriggerInterval_, const QString& deprecatedTranslatedName_);
     ~CameraMetaData();
 
     static QList<CameraMetaData*> parseCameraMetaData();
 
-    const QString canonicalName;        ///< Canonical name saved in plan files. Not translated.
-    const QString brand;                ///< Camera brand. Used for grouping.
-    const QString model;                ///< Camerar model
-    const double sensorWidth;           ///< Sensor size in millimeters
-    const double sensorHeight;          ///< Sensor size in millimeters
-    const double imageWidth;            ///< Image size in pixels
-    const double imageHeight;           ///< Image size in pixels
-    const double focalLength;           ///< Focal length in millimeters
-    const bool landscape;               ///< true: camera is in landscape orientation
-    const bool fixedOrientation;        ///< true: camera is in fixed orientation
-    const double minTriggerInterval;    ///< Minimum time in seconds between each photo taken, 0 for not specified
+    const QString canonicalName;      ///< Canonical name saved in plan files. Not translated.
+    const QString brand;              ///< Camera brand. Used for grouping.
+    const QString model;              ///< Camerar model
+    const double sensorWidth;         ///< Sensor size in millimeters
+    const double sensorHeight;        ///< Sensor size in millimeters
+    const double imageWidth;          ///< Image size in pixels
+    const double imageHeight;         ///< Image size in pixels
+    const double focalLength;         ///< Focal length in millimeters
+    const bool landscape;             ///< true: camera is in landscape orientation
+    const bool fixedOrientation;      ///< true: camera is in fixed orientation
+    const double minTriggerInterval;  ///< Minimum time in seconds between each photo taken, 0 for not specified
 
     /// In older builds camera names were incorrect marked for translation. This leads to plan files which have are language
     /// dependant which is not a good thing. Newer plan files use the canonical name which is not translated. In order to support

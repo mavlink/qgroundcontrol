@@ -142,8 +142,7 @@ void VehicleCameraControlTest::_testDistinctCameraNamesDoNotShareCacheFile()
     const QList<QPair<QPair<QString, QString>, QPair<QString, QString>>> collidingAfterSanitising = {
         {{QStringLiteral("FLIR"), QStringLiteral("Boson 640")}, {QStringLiteral("FLIR"), QStringLiteral("Boson_640")}},
         {{QStringLiteral("FLIR"), QStringLiteral("Boson/640")}, {QStringLiteral("FLIR"), QStringLiteral("Boson:640")}},
-        {{QStringLiteral("\u5927\u7586"), QStringLiteral("Cam")},
-         {QStringLiteral("\u6d77\u5eb7"), QStringLiteral("Cam")}},
+        {{QStringLiteral("\u5927\u7586"), QStringLiteral("Cam")}, {QStringLiteral("\u6d77\u5eb7"), QStringLiteral("Cam")}},
         {{QStringLiteral(".Cam"), QStringLiteral("X")}, {QStringLiteral("Cam"), QStringLiteral("X")}},
         {{QStringLiteral("A_B"), QStringLiteral("C")}, {QStringLiteral("A"), QStringLiteral("B_C")}},
         {{QStringLiteral("Sony"), QStringLiteral("X")}, {QStringLiteral("sony"), QStringLiteral("X")}},
@@ -163,8 +162,7 @@ void VehicleCameraControlTest::_connectVehicle(MockConfiguration* mockConfig)
 
     SharedLinkConfigurationPtr linkConfig = LinkManager::instance()->addConfiguration(mockConfig);
     QVERIFY(LinkManager::instance()->createConnectedLink(linkConfig));
-    QVERIFY2(UnitTest::waitForSignal(spyVehicle, TestTimeout::longMs(), QStringLiteral("activeVehicleChanged")),
-             "Timeout waiting for vehicle connection");
+    QVERIFY2(UnitTest::waitForSignal(spyVehicle, TestTimeout::longMs(), QStringLiteral("activeVehicleChanged")), "Timeout waiting for vehicle connection");
 
     _vehicle = MultiVehicleManager::instance()->activeVehicle();
     QVERIFY(_vehicle);
@@ -174,8 +172,7 @@ void VehicleCameraControlTest::_connectVehicle(MockConfiguration* mockConfig)
     if (!_vehicle->isInitialConnectComplete()) {
         QSignalSpy spyConnect(_vehicle, &Vehicle::initialConnectComplete);
         QVERIFY(spyConnect.isValid());
-        QVERIFY2(UnitTest::waitForSignal(spyConnect, TestTimeout::longMs(), QStringLiteral("initialConnectComplete")),
-                 "Timeout waiting for initial connect");
+        QVERIFY2(UnitTest::waitForSignal(spyConnect, TestTimeout::longMs(), QStringLiteral("initialConnectComplete")), "Timeout waiting for initial connect");
     }
 }
 
@@ -183,8 +180,7 @@ MavlinkCameraControlInterface* VehicleCameraControlTest::_firstCamera()
 {
     QGCCameraManager* const cameraManager = _vehicle->cameraManager();
     // MockLinkCamera creates two cameras.
-    if (!cameraManager || !waitForCondition([cameraManager] { return cameraManager->cameras()->count() >= 2; },
-                                            TestTimeout::longMs(), u"two cameras discovered")) {
+    if (!cameraManager || !waitForCondition([cameraManager] { return cameraManager->cameras()->count() >= 2; }, TestTimeout::longMs(), u"two cameras discovered")) {
         return nullptr;
     }
     for (int i = 0; i < cameraManager->cameras()->count(); i++) {
@@ -261,14 +257,10 @@ void VehicleCameraControlTest::_testFtpDefinitionDownloadRefusedFallsBack()
     memcpy(wire.tail, "ZZZ", 4);
 
     const qsizetype uriPayloadLength = static_cast<qsizetype>(sizeof(wire.info.cam_definition_uri)) - 7;
-    expectLogMessage("Camera.VehicleCameraControl", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Camera definition cache directory is not set")));
-    expectLogMessage("Vehicle.FTPManager", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Destination directory is not set")));
+    expectLogMessage("Camera.VehicleCameraControl", QtWarningMsg, QRegularExpression(QStringLiteral("Camera definition cache directory is not set")));
+    expectLogMessage("Vehicle.FTPManager", QtWarningMsg, QRegularExpression(QStringLiteral("Destination directory is not set")));
     expectLogMessage(
-        "Camera.VehicleCameraControl", QtWarningMsg,
-        QRegularExpression(
-            QStringLiteral("Could not start camera definition ftp download: \"mftp://A{%1}\"$").arg(uriPayloadLength)));
+        "Camera.VehicleCameraControl", QtWarningMsg, QRegularExpression(QStringLiteral("Could not start camera definition ftp download: \"mftp://A{%1}\"$").arg(uriPayloadLength)));
 
     auto camera = std::make_unique<CameraControlProbe>(&wire.info, _vehicle, MAV_COMP_ID_CAMERA6);
 
@@ -330,9 +322,8 @@ void VehicleCameraControlTest::_testFtpDefinitionDownloadIsSavedAsCacheFile()
     verifyExpectedLogMessage();
     verifyExpectedLogMessage();
 
-    const QString expectedCacheFile = QDir::cleanPath(
-        QDir(cacheDir).filePath(VehicleCameraControl::cacheFileToken(QStringLiteral("Acme"), QStringLiteral("Cam"), 0) +
-                                QStringLiteral(".xml")));
+    const QString expectedCacheFile =
+        QDir::cleanPath(QDir(cacheDir).filePath(VehicleCameraControl::cacheFileToken(QStringLiteral("Acme"), QStringLiteral("Cam"), 0) + QStringLiteral(".xml")));
     QCOMPARE(camera->cacheFile(), expectedCacheFile);
 
     QFile cached(expectedCacheFile);
@@ -406,20 +397,32 @@ void VehicleCameraControlTest::_testCameraCapFlags_data()
     // video via gstreamer and screen-grab photos from the stream, even if the camera itself doesn't support
     // native video recording or photo capture. See "video-stream-only" and "stream-no-native-capture" rows.
 
-    //                                       capVid   capImg   modes    stream   imgInVid vidInImg zoom     trkPt    trkRect   xCapVid  xCapImg  xModes   xZoom    xStream  xImgVid  xVidImg  xTrack
-    QTest::newRow("all-caps")                << true  << true  << true  << true  << true  << true  << true  << true  << true   << true  << true  << true  << true  << true  << true  << true  << true;
-    QTest::newRow("no-caps")                 << false << false << false << false << false << false << false << false << false  << false << false << false << false << false << false << false << false;
-    QTest::newRow("photo-only")              << false << true  << false << false << false << false << false << false << false  << false << true  << false << false << false << false << false << false;
-    QTest::newRow("video-only")              << true  << false << false << false << false << false << false << false << false  << true  << false << false << false << false << false << false << false;
-    QTest::newRow("video-stream-only")       << false << false << false << true  << false << false << false << false << false  << true  << true  << false << false << true  << false << false << false;
-    QTest::newRow("modes-zoom")              << false << true  << true  << false << false << false << true  << false << false  << false << true  << true  << true  << false << false << false << false;
-    QTest::newRow("tracking-point")          << false << true  << false << false << false << false << false << true  << false  << false << true  << false << false << false << false << false << true;
-    QTest::newRow("tracking-rect")           << false << true  << false << false << false << false << false << false << true   << false << true  << false << false << false << false << false << true;
-    QTest::newRow("tracking-both")           << false << true  << false << false << false << false << false << true  << true   << false << true  << false << false << false << false << false << true;
-    QTest::newRow("image-in-video")          << true  << true  << true  << false << true  << false << false << false << false  << true  << true  << true  << false << false << true  << false << false;
-    QTest::newRow("video-in-image")          << true  << true  << true  << false << false << true  << false << false << false  << true  << true  << true  << false << false << false << true  << false;
-    QTest::newRow("stream-no-native-capture")<< false << false << false << true  << false << false << false << false << false  << true  << true  << false << false << true  << false << false << false;
-    QTest::newRow("stream-plus-photo")       << false << true  << false << true  << false << false << false << false << false  << true  << true  << false << false << true  << false << false << false;
+    //                                       capVid   capImg   modes    stream   imgInVid vidInImg zoom     trkPt    trkRect   xCapVid  xCapImg  xModes   xZoom    xStream  xImgVid
+    //                                       xVidImg  xTrack
+    QTest::newRow("all-caps") << true << true << true << true << true << true << true << true << true << true << true << true << true << true << true << true << true;
+    QTest::newRow("no-caps") << false << false << false << false << false << false << false << false << false << false << false << false << false << false << false << false
+                             << false;
+    QTest::newRow("photo-only") << false << true << false << false << false << false << false << false << false << false << true << false << false << false << false << false
+                                << false;
+    QTest::newRow("video-only") << true << false << false << false << false << false << false << false << false << true << false << false << false << false << false << false
+                                << false;
+    QTest::newRow("video-stream-only") << false << false << false << true << false << false << false << false << false << true << true << false << false << true << false << false
+                                       << false;
+    QTest::newRow("modes-zoom") << false << true << true << false << false << false << true << false << false << false << true << true << true << false << false << false << false;
+    QTest::newRow("tracking-point") << false << true << false << false << false << false << false << true << false << false << true << false << false << false << false << false
+                                    << true;
+    QTest::newRow("tracking-rect") << false << true << false << false << false << false << false << false << true << false << true << false << false << false << false << false
+                                   << true;
+    QTest::newRow("tracking-both") << false << true << false << false << false << false << false << true << true << false << true << false << false << false << false << false
+                                   << true;
+    QTest::newRow("image-in-video") << true << true << true << false << true << false << false << false << false << true << true << true << false << false << true << false
+                                    << false;
+    QTest::newRow("video-in-image") << true << true << true << false << false << true << false << false << false << true << true << true << false << false << false << true
+                                    << false;
+    QTest::newRow("stream-no-native-capture") << false << false << false << true << false << false << false << false << false << true << true << false << false << true << false
+                                              << false << false;
+    QTest::newRow("stream-plus-photo") << false << true << false << true << false << false << false << false << false << true << true << false << false << true << false << false
+                                       << false;
 }
 
 void VehicleCameraControlTest::_testCameraCapFlags()
@@ -467,14 +470,14 @@ void VehicleCameraControlTest::_testCameraCapFlags()
     QVERIFY2(camera, "Camera 1 (MAV_COMP_ID_CAMERA) not found in camera list");
 
     // Verify capability properties match expected values
-    QCOMPARE(camera->capturesVideo(),     expectedCapturesVideo);
-    QCOMPARE(camera->capturesPhotos(),    expectedCapturesPhotos);
-    QCOMPARE(camera->hasModes(),          expectedHasModes);
-    QCOMPARE(camera->hasZoom(),           expectedHasZoom);
-    QCOMPARE(camera->hasVideoStream(),    expectedHasVideoStream);
+    QCOMPARE(camera->capturesVideo(), expectedCapturesVideo);
+    QCOMPARE(camera->capturesPhotos(), expectedCapturesPhotos);
+    QCOMPARE(camera->hasModes(), expectedHasModes);
+    QCOMPARE(camera->hasZoom(), expectedHasZoom);
+    QCOMPARE(camera->hasVideoStream(), expectedHasVideoStream);
     QCOMPARE(camera->photosInVideoMode(), expectedPhotosInVideoMode);
-    QCOMPARE(camera->videoInPhotoMode(),  expectedVideoInPhotoMode);
-    QCOMPARE(camera->hasTracking(),       expectedHasTracking);
+    QCOMPARE(camera->videoInPhotoMode(), expectedVideoInPhotoMode);
+    QCOMPARE(camera->hasTracking(), expectedHasTracking);
 
     // hasFocus is always false since MockLinkCamera doesn't support CAMERA_CAP_FLAGS_HAS_BASIC_FOCUS
     QCOMPARE(camera->hasFocus(), false);
@@ -507,16 +510,14 @@ void VehicleCameraControlTest::_testZoomTriggersCameraSettingsRequest()
     // QGC alternates between REQUEST_MESSAGE and the deprecated REQUEST_CAMERA_SETTINGS
     // on retries (dual-transport migration), so accept either as a settings request.
     auto settingsRequestCount = [this]() {
-        return _mockLink->receivedRequestMessageCount(MAV_COMP_ID_CAMERA, MAVLINK_MSG_ID_CAMERA_SETTINGS)
-             + _mockLink->receivedMavCommandCount(MAV_CMD_REQUEST_CAMERA_SETTINGS, MAV_COMP_ID_CAMERA);
+        return _mockLink->receivedRequestMessageCount(MAV_COMP_ID_CAMERA, MAVLINK_MSG_ID_CAMERA_SETTINGS) +
+            _mockLink->receivedMavCommandCount(MAV_CMD_REQUEST_CAMERA_SETTINGS, MAV_COMP_ID_CAMERA);
     };
 
     // An accepted zoom command must cause QGC to re-request CAMERA_SETTINGS on its own
     const int baselineAfterConnect = settingsRequestCount();
     camera->setZoomLevel(50.0);
-    QTRY_VERIFY2_WITH_TIMEOUT(settingsRequestCount() > baselineAfterConnect,
-                              "QGC did not re-request CAMERA_SETTINGS after setZoomLevel was accepted",
-                              TestTimeout::longMs());
+    QTRY_VERIFY2_WITH_TIMEOUT(settingsRequestCount() > baselineAfterConnect, "QGC did not re-request CAMERA_SETTINGS after setZoomLevel was accepted", TestTimeout::longMs());
     // And the fresh settings update QGC's stale zoom level
     QVERIFY_TRUE_WAIT(qFuzzyCompare(camera->zoomLevel(), 50.0), TestTimeout::longMs());
 
@@ -524,9 +525,8 @@ void VehicleCameraControlTest::_testZoomTriggersCameraSettingsRequest()
     const int baselineAfterSetZoom = settingsRequestCount();
     camera->startZoom(1);
     camera->stopZoom();
-    QTRY_VERIFY2_WITH_TIMEOUT(settingsRequestCount() > baselineAfterSetZoom,
-                              "QGC did not re-request CAMERA_SETTINGS after startZoom/stopZoom were accepted",
-                              TestTimeout::longMs());
+    QTRY_VERIFY2_WITH_TIMEOUT(
+        settingsRequestCount() > baselineAfterSetZoom, "QGC did not re-request CAMERA_SETTINGS after startZoom/stopZoom were accepted", TestTimeout::longMs());
 }
 
 void VehicleCameraControlTest::_testExtraStreamsStartAndStop()
@@ -547,19 +547,13 @@ void VehicleCameraControlTest::_testExtraStreamsStartAndStop()
     QVERIFY_TRUE_WAIT(camera->streamLabels().size() == 2, TestTimeout::longMs());
     QCOMPARE(camera->currentStream(), 0);
 
-    const auto transmitted = [this](uint8_t streamId) {
-        return _mockLink->cameraStreamTransmitted(MAV_COMP_ID_CAMERA, streamId);
-    };
-    const auto started = [this] {
-        return _mockLink->receivedMavCommandCount(MAV_CMD_VIDEO_START_STREAMING, MAV_COMP_ID_CAMERA);
-    };
-    const auto stopped = [this] {
-        return _mockLink->receivedMavCommandCount(MAV_CMD_VIDEO_STOP_STREAMING, MAV_COMP_ID_CAMERA);
-    };
+    const auto transmitted = [this](uint8_t streamId) { return _mockLink->cameraStreamTransmitted(MAV_COMP_ID_CAMERA, streamId); };
+    const auto started = [this] { return _mockLink->receivedMavCommandCount(MAV_CMD_VIDEO_START_STREAMING, MAV_COMP_ID_CAMERA); };
+    const auto stopped = [this] { return _mockLink->receivedMavCommandCount(MAV_CMD_VIDEO_STOP_STREAMING, MAV_COMP_ID_CAMERA); };
     // QGC requests a stream's status with REQUEST_MESSAGE or the deprecated command, in turn.
     const auto statusRequests = [this] {
         return _mockLink->receivedRequestMessageCount(MAV_COMP_ID_CAMERA, MAVLINK_MSG_ID_VIDEO_STREAM_STATUS) +
-               _mockLink->receivedMavCommandCount(MAV_CMD_REQUEST_VIDEO_STREAM_STATUS, MAV_COMP_ID_CAMERA);
+            _mockLink->receivedMavCommandCount(MAV_CMD_REQUEST_VIDEO_STREAM_STATUS, MAV_COMP_ID_CAMERA);
     };
 
     // A camera transmits its first stream, the current one, without being asked.
@@ -576,8 +570,7 @@ void VehicleCameraControlTest::_testExtraStreamsStartAndStop()
     // It becomes the current stream while the former one stays on display, as whoever displays the streams says when
     // told of the change: the camera is asked to stop or start neither. The request for the new current stream's
     // status follows any such command.
-    const QMetaObject::Connection display =
-        connect(cameraManager, &QGCCameraManager::streamChanged, camera, [camera] { camera->setExtraStreams({1}); });
+    const QMetaObject::Connection display = connect(cameraManager, &QGCCameraManager::streamChanged, camera, [camera] { camera->setExtraStreams({1}); });
     const int statusRequestsBefore = statusRequests();
     camera->setCurrentStream(1);
     QVERIFY_TRUE_WAIT(statusRequests() > statusRequestsBefore, TestTimeout::mediumMs());
@@ -634,8 +627,7 @@ void VehicleCameraControlTest::_testExtraStreamsStartAndStop()
     qstrncpy(announced.name, "Late", sizeof(announced.name));
     qstrncpy(announced.uri, "udp://127.0.0.1:5610", sizeof(announced.uri));
     lateCamera->handleVideoStreamInformation(announced);
-    QVERIFY_TRUE_WAIT(_mockLink->receivedMavCommandCount(MAV_CMD_VIDEO_STOP_STREAMING, MAV_COMP_ID_CAMERA2) == 1,
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(_mockLink->receivedMavCommandCount(MAV_CMD_VIDEO_STOP_STREAMING, MAV_COMP_ID_CAMERA2) == 1, TestTimeout::mediumMs());
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_VIDEO_START_STREAMING, MAV_COMP_ID_CAMERA2), 0);
 }
 
@@ -645,11 +637,9 @@ void VehicleCameraControlTest::_testThermalStreamStartsOnceNamed_data()
     QTest::addColumn<int>("thermalCompId");
     QTest::addColumn<int>("thermalStreamId");
 
-    QTest::newRow("beside a camera's visible-light stream")
-        << MockConfiguration::CameraThermalStreamSecondStream << static_cast<int>(MAV_COMP_ID_CAMERA) << 2;
+    QTest::newRow("beside a camera's visible-light stream") << MockConfiguration::CameraThermalStreamSecondStream << static_cast<int>(MAV_COMP_ID_CAMERA) << 2;
     // As mavlink-camera-manager advertises it, which also sends no stream count.
-    QTest::newRow("a camera's only stream")
-        << MockConfiguration::CameraThermalStreamSecondCamera << static_cast<int>(MAV_COMP_ID_CAMERA2) << 1;
+    QTest::newRow("a camera's only stream") << MockConfiguration::CameraThermalStreamSecondCamera << static_cast<int>(MAV_COMP_ID_CAMERA2) << 1;
 }
 
 void VehicleCameraControlTest::_testThermalStreamStartsOnceNamed()
@@ -679,21 +669,15 @@ void VehicleCameraControlTest::_testThermalStreamStartsOnceNamed()
         }
     }
     QVERIFY(thermalCamera);
-    QVERIFY_TRUE_WAIT((firstCamera->streamLabels().size() == 1) && thermalCamera->thermalStreamInstance(),
-                      TestTimeout::longMs());
+    QVERIFY_TRUE_WAIT((firstCamera->streamLabels().size() == 1) && thermalCamera->thermalStreamInstance(), TestTimeout::longMs());
     const QGCVideoStreamInfo* const thermal = thermalCamera->thermalStreamInstance();
     QCOMPARE(thermal->streamID(), thermalStreamId);
 
     const auto transmitted = [this, thermalCompId, thermalStreamId] {
-        return _mockLink->cameraStreamTransmitted(static_cast<uint8_t>(thermalCompId),
-                                                  static_cast<uint8_t>(thermalStreamId));
+        return _mockLink->cameraStreamTransmitted(static_cast<uint8_t>(thermalCompId), static_cast<uint8_t>(thermalStreamId));
     };
-    const auto started = [this, thermalCompId] {
-        return _mockLink->receivedMavCommandCount(MAV_CMD_VIDEO_START_STREAMING, thermalCompId);
-    };
-    const auto stopped = [this, thermalCompId] {
-        return _mockLink->receivedMavCommandCount(MAV_CMD_VIDEO_STOP_STREAMING, thermalCompId);
-    };
+    const auto started = [this, thermalCompId] { return _mockLink->receivedMavCommandCount(MAV_CMD_VIDEO_START_STREAMING, thermalCompId); };
+    const auto stopped = [this, thermalCompId] { return _mockLink->receivedMavCommandCount(MAV_CMD_VIDEO_STOP_STREAMING, thermalCompId); };
 
     // A thermal stream is none of the streams to select from: a camera that has no other has no current stream.
     QVERIFY(!thermalCamera->streamLabels().contains(thermal->name()));

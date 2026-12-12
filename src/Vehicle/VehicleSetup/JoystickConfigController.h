@@ -13,7 +13,7 @@ class JoystickConfigController : public RemoteControlCalibrationController
     Q_MOC_INCLUDE("Joystick.h")
 
 public:
-    JoystickConfigController(QObject *parent = nullptr);
+    JoystickConfigController(QObject* parent = nullptr);
     ~JoystickConfigController();
 
     // clang-format off
@@ -26,7 +26,7 @@ public:
     void start() final override;
 
 signals:
-   void joystickChanged(Joystick* joystick);
+    void joystickChanged(Joystick* joystick);
 
 private slots:
     void _setJoystick(Joystick* joystick);

@@ -16,21 +16,21 @@ class VehicleRPMFactGroup : public FactGroup
     // clang-format on
 
 public:
-    explicit VehicleRPMFactGroup(QObject *parent = nullptr);
+    explicit VehicleRPMFactGroup(QObject* parent = nullptr);
 
-    Fact *rpm1() { return &_rpm1Fact; }
-    Fact *rpm2() { return &_rpm2Fact; }
-    Fact *rpm3() { return &_rpm3Fact; }
-    Fact *rpm4() { return &_rpm4Fact; }
-    Fact *rpmSensor1() { return &_rpmSensor1Fact; }
-    Fact *rpmSensor2() { return &_rpmSensor2Fact; }
+    Fact* rpm1() { return &_rpm1Fact; }
+    Fact* rpm2() { return &_rpm2Fact; }
+    Fact* rpm3() { return &_rpm3Fact; }
+    Fact* rpm4() { return &_rpm4Fact; }
+    Fact* rpmSensor1() { return &_rpmSensor1Fact; }
+    Fact* rpmSensor2() { return &_rpmSensor2Fact; }
 
     // Overrides from FactGroup
-    void handleMessage(Vehicle *vehicle, const mavlink_message_t &message) final;
+    void handleMessage(Vehicle* vehicle, const mavlink_message_t& message) final;
 
 private:
-    void _handleRawRPM(const mavlink_message_t &message);
-    void _handleRPMSensor(const mavlink_message_t &message);
+    void _handleRawRPM(const mavlink_message_t& message);
+    void _handleRPMSensor(const mavlink_message_t& message);
 
     Fact _rpm1Fact = Fact(0, QStringLiteral("rpm1"), FactMetaData::valueTypeDouble);
     Fact _rpm2Fact = Fact(0, QStringLiteral("rpm2"), FactMetaData::valueTypeDouble);

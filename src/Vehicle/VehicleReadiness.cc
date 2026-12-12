@@ -68,8 +68,7 @@ VehicleReadiness::Result VehicleReadiness::_evaluate(const Inputs& inputs)
         };
         const auto actionReady = [&inputs, &modeGroupSet](const ActionModeGroups& modeGroups) {
             const int armModeGroup = (modeGroups.armModeGroup < 0) ? inputs.currentModeGroup : modeGroups.armModeGroup;
-            const int targetModeGroup =
-                (modeGroups.targetModeGroup < 0) ? inputs.currentModeGroup : modeGroups.targetModeGroup;
+            const int targetModeGroup = (modeGroups.targetModeGroup < 0) ? inputs.currentModeGroup : modeGroups.targetModeGroup;
 
             // An armed vehicle only switches into the target mode
             if (inputs.armed) {
@@ -106,8 +105,7 @@ VehicleReadiness::Result VehicleReadiness::_evaluate(const Inputs& inputs)
         result.canTakeoff = true;
         result.canStartMission = true;
         // Sensor health and setup are pre-flight hints, so they never mark an armed vehicle not ready
-        result.status =
-            (inputs.armed || (inputs.sensorsHealthy && inputs.setupComplete)) ? Status::Ready : Status::NotReady;
+        result.status = (inputs.armed || (inputs.sensorsHealthy && inputs.setupComplete)) ? Status::Ready : Status::NotReady;
     }
 
     return result;
@@ -139,9 +137,11 @@ VehicleReadiness::Inputs VehicleReadiness::_gatherInputs() const
     inputs.healthReportWaitExpired = _healthReportWaitExpired;
 
     AppSettings* const appSettings = SettingsManager::instance()->appSettings();
+    // clang-format off
     inputs.checklistBlocksArming = appSettings->useChecklist()->rawValue().toBool() &&
                                    appSettings->enforceChecklist()->rawValue().toBool() &&
                                    (_vehicle->checkListState() != Vehicle::CheckListPassed);
+    // clang-format on
 
     inputs.healthAndArmingChecksSupported = _vehicle->healthAndArmingChecksSupported(MAV_COMP_ID_AUTOPILOT1);
     const HealthAndArmingCheckReport* const report = _vehicle->healthAndArmingCheckReport();
@@ -168,8 +168,7 @@ VehicleReadiness::Inputs VehicleReadiness::_gatherInputs() const
 VehicleReadiness::ActionModeGroups VehicleReadiness::_actionModeGroups(GuidedAction action) const
 {
     const ActionFlightModes flightModes = _actionFlightModes(action);
-    return ActionModeGroups{.armModeGroup = _modeGroup(flightModes.armFlightMode),
-                            .targetModeGroup = _modeGroup(flightModes.targetFlightMode)};
+    return ActionModeGroups{.armModeGroup = _modeGroup(flightModes.armFlightMode), .targetModeGroup = _modeGroup(flightModes.targetFlightMode)};
 }
 
 int VehicleReadiness::_modeGroup(const QString& flightMode) const
@@ -189,20 +188,12 @@ int VehicleReadiness::_modeGroup(const QString& flightMode) const
 void VehicleReadiness::update()
 {
     const Inputs inputs = _gatherInputs();
-    qCDebug(VehicleReadinessLog) << "armed:" << inputs.armed
-                                 << "initialConnectComplete:" << inputs.initialConnectComplete
-                                 << "checklistBlocksArming:" << inputs.checklistBlocksArming
-                                 << "healthChecks supported/reported:" << inputs.healthAndArmingChecksSupported
-                                 << inputs.healthAndArmingChecksReported
-                                 << "currentModeGroup:" << inputs.currentModeGroup
-                                 << "takeoff arm/target:" << inputs.takeoff.armModeGroup
-                                 << inputs.takeoff.targetModeGroup
-                                 << "startMission arm/target:" << inputs.startMission.armModeGroup
-                                 << inputs.startMission.targetModeGroup << "canArm:" << Qt::hex
-                                 << inputs.canArmModeGroups << "canRun:" << inputs.canRunModeGroups << Qt::dec
-                                 << "prearm available/passed:" << inputs.prearmCheckAvailable
-                                 << inputs.prearmCheckPassed << "sensorsHealthy:" << inputs.sensorsHealthy
-                                 << "setupComplete:" << inputs.setupComplete;
+    qCDebug(VehicleReadinessLog)
+        << "armed:" << inputs.armed << "initialConnectComplete:" << inputs.initialConnectComplete << "checklistBlocksArming:" << inputs.checklistBlocksArming
+        << "healthChecks supported/reported:" << inputs.healthAndArmingChecksSupported << inputs.healthAndArmingChecksReported << "currentModeGroup:" << inputs.currentModeGroup
+        << "takeoff arm/target:" << inputs.takeoff.armModeGroup << inputs.takeoff.targetModeGroup << "startMission arm/target:" << inputs.startMission.armModeGroup
+        << inputs.startMission.targetModeGroup << "canArm:" << Qt::hex << inputs.canArmModeGroups << "canRun:" << inputs.canRunModeGroups << Qt::dec << "prearm available/passed:"
+        << inputs.prearmCheckAvailable << inputs.prearmCheckPassed << "sensorsHealthy:" << inputs.sensorsHealthy << "setupComplete:" << inputs.setupComplete;
 
     const Result generic = _evaluate(inputs);
     Result result{.canArm = _canArm(generic.canArm),
@@ -216,7 +207,7 @@ void VehicleReadiness::update()
     }
 
     _result = result;
-    qCDebug(VehicleReadinessLog) << "canArm:" << _result.canArm << "canTakeoff:" << _result.canTakeoff
-                                 << "canStartMission:" << _result.canStartMission << "status:" << _result.status;
+    qCDebug(VehicleReadinessLog) << "canArm:" << _result.canArm << "canTakeoff:" << _result.canTakeoff << "canStartMission:" << _result.canStartMission
+                                 << "status:" << _result.status;
     emit readinessChanged();
 }

@@ -1,9 +1,10 @@
 #include "QGCOptions.h"
+
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(QGCFlyViewOptionsLog, "API.QGCFlyViewOptions");
 
-QGCFlyViewOptions::QGCFlyViewOptions(QGCOptions *options, QObject *parent)
+QGCFlyViewOptions::QGCFlyViewOptions(QGCOptions* options, QObject* parent)
     : QObject(parent)
     , _options(options)
 {
@@ -19,7 +20,7 @@ QGCFlyViewOptions::~QGCFlyViewOptions()
 
 QGC_LOGGING_CATEGORY(QGCOptionsLog, "API.QGCOptions");
 
-QGCOptions::QGCOptions(QObject *parent)
+QGCOptions::QGCOptions(QObject* parent)
     : QObject(parent)
     , _defaultFlyViewOptions(new QGCFlyViewOptions(this))
 {

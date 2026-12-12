@@ -1,12 +1,12 @@
 #include "GeoMapItemTest.h"
 
+#include <cmath>
+
 #include <QtCore/QPointer>
 #include <QtQml/QQmlComponent>
 #include <QtQml/QQmlEngine>
 #include <QtQuick/QQuickItem>
 #include <QtTest/QSignalSpy>
-
-#include <cmath>
 
 #include "GeoMapCamera.h"
 #include "GeoMapItem.h"
@@ -26,11 +26,9 @@ void setupCamera(GeoMapCamera& camera, qreal tilt = 0)
     camera.lookAt(kCenter, 0, tilt, 2000);
 }
 
-QPointF expectedScreen(const GeoMapCamera& camera, const GeoScene& scene, const QGeoCoordinate& coordinate,
-                       double altitude)
+QPointF expectedScreen(const GeoMapCamera& camera, const GeoScene& scene, const QGeoCoordinate& coordinate, double altitude)
 {
-    const auto screen =
-        camera.worldToScreen(TileMath::geoToWorld(coordinate), altitude * scene.verticalScale() * scene.terrainScale());
+    const auto screen = camera.worldToScreen(TileMath::geoToWorld(coordinate), altitude * scene.verticalScale() * scene.terrainScale());
     return screen.value();
 }
 
@@ -229,8 +227,7 @@ void GeoMapItemTest::_scenePositionShiftsOnReanchor()
 
     const QPointF world = TileMath::geoToWorld(kCenter);
     const QPointF origin = scene.sceneOrigin();
-    const QVector3D expected(static_cast<float>(world.x() - origin.x()), static_cast<float>(world.y() - origin.y()),
-                             0.0f);
+    const QVector3D expected(static_cast<float>(world.x() - origin.x()), static_cast<float>(world.y() - origin.y()), 0.0f);
     QCOMPARE_LT((item.scenePosition() - expected).length(), 0.01f);
 }
 

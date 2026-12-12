@@ -95,8 +95,7 @@ public:
     virtual bool waitForWritable(const QDeadlineTimer& deadline) = 0;
 
     /// A backend that cannot tell why the device refused describes the failure by failureText.
-    virtual bool setParameters(qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits,
-                               QSerialPort::Parity parity, const QString& failureText) = 0;
+    virtual bool setParameters(qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits, QSerialPort::Parity parity, const QString& failureText) = 0;
     virtual bool setFlowControl(QSerialPort::FlowControl flowControl) = 0;
     virtual bool setBreakEnabled(bool set) = 0;
     virtual bool clear(QSerialPort::Directions directions) = 0;

@@ -12,12 +12,16 @@ class GenericAutoPilotPlugin : public AutoPilotPlugin
     Q_OBJECT
 
 public:
-    explicit GenericAutoPilotPlugin(Vehicle *vehicle, QObject *parent = nullptr);
+    explicit GenericAutoPilotPlugin(Vehicle* vehicle, QObject* parent = nullptr);
 
-    const QVariantList &vehicleComponents() final;
-    QString prerequisiteSetup(VehicleComponent *component) const final { Q_UNUSED(component); return QString(); }
+    const QVariantList& vehicleComponents() final;
+    QString prerequisiteSetup(VehicleComponent* component) const final
+    {
+        Q_UNUSED(component);
+        return QString();
+    }
 
 private:
     QVariantList _components;
-    JoystickComponent *_joystickComponent = nullptr;
+    JoystickComponent* _joystickComponent = nullptr;
 };

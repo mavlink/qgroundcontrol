@@ -48,15 +48,13 @@ void VideoRecordingListTest::_testListsRecordingsNewestFirst()
     QSignalSpy directorySpy(&list, &VideoRecordingList::directoryChanged);
     list.setDirectory(dir.path());
     QCOMPARE(directorySpy.count(), 1);
-    QCOMPARE(names(list.recordings()),
-             (QStringList{QStringLiteral("new.mkv"), QStringLiteral("middle.mov"), QStringLiteral("old.mp4")}));
+    QCOMPARE(names(list.recordings()), (QStringList{QStringLiteral("new.mkv"), QStringLiteral("middle.mov"), QStringLiteral("old.mp4")}));
 
     const QVariantMap newest = list.recordings().at(0).toMap();
     QCOMPARE(newest.value(QStringLiteral("path")).toString(), dir.filePath(QStringLiteral("new.mkv")));
     QCOMPARE(newest.value(QStringLiteral("url")).toUrl(), QUrl::fromLocalFile(dir.filePath(QStringLiteral("new.mkv"))));
     QCOMPARE(newest.value(QStringLiteral("size")).toLongLong(), 11);
-    QCOMPARE(newest.value(QStringLiteral("subtitles")).toUrl(),
-             QUrl::fromLocalFile(dir.filePath(QStringLiteral("new.ass"))));
+    QCOMPARE(newest.value(QStringLiteral("subtitles")).toUrl(), QUrl::fromLocalFile(dir.filePath(QStringLiteral("new.ass"))));
     QVERIFY(list.recordings().at(1).toMap().value(QStringLiteral("subtitles")).toUrl().isEmpty());
 
     // A recording starting in the directory joins the list.
@@ -88,14 +86,12 @@ void VideoRecordingListTest::_testRemove()
     QTemporaryDir elsewhere;
     QVERIFY(elsewhere.isValid());
     QVERIFY(createFile(elsewhere, QStringLiteral("keep.mp4"), 0));
-    expectLogMessage("AnalyzeView.VideoRecordingList", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Not a recording")));
+    expectLogMessage("AnalyzeView.VideoRecordingList", QtWarningMsg, QRegularExpression(QStringLiteral("Not a recording")));
     QVERIFY(!list.remove(elsewhere.filePath(QStringLiteral("keep.mp4"))));
     verifyExpectedLogMessage();
     QVERIFY(QFile::exists(elsewhere.filePath(QStringLiteral("keep.mp4"))));
 
-    expectLogMessage("AnalyzeView.VideoRecordingList", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Unable to delete")));
+    expectLogMessage("AnalyzeView.VideoRecordingList", QtWarningMsg, QRegularExpression(QStringLiteral("Unable to delete")));
     QVERIFY(!list.remove(dir.filePath(QStringLiteral("gone.mp4"))));
     verifyExpectedLogMessage();
 }

@@ -24,11 +24,10 @@ QGC_LOGGING_CATEGORY(QGCTileCacheDatabaseLog, "MapTiles.QGCTileCacheDatabase")
 
 static std::atomic<quint64> s_connectionCounter{0};
 
-QGCTileCacheDatabase::QGCTileCacheDatabase(const QString &databasePath)
+QGCTileCacheDatabase::QGCTileCacheDatabase(const QString& databasePath)
     : _databasePath(databasePath)
     , _connectionName(QStringLiteral("QGCTileCache_%1").arg(s_connectionCounter.fetch_add(1)))
-{
-}
+{}
 
 QGCTileCacheDatabase::~QGCTileCacheDatabase()
 {
@@ -183,7 +182,7 @@ void QGCTileCacheDatabase::disconnectDB()
     QSqlDatabase::removeDatabase(_connectionName);
 }
 
-bool QGCTileCacheDatabase::saveTile(const QString &hash, const QString &format, const QByteArray &img, const QString &type, quint64 tileSet)
+bool QGCTileCacheDatabase::saveTile(const QString& hash, const QString& format, const QByteArray& img, const QString& type, quint64 tileSet)
 {
     if (!_ensureConnected()) {
         return false;
@@ -252,7 +251,7 @@ bool QGCTileCacheDatabase::saveTile(const QString &hash, const QString &format, 
     return true;
 }
 
-std::unique_ptr<QGCCacheTile> QGCTileCacheDatabase::getTile(const QString &hash)
+std::unique_ptr<QGCCacheTile> QGCTileCacheDatabase::getTile(const QString& hash)
 {
     if (!_ensureConnected()) {
         return nullptr;
@@ -275,7 +274,7 @@ std::unique_ptr<QGCCacheTile> QGCTileCacheDatabase::getTile(const QString &hash)
     return nullptr;
 }
 
-std::optional<quint64> QGCTileCacheDatabase::findTile(const QString &hash)
+std::optional<quint64> QGCTileCacheDatabase::findTile(const QString& hash)
 {
     if (!_ensureConnected()) {
         return std::nullopt;
@@ -303,8 +302,8 @@ QList<TileSetRecord> QGCTileCacheDatabase::getTileSets()
     QSqlQuery query(_database());
     query.setForwardOnly(true);
     if (!query.exec("SELECT setID, name, typeStr, topleftLat, topleftLon, bottomRightLat, bottomRightLon, "
-                     "minZoom, maxZoom, type, numTiles, defaultSet, date "
-                     "FROM TileSets ORDER BY defaultSet DESC, name ASC")) {
+                    "minZoom, maxZoom, type, numTiles, defaultSet, date "
+                    "FROM TileSets ORDER BY defaultSet DESC, name ASC")) {
         return records;
     }
 
@@ -329,10 +328,8 @@ QList<TileSetRecord> QGCTileCacheDatabase::getTileSets()
     return records;
 }
 
-std::optional<quint64> QGCTileCacheDatabase::createTileSet(const QString &name, const QString &mapTypeStr,
-                                                            double topleftLat, double topleftLon,
-                                                            double bottomRightLat, double bottomRightLon,
-                                                            int minZoom, int maxZoom, const QString &type, quint32 numTiles)
+std::optional<quint64> QGCTileCacheDatabase::createTileSet(const QString& name, const QString& mapTypeStr, double topleftLat, double topleftLon, double bottomRightLat,
+                                                           double bottomRightLon, int minZoom, int maxZoom, const QString& type, quint32 numTiles)
 {
     if (!_ensureConnected()) {
         return std::nullopt;
@@ -352,8 +349,8 @@ std::optional<quint64> QGCTileCacheDatabase::createTileSet(const QString &name, 
 
     QSqlQuery query(_database());
     if (!query.prepare("INSERT INTO TileSets("
-        "name, typeStr, topleftLat, topleftLon, bottomRightLat, bottomRightLon, minZoom, maxZoom, type, numTiles, date"
-        ") VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                       "name, typeStr, topleftLat, topleftLon, bottomRightLat, bottomRightLon, minZoom, maxZoom, type, numTiles, date"
+                       ") VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
         qCWarning(QGCTileCacheDatabaseLog) << "Map Cache SQL error (prepare createTileSet):" << query.lastError().text();
         return std::nullopt;
     }
@@ -378,14 +375,18 @@ std::optional<quint64> QGCTileCacheDatabase::createTileSet(const QString &name, 
     // Process tiles in streaming batches to avoid holding all coordinates in memory
     constexpr int kHashBatchSize = 500;
 
-    struct TileCoord { int x, y; QString hash; };
+    struct TileCoord
+    {
+        int x, y;
+        QString hash;
+    };
 
-    auto processBatch = [&](const QList<TileCoord> &tiles, int z) -> bool {
+    auto processBatch = [&](const QList<TileCoord>& tiles, int z) -> bool {
         QHash<QString, quint64> existingTiles;
         QSqlQuery lookup(_database());
         lookup.setForwardOnly(true);
         if (lookup.prepare(QStringLiteral("SELECT hash, tileID FROM Tiles WHERE hash IN (%1)").arg(QGCSqlHelper::placeholders(static_cast<int>(tiles.size()))))) {
-            for (const auto &tc : tiles) {
+            for (const auto& tc : tiles) {
                 lookup.addBindValue(tc.hash);
             }
             if (lookup.exec()) {
@@ -395,7 +396,7 @@ std::optional<quint64> QGCTileCacheDatabase::createTileSet(const QString &name, 
             }
         }
 
-        for (const auto &tc : tiles) {
+        for (const auto& tc : tiles) {
             auto it = existingTiles.find(tc.hash);
             if (it != existingTiles.end()) {
                 if (!query.prepare("INSERT OR IGNORE INTO SetTiles(tileID, setID) VALUES(?, ?)")) {
@@ -438,14 +439,18 @@ std::optional<quint64> QGCTileCacheDatabase::createTileSet(const QString &name, 
                 batch.append({x, y, UrlFactory::getTileHash(type, x, y, z)});
 
                 if (batch.size() >= kHashBatchSize) {
-                    if (!processBatch(batch, z)) return std::nullopt;
+                    if (!processBatch(batch, z)) {
+                        return std::nullopt;
+                    }
                     batch.clear();
                 }
             }
         }
 
         if (!batch.isEmpty()) {
-            if (!processBatch(batch, z)) return std::nullopt;
+            if (!processBatch(batch, z)) {
+                return std::nullopt;
+            }
         }
     }
 
@@ -533,7 +538,7 @@ bool QGCTileCacheDatabase::deleteTileSet(quint64 id)
     return txn.commit();
 }
 
-bool QGCTileCacheDatabase::renameTileSet(quint64 setID, const QString &newName)
+bool QGCTileCacheDatabase::renameTileSet(quint64 setID, const QString& newName)
 {
     if (!_ensureConnected()) {
         return false;
@@ -548,7 +553,7 @@ bool QGCTileCacheDatabase::renameTileSet(quint64 setID, const QString &newName)
     return query.exec();
 }
 
-std::optional<quint64> QGCTileCacheDatabase::findTileSetID(const QString &name)
+std::optional<quint64> QGCTileCacheDatabase::findTileSetID(const QString& name)
 {
     if (!_ensureConnected()) {
         return std::nullopt;
@@ -582,8 +587,8 @@ bool QGCTileCacheDatabase::resetDatabase()
     QSqlQuery query(_database());
     // DataVersions stays: tiles downloaded from here on are of the versions it records, and
     // without them the next version check would take those tiles for whatever is published then
-    if (!query.exec("DROP TABLE IF EXISTS TilesDownload") || !query.exec("DROP TABLE IF EXISTS SetTiles") ||
-        !query.exec("DROP TABLE IF EXISTS Tiles") || !query.exec("DROP TABLE IF EXISTS TileSets")) {
+    if (!query.exec("DROP TABLE IF EXISTS TilesDownload") || !query.exec("DROP TABLE IF EXISTS SetTiles") || !query.exec("DROP TABLE IF EXISTS Tiles") ||
+        !query.exec("DROP TABLE IF EXISTS TileSets")) {
         qCWarning(QGCTileCacheDatabaseLog) << "Failed to drop tables:" << query.lastError().text();
         return false;
     }
@@ -653,7 +658,7 @@ QList<QGCTile> QGCTileCacheDatabase::getTileDownloadList(quint64 setID, int coun
     return tiles;
 }
 
-bool QGCTileCacheDatabase::updateTileDownloadState(quint64 setID, int state, const QString &hash)
+bool QGCTileCacheDatabase::updateTileDownloadState(quint64 setID, int state, const QString& hash)
 {
     if (!_ensureConnected()) {
         return false;
@@ -753,8 +758,7 @@ bool QGCTileCacheDatabase::pruneCache(quint64 amount)
     return true;
 }
 
-std::optional<bool> QGCTileCacheDatabase::updateDataVersion(const QString& type, const QString& version,
-                                                            QList<DeletedTileSet>* deletedSets)
+std::optional<bool> QGCTileCacheDatabase::updateDataVersion(const QString& type, const QString& version, QList<DeletedTileSet>* deletedSets)
 {
     if (!_ensureConnected()) {
         return std::nullopt;
@@ -907,7 +911,7 @@ TotalsResult QGCTileCacheDatabase::computeTotals()
     return result;
 }
 
-SetTotalsResult QGCTileCacheDatabase::computeSetTotals(quint64 setID, bool isDefault, quint32 totalTileCount, const QString &type)
+SetTotalsResult QGCTileCacheDatabase::computeSetTotals(quint64 setID, bool isDefault, quint32 totalTileCount, const QString& type)
 {
     SetTotalsResult result;
 
@@ -974,7 +978,7 @@ SetTotalsResult QGCTileCacheDatabase::computeSetTotals(quint64 setID, bool isDef
     return result;
 }
 
-DatabaseResult QGCTileCacheDatabase::importSetsReplace(const QString &path, ProgressCallback progressCb)
+DatabaseResult QGCTileCacheDatabase::importSetsReplace(const QString& path, ProgressCallback progressCb)
 {
     DatabaseResult result;
     if (QFileInfo(path).canonicalFilePath() == QFileInfo(_databasePath).canonicalFilePath()) {
@@ -1000,18 +1004,20 @@ DatabaseResult QGCTileCacheDatabase::importSetsReplace(const QString &path, Prog
         return result;
     }
     (void) QFile::remove(backupPath);
-    if (progressCb) progressCb(25);
+    if (progressCb) {
+        progressCb(25);
+    }
     init();
     if (!_valid) {
         result.errorString = QStringLiteral("Failed to initialize tile cache database after import");
     } else {
-        if (progressCb) progressCb(50);
+        if (progressCb) {
+            progressCb(50);
+        }
         connectDB();
         if (!_valid) {
             result.errorString = QStringLiteral("Failed to connect to tile cache database after import");
-        } else if (QStringList setsLeftOut;
-                   const std::optional<quint64> tilesDeleted =
-                       _deleteImportedTilesOfOtherDataVersions(ownDataVersions, &setsLeftOut)) {
+        } else if (QStringList setsLeftOut; const std::optional<quint64> tilesDeleted = _deleteImportedTilesOfOtherDataVersions(ownDataVersions, &setsLeftOut)) {
             result.tilesLeftOut = *tilesDeleted;
             result.setsLeftOut = setsLeftOut;
         } else {
@@ -1030,12 +1036,14 @@ DatabaseResult QGCTileCacheDatabase::importSetsReplace(const QString &path, Prog
             }
         }
     }
-    if (progressCb) progressCb(100);
+    if (progressCb) {
+        progressCb(100);
+    }
     result.success = _valid && result.errorString.isEmpty();
     return result;
 }
 
-DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString &path, ProgressCallback progressCb)
+DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString& path, ProgressCallback progressCb)
 {
     DatabaseResult result;
     if (QFileInfo(path).canonicalFilePath() == QFileInfo(_databasePath).canonicalFilePath()) {
@@ -1047,8 +1055,7 @@ DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString &path, Progre
         return result;
     }
 
-    QGCSqlHelper::ScopedConnection importDB(path, /*readOnly=*/true,
-                                            QStringLiteral("QGeoTileImportSession"));
+    QGCSqlHelper::ScopedConnection importDB(path, /*readOnly=*/true, QStringLiteral("QGeoTileImportSession"));
     if (!importDB.isValid()) {
         result.errorString = "Error opening import database";
         return result;
@@ -1075,8 +1082,7 @@ DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString &path, Progre
         }
         if (!counted) {
             // The tiles are left out all the same, and the user is told of fewer than there were
-            qCWarning(QGCTileCacheDatabaseLog)
-                << "Failed to count the tiles an import leaves out:" << query.lastError().text();
+            qCWarning(QGCTileCacheDatabaseLog) << "Failed to count the tiles an import leaves out:" << query.lastError().text();
         }
     }
 
@@ -1089,8 +1095,7 @@ DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString &path, Progre
             }
         }
     } else {
-        qCWarning(QGCTileCacheDatabaseLog)
-            << "Failed to find the tile sets an import leaves out:" << query.lastError().text();
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to find the tile sets an import leaves out:" << query.lastError().text();
     }
 
     if (tileCount > 0) {
@@ -1123,8 +1128,8 @@ DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString &path, Progre
                     name = _deduplicateSetName(name);
                     QSqlQuery cQuery(_database());
                     if (!cQuery.prepare("INSERT INTO TileSets("
-                        "name, typeStr, topleftLat, topleftLon, bottomRightLat, bottomRightLon, minZoom, maxZoom, type, numTiles, defaultSet, date"
-                        ") VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                                        "name, typeStr, topleftLat, topleftLon, bottomRightLat, bottomRightLon, minZoom, maxZoom, type, numTiles, defaultSet, date"
+                                        ") VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
                         result.errorString = "Error preparing tile set insert";
                         break;
                     }
@@ -1149,8 +1154,7 @@ DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString &path, Progre
 
                 quint64 tilesIterated = 0;
                 const quint64 tilesSaved =
-                    _copyTilesForSet(importDB.database(), setID, insertSetID, currentCount, tileCount, lastProgress,
-                                     progressCb, &tilesIterated, skippedTypes, false);
+                    _copyTilesForSet(importDB.database(), setID, insertSetID, currentCount, tileCount, lastProgress, progressCb, &tilesIterated, skippedTypes, false);
                 if (tilesSaved > 0) {
                     tilesImported = true;
                     QSqlQuery cQuery(_database());
@@ -1195,7 +1199,7 @@ DatabaseResult QGCTileCacheDatabase::importSetsMerge(const QString &path, Progre
     return result;
 }
 
-DatabaseResult QGCTileCacheDatabase::exportSets(const QList<TileSetRecord> &sets, const QString &path, ProgressCallback progressCb)
+DatabaseResult QGCTileCacheDatabase::exportSets(const QList<TileSetRecord>& sets, const QString& path, ProgressCallback progressCb)
 {
     DatabaseResult result;
     if (!_ensureConnected()) {
@@ -1208,8 +1212,7 @@ DatabaseResult QGCTileCacheDatabase::exportSets(const QList<TileSetRecord> &sets
     }
 
     (void) QFile::remove(path);
-    QGCSqlHelper::ScopedConnection exportDB(path, /*readOnly=*/false,
-                                            QStringLiteral("QGeoTileExportSession"));
+    QGCSqlHelper::ScopedConnection exportDB(path, /*readOnly=*/false, QStringLiteral("QGeoTileExportSession"));
     if (!exportDB.isValid()) {
         qCCritical(QGCTileCacheDatabaseLog) << "Map Cache SQL error (create export database):" << exportDB.database().lastError();
         result.errorString = "Error opening export database";
@@ -1224,7 +1227,7 @@ DatabaseResult QGCTileCacheDatabase::exportSets(const QList<TileSetRecord> &sets
     quint64 tileCount = 0;
     quint64 currentCount = 0;
     int lastProgress = -1;
-    for (const auto &set : sets) {
+    for (const auto& set : sets) {
         QSqlQuery countQuery(_database());
         quint64 actualCount = 0;
         if (countQuery.prepare("SELECT COUNT(*) FROM Tiles T INNER JOIN SetTiles S ON T.tileID = S.tileID WHERE S.setID = ?")) {
@@ -1240,7 +1243,7 @@ DatabaseResult QGCTileCacheDatabase::exportSets(const QList<TileSetRecord> &sets
         tileCount = 1;
     }
 
-    for (const auto &set : sets) {
+    for (const auto& set : sets) {
         QSqlQuery query(_database());
         query.setForwardOnly(true);
         if (!query.prepare("SELECT T.hash, T.format, T.tile, T.type, T.date FROM Tiles T "
@@ -1263,8 +1266,8 @@ DatabaseResult QGCTileCacheDatabase::exportSets(const QList<TileSetRecord> &sets
 
         QSqlQuery exportQuery(exportDB.database());
         if (!exportQuery.prepare("INSERT INTO TileSets("
-            "name, typeStr, topleftLat, topleftLon, bottomRightLat, bottomRightLon, minZoom, maxZoom, type, numTiles, defaultSet, date"
-            ") VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                                 "name, typeStr, topleftLat, topleftLon, bottomRightLat, bottomRightLon, minZoom, maxZoom, type, numTiles, defaultSet, date"
+                                 ") VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
             result.errorString = "Error preparing tile set insert for export";
             break;
         }
@@ -1359,59 +1362,52 @@ bool QGCTileCacheDatabase::_createDB(QSqlDatabase db, bool createDefault)
     // enabled foreign_keys; nothing to redo here.
     QSqlQuery query(db);
 
-    if (!query.exec(
-        "CREATE TABLE IF NOT EXISTS Tiles ("
-        "tileID INTEGER PRIMARY KEY NOT NULL, "
-        "hash TEXT NOT NULL UNIQUE, "
-        "format TEXT NOT NULL, "
-        "tile BLOB NULL, "
-        "size INTEGER, "
-        "type INTEGER, "
-        "date INTEGER DEFAULT 0)"))
-    {
+    if (!query.exec("CREATE TABLE IF NOT EXISTS Tiles ("
+                    "tileID INTEGER PRIMARY KEY NOT NULL, "
+                    "hash TEXT NOT NULL UNIQUE, "
+                    "format TEXT NOT NULL, "
+                    "tile BLOB NULL, "
+                    "size INTEGER, "
+                    "type INTEGER, "
+                    "date INTEGER DEFAULT 0)")) {
         qCWarning(QGCTileCacheDatabaseLog) << "Map Cache SQL error (create Tiles db):" << query.lastError().text();
         return false;
     }
 
     if (!query.exec(
-        "CREATE TABLE IF NOT EXISTS TileSets ("
-        "setID INTEGER PRIMARY KEY NOT NULL, "
-        "name TEXT NOT NULL UNIQUE, "
-        "typeStr TEXT, "
-        "topleftLat REAL DEFAULT 0.0, "
-        "topleftLon REAL DEFAULT 0.0, "
-        "bottomRightLat REAL DEFAULT 0.0, "
-        "bottomRightLon REAL DEFAULT 0.0, "
-        "minZoom INTEGER DEFAULT 3, "
-        "maxZoom INTEGER DEFAULT 3, "
-        "type INTEGER DEFAULT -1, "
-        "numTiles INTEGER DEFAULT 0, "
-        "defaultSet INTEGER DEFAULT 0, "
-        "date INTEGER DEFAULT 0)"))
-    {
+            "CREATE TABLE IF NOT EXISTS TileSets ("
+            "setID INTEGER PRIMARY KEY NOT NULL, "
+            "name TEXT NOT NULL UNIQUE, "
+            "typeStr TEXT, "
+            "topleftLat REAL DEFAULT 0.0, "
+            "topleftLon REAL DEFAULT 0.0, "
+            "bottomRightLat REAL DEFAULT 0.0, "
+            "bottomRightLon REAL DEFAULT 0.0, "
+            "minZoom INTEGER DEFAULT 3, "
+            "maxZoom INTEGER DEFAULT 3, "
+            "type INTEGER DEFAULT -1, "
+            "numTiles INTEGER DEFAULT 0, "
+            "defaultSet INTEGER DEFAULT 0, "
+            "date INTEGER DEFAULT 0)")) {
         qCWarning(QGCTileCacheDatabaseLog) << "Map Cache SQL error (create TileSets db):" << query.lastError().text();
         return false;
     }
 
-    if (!query.exec(
-        "CREATE TABLE IF NOT EXISTS SetTiles ("
-        "setID INTEGER NOT NULL REFERENCES TileSets(setID) ON DELETE CASCADE, "
-        "tileID INTEGER NOT NULL REFERENCES Tiles(tileID) ON DELETE CASCADE)"))
-    {
+    if (!query.exec("CREATE TABLE IF NOT EXISTS SetTiles ("
+                    "setID INTEGER NOT NULL REFERENCES TileSets(setID) ON DELETE CASCADE, "
+                    "tileID INTEGER NOT NULL REFERENCES Tiles(tileID) ON DELETE CASCADE)")) {
         qCWarning(QGCTileCacheDatabaseLog) << "Map Cache SQL error (create SetTiles db):" << query.lastError().text();
         return false;
     }
 
-    if (!query.exec(
-        "CREATE TABLE IF NOT EXISTS TilesDownload ("
-        "setID INTEGER NOT NULL REFERENCES TileSets(setID) ON DELETE CASCADE, "
-        "hash TEXT NOT NULL, "
-        "type INTEGER, "
-        "x INTEGER, "
-        "y INTEGER, "
-        "z INTEGER, "
-        "state INTEGER DEFAULT 0)"))
-    {
+    if (!query.exec("CREATE TABLE IF NOT EXISTS TilesDownload ("
+                    "setID INTEGER NOT NULL REFERENCES TileSets(setID) ON DELETE CASCADE, "
+                    "hash TEXT NOT NULL, "
+                    "type INTEGER, "
+                    "x INTEGER, "
+                    "y INTEGER, "
+                    "z INTEGER, "
+                    "state INTEGER DEFAULT 0)")) {
         qCWarning(QGCTileCacheDatabaseLog) << "Map Cache SQL error (create TilesDownload db):" << query.lastError().text();
         return false;
     }
@@ -1424,8 +1420,7 @@ bool QGCTileCacheDatabase::_createDB(QSqlDatabase db, bool createDefault)
     if (!query.exec("CREATE TABLE IF NOT EXISTS DataVersions ("
                     "provider TEXT PRIMARY KEY NOT NULL, "
                     "version TEXT NOT NULL)")) {
-        qCWarning(QGCTileCacheDatabaseLog)
-            << "Map Cache SQL error (create DataVersions db):" << query.lastError().text();
+        qCWarning(QGCTileCacheDatabaseLog) << "Map Cache SQL error (create DataVersions db):" << query.lastError().text();
     }
 
     static const char* indexStatements[] = {
@@ -1437,7 +1432,7 @@ bool QGCTileCacheDatabase::_createDB(QSqlDatabase db, bool createDefault)
         "CREATE INDEX IF NOT EXISTS idx_tiles_date ON Tiles(date)",
         "CREATE INDEX IF NOT EXISTS idx_tiles_type ON Tiles(type)",
     };
-    for (const char *sql : indexStatements) {
+    for (const char* sql : indexStatements) {
         if (!query.exec(QLatin1String(sql))) {
             qCWarning(QGCTileCacheDatabaseLog) << "Failed to create index:" << sql << query.lastError().text();
         }
@@ -1523,16 +1518,14 @@ QSet<int> QGCTileCacheDatabase::_typesNotToMerge(QSqlDatabase importDB)
     QSet<int> types;
     for (const SharedMapProvider& provider : UrlFactory::getProviders()) {
         const int cacheId = provider->cacheId();
-        if (provider->hasDataVersion() &&
-            (!imported.contains(cacheId) || (imported.value(cacheId) != own.value(cacheId)))) {
+        if (provider->hasDataVersion() && (!imported.contains(cacheId) || (imported.value(cacheId) != own.value(cacheId)))) {
             types.insert(cacheId);
         }
     }
     return types;
 }
 
-std::optional<quint64> QGCTileCacheDatabase::_deleteImportedTilesOfOtherDataVersions(
-    const QHash<int, QString>& ownVersions, QStringList* setsLeftOut)
+std::optional<quint64> QGCTileCacheDatabase::_deleteImportedTilesOfOtherDataVersions(const QHash<int, QString>& ownVersions, QStringList* setsLeftOut)
 {
     const QHash<int, QString> imported = _recordedDataVersions(_database());
 
@@ -1562,10 +1555,8 @@ std::optional<quint64> QGCTileCacheDatabase::_deleteImportedTilesOfOtherDataVers
 
         // The import's version goes with its tiles: this cache records what it knew of the published
         // version, so that terrain downloaded from here on is not taken for the import's
-        const bool restored =
-            ownKnown
-                ? query.prepare(QStringLiteral("INSERT OR REPLACE INTO DataVersions(provider, version) VALUES(?, ?)"))
-                : query.prepare(QStringLiteral("DELETE FROM DataVersions WHERE provider = ?"));
+        const bool restored = ownKnown ? query.prepare(QStringLiteral("INSERT OR REPLACE INTO DataVersions(provider, version) VALUES(?, ?)"))
+                                       : query.prepare(QStringLiteral("DELETE FROM DataVersions WHERE provider = ?"));
         if (!restored) {
             return std::nullopt;
         }
@@ -1601,22 +1592,18 @@ bool QGCTileCacheDatabase::_restoreDataVersions(const QHash<int, QString>& versi
     return restored;
 }
 
-std::optional<quint64> QGCTileCacheDatabase::_deleteTilesAndTheirTileSets(int cacheId,
-                                                                          QList<DeletedTileSet>* deletedSets)
+std::optional<quint64> QGCTileCacheDatabase::_deleteTilesAndTheirTileSets(int cacheId, QList<DeletedTileSet>* deletedSets)
 {
     QSqlQuery query(_database());
 
     // A set of the provider holds its tiles only
-    if (!query.prepare(
-            QStringLiteral("SELECT setID, name FROM TileSets WHERE defaultSet = 0 AND type = ? ORDER BY name"))) {
-        qCWarning(QGCTileCacheDatabaseLog)
-            << "Failed to prepare finding the tile sets of outdated tiles:" << query.lastError().text();
+    if (!query.prepare(QStringLiteral("SELECT setID, name FROM TileSets WHERE defaultSet = 0 AND type = ? ORDER BY name"))) {
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to prepare finding the tile sets of outdated tiles:" << query.lastError().text();
         return std::nullopt;
     }
     query.addBindValue(cacheId);
     if (!query.exec()) {
-        qCWarning(QGCTileCacheDatabaseLog)
-            << "Failed to find the tile sets of outdated tiles:" << query.lastError().text();
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to find the tile sets of outdated tiles:" << query.lastError().text();
         return std::nullopt;
     }
     QList<DeletedTileSet> sets;
@@ -1630,8 +1617,7 @@ std::optional<quint64> QGCTileCacheDatabase::_deleteTilesAndTheirTileSets(int ca
     }
     query.addBindValue(cacheId);
     if (!query.exec()) {
-        qCWarning(QGCTileCacheDatabaseLog)
-            << "Failed to delete the tile sets of outdated tiles:" << query.lastError().text();
+        qCWarning(QGCTileCacheDatabaseLog) << "Failed to delete the tile sets of outdated tiles:" << query.lastError().text();
         return std::nullopt;
     }
 
@@ -1671,8 +1657,7 @@ void QGCTileCacheDatabase::_exportDataVersions(QSqlDatabase exportDB)
 
         // Without the version, an import leaves these tiles out
         if (!query.prepare(QStringLiteral("INSERT OR REPLACE INTO DataVersions(provider, version) VALUES(?, ?)"))) {
-            qCWarning(QGCTileCacheDatabaseLog)
-                << "Failed to prepare export of a data version:" << query.lastError().text();
+            qCWarning(QGCTileCacheDatabaseLog) << "Failed to prepare export of a data version:" << query.lastError().text();
             continue;
         }
         query.addBindValue(provider->getMapName());
@@ -1683,7 +1668,7 @@ void QGCTileCacheDatabase::_exportDataVersions(QSqlDatabase exportDB)
     }
 }
 
-bool QGCTileCacheDatabase::_deleteTilesByIDs(const QList<quint64> &ids)
+bool QGCTileCacheDatabase::_deleteTilesByIDs(const QList<quint64>& ids)
 {
     if (ids.isEmpty()) {
         return true;
@@ -1699,7 +1684,7 @@ bool QGCTileCacheDatabase::_deleteTilesByIDs(const QList<quint64> &ids)
     return query.exec();
 }
 
-QString QGCTileCacheDatabase::_deduplicateSetName(const QString &name)
+QString QGCTileCacheDatabase::_deduplicateSetName(const QString& name)
 {
     if (!findTileSetID(name).has_value()) {
         return name;
@@ -1731,21 +1716,23 @@ QString QGCTileCacheDatabase::_deduplicateSetName(const QString &name)
     return QStringLiteral("%1 %2").arg(name, QUuid::createUuid().toString(QUuid::WithoutBraces).left(8));
 }
 
-quint64 QGCTileCacheDatabase::_copyTilesForSet(QSqlDatabase srcDB, quint64 srcSetID, quint64 dstSetID,
-                                               quint64& currentCount, quint64 tileCount, int& lastProgress,
-                                               ProgressCallback progressCb, quint64* tilesIteratedOut,
-                                               const QSet<int>& skippedTypes, bool useTransaction)
+quint64 QGCTileCacheDatabase::_copyTilesForSet(QSqlDatabase srcDB, quint64 srcSetID, quint64 dstSetID, quint64& currentCount, quint64 tileCount, int& lastProgress,
+                                               ProgressCallback progressCb, quint64* tilesIteratedOut, const QSet<int>& skippedTypes, bool useTransaction)
 {
     QSqlQuery subQuery(srcDB);
     subQuery.setForwardOnly(true);
     if (!subQuery.prepare("SELECT T.hash, T.format, T.tile, T.type, T.date FROM Tiles T "
                           "INNER JOIN SetTiles S ON T.tileID = S.tileID WHERE S.setID = ?")) {
-        if (tilesIteratedOut) *tilesIteratedOut = 0;
+        if (tilesIteratedOut) {
+            *tilesIteratedOut = 0;
+        }
         return 0;
     }
     subQuery.addBindValue(srcSetID);
     if (!subQuery.exec()) {
-        if (tilesIteratedOut) *tilesIteratedOut = 0;
+        if (tilesIteratedOut) {
+            *tilesIteratedOut = 0;
+        }
         return 0;
     }
 
@@ -1757,7 +1744,9 @@ quint64 QGCTileCacheDatabase::_copyTilesForSet(QSqlDatabase srcDB, quint64 srcSe
         txn = std::make_unique<QGCSqlHelper::Transaction>(_database());
         if (!txn->ok()) {
             qCWarning(QGCTileCacheDatabaseLog) << "Failed to start transaction for merge import";
-            if (tilesIteratedOut) *tilesIteratedOut = 0;
+            if (tilesIteratedOut) {
+                *tilesIteratedOut = 0;
+            }
             return 0;
         }
     }
@@ -1815,10 +1804,14 @@ quint64 QGCTileCacheDatabase::_copyTilesForSet(QSqlDatabase srcDB, quint64 srcSe
 
     if (txn && !txn->commit()) {
         qCWarning(QGCTileCacheDatabaseLog) << "Failed to commit merge import transaction";
-        if (tilesIteratedOut) *tilesIteratedOut = tilesFound;
+        if (tilesIteratedOut) {
+            *tilesIteratedOut = tilesFound;
+        }
         return 0;
     }
 
-    if (tilesIteratedOut) *tilesIteratedOut = tilesFound;
+    if (tilesIteratedOut) {
+        *tilesIteratedOut = tilesFound;
+    }
     return tilesLinked;
 }

@@ -1,12 +1,13 @@
 #include "SettingsGroup.h"
-#include "QGCCorePlugin.h"
 
 #include <QtQml/QQmlEngine>
 
+#include "QGCCorePlugin.h"
+
 SettingsGroup::SettingsGroup(const QString& name, const QString& settingsGroup, QObject* parent)
-    : QObject       (parent)
-    , _userVisible  (QGCCorePlugin::instance()->overrideSettingsGroupVisibility(name))
-    , _name         (name)
+    : QObject(parent)
+    , _userVisible(QGCCorePlugin::instance()->overrideSettingsGroupVisibility(name))
+    , _name(name)
     , _settingsGroup(settingsGroup)
 {
     QQmlEngine::setObjectOwnership(this, QQmlEngine::CppOwnership);
@@ -17,7 +18,7 @@ SettingsGroup::SettingsGroup(const QString& name, const QString& settingsGroup, 
 SettingsFact* SettingsGroup::_createSettingsFact(const QString& factName)
 {
     FactMetaData* m = _nameToMetaDataMap[factName];
-    if(!m) {
+    if (!m) {
         qCritical() << "Fact name " << factName << "not found in" << QString(kJsonFileTemplate).arg(_name);
         exit(-1);
     }

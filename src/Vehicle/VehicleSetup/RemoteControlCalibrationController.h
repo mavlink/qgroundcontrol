@@ -88,11 +88,12 @@ class RemoteControlCalibrationController : public FactPanelController
     // clang-format on
 
 public:
-    RemoteControlCalibrationController(QObject *parent = nullptr);
+    RemoteControlCalibrationController(QObject* parent = nullptr);
     ~RemoteControlCalibrationController();
 
     /// These identify the various controls functions. They are also used as indices into the _rgFunctioInfo array.
-    enum StickFunction {
+    enum StickFunction
+    {
         stickFunctionRoll,
         stickFunctionPitch,
         stickFunctionYaw,
@@ -261,27 +262,28 @@ public slots:
 
 protected:
     /// A set of information associated with a radio channel.
-    static constexpr int _chanMax = QGCMAVLinkTypes::maxRcChannels; ///< Maximum number of supported channels by this implementation
-    struct ChannelInfo {
-        enum StickFunction stickFunction; ///< Function mapped to this channel, stickFunctionMax for none
+    static constexpr int _chanMax = QGCMAVLinkTypes::maxRcChannels;  ///< Maximum number of supported channels by this implementation
+    struct ChannelInfo
+    {
+        enum StickFunction stickFunction;  ///< Function mapped to this channel, stickFunctionMax for none
         bool channelReversed;
         int channelMin;
         int channelMax;
-        int channelTrim; ///< Trim position (usually center for sticks)
-        int deadband; ///< deadband around center
+        int channelTrim;                   ///< Trim position (usually center for sticks)
+        int deadband;                      ///< deadband around center
     };
-    ChannelInfo _rgChannelInfo[_chanMax];    ///< Information associated with each rc channel
+    ChannelInfo _rgChannelInfo[_chanMax];  ///< Information associated with each rc channel
 
     // These values must be provided by the super class
-    int _calValidMinValue;    ///< Largest valid minimum channel range value
-    int _calValidMaxValue;    ///< Smallest valid maximum channel range value
-    int _calCenterPoint;      ///< Center point for calibration
-    int _calDefaultMinValue;  ///< Default value for Min if not set
-    int _calDefaultMaxValue;  ///< Default value for Max if not set
-    int _calRoughCenterDelta; ///< Delta around center point which is considered to be roughly centered
-    int _calMoveDelta;        ///< Amount of delta past center which is considered stick movement
-    int _calSettleDelta;      ///< Amount of delta which is considered no stick movement
-    int _stickDetectSettleMSecs = 1000;      ///< Time in ms stick must be stable before detection completes
+    int _calValidMinValue;               ///< Largest valid minimum channel range value
+    int _calValidMaxValue;               ///< Smallest valid maximum channel range value
+    int _calCenterPoint;                 ///< Center point for calibration
+    int _calDefaultMinValue;             ///< Default value for Min if not set
+    int _calDefaultMaxValue;             ///< Default value for Max if not set
+    int _calRoughCenterDelta;            ///< Delta around center point which is considered to be roughly centered
+    int _calMoveDelta;                   ///< Amount of delta past center which is considered stick movement
+    int _calSettleDelta;                 ///< Amount of delta which is considered no stick movement
+    int _stickDetectSettleMSecs = 1000;  ///< Time in ms stick must be stable before detection completes
 
     /// Channels bound to half-range trigger outputs, set by the super class; misdetected-gamepad
     /// recovery detection only watches these channels
@@ -296,30 +298,33 @@ protected:
     void _validateAndAdjustCalibrationValues();
     QString _stickFunctionToString(StickFunction stickFunction);
     void _signalAllAttitudeValueChanges();
-    void _resetInternalCalibrationValues(); ///< Resets internal calibration values to their initial state in preparation for a new calibration sequence.
+    void _resetInternalCalibrationValues();                           ///< Resets internal calibration values to their initial state in preparation for a new calibration sequence.
 
-    virtual bool _stickFunctionEnabled(StickFunction stickFunction); ///< Returns true if the stick function is enabled
+    virtual bool _stickFunctionEnabled(StickFunction stickFunction);  ///< Returns true if the stick function is enabled
 
 private:
     void _processChannelValues(QVector<int> channelValues);
 
-    virtual void _saveStoredCalibrationValues() = 0; ///< Super class must implement to save stored calibration values
-    virtual void _readStoredCalibrationValues() = 0; ///< Super class must implement to read stored calibration values
+    virtual void _saveStoredCalibrationValues() = 0;  ///< Super class must implement to save stored calibration values
+    virtual void _readStoredCalibrationValues() = 0;  ///< Super class must implement to read stored calibration values
 
     // Stick display position in calibration image
     //  horizontal - -1 indicates left, 0 indicates centered, +1 indicates right
     //  vertical   - -1 indicates down, 0 indicates centered, +1 indicates up
-    struct StickDisplayPosition {
+    struct StickDisplayPosition
+    {
         int horizontal;
         int vertical;
     };
 
-    struct BothSticksDisplayPositions {
+    struct BothSticksDisplayPositions
+    {
         StickDisplayPosition leftStick;
         StickDisplayPosition rightStick;
     };
 
-    enum StateMachineStepFunction {
+    enum StateMachineStepFunction
+    {
         StateMachineStepStickNeutral,
         StateMachineStepThrottleUp,
         StateMachineStepThrottleDown,
@@ -340,14 +345,15 @@ private:
 
     typedef void (RemoteControlCalibrationController::*inputFn)(enum StickFunction stickFunction, int chan, int value);
     typedef void (RemoteControlCalibrationController::*buttonFn)(void);
-    struct StateMachineEntry {
+    struct StateMachineEntry
+    {
         enum StickFunction stickFunction;
         enum StateMachineStepFunction stepFunction;
         inputFn channelInputFn;
         buttonFn nextButtonFn;
     };
 
-    const StateMachineEntry &_getStateMachineEntry(int step) const;
+    const StateMachineEntry& _getStateMachineEntry(int step) const;
     void _advanceState();
     void _setupCurrentState();
     void _inputCenterWaitBegin(StickFunction stickFunction, int channel, int value);
@@ -357,14 +363,14 @@ private:
     void _checkForHalfRangeStickAtDetect(StickFunction stickFunction, int channel, int value);
     void _updateHalfRangeSuspect(StickFunction stickFunction, int channel, bool signatureMatched);
     void _inputCenterWait(StickFunction stickFunction, int channel, int value);
-    void _inputSwitchMinMax(StickFunction stickFunction, int channel, int value);    ///< Saves min/max for non-mapped channels
+    void _inputSwitchMinMax(StickFunction stickFunction, int channel, int value);  ///< Saves min/max for non-mapped channels
     void _applyOneSidedCalibration();
     void _saveCalibrationValues();
     void _saveAllTrims();
     bool _stickSettleComplete(int value);
     void _startCalibration();
     void _stopCalibration();
-    void _saveCurrentRawValues();   ///< Saves the current channel values, so that we can detect when the user moves an input.
+    void _saveCurrentRawValues();  ///< Saves the current channel values, so that we can detect when the user moves an input.
     void _loadCalibrationUISettings();
     void _saveCalibrationUISettings();
     int _deadbandForFunction(StickFunction stickFunction) const;
@@ -377,7 +383,8 @@ private:
     int _transmitterMode = 2;
 
     /// The states of the calibration state machine.
-    enum rcCalStates {
+    enum rcCalStates
+    {
         rcCalStateChannelWait,
         rcCalStateBegin,
         rcCalStateIdentify,
@@ -388,26 +395,26 @@ private:
         rcCalStateSave
     };
 
-    int _channelValueSave[_chanMax]{};  ///< Saved values prior to detecting channel movement
-    int _channelRawValue[_chanMax]{};   ///< Current set of raw channel values
+    int _channelValueSave[_chanMax]{};           ///< Saved values prior to detecting channel movement
+    int _channelRawValue[_chanMax]{};            ///< Current set of raw channel values
     bool _deadbandCaptureInhibited[_chanMax]{};  ///< Channel left the center region during the neutral step: no center deadband applies
 
     int _stickDetectChannel = 0;
     int _stickDetectValue = 0;
     bool _stickDetectSettleStarted = false;
     QElapsedTimer _stickDetectSettleElapsed;
-    int _stepObservedMin[_chanMax]{};   ///< Per-channel min/max seen during the current step, for diagnosing stuck steps
+    int _stepObservedMin[_chanMax]{};  ///< Per-channel min/max seen during the current step, for diagnosing stuck steps
     int _stepObservedMax[_chanMax]{};
 
-    bool _halfRangeStickSignalled = false;  ///< halfRangeStickSuspected already emitted this calibration
+    bool _halfRangeStickSignalled = false;    ///< halfRangeStickSuspected already emitted this calibration
     bool _halfRangeSuspectSettleStarted = false;
     int _halfRangeSuspectChannel = _chanMax;  ///< channel currently in the suspect settle dwell
     QElapsedTimer _halfRangeSuspectElapsed;
     static constexpr int _halfRangeSuspectSettleMSecs = 2000;
 
-    QQuickItem *_statusText = nullptr;
-    QQuickItem *_cancelButton = nullptr;
-    QQuickItem *_nextButton = nullptr;
+    QQuickItem* _statusText = nullptr;
+    QQuickItem* _cancelButton = nullptr;
+    QQuickItem* _nextButton = nullptr;
 
     QList<int> _stickDisplayPositions;
     bool _centeredThrottle = false;
@@ -420,17 +427,17 @@ private:
 
     QList<StateMachineEntry> _stateMachine;
 
-    static constexpr int _updateInterval = 150;             ///< Interval for timer which updates radio channel widgets
+    static constexpr int _updateInterval = 150;  ///< Interval for timer which updates radio channel widgets
 
-    static constexpr const char *_settingsGroup = "RadioCalibration";
-    static constexpr const char *_settingsKeyTransmitterMode = "TransmitterMode";
+    static constexpr const char* _settingsGroup = "RadioCalibration";
+    static constexpr const char* _settingsKeyTransmitterMode = "TransmitterMode";
 
     // All the valid single stick positions used in calibration stick display
-    static constexpr StickDisplayPosition _stickDisplayPositionCentered         = {0, 0};
-    static constexpr StickDisplayPosition _stickDisplayPositionXCenteredYDown   = {0, -1};
-    static constexpr StickDisplayPosition _stickDisplayPositionXCenteredYUp     = {0,  1};
-    static constexpr StickDisplayPosition _stickDisplayPositionXLeftYCentered   = {-1, 0};
-    static constexpr StickDisplayPosition _stickDisplayPositionXRightYCentered  = { 1, 0};
-    static constexpr StickDisplayPosition _stickDisplayPositionXLeftYDown       = {-1, -1};
-    static constexpr StickDisplayPosition _stickDisplayPositionXRightYDown      = { 1, -1};
+    static constexpr StickDisplayPosition _stickDisplayPositionCentered = {0, 0};
+    static constexpr StickDisplayPosition _stickDisplayPositionXCenteredYDown = {0, -1};
+    static constexpr StickDisplayPosition _stickDisplayPositionXCenteredYUp = {0, 1};
+    static constexpr StickDisplayPosition _stickDisplayPositionXLeftYCentered = {-1, 0};
+    static constexpr StickDisplayPosition _stickDisplayPositionXRightYCentered = {1, 0};
+    static constexpr StickDisplayPosition _stickDisplayPositionXLeftYDown = {-1, -1};
+    static constexpr StickDisplayPosition _stickDisplayPositionXRightYDown = {1, -1};
 };

@@ -9,7 +9,11 @@ class PX4HasGripperTest : public VehicleTest
     Q_OBJECT
 
 public:
-    explicit PX4HasGripperTest(QObject* parent = nullptr) : VehicleTest(parent) { setWaitForParameters(true); }
+    explicit PX4HasGripperTest(QObject* parent = nullptr)
+        : VehicleTest(parent)
+    {
+        setWaitForParameters(true);
+    }
 
 private slots:
     void _gripperDetectedFromGripperType();

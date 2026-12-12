@@ -15,10 +15,10 @@
 QGC_LOGGING_CATEGORY(CorridorScanComplexItemLog, "Plan.CorridorScanComplexItem")
 
 CorridorScanComplexItem::CorridorScanComplexItem(PlanMasterController* masterController, bool flyView, const QString& kmlOrShpFile)
-    : TransectStyleComplexItem  (masterController, flyView, settingsGroup)
-    , _entryPointLocation       (EntryPointDefaultOrder)
-    , _metaDataMap              (FactMetaData::createMapFromJsonFile(QStringLiteral(":/json/CorridorScan.SettingsGroup.json"), this))
-    , _corridorWidthFact        (settingsGroup, _metaDataMap[corridorWidthName])
+    : TransectStyleComplexItem(masterController, flyView, settingsGroup)
+    , _entryPointLocation(EntryPointDefaultOrder)
+    , _metaDataMap(FactMetaData::createMapFromJsonFile(QStringLiteral(":/json/CorridorScan.SettingsGroup.json"), this))
+    , _corridorWidthFact(settingsGroup, _metaDataMap[corridorWidthName])
 {
     _editorQml = "qrc:/qml/QGroundControl/PlanView/CorridorScanEditor.qml";
 
@@ -27,18 +27,18 @@ CorridorScanComplexItem::CorridorScanComplexItem(PlanMasterController* masterCon
         _cameraCalc.distanceToSurface()->setRawValue(SettingsManager::instance()->appSettings()->defaultMissionItemAltitude()->rawValue());
     }
 
-    connect(&_corridorWidthFact,    &Fact::rawValueChanged,                         this, &CorridorScanComplexItem::_setDirty);
-    connect(&_corridorPolyline,     &QGCMapPolyline::pathChanged,                   this, &CorridorScanComplexItem::_setDirty);
+    connect(&_corridorWidthFact, &Fact::rawValueChanged, this, &CorridorScanComplexItem::_setDirty);
+    connect(&_corridorPolyline, &QGCMapPolyline::pathChanged, this, &CorridorScanComplexItem::_setDirty);
 
-    connect(&_corridorPolyline,     &QGCMapPolyline::dirtyChanged,                  this, &CorridorScanComplexItem::_polylineDirtyChanged);
+    connect(&_corridorPolyline, &QGCMapPolyline::dirtyChanged, this, &CorridorScanComplexItem::_polylineDirtyChanged);
 
-    connect(&_corridorPolyline,     &QGCMapPolyline::pathChanged,                   this, &CorridorScanComplexItem::_rebuildCorridorPolygon);
-    connect(&_corridorWidthFact,    &Fact::rawValueChanged,                         this, &CorridorScanComplexItem::_rebuildCorridorPolygon);
+    connect(&_corridorPolyline, &QGCMapPolyline::pathChanged, this, &CorridorScanComplexItem::_rebuildCorridorPolygon);
+    connect(&_corridorWidthFact, &Fact::rawValueChanged, this, &CorridorScanComplexItem::_rebuildCorridorPolygon);
 
-    connect(&_corridorPolyline,     &QGCMapPolyline::countChanged,                  this, &CorridorScanComplexItem::_updateSpecifiesCoordinate);
+    connect(&_corridorPolyline, &QGCMapPolyline::countChanged, this, &CorridorScanComplexItem::_updateSpecifiesCoordinate);
 
-    connect(&_corridorPolyline,     &QGCMapPolyline::isValidChanged,                this, &CorridorScanComplexItem::_updateWizardMode);
-    connect(&_corridorPolyline,     &QGCMapPolyline::traceModeChanged,              this, &CorridorScanComplexItem::_updateWizardMode);
+    connect(&_corridorPolyline, &QGCMapPolyline::isValidChanged, this, &CorridorScanComplexItem::_updateWizardMode);
+    connect(&_corridorPolyline, &QGCMapPolyline::traceModeChanged, this, &CorridorScanComplexItem::_updateWizardMode);
 
     // Anchor the cache to current state so correctness doesn't depend on constructor ordering
     _updateSpecifiesCoordinate();
@@ -50,7 +50,7 @@ CorridorScanComplexItem::CorridorScanComplexItem(PlanMasterController* masterCon
     setDirty(false);
 }
 
-void CorridorScanComplexItem::save(QJsonArray&  planItems)
+void CorridorScanComplexItem::save(QJsonArray& planItems)
 {
     QJsonObject saveObject;
 
@@ -70,11 +70,11 @@ void CorridorScanComplexItem::_saveCommon(QJsonObject& saveObject)
 {
     TransectStyleComplexItem::_save(saveObject);
 
-    saveObject[JsonParsing::jsonVersionKey] =                    2;
-    saveObject[VisualMissionItem::jsonTypeKey] =                VisualMissionItem::jsonTypeComplexItemValue;
-    saveObject[ComplexMissionItem::jsonComplexItemTypeKey] =    jsonComplexItemTypeValue;
-    saveObject[corridorWidthName] =                             _corridorWidthFact.rawValue().toDouble();
-    saveObject[_jsonEntryPointKey] =                            static_cast<int>(_entryPointLocation);
+    saveObject[JsonParsing::jsonVersionKey] = 2;
+    saveObject[VisualMissionItem::jsonTypeKey] = VisualMissionItem::jsonTypeComplexItemValue;
+    saveObject[ComplexMissionItem::jsonComplexItemTypeKey] = jsonComplexItemTypeValue;
+    saveObject[corridorWidthName] = _corridorWidthFact.rawValue().toDouble();
+    saveObject[_jsonEntryPointKey] = static_cast<int>(_entryPointLocation);
 
     _corridorPolyline.saveToJson(saveObject);
 }
@@ -185,7 +185,7 @@ void CorridorScanComplexItem::setCoordinate(const QGeoCoordinate& coordinate)
 
     QList<QGeoCoordinate> translatedVertices;
     translatedVertices.reserve(vertices.count());
-    for (const QGeoCoordinate& vertex: vertices) {
+    for (const QGeoCoordinate& vertex : vertices) {
         translatedVertices.append(vertex.atDistanceAndAzimuth(distanceMeters, azimuthDegrees));
     }
 
@@ -299,8 +299,7 @@ void CorridorScanComplexItem::_buildCorridorArea(void)
 
 QList<QList<QGeoCoordinate>> CorridorScanComplexItem::_surveyAreaBoundaries(void) const
 {
-    return _corridorBoundaryRings.isEmpty() ? TransectStyleComplexItem::_surveyAreaBoundaries()
-                                            : _corridorBoundaryRings;
+    return _corridorBoundaryRings.isEmpty() ? TransectStyleComplexItem::_surveyAreaBoundaries() : _corridorBoundaryRings;
 }
 
 void CorridorScanComplexItem::_rebuildTransectsPhase1(void)
@@ -324,9 +323,9 @@ void CorridorScanComplexItem::_rebuildTransectsPhase1(void)
 
     if (_corridorPolyline.count() >= 2) {
         // First build up the transects all going the same direction
-        //qDebug() << "_rebuildTransectsPhase1";
-        for (int i=0; i<transectCount; i++) {
-            //qDebug() << "start transect";
+        // qDebug() << "_rebuildTransectsPhase1";
+        for (int i = 0; i < transectCount; i++) {
+            // qDebug() << "start transect";
             double offsetDistance;
             if (transectCount == 1) {
                 // Single transect is flown over scan line
@@ -344,13 +343,13 @@ void CorridorScanComplexItem::_rebuildTransectsPhase1(void)
                 normalizedTransectPosition += transectSpacing;
                 continue;
             }
-            for (int j=1; j<transectCoords.count() - 1; j++) {
-                TransectStyleComplexItem::CoordInfo_t coordInfo = { transectCoords[j], CoordTypeInterior };
+            for (int j = 1; j < transectCoords.count() - 1; j++) {
+                TransectStyleComplexItem::CoordInfo_t coordInfo = {transectCoords[j], CoordTypeInterior};
                 transect.append(coordInfo);
             }
-            TransectStyleComplexItem::CoordInfo_t coordInfo = { transectCoords.first(), CoordTypeSurveyEntry };
+            TransectStyleComplexItem::CoordInfo_t coordInfo = {transectCoords.first(), CoordTypeSurveyEntry};
             transect.prepend(coordInfo);
-            coordInfo = { transectCoords.last(), CoordTypeSurveyExit };
+            coordInfo = {transectCoords.last(), CoordTypeSurveyExit};
             transect.append(coordInfo);
 
             // Extend the transect ends for turnaround
@@ -361,13 +360,13 @@ void CorridorScanComplexItem::_rebuildTransectsPhase1(void)
                 double azimuth = transectCoords[0].azimuthTo(transectCoords[1]);
                 turnaroundCoord = transectCoords[0].atDistanceAndAzimuth(-turnAroundDistance, azimuth);
                 turnaroundCoord.setAltitude(qQNaN());
-                TransectStyleComplexItem::CoordInfo_t turnaroundCoordInfo = { turnaroundCoord, CoordTypeTurnaround };
+                TransectStyleComplexItem::CoordInfo_t turnaroundCoordInfo = {turnaroundCoord, CoordTypeTurnaround};
                 transect.prepend(turnaroundCoordInfo);
 
                 azimuth = transectCoords.last().azimuthTo(transectCoords[transectCoords.count() - 2]);
                 turnaroundCoord = transectCoords.last().atDistanceAndAzimuth(-turnAroundDistance, azimuth);
                 turnaroundCoord.setAltitude(qQNaN());
-                coordInfo = { turnaroundCoord, CoordTypeTurnaround };
+                coordInfo = {turnaroundCoord, CoordTypeTurnaround};
                 transect.append(coordInfo);
             }
 
@@ -410,13 +409,13 @@ void CorridorScanComplexItem::_rebuildTransectsPhase1(void)
         }
         if (reverseTransects) {
             QList<QList<TransectStyleComplexItem::CoordInfo_t>> reversedTransects;
-            for (const QList<TransectStyleComplexItem::CoordInfo_t>& transect: _transects) {
+            for (const QList<TransectStyleComplexItem::CoordInfo_t>& transect : _transects) {
                 reversedTransects.prepend(transect);
             }
             _transects = reversedTransects;
         }
         if (reverseVertices) {
-            for (int i=0; i<_transects.count(); i++) {
+            for (int i = 0; i < _transects.count(); i++) {
                 QList<TransectStyleComplexItem::CoordInfo_t> reversedVertices;
                 for (TransectStyleComplexItem::CoordInfo_t vertex : _transects[i]) {
                     // Entry and exit follow the direction of travel, which camera triggering relies on
@@ -433,13 +432,13 @@ void CorridorScanComplexItem::_rebuildTransectsPhase1(void)
 
         // Adjust to lawnmower pattern
         reverseVertices = false;
-        for (int i=0; i<_transects.count(); i++) {
+        for (int i = 0; i < _transects.count(); i++) {
             // We must reverse the vertices for every other transect in order to make a lawnmower pattern
             QList<TransectStyleComplexItem::CoordInfo_t> transectVertices = _transects[i];
             if (reverseVertices) {
                 reverseVertices = false;
                 QList<TransectStyleComplexItem::CoordInfo_t> reversedVertices;
-                for (int j=transectVertices.count()-1; j>=0; j--) {
+                for (int j = transectVertices.count() - 1; j >= 0; j--) {
                     reversedVertices.append(transectVertices[j]);
 
                     // as we are flying the transect reversed, we also need to swap entry and exit coordinate types
@@ -541,7 +540,8 @@ double CorridorScanComplexItem::_calcTransectSpacing(void) const
         return transectSpacing;
     }
     if (transectSpacing < corridorWidth / maxTransectCount) {
-        qCWarning(CorridorScanComplexItemLog) << "Transect spacing" << transectSpacing << "raised to" << corridorWidth / maxTransectCount << "to limit transect count to" << maxTransectCount;
+        qCWarning(CorridorScanComplexItemLog) << "Transect spacing" << transectSpacing << "raised to" << corridorWidth / maxTransectCount << "to limit transect count to"
+                                              << maxTransectCount;
         transectSpacing = corridorWidth / maxTransectCount;
     }
 

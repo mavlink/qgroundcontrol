@@ -20,8 +20,7 @@ constexpr int kStressIterations = 20;
 /// @param labelFilter Optional label filter (empty = run all matching tests)
 /// @param shard Optional shard of each test's functions to run (default = all functions)
 /// @return 0 on success, negative number indicating failure count
-int runTests(const QStringList& unitTests = QStringList(), int iterations = 1, const QString& outputFile = QString(),
-             TestLabels labelFilter = TestLabels(), TestShard shard = {});
+int runTests(const QStringList& unitTests = QStringList(), int iterations = 1, const QString& outputFile = QString(), TestLabels labelFilter = TestLabels(), TestShard shard = {});
 
 /// Runs only the lightweight (pure-logic) subset registered via
 /// UT_REGISTER_TEST_LIGHTWEIGHT. Intended to be called from an entry point that has
@@ -29,8 +28,7 @@ int runTests(const QStringList& unitTests = QStringList(), int iterations = 1, c
 /// tests skip QML-engine/plugin startup. If @a unitTests is non-empty, any name in it that
 /// is NOT a registered lightweight test is rejected (those must run on the full-app path).
 /// @return 0 on success, negative number indicating failure count
-int runLightweightTests(const QStringList& unitTests = QStringList(), int iterations = 1,
-                        const QString& outputFile = QString(), TestLabels labelFilter = TestLabels());
+int runLightweightTests(const QStringList& unitTests = QStringList(), int iterations = 1, const QString& outputFile = QString(), TestLabels labelFilter = TestLabels());
 
 /// Returns list of all registered test names
 QStringList registeredTestNames();

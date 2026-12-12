@@ -1,11 +1,11 @@
 #pragma once
 
-#include "QGCCompressionTypes.h"
-
 #include <QtCore/QAbstractListModel>
 #include <QtCore/QString>
 #include <QtCore/QUrl>
 #include <QtQmlIntegration/QtQmlIntegration>
+
+#include "QGCCompressionTypes.h"
 
 /// \brief List model for archive contents, suitable for QML ListView binding.
 ///
@@ -55,35 +55,37 @@ class QGCArchiveModel : public QAbstractListModel
 
 public:
     /// Roles for accessing entry data from QML/delegates
-    enum Role {
-        NameRole = Qt::UserRole + 1,    ///< Entry name/path (QString)
-        SizeRole,                        ///< Uncompressed size in bytes (qint64)
-        ModifiedRole,                    ///< Last modified date (QDateTime)
-        IsDirectoryRole,                 ///< Whether entry is a directory (bool)
-        PermissionsRole,                 ///< Unix permissions (quint32)
-        FileNameRole,                    ///< Just the filename without path (QString)
-        DirectoryRole,                   ///< Parent directory path (QString)
-        FormattedSizeRole,               ///< Human-readable size string (QString)
+    enum Role
+    {
+        NameRole = Qt::UserRole + 1,  ///< Entry name/path (QString)
+        SizeRole,                     ///< Uncompressed size in bytes (qint64)
+        ModifiedRole,                 ///< Last modified date (QDateTime)
+        IsDirectoryRole,              ///< Whether entry is a directory (bool)
+        PermissionsRole,              ///< Unix permissions (quint32)
+        FileNameRole,                 ///< Just the filename without path (QString)
+        DirectoryRole,                ///< Parent directory path (QString)
+        FormattedSizeRole,            ///< Human-readable size string (QString)
     };
     Q_ENUM(Role)
 
     /// Filter modes for showing subsets of entries
-    enum FilterMode {
-        AllEntries,     ///< Show all files and directories
-        FilesOnly,      ///< Show only files (no directories)
-        DirectoriesOnly ///< Show only directories
+    enum FilterMode
+    {
+        AllEntries,      ///< Show all files and directories
+        FilesOnly,       ///< Show only files (no directories)
+        DirectoriesOnly  ///< Show only directories
     };
     Q_ENUM(FilterMode)
 
-    explicit QGCArchiveModel(QObject *parent = nullptr);
+    explicit QGCArchiveModel(QObject* parent = nullptr);
     ~QGCArchiveModel() override;
 
     // Property accessors
     QString archivePath() const { return _archivePath; }
-    void setArchivePath(const QString &path);
+    void setArchivePath(const QString& path);
 
     QUrl archiveUrl() const { return QUrl::fromLocalFile(_archivePath); }
-    void setArchiveUrl(const QUrl &url);
+    void setArchiveUrl(const QUrl& url);
 
     int count() const { return static_cast<int>(_filteredEntries.size()); }
     int fileCount() const { return _fileCount; }
@@ -96,8 +98,8 @@ public:
     void setFilterMode(FilterMode mode);
 
     // QAbstractListModel interface
-    int rowCount(const QModelIndex &parent = QModelIndex()) const override;
-    QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
+    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
+    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
 
     /// Reload archive contents (useful after external changes)
@@ -110,7 +112,7 @@ public:
     Q_INVOKABLE QVariantMap get(int index) const;
 
     /// Check if a file exists in the archive
-    Q_INVOKABLE bool contains(const QString &fileName) const;
+    Q_INVOKABLE bool contains(const QString& fileName) const;
 
     /// Format bytes as human-readable string (e.g., "1.5 MB")
     Q_INVOKABLE static QString formatSize(qint64 bytes);
@@ -132,11 +134,11 @@ private:
     void _loadArchive();
     void _applyFilter();
     void _setLoading(bool loading);
-    void _setErrorString(const QString &error);
+    void _setErrorString(const QString& error);
 
     QString _archivePath;
-    QList<QGCCompression::ArchiveEntry> _allEntries;      ///< All entries from archive
-    QList<QGCCompression::ArchiveEntry> _filteredEntries; ///< Entries after filter applied
+    QList<QGCCompression::ArchiveEntry> _allEntries;       ///< All entries from archive
+    QList<QGCCompression::ArchiveEntry> _filteredEntries;  ///< Entries after filter applied
     int _fileCount = 0;
     int _directoryCount = 0;
     qint64 _totalSize = 0;

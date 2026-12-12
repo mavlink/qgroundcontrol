@@ -11,20 +11,15 @@
 
 namespace GstQgcTest {
 
-PipelineRunResult runPipelineThroughQVideoSink(QVideoSink& videoSink, const char* capsLine, int numBuffers,
-                                               const GstQgc::SinkBinConfig& config, const char* sourceProperties,
+PipelineRunResult runPipelineThroughQVideoSink(QVideoSink& videoSink, const char* capsLine, int numBuffers, const GstQgc::SinkBinConfig& config, const char* sourceProperties,
                                                bool captureCenterPixel)
 {
     PipelineRunResult r;
     const auto owner = std::make_unique<QObject>();
     // Declared after the binding's owner, so the pipeline stops first.
     GstTest::TestPipeline pipeline;
-    const GstQgc::SinkBin sinkBin = launchIntoSinkBin(pipeline,
-                                                      QStringLiteral("videotestsrc %1 num-buffers=%2 ! %3")
-                                                          .arg(QString::fromUtf8(sourceProperties))
-                                                          .arg(numBuffers)
-                                                          .arg(QString::fromUtf8(capsLine)),
-                                                      config);
+    const GstQgc::SinkBin sinkBin = launchIntoSinkBin(
+        pipeline, QStringLiteral("videotestsrc %1 num-buffers=%2 ! %3").arg(QString::fromUtf8(sourceProperties)).arg(numBuffers).arg(QString::fromUtf8(capsLine)), config);
     if (!sinkBin) {
         r.errorMessage = pipeline.error();
         return r;
@@ -64,8 +59,7 @@ PipelineRunResult runPipelineThroughQVideoSink(QVideoSink& videoSink, const char
     // Frames reach the QVideoSink through queued calls to this thread, and the counting connection dies with owner
     // on return, so the caller only sees frames delivered before then.
     if (r.eos) {
-        (void) UnitTest::waitForCondition([&r] { return r.frameCount > 0; }, TestTimeout::mediumDuration(),
-                                          u"frames delivered to the QVideoSink");
+        (void) UnitTest::waitForCondition([&r] { return r.frameCount > 0; }, TestTimeout::mediumDuration(), u"frames delivered to the QVideoSink");
     }
     return r;
 }

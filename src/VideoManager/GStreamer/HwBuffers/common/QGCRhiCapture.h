@@ -16,9 +16,9 @@ namespace QGCRhiCapture {
 /// thread.
 struct DeviceSnapshot
 {
-    std::atomic<int> backend{-1};                  ///< QRhi::Implementation cast to int (-1 = unset)
-    std::atomic<void*> d3d11Device{nullptr};       ///< ID3D11Device*  (Windows only)
-    std::atomic<qint64> adapterLuid{0};            ///< Composed (high<<32)|low LUID, 0 if unknown
+    std::atomic<int> backend{-1};             ///< QRhi::Implementation cast to int (-1 = unset)
+    std::atomic<void*> d3d11Device{nullptr};  ///< ID3D11Device*  (Windows only)
+    std::atomic<qint64> adapterLuid{0};       ///< Composed (high<<32)|low LUID, 0 if unknown
     /// The Direct3D 11 device Qt renders with opens a Direct3D 12 device's resources as textures, as the D3D12 path
     /// found on the render thread; false for any other backend.
     std::atomic<bool> d3d11OpensD3D12{false};

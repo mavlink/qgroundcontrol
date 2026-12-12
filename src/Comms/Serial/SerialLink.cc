@@ -1,11 +1,11 @@
 #include "SerialLink.h"
 
+#include <algorithm>
+#include <utility>
+
 #include <QtCore/QSettings>
 #include <QtCore/QSignalBlocker>
 #include <QtCore/QThread>
-
-#include <algorithm>
-#include <utility>
 
 #include "QGCLoggingCategory.h"
 #include "SerialPortManager.h"
@@ -14,13 +14,13 @@ QGC_LOGGING_CATEGORY(SerialLinkLog, "Comms.Serial.SerialLink")
 
 /*===========================================================================*/
 
-SerialConfiguration::SerialConfiguration(const QString &name, QObject *parent)
+SerialConfiguration::SerialConfiguration(const QString& name, QObject* parent)
     : LinkConfiguration(name, parent)
 {
     qCDebug(SerialLinkLog) << this;
 }
 
-SerialConfiguration::SerialConfiguration(const SerialConfiguration *source, QObject *parent)
+SerialConfiguration::SerialConfiguration(const SerialConfiguration* source, QObject* parent)
     : LinkConfiguration(source, parent)
 {
     qCDebug(SerialLinkLog) << this;
@@ -33,7 +33,7 @@ SerialConfiguration::~SerialConfiguration()
     qCDebug(SerialLinkLog) << this;
 }
 
-void SerialConfiguration::setPortName(const QString &name)
+void SerialConfiguration::setPortName(const QString& name)
 {
     const QString portName = name.trimmed();
     if (portName.isEmpty()) {
@@ -53,7 +53,7 @@ void SerialConfiguration::setPortName(const QString &name)
     }
 }
 
-void SerialConfiguration::copyFrom(const LinkConfiguration *source)
+void SerialConfiguration::copyFrom(const LinkConfiguration* source)
 {
     const SerialConfiguration* serialSource = qobject_cast<const SerialConfiguration*>(source);
     if (!serialSource) {
@@ -75,7 +75,7 @@ void SerialConfiguration::copyFrom(const LinkConfiguration *source)
     setdtrForceLow(serialSource->dtrForceLow());
 }
 
-void SerialConfiguration::loadSettings(QSettings &settings, const QString &root)
+void SerialConfiguration::loadSettings(QSettings& settings, const QString& root)
 {
     settings.beginGroup(root);
 
@@ -93,7 +93,7 @@ void SerialConfiguration::loadSettings(QSettings &settings, const QString &root)
     settings.endGroup();
 }
 
-void SerialConfiguration::saveSettings(QSettings &settings, const QString &root) const
+void SerialConfiguration::saveSettings(QSettings& settings, const QString& root) const
 {
     settings.beginGroup(root);
 
@@ -117,21 +117,21 @@ QStringList SerialConfiguration::supportedBaudRates()
 SerialConnectionSettings SerialConfiguration::connectionSettings() const
 {
     const auto ports = SerialPortManager::instance()->availablePorts();
-    const bool bootloader =
-        std::ranges::any_of(ports, [this](const auto& port) { return port.hasName(_portName) && port.bootloader; });
+    const bool bootloader = std::ranges::any_of(ports, [this](const auto& port) { return port.hasName(_portName) && port.bootloader; });
     return {_portName, _baud, _dataBits, _flowControl, _stopBits, _parity, _dtrForceLow, isAutoConnect(), bootloader};
 }
 
-QString SerialConfiguration::cleanPortDisplayName(const QString &name)
+QString SerialConfiguration::cleanPortDisplayName(const QString& name)
 {
     return SerialPortManager::instance()->displayName(name);
 }
 
 /*===========================================================================*/
 
-SerialWorker::SerialWorker(SerialConnectionSettings settings, SerialPortManager::ReservationPtr reservation,
-                           QObject* parent)
-    : QObject(parent), _settings(std::move(settings)), _reservation(std::move(reservation))
+SerialWorker::SerialWorker(SerialConnectionSettings settings, SerialPortManager::ReservationPtr reservation, QObject* parent)
+    : QObject(parent)
+    , _settings(std::move(settings))
+    , _reservation(std::move(reservation))
 {
     qCDebug(SerialLinkLog) << this;
 
@@ -190,8 +190,7 @@ void SerialWorker::connectToPort()
 
     qCDebug(SerialLinkLog) << "Attempting to open port" << _port->portName();
     if (!_port->open(QIODevice::ReadWrite)) {
-        const bool busyAutoConnect = _settings.autoConnect && (_port->error() == QSerialPort::PermissionError ||
-                                                               _port->error() == QSerialPort::DeviceNotFoundError);
+        const bool busyAutoConnect = _settings.autoConnect && (_port->error() == QSerialPort::PermissionError || _port->error() == QSerialPort::DeviceNotFoundError);
         if (busyAutoConnect) {
             qCDebug(SerialLinkLog) << "Auto-connect port unavailable:" << _port->portName() << _port->errorString();
         } else {
@@ -229,7 +228,7 @@ void SerialWorker::disconnectFromPort()
     _port->close();
 }
 
-void SerialWorker::writeData(const QByteArray &data)
+void SerialWorker::writeData(const QByteArray& data)
 {
     if (data.isEmpty()) {
         emit errorOccurred(tr("Data to Send is Empty"));
@@ -336,9 +335,8 @@ bool SerialWorker::_configurePort()
 {
     // Report one setup failure; QSerialPort also emits errorOccurred synchronously.
     const QSignalBlocker blocker(_port);
-    if (!_port->setBaudRate(_settings.baud) || !_port->setDataBits(_settings.dataBits) ||
-        !_port->setFlowControl(_settings.flowControl) || !_port->setStopBits(_settings.stopBits) ||
-        !_port->setParity(_settings.parity)) {
+    if (!_port->setBaudRate(_settings.baud) || !_port->setDataBits(_settings.dataBits) || !_port->setFlowControl(_settings.flowControl) ||
+        !_port->setStopBits(_settings.stopBits) || !_port->setParity(_settings.parity)) {
         return false;
     }
     if (!_port->setDataTerminalReady(!_settings.dtrForceLow)) {
@@ -364,13 +362,12 @@ bool SerialWorker::_configurePort()
 
 /*===========================================================================*/
 
-SerialLink::SerialLink(SharedLinkConfigurationPtr& config, SerialPortManager::ReservationPtr reservation,
-                       QObject* parent)
-    : LinkInterface(config, parent),
-      _serialConfig(qobject_cast<const SerialConfiguration*>(config.get())),
-      _reservation(std::move(reservation)),
-      _worker(new SerialWorker(_serialConfig->connectionSettings(), _reservation)),
-      _workerThread(new QThread(this))
+SerialLink::SerialLink(SharedLinkConfigurationPtr& config, SerialPortManager::ReservationPtr reservation, QObject* parent)
+    : LinkInterface(config, parent)
+    , _serialConfig(qobject_cast<const SerialConfiguration*>(config.get()))
+    , _reservation(std::move(reservation))
+    , _worker(new SerialWorker(_serialConfig->connectionSettings(), _reservation))
+    , _workerThread(new QThread(this))
 {
     qCDebug(SerialLinkLog) << this;
 
@@ -387,8 +384,7 @@ SerialLink::SerialLink(SharedLinkConfigurationPtr& config, SerialPortManager::Re
     (void) connect(_worker, &SerialWorker::dataSent, this, &SerialLink::_onDataSent, Qt::QueuedConnection);
     (void) connect(_worker, &SerialWorker::errorOccurred, this, &SerialLink::_onErrorOccurred, Qt::QueuedConnection);
 
-    (void) connect(SerialPortManager::instance(), &SerialPortManager::portsEnumerated, _worker,
-                   &SerialWorker::checkPortAvailability, Qt::QueuedConnection);
+    (void) connect(SerialPortManager::instance(), &SerialPortManager::portsEnumerated, _worker, &SerialWorker::checkPortAvailability, Qt::QueuedConnection);
 
     _workerThread->start();
 }
@@ -438,23 +434,23 @@ void SerialLink::_onDisconnected()
     }
 }
 
-void SerialLink::_onErrorOccurred(const QString &errorString)
+void SerialLink::_onErrorOccurred(const QString& errorString)
 {
     qCWarning(SerialLinkLog) << "Communication error:" << errorString;
     emit communicationError(tr("Serial Link Error"), tr("Link %1: (Port: %2) %3").arg(_serialConfig->name(), _serialConfig->portName(), errorString));
 }
 
-void SerialLink::_onDataReceived(const QByteArray &data)
+void SerialLink::_onDataReceived(const QByteArray& data)
 {
     emit bytesReceived(this, data);
 }
 
-void SerialLink::_onDataSent(const QByteArray &data)
+void SerialLink::_onDataSent(const QByteArray& data)
 {
     emit bytesSent(this, data);
 }
 
-void SerialLink::_writeBytes(const QByteArray &data)
+void SerialLink::_writeBytes(const QByteArray& data)
 {
     (void) QMetaObject::invokeMethod(_worker, "writeData", Qt::QueuedConnection, Q_ARG(QByteArray, data));
 }

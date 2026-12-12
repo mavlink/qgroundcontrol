@@ -1,11 +1,10 @@
 #include "GenericAutoPilotPlugin.h"
+
 #include "JoystickComponent.h"
 
-GenericAutoPilotPlugin::GenericAutoPilotPlugin(Vehicle *vehicle, QObject *parent)
+GenericAutoPilotPlugin::GenericAutoPilotPlugin(Vehicle* vehicle, QObject* parent)
     : AutoPilotPlugin(vehicle, parent)
-{
-
-}
+{}
 
 const QVariantList& GenericAutoPilotPlugin::vehicleComponents()
 {

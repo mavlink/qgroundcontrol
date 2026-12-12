@@ -38,9 +38,7 @@ Q_DECLARE_LOGGING_CATEGORY(FFmpegVideoReceiverLog)
 /// sessions' and the recorder's threads reach it only through queued calls, and the frame they hand over under
 /// _frameMutex. The destructor waits for the sessions' threads, which end within ~0.1 s of being asked to, and then
 /// for the recorder's, which finishes the open file.
-class FFmpegVideoReceiver : public SessionVideoReceiver,
-                            private FFmpegStreamSession::Listener,
-                            private FFmpegStreamRecorder::Listener
+class FFmpegVideoReceiver : public SessionVideoReceiver, private FFmpegStreamSession::Listener, private FFmpegStreamRecorder::Listener
 {
     Q_OBJECT
 

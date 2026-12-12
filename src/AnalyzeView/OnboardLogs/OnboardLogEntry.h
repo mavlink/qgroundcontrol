@@ -12,7 +12,7 @@ class QGCOnboardLogEntry;
 
 struct OnboardLogDownloadData
 {
-    explicit OnboardLogDownloadData(QGCOnboardLogEntry * const logEntry);
+    explicit OnboardLogDownloadData(QGCOnboardLogEntry* const logEntry);
     ~OnboardLogDownloadData();
 
     void advanceChunk();
@@ -27,7 +27,7 @@ struct OnboardLogDownloadData
     bool chunkEquals(const bool val) const;
 
     uint ID = 0;
-    QGCOnboardLogEntry *const entry = nullptr;
+    QGCOnboardLogEntry* const entry = nullptr;
 
     QBitArray chunk_table;
     uint32_t current_chunk = 0;
@@ -61,7 +61,7 @@ class QGCOnboardLogEntry : public QObject
     // clang-format on
 
 public:
-    explicit QGCOnboardLogEntry(uint logId, const QDateTime &dateTime = QDateTime(), uint logSize = 0, bool received = false, QObject *parent = nullptr);
+    explicit QGCOnboardLogEntry(uint logId, const QDateTime& dateTime = QDateTime(), uint logSize = 0, bool received = false, QObject* parent = nullptr);
     ~QGCOnboardLogEntry();
 
     uint id() const { return _logID; }
@@ -72,16 +72,52 @@ public:
     bool selected() const { return _selected; }
     QString status() const { return _status; }
 
-    void setId(uint id) { if (id != _logID) { _logID = id; emit idChanged(); } }
-    void setSize(uint size) { if (size != _logSize) { _logSize = size; emit sizeChanged(); } }
-    void setTime(const QDateTime &date) { if (date != _logTimeUTC) {_logTimeUTC = date; emit timeChanged(); } }
-    void setReceived(bool rec) { if (rec != _received) { _received = rec; emit receivedChanged(); } }
-    void setSelected(bool sel) { if (sel != _selected) { _selected = sel; emit selectedChanged(); } }
-    void setStatus(const QString &stat) { if (stat != _status) { _status = stat; emit statusChanged(); } }
+    void setId(uint id)
+    {
+        if (id != _logID) {
+            _logID = id;
+            emit idChanged();
+        }
+    }
+    void setSize(uint size)
+    {
+        if (size != _logSize) {
+            _logSize = size;
+            emit sizeChanged();
+        }
+    }
+    void setTime(const QDateTime& date)
+    {
+        if (date != _logTimeUTC) {
+            _logTimeUTC = date;
+            emit timeChanged();
+        }
+    }
+    void setReceived(bool rec)
+    {
+        if (rec != _received) {
+            _received = rec;
+            emit receivedChanged();
+        }
+    }
+    void setSelected(bool sel)
+    {
+        if (sel != _selected) {
+            _selected = sel;
+            emit selectedChanged();
+        }
+    }
+    void setStatus(const QString& stat)
+    {
+        if (stat != _status) {
+            _status = stat;
+            emit statusChanged();
+        }
+    }
 
     /// Remote path when the entry was listed via MAVLink FTP; empty for message-based entries
     QString ftpPath() const { return _ftpPath; }
-    void setFtpPath(const QString &path) { _ftpPath = path; }
+    void setFtpPath(const QString& path) { _ftpPath = path; }
 
 signals:
     void idChanged();

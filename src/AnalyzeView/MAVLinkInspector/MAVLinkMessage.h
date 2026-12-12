@@ -1,8 +1,8 @@
 #pragma once
 
+#include <QtCore/QList>
 #include <QtCore/QObject>
 #include <QtCore/QString>
-#include <QtCore/QList>
 #include <QtQmlIntegration/QtQmlIntegration>
 
 #include "MAVLinkMessageType.h"
@@ -31,28 +31,28 @@ class QGCMAVLinkMessage : public QObject
     // clang-format on
 
 public:
-    explicit QGCMAVLinkMessage(const mavlink_message_t &message, const QString &instanceValue = QString(), QObject *parent = nullptr);
+    explicit QGCMAVLinkMessage(const mavlink_message_t& message, const QString& instanceValue = QString(), QObject* parent = nullptr);
     ~QGCMAVLinkMessage();
 
     /// Extract the instance field value from a raw mavlink message, or empty string if none.
-    static QString extractInstanceValue(const mavlink_message_t &message);
+    static QString extractInstanceValue(const mavlink_message_t& message);
 
     quint32 id() const { return _message.msgid; }
 
     quint32 sysId() const { return _message.sysid; }
     quint8 compId() const { return _message.compid; }
-    QString name() const { return _name;  }
+    QString name() const { return _name; }
     QString instanceValue() const { return _instanceValue; }
     qreal actualRateHz() const { return _actualRateHz; }
     int32_t targetRateHz() const { return _targetRateHz; }
     quint64 count() const { return _count; }
     quint64 lastCount() const { return _lastCount; }
-    QmlObjectListModel *fields() const { return _fields; }
+    QmlObjectListModel* fields() const { return _fields; }
     bool fieldSelected() const { return _fieldSelected; }
     bool selected() const { return _selected; }
 
     void updateFieldSelection();
-    void update(const mavlink_message_t &message);
+    void update(const mavlink_message_t& message);
     void updateFreq();
     void setSelected(bool sel);
     void setTargetRateHz(int32_t rate);
@@ -66,16 +66,17 @@ signals:
 
 private:
     void _updateFields();
-    static QString _extractDebugInstanceValue(const mavlink_message_t &message);
+    static QString _extractDebugInstanceValue(const mavlink_message_t& message);
 
     /// Maps each entry in _fields back to its msgInfo field index and array element.
-    struct FieldMapping {
-        unsigned int fieldIndex = 0;    ///< Index into mavlink_message_info_t::fields[]
-        int arrayElement = -1;          ///< -1 for scalar, 0..N-1 for array element
+    struct FieldMapping
+    {
+        unsigned int fieldIndex = 0;  ///< Index into mavlink_message_info_t::fields[]
+        int arrayElement = -1;        ///< -1 for scalar, 0..N-1 for array element
     };
 
     mavlink_message_t _message{};
-    QmlObjectListModel *_fields = nullptr;
+    QmlObjectListModel* _fields = nullptr;
     QList<FieldMapping> _fieldMappings;
     QString _name;
     QString _instanceValue;

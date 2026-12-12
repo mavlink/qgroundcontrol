@@ -12,16 +12,13 @@ VideoTelemetryOverlay::VideoTelemetryOverlay(Fact* enabled, QObject* parent)
 {
     _timer.setInterval(kUpdateIntervalMs);
     (void) connect(&_timer, &QTimer::timeout, this, &VideoTelemetryOverlay::_update);
-    (void) connect(enabled, &Fact::rawValueChanged, this,
-                   [this](const QVariant& value) { _setEnabled(value.toBool()); });
-    (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged, this,
-                   [this] { _layoutStale = true; });
-    (void) connect(FactValueGridLayouts::instance(), &FactValueGridLayouts::saved, this,
-                   [this](const QString& settingsGroup) {
-                       if (settingsGroup == HorizontalFactValueGrid::telemetryBarSettingsGroup) {
-                           _layoutStale = true;
-                       }
-                   });
+    (void) connect(enabled, &Fact::rawValueChanged, this, [this](const QVariant& value) { _setEnabled(value.toBool()); });
+    (void) connect(MultiVehicleManager::instance(), &MultiVehicleManager::activeVehicleChanged, this, [this] { _layoutStale = true; });
+    (void) connect(FactValueGridLayouts::instance(), &FactValueGridLayouts::saved, this, [this](const QString& settingsGroup) {
+        if (settingsGroup == HorizontalFactValueGrid::telemetryBarSettingsGroup) {
+            _layoutStale = true;
+        }
+    });
     _setEnabled(enabled->rawValue().toBool());
 }
 

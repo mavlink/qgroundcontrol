@@ -1,4 +1,7 @@
 #include "FactPanelController.h"
+
+#include <QtQml/QQmlEngine>
+
 #include "AutoPilotPlugin.h"
 #include "MultiVehicleManager.h"
 #include "ParameterManager.h"
@@ -6,11 +9,9 @@
 #include "QGCLoggingCategory.h"
 #include "Vehicle.h"
 
-#include <QtQml/QQmlEngine>
-
 QGC_LOGGING_CATEGORY(FactPanelControllerLog, "FactSystem.FactPanelController")
 
-FactPanelController::FactPanelController(QObject *parent)
+FactPanelController::FactPanelController(QObject* parent)
     : QObject(parent)
     , _vehicle(MultiVehicleManager::instance()->activeVehicle())
 {
@@ -47,18 +48,16 @@ void FactPanelController::setSuppressRebootMessage(bool suppress)
         _rebootMessageSuppressedBy = _vehicle->parameterManager();
         _rebootMessageSuppressedBy->suppressRebootMessage();
         // The suppression ends with the vehicle's parameter manager
-        (void) connect(_rebootMessageSuppressedBy, &QObject::destroyed, this,
-                       &FactPanelController::suppressRebootMessageChanged);
+        (void) connect(_rebootMessageSuppressedBy, &QObject::destroyed, this, &FactPanelController::suppressRebootMessageChanged);
     } else {
-        (void) disconnect(_rebootMessageSuppressedBy, &QObject::destroyed, this,
-                          &FactPanelController::suppressRebootMessageChanged);
+        (void) disconnect(_rebootMessageSuppressedBy, &QObject::destroyed, this, &FactPanelController::suppressRebootMessageChanged);
         _rebootMessageSuppressedBy->unsuppressRebootMessage();
         _rebootMessageSuppressedBy = nullptr;
     }
     emit suppressRebootMessageChanged();
 }
 
-void FactPanelController::_reportMissingParameter(int componentId, const QString &name) const
+void FactPanelController::_reportMissingParameter(int componentId, const QString& name) const
 {
     if (componentId == ParameterManager::defaultComponentId) {
         componentId = _vehicle->defaultComponentId();
@@ -68,11 +67,11 @@ void FactPanelController::_reportMissingParameter(int componentId, const QString
     qCWarning(FactPanelControllerLog) << "Missing parameter:" << componentId << name;
 }
 
-bool FactPanelController::_allParametersExists(int componentId, const QStringList &names) const
+bool FactPanelController::_allParametersExists(int componentId, const QStringList& names) const
 {
     bool noMissingFacts = true;
 
-    for (const QString &name : names) {
+    for (const QString& name : names) {
         if (_vehicle && !_vehicle->parameterManager()->parameterExists(componentId, name)) {
             _reportMissingParameter(componentId, name);
             noMissingFacts = false;
@@ -82,10 +81,10 @@ bool FactPanelController::_allParametersExists(int componentId, const QStringLis
     return noMissingFacts;
 }
 
-Fact *FactPanelController::getParameterFact(int componentId, const QString &name, bool reportMissing) const
+Fact* FactPanelController::getParameterFact(int componentId, const QString& name, bool reportMissing) const
 {
     if (_vehicle && _vehicle->parameterManager()->parameterExists(componentId, name)) {
-        Fact *const fact = _vehicle->parameterManager()->getParameter(componentId, name);
+        Fact* const fact = _vehicle->parameterManager()->getParameter(componentId, name);
         QQmlEngine::setObjectOwnership(fact, QQmlEngine::CppOwnership);
         return fact;
     }
@@ -97,14 +96,14 @@ Fact *FactPanelController::getParameterFact(int componentId, const QString &name
     return nullptr;
 }
 
-bool FactPanelController::parameterExists(int componentId, const QString &name) const
+bool FactPanelController::parameterExists(int componentId, const QString& name) const
 {
     return (_vehicle ? _vehicle->parameterManager()->parameterExists(componentId, name) : false);
 }
 
-void FactPanelController::getMissingParameters(const QStringList &rgNames)
+void FactPanelController::getMissingParameters(const QStringList& rgNames)
 {
-    for (const QString &name: rgNames) {
+    for (const QString& name : rgNames) {
         _missingParameterWaitList.append(name);
         _vehicle->parameterManager()->refreshParameter(MAV_COMP_ID_AUTOPILOT1, name);
     }
@@ -115,7 +114,7 @@ void FactPanelController::getMissingParameters(const QStringList &rgNames)
 void FactPanelController::_checkForMissingParameters()
 {
     const QStringList waitList = _missingParameterWaitList;
-    for (const QString &name: waitList) {
+    for (const QString& name : waitList) {
         if (_vehicle->parameterManager()->parameterExists(MAV_COMP_ID_AUTOPILOT1, name)) {
             (void) _missingParameterWaitList.removeOne(name);
         }

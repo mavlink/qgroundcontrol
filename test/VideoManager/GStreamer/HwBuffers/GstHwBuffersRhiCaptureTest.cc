@@ -1,10 +1,9 @@
 #include "HwBuffers/GstHwBuffersRhiCaptureTest.h"
 
-#include <rhi/qrhi.h>
-
 #include <QtGui/QOpenGLContext>
 #include <QtQuick/QQuickWindow>
 #include <QtQuick/QSGRendererInterface>
+#include <rhi/qrhi.h>
 
 #include "HwBuffers/HwBuffers.h"
 #include "QGCRhiCapture.h"

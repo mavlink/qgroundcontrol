@@ -1,17 +1,14 @@
 #pragma once
 
-#include "LogEntry.h"
-
 #include <QtCore/QDateTime>
 #include <QtCore/QString>
 
+#include "LogEntry.h"
+
 namespace LogTestHelpers {
 
-inline LogEntry makeEntry(
-    const QString &msg,
-    LogEntry::Level level = LogEntry::Info,
-    const QString &category = QStringLiteral("test.category"),
-    const QDateTime &timestamp = QDateTime(QDate(2024, 1, 15), QTime(10, 30, 0), QTimeZone::UTC))
+inline LogEntry makeEntry(const QString& msg, LogEntry::Level level = LogEntry::Info, const QString& category = QStringLiteral("test.category"),
+                          const QDateTime& timestamp = QDateTime(QDate(2024, 1, 15), QTime(10, 30, 0), QTimeZone::UTC))
 {
     LogEntry e;
     e.timestamp = timestamp;
@@ -22,4 +19,4 @@ inline LogEntry makeEntry(
     return e;
 }
 
-} // namespace LogTestHelpers
+}  // namespace LogTestHelpers

@@ -37,6 +37,7 @@ using namespace std::chrono_literals;
 using namespace GPSTest;
 
 namespace {
+
 /// Holds a receiver worker inside its transport factory until released. Destruction releases it, so a failed test
 /// never leaves a worker blocked.
 class BlockedTransportGate
@@ -80,6 +81,7 @@ private:
 
     std::shared_ptr<State> _state = std::make_shared<State>();
 };
+
 }  // namespace
 
 void GPSReceiverTest::_logsFixTransitionsWithoutCoordinates()
@@ -92,13 +94,11 @@ void GPSReceiverTest::_logsFixTransitionsWithoutCoordinates()
     const QString category = QStringLiteral("GPS.Receiver.GPSReceiver");
     const TestFixtures::LoggingCategoryFixture logging(category);
     const auto initialCount = GPSTest::debugMessages(category).size();
-    expectLogMessage("GPS.Receiver.GPSReceiver", QtDebugMsg,
-                     QRegularExpression(QStringLiteral("Receiver fix changed:")));
+    expectLogMessage("GPS.Receiver.GPSReceiver", QtDebugMsg, QRegularExpression(QStringLiteral("Receiver fix changed:")));
     worker->position(fixReport(GPSFixQuality::Fix3D));
     verifyExpectedLogMessage();
     QCOMPARE(GPSTest::debugMessages(category).size(), initialCount + 1);
-    expectLogMessage("GPS.Receiver.GPSReceiver", QtDebugMsg,
-                     QRegularExpression(QStringLiteral("Receiver fix changed: .*NoFix$")));
+    expectLogMessage("GPS.Receiver.GPSReceiver", QtDebugMsg, QRegularExpression(QStringLiteral("Receiver fix changed: .*NoFix$")));
     worker->position(fixReport(GPSFixQuality::NoFix));
     verifyExpectedLogMessage();
     QCOMPARE(GPSTest::debugMessages(category).size(), initialCount + 2);
@@ -106,8 +106,7 @@ void GPSReceiverTest::_logsFixTransitionsWithoutCoordinates()
     worker->position(fixReport(GPSFixQuality::NoFix));
     QCOMPARE(GPSTest::debugMessages(category).size(), initialCount + 2);
     for (const QString& message : GPSTest::debugMessages(category)) {
-        QVERIFY2(QRegularExpression(QStringLiteral("^Receiver fix changed: [\\w:]+$")).match(message).hasMatch(),
-                 qPrintable(message));
+        QVERIFY2(QRegularExpression(QStringLiteral("^Receiver fix changed: [\\w:]+$")).match(message).hasMatch(), qPrintable(message));
     }
 }
 
@@ -176,8 +175,7 @@ void GPSReceiverTest::_outputOverflowWarning()
 
     // A connection or input problem takes precedence, and the warning returns once it clears.
     worker->input(GPSInputProblem::NotGNSS);
-    QCOMPARE(receiver.errorMessage(),
-             QStringLiteral("Receiving data that isn't GNSS output. Check the device and baud rate."));
+    QCOMPARE(receiver.errorMessage(), QStringLiteral("Receiving data that isn't GNSS output. Check the device and baud rate."));
     worker->input(GPSInputProblem::None);
     QCOMPARE(receiver.errorMessage(), warning);
 
@@ -326,9 +324,7 @@ void GPSReceiverTest::_fixedBasePositionIsGcsPosition()
     ScriptedGPSReceiver harness(nullptr, {.positions = &positions});
     auto& receiver = harness.receiver;
     auto configuration = receiverConfiguration();
-    configuration.base.mode = GPSBaseStationConfig::Fixed{
-        .position = {.latitudeDegrees = 47.5, .longitudeDegrees = 8.25, .altitudeMeters = 480.0f},
-        .accuracyMeters = 0.0f};
+    configuration.base.mode = GPSBaseStationConfig::Fixed{.position = {.latitudeDegrees = 47.5, .longitudeDegrees = 8.25, .altitudeMeters = 480.0f}, .accuracyMeters = 0.0f};
     QVERIFY(connectOverTcp(receiver, configuration));
     auto* worker = harness.workers.current();
     QVERIFY(worker);
@@ -356,8 +352,7 @@ void GPSReceiverTest::_surveyedBasePositionIsGcsPosition()
     ScriptedGPSReceiver harness(nullptr, {.positions = &positions});
     auto& receiver = harness.receiver;
     auto configuration = receiverConfiguration();
-    configuration.base.mode =
-        GPSBaseStationConfig::SurveyIn{.accuracyMeters = 2.0, .duration = std::chrono::seconds{180}};
+    configuration.base.mode = GPSBaseStationConfig::SurveyIn{.accuracyMeters = 2.0, .duration = std::chrono::seconds{180}};
     QVERIFY(connectOverTcp(receiver, configuration));
     auto* worker = harness.workers.current();
     QVERIFY(worker);
@@ -399,10 +394,9 @@ void GPSReceiverTest::_retiredWorkerCannotUpdateReplacement()
     BlockedTransportGate firstGate;
     BlockedTransportGate secondGate;
     int workers = 0;
-    receiver.setWorkerFactory(
-        [&](GPSReceiverWorker::TransportFactory, GPSType type, const GPSReceiverConfig& config, QObject* parent) {
-            return new GPSReceiverWorker((workers++ == 0 ? firstGate : secondGate).factory(), type, config, parent);
-        });
+    receiver.setWorkerFactory([&](GPSReceiverWorker::TransportFactory, GPSType type, const GPSReceiverConfig& config, QObject* parent) {
+        return new GPSReceiverWorker((workers++ == 0 ? firstGate : secondGate).factory(), type, config, parent);
+    });
     QList<QByteArray> routed;
     captureVehicleFrames(corrections, routed);
     const QString instance = QStringLiteral("tcp:rtk.test:2101");
@@ -427,8 +421,7 @@ void GPSReceiverTest::_retiredWorkerCannotUpdateReplacement()
     emit first->satelliteInfoUpdated(satellites);
     QTRY_VERIFY_WITH_TIMEOUT(receiver.facts()->telemetryAvailable(), TestTimeout::shortMs());
     QVERIFY(facts.valid()->rawValue().toBool());
-    QCOMPARE(facts.currentBasePosition(),
-             std::optional(GPSBaseStationConfig::Fixed{.position = survey.position, .accuracyMeters = 1.5f}));
+    QCOMPARE(facts.currentBasePosition(), std::optional(GPSBaseStationConfig::Fixed{.position = survey.position, .accuracyMeters = 1.5f}));
     QCOMPARE(facts.currentAccuracy()->rawValue().toDouble(), 1.5);
     QCOMPARE(facts.currentDuration()->rawValue().toLongLong(), 4294967295LL);
     QCOMPARE(solution(facts), (Solution{.inView = 2, .used = 7}));
@@ -445,8 +438,7 @@ void GPSReceiverTest::_retiredWorkerCannotUpdateReplacement()
     emit first->satelliteInfoUpdated(satellites);
     emit first->positionUpdated(fixReport(GPSFixQuality::Unknown));
     emit first->receiverReady();
-    emit first->connectionError(GPSConnectionError::ConfigFailed,
-                                QStringLiteral("Retired receiver configuration failure"));
+    emit first->connectionError(GPSConnectionError::ConfigFailed, QStringLiteral("Retired receiver configuration failure"));
     emit first->connectionError(GPSConnectionError::DeviceError);
     // Replacing the connection retires the first worker.
     receiver.disconnectReceiver();
@@ -478,8 +470,7 @@ void GPSReceiverTest::_retiredWorkerCannotUpdateReplacement()
     QVERIFY(firstGate.sawCancellation());
     QVERIFY(receiver.facts()->telemetryAvailable());
 
-    expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("GPS device error, connection lost")));
+    expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("GPS device error, connection lost")));
     const QPointer<GPSReceiverWorker> second = receiver.findChild<GPSReceiverWorker*>();
     QVERIFY(second);
     emit second->connectionError(GPSConnectionError::DeviceError);
@@ -552,8 +543,7 @@ void GPSReceiverTest::_shutdownJoinsRetiredWorkers()
     QVERIFY(active && active != retired);
     if (!cooperative) {
         QVERIFY(gate.waitEntered(TestTimeout::mediumMs()));
-        expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("worker did not stop within")));
+        expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("worker did not stop within")));
     }
 
     // At application exit no event loop deletes finished workers, so shutdown joins them without one.
@@ -612,20 +602,15 @@ void GPSReceiverTest::_udpPositionOnlyReceiver()
         [&](quint16 candidate) {
             configuration.udpPort = candidate;
             receiver.setConfiguration(configuration);
-            const auto settled = [&receiver] {
-                return receiver.facts()->telemetryAvailable() || !receiver.hasReceiver();
-            };
-            return receiver.connectReceiver() &&
-                   UnitTest::waitForCondition(settled, TestTimeout::mediumMs(), QStringLiteral("receiver settled")) &&
-                   receiver.facts()->telemetryAvailable();
+            const auto settled = [&receiver] { return receiver.facts()->telemetryAvailable() || !receiver.hasReceiver(); };
+            return receiver.connectReceiver() && UnitTest::waitForCondition(settled, TestTimeout::mediumMs(), QStringLiteral("receiver settled")) &&
+                receiver.facts()->telemetryAvailable();
         },
         failures);
     if (failures > 0) {
         // Another process took a probed port before the worker bound it; the next port was tried.
-        ignoreLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("^Failed to open GPS receiver transport")));
-        ignoreLogMessage("GPS.Transport.UDPGPSTransport", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("^Cannot listen for receiver data on UDP port")));
+        ignoreLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Failed to open GPS receiver transport")));
+        ignoreLogMessage("GPS.Transport.UDPGPSTransport", QtWarningMsg, QRegularExpression(QStringLiteral("^Cannot listen for receiver data on UDP port")));
     }
     QVERIFY(port);
     QCOMPARE(receiver.activeRole(), RTKSettings::Passive);
@@ -637,16 +622,15 @@ void GPSReceiverTest::_udpPositionOnlyReceiver()
     QVERIFY(!worker->_endsWhenIdle);
 
     QByteArray stream;
-    for (const QByteArray& body : {QByteArray("$GPRMC,092750.000,A,5321.6802,N,00630.3372,W,0.02,31.66,280511,,,A"),
-                                   QByteArray("$GPGST,092750.000,1,1,1,0,1,1,2"),
+    for (const QByteArray& body : {QByteArray("$GPRMC,092750.000,A,5321.6802,N,00630.3372,W,0.02,31.66,280511,,,A"), QByteArray("$GPGST,092750.000,1,1,1,0,1,1,2"),
                                    QByteArray("$GPGGA,092750.000,5321.6802,N,00630.3372,W,1,8,1.03,61.7,M,55.2,M,,")}) {
         stream += NMEAUtils::repairChecksum(body);
     }
     stream += GPSTest::rtcmMessage(1005, 20);
     QUdpSocket sender;
-    QTRY_VERIFY_WITH_TIMEOUT(sender.writeDatagram(stream, QHostAddress::LocalHost, port) == stream.size() &&
-                                 receiver.acceptedPositionObservation(GPSObservation::PositionUse::GroundStation),
-                             TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(
+        sender.writeDatagram(stream, QHostAddress::LocalHost, port) == stream.size() && receiver.acceptedPositionObservation(GPSObservation::PositionUse::GroundStation),
+        TestTimeout::mediumMs());
     const auto observation = receiver.acceptedPositionObservation(GPSObservation::PositionUse::Gga);
     QVERIFY(observation);
     QCOMPARE(observation->altitudeDatum, GPSAltitudeDatum::MeanSeaLevel);
@@ -699,24 +683,18 @@ void GPSReceiverTest::_passiveInputStatus_data()
                              << QStringLiteral(
                                     "No data from the receiver on rtk.test:2101. Check the device and "
                                     "that no other program is using it.");
-    QTest::newRow("not-gnss") << GPSInputProblem::NotGNSS << none << true << QString()
-                              << QStringLiteral(
-                                     "Receiving data that isn't GNSS output. Check the device and baud rate.");
-    QTest::newRow("ubx") << GPSInputProblem::NoPositions << static_cast<int>(GPSType::ublox) << true
-                         << QStringLiteral("u-blox (UBX)")
+    QTest::newRow("not-gnss") << GPSInputProblem::NotGNSS << none << true << QString() << QStringLiteral("Receiving data that isn't GNSS output. Check the device and baud rate.");
+    QTest::newRow("ubx") << GPSInputProblem::NoPositions << static_cast<int>(GPSType::ublox) << true << QStringLiteral("u-blox (UBX)")
                          << QStringLiteral(
                                 "Receiving u-blox UBX data without position messages. Enable NAV-PVT or "
                                 "NMEA output.");
-    QTest::newRow("sbf") << GPSInputProblem::NoPositions << static_cast<int>(GPSType::septentrio) << true
-                         << QStringLiteral("Septentrio (SBF)")
+    QTest::newRow("sbf") << GPSInputProblem::NoPositions << static_cast<int>(GPSType::septentrio) << true << QStringLiteral("Septentrio (SBF)")
                          << QStringLiteral(
                                 "Receiving Septentrio SBF data without position messages. Enable "
                                 "PVTGeodetic or NMEA output.");
-    QTest::newRow("nmea") << GPSInputProblem::NoPositions << static_cast<int>(GPSType::passive) << true
-                          << QStringLiteral("NMEA")
+    QTest::newRow("nmea") << GPSInputProblem::NoPositions << static_cast<int>(GPSType::passive) << true << QStringLiteral("NMEA")
                           << QStringLiteral("Receiving NMEA data without position messages. Enable GGA output.");
-    QTest::newRow("corrections-forwarded")
-        << GPSInputProblem::CorrectionsOnly << none << true << QString() << QString();
+    QTest::newRow("corrections-forwarded") << GPSInputProblem::CorrectionsOnly << none << true << QString() << QString();
     QTest::newRow("corrections-dropped") << GPSInputProblem::CorrectionsOnly << none << false << QString()
                                          << QStringLiteral(
                                                 "Receiving RTCM corrections without position messages. "
@@ -767,8 +745,7 @@ void GPSReceiverTest::_openFailureNamesCause()
     GPSReceiverFactGroup& facts = *receiver.facts();
     QSignalSpy connected(&facts, &FactGroup::telemetryAvailableChanged);
     QVERIFY(receiver.connectReceiver());
-    expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Failed to open GPS receiver transport")));
+    expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to open GPS receiver transport")));
     harness.workers.current()->fail(GPSConnectionError::OpenFailed, QStringLiteral("Connection refused"));
     verifyExpectedLogMessage();
     QCOMPARE(receiver.errorMessage(), QStringLiteral("Failed to open the receiver: Connection refused."));
@@ -795,10 +772,7 @@ void GPSReceiverTest::_serialPortEntries()
          .boardType = QGCSerialPortInfo::BoardTypePixhawk,
          .boardName = QStringLiteral("CubeOrange"),
          .description = QStringLiteral("CubeOrange+")},
-        {.systemLocation = QStringLiteral("/dev/ttyACM2"),
-         .portName = QStringLiteral("ttyACM2"),
-         .boardName = {},
-         .description = QStringLiteral("STLINK-V3")},
+        {.systemLocation = QStringLiteral("/dev/ttyACM2"), .portName = QStringLiteral("ttyACM2"), .boardName = {}, .description = QStringLiteral("STLINK-V3")},
         {.systemLocation = QStringLiteral("/dev/ttyUSB0"),
          .portName = QStringLiteral("ttyUSB0"),
          .boardType = QGCSerialPortInfo::BoardTypeSiKRadio,
@@ -825,13 +799,14 @@ void GPSReceiverTest::_serialPortEntries()
         return values;
     };
     // The picker shows the device's name and path, and stores the path.
-    QCOMPARE(entries(&GPSSerialPortEntry::label), (QStringList{
-                                                      QStringLiteral("u-blox GNSS receiver – /dev/ttyACM0"),
-                                                      QStringLiteral("CubeOrange+ – /dev/ttyACM1 (in use)"),
-                                                      QStringLiteral("STLINK-V3 – /dev/ttyACM2"),
-                                                      QStringLiteral("SiK Radio – /dev/ttyUSB0"),
-                                                      QStringLiteral("/dev/ttyS0"),
-                                                  }));
+    QCOMPARE(entries(&GPSSerialPortEntry::label),
+             (QStringList{
+                 QStringLiteral("u-blox GNSS receiver – /dev/ttyACM0"),
+                 QStringLiteral("CubeOrange+ – /dev/ttyACM1 (in use)"),
+                 QStringLiteral("STLINK-V3 – /dev/ttyACM2"),
+                 QStringLiteral("SiK Radio – /dev/ttyUSB0"),
+                 QStringLiteral("/dev/ttyS0"),
+             }));
     QCOMPARE(entries(&GPSSerialPortEntry::value).first(), QStringLiteral("/dev/ttyACM0"));
 
     // The mark follows the vehicle link at the next scan; the receiver's own claim never marks its port, even while
@@ -914,8 +889,7 @@ void GPSReceiverTest::_stableNamedPortsInUse()
     for (const GPSSerialPortEntry& entry : receiver.serialPortEntries()) {
         labels.append(entry.label);
     }
-    QCOMPARE(labels, (QStringList{QStringLiteral("u-blox GNSS receiver – /test/usb/001/004"),
-                                  QStringLiteral("FT231X USB UART – /test/usb/001/005 (in use)")}));
+    QCOMPARE(labels, (QStringList{QStringLiteral("u-blox GNSS receiver – /test/usb/001/004"), QStringLiteral("FT231X USB UART – /test/usb/001/005 (in use)")}));
 }
 
 void GPSReceiverTest::_serialReservationSurvivesDelayedStop()
@@ -924,11 +898,8 @@ void GPSReceiverTest::_serialReservationSurvivesDelayedStop()
     GPSReceiver receiver;
     BlockedTransportGate gate;
     receiver.setConfiguration(receiverConfiguration(kPassiveManufacturer));
-    receiver._serialTransportFactory = [factory = gate.factory()](const QString&, GPSCancelToken cancelToken) {
-        return factory(std::move(cancelToken));
-    };
-    QVERIFY(receiver.connectSerial(QStringLiteral("/test/selected"), GPSType::passive, 115200, false,
-                                   serial.manager.reservePort(QStringLiteral("/test/selected"))));
+    receiver._serialTransportFactory = [factory = gate.factory()](const QString&, GPSCancelToken cancelToken) { return factory(std::move(cancelToken)); };
+    QVERIFY(receiver.connectSerial(QStringLiteral("/test/selected"), GPSType::passive, 115200, false, serial.manager.reservePort(QStringLiteral("/test/selected"))));
     QTRY_VERIFY_WITH_TIMEOUT(gate.entered(), TestTimeout::mediumMs());
     QPointer<GPSReceiverWorker> worker = receiver.findChild<GPSReceiverWorker*>();
     QVERIFY(worker);
@@ -949,6 +920,7 @@ void GPSReceiverTest::_serialReservationSurvivesDelayedStop()
 }
 
 namespace {
+
 struct PassiveTransportState
 {
     std::atomic_uint baud = 0;
@@ -958,8 +930,7 @@ struct PassiveTransportState
     QSemaphore releaseRead;
 };
 
-std::unique_ptr<GPSTransport> makePassiveTestTransport(GPSCancelToken cancelToken,
-                                                       const std::shared_ptr<PassiveTransportState>& state)
+std::unique_ptr<GPSTransport> makePassiveTestTransport(GPSCancelToken cancelToken, const std::shared_ptr<PassiveTransportState>& state)
 {
     auto transport = std::make_unique<ScriptedReceiver>(std::move(cancelToken));
     transport->setBaudrateHandler([state](unsigned baud) -> std::optional<bool> {
@@ -972,13 +943,13 @@ std::unique_ptr<GPSTransport> makePassiveTestTransport(GPSCancelToken cancelToke
         state->releaseRead.acquire();
         return GPSReadResult{GPSReadStatus::Cancelled};
     });
-    transport->setWriteHandler(
-        [state](const QByteArray&, const ScriptedReceiver::WriteContext&) -> std::optional<GPSWriteResult> {
-            ++state->writes;
-            return GPSWriteResult{GPSWriteStatus::Error};
-        });
+    transport->setWriteHandler([state](const QByteArray&, const ScriptedReceiver::WriteContext&) -> std::optional<GPSWriteResult> {
+        ++state->writes;
+        return GPSWriteResult{GPSWriteStatus::Error};
+    });
     return transport;
 }
+
 }  // namespace
 
 void GPSReceiverTest::_manualPassiveBaudPreserved_data()
@@ -997,14 +968,11 @@ void GPSReceiverTest::_manualPassiveBaudPreserved()
     auto configuration = serialConfiguration(kPassiveManufacturer, QStringLiteral("/test/passive"), baud);
     configuration.autoConnect = false;
     receiver.setConfiguration(configuration);
-    receiver._serialTransportFactory = [state](const QString&, GPSCancelToken cancelToken) {
-        return makePassiveTestTransport(std::move(cancelToken), state);
-    };
+    receiver._serialTransportFactory = [state](const QString&, GPSCancelToken cancelToken) { return makePassiveTestTransport(std::move(cancelToken), state); };
     const auto releaseWorker = qScopeGuard([&] { state->releaseRead.release(); });
     // The user's Connect claims the port through the application's serial ports.
     QVERIFY(receiver.connectReceiver());
-    QTRY_VERIFY_WITH_TIMEOUT(receiver.facts()->telemetryAvailable() && state->reading.available() > 0,
-                             TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(receiver.facts()->telemetryAvailable() && state->reading.available() > 0, TestTimeout::mediumMs());
     QCOMPARE(state->baud.load(), baud);
     QCOMPARE(state->baudChanges.load(), 1U);
     QCOMPARE(state->writes.load(), 0U);

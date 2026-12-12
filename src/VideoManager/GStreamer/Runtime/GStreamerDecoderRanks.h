@@ -2,8 +2,9 @@
 
 #include <cstdint>
 #include <functional>
-#include <gst/gst.h>
 #include <optional>
+
+#include <gst/gst.h>
 
 #include <QtCore/QByteArray>
 #include <QtCore/QHash>

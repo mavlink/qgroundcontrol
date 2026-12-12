@@ -28,8 +28,7 @@ void RTCMMAVLinkVehicleTest::_admissionFollowsLinkLifetime()
 
     const GPSRTCMPacket packet{0, QByteArray(RTCMMAVLinkPacket::kFragmentLen, 'R')};
     QVERIFY(destinations.first()(packet));
-    expectLogMessage("GPS.Corrections.RTCMMavlink", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("RTCM packet exceeds MAVLink payload limit")));
+    expectLogMessage("GPS.Corrections.RTCMMavlink", QtWarningMsg, QRegularExpression(QStringLiteral("RTCM packet exceeds MAVLink payload limit")));
     QVERIFY(!destinations.first()({0, packet.data + 'R'}));
     verifyExpectedLogMessage();
 
@@ -54,8 +53,7 @@ void RTCMMAVLinkVehicleTest::_replayExcludedFromLiveAdmissions()
         tlog.append(reinterpret_cast<const char*>(&timestamp), sizeof(timestamp));
         mavlink_message_t heartbeat{};
         // Heartbeat-only replay must not start the test connect sequence.
-        mavlink_msg_heartbeat_pack(1, MAV_COMP_ID_AUTOPILOT1, &heartbeat, MAV_TYPE_GENERIC, MAV_AUTOPILOT_PX4, 0, 0,
-                                   MAV_STATE_ACTIVE);
+        mavlink_msg_heartbeat_pack(1, MAV_COMP_ID_AUTOPILOT1, &heartbeat, MAV_TYPE_GENERIC, MAV_AUTOPILOT_PX4, 0, 0, MAV_STATE_ACTIVE);
         uint8_t buffer[MAVLINK_MAX_PACKET_LEN]{};
         const int size = mavlink_msg_to_send_buffer(buffer, &heartbeat);
         tlog.append(reinterpret_cast<const char*>(buffer), size);

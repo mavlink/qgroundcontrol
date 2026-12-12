@@ -15,7 +15,9 @@
 #include "Vehicle.h"
 #include "VehicleSigningController.h"
 
-MockLinkSigningTest::MockLinkSigningTest(QObject* parent) : VehicleTest(parent) {}
+MockLinkSigningTest::MockLinkSigningTest(QObject* parent)
+    : VehicleTest(parent)
+{}
 
 void MockLinkSigningTest::initTestCase()
 {
@@ -53,8 +55,7 @@ void MockLinkSigningTest::_testSendSetupSigning()
 
     vehicle()->signingController()->enable(QStringLiteral("TestKey"));
 
-    QVERIFY_TRUE_WAIT(mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_SETUP_SIGNING) >= 2,
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_SETUP_SIGNING) >= 2, TestTimeout::mediumMs());
     QVERIFY(mockLink()->signingEnabled());
 
     QVERIFY_TRUE_WAIT(vehicle()->signingController()->signingStatus().enabled, TestTimeout::mediumMs());
@@ -76,8 +77,7 @@ void MockLinkSigningTest::_testSendDisableSigning()
     mockLink()->clearReceivedMavlinkMessageCounts();
     vehicle()->signingController()->disable();
 
-    QVERIFY_TRUE_WAIT(mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_SETUP_SIGNING) >= 2,
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_SETUP_SIGNING) >= 2, TestTimeout::mediumMs());
     QVERIFY(!mockLink()->signingEnabled());
 
     QVERIFY_TRUE_WAIT(!vehicle()->signingController()->signingStatus().enabled, TestTimeout::mediumMs());
@@ -89,12 +89,8 @@ void MockLinkSigningTest::_testSigningEnableTimeout()
     QVERIFY(vehicle());
     QVERIFY(mockLink());
 
-    expectLogMessage("MAVLink.SigningController",
-                     QtWarningMsg,
-                     QRegularExpression("signing operation failed: Timeout"));
-    expectLogMessage("Vehicle.SigningController",
-                     QtWarningMsg,
-                     QRegularExpression("signing failed: Timeout"));
+    expectLogMessage("MAVLink.SigningController", QtWarningMsg, QRegularExpression("signing operation failed: Timeout"));
+    expectLogMessage("Vehicle.SigningController", QtWarningMsg, QRegularExpression("signing failed: Timeout"));
     expectAppMessage(QRegularExpression("Signing setup not confirmed by vehicle"));
 
     auto* signingKeys = MAVLinkSigningKeys::instance();
@@ -157,12 +153,8 @@ void MockLinkSigningTest::_testSigningPendingState()
     // Comm is lost, so only the FSM timeout resolves this — shorten it to avoid the production 5s wait.
     SigningController::setTimeoutForTesting(std::chrono::milliseconds(500));
     mockLink()->setCommLost(true);
-    expectLogMessage("MAVLink.SigningController",
-                     QtWarningMsg,
-                     QRegularExpression("signing operation failed: Timeout"));
-    expectLogMessage("Vehicle.SigningController",
-                     QtWarningMsg,
-                     QRegularExpression("signing failed: Timeout"));
+    expectLogMessage("MAVLink.SigningController", QtWarningMsg, QRegularExpression("signing operation failed: Timeout"));
+    expectLogMessage("Vehicle.SigningController", QtWarningMsg, QRegularExpression("signing failed: Timeout"));
     expectAppMessage(QRegularExpression("Signing setup not confirmed by vehicle"));
 
     vehicle()->signingController()->enable(QStringLiteral("PendingKey"));
@@ -267,7 +259,7 @@ void MockLinkSigningTest::_testMissionTransferWithSigningEnabled()
     missionManager->writeMissionItems(missionItems);
     QVERIFY(missionManager->inProgress());
     QTRY_COMPARE_WITH_TIMEOUT(sendCompleteSpy.count(), 1, TestTimeout::mediumMs());
-    QCOMPARE(sendCompleteSpy.takeFirst().at(0).toBool(), false); // error == false
+    QCOMPARE(sendCompleteSpy.takeFirst().at(0).toBool(), false);  // error == false
 
     // Read back: replies (MISSION_COUNT/MISSION_ITEM_INT/MISSION_ACK) are encoded on the outgoing channel
     QSignalSpy newItemsSpy(missionManager, &MissionManager::newMissionItemsAvailable);
@@ -275,9 +267,9 @@ void MockLinkSigningTest::_testMissionTransferWithSigningEnabled()
     QTRY_COMPARE_WITH_TIMEOUT(newItemsSpy.count(), 1, TestTimeout::mediumMs());
     QVERIFY(!missionManager->inProgress());
 
-    int expectedCount = 2; // home item is stripped on read for PX4
+    int expectedCount = 2;  // home item is stripped on read for PX4
     if (mockLink()->getFirmwareType() == MAV_AUTOPILOT_ARDUPILOTMEGA) {
-        expectedCount++; // Home position at index 0 comes from vehicle
+        expectedCount++;    // Home position at index 0 comes from vehicle
     }
     QCOMPARE(missionManager->missionItems().count(), expectedCount);
 

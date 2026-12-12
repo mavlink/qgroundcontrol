@@ -22,18 +22,18 @@ class SettingsFact : public Fact
     // clang-format on
 
 public:
-    explicit SettingsFact(QObject *parent = nullptr);
-    explicit SettingsFact(const QString &settingsGroup, FactMetaData *metaData, QObject *parent = nullptr);
-    explicit SettingsFact(const SettingsFact &other, QObject *parent = nullptr);
+    explicit SettingsFact(QObject* parent = nullptr);
+    explicit SettingsFact(const QString& settingsGroup, FactMetaData* metaData, QObject* parent = nullptr);
+    explicit SettingsFact(const SettingsFact& other, QObject* parent = nullptr);
     ~SettingsFact();
 
-    const SettingsFact &operator=(const SettingsFact &other);
+    const SettingsFact& operator=(const SettingsFact& other);
 
     // Must be called before any references to fact
     void setUserVisible(bool userVisible) { _userVisible = userVisible; }
 
 private slots:
-    void _rawValueChanged(const QVariant &value);
+    void _rawValueChanged(const QVariant& value);
 
 private:
     QString _settingsGroup;

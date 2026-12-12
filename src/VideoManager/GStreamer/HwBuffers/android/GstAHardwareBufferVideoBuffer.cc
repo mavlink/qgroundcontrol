@@ -4,17 +4,18 @@
 
 #include <android/hardware_buffer.h>
 #include <atomic>
+#include <memory>
+
 #include <gst/android/gstandroid.h>
 #include <gst/gl/gstglsyncmeta.h>
 #include <gst/video/video.h>
-#include <memory>
-#include <rhi/qrhi.h>
-#include <rhi/qrhi_platform.h>
 
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QSize>
 #include <QtGui/QOpenGLContext>
 #include <QtGui/QOpenGLFunctions>
+#include <rhi/qrhi.h>
+#include <rhi/qrhi_platform.h>
 
 #include "GstEglHelpers.h"
 #include "GstHwImportPreflight.h"
@@ -118,8 +119,7 @@ void waitProducerComplete(GstBuffer* buffer)
 
 }  // namespace
 
-GstAHardwareBufferVideoBuffer::GstAHardwareBufferVideoBuffer(GstSample* sample, const GstVideoInfo& videoInfo,
-                                                             const QVideoFrameFormat& format, EGLDisplay eglDisplay)
+GstAHardwareBufferVideoBuffer::GstAHardwareBufferVideoBuffer(GstSample* sample, const GstVideoInfo& videoInfo, const QVideoFrameFormat& format, EGLDisplay eglDisplay)
     : GstHwVideoBuffer(sample, videoInfo, format)
     , _eglDisplay(eglDisplay)
 {}
@@ -130,16 +130,16 @@ GstAHardwareBufferVideoBuffer::GstAHardwareBufferVideoBuffer(GstSample* sample, 
 QMatrix4x4 GstAHardwareBufferVideoBuffer::externalTextureMatrix() const
 {
     // A crop inset or rotation, should a device need one, would come from GstVideoCropMeta.
-    static const QMatrix4x4 flipV(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f,
-                                  0.0f, 1.0f);
+    static const QMatrix4x4 flipV(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f);
     return flipV;
 }
 
 bool GstAHardwareBufferVideoBuffer::validatePlaneHandles() const
 {
     return validatePlanes([](GstMemory* mem) {
-        if (!mem || !gst_is_ahardware_buffer_memory(mem))
+        if (!mem || !gst_is_ahardware_buffer_memory(mem)) {
             return false;
+        }
         return gst_ahardware_buffer_memory_get_buffer(GST_AHARDWARE_BUFFER_MEMORY_CAST(mem)) != nullptr;
     });
 }
@@ -172,15 +172,12 @@ QVideoFrameTexturesUPtr GstAHardwareBufferVideoBuffer::importTextures(QRhi& rhi,
         return {};
     }
 
-    static const auto eglGetNativeClientBufferANDROID_ =
-        reinterpret_cast<PFNEGLGETNATIVECLIENTBUFFERANDROIDPROC>(eglGetProcAddress("eglGetNativeClientBufferANDROID"));
-    static const auto eglCreateImageKHR_ =
-        reinterpret_cast<PFNEGLCREATEIMAGEKHRPROC>(eglGetProcAddress("eglCreateImageKHR"));
+    static const auto eglGetNativeClientBufferANDROID_ = reinterpret_cast<PFNEGLGETNATIVECLIENTBUFFERANDROIDPROC>(eglGetProcAddress("eglGetNativeClientBufferANDROID"));
+    static const auto eglCreateImageKHR_ = reinterpret_cast<PFNEGLCREATEIMAGEKHRPROC>(eglGetProcAddress("eglCreateImageKHR"));
     const auto eglDestroyImageKHR_ = GstEglHelpers::destroyImageKHR();
     const auto glEGLImageTargetTexture2DOES_ = GstEglHelpers::imageTargetTexture2D();
 
-    if (!eglGetNativeClientBufferANDROID_ || !eglCreateImageKHR_ || !eglDestroyImageKHR_ ||
-        !glEGLImageTargetTexture2DOES_) {
+    if (!eglGetNativeClientBufferANDROID_ || !eglCreateImageKHR_ || !eglDestroyImageKHR_ || !glEGLImageTargetTexture2DOES_) {
         disableImport("required EGL/GL functions unavailable");
         return {};
     }
@@ -195,9 +192,7 @@ QVideoFrameTexturesUPtr GstAHardwareBufferVideoBuffer::importTextures(QRhi& rhi,
 
     // Before the import: a frame Qt can't wrap must not cost one.
     const QSize frameSize = _format.frameSize();
-    if (!GstHwImportPreflight::preflightOrRecord(rhi, HwVideoBufferPath::AHardwareBuffer,
-                                                 QVideoFrameFormat::Format_SamplerExternalOES, frameSize,
-                                                 QRhiTexture::ExternalOES)) {
+    if (!GstHwImportPreflight::preflightOrRecord(rhi, HwVideoBufferPath::AHardwareBuffer, QVideoFrameFormat::Format_SamplerExternalOES, frameSize, QRhiTexture::ExternalOES)) {
         return {};
     }
 
@@ -209,11 +204,9 @@ QVideoFrameTexturesUPtr GstAHardwareBufferVideoBuffer::importTextures(QRhi& rhi,
     }
 
     const EGLint attribs[] = {EGL_NONE};
-    const EGLImageKHR image =
-        eglCreateImageKHR_(eglDpy, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, clientBuffer, attribs);
+    const EGLImageKHR image = eglCreateImageKHR_(eglDpy, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, clientBuffer, attribs);
     if (image == EGL_NO_IMAGE_KHR) {
-        QGC_HW_WARN_ONCE(GstAHWBufLog,
-                         "eglCreateImageKHR failed, err=" << Qt::hex << eglGetError() << "; frame not shown");
+        QGC_HW_WARN_ONCE(GstAHWBufLog, "eglCreateImageKHR failed, err=" << Qt::hex << eglGetError() << "; frame not shown");
         noteImportRefused();
         return {};
     }
@@ -229,8 +222,7 @@ QVideoFrameTexturesUPtr GstAHardwareBufferVideoBuffer::importTextures(QRhi& rhi,
     glEGLImageTargetTexture2DOES_(GL_TEXTURE_EXTERNAL_OES, image);
     // A failed bind leaves an empty texture, which would show black.
     if (const GLenum glErr = functions.glGetError(); glErr != GL_NO_ERROR) {
-        QGC_HW_WARN_ONCE(GstAHWBufLog, "glEGLImageTargetTexture2DOES failed, glError="
-                                           << Qt::hex << glErr << "eglError=" << eglGetError() << "; frame not shown");
+        QGC_HW_WARN_ONCE(GstAHWBufLog, "glEGLImageTargetTexture2DOES failed, glError=" << Qt::hex << glErr << "eglError=" << eglGetError() << "; frame not shown");
         functions.glDeleteTextures(1, &name);
         eglDestroyImageKHR_(eglDpy, image);
         noteImportRefused();
@@ -239,8 +231,7 @@ QVideoFrameTexturesUPtr GstAHardwareBufferVideoBuffer::importTextures(QRhi& rhi,
     s_consecutiveImportFailures.store(0, std::memory_order_relaxed);
 
     // Each frame has an import of its own, which its handles take over here and release.
-    return wrapTextures(rhi, std::make_unique<AhbTextureHandles>(refSample(), &rhi, eglDpy, image, name),
-                        GstAHWBufLog());
+    return wrapTextures(rhi, std::make_unique<AhbTextureHandles>(refSample(), &rhi, eglDpy, image, name), GstAHWBufLog());
 }
 
 namespace {
@@ -276,9 +267,7 @@ bool admitAhb(GstMemory*, const HwVideoBufferContext&)
     if ((display != EGL_NO_DISPLAY) && !otherRenderer && !s_importDisabled.load(std::memory_order_relaxed)) {
         return true;
     }
-    GstHwPathTelemetry::recordFallbackReason(
-        HwVideoBufferPath::AHardwareBuffer,
-        (display == EGL_NO_DISPLAY) ? HwFallbackReason::NoExt : HwFallbackReason::ImportUnsupported);
+    GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::AHardwareBuffer, (display == EGL_NO_DISPLAY) ? HwFallbackReason::NoExt : HwFallbackReason::ImportUnsupported);
     return false;
 }
 
@@ -288,10 +277,8 @@ constinit const HwPathDescriptor GstHwPaths::kAHardwareBuffer = {
     .path = HwVideoBufferPath::AHardwareBuffer,
     .matches = [](GstMemory* mem) -> bool { return gst_is_ahardware_buffer_memory(mem); },
     .admits = &admitAhb,
-    .construct = [](GstSample* sample, const GstVideoInfo& info, QVideoFrameFormat format,
-                    const HwVideoBufferContext&) -> std::unique_ptr<GstHwVideoBuffer> {
-        return std::make_unique<GstAHardwareBufferVideoBuffer>(sample, info, externalOesFormat(format),
-                                                               ahbEglDisplay());
+    .construct = [](GstSample* sample, const GstVideoInfo& info, QVideoFrameFormat format, const HwVideoBufferContext&) -> std::unique_ptr<GstHwVideoBuffer> {
+        return std::make_unique<GstAHardwareBufferVideoBuffer>(sample, info, externalOesFormat(format), ahbEglDisplay());
     },
     .resetCaches =
         [] {

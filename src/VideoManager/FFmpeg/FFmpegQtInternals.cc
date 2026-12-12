@@ -28,8 +28,7 @@ void chooseFormatsAsQt(AVCodecContext& context)
     context.get_format = QFFmpeg::getFormat;
 }
 
-void completeHardwareFrame([[maybe_unused]] const AVCodecContext& decoder, [[maybe_unused]] AVFrame& frame,
-                           [[maybe_unused]] FFmpegPointers::Buffer& framesContext)
+void completeHardwareFrame([[maybe_unused]] const AVCodecContext& decoder, [[maybe_unused]] AVFrame& frame, [[maybe_unused]] FFmpegPointers::Buffer& framesContext)
 {
 #ifdef Q_OS_ANDROID
     // As QFFmpeg::VideoRenderer::renderInternal() does on Android (QTBUG-108446).

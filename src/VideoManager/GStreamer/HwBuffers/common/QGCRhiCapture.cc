@@ -1,10 +1,9 @@
 #include "QGCRhiCapture.h"
 
-#include <rhi/qrhi.h>
-
 #include <QtCore/QRunnable>
 #include <QtQuick/QQuickWindow>
 #include <QtQuick/QSGRendererInterface>
+#include <rhi/qrhi.h>
 
 #include "GstHwPathRegistry.h"
 #include "HwBuffers.h"
@@ -33,6 +32,7 @@ QGC_LOGGING_CATEGORY(QGCRhiCaptureLog, "Video.GStreamer.HwBuffers.RhiCapture")
 namespace QGCRhiCapture {
 
 namespace {
+
 // The connected window, null after it is destroyed. Atomic because deviceSettled() reads it from any thread and the
 // destroyed lambda nulls it on the window's thread.
 std::atomic<QQuickWindow*> s_connectedWindow{nullptr};
@@ -73,9 +73,7 @@ void clearSnapshot()
 bool protectImmediateContext(ID3D11DeviceContext* context)
 {
     ID3D11Multithread* multithread = nullptr;
-    if (!context ||
-        FAILED(context->QueryInterface(__uuidof(ID3D11Multithread), reinterpret_cast<void**>(&multithread))) ||
-        !multithread) {
+    if (!context || FAILED(context->QueryInterface(__uuidof(ID3D11Multithread), reinterpret_cast<void**>(&multithread))) || !multithread) {
         return false;
     }
     (void) multithread->SetMultithreadProtected(TRUE);
@@ -101,18 +99,15 @@ void populateSnapshot(QRhi* rhi)
             if (protectImmediateContext(static_cast<ID3D11DeviceContext*>(h->context))) {
                 d3d11 = h->dev;
             } else {
-                qCWarning(QGCRhiCaptureLog)
-                    << "Qt's D3D11 immediate context isn't multithread-protected; GStreamer gets its own device";
+                qCWarning(QGCRhiCaptureLog) << "Qt's D3D11 immediate context isn't multithread-protected; GStreamer gets its own device";
             }
             // Sign-extend qint32 HighPart so it matches LARGE_INTEGER::QuadPart bit-for-bit.
-            luid = (static_cast<qint64>(h->adapterLuidHigh) << 32) |
-                   (static_cast<qint64>(h->adapterLuidLow) & 0xFFFFFFFFLL);
+            luid = (static_cast<qint64>(h->adapterLuidHigh) << 32) | (static_cast<qint64>(h->adapterLuidLow) & 0xFFFFFFFFLL);
         }
     }
     if (rhi->backend() == QRhi::D3D12) {
         if (auto* h = static_cast<const QRhiD3D12NativeHandles*>(rhi->nativeHandles())) {
-            luid = (static_cast<qint64>(h->adapterLuidHigh) << 32) |
-                   (static_cast<qint64>(h->adapterLuidLow) & 0xFFFFFFFFLL);
+            luid = (static_cast<qint64>(h->adapterLuidHigh) << 32) | (static_cast<qint64>(h->adapterLuidLow) & 0xFFFFFFFFLL);
         }
     }
 #endif
@@ -149,9 +144,7 @@ QRhi* rhiOf(QQuickWindow* window)
         return rhi;
     }
     const QSGRendererInterface* const rendererInterface = window->rendererInterface();
-    return rendererInterface
-               ? static_cast<QRhi*>(rendererInterface->getResource(window, QSGRendererInterface::RhiResource))
-               : nullptr;
+    return rendererInterface ? static_cast<QRhi*>(rendererInterface->getResource(window, QSGRendererInterface::RhiResource)) : nullptr;
 }
 
 /// Publishes the native device handles of @p window's QRhi, and that its scene graph is up. Render thread, where the
@@ -211,16 +204,17 @@ void setPublishedHandler(void (*handler)()) noexcept
 
 bool deviceSettled() noexcept
 {
-    return !s_connectedWindow.load(std::memory_order_acquire) || !s_rhiSceneGraph.load(std::memory_order_acquire) ||
-           s_sceneGraphUp.load(std::memory_order_acquire);
+    return !s_connectedWindow.load(std::memory_order_acquire) || !s_rhiSceneGraph.load(std::memory_order_acquire) || s_sceneGraphUp.load(std::memory_order_acquire);
 }
 
 void connectWindow(QQuickWindow* window)
 {
-    if (!window)
+    if (!window) {
         return;
-    if (s_connectedWindow.load(std::memory_order_acquire) == window)
+    }
+    if (s_connectedWindow.load(std::memory_order_acquire) == window) {
         return;  // idempotent — avoid duplicate connections
+    }
 
     // Window swap: the old window's QRhi can be torn down before the new window's SG initializes; withdraw it now so
     // no other thread dereferences a dead device across the gap.
@@ -240,10 +234,8 @@ void connectWindow(QQuickWindow* window)
     s_connectedWindow.store(window, std::memory_order_release);
     // sceneGraphInitialized fires on the render thread, at each initialisation of the scene graph: snapshot native
     // device pointers there so no other thread dereferences the QRhi.
-    s_connections[0] = QObject::connect(
-        window, &QQuickWindow::sceneGraphInitialized, window, [window]() { publishRhi(window); }, Qt::DirectConnection);
-    s_connections[1] =
-        QObject::connect(window, &QQuickWindow::sceneGraphInvalidated, window, &unpublishRhi, Qt::DirectConnection);
+    s_connections[0] = QObject::connect(window, &QQuickWindow::sceneGraphInitialized, window, [window]() { publishRhi(window); }, Qt::DirectConnection);
+    s_connections[1] = QObject::connect(window, &QQuickWindow::sceneGraphInvalidated, window, &unpublishRhi, Qt::DirectConnection);
     // Withdraw the snapshot when window is destroyed so a stale device is never handed out.
     s_connections[2] = QObject::connect(
         window, &QQuickWindow::destroyed, window,
@@ -255,8 +247,7 @@ void connectWindow(QQuickWindow* window)
 
     // SG already initialized (video init runs after first render) — publish on the render thread.
     if (window->isSceneGraphInitialized()) {
-        window->scheduleRenderJob(QRunnable::create([window]() { publishRhi(window); }),
-                                  QQuickWindow::BeforeSynchronizingStage);
+        window->scheduleRenderJob(QRunnable::create([window]() { publishRhi(window); }), QQuickWindow::BeforeSynchronizingStage);
         window->update();
     }
 }

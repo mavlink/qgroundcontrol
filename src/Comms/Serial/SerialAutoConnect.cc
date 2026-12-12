@@ -13,7 +13,8 @@
 QGC_LOGGING_CATEGORY(SerialAutoConnectLog, "Comms.Serial.SerialAutoConnect")
 
 SerialAutoConnect::SerialAutoConnect(SerialPortManager& ports, Connect connect)
-    : _ports(ports), _connect(std::move(connect))
+    : _ports(ports)
+    , _connect(std::move(connect))
 {
     qCDebug(SerialAutoConnectLog) << this;
 }
@@ -26,8 +27,7 @@ SerialAutoConnect::~SerialAutoConnect()
 void SerialAutoConnect::update(const QList<SerialPortManager::Port>& ports, const Options& options)
 {
     const auto isAbsentLocation = [&ports](const QString& location) {
-        return std::none_of(ports.cbegin(), ports.cend(),
-                            [&location](const auto& port) { return port.systemLocation == location; });
+        return std::none_of(ports.cbegin(), ports.cend(), [&location](const auto& port) { return port.systemLocation == location; });
     };
     const auto isAbsent = [&isAbsentLocation](const auto& entry) { return isAbsentLocation(entry.key()); };
     _identities.removeIf(isAbsent);
@@ -45,13 +45,11 @@ void SerialAutoConnect::update(const QList<SerialPortManager::Port>& ports, cons
 
     QSet<QString> seenDevices;
     for (const SerialPortManager::Port& port : ports) {
-        if (!_allowed(port.boardType, options) || port.bootloader ||
-            _ports.isAutoConnectExcluded(port.systemLocation)) {
+        if (!_allowed(port.boardType, options) || port.bootloader || _ports.isAutoConnectExcluded(port.systemLocation)) {
             continue;
         }
         // Select one MAVLink interface per physical device, even while its port is reserved or retrying.
-        if (!SerialPortManager::isPrimaryInterface(port, seenDevices) ||
-            !_ports.canAutoConnectPort(port.systemLocation)) {
+        if (!SerialPortManager::isPrimaryInterface(port, seenDevices) || !_ports.canAutoConnectPort(port.systemLocation)) {
             continue;
         }
         auto config = _configs.value(port.systemLocation);
@@ -66,8 +64,7 @@ void SerialAutoConnect::update(const QList<SerialPortManager::Port>& ports, cons
             continue;
         }
         _waitingPorts.remove(port.systemLocation);
-        auto* serialConfig = new SerialConfiguration(
-            QCoreApplication::translate("LinkManager", "%1 on %2 (AutoConnect)").arg(port.boardName, port.portName));
+        auto* serialConfig = new SerialConfiguration(QCoreApplication::translate("LinkManager", "%1 on %2 (AutoConnect)").arg(port.boardName, port.portName));
         serialConfig->setUsbDirect(port.boardType == QGCSerialPortInfo::BoardTypePixhawk);
         serialConfig->setSikRadio(port.boardType == QGCSerialPortInfo::BoardTypeSiKRadio);
         serialConfig->setBaud(port.boardType == QGCSerialPortInfo::BoardTypeSiKRadio ? 57600 : 115200);
@@ -84,13 +81,13 @@ void SerialAutoConnect::update(const QList<SerialPortManager::Port>& ports, cons
 bool SerialAutoConnect::_allowed(QGCSerialPortInfo::BoardType_t boardType, const Options& options)
 {
     switch (boardType) {
-        case QGCSerialPortInfo::BoardTypePixhawk:
-            return options.pixhawk;
-        case QGCSerialPortInfo::BoardTypeSiKRadio:
-            return options.sikRadio;
-        case QGCSerialPortInfo::BoardTypeOpenPilot:
-            return options.openPilot;
-        default:
-            return false;
+    case QGCSerialPortInfo::BoardTypePixhawk:
+        return options.pixhawk;
+    case QGCSerialPortInfo::BoardTypeSiKRadio:
+        return options.sikRadio;
+    case QGCSerialPortInfo::BoardTypeOpenPilot:
+        return options.openPilot;
+    default:
+        return false;
     }
 }

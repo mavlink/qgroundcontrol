@@ -19,19 +19,17 @@ VehicleReadiness::ActionFlightModes APMVehicleReadiness::_actionFlightModes(Guid
     const QString missionFlightMode = firmwarePlugin->missionFlightMode();
 
     switch (action) {
-        case GuidedAction::Takeoff: {
-            // guidedModeTakeoff arms in Guided and takes off without a mode change; startTakeoff arms in Takeoff mode
-            const QString takeoffFlightMode = _vehicle->supports()->guidedTakeoffWithAltitude()
-                                                  ? guidedFlightMode
-                                                  : firmwarePlugin->takeOffFlightMode();
-            return ActionFlightModes{.armFlightMode = takeoffFlightMode, .targetFlightMode = takeoffFlightMode};
+    case GuidedAction::Takeoff: {
+        // guidedModeTakeoff arms in Guided and takes off without a mode change; startTakeoff arms in Takeoff mode
+        const QString takeoffFlightMode = _vehicle->supports()->guidedTakeoffWithAltitude() ? guidedFlightMode : firmwarePlugin->takeOffFlightMode();
+        return ActionFlightModes{.armFlightMode = takeoffFlightMode, .targetFlightMode = takeoffFlightMode};
+    }
+    case GuidedAction::StartMission:
+        if (_vehicle->fixedWing() || _vehicle->vtol()) {
+            return ActionFlightModes{.armFlightMode = missionFlightMode, .targetFlightMode = missionFlightMode};
         }
-        case GuidedAction::StartMission:
-            if (_vehicle->fixedWing() || _vehicle->vtol()) {
-                return ActionFlightModes{.armFlightMode = missionFlightMode, .targetFlightMode = missionFlightMode};
-            }
-            // MAV_CMD_MISSION_START switches to Auto after arming in Guided
-            return ActionFlightModes{.armFlightMode = guidedFlightMode, .targetFlightMode = missionFlightMode};
+        // MAV_CMD_MISSION_START switches to Auto after arming in Guided
+        return ActionFlightModes{.armFlightMode = guidedFlightMode, .targetFlightMode = missionFlightMode};
     }
 
     return ActionFlightModes{};

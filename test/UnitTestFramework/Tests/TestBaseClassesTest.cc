@@ -75,9 +75,8 @@ void TestBaseClassesTest::_testTestFunctionNamesAndShards()
 {
     // Matches the slots QTest runs: init/cleanup and other non-private slots are excluded
     const QStringList all = {
-        QStringLiteral("_testVehicleTestDerived"), QStringLiteral("_testOfflineMissionTestDerived"),
-        QStringLiteral("_testCommsTestDerived"),   QStringLiteral("_testTestFunctionNamesAndShards"),
-        QStringLiteral("_testTestOutputFileName"),
+        QStringLiteral("_testVehicleTestDerived"),         QStringLiteral("_testOfflineMissionTestDerived"), QStringLiteral("_testCommsTestDerived"),
+        QStringLiteral("_testTestFunctionNamesAndShards"), QStringLiteral("_testTestOutputFileName"),
     };
     QCOMPARE(UnitTest::testFunctionNames(this), all);
 
@@ -91,15 +90,11 @@ void TestBaseClassesTest::_testTestFunctionNamesAndShards()
 void TestBaseClassesTest::_testTestOutputFileName()
 {
     const QString test = QStringLiteral("MyTest");
-    QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results.xml"), test),
-             QStringLiteral("out/results-MyTest.xml"));
-    QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results"), test),
-             QStringLiteral("out/results-MyTest.xml"));
+    QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results.xml"), test), QStringLiteral("out/results-MyTest.xml"));
+    QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results"), test), QStringLiteral("out/results-MyTest.xml"));
     // Parallel shards given the same output path must not overwrite each other's reports
-    QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results.xml"), test, TestShard{2, 3}),
-             QStringLiteral("out/results-MyTest.2.xml"));
-    QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results"), test, TestShard{3, 3}),
-             QStringLiteral("out/results-MyTest.3.xml"));
+    QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results.xml"), test, TestShard{2, 3}), QStringLiteral("out/results-MyTest.2.xml"));
+    QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results"), test, TestShard{3, 3}), QStringLiteral("out/results-MyTest.3.xml"));
 }
 
 UT_REGISTER_TEST(TestBaseClassesTest, TestLabel::Unit)

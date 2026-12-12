@@ -13,11 +13,11 @@ class Vehicle;
 class QGCCameraParamIO : public QObject
 {
 public:
-    QGCCameraParamIO(MavlinkCameraControlInterface *control, Fact *fact, Vehicle *vehicle);
+    QGCCameraParamIO(MavlinkCameraControlInterface* control, Fact* fact, Vehicle* vehicle);
     ~QGCCameraParamIO();
 
-    void handleParamAck(const mavlink_param_ext_ack_t &ack);
-    void handleParamValue(const mavlink_param_ext_value_t &value);
+    void handleParamAck(const mavlink_param_ext_ack_t& ack);
+    void handleParamValue(const mavlink_param_ext_value_t& value);
     void setParamRequest();
     bool paramDone() const { return _done; }
     void paramRequest(bool reset = true);
@@ -26,16 +26,16 @@ public:
 private slots:
     void _paramWriteTimeout();
     void _paramRequestTimeout();
-    void _factChanged(const QVariant &value);
-    void _containerRawValueChanged(const QVariant &value);
+    void _factChanged(const QVariant& value);
+    void _containerRawValueChanged(const QVariant& value);
 
 private:
     void _sendParameter();
-    QVariant _valueFromMessage(const char *value, uint8_t param_type);
+    QVariant _valueFromMessage(const char* value, uint8_t param_type);
 
-    MavlinkCameraControlInterface *_control = nullptr;
-    Fact *_fact = nullptr;
-    Vehicle *_vehicle = nullptr;
+    MavlinkCameraControlInterface* _control = nullptr;
+    Fact* _fact = nullptr;
+    Vehicle* _vehicle = nullptr;
 
     bool _done = false;
     bool _forceUIUpdate = false;

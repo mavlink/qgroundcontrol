@@ -29,8 +29,7 @@ void FactPanelControllerTest::_rebootNoticeSuppressedWhileRequested()
 {
     QFETCH(bool, suppress);
 
-    Fact* const fact = vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId,
-                                                                   QStringLiteral("BAT1_V_EMPTY"));
+    Fact* const fact = vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("BAT1_V_EMPTY"));
     QVERIFY(fact);
     QVERIFY(fact->vehicleRebootRequired());
 

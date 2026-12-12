@@ -10,6 +10,7 @@
 
 /// How GPSDriver adapts decoded events to public reports.
 namespace GPSDecodedData {
+
 GPSPositionReport position(const GPSDecodedPosition& source, const GPSIntegrityReport& diagnostic, uint64_t nowUs = 0);
 
 /// The satellite counts GPSDriver reports. Each constellation keeps its latest in-view and used counts, each with its
@@ -50,4 +51,5 @@ private:
     std::map<GPSConstellation, Constellation> _constellations;
     std::optional<int> _countOnlyUsed = std::nullopt;
 };
+
 }  // namespace GPSDecodedData

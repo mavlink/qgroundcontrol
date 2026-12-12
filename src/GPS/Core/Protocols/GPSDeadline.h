@@ -19,9 +19,6 @@ struct GPSDeadline
     /// Rounded up to whole milliseconds and capped at INT32_MAX milliseconds.
     std::chrono::milliseconds remaining(uint64_t nowUs) const
     {
-        return std::chrono::milliseconds(
-            nowUs >= untilUs
-                ? 0
-                : std::min<uint64_t>((untilUs - nowUs) / 1000 + ((untilUs - nowUs) % 1000 != 0), INT32_MAX));
+        return std::chrono::milliseconds(nowUs >= untilUs ? 0 : std::min<uint64_t>((untilUs - nowUs) / 1000 + ((untilUs - nowUs) % 1000 != 0), INT32_MAX));
     }
 };

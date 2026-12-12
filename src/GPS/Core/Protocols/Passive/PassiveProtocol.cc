@@ -24,10 +24,7 @@ class NMEAProtocol final : public GPSFamilyProtocol
 public:
     bool configure(GPSCommandChannel&, GPSConfig, unsigned&) override { return false; }
 
-    GPSReceiveUpdates onFrame(const GPSFrame& frame, GPSDecodeContext& context) override
-    {
-        return _stream.onFrame(frame, context);
-    }
+    GPSReceiveUpdates onFrame(const GPSFrame& frame, GPSDecodeContext& context) override { return _stream.onFrame(frame, context); }
 
     void flush(GPSDecodeContext& context) override { _stream.flush(context); }
 
@@ -165,9 +162,7 @@ private:
             io.clock.nowUs = [this] { return _context ? _context->nowUs() : 0; };
             GPSRuntimeObserver observer;
             observer.decoded = [this, index](const GPSEventBatch& batch) { _received(index, batch); };
-            _inputs[index] = {.runtime = std::make_unique<GPSProtocolRuntime>(*INPUTS[index].family, std::move(io),
-                                                                              std::move(observer)),
-                              .lastPositionUs = 0};
+            _inputs[index] = {.runtime = std::make_unique<GPSProtocolRuntime>(*INPUTS[index].family, std::move(io), std::move(observer)), .lastPositionUs = 0};
             _inputs[index].runtime->armNavigationDecode();
         }
     }
@@ -177,8 +172,7 @@ private:
         if (batch.updates.testFlag(GPSReceiveUpdate::Position)) {
             const uint64_t now = _context->nowUs();
             _inputs[index].lastPositionUs = now;
-            if (!_followed || (*_followed != index &&
-                               !MonotonicClock::fresh(_inputs[*_followed].lastPositionUs, now, SOURCE_TIMEOUT))) {
+            if (!_followed || (*_followed != index && !MonotonicClock::fresh(_inputs[*_followed].lastPositionUs, now, SOURCE_TIMEOUT))) {
                 _follow(index);
             }
         }

@@ -124,8 +124,7 @@ void UVCCameraControllerTest::_testPhotoWithoutCameraIsScreenshot()
     // A failed capture falls back the same way.
     const QString failed = tempDir.filePath(QStringLiteral("failed.png"));
     controller._photoFiles.insert(9, {failed, {}});
-    expectLogMessage("Video.UVCCameraController", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Photo capture failed")));
+    expectLogMessage("Video.UVCCameraController", QtWarningMsg, QRegularExpression(QStringLiteral("Photo capture failed")));
     controller._onImageCaptureError(9, QStringLiteral("Camera busy"));
     verifyExpectedLogMessage();
     QTRY_COMPARE_WITH_TIMEOUT(QImage(failed).size(), QSize(64, 48), TestTimeout::mediumMs());
@@ -134,8 +133,7 @@ void UVCCameraControllerTest::_testPhotoWithoutCameraIsScreenshot()
     // A captured photo that can't be saved is reported. A debug build of Qt, which a Windows Debug build links, warns
     // of the failed write as well.
     ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("^QImage::save: failed to write")));
-    expectLogMessage("Video.VideoScreenshot", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Failed to save screenshot")));
+    expectLogMessage("Video.VideoScreenshot", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to save screenshot")));
     controller._photoFiles.insert(10, {tempDir.filePath(QStringLiteral("missing/unwritable.png")), {}});
     controller._onImageAvailable(10, QVideoFrame(redTopLeftQuadrant()));
     QTRY_COMPARE_WITH_TIMEOUT(errorSpy.count(), 1, TestTimeout::mediumMs());
@@ -145,10 +143,8 @@ void UVCCameraControllerTest::_testPhotoWithoutCameraIsScreenshot()
     // So is a failed capture once there is no output to take the photo from instead.
     controller.setVideoOutput(nullptr);
     controller._photoFiles.insert(11, {tempDir.filePath(QStringLiteral("none.png")), {}});
-    expectLogMessage("Video.UVCCameraController", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Photo capture failed")));
-    expectLogMessage("Video.UVCCameraController", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^No video on display to take the photo from")));
+    expectLogMessage("Video.UVCCameraController", QtWarningMsg, QRegularExpression(QStringLiteral("Photo capture failed")));
+    expectLogMessage("Video.UVCCameraController", QtWarningMsg, QRegularExpression(QStringLiteral("^No video on display to take the photo from")));
     controller._onImageCaptureError(11, QStringLiteral("Camera busy"));
     verifyExpectedLogMessage();
     verifyExpectedLogMessage();
@@ -227,13 +223,11 @@ void UVCCameraControllerTest::_testCameraErrorRetries()
     const QString error = QStringLiteral("Camera is in use");
 
     // The first error of a run is reported, and the camera is recreated later, not from its own signal.
-    expectAppMessage(
-        QRegularExpression(QStringLiteral("USB camera QGC Test Missing Camera: Camera is in use. Retrying.")));
+    expectAppMessage(QRegularExpression(QStringLiteral("USB camera QGC Test Missing Camera: Camera is in use. Retrying.")));
     controller._onCameraError(error);
     verifyExpectedLogMessage();
     QVERIFY(controller._retryTimer->isActive());
-    QCOMPARE(controller._retryTimer->intervalAsDuration(),
-             std::chrono::milliseconds(UVCCameraController::kRetryInterval));
+    QCOMPARE(controller._retryTimer->intervalAsDuration(), std::chrono::milliseconds(UVCCameraController::kRetryInterval));
     QCOMPARE(controller.state(), VideoReceiver::State::Reconnecting);
 
     // Later errors of the run retry silently, up to kMaxRetries.
@@ -247,8 +241,7 @@ void UVCCameraControllerTest::_testCameraErrorRetries()
 
     // Then the controller gives up and says so.
     controller._retryTimer->stop();
-    expectAppMessage(
-        QRegularExpression(QStringLiteral(R"(USB camera QGC Test Missing Camera: Camera is in use(?!\. Retrying))")));
+    expectAppMessage(QRegularExpression(QStringLiteral(R"(USB camera QGC Test Missing Camera: Camera is in use(?!\. Retrying))")));
     controller._onCameraError(error);
     verifyExpectedLogMessage();
     QVERIFY(!controller._retryTimer->isActive());
@@ -298,8 +291,7 @@ void UVCCameraControllerTest::_testStartWhileRecordingIsRefused()
     selectCamera(controller, QString::fromLatin1(kMissingCamera));
     // The camera's recorder waits for its first frame, as while a camera is recorded. No camera is attached here: a
     // frame input stands in for its capture session.
-    ignoreLogMessage("qt.multimedia.ffmpeg.encoder", QtInfoMsg,
-                     QRegularExpression(QStringLiteral("^Recording new media")));
+    ignoreLogMessage("qt.multimedia.ffmpeg.encoder", QtInfoMsg, QRegularExpression(QStringLiteral("^Recording new media")));
     QMediaCaptureSession session;
     QVideoFrameInput input;
     session.setVideoFrameInput(&input);
@@ -309,8 +301,7 @@ void UVCCameraControllerTest::_testStartWhileRecordingIsRefused()
 
     // Whoever asks for another recording meanwhile is told that its file isn't recorded: the first one goes on.
     QSignalSpy finishedSpy(&controller, &UVCCameraController::recordingFinished);
-    expectLogMessage("Video.UVCCameraController", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("recording already")));
+    expectLogMessage("Video.UVCCameraController", QtWarningMsg, QRegularExpression(QStringLiteral("recording already")));
     controller.startRecording(second, VideoReceiver::FileFormat::Mp4);
     verifyExpectedLogMessage();
     QCOMPARE(finishedSpy.count(), 1);

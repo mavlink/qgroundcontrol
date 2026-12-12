@@ -20,9 +20,11 @@ class StreamWatchdog;
 struct VideoStreamStats;
 
 namespace GstQgc {
+
 struct PathStats;
 struct SinkBin;
-}
+
+}  // namespace GstQgc
 
 /// \brief One receiver pipeline: source ! tee, with the display and recording branches behind the tee, and for an RTSP
 /// stream whose audio is wanted (Settings::audio) the AudioBranch behind the source's audio pad.
@@ -79,8 +81,7 @@ public:
         ~Listener() = default;
     };
 
-    PipelineSession(const Settings& settings, Listener& listener, StreamWatchdog& watchdog,
-                    const PipelineDotDumper& dotDumper, QObject* parent = nullptr);
+    PipelineSession(const Settings& settings, Listener& listener, StreamWatchdog& watchdog, const PipelineDotDumper& dotDumper, QObject* parent = nullptr);
     ~PipelineSession() override;
 
     /// Builds the pipeline and sets it PLAYING. Returns why when it can't; shut the session down then.

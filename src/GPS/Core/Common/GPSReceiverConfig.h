@@ -97,8 +97,7 @@ enum class GPSReceiverConfigError
 /// it lapses where the family has no persistent configuration; a compact-observation request lapses where the family
 /// has no compact option, which then sends its standard observations, and @a compactFallback, when given, reports that.
 /// Any other option the family lacks is kept, for gpsDetectedReceiverConfigError() to report.
-[[nodiscard]] GPSReceiverConfig gpsReceiverConfigForDetected(GPSType detected, GPSReceiverConfig config,
-                                                             bool* compactFallback = nullptr);
+[[nodiscard]] GPSReceiverConfig gpsReceiverConfigForDetected(GPSType detected, GPSReceiverConfig config, bool* compactFallback = nullptr);
 
 /// Why the @a detected family cannot perform @a config, naming the family and the option, such as "Detected
 /// Septentrio receiver does not support receiver-managed averaging"; empty when it can.

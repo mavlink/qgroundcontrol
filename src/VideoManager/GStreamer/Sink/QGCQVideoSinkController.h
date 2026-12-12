@@ -1,7 +1,8 @@
 #pragma once
 
-#include <gst/gst.h>
 #include <memory>
+
+#include <gst/gst.h>
 
 #include <QtCore/QByteArray>
 #include <QtCore/QMetaObject>
@@ -15,7 +16,9 @@
 class QVideoSink;
 
 namespace GstQgc {
+
 struct SinkBin;
+
 }
 
 /// GUI-thread companion for the GstQgcQVideoSink element: binds it to the QVideoSink it delivers to, and lets it
@@ -76,12 +79,10 @@ namespace GStreamer {
 
 /// A new sink bin (GstQgc::makeSinkBin()) with the settings of a VideoReceiver::DisplayConfig, which are fixed once it
 /// is built, or nullptr. Shared: the receiver and its worker's pipeline each hold it.
-std::shared_ptr<const GstQgc::SinkBin> createVideoSink(const QByteArray& conversionElement,
-                                                       bool disablePixelAspectRatio, bool gpuZeroCopy);
+std::shared_ptr<const GstQgc::SinkBin> createVideoSink(const QByteArray& conversionElement, bool disablePixelAspectRatio, bool gpuZeroCopy);
 
 /// Binds @p qvideosink, the qgcqvideosink of a sink bin, to @p videoSink through a new QGCQVideoSinkController, a child
 /// of @p controllerParent. Returns the controller, or nullptr on failure.
-QGCQVideoSinkController* setupQVideoSinkElement(GstElement* qvideosink, QVideoSink* videoSink,
-                                                QObject* controllerParent);
+QGCQVideoSinkController* setupQVideoSinkElement(GstElement* qvideosink, QVideoSink* videoSink, QObject* controllerParent);
 
 }  // namespace GStreamer

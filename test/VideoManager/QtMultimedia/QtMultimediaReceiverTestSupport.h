@@ -43,20 +43,16 @@ inline QList<IgnoredLog> encoderFallbackLogs()
 {
     return {
         {"qt.multimedia.ffmpeg.encoder", QtInfoMsg, QRegularExpression(QStringLiteral("^Recording new media"))},
-        {"default", QtWarningMsg,
-         QRegularExpression(QStringLiteral("^(Cannot find software target format|Could not find target format)"))},
-        {"qt.multimedia.ffmpeg.videoencoder", QtWarningMsg,
-         QRegularExpression(QStringLiteral("^No valid video codecs found"))},
-        {"Video.QtVideoRecorder", QtWarningMsg,
-         QRegularExpression(QStringLiteral("^Recording error: .* \"Could not initialize encoder\"$"))},
+        {"default", QtWarningMsg, QRegularExpression(QStringLiteral("^(Cannot find software target format|Could not find target format)"))},
+        {"qt.multimedia.ffmpeg.videoencoder", QtWarningMsg, QRegularExpression(QStringLiteral("^No valid video codecs found"))},
+        {"Video.QtVideoRecorder", QtWarningMsg, QRegularExpression(QStringLiteral("^Recording error: .* \"Could not initialize encoder\"$"))},
     };
 }
 
 /// A QtMultimediaVideoReceiver playing @p uri into a VideoOutput, with spies on its signals.
 struct ReceiverUnderTest
 {
-    explicit ReceiverUnderTest(const QString& uri, bool autoReconnect = false,
-                               std::chrono::seconds timeout = std::chrono::seconds(2))
+    explicit ReceiverUnderTest(const QString& uri, bool autoReconnect = false, std::chrono::seconds timeout = std::chrono::seconds(2))
         : output(VideoTestHelpers::createVideoOutput(engine))
         , receiver(std::make_unique<QtMultimediaVideoReceiver>())
         , stateSpy(receiver.get(), &VideoReceiver::stateChanged)
@@ -68,11 +64,9 @@ struct ReceiverUnderTest
         receiver->setVideoOutput(output.get());
     }
 
-    [[nodiscard]] bool waitForState(VideoReceiver::State state,
-                                    std::chrono::milliseconds timeout = TestTimeout::longDuration()) const
+    [[nodiscard]] bool waitForState(VideoReceiver::State state, std::chrono::milliseconds timeout = TestTimeout::longDuration()) const
     {
-        return UnitTest::waitForCondition([this, state] { return receiver->state() == state; }, timeout,
-                                          u"receiver state");
+        return UnitTest::waitForCondition([this, state] { return receiver->state() == state; }, timeout, u"receiver state");
     }
 
     /// Frames reach the output and the stats measure them: a sample this short can be one without a frame.

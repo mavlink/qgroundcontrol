@@ -107,61 +107,41 @@ void QGCCachedTileSetTest::_testSetZoomAndMetadata()
 void QGCCachedTileSetTest::_testSetTotalTileCountEmitsSignal()
 {
     QGCCachedTileSet ts(QStringLiteral("test"));
-    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::totalTileCountChanged,
-                         &QGCCachedTileSet::setTotalTileCount,
-                         &QGCCachedTileSet::totalTileCount, 100u);
+    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::totalTileCountChanged, &QGCCachedTileSet::setTotalTileCount, &QGCCachedTileSet::totalTileCount, 100u);
 }
 
 void QGCCachedTileSetTest::_testSetTotalTileSizeEmitsSignal()
 {
     QGCCachedTileSet ts(QStringLiteral("test"));
-    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::totalTilesSizeChanged,
-                         &QGCCachedTileSet::setTotalTileSize,
-                         &QGCCachedTileSet::totalTilesSize, quint64(1024 * 1024));
+    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::totalTilesSizeChanged, &QGCCachedTileSet::setTotalTileSize, &QGCCachedTileSet::totalTilesSize, quint64(1024 * 1024));
 }
 
 void QGCCachedTileSetTest::_testSetSavedCountAndSizeEmitSignals()
 {
     QGCCachedTileSet ts(QStringLiteral("test"));
-    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::savedTileCountChanged,
-                         &QGCCachedTileSet::setSavedTileCount,
-                         &QGCCachedTileSet::savedTileCount, 50u);
-    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::savedTileSizeChanged,
-                         &QGCCachedTileSet::setSavedTileSize,
-                         &QGCCachedTileSet::savedTileSize, quint64(2048));
+    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::savedTileCountChanged, &QGCCachedTileSet::setSavedTileCount, &QGCCachedTileSet::savedTileCount, 50u);
+    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::savedTileSizeChanged, &QGCCachedTileSet::setSavedTileSize, &QGCCachedTileSet::savedTileSize, quint64(2048));
 }
 
 void QGCCachedTileSetTest::_testSetUniqueCountAndSizeEmitSignals()
 {
     QGCCachedTileSet ts(QStringLiteral("test"));
-    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::uniqueTileCountChanged,
-                         &QGCCachedTileSet::setUniqueTileCount,
-                         &QGCCachedTileSet::uniqueTileCount, 25u);
-    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::uniqueTileSizeChanged,
-                         &QGCCachedTileSet::setUniqueTileSize,
-                         &QGCCachedTileSet::uniqueTileSize, quint64(4096));
+    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::uniqueTileCountChanged, &QGCCachedTileSet::setUniqueTileCount, &QGCCachedTileSet::uniqueTileCount, 25u);
+    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::uniqueTileSizeChanged, &QGCCachedTileSet::setUniqueTileSize, &QGCCachedTileSet::uniqueTileSize, quint64(4096));
 }
 
 void QGCCachedTileSetTest::_testSetNameEmitsSignal()
 {
     QGCCachedTileSet ts(QStringLiteral("original"));
-    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::nameChanged,
-                         &QGCCachedTileSet::setName,
-                         &QGCCachedTileSet::name, QStringLiteral("renamed"));
+    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::nameChanged, &QGCCachedTileSet::setName, &QGCCachedTileSet::name, QStringLiteral("renamed"));
 }
 
 void QGCCachedTileSetTest::_testSetStateEmitsSignals()
 {
     QGCCachedTileSet ts(QStringLiteral("test"));
-    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::deletingChanged,
-                         &QGCCachedTileSet::setDeleting,
-                         &QGCCachedTileSet::deleting, true);
-    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::downloadingChanged,
-                         &QGCCachedTileSet::setDownloading,
-                         &QGCCachedTileSet::downloading, true);
-    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::errorCountChanged,
-                         &QGCCachedTileSet::setErrorCount,
-                         &QGCCachedTileSet::errorCount, 3u);
+    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::deletingChanged, &QGCCachedTileSet::setDeleting, &QGCCachedTileSet::deleting, true);
+    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::downloadingChanged, &QGCCachedTileSet::setDownloading, &QGCCachedTileSet::downloading, true);
+    QVERIFY_PROPERTY_SET(&ts, &QGCCachedTileSet::errorCountChanged, &QGCCachedTileSet::setErrorCount, &QGCCachedTileSet::errorCount, 3u);
 }
 
 void QGCCachedTileSetTest::_testSetterNoSignalOnSameValue()
@@ -310,19 +290,15 @@ void QGCCachedTileSetTest::_testDownloadWaitsForTheDataVersionCheck()
         bool answered = false;
         QObject receiver;
         QGCGetTileDownloadListTask* const task = new QGCGetTileDownloadListTask(UINT64_MAX, 1);
-        (void) connect(task, &QGCGetTileDownloadListTask::tileListFetched, &receiver,
-                       [&answered](const QQueue<QGCTile*>& tiles) {
-                           qDeleteAll(tiles);
-                           answered = true;
-                       });
-        return getQGCMapEngine()->addTask(task) &&
-               UnitTest::waitForCondition([&answered]() { return answered; }, TestTimeout::mediumMs(),
-                                          QStringLiteral("tile cache answered"));
+        (void) connect(task, &QGCGetTileDownloadListTask::tileListFetched, &receiver, [&answered](const QQueue<QGCTile*>& tiles) {
+            qDeleteAll(tiles);
+            answered = true;
+        });
+        return getQGCMapEngine()->addTask(task) && UnitTest::waitForCondition([&answered]() { return answered; }, TestTimeout::mediumMs(), QStringLiteral("tile cache answered"));
     };
 
     // What a download that saved nothing ends with
-    ignoreLogMessage("MapTiles.QGCCachedTileSet", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("_savedTileCount=0")));
+    ignoreLogMessage("MapTiles.QGCCachedTileSet", QtWarningMsg, QRegularExpression(QStringLiteral("_savedTileCount=0")));
 
     tileSet.createDownloadTask();
     QVERIFY(waitForTileCache());
@@ -343,13 +319,12 @@ void QGCCachedTileSetTest::_testDownloadWaitsForTheDataVersionCheck()
         static int appMessages;
         static QtMessageHandler previousHandler;
         appMessages = 0;
-        previousHandler =
-            qInstallMessageHandler([](QtMsgType msgType, const QMessageLogContext& context, const QString& message) {
-                if (qstrcmp(context.category, "API.QGCApplication.AppMessage") == 0) {
-                    appMessages++;
-                }
-                previousHandler(msgType, context, message);
-            });
+        previousHandler = qInstallMessageHandler([](QtMsgType msgType, const QMessageLogContext& context, const QString& message) {
+            if (qstrcmp(context.category, "API.QGCApplication.AppMessage") == 0) {
+                appMessages++;
+            }
+            previousHandler(msgType, context, message);
+        });
         monitor.answerHeldCheck(std::nullopt);
         (void) qInstallMessageHandler(previousHandler);
         QVERIFY(!tileSet.downloading());
@@ -371,15 +346,12 @@ void QGCCachedTileSetTest::_testUnusableTileIsCountedAsAnError_data()
 
     // What a captive portal answers in place of every tile, with HTTP 200. Saved as terrain, it
     // would leave a set that reports itself complete and holds no heights.
-    QTest::newRow("a sign-in page") << QByteArrayLiteral("<html>Sign in to continue</html>")
-                                    << QStringLiteral("Failed to Serialize Terrain Tile");
+    QTest::newRow("a sign-in page") << QByteArrayLiteral("<html>Sign in to continue</html>") << QStringLiteral("Failed to Serialize Terrain Tile");
     QTest::newRow("an empty body") << QByteArray() << QStringLiteral("Empty Image");
 
     // GeoMap decodes neither of these: a set holding them must not report itself complete
-    const QByteArray tile =
-        UnitTestTileGenerator::syntheticTerrariumTileData(1, 1, QGCTerrainElevationProvider::kMaxZoom);
-    QTest::newRow("a truncated tile") << tile.left(tile.size() / 2)
-                                      << QStringLiteral("Failed to Serialize Terrain Tile");
+    const QByteArray tile = UnitTestTileGenerator::syntheticTerrariumTileData(1, 1, QGCTerrainElevationProvider::kMaxZoom);
+    QTest::newRow("a truncated tile") << tile.left(tile.size() / 2) << QStringLiteral("Failed to Serialize Terrain Tile");
     QByteArray smallTile;
     QBuffer buffer(&smallTile);
     QVERIFY(buffer.open(QIODevice::WriteOnly));

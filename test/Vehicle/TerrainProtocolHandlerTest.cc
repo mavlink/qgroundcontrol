@@ -30,19 +30,16 @@ void TerrainProtocolHandlerTest::_testTerrainDataForARequestedBlock()
     // single grid points. This is not where ArduPilot takes the points to be when the request is
     // far north of a whole degree of latitude (#15252): a change of these positions is expected
     // to change this test.
-    const QGeoCoordinate blockCorner = corner.atDistanceAndAzimuth(gridSpacing * 4 * blockColumn, 90)
-                                           .atDistanceAndAzimuth(gridSpacing * 4 * blockRow, 0);
+    const QGeoCoordinate blockCorner = corner.atDistanceAndAzimuth(gridSpacing * 4 * blockColumn, 90).atDistanceAndAzimuth(gridSpacing * 4 * blockRow, 0);
     QList<QGeoCoordinate> gridPoints;
     for (int row = 0; row < 4; row++) {
         for (int column = 0; column < 4; column++) {
-            gridPoints.append(
-                blockCorner.atDistanceAndAzimuth(gridSpacing * column, 90).atDistanceAndAzimuth(gridSpacing * row, 0));
+            gridPoints.append(blockCorner.atDistanceAndAzimuth(gridSpacing * column, 90).atDistanceAndAzimuth(gridSpacing * row, 0));
         }
     }
 
     std::optional<TerrainHeights> terrain;
-    QTRY_VERIFY_WITH_TIMEOUT((terrain = TerrainElevation::instance()->heightsIfLoaded(gridPoints)).has_value(),
-                             TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT((terrain = TerrainElevation::instance()->heightsIfLoaded(gridPoints)).has_value(), TestTimeout::mediumMs());
     QVERIFY(terrain->ok());
     const QList<double> heights = terrain->heights;
     // On the hill, with heights that tell rows from columns and rounding from truncation
@@ -53,11 +50,9 @@ void TerrainProtocolHandlerTest::_testTerrainDataForARequestedBlock()
 
     mockLink()->clearReceivedMavlinkMessageCounts();
     mavlink_message_t request{};
-    (void) mavlink_msg_terrain_request_pack(static_cast<uint8_t>(mockLink()->vehicleId()), MAV_COMP_ID_AUTOPILOT1,
-                                            &request, requestLat, requestLon, gridSpacing, 1ull << gridBit);
+    (void) mavlink_msg_terrain_request_pack(static_cast<uint8_t>(mockLink()->vehicleId()), MAV_COMP_ID_AUTOPILOT1, &request, requestLat, requestLon, gridSpacing, 1ull << gridBit);
     mockLink()->respondWithMavlinkMessage(request);
-    QVERIFY_TRUE_WAIT(mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_TERRAIN_DATA) == 1,
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_TERRAIN_DATA) == 1, TestTimeout::mediumMs());
 
     mavlink_message_t message{};
     QVERIFY(mockLink()->lastReceivedMavlinkMessage(MAVLINK_MSG_ID_TERRAIN_DATA, message));
@@ -73,8 +68,7 @@ void TerrainProtocolHandlerTest::_testTerrainDataForARequestedBlock()
     // Row by row from the south, each from the west, in whole meters: the nearest, since the
     // meter below would report the ground low
     for (int i = 0; i < 16; i++) {
-        QVERIFY2(data.data[i] == qRound(heights[i]),
-                 qPrintable(QStringLiteral("height %1: sent %2 for %3").arg(i).arg(data.data[i]).arg(heights[i])));
+        QVERIFY2(data.data[i] == qRound(heights[i]), qPrintable(QStringLiteral("height %1: sent %2 for %3").arg(i).arg(data.data[i]).arg(heights[i])));
     }
 }
 

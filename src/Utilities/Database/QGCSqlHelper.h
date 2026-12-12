@@ -1,11 +1,11 @@
 #pragma once
 
+#include <atomic>
+#include <optional>
+
 #include <QtCore/QString>
 #include <QtSql/QSqlDatabase>
 #include <QtSql/QSqlQuery>
-
-#include <atomic>
-#include <optional>
 
 /// Lightweight SQL utilities shared across QGC components.
 namespace QGCSqlHelper {
@@ -44,8 +44,7 @@ public:
     /// \a prefix is prepended to the auto-generated connection name; useful
     /// for distinguishing concurrent connections in logs / Qt's connection
     /// registry. If \a readOnly is true, QSQLITE_OPEN_READONLY is set.
-    explicit ScopedConnection(const QString& dbPath, bool readOnly = false,
-                              const QString& prefix = QStringLiteral("QGCSql"));
+    explicit ScopedConnection(const QString& dbPath, bool readOnly = false, const QString& prefix = QStringLiteral("QGCSql"));
     ~ScopedConnection();
 
     ScopedConnection(const ScopedConnection&) = delete;
@@ -90,4 +89,4 @@ private:
     bool _committed = false;
 };
 
-} // namespace QGCSqlHelper
+}  // namespace QGCSqlHelper

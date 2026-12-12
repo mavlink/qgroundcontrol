@@ -60,8 +60,7 @@ void GstVideoReceiverComponentsTest::_testPipelineDotStaysInDirectory_data()
     QTest::addColumn<QString>("tag");
     QTest::addColumn<QString>("fileStem");  // empty: the dump directory can't be created
 
-    QTest::newRow("receiver snapshot") << QStringLiteral("receiver-videoContent-pipeline-watchdog-timeout")
-                                       << QStringLiteral("receiver-videoContent-pipeline-watchdog-timeout");
+    QTest::newRow("receiver snapshot") << QStringLiteral("receiver-videoContent-pipeline-watchdog-timeout") << QStringLiteral("receiver-videoContent-pipeline-watchdog-timeout");
     QTest::newRow("parent traversal") << QStringLiteral("../../escaped") << QStringLiteral("______escaped");
     QTest::newRow("path separators") << QStringLiteral("a/b\\c") << QStringLiteral("a_b_c");
     QTest::newRow("non-ASCII letters") << QStringLiteral("d\u00e9faut") << QStringLiteral("d\u00e9faut");
@@ -85,8 +84,7 @@ void GstVideoReceiverComponentsTest::_testPipelineDotStaysInDirectory()
         QFile blocker(parent.filePath(QStringLiteral("blocker")));
         QVERIFY(blocker.open(QIODevice::WriteOnly));
         directory = blocker.fileName() + QStringLiteral("/dots");
-        expectLogMessage("Utilities.QGCFileHelper", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("failed to create parent directory")));
+        expectLogMessage("Utilities.QGCFileHelper", QtWarningMsg, QRegularExpression(QStringLiteral("failed to create parent directory")));
     }
     const GStreamer::GstElementPtr pipeline = GStreamer::adoptFloating(gst_pipeline_new("receiver"));
 
@@ -112,8 +110,7 @@ void GstVideoReceiverComponentsTest::_testPipelineDotOmitsElementProperties()
     const QString description = QStringLiteral("filesrc name=source location=%1 ! fakesink name=sink");
     QVERIFY2(pipeline.launch(description.arg(QLatin1String(kSecretLocation))), qPrintable(pipeline.error()));
 
-    const GStreamer::GCharPtr dotData =
-        GStreamer::adoptGChar(gst_debug_bin_to_dot_data(pipeline.bin(), PipelineDotDumper::kDiagnosticDotGraphDetails));
+    const GStreamer::GCharPtr dotData = GStreamer::adoptGChar(gst_debug_bin_to_dot_data(pipeline.bin(), PipelineDotDumper::kDiagnosticDotGraphDetails));
     QVERIFY(dotData);
     const QByteArray dot(dotData.get());
 
@@ -160,8 +157,7 @@ void GstVideoReceiverComponentsTest::_testPresentedSize_data()
     const QRect unpadded(0, 0, 1920, 1072);
     QTest::newRow("whole frame") << QSize(320, 240) << QRect() << 0 << 0 << QSize() << QSize(320, 240);
     QTest::newRow("padded buffer") << padded << picture << 0 << 0 << QSize() << QSize(1920, 1080);
-    QTest::newRow("cropped, upside down")
-        << QSize(640, 480) << QRect(8, 8, 600, 400) << 180 << 0 << QSize() << QSize(600, 400);
+    QTest::newRow("cropped, upside down") << QSize(640, 480) << QRect(8, 8, 600, 400) << 180 << 0 << QSize() << QSize(600, 400);
     QTest::newRow("padded, frame turned 90") << padded << picture << 90 << 0 << QSize() << QSize(1080, 1920);
     QTest::newRow("padded, format turned 270") << padded << picture << 0 << 270 << QSize() << QSize(1080, 1920);
     QTest::newRow("turns adding up to 180") << padded << picture << 90 << 90 << QSize() << QSize(1920, 1080);
@@ -203,8 +199,7 @@ QString messageName(GstMessage* message)
 
 void postApplication(GstElement* pipeline, const char* name)
 {
-    (void) gst_element_post_message(pipeline,
-                                    gst_message_new_application(GST_OBJECT(pipeline), gst_structure_new_empty(name)));
+    (void) gst_element_post_message(pipeline, gst_message_new_application(GST_OBJECT(pipeline), gst_structure_new_empty(name)));
 }
 
 }  // namespace
@@ -247,8 +242,7 @@ void GstVideoReceiverComponentsTest::_testBusPump()
     // A teardown handles messages until it has what it waits for.
     postApplication(pipeline.get(), "first");
     postApplication(pipeline.get(), "second");
-    pump.pumpUntil(
-        GST_MESSAGE_APPLICATION, [&handled]() { return handled.size() == 3; }, QDeadlineTimer(TestTimeout::shortMs()));
+    pump.pumpUntil(GST_MESSAGE_APPLICATION, [&handled]() { return handled.size() == 3; }, QDeadlineTimer(TestTimeout::shortMs()));
     QCOMPARE(handled.last(), QStringLiteral("first"));
     const GStreamer::GstMessagePtr second = pump.pop(GST_MESSAGE_APPLICATION);
     QVERIFY(second);
@@ -415,8 +409,7 @@ void GstVideoReceiverComponentsTest::_testRecordingContainerHoldsCodec()
 
     const GStreamer::GstCapsPtr inputCaps = GStreamer::adoptCaps(gst_caps_from_string(caps.toLatin1().constData()));
     QVERIFY(inputCaps);
-    const std::optional<VideoReceiver::FileFormat> chosen =
-        GStreamer::RecordingSink::containerFor(static_cast<VideoReceiver::FileFormat>(format), inputCaps.get());
+    const std::optional<VideoReceiver::FileFormat> chosen = GStreamer::RecordingSink::containerFor(static_cast<VideoReceiver::FileFormat>(format), inputCaps.get());
     QCOMPARE(chosen ? int(*chosen) : kNoContainer, container);
 
     // The file sink of the container chosen links to a stream of these caps, as the recording will.
@@ -426,8 +419,7 @@ void GstVideoReceiverComponentsTest::_testRecordingContainerHoldsCodec()
     const GStreamer::GstElementPtr source = GStreamer::makeElement("capsfilter");
     QVERIFY(source);
     g_object_set(source.get(), "caps", inputCaps.get(), nullptr);
-    const GStreamer::GstElementPtr sink =
-        GStreamer::RecordingSink::create(QStringLiteral("recording-test"), *chosen, inputCaps.get()).bin;
+    const GStreamer::GstElementPtr sink = GStreamer::RecordingSink::create(QStringLiteral("recording-test"), *chosen, inputCaps.get()).bin;
     QVERIFY(sink);
     QVERIFY(gst_element_link(source.get(), sink.get()));
 }
@@ -443,17 +435,11 @@ void GstVideoReceiverComponentsTest::_testRecordingNamesCodecNoContainerHolds()
 
         void onRecordingFileClosed(const QString& /*file*/, const QString& /*error*/) override {}
 
-        void onRecordingFailed(const QString& /*file*/, const QString& error, bool /*fileOpened*/) override
-        {
-            failures.append(error);
-        }
+        void onRecordingFailed(const QString& /*file*/, const QString& error, bool /*fileOpened*/) override { failures.append(error); }
 
         void onRecordingNeedsNewFile(const QString& /*file*/) override {}
 
-        void onRecordingNeedsFormat(const QString& /*file*/, VideoReceiver::FileFormat /*format*/) override
-        {
-            ++formatsAsked;
-        }
+        void onRecordingNeedsFormat(const QString& /*file*/, VideoReceiver::FileFormat /*format*/) override { ++formatsAsked; }
 
         QStringList failures;
         int formatsAsked = 0;
@@ -462,8 +448,7 @@ void GstVideoReceiverComponentsTest::_testRecordingNamesCodecNoContainerHolds()
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     GstTest::TestPipeline pipeline;
-    QVERIFY2(pipeline.launch(QStringLiteral("appsrc name=src caps=video/x-qgc-test ! tee name=tee")),
-             qPrintable(pipeline.error()));
+    QVERIFY2(pipeline.launch(QStringLiteral("appsrc name=src caps=video/x-qgc-test ! tee name=tee")), qPrintable(pipeline.error()));
     const GStreamer::GstElementPtr tee = pipeline.element("tee");
     const PipelineDotDumper dotDumper;
     const BranchContext context{
@@ -476,14 +461,11 @@ void GstVideoReceiverComponentsTest::_testRecordingNamesCodecNoContainerHolds()
     };
     RecordingBranch branch(context, listener);
     // Before the branch goes, which takes its pipeline to be stopped.
-    const auto stopPipeline =
-        qScopeGuard([&pipeline] { (void) gst_element_set_state(pipeline.get(), GST_STATE_NULL); });
+    const auto stopPipeline = qScopeGuard([&pipeline] { (void) gst_element_set_state(pipeline.get(), GST_STATE_NULL); });
     QVERIFY(branch.build());
     QVERIFY(pipeline.play());
     // The stream's first frame brings its caps to the branch's closed valve.
-    QCOMPARE(gst_app_src_push_buffer(GST_APP_SRC(pipeline.element("src").get()),
-                                     gst_buffer_new_allocate(nullptr, 16, nullptr)),
-             GST_FLOW_OK);
+    QCOMPARE(gst_app_src_push_buffer(GST_APP_SRC(pipeline.element("src").get()), gst_buffer_new_allocate(nullptr, 16, nullptr)), GST_FLOW_OK);
     const GStreamer::GstPadPtr valveSrc = GStreamer::adoptPad(gst_element_get_static_pad(branch.valve(), "src"));
     QVERIFY_TRUE_WAIT(gst_pad_has_current_caps(valveSrc.get()), TestTimeout::mediumMs());
     branch.onSourceStreaming();
@@ -492,8 +474,7 @@ void GstVideoReceiverComponentsTest::_testRecordingNamesCodecNoContainerHolds()
     const QString file = dir.filePath(QStringLiteral("unknown.mp4"));
     branch.setRequest(RecordingBranch::Request{.file = file, .format = VideoReceiver::FileFormat::Mp4});
     QCOMPARE(listener.failures.size(), 1);
-    QVERIFY2(listener.failures.constFirst().contains(QLatin1String("video/x-qgc-test")),
-             qPrintable(listener.failures.constFirst()));
+    QVERIFY2(listener.failures.constFirst().contains(QLatin1String("video/x-qgc-test")), qPrintable(listener.failures.constFirst()));
     QCOMPARE(listener.formatsAsked, 0);
     QVERIFY(!QFile::exists(file));
 }

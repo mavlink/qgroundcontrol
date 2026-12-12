@@ -1,19 +1,19 @@
 #include "Viewer3DManager.h"
 
+#include <QtCore/QVariant>
+
+#include "Fact.h"
 #include "MultiVehicleManager.h"
 #include "OsmParser.h"
 #include "QGCLoggingCategory.h"
-#include "Fact.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
 #include "Viewer3DMapProvider.h"
 #include "Viewer3DSettings.h"
 
-#include <QtCore/QVariant>
-
 QGC_LOGGING_CATEGORY(Viewer3DManagerLog, "Viewer3d.Viewer3DManager")
 
-Viewer3DManager::Viewer3DManager(QObject *parent)
+Viewer3DManager::Viewer3DManager(QObject* parent)
     : QObject(parent)
     , _mapProvider(new OsmParser(this))
 {
@@ -42,7 +42,7 @@ void Viewer3DManager::setDisplayMode(DisplayMode mode)
     emit displayModeChanged();
 }
 
-void Viewer3DManager::_onActiveVehicleChanged(Vehicle *vehicle)
+void Viewer3DManager::_onActiveVehicleChanged(Vehicle* vehicle)
 {
     if (_activeVehicle) {
         disconnect(_activeVehicle, &Vehicle::coordinateChanged, this, &Viewer3DManager::_onActiveVehicleCoordinateChanged);
@@ -63,7 +63,7 @@ void Viewer3DManager::_onActiveVehicleChanged(Vehicle *vehicle)
     _updateVehicleOutsideMapRegion();
 }
 
-void Viewer3DManager::_onActiveVehicleCoordinateChanged(const QGeoCoordinate &newCoordinate)
+void Viewer3DManager::_onActiveVehicleCoordinateChanged(const QGeoCoordinate& newCoordinate)
 {
     if (_gpsRefSource == GpsRefSource::None) {
         if (newCoordinate.isValid()) {
@@ -79,7 +79,7 @@ void Viewer3DManager::_onActiveVehicleCoordinateChanged(const QGeoCoordinate &ne
     _updateVehicleOutsideMapRegion();
 }
 
-void Viewer3DManager::_onGpsRefChanged(const QGeoCoordinate &newGpsRef, bool isRefSet)
+void Viewer3DManager::_onGpsRefChanged(const QGeoCoordinate& newGpsRef, bool isRefSet)
 {
     if (isRefSet) {
         _gpsRef = newGpsRef;
@@ -103,21 +103,21 @@ void Viewer3DManager::_onGpsRefChanged(const QGeoCoordinate &newGpsRef, bool isR
     }
 }
 
-void Viewer3DManager::_onEnabledChanged(const QVariant &value)
+void Viewer3DManager::_onEnabledChanged(const QVariant& value)
 {
     if (!value.toBool()) {
         setDisplayMode(DisplayMode::Map);
     }
 }
 
-bool Viewer3DManager::coordinateWithinRegion(const QGeoCoordinate &coordinate, const QGeoCoordinate &bbMin, const QGeoCoordinate &bbMax)
+bool Viewer3DManager::coordinateWithinRegion(const QGeoCoordinate& coordinate, const QGeoCoordinate& bbMin, const QGeoCoordinate& bbMax)
 {
     if (!coordinate.isValid() || !bbMin.isValid() || !bbMax.isValid()) {
         return false;
     }
 
-    return (coordinate.latitude() >= bbMin.latitude()) && (coordinate.latitude() <= bbMax.latitude())
-        && (coordinate.longitude() >= bbMin.longitude()) && (coordinate.longitude() <= bbMax.longitude());
+    return (coordinate.latitude() >= bbMin.latitude()) && (coordinate.latitude() <= bbMax.latitude()) && (coordinate.longitude() >= bbMin.longitude()) &&
+        (coordinate.longitude() <= bbMax.longitude());
 }
 
 void Viewer3DManager::_updateVehicleOutsideMapRegion()

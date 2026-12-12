@@ -50,15 +50,15 @@ VideoBackend::EnvPrepResult GStreamerVideoBackend::prepareEnvironment()
 bool GStreamerVideoBackend::initialize(const InitParams& params)
 {
     switch (state()) {
-        case State::Initialized:
-            return true;
-        case State::Failed:
-            return false;
-        case State::Unprepared:
-            qCWarning(GStreamerVideoBackendLog) << "Initializing GStreamer without preparing its environment";
-            break;
-        case State::Prepared:
-            break;
+    case State::Initialized:
+        return true;
+    case State::Failed:
+        return false;
+    case State::Unprepared:
+        qCWarning(GStreamerVideoBackendLog) << "Initializing GStreamer without preparing its environment";
+        break;
+    case State::Prepared:
+        break;
     }
     const bool initialized = GStreamer::initialize(params);
     _state.store(initialized ? State::Initialized : State::Failed, std::memory_order_release);
@@ -67,9 +67,10 @@ bool GStreamerVideoBackend::initialize(const InitParams& params)
 
 QString GStreamerVideoBackend::initFailureMessage() const
 {
-    return QCoreApplication::translate("GStreamerVideoBackend",
-                                       "GStreamer failed to initialize, so video streams are played by Qt Multimedia "
-                                       "instead. The application log has the details.");
+    return QCoreApplication::translate(
+        "GStreamerVideoBackend",
+        "GStreamer failed to initialize, so video streams are played by Qt Multimedia "
+        "instead. The application log has the details.");
 }
 
 bool GStreamerVideoBackend::selfTest()

@@ -64,8 +64,7 @@ bool isListedUsbDevice(const QDir& usbDevice, const QList<QSerialPortInfo>& usbP
         return false;
     }
 
-    const QString deviceName =
-        QStringLiteral("/dev/bus/usb/%1/%2").arg(bus, 3, 10, QLatin1Char('0')).arg(device, 3, 10, QLatin1Char('0'));
+    const QString deviceName = QStringLiteral("/dev/bus/usb/%1/%2").arg(bus, 3, 10, QLatin1Char('0')).arg(device, 3, 10, QLatin1Char('0'));
     return std::any_of(usbPorts.cbegin(), usbPorts.cend(), [&deviceName](const QSerialPortInfo& port) {
         const QString location = port.systemLocation();
         return (location == deviceName) || location.startsWith(deviceName + QLatin1Char('#'));
@@ -74,10 +73,8 @@ bool isListedUsbDevice(const QDir& usbDevice, const QList<QSerialPortInfo>& usbP
 
 void describeUsbDevice(const QDir& usbDevice, QSerialPortInfo::Data& info)
 {
-    info.vendorIdentifier =
-        sysfsAttribute(usbDevice, QStringLiteral("idVendor")).toUShort(&info.hasVendorIdentifier, 16);
-    info.productIdentifier =
-        sysfsAttribute(usbDevice, QStringLiteral("idProduct")).toUShort(&info.hasProductIdentifier, 16);
+    info.vendorIdentifier = sysfsAttribute(usbDevice, QStringLiteral("idVendor")).toUShort(&info.hasVendorIdentifier, 16);
+    info.productIdentifier = sysfsAttribute(usbDevice, QStringLiteral("idProduct")).toUShort(&info.hasProductIdentifier, 16);
     info.description = sysfsAttribute(usbDevice, QStringLiteral("product"));
     info.manufacturer = sysfsAttribute(usbDevice, QStringLiteral("manufacturer"));
     info.serialNumber = sysfsAttribute(usbDevice, QStringLiteral("serial"));
@@ -85,15 +82,13 @@ void describeUsbDevice(const QDir& usbDevice, QSerialPortInfo::Data& info)
 
 }  // namespace
 
-QList<QSerialPortInfo> QSerialPortInfo::posixPorts(const QString& devDir, const QString& sysTtyDir,
-                                                   const QList<QSerialPortInfo>& usbPorts)
+QList<QSerialPortInfo> QSerialPortInfo::posixPorts(const QString& devDir, const QString& sysTtyDir, const QList<QSerialPortInfo>& usbPorts)
 {
     // The UARTs of common SoCs, and the USB serial adapters that the kernel drives itself. Their names find them
     // where the app may not read sysfs.
     static const QStringList kNodePatterns = {
-        QStringLiteral("ttyS*"),   QStringLiteral("ttyHS*"),  QStringLiteral("ttyMSM*"),
-        QStringLiteral("ttyHSL*"), QStringLiteral("ttymxc*"), QStringLiteral("ttyAMA*"),
-        QStringLiteral("ttyTHS*"), QStringLiteral("ttyUSB*"), QStringLiteral("ttyACM*"),
+        QStringLiteral("ttyS*"),   QStringLiteral("ttyHS*"),  QStringLiteral("ttyMSM*"), QStringLiteral("ttyHSL*"), QStringLiteral("ttymxc*"),
+        QStringLiteral("ttyAMA*"), QStringLiteral("ttyTHS*"), QStringLiteral("ttyUSB*"), QStringLiteral("ttyACM*"),
     };
 
     QStringList deviceNames = QDir(devDir).entryList(kNodePatterns, QDir::System | QDir::Files);
@@ -111,8 +106,7 @@ QList<QSerialPortInfo> QSerialPortInfo::posixPorts(const QString& devDir, const 
     for (const QString& deviceName : std::as_const(deviceNames)) {
         const QString systemLocation = devDir + QLatin1Char('/') + deviceName;
         const QString sysTtyPath = sysTtyDir + QLatin1Char('/') + deviceName;
-        if ((::access(systemLocation.toLocal8Bit().constData(), R_OK | W_OK) != 0) ||
-            isUartWithoutHardware(sysTtyPath)) {
+        if ((::access(systemLocation.toLocal8Bit().constData(), R_OK | W_OK) != 0) || isUartWithoutHardware(sysTtyPath)) {
             continue;
         }
         // One device, one port. Java takes a USB device from the kernel's driver as it opens it, which would end

@@ -152,12 +152,12 @@ public:
     static const QByteArray& certificatePem(Certificate certificate)
     {
         switch (certificate) {
-            case Certificate::Mismatched:
-                return GPSTest::MISMATCHED_CERT_PEM;
-            case Certificate::Rotated:
-                return GPSTest::ROTATED_CERT_PEM;
-            case Certificate::Loopback:
-                break;
+        case Certificate::Mismatched:
+            return GPSTest::MISMATCHED_CERT_PEM;
+        case Certificate::Rotated:
+            return GPSTest::ROTATED_CERT_PEM;
+        case Certificate::Loopback:
+            break;
         }
         return GPSTest::SERVER_CERT_PEM;
     }

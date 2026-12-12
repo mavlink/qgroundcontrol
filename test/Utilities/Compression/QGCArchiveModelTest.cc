@@ -190,8 +190,7 @@ void QGCArchiveModelTest::_testFilterModeFilesOnly()
     // All entries should be files (not directories)
     for (int i = 0; i < model.count(); ++i) {
         const QVariantMap entry = model.get(i);
-        QVERIFY2(!entry.value("isDirectory").toBool(),
-                 qPrintable(QString("Entry %1 should not be a directory").arg(entry.value("name").toString())));
+        QVERIFY2(!entry.value("isDirectory").toBool(), qPrintable(QString("Entry %1 should not be a directory").arg(entry.value("name").toString())));
     }
     // File/directory counts should not change (those are totals)
     QCOMPARE(model.fileCount(), totalFiles);
@@ -210,8 +209,7 @@ void QGCArchiveModelTest::_testFilterModeDirectoriesOnly()
     // All entries should be directories
     for (int i = 0; i < model.count(); ++i) {
         const QVariantMap entry = model.get(i);
-        QVERIFY2(entry.value("isDirectory").toBool(),
-                 qPrintable(QString("Entry %1 should be a directory").arg(entry.value("name").toString())));
+        QVERIFY2(entry.value("isDirectory").toBool(), qPrintable(QString("Entry %1 should be a directory").arg(entry.value("name").toString())));
     }
 }
 

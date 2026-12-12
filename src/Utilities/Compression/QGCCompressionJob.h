@@ -3,13 +3,14 @@
 /// @file QGCCompressionJob.h
 /// @brief QObject wrapper for async compression operations using QtConcurrent/QPromise
 
-#include "QGCCompression.h"
-
 #include <atomic>
 #include <memory>
+
 #include <QtCore/QFuture>
 #include <QtCore/QFutureWatcher>
 #include <QtCore/QObject>
+
+#include "QGCCompression.h"
 
 /// \brief QObject wrapper for compression operations with progress signals
 ///
@@ -76,7 +77,8 @@ class QGCCompressionJob : public QObject
 
 public:
     /// Operation type
-    enum class Operation {
+    enum class Operation
+    {
         None,
         ExtractArchive,
         ExtractArchiveAtomic,
@@ -86,7 +88,7 @@ public:
     };
     Q_ENUM(Operation)
 
-    explicit QGCCompressionJob(QObject *parent = nullptr);
+    explicit QGCCompressionJob(QObject* parent = nullptr);
     ~QGCCompressionJob() override;
 
     // Property getters
@@ -112,54 +114,45 @@ public:
     /// @param outputDirectoryPath Directory to extract to
     /// @param maxBytes Maximum decompressed size (0 = unlimited)
     /// @return QFuture<bool> with progress reporting (0-100)
-    static QFuture<bool> extractArchiveAsync(const QString &archivePath,
-                                              const QString &outputDirectoryPath,
-                                              qint64 maxBytes = 0);
+    static QFuture<bool> extractArchiveAsync(const QString& archivePath, const QString& outputDirectoryPath, qint64 maxBytes = 0);
 
     /// Decompress file asynchronously, returns QFuture with progress support
     /// @param inputPath Path to compressed file
     /// @param outputPath Path for decompressed output (empty = auto-detect)
     /// @param maxBytes Maximum decompressed size (0 = unlimited)
     /// @return QFuture<bool> with progress reporting (0-100)
-    static QFuture<bool> decompressFileAsync(const QString &inputPath,
-                                              const QString &outputPath = QString(),
-                                              qint64 maxBytes = 0);
+    static QFuture<bool> decompressFileAsync(const QString& inputPath, const QString& outputPath = QString(), qint64 maxBytes = 0);
 
 public slots:
     /// Extract archive to directory (non-atomic, faster)
     /// @param archivePath Path to archive file
     /// @param outputDirectoryPath Directory to extract to
     /// @param maxBytes Maximum decompressed size (0 = unlimited)
-    void extractArchive(const QString &archivePath, const QString &outputDirectoryPath,
-                        qint64 maxBytes = 0);
+    void extractArchive(const QString& archivePath, const QString& outputDirectoryPath, qint64 maxBytes = 0);
 
     /// Extract archive atomically (all-or-nothing, safer)
     /// @param archivePath Path to archive file
     /// @param outputDirectoryPath Directory to extract to
     /// @param maxBytes Maximum decompressed size (0 = unlimited)
-    void extractArchiveAtomic(const QString &archivePath, const QString &outputDirectoryPath,
-                              qint64 maxBytes = 0);
+    void extractArchiveAtomic(const QString& archivePath, const QString& outputDirectoryPath, qint64 maxBytes = 0);
 
     /// Decompress single compressed file (.gz, .xz, etc.)
     /// @param inputPath Path to compressed file
     /// @param outputPath Path for decompressed output (empty = auto-detect)
     /// @param maxBytes Maximum decompressed size (0 = unlimited)
-    void decompressFile(const QString &inputPath, const QString &outputPath = QString(),
-                        qint64 maxBytes = 0);
+    void decompressFile(const QString& inputPath, const QString& outputPath = QString(), qint64 maxBytes = 0);
 
     /// Extract single file from archive
     /// @param archivePath Path to archive file
     /// @param fileName Name of file inside archive
     /// @param outputPath Output file path
-    void extractFile(const QString &archivePath, const QString &fileName,
-                     const QString &outputPath);
+    void extractFile(const QString& archivePath, const QString& fileName, const QString& outputPath);
 
     /// Extract multiple files from archive
     /// @param archivePath Path to archive file
     /// @param fileNames Names of files inside archive
     /// @param outputDirectoryPath Output directory
-    void extractFiles(const QString &archivePath, const QStringList &fileNames,
-                      const QString &outputDirectoryPath);
+    void extractFiles(const QString& archivePath, const QStringList& fileNames, const QString& outputDirectoryPath);
 
     /// Cancel current operation
     void cancel();
@@ -176,13 +169,13 @@ signals:
     void finished(bool success);
 
     /// Emitted when error string changes
-    void errorStringChanged(const QString &errorString);
+    void errorStringChanged(const QString& errorString);
 
     /// Emitted when source path changes
-    void sourcePathChanged(const QString &sourcePath);
+    void sourcePathChanged(const QString& sourcePath);
 
     /// Emitted when output path changes
-    void outputPathChanged(const QString &outputPath);
+    void outputPathChanged(const QString& outputPath);
 
 private slots:
     void _onProgressValueChanged(int progressValue);
@@ -191,16 +184,14 @@ private slots:
 private:
     using WorkFunction = std::function<bool(QGCCompression::ProgressCallback)>;
 
-    void _startOperation(Operation op, const QString &source, const QString &output,
-                         WorkFunction work);
+    void _startOperation(Operation op, const QString& source, const QString& output, WorkFunction work);
     void _setProgress(qreal progress);
     void _setRunning(bool running);
-    void _setErrorString(const QString &error);
+    void _setErrorString(const QString& error);
 
-    static QFuture<bool> _runWithProgress(WorkFunction work,
-                                          const std::shared_ptr<std::atomic_bool> &cancelRequested);
+    static QFuture<bool> _runWithProgress(WorkFunction work, const std::shared_ptr<std::atomic_bool>& cancelRequested);
 
-    QFutureWatcher<bool> *_watcher = nullptr;
+    QFutureWatcher<bool>* _watcher = nullptr;
     QFuture<bool> _future;
 
     qreal _progress = 0.0;

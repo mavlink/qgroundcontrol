@@ -10,7 +10,9 @@
 QGC_LOGGING_CATEGORY(AndroidSerialPortInfoLog, "Android.AndroidSerialPortInfo")
 
 namespace {
+
 std::atomic<bool> s_usePosixSerial{false};
+
 }  // namespace
 
 void AndroidSerialAccess::setUsePosixSerial(bool use)
@@ -38,8 +40,7 @@ bool AndroidSerialAccess::hasUsbPermission(const QString& portName)
 bool AndroidSerialAccess::requestUsbPermission(const QString& portName)
 {
     const QString location = QSerialPortInfo::portNameToSystemLocation(portName);
-    return QSerialPortInfo::isUsbLocation(location) && !AndroidSerial::hasPermission(location) &&
-           AndroidSerial::requestPermission(location);
+    return QSerialPortInfo::isUsbLocation(location) && !AndroidSerial::hasPermission(location) && AndroidSerial::requestPermission(location);
 }
 
 bool AndroidSerialAccess::isUsbPermissionDenied(const QString& portName)

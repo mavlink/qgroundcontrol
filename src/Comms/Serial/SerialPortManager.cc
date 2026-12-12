@@ -1,11 +1,11 @@
 #include "SerialPortManager.h"
 
-#include <QtCore/QApplicationStatic>
-#include <QtCore/QSet>
-
 #include <algorithm>
 #include <iterator>
 #include <utility>
+
+#include <QtCore/QApplicationStatic>
+#include <QtCore/QSet>
 
 #include "QGCLoggingCategory.h"
 
@@ -18,13 +18,13 @@ QGC_LOGGING_CATEGORY(SerialPortManagerLog, "Comms.Serial.SerialPortManager")
 Q_APPLICATION_STATIC(SerialPortManager, _serialPortManager)
 
 SerialPortManager::SerialPortManager(QObject* parent, Enumerator enumerator)
-    : QObject(parent), _enumerator(enumerator ? std::move(enumerator) : &_enumeratePorts)
+    : QObject(parent)
+    , _enumerator(enumerator ? std::move(enumerator) : &_enumeratePorts)
 {
 #ifdef Q_OS_ANDROID
     // Android tells when a USB device is attached, detached or permitted, so the inventory does not wait for the
     // next caller to ask for it.
-    (void) connect(AndroidSerial::DeviceWatcher::instance(), &AndroidSerial::DeviceWatcher::devicesChanged, this,
-                   &SerialPortManager::rescan);
+    (void) connect(AndroidSerial::DeviceWatcher::instance(), &AndroidSerial::DeviceWatcher::devicesChanged, this, &SerialPortManager::rescan);
 #endif
 }
 
@@ -48,12 +48,8 @@ QList<SerialPortManager::Port> SerialPortManager::_enumeratePorts()
     QList<Port> ports;
     for (const QGCSerialPortInfo& info : QGCSerialPortInfo::availablePorts()) {
         Port port;
-        if (info.hasVendorIdentifier() && info.hasProductIdentifier() && !info.serialNumber().isEmpty() &&
-            info.serialNumber() != QStringLiteral("0")) {
-            port.physicalDeviceId = QStringLiteral("%1:%2:%3")
-                                        .arg(info.vendorIdentifier())
-                                        .arg(info.productIdentifier())
-                                        .arg(info.serialNumber());
+        if (info.hasVendorIdentifier() && info.hasProductIdentifier() && !info.serialNumber().isEmpty() && info.serialNumber() != QStringLiteral("0")) {
+            port.physicalDeviceId = QStringLiteral("%1:%2:%3").arg(info.vendorIdentifier()).arg(info.productIdentifier()).arg(info.serialNumber());
         }
         port.description = info.description();
         port.systemLocation = info.systemLocation().trimmed();
@@ -196,8 +192,7 @@ QString SerialPortManager::persistentName(const QString& name) const
             continue;
         }
         const auto sharesStableName = [&port](const Port& other) { return other.stableName == port.stableName; };
-        const bool findsOnlyThisPort =
-            !port.stableName.isEmpty() && std::count_if(_ports.cbegin(), _ports.cend(), sharesStableName) == 1;
+        const bool findsOnlyThisPort = !port.stableName.isEmpty() && std::count_if(_ports.cbegin(), _ports.cend(), sharesStableName) == 1;
         return findsOnlyThisPort ? port.stableName : port.systemLocation;
     }
     return trimmed;
@@ -213,8 +208,7 @@ bool SerialPortManager::_hasPlatformAccess([[maybe_unused]] const QString& name)
 {
 #ifdef Q_OS_ANDROID
     // Only a USB port takes a permission.
-    return !QSerialPortInfo::isUsbLocation(QSerialPortInfo::portNameToSystemLocation(name)) ||
-           AndroidSerialAccess::hasUsbPermission(name);
+    return !QSerialPortInfo::isUsbLocation(QSerialPortInfo::portNameToSystemLocation(name)) || AndroidSerialAccess::hasUsbPermission(name);
 #else
     return true;
 #endif
@@ -320,8 +314,7 @@ QStringList SerialPortManager::supportedBaudRates()
     const QList<qint32> activeSupportedBaudRates = QSerialPortInfo::standardBaudRates();
 
     QSet<qint32> mergedBaudRateSet(kDefaultSupportedBaudRates.constBegin(), kDefaultSupportedBaudRates.constEnd());
-    (void) mergedBaudRateSet.unite(
-        QSet<qint32>(activeSupportedBaudRates.constBegin(), activeSupportedBaudRates.constEnd()));
+    (void) mergedBaudRateSet.unite(QSet<qint32>(activeSupportedBaudRates.constBegin(), activeSupportedBaudRates.constEnd()));
 
     QList<qint32> mergedBaudRateList = mergedBaudRateSet.values();
     std::sort(mergedBaudRateList.begin(), mergedBaudRateList.end());

@@ -11,6 +11,7 @@
 #include "Protocols/Support/GPSProtocolTestData.h"
 
 namespace {
+
 GPSProtocolTestBase* s_running = nullptr;
 
 /// Protocol categories besides each family's own.
@@ -23,9 +24,9 @@ void verifyNoModelViolations()
     for (const auto& violation : GPSTest::ModelViolations::take()) {
         details.append(QString::fromStdString(violation));
     }
-    QVERIFY2(details.isEmpty(),
-             qPrintable(QStringLiteral("Protocol violations: ") + details.join(QStringLiteral("; "))));
+    QVERIFY2(details.isEmpty(), qPrintable(QStringLiteral("Protocol violations: ") + details.join(QStringLiteral("; "))));
 }
+
 }  // namespace
 
 GPSProtocolTestBase* GPSProtocolTestBase::_running()
@@ -111,6 +112,7 @@ std::optional<std::vector<uint8_t>> GPSTest::fixtureBytes(const FixtureSlice& sl
 namespace GPSTest {
 
 namespace {
+
 QList<LogEntry> diagnosticsSince(qsizetype start)
 {
     const QList<LogEntry> captured = LogManager::capturedMessages();
@@ -123,6 +125,7 @@ QList<LogEntry> diagnosticsSince(qsizetype start)
     }
     return result;
 }
+
 }  // namespace
 
 GPSProtocolLogCapture::GPSProtocolLogCapture()

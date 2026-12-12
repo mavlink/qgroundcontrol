@@ -3,9 +3,9 @@
 /// @file QGCArchiveFile.h
 /// @brief QIODevice for reading a single entry from an archive
 
-#include "QGCArchiveDeviceBase.h"
-
 #include <QtCore/QDateTime>
+
+#include "QGCArchiveDeviceBase.h"
 /// \brief QIODevice for reading a single entry from an archive without full extraction
 ///
 /// Supports ZIP, TAR, 7z, and other libarchive-supported formats
@@ -27,14 +27,14 @@ public:
     /// @param archivePath Path to archive file (or Qt resource path :/)
     /// @param entryName Name of entry to read within the archive
     /// @param parent QObject parent
-    QGCArchiveFile(const QString &archivePath, const QString &entryName, QObject *parent = nullptr);
+    QGCArchiveFile(const QString& archivePath, const QString& entryName, QObject* parent = nullptr);
 
     /// Construct from QIODevice source (streaming)
     /// @param source Archive data source (must be open and readable)
     /// @param entryName Name of entry to read within the archive
     /// @param parent QObject parent
     /// @note The source device must remain valid until this device is closed
-    QGCArchiveFile(QIODevice *source, const QString &entryName, QObject *parent = nullptr);
+    QGCArchiveFile(QIODevice* source, const QString& entryName, QObject* parent = nullptr);
 
     ~QGCArchiveFile() override = default;
 

@@ -17,10 +17,8 @@ private slots:
     void _testDoSetActuatorParam5And6();
 
 private:
-    void _roundTripItems(MockLinkMissionItemHandler::FailureMode_t failureMode, MAV_MISSION_RESULT failureAckResult,
-                         bool shouldFail);
-    void _writeItems(MockLinkMissionItemHandler::FailureMode_t failureMode, MAV_MISSION_RESULT failureAckResult,
-                     bool shouldFail, int expectedErrorCode = -1);
+    void _roundTripItems(MockLinkMissionItemHandler::FailureMode_t failureMode, MAV_MISSION_RESULT failureAckResult, bool shouldFail);
+    void _writeItems(MockLinkMissionItemHandler::FailureMode_t failureMode, MAV_MISSION_RESULT failureAckResult, bool shouldFail, int expectedErrorCode = -1);
     void _testWriteFailureHandlingWorker();
     void _testReadFailureHandlingWorker();
 

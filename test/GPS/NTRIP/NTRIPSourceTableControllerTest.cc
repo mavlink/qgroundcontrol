@@ -28,11 +28,13 @@ static const QString kValidTable = QStringLiteral(
     "ENDSOURCETABLE\r\n");
 
 namespace {
+
 /// The session of the fetch in progress; a finished fetch releases its session.
 QPointer<NTRIPHttpSession> activeSession(const NTRIPSourceTableController& controller)
 {
     return controller.findChild<NTRIPHttpSession*>(Qt::FindDirectChildrenOnly);
 }
+
 }  // namespace
 
 void NTRIPSourceTableControllerTest::_invalidConfigReportsError_data()
@@ -109,16 +111,14 @@ void NTRIPSourceTableControllerTest::_fetchErrorInvalidatesCache()
 
     ctrl.fetch(config);
     QVERIFY(caster.serveSourceTable(kValidTable));
-    QTRY_COMPARE_WITH_TIMEOUT(ctrl.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success,
-                              TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT(ctrl.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success, TestTimeout::mediumMs());
     QCOMPARE(ctrl.mountpointModel()->rowCount(), 1);
 
     // A failed refresh discards the cached table, so the next fetch asks the caster again.
     QVERIFY(scheduler.advanceBy(NTRIPSourceTableController::CACHE_TTL + std::chrono::milliseconds(1)));
     ctrl.fetch(config);
     QVERIFY(caster.dropNextRequest());
-    QTRY_COMPARE_WITH_TIMEOUT(ctrl.fetchStatus(), NTRIPSourceTableController::FetchStatus::Error,
-                              TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT(ctrl.fetchStatus(), NTRIPSourceTableController::FetchStatus::Error, TestTimeout::mediumMs());
     QCOMPARE(ctrl.mountpointModel()->rowCount(), 0);
 
     ctrl.fetch(config);
@@ -130,8 +130,8 @@ void NTRIPSourceTableControllerTest::_fetchReportsHttpError_data()
     QTest::addColumn<QByteArray>("response");
     QTest::addColumn<bool>("success");
     QTest::addColumn<QString>("detail");
-    QTest::newRow("close-delimited-error") << QByteArray("HTTP/1.0 403 Forbidden\r\n\r\nBanned for rapid reconnects")
-                                           << false << QStringLiteral("HTTP 403: Forbidden \u2014 Banned");
+    QTest::newRow("close-delimited-error") << QByteArray("HTTP/1.0 403 Forbidden\r\n\r\nBanned for rapid reconnects") << false
+                                           << QStringLiteral("HTTP 403: Forbidden \u2014 Banned");
     QTest::newRow("table-before-framing-error") << okResponse(kValidTable.toUtf8()) + "extra" << true << QString();
 }
 
@@ -149,10 +149,8 @@ void NTRIPSourceTableControllerTest::_fetchReportsHttpError()
     QVERIFY(connection->waitForRequest().startsWith("GET / HTTP/1.1"));
     QCOMPARE(connection->write(response), response.size());
     connection->disconnectFromHost();
-    QTRY_VERIFY_WITH_TIMEOUT(ctrl.fetchStatus() != NTRIPSourceTableController::FetchStatus::InProgress,
-                             TestTimeout::mediumMs());
-    QCOMPARE(ctrl.fetchStatus(), success ? NTRIPSourceTableController::FetchStatus::Success
-                                         : NTRIPSourceTableController::FetchStatus::Error);
+    QTRY_VERIFY_WITH_TIMEOUT(ctrl.fetchStatus() != NTRIPSourceTableController::FetchStatus::InProgress, TestTimeout::mediumMs());
+    QCOMPARE(ctrl.fetchStatus(), success ? NTRIPSourceTableController::FetchStatus::Success : NTRIPSourceTableController::FetchStatus::Error);
     QVERIFY2(ctrl.fetchError().startsWith(detail), qPrintable(ctrl.fetchError()));
     QCOMPARE(ctrl.mountpointModel()->rowCount(), success ? 1 : 0);
 }
@@ -194,8 +192,7 @@ void NTRIPSourceTableControllerTest::_cacheTtlPreventsFetch()
     ctrl.fetch(config);
     QCOMPARE(ctrl.fetchStatus(), NTRIPSourceTableController::FetchStatus::InProgress);
     QVERIFY(caster.serveSourceTable(kValidTable));
-    QTRY_COMPARE_WITH_TIMEOUT(ctrl.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success,
-                              TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT(ctrl.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success, TestTimeout::mediumMs());
     QVERIFY(ctrl.mountpointModel() != nullptr);
     QVERIFY(ctrl.mountpointModel()->rowCount() > 0);
 
@@ -241,13 +238,10 @@ void NTRIPSourceTableControllerTest::_sourceTableSuccessAndCache()
     QVERIFY(connection->waitForRequest().startsWith("GET / HTTP/1.1"));
     const QByteArray response = okResponse(table);
     QCOMPARE(connection->write(response), response.size());
-    QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success,
-                              TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success, TestTimeout::mediumMs());
     auto* model = controller.mountpointModel();
     QCOMPARE(model->rowCount(), 2);
-    const auto distanceAt = [model](int row) {
-        return model->data(model->index(row, 0), NTRIPSourceTableModel::DistanceKmRole).toDouble();
-    };
+    const auto distanceAt = [model](int row) { return model->data(model->index(row, 0), NTRIPSourceTableModel::DistanceKmRole).toDouble(); };
     QCOMPARE(distanceAt(0), -1.0);
     controller.fetch(configuration, QGeoCoordinate(40, -74));
     QCOMPARE(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success);
@@ -284,25 +278,20 @@ void NTRIPSourceTableControllerTest::_sourceTablePublishesSortedRowsOnce()
     QSignalSpy resets(model, &QAbstractItemModel::modelReset);
     QSignalSpy counts(qobject_cast<NTRIPSourceTableSortModel*>(model), &NTRIPSourceTableSortModel::countChanged);
     const auto makeRow = [](const QString& name, const QString& latitude, const QString& longitude) {
-        return QStringLiteral("STR;%1;Id;RTCM 3.2;;2;GPS;NET;USA;%2;%3;0;1;gen;none;B;N;4800\r\n")
-            .arg(name, latitude, longitude);
+        return QStringLiteral("STR;%1;Id;RTCM 3.2;;2;GPS;NET;USA;%2;%3;0;1;gen;none;B;N;4800\r\n").arg(name, latitude, longitude);
     };
     const QString table = makeRow(QStringLiteral("unknown-a"), QStringLiteral("0"), QStringLiteral("0")) +
-                          makeRow(QStringLiteral("far"), QStringLiteral("52"), QStringLiteral("13")) +
-                          makeRow(QStringLiteral("near-a"), QStringLiteral("40"), QStringLiteral("-74")) +
-                          makeRow(QStringLiteral("unknown-b"), QStringLiteral("999"), QStringLiteral("13")) +
-                          makeRow(QStringLiteral("near-b"), QStringLiteral("40"), QStringLiteral("-74")) +
-                          QStringLiteral("ENDSOURCETABLE\r\n");
+        makeRow(QStringLiteral("far"), QStringLiteral("52"), QStringLiteral("13")) + makeRow(QStringLiteral("near-a"), QStringLiteral("40"), QStringLiteral("-74")) +
+        makeRow(QStringLiteral("unknown-b"), QStringLiteral("999"), QStringLiteral("13")) + makeRow(QStringLiteral("near-b"), QStringLiteral("40"), QStringLiteral("-74")) +
+        QStringLiteral("ENDSOURCETABLE\r\n");
     connect(model, &QAbstractItemModel::modelReset, this, [&]() {
         QStringList names;
         for (int row = 0; row < model->rowCount(); ++row) {
             names.append(model->data(model->index(row, 0), NTRIPSourceTableModel::MountpointRole).toString());
         }
-        QCOMPARE(names, (QStringList{QStringLiteral("near-a"), QStringLiteral("near-b"), QStringLiteral("far"),
-                                     QStringLiteral("unknown-a"), QStringLiteral("unknown-b")}));
+        QCOMPARE(names, (QStringList{QStringLiteral("near-a"), QStringLiteral("near-b"), QStringLiteral("far"), QStringLiteral("unknown-a"), QStringLiteral("unknown-b")}));
         for (int row : {0, 1, 3, 4}) {
-            QCOMPARE(model->data(model->index(row, 0), NTRIPSourceTableModel::DistanceKmRole).toDouble(),
-                     row < 2 ? 0.0 : -1.0);
+            QCOMPARE(model->data(model->index(row, 0), NTRIPSourceTableModel::DistanceKmRole).toDouble(), row < 2 ? 0.0 : -1.0);
         }
         QVERIFY(model->data(model->index(2, 0), NTRIPSourceTableModel::DistanceKmRole).toDouble() > 1000);
     });
@@ -310,8 +299,7 @@ void NTRIPSourceTableControllerTest::_sourceTablePublishesSortedRowsOnce()
     QVERIFY(caster.isListening());
     controller.fetch(caster.connectionConfig(), QGeoCoordinate(40, -74));
     QVERIFY(caster.serveSourceTable(table));
-    QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success,
-                              TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success, TestTimeout::mediumMs());
     QCOMPARE(resets.size(), 1);
     QCOMPARE(counts.size(), 1);
     // QML reads the row count through this property.
@@ -323,8 +311,7 @@ void NTRIPSourceTableControllerTest::_sourceTablePublishesSortedRowsOnce()
     for (int row = 0; row < model->rowCount(); ++row) {
         names.append(model->data(model->index(row, 0), NTRIPSourceTableModel::MountpointRole).toString());
     }
-    QCOMPARE(names, (QStringList{QStringLiteral("far"), QStringLiteral("near-a"), QStringLiteral("near-b"),
-                                 QStringLiteral("unknown-a"), QStringLiteral("unknown-b")}));
+    QCOMPARE(names, (QStringList{QStringLiteral("far"), QStringLiteral("near-a"), QStringLiteral("near-b"), QStringLiteral("unknown-a"), QStringLiteral("unknown-b")}));
     QCOMPARE(resets.size(), 1);
     QCOMPARE(counts.size(), 1);
 }
@@ -367,8 +354,7 @@ void NTRIPSourceTableControllerTest::_v1SourceTable()
         QCOMPARE(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Idle);
         QCOMPARE(controller.mountpointModel()->rowCount(), 0);
     } else {
-        QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success,
-                                  TestTimeout::mediumMs());
+        QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success, TestTimeout::mediumMs());
         // NTRIP v1 responses need no second request.
         QCOMPARE(requests, 1);
         QCOMPARE(controller.mountpointModel()->rowCount(), 1);
@@ -384,11 +370,9 @@ void NTRIPSourceTableControllerTest::_sourceTableIdentity_data()
     QTest::addColumn<NTRIPConnectionConfig>("replacement");
     QTest::addColumn<bool>("sameCaster");
     QTest::addColumn<bool>("cached");
-    const auto add = [](const char* name, const NTRIPConnectionConfig& initial,
-                        const NTRIPConnectionConfig& replacement, bool sameCaster = false) {
+    const auto add = [](const char* name, const NTRIPConnectionConfig& initial, const NTRIPConnectionConfig& replacement, bool sameCaster = false) {
         for (const bool cached : {false, true}) {
-            QTest::addRow("%s-%s", name, cached ? "cached" : "in-flight")
-                << initial << replacement << sameCaster << cached;
+            QTest::addRow("%s-%s", name, cached ? "cached" : "in-flight") << initial << replacement << sameCaster << cached;
         }
     };
     // The cache key is the connection without the mountpoint; one changed field stands for any.
@@ -411,8 +395,7 @@ void NTRIPSourceTableControllerTest::_sourceTableIdentity()
     QFETCH(bool, sameCaster);
     QFETCH(bool, cached);
     // The identity rows use credentials over plain HTTP, which the controller reports.
-    ignoreLogMessage("GPS.NTRIPSourceTableController", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("credentials without TLS")));
+    ignoreLogMessage("GPS.NTRIPSourceTableController", QtWarningMsg, QRegularExpression(QStringLiteral("credentials without TLS")));
     // The rows vary the request; a scripted caster answers the initial one on its own port.
     ScriptedNTRIPCaster caster;
     QVERIFY(caster.isListening());
@@ -424,11 +407,10 @@ void NTRIPSourceTableControllerTest::_sourceTableIdentity()
     const auto previous = activeSession(controller);
     QVERIFY(previous);
     if (cached) {
-        QVERIFY(
-            caster.serveSourceTable(QStringLiteral("STR;MP;Id;RTCM 3.2;;2;GPS;NET;USA;40;-74;0;1;gen;none;B;N;4800\r\n"
-                                                   "ENDSOURCETABLE\r\n")));
-        QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success,
-                                  TestTimeout::mediumMs());
+        QVERIFY(caster.serveSourceTable(QStringLiteral(
+            "STR;MP;Id;RTCM 3.2;;2;GPS;NET;USA;40;-74;0;1;gen;none;B;N;4800\r\n"
+            "ENDSOURCETABLE\r\n")));
+        QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success, TestTimeout::mediumMs());
         QVERIFY(!activeSession(controller));
     }
     controller.fetch(replacement);
@@ -448,11 +430,8 @@ void NTRIPSourceTableControllerTest::_sourceTableIdentity()
         QVERIFY(!previous || !previous->isConnected());
         QVERIFY(!controller._cacheStoredAtUs.has_value());
     }
-    const QByteArray authorization =
-        "Authorization: Basic " + (replacement.username + QLatin1Char(':') + replacement.password).toUtf8().toBase64() +
-        "\r\n";
-    QVERIFY(NTRIPHttpRequest::build(controller._lastFetchConfig, NTRIPHttpPurpose::SourceTable)
-                .bytes.contains(authorization));
+    const QByteArray authorization = "Authorization: Basic " + (replacement.username + QLatin1Char(':') + replacement.password).toUtf8().toBase64() + "\r\n";
+    QVERIFY(NTRIPHttpRequest::build(controller._lastFetchConfig, NTRIPHttpPurpose::SourceTable).bytes.contains(authorization));
     QCOMPARE(controller._lastFetchConfig.port, replacement.port);
 }
 
@@ -468,8 +447,7 @@ void NTRIPSourceTableControllerTest::_abortCallbackSupersedesReplacement()
     QVERIFY(connection && connection->peer);
     connect(connection->peer, &QAbstractSocket::disconnected, this, [&]() { controller.fetch(replacement); });
     controller.fetch({});
-    QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::InProgress,
-                              TestTimeout::shortMs());
+    QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::InProgress, TestTimeout::shortMs());
     QVERIFY(activeSession(controller) && activeSession(controller) != previous);
     QCOMPARE(controller._lastFetchConfig.port, replacement.port);
 }

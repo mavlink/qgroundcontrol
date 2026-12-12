@@ -7,7 +7,7 @@ class ScriptingComponent : public VehicleComponent
     Q_OBJECT
 
 public:
-    explicit ScriptingComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent = nullptr);
+    explicit ScriptingComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent = nullptr);
 
     QStringList setupCompleteChangedTriggerList() const override { return QStringList(); }
     QString name() const override { return _name; }

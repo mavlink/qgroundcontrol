@@ -8,9 +8,7 @@
 AirframeComponent::AirframeComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent)
     : VehicleComponent(vehicle, autopilot, AutoPilotPlugin::UnknownVehicleComponent, parent)
     , _name(tr("Airframe"))
-{
-
-}
+{}
 
 QString AirframeComponent::name(void) const
 {
@@ -96,12 +94,10 @@ QList<VehicleSummaryItem> AirframeComponent::summaryItems(void) const
     }
 
     if (_vehicle->firmwareCustomMajorVersion() != Vehicle::versionNotSetValue) {
-        items.append({tr("Custom Fw. Ver."),
-                      QStringLiteral("%1.%2.%3")
-                          .arg(_vehicle->firmwareCustomMajorVersion())
-                          .arg(_vehicle->firmwareCustomMinorVersion())
-                          .arg(_vehicle->firmwareCustomPatchVersion()),
-                      VehicleSummaryItem::Normal});
+        items.append(
+            {tr("Custom Fw. Ver."),
+             QStringLiteral("%1.%2.%3").arg(_vehicle->firmwareCustomMajorVersion()).arg(_vehicle->firmwareCustomMinorVersion()).arg(_vehicle->firmwareCustomPatchVersion()),
+             VehicleSummaryItem::Normal});
     }
 
     return items;

@@ -24,9 +24,7 @@ QCameraDevice UVCDevices::device(const QString& description)
         return QCameraDevice();
     }
     const QList<QCameraDevice> cameras = QMediaDevices::videoInputs();
-    const auto camera = std::find_if(cameras.cbegin(), cameras.cend(), [&description](const QCameraDevice& candidate) {
-        return candidate.description() == description;
-    });
+    const auto camera = std::find_if(cameras.cbegin(), cameras.cend(), [&description](const QCameraDevice& candidate) { return candidate.description() == description; });
     return (camera != cameras.cend()) ? *camera : QCameraDevice();
 }
 
@@ -38,13 +36,13 @@ bool UVCDevices::deviceExists(const QString& description)
 QString UVCDevices::pixelFormatName(QVideoFrameFormat::PixelFormat pixelFormat)
 {
     switch (pixelFormat) {
-        case QVideoFrameFormat::Format_Invalid:
-            return QString();
-        case QVideoFrameFormat::Format_Jpeg:
-            // A camera's JPEG frames are motion JPEG.
-            return QStringLiteral("MJPEG");
-        default:
-            return QVideoFrameFormat::pixelFormatToString(pixelFormat);
+    case QVideoFrameFormat::Format_Invalid:
+        return QString();
+    case QVideoFrameFormat::Format_Jpeg:
+        // A camera's JPEG frames are motion JPEG.
+        return QStringLiteral("MJPEG");
+    default:
+        return QVideoFrameFormat::pixelFormatToString(pixelFormat);
     }
 }
 
@@ -81,8 +79,7 @@ QCameraFormat UVCDevices::format(const QCameraDevice& device, const QString& nam
         return QCameraFormat();
     }
     const QList<QCameraFormat> formats = device.videoFormats();
-    const auto format = std::find_if(formats.cbegin(), formats.cend(),
-                                     [&name](const QCameraFormat& candidate) { return formatName(candidate) == name; });
+    const auto format = std::find_if(formats.cbegin(), formats.cend(), [&name](const QCameraFormat& candidate) { return formatName(candidate) == name; });
     return (format != formats.cend()) ? *format : QCameraFormat();
 }
 

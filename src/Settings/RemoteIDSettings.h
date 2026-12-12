@@ -11,20 +11,23 @@ class RemoteIDSettings : public SettingsGroup
     QML_UNCREATABLE("")
 
 public:
-    enum class RegionOperation {
+    enum class RegionOperation
+    {
         FAA,
         EU
     };
     Q_ENUM(RegionOperation)
 
-    enum class LocationType {
+    enum class LocationType
+    {
         TAKEOFF,
         LIVE,
         FIXED
     };
     Q_ENUM(LocationType)
 
-    enum class ClassificationType {
+    enum class ClassificationType
+    {
         UNDEFINED,
         EU
     };

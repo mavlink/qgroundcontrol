@@ -45,17 +45,17 @@ double missionItemIntXYToParam(MAV_CMD command, MAV_FRAME frame, int32_t value)
 }  // namespace
 
 PlanManager::PlanManager(Vehicle* vehicle, MAV_MISSION_TYPE planType)
-    : QObject                   (vehicle)
-    , _vehicle                  (vehicle)
-    , _planType                 (planType)
-    , _ackTimeoutTimer          (nullptr)
-    , _expectedAck              (AckNone)
-    , _transactionInProgress    (TransactionNone)
-    , _resumeMission            (false)
-    , _lastMissionRequest       (-1)
-    , _missionItemCountToRead   (-1)
-    , _currentMissionIndex      (-1)
-    , _lastCurrentIndex         (-1)
+    : QObject(vehicle)
+    , _vehicle(vehicle)
+    , _planType(planType)
+    , _ackTimeoutTimer(nullptr)
+    , _expectedAck(AckNone)
+    , _transactionInProgress(TransactionNone)
+    , _resumeMission(false)
+    , _lastMissionRequest(-1)
+    , _missionItemCountToRead(-1)
+    , _currentMissionIndex(-1)
+    , _lastCurrentIndex(-1)
 {
     _ackTimeoutTimer = new QTimer(this);
     _ackTimeoutTimer->setSingleShot(true);
@@ -63,10 +63,7 @@ PlanManager::PlanManager(Vehicle* vehicle, MAV_MISSION_TYPE planType)
     connect(_ackTimeoutTimer, &QTimer::timeout, this, &PlanManager::_ackTimeout);
 }
 
-PlanManager::~PlanManager()
-{
-
-}
+PlanManager::~PlanManager() {}
 
 void PlanManager::_writeMissionItemsWorker(void)
 {
@@ -78,7 +75,7 @@ void PlanManager::_writeMissionItemsWorker(void)
 
     // Prime write list
     _itemIndicesToWrite.clear();
-    for (int i=0; i<_writeMissionItems.count(); i++) {
+    for (int i = 0; i < _writeMissionItems.count(); i++) {
         _itemIndicesToWrite << i;
     }
 
@@ -87,7 +84,6 @@ void PlanManager::_writeMissionItemsWorker(void)
     _connectToMavlink();
     _writeMissionCount();
 }
-
 
 void PlanManager::writeMissionItems(const QList<MissionItem*>& missionItems)
 {
@@ -111,9 +107,9 @@ void PlanManager::writeMissionItems(const QList<MissionItem*>& missionItems)
 
     int firstIndex = skipFirstItem ? 1 : 0;
 
-    for (int i=firstIndex; i<missionItems.count(); i++) {
+    for (int i = firstIndex; i < missionItems.count(); i++) {
         MissionItem* item = missionItems[i];
-        _writeMissionItems.append(item); // PlanManager takes control of passed MissionItem
+        _writeMissionItems.append(item);  // PlanManager takes control of passed MissionItem
 
         item->setIsCurrentItem(i == firstIndex);
 
@@ -121,7 +117,7 @@ void PlanManager::writeMissionItems(const QList<MissionItem*>& missionItems)
             // Home is in sequence 0, remainder of items start at sequence 1
             item->setSequenceNumber(item->sequenceNumber() - 1);
             if (item->command() == MAV_CMD_DO_JUMP) {
-                item->setParam1((int)item->param1() - 1);
+                item->setParam1((int) item->param1() - 1);
             }
         }
     }
@@ -136,19 +132,10 @@ void PlanManager::_writeMissionCount(void)
 
     SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
     if (sharedLink) {
-        mavlink_message_t       message;
+        mavlink_message_t message;
 
-        mavlink_msg_mission_count_pack_chan(
-            MAVLinkProtocol::instance()->getSystemId(),
-            MAVLinkProtocol::getComponentId(),
-            sharedLink->mavlinkChannel(),
-            &message,
-            _vehicle->id(),
-            MAV_COMP_ID_AUTOPILOT1,
-            _writeMissionItems.count(),
-            _planType,
-            0
-        );
+        mavlink_msg_mission_count_pack_chan(MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &message, _vehicle->id(),
+                                            MAV_COMP_ID_AUTOPILOT1, _writeMissionItems.count(), _planType, 0);
 
         _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), message);
     }
@@ -182,16 +169,11 @@ void PlanManager::_requestList(void)
     _itemIndicesToRead.clear();
     _clearMissionItems();
 
-    SharedLinkInterfacePtr  sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
-    if (sharedLink){
-        mavlink_message_t       message;
-        mavlink_msg_mission_request_list_pack_chan(MAVLinkProtocol::instance()->getSystemId(),
-                                                   MAVLinkProtocol::getComponentId(),
-                                                   sharedLink->mavlinkChannel(),
-                                                   &message,
-                                                   _vehicle->id(),
-                                                   MAV_COMP_ID_AUTOPILOT1,
-                                                   _planType);
+    SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
+    if (sharedLink) {
+        mavlink_message_t message;
+        mavlink_msg_mission_request_list_pack_chan(MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &message,
+                                                   _vehicle->id(), MAV_COMP_ID_AUTOPILOT1, _planType);
 
         _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), message);
     }
@@ -330,7 +312,8 @@ bool PlanManager::_checkForExpectedAck(AckType_t receivedAck)
         } else {
             // We just warn in this case, this could be crap left over from a previous transaction or the vehicle going bonkers.
             // Whatever it is we let the ack timeout handle any error output to the user.
-            qCDebug(PlanManagerLog) << QString("Out of sequence ack %1 expected:received %2:%3").arg(_planTypeString()).arg(_ackTypeToString(_expectedAck)).arg(_ackTypeToString(receivedAck));
+            qCDebug(PlanManagerLog)
+                << QString("Out of sequence ack %1 expected:received %2:%3").arg(_planTypeString()).arg(_ackTypeToString(_expectedAck)).arg(_ackTypeToString(receivedAck));
         }
         return false;
     }
@@ -342,19 +325,10 @@ void PlanManager::_readTransactionComplete(void)
 
     SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
     if (sharedLink) {
-        mavlink_message_t       message;
+        mavlink_message_t message;
 
-        mavlink_msg_mission_ack_pack_chan(
-            MAVLinkProtocol::instance()->getSystemId(),
-            MAVLinkProtocol::getComponentId(),
-            sharedLink->mavlinkChannel(),
-            &message,
-            _vehicle->id(),
-            MAV_COMP_ID_AUTOPILOT1,
-            MAV_MISSION_ACCEPTED,
-            _planType,
-            0
-        );
+        mavlink_msg_mission_ack_pack_chan(MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &message, _vehicle->id(),
+                                          MAV_COMP_ID_AUTOPILOT1, MAV_MISSION_ACCEPTED, _planType, 0);
 
         _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), message);
     }
@@ -371,7 +345,8 @@ void PlanManager::_handleMissionCount(const mavlink_message_t& message)
     if (missionCount.mission_type != _planType) {
         // if there was a previous transaction with a different mission_type, it can happen that we receive
         // a stale message here, for example when the MAV ran into a timeout and sent a message twice
-        qCDebug(PlanManagerLog) << QStringLiteral("_handleMissionCount %1 Incorrect mission_type received expected:actual").arg(_planTypeString()) << _planType << missionCount.mission_type;
+        qCDebug(PlanManagerLog) << QStringLiteral("_handleMissionCount %1 Incorrect mission_type received expected:actual").arg(_planTypeString()) << _planType
+                                << missionCount.mission_type;
         return;
     }
 
@@ -387,7 +362,7 @@ void PlanManager::_handleMissionCount(const mavlink_message_t& message)
         _readTransactionComplete();
     } else {
         // Prime read list
-        for (int i=0; i<missionCount.count; i++) {
+        for (int i = 0; i < missionCount.count; i++) {
             _itemIndicesToRead << i;
         }
         _missionItemCountToRead = missionCount.count;
@@ -406,16 +381,10 @@ void PlanManager::_requestNextMissionItem(void)
 
     SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
     if (sharedLink) {
-        mavlink_message_t       message;
+        mavlink_message_t message;
 
-        mavlink_msg_mission_request_int_pack_chan(MAVLinkProtocol::instance()->getSystemId(),
-                                                  MAVLinkProtocol::getComponentId(),
-                                                  sharedLink->mavlinkChannel(),
-                                                  &message,
-                                                  _vehicle->id(),
-                                                  MAV_COMP_ID_AUTOPILOT1,
-                                                  _itemIndicesToRead[0],
-                                                  _planType);
+        mavlink_msg_mission_request_int_pack_chan(MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &message,
+                                                  _vehicle->id(), MAV_COMP_ID_AUTOPILOT1, _itemIndicesToRead[0], _planType);
         _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), message);
     }
     _startAckTimeout(AckMissionItem);
@@ -423,42 +392,42 @@ void PlanManager::_requestNextMissionItem(void)
 
 void PlanManager::_handleMissionItem(const mavlink_message_t& message)
 {
-    MAV_CMD          command;
-    MAV_FRAME        frame;
+    MAV_CMD command;
+    MAV_FRAME frame;
     MAV_MISSION_TYPE missionType;
-    double           param1;
-    double           param2;
-    double           param3;
-    double           param4;
-    double           param5;
-    double           param6;
-    double           param7;
-    bool             autoContinue;
-    bool             isCurrentItem;
-    int              seq;
+    double param1;
+    double param2;
+    double param3;
+    double param4;
+    double param5;
+    double param6;
+    double param7;
+    bool autoContinue;
+    bool isCurrentItem;
+    int seq;
 
     mavlink_mission_item_int_t missionItem;
     mavlink_msg_mission_item_int_decode(&message, &missionItem);
 
-    command =       (MAV_CMD)missionItem.command;
-    frame =         (MAV_FRAME)missionItem.frame;
-    missionType =   (MAV_MISSION_TYPE)missionItem.mission_type;
-    param1 =        missionItem.param1;
-    param2 =        missionItem.param2;
-    param3 =        missionItem.param3;
-    param4 =        missionItem.param4;
-    param5 =        missionItemIntXYToParam(command, frame, missionItem.x);
-    param6 =        missionItemIntXYToParam(command, frame, missionItem.y);
-    param7 =        (double)missionItem.z;
-    autoContinue =  missionItem.autocontinue;
+    command = (MAV_CMD) missionItem.command;
+    frame = (MAV_FRAME) missionItem.frame;
+    missionType = (MAV_MISSION_TYPE) missionItem.mission_type;
+    param1 = missionItem.param1;
+    param2 = missionItem.param2;
+    param3 = missionItem.param3;
+    param4 = missionItem.param4;
+    param5 = missionItemIntXYToParam(command, frame, missionItem.x);
+    param6 = missionItemIntXYToParam(command, frame, missionItem.y);
+    param7 = (double) missionItem.z;
+    autoContinue = missionItem.autocontinue;
     isCurrentItem = missionItem.current;
-    seq =           missionItem.seq;
+    seq = missionItem.seq;
 
     // Check the mission_type field. It can happen that we receive a late duplicate message for a
     // different mission_type request.
     if (missionType != _planType) {
-       qCDebug(PlanManagerLog) << QStringLiteral("_handleMissionItem %1 dropping spurious item seq:command:missionType").arg(_planTypeString()) << seq << command << missionType;
-       return;
+        qCDebug(PlanManagerLog) << QStringLiteral("_handleMissionItem %1 dropping spurious item seq:command:missionType").arg(_planTypeString()) << seq << command << missionType;
+        return;
     }
 
     // We don't support editing ALT_INT frames so change on the way in.
@@ -472,7 +441,7 @@ void PlanManager::_handleMissionItem(const mavlink_message_t& message)
 
     bool ardupilotHomePositionUpdate = false;
     if (!_checkForExpectedAck(AckMissionItem)) {
-        if (_vehicle->apmFirmware() && seq ==  0 && _planType == MAV_MISSION_TYPE_MISSION) {
+        if (_vehicle->apmFirmware() && seq == 0 && _planType == MAV_MISSION_TYPE_MISSION) {
             ardupilotHomePositionUpdate = true;
         } else {
             qCDebug(PlanManagerLog) << QStringLiteral("_handleMissionItem %1 dropping spurious item seq:command:current").arg(_planTypeString()) << seq << command << isCurrentItem;
@@ -480,7 +449,8 @@ void PlanManager::_handleMissionItem(const mavlink_message_t& message)
         }
     }
 
-    qCDebug(PlanManagerLog) << QStringLiteral("_handleMissionItem %1 seq:command:current:ardupilotHomePositionUpdate").arg(_planTypeString()) << seq << command << isCurrentItem << ardupilotHomePositionUpdate;
+    qCDebug(PlanManagerLog) << QStringLiteral("_handleMissionItem %1 seq:command:current:ardupilotHomePositionUpdate").arg(_planTypeString()) << seq << command << isCurrentItem
+                            << ardupilotHomePositionUpdate;
 
     if (ardupilotHomePositionUpdate) {
         QGeoCoordinate newHomePosition(param5, param6, param7);
@@ -491,23 +461,11 @@ void PlanManager::_handleMissionItem(const mavlink_message_t& message)
     if (_itemIndicesToRead.contains(seq)) {
         _itemIndicesToRead.removeOne(seq);
 
-        MissionItem* item = new MissionItem(seq,
-                                            command,
-                                            frame,
-                                            param1,
-                                            param2,
-                                            param3,
-                                            param4,
-                                            param5,
-                                            param6,
-                                            param7,
-                                            autoContinue,
-                                            isCurrentItem,
-                                            this);
+        MissionItem* item = new MissionItem(seq, command, frame, param1, param2, param3, param4, param5, param6, param7, autoContinue, isCurrentItem, this);
 
         if (item->command() == MAV_CMD_DO_JUMP && !_vehicle->firmwarePlugin()->sendHomePositionToVehicle()) {
             // Home is in position 0
-            item->setParam1((int)item->param1() + 1);
+            item->setParam1((int) item->param1() + 1);
         }
 
         _missionItems.append(item);
@@ -518,7 +476,7 @@ void PlanManager::_handleMissionItem(const mavlink_message_t& message)
         return;
     }
 
-    emit progressPctChanged((double)seq / (double)_missionItemCountToRead);
+    emit progressPctChanged((double) seq / (double) _missionItemCountToRead);
 
     _retryCount = 0;
     if (_itemIndicesToRead.count() == 0) {
@@ -536,8 +494,8 @@ void PlanManager::_clearMissionItems(void)
 
 void PlanManager::_handleMissionRequest(const mavlink_message_t& message)
 {
-    MAV_MISSION_TYPE    missionRequestMissionType;
-    uint16_t            missionRequestSeq;
+    MAV_MISSION_TYPE missionRequestMissionType;
+    uint16_t missionRequestSeq;
 
     mavlink_mission_request_int_t missionRequest;
     mavlink_msg_mission_request_int_decode(&message, &missionRequest);
@@ -547,7 +505,8 @@ void PlanManager::_handleMissionRequest(const mavlink_message_t& message)
     if (missionRequestMissionType != _planType) {
         // if there was a previous transaction with a different mission_type, it can happen that we receive
         // a stale message here, for example when the MAV ran into a timeout and sent a message twice
-        qCDebug(PlanManagerLog) << QStringLiteral("_handleMissionRequest %1 Incorrect mission_type received expected:actual").arg(_planTypeString()) << _planType << missionRequestMissionType;
+        qCDebug(PlanManagerLog) << QStringLiteral("_handleMissionRequest %1 Incorrect mission_type received expected:actual").arg(_planTypeString()) << _planType
+                                << missionRequestMissionType;
         return;
     }
 
@@ -558,19 +517,21 @@ void PlanManager::_handleMissionRequest(const mavlink_message_t& message)
     qCDebug(PlanManagerLog) << QStringLiteral("_handleMissionRequest %1 sequenceNumber").arg(_planTypeString()) << missionRequestSeq;
 
     if (missionRequestSeq > _writeMissionItems.count() - 1) {
-        _sendError(RequestRangeError, tr("Vehicle requested item outside range, count:request %1:%2. Send to Vehicle failed.").arg(_writeMissionItems.count()).arg(missionRequestSeq));
+        _sendError(
+            RequestRangeError, tr("Vehicle requested item outside range, count:request %1:%2. Send to Vehicle failed.").arg(_writeMissionItems.count()).arg(missionRequestSeq));
         _finishTransaction(false);
         return;
     }
 
-    emit progressPctChanged((double)missionRequestSeq / (double)_writeMissionItems.count());
+    emit progressPctChanged((double) missionRequestSeq / (double) _writeMissionItems.count());
 
     // The vehicle is requesting items, so retries spent on MISSION_COUNT must not count against the final ack.
     _retryCount = 0;
 
     _lastMissionRequest = missionRequestSeq;
     if (!_itemIndicesToWrite.contains(missionRequestSeq)) {
-        qCDebug(PlanManagerLog) << QStringLiteral("_handleMissionRequest %1 sequence number requested which has already been sent, sending again:").arg(_planTypeString()) << missionRequestSeq;
+        qCDebug(PlanManagerLog) << QStringLiteral("_handleMissionRequest %1 sequence number requested which has already been sent, sending again:").arg(_planTypeString())
+                                << missionRequestSeq;
     } else {
         _itemIndicesToWrite.removeOne(missionRequestSeq);
     }
@@ -588,16 +549,13 @@ void PlanManager::_sendMissionItem(int seq)
 
     SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
     if (sharedLink) {
-        mavlink_message_t       messageOut;
+        mavlink_message_t messageOut;
 
         mavlink_msg_mission_item_int_pack_chan(
-            MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(),
-            &messageOut, _vehicle->id(), MAV_COMP_ID_AUTOPILOT1, seq, item->frame(), item->command(), seq == 0,
-            item->autoContinue(), static_cast<float>(item->param1()), static_cast<float>(item->param2()),
-            static_cast<float>(item->param3()), static_cast<float>(item->param4()),
-            missionItemIntXYFromParam(item->command(), item->frame(), item->param5()),
-            missionItemIntXYFromParam(item->command(), item->frame(), item->param6()),
-            static_cast<float>(item->param7()), _planType);
+            MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &messageOut, _vehicle->id(), MAV_COMP_ID_AUTOPILOT1, seq,
+            item->frame(), item->command(), seq == 0, item->autoContinue(), static_cast<float>(item->param1()), static_cast<float>(item->param2()),
+            static_cast<float>(item->param3()), static_cast<float>(item->param4()), missionItemIntXYFromParam(item->command(), item->frame(), item->param5()),
+            missionItemIntXYFromParam(item->command(), item->frame(), item->param6()), static_cast<float>(item->param7()), _planType);
         _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), messageOut);
     }
     _startAckTimeout(AckMissionRequest);
@@ -611,7 +569,8 @@ void PlanManager::_handleMissionAck(const mavlink_message_t& message)
     if (missionAck.mission_type != _planType) {
         // if there was a previous transaction with a different mission_type, it can happen that we receive
         // a stale message here, for example when the MAV ran into a timeout and sent a message twice
-        qCDebug(PlanManagerLog) << QStringLiteral("_handleMissionAck %1 Incorrect mission_type received expected:actual").arg(_planTypeString()) << _planType << missionAck.mission_type;
+        qCDebug(PlanManagerLog) << QStringLiteral("_handleMissionAck %1 Incorrect mission_type received expected:actual").arg(_planTypeString()) << _planType
+                                << missionAck.mission_type;
         return;
     }
 
@@ -634,23 +593,23 @@ void PlanManager::_handleMissionAck(const mavlink_message_t& message)
         return;
     }
 
-    qCDebug(PlanManagerLog) << QStringLiteral("_handleMissionAck %1 type:").arg(_planTypeString()) << _missionResultToString((MAV_MISSION_RESULT)missionAck.type);
+    qCDebug(PlanManagerLog) << QStringLiteral("_handleMissionAck %1 type:").arg(_planTypeString()) << _missionResultToString((MAV_MISSION_RESULT) missionAck.type);
 
     switch (savedExpectedAck) {
     case AckNone:
         // State machine is idle. Vehicle is confused.
-        qCDebug(PlanManagerLog) << QStringLiteral("Vehicle sent unexpected MISSION_ACK message, error: %1").arg(_missionResultToString((MAV_MISSION_RESULT)missionAck.type));
+        qCDebug(PlanManagerLog) << QStringLiteral("Vehicle sent unexpected MISSION_ACK message, error: %1").arg(_missionResultToString((MAV_MISSION_RESULT) missionAck.type));
         break;
     case AckMissionCount:
         // MISSION_COUNT message expected
         // FIXME: Protocol error
-        _sendError(VehicleAckError, _missionResultToString((MAV_MISSION_RESULT)missionAck.type));
+        _sendError(VehicleAckError, _missionResultToString((MAV_MISSION_RESULT) missionAck.type));
         _finishTransaction(false);
         break;
     case AckMissionItem:
         // MISSION_ITEM expected
         // FIXME: Protocol error
-        _sendError(VehicleAckError, _missionResultToString((MAV_MISSION_RESULT)missionAck.type));
+        _sendError(VehicleAckError, _missionResultToString((MAV_MISSION_RESULT) missionAck.type));
         _finishTransaction(false);
         break;
     case AckMissionRequest:
@@ -661,23 +620,25 @@ void PlanManager::_handleMissionAck(const mavlink_message_t& message)
                 _finishTransaction(true);
             } else {
                 // FIXME: Protocol error
-                _sendError(VehicleAckError, _missionResultToString((MAV_MISSION_RESULT)missionAck.type));
+                _sendError(VehicleAckError, _missionResultToString((MAV_MISSION_RESULT) missionAck.type));
                 _finishTransaction(false);
             }
         } else if (_itemIndicesToWrite.count() == 0 && _retryCount > 0 && missionAck.type == MAV_MISSION_ERROR) {
             // ArduPilot rejects the resent last item once its upload is complete, so this error says nothing
             // about the mission itself, which may well have been stored.
-            _sendError(ProtocolError, tr("Mission write could not be confirmed, the vehicle never acknowledged the final item. The mission may have been uploaded, load it from the vehicle to verify."));
+            _sendError(ProtocolError,
+                       tr("Mission write could not be confirmed, the vehicle never acknowledged the final item. The mission may have been uploaded, load it "
+                          "from the vehicle to verify."));
             _finishTransaction(false);
         } else {
-            _sendError(VehicleAckError, _missionResultToString((MAV_MISSION_RESULT)missionAck.type));
+            _sendError(VehicleAckError, _missionResultToString((MAV_MISSION_RESULT) missionAck.type));
             _finishTransaction(false);
         }
         break;
     case AckMissionClearAll:
         // MAV_MISSION_ACCEPTED expected
         if (missionAck.type != MAV_MISSION_ACCEPTED) {
-            _sendError(VehicleAckError, tr("Vehicle remove all failed. Error: %1").arg(_missionResultToString((MAV_MISSION_RESULT)missionAck.type)));
+            _sendError(VehicleAckError, tr("Vehicle remove all failed. Error: %1").arg(_missionResultToString((MAV_MISSION_RESULT) missionAck.type)));
         }
         _finishTransaction(missionAck.type == MAV_MISSION_ACCEPTED);
         break;
@@ -688,7 +649,7 @@ void PlanManager::_handleMissionAck(const mavlink_message_t& message)
             _finishTransaction(true, true /* apmGuidedItemWrite */);
         } else {
             // FIXME: Protocol error
-            _sendError(VehicleAckError, tr("Vehicle returned error: %1. %2Vehicle did not accept guided item.").arg(_missionResultToString((MAV_MISSION_RESULT)missionAck.type)));
+            _sendError(VehicleAckError, tr("Vehicle returned error: %1. %2Vehicle did not accept guided item.").arg(_missionResultToString((MAV_MISSION_RESULT) missionAck.type)));
             _finishTransaction(false, true /* apmGuidedItemWrite */);
         }
         break;
@@ -889,7 +850,7 @@ void PlanManager::_finishTransaction(bool success, bool apmGuidedItemWrite)
                     emit lastCurrentIndexChanged(-1);
                 }
                 _clearAndDeleteMissionItems();
-                for (int i=0; i<_writeMissionItems.count(); i++) {
+                for (int i = 0; i < _writeMissionItems.count(); i++) {
                     _missionItems.append(_writeMissionItems[i]);
                 }
                 _writeMissionItems.clear();
@@ -932,15 +893,10 @@ void PlanManager::_removeAllWorker(void)
 
     SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
     if (sharedLink) {
-        mavlink_message_t       message;
+        mavlink_message_t message;
 
-        mavlink_msg_mission_clear_all_pack_chan(MAVLinkProtocol::instance()->getSystemId(),
-                                                MAVLinkProtocol::getComponentId(),
-                                                sharedLink->mavlinkChannel(),
-                                                &message,
-                                                _vehicle->id(),
-                                                MAV_COMP_ID_AUTOPILOT1,
-                                                _planType);
+        mavlink_msg_mission_clear_all_pack_chan(MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &message,
+                                                _vehicle->id(), MAV_COMP_ID_AUTOPILOT1, _planType);
         _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), message);
     }
     _startAckTimeout(AckMissionClearAll);
@@ -971,17 +927,16 @@ void PlanManager::removeAll(void)
 
 void PlanManager::_clearAndDeleteMissionItems(void)
 {
-    for (int i=0; i<_missionItems.count(); i++) {
+    for (int i = 0; i < _missionItems.count(); i++) {
         // Using deleteLater here causes too much transient memory to stack up
         delete _missionItems[i];
     }
     _missionItems.clear();
 }
 
-
 void PlanManager::_clearAndDeleteWriteMissionItems(void)
 {
-    for (int i=0; i<_writeMissionItems.count(); i++) {
+    for (int i = 0; i < _writeMissionItems.count(); i++) {
         // Using deleteLater here causes too much transient memory to stack up
         delete _writeMissionItems[i];
     }
@@ -1015,7 +970,7 @@ QString PlanManager::_planTypeString(void)
 
 void PlanManager::_setTransactionInProgress(TransactionType_t type)
 {
-    if (_transactionInProgress  != type) {
+    if (_transactionInProgress != type) {
         qCDebug(PlanManagerLog) << "_setTransactionInProgress" << _planTypeString() << type;
         _transactionInProgress = type;
         emit inProgressChanged(inProgress());

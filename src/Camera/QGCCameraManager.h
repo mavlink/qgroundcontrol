@@ -47,7 +47,8 @@ public:
     explicit QGCCameraManager(Vehicle* vehicle);
     ~QGCCameraManager();
 
-    struct CameraStruct {
+    struct CameraStruct
+    {
         CameraStruct(QGCCameraManager* manager_, uint8_t compID_, Vehicle* vehicle_);
         ~CameraStruct();
 
@@ -56,7 +57,7 @@ public:
         int retryCount = 0;
         QElapsedTimer lastHeartbeat;
         QTimer backoffTimer;
-        Vehicle* vehicle;           ///< Raw pointer is safe: CameraStruct is owned by QGCCameraManager which is a child of Vehicle
+        Vehicle* vehicle;  ///< Raw pointer is safe: CameraStruct is owned by QGCCameraManager which is a child of Vehicle
         QPointer<QGCCameraManager> manager;
 
     private:
@@ -67,7 +68,8 @@ public:
     /// callbacks. Owned by the manager and kept alive for its full lifetime so a
     /// callback firing after the CameraStruct was deleted (lost camera) never
     /// dereferences freed memory (issue #13251).
-    struct CameraInfoRequestContext {
+    struct CameraInfoRequestContext
+    {
         QPointer<QGCCameraManager> manager;
         uint8_t compID = 0;
     };
@@ -145,7 +147,7 @@ private:
     void _addCameraControlToLists(MavlinkCameraControlInterface* cameraControl);
     void _handleCameraFovStatus(const mavlink_message_t& message);
 
-    Vehicle* _vehicle;              ///< Raw pointer is safe: QGCCameraManager is a QObject child of Vehicle, so Vehicle always outlives us
+    Vehicle* _vehicle;  ///< Raw pointer is safe: QGCCameraManager is a QObject child of Vehicle, so Vehicle always outlives us
     QPointer<SimulatedCameraControl> _simulatedCameraControl;
     QPointer<Joystick> _activeJoystick;
     bool _vehicleReadyState = false;

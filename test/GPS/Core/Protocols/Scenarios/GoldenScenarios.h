@@ -23,12 +23,14 @@
 #include "Protocols/Support/ScriptedReceiver.h"
 
 namespace GPSTest {
+
 class AshtechReceiverModel;
 class FemtoReceiverModel;
 struct QuectelReceiverModel;
 class SBFReceiverModel;
 class UBXReceiverModel;
 struct UnicoreReceiverModel;
+
 }  // namespace GPSTest
 
 namespace GPSTest::GoldenScenario {
@@ -49,6 +51,7 @@ inline constexpr uint64_t GOLDEN_START_US = 1000000000;
 // Receiver wire builders, independent of the protocol implementation.
 
 namespace UBXWire {
+
 inline constexpr uint16_t NAV_STATUS = 0x0301;
 inline constexpr uint16_t NAV_PVT = 0x0701;
 inline constexpr uint16_t NAV_SAT = 0x3501;
@@ -61,6 +64,7 @@ inline constexpr uint16_t MON_HW = 0x090a;
 inline constexpr uint16_t MON_RF = 0x380a;
 inline constexpr uint32_t KEY_RATE_MEAS = 0x30210001;
 inline constexpr uint32_t KEY_SEC_JAMDET_SENSITIVITY_HI = 0x10f60051;
+
 }  // namespace UBXWire
 
 class Payload
@@ -219,11 +223,9 @@ struct Table
 {
     std::vector<ScenarioDef> rows;
 
-    ScenarioDef& add(GPSType type, const char* name, const char* about, BenchFactory factory, GPSReceiverConfig config,
-                     std::vector<StreamStep> stream = {})
+    ScenarioDef& add(GPSType type, const char* name, const char* about, BenchFactory factory, GPSReceiverConfig config, std::vector<StreamStep> stream = {})
     {
-        return rows.emplace_back(
-            ScenarioDef{type, name, about, std::move(factory), std::move(config), std::move(stream)});
+        return rows.emplace_back(ScenarioDef{type, name, about, std::move(factory), std::move(config), std::move(stream)});
     }
 };
 

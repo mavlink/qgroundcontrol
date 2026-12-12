@@ -29,8 +29,7 @@ void VideoSettingsTest::_videoFitEnumMatchesMetaData()
 {
     VideoSettings videoSettings;
     const Fact* const videoFit = videoSettings.videoFit();
-    QCOMPARE(videoFit->enumStrings(), QStringList({QStringLiteral("Fit Width"), QStringLiteral("Fit Height"),
-                                                   QStringLiteral("Fill"), QStringLiteral("No Crop")}));
+    QCOMPARE(videoFit->enumStrings(), QStringList({QStringLiteral("Fit Width"), QStringLiteral("Fit Height"), QStringLiteral("Fill"), QStringLiteral("No Crop")}));
     const QVariantList values = videoFit->enumValues();
     QCOMPARE(values.size(), 4);
     QCOMPARE(values.at(0).toInt(), static_cast<int>(VideoSettings::VideoFitWidth));
@@ -75,8 +74,7 @@ void VideoSettingsTest::_videoSourcesFollowCameras()
     VideoTestHelpers::InlineQmlEngine engine;
     // For the combo box's arrow.
     engine.addImageProvider(QLatin1String(ColoredSvgImageProvider::ProviderId), new ColoredSvgImageProvider());
-    const std::unique_ptr<QObject> comboBox =
-        engine.create(kVideoSourceComboBoxQml, {{QStringLiteral("fact"), QVariant::fromValue(videoSource)}});
+    const std::unique_ptr<QObject> comboBox = engine.create(kVideoSourceComboBoxQml, {{QStringLiteral("fact"), QVariant::fromValue(videoSource)}});
     QVERIFY2(comboBox, qPrintable(engine.error()));
 
     // Cameras plugged in are offered after the fixed sources, in the settings page's combo box too.
@@ -105,8 +103,7 @@ void VideoSettingsTest::_absentStoredCameraStaysSelected_data()
     QTest::addColumn<QString>("setting");
     QTest::addColumn<QString>("noCamera");  ///< The setting's first choice, which selects no camera
 
-    QTest::newRow("video source") << QString::fromLatin1(VideoSettings::videoSourceName)
-                                  << QString::fromLatin1(VideoSettings::videoDisabled);
+    QTest::newRow("video source") << QString::fromLatin1(VideoSettings::videoSourceName) << QString::fromLatin1(VideoSettings::videoDisabled);
     QTest::newRow("tile camera") << QString::fromLatin1(VideoSettings::uvcTileCameraName) << QString();
 }
 
@@ -156,8 +153,7 @@ void VideoSettingsTest::_cameraFormatsFollowCamera()
 
     VideoSettings videoSettings;
     // SettingsFacts ignore QSettings under unit tests, so the default stands in for the stored format.
-    videoSettings._nameToMetaDataMap[QString::fromLatin1(VideoSettings::uvcCameraFormatName)]->setRawDefaultValue(
-        mjpeg);
+    videoSettings._nameToMetaDataMap[QString::fromLatin1(VideoSettings::uvcCameraFormatName)]->setRawDefaultValue(mjpeg);
     Fact* const format = videoSettings.uvcCameraFormat();
 
     // Without a camera Auto is offered, and the stored format, which stays selected.
@@ -194,8 +190,7 @@ void VideoSettingsTest::_recordingCodecsAreThoseQtEncodes()
 
 void VideoSettingsTest::_overriddenVideoSourcesAreKept()
 {
-    const QVariantList sources(
-        {QString::fromLatin1(VideoSettings::videoSourceRTSP), QString::fromLatin1(VideoSettings::videoDisabled)});
+    const QVariantList sources({QString::fromLatin1(VideoSettings::videoSourceRTSP), QString::fromLatin1(VideoSettings::videoDisabled)});
 
     VideoSettings videoSettings;
     Fact* const videoSource = videoSettings.videoSource();

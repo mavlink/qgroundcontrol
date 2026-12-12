@@ -10,23 +10,15 @@ void VideoStreamUriTest::_testFFmpegSource_data()
     QTest::addColumn<bool>("rtspOverTcp");
     QTest::addColumn<bool>("streamsDescribed");
 
-    QTest::newRow("rtsp") << QStringLiteral("rtsp://user:pw@192.168.42.1:554/live")
-                          << QStringLiteral("rtsp://user:pw@192.168.42.1:554/live") << QString() << false << true;
-    QTest::newRow("rtspt") << QStringLiteral("rtspt://192.168.42.1:554/live")
-                           << QStringLiteral("rtsp://192.168.42.1:554/live") << QString() << true << true;
-    QTest::newRow("rtsps") << QStringLiteral("rtsps://cam/live") << QStringLiteral("rtsps://cam/live") << QString()
-                           << false << true;
+    QTest::newRow("rtsp") << QStringLiteral("rtsp://user:pw@192.168.42.1:554/live") << QStringLiteral("rtsp://user:pw@192.168.42.1:554/live") << QString() << false << true;
+    QTest::newRow("rtspt") << QStringLiteral("rtspt://192.168.42.1:554/live") << QStringLiteral("rtsp://192.168.42.1:554/live") << QString() << true << true;
+    QTest::newRow("rtsps") << QStringLiteral("rtsps://cam/live") << QStringLiteral("rtsps://cam/live") << QString() << false << true;
     // MPEG-TS, over TCP or UDP, tells its streams only as it plays.
-    QTest::newRow("tcp") << QStringLiteral("tcp://192.168.143.200:3001") << QStringLiteral("tcp://192.168.143.200:3001")
-                         << QString() << false << false;
-    QTest::newRow("mpegts") << QStringLiteral("mpegts://0.0.0.0:5600") << QStringLiteral("udp://0.0.0.0:5600")
-                            << QString() << false << false;
-    QTest::newRow("udp h264") << QStringLiteral("udp://0.0.0.0:5600") << QStringLiteral("stream.sdp")
-                              << QStringLiteral("H264") << false << true;
-    QTest::newRow("udp h265") << QStringLiteral("udp265://0.0.0.0:5601") << QStringLiteral("stream.sdp")
-                              << QStringLiteral("H265") << false << true;
-    QTest::newRow("none of the resolver's") << QStringLiteral("http://cam/live.m3u8")
-                                            << QStringLiteral("http://cam/live.m3u8") << QString() << false << false;
+    QTest::newRow("tcp") << QStringLiteral("tcp://192.168.143.200:3001") << QStringLiteral("tcp://192.168.143.200:3001") << QString() << false << false;
+    QTest::newRow("mpegts") << QStringLiteral("mpegts://0.0.0.0:5600") << QStringLiteral("udp://0.0.0.0:5600") << QString() << false << false;
+    QTest::newRow("udp h264") << QStringLiteral("udp://0.0.0.0:5600") << QStringLiteral("stream.sdp") << QStringLiteral("H264") << false << true;
+    QTest::newRow("udp h265") << QStringLiteral("udp265://0.0.0.0:5601") << QStringLiteral("stream.sdp") << QStringLiteral("H265") << false << true;
+    QTest::newRow("none of the resolver's") << QStringLiteral("http://cam/live.m3u8") << QStringLiteral("http://cam/live.m3u8") << QString() << false << false;
 }
 
 void VideoStreamUriTest::_testFFmpegSource()

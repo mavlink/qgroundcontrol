@@ -138,8 +138,7 @@ std::optional<RTCMDecodedFrame> RTCMFrameDecoder::nextFrame()
 RTCMDecodedFrame RTCMFrameDecoder::_result() const
 {
     const auto frame = _framer.frame();
-    const size_t firstReceiptIndex =
-        (_nextReceiptIndex + _receiptTimes.size() - _framer.bufferedSize()) % _receiptTimes.size();
+    const size_t firstReceiptIndex = (_nextReceiptIndex + _receiptTimes.size() - _framer.bufferedSize()) % _receiptTimes.size();
     RTCMDecodedFrame result{QByteArrayView(frame).toByteArray(), _framer.messageId(), _receiptTimes[firstReceiptIndex]};
     result.valid = _framer.valid();
     result.filtered = result.valid && !_whitelist.isEmpty() && !_whitelist.contains(result.messageId);

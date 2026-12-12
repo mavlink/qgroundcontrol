@@ -1,19 +1,20 @@
 #include "LinkConfiguration.h"
+
 #include "QGCLoggingCategory.h"
 #ifndef QGC_NO_SERIAL_LINK
 #include "SerialLink.h"
 #endif
-#include "UDPLink.h"
-#include "TCPLink.h"
-#include "LogReplayLink.h"
 #include "BluetoothLink.h"
+#include "LogReplayLink.h"
+#include "TCPLink.h"
+#include "UDPLink.h"
 #ifdef QT_DEBUG
 #include "MockLink.h"
 #endif
 
 QGC_LOGGING_CATEGORY(LinkConfigurationLog, "Comms.LinkConfiguration")
 
-LinkConfiguration::LinkConfiguration(const QString &name, QObject *parent)
+LinkConfiguration::LinkConfiguration(const QString& name, QObject* parent)
     : QObject(parent)
     , _name(name)
 {
@@ -41,7 +42,7 @@ LinkConfiguration::~LinkConfiguration()
     qCDebug(LinkConfigurationLog) << this;
 }
 
-void LinkConfiguration::copyFrom(const LinkConfiguration *source)
+void LinkConfiguration::copyFrom(const LinkConfiguration* source)
 {
     if (!source) {
         qCWarning(LinkConfigurationLog) << "copyFrom called with null source";
@@ -56,9 +57,9 @@ void LinkConfiguration::copyFrom(const LinkConfiguration *source)
     setForwarding(source->isForwarding());
 }
 
-LinkConfiguration *LinkConfiguration::createSettings(int type, const QString &name)
+LinkConfiguration* LinkConfiguration::createSettings(int type, const QString& name)
 {
-    LinkConfiguration *config = nullptr;
+    LinkConfiguration* config = nullptr;
 
     switch (static_cast<LinkType>(type)) {
 #ifndef QGC_NO_SERIAL_LINK
@@ -91,11 +92,11 @@ LinkConfiguration *LinkConfiguration::createSettings(int type, const QString &na
     return config;
 }
 
-LinkConfiguration *LinkConfiguration::duplicateSettings(const LinkConfiguration *source)
+LinkConfiguration* LinkConfiguration::duplicateSettings(const LinkConfiguration* source)
 {
-    LinkConfiguration *dupe = nullptr;
+    LinkConfiguration* dupe = nullptr;
 
-    switch(source->type()) {
+    switch (source->type()) {
 #ifndef QGC_NO_SERIAL_LINK
     case TypeSerial:
         dupe = new SerialConfiguration(qobject_cast<const SerialConfiguration*>(source));
@@ -126,7 +127,7 @@ LinkConfiguration *LinkConfiguration::duplicateSettings(const LinkConfiguration 
     return dupe;
 }
 
-void LinkConfiguration::setName(const QString &name)
+void LinkConfiguration::setName(const QString& name)
 {
     if (name != _name) {
         _name = name;

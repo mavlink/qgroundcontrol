@@ -16,15 +16,15 @@
 #include <atomic>
 #include <cerrno>
 #include <drm_fourcc.h>
-#include <gst/allocators/gstdmabuf.h>
-#include <gst/video/video-info-dma.h>
-#include <gst/video/video.h>
 #include <limits>
 #include <memory>
 #include <poll.h>
-#include <rhi/qrhi.h>
 #include <span>
 #include <unistd.h>
+
+#include <gst/allocators/gstdmabuf.h>
+#include <gst/video/video-info-dma.h>
+#include <gst/video/video.h>
 
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QMutex>
@@ -32,6 +32,7 @@
 #include <QtGui/QGuiApplication>
 #include <QtGui/QOpenGLContext>
 #include <QtGui/QOpenGLFunctions>
+#include <rhi/qrhi.h>
 
 #include "QGCLoggingCategory.h"
 
@@ -78,8 +79,7 @@ public:
         Run* run = find(layout);
         if (!run) {
             // A free slot, else the shortest of the other layouts' runs.
-            run = std::min_element(_runs.begin(), _runs.end(),
-                                   [](const Run& a, const Run& b) { return a.failures < b.failures; });
+            run = std::min_element(_runs.begin(), _runs.end(), [](const Run& a, const Run& b) { return a.failures < b.failures; });
             *run = {.layout = layout};
         }
         return ++run->failures;
@@ -108,9 +108,7 @@ private:
 
     Run* find(const ImportLayout& layout)
     {
-        const auto run = std::find_if(_runs.begin(), _runs.end(), [&layout](const Run& candidate) {
-            return (candidate.failures > 0) && (candidate.layout == layout);
-        });
+        const auto run = std::find_if(_runs.begin(), _runs.end(), [&layout](const Run& candidate) { return (candidate.failures > 0) && (candidate.layout == layout); });
         return (run != _runs.end()) ? run : nullptr;
     }
 
@@ -136,40 +134,36 @@ void noteLayoutImportOutcome(const ImportLayout& layout, bool tiled, GstDmaBufVi
 {
     using ImportOutcome = GstDmaBufVideoBuffer::ImportOutcome;
     switch (outcome) {
-        case ImportOutcome::Imported:
-            s_importFailures.noteSuccess(layout);
+    case ImportOutcome::Imported:
+        s_importFailures.noteSuccess(layout);
+        return;
+    case ImportOutcome::Unrecoverable:
+        disableImport(GstHwPathTelemetry::HwFallbackReason::EglBadMatch, "Qt's DMABuf importer hit EGL_BAD_MATCH (broken EGL/driver combination)");
+        return;
+    case ImportOutcome::Rejected:
+        GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::HwFallbackReason::MapFailed);
+        break;
+    case ImportOutcome::FdDupFailed:
+        // The process is out of file descriptors, which no driver refused: counted under a reason of its own. As
+        // below, only a tiled frame has no other way to the screen.
+        GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::HwFallbackReason::FdDupFailed);
+        if (!tiled) {
             return;
-        case ImportOutcome::Unrecoverable:
-            disableImport(GstHwPathTelemetry::HwFallbackReason::EglBadMatch,
-                          "Qt's DMABuf importer hit EGL_BAD_MATCH (broken EGL/driver combination)");
+        }
+        break;
+    case ImportOutcome::NotImportable:
+        // Qt shows a LINEAR frame through map() instead, and another QRhi may import it. A tiled one is not shown
+        // at all, so only renegotiating without DMABuf brings its stream back.
+        if (!tiled) {
             return;
-        case ImportOutcome::Rejected:
-            GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::DmaBuf,
-                                                     GstHwPathTelemetry::HwFallbackReason::MapFailed);
-            break;
-        case ImportOutcome::FdDupFailed:
-            // The process is out of file descriptors, which no driver refused: counted under a reason of its own. As
-            // below, only a tiled frame has no other way to the screen.
-            GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::DmaBuf,
-                                                     GstHwPathTelemetry::HwFallbackReason::FdDupFailed);
-            if (!tiled) {
-                return;
-            }
-            break;
-        case ImportOutcome::NotImportable:
-            // Qt shows a LINEAR frame through map() instead, and another QRhi may import it. A tiled one is not shown
-            // at all, so only renegotiating without DMABuf brings its stream back.
-            if (!tiled) {
-                return;
-            }
-            break;
+        }
+        break;
     }
     if (s_importFailures.noteFailure(layout) < GstDmaBufVideoBuffer::kMaxConsecutiveImportFailures) {
         return;
     }
     if (outcome == ImportOutcome::FdDupFailed) {
-        disableImport(GstHwPathTelemetry::HwFallbackReason::FdDupFailed,
-                      "The dma-buf fds of a stream's recent frames could not be duplicated");
+        disableImport(GstHwPathTelemetry::HwFallbackReason::FdDupFailed, "The dma-buf fds of a stream's recent frames could not be duplicated");
     } else {
         disableImport(GstHwPathTelemetry::HwFallbackReason::MapFailed, "Every recent DMABuf import of a stream failed");
     }
@@ -204,8 +198,7 @@ bool tryExplicitFenceWait(EGLDisplay eglDpy, GstBuffer* buffer)
     }
     static const auto createSyncKHR = reinterpret_cast<PFNEGLCREATESYNCKHRPROC>(eglGetProcAddress("eglCreateSyncKHR"));
     static const auto waitSyncKHR = reinterpret_cast<PFNEGLWAITSYNCKHRPROC>(eglGetProcAddress("eglWaitSyncKHR"));
-    static const auto destroySyncKHR =
-        reinterpret_cast<PFNEGLDESTROYSYNCKHRPROC>(eglGetProcAddress("eglDestroySyncKHR"));
+    static const auto destroySyncKHR = reinterpret_cast<PFNEGLDESTROYSYNCKHRPROC>(eglGetProcAddress("eglDestroySyncKHR"));
     if (!createSyncKHR || !waitSyncKHR || !destroySyncKHR) {
         return false;
     }
@@ -274,10 +267,9 @@ bool waitForProducerWrites(GstBuffer* buffer)
         if (!writesDone) {
             const int pollError = (ret < 0) ? errno : 0;
             GstHwPathTelemetry::record(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::Counter::ProducerFenceTimeouts);
-            QGC_HW_WARN_ONCE(GstDmaBufLog, "dma-buf producer fence wait"
-                                               << (ret == 0 ? "timed out" : "failed") << "errno=" << pollError
-                                               << "revents=" << Qt::hex << pfd.revents << Qt::dec
-                                               << "— no producer barrier for this frame");
+            QGC_HW_WARN_ONCE(GstDmaBufLog,
+                             "dma-buf producer fence wait" << (ret == 0 ? "timed out" : "failed") << "errno=" << pollError << "revents=" << Qt::hex << pfd.revents << Qt::dec
+                                                           << "— no producer barrier for this frame");
             return false;
         }
     }
@@ -316,10 +308,8 @@ int exportGpuFence(EGLDisplay eglDpy)
     }
     using DupNativeFenceFd = EGLint(EGLAPIENTRY*)(EGLDisplay, EGLSyncKHR);
     static const auto createSyncKHR = reinterpret_cast<PFNEGLCREATESYNCKHRPROC>(eglGetProcAddress("eglCreateSyncKHR"));
-    static const auto destroySyncKHR =
-        reinterpret_cast<PFNEGLDESTROYSYNCKHRPROC>(eglGetProcAddress("eglDestroySyncKHR"));
-    static const auto dupNativeFenceFd =
-        reinterpret_cast<DupNativeFenceFd>(eglGetProcAddress("eglDupNativeFenceFDANDROID"));
+    static const auto destroySyncKHR = reinterpret_cast<PFNEGLDESTROYSYNCKHRPROC>(eglGetProcAddress("eglDestroySyncKHR"));
+    static const auto dupNativeFenceFd = reinterpret_cast<DupNativeFenceFd>(eglGetProcAddress("eglDupNativeFenceFDANDROID"));
     if (!createSyncKHR || !destroySyncKHR || !dupNativeFenceFd) {
         return -1;
     }
@@ -376,8 +366,7 @@ void unrefAfterGpuReads(EGLDisplay eglDpy, GstBuffer* buffer)
 /// Each plane's fd and byte offset inside that dma-buf, located as GStreamer's own frame map and gst-gl's DMABuf upload
 /// do: the meta offset counts across the buffer's memories. False when a plane isn't inside one dma-buf memory or its
 /// layout doesn't fit EGL's attributes.
-bool locatePlanes(GstBuffer* buffer, const GstVideoInfo& info, const GstQtDmaBufImport::PlaneFourccs& fourccs,
-                  quint64 modifier, std::span<GstQtDmaBufImport::Plane> planes)
+bool locatePlanes(GstBuffer* buffer, const GstVideoInfo& info, const GstQtDmaBufImport::PlaneFourccs& fourccs, quint64 modifier, std::span<GstQtDmaBufImport::Plane> planes)
 {
     const GstVideoMeta* vmeta = gst_buffer_get_video_meta(buffer);
     for (int i = 0; i < fourccs.count; ++i) {
@@ -396,11 +385,12 @@ bool locatePlanes(GstBuffer* buffer, const GstVideoInfo& info, const GstQtDmaBuf
         if (!gst_is_dmabuf_memory(mem) || (stride <= 0) || (fdOffset > kMaxAttrib)) {
             return false;
         }
-        planes[std::size_t(i)] = {.fd = gst_dmabuf_memory_get_fd(mem),
-                                  .offset = static_cast<quint32>(fdOffset),
-                                  .pitch = static_cast<quint32>(stride),
-                                  .drmFourcc = fourccs.fourcc[std::size_t(i)],
-                                  .modifier = modifier};
+        planes[std::size_t(i)] = {
+            .fd = gst_dmabuf_memory_get_fd(mem),
+            .offset = static_cast<quint32>(fdOffset),
+            .pitch = static_cast<quint32>(stride),
+            .drmFourcc = fourccs.fourcc[std::size_t(i)],
+            .modifier = modifier};
         if (planes[std::size_t(i)].fd < 0) {
             return false;
         }
@@ -409,25 +399,21 @@ bool locatePlanes(GstBuffer* buffer, const GstVideoInfo& info, const GstQtDmaBuf
 }
 
 /// locatePlanes() for a frame sampled as @p fourccs; a layout that can't be imported is logged once and counted.
-bool locateImportPlanes(GstBuffer* buffer, const GstVideoInfo& info, const GstQtDmaBufImport::PlaneFourccs& fourccs,
-                        quint64 modifier, std::span<GstQtDmaBufImport::Plane> planes)
+bool locateImportPlanes(GstBuffer* buffer, const GstVideoInfo& info, const GstQtDmaBufImport::PlaneFourccs& fourccs, quint64 modifier, std::span<GstQtDmaBufImport::Plane> planes)
 {
-    if ((fourccs.count != 0) && (fourccs.count == int(GST_VIDEO_INFO_N_PLANES(&info))) &&
-        locatePlanes(buffer, info, fourccs, modifier, planes)) {
+    if ((fourccs.count != 0) && (fourccs.count == int(GST_VIDEO_INFO_N_PLANES(&info))) && locatePlanes(buffer, info, fourccs, modifier, planes)) {
         return true;
     }
-    QGC_HW_WARN_ONCE(GstDmaBufLog, "DMABuf layout not importable (format"
-                                       << gst_video_format_to_string(GST_VIDEO_INFO_FORMAT(&info)) << "memories"
-                                       << gst_buffer_n_memory(buffer) << ") — CPU fallback");
-    GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::DmaBuf,
-                                             GstHwPathTelemetry::HwFallbackReason::ImportUnsupported);
+    QGC_HW_WARN_ONCE(
+        GstDmaBufLog,
+        "DMABuf layout not importable (format" << gst_video_format_to_string(GST_VIDEO_INFO_FORMAT(&info)) << "memories" << gst_buffer_n_memory(buffer) << ") — CPU fallback");
+    GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::HwFallbackReason::ImportUnsupported);
     return false;
 }
 
 }  // namespace
 
-GstDmaBufVideoBuffer::GstDmaBufVideoBuffer(GstSample* sample, const GstVideoInfo& videoInfo,
-                                           const QVideoFrameFormat& format, EGLDisplay eglDisplay)
+GstDmaBufVideoBuffer::GstDmaBufVideoBuffer(GstSample* sample, const GstVideoInfo& videoInfo, const QVideoFrameFormat& format, EGLDisplay eglDisplay)
     : GstHwVideoBuffer(sample, videoInfo, format)
     , _eglDisplay(eglDisplay)
     , _drmModifier(DRM_FORMAT_MOD_INVALID)
@@ -464,9 +450,7 @@ bool GstDmaBufVideoBuffer::importDisabled() noexcept
 
 void GstDmaBufVideoBuffer::noteImportOutcome(ImportOutcome outcome) const
 {
-    noteLayoutImportOutcome(
-        {.modifier = _drmModifier, .pixelFormat = _format.pixelFormat(), .size = _format.frameSize()}, isTiled(),
-        outcome);
+    noteLayoutImportOutcome({.modifier = _drmModifier, .pixelFormat = _format.pixelFormat(), .size = _format.frameSize()}, isTiled(), outcome);
 }
 
 void GstDmaBufVideoBuffer::resetCachedState() noexcept
@@ -501,10 +485,8 @@ constinit const HwPathDescriptor GstHwPaths::kDmaBuf = {
     .path = HwVideoBufferPath::DmaBuf,
     .matches = [](GstMemory* mem) -> bool { return gst_is_dmabuf_memory(mem); },
     .admits = &admitDmaBuf,
-    .construct = [](GstSample* sample, const GstVideoInfo& info, QVideoFrameFormat format,
-                    const HwVideoBufferContext& context) -> std::unique_ptr<GstHwVideoBuffer> {
-        return std::make_unique<GstDmaBufVideoBuffer>(sample, info, format,
-                                                      GstDmaBufVideoBuffer::eglDisplayFor(context));
+    .construct = [](GstSample* sample, const GstVideoInfo& info, QVideoFrameFormat format, const HwVideoBufferContext& context) -> std::unique_ptr<GstHwVideoBuffer> {
+        return std::make_unique<GstDmaBufVideoBuffer>(sample, info, format, GstDmaBufVideoBuffer::eglDisplayFor(context));
     },
 #if defined(QGC_HAS_GST_DMABUF_VULKAN_IMPORT)
     .probeDevice = &GstDmaBufVulkan::probeDevice,
@@ -519,8 +501,7 @@ constinit const HwPathDescriptor GstHwPaths::kDmaBuf = {
 #ifdef QGC_UNITTEST_BUILD
 void GstDmaBufVideoBuffer::recordImportFailureForTest(bool unrecoverable)
 {
-    noteLayoutImportOutcome({}, /*tiled=*/false,
-                            unrecoverable ? ImportOutcome::Unrecoverable : ImportOutcome::Rejected);
+    noteLayoutImportOutcome({}, /*tiled=*/false, unrecoverable ? ImportOutcome::Unrecoverable : ImportOutcome::Rejected);
 }
 
 void GstDmaBufVideoBuffer::noteImportOutcomeForTest(ImportOutcome outcome) const
@@ -544,8 +525,7 @@ bool GstDmaBufVideoBuffer::validatePlaneHandles() const
     if (importDisabled()) {
         return false;
     }
-    const bool planesOk = validatePlanes(
-        [](GstMemory* mem) { return mem && gst_is_dmabuf_memory(mem) && (gst_dmabuf_memory_get_fd(mem) >= 0); });
+    const bool planesOk = validatePlanes([](GstMemory* mem) { return mem && gst_is_dmabuf_memory(mem) && (gst_dmabuf_memory_get_fd(mem) >= 0); });
     if (!planesOk) {
         return false;
     }
@@ -556,15 +536,13 @@ bool GstDmaBufVideoBuffer::validatePlaneHandles() const
     }
 #endif
     // A tiled layout imports only through the modifier attributes.
-    return !isTiled() || ((_eglDisplay != EGL_NO_DISPLAY) &&
-                          GstEglHelpers::displaySupportsExtension(_eglDisplay, GstEglHelpers::kDmaBufModifiersExt));
+    return !isTiled() || ((_eglDisplay != EGL_NO_DISPLAY) && GstEglHelpers::displaySupportsExtension(_eglDisplay, GstEglHelpers::kDmaBufModifiersExt));
 }
 
 QAbstractVideoBuffer::MapData GstDmaBufVideoBuffer::map(QVideoFrame::MapMode mode)
 {
     if (isTiled()) {
-        QGC_HW_WARN_ONCE(GstDmaBufLog, "tiled DMABuf frame has no CPU layout (modifier" << Qt::hex << _drmModifier
-                                                                                        << ") — frame not shown");
+        QGC_HW_WARN_ONCE(GstDmaBufLog, "tiled DMABuf frame has no CPU layout (modifier" << Qt::hex << _drmModifier << ") — frame not shown");
         return {};
     }
     return GstHwVideoBuffer::map(mode);
@@ -589,8 +567,7 @@ QVideoFrameTexturesUPtr GstDmaBufVideoBuffer::importFrame(QRhi& rhi, ImportOutco
     constexpr bool vulkan = false;
 #endif
     GstBuffer* buffer = nullptr;
-    if (!checkMapPreconditions(rhi, static_cast<int>(vulkan ? QRhi::Vulkan : QRhi::OpenGLES2), GstDmaBufLog(),
-                               buffer)) {
+    if (!checkMapPreconditions(rhi, static_cast<int>(vulkan ? QRhi::Vulkan : QRhi::OpenGLES2), GstDmaBufLog(), buffer)) {
         return {};
     }
 
@@ -618,14 +595,12 @@ QVideoFrameTexturesUPtr GstDmaBufVideoBuffer::importVulkan(QRhi& rhi, GstBuffer*
     // Vulkan does not wait on the implicit fences of imported dma-buf memory, and QRhi's submission can't be given the
     // producer's fence: import only once the poll() barrier confirms the producer's writes completed.
     if (!waitForProducerWrites(buffer)) {
-        GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::DmaBuf,
-                                                 GstHwPathTelemetry::HwFallbackReason::VulkanNoSync);
+        GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::HwFallbackReason::VulkanNoSync);
         QGC_HW_WARN_ONCE(GstDmaBufLog, "Vulkan import refused: producer writes not known complete — CPU fallback");
         return {};
     }
 
-    return GstDmaBufVulkan::importTextures(*this, rhi, std::span(planes.data(), std::size_t(fourccs.count)),
-                                           pixelFormat, _format.frameSize(), buffer, failure);
+    return GstDmaBufVulkan::importTextures(*this, rhi, std::span(planes.data(), std::size_t(fourccs.count)), pixelFormat, _format.frameSize(), buffer, failure);
 }
 #endif
 
@@ -633,10 +608,8 @@ QVideoFrameTexturesUPtr GstDmaBufVideoBuffer::importGl(QRhi& rhi, GstBuffer* buf
 {
     const EGLDisplay eglDpy = GstQtDmaBufImport::importDisplay(rhi);
     if (eglDpy == EGL_NO_DISPLAY) {
-        QGC_HW_WARN_ONCE(GstDmaBufLog,
-                         "Qt's GL context is not EGL or can't bind EGLImages — DMABuf frames take the CPU path");
-        GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::DmaBuf,
-                                                 GstHwPathTelemetry::HwFallbackReason::NoExt);
+        QGC_HW_WARN_ONCE(GstDmaBufLog, "Qt's GL context is not EGL or can't bind EGLImages — DMABuf frames take the CPU path");
+        GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::DmaBuf, GstHwPathTelemetry::HwFallbackReason::NoExt);
         return {};
     }
 
@@ -645,10 +618,9 @@ QVideoFrameTexturesUPtr GstDmaBufVideoBuffer::importGl(QRhi& rhi, GstBuffer* buf
     if (_packedYuvFourcc != 0) {
         fourccs = {.fourcc = {_packedYuvFourcc}, .count = 1};
     }
-    const quint64 modifier = ((_drmModifier != DRM_FORMAT_MOD_INVALID) &&
-                              GstEglHelpers::displaySupportsExtension(eglDpy, GstEglHelpers::kDmaBufModifiersExt))
-                                 ? _drmModifier
-                                 : GstQtDmaBufImport::kImplicitModifier;
+    const quint64 modifier = ((_drmModifier != DRM_FORMAT_MOD_INVALID) && GstEglHelpers::displaySupportsExtension(eglDpy, GstEglHelpers::kDmaBufModifiersExt))
+        ? _drmModifier
+        : GstQtDmaBufImport::kImplicitModifier;
     std::array<GstQtDmaBufImport::Plane, kMaxPlanes> planes{};
     if (!locateImportPlanes(buffer, _videoInfo, fourccs, modifier, planes)) {
         return {};
@@ -662,18 +634,15 @@ QVideoFrameTexturesUPtr GstDmaBufVideoBuffer::importGl(QRhi& rhi, GstBuffer* buf
 
     // The textures sample the dma-bufs directly: keep the decoder from recycling them until Qt has dropped the
     // textures and the GPU has drawn with them.
-    std::shared_ptr<void> keepAlive(gst_buffer_ref(buffer),
-                                    [eglDpy](void* ref) { unrefAfterGpuReads(eglDpy, static_cast<GstBuffer*>(ref)); });
+    std::shared_ptr<void> keepAlive(gst_buffer_ref(buffer), [eglDpy](void* ref) { unrefAfterGpuReads(eglDpy, static_cast<GstBuffer*>(ref)); });
     GstQtDmaBufImport::ImportResult imported =
-        GstQtDmaBufImport::importTextures(rhi, std::span(planes.data(), std::size_t(fourccs.count)), pixelFormat,
-                                          _format.frameSize(), std::move(keepAlive));
+        GstQtDmaBufImport::importTextures(rhi, std::span(planes.data(), std::size_t(fourccs.count)), pixelFormat, _format.frameSize(), std::move(keepAlive));
     if (!imported.textures) {
         failure = imported.unrecoverable ? ImportOutcome::Unrecoverable : ImportOutcome::Rejected;
         return {};
     }
     if (QGC_HW_ONCE()) {
-        qCDebug(GstDmaBufLog) << "First DMABuf import: size=" << _format.frameSize() << "format=" << pixelFormat
-                              << "modifier=" << Qt::hex << modifier;
+        qCDebug(GstDmaBufLog) << "First DMABuf import: size=" << _format.frameSize() << "format=" << pixelFormat << "modifier=" << Qt::hex << modifier;
     }
     return std::move(imported.textures);
 }

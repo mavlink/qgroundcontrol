@@ -32,18 +32,18 @@ class Gimbal : public FactGroup
     friend class GimbalController;
 
 public:
-    Gimbal(GimbalController *parent);
-    Gimbal(const Gimbal &other);
-    const Gimbal &operator=(const Gimbal &other);
+    Gimbal(GimbalController* parent);
+    Gimbal(const Gimbal& other);
+    const Gimbal& operator=(const Gimbal& other);
     ~Gimbal();
 
-    Fact *absoluteRoll() { return &_absoluteRollFact; }
-    Fact *absolutePitch() { return &_absolutePitchFact; }
-    Fact *bodyYaw() { return &_bodyYawFact; }
-    Fact *absoluteYaw() { return &_absoluteYawFact; }
-    Fact *deltaYaw() { return &_deltaYawFact; }
-    Fact *deviceId() { return &_deviceIdFact; }
-    Fact *managerCompid() { return &_managerCompidFact; }
+    Fact* absoluteRoll() { return &_absoluteRollFact; }
+    Fact* absolutePitch() { return &_absolutePitchFact; }
+    Fact* bodyYaw() { return &_bodyYawFact; }
+    Fact* absoluteYaw() { return &_absoluteYawFact; }
+    Fact* deltaYaw() { return &_deltaYawFact; }
+    Fact* deviceId() { return &_deviceIdFact; }
+    Fact* managerCompid() { return &_managerCompidFact; }
 
     QString deviceName() const { return _deviceName; }
 
@@ -70,12 +70,48 @@ public:
         }
     }
 
-    void setPitchRate(float pitchRate) { if (pitchRate != _pitchRate) { _pitchRate = pitchRate; emit pitchRateChanged(); } }
-    void setYawRate(float yawRate) { if (yawRate != _yawRate) { _yawRate = yawRate; emit yawRateChanged(); } }
-    void setYawLock(bool yawLock) { if (yawLock != _yawLock) { _yawLock = yawLock; emit yawLockChanged(); } }
-    void setRetracted(bool retracted) { if (retracted != _retracted) { _retracted = retracted; emit retractedChanged(); } }
-    void setGimbalHaveControl(bool set) { if (set != _haveControl) { _haveControl = set; emit gimbalHaveControlChanged(); } }
-    void setGimbalOthersHaveControl(bool set) { if (set != _othersHaveControl) { _othersHaveControl = set; emit gimbalOthersHaveControlChanged(); } }
+    void setPitchRate(float pitchRate)
+    {
+        if (pitchRate != _pitchRate) {
+            _pitchRate = pitchRate;
+            emit pitchRateChanged();
+        }
+    }
+    void setYawRate(float yawRate)
+    {
+        if (yawRate != _yawRate) {
+            _yawRate = yawRate;
+            emit yawRateChanged();
+        }
+    }
+    void setYawLock(bool yawLock)
+    {
+        if (yawLock != _yawLock) {
+            _yawLock = yawLock;
+            emit yawLockChanged();
+        }
+    }
+    void setRetracted(bool retracted)
+    {
+        if (retracted != _retracted) {
+            _retracted = retracted;
+            emit retractedChanged();
+        }
+    }
+    void setGimbalHaveControl(bool set)
+    {
+        if (set != _haveControl) {
+            _haveControl = set;
+            emit gimbalHaveControlChanged();
+        }
+    }
+    void setGimbalOthersHaveControl(bool set)
+    {
+        if (set != _othersHaveControl) {
+            _othersHaveControl = set;
+            emit gimbalOthersHaveControlChanged();
+        }
+    }
 
     void setCapabilityFlags(uint32_t flags);
     bool supportsRetract() const { return (_capabilityFlags & GIMBAL_MANAGER_CAP_FLAGS_HAS_RETRACT) != 0; }
@@ -106,14 +142,14 @@ private:
     bool _receivedGimbalDeviceInformation = false;
     bool _isComplete = false;
     bool _neutral = false;
-    uint32_t _capabilityFlags = 0; // GIMBAL_MANAGER_CAP_FLAGS
+    uint32_t _capabilityFlags = 0;  // GIMBAL_MANAGER_CAP_FLAGS
 
     Fact _absoluteRollFact = Fact(0, QStringLiteral("gimbalRoll"), FactMetaData::valueTypeFloat);
     Fact _absolutePitchFact = Fact(0, QStringLiteral("gimbalPitch"), FactMetaData::valueTypeFloat);
     Fact _bodyYawFact = Fact(0, QStringLiteral("gimbalYaw"), FactMetaData::valueTypeFloat);
     Fact _absoluteYawFact = Fact(0, QStringLiteral("gimbalAzimuth"), FactMetaData::valueTypeFloat);
-    Fact _deltaYawFact = Fact(0, QStringLiteral("gimbalDeltaYaw"), FactMetaData::valueTypeFloat); ///< Gimbal's own vehicle-heading estimate, NaN when not supplied
-    Fact _deviceIdFact = Fact(0, QStringLiteral("deviceId"), FactMetaData::valueTypeUint8); ///< Component ID of gimbal device (or 1-6 for non-MAVLink gimbal)
+    Fact _deltaYawFact = Fact(0, QStringLiteral("gimbalDeltaYaw"), FactMetaData::valueTypeFloat);  ///< Gimbal's own vehicle-heading estimate, NaN when not supplied
+    Fact _deviceIdFact = Fact(0, QStringLiteral("deviceId"), FactMetaData::valueTypeUint8);        ///< Component ID of gimbal device (or 1-6 for non-MAVLink gimbal)
     Fact _managerCompidFact = Fact(0, QStringLiteral("managerCompid"), FactMetaData::valueTypeUint8);
 
     QString _deviceName;

@@ -1,6 +1,7 @@
 #include "GstRecordingSinkTest.h"
 
 #include <atomic>
+
 #include <gst/app/gstappsrc.h>
 #include <gst/gst.h>
 
@@ -20,8 +21,7 @@
 
 namespace {
 
-GstFlowReturn pushAccessUnit(GstElement* appsrc, const QByteArray& bytes, GstClockTime timestamp,
-                             GstClockTime duration = GST_SECOND / 4)
+GstFlowReturn pushAccessUnit(GstElement* appsrc, const QByteArray& bytes, GstClockTime timestamp, GstClockTime duration = GST_SECOND / 4)
 {
     GstBuffer* buffer = gst_buffer_new_allocate(nullptr, static_cast<gsize>(bytes.size()), nullptr);
     if (!buffer) {
@@ -45,11 +45,9 @@ struct SinkRecording
                                             "h264parse name=parse"))) {
             return pipeline.error();
         }
-        const GStreamer::GstCapsPtr recordingCaps =
-            GStreamer::adoptCaps(gst_caps_from_string("video/x-h264,stream-format=byte-stream,alignment=au"));
+        const GStreamer::GstCapsPtr recordingCaps = GStreamer::adoptCaps(gst_caps_from_string("video/x-h264,stream-format=byte-stream,alignment=au"));
         sinkBin = GStreamer::RecordingSink::create(path, format, recordingCaps.get()).bin;
-        if (!sinkBin || !gst_bin_add(pipeline.bin(), sinkBin.get()) ||
-            !gst_element_link(pipeline.element("parse").get(), sinkBin.get())) {
+        if (!sinkBin || !gst_bin_add(pipeline.bin(), sinkBin.get()) || !gst_element_link(pipeline.element("parse").get(), sinkBin.get())) {
             return QStringLiteral("%1: no file sink linked to the parser").arg(path);
         }
         return {};
@@ -59,8 +57,7 @@ struct SinkRecording
     QString record(int frames)
     {
         QString failure;
-        const QList<GstTest::AccessUnit> units =
-            GstTest::loadAccessUnits(QString::fromLatin1(GstTest::kH264Stream), &failure);
+        const QList<GstTest::AccessUnit> units = GstTest::loadAccessUnits(QString::fromLatin1(GstTest::kH264Stream), &failure);
         if (units.size() < frames) {
             return QStringLiteral("%1 of %2 frames loaded %3").arg(units.size()).arg(frames).arg(failure);
         }
@@ -70,8 +67,7 @@ struct SinkRecording
         const GStreamer::GstElementPtr source = pipeline.element("src");
         constexpr GstClockTime kFrameDuration = GST_SECOND / GstTest::kStreamFrameRate;
         for (int frame = 0; frame < frames; ++frame) {
-            if (pushAccessUnit(source.get(), units.at(frame).bytes, frame * kFrameDuration, kFrameDuration) !=
-                GST_FLOW_OK) {
+            if (pushAccessUnit(source.get(), units.at(frame).bytes, frame * kFrameDuration, kFrameDuration) != GST_FLOW_OK) {
                 return QStringLiteral("frame %1 was not taken").arg(frame);
             }
         }
@@ -96,9 +92,9 @@ void GstRecordingSinkTest::_testRecordingSinkFinalizesMidStreamH265Mp4()
     // Synthetic 32x32 Annex-B H.265 access units. Only the first AU contains VPS/SPS/PPS; the
     // later IDRs intentionally contain just a slice. This reproduces a camera that sends codec
     // configuration once at session startup, before the user begins recording.
-    const QByteArray initialAu = QByteArray::fromBase64(QByteArrayLiteral(
-        "AAAAAUABDAH//wQIAAADAJgoAAADAAAeugJAAAAAAUIBAQQIAAADAJgoAAADAAAekAhBCKUt0lJhf/gACAALUGBgYEAAAAMAQ"
-        "AAAAwECAAAAAUQBwHAwYBEgAAAAASgBrC2AE6/7X1g="));
+    const QByteArray initialAu =
+        QByteArray::fromBase64(QByteArrayLiteral("AAAAAUABDAH//wQIAAADAJgoAAADAAAeugJAAAAAAUIBAQQIAAADAJgoAAADAAAekAhBCKUt0lJhf/gACAALUGBgYEAAAAMAQ"
+                                                 "AAAAwECAAAAAUQBwHAwYBEgAAAAASgBrC2AE6/7X1g="));
     const QByteArray secondAu = QByteArray::fromBase64(QByteArrayLiteral("AAAAASgBrC2AE6/7X1g="));
     const QByteArray thirdAu = QByteArray::fromBase64(QByteArrayLiteral("AAAAASgBrCyAE6/7X1g="));
     QVERIFY(!initialAu.isEmpty());
@@ -110,18 +106,16 @@ void GstRecordingSinkTest::_testRecordingSinkFinalizesMidStreamH265Mp4()
     const QString outputPath = QDir(tempDir.path()).filePath(QStringLiteral("mid-stream.mp4"));
 
     GstTest::TestPipeline pipeline;
-    QVERIFY2(pipeline.launch(QStringLiteral(
-                 "appsrc name=src format=time "
-                 "caps=video/x-h265,stream-format=byte-stream,alignment=au,width=32,height=32,framerate=4/1 ! "
-                 "h265parse config-interval=-1 ! tee name=tee ! queue ! fakesink name=display sync=false async=false "
-                 "tee. ! queue ! valve name=valve drop=true drop-mode=forward-sticky-events")),
+    QVERIFY2(pipeline.launch(QStringLiteral("appsrc name=src format=time "
+                                            "caps=video/x-h265,stream-format=byte-stream,alignment=au,width=32,height=32,framerate=4/1 ! "
+                                            "h265parse config-interval=-1 ! tee name=tee ! queue ! fakesink name=display sync=false async=false "
+                                            "tee. ! queue ! valve name=valve drop=true drop-mode=forward-sticky-events")),
              qPrintable(pipeline.error()));
     const GStreamer::GstElementPtr source = pipeline.element("src");
     const GStreamer::GstElementPtr recorderValve = pipeline.element("valve");
 
     std::atomic<int> displayedBuffers{0};
-    const GStreamer::GstPadPtr displayPad =
-        GStreamer::adoptPad(gst_element_get_static_pad(pipeline.element("display").get(), "sink"));
+    const GStreamer::GstPadPtr displayPad = GStreamer::adoptPad(gst_element_get_static_pad(pipeline.element("display").get(), "sink"));
     QVERIFY(displayPad);
     GStreamer::PadProbe displayProbe;
     QVERIFY(displayProbe.add(displayPad.get(), GST_PAD_PROBE_TYPE_BUFFER, GstTest::countBuffers, &displayedBuffers));
@@ -130,14 +124,12 @@ void GstRecordingSinkTest::_testRecordingSinkFinalizesMidStreamH265Mp4()
     QVERIFY(pushAccessUnit(source.get(), initialAu, 0) == GST_FLOW_OK);
     QTRY_VERIFY_WITH_TIMEOUT(displayedBuffers.load(std::memory_order_relaxed) >= 1, TestTimeout::shortMs());
 
-    const GStreamer::GstPadPtr valveSrcPad =
-        GStreamer::adoptPad(gst_element_get_static_pad(recorderValve.get(), "src"));
+    const GStreamer::GstPadPtr valveSrcPad = GStreamer::adoptPad(gst_element_get_static_pad(recorderValve.get(), "src"));
     QVERIFY(valveSrcPad);
     const GStreamer::GstCapsPtr recordingCaps = GStreamer::adoptCaps(gst_pad_get_current_caps(valveSrcPad.get()));
     QVERIFY2(recordingCaps, "Closed recording valve did not preserve negotiated caps");
 
-    const GStreamer::GstElementPtr fileSink =
-        GStreamer::RecordingSink::create(outputPath, VideoReceiver::FileFormat::Mp4, recordingCaps.get()).bin;
+    const GStreamer::GstElementPtr fileSink = GStreamer::RecordingSink::create(outputPath, VideoReceiver::FileFormat::Mp4, recordingCaps.get()).bin;
     QVERIFY(fileSink);
     QVERIFY(gst_bin_add(pipeline.bin(), fileSink.get()));
     QVERIFY(gst_element_link(recorderValve.get(), fileSink.get()));
@@ -177,8 +169,7 @@ void GstRecordingSinkTest::_testRecordingSinkTimestampsDtsOnlyFrames()
         std::atomic<int> count{0};
     } stripped;
 
-    const GStreamer::GstPadPtr stripPad =
-        GStreamer::adoptPad(gst_element_get_static_pad(recording.pipeline.element("parse").get(), "src"));
+    const GStreamer::GstPadPtr stripPad = GStreamer::adoptPad(gst_element_get_static_pad(recording.pipeline.element("parse").get(), "src"));
     QVERIFY(stripPad);
     GStreamer::PadProbe stripProbe;
     QVERIFY(stripProbe.add(
@@ -186,8 +177,7 @@ void GstRecordingSinkTest::_testRecordingSinkTimestampsDtsOnlyFrames()
         [](GstPad*, GstPadProbeInfo* info, gpointer data) -> GstPadProbeReturn {
             GstBuffer* buffer = GST_PAD_PROBE_INFO_BUFFER(info);
             auto* const strippedCount = static_cast<Stripped*>(data);
-            if (buffer && GST_BUFFER_FLAG_IS_SET(buffer, GST_BUFFER_FLAG_DELTA_UNIT) &&
-                GST_BUFFER_DTS_IS_VALID(buffer) && (strippedCount->deltaFrames++ % 3 == 0)) {
+            if (buffer && GST_BUFFER_FLAG_IS_SET(buffer, GST_BUFFER_FLAG_DELTA_UNIT) && GST_BUFFER_DTS_IS_VALID(buffer) && (strippedCount->deltaFrames++ % 3 == 0)) {
                 buffer = gst_buffer_make_writable(buffer);
                 GST_BUFFER_PTS(buffer) = GST_CLOCK_TIME_NONE;
                 GST_PAD_PROBE_INFO_DATA(info) = buffer;
@@ -270,8 +260,7 @@ void GstRecordingSinkTest::_testMkvRecordingIsSynced()
         std::atomic<bool> firstSynced{false};
     } written;
 
-    const GStreamer::GstElementPtr fileSink =
-        GStreamer::adoptElement(gst_bin_get_by_name(GST_BIN(recording.sinkBin.get()), "filesink"));
+    const GStreamer::GstElementPtr fileSink = GStreamer::adoptElement(gst_bin_get_by_name(GST_BIN(recording.sinkBin.get()), "filesink"));
     QVERIFY(fileSink);
     const GStreamer::GstPadPtr fileSinkPad = GStreamer::adoptPad(gst_element_get_static_pad(fileSink.get(), "sink"));
     GStreamer::PadProbe writtenProbe;
@@ -296,9 +285,7 @@ void GstRecordingSinkTest::_testMkvRecordingIsSynced()
     // From the first buffer, so that a disk already full is reported at once, and then now and again: not each one.
     QVERIFY(written.firstSynced.load(std::memory_order_relaxed));
     QVERIFY2(written.synced.load(std::memory_order_relaxed) < written.buffers.load(std::memory_order_relaxed),
-             qPrintable(QStringLiteral("%1 of %2 buffers synced")
-                            .arg(written.synced.load(std::memory_order_relaxed))
-                            .arg(written.buffers.load(std::memory_order_relaxed))));
+             qPrintable(QStringLiteral("%1 of %2 buffers synced").arg(written.synced.load(std::memory_order_relaxed)).arg(written.buffers.load(std::memory_order_relaxed))));
 }
 
 void GstRecordingSinkTest::_testRecordingIsSyncedAtItsEnd_data()
@@ -338,14 +325,12 @@ void GstRecordingSinkTest::_testRecordingIsSyncedAtItsEnd()
     SinkRecording recording;
     QString failure = recording.build(ending.path, fileFormat);
     QVERIFY2(failure.isEmpty(), qPrintable(failure));
-    const GStreamer::GstElementPtr fileSink =
-        GStreamer::adoptElement(gst_bin_get_by_name(GST_BIN(recording.sinkBin.get()), "filesink"));
+    const GStreamer::GstElementPtr fileSink = GStreamer::adoptElement(gst_bin_get_by_name(GST_BIN(recording.sinkBin.get()), "filesink"));
     QVERIFY(fileSink);
     const GStreamer::GstPadPtr fileSinkPad = GStreamer::adoptPad(gst_element_get_static_pad(fileSink.get(), "sink"));
     GStreamer::PadProbe endingProbe;
     QVERIFY(endingProbe.add(
-        fileSinkPad.get(),
-        static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BUFFER | GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM),
+        fileSinkPad.get(), static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BUFFER | GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM),
         [](GstPad*, GstPadProbeInfo* info, gpointer data) -> GstPadProbeReturn {
             auto* const seen = static_cast<Ending*>(data);
             if (GST_PAD_PROBE_INFO_TYPE(info) & GST_PAD_PROBE_TYPE_BUFFER) {

@@ -2,9 +2,7 @@
 
 #include <QSettings>
 
-DECLARE_SETTINGGROUP(BatteryIndicator, "BatteryIndicator")
-{
-}
+DECLARE_SETTINGGROUP(BatteryIndicator, "BatteryIndicator") {}
 
 DECLARE_SETTINGSFACT(BatteryIndicatorSettings, valueDisplay)
 DECLARE_SETTINGSFACT(BatteryIndicatorSettings, consolidateMultipleBatteries)
@@ -28,33 +26,38 @@ DECLARE_SETTINGSFACT_NO_FUNC(BatteryIndicatorSettings, threshold2)
 }
 
 // Change handlers for thresholds
-void BatteryIndicatorSettings::_threshold1Changed() {
-    validateThreshold1(); // Call validation when threshold1 value changes
+void BatteryIndicatorSettings::_threshold1Changed()
+{
+    validateThreshold1();  // Call validation when threshold1 value changes
 }
 
-void BatteryIndicatorSettings::_threshold2Changed() {
-    validateThreshold2(); // Call validation when threshold2 value changes
+void BatteryIndicatorSettings::_threshold2Changed()
+{
+    validateThreshold2();  // Call validation when threshold2 value changes
 }
 
 // Validate threshold1 value
-void BatteryIndicatorSettings::validateThreshold1() {
+void BatteryIndicatorSettings::validateThreshold1()
+{
     int value = threshold1()->rawValue().toInt();
-    setThreshold1(value); // Call the setter with the current value
+    setThreshold1(value);  // Call the setter with the current value
 }
 
 // Validate threshold2 value
-void BatteryIndicatorSettings::validateThreshold2() {
+void BatteryIndicatorSettings::validateThreshold2()
+{
     int value = threshold2()->rawValue().toInt();
-    setThreshold2(value); // Call the setter with the current value
+    setThreshold2(value);  // Call the setter with the current value
 }
 
 // Set threshold1 with validation
-void BatteryIndicatorSettings::setThreshold1(int value) {
+void BatteryIndicatorSettings::setThreshold1(int value)
+{
     // Ensure value is at least 16 and less than 100
     if (value < 16) {
-        threshold1()->setRawValue(17); // Adjust to minimum valid value
+        threshold1()->setRawValue(17);  // Adjust to minimum valid value
     } else if (value > 99) {
-        threshold1()->setRawValue(99); // Cap at maximum valid value
+        threshold1()->setRawValue(99);  // Cap at maximum valid value
     } else {
         // Check if value is greater than threshold2
         if (value > threshold2()->rawValue().toInt()) {
@@ -67,10 +70,11 @@ void BatteryIndicatorSettings::setThreshold1(int value) {
 }
 
 // Set threshold2 with validation
-void BatteryIndicatorSettings::setThreshold2(int value) {
+void BatteryIndicatorSettings::setThreshold2(int value)
+{
     // Ensure value is greater than 15
     if (value <= 15) {
-        threshold2()->setRawValue(16); // Adjust to the minimum valid value
+        threshold2()->setRawValue(16);  // Adjust to the minimum valid value
         return;
     }
 

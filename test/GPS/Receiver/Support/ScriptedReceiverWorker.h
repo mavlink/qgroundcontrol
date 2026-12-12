@@ -20,8 +20,7 @@ class ScriptedReceiverWorker : public GPSReceiverWorker
     Q_OBJECT
 
 public:
-    ScriptedReceiverWorker(GPSReceiverWorker::TransportFactory transportFactory, GPSType type,
-                           const GPSReceiverConfig& config, QObject* parent = nullptr)
+    ScriptedReceiverWorker(GPSReceiverWorker::TransportFactory transportFactory, GPSType type, const GPSReceiverConfig& config, QObject* parent = nullptr)
         : GPSReceiverWorker(std::move(transportFactory), type, config, parent)
         , _type(type)
         , _capturedConfig(config)
@@ -102,8 +101,7 @@ class ScriptedReceiverWorkerFactory
 public:
     GPSReceiver::WorkerFactory workerFactory()
     {
-        return [this](GPSReceiverWorker::TransportFactory transportFactory, GPSType type,
-                      const GPSReceiverConfig& config, QObject* parent) {
+        return [this](GPSReceiverWorker::TransportFactory transportFactory, GPSType type, const GPSReceiverConfig& config, QObject* parent) {
             auto* worker = new ScriptedReceiverWorker(std::move(transportFactory), type, config, parent);
             _workers.append(worker);
             return worker;

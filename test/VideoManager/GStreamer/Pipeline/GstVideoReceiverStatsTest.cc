@@ -28,13 +28,10 @@ void GstVideoReceiverStatsTest::_testStatsMeasureStream_data()
 
     const QString h264 = QString::fromLatin1(GstTest::kH264Stream);
     const QString h265 = QString::fromLatin1(GstTest::kH265Stream);
-    QTest::newRow("rtp h264") << udpListenUri() << h264 << QStringLiteral("avdec_h264") << false
-                              << QStringLiteral("H.264");
-    QTest::newRow("rtp h265") << loopbackUri(QLatin1StringView("udp265"), 0) << h265 << QStringLiteral("avdec_h265")
-                              << false << QStringLiteral("H.265");
+    QTest::newRow("rtp h264") << udpListenUri() << h264 << QStringLiteral("avdec_h264") << false << QStringLiteral("H.264");
+    QTest::newRow("rtp h265") << loopbackUri(QLatin1StringView("udp265"), 0) << h265 << QStringLiteral("avdec_h265") << false << QStringLiteral("H.265");
     // Low-latency UDP has no jitter buffer: the source counts the RTP packets itself.
-    QTest::newRow("rtp h264 low latency")
-        << udpListenUri() << h264 << QStringLiteral("avdec_h264") << true << QStringLiteral("H.264");
+    QTest::newRow("rtp h264 low latency") << udpListenUri() << h264 << QStringLiteral("avdec_h264") << true << QStringLiteral("H.264");
 }
 
 void GstVideoReceiverStatsTest::_testStatsMeasureStream()
@@ -61,8 +58,7 @@ void GstVideoReceiverStatsTest::_testStatsMeasureStream()
     QVERIFY(receiving.startStreaming());
     QVERIFY(receiving.display());
     // The first sample once streaming is the baseline for rates; a later one measures the frames on display.
-    QVERIFY_TRUE_WAIT(receiving.receiver->stats().valid && (receiving.receiver->stats().fps > 0),
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(receiving.receiver->stats().valid && (receiving.receiver->stats().fps > 0), TestTimeout::mediumMs());
 
     const VideoStreamStats stats = receiving.receiver->stats();
     QVERIFY(stats.bitrateKbps > 0);
@@ -93,8 +89,7 @@ void GstVideoReceiverStatsTest::_testStatsMeasureStream()
         QVERIFY(stats.rtxRecovered >= 0);
     }
     // The fixture streams have a keyframe every 5 frames at 30 fps.
-    QVERIFY2((stats.keyframeIntervalMs > 100) && (stats.keyframeIntervalMs < 400),
-             qPrintable(QString::number(stats.keyframeIntervalMs)));
+    QVERIFY2((stats.keyframeIntervalMs > 100) && (stats.keyframeIntervalMs < 400), qPrintable(QString::number(stats.keyframeIntervalMs)));
     QVERIFY(stats.uptimeMs > 0);
     QCOMPARE(stats.reconnects, 0);
     QCOMPARE(stats.decoderRestarts, qint64(0));
@@ -124,8 +119,7 @@ void GstVideoReceiverStatsTest::_testFramesLateForTheClockAreDisplayed()
     QVERIFY(sink);
     g_object_set(sink.get(), "ts-offset", -static_cast<gint64>(GST_SECOND), nullptr);
     const guint64 deliveredBefore = GstQgcTest::framesDelivered(sink.get());
-    QVERIFY_TRUE_WAIT(GstQgcTest::framesDelivered(sink.get()) >= (deliveredBefore + (2 * GstReceiverTest::kFrameRate)),
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(GstQgcTest::framesDelivered(sink.get()) >= (deliveredBefore + (2 * GstReceiverTest::kFrameRate)), TestTimeout::mediumMs());
     QVERIFY(receiving.errorSpy.isEmpty());
 }
 
@@ -146,8 +140,7 @@ void GstVideoReceiverStatsTest::_testStatsCountFramesTheDisplayQueueLeaks()
     // hold up the tee: two seconds of frames are far more than decodebin3 buffers ahead of its decoder.
     QVERIFY(receiving.framesSent(2 * GstReceiverTest::kFrameRate));
     gate->release();
-    QVERIFY_TRUE_WAIT(receiving.receiver->stats().framesDropped >= (GstReceiverTest::kFrameRate / 2),
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(receiving.receiver->stats().framesDropped >= (GstReceiverTest::kFrameRate / 2), TestTimeout::mediumMs());
     QVERIFY(receiving.errorSpy.isEmpty());
 }
 

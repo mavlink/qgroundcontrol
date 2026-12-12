@@ -1,8 +1,9 @@
 #include "QGCDecompressDevice.h"
-#include "QGCLoggingCategory.h"
 
 #include <archive.h>
 #include <archive_entry.h>
+
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(QGCDecompressDeviceLog, "Utilities.QGCDecompressDevice")
 
@@ -10,15 +11,13 @@ QGC_LOGGING_CATEGORY(QGCDecompressDeviceLog, "Utilities.QGCDecompressDevice")
 // Constructors
 // ============================================================================
 
-QGCDecompressDevice::QGCDecompressDevice(QIODevice *source, QObject *parent)
+QGCDecompressDevice::QGCDecompressDevice(QIODevice* source, QObject* parent)
     : QGCArchiveDeviceBase(source, parent)
-{
-}
+{}
 
-QGCDecompressDevice::QGCDecompressDevice(const QString &filePath, QObject *parent)
+QGCDecompressDevice::QGCDecompressDevice(const QString& filePath, QObject* parent)
     : QGCArchiveDeviceBase(filePath, parent)
-{
-}
+{}
 
 // ============================================================================
 // QIODevice Interface
@@ -70,7 +69,7 @@ bool QGCDecompressDevice::initArchive()
 bool QGCDecompressDevice::prepareForReading()
 {
     // Read the first (and only) entry header for raw format
-    struct archive_entry *entry = nullptr;
+    struct archive_entry* entry = nullptr;
     if (archive_read_next_header(_archive, &entry) != ARCHIVE_OK) {
         _errorString = QString::fromUtf8(archive_error_string(_archive));
         archive_read_free(_archive);
@@ -81,8 +80,7 @@ bool QGCDecompressDevice::prepareForReading()
     _headerRead = true;
     captureFormatInfo();
 
-    qCDebug(QGCDecompressDeviceLog) << "Opened compressed stream, format:" << _formatName
-                                     << "filter:" << _filterName;
+    qCDebug(QGCDecompressDeviceLog) << "Opened compressed stream, format:" << _formatName << "filter:" << _filterName;
 
     return true;
 }

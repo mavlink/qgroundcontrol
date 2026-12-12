@@ -51,8 +51,7 @@ public:
     /// encode them: see recordingFormats(). @p quality sets how large the file gets: Qt encodes for a constant
     /// quality, or for a bit rate it works out from one where the encoder takes only that (Android, iOS, Intel Macs).
     /// Reports recordingFinished() with an error when no format encodes.
-    void start(const QString& file, QMediaFormat::FileFormat container,
-               QMediaFormat::VideoCodec codec = QMediaFormat::VideoCodec::Unspecified,
+    void start(const QString& file, QMediaFormat::FileFormat container, QMediaFormat::VideoCodec codec = QMediaFormat::VideoCodec::Unspecified,
                QMediaRecorder::Quality quality = QMediaRecorder::HighQuality);
     void stop();
     /// Stops recording and waits up to @p timeout for the file to be finished: Qt writes it on its own thread, which
@@ -63,8 +62,7 @@ public:
     /// The formats start() tries for @p container, best first: @p codec where Qt can encode it, then H.264 and the
     /// other codecs Qt can encode here, down to software MPEG-2. In @p container where Qt can write it, else in another
     /// container. Qt counts a hardware encoder as encodable even where the hardware turns it down, hence the fallbacks.
-    static QList<QMediaFormat> recordingFormats(QMediaFormat::FileFormat container,
-                                                QMediaFormat::VideoCodec codec = QMediaFormat::VideoCodec::Unspecified);
+    static QList<QMediaFormat> recordingFormats(QMediaFormat::FileFormat container, QMediaFormat::VideoCodec codec = QMediaFormat::VideoCodec::Unspecified);
     /// The codecs Qt can encode a recording in here, in any of the recording containers, as the keys of
     /// QMediaFormat::VideoCodec (such as "H264"): the values of VideoSettings::uvcRecordingCodec. recordingFormats()'s
     /// fallbacks come first, in its order.

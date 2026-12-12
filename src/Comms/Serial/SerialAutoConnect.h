@@ -1,8 +1,8 @@
 #pragma once
 
-#include <QtCore/QMap>
-
 #include <functional>
+
+#include <QtCore/QMap>
 
 #include "LinkConfiguration.h"
 #include "SerialPortManager.h"

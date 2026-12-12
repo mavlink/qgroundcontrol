@@ -59,11 +59,7 @@ struct [[nodiscard]] GPSWriteResult
     QString detail = {};
 
     /// Invalid counts return -1 rather than masking inconsistent evidence.
-    [[nodiscard]] int uncertainBytes() const
-    {
-        return acceptedBytes >= 0 && writtenBytes >= 0 && writtenBytes <= acceptedBytes ? acceptedBytes - writtenBytes
-                                                                                        : -1;
-    }
+    [[nodiscard]] int uncertainBytes() const { return acceptedBytes >= 0 && writtenBytes >= 0 && writtenBytes <= acceptedBytes ? acceptedBytes - writtenBytes : -1; }
 };
 
 /// Byte link the GPS driver reads and writes through.

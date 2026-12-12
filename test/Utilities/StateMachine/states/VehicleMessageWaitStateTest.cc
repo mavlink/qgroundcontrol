@@ -26,8 +26,7 @@ void VehicleMessageWaitStateTest::_testRequestReachesVehicle()
     const auto encoder = [&](quint32 systemId, uint8_t channel, mavlink_message_t* message) {
         encoderSystemId = systemId;
         encoderChannel = channel;
-        (void) mavlink_msg_debug_pack_chan(systemId, MAVLinkProtocol::getComponentId(), channel, message, 0, debugIndex,
-                                           0.0f);
+        (void) mavlink_msg_debug_pack_chan(systemId, MAVLinkProtocol::getComponentId(), channel, message, 0, debugIndex, 0.0f);
     };
 
     QGCStateMachine machine(QStringLiteral("TestMachine"), _vehicle);
@@ -50,8 +49,7 @@ void VehicleMessageWaitStateTest::_testRequestReachesVehicle()
 
 void VehicleMessageWaitStateTest::_testRequestIsSentAgainAfterEachTimeout()
 {
-    ignoreLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Timeout \"")));
+    ignoreLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg, QRegularExpression(QStringLiteral("^Timeout \"")));
     _connectMockLinkNoInitialConnectSequence();
     QVERIFY(_vehicle);
 
@@ -97,14 +95,12 @@ void VehicleMessageWaitStateTest::_testRequestIsSentAgainAfterEachTimeout()
     QVERIFY(scheduler.advanceBy(timeout));
     QCOMPARE(encoderCallCount, retryCount + 3);
     QCOMPARE(timedOutSpy.count(), 1);
-    QVERIFY_TRUE_WAIT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_DEBUG) == retryCount + 3,
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(_mockLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_DEBUG) == retryCount + 3, TestTimeout::mediumMs());
 }
 
 void VehicleMessageWaitStateTest::_testAnswerToResentRequestCompletes()
 {
-    ignoreLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Timeout \"")));
+    ignoreLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg, QRegularExpression(QStringLiteral("^Timeout \"")));
     _connectMockLinkNoInitialConnectSequence();
     QVERIFY(_vehicle);
 
@@ -152,8 +148,7 @@ void VehicleMessageWaitStateTest::_testRequestThatCannotBeSentFails()
 
     QSignalSpy errorSpy(state, &QGCState::error);
     QSignalSpy finishedSpy(&machine, &QStateMachine::finished);
-    expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("No active link available")));
+    expectLogMessage("Utilities.StateMachine.QGCStateMachine", QtWarningMsg, QRegularExpression(QStringLiteral("No active link available")));
     machine.start();
     QVERIFY_SIGNAL_COUNT_WAIT(finishedSpy, 1, TestTimeout::shortMs());
     verifyExpectedLogMessage();

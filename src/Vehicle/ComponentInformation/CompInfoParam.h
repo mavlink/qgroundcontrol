@@ -14,20 +14,21 @@ class CompInfoParam : public CompInfo
     Q_OBJECT
 
 public:
-    CompInfoParam(uint8_t compId_, Vehicle *vehicle_, QObject *parent = nullptr);
+    CompInfoParam(uint8_t compId_, Vehicle* vehicle_, QObject* parent = nullptr);
 
-    FactMetaData *factMetaDataForName(const QString &name, FactMetaData::ValueType_t valueType);
+    FactMetaData* factMetaDataForName(const QString& name, FactMetaData::ValueType_t valueType);
 
-    void setJson(const QString &metadataJsonFileName) override;
+    void setJson(const QString& metadataJsonFileName) override;
 
 private:
-    ParameterMetaData *_getParameterMetaData();
-    FactMetaData *_resolveMetaData(const QString &name, FactMetaData::ValueType_t valueType);
-    FactMetaData *_lookupJsonMetaData(const QString &name);
+    ParameterMetaData* _getParameterMetaData();
+    FactMetaData* _resolveMetaData(const QString& name, FactMetaData::ValueType_t valueType);
+    FactMetaData* _lookupJsonMetaData(const QString& name);
 
-    struct IndexedParamEntry {
+    struct IndexedParamEntry
+    {
         QRegularExpression regex;
-        FactMetaData *templateMeta;
+        FactMetaData* templateMeta;
     };
 
     bool _noJsonMetadata = true;
@@ -35,8 +36,8 @@ private:
     /// Parameter json by name, converted to FactMetaData on first lookup: vehicles describe more params than they have
     QHash<QString, QJsonObject> _paramJsonByName;
     QList<IndexedParamEntry> _indexedNameMetaDataList;
-    ParameterMetaData *_parameterMetaData = nullptr;
+    ParameterMetaData* _parameterMetaData = nullptr;
 
-    static constexpr const char *kJsonParametersKey = "parameters";
-    static constexpr const char *kIndexedNameTag = "{n}";
+    static constexpr const char* kJsonParametersKey = "parameters";
+    static constexpr const char* kIndexedNameTag = "{n}";
 };

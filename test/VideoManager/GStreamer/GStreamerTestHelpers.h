@@ -2,14 +2,15 @@
 
 #include <atomic>
 #include <chrono>
-#include <gst/gst.h>
-#include <gst/video/video-info.h>
 #include <initializer_list>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <utility>
 #include <vector>
+
+#include <gst/gst.h>
+#include <gst/video/video-info.h>
 
 #include <QtCore/QByteArray>
 #include <QtCore/QHash>
@@ -27,7 +28,9 @@ class QRhi;
 class QTcpSocket;
 
 namespace GStreamer::SourceFactory {
+
 struct Config;
+
 }
 
 /// Helpers shared by the GStreamer test classes.
@@ -47,10 +50,10 @@ QString initGStreamer();
 /// process registered its types, and come 0..N times.
 inline QRegularExpression glibTypeRegistrationCriticals()
 {
-    return QRegularExpression(
-        QStringLiteral("cannot register existing type|"
-                       "g_type_add_interface_static.*G_TYPE_IS_INSTANTIATABLE|"
-                       "g_once_init_leave.*result != 0"));
+    return QRegularExpression(QStringLiteral(
+        "cannot register existing type|"
+        "g_type_add_interface_static.*G_TYPE_IS_INSTANTIATABLE|"
+        "g_once_init_leave.*result != 0"));
 }
 
 /// The first of @p names with no element factory registered, or an empty string.
@@ -105,8 +108,7 @@ QList<int> nalTypes(const QByteArray& data, bool h265);
 /// Plays the file at @p path to EOS through @p chain: the demuxer, and what is to follow it, in gst-launch syntax.
 /// Returns the number of buffers the chain gives, with the first one's timestamp in @p firstPts, or -1 with @p failure
 /// set when the file can't be played to the end.
-int countPlayableFrames(const QString& path, QString& failure, const char* chain = "qtdemux",
-                        GstClockTime* firstPts = nullptr);
+int countPlayableFrames(const QString& path, QString& failure, const char* chain = "qtdemux", GstClockTime* firstPts = nullptr);
 
 /// A pipeline that is set to NULL and released on destruction.
 class TestPipeline
@@ -145,8 +147,7 @@ public:
     /// The "last-sample" of the sink named @p sinkName; null without that sink, or when it has shown no buffer.
     SamplePtr lastSample(const char* sinkName) const;
     /// The next sample of the appsink named @p appsinkName; null without that appsink, or when none came in @p timeout.
-    SamplePtr pullSample(const char* appsinkName,
-                         std::chrono::milliseconds timeout = TestTimeout::mediumDuration()) const;
+    SamplePtr pullSample(const char* appsinkName, std::chrono::milliseconds timeout = TestTimeout::mediumDuration()) const;
 
 private:
     GStreamer::GstElementPtr _pipeline;
@@ -280,10 +281,7 @@ public:
     [[nodiscard]] bool listen() { return _server.listen(QHostAddress::LocalHost, 0); }
 
     /// @p userInfo: the "user:password@" of the URI, if any.
-    QString uri(const QString& userInfo = QString()) const
-    {
-        return QStringLiteral("rtsp://") + userInfo + QStringLiteral("127.0.0.1:%1/test").arg(_server.serverPort());
-    }
+    QString uri(const QString& userInfo = QString()) const { return QStringLiteral("rtsp://") + userInfo + QStringLiteral("127.0.0.1:%1/test").arg(_server.serverPort()); }
 
     int connections() const { return _connections; }
 

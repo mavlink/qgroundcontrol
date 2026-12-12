@@ -6,11 +6,11 @@
 
 #include <array>
 #include <memory>
-#include <private/qhwvideobuffer_p.h>
 #include <span>
 
 #include <QtCore/QSize>
 #include <QtMultimedia/QVideoFrameFormat>
+#include <private/qhwvideobuffer_p.h>
 
 #include <EGL/egl.h>
 
@@ -65,8 +65,7 @@ struct ImportResult
 
 /// Imports @p planes, which must match planeFourccs(@p pixelFormat), as textures of @p rhi. @p keepAlive lives as
 /// long as the textures do. Render thread, GL QRhi only.
-ImportResult importTextures(QRhi& rhi, std::span<const Plane> planes, QVideoFrameFormat::PixelFormat pixelFormat,
-                            QSize frameSize, std::shared_ptr<void> keepAlive);
+ImportResult importTextures(QRhi& rhi, std::span<const Plane> planes, QVideoFrameFormat::PixelFormat pixelFormat, QSize frameSize, std::shared_ptr<void> keepAlive);
 
 }  // namespace GstQtDmaBufImport
 

@@ -11,7 +11,9 @@ class GuidedModeROITest : public VehicleTest
     Q_OBJECT
 
 public:
-    explicit GuidedModeROITest(QObject* parent = nullptr) : VehicleTest(parent) {}
+    explicit GuidedModeROITest(QObject* parent = nullptr)
+        : VehicleTest(parent)
+    {}
 
 private slots:
     void _px4SendsAmslConvertedAltitude();
@@ -22,7 +24,9 @@ class GuidedModeROIAPMTest : public VehicleTestAPM
     Q_OBJECT
 
 public:
-    explicit GuidedModeROIAPMTest(QObject* parent = nullptr) : VehicleTestAPM(parent) {}
+    explicit GuidedModeROIAPMTest(QObject* parent = nullptr)
+        : VehicleTestAPM(parent)
+    {}
 
 private slots:
     void _apmSendsRelativeAltitude();

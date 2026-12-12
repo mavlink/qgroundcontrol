@@ -1,14 +1,14 @@
 #include "FlightPathGeometryTest.h"
 
+#include <array>
+#include <cmath>
+#include <cstring>
+
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
 #include <QtCore/QVariant>
 #include <QtGui/QVector3D>
 #include <QtPositioning/QGeoCoordinate>
-
-#include <array>
-#include <cmath>
-#include <cstring>
 
 #include "FlightPathGeometry.h"
 #include "GeoScene.h"
@@ -85,8 +85,7 @@ void FlightPathGeometryTest::_ribbonLayout()
 
     QCOMPARE(geometry.primitiveType(), QQuick3DGeometry::PrimitiveType::TriangleStrip);
     QCOMPARE(geometry.stride(), FlightPathGeometry::kFloatsPerVertex * static_cast<int>(sizeof(float)));
-    QCOMPARE(geometry.vertexData().size(),
-             3 * 2 * FlightPathGeometry::kFloatsPerVertex * static_cast<int>(sizeof(float)));
+    QCOMPARE(geometry.vertexData().size(), 3 * 2 * FlightPathGeometry::kFloatsPerVertex * static_cast<int>(sizeof(float)));
     QCOMPARE(geometry.attributeCount(), 4);
 
     const QQuick3DGeometry::Attribute position = geometry.attribute(0);
@@ -142,8 +141,7 @@ void FlightPathGeometryTest::_ribbonLayout()
 
     // Past halfway around the world from its start the path carries on from its last point: a leg of 0.02 degrees
     // is about 2.2 km, not around the world
-    geometry.setPath(makePath({QGeoCoordinate(0.0, 179.0, 10.0), QGeoCoordinate(0.0, 90.0, 10.0),
-                               QGeoCoordinate(0.0, -1.01, 10.0), QGeoCoordinate(0.0, -0.99, 10.0)}));
+    geometry.setPath(makePath({QGeoCoordinate(0.0, 179.0, 10.0), QGeoCoordinate(0.0, 90.0, 10.0), QGeoCoordinate(0.0, -1.01, 10.0), QGeoCoordinate(0.0, -0.99, 10.0)}));
     const QByteArray longPath = geometry.vertexData();
     QCOMPARE_LT(std::abs((vertexAt(longPath, 6)[0] - vertexAt(longPath, 4)[0]) - 2226.4f), 10.0f);
 }
@@ -283,8 +281,7 @@ void FlightPathGeometryTest::_invalidCoordinateBreaksTheRibbon()
     // A break that no line follows, or that none comes before, is nothing to draw
     geometry.setPath(makePath({QGeoCoordinate(), kStart, entry, QGeoCoordinate()}));
     QCOMPARE(geometry.pointCount(), 2);
-    QCOMPARE(geometry.vertexData().size(),
-             2 * 2 * FlightPathGeometry::kFloatsPerVertex * static_cast<int>(sizeof(float)));
+    QCOMPARE(geometry.vertexData().size(), 2 * 2 * FlightPathGeometry::kFloatsPerVertex * static_cast<int>(sizeof(float)));
 }
 
 void FlightPathGeometryTest::_pathMutations()
@@ -299,8 +296,7 @@ void FlightPathGeometryTest::_pathMutations()
 
     geometry.appendPoint(kStart.atDistanceAndAzimuth(100, 90));
     QCOMPARE(geometry.pointCount(), 2);
-    QCOMPARE(geometry.vertexData().size(),
-             2 * 2 * FlightPathGeometry::kFloatsPerVertex * static_cast<int>(sizeof(float)));
+    QCOMPARE(geometry.vertexData().size(), 2 * 2 * FlightPathGeometry::kFloatsPerVertex * static_cast<int>(sizeof(float)));
 
     // Colinear updates rewrite the last pair in place
     QGeoCoordinate moved = kStart.atDistanceAndAzimuth(200, 90);
@@ -355,8 +351,7 @@ void FlightPathGeometryTest::_incrementalMatchesRebuild()
     updateLast(QGeoCoordinate(0.001, -179.97, lowered.altitude()));
     const QByteArray appended = incremental.vertexData();
     const int lastPoint = incremental.pointCount() - 1;
-    QCOMPARE_LT(std::abs((vertexAt(appended, lastPoint * 2)[0] - vertexAt(appended, (lastPoint - 1) * 2)[0]) - 4452.8f),
-                10.0f);
+    QCOMPARE_LT(std::abs((vertexAt(appended, lastPoint * 2)[0] - vertexAt(appended, (lastPoint - 1) * 2)[0]) - 4452.8f), 10.0f);
 
     FlightPathGeometry reference;
     reference.setScene(&scene);

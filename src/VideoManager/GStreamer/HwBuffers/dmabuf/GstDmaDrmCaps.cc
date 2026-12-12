@@ -3,10 +3,11 @@
 #if defined(QGC_HAS_GST_DMABUF_GPU_PATH)
 #include <algorithm>
 #include <drm_fourcc.h>
-#include <gst/video/video-info-dma.h>
-#include <gst/video/video.h>
 #include <map>
 #include <vector>
+
+#include <gst/video/video-info-dma.h>
+#include <gst/video/video.h>
 
 #include "GstDmaBufVulkanImport.h"
 #include "GstEglHelpers.h"
@@ -28,17 +29,17 @@ bool modifierImportable(guint64 modifier) noexcept
 {
     const guint64 code = modifier & 0x00ffffffffffffffULL;
     switch (modifier >> 56) {
-        case DRM_FORMAT_MOD_VENDOR_INTEL:
-            // X, Y, Yf and 4 tiling; every other Intel modifier is a CCS variant.
-            return (code == 1) || (code == 2) || (code == 3) || (code == 9);
-        case DRM_FORMAT_MOD_VENDOR_AMD:
-            return ((code >> 13) & 0x1) == 0;         // AMD_FMT_MOD DCC bit
-        case DRM_FORMAT_MOD_VENDOR_ARM:
-            return ((modifier >> 52) & 0xf) == 0x01;  // DRM_FORMAT_MOD_ARM_TYPE_MISC: not AFBC/AFRC compression
-        case DRM_FORMAT_MOD_VENDOR_QCOM:
-            return code != 1;                         // DRM_FORMAT_MOD_QCOM_COMPRESSED (UBWC)
-        default:
-            return modifier != DRM_FORMAT_MOD_INVALID;
+    case DRM_FORMAT_MOD_VENDOR_INTEL:
+        // X, Y, Yf and 4 tiling; every other Intel modifier is a CCS variant.
+        return (code == 1) || (code == 2) || (code == 3) || (code == 9);
+    case DRM_FORMAT_MOD_VENDOR_AMD:
+        return ((code >> 13) & 0x1) == 0;         // AMD_FMT_MOD DCC bit
+    case DRM_FORMAT_MOD_VENDOR_ARM:
+        return ((modifier >> 52) & 0xf) == 0x01;  // DRM_FORMAT_MOD_ARM_TYPE_MISC: not AFBC/AFRC compression
+    case DRM_FORMAT_MOD_VENDOR_QCOM:
+        return code != 1;                         // DRM_FORMAT_MOD_QCOM_COMPRESSED (UBWC)
+    default:
+        return modifier != DRM_FORMAT_MOD_INVALID;
     }
 }
 
@@ -123,8 +124,7 @@ private:
 
 }  // namespace
 
-std::string buildSupportedDmaDrmCaps(std::span<const GstVideoFormat> formats, QtPixelFormatOf pixelFormatOf,
-                                     void* display)
+std::string buildSupportedDmaDrmCaps(std::span<const GstVideoFormat> formats, QtPixelFormatOf pixelFormatOf, void* display)
 {
     if (formats.empty() || !pixelFormatOf) {
         return std::string();
@@ -137,8 +137,7 @@ std::string buildSupportedDmaDrmCaps(std::span<const GstVideoFormat> formats, Qt
         return std::string();
     }
 
-    const auto queryFormats =
-        reinterpret_cast<PFNEGLQUERYDMABUFFORMATSEXTPROC>(eglGetProcAddress("eglQueryDmaBufFormatsEXT"));
+    const auto queryFormats = reinterpret_cast<PFNEGLQUERYDMABUFFORMATSEXTPROC>(eglGetProcAddress("eglQueryDmaBufFormatsEXT"));
     ModifierQuery modifiers(dpy);
     if (!queryFormats || !modifiers.valid()) {
         return std::string();
@@ -168,8 +167,7 @@ std::string buildSupportedDmaDrmCaps(std::span<const GstVideoFormat> formats, Qt
             bool importable = modifierImportable(mod);
             for (guint plane = 0; importable && (plane < planes); ++plane) {
                 const guint32 planeFourcc = planeImportFourcc(pixelFormatOf(format), plane);
-                importable = (planeFourcc != 0) && std::ranges::any_of(modifiers.sampleable(planeFourcc),
-                                                                       [mod](EGLuint64KHR m) { return m == mod; });
+                importable = (planeFourcc != 0) && std::ranges::any_of(modifiers.sampleable(planeFourcc), [mod](EGLuint64KHR m) { return m == mod; });
             }
             if (importable && appendDrmFormat(entries, static_cast<guint32>(fourcc), mod)) {
                 ++offeredCount;
@@ -182,13 +180,11 @@ std::string buildSupportedDmaDrmCaps(std::span<const GstVideoFormat> formats, Qt
     if (entries.empty()) {
         return std::string();
     }
-    qCDebug(GstDmaDrmCapsLog) << "EGL-derived DMA_DRM caps:" << offeredCount << "format/modifier pairs offered,"
-                              << excludedCount << "not importable per plane";
+    qCDebug(GstDmaDrmCapsLog) << "EGL-derived DMA_DRM caps:" << offeredCount << "format/modifier pairs offered," << excludedCount << "not importable per plane";
     return "video/x-raw(memory:DMABuf), format=DMA_DRM, drm-format={ " + entries + " }; ";
 }
 
-std::string buildVulkanDmaDrmCaps([[maybe_unused]] std::span<const GstVideoFormat> formats,
-                                  [[maybe_unused]] QtPixelFormatOf pixelFormatOf)
+std::string buildVulkanDmaDrmCaps([[maybe_unused]] std::span<const GstVideoFormat> formats, [[maybe_unused]] QtPixelFormatOf pixelFormatOf)
 {
     std::string entries;
 #if defined(QGC_HAS_GST_DMABUF_VULKAN_IMPORT)
@@ -206,8 +202,7 @@ std::string buildVulkanDmaDrmCaps([[maybe_unused]] std::span<const GstVideoForma
         for (const quint64 modifier : GstDmaBufVulkan::importableModifiers(planeImportFourcc(pixelFormat, 0))) {
             bool importable = modifierImportable(modifier);
             for (guint plane = 1; importable && (plane < planes); ++plane) {
-                const std::vector<quint64> planeModifiers =
-                    GstDmaBufVulkan::importableModifiers(planeImportFourcc(pixelFormat, plane));
+                const std::vector<quint64> planeModifiers = GstDmaBufVulkan::importableModifiers(planeImportFourcc(pixelFormat, plane));
                 importable = std::ranges::find(planeModifiers, modifier) != planeModifiers.end();
             }
             if (importable) {

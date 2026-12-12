@@ -1,11 +1,12 @@
 #include "ArduCopterFirmwarePlugin.h"
+
 #include "MAVLinkLib.h"
 #include "Vehicle.h"
 
 bool ArduCopterFirmwarePlugin::_remapParamNameIntialized = false;
 FirmwarePlugin::remapParamNameMajorVersionMap_t ArduCopterFirmwarePlugin::_remapParamName;
 
-ArduCopterFirmwarePlugin::ArduCopterFirmwarePlugin(QObject *parent)
+ArduCopterFirmwarePlugin::ArduCopterFirmwarePlugin(QObject* parent)
     : APMFirmwarePlugin(parent)
 {
     // clang-format off
@@ -73,13 +74,13 @@ ArduCopterFirmwarePlugin::ArduCopterFirmwarePlugin(QObject *parent)
     updateAvailableFlightModes(availableFlightModes);
 
     if (!_remapParamNameIntialized) {
-        FirmwarePlugin::remapParamNameMap_t &remapV4_0 = _remapParamName[4][0];
+        FirmwarePlugin::remapParamNameMap_t& remapV4_0 = _remapParamName[4][0];
 
         remapV4_0["TUNE_MIN"] = QStringLiteral("TUNE_LOW");
         remapV4_0["TUNE_MAX"] = QStringLiteral("TUNE_HIGH");
 
         // ArduPilot 4.7: massive parameter rename and SI unit conversion
-        FirmwarePlugin::remapParamNameMap_t &remapV4_7 = _remapParamName[4][7];
+        FirmwarePlugin::remapParamNameMap_t& remapV4_7 = _remapParamName[4][7];
 
         // clang-format off
         // Position controller: PSC_VELXY_* -> PSC_NE_VEL_*
@@ -170,23 +171,19 @@ ArduCopterFirmwarePlugin::ArduCopterFirmwarePlugin(QObject *parent)
     }
 }
 
-ArduCopterFirmwarePlugin::~ArduCopterFirmwarePlugin()
-{
-
-}
+ArduCopterFirmwarePlugin::~ArduCopterFirmwarePlugin() {}
 
 int ArduCopterFirmwarePlugin::remapParamNameHigestMinorVersionNumber(int majorVersionNumber) const
 {
     return ((majorVersionNumber == 4) ? 7 : Vehicle::versionNotSetValue);
 }
 
-bool ArduCopterFirmwarePlugin::adjustIncomingMavlinkMessage(Vehicle *vehicle, mavlink_message_t *message)
+bool ArduCopterFirmwarePlugin::adjustIncomingMavlinkMessage(Vehicle* vehicle, mavlink_message_t* message)
 {
     // alt_error is setpoint minus current altitude, but Copter 4.7.0 through 4.7.3 sent current minus setpoint.
     // Other components of the vehicle are not running the firmware whose version is checked.
-    if ((message->msgid == MAVLINK_MSG_ID_NAV_CONTROLLER_OUTPUT) && vehicle &&
-        (message->compid == vehicle->defaultComponentId()) &&
-        (versionCompare(vehicle, 4, 7, 0) >= 0) && (versionCompare(vehicle, 4, 7, 4) < 0)) {
+    if ((message->msgid == MAVLINK_MSG_ID_NAV_CONTROLLER_OUTPUT) && vehicle && (message->compid == vehicle->defaultComponentId()) && (versionCompare(vehicle, 4, 7, 0) >= 0) &&
+        (versionCompare(vehicle, 4, 7, 4) < 0)) {
         _negateNavControllerOutputAltError(message);
     }
 
@@ -218,15 +215,14 @@ QString ArduCopterFirmwarePlugin::stabilizedFlightMode() const
     return _modeEnumToString.value(APMCopterMode::STABILIZE, _stabilizeFlightMode);
 }
 
-void ArduCopterFirmwarePlugin::updateAvailableFlightModes(FlightModeList &modeList)
+void ArduCopterFirmwarePlugin::updateAvailableFlightModes(FlightModeList& modeList)
 {
-    for (FirmwareFlightMode &mode: modeList) {
+    for (FirmwareFlightMode& mode : modeList) {
         mode.fixedWing = false;
         mode.multiRotor = true;
     }
 
     _updateFlightModeList(modeList);
-
 }
 
 uint32_t ArduCopterFirmwarePlugin::_convertToCustomFlightModeEnum(uint32_t val) const

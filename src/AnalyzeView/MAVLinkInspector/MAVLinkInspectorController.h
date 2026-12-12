@@ -35,7 +35,7 @@ class MAVLinkInspectorController : public QObject
 
     struct TimeScale_st
     {
-        TimeScale_st(const QString &label_, uint32_t timeScale_);
+        TimeScale_st(const QString& label_, uint32_t timeScale_);
 
         QString label;
         uint32_t timeScale;
@@ -43,27 +43,27 @@ class MAVLinkInspectorController : public QObject
 
     struct Range_st
     {
-        Range_st(const QString &label_, qreal range_);
+        Range_st(const QString& label_, qreal range_);
 
         QString label;
         qreal range;
     };
 
 public:
-    explicit MAVLinkInspectorController(QObject *parent = nullptr);
+    explicit MAVLinkInspectorController(QObject* parent = nullptr);
     ~MAVLinkInspectorController();
 
     Q_INVOKABLE void setActiveSystem(quint32 systemId);
     Q_INVOKABLE void setMessageInterval(int32_t rate) const;
 
-    QmlObjectListModel *systems() const { return _systems; }
-    QGCMAVLinkSystem *activeSystem() const { return _activeSystem; }
+    QmlObjectListModel* systems() const { return _systems; }
+    QGCMAVLinkSystem* activeSystem() const { return _activeSystem; }
     QStringList systemNames() const;
     QStringList timeScales();
     QStringList rangeList();
 
-    const QList<TimeScale_st*> &timeScaleSt() const { return _timeScaleSt; }
-    const QList<Range_st*> &rangeSt() const { return _rangeSt; }
+    const QList<TimeScale_st*>& timeScaleSt() const { return _timeScaleSt; }
+    const QList<Range_st*>& rangeSt() const { return _rangeSt; }
 
 signals:
     void activeSystemChanged();
@@ -72,11 +72,11 @@ signals:
     void timeScalesChanged();
 
 private slots:
-    void _receiveMessage(LinkInterface *link, const mavlink_message_t &message);
+    void _receiveMessage(LinkInterface* link, const mavlink_message_t& message);
     void _refreshFrequency();
-    void _setActiveVehicle(Vehicle *vehicle);
-    void _vehicleAdded(Vehicle *vehicle);
-    void _vehicleRemoved(const Vehicle *vehicle);
+    void _setActiveVehicle(Vehicle* vehicle);
+    void _vehicleAdded(Vehicle* vehicle);
+    void _vehicleRemoved(const Vehicle* vehicle);
 
 private:
     QGCMAVLinkSystem* _findVehicle(quint32 id);
@@ -85,9 +85,9 @@ private:
 
     QStringList _timeScales;
     QStringList _rangeList;
-    QList<TimeScale_st*>_timeScaleSt;
+    QList<TimeScale_st*> _timeScaleSt;
     QList<Range_st*> _rangeSt;
-    QGCMAVLinkSystem *_activeSystem = nullptr;
-    QTimer *_updateFrequencyTimer = nullptr;
-    QmlObjectListModel *_systems = nullptr;     ///< List of QGCMAVLinkSystem
+    QGCMAVLinkSystem* _activeSystem = nullptr;
+    QTimer* _updateFrequencyTimer = nullptr;
+    QmlObjectListModel* _systems = nullptr;  ///< List of QGCMAVLinkSystem
 };

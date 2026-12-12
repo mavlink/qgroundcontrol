@@ -39,7 +39,7 @@ QByteArray v1VibrationBytes(int systemId)
     });
 }
 
-} // namespace
+}  // namespace
 
 void MAVLinkV1TrafficTest::cleanup()
 {

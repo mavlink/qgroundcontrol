@@ -3,7 +3,7 @@
 #include "MAVLinkLib.h"
 #include "Vehicle.h"
 
-VehicleEstimatorStatusFactGroup::VehicleEstimatorStatusFactGroup(QObject *parent)
+VehicleEstimatorStatusFactGroup::VehicleEstimatorStatusFactGroup(QObject* parent)
     : FactGroup(500, QStringLiteral(":/json/Vehicle/EstimatorStatusFactGroup.json"), parent)
 {
     _addFact(&_goodAttitudeEstimateFact);
@@ -28,19 +28,19 @@ VehicleEstimatorStatusFactGroup::VehicleEstimatorStatusFactGroup(QObject *parent
     _addFact(&_vertPosAccuracyFact);
 }
 
-void VehicleEstimatorStatusFactGroup::handleMessage(Vehicle *vehicle, const mavlink_message_t &message)
+void VehicleEstimatorStatusFactGroup::handleMessage(Vehicle* vehicle, const mavlink_message_t& message)
 {
     Q_UNUSED(vehicle);
 
     switch (message.msgid) {
-        case MAVLINK_MSG_ID_ESTIMATOR_STATUS:
-            _handleEstimatorStatus(message);
-            break;
-        case MAVLINK_MSG_ID_EKF_STATUS_REPORT:
-            _handleEkfStatusReport(message);
-            break;
-        default:
-            break;
+    case MAVLINK_MSG_ID_ESTIMATOR_STATUS:
+        _handleEstimatorStatus(message);
+        break;
+    case MAVLINK_MSG_ID_EKF_STATUS_REPORT:
+        _handleEkfStatusReport(message);
+        break;
+    default:
+        break;
     }
 }
 
@@ -52,8 +52,8 @@ void VehicleEstimatorStatusFactGroup::_handleEstimatorStatus(const mavlink_messa
     _estimatorStatusTimer.start();
 
     _setFlags(estimatorStatus.flags);
-    _setRatios(estimatorStatus.vel_ratio, estimatorStatus.pos_horiz_ratio, estimatorStatus.pos_vert_ratio,
-               estimatorStatus.mag_ratio, estimatorStatus.hagl_ratio, estimatorStatus.tas_ratio);
+    _setRatios(estimatorStatus.vel_ratio, estimatorStatus.pos_horiz_ratio, estimatorStatus.pos_vert_ratio, estimatorStatus.mag_ratio, estimatorStatus.hagl_ratio,
+               estimatorStatus.tas_ratio);
     horizPosAccuracy()->setRawValue(estimatorStatus.pos_horiz_accuracy);
     vertPosAccuracy()->setRawValue(estimatorStatus.pos_vert_accuracy);
 
@@ -73,13 +73,11 @@ void VehicleEstimatorStatusFactGroup::_handleEkfStatusReport(const mavlink_messa
 
     // Flags up to EKF_PRED_POS_HORIZ_ABS have the same values as the ESTIMATOR_STATUS_FLAGS;
     // the GPS glitch flag has a different value, and EKF_UNINITIALIZED (1024) has no equivalent here
-    static constexpr uint16_t kCommonFlags = EKF_ATTITUDE | EKF_VELOCITY_HORIZ | EKF_VELOCITY_VERT | EKF_POS_HORIZ_REL |
-                                             EKF_POS_HORIZ_ABS | EKF_POS_VERT_ABS | EKF_POS_VERT_AGL |
-                                             EKF_CONST_POS_MODE | EKF_PRED_POS_HORIZ_REL | EKF_PRED_POS_HORIZ_ABS;
-    static_assert(kCommonFlags == (ESTIMATOR_ATTITUDE | ESTIMATOR_VELOCITY_HORIZ | ESTIMATOR_VELOCITY_VERT |
-                                   ESTIMATOR_POS_HORIZ_REL | ESTIMATOR_POS_HORIZ_ABS | ESTIMATOR_POS_VERT_ABS |
-                                   ESTIMATOR_POS_VERT_AGL | ESTIMATOR_CONST_POS_MODE | ESTIMATOR_PRED_POS_HORIZ_REL |
-                                   ESTIMATOR_PRED_POS_HORIZ_ABS),
+    static constexpr uint16_t kCommonFlags = EKF_ATTITUDE | EKF_VELOCITY_HORIZ | EKF_VELOCITY_VERT | EKF_POS_HORIZ_REL | EKF_POS_HORIZ_ABS | EKF_POS_VERT_ABS | EKF_POS_VERT_AGL |
+        EKF_CONST_POS_MODE | EKF_PRED_POS_HORIZ_REL | EKF_PRED_POS_HORIZ_ABS;
+    static_assert(kCommonFlags ==
+                      (ESTIMATOR_ATTITUDE | ESTIMATOR_VELOCITY_HORIZ | ESTIMATOR_VELOCITY_VERT | ESTIMATOR_POS_HORIZ_REL | ESTIMATOR_POS_HORIZ_ABS | ESTIMATOR_POS_VERT_ABS |
+                       ESTIMATOR_POS_VERT_AGL | ESTIMATOR_CONST_POS_MODE | ESTIMATOR_PRED_POS_HORIZ_REL | ESTIMATOR_PRED_POS_HORIZ_ABS),
                   "EKF_STATUS_FLAGS and ESTIMATOR_STATUS_FLAGS differ");
     uint16_t flags = ekfStatusReport.flags & kCommonFlags;
     if (ekfStatusReport.flags & EKF_GPS_GLITCHING) {
@@ -89,9 +87,8 @@ void VehicleEstimatorStatusFactGroup::_handleEkfStatusReport(const mavlink_messa
 
     // Despite their names, EKF_STATUS_REPORT's *_variance fields are innovation test ratios,
     // on the same scale as ESTIMATOR_STATUS's
-    _setRatios(ekfStatusReport.velocity_variance, ekfStatusReport.pos_horiz_variance, ekfStatusReport.pos_vert_variance,
-               ekfStatusReport.compass_variance, ekfStatusReport.terrain_alt_variance,
-               ekfStatusReport.airspeed_variance);
+    _setRatios(ekfStatusReport.velocity_variance, ekfStatusReport.pos_horiz_variance, ekfStatusReport.pos_vert_variance, ekfStatusReport.compass_variance,
+               ekfStatusReport.terrain_alt_variance, ekfStatusReport.airspeed_variance);
 
     // EKF_STATUS_REPORT has no accuracies
     horizPosAccuracy()->setRawValue(qQNaN());
@@ -116,8 +113,7 @@ void VehicleEstimatorStatusFactGroup::_setFlags(uint16_t flags)
     accelError()->setRawValue(!!(flags & ESTIMATOR_ACCEL_ERROR));
 }
 
-void VehicleEstimatorStatusFactGroup::_setRatios(float vel, float horizPos, float vertPos, float mag, float hagl,
-                                                 float tas)
+void VehicleEstimatorStatusFactGroup::_setRatios(float vel, float horizPos, float vertPos, float mag, float hagl, float tas)
 {
     velRatio()->setRawValue(vel);
     horizPosRatio()->setRawValue(horizPos);

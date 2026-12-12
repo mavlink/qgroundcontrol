@@ -42,23 +42,16 @@ void GstQgcVideoFormatsTest::_testCpuCapsFormatsRoundTripToQt()
     for (guint i = 0; i < n; ++i) {
         const char* name = g_value_get_string(gst_value_list_get_value(fmt, i));
         const GstVideoFormat gf = gst_video_format_from_string(name);
-        QVERIFY2(gf != GST_VIDEO_FORMAT_UNKNOWN,
-                 qPrintable(QStringLiteral("caps lists unknown gst format '%1'").arg(name)));
-        QVERIFY2(toQtPixelFormat(gf) != QVideoFrameFormat::Format_Invalid,
-                 qPrintable(QStringLiteral("format '%1' advertised but not Qt-renderable").arg(name)));
+        QVERIFY2(gf != GST_VIDEO_FORMAT_UNKNOWN, qPrintable(QStringLiteral("caps lists unknown gst format '%1'").arg(name)));
+        QVERIFY2(toQtPixelFormat(gf) != QVideoFrameFormat::Format_Invalid, qPrintable(QStringLiteral("format '%1' advertised but not Qt-renderable").arg(name)));
     }
 }
 
 void GstQgcVideoFormatsTest::_testD3D12ConvertCapsAreSinglePlane()
 {
     // Qt's D3D12 QRhi has no plane views, so the d3d12convert bin must deliver single-plane RGB.
-    const GStreamer::GstCapsPtr caps =
-        GStreamer::adoptCaps(gst_caps_from_string(GstQgc::buildSinkCaps({.gpuZeroCopy = true,
-                                                                         .gpuBin = GstQgc::GpuBinMode::D3D12Convert,
-                                                                         .target = {},
-                                                                         .dmaBufDisplay = nullptr,
-                                                                         .squarePixels = true})
-                                                      .c_str()));
+    const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(gst_caps_from_string(
+        GstQgc::buildSinkCaps({.gpuZeroCopy = true, .gpuBin = GstQgc::GpuBinMode::D3D12Convert, .target = {}, .dmaBufDisplay = nullptr, .squarePixels = true}).c_str()));
     QVERIFY2(caps, "buildSinkCaps() did not parse");
     QCOMPARE(gst_caps_get_size(caps.get()), 1u);
     QVERIFY(gst_caps_features_contains(gst_caps_get_features(caps.get(), 0), "memory:D3D12Memory"));
@@ -143,13 +136,11 @@ void GstQgcVideoFormatsTest::_testAdvertisedFormatListForOffer_data()
     QTest::addColumn<QString>("expected");
 
     // Every advertised format in the table's order, the order of preference, and none that is only accepted (BGRx).
-    const QString advertised = QStringLiteral(
-        "{ NV12, NV21, I420, YV12, Y42B, P010_10LE, I420_10LE, AYUV, YUY2, UYVY, GRAY8, GRAY16_LE, BGRA, RGBA }");
+    const QString advertised = QStringLiteral("{ NV12, NV21, I420, YV12, Y42B, P010_10LE, I420_10LE, AYUV, YUY2, UYVY, GRAY8, GRAY16_LE, BGRA, RGBA }");
     QTest::newRow("system and GPU memory") << 0u << advertised;
     // Multi-plane GLMemory renders green through Qt's GL import, so glupload must stay single-plane RGB.
     QTest::newRow("glupload") << uint(GstQgc::kOfferGlUpload) << QStringLiteral("{ BGRA, RGBA }");
-    QTest::newRow("linear-dma-drm") << uint(GstQgc::kOfferDmaDrm)
-                                    << QStringLiteral("{ NV12, NV21, I420, YV12, P010_10LE, BGRA, RGBA }");
+    QTest::newRow("linear-dma-drm") << uint(GstQgc::kOfferDmaDrm) << QStringLiteral("{ NV12, NV21, I420, YV12, P010_10LE, BGRA, RGBA }");
 }
 
 void GstQgcVideoFormatsTest::_testAdvertisedFormatListForOffer()
@@ -171,14 +162,10 @@ void GstQgcVideoFormatsTest::_testApplyOrientationToFrameMapping()
     };
 
     const Case cases[] = {
-        {GST_VIDEO_ORIENTATION_IDENTITY, QtVideo::Rotation::None, false},
-        {GST_VIDEO_ORIENTATION_90R, QtVideo::Rotation::Clockwise90, false},
-        {GST_VIDEO_ORIENTATION_180, QtVideo::Rotation::Clockwise180, false},
-        {GST_VIDEO_ORIENTATION_90L, QtVideo::Rotation::Clockwise270, false},
-        {GST_VIDEO_ORIENTATION_HORIZ, QtVideo::Rotation::None, true},
-        {GST_VIDEO_ORIENTATION_VERT, QtVideo::Rotation::Clockwise180, true},
-        {GST_VIDEO_ORIENTATION_UL_LR, QtVideo::Rotation::Clockwise90, true},
-        {GST_VIDEO_ORIENTATION_UR_LL, QtVideo::Rotation::Clockwise270, true},
+        {GST_VIDEO_ORIENTATION_IDENTITY, QtVideo::Rotation::None, false},    {GST_VIDEO_ORIENTATION_90R, QtVideo::Rotation::Clockwise90, false},
+        {GST_VIDEO_ORIENTATION_180, QtVideo::Rotation::Clockwise180, false}, {GST_VIDEO_ORIENTATION_90L, QtVideo::Rotation::Clockwise270, false},
+        {GST_VIDEO_ORIENTATION_HORIZ, QtVideo::Rotation::None, true},        {GST_VIDEO_ORIENTATION_VERT, QtVideo::Rotation::Clockwise180, true},
+        {GST_VIDEO_ORIENTATION_UL_LR, QtVideo::Rotation::Clockwise90, true}, {GST_VIDEO_ORIENTATION_UR_LL, QtVideo::Rotation::Clockwise270, true},
     };
     for (const Case& c : cases) {
         QVideoFrame frame = QVideoFrame(QVideoFrameFormat(QSize(2, 2), QVideoFrameFormat::Format_BGRA8888));

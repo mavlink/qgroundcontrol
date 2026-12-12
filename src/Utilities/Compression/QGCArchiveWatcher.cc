@@ -1,9 +1,10 @@
 #include "QGCArchiveWatcher.h"
-#include "QGCCompressionJob.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
+
+#include "QGCCompressionJob.h"
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(QGCArchiveWatcherLog, "Utilities.QGCArchiveWatcher")
 
@@ -11,14 +12,13 @@ QGC_LOGGING_CATEGORY(QGCArchiveWatcherLog, "Utilities.QGCArchiveWatcher")
 // Construction / Destruction
 // ============================================================================
 
-QGCArchiveWatcher::QGCArchiveWatcher(QObject *parent)
+QGCArchiveWatcher::QGCArchiveWatcher(QObject* parent)
     : QObject(parent)
     , _fileWatcher(new QGCFileWatcher(this))
 {
     _fileWatcher->setDebounceDelay(500);  // Longer debounce for file copy operations
 
-    connect(_fileWatcher, &QGCFileWatcher::directoryChanged,
-            this, &QGCArchiveWatcher::_onDirectoryChanged);
+    connect(_fileWatcher, &QGCFileWatcher::directoryChanged, this, &QGCArchiveWatcher::_onDirectoryChanged);
 }
 
 QGCArchiveWatcher::~QGCArchiveWatcher()
@@ -46,7 +46,7 @@ void QGCArchiveWatcher::setAutoDecompress(bool enable)
     }
 }
 
-void QGCArchiveWatcher::setOutputDirectory(const QString &directory)
+void QGCArchiveWatcher::setOutputDirectory(const QString& directory)
 {
     if (_outputDirectory != directory) {
         _outputDirectory = directory;
@@ -73,7 +73,7 @@ int QGCArchiveWatcher::debounceDelay() const
 // Directory Watching
 // ============================================================================
 
-bool QGCArchiveWatcher::watchDirectory(const QString &directoryPath)
+bool QGCArchiveWatcher::watchDirectory(const QString& directoryPath)
 {
     if (directoryPath.isEmpty()) {
         qCWarning(QGCArchiveWatcherLog) << "watchDirectory: empty path";
@@ -92,7 +92,7 @@ bool QGCArchiveWatcher::watchDirectory(const QString &directoryPath)
         QDir dir(canonicalPath);
         const QStringList entries = dir.entryList(QDir::Files);
         QSet<QString> fileSet;
-        for (const QString &entry : entries) {
+        for (const QString& entry : entries) {
             fileSet.insert(dir.absoluteFilePath(entry));
         }
         _knownFiles[canonicalPath] = fileSet;
@@ -107,7 +107,7 @@ bool QGCArchiveWatcher::watchDirectory(const QString &directoryPath)
     return false;
 }
 
-bool QGCArchiveWatcher::unwatchDirectory(const QString &directoryPath)
+bool QGCArchiveWatcher::unwatchDirectory(const QString& directoryPath)
 {
     const QString canonicalPath = QFileInfo(directoryPath).absoluteFilePath();
     _knownFiles.remove(canonicalPath);
@@ -140,7 +140,7 @@ void QGCArchiveWatcher::clear()
 // Manual Operations
 // ============================================================================
 
-QStringList QGCArchiveWatcher::scanDirectory(const QString &directoryPath) const
+QStringList QGCArchiveWatcher::scanDirectory(const QString& directoryPath) const
 {
     QStringList archives;
 
@@ -150,7 +150,7 @@ QStringList QGCArchiveWatcher::scanDirectory(const QString &directoryPath) const
     }
 
     const QStringList entries = dir.entryList(QDir::Files);
-    for (const QString &entry : entries) {
+    for (const QString& entry : entries) {
         const QString fullPath = dir.absoluteFilePath(entry);
         if (_isWatchedFormat(fullPath)) {
             archives.append(fullPath);
@@ -177,7 +177,7 @@ void QGCArchiveWatcher::cancelExtraction()
 // Private Slots
 // ============================================================================
 
-void QGCArchiveWatcher::_onDirectoryChanged(const QString &path)
+void QGCArchiveWatcher::_onDirectoryChanged(const QString& path)
 {
     qCDebug(QGCArchiveWatcherLog) << "Directory changed:" << path;
 
@@ -189,19 +189,19 @@ void QGCArchiveWatcher::_onDirectoryChanged(const QString &path)
     // Get current file list
     const QStringList currentEntries = dir.entryList(QDir::Files);
     QSet<QString> currentFiles;
-    for (const QString &entry : currentEntries) {
+    for (const QString& entry : currentEntries) {
         currentFiles.insert(dir.absoluteFilePath(entry));
     }
 
     // Find new files
-    QSet<QString> &knownFiles = _knownFiles[path];
+    QSet<QString>& knownFiles = _knownFiles[path];
     const QSet<QString> newFiles = currentFiles - knownFiles;
 
     // Update known files
     knownFiles = currentFiles;
 
     // Process new files
-    for (const QString &filePath : newFiles) {
+    for (const QString& filePath : newFiles) {
         _processNewFile(filePath);
     }
 }
@@ -221,8 +221,7 @@ void QGCArchiveWatcher::_onExtractionFinished(bool success)
         return;
     }
 
-    qCDebug(QGCArchiveWatcherLog) << "Extraction finished:" << _currentArchive
-                                   << "success:" << success;
+    qCDebug(QGCArchiveWatcherLog) << "Extraction finished:" << _currentArchive << "success:" << success;
 
     QString outputPath = _extractionJob->outputPath();
     QString errorString = success ? QString() : _extractionJob->errorString();
@@ -253,7 +252,7 @@ void QGCArchiveWatcher::_onExtractionFinished(bool success)
 // Private Methods
 // ============================================================================
 
-bool QGCArchiveWatcher::_isWatchedFormat(const QString &filePath) const
+bool QGCArchiveWatcher::_isWatchedFormat(const QString& filePath) const
 {
     const QGCCompression::Format format = QGCCompression::detectFormat(filePath);
 
@@ -263,14 +262,13 @@ bool QGCArchiveWatcher::_isWatchedFormat(const QString &filePath) const
     case FilterMode::Compressed:
         return QGCCompression::isCompressionFormat(format);
     case FilterMode::Both:
-        return QGCCompression::isArchiveFormat(format) ||
-               QGCCompression::isCompressionFormat(format);
+        return QGCCompression::isArchiveFormat(format) || QGCCompression::isCompressionFormat(format);
     }
 
     return false;
 }
 
-void QGCArchiveWatcher::_processNewFile(const QString &filePath)
+void QGCArchiveWatcher::_processNewFile(const QString& filePath)
 {
     if (!_isWatchedFormat(filePath)) {
         return;
@@ -278,8 +276,7 @@ void QGCArchiveWatcher::_processNewFile(const QString &filePath)
 
     const QGCCompression::Format format = QGCCompression::detectFormat(filePath);
 
-    qCDebug(QGCArchiveWatcherLog) << "Detected archive:" << filePath
-                                   << "format:" << QGCCompression::formatName(format);
+    qCDebug(QGCArchiveWatcherLog) << "Detected archive:" << filePath << "format:" << QGCCompression::formatName(format);
 
     emit archiveDetected(filePath, format);
 
@@ -296,7 +293,7 @@ void QGCArchiveWatcher::_processNewFile(const QString &filePath)
     }
 }
 
-void QGCArchiveWatcher::_startExtraction(const QString &archivePath)
+void QGCArchiveWatcher::_startExtraction(const QString& archivePath)
 {
     if (!QFileInfo::exists(archivePath)) {
         qCWarning(QGCArchiveWatcherLog) << "Archive no longer exists:" << archivePath;
@@ -314,9 +311,7 @@ void QGCArchiveWatcher::_startExtraction(const QString &archivePath)
     const QGCCompression::Format format = QGCCompression::detectFormat(archivePath);
     const bool isArchive = QGCCompression::isArchiveFormat(format);
 
-    qCDebug(QGCArchiveWatcherLog) << "Starting extraction:" << archivePath
-                                   << "to" << outputPath
-                                   << (isArchive ? "(archive)" : "(compressed file)");
+    qCDebug(QGCArchiveWatcherLog) << "Starting extraction:" << archivePath << "to" << outputPath << (isArchive ? "(archive)" : "(compressed file)");
 
     _currentArchive = archivePath;
     _cancelPending = false;
@@ -326,10 +321,8 @@ void QGCArchiveWatcher::_startExtraction(const QString &archivePath)
     // Create extraction job if needed
     if (_extractionJob == nullptr) {
         _extractionJob = new QGCCompressionJob(this);
-        connect(_extractionJob, &QGCCompressionJob::progressChanged,
-                this, &QGCArchiveWatcher::_onExtractionProgress);
-        connect(_extractionJob, &QGCCompressionJob::finished,
-                this, &QGCArchiveWatcher::_onExtractionFinished);
+        connect(_extractionJob, &QGCCompressionJob::progressChanged, this, &QGCArchiveWatcher::_onExtractionProgress);
+        connect(_extractionJob, &QGCCompressionJob::finished, this, &QGCArchiveWatcher::_onExtractionFinished);
     }
 
     if (isArchive) {

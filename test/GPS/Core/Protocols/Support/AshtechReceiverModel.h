@@ -11,8 +11,7 @@
 
 namespace GPSTest {
 
-inline constexpr std::string_view ASHTECH_SURVEY_STARTED =
-    "PASHR,RECEIPT,POS,AVG,STARTED,INTERVAL,100,114502.56,28.12.2011";
+inline constexpr std::string_view ASHTECH_SURVEY_STARTED = "PASHR,RECEIPT,POS,AVG,STARTED,INTERVAL,100,114502.56,28.12.2011";
 inline constexpr std::string_view ASHTECH_SURVEY_FINISHED =
     "PASHR,RECEIPT,POS,AVG,100,FINISHED,114642.81,28.12.2011,5542.5178481,N,03739.2954994,E,176.334,OK,CONTINUOUS,100."
     "20";
@@ -43,12 +42,10 @@ public:
         if (receiver.hasQueuedReadData()) {
             return;
         }
-        clock.advanceBy(static_cast<uint64_t>(std::chrono::microseconds(deadline.remaining(clock.nowUs())).count()) +
-                        1);
+        clock.advanceBy(static_cast<uint64_t>(std::chrono::microseconds(deadline.remaining(clock.nowUs())).count()) + 1);
     }
 
-    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& bytes,
-                                 const ScriptedReceiver::WriteContext&) override
+    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& bytes, const ScriptedReceiver::WriteContext&) override
     {
         const std::string command(bytes.constData(), static_cast<size_t>(bytes.size()));
         QByteArray reply;

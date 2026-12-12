@@ -78,7 +78,7 @@ static void jniOnImportResult(JNIEnv* env, jobject, jstring filePathA)
     const char* const filePathCStr = env->GetStringUTFChars(filePathA, nullptr);
     const QString filePath = QString::fromUtf8(filePathCStr);
     env->ReleaseStringUTFChars(filePathA, filePathCStr);
-    (void)QJniEnvironment::checkAndClearExceptions(env);
+    (void) QJniEnvironment::checkAndClearExceptions(env);
     auto callback = std::move(s_importCallback);
     if (!callback) {
         return;
@@ -106,8 +106,7 @@ void setNativeMethods()
 
 static QString activityStringMethod(const char* methodName)
 {
-    const QJniObject result =
-        QJniObject::callStaticObjectMethod(kJniQGCActivityClassName, methodName, "()Ljava/lang/String;");
+    const QJniObject result = QJniObject::callStaticObjectMethod(kJniQGCActivityClassName, methodName, "()Ljava/lang/String;");
     QJniEnvironment env;
     if (env.checkAndClearExceptions()) {
         qCWarning(AndroidInterfaceLog) << "Exception in" << methodName;
@@ -123,8 +122,7 @@ static QString activityStringMethod(const char* methodName)
 
 bool checkStoragePermissions()
 {
-    const bool hasPermission =
-        QJniObject::callStaticMethod<jboolean>(kJniQGCActivityClassName, "checkStoragePermissions", "()Z");
+    const bool hasPermission = QJniObject::callStaticMethod<jboolean>(kJniQGCActivityClassName, "checkStoragePermissions", "()Z");
     QJniEnvironment env;
     if (env.checkAndClearExceptions()) {
         qCWarning(AndroidInterfaceLog) << "Exception in checkStoragePermissions";
@@ -160,11 +158,7 @@ void openFileImportDialog(const QString& destPath, std::function<void(const QStr
     s_importCallback = std::move(callback);
 
     const QJniObject jDestPath = QJniObject::fromString(destPath);
-    QJniObject::callStaticMethod<void>(
-        kJniQGCActivityClassName,
-        "openFileImportDialog",
-        "(Ljava/lang/String;)V",
-        jDestPath.object<jstring>());
+    QJniObject::callStaticMethod<void>(kJniQGCActivityClassName, "openFileImportDialog", "(Ljava/lang/String;)V", jDestPath.object<jstring>());
 
     QJniEnvironment env;
     if (env.checkAndClearExceptions()) {
@@ -215,16 +209,12 @@ void setBackgroundWork(BackgroundWork work, bool active)
     if (isActive) {
         s_backgroundWakeLock = QAndroidPartialWakeLocker::instance().getLock();
         s_backgroundWifiLock = QAndroidWiFiLocker::instance().getLock();
-        const QJniObject channelName =
-            QJniObject::fromString(QCoreApplication::translate("AndroidInterface", "Background activity"));
-        const QJniObject title = QJniObject::fromString(
-            QCoreApplication::translate("AndroidInterface", "%1 is running").arg(QCoreApplication::applicationName()));
-        const QJniObject text = QJniObject::fromString(QCoreApplication::translate(
-            "AndroidInterface", "Active in the background while a vehicle is connected or video is recording."));
-        QJniObject::callStaticMethod<void>(kJniQGCActivityClassName, "startBackgroundWork",
-                                           "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
-                                           channelName.object<jstring>(), title.object<jstring>(),
-                                           text.object<jstring>());
+        const QJniObject channelName = QJniObject::fromString(QCoreApplication::translate("AndroidInterface", "Background activity"));
+        const QJniObject title = QJniObject::fromString(QCoreApplication::translate("AndroidInterface", "%1 is running").arg(QCoreApplication::applicationName()));
+        const QJniObject text =
+            QJniObject::fromString(QCoreApplication::translate("AndroidInterface", "Active in the background while a vehicle is connected or video is recording."));
+        QJniObject::callStaticMethod<void>(kJniQGCActivityClassName, "startBackgroundWork", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+                                           channelName.object<jstring>(), title.object<jstring>(), text.object<jstring>());
     } else {
         s_backgroundWakeLock.reset();
         s_backgroundWifiLock.reset();
@@ -232,8 +222,7 @@ void setBackgroundWork(BackgroundWork work, bool active)
     }
     QJniEnvironment env;
     if (env.checkAndClearExceptions()) {
-        qCWarning(AndroidInterfaceLog) << "Exception while" << (isActive ? "starting" : "stopping")
-                                       << "the foreground service";
+        qCWarning(AndroidInterfaceLog) << "Exception while" << (isActive ? "starting" : "stopping") << "the foreground service";
     }
 
     // Android 13+ shows the service's notification only once the user has allowed notifications; the service runs

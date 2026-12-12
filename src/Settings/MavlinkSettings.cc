@@ -16,10 +16,8 @@ DECLARE_SETTINGGROUP(Mavlink, "")
     }
 
     static const char* deprecatedNoInitialDownloadWhenFlyingKey = "noInitialDownloadWhenFlying";
-    if (!newSettings.contains(noInitialDownloadWhenArmedName) &&
-        newSettings.contains(deprecatedNoInitialDownloadWhenFlyingKey)) {
-        newSettings.setValue(noInitialDownloadWhenArmedName,
-                             newSettings.value(deprecatedNoInitialDownloadWhenFlyingKey));
+    if (!newSettings.contains(noInitialDownloadWhenArmedName) && newSettings.contains(deprecatedNoInitialDownloadWhenFlyingKey)) {
+        newSettings.setValue(noInitialDownloadWhenArmedName, newSettings.value(deprecatedNoInitialDownloadWhenFlyingKey));
         newSettings.remove(deprecatedNoInitialDownloadWhenFlyingKey);
     }
 

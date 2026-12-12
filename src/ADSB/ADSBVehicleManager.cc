@@ -1,22 +1,23 @@
 #include "ADSBVehicleManager.h"
-#include "MAVLinkLib.h"
-#include "AppMessages.h"
-#include "SettingsManager.h"
-#include "ADSBVehicleManagerSettings.h"
-#include "ADSBTCPLink.h"
-#include "ADSBVehicle.h"
-#include "QmlObjectListModel.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QApplicationStatic>
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
 
+#include "ADSBTCPLink.h"
+#include "ADSBVehicle.h"
+#include "ADSBVehicleManagerSettings.h"
+#include "AppMessages.h"
+#include "MAVLinkLib.h"
+#include "QGCLoggingCategory.h"
+#include "QmlObjectListModel.h"
+#include "SettingsManager.h"
+
 QGC_LOGGING_CATEGORY(ADSBVehicleManagerLog, "ADSB.ADSBVehicleManager")
 
 Q_APPLICATION_STATIC(ADSBVehicleManager, _adsbVehicleManager, SettingsManager::instance()->adsbVehicleManagerSettings());
 
-ADSBVehicleManager::ADSBVehicleManager(ADSBVehicleManagerSettings *settings, QObject *parent)
+ADSBVehicleManager::ADSBVehicleManager(ADSBVehicleManagerSettings* settings, QObject* parent)
     : QObject(parent)
     , _adsbSettings(settings)
     , _adsbVehicleCleanupTimer(new QTimer(this))
@@ -56,12 +57,12 @@ ADSBVehicleManager::~ADSBVehicleManager()
     // qCDebug(ADSBVehicleManagerLog) << Q_FUNC_INFO << this;
 }
 
-ADSBVehicleManager *ADSBVehicleManager::instance()
+ADSBVehicleManager* ADSBVehicleManager::instance()
 {
     return _adsbVehicleManager();
 }
 
-void ADSBVehicleManager::mavlinkMessageReceived(const mavlink_message_t &message)
+void ADSBVehicleManager::mavlinkMessageReceived(const mavlink_message_t& message)
 {
     if (message.msgid != MAVLINK_MSG_ID_ADSB_VEHICLE) {
         return;
@@ -70,7 +71,7 @@ void ADSBVehicleManager::mavlinkMessageReceived(const mavlink_message_t &message
     _handleADSBVehicle(message);
 }
 
-void ADSBVehicleManager::_handleADSBVehicle(const mavlink_message_t &message)
+void ADSBVehicleManager::_handleADSBVehicle(const mavlink_message_t& message)
 {
     mavlink_adsb_vehicle_t adsbVehicleMsg{};
     mavlink_msg_adsb_vehicle_decode(&message, &adsbVehicleMsg);
@@ -131,7 +132,6 @@ void ADSBVehicleManager::_handleADSBVehicle(const mavlink_message_t &message)
     }
 
     if (adsbVehicleMsg.flags & ADSB_FLAGS_SOURCE_UAT) {
-
     }
 
     adsbVehicleMsg.altitude_type = adsbVehicleMsg.altitude_type;
@@ -140,7 +140,7 @@ void ADSBVehicleManager::_handleADSBVehicle(const mavlink_message_t &message)
     adsbVehicleUpdate(vehicleInfo);
 }
 
-void ADSBVehicleManager::adsbVehicleUpdate(const ADSB::VehicleInfo_t &vehicleInfo)
+void ADSBVehicleManager::adsbVehicleUpdate(const ADSB::VehicleInfo_t& vehicleInfo)
 {
     const uint32_t icaoAddress = vehicleInfo.icaoAddress;
     if (_adsbICAOMap.contains(icaoAddress)) {
@@ -156,7 +156,7 @@ void ADSBVehicleManager::adsbVehicleUpdate(const ADSB::VehicleInfo_t &vehicleInf
     }
 }
 
-void ADSBVehicleManager::_start(const QString &hostAddress, quint16 port)
+void ADSBVehicleManager::_start(const QString& hostAddress, quint16 port)
 {
     if (_adsbTcpLink) {
         qCWarning(ADSBVehicleManagerLog) << "TCP Link already started";
@@ -174,7 +174,7 @@ void ADSBVehicleManager::_start(const QString &hostAddress, quint16 port)
     _adsbTcpLinkThread = new QThread();
     _adsbTcpLinkThread->setObjectName(QStringLiteral("ADSBTCPLink"));
 
-    _adsbTcpLink = new ADSBTCPLink(hostAddress, port); // unparented, deleted when the thread finishes
+    _adsbTcpLink = new ADSBTCPLink(hostAddress, port);  // unparented, deleted when the thread finishes
     _adsbTcpLink->moveToThread(_adsbTcpLinkThread);
 
     (void) connect(_adsbTcpLinkThread, &QThread::started, _adsbTcpLink, &ADSBTCPLink::init);
@@ -202,7 +202,7 @@ void ADSBVehicleManager::_stop()
     // deleteLater(), which would leak during shutdown once the event loop stops running.
     delete _adsbTcpLinkThread;
     _adsbTcpLinkThread = nullptr;
-    _adsbTcpLink = nullptr; // deleted via the thread finished connection
+    _adsbTcpLink = nullptr;  // deleted via the thread finished connection
 
     _adsbVehicles->clearAndDeleteContents();
     _adsbICAOMap.clear();
@@ -221,7 +221,7 @@ void ADSBVehicleManager::_cleanupStaleVehicles()
     }
 }
 
-void ADSBVehicleManager::_linkError(const QString &errorMsg, bool stopped)
+void ADSBVehicleManager::_linkError(const QString& errorMsg, bool stopped)
 {
     qCDebug(ADSBVehicleManagerLog) << errorMsg;
 

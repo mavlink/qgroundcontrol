@@ -13,7 +13,7 @@
 
 QGC_LOGGING_CATEGORY(QGCCachedTileSetLog, "MapTiles.QGCCachedTileSet")
 
-QGCCachedTileSet::QGCCachedTileSet(const QString &name, QObject *parent)
+QGCCachedTileSet::QGCCachedTileSet(const QString& name, QObject* parent)
     : QObject(parent)
     , _name(name)
 {
@@ -60,7 +60,7 @@ void QGCCachedTileSet::createDownloadTask()
         return;
     }
 
-    QGCGetTileDownloadListTask *task = new QGCGetTileDownloadListTask(_id, kTileBatchSize);
+    QGCGetTileDownloadListTask* task = new QGCGetTileDownloadListTask(_id, kTileBatchSize);
     (void) connect(task, &QGCGetTileDownloadListTask::tileListFetched, this, &QGCCachedTileSet::_tileListFetched);
     if (_manager) {
         (void) connect(task, &QGCMapTask::error, _manager, &QGCMapEngineManager::taskError);
@@ -108,7 +108,7 @@ void QGCCachedTileSet::resumeDownloadTask()
 {
     _cancelPending = false;
 
-    QGCUpdateTileDownloadStateTask *task = new QGCUpdateTileDownloadStateTask(_id, QGCTile::StatePending, "*");
+    QGCUpdateTileDownloadStateTask* task = new QGCUpdateTileDownloadStateTask(_id, QGCTile::StatePending, "*");
     if (!getQGCMapEngine()->addTask(task)) {
         task->deleteLater();
     }
@@ -144,7 +144,7 @@ void QGCCachedTileSet::stopDownload()
     setDownloading(false);
 }
 
-void QGCCachedTileSet::_tileListFetched(const QQueue<QGCTile*> &tiles)
+void QGCCachedTileSet::_tileListFetched(const QQueue<QGCTile*>& tiles)
 {
     _batchRequested = false;
     if (_cancelPending) {
@@ -346,7 +346,7 @@ void QGCCachedTileSet::tileDownloaded(const QString& hash, QByteArray image)
 
     QGCMapEngine::cacheTile(type, hash, image, format, _id);
 
-    QGCUpdateTileDownloadStateTask *task = new QGCUpdateTileDownloadStateTask(_id, QGCTile::StateComplete, hash);
+    QGCUpdateTileDownloadStateTask* task = new QGCUpdateTileDownloadStateTask(_id, QGCTile::StateComplete, hash);
     if (!getQGCMapEngine()->addTask(task)) {
         task->deleteLater();
     }
@@ -392,7 +392,7 @@ void QGCCachedTileSet::_networkReplyError(QNetworkReply::NetworkError error)
         qCWarning(QGCCachedTileSetLog) << "Error:" << reply->errorString();
     }
 
-    QGCUpdateTileDownloadStateTask *task = new QGCUpdateTileDownloadStateTask(_id, QGCTile::StateError, hash);
+    QGCUpdateTileDownloadStateTask* task = new QGCUpdateTileDownloadStateTask(_id, QGCTile::StateError, hash);
     if (!getQGCMapEngine()->addTask(task)) {
         task->deleteLater();
     }

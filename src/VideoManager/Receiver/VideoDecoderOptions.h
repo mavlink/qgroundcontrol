@@ -17,7 +17,6 @@ enum class VideoDecoderOption : int
 /// forced the Vulkan decoders.
 constexpr VideoDecoderOption videoDecoderOptionFromSetting(int value)
 {
-    const bool valid = (value >= static_cast<int>(VideoDecoderOption::Default)) &&
-                       (value <= static_cast<int>(VideoDecoderOption::Hardware)) && (value != 7);
+    const bool valid = (value >= static_cast<int>(VideoDecoderOption::Default)) && (value <= static_cast<int>(VideoDecoderOption::Hardware)) && (value != 7);
     return valid ? static_cast<VideoDecoderOption>(value) : VideoDecoderOption::Default;
 }

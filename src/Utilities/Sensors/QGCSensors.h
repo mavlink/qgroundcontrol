@@ -5,8 +5,7 @@
 #include <QtSensors/QCompass>
 #include <QtSensors/QPressureSensor>
 
-namespace QGCSensors
-{
+namespace QGCSensors {
 
 ////////////////////////////////////////////////////////////////////
 
@@ -16,7 +15,7 @@ public:
     QGCAmbientTemperatureFilter();
     ~QGCAmbientTemperatureFilter();
 
-    bool filter(QAmbientTemperatureReading *reading) final;
+    bool filter(QAmbientTemperatureReading* reading) final;
 
 private:
     static constexpr const qreal s_minValidTemperatureC = -40.;
@@ -58,7 +57,7 @@ public:
     QGCPressureFilter();
     ~QGCPressureFilter();
 
-    bool filter(QPressureReading *reading) final;
+    bool filter(QPressureReading* reading) final;
 
 private:
     static constexpr const qreal s_minValidPressurePa = 45000.;
@@ -105,7 +104,7 @@ public:
     QGCCompassFilter();
     ~QGCCompassFilter();
 
-    bool filter(QCompassReading *reading) final;
+    bool filter(QCompassReading* reading) final;
 
 private:
     static constexpr qreal s_minCompassCalibrationLevel = 0.65;
@@ -116,7 +115,7 @@ class QGCCompass : public QObject
     Q_OBJECT
 
 public:
-    QGCCompass(QObject *parent = nullptr);
+    QGCCompass(QObject* parent = nullptr);
     ~QGCCompass();
 
     static QGCCompass* instance();
@@ -129,7 +128,7 @@ signals:
     void positionUpdated(QGeoPositionInfo update);
 
 private:
-    QCompass *_compass = nullptr;
+    QCompass* _compass = nullptr;
     std::shared_ptr<QGCCompassFilter> _compassFilter = nullptr;
 
     QMetaObject::Connection _readingChangedConnection;

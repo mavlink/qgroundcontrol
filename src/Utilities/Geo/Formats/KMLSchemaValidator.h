@@ -14,31 +14,36 @@ class QDomElement;
 class KMLSchemaValidator
 {
 public:
-    static KMLSchemaValidator *instance();
+    static KMLSchemaValidator* instance();
 
-    struct ValidationResult {
+    struct ValidationResult
+    {
         bool isValid = true;
         QStringList errors;
         QStringList warnings;
 
-        void addError(const QString &msg) { errors.append(msg); isValid = false; }
-        void addWarning(const QString &msg) { warnings.append(msg); }
+        void addError(const QString& msg)
+        {
+            errors.append(msg);
+            isValid = false;
+        }
+        void addWarning(const QString& msg) { warnings.append(msg); }
     };
 
     /// Validate a KML document
-    ValidationResult validate(const QDomDocument &doc) const;
+    ValidationResult validate(const QDomDocument& doc) const;
 
     /// Validate a KML file
-    ValidationResult validateFile(const QString &kmlFile) const;
+    ValidationResult validateFile(const QString& kmlFile) const;
 
     /// Check if a value is valid for a given XSD enum type (e.g., "altitudeModeEnumType")
-    bool isValidEnumValue(const QString &enumTypeName, const QString &value) const;
+    bool isValidEnumValue(const QString& enumTypeName, const QString& value) const;
 
     /// Get all valid values for an enum type
-    QStringList validEnumValues(const QString &enumTypeName) const;
+    QStringList validEnumValues(const QString& enumTypeName) const;
 
     /// Check if an element name is defined in the schema
-    bool isValidElement(const QString &elementName) const;
+    bool isValidElement(const QString& elementName) const;
 
     /// Get all valid KML element names
     QStringList validElements() const;
@@ -46,12 +51,12 @@ public:
 private:
     KMLSchemaValidator();
     void loadSchema();
-    void parseSchemaDocument(const QDomDocument &schemaDoc);
-    void extractEnumTypes(const QDomElement &root);
-    void extractElements(const QDomElement &root);
+    void parseSchemaDocument(const QDomDocument& schemaDoc);
+    void extractEnumTypes(const QDomElement& root);
+    void extractElements(const QDomElement& root);
 
-    void validateElement(const QDomElement &element, ValidationResult &result) const;
-    void validateCoordinates(const QString &coordString, ValidationResult &result) const;
+    void validateElement(const QDomElement& element, ValidationResult& result) const;
+    void validateCoordinates(const QString& coordString, ValidationResult& result) const;
 
     QHash<QString, QStringList> _enumTypes;  // enumTypeName -> valid values
     QSet<QString> _validElements;            // set of valid element names

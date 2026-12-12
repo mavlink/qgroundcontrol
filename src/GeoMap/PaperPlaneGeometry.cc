@@ -9,13 +9,13 @@
 
 #include "PaperPlaneGeometry.h"
 
+#include <cmath>
+
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
 #include <QtCore/QtGlobal>
 #include <QtGui/QVector3D>
 #include <QtGui/QVector4D>
-
-#include <cmath>
 
 namespace {
 
@@ -31,15 +31,14 @@ constexpr QVector3D kKeelBottom(0.0f, -48.0f, -16.0f);
 // Vertex colors multiply in linear space (linear tonemap re-encodes to sRGB)
 QVector4D linearColor(float r, float g, float b)
 {
-    const auto toLinear = [](float c) {
-        return (c <= 0.04045f) ? (c / 12.92f) : std::pow((c + 0.055f) / 1.055f, 2.4f);
-    };
+    const auto toLinear = [](float c) { return (c <= 0.04045f) ? (c / 12.92f) : std::pow((c + 0.055f) / 1.055f, 2.4f); };
     return QVector4D(toLinear(r), toLinear(g), toLinear(b), 1.0f);
 }
 
 }  // namespace
 
-PaperPlaneGeometry::PaperPlaneGeometry(QQuick3DObject* parent) : QQuick3DGeometry(parent)
+PaperPlaneGeometry::PaperPlaneGeometry(QQuick3DObject* parent)
+    : QQuick3DGeometry(parent)
 {
     // Wing reds from vehicleArrowOpaque.svg; paper-white keel fin as the
     // fuselage, visible in tilted 3D views
@@ -70,16 +69,13 @@ PaperPlaneGeometry::PaperPlaneGeometry(QQuick3DObject* parent) : QQuick3DGeometr
             floats << position.x() << position.y() << position.z();
             floats << normal.x() << normal.y() << normal.z();
             floats << triangle.color.x() << triangle.color.y() << triangle.color.z() << triangle.color.w();
-            minBounds = QVector3D(qMin(minBounds.x(), position.x()), qMin(minBounds.y(), position.y()),
-                                  qMin(minBounds.z(), position.z()));
-            maxBounds = QVector3D(qMax(maxBounds.x(), position.x()), qMax(maxBounds.y(), position.y()),
-                                  qMax(maxBounds.z(), position.z()));
+            minBounds = QVector3D(qMin(minBounds.x(), position.x()), qMin(minBounds.y(), position.y()), qMin(minBounds.z(), position.z()));
+            maxBounds = QVector3D(qMax(maxBounds.x(), position.x()), qMax(maxBounds.y(), position.y()), qMax(maxBounds.z(), position.z()));
         }
     }
 
     setStride(kFloatsPerVertex * sizeof(float));
-    setVertexData(QByteArray(reinterpret_cast<const char*>(floats.constData()),
-                             static_cast<qsizetype>(floats.size() * sizeof(float))));
+    setVertexData(QByteArray(reinterpret_cast<const char*>(floats.constData()), static_cast<qsizetype>(floats.size() * sizeof(float))));
     setPrimitiveType(QQuick3DGeometry::PrimitiveType::Triangles);
     addAttribute(QQuick3DGeometry::Attribute::PositionSemantic, 0, QQuick3DGeometry::Attribute::F32Type);
     addAttribute(QQuick3DGeometry::Attribute::NormalSemantic, 3 * sizeof(float), QQuick3DGeometry::Attribute::F32Type);

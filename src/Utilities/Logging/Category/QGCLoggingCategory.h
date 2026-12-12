@@ -1,9 +1,9 @@
 #pragma once
 
+#include <functional>
+
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QStringList>
-
-#include <functional>
 class QObject;
 
 class QString;

@@ -41,8 +41,7 @@ public:
     };
 
     /// \a edgeStep, when set, receives the patch's largest EdgeStep
-    PatchSampler(const ElevationTilePyramid& pyramid, const TileMath::TileKey& key, int gridSize,
-                 EdgeStep* edgeStep = nullptr);
+    PatchSampler(const ElevationTilePyramid& pyramid, const TileMath::TileKey& key, int gridSize, EdgeStep* edgeStep = nullptr);
 
     /// The (gridSize+1)^2 vertex heights, row-major from the NW corner
     QList<float> sample();

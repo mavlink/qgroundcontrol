@@ -73,8 +73,7 @@ void QtVideoRecorderTest::_testRecordingFormatTriesCodecFirst()
         rest.removeAll(formats.first());
         QCOMPARE(formats.mid(1), rest);
     }
-    QCOMPARE(QtVideoRecorder::recordingFormats(QMediaFormat::Matroska, QMediaFormat::VideoCodec::Unspecified),
-             fallbacks);
+    QCOMPARE(QtVideoRecorder::recordingFormats(QMediaFormat::Matroska, QMediaFormat::VideoCodec::Unspecified), fallbacks);
 }
 
 void QtVideoRecorderTest::_testRecordingCodecs()
@@ -82,12 +81,10 @@ void QtVideoRecorderTest::_testRecordingCodecs()
     // Each container's fallbacks appear in the list in the order a recording tries them. The list covers every
     // container, so it can hold codecs a given container can't.
     const QStringList codecs = QtVideoRecorder::recordingCodecs();
-    for (const QMediaFormat::FileFormat container :
-         {QMediaFormat::MPEG4, QMediaFormat::Matroska, QMediaFormat::QuickTime}) {
+    for (const QMediaFormat::FileFormat container : {QMediaFormat::MPEG4, QMediaFormat::Matroska, QMediaFormat::QuickTime}) {
         qsizetype previous = -1;
         for (const QMediaFormat& format : QtVideoRecorder::recordingFormats(container)) {
-            const qsizetype index = codecs.indexOf(QString::fromLatin1(
-                QMetaEnum::fromType<QMediaFormat::VideoCodec>().valueToKey(static_cast<int>(format.videoCodec()))));
+            const qsizetype index = codecs.indexOf(QString::fromLatin1(QMetaEnum::fromType<QMediaFormat::VideoCodec>().valueToKey(static_cast<int>(format.videoCodec()))));
             QVERIFY(index > previous);
             previous = index;
         }
@@ -123,8 +120,7 @@ void QtVideoRecorderTest::_testRecordsFrameInput()
     QSignalSpy startedSpy(&recorder, &QtVideoRecorder::recordingStarted);
     QSignalSpy finishedSpy(&recorder, &QtVideoRecorder::recordingFinished);
 
-    recorder.start(tempDir.filePath(QStringLiteral("frames.mkv")), QMediaFormat::Matroska,
-                   QMediaFormat::VideoCodec::Unspecified, QtVideoRecorder::recordingQuality(1));
+    recorder.start(tempDir.filePath(QStringLiteral("frames.mkv")), QMediaFormat::Matroska, QMediaFormat::VideoCodec::Unspecified, QtVideoRecorder::recordingQuality(1));
     QVERIFY(recorder.active());
     // Recording from the request on; its file starts with the first frame encoded.
     QVERIFY(recorder.recording());

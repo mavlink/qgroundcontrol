@@ -2,13 +2,11 @@
 
 #include <utility>
 
-WaitForMavlinkMessageState::WaitForMavlinkMessageState(QState* parent, uint32_t messageId, int timeoutMsecs,
-                                                       Predicate predicate)
+WaitForMavlinkMessageState::WaitForMavlinkMessageState(QState* parent, uint32_t messageId, int timeoutMsecs, Predicate predicate)
     : VehicleMessageWaitState(QStringLiteral("WaitForMavlinkMessageState:%1").arg(messageId), parent, timeoutMsecs)
     , _messageId(messageId)
     , _predicate(std::move(predicate))
-{
-}
+{}
 
 void WaitForMavlinkMessageState::handleMessage(const mavlink_message_t& message)
 {

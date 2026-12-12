@@ -42,8 +42,7 @@ void OfflineMapUITestBase::cleanup()
     (void) manager->setProperty("fetchElevation", true);
 
     OfflineMapsSettings* const settings = SettingsManager::instance()->offlineMapsSettings();
-    for (Fact* const fact :
-         {settings->minZoomLevelDownload(), settings->maxZoomLevelDownload(), settings->maxTilesForDownload()}) {
+    for (Fact* const fact : {settings->minZoomLevelDownload(), settings->maxZoomLevelDownload(), settings->maxTilesForDownload()}) {
         fact->setRawValue(fact->rawDefaultValue());
     }
 
@@ -75,8 +74,7 @@ quint64 OfflineMapUITestBase::seedTileSet(const SeededTileSet& spec)
         QTest::qFail("seedTileSet: tile cache rejected the create task", __FILE__, __LINE__);
         return 0;
     }
-    if (!UnitTest::waitForCondition([&saved]() { return saved; }, TestTimeout::mediumMs(),
-                                    QStringLiteral("seeded tile set saved"))) {
+    if (!UnitTest::waitForCondition([&saved]() { return saved; }, TestTimeout::mediumMs(), QStringLiteral("seeded tile set saved"))) {
         // The set is deliberately leaked: the queued task may still run on the cache worker,
         // which writes to the set or deletes it (unsaved) with the task — deleting here would race
         QTest::qFail("seedTileSet: tile set was not saved", __FILE__, __LINE__);
@@ -128,8 +126,7 @@ QQuickItem* OfflineMapUITestBase::openAddNewSet()
 
 QQuickItem* OfflineMapUITestBase::openSetInfo(const QString& setName)
 {
-    QQuickItem* const row = findVisibleItemScrolled(QStringLiteral("offlineMaps_setRow_") + setName,
-                                                    QStringLiteral("settingsPageFlickable"));
+    QQuickItem* const row = findVisibleItemScrolled(QStringLiteral("offlineMaps_setRow_") + setName, QStringLiteral("settingsPageFlickable"));
     if (!row) {
         QTest::qFail(qPrintable(QStringLiteral("Tile set row not listed: %1").arg(setName)), __FILE__, __LINE__);
         return nullptr;
@@ -154,8 +151,7 @@ QQuickItem* OfflineMapUITestBase::offlineMapEditor(int timeoutMs)
 GeoMapCamera* OfflineMapUITestBase::editorCamera(QQuickItem* editor)
 {
     // Direct children only: the zoom previews are maps of their own, with cameras of the same name deeper down
-    return editor ? editor->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"), Qt::FindDirectChildrenOnly)
-                  : nullptr;
+    return editor ? editor->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"), Qt::FindDirectChildrenOnly) : nullptr;
 }
 
 bool OfflineMapUITestBase::zoomEditorMapTo(QQuickItem* editor, const QGeoCoordinate& center, double zoomLevel)

@@ -54,8 +54,7 @@ void ComponentInformationManagerTest::_progressSignalsStayInRange()
 
     QList<float> progressValues;
     const QMetaObject::Connection progressConn =
-        connect(manager, &ComponentInformationManager::progressUpdate, this,
-                [&progressValues](float progress) { progressValues.append(progress); });
+        connect(manager, &ComponentInformationManager::progressUpdate, this, [&progressValues](float progress) { progressValues.append(progress); });
 
     bool callbackCalled = false;
     QSignalSpy finishedSpy(manager, &QStateMachine::finished);
@@ -73,18 +72,13 @@ void ComponentInformationManagerTest::_progressSignalsStayInRange()
     float maxProgress = 0.0f;
     float minProgress = 1.0f;
     for (const float progress : progressValues) {
-        QVERIFY2(progress >= 0.0f && progress <= 1.0f,
-                 qPrintable(QStringLiteral("Progress out of range: %1").arg(progress)));
+        QVERIFY2(progress >= 0.0f && progress <= 1.0f, qPrintable(QStringLiteral("Progress out of range: %1").arg(progress)));
         maxProgress = qMax(maxProgress, progress);
         minProgress = qMin(minProgress, progress);
     }
 
-    QVERIFY2(maxProgress >= 0.5f,
-             qPrintable(QStringLiteral("Expected progress to move forward, got max=%1").arg(maxProgress)));
-    QVERIFY2((maxProgress - minProgress) >= 0.2f,
-             qPrintable(QStringLiteral("Expected meaningful progress delta, got min=%1 max=%2")
-                            .arg(minProgress)
-                            .arg(maxProgress)));
+    QVERIFY2(maxProgress >= 0.5f, qPrintable(QStringLiteral("Expected progress to move forward, got max=%1").arg(maxProgress)));
+    QVERIFY2((maxProgress - minProgress) >= 0.2f, qPrintable(QStringLiteral("Expected meaningful progress delta, got min=%1 max=%2").arg(minProgress).arg(maxProgress)));
     // The last report is that of the machine that has finished
     QCOMPARE(progressValues.last(), 1.0f);
 }
@@ -103,8 +97,7 @@ void ComponentInformationManagerTest::_requestCanRunMultipleTimes()
             QVERIFY(finishedSpy.wait(TestTimeout::longMs()));
         }
 
-        QVERIFY2(callbackCalled,
-                 qPrintable(QStringLiteral("Completion callback not called on iteration %1").arg(i + 1)));
+        QVERIFY2(callbackCalled, qPrintable(QStringLiteral("Completion callback not called on iteration %1").arg(i + 1)));
         QVERIFY(!manager->inProgress());
         QVERIFY(manager->progress() >= 0.99f);
     }
@@ -154,8 +147,7 @@ void ComponentInformationManagerTest::_replacementJsonReplacesResolvedMetaData()
         if (!file.open(QIODevice::WriteOnly)) {
             return QString();
         }
-        (void) file.write(R"({"version":1,"parameters":[{"name":"REPLACED_PARAM","type":"Float","shortDesc":")" +
-                          shortDesc + R"("}]})");
+        (void) file.write(R"({"version":1,"parameters":[{"name":"REPLACED_PARAM","type":"Float","shortDesc":")" + shortDesc + R"("}]})");
         return path;
     };
     const QString firstPath = writeMetaData(QStringLiteral("first.json"), "First");
@@ -164,14 +156,12 @@ void ComponentInformationManagerTest::_replacementJsonReplacesResolvedMetaData()
     QVERIFY(!secondPath.isEmpty());
 
     param->setJson(firstPath);
-    FactMetaData* const first =
-        param->factMetaDataForName(QStringLiteral("REPLACED_PARAM"), FactMetaData::valueTypeFloat);
+    FactMetaData* const first = param->factMetaDataForName(QStringLiteral("REPLACED_PARAM"), FactMetaData::valueTypeFloat);
     QVERIFY(first);
     QCOMPARE(first->shortDescription(), QStringLiteral("First"));
 
     param->setJson(secondPath);
-    FactMetaData* const second =
-        param->factMetaDataForName(QStringLiteral("REPLACED_PARAM"), FactMetaData::valueTypeFloat);
+    FactMetaData* const second = param->factMetaDataForName(QStringLiteral("REPLACED_PARAM"), FactMetaData::valueTypeFloat);
     QVERIFY(second);
     QCOMPARE(second->shortDescription(), QStringLiteral("Second"));
     // Facts created before the replacement still reference the original metadata

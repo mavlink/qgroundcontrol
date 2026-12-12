@@ -106,10 +106,8 @@ protected:
     {
         const double x = world.x();
         const double y = world.y();
-        return static_cast<float>((300.0 * std::sin(x / 20000.0) * std::cos(y / 26000.0)) +
-                                  (150.0 * std::sin(x / 1900.0) * std::cos(y / 1300.0)) +
-                                  (80.0 * std::sin((x / 280.0) + 1.0) * std::cos(y / 240.0)) +
-                                  (40.0 * std::sin(x / 61.0) * std::cos(y / 73.0)));
+        return static_cast<float>((300.0 * std::sin(x / 20000.0) * std::cos(y / 26000.0)) + (150.0 * std::sin(x / 1900.0) * std::cos(y / 1300.0)) +
+                                  (80.0 * std::sin((x / 280.0) + 1.0) * std::cos(y / 240.0)) + (40.0 * std::sin(x / 61.0) * std::cos(y / 73.0)));
     }
 };
 
@@ -121,10 +119,7 @@ double meshZ(const QByteArray& vertexData, int row, int col)
 {
     const int vpe = SurfaceModel::kGridSize + 1;
     float z = 0.0f;
-    std::memcpy(&z,
-                vertexData.constData() +
-                    ((qsizetype((row * vpe) + col) * kFloatsPerVertex + 2) * static_cast<qsizetype>(sizeof(float))),
-                sizeof(z));
+    std::memcpy(&z, vertexData.constData() + ((qsizetype((row * vpe) + col) * kFloatsPerVertex + 2) * static_cast<qsizetype>(sizeof(float))), sizeof(z));
     return double(z);
 }
 
@@ -136,14 +131,14 @@ double meshEdgeHeight(const QByteArray& vertexData, QChar edge, double t)
     constexpr int kGrid = SurfaceModel::kGridSize;
     const auto vertex = [&](int idx) {
         switch (edge.unicode()) {
-            case u'N':
-                return meshZ(vertexData, 0, idx);
-            case u'S':
-                return meshZ(vertexData, kGrid, idx);
-            case u'W':
-                return meshZ(vertexData, idx, 0);
-            default:
-                return meshZ(vertexData, idx, kGrid);
+        case u'N':
+            return meshZ(vertexData, 0, idx);
+        case u'S':
+            return meshZ(vertexData, kGrid, idx);
+        case u'W':
+            return meshZ(vertexData, idx, 0);
+        default:
+            return meshZ(vertexData, idx, kGrid);
         }
     };
     t = std::clamp(t, 0.0, double(kGrid));
@@ -154,8 +149,7 @@ double meshEdgeHeight(const QByteArray& vertexData, QChar edge, double t)
 
 /// Largest rendered mismatch between two patch meshes along the world
 /// interval [lo, hi] of their shared edge line (horizontal: runs east-west)
-double segmentMaxStep(const QByteArray& meshA, QChar edgeA, const QRectF& rectA, const QByteArray& meshB, QChar edgeB,
-                      const QRectF& rectB, bool horizontal, double lo, double hi)
+double segmentMaxStep(const QByteArray& meshA, QChar edgeA, const QRectF& rectA, const QByteArray& meshB, QChar edgeB, const QRectF& rectB, bool horizontal, double lo, double hi)
 {
     constexpr int kGrid = SurfaceModel::kGridSize;
     constexpr int kSamples = 65;  // denser than any vertex spacing involved
@@ -165,10 +159,8 @@ double segmentMaxStep(const QByteArray& meshA, QChar edgeA, const QRectF& rectA,
         // Fractional grid coordinate of pos on each patch's edge. Slippy y
         // grows south while world y grows north: row/col index t runs from
         // the NW corner, so along x t follows +x, along y t follows -y.
-        const double tA = horizontal ? ((pos - rectA.left()) / rectA.width()) * kGrid
-                                     : ((rectA.bottom() - pos) / rectA.height()) * kGrid;
-        const double tB = horizontal ? ((pos - rectB.left()) / rectB.width()) * kGrid
-                                     : ((rectB.bottom() - pos) / rectB.height()) * kGrid;
+        const double tA = horizontal ? ((pos - rectA.left()) / rectA.width()) * kGrid : ((rectA.bottom() - pos) / rectA.height()) * kGrid;
+        const double tB = horizontal ? ((pos - rectB.left()) / rectB.width()) * kGrid : ((rectB.bottom() - pos) / rectB.height()) * kGrid;
         maxStep = std::max(maxStep, std::abs(meshEdgeHeight(meshA, edgeA, tA) - meshEdgeHeight(meshB, edgeB, tB)));
     }
     return maxStep;
@@ -209,8 +201,7 @@ QString coverageHole(const SurfaceModel& model, const GeoMapCamera& camera)
     const QList<SurfaceModel::Patch> patches = model.patches();
     for (int row = 0; row < kRows; row++) {
         for (int col = 0; col < kCols; col++) {
-            const QPointF screenPos((camera.viewportSize().width() * col) / (kCols - 1),
-                                    (camera.viewportSize().height() * row) / (kRows - 1));
+            const QPointF screenPos((camera.viewportSize().width() * col) / (kCols - 1), (camera.viewportSize().height() * row) / (kRows - 1));
             const auto ground = camera.screenToGround(screenPos);
             if (!ground) {
                 continue;  // sky
@@ -373,8 +364,7 @@ void SurfaceModelTest::_reMeshScopeGate()
     QVERIFY(field.insertTile(TileMath::canonicalKey(*beyondWorldEdge), constantGrid(75.0f)));
     bool remeshedBeyondWorldEdge = false;
     for (const QList<QVariant>& args : meshSpy) {
-        remeshedBeyondWorldEdge =
-            remeshedBeyondWorldEdge || (args.first().value<TileMath::TileKey>() == *beyondWorldEdge);
+        remeshedBeyondWorldEdge = remeshedBeyondWorldEdge || (args.first().value<TileMath::TileKey>() == *beyondWorldEdge);
     }
     QVERIFY(remeshedBeyondWorldEdge);
     const auto shown = model.patch(*beyondWorldEdge);
@@ -408,8 +398,7 @@ void SurfaceModelTest::_requestsTileCoverage()
     bool anyBeyondWorldEdge = false;
     for (const SurfaceModel::Patch& patch : model.patches()) {
         anyBeyondWorldEdge = anyBeyondWorldEdge || !TileMath::isValidKey(patch.key);
-        QVERIFY2(source.requested.contains(TileMath::canonicalKey(patch.key)),
-                 "no tile coverage requested for resident patch");
+        QVERIFY2(source.requested.contains(TileMath::canonicalKey(patch.key)), "no tile coverage requested for resident patch");
     }
     QVERIFY(anyBeyondWorldEdge);
     for (const TileMath::TileKey& key : std::as_const(source.requested)) {
@@ -526,8 +515,7 @@ void SurfaceModelTest::_budgetExhaustedKeepsCoverage()
     constexpr int sampleGrid = 9;
     for (int row = 0; row < sampleGrid; row++) {
         for (int col = 0; col < sampleGrid; col++) {
-            const QPointF screenPos((camera.viewportSize().width() * col) / (sampleGrid - 1),
-                                    (camera.viewportSize().height() * row) / (sampleGrid - 1));
+            const QPointF screenPos((camera.viewportSize().width() * col) / (sampleGrid - 1), (camera.viewportSize().height() * row) / (sampleGrid - 1));
             const auto ground = camera.groundPointCapped(screenPos, maxRange);
             if (!ground || (qAbs(ground->x()) > half) || (qAbs(ground->y()) > half)) {
                 continue;  // horizon miss or capped outside the mercator world
@@ -541,10 +529,7 @@ void SurfaceModelTest::_budgetExhaustedKeepsCoverage()
                     break;
                 }
             }
-            QVERIFY2(
-                covered,
-                qPrintable(
-                    QStringLiteral("uncovered ground point at screen (%1, %2)").arg(screenPos.x()).arg(screenPos.y())));
+            QVERIFY2(covered, qPrintable(QStringLiteral("uncovered ground point at screen (%1, %2)").arg(screenPos.x()).arg(screenPos.y())));
         }
     }
 }
@@ -635,8 +620,7 @@ void SurfaceModelTest::_coverageMaintainedDuringLodChurn()
         const QList<SurfaceModel::Patch> patches = model.patches();
         for (int row = 0; row < sampleGrid; row++) {
             for (int col = 0; col < sampleGrid; col++) {
-                const QPointF screenPos((camera.viewportSize().width() * col) / (sampleGrid - 1),
-                                        (camera.viewportSize().height() * row) / (sampleGrid - 1));
+                const QPointF screenPos((camera.viewportSize().width() * col) / (sampleGrid - 1), (camera.viewportSize().height() * row) / (sampleGrid - 1));
                 const auto ground = camera.groundPointCapped(screenPos, maxRange);
                 if (!ground || (qAbs(ground->x()) > half) || (qAbs(ground->y()) > half)) {
                     continue;
@@ -648,10 +632,7 @@ void SurfaceModelTest::_coverageMaintainedDuringLodChurn()
                         break;
                     }
                 }
-                QVERIFY2(covered, qPrintable(QStringLiteral("hole after pass %1 at screen (%2, %3)")
-                                                 .arg(passes)
-                                                 .arg(screenPos.x())
-                                                 .arg(screenPos.y())));
+                QVERIFY2(covered, qPrintable(QStringLiteral("hole after pass %1 at screen (%2, %3)").arg(passes).arg(screenPos.x()).arg(screenPos.y())));
             }
         }
     } while (!model.updateSettled() && (passes < 400));
@@ -687,13 +668,10 @@ void SurfaceModelTest::_renderedEdgeContractAcrossLodBoundaries()
     // texels (bilinear support + the half-texel border clamp of
     // sample-center grids); the source varies by at most kMaxGradient·reach
     const auto reach = [](int renderZoom, int backingZoom) {
-        return (TileMath::tileSpanAtZoom(renderZoom) / SurfaceModel::kGridSize) +
-               (1.5 * TileMath::tileSpanAtZoom(backingZoom) / ProceduralHeightSource::kSynthGridSize);
+        return (TileMath::tileSpanAtZoom(renderZoom) / SurfaceModel::kGridSize) + (1.5 * TileMath::tileSpanAtZoom(backingZoom) / ProceduralHeightSource::kSynthGridSize);
     };
     const auto stepBound = [&reach](int renderZoomA, int backingZoomA, int renderZoomB, int backingZoomB) {
-        return std::min(
-            RoughHeightSource::kMaxGradient * (reach(renderZoomA, backingZoomA) + reach(renderZoomB, backingZoomB)),
-            RoughHeightSource::kHeightRange);
+        return std::min(RoughHeightSource::kMaxGradient * (reach(renderZoomA, backingZoomA) + reach(renderZoomB, backingZoomB)), RoughHeightSource::kHeightRange);
     };
 
     // Oblique poses with a far horizon maximize the LOD spread across the
@@ -747,6 +725,7 @@ void SurfaceModelTest::_renderedEdgeContractAcrossLodBoundaries()
                 const QRectF rectB = tileRect(b.key);
                 for (const QChar edgeA : {u'N', u'S', u'W', u'E'}) {
                     // The world line A's edge lies on; B must sit across it
+                    // clang-format off
                     const double edgeLineA = (edgeA == u'N')   ? rectA.bottom()  // north = max y
                                              : (edgeA == u'S') ? rectA.top()
                                              : (edgeA == u'W') ? rectA.left()
@@ -755,15 +734,14 @@ void SurfaceModelTest::_renderedEdgeContractAcrossLodBoundaries()
                                              : (edgeA == u'S') ? rectB.bottom()
                                              : (edgeA == u'W') ? rectB.right()
                                                                : rectB.left();
+                    // clang-format on
                     const double tolerance = std::min(rectA.width(), rectB.width()) * 1e-9;
                     if (std::abs(edgeLineA - edgeLineB) > tolerance) {
                         continue;
                     }
                     const bool horizontal = (edgeA == u'N') || (edgeA == u'S');
-                    const double lo =
-                        horizontal ? std::max(rectA.left(), rectB.left()) : std::max(rectA.top(), rectB.top());
-                    const double hi =
-                        horizontal ? std::min(rectA.right(), rectB.right()) : std::min(rectA.bottom(), rectB.bottom());
+                    const double lo = horizontal ? std::max(rectA.left(), rectB.left()) : std::max(rectA.top(), rectB.top());
+                    const double hi = horizontal ? std::min(rectA.right(), rectB.right()) : std::min(rectA.bottom(), rectB.bottom());
                     if (hi <= lo) {
                         continue;
                     }
@@ -793,14 +771,10 @@ void SurfaceModelTest::_renderedEdgeContractAcrossLodBoundaries()
                     // that may have captured a corner
                     const QList<int> deltasA = model.edgeLodDeltas(a.key);
                     const QList<int> deltasB = model.edgeLodDeltas(b.key);
-                    const int zEffA =
-                        std::min(backA.zoom, a.key.zoom - *std::max_element(deltasA.cbegin(), deltasA.cend()));
-                    const int zEffB =
-                        std::min(backB.zoom, b.key.zoom - *std::max_element(deltasB.cbegin(), deltasB.cend()));
-                    const double fullStep =
-                        segmentMaxStep(meshes[a.key], edgeA, rectA, meshes[b.key], edgeB, rectB, horizontal, lo, hi);
-                    QVERIFY2(fullStep <= stepBound(zEffA, zEffA, zEffB, zEffB),
-                             qPrintable(pairText(fullStep, "(b) full-segment bound exceeded")));
+                    const int zEffA = std::min(backA.zoom, a.key.zoom - *std::max_element(deltasA.cbegin(), deltasA.cend()));
+                    const int zEffB = std::min(backB.zoom, b.key.zoom - *std::max_element(deltasB.cbegin(), deltasB.cend()));
+                    const double fullStep = segmentMaxStep(meshes[a.key], edgeA, rectA, meshes[b.key], edgeB, rectB, horizontal, lo, hi);
+                    QVERIFY2(fullStep <= stepBound(zEffA, zEffA, zEffB, zEffB), qPrintable(pairText(fullStep, "(b) full-segment bound exceeded")));
 
                     // Interior (clear of corner capture): exact contracts
                     const double cell = std::max(rectA.width(), rectB.width()) / SurfaceModel::kGridSize;
@@ -809,8 +783,7 @@ void SurfaceModelTest::_renderedEdgeContractAcrossLodBoundaries()
                     if (hiIn <= loIn) {
                         continue;
                     }
-                    const double innerStep = segmentMaxStep(meshes[a.key], edgeA, rectA, meshes[b.key], edgeB, rectB,
-                                                            horizontal, loIn, hiIn);
+                    const double innerStep = segmentMaxStep(meshes[a.key], edgeA, rectA, meshes[b.key], edgeB, rectB, horizontal, loIn, hiIn);
                     if (a.key.zoom != b.key.zoom) {
                         // (T) LOD boundary: the fine edge is constrained to
                         // the coarse neighbor's own rendered polyline, so
@@ -824,8 +797,7 @@ void SurfaceModelTest::_renderedEdgeContractAcrossLodBoundaries()
                     } else {
                         // (b) different backings at the same level: interior
                         // mismatch bounded by the border texel variation
-                        QVERIFY2(innerStep <= stepBound(a.key.zoom, backA.zoom, b.key.zoom, backB.zoom),
-                                 qPrintable(pairText(innerStep, "(b) interior bound exceeded")));
+                        QVERIFY2(innerStep <= stepBound(a.key.zoom, backA.zoom, b.key.zoom, backB.zoom), qPrintable(pairText(innerStep, "(b) interior bound exceeded")));
                     }
                 }
             }
@@ -927,11 +899,8 @@ void SurfaceModelTest::_edgeLodDeltasMatchResidentNeighbors()
         QCOMPARE(deltas.count(), 4);
         for (int edge = 0; edge < 4; edge++) {
             const int neighborZoom = finestResidentZoomAt(patches, acrossPoints[edge]);
-            const int expected =
-                ((neighborZoom >= 0) && (neighborZoom < patch.key.zoom)) ? (patch.key.zoom - neighborZoom) : 0;
-            QVERIFY2(
-                deltas[edge] == expected,
-                qPrintable(QStringLiteral("edge %1: delta %2, expected %3").arg(edge).arg(deltas[edge]).arg(expected)));
+            const int expected = ((neighborZoom >= 0) && (neighborZoom < patch.key.zoom)) ? (patch.key.zoom - neighborZoom) : 0;
+            QVERIFY2(deltas[edge] == expected, qPrintable(QStringLiteral("edge %1: delta %2, expected %3").arg(edge).arg(deltas[edge]).arg(expected)));
             if (deltas[edge] > 0) {
                 positiveDeltas++;
             }
@@ -1031,11 +1000,9 @@ void SurfaceModelTest::_coverageAfterInteractiveGesture()
         for (int step = 1; step <= kStepsPerSegment; step++) {
             const qreal t = qreal(step) / kStepsPerSegment;
             const QGeoCoordinate center(
-                from.center.latitude() + ((to.center.latitude() - from.center.latitude()) * t),
-                from.center.longitude() + ((to.center.longitude() - from.center.longitude()) * t));
-            camera.lookAt(center, from.heading + ((to.heading - from.heading) * t),
-                          from.tilt + ((to.tilt - from.tilt) * t),
-                          from.distance * std::pow(to.distance / from.distance, t));
+                from.center.latitude() + ((to.center.latitude() - from.center.latitude()) * t), from.center.longitude() + ((to.center.longitude() - from.center.longitude()) * t));
+            camera.lookAt(
+                center, from.heading + ((to.heading - from.heading) * t), from.tilt + ((to.tilt - from.tilt) * t), from.distance * std::pow(to.distance / from.distance, t));
             model.update();  // one pass per frame: camera moves faster than the model settles
         }
         // Camera stops: the model must clean up to full coverage
@@ -1072,8 +1039,7 @@ void SurfaceModelTest::_pinsPatchBackingTiles()
     QCOMPARE_GT(model.patchCount(), 0);
 
     // Give it backing data, then flood with unrelated tiles far past the pyramid cap
-    const TileMath::TileKey backingKey =
-        acrossEdge ? edgeAndEastNeighbor(model.patches()).second : model.patches().first().key;
+    const TileMath::TileKey backingKey = acrossEdge ? edgeAndEastNeighbor(model.patches()).second : model.patches().first().key;
     QVERIFY(field.insertTile(backingKey, constantGrid(123.0f)));
     for (int i = 0; i < ElevationTilePyramid::kMaxTiles + 8; i++) {
         QVERIFY(field.insertTile(TileMath::TileKey{i, 200, 9}, constantGrid(1.0f)));
@@ -1105,8 +1071,7 @@ void SurfaceModelTest::_renderedHeightFollowsMesh()
     const QPointF vertex(rect.left() + (col * cell), (rect.top() + rect.height()) - (row * cell));
 
     double heightAtSignal = qQNaN();
-    connect(&model, &SurfaceModel::surfaceHeightsChanged, this,
-            [&]() { heightAtSignal = model.renderedHeightAt(vertex).value_or(qQNaN()); });
+    connect(&model, &SurfaceModel::surfaceHeightsChanged, this, [&]() { heightAtSignal = model.renderedHeightAt(vertex).value_or(qQNaN()); });
     QVERIFY(field.insertTile(TileMath::TileKey{0, 0, 0}, constantGrid(100.0f)));
     QVERIFY(field.insertTile(eastKey, constantGrid(110.0f)));
 
@@ -1117,17 +1082,11 @@ void SurfaceModelTest::_renderedHeightFollowsMesh()
 
     // Exactly on the patch set's exposed east and south edges the patch drawing them still answers
     const QList<SurfaceModel::Patch> patches = model.patches();
-    const auto southmost = std::min_element(patches.cbegin(), patches.cend(), [](const auto& a, const auto& b) {
-        return tileRect(a.key).top() < tileRect(b.key).top();
-    });
+    const auto southmost = std::min_element(patches.cbegin(), patches.cend(), [](const auto& a, const auto& b) { return tileRect(a.key).top() < tileRect(b.key).top(); });
     const QRectF southRect = tileRect(southmost->key);
-    const auto meshAt = [&](const TileMath::TileKey& key, int vertexRow, int vertexCol) {
-        return double(model.patch(key)->heights.at((vertexRow * (gridSize + 1)) + vertexCol));
-    };
-    QCOMPARE(model.renderedHeightAt(QPointF(rect.right(), vertex.y())).value_or(qQNaN()),
-             meshAt(edgeKey, row, gridSize));
-    QCOMPARE(model.renderedHeightAt(QPointF(southRect.center().x(), southRect.top())).value_or(qQNaN()),
-             meshAt(southmost->key, gridSize, gridSize / 2));
+    const auto meshAt = [&](const TileMath::TileKey& key, int vertexRow, int vertexCol) { return double(model.patch(key)->heights.at((vertexRow * (gridSize + 1)) + vertexCol)); };
+    QCOMPARE(model.renderedHeightAt(QPointF(rect.right(), vertex.y())).value_or(qQNaN()), meshAt(edgeKey, row, gridSize));
+    QCOMPARE(model.renderedHeightAt(QPointF(southRect.center().x(), southRect.top())).value_or(qQNaN()), meshAt(southmost->key, gridSize, gridSize / 2));
 
     // Beyond the resident patches nothing renders
     QVERIFY(!model.renderedHeightAt(TileMath::geoToWorld(QGeoCoordinate(-40.0, -120.0))).has_value());
@@ -1161,9 +1120,7 @@ void SurfaceModelTest::_renderedHeightFollowsStitchedEdges()
                 continue;
             }
             const int step = 1 << delta;
-            const auto eastHeight = [&](int row) {
-                return double(patch.heights.at((row * (gridSize + 1)) + gridSize));
-            };
+            const auto eastHeight = [&](int row) { return double(patch.heights.at((row * (gridSize + 1)) + gridSize)); };
             const QRectF rect = tileRect(patch.key);
             const double cell = rect.width() / gridSize;
             for (int base = 0; (base + step) <= gridSize; base += step) {
@@ -1218,11 +1175,9 @@ void SurfaceModelTest::_renderedTrianglesCoverARegionOnceAsDrawn()
             const int cellZoom = retiring.key.zoom + cellZoomDelta;
             for (const SurfaceModel::Patch& replacement : patches) {
                 const int zoomDelta = replacement.key.zoom - retiring.key.zoom;
-                if ((replacement.key.zoom > cellZoom) && ((replacement.key.x >> zoomDelta) == retiring.key.x) &&
-                    ((replacement.key.y >> zoomDelta) == retiring.key.y)) {
+                if ((replacement.key.zoom > cellZoom) && ((replacement.key.x >> zoomDelta) == retiring.key.x) && ((replacement.key.y >> zoomDelta) == retiring.key.y)) {
                     const int cellDelta = replacement.key.zoom - cellZoom;
-                    const QRectF cell = tileRect(
-                        TileMath::TileKey{replacement.key.x >> cellDelta, replacement.key.y >> cellDelta, cellZoom});
+                    const QRectF cell = tileRect(TileMath::TileKey{replacement.key.x >> cellDelta, replacement.key.y >> cellDelta, cellZoom});
                     const double inset = cell.width() * 0.03;
                     region = cell.adjusted(inset, inset, -inset, -inset);
                 }
@@ -1256,8 +1211,7 @@ void SurfaceModelTest::_renderedTrianglesCoverARegionOnceAsDrawn()
         const QPointF centroid = (triangle.corners[0] + triangle.corners[1] + triangle.corners[2]) / 3;
         const double height = (triangle.heights[0] + triangle.heights[1] + triangle.heights[2]) / 3;
         const double rendered = model.renderedHeightAt(centroid).value_or(qQNaN());
-        QVERIFY2(qAbs(height - rendered) < 1e-3,
-                 qPrintable(QStringLiteral("triangle at %1 m, surface at %2 m").arg(height).arg(rendered)));
+        QVERIFY2(qAbs(height - rendered) < 1e-3, qPrintable(QStringLiteral("triangle at %1 m, surface at %2 m").arg(height).arg(rendered)));
     }
 
     // Cut to the region the triangles have its area: all of it is covered, and none of it twice
@@ -1265,9 +1219,7 @@ void SurfaceModelTest::_renderedTrianglesCoverARegionOnceAsDrawn()
     const QList<DrapedPolygon::Vertex> covered = DrapedPolygon::Shape(ring).drape(triangles).area;
     double coveredArea = 0.0;
     for (qsizetype i = 0; (i + 2) < covered.count(); i += 3) {
-        coveredArea += qAbs(((covered[i + 1].x - covered[i].x) * (covered[i + 2].y - covered[i].y)) -
-                            ((covered[i + 1].y - covered[i].y) * (covered[i + 2].x - covered[i].x))) /
-                       2;
+        coveredArea += qAbs(((covered[i + 1].x - covered[i].x) * (covered[i + 2].y - covered[i].y)) - ((covered[i + 1].y - covered[i].y) * (covered[i + 2].x - covered[i].x))) / 2;
     }
     QVERIFY2(qAbs(coveredArea - (region.width() * region.height())) < (coveredArea * 1e-6),
              qPrintable(QStringLiteral("%1 of %2 m2 covered").arg(coveredArea).arg(region.width() * region.height())));

@@ -7,6 +7,7 @@
 #include "NMEASentence.h"
 
 namespace {
+
 constexpr size_t GSV_PAGE_COUNT_FIELD = 1;
 constexpr size_t GSV_PAGE_NUMBER_FIELD = 2;
 constexpr size_t GSV_SATELLITE_COUNT_FIELD = 3;
@@ -27,17 +28,17 @@ bool validNavigation(const NMEA::Sentence& input)
     if (input.type() == "GGA") {
         return NMEA::gga(input).has_value() || (input.count >= NMEA::Field::GGA_MIN_FIELDS && !status->valid);
     }
-    if (input.type() != "RMC" || input.count < NMEA::Field::RMC_MIN_FIELDS ||
-        !NMEA::rmcDate(input.fields[NMEA::Field::RMC_DATE])) {
+    if (input.type() != "RMC" || input.count < NMEA::Field::RMC_MIN_FIELDS || !NMEA::rmcDate(input.fields[NMEA::Field::RMC_DATE])) {
         return false;
     }
     return !status->valid || NMEA::rmc(input).has_value();
 }
+
 }  // namespace
 
 namespace NMEA {
-GPSConstellation satelliteConstellation(std::string_view talker, std::optional<int> systemId,
-                                        std::optional<int> satelliteId)
+
+GPSConstellation satelliteConstellation(std::string_view talker, std::optional<int> systemId, std::optional<int> satelliteId)
 {
     using Constellation = GPSConstellation;
     namespace Id = SatelliteIds;
@@ -52,8 +53,7 @@ GPSConstellation satelliteConstellation(std::string_view talker, std::optional<i
     constexpr int BEIDOU_UNAMBIGUOUS_FIRST_NMEA_ID = Id::QZSS_LAST_NMEA_ID + 1;
 
     if ((talker == "GP" || (talker == "GN" && (!systemId || *systemId == GPS_SYSTEM_ID))) && satelliteId &&
-        ((*satelliteId >= Id::SBAS_FIRST_NMEA_ID && *satelliteId <= Id::SBAS_LAST_NMEA_ID) ||
-         (*satelliteId >= Id::SBAS_FIRST_PRN && *satelliteId <= SBAS_LAST_PRN))) {
+        ((*satelliteId >= Id::SBAS_FIRST_NMEA_ID && *satelliteId <= Id::SBAS_LAST_NMEA_ID) || (*satelliteId >= Id::SBAS_FIRST_PRN && *satelliteId <= SBAS_LAST_PRN))) {
         return Constellation::SBAS;
     }
     if (talker == "GP") {
@@ -79,20 +79,20 @@ GPSConstellation satelliteConstellation(std::string_view talker, std::optional<i
     }
     if (systemId) {
         switch (*systemId) {
-            case GPS_SYSTEM_ID:
-                return Constellation::GPS;
-            case GLONASS_SYSTEM_ID:
-                return Constellation::GLONASS;
-            case GALILEO_SYSTEM_ID:
-                return Constellation::Galileo;
-            case BEIDOU_SYSTEM_ID:
-                return Constellation::BeiDou;
-            case QZSS_SYSTEM_ID:
-                return Constellation::QZSS;
-            case NAVIC_SYSTEM_ID:
-                return Constellation::NavIC;
-            default:
-                return Constellation::Unknown;
+        case GPS_SYSTEM_ID:
+            return Constellation::GPS;
+        case GLONASS_SYSTEM_ID:
+            return Constellation::GLONASS;
+        case GALILEO_SYSTEM_ID:
+            return Constellation::Galileo;
+        case BEIDOU_SYSTEM_ID:
+            return Constellation::BeiDou;
+        case QZSS_SYSTEM_ID:
+            return Constellation::QZSS;
+        case NAVIC_SYSTEM_ID:
+            return Constellation::NavIC;
+        default:
+            return Constellation::Unknown;
         }
     }
     if (!satelliteId) {
@@ -111,8 +111,7 @@ GPSConstellation satelliteConstellation(std::string_view talker, std::optional<i
     }
     // Qt's legacy BeiDou range starts at 201; u-blox extended QZSS ends at 202.
     // Without explicit context, neither interpretation is safe for 201/202.
-    if ((id >= BEIDOU_UNAMBIGUOUS_FIRST_NMEA_ID && id <= Id::BEIDOU_LEGACY_LAST_NMEA_ID) ||
-        (id >= Id::BEIDOU_EXTENDED_FIRST_NMEA_ID && id <= Id::BEIDOU_EXTENDED_LAST_NMEA_ID)) {
+    if ((id >= BEIDOU_UNAMBIGUOUS_FIRST_NMEA_ID && id <= Id::BEIDOU_LEGACY_LAST_NMEA_ID) || (id >= Id::BEIDOU_EXTENDED_FIRST_NMEA_ID && id <= Id::BEIDOU_EXTENDED_LAST_NMEA_ID)) {
         return Constellation::BeiDou;
     }
     if (id >= Id::GALILEO_FIRST_NMEA_ID && id <= Id::GALILEO_LAST_NMEA_ID) {
@@ -131,9 +130,8 @@ std::optional<GSV> gsv(const Sentence& input)
     const auto message = number<int>(f[GSV_PAGE_NUMBER_FIELD]);
     const auto count = number<int>(f[GSV_SATELLITE_COUNT_FIELD]);
     const auto system = satelliteConstellation(input.talker(), {}, {});
-    if (!total || !message || !count || (system == GPSConstellation::Unknown && input.talker() != "GN") || *total < 1 ||
-        *total > MAX_GSV_PAGES || *message < 1 || *message > *total || *count < 0 || *count > MAX_GSV_SATELLITES ||
-        *total != std::max(1, (*count + GSV_SATELLITES_PER_PAGE - 1) / GSV_SATELLITES_PER_PAGE)) {
+    if (!total || !message || !count || (system == GPSConstellation::Unknown && input.talker() != "GN") || *total < 1 || *total > MAX_GSV_PAGES || *message < 1 ||
+        *message > *total || *count < 0 || *count > MAX_GSV_SATELLITES || *total != std::max(1, (*count + GSV_SATELLITES_PER_PAGE - 1) / GSV_SATELLITES_PER_PAGE)) {
         return {};
     }
     const int entries = std::min(GSV_SATELLITES_PER_PAGE, *count - (*message - 1) * GSV_SATELLITES_PER_PAGE);
@@ -141,8 +139,7 @@ std::optional<GSV> gsv(const Sentence& input)
     const size_t fields = input.count - GSV_FIRST_SATELLITE_FIELD;
     const size_t satelliteSlots = fields / GSV_SATELLITE_FIELDS;
     const size_t trailingFields = fields % GSV_SATELLITE_FIELDS;
-    if (satelliteSlots < static_cast<size_t>(entries) || satelliteSlots > GSV_SATELLITES_PER_PAGE ||
-        trailingFields > 1) {
+    if (satelliteSlots < static_cast<size_t>(entries) || satelliteSlots > GSV_SATELLITES_PER_PAGE || trailingFields > 1) {
         return {};
     }
     const size_t signalIndex = GSV_FIRST_SATELLITE_FIELD + satelliteSlots * GSV_SATELLITE_FIELDS;
@@ -190,8 +187,7 @@ SatelliteAssembler::Update SatelliteAssembler::ingest(const Sentence& input, uin
     Update update{false, flushDue(receivedAtUs)};
     const auto complete = [&]() {
         auto epoch = flush();
-        update.completed.insert(update.completed.end(), std::make_move_iterator(epoch.begin()),
-                                std::make_move_iterator(epoch.end()));
+        update.completed.insert(update.completed.end(), std::make_move_iterator(epoch.begin()), std::make_move_iterator(epoch.end()));
     };
     if (validNavigation(input)) {
         const auto time = utcMilliseconds(input.fields[Field::UTC_TIME]);
@@ -244,8 +240,7 @@ SatelliteAssembler::Update SatelliteAssembler::ingest(const Sentence& input, uin
         if (explicitSystem == GPSConstellation::GPS) {
             reports[GPSConstellation::SBAS].timestamp = receivedAtUs;
         }
-        for (size_t index = Field::GSA_FIRST_SATELLITE; index < Field::GSA_FIRST_SATELLITE + Field::GSA_SATELLITE_SLOTS;
-             ++index) {
+        for (size_t index = Field::GSA_FIRST_SATELLITE; index < Field::GSA_FIRST_SATELLITE + Field::GSA_SATELLITE_SLOTS; ++index) {
             if (f[index].empty()) {
                 continue;
             }
@@ -266,8 +261,7 @@ SatelliteAssembler::Update SatelliteAssembler::ingest(const Sentence& input, uin
         if (reports.empty()) {
             return update;
         }
-        if (!_views.empty() && std::any_of(reports.begin(), reports.end(),
-                                           [this](const auto& report) { return _used.contains(report.first); })) {
+        if (!_views.empty() && std::any_of(reports.begin(), reports.end(), [this](const auto& report) { return _used.contains(report.first); })) {
             complete();
         }
         for (auto& [constellation, report] : reports) {
@@ -289,8 +283,7 @@ std::optional<uint64_t> SatelliteAssembler::deadlineUs() const
     if (!_batchStartedUs) {
         return std::nullopt;
     }
-    return std::min(*_batchStartedUs + static_cast<uint64_t>(BATCH_TIMEOUT.count()),
-                    _lastAcceptedUs + static_cast<uint64_t>(IDLE_TIMEOUT.count()));
+    return std::min(*_batchStartedUs + static_cast<uint64_t>(BATCH_TIMEOUT.count()), _lastAcceptedUs + static_cast<uint64_t>(IDLE_TIMEOUT.count()));
 }
 
 SatelliteEpoch SatelliteAssembler::flushDue(uint64_t nowUs)
@@ -344,4 +337,5 @@ SatelliteEpoch SatelliteAssembler::flush()
     _used.clear();
     return result;
 }
+
 }  // namespace NMEA

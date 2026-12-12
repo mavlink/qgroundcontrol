@@ -3,7 +3,7 @@
 #include "MAVLinkLib.h"
 #include "Vehicle.h"
 
-VehicleHygrometerFactGroup::VehicleHygrometerFactGroup(QObject *parent)
+VehicleHygrometerFactGroup::VehicleHygrometerFactGroup(QObject* parent)
     : FactGroup(1000, QStringLiteral(":/json/Vehicle/HygrometerFact.json"), parent)
 {
     _addFact(&_hygroTempFact);
@@ -15,20 +15,20 @@ VehicleHygrometerFactGroup::VehicleHygrometerFactGroup(QObject *parent)
     _hygroIDFact.setRawValue(std::numeric_limits<unsigned int>::quiet_NaN());
 }
 
-void VehicleHygrometerFactGroup::handleMessage(Vehicle *vehicle, const mavlink_message_t &message)
+void VehicleHygrometerFactGroup::handleMessage(Vehicle* vehicle, const mavlink_message_t& message)
 {
     Q_UNUSED(vehicle);
 
     switch (message.msgid) {
     case MAVLINK_MSG_ID_HYGROMETER_SENSOR:
-       _handleHygrometerSensor(message);
-       break;
+        _handleHygrometerSensor(message);
+        break;
     default:
         break;
     }
 }
 
-void VehicleHygrometerFactGroup::_handleHygrometerSensor(const mavlink_message_t &message)
+void VehicleHygrometerFactGroup::_handleHygrometerSensor(const mavlink_message_t& message)
 {
     mavlink_hygrometer_sensor_t hygrometer{};
     mavlink_msg_hygrometer_sensor_decode(&message, &hygrometer);

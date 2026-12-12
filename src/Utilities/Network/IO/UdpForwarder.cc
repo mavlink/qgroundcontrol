@@ -6,7 +6,9 @@
 
 QGC_LOGGING_CATEGORY(UdpForwarderLog, "Utilities.UdpForwarder")
 
-UdpForwarder::UdpForwarder(QObject* parent) : QObject(parent) {}
+UdpForwarder::UdpForwarder(QObject* parent)
+    : QObject(parent)
+{}
 
 bool UdpForwarder::configure(const QString& address, quint16 port)
 {

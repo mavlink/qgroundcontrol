@@ -1,19 +1,20 @@
 #include "SpeedSection.h"
-#include "SimpleMissionItem.h"
+
 #include "PlanMasterController.h"
-#include "Vehicle.h"
 #include "QmlObjectListModel.h"
+#include "SimpleMissionItem.h"
+#include "Vehicle.h"
 
 const char* SpeedSection::_flightSpeedName = "FlightSpeed";
 
 QMap<QString, FactMetaData*> SpeedSection::_metaDataMap;
 
 SpeedSection::SpeedSection(PlanMasterController* masterController, QObject* parent)
-    : Section               (masterController, parent)
-    , _available            (false)
-    , _dirty                (false)
-    , _specifyFlightSpeed   (false)
-    , _flightSpeedFact      (0, _flightSpeedName,   FactMetaData::valueTypeDouble)
+    : Section(masterController, parent)
+    , _available(false)
+    , _dirty(false)
+    , _specifyFlightSpeed(false)
+    , _flightSpeedFact(0, _flightSpeedName, FactMetaData::valueTypeDouble)
 {
     if (_metaDataMap.isEmpty()) {
         _metaDataMap = FactMetaData::createMapFromJsonFile(QStringLiteral(":/json/SpeedSection.FactMetaData.json"), nullptr /* metaDataParent */);
@@ -30,11 +31,11 @@ SpeedSection::SpeedSection(PlanMasterController* masterController, QObject* pare
     _flightSpeedFact.setMetaData(_metaDataMap[_flightSpeedName]);
     _flightSpeedFact.setRawValue(flightSpeed);
 
-    connect(this,               &SpeedSection::specifyFlightSpeedChanged,   this, &SpeedSection::settingsSpecifiedChanged);
-    connect(&_flightSpeedFact,  &Fact::rawValueChanged,                     this, &SpeedSection::_flightSpeedChanged);
+    connect(this, &SpeedSection::specifyFlightSpeedChanged, this, &SpeedSection::settingsSpecifiedChanged);
+    connect(&_flightSpeedFact, &Fact::rawValueChanged, this, &SpeedSection::_flightSpeedChanged);
 
-    connect(this,               &SpeedSection::specifyFlightSpeedChanged,   this, &SpeedSection::_updateSpecifiedFlightSpeed);
-    connect(&_flightSpeedFact,  &Fact::valueChanged,                        this, &SpeedSection::_updateSpecifiedFlightSpeed);
+    connect(this, &SpeedSection::specifyFlightSpeedChanged, this, &SpeedSection::_updateSpecifiedFlightSpeed);
+    connect(&_flightSpeedFact, &Fact::valueChanged, this, &SpeedSection::_updateSpecifiedFlightSpeed);
 }
 
 bool SpeedSection::settingsSpecified(void) const
@@ -72,7 +73,7 @@ void SpeedSection::setSpecifyFlightSpeed(bool specifyFlightSpeed)
 
 int SpeedSection::itemCount(void) const
 {
-    return _specifyFlightSpeed ? 1: 0;
+    return _specifyFlightSpeed ? 1 : 0;
 }
 
 void SpeedSection::appendSectionItems(QList<MissionItem*>& items, QObject* missionItemParent, int& seqNum)
@@ -80,17 +81,16 @@ void SpeedSection::appendSectionItems(QList<MissionItem*>& items, QObject* missi
     // IMPORTANT NOTE: If anything changes here you must also change SpeedSection::scanForSettings
 
     if (_specifyFlightSpeed) {
-        MissionItem* item = new MissionItem(seqNum++,
-                                            MAV_CMD_DO_CHANGE_SPEED,
-                                            MAV_FRAME_MISSION,
-                                            _masterController->controllerVehicle()->multiRotor() ? 1 /* groundspeed */ : 0 /* airspeed */,    // Change airspeed or groundspeed
-                                            _flightSpeedFact.rawValue().toDouble(),
-                                            -1,                                                                 // No throttle change
-                                            0,                                                                  // Absolute speed change
-                                            0, 0, 0,                                                            // param 5-7 not used
-                                            true,                                                               // autoContinue
-                                            false,                                                              // isCurrentItem
-                                            missionItemParent);
+        MissionItem* item = new MissionItem(
+            seqNum++, MAV_CMD_DO_CHANGE_SPEED, MAV_FRAME_MISSION,
+            _masterController->controllerVehicle()->multiRotor() ? 1 /* groundspeed */ : 0 /* airspeed */,  // Change airspeed or groundspeed
+            _flightSpeedFact.rawValue().toDouble(),
+            -1,                                                                                             // No throttle change
+            0,                                                                                              // Absolute speed change
+            0, 0, 0,                                                                                        // param 5-7 not used
+            true,                                                                                           // autoContinue
+            false,                                                                                          // isCurrentItem
+            missionItemParent);
         items.append(item);
     }
 }
@@ -110,7 +110,8 @@ bool SpeedSection::scanForSection(QmlObjectListModel* visualItems, int scanIndex
 
     // See SpeedSection::appendMissionItems for specs on what consitutes a known speed setting
 
-    if (missionItem.command() == MAV_CMD_DO_CHANGE_SPEED && missionItem.param3() == -1 && missionItem.param4() == 0 && missionItem.param5() == 0 && missionItem.param6() == 0 && missionItem.param7() == 0) {
+    if (missionItem.command() == MAV_CMD_DO_CHANGE_SPEED && missionItem.param3() == -1 && missionItem.param4() == 0 && missionItem.param5() == 0 && missionItem.param6() == 0 &&
+        missionItem.param7() == 0) {
         if (_masterController->controllerVehicle()->multiRotor() && missionItem.param1() != 1) {
             return false;
         } else if (_masterController->controllerVehicle()->fixedWing() && missionItem.param1() != 0) {
@@ -124,7 +125,6 @@ bool SpeedSection::scanForSection(QmlObjectListModel* visualItems, int scanIndex
 
     return false;
 }
-
 
 double SpeedSection::specifiedFlightSpeed(void) const
 {

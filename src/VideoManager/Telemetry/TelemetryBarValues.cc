@@ -12,8 +12,7 @@
 void TelemetryBarValues::readLayout()
 {
     _fields.clear();
-    for (const FactValueGrid::LayoutFact& fact :
-         FactValueGrid::layoutFacts(HorizontalFactValueGrid::telemetryBarSettingsGroup)) {
+    for (const FactValueGrid::LayoutFact& fact : FactValueGrid::layoutFacts(HorizontalFactValueGrid::telemetryBarSettingsGroup)) {
         _fields.append({fact.factGroupName, fact.factName});
     }
 }
@@ -45,8 +44,7 @@ std::optional<QList<TelemetryBarValues::Value>> TelemetryBarValues::read() const
             continue;
         }
         const Fact* const fact = factGroup->getFact(field.factName);
-        values.append(
-            {fact->shortDescription(), QStringLiteral("%1 %2").arg(fact->cookedValueString(), fact->cookedUnits())});
+        values.append({fact->shortDescription(), QStringLiteral("%1 %2").arg(fact->cookedValueString(), fact->cookedUnits())});
     }
     return values;
 }

@@ -98,13 +98,11 @@ void GstD3DContextBridge::logAdapterMatch(gint64 expectedLuid, gpointer gstDevic
 {
     const gint64 actualLuid = readAdapterLuid(gstDevice);
     if (actualLuid != expectedLuid) {
-        qCWarning(category()).noquote() << apiName() << "bridge: gst device LUID mismatch — QRhi LUID=" << expectedLuid
-                                        << "but wrapped device LUID=" << actualLuid
+        qCWarning(category()).noquote() << apiName() << "bridge: gst device LUID mismatch — QRhi LUID=" << expectedLuid << "but wrapped device LUID=" << actualLuid
                                         << "(zero-copy will appear corrupt)";
         return;
     }
-    qCInfo(category()).noquote() << apiName() << "bridge adapter LUID="
-                                 << QString::asprintf("0x%llx", static_cast<long long>(expectedLuid));
+    qCInfo(category()).noquote() << apiName() << "bridge adapter LUID=" << QString::asprintf("0x%llx", static_cast<long long>(expectedLuid));
 }
 
 #endif  // QGC_HAS_GST_D3D_GPU_PATH

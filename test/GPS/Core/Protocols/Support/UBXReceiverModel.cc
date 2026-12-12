@@ -13,6 +13,7 @@
 namespace GPSTest {
 
 namespace {
+
 constexpr uint8_t CFG_CLASS = 0x06;
 constexpr uint8_t CFG_RST = 0x04;
 constexpr uint8_t CFG_CFG = 0x09;
@@ -56,6 +57,7 @@ void appendConfigValue(QByteArray& bytes, uint32_t value, unsigned width)
         bytes.append(static_cast<char>(wide >> (8 * i)));
     }
 }
+
 }  // namespace
 
 UBXReceiverModel::UBXReceiverModel(GPSTestClock& clock)
@@ -70,53 +72,53 @@ UBXReceiverModel::UBXReceiverModel(Receiver model, GPSTestClock& clock)
     QByteArray moduleName = "NEO-M8P-2";
     bool modern = false;
     switch (model) {
-        case Receiver::M8PBase:
-            break;
-        case Receiver::F9P:
-            hardwareVersion = "00190000";
-            firmware = "HPG 1.32";
-            moduleName = "ZED-F9P";
-            modern = true;
-            break;
-        case Receiver::M8N:
-            firmware = "SPG 3.01";
-            moduleName = "NEO-M8N";
-            break;
-        case Receiver::M9N:
-            hardwareVersion = "00190000";
-            firmware = "SPG 4.04";
-            moduleName = "NEO-M9N";
-            modern = true;
-            break;
-        case Receiver::M10:
-            hardwareVersion = "000A0000";
-            firmware = "SPG 5.10";
-            moduleName = "MAX-M10S";
-            modern = true;
-            break;
-        case Receiver::M8PRover:
-            moduleName = "NEO-M8P-0";
-            break;
-        case Receiver::F9R:
-            hardwareVersion = "00190000";
-            firmware = "HPS 1.30";
-            moduleName = "ZED-F9R";
-            modern = true;
-            break;
-        case Receiver::Unidentified:
-            firmware = "UNKNOWN";
-            moduleName = "UNKNOWN";
-            break;
-        case Receiver::U6:
-            hardwareVersion = "00040007";
-            break;
-        case Receiver::M8NEarly:
-            break;
+    case Receiver::M8PBase:
+        break;
+    case Receiver::F9P:
+        hardwareVersion = "00190000";
+        firmware = "HPG 1.32";
+        moduleName = "ZED-F9P";
+        modern = true;
+        break;
+    case Receiver::M8N:
+        firmware = "SPG 3.01";
+        moduleName = "NEO-M8N";
+        break;
+    case Receiver::M9N:
+        hardwareVersion = "00190000";
+        firmware = "SPG 4.04";
+        moduleName = "NEO-M9N";
+        modern = true;
+        break;
+    case Receiver::M10:
+        hardwareVersion = "000A0000";
+        firmware = "SPG 5.10";
+        moduleName = "MAX-M10S";
+        modern = true;
+        break;
+    case Receiver::M8PRover:
+        moduleName = "NEO-M8P-0";
+        break;
+    case Receiver::F9R:
+        hardwareVersion = "00190000";
+        firmware = "HPS 1.30";
+        moduleName = "ZED-F9R";
+        modern = true;
+        break;
+    case Receiver::Unidentified:
+        firmware = "UNKNOWN";
+        moduleName = "UNKNOWN";
+        break;
+    case Receiver::U6:
+        hardwareVersion = "00040007";
+        break;
+    case Receiver::M8NEarly:
+        break;
     }
     legacy = !modern;
     module = moduleName.toStdString();
-    _presetIdentity = padded("EXT CORE", 30) + padded(hardwareVersion, 10) + padded("FWVER=" + firmware, 30) +
-                      padded(modern ? "PROTVER=27.31" : "PROTVER=20.30", 30) + padded("MOD=" + moduleName, 30);
+    _presetIdentity = padded("EXT CORE", 30) + padded(hardwareVersion, 10) + padded("FWVER=" + firmware, 30) + padded(modern ? "PROTVER=27.31" : "PROTVER=20.30", 30) +
+        padded("MOD=" + moduleName, 30);
     if (model == Receiver::U6) {
         _presetIdentity.truncate(40);
     } else if (model == Receiver::M8NEarly) {
@@ -161,9 +163,7 @@ void UBXReceiverModel::queueSurveyReply(SurveyReply reply)
         payload.append('\0');
     }
 
-    QByteArray bytes = _frame(UBX::Msg::NAV_SVIN.value(),
-                              std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(payload.constData()),
-                                                       static_cast<size_t>(payload.size())));
+    QByteArray bytes = _frame(UBX::Msg::NAV_SVIN.value(), std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(payload.constData()), static_cast<size_t>(payload.size())));
     if (reply == SurveyReply::BadChecksum) {
         bytes.back() ^= 0xff;
     }
@@ -198,13 +198,12 @@ void UBXReceiverModel::reset(ScriptedReceiver& receiver)
     _delayed.clear();
     receiver.setFixedBaudrate(115200);
     receiver.setFatalError(_readError);
-    receiver.setReadHandler(
-        [this, &receiver](uint8_t*, int, std::chrono::milliseconds) -> std::optional<GPSReadResult> {
-            if (!receiver.isCancelled() && !_readError) {
-                return std::nullopt;
-            }
-            return GPSReadResult{receiver.isCancelled() ? GPSReadStatus::Cancelled : GPSReadStatus::Error};
-        });
+    receiver.setReadHandler([this, &receiver](uint8_t*, int, std::chrono::milliseconds) -> std::optional<GPSReadResult> {
+        if (!receiver.isCancelled() && !_readError) {
+            return std::nullopt;
+        }
+        return GPSReadResult{receiver.isCancelled() ? GPSReadStatus::Cancelled : GPSReadStatus::Error};
+    });
 }
 
 void UBXReceiverModel::onProtocolReadWait(ScriptedReceiver& receiver, GPSDeadline deadline)
@@ -229,8 +228,7 @@ bool UBXReceiverModel::coalesceReads(const ScriptedReceiver& receiver) const
     return coalesceReplies;
 }
 
-void UBXReceiverModel::_queueResponse(ScriptedReceiver& receiver, const Response& response,
-                                      std::chrono::microseconds delay)
+void UBXReceiverModel::_queueResponse(ScriptedReceiver& receiver, const Response& response, std::chrono::microseconds delay)
 {
     if (_heldReply) {
         const Response held = *std::exchange(_heldReply, std::nullopt);
@@ -255,9 +253,7 @@ void UBXReceiverModel::_deliverDelayed(ScriptedReceiver& receiver)
 
 QByteArray UBXReceiverModel::_frame(uint8_t messageClass, uint8_t messageId, const QByteArray& payload)
 {
-    const auto frame =
-        ubxFrame(uint16_t(messageClass) | (uint16_t(messageId) << 8),
-                 {reinterpret_cast<const uint8_t*>(payload.constData()), static_cast<size_t>(payload.size())});
+    const auto frame = ubxFrame(uint16_t(messageClass) | (uint16_t(messageId) << 8), {reinterpret_cast<const uint8_t*>(payload.constData()), static_cast<size_t>(payload.size())});
     return QByteArray(reinterpret_cast<const char*>(frame.data()), static_cast<qsizetype>(frame.size()));
 }
 
@@ -280,10 +276,12 @@ QByteArray UBXReceiverModel::_identityPayload()
     }
     QByteArray version(70, '\0');
     std::memcpy(version.data(), "HPG 1.32", 8);
+    // clang-format off
     const std::string hardwareVersion = hardware.empty() ? (legacy                 ? "00080000"
                                                             : module == "ZED-X20P" ? "000B0000"
                                                                                    : "00190000")
                                                          : hardware;
+    // clang-format on
     if (hardwareVersion.size() == 8) {
         std::memcpy(version.data() + 30, hardwareVersion.data(), 8);
     } else {
@@ -307,8 +305,7 @@ QByteArray UBXReceiverModel::_identityPayload()
     return version;
 }
 
-void UBXReceiverModel::_queueAck(ScriptedReceiver& receiver, uint8_t messageId, bool accepted,
-                                 std::chrono::microseconds delay)
+void UBXReceiverModel::_queueAck(ScriptedReceiver& receiver, uint8_t messageId, bool accepted, std::chrono::microseconds delay)
 {
     Response response{_ackFrame(uint16_t(CFG_CLASS | (messageId << 8)), accepted)};
     if (messageId == CFG_VALSET && _delayNextValsetAck) {
@@ -335,8 +332,7 @@ std::optional<QByteArray> UBXReceiverModel::takeCommand(QByteArray& pending)
     return frame;
 }
 
-GPSWriteResult UBXReceiverModel::handleCommand(ScriptedReceiver& receiver, const QByteArray& command,
-                                               const ScriptedReceiver::WriteContext& context)
+GPSWriteResult UBXReceiverModel::handleCommand(ScriptedReceiver& receiver, const QByteArray& command, const ScriptedReceiver::WriteContext& context)
 {
     Q_UNUSED(context)
     if (!_handleFrame(receiver, command)) {
@@ -372,8 +368,7 @@ bool UBXReceiverModel::_handleFrame(ScriptedReceiver& receiver, const QByteArray
     if (message == UBX::Msg::MON_VER.value()) {
         identityBauds.push_back(hostBaud);
     }
-    if (configuration && message != UBX::Msg::CFG_VALGET.value() &&
-        !(message == UBX::Msg::CFG_TMODE3.value() && payload.isEmpty()) &&
+    if (configuration && message != UBX::Msg::CFG_VALGET.value() && !(message == UBX::Msg::CFG_TMODE3.value() && payload.isEmpty()) &&
         !(message == UBX::Msg::CFG_MSG.value() && payload.size() == 2)) {
         ++configurationWrites;
     }
@@ -390,16 +385,14 @@ bool UBXReceiverModel::_handleFrame(ScriptedReceiver& receiver, const QByteArray
         return _replyToReadback(receiver, CFG_TMODE3, response, TMODE_MODE);
     }
     if (message == UBX::Msg::CFG_VALGET.value()) {
-        if (payload.size() < 8 || payload.size() > 40 || ((payload.size() - 4) % 4) != 0 ||
-            payload.first(4) != QByteArray(4, '\0')) {
+        if (payload.size() < 8 || payload.size() > 40 || ((payload.size() - 4) % 4) != 0 || payload.first(4) != QByteArray(4, '\0')) {
             wireValid = false;
             return false;
         }
         QByteArray response = QByteArray::fromHex("01000000");
         for (qsizetype offset = 4; offset < payload.size(); offset += 4) {
             const uint32_t key = LittleEndian::read<uint32_t>(bytesOf(payload), offset).value_or(0);
-            if (std::ranges::find(unsupportedKeys, key) != unsupportedKeys.end() ||
-                (delayOptionalNak && key == SEC_JAMDET_SENSITIVITY_HI)) {
+            if (std::ranges::find(unsupportedKeys, key) != unsupportedKeys.end() || (delayOptionalNak && key == SEC_JAMDET_SENSITIVITY_HI)) {
                 _queueAck(receiver, CFG_VALGET, false);
                 return true;
             }
@@ -414,8 +407,7 @@ bool UBXReceiverModel::_handleFrame(ScriptedReceiver& receiver, const QByteArray
             const unsigned code = key >> 28;
             appendConfigValue(response, value, code <= 2 ? 1 : 1u << (code - 2));
         }
-        return _replyToReadback(receiver, CFG_VALGET, response,
-                                LittleEndian::read<uint32_t>(bytesOf(payload), 4).value_or(0));
+        return _replyToReadback(receiver, CFG_VALGET, response, LittleEndian::read<uint32_t>(bytesOf(payload), 4).value_or(0));
     }
 
     if (message == UBX::Msg::MON_VER.value()) {
@@ -509,9 +501,7 @@ bool UBXReceiverModel::_handleValset(ScriptedReceiver& receiver, uint16_t messag
         }
     }
 
-    const bool unsupported = std::ranges::any_of(settings, [this](const auto& setting) {
-        return std::ranges::find(unsupportedKeys, setting.first) != unsupportedKeys.end();
-    });
+    const bool unsupported = std::ranges::any_of(settings, [this](const auto& setting) { return std::ranges::find(unsupportedKeys, setting.first) != unsupportedKeys.end(); });
     if (unsupported && loseUnsupportedNak) {
         return true;
     }
@@ -520,8 +510,7 @@ bool UBXReceiverModel::_handleValset(ScriptedReceiver& receiver, uint16_t messag
         _delayNextValsetAck = true;
         reject = reject || delayOptionalNak;
     }
-    if (const auto rate = settings.find(RATE_MEAS);
-        rejectRtcmActivation && rate != settings.end() && rate->second == 1000) {
+    if (const auto rate = settings.find(RATE_MEAS); rejectRtcmActivation && rate != settings.end() && rate->second == 1000) {
         reject = true;
     }
     if (const auto duration = settings.find(TMODE_SVIN_MIN_DUR); duration != settings.end()) {
@@ -556,12 +545,10 @@ bool UBXReceiverModel::_handleValset(ScriptedReceiver& receiver, uint16_t messag
             reject = reject || rejectStart;
         }
     }
-    if (const auto messageRate = settings.find(UBX::Cfg::MSGOUT_RTCM_3X_TYPE1005.port(UBX::MsgOutPort::UART1).id);
-        messageRate != settings.end() && messageRate->second == 1) {
+    if (const auto messageRate = settings.find(UBX::Cfg::MSGOUT_RTCM_3X_TYPE1005.port(UBX::MsgOutPort::UART1).id); messageRate != settings.end() && messageRate->second == 1) {
         ++rtcmEnables;
     }
-    if (module == "NEO-M9N" &&
-        (settings.contains(UBX::Cfg::UART1OUTPROT_RTCM3X.id) || settings.contains(UBX::Cfg::USBOUTPROT_RTCM3X.id))) {
+    if (module == "NEO-M9N" && (settings.contains(UBX::Cfg::UART1OUTPROT_RTCM3X.id) || settings.contains(UBX::Cfg::USBOUTPROT_RTCM3X.id))) {
         reject = true;
     }
     if (!reject) {
@@ -570,8 +557,7 @@ bool UBXReceiverModel::_handleValset(ScriptedReceiver& receiver, uint16_t messag
             timeMode = mode->second;
         }
     }
-    if (const auto rate = settings.find(UBX::Cfg::UART1_BAUDRATE.id);
-        rate != settings.end() && receiverBaud != 0 && rate->second != receiverBaud) {
+    if (const auto rate = settings.find(UBX::Cfg::UART1_BAUDRATE.id); rate != settings.end() && receiverBaud != 0 && rate->second != receiverBaud) {
         if (!ignoreBaudChange) {
             receiverBaud = rate->second;
         } else {
@@ -598,8 +584,7 @@ bool UBXReceiverModel::_handleLegacyFrame(ScriptedReceiver& receiver, uint16_t m
         }
         navigationModel = static_cast<uint8_t>(payload[2]);
     } else if (message == UBX::Msg::CFG_PRT.value()) {
-        if (payload.size() != 40 || static_cast<uint8_t>(payload[0]) != PORT_UART1 ||
-            static_cast<uint8_t>(payload[20]) != PORT_USB) {
+        if (payload.size() != 40 || static_cast<uint8_t>(payload[0]) != PORT_UART1 || static_cast<uint8_t>(payload[20]) != PORT_USB) {
             wireValid = false;
             return false;
         }
@@ -629,8 +614,8 @@ bool UBXReceiverModel::_handleLegacyFrame(ScriptedReceiver& receiver, uint16_t m
         if (rateFault == RateAck::Ignored) {
             return true;
         }
-        unsupported = std::ranges::find(unsupportedMessages, output) != unsupportedMessages.end() ||
-                      (rejectRtcmActivation && (output & 0xff) == UBX::MsgClass::RTCM3 && payload[2] != 0);
+        unsupported =
+            std::ranges::find(unsupportedMessages, output) != unsupportedMessages.end() || (rejectRtcmActivation && (output & 0xff) == UBX::MsgClass::RTCM3 && payload[2] != 0);
         if (!unsupported) {
             messageRates[output] = static_cast<uint8_t>(payload[2]);
         }
@@ -647,10 +632,8 @@ bool UBXReceiverModel::_handleLegacyFrame(ScriptedReceiver& receiver, uint16_t m
     }
 
     const bool reject = message == UBX::Msg::CFG_VALSET.value() || unsupported ||
-                        (rejectRtcmActivation && message == UBX::Msg::CFG_RATE.value() &&
-                         LittleEndian::read<uint16_t>(bytesOf(payload), 0).value_or(0) == 1000);
-    if (!unsupported && message == UBX::Msg::CFG_MSG.value() &&
-        LittleEndian::read<uint16_t>(bytesOf(payload), 0).value_or(0) == UBX::Msg::RTCM3_1005.value() &&
+        (rejectRtcmActivation && message == UBX::Msg::CFG_RATE.value() && LittleEndian::read<uint16_t>(bytesOf(payload), 0).value_or(0) == 1000);
+    if (!unsupported && message == UBX::Msg::CFG_MSG.value() && LittleEndian::read<uint16_t>(bytesOf(payload), 0).value_or(0) == UBX::Msg::RTCM3_1005.value() &&
         static_cast<uint8_t>(payload[2]) > 0) {
         ++rtcmEnables;
     }
@@ -664,14 +647,12 @@ bool UBXReceiverModel::_handleLegacyFrame(ScriptedReceiver& receiver, uint16_t m
     return true;
 }
 
-bool UBXReceiverModel::_disableTimeMode(ScriptedReceiver& receiver, uint8_t messageId,
-                                        const std::function<void()>& apply)
+bool UBXReceiverModel::_disableTimeMode(ScriptedReceiver& receiver, uint8_t messageId, const std::function<void()>& apply)
 {
     if (staleDisableAck) {
         _queueAck(receiver, messageId, true);
     }
-    if (disableReply == DisableReply::Ack || disableReply == DisableReply::Timeout ||
-        disableReply == DisableReply::WrongAck || disableReply == DisableReply::CorruptAck) {
+    if (disableReply == DisableReply::Ack || disableReply == DisableReply::Timeout || disableReply == DisableReply::WrongAck || disableReply == DisableReply::CorruptAck) {
         timeMode = 0;
         if (!surveyStopStuck) {
             retainedSurveyDuration = 0;
@@ -733,53 +714,53 @@ bool UBXReceiverModel::_replyToReadback(ScriptedReceiver& receiver, uint8_t mess
 {
     const auto reply = faultReadbackKey == 0 || faultReadbackKey == key ? readbackReply : ReadbackReply::Value;
     switch (reply) {
-        case ReadbackReply::Value:
-            break;
-        case ReadbackReply::Nak:
-            _queueAck(receiver, messageId, false);
-            return true;
-        case ReadbackReply::Timeout:
-            return true;
-        case ReadbackReply::AckOnly:
-            _queueAck(receiver, messageId, true);
-            return true;
-        case ReadbackReply::WrongMessage:
-            messageId = messageId == CFG_VALGET ? CFG_TMODE3 : CFG_VALGET;
-            break;
-        case ReadbackReply::WrongKey:
-            payload[4] ^= 0x01;
-            break;
-        case ReadbackReply::WrongValue:
-            payload[messageId == CFG_VALGET ? 8 : 2] ^= 0x01;
-            break;
-        case ReadbackReply::WrongLayer:
-            payload[1] = 1;
-            break;
-        case ReadbackReply::WrongPosition:
-            payload[2] = 1;
-            break;
-        case ReadbackReply::WrongVersion:
-            payload[0] = 2;
-            break;
-        case ReadbackReply::Corrupt:
-            break;
-        case ReadbackReply::Truncated:
-            payload.chop(1);
-            break;
-        case ReadbackReply::DuplicateValue:
-            if (messageId == CFG_VALGET && payload.size() >= 9) {
-                payload.append(payload.sliced(4, 5));
-            }
-            break;
-        case ReadbackReply::Oversized:
-            payload.resize(1024, '\0');
-            break;
-        case ReadbackReply::WriteError:
-            return false;
-        case ReadbackReply::ReadError:
-            _readError = true;
-            receiver.setFatalError(true);
-            return true;
+    case ReadbackReply::Value:
+        break;
+    case ReadbackReply::Nak:
+        _queueAck(receiver, messageId, false);
+        return true;
+    case ReadbackReply::Timeout:
+        return true;
+    case ReadbackReply::AckOnly:
+        _queueAck(receiver, messageId, true);
+        return true;
+    case ReadbackReply::WrongMessage:
+        messageId = messageId == CFG_VALGET ? CFG_TMODE3 : CFG_VALGET;
+        break;
+    case ReadbackReply::WrongKey:
+        payload[4] ^= 0x01;
+        break;
+    case ReadbackReply::WrongValue:
+        payload[messageId == CFG_VALGET ? 8 : 2] ^= 0x01;
+        break;
+    case ReadbackReply::WrongLayer:
+        payload[1] = 1;
+        break;
+    case ReadbackReply::WrongPosition:
+        payload[2] = 1;
+        break;
+    case ReadbackReply::WrongVersion:
+        payload[0] = 2;
+        break;
+    case ReadbackReply::Corrupt:
+        break;
+    case ReadbackReply::Truncated:
+        payload.chop(1);
+        break;
+    case ReadbackReply::DuplicateValue:
+        if (messageId == CFG_VALGET && payload.size() >= 9) {
+            payload.append(payload.sliced(4, 5));
+        }
+        break;
+    case ReadbackReply::Oversized:
+        payload.resize(1024, '\0');
+        break;
+    case ReadbackReply::WriteError:
+        return false;
+    case ReadbackReply::ReadError:
+        _readError = true;
+        receiver.setFatalError(true);
+        return true;
     }
     QByteArray response = _frame(CFG_CLASS, messageId, payload);
     if (reply == ReadbackReply::Corrupt) {

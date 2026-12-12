@@ -108,8 +108,7 @@ public:
     /// Borrows this device's position source, which runs unless the mode is ReceiverOnly. The application owns
     /// permission requests and source creation; @a custom marks a plugin-provided source. @a altitudeDatum is the
     /// datum of the source's altitudes, applied to fixes that report their vertical accuracy.
-    void setInternalPositionSource(QGeoPositionInfoSource* source, SourceStatus status, bool custom = false,
-                                   GPSAltitudeDatum altitudeDatum = GPSAltitudeDatum::Unknown);
+    void setInternalPositionSource(QGeoPositionInfoSource* source, SourceStatus status, bool custom = false, GPSAltitudeDatum altitudeDatum = GPSAltitudeDatum::Unknown);
 
     /// The receiver publishes observations through @a producer and runs independently of selection; its observations
     /// must carry @a sessionId when it is nonzero. The binding lasts until the registration is reset.
@@ -121,9 +120,8 @@ public:
 
     qreal gcsPositionHorizontalAccuracy() const { return _published.horizontalAccuracy; }
 
-    std::optional<GPSObservation> acceptedObservation(
-        GPSObservation::PositionUse use = GPSObservation::PositionUse::GroundStation,
-        std::optional<std::chrono::milliseconds> maximumAge = std::nullopt) const;
+    std::optional<GPSObservation> acceptedObservation(GPSObservation::PositionUse use = GPSObservation::PositionUse::GroundStation,
+                                                      std::optional<std::chrono::milliseconds> maximumAge = std::nullopt) const;
 
     QGeoPositionInfoSource::Error gcsPositioningError() const { return _gcsPositioningError; }
 
@@ -158,9 +156,8 @@ private:
     void _updateStatus();
     void _emitChanges();
     void _setPositioningError(QGeoPositionInfoSource::Error error);
-    std::optional<GPSObservation> _accepted(
-        SelectedSource kind, GPSObservation::PositionUse use = GPSObservation::PositionUse::GroundStation,
-        std::optional<std::chrono::milliseconds> maximumAge = std::nullopt) const;
+    std::optional<GPSObservation> _accepted(SelectedSource kind, GPSObservation::PositionUse use = GPSObservation::PositionUse::GroundStation,
+                                            std::optional<std::chrono::milliseconds> maximumAge = std::nullopt) const;
     void _setupPositionSources();
     void _handlePermissionStatus(Qt::PermissionStatus permissionStatus);
     void _checkPermission();

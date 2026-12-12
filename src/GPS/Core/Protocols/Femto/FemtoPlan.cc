@@ -32,13 +32,9 @@ GPSCommandSequence sequence(std::span<const Command> commands)
 
 GPSCommandSequence fixedBase(const GPSEllipsoidPosition& position)
 {
-    const QByteArray line = "FIX POSITION " + gpsFixedDecimal(position.latitudeDegrees, 8) + ' ' +
-                            gpsFixedDecimal(position.longitudeDegrees, 8) + ' ' +
-                            gpsFixedDecimal(position.altitudeMeters, 5) + "\r\n";
-    return {
-        {command(ELLIPSOID_HEIGHTS),
-         gpsCommand(line, RESPONSE_TIMEOUT, reply(FIX_POSITION_ACCEPTED), {.label = "FIX POSITION (fixed position)"}),
-         command(GGA_OUTPUT)}};
+    const QByteArray line = "FIX POSITION " + gpsFixedDecimal(position.latitudeDegrees, 8) + ' ' + gpsFixedDecimal(position.longitudeDegrees, 8) + ' ' +
+        gpsFixedDecimal(position.altitudeMeters, 5) + "\r\n";
+    return {{command(ELLIPSOID_HEIGHTS), gpsCommand(line, RESPONSE_TIMEOUT, reply(FIX_POSITION_ACCEPTED), {.label = "FIX POSITION (fixed position)"}), command(GGA_OUTPUT)}};
 }
 
 }  // namespace Femto::Plan

@@ -31,6 +31,7 @@
 using namespace GPSTest;
 
 namespace {
+
 QString tlsError(QSslError::SslError code)
 {
     return QRegularExpression::escape(QSslError(code).errorString());
@@ -40,6 +41,7 @@ QByteArray sourceTableResponse()
 {
     return okResponse("STR;MP;Id;RTCM 3.2;;2;GPS;NET;USA;40;-74;0;1;gen;none;B;N;4800\r\nENDSOURCETABLE\r\n");
 }
+
 }  // namespace
 
 void NTRIPTlsTest::initTestCase()
@@ -60,21 +62,19 @@ void NTRIPTlsTest::initTestCase()
 
 void NTRIPTlsTest::_expectSelfSignedWarning()
 {
-    expectLogMessage("GPS.NTRIP.NTRIPHttpSession", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^TLS error: \"(?:%1|%2)\"$")
-                                            .arg(tlsError(QSslError::SelfSignedCertificate),
-                                                 tlsError(QSslError::SelfSignedCertificateInChain))));
+    expectLogMessage(
+        "GPS.NTRIP.NTRIPHttpSession", QtWarningMsg,
+        QRegularExpression(QStringLiteral("^TLS error: \"(?:%1|%2)\"$").arg(tlsError(QSslError::SelfSignedCertificate), tlsError(QSslError::SelfSignedCertificateInChain))));
 }
 
 void NTRIPTlsTest::_expectTlsWarnings(bool allowSelfSigned, bool mismatched)
 {
     const QRegularExpression policy(
-        mismatched
-            ? QStringLiteral("^TLS error: \"%1\"$").arg(tlsError(QSslError::HostNameMismatch))
-            : QRegularExpression::anchoredPattern(QRegularExpression::escape(
-                  allowSelfSigned ? QStringLiteral("Accepting self-signed certificate (user opted in)")
-                                  : QStringLiteral("Rejecting self-signed certificate (enable 'Accept self-signed "
-                                                   "certificates' to allow)"))));
+        mismatched ? QStringLiteral("^TLS error: \"%1\"$").arg(tlsError(QSslError::HostNameMismatch))
+                   : QRegularExpression::anchoredPattern(QRegularExpression::escape(
+                         allowSelfSigned ? QStringLiteral("Accepting self-signed certificate (user opted in)")
+                                         : QStringLiteral("Rejecting self-signed certificate (enable 'Accept self-signed "
+                                                          "certificates' to allow)"))));
     _expectSelfSignedWarning();
     expectLogMessage("GPS.NTRIP.NTRIPHttpSession", QtWarningMsg, policy);
 }
@@ -96,8 +96,7 @@ void NTRIPTlsTest::_selfSignedClassification_data()
     QTest::newRow("empty") << QList<QSslError>{} << false;
     QTest::newRow("self-signed") << QList{QSslError(QSslError::SelfSignedCertificate, selfSigned)} << true;
     QTest::newRow("self-signed-chain") << QList{QSslError(QSslError::SelfSignedCertificateInChain, selfSigned)} << true;
-    QList allowedErrors{QSslError(QSslError::SelfSignedCertificate, selfSigned),
-                        QSslError(QSslError::SelfSignedCertificateInChain, selfSigned)};
+    QList allowedErrors{QSslError(QSslError::SelfSignedCertificate, selfSigned), QSslError(QSslError::SelfSignedCertificateInChain, selfSigned)};
     const std::array trustErrors{
         std::pair{"local-issuer", QSslError::UnableToGetLocalIssuerCertificate},
         std::pair{"first-certificate", QSslError::UnableToVerifyFirstCertificate},
@@ -154,9 +153,7 @@ void NTRIPTlsTest::_certificatePolicy()
 {
     QFETCH(bool, allowSelfSigned);
     QFETCH(bool, mismatched);
-    ScriptedNTRIPCaster caster(ScriptedNTRIPCaster::Transport::Tls, mismatched
-                                                                        ? ScriptedNTRIPCaster::Certificate::Mismatched
-                                                                        : ScriptedNTRIPCaster::Certificate::Loopback);
+    ScriptedNTRIPCaster caster(ScriptedNTRIPCaster::Transport::Tls, mismatched ? ScriptedNTRIPCaster::Certificate::Mismatched : ScriptedNTRIPCaster::Certificate::Loopback);
     QVERIFY(caster.isListening());
     auto configuration = caster.connectionConfig();
     QVERIFY(!configuration.allowSelfSignedCerts);
@@ -229,8 +226,7 @@ void NTRIPTlsTest::_sourceTablePolicyChanges()
 {
     QFETCH(bool, duringFetch);
     // The certificate policy is the subject here; the session reports each TLS decision.
-    ignoreLogMessage("GPS.NTRIP.NTRIPHttpSession", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^(TLS error:|Accepting self-signed|Rejecting self-signed)")));
+    ignoreLogMessage("GPS.NTRIP.NTRIPHttpSession", QtWarningMsg, QRegularExpression(QStringLiteral("^(TLS error:|Accepting self-signed|Rejecting self-signed)")));
     ScriptedNTRIPCaster caster(ScriptedNTRIPCaster::Transport::Tls);
     QVERIFY(caster.isListening());
     auto configuration = caster.connectionConfig();
@@ -247,8 +243,7 @@ void NTRIPTlsTest::_sourceTablePolicyChanges()
     controller.fetch(configuration);
     if (!duringFetch) {
         respond();
-        QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success,
-                                  TestTimeout::mediumMs());
+        QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success, TestTimeout::mediumMs());
         QCOMPARE(controller.mountpointModel()->rowCount(), 1);
     } else {
         auto* connection = caster.waitForConnection();
@@ -262,15 +257,13 @@ void NTRIPTlsTest::_sourceTablePolicyChanges()
 
     configuration.allowSelfSignedCerts = false;
     controller.fetch(configuration);
-    QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Error,
-                              TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Error, TestTimeout::mediumMs());
     QCOMPARE(controller.mountpointModel()->rowCount(), 0);
 
     configuration.allowSelfSignedCerts = true;
     controller.fetch(configuration);
     respond();
-    QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success,
-                              TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success, TestTimeout::mediumMs());
     QCOMPARE(controller.mountpointModel()->rowCount(), 1);
 }
 
@@ -330,8 +323,7 @@ void NTRIPTlsTest::_retireAttempt()
         retire();
     }
     QTRY_VERIFY_WITH_TIMEOUT(retired, TestTimeout::mediumMs());
-    QTRY_VERIFY_WITH_TIMEOUT(!retiredPeer || retiredPeer->state() == QAbstractSocket::UnconnectedState,
-                             TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(!retiredPeer || retiredPeer->state() == QAbstractSocket::UnconnectedState, TestTimeout::mediumMs());
     deliverQueuedCalls();
     QCOMPARE(alive.isNull(), destroy);
     QVERIFY(connected.isEmpty());
@@ -395,8 +387,7 @@ void NTRIPTlsTest::_restartRetiresAttempt()
     const QByteArray request = active->waitForRequest();
     QVERIFY(request.startsWith("GET /TEST HTTP/1.1\r\n") && request.endsWith("\r\n\r\n"));
     _verifyTlsWarnings();
-    QTRY_VERIFY_WITH_TIMEOUT(!retiredPeer || retiredPeer->state() == QAbstractSocket::UnconnectedState,
-                             TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(!retiredPeer || retiredPeer->state() == QAbstractSocket::UnconnectedState, TestTimeout::mediumMs());
     QCOMPARE(handshakes, 2);
     QVERIFY(spy.notEmitted("connected", "correctionFrameReceived", "error"));
 
@@ -481,15 +472,11 @@ void NTRIPTlsTest::_certificatePinning()
     QFETCH(bool, pinned);
     QFETCH(bool, accepted);
     using Certificate = ScriptedNTRIPCaster::Certificate;
-    ScriptedNTRIPCaster caster(ScriptedNTRIPCaster::Transport::Tls,
-                               rotated ? Certificate::Rotated : Certificate::Loopback);
+    ScriptedNTRIPCaster caster(ScriptedNTRIPCaster::Transport::Tls, rotated ? Certificate::Rotated : Certificate::Loopback);
     QVERIFY(caster.isListening());
     const auto pinFor = [&caster](const QString& endpointHost, Certificate certificate) {
         const QSslCertificate leaf(ScriptedNTRIPCaster::certificatePem(certificate), QSsl::Pem);
-        return QStringLiteral("%1:%2|%3")
-            .arg(endpointHost)
-            .arg(caster.port())
-            .arg(QString::fromLatin1(leaf.digest(QCryptographicHash::Sha256).toHex()));
+        return QStringLiteral("%1:%2|%3").arg(endpointHost).arg(caster.port()).arg(QString::fromLatin1(leaf.digest(QCryptographicHash::Sha256).toHex()));
     };
     auto configuration = caster.connectionConfig();
     configuration.host = host;
@@ -505,11 +492,9 @@ void NTRIPTlsTest::_certificatePinning()
     QSignalSpy errors(&transport, &NTRIPTransport::error);
     _expectSelfSignedWarning();
     if (pinsNewCertificate) {
-        expectLogMessage("GPS.NTRIP.NTRIPHttpSession", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("^Accepting self-signed certificate \\(user opted in\\)$")));
+        expectLogMessage("GPS.NTRIP.NTRIPHttpSession", QtWarningMsg, QRegularExpression(QStringLiteral("^Accepting self-signed certificate \\(user opted in\\)$")));
     } else if (!accepted) {
-        expectLogMessage("GPS.NTRIP.NTRIPHttpSession", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("^Rejecting self-signed certificate that differs")));
+        expectLogMessage("GPS.NTRIP.NTRIPHttpSession", QtWarningMsg, QRegularExpression(QStringLiteral("^Rejecting self-signed certificate that differs")));
     }
     transport.start();
 

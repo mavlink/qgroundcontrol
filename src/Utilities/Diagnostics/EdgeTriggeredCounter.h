@@ -10,7 +10,9 @@ template <typename CountT = uint8_t>
 class EdgeTriggeredCounter
 {
 public:
-    explicit EdgeTriggeredCounter(CountT threshold) : _threshold(threshold) {}
+    explicit EdgeTriggeredCounter(CountT threshold)
+        : _threshold(threshold)
+    {}
 
     /// Returns true on the rising-edge crossing into >= threshold.
     bool record()

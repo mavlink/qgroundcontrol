@@ -1,10 +1,11 @@
 #include "RCChannelMonitorController.h"
-#include "Vehicle.h"
+
 #include "QGCLoggingCategory.h"
+#include "Vehicle.h"
 
 QGC_LOGGING_CATEGORY(RCChannelMonitorControllerLog, "QMLControls.RCChannelMonitorController")
 
-RCChannelMonitorController::RCChannelMonitorController(QObject *parent)
+RCChannelMonitorController::RCChannelMonitorController(QObject* parent)
     : FactPanelController(parent)
 {
     // qCDebug(RCChannelMonitorControllerLog) << Q_FUNC_INFO << this;

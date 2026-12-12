@@ -1,5 +1,7 @@
 #include "MAVLinkSigningKeys.h"
 
+#include <array>
+
 #include <QtCore/QCoreApplication>
 #include <QtCore/QCryptographicHash>
 #include <QtCore/QRandomGenerator>
@@ -7,7 +9,6 @@
 #include <QtCore/QSettings>
 #include <QtCore/QTimer>
 #include <QtNetwork/QPasswordDigestor>
-#include <array>
 
 #include "LinkInterface.h"
 #include "LinkManager.h"
@@ -23,7 +24,9 @@
 QGC_LOGGING_CATEGORY(MAVLinkSigningKeysLog, "MAVLink.SigningKeys")
 
 MAVLinkSigningKey::MAVLinkSigningKey(const QString& name, const MAVLinkSigning::SigningKey& keyBytes, QObject* parent)
-    : QObject(parent), _name(name), _keyBytes(keyBytes)
+    : QObject(parent)
+    , _name(name)
+    , _keyBytes(keyBytes)
 {
     qCDebug(MAVLinkSigningKeysLog) << "MAVLinkSigningKey ctor:" << _name;
 }
@@ -41,7 +44,9 @@ MAVLinkSigningKeys* MAVLinkSigningKeys::instance()
     return _mavlinkSigningKeysInstance();
 }
 
-MAVLinkSigningKeys::MAVLinkSigningKeys(QObject* parent) : QObject(parent), _keys(new QmlObjectListModel(this))
+MAVLinkSigningKeys::MAVLinkSigningKeys(QObject* parent)
+    : QObject(parent)
+    , _keys(new QmlObjectListModel(this))
 {
     qCDebug(MAVLinkSigningKeysLog) << "MAVLinkSigningKeys ctor";
 
@@ -157,8 +162,7 @@ bool MAVLinkSigningKeys::addKey(const QString& name, const QString& passphrase)
     // Fixed app salt → deterministic across installs: same passphrase yields same key on every GCS sharing the vehicle.
     const QByteArray salt(kPbkdf2Salt.constData(), kPbkdf2Salt.size());
     QByteArray utf8 = passphrase.toUtf8();
-    QByteArray derived = QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256, utf8, salt,
-                                                            _effectivePbkdf2Iterations(), kSigningKeySize);
+    QByteArray derived = QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256, utf8, salt, _effectivePbkdf2Iterations(), kSigningKeySize);
     QGC::secureZero(utf8);
     const auto key = MAVLinkSigning::makeSigningKey(derived);
     QGC::secureZero(derived);
@@ -364,8 +368,7 @@ QString MAVLinkSigningKeys::tryDetectKey(SigningController* controller, const ma
 
     const QString& hintName = snap.keyHint;
     if (!hintName.isEmpty()) {
-        if (const auto hintKey = keyBytesByName(hintName);
-            hintKey && MAVLinkSigning::verifySignature(*hintKey, message)) {
+        if (const auto hintKey = keyBytesByName(hintName); hintKey && MAVLinkSigning::verifySignature(*hintKey, message)) {
             const QByteArrayView kv(reinterpret_cast<const char*>(hintKey->data()), hintKey->size());
             if (controller->initSigningImmediate(kv, kPolicy, hintName)) {
                 controller->clearDetectCooldown();

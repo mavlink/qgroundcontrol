@@ -137,8 +137,7 @@ void TileMathTest::_mercatorScale()
     // Consistent with the projection: d(world.y)/d(ground meters) at 60 deg,
     // where ground meters are the meridian arc on the projection's own sphere
     const double dLatDeg = 0.0001;
-    const double worldDy =
-        geoToWorld(QGeoCoordinate(60.0 + dLatDeg, 0.0)).y() - geoToWorld(QGeoCoordinate(60.0, 0.0)).y();
+    const double worldDy = geoToWorld(QGeoCoordinate(60.0 + dLatDeg, 0.0)).y() - geoToWorld(QGeoCoordinate(60.0, 0.0)).y();
     const double groundDy = qDegreesToRadians(dLatDeg) * kEarthRadius;
     QCOMPARE_LT(qAbs((worldDy / groundDy) - mercatorScale(60.0)), 1e-3);
 

@@ -24,7 +24,7 @@ public:
     ///     @param hostAddress The IP address or hostname of the host to connect to.
     ///     @param port The port to connect to on the host.
     ///     @param parent The parent object.
-    explicit ADSBTCPLink(const QString &hostAddress, quint16 port = 30003, QObject *parent = nullptr);
+    explicit ADSBTCPLink(const QString& hostAddress, quint16 port = 30003, QObject* parent = nullptr);
 
     /// Destroys the ADSBTCPLink object.
     ~ADSBTCPLink();
@@ -35,11 +35,11 @@ public:
 signals:
     /// Emitted when an ADS-B vehicle update is received.
     ///     @param vehicleInfo The updated vehicle information.
-    void adsbVehicleUpdate(const ADSB::VehicleInfo_t &vehicleInfo);
+    void adsbVehicleUpdate(const ADSB::VehicleInfo_t& vehicleInfo);
 
     /// Emitted when an error occurs.
     ///     @param errorMsg The error message.
-    void errorOccurred(const QString &errorMsg, bool stopped = false);
+    void errorOccurred(const QString& errorMsg, bool stopped = false);
 
 private slots:
     /// Reads and parses lines from the TCP socket.
@@ -48,25 +48,25 @@ private slots:
 private:
     /// Parses a line of ADS-B data.
     ///     @param line The line to parse.
-    void _parseLine(const QString &line);
+    void _parseLine(const QString& line);
 
     /// Parses and emits the callsign from ADS-B data.
     ///     @param adsbInfo The ADS-B vehicle info structure to update.
     ///     @param values The values parsed from the line.
-    void _parseAndEmitCallsign(ADSB::VehicleInfo_t &adsbInfo, const QStringList &values);
+    void _parseAndEmitCallsign(ADSB::VehicleInfo_t& adsbInfo, const QStringList& values);
 
     /// Parses and emits the location from ADS-B data.
     ///     @param adsbInfo The ADS-B vehicle info structure to update.
     ///     @param values The values parsed from the line.
-    void _parseAndEmitLocation(ADSB::VehicleInfo_t &adsbInfo, const QStringList &values);
+    void _parseAndEmitLocation(ADSB::VehicleInfo_t& adsbInfo, const QStringList& values);
 
     /// Parses and emits the heading from ADS-B data.
     ///     @param adsbInfo The ADS-B vehicle info structure to update.
     ///     @param values The values parsed from the line.
-    void _parseAndEmitHeading(ADSB::VehicleInfo_t &adsbInfo, const QStringList &values);
+    void _parseAndEmitHeading(ADSB::VehicleInfo_t& adsbInfo, const QStringList& values);
 
     QString _hostAddress;
     quint16 _port = 30003;
 
-    QTcpSocket *_socket = nullptr;     ///< Pointer to the TCP socket used for connection
+    QTcpSocket* _socket = nullptr;  ///< Pointer to the TCP socket used for connection
 };

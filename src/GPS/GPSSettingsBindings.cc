@@ -66,8 +66,7 @@ NTRIPConfig ntripFromSettings(NTRIPSettings* settings, FactReader& read)
     connection.allowSelfSignedCerts = read(settings->ntripAllowSelfSignedCerts()).toBool();
     connection.pinnedCertificate = read(settings->ntripPinnedCertificate()).toString();
     configuration.filter.whitelist = read(settings->ntripWhitelist()).toString();
-    configuration.gga.source =
-        static_cast<NTRIPGgaReporter::PositionSource>(read(settings->ntripGgaPositionSource()).toInt());
+    configuration.gga.source = static_cast<NTRIPGgaReporter::PositionSource>(read(settings->ntripGgaPositionSource()).toInt());
     configuration.gga.interval = std::chrono::seconds(read(settings->ntripGgaIntervalSec()).toUInt());
     return configuration;
 }
@@ -83,26 +82,24 @@ GPSBaseStationConfig baseStationFromSettings(RTKSettings* settings, FactReader& 
                      .altitudeMeters = read(settings->fixedBasePositionAltitude()).toDouble()},
         .accuracyMeters = read(settings->fixedBasePositionAccuracy()).toFloat()};
     const GPSBaseStationConfig::SurveyIn surveyIn{
-        .accuracyMeters = read(settings->surveyInAccuracyLimit()).toDouble(),
-        .duration = std::chrono::seconds(read(settings->surveyInMinObservationDuration()).value<int64_t>())};
-    const GPSBaseStationConfig::ReceiverAveraging averaging{
-        .maximumDuration = std::chrono::seconds(read(settings->receiverAveragingDuration()).value<uint32_t>())};
+        .accuracyMeters = read(settings->surveyInAccuracyLimit()).toDouble(), .duration = std::chrono::seconds(read(settings->surveyInMinObservationDuration()).value<int64_t>())};
+    const GPSBaseStationConfig::ReceiverAveraging averaging{.maximumDuration = std::chrono::seconds(read(settings->receiverAveragingDuration()).value<uint32_t>())};
 
     GPSBaseStationConfig base{.compactObservations = read(settings->compactRtcmCorrections()).toBool()};
     switch (mode) {
-        case Mode::BaseFixed:
-            base.mode = fixed;
-            break;
-        case Mode::BaseReceiverAveraging:
-            base.mode = averaging;
-            break;
-        case Mode::BaseSurveyIn:
-            base.mode = surveyIn;
-            break;
-        default:
-            qCWarning(GPSSettingsBindingsLog) << "Invalid base mode; using survey-in";
-            base.mode = surveyIn;
-            break;
+    case Mode::BaseFixed:
+        base.mode = fixed;
+        break;
+    case Mode::BaseReceiverAveraging:
+        base.mode = averaging;
+        break;
+    case Mode::BaseSurveyIn:
+        base.mode = surveyIn;
+        break;
+    default:
+        qCWarning(GPSSettingsBindingsLog) << "Invalid base mode; using survey-in";
+        base.mode = surveyIn;
+        break;
     }
     return base;
 }
@@ -144,8 +141,7 @@ bool redacted(const Fact* fact)
 void logSetting(const Fact* fact)
 {
     const QString value = fact->rawValue().toString();
-    const QString shown =
-        !redacted(fact) ? value : (value.isEmpty() ? QStringLiteral("<empty>") : QStringLiteral("<set>"));
+    const QString shown = !redacted(fact) ? value : (value.isEmpty() ? QStringLiteral("<empty>") : QStringLiteral("<set>"));
     qCDebug(GPSSettingsBindingsLog).noquote() << fact->name() << "=" << shown;
 }
 
@@ -159,8 +155,7 @@ QList<Fact*> readFacts(Settings* settings, Configuration (*build)(Settings*, Fac
 
 /// Applies the built configuration to @a target now and whenever a Fact it reads changes, logging each value.
 template <typename Settings, typename Configuration, typename Target>
-void bind(Settings* settings, Configuration (*build)(Settings*, FactReader&), Target* target,
-          void (Target::*setter)(const Configuration&))
+void bind(Settings* settings, Configuration (*build)(Settings*, FactReader&), Target* target, void (Target::*setter)(const Configuration&))
 {
     const auto apply = [settings, build, target, setter]() {
         FactReader reader;
@@ -208,12 +203,9 @@ void GPSSettingsBindings::bindNtrip(NTRIPSettings* settings, NTRIPManager* ntrip
     }
     // Queued: the manager emits these inside its own operation (retrying, trusting a certificate), and storing the
     // Fact applies a new configuration to it, which must wait until that returns.
+    QObject::connect(ntrip, &NTRIPManager::enableRequested, ntrip, [settings]() { settings->ntripServerConnectEnabled()->setRawValue(true); }, Qt::QueuedConnection);
     QObject::connect(
-        ntrip, &NTRIPManager::enableRequested, ntrip,
-        [settings]() { settings->ntripServerConnectEnabled()->setRawValue(true); }, Qt::QueuedConnection);
-    QObject::connect(
-        ntrip, &NTRIPManager::certificatePinChanged, ntrip,
-        [settings](const QString& pin) { settings->ntripPinnedCertificate()->setRawValue(pin); }, Qt::QueuedConnection);
+        ntrip, &NTRIPManager::certificatePinChanged, ntrip, [settings](const QString& pin) { settings->ntripPinnedCertificate()->setRawValue(pin); }, Qt::QueuedConnection);
     bind(settings, ntripFromSettings, ntrip, &NTRIPManager::setConfiguration);
 }
 
@@ -224,8 +216,7 @@ void GPSSettingsBindings::bindReceiver(RTKSettings* settings, GPSReceiver* recei
     }
     // Stored at once: the receiver emits this at the end of its own operation, and takes another name of the port
     // that it is connected on without changing the connection.
-    QObject::connect(receiver, &GPSReceiver::serialDeviceRenamed, receiver,
-                     [settings](const QString& device) { settings->serialDevice()->setRawValue(device); });
+    QObject::connect(receiver, &GPSReceiver::serialDeviceRenamed, receiver, [settings](const QString& device) { settings->serialDevice()->setRawValue(device); });
     bind(settings, receiverFromSettings, receiver, &GPSReceiver::setConfiguration);
 }
 

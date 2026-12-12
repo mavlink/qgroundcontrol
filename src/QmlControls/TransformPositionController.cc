@@ -13,7 +13,7 @@ QGC_LOGGING_CATEGORY(TransformPositionControllerLog, "QMLControls.TransformPosit
 
 QMap<QString, FactMetaData*> TransformPositionController::_metaDataMap;
 
-TransformPositionController::TransformPositionController(QObject *parent)
+TransformPositionController::TransformPositionController(QObject* parent)
     : QObject(parent)
     , _latitudeFact(new Fact(0, _latitudeFactName, FactMetaData::valueTypeDouble, this))
     , _longitudeFact(new Fact(0, _longitudeFactName, FactMetaData::valueTypeDouble, this))
@@ -124,10 +124,13 @@ bool TransformPositionController::setFromDMS()
 
 bool TransformPositionController::setFromUTM()
 {
-    qCDebug(TransformPositionControllerLog) << _eastingFact->rawValue().toDouble() << _northingFact->rawValue().toDouble() << _zoneFact->rawValue().toInt() << (_hemisphereFact->rawValue().toInt() == 1);
+    qCDebug(TransformPositionControllerLog) << _eastingFact->rawValue().toDouble() << _northingFact->rawValue().toDouble() << _zoneFact->rawValue().toInt()
+                                            << (_hemisphereFact->rawValue().toInt() == 1);
     QGeoCoordinate newCoordinate;
-    if (QGCGeo::convertUTMToGeo(_eastingFact->rawValue().toDouble(), _northingFact->rawValue().toDouble(), _zoneFact->rawValue().toInt(), _hemisphereFact->rawValue().toInt() == 1, newCoordinate)) {
-        qCDebug(TransformPositionControllerLog) << _eastingFact->rawValue().toDouble() << _northingFact->rawValue().toDouble() << _zoneFact->rawValue().toInt() << (_hemisphereFact->rawValue().toInt() == 1) << newCoordinate;
+    if (QGCGeo::convertUTMToGeo(
+            _eastingFact->rawValue().toDouble(), _northingFact->rawValue().toDouble(), _zoneFact->rawValue().toInt(), _hemisphereFact->rawValue().toInt() == 1, newCoordinate)) {
+        qCDebug(TransformPositionControllerLog) << _eastingFact->rawValue().toDouble() << _northingFact->rawValue().toDouble() << _zoneFact->rawValue().toInt()
+                                                << (_hemisphereFact->rawValue().toInt() == 1) << newCoordinate;
         setCoordinate(newCoordinate);
         return true;
     }

@@ -1,7 +1,4 @@
 #include "QGCCachedFileDownload.h"
-#include "QGCFileDownload.h"
-#include "QGCFileHelper.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
@@ -9,13 +6,17 @@
 #include <QtNetwork/QNetworkDiskCache>
 #include <QtNetwork/QNetworkRequest>
 
+#include "QGCFileDownload.h"
+#include "QGCFileHelper.h"
+#include "QGCLoggingCategory.h"
+
 QGC_LOGGING_CATEGORY(QGCCachedFileDownloadLog, "Utilities.QGCCachedFileDownload")
 
 // ============================================================================
 // Construction / Destruction
 // ============================================================================
 
-QGCCachedFileDownload::QGCCachedFileDownload(const QString &cacheDirectory, QObject *parent)
+QGCCachedFileDownload::QGCCachedFileDownload(const QString& cacheDirectory, QObject* parent)
     : QObject(parent)
     , _fileDownload(new QGCFileDownload(this))
     , _diskCache(new QNetworkDiskCache(this))
@@ -24,23 +25,19 @@ QGCCachedFileDownload::QGCCachedFileDownload(const QString &cacheDirectory, QObj
 
     _initializeCache(cacheDirectory);
 
-    connect(_fileDownload, &QGCFileDownload::finished,
-            this, &QGCCachedFileDownload::_onDownloadFinished);
-    connect(_fileDownload, &QGCFileDownload::downloadProgress,
-            this, &QGCCachedFileDownload::_onDownloadProgress);
+    connect(_fileDownload, &QGCFileDownload::finished, this, &QGCCachedFileDownload::_onDownloadFinished);
+    connect(_fileDownload, &QGCFileDownload::downloadProgress, this, &QGCCachedFileDownload::_onDownloadProgress);
 }
 
-QGCCachedFileDownload::QGCCachedFileDownload(QObject *parent)
+QGCCachedFileDownload::QGCCachedFileDownload(QObject* parent)
     : QObject(parent)
     , _fileDownload(new QGCFileDownload(this))
     , _diskCache(new QNetworkDiskCache(this))
 {
     qCDebug(QGCCachedFileDownloadLog) << "Created without cache dir";
 
-    connect(_fileDownload, &QGCFileDownload::finished,
-            this, &QGCCachedFileDownload::_onDownloadFinished);
-    connect(_fileDownload, &QGCFileDownload::downloadProgress,
-            this, &QGCCachedFileDownload::_onDownloadProgress);
+    connect(_fileDownload, &QGCFileDownload::finished, this, &QGCCachedFileDownload::_onDownloadFinished);
+    connect(_fileDownload, &QGCFileDownload::downloadProgress, this, &QGCCachedFileDownload::_onDownloadProgress);
 }
 
 QGCCachedFileDownload::~QGCCachedFileDownload()
@@ -57,7 +54,7 @@ QString QGCCachedFileDownload::cacheDirectory() const
     return _diskCache->cacheDirectory();
 }
 
-void QGCCachedFileDownload::setCacheDirectory(const QString &directory)
+void QGCCachedFileDownload::setCacheDirectory(const QString& directory)
 {
     if (cacheDirectory() != directory) {
         _initializeCache(directory);
@@ -87,7 +84,7 @@ qint64 QGCCachedFileDownload::cacheSize() const
 // Cache Query Methods
 // ============================================================================
 
-bool QGCCachedFileDownload::isCached(const QString &url, int maxAgeSec) const
+bool QGCCachedFileDownload::isCached(const QString& url, int maxAgeSec) const
 {
     const QNetworkCacheMetaData metadata = _diskCache->metaData(QUrl::fromUserInput(url));
     if (!metadata.isValid()) {
@@ -106,9 +103,9 @@ bool QGCCachedFileDownload::isCached(const QString &url, int maxAgeSec) const
     return timestamp.addSecs(maxAgeSec) >= QDateTime::currentDateTime();
 }
 
-QString QGCCachedFileDownload::cachedPath(const QString &url) const
+QString QGCCachedFileDownload::cachedPath(const QString& url) const
 {
-    QIODevice *device = _diskCache->data(QUrl::fromUserInput(url));
+    QIODevice* device = _diskCache->data(QUrl::fromUserInput(url));
     if (device == nullptr) {
         return {};
     }
@@ -130,7 +127,7 @@ QString QGCCachedFileDownload::cachedPath(const QString &url) const
     return tempPath;
 }
 
-int QGCCachedFileDownload::cacheAge(const QString &url) const
+int QGCCachedFileDownload::cacheAge(const QString& url) const
 {
     const QDateTime timestamp = _getCacheTimestamp(url);
     if (!timestamp.isValid()) {
@@ -144,7 +141,7 @@ int QGCCachedFileDownload::cacheAge(const QString &url) const
 // Download Methods
 // ============================================================================
 
-bool QGCCachedFileDownload::download(const QString &url, int maxCacheAgeSec)
+bool QGCCachedFileDownload::download(const QString& url, int maxCacheAgeSec)
 {
     if (_running) {
         qCWarning(QGCCachedFileDownloadLog) << "Download already in progress";
@@ -201,7 +198,7 @@ bool QGCCachedFileDownload::download(const QString &url, int maxCacheAgeSec)
     return _startDownload(url, false, false);
 }
 
-bool QGCCachedFileDownload::downloadPreferCache(const QString &url)
+bool QGCCachedFileDownload::downloadPreferCache(const QString& url)
 {
     if (_running) {
         qCWarning(QGCCachedFileDownloadLog) << "Download already in progress";
@@ -232,7 +229,7 @@ bool QGCCachedFileDownload::downloadPreferCache(const QString &url)
     return _startDownload(url, false, true);
 }
 
-bool QGCCachedFileDownload::downloadNoCache(const QString &url)
+bool QGCCachedFileDownload::downloadNoCache(const QString& url)
 {
     if (_running) {
         qCWarning(QGCCachedFileDownloadLog) << "Download already in progress";
@@ -287,7 +284,7 @@ void QGCCachedFileDownload::clearCache()
     emit cacheSizeChanged(0);
 }
 
-bool QGCCachedFileDownload::removeFromCache(const QString &url)
+bool QGCCachedFileDownload::removeFromCache(const QString& url)
 {
     const bool removed = _diskCache->remove(QUrl::fromUserInput(url));
     if (removed) {
@@ -300,18 +297,14 @@ bool QGCCachedFileDownload::removeFromCache(const QString &url)
 // Private Slots
 // ============================================================================
 
-void QGCCachedFileDownload::_onDownloadFinished(bool success,
-                                                 const QString &localPath,
-                                                 const QString &errorMessage)
+void QGCCachedFileDownload::_onDownloadFinished(bool success, const QString& localPath, const QString& errorMessage)
 {
     if (_cancelRequested) {
         _cancelRequested = false;
         return;
     }
 
-    qCDebug(QGCCachedFileDownloadLog) << "Download finished - success:" << success
-                                       << "path:" << localPath
-                                       << "error:" << errorMessage;
+    qCDebug(QGCCachedFileDownloadLog) << "Download finished - success:" << success << "path:" << localPath << "error:" << errorMessage;
 
     if (success) {
         // Update cache timestamp
@@ -359,7 +352,7 @@ void QGCCachedFileDownload::_onDownloadProgress(qint64 bytesReceived, qint64 tot
 // Private Methods
 // ============================================================================
 
-void QGCCachedFileDownload::_initializeCache(const QString &directory)
+void QGCCachedFileDownload::_initializeCache(const QString& directory)
 {
     if (!directory.isEmpty()) {
         QDir().mkpath(directory);
@@ -385,7 +378,7 @@ void QGCCachedFileDownload::_setProgress(qreal progress)
     }
 }
 
-void QGCCachedFileDownload::_setErrorString(const QString &error)
+void QGCCachedFileDownload::_setErrorString(const QString& error)
 {
     if (_errorString != error) {
         _errorString = error;
@@ -401,7 +394,7 @@ void QGCCachedFileDownload::_setFromCache(bool fromCache)
     }
 }
 
-void QGCCachedFileDownload::_updateCacheTimestamp(const QString &url)
+void QGCCachedFileDownload::_updateCacheTimestamp(const QString& url)
 {
     QNetworkCacheMetaData metadata = _diskCache->metaData(QUrl::fromUserInput(url));
     if (metadata.isValid()) {
@@ -412,14 +405,14 @@ void QGCCachedFileDownload::_updateCacheTimestamp(const QString &url)
     }
 }
 
-QDateTime QGCCachedFileDownload::_getCacheTimestamp(const QString &url) const
+QDateTime QGCCachedFileDownload::_getCacheTimestamp(const QString& url) const
 {
     const QNetworkCacheMetaData metadata = _diskCache->metaData(QUrl::fromUserInput(url));
     if (!metadata.isValid()) {
         return {};
     }
 
-    const auto &attributes = metadata.attributes();
+    const auto& attributes = metadata.attributes();
     const auto it = attributes.find(QNetworkRequest::Attribute::User);
     if (it != attributes.end()) {
         return it->toDateTime();
@@ -428,7 +421,7 @@ QDateTime QGCCachedFileDownload::_getCacheTimestamp(const QString &url) const
     return {};
 }
 
-bool QGCCachedFileDownload::_startDownload(const QString &url, bool forceNetwork, bool preferCache)
+bool QGCCachedFileDownload::_startDownload(const QString& url, bool forceNetwork, bool preferCache)
 {
     _setRunning(true);
     _setProgress(0.0);
@@ -457,9 +450,7 @@ bool QGCCachedFileDownload::_startDownload(const QString &url, bool forceNetwork
     return true;
 }
 
-void QGCCachedFileDownload::_emitFinished(bool success,
-                                           const QString &path,
-                                           const QString &error)
+void QGCCachedFileDownload::_emitFinished(bool success, const QString& path, const QString& error)
 {
     emit finished(success, path, error, _fromCache);
 }

@@ -1,10 +1,10 @@
 #include "SDLTest.h"
 
+#include <QtCore/QRegularExpression>
+
 #include "JoystickSDL.h"
 #include "SDLJoystick.h"
 #include "SDLPlatform.h"
-
-#include <QtCore/QRegularExpression>
 
 void SDLTest::initTestCase()
 {
@@ -210,11 +210,10 @@ void SDLTest::_androidFunctionsTest()
     // Test permission request - on non-Android, callback should be called with true
     bool callbackCalled = false;
     bool grantedValue = false;
-    bool requestResult =
-        SDLPlatform::requestAndroidPermission(QStringLiteral("android.permission.CAMERA"), [&](bool granted) {
-            callbackCalled = true;
-            grantedValue = granted;
-        });
+    bool requestResult = SDLPlatform::requestAndroidPermission(QStringLiteral("android.permission.CAMERA"), [&](bool granted) {
+        callbackCalled = true;
+        grantedValue = granted;
+    });
 #ifdef Q_OS_ANDROID
     QVERIFY2(requestResult, "Permission request should be initiated on Android");
     // Note: On Android, callback is async, so we can't verify it immediately
@@ -382,9 +381,8 @@ void SDLTest::_gamepadAxisConversionTest()
 {
     // Test all standard axes (0-5 in SDL3)
     // 0=LeftX, 1=LeftY, 2=RightX, 3=RightY, 4=LeftTrigger, 5=RightTrigger
-    const QStringList expectedAxes = {QStringLiteral("leftx"),       QStringLiteral("lefty"),
-                                      QStringLiteral("rightx"),      QStringLiteral("righty"),
-                                      QStringLiteral("lefttrigger"), QStringLiteral("righttrigger")};
+    const QStringList expectedAxes = {
+        QStringLiteral("leftx"), QStringLiteral("lefty"), QStringLiteral("rightx"), QStringLiteral("righty"), QStringLiteral("lefttrigger"), QStringLiteral("righttrigger")};
     for (int i = 0; i < expectedAxes.size(); ++i) {
         QString axisStr = SDLJoystick::gamepadAxisToString(i);
         QVERIFY2(!axisStr.isEmpty(), qPrintable(QString("Axis %1 should have a name").arg(i)));

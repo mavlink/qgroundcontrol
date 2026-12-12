@@ -90,8 +90,7 @@ QList<QGeoCoordinate> lShape();
 /// @param spacingMeters Distance between waypoints
 /// @param heading Direction of path in degrees
 /// @return List of waypoint coordinates
-QList<QGeoCoordinate> waypointPath(const QGeoCoordinate& start, int count, double spacingMeters = 100.0,
-                                   double heading = 0.0);
+QList<QGeoCoordinate> waypointPath(const QGeoCoordinate& start, int count, double spacingMeters = 100.0, double heading = 0.0);
 
 }  // namespace Coord
 }  // namespace TestFixtures

@@ -1,14 +1,15 @@
 #pragma once
 
+#include <array>
+#include <cstdint>
+#include <optional>
+
 #include <QtCore/QByteArray>
 #include <QtCore/QByteArrayView>
 #include <QtCore/QDateTime>
 #include <QtCore/QHash>
 #include <QtCore/QString>
 #include <QtCore/QTimeZone>
-#include <array>
-#include <cstdint>
-#include <optional>
 
 #include "MAVLinkMessageType.h"
 
@@ -17,6 +18,7 @@ struct __mavlink_setup_signing_t;
 typedef struct __mavlink_setup_signing_t mavlink_setup_signing_t;
 
 namespace MAVLinkSigning {
+
 static constexpr int kSigningKeySize = 32;       // SHA-256 output / MAVLink secret_key size
 static constexpr int kSignatureHashBytes = 6;    // truncated SHA-256 in wire signature
 static constexpr int kSignaturePrefixBytes = 7;  // link_id(1) + timestamp(6) before hash
@@ -42,7 +44,8 @@ std::optional<SigningKey> makeSigningKey(QByteArrayView bytes);
 
 /// Acceptance policy used by SigningController/Channel public API; mapped to a libmavlink
 /// `mavlink_accept_unsigned_t` callback via `callbackForPolicy()`.
-enum class UnsignedAcceptancePolicy : uint8_t {
+enum class UnsignedAcceptancePolicy : uint8_t
+{
     Strict,   // RADIO_STATUS only (hop-by-hop). Default for confirmed-signing.
     Pending,  // RADIO_STATUS + HEARTBEAT + STATUSTEXT while awaiting enable/disable confirmation.
 };
@@ -54,13 +57,11 @@ bool insecureConnectionAcceptUnsignedCallback(const mavlink_status_t* status, ui
 mavlink_accept_unsigned_t callbackForPolicy(UnsignedAcceptancePolicy policy);
 
 /// Build a SETUP_SIGNING payload. Empty `keyBytes` produces a disable payload (zero key, zero timestamp).
-void createSetupSigning(mavlink_channel_t channel, mavlink_system_t target_system, QByteArrayView keyBytes,
-                        mavlink_setup_signing_t& setup_signing);
+void createSetupSigning(mavlink_channel_t channel, mavlink_system_t target_system, QByteArrayView keyBytes, mavlink_setup_signing_t& setup_signing);
 
 /// Encode a complete SETUP_SIGNING message ready to send. Empty `keyBytes` encodes a disable.
 /// Returns false if the channel is invalid.
-bool encodeSetupSigning(mavlink_channel_t channel, quint32 srcSysId, uint8_t srcCompId, mavlink_system_t target_system,
-                        QByteArrayView keyBytes, mavlink_message_t& message);
+bool encodeSetupSigning(mavlink_channel_t channel, quint32 srcSysId, uint8_t srcCompId, mavlink_system_t target_system, QByteArrayView keyBytes, mavlink_message_t& message);
 
 /// Returns true if the message has a MAVLink2 signature.
 bool isMessageSigned(const mavlink_message_t& message);

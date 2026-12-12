@@ -9,8 +9,7 @@
 #include "ElevationMapProvider.h"
 #include "TileMath.h"
 
-static_assert(TerrainTile::kZoom == QGCTerrainElevationProvider::kMaxZoom,
-              "terrain heights are read from the highest zoom of the published tiles");
+static_assert(TerrainTile::kZoom == QGCTerrainElevationProvider::kMaxZoom, "terrain heights are read from the highest zoom of the published tiles");
 static_assert(TerrainTile::kSizePixels == QGCTerrainElevationProvider::kTileSizePixels);
 static_assert(TerrainSample::kMaxLatitude <= TileMath::kMaxLatitude, "TileMath clamps latitudes beyond its own limit");
 
@@ -32,8 +31,7 @@ std::optional<TerrainTile> TerrainTile::fromImage(const QImage& tileImage)
         const uchar* const row = image.constScanLine(py);
         for (qsizetype px = 0; px < kSizePixels; px++) {
             const uchar* const rgb = row + (px * 3);
-            tile._heights.append(
-                static_cast<float>(QGCTerrainElevationProvider::terrariumHeight(rgb[0], rgb[1], rgb[2])));
+            tile._heights.append(static_cast<float>(QGCTerrainElevationProvider::terrariumHeight(rgb[0], rgb[1], rgb[2])));
         }
     }
     return tile;
@@ -64,10 +62,8 @@ std::optional<TerrainSample> TerrainSample::at(const QGeoCoordinate& coordinate)
     }
 
     TerrainSample sample;
-    sample._tile.x =
-        qBound(0, static_cast<int>(std::floor(x / TerrainTile::kSizePixels)), TerrainTile::kTilesPerSide - 1);
-    sample._tile.y =
-        qBound(0, static_cast<int>(std::floor(y / TerrainTile::kSizePixels)), TerrainTile::kTilesPerSide - 1);
+    sample._tile.x = qBound(0, static_cast<int>(std::floor(x / TerrainTile::kSizePixels)), TerrainTile::kTilesPerSide - 1);
+    sample._tile.y = qBound(0, static_cast<int>(std::floor(y / TerrainTile::kSizePixels)), TerrainTile::kTilesPerSide - 1);
 
     // A pixel's center is half a pixel in from its edges
     const double px = x - (static_cast<double>(sample._tile.x) * TerrainTile::kSizePixels) - 0.5;

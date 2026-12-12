@@ -260,7 +260,7 @@ void JsonHelperTest::_loadSaveGeoCoordinateArray_test()
     };
 
     QVariantList varPoints;
-    for (const auto &coord : originals) {
+    for (const auto& coord : originals) {
         varPoints.append(QVariant::fromValue(coord));
     }
 

@@ -24,8 +24,7 @@ inline void appendBinMessage(QByteArray& bytes, uint8_t type, const QByteArray& 
 
 /// Payload of the FMT message that declares a message type. \a length is that of a whole message, with its
 /// 3 byte header.
-inline QByteArray makeFmtPayloadStr(uint8_t type, uint8_t length, const char* name, const char* format,
-                                    const char* columns)
+inline QByteArray makeFmtPayloadStr(uint8_t type, uint8_t length, const char* name, const char* format, const char* columns)
 {
     QByteArray payload(86, '\0');
     payload[0] = static_cast<char>(type);
@@ -42,8 +41,7 @@ inline void appendGpsFormat(QByteArray& bytes)
 {
     // GPS: Q(TimeUS) + B(I) + B(Status) + L(Lat) + L(Lng) + e(Alt) = 22 byte payload
     appendBinMessage(bytes, kFmtType, makeFmtPayloadStr(kGpsType, 25, "GPS", "QBBLLe", "TimeUS,I,Status,Lat,Lng,Alt"));
-    appendBinMessage(bytes, kFmtType,
-                     makeFmtPayloadStr(kFmtuType, 44, "FMTU", "QBNN", "TimeUS,FmtType,UnitIds,MultIds"));
+    appendBinMessage(bytes, kFmtType, makeFmtPayloadStr(kFmtuType, 44, "FMTU", "QBNN", "TimeUS,FmtType,UnitIds,MultIds"));
 
     QByteArray units(41, '\0');
     units[8] = static_cast<char>(kGpsType);
@@ -53,8 +51,7 @@ inline void appendGpsFormat(QByteArray& bytes)
 }
 
 /// A GPS message at \a coordinate with its altitude. \a status 3 is a 3D fix.
-inline void appendGps(QByteArray& bytes, uint64_t timeUs, uint8_t instance, uint8_t status,
-                      const QGeoCoordinate& coordinate)
+inline void appendGps(QByteArray& bytes, uint64_t timeUs, uint8_t instance, uint8_t status, const QGeoCoordinate& coordinate)
 {
     QByteArray payload(22, '\0');
     const int32_t latRaw = qRound(coordinate.latitude() * 1.0e7);

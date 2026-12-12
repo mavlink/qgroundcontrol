@@ -9,11 +9,11 @@
 
 #include "TileImageSource.h"
 
+#include <memory>
+
 #include <QtCore/QFile>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
-
-#include <memory>
 
 #include "MapProvider.h"
 #include "QGCCacheTile.h"
@@ -46,10 +46,10 @@ bool isBingEmptyTile(int mapId, const QByteArray& data)
 }  // namespace
 
 TileImageSource::TileImageSource(const QString& mapType, QObject* parent, QNetworkAccessManager* networkManager)
-    : QObject(parent),
-      _mapType(mapType),
-      _mapId(UrlFactory::getMapIdFromProviderType(mapType)),
-      _networkManager(networkManager ? networkManager : new QNetworkAccessManager(this))
+    : QObject(parent)
+    , _mapType(mapType)
+    , _mapId(UrlFactory::getMapIdFromProviderType(mapType))
+    , _networkManager(networkManager ? networkManager : new QNetworkAccessManager(this))
 {
     getQGCMapEngine()->ensureInitialized();
 
@@ -58,8 +58,7 @@ TileImageSource::TileImageSource(const QString& mapType, QObject* parent, QNetwo
     }
 }
 
-QImage TileImageSource::imageWithin(const QImage& image, const TileMath::TileKey& imageKey,
-                                    const TileMath::TileKey& key)
+QImage TileImageSource::imageWithin(const QImage& image, const TileMath::TileKey& imageKey, const TileMath::TileKey& key)
 {
     const int levels = key.zoom - imageKey.zoom;
     if (levels <= 0) {
@@ -70,9 +69,7 @@ QImage TileImageSource::imageWithin(const QImage& image, const TileMath::TileKey
     const int column = key.x - (imageKey.x << levels);
     const int row = key.y - (imageKey.y << levels);
     // An image of fewer pixels than tiles at this depth has parts under a pixel: the last ones are the last pixel
-    return image.copy(QRect(qMin(qRound(column * width), image.width() - 1),
-                            qMin(qRound(row * height), image.height() - 1), qMax(1, qRound(width)),
-                            qMax(1, qRound(height))));
+    return image.copy(QRect(qMin(qRound(column * width), image.width() - 1), qMin(qRound(row * height), image.height() - 1), qMax(1, qRound(width)), qMax(1, qRound(height))));
 }
 
 int TileImageSource::requestTileImage(const TileMath::TileKey& key)
@@ -139,8 +136,7 @@ void TileImageSource::_lookUp(int requestId, const TileMath::TileKey& requestedK
     }
 }
 
-bool TileImageSource::_lookUpCoarserTile(int requestId, const TileMath::TileKey& requestedKey,
-                                         const TileMath::TileKey& key)
+bool TileImageSource::_lookUpCoarserTile(int requestId, const TileMath::TileKey& requestedKey, const TileMath::TileKey& key)
 {
     if ((key.zoom <= TileMath::kMinZoom) || ((requestedKey.zoom - key.zoom) >= kMaxCoarserTileLevels)) {
         return false;
@@ -226,9 +222,7 @@ void TileImageSource::_fetchFromNetwork(const TileMath::TileKey& key)
             }
         };
         if (reply->error() != QNetworkReply::NoError) {
-            _warnFailure(key, QStringLiteral("network error: %1 (http %2)")
-                                  .arg(reply->errorString())
-                                  .arg(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()));
+            _warnFailure(key, QStringLiteral("network error: %1 (http %2)").arg(reply->errorString()).arg(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()));
             failAll();
             return;
         }
@@ -241,12 +235,10 @@ void TileImageSource::_fetchFromNetwork(const TileMath::TileKey& key)
             _tilesWithoutImagery.insert(key);
             qCDebug(GeoMapTileImageSourceLog) << "tile" << key << "has no imagery, trying the tile it is within";
             for (const Waiter& waiter : waiters) {
-                if (!_pending.contains(waiter.requestId) ||
-                    _lookUpCoarserTile(waiter.requestId, waiter.requestedKey, key)) {
+                if (!_pending.contains(waiter.requestId) || _lookUpCoarserTile(waiter.requestId, waiter.requestedKey, key)) {
                     continue;
                 }
-                _warnFailure(waiter.requestedKey,
-                             QStringLiteral("no imagery in it or the %1 levels above it").arg(kMaxCoarserTileLevels));
+                _warnFailure(waiter.requestedKey, QStringLiteral("no imagery in it or the %1 levels above it").arg(kMaxCoarserTileLevels));
                 _finishFailed(waiter.requestId);
             }
             return;

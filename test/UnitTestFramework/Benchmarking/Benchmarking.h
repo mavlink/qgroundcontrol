@@ -4,9 +4,9 @@
 /// @brief Benchmarking helpers (Qt QBENCHMARK + nanobench) for unit tests.
 /// @see https://github.com/martinus/nanobench
 
-#include <QtTest/QTest>
-
 #include <nanobench.h>
+
+#include <QtTest/QTest>
 
 /// Run a nanobench benchmark. @p name describes it; the trailing block is measured.
 #define BENCH_QT(name, ...)                                        \
@@ -45,7 +45,8 @@ inline ankerl::nanobench::Bench thoroughConfig()
         for (int _qbench_warmup = 0; _qbench_warmup < (n); ++_qbench_warmup) { \
             code;                                                              \
         }                                                                      \
-        QBENCHMARK {                                                           \
+        QBENCHMARK                                                             \
+        {                                                                      \
             code;                                                              \
         }                                                                      \
     } while (0)

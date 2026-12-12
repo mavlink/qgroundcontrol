@@ -17,7 +17,9 @@
 
 QGC_LOGGING_CATEGORY(GeoMapGeoSceneLog, "GeoMap.GeoScene")
 
-GeoScene::GeoScene(QObject* parent) : QObject(parent) {}
+GeoScene::GeoScene(QObject* parent)
+    : QObject(parent)
+{}
 
 void GeoScene::setCamera(GeoMapCamera* camera)
 {
@@ -95,8 +97,7 @@ QVector3D GeoScene::scenePositionFor(const QGeoCoordinate& coordinate) const
 {
     const QPointF world = worldFor(coordinate);
     const double altitude = std::isfinite(coordinate.altitude()) ? coordinate.altitude() : 0.0;
-    return QVector3D(static_cast<float>(world.x() - _origin.x()), static_cast<float>(world.y() - _origin.y()),
-                     static_cast<float>(altitude * verticalScale()));
+    return QVector3D(static_cast<float>(world.x() - _origin.x()), static_cast<float>(world.y() - _origin.y()), static_cast<float>(altitude * verticalScale()));
 }
 
 QVariant GeoScene::screenPositionFor(const QGeoCoordinate& coordinate) const
@@ -110,17 +111,14 @@ QVariant GeoScene::screenPositionFor(const QGeoCoordinate& coordinate) const
     return screen ? QVariant(*screen) : QVariant();
 }
 
-QGeoCoordinate GeoScene::centerForCoordinateAtScreenPoint(const QGeoCoordinate& coordinate, const QPointF& screenPos,
-                                                          double centerElevation) const
+QGeoCoordinate GeoScene::centerForCoordinateAtScreenPoint(const QGeoCoordinate& coordinate, const QPointF& screenPos, double centerElevation) const
 {
     if (!_camera) {
         return {};
     }
     const double altitude = std::isfinite(coordinate.altitude()) ? coordinate.altitude() : 0.0;
-    const double pivotElevation =
-        std::isfinite(centerElevation) ? centerElevation * verticalScale() * _terrainScale : centerElevation;
-    return _camera->centerForCoordinateAtScreenPoint(coordinate, screenPos, altitude * verticalScale() * _terrainScale,
-                                                     pivotElevation);
+    const double pivotElevation = std::isfinite(centerElevation) ? centerElevation * verticalScale() * _terrainScale : centerElevation;
+    return _camera->centerForCoordinateAtScreenPoint(coordinate, screenPos, altitude * verticalScale() * _terrainScale, pivotElevation);
 }
 
 void GeoScene::_maybeReanchor()

@@ -21,16 +21,14 @@ GstElement* makeConversionElement(const QByteArray& factoryName, const GstQgc::R
     if (!factoryName.isEmpty()) {
         const char* const name = factoryName.constData();
         const GStreamer::GstFactoryPtr factory = GStreamer::adoptFactory(gst_element_factory_find(name));
-        if (factory && !GstQgc::converterSuitsRenderTarget(
-                           gst_plugin_feature_get_plugin_name(GST_PLUGIN_FEATURE(factory.get())), name, target)) {
-            qCWarning(GstQgcGpuBinLog) << "conversion element" << name << "would draw on the device Qt renders with"
-                                       << GstQgc::toString(target.backend) << "- falling through to defaults";
+        if (factory && !GstQgc::converterSuitsRenderTarget(gst_plugin_feature_get_plugin_name(GST_PLUGIN_FEATURE(factory.get())), name, target)) {
+            qCWarning(GstQgcGpuBinLog) << "conversion element" << name << "would draw on the device Qt renders with" << GstQgc::toString(target.backend)
+                                       << "- falling through to defaults";
         } else if (GstElement* e = factory ? gst_element_factory_create(factory.get(), NULL) : NULL) {
             qCDebug(GstQgcGpuBinLog) << "Using conversion element override" << name;
             return e;
         } else {
-            qCWarning(GstQgcGpuBinLog) << "conversion element" << name
-                                       << "factory missing - falling through to defaults";
+            qCWarning(GstQgcGpuBinLog) << "conversion element" << name << "factory missing - falling through to defaults";
         }
     }
     // These SoCs' decoders output proprietary layouts under plain video/x-raw formats, which only their converter
@@ -68,8 +66,7 @@ bool linkChain(std::initializer_list<GstElement*> chain)
 // Adds the bin's head, which converts and scales system memory into what qgcqvideosink offers (scaling lets its
 // square-pixel caps take non-square-pixel sources) and passes GPU memory through. Before GStreamer 1.22 that's
 // videoconvert ! videoscale; @p head and @p tail are its ends.
-bool addConverter(GstElement* bin, const QByteArray& factoryName, const GstQgc::RenderTarget& target, GstElement*& head,
-                  GstElement*& tail)
+bool addConverter(GstElement* bin, const QByteArray& factoryName, const GstQgc::RenderTarget& target, GstElement*& head, GstElement*& tail)
 {
     if (GstElement* const converter = makeConversionElement(factoryName, target)) {
         head = tail = addToBin(bin, converter);
@@ -86,20 +83,17 @@ bool addConverter(GstElement* bin, const QByteArray& factoryName, const GstQgc::
 GstElement* makeMemorySwitch()
 {
     GstElement* memorySwitch = gst_element_factory_make("switchbin", NULL);
-    GstElement* upload =
-        gst_parse_bin_from_description_full("glupload ! glcolorconvert", TRUE, NULL, GST_PARSE_FLAG_FATAL_ERRORS, NULL);
+    GstElement* upload = gst_parse_bin_from_description_full("glupload ! glcolorconvert", TRUE, NULL, GST_PARSE_FLAG_FATAL_ERRORS, NULL);
     if (!memorySwitch || !upload) {
         gst_clear_object(&memorySwitch);
         gst_clear_object(&upload);
         return NULL;
     }
     const GStreamer::GstCapsPtr direct = GStreamer::adoptCaps(gst_caps_from_string("video/x-raw(memory:DMABuf)"));
-    const GStreamer::GstCapsPtr uploaded =
-        GStreamer::adoptCaps(gst_caps_from_string("video/x-raw(memory:GLMemory); video/x-raw"));
+    const GStreamer::GstCapsPtr uploaded = GStreamer::adoptCaps(gst_caps_from_string("video/x-raw(memory:GLMemory); video/x-raw"));
     g_object_set(memorySwitch, "num-paths", (guint) 2, NULL);
     // The path takes ownership of the upload chain.
-    gst_child_proxy_set(GST_CHILD_PROXY(memorySwitch), "path0::caps", direct.get(), "path1::caps", uploaded.get(),
-                        "path1::element", upload, NULL);
+    gst_child_proxy_set(GST_CHILD_PROXY(memorySwitch), "path0::caps", direct.get(), "path1::caps", uploaded.get(), "path1::element", upload, NULL);
     return memorySwitch;
 }
 
@@ -115,18 +109,15 @@ GstQgc::GpuBinMode selectBinVariant(const GstQgc::SinkEnvironment& environment)
         qCDebug(GstQgcGpuBinLog) << "no switchbin: using the glupload GPU bin, where gst-gl imports DMABuf";
         return GstQgc::GpuBinMode::GlUpload;
     }
-    if ((mode == GstQgc::GpuBinMode::D3D12Convert) &&
-        (!GStreamer::hasElementFactory("d3d12upload") || !GStreamer::hasElementFactory("d3d12convert"))) {
+    if ((mode == GstQgc::GpuBinMode::D3D12Convert) && (!GStreamer::hasElementFactory("d3d12upload") || !GStreamer::hasElementFactory("d3d12convert"))) {
         qCWarning(GstQgcGpuBinLog) << "Qt renders with Direct3D12 but d3d12upload/d3d12convert are missing: using the "
                                       "passthrough GPU bin, which takes system memory";
         return GstQgc::GpuBinMode::Passthrough;
     }
     if (mode != preference.mode) {
-        qCDebug(GstQgcGpuBinLog) << "Qt renders with" << GstQgc::toString(target.backend) << "EGL" << target.egl
-                                 << "- using the" << GstQgc::gpuBinName(mode) << "GPU bin";
+        qCDebug(GstQgcGpuBinLog) << "Qt renders with" << GstQgc::toString(target.backend) << "EGL" << target.egl << "- using the" << GstQgc::gpuBinName(mode) << "GPU bin";
     } else if (preference.explicitChoice && (GstQgc::selectGpuBin({.mode = mode}, target) != mode)) {
-        qCWarning(GstQgcGpuBinLog) << "QGC_GST_GPU_BIN forces a GPU bin Qt's renderer doesn't suit:"
-                                   << GstQgc::toString(target.backend) << "EGL" << target.egl;
+        qCWarning(GstQgcGpuBinLog) << "QGC_GST_GPU_BIN forces a GPU bin Qt's renderer doesn't suit:" << GstQgc::toString(target.backend) << "EGL" << target.egl;
     }
     return mode;
 }
@@ -147,10 +138,8 @@ GstElement* buildChain(GstElement* bin, const GstQgc::SinkBinConfig& config)
     if (config.environment) {
         GstQgc::setSinkEnvironment(videosink, *config.environment);
     }
-    const GstQgc::SinkEnvironment environment =
-        config.environment ? *config.environment : GstQgc::currentSinkEnvironment();
-    const GstQgc::GpuBinMode gpuBin =
-        config.gpuZeroCopy ? selectBinVariant(environment) : GstQgc::GpuBinMode::Passthrough;
+    const GstQgc::SinkEnvironment environment = config.environment ? *config.environment : GstQgc::currentSinkEnvironment();
+    const GstQgc::GpuBinMode gpuBin = config.gpuZeroCopy ? selectBinVariant(environment) : GstQgc::GpuBinMode::Passthrough;
     GstQgc::configureSinkCaps(videosink, gpuBin, !config.disablePar);
 
     GstElement* head = NULL;
@@ -186,15 +175,13 @@ GstElement* buildChain(GstElement* bin, const GstQgc::SinkBinConfig& config)
         tail = linkChain({tail, upload, convert}) ? convert : NULL;
     }
     const GStreamer::GstPadPtr headPad = GStreamer::adoptPad(gst_element_get_static_pad(head, "sink"));
-    GstPad* const ghost =
-        (tail && linkChain({tail, videosink}) && headPad) ? gst_ghost_pad_new("sink", headPad.get()) : NULL;
+    GstPad* const ghost = (tail && linkChain({tail, videosink}) && headPad) ? gst_ghost_pad_new("sink", headPad.get()) : NULL;
     // The bin takes the floating pad over, and drops it when it refuses it.
     if (!ghost || !gst_element_add_pad(bin, ghost)) {
         qCWarning(GstQgcGpuBinLog) << "Failed to link/ghost the qgcqvideosink chain";
         return NULL;
     }
-    qCDebug(GstQgcGpuBinLog) << "Built" << GST_OBJECT_NAME(bin) << "as the"
-                             << (config.gpuZeroCopy ? GstQgc::gpuBinName(gpuBin) : "CPU") << "variant"
+    qCDebug(GstQgcGpuBinLog) << "Built" << GST_OBJECT_NAME(bin) << "as the" << (config.gpuZeroCopy ? GstQgc::gpuBinName(gpuBin) : "CPU") << "variant"
                              << (config.disablePar ? "(non-square pixels allowed)" : "");
     return videosink;
 }

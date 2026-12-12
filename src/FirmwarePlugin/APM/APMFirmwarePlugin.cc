@@ -31,7 +31,7 @@
 
 QGC_LOGGING_CATEGORY(APMFirmwarePluginLog, "FirmwarePlugin.APMFirmwarePlugin")
 
-APMFirmwarePlugin::APMFirmwarePlugin(QObject *parent)
+APMFirmwarePlugin::APMFirmwarePlugin(QObject* parent)
     : FirmwarePlugin(parent)
 {
     // clang-format off
@@ -56,12 +56,9 @@ APMFirmwarePlugin::APMFirmwarePlugin(QObject *parent)
     updateAvailableFlightModes(modeList);
 }
 
-APMFirmwarePlugin::~APMFirmwarePlugin()
-{
+APMFirmwarePlugin::~APMFirmwarePlugin() {}
 
-}
-
-AutoPilotPlugin* APMFirmwarePlugin::autopilotPlugin(Vehicle *vehicle) const
+AutoPilotPlugin* APMFirmwarePlugin::autopilotPlugin(Vehicle* vehicle) const
 {
     return new APMAutoPilotPlugin(vehicle, vehicle);
 }
@@ -85,12 +82,12 @@ bool APMFirmwarePlugin::isCapable(const Vehicle* vehicle, FirmwareCapabilities c
     return (capabilities & available) == capabilities;
 }
 
-QStringList APMFirmwarePlugin::flightModes(Vehicle *vehicle) const
+QStringList APMFirmwarePlugin::flightModes(Vehicle* vehicle) const
 {
     Q_UNUSED(vehicle)
     QStringList flightModesList;
-    for (const FirmwareFlightMode &mode : _flightModeList) {
-        if (mode.canBeSet){
+    for (const FirmwareFlightMode& mode : _flightModeList) {
+        if (mode.canBeSet) {
             flightModesList += mode.mode_name;
         }
     }
@@ -107,15 +104,15 @@ QString APMFirmwarePlugin::flightMode(uint8_t base_mode, uint32_t custom_mode) c
     return flightMode;
 }
 
-bool APMFirmwarePlugin::setFlightMode(const QString &flightMode, uint8_t *base_mode, uint32_t *custom_mode) const
+bool APMFirmwarePlugin::setFlightMode(const QString& flightMode, uint8_t* base_mode, uint32_t* custom_mode) const
 {
     *base_mode = 0;
     *custom_mode = 0;
 
     bool found = false;
 
-    for (const FirmwareFlightMode &mode: _flightModeList){
-        if (flightMode.compare(mode.mode_name, Qt::CaseInsensitive) == 0){
+    for (const FirmwareFlightMode& mode : _flightModeList) {
+        if (flightMode.compare(mode.mode_name, Qt::CaseInsensitive) == 0) {
             *base_mode = MAV_MODE_FLAG_CUSTOM_MODE_ENABLED;
             *custom_mode = mode.custom_mode;
             found = true;
@@ -130,7 +127,7 @@ bool APMFirmwarePlugin::setFlightMode(const QString &flightMode, uint8_t *base_m
     return found;
 }
 
-void APMFirmwarePlugin::_handleIncomingParamValue(Vehicle *vehicle, mavlink_message_t *message)
+void APMFirmwarePlugin::_handleIncomingParamValue(Vehicle* vehicle, mavlink_message_t* message)
 {
     if (!qgcApp() || qgcApp()->thread() != QThread::currentThread()) {
         qCCritical(APMFirmwarePluginLog) << "Parameter re-encoding requires the application thread";
@@ -153,7 +150,7 @@ void APMFirmwarePlugin::_handleIncomingParamValue(Vehicle *vehicle, mavlink_mess
         paramUnion.param_uint8 = static_cast<uint8_t>(paramValue.param_value);
         break;
     case MAV_PARAM_TYPE_INT8:
-        paramUnion.param_int8  = static_cast<int8_t>(paramValue.param_value);
+        paramUnion.param_int8 = static_cast<int8_t>(paramValue.param_value);
         break;
     case MAV_PARAM_TYPE_UINT16:
         paramUnion.param_uint16 = static_cast<uint16_t>(paramValue.param_value);
@@ -180,19 +177,13 @@ void APMFirmwarePlugin::_handleIncomingParamValue(Vehicle *vehicle, mavlink_mess
     const uint8_t channel = _reencodeMavlinkChannel();
     QMutexLocker reencode_lock{&_reencodeMavlinkChannelMutex()};
 
-    mavlink_status_t *mavlinkStatusReEncode = mavlink_get_channel_status(channel);
+    mavlink_status_t* mavlinkStatusReEncode = mavlink_get_channel_status(channel);
     mavlinkStatusReEncode->flags |= MAVLINK_STATUS_FLAG_IN_MAVLINK1;
 
-    (void) mavlink_msg_param_value_encode_chan(
-        message->sysid,
-        message->compid,
-        channel,
-        message,
-        &paramValue
-    );
+    (void) mavlink_msg_param_value_encode_chan(message->sysid, message->compid, channel, message, &paramValue);
 }
 
-void APMFirmwarePlugin::_handleOutgoingParamSetThreadSafe(Vehicle* /*vehicle*/, LinkInterface *outgoingLink, mavlink_message_t *message)
+void APMFirmwarePlugin::_handleOutgoingParamSetThreadSafe(Vehicle* /*vehicle*/, LinkInterface* outgoingLink, mavlink_message_t* message)
 {
     mavlink_param_set_t paramSet;
     mavlink_param_union_t paramUnion;
@@ -204,8 +195,7 @@ void APMFirmwarePlugin::_handleOutgoingParamSetThreadSafe(Vehicle* /*vehicle*/, 
 
     mavlink_msg_param_set_decode(message, &paramSet);
 
-    if (!_ardupilotComponentMap[mavlink_msg_get_target_sysid(message, mavlink_get_msg_entry(message->msgid))]
-                               [paramSet.target_component]) {
+    if (!_ardupilotComponentMap[mavlink_msg_get_target_sysid(message, mavlink_get_msg_entry(message->msgid))][paramSet.target_component]) {
         // Message is targetted to non-ArduPilot firmware component, assume it uses current mavlink spec
         return;
     }
@@ -239,14 +229,13 @@ void APMFirmwarePlugin::_handleOutgoingParamSetThreadSafe(Vehicle* /*vehicle*/, 
     }
 
     _adjustOutgoingMavlinkMutex.lock();
-    mavlink_msg_param_set_pack_chan(message->sysid, message->compid, outgoingLink->mavlinkChannel(), message,
-                                    mavlink_msg_get_target_sysid(message, mavlink_get_msg_entry(message->msgid)),
-                                    paramSet.target_component, paramSet.param_id, paramSet.param_value,
-                                    paramSet.param_type);
+    mavlink_msg_param_set_pack_chan(
+        message->sysid, message->compid, outgoingLink->mavlinkChannel(), message, mavlink_msg_get_target_sysid(message, mavlink_get_msg_entry(message->msgid)),
+        paramSet.target_component, paramSet.param_id, paramSet.param_value, paramSet.param_type);
     _adjustOutgoingMavlinkMutex.unlock();
 }
 
-bool APMFirmwarePlugin::_handleIncomingStatusText(Vehicle* /*vehicle*/, mavlink_message_t *message)
+bool APMFirmwarePlugin::_handleIncomingStatusText(Vehicle* /*vehicle*/, mavlink_message_t* message)
 {
     // APM user facing calibration messages come through as high severity, we need to parse them out
     // and lower the severity on them so that they don't pop in the users face.
@@ -259,7 +248,7 @@ bool APMFirmwarePlugin::_handleIncomingStatusText(Vehicle* /*vehicle*/, mavlink_
     return true;
 }
 
-void APMFirmwarePlugin::_handleIncomingHeartbeat(Vehicle *vehicle, mavlink_message_t *message)
+void APMFirmwarePlugin::_handleIncomingHeartbeat(Vehicle* vehicle, mavlink_message_t* message)
 {
     mavlink_heartbeat_t heartbeat{};
     mavlink_msg_heartbeat_decode(message, &heartbeat);
@@ -268,7 +257,8 @@ void APMFirmwarePlugin::_handleIncomingHeartbeat(Vehicle *vehicle, mavlink_messa
         bool underway = false;
 
         // We pull Vehicle::underway state from HEARTBEAT on ArduPilot. This is a firmware specific test.
-        if (vehicle->armed() && ((heartbeat.system_status == MAV_STATE_ACTIVE) || (heartbeat.system_status == MAV_STATE_CRITICAL) || (heartbeat.system_status == MAV_STATE_EMERGENCY))) {
+        if (vehicle->armed() &&
+            ((heartbeat.system_status == MAV_STATE_ACTIVE) || (heartbeat.system_status == MAV_STATE_CRITICAL) || (heartbeat.system_status == MAV_STATE_EMERGENCY))) {
             underway = true;
         }
         vehicle->_setUnderway(underway);
@@ -282,7 +272,7 @@ void APMFirmwarePlugin::_handleIncomingHeartbeat(Vehicle *vehicle, mavlink_messa
     _ardupilotComponentMap[message->sysid][MAV_COMP_ID_UDP_BRIDGE] = false;
 }
 
-bool APMFirmwarePlugin::adjustIncomingMavlinkMessage(Vehicle *vehicle, mavlink_message_t *message)
+bool APMFirmwarePlugin::adjustIncomingMavlinkMessage(Vehicle* vehicle, mavlink_message_t* message)
 {
     // We use loss of BATTERY_STATUS/HOME_POSITION as a trigger to reinitialize stream rates
     auto instanceData = qobject_cast<APMFirmwarePluginInstanceData*>(vehicle->firmwarePluginInstanceData());
@@ -290,9 +280,9 @@ bool APMFirmwarePlugin::adjustIncomingMavlinkMessage(Vehicle *vehicle, mavlink_m
     if (message->msgid == MAVLINK_MSG_ID_HEARTBEAT) {
         // We need to look at all heartbeats that go by from any component
         _handleIncomingHeartbeat(vehicle, message);
-    } else if (message->msgid == MAVLINK_MSG_ID_BATTERY_STATUS && instanceData)  {
+    } else if (message->msgid == MAVLINK_MSG_ID_BATTERY_STATUS && instanceData) {
         instanceData->lastBatteryStatusTime = QTime::currentTime();
-    } else if (message->msgid == MAVLINK_MSG_ID_HOME_POSITION && instanceData)  {
+    } else if (message->msgid == MAVLINK_MSG_ID_HOME_POSITION && instanceData) {
         instanceData->lastHomePositionTime = QTime::currentTime();
     } else {
         // Only translate messages which come from ArduPilot code. All other components are expected to follow current mavlink spec.
@@ -315,14 +305,16 @@ bool APMFirmwarePlugin::adjustIncomingMavlinkMessage(Vehicle *vehicle, mavlink_m
 
     // If we lose BATTERY_STATUS/HOME_POSITION for reinitStreamsTimeoutSecs seconds we re-initialize stream rates
     const int reinitStreamsTimeoutSecs = 10;
-    if (instanceData && ((instanceData->lastBatteryStatusTime.secsTo(QTime::currentTime()) > reinitStreamsTimeoutSecs) || (instanceData->lastHomePositionTime.secsTo(QTime::currentTime()) > reinitStreamsTimeoutSecs))) {
+    if (instanceData &&
+        ((instanceData->lastBatteryStatusTime.secsTo(QTime::currentTime()) > reinitStreamsTimeoutSecs) ||
+         (instanceData->lastHomePositionTime.secsTo(QTime::currentTime()) > reinitStreamsTimeoutSecs))) {
         initializeStreamRates(vehicle);
     }
 
     return true;
 }
 
-void APMFirmwarePlugin::adjustOutgoingMavlinkMessageThreadSafe(Vehicle *vehicle, LinkInterface *outgoingLink, mavlink_message_t *message)
+void APMFirmwarePlugin::adjustOutgoingMavlinkMessageThreadSafe(Vehicle* vehicle, LinkInterface* outgoingLink, mavlink_message_t* message)
 {
     switch (message->msgid) {
     case MAVLINK_MSG_ID_PARAM_SET:
@@ -333,7 +325,7 @@ void APMFirmwarePlugin::adjustOutgoingMavlinkMessageThreadSafe(Vehicle *vehicle,
     }
 }
 
-void APMFirmwarePlugin::_setInfoSeverity(mavlink_message_t *message) const
+void APMFirmwarePlugin::_setInfoSeverity(mavlink_message_t* message) const
 {
     if (!qgcApp() || qgcApp()->thread() != QThread::currentThread()) {
         qCCritical(APMFirmwarePluginLog) << "Status text re-encoding requires the application thread";
@@ -342,7 +334,7 @@ void APMFirmwarePlugin::_setInfoSeverity(mavlink_message_t *message) const
     // Re-Encoding is always done using mavlink 1.0
     const uint8_t channel = _reencodeMavlinkChannel();
     QMutexLocker reencode_lock{&_reencodeMavlinkChannelMutex()};
-    mavlink_status_t *mavlinkStatusReEncode = mavlink_get_channel_status(channel);
+    mavlink_status_t* mavlinkStatusReEncode = mavlink_get_channel_status(channel);
     mavlinkStatusReEncode->flags |= MAVLINK_STATUS_FLAG_IN_MAVLINK1;
 
     mavlink_statustext_t statusText{};
@@ -350,16 +342,10 @@ void APMFirmwarePlugin::_setInfoSeverity(mavlink_message_t *message) const
 
     statusText.severity = MAV_SEVERITY_INFO;
 
-    (void) mavlink_msg_statustext_encode_chan(
-        message->sysid,
-        message->compid,
-        channel,
-        message,
-        &statusText
-    );
+    (void) mavlink_msg_statustext_encode_chan(message->sysid, message->compid, channel, message, &statusText);
 }
 
-void APMFirmwarePlugin::_adjustCalibrationMessageSeverity(mavlink_message_t *message) const
+void APMFirmwarePlugin::_adjustCalibrationMessageSeverity(mavlink_message_t* message) const
 {
     if (!qgcApp() || qgcApp()->thread() != QThread::currentThread()) {
         qCCritical(APMFirmwarePluginLog) << "Status text re-encoding requires the application thread";
@@ -372,20 +358,14 @@ void APMFirmwarePlugin::_adjustCalibrationMessageSeverity(mavlink_message_t *mes
     const uint8_t channel = _reencodeMavlinkChannel();
     QMutexLocker reencode_lock{&_reencodeMavlinkChannelMutex()};
 
-    mavlink_status_t *mavlinkStatusReEncode = mavlink_get_channel_status(channel);
+    mavlink_status_t* mavlinkStatusReEncode = mavlink_get_channel_status(channel);
     mavlinkStatusReEncode->flags |= MAVLINK_STATUS_FLAG_IN_MAVLINK1;
     statusText.severity = MAV_SEVERITY_INFO;
 
-    (void) mavlink_msg_statustext_encode_chan(
-        message->sysid,
-        message->compid,
-        channel,
-        message,
-        &statusText
-    );
+    (void) mavlink_msg_statustext_encode_chan(message->sysid, message->compid, channel, message, &statusText);
 }
 
-void APMFirmwarePlugin::initializeStreamRates(Vehicle *vehicle)
+void APMFirmwarePlugin::initializeStreamRates(Vehicle* vehicle)
 {
     // We use loss of BATTERY_STATUS/HOME_POSITION as a trigger to reinitialize stream rates
     auto instanceData = qobject_cast<APMFirmwarePluginInstanceData*>(vehicle->firmwarePluginInstanceData());
@@ -396,10 +376,10 @@ void APMFirmwarePlugin::initializeStreamRates(Vehicle *vehicle)
     }
 
     if (SettingsManager::instance()->mavlinkSettings()->apmStartMavlinkStreams()->rawValue().toBool()) {
+        APMMavlinkStreamRateSettings* const streamRates = SettingsManager::instance()->apmMavlinkStreamRateSettings();
 
-        APMMavlinkStreamRateSettings *const streamRates = SettingsManager::instance()->apmMavlinkStreamRateSettings();
-
-        struct StreamInfo_s {
+        struct StreamInfo_s
+        {
             MAV_DATA_STREAM mavStream;
             int streamRate;
         };
@@ -417,7 +397,7 @@ void APMFirmwarePlugin::initializeStreamRates(Vehicle *vehicle)
         // clang-format on
 
         for (size_t i = 0; i < std::size(rgStreamInfo); i++) {
-            const StreamInfo_s &streamInfo = rgStreamInfo[i];
+            const StreamInfo_s& streamInfo = rgStreamInfo[i];
 
             if (streamInfo.streamRate >= 0) {
                 vehicle->requestDataStream(streamInfo.mavStream, static_cast<uint16_t>(streamInfo.streamRate));
@@ -447,7 +427,7 @@ void APMFirmwarePlugin::initializeStreamRates(Vehicle *vehicle)
     instanceData->lastBatteryStatusTime = instanceData->lastHomePositionTime = QTime::currentTime();
 }
 
-APMFirmwarePlugin::FirmwareParameterHeader APMFirmwarePlugin::_parseParamsHeader(const QString &filePath)
+APMFirmwarePlugin::FirmwareParameterHeader APMFirmwarePlugin::_parseParamsHeader(const QString& filePath)
 {
     APMFirmwarePlugin::FirmwareParameterHeader data{};
 
@@ -511,13 +491,14 @@ APMFirmwarePlugin::FirmwareParameterHeader APMFirmwarePlugin::_parseParamsHeader
     return data;
 }
 
-void APMFirmwarePlugin::initializeVehicle(Vehicle *vehicle)
+void APMFirmwarePlugin::initializeVehicle(Vehicle* vehicle)
 {
     if (vehicle->isOfflineEditingVehicle()) {
         const QString offlineParameterFile = offlineEditingParamFile(vehicle);
         const APMFirmwarePlugin::FirmwareParameterHeader offlineParameterHeader = _parseParamsHeader(offlineParameterFile);
         if (offlineParameterHeader.vehicleType != MAV_TYPE_GENERIC) {
-            vehicle->setFirmwareVersion(offlineParameterHeader.versionNumber.majorVersion(), offlineParameterHeader.versionNumber.minorVersion(), offlineParameterHeader.versionNumber.microVersion());
+            vehicle->setFirmwareVersion(
+                offlineParameterHeader.versionNumber.majorVersion(), offlineParameterHeader.versionNumber.minorVersion(), offlineParameterHeader.versionNumber.microVersion());
         }
     } else {
         initializeStreamRates(vehicle);
@@ -532,26 +513,36 @@ QList<MAV_CMD> APMFirmwarePlugin::supportedMissionCommands(QGCMAVLink::VehicleCl
 {
     QList<MAV_CMD> supportedCommands = {
         MAV_CMD_NAV_WAYPOINT,
-        MAV_CMD_NAV_LOITER_UNLIM, MAV_CMD_NAV_LOITER_TURNS, MAV_CMD_NAV_LOITER_TIME,
+        MAV_CMD_NAV_LOITER_UNLIM,
+        MAV_CMD_NAV_LOITER_TURNS,
+        MAV_CMD_NAV_LOITER_TIME,
         MAV_CMD_NAV_RETURN_TO_LAUNCH,
         MAV_CMD_NAV_CONTINUE_AND_CHANGE_ALT,
         MAV_CMD_NAV_LOITER_TO_ALT,
         MAV_CMD_NAV_GUIDED_ENABLE,
         MAV_CMD_NAV_DELAY,
-        MAV_CMD_CONDITION_DELAY, MAV_CMD_CONDITION_DISTANCE, MAV_CMD_CONDITION_YAW,
+        MAV_CMD_CONDITION_DELAY,
+        MAV_CMD_CONDITION_DISTANCE,
+        MAV_CMD_CONDITION_YAW,
         MAV_CMD_DO_SET_MODE,
         MAV_CMD_DO_JUMP,
         MAV_CMD_DO_CHANGE_SPEED,
         MAV_CMD_DO_SET_HOME,
-        MAV_CMD_DO_SET_RELAY, MAV_CMD_DO_REPEAT_RELAY,
-        MAV_CMD_DO_SET_SERVO, MAV_CMD_DO_REPEAT_SERVO,
+        MAV_CMD_DO_SET_RELAY,
+        MAV_CMD_DO_REPEAT_RELAY,
+        MAV_CMD_DO_SET_SERVO,
+        MAV_CMD_DO_REPEAT_SERVO,
         MAV_CMD_DO_LAND_START,
         MAV_CMD_DO_SET_ROI,
-        MAV_CMD_DO_DIGICAM_CONFIGURE, MAV_CMD_DO_DIGICAM_CONTROL,
+        MAV_CMD_DO_DIGICAM_CONFIGURE,
+        MAV_CMD_DO_DIGICAM_CONTROL,
         MAV_CMD_DO_MOUNT_CONTROL,
         MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW,
         MAV_CMD_DO_SET_CAM_TRIGG_DIST,
-        MAV_CMD_IMAGE_START_CAPTURE, MAV_CMD_IMAGE_STOP_CAPTURE, MAV_CMD_VIDEO_START_CAPTURE, MAV_CMD_VIDEO_STOP_CAPTURE,
+        MAV_CMD_IMAGE_START_CAPTURE,
+        MAV_CMD_IMAGE_STOP_CAPTURE,
+        MAV_CMD_VIDEO_START_CAPTURE,
+        MAV_CMD_VIDEO_STOP_CAPTURE,
         MAV_CMD_DO_FENCE_ENABLE,
         MAV_CMD_DO_PARACHUTE,
         MAV_CMD_DO_INVERTED_FLIGHT,
@@ -561,16 +552,19 @@ QList<MAV_CMD> APMFirmwarePlugin::supportedMissionCommands(QGCMAVLink::VehicleCl
     };
 
     QList<MAV_CMD> vtolCommands = {
-        MAV_CMD_NAV_VTOL_TAKEOFF, MAV_CMD_NAV_VTOL_LAND, MAV_CMD_DO_VTOL_TRANSITION,
+        MAV_CMD_NAV_VTOL_TAKEOFF,
+        MAV_CMD_NAV_VTOL_LAND,
+        MAV_CMD_DO_VTOL_TRANSITION,
     };
 
     QList<MAV_CMD> flightCommands = {
-        MAV_CMD_NAV_LAND, MAV_CMD_NAV_TAKEOFF,
+        MAV_CMD_NAV_LAND,
+        MAV_CMD_NAV_TAKEOFF,
     };
 
     if (vehicleClass == QGCMAVLink::VehicleClassGeneric) {
-        supportedCommands   += vtolCommands;
-        supportedCommands   += flightCommands;
+        supportedCommands += vtolCommands;
+        supportedCommands += flightCommands;
     }
     if (vehicleClass == QGCMAVLink::VehicleClassVTOL) {
         supportedCommands += vtolCommands;
@@ -610,7 +604,7 @@ QString APMFirmwarePlugin::missionCommandOverrides(QGCMAVLink::VehicleClass_t ve
     }
 }
 
-ParameterMetaData *APMFirmwarePlugin::_createParameterMetaData()
+ParameterMetaData* APMFirmwarePlugin::_createParameterMetaData()
 {
     return new APMParameterMetaData(this);
 }
@@ -620,9 +614,9 @@ QString APMFirmwarePlugin::getHobbsMeter(Vehicle* vehicle) const
     uint64_t hobbsTimeSeconds = 0;
 
     if (vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, "STAT_FLTTIME")) {
-        Fact *const factFltTime = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, "STAT_FLTTIME");
+        Fact* const factFltTime = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, "STAT_FLTTIME");
         hobbsTimeSeconds = static_cast<uint64_t>(factFltTime->rawValue().toUInt());
-        qCDebug(APMFirmwarePluginLog) << "Hobbs Meter raw Ardupilot(s):" << "(" <<  hobbsTimeSeconds << ")";
+        qCDebug(APMFirmwarePluginLog) << "Hobbs Meter raw Ardupilot(s):" << "(" << hobbsTimeSeconds << ")";
     }
 
     const int hours = hobbsTimeSeconds / 3600;
@@ -633,7 +627,7 @@ QString APMFirmwarePlugin::getHobbsMeter(Vehicle* vehicle) const
     return timeStr;
 }
 
-bool APMFirmwarePlugin::hasGripper(const Vehicle *vehicle) const
+bool APMFirmwarePlugin::hasGripper(const Vehicle* vehicle) const
 {
     if (vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, "GRIP_ENABLE")) {
         const bool _hasGripper = ((vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("GRIP_ENABLE"))->rawValue().toInt()) == 1);
@@ -662,7 +656,7 @@ bool APMFirmwarePlugin::supportsFenceBreachReturnPoint(const Vehicle* vehicle) c
     return vehicle && (vehicle->fixedWing() || vehicle->vtol());
 }
 
-const QVariantList &APMFirmwarePlugin::toolIndicators(const Vehicle *vehicle)
+const QVariantList& APMFirmwarePlugin::toolIndicators(const Vehicle* vehicle)
 {
     if (_toolIndicatorList.isEmpty()) {
         // First call the base class to get the standard QGC list
@@ -675,7 +669,7 @@ const QVariantList &APMFirmwarePlugin::toolIndicators(const Vehicle *vehicle)
     return _toolIndicatorList;
 }
 
-bool APMFirmwarePlugin::isGuidedMode(const Vehicle *vehicle) const
+bool APMFirmwarePlugin::isGuidedMode(const Vehicle* vehicle) const
 {
     return (vehicle->flightMode() == guidedFlightMode());
 }
@@ -702,7 +696,7 @@ QString APMFirmwarePlugin::guidedFlightMode() const
 
 void APMFirmwarePlugin::_soloVideoHandshake()
 {
-    QTcpSocket *const socket = new QTcpSocket(this);
+    QTcpSocket* const socket = new QTcpSocket(this);
 
     (void) QObject::connect(socket, &QAbstractSocket::errorOccurred, this, &APMFirmwarePlugin::_artooSocketError);
     socket->connectToHost(_artooIP, _artooVideoHandshakePort);
@@ -731,7 +725,7 @@ QString APMFirmwarePlugin::_vehicleClassToString(QGCMAVLink::VehicleClass_t vehi
     }
 }
 
-QString APMFirmwarePlugin::_internalParameterMetaDataFile(const Vehicle *vehicle) const
+QString APMFirmwarePlugin::_internalParameterMetaDataFile(const Vehicle* vehicle) const
 {
     const QGCMAVLink::VehicleClass_t vehicleClass = QGCMAVLink::vehicleClass(vehicle->vehicleType());
 
@@ -769,7 +763,7 @@ QString APMFirmwarePlugin::_internalParameterMetaDataFile(const Vehicle *vehicle
     return QString();
 }
 
-void APMFirmwarePlugin::setGuidedMode(Vehicle *vehicle, bool guidedMode) const
+void APMFirmwarePlugin::setGuidedMode(Vehicle* vehicle, bool guidedMode) const
 {
     if (guidedMode) {
         _setFlightModeAndValidate(vehicle, guidedFlightMode());
@@ -778,23 +772,23 @@ void APMFirmwarePlugin::setGuidedMode(Vehicle *vehicle, bool guidedMode) const
     }
 }
 
-void APMFirmwarePlugin::pauseVehicle(Vehicle *vehicle) const
+void APMFirmwarePlugin::pauseVehicle(Vehicle* vehicle) const
 {
     _setFlightModeAndValidate(vehicle, pauseFlightMode());
 }
 
-struct MAV_CMD_DO_REPOSITION_HandlerData {
-    Vehicle *vehicle = nullptr;
+struct MAV_CMD_DO_REPOSITION_HandlerData
+{
+    Vehicle* vehicle = nullptr;
 };
 
-static void _MAV_CMD_DO_REPOSITION_ResultHandler(void *resultHandlerData, int /*compId*/, const mavlink_command_ack_t &ack, Vehicle::MavCmdResultFailureCode_t /*failureCode*/)
+static void _MAV_CMD_DO_REPOSITION_ResultHandler(void* resultHandlerData, int /*compId*/, const mavlink_command_ack_t& ack, Vehicle::MavCmdResultFailureCode_t /*failureCode*/)
 {
-    auto *data = static_cast<MAV_CMD_DO_REPOSITION_HandlerData*>(resultHandlerData);
-    auto *vehicle = data->vehicle;
-    auto *instanceData = qobject_cast<APMFirmwarePluginInstanceData*>(vehicle->firmwarePluginInstanceData());
+    auto* data = static_cast<MAV_CMD_DO_REPOSITION_HandlerData*>(resultHandlerData);
+    auto* vehicle = data->vehicle;
+    auto* instanceData = qobject_cast<APMFirmwarePluginInstanceData*>(vehicle->firmwarePluginInstanceData());
 
-    if (instanceData->MAV_CMD_DO_REPOSITION_supported ||
-        instanceData->MAV_CMD_DO_REPOSITION_unsupported) {
+    if (instanceData->MAV_CMD_DO_REPOSITION_supported || instanceData->MAV_CMD_DO_REPOSITION_unsupported) {
         // we never change out minds once set
         goto out;
     }
@@ -806,7 +800,7 @@ out:
     delete data;
 }
 
-bool APMFirmwarePlugin::guidedModeGotoLocation(Vehicle *vehicle, const QGeoCoordinate &gotoCoord, double forwardFlightLoiterRadius) const
+bool APMFirmwarePlugin::guidedModeGotoLocation(Vehicle* vehicle, const QGeoCoordinate& gotoCoord, double forwardFlightLoiterRadius) const
 {
     if (qIsNaN(vehicle->altitudeRelative()->rawValue().toDouble())) {
         QGC::showAppMessage(tr("Unable to go to location, vehicle position not known."));
@@ -816,15 +810,13 @@ bool APMFirmwarePlugin::guidedModeGotoLocation(Vehicle *vehicle, const QGeoCoord
     // attempt to use MAV_CMD_DO_REPOSITION to move vehicle.  If that
     // comes back as unsupported, try using the old system of sending
     // through mission items with custom "current" field values.
-    auto *instanceData = qobject_cast<APMFirmwarePluginInstanceData*>(vehicle->firmwarePluginInstanceData());
+    auto* instanceData = qobject_cast<APMFirmwarePluginInstanceData*>(vehicle->firmwarePluginInstanceData());
 
     // if we know it is supported or we don't know for sure it is
     // unsupported then send the command:
     if (instanceData) {
         if (instanceData->MAV_CMD_DO_REPOSITION_supported || !instanceData->MAV_CMD_DO_REPOSITION_unsupported) {
-            auto *result_handler_data = new MAV_CMD_DO_REPOSITION_HandlerData {
-                vehicle
-            };
+            auto* result_handler_data = new MAV_CMD_DO_REPOSITION_HandlerData{vehicle};
 
             Vehicle::MavCmdAckHandlerInfo_t handlerInfo = {};
             handlerInfo.resultHandler = _MAV_CMD_DO_REPOSITION_ResultHandler;
@@ -844,18 +836,8 @@ bool APMFirmwarePlugin::guidedModeGotoLocation(Vehicle *vehicle, const QGeoCoord
             }
 
             vehicle->sendMavCommandIntWithHandler(
-                &handlerInfo,
-                vehicle->defaultComponentId(),
-                MAV_CMD_DO_REPOSITION,
-                MAV_FRAME_GLOBAL,
-                -1.0f,
-                MAV_DO_REPOSITION_FLAGS_CHANGE_MODE,
-                static_cast<float>(abs(forwardFlightLoiterRadius)),
-                yawParam,
-                gotoCoord.latitude(),
-                gotoCoord.longitude(),
-                vehicle->altitudeAMSL()->rawValue().toFloat()
-            );
+                &handlerInfo, vehicle->defaultComponentId(), MAV_CMD_DO_REPOSITION, MAV_FRAME_GLOBAL, -1.0f, MAV_DO_REPOSITION_FLAGS_CHANGE_MODE,
+                static_cast<float>(abs(forwardFlightLoiterRadius)), yawParam, gotoCoord.latitude(), gotoCoord.longitude(), vehicle->altitudeAMSL()->rawValue().toFloat());
         }
         if (instanceData->MAV_CMD_DO_REPOSITION_supported) {
             // no need to fall back
@@ -872,12 +854,12 @@ bool APMFirmwarePlugin::guidedModeGotoLocation(Vehicle *vehicle, const QGeoCoord
     return true;
 }
 
-void APMFirmwarePlugin::guidedModeRTL(Vehicle *vehicle, bool smartRTL) const
+void APMFirmwarePlugin::guidedModeRTL(Vehicle* vehicle, bool smartRTL) const
 {
     _setFlightModeAndValidate(vehicle, smartRTL ? smartRTLFlightMode() : rtlFlightMode());
 }
 
-void APMFirmwarePlugin::guidedModeChangeAltitude(Vehicle *vehicle, double altitudeChange, bool pauseVehicle)
+void APMFirmwarePlugin::guidedModeChangeAltitude(Vehicle* vehicle, double altitudeChange, bool pauseVehicle)
 {
     if (qIsNaN(vehicle->altitudeRelative()->rawValue().toDouble())) {
         QGC::showAppMessage(tr("Unable to change altitude, vehicle altitude not known."));
@@ -905,30 +887,29 @@ void APMFirmwarePlugin::guidedModeChangeAltitude(Vehicle *vehicle, double altitu
 
         cmd.target_component = static_cast<uint8_t>(vehicle->defaultComponentId());
         cmd.coordinate_frame = MAV_FRAME_LOCAL_OFFSET_NED;
-        cmd.type_mask = 0xFFF8; // Only x/y/z valid
+        cmd.type_mask = 0xFFF8;  // Only x/y/z valid
         cmd.x = 0.0f;
         cmd.y = 0.0f;
         cmd.z = static_cast<float>(-(altitudeChange));
 
         mavlink_msg_set_position_target_local_ned_pack_chan(
-            MAVLinkProtocol::instance()->getSystemId(), static_cast<uint8_t>(MAVLinkProtocol::getComponentId()),
-            sharedLink->mavlinkChannel(), &msg, cmd.time_boot_ms, vehicle->id(), cmd.target_component,
-            cmd.coordinate_frame, cmd.type_mask, cmd.x, cmd.y, cmd.z, cmd.vx, cmd.vy, cmd.vz, cmd.afx, cmd.afy, cmd.afz,
-            cmd.yaw, cmd.yaw_rate);
+            MAVLinkProtocol::instance()->getSystemId(), static_cast<uint8_t>(MAVLinkProtocol::getComponentId()), sharedLink->mavlinkChannel(), &msg, cmd.time_boot_ms,
+            vehicle->id(), cmd.target_component, cmd.coordinate_frame, cmd.type_mask, cmd.x, cmd.y, cmd.z, cmd.vx, cmd.vy, cmd.vz, cmd.afx, cmd.afy, cmd.afz, cmd.yaw,
+            cmd.yaw_rate);
 
         (void) vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
     }
 }
 
-bool APMFirmwarePlugin::mulirotorSpeedLimitsAvailable(Vehicle *vehicle) const
+bool APMFirmwarePlugin::mulirotorSpeedLimitsAvailable(Vehicle* vehicle) const
 {
     // Use noremap. to bypass remap and check for specific parameter names directly,
     // since the old and new parameters have different units.
-    return vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, QStringLiteral("noremap.WP_SPD"))
-        || vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, QStringLiteral("noremap.WPNAV_SPEED"));
+    return vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, QStringLiteral("noremap.WP_SPD")) ||
+        vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, QStringLiteral("noremap.WPNAV_SPEED"));
 }
 
-double APMFirmwarePlugin::maximumHorizontalSpeedMultirotorMetersSecond(Vehicle *vehicle) const
+double APMFirmwarePlugin::maximumHorizontalSpeedMultirotorMetersSecond(Vehicle* vehicle) const
 {
     // Use noremap. to bypass remap and check for specific parameter names directly,
     // since the old and new parameters have different units.
@@ -946,26 +927,25 @@ double APMFirmwarePlugin::maximumHorizontalSpeedMultirotorMetersSecond(Vehicle *
     return FirmwarePlugin::maximumHorizontalSpeedMultirotorMetersSecond(vehicle);
 }
 
-void APMFirmwarePlugin::guidedModeChangeGroundSpeedMetersSecond(Vehicle *vehicle, double groundspeed) const
+void APMFirmwarePlugin::guidedModeChangeGroundSpeedMetersSecond(Vehicle* vehicle, double groundspeed) const
 {
     vehicle->sendMavCommand(
-        vehicle->defaultComponentId(),
-        MAV_CMD_DO_CHANGE_SPEED,
-        true,                               // show error is fails
-        1,                                  // 0: airspeed, 1: groundspeed
-        static_cast<float>(groundspeed),    // groundspeed setpoint
-        -1,                                 // throttle
-        0,                                  // 0: absolute speed, 1: relative to current
-        NAN, NAN, NAN                       // param 5-7 unused
+        vehicle->defaultComponentId(), MAV_CMD_DO_CHANGE_SPEED,
+        true,                             // show error is fails
+        1,                                // 0: airspeed, 1: groundspeed
+        static_cast<float>(groundspeed),  // groundspeed setpoint
+        -1,                               // throttle
+        0,                                // 0: absolute speed, 1: relative to current
+        NAN, NAN, NAN                     // param 5-7 unused
     );
 }
 
-void APMFirmwarePlugin::guidedModeTakeoff(Vehicle *vehicle, double altitudeRel) const
+void APMFirmwarePlugin::guidedModeTakeoff(Vehicle* vehicle, double altitudeRel) const
 {
     _guidedModeTakeoff(vehicle, altitudeRel);
 }
 
-void APMFirmwarePlugin::guidedModeChangeHeading(Vehicle *vehicle, const QGeoCoordinate &headingCoord) const
+void APMFirmwarePlugin::guidedModeChangeHeading(Vehicle* vehicle, const QGeoCoordinate& headingCoord) const
 {
     if (!isCapable(vehicle, FirmwarePlugin::ChangeHeadingCapability)) {
         QGC::showAppMessage(tr("Vehicle does not support guided rotate"));
@@ -988,22 +968,13 @@ void APMFirmwarePlugin::guidedModeChangeHeading(Vehicle *vehicle, const QGeoCoor
     float maxYawRate = 0.f;
     static const QString maxYawRateParam = QStringLiteral("ATC_RATE_Y_MAX");
     if (vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, maxYawRateParam)) {
-        const Fact* maxYawRateFact =
-            vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, maxYawRateParam);
+        const Fact* maxYawRateFact = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, maxYawRateParam);
         if (maxYawRateFact) {
             maxYawRate = maxYawRateFact->rawValue().toFloat();
         }
     }
 
-    vehicle->sendMavCommand(
-        vehicle->defaultComponentId(),
-        MAV_CMD_CONDITION_YAW,
-        true,
-        diff,
-        maxYawRate,
-        direction,
-        true
-    );
+    vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_CONDITION_YAW, true, diff, maxYawRate, direction, true);
 }
 
 double APMFirmwarePlugin::minimumTakeoffAltitudeMeters(Vehicle* vehicle) const
@@ -1019,7 +990,8 @@ double APMFirmwarePlugin::minimumTakeoffAltitudeMeters(Vehicle* vehicle) const
             minTakeoffAlt = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("noremap.Q_PILOT_TKO_ALT_M"))->rawValue().toDouble();
         } else if (vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, QStringLiteral("noremap.Q_PILOT_TKOFF_ALT"))) {
             // pre-4.7: Q_PILOT_TKOFF_ALT (centimeters)
-            minTakeoffAlt = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("noremap.Q_PILOT_TKOFF_ALT"))->rawValue().toDouble() / 100.0;
+            minTakeoffAlt =
+                vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("noremap.Q_PILOT_TKOFF_ALT"))->rawValue().toDouble() / 100.0;
         } else if (vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, QStringLiteral("Q_RTL_ALT"))) {
             minTakeoffAlt = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("Q_RTL_ALT"))->rawValue().toDouble();
         }
@@ -1029,7 +1001,8 @@ double APMFirmwarePlugin::minimumTakeoffAltitudeMeters(Vehicle* vehicle) const
             minTakeoffAlt = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("noremap.PILOT_TKO_ALT_M"))->rawValue().toDouble();
         } else if (vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, QStringLiteral("noremap.PILOT_TKOFF_ALT"))) {
             // pre-4.7: PILOT_TKOFF_ALT (centimeters)
-            minTakeoffAlt = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("noremap.PILOT_TKOFF_ALT"))->rawValue().toDouble() / 100.0;
+            minTakeoffAlt =
+                vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("noremap.PILOT_TKOFF_ALT"))->rawValue().toDouble() / 100.0;
         }
     }
 
@@ -1040,7 +1013,7 @@ double APMFirmwarePlugin::minimumTakeoffAltitudeMeters(Vehicle* vehicle) const
     return minTakeoffAlt;
 }
 
-bool APMFirmwarePlugin::_guidedModeTakeoff(Vehicle *vehicle, double altitudeRel) const
+bool APMFirmwarePlugin::_guidedModeTakeoff(Vehicle* vehicle, double altitudeRel) const
 {
     if (!vehicle->multiRotor() && !vehicle->vtol()) {
         QGC::showAppMessage(tr("Vehicle does not support guided takeoff"));
@@ -1069,17 +1042,16 @@ bool APMFirmwarePlugin::_guidedModeTakeoff(Vehicle *vehicle, double altitudeRel)
     }
 
     vehicle->sendMavCommand(
-        vehicle->defaultComponentId(),
-        MAV_CMD_NAV_TAKEOFF,
-        true, // show error
+        vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF,
+        true,                              // show error
         0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
-        static_cast<float>(takeoffAltRel) // Relative altitude
+        static_cast<float>(takeoffAltRel)  // Relative altitude
     );
 
     return true;
 }
 
-void APMFirmwarePlugin::startTakeoff(Vehicle *vehicle) const
+void APMFirmwarePlugin::startTakeoff(Vehicle* vehicle) const
 {
     if (vehicle->airborne()) {
         QGC::showAppMessage(tr("Unable to start takeoff: Vehicle is already in the air."));
@@ -1103,7 +1075,7 @@ VehicleReadiness* APMFirmwarePlugin::createVehicleReadiness(Vehicle* vehicle) co
     return new APMVehicleReadiness(vehicle);
 }
 
-void APMFirmwarePlugin::startMission(Vehicle *vehicle) const
+void APMFirmwarePlugin::startMission(Vehicle* vehicle) const
 {
     if (vehicle->underway()) {
         // Vehicle already underway, we just need to switch to auto
@@ -1145,7 +1117,7 @@ void APMFirmwarePlugin::startMission(Vehicle *vehicle) const
     }
 }
 
-QString APMFirmwarePlugin::_getLatestVersionFileUrl(Vehicle *vehicle) const
+QString APMFirmwarePlugin::_getLatestVersionFileUrl(Vehicle* vehicle) const
 {
     const static QString baseUrl("http://firmware.ardupilot.org/%1/stable/Pixhawk1/git-version.txt");
 
@@ -1163,7 +1135,7 @@ QString APMFirmwarePlugin::_getLatestVersionFileUrl(Vehicle *vehicle) const
     }
 }
 
-void APMFirmwarePlugin::_handleRCChannels(Vehicle *vehicle, mavlink_message_t *message)
+void APMFirmwarePlugin::_handleRCChannels(Vehicle* vehicle, mavlink_message_t* message)
 {
     SharedLinkInterfacePtr sharedLink = vehicle->vehicleLinkManager()->primaryLink().lock();
     if (sharedLink) {
@@ -1175,13 +1147,12 @@ void APMFirmwarePlugin::_handleRCChannels(Vehicle *vehicle, mavlink_message_t *m
         if (channels.rssi && (channels.rssi != 255)) {
             channels.rssi = static_cast<uint8_t>((static_cast<double>(channels.rssi) / 254.0) * 100.0);
         }
-        mavlink_msg_rc_channels_encode_chan(MAVLinkProtocol::instance()->getSystemId(),
-                                            static_cast<uint8_t>(MAVLinkProtocol::getComponentId()),
-                                            sharedLink->mavlinkChannel(), message, &channels);
+        mavlink_msg_rc_channels_encode_chan(
+            MAVLinkProtocol::instance()->getSystemId(), static_cast<uint8_t>(MAVLinkProtocol::getComponentId()), sharedLink->mavlinkChannel(), message, &channels);
     }
 }
 
-void APMFirmwarePlugin::_handleRCChannelsRaw(Vehicle *vehicle, mavlink_message_t *message)
+void APMFirmwarePlugin::_handleRCChannelsRaw(Vehicle* vehicle, mavlink_message_t* message)
 {
     SharedLinkInterfacePtr sharedLink = vehicle->vehicleLinkManager()->primaryLink().lock();
     if (sharedLink) {
@@ -1192,13 +1163,12 @@ void APMFirmwarePlugin::_handleRCChannelsRaw(Vehicle *vehicle, mavlink_message_t
         if (channels.rssi) {
             channels.rssi = static_cast<uint8_t>((static_cast<double>(channels.rssi) / 255.0) * 100.0);
         }
-        mavlink_msg_rc_channels_raw_encode_chan(MAVLinkProtocol::instance()->getSystemId(),
-                                                static_cast<uint8_t>(MAVLinkProtocol::getComponentId()),
-                                                sharedLink->mavlinkChannel(), message, &channels);
+        mavlink_msg_rc_channels_raw_encode_chan(
+            MAVLinkProtocol::instance()->getSystemId(), static_cast<uint8_t>(MAVLinkProtocol::getComponentId()), sharedLink->mavlinkChannel(), message, &channels);
     }
 }
 
-void APMFirmwarePlugin::sendGCSMotionReport(Vehicle *vehicle, const FollowMe::GCSMotionReport &motionReport, uint8_t estimationCapabilities) const
+void APMFirmwarePlugin::sendGCSMotionReport(Vehicle* vehicle, const FollowMe::GCSMotionReport& motionReport, uint8_t estimationCapabilities) const
 {
     if (!vehicle->homePosition().isValid()) {
         static bool sentOnce = false;
@@ -1225,21 +1195,20 @@ void APMFirmwarePlugin::sendGCSMotionReport(Vehicle *vehicle, const FollowMe::GC
     }
 
     const mavlink_global_position_int_t globalPositionInt = {
-        static_cast<uint32_t>(qgcApp()->msecsSinceBoot()),                  /*< [ms] Timestamp (time since system boot).*/
-        motionReport.lat_int,                                               /*< [degE7] Latitude, expressed*/
-        motionReport.lon_int,                                               /*< [degE7] Longitude, expressed*/
-        static_cast<int32_t>(vehicle->homePosition().altitude() * 1000),    /*< [mm] Altitude (MSL).*/
-        static_cast<int32_t>(0),                                            /*< [mm] Altitude above home*/
-        static_cast<int16_t>(motionReport.vxMetersPerSec * 100),            /*< [cm/s] Ground X Speed (Latitude, positive north)*/
-        static_cast<int16_t>(motionReport.vyMetersPerSec * 100),            /*< [cm/s] Ground Y Speed (Longitude, positive east)*/
-        static_cast<int16_t>(motionReport.vzMetersPerSec * 100),            /*< [cm/s] Ground Z Speed (Altitude, positive down)*/
-        static_cast<uint16_t>(motionReport.headingDegrees * 100.0)          /*< [cdeg] Vehicle heading (yaw angle)*/
+        static_cast<uint32_t>(qgcApp()->msecsSinceBoot()),               /*< [ms] Timestamp (time since system boot).*/
+        motionReport.lat_int,                                            /*< [degE7] Latitude, expressed*/
+        motionReport.lon_int,                                            /*< [degE7] Longitude, expressed*/
+        static_cast<int32_t>(vehicle->homePosition().altitude() * 1000), /*< [mm] Altitude (MSL).*/
+        static_cast<int32_t>(0),                                         /*< [mm] Altitude above home*/
+        static_cast<int16_t>(motionReport.vxMetersPerSec * 100),         /*< [cm/s] Ground X Speed (Latitude, positive north)*/
+        static_cast<int16_t>(motionReport.vyMetersPerSec * 100),         /*< [cm/s] Ground Y Speed (Longitude, positive east)*/
+        static_cast<int16_t>(motionReport.vzMetersPerSec * 100),         /*< [cm/s] Ground Z Speed (Altitude, positive down)*/
+        static_cast<uint16_t>(motionReport.headingDegrees * 100.0)       /*< [cdeg] Vehicle heading (yaw angle)*/
     };
 
     mavlink_message_t message{};
-    (void) mavlink_msg_global_position_int_encode_chan(MAVLinkProtocol::instance()->getSystemId(),
-                                                       static_cast<uint8_t>(MAVLinkProtocol::getComponentId()),
-                                                       sharedLink->mavlinkChannel(), &message, &globalPositionInt);
+    (void) mavlink_msg_global_position_int_encode_chan(
+        MAVLinkProtocol::instance()->getSystemId(), static_cast<uint8_t>(MAVLinkProtocol::getComponentId()), sharedLink->mavlinkChannel(), &message, &globalPositionInt);
     (void) vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), message);
 }
 
@@ -1261,19 +1230,18 @@ uint8_t APMFirmwarePlugin::_reencodeMavlinkChannel()
     return channel;
 }
 
-QMutex &APMFirmwarePlugin::_reencodeMavlinkChannelMutex()
+QMutex& APMFirmwarePlugin::_reencodeMavlinkChannelMutex()
 {
     static QMutex _mutex{};
     return _mutex;
 }
 
-double APMFirmwarePlugin::maximumEquivalentAirspeed(Vehicle *vehicle) const
+double APMFirmwarePlugin::maximumEquivalentAirspeed(Vehicle* vehicle) const
 {
     const QString airspeedMax("AIRSPEED_MAX");
 
     if (vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, airspeedMax)) {
-        const Fact* airspeedFact =
-            vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, airspeedMax);
+        const Fact* airspeedFact = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, airspeedMax);
         if (airspeedFact) {
             return airspeedFact->rawValue().toDouble();
         }
@@ -1282,13 +1250,12 @@ double APMFirmwarePlugin::maximumEquivalentAirspeed(Vehicle *vehicle) const
     return FirmwarePlugin::maximumEquivalentAirspeed(vehicle);
 }
 
-double APMFirmwarePlugin::minimumEquivalentAirspeed(Vehicle *vehicle) const
+double APMFirmwarePlugin::minimumEquivalentAirspeed(Vehicle* vehicle) const
 {
     const QString airspeedMin("AIRSPEED_MIN");
 
     if (vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, airspeedMin)) {
-        const Fact* airspeedFact =
-            vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, airspeedMin);
+        const Fact* airspeedFact = vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, airspeedMin);
         if (airspeedFact) {
             return airspeedFact->rawValue().toDouble();
         }
@@ -1297,23 +1264,22 @@ double APMFirmwarePlugin::minimumEquivalentAirspeed(Vehicle *vehicle) const
     return FirmwarePlugin::minimumEquivalentAirspeed(vehicle);
 }
 
-bool APMFirmwarePlugin::fixedWingAirSpeedLimitsAvailable(Vehicle *vehicle) const
+bool APMFirmwarePlugin::fixedWingAirSpeedLimitsAvailable(Vehicle* vehicle) const
 {
     return vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, "AIRSPEED_MIN") &&
-           vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, "AIRSPEED_MAX");
+        vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, "AIRSPEED_MAX");
 }
 
-void APMFirmwarePlugin::guidedModeChangeEquivalentAirspeedMetersSecond(Vehicle *vehicle, double airspeed_equiv) const
+void APMFirmwarePlugin::guidedModeChangeEquivalentAirspeedMetersSecond(Vehicle* vehicle, double airspeed_equiv) const
 {
     vehicle->sendMavCommand(
-        vehicle->defaultComponentId(),
-        MAV_CMD_DO_CHANGE_SPEED,
-        true,                                 // show error is fails
-        0,                                    // 0: airspeed, 1: groundspeed
-        static_cast<float>(airspeed_equiv),   // speed setpoint
-        -1,                                   // throttle, no change
-        0                                     // 0: absolute speed, 1: relative to current
-    );                                        // param 5-7 unused
+        vehicle->defaultComponentId(), MAV_CMD_DO_CHANGE_SPEED,
+        true,                                // show error is fails
+        0,                                   // 0: airspeed, 1: groundspeed
+        static_cast<float>(airspeed_equiv),  // speed setpoint
+        -1,                                  // throttle, no change
+        0                                    // 0: absolute speed, 1: relative to current
+    );                                       // param 5-7 unused
 }
 
 void APMFirmwarePlugin::_setBaroGndTemp(Vehicle* vehicle, qreal temp)
@@ -1367,12 +1333,11 @@ qreal APMFirmwarePlugin::calcAltOffsetP(uint32_t atmospheric1, uint32_t atmosphe
     return offset;
 }
 
-QPair<QMetaObject::Connection,QMetaObject::Connection> APMFirmwarePlugin::startCompensatingBaro(Vehicle *vehicle)
+QPair<QMetaObject::Connection, QMetaObject::Connection> APMFirmwarePlugin::startCompensatingBaro(Vehicle* vehicle)
 {
     // TODO: Running Average?
-    const QMetaObject::Connection baroPressureUpdater = QObject::connect(
-        QGCSensors::QGCPressure::instance(), &QGCSensors::QGCPressure::pressureUpdated, vehicle,
-        [vehicle](qreal pressure, qreal temperature) {
+    const QMetaObject::Connection baroPressureUpdater =
+        QObject::connect(QGCSensors::QGCPressure::instance(), &QGCSensors::QGCPressure::pressureUpdated, vehicle, [vehicle](qreal pressure, qreal temperature) {
             if (!vehicle || !vehicle->airborne()) {
                 return;
             }
@@ -1399,23 +1364,22 @@ QPair<QMetaObject::Connection,QMetaObject::Connection> APMFirmwarePlugin::startC
         });
 
     const QMetaObject::Connection baroTempUpdater =
-        connect(QGCSensors::QGCAmbientTemperature::instance(), &QGCSensors::QGCAmbientTemperature::temperatureUpdated,
-                vehicle, [vehicle](qreal temperature) {
-                    if (!vehicle || !vehicle->airborne()) {
-                        return;
-                    }
+        connect(QGCSensors::QGCAmbientTemperature::instance(), &QGCSensors::QGCAmbientTemperature::temperatureUpdated, vehicle, [vehicle](qreal temperature) {
+            if (!vehicle || !vehicle->airborne()) {
+                return;
+            }
 
-                    if (qFuzzyIsNull(temperature)) {
-                        return;
-                    }
+            if (qFuzzyIsNull(temperature)) {
+                return;
+            }
 
-                    APMFirmwarePlugin::_setBaroGndTemp(vehicle, temperature);
-                });
+            APMFirmwarePlugin::_setBaroGndTemp(vehicle, temperature);
+        });
 
-    return QPair<QMetaObject::Connection,QMetaObject::Connection>(baroPressureUpdater, baroTempUpdater);
+    return QPair<QMetaObject::Connection, QMetaObject::Connection>(baroPressureUpdater, baroTempUpdater);
 }
 
-bool APMFirmwarePlugin::stopCompensatingBaro(const Vehicle *vehicle, QPair<QMetaObject::Connection,QMetaObject::Connection> updaters)
+bool APMFirmwarePlugin::stopCompensatingBaro(const Vehicle* vehicle, QPair<QMetaObject::Connection, QMetaObject::Connection> updaters)
 {
     Q_UNUSED(vehicle);
     /*if (!vehicle) {

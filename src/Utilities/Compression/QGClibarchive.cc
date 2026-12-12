@@ -1,13 +1,13 @@
 #include "QGClibarchive.h"
 
+#include <archive.h>
+#include <archive_entry.h>
+
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
 #include <QtCore/QSaveFile>
 #include <QtCore/QSet>
 #include <QtCore/QTemporaryDir>
-
-#include <archive.h>
-#include <archive_entry.h>
 
 #include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
@@ -45,8 +45,7 @@ void updateFormatState(struct archive* a)
     t_formatState.filterName = flt ? QString::fromUtf8(flt) : QStringLiteral("none");
 
     if (!t_formatState.formatName.isEmpty()) {
-        qCDebug(QGClibarchiveLog) << "Detected format:" << t_formatState.formatName
-                                  << "filter:" << t_formatState.filterName;
+        qCDebug(QGClibarchiveLog) << "Detected format:" << t_formatState.formatName << "filter:" << t_formatState.filterName;
     }
 }
 
@@ -104,8 +103,9 @@ la_int64_t deviceSkipCallback(struct archive*, void* clientData, la_int64_t requ
     while (skipped < request) {
         const qint64 toRead = qMin(static_cast<qint64>(sizeof(discardBuffer)), request - skipped);
         const qint64 bytesRead = device->read(discardBuffer, toRead);
-        if (bytesRead <= 0)
+        if (bytesRead <= 0) {
             break;
+        }
         skipped += bytesRead;
     }
     return skipped;
@@ -127,17 +127,17 @@ la_int64_t deviceSeekCallback(struct archive*, void* clientData, la_int64_t offs
 
     qint64 newPos;
     switch (whence) {
-        case SEEK_SET:
-            newPos = offset;
-            break;
-        case SEEK_CUR:
-            newPos = device->pos() + offset;
-            break;
-        case SEEK_END:
-            newPos = device->size() + offset;
-            break;
-        default:
-            return ARCHIVE_FATAL;
+    case SEEK_SET:
+        newPos = offset;
+        break;
+    case SEEK_CUR:
+        newPos = device->pos() + offset;
+        break;
+    case SEEK_END:
+        newPos = device->size() + offset;
+        break;
+    default:
+        return ARCHIVE_FATAL;
     }
 
     if (!device->seek(newPos)) {
@@ -260,8 +260,7 @@ bool writeArchiveEntryToFile(struct archive* a, const QString& outputPath)
 /// @param totalSize Total size for progress reporting (0 if unknown)
 /// @param maxBytes Maximum decompressed bytes (0 = unlimited)
 /// @return true on success, false on error/cancel/limit exceeded (no partial file)
-bool decompressStreamToFile(struct archive* a, const QString& outputPath,
-                            const QGClibarchive::ProgressCallback& progress, qint64 totalSize, qint64 maxBytes)
+bool decompressStreamToFile(struct archive* a, const QString& outputPath, const QGClibarchive::ProgressCallback& progress, qint64 totalSize, qint64 maxBytes)
 {
     QSaveFile outFile(outputPath);
     if (!outFile.open(QIODevice::WriteOnly)) {
@@ -336,8 +335,7 @@ void cleanupCreatedEntries(const QStringList& createdFiles, const QStringList& c
 /// @param outputDir Base output directory (won't be tracked)
 /// @param existingDirs Set of directories known to exist (updated)
 /// @param createdDirs List of newly created directories (appended to)
-void trackAndCreateParentDirs(const QString& path, const QString& outputDir, QSet<QString>& existingDirs,
-                              QStringList& createdDirs)
+void trackAndCreateParentDirs(const QString& path, const QString& outputDir, QSet<QString>& existingDirs, QStringList& createdDirs)
 {
     QStringList dirsToCreate;
     QString current = QFileInfo(path).absolutePath();
@@ -369,8 +367,7 @@ void trackAndCreateParentDirs(const QString& path, const QString& outputDir, QSe
 /// @param totalSize Total archive size for progress (0 if unknown)
 /// @param maxBytes Maximum total decompressed bytes (0 = unlimited)
 /// @return true on success
-bool extractArchiveEntries(struct archive* a, const QString& outputDirectoryPath,
-                           const QGClibarchive::ProgressCallback& progress, qint64 totalSize, qint64 maxBytes)
+bool extractArchiveEntries(struct archive* a, const QString& outputDirectoryPath, const QGClibarchive::ProgressCallback& progress, qint64 totalSize, qint64 maxBytes)
 {
     struct archive* ext = archive_write_disk_new();
     // Security flags:
@@ -379,8 +376,7 @@ bool extractArchiveEntries(struct archive* a, const QString& outputDirectoryPath
     // - ARCHIVE_EXTRACT_SECURE_SYMLINKS: Don't follow symlinks when setting perms
     // Note: We don't use ARCHIVE_EXTRACT_SECURE_NOABSOLUTEPATHS because we set
     // absolute output paths manually (after validating the original entry path)
-    archive_write_disk_set_options(
-        ext, ARCHIVE_EXTRACT_TIME | ARCHIVE_EXTRACT_SECURE_NODOTDOT | ARCHIVE_EXTRACT_SECURE_SYMLINKS);
+    archive_write_disk_set_options(ext, ARCHIVE_EXTRACT_TIME | ARCHIVE_EXTRACT_SECURE_NODOTDOT | ARCHIVE_EXTRACT_SECURE_SYMLINKS);
     archive_write_disk_set_standard_lookup(ext);
 
     bool success = true;
@@ -440,8 +436,7 @@ bool extractArchiveEntries(struct archive* a, const QString& outputDirectoryPath
 
                 if (QFileInfo(target).isAbsolute()) {
                     // Absolute symlink - reject outright
-                    qCWarning(QGClibarchiveLog)
-                        << "Skipping symlink with absolute target:" << currentFile << "->" << target;
+                    qCWarning(QGClibarchiveLog) << "Skipping symlink with absolute target:" << currentFile << "->" << target;
                     continue;
                 } else {
                     // Relative symlink - resolve against entry's parent directory
@@ -451,8 +446,7 @@ bool extractArchiveEntries(struct archive* a, const QString& outputDirectoryPath
 
                 // Verify resolved target stays within output directory
                 if (!resolvedTarget.startsWith(canonicalOutputDir + "/") && resolvedTarget != canonicalOutputDir) {
-                    qCWarning(QGClibarchiveLog)
-                        << "Skipping symlink escaping output directory:" << currentFile << "->" << symlinkTarget;
+                    qCWarning(QGClibarchiveLog) << "Skipping symlink escaping output directory:" << currentFile << "->" << symlinkTarget;
                     continue;
                 }
             }
@@ -474,8 +468,7 @@ bool extractArchiveEntries(struct archive* a, const QString& outputDirectoryPath
 
         int r = archive_write_header(ext, entry);
         if (r != ARCHIVE_OK) {
-            qCWarning(QGClibarchiveLog) << "Failed to write header for" << outputPath << ":"
-                                        << archive_error_string(ext);
+            qCWarning(QGClibarchiveLog) << "Failed to write header for" << outputPath << ":" << archive_error_string(ext);
             success = false;
             break;
         }
@@ -524,8 +517,9 @@ bool extractArchiveEntries(struct archive* a, const QString& outputDirectoryPath
                 }
             }
 
-            if (!success)
+            if (!success) {
                 break;
+            }
 
             if (r != ARCHIVE_EOF && r != ARCHIVE_OK) {
                 qCWarning(QGClibarchiveLog) << "Failed to read data:" << archive_error_string(a);
@@ -631,12 +625,12 @@ bool ArchiveReader::open(const QString& path, ReaderMode mode)
     archive_read_support_filter_all(_archive);
 
     switch (mode) {
-        case ReaderMode::AllFormats:
-            archive_read_support_format_all(_archive);
-            break;
-        case ReaderMode::RawFormat:
-            archive_read_support_format_raw(_archive);
-            break;
+    case ReaderMode::AllFormats:
+        archive_read_support_format_all(_archive);
+        break;
+    case ReaderMode::RawFormat:
+        archive_read_support_format_raw(_archive);
+        break;
     }
 
     if (!openArchiveForReading(_archive, path, _resourceData)) {
@@ -671,12 +665,12 @@ bool ArchiveReader::open(QIODevice* device, ReaderMode mode)
     archive_read_support_filter_all(_archive);
 
     switch (mode) {
-        case ReaderMode::AllFormats:
-            archive_read_support_format_all(_archive);
-            break;
-        case ReaderMode::RawFormat:
-            archive_read_support_format_raw(_archive);
-            break;
+    case ReaderMode::AllFormats:
+        archive_read_support_format_all(_archive);
+        break;
+    case ReaderMode::RawFormat:
+        archive_read_support_format_raw(_archive);
+        break;
     }
 
     // Enable seek callback for random-access devices (improves ZIP performance)
@@ -685,9 +679,10 @@ bool ArchiveReader::open(QIODevice* device, ReaderMode mode)
         archive_read_set_seek_callback(_archive, deviceSeekCallback);
     }
 
-    const int result = archive_read_open2(_archive, device,
-                                          nullptr,  // open callback (not needed)
-                                          deviceReadCallback, deviceSkipCallback, deviceCloseCallback);
+    const int result = archive_read_open2(
+        _archive, device,
+        nullptr,  // open callback (not needed)
+        deviceReadCallback, deviceSkipCallback, deviceCloseCallback);
 
     if (result != ARCHIVE_OK) {
         qCWarning(QGClibarchiveLog) << "Failed to open device:" << archive_error_string(_archive);
@@ -723,15 +718,13 @@ bool openArchiveForReading(struct archive* a, const QString& filePath, QByteArra
             return false;
         }
 
-        if (archive_read_open_memory(a, resourceData.constData(), static_cast<size_t>(resourceData.size())) !=
-            ARCHIVE_OK) {
+        if (archive_read_open_memory(a, resourceData.constData(), static_cast<size_t>(resourceData.size())) != ARCHIVE_OK) {
             qCWarning(QGClibarchiveLog) << "Failed to open data:" << archive_error_string(a);
             return false;
         }
     } else {
         // Stream directly from file (memory efficient)
-        if (archive_read_open_filename(a, filePath.toLocal8Bit().constData(),
-                                       QGCFileHelper::optimalBufferSize(filePath)) != ARCHIVE_OK) {
+        if (archive_read_open_filename(a, filePath.toLocal8Bit().constData(), QGCFileHelper::optimalBufferSize(filePath)) != ARCHIVE_OK) {
             qCWarning(QGClibarchiveLog) << "Failed to open file:" << filePath << archive_error_string(a);
             return false;
         }
@@ -744,8 +737,7 @@ bool openArchiveForReading(struct archive* a, const QString& filePath, QByteArra
 // Archive Extraction
 // ----------------------------------------------------------------------------
 
-bool extractAnyArchive(const QString& archivePath, const QString& outputDirectoryPath, ProgressCallback progress,
-                       qint64 maxBytes)
+bool extractAnyArchive(const QString& archivePath, const QString& outputDirectoryPath, ProgressCallback progress, qint64 maxBytes)
 {
     if (!QGCFileHelper::ensureDirectoryExists(outputDirectoryPath)) {
         return false;
@@ -768,8 +760,7 @@ bool extractAnyArchive(const QString& archivePath, const QString& outputDirector
     return extractArchiveEntries(reader.release(), outputDirectoryPath, progress, totalSize, maxBytes);
 }
 
-bool extractArchiveAtomic(const QString& archivePath, const QString& outputDirectoryPath, ProgressCallback progress,
-                          qint64 maxBytes)
+bool extractArchiveAtomic(const QString& archivePath, const QString& outputDirectoryPath, ProgressCallback progress, qint64 maxBytes)
 {
     const QFileInfo outputInfo(outputDirectoryPath);
     if (outputInfo.fileName().isEmpty()) {
@@ -801,8 +792,7 @@ bool extractArchiveAtomic(const QString& archivePath, const QString& outputDirec
     const QString outputDirectoryName = outputInfo.fileName();
 
     // Stage extraction in the same parent directory to keep commit/rollback renames on one filesystem.
-    QTemporaryDir stagingDir(QGCFileHelper::joinPath(parentDirectoryPath,
-                                                     QStringLiteral("%1.qgc_stage_XXXXXX").arg(outputDirectoryName)));
+    QTemporaryDir stagingDir(QGCFileHelper::joinPath(parentDirectoryPath, QStringLiteral("%1.qgc_stage_XXXXXX").arg(outputDirectoryName)));
     if (!stagingDir.isValid()) {
         qCWarning(QGClibarchiveLog) << "Failed to create staging directory:" << stagingDir.errorString();
         return false;
@@ -841,11 +831,9 @@ bool extractArchiveAtomic(const QString& archivePath, const QString& outputDirec
             return false;
         }
 
-        QTemporaryDir backupDir(QGCFileHelper::joinPath(parentDirectoryPath,
-                                                        QStringLiteral("%1.qgc_backup_XXXXXX").arg(outputDirectoryName)));
+        QTemporaryDir backupDir(QGCFileHelper::joinPath(parentDirectoryPath, QStringLiteral("%1.qgc_backup_XXXXXX").arg(outputDirectoryName)));
         if (!backupDir.isValid()) {
-            qCWarning(QGClibarchiveLog) << "Failed to create backup directory placeholder:"
-                                        << backupDir.errorString();
+            qCWarning(QGClibarchiveLog) << "Failed to create backup directory placeholder:" << backupDir.errorString();
             (void) QDir(stagingPath).removeRecursively();
             return false;
         }
@@ -991,8 +979,7 @@ bool extractMultipleFiles(const QString& archivePath, const QStringList& fileNam
     return true;
 }
 
-bool extractByPattern(const QString& archivePath, const QStringList& patterns, const QString& outputDirectoryPath,
-                      QStringList* extractedFiles)
+bool extractByPattern(const QString& archivePath, const QStringList& patterns, const QString& outputDirectoryPath, QStringList* extractedFiles)
 {
     if (patterns.isEmpty()) {
         return false;
@@ -1084,8 +1071,7 @@ bool validateArchive(const QString& archivePath)
         }
 
         if (size < 0) {
-            qCWarning(QGClibarchiveLog) << "Validation failed for entry:" << archive_entry_pathname(entry)
-                                        << archive_error_string(reader.handle());
+            qCWarning(QGClibarchiveLog) << "Validation failed for entry:" << archive_entry_pathname(entry) << archive_error_string(reader.handle());
             return false;
         }
     }
@@ -1180,13 +1166,11 @@ ArchiveStats getArchiveStats(const QString& archivePath)
         archive_read_data_skip(reader.handle());
     }
 
-    qCDebug(QGClibarchiveLog) << "Archive stats:" << stats.fileCount << "files," << stats.directoryCount << "dirs,"
-                              << stats.totalUncompressedSize << "bytes total";
+    qCDebug(QGClibarchiveLog) << "Archive stats:" << stats.fileCount << "files," << stats.directoryCount << "dirs," << stats.totalUncompressedSize << "bytes total";
     return stats;
 }
 
-bool extractWithFilter(const QString& archivePath, const QString& outputDirectoryPath, EntryFilter filter,
-                       ProgressCallback progress, qint64 maxBytes)
+bool extractWithFilter(const QString& archivePath, const QString& outputDirectoryPath, EntryFilter filter, ProgressCallback progress, qint64 maxBytes)
 {
     if (!filter) {
         qCWarning(QGClibarchiveLog) << "No filter provided";
@@ -1268,8 +1252,7 @@ bool extractWithFilter(const QString& archivePath, const QString& outputDirector
 // Single-File Decompression
 // ----------------------------------------------------------------------------
 
-bool decompressSingleFile(const QString& inputPath, const QString& outputPath, ProgressCallback progress,
-                          qint64 maxBytes)
+bool decompressSingleFile(const QString& inputPath, const QString& outputPath, ProgressCallback progress, qint64 maxBytes)
 {
     ArchiveReader reader;
     if (!reader.open(inputPath, ReaderMode::RawFormat)) {
@@ -1329,8 +1312,7 @@ QByteArray decompressDataFromMemory(const QByteArray& data, qint64 maxBytes)
 // QIODevice-based Operations
 // ----------------------------------------------------------------------------
 
-bool extractFromDevice(QIODevice* device, const QString& outputDirectoryPath, ProgressCallback progress,
-                       qint64 maxBytes)
+bool extractFromDevice(QIODevice* device, const QString& outputDirectoryPath, ProgressCallback progress, qint64 maxBytes)
 {
     if (!QGCFileHelper::ensureDirectoryExists(outputDirectoryPath)) {
         return false;

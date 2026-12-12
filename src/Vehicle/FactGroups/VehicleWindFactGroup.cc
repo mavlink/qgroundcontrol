@@ -5,7 +5,7 @@
 #include "MAVLinkLib.h"
 #include "Vehicle.h"
 
-VehicleWindFactGroup::VehicleWindFactGroup(QObject *parent)
+VehicleWindFactGroup::VehicleWindFactGroup(QObject* parent)
     : FactGroup(1000, QStringLiteral(":/json/Vehicle/WindFact.json"), parent)
 {
     _addFact(&_directionFact);
@@ -17,7 +17,7 @@ VehicleWindFactGroup::VehicleWindFactGroup(QObject *parent)
     _verticalSpeedFact.setRawValue(qQNaN());
 }
 
-void VehicleWindFactGroup::handleMessage(Vehicle *vehicle, const mavlink_message_t &message)
+void VehicleWindFactGroup::handleMessage(Vehicle* vehicle, const mavlink_message_t& message)
 {
     Q_UNUSED(vehicle);
 
@@ -39,7 +39,7 @@ void VehicleWindFactGroup::handleMessage(Vehicle *vehicle, const mavlink_message
     }
 }
 
-void VehicleWindFactGroup::_handleHighLatency(const mavlink_message_t &message)
+void VehicleWindFactGroup::_handleHighLatency(const mavlink_message_t& message)
 {
     mavlink_high_latency_t highLatency{};
     mavlink_msg_high_latency_decode(&message, &highLatency);
@@ -49,7 +49,7 @@ void VehicleWindFactGroup::_handleHighLatency(const mavlink_message_t &message)
     _setTelemetryAvailable(true);
 }
 
-void VehicleWindFactGroup::_handleHighLatency2(const mavlink_message_t &message)
+void VehicleWindFactGroup::_handleHighLatency2(const mavlink_message_t& message)
 {
     mavlink_high_latency2_t highLatency2{};
     mavlink_msg_high_latency2_decode(&message, &highLatency2);
@@ -60,7 +60,7 @@ void VehicleWindFactGroup::_handleHighLatency2(const mavlink_message_t &message)
     _setTelemetryAvailable(true);
 }
 
-void VehicleWindFactGroup::_handleWindCov(const mavlink_message_t &message)
+void VehicleWindFactGroup::_handleWindCov(const mavlink_message_t& message)
 {
     mavlink_wind_cov_t wind{};
     mavlink_msg_wind_cov_decode(&message, &wind);
@@ -79,7 +79,7 @@ void VehicleWindFactGroup::_handleWindCov(const mavlink_message_t &message)
     _setTelemetryAvailable(true);
 }
 
-void VehicleWindFactGroup::_handleWind(const mavlink_message_t &message)
+void VehicleWindFactGroup::_handleWind(const mavlink_message_t& message)
 {
     mavlink_wind_t wind{};
     mavlink_msg_wind_decode(&message, &wind);

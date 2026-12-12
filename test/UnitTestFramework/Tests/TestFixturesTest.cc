@@ -103,11 +103,7 @@ void TestFixturesTest::_testCoordWaypointPath()
     // Each subsequent waypoint should be ~100m from previous
     for (int i = 1; i < path.count(); ++i) {
         const double distance = path[i - 1].distanceTo(path[i]);
-        QVERIFY2(distance > 95.0 && distance < 105.0,
-                 qPrintable(QString("Distance between waypoints %1 and %2 is %3m, expected ~100m")
-                                .arg(i - 1)
-                                .arg(i)
-                                .arg(distance)));
+        QVERIFY2(distance > 95.0 && distance < 105.0, qPrintable(QString("Distance between waypoints %1 and %2 is %3m, expected ~100m").arg(i - 1).arg(i).arg(distance)));
     }
     // Test with different heading
     const QList<QGeoCoordinate> eastPath = Coord::waypointPath(start, 3, 200.0, 90.0);
@@ -156,13 +152,10 @@ void TestFixturesTest::_testTempJsonFileFixture()
     QVERIFY(tempJson.isValid());
     QVERIFY(tempJson.path().endsWith(".json"));
 
-    const QJsonObject object = {
-        {QStringLiteral("name"), QStringLiteral("qgc")},
-        {QStringLiteral("value"), 42}
-    };
+    const QJsonObject object = {{QStringLiteral("name"), QStringLiteral("qgc")}, {QStringLiteral("value"), 42}};
     QVERIFY(tempJson.writeJson(object));
 
-    QJsonParseError error {};
+    QJsonParseError error{};
     const QJsonDocument parsed = tempJson.readJson(&error);
     QCOMPARE(error.error, QJsonParseError::NoError);
     QCOMPARE(parsed.object().value(QStringLiteral("name")).toString(), QStringLiteral("qgc"));
@@ -221,8 +214,7 @@ void TestFixturesTest::_testSingleInstanceLockFixture()
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
     QSKIP("Single-instance lock fixture is only relevant on desktop targets");
 #else
-    const QString key = QStringLiteral("SingleInstanceLockFixtureTest_%1")
-                            .arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+    const QString key = QStringLiteral("SingleInstanceLockFixtureTest_%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
 
     SingleInstanceLockFixture primary(key);
     QVERIFY(primary.isLocked());

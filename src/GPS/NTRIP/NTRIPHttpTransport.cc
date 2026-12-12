@@ -10,8 +10,7 @@
 
 QGC_LOGGING_CATEGORY(NTRIPHttpTransportLog, "GPS.NTRIPHttpTransport")
 
-NTRIPHttpTransport::NTRIPHttpTransport(const NTRIPConnectionConfig& config, const QVector<int>& rtcmWhitelist,
-                                       QObject* parent, RuntimeScheduler* scheduler)
+NTRIPHttpTransport::NTRIPHttpTransport(const NTRIPConnectionConfig& config, const QVector<int>& rtcmWhitelist, QObject* parent, RuntimeScheduler* scheduler)
     : NTRIPTransport(parent)
     , _config(config)
     , _scheduler(RuntimeScheduler::orDefault(scheduler, this))
@@ -71,8 +70,7 @@ NTRIPHttpSession* NTRIPHttpTransport::_attachSession(NTRIPHttpSession* session)
         _parseRtcm(body, receivedAtMs);
     });
     connect(session, &NTRIPHttpSession::failed, this, &NTRIPHttpTransport::_fail);
-    connect(session, &NTRIPHttpSession::finished, this,
-            [this]() { _fail({NTRIPError::ServerDisconnected, tr("NTRIP correction stream ended")}); });
+    connect(session, &NTRIPHttpSession::finished, this, [this]() { _fail({NTRIPError::ServerDisconnected, tr("NTRIP correction stream ended")}); });
     return session;
 }
 

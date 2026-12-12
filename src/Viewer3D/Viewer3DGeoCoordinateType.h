@@ -17,13 +17,15 @@ class Viewer3DGeoCoordinateType : public QObject
     // clang-format on
 
 public:
-    explicit Viewer3DGeoCoordinateType(QObject *parent = nullptr) : QObject(parent) {}
+    explicit Viewer3DGeoCoordinateType(QObject* parent = nullptr)
+        : QObject(parent)
+    {}
 
     QGeoCoordinate gpsRef() const { return _gpsRef; }
-    void setGpsRef(const QGeoCoordinate &newGpsRef);
+    void setGpsRef(const QGeoCoordinate& newGpsRef);
 
     QGeoCoordinate coordinate() const { return _coordinate; }
-    void setCoordinate(const QGeoCoordinate &newCoordinate);
+    void setCoordinate(const QGeoCoordinate& newCoordinate);
 
     QVector3D localCoordinate() const { return _localCoordinate; }
 

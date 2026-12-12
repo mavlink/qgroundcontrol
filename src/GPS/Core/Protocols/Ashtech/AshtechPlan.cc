@@ -50,23 +50,20 @@ QByteArray fixedPosition(const GPSEllipsoidPosition& position)
 {
     const double latitude = position.latitudeDegrees;
     const double longitude = position.longitudeDegrees;
-    return "$PASHS,POS," + gpsFixedDecimal(degreesMinutes(latitude), 8) + (latitude < 0.0 ? ",S," : ",N,") +
-           gpsFixedDecimal(degreesMinutes(longitude), 8) + (longitude < 0.0 ? ",W," : ",E,") +
-           gpsFixedDecimal(position.altitudeMeters, 5) + ",PC1\r\n";
+    return "$PASHS,POS," + gpsFixedDecimal(degreesMinutes(latitude), 8) + (latitude < 0.0 ? ",S," : ",N,") + gpsFixedDecimal(degreesMinutes(longitude), 8) +
+        (longitude < 0.0 ? ",W," : ",E,") + gpsFixedDecimal(position.altitudeMeters, 5) + ",PC1\r\n";
 }
 
 GPSCommandSequence::Command fixedPositionCommand(const GPSEllipsoidPosition& position)
 {
-    return gpsCommand(fixedPosition(position), RESPONSE_TIMEOUT, acknowledgement,
-                      {.label = "$PASHS,POS (fixed position)"});
+    return gpsCommand(fixedPosition(position), RESPONSE_TIMEOUT, acknowledgement, {.label = "$PASHS,POS (fixed position)"});
 }
 
 GPSCommandSequence sequence(std::span<const Setting> settings, char port)
 {
     GPSCommandSequence result;
     for (const Setting& setting : settings) {
-        result.steps.emplace_back(
-            gpsCommand(line(setting.command, port), RESPONSE_TIMEOUT, acknowledgement, {.required = setting.required}));
+        result.steps.emplace_back(gpsCommand(line(setting.command, port), RESPONSE_TIMEOUT, acknowledgement, {.required = setting.required}));
     }
     return result;
 }

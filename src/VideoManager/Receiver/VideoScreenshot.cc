@@ -18,8 +18,7 @@ namespace {
 bool isJpegFile(const QString& file)
 {
     const QString suffix = QFileInfo(file).suffix();
-    return (suffix.compare(QStringLiteral("jpg"), Qt::CaseInsensitive) == 0) ||
-           (suffix.compare(QStringLiteral("jpeg"), Qt::CaseInsensitive) == 0);
+    return (suffix.compare(QStringLiteral("jpg"), Qt::CaseInsensitive) == 0) || (suffix.compare(QStringLiteral("jpeg"), Qt::CaseInsensitive) == 0);
 }
 
 /// Adds @p exif to the JPEG in @p jpeg.
@@ -37,8 +36,7 @@ bool addExif(QByteArray& jpeg, const VideoScreenshot::Exif& exif)
         if (!data) {
             data = ExifUtility::createNew();
         }
-        const bool written =
-            data && ExifUtility::writeDateTimeOriginal(data, exif.taken) && ExifUtility::saveToBuffer(data, jpeg);
+        const bool written = data && ExifUtility::writeDateTimeOriginal(data, exif.taken) && ExifUtility::saveToBuffer(data, jpeg);
         if (data) {
             exif_data_unref(data);
         }
@@ -89,9 +87,8 @@ QImage VideoScreenshot::stretched(const QImage& image, double aspectRatio)
     if (image.isNull() || (aspectRatio <= 0)) {
         return image;
     }
-    const QSize size = (aspectRatio * image.height() > image.width())
-                           ? QSize(qRound(aspectRatio * image.height()), image.height())
-                           : QSize(image.width(), qRound(image.width() / aspectRatio));
+    const QSize size =
+        (aspectRatio * image.height() > image.width()) ? QSize(qRound(aspectRatio * image.height()), image.height()) : QSize(image.width(), qRound(image.width() / aspectRatio));
     return (size == image.size()) ? image : image.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 }
 
@@ -132,8 +129,7 @@ bool VideoScreenshot::saveImage(const QImage& image, const QString& file, const 
     return true;
 }
 
-bool VideoScreenshot::save(const QVideoFrame& frame, const QString& file, const Exif& exif,
-                           QtVideo::Rotation outputRotation, bool outputMirrored)
+bool VideoScreenshot::save(const QVideoFrame& frame, const QString& file, const Exif& exif, QtVideo::Rotation outputRotation, bool outputMirrored)
 {
     return saveImage(displayedImage(frame, outputRotation, outputMirrored), file, exif);
 }

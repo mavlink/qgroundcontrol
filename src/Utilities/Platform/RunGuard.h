@@ -1,12 +1,12 @@
 #pragma once
 
-#include <QtCore/QString>
 #include <QtCore/QLockFile>
+#include <QtCore/QString>
 
 class RunGuard
 {
 public:
-    explicit RunGuard(const QString &key);
+    explicit RunGuard(const QString& key);
     ~RunGuard();
 
     // Returns true if another instance holds the lock.
@@ -22,7 +22,7 @@ public:
     bool isLocked() const { return _lockFile.isLocked(); }
 
 private:
-    static QString generateKeyHash(const QString &key, const QString &salt);
+    static QString generateKeyHash(const QString& key, const QString& salt);
     static QString lockDir();
 
     const QString _key;

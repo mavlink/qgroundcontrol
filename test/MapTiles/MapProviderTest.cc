@@ -1,9 +1,9 @@
 #include "MapProviderTest.h"
 
-#include <QtCore/QtMath>
-
 #include <array>
 #include <memory>
+
+#include <QtCore/QtMath>
 
 #include "GenericMapProvider.h"
 #include "MapProvider.h"
@@ -12,21 +12,15 @@
 class TestableMapProvider : public MapProvider
 {
 public:
-    explicit TestableMapProvider(const QString& name = QStringLiteral("TestProvider"),
-                                 const QString& imageFormat = QStringLiteral("png"),
-                                 quint32 avgSize = QGC_AVERAGE_TILE_SIZE)
+    explicit TestableMapProvider(const QString& name = QStringLiteral("TestProvider"), const QString& imageFormat = QStringLiteral("png"), quint32 avgSize = QGC_AVERAGE_TILE_SIZE)
         : MapProvider(name, QString(), imageFormat, avgSize, MapProvider::CustomMap)
-    {
-    }
+    {}
 
     using MapProvider::_getServerNum;
     using MapProvider::_tileXYToQuadKey;
 
 private:
-    QString _getURL(int, int, int) const override
-    {
-        return {};
-    }
+    QString _getURL(int, int, int) const override { return {}; }
 };
 
 // --- Image format detection ---
@@ -48,9 +42,8 @@ void MapProviderTest::_testProviderLayerUrls()
     QFETCH(int, provider);
     QFETCH(QString, expectedPath);
     const std::array<std::shared_ptr<MapProvider>, 6> providers = {
-        std::make_shared<JapanStdMapProvider>(),     std::make_shared<JapanSeamlessMapProvider>(),
-        std::make_shared<StatkartTopoMapProvider>(), std::make_shared<StatkartBaseMapProvider>(),
-        std::make_shared<MapQuestMapMapProvider>(),  std::make_shared<VWorldStreetMapProvider>()};
+        std::make_shared<JapanStdMapProvider>(),     std::make_shared<JapanSeamlessMapProvider>(), std::make_shared<StatkartTopoMapProvider>(),
+        std::make_shared<StatkartBaseMapProvider>(), std::make_shared<MapQuestMapMapProvider>(),   std::make_shared<VWorldStreetMapProvider>()};
     QVERIFY(providers[provider]->getTileURL(53, 23, 6).path().endsWith(expectedPath));
 }
 

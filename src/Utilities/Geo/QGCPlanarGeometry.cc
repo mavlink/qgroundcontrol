@@ -1,10 +1,11 @@
 #include "QGCPlanarGeometry.h"
 
 #include <algorithm>
-#include <clipper2/clipper.h>
 #include <cmath>
 #include <limits>
 #include <numeric>
+
+#include <clipper2/clipper.h>
 
 namespace {
 
@@ -26,15 +27,9 @@ struct CoordinateNormalizer
     double extent = 0.0;
     double scale = maximumCoordinateScale;
 
-    [[nodiscard]] QPointF normalize(const QPointF& point) const
-    {
-        return QPointF((point.x() - center.x()) / extent, (point.y() - center.y()) / extent);
-    }
+    [[nodiscard]] QPointF normalize(const QPointF& point) const { return QPointF((point.x() - center.x()) / extent, (point.y() - center.y()) / extent); }
 
-    [[nodiscard]] QPointF denormalize(const QPointF& point) const
-    {
-        return QPointF((point.x() * extent) + center.x(), (point.y() * extent) + center.y());
-    }
+    [[nodiscard]] QPointF denormalize(const QPointF& point) const { return QPointF((point.x() * extent) + center.x(), (point.y() * extent) + center.y()); }
 
     [[nodiscard]] Clipper2Lib::Point64 toClipper(const QPointF& point) const
     {
@@ -51,8 +46,7 @@ struct CoordinateNormalizer
     [[nodiscard]] bool fitOffset(double distance)
     {
         const double normalizedReach = 1.0 + ((miterLimit + 1.0) * std::abs(distance) / extent);
-        scale =
-            (std::min) (maximumCoordinateScale, (0.5 * static_cast<double>(Clipper2Lib::MAX_COORD)) / normalizedReach);
+        scale = (std::min) (maximumCoordinateScale, (0.5 * static_cast<double>(Clipper2Lib::MAX_COORD)) / normalizedReach);
         return std::isfinite(scale) && (scale >= minimumCoordinateScale);
     }
 
@@ -129,13 +123,11 @@ bool isCollinear(const QList<QPointF>& points)
 
     const QPointF direction = farthest - points.first();
     const double tolerance = normalizedCollinearTolerance * std::sqrt(farthestDistanceSquared);
-    return std::all_of(points.cbegin(), points.cend(), [&points, &direction, tolerance](const QPointF& point) {
-        return std::abs(crossProduct(direction, point - points.first())) <= tolerance;
-    });
+    return std::all_of(
+        points.cbegin(), points.cend(), [&points, &direction, tolerance](const QPointF& point) { return std::abs(crossProduct(direction, point - points.first())) <= tolerance; });
 }
 
-bool segmentsIntersect(const QPointF& firstStart, const QPointF& firstEnd, const QPointF& secondStart,
-                       const QPointF& secondEnd)
+bool segmentsIntersect(const QPointF& firstStart, const QPointF& firstEnd, const QPointF& secondStart, const QPointF& secondEnd)
 {
     const auto side = [](const QPointF& lineStart, const QPointF& lineEnd, const QPointF& point) {
         const double cross = crossProduct(lineEnd - lineStart, point - lineStart);
@@ -143,9 +135,9 @@ bool segmentsIntersect(const QPointF& firstStart, const QPointF& firstEnd, const
     };
     const auto withinBounds = [](const QPointF& segmentStart, const QPointF& segmentEnd, const QPointF& point) {
         return (point.x() >= ((std::min) (segmentStart.x(), segmentEnd.x()) - normalizedCollinearTolerance)) &&
-               (point.x() <= ((std::max) (segmentStart.x(), segmentEnd.x()) + normalizedCollinearTolerance)) &&
-               (point.y() >= ((std::min) (segmentStart.y(), segmentEnd.y()) - normalizedCollinearTolerance)) &&
-               (point.y() <= ((std::max) (segmentStart.y(), segmentEnd.y()) + normalizedCollinearTolerance));
+            (point.x() <= ((std::max) (segmentStart.x(), segmentEnd.x()) + normalizedCollinearTolerance)) &&
+            (point.y() >= ((std::min) (segmentStart.y(), segmentEnd.y()) - normalizedCollinearTolerance)) &&
+            (point.y() <= ((std::max) (segmentStart.y(), segmentEnd.y()) + normalizedCollinearTolerance));
     };
 
     const int secondStartSide = side(firstStart, firstEnd, secondStart);
@@ -155,10 +147,8 @@ bool segmentsIntersect(const QPointF& firstStart, const QPointF& firstEnd, const
     if (((secondStartSide * secondEndSide) < 0) && ((firstStartSide * firstEndSide) < 0)) {
         return true;
     }
-    return ((secondStartSide == 0) && withinBounds(firstStart, firstEnd, secondStart)) ||
-           ((secondEndSide == 0) && withinBounds(firstStart, firstEnd, secondEnd)) ||
-           ((firstStartSide == 0) && withinBounds(secondStart, secondEnd, firstStart)) ||
-           ((firstEndSide == 0) && withinBounds(secondStart, secondEnd, firstEnd));
+    return ((secondStartSide == 0) && withinBounds(firstStart, firstEnd, secondStart)) || ((secondEndSide == 0) && withinBounds(firstStart, firstEnd, secondEnd)) ||
+        ((firstStartSide == 0) && withinBounds(secondStart, secondEnd, firstStart)) || ((firstEndSide == 0) && withinBounds(secondStart, secondEnd, firstEnd));
 }
 
 /// True when two non-adjacent edges of a closed ring touch or cross
@@ -170,8 +160,7 @@ bool ringSelfIntersects(const QList<QPointF>& ring)
             if ((first == 0) && (second == (edgeCount - 1))) {
                 continue;
             }
-            if (segmentsIntersect(ring[first], ring[(first + 1) % edgeCount], ring[second],
-                                  ring[(second + 1) % edgeCount])) {
+            if (segmentsIntersect(ring[first], ring[(first + 1) % edgeCount], ring[second], ring[(second + 1) % edgeCount])) {
                 return true;
             }
         }
@@ -181,8 +170,7 @@ bool ringSelfIntersects(const QList<QPointF>& ring)
 
 void appendUnique(QList<QPointF>& points, const QPointF& point)
 {
-    if (points.isEmpty() ||
-        (distanceSquared(points.last(), point) > (normalizedPointTolerance * normalizedPointTolerance))) {
+    if (points.isEmpty() || (distanceSquared(points.last(), point) > (normalizedPointTolerance * normalizedPointTolerance))) {
         points.append(point);
     }
 }
@@ -193,8 +181,7 @@ struct OffsetSegment
     QPointF leftNormal;
 };
 
-void appendOffsetJoin(QList<QPointF>& result, const QPointF& vertex, const OffsetSegment& previousSegment,
-                      const OffsetSegment& nextSegment, double distance)
+void appendOffsetJoin(QList<QPointF>& result, const QPointF& vertex, const OffsetSegment& previousSegment, const OffsetSegment& nextSegment, double distance)
 {
     const QPointF previousOffset = vertex + (previousSegment.leftNormal * distance);
     const QPointF nextOffset = vertex + (nextSegment.leftNormal * distance);
@@ -214,8 +201,7 @@ void appendOffsetJoin(QList<QPointF>& result, const QPointF& vertex, const Offse
     const double previousLineDistance = crossProduct(nextOffset - previousOffset, nextSegment.direction) / denominator;
     const QPointF intersection = previousOffset + (previousSegment.direction * previousLineDistance);
     const double maximumMiterDistance = std::abs(distance) * miterLimit;
-    if (isFinitePoint(intersection) &&
-        (distanceSquared(vertex, intersection) <= (maximumMiterDistance * maximumMiterDistance))) {
+    if (isFinitePoint(intersection) && (distanceSquared(vertex, intersection) <= (maximumMiterDistance * maximumMiterDistance))) {
         appendUnique(result, intersection);
     } else {
         appendUnique(result, previousOffset);
@@ -296,8 +282,7 @@ void appendInterval(QList<LineInterval>& intervals, double start, double end)
 
 QList<QLineF> linesFromIntervals(const QLineF& line, QList<LineInterval> intervals)
 {
-    std::sort(intervals.begin(), intervals.end(),
-              [](const LineInterval& first, const LineInterval& second) { return first.start < second.start; });
+    std::sort(intervals.begin(), intervals.end(), [](const LineInterval& first, const LineInterval& second) { return first.start < second.start; });
 
     QList<LineInterval> mergedIntervals;
     for (const LineInterval& interval : intervals) {
@@ -339,13 +324,11 @@ QList<QLineF> clipLineToRing(const QLineF& line, const QList<QPointF>& ring)
         const double alongTerm = directionX * (ring[index].y() - line.y1());
         const double acrossTerm = directionY * (ring[index].x() - line.x1());
         sideDistances[index] = alongTerm - acrossTerm;
-        onLine[index] =
-            std::abs(sideDistances[index]) <= (sideTestErrorFactor * (std::abs(alongTerm) + std::abs(acrossTerm)));
+        onLine[index] = std::abs(sideDistances[index]) <= (sideTestErrorFactor * (std::abs(alongTerm) + std::abs(acrossTerm)));
     }
 
     const auto lineParameter = [&line, directionX, directionY, directionLengthSquared](const QPointF& point) {
-        return (((point.x() - line.x1()) * directionX) + ((point.y() - line.y1()) * directionY)) /
-               directionLengthSquared;
+        return (((point.x() - line.x1()) * directionX) + ((point.y() - line.y1()) * directionY)) / directionLengthSquared;
     };
 
     QList<double> crossings;
@@ -361,8 +344,7 @@ QList<QLineF> clipLineToRing(const QLineF& line, const QList<QPointF>& ring)
         if (onLine[index] && onLine[nextIndex]) {
             const double startParameter = lineParameter(ring[index]);
             const double endParameter = lineParameter(ring[nextIndex]);
-            appendInterval(intervals, (std::min) (startParameter, endParameter),
-                           (std::max) (startParameter, endParameter));
+            appendInterval(intervals, (std::min) (startParameter, endParameter), (std::max) (startParameter, endParameter));
         }
     }
 
@@ -418,9 +400,8 @@ QList<QPolygonF> QGCPlanarGeometry::offsetPolygon(const QPolygonF& polygon, doub
         return {};
     }
 
-    const Clipper2Lib::Paths64 resultPaths =
-        Clipper2Lib::InflatePaths({toClipperPath(ring, normalizer)}, normalizer.clipperDistance(distance),
-                                  Clipper2Lib::JoinType::Miter, Clipper2Lib::EndType::Polygon, polygonOffsetMiterLimit);
+    const Clipper2Lib::Paths64 resultPaths = Clipper2Lib::InflatePaths(
+        {toClipperPath(ring, normalizer)}, normalizer.clipperDistance(distance), Clipper2Lib::JoinType::Miter, Clipper2Lib::EndType::Polygon, polygonOffsetMiterLimit);
     QList<QPolygonF> result = fromClipperPaths(resultPaths, normalizer);
     for (QPolygonF& resultPolygon : result) {
         alignPolygonStart(resultPolygon, ring.first());
@@ -453,10 +434,11 @@ QList<QPointF> QGCPlanarGeometry::offsetPolyline(const QList<QPointF>& polyline,
     }
 
     // A path ending where it starts is closed, unless it only runs out and back along a line
+    // clang-format off
     if ((normalizedPolyline.size() > 3) &&
-        (distanceSquared(normalizedPolyline.first(), normalizedPolyline.last()) <=
-         (normalizedPointTolerance * normalizedPointTolerance)) &&
+        (distanceSquared(normalizedPolyline.first(), normalizedPolyline.last()) <= (normalizedPointTolerance * normalizedPointTolerance)) &&
         !isCollinear(normalizedPolyline)) {
+        // clang-format on
         normalizedPolyline.removeLast();
 
         // A closed path that crosses itself has no consistent inside to offset towards
@@ -469,8 +451,7 @@ QList<QPointF> QGCPlanarGeometry::offsetPolyline(const QList<QPointF>& polyline,
         double twiceSignedArea = 0.0;
         for (qsizetype index = 0; index < normalizedPolyline.size(); ++index) {
             ring.append(normalizer.denormalize(normalizedPolyline[index]));
-            twiceSignedArea +=
-                crossProduct(normalizedPolyline[index], normalizedPolyline[(index + 1) % normalizedPolyline.size()]);
+            twiceSignedArea += crossProduct(normalizedPolyline[index], normalizedPolyline[(index + 1) % normalizedPolyline.size()]);
         }
 
         // Left of travel is the interior of a counterclockwise ring, so an offset to the left shrinks it. Polygon
@@ -506,8 +487,7 @@ QList<QPointF> QGCPlanarGeometry::offsetPolyline(const QList<QPointF>& polyline,
     normalizedResult.reserve(normalizedPolyline.size() + 2);
     appendUnique(normalizedResult, normalizedPolyline.first() + (segments.first().leftNormal * normalizedDistance));
     for (qsizetype index = 1; index < normalizedPolyline.size() - 1; ++index) {
-        appendOffsetJoin(normalizedResult, normalizedPolyline[index], segments[index - 1], segments[index],
-                         normalizedDistance);
+        appendOffsetJoin(normalizedResult, normalizedPolyline[index], segments[index - 1], segments[index], normalizedDistance);
     }
     appendUnique(normalizedResult, normalizedPolyline.last() + (segments.last().leftNormal * normalizedDistance));
 
@@ -544,12 +524,9 @@ QList<QPolygonF> QGCPlanarGeometry::bufferPolyline(const QList<QPointF>& polylin
         endType = Clipper2Lib::EndType::Joined;
     }
 
-    const Clipper2Lib::Paths64 resultPaths = Clipper2Lib::InflatePaths(
-        {clipperPath}, normalizer.clipperDistance(distance), Clipper2Lib::JoinType::Miter, endType, miterLimit);
+    const Clipper2Lib::Paths64 resultPaths = Clipper2Lib::InflatePaths({clipperPath}, normalizer.clipperDistance(distance), Clipper2Lib::JoinType::Miter, endType, miterLimit);
     QList<QPolygonF> contours = fromClipperPaths(resultPaths, normalizer);
-    std::stable_sort(contours.begin(), contours.end(), [](const QPolygonF& first, const QPolygonF& second) {
-        return absoluteArea(first) > absoluteArea(second);
-    });
+    std::stable_sort(contours.begin(), contours.end(), [](const QPolygonF& first, const QPolygonF& second) { return absoluteArea(first) > absoluteArea(second); });
     return contours;
 }
 

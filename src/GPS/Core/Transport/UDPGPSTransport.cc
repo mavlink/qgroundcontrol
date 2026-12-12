@@ -26,8 +26,7 @@ GPSOpenResult UDPGPSTransport::open()
     }
     _socket = std::make_unique<QUdpSocket>();
     if (!_socket->bind(QHostAddress::Any, _port)) {
-        qCWarning(UDPGPSTransportLog) << "Cannot listen for receiver data on UDP port" << _port
-                                      << _socket->errorString();
+        qCWarning(UDPGPSTransportLog) << "Cannot listen for receiver data on UDP port" << _port << _socket->errorString();
         return {GPSOpenStatus::Error, _socket->errorString()};
     }
     return {GPSOpenStatus::Opened};
@@ -46,14 +45,12 @@ void UDPGPSTransport::_receivePending()
             break;
         }
         // The dual-stack socket may report an IPv4 sender as an IPv4-mapped IPv6 address.
-        const bool selected = _peerPort != 0 && datagram.senderPort() == _peerPort &&
-                              datagram.senderAddress().isEqual(_peerAddress, QHostAddress::TolerantConversion);
+        const bool selected = _peerPort != 0 && datagram.senderPort() == _peerPort && datagram.senderAddress().isEqual(_peerAddress, QHostAddress::TolerantConversion);
         if (!selected) {
             if (_peerPort != 0 && _peerIdle.durationElapsed() < _peerIdleTimeout) {
                 continue;
             }
-            qCDebug(UDPGPSTransportLog) << "Receiving from UDP sender" << datagram.senderAddress()
-                                        << datagram.senderPort();
+            qCDebug(UDPGPSTransportLog) << "Receiving from UDP sender" << datagram.senderAddress() << datagram.senderPort();
             _peerAddress = datagram.senderAddress();
             _peerPort = static_cast<quint16>(datagram.senderPort());
             // A replaced sender's partial sentence must not join the new stream.
@@ -63,8 +60,7 @@ void UDPGPSTransport::_receivePending()
         _pending.append(datagram.data());
         if (const qsizetype excess = _pending.size() - READ_BUFFER_BYTES; excess > 0) {
             _pending.remove(0, excess);
-            qCWarning(UDPGPSTransportLog)
-                << "Receiver input outran the decoder; dropped the oldest" << excess << "bytes";
+            qCWarning(UDPGPSTransportLog) << "Receiver input outran the decoder; dropped the oldest" << excess << "bytes";
         }
     }
 }

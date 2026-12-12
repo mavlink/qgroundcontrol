@@ -1,6 +1,6 @@
 #include "QGCVideoStreamInfoTest.h"
-#include <QtTest/QSignalSpy>
 
+#include <QtTest/QSignalSpy>
 
 #include "QGCVideoStreamInfo.h"
 
@@ -24,7 +24,7 @@ mavlink_video_stream_information_t _makeVideoStreamInfo()
     return info;
 }
 
-mavlink_video_stream_status_t _makeVideoStreamStatusFromInfo(const mavlink_video_stream_information_t &info)
+mavlink_video_stream_status_t _makeVideoStreamStatusFromInfo(const mavlink_video_stream_information_t& info)
 {
     mavlink_video_stream_status_t status{};
     status.stream_id = info.stream_id;
@@ -38,7 +38,7 @@ mavlink_video_stream_status_t _makeVideoStreamStatusFromInfo(const mavlink_video
     return status;
 }
 
-} // namespace
+}  // namespace
 
 void QGCVideoStreamInfoTest::_aspectRatioFromResolution_test()
 {
