@@ -12,3 +12,15 @@
 
 # style(cmake): raise line limit to 180 columns
 338b5a44b47088c1821d1b359d3529a6f4312315
+
+# style: align and protect Q_PROPERTY declarations
+a779fe5f19a62091147c33b929c728f0882ee51e
+
+# style: align tabular data columns
+8b34f1fcf806aad5d633f65887c6f393708ab04a
+
+# style: protect aligned C++ tables from formatting
+74b2127dd157cdc00ee814380137468f62b1e7e0
+
+# style: reformat C++ sources with the updated clang-format rules
+4c4b5f18cc521c559b3a0def49ff54697762b841
