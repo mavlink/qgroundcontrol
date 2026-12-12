@@ -190,6 +190,11 @@ bool QGCCorePlugin::showInitialSetupMeasurementUnits() const
     return true;
 }
 
+bool QGCCorePlugin::showInitialSetupLanguage() const
+{
+    return true;
+}
+
 void QGCCorePlugin::factValueGridCreateDefaultSettings(FactValueGrid* factValueGrid)
 {
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
@@ -340,7 +345,7 @@ const QVariantList &QGCCorePlugin::toolBarIndicators()
 
 QList<int> QGCCorePlugin::firstRunPromptStdIds()
 {
-    if (showInitialSetupVehiclePreferences() || showInitialSetupMeasurementUnits()) {
+    if (showInitialSetupVehiclePreferences() || showInitialSetupMeasurementUnits() || showInitialSetupLanguage()) {
         return { kInitialSetupPromptId };
     }
 
