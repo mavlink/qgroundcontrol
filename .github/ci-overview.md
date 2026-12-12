@@ -35,7 +35,7 @@ on a pull request that does not trigger it.
 | --- | --- | --- |
 | Linux, Windows, MacOS, Android, iOS | Always; builds follow change detection | `just configure`, `just build`, `just test`; more under [A check failed](#a-check-failed) |
 | Docker | Unless only `docs/` changed; legs follow change detection | `just docker` |
-| pre-commit | Always, and on merge groups | `uv run --frozen --project tools --group dev python tools/pre_commit.py --changed` |
+| pre-commit-required / pre-commit-required-wip / pre-commit-optional | Always, and on merge groups | `uv run --frozen --project tools --group dev python tools/pre_commit.py --changed --category required` (or `required-wip` / `optional`) |
 | CodeQL | Always, and on merge groups | — |
 | Dependency Review | Always | — |
 | PR Checks | When opened, reopened, edited, or pushed to: title check (fails its `Validate PR Title` job), size and path labels (advisory) | Title: [Conventional Commits](../AGENTS.md#commit--review-conventions), subject of at most 80 characters |
@@ -70,7 +70,7 @@ Packages = files that `publish.yml` publishes.
 | `_detect-changes.yml` | Called by the platform workflows and Docker | Change detection; Android and Docker matrices | — |
 | `build-results.yml` | Completion of a PR workflow | Build Results comment; inline Code Analysis review | PR comment, review |
 | `publish.yml` | Completion of Linux, Windows, MacOS, or Android; manual | Publish a commit's packages once all four built it | `daily` prerelease on `master`; S3 `builds/<ref>/`; `latest/`, release files on tags |
-| `pre-commit.yml` | PR, MG, push | pre-commit hooks on changed files | — |
+| `pre-commit*.yml` | PR, MG, push | Required, WIP and optional pre-commit checks on changed files | — |
 | `ci-scripts.yml` | PR and push (paths), manual | Python tests on Linux; `windows`-marked tests on Windows | — |
 | `analysis.yml` | PR and `master` push (paths), manual | clang-tidy and Clazy; manual IWYU, qmllint, ThreadSanitizer | — |
 | `codeql.yml` | PR, MG, push, manual | CodeQL for Actions, Java/Kotlin, Python | Code scanning |

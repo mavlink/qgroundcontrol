@@ -153,6 +153,8 @@ actions after these sections. What each action uploads after a failure is listed
   Names from pull requests (tests, jobs, hooks, artifacts) are escaped or shown as code. Android
   artifact names include their ABIs, so single-ABI PR APKs are not compared with multi-ABI
   release APKs; unmatched variants show `—` for their change.
+- The WIP and optional pre-commit workflows appear among the other checks, but their failures do not
+  change the verdict. The required workflow's results and failed hooks appear in the main table.
 - `report_context.py --comment comment.md` rechecks that the PR head is still the build's commit,
   then creates or updates the PR's comment marked `<!-- build-results -->` (or the marker of the
   comments `thollander/actions-comment-pull-request` posted before) through `gh api`.

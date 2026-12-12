@@ -39,8 +39,7 @@ repos:
         language: system
         files: ^translations/.*\.ts$
 
-      # CI validators that download pinned tools (build-config.json); pre_commit.py --ci runs them when their
-      # files change. Locally: prek run <id> --hook-stage manual
+      # WIP validators download pinned tools (build-config.json).
       - id: packer-validate
         name: Validate the runner image Packer template
         entry: uv run --frozen --project tools --group scripts python tools/ci/runner/validate_runner_configs.py packer
@@ -82,12 +81,16 @@ repos:
         exclude: ^(resources/icons/|resources/audio/)
       - id: check-case-conflict
       - id: check-shebang-scripts-are-executable
+        stages: [manual]
       - id: check-executables-have-shebangs
+        stages: [manual]
       # syrupy snapshots (*.ambr) keep generated whitespace byte-for-byte.
       - id: trailing-whitespace
+        stages: [manual]
         args: ['--markdown-linebreak-ext=md']
         exclude: ^(translations/|src/MAVLink/.*\.patch$|.*\.ambr$|test/GPS/Core/Protocols/(corpus|fixtures)/.*\.(bin|gps|nmea|sbf|ubx)$)
       - id: end-of-file-fixer
+        stages: [manual]
         exclude: ^(src/MAVLink/.*\.patch$|translations/.*\.ts|.*\.(ambr|png|jpg|jpeg|gif|svg|ico|bin|dat)|test/GPS/Core/Protocols/(corpus|fixtures)/.*\.(gps|nmea|sbf|ubx))$
       - id: mixed-line-ending
         args: ['--fix=lf']
@@ -108,6 +111,7 @@ repos:
     hooks:
       - id: trufflehog
         args: ['--only-verified', '--exclude-paths=tools/configs/trufflehog-exclude.txt']
+        stages: [manual]
 
   # Lint tools run from the locked `lint` group, so hooks, CI, and tools/.venv share one version.
   - repo: local
@@ -272,11 +276,13 @@ repos:
     hooks:
       - id: vale
         alias: vale-sync
+        stages: [manual]
         name: vale sync (download styles)
         entry: vale sync
         files: ^(docs/en/|\.vale\.ini$)
         pass_filenames: false
       - id: vale
+        stages: [manual]
         files: ^docs/en/
         args: ['--no-exit']  # Don't fail on warnings, just report
         verbose: true  # Findings exit 0, and pre-commit hides passing hooks' output
@@ -310,6 +316,7 @@ repos:
     hooks:
       - id: qmllint
         name: Lint QML files
+        stages: [manual]
         entry: uv run --frozen --project tools --group scripts python ./tools/analyze.py --tool qmllint
         language: system
         files: \.qml$
@@ -321,15 +328,6 @@ repos:
         language: system
         files: \.qml$
         stages: [manual]
-
-      - id: clang-tidy
-        name: Clang-Tidy static analysis
-        entry: uv run --frozen --project tools --group scripts python ./tools/analyze.py --tool clang-tidy
-        stages: [manual]
-        language: system
-        types_or: [c++, c]
-        exclude: ^test/
-        pass_filenames: true
 
       - id: cmake-format
         name: cmake-format (check)
@@ -346,15 +344,6 @@ repos:
         additional_dependencies: ['cmakelang==0.6.13', 'pyyaml==6.0.4']
         files: (CMakeLists\.txt|\.cmake)$
         exclude: ^cmake/modules/CPM\.cmake$
-
-      - id: clazy
-        name: Qt static analysis (clazy)
-        entry: uv run --frozen --project tools --group scripts python ./tools/analyze.py --tool clazy
-        stages: [manual]
-        language: system
-        types: [c++]
-        exclude: ^test/
-        pass_filenames: true
 
       - id: check-no-qassert
         name: Check for Q_ASSERT in production code

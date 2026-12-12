@@ -405,13 +405,13 @@ runs only build. `.devcontainer/devcontainer.json` reuses the published layers a
 
 ## Lint, Docs, and Security Workflows
 
-- **pre-commit**: `pre-commit.yml` has no path filter and runs `tools/pre_commit.py --ci --changed`
-  (prek) on the pull request's, merge group's, or push's changed files, and uploads
-  `pre-commit-results.json` and `pre-commit-output.txt` for the build-results comment. Pull request
+- **pre-commit**: the required, required-wip and optional workflows have no path filters and run
+  `tools/pre_commit.py --ci --changed --category <category>` on changed files. The required workflow
+  uploads `pre-commit-results.json` and `pre-commit-output.txt` for the build-results comment. Pull request
   diffs come from `common.git.pr_diff_refs` (see [Change Detection](#change-detection)); pushes
   fetch full history to diff against `before`, and a base with no merge base in the fetched history
-  checks everything. Qt is installed only when the selection includes QML for qmllint
-  (`pre_commit.py --needs-qt`). The hooks, the manual-stage validators that `--ci` adds, and the
+  checks everything. The WIP workflow installs Qt only when the selection includes QML for qmllint
+  (`pre_commit.py --needs-qt`). The hook categories, manual-stage validators, and the
   failure hint are described in [tools/README.md](../../tools/README.md#pre_commitpy).
 - **Whole-tree rechecks**: most hooks check only changed files, so a changed lint configuration or
   locked tool version (`ruff.toml`, `pyrightconfig.json`, `tools/pyproject.toml`, `tools/uv.lock`,
