@@ -606,8 +606,10 @@ Item {
             selectedVehicles = QGroundControl.multiVehicleManager.selectedVehicles
             for (i = 0; i < selectedVehicles.count; i++) {
                 var vehicle = selectedVehicles.get(i)
-                if (vehicle.armed === true){
-                    vehicle.startMission()
+                // These vehicles are already armed. startMission() waits for each heartbeat on this thread,
+                // so the group action only sends the mode change.
+                if (vehicle.armed === true && vehicle.flightMode !== vehicle.missionFlightMode) {
+                    vehicle.flightMode = vehicle.missionFlightMode
                 }
             }
             break

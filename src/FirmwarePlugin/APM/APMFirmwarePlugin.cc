@@ -780,7 +780,8 @@ void APMFirmwarePlugin::setGuidedMode(Vehicle *vehicle, bool guidedMode) const
 
 void APMFirmwarePlugin::pauseVehicle(Vehicle *vehicle) const
 {
-    _setFlightModeAndValidate(vehicle, pauseFlightMode());
+    // Callers ignore the result. Waiting here blocks the UI thread once per vehicle in a group Pause.
+    vehicle->setFlightMode(pauseFlightMode());
 }
 
 struct MAV_CMD_DO_REPOSITION_HandlerData {
