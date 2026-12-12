@@ -11,6 +11,8 @@ FirstRunPrompt {
 
     property var _appSettings: QGroundControl.settingsManager.appSettings
     property var _unitsSettings: QGroundControl.settingsManager.unitsSettings
+    property var _languageFact: _appSettings.qLocaleLanguage
+    property int _pendingLanguageIndex: -1
     property bool _multipleFirmware: !QGroundControl.singleFirmwareSupport
     property bool _multipleVehicleTypes: !QGroundControl.singleVehicleSupport
     property var _rgFacts: [ _unitsSettings.horizontalDistanceUnits, _unitsSettings.verticalDistanceUnits, _unitsSettings.areaUnits, _unitsSettings.speedUnits, _unitsSettings.temperatureUnits ]
@@ -39,6 +41,14 @@ FirstRunPrompt {
     }
 
     onAccepted: {
+        // Apply the language once when the dialog closes. Switching it live would
+        // retranslate this dialog and raise the restart-required message on every choice.
+        if (_pendingLanguageIndex >= 0) {
+            const languageValue = _languageFact.enumValues[_pendingLanguageIndex]
+            if (languageValue !== _languageFact.rawValue) {
+                _languageFact.rawValue = languageValue
+            }
+        }
         if (_appSettings.preferredFirmwareClass.rawValue !== 0) {
             _appSettings.offlineEditingFirmwareClass.rawValue = _appSettings.preferredFirmwareClass.rawValue
         }
@@ -49,6 +59,24 @@ FirstRunPrompt {
 
     ColumnLayout {
         spacing: ScreenTools.defaultFontPixelHeight
+
+        QGCGroupBox {
+            Layout.fillWidth: true
+            Layout.maximumWidth: _descriptionWidth
+            visible: QGroundControl.corePlugin.showInitialSetupLanguage
+            heading: qsTr("Language")
+            headingDescription: qsTr("Choose the application language. Some setting descriptions are fully translated after a restart.")
+
+            LabelledComboBox {
+                Layout.fillWidth: true
+                label: qsTr("Language")
+                model: _languageFact.enumStrings
+                currentIndex: _pendingLanguageIndex >= 0
+                              ? _pendingLanguageIndex
+                              : Math.max(0, _languageFact.enumValues.indexOf(_languageFact.rawValue))
+                onActivated: (index) => { _pendingLanguageIndex = index }
+            }
+        }
 
         QGCGroupBox {
             Layout.fillWidth: true

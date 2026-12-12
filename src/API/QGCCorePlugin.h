@@ -49,6 +49,7 @@ class QGCCorePlugin : public QObject
     Q_PROPERTY(QVariantList              toolBarIndicators                  READ   toolBarIndicators                  CONSTANT)
     Q_PROPERTY(bool                      showInitialSetupVehiclePreferences READ   showInitialSetupVehiclePreferences CONSTANT)
     Q_PROPERTY(bool                      showInitialSetupMeasurementUnits   READ   showInitialSetupMeasurementUnits   CONSTANT)
+    Q_PROPERTY(bool                      showInitialSetupLanguage           READ   showInitialSetupLanguage           CONSTANT)
     Q_PROPERTY(const QGCOptions*         options                            READ   options                            CONSTANT)
     Q_PROPERTY(const QmlObjectListModel* customGeoMapItems                  READ   customGeoMapItems                  CONSTANT)
 
@@ -105,6 +106,9 @@ public:
 
     /// @return true if the initial setup prompt should show measurement units.
     virtual bool showInitialSetupMeasurementUnits() const;
+
+    /// @return true if the initial setup prompt should show the language selector.
+    virtual bool showInitialSetupLanguage() const;
 
     /// @return An instance of an alternate position source (or NULL if not available)
     virtual QGeoPositionInfoSource *createPositionSource(QObject *parent) { Q_UNUSED(parent); return nullptr; }
