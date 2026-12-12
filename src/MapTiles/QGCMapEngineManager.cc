@@ -19,6 +19,7 @@
 #include "QGCMapEngine.h"
 #include "QGCMapTasks.h"
 #include "QGCMapUrlEngine.h"
+#include "QGCNetworkAvailabilityMonitor.h"
 #include "QmlObjectListModel.h"
 
 using namespace Qt::StringLiterals;
@@ -43,6 +44,10 @@ QGCMapEngineManager::QGCMapEngineManager(QObject* parent)
 
     (void) connect(getQGCMapEngine(), &QGCMapEngine::updateTotals, this, &QGCMapEngineManager::_updateTotals,
                    Qt::UniqueConnection);
+
+    _networkMonitor = new QGCNetworkAvailabilityMonitor(this);
+    (void) connect(_networkMonitor, &QGCNetworkAvailabilityMonitor::availableChanged, this,
+                   &QGCMapEngineManager::networkAvailableChanged);
 }
 
 QGCMapEngineManager::~QGCMapEngineManager()
@@ -50,6 +55,11 @@ QGCMapEngineManager::~QGCMapEngineManager()
     _tileSets->clear();
 
     qCDebug(QGCMapEngineManagerLog) << this;
+}
+
+bool QGCMapEngineManager::networkAvailable() const
+{
+    return _networkMonitor ? _networkMonitor->available() : true;
 }
 
 void QGCMapEngineManager::updateForCurrentView(double lon0, double lat0, double lon1, double lat1, int minZoom,
