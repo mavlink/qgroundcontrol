@@ -390,7 +390,7 @@ enabled: vehicle && vehicle.armed
 
 Tool configuration:
 
-- `.clang-format` - C++ formatting (the `clang-format` pre-commit hook and `just format`/`format-fix` check changed regions)
+- `.clang-format` - C++ formatting (the pre-commit hook checks whole selected files; `just format`/`format-fix` use changed regions)
 - `.clang-tidy` - C++ static analysis (`just analyze`)
 - `ruff.toml` - Python linting and formatting (the report-only `ruff-check` and `ruff-format` hooks; `just format-fix-python` applies the fixes)
 - `.qmlformat.ini` - QML formatting (`qmlformat`; the manual-stage `qmlformat` hook reports differences)

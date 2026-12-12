@@ -112,7 +112,7 @@ repos:
   # Lint tools run from the locked `lint` group, so hooks, CI, and tools/.venv share one version.
   - repo: local
     hooks:
-      # Check changed C++ regions, matching CODING_STYLE.md; new files are checked in full.
+      # Check each selected C++ file in full.
       - id: clang-format
         name: clang-format
         entry: uv run --frozen --project tools --group lint python tools/analyzers/clang_format.py
