@@ -30,6 +30,7 @@ A custom build can restrict the firmwares QGC exposes to the user by disabling t
 
 - `QGC_DISABLE_APM_PLUGIN_FACTORY` - Don't register the standard ArduPilot plugin factory
 - `QGC_DISABLE_PX4_PLUGIN_FACTORY` - Don't register the standard PX4 plugin factory
+- `QGC_DISABLE_BETAFLIGHT_PLUGIN_FACTORY` - Don't register the standard Betaflight plugin factory
 
 All firmware plugin code is always compiled into the build. Disabling a factory only removes the firmware from the set returned by `FirmwarePluginManager::supportedFirmwareClasses()`, and the UI adapts at runtime: firmware-specific settings, pickers and pages are hidden for unsupported firmwares. From QML this is available as `QGroundControl.apmFirmwareSupported` and `QGroundControl.px4ProFirmwareSupported`, which you can use in your own custom UI as well. A custom build which implements its own `FirmwarePluginFactory` (see the custom example's PX4-based factory) determines the supported set through the firmware classes its factory reports from `FirmwarePluginFactory::supportedFirmwareClasses()`.
 

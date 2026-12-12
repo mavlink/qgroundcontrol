@@ -25,12 +25,16 @@ void QGCMAVLinkTest::_testFirmwareClassRoundTrip()
     QCOMPARE(QGCMAVLink::firmwareClass(MAV_AUTOPILOT_PX4), QGCMAVLink::FirmwareClassPX4);
     QCOMPARE(QGCMAVLink::firmwareClass(MAV_AUTOPILOT_ARDUPILOTMEGA), QGCMAVLink::FirmwareClassArduPilot);
     QCOMPARE(QGCMAVLink::firmwareClass(MAV_AUTOPILOT_GENERIC), QGCMAVLink::FirmwareClassGeneric);
+    QCOMPARE(QGCMAVLink::firmwareClass(MAV_AUTOPILOT_BETAFLIGHT), QGCMAVLink::FirmwareClassBetaflight);
 
     // Round trip through string form
     const QString px4Str = QGCMAVLink::firmwareClassToString(QGCMAVLink::FirmwareClassPX4);
     const QString apmStr = QGCMAVLink::firmwareClassToString(QGCMAVLink::FirmwareClassArduPilot);
     QCOMPARE(QGCMAVLink::firmwareTypeFromString(px4Str), MAV_AUTOPILOT_PX4);
     QCOMPARE(QGCMAVLink::firmwareTypeFromString(apmStr), MAV_AUTOPILOT_ARDUPILOTMEGA);
+    const QString betaflightStr = QGCMAVLink::firmwareClassToString(QGCMAVLink::FirmwareClassBetaflight);
+    QCOMPARE(QGCMAVLink::firmwareTypeFromString(betaflightStr), MAV_AUTOPILOT_BETAFLIGHT);
+    QCOMPARE(QGCMAVLink::firmwareClassToCanonicalString(QGCMAVLink::FirmwareClassBetaflight), "Betaflight");
     QCOMPARE(QGCMAVLink::firmwareTypeFromString(QStringLiteral("not-a-firmware")), MAV_AUTOPILOT_GENERIC);
 }
 

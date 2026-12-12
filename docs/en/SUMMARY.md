@@ -61,6 +61,8 @@
       - [ArduCopter Tuning](qgc-user-guide/setup_view/tuning_arducopter.md)
       - [ArduSub Tuning](qgc-user-guide/setup_view/tuning_ardusub.md)
     - [Vehicle-Specific](qgc-user-guide/setup_view/ardupilot/vehicle_specific.md)
+  - [Betaflight](qgc-user-guide/setup_view/betaflight/index.md)
+    - [Safety](qgc-user-guide/setup_view/betaflight/safety.md)
   - [Joystick](qgc-user-guide/setup_view/joystick.md)
   - [Firmware](qgc-user-guide/setup_view/firmware.md)
   - [Parameters](qgc-user-guide/setup_view/parameters.md)
