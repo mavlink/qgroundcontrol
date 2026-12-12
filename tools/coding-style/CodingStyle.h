@@ -19,6 +19,7 @@
 
 // Note how the System headers, Qt headers and the QGroundControl headers above are kept in separate groups,
 // in that order, with blank lines between them. Within each group, headers are sorted alphabetically.
+// Third-party library headers (e.g., gst/gst.h) form their own group between the System and Qt headers.
 // Use full paths for Qt headers (e.g., QtCore/QObject not QObject).
 
 // Forward declarations for classes that are only used as pointers/references; the .cc includes Vehicle.h
