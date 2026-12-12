@@ -15,6 +15,7 @@ For complete worked examples, see the reference files:
 - [Comments](#comments)
 - [Naming Conventions](#naming-conventions)
 - [C++ Style](#c-style)
+  - [Namespaces](#namespaces)
   - [Headers](#headers)
   - [Class Declaration Order](#class-declaration-order)
   - [Constructor Initializer Lists](#constructor-initializer-lists)
@@ -73,6 +74,11 @@ over narration.
 
 ## C++ Style
 
+### Namespaces
+
+Do not indent namespace contents. clang-format surrounds namespace bodies with blank lines, except
+around directly nested namespaces and empty namespaces.
+
 ### Headers
 
 ```cpp
@@ -82,7 +88,10 @@ over narration.
 #include <algorithm>
 #include <span>
 
-// Qt headers second (use full paths)
+// Third-party library headers second (GStreamer, GLib, FFmpeg, ...)
+#include <gst/gst.h>
+
+// Qt headers third (use full paths)
 #include <QtCore/QObject>
 #include <QtCore/QString>
 
@@ -169,8 +178,10 @@ static constexpr int MaxRetries = 5;
 
 ### Defensive Coding
 
-Always use braces (`{}`) for `if`, `else if`, and `else` bodies, even when the body contains only one
-statement. Put the body on separate lines.
+Always use braces (`{}`) for `if`, `else if`, `else`, `for`, and `while` bodies, even when the body
+contains only one statement. Put the body on separate lines. clang-format inserts missing braces, but
+its changes require review because it does not have complete semantic information. Align `case` and
+`default` labels with their `switch`.
 
 ```cpp
 // Always null-check pointers

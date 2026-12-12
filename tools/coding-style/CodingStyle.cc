@@ -19,6 +19,7 @@
 
 // Note how the System headers, Qt headers, and the QGroundControl headers above are kept in separate groups
 // with blank lines between them. Within each group, headers are sorted alphabetically.
+// Third-party library headers (e.g., gst/gst.h) form their own group between the System and Qt headers.
 
 // Use QGC_LOGGING_CATEGORY instead of Q_LOGGING_CATEGORY for runtime log configuration support
 QGC_LOGGING_CATEGORY(CodingStyleLog, "Example.CodingStyle")
@@ -117,29 +118,29 @@ void CodingStyle::_privateSlot()
     // Example switch statement with proper formatting
     QVariant typedValue;
     switch (fact->type()) {
-        case FactMetaData::valueTypeInt8:
-        case FactMetaData::valueTypeInt16:
-        case FactMetaData::valueTypeInt32:
-            typedValue.setValue(cookedValue.toInt());
-            break;
-        case FactMetaData::valueTypeUint8:
-        case FactMetaData::valueTypeUint16:
-        case FactMetaData::valueTypeUint32:
-            typedValue.setValue(cookedValue.toUInt());
-            break;
-        case FactMetaData::valueTypeFloat: {
-            // Use braces for local variable scope in case statements
-            const int localScopedVar = 1;
-            Q_UNUSED(localScopedVar);  // OK to use Q_UNUSED for intentionally unused variables
-            typedValue.setValue(cookedValue.toFloat());
-            break;
-        }
-        case FactMetaData::valueTypeDouble:
-            typedValue.setValue(cookedValue.toDouble());
-            break;
-        default:
-            qCWarning(CodingStyleLog) << "Unhandled fact type:" << fact->type();
-            break;
+    case FactMetaData::valueTypeInt8:
+    case FactMetaData::valueTypeInt16:
+    case FactMetaData::valueTypeInt32:
+        typedValue.setValue(cookedValue.toInt());
+        break;
+    case FactMetaData::valueTypeUint8:
+    case FactMetaData::valueTypeUint16:
+    case FactMetaData::valueTypeUint32:
+        typedValue.setValue(cookedValue.toUInt());
+        break;
+    case FactMetaData::valueTypeFloat: {
+        // Use braces for local variable scope in case statements
+        const int localScopedVar = 1;
+        Q_UNUSED(localScopedVar);  // OK to use Q_UNUSED for intentionally unused variables
+        typedValue.setValue(cookedValue.toFloat());
+        break;
+    }
+    case FactMetaData::valueTypeDouble:
+        typedValue.setValue(cookedValue.toDouble());
+        break;
+    default:
+        qCWarning(CodingStyleLog) << "Unhandled fact type:" << fact->type();
+        break;
     }
 }
 
@@ -198,6 +199,7 @@ void CodingStyle::processData(std::span<const int> data)
 
 // C++20: Use designated initializers for aggregate types (defined in header or locally)
 namespace {
+
 struct ConfigOptions
 {
     int timeout = 30;
@@ -234,4 +236,5 @@ void exampleMultiValueLogging(uint8_t fromCompId, const QString& fromURI, const 
                             << "fileName:" << fileName;
     // clang-format on
 }
+
 }  // anonymous namespace
