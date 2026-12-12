@@ -203,7 +203,7 @@ never rewrites), `vehicle-null-check`, `qt-translate-noop-check`.
 Without paths or `--all`, files changed since the merge base with the default branch (or
 `PR_BASE_SHA`; in GitHub's merge checkout of `PR_HEAD_SHA`, its first parent) are analyzed,
 including uncommitted and untracked files; without a usable base every file is. For clang-format the
-selection narrows to changed lines, matching the pre-commit hook: deletion-only changes are skipped
+selection narrows to changed lines, unlike the whole-file pre-commit hook: deletion-only changes are skipped
 and new or untracked files are checked in full. `--all` or explicit paths check (or `--fix`) whole
 files for intentional reformatting. `--advisory` keeps warnings informational; error-level
 diagnostics and tool or compiler invocation errors still fail.
@@ -248,8 +248,11 @@ python tools/pre_commit.py --prepare-cache                       # Install the h
 
 The selected hooks run in one `prek run` call; its output streams to the console and, with
 `--results-dir`, into `pre-commit-output.txt`. A failed run ends with the command that repeats it
-and, for the report-only Ruff and clang-format hooks, the recipe that applies their fixes
-(`just format-fix-python`, `just format-fix`); the CI job summary shows the same text. `--ci`
+and, for the report-only Ruff and clang-format hooks, a suggested fix recipe
+(`just format-fix-python`, `just format-fix`); the CI job summary shows the same text.
+`just format-fix` formats changed lines only; to format whole files, run
+`uv run --frozen --project tools --group lint python tools/analyzers/clang_format.py --fix FILE...`.
+`--ci`
 skips the local-only `trufflehog` hook unless `SKIP` is already set. `--prepare-cache` installs
 every hook environment except `CACHE_SKIPPED_HOOKS` (TruffleHog and the Renovate validator) and
 then runs `prek cache gc`; the pre-commit workflow runs it on pushes that miss the prek cache, and
@@ -262,9 +265,8 @@ compatible with stock pre-commit, which the group keeps as a fallback runner for
 `editorconfig-checker` enforces [`.editorconfig`](../.editorconfig) with the exclusions and relaxed
 checks in `configs/editorconfig-checker.json`; `cmake-presets-schema` validates `CMakePresets.json` and
 `cmake/presets/*.json` offline against the schema shipped in the locked `cmake` package;
-`check-renovate` schema-checks `.github/renovate.json`. The C++ formatting hook checks modified
-regions against the PR merge base (or `HEAD` locally), following `CODING_STYLE.md`; new files and
-unchanged files supplied in a full sweep are checked in full. `prek install` also installs a
+`check-renovate` schema-checks `.github/renovate.json`. The C++ formatting hook checks each
+selected file in full. `prek install` also installs a
 `commit-msg` hook enforcing Conventional Commits; `default_stages` keeps the other hooks out of
 that stage.
 
@@ -672,7 +674,7 @@ helpers:
 ## Static Analyzers
 
 `analyzers/` holds the `analyze.py` backends, whose `clang_format.py` also runs as the
-changed-region `clang-format` pre-commit hook and `qmlformat.py` as the manual-stage `qmlformat`
+whole-file `clang-format` pre-commit hook and `qmlformat.py` as the manual-stage `qmlformat`
 check, and two QGC-specific checks that also run as
 pre-commit hooks: `vehicle_null_check.py` detects `activeVehicle()` results dereferenced without a
 null check, and `qt_translate_noop_check.py` detects `QT_TRANSLATE_NOOP`/`QT_TR_NOOP` results used
