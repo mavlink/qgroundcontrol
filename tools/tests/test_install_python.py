@@ -11,7 +11,14 @@ import pytest
 from qgc_tools import python_env
 from setup.install_python import add_python3_alias, main
 
+from ._helpers import TOOLS_DIR
+
 pytestmark = pytest.mark.windows
+
+
+@pytest.fixture(autouse=True)
+def _use_checkout_manifests(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("QGC_TOOLS_PROJECT", str(TOOLS_DIR))
 
 
 def test_requirements_honor_markers_and_versions() -> None:
@@ -88,7 +95,7 @@ def test_fresh_environment_and_repeated_setup_preserve_tools(tmp_path: Path) -> 
     environment = tmp_path / "venv"
     python_env.sync_groups("scripts,test", environment=environment, python=sys.executable)
     interpreter = python_env.executable("python", environment)
-    setup_script = python_env.project_path() / "setup/install_python.py"
+    setup_script = TOOLS_DIR / "setup/install_python.py"
     result = subprocess.run(
         [str(interpreter), str(setup_script), "scripts", "--check"], capture_output=True, text=True
     )
@@ -195,7 +202,7 @@ def test_system_setup_queries_do_not_install_site_packages(tmp_path: Path, flag:
     }
     command = [
         sys.executable,
-        str(python_env.project_path() / "setup/install_dependencies"),
+        str(TOOLS_DIR / "setup/install_dependencies"),
         flag,
         "--platform",
         "debian",
