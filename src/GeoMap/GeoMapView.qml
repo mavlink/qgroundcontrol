@@ -208,6 +208,38 @@ GeoMap {
         }
     }
 
+    Rectangle {
+        id: offlineBanner
+        objectName: "mapOfflineBanner"
+        z: 2
+        visible: !QGroundControl.mapEngineManager.networkAvailable
+        anchors.top: parent.top
+        anchors.topMargin: ScreenTools.defaultFontPixelHeight
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.max(0, Math.min(parent.width - ScreenTools.defaultFontPixelWidth * 4,
+                                    offlineLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 2))
+        height: offlineLabel.contentHeight + ScreenTools.defaultFontPixelHeight
+        radius: ScreenTools.defaultFontPixelWidth / 2
+        color: qgcPal.windowCard
+        border.width: 1
+        border.color: qgcPal.borderSubtle
+
+        QGCPalette {
+            id: qgcPal
+            colorGroupEnabled: true
+        }
+
+        QGCLabel {
+            id: offlineLabel
+            anchors.centerIn: parent
+            width: parent.width - ScreenTools.defaultFontPixelWidth * 2
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            color: qgcPal.textPrimary
+            text: qsTr("No network connection. Only cached map tiles are available.")
+        }
+    }
+
     QGCPopupDialogFactory {
         id: specifyMapPositionDialogFactory
         dialogComponent: specifyMapPositionDialogComponent

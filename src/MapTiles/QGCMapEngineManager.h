@@ -8,6 +8,7 @@
 class QGCCachedTileSet;
 class QGCImportTileTask;
 class QGCCompressionJob;
+class QGCNetworkAvailabilityMonitor;
 class QNetworkAccessManager;
 class QmlObjectListModel;
 
@@ -30,6 +31,7 @@ class QGCMapEngineManager : public QObject
     Q_PROPERTY(int                 selectedCount  READ   selectedCount                         NOTIFY selectedCountChanged)
     Q_PROPERTY(QmlObjectListModel* tileSets       READ   tileSets                              NOTIFY tileSetsChanged)
     Q_PROPERTY(QString             errorMessage   READ   errorMessage                          NOTIFY errorMessageChanged)
+    Q_PROPERTY(bool                networkAvailable READ   networkAvailable                    NOTIFY networkAvailableChanged)
     Q_PROPERTY(QString             tileCountStr   READ   tileCountStr                          NOTIFY tileCountChanged)
     Q_PROPERTY(QString             tileSizeStr    READ   tileSizeStr                           NOTIFY tileSizeChanged)
     Q_PROPERTY(quint64             tileCount      READ   tileCount                             NOTIFY tileCountChanged)
@@ -100,6 +102,10 @@ public:
 
     QString errorMessage() const { return _errorMessage; }
 
+    /// False only when the platform reports that the host has no network route.
+    /// Unknown backend state is treated as available, like the underlying monitor.
+    bool networkAvailable() const;
+
     QString tileCountStr() const;
     QString tileSizeStr() const;
 
@@ -137,6 +143,7 @@ public:
 signals:
     void actionProgressChanged();
     void errorMessageChanged();
+    void networkAvailableChanged(bool available);
     void fetchElevationChanged();
     void freeDiskSpaceChanged();
     void importActionChanged();
@@ -192,6 +199,7 @@ private:
     QGCCompressionJob* _extractionJob = nullptr;
     QString _extractionOutputDir;
     QNetworkAccessManager* _tileSetNetworkManager = nullptr;  ///< Test seam, see setTileSetNetworkManagerForTest
+    QGCNetworkAvailabilityMonitor* _networkMonitor = nullptr;
 
     static constexpr const char* kQmlOfflineMapKeyName = "QGCOfflineMap";
 };
