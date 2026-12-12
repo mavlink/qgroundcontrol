@@ -16,6 +16,11 @@ from ._helpers import TOOLS_DIR
 pytestmark = pytest.mark.windows
 
 
+@pytest.fixture(autouse=True)
+def _use_checkout_manifests(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("QGC_TOOLS_PROJECT", str(TOOLS_DIR))
+
+
 def test_requirements_honor_markers_and_versions() -> None:
     assert python_env.check_requirements(["absent-package; python_version < '2'"]) == 0
     assert python_env.check_requirements(["jinja2>=9999"]) == 1
@@ -36,10 +41,7 @@ def test_unknown_group_rejected() -> None:
         python_env.requirements_for("nope")
 
 
-def test_nested_profile_contains_generator_and_test_dependencies(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("QGC_TOOLS_PROJECT", str(TOOLS_DIR))
+def test_nested_profile_contains_generator_and_test_dependencies() -> None:
     packages = python_env.requirements_for("dev")
     assert "pytest" in packages
     assert "packaging>=24" in packages
@@ -47,9 +49,8 @@ def test_nested_profile_contains_generator_and_test_dependencies(
     assert len(packages) == len(set(packages))
 
 
-def test_first_setup_profile_needs_no_gdal(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_first_setup_profile_needs_no_gdal() -> None:
     """rasterio has wheels only for macOS 15+, glibc 2.28+ and Windows, and builds against GDAL elsewhere."""
-    monkeypatch.setenv("QGC_TOOLS_PROJECT", str(TOOLS_DIR))
     assert not any(package.startswith("rasterio") for package in python_env.requirements_for("dev"))
 
 
@@ -184,8 +185,7 @@ def test_python3_alias_starts_the_environment_from_git_bash(tmp_path: Path) -> N
         assert os.path.samefile(result.stdout.strip(), environment)
 
 
-def test_check_does_not_mutate_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("QGC_TOOLS_PROJECT", str(TOOLS_DIR))
+def test_check_does_not_mutate_environment() -> None:
     with patch("setup.install_python.sync_groups") as sync:
         assert main(["scripts", "--check"]) == 0
     sync.assert_not_called()
