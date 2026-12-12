@@ -31,7 +31,7 @@ class QGCMapEngineManager : public QObject
     Q_PROPERTY(int                 selectedCount  READ   selectedCount                         NOTIFY selectedCountChanged)
     Q_PROPERTY(QmlObjectListModel* tileSets       READ   tileSets                              NOTIFY tileSetsChanged)
     Q_PROPERTY(QString             errorMessage   READ   errorMessage                          NOTIFY errorMessageChanged)
-    Q_PROPERTY(bool                networkAvailableREAD   networkAvailable                     NOTIFY networkAvailableChanged)
+    Q_PROPERTY(bool                networkAvailable READ   networkAvailable                    NOTIFY networkAvailableChanged)
     Q_PROPERTY(QString             tileCountStr   READ   tileCountStr                          NOTIFY tileCountChanged)
     Q_PROPERTY(QString             tileSizeStr    READ   tileSizeStr                           NOTIFY tileSizeChanged)
     Q_PROPERTY(quint64             tileCount      READ   tileCount                             NOTIFY tileCountChanged)
