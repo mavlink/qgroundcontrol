@@ -6,6 +6,8 @@
 target_sources(
     QGCUnitTests
     PRIVATE
+        EventHandlerTest.cc
+        EventHandlerTest.h
         HealthAndArmingCheckReportTest.cc
         HealthAndArmingCheckReportTest.h
         ImageProtocolManagerTest.cc
@@ -26,6 +28,7 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_subdirectory(Signing)
 
+add_qgc_test(EventHandlerTest LABELS Unit MAVLink)
 add_qgc_test(HealthAndArmingCheckReportTest LABELS Unit MAVLink)
 add_qgc_test(ImageProtocolManagerTest LABELS Unit MAVLink)
 add_qgc_test(MAVLinkEnumsQmlTest LABELS Unit MAVLink)
