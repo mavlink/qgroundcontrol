@@ -57,8 +57,7 @@ bool RtpPacketCounter::_continueSequence(quint16 sequence, quint32 ssrc)
     if ((ssrc != *_ssrc) || (ahead >= maxDropout) || (ahead <= -kReorderWindow)) {
         // RFC 3550 starts over only with the very next sequence number, which a sender that restarted into a lossy
         // link may never show.
-        const int afterRestart =
-            (_restart && (_restart->ssrc == ssrc)) ? rtpSequencesAhead(sequence, _restart->sequence) : 0;
+        const int afterRestart = (_restart && (_restart->ssrc == ssrc)) ? rtpSequencesAhead(sequence, _restart->sequence) : 0;
         if ((afterRestart <= 0) || (afterRestart >= maxDropout)) {
             _restart = Restart{.ssrc = ssrc, .sequence = sequence};
             return false;
@@ -127,8 +126,7 @@ void RtpPacketCounter::_noteArrival(quint32 timestamp, qint64 arrivalNs)
     }
     if (_lastArrivalNs) {
         // Timestamps wrap at 32 bits, and go back for a packet sent before the previous one.
-        const qint64 sentApartNs =
-            static_cast<qint64>(static_cast<qint32>(timestamp - _lastTimestamp)) * kRtpNsPerSecond / _clockRate;
+        const qint64 sentApartNs = static_cast<qint64>(static_cast<qint32>(timestamp - _lastTimestamp)) * kRtpNsPerSecond / _clockRate;
         const qint64 deviationNs = std::abs((arrivalNs - *_lastArrivalNs) - sentApartNs);
         _jitterNs = (deviationNs + (15 * _jitterNs.value_or(0))) / 16;
     }

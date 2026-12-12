@@ -11,7 +11,8 @@
 
 QGC_LOGGING_CATEGORY(GeoMapPatchGeometryLog, "GeoMap.PatchGeometry")
 
-PatchGeometry::PatchGeometry(QQuick3DObject* parent) : QQuick3DGeometry(parent)
+PatchGeometry::PatchGeometry(QQuick3DObject* parent)
+    : QQuick3DGeometry(parent)
 {
     _rebuild();
 }
@@ -38,8 +39,7 @@ void PatchGeometry::setGridSize(int gridSize)
     _gridSize = clamped;
     for (const int delta : _lodDelta) {
         if ((delta > 0) && ((_gridSize % (1 << delta)) != 0)) {
-            qCWarning(GeoMapPatchGeometryLog) << "setGridSize reset edge LOD deltas: delta" << delta
-                                              << "has no coincident vertices at gridSize" << _gridSize;
+            qCWarning(GeoMapPatchGeometryLog) << "setGridSize reset edge LOD deltas: delta" << delta << "has no coincident vertices at gridSize" << _gridSize;
             _lodDelta.fill(0);
             emit edgeLodDeltasChanged();
             break;
@@ -77,8 +77,7 @@ bool PatchGeometry::sampleFromField(const TileMath::TileKey& key)
     }
     const QList<float> sampled = _heightField->samplePatch(key, _gridSize);
     if (sampled.isEmpty()) {
-        qCWarning(GeoMapPatchGeometryLog)
-            << "sampleFromField rejected: field returned no samples, key" << key << "gridSize" << _gridSize;
+        qCWarning(GeoMapPatchGeometryLog) << "sampleFromField rejected: field returned no samples, key" << key << "gridSize" << _gridSize;
         return false;
     }
     if (sampled != _heights) {
@@ -116,13 +115,11 @@ void PatchGeometry::setEdgeLodDeltas(int north, int south, int west, int east)
     constexpr int kMaxLodDelta = std::countr_zero(static_cast<unsigned>(kMaxGridSize));
     for (const int delta : {north, south, west, east}) {
         if ((delta < 0) || (delta > kMaxLodDelta) || ((delta > 0) && ((_gridSize % (1 << delta)) != 0))) {
-            qCWarning(GeoMapPatchGeometryLog)
-                << "setEdgeLodDeltas rejected: delta" << delta << "has no coincident vertices at gridSize" << _gridSize;
+            qCWarning(GeoMapPatchGeometryLog) << "setEdgeLodDeltas rejected: delta" << delta << "has no coincident vertices at gridSize" << _gridSize;
             return;
         }
     }
-    if ((north == _lodDelta[kNorth]) && (south == _lodDelta[kSouth]) && (west == _lodDelta[kWest]) &&
-        (east == _lodDelta[kEast])) {
+    if ((north == _lodDelta[kNorth]) && (south == _lodDelta[kSouth]) && (west == _lodDelta[kWest]) && (east == _lodDelta[kEast])) {
         return;
     }
     _lodDelta[kNorth] = north;
@@ -136,8 +133,7 @@ void PatchGeometry::setEdgeLodDeltas(int north, int south, int west, int east)
 void PatchGeometry::setEdgeLodDeltas(const QList<int>& deltas)
 {
     if (deltas.count() != kEdgeCount) {
-        qCWarning(GeoMapPatchGeometryLog)
-            << "setEdgeLodDeltas rejected: expected {N,S,W,E}, got" << deltas.count() << "deltas";
+        qCWarning(GeoMapPatchGeometryLog) << "setEdgeLodDeltas rejected: expected {N,S,W,E}, got" << deltas.count() << "deltas";
         return;
     }
     setEdgeLodDeltas(deltas[0], deltas[1], deltas[2], deltas[3]);
@@ -193,8 +189,7 @@ void PatchGeometry::_rebuild()
     // Per-vertex normal from central differences of the height grid
     const auto normalAt = [&](int row, int col) {
         const float dzdx = (_heightAt(row, col + 1) - _heightAt(row, col - 1)) / (2.0f * step);
-        const float dzdy =
-            (_heightAt(row - 1, col) - _heightAt(row + 1, col)) / (2.0f * step);  // row 0 = north (max y)
+        const float dzdy = (_heightAt(row - 1, col) - _heightAt(row + 1, col)) / (2.0f * step);  // row 0 = north (max y)
         QVector3D normal(-dzdx, -dzdy, 1.0f);
         normal.normalize();
         return normal;
@@ -280,8 +275,7 @@ void PatchGeometry::_rebuild()
     setPrimitiveType(QQuick3DGeometry::PrimitiveType::Triangles);
     addAttribute(QQuick3DGeometry::Attribute::PositionSemantic, 0, QQuick3DGeometry::Attribute::F32Type);
     addAttribute(QQuick3DGeometry::Attribute::NormalSemantic, 3 * sizeof(float), QQuick3DGeometry::Attribute::F32Type);
-    addAttribute(QQuick3DGeometry::Attribute::TexCoord0Semantic, 6 * sizeof(float),
-                 QQuick3DGeometry::Attribute::F32Type);
+    addAttribute(QQuick3DGeometry::Attribute::TexCoord0Semantic, 6 * sizeof(float), QQuick3DGeometry::Attribute::F32Type);
     addAttribute(QQuick3DGeometry::Attribute::IndexSemantic, 0, QQuick3DGeometry::Attribute::U32Type);
     setBounds(QVector3D(-half, -half, minZ), QVector3D(half, half, maxZ));
     update();

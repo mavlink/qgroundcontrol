@@ -23,12 +23,13 @@
 void SimpleMissionItemTest::init()
 {
     VisualMissionItemTest::init();
-    MissionItem missionItem(1,           // sequence number
-                            MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL_RELATIVE_ALT,
-                            10.1234567,  // param 1-7
-                            20.1234567, 30.1234567, 40.1234567, 50.1234567, 60.1234567, 70.1234567,
-                            true,        // autoContinue
-                            false);      // isCurrentItem
+    MissionItem missionItem(
+        1,           // sequence number
+        MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL_RELATIVE_ALT,
+        10.1234567,  // param 1-7
+        20.1234567, 30.1234567, 40.1234567, 50.1234567, 60.1234567, 70.1234567,
+        true,        // autoContinue
+        false);      // isCurrentItem
     _simpleItem = new SimpleMissionItem(planController(), false /* flyView */, missionItem);
     // It's important to check that the right signals are emitted at the right time since that drives ui change.
     // It's also important to check that things are not being over-signalled when they should not be.
@@ -53,14 +54,12 @@ bool SimpleMissionItemTest::_classMatch(QGCMAVLinkTypes::VehicleClass_t vehicleC
     return vehicleClass == QGCMAVLink::VehicleClassGeneric || vehicleClass == testClass;
 }
 
-void SimpleMissionItemTest::_testEditorFactsWorker(QGCMAVLinkTypes::VehicleClass_t vehicleClass,
-                                                   QGCMAVLinkTypes::VehicleClass_t vtolMode)
+void SimpleMissionItemTest::_testEditorFactsWorker(QGCMAVLinkTypes::VehicleClass_t vehicleClass, QGCMAVLinkTypes::VehicleClass_t vtolMode)
 {
-    TEST_DEBUG(QStringLiteral("vehicleClass:vtolMode %1 %2")
-                   .arg(QGCMAVLink::vehicleClassToUserVisibleString(vehicleClass),
-                        QGCMAVLink::vehicleClassToUserVisibleString(vtolMode)));
+    TEST_DEBUG(QStringLiteral("vehicleClass:vtolMode %1 %2").arg(QGCMAVLink::vehicleClassToUserVisibleString(vehicleClass), QGCMAVLink::vehicleClassToUserVisibleString(vtolMode)));
 
-    struct TestCase_t {
+    struct TestCase_t
+    {
         MAV_CMD command;
         MAV_FRAME frame;
         double altValue;
@@ -68,25 +67,21 @@ void SimpleMissionItemTest::_testEditorFactsWorker(QGCMAVLinkTypes::VehicleClass
     };
 
     TestCase_t testCases[] = {
-        {MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL_RELATIVE_ALT, 70.1234567,
-         QGroundControlQmlGlobal::AltitudeFrameRelative},
+        {MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL_RELATIVE_ALT, 70.1234567, QGroundControlQmlGlobal::AltitudeFrameRelative},
         {MAV_CMD_NAV_LOITER_UNLIM, MAV_FRAME_GLOBAL, 70.1234567, QGroundControlQmlGlobal::AltitudeFrameAbsolute},
-        {MAV_CMD_NAV_LOITER_TURNS, MAV_FRAME_GLOBAL_RELATIVE_ALT, 70.1234567,
-         QGroundControlQmlGlobal::AltitudeFrameRelative},
+        {MAV_CMD_NAV_LOITER_TURNS, MAV_FRAME_GLOBAL_RELATIVE_ALT, 70.1234567, QGroundControlQmlGlobal::AltitudeFrameRelative},
         {MAV_CMD_NAV_LOITER_TIME, MAV_FRAME_GLOBAL, 70.1234567, QGroundControlQmlGlobal::AltitudeFrameAbsolute},
         {MAV_CMD_NAV_LAND, MAV_FRAME_GLOBAL_RELATIVE_ALT, 70.1234567, QGroundControlQmlGlobal::AltitudeFrameRelative},
         {MAV_CMD_NAV_TAKEOFF, MAV_FRAME_GLOBAL, 70.1234567, QGroundControlQmlGlobal::AltitudeFrameAbsolute},
         {MAV_CMD_DO_JUMP, MAV_FRAME_MISSION, qQNaN(), QGroundControlQmlGlobal::AltitudeFrameRelative},
     };
     PlanMasterController planController(MAV_AUTOPILOT_PX4, QGCMAVLink::vehicleClassToMavType(vehicleClass));
-    QGCMAVLink::VehicleClass_t commandVehicleClass =
-        vtolMode == QGCMAVLink::VehicleClassGeneric ? vehicleClass : vtolMode;
+    QGCMAVLink::VehicleClass_t commandVehicleClass = vtolMode == QGCMAVLink::VehicleClassGeneric ? vehicleClass : vtolMode;
     std::unique_ptr<Vehicle> vehicle(new Vehicle(MAV_AUTOPILOT_PX4, QGCMAVLink::vehicleClassToMavType(vehicleClass)));
     for (size_t testIdx = 0; testIdx < sizeof(testCases) / sizeof(testCases[0]); testIdx++) {
         auto& testCase = testCases[testIdx];
         auto* missionCommandTree = MissionCommandTree::instance();
-        const MissionCommandUIInfo* uiInfo =
-            missionCommandTree->getUIInfo(vehicle.get(), commandVehicleClass, testCase.command);
+        const MissionCommandUIInfo* uiInfo = missionCommandTree->getUIInfo(vehicle.get(), commandVehicleClass, testCase.command);
         TEST_DEBUG(QStringLiteral("Command %1").arg(missionCommandTree->rawName(testCase.command)));
         typedef QPair<int, QString> FactInfoPair_t;
         QList<FactInfoPair_t> cExpectedTextFieldInfo;
@@ -118,12 +113,13 @@ void SimpleMissionItemTest::_testEditorFactsWorker(QGCMAVLinkTypes::VehicleClass
                 }
             }
         }
-        MissionItem missionItem(1,           // sequence number
-                                testCase.command, testCase.frame,
-                                10.1234567,  // param 1-7
-                                20.1234567, 30.1234567, 40.1234567, 50.1234567, 60.1234567, 70.1234567,
-                                true,        // autoContinue
-                                false);      // isCurrentItem
+        MissionItem missionItem(
+            1,           // sequence number
+            testCase.command, testCase.frame,
+            10.1234567,  // param 1-7
+            20.1234567, 30.1234567, 40.1234567, 50.1234567, 60.1234567, 70.1234567,
+            true,        // autoContinue
+            false);      // isCurrentItem
         SimpleMissionItem simpleMissionItem(&planController, false /* flyView */, missionItem);
         MissionController::MissionFlightStatus_t missionFlightStatus;
         missionFlightStatus.vtolMode = vtolMode;
@@ -193,8 +189,7 @@ void SimpleMissionItemTest::_testDefaultValues()
     SimpleMissionItem item(planController(), false /* flyView */, false /* forLoad */);
     item.missionItem().setCommand(MAV_CMD_NAV_WAYPOINT);
     item.missionItem().setFrame(MAV_FRAME_GLOBAL_RELATIVE_ALT);
-    QCOMPARE(item.missionItem().param7(),
-             SettingsManager::instance()->appSettings()->defaultMissionItemAltitude()->rawValue().toDouble());
+    QCOMPARE(item.missionItem().param7(), SettingsManager::instance()->appSettings()->defaultMissionItemAltitude()->rawValue().toDouble());
 }
 
 void SimpleMissionItemTest::_testCommandChangeCoordinateCarryOver_data()
@@ -211,15 +206,12 @@ void SimpleMissionItemTest::_testCommandChangeCoordinateCarryOver_data()
 
     // 0 is the command of a newly created item, which is given its coordinate before its command
     QTest::addRow("newItemKeepsCoordinate") << 0 << 10.0 << 20.0 << waypoint << false << false;
-    QTest::addRow("coordinateCommandKeepsCoordinate")
-        << waypoint << 10.0 << 20.0 << static_cast<int>(MAV_CMD_NAV_LOITER_TIME) << false << false;
+    QTest::addRow("coordinateCommandKeepsCoordinate") << waypoint << 10.0 << 20.0 << static_cast<int>(MAV_CMD_NAV_LOITER_TIME) << false << false;
     QTest::addRow("setActuatorUnsetUsesHint") << setActuator << qQNaN() << qQNaN() << waypoint << false << true;
     QTest::addRow("setActuatorEnteredUsesHint") << setActuator << 0.5 << -0.25 << waypoint << false << true;
     // The raw edit command selector writes the command Fact directly
-    QTest::addRow("setActuatorUnsetUsesHintViaCommandFact")
-        << setActuator << qQNaN() << qQNaN() << waypoint << true << true;
-    QTest::addRow("setActuatorEnteredUsesHintViaCommandFact")
-        << setActuator << 0.5 << -0.25 << waypoint << true << true;
+    QTest::addRow("setActuatorUnsetUsesHintViaCommandFact") << setActuator << qQNaN() << qQNaN() << waypoint << true << true;
+    QTest::addRow("setActuatorEnteredUsesHintViaCommandFact") << setActuator << 0.5 << -0.25 << waypoint << true << true;
 }
 
 void SimpleMissionItemTest::_testCommandChangeCoordinateCarryOver()
@@ -261,13 +253,13 @@ void SimpleMissionItemTest::_testSignals()
     //      amslEntryAltChanged, amslExitAltChanged, terrainAltitudeChanged (altitude depends on position)
     // Check that actually changing coordinate signals correctly
     _simpleItem->setCoordinate(QGeoCoordinate(missionItem.param5() + 1, missionItem.param6(), missionItem.param7()));
-    QVERIFY(_spyVisualItem->onlyEmittedOnce("coordinateChanged", "entryCoordinateChanged", "exitCoordinateChanged", "dirtyChanged",
-                             "amslEntryAltChanged", "amslExitAltChanged", "terrainAltitudeChanged"));
+    QVERIFY(_spyVisualItem->onlyEmittedOnce(
+        "coordinateChanged", "entryCoordinateChanged", "exitCoordinateChanged", "dirtyChanged", "amslEntryAltChanged", "amslExitAltChanged", "terrainAltitudeChanged"));
     _spyVisualItem->clearAllSignals();
     _spySimpleItem->clearAllSignals();
     _simpleItem->setCoordinate(QGeoCoordinate(missionItem.param5(), missionItem.param6() + 1, missionItem.param7()));
-    QVERIFY(_spyVisualItem->onlyEmittedOnce("coordinateChanged", "entryCoordinateChanged", "exitCoordinateChanged", "dirtyChanged",
-                             "amslEntryAltChanged", "amslExitAltChanged", "terrainAltitudeChanged"));
+    QVERIFY(_spyVisualItem->onlyEmittedOnce(
+        "coordinateChanged", "entryCoordinateChanged", "exitCoordinateChanged", "dirtyChanged", "amslEntryAltChanged", "amslExitAltChanged", "terrainAltitudeChanged"));
     _spyVisualItem->clearAllSignals();
     _spySimpleItem->clearAllSignals();
     // Altitude in coordinate is not used in setCoordinate
@@ -298,9 +290,8 @@ void SimpleMissionItemTest::_testSignals()
     QVERIFY(_spyVisualItem->emitted("dirtyChanged"));
     _spyVisualItem->clearAllSignals();
     // Changing altitude frame should emit these signals (may also emit other related signals)
-    _simpleItem->setAltitudeFrame(_simpleItem->altitudeFrame() == QGroundControlQmlGlobal::AltitudeFrameRelative
-                                     ? QGroundControlQmlGlobal::AltitudeFrameAbsolute
-                                     : QGroundControlQmlGlobal::AltitudeFrameRelative);
+    _simpleItem->setAltitudeFrame(_simpleItem->altitudeFrame() == QGroundControlQmlGlobal::AltitudeFrameRelative ? QGroundControlQmlGlobal::AltitudeFrameAbsolute
+                                                                                                                 : QGroundControlQmlGlobal::AltitudeFrameRelative);
     QVERIFY(_spySimpleItem->emitted("dirtyChanged", "friendlyEditAllowedChanged", "altitudeFrameChanged"));
     _spySimpleItem->clearAllSignals();
     _spyVisualItem->clearAllSignals();
@@ -390,9 +381,9 @@ void SimpleMissionItemTest::_testCalcAboveTerrainSaveLoad()
     // When saving/loading a mission with CalcAboveTerrain altitude mode, the AMSL altitude
     // must be preserved correctly rather than being overwritten with the above-terrain value.
 
-    const double terrainAlt         = 500.0;    // Terrain elevation at the waypoint
-    const double aboveTerrainAlt    = 250.0;    // User-specified height above terrain
-    const double amslAlt            = terrainAlt + aboveTerrainAlt;
+    const double terrainAlt = 500.0;       // Terrain elevation at the waypoint
+    const double aboveTerrainAlt = 250.0;  // User-specified height above terrain
+    const double amslAlt = terrainAlt + aboveTerrainAlt;
 
     // Setup the item with CalcAboveTerrain mode and simulate terrain calculation having completed
     _simpleItem->setAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain);
@@ -435,11 +426,10 @@ void SimpleMissionItemTest::_testTerrainDependentLoadQueriesTerrain_data()
     QTest::addColumn<QJsonValue>("savedParam7");
 
     const double aboveTerrainAlt = 40.0;
-    QTest::newRow("CalcAboveTerrain without AMSL")
-        << static_cast<int>(QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain)
-        << static_cast<int>(MAV_FRAME_GLOBAL) << QJsonValue(QJsonValue::Null);
-    QTest::newRow("Terrain frame") << static_cast<int>(QGroundControlQmlGlobal::AltitudeFrameTerrain)
-                                   << static_cast<int>(MAV_FRAME_GLOBAL_TERRAIN_ALT) << QJsonValue(aboveTerrainAlt);
+    QTest::newRow("CalcAboveTerrain without AMSL") << static_cast<int>(QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain) << static_cast<int>(MAV_FRAME_GLOBAL)
+                                                   << QJsonValue(QJsonValue::Null);
+    QTest::newRow("Terrain frame") << static_cast<int>(QGroundControlQmlGlobal::AltitudeFrameTerrain) << static_cast<int>(MAV_FRAME_GLOBAL_TERRAIN_ALT)
+                                   << QJsonValue(aboveTerrainAlt);
 }
 
 void SimpleMissionItemTest::_testTerrainDependentLoadQueriesTerrain()
@@ -460,8 +450,7 @@ void SimpleMissionItemTest::_testTerrainDependentLoadQueriesTerrain()
         {"command", static_cast<int>(MAV_CMD_NAV_WAYPOINT)},
         {"doJumpId", 1},
         {"frame", mavFrame},
-        {"params",
-         QJsonArray{0, 0, 0, QJsonValue::Null, terrainCoord.latitude(), terrainCoord.longitude(), savedParam7}},
+        {"params", QJsonArray{0, 0, 0, QJsonValue::Null, terrainCoord.latitude(), terrainCoord.longitude(), savedParam7}},
         {"type", "SimpleItem"},
     };
 
@@ -486,22 +475,19 @@ void SimpleMissionItemTest::_testFlyViewTerrainQuery()
     // Items are constructed at (0,0); the terrain query is triggered by the coordinate change
     // below, mirroring the FlyView mission download flow. The relative item is nudged first so
     // that a wrongly issued query for it would have resolved by the time the terrain item's does.
-    MissionItem relativeMissionItem(1, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL_RELATIVE_ALT, 0, 0, 0, 0, 0, 0,
-                                    aboveTerrainAlt,
+    MissionItem relativeMissionItem(1, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL_RELATIVE_ALT, 0, 0, 0, 0, 0, 0, aboveTerrainAlt,
                                     true,    // autoContinue
                                     false);  // isCurrentItem
     SimpleMissionItem* relativeItem = new SimpleMissionItem(planController(), true /* flyView */, relativeMissionItem);
     relativeItem->setCoordinate(terrainCoord);
 
-    MissionItem terrainMissionItem(2, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL_TERRAIN_ALT, 0, 0, 0, 0, 0, 0,
-                                   aboveTerrainAlt,
+    MissionItem terrainMissionItem(2, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL_TERRAIN_ALT, 0, 0, 0, 0, 0, 0, aboveTerrainAlt,
                                    true,    // autoContinue
                                    false);  // isCurrentItem
     SimpleMissionItem* terrainItem = new SimpleMissionItem(planController(), true /* flyView */, terrainMissionItem);
     terrainItem->setCoordinate(terrainCoord);
 
-    QTRY_COMPARE_WITH_TIMEOUT(terrainItem->terrainAltitude(), UnitTestTerrainData::Flat10Region::amslElevation,
-                              TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT(terrainItem->terrainAltitude(), UnitTestTerrainData::Flat10Region::amslElevation, TestTimeout::mediumMs());
     QCOMPARE(terrainItem->amslEntryAlt(), UnitTestTerrainData::Flat10Region::amslElevation + aboveTerrainAlt);
 
     // Non-terrain FlyView items must not have queried

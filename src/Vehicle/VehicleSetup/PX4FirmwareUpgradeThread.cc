@@ -1,10 +1,11 @@
 #include "PX4FirmwareUpgradeThread.h"
-#include "Bootloader.h"
-#include "FirmwareImage.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QThread>
 #include <QtCore/QVariantMap>
+
+#include "Bootloader.h"
+#include "FirmwareImage.h"
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(PX4FirmwareUpgradeThreadLog, "Vehicle.VehicleSetup.PX4FirmwareUpgradeThread")
 QGC_LOGGING_CATEGORY(PX4FirmwareUpgradeThreadVerboseLog, "Vehicle.VehicleSetup.PX4FirmwareUpgradeThread.Verbose")
@@ -13,18 +14,15 @@ QGC_LOGGING_CATEGORY(PX4FirmwareUpgradeThreadVerboseLog, "Vehicle.VehicleSetup.P
 PX4FirmwareUpgradeThreadWorker::PX4FirmwareUpgradeThreadWorker(PX4FirmwareUpgradeThreadController* controller)
     : _controller(controller)
 {
-    connect(_controller, &PX4FirmwareUpgradeThreadController::_initThreadWorker,            this, &PX4FirmwareUpgradeThreadWorker::_init);
-    connect(_controller, &PX4FirmwareUpgradeThreadController::_startFindBoardLoopOnThread,  this, &PX4FirmwareUpgradeThreadWorker::_startFindBoardLoop);
-    connect(_controller, &PX4FirmwareUpgradeThreadController::_flashOnThread,               this, &PX4FirmwareUpgradeThreadWorker::_flash);
-    connect(_controller, &PX4FirmwareUpgradeThreadController::_rebootOnThread,              this, &PX4FirmwareUpgradeThreadWorker::_reboot);
-    connect(_controller, &PX4FirmwareUpgradeThreadController::_cancel,                      this, &PX4FirmwareUpgradeThreadWorker::_cancel);
-    connect(_controller, &PX4FirmwareUpgradeThreadController::_setTargetPortOnThread,       this, &PX4FirmwareUpgradeThreadWorker::_setTargetPort);
+    connect(_controller, &PX4FirmwareUpgradeThreadController::_initThreadWorker, this, &PX4FirmwareUpgradeThreadWorker::_init);
+    connect(_controller, &PX4FirmwareUpgradeThreadController::_startFindBoardLoopOnThread, this, &PX4FirmwareUpgradeThreadWorker::_startFindBoardLoop);
+    connect(_controller, &PX4FirmwareUpgradeThreadController::_flashOnThread, this, &PX4FirmwareUpgradeThreadWorker::_flash);
+    connect(_controller, &PX4FirmwareUpgradeThreadController::_rebootOnThread, this, &PX4FirmwareUpgradeThreadWorker::_reboot);
+    connect(_controller, &PX4FirmwareUpgradeThreadController::_cancel, this, &PX4FirmwareUpgradeThreadWorker::_cancel);
+    connect(_controller, &PX4FirmwareUpgradeThreadController::_setTargetPortOnThread, this, &PX4FirmwareUpgradeThreadWorker::_setTargetPort);
 }
 
-PX4FirmwareUpgradeThreadWorker::~PX4FirmwareUpgradeThreadWorker()
-{
-
-}
+PX4FirmwareUpgradeThreadWorker::~PX4FirmwareUpgradeThreadWorker() {}
 
 void PX4FirmwareUpgradeThreadWorker::_init(void)
 {
@@ -97,8 +95,7 @@ void PX4FirmwareUpgradeThreadWorker::_setTargetPort(const QString& systemLocatio
             _targetSerialNumber = info.serialNumber();
             // If the descriptor already looks like a bootloader, skip the unplug-replug
             // dance and handshake immediately on the next poll.
-            currentlyInBootloader = info.description().contains(QStringLiteral("BL"))
-                                  || info.description().contains(QStringLiteral("Bootloader"), Qt::CaseInsensitive);
+            currentlyInBootloader = info.description().contains(QStringLiteral("BL")) || info.description().contains(QStringLiteral("Bootloader"), Qt::CaseInsensitive);
         } else {
             // Remember which ports were already there so we don't accidentally attach
             // to one of them via the canFlash() fallback after the target disappears.
@@ -119,12 +116,12 @@ QVariantList PX4FirmwareUpgradeThreadWorker::_buildPortDescriptors() const
 
         QVariantMap entry;
         entry["systemLocation"] = info.systemLocation();
-        entry["portName"]       = info.portName();
-        entry["description"]    = info.description();
-        entry["manufacturer"]   = info.manufacturer();
-        entry["boardType"]      = static_cast<int>(recognized ? boardType : QGCSerialPortInfo::BoardTypeUnknown);
-        entry["boardName"]      = recognized ? boardName : QString();
-        entry["recognized"]     = recognized;
+        entry["portName"] = info.portName();
+        entry["description"] = info.description();
+        entry["manufacturer"] = info.manufacturer();
+        entry["boardType"] = static_cast<int>(recognized ? boardType : QGCSerialPortInfo::BoardTypeUnknown);
+        entry["boardName"] = recognized ? boardName : QString();
+        entry["recognized"] = recognized;
 
         QString display = info.portName();
         if (!info.description().isEmpty()) {
@@ -152,12 +149,12 @@ void PX4FirmwareUpgradeThreadWorker::_findBoardOnce(void)
         return;
     }
 
-    QGCSerialPortInfo               targetPort;
-    QGCSerialPortInfo::BoardType_t  boardType   = QGCSerialPortInfo::BoardTypeUnknown;
-    QString                         boardName;
-    bool                            foundTarget = false;
+    QGCSerialPortInfo targetPort;
+    QGCSerialPortInfo::BoardType_t boardType = QGCSerialPortInfo::BoardTypeUnknown;
+    QString boardName;
+    bool foundTarget = false;
 
-    for (const QGCSerialPortInfo& info: QGCSerialPortInfo::availablePorts()) {
+    for (const QGCSerialPortInfo& info : QGCSerialPortInfo::availablePorts()) {
         qCDebug(PX4FirmwareUpgradeThreadVerboseLog) << "Serial Port --------------";
         qCDebug(PX4FirmwareUpgradeThreadVerboseLog) << "\tport name:" << info.portName();
         qCDebug(PX4FirmwareUpgradeThreadVerboseLog) << "\tdescription:" << info.description();
@@ -174,9 +171,7 @@ void PX4FirmwareUpgradeThreadWorker::_findBoardOnce(void)
         // covers a board re-enumerating as a bootloader at a different /dev/ttyACM*
         // path with a different VID/PID, while not attaching to other unrelated
         // flashable devices that were already plugged in.
-        if (!match && _targetSeenAtLeastOnce && !_foundBoard
-            && info.canFlash()
-            && !_ignoredPorts.contains(info.systemLocation())) {
+        if (!match && _targetSeenAtLeastOnce && !_foundBoard && info.canFlash() && !_ignoredPorts.contains(info.systemLocation())) {
             match = true;
         }
 
@@ -198,14 +193,13 @@ void PX4FirmwareUpgradeThreadWorker::_findBoardOnce(void)
             }
             emit foundBoard(_findBoardFirstAttempt, targetPort, boardType, boardName);
             if (!_findBoardFirstAttempt) {
-
                 _bootloader = new Bootloader(boardType == QGCSerialPortInfo::BoardTypeSiKRadio, this);
                 connect(_bootloader, &Bootloader::updateProgress, this, &PX4FirmwareUpgradeThreadWorker::_updateProgress);
 
                 if (_bootloader->open(targetPort.portName())) {
-                    uint32_t    bootloaderVersion;
-                    uint32_t    boardId;
-                    uint32_t    flashSize;
+                    uint32_t bootloaderVersion;
+                    uint32_t boardId;
+                    uint32_t flashSize;
                     if (_bootloader->getBoardInfo(bootloaderVersion, boardId, flashSize)) {
                         emit foundBoardInfo(bootloaderVersion, boardId, flashSize);
                     } else {
@@ -311,24 +305,24 @@ bool PX4FirmwareUpgradeThreadWorker::_erase(void)
     }
 }
 
-PX4FirmwareUpgradeThreadController::PX4FirmwareUpgradeThreadController(QObject* parent) :
-    QObject(parent)
+PX4FirmwareUpgradeThreadController::PX4FirmwareUpgradeThreadController(QObject* parent)
+    : QObject(parent)
 {
-    _worker         = new PX4FirmwareUpgradeThreadWorker(this);
-    _workerThread   = new QThread(this);
+    _worker = new PX4FirmwareUpgradeThreadWorker(this);
+    _workerThread = new QThread(this);
     _worker->moveToThread(_workerThread);
 
-    connect(_worker, &PX4FirmwareUpgradeThreadWorker::updateProgress,       this, &PX4FirmwareUpgradeThreadController::_updateProgress);
-    connect(_worker, &PX4FirmwareUpgradeThreadWorker::foundBoard,           this, &PX4FirmwareUpgradeThreadController::_foundBoard);
-    connect(_worker, &PX4FirmwareUpgradeThreadWorker::noBoardFound,         this, &PX4FirmwareUpgradeThreadController::_noBoardFound);
-    connect(_worker, &PX4FirmwareUpgradeThreadWorker::boardGone,            this, &PX4FirmwareUpgradeThreadController::_boardGone);
-    connect(_worker, &PX4FirmwareUpgradeThreadWorker::foundBoardInfo,       this, &PX4FirmwareUpgradeThreadController::_foundBoardInfo);
-    connect(_worker, &PX4FirmwareUpgradeThreadWorker::error,                this, &PX4FirmwareUpgradeThreadController::_error);
-    connect(_worker, &PX4FirmwareUpgradeThreadWorker::status,               this, &PX4FirmwareUpgradeThreadController::_status);
-    connect(_worker, &PX4FirmwareUpgradeThreadWorker::eraseStarted,         this, &PX4FirmwareUpgradeThreadController::_eraseStarted);
-    connect(_worker, &PX4FirmwareUpgradeThreadWorker::eraseComplete,        this, &PX4FirmwareUpgradeThreadController::_eraseComplete);
-    connect(_worker, &PX4FirmwareUpgradeThreadWorker::flashComplete,        this, &PX4FirmwareUpgradeThreadController::_flashComplete);
-    connect(_worker, &PX4FirmwareUpgradeThreadWorker::portsAvailable,       this, &PX4FirmwareUpgradeThreadController::_portsAvailable);
+    connect(_worker, &PX4FirmwareUpgradeThreadWorker::updateProgress, this, &PX4FirmwareUpgradeThreadController::_updateProgress);
+    connect(_worker, &PX4FirmwareUpgradeThreadWorker::foundBoard, this, &PX4FirmwareUpgradeThreadController::_foundBoard);
+    connect(_worker, &PX4FirmwareUpgradeThreadWorker::noBoardFound, this, &PX4FirmwareUpgradeThreadController::_noBoardFound);
+    connect(_worker, &PX4FirmwareUpgradeThreadWorker::boardGone, this, &PX4FirmwareUpgradeThreadController::_boardGone);
+    connect(_worker, &PX4FirmwareUpgradeThreadWorker::foundBoardInfo, this, &PX4FirmwareUpgradeThreadController::_foundBoardInfo);
+    connect(_worker, &PX4FirmwareUpgradeThreadWorker::error, this, &PX4FirmwareUpgradeThreadController::_error);
+    connect(_worker, &PX4FirmwareUpgradeThreadWorker::status, this, &PX4FirmwareUpgradeThreadController::_status);
+    connect(_worker, &PX4FirmwareUpgradeThreadWorker::eraseStarted, this, &PX4FirmwareUpgradeThreadController::_eraseStarted);
+    connect(_worker, &PX4FirmwareUpgradeThreadWorker::eraseComplete, this, &PX4FirmwareUpgradeThreadController::_eraseComplete);
+    connect(_worker, &PX4FirmwareUpgradeThreadWorker::flashComplete, this, &PX4FirmwareUpgradeThreadController::_flashComplete);
+    connect(_worker, &PX4FirmwareUpgradeThreadWorker::portsAvailable, this, &PX4FirmwareUpgradeThreadController::_portsAvailable);
 
     _workerThread->start();
 

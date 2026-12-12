@@ -15,8 +15,7 @@ extern "C" {
 }
 
 // The headers of another FFmpeg release compile, and then read the libraries' structs at the wrong places.
-static_assert((LIBAVCODEC_VERSION_MAJOR == QGC_FFMPEG_LIBAVCODEC_MAJOR) &&
-                  (LIBAVFORMAT_VERSION_MAJOR == QGC_FFMPEG_LIBAVFORMAT_MAJOR) &&
+static_assert((LIBAVCODEC_VERSION_MAJOR == QGC_FFMPEG_LIBAVCODEC_MAJOR) && (LIBAVFORMAT_VERSION_MAJOR == QGC_FFMPEG_LIBAVFORMAT_MAJOR) &&
                   (LIBAVUTIL_VERSION_MAJOR == QGC_FFMPEG_LIBAVUTIL_MAJOR),
               "The FFmpeg headers found are not those generated for the Qt kit's libraries "
               "(src/VideoManager/FFmpeg/CMakeLists.txt): another include directory has FFmpeg headers too");

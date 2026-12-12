@@ -1,11 +1,10 @@
 #include "APMGimbalComponent.h"
+
 #include "Vehicle.h"
 
-APMGimbalComponent::APMGimbalComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent)
+APMGimbalComponent::APMGimbalComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent)
     : VehicleComponent(vehicle, autopilot, AutoPilotPlugin::UnknownVehicleComponent, parent)
-{
-
-}
+{}
 
 QUrl APMGimbalComponent::setupSource() const
 {

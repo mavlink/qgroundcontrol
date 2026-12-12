@@ -151,11 +151,8 @@ void GPSManagerTest::_vehicleGpsTracking()
     Vehicle first(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
     Vehicle second(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
     const auto report = [](Vehicle& vehicle, uint8_t fixType) {
-        vehicle.gpsFactGroup()->handleMessage(&vehicle, GPSTest::gpsRawMessage({.latitudeE7 = 470000000,
-                                                                                .longitudeE7 = 80000000,
-                                                                                .altitudeMm = 123456,
-                                                                                .fixType = fixType,
-                                                                                .eph = 120}));
+        vehicle.gpsFactGroup()->handleMessage(
+            &vehicle, GPSTest::gpsRawMessage({.latitudeE7 = 470000000, .longitudeE7 = 80000000, .altitudeMm = 123456, .fixType = fixType, .eph = 120}));
     };
     const auto observation = [&source]() { return source.gpsObservation(); };
 
@@ -198,9 +195,8 @@ void GPSManagerTest::_vehicleEstimateTracking()
     const QGeoCoordinate coordinate(47.3977, 8.5456, 450.0);
     const auto report = [](Vehicle& vehicle, const QGeoCoordinate& position) {
         mavlink_message_t message;
-        (void) mavlink_msg_global_position_int_pack_chan(
-            1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_0, &message, 0, qRound(position.latitude() * 1e7),
-            qRound(position.longitude() * 1e7), qRound(position.altitude() * 1000), 0, 0, 0, 0, 0);
+        (void) mavlink_msg_global_position_int_pack_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_0, &message, 0, qRound(position.latitude() * 1e7),
+                                                         qRound(position.longitude() * 1e7), qRound(position.altitude() * 1000), 0, 0, 0, 0, 0);
         emit vehicle.mavlinkMessageReceived(message);
     };
     const QGeoCoordinate noPosition(0, 0, 450.0);

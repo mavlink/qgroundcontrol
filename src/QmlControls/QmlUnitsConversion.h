@@ -2,6 +2,7 @@
 
 #include <QtCore/QObject>
 #include <QtCore/QtMath>
+
 #include "FactMetaData.h"
 
 class QmlUnitsConversion : public QObject
@@ -31,7 +32,9 @@ public:
     /// Keeps the converted value and units label paired so they can never disagree.
     Q_INVOKABLE QString metersToAppSettingsHorizontalDistanceUnitsString(const QVariant& meters, int decimalPlaces = 1) const
     {
-        return QStringLiteral("%1 %2").arg(FactMetaData::metersToAppSettingsHorizontalDistanceUnits(meters).toDouble(), 0, 'f', decimalPlaces).arg(FactMetaData::appSettingsHorizontalDistanceUnitsString());
+        return QStringLiteral("%1 %2")
+            .arg(FactMetaData::metersToAppSettingsHorizontalDistanceUnits(meters).toDouble(), 0, 'f', decimalPlaces)
+            .arg(FactMetaData::appSettingsHorizontalDistanceUnitsString());
     }
 
     /// Converts from meters to the user specified distance unit
@@ -46,7 +49,9 @@ public:
     /// Keeps the converted value and units label paired so they can never disagree.
     Q_INVOKABLE QString metersToAppSettingsVerticalDistanceUnitsString(const QVariant& meters, int decimalPlaces = 1) const
     {
-        return QStringLiteral("%1 %2").arg(FactMetaData::metersToAppSettingsVerticalDistanceUnits(meters).toDouble(), 0, 'f', decimalPlaces).arg(FactMetaData::appSettingsVerticalDistanceUnitsString());
+        return QStringLiteral("%1 %2")
+            .arg(FactMetaData::metersToAppSettingsVerticalDistanceUnits(meters).toDouble(), 0, 'f', decimalPlaces)
+            .arg(FactMetaData::appSettingsVerticalDistanceUnitsString());
     }
 
     /// Converts from grams to the user specified weight unit

@@ -17,7 +17,9 @@ class Viewer3DMapProvider : public QObject
     // clang-format on
 
 public:
-    explicit Viewer3DMapProvider(QObject *parent = nullptr) : QObject(parent) {}
+    explicit Viewer3DMapProvider(QObject* parent = nullptr)
+        : QObject(parent)
+    {}
 
     virtual bool mapLoaded() const = 0;
     virtual QGeoCoordinate gpsRef() const = 0;

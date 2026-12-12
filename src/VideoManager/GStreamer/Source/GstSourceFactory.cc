@@ -3,10 +3,11 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
-#include <gst/gst.h>
 #include <mutex>
 #include <optional>
 #include <utility>
+
+#include <gst/gst.h>
 
 #include <QtCore/QByteArray>
 #include <QtCore/QFile>
@@ -41,8 +42,7 @@ constexpr guint kTsDemuxMinLatencyMs = 100;
 constexpr int kRtpVideoClockRate = 90000;
 
 /// @p data: non-null when the source is RTSP.
-void configureAutopluggedElement([[maybe_unused]] GstBin* bin, [[maybe_unused]] GstBin* subBin, GstElement* element,
-                                 gpointer data)
+void configureAutopluggedElement([[maybe_unused]] GstBin* bin, [[maybe_unused]] GstBin* subBin, GstElement* element, gpointer data)
 {
     SourceFactory::configureH26xParser(element);
     SourceFactory::configureH26xRtpDepayloader(element, data != nullptr);
@@ -111,10 +111,8 @@ struct H26xCodec
     const char* byteStreamCaps;  ///< Into the parser: each buffer holds whole access units
 };
 
-constexpr H26xCodec kH264{"H264", "video/x-h264", "rtph264depay", "h264parse",
-                          "video/x-h264, stream-format=(string)byte-stream, alignment=(string)au"};
-constexpr H26xCodec kH265{"H265", "video/x-h265", "rtph265depay", "h265parse",
-                          "video/x-h265, stream-format=(string)byte-stream, alignment=(string)au"};
+constexpr H26xCodec kH264{"H264", "video/x-h264", "rtph264depay", "h264parse", "video/x-h264, stream-format=(string)byte-stream, alignment=(string)au"};
+constexpr H26xCodec kH265{"H265", "video/x-h265", "rtph265depay", "h265parse", "video/x-h265, stream-format=(string)byte-stream, alignment=(string)au"};
 
 // Retransmission stays off: these sources have no RTCP back-channel, so the jitterbuffer's
 // retransmission requests would only reach the source element, which drops them.
@@ -188,8 +186,7 @@ bool continuesRtspStream(GstPad* pad, GstPad* linkedPad)
 {
     const std::optional<guint> stream = rtspStreamOfPad(pad);
     const QByteArray encoding = rtpEncodingOfPad(pad);
-    return stream && (rtspStreamOfPad(linkedPad) == stream) && !encoding.isEmpty() &&
-           (rtpEncodingOfPad(linkedPad) == encoding);
+    return stream && (rtspStreamOfPad(linkedPad) == stream) && !encoding.isEmpty() && (rtpEncodingOfPad(linkedPad) == encoding);
 }
 
 // The source's "pad-added", on the streaming thread that brings the pad's data. A state change of the bin waits for
@@ -243,8 +240,7 @@ void linkPad(GstElement* element, GstPad* pad, gpointer data)
     const GstPadPtr parserSink = adoptPad(gst_element_get_static_pad(ctx->binParser, "sink"));
     if (parserSink && gst_pad_is_linked(parserSink.get())) {
         const GstPadPtr linkedPad = adoptPad(gst_pad_get_peer(parserSink.get()));
-        if (!linkedPad || !continuesRtspStream(pad, linkedPad.get()) ||
-            !gst_pad_unlink(linkedPad.get(), parserSink.get())) {
+        if (!linkedPad || !continuesRtspStream(pad, linkedPad.get()) || !gst_pad_unlink(linkedPad.get(), parserSink.get())) {
             return;
         }
         qCDebug(GstSourceFactoryLog) << "The RTSP stream goes on on a new pad:" << GST_PAD_NAME(pad);
@@ -272,8 +268,7 @@ GstElementPtr buildTcpSource(const QUrl& sourceUrl)
         return nullptr;
     }
 
-    g_object_set(source.get(), "host", sourceUrl.host().toUtf8().constData(), "port", sourceUrl.port(), "timeout",
-                 kTcpTimeoutSeconds, nullptr);
+    g_object_set(source.get(), "host", sourceUrl.host().toUtf8().constData(), "port", sourceUrl.port(), "timeout", kTcpTimeoutSeconds, nullptr);
     return source;
 }
 
@@ -300,13 +295,11 @@ GstElementPtr buildUdpSource(const QUrl& sourceUrl, const char* rtpEncoding)
     const gboolean sharePort = QHostAddress(udpUrl.host()).isMulticast() ? TRUE : FALSE;
 
     // Nothing reads the sender's address, which udpsrc otherwise allocates a meta for with every packet.
-    g_object_set(source.get(), "uri", udpUri.constData(), "buffer-size", udpReceiveBufferSize(), "reuse", sharePort,
-                 "retrieve-sender-address", FALSE, nullptr);
+    g_object_set(source.get(), "uri", udpUri.constData(), "buffer-size", udpReceiveBufferSize(), "reuse", sharePort, "retrieve-sender-address", FALSE, nullptr);
 
     if (rtpEncoding) {
-        const GstCapsPtr caps = adoptCaps(gst_caps_new_simple("application/x-rtp", "media", G_TYPE_STRING, "video",
-                                                              "clock-rate", G_TYPE_INT, kRtpVideoClockRate,
-                                                              "encoding-name", G_TYPE_STRING, rtpEncoding, nullptr));
+        const GstCapsPtr caps = adoptCaps(gst_caps_new_simple(
+            "application/x-rtp", "media", G_TYPE_STRING, "video", "clock-rate", G_TYPE_INT, kRtpVideoClockRate, "encoding-name", G_TYPE_STRING, rtpEncoding, nullptr));
         g_object_set(source.get(), "caps", caps.get(), nullptr);
     }
     return source;
@@ -343,8 +336,7 @@ ParserStage buildParserStage(const H26xCodec* rtpCodec, bool isRtsp)
 
     // parsebin creates the depayloader and codec parser only after it sees the stream caps. Configure them
     // as soon as they are autoplugged, before data flows.
-    (void) g_signal_connect(stage.parser.get(), "deep-element-added", G_CALLBACK(configureAutopluggedElement),
-                            isRtsp ? GINT_TO_POINTER(TRUE) : nullptr);
+    (void) g_signal_connect(stage.parser.get(), "deep-element-added", G_CALLBACK(configureAutopluggedElement), isRtsp ? GINT_TO_POINTER(TRUE) : nullptr);
 
     return stage;
 }
@@ -420,8 +412,7 @@ void linkSourceToParserOnPadAdded(GstElement* upstream, GstElement* binParser, b
         .linking = {},
     };
     (void) g_signal_connect_data(
-        upstream, "pad-added", G_CALLBACK(linkPad), ctx,
-        [](gpointer context, GClosure*) { delete static_cast<DynamicLinkContext*>(context); }, GConnectFlags(0));
+        upstream, "pad-added", G_CALLBACK(linkPad), ctx, [](gpointer context, GClosure*) { delete static_cast<DynamicLinkContext*>(context); }, GConnectFlags(0));
 
     // pad-added fires on the streaming thread after create() returns the NULL-state bin, so it
     // can't race construction; wrapWithGhostPad ref-checks the parent against teardown.
@@ -441,8 +432,7 @@ bool linkDepayToParser(GstElement* depay, GstElement* parser, const H26xCodec& c
     return true;
 }
 
-bool linkUdpRtpToDepayAndParser(GstElement* bin, GstElement* source, GstElement* depay, GstElement* parser,
-                                const H26xCodec& codec, const Config& config, guint latencyMs)
+bool linkUdpRtpToDepayAndParser(GstElement* bin, GstElement* source, GstElement* depay, GstElement* parser, const H26xCodec& codec, const Config& config, guint latencyMs)
 {
     // Where the packets arrive, ahead of any jitter buffer: see countRtpPackets().
     const GstPadPtr sourcePad = adoptPad(gst_element_get_static_pad(source, "src"));
@@ -477,8 +467,7 @@ bool linkUdpRtpToDepayAndParser(GstElement* bin, GstElement* source, GstElement*
 // and the parser then can't tell that a frame is complete until the next one starts: a frame interval of latency.
 void plugRtspCodec(DynamicLinkContext* ctx, const QByteArray& encoding)
 {
-    const H26xCodec* const codec =
-        (encoding == kH264.encodingName) ? &kH264 : ((encoding == kH265.encodingName) ? &kH265 : nullptr);
+    const H26xCodec* const codec = (encoding == kH264.encodingName) ? &kH264 : ((encoding == kH265.encodingName) ? &kH265 : nullptr);
     const GstObjectPtr bin = adoptObject(gst_object_get_parent(GST_OBJECT(ctx->binParser)));
     if (!codec || ctx->codec || !bin) {
         return;
@@ -492,10 +481,9 @@ void plugRtspCodec(DynamicLinkContext* ctx, const QByteArray& encoding)
     (void) gst_object_set_name(GST_OBJECT(stage.parser.get()), nullptr);
     GstElement* const depay = addToBin(GST_ELEMENT(bin.get()), std::move(stage.depay), codec->depayloader);
     GstElement* const parser = addToBin(GST_ELEMENT(bin.get()), std::move(stage.parser), codec->parser);
-    if (!depay || !parser || !linkDepayToParser(depay, parser, *codec) || !gst_element_sync_state_with_parent(parser) ||
-        !gst_element_sync_state_with_parent(depay) || !addStaticGhostPad(parser)) {
-        qCWarning(GstSourceFactoryLog) << "Unable to plug" << codec->depayloader << "and" << codec->parser
-                                       << "for the RTSP stream; leaving it to parsebin";
+    if (!depay || !parser || !linkDepayToParser(depay, parser, *codec) || !gst_element_sync_state_with_parent(parser) || !gst_element_sync_state_with_parent(depay) ||
+        !addStaticGhostPad(parser)) {
+        qCWarning(GstSourceFactoryLog) << "Unable to plug" << codec->depayloader << "and" << codec->parser << "for the RTSP stream; leaving it to parsebin";
         if (depay) {
             disposeChildAsync(depay);
         }
@@ -546,8 +534,7 @@ GstPadProbeReturn dropAlignmentWithinFrame(GstPad* pad, GstPadProbeInfo* info, g
 void plugTsCodec(DynamicLinkContext* ctx, GstPad* pad)
 {
     const GstCapsPtr padCaps = adoptCaps(gst_pad_get_current_caps(pad));
-    const GstStructure* const structure =
-        (padCaps && !gst_caps_is_empty(padCaps.get())) ? gst_caps_get_structure(padCaps.get(), 0) : nullptr;
+    const GstStructure* const structure = (padCaps && !gst_caps_is_empty(padCaps.get())) ? gst_caps_get_structure(padCaps.get(), 0) : nullptr;
     const H26xCodec* codec = nullptr;
     for (const H26xCodec* candidate : {&kH264, &kH265}) {
         if (structure && gst_structure_has_name(structure, candidate->mediaType)) {
@@ -563,18 +550,16 @@ void plugTsCodec(DynamicLinkContext* ctx, GstPad* pad)
     GstElementPtr newParser = makeElement(codec->parser);
     const GstCapsPtr aligned = adoptCaps(gst_caps_from_string(codec->byteStreamCaps));
     if (!newFilter || !newParser || !aligned) {
-        qCWarning(GstSourceFactoryLog) << "Unable to make capsfilter and" << codec->parser
-                                       << "for the MPEG-TS stream; leaving it to parsebin";
+        qCWarning(GstSourceFactoryLog) << "Unable to make capsfilter and" << codec->parser << "for the MPEG-TS stream; leaving it to parsebin";
         return;
     }
     g_object_set(newFilter.get(), "caps", aligned.get(), nullptr);
     configureH26xParser(newParser.get());
     GstElement* const filter = addToBin(GST_ELEMENT(bin.get()), std::move(newFilter), "capsfilter");
     GstElement* const parser = addToBin(GST_ELEMENT(bin.get()), std::move(newParser), codec->parser);
-    if (!filter || !parser || !gst_element_link(filter, parser) || !gst_element_sync_state_with_parent(parser) ||
-        !gst_element_sync_state_with_parent(filter) || !addStaticGhostPad(parser)) {
-        qCWarning(GstSourceFactoryLog) << "Unable to plug" << codec->parser
-                                       << "for the MPEG-TS stream; leaving it to parsebin";
+    if (!filter || !parser || !gst_element_link(filter, parser) || !gst_element_sync_state_with_parent(parser) || !gst_element_sync_state_with_parent(filter) ||
+        !addStaticGhostPad(parser)) {
+        qCWarning(GstSourceFactoryLog) << "Unable to plug" << codec->parser << "for the MPEG-TS stream; leaving it to parsebin";
         if (filter) {
             disposeChildAsync(filter);
         }
@@ -586,15 +571,13 @@ void plugTsCodec(DynamicLinkContext* ctx, GstPad* pad)
 
     // As create() arranges for parsebin's pad.
     const GstPadPtr parserSrc = adoptPad(gst_element_get_static_pad(parser, "src"));
-    (void) gst_pad_add_probe(parserSrc.get(), GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, storeParsedCapsOnStream, nullptr,
-                             nullptr);
-    (void) gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_BUFFER, dropAlignmentWithinFrame,
-                             new AlignmentClaim{.filter = GST_ELEMENT(gst_object_ref(filter)), .codec = codec},
-                             [](gpointer data) {
-                                 auto* const claim = static_cast<AlignmentClaim*>(data);
-                                 gst_object_unref(claim->filter);
-                                 delete claim;
-                             });
+    (void) gst_pad_add_probe(parserSrc.get(), GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, storeParsedCapsOnStream, nullptr, nullptr);
+    (void) gst_pad_add_probe(
+        pad, GST_PAD_PROBE_TYPE_BUFFER, dropAlignmentWithinFrame, new AlignmentClaim{.filter = GST_ELEMENT(gst_object_ref(filter)), .codec = codec}, [](gpointer data) {
+            auto* const claim = static_cast<AlignmentClaim*>(data);
+            gst_object_unref(claim->filter);
+            delete claim;
+        });
 
     disposeChildAsync(ctx->binParser);
     ctx->binParser = filter;
@@ -647,8 +630,7 @@ int udpReceiveBufferSize()
         return 0;
     }();
     if ((s_rmemMax > 0) && (s_rmemMax < udpBufferSize)) {
-        qCDebug(GstSourceFactoryLog) << "Clamping UDP buffer-size from" << udpBufferSize << "to net.core.rmem_max"
-                                     << s_rmemMax;
+        qCDebug(GstSourceFactoryLog) << "Clamping UDP buffer-size from" << udpBufferSize << "to net.core.rmem_max" << s_rmemMax;
         udpBufferSize = s_rmemMax;
     }
 #endif
@@ -674,13 +656,11 @@ GstElement* create(const QString& uri, const Config& config)
     const QUrl sourceUrl(uri);
     const std::optional<Transport> transport = VideoStreamUri::transportFor(sourceUrl);
     if (!transport) {
-        qCWarning(GstSourceFactoryLog) << "Unsupported URI scheme:" << sourceUrl.scheme() << "in"
-                                       << QGCNetworkHelper::redactedUrlForLogging(sourceUrl);
+        qCWarning(GstSourceFactoryLog) << "Unsupported URI scheme:" << sourceUrl.scheme() << "in" << QGCNetworkHelper::redactedUrlForLogging(sourceUrl);
         return nullptr;
     }
     if (const std::optional<VideoStreamUri::AddressError> error = VideoStreamUri::addressError(*transport, sourceUrl)) {
-        qCWarning(GstSourceFactoryLog) << ((*error == VideoStreamUri::AddressError::MissingHost) ? "Missing host in"
-                                                                                                 : "Invalid port in")
+        qCWarning(GstSourceFactoryLog) << ((*error == VideoStreamUri::AddressError::MissingHost) ? "Missing host in" : "Invalid port in")
                                        << QGCNetworkHelper::redactedUrlForLogging(sourceUrl);
         return nullptr;
     }
@@ -688,23 +668,22 @@ GstElement* create(const QString& uri, const Config& config)
     const bool isRtsp = (*transport == Transport::Rtsp);
     // RTP on udpsrc is depayloaded and parsed for the codec its scheme names. The others start with parsebin, which
     // plugRtspCodec() and plugTsCodec() replace for H.264 and H.265.
-    const H26xCodec* const rtpCodec =
-        (*transport == Transport::RtpUdpH264) ? &kH264 : ((*transport == Transport::RtpUdpH265) ? &kH265 : nullptr);
+    const H26xCodec* const rtpCodec = (*transport == Transport::RtpUdpH264) ? &kH264 : ((*transport == Transport::RtpUdpH265) ? &kH265 : nullptr);
     const bool demuxMpegTs = (*transport == Transport::MpegTsUdp) || (*transport == Transport::MpegTsTcp);
 
     GstElementPtr source;
     switch (*transport) {
-        case Transport::Rtsp:
-            source = buildRtspSource(uri, sourceUrl, config, latencyMs);
-            break;
-        case Transport::MpegTsTcp:
-            source = buildTcpSource(sourceUrl);
-            break;
-        case Transport::RtpUdpH264:
-        case Transport::RtpUdpH265:
-        case Transport::MpegTsUdp:
-            source = buildUdpSource(sourceUrl, rtpCodec ? rtpCodec->encodingName : nullptr);
-            break;
+    case Transport::Rtsp:
+        source = buildRtspSource(uri, sourceUrl, config, latencyMs);
+        break;
+    case Transport::MpegTsTcp:
+        source = buildTcpSource(sourceUrl);
+        break;
+    case Transport::RtpUdpH264:
+    case Transport::RtpUdpH265:
+    case Transport::MpegTsUdp:
+        source = buildUdpSource(sourceUrl, rtpCodec ? rtpCodec->encodingName : nullptr);
+        break;
     }
     if (!source) {
         return nullptr;

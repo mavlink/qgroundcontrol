@@ -5,23 +5,23 @@
 
 #include "ShapeFileHelper.h"
 
-namespace KMLHelper
-{
-    ShapeFileHelper::ShapeType determineShapeType(const QString &file, QString &errorString);
+namespace KMLHelper {
 
-    /// Get the number of geometry entities in the KML file
-    int getEntityCount(const QString &kmlFile, QString &errorString);
+ShapeFileHelper::ShapeType determineShapeType(const QString& file, QString& errorString);
 
-    /// Load all polygon entities
-    /// @param filterMeters Filter vertices closer than this distance (0 to disable)
-    bool loadPolygonsFromFile(const QString &kmlFile, QList<QList<QGeoCoordinate>> &polygons, QString &errorString,
-                              double filterMeters = ShapeFileHelper::kDefaultVertexFilterMeters);
+/// Get the number of geometry entities in the KML file
+int getEntityCount(const QString& kmlFile, QString& errorString);
 
-    /// Load all polyline entities
-    /// @param filterMeters Filter vertices closer than this distance (0 to disable)
-    bool loadPolylinesFromFile(const QString &kmlFile, QList<QList<QGeoCoordinate>> &polylines, QString &errorString,
-                               double filterMeters = ShapeFileHelper::kDefaultVertexFilterMeters);
+/// Load all polygon entities
+/// @param filterMeters Filter vertices closer than this distance (0 to disable)
+bool loadPolygonsFromFile(const QString& kmlFile, QList<QList<QGeoCoordinate>>& polygons, QString& errorString, double filterMeters = ShapeFileHelper::kDefaultVertexFilterMeters);
 
-    /// Load all point entities
-    bool loadPointsFromFile(const QString &kmlFile, QList<QGeoCoordinate> &points, QString &errorString);
-}
+/// Load all polyline entities
+/// @param filterMeters Filter vertices closer than this distance (0 to disable)
+bool loadPolylinesFromFile(const QString& kmlFile, QList<QList<QGeoCoordinate>>& polylines, QString& errorString,
+                           double filterMeters = ShapeFileHelper::kDefaultVertexFilterMeters);
+
+/// Load all point entities
+bool loadPointsFromFile(const QString& kmlFile, QList<QGeoCoordinate>& points, QString& errorString);
+
+}  // namespace KMLHelper

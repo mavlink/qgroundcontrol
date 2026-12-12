@@ -63,7 +63,8 @@ int rowsReportingImage(const SurfacePatchModel& model)
 class FailingReply : public QNetworkReply
 {
 public:
-    explicit FailingReply(const QNetworkRequest& request, QObject* parent) : QNetworkReply(parent)
+    explicit FailingReply(const QNetworkRequest& request, QObject* parent)
+        : QNetworkReply(parent)
     {
         setRequest(request);
         setOperation(QNetworkAccessManager::GetOperation);
@@ -231,10 +232,7 @@ void SurfacePatchImageryTest::_imagesRecoverAfterGestureChurn()
 
     const QGeoCoordinate kPanned(kCenter.latitude() + 0.05, kCenter.longitude() + 0.05);
     const QList<Pose> waypoints = {
-        {kCenter, 0, 0, 2000},
-        {kCenter, 0, GeoMapCamera::kMaxTilt, 2000},
-        {kCenter, 0, GeoMapCamera::kMaxTilt, 200000},
-        {kPanned, 180, GeoMapCamera::kMaxTilt, 200000},
+        {kCenter, 0, 0, 2000},   {kCenter, 0, GeoMapCamera::kMaxTilt, 2000}, {kCenter, 0, GeoMapCamera::kMaxTilt, 200000}, {kPanned, 180, GeoMapCamera::kMaxTilt, 200000},
         {kPanned, 180, 70, 500},
     };
     constexpr int kStepsPerSegment = 30;
@@ -244,11 +242,9 @@ void SurfacePatchImageryTest::_imagesRecoverAfterGestureChurn()
         for (int step = 1; step <= kStepsPerSegment; step++) {
             const qreal t = qreal(step) / kStepsPerSegment;
             const QGeoCoordinate center(
-                from.center.latitude() + ((to.center.latitude() - from.center.latitude()) * t),
-                from.center.longitude() + ((to.center.longitude() - from.center.longitude()) * t));
-            camera.lookAt(center, from.heading + ((to.heading - from.heading) * t),
-                          from.tilt + ((to.tilt - from.tilt) * t),
-                          from.distance * std::pow(to.distance / from.distance, t));
+                from.center.latitude() + ((to.center.latitude() - from.center.latitude()) * t), from.center.longitude() + ((to.center.longitude() - from.center.longitude()) * t));
+            camera.lookAt(
+                center, from.heading + ((to.heading - from.heading) * t), from.tilt + ((to.tilt - from.tilt) * t), from.distance * std::pow(to.distance / from.distance, t));
             QCoreApplication::processEvents();  // one frame: deliveries land mid-gesture
         }
         // Camera stops: every patch must end up imaged. A row whose

@@ -1,20 +1,18 @@
 #include "ComponentInformationTranslationTest.h"
 
+#include <QtCore/QTemporaryDir>
 #include <QtCore/QTextStream>
 #include <QtTest/QSignalSpy>
 
+#include "ComponentInformationTranslation.h"
 #include "QGCCachedFileDownload.h"
 #include "UnitTest.h"
-
-#include "ComponentInformationTranslation.h"
-#include <QtCore/QTemporaryDir>
 
 void ComponentInformationTranslationTest::_basic_test()
 {
     QString translationJson = ":/unittest/TranslationTest.json";
     QString translationTs = ":/unittest/TranslationTest_de_DE.ts";
-    ComponentInformationTranslation* translation =
-        new ComponentInformationTranslation(this, new QGCCachedFileDownload("", this));
+    ComponentInformationTranslation* translation = new ComponentInformationTranslation(this, new QGCCachedFileDownload("", this));
     QString tempFilename = translation->translateJsonUsingTS(translationJson, translationTs);
     QVERIFY(!tempFilename.isEmpty());
     // Compare json files
@@ -88,8 +86,7 @@ void ComponentInformationTranslationTest::_downloadAndTranslateMissingLocale_tes
 {
     // The warning is only emitted on non-English locales; English locales return early
     // before the summary is parsed, so this is environment-dependent noise.
-    ignoreLogMessage("ComponentInformation.ComponentInformationTranslation", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("not found in translation json")));
+    ignoreLogMessage("ComponentInformation.ComponentInformationTranslation", QtWarningMsg, QRegularExpression(QStringLiteral("not found in translation json")));
 
     QTemporaryDir tempDir;
     const QString summaryPath = tempDir.filePath(QStringLiteral("summary_missing_locale.json"));
@@ -115,8 +112,7 @@ void ComponentInformationTranslationTest::_downloadAndTranslateMissingUrl_test()
 {
     // The warning is only emitted on non-English locales; English locales return early
     // before the summary is parsed, so this is environment-dependent noise.
-    ignoreLogMessage("ComponentInformation.ComponentInformationTranslation", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("has no url in translation json")));
+    ignoreLogMessage("ComponentInformation.ComponentInformationTranslation", QtWarningMsg, QRegularExpression(QStringLiteral("has no url in translation json")));
 
     QTemporaryDir tempDir;
     const QString summaryPath = tempDir.filePath(QStringLiteral("summary_missing_url.json"));
@@ -144,8 +140,7 @@ void ComponentInformationTranslationTest::_downloadAndTranslateInvalidSummaryJso
 {
     // The warning is only emitted on non-English locales; English locales return early
     // before the summary is parsed, so this is environment-dependent noise.
-    ignoreLogMessage("ComponentInformation.ComponentInformationTranslation", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("summary json file open failed")));
+    ignoreLogMessage("ComponentInformation.ComponentInformationTranslation", QtWarningMsg, QRegularExpression(QStringLiteral("summary json file open failed")));
 
     QTemporaryDir tempDir;
     const QString summaryPath = tempDir.filePath(QStringLiteral("summary_invalid.json"));

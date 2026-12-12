@@ -1,7 +1,5 @@
 #pragma once
 
-#include <QtCore/QString>
-
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -12,8 +10,9 @@
 #include <ulog_cpp/messages.hpp>
 #include <ulog_cpp/subscription.hpp>
 
-namespace PX4ULogUtility
-{
+#include <QtCore/QString>
+
+namespace PX4ULogUtility {
 
 // ============================================================================
 // Constants
@@ -32,19 +31,19 @@ constexpr int kHeaderSize = 16;  // Full header size
 /// @param data Pointer to data
 /// @param size Size of available data
 /// @return true if data starts with "ULog" magic bytes
-bool isValidHeader(const char *data, qint64 size);
+bool isValidHeader(const char* data, qint64 size);
 
 /// Get the ULog format version from header
 /// @param data Pointer to data (must be at least 5 bytes)
 /// @param size Size of available data
 /// @return Version number (typically 1), or -1 if invalid
-int getVersion(const char *data, qint64 size);
+int getVersion(const char* data, qint64 size);
 
 /// Get the ULog header timestamp (microseconds since epoch)
 /// @param data Pointer to data (must be at least kHeaderSize bytes)
 /// @param size Size of available data
 /// @return Timestamp in microseconds, or 0 if invalid
-uint64_t getHeaderTimestamp(const char *data, qint64 size);
+uint64_t getHeaderTimestamp(const char* data, qint64 size);
 
 // ============================================================================
 // Message Iteration
@@ -53,29 +52,28 @@ uint64_t getHeaderTimestamp(const char *data, qint64 size);
 /// Callback for processing ULog messages
 /// @param sample The typed data view for the message
 /// @return true to continue processing, false to stop
-using MessageCallback = std::function<bool(const ulog_cpp::TypedDataView &sample)>;
+using MessageCallback = std::function<bool(const ulog_cpp::TypedDataView& sample)>;
 
 /// \brief Generic streaming handler for ULog messages by name
 ///
 /// Filters messages by name and calls a callback for each matching message
 ///
-class MessageHandler : public ulog_cpp::DataHandlerInterface {
+class MessageHandler : public ulog_cpp::DataHandlerInterface
+{
 public:
     /// Create a handler that filters for a specific message type
     /// @param messageName Name of the message to filter for (e.g., "camera_capture")
     /// @param callback Function called for each matching message
     /// @param errorMsg Reference to store error messages
-    explicit MessageHandler(const std::string &messageName,
-                           const MessageCallback &callback,
-                           QString &errorMsg);
+    explicit MessageHandler(const std::string& messageName, const MessageCallback& callback, QString& errorMsg);
     virtual ~MessageHandler() = default;
 
     // DataHandlerInterface overrides
-    void error(const std::string &msg, bool is_recoverable) override;
-    void messageFormat(const ulog_cpp::MessageFormat &message_format) override;
-    void addLoggedMessage(const ulog_cpp::AddLoggedMessage &add_logged_message) override;
+    void error(const std::string& msg, bool is_recoverable) override;
+    void messageFormat(const ulog_cpp::MessageFormat& message_format) override;
+    void addLoggedMessage(const ulog_cpp::AddLoggedMessage& add_logged_message) override;
     void headerComplete() override;
-    void data(const ulog_cpp::Data &data) override;
+    void data(const ulog_cpp::Data& data) override;
 
     /// Check if a fatal error occurred during parsing
     bool hadFatalError() const { return _hadFatalError; }
@@ -92,7 +90,7 @@ public:
 private:
     std::string _targetMessageName;
     MessageCallback _callback;
-    QString &_errorMessage;
+    QString& _errorMessage;
     std::shared_ptr<ulog_cpp::MessageFormat> _messageFormat;
     std::set<uint16_t> _messageIds;
     bool _hadFatalError = false;
@@ -107,9 +105,6 @@ private:
 /// @param callback Function called for each matching message
 /// @param errorMessage Output error message if parsing fails
 /// @return true on success (even if no messages found), false on parse error
-bool iterateMessages(const char *data, qint64 size,
-                     const std::string &messageName,
-                     const MessageCallback &callback,
-                     QString &errorMessage);
+bool iterateMessages(const char* data, qint64 size, const std::string& messageName, const MessageCallback& callback, QString& errorMessage);
 
-} // namespace PX4ULogUtility
+}  // namespace PX4ULogUtility

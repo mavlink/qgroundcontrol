@@ -3,11 +3,11 @@
 /// @file QGCArchiveDeviceBase.h
 /// @brief Base class for QIODevice wrappers using libarchive
 
+#include <memory>
+
 #include <QtCore/QBuffer>
 #include <QtCore/QFile>
 #include <QtCore/QIODevice>
-
-#include <memory>
 
 struct archive;
 
@@ -44,17 +44,17 @@ protected:
     /// Construct with file path
     /// @param filePath Path to file (or Qt resource path :/)
     /// @param parent QObject parent
-    explicit QGCArchiveDeviceBase(const QString &filePath, QObject *parent = nullptr);
+    explicit QGCArchiveDeviceBase(const QString& filePath, QObject* parent = nullptr);
 
     /// Construct with QIODevice source
     /// @param source Data source (must be open and readable)
     /// @param parent QObject parent
     /// @note The source device must remain valid until this device is closed
-    explicit QGCArchiveDeviceBase(QIODevice *source, QObject *parent = nullptr);
+    explicit QGCArchiveDeviceBase(QIODevice* source, QObject* parent = nullptr);
 
     // QIODevice interface
-    qint64 readData(char *data, qint64 maxSize) override;
-    qint64 writeData(const char *data, qint64 maxSize) override;
+    qint64 readData(char* data, qint64 maxSize) override;
+    qint64 writeData(const char* data, qint64 maxSize) override;
 
     /// Initialize source device from file path
     /// Opens file or Qt resource and sets up _sourceDevice
@@ -95,12 +95,12 @@ protected:
 
     // Source management
     QString _filePath;
-    QIODevice *_sourceDevice = nullptr;
+    QIODevice* _sourceDevice = nullptr;
     bool _ownsSource = false;
     std::unique_ptr<QIODevice> _ownedSource;
 
     // libarchive state
-    struct archive *_archive = nullptr;
+    struct archive* _archive = nullptr;
     QByteArray _resourceData;  // For Qt resources (must outlive archive)
     bool _eof = false;
 

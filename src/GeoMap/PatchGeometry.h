@@ -9,10 +9,10 @@
 
 #pragma once
 
+#include <array>
+
 #include <QtCore/QList>
 #include <QtQuick3D/QQuick3DGeometry>
-
-#include <array>
 
 #include "TileMath.h"
 
@@ -53,8 +53,7 @@ public:
 
     static constexpr int kMinGridSize = 1;
     static constexpr int kMaxGridSize = 256;
-    static constexpr double kSkirtDepthFraction =
-        0.05;  ///< base skirt depth (fraction of span); scaled by 2^maxEdgeDelta
+    static constexpr double kSkirtDepthFraction = 0.05;  ///< base skirt depth (fraction of span); scaled by 2^maxEdgeDelta
 
     int gridSize() const { return _gridSize; }
 
@@ -87,10 +86,7 @@ public:
     void setEdgeLodDeltas(int north, int south, int west, int east);
 
     /// QML-bindable form of the deltas: {north, south, west, east}
-    QList<int> edgeLodDeltas() const
-    {
-        return {_lodDelta[kNorth], _lodDelta[kSouth], _lodDelta[kWest], _lodDelta[kEast]};
-    }
+    QList<int> edgeLodDeltas() const { return {_lodDelta[kNorth], _lodDelta[kSouth], _lodDelta[kWest], _lodDelta[kEast]}; }
 
     void setEdgeLodDeltas(const QList<int>& deltas);
 

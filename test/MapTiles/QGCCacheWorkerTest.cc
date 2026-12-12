@@ -22,15 +22,13 @@ static const QString kTestProviderType = QStringLiteral("Bing Road");
 void QGCCacheWorkerTest::initTestCase()
 {
     UnitTest::initTestCase();
-    QVERIFY2(UrlFactory::getMapIdFromProviderType(kTestProviderType) != -1,
-             ("Provider type '" + kTestProviderType.toLatin1() + "' not available in this build").constData());
+    QVERIFY2(UrlFactory::getMapIdFromProviderType(kTestProviderType) != -1, ("Provider type '" + kTestProviderType.toLatin1() + "' not available in this build").constData());
 }
 
 bool QGCCacheWorkerTest::_startWorker(QGCCacheWorker& worker, int timeoutMs)
 {
     bool totalsReceived = false;
-    auto conn =
-        connect(&worker, &QGCCacheWorker::updateTotals, this, [&]() { totalsReceived = true; }, Qt::QueuedConnection);
+    auto conn = connect(&worker, &QGCCacheWorker::updateTotals, this, [&]() { totalsReceived = true; }, Qt::QueuedConnection);
 
     auto* initTask = new QGCMapTask(QGCMapTask::TaskType::taskInit);
     if (!worker.enqueueTask(initTask)) {
@@ -38,8 +36,7 @@ bool QGCCacheWorkerTest::_startWorker(QGCCacheWorker& worker, int timeoutMs)
         return false;
     }
 
-    const bool ok = UnitTest::waitForCondition([&]() { return totalsReceived; }, timeoutMs,
-                                               QStringLiteral("QGCCacheWorker::updateTotals"));
+    const bool ok = UnitTest::waitForCondition([&]() { return totalsReceived; }, timeoutMs, QStringLiteral("QGCCacheWorker::updateTotals"));
     disconnect(conn);
     return ok;
 }
@@ -106,19 +103,15 @@ void QGCCacheWorkerTest::_testSaveAndFetchTile()
     worker.setDatabaseFile(tempDir.filePath("save_fetch.db"));
     QVERIFY(_startWorker(worker));
 
-    auto* tile =
-        new QGCCacheTile(QStringLiteral("h1"), QByteArray("tile_data"), QStringLiteral("png"), kTestProviderType);
+    auto* tile = new QGCCacheTile(QStringLiteral("h1"), QByteArray("tile_data"), QStringLiteral("png"), kTestProviderType);
     QVERIFY(worker.enqueueTask(new QGCSaveTileTask(tile)));
 
     // Fetch — FIFO guarantees save completes first
     auto* fetchTask = new QGCFetchTileTask(QStringLiteral("h1"));
     QGCCacheTile* fetched = nullptr;
     bool fetchError = false;
-    connect(
-        fetchTask, &QGCFetchTileTask::tileFetched, this, [&](QGCCacheTile* t) { fetched = t; }, Qt::QueuedConnection);
-    connect(
-        fetchTask, &QGCMapTask::error, this, [&](QGCMapTask::TaskType, const QString&) { fetchError = true; },
-        Qt::QueuedConnection);
+    connect(fetchTask, &QGCFetchTileTask::tileFetched, this, [&](QGCCacheTile* t) { fetched = t; }, Qt::QueuedConnection);
+    connect(fetchTask, &QGCMapTask::error, this, [&](QGCMapTask::TaskType, const QString&) { fetchError = true; }, Qt::QueuedConnection);
 
     QVERIFY(worker.enqueueTask(fetchTask));
     QTRY_VERIFY_WITH_TIMEOUT(fetched || fetchError, TestTimeout::mediumMs());
@@ -144,11 +137,8 @@ void QGCCacheWorkerTest::_testFetchTileNotFound()
     auto* fetchTask = new QGCFetchTileTask(QStringLiteral("nonexistent"));
     QGCCacheTile* fetched = nullptr;
     bool fetchError = false;
-    connect(
-        fetchTask, &QGCFetchTileTask::tileFetched, this, [&](QGCCacheTile* t) { fetched = t; }, Qt::QueuedConnection);
-    connect(
-        fetchTask, &QGCMapTask::error, this, [&](QGCMapTask::TaskType, const QString&) { fetchError = true; },
-        Qt::QueuedConnection);
+    connect(fetchTask, &QGCFetchTileTask::tileFetched, this, [&](QGCCacheTile* t) { fetched = t; }, Qt::QueuedConnection);
+    connect(fetchTask, &QGCMapTask::error, this, [&](QGCMapTask::TaskType, const QString&) { fetchError = true; }, Qt::QueuedConnection);
 
     QVERIFY(worker.enqueueTask(fetchTask));
     QTRY_VERIFY_WITH_TIMEOUT(fetched || fetchError, TestTimeout::mediumMs());
@@ -174,11 +164,8 @@ void QGCCacheWorkerTest::_testFetchMapTileMissServesFakeTile()
     auto* fetchTask = new QGCFetchTileTask(hash);
     QGCCacheTile* fetched = nullptr;
     bool fetchError = false;
-    connect(
-        fetchTask, &QGCFetchTileTask::tileFetched, this, [&](QGCCacheTile* t) { fetched = t; }, Qt::QueuedConnection);
-    connect(
-        fetchTask, &QGCMapTask::error, this, [&](QGCMapTask::TaskType, const QString&) { fetchError = true; },
-        Qt::QueuedConnection);
+    connect(fetchTask, &QGCFetchTileTask::tileFetched, this, [&](QGCCacheTile* t) { fetched = t; }, Qt::QueuedConnection);
+    connect(fetchTask, &QGCMapTask::error, this, [&](QGCMapTask::TaskType, const QString&) { fetchError = true; }, Qt::QueuedConnection);
 
     QVERIFY(worker.enqueueTask(fetchTask));
     QTRY_VERIFY_WITH_TIMEOUT(fetched || fetchError, TestTimeout::mediumMs());
@@ -208,17 +195,13 @@ void QGCCacheWorkerTest::_testFetchElevationTileMissServesSyntheticTerrain()
     const QGeoCoordinate flatCenter = UnitTestTerrainData::flat10Region.center();
     const std::optional<TerrainSample> flatSample = TerrainSample::at(flatCenter);
     QVERIFY(flatSample.has_value());
-    const QString hash =
-        UrlFactory::getTileHash(elevationType, flatSample->tile().x, flatSample->tile().y, TerrainTile::kZoom);
+    const QString hash = UrlFactory::getTileHash(elevationType, flatSample->tile().x, flatSample->tile().y, TerrainTile::kZoom);
 
     auto* fetchTask = new QGCFetchTileTask(hash);
     QGCCacheTile* fetched = nullptr;
     bool fetchError = false;
-    connect(
-        fetchTask, &QGCFetchTileTask::tileFetched, this, [&](QGCCacheTile* t) { fetched = t; }, Qt::QueuedConnection);
-    connect(
-        fetchTask, &QGCMapTask::error, this, [&](QGCMapTask::TaskType, const QString&) { fetchError = true; },
-        Qt::QueuedConnection);
+    connect(fetchTask, &QGCFetchTileTask::tileFetched, this, [&](QGCCacheTile* t) { fetched = t; }, Qt::QueuedConnection);
+    connect(fetchTask, &QGCMapTask::error, this, [&](QGCMapTask::TaskType, const QString&) { fetchError = true; }, Qt::QueuedConnection);
 
     QVERIFY(worker.enqueueTask(fetchTask));
     QTRY_VERIFY_WITH_TIMEOUT(fetched || fetchError, TestTimeout::mediumMs());
@@ -231,22 +214,17 @@ void QGCCacheWorkerTest::_testFetchElevationTileMissServesSyntheticTerrain()
 
     const std::optional<TerrainTile> tile = TerrainTile::fromPng(fetched->img);
     QVERIFY(tile.has_value());
-    QCOMPARE(flatSample->height([&tile](const TerrainTile::Key&) { return &*tile; }),
-             UnitTestTerrainData::Flat10Region::amslElevation);
+    QCOMPARE(flatSample->height([&tile](const TerrainTile::Key&) { return &*tile; }), UnitTestTerrainData::Flat10Region::amslElevation);
     delete fetched;
 
     // A tile far away from the test regions serves 0 heights
     const std::optional<TerrainSample> farSample = TerrainSample::at(QGeoCoordinate(0.005, 0.005));
     QVERIFY(farSample.has_value());
-    auto* farTask = new QGCFetchTileTask(
-        UrlFactory::getTileHash(elevationType, farSample->tile().x, farSample->tile().y, TerrainTile::kZoom));
+    auto* farTask = new QGCFetchTileTask(UrlFactory::getTileHash(elevationType, farSample->tile().x, farSample->tile().y, TerrainTile::kZoom));
     QGCCacheTile* farFetched = nullptr;
     bool farError = false;
-    connect(
-        farTask, &QGCFetchTileTask::tileFetched, this, [&](QGCCacheTile* t) { farFetched = t; }, Qt::QueuedConnection);
-    connect(
-        farTask, &QGCMapTask::error, this, [&](QGCMapTask::TaskType, const QString&) { farError = true; },
-        Qt::QueuedConnection);
+    connect(farTask, &QGCFetchTileTask::tileFetched, this, [&](QGCCacheTile* t) { farFetched = t; }, Qt::QueuedConnection);
+    connect(farTask, &QGCMapTask::error, this, [&](QGCMapTask::TaskType, const QString&) { farError = true; }, Qt::QueuedConnection);
     QVERIFY(worker.enqueueTask(farTask));
     QTRY_VERIFY_WITH_TIMEOUT(farFetched || farError, TestTimeout::mediumMs());
     QVERIFY2(farFetched != nullptr, "Expected synthetic terrain tile for coordinate outside test regions");
@@ -270,14 +248,11 @@ void QGCCacheWorkerTest::_testFetchTileSets()
 
     // Wait for updateTotals after the fetch task completes to know all sets were emitted
     bool taskDone = false;
-    auto totalsConn =
-        connect(&worker, &QGCCacheWorker::updateTotals, this, [&]() { taskDone = true; }, Qt::QueuedConnection);
+    auto totalsConn = connect(&worker, &QGCCacheWorker::updateTotals, this, [&]() { taskDone = true; }, Qt::QueuedConnection);
 
     QList<QGCCachedTileSet*> sets;
     auto* fetchTask = new QGCFetchTileSetTask();
-    connect(
-        fetchTask, &QGCFetchTileSetTask::tileSetFetched, this, [&](QGCCachedTileSet* set) { sets.append(set); },
-        Qt::QueuedConnection);
+    connect(fetchTask, &QGCFetchTileSetTask::tileSetFetched, this, [&](QGCCachedTileSet* set) { sets.append(set); }, Qt::QueuedConnection);
 
     QVERIFY(worker.enqueueTask(fetchTask));
     QTRY_VERIFY_WITH_TIMEOUT(taskDone, TestTimeout::mediumMs());
@@ -313,12 +288,8 @@ void QGCCacheWorkerTest::_testCreateAndDeleteTileSet()
     auto* createTask = new QGCCreateTileSetTask(tileSet);
     QGCCachedTileSet* savedSet = nullptr;
     bool createError = false;
-    connect(
-        createTask, &QGCCreateTileSetTask::tileSetSaved, this, [&](QGCCachedTileSet* set) { savedSet = set; },
-        Qt::QueuedConnection);
-    connect(
-        createTask, &QGCMapTask::error, this, [&](QGCMapTask::TaskType, const QString&) { createError = true; },
-        Qt::QueuedConnection);
+    connect(createTask, &QGCCreateTileSetTask::tileSetSaved, this, [&](QGCCachedTileSet* set) { savedSet = set; }, Qt::QueuedConnection);
+    connect(createTask, &QGCMapTask::error, this, [&](QGCMapTask::TaskType, const QString&) { createError = true; }, Qt::QueuedConnection);
 
     QVERIFY(worker.enqueueTask(createTask));
     QTRY_VERIFY_WITH_TIMEOUT(savedSet || createError, TestTimeout::mediumMs());
@@ -330,9 +301,7 @@ void QGCCacheWorkerTest::_testCreateAndDeleteTileSet()
     const quint64 setID = savedSet->id();
     auto* deleteTask = new QGCDeleteTileSetTask(setID);
     quint64 deletedID = 0;
-    connect(
-        deleteTask, &QGCDeleteTileSetTask::tileSetDeleted, this, [&](quint64 id) { deletedID = id; },
-        Qt::QueuedConnection);
+    connect(deleteTask, &QGCDeleteTileSetTask::tileSetDeleted, this, [&](quint64 id) { deletedID = id; }, Qt::QueuedConnection);
 
     QVERIFY(worker.enqueueTask(deleteTask));
     QTRY_VERIFY_WITH_TIMEOUT(deletedID != 0, TestTimeout::mediumMs());
@@ -352,8 +321,7 @@ void QGCCacheWorkerTest::_testPruneCache()
     QVERIFY(_startWorker(worker));
 
     for (int i = 0; i < 10; i++) {
-        auto* tile = new QGCCacheTile(QStringLiteral("pr_%1").arg(i), QByteArray(100, 'P'), QStringLiteral("png"),
-                                      kTestProviderType);
+        auto* tile = new QGCCacheTile(QStringLiteral("pr_%1").arg(i), QByteArray(100, 'P'), QStringLiteral("png"), kTestProviderType);
         QVERIFY(worker.enqueueTask(new QGCSaveTileTask(tile)));
     }
 
@@ -365,15 +333,12 @@ void QGCCacheWorkerTest::_testPruneCache()
 
     // Trigger totals to verify count decreased
     quint32 remaining = UINT32_MAX;
-    auto conn = connect(
-        &worker, &QGCCacheWorker::updateTotals, this,
-        [&](quint32 tiles, quint64, quint32, quint64) { remaining = tiles; }, Qt::QueuedConnection);
+    auto conn = connect(&worker, &QGCCacheWorker::updateTotals, this, [&](quint32 tiles, quint64, quint32, quint64) { remaining = tiles; }, Qt::QueuedConnection);
     QVERIFY(worker.enqueueTask(new QGCMapTask(QGCMapTask::TaskType::taskInit)));
     QTRY_VERIFY_WITH_TIMEOUT(remaining != UINT32_MAX, TestTimeout::mediumMs());
     disconnect(conn);
 
-    QVERIFY2(remaining < 10,
-             qPrintable(QStringLiteral("Expected fewer than 10 tiles after prune, got %1").arg(remaining)));
+    QVERIFY2(remaining < 10, qPrintable(QStringLiteral("Expected fewer than 10 tiles after prune, got %1").arg(remaining)));
 
     worker.stop();
     worker.wait(TestTimeout::mediumMs());
@@ -388,23 +353,17 @@ void QGCCacheWorkerTest::_testUpdateDataVersion()
 
     const QString terrain = QStringLiteral("QGC Terrain");
     QVERIFY(worker.enqueueTask(new QGCUpdateDataVersionTask(terrain, QStringLiteral("1.0.0"))));
-    QVERIFY(worker.enqueueTask(new QGCSaveTileTask(
-        new QGCCacheTile(QStringLiteral("terrain"), QByteArray(100, 'T'), QStringLiteral("png"), terrain))));
-    QVERIFY(worker.enqueueTask(new QGCSaveTileTask(
-        new QGCCacheTile(QStringLiteral("imagery"), QByteArray(100, 'I'), QStringLiteral("png"), kTestProviderType))));
+    QVERIFY(worker.enqueueTask(new QGCSaveTileTask(new QGCCacheTile(QStringLiteral("terrain"), QByteArray(100, 'T'), QStringLiteral("png"), terrain))));
+    QVERIFY(worker.enqueueTask(new QGCSaveTileTask(new QGCCacheTile(QStringLiteral("imagery"), QByteArray(100, 'I'), QStringLiteral("png"), kTestProviderType))));
 
     quint32 remaining = UINT32_MAX;
-    auto conn = connect(
-        &worker, &QGCCacheWorker::updateTotals, this,
-        [&](quint32 tiles, quint64, quint32, quint64) { remaining = tiles; }, Qt::QueuedConnection);
+    auto conn = connect(&worker, &QGCCacheWorker::updateTotals, this, [&](quint32 tiles, quint64, quint32, quint64) { remaining = tiles; }, Qt::QueuedConnection);
 
     // The cached terrain tile belongs to the version before, so it is discarded
     QList<bool> results;
     for (int update = 0; update < 2; update++) {
         auto* task = new QGCUpdateDataVersionTask(terrain, QStringLiteral("1.0.1"));
-        connect(
-            task, &QGCUpdateDataVersionTask::versionUpdated, this,
-            [&](bool tilesDeleted) { results.append(tilesDeleted); }, Qt::QueuedConnection);
+        connect(task, &QGCUpdateDataVersionTask::versionUpdated, this, [&](bool tilesDeleted) { results.append(tilesDeleted); }, Qt::QueuedConnection);
         QVERIFY(worker.enqueueTask(task));
     }
     QTRY_COMPARE_WITH_TIMEOUT(results, (QList<bool>{true, false}), TestTimeout::mediumMs());
@@ -466,9 +425,7 @@ void QGCCacheWorkerTest::_testResetDatabase()
     // Verify saved tile is gone
     auto* fetchTask = new QGCFetchTileTask(QStringLiteral("r1"));
     bool fetchError = false;
-    connect(
-        fetchTask, &QGCMapTask::error, this, [&](QGCMapTask::TaskType, const QString&) { fetchError = true; },
-        Qt::QueuedConnection);
+    connect(fetchTask, &QGCMapTask::error, this, [&](QGCMapTask::TaskType, const QString&) { fetchError = true; }, Qt::QueuedConnection);
     QVERIFY(worker.enqueueTask(fetchTask));
     QTRY_VERIFY_WITH_TIMEOUT(fetchError, TestTimeout::mediumMs());
 
@@ -486,8 +443,7 @@ void QGCCacheWorkerTest::_testStopWhileProcessing()
     QVERIFY(_startWorker(worker));
 
     for (int i = 0; i < 100; i++) {
-        auto* tile = new QGCCacheTile(QStringLiteral("stop_%1").arg(i), QByteArray(50, 'S'), QStringLiteral("png"),
-                                      kTestProviderType);
+        auto* tile = new QGCCacheTile(QStringLiteral("stop_%1").arg(i), QByteArray(50, 'S'), QStringLiteral("png"), kTestProviderType);
         worker.enqueueTask(new QGCSaveTileTask(tile));
     }
 

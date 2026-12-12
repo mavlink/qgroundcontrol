@@ -1,10 +1,11 @@
 #include "ArduPlaneFirmwarePlugin.h"
+
 #include "Vehicle.h"
 
 bool ArduPlaneFirmwarePlugin::_remapParamNameIntialized = false;
 FirmwarePlugin::remapParamNameMajorVersionMap_t ArduPlaneFirmwarePlugin::_remapParamName;
 
-ArduPlaneFirmwarePlugin::ArduPlaneFirmwarePlugin(QObject *parent)
+ArduPlaneFirmwarePlugin::ArduPlaneFirmwarePlugin(QObject* parent)
     : APMFirmwarePlugin(parent)
 {
     // clang-format off
@@ -73,7 +74,7 @@ ArduPlaneFirmwarePlugin::ArduPlaneFirmwarePlugin(QObject *parent)
     updateAvailableFlightModes(availableFlightModes);
 
     if (!_remapParamNameIntialized) {
-        FirmwarePlugin::remapParamNameMap_t &remapV4_5 = _remapParamName[4][5];
+        FirmwarePlugin::remapParamNameMap_t& remapV4_5 = _remapParamName[4][5];
 
         remapV4_5["AIRSPEED_MIN"] = QStringLiteral("ARSPD_FBW_MIN");
         remapV4_5["AIRSPEED_MAX"] = QStringLiteral("ARSPD_FBW_MAX");
@@ -81,7 +82,7 @@ ArduPlaneFirmwarePlugin::ArduPlaneFirmwarePlugin(QObject *parent)
         // LAND_SPEED is only used in a Copter component
 
         // ArduPilot 4.7: QuadPlane parameter renames and SI unit conversion
-        FirmwarePlugin::remapParamNameMap_t &remapV4_7 = _remapParamName[4][7];
+        FirmwarePlugin::remapParamNameMap_t& remapV4_7 = _remapParamName[4][7];
 
         // clang-format off
         // Attitude controller
@@ -150,10 +151,7 @@ ArduPlaneFirmwarePlugin::ArduPlaneFirmwarePlugin(QObject *parent)
     }
 }
 
-ArduPlaneFirmwarePlugin::~ArduPlaneFirmwarePlugin()
-{
-
-}
+ArduPlaneFirmwarePlugin::~ArduPlaneFirmwarePlugin() {}
 
 int ArduPlaneFirmwarePlugin::remapParamNameHigestMinorVersionNumber(int majorVersionNumber) const
 {
@@ -175,9 +173,9 @@ QString ArduPlaneFirmwarePlugin::pauseFlightMode() const
     return _modeEnumToString.value(APMPlaneMode::LOITER, _loiterFlightMode);
 }
 
-void ArduPlaneFirmwarePlugin::updateAvailableFlightModes(FlightModeList &modeList)
+void ArduPlaneFirmwarePlugin::updateAvailableFlightModes(FlightModeList& modeList)
 {
-    for (FirmwareFlightMode &mode: modeList) {
+    for (FirmwareFlightMode& mode : modeList) {
         mode.fixedWing = true;
         mode.multiRotor = true;
     }

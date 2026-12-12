@@ -1,9 +1,9 @@
 #pragma once
 
-#include <QtCore/QObject>
-
 #include <chrono>
 #include <functional>
+
+#include <QtCore/QObject>
 
 /// One-thread monotonic clock and deferred callbacks, shared by production controllers and deterministic replay.
 /// Classes that accept an injected scheduler create their own when none is supplied; an injected scheduler
@@ -14,8 +14,7 @@ class RuntimeScheduler : public QObject
 public:
     using TaskId = quint64;
     using Callback = std::function<void()>;
-    static constexpr auto MAX_DELAY =
-        std::chrono::duration_cast<std::chrono::microseconds>((std::chrono::nanoseconds::max) ());
+    static constexpr auto MAX_DELAY = std::chrono::duration_cast<std::chrono::microseconds>((std::chrono::nanoseconds::max) ());
 
     explicit RuntimeScheduler(QObject* parent = nullptr);
     ~RuntimeScheduler() override;

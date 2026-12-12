@@ -17,15 +17,13 @@ class WaitForParamResponseState : public VehicleMessageWaitState
     Q_DISABLE_COPY(WaitForParamResponseState)
 
 public:
-    using Predicate = std::function<bool(const mavlink_message_t &message)>;
+    using Predicate = std::function<bool(const mavlink_message_t& message)>;
 
     /// @param parent Parent state
     /// @param timeoutMsecs Timeout in milliseconds to wait for response, 0 to wait forever
     /// @param paramValuePredicate Predicate to filter PARAM_VALUE messages
     /// @param paramErrorPredicate Predicate to filter PARAM_ERROR messages
-    WaitForParamResponseState(QState *parent, int timeoutMsecs,
-                              Predicate paramValuePredicate,
-                              Predicate paramErrorPredicate);
+    WaitForParamResponseState(QState* parent, int timeoutMsecs, Predicate paramValuePredicate, Predicate paramErrorPredicate);
 
     /// @return The error code of the PARAM_ERROR that failed the state since it was last entered, 0 if none did
     uint8_t lastParamError() const { return _lastParamError; }

@@ -89,13 +89,12 @@ QList<VehicleSummaryItem> PX4EscComponent::summaryItems() const
     if (dshot) {
         Fact* const bidirectional = _parameterFact(QStringLiteral("DSHOT_BIDIR_EN"));
         if (bidirectional) {
-            items.append({tr("Bidirectional DShot"), bidirectional->enumStringValue(),
-                          bidirectional->rawValue().toInt() == 0 ? VehicleSummaryItem::Muted
-                                                                 : VehicleSummaryItem::Normal});
+            items.append(
+                {tr("Bidirectional DShot"), bidirectional->enumStringValue(), bidirectional->rawValue().toInt() == 0 ? VehicleSummaryItem::Muted : VehicleSummaryItem::Normal});
         } else {
             // PX4 v1.18 dropped DSHOT_BIDIR_EN: a bidirectional DShot protocol on a timer turns it on
-            items.append({tr("Bidirectional DShot"), bidirectionalDShot ? tr("Enabled") : tr("Disabled"),
-                          bidirectionalDShot ? VehicleSummaryItem::Normal : VehicleSummaryItem::Muted});
+            items.append(
+                {tr("Bidirectional DShot"), bidirectionalDShot ? tr("Enabled") : tr("Disabled"), bidirectionalDShot ? VehicleSummaryItem::Normal : VehicleSummaryItem::Muted});
         }
         const Fact* const poles = _parameterFact(QStringLiteral("MOT_POLE_COUNT"));
         if (poles) {
@@ -114,9 +113,7 @@ QList<VehicleSummaryItem> PX4EscComponent::summaryItems() const
 QString PX4EscComponent::_motorPoleSummary() const
 {
     const Fact* const rotorCount = _parameterFact(QStringLiteral("CA_ROTOR_COUNT"));
-    const int motorCount = rotorCount && rotorCount->rawValue().toInt() > 0
-                               ? std::min(rotorCount->rawValue().toInt(), kEscMotorCount)
-                               : kEscMotorCount;
+    const int motorCount = rotorCount && rotorCount->rawValue().toInt() > 0 ? std::min(rotorCount->rawValue().toInt(), kEscMotorCount) : kEscMotorCount;
 
     QString summary;
     for (int motor = 1; motor <= motorCount; motor++) {

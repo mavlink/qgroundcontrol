@@ -1,4 +1,5 @@
 #include "AutoConnectSettings.h"
+
 #include "LinkManager.h"
 
 DECLARE_SETTINGGROUP(AutoConnect, "AutoConnect")
@@ -10,14 +11,14 @@ DECLARE_SETTINGGROUP(AutoConnect, "AutoConnect")
     if (settings.childGroups().contains(deprecatedGroupName)) {
         settings.beginGroup(deprecatedGroupName);
         QList<QPair<QString, QVariant>> values;
-        for (const QString& key: settings.childKeys()) {
+        for (const QString& key : settings.childKeys()) {
             values.append(QPair<QString, QVariant>(key, settings.value(key)));
         }
         settings.endGroup();
         settings.remove(deprecatedGroupName);
 
         settings.beginGroup(_name);
-        for (const QPair<QString, QVariant>& pair: values) {
+        for (const QPair<QString, QVariant>& pair : values) {
             settings.setValue(pair.first, pair.second);
         }
         settings.endGroup();

@@ -1,8 +1,10 @@
 #include "GStreamerTestHelpers.h"
 
 #include <atomic>
+
 #include <gst/app/gstappsink.h>
 #include <gst/app/gstappsrc.h>
+
 #include <rhi/qrhi.h>
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
 #include <sys/mman.h>
@@ -29,10 +31,8 @@ struct GstTestStubDecoderClass
     GstElementClass parentClass;
 };
 
-GstStaticPadTemplate s_stubDecoderSink =
-    GST_STATIC_PAD_TEMPLATE("sink", GST_PAD_SINK, GST_PAD_ALWAYS, GST_STATIC_CAPS("video/x-h264"));
-GstStaticPadTemplate s_stubDecoderSrc =
-    GST_STATIC_PAD_TEMPLATE("src", GST_PAD_SRC, GST_PAD_ALWAYS, GST_STATIC_CAPS("video/x-raw"));
+GstStaticPadTemplate s_stubDecoderSink = GST_STATIC_PAD_TEMPLATE("sink", GST_PAD_SINK, GST_PAD_ALWAYS, GST_STATIC_CAPS("video/x-h264"));
+GstStaticPadTemplate s_stubDecoderSrc = GST_STATIC_PAD_TEMPLATE("src", GST_PAD_SRC, GST_PAD_ALWAYS, GST_STATIC_CAPS("video/x-raw"));
 
 G_DEFINE_TYPE(GstTestStubDecoder, gst_test_stub_decoder, GST_TYPE_ELEMENT)
 
@@ -67,8 +67,7 @@ void gst_test_stub_decoder_class_init(GstTestStubDecoderClass* klass)
     GstElementClass* const elementClass = GST_ELEMENT_CLASS(klass);
     gst_element_class_add_static_pad_template(elementClass, &s_stubDecoderSink);
     gst_element_class_add_static_pad_template(elementClass, &s_stubDecoderSrc);
-    gst_element_class_set_static_metadata(elementClass, "QGC test decoder", "Codec/Decoder/Video/Hardware",
-                                          "Decodes nothing", "QGroundControl");
+    gst_element_class_set_static_metadata(elementClass, "QGC test decoder", "Codec/Decoder/Video/Hardware", "Decodes nothing", "QGroundControl");
 }
 
 void gst_test_stub_decoder_init(GstTestStubDecoder* self)
@@ -94,8 +93,7 @@ QString initGStreamer()
     GError* error = nullptr;
     if (!gst_init_check(nullptr, nullptr, &error)) {
         const GStreamer::GErrorPtr owned = GStreamer::adoptError(error);
-        return QStringLiteral("GStreamer unavailable: %1")
-            .arg(owned ? QString::fromUtf8(owned->message) : QStringLiteral("unknown error"));
+        return QStringLiteral("GStreamer unavailable: %1").arg(owned ? QString::fromUtf8(owned->message) : QStringLiteral("unknown error"));
     }
     return {};
 }
@@ -138,18 +136,18 @@ std::vector<GStreamer::GstElementPtr> childElements(GstBin* bin, bool recurse)
     bool done = false;
     while (!done) {
         switch (gst_iterator_next(it, &item)) {
-            case GST_ITERATOR_OK:
-                children.push_back(GStreamer::adoptElement(GST_ELEMENT(g_value_dup_object(&item))));
-                g_value_reset(&item);
-                break;
-            case GST_ITERATOR_RESYNC:
-                children.clear();
-                gst_iterator_resync(it);
-                break;
-            case GST_ITERATOR_ERROR:
-            case GST_ITERATOR_DONE:
-                done = true;
-                break;
+        case GST_ITERATOR_OK:
+            children.push_back(GStreamer::adoptElement(GST_ELEMENT(g_value_dup_object(&item))));
+            g_value_reset(&item);
+            break;
+        case GST_ITERATOR_RESYNC:
+            children.clear();
+            gst_iterator_resync(it);
+            break;
+        case GST_ITERATOR_ERROR:
+        case GST_ITERATOR_DONE:
+            done = true;
+            break;
         }
     }
     g_value_unset(&item);
@@ -256,14 +254,12 @@ int countPlayableFrames(const QString& path, QString& failure, const char* chain
     } played;
 
     TestPipeline pipeline;
-    if (!pipeline.launch(
-            QStringLiteral("filesrc name=src ! %1 ! fakesink name=sink sync=false").arg(QLatin1StringView(chain)))) {
+    if (!pipeline.launch(QStringLiteral("filesrc name=src ! %1 ! fakesink name=sink sync=false").arg(QLatin1StringView(chain)))) {
         failure = pipeline.error();
         return -1;
     }
     g_object_set(pipeline.element("src").get(), "location", QFile::encodeName(path).constData(), nullptr);
-    const GStreamer::GstPadPtr sinkPad =
-        GStreamer::adoptPad(gst_element_get_static_pad(pipeline.element("sink").get(), "sink"));
+    const GStreamer::GstPadPtr sinkPad = GStreamer::adoptPad(gst_element_get_static_pad(pipeline.element("sink").get(), "sink"));
     (void) gst_pad_add_probe(
         sinkPad.get(), GST_PAD_PROBE_TYPE_BUFFER,
         [](GstPad*, GstPadProbeInfo* info, gpointer data) {
@@ -291,8 +287,7 @@ int countPlayableFrames(const QString& path, QString& failure, const char* chain
 }
 
 TestPipeline::TestPipeline(GstElement* pipeline)
-    : _pipeline(GStreamer::adoptElement(
-          (pipeline && g_object_is_floating(pipeline)) ? GST_ELEMENT(gst_object_ref_sink(pipeline)) : pipeline))
+    : _pipeline(GStreamer::adoptElement((pipeline && g_object_is_floating(pipeline)) ? GST_ELEMENT(gst_object_ref_sink(pipeline)) : pipeline))
 {}
 
 TestPipeline::~TestPipeline()
@@ -320,8 +315,7 @@ bool TestPipeline::launch(const QString& description)
 
 bool TestPipeline::launchInto(const QString& description, GstElement* sink)
 {
-    const GStreamer::GstElementPtr sinkOwner =
-        sink ? GStreamer::adoptElement(GST_ELEMENT(gst_object_ref_sink(sink))) : GStreamer::GstElementPtr();
+    const GStreamer::GstElementPtr sinkOwner = sink ? GStreamer::adoptElement(GST_ELEMENT(gst_object_ref_sink(sink))) : GStreamer::GstElementPtr();
     if (!sinkOwner) {
         _error = QStringLiteral("no sink to launch into");
         return false;
@@ -330,12 +324,10 @@ bool TestPipeline::launchInto(const QString& description, GstElement* sink)
     const qsizetype lastLink = description.lastIndexOf(separator);
     const QString lastItem = description.mid((lastLink < 0) ? 0 : (lastLink + separator.size())).trimmed();
     const bool filtered = (lastLink >= 0) && lastItem.startsWith(QLatin1String("video/x-raw"));
-    const GStreamer::GstCapsPtr filter =
-        filtered ? GStreamer::adoptCaps(gst_caps_from_string(lastItem.toUtf8().constData())) : GStreamer::GstCapsPtr();
+    const GStreamer::GstCapsPtr filter = filtered ? GStreamer::adoptCaps(gst_caps_from_string(lastItem.toUtf8().constData())) : GStreamer::GstCapsPtr();
 
     GError* rawError = nullptr;
-    GstElement* const upstream = gst_parse_bin_from_description(
-        (filtered ? description.left(lastLink) : description).toUtf8().constData(), TRUE, &rawError);
+    GstElement* const upstream = gst_parse_bin_from_description((filtered ? description.left(lastLink) : description).toUtf8().constData(), TRUE, &rawError);
     const GStreamer::GErrorPtr error = GStreamer::adoptError(rawError);
     if (error || !upstream || (filtered && !filter)) {
         _error = error ? QString::fromUtf8(error->message) : QStringLiteral("gst_parse_bin_from_description failed");
@@ -369,8 +361,7 @@ GStreamer::GstMessagePtr TestPipeline::waitForEosOrError(std::chrono::millisecon
     if (!bus) {
         return {};
     }
-    return GStreamer::adoptMessage(gst_bus_timed_pop_filtered(
-        bus.get(), clockTime(timeout), static_cast<GstMessageType>(GST_MESSAGE_EOS | GST_MESSAGE_ERROR)));
+    return GStreamer::adoptMessage(gst_bus_timed_pop_filtered(bus.get(), clockTime(timeout), static_cast<GstMessageType>(GST_MESSAGE_EOS | GST_MESSAGE_ERROR)));
 }
 
 QString TestPipeline::runToEos(std::chrono::milliseconds timeout) const
@@ -424,25 +415,21 @@ QList<AccessUnit> loadAccessUnits(const QString& resource, QString* error)
     if (!pipeline.play()) {
         return fail(QStringLiteral("%1: the parse pipeline did not start").arg(resource));
     }
-    (void) gst_app_src_push_buffer(GST_APP_SRC(src.get()),
-                                   gst_buffer_new_memdup(stream.constData(), static_cast<gsize>(stream.size())));
+    (void) gst_app_src_push_buffer(GST_APP_SRC(src.get()), gst_buffer_new_memdup(stream.constData(), static_cast<gsize>(stream.size())));
     (void) gst_app_src_end_of_stream(GST_APP_SRC(src.get()));
 
     QList<AccessUnit> units;
-    while (GstSample* const sample =
-               gst_app_sink_try_pull_sample(GST_APP_SINK(sink.get()), clockTime(TestTimeout::mediumDuration()))) {
+    while (GstSample* const sample = gst_app_sink_try_pull_sample(GST_APP_SINK(sink.get()), clockTime(TestTimeout::mediumDuration()))) {
         GstBuffer* const buffer = gst_sample_get_buffer(sample);
         GstMapInfo map;
         if (buffer && gst_buffer_map(buffer, &map, GST_MAP_READ)) {
-            units.append({QByteArray(reinterpret_cast<const char*>(map.data), static_cast<qsizetype>(map.size)),
-                          !GST_BUFFER_FLAG_IS_SET(buffer, GST_BUFFER_FLAG_DELTA_UNIT)});
+            units.append({QByteArray(reinterpret_cast<const char*>(map.data), static_cast<qsizetype>(map.size)), !GST_BUFFER_FLAG_IS_SET(buffer, GST_BUFFER_FLAG_DELTA_UNIT)});
             gst_buffer_unmap(buffer, &map);
         }
         gst_sample_unref(sample);
     }
     if (!gst_app_sink_is_eos(GST_APP_SINK(sink.get())) || units.isEmpty() || !units.constFirst().keyframe) {
-        return fail(
-            QStringLiteral("%1: parsed %2 units, not a stream starting at a keyframe").arg(resource).arg(units.size()));
+        return fail(QStringLiteral("%1: parsed %2 units, not a stream starting at a keyframe").arg(resource).arg(units.size()));
     }
     return units;
 }
@@ -484,12 +471,8 @@ bool FixtureRtpSender::start(quint16 port)
         return false;
     }
     const GStreamer::GstElementPtr udpSink = findByFactory(_pipeline->get(), "udpsink");
-    const GStreamer::GstPadPtr rtpPad =
-        GStreamer::adoptPad(udpSink ? gst_element_get_static_pad(udpSink.get(), "sink") : nullptr);
-    if (!rtpPad ||
-        !gst_pad_add_probe(rtpPad.get(),
-                           static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BUFFER | GST_PAD_PROBE_TYPE_BUFFER_LIST),
-                           _dropProbe, this, nullptr)) {
+    const GStreamer::GstPadPtr rtpPad = GStreamer::adoptPad(udpSink ? gst_element_get_static_pad(udpSink.get(), "sink") : nullptr);
+    if (!rtpPad || !gst_pad_add_probe(rtpPad.get(), static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BUFFER | GST_PAD_PROBE_TYPE_BUFFER_LIST), _dropProbe, this, nullptr)) {
         return false;
     }
     (void) g_signal_connect(source.get(), "need-data", G_CALLBACK(_needData), this);
@@ -513,9 +496,7 @@ bool FixtureRtpSender::restartAfterSkipping(quint16 port, quint16 skipped)
     guint lastSequenceNumber = 0;
     guint lastTimestamp = 0;
     g_object_get(payloader.get(), "seqnum", &lastSequenceNumber, "timestamp", &lastTimestamp, nullptr);
-    _firstPacket = QStringLiteral("seqnum-offset=%1 timestamp-offset=%2")
-                       .arg(static_cast<quint16>(lastSequenceNumber + skipped + 1))
-                       .arg(lastTimestamp + kTimestampStep);
+    _firstPacket = QStringLiteral("seqnum-offset=%1 timestamp-offset=%2").arg(static_cast<quint16>(lastSequenceNumber + skipped + 1)).arg(lastTimestamp + kTimestampStep);
     const bool started = start(port);
     _firstPacket.clear();
     return started;
@@ -543,8 +524,7 @@ void FixtureRtpSender::holdKeyframes(bool hold)
     _keyframesHeld = hold;
 }
 
-GstPadProbeReturn FixtureRtpSender::_dropProbe([[maybe_unused]] GstPad* pad, [[maybe_unused]] GstPadProbeInfo* info,
-                                               gpointer self)
+GstPadProbeReturn FixtureRtpSender::_dropProbe([[maybe_unused]] GstPad* pad, [[maybe_unused]] GstPadProbeInfo* info, gpointer self)
 {
     auto* const sender = static_cast<FixtureRtpSender*>(self);
     const int oneIn = sender->_dropOneIn.load(std::memory_order_relaxed);
@@ -557,9 +537,7 @@ void FixtureRtpSender::_needData(GstElement* appsrc, [[maybe_unused]] guint leng
     GstBuffer* buffer = nullptr;
     {
         const std::lock_guard lock(sender->_mutex);
-        for (qsizetype skipped = 0;
-             sender->_keyframesHeld && sender->_units.at(sender->_next).keyframe && (skipped < sender->_units.size());
-             ++skipped) {
+        for (qsizetype skipped = 0; sender->_keyframesHeld && sender->_units.at(sender->_next).keyframe && (skipped < sender->_units.size()); ++skipped) {
             sender->_next = (sender->_next + 1) % sender->_units.size();
         }
         const QByteArray& bytes = sender->_units.at(sender->_next).bytes;
@@ -580,8 +558,7 @@ DecoderRankSnapshot::DecoderRankSnapshot()
 {
     GStreamer::forEachVideoDecoderFactory(GST_RANK_NONE, [this](GstElementFactory* factory) {
         auto* const feature = GST_PLUGIN_FEATURE(factory);
-        _ranks.emplace_back(GStreamer::adoptFeature(GST_PLUGIN_FEATURE(gst_object_ref(feature))),
-                            gst_plugin_feature_get_rank(feature));
+        _ranks.emplace_back(GStreamer::adoptFeature(GST_PLUGIN_FEATURE(gst_object_ref(feature))), gst_plugin_feature_get_rank(feature));
     });
 }
 
@@ -644,8 +621,7 @@ void FakeRtspServer::_serve(QTcpSocket* socket)
         }
 
         if (!_refusal.isEmpty()) {
-            (void) socket->write("RTSP/1.0 " + _refusal + "\r\nCSeq: " + cseq +
-                                 "\r\nWWW-Authenticate: Basic realm=\"QGC test\"\r\n\r\n");
+            (void) socket->write("RTSP/1.0 " + _refusal + "\r\nCSeq: " + cseq + "\r\nWWW-Authenticate: Basic realm=\"QGC test\"\r\n\r\n");
             continue;
         }
 
@@ -658,9 +634,7 @@ void FakeRtspServer::_serve(QTcpSocket* socket)
         if (method == "OPTIONS") {
             reply += "Public: OPTIONS, DESCRIBE, SETUP, PLAY, TEARDOWN\r\n\r\n";
         } else if (method == "DESCRIBE") {
-            reply += "Content-Base: " + uri().toUtf8() +
-                     "/\r\nContent-Type: application/sdp\r\nContent-Length: " + QByteArray::number(_sdp.size()) +
-                     "\r\n\r\n" + _sdp;
+            reply += "Content-Base: " + uri().toUtf8() + "/\r\nContent-Type: application/sdp\r\nContent-Length: " + QByteArray::number(_sdp.size()) + "\r\n\r\n" + _sdp;
         } else {
             reply += "\r\n";
         }

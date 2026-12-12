@@ -1,10 +1,11 @@
 #include "SyslinkComponentController.h"
-#include "Vehicle.h"
+
 #include "QGCLoggingCategory.h"
+#include "Vehicle.h"
 
 QGC_LOGGING_CATEGORY(SyslinkComponentControllerLog, "AutoPilotPlugins.SyslinkComponentController")
 
-SyslinkComponentController::SyslinkComponentController(QObject *parent)
+SyslinkComponentController::SyslinkComponentController(QObject* parent)
     : FactPanelController(parent)
     , _chan(getParameterFact(_vehicle->id(), QStringLiteral("SLNK_RADIO_CHAN")))
     , _rate(getParameterFact(_vehicle->id(), QStringLiteral("SLNK_RADIO_RATE")))
@@ -43,7 +44,7 @@ QString SyslinkComponentController::radioAddress() const
     return QString::number(val, 16);
 }
 
-void SyslinkComponentController::setRadioAddress(const QString &str) const
+void SyslinkComponentController::setRadioAddress(const QString& str) const
 {
     const uint64_t val = str.toULongLong(0, 16);
     const uint32_t val_uh = val >> 32;

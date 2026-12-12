@@ -66,8 +66,7 @@ enum class CommandFault
 GPSConfig baseConfig(bool fixed)
 {
     GPSConfig config{};
-    config.base.mode = fixed ? GPSBaseStationConfig::Mode{GPSBaseStationConfig::Fixed{
-                                   .position = {.latitudeDegrees = 47, .longitudeDegrees = 8, .altitudeMeters = 500}}}
+    config.base.mode = fixed ? GPSBaseStationConfig::Mode{GPSBaseStationConfig::Fixed{.position = {.latitudeDegrees = 47, .longitudeDegrees = 8, .altitudeMeters = 500}}}
                              : GPSBaseStationConfig::Mode{GPSBaseStationConfig::ReceiverAveraging{}};
     return config;
 }
@@ -81,8 +80,7 @@ void identityAndRole(GPSTestClock& clock)
             Receiver receiver(clock);
             receiver.model.chunk = 1;
             if (std::string_view(model) == "UM980") {
-                receiver.model.version =
-                    native("VERSIONA", "\"UM980\",\"R4.10Build15434\",\"auth\",\"serial\",\"efuse\",\"2024/08/08\"");
+                receiver.model.version = native("VERSIONA", "\"UM980\",\"R4.10Build15434\",\"auth\",\"serial\",\"efuse\",\"2024/08/08\"");
             }
             receiver.model.role = "MODE BASE TIME";
             if (baud == 0) {
@@ -97,8 +95,7 @@ void identityAndRole(GPSTestClock& clock)
             const auto& commands = receiver.commands();
             const auto mutation = std::find(commands.begin(), commands.end(), "UNLOG\r\n");
             QVERIFY(mutation != commands.end());
-            QVERIFY(
-                std::all_of(commands.begin(), mutation, [](const auto& command) { return command == "VERSIONA\r\n"; }));
+            QVERIFY(std::all_of(commands.begin(), mutation, [](const auto& command) { return command == "VERSIONA\r\n"; }));
             QVERIFY(receiver.sent("MODE ROVER"));
             QCOMPARE(receiver.model.role, "MODE BASE TIME");
             QVERIFY(receiver.sent("GPGGA 1") && receiver.sent("GPGST 1") && receiver.sent("GPGSV 1"));
@@ -201,8 +198,7 @@ void averagingEvidenceAndRestart(GPSTestClock& clock)
     QVERIFY(std::isnan(receiver.log.latest<GPSSurveyReport>().position.latitudeDegrees));
     QVERIFY(std::isnan(receiver.log.latest<GPSSurveyReport>().position.longitudeDegrees));
     QVERIFY(std::isnan(receiver.log.latest<GPSSurveyReport>().position.altitudeMeters));
-    QVERIFY(!receiver.log.latest<GPSSurveyReport>().meanAccuracyMeters.has_value() &&
-            surveyDuration(receiver.log.latest<GPSSurveyReport>()) == 0);
+    QVERIFY(!receiver.log.latest<GPSSurveyReport>().meanAccuracyMeters.has_value() && surveyDuration(receiver.log.latest<GPSSurveyReport>()) == 0);
     clock.advanceBy(7200000000ULL);
     driver.consume(correction());
     QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
@@ -219,8 +215,7 @@ void averagingEvidenceAndRestart(GPSTestClock& clock)
     consume(driver, position("FIXEDPOS", receiver.model.coordinates));
     QCOMPARE(transportCalls(receiver), calls);
     QCOMPARE(surveyFlags(receiver.log.latest<GPSSurveyReport>()), 1);
-    QVERIFY(!receiver.log.latest<GPSSurveyReport>().meanAccuracyMeters.has_value() &&
-            surveyDuration(receiver.log.latest<GPSSurveyReport>()) == 0);
+    QVERIFY(!receiver.log.latest<GPSSurveyReport>().meanAccuracyMeters.has_value() && surveyDuration(receiver.log.latest<GPSSurveyReport>()) == 0);
     driver.consume(correction());
     QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
 
@@ -265,8 +260,7 @@ void readbackFailures(GPSTestClock& clock)
         unsigned rate = 115200;
         QVERIFY(!driver.configure(baseConfig(variant != 6), rate));
         QVERIFY(!driver.receiverReady());
-        QCOMPARE(receiver.log.commands.back().outcome,
-                 (variant < 2 || variant == 6 ? GPSCommandOutcome::Rejected : GPSCommandOutcome::TimedOut));
+        QCOMPARE(receiver.log.commands.back().outcome, (variant < 2 || variant == 6 ? GPSCommandOutcome::Rejected : GPSCommandOutcome::TimedOut));
         QVERIFY(!receiver.sent("RTCM"));
         if (variant == 4) {
             QCOMPARE(receiver.commands().back(), "BESTNAVXYZA\r\n");
@@ -442,6 +436,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"measurement-freshness-and-rollover", measurementFreshnessAndRollover},
     {"scheduled-averaging-and-boot", scheduledAveragingAndBoot},
 };
+
 }  // namespace
 
 void UnicoreProtocolTest::_scenario_data()
@@ -481,8 +476,7 @@ void UnicoreProtocolTest::_commandFailures_data()
         }
     }
     // Base output arrives while the acknowledgement of a later output command is awaited.
-    QTest::newRow("RTCM1005 1-silence") << QByteArray("RTCM1005 1") << static_cast<int>(CommandFault::Silence)
-                                        << GPSCommandOutcome::TimedOut;
+    QTest::newRow("RTCM1005 1-silence") << QByteArray("RTCM1005 1") << static_cast<int>(CommandFault::Silence) << GPSCommandOutcome::TimedOut;
 }
 
 void UnicoreProtocolTest::_commandFailures()
@@ -493,35 +487,34 @@ void UnicoreProtocolTest::_commandFailures()
     GPSTestClock clock;
     Receiver receiver(clock);
     switch (static_cast<CommandFault>(fault)) {
-        case CommandFault::Silence:
-            receiver.faults.rules.push_back(silence(command));
-            break;
-        case CommandFault::Reject:
-            receiver.model.fault = UnicoreReceiverModel::Fault::Reject;
-            break;
-        case CommandFault::WrongAck:
-            receiver.model.fault = UnicoreReceiverModel::Fault::WrongAck;
-            break;
-        case CommandFault::Corrupt:
-            receiver.model.fault = UnicoreReceiverModel::Fault::Corrupt;
-            break;
-        case CommandFault::Cancel: {
-            auto rule = silence(command);
-            rule.after = [&receiver](ScriptedReceiver&) { receiver.model.cancel = true; };
-            receiver.faults.rules.push_back(std::move(rule));
-            break;
-        }
-        case CommandFault::WriteError:
-            receiver.faults.rules.push_back(writeFails(command, [](const QByteArray&) {
-                return GPSWriteResult{GPSWriteStatus::Error, 0, 0, QStringLiteral("Unicore test write failure")};
-            }));
-            break;
-        case CommandFault::ShortWrite:
-            receiver.faults.rules.push_back(writeFails(command, [](const QByteArray& written) {
-                const int length = static_cast<int>(written.size()) - 1;
-                return GPSWriteResult{GPSWriteStatus::Completed, length, length};
-            }));
-            break;
+    case CommandFault::Silence:
+        receiver.faults.rules.push_back(silence(command));
+        break;
+    case CommandFault::Reject:
+        receiver.model.fault = UnicoreReceiverModel::Fault::Reject;
+        break;
+    case CommandFault::WrongAck:
+        receiver.model.fault = UnicoreReceiverModel::Fault::WrongAck;
+        break;
+    case CommandFault::Corrupt:
+        receiver.model.fault = UnicoreReceiverModel::Fault::Corrupt;
+        break;
+    case CommandFault::Cancel: {
+        auto rule = silence(command);
+        rule.after = [&receiver](ScriptedReceiver&) { receiver.model.cancel = true; };
+        receiver.faults.rules.push_back(std::move(rule));
+        break;
+    }
+    case CommandFault::WriteError:
+        receiver.faults.rules.push_back(
+            writeFails(command, [](const QByteArray&) { return GPSWriteResult{GPSWriteStatus::Error, 0, 0, QStringLiteral("Unicore test write failure")}; }));
+        break;
+    case CommandFault::ShortWrite:
+        receiver.faults.rules.push_back(writeFails(command, [](const QByteArray& written) {
+            const int length = static_cast<int>(written.size()) - 1;
+            return GPSWriteResult{GPSWriteStatus::Completed, length, length};
+        }));
+        break;
     }
     receiver.model.faultCommand = command.toStdString();
     const GPSProtocolLogCapture log;

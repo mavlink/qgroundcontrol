@@ -1,83 +1,77 @@
-#include "QmlObjectListModel.h"
 #include "MissionController.h"
-#include "Vehicle.h"
-#include "VehicleSupports.h"
-#include "MissionManager.h"
-#include "FlightPathSegment.h"
-#include "FirmwarePlugin.h"
-#include "QGCApplication.h"
-#include "SimpleMissionItem.h"
-#include "SurveyComplexItem.h"
-#include "FixedWingLandingComplexItem.h"
-#include "VTOLLandingComplexItem.h"
-#include "StructureScanComplexItem.h"
-#include "CorridorScanComplexItem.h"
-#include "JsonParsing.h"
-#include "QGroundControlQmlGlobal.h"
-#include "SettingsManager.h"
-#include "AppSettings.h"
-#include "MissionSettingsItem.h"
-#include "PlanMasterController.h"
-#include "KMLPlanDomDocument.h"
-#include "QGCCorePlugin.h"
-#include "TakeoffMissionItem.h"
-#include "PlanViewSettings.h"
-#include "MissionCommandTree.h"
-#include "QGCMath.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtMath>
 
-#define UPDATE_TIMEOUT 5000 ///< How often we check for bounding box changes
+#include "AppSettings.h"
+#include "CorridorScanComplexItem.h"
+#include "FirmwarePlugin.h"
+#include "FixedWingLandingComplexItem.h"
+#include "FlightPathSegment.h"
+#include "JsonParsing.h"
+#include "KMLPlanDomDocument.h"
+#include "MissionCommandTree.h"
+#include "MissionManager.h"
+#include "MissionSettingsItem.h"
+#include "PlanMasterController.h"
+#include "PlanViewSettings.h"
+#include "QGCApplication.h"
+#include "QGCCorePlugin.h"
+#include "QGCLoggingCategory.h"
+#include "QGCMath.h"
+#include "QGroundControlQmlGlobal.h"
+#include "QmlObjectListModel.h"
+#include "SettingsManager.h"
+#include "SimpleMissionItem.h"
+#include "StructureScanComplexItem.h"
+#include "SurveyComplexItem.h"
+#include "TakeoffMissionItem.h"
+#include "VTOLLandingComplexItem.h"
+#include "Vehicle.h"
+#include "VehicleSupports.h"
+
+#define UPDATE_TIMEOUT 5000  ///< How often we check for bounding box changes
 
 QGC_LOGGING_CATEGORY(MissionControllerLog, "PlanManager.MissionController")
 
-MissionController::MissionController(PlanMasterController* masterController, QObject *parent)
-    : PlanElementController (masterController, parent)
-    , _controllerVehicle    (masterController->controllerVehicle())
-    , _managerVehicle       (masterController->managerVehicle())
-    , _missionManager       (masterController->managerVehicle()->missionManager())
-    , _visualItems          (new QmlObjectListModel(this))
-    , _planViewSettings     (SettingsManager::instance()->planViewSettings())
-    , _appSettings          (SettingsManager::instance()->appSettings())
+MissionController::MissionController(PlanMasterController* masterController, QObject* parent)
+    : PlanElementController(masterController, parent)
+    , _controllerVehicle(masterController->controllerVehicle())
+    , _managerVehicle(masterController->managerVehicle())
+    , _missionManager(masterController->managerVehicle()->missionManager())
+    , _visualItems(new QmlObjectListModel(this))
+    , _planViewSettings(SettingsManager::instance()->planViewSettings())
+    , _appSettings(SettingsManager::instance()->appSettings())
 {
     _resetMissionFlightStatus();
 
     _updateTimer.setSingleShot(true);
 
-    connect(&_updateTimer,                                      &QTimer::timeout,                                       this, &MissionController::_updateTimeout);
-    connect(_planViewSettings->takeoffItemNotRequired(),        &Fact::rawValueChanged,                                 this, &MissionController::_recalcPlanViewState);
-    connect(_planViewSettings->allowMultipleLandingPatterns(),  &Fact::rawValueChanged,                                 this, &MissionController::multipleLandPatternsAllowedChanged);
-    connect(_masterController,                                  &PlanMasterController::managerVehicleChanged,           this, &MissionController::multipleLandPatternsAllowedChanged);
-    connect(this,                                               &MissionController::multipleLandPatternsAllowedChanged, this, &MissionController::_recalcPlanViewState);
-    connect(this,                                               &MissionController::homePositionSetChanged,             this, &MissionController::_recalcPlanViewState);
-    connect(this,                                               &MissionController::missionPlannedDistanceChanged,      this, &MissionController::recalcTerrainProfile);
-    connect(_appSettings->defaultMissionItemAltitude(), &Fact::rawValueChanged, this,
-            &MissionController::_defaultMissionAltitudeChanged);
+    connect(&_updateTimer, &QTimer::timeout, this, &MissionController::_updateTimeout);
+    connect(_planViewSettings->takeoffItemNotRequired(), &Fact::rawValueChanged, this, &MissionController::_recalcPlanViewState);
+    connect(_planViewSettings->allowMultipleLandingPatterns(), &Fact::rawValueChanged, this, &MissionController::multipleLandPatternsAllowedChanged);
+    connect(_masterController, &PlanMasterController::managerVehicleChanged, this, &MissionController::multipleLandPatternsAllowedChanged);
+    connect(this, &MissionController::multipleLandPatternsAllowedChanged, this, &MissionController::_recalcPlanViewState);
+    connect(this, &MissionController::homePositionSetChanged, this, &MissionController::_recalcPlanViewState);
+    connect(this, &MissionController::missionPlannedDistanceChanged, this, &MissionController::recalcTerrainProfile);
+    connect(_appSettings->defaultMissionItemAltitude(), &Fact::rawValueChanged, this, &MissionController::_defaultMissionAltitudeChanged);
 
     // The follow is used to compress multiple recalc calls in a row to into a single call.
-    connect(this, &MissionController::_recalcMissionFlightStatusSignal, this, &MissionController::_recalcMissionFlightStatus,   Qt::QueuedConnection);
-    connect(this, &MissionController::_recalcFlightPathSegmentsSignal,  this, &MissionController::_recalcFlightPathSegments,    Qt::QueuedConnection);
-    connect(this, &MissionController::_recalcSplinePathsSignal, this, &MissionController::_recalcSplinePaths,
-            Qt::QueuedConnection);
+    connect(this, &MissionController::_recalcMissionFlightStatusSignal, this, &MissionController::_recalcMissionFlightStatus, Qt::QueuedConnection);
+    connect(this, &MissionController::_recalcFlightPathSegmentsSignal, this, &MissionController::_recalcFlightPathSegments, Qt::QueuedConnection);
+    connect(this, &MissionController::_recalcSplinePathsSignal, this, &MissionController::_recalcSplinePaths, Qt::QueuedConnection);
     qgcApp()->addCompressedSignal(QMetaMethod::fromSignal(&MissionController::_recalcMissionFlightStatusSignal));
     qgcApp()->addCompressedSignal(QMetaMethod::fromSignal(&MissionController::_recalcFlightPathSegmentsSignal));
     qgcApp()->addCompressedSignal(QMetaMethod::fromSignal(&MissionController::_recalcSplinePathsSignal));
     qgcApp()->addCompressedSignal(QMetaMethod::fromSignal(&MissionController::recalcTerrainProfile));
 
     // Whether spline waypoints are flown as curves depends on the firmware and vehicle type
-    connect(_controllerVehicle, &Vehicle::firmwareTypeChanged, this, &MissionController::_recalcSplinePathsSignal,
-            Qt::QueuedConnection);
-    connect(_controllerVehicle, &Vehicle::vehicleTypeChanged, this, &MissionController::_recalcSplinePathsSignal,
-            Qt::QueuedConnection);
+    connect(_controllerVehicle, &Vehicle::firmwareTypeChanged, this, &MissionController::_recalcSplinePathsSignal, Qt::QueuedConnection);
+    connect(_controllerVehicle, &Vehicle::vehicleTypeChanged, this, &MissionController::_recalcSplinePathsSignal, Qt::QueuedConnection);
 }
 
-MissionController::~MissionController()
-{
-
-}
+MissionController::~MissionController() {}
 
 void MissionController::_resetMissionFlightStatus(void)
 {
@@ -134,9 +128,9 @@ void MissionController::_newMissionItemsAvailableFromVehicle(bool removeAllReque
         _setupNewVisualItems();
 
         const QList<MissionItem*>& newMissionItems = _missionManager->missionItems();
-        qCDebug(MissionControllerLog) << "loading from vehicle: count"<< newMissionItems.count();
+        qCDebug(MissionControllerLog) << "loading from vehicle: count" << newMissionItems.count();
 
-        int i=0;
+        int i = 0;
         if (_controllerVehicle->firmwarePlugin()->sendHomePositionToVehicle() && newMissionItems.count() != 0) {
             // First item is fake home position
             MissionItem* fakeHomeItem = newMissionItems[0];
@@ -218,16 +212,13 @@ bool MissionController::_convertToMissionItems(QmlObjectListModel* visualMission
     bool endActionSet = false;
     int lastSeqNum = 0;
 
-    for (int i=0; i<visualMissionItems->count(); i++) {
+    for (int i = 0; i < visualMissionItems->count(); i++) {
         VisualMissionItem* visualItem = qobject_cast<VisualMissionItem*>(visualMissionItems->get(i));
 
         lastSeqNum = visualItem->lastSequenceNumber();
         visualItem->appendMissionItems(rgMissionItems, missionItemParent);
 
-        qCDebug(MissionControllerLog) << "_convertToMissionItems seqNum:lastSeqNum:command"
-                                      << visualItem->sequenceNumber()
-                                      << lastSeqNum
-                                      << visualItem->commandName();
+        qCDebug(MissionControllerLog) << "_convertToMissionItems seqNum:lastSeqNum:command" << visualItem->sequenceNumber() << lastSeqNum << visualItem->commandName();
     }
 
     // Mission settings has a special case for end mission action
@@ -241,7 +232,7 @@ bool MissionController::_convertToMissionItems(QmlObjectListModel* visualMission
 
 void MissionController::addMissionToKML(KMLPlanDomDocument& planKML)
 {
-    QObject*            deleteParent = new QObject();
+    QObject* deleteParent = new QObject();
     QList<MissionItem*> rgMissionItems;
 
     _convertToMissionItems(_visualItems, rgMissionItems, deleteParent);
@@ -275,7 +266,7 @@ int MissionController::_nextSequenceNumber(void)
 VisualMissionItem* MissionController::_insertSimpleMissionItemWorker(QGeoCoordinate coordinate, MAV_CMD command, int visualItemIndex, bool makeCurrentItem)
 {
     int sequenceNumber = _nextSequenceNumber();
-    SimpleMissionItem * newItem = new SimpleMissionItem(_masterController, _flyView, false /* forLoad */);
+    SimpleMissionItem* newItem = new SimpleMissionItem(_masterController, _flyView, false /* forLoad */);
     newItem->setSequenceNumber(sequenceNumber);
     newItem->setCoordinate(coordinate);
     newItem->setCommand(command);
@@ -283,8 +274,8 @@ VisualMissionItem* MissionController::_insertSimpleMissionItemWorker(QGeoCoordin
 
     if (newItem->specifiesAltitude()) {
         if (!MissionCommandTree::instance()->isLandCommand(command)) {
-            double                              prevAltitude;
-            QGroundControlQmlGlobal::AltitudeFrame    prevAltFrame;
+            double prevAltitude;
+            QGroundControlQmlGlobal::AltitudeFrame prevAltFrame;
 
             if (_findPreviousAltitude(visualItemIndex, &prevAltitude, &prevAltFrame)) {
                 newItem->altitude()->setRawValue(prevAltitude);
@@ -313,7 +304,6 @@ VisualMissionItem* MissionController::_insertSimpleMissionItemWorker(QGeoCoordin
     return newItem;
 }
 
-
 VisualMissionItem* MissionController::insertSimpleMissionItem(QGeoCoordinate coordinate, int visualItemIndex, bool makeCurrentItem)
 {
     return _insertSimpleMissionItemWorker(coordinate, MAV_CMD_NAV_WAYPOINT, visualItemIndex, makeCurrentItem);
@@ -321,14 +311,10 @@ VisualMissionItem* MissionController::insertSimpleMissionItem(QGeoCoordinate coo
 
 VisualMissionItem* MissionController::insertTakeoffItem(QGeoCoordinate /*coordinate*/, int visualItemIndex, bool makeCurrentItem)
 {
-    return _insertTakeoffItemWorker(
-        _controllerVehicle->vtol() ? MAV_CMD_NAV_VTOL_TAKEOFF : MAV_CMD_NAV_TAKEOFF,
-        visualItemIndex,
-        makeCurrentItem);
+    return _insertTakeoffItemWorker(_controllerVehicle->vtol() ? MAV_CMD_NAV_VTOL_TAKEOFF : MAV_CMD_NAV_TAKEOFF, visualItemIndex, makeCurrentItem);
 }
 
-VisualMissionItem* MissionController::insertVTOLMulticopterTakeoffItem(
-    QGeoCoordinate /*coordinate*/, int visualItemIndex, bool makeCurrentItem)
+VisualMissionItem* MissionController::insertVTOLMulticopterTakeoffItem(QGeoCoordinate /*coordinate*/, int visualItemIndex, bool makeCurrentItem)
 {
     if (!TakeoffMissionItem::isVTOLMulticopterTakeoff(_controllerVehicle, MAV_CMD_NAV_TAKEOFF)) {
         qCWarning(MissionControllerLog) << "Multicopter takeoff requested for an unsupported vehicle";
@@ -346,8 +332,8 @@ VisualMissionItem* MissionController::_insertTakeoffItemWorker(MAV_CMD command, 
     _initVisualItem(_takeoffMissionItem);
 
     if (_takeoffMissionItem->specifiesAltitude()) {
-        double                              prevAltitude;
-        QGroundControlQmlGlobal::AltitudeFrame    prevAltFrame;
+        double prevAltitude;
+        QGroundControlQmlGlobal::AltitudeFrame prevAltFrame;
 
         if (_findPreviousAltitude(visualItemIndex, &prevAltitude, &prevAltFrame)) {
             _takeoffMissionItem->altitude()->setRawValue(prevAltitude);
@@ -373,22 +359,23 @@ VisualMissionItem* MissionController::_insertTakeoffItemWorker(MAV_CMD command, 
     return _takeoffMissionItem;
 }
 
-bool MissionController::multipleLandPatternsAllowed(void) const {
+bool MissionController::multipleLandPatternsAllowed(void) const
+{
     // Multiple landing sequences are a fixed-wing/VTOL landing pattern concept.
     // Other vehicle types insert RTL, which only makes sense once per mission.
-    return (_controllerVehicle->fixedWing() || _controllerVehicle->vtol()) &&
-           _planViewSettings->allowMultipleLandingPatterns()
-               ->rawValue().toBool() &&
-           !_masterController->managerVehicle()->px4Firmware();
+    return (_controllerVehicle->fixedWing() || _controllerVehicle->vtol()) && _planViewSettings->allowMultipleLandingPatterns()->rawValue().toBool() &&
+        !_masterController->managerVehicle()->px4Firmware();
 }
 
 VisualMissionItem* MissionController::insertLandItem(QGeoCoordinate coordinate, int visualItemIndex, bool makeCurrentItem)
 {
     if (_controllerVehicle->fixedWing()) {
-        FixedWingLandingComplexItem* fwLanding = qobject_cast<FixedWingLandingComplexItem*>(insertComplexMissionItem(FixedWingLandingComplexItem::canonicalName, coordinate, visualItemIndex, makeCurrentItem));
+        FixedWingLandingComplexItem* fwLanding =
+            qobject_cast<FixedWingLandingComplexItem*>(insertComplexMissionItem(FixedWingLandingComplexItem::canonicalName, coordinate, visualItemIndex, makeCurrentItem));
         return fwLanding;
     } else if (_controllerVehicle->vtol()) {
-        VTOLLandingComplexItem* vtolLanding = qobject_cast<VTOLLandingComplexItem*>(insertComplexMissionItem(VTOLLandingComplexItem::canonicalName, coordinate, visualItemIndex, makeCurrentItem));
+        VTOLLandingComplexItem* vtolLanding =
+            qobject_cast<VTOLLandingComplexItem*>(insertComplexMissionItem(VTOLLandingComplexItem::canonicalName, coordinate, visualItemIndex, makeCurrentItem));
         return vtolLanding;
     } else {
         return _insertSimpleMissionItemWorker(coordinate, MAV_CMD_NAV_RETURN_TO_LAUNCH, visualItemIndex, makeCurrentItem);
@@ -400,7 +387,7 @@ VisualMissionItem* MissionController::insertROIMissionItem(QGeoCoordinate coordi
     SimpleMissionItem* simpleItem = qobject_cast<SimpleMissionItem*>(_insertSimpleMissionItemWorker(coordinate, MAV_CMD_DO_SET_ROI_LOCATION, visualItemIndex, makeCurrentItem));
 
     if (!_controllerVehicle->firmwarePlugin()->supportedMissionCommands(QGCMAVLink::VehicleClassGeneric).contains(MAV_CMD_DO_SET_ROI_LOCATION)) {
-        simpleItem->setCommand(MAV_CMD_DO_SET_ROI)  ;
+        simpleItem->setCommand(MAV_CMD_DO_SET_ROI);
         simpleItem->missionItem().setParam1(MAV_ROI_LOCATION);
     }
     return simpleItem;
@@ -411,7 +398,7 @@ VisualMissionItem* MissionController::insertCancelROIMissionItem(int visualItemI
     SimpleMissionItem* simpleItem = qobject_cast<SimpleMissionItem*>(_insertSimpleMissionItemWorker(QGeoCoordinate(), MAV_CMD_DO_SET_ROI_NONE, visualItemIndex, makeCurrentItem));
 
     if (!_controllerVehicle->firmwarePlugin()->supportedMissionCommands(QGCMAVLink::VehicleClassGeneric).contains(MAV_CMD_DO_SET_ROI_NONE)) {
-        simpleItem->setCommand(MAV_CMD_DO_SET_ROI)  ;
+        simpleItem->setCommand(MAV_CMD_DO_SET_ROI);
         simpleItem->missionItem().setParam1(MAV_ROI_NONE);
     }
     return simpleItem;
@@ -453,14 +440,16 @@ VisualMissionItem* MissionController::insertComplexMissionItemFromKMLOrSHP(QStri
 void MissionController::_insertComplexMissionItemWorker(const QGeoCoordinate& mapCenterCoordinate, ComplexMissionItem* complexItem, int visualItemIndex, bool makeCurrentItem)
 {
     int sequenceNumber = _nextSequenceNumber();
+    // clang-format off
     bool surveyStyleItem = qobject_cast<SurveyComplexItem*>(complexItem) ||
-            qobject_cast<CorridorScanComplexItem*>(complexItem) ||
-            qobject_cast<StructureScanComplexItem*>(complexItem);
+                           qobject_cast<CorridorScanComplexItem*>(complexItem) ||
+                           qobject_cast<StructureScanComplexItem*>(complexItem);
+    // clang-format on
 
     if (surveyStyleItem) {
-        bool rollSupported  = false;
+        bool rollSupported = false;
         bool pitchSupported = false;
-        bool yawSupported   = false;
+        bool yawSupported = false;
 
         // If the vehicle is known to have a gimbal then we automatically point the gimbal straight down if not already set
 
@@ -496,7 +485,7 @@ void MissionController::_insertComplexMissionItemWorker(const QGeoCoordinate& ma
     }
 
     //-- Keep track of bounding box changes in complex items
-    if(!complexItem->isSimpleItem()) {
+    if (!complexItem->isSimpleItem()) {
         connect(complexItem, &ComplexMissionItem::boundingCubeChanged, this, &MissionController::_complexBoundingBoxChanged);
     }
     _recalcAllWithCoordinate(mapCenterCoordinate);
@@ -532,7 +521,7 @@ void MissionController::removeVisualItem(int viIndex)
     if (removeSurveyStyle) {
         // Determine if the mission still has another survey style item in it
         bool foundSurvey = false;
-        for (int i=1; i<_visualItems->count(); i++) {
+        for (int i = 1; i < _visualItems->count(); i++) {
             if (_visualItems->value<SurveyComplexItem*>(i) || _visualItems->value<CorridorScanComplexItem*>(i)) {
                 foundSurvey = true;
                 break;
@@ -641,8 +630,8 @@ bool MissionController::_loadJsonMissionFileV2(const QJsonObject& json, QmlObjec
     AppSettings* appSettings = SettingsManager::instance()->appSettings();
 
     // Get the firmware/vehicle type from the plan file
-    MAV_AUTOPILOT   planFileFirmwareType =  static_cast<MAV_AUTOPILOT>(json[_jsonFirmwareTypeKey].toInt());
-    MAV_TYPE        planFileVehicleType =   static_cast<MAV_TYPE>     (QGCMAVLink::vehicleClassToMavType(appSettings->offlineEditingVehicleClass()->rawValue().toInt()));
+    MAV_AUTOPILOT planFileFirmwareType = static_cast<MAV_AUTOPILOT>(json[_jsonFirmwareTypeKey].toInt());
+    MAV_TYPE planFileVehicleType = static_cast<MAV_TYPE>(QGCMAVLink::vehicleClassToMavType(appSettings->offlineEditingVehicleClass()->rawValue().toInt()));
     if (json.contains(_jsonVehicleTypeKey)) {
         planFileVehicleType = static_cast<MAV_TYPE>(json[_jsonVehicleTypeKey].toInt());
     }
@@ -671,8 +660,7 @@ bool MissionController::_loadJsonMissionFileV2(const QJsonObject& json, QmlObjec
     }
 
     QGeoCoordinate homeCoordinate;
-    if (!JsonParsing::loadGeoCoordinate(json[_jsonPlannedHomePositionKey], true /* altitudeRequired */, homeCoordinate,
-                                        errorString)) {
+    if (!JsonParsing::loadGeoCoordinate(json[_jsonPlannedHomePositionKey], true /* altitudeRequired */, homeCoordinate, errorString)) {
         return false;
     }
     MissionSettingsItem* settingsItem = new MissionSettingsItem(_masterController, _flyView);
@@ -682,9 +670,9 @@ bool MissionController::_loadJsonMissionFileV2(const QJsonObject& json, QmlObjec
 
     // Read mission items
 
-    int nextSequenceNumber = 1; // Start with 1 since home is in 0
+    int nextSequenceNumber = 1;  // Start with 1 since home is in 0
     const QJsonArray rgMissionItems(json[_jsonItemsKey].toArray());
-    for (int i=0; i<rgMissionItems.count(); i++) {
+    for (int i = 0; i < rgMissionItems.count(); i++) {
         // Convert to QJsonObject
         const QJsonValue& itemValue = rgMissionItems[i];
         if (!itemValue.isObject()) {
@@ -696,7 +684,7 @@ bool MissionController::_loadJsonMissionFileV2(const QJsonObject& json, QmlObjec
         // Load item based on type
 
         QList<JsonParsing::KeyValidateInfo> itemKeyInfoList = {
-            { VisualMissionItem::jsonTypeKey,  QJsonValue::String, true },
+            {VisualMissionItem::jsonTypeKey, QJsonValue::String, true},
         };
         if (!JsonParsing::validateKeys(itemObject, itemKeyInfoList, errorString)) {
             return false;
@@ -721,7 +709,7 @@ bool MissionController::_loadJsonMissionFileV2(const QJsonObject& json, QmlObjec
             }
         } else if (itemType == VisualMissionItem::jsonTypeComplexItemValue) {
             QList<JsonParsing::KeyValidateInfo> complexItemKeyInfoList = {
-                { ComplexMissionItem::jsonComplexItemTypeKey,  QJsonValue::String, true },
+                {ComplexMissionItem::jsonComplexItemTypeKey, QJsonValue::String, true},
             };
             if (!JsonParsing::validateKeys(itemObject, complexItemKeyInfoList, errorString)) {
                 return false;
@@ -748,13 +736,13 @@ bool MissionController::_loadJsonMissionFileV2(const QJsonObject& json, QmlObjec
     }
 
     // Fix up the DO_JUMP commands jump sequence number by finding the item with the matching doJumpId
-    for (int i=0; i<visualItems->count(); i++) {
+    for (int i = 0; i < visualItems->count(); i++) {
         if (visualItems->value<VisualMissionItem*>(i)->isSimpleItem()) {
             SimpleMissionItem* doJumpItem = visualItems->value<SimpleMissionItem*>(i);
             if (doJumpItem->command() == MAV_CMD_DO_JUMP) {
                 bool found = false;
                 int findDoJumpId = static_cast<int>(doJumpItem->missionItem().param1());
-                for (int j=0; j<visualItems->count(); j++) {
+                for (int j = 0; j < visualItems->count(); j++) {
                     if (visualItems->value<VisualMissionItem*>(j)->isSimpleItem()) {
                         SimpleMissionItem* targetItem = visualItems->value<SimpleMissionItem*>(j);
                         if (targetItem->missionItem().doJumpId() == findDoJumpId) {
@@ -826,7 +814,7 @@ bool MissionController::_loadTextMissionFile(QTextStream& stream, QmlObjectListM
 
     if (!plannedHomePositionInFile) {
         // Update sequence numbers in DO_JUMP commands to take into account added home position in index 0
-        for (int i=1; i<visualItems->count(); i++) {
+        for (int i = 1; i < visualItems->count(); i++) {
             SimpleMissionItem* item = qobject_cast<SimpleMissionItem*>(visualItems->get(i));
             if (item && item->command() == MAV_CMD_DO_JUMP) {
                 item->missionItem().setParam1(static_cast<int>(item->missionItem().param1()) + 1);
@@ -869,9 +857,9 @@ bool MissionController::load(const QJsonObject& json, QString& errorString)
 
 bool MissionController::loadTextFile(QFile& file, QString& errorString)
 {
-    QString     errorStr;
-    QString     errorMessage = tr("Mission: %1");
-    QByteArray  bytes = file.readAll();
+    QString errorStr;
+    QString errorMessage = tr("Mission: %1");
+    QByteArray bytes = file.readAll();
     QTextStream stream(bytes);
 
     setGlobalAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrameMixed);
@@ -889,7 +877,7 @@ bool MissionController::loadTextFile(QFile& file, QString& errorString)
 
 int MissionController::readyForSaveState(void) const
 {
-    for (int i=0; i<_visualItems->count(); i++) {
+    for (int i = 0; i < _visualItems->count(); i++) {
         VisualMissionItem* visualItem = qobject_cast<VisualMissionItem*>(_visualItems->get(i));
         if (visualItem->readyForSaveState() != VisualMissionItem::ReadyForSave) {
             return visualItem->readyForSaveState();
@@ -912,17 +900,17 @@ void MissionController::save(QJsonObject& json)
     }
     QJsonValue coordinateValue;
     JsonParsing::saveGeoCoordinate(settingsItem->coordinate(), true /* writeAltitude */, coordinateValue);
-    json[_jsonPlannedHomePositionKey]       = coordinateValue;
-    json[_jsonFirmwareTypeKey]              = _controllerVehicle->firmwareType();
-    json[_jsonVehicleTypeKey]               = _controllerVehicle->vehicleType();
-    json[_jsonCruiseSpeedKey]               = _controllerVehicle->defaultCruiseSpeed();
-    json[_jsonHoverSpeedKey]                = _controllerVehicle->defaultHoverSpeed();
-    json[_jsonGlobalPlanAltitudeModeKey]    = _globalAltFrame;
+    json[_jsonPlannedHomePositionKey] = coordinateValue;
+    json[_jsonFirmwareTypeKey] = _controllerVehicle->firmwareType();
+    json[_jsonVehicleTypeKey] = _controllerVehicle->vehicleType();
+    json[_jsonCruiseSpeedKey] = _controllerVehicle->defaultCruiseSpeed();
+    json[_jsonHoverSpeedKey] = _controllerVehicle->defaultHoverSpeed();
+    json[_jsonGlobalPlanAltitudeModeKey] = _globalAltFrame;
 
     // Save the visual items
 
     QJsonArray rgJsonMissionItems;
-    for (int i=0; i<_visualItems->count(); i++) {
+    for (int i = 0; i < _visualItems->count(); i++) {
         VisualMissionItem* visualItem = qobject_cast<VisualMissionItem*>(_visualItems->get(i));
 
         visualItem->save(rgJsonMissionItems);
@@ -938,7 +926,7 @@ void MissionController::save(QJsonObject& json)
             missionItem->save(saveObject);
             rgJsonMissionItems.append(saveObject);
         }
-        for (int i=0; i<rgMissionItems.count(); i++) {
+        for (int i = 0; i < rgMissionItems.count(); i++) {
             rgMissionItems[i]->deleteLater();
         }
     }
@@ -961,16 +949,15 @@ FlightPathSegment* MissionController::_createFlightPathSegmentWorker(VisualItemP
 {
     // The takeoff goes straight up from ground to alt and then over to specified position at same alt. Which means
     // that coord 1 altitude is the same as coord altitude.
-    bool                takeoffStraightUp   = pair.second->isTakeoffItem() && !_controllerVehicle->fixedWing();
+    bool takeoffStraightUp = pair.second->isTakeoffItem() && !_controllerVehicle->fixedWing();
     // A takeoff without a coordinate (ArduPilot) has no leg of its own, so the climb starts the leg leaving home
-    const bool climbFromHome = pair.first == _settingsItem && _takeoffMissionItem &&
-                               !_takeoffMissionItem->specifiesCoordinate() && !_controllerVehicle->fixedWing();
+    const bool climbFromHome = pair.first == _settingsItem && _takeoffMissionItem && !_takeoffMissionItem->specifiesCoordinate() && !_controllerVehicle->fixedWing();
     // The only leg ending at home is the RTL leg; a multirotor flies it level and descends over home (RTL_ALT: #15495)
     const bool returnLevel = pair.second == _settingsItem && _controllerVehicle->multiRotor();
 
-    QGeoCoordinate      coord1              = pair.first->exitCoordinate();
-    QGeoCoordinate      coord2              = pair.second->entryCoordinate();
-    double              coord2AMSLAlt       = pair.second->amslEntryAlt();
+    QGeoCoordinate coord1 = pair.first->exitCoordinate();
+    QGeoCoordinate coord2 = pair.second->entryCoordinate();
+    double coord2AMSLAlt = pair.second->amslEntryAlt();
     double coord1AMSLAlt = pair.first->amslExitAlt();
     if (takeoffStraightUp) {
         coord1AMSLAlt = coord2AMSLAlt;
@@ -982,36 +969,33 @@ FlightPathSegment* MissionController::_createFlightPathSegmentWorker(VisualItemP
     }
 
     FlightPathSegment* segment =
-        new FlightPathSegment(segmentTypeForPair(pair, mavlinkTerrainFrame), coord1, coord1AMSLAlt, coord2,
-                              coord2AMSLAlt, !_flyView /* queryTerrainData */, this);
+        new FlightPathSegment(segmentTypeForPair(pair, mavlinkTerrainFrame), coord1, coord1AMSLAlt, coord2, coord2AMSLAlt, !_flyView /* queryTerrainData */, this);
 
     if (takeoffStraightUp) {
         connect(pair.second, &VisualMissionItem::amslEntryAltChanged, segment, &FlightPathSegment::setCoord1AMSLAlt);
     } else if (climbFromHome) {
-        connect(_takeoffMissionItem, &VisualMissionItem::amslExitAltChanged, segment,
-                &FlightPathSegment::setCoord1AMSLAlt);
+        connect(_takeoffMissionItem, &VisualMissionItem::amslExitAltChanged, segment, &FlightPathSegment::setCoord1AMSLAlt);
     } else {
         connect(pair.first, &VisualMissionItem::amslExitAltChanged, segment, &FlightPathSegment::setCoord1AMSLAlt);
     }
-    connect(pair.first,  &VisualMissionItem::exitCoordinateChanged,     segment,    &FlightPathSegment::setCoordinate1);
-    connect(pair.second, &VisualMissionItem::entryCoordinateChanged,    segment,    &FlightPathSegment::setCoordinate2);
+    connect(pair.first, &VisualMissionItem::exitCoordinateChanged, segment, &FlightPathSegment::setCoordinate1);
+    connect(pair.second, &VisualMissionItem::entryCoordinateChanged, segment, &FlightPathSegment::setCoordinate2);
     if (returnLevel) {
         connect(pair.first, &VisualMissionItem::amslExitAltChanged, segment, &FlightPathSegment::setCoord2AMSLAlt);
     } else {
         connect(pair.second, &VisualMissionItem::amslEntryAltChanged, segment, &FlightPathSegment::setCoord2AMSLAlt);
     }
 
-    connect(pair.second, &VisualMissionItem::entryCoordinateChanged,    this,       &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-    connect(pair.second, &VisualMissionItem::exitCoordinateChanged,     this,       &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+    connect(pair.second, &VisualMissionItem::entryCoordinateChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+    connect(pair.second, &VisualMissionItem::exitCoordinateChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
 
-    connect(segment,    &FlightPathSegment::totalDistanceChanged,       this,       &MissionController::recalcTerrainProfile,             Qt::QueuedConnection);
+    connect(segment, &FlightPathSegment::totalDistanceChanged, this, &MissionController::recalcTerrainProfile, Qt::QueuedConnection);
     // A spline leg's length follows its curve, which changes with the neighbouring items
-    connect(segment, &FlightPathSegment::totalDistanceChanged, this,
-            &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-    connect(segment,    &FlightPathSegment::coord1AMSLAltChanged,       this,       &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-    connect(segment,    &FlightPathSegment::coord2AMSLAltChanged,       this,       &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-    connect(segment,    &FlightPathSegment::amslTerrainHeightsChanged,  this,       &MissionController::recalcTerrainProfile,             Qt::QueuedConnection);
-    connect(segment,    &FlightPathSegment::terrainCollisionChanged,    this,       &MissionController::recalcTerrainProfile,             Qt::QueuedConnection);
+    connect(segment, &FlightPathSegment::totalDistanceChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+    connect(segment, &FlightPathSegment::coord1AMSLAltChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+    connect(segment, &FlightPathSegment::coord2AMSLAltChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+    connect(segment, &FlightPathSegment::amslTerrainHeightsChanged, this, &MissionController::recalcTerrainProfile, Qt::QueuedConnection);
+    connect(segment, &FlightPathSegment::terrainCollisionChanged, this, &MissionController::recalcTerrainProfile, Qt::QueuedConnection);
 
     return segment;
 }
@@ -1020,8 +1004,7 @@ FlightPathSegment* MissionController::_addFlightPathSegment(FlightPathSegmentHas
 {
     FlightPathSegment* segment = nullptr;
 
-    if (prevItemPairHashTable.contains(pair) &&
-        prevItemPairHashTable[pair]->segmentType() == segmentTypeForPair(pair, mavlinkTerrainFrame)) {
+    if (prevItemPairHashTable.contains(pair) && prevItemPairHashTable[pair]->segmentType() == segmentTypeForPair(pair, mavlinkTerrainFrame)) {
         // Pair already exists and connected, just re-use
         _flightPathSegmentHashTable[pair] = segment = prevItemPairHashTable.take(pair);
     } else {
@@ -1037,15 +1020,15 @@ FlightPathSegment* MissionController::_addFlightPathSegment(FlightPathSegmentHas
 
 void MissionController::_recalcFlightPathSegments(void)
 {
-    VisualItemPair      lastSegmentVisualItemPair;
-    int                 segmentCount =              0;
-    bool                firstCoordinateNotFound =   true;
-    VisualMissionItem*  lastFlyThroughVI =          qobject_cast<VisualMissionItem*>(_visualItems->get(0));
-    bool                linkEndToHome =             false;
-    bool                linkStartToHome =           _controllerVehicle->rover() ? true : false;
-    bool                foundRTL =                  false;
-    bool                homePositionValid =         _settingsItem->coordinate().isValid();
-    bool                previousItemIsIncomplete =  false;
+    VisualItemPair lastSegmentVisualItemPair;
+    int segmentCount = 0;
+    bool firstCoordinateNotFound = true;
+    VisualMissionItem* lastFlyThroughVI = qobject_cast<VisualMissionItem*>(_visualItems->get(0));
+    bool linkEndToHome = false;
+    bool linkStartToHome = _controllerVehicle->rover() ? true : false;
+    bool foundRTL = false;
+    bool homePositionValid = _settingsItem->coordinate().isValid();
+    bool previousItemIsIncomplete = false;
 
     FlightPathSegment* newSplitSegment = nullptr;
 
@@ -1068,15 +1051,15 @@ void MissionController::_recalcFlightPathSegments(void)
 
     // We need to clear the simple flight path segments on all items since they are going to be rebuilt. We can't just do this in the main loop
     // below since that loop won't always process all items.
-    for (int i=1; i<_visualItems->count(); i++) {
+    for (int i = 1; i < _visualItems->count(); i++) {
         qobject_cast<VisualMissionItem*>(_visualItems->get(i))->clearSimpleFlighPathSegment();
     }
 
     // Grovel through the list of items keeping track of things needed to correctly draw waypoints lines
-    for (int i=1; i<_visualItems->count(); i++) {
-        VisualMissionItem*  visualItem =    qobject_cast<VisualMissionItem*>(_visualItems->get(i));
-        SimpleMissionItem*  simpleItem =    qobject_cast<SimpleMissionItem*>(visualItem);
-        ComplexMissionItem* complexItem =   qobject_cast<ComplexMissionItem*>(visualItem);
+    for (int i = 1; i < _visualItems->count(); i++) {
+        VisualMissionItem* visualItem = qobject_cast<VisualMissionItem*>(_visualItems->get(i));
+        SimpleMissionItem* simpleItem = qobject_cast<SimpleMissionItem*>(visualItem);
+        ComplexMissionItem* complexItem = qobject_cast<ComplexMissionItem*>(visualItem);
 
         visualItem->clearSimpleFlighPathSegment();
 
@@ -1086,8 +1069,7 @@ void MissionController::_recalcFlightPathSegments(void)
             // A takeoff before any coordinate item means the mission starts from the ground: link it back to home
             case MAV_CMD_NAV_TAKEOFF:
                 if (!linkEndToHome && firstCoordinateNotFound) {
-                    _missionStartsInVTOLMulticopterMode =
-                        TakeoffMissionItem::isVTOLMulticopterTakeoff(_controllerVehicle, command);
+                    _missionStartsInVTOLMulticopterMode = TakeoffMissionItem::isVTOLMulticopterTakeoff(_controllerVehicle, command);
                     linkStartToHome = true;
                 }
                 break;
@@ -1145,7 +1127,7 @@ void MissionController::_recalcFlightPathSegments(void)
                         segmentCount++;
                     }
 
-                    lastSegmentVisualItemPair =  VisualItemPair(lastFlyThroughVI, visualItem);
+                    lastSegmentVisualItemPair = VisualItemPair(lastFlyThroughVI, visualItem);
                     // A leg is flown in its destination item's frame (ArduPilot AC_WPNav)
                     bool mavlinkTerrainFrame = simpleItem ? simpleItem->missionItem().frame() == MAV_FRAME_GLOBAL_TERRAIN_ALT : false;
                     FlightPathSegment* segment = _addFlightPathSegment(oldSegmentTable, lastSegmentVisualItemPair, mavlinkTerrainFrame);
@@ -1153,9 +1135,11 @@ void MissionController::_recalcFlightPathSegments(void)
                         _directionArrows.append(segment);
                     }
                     // Same rule as setCurrentPlanViewSeqNum: the leg must start at a coordinate item other than home
+                    // clang-format off
                     const bool legStartsAtCoordinateItem = lastFlyThroughVI != _settingsItem &&
                                                            lastFlyThroughVI->specifiesCoordinate() &&
                                                            !lastFlyThroughVI->isStandaloneCoordinate();
+                    // clang-format on
                     if (!_flyView && visualItem->isCurrentItem() && legStartsAtCoordinateItem) {
                         newSplitSegment = segment;
                     }
@@ -1189,13 +1173,10 @@ void MissionController::_recalcFlightPathSegments(void)
         } else {
             // Create a new segment. Since this is the fly view there is no need to wire change signals or worry about correct SegmentType
             coordVector = new FlightPathSegment(
-                        FlightPathSegment::SegmentTypeGeneric,
-                        lastSegmentVisualItemPair.first->isSimpleItem() ? lastSegmentVisualItemPair.first->entryCoordinate() : lastSegmentVisualItemPair.first->exitCoordinate(),
-                        lastSegmentVisualItemPair.first->isSimpleItem() ? lastSegmentVisualItemPair.first->amslEntryAlt() : lastSegmentVisualItemPair.first->amslExitAlt(),
-                        lastSegmentVisualItemPair.second->entryCoordinate(),
-                        lastSegmentVisualItemPair.second->amslEntryAlt(),
-                        !_flyView /* queryTerrainData */,
-                        this);
+                FlightPathSegment::SegmentTypeGeneric,
+                lastSegmentVisualItemPair.first->isSimpleItem() ? lastSegmentVisualItemPair.first->entryCoordinate() : lastSegmentVisualItemPair.first->exitCoordinate(),
+                lastSegmentVisualItemPair.first->isSimpleItem() ? lastSegmentVisualItemPair.first->amslEntryAlt() : lastSegmentVisualItemPair.first->amslExitAlt(),
+                lastSegmentVisualItemPair.second->entryCoordinate(), lastSegmentVisualItemPair.second->amslEntryAlt(), !_flyView /* queryTerrainData */, this);
             _flightPathSegmentHashTable[lastSegmentVisualItemPair] = coordVector;
         }
 
@@ -1297,8 +1278,7 @@ QList<VisualMissionItem*> itemsBeforeNavigationStop(const QmlObjectListModel* vi
             continue;
         }
         const SimpleMissionItem* simpleItem = qobject_cast<SimpleMissionItem*>(visualItem);
-        if (lastRouteItem && simpleItem && !visualItem->specifiesCoordinate() &&
-            simpleItem->mavCommand() <= MAV_CMD_NAV_LAST) {
+        if (lastRouteItem && simpleItem && !visualItem->specifiesCoordinate() && simpleItem->mavCommand() <= MAV_CMD_NAV_LAST) {
             stopItems.append(lastRouteItem);
         }
     }
@@ -1330,27 +1310,20 @@ void MissionController::_recalcSplinePaths(void)
             QGeoCoordinate exitCoord = originItem->exitCoordinate();
             // A leg leaving home starts where its segment does, after any vertical climb (climbFromHome)
             const FlightPathSegment* const homeSegment =
-                originItem == _settingsItem
-                    ? _flightPathSegmentHashTable.value(VisualItemPair(originItem, destinationItem), nullptr)
-                    : nullptr;
+                originItem == _settingsItem ? _flightPathSegmentHashTable.value(VisualItemPair(originItem, destinationItem), nullptr) : nullptr;
             exitCoord.setAltitude(homeSegment ? homeSegment->coord1AMSLAlt() : originItem->amslExitAlt());
             if (hasExitLeg) {
                 QGeoCoordinate approachCoord = exitLeg.approachCoord;
                 approachCoord.setAltitude(exitCoord.altitude() + exitLeg.approachAlt - exitLeg.exitAlt);
-                points.append({.coord = approachCoord,
-                               .navTarget = true,
-                               .terrainFrame = exitLeg.terrainFrame,
-                               .aglAlt = exitLeg.terrainFrame ? exitLeg.approachAlt : qQNaN()});
+                points.append({.coord = approachCoord, .navTarget = true, .terrainFrame = exitLeg.terrainFrame, .aglAlt = exitLeg.terrainFrame ? exitLeg.approachAlt : qQNaN()});
             }
-            points.append(
-                {.coord = exitCoord,
-                 .spline = false,
-                 .flyThrough = !stopItems.contains(originItem) &&
-                               (hasExitLeg ? exitLeg.flyThrough : _isFlyThroughWaypointItem(originItem)),
-                 .navTarget = originItem != _settingsItem,
-                 .terrainFrame = hasExitLeg ? exitLeg.terrainFrame : _isTerrainFrameItem(originItem),
-                 .runStart = !continuesPreviousLeg && !hasExitLeg,
-                 .aglAlt = (hasExitLeg && exitLeg.terrainFrame) ? exitLeg.exitAlt : _terrainFrameAgl(originItem)});
+            points.append({.coord = exitCoord,
+                           .spline = false,
+                           .flyThrough = !stopItems.contains(originItem) && (hasExitLeg ? exitLeg.flyThrough : _isFlyThroughWaypointItem(originItem)),
+                           .navTarget = originItem != _settingsItem,
+                           .terrainFrame = hasExitLeg ? exitLeg.terrainFrame : _isTerrainFrameItem(originItem),
+                           .runStart = !continuesPreviousLeg && !hasExitLeg,
+                           .aglAlt = (hasExitLeg && exitLeg.terrainFrame) ? exitLeg.exitAlt : _terrainFrameAgl(originItem)});
         }
         QGeoCoordinate entryCoord = destinationItem->entryCoordinate();
         entryCoord.setAltitude(destinationItem->amslEntryAlt());
@@ -1371,8 +1344,7 @@ void MissionController::_recalcSplinePaths(void)
             continue;
         }
         const int index = pairPointIndices[i];
-        anyPathChanged |= segment->setSplinePath(
-            points[index].spline ? FlightPathSegment::splineSegmentPath(points, index) : QVariantList());
+        anyPathChanged |= segment->setSplinePath(points[index].spline ? FlightPathSegment::splineSegmentPath(points, index) : QVariantList());
     }
 
     if (anyPathChanged) {
@@ -1427,25 +1399,23 @@ void MissionController::_recalcMissionFlightStatus()
 
     qCDebug(MissionControllerLog) << "_recalcMissionFlightStatus";
 
-    _flightStatusCalc.recalc(
-        _visualItems, _settingsItem, _controllerVehicle, _managerVehicle, _appSettings, _planViewSettings,
-        _missionStartsInVTOLMulticopterMode);
+    _flightStatusCalc.recalc(_visualItems, _settingsItem, _controllerVehicle, _managerVehicle, _appSettings, _planViewSettings, _missionStartsInVTOLMulticopterMode);
     _missionFlightStatus = _flightStatusCalc.status();
     _minAMSLAltitude = _flightStatusCalc.minAMSLAltitude();
     _maxAMSLAltitude = _flightStatusCalc.maxAMSLAltitude();
 
-    emit missionMaxTelemetryChanged     (_missionFlightStatus.maxTelemetryDistance);
-    emit missionTotalDistanceChanged    (_missionFlightStatus.totalDistance);
-    emit missionPlannedDistanceChanged  (_missionFlightStatus.plannedDistance);
-    emit missionHoverDistanceChanged    (_missionFlightStatus.hoverDistance);
-    emit missionCruiseDistanceChanged   (_missionFlightStatus.cruiseDistance);
-    emit missionTimeChanged             ();
-    emit missionHoverTimeChanged        ();
-    emit missionCruiseTimeChanged       ();
-    emit batteryChangePointChanged      (_missionFlightStatus.batteryChangePoint);
-    emit batteriesRequiredChanged       (_missionFlightStatus.batteriesRequired);
-    emit minAMSLAltitudeChanged         (_minAMSLAltitude);
-    emit maxAMSLAltitudeChanged         (_maxAMSLAltitude);
+    emit missionMaxTelemetryChanged(_missionFlightStatus.maxTelemetryDistance);
+    emit missionTotalDistanceChanged(_missionFlightStatus.totalDistance);
+    emit missionPlannedDistanceChanged(_missionFlightStatus.plannedDistance);
+    emit missionHoverDistanceChanged(_missionFlightStatus.hoverDistance);
+    emit missionCruiseDistanceChanged(_missionFlightStatus.cruiseDistance);
+    emit missionTimeChanged();
+    emit missionHoverTimeChanged();
+    emit missionCruiseTimeChanged();
+    emit batteryChangePointChanged(_missionFlightStatus.batteryChangePoint);
+    emit batteriesRequiredChanged(_missionFlightStatus.batteriesRequired);
+    emit minAMSLAltitudeChanged(_minAMSLAltitude);
+    emit maxAMSLAltitudeChanged(_maxAMSLAltitude);
 
     _updateTimer.start(UPDATE_TIMEOUT);
 
@@ -1464,7 +1434,7 @@ void MissionController::_recalcSequence(void)
 
     _inRecalcSequence = true;
     int sequenceNumber = 0;
-    for (int i=0; i<_visualItems->count(); i++) {
+    for (int i = 0; i < _visualItems->count(); i++) {
         VisualMissionItem* item = qobject_cast<VisualMissionItem*>(_visualItems->get(i));
         item->setSequenceNumber(sequenceNumber);
         sequenceNumber = item->lastSequenceNumber() + 1;
@@ -1479,7 +1449,7 @@ void MissionController::_recalcChildItems(void)
 
     currentParentItem->childItems()->clear();
 
-    for (int i=1; i<_visualItems->count(); i++) {
+    for (int i = 1; i < _visualItems->count(); i++) {
         VisualMissionItem* item = _visualItems->value<VisualMissionItem*>(i);
 
         item->setParentItem(nullptr);
@@ -1509,7 +1479,7 @@ void MissionController::_setPlannedHomePositionFromFirstCoordinate(const QGeoCoo
     }
 
     // Set the planned home position to be a delta from first coordinate
-    for (int i=1; i<_visualItems->count(); i++) {
+    for (int i = 1; i < _visualItems->count(); i++) {
         VisualMissionItem* item = _visualItems->value<VisualMissionItem*>(i);
 
         if (item->specifiesCoordinate() && item->entryCoordinate().isValid()) {
@@ -1561,11 +1531,11 @@ void MissionController::_initAllVisualItems(void)
         }
     }
 
-    connect(_settingsItem, &MissionSettingsItem::coordinateChanged,     this, &MissionController::_recalcMissionFlightStatus);
-    connect(_settingsItem, &MissionSettingsItem::coordinateChanged,     this, &MissionController::plannedHomePositionChanged);
-    connect(_settingsItem, &MissionSettingsItem::coordinateChanged,     this, &MissionController::homePositionSetChanged);
+    connect(_settingsItem, &MissionSettingsItem::coordinateChanged, this, &MissionController::_recalcMissionFlightStatus);
+    connect(_settingsItem, &MissionSettingsItem::coordinateChanged, this, &MissionController::plannedHomePositionChanged);
+    connect(_settingsItem, &MissionSettingsItem::coordinateChanged, this, &MissionController::homePositionSetChanged);
 
-    for (int i=0; i<_visualItems->count(); i++) {
+    for (int i = 0; i < _visualItems->count(); i++) {
         VisualMissionItem* item = qobject_cast<VisualMissionItem*>(_visualItems->get(i));
         _initVisualItem(item);
 
@@ -1598,7 +1568,7 @@ void MissionController::_deinitAllVisualItems(void)
     disconnect(_settingsItem, &MissionSettingsItem::coordinateChanged, this, &MissionController::plannedHomePositionChanged);
     disconnect(_settingsItem, &MissionSettingsItem::coordinateChanged, this, &MissionController::homePositionSetChanged);
 
-    for (int i=0; i<_visualItems->count(); i++) {
+    for (int i = 0; i < _visualItems->count(); i++) {
         _deinitVisualItem(qobject_cast<VisualMissionItem*>(_visualItems->get(i)));
     }
 
@@ -1610,23 +1580,19 @@ void MissionController::_initVisualItem(VisualMissionItem* visualItem)
 {
     setDirty(false);
 
-    connect(visualItem, &VisualMissionItem::specifiesCoordinateChanged,                 this, &MissionController::_recalcFlightPathSegmentsSignal,  Qt::QueuedConnection);
-    connect(visualItem, &VisualMissionItem::entryCoordinateChanged, this, &MissionController::_recalcSplinePathsSignal,
-            Qt::QueuedConnection);
-    connect(visualItem, &VisualMissionItem::exitCoordinateChanged, this, &MissionController::_recalcSplinePathsSignal,
-            Qt::QueuedConnection);
-    connect(visualItem, &VisualMissionItem::amslEntryAltChanged, this, &MissionController::_recalcSplinePathsSignal,
-            Qt::QueuedConnection);
-    connect(visualItem, &VisualMissionItem::amslExitAltChanged, this, &MissionController::_recalcSplinePathsSignal,
-            Qt::QueuedConnection);
-    connect(visualItem, &VisualMissionItem::specifiedFlightSpeedChanged,                this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-    connect(visualItem, &VisualMissionItem::specifiedGimbalYawChanged,                  this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-    connect(visualItem, &VisualMissionItem::specifiedGimbalPitchChanged,                this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-    connect(visualItem, &VisualMissionItem::specifiedVehicleYawChanged,                 this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-    connect(visualItem, &VisualMissionItem::terrainAltitudeChanged,                     this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-    connect(visualItem, &VisualMissionItem::additionalTimeDelayChanged,                 this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-    connect(visualItem, &VisualMissionItem::currentVTOLModeChanged,                     this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-    connect(visualItem, &VisualMissionItem::lastSequenceNumberChanged,                  this, &MissionController::_recalcSequence);
+    connect(visualItem, &VisualMissionItem::specifiesCoordinateChanged, this, &MissionController::_recalcFlightPathSegmentsSignal, Qt::QueuedConnection);
+    connect(visualItem, &VisualMissionItem::entryCoordinateChanged, this, &MissionController::_recalcSplinePathsSignal, Qt::QueuedConnection);
+    connect(visualItem, &VisualMissionItem::exitCoordinateChanged, this, &MissionController::_recalcSplinePathsSignal, Qt::QueuedConnection);
+    connect(visualItem, &VisualMissionItem::amslEntryAltChanged, this, &MissionController::_recalcSplinePathsSignal, Qt::QueuedConnection);
+    connect(visualItem, &VisualMissionItem::amslExitAltChanged, this, &MissionController::_recalcSplinePathsSignal, Qt::QueuedConnection);
+    connect(visualItem, &VisualMissionItem::specifiedFlightSpeedChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+    connect(visualItem, &VisualMissionItem::specifiedGimbalYawChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+    connect(visualItem, &VisualMissionItem::specifiedGimbalPitchChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+    connect(visualItem, &VisualMissionItem::specifiedVehicleYawChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+    connect(visualItem, &VisualMissionItem::terrainAltitudeChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+    connect(visualItem, &VisualMissionItem::additionalTimeDelayChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+    connect(visualItem, &VisualMissionItem::currentVTOLModeChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+    connect(visualItem, &VisualMissionItem::lastSequenceNumberChanged, this, &MissionController::_recalcSequence);
 
     if (visualItem->isSimpleItem()) {
         // We need to track commandChanged on simple item since recalc has special handling for takeoff command
@@ -1634,30 +1600,25 @@ void MissionController::_initVisualItem(VisualMissionItem* visualItem)
         if (simpleItem) {
             connect(&simpleItem->missionItem()._commandFact, &Fact::valueChanged, this, &MissionController::_itemCommandChanged);
             // The hold time (param1) decides whether a spline leg carries velocity through the waypoint
-            connect(&simpleItem->missionItem()._param1Fact, &Fact::valueChanged, this,
-                    &MissionController::_recalcSplinePathsSignal, Qt::QueuedConnection);
-            connect(simpleItem, &SimpleMissionItem::loiterDistanceChanged, this,
-                    &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+            connect(&simpleItem->missionItem()._param1Fact, &Fact::valueChanged, this, &MissionController::_recalcSplinePathsSignal, Qt::QueuedConnection);
+            connect(simpleItem, &SimpleMissionItem::loiterDistanceChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
             // The altitude frame drives segmentTypeForPair, and segment type is immutable once created
-            connect(simpleItem, &SimpleMissionItem::altitudeFrameChanged, this,
-                    &MissionController::_recalcFlightPathSegmentsSignal, Qt::QueuedConnection);
+            connect(simpleItem, &SimpleMissionItem::altitudeFrameChanged, this, &MissionController::_recalcFlightPathSegmentsSignal, Qt::QueuedConnection);
         } else {
             qWarning() << "isSimpleItem == true, yet not SimpleMissionItem";
         }
     } else {
         ComplexMissionItem* complexItem = qobject_cast<ComplexMissionItem*>(visualItem);
         if (complexItem) {
-            connect(complexItem, &ComplexMissionItem::complexDistanceChanged,       this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-            connect(complexItem, &ComplexMissionItem::greatestDistanceToChanged,    this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-            connect(complexItem, &ComplexMissionItem::minAMSLAltitudeChanged,       this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-            connect(complexItem, &ComplexMissionItem::maxAMSLAltitudeChanged,       this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-            connect(complexItem, &ComplexMissionItem::isIncompleteChanged,          this, &MissionController::_recalcFlightPathSegmentsSignal,  Qt::QueuedConnection);
+            connect(complexItem, &ComplexMissionItem::complexDistanceChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+            connect(complexItem, &ComplexMissionItem::greatestDistanceToChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+            connect(complexItem, &ComplexMissionItem::minAMSLAltitudeChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+            connect(complexItem, &ComplexMissionItem::maxAMSLAltitudeChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+            connect(complexItem, &ComplexMissionItem::isIncompleteChanged, this, &MissionController::_recalcFlightPathSegmentsSignal, Qt::QueuedConnection);
             // A spline leaving the item follows its last generated leg and exit hold time, which can change without
             // moving the exit coordinate
-            connect(complexItem, &ComplexMissionItem::complexDistanceChanged, this,
-                    &MissionController::_recalcSplinePathsSignal, Qt::QueuedConnection);
-            connect(complexItem, &ComplexMissionItem::lastSequenceNumberChanged, this,
-                    &MissionController::_recalcSplinePathsSignal, Qt::QueuedConnection);
+            connect(complexItem, &ComplexMissionItem::complexDistanceChanged, this, &MissionController::_recalcSplinePathsSignal, Qt::QueuedConnection);
+            connect(complexItem, &ComplexMissionItem::lastSequenceNumberChanged, this, &MissionController::_recalcSplinePathsSignal, Qt::QueuedConnection);
         } else {
             qWarning() << "ComplexMissionItem not found";
         }
@@ -1695,17 +1656,17 @@ void MissionController::_managerVehicleChanged(Vehicle* managerVehicle)
 
     _missionManager = _managerVehicle->missionManager();
     connect(_missionManager, &MissionManager::newMissionItemsAvailable, this, &MissionController::_newMissionItemsAvailableFromVehicle);
-    connect(_missionManager, &MissionManager::sendComplete,             this, &MissionController::_managerSendComplete);
-    connect(_missionManager, &MissionManager::removeAllComplete,        this, &MissionController::_managerRemoveAllComplete);
-    connect(_missionManager, &MissionManager::inProgressChanged,        this, &MissionController::_inProgressChanged);
-    connect(_missionManager, &MissionManager::progressPctChanged,       this, &MissionController::_progressPctChanged);
-    connect(_missionManager, &MissionManager::currentIndexChanged,      this, &MissionController::_currentMissionIndexChanged);
-    connect(_missionManager, &MissionManager::lastCurrentIndexChanged,  this, &MissionController::resumeMissionIndexChanged);
-    connect(_missionManager, &MissionManager::resumeMissionReady,       this, &MissionController::resumeMissionReady);
-    connect(_missionManager, &MissionManager::resumeMissionUploadFail,  this, &MissionController::resumeMissionUploadFail);
-    connect(_managerVehicle, &Vehicle::defaultCruiseSpeedChanged,       this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-    connect(_managerVehicle, &Vehicle::defaultHoverSpeedChanged,        this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
-    connect(_managerVehicle, &Vehicle::vehicleTypeChanged,              this, &MissionController::complexMissionItemsChanged);
+    connect(_missionManager, &MissionManager::sendComplete, this, &MissionController::_managerSendComplete);
+    connect(_missionManager, &MissionManager::removeAllComplete, this, &MissionController::_managerRemoveAllComplete);
+    connect(_missionManager, &MissionManager::inProgressChanged, this, &MissionController::_inProgressChanged);
+    connect(_missionManager, &MissionManager::progressPctChanged, this, &MissionController::_progressPctChanged);
+    connect(_missionManager, &MissionManager::currentIndexChanged, this, &MissionController::_currentMissionIndexChanged);
+    connect(_missionManager, &MissionManager::lastCurrentIndexChanged, this, &MissionController::resumeMissionIndexChanged);
+    connect(_missionManager, &MissionManager::resumeMissionReady, this, &MissionController::resumeMissionReady);
+    connect(_missionManager, &MissionManager::resumeMissionUploadFail, this, &MissionController::resumeMissionUploadFail);
+    connect(_managerVehicle, &Vehicle::defaultCruiseSpeedChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+    connect(_managerVehicle, &Vehicle::defaultHoverSpeedChanged, this, &MissionController::_recalcMissionFlightStatusSignal, Qt::QueuedConnection);
+    connect(_managerVehicle, &Vehicle::vehicleTypeChanged, this, &MissionController::complexMissionItemsChanged);
 
     emit complexMissionItemsChanged();
     emit resumeMissionIndexChanged();
@@ -1718,25 +1679,25 @@ void MissionController::_inProgressChanged(bool inProgress)
 
 bool MissionController::_findPreviousAltitude(int newIndex, double* prevAltitude, QGroundControlQmlGlobal::AltitudeFrame* prevAltitudeMode)
 {
-    bool                                found = false;
-    double                              foundAltitude = 0;
-    QGroundControlQmlGlobal::AltitudeFrame    foundAltFrame = QGroundControlQmlGlobal::AltitudeFrameNone;
+    bool found = false;
+    double foundAltitude = 0;
+    QGroundControlQmlGlobal::AltitudeFrame foundAltFrame = QGroundControlQmlGlobal::AltitudeFrameNone;
 
     if (newIndex > _visualItems->count()) {
         return false;
     }
     newIndex--;
 
-    for (int i=newIndex; i>0; i--) {
+    for (int i = newIndex; i > 0; i--) {
         VisualMissionItem* visualItem = qobject_cast<VisualMissionItem*>(_visualItems->get(i));
 
         if (visualItem->specifiesCoordinate() && !visualItem->isStandaloneCoordinate()) {
             if (visualItem->isSimpleItem()) {
                 SimpleMissionItem* simpleItem = qobject_cast<SimpleMissionItem*>(visualItem);
                 if (simpleItem->specifiesAltitude()) {
-                    foundAltitude   = simpleItem->altitude()->rawValue().toDouble();
-                    foundAltFrame    = simpleItem->altitudeFrame();
-                    found           = true;
+                    foundAltitude = simpleItem->altitude()->rawValue().toDouble();
+                    foundAltFrame = simpleItem->altitudeFrame();
+                    found = true;
                     break;
                 }
             }
@@ -1744,8 +1705,8 @@ bool MissionController::_findPreviousAltitude(int newIndex, double* prevAltitude
     }
 
     if (found) {
-        *prevAltitude       = foundAltitude;
-        *prevAltitudeMode   = foundAltFrame;
+        *prevAltitude = foundAltitude;
+        *prevAltitudeMode = foundAltFrame;
     }
 
     return found;
@@ -1760,7 +1721,7 @@ double MissionController::_normalizeLat(double lat)
 double MissionController::_normalizeLon(double lon)
 {
     // Normalize longitude to range: 0 to 360, W to E
-    return lon  + 180.0;
+    return lon + 180.0;
 }
 
 /// Add the Mission Settings complex item to the front of the items
@@ -1780,7 +1741,6 @@ MissionSettingsItem* MissionController::_addMissionSettings(QmlObjectListModel* 
 
 int MissionController::resumeMissionIndex(void) const
 {
-
     int resumeIndex = 0;
 
     if (_flyView) {
@@ -1816,7 +1776,7 @@ void MissionController::_currentMissionIndexChanged(int sequenceNumber)
             sequenceNumber++;
         }
 
-        for (int i=0; i<_visualItems->count(); i++) {
+        for (int i = 0; i < _visualItems->count(); i++) {
             VisualMissionItem* item = qobject_cast<VisualMissionItem*>(_visualItems->get(i));
             item->setIsCurrentItem(item->sequenceNumber() == sequenceNumber);
         }
@@ -1833,7 +1793,6 @@ bool MissionController::dirty(void) const
 {
     return _visualItems ? _visualItems->dirty() : false;
 }
-
 
 void MissionController::setDirty(bool dirty)
 {
@@ -1936,7 +1895,7 @@ void MissionController::applyDefaultMissionAltitude(void)
 {
     double defaultAltitude = _appSettings->defaultMissionItemAltitude()->rawValue().toDouble();
 
-    for (int i=1; i<_visualItems->count(); i++) {
+    for (int i = 1; i < _visualItems->count(); i++) {
         VisualMissionItem* item = _visualItems->value<VisualMissionItem*>(i);
         if (item->usesAltitudeFrame(_globalAltFrame)) {
             item->applyNewAltitude(defaultAltitude);
@@ -1976,12 +1935,12 @@ void MissionController::_visualItemsDirtyChanged(bool dirty)
     emit dirtyChanged(dirty);
 }
 
-bool MissionController::showPlanFromManagerVehicle (void)
+bool MissionController::showPlanFromManagerVehicle(void)
 {
     qCDebug(MissionControllerLog) << "showPlanFromManagerVehicle _flyView" << _flyView;
     if (_masterController->offline()) {
         qCCritical(MissionControllerLog) << "MissionController::showPlanFromManagerVehicle called while offline";
-        return true;    // stops further propagation of showPlanFromManagerVehicle due to error
+        return true;  // stops further propagation of showPlanFromManagerVehicle due to error
     } else {
         if (!_managerVehicle->initialPlanRequestComplete()) {
             // The vehicle hasn't completed initial load, we can just wait for newMissionItemsAvailable to be signalled automatically
@@ -2019,49 +1978,46 @@ void MissionController::_managerRemoveAllComplete(bool error)
 
 bool MissionController::_isROIBeginItem(SimpleMissionItem* simpleItem)
 {
-    return simpleItem->mavCommand() == MAV_CMD_DO_SET_ROI_LOCATION ||
-            simpleItem->mavCommand() == MAV_CMD_DO_SET_ROI_WPNEXT_OFFSET ||
-            (simpleItem->mavCommand() == MAV_CMD_DO_SET_ROI &&
-             static_cast<int>(simpleItem->missionItem().param1()) == MAV_ROI_LOCATION);
+    return simpleItem->mavCommand() == MAV_CMD_DO_SET_ROI_LOCATION || simpleItem->mavCommand() == MAV_CMD_DO_SET_ROI_WPNEXT_OFFSET ||
+        (simpleItem->mavCommand() == MAV_CMD_DO_SET_ROI && static_cast<int>(simpleItem->missionItem().param1()) == MAV_ROI_LOCATION);
 }
 
 bool MissionController::_isROICancelItem(SimpleMissionItem* simpleItem)
 {
     return simpleItem->mavCommand() == MAV_CMD_DO_SET_ROI_NONE ||
-            (simpleItem->mavCommand() == MAV_CMD_DO_SET_ROI &&
-             static_cast<int>(simpleItem->missionItem().param1()) == MAV_ROI_NONE);
+        (simpleItem->mavCommand() == MAV_CMD_DO_SET_ROI && static_cast<int>(simpleItem->missionItem().param1()) == MAV_ROI_NONE);
 }
 
 void MissionController::setCurrentPlanViewSeqNum(int sequenceNumber, bool force)
 {
     if (_visualItems && (force || sequenceNumber != _currentPlanViewSeqNum)) {
         qCDebug(MissionControllerLog) << "setCurrentPlanViewSeqNum";
-        bool    foundLand =             false;
-        bool    onlyInsertTakeoffValid = false;
-        int     takeoffSeqNum =         -1;
-        int     landSeqNum =            -1;
-        int     lastFlyThroughSeqNum =  -1;
+        bool foundLand = false;
+        bool onlyInsertTakeoffValid = false;
+        int takeoffSeqNum = -1;
+        int landSeqNum = -1;
+        int lastFlyThroughSeqNum = -1;
 
-        _splitSegment =                 nullptr;
-        _currentPlanViewItem  =         nullptr;
-        _currentPlanViewSeqNum =        -1;
-        _currentPlanViewVIIndex =       -1;
-        _isInsertTakeoffValid =         true;
-        _isInsertLandValid =            true;
-        _isInsertROIValid =             false;
-        _isROIActive =                  false;
-        _flyThroughCommandsAllowed =    true;
-        _previousCoordinate =           QGeoCoordinate();
+        _splitSegment = nullptr;
+        _currentPlanViewItem = nullptr;
+        _currentPlanViewSeqNum = -1;
+        _currentPlanViewVIIndex = -1;
+        _isInsertTakeoffValid = true;
+        _isInsertLandValid = true;
+        _isInsertROIValid = false;
+        _isROIActive = false;
+        _flyThroughCommandsAllowed = true;
+        _previousCoordinate = QGeoCoordinate();
 
         bool noItemsAddedYet = _visualItems->count() == 1;
         if (_masterController->controllerVehicle()->supports()->takeoffMissionCommand() && !_planViewSettings->takeoffItemNotRequired()->rawValue().toBool() && noItemsAddedYet) {
             onlyInsertTakeoffValid = true;
         }
 
-        for (int viIndex=0; viIndex<_visualItems->count(); viIndex++) {
-            VisualMissionItem*  pVI =        qobject_cast<VisualMissionItem*>(_visualItems->get(viIndex));
-            SimpleMissionItem*  simpleItem = qobject_cast<SimpleMissionItem*>(pVI);
-            int                 currentSeqNumber = pVI->sequenceNumber();
+        for (int viIndex = 0; viIndex < _visualItems->count(); viIndex++) {
+            VisualMissionItem* pVI = qobject_cast<VisualMissionItem*>(_visualItems->get(viIndex));
+            SimpleMissionItem* simpleItem = qobject_cast<SimpleMissionItem*>(pVI);
+            int currentSeqNumber = pVI->sequenceNumber();
 
             if (sequenceNumber != 0 && currentSeqNumber <= sequenceNumber) {
                 if (pVI->specifiesCoordinate() && !pVI->isStandaloneCoordinate()) {
@@ -2128,14 +2084,14 @@ void MissionController::setCurrentPlanViewSeqNum(int sequenceNumber, bool force)
                 pVI->setIsCurrentItem(true);
                 pVI->setHasCurrentChildItem(false);
 
-                _currentPlanViewItem  = pVI;
+                _currentPlanViewItem = pVI;
                 _currentPlanViewSeqNum = sequenceNumber;
                 _currentPlanViewVIIndex = viIndex;
 
                 if (pVI->specifiesCoordinate()) {
                     if (!pVI->isStandaloneCoordinate()) {
                         // Determine split segment used to display line split editing ui.
-                        for (int j=viIndex-1; j>0; j--) {
+                        for (int j = viIndex - 1; j > 0; j--) {
                             VisualMissionItem* pPrev = qobject_cast<VisualMissionItem*>(_visualItems->get(j));
                             if (pPrev->specifiesCoordinate() && !pPrev->isStandaloneCoordinate()) {
                                 // Missing while a compressed segment recalc is pending; that recalc sets it instead
@@ -2186,15 +2142,15 @@ void MissionController::setCurrentPlanViewSeqNum(int sequenceNumber, bool force)
         }
 
         // These are not valid when only takeoff is allowed
-        _isInsertLandValid =            _isInsertLandValid && !onlyInsertTakeoffValid;
-        _flyThroughCommandsAllowed =    _flyThroughCommandsAllowed && !onlyInsertTakeoffValid;
+        _isInsertLandValid = _isInsertLandValid && !onlyInsertTakeoffValid;
+        _flyThroughCommandsAllowed = _flyThroughCommandsAllowed && !onlyInsertTakeoffValid;
 
         // Nothing can be inserted until the home position has been set
         const bool homePosSet = homePositionSet();
-        _isInsertTakeoffValid =         _isInsertTakeoffValid && homePosSet;
-        _isInsertLandValid =            _isInsertLandValid && homePosSet;
-        _flyThroughCommandsAllowed =    _flyThroughCommandsAllowed && homePosSet;
-        _isInsertROIValid =             homePosSet && !onlyInsertTakeoffValid;
+        _isInsertTakeoffValid = _isInsertTakeoffValid && homePosSet;
+        _isInsertLandValid = _isInsertLandValid && homePosSet;
+        _flyThroughCommandsAllowed = _flyThroughCommandsAllowed && homePosSet;
+        _isInsertROIValid = homePosSet && !onlyInsertTakeoffValid;
 
         // These properties are all recomputed together above, so a single signal is sufficient.
         // QML property bindings list planViewStateChanged as their NOTIFY signal which means
@@ -2205,9 +2161,7 @@ void MissionController::setCurrentPlanViewSeqNum(int sequenceNumber, bool force)
     }
 }
 
-void MissionController::repositionMission(const QGeoCoordinate& newHome,
-                                          bool repositionTakeoffItems,
-                                          bool repositionLandingItems)
+void MissionController::repositionMission(const QGeoCoordinate& newHome, bool repositionTakeoffItems, bool repositionLandingItems)
 {
     if (!newHome.isValid()) {
         qCWarning(MissionControllerLog) << "Cannot reposition mission to an invalid coordinate";
@@ -2227,8 +2181,7 @@ void MissionController::repositionMission(const QGeoCoordinate& newHome,
             continue;
         }
 
-        if ((!repositionTakeoffItems && item->isTakeoffItem()) ||
-            (!repositionLandingItems && item->isLandCommand())) {
+        if ((!repositionTakeoffItems && item->isTakeoffItem()) || (!repositionLandingItems && item->isLandCommand())) {
             continue;
         }
 
@@ -2247,11 +2200,7 @@ void MissionController::repositionMission(const QGeoCoordinate& newHome,
     setDirty(true);
 }
 
-void MissionController::offsetMission(double eastMeters,
-                                      double northMeters,
-                                      double upMeters,
-                                      bool offsetTakeoffItems,
-                                      bool offsetLandingItems)
+void MissionController::offsetMission(double eastMeters, double northMeters, double upMeters, bool offsetTakeoffItems, bool offsetLandingItems)
 {
     if (!qFuzzyIsNull(eastMeters) || !qFuzzyIsNull(northMeters)) {
         const double distanceMeters = qSqrt(eastMeters * eastMeters + northMeters * northMeters);
@@ -2267,8 +2216,7 @@ void MissionController::offsetMission(double eastMeters,
                 continue;
             }
 
-            if ((!offsetTakeoffItems && item->isTakeoffItem()) ||
-                (!offsetLandingItems && item->isLandCommand())) {
+            if ((!offsetTakeoffItems && item->isTakeoffItem()) || (!offsetLandingItems && item->isLandCommand())) {
                 continue;
             }
 
@@ -2290,8 +2238,7 @@ void MissionController::offsetMission(double eastMeters,
                 continue;
             }
 
-            if ((!offsetTakeoffItems && item->isTakeoffItem()) ||
-                (!offsetLandingItems && item->isLandCommand())) {
+            if ((!offsetTakeoffItems && item->isTakeoffItem()) || (!offsetLandingItems && item->isLandCommand())) {
                 continue;
             }
 
@@ -2308,9 +2255,7 @@ void MissionController::offsetMission(double eastMeters,
     }
 }
 
-void MissionController::rotateMission(double degreesCW,
-                                      bool rotateTakeoffItems,
-                                      bool rotateLandingItems)
+void MissionController::rotateMission(double degreesCW, bool rotateTakeoffItems, bool rotateLandingItems)
 {
     if (qFuzzyIsNull(degreesCW)) {
         return;
@@ -2329,8 +2274,7 @@ void MissionController::rotateMission(double degreesCW,
             continue;
         }
 
-        if ((!rotateTakeoffItems && item->isTakeoffItem()) ||
-            (!rotateLandingItems && item->isLandCommand())) {
+        if ((!rotateTakeoffItems && item->isTakeoffItem()) || (!rotateLandingItems && item->isLandCommand())) {
             continue;
         }
 
@@ -2359,37 +2303,37 @@ void MissionController::_updateTimeout()
     QGCGeoBoundingCube boundingCube;
     double north = 0.0;
     double south = 180.0;
-    double east  = 0.0;
-    double west  = 360.0;
+    double east = 0.0;
+    double west = 360.0;
     double minAlt = QGCGeoBoundingCube::MaxAlt;
     double maxAlt = QGCGeoBoundingCube::MinAlt;
     for (int i = 1; i < _visualItems->count(); i++) {
         VisualMissionItem* item = qobject_cast<VisualMissionItem*>(_visualItems->get(i));
-        if(item->isSimpleItem()) {
+        if (item->isSimpleItem()) {
             SimpleMissionItem* pSimpleItem = qobject_cast<SimpleMissionItem*>(item);
-            if(pSimpleItem) {
-                switch(pSimpleItem->command()) {
+            if (pSimpleItem) {
+                switch (pSimpleItem->command()) {
                 case MAV_CMD_NAV_TAKEOFF:
                 case MAV_CMD_NAV_WAYPOINT:
                 case MAV_CMD_NAV_LAND:
-                    if(pSimpleItem->coordinate().isValid()) {
+                    if (pSimpleItem->coordinate().isValid()) {
                         double alt = 0.0;
                         if (!pSimpleItem->altitude()->rawValue().isNull() && !qIsNaN(pSimpleItem->altitude()->rawValue().toDouble())) {
                             alt = pSimpleItem->altitude()->rawValue().toDouble();
                         }
-                        if((MAV_CMD)pSimpleItem->command() == MAV_CMD_NAV_TAKEOFF) {
+                        if ((MAV_CMD) pSimpleItem->command() == MAV_CMD_NAV_TAKEOFF) {
                             takeoffCoordinate = pSimpleItem->coordinate();
                             takeoffCoordinate.setAltitude(alt);
                             minAlt = maxAlt = alt;
-                        } else if(!firstCoordinate.isValid()) {
+                        } else if (!firstCoordinate.isValid()) {
                             firstCoordinate = pSimpleItem->coordinate();
                         }
-                        double lat = pSimpleItem->coordinate().latitude()  + 90.0;
+                        double lat = pSimpleItem->coordinate().latitude() + 90.0;
                         double lon = pSimpleItem->coordinate().longitude() + 180.0;
-                        north  = fmax(north, lat);
-                        south  = fmin(south, lat);
-                        east   = fmax(east,  lon);
-                        west   = fmin(west,  lon);
+                        north = fmax(north, lat);
+                        south = fmin(south, lat);
+                        east = fmax(east, lon);
+                        west = fmin(west, lon);
                         minAlt = fmin(minAlt, alt);
                         maxAlt = fmax(maxAlt, alt);
                     }
@@ -2400,16 +2344,16 @@ void MissionController::_updateTimeout()
             }
         } else {
             ComplexMissionItem* pComplexItem = qobject_cast<ComplexMissionItem*>(item);
-            if(pComplexItem) {
+            if (pComplexItem) {
                 QGCGeoBoundingCube bc = pComplexItem->boundingCube();
-                if(bc.isValid()) {
-                    if(!firstCoordinate.isValid() && pComplexItem->entryCoordinate().isValid()) {
+                if (bc.isValid()) {
+                    if (!firstCoordinate.isValid() && pComplexItem->entryCoordinate().isValid()) {
                         firstCoordinate = pComplexItem->entryCoordinate();
                     }
-                    north  = fmax(north, bc.pointNW.latitude()  + 90.0);
-                    south  = fmin(south, bc.pointSE.latitude()  + 90.0);
-                    east   = fmax(east,  bc.pointNW.longitude() + 180.0);
-                    west   = fmin(west,  bc.pointSE.longitude() + 180.0);
+                    north = fmax(north, bc.pointNW.latitude() + 90.0);
+                    south = fmin(south, bc.pointSE.latitude() + 90.0);
+                    east = fmax(east, bc.pointNW.longitude() + 180.0);
+                    west = fmin(west, bc.pointSE.longitude() + 180.0);
                     minAlt = fmin(minAlt, bc.pointNW.altitude());
                     maxAlt = fmax(maxAlt, bc.pointSE.altitude());
                 }
@@ -2417,19 +2361,17 @@ void MissionController::_updateTimeout()
         }
     }
     //-- Figure out where this thing is taking off from
-    if(!takeoffCoordinate.isValid()) {
-        if(firstCoordinate.isValid()) {
+    if (!takeoffCoordinate.isValid()) {
+        if (firstCoordinate.isValid()) {
             takeoffCoordinate = firstCoordinate;
         } else {
             takeoffCoordinate = plannedHomePosition();
         }
     }
     //-- Build bounding "cube"
-    boundingCube = QGCGeoBoundingCube(
-                QGeoCoordinate(north - 90.0, west - 180.0, minAlt),
-                QGeoCoordinate(south - 90.0, east - 180.0, maxAlt));
-    if(_travelBoundingCube != boundingCube || _takeoffCoordinate != takeoffCoordinate) {
-        _takeoffCoordinate  = takeoffCoordinate;
+    boundingCube = QGCGeoBoundingCube(QGeoCoordinate(north - 90.0, west - 180.0, minAlt), QGeoCoordinate(south - 90.0, east - 180.0, maxAlt));
+    if (_travelBoundingCube != boundingCube || _takeoffCoordinate != takeoffCoordinate) {
+        _takeoffCoordinate = takeoffCoordinate;
         _travelBoundingCube = boundingCube;
         emit missionBoundingCubeChanged();
         qCDebug(MissionControllerLog) << "Bounding cube:" << _travelBoundingCube.pointNW << _travelBoundingCube.pointSE;
@@ -2441,13 +2383,14 @@ void MissionController::_complexBoundingBoxChanged()
     _updateTimer.start(UPDATE_TIMEOUT);
 }
 
-bool MissionController::isFirstLandingComplexItem(const LandingComplexItem *item) const {
+bool MissionController::isFirstLandingComplexItem(const LandingComplexItem* item) const
+{
     const int count = _visualItems->count();
 
     for (int i = 0; i < count; i++) {
-        QObject *obj = _visualItems->get(i);
+        QObject* obj = _visualItems->get(i);
 
-        LandingComplexItem *landingItem = qobject_cast<LandingComplexItem *>(obj);
+        LandingComplexItem* landingItem = qobject_cast<LandingComplexItem*>(obj);
         if (landingItem) {
             return landingItem == item;
         }
@@ -2490,7 +2433,8 @@ MissionController::SendToVehiclePreCheckState MissionController::sendToVehiclePr
     if (_managerVehicle->armed() && _managerVehicle->flightMode() == _managerVehicle->missionFlightMode()) {
         return SendToVehiclePreCheckStateActiveMission;
     }
-    if (_controllerVehicle->firmwareType() != _managerVehicle->firmwareType() || QGCMAVLink::vehicleClass(_controllerVehicle->vehicleType()) != QGCMAVLink::vehicleClass(_managerVehicle->vehicleType())) {
+    if (_controllerVehicle->firmwareType() != _managerVehicle->firmwareType() ||
+        QGCMAVLink::vehicleClass(_controllerVehicle->vehicleType()) != QGCMAVLink::vehicleClass(_managerVehicle->vehicleType())) {
         return SendToVehiclePreCheckStateFirwmareVehicleMismatch;
     }
     return SendToVehiclePreCheckStateOk;

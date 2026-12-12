@@ -1,8 +1,9 @@
 #include "GstQgcSinkControllerTest.h"
 
-#include <gst/gst.h>
 #include <memory>
 #include <utility>
+
+#include <gst/gst.h>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QPointer>
@@ -49,25 +50,23 @@ void GstQgcSinkControllerTest::_testQVideoSinkControllerReleasesElement()
 
     auto videoSink = std::make_unique<QVideoSink>();
     auto controllerOwner = std::make_unique<QObject>();
-    QVERIFY2(GStreamer::setupQVideoSinkElement(qvideosink, videoSink.get(), controllerOwner.get()),
-             "setupQVideoSinkElement() failed");
+    QVERIFY2(GStreamer::setupQVideoSinkElement(qvideosink, videoSink.get(), controllerOwner.get()), "setupQVideoSinkElement() failed");
     QCOMPARE(sinkBinding(qvideosink), std::pair(videoSink.get(), true));
 
     switch (static_cast<ControllerRelease>(release)) {
-        case ControllerRelease::OwnerDestroyed:
-            controllerOwner.reset();
-            break;
-        case ControllerRelease::VideoSinkDestroyed:
-            videoSink.reset();
-            QCoreApplication::sendPostedEvents(controllerOwner.get(), QEvent::MetaCall);
-            break;
-        case ControllerRelease::Unbound: {
-            auto* const controller =
-                controllerOwner->findChild<QGCQVideoSinkController*>(QString(), Qt::FindDirectChildrenOnly);
-            QVERIFY(controller);
-            controller->setVideoSink(QPointer<QVideoSink>());
-            break;
-        }
+    case ControllerRelease::OwnerDestroyed:
+        controllerOwner.reset();
+        break;
+    case ControllerRelease::VideoSinkDestroyed:
+        videoSink.reset();
+        QCoreApplication::sendPostedEvents(controllerOwner.get(), QEvent::MetaCall);
+        break;
+    case ControllerRelease::Unbound: {
+        auto* const controller = controllerOwner->findChild<QGCQVideoSinkController*>(QString(), Qt::FindDirectChildrenOnly);
+        QVERIFY(controller);
+        controller->setVideoSink(QPointer<QVideoSink>());
+        break;
+    }
     }
     const std::pair<QVideoSink*, bool> released(nullptr, false);
     QCOMPARE(sinkBinding(qvideosink), released);

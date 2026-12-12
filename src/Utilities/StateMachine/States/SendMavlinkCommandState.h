@@ -14,7 +14,8 @@ class SendMavlinkCommandState : public WaitStateBase
     Q_DISABLE_COPY(SendMavlinkCommandState)
 
 public:
-    SendMavlinkCommandState(QState* parent, MAV_CMD command, double param1 = 0.0, double param2 = 0.0, double param3 = 0.0, double param4 = 0.0, double param5 = 0.0, double param6 = 0.0, double param7 = 0.0);
+    SendMavlinkCommandState(QState* parent, MAV_CMD command, double param1 = 0.0, double param2 = 0.0, double param3 = 0.0, double param4 = 0.0, double param5 = 0.0,
+                            double param6 = 0.0, double param7 = 0.0);
     SendMavlinkCommandState(QState* parent);
 
     void setup(MAV_CMD command, double param1 = 0.0, double param2 = 0.0, double param3 = 0.0, double param4 = 0.0, double param5 = 0.0, double param6 = 0.0, double param7 = 0.0);
@@ -30,14 +31,14 @@ private slots:
 private:
     static constexpr int _targetComponent = MAV_COMP_ID_AUTOPILOT1;
 
-    MAV_CMD     _command = MAV_CMD(0);
-    double      _param1 = 0.0;
-    double      _param2 = 0.0;
-    double      _param3 = 0.0;
-    double      _param4 = 0.0;
-    double      _param5 = 0.0;
-    double      _param6 = 0.0;
-    double      _param7 = 0.0;
-    bool        _configured = false;
+    MAV_CMD _command = MAV_CMD(0);
+    double _param1 = 0.0;
+    double _param2 = 0.0;
+    double _param3 = 0.0;
+    double _param4 = 0.0;
+    double _param5 = 0.0;
+    double _param6 = 0.0;
+    double _param7 = 0.0;
+    bool _configured = false;
     bool _sendingCommand = false;
 };

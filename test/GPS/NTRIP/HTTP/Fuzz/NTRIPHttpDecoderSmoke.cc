@@ -11,6 +11,7 @@
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 
 namespace {
+
 struct Seed
 {
     const char* name;
@@ -69,6 +70,7 @@ void exercise(const QByteArray& bytes)
 {
     LLVMFuzzerTestOneInput(reinterpret_cast<const uint8_t*>(bytes.constData()), static_cast<size_t>(bytes.size()));
 }
+
 }  // namespace
 
 int main(int argc, char* argv[])
@@ -106,7 +108,6 @@ int main(int argc, char* argv[])
         }
         exercise(bytes);
     }
-    std::printf("NTRIP HTTP fuzz smoke: %lld seeds, truncated prefixes, and 8 bounded byte streams passed\n",
-                static_cast<long long>(corpus.size()));
+    std::printf("NTRIP HTTP fuzz smoke: %lld seeds, truncated prefixes, and 8 bounded byte streams passed\n", static_cast<long long>(corpus.size()));
     return 0;
 }

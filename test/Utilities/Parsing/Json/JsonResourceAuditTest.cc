@@ -74,10 +74,7 @@ void JsonResourceAuditTest::_allResourceJsonParsesClean_test()
         QVERIFY2(file.open(QIODevice::ReadOnly), qPrintable(jsonPath));
         QJsonParseError parseError;
         const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseError);
-        QVERIFY2(parseError.error == QJsonParseError::NoError,
-                 qPrintable(QStringLiteral("%1: %2 at offset %3")
-                                .arg(jsonPath, parseError.errorString())
-                                .arg(parseError.offset)));
+        QVERIFY2(parseError.error == QJsonParseError::NoError, qPrintable(QStringLiteral("%1: %2 at offset %3").arg(jsonPath, parseError.errorString()).arg(parseError.offset)));
         // Non-object roots cannot carry a fileType and are out of audit scope
         if (!doc.isObject()) {
             continue;
@@ -122,13 +119,9 @@ void JsonResourceAuditTest::_allResourceJsonParsesClean_test()
         filesCheckedPerType[fileType]++;
     }
 
-    QVERIFY2(filesCheckedPerType.value(QLatin1String(FactMetaData::qgcFileType)) > 0,
-             "No FactMetaData JSON found in resources - resource iteration is broken");
-    QVERIFY2(filesCheckedPerType.value(QLatin1String(MissionCommandList::qgcFileType)) > 0,
-             "No MavCmdInfo JSON found in resources - resource iteration is broken");
-    QVERIFY2(
-        failures.isEmpty(),
-        qPrintable(QStringLiteral("Warnings parsing resource JSON:\n  %1").arg(failures.join(QStringLiteral("\n  ")))));
+    QVERIFY2(filesCheckedPerType.value(QLatin1String(FactMetaData::qgcFileType)) > 0, "No FactMetaData JSON found in resources - resource iteration is broken");
+    QVERIFY2(filesCheckedPerType.value(QLatin1String(MissionCommandList::qgcFileType)) > 0, "No MavCmdInfo JSON found in resources - resource iteration is broken");
+    QVERIFY2(failures.isEmpty(), qPrintable(QStringLiteral("Warnings parsing resource JSON:\n  %1").arg(failures.join(QStringLiteral("\n  ")))));
 }
 
 UT_REGISTER_TEST(JsonResourceAuditTest, TestLabel::Unit, TestLabel::Utilities)

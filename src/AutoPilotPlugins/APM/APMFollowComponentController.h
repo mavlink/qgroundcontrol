@@ -18,23 +18,23 @@ class APMFollowComponentController : public FactPanelController
     // clang-format on
 
 public:
-    explicit APMFollowComponentController(QObject *parent = nullptr);
+    explicit APMFollowComponentController(QObject* parent = nullptr);
     ~APMFollowComponentController();
 
-    Fact *angleFact() const { return _angleFact; }
-    Fact *distanceFact() const { return _distanceFact; }
-    Fact *heightFact() const { return _heightFact; }
+    Fact* angleFact() const { return _angleFact; }
+    Fact* distanceFact() const { return _distanceFact; }
+    Fact* heightFact() const { return _heightFact; }
     bool roverFirmware() const;
 
 private:
     QMap<QString, FactMetaData*> _metaDataMap;
 
-    SettingsFact *_angleFact = nullptr;
-    SettingsFact *_distanceFact = nullptr;
-    SettingsFact *_heightFact = nullptr;
+    SettingsFact* _angleFact = nullptr;
+    SettingsFact* _distanceFact = nullptr;
+    SettingsFact* _heightFact = nullptr;
 
-    static constexpr const char *_angleName = "angle";
-    static constexpr const char *_distanceName = "distance";
-    static constexpr const char *_heightName = "height";
-    static constexpr const char *_settingsGroup = "APMFollow";
+    static constexpr const char* _angleName = "angle";
+    static constexpr const char* _distanceName = "distance";
+    static constexpr const char* _heightName = "height";
+    static constexpr const char* _settingsGroup = "APMFollow";
 };

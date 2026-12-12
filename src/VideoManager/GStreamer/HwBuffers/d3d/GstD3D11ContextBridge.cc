@@ -3,7 +3,9 @@
 #if defined(QGC_HAS_GST_D3D_GPU_PATH)
 
 #include <d3d11.h>
+
 #include <gst/d3d11/gstd3d11.h>
+
 #include <rhi/qrhi.h>  // QRhi::Implementation enum only; no runtime use across threads
 
 #include "GstD3DContextBridge.h"

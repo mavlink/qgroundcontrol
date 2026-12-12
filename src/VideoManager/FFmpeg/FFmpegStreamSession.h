@@ -95,8 +95,7 @@ public:
 
     /// @p id names the session in the listener's calls and to @p recorder. Each video packet is a source frame of
     /// @p watchdog, noted on the session's thread.
-    FFmpegStreamSession(quint64 id, const Settings& settings, Listener& listener, FFmpegStreamRecorder& recorder,
-                        StreamWatchdog& watchdog);
+    FFmpegStreamSession(quint64 id, const Settings& settings, Listener& listener, FFmpegStreamRecorder& recorder, StreamWatchdog& watchdog);
     ~FFmpegStreamSession();
 
     FFmpegStreamSession(const FFmpegStreamSession&) = delete;

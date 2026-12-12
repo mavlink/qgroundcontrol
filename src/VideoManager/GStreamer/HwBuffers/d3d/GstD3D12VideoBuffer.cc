@@ -6,11 +6,12 @@
 #include <atomic>
 #include <d3d11_4.h>  // ID3D11Device5, ID3D11DeviceContext4, ID3D11Fence
 #include <d3d12.h>
+
 #include <gst/d3d12/gstd3d12.h>
-#include <rhi/qrhi_platform.h>
 
 #include <QtCore/QMutex>
 #include <QtCore/QMutexLocker>
+#include <rhi/qrhi_platform.h>
 
 #include "GstD3D11PictureCopy.h"
 #include "GstD3D12ContextBridge.h"
@@ -44,12 +45,14 @@ bool d3d11OpensD3D12(ID3D11Device* device)
     D3D11_FEATURE_DATA_D3D11_OPTIONS options = {};
     D3D11_FEATURE_DATA_D3D11_OPTIONS4 options4 = {};
     D3D11_FEATURE_DATA_D3D11_OPTIONS5 options5 = {};
+    // clang-format off
     return SUCCEEDED(device->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS5, &options5, sizeof(options5))) &&
            (options5.SharedResourceTier >= D3D11_SHARED_RESOURCE_TIER_2) &&
            SUCCEEDED(device->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS, &options, sizeof(options))) &&
            options.ExtendedResourceSharing &&
            SUCCEEDED(device->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS4, &options4, sizeof(options4))) &&
            options4.ExtendedNV12SharedTextureSupported;
+    // clang-format on
 }
 
 /// D3D12 pieces of GstD3DVideoBufferCommon's resolvePlanes().
@@ -80,10 +83,7 @@ public:
         return subIdx;
     }
 
-    static bool isArraySlice(Handle* resource, guint subIdx)
-    {
-        return subIdx > 0 || resource->GetDesc().DepthOrArraySize > 1;
-    }
+    static bool isArraySlice(Handle* resource, guint subIdx) { return subIdx > 0 || resource->GetDesc().DepthOrArraySize > 1; }
 
     // Block on the decoder's fence before reading, else QRhi samples mid-write while the decoder is still writing this
     // resource.
@@ -100,8 +100,7 @@ public:
     // textures, and its decoders copy a frame out of a reference-only array before they hand it on.
     static Handle* copySlice(Handle* /*resource*/, guint subIdx, int plane)
     {
-        QGC_HW_WARN_ONCE(GstD3D12Log,
-                         "resolve: plane" << plane << "is slice" << subIdx << "of a texture array — CPU fallback");
+        QGC_HW_WARN_ONCE(GstD3D12Log, "resolve: plane" << plane << "is slice" << subIdx << "of a texture array — CPU fallback");
         return nullptr;
     }
 };
@@ -112,9 +111,8 @@ bool onDevice(ID3D12Resource* resource, void* qrhiDevice)
 {
     IUnknown* owner = nullptr;
     IUnknown* device = nullptr;
-    const bool same = qrhiDevice && SUCCEEDED(resource->GetDevice(IID_PPV_ARGS(&owner))) &&
-                      SUCCEEDED(static_cast<IUnknown*>(qrhiDevice)->QueryInterface(IID_PPV_ARGS(&device))) &&
-                      (owner == device);
+    const bool same = qrhiDevice && SUCCEEDED(resource->GetDevice(IID_PPV_ARGS(&owner))) && SUCCEEDED(static_cast<IUnknown*>(qrhiDevice)->QueryInterface(IID_PPV_ARGS(&device))) &&
+        (owner == device);
     if (owner) {
         owner->Release();
     }
@@ -163,10 +161,7 @@ public:
 
     bool isValid() const noexcept { return _fence11 && _fence12; }
 
-    bool joins(ID3D11Device* device11, ID3D12Device* device12) const noexcept
-    {
-        return (_device11 == device11) && (_device12 == device12);
-    }
+    bool joins(ID3D11Device* device11, ID3D12Device* device12) const noexcept { return (_device11 == device11) && (_device12 == device12); }
 
     /// Queues a signal behind what @p context was given so far and submits it all; the value wait() takes, or 0 when
     /// the context can't signal. Render thread.
@@ -240,8 +235,7 @@ public:
         // The D3D12Convert bin negotiates single-plane formats only; anything else takes the CPU path, refused here on
         // the streaming thread rather than in importTextures().
         if (qtRendersWithD3D12() && !d3d12RhiSamples(format.pixelFormat())) {
-            QGC_HW_WARN_ONCE(GstD3D12Log,
-                             "resolve: multi-plane D3D12Memory" << format.pixelFormat() << "can't be sampled by QRhi");
+            QGC_HW_WARN_ONCE(GstD3D12Log, "resolve: multi-plane D3D12Memory" << format.pixelFormat() << "can't be sampled by QRhi");
             return;
         }
         D3D12PlaneResolver resolver;
@@ -265,8 +259,7 @@ public:
             return {};
         }
         if (!d3d12RhiSamples(_format.pixelFormat())) {
-            QGC_HW_WARN_ONCE(GstD3D12Log, "mapTextures: multi-plane D3D12Memory" << _format.pixelFormat()
-                                                                                 << "can't be sampled by QRhi");
+            QGC_HW_WARN_ONCE(GstD3D12Log, "mapTextures: multi-plane D3D12Memory" << _format.pixelFormat() << "can't be sampled by QRhi");
             return {};
         }
         // Also catches an unprimed bridge, which skips resolvePlanes()'s device guard: a resource of another device
@@ -294,8 +287,7 @@ private:
         // device; none opens for a resource on another adapter, or one whose heap isn't shared.
         auto* memory = reinterpret_cast<GstD3D12Memory*>(gst_buffer_peek_memory(buffer, 0));
         ID3D11Texture2D* const shared = gst_d3d12_memory_get_d3d11_texture(memory, device);
-        const std::shared_ptr<InteropFence> fence =
-            shared ? interopFence(device, gst_d3d12_device_get_device_handle(memory->device)) : nullptr;
+        const std::shared_ptr<InteropFence> fence = shared ? interopFence(device, gst_d3d12_device_get_device_handle(memory->device)) : nullptr;
         if (!fence) {
             QGC_HW_WARN_ONCE(GstD3D12Log,
                              "mapTextures: the decoder's resource can't be shared with QRhi's Direct3D 11 device "
@@ -303,8 +295,7 @@ private:
             return {};
         }
 
-        ID3D11Texture2D* const picture =
-            GstD3D11PictureCopy::copy(device, context, shared, 0, QRect(QPoint(0, 0), _format.frameSize()), old, 0);
+        ID3D11Texture2D* const picture = GstD3D11PictureCopy::copy(device, context, shared, 0, QRect(QPoint(0, 0), _format.frameSize()), old, 0);
         if (!picture) {
             QGC_HW_WARN_ONCE(GstD3D12Log, "mapTextures: CreateTexture2D for the picture copy failed");
             return {};
@@ -327,8 +318,7 @@ private:
 /// the sink to offer their memory.
 void probeDevice(QRhi& rhi)
 {
-    const auto* native =
-        (rhi.backend() == QRhi::D3D11) ? static_cast<const QRhiD3D11NativeHandles*>(rhi.nativeHandles()) : nullptr;
+    const auto* native = (rhi.backend() == QRhi::D3D11) ? static_cast<const QRhiD3D11NativeHandles*>(rhi.nativeHandles()) : nullptr;
     auto* device = native ? static_cast<ID3D11Device*>(native->dev) : nullptr;
     QGCRhiCapture::deviceSnapshot().d3d11OpensD3D12.store(device && d3d11OpensD3D12(device), std::memory_order_release);
 }

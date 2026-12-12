@@ -88,9 +88,7 @@ RecordedVideo readRecording(const QString& file)
 /// An FFmpegVideoReceiver playing @p uri into a VideoOutput, with spies on its signals.
 struct FFmpegReceiverUnderTest
 {
-    explicit FFmpegReceiverUnderTest(const QString& uri, bool autoReconnect = false,
-                                     std::chrono::seconds timeout = std::chrono::seconds(2),
-                                     bool softwareDecoding = false)
+    explicit FFmpegReceiverUnderTest(const QString& uri, bool autoReconnect = false, std::chrono::seconds timeout = std::chrono::seconds(2), bool softwareDecoding = false)
         : output(VideoTestHelpers::createVideoOutput(engine))
         , receiver(std::make_unique<FFmpegVideoReceiver>())
         , stateSpy(receiver.get(), &VideoReceiver::stateChanged)
@@ -104,11 +102,9 @@ struct FFmpegReceiverUnderTest
         receiver->setVideoOutput(output.get());
     }
 
-    [[nodiscard]] bool waitForState(VideoReceiver::State state,
-                                    std::chrono::milliseconds timeout = TestTimeout::longDuration()) const
+    [[nodiscard]] bool waitForState(VideoReceiver::State state, std::chrono::milliseconds timeout = TestTimeout::longDuration()) const
     {
-        return UnitTest::waitForCondition([this, state] { return receiver->state() == state; }, timeout,
-                                          u"receiver state");
+        return UnitTest::waitForCondition([this, state] { return receiver->state() == state; }, timeout, u"receiver state");
     }
 
     /// Frames reach the output and the stats measure them: a sample this short can be one without a frame.
@@ -144,8 +140,7 @@ bool FFmpegVideoReceiverStreamTest::_sessionsEnded(const FFmpegVideoReceiver& re
 void FFmpegVideoReceiverStreamTest::_ignoreRtspServerLogs()
 {
     // As in QtMultimediaVideoReceiverStreamTest: a gst-rtsp-server defect, seen on a loaded macOS host.
-    ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("poll\\(2\\) failed due to: Bad file descriptor")));
+    ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtWarningMsg, QRegularExpression(QStringLiteral("poll\\(2\\) failed due to: Bad file descriptor")));
 }
 
 void FFmpegVideoReceiverStreamTest::_testChosenByBackendSetting()
@@ -191,8 +186,7 @@ void FFmpegVideoReceiverStreamTest::_testPlaysMockStreams()
 
     // For UDP the receiver listens and the server sends to it; servers listen on a free port.
     MockVideoStreamServer server;
-    const bool receiverListens =
-        (type == StreamType::RtpUdpH264) || (type == StreamType::RtpUdpH265) || (type == StreamType::MpegTsUdp);
+    const bool receiverListens = (type == StreamType::RtpUdpH264) || (type == StreamType::RtpUdpH265) || (type == StreamType::MpegTsUdp);
     QVERIFY(server.start(type, QStringLiteral("127.0.0.1"), receiverListens ? freeUdpPort() : 0));
     QUrl uri(server.servedUri());
     if (overTcp) {
@@ -209,8 +203,7 @@ void FFmpegVideoReceiverStreamTest::_testPlaysMockStreams()
     // The server sends a keyframe a second.
     QTRY_VERIFY_WITH_TIMEOUT(stream.receiver->stats().keyframeIntervalMs > 0, TestTimeout::longMs());
     const VideoStreamStats stats = stream.receiver->stats();
-    QVERIFY2((stats.keyframeIntervalMs > 500) && (stats.keyframeIntervalMs < 2000),
-             qPrintable(QString::number(stats.keyframeIntervalMs)));
+    QVERIFY2((stats.keyframeIntervalMs > 500) && (stats.keyframeIntervalMs < 2000), qPrintable(QString::number(stats.keyframeIntervalMs)));
     QCOMPARE(stats.codec, codec);
     QVERIFY(!stats.decoder.isEmpty());
     QVERIFY(stats.fps > 0);
@@ -249,8 +242,7 @@ void FFmpegVideoReceiverStreamTest::_testStopWhileConnectingIsPrompt()
     QSignalSpy connected(&server, &QTcpServer::newConnection);
     const bool listens = (scheme == QStringLiteral("udp"));
     const quint16 udpPort = listens ? freeUdpPort() : 0;
-    const QString uri = listens ? QStringLiteral("udp://127.0.0.1:%1").arg(udpPort)
-                                : QStringLiteral("%1://127.0.0.1:%2/test").arg(scheme).arg(server.serverPort());
+    const QString uri = listens ? QStringLiteral("udp://127.0.0.1:%1").arg(udpPort) : QStringLiteral("%1://127.0.0.1:%2/test").arg(scheme).arg(server.serverPort());
 
     // FFmpeg would wait this long for an answer by itself.
     FFmpegReceiverUnderTest stream(uri, false, std::chrono::seconds(30));
@@ -274,8 +266,7 @@ void FFmpegVideoReceiverStreamTest::_testStopWhileConnectingIsPrompt()
     stream.receiver->setActive(false);
     QCOMPARE(stream.receiver->state(), VideoReceiver::State::Stopped);
     // The session's thread, blocked in FFmpeg, ends as soon as FFmpeg asks the interrupt callback.
-    QVERIFY(UnitTest::waitForCondition([&stream] { return _sessionsEnded(*stream.receiver); },
-                                       TestTimeout::shortDuration(), u"session ended"));
+    QVERIFY(UnitTest::waitForCondition([&stream] { return _sessionsEnded(*stream.receiver); }, TestTimeout::shortDuration(), u"session ended"));
     QVERIFY2(stopping.elapsed() < TestTimeout::shortMs(), qPrintable(QString::number(stopping.elapsed())));
     QVERIFY(stream.errorSpy.isEmpty());
 }
@@ -321,9 +312,7 @@ void FFmpegVideoReceiverStreamTest::_testRecordsStream()
     QTRY_COMPARE_WITH_TIMEOUT(startedSpy.count(), 1, TestTimeout::longMs());
     QCOMPARE(startedSpy.first().first().toString(), file);
     // Two seconds of the stream, as the statistics tell.
-    QTRY_VERIFY_WITH_TIMEOUT(
-        (stream.receiver->stats().recordingMs > 2000) && (stream.receiver->stats().recordingBytes > 0),
-        TestTimeout::longMs());
+    QTRY_VERIFY_WITH_TIMEOUT((stream.receiver->stats().recordingMs > 2000) && (stream.receiver->stats().recordingBytes > 0), TestTimeout::longMs());
     const qint64 recordedMs = stream.receiver->stats().recordingMs;
     stream.receiver->stopRecording();
     QVERIFY(!stream.receiver->recording());
@@ -339,10 +328,8 @@ void FFmpegVideoReceiverStreamTest::_testRecordsStream()
     QCOMPARE(video.size, QSize(1280, 720));
     QVERIFY2(video.frames >= 30, qPrintable(QString::number(video.frames)));
     // The stream's times, from the first keyframe on: no more than the recording took, and its 30 frames a second.
-    QVERIFY2((video.durationMs >= 1000) && (video.durationMs <= recordedMs + 2000),
-             qPrintable(QStringLiteral("%1 ms of %2").arg(video.durationMs).arg(recordedMs)));
-    QVERIFY2(qAbs((video.frames * 1000.0 / 30.0) - video.durationMs) < 500,
-             qPrintable(QStringLiteral("%1 frames in %2 ms").arg(video.frames).arg(video.durationMs)));
+    QVERIFY2((video.durationMs >= 1000) && (video.durationMs <= recordedMs + 2000), qPrintable(QStringLiteral("%1 ms of %2").arg(video.durationMs).arg(recordedMs)));
+    QVERIFY2(qAbs((video.frames * 1000.0 / 30.0) - video.durationMs) < 500, qPrintable(QStringLiteral("%1 frames in %2 ms").arg(video.frames).arg(video.durationMs)));
     // MP4 and MOV in fragments, which a crash leaves readable up to the last one.
     if (fileFormat != VideoReceiver::FileFormat::Mkv) {
         QFile recorded(file);
@@ -416,8 +403,7 @@ void FFmpegVideoReceiverStreamTest::_testOutputSetAgainWaitsForKeyframe()
     stream.receiver->setVideoOutput(nullptr);
     sender.holdKeyframes(true);
     const int framesSent = sender.frames();
-    QVERIFY(UnitTest::waitForCondition([&sender, framesSent] { return sender.frames() >= (framesSent + 10); },
-                                       TestTimeout::mediumDuration(), u"frames sent without an output"));
+    QVERIFY(UnitTest::waitForCondition([&sender, framesSent] { return sender.frames() >= (framesSent + 10); }, TestTimeout::mediumDuration(), u"frames sent without an output"));
     stream.stateSpy.clear();
     stream.receiver->setVideoOutput(stream.output.get());
     QVERIFY_NO_SIGNAL_WAIT(stream.stateSpy, kKeyframeWaitMs);

@@ -2,6 +2,8 @@
 
 #include <array>
 
+#include <SDL3/SDL.h>
+
 #include <QtCore/QMetaObject>
 #include <QtCore/QMutex>
 #include <QtCore/QSettings>
@@ -11,12 +13,11 @@
 #include "JoystickSettings.h"
 #include "QGCLoggingCategory.h"
 #include "SDLJoystick.h"
-#include <SDL3/SDL.h>
 
 // This is used for testing manual control extensions which require additional axes but all you have is a gamepad/joystick with limited axes.
 // Only available on debug builds.
 #ifdef QT_DEBUG
-//#define TEST_WITH_VIRTUAL_AXES
+// #define TEST_WITH_VIRTUAL_AXES
 #endif
 
 QGC_LOGGING_CATEGORY(JoystickSDLLog, "Joystick.JoystickSDL")
@@ -29,11 +30,11 @@ static QMap<QString, Joystick*> s_discoveryCache;
 static QMutex s_discoveryCacheMutex;
 
 /// SDL event watcher - uses Qt::QueuedConnection for thread safety
-static bool sdlEventWatcher(void *userdata, SDL_Event *event)
+static bool sdlEventWatcher(void* userdata, SDL_Event* event)
 {
     Q_UNUSED(userdata);
 
-    JoystickManager *manager = JoystickManager::instance();
+    JoystickManager* manager = JoystickManager::instance();
     if (!manager) {
         return true;
     }
@@ -56,51 +57,32 @@ static bool sdlEventWatcher(void *userdata, SDL_Event *event)
         break;
 
     case SDL_EVENT_JOYSTICK_BATTERY_UPDATED:
-        qCDebug(JoystickSDLLog) << "Battery updated for joystick" << event->jbattery.which
-                                << "state:" << event->jbattery.state
-                                << "percent:" << event->jbattery.percent;
-        QMetaObject::invokeMethod(manager, "_handleBatteryUpdated",
-                                  Qt::QueuedConnection,
-                                  Q_ARG(int, static_cast<int>(event->jbattery.which)));
+        qCDebug(JoystickSDLLog) << "Battery updated for joystick" << event->jbattery.which << "state:" << event->jbattery.state << "percent:" << event->jbattery.percent;
+        QMetaObject::invokeMethod(manager, "_handleBatteryUpdated", Qt::QueuedConnection, Q_ARG(int, static_cast<int>(event->jbattery.which)));
         break;
 
     case SDL_EVENT_GAMEPAD_REMAPPED:
         qCDebug(JoystickSDLLog) << "Gamepad remapped:" << event->gdevice.which;
-        QMetaObject::invokeMethod(manager, "_handleGamepadRemapped",
-                                  Qt::QueuedConnection,
-                                  Q_ARG(int, static_cast<int>(event->gdevice.which)));
+        QMetaObject::invokeMethod(manager, "_handleGamepadRemapped", Qt::QueuedConnection, Q_ARG(int, static_cast<int>(event->gdevice.which)));
         break;
 
     case SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN:
     case SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION:
     case SDL_EVENT_GAMEPAD_TOUCHPAD_UP:
-        QMetaObject::invokeMethod(manager, "_handleTouchpadEvent",
-                                  Qt::QueuedConnection,
-                                  Q_ARG(int, static_cast<int>(event->gtouchpad.which)),
-                                  Q_ARG(int, event->gtouchpad.touchpad),
-                                  Q_ARG(int, event->gtouchpad.finger),
-                                  Q_ARG(bool, event->type != SDL_EVENT_GAMEPAD_TOUCHPAD_UP),
-                                  Q_ARG(float, event->gtouchpad.x),
-                                  Q_ARG(float, event->gtouchpad.y),
-                                  Q_ARG(float, event->gtouchpad.pressure));
+        QMetaObject::invokeMethod(manager, "_handleTouchpadEvent", Qt::QueuedConnection, Q_ARG(int, static_cast<int>(event->gtouchpad.which)),
+                                  Q_ARG(int, event->gtouchpad.touchpad), Q_ARG(int, event->gtouchpad.finger), Q_ARG(bool, event->type != SDL_EVENT_GAMEPAD_TOUCHPAD_UP),
+                                  Q_ARG(float, event->gtouchpad.x), Q_ARG(float, event->gtouchpad.y), Q_ARG(float, event->gtouchpad.pressure));
         break;
 
     case SDL_EVENT_GAMEPAD_SENSOR_UPDATE:
-        QMetaObject::invokeMethod(manager, "_handleSensorUpdate",
-                                  Qt::QueuedConnection,
-                                  Q_ARG(int, static_cast<int>(event->gsensor.which)),
-                                  Q_ARG(int, event->gsensor.sensor),
-                                  Q_ARG(float, event->gsensor.data[0]),
-                                  Q_ARG(float, event->gsensor.data[1]),
-                                  Q_ARG(float, event->gsensor.data[2]));
+        QMetaObject::invokeMethod(manager, "_handleSensorUpdate", Qt::QueuedConnection, Q_ARG(int, static_cast<int>(event->gsensor.which)), Q_ARG(int, event->gsensor.sensor),
+                                  Q_ARG(float, event->gsensor.data[0]), Q_ARG(float, event->gsensor.data[1]), Q_ARG(float, event->gsensor.data[2]));
         break;
 
     case SDL_EVENT_JOYSTICK_UPDATE_COMPLETE:
     case SDL_EVENT_GAMEPAD_UPDATE_COMPLETE:
-        QMetaObject::invokeMethod(manager, "_handleUpdateComplete",
-                                  Qt::QueuedConnection,
-                                  Q_ARG(int, static_cast<int>(event->common.type == SDL_EVENT_GAMEPAD_UPDATE_COMPLETE
-                                                              ? event->gdevice.which : event->jdevice.which)));
+        QMetaObject::invokeMethod(manager, "_handleUpdateComplete", Qt::QueuedConnection,
+                                  Q_ARG(int, static_cast<int>(event->common.type == SDL_EVENT_GAMEPAD_UPDATE_COMPLETE ? event->gdevice.which : event->jdevice.which)));
         break;
 
     default:
@@ -110,8 +92,8 @@ static bool sdlEventWatcher(void *userdata, SDL_Event *event)
     return true;
 }
 
-JoystickSDL::JoystickSDL(const QString& name, const QList<int>& gamepadAxes, const QList<int>& nonGamepadAxes,
-                         int buttonCount, int hatCount, int instanceId, bool rawJoystickMode, QObject* parent)
+JoystickSDL::JoystickSDL(const QString& name, const QList<int>& gamepadAxes, const QList<int>& nonGamepadAxes, int buttonCount, int hatCount, int instanceId, bool rawJoystickMode,
+                         QObject* parent)
     : Joystick(name,
                static_cast<int>(gamepadAxes.length() + nonGamepadAxes.length())
 #ifdef TEST_WITH_VIRTUAL_AXES
@@ -147,7 +129,7 @@ quint64 JoystickSDL::_getProperties() const
     return 0;
 }
 
-bool JoystickSDL::_checkVirtualJoystick(const char *methodName) const
+bool JoystickSDL::_checkVirtualJoystick(const char* methodName) const
 {
     if (!_sdlJoystick) {
         qCWarning(JoystickSDLLog) << methodName << "called with null joystick";
@@ -160,7 +142,7 @@ bool JoystickSDL::_checkVirtualJoystick(const char *methodName) const
     return true;
 }
 
-bool JoystickSDL::_hasGamepadCapability(const char *propertyName) const
+bool JoystickSDL::_hasGamepadCapability(const char* propertyName) const
 {
     if (_sdlGamepad) {
         SDL_PropertiesID props = SDL_GetGamepadProperties(_sdlGamepad);
@@ -252,8 +234,7 @@ bool JoystickSDL::_effectiveRawJoystickMode(const QString& name, int instanceId)
     // Pin the list decision at first sight: from then on the explicit key wins, so state stored
     // later (button assignments, calibration-flag changes) can't be mistaken for legacy gamepad
     // settings made before the list applied.
-    if (_isKnownRCTransmitter(SDLJoystick::getVendorForInstanceId(instanceId),
-                              SDLJoystick::getProductForInstanceId(instanceId))) {
+    if (_isKnownRCTransmitter(SDLJoystick::getVendorForInstanceId(instanceId), SDLJoystick::getProductForInstanceId(instanceId))) {
         settings.setValue(JoystickSettings::rawJoystickName, true);
         return true;
     }
@@ -285,7 +266,7 @@ QMap<QString, Joystick*> JoystickSDL::discover()
     SDLJoystick::JoystickLock lock;
 
     int count = 0;
-    SDL_JoystickID *ids = SDL_GetJoysticks(&count);
+    SDL_JoystickID* ids = SDL_GetJoysticks(&count);
     if (!ids) {
         qCWarning(JoystickSDLLog) << "SDL_GetJoysticks failed:" << SDL_GetError();
         return current;
@@ -295,22 +276,16 @@ QMap<QString, Joystick*> JoystickSDL::discover()
     for (int n = 0; n < count; ++n) {
         const int instanceId = static_cast<int>(ids[n]);
         const QString joystickName = SDLJoystick::getNameForInstanceId(instanceId);
-        qCDebug(JoystickSDLLog) << "  [" << n << "] ID:" << ids[n] << "Name:" << joystickName
-                                << "IsGamepad:" << SDL_IsGamepad(ids[n])
-                                << "GUID:" << SDLJoystick::getGUIDForInstanceId(instanceId) << "Vendor:"
-                                << QStringLiteral("0x%1").arg(SDLJoystick::getVendorForInstanceId(instanceId), 4, 16,
-                                                              QLatin1Char('0'))
-                                << "Product:"
-                                << QStringLiteral("0x%1").arg(SDLJoystick::getProductForInstanceId(instanceId), 4, 16,
-                                                              QLatin1Char('0'))
+        qCDebug(JoystickSDLLog) << "  [" << n << "] ID:" << ids[n] << "Name:" << joystickName << "IsGamepad:" << SDL_IsGamepad(ids[n])
+                                << "GUID:" << SDLJoystick::getGUIDForInstanceId(instanceId)
+                                << "Vendor:" << QStringLiteral("0x%1").arg(SDLJoystick::getVendorForInstanceId(instanceId), 4, 16, QLatin1Char('0'))
+                                << "Product:" << QStringLiteral("0x%1").arg(SDLJoystick::getProductForInstanceId(instanceId), 4, 16, QLatin1Char('0'))
                                 << "Type:" << SDLJoystick::getTypeForInstanceId(instanceId);
     }
     // A user-supplied mapping is the usual fix when SDL's built-in mapping binds a stick to a trigger
-    qCDebug(JoystickSDLLog) << "User gamepad mapping file (create to override built-in mappings):"
-                            << SDLJoystick::userMappingsFilePath()
+    qCDebug(JoystickSDLLog) << "User gamepad mapping file (create to override built-in mappings):" << SDLJoystick::userMappingsFilePath()
                             << "SDL_GAMECONTROLLERCONFIG set:" << qEnvironmentVariableIsSet("SDL_GAMECONTROLLERCONFIG")
-                            << "SDL_GAMECONTROLLERCONFIG_FILE set:"
-                            << qEnvironmentVariableIsSet("SDL_GAMECONTROLLERCONFIG_FILE");
+                            << "SDL_GAMECONTROLLERCONFIG_FILE set:" << qEnvironmentVariableIsSet("SDL_GAMECONTROLLERCONFIG_FILE");
 
     for (int n = 0; n < count; ++n) {
         const SDL_JoystickID jid = ids[n];
@@ -324,7 +299,7 @@ QMap<QString, Joystick*> JoystickSDL::discover()
         // Check cache by instance ID (reconnection of same device)
         bool foundInCache = false;
         for (auto it = previous.begin(); it != previous.end(); ++it) {
-            auto *cachedJs = static_cast<JoystickSDL*>(it.value());
+            auto* cachedJs = static_cast<JoystickSDL*>(it.value());
             if (static_cast<SDL_JoystickID>(cachedJs->instanceId()) == jid) {
                 const bool sameDevice = cachedJs->name() == baseName;
                 if (sameDevice && (cachedJs->rawJoystickMode() == _effectiveRawJoystickMode(it.key(), instanceId))) {
@@ -379,9 +354,7 @@ QMap<QString, Joystick*> JoystickSDL::discover()
             QSettings settings;
             settings.beginGroup(JoystickSettings::settingsGroupName(name));
             qCDebug(JoystickSDLLog) << "Treating" << name << "as raw joystick (gamepad mapping ignored):"
-                                    << (settings.contains(JoystickSettings::rawJoystickName)
-                                            ? "per-device setting"
-                                            : "known RC transmitter VID:PID");
+                                    << (settings.contains(JoystickSettings::rawJoystickName) ? "per-device setting" : "known RC transmitter VID:PID");
         }
 
         if (SDL_IsGamepad(jid) && !rawJoystickMode) {
@@ -409,23 +382,20 @@ QMap<QString, Joystick*> JoystickSDL::discover()
             // by both the sdlJoystick interface and the sdlGamepad interface. If this is the case,
             // We'll only show the sdlGamepad interface version of the axis to the user.
             int bindingCount = 0;
-            SDL_GamepadBinding **bindings = SDL_GetGamepadBindings(tmpGamepad, &bindingCount);
+            SDL_GamepadBinding** bindings = SDL_GetGamepadBindings(tmpGamepad, &bindingCount);
             if (bindings) {
                 for (int i = 0; i < bindingCount; ++i) {
-                    SDL_GamepadBinding *binding = bindings[i];
+                    SDL_GamepadBinding* binding = bindings[i];
                     if (binding && binding->input_type == SDL_GAMEPAD_BINDTYPE_AXIS && binding->output_type == SDL_GAMEPAD_BINDTYPE_AXIS) {
                         joyAxesMappedToGamepad.insert(binding->input.axis.axis);
 
                         const SDL_GamepadAxis outAxis = binding->output.axis.axis;
-                        const bool isTrigger =
-                            outAxis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || outAxis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
+                        const bool isTrigger = outAxis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || outAxis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
                         // Trigger outputs are reported 0..32767, so a stick bound here only shows half its travel
-                        qCDebug(JoystickSDLLog)
-                            << "  Axis binding raw axis" << binding->input.axis.axis << "["
-                            << binding->input.axis.axis_min << ".." << binding->input.axis.axis_max << "]"
-                            << "->" << SDL_GetGamepadStringForAxis(outAxis) << "[" << binding->output.axis.axis_min
-                            << ".." << binding->output.axis.axis_max << "]"
-                            << (isTrigger ? "(trigger: half-range output)" : "");
+                        qCDebug(JoystickSDLLog) << "  Axis binding raw axis" << binding->input.axis.axis << "[" << binding->input.axis.axis_min << ".."
+                                                << binding->input.axis.axis_max << "]"
+                                                << "->" << SDL_GetGamepadStringForAxis(outAxis) << "[" << binding->output.axis.axis_min << ".." << binding->output.axis.axis_max
+                                                << "]" << (isTrigger ? "(trigger: half-range output)" : "");
                     }
                 }
                 SDL_free(bindings);
@@ -436,7 +406,7 @@ QMap<QString, Joystick*> JoystickSDL::discover()
             SDL_CloseGamepad(tmpGamepad);
         }
 
-        SDL_Joystick *tmpJoy = SDL_OpenJoystick(jid);
+        SDL_Joystick* tmpJoy = SDL_OpenJoystick(jid);
         if (!tmpJoy) {
             qCWarning(JoystickSDLLog) << "Failed to open joystick" << jid << SDL_GetError();
             continue;
@@ -456,22 +426,19 @@ QMap<QString, Joystick*> JoystickSDL::discover()
 
         QStringList gamepadAxisNames;
         for (int gamepadAxis : gamepadAxes) {
-            gamepadAxisNames.append(
-                QString::fromUtf8(SDL_GetGamepadStringForAxis(static_cast<SDL_GamepadAxis>(gamepadAxis))));
+            gamepadAxisNames.append(QString::fromUtf8(SDL_GetGamepadStringForAxis(static_cast<SDL_GamepadAxis>(gamepadAxis))));
         }
-        qCDebug(JoystickSDLLog) << "Creating JoystickSDL for" << name << "jid:" << jid << "rawAxisCount:" << axisCount
-                                << "gamepadAxes (QGC axis 0..):" << gamepadAxisNames
+        qCDebug(JoystickSDLLog) << "Creating JoystickSDL for" << name << "jid:" << jid << "rawAxisCount:" << axisCount << "gamepadAxes (QGC axis 0..):" << gamepadAxisNames
                                 << "nonGamepadAxes (raw, appended after):" << nonGamepadAxes;
 
-        current[name] = new JoystickSDL(name, gamepadAxes, nonGamepadAxes, qMax(0, buttonCount), qMax(0, hatCount),
-                                        instanceId, rawJoystickMode);
+        current[name] = new JoystickSDL(name, gamepadAxes, nonGamepadAxes, qMax(0, buttonCount), qMax(0, hatCount), instanceId, rawJoystickMode);
     }
 
     SDL_free(ids);
 
     qCDebug(JoystickSDLLog) << "Discovered" << current.size() << "joysticks:";
     for (auto it = current.begin(); it != current.end(); ++it) {
-        auto *js = static_cast<JoystickSDL*>(it.value());
+        auto* js = static_cast<JoystickSDL*>(it.value());
         qCDebug(JoystickSDLLog) << "  " << it.key() << "instanceId:" << js->instanceId();
     }
 
@@ -506,8 +473,7 @@ bool JoystickSDL::_open()
         return false;
     }
 
-    qCDebug(JoystickSDLLog) << "Opened" << SDL_GetJoystickName(_sdlJoystick) << "joystick at" << _sdlJoystick << "via"
-                            << (_sdlGamepad ? "gamepad API" : "joystick API");
+    qCDebug(JoystickSDLLog) << "Opened" << SDL_GetJoystickName(_sdlJoystick) << "joystick at" << _sdlJoystick << "via" << (_sdlGamepad ? "gamepad API" : "joystick API");
 
     // Rest values expose half-range trigger bindings: a centered stick bound to a trigger rests near 16384, not 0
     SDL_UpdateJoysticks();
@@ -525,11 +491,9 @@ bool JoystickSDL::_open()
         static constexpr int kTriggerRestSuspectThreshold = 8000;
         for (int axis = 0; axis < _gamepadAxes.length(); axis++) {
             const auto gamepadAxis = static_cast<SDL_GamepadAxis>(_gamepadAxes[axis]);
-            const bool isTrigger =
-                (gamepadAxis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER) || (gamepadAxis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+            const bool isTrigger = (gamepadAxis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER) || (gamepadAxis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
             if (isTrigger && (restValues[axis] > kTriggerRestSuspectThreshold)) {
-                qCDebug(JoystickSDLLog) << "Trigger-bound axis" << axis << "rests at" << restValues[axis]
-                                        << "- possible RC transmitter misdetected as gamepad";
+                qCDebug(JoystickSDLLog) << "Trigger-bound axis" << axis << "rests at" << restValues[axis] << "- possible RC transmitter misdetected as gamepad";
                 suspect = true;
             }
         }
@@ -690,8 +654,7 @@ bool JoystickSDL::hasLED() const
     if (props == 0) {
         return false;
     }
-    return SDL_GetBooleanProperty(props, SDL_PROP_JOYSTICK_CAP_RGB_LED_BOOLEAN, false) ||
-           SDL_GetBooleanProperty(props, SDL_PROP_JOYSTICK_CAP_MONO_LED_BOOLEAN, false);
+    return SDL_GetBooleanProperty(props, SDL_PROP_JOYSTICK_CAP_RGB_LED_BOOLEAN, false) || SDL_GetBooleanProperty(props, SDL_PROP_JOYSTICK_CAP_MONO_LED_BOOLEAN, false);
 }
 
 void JoystickSDL::rumble(quint16 lowFreq, quint16 highFreq, quint32 durationMs)
@@ -729,7 +692,7 @@ void JoystickSDL::setLED(quint8 red, quint8 green, quint8 blue)
     }
 }
 
-bool JoystickSDL::sendEffect(const QByteArray &data)
+bool JoystickSDL::sendEffect(const QByteArray& data)
 {
     if (_sdlGamepad && !data.isEmpty()) {
         if (!SDL_SendGamepadEffect(_sdlGamepad, data.constData(), static_cast<int>(data.size()))) {
@@ -775,7 +738,7 @@ quint16 JoystickSDL::productId() const
 QString JoystickSDL::serial() const
 {
     if (_sdlJoystick) {
-        const char *serialStr = SDL_GetJoystickSerial(_sdlJoystick);
+        const char* serialStr = SDL_GetJoystickSerial(_sdlJoystick);
         if (serialStr) {
             return QString::fromUtf8(serialStr);
         }
@@ -816,7 +779,7 @@ QString JoystickSDL::deviceType() const
 QString JoystickSDL::path() const
 {
     if (_sdlJoystick) {
-        const char *devicePath = SDL_GetJoystickPath(_sdlJoystick);
+        const char* devicePath = SDL_GetJoystickPath(_sdlJoystick);
         if (devicePath) {
             return QString::fromUtf8(devicePath);
         }
@@ -965,7 +928,7 @@ QString JoystickSDL::axisLabel(int axis) const
 
     // Check gamepad axes first
     if (_sdlGamepad && axis < _gamepadAxes.length()) {
-        const char *label = SDL_GetGamepadStringForAxis(static_cast<SDL_GamepadAxis>(_gamepadAxes[axis]));
+        const char* label = SDL_GetGamepadStringForAxis(static_cast<SDL_GamepadAxis>(_gamepadAxes[axis]));
         if (label) {
             return QString::fromUtf8(label);
         }
@@ -984,7 +947,7 @@ QString JoystickSDL::axisLabel(int axis) const
 QString JoystickSDL::buttonLabel(int button) const
 {
     if (_sdlGamepad && button >= 0 && button < SDL_GAMEPAD_BUTTON_COUNT) {
-        const char *label = SDL_GetGamepadStringForButton(static_cast<SDL_GamepadButton>(button));
+        const char* label = SDL_GetGamepadStringForButton(static_cast<SDL_GamepadButton>(button));
         if (label) {
             return QString::fromUtf8(label);
         }
@@ -999,7 +962,7 @@ QString JoystickSDL::buttonLabel(int button) const
 QString JoystickSDL::getMapping() const
 {
     if (_sdlGamepad) {
-        char *mapping = SDL_GetGamepadMapping(_sdlGamepad);
+        char* mapping = SDL_GetGamepadMapping(_sdlGamepad);
         if (mapping) {
             QString result = QString::fromUtf8(mapping);
             SDL_free(mapping);
@@ -1009,7 +972,7 @@ QString JoystickSDL::getMapping() const
     return QString();
 }
 
-bool JoystickSDL::addMapping(const QString &mapping)
+bool JoystickSDL::addMapping(const QString& mapping)
 {
     if (mapping.isEmpty()) {
         return false;
@@ -1037,9 +1000,8 @@ QVariantMap JoystickSDL::getAxisBinding(int axis) const
     // Gamepad axes have bindings
     if (_sdlGamepad && axis < _gamepadAxes.length()) {
         const SDL_GamepadAxis gamepadAxis = static_cast<SDL_GamepadAxis>(_gamepadAxes[axis]);
-        return SDLJoystick::findBinding(_sdlGamepad, [gamepadAxis](const SDL_GamepadBinding *binding) {
-            return binding->output_type == SDL_GAMEPAD_BINDTYPE_AXIS &&
-                   binding->output.axis.axis == gamepadAxis;
+        return SDLJoystick::findBinding(_sdlGamepad, [gamepadAxis](const SDL_GamepadBinding* binding) {
+            return binding->output_type == SDL_GAMEPAD_BINDTYPE_AXIS && binding->output.axis.axis == gamepadAxis;
         });
     }
 
@@ -1067,10 +1029,8 @@ QVariantMap JoystickSDL::getButtonBinding(int button) const
     }
 
     const SDL_GamepadButton gamepadButton = static_cast<SDL_GamepadButton>(button);
-    return SDLJoystick::findBinding(_sdlGamepad, [gamepadButton](const SDL_GamepadBinding *binding) {
-        return binding->output_type == SDL_GAMEPAD_BINDTYPE_BUTTON &&
-               binding->output.button == gamepadButton;
-    });
+    return SDLJoystick::findBinding(
+        _sdlGamepad, [gamepadButton](const SDL_GamepadBinding* binding) { return binding->output_type == SDL_GAMEPAD_BINDTYPE_BUTTON && binding->output.button == gamepadButton; });
 }
 
 //-----------------------------------------------------------------------------
@@ -1265,9 +1225,9 @@ bool JoystickSDL::hasAxis(int axis) const
     if (_sdlJoystick) {
         const int totalAxes = _gamepadAxes.length() + _nonGamepadAxes.length()
 #ifdef TEST_WITH_VIRTUAL_AXES
-                            + 2  // Add 2 virtual axes for testing
+            + 2  // Add 2 virtual axes for testing
 #endif
-                            ;
+            ;
         return axis >= 0 && axis < totalAxes;
     }
     return false;
@@ -1396,14 +1356,14 @@ void JoystickSDL::hapticRumbleStop()
 // Mapping Utilities
 //-----------------------------------------------------------------------------
 
-QString JoystickSDL::getMappingForGUID(const QString &guid) const
+QString JoystickSDL::getMappingForGUID(const QString& guid) const
 {
     if (guid.isEmpty()) {
         return QString();
     }
 
     SDL_GUID sdlGuid = SDL_StringToGUID(qPrintable(guid));
-    char *mapping = SDL_GetGamepadMappingForGUID(sdlGuid);
+    char* mapping = SDL_GetGamepadMappingForGUID(sdlGuid);
     if (mapping) {
         QString result = QString::fromUtf8(mapping);
         SDL_free(mapping);
@@ -1509,7 +1469,7 @@ QVariantMap JoystickSDL::getAxisInitialState(int axis) const
 // Per-Device Custom Mapping
 //-----------------------------------------------------------------------------
 
-bool JoystickSDL::setMapping(const QString &mapping)
+bool JoystickSDL::setMapping(const QString& mapping)
 {
     if (!_sdlGamepad || mapping.isEmpty()) {
         return false;
@@ -1551,9 +1511,8 @@ bool JoystickSDL::setVirtualTouchpad(int touchpad, int finger, bool down, float 
     const float clampedPressure = qBound(0.0f, pressure, 1.0f);
 
     if (x != clampedX || y != clampedY || pressure != clampedPressure) {
-        qCDebug(JoystickSDLLog) << "Virtual touchpad coordinates clamped: x" << x << "->" << clampedX
-                                << "y" << y << "->" << clampedY
-                                << "pressure" << pressure << "->" << clampedPressure;
+        qCDebug(JoystickSDLLog) << "Virtual touchpad coordinates clamped: x" << x << "->" << clampedX << "y" << y << "->" << clampedY << "pressure" << pressure << "->"
+                                << clampedPressure;
     }
 
     if (!SDL_SetJoystickVirtualTouchpad(_sdlJoystick, touchpad, finger, down, clampedX, clampedY, clampedPressure)) {
@@ -1581,14 +1540,14 @@ bool JoystickSDL::sendVirtualSensorData(int sensorType, float x, float y, float 
 // Cached Sensor Data (Event-Driven Updates)
 //-----------------------------------------------------------------------------
 
-void JoystickSDL::updateCachedGyroData(const QVector3D &data)
+void JoystickSDL::updateCachedGyroData(const QVector3D& data)
 {
     _cachedGyroData = data;
     _gyroDataCached = true;
     emit gyroscopeDataUpdated(data);
 }
 
-void JoystickSDL::updateCachedAccelData(const QVector3D &data)
+void JoystickSDL::updateCachedAccelData(const QVector3D& data)
 {
     _cachedAccelData = data;
     _accelDataCached = true;

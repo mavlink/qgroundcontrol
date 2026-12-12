@@ -20,9 +20,8 @@ namespace GStreamer {
 
 void forEachVideoDecoderFactory(GstRank minRank, const std::function<void(GstElementFactory*)>& visitor)
 {
-    GList* factories = gst_element_factory_list_get_elements(
-        static_cast<GstElementFactoryListType>(GST_ELEMENT_FACTORY_TYPE_DECODER | GST_ELEMENT_FACTORY_TYPE_MEDIA_VIDEO),
-        minRank);
+    GList* factories =
+        gst_element_factory_list_get_elements(static_cast<GstElementFactoryListType>(GST_ELEMENT_FACTORY_TYPE_DECODER | GST_ELEMENT_FACTORY_TYPE_MEDIA_VIDEO), minRank);
     for (GList* node = factories; node != nullptr; node = node->next) {
         visitor(GST_ELEMENT_FACTORY(node->data));
     }
@@ -105,7 +104,7 @@ bool isHardwareDecoderFactory(GstElementFactory* factory)
     };
 
     return containsHardware(gst_element_factory_get_metadata(factory, GST_ELEMENT_METADATA_KLASS)) ||
-           containsHardware(gst_element_factory_get_metadata(factory, GST_ELEMENT_METADATA_DESCRIPTION));
+        containsHardware(gst_element_factory_get_metadata(factory, GST_ELEMENT_METADATA_DESCRIPTION));
 }
 
 QString describeDecoderFactory(GstElementFactory* factory)
@@ -114,8 +113,7 @@ QString describeDecoderFactory(GstElementFactory* factory)
     const GstObjectPtr plugin = adoptObject(GST_OBJECT(gst_plugin_feature_get_plugin(feature)));
     return QStringLiteral("[%1] %2/%3 rank=%4 (%5)")
         .arg(isHardwareDecoderFactory(factory) ? QStringLiteral("HW") : QStringLiteral("SW"),
-             plugin ? QString::fromUtf8(gst_plugin_get_name(GST_PLUGIN(plugin.get()))) : QStringLiteral("?"),
-             QString::fromUtf8(gst_plugin_feature_get_name(feature)))
+             plugin ? QString::fromUtf8(gst_plugin_get_name(GST_PLUGIN(plugin.get()))) : QStringLiteral("?"), QString::fromUtf8(gst_plugin_feature_get_name(feature)))
         .arg(gst_plugin_feature_get_rank(feature))
         .arg(QString::fromUtf8(gst_element_factory_get_klass(factory)));
 }
@@ -126,9 +124,7 @@ namespace {
 bool rankedByUser(const gchar* featureName)
 {
     const QList<QByteArray> userRanks = qgetenv("GST_PLUGIN_FEATURE_RANK").split(',');
-    return std::ranges::any_of(userRanks, [featureName](const QByteArray& entry) {
-        return entry.left(entry.indexOf(':')).trimmed() == featureName;
-    });
+    return std::ranges::any_of(userRanks, [featureName](const QByteArray& entry) { return entry.left(entry.indexOf(':')).trimmed() == featureName; });
 }
 
 #ifdef Q_OS_WIN
@@ -143,8 +139,7 @@ qint64 decoderAdapterLuid(GstElementFactory* factory)
         return known.value();
     }
     gint64 luid = 0;
-    if (const GstElementPtr decoder = makeElement(name.constData());
-        decoder && g_object_class_find_property(G_OBJECT_GET_CLASS(decoder.get()), "adapter-luid")) {
+    if (const GstElementPtr decoder = makeElement(name.constData()); decoder && g_object_class_find_property(G_OBJECT_GET_CLASS(decoder.get()), "adapter-luid")) {
         g_object_get(decoder.get(), "adapter-luid", &luid, nullptr);
     }
     s_luids.insert(name, luid);
@@ -159,10 +154,8 @@ QList<DecoderInfo> installedDecoders()
     forEachVideoDecoderFactory(GST_RANK_NONE, [&decoders](GstElementFactory* factory) {
         GstPluginFeature* const feature = GST_PLUGIN_FEATURE(factory);
         const gchar* const name = gst_plugin_feature_get_name(feature);
-        DecoderInfo decoder{.name = QByteArray(name),
-                            .rank = gst_plugin_feature_get_rank(feature),
-                            .hardware = isHardwareDecoderFactory(factory),
-                            .family = decoderFamilyForFactory(name)};
+        DecoderInfo decoder{
+            .name = QByteArray(name), .rank = gst_plugin_feature_get_rank(feature), .hardware = isHardwareDecoderFactory(factory), .family = decoderFamilyForFactory(name)};
 #ifdef Q_OS_WIN
         if (decoder.family == VideoDecoderOption::DirectX3D) {
             decoder.adapterLuid = decoderAdapterLuid(factory);
@@ -185,19 +178,19 @@ RankTraits currentRankTraits()
     // back to QSG_RHI_BACKEND (Qt's D3D11 default) then.
     bool d3d12 = false;
     switch (GstQgc::currentRenderTarget().backend) {
-        case GstQgc::RenderBackend::Direct3D12:
-            d3d12 = true;
-            break;
-        case GstQgc::RenderBackend::Unknown:
-            d3d12 = qEnvironmentVariable("QSG_RHI_BACKEND").compare(QLatin1String("d3d12"), Qt::CaseInsensitive) == 0;
-            break;
-        case GstQgc::RenderBackend::Direct3D11:
-        // No D3D API is sampled zero-copy under these: the D3D11 decoders stay the ones preferred.
-        case GstQgc::RenderBackend::Null:
-        case GstQgc::RenderBackend::OpenGL:
-        case GstQgc::RenderBackend::Metal:
-        case GstQgc::RenderBackend::Vulkan:
-            break;
+    case GstQgc::RenderBackend::Direct3D12:
+        d3d12 = true;
+        break;
+    case GstQgc::RenderBackend::Unknown:
+        d3d12 = qEnvironmentVariable("QSG_RHI_BACKEND").compare(QLatin1String("d3d12"), Qt::CaseInsensitive) == 0;
+        break;
+    case GstQgc::RenderBackend::Direct3D11:
+    // No D3D API is sampled zero-copy under these: the D3D11 decoders stay the ones preferred.
+    case GstQgc::RenderBackend::Null:
+    case GstQgc::RenderBackend::OpenGL:
+    case GstQgc::RenderBackend::Metal:
+    case GstQgc::RenderBackend::Vulkan:
+        break;
     }
     traits.rhiD3DApi = d3d12 ? D3DApi::D3D12 : D3DApi::D3D11;
     // Both known once the scene graph has published Qt's device, which has the ranks applied again (reapply()).
@@ -229,8 +222,7 @@ void DecoderRankApplier::apply(VideoDecoderOption option)
 
     const RankTraits traits = currentRankTraits();
     const RankPlan plan = planRanks(option, installedDecoders(), traits);
-    qCDebug(GStreamerDecoderRanksLog) << "Applying decoder option" << static_cast<int>(option) << "with"
-                                      << plan.changes.size() << "rank changes";
+    qCDebug(GStreamerDecoderRanksLog) << "Applying decoder option" << static_cast<int>(option) << "with" << plan.changes.size() << "rank changes";
     for (const QString& warning : plan.warnings) {
         qCWarning(GStreamerDecoderRanksLog).noquote() << warning;
     }
@@ -274,8 +266,7 @@ bool DecoderRankApplier::demoteFailedDecoder(const char* featureName, const GstC
     gst_plugin_feature_list_free(decoders);
     bool otherDecoder = false;
     for (GList* node = candidates; node != nullptr; node = node->next) {
-        otherDecoder =
-            otherDecoder || (g_strcmp0(gst_plugin_feature_get_name(GST_PLUGIN_FEATURE(node->data)), featureName) != 0);
+        otherDecoder = otherDecoder || (g_strcmp0(gst_plugin_feature_get_name(GST_PLUGIN_FEATURE(node->data)), featureName) != 0);
     }
     gst_plugin_feature_list_free(candidates);
     if (!otherDecoder) {
@@ -353,8 +344,7 @@ QList<VideoDecoderOption> availableDecoderFamilies()
 {
     QList<VideoDecoderOption> families;
     forEachVideoDecoderFactory(GST_RANK_NONE, [&families](GstElementFactory* factory) {
-        const VideoDecoderOption family =
-            decoderFamilyForFactory(gst_plugin_feature_get_name(GST_PLUGIN_FEATURE(factory)));
+        const VideoDecoderOption family = decoderFamilyForFactory(gst_plugin_feature_get_name(GST_PLUGIN_FEATURE(factory)));
         if ((family != VideoDecoderOption::Default) && !families.contains(family)) {
             families.append(family);
         }
@@ -378,8 +368,7 @@ void logDecoderRanks()
     QList<Decoder> decoders;
     forEachVideoDecoderFactory(GST_RANK_NONE, [&decoders](GstElementFactory* factory) {
         GstPluginFeature* const feature = GST_PLUGIN_FEATURE(factory);
-        decoders.append({gst_plugin_feature_get_rank(feature), QByteArray(gst_plugin_feature_get_name(feature)),
-                         describeDecoderFactory(factory)});
+        decoders.append({gst_plugin_feature_get_rank(feature), QByteArray(gst_plugin_feature_get_name(feature)), describeDecoderFactory(factory)});
     });
 
     if (decoders.isEmpty()) {
@@ -387,9 +376,7 @@ void logDecoderRanks()
         return;
     }
 
-    std::ranges::sort(decoders, [](const Decoder& lhs, const Decoder& rhs) {
-        return (lhs.rank != rhs.rank) ? (lhs.rank > rhs.rank) : (lhs.name < rhs.name);
-    });
+    std::ranges::sort(decoders, [](const Decoder& lhs, const Decoder& rhs) { return (lhs.rank != rhs.rank) ? (lhs.rank > rhs.rank) : (lhs.name < rhs.name); });
 
     qCDebug(GStreamerDecoderRanksLog) << "Video decoder ranks:";
     for (const Decoder& decoder : std::as_const(decoders)) {

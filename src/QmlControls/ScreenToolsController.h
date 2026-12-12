@@ -28,7 +28,7 @@ class ScreenToolsController : public QObject
     // clang-format on
 
 public:
-    explicit ScreenToolsController(QObject *parent = nullptr);
+    explicit ScreenToolsController(QObject* parent = nullptr);
     ~ScreenToolsController();
 
     /// Returns current mouse position
@@ -39,15 +39,15 @@ public:
     Q_INVOKABLE static double defaultFontDescent(int pointSize);
 
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
-    static bool isMobile() { return true;  }
+    static bool isMobile() { return true; }
     static bool fakeMobile() { return false; }
 #else
     static bool isMobile() { return fakeMobile(); }
     static bool fakeMobile();
 #endif
 
-#if defined (Q_OS_ANDROID)
-    static bool isAndroid() { return true;  }
+#if defined(Q_OS_ANDROID)
+    static bool isAndroid() { return true; }
     static bool isiOS() { return false; }
     static bool isLinux() { return false; }
     static bool isMacOS() { return false; }

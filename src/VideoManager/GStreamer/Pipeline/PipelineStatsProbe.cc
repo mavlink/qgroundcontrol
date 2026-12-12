@@ -81,8 +81,7 @@ QString PipelineStatsProbe::codecName(const GstCaps* caps)
     }
     const GstStructure* const structure = gst_caps_get_structure(caps, 0);
     static constexpr std::pair<const char*, const char*> kCodecs[] = {
-        {"video/x-h264", "H.264"}, {"video/x-h265", "H.265"}, {"video/x-av1", "AV1"},
-        {"video/x-vp8", "VP8"},    {"video/x-vp9", "VP9"},    {"image/jpeg", "MJPEG"},
+        {"video/x-h264", "H.264"}, {"video/x-h265", "H.265"}, {"video/x-av1", "AV1"}, {"video/x-vp8", "VP8"}, {"video/x-vp9", "VP9"}, {"image/jpeg", "MJPEG"},
     };
     for (const auto& [mediaType, codec] : kCodecs) {
         if (gst_structure_has_name(structure, mediaType)) {
@@ -90,8 +89,7 @@ QString PipelineStatsProbe::codecName(const GstCaps* caps)
         }
     }
     gint mpegVersion = 0;
-    if (gst_structure_has_name(structure, "video/mpeg") &&
-        gst_structure_get_int(structure, "mpegversion", &mpegVersion)) {
+    if (gst_structure_has_name(structure, "video/mpeg") && gst_structure_get_int(structure, "mpegversion", &mpegVersion)) {
         return QStringLiteral("MPEG-%1").arg(mpegVersion);
     }
     return QString::fromUtf8(gst_structure_get_name(structure));
@@ -115,16 +113,14 @@ void PipelineStatsProbe::noteElementMessage(GstMessage* message)
     GstObject* const jitterBuffer = GST_MESSAGE_SRC(message);
     guint dropped = 0;
     // "num-too-late", the message's other count, is "num-late" of the jitter buffer's stats.
-    if (!structure || !jitterBuffer || !gst_structure_has_name(structure, "drop-msg") ||
-        !gst_structure_get_uint(structure, "num-drop-on-latency", &dropped) || (dropped == 0)) {
+    if (!structure || !jitterBuffer || !gst_structure_has_name(structure, "drop-msg") || !gst_structure_get_uint(structure, "num-drop-on-latency", &dropped) || (dropped == 0)) {
         return;
     }
     const gsize total = GPOINTER_TO_SIZE(g_object_get_data(G_OBJECT(jitterBuffer), kDroppedOnLatencyKey)) + dropped;
     g_object_set_data(G_OBJECT(jitterBuffer), kDroppedOnLatencyKey, GSIZE_TO_POINTER(total));
 }
 
-void PipelineStatsProbe::sample(GstElement* pipeline, GstElement* source, GstElement* tee,
-                                VideoStreamStatsMeter::Counters& counters, VideoStreamStats& stats)
+void PipelineStatsProbe::sample(GstElement* pipeline, GstElement* source, GstElement* tee, VideoStreamStatsMeter::Counters& counters, VideoStreamStats& stats)
 {
     counters.bytesReceived = _bytesReceived.load(std::memory_order_relaxed);
 
@@ -147,31 +143,26 @@ void PipelineStatsProbe::sample(GstElement* pipeline, GstElement* source, GstEle
         // for it, or dropped to stay within its latency. A packet that arrives late is no longer lost, but the meter
         // takes a counter that shrank for one that started again from zero: the count it is given only grows, and the
         // next packets lost make up for the late one.
-        _rtpPacketsLost = std::max(
-            _rtpPacketsLost, packets->packetsLost + jitterBuffers.packetsLate + jitterBuffers.packetsDroppedOnLatency);
+        _rtpPacketsLost = std::max(_rtpPacketsLost, packets->packetsLost + jitterBuffers.packetsLate + jitterBuffers.packetsDroppedOnLatency);
         // Of those that arrived, a jitter buffer passes on what it did not drop.
-        counters.rtp = VideoStreamStatsMeter::RtpCounters{
-            .packetsReceived = jitterBuffers.found ? jitterBuffers.packetsPushed : packets->packetsReceived,
-            .packetsLost = _rtpPacketsLost};
+        counters.rtp =
+            VideoStreamStatsMeter::RtpCounters{.packetsReceived = jitterBuffers.found ? jitterBuffers.packetsPushed : packets->packetsReceived, .packetsLost = _rtpPacketsLost};
         if (!jitterBuffers.found) {
             stats.jitterMs = packets->jitterMs;
         }
     } else if (jitterBuffers.found) {
-        counters.rtp = VideoStreamStatsMeter::RtpCounters{
-            .packetsReceived = jitterBuffers.packetsPushed,
-            .packetsLost = jitterBuffers.packetsLost + jitterBuffers.packetsDroppedOnLatency};
+        counters.rtp =
+            VideoStreamStatsMeter::RtpCounters{.packetsReceived = jitterBuffers.packetsPushed, .packetsLost = jitterBuffers.packetsLost + jitterBuffers.packetsDroppedOnLatency};
     }
 
     stats.keyframeIntervalMs = _keyframes.intervalMs();
 
     GstClockTime minLatency = 0;
     GstClockTime maxLatency = 0;
-    stats.latencyMs =
-        queryLatency(pipeline, minLatency, maxLatency) ? static_cast<double>(minLatency) / GST_MSECOND : -1.0;
+    stats.latencyMs = queryLatency(pipeline, minLatency, maxLatency) ? static_cast<double>(minLatency) / GST_MSECOND : -1.0;
 
     const GStreamer::GstPadPtr teeSink = GStreamer::adoptPad(tee ? gst_element_get_static_pad(tee, "sink") : nullptr);
-    const GStreamer::GstCapsPtr caps =
-        GStreamer::adoptCaps(teeSink ? gst_pad_get_current_caps(teeSink.get()) : nullptr);
+    const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(teeSink ? gst_pad_get_current_caps(teeSink.get()) : nullptr);
     stats.codec = codecName(caps.get());
 }
 

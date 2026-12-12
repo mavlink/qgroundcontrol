@@ -14,6 +14,7 @@ struct QGCCacheTile;
 ///     regions (0 height outside them).
 ///   - Hashes that resolve to no provider return nullptr, preserving the miss-error path.
 namespace UnitTestTileGenerator {
+
 /// Installs the generator hook on QGCCacheWorker.
 void install();
 
@@ -45,4 +46,5 @@ QByteArray syntheticImageTileData();
 /// Returns once the tile cache has run every task queued so far and delivered its
 /// answers, false if the task could not be queued or the cache never answered.
 bool waitForTileCache();
+
 }  // namespace UnitTestTileGenerator

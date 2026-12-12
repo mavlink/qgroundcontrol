@@ -1,10 +1,10 @@
 #include "APMAdvancedTuningCopterComponent.h"
+
 #include "Vehicle.h"
 
-APMAdvancedTuningCopterComponent::APMAdvancedTuningCopterComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent)
+APMAdvancedTuningCopterComponent::APMAdvancedTuningCopterComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent)
     : VehicleComponent(vehicle, autopilot, AutoPilotPlugin::UnknownVehicleComponent, parent)
-{
-}
+{}
 
 QUrl APMAdvancedTuningCopterComponent::setupSource() const
 {

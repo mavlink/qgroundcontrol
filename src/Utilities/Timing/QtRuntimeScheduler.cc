@@ -10,7 +10,8 @@
 
 QGC_LOGGING_CATEGORY(QtRuntimeSchedulerLog, "Utilities.Timing.QtRuntimeScheduler")
 
-QtRuntimeScheduler::QtRuntimeScheduler(QObject* parent) : RuntimeScheduler(parent)
+QtRuntimeScheduler::QtRuntimeScheduler(QObject* parent)
+    : RuntimeScheduler(parent)
 {
     qCDebug(QtRuntimeSchedulerLog) << this;
 }
@@ -25,8 +26,7 @@ quint64 QtRuntimeScheduler::nowUs() const
     return MonotonicClock::nowUs();
 }
 
-RuntimeScheduler::TaskId QtRuntimeScheduler::schedule(QObject* context, std::chrono::microseconds delay,
-                                                      Callback callback)
+RuntimeScheduler::TaskId QtRuntimeScheduler::schedule(QObject* context, std::chrono::microseconds delay, Callback callback)
 {
     if (!_canSchedule(context, delay, callback)) {
         return 0;

@@ -54,7 +54,7 @@ class QGCCachedTileSet : public QObject
     // clang-format on
 
 public:
-    explicit QGCCachedTileSet(const QString &name, QObject *parent = nullptr);
+    explicit QGCCachedTileSet(const QString& name, QObject* parent = nullptr);
     ~QGCCachedTileSet();
 
     /// The request that downloads a pending tile of an offline tile set. The tile carries its
@@ -72,8 +72,8 @@ public:
     /// outstanding replies aborted unanswered, so nothing is saved once the set's row is gone.
     void stopDownload();
 
-    const QString &name() const { return _name; }
-    const QString &mapTypeStr() const { return _mapTypeStr; }
+    const QString& name() const { return _name; }
+    const QString& mapTypeStr() const { return _mapTypeStr; }
 
     double topleftLat() const { return _topleftLat; }
     double topleftLon() const { return _topleftLon; }
@@ -96,9 +96,9 @@ public:
     QString downloadStatus() const;
     int minZoom() const { return _minZoom; }
     int maxZoom() const { return _maxZoom; }
-    const QDateTime &creationDate() const { return _creationDate; }
+    const QDateTime& creationDate() const { return _creationDate; }
     quint64 id() const { return _id; }
-    const QString &type() const { return _type; }
+    const QString& type() const { return _type; }
     bool complete() const { return (_defaultSet || (_totalTileCount <= _savedTileCount)); }
     bool defaultSet() const { return _defaultSet; }
 
@@ -120,30 +120,90 @@ public:
     /// downloads have ended.
     void setNetworkManager(QNetworkAccessManager* networkManager) { _networkManager = networkManager; }
     void setSelected(bool sel);
-    void setName(const QString &name) { if (name != _name) { _name = name; emit nameChanged(); } }
+    void setName(const QString& name)
+    {
+        if (name != _name) {
+            _name = name;
+            emit nameChanged();
+        }
+    }
 
-    void setMapTypeStr(const QString &typeStr) { _mapTypeStr = typeStr; }
+    void setMapTypeStr(const QString& typeStr) { _mapTypeStr = typeStr; }
     void setTopleftLat(double lat) { _topleftLat = lat; }
     void setTopleftLon(double lon) { _topleftLon = lon; }
     void setBottomRightLat(double lat) { _bottomRightLat = lat; }
     void setBottomRightLon(double lon) { _bottomRightLon = lon; }
 
-    void setUniqueTileCount(quint32 num) { if (num != _uniqueTileCount) { _uniqueTileCount = num; emit uniqueTileCountChanged(); } }
-    void setTotalTileCount(quint32 num) { if (num != _totalTileCount) { _totalTileCount = num; emit totalTileCountChanged(); } }
-    void setSavedTileCount(quint32 num) { if (num != _savedTileCount) { _savedTileCount = num; emit savedTileCountChanged(); } }
-    void setUniqueTileSize(quint64 size) { if (size != _uniqueTileSize) { _uniqueTileSize = size; emit uniqueTileSizeChanged(); } }
-    void setTotalTileSize(quint64 size) { if (size != _totalTileSize) { _totalTileSize = size; emit totalTilesSizeChanged(); } }
-    void setSavedTileSize(quint64 size) { if (size != _savedTileSize) { _savedTileSize = size; emit savedTileSizeChanged(); }  }
+    void setUniqueTileCount(quint32 num)
+    {
+        if (num != _uniqueTileCount) {
+            _uniqueTileCount = num;
+            emit uniqueTileCountChanged();
+        }
+    }
+    void setTotalTileCount(quint32 num)
+    {
+        if (num != _totalTileCount) {
+            _totalTileCount = num;
+            emit totalTileCountChanged();
+        }
+    }
+    void setSavedTileCount(quint32 num)
+    {
+        if (num != _savedTileCount) {
+            _savedTileCount = num;
+            emit savedTileCountChanged();
+        }
+    }
+    void setUniqueTileSize(quint64 size)
+    {
+        if (size != _uniqueTileSize) {
+            _uniqueTileSize = size;
+            emit uniqueTileSizeChanged();
+        }
+    }
+    void setTotalTileSize(quint64 size)
+    {
+        if (size != _totalTileSize) {
+            _totalTileSize = size;
+            emit totalTilesSizeChanged();
+        }
+    }
+    void setSavedTileSize(quint64 size)
+    {
+        if (size != _savedTileSize) {
+            _savedTileSize = size;
+            emit savedTileSizeChanged();
+        }
+    }
 
     void setMinZoom(int zoom) { _minZoom = zoom; }
     void setMaxZoom(int zoom) { _maxZoom = zoom; }
-    void setCreationDate(const QDateTime &date) { _creationDate = date; }
+    void setCreationDate(const QDateTime& date) { _creationDate = date; }
     void setId(quint64 id) { _id = id; }
-    void setType(const QString &type) { _type = type; }
+    void setType(const QString& type) { _type = type; }
     void setDefaultSet(bool def) { _defaultSet = def; }
-    void setDeleting(bool del) { if (del != _deleting) { _deleting = del; emit deletingChanged(); } }
-    void setDownloading(bool down) { if (down != _downloading) { _downloading = down; emit downloadingChanged(); } }
-    void setErrorCount(quint32 count) { if (count != _errorCount) { _errorCount = count; emit errorCountChanged(); } }
+    void setDeleting(bool del)
+    {
+        if (del != _deleting) {
+            _deleting = del;
+            emit deletingChanged();
+        }
+    }
+    void setDownloading(bool down)
+    {
+        if (down != _downloading) {
+            _downloading = down;
+            emit downloadingChanged();
+        }
+    }
+    void setErrorCount(quint32 count)
+    {
+        if (count != _errorCount) {
+            _errorCount = count;
+            emit errorCountChanged();
+        }
+    }
 
 signals:
     void deletingChanged();
@@ -160,7 +220,7 @@ signals:
     void nameChanged();
 
 private slots:
-    void _tileListFetched(const QQueue<QGCTile*> &tiles);
+    void _tileListFetched(const QQueue<QGCTile*>& tiles);
     void _networkReplyFinished();
     void _networkReplyError(QNetworkReply::NetworkError error);
 
@@ -207,9 +267,9 @@ private:
     QHash<QString, QNetworkReply*> _replies;
     QMutex _repliesMutex;
     QQueue<QGCTile*> _tilesToDownload;
-    QGCMapEngineManager *_manager = nullptr;
+    QGCMapEngineManager* _manager = nullptr;
     TerrainDataMonitor* _dataMonitor = nullptr;
-    QNetworkAccessManager *_networkManager = nullptr;
+    QNetworkAccessManager* _networkManager = nullptr;
 
     static constexpr int kTileBatchSize = 256;
     /// QNetworkAccessManager queues the requests it receives, and for HTTP on desktop platforms executes 6 in

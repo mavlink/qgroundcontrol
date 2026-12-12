@@ -1,17 +1,20 @@
 #include "MotorAssignment.h"
-#include "MAVLinkLib.h"
-#include "AppMessages.h"
-#include "ActuatorOutputs.h"
-#include "QmlObjectListModel.h"
-#include "Vehicle.h"
-#include "QGCLoggingCategory.h"
 
 #include <vector>
+
+#include "ActuatorOutputs.h"
+#include "AppMessages.h"
+#include "MAVLinkLib.h"
+#include "QGCLoggingCategory.h"
+#include "QmlObjectListModel.h"
+#include "Vehicle.h"
 
 QGC_LOGGING_CATEGORY(MotorAssignmentLog, "Vehicle.Actuators.MotorAssignment")
 
 MotorAssignment::MotorAssignment(QObject* parent, Vehicle* vehicle, QmlObjectListModel* actuators)
-        : QObject(parent), _vehicle(vehicle), _actuators(actuators)
+    : QObject(parent)
+    , _vehicle(vehicle)
+    , _actuators(actuators)
 {
     _spinTimer.setInterval(_spinTimeoutDefaultSec);
     _spinTimer.setSingleShot(true);
@@ -69,16 +72,19 @@ bool MotorAssignment::initAssignment(int selectedActuatorIdx, int firstMotorsFun
     if (numAssigned == 0 && _functionFacts[selectedActuatorIdx].size() >= numMotors) {
         _assignMotors = true;
         extraMessage = tr(
-R"(<br />No motors are assigned yet.
+                           R"(<br />No motors are assigned yet.
 By saying yes, all motors will be assigned to the first %1 channels of the selected output (%2)
- (you can also first assign all motors, then start the identification).<br />)").arg(numMotors).arg(selectedActuatorOutputName);
+ (you can also first assign all motors, then start the identification).<br />)")
+                           .arg(numMotors)
+                           .arg(selectedActuatorOutputName);
 
     } else if (numAssigned > 0 && numAssignedToSelected == 0 && _functionFacts[selectedActuatorIdx].size() >= numMotors) {
         _assignMotors = true;
         extraMessage = tr(
-R"(<br />Motors are currently assigned to a different output.
+                           R"(<br />Motors are currently assigned to a different output.
 By saying yes, all motors will be reassigned to the first %1 channels of the selected output (%2).<br />)")
-            .arg(numMotors).arg(selectedActuatorOutputName);
+                           .arg(numMotors)
+                           .arg(selectedActuatorOutputName);
 
     } else if (numAssigned < numMotors) {
         _message = tr("Not all motors are assigned yet. Either clear all existing assignments or assign all motors to an output.");
@@ -87,7 +93,7 @@ By saying yes, all motors will be reassigned to the first %1 channels of the sel
     }
 
     _message = tr(
-R"(This will automatically spin individual motors at 15% thrust.<br /><br />
+                   R"(This will automatically spin individual motors at 15% thrust.<br /><br />
 <b>Warning: Only proceed if you removed all propellers</b>.<br />
 %1
 <br />
@@ -97,7 +103,8 @@ The procedure is as following:<br />
 - The above steps are repeated for all motors.<br />
 - The motor output functions will automatically be reassigned by the selected order.<br />
 <br />
-Do you wish to proceed?)").arg(extraMessage);
+Do you wish to proceed?)")
+                   .arg(extraMessage);
     emit messageChanged();
 
     _selectedActuatorIdx = selectedActuatorIdx;
@@ -150,7 +157,6 @@ void MotorAssignment::selectMotor(int motorIndex)
 
     _selectedMotors.append(motorIndex);
     if (_selectedMotors.size() == _numMotors) {
-
         // finished, change functions
         for (auto& group : _functionFacts) {
             for (auto& fact : group) {
@@ -195,7 +201,7 @@ void MotorAssignment::spinTimeout()
 
 void MotorAssignment::ackHandlerEntry(void* resultHandlerData, int /*compId*/, const mavlink_command_ack_t& ack, VehicleTypes::MavCmdResultFailureCode_t failureCode)
 {
-    MotorAssignment* motorAssignment = (MotorAssignment*)resultHandlerData;
+    MotorAssignment* motorAssignment = (MotorAssignment*) resultHandlerData;
     motorAssignment->ackHandler(static_cast<MAV_RESULT>(ack.result), failureCode);
 }
 
@@ -213,19 +219,19 @@ void MotorAssignment::sendMavlinkRequest(int function, float value)
     qCDebug(MotorAssignmentLog) << "Sending actuator test function:" << function << "value:" << value;
 
     Vehicle::MavCmdAckHandlerInfo_t handlerInfo = {};
-    handlerInfo.resultHandler       = ackHandlerEntry;
-    handlerInfo.resultHandlerData   = this;
+    handlerInfo.resultHandler = ackHandlerEntry;
+    handlerInfo.resultHandlerData = this;
 
     _vehicle->sendMavCommandWithHandler(
-            &handlerInfo,
-            MAV_COMP_ID_AUTOPILOT1,           // the ID of the autopilot
-            MAV_CMD_ACTUATOR_TEST,            // the mavlink command
-            value,                            // value
-            0.5f,                             // timeout
-            0,                                // unused parameter
-            0,                                // unused parameter
-            1000+function,                    // function
-            0,                                // unused parameter
-            0);
+        &handlerInfo,
+        MAV_COMP_ID_AUTOPILOT1,  // the ID of the autopilot
+        MAV_CMD_ACTUATOR_TEST,   // the mavlink command
+        value,                   // value
+        0.5f,                    // timeout
+        0,                       // unused parameter
+        0,                       // unused parameter
+        1000 + function,         // function
+        0,                       // unused parameter
+        0);
     _commandInProgress = true;
 }

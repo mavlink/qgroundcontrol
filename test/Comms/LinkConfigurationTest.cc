@@ -366,7 +366,7 @@ void LinkConfigurationTest::_testUdpCopyFrom()
     QCOMPARE(dest.targetHosts().size(), 1);
 
     const auto targets = dest.targetHosts();
-    const auto &target = targets.constFirst();
+    const auto& target = targets.constFirst();
     QCOMPARE(target->address.toString(), QStringLiteral("192.168.1.1"));
     QCOMPARE(target->port, quint16(14550));
 }

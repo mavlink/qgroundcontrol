@@ -19,6 +19,7 @@ using namespace std::chrono_literals;
 using namespace GPSTest;
 
 namespace {
+
 /// The golden Femtomes model: "<COMMAND OK" for an accepted command, behind fault rules.
 using Receiver = ModelReceiver<FemtoReceiverModel>;
 
@@ -37,8 +38,7 @@ void rawAcknowledgements(GPSTestClock&)
         }
         for (bool negativeFirst : {false, true}) {
             GPSRawAckMatcher matcher(patterns.first, patterns.second);
-            const std::string bytes = negativeFirst ? std::string(patterns.second) + '\0' + patterns.first
-                                                    : std::string(patterns.first) + '\0' + patterns.second;
+            const std::string bytes = negativeFirst ? std::string(patterns.second) + '\0' + patterns.first : std::string(patterns.first) + '\0' + patterns.second;
             matcher.append({reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()});
             QCOMPARE(matcher.outcome(), GPSCommandOutcome::Rejected);
         }
@@ -66,8 +66,7 @@ void configurationDecodesInterleavedTraffic(GPSTestClock& clock)
         (void) driver.receive(10ms);
         // The fixed-quality GGA predates this configuration's survey, so it must not complete it.
         QVERIFY(!peer.sent("LOG RTCM"));
-        QVERIFY(
-            std::ranges::none_of(peer.log.reports<GPSSurveyReport>(), [](const auto& survey) { return survey.valid; }));
+        QVERIFY(std::ranges::none_of(peer.log.reports<GPSSurveyReport>(), [](const auto& survey) { return survey.valid; }));
     }
 }
 
@@ -75,6 +74,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"raw-acknowledgements", rawAcknowledgements},
     {"configuration-decodes-interleaved-traffic", configurationDecodesInterleavedTraffic},
 };
+
 }  // namespace
 
 void FemtoProtocolTest::_scenario_data()
@@ -96,13 +96,11 @@ void FemtoProtocolTest::_receiverMode_data()
     QTest::addColumn<int>("noiseBytes");
     // The femto goldens pin the other rejections and the survey-in and fixed transcripts.
     QTest::newRow("LOG GPGGA-rejected") << false << QStringLiteral("LOG GPGGA") << false << 7 << 0;
-    for (const auto& [fixed, command] : {std::pair{false, "POSAVE ON"}, std::pair{false, "LOG GPGGA"},
-                                         std::pair{true, "FIX POSITION"}, std::pair{true, "LOG RTCM"}}) {
+    for (const auto& [fixed, command] : {std::pair{false, "POSAVE ON"}, std::pair{false, "LOG GPGGA"}, std::pair{true, "FIX POSITION"}, std::pair{true, "LOG RTCM"}}) {
         QTest::addRow("%s-cancelled-read", command) << fixed << QString::fromLatin1(command) << true << 7 << 0;
     }
     QTest::newRow("fixed-byte-reads") << true << QString() << false << 1 << 0;
-    QTest::newRow("fixed-noise-across-reads") << true << QString() << false << int(GPSCommandChannel::READ_CHUNK_SIZE)
-                                              << int(2 * GPSCommandChannel::READ_CHUNK_SIZE - 3);
+    QTest::newRow("fixed-noise-across-reads") << true << QString() << false << int(GPSCommandChannel::READ_CHUNK_SIZE) << int(2 * GPSCommandChannel::READ_CHUNK_SIZE - 3);
 }
 
 void FemtoProtocolTest::_receiverMode()
@@ -135,10 +133,9 @@ void FemtoProtocolTest::_receiverMode()
     GPSConfig config{};
     config.base = {
         .mode = fixed ? GPSBaseStationConfig::Mode{GPSBaseStationConfig::Fixed{
-                            .position = {.latitudeDegrees = 47.0, .longitudeDegrees = 8.0, .altitudeMeters = 500.0f},
-                            .accuracyMeters = 1.0f}}
-                      : GPSBaseStationConfig::Mode{
-                            GPSBaseStationConfig::SurveyIn{.accuracyMeters = 1.25, .duration = 60s}}};
+                            .position = {.latitudeDegrees = 47.0, .longitudeDegrees = 8.0, .altitudeMeters = 500.0f}, .accuracyMeters = 1.0f}}
+                      : GPSBaseStationConfig::Mode{GPSBaseStationConfig::SurveyIn{.accuracyMeters = 1.25, .duration = 60s}},
+    };
     unsigned baudrate = 115200;
     const bool configured = driver.configure(config, baudrate);
     if (!rejectedCommand.isEmpty()) {

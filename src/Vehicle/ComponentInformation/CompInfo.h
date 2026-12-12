@@ -1,8 +1,8 @@
 #pragma once
 
-#include "MAVLinkEnums.h"
-
 #include <QtCore/QObject>
+
+#include "MAVLinkEnums.h"
 
 class FactMetaData;
 class Vehicle;
@@ -33,24 +33,25 @@ public:
 
     bool available() const { return !_uris.uriMetaData.isEmpty(); }
 
-    const COMP_METADATA_TYPE  type;
-    Vehicle* const      vehicle                = nullptr;
-    const uint8_t       compId                 = MAV_COMP_ID_ALL;
+    const COMP_METADATA_TYPE type;
+    Vehicle* const vehicle = nullptr;
+    const uint8_t compId = MAV_COMP_ID_ALL;
 
 private:
     friend class CompInfoGeneral;
 
-    struct Uris {
-        bool                crcMetaDataValid            = false;
-        bool                crcMetaDataFallbackValid    = false;
+    struct Uris
+    {
+        bool crcMetaDataValid = false;
+        bool crcMetaDataFallbackValid = false;
 
-        uint32_t            crcMetaData            = 0;
-        uint32_t            crcMetaDataFallback    = 0;
+        uint32_t crcMetaData = 0;
+        uint32_t crcMetaDataFallback = 0;
 
-        QString             uriMetaData;
-        QString             uriMetaDataFallback;
-        QString             uriTranslation;
-        QString             uriTranslationFallback;
+        QString uriMetaData;
+        QString uriMetaDataFallback;
+        QString uriTranslation;
+        QString uriTranslationFallback;
     };
 
     Uris _uris;

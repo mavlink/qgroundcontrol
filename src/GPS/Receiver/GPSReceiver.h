@@ -121,8 +121,7 @@ public:
 
     using Dependencies = GPSReceiverDependencies;
 
-    explicit GPSReceiver(QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr,
-                         const Dependencies& dependencies = {});
+    explicit GPSReceiver(QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr, const Dependencies& dependencies = {});
     ~GPSReceiver();
 
     void setConfiguration(const Configuration& configuration);
@@ -268,8 +267,7 @@ private:
     bool connectTcp(const QString& host, quint16 port, GPSType type, bool allowPersistentChanges) override;
     bool connectUdp(quint16 port, GPSType type) override;
 #ifndef QGC_NO_SERIAL_LINK
-    bool connectSerial(const QString& device, GPSType type, uint32_t baudRate, bool allowPersistentChanges,
-                       GPSSerialClaim claim) override;
+    bool connectSerial(const QString& device, GPSType type, uint32_t baudRate, bool allowPersistentChanges, GPSSerialClaim claim) override;
     bool serialPortAvailable(const QString& device) const override;
     QString serialPortLabel(const QString& device) const override;
     bool serialPortAllowed(const QString& device) const override;
@@ -287,8 +285,7 @@ private:
     void _usePersistentSerialDevice();
 #endif
 
-    bool _connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory,
-                          const QString& sourceInstance, uint32_t baudRate, bool allowPersistentChanges,
+    bool _connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate, bool allowPersistentChanges,
                           const QString& serialDevice = {}, const QString& endpoint = {});
     void _endSession(GPSConnectionError error, const QString& detail, bool portRemoved);
     /// The retired session is deleted later, so it may be retired from inside its own signals.

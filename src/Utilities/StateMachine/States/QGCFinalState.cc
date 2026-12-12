@@ -1,4 +1,5 @@
 #include "QGCFinalState.h"
+
 #include "QGCState.h"
 #include "QGCStateMachine.h"
 
@@ -7,18 +8,13 @@ QGCFinalState::QGCFinalState(const QString& stateName, QState* parent)
 {
     setObjectName(stateName);
 
-    connect(this, &QFinalState::entered, this, [this]() {
-        qCDebug(QGCStateMachineLog) << "Entered" << this->stateName();
-    });
-    connect(this, &QState::exited, this, [this]() {
-        qCDebug(QGCStateMachineLog) << "Exited" << this->stateName();
-    });
+    connect(this, &QFinalState::entered, this, [this]() { qCDebug(QGCStateMachineLog) << "Entered" << this->stateName(); });
+    connect(this, &QState::exited, this, [this]() { qCDebug(QGCStateMachineLog) << "Exited" << this->stateName(); });
 }
 
 QGCFinalState::QGCFinalState(QState* parent)
     : QGCFinalState(QStringLiteral("FinalState"), parent)
-{
-}
+{}
 
 QString QGCFinalState::stateName() const
 {

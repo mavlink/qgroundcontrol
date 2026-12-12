@@ -31,10 +31,10 @@ void appendArgument(QByteArray& arguments, T value)
 
 }  // namespace
 
-QString writeMetadata(const QString& directory, uint32_t manualCustomMode, uint32_t takeoffCustomMode,
-                      uint32_t missionCustomMode)
+QString writeMetadata(const QString& directory, uint32_t manualCustomMode, uint32_t takeoffCustomMode, uint32_t missionCustomMode)
 {
-    const QString metadata = QStringLiteral(R"({
+    const QString metadata =
+        QStringLiteral(R"({
     "version": 2,
     "components": {
         "%1": {
@@ -112,14 +112,14 @@ QString writeMetadata(const QString& directory, uint32_t manualCustomMode, uint3
         }
     }
 })")
-                                 .arg(LibEventsComponentId)
-                                 .arg(manualCustomMode)
-                                 .arg(takeoffCustomMode)
-                                 .arg(missionCustomMode)
-                                 .arg(ArmingCheckSummaryEventId)
-                                 .arg(FailedCheckEventId)
-                                 .arg(HealthSummaryEventId)
-                                 .arg(EventStream::failedCheckMessage());
+            .arg(LibEventsComponentId)
+            .arg(manualCustomMode)
+            .arg(takeoffCustomMode)
+            .arg(missionCustomMode)
+            .arg(ArmingCheckSummaryEventId)
+            .arg(FailedCheckEventId)
+            .arg(HealthSummaryEventId)
+            .arg(EventStream::failedCheckMessage());
 
     const QString path = QDir(directory).filePath(QStringLiteral("events.json"));
     QFile file(path);
@@ -176,8 +176,7 @@ mavlink_message_t EventStream::_event(uint32_t eventSubId, uint8_t logLevels, co
     const uint32_t eventId = (static_cast<uint32_t>(LibEventsComponentId) << 24) | eventSubId;
 
     mavlink_message_t message{};
-    (void) mavlink_msg_event_pack(_systemId, LibEventsComponentId, &message, MAV_COMP_ID_ALL, 0, eventId, _timeBootMs++,
-                                  _sequence++, logLevels, argumentBytes);
+    (void) mavlink_msg_event_pack(_systemId, LibEventsComponentId, &message, MAV_COMP_ID_ALL, 0, eventId, _timeBootMs++, _sequence++, logLevels, argumentBytes);
     return message;
 }
 

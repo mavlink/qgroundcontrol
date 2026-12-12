@@ -73,15 +73,9 @@ struct Snapshot
     std::array<std::array<quint64, std::size_t(Counter::Count)>, GstHw::kPathCount> counters{};
     std::array<std::array<quint64, std::size_t(HwFallbackReason::Count)>, GstHw::kPathCount> fallbackReasons{};
 
-    quint64 count(HwVideoBufferPath path, Counter counter) const noexcept
-    {
-        return counters[std::size_t(path)][std::size_t(counter)];
-    }
+    quint64 count(HwVideoBufferPath path, Counter counter) const noexcept { return counters[std::size_t(path)][std::size_t(counter)]; }
 
-    quint64 count(HwVideoBufferPath path, HwFallbackReason reason) const noexcept
-    {
-        return fallbackReasons[std::size_t(path)][std::size_t(reason)];
-    }
+    quint64 count(HwVideoBufferPath path, HwFallbackReason reason) const noexcept { return fallbackReasons[std::size_t(path)][std::size_t(reason)]; }
 };
 
 Snapshot snapshot() noexcept;

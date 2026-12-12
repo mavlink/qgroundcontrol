@@ -30,9 +30,9 @@ class VehicleTestManualConnect : public VehicleTest
     Q_OBJECT
 
 public:
-    explicit VehicleTestManualConnect(QObject* parent = nullptr) : VehicleTest(parent)
-    {
-    }
+    explicit VehicleTestManualConnect(QObject* parent = nullptr)
+        : VehicleTest(parent)
+    {}
 
 protected slots:
 

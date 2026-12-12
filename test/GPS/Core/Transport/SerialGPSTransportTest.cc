@@ -24,8 +24,10 @@
 #include <unistd.h>
 
 namespace {
+
 /// A write deadline a full terminal cannot meet; short, so the test does not wait long for it.
 constexpr int STALLED_WRITE_DEADLINE_MS = 100;
+
 }  // namespace
 
 using namespace GPSTest;
@@ -53,8 +55,7 @@ void SerialGPSTransportTest::_openFailureNamesCause()
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
     const QString device = QStringLiteral("/dev/qgc-missing-gps-receiver");
     SerialGPSTransport transport(device, GPSCancelToken{});
-    expectLogMessage("GPS.Transport.SerialGPSTransport", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Failed to open Serial Device")));
+    expectLogMessage("GPS.Transport.SerialGPSTransport", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to open Serial Device")));
     const GPSOpenResult result = transport.open();
     verifyExpectedLogMessage();
     QCOMPARE(result.status, GPSOpenStatus::Error);
@@ -98,8 +99,7 @@ void SerialGPSTransportTest::_testCancelPendingOperation()
     });
     const auto joinCancellation = qScopeGuard([&cancellation] { cancellation.join(); });
     if (write) {
-        const auto result = transport.write(payload, infiniteDeadline ? QDeadlineTimer(QDeadlineTimer::Forever)
-                                                                      : QDeadlineTimer(TestTimeout::longMs()));
+        const auto result = transport.write(payload, infiniteDeadline ? QDeadlineTimer(QDeadlineTimer::Forever) : QDeadlineTimer(TestTimeout::longMs()));
         QCOMPARE(result.status, GPSWriteStatus::Cancelled);
         QVERIFY(result.acceptedBytes < payload.size());
         QVERIFY(result.acceptedBytes > 0);
@@ -266,13 +266,12 @@ void SerialGPSTransportTest::_openRetriesUntilTimeout()
     }
     // Both refusals read as a device still settling after startup, so open() retries them until its timeout.
     SerialGPSTransport transport(terminal.slavePath(), GPSCancelToken{}, TestTimeout::shortDuration());
-    expectLogMessage("GPS.Transport.SerialGPSTransport", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Failed to open Serial Device")));
+    expectLogMessage("GPS.Transport.SerialGPSTransport", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to open Serial Device")));
     const GPSOpenResult result = transport.open();
     verifyExpectedLogMessage();
     QCOMPARE(result.status, GPSOpenStatus::TimedOut);
-    QCOMPARE(result.detail, busy ? QStringLiteral("%1 is in use by another program").arg(terminal.slavePath())
-                                 : QStringLiteral("permission denied for %1").arg(terminal.slavePath()));
+    QCOMPARE(
+        result.detail, busy ? QStringLiteral("%1 is in use by another program").arg(terminal.slavePath()) : QStringLiteral("permission denied for %1").arg(terminal.slavePath()));
 #else
     QSKIP("Refused serial opens require a Linux pseudo-terminal");
 #endif

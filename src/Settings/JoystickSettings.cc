@@ -14,9 +14,7 @@ JoystickSettings::JoystickSettings(const QString& joystickName, int axisCount, i
     , _joystickName(joystickName)
     , _axisCount(axisCount)
     , _buttonCount(buttonCount)
-{
-
-}
+{}
 
 QString JoystickSettings::settingsGroupName(const QString& joystickName)
 {

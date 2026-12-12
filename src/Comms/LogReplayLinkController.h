@@ -22,11 +22,11 @@ class LogReplayLinkController : public QObject
     // clang-format on
 
 public:
-    explicit LogReplayLinkController(QObject *parent = nullptr);
+    explicit LogReplayLinkController(QObject* parent = nullptr);
     ~LogReplayLinkController();
 
-    LogReplayLink *link() const { return _link; }
-    void setLink(LogReplayLink *link);
+    LogReplayLink* link() const { return _link; }
+    void setLink(LogReplayLink* link);
 
     bool isPlaying() const { return _isPlaying; }
     void setIsPlaying(bool isPlaying) const;
@@ -36,11 +36,11 @@ public:
 
 signals:
     void isPlayingChanged(bool isPlaying);
-    void linkChanged(LogReplayLink *link);
+    void linkChanged(LogReplayLink* link);
     void percentCompleteChanged(qreal percentComplete);
     void playbackSpeedChanged(qreal playbackSpeed);
-    void playheadTimeChanged(const QString &playheadTime);
-    void totalTimeChanged(const QString &totalTime);
+    void playheadTimeChanged(const QString& playheadTime);
+    void totalTimeChanged(const QString& totalTime);
 
 private slots:
     void _currentLogTimeSecs(uint32_t secs);

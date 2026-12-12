@@ -41,8 +41,7 @@ void NTRIPSettingsUITest::_testControlsGated()
     }
 
     QVERIFY(_navigateToNtripPage());
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("settingsTextField_ntripServerHostAddress")),
-             "Host field not found on NTRIP page");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("settingsTextField_ntripServerHostAddress")), "Host field not found on NTRIP page");
     NTRIPSettings* ntrip = SettingsManager::instance()->ntripSettings();
 
     QVERIFY(verifyEnabled(QStringLiteral("ntripConnectButton"), false, QStringLiteral("empty host")));
@@ -51,11 +50,9 @@ void NTRIPSettingsUITest::_testControlsGated()
     QVERIFY(verifyEnabled(QStringLiteral("ntripConnectButton"), true, QStringLiteral("host set")));
     QVERIFY(verifyEnabled(QStringLiteral("ntripBrowseButton"), true, QStringLiteral("host set")));
 
-    QVERIFY(
-        verifyEnabled(QStringLiteral("settingsCheckBox_ntripAllowSelfSignedCerts"), false, QStringLiteral("TLS off")));
+    QVERIFY(verifyEnabled(QStringLiteral("settingsCheckBox_ntripAllowSelfSignedCerts"), false, QStringLiteral("TLS off")));
     ntrip->ntripUseTls()->setRawValue(true);
-    QVERIFY(
-        verifyEnabled(QStringLiteral("settingsCheckBox_ntripAllowSelfSignedCerts"), true, QStringLiteral("TLS on")));
+    QVERIFY(verifyEnabled(QStringLiteral("settingsCheckBox_ntripAllowSelfSignedCerts"), true, QStringLiteral("TLS on")));
 
     stopUI();
 }

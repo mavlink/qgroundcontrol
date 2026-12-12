@@ -1,4 +1,5 @@
 #include "GuardedTransition.h"
+
 #include "QGCState.h"
 
 bool GuardedTransition::eventTest(QEvent* event)

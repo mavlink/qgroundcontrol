@@ -12,6 +12,7 @@
 #include "TileMath.h"
 
 namespace {
+
 constexpr int kDrapedFloatsPerVertex = 3;
 
 /// World meters around the polygon's bounds the surface is asked for. A line due north or due east has bounds
@@ -37,6 +38,7 @@ QList<QPointF> worldRing(const QVariantList& coordinates, std::optional<double> 
     }
     return ring;
 }
+
 }  // namespace
 
 DrapedPolygonGeometry::DrapedPolygonGeometry(QQuick3DObject* parent)
@@ -78,8 +80,7 @@ void DrapedPolygonGeometry::setSurfaceModel(SurfacePatchModel* surfaceModel)
     _surfaceModel = surfaceModel;
     if (_surfaceModel) {
         // Patches come and go all over the map as the camera moves
-        connect(_surfaceModel, &SurfacePatchModel::terrainHeightsChanged, this,
-                [this] { _scheduleRebuild(true /* surfaceOnly */); });
+        connect(_surfaceModel, &SurfacePatchModel::terrainHeightsChanged, this, [this] { _scheduleRebuild(true /* surfaceOnly */); });
         connect(_surfaceModel, &QObject::destroyed, this, [this] {
             _surfaceModel = nullptr;
             emit surfaceModelChanged();
@@ -212,8 +213,7 @@ bool DrapedPolygonGeometry::_updatePieces()
         const DrapedPolygon::Vertex* const end = first + cut.area.size();
         for (const DrapedPolygon::Vertex* vertex = first; vertex != end; vertex++) {
             const float position[kDrapedFloatsPerVertex] = {
-                static_cast<float>(vertex->x - origin.x()), static_cast<float>(vertex->y - origin.y()),
-                static_cast<float>((vertex->z - _anchorHeight) * verticalScale)};
+                static_cast<float>(vertex->x - origin.x()), static_cast<float>(vertex->y - origin.y()), static_cast<float>((vertex->z - _anchorHeight) * verticalScale)};
             for (int axis = 0; axis < kDrapedFloatsPerVertex; axis++) {
                 *out++ = position[axis];
                 if ((vertex == first) || (position[axis] < minBounds[axis])) {
@@ -296,8 +296,7 @@ void DrapedPolygonGeometry::_rebuild()
                 minCorner = QPointF(qMin(minCorner.x(), point.x()), qMin(minCorner.y(), point.y()));
                 maxCorner = QPointF(qMax(maxCorner.x(), point.x()), qMax(maxCorner.y(), point.y()));
             }
-            _bounds = QRectF(minCorner - QPointF(kDrapedBoundsMargin, kDrapedBoundsMargin),
-                             maxCorner + QPointF(kDrapedBoundsMargin, kDrapedBoundsMargin));
+            _bounds = QRectF(minCorner - QPointF(kDrapedBoundsMargin, kDrapedBoundsMargin), maxCorner + QPointF(kDrapedBoundsMargin, kDrapedBoundsMargin));
             _anchorHeight = _surfaceModel->terrainHeightAt(TileMath::worldToGeo(_anchorWorld));
         }
     }
@@ -331,13 +330,9 @@ void DrapedPolygonGeometry::_rebuild()
             }
             const bool first = dataSize == 0;
             minBounds =
-                first ? piece.minBounds
-                      : QVector3D(qMin(minBounds.x(), piece.minBounds.x()), qMin(minBounds.y(), piece.minBounds.y()),
-                                  qMin(minBounds.z(), piece.minBounds.z()));
+                first ? piece.minBounds : QVector3D(qMin(minBounds.x(), piece.minBounds.x()), qMin(minBounds.y(), piece.minBounds.y()), qMin(minBounds.z(), piece.minBounds.z()));
             maxBounds =
-                first ? piece.maxBounds
-                      : QVector3D(qMax(maxBounds.x(), piece.maxBounds.x()), qMax(maxBounds.y(), piece.maxBounds.y()),
-                                  qMax(maxBounds.z(), piece.maxBounds.z()));
+                first ? piece.maxBounds : QVector3D(qMax(maxBounds.x(), piece.maxBounds.x()), qMax(maxBounds.y(), piece.maxBounds.y()), qMax(maxBounds.z(), piece.maxBounds.z()));
             dataSize += piece.positions.size();
         }
     }

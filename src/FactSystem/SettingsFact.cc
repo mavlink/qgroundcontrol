@@ -1,20 +1,21 @@
 #include "SettingsFact.h"
+
+#include <QtCore/QSettings>
+
 #include "AppMessages.h"
 #include "QGCCorePlugin.h"
 #include "QGCLoggingCategory.h"
 #include "SettingsManager.h"
 
-#include <QtCore/QSettings>
-
 QGC_LOGGING_CATEGORY(SettingsFactLog, "FactSystem.SettingsFact")
 
-SettingsFact::SettingsFact(QObject *parent)
+SettingsFact::SettingsFact(QObject* parent)
     : Fact(parent)
 {
     // qCDebug(SettingsFactLog) << Q_FUNC_INFO << this;
 }
 
-SettingsFact::SettingsFact(const QString &settingsGroup, FactMetaData *metaData, QObject *parent)
+SettingsFact::SettingsFact(const QString& settingsGroup, FactMetaData* metaData, QObject* parent)
     : Fact(0, metaData->name(), metaData->type(), parent)
     , _settingsGroup(settingsGroup)
 {
@@ -54,7 +55,7 @@ SettingsFact::SettingsFact(const QString &settingsGroup, FactMetaData *metaData,
     (void) connect(this, &Fact::rawValueChanged, this, &SettingsFact::_rawValueChanged);
 }
 
-SettingsFact::SettingsFact(const SettingsFact &other, QObject *parent)
+SettingsFact::SettingsFact(const SettingsFact& other, QObject* parent)
     : Fact(other, parent)
 {
     // qCDebug(SettingsFactLog) << Q_FUNC_INFO << this;
@@ -66,7 +67,7 @@ SettingsFact::~SettingsFact()
     // qCDebug(SettingsFactLog) << Q_FUNC_INFO << this;
 }
 
-const SettingsFact &SettingsFact::operator=(const SettingsFact &other)
+const SettingsFact& SettingsFact::operator=(const SettingsFact& other)
 {
     Fact::operator=(other);
 
@@ -75,7 +76,7 @@ const SettingsFact &SettingsFact::operator=(const SettingsFact &other)
     return *this;
 }
 
-void SettingsFact::_rawValueChanged(const QVariant &value)
+void SettingsFact::_rawValueChanged(const QVariant& value)
 {
     QSettings settings;
 

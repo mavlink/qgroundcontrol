@@ -75,11 +75,10 @@ void QGCVersionCheck::start()
     }
 
     QGCFileDownload* const download = new QGCFileDownload(this);
-    (void) connect(download, &QGCFileDownload::finished, this,
-                   [this, download](bool success, const QString& localFile, const QString& errorMsg) {
-                       download->deleteLater();
-                       _downloadComplete(success, localFile, errorMsg);
-                   });
+    (void) connect(download, &QGCFileDownload::finished, this, [this, download](bool success, const QString& localFile, const QString& errorMsg) {
+        download->deleteLater();
+        _downloadComplete(success, localFile, errorMsg);
+    });
     if (!download->start(versionCheckFile)) {
         qCDebug(QGCVersionCheckLog) << "Download QGC stable version failed to start" << download->errorString();
         download->deleteLater();
@@ -115,9 +114,7 @@ void QGCVersionCheck::_downloadComplete(bool success, const QString& localFile, 
     if (shouldNotify(version, lastNotifiedFact->rawValue().toString())) {
         lastNotifiedFact->setRawValue(version);
         const QString url = QGCCorePlugin::instance()->stableDownloadUrl();
-        qgcApp()->showAppMessage(
-            tr("There is a newer version of %1 available. You can download it from <a href=\"%2\">%2</a>.")
-                .arg(QCoreApplication::applicationName(), url),
-            tr("New Version Available"));
+        qgcApp()->showAppMessage(tr("There is a newer version of %1 available. You can download it from <a href=\"%2\">%2</a>.").arg(QCoreApplication::applicationName(), url),
+                                 tr("New Version Available"));
     }
 }

@@ -42,8 +42,7 @@ void InitialConnectPeripheralStartupTest::_noCameraOrGimbalRequestsBeforeInitial
         cameraInfoCommandsAtComplete = _mockLink->receivedMavCommandCount(MAV_CMD_REQUEST_CAMERA_INFORMATION);
     });
 
-    QVERIFY2(!_vehicle->isInitialConnectComplete() || (gimbalInfoRequestsAtComplete >= 0),
-             "Initial connect completed too quickly for pre-complete assertions");
+    QVERIFY2(!_vehicle->isInitialConnectComplete() || (gimbalInfoRequestsAtComplete >= 0), "Initial connect completed too quickly for pre-complete assertions");
     QVERIFY_TRUE_WAIT(_vehicle->isInitialConnectComplete(), TestTimeout::longMs());
     QCOMPARE(gimbalInfoRequestsAtComplete, 0);
     QCOMPARE(cameraInfoRequestsAtComplete, 0);
@@ -51,11 +50,9 @@ void InitialConnectPeripheralStartupTest::_noCameraOrGimbalRequestsBeforeInitial
 
     // After initial connect completes, both managers should begin startup requests.
     QVERIFY_TRUE_WAIT(
-        (_mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_CAMERA_INFORMATION) > 0)
-            || (_mockLink->receivedMavCommandCount(MAV_CMD_REQUEST_CAMERA_INFORMATION) > 0),
+        (_mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_CAMERA_INFORMATION) > 0) || (_mockLink->receivedMavCommandCount(MAV_CMD_REQUEST_CAMERA_INFORMATION) > 0),
         TestTimeout::mediumMs());
-    QVERIFY_TRUE_WAIT(_mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_GIMBAL_MANAGER_INFORMATION) > 0,
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(_mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_GIMBAL_MANAGER_INFORMATION) > 0, TestTimeout::mediumMs());
 
     _disconnectMockLink();
 }

@@ -7,7 +7,7 @@ class APMESCComponent : public VehicleComponent
     Q_OBJECT
 
 public:
-    APMESCComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent = nullptr);
+    APMESCComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent = nullptr);
 
     QStringList setupCompleteChangedTriggerList() const final { return QStringList(); }
 

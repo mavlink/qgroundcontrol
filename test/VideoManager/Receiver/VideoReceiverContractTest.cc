@@ -71,8 +71,7 @@ std::unique_ptr<VideoReceiver> createContractReceiver(ContractBackend backend)
 #endif
     // Looks at its stream ten times a second rather than once: the cases wait for its statistics, and for it to
     // notice a stream that stopped.
-    auto receiver = std::make_unique<GstVideoReceiver>(
-        nullptr, GstReceiverTimings{.watchdogInterval = std::chrono::milliseconds(100)});
+    auto receiver = std::make_unique<GstVideoReceiver>(nullptr, GstReceiverTimings{.watchdogInterval = std::chrono::milliseconds(100)});
     // The CPU display path needs no GPU on the test host.
     receiver->setDisplayConfig({.conversionElement = {}, .disablePixelAspectRatio = false, .gpuZeroCopy = false});
     return receiver;
@@ -85,14 +84,14 @@ std::unique_ptr<VideoReceiver> createContractReceiver(ContractBackend backend)
 int silentPortWindowMs(ContractBackend backend)
 {
     switch (backend) {
-        case ContractBackend::QtMultimedia:
-            return 6500;
+    case ContractBackend::QtMultimedia:
+        return 6500;
 #ifdef QGC_FFMPEG_VIDEO
-        case ContractBackend::FFmpeg:
-            return 2500;
+    case ContractBackend::FFmpeg:
+        return 2500;
 #endif
-        case ContractBackend::GStreamer:
-            break;
+    case ContractBackend::GStreamer:
+        break;
     }
     return 1500;
 }
@@ -114,10 +113,7 @@ struct ContractStream
         output->setSize(QSizeF(kContractFrameSize));
         window.show();
         receiver->setName(QStringLiteral("test"));
-        receiver->setConfig({.uri = QStringLiteral("udp://127.0.0.1:%1").arg(port),
-                             .timeout = kContractTimeout,
-                             .lowLatency = true,
-                             .autoReconnect = autoReconnect});
+        receiver->setConfig({.uri = QStringLiteral("udp://127.0.0.1:%1").arg(port), .timeout = kContractTimeout, .lowLatency = true, .autoReconnect = autoReconnect});
         receiver->setVideoOutput(output);
     }
 
@@ -126,15 +122,11 @@ struct ContractStream
 
     [[nodiscard]] bool waitForState(VideoReceiver::State state) const
     {
-        return UnitTest::waitForCondition([this, state] { return receiver->state() == state; },
-                                          TestTimeout::longDuration(), u"receiver state");
+        return UnitTest::waitForCondition([this, state] { return receiver->state() == state; }, TestTimeout::longDuration(), u"receiver state");
     }
 
     /// The receiver has been in @p state since the spy was cleared.
-    bool passedThrough(VideoReceiver::State state) const
-    {
-        return stateSpy.contains(QVariantList{QVariant::fromValue(state)});
-    }
+    bool passedThrough(VideoReceiver::State state) const { return stateSpy.contains(QVariantList{QVariant::fromValue(state)}); }
 
     /// Frames of the stream reach the output and the statistics measure them.
     [[nodiscard]] bool waitForDisplay() const
@@ -142,17 +134,13 @@ struct ContractStream
         return UnitTest::waitForCondition(
             [this] {
                 const VideoStreamStats stats = receiver->stats();
-                return receiver->streaming() && receiver->decoding() && (receiver->videoSize() == kContractFrameSize) &&
-                       stats.valid && (stats.fps > 0);
+                return receiver->streaming() && receiver->decoding() && (receiver->videoSize() == kContractFrameSize) && stats.valid && (stats.fps > 0);
             },
             TestTimeout::longDuration(), u"display");
     }
 
     /// Sends the stream to the receiver once it listens, until it is displayed.
-    [[nodiscard]] bool sendUntilDisplayed()
-    {
-        return waitForState(VideoReceiver::State::Connecting) && sender.start(port) && waitForDisplay();
-    }
+    [[nodiscard]] bool sendUntilDisplayed() { return waitForState(VideoReceiver::State::Connecting) && sender.start(port) && waitForDisplay(); }
 
     [[nodiscard]] bool startStreaming()
     {
@@ -216,14 +204,10 @@ void VideoReceiverContractTest::_testIncompleteAddressStops_data()
     QTest::addColumn<int>("backend");
     QTest::addColumn<QString>("uri");
 
-    QTest::newRow("GStreamer, TCP without a port")
-        << int(ContractBackend::GStreamer) << QStringLiteral("tcp://127.0.0.1");
-    QTest::newRow("GStreamer, UDP without a port")
-        << int(ContractBackend::GStreamer) << QStringLiteral("mpegts://127.0.0.1");
-    QTest::newRow("Qt Multimedia, TCP without a port")
-        << int(ContractBackend::QtMultimedia) << QStringLiteral("tcp://127.0.0.1");
-    QTest::newRow("Qt Multimedia, UDP without a port")
-        << int(ContractBackend::QtMultimedia) << QStringLiteral("mpegts://127.0.0.1");
+    QTest::newRow("GStreamer, TCP without a port") << int(ContractBackend::GStreamer) << QStringLiteral("tcp://127.0.0.1");
+    QTest::newRow("GStreamer, UDP without a port") << int(ContractBackend::GStreamer) << QStringLiteral("mpegts://127.0.0.1");
+    QTest::newRow("Qt Multimedia, TCP without a port") << int(ContractBackend::QtMultimedia) << QStringLiteral("tcp://127.0.0.1");
+    QTest::newRow("Qt Multimedia, UDP without a port") << int(ContractBackend::QtMultimedia) << QStringLiteral("mpegts://127.0.0.1");
 #ifdef QGC_FFMPEG_VIDEO
     QTest::newRow("FFmpeg, TCP without a port") << int(ContractBackend::FFmpeg) << QStringLiteral("tcp://127.0.0.1");
     QTest::newRow("FFmpeg, UDP without a port") << int(ContractBackend::FFmpeg) << QStringLiteral("mpegts://127.0.0.1");
@@ -244,17 +228,14 @@ void VideoReceiverContractTest::_testIncompleteAddressStops()
 
     const bool gstreamer = (contractBackend == ContractBackend::GStreamer);
     if (gstreamer) {
-        expectLogMessage("Video.GStreamer.GstSourceFactory", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("^Invalid port in")));
-        expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("^Video stream stopped:")));
+        expectLogMessage("Video.GStreamer.GstSourceFactory", QtWarningMsg, QRegularExpression(QStringLiteral("^Invalid port in")));
+        expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Video stream stopped:")));
 #ifdef QGC_FFMPEG_VIDEO
     } else if (contractBackend == ContractBackend::FFmpeg) {
         expectLogMessage("Video.FFmpegVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("can't play")));
 #endif
     } else {
-        expectLogMessage("Video.QtMultimediaVideoReceiver", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("can't play")));
+        expectLogMessage("Video.QtMultimediaVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("can't play")));
     }
     stream.receiver->setActive(true);
 
@@ -304,8 +285,7 @@ void VideoReceiverContractTest::_testStreamLossRestartPolicy()
     // The GStreamer receiver logs the failure it stops at; the others only report it.
     const bool warnsOfStop = !autoReconnect && (contractBackend == ContractBackend::GStreamer);
     if (warnsOfStop) {
-        expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("^Video stream stopped:")));
+        expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Video stream stopped:")));
     }
     stream.stateSpy.clear();
     stream.sender.stop();
@@ -384,12 +364,10 @@ void VideoReceiverContractTest::_testDeactivateEndsRecording()
     stream.receiver->setActive(false);
     QVERIFY_SIGNAL_COUNT_WAIT(stream.recordingFinishedSpy, 1, TestTimeout::longMs());
     QCOMPARE(stream.recordingFinishedSpy.constFirst().at(0).toString(), file);
-    QVERIFY2(stream.recordingFinishedSpy.constFirst().at(1).toString().isEmpty(),
-             qPrintable(stream.recordingFinishedSpy.constFirst().at(1).toString()));
+    QVERIFY2(stream.recordingFinishedSpy.constFirst().at(1).toString().isEmpty(), qPrintable(stream.recordingFinishedSpy.constFirst().at(1).toString()));
     QVERIFY(QFileInfo(file).size() > 0);
     QVERIFY(stream.waitForState(VideoReceiver::State::Stopped));
-    QVERIFY_TRUE_WAIT(!stream.receiver->recording() && !stream.receiver->decoding() && !stream.receiver->stats().valid,
-                      TestTimeout::shortMs());
+    QVERIFY_TRUE_WAIT(!stream.receiver->recording() && !stream.receiver->decoding() && !stream.receiver->stats().valid, TestTimeout::shortMs());
 
     // Activating again doesn't bring the recording back. The stream is still sent, so the receiver may be streaming
     // again before it is seen connecting.
@@ -436,8 +414,7 @@ void VideoReceiverContractTest::_testStreamStoppedForGoodEndsRecording()
     const QString file = stream.recordingStartedSpy.constFirst().constFirst().toString();
 
     if (gstreamer) {
-        expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("^Video stream stopped:")));
+        expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Video stream stopped:")));
     }
     stream.sender.stop();
     if (autoReconnectTurnedOff) {

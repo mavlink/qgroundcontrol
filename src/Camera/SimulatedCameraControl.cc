@@ -1,6 +1,7 @@
 #include "SimulatedCameraControl.h"
-#include "FlyViewSettings.h"
+
 #include "AppMessages.h"
+#include "FlyViewSettings.h"
 #include "QGCLoggingCategory.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
@@ -8,7 +9,7 @@
 
 QGC_LOGGING_CATEGORY(SimulatedCameraControlLog, "Camera.SimulatedCameraControl")
 
-SimulatedCameraControl::SimulatedCameraControl(Vehicle *vehicle, QObject *parent)
+SimulatedCameraControl::SimulatedCameraControl(Vehicle* vehicle, QObject* parent)
     : MavlinkCameraControlInterface(vehicle, parent)
 {
     qCDebug(SimulatedCameraControlLog) << this;
@@ -66,15 +67,15 @@ void SimulatedCameraControl::setCameraMode(CameraMode cameraMode)
     }
 
     switch (cameraMode) {
-        case CAM_MODE_VIDEO:
-            _setCameraMode(CAM_MODE_VIDEO);
-            break;
-        case CAM_MODE_PHOTO:
-            _setCameraMode(CAM_MODE_PHOTO);
-            break;
-        default:
-            qCWarning(SimulatedCameraControlLog) << "Invalid mode" << cameraMode;
-            break;
+    case CAM_MODE_VIDEO:
+        _setCameraMode(CAM_MODE_VIDEO);
+        break;
+    case CAM_MODE_PHOTO:
+        _setCameraMode(CAM_MODE_PHOTO);
+        break;
+    default:
+        qCWarning(SimulatedCameraControlLog) << "Invalid mode" << cameraMode;
+        break;
     }
 }
 
@@ -94,7 +95,7 @@ void SimulatedCameraControl::toggleCameraMode()
     }
     if ((_cameraMode == CAM_MODE_PHOTO) || (_cameraMode == CAM_MODE_SURVEY)) {
         setCameraModeVideo();
-    } else if(_cameraMode == CAM_MODE_VIDEO) {
+    } else if (_cameraMode == CAM_MODE_VIDEO) {
         setCameraModePhoto();
     }
 }
@@ -146,7 +147,10 @@ bool SimulatedCameraControl::takePhoto()
         _vehicle->triggerSimpleCamera();
         _photoCaptureStatusValue = PHOTO_CAPTURE_IN_PROGRESS;
         emit photoCaptureStatusChanged();
-        QTimer::singleShot(500, this, [this]() { _photoCaptureStatusValue = PHOTO_CAPTURE_IDLE; emit photoCaptureStatusChanged(); });
+        QTimer::singleShot(500, this, [this]() {
+            _photoCaptureStatusValue = PHOTO_CAPTURE_IDLE;
+            emit photoCaptureStatusChanged();
+        });
         return true;
     case PHOTO_CAPTURE_TIMELAPSE:
         QGC::showAppMessage(tr("Time lapse capture not supported by this camera"));
@@ -204,7 +208,6 @@ bool SimulatedCameraControl::capturesPhotos() const
 {
     return SettingsManager::instance()->flyViewSettings()->showSimpleCameraControl()->rawValue().toBool();
 }
-
 
 bool SimulatedCameraControl::hasModes() const
 {

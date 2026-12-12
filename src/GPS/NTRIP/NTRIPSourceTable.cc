@@ -12,11 +12,9 @@ bool ntripSourceTableComplete(QByteArrayView body, qsizetype checkedSize)
     static constexpr QByteArrayView terminator("ENDSOURCETABLE");
     // A terminator the earlier check missed ends past its data, so it starts no earlier than this.
     const qsizetype from = (std::max) (qsizetype(0), checkedSize - terminator.size());
-    for (qsizetype offset = body.indexOf(terminator, from); offset >= 0;
-         offset = body.indexOf(terminator, offset + 1)) {
+    for (qsizetype offset = body.indexOf(terminator, from); offset >= 0; offset = body.indexOf(terminator, offset + 1)) {
         const qsizetype end = offset + terminator.size();
-        if ((offset == 0 || body.at(offset - 1) == '\n') &&
-            (end == body.size() || body.at(end) == '\r' || body.at(end) == '\n')) {
+        if ((offset == 0 || body.at(offset - 1) == '\n') && (end == body.size() || body.at(end) == '\r' || body.at(end) == '\n')) {
             return true;
         }
     }
@@ -117,8 +115,7 @@ void NTRIPSourceTableModel::updateDistances(const QGeoCoordinate& from)
         }
     }
     if (firstChanged >= 0) {
-        emit dataChanged(index(static_cast<int>(firstChanged), 0), index(static_cast<int>(lastChanged), 0),
-                         {DistanceKmRole, DetailsRole});
+        emit dataChanged(index(static_cast<int>(firstChanged), 0), index(static_cast<int>(lastChanged), 0), {DistanceKmRole, DetailsRole});
     }
 }
 

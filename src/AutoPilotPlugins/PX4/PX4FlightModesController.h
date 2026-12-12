@@ -52,13 +52,11 @@ public:
     /// [{ label, value }] for a mode parameter. An external mode is offered under the name the vehicle reports for it,
     /// and left out when nothing is registered there, unless currentValue already selects it. The arguments are passed
     /// rather than read here so a QML binding on them updates.
-    Q_INVOKABLE QVariantList modeChoices(const QString& paramName, const QStringList& enumStrings,
-                                         const QVariantList& enumValues, const QStringList& externalNames,
+    Q_INVOKABLE QVariantList modeChoices(const QString& paramName, const QStringList& enumStrings, const QVariantList& enumValues, const QStringList& externalNames,
                                          int currentValue) const;
 
     /// Label of the mode a parameter value selects, as modeChoices shows it. Empty for a value with no choice.
-    Q_INVOKABLE QString modeName(const QString& paramName, const QStringList& enumStrings,
-                                 const QVariantList& enumValues, const QStringList& externalNames, int value) const;
+    Q_INVOKABLE QString modeName(const QString& paramName, const QStringList& enumStrings, const QVariantList& enumValues, const QStringList& externalNames, int value) const;
 
 signals:
     void monitorRcChanged();

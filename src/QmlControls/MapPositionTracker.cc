@@ -13,7 +13,8 @@
 
 QGC_LOGGING_CATEGORY(MapPositionTrackerLog, "QMLControls.MapPositionTracker")
 
-MapPositionTracker::MapPositionTracker(QObject* parent) : QObject(parent)
+MapPositionTracker::MapPositionTracker(QObject* parent)
+    : QObject(parent)
 {
     _resumeTimer.setSingleShot(true);
     _resumeTimer.setInterval(kResumeDelayMs);
@@ -151,8 +152,7 @@ bool MapPositionTracker::_evaluateVehicleOneShot()
 
 void MapPositionTracker::_evaluateGCSOneShot()
 {
-    if (!_active || _firstGCSPositionReceived || _firstVehiclePositionReceived || !_allowGCSLocationCenter ||
-        !_gcsPosition.isValid()) {
+    if (!_active || _firstGCSPositionReceived || _firstVehiclePositionReceived || !_allowGCSLocationCenter || !_gcsPosition.isValid()) {
         return;
     }
     // Deliberately latched even when no centering occurs below: the one-shot
@@ -175,11 +175,9 @@ void MapPositionTracker::_resumeFollowing()
     // Occluder following resumes on the consumer's next evaluateOccluderFollow call
 }
 
-void MapPositionTracker::evaluateOccluderFollow(const QPointF& vehicleScreenPoint, const QRectF& viewportRect,
-                                                const QVariantList& occluderRects)
+void MapPositionTracker::evaluateOccluderFollow(const QPointF& vehicleScreenPoint, const QRectF& viewportRect, const QVariantList& occluderRects)
 {
-    if (!_active || _keepVehicleCentered || !_firstVehiclePositionReceived || !_vehicleCoordinate.isValid() ||
-        _paused() || _animating) {
+    if (!_active || _keepVehicleCentered || !_firstVehiclePositionReceived || !_vehicleCoordinate.isValid() || _paused() || _animating) {
         return;
     }
     bool recenterNeeded = !viewportRect.contains(vehicleScreenPoint);

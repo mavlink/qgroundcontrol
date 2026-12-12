@@ -1,8 +1,9 @@
 #pragma once
 
+#include <memory>
+
 #include <gst/gst.h>
 #include <gst/video/video-info.h>
-#include <memory>
 
 #include <QtCore/qglobal.h>
 #include <QtMultimedia/QVideoFrameFormat>
@@ -35,9 +36,7 @@ struct HwPathDescriptor
     bool (*admits)(GstMemory* mem, const HwVideoBufferContext& context) = nullptr;
 
     /// Wraps @p sample for import; nullptr when it can't be imported.
-    std::unique_ptr<GstHwVideoBuffer> (*construct)(GstSample* sample, const GstVideoInfo& info,
-                                                   QVideoFrameFormat format,
-                                                   const HwVideoBufferContext& context) = nullptr;
+    std::unique_ptr<GstHwVideoBuffer> (*construct)(GstSample* sample, const GstVideoInfo& info, QVideoFrameFormat format, const HwVideoBufferContext& context) = nullptr;
 
     /// Optional. Runs on the render thread when the scene graph's QRhi is published, before the streaming threads
     /// see its backend: learns what its device imports.
@@ -48,8 +47,7 @@ struct HwPathDescriptor
 
     /// Optional. Adds a pool on Qt's device to an ALLOCATION query whose caps carry this path's memory; false when it
     /// didn't.
-    bool (*proposePool)(GstQuery* query, GstCaps* caps, const GstVideoInfo* info, gsize size,
-                        guint minBuffers) = nullptr;
+    bool (*proposePool)(GstQuery* query, GstCaps* caps, const GstVideoInfo* info, gsize size, guint minBuffers) = nullptr;
 
     /// Optional. Bridge setting the contexts of Qt's device for this path on the pipelines.
     GstContextBridgeBase& (*bridge)() = nullptr;
@@ -60,8 +58,7 @@ namespace GstHwPaths {
 
 /// HwPathDescriptor::construct for buffers that need nothing from the context.
 template <class Buffer>
-std::unique_ptr<GstHwVideoBuffer> construct(GstSample* sample, const GstVideoInfo& info, QVideoFrameFormat format,
-                                            const HwVideoBufferContext& /*context*/)
+std::unique_ptr<GstHwVideoBuffer> construct(GstSample* sample, const GstVideoInfo& info, QVideoFrameFormat format, const HwVideoBufferContext& /*context*/)
 {
     return std::make_unique<Buffer>(sample, info, format);
 }

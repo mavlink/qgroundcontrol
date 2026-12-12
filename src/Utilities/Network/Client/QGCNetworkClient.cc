@@ -7,6 +7,7 @@
 #include <QtNetwork/QNetworkRequest>
 
 namespace QGCNetworkHelper {
+
 void setBasicAuth(QNetworkRequest& request, const QString& credentials)
 {
     QHttpHeaders headers = request.headers();
@@ -34,9 +35,8 @@ QString createBasicAuthCredentials(const QString& username, const QString& passw
 
 QString defaultUserAgent()
 {
-    static const QString userAgent = QStringLiteral("%1/%2 (Qt %3)")
-                                         .arg(QCoreApplication::applicationName(),
-                                              QCoreApplication::applicationVersion(), QString::fromLatin1(qVersion()));
+    static const QString userAgent =
+        QStringLiteral("%1/%2 (Qt %3)").arg(QCoreApplication::applicationName(), QCoreApplication::applicationVersion(), QString::fromLatin1(qVersion()));
     return userAgent;
 }
 
@@ -66,4 +66,5 @@ void configureProxy(QNetworkAccessManager* manager)
     manager->setProxy(proxy);
 #endif
 }
+
 }  // namespace QGCNetworkHelper

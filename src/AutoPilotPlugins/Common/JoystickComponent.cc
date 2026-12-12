@@ -1,12 +1,12 @@
 #include "JoystickComponent.h"
-#include "QGCLoggingCategory.h"
 
 #include "Joystick.h"
 #include "JoystickManager.h"
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(JoystickComponentLog, "AutoPilotPlugins.JoystickComponent")
 
-JoystickComponent::JoystickComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent)
+JoystickComponent::JoystickComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent)
     : VehicleComponent(vehicle, autopilot, AutoPilotPlugin::KnownJoystickVehicleComponent, parent)
     , _name(tr("Joystick"))
 {
@@ -90,7 +90,7 @@ QString JoystickComponent::joystickFeaturesText() const
     return features.join(QStringLiteral(", "));
 }
 
-void JoystickComponent::_activeJoystickChanged(Joystick *joystick)
+void JoystickComponent::_activeJoystickChanged(Joystick* joystick)
 {
     if (_activeJoystick) {
         (void) disconnect(_activeJoystick->settings()->calibrated(), &Fact::rawValueChanged, this, &VehicleComponent::setupCompleteChanged);

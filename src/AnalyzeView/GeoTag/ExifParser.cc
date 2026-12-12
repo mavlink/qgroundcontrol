@@ -1,18 +1,18 @@
 #include "ExifParser.h"
-#include "ExifUtility.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QByteArray>
 #include <QtCore/QDateTime>
 
+#include "ExifUtility.h"
+#include "QGCLoggingCategory.h"
+
 QGC_LOGGING_CATEGORY(ExifParserLog, "AnalyzeView.ExifParser")
 
-namespace ExifParser
-{
+namespace ExifParser {
 
-QDateTime readTime(const QByteArray &buffer)
+QDateTime readTime(const QByteArray& buffer)
 {
-    ExifData *data = ExifUtility::loadFromBuffer(buffer);
+    ExifData* data = ExifUtility::loadFromBuffer(buffer);
     if (!data) {
         qCWarning(ExifParserLog) << "Failed to parse EXIF data";
         return QDateTime();
@@ -29,9 +29,9 @@ QDateTime readTime(const QByteArray &buffer)
     return QDateTime::fromString(dateTimeDigitized, QStringLiteral("yyyy:MM:dd HH:mm:ss"));
 }
 
-bool write(QByteArray &buffer, const GeoTagData &geotag)
+bool write(QByteArray& buffer, const GeoTagData& geotag)
 {
-    ExifData *data = ExifUtility::loadFromBuffer(buffer);
+    ExifData* data = ExifUtility::loadFromBuffer(buffer);
     if (!data) {
         data = ExifUtility::createNew();
         if (!data) {
@@ -44,7 +44,7 @@ bool write(QByteArray &buffer, const GeoTagData &geotag)
 
     // Helper to get existing or create new GPS entry
     auto getOrCreateEntry = [&](ExifTag tag, ExifFormat format, unsigned long components) -> ExifEntry* {
-        ExifEntry *entry = exif_content_get_entry(data->ifd[EXIF_IFD_GPS], tag);
+        ExifEntry* entry = exif_content_get_entry(data->ifd[EXIF_IFD_GPS], tag);
         if (!entry) {
             entry = ExifUtility::createTag(data, EXIF_IFD_GPS, tag, format, components);
         }
@@ -52,7 +52,7 @@ bool write(QByteArray &buffer, const GeoTagData &geotag)
     };
 
     // GPS Version ID (2.3.0.0)
-    ExifEntry *versionEntry = getOrCreateEntry(static_cast<ExifTag>(EXIF_TAG_GPS_VERSION_ID), EXIF_FORMAT_BYTE, 4);
+    ExifEntry* versionEntry = getOrCreateEntry(static_cast<ExifTag>(EXIF_TAG_GPS_VERSION_ID), EXIF_FORMAT_BYTE, 4);
     if (versionEntry && versionEntry->data) {
         versionEntry->data[0] = 2;
         versionEntry->data[1] = 3;
@@ -61,17 +61,17 @@ bool write(QByteArray &buffer, const GeoTagData &geotag)
     }
 
     // Latitude
-    ExifEntry *latRefEntry = getOrCreateEntry(static_cast<ExifTag>(EXIF_TAG_GPS_LATITUDE_REF), EXIF_FORMAT_ASCII, 2);
+    ExifEntry* latRefEntry = getOrCreateEntry(static_cast<ExifTag>(EXIF_TAG_GPS_LATITUDE_REF), EXIF_FORMAT_ASCII, 2);
     ExifUtility::writeGpsRef(latRefEntry, geotag.coordinate.latitude() >= 0 ? 'N' : 'S');
 
-    ExifEntry *latEntry = getOrCreateEntry(static_cast<ExifTag>(EXIF_TAG_GPS_LATITUDE), EXIF_FORMAT_RATIONAL, 3);
+    ExifEntry* latEntry = getOrCreateEntry(static_cast<ExifTag>(EXIF_TAG_GPS_LATITUDE), EXIF_FORMAT_RATIONAL, 3);
     ExifUtility::writeGpsCoordinate(latEntry, order, geotag.coordinate.latitude());
 
     // Longitude
-    ExifEntry *lonRefEntry = getOrCreateEntry(static_cast<ExifTag>(EXIF_TAG_GPS_LONGITUDE_REF), EXIF_FORMAT_ASCII, 2);
+    ExifEntry* lonRefEntry = getOrCreateEntry(static_cast<ExifTag>(EXIF_TAG_GPS_LONGITUDE_REF), EXIF_FORMAT_ASCII, 2);
     ExifUtility::writeGpsRef(lonRefEntry, geotag.coordinate.longitude() >= 0 ? 'E' : 'W');
 
-    ExifEntry *lonEntry = getOrCreateEntry(static_cast<ExifTag>(EXIF_TAG_GPS_LONGITUDE), EXIF_FORMAT_RATIONAL, 3);
+    ExifEntry* lonEntry = getOrCreateEntry(static_cast<ExifTag>(EXIF_TAG_GPS_LONGITUDE), EXIF_FORMAT_RATIONAL, 3);
     ExifUtility::writeGpsCoordinate(lonEntry, order, geotag.coordinate.longitude());
 
     // Altitude, where the coordinate has one; any the image had is another position's
@@ -96,4 +96,4 @@ bool write(QByteArray &buffer, const GeoTagData &geotag)
     return success;
 }
 
-} // namespace ExifParser
+}  // namespace ExifParser

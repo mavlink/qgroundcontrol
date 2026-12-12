@@ -12,8 +12,7 @@
 
 QGC_LOGGING_CATEGORY(GPSReceiverWorkerLog, "GPS.Receiver.GPSProvider")
 
-GPSReceiverWorker::GPSReceiverWorker(TransportFactory transportFactory, GPSType type, const GPSReceiverConfig& config,
-                                     QObject* parent, GPSClock clock)
+GPSReceiverWorker::GPSReceiverWorker(TransportFactory transportFactory, GPSType type, const GPSReceiverConfig& config, QObject* parent, GPSClock clock)
     : QObject(parent)
     , _transportFactory(std::move(transportFactory))
     , _type(type)
@@ -83,18 +82,14 @@ void GPSReceiverWorker::_runSession()
     }
 
     GPSDeadline inactiveAt{0};
-    const auto usefulDataReceived = [this, &inactiveAt] {
-        inactiveAt = GPSDeadline::after(_clock.nowUs(), USEFUL_DATA_TIMEOUT);
-    };
+    const auto usefulDataReceived = [this, &inactiveAt] { inactiveAt = GPSDeadline::after(_clock.nowUs(), USEFUL_DATA_TIMEOUT); };
     const auto inactiveFor = [this, &inactiveAt] { return inactiveAt.remaining(_clock.nowUs()); };
     GPSDriverSinks sinks;
     sinks.onPosition = [this](const GPSPositionReport& message) { emit positionUpdated(message); };
     sinks.onSatelliteInfo = [this](const GPSSatelliteReport& message) { emit satelliteInfoUpdated(message); };
     // Stamped on receipt with the production scheduler's clock (QtRuntimeScheduler), so consumers can compare it with
     // their scheduler time; the session's injected clock may differ.
-    sinks.onRTCM = [this](const QByteArray& message) {
-        emit rtcmDataReceived(message, static_cast<qint64>(MonotonicClock::nowUs() / 1000));
-    };
+    sinks.onRTCM = [this](const QByteArray& message) { emit rtcmDataReceived(message, static_cast<qint64>(MonotonicClock::nowUs() / 1000)); };
     sinks.onSurveyIn = [this](const GPSSurveyReport& report) { emit surveyInStatusUpdated(report); };
     bool identified = false;
     sinks.onReceiverDetected = [this, &identified](GPSType type) {
@@ -106,9 +101,7 @@ void GPSReceiverWorker::_runSession()
 
     if (!driver.configure()) {
         if (!cancelToken.isCancelled()) {
-            emit connectionError(driver.configurationNeedsConsent() ? GPSConnectionError::ConsentRequired
-                                                                    : GPSConnectionError::ConfigFailed,
-                                 driver.configurationError());
+            emit connectionError(driver.configurationNeedsConsent() ? GPSConnectionError::ConsentRequired : GPSConnectionError::ConfigFailed, driver.configurationError());
         }
         return;
     }
@@ -121,8 +114,7 @@ void GPSReceiverWorker::_runSession()
     GPSInputMonitor inputMonitor(_clock.nowUs(), USEFUL_DATA_TIMEOUT);
     bool cancelled = false;
     GPSReceiveResult failure{GPSProtocolError::Transport};
-    while (!cancelToken.isCancelled() && !transport->fatalError() &&
-           (!_endsWhenIdle || inactiveFor() > std::chrono::milliseconds::zero())) {
+    while (!cancelToken.isCancelled() && !transport->fatalError() && (!_endsWhenIdle || inactiveFor() > std::chrono::milliseconds::zero())) {
         const auto timeout = _endsWhenIdle ? std::min(RECEIVE_TIMEOUT, inactiveFor()) : RECEIVE_TIMEOUT;
         auto result = driver.receiveOutcome(timeout);
         if (result.liveness == GPSReceiveLiveness::Data) {
@@ -142,9 +134,7 @@ void GPSReceiverWorker::_runSession()
     }
     if (!cancelToken.isCancelled() && !cancelled) {
         emit connectionError(
-            failure.error == GPSProtocolError::Protocol || failure.error == GPSProtocolError::ConsentRequired
-                ? GPSConnectionError::ProtocolError
-                : GPSConnectionError::DeviceError,
+            failure.error == GPSProtocolError::Protocol || failure.error == GPSProtocolError::ConsentRequired ? GPSConnectionError::ProtocolError : GPSConnectionError::DeviceError,
             failure.detail);
     }
 

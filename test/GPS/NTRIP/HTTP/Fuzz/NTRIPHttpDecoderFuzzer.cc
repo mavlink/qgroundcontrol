@@ -11,6 +11,7 @@
 #include "NTRIPHttpCodec.h"
 
 namespace {
+
 constexpr size_t MAX_INPUT_BYTES = 65536;
 
 void require(bool condition)
@@ -26,6 +27,7 @@ void verifyReset(NTRIPHttpDecoder& decoder, const QDateTime& now)
     const auto fresh = decoder.feed("HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\nx", now);
     require(fresh.connected && fresh.complete && !fresh.failure && fresh.body == "x");
 }
+
 }  // namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)

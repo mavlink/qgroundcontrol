@@ -13,6 +13,7 @@
 #endif
 
 namespace {
+
 thread_local QGCTest::AllocationTracker* activeTracker = nullptr;
 thread_local QGCTest::AllocationFailureScope* activeFailure = nullptr;
 
@@ -54,6 +55,7 @@ void releaseAligned(void* memory) noexcept
     std::free(memory);
 #endif
 }
+
 }  // namespace
 
 QGCTest::AllocationTracker::AllocationTracker() noexcept

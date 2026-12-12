@@ -73,10 +73,10 @@ GPSConfig surveyIn()
 
 GPSConfig fixedBase(double latitude, double longitude, float altitude, float accuracy = 0.0f)
 {
-    return {.base = {.mode = GPSBaseStationConfig::Fixed{.position = {.latitudeDegrees = latitude,
-                                                                      .longitudeDegrees = longitude,
-                                                                      .altitudeMeters = altitude},
-                                                         .accuracyMeters = accuracy}}};
+    return {
+        .base = {.mode =
+                     GPSBaseStationConfig::Fixed{.position = {.latitudeDegrees = latitude, .longitudeDegrees = longitude, .altitudeMeters = altitude}, .accuracyMeters = accuracy}},
+    };
 }
 
 // Decoding
@@ -208,8 +208,7 @@ void independentValidity(GPSTestClock& clock)
             QVERIFY(matches(position.navigation.horizontalAccuracyMeters, expected.horizontalAccuracy));
             QVERIFY(matches(position.navigation.verticalAccuracyMeters, expected.verticalAccuracy));
             if (expected.velocityAvailable) {
-                QVERIFY(matches(position.navigation.speedMetersPerSecond,
-                                std::hypot(static_cast<float>(expected.north), static_cast<float>(expected.east))));
+                QVERIFY(matches(position.navigation.speedMetersPerSecond, std::hypot(static_cast<float>(expected.north), static_cast<float>(expected.east))));
             }
             QVERIFY(matches(position.navigation.courseRadians, expected.course));
             // Base stations output only PVTGeodetic; DOP and attitude blocks in the capture are ignored.
@@ -218,11 +217,11 @@ void independentValidity(GPSTestClock& clock)
             QCOMPARE(position.navigation.satellitesUsed, gpsSatellitesUsed(expected.satellites));
             QCOMPARE(position.velocityValid, expected.velocityAvailable);
             using Fix = GPSPositionReport::FixType;
-            const auto fix = expected.error            ? Fix::NoFix
-                             : expected.twoDimensional ? Fix::Fix2D
-                             : expected.mode == 4      ? Fix::RTKFixed
-                             : expected.mode == 5      ? Fix::RTKFloat
-                                                       : Fix::Fix3D;
+            const auto fix = expected.error ? Fix::NoFix
+                : expected.twoDimensional   ? Fix::Fix2D
+                : expected.mode == 4        ? Fix::RTKFixed
+                : expected.mode == 5        ? Fix::RTKFloat
+                                            : Fix::Fix3D;
             QCOMPARE(position.navigation.fixType, fix);
         }
     }
@@ -350,8 +349,7 @@ void datumRejection(GPSTestClock& clock)
         const auto surveys = sbf.reports<GPSSurveyReport>();
         QVERIFY(surveys.size() == 1 && surveyFlags(surveys.back()) == 0);
         QVERIFY(std::isnan(surveys.back().position.latitudeDegrees));
-        QCOMPARE(log.warnings(),
-                 QStringList{QStringLiteral("Unsupported Septentrio position datum: %1").arg(unsigned(datum))});
+        QCOMPARE(log.warnings(), QStringList{QStringLiteral("Unsupported Septentrio position datum: %1").arg(unsigned(datum))});
         QVERIFY(log.categories().contains(QStringLiteral("GPS.Protocols.SBF")));
     }
 }
@@ -451,8 +449,7 @@ void surveyEvidence(GPSTestClock& clock)
         QVERIFY(fixed ? completed == 0 : completed >= progress);
         QVERIFY(std::abs(surveys.back().position.latitudeDegrees - 0.5 * RAD_TO_DEG) < 1e-6);
         QCOMPARE(surveys.back().position.altitudeMeters, 500);
-        for (const auto& [horizontal, vertical] :
-             {std::pair<uint16_t, uint16_t>{0, 0}, {UINT16_MAX, UINT16_MAX}, {UINT16_MAX, 200}, {200, UINT16_MAX}}) {
+        for (const auto& [horizontal, vertical] : {std::pair<uint16_t, uint16_t>{0, 0}, {UINT16_MAX, UINT16_MAX}, {UINT16_MAX, 200}, {200, UINT16_MAX}}) {
             publish(3, 1, horizontal, vertical);
             QCOMPARE(duration(), completed);
         }
@@ -489,11 +486,9 @@ void surveyEvidence(GPSTestClock& clock)
 void configurationDecodesInterleavedTraffic(GPSTestClock& clock)
 {
     Receiver peer(clock);
-    const auto frame =
-        sbfBlock(SBF::BlockId::PVT_GEODETIC, bytes({.mode = 1, .latitude = 0.5, .longitude = 1, .height = 500}));
+    const auto frame = sbfBlock(SBF::BlockId::PVT_GEODETIC, bytes({.mode = 1, .latitude = 0.5, .longitude = 1, .height = 500}));
     // The block arrives ahead of the reply to the first port command.
-    peer.faults.rules.push_back(
-        latestReply("setDataInOut", toByteArray(frame) + "$R: setDataInOut,COM1,,-RTCMv3-RTCMv2-CMRv2\n", 1, 1));
+    peer.faults.rules.push_back(latestReply("setDataInOut", toByteArray(frame) + "$R: setDataInOut,COM1,,-RTCMv3-RTCMv2-CMRv2\n", 1, 1));
     LoggedRuntime sbf(SBF::FAMILY, peer.io());
     unsigned baud = 115200;
     QVERIFY(sbf->configure(surveyIn(), baud));
@@ -515,6 +510,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"survey-evidence", surveyEvidence},
     {"configuration-decodes-interleaved-traffic", configurationDecodesInterleavedTraffic},
 };
+
 }  // namespace
 
 void SBFProtocolTest::_scenario_data()

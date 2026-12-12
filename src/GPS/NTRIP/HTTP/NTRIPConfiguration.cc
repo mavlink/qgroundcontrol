@@ -63,7 +63,5 @@ bool NTRIPConnectionConfig::sendsCredentialsInClear() const
 
 QString NTRIPConnectionConfig::credentialsInClearWarning() const
 {
-    return sendsCredentialsInClear() ? QCoreApplication::translate("NTRIPConnectionConfig",
-                                                                   "Credentials are being sent without TLS encryption.")
-                                     : QString();
+    return sendsCredentialsInClear() ? QCoreApplication::translate("NTRIPConnectionConfig", "Credentials are being sent without TLS encryption.") : QString();
 }

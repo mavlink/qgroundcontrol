@@ -25,7 +25,7 @@ QString getVersion()
 
 QString getRevision()
 {
-    const char *rev = SDL_GetRevision();
+    const char* rev = SDL_GetRevision();
     return rev ? QString::fromUtf8(rev) : QString();
 }
 
@@ -33,23 +33,23 @@ QString getRevision()
 // Hints Management
 // ============================================================================
 
-bool setHint(const QString &name, const QString &value)
+bool setHint(const QString& name, const QString& value)
 {
     return SDL_SetHint(qPrintable(name), qPrintable(value));
 }
 
-QString getHint(const QString &name)
+QString getHint(const QString& name)
 {
-    const char *value = SDL_GetHint(qPrintable(name));
+    const char* value = SDL_GetHint(qPrintable(name));
     return value ? QString::fromUtf8(value) : QString();
 }
 
-bool getHintBoolean(const QString &name, bool defaultValue)
+bool getHintBoolean(const QString& name, bool defaultValue)
 {
     return SDL_GetHintBoolean(qPrintable(name), defaultValue);
 }
 
-bool resetHint(const QString &name)
+bool resetHint(const QString& name)
 {
     return SDL_ResetHint(qPrintable(name));
 }
@@ -179,7 +179,7 @@ int getAndroidSDKVersion()
 QString getAndroidInternalStoragePath()
 {
 #ifdef Q_OS_ANDROID
-    const char *path = SDL_GetAndroidInternalStoragePath();
+    const char* path = SDL_GetAndroidInternalStoragePath();
     return path ? QString::fromUtf8(path) : QString();
 #else
     return QString();
@@ -189,7 +189,7 @@ QString getAndroidInternalStoragePath()
 QString getAndroidExternalStoragePath()
 {
 #ifdef Q_OS_ANDROID
-    const char *path = SDL_GetAndroidExternalStoragePath();
+    const char* path = SDL_GetAndroidExternalStoragePath();
     return path ? QString::fromUtf8(path) : QString();
 #else
     return QString();
@@ -214,9 +214,9 @@ int getAndroidExternalStorageState()
 }
 
 #ifdef Q_OS_ANDROID
-static void androidPermissionCallback(void *userdata, const char * /*permission*/, bool granted)
+static void androidPermissionCallback(void* userdata, const char* /*permission*/, bool granted)
 {
-    auto *callback = static_cast<std::function<void(bool)>*>(userdata);
+    auto* callback = static_cast<std::function<void(bool)>*>(userdata);
     if (callback) {
         (*callback)(granted);
         delete callback;
@@ -224,13 +224,13 @@ static void androidPermissionCallback(void *userdata, const char * /*permission*
 }
 #endif
 
-bool requestAndroidPermission(const QString &permission, std::function<void(bool granted)> callback)
+bool requestAndroidPermission(const QString& permission, std::function<void(bool granted)> callback)
 {
 #ifdef Q_OS_ANDROID
     if (!callback) {
         return false;
     }
-    auto *callbackPtr = new std::function<void(bool)>(std::move(callback));
+    auto* callbackPtr = new std::function<void(bool)>(std::move(callback));
     if (!SDL_RequestAndroidPermission(qPrintable(permission), androidPermissionCallback, callbackPtr)) {
         delete callbackPtr;
         return false;
@@ -249,7 +249,7 @@ bool requestAndroidPermission(const QString &permission, std::function<void(bool
 // Device Power Info
 // ============================================================================
 
-QString getDevicePowerInfo(int *seconds, int *percent)
+QString getDevicePowerInfo(int* seconds, int* percent)
 {
     int sec = -1;
     int pct = -1;
@@ -279,4 +279,4 @@ QString getDevicePowerInfo(int *seconds, int *percent)
     }
 }
 
-} // namespace SDLPlatform
+}  // namespace SDLPlatform

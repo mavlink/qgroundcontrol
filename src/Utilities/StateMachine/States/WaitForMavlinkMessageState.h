@@ -15,13 +15,13 @@ class WaitForMavlinkMessageState : public VehicleMessageWaitState
     Q_DISABLE_COPY(WaitForMavlinkMessageState)
 
 public:
-    using Predicate = std::function<bool(const mavlink_message_t &message)>;
+    using Predicate = std::function<bool(const mavlink_message_t& message)>;
 
     /// @param parent Parent state
     /// @param messageId MAVLink message ID to wait for
     /// @param timeoutMsecs Timeout in milliseconds to wait for message, 0 to wait forever
     /// @param predicate Optional predicate which further filters received messages
-    WaitForMavlinkMessageState(QState *parent, uint32_t messageId, int timeoutMsecs, Predicate predicate = Predicate());
+    WaitForMavlinkMessageState(QState* parent, uint32_t messageId, int timeoutMsecs, Predicate predicate = Predicate());
 
 protected:
     void handleMessage(const mavlink_message_t& message) override;

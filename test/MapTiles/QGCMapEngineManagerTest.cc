@@ -28,8 +28,7 @@ using UnitTestTileGenerator::waitForTileCache;
 QGCCachedTileSet* createTerrainTileSet(double longitude)
 {
     const QString terrain = QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey);
-    QGCCachedTileSet* const tileSet =
-        new QGCCachedTileSet(QStringLiteral("Manager Test ") + QString::number(longitude));
+    QGCCachedTileSet* const tileSet = new QGCCachedTileSet(QStringLiteral("Manager Test ") + QString::number(longitude));
     tileSet->setMapTypeStr(terrain);
     tileSet->setType(terrain);
     tileSet->setTopleftLat(10.021);
@@ -49,10 +48,7 @@ QGCCachedTileSet* createTerrainTileSet(double longitude)
         return nullptr;
     }
     // Until it is saved, the tile set is the task's to delete
-    return UnitTest::waitForCondition([&saved]() { return saved; }, TestTimeout::mediumMs(),
-                                      QStringLiteral("tile set saved"))
-               ? tileSet
-               : nullptr;
+    return UnitTest::waitForCondition([&saved]() { return saved; }, TestTimeout::mediumMs(), QStringLiteral("tile set saved")) ? tileSet : nullptr;
 }
 
 /// The object a manager lists for a tile set, null if it lists none
@@ -120,8 +116,7 @@ void QGCMapEngineManagerTest::_importArchiveNoTileDatabase()
 
     QVERIFY(manager.importArchive(QStringLiteral(":/unittest/manifest.json.zip")));
 
-    QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone,
-                              TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::mediumMs());
     QVERIFY(manager.errorMessage().contains(QStringLiteral("No tile database found in archive")));
 }
 
@@ -144,17 +139,12 @@ void QGCMapEngineManagerTest::_importTellsTheUserOfTerrainItLeftOut()
         QVERIFY(other.init());
         QVERIFY(other.connectDB());
         const QByteArray data(40, 'M');
-        QVERIFY(other.saveTile(QStringLiteral("left_out_test_imagery"), QStringLiteral("png"), data,
-                               QStringLiteral("Bing Road"), QGCTileCacheDatabase::kInvalidTileSet));
-        QVERIFY(other.saveTile(QStringLiteral("left_out_test_terrain"), QStringLiteral("png"), data,
-                               QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey),
+        QVERIFY(other.saveTile(QStringLiteral("left_out_test_imagery"), QStringLiteral("png"), data, QStringLiteral("Bing Road"), QGCTileCacheDatabase::kInvalidTileSet));
+        QVERIFY(other.saveTile(QStringLiteral("left_out_test_terrain"), QStringLiteral("png"), data, QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey),
                                QGCTileCacheDatabase::kInvalidTileSet));
         // An elevation tile set that holds no tiles yet is named, for it adds nothing to the count
         const QString terrain = QString::fromLatin1(QGCTerrainElevationProvider::kProviderKey);
-        QVERIFY(other
-                    .createTileSet(QStringLiteral("Empty Elevation"), terrain, 10.021, 10.02, 10.02, 10.021, 13, 13,
-                                   terrain, 1)
-                    .has_value());
+        QVERIFY(other.createTileSet(QStringLiteral("Empty Elevation"), terrain, 10.021, 10.02, 10.02, 10.021, 13, 13, terrain, 1).has_value());
     }
 
     getQGCMapEngine()->ensureInitialized();
@@ -162,11 +152,9 @@ void QGCMapEngineManagerTest::_importTellsTheUserOfTerrainItLeftOut()
     // A finished import loads the tile sets
     const auto cleanup = qScopeGuard([&manager]() { deleteLoadedTileSets(manager); });
 
-    expectAppMessage(QRegularExpression(QStringLiteral(
-        "Terrain Not Imported.*left out of the import: 1\\. Elevation tile sets left out: Empty Elevation\\.")));
+    expectAppMessage(QRegularExpression(QStringLiteral("Terrain Not Imported.*left out of the import: 1\\. Elevation tile sets left out: Empty Elevation\\.")));
     QVERIFY(manager.importSets(importPath));
-    QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone,
-                              TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT(manager.importAction(), QGCMapEngineManager::ImportAction::ActionDone, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
     QVERIFY2(manager.errorMessage().isEmpty(), qPrintable(manager.errorMessage()));
 }
@@ -175,9 +163,7 @@ void QGCMapEngineManagerTest::_newSetTileCountIncludesEveryZoomOfItsTerrain()
 {
     QGCMapEngineManager manager;
     // The middle of one zoom 13 tile, so the area is a single tile at every zoom
-    const auto updateForArea = [&manager]() {
-        manager.updateForCurrentView(8.547, 47.385, 8.548, 47.3845, 5, 5, QStringLiteral("Bing Road"));
-    };
+    const auto updateForArea = [&manager]() { manager.updateForCurrentView(8.547, 47.385, 8.548, 47.3845, 5, 5, QStringLiteral("Bing Road")); };
 
     QVERIFY(manager.setProperty("fetchElevation", false));
     updateForArea();

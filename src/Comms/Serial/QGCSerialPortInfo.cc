@@ -1,13 +1,13 @@
 #include "QGCSerialPortInfo.h"
 
-#include "JsonParsing.h"
-#include "QGCLoggingCategory.h"
-
 #include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QStringList>
+
+#include "JsonParsing.h"
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(QGCSerialPortInfoLog, "Comms.QGCSerialPortInfo")
 
@@ -23,7 +23,7 @@ QGCSerialPortInfo::QGCSerialPortInfo()
     qCDebug(QGCSerialPortInfoLog) << this;
 }
 
-QGCSerialPortInfo::QGCSerialPortInfo(const QSerialPort &port)
+QGCSerialPortInfo::QGCSerialPortInfo(const QSerialPort& port)
     : QSerialPortInfo(port)
 {
     qCDebug(QGCSerialPortInfoLog) << this;
@@ -51,12 +51,12 @@ bool QGCSerialPortInfo::_loadJsonData()
     }
 
     static const QList<JsonParsing::KeyValidateInfo> rootKeyInfoList = {
-        { JsonParsing::jsonFileTypeKey, QJsonValue::String, true },    // Standard header, validated by openInternalQGCJsonFile
-        { JsonParsing::jsonVersionKey, QJsonValue::Double, true },     // Standard header, validated by openInternalQGCJsonFile
-        { "comment", QJsonValue::String, false },                      // Developer notes only, never parsed
-        { _jsonBoardInfoKey, QJsonValue::Array, true },
-        { _jsonBoardDescriptionFallbackKey, QJsonValue::Array, true },
-        { _jsonBoardManufacturerFallbackKey, QJsonValue::Array, true },
+        {JsonParsing::jsonFileTypeKey, QJsonValue::String, true},  // Standard header, validated by openInternalQGCJsonFile
+        {JsonParsing::jsonVersionKey, QJsonValue::Double, true},   // Standard header, validated by openInternalQGCJsonFile
+        {"comment", QJsonValue::String, false},                    // Developer notes only, never parsed
+        {_jsonBoardInfoKey, QJsonValue::Array, true},
+        {_jsonBoardDescriptionFallbackKey, QJsonValue::Array, true},
+        {_jsonBoardManufacturerFallbackKey, QJsonValue::Array, true},
     };
     if (!JsonParsing::validateKeysStrict(json, rootKeyInfoList, errorString)) {
         qCWarning(QGCSerialPortInfoLog) << errorString;
@@ -64,14 +64,12 @@ bool QGCSerialPortInfo::_loadJsonData()
     }
 
     static const QList<JsonParsing::KeyValidateInfo> boardKeyInfoList = {
-        { "comment", QJsonValue::String, false },   // Developer notes only, never parsed
-        { _jsonVendorIDKey, QJsonValue::Double, true },
-        { _jsonProductIDKey, QJsonValue::Double, true },
-        { _jsonBoardClassKey, QJsonValue::String, true },
-        { _jsonNameKey, QJsonValue::String, true },
+        {"comment", QJsonValue::String, false},  // Developer notes only, never parsed
+        {_jsonVendorIDKey, QJsonValue::Double, true},   {_jsonProductIDKey, QJsonValue::Double, true},
+        {_jsonBoardClassKey, QJsonValue::String, true}, {_jsonNameKey, QJsonValue::String, true},
     };
     const QJsonArray rgBoardInfo = json[_jsonBoardInfoKey].toArray();
-    for (const QJsonValue &jsonValue : rgBoardInfo) {
+    for (const QJsonValue& jsonValue : rgBoardInfo) {
         if (!jsonValue.isObject()) {
             qCWarning(QGCSerialPortInfoLog) << "Entry in boardInfo array is not object";
             return false;
@@ -83,12 +81,14 @@ bool QGCSerialPortInfo::_loadJsonData()
             return false;
         }
 
+        // clang-format off
         const BoardInfo_t boardInfo = {
             boardObject[_jsonVendorIDKey].toInt(),
             boardObject[_jsonProductIDKey].toInt(),
             _boardClassStringToType(boardObject[_jsonBoardClassKey].toString()),
             boardObject[_jsonNameKey].toString()
         };
+        // clang-format on
         if (boardInfo.boardType == BoardTypeUnknown) {
             qCWarning(QGCSerialPortInfoLog) << "Bad board class" << boardObject[_jsonBoardClassKey].toString();
             return false;
@@ -103,7 +103,7 @@ bool QGCSerialPortInfo::_loadJsonData()
         {_jsonAndroidOnlyKey, QJsonValue::Bool, false}, {_jsonNameKey, QJsonValue::String, false},
     };
     const QJsonArray rgBoardDescriptionFallback = json[_jsonBoardDescriptionFallbackKey].toArray();
-    for (const QJsonValue &jsonValue : rgBoardDescriptionFallback) {
+    for (const QJsonValue& jsonValue : rgBoardDescriptionFallback) {
         if (!jsonValue.isObject()) {
             qCWarning(QGCSerialPortInfoLog) << "Entry in boardFallback array is not object";
             return false;
@@ -117,14 +117,12 @@ bool QGCSerialPortInfo::_loadJsonData()
 
         const QRegularExpression regExp(fallbackObject[_jsonRegExpKey].toString(), QRegularExpression::CaseInsensitiveOption);
         if (!regExp.isValid()) {
-            qCWarning(QGCSerialPortInfoLog) << "Invalid regular expression in board description fallback:"
-                                             << regExp.errorString()
-                                             << "pattern:" << fallbackObject[_jsonRegExpKey].toString();
+            qCWarning(QGCSerialPortInfoLog) << "Invalid regular expression in board description fallback:" << regExp.errorString()
+                                            << "pattern:" << fallbackObject[_jsonRegExpKey].toString();
             return false;
         }
-        const BoardRegExpFallback_t boardFallback = {
-            regExp, _boardClassStringToType(fallbackObject[_jsonBoardClassKey].toString()),
-            fallbackObject[_jsonAndroidOnlyKey].toBool(false), fallbackObject[_jsonNameKey].toString()};
+        const BoardRegExpFallback_t boardFallback = {regExp, _boardClassStringToType(fallbackObject[_jsonBoardClassKey].toString()),
+                                                     fallbackObject[_jsonAndroidOnlyKey].toBool(false), fallbackObject[_jsonNameKey].toString()};
         if (boardFallback.boardType == BoardTypeUnknown) {
             qCWarning(QGCSerialPortInfoLog) << "Bad board class" << fallbackObject[_jsonBoardClassKey].toString();
             return false;
@@ -134,7 +132,7 @@ bool QGCSerialPortInfo::_loadJsonData()
     }
 
     const QJsonArray rgBoardManufacturerFallback = json[_jsonBoardManufacturerFallbackKey].toArray();
-    for (const QJsonValue &jsonValue : rgBoardManufacturerFallback) {
+    for (const QJsonValue& jsonValue : rgBoardManufacturerFallback) {
         if (!jsonValue.isObject()) {
             qCWarning(QGCSerialPortInfoLog) << "Entry in boardFallback array is not object";
             return false;
@@ -148,14 +146,12 @@ bool QGCSerialPortInfo::_loadJsonData()
 
         const QRegularExpression regExp(fallbackObject[_jsonRegExpKey].toString(), QRegularExpression::CaseInsensitiveOption);
         if (!regExp.isValid()) {
-            qCWarning(QGCSerialPortInfoLog) << "Invalid regular expression in board manufacturer fallback:"
-                                             << regExp.errorString()
-                                             << "pattern:" << fallbackObject[_jsonRegExpKey].toString();
+            qCWarning(QGCSerialPortInfoLog) << "Invalid regular expression in board manufacturer fallback:" << regExp.errorString()
+                                            << "pattern:" << fallbackObject[_jsonRegExpKey].toString();
             return false;
         }
-        const BoardRegExpFallback_t boardFallback = {
-            regExp, _boardClassStringToType(fallbackObject[_jsonBoardClassKey].toString()),
-            fallbackObject[_jsonAndroidOnlyKey].toBool(false), fallbackObject[_jsonNameKey].toString()};
+        const BoardRegExpFallback_t boardFallback = {regExp, _boardClassStringToType(fallbackObject[_jsonBoardClassKey].toString()),
+                                                     fallbackObject[_jsonAndroidOnlyKey].toBool(false), fallbackObject[_jsonNameKey].toString()};
         if (boardFallback.boardType == BoardTypeUnknown) {
             qCWarning(QGCSerialPortInfoLog) << "Bad board class" << fallbackObject[_jsonBoardClassKey].toString();
             return false;
@@ -169,16 +165,16 @@ bool QGCSerialPortInfo::_loadJsonData()
     return true;
 }
 
-QGCSerialPortInfo::BoardType_t QGCSerialPortInfo::_boardClassStringToType(const QString &boardClass)
+QGCSerialPortInfo::BoardType_t QGCSerialPortInfo::_boardClassStringToType(const QString& boardClass)
 {
     static const BoardClassString2BoardType_t rgBoardClass2BoardType[BoardTypeUnknown] = {
-        { _boardTypeToString(BoardTypePixhawk), BoardTypePixhawk },
-        { _boardTypeToString(BoardTypeRTKGPS), BoardTypeRTKGPS },
-        { _boardTypeToString(BoardTypeSiKRadio), BoardTypeSiKRadio },
-        { _boardTypeToString(BoardTypeOpenPilot), BoardTypeOpenPilot },
+        {_boardTypeToString(BoardTypePixhawk), BoardTypePixhawk},
+        {_boardTypeToString(BoardTypeRTKGPS), BoardTypeRTKGPS},
+        {_boardTypeToString(BoardTypeSiKRadio), BoardTypeSiKRadio},
+        {_boardTypeToString(BoardTypeOpenPilot), BoardTypeOpenPilot},
     };
 
-    for (const BoardClassString2BoardType_t &board : rgBoardClass2BoardType) {
+    for (const BoardClassString2BoardType_t& board : rgBoardClass2BoardType) {
         if (boardClass == board.classString) {
             return board.boardType;
         }
@@ -187,7 +183,7 @@ QGCSerialPortInfo::BoardType_t QGCSerialPortInfo::_boardClassStringToType(const 
     return BoardTypeUnknown;
 }
 
-bool QGCSerialPortInfo::getBoardInfo(QGCSerialPortInfo::BoardType_t &boardType, QString &name) const
+bool QGCSerialPortInfo::getBoardInfo(QGCSerialPortInfo::BoardType_t& boardType, QString& name) const
 {
     boardType = BoardTypeUnknown;
 
@@ -199,7 +195,7 @@ bool QGCSerialPortInfo::getBoardInfo(QGCSerialPortInfo::BoardType_t &boardType, 
         return false;
     }
 
-    for (const BoardInfo_t &boardInfo : _boardInfoList) {
+    for (const BoardInfo_t& boardInfo : _boardInfoList) {
         if ((vendorIdentifier() == boardInfo.vendorId) && ((productIdentifier() == boardInfo.productId) || (boardInfo.productId == 0))) {
             boardType = boardInfo.boardType;
             name = boardInfo.name;
@@ -207,7 +203,7 @@ bool QGCSerialPortInfo::getBoardInfo(QGCSerialPortInfo::BoardType_t &boardType, 
         }
     }
 
-    for (const BoardRegExpFallback_t &boardFallback : _boardDescriptionFallbackList) {
+    for (const BoardRegExpFallback_t& boardFallback : _boardDescriptionFallbackList) {
         if (description().contains(boardFallback.regExp)) {
 #ifndef Q_OS_ANDROID
             if (boardFallback.androidOnly) {
@@ -220,7 +216,7 @@ bool QGCSerialPortInfo::getBoardInfo(QGCSerialPortInfo::BoardType_t &boardType, 
         }
     }
 
-    for (const BoardRegExpFallback_t &boardFallback : _boardManufacturerFallbackList) {
+    for (const BoardRegExpFallback_t& boardFallback : _boardManufacturerFallbackList) {
         if (manufacturer().contains(boardFallback.regExp)) {
 #ifndef Q_OS_ANDROID
             if (boardFallback.androidOnly) {
@@ -263,12 +259,12 @@ QList<QGCSerialPortInfo> QGCSerialPortInfo::availablePorts()
     QList<QGCSerialPortInfo> list;
 
     const QList<QSerialPortInfo> availablePorts = QSerialPortInfo::availablePorts();
-    for (const QSerialPortInfo &portInfo : availablePorts) {
+    for (const QSerialPortInfo& portInfo : availablePorts) {
         if (isSystemPort(portInfo)) {
             continue;
         }
 
-        const QGCSerialPortInfo *const qgcPortInfo = reinterpret_cast<const QGCSerialPortInfo*>(&portInfo);
+        const QGCSerialPortInfo* const qgcPortInfo = reinterpret_cast<const QGCSerialPortInfo*>(&portInfo);
         list << *qgcPortInfo;
     }
 
@@ -291,17 +287,12 @@ bool QGCSerialPortInfo::isBlackCube() const
     return description().contains(QStringLiteral("CubeBlack"));
 }
 
-bool QGCSerialPortInfo::isSystemPort(const QSerialPortInfo &port)
+bool QGCSerialPortInfo::isSystemPort(const QSerialPortInfo& port)
 {
 #ifdef Q_OS_MACOS
     static const QStringList systemPortLocations = {
-        QStringLiteral("tty.MALS"),
-        QStringLiteral("tty.SOC"),
-        QStringLiteral("tty.Bluetooth-Incoming-Port"),
-        QStringLiteral("tty.usbserial"),
-        QStringLiteral("tty.usbmodem")
-    };
-    for (const QString &systemPortLocation : systemPortLocations) {
+        QStringLiteral("tty.MALS"), QStringLiteral("tty.SOC"), QStringLiteral("tty.Bluetooth-Incoming-Port"), QStringLiteral("tty.usbserial"), QStringLiteral("tty.usbmodem")};
+    for (const QString& systemPortLocation : systemPortLocations) {
         if (port.systemLocation().contains(systemPortLocation)) {
             return true;
         }
@@ -323,10 +314,7 @@ bool QGCSerialPortInfo::canFlash() const
         return false;
     }
 
-    static const QList<BoardType_t> flashable = {
-        BoardTypePixhawk,
-        BoardTypeSiKRadio
-    };
+    static const QList<BoardType_t> flashable = {BoardTypePixhawk, BoardTypeSiKRadio};
 
     return flashable.contains(boardType);
 }

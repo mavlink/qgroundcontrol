@@ -10,18 +10,9 @@ class FactSystemTestPX4 : public FactSystemTestBase
 private slots:
     void init();
 
-    void cleanup()
-    {
-        _cleanup();
-    }
+    void cleanup() { _cleanup(); }
 
-    void parameter_default_component_id_test()
-    {
-        _parameter_default_component_id_test();
-    }
+    void parameter_default_component_id_test() { _parameter_default_component_id_test(); }
 
-    void parameter_specific_component_id_test()
-    {
-        _parameter_specific_component_id_test();
-    }
+    void parameter_specific_component_id_test() { _parameter_specific_component_id_test(); }
 };

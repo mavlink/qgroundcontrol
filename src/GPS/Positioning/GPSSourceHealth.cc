@@ -32,23 +32,18 @@ std::optional<std::chrono::milliseconds> GPSSourceHealth::_age(quint64 timestamp
     return std::chrono::duration_cast<std::chrono::milliseconds>(*age);
 }
 
-std::optional<GPSObservation> GPSSourceHealth::acceptedObservation(
-    GPSObservation::PositionUse use, std::optional<std::chrono::milliseconds> maximumAge) const
+std::optional<GPSObservation> GPSSourceHealth::acceptedObservation(GPSObservation::PositionUse use, std::optional<std::chrono::milliseconds> maximumAge) const
 {
-    if (_position.invalidated ||
-        _remaining(_position.observation.monotonicTimestampUs, maximumAge) == std::chrono::microseconds::zero()) {
+    if (_position.invalidated || _remaining(_position.observation.monotonicTimestampUs, maximumAge) == std::chrono::microseconds::zero()) {
         return std::nullopt;
     }
     return _position.observation.projected(use);
 }
 
-std::chrono::microseconds GPSSourceHealth::_remaining(quint64 timestampUs,
-                                                      std::optional<std::chrono::milliseconds> maximumAge) const
+std::chrono::microseconds GPSSourceHealth::_remaining(quint64 timestampUs, std::optional<std::chrono::milliseconds> maximumAge) const
 {
     const auto lifetime = maximumAge ? (std::min) (_freshnessTimeout, *maximumAge) : _freshnessTimeout;
-    return lifetime > std::chrono::milliseconds::zero()
-               ? MonotonicClock::remaining(timestampUs, _scheduler->nowUs(), lifetime)
-               : std::chrono::microseconds::zero();
+    return lifetime > std::chrono::milliseconds::zero() ? MonotonicClock::remaining(timestampUs, _scheduler->nowUs(), lifetime) : std::chrono::microseconds::zero();
 }
 
 void GPSSourceHealth::updateObservation(const GPSObservation& observation)

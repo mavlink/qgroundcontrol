@@ -1,8 +1,6 @@
 #include "CustomSettings.h"
 
-DECLARE_SETTINGGROUP(Custom, "Custom")
-{
-}
+DECLARE_SETTINGGROUP(Custom, "Custom") {}
 
 DECLARE_SETTINGSFACT(CustomSettings, showAttitudeWidget)
 DECLARE_SETTINGSFACT(CustomSettings, updateInterval)

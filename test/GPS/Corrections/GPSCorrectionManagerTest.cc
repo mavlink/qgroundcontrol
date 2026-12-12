@@ -24,6 +24,7 @@
 using namespace GPSTest;
 
 namespace {
+
 void configureUdp(TestFixtures::SettingsFixture& saved, GPSCorrectionSettings* settings, quint16 port)
 {
     saved.setFactValue(SettingsManager::instance()->ntripSettings()->ntripServerConnectEnabled(), false);
@@ -32,8 +33,7 @@ void configureUdp(TestFixtures::SettingsFixture& saved, GPSCorrectionSettings* s
     saved.setFactValue(settings->correctionSource(), GPSCorrectionSettings::HighestPriority);
 }
 
-void configureUdpOutput(TestFixtures::SettingsFixture& saved, GPSCorrectionSettings* settings, const QString& address,
-                        quint16 port)
+void configureUdpOutput(TestFixtures::SettingsFixture& saved, GPSCorrectionSettings* settings, const QString& address, quint16 port)
 {
     saved.setFactValue(settings->rtcmUdpOutputAddress(), address);
     saved.setFactValue(settings->rtcmUdpOutputPort(), port);
@@ -75,10 +75,10 @@ void submitNow(const std::unique_ptr<GPSCorrectionSourceHandle>& source, const Q
 {
     source->submit(data, GPSTest::nowMs());
 }
+
 }  // namespace
 
-quint16 GPSCorrectionManagerTest::_listenOnUnusedPort(GPSCorrectionSettings* settings,
-                                                      const GPSCorrectionManager& corrections)
+quint16 GPSCorrectionManagerTest::_listenOnUnusedPort(GPSCorrectionSettings* settings, const GPSCorrectionManager& corrections)
 {
     int failures = 0;
     const quint16 port = bindUnusedUdpPort(
@@ -89,8 +89,7 @@ quint16 GPSCorrectionManagerTest::_listenOnUnusedPort(GPSCorrectionSettings* set
         failures);
     if (failures > 0) {
         // Another process took a probed port before the input bound it; the next port was tried.
-        ignoreLogMessage("GPS.Corrections.GPSCorrectionManager", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("^UDP correction input unavailable")));
+        ignoreLogMessage("GPS.Corrections.GPSCorrectionManager", QtWarningMsg, QRegularExpression(QStringLiteral("^UDP correction input unavailable")));
     }
     return port;
 }
@@ -142,8 +141,7 @@ void GPSCorrectionManagerTest::_sourcesShareForwarder()
     expected += frame.size();
     QTRY_COMPARE_WITH_TIMEOUT(corrections.vehicleBytesSubmitted(), expected, TestTimeout::mediumMs());
     ntripSettings->ntripServerConnectEnabled()->setRawValue(false);
-    QTRY_COMPARE_WITH_TIMEOUT(ntrip.connectionStatus(), NTRIPManager::ConnectionStatus::Disconnected,
-                              TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT(ntrip.connectionStatus(), NTRIPManager::ConnectionStatus::Disconnected, TestTimeout::mediumMs());
     settings->correctionSource()->setRawValue(GPSCorrectionSettings::LocalReceiver);
     submitNow(local, frame);
     expected += frame.size();
@@ -169,8 +167,7 @@ void GPSCorrectionManagerTest::_udpSettingsAndShutdown()
     auto* settings = SettingsManager::instance()->gpsCorrectionSettings();
     configureUdp(saved, settings, 0);
     GPSCorrectionManager corrections;
-    corrections.rtcmMavlink()->setOutputProvider(
-        []() { return QList<RTCMMAVLink::Output>{[](const GPSRTCMPacket&) { return true; }}; });
+    corrections.rtcmMavlink()->setOutputProvider([]() { return QList<RTCMMAVLink::Output>{[](const GPSRTCMPacket&) { return true; }}; });
     GPSSettingsBindings::bindCorrections(settings, &corrections);
     const quint16 port = udpInputPort(corrections);
     QVERIFY(port);
@@ -219,8 +216,7 @@ void GPSCorrectionManagerTest::_udpInputRetriesUnavailablePort()
     GPSCorrectionManager corrections(nullptr, &scheduler);
     QSignalSpy changes(&corrections, &GPSCorrectionManager::udpInputChanged);
 
-    expectLogMessage("GPS.Corrections.GPSCorrectionManager", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("UDP correction input unavailable:.*%1").arg(port)));
+    expectLogMessage("GPS.Corrections.GPSCorrectionManager", QtWarningMsg, QRegularExpression(QStringLiteral("UDP correction input unavailable:.*%1").arg(port)));
     corrections.setConfiguration({.udpInput = {.enabled = true, .port = port}, .udpOutput = {}});
     verifyExpectedLogMessage();
     QVERIFY(corrections.udpInputError().contains(QString::number(port)));
@@ -273,13 +269,11 @@ void GPSCorrectionManagerTest::_settingsOwnRouting()
     QList<QByteArray> sent;
     captureVehicleFrames(corrections, sent);
     GPSSettingsBindings::bindCorrections(settings, &corrections);
-    for (const auto source :
-         {GPSCorrectionSettings::LocalReceiver, GPSCorrectionSettings::Ntrip, GPSCorrectionSettings::Udp}) {
+    for (const auto source : {GPSCorrectionSettings::LocalReceiver, GPSCorrectionSettings::Ntrip, GPSCorrectionSettings::Udp}) {
         const auto handle = corrections.openSource(source, {});
         const auto frame = GPSTest::rtcmMessage(1005, 10 * static_cast<int>(source));
         submitNow(handle, frame);
-        QCOMPARE(sent.contains(frame),
-                 routedSource == GPSCorrectionSettings::HighestPriority || routedSource == source);
+        QCOMPARE(sent.contains(frame), routedSource == GPSCorrectionSettings::HighestPriority || routedSource == source);
     }
 
     // A changed setting applies at once.
@@ -310,10 +304,7 @@ void GPSCorrectionManagerTest::_udpOutputForwardsSelectedStream()
     const auto ntrip = corrections.openSource(GPSCorrectionSettings::Ntrip, {});
     const auto localData = GPSTest::rtcmMessage(1005, 20);
     const auto ntripData = GPSTest::rtcmMessage(1077, 30);
-    const auto receive = [&destination]() {
-        return destination.waitForReadyRead(TestTimeout::mediumMs()) ? destination.receiveDatagram().data()
-                                                                     : QByteArray();
-    };
+    const auto receive = [&destination]() { return destination.waitForReadyRead(TestTimeout::mediumMs()) ? destination.receiveDatagram().data() : QByteArray(); };
 
     // Automatic routing prefers the local base, so UDP forwards the same stream as vehicles receive.
     submitNow(local, localData);
@@ -344,8 +335,7 @@ void GPSCorrectionManagerTest::_udpOutputSkipsOwnInput()
     const quint16 port = _listenOnUnusedPort(settings, corrections);
     QVERIFY(port);
     QSignalSpy outputChanges(&corrections, &GPSCorrectionManager::udpOutputChanged);
-    expectLogMessage("GPS.Corrections.GPSCorrectionManager", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("own UDP input port")));
+    expectLogMessage("GPS.Corrections.GPSCorrectionManager", QtWarningMsg, QRegularExpression(QStringLiteral("own UDP input port")));
     configureUdpOutput(saved, settings, QStringLiteral("127.0.0.1"), port);
     verifyExpectedLogMessage();
     QVERIFY(!udpForwarding(corrections)->isEnabled());
@@ -366,8 +356,7 @@ void GPSCorrectionManagerTest::_udpOutputSkipsOwnInput()
     destination.close();
 
     // Re-enabling the input restores the loop, so active forwarding stops.
-    expectLogMessage("GPS.Corrections.GPSCorrectionManager", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("own UDP input port")));
+    expectLogMessage("GPS.Corrections.GPSCorrectionManager", QtWarningMsg, QRegularExpression(QStringLiteral("own UDP input port")));
     settings->rtcmUdpInputEnabled()->setRawValue(true);
     verifyExpectedLogMessage();
     QVERIFY(!udpForwarding(corrections)->isEnabled());
@@ -380,8 +369,7 @@ void GPSCorrectionManagerTest::_udpOutputSkipsHostTargets_data()
     QNetworkAddressEntry local;
     for (const QNetworkInterface& interface : QNetworkInterface::allInterfaces()) {
         for (const QNetworkAddressEntry& entry : interface.addressEntries()) {
-            if (local.ip().isNull() && entry.ip().protocol() == QAbstractSocket::IPv4Protocol &&
-                !entry.ip().isLoopback() && !entry.broadcast().isNull()) {
+            if (local.ip().isNull() && entry.ip().protocol() == QAbstractSocket::IPv4Protocol && !entry.ip().isLoopback() && !entry.broadcast().isNull()) {
                 local = entry;
             }
         }
@@ -411,8 +399,7 @@ void GPSCorrectionManagerTest::_udpOutputSkipsHostTargets()
     GPSSettingsBindings::bindCorrections(settings, &corrections);
     const quint16 port = _listenOnUnusedPort(settings, corrections);
     QVERIFY(port);
-    expectLogMessage("GPS.Corrections.GPSCorrectionManager", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("own UDP input port")));
+    expectLogMessage("GPS.Corrections.GPSCorrectionManager", QtWarningMsg, QRegularExpression(QStringLiteral("own UDP input port")));
     configureUdpOutput(saved, settings, target, port);
     verifyExpectedLogMessage();
     QVERIFY(!udpForwarding(corrections)->isEnabled());
@@ -429,8 +416,7 @@ void GPSCorrectionManagerTest::_udpOutputEndpointChanges_data()
     QTest::newRow("same-ipv4") << QStringLiteral("127.0.0.1") << QStringLiteral("127.0.0.1") << port << true;
     QTest::newRow("equivalent-ipv6") << QStringLiteral("::1") << QStringLiteral("0:0:0:0:0:0:0:1") << port << true;
     QTest::newRow("changed-address") << QStringLiteral("127.0.0.1") << QStringLiteral("127.0.0.2") << port << true;
-    QTest::newRow("changed-port") << QStringLiteral("127.0.0.1") << QStringLiteral("127.0.0.1") << quint16(port + 1)
-                                  << true;
+    QTest::newRow("changed-port") << QStringLiteral("127.0.0.1") << QStringLiteral("127.0.0.1") << quint16(port + 1) << true;
     QTest::newRow("mapped-ipv4") << QStringLiteral("127.0.0.1") << QStringLiteral("::ffff:127.0.0.1") << port << true;
     QTest::newRow("loopback-protocol") << QStringLiteral("::1") << QStringLiteral("127.0.0.1") << port << true;
     QTest::newRow("empty-address") << QStringLiteral("127.0.0.1") << QString() << port << false;
@@ -454,8 +440,7 @@ void GPSCorrectionManagerTest::_udpOutputEndpointChanges()
     QVERIFY(forwarding->isEnabled());
 
     if (!expectedEnabled) {
-        expectLogMessage("Utilities.UdpForwarder", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("Invalid UDP forward config:")));
+        expectLogMessage("Utilities.UdpForwarder", QtWarningMsg, QRegularExpression(QStringLiteral("Invalid UDP forward config:")));
     }
     settings->rtcmUdpOutputAddress()->setRawValue(address);
     settings->rtcmUdpOutputPort()->setRawValue(port);

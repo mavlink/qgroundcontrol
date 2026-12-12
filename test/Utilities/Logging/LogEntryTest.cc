@@ -1,6 +1,5 @@
 #include "LogEntryTest.h"
 
-
 #include "LogEntry.h"
 #include "UnitTestList.h"
 

@@ -34,11 +34,11 @@ void PlanViewUITest::_clickMap(qreal fractionX, qreal fractionY)
 
 int PlanViewUITest::_missionItemCount()
 {
-    QQuickItem *planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
+    QQuickItem* planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
     if (!planView) {
         return -1;
     }
-    QObject *visualItems = planView->property("_visualItems").value<QObject*>();
+    QObject* visualItems = planView->property("_visualItems").value<QObject*>();
     if (!visualItems) {
         return -1;
     }
@@ -51,8 +51,7 @@ int PlanViewUITest::_missionItemCommand(int index)
     if (!planView) {
         return -1;
     }
-    MissionController* missionController = qobject_cast<MissionController*>(
-        planView->property("_missionController").value<QObject*>());
+    MissionController* missionController = qobject_cast<MissionController*>(planView->property("_missionController").value<QObject*>());
     if (!missionController || index < 0 || index >= missionController->visualItems()->count()) {
         return -1;
     }
@@ -62,11 +61,11 @@ int PlanViewUITest::_missionItemCommand(int index)
 
 QGeoCoordinate PlanViewUITest::_plannedHomePosition()
 {
-    QQuickItem *planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
+    QQuickItem* planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
     if (!planView) {
         return QGeoCoordinate();
     }
-    QObject *missionController = planView->property("_missionController").value<QObject*>();
+    QObject* missionController = planView->property("_missionController").value<QObject*>();
     if (!missionController) {
         return QGeoCoordinate();
     }
@@ -81,16 +80,15 @@ void PlanViewUITest::_navigateToPlanAndCenterMap()
 
     // Position the map at a known location and reasonable zoom so map clicks
     // are deterministic and offset clicks produce nearby waypoints.
-    QQuickItem *map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+    QQuickItem* map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY2(map, "planView_map not found");
-    const QGeoCoordinate mapCenter(47.397742, 8.545594); // Zurich
+    const QGeoCoordinate mapCenter(47.397742, 8.545594);  // Zurich
     map->setProperty("center", QVariant::fromValue(mapCenter));
     map->setProperty("zoomLevel", 15.0);
     QVERIFY2(waitForCondition(
                  [&] {
                      const QGeoCoordinate c = map->property("center").value<QGeoCoordinate>();
-                     return c.isValid() && (c.distanceTo(mapCenter) < 1.0)
-                         && qFuzzyCompare(map->property("zoomLevel").toReal(), 15.0);
+                     return c.isValid() && (c.distanceTo(mapCenter) < 1.0) && qFuzzyCompare(map->property("zoomLevel").toReal(), 15.0);
                  },
                  1000),
              "Map did not settle on the requested center/zoom");
@@ -104,44 +102,50 @@ void PlanViewUITest::_showPanelTab(PanelTab panelTab)
     if (panel->property("currentTab").toString() == tab) {
         return;
     }
-    QVERIFY2(clickButton(QStringLiteral("planPanel_tab_") + tab),
-             qPrintable(QStringLiteral("Failed to open the %1 tab").arg(tab)));
-    QVERIFY2(waitForCondition([&] { return panel->property("currentTab").toString() == tab; }, 2000,
-                              QStringLiteral("current tab %1").arg(tab)),
+    QVERIFY2(clickButton(QStringLiteral("planPanel_tab_") + tab), qPrintable(QStringLiteral("Failed to open the %1 tab").arg(tab)));
+    QVERIFY2(waitForCondition([&] { return panel->property("currentTab").toString() == tab; }, 2000, QStringLiteral("current tab %1").arg(tab)),
              qPrintable(QStringLiteral("%1 tab did not become current").arg(tab)));
 }
 
 void PlanViewUITest::_verifyWaypointToolAddsWaypointOnEmptyPlan(bool expectTakeoffButtonVisible)
 {
     startUI();
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     _navigateToPlanAndCenterMap();
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
-    const QString takeoffBtn  = QStringLiteral("planToolStrip_takeoffButton");
+    const QString takeoffBtn = QStringLiteral("planToolStrip_takeoffButton");
     const QString waypointBtn = QStringLiteral("planToolStrip_waypointButton");
-    const QString context     = QStringLiteral("waypoint on empty plan");
+    const QString context = QStringLiteral("waypoint on empty plan");
 
     // Home-position gate: the Mission tab is locked until home is set
     verifyEnabled(QStringLiteral("planPanel_tab_mission"), false, context);
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     // Click map to set home position: plan stays empty
     _showPanelTab(PanelTab::Plan);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     _clickMap(0.5, 0.5);
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
-    QVERIFY2(waitForCondition([&] { return _plannedHomePosition().isValid(); }, 2000,
-                              QStringLiteral("home position set")),
-             "Map click did not set home position");
+    QVERIFY2(waitForCondition([&] { return _plannedHomePosition().isValid(); }, 2000, QStringLiteral("home position set")), "Map click did not set home position");
     QCOMPARE(_missionItemCount(), 1);
 
     _showPanelTab(PanelTab::Mission);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     verifyVisibility(takeoffBtn, expectTakeoffButtonVisible, context);
     if (QTest::currentTestFailed()) {
         return;
@@ -150,24 +154,27 @@ void PlanViewUITest::_verifyWaypointToolAddsWaypointOnEmptyPlan(bool expectTakeo
     // Precondition that distinguishes this path from the takeoff-first flow:
     // the Waypoint tool is enabled while the plan is still empty.
     verifyEnabled(waypointBtn, true, context);
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     const QGeoCoordinate homePosition = _plannedHomePosition();
 
     // Arm the Waypoint tool and click the map: must insert a waypoint, not move home
     QVERIFY2(clickButton(waypointBtn), "Failed to click Waypoint button");
     verifyChecked(waypointBtn, true, context);
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     _clickMap(0.35, 0.4);
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
-    QVERIFY2(waitForCondition([&] { return _missionItemCount() == 2; }, 2000,
-                              QStringLiteral("waypoint inserted")),
-             qPrintable(QStringLiteral("Map click with Waypoint tool armed did not insert a waypoint (item count %1)")
-                            .arg(_missionItemCount())));
-    QVERIFY2(_plannedHomePosition().distanceTo(homePosition) < 1.0,
-             "Map click with Waypoint tool armed moved the home position");
+    QVERIFY2(waitForCondition([&] { return _missionItemCount() == 2; }, 2000, QStringLiteral("waypoint inserted")),
+             qPrintable(QStringLiteral("Map click with Waypoint tool armed did not insert a waypoint (item count %1)").arg(_missionItemCount())));
+    QVERIFY2(_plannedHomePosition().distanceTo(homePosition) < 1.0, "Map click with Waypoint tool armed moved the home position");
 }
 
 void PlanViewUITest::_testRoverWaypointOnEmptyPlan()
@@ -177,7 +184,9 @@ void PlanViewUITest::_testRoverWaypointOnEmptyPlan()
     SettingsManager::instance()->appSettings()->offlineEditingVehicleClass()->setRawValue(QGCMAVLink::VehicleClassRoverBoat);
 
     _verifyWaypointToolAddsWaypointOnEmptyPlan(false /* expectTakeoffButtonVisible */);
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     // Rover Land tool inserts RTL, so the label must read Return (issue #14957)
     verifyText(QStringLiteral("planToolStrip_landButton"), QStringLiteral("Return"), QStringLiteral("rover land tool"));
@@ -214,15 +223,18 @@ void PlanViewUITest::_testVTOLTakeoffChoices()
     appSettings->offlineEditingVehicleClass()->setRawValue(QGCMAVLink::VehicleClassMultiRotor);
 
     startUI();
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     _navigateToPlanAndCenterMap();
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     QQuickItem* planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
     QVERIFY(planView);
-    PlanMasterController* masterController = qvariant_cast<PlanMasterController*>(
-        planView->property("_planMasterController"));
+    PlanMasterController* masterController = qvariant_cast<PlanMasterController*>(planView->property("_planMasterController"));
     QVERIFY(masterController);
     Vehicle* controllerVehicle = masterController->controllerVehicle();
     QVERIFY(controllerVehicle);
@@ -230,21 +242,19 @@ void PlanViewUITest::_testVTOLTakeoffChoices()
 
     QSignalSpy takeoffSupportSpy(controllerVehicle->supports(), &VehicleSupports::vtolMulticopterTakeoffChanged);
     appSettings->offlineEditingVehicleClass()->setRawValue(QGCMAVLink::VehicleClassVTOL);
-    QCOMPARE_TRUE_WAIT(
-        controllerVehicle->supports()->vtolMulticopterTakeoff(),
-        true,
-        TestTimeout::shortMs());
+    QCOMPARE_TRUE_WAIT(controllerVehicle->supports()->vtolMulticopterTakeoff(), true, TestTimeout::shortMs());
     QCOMPARE(takeoffSupportSpy.count(), 1);
 
     _clickMap(0.5, 0.5);
-    if (QTest::currentTestFailed()) return;
-    QVERIFY2(waitForCondition([&] { return _plannedHomePosition().isValid(); }, 2000,
-                              QStringLiteral("VTOL home position set")),
-             "Map click did not set the VTOL home position");
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    QVERIFY2(waitForCondition([&] { return _plannedHomePosition().isValid(); }, 2000, QStringLiteral("VTOL home position set")), "Map click did not set the VTOL home position");
 
     _showPanelTab(PanelTab::Mission);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY2(clickButton(QStringLiteral("planToolStrip_takeoffButton")), "Failed to open the VTOL takeoff choices");
     QQuickItem* vtolButton = findVisibleItem(_rootItem, QStringLiteral("planTakeoff_vtolButton"), 2000);
@@ -256,46 +266,43 @@ void PlanViewUITest::_testVTOLTakeoffChoices()
     QVERIFY(vtolButton->y() < multicopterButton->y());
 
     QVERIFY2(clickButton(choiceButton), "Failed to select the VTOL takeoff mode");
-    QVERIFY2(waitForCondition([&] { return _missionItemCount() == 2; }, 2000,
-                              QStringLiteral("VTOL takeoff inserted")),
-             "The selected VTOL takeoff command was not inserted");
+    QVERIFY2(waitForCondition([&] { return _missionItemCount() == 2; }, 2000, QStringLiteral("VTOL takeoff inserted")), "The selected VTOL takeoff command was not inserted");
     QCOMPARE(_missionItemCommand(1), expectedCommand);
 }
 
-void PlanViewUITest::_verifyFullState(const PlanUIState &state, const QString &context)
+void PlanViewUITest::_verifyFullState(const PlanUIState& state, const QString& context)
 {
-    const QString takeoffBtn   = QStringLiteral("planToolStrip_takeoffButton");
-    const QString waypointBtn  = QStringLiteral("planToolStrip_waypointButton");
-    const QString roiBtn       = QStringLiteral("planToolStrip_roiButton");
-    const QString patternBtn   = QStringLiteral("planToolStrip_patternButton");
-    const QString landBtn      = QStringLiteral("planToolStrip_landButton");
-    const QString saveBtn      = QStringLiteral("planToolbar_saveButton");
-    const QString uploadBtn    = QStringLiteral("planToolbar_uploadButton");
-    const QString openBtn      = QStringLiteral("planToolbar_openButton");
-    const QString clearBtn     = QStringLiteral("planToolbar_clearButton");
+    const QString takeoffBtn = QStringLiteral("planToolStrip_takeoffButton");
+    const QString waypointBtn = QStringLiteral("planToolStrip_waypointButton");
+    const QString roiBtn = QStringLiteral("planToolStrip_roiButton");
+    const QString patternBtn = QStringLiteral("planToolStrip_patternButton");
+    const QString landBtn = QStringLiteral("planToolStrip_landButton");
+    const QString saveBtn = QStringLiteral("planToolbar_saveButton");
+    const QString uploadBtn = QStringLiteral("planToolbar_uploadButton");
+    const QString openBtn = QStringLiteral("planToolbar_openButton");
+    const QString clearBtn = QStringLiteral("planToolbar_clearButton");
     const QString templatesCol = QStringLiteral("planPanel_templatesColumn");
 
     // Templates section (only shown on the Plan tab)
     _showPanelTab(PanelTab::Plan);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     if (state.templatesVisible) {
-        QVERIFY2(findVisibleItem(_rootItem, templatesCol, 2000),
-                 qPrintable(context + ": templates section not visible"));
+        QVERIFY2(findVisibleItem(_rootItem, templatesCol, 2000), qPrintable(context + ": templates section not visible"));
         verifyEnabled(templatesCol, state.templatesEnabled, context);
     } else {
-        QVERIFY2(waitForCondition(
-                     [&] { return findVisibleItem(_rootItem, templatesCol, 0) == nullptr; },
-                     2000, QStringLiteral("templates section hidden")),
+        QVERIFY2(waitForCondition([&] { return findVisibleItem(_rootItem, templatesCol, 0) == nullptr; }, 2000, QStringLiteral("templates section hidden")),
                  qPrintable(context + ": templates section unexpectedly visible"));
     }
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     // Toolbar
     verifyEnabled(saveBtn, state.saveEnabled, context);
     verifyPrimary(saveBtn, state.savePrimary, context);
-    verifyEnabled(openBtn,  true, context);
+    verifyEnabled(openBtn, true, context);
     verifyEnabled(clearBtn, true, context);
 
     // Offline invariant: Upload must never be enabled or highlighted
@@ -303,10 +310,8 @@ void PlanViewUITest::_verifyFullState(const PlanUIState &state, const QString &c
     verifyPrimary(uploadBtn, false, context);
 
     // Visual item count
-    QVERIFY2(waitForCondition([&] { return _missionItemCount() == state.itemCount; }, 2000,
-                              QStringLiteral("visual item count")),
-             qPrintable(QStringLiteral("%1: expected %2 visual items but found %3")
-                            .arg(context).arg(state.itemCount).arg(_missionItemCount())));
+    QVERIFY2(waitForCondition([&] { return _missionItemCount() == state.itemCount; }, 2000, QStringLiteral("visual item count")),
+             qPrintable(QStringLiteral("%1: expected %2 visual items but found %3").arg(context).arg(state.itemCount).arg(_missionItemCount())));
 
     // The Mission tab, and with it the tool strip, is locked until home is set
     if (!_plannedHomePosition().isValid()) {
@@ -316,8 +321,9 @@ void PlanViewUITest::_verifyFullState(const PlanUIState &state, const QString &c
 
     // Toolstrip (only shown on the Mission tab)
     _showPanelTab(PanelTab::Mission);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     verifyEnabled(takeoffBtn, state.takeoffEnabled, context);
     verifyEnabled(waypointBtn, state.waypointEnabled, context);
     verifyChecked(waypointBtn, state.waypointChecked, context);
@@ -334,63 +340,78 @@ void PlanViewUITest::_verifyFullState(const PlanUIState &state, const QString &c
 void PlanViewUITest::_testPlanViewStates()
 {
     startUI();
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     _navigateToPlanAndCenterMap();
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
-    const QString takeoffBtn  = QStringLiteral("planToolStrip_takeoffButton");
+    const QString takeoffBtn = QStringLiteral("planToolStrip_takeoffButton");
     const QString waypointBtn = QStringLiteral("planToolStrip_waypointButton");
-    const QString saveBtn     = QStringLiteral("planToolbar_saveButton");
-    const QString clearBtn    = QStringLiteral("planToolbar_clearButton");
+    const QString saveBtn = QStringLiteral("planToolbar_saveButton");
+    const QString clearBtn = QStringLiteral("planToolbar_clearButton");
 
     // ------------------------------------------------------------------
     // 1.1 Initial state: no home position, empty plan
     // ------------------------------------------------------------------
-    _verifyFullState({
-        .templatesVisible = true,
-        .templatesEnabled = false,  // No home position
-        .takeoffEnabled   = false,
-        .waypointEnabled  = false,
-        .waypointChecked  = false,
-        .patternEnabled   = false,
-        .roiEnabled       = false,
-        .roiChecked       = false,
-        .roiCancelText    = false,
-        .landEnabled      = false,
-        .landText         = QStringLiteral("Return"),
-        .saveEnabled      = false,
-        .savePrimary      = false,
-        .itemCount        = 1,      // Mission settings item only
-    }, QStringLiteral("1.1 initial"));
-    if (QTest::currentTestFailed()) return;
+    _verifyFullState(
+        {
+            .templatesVisible = true,
+            .templatesEnabled = false,  // No home position
+            .takeoffEnabled = false,
+            .waypointEnabled = false,
+            .waypointChecked = false,
+            .patternEnabled = false,
+            .roiEnabled = false,
+            .roiChecked = false,
+            .roiCancelText = false,
+            .landEnabled = false,
+            .landText = QStringLiteral("Return"),
+            .saveEnabled = false,
+            .savePrimary = false,
+            .itemCount = 1,  // Mission settings item only
+        },
+        QStringLiteral("1.1 initial"));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     // ------------------------------------------------------------------
     // 1.2 Click map center to set home position
     // ------------------------------------------------------------------
     _showPanelTab(PanelTab::Plan);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     _clickMap(0.5, 0.5);
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
-    _verifyFullState({
-        .templatesVisible = true,
-        .templatesEnabled = true,   // Home position now set
-        .takeoffEnabled   = true,   // Plan empty: takeoff insertable
-        .waypointEnabled  = false,  // Takeoff required first
-        .waypointChecked  = false,
-        .patternEnabled   = false,
-        .roiEnabled       = false,
-        .roiChecked       = false,
-        .roiCancelText    = false,
-        .landEnabled      = false,
-        .landText         = QStringLiteral("Return"),
-        .saveEnabled      = false,  // Still no items
-        .savePrimary      = false,
-        .itemCount        = 1,      // Setting home adds no item
-    }, QStringLiteral("1.2 home set"));
-    if (QTest::currentTestFailed()) return;
+    _verifyFullState(
+        {
+            .templatesVisible = true,
+            .templatesEnabled = true,  // Home position now set
+            .takeoffEnabled = true,    // Plan empty: takeoff insertable
+            .waypointEnabled = false,  // Takeoff required first
+            .waypointChecked = false,
+            .patternEnabled = false,
+            .roiEnabled = false,
+            .roiChecked = false,
+            .roiCancelText = false,
+            .landEnabled = false,
+            .landText = QStringLiteral("Return"),
+            .saveEnabled = false,  // Still no items
+            .savePrimary = false,
+            .itemCount = 1,        // Setting home adds no item
+        },
+        QStringLiteral("1.2 home set"));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     // ------------------------------------------------------------------
     // 1.3 Insert takeoff item
@@ -398,49 +419,59 @@ void PlanViewUITest::_testPlanViewStates()
     QVERIFY2(clickButton(takeoffBtn), "Failed to click Takeoff button");
     QTest::qWait(_pageDelay);
 
-    _verifyFullState({
-        .templatesVisible = false,
-        .templatesEnabled = false,
-        .takeoffEnabled   = false,  // Plan no longer empty
-        .waypointEnabled  = true,
-        .waypointChecked  = false,
-        .patternEnabled   = true,
-        .roiEnabled       = true,
-        .roiChecked       = false,
-        .roiCancelText    = false,
-        .landEnabled      = true,
-        .landText         = QStringLiteral("Return"),
-        .saveEnabled      = true,
-        .savePrimary      = true,   // Unsaved changes
-        .itemCount        = 2,      // Settings + takeoff
-    }, QStringLiteral("1.3 takeoff"));
-    if (QTest::currentTestFailed()) return;
+    _verifyFullState(
+        {
+            .templatesVisible = false,
+            .templatesEnabled = false,
+            .takeoffEnabled = false,  // Plan no longer empty
+            .waypointEnabled = true,
+            .waypointChecked = false,
+            .patternEnabled = true,
+            .roiEnabled = true,
+            .roiChecked = false,
+            .roiCancelText = false,
+            .landEnabled = true,
+            .landText = QStringLiteral("Return"),
+            .saveEnabled = true,
+            .savePrimary = true,  // Unsaved changes
+            .itemCount = 2,       // Settings + takeoff
+        },
+        QStringLiteral("1.3 takeoff"));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     // ------------------------------------------------------------------
     // 1.4 Insert waypoint at an offset from center
     // ------------------------------------------------------------------
     QVERIFY2(clickButton(waypointBtn), "Failed to click Waypoint button");
     _clickMap(0.35, 0.4);
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
     QTest::qWait(_pageDelay);
 
-    _verifyFullState({
-        .templatesVisible = false,
-        .templatesEnabled = false,
-        .takeoffEnabled   = false,
-        .waypointEnabled  = true,
-        .waypointChecked  = true,   // Add-waypoint mode stays active after insert
-        .patternEnabled   = true,
-        .roiEnabled       = true,
-        .roiChecked       = false,
-        .roiCancelText    = false,
-        .landEnabled      = true,
-        .landText         = QStringLiteral("Return"),
-        .saveEnabled      = true,
-        .savePrimary      = true,
-        .itemCount        = 3,      // + waypoint
-    }, QStringLiteral("1.4 waypoint"));
-    if (QTest::currentTestFailed()) return;
+    _verifyFullState(
+        {
+            .templatesVisible = false,
+            .templatesEnabled = false,
+            .takeoffEnabled = false,
+            .waypointEnabled = true,
+            .waypointChecked = true,  // Add-waypoint mode stays active after insert
+            .patternEnabled = true,
+            .roiEnabled = true,
+            .roiChecked = false,
+            .roiCancelText = false,
+            .landEnabled = true,
+            .landText = QStringLiteral("Return"),
+            .saveEnabled = true,
+            .savePrimary = true,
+            .itemCount = 3,  // + waypoint
+        },
+        QStringLiteral("1.4 waypoint"));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     // ------------------------------------------------------------------
     // 1.5 Save to disk via file dialog shim. First arm a rejection (user
@@ -453,81 +484,92 @@ void PlanViewUITest::_testPlanViewStates()
     QGCFileDialogController::setTestRejectNext();
     QVERIFY2(clickButton(saveBtn), "Failed to click Save button (cancelled save)");
 
-    QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, 5000,
-                              QStringLiteral("file dialog shim consumed")),
+    QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, 5000, QStringLiteral("file dialog shim consumed")),
              "1.5 cancelled save: file dialog shim was not consumed");
 
-    _verifyFullState({
-        .templatesVisible = false,
-        .templatesEnabled = false,
-        .takeoffEnabled   = false,
-        .waypointEnabled  = true,
-        .waypointChecked  = false,  // Toolbar click cancels add-waypoint mode
-        .patternEnabled   = true,
-        .roiEnabled       = true,
-        .roiChecked       = false,
-        .roiCancelText    = false,
-        .landEnabled      = true,
-        .landText         = QStringLiteral("Return"),
-        .saveEnabled      = true,
-        .savePrimary      = true,   // Cancelled save: still dirty
-        .itemCount        = 3,      // Cancelled save changes nothing
-    }, QStringLiteral("1.5 cancelled save"));
-    if (QTest::currentTestFailed()) return;
+    _verifyFullState(
+        {
+            .templatesVisible = false,
+            .templatesEnabled = false,
+            .takeoffEnabled = false,
+            .waypointEnabled = true,
+            .waypointChecked = false,  // Toolbar click cancels add-waypoint mode
+            .patternEnabled = true,
+            .roiEnabled = true,
+            .roiChecked = false,
+            .roiCancelText = false,
+            .landEnabled = true,
+            .landText = QStringLiteral("Return"),
+            .saveEnabled = true,
+            .savePrimary = true,  // Cancelled save: still dirty
+            .itemCount = 3,       // Cancelled save changes nothing
+        },
+        QStringLiteral("1.5 cancelled save"));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
     QVERIFY2(!QFile::exists(planFile), "1.5 cancelled save: plan file was unexpectedly written");
 
     // Now the accepted save
     QGCFileDialogController::setTestNextFileForAccept(planFile);
     QVERIFY2(clickButton(saveBtn), "Failed to click Save button");
 
-    QVERIFY2(waitForCondition([&] { return QFile::exists(planFile); }, 5000,
-                              QStringLiteral("plan file written")),
-             "1.5 save: plan file was not written");
+    QVERIFY2(waitForCondition([&] { return QFile::exists(planFile); }, 5000, QStringLiteral("plan file written")), "1.5 save: plan file was not written");
     QVERIFY2(!QGCFileDialogController::testHookArmed(), "1.5 save: file dialog shim was not consumed");
 
-    _verifyFullState({
-        .templatesVisible = false,
-        .templatesEnabled = false,
-        .takeoffEnabled   = false,
-        .waypointEnabled  = true,
-        .waypointChecked  = false,  // Toolbar click cancels add-waypoint mode
-        .patternEnabled   = true,
-        .roiEnabled       = true,
-        .roiChecked       = false,
-        .roiCancelText    = false,
-        .landEnabled      = true,
-        .landText         = QStringLiteral("Return"),
-        .saveEnabled      = true,
-        .savePrimary      = false,  // dirtyForSave cleared
-        .itemCount        = 3,      // Save changes nothing
-    }, QStringLiteral("1.5 save"));
-    if (QTest::currentTestFailed()) return;
+    _verifyFullState(
+        {
+            .templatesVisible = false,
+            .templatesEnabled = false,
+            .takeoffEnabled = false,
+            .waypointEnabled = true,
+            .waypointChecked = false,  // Toolbar click cancels add-waypoint mode
+            .patternEnabled = true,
+            .roiEnabled = true,
+            .roiChecked = false,
+            .roiCancelText = false,
+            .landEnabled = true,
+            .landText = QStringLiteral("Return"),
+            .saveEnabled = true,
+            .savePrimary = false,  // dirtyForSave cleared
+            .itemCount = 3,        // Save changes nothing
+        },
+        QStringLiteral("1.5 save"));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     // ------------------------------------------------------------------
     // 1.6 Modify plan again: Save highlight returns
     // ------------------------------------------------------------------
     QVERIFY2(clickButton(waypointBtn), "Failed to click Waypoint button (second)");
     _clickMap(0.65, 0.6);
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
     QTest::qWait(_pageDelay);
 
-    _verifyFullState({
-        .templatesVisible = false,
-        .templatesEnabled = false,
-        .takeoffEnabled   = false,
-        .waypointEnabled  = true,
-        .waypointChecked  = true,   // Add-waypoint mode active again
-        .patternEnabled   = true,
-        .roiEnabled       = true,
-        .roiChecked       = false,
-        .roiCancelText    = false,
-        .landEnabled      = true,
-        .landText         = QStringLiteral("Return"),
-        .saveEnabled      = true,
-        .savePrimary      = true,   // Save highlight returns
-        .itemCount        = 4,      // + second waypoint
-    }, QStringLiteral("1.6 modify"));
-    if (QTest::currentTestFailed()) return;
+    _verifyFullState(
+        {
+            .templatesVisible = false,
+            .templatesEnabled = false,
+            .takeoffEnabled = false,
+            .waypointEnabled = true,
+            .waypointChecked = true,  // Add-waypoint mode active again
+            .patternEnabled = true,
+            .roiEnabled = true,
+            .roiChecked = false,
+            .roiCancelText = false,
+            .landEnabled = true,
+            .landText = QStringLiteral("Return"),
+            .saveEnabled = true,
+            .savePrimary = true,  // Save highlight returns
+            .itemCount = 4,       // + second waypoint
+        },
+        QStringLiteral("1.6 modify"));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     // ------------------------------------------------------------------
     // 1.7 Toolstrip checked state is mutually exclusive: clicking ROI
@@ -538,47 +580,57 @@ void PlanViewUITest::_testPlanViewStates()
     if (roiSupported) {
         QVERIFY2(clickButton(roiBtn), "Failed to click ROI button");
 
-        _verifyFullState({
-            .templatesVisible = false,
-            .templatesEnabled = false,
-            .takeoffEnabled   = false,
-            .waypointEnabled  = true,
-            .waypointChecked  = false,  // Checkmark moved from waypoint to ROI
-            .patternEnabled   = true,
-            .roiEnabled       = true,
-            .roiChecked       = true,
-            .roiCancelText    = false,
-            .landEnabled      = true,
-            .landText         = QStringLiteral("Return"),
-            .saveEnabled      = true,
-            .savePrimary      = true,
-            .itemCount        = 4,      // Entering ROI mode adds no item
-        }, QStringLiteral("1.7 roi mode"));
-        if (QTest::currentTestFailed()) return;
+        _verifyFullState(
+            {
+                .templatesVisible = false,
+                .templatesEnabled = false,
+                .takeoffEnabled = false,
+                .waypointEnabled = true,
+                .waypointChecked = false,  // Checkmark moved from waypoint to ROI
+                .patternEnabled = true,
+                .roiEnabled = true,
+                .roiChecked = true,
+                .roiCancelText = false,
+                .landEnabled = true,
+                .landText = QStringLiteral("Return"),
+                .saveEnabled = true,
+                .savePrimary = true,
+                .itemCount = 4,  // Entering ROI mode adds no item
+            },
+            QStringLiteral("1.7 roi mode"));
+        if (QTest::currentTestFailed()) {
+            return;
+        }
 
         // ROI is one-shot: adding the ROI clears the mode (unchecked) and
         // the button relabels to "Cancel ROI" while an ROI is active.
         _clickMap(0.6, 0.35);
-        if (QTest::currentTestFailed()) return;
+        if (QTest::currentTestFailed()) {
+            return;
+        }
         QTest::qWait(_pageDelay);
 
-        _verifyFullState({
-            .templatesVisible = false,
-            .templatesEnabled = false,
-            .takeoffEnabled   = false,
-            .waypointEnabled  = true,
-            .waypointChecked  = false,
-            .patternEnabled   = true,
-            .roiEnabled       = true,
-            .roiChecked       = false,  // One-shot mode cleared
-            .roiCancelText    = true,   // ROI active in plan
-            .landEnabled      = true,
-            .landText         = QStringLiteral("Return"),
-            .saveEnabled      = true,
-            .savePrimary      = true,
-            .itemCount        = 5,      // + ROI
-        }, QStringLiteral("1.7 roi added"));
-        if (QTest::currentTestFailed()) return;
+        _verifyFullState(
+            {
+                .templatesVisible = false,
+                .templatesEnabled = false,
+                .takeoffEnabled = false,
+                .waypointEnabled = true,
+                .waypointChecked = false,
+                .patternEnabled = true,
+                .roiEnabled = true,
+                .roiChecked = false,    // One-shot mode cleared
+                .roiCancelText = true,  // ROI active in plan
+                .landEnabled = true,
+                .landText = QStringLiteral("Return"),
+                .saveEnabled = true,
+                .savePrimary = true,
+                .itemCount = 5,  // + ROI
+            },
+            QStringLiteral("1.7 roi added"));
+        if (QTest::currentTestFailed()) {
+            return;
+        }
     }
 
     // ------------------------------------------------------------------
@@ -589,51 +641,58 @@ void PlanViewUITest::_testPlanViewStates()
     QVERIFY2(clickButton(landBtn), "Failed to click Land button");
     QTest::qWait(_pageDelay);
 
-    _verifyFullState({
-        .templatesVisible = false,
-        .templatesEnabled = false,
-        .takeoffEnabled   = false,
-        .waypointEnabled  = false,  // No fly through commands after land item
-        .waypointChecked  = false,
-        .patternEnabled   = false,  // No fly through commands after land item
-        .roiEnabled       = true,
-        .roiChecked       = false,
-        .roiCancelText    = true,   // ROI from 1.7 still active
-        .landEnabled      = false,  // Only one land item allowed
-        .landText         = QStringLiteral("Return"),
-        .saveEnabled      = true,
-        .savePrimary      = true,
-        .itemCount        = roiSupported ? 6 : 5,   // + land/return item
-    }, QStringLiteral("1.8 land added"));
-    if (QTest::currentTestFailed()) return;
+    _verifyFullState(
+        {
+            .templatesVisible = false,
+            .templatesEnabled = false,
+            .takeoffEnabled = false,
+            .waypointEnabled = false,  // No fly through commands after land item
+            .waypointChecked = false,
+            .patternEnabled = false,   // No fly through commands after land item
+            .roiEnabled = true,
+            .roiChecked = false,
+            .roiCancelText = true,  // ROI from 1.7 still active
+            .landEnabled = false,   // Only one land item allowed
+            .landText = QStringLiteral("Return"),
+            .saveEnabled = true,
+            .savePrimary = true,
+            .itemCount = roiSupported ? 6 : 5,  // + land/return item
+        },
+        QStringLiteral("1.8 land added"));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     // ------------------------------------------------------------------
     // 1.9 Clear plan: full round trip back to initial state
     // ------------------------------------------------------------------
     QVERIFY2(clickButton(clearBtn), "Failed to click Clear button");
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("popupDialog_acceptButton"), 2000),
-             "1.9 clear: confirmation dialog did not appear");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("popupDialog_acceptButton"), 2000), "1.9 clear: confirmation dialog did not appear");
     QVERIFY2(clickButton(QStringLiteral("popupDialog_acceptButton")), "Failed to confirm Clear");
     QTest::qWait(_pageDelay);
 
     // Clear removes the plan items and the home position: back to initial state
-    _verifyFullState({
-        .templatesVisible = true,
-        .templatesEnabled = false,  // Home position cleared
-        .takeoffEnabled   = false,
-        .waypointEnabled  = false,
-        .waypointChecked  = false,
-        .patternEnabled   = false,
-        .roiEnabled       = false,
-        .roiChecked       = false,
-        .roiCancelText    = false,
-        .landEnabled      = false,
-        .landText         = QStringLiteral("Return"),
-        .saveEnabled      = false,
-        .savePrimary      = false,
-        .itemCount        = 1,      // Back to settings item only
-    }, QStringLiteral("1.9 after clear"));
-    if (QTest::currentTestFailed()) return;
+    _verifyFullState(
+        {
+            .templatesVisible = true,
+            .templatesEnabled = false,  // Home position cleared
+            .takeoffEnabled = false,
+            .waypointEnabled = false,
+            .waypointChecked = false,
+            .patternEnabled = false,
+            .roiEnabled = false,
+            .roiChecked = false,
+            .roiCancelText = false,
+            .landEnabled = false,
+            .landText = QStringLiteral("Return"),
+            .saveEnabled = false,
+            .savePrimary = false,
+            .itemCount = 1,  // Back to settings item only
+        },
+        QStringLiteral("1.9 after clear"));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     // ------------------------------------------------------------------
     // 1.10 Open the plan saved in 1.5: save -> clear -> open round trip.
@@ -642,35 +701,37 @@ void PlanViewUITest::_testPlanViewStates()
     QGCFileDialogController::setTestRejectNext();
     QVERIFY2(clickButton(QStringLiteral("planToolbar_openButton")), "Failed to click Open button (cancelled open)");
 
-    QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, 5000,
-                              QStringLiteral("file dialog shim consumed")),
+    QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, 5000, QStringLiteral("file dialog shim consumed")),
              "1.10 cancelled open: file dialog shim was not consumed");
 
     // Cancelled open: still in the post-clear initial state
-    _verifyFullState({
-        .templatesVisible = true,
-        .templatesEnabled = false,
-        .takeoffEnabled   = false,
-        .waypointEnabled  = false,
-        .waypointChecked  = false,
-        .patternEnabled   = false,
-        .roiEnabled       = false,
-        .roiChecked       = false,
-        .roiCancelText    = false,
-        .landEnabled      = false,
-        .landText         = QStringLiteral("Return"),
-        .saveEnabled      = false,
-        .savePrimary      = false,
-        .itemCount        = 1,      // Cancelled open loads nothing
-    }, QStringLiteral("1.10 cancelled open"));
-    if (QTest::currentTestFailed()) return;
+    _verifyFullState(
+        {
+            .templatesVisible = true,
+            .templatesEnabled = false,
+            .takeoffEnabled = false,
+            .waypointEnabled = false,
+            .waypointChecked = false,
+            .patternEnabled = false,
+            .roiEnabled = false,
+            .roiChecked = false,
+            .roiCancelText = false,
+            .landEnabled = false,
+            .landText = QStringLiteral("Return"),
+            .saveEnabled = false,
+            .savePrimary = false,
+            .itemCount = 1,  // Cancelled open loads nothing
+        },
+        QStringLiteral("1.10 cancelled open"));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     // Now the accepted open
     QGCFileDialogController::setTestNextFileForAccept(planFile);
     QVERIFY2(clickButton(QStringLiteral("planToolbar_openButton")), "Failed to click Open button");
 
-    QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, 5000,
-                              QStringLiteral("file dialog shim consumed")),
+    QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, 5000, QStringLiteral("file dialog shim consumed")),
              "1.10 open: file dialog shim was not consumed");
     QTest::qWait(_pageDelay);
 
@@ -678,22 +739,24 @@ void PlanViewUITest::_testPlanViewStates()
     // restored from the file, not dirty for save. After load the current item
     // is mission settings (seq 0), so fly-through/land inserts are disabled
     // because they would be placed before the takeoff item.
-    _verifyFullState({
-        .templatesVisible = false,
-        .templatesEnabled = false,
-        .takeoffEnabled   = false,  // Takeoff already in plan
-        .waypointEnabled  = false,  // Insert would precede takeoff
-        .waypointChecked  = false,
-        .patternEnabled   = false,  // Insert would precede takeoff
-        .roiEnabled       = true,
-        .roiChecked       = false,
-        .roiCancelText    = false,  // Saved plan predates the ROI
-        .landEnabled      = false,  // Insert would precede takeoff
-        .landText         = QStringLiteral("Return"),
-        .saveEnabled      = true,
-        .savePrimary      = false,  // Freshly loaded plan is not dirty
-        .itemCount        = 3,      // Settings + takeoff + waypoint
-    }, QStringLiteral("1.10 open round trip"));
+    _verifyFullState(
+        {
+            .templatesVisible = false,
+            .templatesEnabled = false,
+            .takeoffEnabled = false,   // Takeoff already in plan
+            .waypointEnabled = false,  // Insert would precede takeoff
+            .waypointChecked = false,
+            .patternEnabled = false,   // Insert would precede takeoff
+            .roiEnabled = true,
+            .roiChecked = false,
+            .roiCancelText = false,  // Saved plan predates the ROI
+            .landEnabled = false,    // Insert would precede takeoff
+            .landText = QStringLiteral("Return"),
+            .saveEnabled = true,
+            .savePrimary = false,  // Freshly loaded plan is not dirty
+            .itemCount = 3,        // Settings + takeoff + waypoint
+        },
+        QStringLiteral("1.10 open round trip"));
 
     stopUI();
 }
@@ -702,13 +765,17 @@ void PlanViewUITest::_testPlanViewStates()
 void PlanViewUITest::_testSaveAsMenu()
 {
     startUI();
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     _navigateToPlanAndCenterMap();
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     const QString hamburgerBtn = QStringLiteral("planToolbar_hamburgerButton");
-    const QString saveAsBtn    = QStringLiteral("planToolbar_saveAsButton");
+    const QString saveAsBtn = QStringLiteral("planToolbar_saveAsButton");
 
     // ------------------------------------------------------------------
     // 2.1 Empty plan: Save as... visible but disabled
@@ -716,14 +783,16 @@ void PlanViewUITest::_testSaveAsMenu()
     QVERIFY2(clickButton(hamburgerBtn), "Failed to click hamburger button");
     QVERIFY2(findVisibleItem(_rootItem, saveAsBtn, 2000), "2.1: Save as... did not appear in drop panel");
     verifyEnabled(saveAsBtn, false, QStringLiteral("2.1 save as on empty plan"));
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     // Dismiss the drop panel (CloseOnPressOutside)
     _clickMap(0.5, 0.5);
-    if (QTest::currentTestFailed()) return;
-    QVERIFY2(waitForCondition([&] { return findVisibleItem(_rootItem, saveAsBtn, 0) == nullptr; }, 2000,
-                              QStringLiteral("drop panel closed")),
-             "2.1: drop panel did not close");
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    QVERIFY2(waitForCondition([&] { return findVisibleItem(_rootItem, saveAsBtn, 0) == nullptr; }, 2000, QStringLiteral("drop panel closed")), "2.1: drop panel did not close");
 
     // ------------------------------------------------------------------
     // 2.2 Build a savable plan: home position + takeoff item
@@ -731,20 +800,19 @@ void PlanViewUITest::_testSaveAsMenu()
     if (!_plannedHomePosition().isValid()) {
         // The dismiss press may have been consumed by the popup overlay
         _clickMap(0.5, 0.5);
-        if (QTest::currentTestFailed()) return;
+        if (QTest::currentTestFailed()) {
+            return;
+        }
     }
-    QVERIFY2(waitForCondition([&] { return _plannedHomePosition().isValid(); }, 2000,
-                              QStringLiteral("home position set")),
-             "2.2: map click did not set home position");
+    QVERIFY2(waitForCondition([&] { return _plannedHomePosition().isValid(); }, 2000, QStringLiteral("home position set")), "2.2: map click did not set home position");
 
     _showPanelTab(PanelTab::Mission);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY2(clickButton(QStringLiteral("planToolStrip_takeoffButton")), "Failed to click Takeoff button");
-    QVERIFY2(waitForCondition([&] { return _missionItemCount() == 2; }, 2000,
-                              QStringLiteral("takeoff item inserted")),
-             "2.2: takeoff item was not inserted");
+    QVERIFY2(waitForCondition([&] { return _missionItemCount() == 2; }, 2000, QStringLiteral("takeoff item inserted")), "2.2: takeoff item was not inserted");
 
     // ------------------------------------------------------------------
     // 2.3 Cancelled Save as...: nothing written, plan stays dirty
@@ -756,17 +824,20 @@ void PlanViewUITest::_testSaveAsMenu()
     QVERIFY2(clickButton(hamburgerBtn), "Failed to click hamburger button (cancelled save as)");
     QVERIFY2(findVisibleItem(_rootItem, saveAsBtn, 2000), "2.3: Save as... did not appear in drop panel");
     verifyEnabled(saveAsBtn, true, QStringLiteral("2.3 save as with plan items"));
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     QGCFileDialogController::setTestRejectNext();
     QVERIFY2(clickButton(saveAsBtn), "Failed to click Save as... button (cancelled save as)");
 
-    QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, 5000,
-                              QStringLiteral("file dialog shim consumed")),
+    QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, 5000, QStringLiteral("file dialog shim consumed")),
              "2.3 cancelled save as: file dialog shim was not consumed");
     QVERIFY2(!QFile::exists(planFile), "2.3 cancelled save as: plan file was unexpectedly written");
     verifyPrimary(QStringLiteral("planToolbar_saveButton"), true, QStringLiteral("2.3 cancelled save as"));
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     // ------------------------------------------------------------------
     // 2.4 Accepted Save as...: file written, dirty-for-save cleared
@@ -777,12 +848,12 @@ void PlanViewUITest::_testSaveAsMenu()
     QGCFileDialogController::setTestNextFileForAccept(planFile);
     QVERIFY2(clickButton(saveAsBtn), "Failed to click Save as... button");
 
-    QVERIFY2(waitForCondition([&] { return QFile::exists(planFile); }, 5000,
-                              QStringLiteral("plan file written")),
-             "2.4 save as: plan file was not written");
+    QVERIFY2(waitForCondition([&] { return QFile::exists(planFile); }, 5000, QStringLiteral("plan file written")), "2.4 save as: plan file was not written");
     QVERIFY2(!QGCFileDialogController::testHookArmed(), "2.4 save as: file dialog shim was not consumed");
     verifyPrimary(QStringLiteral("planToolbar_saveButton"), false, QStringLiteral("2.4 save as"));
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
     stopUI();
 }

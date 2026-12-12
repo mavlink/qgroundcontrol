@@ -1,20 +1,23 @@
 #pragma once
 
-#include <QtCore/QObject>
-#include <QtCore/QString>
-
 #include <cstdint>
 #include <functional>
 #include <memory>
 
+#include <QtCore/QObject>
+#include <QtCore/QString>
+
 #include "QGCMAVLinkTypes.h"
 
 namespace events {
+
 class HealthAndArmingChecks;
 namespace parser {
+
 class ParsedEvent;
-} // namespace parser
-} // namespace events
+
+}  // namespace parser
+}  // namespace events
 
 /// \brief Drives the MAVLink events protocol for a single component.
 ///
@@ -23,19 +26,17 @@ class EventHandler : public QObject
     Q_OBJECT
 
 public:
-    using send_request_event_message_f =
-        std::function<void(const mavlink_request_event_t& msg, uint32_t targetSystemId)>;
+    using send_request_event_message_f = std::function<void(const mavlink_request_event_t& msg, uint32_t targetSystemId)>;
     using handle_event_f = std::function<void(std::unique_ptr<events::parser::ParsedEvent>)>;
 
-    EventHandler(QObject* parent, const QString& profile, handle_event_f handleEventCB,
-                 send_request_event_message_f sendRequestCB, quint32 ourSystemId, uint8_t ourComponentId,
+    EventHandler(QObject* parent, const QString& profile, handle_event_f handleEventCB, send_request_event_message_f sendRequestCB, quint32 ourSystemId, uint8_t ourComponentId,
                  quint32 systemId, uint8_t componentId);
     ~EventHandler() override;
 
-    void handleEvents(const mavlink_message_t &message);
-    void setMetadata(const QString &metadataJsonFileName);
+    void handleEvents(const mavlink_message_t& message);
+    void setMetadata(const QString& metadataJsonFileName);
 
-    const events::HealthAndArmingChecks *healthAndArmingChecks() const;
+    const events::HealthAndArmingChecks* healthAndArmingChecks() const;
     bool healthAndArmingCheckResultsValid() const;
 
     int getModeGroup(int32_t customMode) const;

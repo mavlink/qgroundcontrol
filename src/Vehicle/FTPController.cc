@@ -1,22 +1,22 @@
 #include "FTPController.h"
 
-#include "QGCArchiveModel.h"
-#include "QGCCompression.h"
-#include "QGCCompressionJob.h"
-#include "FTPManager.h"
-#include "MultiVehicleManager.h"
-#include "QGCFileHelper.h"
-#include "Vehicle.h"
+#include <cmath>
+#include <limits>
 
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
 
-#include <cmath>
-#include <limits>
+#include "FTPManager.h"
+#include "MultiVehicleManager.h"
+#include "QGCArchiveModel.h"
+#include "QGCCompression.h"
+#include "QGCCompressionJob.h"
+#include "QGCFileHelper.h"
+#include "Vehicle.h"
 
 QGC_LOGGING_CATEGORY(FTPControllerLog, "Vehicle.FTPController")
 
-FTPController::FTPController(QObject *parent)
+FTPController::FTPController(QObject* parent)
     : QObject(parent)
     , _vehicle(MultiVehicleManager::instance()->activeVehicle())
     , _ftpManager(_vehicle->ftpManager())
@@ -32,7 +32,7 @@ FTPController::FTPController(QObject *parent)
     connect(_ftpManager, &FTPManager::deleteComplete, this, &FTPController::deleteComplete);
 }
 
-bool FTPController::listDirectory(const QString &uri, int componentId)
+bool FTPController::listDirectory(const QString& uri, int componentId)
 {
     if (_operation != Operation::None) {
         _setErrorString(tr("Another FTP operation is in progress"));
@@ -65,7 +65,7 @@ bool FTPController::listDirectory(const QString &uri, int componentId)
     return true;
 }
 
-bool FTPController::downloadFile(const QString &uri, const QString &localDir, const QString &fileName, int componentId)
+bool FTPController::downloadFile(const QString& uri, const QString& localDir, const QString& fileName, int componentId)
 {
     if (_operation != Operation::None) {
         const QString error = tr("Another FTP operation is in progress");
@@ -106,7 +106,7 @@ bool FTPController::downloadFile(const QString &uri, const QString &localDir, co
     return true;
 }
 
-bool FTPController::uploadFile(const QString &localFile, const QString &uri, int componentId)
+bool FTPController::uploadFile(const QString& localFile, const QString& uri, int componentId)
 {
     if (_operation != Operation::None) {
         const QString error = tr("Another FTP operation is in progress");
@@ -146,7 +146,7 @@ bool FTPController::uploadFile(const QString &localFile, const QString &uri, int
     return true;
 }
 
-bool FTPController::deleteFile(const QString &uri, int componentId)
+bool FTPController::deleteFile(const QString& uri, int componentId)
 {
     if (_operation != Operation::None) {
         const QString error = tr("Another FTP operation is in progress");
@@ -193,7 +193,7 @@ void FTPController::cancelActiveOperation()
     }
 }
 
-void FTPController::_handleDownloadComplete(const QString &filePath, const QString &error)
+void FTPController::_handleDownloadComplete(const QString& filePath, const QString& error)
 {
     if (_operation != Operation::Download) {
         return;
@@ -218,7 +218,7 @@ void FTPController::_handleDownloadComplete(const QString &filePath, const QStri
     _clearOperation();
 }
 
-void FTPController::_handleUploadComplete(const QString &remotePath, const QString &error)
+void FTPController::_handleUploadComplete(const QString& remotePath, const QString& error)
 {
     if (_operation != Operation::Upload) {
         return;
@@ -239,7 +239,7 @@ void FTPController::_handleUploadComplete(const QString &remotePath, const QStri
     _clearOperation();
 }
 
-void FTPController::_handleDirectoryComplete(const QStringList &entries, const QString &error)
+void FTPController::_handleDirectoryComplete(const QStringList& entries, const QString& error)
 {
     if (_operation != Operation::List) {
         return;
@@ -261,7 +261,7 @@ void FTPController::_handleDirectoryComplete(const QStringList &entries, const Q
     _clearOperation();
 }
 
-void FTPController::_handleDeleteComplete(const QString &remotePath, const QString &error)
+void FTPController::_handleDeleteComplete(const QString& remotePath, const QString& error)
 {
     Q_UNUSED(remotePath)
 
@@ -319,7 +319,7 @@ void FTPController::_clearOperation()
     }
 }
 
-void FTPController::_setErrorString(const QString &error)
+void FTPController::_setErrorString(const QString& error)
 {
     if (_errorString == error) {
         return;
@@ -346,7 +346,7 @@ uint8_t FTPController::_componentIdForRequest(int componentId) const
     return static_cast<uint8_t>(componentId);
 }
 
-bool FTPController::browseArchive(const QString &archivePath)
+bool FTPController::browseArchive(const QString& archivePath)
 {
     if (archivePath.isEmpty()) {
         _setErrorString(tr("No archive path specified"));
@@ -368,7 +368,7 @@ bool FTPController::browseArchive(const QString &archivePath)
     return true;
 }
 
-bool FTPController::extractArchive(const QString &archivePath, const QString &outputDir)
+bool FTPController::extractArchive(const QString& archivePath, const QString& outputDir)
 {
     if (_extracting) {
         _setErrorString(tr("Extraction already in progress"));
@@ -399,10 +399,8 @@ bool FTPController::extractArchive(const QString &archivePath, const QString &ou
 
     if (_extractionJob == nullptr) {
         _extractionJob = new QGCCompressionJob(this);
-        connect(_extractionJob, &QGCCompressionJob::progressChanged,
-                this, &FTPController::_handleExtractionProgress);
-        connect(_extractionJob, &QGCCompressionJob::finished,
-                this, &FTPController::_handleExtractionFinished);
+        connect(_extractionJob, &QGCCompressionJob::progressChanged, this, &FTPController::_handleExtractionProgress);
+        connect(_extractionJob, &QGCCompressionJob::finished, this, &FTPController::_handleExtractionFinished);
     }
 
     _extracting = true;

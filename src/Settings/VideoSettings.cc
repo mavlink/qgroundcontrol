@@ -30,8 +30,7 @@ bool hasDecoderSettings()
 DECLARE_SETTINGGROUP(Video, "Video")
 {
     _updateVideoSources();
-    (void) connect(new QMediaDevices(this), &QMediaDevices::videoInputsChanged, this,
-                   &VideoSettings::_updateVideoSources);
+    (void) connect(new QMediaDevices(this), &QMediaDevices::videoInputsChanged, this, &VideoSettings::_updateVideoSources);
 
     _nameToMetaDataMap[videoSourceName]->setRawDefaultValue(videoDisabled);
 #ifdef QGC_FFMPEG_VIDEO
@@ -80,8 +79,7 @@ void VideoSettings::_updateVideoSources()
     }
 }
 
-void VideoSettings::_offerCameras(FactMetaData* metaData, Fact* fact, QVariantList values, QStringList labels,
-                                  const QStringList& cameras)
+void VideoSettings::_offerCameras(FactMetaData* metaData, Fact* fact, QVariantList values, QStringList labels, const QStringList& cameras)
 {
     for (const QString& camera : cameras) {
         values.append(camera);
@@ -104,8 +102,7 @@ void VideoSettings::_updateCameraFormats()
         values.append(format);
         labels.append(format);
     }
-    _offerChoices(_nameToMetaDataMap.value(uvcCameraFormatName), _uvcCameraFormatFact, values, labels,
-                  tr("%1 (not offered)"));
+    _offerChoices(_nameToMetaDataMap.value(uvcCameraFormatName), _uvcCameraFormatFact, values, labels, tr("%1 (not offered)"));
 }
 
 void VideoSettings::_updateRecordingCodecs()
@@ -116,12 +113,10 @@ void VideoSettings::_updateRecordingCodecs()
         values.append(key);
         labels.append(QtVideoRecorder::recordingCodecName(key));
     }
-    _offerChoices(_nameToMetaDataMap.value(uvcRecordingCodecName), _uvcRecordingCodecFact, values, labels,
-                  tr("%1 (not available)"));
+    _offerChoices(_nameToMetaDataMap.value(uvcRecordingCodecName), _uvcRecordingCodecFact, values, labels, tr("%1 (not available)"));
 }
 
-void VideoSettings::_offerChoices(FactMetaData* metaData, Fact* fact, QVariantList values, QStringList labels,
-                                  const QString& absentLabel)
+void VideoSettings::_offerChoices(FactMetaData* metaData, Fact* fact, QVariantList values, QStringList labels, const QString& absentLabel)
 {
     if (!metaData) {
         return;
@@ -224,18 +219,18 @@ DECLARE_SETTINGSFACT(VideoSettings, rtspTimeout)
 double VideoSettings::aspectRatioOf(int forcedAspectRatio)
 {
     switch (forcedAspectRatio) {
-        case AspectRatio16x9:
-            return 16.0 / 9.0;
-        case AspectRatio4x3:
-            return 4.0 / 3.0;
-        case AspectRatio5x4:
-            return 5.0 / 4.0;
-        case AspectRatio3x2:
-            return 3.0 / 2.0;
-        case AspectRatio1x1:
-            return 1.0;
-        default:
-            return 0.0;
+    case AspectRatio16x9:
+        return 16.0 / 9.0;
+    case AspectRatio4x3:
+        return 4.0 / 3.0;
+    case AspectRatio5x4:
+        return 5.0 / 4.0;
+    case AspectRatio3x2:
+        return 3.0 / 2.0;
+    case AspectRatio1x1:
+        return 1.0;
+    default:
+        return 0.0;
     }
 }
 
@@ -255,8 +250,7 @@ void VideoSettings::pruneUnavailableDecoders()
         return;
     }
     static const QList<VideoDecoderOption> hardwareFamilies{
-        VideoDecoderOption::NVIDIA,       VideoDecoderOption::VAAPI, VideoDecoderOption::DirectX3D,
-        VideoDecoderOption::VideoToolbox, VideoDecoderOption::Intel,
+        VideoDecoderOption::NVIDIA, VideoDecoderOption::VAAPI, VideoDecoderOption::DirectX3D, VideoDecoderOption::VideoToolbox, VideoDecoderOption::Intel,
     };
 
     const QList<VideoDecoderOption> available = VideoBackend::instance().availableDecoderFamilies();

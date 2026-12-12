@@ -1,6 +1,7 @@
 #include "GstAudioBranchTest.h"
 
 #include <atomic>
+
 #include <gst/gst.h>
 
 #include <QtCore/QRegularExpression>
@@ -116,8 +117,7 @@ void GstAudioBranchTest::_testMissingAudioSinkDiscardsAudio()
     AudioBranchFixture fixture("qgcnosuchaudiosink");
     QVERIFY(fixture.playing);
 
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Unable to play audio")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("Unable to play audio")));
     QVERIFY(!fixture.branch.link(fixture.pad.get()));
     verifyExpectedLogMessage();
 
@@ -137,10 +137,8 @@ void GstAudioBranchTest::_testLinkedPadIsLeftAlone()
     QCOMPARE(gst_pad_link(fixture.pad.get(), peer.get()), GST_PAD_LINK_OK);
 
     // Neither the player nor the fakesink can take a pad that is linked: both are taken out of the pipeline again.
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Unable to start the audio player")));
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Unable to discard the audio")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("Unable to start the audio player")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("Unable to discard the audio")));
     QVERIFY(!fixture.branch.link(fixture.pad.get()));
     verifyExpectedLogMessage();
     verifyExpectedLogMessage();
@@ -163,8 +161,7 @@ void GstAudioBranchTest::_testOnlyTheFirstErrorWarns()
     QVERIFY(fixture.playing);
     QVERIFY(fixture.branch.link(fixture.pad.get()));
 
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("stops, the video goes on: .*No decoder.*debug: .*decodebin")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("stops, the video goes on: .*No decoder.*debug: .*decodebin")));
     fixture.branch.onError(QStringLiteral("No decoder available."), "decodebin: missing plugin");
     verifyExpectedLogMessage();
 
@@ -183,8 +180,7 @@ void GstAudioBranchTest::_testPinnedErrorOfAFailedSinkStaysAudio()
     const GStreamer::GstBusPtr bus = GStreamer::adoptBus(gst_element_get_bus(fixture.pipeline.get()));
     gst_bus_set_sync_handler(bus.get(), pinErrorBranch, nullptr, nullptr);
 
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Unable to start the audio player")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("Unable to start the audio player")));
     QVERIFY(!fixture.branch.link(fixture.pad.get()));
     verifyExpectedLogMessage();
 

@@ -16,11 +16,12 @@ public:
 
     /// Calibration state of a single orientation side shown in the preview.
     /// Values must stay in sync with the VehicleRotationCal.CalState QML enum.
-    enum SideCalState {
-        SideCalStateIdle,       ///< No calibration data to show (neutral preview)
-        SideCalStateIncomplete, ///< Calibration running, side not yet calibrated
-        SideCalStateInProgress, ///< Side actively being calibrated
-        SideCalStateCompleted   ///< Side calibration complete
+    enum SideCalState
+    {
+        SideCalStateIdle,        ///< No calibration data to show (neutral preview)
+        SideCalStateIncomplete,  ///< Calibration running, side not yet calibrated
+        SideCalStateInProgress,  ///< Side actively being calibrated
+        SideCalStateCompleted    ///< Side calibration complete
     };
     Q_ENUM(SideCalState)
 
@@ -139,10 +140,8 @@ signals:
 
 private slots:
     void _handleUASTextMessage(quint32 uasId, int compId, int severity, QString text, const QString& description);
-    void _handleLargeVehicleCalibrationMessage(quint32 uasId, int compId, int severity, QString text,
-                                               const QString& description);
-    void _handleLargeVehicleCommandResult(quint32 vehicleId, int targetComponent, int command, int ackResult,
-                                          int failureCode);
+    void _handleLargeVehicleCalibrationMessage(quint32 uasId, int compId, int severity, QString text, const QString& description);
+    void _handleLargeVehicleCommandResult(quint32 vehicleId, int targetComponent, int command, int ackResult, int failureCode);
     void _largeVehicleCalibrationTimedOut(void);
     void _handleParametersReset(bool success);
 
@@ -158,7 +157,8 @@ private:
     void _hideAllCalAreas(void);
     void _setAllSidesState(SideCalState state);
 
-    enum StopCalibrationCode {
+    enum StopCalibrationCode
+    {
         StopCalibrationSuccess,
         StopCalibrationFailed,
         StopCalibrationCancelled

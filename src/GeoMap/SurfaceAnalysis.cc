@@ -1,10 +1,10 @@
 #include "SurfaceAnalysis.h"
 
-#include <QtCore/QHash>
-
 #include <algorithm>
 #include <cmath>
 #include <optional>
+
+#include <QtCore/QHash>
 
 namespace SurfaceAnalysis {
 
@@ -58,22 +58,22 @@ double edgeHeight(const SurfaceModel::Patch& patch, int gridSize, Edge edge, dou
     double h0 = 0.0;
     double h1 = 0.0;
     switch (edge) {
-        case North:
-            h0 = heightAt(patch, vpe, 0, i0);
-            h1 = heightAt(patch, vpe, 0, i0 + 1);
-            break;
-        case South:
-            h0 = heightAt(patch, vpe, gridSize, i0);
-            h1 = heightAt(patch, vpe, gridSize, i0 + 1);
-            break;
-        case East:
-            h0 = heightAt(patch, vpe, i0, gridSize);
-            h1 = heightAt(patch, vpe, i0 + 1, gridSize);
-            break;
-        case West:
-            h0 = heightAt(patch, vpe, i0, 0);
-            h1 = heightAt(patch, vpe, i0 + 1, 0);
-            break;
+    case North:
+        h0 = heightAt(patch, vpe, 0, i0);
+        h1 = heightAt(patch, vpe, 0, i0 + 1);
+        break;
+    case South:
+        h0 = heightAt(patch, vpe, gridSize, i0);
+        h1 = heightAt(patch, vpe, gridSize, i0 + 1);
+        break;
+    case East:
+        h0 = heightAt(patch, vpe, i0, gridSize);
+        h1 = heightAt(patch, vpe, i0 + 1, gridSize);
+        break;
+    case West:
+        h0 = heightAt(patch, vpe, i0, 0);
+        h1 = heightAt(patch, vpe, i0 + 1, 0);
+        break;
     }
     return (h0 * (1.0 - frac)) + (h1 * frac);
 }
@@ -114,17 +114,14 @@ std::optional<double> surfaceHeightAt(const QList<SurfaceModel::Patch>& patches,
     const double step = rect.width() / gridSize;
     // Row 0 is the north (max y) edge
     const double colF = std::clamp((point.x() - rect.left()) / step, 0.0, static_cast<double>(gridSize));
-    const double rowF =
-        std::clamp(((rect.top() + rect.height()) - point.y()) / step, 0.0, static_cast<double>(gridSize));
+    const double rowF = std::clamp(((rect.top() + rect.height()) - point.y()) / step, 0.0, static_cast<double>(gridSize));
     const int col0 = std::min(static_cast<int>(std::floor(colF)), gridSize - 1);
     const int row0 = std::min(static_cast<int>(std::floor(rowF)), gridSize - 1);
     const double fCol = colF - col0;
     const double fRow = rowF - row0;
     const int vpe = gridSize + 1;
-    const double north =
-        (heightAt(*best, vpe, row0, col0) * (1.0 - fCol)) + (heightAt(*best, vpe, row0, col0 + 1) * fCol);
-    const double south =
-        (heightAt(*best, vpe, row0 + 1, col0) * (1.0 - fCol)) + (heightAt(*best, vpe, row0 + 1, col0 + 1) * fCol);
+    const double north = (heightAt(*best, vpe, row0, col0) * (1.0 - fCol)) + (heightAt(*best, vpe, row0, col0 + 1) * fCol);
+    const double south = (heightAt(*best, vpe, row0 + 1, col0) * (1.0 - fCol)) + (heightAt(*best, vpe, row0 + 1, col0 + 1) * fCol);
     return (north * (1.0 - fRow)) + (south * fRow);
 }
 
@@ -132,8 +129,7 @@ std::optional<double> surfaceHeightAt(const QList<SurfaceModel::Patch>& patches,
 /// the rendered terrain height while over ground no patch renders (the screen
 /// would show terrain there, but nothing is drawn). Returns the hole location,
 /// or nullopt when the sightline meets rendered terrain (or nothing at all).
-std::optional<QPointF> sightlineHole(const QList<SurfaceModel::Patch>& patches, int gridSize, const ViewState& view,
-                                     const QPointF& hit)
+std::optional<QPointF> sightlineHole(const QList<SurfaceModel::Patch>& patches, int gridSize, const ViewState& view, const QPointF& hit)
 {
     constexpr int kRaySteps = 64;
 
@@ -142,8 +138,7 @@ std::optional<QPointF> sightlineHole(const QList<SurfaceModel::Patch>& patches, 
     std::optional<double> nearbySurface;
     for (int step = 1; step <= kRaySteps; step++) {
         const double t = static_cast<double>(step) / kRaySteps;
-        const std::optional<double> height =
-            surfaceHeightAt(patches, gridSize, view.cameraGround + ((hit - view.cameraGround) * t));
+        const std::optional<double> height = surfaceHeightAt(patches, gridSize, view.cameraGround + ((hit - view.cameraGround) * t));
         if (height) {
             nearbySurface = *height * view.heightScale;
             break;
@@ -238,15 +233,14 @@ void findBadHeights(const QList<SurfaceModel::Patch>& patches, Report& report)
 QString seamCauseDescription(SeamCause cause)
 {
     switch (cause) {
-        case SeamCause::PendingFlat:
-            return QStringLiteral("patch renders flat while its terrain heights are still loading");
-        case SeamCause::DegradedFlat:
-            return QStringLiteral("terrain height fetch failed; patch degraded to a flat fallback");
-        case SeamCause::LodTJunction:
-            return QStringLiteral(
-                "LOD boundary T-junction: fine edge vertices vs the coarse neighbor's interpolated edge");
-        case SeamCause::SameZoomMismatch:
-            return QStringLiteral("same-zoom edge mismatch (unexpected sampling inconsistency)");
+    case SeamCause::PendingFlat:
+        return QStringLiteral("patch renders flat while its terrain heights are still loading");
+    case SeamCause::DegradedFlat:
+        return QStringLiteral("terrain height fetch failed; patch degraded to a flat fallback");
+    case SeamCause::LodTJunction:
+        return QStringLiteral("LOD boundary T-junction: fine edge vertices vs the coarse neighbor's interpolated edge");
+    case SeamCause::SameZoomMismatch:
+        return QStringLiteral("same-zoom edge mismatch (unexpected sampling inconsistency)");
     }
     return QString();
 }
@@ -254,15 +248,14 @@ QString seamCauseDescription(SeamCause cause)
 QString holeCauseDescription(HoleCause cause)
 {
     switch (cause) {
-        case HoleCause::NoPatch:
-            return QStringLiteral("no resident patch covers this visible area (culling/refinement bug)");
-        case HoleCause::SuppressedCovered:
-            return QStringLiteral(
-                "pending patch suppressed as covered, but the covering geometry does not span this area");
-        case HoleCause::ElevatedTerrainCulled:
-            return QStringLiteral(
-                "sightline passes below nearby terrain height over unrendered ground "
-                "(ground-plane visibility culling misses tall terrain near the camera)");
+    case HoleCause::NoPatch:
+        return QStringLiteral("no resident patch covers this visible area (culling/refinement bug)");
+    case HoleCause::SuppressedCovered:
+        return QStringLiteral("pending patch suppressed as covered, but the covering geometry does not span this area");
+    case HoleCause::ElevatedTerrainCulled:
+        return QStringLiteral(
+            "sightline passes below nearby terrain height over unrendered ground "
+            "(ground-plane visibility culling misses tall terrain near the camera)");
     }
     return QString();
 }
@@ -271,18 +264,13 @@ QString Report::text() const
 {
     QString out;
     out += QStringLiteral("GeoMap surface analysis\n");
-    out += QStringLiteral("Rendered patches: %1 (heights loading: %2, terrain fetch failed: %3)\n")
-               .arg(rendered)
-               .arg(pending)
-               .arg(degraded);
+    out += QStringLiteral("Rendered patches: %1 (heights loading: %2, terrain fetch failed: %3)\n").arg(rendered).arg(pending).arg(degraded);
 
     if (totalSamples > 0) {
         if (holes.isEmpty()) {
             out += QStringLiteral("Coverage holes: none (%1 sample points)\n").arg(totalSamples);
         } else {
-            out += QStringLiteral("Coverage holes: %1 of %2 sample points uncovered\n")
-                       .arg(holes.count())
-                       .arg(totalSamples);
+            out += QStringLiteral("Coverage holes: %1 of %2 sample points uncovered\n").arg(holes.count()).arg(totalSamples);
             QHash<HoleCause, int> counts;
             QHash<HoleCause, const Hole*> examples;
             for (const Hole& hole : holes) {
@@ -294,14 +282,9 @@ QString Report::text() const
             for (auto it = counts.cbegin(); it != counts.cend(); ++it) {
                 const Hole* example = examples.value(it.key());
                 out += QStringLiteral("   %1x %2\n").arg(it.value()).arg(holeCauseDescription(it.key()));
-                out += QStringLiteral("      e.g. at %1,%2")
-                           .arg(example->at.latitude(), 0, 'f', 5)
-                           .arg(example->at.longitude(), 0, 'f', 5);
+                out += QStringLiteral("      e.g. at %1,%2").arg(example->at.latitude(), 0, 'f', 5).arg(example->at.longitude(), 0, 'f', 5);
                 if (it.key() == HoleCause::SuppressedCovered) {
-                    out += QStringLiteral(" - zoom %1 tile (%2,%3)")
-                               .arg(example->patch.zoom)
-                               .arg(example->patch.x)
-                               .arg(example->patch.y);
+                    out += QStringLiteral(" - zoom %1 tile (%2,%3)").arg(example->patch.zoom).arg(example->patch.x).arg(example->patch.y);
                 }
                 out += QLatin1Char('\n');
             }
@@ -315,8 +298,7 @@ QString Report::text() const
                        .arg(surfaceAtCamera, 0, 'f', 1)
                        .arg(maxSurfaceNearCamera, 0, 'f', 1);
         } else {
-            out += QStringLiteral("Camera: %1 m above ground plane, no rendered terrain under the camera")
-                       .arg(cameraHeight, 0, 'f', 1);
+            out += QStringLiteral("Camera: %1 m above ground plane, no rendered terrain under the camera").arg(cameraHeight, 0, 'f', 1);
         }
         if (cameraBelowSurface) {
             out += QStringLiteral(" - CAMERA CLIPS INTO TERRAIN (eye below rendered surface; hole at screen bottom)");
@@ -328,11 +310,7 @@ QString Report::text() const
         out += QStringLiteral("Non-finite heights: none\n");
     } else {
         for (const BadHeights& bad : badHeights) {
-            out += QStringLiteral("Non-finite heights: %1 vertices in zoom %2 tile (%3,%4)\n")
-                       .arg(bad.count)
-                       .arg(bad.key.zoom)
-                       .arg(bad.key.x)
-                       .arg(bad.key.y);
+            out += QStringLiteral("Non-finite heights: %1 vertices in zoom %2 tile (%3,%4)\n").arg(bad.count).arg(bad.key.zoom).arg(bad.key.x).arg(bad.key.y);
         }
     }
 
@@ -434,8 +412,7 @@ Report analyze(const QList<SurfaceModel::Patch>& patches, int gridSize, const Vi
             }
         }
 
-        report.cameraBelowSurface = (report.surfaceUnderCamera && (view.cameraHeight < report.surfaceAtCamera)) ||
-                                    (view.cameraHeight < report.maxSurfaceNearCamera);
+        report.cameraBelowSurface = (report.surfaceUnderCamera && (view.cameraHeight < report.surfaceAtCamera)) || (view.cameraHeight < report.maxSurfaceNearCamera);
     }
 
     for (auto it = rendered.cbegin(); it != rendered.cend(); ++it) {
@@ -450,21 +427,20 @@ Report analyze(const QList<SurfaceModel::Patch>& patches, int gridSize, const Vi
         for (const Edge edge : {North, South, East, West}) {
             TileMath::TileKey neighborKey = key;
             switch (edge) {
-                case North:
-                    neighborKey.y--;  // tile y grows south
-                    break;
-                case South:
-                    neighborKey.y++;
-                    break;
-                case East:
-                    neighborKey.x++;
-                    break;
-                case West:
-                    neighborKey.x--;
-                    break;
+            case North:
+                neighborKey.y--;  // tile y grows south
+                break;
+            case South:
+                neighborKey.y++;
+                break;
+            case East:
+                neighborKey.x++;
+                break;
+            case West:
+                neighborKey.x--;
+                break;
             }
-            if ((neighborKey.x < 0) || (neighborKey.x >= tilesAtZoom) || (neighborKey.y < 0) ||
-                (neighborKey.y >= tilesAtZoom)) {
+            if ((neighborKey.x < 0) || (neighborKey.x >= tilesAtZoom) || (neighborKey.y < 0) || (neighborKey.y >= tilesAtZoom)) {
                 continue;
             }
 
@@ -510,30 +486,30 @@ Report analyze(const QList<SurfaceModel::Patch>& patches, int gridSize, const Vi
                 double patchHeight = 0.0;
                 double neighborHeight = 0.0;
                 switch (edge) {
-                    case North:
-                        x = minCorner.x() + (i * step);
-                        y = maxY;
-                        patchHeight = heightAt(patch, vpe, 0, i);
-                        neighborHeight = edgeHeight(*neighbor, gridSize, South, (x - nbMin.x()) / nbStep);
-                        break;
-                    case South:
-                        x = minCorner.x() + (i * step);
-                        y = minCorner.y();
-                        patchHeight = heightAt(patch, vpe, gridSize, i);
-                        neighborHeight = edgeHeight(*neighbor, gridSize, North, (x - nbMin.x()) / nbStep);
-                        break;
-                    case East:
-                        x = minCorner.x() + span;
-                        y = maxY - (i * step);
-                        patchHeight = heightAt(patch, vpe, i, gridSize);
-                        neighborHeight = edgeHeight(*neighbor, gridSize, West, (nbMaxY - y) / nbStep);
-                        break;
-                    case West:
-                        x = minCorner.x();
-                        y = maxY - (i * step);
-                        patchHeight = heightAt(patch, vpe, i, 0);
-                        neighborHeight = edgeHeight(*neighbor, gridSize, East, (nbMaxY - y) / nbStep);
-                        break;
+                case North:
+                    x = minCorner.x() + (i * step);
+                    y = maxY;
+                    patchHeight = heightAt(patch, vpe, 0, i);
+                    neighborHeight = edgeHeight(*neighbor, gridSize, South, (x - nbMin.x()) / nbStep);
+                    break;
+                case South:
+                    x = minCorner.x() + (i * step);
+                    y = minCorner.y();
+                    patchHeight = heightAt(patch, vpe, gridSize, i);
+                    neighborHeight = edgeHeight(*neighbor, gridSize, North, (x - nbMin.x()) / nbStep);
+                    break;
+                case East:
+                    x = minCorner.x() + span;
+                    y = maxY - (i * step);
+                    patchHeight = heightAt(patch, vpe, i, gridSize);
+                    neighborHeight = edgeHeight(*neighbor, gridSize, West, (nbMaxY - y) / nbStep);
+                    break;
+                case West:
+                    x = minCorner.x();
+                    y = maxY - (i * step);
+                    patchHeight = heightAt(patch, vpe, i, 0);
+                    neighborHeight = edgeHeight(*neighbor, gridSize, East, (nbMaxY - y) / nbStep);
+                    break;
                 }
                 const double delta = std::abs(patchHeight - neighborHeight);
                 if (delta > maxStep) {
@@ -543,8 +519,7 @@ Report analyze(const QList<SurfaceModel::Patch>& patches, int gridSize, const Vi
             }
 
             if (maxStep >= minStep) {
-                report.seams.append(Seam{key, neighbor->key, kEdgeChars[edge], maxStep,
-                                         TileMath::worldToGeo(worstWorld), classify(patch, *neighbor)});
+                report.seams.append(Seam{key, neighbor->key, kEdgeChars[edge], maxStep, TileMath::worldToGeo(worstWorld), classify(patch, *neighbor)});
             }
         }
 
@@ -553,10 +528,8 @@ Report analyze(const QList<SurfaceModel::Patch>& patches, int gridSize, const Vi
         }
     }
 
-    std::sort(report.seams.begin(), report.seams.end(),
-              [](const Seam& a, const Seam& b) { return a.maxStep > b.maxStep; });
-    std::sort(report.inPatchSteps.begin(), report.inPatchSteps.end(),
-              [](const InPatchStep& a, const InPatchStep& b) { return a.step > b.step; });
+    std::sort(report.seams.begin(), report.seams.end(), [](const Seam& a, const Seam& b) { return a.maxStep > b.maxStep; });
+    std::sort(report.inPatchSteps.begin(), report.inPatchSteps.end(), [](const InPatchStep& a, const InPatchStep& b) { return a.step > b.step; });
     return report;
 }
 

@@ -1,8 +1,9 @@
 #pragma once
 
 #include <atomic>
-#include <gst/gst.h>
 #include <memory>
+
+#include <gst/gst.h>
 
 #include <QtCore/QString>
 #include <QtCore/QTimer>
@@ -15,7 +16,9 @@
 #include "gstqgc/GstQgcSinkStats.h"
 
 namespace GstQgc {
+
 struct SinkBin;
+
 }
 
 /// \brief The display branch behind the session's tee: leaky queue ! valve [! decodebin3 ! video sink].

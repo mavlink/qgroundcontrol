@@ -17,8 +17,7 @@ QGCNetworkAvailabilityMonitor::QGCNetworkAvailabilityMonitor(QObject* parent)
 
     _available = QGCNetworkHelper::isNetworkAvailable();
     connect(networkInformation, &QObject::destroyed, this, [this]() { _setAvailable(true); });
-    connect(networkInformation, &QNetworkInformation::reachabilityChanged, this,
-            [this]() { _setAvailable(QGCNetworkHelper::isNetworkAvailable()); });
+    connect(networkInformation, &QNetworkInformation::reachabilityChanged, this, [this]() { _setAvailable(QGCNetworkHelper::isNetworkAvailable()); });
 }
 
 QGCNetworkAvailabilityMonitor::QGCNetworkAvailabilityMonitor(bool available, QObject* parent)

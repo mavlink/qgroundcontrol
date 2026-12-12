@@ -99,8 +99,7 @@ static void cachePortInfoFieldIds(QJniEnvironment& env)
     // Qt keeps the class it finds referenced, so the field IDs stay valid.
     const jclass portInfoClass = env.findClass<QtJniTypes::QGCUsbSerialPortInfo>();
     if (!portInfoClass) {
-        qCCritical(AndroidSerialLog) << "Class Not Found:"
-                                     << QtJniTypes::Traits<QtJniTypes::QGCUsbSerialPortInfo>::className().data();
+        qCCritical(AndroidSerialLog) << "Class Not Found:" << QtJniTypes::Traits<QtJniTypes::QGCUsbSerialPortInfo>::className().data();
         return;
     }
 
@@ -213,15 +212,13 @@ static jboolean jniDeviceNewData(JNIEnv* env, jclass, jlong token, jbyteArray da
 
     const jsize arrayLen = env->GetArrayLength(data);
     if (length <= 0 || length > arrayLen) {
-        qCWarning(AndroidSerialLog) << "nativeDeviceNewData called with length" << length << "for an array of"
-                                    << arrayLen << "bytes";
+        qCWarning(AndroidSerialLog) << "nativeDeviceNewData called with length" << length << "for an array of" << arrayLen << "bytes";
         return JNI_TRUE;
     }
 
     const jsize cappedLen = (length > kMaxNativePayloadBytes) ? kMaxNativePayloadBytes : length;
     if (cappedLen != length) {
-        qCWarning(AndroidSerialLog) << "nativeDeviceNewData payload exceeds limit, truncating from" << length << "to"
-                                    << cappedLen << "bytes";
+        qCWarning(AndroidSerialLog) << "nativeDeviceNewData payload exceeds limit, truncating from" << length << "to" << cappedLen << "bytes";
     }
 
     // On the stack, since this runs for every read. The stack of a Java thread has room for it.
@@ -337,8 +334,7 @@ static jclass findJavaMethod(QJniEnvironment& env, const JavaBinding<jmethodID>&
 /// Calls a static Java method that returns an int, a long or a boolean. Returns fallback, after a warning, if
 /// the method is unavailable or throws. The arguments have the JNI types that the method declares.
 template <typename Ret, typename... Args>
-static Ret callJava(QJniEnvironment& env, const JavaMethod<Ret, Args...>& method, std::type_identity_t<Ret> fallback,
-                    Args... args)
+static Ret callJava(QJniEnvironment& env, const JavaMethod<Ret, Args...>& method, std::type_identity_t<Ret> fallback, Args... args)
 {
     static_assert(std::is_same_v<Ret, jint> || std::is_same_v<Ret, jlong> || std::is_same_v<Ret, jboolean>);
 
@@ -405,8 +401,7 @@ static jint toJava(std::chrono::milliseconds timeout)
         return 1;
     }
 
-    return static_cast<jint>(
-        (std::min<std::chrono::milliseconds::rep>) (timeout.count(), (std::numeric_limits<jint>::max)()));
+    return static_cast<jint>((std::min<std::chrono::milliseconds::rep>) (timeout.count(), (std::numeric_limits<jint>::max)()));
 }
 
 static bool callJavaBool(const JavaMethod<jboolean, jlong>& method, PortHandle handle)
@@ -449,8 +444,7 @@ static QList<int> callJavaIntArray(const JavaMethod<jintArray, jlong>& method, P
     return ints;
 }
 
-static AndroidInterface::JniLocalRef<jbyteArray> toJavaBytes(QJniEnvironment& env, const char* data, int length,
-                                                             const char* caller)
+static AndroidInterface::JniLocalRef<jbyteArray> toJavaBytes(QJniEnvironment& env, const char* data, int length, const char* caller)
 {
     AndroidInterface::JniLocalRef<jbyteArray> jarray(env.jniEnv());
     if (!env.isValid()) {
@@ -485,12 +479,10 @@ static QString stringField(JNIEnv* env, jobject object, const JavaField<jstring>
         return string;
     }
 
-    const AndroidInterface::JniLocalRef<jstring> value(env,
-                                                       static_cast<jstring>(env->GetObjectField(object, field.id)));
+    const AndroidInterface::JniLocalRef<jstring> value(env, static_cast<jstring>(env->GetObjectField(object, field.id)));
     if (value.get()) {
         string.resize(env->GetStringLength(value.get()));
-        env->GetStringRegion(value.get(), 0, static_cast<jsize>(string.size()),
-                             reinterpret_cast<jchar*>(string.data()));
+        env->GetStringRegion(value.get(), 0, static_cast<jsize>(string.size()), reinterpret_cast<jchar*>(string.data()));
     }
 
     return string;
@@ -514,8 +506,7 @@ QList<QSerialPortInfo> availablePorts()
 
     const jsize count = env->GetArrayLength(portInfos.get());
     for (jsize i = 0; i < count; ++i) {
-        const AndroidInterface::JniLocalRef<jobject> portInfo(env.jniEnv(),
-                                                              env->GetObjectArrayElement(portInfos.get(), i));
+        const AndroidInterface::JniLocalRef<jobject> portInfo(env.jniEnv(), env->GetObjectArrayElement(portInfos.get(), i));
         if (!portInfo.get()) {
             qCWarning(AndroidSerialLog) << method.name << "returned null at index" << i;
             continue;
@@ -538,8 +529,7 @@ QList<QSerialPortInfo> availablePorts()
         info.hasProductIdentifier = (info.productIdentifier != 0);
         // A port whose driver cannot be asked is taken for one that has it, as a port of any other platform is.
         const JavaField<jboolean>& flowControlField = s_portInfoFields.hardwareFlowControl;
-        info.hasHardwareFlowControl =
-            !flowControlField.id || (env->GetBooleanField(portInfo.get(), flowControlField.id) == JNI_TRUE);
+        info.hasHardwareFlowControl = !flowControlField.id || (env->GetBooleanField(portInfo.get(), flowControlField.id) == JNI_TRUE);
 
         serialPortInfoList.append(QSerialPortInfo(info));
     }
@@ -661,8 +651,7 @@ QByteArray read(PortHandle handle, int length, std::chrono::milliseconds timeout
     QByteArray data;
 
     QJniEnvironment env;
-    const auto jarray =
-        callJavaObject(env, s_methods.read, static_cast<jlong>(handle), static_cast<jint>(length), toJava(timeout));
+    const auto jarray = callJavaObject(env, s_methods.read, static_cast<jlong>(handle), static_cast<jint>(length), toJava(timeout));
     if (!jarray.get()) {
         return data;
     }
@@ -684,8 +673,7 @@ QByteArray read(PortHandle handle, int length, std::chrono::milliseconds timeout
 /// Calls one of the Java write methods with the data as a Java array. Returns what the method returns, or
 /// Result::Failed if the call cannot be made.
 template <typename... Args>
-static int callJavaWrite(const JavaMethod<jint, jlong, jbyteArray, jint, Args...>& method, PortHandle handle,
-                         const char* data, int length, Args... args)
+static int callJavaWrite(const JavaMethod<jint, jlong, jbyteArray, jint, Args...>& method, PortHandle handle, const char* data, int length, Args... args)
 {
     if (!data || length <= 0) {
         qCWarning(AndroidSerialLog) << "Invalid data or length in" << method.name;
@@ -698,8 +686,7 @@ static int callJavaWrite(const JavaMethod<jint, jlong, jbyteArray, jint, Args...
         return static_cast<int>(Result::Failed);
     }
 
-    return callJava(env, method, static_cast<jint>(Result::Failed), static_cast<jlong>(handle), jarray.get(),
-                    static_cast<jint>(length), args...);
+    return callJava(env, method, static_cast<jint>(Result::Failed), static_cast<jlong>(handle), jarray.get(), static_cast<jint>(length), args...);
 }
 
 int write(PortHandle handle, const char* data, int length, std::chrono::milliseconds timeout)
@@ -729,11 +716,11 @@ int writeAsync(PortHandle handle, const char* data, int length)
 static std::optional<jint> toJavaDataBits(QSerialPort::DataBits dataBits)
 {
     switch (dataBits) {
-        case QSerialPort::Data5:
-        case QSerialPort::Data6:
-        case QSerialPort::Data7:
-        case QSerialPort::Data8:
-            return static_cast<jint>(dataBits);
+    case QSerialPort::Data5:
+    case QSerialPort::Data6:
+    case QSerialPort::Data7:
+    case QSerialPort::Data8:
+        return static_cast<jint>(dataBits);
     }
 
     return std::nullopt;
@@ -742,12 +729,12 @@ static std::optional<jint> toJavaDataBits(QSerialPort::DataBits dataBits)
 static std::optional<jint> toJavaStopBits(QSerialPort::StopBits stopBits)
 {
     switch (stopBits) {
-        case QSerialPort::OneStop:
-            return 1;
-        case QSerialPort::OneAndHalfStop:
-            return 3;
-        case QSerialPort::TwoStop:
-            return 2;
+    case QSerialPort::OneStop:
+        return 1;
+    case QSerialPort::OneAndHalfStop:
+        return 3;
+    case QSerialPort::TwoStop:
+        return 2;
     }
 
     return std::nullopt;
@@ -756,16 +743,16 @@ static std::optional<jint> toJavaStopBits(QSerialPort::StopBits stopBits)
 static std::optional<jint> toJavaParity(QSerialPort::Parity parity)
 {
     switch (parity) {
-        case QSerialPort::NoParity:
-            return 0;
-        case QSerialPort::OddParity:
-            return 1;
-        case QSerialPort::EvenParity:
-            return 2;
-        case QSerialPort::MarkParity:
-            return 3;
-        case QSerialPort::SpaceParity:
-            return 4;
+    case QSerialPort::NoParity:
+        return 0;
+    case QSerialPort::OddParity:
+        return 1;
+    case QSerialPort::EvenParity:
+        return 2;
+    case QSerialPort::MarkParity:
+        return 3;
+    case QSerialPort::SpaceParity:
+        return 4;
     }
 
     return std::nullopt;
@@ -774,12 +761,12 @@ static std::optional<jint> toJavaParity(QSerialPort::Parity parity)
 static std::optional<FlowControl> toJavaFlowControl(QSerialPort::FlowControl flowControl)
 {
     switch (flowControl) {
-        case QSerialPort::NoFlowControl:
-            return FlowControl::None;
-        case QSerialPort::HardwareControl:
-            return FlowControl::RtsCts;
-        case QSerialPort::SoftwareControl:
-            return FlowControl::XonXoff;
+    case QSerialPort::NoFlowControl:
+        return FlowControl::None;
+    case QSerialPort::HardwareControl:
+        return FlowControl::RtsCts;
+    case QSerialPort::SoftwareControl:
+        return FlowControl::XonXoff;
     }
 
     return std::nullopt;
@@ -795,8 +782,7 @@ static std::optional<FlowControl> fromJavaFlowControl(jint code)
     return static_cast<FlowControl>(code);
 }
 
-Result setParameters(PortHandle handle, qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits,
-                     QSerialPort::Parity parity)
+Result setParameters(PortHandle handle, qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits, QSerialPort::Parity parity)
 {
     const std::optional<jint> javaDataBits = toJavaDataBits(dataBits);
     const std::optional<jint> javaStopBits = toJavaStopBits(stopBits);
@@ -806,15 +792,13 @@ Result setParameters(PortHandle handle, qint32 baudRate, QSerialPort::DataBits d
         return Result::Unsupported;
     }
 
-    return callJavaCommand(s_methods.setParameters, static_cast<jlong>(handle), static_cast<jint>(baudRate),
-                           *javaDataBits, *javaStopBits, *javaParity);
+    return callJavaCommand(s_methods.setParameters, static_cast<jlong>(handle), static_cast<jint>(baudRate), *javaDataBits, *javaStopBits, *javaParity);
 }
 
 FlowControl getFlowControl(PortHandle handle)
 {
     QJniEnvironment env;
-    const jint code =
-        callJava(env, s_methods.getFlowControl, static_cast<jint>(FlowControl::None), static_cast<jlong>(handle));
+    const jint code = callJava(env, s_methods.getFlowControl, static_cast<jint>(FlowControl::None), static_cast<jlong>(handle));
     return fromJavaFlowControl(code).value_or(FlowControl::None);
 }
 
@@ -860,9 +844,7 @@ Result setBreak(PortHandle handle, bool set)
 
 Result purgeBuffers(PortHandle handle, QSerialPort::Directions directions)
 {
-    return callJavaCommand(s_methods.purgeBuffers, static_cast<jlong>(handle),
-                           toJava(directions.testFlag(QSerialPort::Input)),
-                           toJava(directions.testFlag(QSerialPort::Output)));
+    return callJavaCommand(s_methods.purgeBuffers, static_cast<jlong>(handle), toJava(directions.testFlag(QSerialPort::Input)), toJava(directions.testFlag(QSerialPort::Output)));
 }
 
 // ----------------------------------------------------------------------------
@@ -925,8 +907,7 @@ bool isControlLineSupported(PortHandle handle, QSerialPort::PinoutSignal line)
 // Self-test support
 // ----------------------------------------------------------------------------
 
-Result echoToCallbacks(PortHandle handle, const char* data, int length, int deliveredLength, int written,
-                       ResourceErrorReason reason, const QString& detail)
+Result echoToCallbacks(PortHandle handle, const char* data, int length, int deliveredLength, int written, ResourceErrorReason reason, const QString& detail)
 {
     QJniEnvironment env;
     const auto javaData = toJavaBytes(env, data, length, "echoToCallbacks");
@@ -935,9 +916,8 @@ Result echoToCallbacks(PortHandle handle, const char* data, int length, int deli
         return Result::Failed;
     }
 
-    return callJavaCommand(s_methods.echoToCallbacks, static_cast<jlong>(handle), javaData.get(),
-                           static_cast<jint>(deliveredLength), static_cast<jint>(written), static_cast<jint>(reason),
-                           javaDetail.object<jstring>());
+    return callJavaCommand(s_methods.echoToCallbacks, static_cast<jlong>(handle), javaData.get(), static_cast<jint>(deliveredLength), static_cast<jint>(written),
+                           static_cast<jint>(reason), javaDetail.object<jstring>());
 }
 
 /// Adds each method or field of the list that JNI did not find in Java to the names.
@@ -946,9 +926,7 @@ static void appendUnbound(QStringList& names, const char* kind, const JavaBindin
 {
     for (const JavaBinding<Id>* binding = bindings.first; binding; binding = binding->next) {
         if (!binding->id) {
-            names.append(QStringLiteral("%1 %2 %3")
-                             .arg(QLatin1StringView(kind), QLatin1StringView(binding->name),
-                                  QLatin1StringView(binding->signature)));
+            names.append(QStringLiteral("%1 %2 %3").arg(QLatin1StringView(kind), QLatin1StringView(binding->name), QLatin1StringView(binding->signature)));
         }
     }
 }

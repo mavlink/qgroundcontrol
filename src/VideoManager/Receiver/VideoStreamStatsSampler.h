@@ -26,8 +26,7 @@ public:
     /// One sample. @p stats has the backend's fields, starting from stats(); @p counters its counters since the session
     /// started. @p recording: what the receiver records, if anything. True when the stats changed. The first sample
     /// after reset() only sets the meter's baseline.
-    bool sample(const VideoStreamStatsMeter::Counters& counters, VideoStreamStats stats,
-                const RecordingPlan* recording);
+    bool sample(const VideoStreamStatsMeter::Counters& counters, VideoStreamStats stats, const RecordingPlan* recording);
     /// The same for a receiver that records without a RecordingPlan: @p stats has the recording's time and size too.
     bool sample(const VideoStreamStatsMeter::Counters& counters, VideoStreamStats stats);
 

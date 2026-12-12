@@ -36,9 +36,11 @@ QList<int> MapMarkerGrouping::representatives(const QList<QPointF>& points, doub
                 for (const int representative : cells.value({x, y})) {
                     const QPointF delta = point - points[representative];
                     const double candidate = QPointF::dotProduct(delta, delta);
+                    // clang-format off
                     if ((candidate <= distanceSquared) &&
                         ((candidate < closestDistanceSquared) ||
                          ((candidate == closestDistanceSquared) && (representative < closest)))) {
+                        // clang-format on
                         closest = representative;
                         closestDistanceSquared = candidate;
                     }

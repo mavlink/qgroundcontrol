@@ -1,8 +1,8 @@
 #include "GimbalControllerTestBase.h"
 
-#include <QtTest/QTest>
-
 #include <cmath>
+
+#include <QtTest/QTest>
 
 #include "Gimbal.h"
 #include "GimbalController.h"
@@ -37,8 +37,7 @@ MockLinkGimbal* GimbalControllerTestBase::mockGimbal() const
     return _mockLink ? _mockLink->mockLinkGimbal() : nullptr;
 }
 
-void GimbalControllerTestBase::_pushAttitude(float vehicleHeadingDeg, float gimbalYawDeg,
-                                             MockLinkGimbal::DeltaYawMode mode, float deltaYawDeg, bool earthFrame)
+void GimbalControllerTestBase::_pushAttitude(float vehicleHeadingDeg, float gimbalYawDeg, MockLinkGimbal::DeltaYawMode mode, float deltaYawDeg, bool earthFrame)
 {
     // Pitch is not part of the yaw math, so a fresh value per push marks when QGC has ingested this message
     _pitchMarker = (_pitchMarker >= 40.0f) ? 1.0f : _pitchMarker + 1.0f;
@@ -54,8 +53,7 @@ void GimbalControllerTestBase::_pushAttitude(float vehicleHeadingDeg, float gimb
     mockGimbal()->setAttitudeDeg(0.0f, _pitchMarker, gimbalYawDeg);
     mockGimbal()->sendGimbalDeviceAttitudeStatusNow();
 
-    QVERIFY_TRUE_WAIT(_near(activeGimbal()->absolutePitch()->rawValue().toFloat(), _pitchMarker),
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(_near(activeGimbal()->absolutePitch()->rawValue().toFloat(), _pitchMarker), TestTimeout::mediumMs());
 }
 
 bool GimbalControllerTestBase::_near(float actual, float expected, float tolerance)

@@ -24,18 +24,18 @@ namespace {
 Failure failureOf(GPSProtocolError error)
 {
     switch (error) {
-        case GPSProtocolError::None:
-            return Failure::None;
-        case GPSProtocolError::Cancelled:
-            return Failure::Cancelled;
-        case GPSProtocolError::Transport:
-            return Failure::Transport;
-        case GPSProtocolError::Protocol:
-            return Failure::Protocol;
-        case GPSProtocolError::InvalidArgument:
-            return Failure::InvalidArgument;
-        case GPSProtocolError::ConsentRequired:
-            return Failure::ConsentRequired;
+    case GPSProtocolError::None:
+        return Failure::None;
+    case GPSProtocolError::Cancelled:
+        return Failure::Cancelled;
+    case GPSProtocolError::Transport:
+        return Failure::Transport;
+    case GPSProtocolError::Protocol:
+        return Failure::Protocol;
+    case GPSProtocolError::InvalidArgument:
+        return Failure::InvalidArgument;
+    case GPSProtocolError::ConsentRequired:
+        return Failure::ConsentRequired;
     }
     return Failure::Protocol;
 }
@@ -54,8 +54,7 @@ Event eventOf(const GPSProtocolEvent& decoded)
                 const size_t count = std::min<size_t>(report.count, report.constellations.size());
                 for (size_t index = 0; index < count; ++index) {
                     const auto& system = report.constellations[index];
-                    satellites.systems.push_back({system.constellation, system.inView, system.inUse,
-                                                  system.inViewTimestampUs, system.inUseTimestampUs});
+                    satellites.systems.push_back({system.constellation, system.inView, system.inUse, system.inViewTimestampUs, system.inUseTimestampUs});
                 }
                 return satellites;
             } else if constexpr (std::is_same_v<Report, GPSDecodedSatelliteUsage>) {
@@ -88,9 +87,7 @@ public:
     GPSRuntimeObserver observer()
     {
         GPSRuntimeObserver result;
-        result.commandFinished = [this](const GPSConfigurationEvidence& command) {
-            _records->push_back({phase, command});
-        };
+        result.commandFinished = [this](const GPSConfigurationEvidence& command) { _records->push_back({phase, command}); };
         result.decoded = [this](const GPSEventBatch& batch) {
             for (const auto& event : batch.events) {
                 if (events) {
@@ -137,8 +134,7 @@ public:
                 return GPSWriteResult{GPSWriteStatus::Error};
             }
             const size_t index = _records->size();
-            _records->push_back({phase, Write{QByteArray(reinterpret_cast<const char*>(bytes.data()),
-                                                         static_cast<qsizetype>(bytes.size()))}});
+            _records->push_back({phase, Write{QByteArray(reinterpret_cast<const char*>(bytes.data()), static_cast<qsizetype>(bytes.size()))}});
             const auto result = write(bytes, deadline);
             auto& recorded = std::get<Write>((*_records)[index].value);
             recorded.status = result.status;
@@ -164,8 +160,7 @@ private:
 };
 
 /// Configures @a family as GPSDriver::_configureFamily() does; @a detected prefixes its error.
-std::unique_ptr<GPSProtocolRuntime> configureFamily(const GPSReceiverFamily& family, const GPSConfig& config,
-                                                    unsigned baud, const QString& detected, const Link& link,
+std::unique_ptr<GPSProtocolRuntime> configureFamily(const GPSReceiverFamily& family, const GPSConfig& config, unsigned baud, const QString& detected, const Link& link,
                                                     Session& session, Run& run)
 {
     auto runtime = std::make_unique<GPSProtocolRuntime>(family, session.io(), session.observer());
@@ -189,20 +184,18 @@ std::unique_ptr<GPSProtocolRuntime> configureFamily(const GPSReceiverFamily& fam
 }
 
 /// GPSDriver::_configureDetected() on the virtual clock.
-std::unique_ptr<GPSProtocolRuntime> configureDetected(const Scenario& scenario, unsigned baud, const Link& link,
-                                                      Session& session, Run& run)
+std::unique_ptr<GPSProtocolRuntime> configureDetected(const Scenario& scenario, unsigned baud, const Link& link, Session& session, Run& run)
 {
     run.requestedBaud = baud;
-    const auto detection =
-        GPSReceiverDetector(gpsReceiverFamilies(), session.io(), session.observer().commandFinished).detect(baud);
+    const auto detection = GPSReceiverDetector(gpsReceiverFamilies(), session.io(), session.observer().commandFinished).detect(baud);
     run.configuredAtUs = link.clock.nowUs();
     run.detectionRecords = run.records.size();
     if (!detection.found()) {
         run.failure = failureOf(detection.error);
         run.error = !detection.errorDetail.isEmpty() ? detection.errorDetail
-                    : detection.error == GPSProtocolError::Cancelled
-                        ? QStringLiteral("Receiver detection cancelled")
-                        : QStringLiteral("No supported receiver was identified");
+            : detection.error == GPSProtocolError::Cancelled
+            ? QStringLiteral("Receiver detection cancelled")
+            : QStringLiteral("No supported receiver was identified");
         return {};
     }
     const GPSType type = detection.family->type;
@@ -214,11 +207,8 @@ std::unique_ptr<GPSProtocolRuntime> configureDetected(const Scenario& scenario, 
         run.error = error;
         return {};
     }
-    return configureFamily(
-        *detection.family,
-        {.base = config.base, .allowPersistentChanges = config.allowPersistentChanges, .detectedBaud = detection.baud},
-        baud, QStringLiteral("Detected %1 receiver at %2 baud").arg(gpsReceiverName(type)).arg(detection.baud), link,
-        session, run);
+    return configureFamily(*detection.family, {.base = config.base, .allowPersistentChanges = config.allowPersistentChanges, .detectedBaud = detection.baud}, baud,
+                           QStringLiteral("Detected %1 receiver at %2 baud").arg(gpsReceiverName(type)).arg(detection.baud), link, session, run);
 }
 
 /// GPSDriver::configure() on the virtual clock, through the same family table and runtime, for a request the driver
@@ -233,17 +223,13 @@ std::unique_ptr<GPSProtocolRuntime> configure(const Scenario& scenario, const Li
     }
     const GPSReceiverFamily* family = gpsReceiverFamily(scenario.type);
     if (!family) {
-        run.error =
-            QStringLiteral("Unsupported GPS type: %1")
-                .arg(QLatin1StringView(QMetaEnum::fromType<GPSType>().valueToKey(static_cast<int>(scenario.type))));
+        run.error = QStringLiteral("Unsupported GPS type: %1").arg(QLatin1StringView(QMetaEnum::fromType<GPSType>().valueToKey(static_cast<int>(scenario.type))));
         return {};
     }
     if (family->autoBaudRate && !baud) {
         baud = family->autoBaudRate;
     }
-    return configureFamily(
-        *family, {.base = scenario.config.base, .allowPersistentChanges = scenario.config.allowPersistentChanges}, baud,
-        {}, link, session, run);
+    return configureFamily(*family, {.base = scenario.config.base, .allowPersistentChanges = scenario.config.allowPersistentChanges}, baud, {}, link, session, run);
 }
 
 bool terminal(const GPSProtocolRuntime& runtime, const ScriptedReceiver& receiver)
@@ -252,8 +238,7 @@ bool terminal(const GPSProtocolRuntime& runtime, const ScriptedReceiver& receive
 }
 
 /// Decodes @a bytes in chunks with the receiver unreachable, then nothing after FRESHNESS_HORIZON.
-void decodeOffline(GPSProtocolRuntime& runtime, Session& session, const Link& link, QByteArrayView bytes,
-                   qsizetype chunk, Decode& result)
+void decodeOffline(GPSProtocolRuntime& runtime, Session& session, const Link& link, QByteArrayView bytes, qsizetype chunk, Decode& result)
 {
     session.offline = true;
     session.events = &result.events;
@@ -286,14 +271,11 @@ Run runGolden(const Scenario& scenario, const Link& link)
         if (!step.bytes.isEmpty()) {
             link.receiver.queueReply(step.bytes);
         }
-        const uint64_t until =
-            link.clock.nowUs() +
-            static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(step.duration).count());
+        const uint64_t until = link.clock.nowUs() + static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(step.duration).count());
         do {
             (void) runtime->receive(RECEIVE_TIMEOUT);
             ++run.receiveCalls;
-        } while (!terminal(*runtime, link.receiver) && link.clock.nowUs() < until &&
-                 run.receiveCalls < MAX_RECEIVE_CALLS);
+        } while (!terminal(*runtime, link.receiver) && link.clock.nowUs() < until && run.receiveCalls < MAX_RECEIVE_CALLS);
         if (terminal(*runtime, link.receiver) || run.receiveCalls >= MAX_RECEIVE_CALLS) {
             break;
         }
@@ -329,8 +311,7 @@ Decode armedDecodeGolden(const Scenario& setup, const Link& link, QByteArrayView
     Session session(link, records);
     session.offline = true;
     GPSProtocolRuntime runtime(*family, session.io(), session.observer());
-    result.configured = runtime.armDecodeOnly(
-        {.base = setup.config.base, .allowPersistentChanges = setup.config.allowPersistentChanges});
+    result.configured = runtime.armDecodeOnly({.base = setup.config.base, .allowPersistentChanges = setup.config.allowPersistentChanges});
     if (result.configured) {
         decodeOffline(runtime, session, link, bytes, chunk, result);
     }

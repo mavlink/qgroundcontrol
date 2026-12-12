@@ -50,18 +50,15 @@ bool JoystickManagerTest::_multiJoysticksSupported()
     }
 
     JoystickManager* manager = JoystickManager::instance();
-    auto probe1 = std::unique_ptr<MockJoystick>(
-        MockJoystick::create(QStringLiteral("__MultiProbe_A__"), 6, 16, 1));
-    auto probe2 = std::unique_ptr<MockJoystick>(
-        MockJoystick::create(QStringLiteral("__MultiProbe_B__"), 6, 16, 1));
+    auto probe1 = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("__MultiProbe_A__"), 6, 16, 1));
+    auto probe2 = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("__MultiProbe_B__"), 6, 16, 1));
 
     const bool valid = probe1 && probe1->isValid() && probe2 && probe2->isValid();
     // Reuse existing helper but with a tight ceiling — the backend either
     // surfaces both within a few hundred ms or never will.
-    const bool exposedBoth = valid && _waitForJoystickNames(
-        manager,
-        {QStringLiteral("__MultiProbe_A__"), QStringLiteral("__MultiProbe_B__")},
-        /*timeoutMs*/ 300);
+    const bool exposedBoth = valid &&
+        _waitForJoystickNames(manager, {QStringLiteral("__MultiProbe_A__"), QStringLiteral("__MultiProbe_B__")},
+                              /*timeoutMs*/ 300);
 
     probe1.reset();
     probe2.reset();
@@ -97,8 +94,7 @@ void JoystickManagerTest::_availableJoystickNamesTest()
     // Get initial count (may have physical joysticks connected)
     const auto initialCount = manager->availableJoystickNames().size();
     // Create a virtual joystick
-    _mockJoystick1 =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Manager Test Controller 1"), 6, 16, 1));
+    _mockJoystick1 = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Manager Test Controller 1"), 6, 16, 1));
     QVERIFY(_mockJoystick1->isValid());
     QVERIFY(_waitForJoystickNames(manager, {QStringLiteral("Manager Test Controller 1")}));
 
@@ -111,8 +107,7 @@ void JoystickManagerTest::_activeJoystickTest()
 {
     JoystickManager* manager = JoystickManager::instance();
     // Create a virtual joystick
-    _mockJoystick1 =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Active Test Controller"), 6, 16, 1));
+    _mockJoystick1 = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Active Test Controller"), 6, 16, 1));
     QVERIFY(_mockJoystick1->isValid());
     QVERIFY(_waitForJoystickNames(manager, {QStringLiteral("Active Test Controller")}));
 
@@ -132,8 +127,7 @@ void JoystickManagerTest::_joystickAddedSignalTest()
     QSignalSpy spy(manager, &JoystickManager::availableJoystickNamesChanged);
     QVERIFY(spy.isValid());
     // Create a virtual joystick
-    _mockJoystick1 =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Signal Test Controller"), 6, 16, 1));
+    _mockJoystick1 = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Signal Test Controller"), 6, 16, 1));
     QVERIFY(_mockJoystick1->isValid());
     QVERIFY(_waitForJoystickNames(manager, {QStringLiteral("Signal Test Controller")}));
 
@@ -145,8 +139,7 @@ void JoystickManagerTest::_joystickRemovedSignalTest()
 {
     JoystickManager* manager = JoystickManager::instance();
     // Create and add a joystick first
-    _mockJoystick1 =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Remove Test Controller"), 6, 16, 1));
+    _mockJoystick1 = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Remove Test Controller"), 6, 16, 1));
     QVERIFY(_mockJoystick1->isValid());
     QVERIFY(_waitForJoystickNames(manager, {QStringLiteral("Remove Test Controller")}));
 
@@ -166,7 +159,7 @@ void JoystickManagerTest::_joystickRemovedSignalTest()
 
 void JoystickManagerTest::_instanceIdReuseNameMismatchManagerTest()
 {
-    JoystickManager *manager = JoystickManager::instance();
+    JoystickManager* manager = JoystickManager::instance();
     const QString oldName = QStringLiteral("Manager Old Controller");
     const QString newName = QStringLiteral("Manager Replacement Controller");
 
@@ -175,7 +168,7 @@ void JoystickManagerTest::_instanceIdReuseNameMismatchManagerTest()
     QVERIFY(_waitForJoystickNames(manager, {oldName}));
 
     manager->_setActiveJoystickByName(oldName);
-    auto *oldJoystick = qobject_cast<JoystickSDL *>(manager->joystickByName(oldName));
+    auto* oldJoystick = qobject_cast<JoystickSDL*>(manager->joystickByName(oldName));
     QVERIFY(oldJoystick != nullptr);
     QPointer<QObject> staleGuard(oldJoystick);
 
@@ -194,18 +187,17 @@ void JoystickManagerTest::_instanceIdReuseNameMismatchManagerTest()
     _mockJoystick1 = std::move(replacement);
     QVERIFY(_waitForJoystickNames(manager, {newName}));
 
-    auto *newJoystick = qobject_cast<JoystickSDL *>(manager->joystickByName(newName));
+    auto* newJoystick = qobject_cast<JoystickSDL*>(manager->joystickByName(newName));
     QVERIFY(newJoystick != nullptr);
     QVERIFY(newJoystick != oldJoystick);
     QVERIFY(!manager->availableJoystickNames().contains(oldName));
 
-    const Joystick *active = manager->activeJoystick();
+    const Joystick* active = manager->activeJoystick();
     if (active) {
         QVERIFY(active != oldJoystick);
     }
 
-    QVERIFY(UnitTest::waitForDeleted(staleGuard, TestTimeout::shortMs(),
-                                     QStringLiteral("stale manager joystick after id/name mismatch")));
+    QVERIFY(UnitTest::waitForDeleted(staleGuard, TestTimeout::shortMs(), QStringLiteral("stale manager joystick after id/name mismatch")));
 }
 
 void JoystickManagerTest::_rawJoystickModeToggleRecreatesJoystickTest_data()
@@ -258,8 +250,7 @@ void JoystickManagerTest::_rawJoystickModeToggleRecreatesJoystickTest()
         QVERIFY(QMetaObject::invokeMethod(manager, "_checkForAddedOrRemovedJoysticks", Qt::QueuedConnection));
     }
     gamepadJoystick->setRawJoystickMode(true);
-    QTRY_VERIFY_WITH_TIMEOUT(qobject_cast<JoystickSDL*>(manager->joystickByName(name)) != gamepadJoystick,
-                             TestTimeout::shortMs());
+    QTRY_VERIFY_WITH_TIMEOUT(qobject_cast<JoystickSDL*>(manager->joystickByName(name)) != gamepadJoystick, TestTimeout::shortMs());
 
     auto* rawJoystick = qobject_cast<JoystickSDL*>(manager->joystickByName(name));
     QVERIFY(rawJoystick != nullptr);
@@ -275,8 +266,7 @@ void JoystickManagerTest::_rawJoystickModeToggleRecreatesJoystickTest()
         QVERIFY(!settings.childGroups().contains(QStringLiteral("JoystickButtonActionSettingsArray")));
     }
 
-    QVERIFY(UnitTest::waitForDeleted(staleGuard, TestTimeout::shortMs(),
-                                     QStringLiteral("stale joystick after raw mode toggle")));
+    QVERIFY(UnitTest::waitForDeleted(staleGuard, TestTimeout::shortMs(), QStringLiteral("stale joystick after raw mode toggle")));
 
     SDLJoystick::destroyVirtualJoystick(instanceId);
     _refreshJoysticks(manager);
@@ -293,8 +283,7 @@ void JoystickManagerTest::_rawJoystickModeUncheckListedDeviceTest()
     // kVirtualRCRadioName in MockJoystick.h)
     const QString name = kVirtualRCRadioName;
 
-    const int instanceId =
-        SDLJoystick::createVirtualJoystick(name, 6, 8, 0, 0x0F0F, 0x0F0F, SDLJoystick::kSixAxisGamepadMask);
+    const int instanceId = SDLJoystick::createVirtualJoystick(name, 6, 8, 0, 0x0F0F, 0x0F0F, SDLJoystick::kSixAxisGamepadMask);
     QVERIFY(instanceId >= 0);
     QVERIFY(_waitForJoystickNames(manager, {name}));
 
@@ -304,8 +293,7 @@ void JoystickManagerTest::_rawJoystickModeUncheckListedDeviceTest()
     QVERIFY(rawJoystick->rawJoystickMode());
 
     rawJoystick->setRawJoystickMode(false);
-    QTRY_VERIFY_WITH_TIMEOUT(qobject_cast<JoystickSDL*>(manager->joystickByName(name)) != rawJoystick,
-                             TestTimeout::shortMs());
+    QTRY_VERIFY_WITH_TIMEOUT(qobject_cast<JoystickSDL*>(manager->joystickByName(name)) != rawJoystick, TestTimeout::shortMs());
 
     auto* gamepadJoystick = qobject_cast<JoystickSDL*>(manager->joystickByName(name));
     QVERIFY(gamepadJoystick != nullptr);
@@ -324,8 +312,7 @@ void JoystickManagerTest::_rawJoystickModeFlapCoalescesTest()
     JoystickManager* manager = JoystickManager::instance();
     const QString name = kVirtualRCRadioName;
 
-    const int instanceId =
-        SDLJoystick::createVirtualJoystick(name, 6, 8, 0, 0x0F0F, 0x0F0F, SDLJoystick::kSixAxisGamepadMask);
+    const int instanceId = SDLJoystick::createVirtualJoystick(name, 6, 8, 0, 0x0F0F, 0x0F0F, SDLJoystick::kSixAxisGamepadMask);
     QVERIFY(instanceId >= 0);
     QVERIFY(_waitForJoystickNames(manager, {name}));
 
@@ -369,21 +356,17 @@ void JoystickManagerTest::_setActiveJoystickTest()
     // joysticks simultaneously. On systems that can't, the probe times out and
     // emits a Test.UnitTest timeout warning — that warning is the expected probe
     // outcome, not a test failure.
-    ignoreLogMessage("Test.UnitTest", QtWarningMsg,
-                     QRegularExpression("Timeout waiting for condition"));
+    ignoreLogMessage("Test.UnitTest", QtWarningMsg, QRegularExpression("Timeout waiting for condition"));
     if (!_multiJoysticksSupported()) {
         QSKIP("Skipping: backend did not expose two concurrent virtual joysticks");
     }
     JoystickManager* manager = JoystickManager::instance();
     // Create two virtual joysticks
-    _mockJoystick1 =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Select Test Controller 1"), 6, 16, 1));
-    _mockJoystick2 =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Select Test Controller 2"), 6, 16, 1));
+    _mockJoystick1 = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Select Test Controller 1"), 6, 16, 1));
+    _mockJoystick2 = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Select Test Controller 2"), 6, 16, 1));
     QVERIFY(_mockJoystick1->isValid());
     QVERIFY(_mockJoystick2->isValid());
-    QVERIFY(_waitForJoystickNames(manager, {QStringLiteral("Select Test Controller 1"),
-                                            QStringLiteral("Select Test Controller 2")}));
+    QVERIFY(_waitForJoystickNames(manager, {QStringLiteral("Select Test Controller 1"), QStringLiteral("Select Test Controller 2")}));
 
     QStringList names = manager->availableJoystickNames();
     QVERIFY(names.contains(QStringLiteral("Select Test Controller 1")));
@@ -411,8 +394,7 @@ void JoystickManagerTest::_autoSelectFirstJoystickTest()
     manager->_setActiveJoystickByName(QString());
     QVERIFY(manager->activeJoystick() == nullptr);
     // Create a new joystick
-    _mockJoystick1 =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Auto Select Test Controller"), 6, 16, 1));
+    _mockJoystick1 = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Auto Select Test Controller"), 6, 16, 1));
     QVERIFY(_mockJoystick1->isValid());
     QVERIFY(_waitForJoystickNames(manager, {QStringLiteral("Auto Select Test Controller")}));
 
@@ -428,8 +410,7 @@ void JoystickManagerTest::_pollingControlTest()
 {
     JoystickManager* manager = JoystickManager::instance();
     // Create a virtual joystick
-    _mockJoystick1 =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Polling Test Controller"), 6, 16, 1));
+    _mockJoystick1 = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Polling Test Controller"), 6, 16, 1));
     QVERIFY(_mockJoystick1->isValid());
     QVERIFY(_waitForJoystickNames(manager, {QStringLiteral("Polling Test Controller")}));
 
@@ -449,18 +430,16 @@ void JoystickManagerTest::_pollingControlTest()
 
 void JoystickManagerTest::_sensorUpdateRoutesToCorrectSignalsTest()
 {
-    JoystickManager *manager = JoystickManager::instance();
-    _mockJoystick1 =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Sensor Test Controller"), 6, 16, 1));
+    JoystickManager* manager = JoystickManager::instance();
+    _mockJoystick1 = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Sensor Test Controller"), 6, 16, 1));
     QVERIFY(_mockJoystick1->isValid());
 
     QVERIFY(_waitForJoystickNames(manager, {QStringLiteral("Sensor Test Controller")}));
 
-
-    Joystick *joystick = manager->joystickByName(QStringLiteral("Sensor Test Controller"));
+    Joystick* joystick = manager->joystickByName(QStringLiteral("Sensor Test Controller"));
     QVERIFY(joystick != nullptr);
 
-    auto *sdlJoystick = qobject_cast<JoystickSDL *>(joystick);
+    auto* sdlJoystick = qobject_cast<JoystickSDL*>(joystick);
     QVERIFY(sdlJoystick != nullptr);
 
     QSignalSpy accelSpy(joystick, &Joystick::accelerometerDataUpdated);
@@ -490,18 +469,13 @@ void JoystickManagerTest::_multipleControllerManagementTest()
     }
     JoystickManager* manager = JoystickManager::instance();
     // Create three controllers
-    _mockJoystick1 =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Multi Controller 1"), 6, 16, 1));
-    _mockJoystick2 =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Multi Controller 2"), 4, 12, 1));
-    auto mockJoystick3 =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Multi Controller 3"), 8, 20, 2));
+    _mockJoystick1 = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Multi Controller 1"), 6, 16, 1));
+    _mockJoystick2 = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Multi Controller 2"), 4, 12, 1));
+    auto mockJoystick3 = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Multi Controller 3"), 8, 20, 2));
     QVERIFY(_mockJoystick1->isValid());
     QVERIFY(_mockJoystick2->isValid());
     QVERIFY(mockJoystick3->isValid());
-    QVERIFY(_waitForJoystickNames(manager, {QStringLiteral("Multi Controller 1"),
-                                            QStringLiteral("Multi Controller 2"),
-                                            QStringLiteral("Multi Controller 3")}));
+    QVERIFY(_waitForJoystickNames(manager, {QStringLiteral("Multi Controller 1"), QStringLiteral("Multi Controller 2"), QStringLiteral("Multi Controller 3")}));
 
     QStringList names = manager->availableJoystickNames();
     QVERIFY(names.contains(QStringLiteral("Multi Controller 1")));
@@ -548,15 +522,12 @@ void JoystickManagerTest::_linkedGroupMembersTest()
     }
     JoystickManager* manager = JoystickManager::instance();
 
-    _mockJoystick1 =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Group Test Controller 1"), 6, 16, 1));
-    _mockJoystick2 =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Group Test Controller 2"), 6, 16, 1));
+    _mockJoystick1 = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Group Test Controller 1"), 6, 16, 1));
+    _mockJoystick2 = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Group Test Controller 2"), 6, 16, 1));
     QVERIFY(_mockJoystick1->isValid());
     QVERIFY(_mockJoystick2->isValid());
 
-    QVERIFY(_waitForJoystickNames(manager, {QStringLiteral("Group Test Controller 1"),
-                                            QStringLiteral("Group Test Controller 2")}));
+    QVERIFY(_waitForJoystickNames(manager, {QStringLiteral("Group Test Controller 1"), QStringLiteral("Group Test Controller 2")}));
 
     Joystick* joystick1 = manager->joystickByName(QStringLiteral("Group Test Controller 1"));
     Joystick* joystick2 = manager->joystickByName(QStringLiteral("Group Test Controller 2"));
@@ -579,8 +550,7 @@ void JoystickManagerTest::_joystickByNameTest()
 {
     JoystickManager* manager = JoystickManager::instance();
 
-    _mockJoystick1 =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Lookup Test Controller"), 6, 16, 1));
+    _mockJoystick1 = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Lookup Test Controller"), 6, 16, 1));
     QVERIFY(_mockJoystick1->isValid());
 
     QVERIFY(_waitForJoystickNames(manager, {QStringLiteral("Lookup Test Controller")}));

@@ -22,7 +22,7 @@ public:
     static constexpr quint64 kInvalidTileSet = UINT64_MAX;
     static constexpr int kSchemaVersion = 1;
 
-    explicit QGCTileCacheDatabase(const QString &databasePath);
+    explicit QGCTileCacheDatabase(const QString& databasePath);
     ~QGCTileCacheDatabase();
 
     bool init();
@@ -37,24 +37,22 @@ public:
     QStringList retiredTileSetsDeleted() const { return _retiredTileSetsDeleted; }
 
     // Tiles
-    bool saveTile(const QString &hash, const QString &format, const QByteArray &img, const QString &type, quint64 tileSet);
-    std::unique_ptr<QGCCacheTile> getTile(const QString &hash);
-    std::optional<quint64> findTile(const QString &hash);
+    bool saveTile(const QString& hash, const QString& format, const QByteArray& img, const QString& type, quint64 tileSet);
+    std::unique_ptr<QGCCacheTile> getTile(const QString& hash);
+    std::optional<quint64> findTile(const QString& hash);
 
     // Tile Sets
     QList<TileSetRecord> getTileSets();
-    std::optional<quint64> createTileSet(const QString &name, const QString &mapTypeStr,
-                                         double topleftLat, double topleftLon,
-                                         double bottomRightLat, double bottomRightLon,
-                                         int minZoom, int maxZoom, const QString &type, quint32 numTiles);
+    std::optional<quint64> createTileSet(const QString& name, const QString& mapTypeStr, double topleftLat, double topleftLon, double bottomRightLat, double bottomRightLon,
+                                         int minZoom, int maxZoom, const QString& type, quint32 numTiles);
     bool deleteTileSet(quint64 id);
-    bool renameTileSet(quint64 setID, const QString &newName);
-    std::optional<quint64> findTileSetID(const QString &name);
+    bool renameTileSet(quint64 setID, const QString& newName);
+    std::optional<quint64> findTileSetID(const QString& name);
     bool resetDatabase();
 
     // Downloads
     QList<QGCTile> getTileDownloadList(quint64 setID, int count);
-    bool updateTileDownloadState(quint64 setID, int state, const QString &hash);
+    bool updateTileDownloadState(quint64 setID, int state, const QString& hash);
     bool updateAllTileDownloadStates(quint64 setID, int state);
 
     // Cache
@@ -66,23 +64,22 @@ public:
     /// @param deletedSets if set, receives the offline tile sets that were deleted
     /// @return true if tiles were deleted, false if the cache held none of another version,
     ///         nullopt if nothing was written
-    std::optional<bool> updateDataVersion(const QString& type, const QString& version,
-                                          QList<DeletedTileSet>* deletedSets = nullptr);
+    std::optional<bool> updateDataVersion(const QString& type, const QString& version, QList<DeletedTileSet>* deletedSets = nullptr);
     void deleteBingNoTileTiles();
 
     // Stats
     TotalsResult computeTotals();
-    SetTotalsResult computeSetTotals(quint64 setID, bool isDefault, quint32 totalTileCount, const QString &type);
+    SetTotalsResult computeSetTotals(quint64 setID, bool isDefault, quint32 totalTileCount, const QString& type);
 
     // Import/Export
-    DatabaseResult importSetsReplace(const QString &path, ProgressCallback progressCb);
-    DatabaseResult importSetsMerge(const QString &path, ProgressCallback progressCb);
-    DatabaseResult exportSets(const QList<TileSetRecord> &sets, const QString &path, ProgressCallback progressCb);
+    DatabaseResult importSetsReplace(const QString& path, ProgressCallback progressCb);
+    DatabaseResult importSetsMerge(const QString& path, ProgressCallback progressCb);
+    DatabaseResult exportSets(const QList<TileSetRecord>& sets, const QString& path, ProgressCallback progressCb);
 
     // Exposed for unit tests only
     QSqlDatabase database() const;
 
-    static constexpr const char *kBingNoTileDoneKey = "_deleteBingNoTileTilesDone";
+    static constexpr const char* kBingNoTileDoneKey = "_deleteBingNoTileTilesDone";
 
 private:
     bool _ensureConnected() const;
@@ -94,7 +91,7 @@ private:
     /// could never be completed, and would look as if they still held something.
     void _deleteRetiredProviders();
     quint64 _getDefaultTileSet();
-    bool _deleteTilesByIDs(const QList<quint64> &ids);
+    bool _deleteTilesByIDs(const QList<quint64>& ids);
     /// The data version recorded in a tile cache for each provider, by cache id
     static QHash<int, QString> _recordedDataVersions(QSqlDatabase db);
     /// Providers whose tiles a merge must leave out: their tiles are replaced in place on the
@@ -106,8 +103,7 @@ private:
     /// cache had recorded, @a ownVersions. What this cache had recorded stays as it was.
     /// @param setsLeftOut if set, receives the names of the deleted tile sets
     /// @return how many tiles were deleted, nullopt if deleting failed
-    std::optional<quint64> _deleteImportedTilesOfOtherDataVersions(const QHash<int, QString>& ownVersions,
-                                                                   QStringList* setsLeftOut = nullptr);
+    std::optional<quint64> _deleteImportedTilesOfOtherDataVersions(const QHash<int, QString>& ownVersions, QStringList* setsLeftOut = nullptr);
     /// Records @a versions, by cache id, in place of the data versions the cache records.
     /// @return false if the cache may record other versions than those
     [[nodiscard]] bool _restoreDataVersions(const QHash<int, QString>& versions);
@@ -119,9 +115,8 @@ private:
     /// Records in an exported file the data version of the tiles it holds, for providers that
     /// have one. An import leaves out such tiles when it cannot tell their version.
     void _exportDataVersions(QSqlDatabase exportDB);
-    QString _deduplicateSetName(const QString &name);
-    quint64 _copyTilesForSet(QSqlDatabase srcDB, quint64 srcSetID, quint64 dstSetID, quint64& currentCount,
-                             quint64 tileCount, int& lastProgress, ProgressCallback progressCb,
+    QString _deduplicateSetName(const QString& name);
+    quint64 _copyTilesForSet(QSqlDatabase srcDB, quint64 srcSetID, quint64 dstSetID, quint64& currentCount, quint64 tileCount, int& lastProgress, ProgressCallback progressCb,
                              quint64* tilesIteratedOut, const QSet<int>& skippedTypes, bool useTransaction = true);
 
     QString _databasePath;
@@ -132,7 +127,7 @@ private:
     bool _failed = false;
     QStringList _retiredTileSetsDeleted;
     static constexpr int kPruneBatchSize = 128;
-    static constexpr const char *kUniqueTilesSubquery =
+    static constexpr const char* kUniqueTilesSubquery =
         "SELECT A.tileID FROM SetTiles A JOIN SetTiles B ON A.tileID = B.tileID "
         "WHERE B.setID = ? GROUP BY A.tileID HAVING COUNT(A.tileID) = 1";
 };

@@ -24,5 +24,5 @@ private:
     void _fullPageStateChecks(int logCount);
     void _eraseAllAndVerifyEmpty();
 
-    bool _ftpTransport = false; ///< Set by each test; drives Erase Selected visibility expectations
+    bool _ftpTransport = false;  ///< Set by each test; drives Erase Selected visibility expectations
 };

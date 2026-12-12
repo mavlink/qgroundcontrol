@@ -1,6 +1,7 @@
 #include "GStreamerDecoderRankPlan.h"
 
 #include <algorithm>
+
 #include <gst/gstpluginfeature.h>
 
 namespace GStreamer {
@@ -68,16 +69,13 @@ public:
     // order among them holds and one it ranks NONE (experimental, or unfit for the platform) stays out.
     void demoteOtherClass(bool hardware, QStringList& warnings)
     {
-        const bool classAutoplugged = std::ranges::any_of(_decoders, [&](const DecoderInfo& decoder) {
-            return (decoder.hardware == hardware) && autoplugged(decoder);
-        });
+        const bool classAutoplugged = std::ranges::any_of(_decoders, [&](const DecoderInfo& decoder) { return (decoder.hardware == hardware) && autoplugged(decoder); });
         if (!_decoders.isEmpty() && !classAutoplugged) {
             warnings.append(QStringLiteral("No %1 video decoder that GStreamer autoplugs is installed: "
                                            "video will not decode with this option.")
                                 .arg(hardware ? QStringLiteral("hardware") : QStringLiteral("software")));
         }
-        (void) rank([&](const DecoderInfo& decoder) { return (decoder.hardware != hardware) && autoplugged(decoder); },
-                    GST_RANK_NONE);
+        (void) rank([&](const DecoderInfo& decoder) { return (decoder.hardware != hardware) && autoplugged(decoder); }, GST_RANK_NONE);
     }
 
     // The decoders whose DMABuf output the GPU paths import, above every other. A va decoder GStreamer ranks NONE
@@ -85,11 +83,8 @@ public:
     void prioritizeZeroCopy()
     {
         const auto va = [](const DecoderInfo& decoder) { return decoder.family == VideoDecoderOption::VAAPI; };
-        const bool someAutoplugged = std::ranges::any_of(
-            _decoders, [&](const DecoderInfo& decoder) { return va(decoder) && autoplugged(decoder); });
-        (void) rank(
-            [&](const DecoderInfo& decoder) { return va(decoder) && (!someAutoplugged || autoplugged(decoder)); },
-            kZeroCopyRank);
+        const bool someAutoplugged = std::ranges::any_of(_decoders, [&](const DecoderInfo& decoder) { return va(decoder) && autoplugged(decoder); });
+        (void) rank([&](const DecoderInfo& decoder) { return va(decoder) && (!someAutoplugged || autoplugged(decoder)); }, kZeroCopyRank);
         rankPrefix("v4l2sl", kZeroCopyRank);
     }
 
@@ -130,39 +125,35 @@ RankPlan planRanks(VideoDecoderOption option, const QList<DecoderInfo>& decoders
     uint16_t familyRank = 0;
 
     switch (option) {
-        case VideoDecoderOption::Default:
-            if (traits.preferZeroCopyDecoders) {
-                planner.rankPrefix("vaapi", GST_RANK_NONE);
-                planner.prioritizeZeroCopy();
-            }
-            if (traits.preferVideoToolbox) {
-                // Only out of the tie: one GStreamer ranks lower, or leaves out of autoplug, stays where it is.
-                (void) planner.rank(
-                    [](const DecoderInfo& decoder) {
-                        return (decoder.family == VideoDecoderOption::VideoToolbox) &&
-                               (decoder.rank == GST_RANK_PRIMARY);
-                    },
-                    kPrioritizedRank);
-            }
-            break;
-        case VideoDecoderOption::Software:
-            planner.demoteOtherClass(false, plan.warnings);
-            break;
-        case VideoDecoderOption::Hardware:
-            planner.demoteOtherClass(true, plan.warnings);
-            if (traits.preferZeroCopyDecoders) {
-                // Decoders of one rank autoplug in name order, the legacy vaapi ones before the va ones. The vaapi
-                // ones stay as the hardware fallback for a codec nothing else decodes.
-                planner.prioritizeZeroCopy();
-            }
-            break;
-        case VideoDecoderOption::VAAPI:
-        case VideoDecoderOption::NVIDIA:
-        case VideoDecoderOption::DirectX3D:
-        case VideoDecoderOption::VideoToolbox:
-        case VideoDecoderOption::Intel:
-            familyRank = planner.prioritizeFamily(option);
-            break;
+    case VideoDecoderOption::Default:
+        if (traits.preferZeroCopyDecoders) {
+            planner.rankPrefix("vaapi", GST_RANK_NONE);
+            planner.prioritizeZeroCopy();
+        }
+        if (traits.preferVideoToolbox) {
+            // Only out of the tie: one GStreamer ranks lower, or leaves out of autoplug, stays where it is.
+            (void) planner.rank(
+                [](const DecoderInfo& decoder) { return (decoder.family == VideoDecoderOption::VideoToolbox) && (decoder.rank == GST_RANK_PRIMARY); }, kPrioritizedRank);
+        }
+        break;
+    case VideoDecoderOption::Software:
+        planner.demoteOtherClass(false, plan.warnings);
+        break;
+    case VideoDecoderOption::Hardware:
+        planner.demoteOtherClass(true, plan.warnings);
+        if (traits.preferZeroCopyDecoders) {
+            // Decoders of one rank autoplug in name order, the legacy vaapi ones before the va ones. The vaapi
+            // ones stay as the hardware fallback for a codec nothing else decodes.
+            planner.prioritizeZeroCopy();
+        }
+        break;
+    case VideoDecoderOption::VAAPI:
+    case VideoDecoderOption::NVIDIA:
+    case VideoDecoderOption::DirectX3D:
+    case VideoDecoderOption::VideoToolbox:
+    case VideoDecoderOption::Intel:
+        familyRank = planner.prioritizeFamily(option);
+        break;
     }
 
     if (traits.rhiD3DApi) {
@@ -172,13 +163,10 @@ RankPlan planRanks(VideoDecoderOption option, const QList<DecoderInfo>& decoders
         const bool sampledD3D11 = (*traits.rhiD3DApi == D3DApi::D3D11);
         const char* const preferred = sampledD3D12 ? "d3d12" : "d3d11";
         const auto onRhiAdapter = [&traits](const DecoderInfo& decoder) {
-            return (traits.rhiAdapterLuid == 0) || (decoder.adapterLuid == 0) ||
-                   (decoder.adapterLuid == traits.rhiAdapterLuid);
+            return (traits.rhiAdapterLuid == 0) || (decoder.adapterLuid == 0) || (decoder.adapterLuid == traits.rhiAdapterLuid);
         };
         const auto prefer = [&](uint16_t rank) {
-            (void) planner.rank(
-                [&](const DecoderInfo& decoder) { return decoder.name.startsWith(preferred) && onRhiAdapter(decoder); },
-                rank);
+            (void) planner.rank([&](const DecoderInfo& decoder) { return decoder.name.startsWith(preferred) && onRhiAdapter(decoder); }, rank);
         };
         const bool forced = (option == VideoDecoderOption::DirectX3D);
         if ((option == VideoDecoderOption::Default) || (option == VideoDecoderOption::Hardware)) {
@@ -188,11 +176,7 @@ RankPlan planRanks(VideoDecoderOption option, const QList<DecoderInfo>& decoders
             prefer(static_cast<uint16_t>(familyRank + 1));
         }
         if (forced || (option == VideoDecoderOption::Default) || (option == VideoDecoderOption::Hardware)) {
-            (void) planner.rank(
-                [&](const DecoderInfo& decoder) {
-                    return (decoder.family == VideoDecoderOption::DirectX3D) && !onRhiAdapter(decoder);
-                },
-                GST_RANK_SECONDARY);
+            (void) planner.rank([&](const DecoderInfo& decoder) { return (decoder.family == VideoDecoderOption::DirectX3D) && !onRhiAdapter(decoder); }, GST_RANK_SECONDARY);
         }
         if (!sampledD3D12) {
             planner.rankPrefix("d3d12", GST_RANK_NONE);

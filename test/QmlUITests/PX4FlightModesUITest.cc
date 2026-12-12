@@ -39,12 +39,9 @@ void PX4FlightModesUITest::_overlappingSwitchesWarned()
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
                         ParameterManager* const parameterManager = vehicle->parameterManager();
-                        Fact* const returnSwitch = parameterManager->getParameter(ParameterManager::defaultComponentId,
-                                                                                  QStringLiteral("RC_MAP_RETURN_SW"));
-                        Fact* const killSwitch = parameterManager->getParameter(ParameterManager::defaultComponentId,
-                                                                                QStringLiteral("RC_MAP_KILL_SW"));
-                        Fact* const killThreshold = parameterManager->getParameter(ParameterManager::defaultComponentId,
-                                                                                   QStringLiteral("RC_KILLSWITCH_TH"));
+                        Fact* const returnSwitch = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC_MAP_RETURN_SW"));
+                        Fact* const killSwitch = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC_MAP_KILL_SW"));
+                        Fact* const killThreshold = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC_KILLSWITCH_TH"));
                         QVERIFY(returnSwitch);
                         QVERIFY(killSwitch);
                         QVERIFY(killThreshold);
@@ -74,44 +71,41 @@ void PX4FlightModesUITest::_overlappingSwitchesWarned()
 // PX4 ignores mode buttons while a mode channel is set, so choosing buttons clears the channel and shows the buttons
 void PX4FlightModesUITest::_selectingButtonsClearsModeChannel()
 {
-    runWithMockLink(
-        [] { return MockLink::startPX4MockLink(); },
-        [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
-            ParameterManager* const parameterManager = vehicle->parameterManager();
-            Fact* const modeChannel =
-                parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC_MAP_FLTMODE"));
-            Fact* const buttonMask =
-                parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC_MAP_FLTM_BTN"));
-            QVERIFY(modeChannel);
-            QVERIFY(buttonMask);
-            _setFact(modeChannel, 5);
-            _setFact(buttonMask, 0);
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+    runWithMockLink([] { return MockLink::startPX4MockLink(); },
+                    [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
+                        ParameterManager* const parameterManager = vehicle->parameterManager();
+                        Fact* const modeChannel = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC_MAP_FLTMODE"));
+                        Fact* const buttonMask = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC_MAP_FLTM_BTN"));
+                        QVERIFY(modeChannel);
+                        QVERIFY(buttonMask);
+                        _setFact(modeChannel, 5);
+                        _setFact(buttonMask, 0);
+                        if (QTest::currentTestFailed()) {
+                            return;
+                        }
 
-            _navigateToFlightModes();
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+                        _navigateToFlightModes();
+                        if (QTest::currentTestFailed()) {
+                            return;
+                        }
 
-            QQuickItem* const methodBar = findVisibleItem(_rootItem, QStringLiteral("flightModes_method"), 3000);
-            QVERIFY(methodBar);
-            QVERIFY(findVisibleItem(_rootItem, QStringLiteral("flightModes_modeChannel"), 0));
+                        QQuickItem* const methodBar = findVisibleItem(_rootItem, QStringLiteral("flightModes_method"), 3000);
+                        QVERIFY(methodBar);
+                        QVERIFY(findVisibleItem(_rootItem, QStringLiteral("flightModes_modeChannel"), 0));
 
-            // Buttons is the second choice
-            QVERIFY(QMetaObject::invokeMethod(methodBar, "activated", Q_ARG(int, 1)));
-            QTRY_COMPARE(modeChannel->rawValue().toInt(), 0);
-            QVERIFY_TRUE_WAIT(!parameterManager->pendingWrites(), TestTimeout::mediumMs());
+                        // Buttons is the second choice
+                        QVERIFY(QMetaObject::invokeMethod(methodBar, "activated", Q_ARG(int, 1)));
+                        QTRY_COMPARE(modeChannel->rawValue().toInt(), 0);
+                        QVERIFY_TRUE_WAIT(!parameterManager->pendingWrites(), TestTimeout::mediumMs());
 
-            const QString buttonName = QStringLiteral("flightModes_button_7");
-            QVERIFY(findVisibleItemScrolled(buttonName, QStringLiteral("setupPage_flickable")));
-            QVERIFY(!findVisibleItem(_rootItem, QStringLiteral("flightModes_modeChannel"), 0));
+                        const QString buttonName = QStringLiteral("flightModes_button_7");
+                        QVERIFY(findVisibleItemScrolled(buttonName, QStringLiteral("setupPage_flickable")));
+                        QVERIFY(!findVisibleItem(_rootItem, QStringLiteral("flightModes_modeChannel"), 0));
 
-            QVERIFY(clickButton(buttonName));
-            QTRY_COMPARE(buttonMask->rawValue().toInt(), 1 << 6);
-            QVERIFY_TRUE_WAIT(!parameterManager->pendingWrites(), TestTimeout::mediumMs());
-        });
+                        QVERIFY(clickButton(buttonName));
+                        QTRY_COMPARE(buttonMask->rawValue().toInt(), 1 << 6);
+                        QVERIFY_TRUE_WAIT(!parameterManager->pendingWrites(), TestTimeout::mediumMs());
+                    });
 }
 
 void PX4FlightModesUITest::_assignedFilterHidesUnassignedSwitches()
@@ -119,10 +113,8 @@ void PX4FlightModesUITest::_assignedFilterHidesUnassignedSwitches()
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> /*mockLink*/, Vehicle* vehicle) {
                         ParameterManager* const parameterManager = vehicle->parameterManager();
-                        Fact* const returnSwitch = parameterManager->getParameter(ParameterManager::defaultComponentId,
-                                                                                  QStringLiteral("RC_MAP_RETURN_SW"));
-                        Fact* const holdSwitch = parameterManager->getParameter(ParameterManager::defaultComponentId,
-                                                                                QStringLiteral("RC_MAP_LOITER_SW"));
+                        Fact* const returnSwitch = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC_MAP_RETURN_SW"));
+                        Fact* const holdSwitch = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC_MAP_LOITER_SW"));
                         QVERIFY(returnSwitch);
                         QVERIFY(holdSwitch);
                         _setFact(returnSwitch, 15);
@@ -136,8 +128,7 @@ void PX4FlightModesUITest::_assignedFilterHidesUnassignedSwitches()
                             return;
                         }
 
-                        QQuickItem* const filterBar =
-                            findVisibleItem(_rootItem, QStringLiteral("flightModes_filter"), 3000);
+                        QQuickItem* const filterBar = findVisibleItem(_rootItem, QStringLiteral("flightModes_filter"), 3000);
                         QVERIFY(filterBar);
                         QVERIFY(findVisibleItem(_rootItem, QStringLiteral("flightModes_row_loiter"), 0));
 
@@ -150,8 +141,7 @@ void PX4FlightModesUITest::_assignedFilterHidesUnassignedSwitches()
                         // The summary counts the rows actually shown, out of every row on the page
                         const auto [visibleRows, totalRows] = countRows(QStringLiteral("flightModes_row_"));
                         QVERIFY(visibleRows < totalRows);
-                        QCOMPARE(filterBar->property("summary").toString(),
-                                 QStringLiteral("Showing %1 of %2 settings.").arg(visibleRows).arg(totalRows));
+                        QCOMPARE(filterBar->property("summary").toString(), QStringLiteral("Showing %1 of %2 settings.").arg(visibleRows).arg(totalRows));
                     });
 }
 
@@ -161,10 +151,8 @@ void PX4FlightModesUITest::_releasedModeButtonKeepsSlot()
     runWithMockLink([] { return MockLink::startPX4MockLink(); },
                     [&](QPointer<MockLink> mockLink, Vehicle* vehicle) {
                         ParameterManager* const parameterManager = vehicle->parameterManager();
-                        Fact* const modeChannel = parameterManager->getParameter(ParameterManager::defaultComponentId,
-                                                                                 QStringLiteral("RC_MAP_FLTMODE"));
-                        Fact* const buttonMask = parameterManager->getParameter(ParameterManager::defaultComponentId,
-                                                                                QStringLiteral("RC_MAP_FLTM_BTN"));
+                        Fact* const modeChannel = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC_MAP_FLTMODE"));
+                        Fact* const buttonMask = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC_MAP_FLTM_BTN"));
                         QVERIFY(modeChannel);
                         QVERIFY(buttonMask);
                         _setFact(modeChannel, 0);
@@ -200,9 +188,8 @@ void PX4FlightModesUITest::_releasedModeButtonKeepsSlot()
 void PX4FlightModesUITest::_sendChannel7(MockLink* mockLink, uint16_t pwm)
 {
     mavlink_message_t message{};
-    (void) mavlink_msg_rc_channels_pack(static_cast<uint8_t>(mockLink->vehicleId()), MAV_COMP_ID_AUTOPILOT1, &message,
-                                        0 /* time_boot_ms */, 8 /* chancount */, 1500, 1500, 1000, 1500, 1500, 1500,
-                                        pwm, 1500, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX,
-                                        UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, 255 /* rssi */);
+    (void) mavlink_msg_rc_channels_pack(
+        static_cast<uint8_t>(mockLink->vehicleId()), MAV_COMP_ID_AUTOPILOT1, &message, 0 /* time_boot_ms */, 8 /* chancount */, 1500, 1500, 1000, 1500, 1500, 1500, pwm, 1500,
+        UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, 255 /* rssi */);
     mockLink->respondWithMavlinkMessage(message);
 }

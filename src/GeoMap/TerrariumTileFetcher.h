@@ -46,8 +46,7 @@ class TerrariumTileFetcher : public HeightSource
 public:
     /// \a networkManager overrides the internally created one, and \a dataMonitor
     /// TerrainDataMonitor::instance() (test injection seams)
-    explicit TerrariumTileFetcher(QObject* parent = nullptr, QNetworkAccessManager* networkManager = nullptr,
-                                  TerrainDataMonitor* dataMonitor = nullptr);
+    explicit TerrariumTileFetcher(QObject* parent = nullptr, QNetworkAccessManager* networkManager = nullptr, TerrainDataMonitor* dataMonitor = nullptr);
 
     /// Highest zoom the terrarium dataset serves (deeper patches sample the ancestor)
     static constexpr int kMaxTileZoom = 13;

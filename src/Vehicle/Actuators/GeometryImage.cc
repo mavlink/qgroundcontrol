@@ -1,14 +1,14 @@
 #include "GeometryImage.h"
 
-#include <QtCore/QDir>
-
 #include <array>
+
+#include <QtCore/QDir>
 
 using namespace GeometryImage;
 
-static void generateTestGeometries([[maybe_unused]] VehicleGeometryImageProvider &provider)
+static void generateTestGeometries([[maybe_unused]] VehicleGeometryImageProvider& provider)
 {
-#if 0 // enable this to generate a set of test geometry images on startup in the current working directory
+#if 0  // enable this to generate a set of test geometry images on startup in the current working directory
     const QString imagePrefix = "test_geometry_";
     static bool generatedOnce = false;
     if (generatedOnce) {
@@ -94,7 +94,7 @@ static void generateTestGeometries([[maybe_unused]] VehicleGeometryImageProvider
 }
 
 VehicleGeometryImageProvider::VehicleGeometryImageProvider()
-: QQuickImageProvider(QQuickImageProvider::Pixmap)
+    : QQuickImageProvider(QQuickImageProvider::Pixmap)
 {
     generateTestGeometries(*this);
 }
@@ -116,13 +116,13 @@ void VehicleGeometryImageProvider::drawAxisIndicator(QPainter& p, const QPointF&
         float arrowLineLength = QLineF{start, end}.length();
         p.save();
         p.translate(end);
-        float angle = atan2f(end.y()-start.y(), end.x()-start.x());
+        float angle = atan2f(end.y() - start.y(), end.x() - start.x());
         p.rotate(angle * (180.f / M_PI) + 90.f);
-        p.drawLine(QPointF{0, arrowHeight/2}, QPointF{0, arrowLineLength});
+        p.drawLine(QPointF{0, arrowHeight / 2}, QPointF{0, arrowLineLength});
         QPointF arrow[3] = {
-            QPointF{0.f - arrowWidth/2.f, arrowHeight},
+            QPointF{0.f - arrowWidth / 2.f, arrowHeight},
             QPointF{0.f, 0.f},
-            QPointF{0.f + arrowWidth/2.f, arrowHeight},
+            QPointF{0.f + arrowWidth / 2.f, arrowHeight},
         };
         p.drawConvexPolygon(arrow, sizeof(arrow) / sizeof(arrow[0]));
         p.restore();
@@ -161,8 +161,9 @@ QPixmap VehicleGeometryImageProvider::requestPixmap([[maybe_unused]] const QStri
     _imageSize = requestedSize;
     int width = requestedSize.width();
     int height = requestedSize.height();
-    if (size)
+    if (size) {
         *size = QSize(width, height);
+    }
 
     QPixmap pixmap(width, height);
     pixmap.fill(Qt::transparent);
@@ -183,7 +184,7 @@ QPixmap VehicleGeometryImageProvider::requestPixmap([[maybe_unused]] const QStri
         }
     }
 
-    if (_actuators.size() <= 1 || max.x() - min.x() < 0.0001f || max.y() - min.y() < 0.0001f ) {
+    if (_actuators.size() <= 1 || max.x() - min.x() < 0.0001f || max.y() - min.y() < 0.0001f) {
         return pixmap;
     }
 
@@ -216,8 +217,8 @@ QPixmap VehicleGeometryImageProvider::requestPixmap([[maybe_unused]] const QStri
     p.setRenderHint(QPainter::Antialiasing);
     p.setRenderHint(QPainter::TextAntialiasing);
 
-    const float axisIndicatorSize = 15.f; // font size
-    const float margin = 5.f; // from image borders
+    const float axisIndicatorSize = 15.f;  // font size
+    const float margin = 5.f;              // from image borders
 
     // scaling & center offset
     float usableWidth = width - 2.f * margin;
@@ -241,27 +242,23 @@ QPixmap VehicleGeometryImageProvider::requestPixmap([[maybe_unused]] const QStri
     const float offsetY = margin + (usableHeight - extraYMargin) / 2.f + (max.x() + min.x()) / 2.f * scale;
 
     // style
-    const QColor clockWiseColor{ 21, 158, 31, 200 };
-    const QColor counterClockWiseColor{ 78, 195, 232, 200 };
-    const QColor frameArrowColor{ 255, 68, 43, 200 };
-    const QColor frameColor{ 150, 150, 150 };
-    const float frameWidth{ 6.f };
-    const float rotorFontSize{ rotorDiameter * 0.4f };
-    const QColor rotorHighlightColor{ frameArrowColor };
+    const QColor clockWiseColor{21, 158, 31, 200};
+    const QColor counterClockWiseColor{78, 195, 232, 200};
+    const QColor frameArrowColor{255, 68, 43, 200};
+    const QColor frameColor{150, 150, 150};
+    const float frameWidth{6.f};
+    const float rotorFontSize{rotorDiameter * 0.4f};
+    const QColor rotorHighlightColor{frameArrowColor};
     const QColor fontColor{_palette.textPrimary()};
 
-    auto iterateMotors = [scale, offsetX, offsetY](const QList<ActuatorGeometry> &actuatorsList,
-            std::function<void(const ActuatorGeometry&, QPointF)> draw) {
-                for (const auto& actuator : actuatorsList) {
-                    if (actuator.type == ActuatorGeometry::Type::Motor) {
-                        QPointF pos{
-                            offsetX + actuator.position.y()*scale,
-                            offsetY - actuator.position.x()*scale
-                        };
-                        draw(actuator, pos);
-                    }
-                }
-            };
+    auto iterateMotors = [scale, offsetX, offsetY](const QList<ActuatorGeometry>& actuatorsList, std::function<void(const ActuatorGeometry&, QPointF)> draw) {
+        for (const auto& actuator : actuatorsList) {
+            if (actuator.type == ActuatorGeometry::Type::Motor) {
+                QPointF pos{offsetX + actuator.position.y() * scale, offsetY - actuator.position.x() * scale};
+                draw(actuator, pos);
+            }
+        }
+    };
 
     // draw line from center to actuators first
     iterateMotors(actuators, [&]([[maybe_unused]] const ActuatorGeometry& actuator, QPointF pos) {
@@ -279,9 +276,9 @@ QPixmap VehicleGeometryImageProvider::requestPixmap([[maybe_unused]] const QStri
     float arrowWidth = rotorDiameter / 4.f;
     float arrowHeight = rotorDiameter / 2.f;
     QPointF arrow[3] = {
-            QPointF{offsetX - arrowWidth / 2.f, offsetY + arrowHeight / 2.f},
-            QPointF{offsetX,                    offsetY - arrowHeight / 2.f},
-            QPointF{offsetX + arrowWidth / 2.f, offsetY + arrowHeight / 2.f},
+        QPointF{offsetX - arrowWidth / 2.f, offsetY + arrowHeight / 2.f},
+        QPointF{offsetX, offsetY - arrowHeight / 2.f},
+        QPointF{offsetX + arrowWidth / 2.f, offsetY + arrowHeight / 2.f},
     };
     p.drawConvexPolygon(arrow, sizeof(arrow) / sizeof(arrow[0]));
 
@@ -306,13 +303,13 @@ QPixmap VehicleGeometryImageProvider::requestPixmap([[maybe_unused]] const QStri
 
         pos.setY(pos.y() + yPosOffset);
 
-        p.drawEllipse(pos, rotorDiameter/2, rotorDiameter/2);
+        p.drawEllipse(pos, rotorDiameter / 2, rotorDiameter / 2);
 
         QRectF textRect;
         if (labelAtBottom) {
-            textRect = QRectF{pos.x()-rotorDiameter/2.f, pos.y()+rotorDiameter/2.f-yPosOffset, rotorDiameter, yPosOffset};
+            textRect = QRectF{pos.x() - rotorDiameter / 2.f, pos.y() + rotorDiameter / 2.f - yPosOffset, rotorDiameter, yPosOffset};
         } else {
-            textRect = QRectF{pos.x()-rotorDiameter/2.f, pos.y()-rotorDiameter/2.f, rotorDiameter, rotorDiameter};
+            textRect = QRectF{pos.x() - rotorDiameter / 2.f, pos.y() - rotorDiameter / 2.f, rotorDiameter, rotorDiameter};
         }
         if (actuator.renderOptions.highlight) {
             p.setPen(rotorHighlightColor);
@@ -333,7 +330,7 @@ QPixmap VehicleGeometryImageProvider::requestPixmap([[maybe_unused]] const QStri
         p.drawText(textRect, Qt::AlignCenter, QString::number(actuator.index + actuator.labelIndexOffset));
 
         // spin direction arrows
-        int angle = 50;// angle for the whole arc
+        int angle = 50;  // angle for the whole arc
         float spinArrowWidth = frameWidth;
         float spinArrowHeight = frameWidth * 1.25f;
         float arrowPosition = rotorDiameter / 2.f;
@@ -341,9 +338,9 @@ QPixmap VehicleGeometryImageProvider::requestPixmap([[maybe_unused]] const QStri
         p.setBrush(arrowColor);
         std::array<int, 2> angleOffsets;
         if (labelAtBottom) {
-            angleOffsets = {30, 180-30}; // bottom right + left sides
+            angleOffsets = {30, 180 - 30};  // bottom right + left sides
         } else {
-            angleOffsets = {0, 180}; // right + left sides
+            angleOffsets = {0, 180};        // right + left sides
         }
         for (int angleOffset : angleOffsets) {
             p.save();
@@ -358,9 +355,9 @@ QPixmap VehicleGeometryImageProvider::requestPixmap([[maybe_unused]] const QStri
             QRectF arrowRect{-arrowPosition, -arrowPosition, arrowPosition * 2.f, arrowPosition * 2.f};
             p.drawArc(arrowRect, 0, -ySign * 16 * angle);
             QPointF spinArrow[3] = {
-                QPointF{arrowPosition - spinArrowWidth/2.f, ySign*spinArrowHeight/2.f},
-                QPointF{arrowPosition,                  -ySign*spinArrowHeight/2.f},
-                QPointF{arrowPosition + spinArrowWidth/2.f, ySign*spinArrowHeight/2.f},
+                QPointF{arrowPosition - spinArrowWidth / 2.f, ySign * spinArrowHeight / 2.f},
+                QPointF{arrowPosition, -ySign * spinArrowHeight / 2.f},
+                QPointF{arrowPosition + spinArrowWidth / 2.f, ySign * spinArrowHeight / 2.f},
             };
             p.drawConvexPolygon(spinArrow, sizeof(spinArrow) / sizeof(spinArrow[0]));
             p.restore();
@@ -368,14 +365,10 @@ QPixmap VehicleGeometryImageProvider::requestPixmap([[maybe_unused]] const QStri
     };
 
     // draw coax motors
-    iterateMotors(coaxActuators, [&](const ActuatorGeometry& actuator, QPointF pos) {
-        drawMotor(actuator, pos, extraYMargin, true);
-    });
+    iterateMotors(coaxActuators, [&](const ActuatorGeometry& actuator, QPointF pos) { drawMotor(actuator, pos, extraYMargin, true); });
 
     // draw the rest of the motors
-    iterateMotors(actuators, [&](const ActuatorGeometry& actuator, QPointF pos) {
-        drawMotor(actuator, pos, 0.f, false);
-    });
+    iterateMotors(actuators, [&](const ActuatorGeometry& actuator, QPointF pos) { drawMotor(actuator, pos, 0.f, false); });
 
     return pixmap;
 }
@@ -384,12 +377,13 @@ VehicleGeometryImageProvider* VehicleGeometryImageProvider::instance()
 {
     static VehicleGeometryImageProvider* instance = nullptr;
     // The instance is managed & deleted by the QML engine
-    if (!instance)
+    if (!instance) {
         instance = new VehicleGeometryImageProvider();
+    }
     return instance;
 }
 
-int VehicleGeometryImageProvider::getHighlightedMotorIndexAtPos(const QSizeF& displaySize, const QPointF &position)
+int VehicleGeometryImageProvider::getHighlightedMotorIndexAtPos(const QSizeF& displaySize, const QPointF& position)
 {
     // We have to scale the click position to take into account displaySize versus imageSize scaling
     if (_imageSize.isEmpty()) {

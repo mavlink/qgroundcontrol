@@ -21,13 +21,14 @@ quint64 SinkStats::displayed() const
 SinkStats SinkStats::operator-(const SinkStats& since) const
 {
     const auto grown = [](quint64 now, quint64 before) -> quint64 { return (now > before) ? (now - before) : 0; };
-    SinkStats growth{.input = grown(input, since.input),
-                     .dropped = grown(dropped, since.dropped),
-                     .delivered = grown(delivered, since.delivered),
-                     .gpuFallbacks = grown(gpuFallbacks, since.gpuFallbacks),
-                     .streamDemotions = grown(streamDemotions, since.streamDemotions),
-                     .tiledDrops = grown(tiledDrops, since.tiledDrops),
-                     .superseded = grown(superseded, since.superseded)};
+    SinkStats growth{
+        .input = grown(input, since.input),
+        .dropped = grown(dropped, since.dropped),
+        .delivered = grown(delivered, since.delivered),
+        .gpuFallbacks = grown(gpuFallbacks, since.gpuFallbacks),
+        .streamDemotions = grown(streamDemotions, since.streamDemotions),
+        .tiledDrops = grown(tiledDrops, since.tiledDrops),
+        .superseded = grown(superseded, since.superseded)};
     for (std::size_t i = 0; i < pathFrames.size(); ++i) {
         growth.pathFrames[i] = grown(pathFrames[i], since.pathFrames[i]);
     }
@@ -46,9 +47,7 @@ PathStats formatSinkStats(const SinkStats& stats)
             }
         }
     }
-    const std::pair<const char*, quint64> counts[] = {{"gpu-fallbacks", stats.gpuFallbacks},
-                                                      {"stream-demotions", stats.streamDemotions},
-                                                      {"tiled-drops", stats.tiledDrops}};
+    const std::pair<const char*, quint64> counts[] = {{"gpu-fallbacks", stats.gpuFallbacks}, {"stream-demotions", stats.streamDemotions}, {"tiled-drops", stats.tiledDrops}};
     for (const auto& [name, count] : counts) {
         if (count > 0) {
             out.line += QStringLiteral(" %1:%2").arg(QLatin1String(name)).arg(count);

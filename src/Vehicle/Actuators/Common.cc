@@ -1,9 +1,9 @@
 #include "Common.h"
+
 #include "ParameterManager.h"
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(CommonLog, "Vehicle.Actuators.Common")
-
 
 void Parameter::parse(const QJsonValue& jsonValue)
 {
@@ -22,10 +22,11 @@ void Parameter::parse(const QJsonValue& jsonValue)
 }
 
 FactBitset::FactBitset(QObject* parent, Fact* integerFact, int offset)
-    : Fact("", new FactMetaData(FactMetaData::valueTypeBool, "", parent), parent),
-      _integerFact(integerFact), _offset(offset)
+    : Fact("", new FactMetaData(FactMetaData::valueTypeBool, "", parent), parent)
+    , _integerFact(integerFact)
+    , _offset(offset)
 {
-    forceSetRawValue(false); // need to force set an initial bool value so the type is correct
+    forceSetRawValue(false);  // need to force set an initial bool value so the type is correct
     onIntegerFactChanged();
     connect(this, &Fact::rawValueChanged, this, &FactBitset::onThisFactChanged);
     connect(_integerFact, &Fact::rawValueChanged, this, &FactBitset::onIntegerFactChanged);
@@ -58,10 +59,9 @@ void FactBitset::onThisFactChanged()
     _ignoreChange = false;
 }
 
-
 FactFloatAsBool::FactFloatAsBool(QObject* parent, Fact* floatFact)
-    : Fact("", new FactMetaData(FactMetaData::valueTypeBool, "", parent), parent),
-      _floatFact(floatFact)
+    : Fact("", new FactMetaData(FactMetaData::valueTypeBool, "", parent), parent)
+    , _floatFact(floatFact)
 {
     onFloatFactChanged();
     connect(this, &Fact::rawValueChanged, this, &FactFloatAsBool::onThisFactChanged);
@@ -95,7 +95,7 @@ void FactFloatAsBool::onThisFactChanged()
     _ignoreChange = false;
 }
 
-Condition::Condition(const QString &condition, ParameterManager* parameterManager, const QString& label)
+Condition::Condition(const QString& condition, ParameterManager* parameterManager, const QString& label)
 {
     _label = label;
 
@@ -155,22 +155,19 @@ Condition::Condition(const QString &condition, ParameterManager* parameterManage
 
         if (parameterManager->parameterExists(ParameterManager::defaultComponentId, _parameter)) {
             Fact* param = parameterManager->getParameter(ParameterManager::defaultComponentId, _parameter);
-            if (param->type() == FactMetaData::ValueType_t::valueTypeBool ||
-                    param->type() == FactMetaData::ValueType_t::valueTypeInt32) {
+            if (param->type() == FactMetaData::ValueType_t::valueTypeBool || param->type() == FactMetaData::ValueType_t::valueTypeInt32) {
                 _fact = param;
             } else if (debugEnabled) {
-                qCDebug(CommonLog) << logPrefix + QStringLiteral(": Unsupported param type:%1").arg((int)param->type());
+                qCDebug(CommonLog) << logPrefix + QStringLiteral(": Unsupported param type:%1").arg((int) param->type());
             }
         } else if (debugEnabled) {
             qCDebug(CommonLog) << logPrefix + QStringLiteral(": Param does not exist:%1").arg(_parameter);
         }
     } else {
         _alwaysTrueReason = QStringLiteral("unrecognized '%1'").arg(condition);
-        qCWarning(CommonLog) << "Condition"
-            << (label.isEmpty() ? QString() : QStringLiteral(" [%1]").arg(label))
-            << QStringLiteral(": Unrecognized condition string '%1', defaulting to true").arg(condition);
+        qCWarning(CommonLog) << "Condition" << (label.isEmpty() ? QString() : QStringLiteral(" [%1]").arg(label))
+                             << QStringLiteral(": Unrecognized condition string '%1', defaulting to true").arg(condition);
     }
-
 }
 
 bool Condition::evaluate() const
@@ -204,44 +201,43 @@ bool Condition::evaluate() const
     QString operation;
 
     switch (_operation) {
-        case Operation::GreaterThan:
-            result = paramValue > _value;
-            operation = ">";
-            break;
-        case Operation::GreaterEqual:
-            result = paramValue >= _value;
-            operation = ">=";
-            break;
-        case Operation::Equal:
-            result = paramValue == _value;
-            operation = "==";
-            break;
-        case Operation::NotEqual:
-            result = paramValue != _value;
-            operation = "!=";
-            break;
-        case Operation::LessThan:
-            result = paramValue < _value;
-            operation = "<";
-            break;
-        case Operation::LessEqual:
-            result = paramValue <= _value;
-            operation = "<=";
-            break;
-        default:
-            qCWarning(CommonLog) << "Unexpected operation type in condition evaluation";
-            break;
+    case Operation::GreaterThan:
+        result = paramValue > _value;
+        operation = ">";
+        break;
+    case Operation::GreaterEqual:
+        result = paramValue >= _value;
+        operation = ">=";
+        break;
+    case Operation::Equal:
+        result = paramValue == _value;
+        operation = "==";
+        break;
+    case Operation::NotEqual:
+        result = paramValue != _value;
+        operation = "!=";
+        break;
+    case Operation::LessThan:
+        result = paramValue < _value;
+        operation = "<";
+        break;
+    case Operation::LessEqual:
+        result = paramValue <= _value;
+        operation = "<=";
+        break;
+    default:
+        qCWarning(CommonLog) << "Unexpected operation type in condition evaluation";
+        break;
     }
 
     if (CommonLog().isDebugEnabled()) {
         QString logPrefix = _label.isEmpty() ? QStringLiteral("Evaluating condition") : QStringLiteral("Evaluating [%1]").arg(_label);
-        qCDebug(CommonLog) << logPrefix << "->" << (result ? "true" : "false")
-                                     << "(" << _parameter << "=" << paramValue << operation << _value << ")";
+        qCDebug(CommonLog) << logPrefix << "->" << (result ? "true" : "false") << "(" << _parameter << "=" << paramValue << operation << _value << ")";
     }
     return result;
 }
 
-ActuatorGeometry::Type ActuatorGeometry::typeFromStr(const QString &type)
+ActuatorGeometry::Type ActuatorGeometry::typeFromStr(const QString& type)
 {
     if (type == "motor") {
         return ActuatorGeometry::Type::Motor;

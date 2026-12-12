@@ -1,11 +1,11 @@
 #pragma once
 
-#include "MAVLinkLib.h"
+#include <cmath>
 
 #include <QtCore/QList>
 #include <QtCore/QMutex>
 
-#include <cmath>
+#include "MAVLinkLib.h"
 
 class MockLink;
 
@@ -28,14 +28,16 @@ class MockLinkGimbal
 {
 public:
     /// Controls how GIMBAL_DEVICE_ATTITUDE_STATUS.delta_yaw and the yaw frame flags are reported.
-    enum class DeltaYawMode {
-        Legacy,     ///< No YAW_IN_*_FRAME flag, delta_yaw = 0 (pre-extension firmware wire image)
-        Unknown,    ///< Frame flag set, delta_yaw = NaN
-        Explicit,   ///< Frame flag set, delta_yaw = value from setDeltaYawDeg()
+    enum class DeltaYawMode
+    {
+        Legacy,    ///< No YAW_IN_*_FRAME flag, delta_yaw = 0 (pre-extension firmware wire image)
+        Unknown,   ///< Frame flag set, delta_yaw = NaN
+        Explicit,  ///< Frame flag set, delta_yaw = value from setDeltaYawDeg()
     };
 
     /// Last MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW received (angles in degrees, rates in deg/s)
-    struct PitchYawCommand {
+    struct PitchYawCommand
+    {
         float pitchDeg = NAN;
         float yawDeg = NAN;
         float pitchRateDegS = NAN;
@@ -46,7 +48,8 @@ public:
     };
 
     /// Last GIMBAL_MANAGER_SET_ATTITUDE received (rates in deg/s)
-    struct SetAttitudeCommand {
+    struct SetAttitudeCommand
+    {
         float pitchRateDegS = NAN;
         float yawRateDegS = NAN;
         uint32_t flags = 0;
@@ -54,22 +57,15 @@ public:
     };
 
     /// How the manager answers MAV_CMD_REQUEST_MESSAGE(GIMBAL_MANAGER_INFORMATION)
-    enum class InformationResponse {
-        Accept,     ///< ACK and send the message
-        Nack,       ///< ACK with MAV_RESULT_UNSUPPORTED, no message
-        Silent,     ///< Swallow the request, no ACK, no message
+    enum class InformationResponse
+    {
+        Accept,  ///< ACK and send the message
+        Nack,    ///< ACK with MAV_RESULT_UNSUPPORTED, no message
+        Silent,  ///< Swallow the request, no ACK, no message
     };
 
-    explicit MockLinkGimbal(
-        MockLink *mockLink,
-        bool hasRollAxis = true,
-        bool hasPitchAxis = true,
-        bool hasYawAxis = true,
-        bool hasYawFollow = true,
-        bool hasYawLock = true,
-        bool hasRetract = true,
-        bool hasNeutral = true,
-        uint8_t gimbalDeviceId = MAV_COMP_ID_GIMBAL);
+    explicit MockLinkGimbal(MockLink* mockLink, bool hasRollAxis = true, bool hasPitchAxis = true, bool hasYawAxis = true, bool hasYawFollow = true, bool hasYawLock = true,
+                            bool hasRetract = true, bool hasNeutral = true, uint8_t gimbalDeviceId = MAV_COMP_ID_GIMBAL);
     ~MockLinkGimbal() = default;
 
     /// Send periodic gimbal status messages (call from 1Hz tasks)
@@ -77,7 +73,7 @@ public:
 
     /// Handle all incoming MAVLink messages for gimbal.
     /// @return true if the message was handled by the gimbal
-    bool handleMavlinkMessage(const mavlink_message_t &msg);
+    bool handleMavlinkMessage(const mavlink_message_t& msg);
 
     // Test APIs. All are safe to call from the test thread while the worker runs 1Hz tasks.
 
@@ -113,21 +109,21 @@ public:
 private:
     /// Handle MAV_CMD_SET_MESSAGE_INTERVAL for gimbal message IDs.
     /// @return true if the message interval was for a gimbal message
-    bool _handleSetMessageInterval(const mavlink_command_long_t &request);
+    bool _handleSetMessageInterval(const mavlink_command_long_t& request);
 
     /// Handle MAV_CMD_REQUEST_MESSAGE for GIMBAL_MANAGER_INFORMATION and GIMBAL_DEVICE_INFORMATION.
     /// @return true if the request was handled
-    bool _handleRequestMessage(const mavlink_command_long_t &request);
+    bool _handleRequestMessage(const mavlink_command_long_t& request);
 
     /// Handle MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW to control gimbal attitude.
     /// @return true if the command was handled
-    bool _handleGimbalManagerPitchYaw(const mavlink_command_long_t &request);
+    bool _handleGimbalManagerPitchYaw(const mavlink_command_long_t& request);
 
     /// Handle MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE to configure gimbal manager.
     /// @return true if the command was handled
-    bool _handleGimbalManagerConfigure(const mavlink_command_long_t &request, uint8_t senderSysid, uint8_t senderCompid);
+    bool _handleGimbalManagerConfigure(const mavlink_command_long_t& request, uint8_t senderSysid, uint8_t senderCompid);
 
-    void _handleGimbalManagerSetAttitude(const mavlink_message_t &msg);
+    void _handleGimbalManagerSetAttitude(const mavlink_message_t& msg);
 
     void _sendGimbalManagerStatus();
     void _sendGimbalManagerStatus(uint8_t deviceIdField);
@@ -141,38 +137,37 @@ private:
     void _sendCommandAck(uint16_t command, uint8_t result, uint8_t sourceCompId);
 
     /// Applies one MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE sysid/compid pair; -3 releases only when the sender owns the pair
-    static void _applyControlPair(float sysidValue, float compidValue, uint8_t senderSysid, uint8_t senderCompid,
-                                  uint8_t &targetSysid, uint8_t &targetCompid);
+    static void _applyControlPair(float sysidValue, float compidValue, uint8_t senderSysid, uint8_t senderCompid, uint8_t& targetSysid, uint8_t& targetCompid);
     /// Single control field: 0 no one, -1/NaN unchanged, -2 sender, >0 explicit id (-3 is handled by _applyControlPair)
-    static void _applyControlField(float value, uint8_t senderValue, uint8_t &target);
+    static void _applyControlField(float value, uint8_t senderValue, uint8_t& target);
 
     /// Attitude status source compid and gimbal_device_id field per the gimbal v2 addressing rules
     uint8_t _attitudeSourceCompid() const { return (_gimbalDeviceId <= 6) ? static_cast<uint8_t>(MAV_COMP_ID_AUTOPILOT1) : _gimbalDeviceId; }
     uint8_t _attitudeDeviceIdField() const { return (_gimbalDeviceId <= 6) ? _gimbalDeviceId : 0; }
 
-    static constexpr int kDefaultIntervalUs = 1000000; // 1 Hz default
+    static constexpr int kDefaultIntervalUs = 1000000;  // 1 Hz default
     static constexpr const char* kVendorName = "MockVendor";
     static constexpr const char* kModelName = "MockGimbal";
 
-    MockLink *_mockLink = nullptr;
+    MockLink* _mockLink = nullptr;
     const uint8_t _gimbalDeviceId = MAV_COMP_ID_GIMBAL;
     InformationResponse _informationResponse = InformationResponse::Accept;
-    int       _ignoreStatusIntervalRequests = 0;
+    int _ignoreStatusIntervalRequests = 0;
     QList<int> _statusIntervalRequests;
-    int       _managerStatusIntervalUs = 0;          // 0 = disabled
-    int       _deviceAttitudeStatusIntervalUs = 0;  // 0 = disabled by default
-    qint64    _managerStatusLastSentMs = 0;
-    qint64    _deviceAttitudeStatusLastSentMs = 0;
+    int _managerStatusIntervalUs = 0;         // 0 = disabled
+    int _deviceAttitudeStatusIntervalUs = 0;  // 0 = disabled by default
+    qint64 _managerStatusLastSentMs = 0;
+    qint64 _deviceAttitudeStatusLastSentMs = 0;
 
     // Simulated gimbal attitude (degrees)
-    float     _roll = 0.0f;
-    float     _pitch = 0.0f;
-    float     _yaw = 0.0f;
-    bool      _manualControl = false;  // true when under external control command
-    bool      _yawLock = false;
-    bool      _yawInEarthFrame = false;
+    float _roll = 0.0f;
+    float _pitch = 0.0f;
+    float _yaw = 0.0f;
+    bool _manualControl = false;  // true when under external control command
+    bool _yawLock = false;
+    bool _yawInEarthFrame = false;
     DeltaYawMode _deltaYawMode = DeltaYawMode::Unknown;
-    float     _deltaYawDeg = 0.0f;
+    float _deltaYawDeg = 0.0f;
     PitchYawCommand _lastPitchYawCommand;
     SetAttitudeCommand _lastSetAttitudeCommand;
     /// Protects gimbal state and intervals from race conditions between:
@@ -182,10 +177,10 @@ private:
     mutable QMutex _stateMutex;
 
     // Gimbal manager configuration
-    uint8_t   _gimbalManagerSysidPrimary = 0;    // System ID for primary control
-    uint8_t   _gimbalManagerCompidPrimary = 0;   // Component ID for primary control
-    uint8_t   _gimbalManagerSysidSecondary = 0;  // System ID for secondary control
-    uint8_t   _gimbalManagerCompidSecondary = 0; // Component ID for secondary control
+    uint8_t _gimbalManagerSysidPrimary = 0;     // System ID for primary control
+    uint8_t _gimbalManagerCompidPrimary = 0;    // Component ID for primary control
+    uint8_t _gimbalManagerSysidSecondary = 0;   // System ID for secondary control
+    uint8_t _gimbalManagerCompidSecondary = 0;  // Component ID for secondary control
 
     // Gimbal capability flags
     bool _hasRollAxis = true;

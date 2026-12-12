@@ -63,10 +63,7 @@ protected:
 
     void onVideoOutputChanged() override { ++videoOutputChanges; }
 
-    void onStartRecording(const QString& file, FileFormat format, const RecordingEncoding& encoding) override
-    {
-        recordings.append({file, format, encoding});
-    }
+    void onStartRecording(const QString& file, FileFormat format, const RecordingEncoding& encoding) override { recordings.append({file, format, encoding}); }
 
     void onStopRecording() override { ++recordingStops; }
 
@@ -107,8 +104,7 @@ private:
 };
 
 /// A camera's VIDEO_STREAM_INFORMATION.
-inline std::unique_ptr<QGCVideoStreamInfo> makeStreamInfo(VIDEO_STREAM_TYPE type, const char* uri,
-                                                          VIDEO_STREAM_ENCODING encoding = VIDEO_STREAM_ENCODING_H264,
+inline std::unique_ptr<QGCVideoStreamInfo> makeStreamInfo(VIDEO_STREAM_TYPE type, const char* uri, VIDEO_STREAM_ENCODING encoding = VIDEO_STREAM_ENCODING_H264,
                                                           bool thermal = false, quint16 rotation = 0)
 {
     mavlink_video_stream_information_t info{};
@@ -202,12 +198,10 @@ inline QImage redTopLeftQuadrant()
 inline std::optional<Qt::Corner> redCorner(const QImage& image)
 {
     std::optional<Qt::Corner> corner;
-    for (const Qt::Corner candidate :
-         {Qt::TopLeftCorner, Qt::TopRightCorner, Qt::BottomLeftCorner, Qt::BottomRightCorner}) {
+    for (const Qt::Corner candidate : {Qt::TopLeftCorner, Qt::TopRightCorner, Qt::BottomLeftCorner, Qt::BottomRightCorner}) {
         const bool right = (candidate == Qt::TopRightCorner) || (candidate == Qt::BottomRightCorner);
         const bool bottom = (candidate == Qt::BottomLeftCorner) || (candidate == Qt::BottomRightCorner);
-        const QColor color =
-            image.pixelColor(image.width() * (right ? 3 : 1) / 4, image.height() * (bottom ? 3 : 1) / 4);
+        const QColor color = image.pixelColor(image.width() * (right ? 3 : 1) / 4, image.height() * (bottom ? 3 : 1) / 4);
         if ((color.red() > 200) && (color.blue() < 50)) {
             if (corner) {
                 return std::nullopt;
@@ -228,8 +222,7 @@ inline void showFrame(QQuickItem* videoOutput, const QImage& image)
 inline bool showsText(const QQuickItem* root, const QString& text)
 {
     const QList<QQuickItem*> items = root->findChildren<QQuickItem*>();
-    return std::ranges::any_of(
-        items, [&text](const QQuickItem* item) { return item->isVisible() && (item->property("text") == text); });
+    return std::ranges::any_of(items, [&text](const QQuickItem* item) { return item->isVisible() && (item->property("text") == text); });
 }
 
 /// A free UDP port, for a stream a receiver listens for, with the next one free for its RTCP. Below the ephemeral

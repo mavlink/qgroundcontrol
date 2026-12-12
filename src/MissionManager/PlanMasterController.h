@@ -3,10 +3,10 @@
 #include <QtCore/QObject>
 #include <QtQmlIntegration/QtQmlIntegration>
 
-#include "MissionController.h"
 #include "GeoFenceController.h"
-#include "RallyPointController.h"
+#include "MissionController.h"
 #include "QGCMAVLinkTypes.h"
+#include "RallyPointController.h"
 
 class QmlObjectListModel;
 class MultiVehicleManager;
@@ -88,8 +88,8 @@ public:
     Q_INVOKABLE bool saveToFile(const QString& filename);
     Q_INVOKABLE void saveToKml(const QString& filename);
 
-    Q_INVOKABLE void removeAll(void); ///< Removes all from controller only, sync required to remove from vehicle
-    Q_INVOKABLE void removeAllFromVehicle(void); ///< Removes all from vehicle and controller
+    Q_INVOKABLE void removeAll(void);             ///< Removes all from controller only, sync required to remove from vehicle
+    Q_INVOKABLE void removeAllFromVehicle(void);  ///< Removes all from vehicle and controller
 
     MissionController* missionController(void) { return &_missionController; }
     GeoFenceController* geoFenceController(void) { return &_geoFenceController; }
@@ -156,7 +156,8 @@ private:
     /// from another controller) must be ignored. InitialPlanLoad marks the automatic download at vehicle
     /// connect and completes on Vehicle::initialPlanRequestCompleteChanged (unsupported sections never
     /// emit loadComplete).
-    enum class SyncSequence {
+    enum class SyncSequence
+    {
         Idle,
         Mission,
         GeoFence,
@@ -181,8 +182,8 @@ private:
 #endif
 
     MultiVehicleManager* _multiVehicleMgr = nullptr;
-    Vehicle* _controllerVehicle = nullptr;    ///< Offline controller vehicle
-    Vehicle* _managerVehicle = nullptr;       ///< Either active vehicle or _controllerVehicle if none
+    Vehicle* _controllerVehicle = nullptr;  ///< Offline controller vehicle
+    Vehicle* _managerVehicle = nullptr;     ///< Either active vehicle or _controllerVehicle if none
     bool _flyView = true;
     bool _offline = true;
     MissionController _missionController;

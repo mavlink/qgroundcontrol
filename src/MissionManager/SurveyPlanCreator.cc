@@ -1,13 +1,13 @@
 #include "SurveyPlanCreator.h"
+
 #include "PlanMasterController.h"
 #include "QGCMAVLink.h"
 #include "SurveyComplexItem.h"
 
 SurveyPlanCreator::SurveyPlanCreator(PlanMasterController* planMasterController)
-    : PlanCreator(planMasterController, SurveyComplexItem::tr(SurveyComplexItem::canonicalName), QStringLiteral("/qmlimages/PlanCreator/SurveyPlanCreator.png"), QGCMAVLink::allVehicleClasses())
-{
-
-}
+    : PlanCreator(planMasterController, SurveyComplexItem::tr(SurveyComplexItem::canonicalName), QStringLiteral("/qmlimages/PlanCreator/SurveyPlanCreator.png"),
+                  QGCMAVLink::allVehicleClasses())
+{}
 
 void SurveyPlanCreator::createPlan(const QGeoCoordinate& mapCenterCoord)
 {

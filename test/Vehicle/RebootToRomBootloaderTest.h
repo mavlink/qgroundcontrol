@@ -29,6 +29,5 @@ private:
     void _connect(MAV_AUTOPILOT autopilot, MAV_RESULT romBootloaderResult);
     void _waitForRebootAcked();
     void _flushCommandQueue();
-    static void _verifyRebootParams(const QSignalSpy& spy, int index, float param1, float param2 = 0.0f,
-                                    float param3 = 0.0f, float param4 = 0.0f);
+    static void _verifyRebootParams(const QSignalSpy& spy, int index, float param1, float param2 = 0.0f, float param3 = 0.0f, float param4 = 0.0f);
 };

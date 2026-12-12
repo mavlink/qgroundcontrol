@@ -5,10 +5,11 @@
 #if defined(QGC_HAS_ANY_GPU_PATH)
 
 #include <atomic>
-#include <gst/gst.h>
 #include <memory>
 #include <span>
 #include <vector>
+
+#include <gst/gst.h>
 
 #include <QtCore/QMutex>
 
@@ -44,8 +45,7 @@ public:
     bool deviceLost() const noexcept { return _deviceLost.load(std::memory_order_acquire); }
 
 protected:
-    constexpr GstContextBridgeBase(const char* api, std::span<const char* const> contextTypes,
-                                   const QLoggingCategory& (*logCategory)()) noexcept
+    constexpr GstContextBridgeBase(const char* api, std::span<const char* const> contextTypes, const QLoggingCategory& (*logCategory)()) noexcept
         : _apiName(api)
         , _contextTypes(contextTypes)
         , _category(logCategory)

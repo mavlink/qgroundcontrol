@@ -2,9 +2,10 @@
 
 #include <algorithm>
 #include <chrono>
-#include <gst/gst.h>
 #include <memory>
 #include <utility>
+
+#include <gst/gst.h>
 
 // gdbusintrospection.h's `signals` member collides with Qt's `signals` keyword macro.
 #pragma push_macro("signals")
@@ -224,20 +225,16 @@ bool Checker::run()
     }
 
     if (_failures == 0) {
-        qCInfo(GStreamerSelfTestLog).noquote() << QStringLiteral("GStreamer self-test passed in %1 ms: %2")
-                                                      .arg(elapsed.elapsed())
-                                                      .arg(_notes.join(QStringLiteral(", ")));
+        qCInfo(GStreamerSelfTestLog).noquote() << QStringLiteral("GStreamer self-test passed in %1 ms: %2").arg(elapsed.elapsed()).arg(_notes.join(QStringLiteral(", ")));
         return true;
     }
-    qCCritical(GStreamerSelfTestLog).noquote()
-        << QStringLiteral("GStreamer self-test failed %1 check(s) in %2 ms").arg(_failures).arg(elapsed.elapsed());
+    qCCritical(GStreamerSelfTestLog).noquote() << QStringLiteral("GStreamer self-test failed %1 check(s) in %2 ms").arg(_failures).arg(elapsed.elapsed());
     return false;
 }
 
 std::chrono::milliseconds Checker::_timeout() const
 {
-    return std::min(kPipelineTimeout,
-                    std::chrono::duration_cast<std::chrono::milliseconds>(_budget.remainingTimeAsDuration()));
+    return std::min(kPipelineTimeout, std::chrono::duration_cast<std::chrono::milliseconds>(_budget.remainingTimeAsDuration()));
 }
 
 void Checker::_fail(const QString& message)
@@ -250,8 +247,7 @@ QByteArray Checker::_readSample(const Sample& sample)
 {
     QFile file(QString::fromLatin1(sample.resource));
     if (!file.open(QIODevice::ReadOnly) || (file.size() == 0)) {
-        _fail(QStringLiteral("The %1 sample %2 is missing from the app's resources")
-                  .arg(QLatin1String(sample.codec), QLatin1String(sample.resource)));
+        _fail(QStringLiteral("The %1 sample %2 is missing from the app's resources").arg(QLatin1String(sample.codec), QLatin1String(sample.resource)));
         return {};
     }
     return file.readAll();
@@ -305,9 +301,8 @@ void Checker::_checkFeatures()
     // platform.
     const QList<MissingPluginFeature> missing = missingPluginFeatures(hasElementFactory);
     for (const MissingPluginFeature& feature : missing) {
-        _fail(
-            QStringLiteral("%1 unavailable: GStreamer elements %2 not found; their plugin is missing or failed to load")
-                .arg(feature.feature, feature.factories.join(QStringLiteral(", "))));
+        _fail(QStringLiteral("%1 unavailable: GStreamer elements %2 not found; their plugin is missing or failed to load")
+                  .arg(feature.feature, feature.factories.join(QStringLiteral(", "))));
     }
 }
 
@@ -315,8 +310,7 @@ void Checker::_checkTls()
 {
     GTlsBackend* const backend = g_tls_backend_get_default();
     if (!backend || !g_tls_backend_supports_tls(backend)) {
-        const QString where =
-            _runtime.gioModuleDir.isEmpty() ? QString() : QStringLiteral(" from ") + _runtime.gioModuleDir;
+        const QString where = _runtime.gioModuleDir.isEmpty() ? QString() : QStringLiteral(" from ") + _runtime.gioModuleDir;
         _fail(QStringLiteral("GIO has no TLS support: no TLS GIO module (gioopenssl, giognutls) loaded%1, so RTSP over "
                              "TLS and HTTPS sources fail")
                   .arg(where));
@@ -325,8 +319,7 @@ void Checker::_checkTls()
 
     GTlsDatabase* const database = g_tls_backend_get_default_database(backend);
     if (!database) {
-        _fail(QStringLiteral("GIO's TLS backend %1 has no certificate database, so no server certificate verifies")
-                  .arg(QLatin1String(G_OBJECT_TYPE_NAME(backend))));
+        _fail(QStringLiteral("GIO's TLS backend %1 has no certificate database, so no server certificate verifies").arg(QLatin1String(G_OBJECT_TYPE_NAME(backend))));
         return;
     }
     g_object_unref(database);
@@ -340,18 +333,16 @@ void Checker::_checkProxy()
     GIOExtensionPoint* const point = g_io_extension_point_lookup(G_PROXY_RESOLVER_EXTENSION_POINT_NAME);
     GIOExtension* const extension = point ? g_io_extension_point_get_extension_by_name(point, "libproxy") : nullptr;
     if (!extension) {
-        _fail(
-            QStringLiteral("The libproxy GIO module in %1 did not load: libproxy or a library it links is missing, so "
-                           "proxy settings are ignored")
-                .arg(_runtime.gioModuleDir));
+        _fail(QStringLiteral("The libproxy GIO module in %1 did not load: libproxy or a library it links is missing, so "
+                             "proxy settings are ignored")
+                  .arg(_runtime.gioModuleDir));
         return;
     }
 
     auto* const resolver = static_cast<GProxyResolver*>(g_object_new(g_io_extension_get_type(extension), nullptr));
     const auto unref = qScopeGuard([resolver] { g_object_unref(resolver); });
     if (!g_proxy_resolver_is_supported(resolver)) {
-        _fail(QStringLiteral("The libproxy GIO module in %1 loaded, but libproxy failed to start")
-                  .arg(_runtime.gioModuleDir));
+        _fail(QStringLiteral("The libproxy GIO module in %1 loaded, but libproxy failed to start").arg(_runtime.gioModuleDir));
         return;
     }
 
@@ -374,10 +365,9 @@ void Checker::_checkDecoding(const Sample& sample, const QByteArray& data)
         const ScopedDecoderOption forceSoftware(VideoDecoderOption::Software);
         const DecodeResult software = decodeSample(sample, data, _timeout());
         if (software.failure.isEmpty()) {
-            qCWarning(GStreamerSelfTestLog).noquote()
-                << QStringLiteral("%1 hardware decoding with %2 failed (%3); software decoding with %4 works")
-                       .arg(QLatin1String(sample.codec), result.decoders.join(QLatin1Char('+')), result.failure,
-                            software.decoders.join(QLatin1Char('+')));
+            qCWarning(GStreamerSelfTestLog).noquote() << QStringLiteral("%1 hardware decoding with %2 failed (%3); software decoding with %4 works")
+                                                             .arg(QLatin1String(sample.codec), result.decoders.join(QLatin1Char('+')), result.failure,
+                                                                  software.decoders.join(QLatin1Char('+')));
             result = software;
         } else {
             result.failure += QStringLiteral("; with software decoders forced: %1").arg(software.failure);
@@ -395,8 +385,7 @@ void Checker::_checkDecoding(const Sample& sample, const QByteArray& data)
         _notes.append(note);
         return;
     }
-    _fail(QStringLiteral("%1 decoding failed with decoders [%2]: %3")
-              .arg(QLatin1String(sample.codec), result.decoders.join(QStringLiteral(", ")), result.failure));
+    _fail(QStringLiteral("%1 decoding failed with decoders [%2]: %3").arg(QLatin1String(sample.codec), result.decoders.join(QStringLiteral(", ")), result.failure));
 }
 
 void Checker::_checkRecordings(const QByteArray& h264)
@@ -430,8 +419,7 @@ void Checker::_checkRecordings(const QByteArray& h264)
 
 }  // namespace
 
-QStringList bundledPluginIssues(const QList<RegisteredPlugin>& registered, const QString& pluginDir,
-                                const QStringList& pluginFiles)
+QStringList bundledPluginIssues(const QList<RegisteredPlugin>& registered, const QString& pluginDir, const QStringList& pluginFiles)
 {
     const QString bundleDir = normalizedPath(pluginDir) + QLatin1Char('/');
 
@@ -457,17 +445,15 @@ QStringList bundledPluginIssues(const QList<RegisteredPlugin>& registered, const
                                          "registry is stale")
                               .arg(plugin.name, file));
         } else if (plugin.blacklisted) {
-            issues.append(
-                QStringLiteral("Plugin %1 (%2) is blacklisted: it failed to load, typically because a library "
-                               "it links is missing from the bundle")
-                    .arg(plugin.name, file));
+            issues.append(QStringLiteral("Plugin %1 (%2) is blacklisted: it failed to load, typically because a library "
+                                         "it links is missing from the bundle")
+                              .arg(plugin.name, file));
         }
     }
 
     for (const QString& file : pluginFiles) {
         if (!registeredFiles.contains(pathKey(file))) {
-            issues.append(QStringLiteral("Plugin file %1 is not in GStreamer's registry: GStreamer failed to load it")
-                              .arg(normalizedPath(file)));
+            issues.append(QStringLiteral("Plugin file %1 is not in GStreamer's registry: GStreamer failed to load it").arg(normalizedPath(file)));
         }
     }
     return issues;
@@ -489,8 +475,7 @@ QString pluginScannerStartFailure(const QString& scanner)
         return QStringLiteral("did not exit within %1 ms").arg(timeoutMs);
     }
     if ((process.exitStatus() != QProcess::NormalExit) || (process.exitCode() != 1)) {
-        return QStringLiteral("exited with code 0x%1 where a working scanner exits with 1")
-            .arg(static_cast<quint32>(process.exitCode()), 0, 16);
+        return QStringLiteral("exited with code 0x%1 where a working scanner exits with 1").arg(static_cast<quint32>(process.exitCode()), 0, 16);
     }
     return {};
 }

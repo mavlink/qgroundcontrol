@@ -1,5 +1,10 @@
 #include "QGCCompressionTest.h"
 
+#include <algorithm>
+#include <atomic>
+#include <initializer_list>
+#include <vector>
+
 #include <QtConcurrent/QtConcurrent>
 #include <QtCore/QBuffer>
 #include <QtCore/QCollator>
@@ -15,11 +20,6 @@
 #include <QtCore/QTimer>
 #include <QtCore/QWaitCondition>
 #include <QtTest/QSignalSpy>
-
-#include <algorithm>
-#include <atomic>
-#include <initializer_list>
-#include <vector>
 
 #include "QGCCompression.h"
 #include "QGCCompressionJob.h"
@@ -47,9 +47,7 @@ void QGCCompressionTest::_testFormatDetection_data()
     QTest::addColumn<bool>("contentFallback");
     QTest::addColumn<int>("expected");
 
-    const auto addRow = [](const char *tag, const QString &path, bool fallback, QGCCompression::Format fmt) {
-        QTest::newRow(tag) << path << fallback << static_cast<int>(fmt);
-    };
+    const auto addRow = [](const char* tag, const QString& path, bool fallback, QGCCompression::Format fmt) { QTest::newRow(tag) << path << fallback << static_cast<int>(fmt); };
 
     addRow("zip", "file.zip", true, QGCCompression::Format::ZIP);
     addRow("7z", "file.7z", true, QGCCompression::Format::SEVENZ);
@@ -209,8 +207,7 @@ void QGCCompressionTest::_test7zFromResource()
     QTemporaryDir tempDir;
     const QString archiveResource = QStringLiteral(":/unittest/manifest.json.7z");
     const QString outputPath = tempDir.path() + "/7z_output";
-    QVERIFY2(QGCCompression::extractArchive(archiveResource, outputPath, QGCCompression::Format::SEVENZ),
-             "Failed to extract 7z from Qt resource");
+    QVERIFY2(QGCCompression::extractArchive(archiveResource, outputPath, QGCCompression::Format::SEVENZ), "Failed to extract 7z from Qt resource");
     QVERIFY2(QDir(outputPath).exists(), "Output directory not created");
     QDir outputDir(outputPath);
     QStringList files = outputDir.entryList(QDir::Files | QDir::NoDotAndDotDot);
@@ -224,8 +221,7 @@ void QGCCompressionTest::_testExtractArchiveAtomic()
     const QString zipResource = QStringLiteral(":/unittest/manifest.json.zip");
     const QString outputPath = tempDir.path() + "/atomic_output";
 
-    QVERIFY2(QGCCompression::extractArchiveAtomic(zipResource, outputPath),
-             "Failed to atomically extract ZIP from Qt resource");
+    QVERIFY2(QGCCompression::extractArchiveAtomic(zipResource, outputPath), "Failed to atomically extract ZIP from Qt resource");
     QVERIFY2(QDir(outputPath).exists(), "Output directory not created");
     QVERIFY2(QFile::exists(outputPath + "/manifest.json"), "manifest.json not extracted");
 }
@@ -244,8 +240,7 @@ void QGCCompressionTest::_testExtractArchiveAtomicReplacesExistingDirectory()
     staleFile.close();
     QVERIFY(QFile::exists(staleFilePath));
 
-    QVERIFY2(QGCCompression::extractArchiveAtomic(zipResource, outputPath),
-             "Atomic extraction into existing directory failed");
+    QVERIFY2(QGCCompression::extractArchiveAtomic(zipResource, outputPath), "Atomic extraction into existing directory failed");
     QVERIFY(QFile::exists(outputPath + "/manifest.json"));
     QVERIFY(!QFile::exists(staleFilePath));
 }
@@ -356,8 +351,7 @@ void QGCCompressionTest::_testListArchiveNaturalSort()
     std::sort(leadingZeros.begin(), leadingZeros.end(), collator);
     // Note: QCollator with numeric mode treats 001, 01, 1 as same value 1, so order depends on implementation
     // The key behavior is that 1 < 10, which is the main point
-    QVERIFY2(leadingZeros.indexOf("file10.txt") > leadingZeros.indexOf("file1.txt"),
-             "file10.txt should come after file1.txt in natural sort");
+    QVERIFY2(leadingZeros.indexOf("file10.txt") > leadingZeros.indexOf("file1.txt"), "file10.txt should come after file1.txt in natural sort");
 }
 
 void QGCCompressionTest::_testGetArchiveStats()
@@ -432,21 +426,19 @@ void QGCCompressionTest::_testExtractArchiveFiltered()
     // Test filter that accepts all files
     const QString outputDir1 = tempDir.path() + "/filtered_all";
     int extractedCount = 0;
-    bool success = QGCCompression::extractArchiveFiltered(
-        zipResource, outputDir1, [&extractedCount](const QGCCompression::ArchiveEntry& entry) -> bool {
-            Q_UNUSED(entry);
-            extractedCount++;
-            return true;  // Accept all
-        });
+    bool success = QGCCompression::extractArchiveFiltered(zipResource, outputDir1, [&extractedCount](const QGCCompression::ArchiveEntry& entry) -> bool {
+        Q_UNUSED(entry);
+        extractedCount++;
+        return true;  // Accept all
+    });
     QVERIFY2(success, "extractArchiveFiltered with accept-all filter failed");
     QVERIFY(extractedCount > 0);
     QVERIFY(QFile::exists(outputDir1 + "/manifest.json"));
     // Test filter that rejects all files
     const QString outputDir2 = tempDir.path() + "/filtered_none";
-    success = QGCCompression::extractArchiveFiltered(zipResource, outputDir2,
-                                                     [](const QGCCompression::ArchiveEntry&) -> bool {
-                                                         return false;  // Reject all
-                                                     });
+    success = QGCCompression::extractArchiveFiltered(zipResource, outputDir2, [](const QGCCompression::ArchiveEntry&) -> bool {
+        return false;  // Reject all
+    });
     QVERIFY2(success, "extractArchiveFiltered with reject-all filter should still succeed");
     // Directory should exist but be empty (or not created at all)
     QDir dir2(outputDir2);
@@ -457,36 +449,34 @@ void QGCCompressionTest::_testExtractArchiveFiltered()
     // Test filter by extension (only .json files)
     const QString outputDir3 = tempDir.path() + "/filtered_json";
     QStringList extractedNames;
-    success = QGCCompression::extractArchiveFiltered(
-        zipResource, outputDir3, [&extractedNames](const QGCCompression::ArchiveEntry& entry) -> bool {
-            if (entry.name.endsWith(".json")) {
-                extractedNames.append(entry.name);
-                return true;
-            }
-            return false;
-        });
+    success = QGCCompression::extractArchiveFiltered(zipResource, outputDir3, [&extractedNames](const QGCCompression::ArchiveEntry& entry) -> bool {
+        if (entry.name.endsWith(".json")) {
+            extractedNames.append(entry.name);
+            return true;
+        }
+        return false;
+    });
     QVERIFY(success);
     QVERIFY(extractedNames.contains("manifest.json"));
     // Test filter receives correct metadata
     bool metadataCorrect = true;
-    success =
-        QGCCompression::extractArchiveFiltered(zipResource, tempDir.path() + "/filtered_meta",
-                                               [&metadataCorrect](const QGCCompression::ArchiveEntry& entry) -> bool {
-                                                   if (entry.name == "manifest.json") {
-                                                       // Verify metadata is populated
-                                                       if (entry.size <= 0)
-                                                           metadataCorrect = false;
-                                                       if (entry.isDirectory)
-                                                           metadataCorrect = false;
-                                                   }
-                                                   return true;
-                                               });
+    success = QGCCompression::extractArchiveFiltered(zipResource, tempDir.path() + "/filtered_meta", [&metadataCorrect](const QGCCompression::ArchiveEntry& entry) -> bool {
+        if (entry.name == "manifest.json") {
+            // Verify metadata is populated
+            if (entry.size <= 0) {
+                metadataCorrect = false;
+            }
+            if (entry.isDirectory) {
+                metadataCorrect = false;
+            }
+        }
+        return true;
+    });
     QVERIFY(success);
     QVERIFY2(metadataCorrect, "Filter did not receive correct metadata");
     // Test with non-existent file
     expectLogMessage("Utilities.QGCCompression", QtWarningMsg, QRegularExpression("File does not exist"));
-    success = QGCCompression::extractArchiveFiltered("/nonexistent/file.zip", outputDir1,
-                                                     [](const QGCCompression::ArchiveEntry&) { return true; });
+    success = QGCCompression::extractArchiveFiltered("/nonexistent/file.zip", outputDir1, [](const QGCCompression::ArchiveEntry&) { return true; });
     QVERIFY(!success);
     verifyExpectedLogMessage();
 }
@@ -587,8 +577,7 @@ void QGCCompressionTest::_testDecompressFromResource()
     };
 
     std::vector<ResourceTest> resources = {
-        {":/unittest/manifest.json.gz", "manifest_gz.json", "GZIP"},
-        {":/unittest/manifest.json.xz", "manifest_xz.json", "XZ"},
+        {":/unittest/manifest.json.gz", "manifest_gz.json", "GZIP"},    {":/unittest/manifest.json.xz", "manifest_xz.json", "XZ"},
         {":/unittest/manifest.json.zst", "manifest_zst.json", "ZSTD"},
 #ifdef QGC_ENABLE_BZIP2
         {":/unittest/manifest.json.bz2", "manifest_bz2.json", "BZip2"},
@@ -599,8 +588,7 @@ void QGCCompressionTest::_testDecompressFromResource()
     };
     for (const auto& res : resources) {
         const QString outputFile = tempDir.path() + "/" + res.outputName;
-        QVERIFY2(QGCCompression::decompressFile(res.resource, outputFile),
-                 qPrintable(QString("Failed to decompress %1 file").arg(res.name)));
+        QVERIFY2(QGCCompression::decompressFile(res.resource, outputFile), qPrintable(QString("Failed to decompress %1 file").arg(res.name)));
         QVERIFY(QFile::exists(outputFile));
         QVERIFY(QFileInfo(outputFile).size() > 0);
     }
@@ -616,8 +604,7 @@ void QGCCompressionTest::_testDecompressData()
     };
 
     std::vector<ResourceTest> resources = {
-        {":/unittest/manifest.json.gz", "GZIP"},   {":/unittest/manifest.json.xz", "XZ"},
-        {":/unittest/manifest.json.zst", "ZSTD"},
+        {":/unittest/manifest.json.gz", "GZIP"},   {":/unittest/manifest.json.xz", "XZ"}, {":/unittest/manifest.json.zst", "ZSTD"},
 #ifdef QGC_ENABLE_BZIP2
         {":/unittest/manifest.json.bz2", "BZip2"},
 #endif
@@ -627,15 +614,13 @@ void QGCCompressionTest::_testDecompressData()
     };
     for (const auto& res : resources) {
         QFile resourceFile(res.resource);
-        QVERIFY2(resourceFile.open(QIODevice::ReadOnly),
-                 qPrintable(QString("Failed to open resource: %1").arg(res.resource)));
+        QVERIFY2(resourceFile.open(QIODevice::ReadOnly), qPrintable(QString("Failed to open resource: %1").arg(res.resource)));
         const QByteArray compressedData = resourceFile.readAll();
         resourceFile.close();
         QVERIFY2(!compressedData.isEmpty(), qPrintable(QString("Resource is empty: %1").arg(res.resource)));
         const QByteArray decompressed = QGCCompression::decompressData(compressedData);
         QVERIFY2(!decompressed.isEmpty(), qPrintable(QString("%1 decompression returned empty data").arg(res.name)));
-        QVERIFY2(decompressed.contains("\"name\""),
-                 qPrintable(QString("%1 decompressed content invalid").arg(res.name)));
+        QVERIFY2(decompressed.contains("\"name\""), qPrintable(QString("%1 decompressed content invalid").arg(res.name)));
     }
 }
 
@@ -679,15 +664,15 @@ void QGCCompressionTest::_testProgressCallbackExtract()
     qint64 lastProgress = 0;
     int callCount = 0;
     bool progressValid = true;
-    bool success = QGCCompression::extractArchive(zipResource, outputPath, QGCCompression::Format::ZIP,
-                                                  [&](qint64 bytesProcessed, qint64 totalBytes) -> bool {
-                                                      if (bytesProcessed < lastProgress)
-                                                          progressValid = false;
-                                                      lastProgress = bytesProcessed;
-                                                      callCount++;
-                                                      Q_UNUSED(totalBytes);
-                                                      return true;  // Continue
-                                                  });
+    bool success = QGCCompression::extractArchive(zipResource, outputPath, QGCCompression::Format::ZIP, [&](qint64 bytesProcessed, qint64 totalBytes) -> bool {
+        if (bytesProcessed < lastProgress) {
+            progressValid = false;
+        }
+        lastProgress = bytesProcessed;
+        callCount++;
+        Q_UNUSED(totalBytes);
+        return true;  // Continue
+    });
     QVERIFY2(success, "Archive extraction with progress callback failed");
     QVERIFY2(progressValid, "Progress values were invalid");
     // Note: callCount may be 0 for very small archives
@@ -748,13 +733,11 @@ void QGCCompressionTest::_testNonExistentInput()
     const QString outputPath = tempDir.path() + "/output";
     // Test decompressFile with non-existent input
     expectLogMessage("Utilities.QGCCompression", QtWarningMsg, QRegularExpression("File does not exist"));
-    QVERIFY2(!QGCCompression::decompressFile(nonExistent + ".gz", outputPath),
-             "decompressFile should fail for non-existent input");
+    QVERIFY2(!QGCCompression::decompressFile(nonExistent + ".gz", outputPath), "decompressFile should fail for non-existent input");
     verifyExpectedLogMessage();
     // Test extractArchive with non-existent archive
     expectLogMessage("Utilities.QGCCompression", QtWarningMsg, QRegularExpression("File does not exist"));
-    QVERIFY2(!QGCCompression::extractArchive(nonExistent + ".zip", outputPath),
-             "extractArchive should fail for non-existent archive");
+    QVERIFY2(!QGCCompression::extractArchive(nonExistent + ".zip", outputPath), "extractArchive should fail for non-existent archive");
     verifyExpectedLogMessage();
     // Test listArchive with non-existent file
     expectLogMessage("Utilities.QGCCompression", QtWarningMsg, QRegularExpression("File does not exist"));
@@ -982,8 +965,7 @@ void QGCCompressionTest::_testCompressionJobCancel()
     bool success = finishedArgs.at(0).toBool();
     if (!success) {
         // If cancelled, error string should indicate cancellation
-        QVERIFY(job.errorString().contains("cancel", Qt::CaseInsensitive) ||
-                job.errorString().isEmpty());  // May be empty if just didn't succeed
+        QVERIFY(job.errorString().contains("cancel", Qt::CaseInsensitive) || job.errorString().isEmpty());  // May be empty if just didn't succeed
     }
     // Test that cancel on non-running job is safe (no-op)
     job.cancel();  // Should not crash or emit signals
@@ -1081,8 +1063,7 @@ void QGCCompressionTest::_testThreadLocalState()
         thread1Done = true;
     });
     // Thread 2: Successful operation (should have no error)
-    QThread* t2 = QThread::create([&tempDir, &syncMutex, &thread1Ready, &thread1HasErrorState, &thread2ObservedThread1,
-                                   &thread2Error, &thread2ErrorString, &thread2Done]() {
+    QThread* t2 = QThread::create([&tempDir, &syncMutex, &thread1Ready, &thread1HasErrorState, &thread2ObservedThread1, &thread2Error, &thread2ErrorString, &thread2Done]() {
         {
             QMutexLocker locker(&syncMutex);
             if (!thread1HasErrorState) {
@@ -1211,8 +1192,7 @@ void QGCCompressionTest::_testSingleByteFile()
     QVERIFY(decompressed.size() > 0);
     QVERIFY(decompressed.size() < 1024);  // Should be a small manifest file
     // Test boundary: decompress with exact size limit matching actual size
-    const QByteArray exactLimit =
-        QGCCompression::decompressData(compressedData, QGCCompression::Format::Auto, decompressed.size());
+    const QByteArray exactLimit = QGCCompression::decompressData(compressedData, QGCCompression::Format::Auto, decompressed.size());
     QCOMPARE(exactLimit.size(), decompressed.size());
     // Test boundary: size limit of exactly 1 byte should fail for this file
     expectLogMessage("Utilities.QGClibarchive", QtWarningMsg, QRegularExpression("Size limit exceeded"));
@@ -1236,15 +1216,13 @@ void QGCCompressionTest::_testLargeFileDecompression()
     // Now test with a limit smaller than the actual size
     if (fullSize > 10) {
         expectLogMessage("Utilities.QGClibarchive", QtWarningMsg, QRegularExpression("Size limit exceeded"));
-        const QByteArray limitedDecompressed =
-            QGCCompression::decompressData(compressedData, QGCCompression::Format::Auto, 10);
+        const QByteArray limitedDecompressed = QGCCompression::decompressData(compressedData, QGCCompression::Format::Auto, 10);
         // Should return empty due to size limit exceeded
         QVERIFY(limitedDecompressed.isEmpty());
         verifyExpectedLogMessage();
     }
     // Test with limit larger than actual size (should succeed)
-    const QByteArray unlimitedDecompressed =
-        QGCCompression::decompressData(compressedData, QGCCompression::Format::Auto, fullSize * 2);
+    const QByteArray unlimitedDecompressed = QGCCompression::decompressData(compressedData, QGCCompression::Format::Auto, fullSize * 2);
     QCOMPARE(unlimitedDecompressed.size(), fullSize);
 }
 
@@ -1383,7 +1361,7 @@ void QGCCompressionTest::_benchmarkExtractZip()
     int iteration = 0;
     QBENCHMARK
     {
-    QTemporaryDir tempDir;
+        QTemporaryDir tempDir;
         const QString outputDir = tempDir.path() + QString("/bench_zip_%1").arg(iteration++);
         QGCCompression::extractArchive(zipResource, outputDir);
     }
@@ -1395,7 +1373,7 @@ void QGCCompressionTest::_benchmarkExtract7z()
     int iteration = 0;
     QBENCHMARK
     {
-    QTemporaryDir tempDir;
+        QTemporaryDir tempDir;
         const QString outputDir = tempDir.path() + QString("/bench_7z_%1").arg(iteration++);
         QGCCompression::extractArchive(archive, outputDir);
     }
@@ -1433,7 +1411,7 @@ void QGCCompressionTest::_benchmarkConcurrentExtraction()
     int baseIteration = 0;
     QBENCHMARK
     {
-    QTemporaryDir tempDir;
+        QTemporaryDir tempDir;
         QList<QFuture<bool>> futures;
         for (int i = 0; i < kNumExtractions; ++i) {
             const int iteration = baseIteration * kNumExtractions + i;
@@ -1458,7 +1436,8 @@ void QGCCompressionTest::_benchmarkListArchive()
     }
 }
 
-#include "UnitTest.h"
 #include <QtCore/QTemporaryDir>
+
+#include "UnitTest.h"
 
 UT_REGISTER_TEST_LIGHTWEIGHT(QGCCompressionTest, TestLabel::Unit, TestLabel::Utilities)

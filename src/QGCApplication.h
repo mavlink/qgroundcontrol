@@ -10,7 +10,9 @@
 #include <QtGui/QGuiApplication>
 
 namespace QGCCommandLineParser {
-    struct CommandLineParseResult;
+
+struct CommandLineParseResult;
+
 }
 
 class QQmlApplicationEngine;
@@ -42,8 +44,9 @@ class QGCApplication : public QGuiApplication
 
     /// Unit Test have access to creating and destroying singletons
     friend class UnitTest;
+
 public:
-    QGCApplication(int &argc, char *argv[], const QGCCommandLineParser::CommandLineParseResult &args);
+    QGCApplication(int& argc, char* argv[], const QGCCommandLineParser::CommandLineParseResult& args);
     ~QGCApplication();
 
     bool runningUnitTests() const { return _runningUnitTests; }
@@ -55,21 +58,21 @@ public:
 
     /// Used to report a missing Parameter. Warning will be displayed to user. Method may be called
     /// multiple times.
-    void reportMissingParameter(int componentId, const QString &name);
+    void reportMissingParameter(int componentId, const QString& name);
 
     /// @return true: Fake ui into showing mobile interface
     bool fakeMobile() const { return _fakeMobile; }
 
     void setLanguage();
-    QQuickWindow *mainRootWindow();
+    QQuickWindow* mainRootWindow();
     uint64_t msecsSinceBoot() const { return _msecsElapsedTime.elapsed(); }
 
     /// Registers the signal such that only the last duplicate signal added is left in the queue.
-    void addCompressedSignal(const QMetaMethod &method);
+    void addCompressedSignal(const QMetaMethod& method);
 
-    void removeCompressedSignal(const QMetaMethod &method);
+    void removeCompressedSignal(const QMetaMethod& method);
 
-    bool event(QEvent *e) final;
+    bool event(QEvent* e) final;
 
     static QString cachedParameterMetaDataFile();
     static QString cachedAirframeMetaDataFile();
@@ -80,13 +83,13 @@ public:
     void shutdown();
 
     /// Although public, these methods are internal and should only be called by UnitTest code
-    QQmlApplicationEngine *qmlAppEngine() const { return _qmlAppEngine; }
+    QQmlApplicationEngine* qmlAppEngine() const { return _qmlAppEngine; }
     /// UI test harnesses create their own QML engine; registering it here lets app-level
     /// messaging (showAppMessage) reach the test's MainWindow. Pass nullptr on teardown.
-    void setQmlAppEngine(QQmlApplicationEngine *engine)
+    void setQmlAppEngine(QQmlApplicationEngine* engine)
     {
         _qmlAppEngine = engine;
-        _mainRootWindow = nullptr;    // cached from the previous engine's root object
+        _mainRootWindow = nullptr;  // cached from the previous engine's root object
         _uiTestMode = (engine != nullptr);
     }
     /// showRebootAppMessage() debounces repeat messages (2 min). Tests reset the
@@ -94,7 +97,7 @@ public:
     void resetRebootMessageDebounce() { _lastRebootMessageTime = QTime(); }
 
 signals:
-    void languageChanged(const QLocale &locale);
+    void languageChanged(const QLocale& locale);
 
 public slots:
     void qmlAttemptWindowClose();
@@ -103,16 +106,16 @@ public slots:
     QLocale getCurrentLanguage() const { return _locale; }
 
     /// Show non-modal vehicle message to the user
-    void showCriticalVehicleMessage(const QString &message);
+    void showCriticalVehicleMessage(const QString& message);
 
     /// Show modal application message to the user
-    void showAppMessage(const QString &message, const QString &title = QString());
+    void showAppMessage(const QString& message, const QString& title = QString());
 
     /// Show modal application message to the user about the need for a reboot. Multiple messages will be supressed if they occur
     /// one after the other.
-    void showRebootAppMessage(const QString &message, const QString &title = QString());
+    void showRebootAppMessage(const QString& message, const QString& title = QString());
 
-    QGCImageProvider *qgcImageProvider();
+    QGCImageProvider* qgcImageProvider();
 
 private slots:
     /// Called when the delay timer fires to show the missing parameters warning
@@ -123,7 +126,7 @@ private slots:
     void _closeWithoutConfirmation();
 
 private:
-    bool compressEvent(QEvent *event, QObject *receiver, QPostEventList *postedEvents) final;
+    bool compressEvent(QEvent* event, QObject* receiver, QPostEventList* postedEvents) final;
 
     bool _initVideo();
 
@@ -132,26 +135,26 @@ private:
     /// Initialize the application for normal application boot. Or in other words we are not going to run unit tests.
     void _initForNormalAppBoot();
 
-    QObject *_rootQmlObject();
+    QObject* _rootQmlObject();
     bool _rebootMessageDebounced();
 
     bool _runningUnitTests = false;
     bool _simpleBootTest = false;
-    bool _uiTestMode = false;    ///< true: QML UI test harness registered its engine via setQmlAppEngine()
-    bool _fakeMobile = false;    ///< true: Fake ui into displaying mobile interface
-    bool _logOutput = false;    ///< true: Log Qt debug output to file
-    quint32 _systemId = 0;      ///< MAVLink system ID, 0 means not set
-    QTime _lastRebootMessageTime;    ///< showRebootAppMessage() debounce state
+    bool _uiTestMode = false;                                              ///< true: QML UI test harness registered its engine via setQmlAppEngine()
+    bool _fakeMobile = false;                                              ///< true: Fake ui into displaying mobile interface
+    bool _logOutput = false;                                               ///< true: Log Qt debug output to file
+    quint32 _systemId = 0;                                                 ///< MAVLink system ID, 0 means not set
+    QTime _lastRebootMessageTime;                                          ///< showRebootAppMessage() debounce state
 
-    static constexpr int _missingParamsDelayedDisplayTimerTimeout = 1000;   ///< Timeout to wait for next missing fact to come in before display
-    QTimer _missingParamsDelayedDisplayTimer;                               ///< Timer use to delay missing fact display
-    QList<QPair<int,QString>> _missingParams;                               ///< List of missing parameter component id:name
+    static constexpr int _missingParamsDelayedDisplayTimerTimeout = 1000;  ///< Timeout to wait for next missing fact to come in before display
+    QTimer _missingParamsDelayedDisplayTimer;                              ///< Timer use to delay missing fact display
+    QList<QPair<int, QString>> _missingParams;                             ///< List of missing parameter component id:name
 
-    QQmlApplicationEngine *_qmlAppEngine = nullptr;
-    bool _settingsUpgraded = false;    ///< true: Settings format has been upgrade to new version
-    QQuickWindow *_mainRootWindow = nullptr;
-    QTranslator _qgcTranslatorSourceCode;           ///< translations for source code C++/Qml
-    QTranslator _qgcTranslatorQtLibs;               ///< tranlsations for Qt libraries
+    QQmlApplicationEngine* _qmlAppEngine = nullptr;
+    bool _settingsUpgraded = false;        ///< true: Settings format has been upgrade to new version
+    QQuickWindow* _mainRootWindow = nullptr;
+    QTranslator _qgcTranslatorSourceCode;  ///< translations for source code C++/Qml
+    QTranslator _qgcTranslatorQtLibs;      ///< tranlsations for Qt libraries
     QLocale _locale;
     bool _error = false;
     bool _showErrorsInToolbar = false;
@@ -165,13 +168,13 @@ private:
     {
     public:
         CompressedSignalList() {}
-        void add(const QMetaMethod &method);
-        void remove(const QMetaMethod &method);
-        bool contains(const QMetaObject *metaObject, int signalIndex);
+        void add(const QMetaMethod& method);
+        void remove(const QMetaMethod& method);
+        bool contains(const QMetaObject* metaObject, int signalIndex);
 
     private:
         /// Returns a signal index that is can be compared to QMetaCallEvent.signalId
-        static int _signalIndex(const QMetaMethod &method);
+        static int _signalIndex(const QMetaMethod& method);
 
         QMap<const QMetaObject*, QSet<int>> _signalMap;
 
@@ -180,7 +183,7 @@ private:
 
     CompressedSignalList _compressedSignals;
 
-    const QString _settingsVersionKey = QStringLiteral("SettingsVersion"); ///< Settings key which hold settings version
+    const QString _settingsVersionKey = QStringLiteral("SettingsVersion");  ///< Settings key which hold settings version
 
     const QString _qgcImageProviderId = QStringLiteral("QGCImages");
 };

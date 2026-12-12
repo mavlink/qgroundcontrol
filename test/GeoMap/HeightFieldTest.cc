@@ -1,10 +1,10 @@
 #include "HeightFieldTest.h"
 
-#include <QtCore/QRegularExpression>
-#include <QtTest/QSignalSpy>
-
 #include <algorithm>
 #include <cmath>
+
+#include <QtCore/QRegularExpression>
+#include <QtTest/QSignalSpy>
 
 #include "Benchmarking.h"
 #include "HeightField.h"
@@ -135,7 +135,7 @@ void HeightFieldTest::_clampAtTileEdges()
 
     // Beyond the outermost sample centers the height clamps to the edge value
     const double half = worldSize() / 2.0;
-    QCOMPARE(field.heightAt(QPointF(-half, half)), 0.0);    // NW corner: h(0,0)
+    QCOMPARE(field.heightAt(QPointF(-half, half)), 0.0);     // NW corner: h(0,0)
     QCOMPARE(field.heightAt(QPointF(-half, -half)), 120.0);  // SW corner: h(3,0)
     QCOMPARE(field.heightAt(QPointF(0.0, -half)), 135.0);    // south edge, between h(3,1) and h(3,2)
 

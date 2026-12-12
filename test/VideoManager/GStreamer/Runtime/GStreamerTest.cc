@@ -1,7 +1,8 @@
 #include "GStreamerTest.h"
 
-#include <gst/gst.h>
 #include <memory>
+
+#include <gst/gst.h>
 
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
@@ -49,8 +50,7 @@ void GStreamerTest::_testIsHardwareDecoderFactory()
     if (factoryName == QLatin1StringView(GstTest::kStubDecoderName)) {
         QVERIFY(GstTest::registerStubDecoder());
     }
-    const GStreamer::GstFactoryPtr factory =
-        GStreamer::adoptFactory(gst_element_factory_find(factoryName.toUtf8().constData()));
+    const GStreamer::GstFactoryPtr factory = GStreamer::adoptFactory(gst_element_factory_find(factoryName.toUtf8().constData()));
     if (!factory) {
         QSKIP(qPrintable(QStringLiteral("Decoder factory not installed: %1").arg(factoryName)));
     }
@@ -76,8 +76,7 @@ void GStreamerTest::_testDecoderFamilyForFactory_data()
     // Hardware, but no family to force: no sink takes its VulkanImage memory.
     QTest::newRow("vulkan") << QStringLiteral("vulkanh264dec") << int(VideoDecoderOption::Default);
     QTest::newRow("software-with-nv") << QStringLiteral("avdec_wnv1") << int(VideoDecoderOption::Default);
-    QTest::newRow("android-mediacodec") << QStringLiteral("amcviddec-c2qtiavcdecoder")
-                                        << int(VideoDecoderOption::Default);
+    QTest::newRow("android-mediacodec") << QStringLiteral("amcviddec-c2qtiavcdecoder") << int(VideoDecoderOption::Default);
 }
 
 void GStreamerTest::_testDecoderFamilyForFactory()
@@ -92,8 +91,7 @@ void GStreamerTest::_testAvailableDecoderFamilies()
 {
     QList<VideoDecoderOption> installed;
     GStreamer::forEachVideoDecoderFactory(GST_RANK_NONE, [&installed](GstElementFactory* factory) {
-        const auto family =
-            GStreamer::decoderFamilyForFactory(gst_plugin_feature_get_name(GST_PLUGIN_FEATURE(factory)));
+        const auto family = GStreamer::decoderFamilyForFactory(gst_plugin_feature_get_name(GST_PLUGIN_FEATURE(factory)));
         if ((family != VideoDecoderOption::Default) && !installed.contains(family)) {
             installed.append(family);
         }
@@ -106,8 +104,7 @@ void GStreamerTest::_testAvailableDecoderFamilies()
     settings->pruneUnavailableDecoders();
     const QVariantList offered = settings->forceVideoDecoder()->enumValues();
     for (const VideoDecoderOption family :
-         {VideoDecoderOption::NVIDIA, VideoDecoderOption::VAAPI, VideoDecoderOption::DirectX3D,
-          VideoDecoderOption::VideoToolbox, VideoDecoderOption::Intel}) {
+         {VideoDecoderOption::NVIDIA, VideoDecoderOption::VAAPI, VideoDecoderOption::DirectX3D, VideoDecoderOption::VideoToolbox, VideoDecoderOption::Intel}) {
         QCOMPARE(offered.contains(QVariant(static_cast<int>(family))), installed.contains(family));
     }
 }
@@ -141,8 +138,7 @@ void GStreamerTest::_testLogDecoderRanks()
 
     // A header, then a line per decoder, best ranked first.
     ignoreLogMessage("Video.GStreamer.DecoderRanks", QtDebugMsg, QRegularExpression(QStringLiteral("^  ")));
-    expectLogMessage("Video.GStreamer.DecoderRanks", QtDebugMsg,
-                     QRegularExpression(QStringLiteral("^Video decoder ranks:$")));
+    expectLogMessage("Video.GStreamer.DecoderRanks", QtDebugMsg, QRegularExpression(QStringLiteral("^Video decoder ranks:$")));
     GStreamer::logDecoderRanks();
     verifyExpectedLogMessage();
 }
@@ -154,8 +150,7 @@ void GStreamerTest::_testCompleteInitNamesBlacklistedPlugins()
 
     // A feature's element is missing, as when its plugin could not be loaded: GStreamer keeps such a file in the
     // registry as a plugin with the blacklisted flag.
-    const GStreamer::GstFeaturePtr feature =
-        GStreamer::adoptFeature(gst_registry_lookup_feature(registry, "tcpclientsrc"));
+    const GStreamer::GstFeaturePtr feature = GStreamer::adoptFeature(gst_registry_lookup_feature(registry, "tcpclientsrc"));
     QVERIFY(feature);
     auto* const blacklisted = GST_PLUGIN(g_object_new(GST_TYPE_PLUGIN, nullptr));
     GST_OBJECT_FLAG_SET(blacklisted, GST_PLUGIN_FLAG_BLACKLISTED);
@@ -169,13 +164,10 @@ void GStreamerTest::_testCompleteInitNamesBlacklistedPlugins()
     });
     QVERIFY(added);
 
-    expectLogMessage("Video.GStreamer.GStreamer", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^TCP video unavailable.*tcpclientsrc")));
+    expectLogMessage("Video.GStreamer.GStreamer", QtWarningMsg, QRegularExpression(QStringLiteral("^TCP video unavailable.*tcpclientsrc")));
     // The fake plugin has no file; the host's own blacklisted plugins have one.
-    ignoreLogMessage("Video.GStreamer.GStreamer", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Blacklisted plugin: .*file: [^(]")));
-    expectLogMessage("Video.GStreamer.GStreamer", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Blacklisted plugin: .*file: \\(null\\)")));
+    ignoreLogMessage("Video.GStreamer.GStreamer", QtWarningMsg, QRegularExpression(QStringLiteral("^Blacklisted plugin: .*file: [^(]")));
+    expectLogMessage("Video.GStreamer.GStreamer", QtWarningMsg, QRegularExpression(QStringLiteral("^Blacklisted plugin: .*file: \\(null\\)")));
     QVERIFY(GStreamer::completeInit());
     verifyExpectedLogMessage();
     verifyExpectedLogMessage();
@@ -197,8 +189,7 @@ void GStreamerTest::_testVideoBackendForwards()
     QVERIFY(qobject_cast<GstVideoReceiver*>(receiver.get()));
     {
         VideoTestHelpers::FactRestorer restorer;
-        restorer.set(SettingsManager::instance()->videoSettings()->videoBackend(),
-                     VideoSettings::VideoBackendQtMultimedia);
+        restorer.set(SettingsManager::instance()->videoSettings()->videoBackend(), VideoSettings::VideoBackendQtMultimedia);
         const std::unique_ptr<VideoReceiver> chosen(backend.createReceiver(nullptr));
         QVERIFY(qobject_cast<QtMultimediaVideoReceiver*>(chosen.get()));
     }
@@ -217,18 +208,15 @@ void GStreamerTest::_testVideoBackendRunsInOrder()
     QCOMPARE(backend.state(), GStreamerVideoBackend::State::Unprepared);
 
     // Nothing to self-test before GStreamer runs.
-    expectLogMessage("Video.GStreamer.VideoBackend", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^GStreamer self-test")));
+    expectLogMessage("Video.GStreamer.VideoBackend", QtWarningMsg, QRegularExpression(QStringLiteral("^GStreamer self-test")));
     QVERIFY(!backend.selfTest());
     verifyExpectedLogMessage();
 
     // A setup that fails isn't retried: gst_init() can't be undone.
     VideoBackend::InitParams params;
     params.environment = {.ok = false, .error = QStringLiteral("test")};
-    expectLogMessage("Video.GStreamer.VideoBackend", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Initializing GStreamer without preparing")));
-    expectLogMessage("Video.GStreamer.GStreamer", QtCriticalMsg,
-                     QRegularExpression(QStringLiteral("^Invalid GStreamer environment configuration")));
+    expectLogMessage("Video.GStreamer.VideoBackend", QtWarningMsg, QRegularExpression(QStringLiteral("^Initializing GStreamer without preparing")));
+    expectLogMessage("Video.GStreamer.GStreamer", QtCriticalMsg, QRegularExpression(QStringLiteral("^Invalid GStreamer environment configuration")));
     QVERIFY(!backend.initialize(params));
     verifyExpectedLogMessage();
     verifyExpectedLogMessage();
@@ -236,8 +224,7 @@ void GStreamerTest::_testVideoBackendRunsInOrder()
     QVERIFY(!backend.initialize(VideoBackend::InitParams()));
     QCOMPARE(backend.state(), GStreamerVideoBackend::State::Failed);
 
-    expectLogMessage("Video.GStreamer.VideoBackend", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^GStreamer self-test")));
+    expectLogMessage("Video.GStreamer.VideoBackend", QtWarningMsg, QRegularExpression(QStringLiteral("^GStreamer self-test")));
     QVERIFY(!backend.selfTest());
     verifyExpectedLogMessage();
 

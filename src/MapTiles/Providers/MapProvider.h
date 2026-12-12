@@ -12,7 +12,8 @@ static constexpr const quint32 QGC_AVERAGE_TILE_SIZE = 13652;
 class MapProvider
 {
 public:
-    enum MapStyle {
+    enum MapStyle
+    {
         NoMap = 0,
         StreetMap,
         SatelliteMapDay,
@@ -27,8 +28,7 @@ public:
         CustomMap = 100
     };
 
-    MapProvider(const QString &mapName, const QString &referrer, const QString &imageFormat, quint32 averageSize = QGC_AVERAGE_TILE_SIZE,
-                MapStyle mapStyle = CustomMap);
+    MapProvider(const QString& mapName, const QString& referrer, const QString& imageFormat, quint32 averageSize = QGC_AVERAGE_TILE_SIZE, MapStyle mapStyle = CustomMap);
     virtual ~MapProvider();
 
     QUrl getTileURL(int x, int y, int zoom) const;
@@ -63,9 +63,7 @@ public:
     /// records which data version its tiles of this provider belong to.
     virtual bool hasDataVersion() const { return false; }
 
-    virtual QGCTileSet getTileCount(int zoom, double topleftLon,
-                                    double topleftLat, double bottomRightLon,
-                                    double bottomRightLat) const;
+    virtual QGCTileSet getTileCount(int zoom, double topleftLon, double topleftLat, double bottomRightLon, double bottomRightLat) const;
 
 protected:
     QString _tileXYToQuadKey(int tileX, int tileY, int levelOfDetail) const;

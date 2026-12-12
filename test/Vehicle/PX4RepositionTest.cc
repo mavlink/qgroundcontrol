@@ -7,7 +7,9 @@
 #include "Vehicle.h"
 
 namespace {
+
 constexpr double kAltitudeChange = 5.0;
+
 }  // namespace
 
 void PX4RepositionTest::_verifyRepositionCommandInt(float yaw, float amslAltitude)
@@ -83,8 +85,7 @@ void PX4RepositionTest::_changeAltitudeSendsCommandInt()
 {
     QVERIFY(vehicle());
     // Home position arrives on MockLink's first 1Hz tick and is required to compute the AMSL target
-    QVERIFY_TRUE_WAIT(vehicle()->homePosition().isValid() && !qIsNaN(vehicle()->homePosition().altitude()),
-                      TestTimeout::shortMs());
+    QVERIFY_TRUE_WAIT(vehicle()->homePosition().isValid() && !qIsNaN(vehicle()->homePosition().altitude()), TestTimeout::shortMs());
 
     const double expectedAltitude = _changedAmslAltitude(kAltitudeChange);
 
@@ -98,8 +99,7 @@ void PX4RepositionTest::_changeAltitudeSendsCommandInt()
 void PX4RepositionTest::_changeAltitudeAfterPauseSendsCommandInt()
 {
     QVERIFY(vehicle());
-    QVERIFY_TRUE_WAIT(vehicle()->homePosition().isValid() && !qIsNaN(vehicle()->homePosition().altitude()),
-                      TestTimeout::shortMs());
+    QVERIFY_TRUE_WAIT(vehicle()->homePosition().isValid() && !qIsNaN(vehicle()->homePosition().altitude()), TestTimeout::shortMs());
 
     const double expectedAltitude = _changedAmslAltitude(kAltitudeChange);
 
@@ -125,8 +125,7 @@ void PX4RepositionTest::_pauseBeforePx4_1_12SendsCommandLong()
     expectAppMessage(QRegularExpression(QStringLiteral("MAV_CMD_DO_REPOSITION.*not supported")));
     vehicle()->pauseVehicle();
     QVERIFY_TRUE_WAIT(mockLink()->receivedMavCommandCount(MAV_CMD_DO_REPOSITION) == 1, TestTimeout::longMs());
-    QVERIFY_TRUE_WAIT(!vehicle()->isMavCommandPending(vehicle()->defaultComponentId(), MAV_CMD_DO_REPOSITION),
-                      TestTimeout::longMs());
+    QVERIFY_TRUE_WAIT(!vehicle()->isMavCommandPending(vehicle()->defaultComponentId(), MAV_CMD_DO_REPOSITION), TestTimeout::longMs());
     verifyExpectedLogMessage();
     QCOMPARE(mockLink()->receivedMavlinkMessageCount(MAVLINK_MSG_ID_COMMAND_INT), 0);
 

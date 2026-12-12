@@ -42,8 +42,7 @@ public:
     /// Sends stream caps for raw @p format frames of @p width x @p height, then a segment.
     void setCaps(const char* format, int width, int height)
     {
-        (void) gst_video_info_set_format(&_info, gst_video_format_from_string(format), static_cast<guint>(width),
-                                         static_cast<guint>(height));
+        (void) gst_video_info_set_format(&_info, gst_video_format_from_string(format), static_cast<guint>(width), static_cast<guint>(height));
         gst_harness_set_src_caps(_harness, gst_video_info_to_caps(&_info));
     }
 
@@ -63,8 +62,7 @@ public:
     {
         GstSegment segment;
         gst_segment_init(&segment, GST_FORMAT_TIME);
-        return pushEvent(gst_event_new_stream_start("qgc-harness-restart")) &&
-               pushEvent(gst_event_new_segment(&segment));
+        return pushEvent(gst_event_new_stream_start("qgc-harness-restart")) && pushEvent(gst_event_new_segment(&segment));
     }
 
     static void deliver(QVideoSink& videoSink) { QCoreApplication::sendPostedEvents(&videoSink, QEvent::MetaCall); }
@@ -108,14 +106,11 @@ void GstQgcSinkHarnessTest::_testBinAppliesOrientationTag_data()
     QTest::addColumn<bool>("mirrored");
 
     QTest::newRow("rotate-90") << QStringLiteral("rotate-90") << false << int(QtVideo::Rotation::Clockwise90) << false;
-    QTest::newRow("rotate-180") << QStringLiteral("rotate-180") << false << int(QtVideo::Rotation::Clockwise180)
-                                << false;
+    QTest::newRow("rotate-180") << QStringLiteral("rotate-180") << false << int(QtVideo::Rotation::Clockwise180) << false;
     // Flipped, then turned 90 degrees clockwise: Qt turns first, so that's 270 degrees, then mirrored.
-    QTest::newRow("flip-rotate-90") << QStringLiteral("flip-rotate-90") << false << int(QtVideo::Rotation::Clockwise270)
-                                    << true;
+    QTest::newRow("flip-rotate-90") << QStringLiteral("flip-rotate-90") << false << int(QtVideo::Rotation::Clockwise270) << true;
     // The tag belongs to the stream it came with.
-    QTest::newRow("new-stream-untagged") << QStringLiteral("rotate-90") << true << int(QtVideo::Rotation::None)
-                                         << false;
+    QTest::newRow("new-stream-untagged") << QStringLiteral("rotate-90") << true << int(QtVideo::Rotation::None) << false;
 }
 
 void GstQgcSinkHarnessTest::_testBinAppliesOrientationTag()
@@ -131,8 +126,7 @@ void GstQgcSinkHarnessTest::_testBinAppliesOrientationTag()
     harness.setCaps("I420", 64, 48);
 
     // The tag has to cross the bin's converter to reach the sink.
-    QVERIFY(
-        harness.pushEvent(gst_event_new_tag(gst_tag_list_new(GST_TAG_IMAGE_ORIENTATION, qPrintable(tag), nullptr))));
+    QVERIFY(harness.pushEvent(gst_event_new_tag(gst_tag_list_new(GST_TAG_IMAGE_ORIENTATION, qPrintable(tag), nullptr))));
     if (restartStream) {
         QVERIFY(harness.restartStream());
     }

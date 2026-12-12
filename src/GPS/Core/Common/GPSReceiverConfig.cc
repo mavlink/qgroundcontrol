@@ -11,8 +11,7 @@
 GPSReceiverConfigError gpsValidateBaseStationConfig(const GPSBaseStationConfig& config)
 {
     if (const auto* averaging = std::get_if<GPSBaseStationConfig::ReceiverAveraging>(&config.mode)) {
-        if (averaging->maximumDuration < std::chrono::seconds{1} ||
-            averaging->maximumDuration > std::chrono::hours{1}) {
+        if (averaging->maximumDuration < std::chrono::seconds{1} || averaging->maximumDuration > std::chrono::hours{1}) {
             return GPSReceiverConfigError::InvalidReceiverAveraging;
         }
         return GPSReceiverConfigError::None;
@@ -20,18 +19,15 @@ GPSReceiverConfigError gpsValidateBaseStationConfig(const GPSBaseStationConfig& 
     if (const auto* fixed = std::get_if<GPSBaseStationConfig::Fixed>(&config.mode)) {
         const auto& position = fixed->position;
         const double altitudeCm = position.altitudeMeters * 100.0;
-        if (!std::isfinite(position.latitudeDegrees) || std::abs(position.latitudeDegrees) > 90.0 ||
-            !std::isfinite(position.longitudeDegrees) || std::abs(position.longitudeDegrees) > 180.0 ||
-            !std::isfinite(altitudeCm) || altitudeCm < (std::numeric_limits<int32_t>::min)() ||
-            altitudeCm > (std::numeric_limits<int32_t>::max)() ||
-            !GPSProtocolMath::tenthMillimeters(fixed->accuracyMeters)) {
+        if (!std::isfinite(position.latitudeDegrees) || std::abs(position.latitudeDegrees) > 90.0 || !std::isfinite(position.longitudeDegrees) ||
+            std::abs(position.longitudeDegrees) > 180.0 || !std::isfinite(altitudeCm) || altitudeCm < (std::numeric_limits<int32_t>::min)() ||
+            altitudeCm > (std::numeric_limits<int32_t>::max)() || !GPSProtocolMath::tenthMillimeters(fixed->accuracyMeters)) {
             return GPSReceiverConfigError::InvalidFixedBase;
         }
     } else {
         const auto& survey = std::get<GPSBaseStationConfig::SurveyIn>(config.mode);
         const auto accuracyUnits = GPSProtocolMath::tenthMillimeters(survey.accuracyMeters);
-        if (!accuracyUnits || *accuracyUnits < 1 || survey.duration < std::chrono::seconds{1} ||
-            survey.duration > std::chrono::seconds((std::numeric_limits<uint32_t>::max)())) {
+        if (!accuracyUnits || *accuracyUnits < 1 || survey.duration < std::chrono::seconds{1} || survey.duration > std::chrono::seconds((std::numeric_limits<uint32_t>::max)())) {
             return GPSReceiverConfigError::InvalidSurveyIn;
         }
     }
@@ -41,15 +37,13 @@ GPSReceiverConfigError gpsValidateBaseStationConfig(const GPSBaseStationConfig& 
 namespace {
 
 /// The options @a config requests, for a family qualified for its role.
-GPSReceiverConfigError validateOptions(const GPSReceiverConfig& config, const GPSReceiverCapabilities& capabilities,
-                                       bool passive)
+GPSReceiverConfigError validateOptions(const GPSReceiverConfig& config, const GPSReceiverCapabilities& capabilities, bool passive)
 {
     if (config.allowPersistentChanges && !capabilities.persistentConfiguration) {
         return GPSReceiverConfigError::UnsupportedPersistentConfiguration;
     }
     if (!passive) {
-        if ((std::holds_alternative<GPSBaseStationConfig::ReceiverAveraging>(config.base.mode) &&
-             !capabilities.receiverAveraging) ||
+        if ((std::holds_alternative<GPSBaseStationConfig::ReceiverAveraging>(config.base.mode) && !capabilities.receiverAveraging) ||
             (std::holds_alternative<GPSBaseStationConfig::SurveyIn>(config.base.mode) && !capabilities.surveyIn)) {
             return GPSReceiverConfigError::UnsupportedBaseMode;
         }
@@ -84,29 +78,24 @@ GPSReceiverConfigError gpsValidateReceiverConfig(GPSType type, const GPSReceiver
 QString gpsReceiverConfigErrorText(GPSReceiverConfigError error)
 {
     switch (error) {
-        case GPSReceiverConfigError::None:
-            return {};
-        case GPSReceiverConfigError::UnknownReceiver:
-            return QCoreApplication::translate("GPSReceiverConfig", "Unsupported GPS receiver type");
-        case GPSReceiverConfigError::InvalidFixedBase:
-            return QCoreApplication::translate("GPSReceiverConfig", "Enter a valid fixed base position and accuracy");
-        case GPSReceiverConfigError::InvalidSurveyIn:
-            return QCoreApplication::translate("GPSReceiverConfig", "Enter a valid survey-in accuracy and duration");
-        case GPSReceiverConfigError::UnsupportedBaseMode:
-            return QCoreApplication::translate("GPSReceiverConfig",
-                                               "This receiver does not support the selected base mode");
-        case GPSReceiverConfigError::InvalidReceiverAveraging:
-            return QCoreApplication::translate("GPSReceiverConfig",
-                                               "Enter a receiver averaging duration between 1 and 3600 seconds");
-        case GPSReceiverConfigError::InvalidBaudRate:
-            return QCoreApplication::translate(
-                "GPSReceiverConfig", "Select a valid serial baud rate; passive input requires an explicit rate");
-        case GPSReceiverConfigError::UnsupportedPersistentConfiguration:
-            return QCoreApplication::translate("GPSReceiverConfig",
-                                               "This driver does not support persistent receiver configuration");
-        case GPSReceiverConfigError::UnsupportedCompactObservations:
-            return QCoreApplication::translate("GPSReceiverConfig",
-                                               "This receiver cannot send compact (MSM4) RTCM corrections");
+    case GPSReceiverConfigError::None:
+        return {};
+    case GPSReceiverConfigError::UnknownReceiver:
+        return QCoreApplication::translate("GPSReceiverConfig", "Unsupported GPS receiver type");
+    case GPSReceiverConfigError::InvalidFixedBase:
+        return QCoreApplication::translate("GPSReceiverConfig", "Enter a valid fixed base position and accuracy");
+    case GPSReceiverConfigError::InvalidSurveyIn:
+        return QCoreApplication::translate("GPSReceiverConfig", "Enter a valid survey-in accuracy and duration");
+    case GPSReceiverConfigError::UnsupportedBaseMode:
+        return QCoreApplication::translate("GPSReceiverConfig", "This receiver does not support the selected base mode");
+    case GPSReceiverConfigError::InvalidReceiverAveraging:
+        return QCoreApplication::translate("GPSReceiverConfig", "Enter a receiver averaging duration between 1 and 3600 seconds");
+    case GPSReceiverConfigError::InvalidBaudRate:
+        return QCoreApplication::translate("GPSReceiverConfig", "Select a valid serial baud rate; passive input requires an explicit rate");
+    case GPSReceiverConfigError::UnsupportedPersistentConfiguration:
+        return QCoreApplication::translate("GPSReceiverConfig", "This driver does not support persistent receiver configuration");
+    case GPSReceiverConfigError::UnsupportedCompactObservations:
+        return QCoreApplication::translate("GPSReceiverConfig", "This receiver cannot send compact (MSM4) RTCM corrections");
     }
     return QCoreApplication::translate("GPSReceiverConfig", "Invalid GPS receiver configuration");
 }
@@ -140,15 +129,13 @@ QString gpsDetectedReceiverConfigError(GPSType detected, const GPSReceiverConfig
     const QString receiver = name.isEmpty() ? QCoreApplication::translate("GPSReceiverConfig", "unknown") : name;
     if (error == GPSReceiverConfigError::UnsupportedBaseMode) {
         const QString mode = std::holds_alternative<GPSBaseStationConfig::ReceiverAveraging>(config.base.mode)
-                                 ? QCoreApplication::translate("GPSReceiverConfig", "receiver-managed averaging")
-                             : std::holds_alternative<GPSBaseStationConfig::SurveyIn>(config.base.mode)
-                                 ? QCoreApplication::translate("GPSReceiverConfig", "survey-in")
-                                 : QCoreApplication::translate("GPSReceiverConfig", "a fixed base position");
+            ? QCoreApplication::translate("GPSReceiverConfig", "receiver-managed averaging")
+            : std::holds_alternative<GPSBaseStationConfig::SurveyIn>(config.base.mode)
+            ? QCoreApplication::translate("GPSReceiverConfig", "survey-in")
+            : QCoreApplication::translate("GPSReceiverConfig", "a fixed base position");
         //: %1 is a receiver manufacturer, such as Septentrio; %2 is a base mode, such as survey-in
-        return QCoreApplication::translate("GPSReceiverConfig", "Detected %1 receiver does not support %2")
-            .arg(receiver, mode);
+        return QCoreApplication::translate("GPSReceiverConfig", "Detected %1 receiver does not support %2").arg(receiver, mode);
     }
     //: %1 is a receiver manufacturer; %2 explains the unsupported request
-    return QCoreApplication::translate("GPSReceiverConfig", "Detected %1 receiver: %2")
-        .arg(receiver, gpsReceiverConfigErrorText(error));
+    return QCoreApplication::translate("GPSReceiverConfig", "Detected %1 receiver: %2").arg(receiver, gpsReceiverConfigErrorText(error));
 }

@@ -16,8 +16,7 @@ void JsonSchemaValidatorTest::_validActuatorsExampleValidates_test()
     QCOMPARE(parseError.error, QJsonParseError::NoError);
 
     QString errorString;
-    const bool ok = JsonSchemaValidator::validate(
-        doc, QStringLiteral(":/json/component_metadata/actuators.schema.json"), errorString);
+    const bool ok = JsonSchemaValidator::validate(doc, QStringLiteral(":/json/component_metadata/actuators.schema.json"), errorString);
     QVERIFY2(ok, qPrintable(errorString));
     QVERIFY(errorString.isEmpty());
 }
@@ -30,8 +29,7 @@ void JsonSchemaValidatorTest::_malformedObjectFailsValidation_test()
     const QJsonDocument doc(malformed);
 
     QString errorString;
-    const bool ok = JsonSchemaValidator::validate(
-        doc, QStringLiteral(":/json/component_metadata/parameter.schema.json"), errorString);
+    const bool ok = JsonSchemaValidator::validate(doc, QStringLiteral(":/json/component_metadata/parameter.schema.json"), errorString);
     QVERIFY(!ok);
     QVERIFY(!errorString.isEmpty());
 }
@@ -41,8 +39,7 @@ void JsonSchemaValidatorTest::_missingSchemaResourceFails_test()
     const QJsonDocument doc(QJsonObject{});
 
     QString errorString;
-    const bool ok = JsonSchemaValidator::validate(
-        doc, QStringLiteral(":/json/component_metadata/does_not_exist.schema.json"), errorString);
+    const bool ok = JsonSchemaValidator::validate(doc, QStringLiteral(":/json/component_metadata/does_not_exist.schema.json"), errorString);
     QVERIFY(!ok);
     QVERIFY(!errorString.isEmpty());
 }

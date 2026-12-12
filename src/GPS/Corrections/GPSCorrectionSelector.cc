@@ -12,8 +12,7 @@ int GPSCorrectionSelector::_index(GPSCorrectionSettings::CorrectionSource source
 
 bool GPSCorrectionSelector::_fresh(const Category& category, qint64 now) const
 {
-    const auto age =
-        MonotonicClock::age(std::chrono::milliseconds(category.lastRoutableMs), std::chrono::milliseconds(now));
+    const auto age = MonotonicClock::age(std::chrono::milliseconds(category.lastRoutableMs), std::chrono::milliseconds(now));
     return category.begun && age && *age < FRESHNESS_TIMEOUT;
 }
 
@@ -45,9 +44,7 @@ void GPSCorrectionSelector::_select(qint64 now)
     if (_candidate != best) {
         _candidate = best;
         _candidateSinceMs = now;
-    } else if (const auto held =
-                   MonotonicClock::age(std::chrono::milliseconds(_candidateSinceMs), std::chrono::milliseconds(now));
-               held && *held >= SWITCH_HOLD_DOWN) {
+    } else if (const auto held = MonotonicClock::age(std::chrono::milliseconds(_candidateSinceMs), std::chrono::milliseconds(now)); held && *held >= SWITCH_HOLD_DOWN) {
         _active = _candidate;
         _candidate = -1;
     }
@@ -84,8 +81,7 @@ void GPSCorrectionSelector::endSource(GPSCorrectionSettings::CorrectionSource so
     _select(now);
 }
 
-bool GPSCorrectionSelector::submit(GPSCorrectionSettings::CorrectionSource source, const QString& instance,
-                                   qint64 receivedAtMs, qint64 now)
+bool GPSCorrectionSelector::submit(GPSCorrectionSettings::CorrectionSource source, const QString& instance, qint64 receivedAtMs, qint64 now)
 {
     const int index = _index(source);
     if (_shutdown || index <= 0 || !_categories[index].begun) {

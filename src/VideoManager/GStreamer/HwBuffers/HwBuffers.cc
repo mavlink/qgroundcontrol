@@ -28,8 +28,7 @@ QGC_LOGGING_CATEGORY(GstHwBufFactoryLog, "Video.GStreamer.HwBuffers.Factory")
 #endif
 
 #if defined(QGC_HAS_ANY_GPU_PATH)
-std::unique_ptr<QHwVideoBuffer> makeHwVideoBuffer(GstBuffer* buffer, GstCaps* caps, const GstVideoInfo& info,
-                                                  QVideoFrameFormat format, const HwVideoBufferContext& context,
+std::unique_ptr<QHwVideoBuffer> makeHwVideoBuffer(GstBuffer* buffer, GstCaps* caps, const GstVideoInfo& info, QVideoFrameFormat format, const HwVideoBufferContext& context,
                                                   HwVideoBufferPath& matchedPath, HwResolvedPathCache* cache)
 {
     matchedPath = HwVideoBufferPath::None;
@@ -55,8 +54,7 @@ std::unique_ptr<QHwVideoBuffer> makeHwVideoBuffer(GstBuffer* buffer, GstCaps* ca
             // Some imports fail on every frame of a stream (e.g. multi-planar DMABuf under a Vulkan QRhi): warn once
             // per caps epoch, not per frame.
             if (!cache || !std::exchange(cache->validationFailureLogged, true)) {
-                qCWarning(GstHwBufFactoryLog)
-                    << GstHw::toString(matchedPath) << "buffer failed plane-handle validation — CPU fallback";
+                qCWarning(GstHwBufFactoryLog) << GstHw::toString(matchedPath) << "buffer failed plane-handle validation — CPU fallback";
             }
             if (cache) {
                 cache->validated = false;
@@ -65,10 +63,8 @@ std::unique_ptr<QHwVideoBuffer> makeHwVideoBuffer(GstBuffer* buffer, GstCaps* ca
             return nullptr;
         }
         if (cache && !cache->validated) {
-            qCDebug(GstHwBufFactoryLog).noquote()
-                << "zero-copy path selected:" << GstHw::toString(matchedPath)
-                << "format=" << gst_video_format_to_string(GST_VIDEO_INFO_FORMAT(&info)) << GST_VIDEO_INFO_WIDTH(&info)
-                << "x" << GST_VIDEO_INFO_HEIGHT(&info);
+            qCDebug(GstHwBufFactoryLog).noquote() << "zero-copy path selected:" << GstHw::toString(matchedPath) << "format="
+                                                  << gst_video_format_to_string(GST_VIDEO_INFO_FORMAT(&info)) << GST_VIDEO_INFO_WIDTH(&info) << "x" << GST_VIDEO_INFO_HEIGHT(&info);
         }
         if (cache) {
             cache->path = matchedPath;
@@ -115,11 +111,8 @@ std::unique_ptr<QHwVideoBuffer> makeHwVideoBuffer(GstBuffer* buffer, GstCaps* ca
     if (cache) {
         cache->unmatchedAllocator = allocatorType;
     }
-    qCDebug(GstHwBufFactoryLog) << "no zero-copy path for memory type"
-                                << (mem0->allocator ? mem0->allocator->mem_type : "<no-allocator>")
-                                << "— falling back to CPU";
-    GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::None,
-                                             GstHwPathTelemetry::HwFallbackReason::UnknownMemType);
+    qCDebug(GstHwBufFactoryLog) << "no zero-copy path for memory type" << (mem0->allocator ? mem0->allocator->mem_type : "<no-allocator>") << "— falling back to CPU";
+    GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::None, GstHwPathTelemetry::HwFallbackReason::UnknownMemType);
     return nullptr;
 }
 #endif
@@ -151,9 +144,7 @@ std::vector<GStreamer::GstElementPtr> resetBridgesAndCaches()
             continue;
         }
         for (GStreamer::GstElementPtr& pipeline : path->bridge().reset()) {
-            const bool known = std::ranges::any_of(pipelines, [&pipeline](const GStreamer::GstElementPtr& other) {
-                return other.get() == pipeline.get();
-            });
+            const bool known = std::ranges::any_of(pipelines, [&pipeline](const GStreamer::GstElementPtr& other) { return other.get() == pipeline.get(); });
             if (!known) {
                 pipelines.push_back(std::move(pipeline));
             }
@@ -203,9 +194,7 @@ void onGraphicsDeviceRemoved()
 #if defined(QGC_HAS_ANY_GPU_PATH)
     // Every pipeline a bridge served until it dropped the device, one a worker built meanwhile included.
     for (const GStreamer::GstElementPtr& pipeline : resetBridgesAndCaches()) {
-        (void) gst_element_post_message(
-            pipeline.get(),
-            gst_message_new_element(GST_OBJECT(pipeline.get()), gst_structure_new_empty(kGraphicsDeviceLostMessage)));
+        (void) gst_element_post_message(pipeline.get(), gst_message_new_element(GST_OBJECT(pipeline.get()), gst_structure_new_empty(kGraphicsDeviceLostMessage)));
     }
 #endif
 }
@@ -334,8 +323,7 @@ bool d3d11OpensD3D12() noexcept
 #endif
 }
 
-bool proposeDeviceBoundPool(GstQuery* query, GstCaps* caps, const GstVideoInfo* vinfo, gsize size,
-                            guint minBuffers) noexcept
+bool proposeDeviceBoundPool(GstQuery* query, GstCaps* caps, const GstVideoInfo* vinfo, gsize size, guint minBuffers) noexcept
 {
 #if defined(QGC_HAS_ANY_GPU_PATH)
     for (const HwPathDescriptor* path : GstHwPathRegistry::paths()) {
@@ -359,9 +347,7 @@ QString extraPathStatsSince(const GstHwPathTelemetry::Snapshot& baseline)
 #if defined(QGC_HAS_ANY_GPU_PATH)
     using GstHwPathTelemetry::Counter;
     const GstHwPathTelemetry::Snapshot now = GstHwPathTelemetry::snapshot();
-    const auto delta = [&now, &baseline](HwVideoBufferPath path, auto key) {
-        return now.count(path, key) - baseline.count(path, key);
-    };
+    const auto delta = [&now, &baseline](HwVideoBufferPath path, auto key) { return now.count(path, key) - baseline.count(path, key); };
 
     // "<path>-<label>:<count>", or "<count>/<count>" for a pair, when any count is nonzero.
     struct CounterField

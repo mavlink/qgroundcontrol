@@ -1,9 +1,10 @@
 #include "QGCPalette.h"
-#include "QGCCorePlugin.h"
 
 #include <QtCore/QDebug>
 
-QList<QGCPalette*>   QGCPalette::_paletteObjects;
+#include "QGCCorePlugin.h"
+
+QList<QGCPalette*> QGCPalette::_paletteObjects;
 
 QGCPalette::Theme QGCPalette::_theme = QGCPalette::Dark;
 
@@ -11,9 +12,9 @@ QMap<int, QMap<int, QMap<QString, QColor>>> QGCPalette::_colorInfoMap;
 
 QStringList QGCPalette::_colors;
 
-QGCPalette::QGCPalette(QObject* parent) :
-    QObject(parent),
-    _colorGroupEnabled(true)
+QGCPalette::QGCPalette(QObject* parent)
+    : QObject(parent)
+    , _colorGroupEnabled(true)
 {
     if (_colorInfoMap.isEmpty()) {
         _buildMap();
@@ -110,7 +111,7 @@ void QGCPalette::setGlobalTheme(Theme newTheme)
 void QGCPalette::_signalPaletteChangeToAll()
 {
     // Notify all objects of the new theme
-    for (QGCPalette *palette : std::as_const(_paletteObjects)) {
+    for (QGCPalette* palette : std::as_const(_paletteObjects)) {
         palette->_signalPaletteChanged();
     }
 }

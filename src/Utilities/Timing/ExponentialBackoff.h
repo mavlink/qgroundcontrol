@@ -20,10 +20,7 @@ public:
 
     /// The delay before the next attempt. A @a retryAfter hint longer than the exponential delay replaces it,
     /// clamped to maxRetryAfter.
-    constexpr Delay peek(Delay retryAfter = Delay::zero()) const
-    {
-        return std::clamp(retryAfter, _delay, (std::max) (_delay, _maxRetryAfter));
-    }
+    constexpr Delay peek(Delay retryAfter = Delay::zero()) const { return std::clamp(retryAfter, _delay, (std::max) (_delay, _maxRetryAfter)); }
 
     /// Returns peek(@a retryAfter) and counts the attempt.
     constexpr Delay next(Delay retryAfter = Delay::zero())

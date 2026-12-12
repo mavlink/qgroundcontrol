@@ -23,8 +23,7 @@ struct RegisteredPlugin
 /// What is wrong with a bundled runtime's plugins, one message each: plugins GStreamer blacklisted (typically because a
 /// library they link is missing), registered plugins from outside @p pluginDir or whose file the bundle doesn't ship,
 /// and plugin files in @p pluginDir (@p pluginFiles) that the registry lacks. Static plugins are not checked.
-QStringList bundledPluginIssues(const QList<RegisteredPlugin>& registered, const QString& pluginDir,
-                                const QStringList& pluginFiles);
+QStringList bundledPluginIssues(const QList<RegisteredPlugin>& registered, const QString& pluginDir, const QStringList& pluginFiles);
 
 #if defined(Q_OS_WIN)
 /// Why GStreamer for Windows won't use @p scanner, found the way it finds out before a scan

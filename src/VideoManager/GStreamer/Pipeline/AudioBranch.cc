@@ -38,8 +38,7 @@ void configurePickedAudioOutput([[maybe_unused]] GstBin* bin, GstElement* elemen
 /// decodebin's "pad-added", on a streaming thread: @p data is the audioconvert its decoded audio goes to.
 void linkDecodedAudio([[maybe_unused]] GstElement* decodebin, GstPad* pad, gpointer data)
 {
-    const GStreamer::GstPadPtr convertSink =
-        GStreamer::adoptPad(gst_element_get_static_pad(static_cast<GstElement*>(data), "sink"));
+    const GStreamer::GstPadPtr convertSink = GStreamer::adoptPad(gst_element_get_static_pad(static_cast<GstElement*>(data), "sink"));
     if (!convertSink || gst_pad_is_linked(convertSink.get())) {
         return;
     }
@@ -79,16 +78,14 @@ GStreamer::GstElementPtr buildAudioPlayer(const char* sinkFactory)
     }
 
     gst_util_set_object_arg(G_OBJECT(queue.get()), "leaky", "downstream");
-    g_object_set(queue.get(), "max-size-buffers", 0u, "max-size-bytes", 0u, "max-size-time",
-                 static_cast<guint64>(kAudioQueueMaxTime.count()), nullptr);
+    g_object_set(queue.get(), "max-size-buffers", 0u, "max-size-bytes", 0u, "max-size-time", static_cast<guint64>(kAudioQueueMaxTime.count()), nullptr);
     configureAudioOutput(sink.get());
     if (GST_IS_BIN(sink.get())) {
         (void) g_signal_connect(sink.get(), "element-added", G_CALLBACK(configurePickedAudioOutput), nullptr);
     }
     // The ref goes with the handler, so the link never outlives the audioconvert.
     (void) g_signal_connect_data(
-        decoder.get(), "pad-added", G_CALLBACK(linkDecodedAudio), gst_object_ref(convert.get()),
-        [](gpointer element, GClosure*) { gst_object_unref(element); }, GConnectFlags(0));
+        decoder.get(), "pad-added", G_CALLBACK(linkDecodedAudio), gst_object_ref(convert.get()), [](gpointer element, GClosure*) { gst_object_unref(element); }, GConnectFlags(0));
 
     GStreamer::GstElementPtr bin = GStreamer::adoptFloating(gst_bin_new("audio"));
     GstElement* const binQueue = GStreamer::addToBin(bin.get(), std::move(queue), "audio queue");
@@ -96,8 +93,8 @@ GStreamer::GstElementPtr buildAudioPlayer(const char* sinkFactory)
     GstElement* const binConvert = GStreamer::addToBin(bin.get(), std::move(convert), "audioconvert");
     GstElement* const binResample = GStreamer::addToBin(bin.get(), std::move(resample), "audioresample");
     GstElement* const binSink = GStreamer::addToBin(bin.get(), std::move(sink), "audio sink");
-    if (!binQueue || !binDecoder || !binConvert || !binResample || !binSink ||
-        !gst_element_link(binQueue, binDecoder) || !gst_element_link_many(binConvert, binResample, binSink, nullptr)) {
+    if (!binQueue || !binDecoder || !binConvert || !binResample || !binSink || !gst_element_link(binQueue, binDecoder) ||
+        !gst_element_link_many(binConvert, binResample, binSink, nullptr)) {
         qCWarning(GstVideoReceiverLog) << "Unable to link the audio player";
         return nullptr;
     }
@@ -173,6 +170,5 @@ void AudioBranch::onError(const QString& text, const char* debug)
         return;
     }
     _failed = true;
-    qCWarning(GstVideoReceiverLog) << "The audio of" << _redactedUri << "stops, the video goes on:" << text
-                                   << "debug:" << (debug ? debug : "(none)");
+    qCWarning(GstVideoReceiverLog) << "The audio of" << _redactedUri << "stops, the video goes on:" << text << "debug:" << (debug ? debug : "(none)");
 }

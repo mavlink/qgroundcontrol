@@ -1,9 +1,9 @@
 #pragma once
 
+#include <memory>
+
 #include "MultiSignalSpy.h"
 #include "SectionTest.h"
-
-#include <memory>
 
 class SpeedSection;
 

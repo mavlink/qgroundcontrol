@@ -5,9 +5,9 @@
 #include <QtCore/QObject>
 
 #ifdef Q_OS_WIN
-    class QWinEventNotifier;
+class QWinEventNotifier;
 #else
-    class QSocketNotifier;
+class QSocketNotifier;
 #endif
 
 class SignalHandler final : public QObject
@@ -45,7 +45,7 @@ private:
     static void _intSignalHandler(int signum);
     static void _termSignalHandler(int signum);
 
-    int _sigIntFd[2] = {-1, -1};   // socketpair read=0, write=1
+    int _sigIntFd[2] = {-1, -1};  // socketpair read=0, write=1
     int _sigTermFd[2] = {-1, -1};
     QSocketNotifier* _notifierInt{nullptr};
     QSocketNotifier* _notifierTerm{nullptr};

@@ -24,8 +24,7 @@ void GPSReceiverFactGroupTest::_defaultsWithoutReceiver()
         const Fact* fact = facts.getFact(name);
         const QVariant value = fact->rawValue();
         const QVariant expected = fact->rawDefaultValue();
-        QVERIFY2(value == expected || (std::isnan(value.toDouble()) && std::isnan(expected.toDouble())),
-                 qPrintable(name));
+        QVERIFY2(value == expected || (std::isnan(value.toDouble()) && std::isnan(expected.toDouble())), qPrintable(name));
     }
     // Unreported values are unavailable rather than zero.
     QVERIFY(std::isnan(facts.currentAccuracy()->rawValue().toDouble()));
@@ -87,15 +86,13 @@ void GPSReceiverFactGroupTest::_currentBaseSaveValidity()
     QVERIFY(connectOverTcp(harness.receiver));
     ScriptedReceiverWorker* const worker = harness.workers.current();
     GPSReceiverFactGroup& facts = *harness.receiver.facts();
-    GPSSurveyReport survey{.position = {.latitudeDegrees = 47.0, .longitudeDegrees = 8.0, .altitudeMeters = 500.0f},
-                           .meanAccuracyMeters = 1.0};
+    GPSSurveyReport survey{.position = {.latitudeDegrees = 47.0, .longitudeDegrees = 8.0, .altitudeMeters = 500.0f}, .meanAccuracyMeters = 1.0};
     worker->survey(survey);
     QVERIFY(!facts.canSaveCurrentBasePosition());
     survey.valid = true;
     worker->survey(survey);
     QVERIFY(facts.canSaveCurrentBasePosition());
-    QCOMPARE(facts.currentBasePosition(),
-             std::optional(GPSBaseStationConfig::Fixed{.position = survey.position, .accuracyMeters = 1.0f}));
+    QCOMPARE(facts.currentBasePosition(), std::optional(GPSBaseStationConfig::Fixed{.position = survey.position, .accuracyMeters = 1.0f}));
     QSignalSpy changes(&facts, &GPSReceiverFactGroup::currentBasePositionChanged);
     if (field == QLatin1String("currentAccuracy")) {
         survey.meanAccuracyMeters = std::isnan(value) ? std::nullopt : std::optional(value);
@@ -142,8 +139,8 @@ void GPSReceiverFactGroupTest::_integrityFacts()
     QVERIFY(facts.receiverWarning());
     QCOMPARE(warning.size(), 1);
     // An open or shorted antenna warns on its own.
-    for (const auto& [state, name] : {std::pair{GPSIntegrityReport::AntennaState::Open, QStringLiteral("Open")},
-                                      std::pair{GPSIntegrityReport::AntennaState::Short, QStringLiteral("Short")}}) {
+    for (const auto& [state, name] :
+         {std::pair{GPSIntegrityReport::AntennaState::Open, QStringLiteral("Open")}, std::pair{GPSIntegrityReport::AntennaState::Short, QStringLiteral("Short")}}) {
         report.integrity.antenna.state = state;
         worker->position(report);
         report.integrity.jamming.state = GPSIntegrityReport::JammingState::Ok;
@@ -172,11 +169,12 @@ void GPSReceiverFactGroupTest::_silentReceiverClearsSolution()
     report.integrity.jamming.state = GPSIntegrityReport::JammingState::Warning;
     report.integrity.antenna.state = GPSIntegrityReport::AntennaState::Open;
     worker->position(report);
-    QCOMPARE(solution(facts), (Solution{.fixType = GPSFixQuality::Fix3D,
-                                        .inView = 12,
-                                        .used = 9,
-                                        .jamming = static_cast<int>(GPSIntegrityReport::JammingState::Warning),
-                                        .antenna = static_cast<int>(GPSIntegrityReport::AntennaState::Open)}));
+    QCOMPARE(solution(facts),
+             (Solution{.fixType = GPSFixQuality::Fix3D,
+                       .inView = 12,
+                       .used = 9,
+                       .jamming = static_cast<int>(GPSIntegrityReport::JammingState::Warning),
+                       .antenna = static_cast<int>(GPSIntegrityReport::AntennaState::Open)}));
 
     // Passive and position-only links stay connected while silent; their last solution must not linger.
     QVERIFY(scheduler.advanceBy(std::chrono::seconds(6)));

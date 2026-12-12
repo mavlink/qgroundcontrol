@@ -33,8 +33,7 @@ void FTPManagerTest::_testDownloadExplicitFileNameIsBasename()
     QTemporaryDir tempDir;
     QVERIFY(tempDir.isValid());
 
-    ftpManager->download(MAV_COMP_ID_AUTOPILOT1, _rgTestCases[0].file, tempDir.path(),
-                         QStringLiteral("../../QGC03_escaped.bin"));
+    ftpManager->download(MAV_COMP_ID_AUTOPILOT1, _rgTestCases[0].file, tempDir.path(), QStringLiteral("../../QGC03_escaped.bin"));
     QVERIFY_SIGNAL_WAIT(spyDownloadComplete, TestTimeout::longMs());
     QCOMPARE(spyDownloadComplete.count(), 1);
 
@@ -91,8 +90,7 @@ void FTPManagerTest::_testCaseWorker(const TestCase_t& testCase)
     FTPManager* ftpManager = _vehicle->ftpManager();
     QSignalSpy spyDownloadComplete(ftpManager, &FTPManager::downloadComplete);
     // void downloadComplete   (const QString& file, const QString& errorMsg);
-    ftpManager->download(MAV_COMP_ID_AUTOPILOT1, testCase.file,
-                         QStandardPaths::writableLocation(QStandardPaths::TempLocation));
+    ftpManager->download(MAV_COMP_ID_AUTOPILOT1, testCase.file, QStandardPaths::writableLocation(QStandardPaths::TempLocation));
     QVERIFY_SIGNAL_WAIT(spyDownloadComplete, TestTimeout::longMs());
     QCOMPARE(spyDownloadComplete.count(), 1);
     QList<QVariant> arguments = spyDownloadComplete.takeFirst();
@@ -157,8 +155,7 @@ void FTPManagerTest::_sizeTestCaseWorker(int fileSize)
     FTPManager* ftpManager = _vehicle->ftpManager();
     QString filename = QStringLiteral("%1%2").arg(MockLinkFTP::sizeFilenamePrefix).arg(fileSize);
     QSignalSpy spyDownloadComplete(ftpManager, &FTPManager::downloadComplete);
-    ftpManager->download(MAV_COMP_ID_AUTOPILOT1, filename,
-                         QStandardPaths::writableLocation(QStandardPaths::TempLocation));
+    ftpManager->download(MAV_COMP_ID_AUTOPILOT1, filename, QStandardPaths::writableLocation(QStandardPaths::TempLocation));
     QVERIFY_SIGNAL_WAIT(spyDownloadComplete, TestTimeout::longMs());
     QCOMPARE(spyDownloadComplete.count(), 1);
     // void downloadComplete   (const QString& file, const QString& errorMsg);
@@ -171,7 +168,7 @@ void FTPManagerTest::_sizeTestCaseWorker(int fileSize)
 void FTPManagerTest::_performSizeBasedTestCases_data()
 {
     QTest::addColumn<int>("fileSize");
-    const int dataSize = sizeof(((MavlinkFTP::Request*)nullptr)->data);
+    const int dataSize = sizeof(((MavlinkFTP::Request*) nullptr)->data);
     QTest::addRow("single_packet_partial") << (dataSize - 1);
     QTest::addRow("single_packet_full") << dataSize;
     QTest::addRow("single_packet_plus_one") << (dataSize + 1);
@@ -181,9 +178,7 @@ void FTPManagerTest::_performSizeBasedTestCases_data()
 void FTPManagerTest::_performSizeBasedTestCases()
 {
     QFETCH(int, fileSize);
-    TEST_DEBUG(QStringLiteral("Testing size case %1 (%2 bytes)")
-                   .arg(QTest::currentDataTag() ? QTest::currentDataTag() : "unknown")
-                   .arg(fileSize));
+    TEST_DEBUG(QStringLiteral("Testing size case %1 (%2 bytes)").arg(QTest::currentDataTag() ? QTest::currentDataTag() : "unknown").arg(fileSize));
     _sizeTestCaseWorker(fileSize);
 }
 
@@ -202,8 +197,7 @@ void FTPManagerTest::_performTestCases()
     QFETCH(QString, file);
     const QByteArray fileUtf8 = file.toUtf8();
     TestCase_t testCase = {fileUtf8.constData()};
-    TEST_DEBUG(QStringLiteral("Testing file case %1: %2")
-                   .arg(QTest::currentDataTag() ? QTest::currentDataTag() : "unknown", file));
+    TEST_DEBUG(QStringLiteral("Testing file case %1: %2").arg(QTest::currentDataTag() ? QTest::currentDataTag() : "unknown", file));
     _testCaseWorker(testCase);
 }
 
@@ -215,8 +209,7 @@ void FTPManagerTest::_testLostPackets()
     QString filename = QStringLiteral("%1%2").arg(MockLinkFTP::sizeFilenamePrefix).arg(fileSize);
     QSignalSpy spyDownloadComplete(ftpManager, &FTPManager::downloadComplete);
     _mockLink->mockLinkFTP()->enableRandomDrops(true);
-    ftpManager->download(MAV_COMP_ID_AUTOPILOT1, filename,
-                         QStandardPaths::writableLocation(QStandardPaths::TempLocation));
+    ftpManager->download(MAV_COMP_ID_AUTOPILOT1, filename, QStandardPaths::writableLocation(QStandardPaths::TempLocation));
     QVERIFY_SIGNAL_WAIT(spyDownloadComplete, TestTimeout::longMs());
     QCOMPARE(spyDownloadComplete.count(), 1);
     // void downloadComplete   (const QString& file, const QString& errorMsg);
@@ -235,7 +228,7 @@ void FTPManagerTest::_verifyFileSizeAndDelete(const QString& filename, int expec
     QVERIFY(file.open(QFile::ReadOnly));
     for (int i = 0; i < expectedSize; i++) {
         QByteArray bytes = file.read(1);
-        QCOMPARE(bytes[0], (char)(i % 255));
+        QCOMPARE(bytes[0], (char) (i % 255));
     }
     file.close();
     file.remove();
@@ -246,8 +239,7 @@ QString FTPManagerTest::_downloadSizeFile(int fileSize, QString* downloadedPath)
     FTPManager* ftpManager = _vehicle->ftpManager();
     const QString filename = QStringLiteral("%1%2").arg(MockLinkFTP::sizeFilenamePrefix).arg(fileSize);
     QSignalSpy spyDownloadComplete(ftpManager, &FTPManager::downloadComplete);
-    ftpManager->download(MAV_COMP_ID_AUTOPILOT1, filename,
-                         QStandardPaths::writableLocation(QStandardPaths::TempLocation));
+    ftpManager->download(MAV_COMP_ID_AUTOPILOT1, filename, QStandardPaths::writableLocation(QStandardPaths::TempLocation));
     if (!UnitTest::waitForSignal(spyDownloadComplete, TestTimeout::longMs(), QStringLiteral("downloadComplete"))) {
         return QStringLiteral("downloadComplete never emitted");
     }
@@ -288,8 +280,7 @@ void FTPManagerTest::_testInvalidUriDoesNotBlockNextOperation()
 
     expectLogMessage("Vehicle.FTPManager", QtWarningMsg, QRegularExpression("Incorrect uri scheme or format"));
     expectLogMessage("Vehicle.FTPManager", QtWarningMsg, QRegularExpression("_parseURI failed"));
-    QVERIFY(!ftpManager->download(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("http://bogus/file"),
-                                  QStandardPaths::writableLocation(QStandardPaths::TempLocation)));
+    QVERIFY(!ftpManager->download(MAV_COMP_ID_AUTOPILOT1, QStringLiteral("http://bogus/file"), QStandardPaths::writableLocation(QStandardPaths::TempLocation)));
     verifyExpectedLogMessage();
     verifyExpectedLogMessage();
 
@@ -372,8 +363,7 @@ void FTPManagerTest::_testCancelDownloadIsImmediate()
     QSignalSpy spyProgress(ftpManager, &FTPManager::commandProgress);
     QSignalSpy spyComplete(ftpManager, &FTPManager::downloadComplete);
     const QString filename = QStringLiteral("%1%2").arg(MockLinkFTP::sizeFilenamePrefix).arg(100 * 1024);
-    QVERIFY(ftpManager->download(MAV_COMP_ID_AUTOPILOT1, filename,
-                                 QStandardPaths::writableLocation(QStandardPaths::TempLocation)));
+    QVERIFY(ftpManager->download(MAV_COMP_ID_AUTOPILOT1, filename, QStandardPaths::writableLocation(QStandardPaths::TempLocation)));
     QVERIFY(UnitTest::waitForSignal(spyProgress, TestTimeout::longMs(), QStringLiteral("commandProgress")));
     const int resetsBeforeCancel = spyReset.count();
 
@@ -399,8 +389,7 @@ void FTPManagerTest::_testCancelDownloadBeforeOpen()
     QSignalSpy spyComplete(ftpManager, &FTPManager::downloadComplete);
     QSignalSpy spyReset(mockFtp, &MockLinkFTP::resetCommandReceived);
     const QString filename = QStringLiteral("%1%2").arg(MockLinkFTP::sizeFilenamePrefix).arg(3 * 1024);
-    QVERIFY(ftpManager->download(MAV_COMP_ID_AUTOPILOT1, filename,
-                                 QStandardPaths::writableLocation(QStandardPaths::TempLocation)));
+    QVERIFY(ftpManager->download(MAV_COMP_ID_AUTOPILOT1, filename, QStandardPaths::writableLocation(QStandardPaths::TempLocation)));
 
     ftpManager->cancelDownload();
     QCOMPARE(spyComplete.count(), 1);
@@ -439,12 +428,9 @@ void FTPManagerTest::_testReadChunkSizeFollowsLinkType_data()
     QTest::addColumn<MockConfiguration::Options>("options");
     QTest::addColumn<bool>("signedLink");
     QTest::addColumn<int>("expectedChunkSize");
-    QTest::newRow("non_radio_link") << MockConfiguration::Options(MockConfiguration::OptionNoRadioStatus) << false
-                                    << static_cast<int>(FTPManager::kFullReadChunkSize);
-    QTest::newRow("radio_link") << MockConfiguration::Options(MockConfiguration::OptionNone) << false
-                                << static_cast<int>(FTPManager::kRadioReadChunkSize);
-    QTest::newRow("signed_radio_link") << MockConfiguration::Options(MockConfiguration::OptionNone) << true
-                                       << static_cast<int>(FTPManager::kRadioReadChunkSizeSigned);
+    QTest::newRow("non_radio_link") << MockConfiguration::Options(MockConfiguration::OptionNoRadioStatus) << false << static_cast<int>(FTPManager::kFullReadChunkSize);
+    QTest::newRow("radio_link") << MockConfiguration::Options(MockConfiguration::OptionNone) << false << static_cast<int>(FTPManager::kRadioReadChunkSize);
+    QTest::newRow("signed_radio_link") << MockConfiguration::Options(MockConfiguration::OptionNone) << true << static_cast<int>(FTPManager::kRadioReadChunkSizeSigned);
 }
 
 // A SiK radio splits any packet larger than its max_data_packet_length, only 118 bytes with error correction on.
@@ -462,8 +448,7 @@ void FTPManagerTest::_testReadChunkSizeFollowsLinkType()
     if (signedLink) {
         QVERIFY(MAVLinkSigningKeys::instance()->addKey(QStringLiteral("FtpTestKey"), QStringLiteral("FtpTestPass")));
         _vehicle->signingController()->enable(QStringLiteral("FtpTestKey"));
-        QTRY_VERIFY_WITH_TIMEOUT(_vehicle->signingController()->signingStatus().state == SigningStatus::State::On,
-                                 TestTimeout::mediumMs());
+        QTRY_VERIFY_WITH_TIMEOUT(_vehicle->signingController()->signingStatus().state == SigningStatus::State::On, TestTimeout::mediumMs());
     }
     const bool radioExpected = !options.testFlag(MockConfiguration::OptionNoRadioStatus);
     if (radioExpected) {
@@ -496,8 +481,7 @@ void FTPManagerTest::_testReadChunkSizeShrinksWhenRadioDetectedMidDownload()
     QSignalSpy spyComplete(ftpManager, &FTPManager::downloadComplete);
     const int fileSize = 64 * 1024;
     const QString filename = QStringLiteral("%1%2").arg(MockLinkFTP::sizeFilenamePrefix).arg(fileSize);
-    QVERIFY(ftpManager->download(MAV_COMP_ID_AUTOPILOT1, filename,
-                                 QStandardPaths::writableLocation(QStandardPaths::TempLocation)));
+    QVERIFY(ftpManager->download(MAV_COMP_ID_AUTOPILOT1, filename, QStandardPaths::writableLocation(QStandardPaths::TempLocation)));
     QVERIFY(UnitTest::waitForSignal(spyProgress, TestTimeout::longMs(), QStringLiteral("commandProgress")));
     QCOMPARE(mockFtp->lastBurstReadRequestSize(), static_cast<int>(FTPManager::kFullReadChunkSize));
 
@@ -527,10 +511,7 @@ void FTPManagerTest::_verifyFileContentsAndDelete(const QString& filename, int e
     QCOMPARE(contents.size(), expectedSize);
     for (int i = 0; i < expectedSize; i++) {
         if (contents[i] != static_cast<char>(i % 255)) {
-            QFAIL(qPrintable(QStringLiteral("Byte %1 mismatch: got %2 expected %3")
-                                 .arg(i)
-                                 .arg(static_cast<int>(contents[i]))
-                                 .arg(i % 255)));
+            QFAIL(qPrintable(QStringLiteral("Byte %1 mismatch: got %2 expected %3").arg(i).arg(static_cast<int>(contents[i])).arg(i % 255)));
         }
     }
     QVERIFY(QFile::remove(filename));
@@ -603,7 +584,7 @@ void FTPManagerTest::_testListDirectoryWithTimeFallback()
     QVERIFY(ftpManager->listDirectoryWithTimeUnsupported());
 
     // After falling back to kCmdListDirectory the entries carry no modification-time field.
-    for (const QString &entry : entries) {
+    for (const QString& entry : entries) {
         QCOMPARE(entry.mid(1).count(QLatin1Char('\t')), 1);
     }
     _disconnectMockLink();
@@ -749,7 +730,7 @@ void FTPManagerTest::_testUpload()
     _mockLink->mockLinkFTP()->clearUploadedFiles();
     FTPManager* ftpManager = _vehicle->ftpManager();
     const QString remotePath(QStringLiteral("/mock/upload/test.bin"));
-    const int chunkSize = sizeof(((MavlinkFTP::Request*)nullptr)->data);
+    const int chunkSize = sizeof(((MavlinkFTP::Request*) nullptr)->data);
     const int payloadSize = (chunkSize * 2) + 7;
     QByteArray payload(payloadSize, 0);
     for (int i = 0; i < payloadSize; ++i) {

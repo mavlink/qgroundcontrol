@@ -24,10 +24,8 @@ QCameraDevice camera()
     device->id = QByteArrayLiteral("/dev/video0");
     device->description = QStringLiteral("Test Camera");
     device->videoFormats = {
-        cameraFormat(QSize(640, 480), 30.0F, QVideoFrameFormat::Format_YUYV),
-        cameraFormat(QSize(1920, 1080), 30.0F, QVideoFrameFormat::Format_Jpeg),
-        cameraFormat(QSize(1920, 1080), 60.0F, QVideoFrameFormat::Format_Jpeg),
-        cameraFormat(QSize(1280, 720), 7.5F, QVideoFrameFormat::Format_NV12),
+        cameraFormat(QSize(640, 480), 30.0F, QVideoFrameFormat::Format_YUYV),   cameraFormat(QSize(1920, 1080), 30.0F, QVideoFrameFormat::Format_Jpeg),
+        cameraFormat(QSize(1920, 1080), 60.0F, QVideoFrameFormat::Format_Jpeg), cameraFormat(QSize(1280, 720), 7.5F, QVideoFrameFormat::Format_NV12),
         cameraFormat(QSize(640, 480), 30.0F, QVideoFrameFormat::Format_YUYV),
     };
     return device->create();
@@ -46,12 +44,13 @@ void UVCDevicesTest::_testPixelFormatName()
 void UVCDevicesTest::_testFormatNamesBestFirst()
 {
     // More pixels first, then the higher frame rate; a format offered twice is listed once.
-    QCOMPARE(UVCDevices::formatNames(camera()), QStringList({
-                                                    QStringLiteral("1920x1080 60 fps MJPEG"),
-                                                    QStringLiteral("1920x1080 30 fps MJPEG"),
-                                                    QStringLiteral("1280x720 7.5 fps NV12"),
-                                                    QStringLiteral("640x480 30 fps YUYV"),
-                                                }));
+    QCOMPARE(UVCDevices::formatNames(camera()),
+             QStringList({
+                 QStringLiteral("1920x1080 60 fps MJPEG"),
+                 QStringLiteral("1920x1080 30 fps MJPEG"),
+                 QStringLiteral("1280x720 7.5 fps NV12"),
+                 QStringLiteral("640x480 30 fps YUYV"),
+             }));
     QVERIFY(UVCDevices::formatNames(QCameraDevice()).isEmpty());
 }
 

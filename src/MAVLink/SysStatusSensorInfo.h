@@ -17,10 +17,10 @@ class SysStatusSensorInfo : public QObject
     // clang-format on
 
 public:
-    explicit SysStatusSensorInfo(QObject *parent = nullptr);
+    explicit SysStatusSensorInfo(QObject* parent = nullptr);
     ~SysStatusSensorInfo();
 
-    void update(const mavlink_sys_status_t &sysStatus);
+    void update(const mavlink_sys_status_t& sysStatus);
     QStringList sensorNames() const;
     QStringList sensorStatus() const;
 
@@ -28,7 +28,8 @@ signals:
     void sensorInfoChanged();
 
 private:
-    struct SensorInfo {
+    struct SensorInfo
+    {
         bool enabled = false;
         bool healthy = false;
     };

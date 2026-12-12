@@ -1,11 +1,9 @@
 #include "AsyncFunctionState.h"
 
-AsyncFunctionState::AsyncFunctionState(const QString& stateName, QState* parent, SetupFunction setupFunction,
-                                       int timeoutMsecs)
+AsyncFunctionState::AsyncFunctionState(const QString& stateName, QState* parent, SetupFunction setupFunction, int timeoutMsecs)
     : CompletionWaitState(stateName, parent, timeoutMsecs)
     , _setupFunction(std::move(setupFunction))
-{
-}
+{}
 
 void AsyncFunctionState::setSkipPredicate(SkipPredicate skipPredicate, SkipAction skipAction)
 {

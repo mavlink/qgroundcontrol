@@ -57,8 +57,7 @@ void FFmpegVideoReceiver::onVideoOutputChanged()
     _watchdog.startSinkClock(now);
 }
 
-void FFmpegVideoReceiver::beginRecording(const QString& file, FileFormat format,
-                                         [[maybe_unused]] const RecordingEncoding& encoding)
+void FFmpegVideoReceiver::beginRecording(const QString& file, FileFormat format, [[maybe_unused]] const RecordingEncoding& encoding)
 {
     qCDebug(FFmpegVideoReceiverLog) << name() << "recording to" << file;
     _recording.emplace(file, format);
@@ -285,8 +284,7 @@ void FFmpegVideoReceiver::onSessionDecoderFailed(quint64 session, const QString&
 
 void FFmpegVideoReceiver::onSessionEnded(quint64 session, const std::optional<FFmpegStreamSession::Failure>& failure)
 {
-    QMetaObject::invokeMethod(
-        this, [this, session, failure] { _onSessionEnded(session, failure); }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(this, [this, session, failure] { _onSessionEnded(session, failure); }, Qt::QueuedConnection);
 }
 
 void FFmpegVideoReceiver::onRecordingFileOpened(const QString& file)
@@ -328,8 +326,7 @@ void FFmpegVideoReceiver::onRecordingNeedsFormat(const QString& file, FileFormat
                 return;
             }
             _recording->setFormat(format);
-            qCDebug(FFmpegVideoReceiverLog)
-                << name() << "recording to" << _recording->currentFile() << "instead of" << file;
+            qCDebug(FFmpegVideoReceiverLog) << name() << "recording to" << _recording->currentFile() << "instead of" << file;
             _updateRecorder();
         },
         Qt::QueuedConnection);

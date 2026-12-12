@@ -230,8 +230,7 @@ public:
     /// centerElevation overrides the pivot elevation for the solve — pass the
     /// elevation the pivot will settle at when it follows terrain to the new
     /// center; NaN uses the current centerElevation.
-    Q_INVOKABLE QGeoCoordinate centerForCoordinateAtScreenPoint(const QGeoCoordinate& coordinate,
-                                                                const QPointF& screenPos, double worldZ = 0.0,
+    Q_INVOKABLE QGeoCoordinate centerForCoordinateAtScreenPoint(const QGeoCoordinate& coordinate, const QPointF& screenPos, double worldZ = 0.0,
                                                                 double centerElevation = qQNaN()) const;
 
     /// QtLocation Map.visibleRegion analog: centers on region and moves to the
@@ -314,8 +313,7 @@ public:
 
     /// Projects the part of a world-space segment (as for worldToScreen) that is beyond the near clip plane, where
     /// the scene is drawn. Returns std::nullopt when none of it is or the viewport is not set.
-    std::optional<ScreenSegment> worldSegmentToScreen(const QPointF& fromGround, double fromZ, const QPointF& toGround,
-                                                      double toZ) const;
+    std::optional<ScreenSegment> worldSegmentToScreen(const QPointF& fromGround, double fromZ, const QPointF& toGround, double toZ) const;
 
 signals:
     void centerChanged();

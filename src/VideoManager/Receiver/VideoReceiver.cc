@@ -27,12 +27,12 @@ QString VideoReceiver::recordingComment()
 QString VideoReceiver::fileExtension(FileFormat format)
 {
     switch (format) {
-        case FileFormat::Mkv:
-            return QStringLiteral("mkv");
-        case FileFormat::Mov:
-            return QStringLiteral("mov");
-        case FileFormat::Mp4:
-            return QStringLiteral("mp4");
+    case FileFormat::Mkv:
+        return QStringLiteral("mkv");
+    case FileFormat::Mov:
+        return QStringLiteral("mov");
+    case FileFormat::Mp4:
+        return QStringLiteral("mp4");
     }
     return QStringLiteral("mkv");
 }
@@ -106,8 +106,7 @@ void VideoReceiver::setVideoOutput(QQuickItem* videoOutput)
         (void) disconnect(_videoOutputDestroyed);
         _videoOutput = videoOutput;
         if (videoOutput) {
-            _videoOutputDestroyed =
-                connect(videoOutput, &QObject::destroyed, this, &VideoReceiver::_onVideoOutputDestroyed);
+            _videoOutputDestroyed = connect(videoOutput, &QObject::destroyed, this, &VideoReceiver::_onVideoOutputDestroyed);
         }
     }
     onVideoOutputChanged();

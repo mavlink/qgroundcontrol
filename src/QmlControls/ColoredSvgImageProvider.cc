@@ -10,10 +10,9 @@ Q_LOGGING_CATEGORY(ColoredSvgImageProviderLog, "QmlControls.ColoredSvgImageProvi
 
 ColoredSvgImageProvider::ColoredSvgImageProvider()
     : QQuickImageProvider(QQuickImageProvider::Image)
-{
-}
+{}
 
-QImage ColoredSvgImageProvider::requestImage(const QString &id, QSize *size, const QSize &requestedSize)
+QImage ColoredSvgImageProvider::requestImage(const QString& id, QSize* size, const QSize& requestedSize)
 {
     qCDebug(ColoredSvgImageProviderLog) << "id:" << id << "requestedSize:" << requestedSize;
 
@@ -36,7 +35,7 @@ QImage ColoredSvgImageProvider::requestImage(const QString &id, QSize *size, con
     }
 
     QColor tint;
-    for (const QString &kv : query.split(QLatin1Char('&'), Qt::SkipEmptyParts)) {
+    for (const QString& kv : query.split(QLatin1Char('&'), Qt::SkipEmptyParts)) {
         if (kv.startsWith(QLatin1String("color="))) {
             tint = QColor(QLatin1Char('#') + kv.mid(6));
             break;
@@ -59,7 +58,7 @@ QImage ColoredSvgImageProvider::requestImage(const QString &id, QSize *size, con
         if (intrinsic.width() <= 0 || intrinsic.height() <= 0) {
             return req;
         }
-        const bool hasW = req.width()  > 0;
+        const bool hasW = req.width() > 0;
         const bool hasH = req.height() > 0;
         if (hasW && !hasH) {
             return {req.width(), qRound(req.width() * (qreal(intrinsic.height()) / intrinsic.width()))};

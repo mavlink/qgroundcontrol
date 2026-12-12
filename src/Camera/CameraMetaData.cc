@@ -9,18 +9,9 @@
 
 QGC_LOGGING_CATEGORY(CameraMetaDataLog, "Camera.CameraMetaData")
 
-CameraMetaData::CameraMetaData(const QString &canonicalName_,
-                               const QString &brand_,
-                               const QString &model_,
-                               double sensorWidth_,
-                               double sensorHeight_,
-                               double imageWidth_,
-                               double imageHeight_,
-                               double focalLength_,
-                               bool landscape_,
-                               bool fixedOrientation_,
-                               double minTriggerInterval_,
-                               const QString &deprecatedTranslatedName_)
+CameraMetaData::CameraMetaData(const QString& canonicalName_, const QString& brand_, const QString& model_, double sensorWidth_, double sensorHeight_, double imageWidth_,
+                               double imageHeight_, double focalLength_, bool landscape_, bool fixedOrientation_, double minTriggerInterval_,
+                               const QString& deprecatedTranslatedName_)
     : canonicalName(canonicalName_)
     , brand(brand_)
     , model(model_)
@@ -55,10 +46,10 @@ QList<CameraMetaData*> CameraMetaData::parseCameraMetaData()
     }
 
     static const QList<JsonParsing::KeyValidateInfo> rootKeyInfoList = {
-        { JsonParsing::jsonFileTypeKey, QJsonValue::String, true },    // Standard header, validated by openInternalQGCJsonFile
-        { JsonParsing::jsonVersionKey, QJsonValue::Double, true },     // Standard header, validated by openInternalQGCJsonFile
-        { "comment", QJsonValue::String, false },                      // Developer notes only, never parsed
-        { "cameraMetaData", QJsonValue::Array, true }
+        {JsonParsing::jsonFileTypeKey, QJsonValue::String, true},  // Standard header, validated by openInternalQGCJsonFile
+        {JsonParsing::jsonVersionKey, QJsonValue::Double, true},   // Standard header, validated by openInternalQGCJsonFile
+        {"comment", QJsonValue::String, false},                    // Developer notes only, never parsed
+        {"cameraMetaData", QJsonValue::Array, true},
     };
     if (!JsonParsing::validateKeysStrict(jsonObject, rootKeyInfoList, errorString)) {
         qCWarning(CameraMetaDataLog) << errorString;
@@ -66,22 +57,22 @@ QList<CameraMetaData*> CameraMetaData::parseCameraMetaData()
     }
 
     static const QList<JsonParsing::KeyValidateInfo> cameraKeyInfoList = {
-        { "comment", QJsonValue::String, false },   // Developer notes only, never parsed
-        { "canonicalName", QJsonValue::String, true },
-        { "brand", QJsonValue::String, true },
-        { "model", QJsonValue::String, true },
-        { "sensorWidth", QJsonValue::Double, true },
-        { "sensorHeight", QJsonValue::Double, true },
-        { "imageWidth", QJsonValue::Double, true },
-        { "imageHeight", QJsonValue::Double, true },
-        { "focalLength", QJsonValue::Double, true },
-        { "landscape", QJsonValue::Bool, true },
-        { "fixedOrientation", QJsonValue::Bool, true },
-        { "minTriggerInterval", QJsonValue::Double, true },
-        { "deprecatedTranslatedName", QJsonValue::String, true },
+        {"comment", QJsonValue::String, false},  // Developer notes only, never parsed
+        {"canonicalName", QJsonValue::String, true},
+        {"brand", QJsonValue::String, true},
+        {"model", QJsonValue::String, true},
+        {"sensorWidth", QJsonValue::Double, true},
+        {"sensorHeight", QJsonValue::Double, true},
+        {"imageWidth", QJsonValue::Double, true},
+        {"imageHeight", QJsonValue::Double, true},
+        {"focalLength", QJsonValue::Double, true},
+        {"landscape", QJsonValue::Bool, true},
+        {"fixedOrientation", QJsonValue::Bool, true},
+        {"minTriggerInterval", QJsonValue::Double, true},
+        {"deprecatedTranslatedName", QJsonValue::String, true},
     };
     const QJsonArray cameraInfo = jsonObject["cameraMetaData"].toArray();
-    for (const QJsonValue &jsonValue : cameraInfo) {
+    for (const QJsonValue& jsonValue : cameraInfo) {
         if (!jsonValue.isObject()) {
             qCWarning(CameraMetaDataLog) << "Entry in CameraMetaData array is not object";
             return cameraList;
@@ -106,10 +97,8 @@ QList<CameraMetaData*> CameraMetaData::parseCameraMetaData()
         const double minTriggerInterval = obj["minTriggerInterval"].toDouble();
         const QString deprecatedTranslatedName = obj["deprecatedTranslatedName"].toString();
 
-        CameraMetaData *metaData = new CameraMetaData(
-            canonicalName, brand, model, sensorWidth, sensorHeight,
-            imageWidth, imageHeight, focalLength, landscape,
-            fixedOrientation, minTriggerInterval, deprecatedTranslatedName);
+        CameraMetaData* metaData = new CameraMetaData(canonicalName, brand, model, sensorWidth, sensorHeight, imageWidth, imageHeight, focalLength, landscape, fixedOrientation,
+                                                      minTriggerInterval, deprecatedTranslatedName);
         cameraList.append(metaData);
     }
 

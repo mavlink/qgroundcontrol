@@ -41,7 +41,8 @@ void LoggingQmlBindingTest::_singletonAccessible()
             property var mdl: LogManager.model
             property int count: LogManager.model ? LogManager.model.totalCount : -1
         }
-    )", QUrl());
+    )",
+                      QUrl());
 
     QVERIFY2(component.isReady(), qPrintable(component.errorString()));
 
@@ -93,7 +94,8 @@ void LoggingQmlBindingTest::_modelReceivesEntries()
             property int total: LogManager.model.totalCount
             property int filtered: LogManager.model.rowCount()
         }
-    )", QUrl());
+    )",
+                      QUrl());
 
     QVERIFY2(component.isReady(), qPrintable(component.errorString()));
 
@@ -119,7 +121,8 @@ void LoggingQmlBindingTest::_filterBindingsWork()
             property bool filterRegex: model ? model.filterRegex : false
             property var categories: model ? model.categoriesList : []
         }
-    )", QUrl());
+    )",
+                      QUrl());
 
     QVERIFY2(component.isReady(), qPrintable(component.errorString()));
 
@@ -132,7 +135,7 @@ void LoggingQmlBindingTest::_filterBindingsWork()
     QCOMPARE(obj->property("filterRegex").toBool(), false);
 
     const auto categories = obj->property("categories").toStringList();
-    QVERIFY(categories.size() >= 0); // May be empty initially
+    QVERIFY(categories.size() >= 0);  // May be empty initially
 }
 
 UT_REGISTER_TEST(LoggingQmlBindingTest, TestLabel::Unit, TestLabel::Utilities)

@@ -8,11 +8,6 @@
  ****************************************************************************/
 
 #include "QGCGeo.h"
-#include "QGCLoggingCategory.h"
-
-#include <QtCore/QLocale>
-#include <QtCore/QRegularExpression>
-#include <QtCore/QString>
 
 #include <cmath>
 
@@ -24,16 +19,21 @@
 #include <GeographicLib/PolygonArea.hpp>
 #include <GeographicLib/UTMUPS.hpp>
 
+#include <QtCore/QLocale>
+#include <QtCore/QRegularExpression>
+#include <QtCore/QString>
+
+#include "QGCLoggingCategory.h"
+
 QGC_LOGGING_CATEGORY(QGCGeoLog, "Utilities.QGCGeo")
 
-namespace QGCGeo
-{
+namespace QGCGeo {
 
 // ============================================================================
 // NED (North-East-Down) Local Tangent Plane
 // ============================================================================
 
-void convertGeoToNed(const QGeoCoordinate &coord, const QGeoCoordinate &origin, double &x, double &y, double &z)
+void convertGeoToNed(const QGeoCoordinate& coord, const QGeoCoordinate& origin, double& x, double& y, double& z)
 {
     if (coord == origin) {
         x = y = z = 0.0;
@@ -45,8 +45,7 @@ void convertGeoToNed(const QGeoCoordinate &coord, const QGeoCoordinate &origin, 
     const double coordAlt = std::isnan(coord.altitude()) ? 0.0 : coord.altitude();
 
     double east, north, up;
-    GeographicLib::LocalCartesian ltp(origin.latitude(), origin.longitude(), originAlt,
-                                      GeographicLib::Geocentric::WGS84());
+    GeographicLib::LocalCartesian ltp(origin.latitude(), origin.longitude(), originAlt, GeographicLib::Geocentric::WGS84());
     ltp.Forward(coord.latitude(), coord.longitude(), coordAlt, east, north, up);
 
     // Convert ENU to NED
@@ -55,7 +54,7 @@ void convertGeoToNed(const QGeoCoordinate &coord, const QGeoCoordinate &origin, 
     z = -up;
 }
 
-void convertNedToGeo(double x, double y, double z, const QGeoCoordinate &origin, QGeoCoordinate &coord)
+void convertNedToGeo(double x, double y, double z, const QGeoCoordinate& origin, QGeoCoordinate& coord)
 {
     // Convert NED to ENU
     const double east = y;
@@ -66,8 +65,7 @@ void convertNedToGeo(double x, double y, double z, const QGeoCoordinate &origin,
     const double originAlt = std::isnan(origin.altitude()) ? 0.0 : origin.altitude();
 
     double lat, lon, alt;
-    GeographicLib::LocalCartesian ltp(origin.latitude(), origin.longitude(), originAlt,
-                                      GeographicLib::Geocentric::WGS84());
+    GeographicLib::LocalCartesian ltp(origin.latitude(), origin.longitude(), originAlt, GeographicLib::Geocentric::WGS84());
     ltp.Reverse(east, north, up, lat, lon, alt);
 
     coord.setLatitude(lat);
@@ -79,20 +77,18 @@ void convertNedToGeo(double x, double y, double z, const QGeoCoordinate &origin,
 // ENU (East-North-Up) Local Tangent Plane
 // ============================================================================
 
-QVector3D convertGpsToEnu(const QGeoCoordinate &coord, const QGeoCoordinate &ref)
+QVector3D convertGpsToEnu(const QGeoCoordinate& coord, const QGeoCoordinate& ref)
 {
     double x, y, z;
-    GeographicLib::LocalCartesian ltp(ref.latitude(), ref.longitude(), ref.altitude(),
-                                      GeographicLib::Geocentric::WGS84());
+    GeographicLib::LocalCartesian ltp(ref.latitude(), ref.longitude(), ref.altitude(), GeographicLib::Geocentric::WGS84());
     ltp.Forward(coord.latitude(), coord.longitude(), coord.altitude(), x, y, z);
     return QVector3D(x, y, z);
 }
 
-QGeoCoordinate convertEnuToGps(const QVector3D &enu, const QGeoCoordinate &ref)
+QGeoCoordinate convertEnuToGps(const QVector3D& enu, const QGeoCoordinate& ref)
 {
     double lat, lon, alt;
-    GeographicLib::LocalCartesian ltp(ref.latitude(), ref.longitude(), ref.altitude(),
-                                      GeographicLib::Geocentric::WGS84());
+    GeographicLib::LocalCartesian ltp(ref.latitude(), ref.longitude(), ref.altitude(), GeographicLib::Geocentric::WGS84());
     ltp.Reverse(enu.x(), enu.y(), enu.z(), lat, lon, alt);
     return QGeoCoordinate(lat, lon, alt);
 }
@@ -101,21 +97,21 @@ QGeoCoordinate convertEnuToGps(const QVector3D &enu, const QGeoCoordinate &ref)
 // ECEF (Earth-Centered Earth-Fixed)
 // ============================================================================
 
-QVector3D convertGeodeticToEcef(const QGeoCoordinate &coord)
+QVector3D convertGeodeticToEcef(const QGeoCoordinate& coord)
 {
     double x, y, z;
     GeographicLib::Geocentric::WGS84().Forward(coord.latitude(), coord.longitude(), coord.altitude(), x, y, z);
     return QVector3D(x, y, z);
 }
 
-QGeoCoordinate convertEcefToGeodetic(const QVector3D &ecef)
+QGeoCoordinate convertEcefToGeodetic(const QVector3D& ecef)
 {
     double lat, lon, alt;
     GeographicLib::Geocentric::WGS84().Reverse(ecef.x(), ecef.y(), ecef.z(), lat, lon, alt);
     return QGeoCoordinate(lat, lon, alt);
 }
 
-QVector3D convertEcefToEnu(const QVector3D &ecef, const QGeoCoordinate &ref)
+QVector3D convertEcefToEnu(const QVector3D& ecef, const QGeoCoordinate& ref)
 {
     // ECEF -> Geodetic
     double lat, lon, h;
@@ -123,18 +119,16 @@ QVector3D convertEcefToEnu(const QVector3D &ecef, const QGeoCoordinate &ref)
 
     // Geodetic -> ENU
     double x, y, z;
-    GeographicLib::LocalCartesian ltp(ref.latitude(), ref.longitude(), ref.altitude(),
-                                      GeographicLib::Geocentric::WGS84());
+    GeographicLib::LocalCartesian ltp(ref.latitude(), ref.longitude(), ref.altitude(), GeographicLib::Geocentric::WGS84());
     ltp.Forward(lat, lon, h, x, y, z);
     return QVector3D(x, y, z);
 }
 
-QVector3D convertEnuToEcef(const QVector3D &enu, const QGeoCoordinate &ref)
+QVector3D convertEnuToEcef(const QVector3D& enu, const QGeoCoordinate& ref)
 {
     // ENU -> Geodetic
     double lat, lon, h;
-    GeographicLib::LocalCartesian ltp(ref.latitude(), ref.longitude(), ref.altitude(),
-                                      GeographicLib::Geocentric::WGS84());
+    GeographicLib::LocalCartesian ltp(ref.latitude(), ref.longitude(), ref.altitude(), GeographicLib::Geocentric::WGS84());
     ltp.Reverse(enu.x(), enu.y(), enu.z(), lat, lon, h);
 
     // Geodetic -> ECEF
@@ -147,20 +141,20 @@ QVector3D convertEnuToEcef(const QVector3D &enu, const QGeoCoordinate &ref)
 // UTM (Universal Transverse Mercator)
 // ============================================================================
 
-int convertGeoToUTM(const QGeoCoordinate &coord, double &easting, double &northing)
+int convertGeoToUTM(const QGeoCoordinate& coord, double& easting, double& northing)
 {
     try {
         int zone;
         bool northp;
         GeographicLib::UTMUPS::Forward(coord.latitude(), coord.longitude(), zone, northp, easting, northing);
         return zone;
-    } catch (const GeographicLib::GeographicErr &e) {
+    } catch (const GeographicLib::GeographicErr& e) {
         qCDebug(QGCGeoLog) << e.what();
         return 0;
     }
 }
 
-bool convertUTMToGeo(double easting, double northing, int zone, bool southhemi, QGeoCoordinate &coord)
+bool convertUTMToGeo(double easting, double northing, int zone, bool southhemi, QGeoCoordinate& coord)
 {
     try {
         double lat, lon;
@@ -168,7 +162,7 @@ bool convertUTMToGeo(double easting, double northing, int zone, bool southhemi, 
         coord.setLatitude(lat);
         coord.setLongitude(lon);
         return true;
-    } catch (const GeographicLib::GeographicErr &e) {
+    } catch (const GeographicLib::GeographicErr& e) {
         qCDebug(QGCGeoLog) << e.what();
         return false;
     }
@@ -178,7 +172,7 @@ bool convertUTMToGeo(double easting, double northing, int zone, bool southhemi, 
 // MGRS (Military Grid Reference System)
 // ============================================================================
 
-QString convertGeoToMGRS(const QGeoCoordinate &coord)
+QString convertGeoToMGRS(const QGeoCoordinate& coord)
 {
     try {
         int zone;
@@ -198,13 +192,13 @@ QString convertGeoToMGRS(const QGeoCoordinate &coord)
             }
         }
         return qstr;
-    } catch (const GeographicLib::GeographicErr &e) {
+    } catch (const GeographicLib::GeographicErr& e) {
         qCDebug(QGCGeoLog) << e.what();
         return QString();
     }
 }
 
-bool convertMGRSToGeo(const QString &mgrs, QGeoCoordinate &coord)
+bool convertMGRSToGeo(const QString& mgrs, QGeoCoordinate& coord)
 {
     try {
         int zone, prec;
@@ -218,7 +212,7 @@ bool convertMGRSToGeo(const QString &mgrs, QGeoCoordinate &coord)
         coord.setLatitude(lat);
         coord.setLongitude(lon);
         return true;
-    } catch (const GeographicLib::GeographicErr &e) {
+    } catch (const GeographicLib::GeographicErr& e) {
         qCDebug(QGCGeoLog) << e.what();
         return false;
     }
@@ -230,8 +224,7 @@ bool convertMGRSToGeo(const QString &mgrs, QGeoCoordinate &coord)
 
 QString convertDegreesToDMS(double value, bool isLatitude)
 {
-    const QChar hemisphere = isLatitude ? ((value < 0) ? QLatin1Char('S') : QLatin1Char('N'))
-                                        : ((value < 0) ? QLatin1Char('W') : QLatin1Char('E'));
+    const QChar hemisphere = isLatitude ? ((value < 0) ? QLatin1Char('S') : QLatin1Char('N')) : ((value < 0) ? QLatin1Char('W') : QLatin1Char('E'));
 
     // Round once in hundredths of a second so seconds never display as 60.00
     const qint64 hundredths = std::llround(std::abs(value) * 360000.0);
@@ -242,7 +235,7 @@ QString convertDegreesToDMS(double value, bool isLatitude)
     return QStringLiteral("%1° %2' %3\" %4").arg(degrees).arg(minutes).arg(seconds, 0, 'f', 2).arg(hemisphere);
 }
 
-double convertDMSToDegrees(const QString &text, bool isLatitude, bool *ok)
+double convertDMSToDegrees(const QString& text, bool isLatitude, bool* ok)
 {
     if (ok) {
         *ok = false;
@@ -315,7 +308,7 @@ double convertDMSToDegrees(const QString &text, bool isLatitude, bool *ok)
     return degrees;
 }
 
-bool convertDMSToGeo(const QString &latitude, const QString &longitude, QGeoCoordinate &coord)
+bool convertDMSToGeo(const QString& latitude, const QString& longitude, QGeoCoordinate& coord)
 {
     bool latOk = false;
     bool lonOk = false;
@@ -334,19 +327,17 @@ bool convertDMSToGeo(const QString &latitude, const QString &longitude, QGeoCoor
 // Geodesic Calculations (Great Circle on Ellipsoid)
 // ============================================================================
 
-double geodesicDistance(const QGeoCoordinate &from, const QGeoCoordinate &to)
+double geodesicDistance(const QGeoCoordinate& from, const QGeoCoordinate& to)
 {
     double distance;
-    GeographicLib::Geodesic::WGS84().Inverse(from.latitude(), from.longitude(),
-                                             to.latitude(), to.longitude(), distance);
+    GeographicLib::Geodesic::WGS84().Inverse(from.latitude(), from.longitude(), to.latitude(), to.longitude(), distance);
     return distance;
 }
 
-double geodesicAzimuth(const QGeoCoordinate &from, const QGeoCoordinate &to)
+double geodesicAzimuth(const QGeoCoordinate& from, const QGeoCoordinate& to)
 {
     double distance, azimuth1, azimuth2;
-    GeographicLib::Geodesic::WGS84().Inverse(from.latitude(), from.longitude(),
-                                             to.latitude(), to.longitude(), distance, azimuth1, azimuth2);
+    GeographicLib::Geodesic::WGS84().Inverse(from.latitude(), from.longitude(), to.latitude(), to.longitude(), distance, azimuth1, azimuth2);
 
     // Normalize to [0, 360)
     if (azimuth1 < 0.0) {
@@ -355,7 +346,7 @@ double geodesicAzimuth(const QGeoCoordinate &from, const QGeoCoordinate &to)
     return azimuth1;
 }
 
-QGeoCoordinate geodesicDestination(const QGeoCoordinate &from, double azimuth, double distance)
+QGeoCoordinate geodesicDestination(const QGeoCoordinate& from, double azimuth, double distance)
 {
     double lat, lon;
     GeographicLib::Geodesic::WGS84().Direct(from.latitude(), from.longitude(), azimuth, distance, lat, lon);
@@ -366,7 +357,7 @@ QGeoCoordinate geodesicDestination(const QGeoCoordinate &from, double azimuth, d
 // Path and Polygon Calculations
 // ============================================================================
 
-double pathLength(const QList<QGeoCoordinate> &path)
+double pathLength(const QList<QGeoCoordinate>& path)
 {
     if (path.size() < 2) {
         return 0.0;
@@ -379,14 +370,14 @@ double pathLength(const QList<QGeoCoordinate> &path)
     return totalLength;
 }
 
-double polygonArea(const QList<QGeoCoordinate> &polygon)
+double polygonArea(const QList<QGeoCoordinate>& polygon)
 {
     if (polygon.size() < 3) {
         return 0.0;
     }
 
     GeographicLib::PolygonArea poly(GeographicLib::Geodesic::WGS84());
-    for (const QGeoCoordinate &coord : polygon) {
+    for (const QGeoCoordinate& coord : polygon) {
         poly.AddPoint(coord.latitude(), coord.longitude());
     }
 
@@ -397,14 +388,14 @@ double polygonArea(const QList<QGeoCoordinate> &polygon)
     return qAbs(area);
 }
 
-double polygonPerimeter(const QList<QGeoCoordinate> &polygon)
+double polygonPerimeter(const QList<QGeoCoordinate>& polygon)
 {
     if (polygon.size() < 2) {
         return 0.0;
     }
 
     GeographicLib::PolygonArea poly(GeographicLib::Geodesic::WGS84());
-    for (const QGeoCoordinate &coord : polygon) {
+    for (const QGeoCoordinate& coord : polygon) {
         poly.AddPoint(coord.latitude(), coord.longitude());
     }
 
@@ -413,7 +404,7 @@ double polygonPerimeter(const QList<QGeoCoordinate> &polygon)
     return perimeter;
 }
 
-QList<QGeoCoordinate> interpolatePath(const QGeoCoordinate &from, const QGeoCoordinate &to, int numPoints)
+QList<QGeoCoordinate> interpolatePath(const QGeoCoordinate& from, const QGeoCoordinate& to, int numPoints)
 {
     QList<QGeoCoordinate> result;
 
@@ -421,8 +412,7 @@ QList<QGeoCoordinate> interpolatePath(const QGeoCoordinate &from, const QGeoCoor
     if (numPoints < 2) {
         numPoints = 2;
     } else if (numPoints > kInterpolatePathMaxPoints) {
-        qCWarning(QGCGeoLog) << "interpolatePath: numPoints" << numPoints << "exceeds maximum, clamping to"
-                             << kInterpolatePathMaxPoints;
+        qCWarning(QGCGeoLog) << "interpolatePath: numPoints" << numPoints << "exceeds maximum, clamping to" << kInterpolatePathMaxPoints;
         numPoints = kInterpolatePathMaxPoints;
     }
 
@@ -434,8 +424,7 @@ QList<QGeoCoordinate> interpolatePath(const QGeoCoordinate &from, const QGeoCoor
     }
 
     // Create GeodesicLine for efficient multi-point interpolation
-    const GeographicLib::GeodesicLine line = GeographicLib::Geodesic::WGS84().InverseLine(
-        from.latitude(), from.longitude(), to.latitude(), to.longitude());
+    const GeographicLib::GeodesicLine line = GeographicLib::Geodesic::WGS84().InverseLine(from.latitude(), from.longitude(), to.latitude(), to.longitude());
 
     const double totalDistance = line.Distance();
     const double altDiff = to.altitude() - from.altitude();
@@ -454,14 +443,13 @@ QList<QGeoCoordinate> interpolatePath(const QGeoCoordinate &from, const QGeoCoor
     return result;
 }
 
-QGeoCoordinate interpolateAtDistance(const QGeoCoordinate &from, const QGeoCoordinate &to, double distance)
+QGeoCoordinate interpolateAtDistance(const QGeoCoordinate& from, const QGeoCoordinate& to, double distance)
 {
     if (from == to || distance <= 0.0) {
         return from;
     }
 
-    const GeographicLib::GeodesicLine line = GeographicLib::Geodesic::WGS84().InverseLine(
-        from.latitude(), from.longitude(), to.latitude(), to.longitude());
+    const GeographicLib::GeodesicLine line = GeographicLib::Geodesic::WGS84().InverseLine(from.latitude(), from.longitude(), to.latitude(), to.longitude());
 
     const double totalDistance = line.Distance();
 
@@ -479,4 +467,4 @@ QGeoCoordinate interpolateAtDistance(const QGeoCoordinate &from, const QGeoCoord
     return QGeoCoordinate(lat, lon, alt);
 }
 
-} // namespace QGCGeo
+}  // namespace QGCGeo

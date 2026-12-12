@@ -28,6 +28,7 @@ template <Record T>
 inline constexpr std::size_t SIZE = Layout<T>::SIZE;
 
 namespace detail {
+
 template <typename>
 struct MemberPointer;
 
@@ -50,6 +51,7 @@ constexpr std::size_t wireSize()
         return sizeof(T);
     }
 }
+
 }  // namespace detail
 
 template <auto Member, std::size_t Offset>
@@ -83,6 +85,7 @@ inline constexpr bool VALID_LAYOUT = std::apply(
     Layout<T>::FIELDS);
 
 namespace detail {
+
 template <typename Value>
 constexpr void read(Value& value, std::span<const uint8_t> bytes, std::size_t offset)
 {
@@ -93,11 +96,7 @@ constexpr void read(Value& value, std::span<const uint8_t> bytes, std::size_t of
     } else if constexpr (Record<Value>) {
         static_assert(VALID_LAYOUT<Value>, "Layout<T> fields must belong to T, fit in SIZE and not overlap");
         const auto record = offset <= bytes.size() ? bytes.subspan(offset) : std::span<const uint8_t>{};
-        std::apply(
-            [&](auto... field) {
-                (detail::read(value.*decltype(field)::MEMBER, record, decltype(field)::OFFSET), ...);
-            },
-            Layout<Value>::FIELDS);
+        std::apply([&](auto... field) { (detail::read(value.*decltype(field)::MEMBER, record, decltype(field)::OFFSET), ...); }, Layout<Value>::FIELDS);
     } else {
         value = LittleEndian::read<Value>(bytes, offset).value_or(Value{});
     }
@@ -112,15 +111,12 @@ constexpr void write(std::span<uint8_t> bytes, std::size_t offset, const Value& 
         }
     } else if constexpr (Record<Value>) {
         static_assert(VALID_LAYOUT<Value>, "Layout<T> fields must belong to T, fit in SIZE and not overlap");
-        std::apply(
-            [&](auto... field) {
-                (detail::write(bytes, offset + decltype(field)::OFFSET, value.*decltype(field)::MEMBER), ...);
-            },
-            Layout<Value>::FIELDS);
+        std::apply([&](auto... field) { (detail::write(bytes, offset + decltype(field)::OFFSET, value.*decltype(field)::MEMBER), ...); }, Layout<Value>::FIELDS);
     } else {
         (void) LittleEndian::write(bytes, offset, value);
     }
 }
+
 }  // namespace detail
 
 /// Decodes the record at @a offset. Fields whose bytes are unavailable decode as zero.

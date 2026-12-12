@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+
 #include <gst/gst.h>
 
 #include <QtCore/QByteArray>
@@ -52,8 +53,7 @@ struct DecodeResult
 DecodeResult decodeSample(const Sample& sample, const QByteArray& data, std::chrono::milliseconds timeout);
 
 /// appsrc ! the recording sink (h264parse ! muxer ! filesink), as a recording is muxed.
-QString recordSample(const QString& file, VideoReceiver::FileFormat format, const QByteArray& h264,
-                     std::chrono::milliseconds timeout);
+QString recordSample(const QString& file, VideoReceiver::FileFormat format, const QByteArray& h264, std::chrono::milliseconds timeout);
 
 /// filesrc ! <demuxer> ! fakesink: the recorded file opens and holds video.
 QString readBack(const QString& file, const char* demuxer, std::chrono::milliseconds timeout);

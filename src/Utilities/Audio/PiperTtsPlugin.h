@@ -12,6 +12,5 @@ class PiperTtsPlugin : public QObject, public QTextToSpeechPlugin
     Q_PLUGIN_METADATA(IID "org.qt-project.qt.speech.tts.plugin/6.0" FILE "PiperTtsPlugin.json")
 
 public:
-    QTextToSpeechEngine* createTextToSpeechEngine(const QVariantMap& parameters, QObject* parent,
-                                                  QString* errorString) const override;
+    QTextToSpeechEngine* createTextToSpeechEngine(const QVariantMap& parameters, QObject* parent, QString* errorString) const override;
 };

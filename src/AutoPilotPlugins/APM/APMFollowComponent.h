@@ -7,7 +7,7 @@ class APMFollowComponent : public VehicleComponent
     Q_OBJECT
 
 public:
-    explicit APMFollowComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent = nullptr);
+    explicit APMFollowComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent = nullptr);
 
     QString name() const final { return _name; }
     QString description() const final { return tr("Configure the vehicle to track the ground station position."); }

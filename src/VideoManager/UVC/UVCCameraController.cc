@@ -48,9 +48,8 @@ constexpr bool kExposureAndFocusControls = true;
 constexpr std::chrono::milliseconds kSampleInterval{1000};
 
 constexpr QCamera::WhiteBalanceMode kWhiteBalancePresets[] = {
-    QCamera::WhiteBalanceSunlight, QCamera::WhiteBalanceCloudy,      QCamera::WhiteBalanceShade,
-    QCamera::WhiteBalanceTungsten, QCamera::WhiteBalanceFluorescent, QCamera::WhiteBalanceFlash,
-    QCamera::WhiteBalanceSunset,
+    QCamera::WhiteBalanceSunlight,    QCamera::WhiteBalanceCloudy, QCamera::WhiteBalanceShade,  QCamera::WhiteBalanceTungsten,
+    QCamera::WhiteBalanceFluorescent, QCamera::WhiteBalanceFlash,  QCamera::WhiteBalanceSunset,
 };
 
 }  // namespace
@@ -65,15 +64,12 @@ UVCCameraController::UVCCameraController(QObject* parent, VideoStreamStatsMeter:
     , _imageCapture(new QImageCapture(this))
     , _recorder(new QtVideoRecorder(this))
 {
-    (void) connect(_mediaDevices, &QMediaDevices::videoInputsChanged, this,
-                   &UVCCameraController::_onVideoInputsChanged);
+    (void) connect(_mediaDevices, &QMediaDevices::videoInputsChanged, this, &UVCCameraController::_onVideoInputsChanged);
     (void) connect(_recorder, &QtVideoRecorder::recordingChanged, this, &UVCCameraController::setRecording);
     (void) connect(_recorder, &QtVideoRecorder::recordingStarted, this, &UVCCameraController::recordingStarted);
     (void) connect(_recorder, &QtVideoRecorder::recordingFinished, this, &UVCCameraController::recordingFinished);
     (void) connect(_imageCapture, &QImageCapture::imageAvailable, this, &UVCCameraController::_onImageAvailable);
-    (void) connect(
-        _imageCapture, &QImageCapture::errorOccurred, this,
-        [this](int id, QImageCapture::Error, const QString& errorString) { _onImageCaptureError(id, errorString); });
+    (void) connect(_imageCapture, &QImageCapture::errorOccurred, this, [this](int id, QImageCapture::Error, const QString& errorString) { _onImageCaptureError(id, errorString); });
     _retryTimer->setSingleShot(true);
     _retryTimer->setInterval(kRetryInterval);
     (void) connect(_retryTimer, &QTimer::timeout, this, &UVCCameraController::_recreateCamera);
@@ -195,9 +191,7 @@ void UVCCameraController::setControls(const Controls& controls)
 
 bool UVCCameraController::whiteBalanceAdjustable() const
 {
-    return _camera && std::ranges::any_of(kWhiteBalancePresets, [this](QCamera::WhiteBalanceMode mode) {
-               return _camera->isWhiteBalanceModeSupported(mode);
-           });
+    return _camera && std::ranges::any_of(kWhiteBalancePresets, [this](QCamera::WhiteBalanceMode mode) { return _camera->isWhiteBalanceModeSupported(mode); });
 }
 
 qreal UVCCameraController::minimumZoom() const
@@ -212,8 +206,7 @@ qreal UVCCameraController::maximumZoom() const
 
 bool UVCCameraController::exposureAdjustable() const
 {
-    return kExposureAndFocusControls && _camera &&
-           _camera->supportedFeatures().testFlag(QCamera::Feature::ExposureCompensation);
+    return kExposureAndFocusControls && _camera && _camera->supportedFeatures().testFlag(QCamera::Feature::ExposureCompensation);
 }
 
 bool UVCCameraController::focusAdjustable() const
@@ -315,8 +308,7 @@ void UVCCameraController::_createCamera()
         qCDebug(UVCCameraControllerLog) << "camera format" << _formatName;
         _camera->setCameraFormat(format);
     }
-    (void) connect(_camera, &QCamera::errorOccurred, this,
-                   [this](QCamera::Error, const QString& errorString) { _onCameraError(errorString); });
+    (void) connect(_camera, &QCamera::errorOccurred, this, [this](QCamera::Error, const QString& errorString) { _onCameraError(errorString); });
     // Some platforms know what a camera supports, or take its settings, only once it runs.
     (void) connect(_camera, &QCamera::supportedFeaturesChanged, this, &UVCCameraController::controlsChanged);
     (void) connect(_camera, &QCamera::minimumZoomFactorChanged, this, &UVCCameraController::controlsChanged);
@@ -498,6 +490,5 @@ bool UVCCameraController::_cameraAttached() const
         return UVCDevices::deviceExists(device());
     }
     const QList<QCameraDevice> cameras = QMediaDevices::videoInputs();
-    return std::any_of(cameras.cbegin(), cameras.cend(),
-                       [this](const QCameraDevice& camera) { return camera.id() == _cameraId; });
+    return std::any_of(cameras.cbegin(), cameras.cend(), [this](const QCameraDevice& camera) { return camera.id() == _cameraId; });
 }

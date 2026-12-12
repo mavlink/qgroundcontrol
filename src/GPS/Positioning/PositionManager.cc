@@ -53,8 +53,7 @@ PositionManager::~PositionManager()
 void PositionManager::setConfiguration(const Configuration& configuration)
 {
     const SourceMode mode = configuration.sourceMode;
-    if (_shutdown || _configuration == configuration ||
-        (mode != SourceMode::Automatic && mode != SourceMode::ReceiverOnly && mode != SourceMode::InternalOnly)) {
+    if (_shutdown || _configuration == configuration || (mode != SourceMode::Automatic && mode != SourceMode::ReceiverOnly && mode != SourceMode::InternalOnly)) {
         return;
     }
     _configuration = configuration;
@@ -98,9 +97,8 @@ void PositionManager::_setupPositionSources()
             qCDebug(PositionManagerLog) << "Device position backend:" << platformSource->sourceName();
         }
     }
-    setInternalPositionSource(platformSource,
-                              platformSource ? SourceStatus::WaitingForFix : SourceStatus::BackendUnavailable, custom,
-                              custom ? GPSAltitudeDatum::Unknown : platformAltitudeDatum());
+    setInternalPositionSource(
+        platformSource, platformSource ? SourceStatus::WaitingForFix : SourceStatus::BackendUnavailable, custom, custom ? GPSAltitudeDatum::Unknown : platformAltitudeDatum());
 }
 
 void PositionManager::_handlePermissionStatus(Qt::PermissionStatus permissionStatus)
@@ -122,16 +120,13 @@ void PositionManager::_checkPermission()
     const auto status = QCoreApplication::instance()->checkPermission(locationPermission);
     if (status == Qt::PermissionStatus::Undetermined) {
         _setInternalPositionStatus(SourceStatus::PermissionRequired);
-        QCoreApplication::instance()->requestPermission(
-            locationPermission, this,
-            [this](const QPermission& permission) { _handlePermissionStatus(permission.status()); });
+        QCoreApplication::instance()->requestPermission(locationPermission, this, [this](const QPermission& permission) { _handlePermissionStatus(permission.status()); });
     } else {
         _handlePermissionStatus(status);
     }
 }
 
-void PositionManager::setInternalPositionSource(QGeoPositionInfoSource* source, SourceStatus status, bool custom,
-                                                GPSAltitudeDatum altitudeDatum)
+void PositionManager::setInternalPositionSource(QGeoPositionInfoSource* source, SourceStatus status, bool custom, GPSAltitudeDatum altitudeDatum)
 {
     _usingPluginSource = custom;
     _deviceAltitudeDatum = altitudeDatum;
@@ -167,12 +162,11 @@ GPSPositionSourceRegistration PositionManager::registerReceiver(GPSSourceHealth*
     }
     _setReceiver(producer, sessionId);
     // The handle points at this manager only so that it tests true; releasing it retires this binding alone.
-    return GPSPositionSourceRegistration(
-        this, [manager = QPointer<PositionManager>(this), token = _receiverToken](const void*) {
-            if (manager) {
-                manager->_retireReceiver(token);
-            }
-        });
+    return GPSPositionSourceRegistration(this, [manager = QPointer<PositionManager>(this), token = _receiverToken](const void*) {
+        if (manager) {
+            manager->_retireReceiver(token);
+        }
+    });
 }
 
 void PositionManager::_setReceiver(GPSSourceHealth* producer, quint64 sessionId)
@@ -345,20 +339,17 @@ void PositionManager::_republish()
         return;
     }
     // Pinned selections need a new observation, not a timeout change.
-    _authorized = _configuration.sourceMode == SourceMode::Automatic ||
-                  _currentHealth->observationRevision() != _selectionRevision;
+    _authorized = _configuration.sourceMode == SourceMode::Automatic || _currentHealth->observationRevision() != _selectionRevision;
     const auto accepted = acceptedObservation();
     if (!accepted) {
-        if (_currentHealth->state() != GPSSourceHealth::State::NoData &&
-            _gcsPositioningError == QGeoPositionInfoSource::NoError) {
+        if (_currentHealth->state() != GPSSourceHealth::State::NoData && _gcsPositioningError == QGeoPositionInfoSource::NoError) {
             _setPositioningError(QGeoPositionInfoSource::UpdateTimeoutError);
         }
         return;
     }
     _setPositioningError(QGeoPositionInfoSource::NoError);
-    _published = {.position = accepted->position.coordinate(),
-                  .heading = accepted->heading(),
-                  .horizontalAccuracy = accepted->position.attribute(QGeoPositionInfo::HorizontalAccuracy)};
+    _published = {
+        .position = accepted->position.coordinate(), .heading = accepted->heading(), .horizontalAccuracy = accepted->position.attribute(QGeoPositionInfo::HorizontalAccuracy)};
 }
 
 void PositionManager::_updateStatus()
@@ -367,26 +358,27 @@ void PositionManager::_updateStatus()
     SourceStatus status = SourceStatus::NoSource;
     if (_currentHealth) {
         switch (_currentHealth->state()) {
-            case GPSSourceHealth::State::NoData:
-                status = SourceStatus::WaitingForFix;
-                break;
-            case GPSSourceHealth::State::Usable:
-                status = !_accepted(_selectedKind)       ? SourceStatus::Stale
-                         : _published.position.isValid() ? SourceStatus::Active
-                                                         : SourceStatus::WaitingForFix;
-                break;
-            case GPSSourceHealth::State::Stale:
-                status = SourceStatus::Stale;
-                break;
-            case GPSSourceHealth::State::Invalid:
-                status = SourceStatus::InvalidFix;
-                break;
+        case GPSSourceHealth::State::NoData:
+            status = SourceStatus::WaitingForFix;
+            break;
+        case GPSSourceHealth::State::Usable:
+            // clang-format off
+            status = !_accepted(_selectedKind)       ? SourceStatus::Stale
+                     : _published.position.isValid() ? SourceStatus::Active
+                                                     : SourceStatus::WaitingForFix;
+            // clang-format on
+            break;
+        case GPSSourceHealth::State::Stale:
+            status = SourceStatus::Stale;
+            break;
+        case GPSSourceHealth::State::Invalid:
+            status = SourceStatus::InvalidFix;
+            break;
         }
     } else if (_configuration.sourceMode != SourceMode::ReceiverOnly) {
         status = _platformStatus;
     }
-    if (_selectedSource == SelectedSource::Internal &&
-        (_platformStatus == SourceStatus::PermissionDenied || _platformStatus == SourceStatus::BackendUnavailable)) {
+    if (_selectedSource == SelectedSource::Internal && (_platformStatus == SourceStatus::PermissionDenied || _platformStatus == SourceStatus::BackendUnavailable)) {
         status = _platformStatus;
     }
     _sourceStatus = status;
@@ -425,19 +417,16 @@ void PositionManager::_setPositioningError(QGeoPositionInfoSource::Error error)
     }
 }
 
-std::optional<GPSObservation> PositionManager::acceptedObservation(
-    GPSObservation::PositionUse use, std::optional<std::chrono::milliseconds> maximumAge) const
+std::optional<GPSObservation> PositionManager::acceptedObservation(GPSObservation::PositionUse use, std::optional<std::chrono::milliseconds> maximumAge) const
 {
     return _currentHealth && _authorized ? _accepted(_selectedKind, use, maximumAge) : std::nullopt;
 }
 
-std::optional<GPSObservation> PositionManager::_accepted(SelectedSource kind, GPSObservation::PositionUse use,
-                                                         std::optional<std::chrono::milliseconds> maximumAge) const
+std::optional<GPSObservation> PositionManager::_accepted(SelectedSource kind, GPSObservation::PositionUse use, std::optional<std::chrono::milliseconds> maximumAge) const
 {
     const GPSSourceHealth* const health = _sourceHealth(kind);
     auto observation = health ? health->acceptedObservation(use, maximumAge) : std::nullopt;
-    if (observation && kind == SelectedSource::Receiver && _receiverSession != 0 &&
-        observation->sessionId != _receiverSession) {
+    if (observation && kind == SelectedSource::Receiver && _receiverSession != 0 && observation->sessionId != _receiverSession) {
         return std::nullopt;
     }
     return observation;
@@ -446,12 +435,12 @@ std::optional<GPSObservation> PositionManager::_accepted(SelectedSource kind, GP
 GPSSourceHealth* PositionManager::_sourceHealth(SelectedSource kind) const
 {
     switch (kind) {
-        case SelectedSource::Receiver:
-            return _receiver.data();
-        case SelectedSource::Internal:
-            return _device ? _deviceHealth : nullptr;
-        case SelectedSource::None:
-            break;
+    case SelectedSource::Receiver:
+        return _receiver.data();
+    case SelectedSource::Internal:
+        return _device ? _deviceHealth : nullptr;
+    case SelectedSource::None:
+        break;
     }
     return nullptr;
 }
@@ -459,12 +448,12 @@ GPSSourceHealth* PositionManager::_sourceHealth(SelectedSource kind) const
 QString PositionManager::selectedSourceName() const
 {
     switch (_selectedSource) {
-        case SelectedSource::None:
-            return tr("None");
-        case SelectedSource::Receiver:
-            return tr("GNSS receiver");
-        case SelectedSource::Internal:
-            return _usingPluginSource ? tr("Plugin positioning") : tr("Internal positioning");
+    case SelectedSource::None:
+        return tr("None");
+    case SelectedSource::Receiver:
+        return tr("GNSS receiver");
+    case SelectedSource::Internal:
+        return _usingPluginSource ? tr("Plugin positioning") : tr("Internal positioning");
     }
     return {};
 }
@@ -472,22 +461,22 @@ QString PositionManager::selectedSourceName() const
 QString PositionManager::sourceStatusText() const
 {
     switch (_sourceStatus) {
-        case SourceStatus::NoSource:
-            return tr("Selected position source is not connected");
-        case SourceStatus::PermissionRequired:
-            return tr("Waiting for location permission");
-        case SourceStatus::PermissionDenied:
-            return tr("Location permission denied");
-        case SourceStatus::BackendUnavailable:
-            return tr("No internal positioning backend is available");
-        case SourceStatus::WaitingForFix:
-            return tr("Waiting for a position fix");
-        case SourceStatus::Active:
-            return tr("Position is usable");
-        case SourceStatus::Stale:
-            return tr("Position data is stale");
-        case SourceStatus::InvalidFix:
-            return tr("Position fix does not meet accuracy requirements");
+    case SourceStatus::NoSource:
+        return tr("Selected position source is not connected");
+    case SourceStatus::PermissionRequired:
+        return tr("Waiting for location permission");
+    case SourceStatus::PermissionDenied:
+        return tr("Location permission denied");
+    case SourceStatus::BackendUnavailable:
+        return tr("No internal positioning backend is available");
+    case SourceStatus::WaitingForFix:
+        return tr("Waiting for a position fix");
+    case SourceStatus::Active:
+        return tr("Position is usable");
+    case SourceStatus::Stale:
+        return tr("Position data is stale");
+    case SourceStatus::InvalidFix:
+        return tr("Position fix does not meet accuracy requirements");
     }
     return {};
 }

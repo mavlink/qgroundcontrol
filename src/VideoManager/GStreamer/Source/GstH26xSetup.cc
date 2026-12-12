@@ -73,8 +73,7 @@ NalSummary summarizeNals(GstBuffer* buffer, bool h265)
 bool outputsByteStream(GstPad* pad)
 {
     const GstCapsPtr caps = adoptCaps(gst_pad_get_current_caps(pad));
-    const GstStructure* structure =
-        (caps && !gst_caps_is_empty(caps.get())) ? gst_caps_get_structure(caps.get(), 0) : nullptr;
+    const GstStructure* structure = (caps && !gst_caps_is_empty(caps.get())) ? gst_caps_get_structure(caps.get(), 0) : nullptr;
     return structure && (g_strcmp0(gst_structure_get_string(structure, "stream-format"), "byte-stream") == 0);
 }
 
@@ -143,8 +142,7 @@ GstPadProbeReturn holdUntilParameterSets(GstPad* pad, GstPadProbeInfo* info, gpo
     }
 
     // Prepend, in VPS/SPS/PPS order, the stored sets this buffer lacks; one buffer may hold several of them.
-    GstBuffer* const stored[] = {(gate->h265 && !nals.vps) ? gate->vps : nullptr, nals.sps ? nullptr : gate->sps,
-                                 nals.pps ? nullptr : gate->pps};
+    GstBuffer* const stored[] = {(gate->h265 && !nals.vps) ? gate->vps : nullptr, nals.sps ? nullptr : gate->sps, nals.pps ? nullptr : gate->pps};
     for (int i = 2; i >= 0; --i) {
         const bool duplicate = (i > 0 && stored[i] == stored[i - 1]) || (i > 1 && stored[i] == stored[i - 2]);
         if (stored[i] && !duplicate) {
@@ -179,8 +177,8 @@ bool startsAccessUnit(GstBuffer* buffer, bool h265)
         if (nalType <= kH265NalSliceLast) {
             return firstSliceOfPicture;
         }
-        return ((nalType >= kH265NalVps) && (nalType <= kH265NalDelimiter)) || (nalType == kH265NalPrefixSei) ||
-               ((nalType >= 41) && (nalType <= 44)) || ((nalType >= 48) && (nalType <= 55));
+        return ((nalType >= kH265NalVps) && (nalType <= kH265NalDelimiter)) || (nalType == kH265NalPrefixSei) || ((nalType >= 41) && (nalType <= 44)) ||
+            ((nalType >= 48) && (nalType <= 55));
     }
     const guint nalType = header & 0x1FU;
     if ((nalType == kH264NalSliceFirst) || (nalType == kH264NalSlicePartitionA) || (nalType == kH264NalSliceIdr)) {
@@ -215,9 +213,8 @@ void configureH26xRtpDepayloader(GstElement* element, bool requestKeyframes)
 
 void gateOnParameterSets(GstPad* depayloaderSrc, bool h265)
 {
-    (void) gst_pad_add_probe(depayloaderSrc, GST_PAD_PROBE_TYPE_BUFFER, holdUntilParameterSets,
-                             new ParameterSetGate(h265),
-                             [](gpointer gate) { delete static_cast<ParameterSetGate*>(gate); });
+    (void) gst_pad_add_probe(
+        depayloaderSrc, GST_PAD_PROBE_TYPE_BUFFER, holdUntilParameterSets, new ParameterSetGate(h265), [](gpointer gate) { delete static_cast<ParameterSetGate*>(gate); });
 }
 
 }  // namespace GStreamer::SourceFactory

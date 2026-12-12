@@ -36,8 +36,7 @@ void QtMultimediaVideoReceiverStreamTest::_ignoreRtspServerLogs()
     // gst-rtsp-server defect, seen once with GStreamer 1.28.8 on a loaded macOS host: a client's socket is closed
     // while a main context of the server still polls it. GLib polls with select() there, which fails for a closed
     // descriptor where Linux's poll() only flags it, and GLib warns of the failure.
-    ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("poll\\(2\\) failed due to: Bad file descriptor")));
+    ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtWarningMsg, QRegularExpression(QStringLiteral("poll\\(2\\) failed due to: Bad file descriptor")));
 }
 
 void QtMultimediaVideoReceiverStreamTest::_testPlaysMockStreams_data()
@@ -64,8 +63,7 @@ void QtMultimediaVideoReceiverStreamTest::_testPlaysMockStreams()
 
     // For UDP the receiver listens and the server sends to it; servers listen on a free port.
     MockVideoStreamServer server;
-    const bool receiverListens =
-        (type == StreamType::RtpUdpH264) || (type == StreamType::RtpUdpH265) || (type == StreamType::MpegTsUdp);
+    const bool receiverListens = (type == StreamType::RtpUdpH264) || (type == StreamType::RtpUdpH265) || (type == StreamType::MpegTsUdp);
     const quint16 port = receiverListens ? freeUdpPort() : 0;
     QVERIFY(server.start(type, QStringLiteral("127.0.0.1"), port));
 
@@ -116,8 +114,7 @@ void QtMultimediaVideoReceiverStreamTest::_testDetachingOutputDoesNotBlock()
     QSignalSpy turned(&eventLoopTurn, &QTimer::timeout);
     eventLoopTurn.start(TestTimeout::shortDuration() / 4);
     QVERIFY(turned.wait(TestTimeout::longMs()));
-    QVERIFY2(sinceDetached.elapsed() < (TestTimeout::shortDuration().count() * 2),
-             qPrintable(QStringLiteral("blocked for %1 ms").arg(sinceDetached.elapsed())));
+    QVERIFY2(sinceDetached.elapsed() < (TestTimeout::shortDuration().count() * 2), qPrintable(QStringLiteral("blocked for %1 ms").arg(sinceDetached.elapsed())));
     QCOMPARE(stream.receiver->state(), VideoReceiver::State::Connecting);
     QVERIFY(!stream.receiver->decoding());
 
@@ -185,9 +182,7 @@ void QtMultimediaVideoReceiverStreamTest::_testRecordsStream()
     // The statistics tell how long the recording is, and how large its file, which Qt writes a buffer at a time.
     QTRY_VERIFY_WITH_TIMEOUT(stream.receiver->stats().recordingMs > 0, TestTimeout::longMs());
     const qint64 recordedMs = stream.receiver->stats().recordingMs;
-    QTRY_VERIFY_WITH_TIMEOUT(
-        (stream.receiver->stats().recordingMs > recordedMs) && (stream.receiver->stats().recordingBytes > 0),
-        TestTimeout::longMs());
+    QTRY_VERIFY_WITH_TIMEOUT((stream.receiver->stats().recordingMs > recordedMs) && (stream.receiver->stats().recordingBytes > 0), TestTimeout::longMs());
     QTRY_VERIFY_WITH_TIMEOUT(recorded.hasExpired(1500), TestTimeout::longMs());
     stream.receiver->stopRecording();
     QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(), 1, TestTimeout::longMs());

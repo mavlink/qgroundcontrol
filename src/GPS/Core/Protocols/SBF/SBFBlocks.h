@@ -32,7 +32,9 @@ struct BlockHeader
 }  // namespace SBF
 
 namespace SBF::BlockId {
+
 inline constexpr uint16_t PVT_GEODETIC = 4007;
+
 }  // namespace SBF::BlockId
 
 namespace SBF {
@@ -66,13 +68,13 @@ struct PVTGeodetic
 }  // namespace SBF
 
 namespace Wire {
+
 template <>
 struct Layout<SBF::BlockHeader>
 {
     using T = SBF::BlockHeader;
     static constexpr size_t SIZE = 8;
-    static constexpr auto FIELDS =
-        std::tuple{Field<&T::sync, 0>{}, Field<&T::crc, 2>{}, Field<&T::id, 4>{}, Field<&T::length, 6>{}};
+    static constexpr auto FIELDS = std::tuple{Field<&T::sync, 0>{}, Field<&T::crc, 2>{}, Field<&T::id, 4>{}, Field<&T::length, 6>{}};
 };
 
 template <>
@@ -81,11 +83,12 @@ struct Layout<SBF::PVTGeodetic>
     using T = SBF::PVTGeodetic;
     static constexpr size_t SIZE = 94;
     static constexpr auto FIELDS = std::tuple{
-        Field<&T::tow, 8>{},       Field<&T::wnc, 12>{},       Field<&T::mode, 14>{},      Field<&T::error, 15>{},
-        Field<&T::latitude, 16>{}, Field<&T::longitude, 24>{}, Field<&T::height, 32>{},    Field<&T::undulation, 40>{},
-        Field<&T::vn, 44>{},       Field<&T::ve, 48>{},        Field<&T::vu, 52>{},        Field<&T::cog, 56>{},
-        Field<&T::datum, 73>{},    Field<&T::nrSV, 74>{},      Field<&T::hAccuracy, 90>{}, Field<&T::vAccuracy, 92>{}};
+        Field<&T::tow, 8>{},     Field<&T::wnc, 12>{},        Field<&T::mode, 14>{},      Field<&T::error, 15>{},     Field<&T::latitude, 16>{}, Field<&T::longitude, 24>{},
+        Field<&T::height, 32>{}, Field<&T::undulation, 40>{}, Field<&T::vn, 44>{},        Field<&T::ve, 48>{},        Field<&T::vu, 52>{},       Field<&T::cog, 56>{},
+        Field<&T::datum, 73>{},  Field<&T::nrSV, 74>{},       Field<&T::hAccuracy, 90>{}, Field<&T::vAccuracy, 92>{},
+    };
 };
+
 }  // namespace Wire
 
 static_assert(Wire::VALID_LAYOUT<SBF::BlockHeader>);
@@ -102,8 +105,7 @@ namespace SBF {
         return std::nullopt;
     }
     const auto header = Wire::decode<BlockHeader>(block);
-    if (header.length < Wire::SIZE<BlockHeader> || header.length > block.size() ||
-        header.crc != QGC::crc16Xmodem(block.subspan(CRC_START, header.length - CRC_START))) {
+    if (header.length < Wire::SIZE<BlockHeader> || header.length > block.size() || header.crc != QGC::crc16Xmodem(block.subspan(CRC_START, header.length - CRC_START))) {
         return std::nullopt;
     }
     return header;

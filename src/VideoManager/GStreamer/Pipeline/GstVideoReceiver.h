@@ -19,7 +19,9 @@ class QThread;
 class QTimer;
 
 namespace GstQgc {
+
 struct SinkBin;
+
 }
 
 /// Also logs the receiver's worker, its PipelineSession with the branches, and PipelineDotDumper.

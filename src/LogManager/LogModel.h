@@ -1,13 +1,14 @@
 #pragma once
 
+#include <chrono>
+#include <deque>
+#include <vector>
+
 #include <QtCore/QChronoTimer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSet>
 #include <QtCore/QStringList>
 #include <QtQmlIntegration/QtQmlIntegration>
-#include <chrono>
-#include <deque>
-#include <vector>
 
 #include "LogEntryTableModel.h"
 
@@ -108,7 +109,7 @@ private:
     QString _filterCategory;
     QString _filterText;
     bool _filterRegex = false;
-    bool _filterBypassed = true; // true when no active filter — avoids identity-map allocation
+    bool _filterBypassed = true;  // true when no active filter — avoids identity-map allocation
     QRegularExpression _compiledRegex;
 
     QSet<QString> _categoriesSet;

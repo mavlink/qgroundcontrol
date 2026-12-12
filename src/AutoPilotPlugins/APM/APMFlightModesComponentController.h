@@ -29,9 +29,10 @@ class APMFlightModesComponentController : public FactPanelController
     // clang-format on
 
 public:
-    explicit APMFlightModesComponentController(QObject *parent = nullptr);
+    explicit APMFlightModesComponentController(QObject* parent = nullptr);
 
-    enum SimpleModeValues {
+    enum SimpleModeValues
+    {
         SimpleModeStandard = 0,
         SimpleModeSimple,
         SimpleModeSuperSimple,
@@ -58,15 +59,15 @@ private slots:
     void _setupSimpleModeEnabled();
 
 private:
-    Fact *_simpleModeFact = nullptr;
-    Fact *_superSimpleModeFact = nullptr;
+    Fact* _simpleModeFact = nullptr;
+    Fact* _superSimpleModeFact = nullptr;
     const bool _simpleModesSupported = false;
     int _activeFlightMode = 0;
     int _channelCount = QGCMAVLinkTypes::maxRcChannels;
     int _simpleMode = SimpleModeStandard;
     QString _modeChannelParam;
     QString _modeParamPrefix;
-    const QStringList _simpleModeNames = { tr("Off"), tr("Simple"), tr("Super-Simple"), tr("Custom") };
+    const QStringList _simpleModeNames = {tr("Off"), tr("Simple"), tr("Super-Simple"), tr("Custom")};
     QVariantList _rgChannelOptionEnabled;
 
     QVariantList _simpleModeEnabled;
@@ -77,6 +78,6 @@ private:
     static constexpr int _cSimpleModeBits = 8;
     static constexpr int _cFltModes = 6;
 
-    static constexpr const char *_simpleParamName = "SIMPLE";
-    static constexpr const char *_superSimpleParamName = "SUPER_SIMPLE";
+    static constexpr const char* _simpleParamName = "SIMPLE";
+    static constexpr const char* _superSimpleParamName = "SUPER_SIMPLE";
 };

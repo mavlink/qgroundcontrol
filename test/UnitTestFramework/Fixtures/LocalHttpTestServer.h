@@ -24,9 +24,7 @@ public:
     quint16 port() const;
     QString url(const QString& path = QStringLiteral("/")) const;
 
-    void installHttpResponder(const QByteArray& body, int statusCode = 200,
-                              const QByteArray& contentType = "application/octet-stream",
-                              int cacheMaxAge = -1);
+    void installHttpResponder(const QByteArray& body, int statusCode = 200, const QByteArray& contentType = "application/octet-stream", int cacheMaxAge = -1);
 
     void installRawResponder(const QByteArray& rawResponse);
     QTcpSocket* waitForConnection(int timeoutMs);

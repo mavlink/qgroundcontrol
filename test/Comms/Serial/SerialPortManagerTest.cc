@@ -9,8 +9,7 @@
 
 void SerialPortManagerTest::_exclusiveReservations()
 {
-    SerialPortManager::Port gps{QStringLiteral("/test/gps"), QStringLiteral("gps"), QGCSerialPortInfo::BoardTypeRTKGPS,
-                                QStringLiteral("Receiver")};
+    SerialPortManager::Port gps{QStringLiteral("/test/gps"), QStringLiteral("gps"), QGCSerialPortInfo::BoardTypeRTKGPS, QStringLiteral("Receiver")};
     gps.physicalDeviceId = QStringLiteral("1:2:serial");
     gps.description = QStringLiteral("NMEA interface");
     auto mavlink = gps;
@@ -45,13 +44,11 @@ void SerialPortManagerTest::_exclusiveReservations()
 
 void SerialPortManagerTest::_stableNamesFindPortsAgain()
 {
-    SerialPortManager::Port radio{QStringLiteral("/test/usb/001/004"), QStringLiteral("001/004"),
-                                  QGCSerialPortInfo::BoardTypeUnknown, QString()};
+    SerialPortManager::Port radio{QStringLiteral("/test/usb/001/004"), QStringLiteral("001/004"), QGCSerialPortInfo::BoardTypeUnknown, QString()};
     radio.stableName = QStringLiteral("usb:0403:6015:R1");
     radio.displayName = QStringLiteral("Radio (001/004)");
     // Adapters without a serial number share a stable name.
-    SerialPortManager::Port twin{QStringLiteral("/test/usb/001/005"), QStringLiteral("001/005"),
-                                 QGCSerialPortInfo::BoardTypeUnknown, QString()};
+    SerialPortManager::Port twin{QStringLiteral("/test/usb/001/005"), QStringLiteral("001/005"), QGCSerialPortInfo::BoardTypeUnknown, QString()};
     twin.stableName = QStringLiteral("usb:1a86:7523:");
     SerialPortManager::Port otherTwin = twin;
     otherTwin.systemLocation = QStringLiteral("/test/usb/001/006");
@@ -116,8 +113,7 @@ void SerialPortManagerTest::_stableNamesFindPortsAgain()
 
 void SerialPortManagerTest::_claimByAStableNameHoldsOnceTheNameIsShared()
 {
-    SerialPortManager::Port receiver{QStringLiteral("/test/usb/001/004"), QStringLiteral("001/004"),
-                                     QGCSerialPortInfo::BoardTypeUnknown, QString()};
+    SerialPortManager::Port receiver{QStringLiteral("/test/usb/001/004"), QStringLiteral("001/004"), QGCSerialPortInfo::BoardTypeUnknown, QString()};
     receiver.stableName = QStringLiteral("usb:1546:01a9:");
     QList<SerialPortManager::Port> inventory{receiver};
     SerialPortManager ports(nullptr, [&] { return inventory; });
@@ -155,8 +151,7 @@ UT_REGISTER_TEST(SerialPortManagerTest, TestLabel::Unit)
 
 void SerialPortManagerTest::_inventoryNotificationsAndBaudRates()
 {
-    QList<SerialPortManager::Port> inventory{
-        {QStringLiteral("/test/gps"), QStringLiteral("gps"), QGCSerialPortInfo::BoardTypeUnknown, QString()}};
+    QList<SerialPortManager::Port> inventory{{QStringLiteral("/test/gps"), QStringLiteral("gps"), QGCSerialPortInfo::BoardTypeUnknown, QString()}};
     SerialPortManager ports(nullptr, [&]() { return inventory; });
     QSignalSpy changed(&ports, &SerialPortManager::serialPortsChanged);
     (void) ports.availablePorts();
@@ -208,8 +203,7 @@ void SerialPortManagerTest::_routingExclusionsDoNotOccupyPorts()
 void SerialPortManagerTest::_displayMetadataUsesCachedInventory()
 {
     int scans = 0;
-    SerialPortManager::Port port{QStringLiteral("/test/serial"), QStringLiteral("serial"),
-                                 QGCSerialPortInfo::BoardTypeUnknown, QString()};
+    SerialPortManager::Port port{QStringLiteral("/test/serial"), QStringLiteral("serial"), QGCSerialPortInfo::BoardTypeUnknown, QString()};
     port.displayName = QStringLiteral("USB receiver (serial)");
     SerialPortManager ports(nullptr, [&] {
         ++scans;

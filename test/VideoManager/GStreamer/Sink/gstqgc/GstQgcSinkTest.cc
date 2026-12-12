@@ -3,12 +3,13 @@
 #include <array>
 #include <atomic>
 #include <cstring>
-#include <gst/gst.h>
-#include <gst/video/gstvideoaffinetransformationmeta.h>
-#include <gst/video/gstvideometa.h>
 #include <memory>
 #include <thread>
 #include <vector>
+
+#include <gst/gst.h>
+#include <gst/video/gstvideoaffinetransformationmeta.h>
+#include <gst/video/gstvideometa.h>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QRect>
@@ -114,15 +115,13 @@ void GstQgcSinkTest::_testSinkBinConfigReachesSink()
         gboolean sync = TRUE;
         gboolean qos = TRUE;
         guint64 processingDeadline = 0;
-        g_object_get(sink.qvideosink.get(), "sync", &sync, "qos", &qos, "processing-deadline", &processingDeadline,
-                     NULL);
+        g_object_get(sink.qvideosink.get(), "sync", &sync, "qos", &qos, "processing-deadline", &processingDeadline, NULL);
         QCOMPARE(sync, FALSE);
         QCOMPARE(qos, FALSE);
         QCOMPARE(processingDeadline, sinkDeadline);
 
         // The converter and qgcqvideosink, whose caps ask for square pixels.
-        QCOMPARE(GstTest::childFactoryNames(GST_BIN(sink.bin.get())),
-                 withConverter({QStringLiteral("GstQgcQVideoSink")}));
+        QCOMPARE(GstTest::childFactoryNames(GST_BIN(sink.bin.get())), withConverter({QStringLiteral("GstQgcQVideoSink")}));
         const GStreamer::GstCapsPtr caps = sinkPadCaps(sink.qvideosink.get());
         QVERIFY(caps && !gst_caps_is_empty(caps.get()));
         QCOMPARE(firstStructureWithoutSquarePixels(caps.get()), QString());
@@ -171,35 +170,28 @@ void GstQgcSinkTest::_testQgcVideoSinkBinGpuBinVariant_data()
 #if defined(QGC_HAS_GST_GLMEMORY_GPU_PATH)
     const int openGl = int(GstQgc::RenderBackend::OpenGL);
     const int glUpload = int(GstQgc::GpuBinMode::GlUpload);
-    const QStringList gluploadChildren = withConverter(
-        {QStringLiteral("glcolorconvert"), QStringLiteral("glupload"), QStringLiteral("GstQgcQVideoSink")});
+    const QStringList gluploadChildren = withConverter({QStringLiteral("glcolorconvert"), QStringLiteral("glupload"), QStringLiteral("GstQgcQVideoSink")});
     const QStringList glMemory{QStringLiteral("memory:GLMemory")};
     // glcolorconvert turns external-OES into texture-target=2D; Qt samples multi-plane GLMemory as green frames.
     QTest::newRow("glupload") << glUpload << openGl << true << gluploadChildren << glMemory << true;
     // GLMemory can't reach a renderer that isn't OpenGL: the bin would round-trip every frame.
-    QTest::newRow("glupload-under-vulkan") << glUpload << int(GstQgc::RenderBackend::Vulkan) << false
-                                           << passthroughChildren << QStringList{systemMemory} << false;
+    QTest::newRow("glupload-under-vulkan") << glUpload << int(GstQgc::RenderBackend::Vulkan) << false << passthroughChildren << QStringList{systemMemory} << false;
     // GLX, or EGL not known yet (Android before the scene graph runs): gst-gl shares Qt's OpenGL context either way.
     QTest::newRow("glupload-egl-unknown") << glUpload << openGl << false << gluploadChildren << glMemory << true;
 #endif
 #if defined(QGC_HAS_GST_DMABUF_GPU_PATH)
     // DMA_DRM fragments carry memory:DMABuf too; GLMemory stays out so gst-gl can't take the import over.
-    QTest::newRow("direct-dmabuf") << int(GstQgc::GpuBinMode::DirectDmaBuf) << openGl << true << passthroughChildren
-                                   << QStringList{QStringLiteral("memory:DMABuf"), systemMemory} << false;
+    QTest::newRow("direct-dmabuf") << int(GstQgc::GpuBinMode::DirectDmaBuf) << openGl << true << passthroughChildren << QStringList{QStringLiteral("memory:DMABuf"), systemMemory}
+                                   << false;
     const int dmaBufOrGlUpload = int(GstQgc::GpuBinMode::DmaBufOrGlUpload);
     // Without switchbin the variant is the glupload one.
     const bool memorySwitch = GstQgcTest::hasMemorySwitch();
-    const QStringList switchChildren =
-        memorySwitch ? withConverter({QStringLiteral("GstQgcQVideoSink"), QStringLiteral("switchbin")})
-                     : gluploadChildren;
+    const QStringList switchChildren = memorySwitch ? withConverter({QStringLiteral("GstQgcQVideoSink"), QStringLiteral("switchbin")}) : gluploadChildren;
     // System memory stays out: the switchbin sends it through glupload, and DMABuf straight to the sink.
     QTest::newRow("dmabuf-or-glupload") << dmaBufOrGlUpload << openGl << true << switchChildren
-                                        << (memorySwitch ? QStringList{QStringLiteral("memory:DMABuf")} + glMemory
-                                                         : glMemory)
-                                        << true;
+                                        << (memorySwitch ? QStringList{QStringLiteral("memory:DMABuf")} + glMemory : glMemory) << true;
     // GLX has no EGLImages to import DMABuf with.
-    QTest::newRow("dmabuf-or-glupload-egl-unknown")
-        << dmaBufOrGlUpload << openGl << false << switchChildren << glMemory << true;
+    QTest::newRow("dmabuf-or-glupload-egl-unknown") << dmaBufOrGlUpload << openGl << false << switchChildren << glMemory << true;
 #endif
 #if !defined(QGC_HAS_GST_GLMEMORY_GPU_PATH)
     QStringList direct3D11Features;
@@ -208,11 +200,11 @@ void GstQgcSinkTest::_testQgcVideoSinkBinGpuBinVariant_data()
     direct3D11Features << QStringLiteral("memory:D3D12Memory");
     direct3D11Features << QStringLiteral("memory:D3D11Memory");
 #endif
-    QTest::newRow("passthrough-d3d11") << int(GstQgc::GpuBinMode::Passthrough) << int(GstQgc::RenderBackend::Direct3D11)
-                                       << false << passthroughChildren << (direct3D11Features << systemMemory) << false;
+    QTest::newRow("passthrough-d3d11") << int(GstQgc::GpuBinMode::Passthrough) << int(GstQgc::RenderBackend::Direct3D11) << false << passthroughChildren
+                                       << (direct3D11Features << systemMemory) << false;
     // vtdec's IOSurface-backed buffers arrive in system memory; GLMemory would be downloaded under Metal.
-    QTest::newRow("passthrough-metal") << int(GstQgc::GpuBinMode::Passthrough) << int(GstQgc::RenderBackend::Metal)
-                                       << false << passthroughChildren << QStringList{systemMemory} << false;
+    QTest::newRow("passthrough-metal") << int(GstQgc::GpuBinMode::Passthrough) << int(GstQgc::RenderBackend::Metal) << false << passthroughChildren << QStringList{systemMemory}
+                                       << false;
 #endif
 }
 
@@ -276,10 +268,8 @@ void GstQgcSinkTest::_testQgcVideoSinkBinRefusesDrawingD3D11Converter_data()
     // It only copies into the device's textures.
     QTest::newRow("d3d11upload") << d3d11 << QByteArrayLiteral("d3d11upload") << direct3D11 << true;
     // Qt renders on another device then.
-    QTest::newRow("d3d11convert under Direct3D 12")
-        << d3d11 << QByteArrayLiteral("d3d11convert") << int(GstQgc::RenderBackend::Direct3D12) << true;
-    QTest::newRow("videoconvert") << QByteArrayLiteral("videoconvertscale") << QByteArrayLiteral("videoconvert")
-                                  << direct3D11 << true;
+    QTest::newRow("d3d11convert under Direct3D 12") << d3d11 << QByteArrayLiteral("d3d11convert") << int(GstQgc::RenderBackend::Direct3D12) << true;
+    QTest::newRow("videoconvert") << QByteArrayLiteral("videoconvertscale") << QByteArrayLiteral("videoconvert") << direct3D11 << true;
 }
 
 void GstQgcSinkTest::_testQgcVideoSinkBinRefusesDrawingD3D11Converter()
@@ -297,11 +287,8 @@ void GstQgcSinkTest::_testQgcVideoSinkBinRefusesDrawingD3D11Converter()
         return;
     }
     expectLogMessage("Video.GStreamer.GstQgcGpuBin", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^conversion element %1 would draw on the device Qt renders")
-                                            .arg(QString::fromLatin1(converter))));
-    const GStreamer::GstElementPtr bin =
-        GstQgc::makeSinkBin({.conversionElement = converter, .environment = GstQgc::SinkEnvironment{.target = target}})
-            .bin;
+                     QRegularExpression(QStringLiteral("^conversion element %1 would draw on the device Qt renders").arg(QString::fromLatin1(converter))));
+    const GStreamer::GstElementPtr bin = GstQgc::makeSinkBin({.conversionElement = converter, .environment = GstQgc::SinkEnvironment{.target = target}}).bin;
     verifyExpectedLogMessage();
     QVERIFY2(bin, "Failed to build the sink bin");
     QCOMPARE(GstTest::childFactoryNames(GST_BIN(bin.get())), withConverter({QStringLiteral("GstQgcQVideoSink")}));
@@ -356,8 +343,8 @@ void GstQgcSinkTest::_testAllocationQueryHwMemoryPoolHint()
         qputenv("QGC_GST_PROPOSE_ALLOCATION_MIN_BUFFERS", minBuffersEnv);
     }
 
-    const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(gst_caps_from_string(
-        "video/x-raw(memory:DMABuf), format=(string)NV12, width=(int)64, height=(int)64, framerate=(fraction)30/1"));
+    const GStreamer::GstCapsPtr caps =
+        GStreamer::adoptCaps(gst_caps_from_string("video/x-raw(memory:DMABuf), format=(string)NV12, width=(int)64, height=(int)64, framerate=(fraction)30/1"));
     QVERIFY2(caps, "HW caps did not parse");
 
     const GStreamer::GstQueryPtr query = GStreamer::adoptQuery(gst_query_new_allocation(caps.get(), TRUE));
@@ -369,8 +356,7 @@ void GstQgcSinkTest::_testAllocationQueryHwMemoryPoolHint()
     gst_query_parse_nth_allocation_pool(query.get(), 0, &pool, &size, &minBuffers, &maxBuffers);
     QVERIFY2(pool == nullptr, "GPU path must not propose a generic pool for native memory");
     QCOMPARE(int(minBuffers), expectedMinBuffers);
-    QVERIFY2(gst_query_find_allocation_meta(query.get(), GST_VIDEO_META_API_TYPE, nullptr),
-             "VideoMeta not advertised on GPU path");
+    QVERIFY2(gst_query_find_allocation_meta(query.get(), GST_VIDEO_META_API_TYPE, nullptr), "VideoMeta not advertised on GPU path");
     // No frame path reads it, and a producer that attaches it may skip uploading.
     QVERIFY(!gst_query_find_allocation_meta(query.get(), GST_VIDEO_GL_TEXTURE_UPLOAD_META_API_TYPE, nullptr));
 }
@@ -393,10 +379,10 @@ void GstQgcSinkTest::_testAllocationQueryOffersCropMeta()
     QFETCH(QString, memoryFeature);
     QFETCH(bool, offered);
 
-    const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(gst_caps_from_string(
-        qPrintable(QStringLiteral("video/x-raw(%1), format=(string)NV12, width=(int)64, height=(int)64, "
-                                  "framerate=(fraction)30/1")
-                       .arg(memoryFeature))));
+    const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(gst_caps_from_string(qPrintable(
+        QStringLiteral("video/x-raw(%1), format=(string)NV12, width=(int)64, height=(int)64, "
+                       "framerate=(fraction)30/1")
+            .arg(memoryFeature))));
     QVERIFY2(caps, "HW caps did not parse");
     const GStreamer::GstQueryPtr query = GStreamer::adoptQuery(gst_query_new_allocation(caps.get(), TRUE));
     QVERIFY(GstQgc::populateAllocationQuery(query.get()));
@@ -408,9 +394,7 @@ void GstQgcSinkTest::_testAllocationQueryOffersCropMeta()
 #if defined(QGC_HAS_GST_DMABUF_GPU_PATH)
 void GstQgcSinkTest::_testQgcVideoSinkBinAllocationQueryAdvertisesVideoMeta()
 {
-    const GstQgc::SinkEnvironment environment{.target = kOpenGlOnEgl,
-                                              .gpuBin = {.mode = GstQgc::GpuBinMode::DirectDmaBuf},
-                                              .dmaBufDisplay = kFakeQtEglDisplay};
+    const GstQgc::SinkEnvironment environment{.target = kOpenGlOnEgl, .gpuBin = {.mode = GstQgc::GpuBinMode::DirectDmaBuf}, .dmaBufDisplay = kFakeQtEglDisplay};
 
     const GStreamer::GstElementPtr bin = GstQgc::makeSinkBin({.gpuZeroCopy = true, .environment = environment}).bin;
     QVERIFY2(bin, "Failed to build the sink bin");
@@ -426,8 +410,8 @@ void GstQgcSinkTest::_testQgcVideoSinkBinAllocationQueryAdvertisesVideoMeta()
     QVERIFY(gst_element_set_state(bin.get(), GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE);
 
     // Negotiated as a VA decoder would, so the converter passes the DMABuf frames and their ALLOCATION query through.
-    const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(gst_caps_from_string(
-        "video/x-raw(memory:DMABuf), format=(string)NV12, width=(int)64, height=(int)64, framerate=(fraction)30/1"));
+    const GStreamer::GstCapsPtr caps =
+        GStreamer::adoptCaps(gst_caps_from_string("video/x-raw(memory:DMABuf), format=(string)NV12, width=(int)64, height=(int)64, framerate=(fraction)30/1"));
     QVERIFY2(caps, "HW caps did not parse");
     GstSegment segment;
     gst_segment_init(&segment, GST_FORMAT_TIME);
@@ -438,8 +422,7 @@ void GstQgcSinkTest::_testQgcVideoSinkBinAllocationQueryAdvertisesVideoMeta()
     const GStreamer::GstQueryPtr query = GStreamer::adoptQuery(gst_query_new_allocation(caps.get(), TRUE));
     QVERIFY2(query, "Could not allocate ALLOCATION query");
     QVERIFY2(gst_pad_peer_query(src.get(), query.get()), "the sink bin did not answer ALLOCATION query");
-    QVERIFY2(gst_query_find_allocation_meta(query.get(), GST_VIDEO_META_API_TYPE, nullptr),
-             "the sink bin's ALLOCATION query must advertise VideoMeta for gst-va DMABuf");
+    QVERIFY2(gst_query_find_allocation_meta(query.get(), GST_VIDEO_META_API_TYPE, nullptr), "the sink bin's ALLOCATION query must advertise VideoMeta for gst-va DMABuf");
 
     QCOMPARE(gst_query_get_n_allocation_pools(query.get()), 1U);
     GstBufferPool* pool = nullptr;
@@ -467,8 +450,7 @@ void GstQgcSinkTest::_testQgcQVideoSinkSystemMemoryAllocation()
     QVERIFY(sink);
     const GStreamer::GstPadPtr sinkPad = GStreamer::adoptPad(gst_element_get_static_pad(sink.get(), "sink"));
     QVERIFY(sinkPad);
-    const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(gst_caps_from_string(
-        "video/x-raw, format=(string)BGRA, width=(int)64, height=(int)64, framerate=(fraction)30/1"));
+    const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(gst_caps_from_string("video/x-raw, format=(string)BGRA, width=(int)64, height=(int)64, framerate=(fraction)30/1"));
     QVERIFY2(caps, "System-memory caps did not parse");
     const GStreamer::GstQueryPtr query = GStreamer::adoptQuery(gst_query_new_allocation(caps.get(), needPool));
 
@@ -481,14 +463,11 @@ void GstQgcSinkTest::_testQgcQVideoSinkSystemMemoryAllocation()
     QCOMPARE(int(minBuffers), 5);
     QCOMPARE(pool != nullptr, needPool);
     if (needPool) {
-        QVERIFY2(gst_buffer_pool_has_option(pool, GST_BUFFER_POOL_OPTION_VIDEO_META),
-                 "proposed pool must support VIDEO_META so decoders can write into it directly");
+        QVERIFY2(gst_buffer_pool_has_option(pool, GST_BUFFER_POOL_OPTION_VIDEO_META), "proposed pool must support VIDEO_META so decoders can write into it directly");
     }
     // Crop, orientation and video metadata must survive into GstQgcFrameMap either way.
-    QVERIFY2(gst_query_find_allocation_meta(query.get(), GST_VIDEO_META_API_TYPE, nullptr),
-             "VideoMeta not advertised for system-memory caps");
-    QVERIFY2(gst_query_find_allocation_meta(query.get(), GST_VIDEO_CROP_META_API_TYPE, nullptr),
-             "VideoCropMeta not advertised for system-memory caps");
+    QVERIFY2(gst_query_find_allocation_meta(query.get(), GST_VIDEO_META_API_TYPE, nullptr), "VideoMeta not advertised for system-memory caps");
+    QVERIFY2(gst_query_find_allocation_meta(query.get(), GST_VIDEO_CROP_META_API_TYPE, nullptr), "VideoCropMeta not advertised for system-memory caps");
 }
 
 void GstQgcSinkTest::_testQgcQVideoSinkAllocationNeedsCaps()
@@ -611,12 +590,10 @@ void GstQgcSinkTest::_testQgcQVideoSinkHoldsTwoPoolBuffersWhileGuiStalls()
     const std::unique_ptr<GstBufferPool, GStreamer::GstObjectDeleter> pool{gst_video_buffer_pool_new()};
     QVERIFY(pool);
     GstVideoInfo info;
-    QVERIFY(gst_video_info_set_format(&info, GST_VIDEO_FORMAT_BGRA, GstQgcTest::SinkHarness::kWidth,
-                                      GstQgcTest::SinkHarness::kHeight));
+    QVERIFY(gst_video_info_set_format(&info, GST_VIDEO_FORMAT_BGRA, GstQgcTest::SinkHarness::kWidth, GstQgcTest::SinkHarness::kHeight));
     const GStreamer::GstCapsPtr caps = GStreamer::adoptCaps(gst_video_info_to_caps(&info));
     GstStructure* const config = gst_buffer_pool_get_config(pool.get());
-    gst_buffer_pool_config_set_params(config, caps.get(), static_cast<guint>(GST_VIDEO_INFO_SIZE(&info)), kPoolBuffers,
-                                      kPoolBuffers);
+    gst_buffer_pool_config_set_params(config, caps.get(), static_cast<guint>(GST_VIDEO_INFO_SIZE(&info)), kPoolBuffers, kPoolBuffers);
     QVERIFY(gst_buffer_pool_set_config(pool.get(), config));
     QVERIFY(gst_buffer_pool_set_active(pool.get(), TRUE));
     const auto deactivate = qScopeGuard([&pool] { (void) gst_buffer_pool_set_active(pool.get(), FALSE); });
@@ -706,8 +683,7 @@ void GstQgcSinkTest::_testQgcQVideoSinkShowsPictureOfLargerBuffer()
     // Qt takes the viewport as a part of the frame, so the frame is the whole buffer.
     QVideoFrame frame = videoSink.videoFrame();
     QCOMPARE(frame.size(), QSize(kBufferWidth, kBufferHeight));
-    QCOMPARE(frame.surfaceFormat().viewport(),
-             QRect(1, 2, GstQgcTest::SinkHarness::kWidth, GstQgcTest::SinkHarness::kHeight));
+    QCOMPARE(frame.surfaceFormat().viewport(), QRect(1, 2, GstQgcTest::SinkHarness::kWidth, GstQgcTest::SinkHarness::kHeight));
     QVERIFY(frame.map(QVideoFrame::ReadOnly));
     const auto unmap = qScopeGuard([&frame] { frame.unmap(); });
     QCOMPARE(QByteArray(reinterpret_cast<const char*>(frame.bits(0)), frame.mappedBytes(0)), pixels);
@@ -732,14 +708,11 @@ void GstQgcSinkTest::_testQgcQVideoSinkAppliesAffineTransformationMeta_data()
     // The texture holds the picture top row first, which GL addresses from the bottom.
     QTest::newRow("upright") << 1.0F << 0.0F << -1.0F << 1.0F << false << QString() << whole << none << false;
     // The decoder's buffer is larger than the picture: its middle two columns and top three rows of four.
-    QTest::newRow("cropped") << 0.5F << 0.25F << -0.75F << 0.75F << false << QString() << QRect(1, 0, 2, 3) << none
-                             << false;
+    QTest::newRow("cropped") << 0.5F << 0.25F << -0.75F << 0.75F << false << QString() << QRect(1, 0, 2, 3) << none << false;
     QTest::newRow("mirrored") << -1.0F << 1.0F << -1.0F << 1.0F << false << QString() << whole << none << true;
-    QTest::newRow("upside-down") << 1.0F << 0.0F << 1.0F << 0.0F << false << QString() << whole
-                                 << int(QtVideo::Rotation::Clockwise180) << true;
+    QTest::newRow("upside-down") << 1.0F << 0.0F << 1.0F << 0.0F << false << QString() << whole << int(QtVideo::Rotation::Clockwise180) << true;
     // The flip comes before the stream's own orientation: top to bottom, then a quarter turn clockwise.
-    QTest::newRow("upside-down, stream rotated") << 1.0F << 0.0F << 1.0F << 0.0F << false << QStringLiteral("rotate-90")
-                                                 << whole << int(QtVideo::Rotation::Clockwise90) << true;
+    QTest::newRow("upside-down, stream rotated") << 1.0F << 0.0F << 1.0F << 0.0F << false << QStringLiteral("rotate-90") << whole << int(QtVideo::Rotation::Clockwise90) << true;
     // No viewport shows a turned texture: the frame is left as it came.
     QTest::newRow("turned") << 1.0F << 0.0F << -1.0F << 1.0F << true << QString() << whole << none << false;
 }
@@ -760,26 +733,20 @@ void GstQgcSinkTest::_testQgcQVideoSinkAppliesAffineTransformationMeta()
     GstQgcTest::SinkHarness harness(&videoSink);
     QVERIFY(harness.isReady());
     if (!tag.isEmpty()) {
-        QVERIFY(harness.pushEvent(
-            gst_event_new_tag(gst_tag_list_new(GST_TAG_IMAGE_ORIENTATION, qPrintable(tag), nullptr))));
+        QVERIFY(harness.pushEvent(gst_event_new_tag(gst_tag_list_new(GST_TAG_IMAGE_ORIENTATION, qPrintable(tag), nullptr))));
     }
 
     // As amcvideodec composes it: the inverse of the texture transform, then a flip of the y axis.
     GstBuffer* const buffer = GstQgcTest::SinkHarness::makeFrame(GST_SECOND);
     GstVideoAffineTransformationMeta* const meta = gst_buffer_add_video_affine_transformation_meta(buffer);
-    const gfloat inverse[16] = {1.0F / xScale, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F / yScale,     0.0F,
-                                0.0F,          0.0F, 0.0F, 1.0F, 0.0F, -xOffset / xScale, -yOffset / yScale,
-                                0.0F,          1.0F};
-    const gfloat quarterTurn[16] = {0.0F, 1.0F, 0.0F, 0.0F, -1.0F, 0.0F, 0.0F, 0.0F,
-                                    0.0F, 0.0F, 1.0F, 0.0F, 1.0F,  0.0F, 0.0F, 1.0F};
-    const gfloat yFlip[16] = {1.0F, 0.0F, 0.0F, 0.0F, 0.0F, -1.0F, 0.0F, 0.0F,
-                              0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F,  0.0F, 1.0F};
+    const gfloat inverse[16] = {1.0F / xScale, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F / yScale, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, -xOffset / xScale, -yOffset / yScale, 0.0F, 1.0F};
+    const gfloat quarterTurn[16] = {0.0F, 1.0F, 0.0F, 0.0F, -1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F};
+    const gfloat yFlip[16] = {1.0F, 0.0F, 0.0F, 0.0F, 0.0F, -1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F};
     gst_video_affine_transformation_meta_apply_matrix(meta, turned ? quarterTurn : inverse);
     gst_video_affine_transformation_meta_apply_matrix(meta, yFlip);
     if (turned) {
         // Once per process.
-        ignoreLogMessage("Video.GStreamer.FrameMap", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("GstVideoAffineTransformationMeta")));
+        ignoreLogMessage("Video.GStreamer.FrameMap", QtWarningMsg, QRegularExpression(QStringLiteral("GstVideoAffineTransformationMeta")));
     }
     QCOMPARE(harness.pushBuffer(buffer), GST_FLOW_OK);
     QCoreApplication::sendPostedEvents(&videoSink, QEvent::MetaCall);
@@ -790,8 +757,7 @@ void GstQgcSinkTest::_testQgcQVideoSinkAppliesAffineTransformationMeta()
     QCOMPARE(int(frame.rotation()), rotation);
     QCOMPARE(frame.mirrored(), mirrored);
     // What the viewport leaves out is the padding squeezed into the texture with the picture, which keeps its size.
-    QCOMPARE(GstQgc::sinkPictureSize(harness.element()),
-             QSize(GstQgcTest::SinkHarness::kWidth, GstQgcTest::SinkHarness::kHeight));
+    QCOMPARE(GstQgc::sinkPictureSize(harness.element()), QSize(GstQgcTest::SinkHarness::kWidth, GstQgcTest::SinkHarness::kHeight));
 }
 
 void GstQgcSinkTest::_testQgcQVideoSinkStatsArePerSink()
@@ -853,12 +819,9 @@ void GstQgcSinkTest::_testQgcQVideoSinkGpuPathSelection_data()
     // paths: the first frame finds no path for this allocator, the rest reuse that verdict.
     QTest::newRow("system-memory-caps-fd-buffers") << true << QString() << openGl << true << qint64(3) << quint64(1);
 #if defined(QGC_HAS_GST_DMABUF_GPU_PATH)
-    QTest::newRow("gpu-caps-system-buffers")
-        << true << QStringLiteral("memory:DMABuf") << openGl << false << qint64(3) << quint64(1);
+    QTest::newRow("gpu-caps-system-buffers") << true << QStringLiteral("memory:DMABuf") << openGl << false << qint64(3) << quint64(1);
 #elif defined(QGC_HAS_GST_D3D_GPU_PATH)
-    QTest::newRow("gpu-caps-system-buffers")
-        << true << QStringLiteral("memory:D3D11Memory") << int(GstQgc::RenderBackend::Direct3D11) << false << qint64(3)
-        << quint64(1);
+    QTest::newRow("gpu-caps-system-buffers") << true << QStringLiteral("memory:D3D11Memory") << int(GstQgc::RenderBackend::Direct3D11) << false << qint64(3) << quint64(1);
 #endif
 }
 
@@ -876,19 +839,15 @@ void GstQgcSinkTest::_testQgcQVideoSinkGpuPathSelection()
     }
 #endif
     // A render target that imports the row's GPU memory, so the sink accepts its caps.
-    const GstQgc::SinkEnvironment environment{
-        .target = {.backend = static_cast<GstQgc::RenderBackend>(backend), .egl = true},
-        .dmaBufDisplay = kFakeQtEglDisplay};
+    const GstQgc::SinkEnvironment environment{.target = {.backend = static_cast<GstQgc::RenderBackend>(backend), .egl = true}, .dmaBufDisplay = kFakeQtEglDisplay};
 
     QVideoSink videoSink;
     const QByteArray feature = memoryFeature.toUtf8();
-    GstQgcTest::SinkHarness harness(&videoSink, gpuZeroCopy, feature.isEmpty() ? nullptr : feature.constData(),
-                                    environment);
+    GstQgcTest::SinkHarness harness(&videoSink, gpuZeroCopy, feature.isEmpty() ? nullptr : feature.constData(), environment);
     QVERIFY(harness.isReady());
 
     using GstHwPathTelemetry::HwFallbackReason;
-    const quint64 noPathBefore =
-        GstHwPathTelemetry::snapshot().count(HwVideoBufferPath::None, HwFallbackReason::UnknownMemType);
+    const quint64 noPathBefore = GstHwPathTelemetry::snapshot().count(HwVideoBufferPath::None, HwFallbackReason::UnknownMemType);
     for (int i = 1; i <= 3; ++i) {
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
         if (fdMemory) {
@@ -900,8 +859,7 @@ void GstQgcSinkTest::_testQgcQVideoSinkGpuPathSelection()
 #endif
         QCOMPARE(harness.pushFrame(i * GST_SECOND), GST_FLOW_OK);
     }
-    const quint64 noPathAfter =
-        GstHwPathTelemetry::snapshot().count(HwVideoBufferPath::None, HwFallbackReason::UnknownMemType);
+    const quint64 noPathAfter = GstHwPathTelemetry::snapshot().count(HwVideoBufferPath::None, HwFallbackReason::UnknownMemType);
 
     const GstQgc::SinkStats stats = GstQgc::sinkStats(harness.element());
     QCOMPARE(stats.frames(HwVideoBufferPath::None), quint64(3));
@@ -962,9 +920,7 @@ void GstQgcSinkTest::_testQgcQVideoSinkCapsFollowRenderTarget()
 
     const GStreamer::GstElementPtr sink = GstQgcTest::makeVideoSink(gpuZeroCopy);
     QVERIFY(sink);
-    GstQgc::setSinkEnvironment(sink.get(),
-                               {.target = {.backend = static_cast<GstQgc::RenderBackend>(backend), .egl = egl},
-                                .dmaBufDisplay = kFakeQtEglDisplay});
+    GstQgc::setSinkEnvironment(sink.get(), {.target = {.backend = static_cast<GstQgc::RenderBackend>(backend), .egl = egl}, .dmaBufDisplay = kFakeQtEglDisplay});
     const GStreamer::GstCapsPtr caps = sinkPadCaps(sink.get());
     QVERIFY(caps);
     QCOMPARE(capsMemoryFeatures(caps.get()), memoryFeatures);
@@ -973,9 +929,7 @@ void GstQgcSinkTest::_testQgcQVideoSinkCapsFollowRenderTarget()
     for (guint i = 0; i < gst_caps_get_size(caps.get()); ++i) {
         const GstCapsFeatures* const features = gst_caps_get_features(caps.get(), i);
         if (features && gst_caps_features_contains(features, "memory:GLMemory")) {
-            QCOMPARE(
-                QString::fromUtf8(gst_structure_get_string(gst_caps_get_structure(caps.get(), i), "texture-target")),
-                QStringLiteral("2D"));
+            QCOMPARE(QString::fromUtf8(gst_structure_get_string(gst_caps_get_structure(caps.get(), i), "texture-target")), QStringLiteral("2D"));
         }
     }
 }
@@ -1020,8 +974,7 @@ void GstQgcSinkTest::_testQgcQVideoSinkReconfiguresOnDmaBufImportChange()
 
     QVideoSink videoSink;
     GstQgcTest::SinkHarness harness(
-        &videoSink, /*gpuZeroCopy=*/true, /*memoryFeature=*/nullptr,
-        GstQgc::SinkEnvironment{.target = kOpenGlOnEgl, .dmaBufDisplay = kFakeQtEglDisplay});
+        &videoSink, /*gpuZeroCopy=*/true, /*memoryFeature=*/nullptr, GstQgc::SinkEnvironment{.target = kOpenGlOnEgl, .dmaBufDisplay = kFakeQtEglDisplay});
     QVERIFY(harness.isReady());
     (void) harness.takeReconfigure();  // linking marks a source pad for reconfiguration
     QVERIFY(offersDmaBuf(harness.element()));
@@ -1030,8 +983,7 @@ void GstQgcSinkTest::_testQgcQVideoSinkReconfiguresOnDmaBufImportChange()
 
     // An import failure no later frame avoids: the sink must stop offering DMABuf (DMA_DRM included) at once, or a
     // tiled stream would stay negotiated and its frames could only be dropped.
-    expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBuf", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("EGL_BAD_MATCH")));
+    expectLogMessage("Video.GStreamer.HwBuffers.GstDmaBuf", QtWarningMsg, QRegularExpression(QStringLiteral("EGL_BAD_MATCH")));
     GstDmaBufVideoBuffer::recordImportFailureForTest(/*unrecoverable=*/true);
     verifyExpectedLogMessage();
     QCOMPARE(harness.pushFrame(2 * GST_SECOND), GST_FLOW_OK);
@@ -1104,11 +1056,9 @@ void GstQgcSinkTest::_testQgcQVideoSinkMapFailuresPostElementError_data()
     QTest::newRow("cpu") << QString() << int(GstQgc::RenderBackend::OpenGL) << QStringLiteral("CPU path");
     // The frames a GPU path was asked for end up on the CPU too, which the error must not pass off as the CPU path.
 #if defined(QGC_HAS_GST_DMABUF_GPU_PATH)
-    QTest::newRow("gpu caps") << QStringLiteral("memory:DMABuf") << int(GstQgc::RenderBackend::OpenGL)
-                              << QStringLiteral("CPU fallback from a GPU path");
+    QTest::newRow("gpu caps") << QStringLiteral("memory:DMABuf") << int(GstQgc::RenderBackend::OpenGL) << QStringLiteral("CPU fallback from a GPU path");
 #elif defined(QGC_HAS_GST_D3D_GPU_PATH)
-    QTest::newRow("gpu caps") << QStringLiteral("memory:D3D11Memory") << int(GstQgc::RenderBackend::Direct3D11)
-                              << QStringLiteral("CPU fallback from a GPU path");
+    QTest::newRow("gpu caps") << QStringLiteral("memory:D3D11Memory") << int(GstQgc::RenderBackend::Direct3D11) << QStringLiteral("CPU fallback from a GPU path");
 #endif
 }
 
@@ -1119,20 +1069,15 @@ void GstQgcSinkTest::_testQgcQVideoSinkMapFailuresPostElementError()
     QFETCH(QString, stage);
 
     // A render target that imports the row's GPU memory, so the sink accepts its caps.
-    const GstQgc::SinkEnvironment environment{
-        .target = {.backend = static_cast<GstQgc::RenderBackend>(backend), .egl = true},
-        .dmaBufDisplay = kFakeQtEglDisplay};
+    const GstQgc::SinkEnvironment environment{.target = {.backend = static_cast<GstQgc::RenderBackend>(backend), .egl = true}, .dmaBufDisplay = kFakeQtEglDisplay};
     QVideoSink videoSink;
     const QByteArray feature = memoryFeature.toUtf8();
-    GstQgcTest::SinkHarness harness(&videoSink, /*gpuZeroCopy=*/!feature.isEmpty(),
-                                    feature.isEmpty() ? nullptr : feature.constData(), environment);
+    GstQgcTest::SinkHarness harness(&videoSink, /*gpuZeroCopy=*/!feature.isEmpty(), feature.isEmpty() ? nullptr : feature.constData(), environment);
     QVERIFY(harness.isReady());
 
     // A run of failures is warned of on its first and every 64th failure (GstQgc::PathSession::onMapFailed()).
-    ignoreLogMessage("Video.GStreamer.QgcQVideoSink", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("mapping failed")));
-    expectLogMessage("Video.GStreamer.QgcQVideoSink", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("consecutive map failures")));
+    ignoreLogMessage("Video.GStreamer.QgcQVideoSink", QtWarningMsg, QRegularExpression(QStringLiteral("mapping failed")));
+    expectLogMessage("Video.GStreamer.QgcQVideoSink", QtWarningMsg, QRegularExpression(QStringLiteral("consecutive map failures")));
 
     // Undersized buffers can never be mapped; the sink must eventually give up with a descriptive element error.
     GstFlowReturn ret = GST_FLOW_OK;
@@ -1142,21 +1087,17 @@ void GstQgcSinkTest::_testQgcQVideoSinkMapFailuresPostElementError()
     verifyExpectedLogMessage();
     QCOMPARE(ret, GST_FLOW_ERROR);
 
-    const GStreamer::GstMessagePtr msg =
-        GStreamer::adoptMessage(gst_bus_pop_filtered(harness.bus(), GST_MESSAGE_ERROR));
+    const GStreamer::GstMessagePtr msg = GStreamer::adoptMessage(gst_bus_pop_filtered(harness.bus(), GST_MESSAGE_ERROR));
     QVERIFY2(msg, "map-failure escalation must post an element error before returning GST_FLOW_ERROR");
     const auto [error, debug] = GStreamer::parseMessageError(msg.get());
     QVERIFY(g_error_matches(error.get(), GST_STREAM_ERROR, GST_STREAM_ERROR_FAILED));
     const QString details = QString::fromUtf8(debug ? debug.get() : "");
-    QVERIFY2(details.contains(QStringLiteral("consecutive map failures (%1, format BGRA)").arg(stage)),
-             qPrintable(details));
+    QVERIFY2(details.contains(QStringLiteral("consecutive map failures (%1, format BGRA)").arg(stage)), qPrintable(details));
 }
 
 void GstQgcSinkTest::_testFrameDeliveryKeepsTheLatestFrame()
 {
-    const auto frameOfWidth = [](int width) {
-        return QVideoFrame(QVideoFrameFormat(QSize(width, 2), QVideoFrameFormat::Format_RGBA8888));
-    };
+    const auto frameOfWidth = [](int width) { return QVideoFrame(QVideoFrameFormat(QSize(width, 2), QVideoFrameFormat::Format_RGBA8888)); };
     GstQgc::FrameDelivery delivery;
 
     // Nothing is delivered without a QVideoSink.
@@ -1275,8 +1216,7 @@ void GstQgcSinkTest::_testGpuBinPreferenceParse()
     QFETCH(bool, warns);
 
     if (warns) {
-        expectLogMessage("Video.GStreamer.GstQgcGpuBin", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("Unknown QGC_GST_GPU_BIN value.*default bin")));
+        expectLogMessage("Video.GStreamer.GstQgcGpuBin", QtWarningMsg, QRegularExpression(QStringLiteral("Unknown QGC_GST_GPU_BIN value.*default bin")));
     }
     const GstQgc::GpuBinPreference preference = GstQgc::parseGpuBinPreference(value);
     QCOMPARE(int(preference.mode), expectedMode);
@@ -1339,8 +1279,7 @@ void GstQgcSinkTest::_testGpuBinSelection()
     QFETCH(bool, egl);
     QFETCH(int, expected);
 
-    const GstQgc::GpuBinPreference preference{.mode = static_cast<GstQgc::GpuBinMode>(preferred),
-                                              .explicitChoice = explicitChoice};
+    const GstQgc::GpuBinPreference preference{.mode = static_cast<GstQgc::GpuBinMode>(preferred), .explicitChoice = explicitChoice};
     const GstQgc::RenderTarget target{.backend = static_cast<GstQgc::RenderBackend>(backend), .egl = egl};
     QCOMPARE(int(GstQgc::selectGpuBin(preference, target)), expected);
 }
@@ -1360,8 +1299,7 @@ void GstQgcSinkTest::_testFrameGeometryFollowsBufferMetas_data()
     // v4l2 stateless decoders: the meta has the coded size, and the picture is its top-left part.
     QTest::newRow("padded") << QSize(400, 208) << QRect() << QSize(400, 208) << capsRect;
     // gst-va with a left or top crop: the meta has the uncropped size, and the crop meta the picture in it.
-    QTest::newRow("padded-and-cropped") << QSize(416, 208) << QRect(8, 4, 400, 200) << QSize(416, 208)
-                                        << QRect(8, 4, 400, 200);
+    QTest::newRow("padded-and-cropped") << QSize(416, 208) << QRect(8, 4, 400, 200) << QSize(416, 208) << QRect(8, 4, 400, 200);
     QTest::newRow("cropped") << QSize() << QRect(100, 50, 200, 100) << capsSize << QRect(100, 50, 200, 100);
     // No frame gst_video_frame_map() would map.
     QTest::newRow("meta-smaller-than-caps") << QSize(400, 192) << QRect() << capsSize << capsRect;
@@ -1381,8 +1319,7 @@ void GstQgcSinkTest::_testFrameGeometryFollowsBufferMetas()
     QVERIFY(sample);
     GstBuffer* const buffer = gst_sample_get_buffer(sample.get());
     if (metaSize.isValid()) {
-        gst_buffer_add_video_meta(buffer, GST_VIDEO_FRAME_FLAG_NONE, GST_VIDEO_FORMAT_NV12,
-                                  static_cast<guint>(metaSize.width()), static_cast<guint>(metaSize.height()));
+        gst_buffer_add_video_meta(buffer, GST_VIDEO_FRAME_FLAG_NONE, GST_VIDEO_FORMAT_NV12, static_cast<guint>(metaSize.width()), static_cast<guint>(metaSize.height()));
     }
     if (!crop.isNull()) {
         GstVideoCropMeta* const cropMeta = gst_buffer_add_video_crop_meta(buffer);
@@ -1392,8 +1329,7 @@ void GstQgcSinkTest::_testFrameGeometryFollowsBufferMetas()
         cropMeta->height = static_cast<guint>(crop.height());
     }
 
-    const QVideoFrameFormat format = withFrameGeometry(
-        QVideoFrameFormat(QSize(400, 200), QVideoFrameFormat::Format_NV12), frameGeometry(buffer, info));
+    const QVideoFrameFormat format = withFrameGeometry(QVideoFrameFormat(QSize(400, 200), QVideoFrameFormat::Format_NV12), frameGeometry(buffer, info));
     QCOMPARE(format.frameSize(), frameSize);
     QCOMPARE(format.viewport(), viewport);
 }

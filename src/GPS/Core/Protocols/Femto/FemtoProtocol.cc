@@ -129,10 +129,7 @@ GPSReceiveUpdates Protocol::_decodeLine(std::string_view line, GPSDecodeContext&
         }
         // Only a survey started by this configuration may complete it; earlier GGA output is stale.
         if (!_rtcmOutputActive && _surveyClock.running() && fix->quality == Femto::Plan::AVERAGED_POSITION_QUALITY) {
-            _surveyClock.finish(context, true,
-                                {.latitudeDegrees = fix->latitude,
-                                 .longitudeDegrees = fix->longitude,
-                                 .altitudeMeters = fix->altitude + fix->geoidSeparation});
+            _surveyClock.finish(context, true, {.latitudeDegrees = fix->latitude, .longitudeDegrees = fix->longitude, .altitudeMeters = fix->altitude + fix->geoidSeparation});
             _rtcmActivationPending = true;
         }
     }
@@ -146,8 +143,7 @@ bool portName(std::string_view field)
     if (digits == 0 || digits == std::string_view::npos) {
         return false;
     }
-    return std::ranges::all_of(field.substr(0, digits), NMEA::isAsciiUpper) &&
-           std::ranges::all_of(field.substr(digits), NMEA::isAsciiDigit);
+    return std::ranges::all_of(field.substr(0, digits), NMEA::isAsciiUpper) && std::ranges::all_of(field.substr(digits), NMEA::isAsciiDigit);
 }
 
 /// Femtomes receivers speak the NovAtel command set: abbreviated "<... OK" replies, and ASCII logs whose header names

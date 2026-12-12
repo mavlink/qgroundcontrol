@@ -16,6 +16,7 @@ class VideoSettings;
 
 /// Maps the video settings and a camera's advertised stream to what a stream source's VideoReceiver plays.
 namespace VideoStreamResolver {
+
 Q_NAMESPACE
 QML_NAMED_ELEMENT(VideoSourceRole)
 

@@ -31,8 +31,7 @@ QAtomicInt s_forcedMissCount;
 QString _providerTypeFromHash(const QString& hash)
 {
     // Hash layout: provider cache id, x, y, zoom (see UrlFactory::getTileHash)
-    if (hash.size() !=
-        (UrlFactory::kHashCacheIdDigits + (2 * UrlFactory::kHashXYDigits) + UrlFactory::kHashZoomDigits)) {
+    if (hash.size() != (UrlFactory::kHashCacheIdDigits + (2 * UrlFactory::kHashXYDigits) + UrlFactory::kHashZoomDigits)) {
         return QString();
     }
 
@@ -127,8 +126,7 @@ QByteArray syntheticImageTileData()
     static const QByteArray placeholderImage = []() {
         QFile file(QStringLiteral(":/unittest/notile.png"));
         if (!file.open(QFile::ReadOnly)) {
-            qFatal("UnitTestTileGenerator: failed to open placeholder tile %s: %s", qPrintable(file.fileName()),
-                   qPrintable(file.errorString()));
+            qFatal("UnitTestTileGenerator: failed to open placeholder tile %s: %s", qPrintable(file.fileName()), qPrintable(file.errorString()));
         }
         return file.readAll();
     }();
@@ -141,17 +139,15 @@ bool waitForTileCache()
     bool answered = false;
     QObject receiver;
     QGCGetTileDownloadListTask* const task = new QGCGetTileDownloadListTask(UINT64_MAX, 1);
-    (void) QObject::connect(task, &QGCGetTileDownloadListTask::tileListFetched, &receiver,
-                            [&answered](const QQueue<QGCTile*>& tiles) {
-                                qDeleteAll(tiles);
-                                answered = true;
-                            });
+    (void) QObject::connect(task, &QGCGetTileDownloadListTask::tileListFetched, &receiver, [&answered](const QQueue<QGCTile*>& tiles) {
+        qDeleteAll(tiles);
+        answered = true;
+    });
     if (!getQGCMapEngine()->addTask(task)) {
         task->deleteLater();  // addTask leaves a task it could not queue with the caller
         return false;
     }
-    return UnitTest::waitForCondition([&answered]() { return answered; }, TestTimeout::mediumMs(),
-                                      QStringLiteral("tile cache answered"));
+    return UnitTest::waitForCondition([&answered]() { return answered; }, TestTimeout::mediumMs(), QStringLiteral("tile cache answered"));
 }
 
 void setForcedMissCount(int count)
@@ -178,8 +174,7 @@ void initMapEngine()
     // and cleans up at exit.
     static QTemporaryDir tempDir;
     if (!tempDir.isValid()) {
-        qFatal("UnitTestTileGenerator: failed to create temp dir for tile cache db: %s",
-               qPrintable(tempDir.errorString()));
+        qFatal("UnitTestTileGenerator: failed to create temp dir for tile cache db: %s", qPrintable(tempDir.errorString()));
     }
     getQGCMapEngine()->init(tempDir.filePath(QStringLiteral("qgc_unit_test_tile_cache.db")));
 }

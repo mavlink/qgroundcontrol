@@ -53,8 +53,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     };
     GPSConfig fixed;
     fixed.base.mode = GPSBaseStationConfig::Fixed{};
-    std::get<GPSBaseStationConfig::Fixed>(fixed.base.mode).position = {
-        .latitudeDegrees = 0, .longitudeDegrees = 90, .altitudeMeters = 100};
+    std::get<GPSBaseStationConfig::Fixed>(fixed.base.mode).position = {.latitudeDegrees = 0, .longitudeDegrees = 90, .altitudeMeters = 100};
     const bool fixedMode = size != 0 && (data[0] & 1);
     auto ubx = std::make_unique<GPSProtocolRuntime>(UBX::FAMILY, io);
     ubx->armNavigationDecode({.corrections = true});

@@ -1,7 +1,6 @@
 #include "MockJoystick.h"
 
 #include "QGCLoggingCategory.h"
-
 #include "SDLJoystick.h"
 
 QGC_LOGGING_CATEGORY(MockJoystickLog, "Test.Joystick.MockJoystick")
@@ -20,8 +19,7 @@ QList<int> makeAxisList(int count)
 
 }  // namespace
 
-MockJoystick* MockJoystick::create(const QString& name, int axisCount, int buttonCount, int hatCount, int ballCount,
-                                   int touchpadCount, QObject* parent)
+MockJoystick* MockJoystick::create(const QString& name, int axisCount, int buttonCount, int hatCount, int ballCount, int touchpadCount, QObject* parent)
 {
     const int instanceId = SDLJoystick::createVirtualJoystick(name, axisCount, buttonCount, hatCount);
     if (instanceId < 0) {
@@ -41,8 +39,7 @@ MockJoystick* MockJoystick::create(const QString& name, int axisCount, int butto
     return mock;
 }
 
-MockJoystick::MockJoystick(const QString& name, int axisCount, int buttonCount, int hatCount, int ballCount,
-                           int touchpadCount, int virtualInstanceId, QObject* parent)
+MockJoystick::MockJoystick(const QString& name, int axisCount, int buttonCount, int hatCount, int ballCount, int touchpadCount, int virtualInstanceId, QObject* parent)
     : JoystickSDL(name,
                   QList<int>(),             // MockJoystick bypasses discover() and always models its axes as raw
                   makeAxisList(axisCount),  // joystick axes, even though SDL may report the virtual device as a gamepad
@@ -56,8 +53,7 @@ MockJoystick::MockJoystick(const QString& name, int axisCount, int buttonCount, 
     , _axisStates(axisCount, 0)
     , _buttonStates(buttonCount, false)
     , _hatStates(hatCount, HatCentered)
-{
-}
+{}
 
 MockJoystick::~MockJoystick()
 {

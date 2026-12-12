@@ -52,10 +52,7 @@ public:
         bool hardwareFlowControl = true;
 
         /// Whether @a name is the port's system location, port name or stable name.
-        bool hasName(const QString& name) const
-        {
-            return !name.isEmpty() && (name == systemLocation || name == portName || name == stableName);
-        }
+        bool hasName(const QString& name) const { return !name.isEmpty() && (name == systemLocation || name == portName || name == stableName); }
     };
 
     struct Reservation
@@ -176,9 +173,7 @@ public:
     {
         const auto it = _deadlinesUs.constFind(port);
         if (it == _deadlinesUs.cend()) {
-            _deadlinesUs.insert(port, nowUs + std::chrono::duration_cast<std::chrono::microseconds>(
-                                                  SerialPortManager::NEW_PORT_SETTLE_DELAY)
-                                                  .count());
+            _deadlinesUs.insert(port, nowUs + std::chrono::duration_cast<std::chrono::microseconds>(SerialPortManager::NEW_PORT_SETTLE_DELAY).count());
             return false;
         }
         return nowUs >= *it;

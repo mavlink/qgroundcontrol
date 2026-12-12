@@ -1,30 +1,31 @@
 #include "InstrumentValueData.h"
-#include "FactValueGrid.h"
-#include "QGCMath.h"
-#include "QmlObjectListModel.h"
-#include "MultiVehicleManager.h"
-#include "Vehicle.h"
-#include "FactGroup.h"
 
 #include <QtCore/QCoreApplication>
 
+#include "FactGroup.h"
+#include "FactValueGrid.h"
+#include "MultiVehicleManager.h"
+#include "QGCMath.h"
+#include "QmlObjectListModel.h"
+#include "Vehicle.h"
+
 InstrumentValueData::InstrumentValueData(FactValueGrid* factValueGrid, QObject* parent)
-    : QObject       (parent)
+    : QObject(parent)
     , _factValueGrid(factValueGrid)
-    , _vehicle      (factValueGrid->currentVehicle())
+    , _vehicle(factValueGrid->currentVehicle())
     , _rangeTypeNames({
-        QCoreApplication::translate("InstrumentValue", "None"),
-        QCoreApplication::translate("InstrumentValue", "Color"),
-        QCoreApplication::translate("InstrumentValue", "Opacity"),
-        QCoreApplication::translate("InstrumentValue", "Icon"),
-    })
+          QCoreApplication::translate("InstrumentValue", "None"),
+          QCoreApplication::translate("InstrumentValue", "Color"),
+          QCoreApplication::translate("InstrumentValue", "Opacity"),
+          QCoreApplication::translate("InstrumentValue", "Icon"),
+      })
 {
-    connect(this, &InstrumentValueData::rangeTypeChanged,       this, &InstrumentValueData::_resetRangeInfo);
-    connect(this, &InstrumentValueData::rangeTypeChanged,       this, &InstrumentValueData::_updateRanges);
-    connect(this, &InstrumentValueData::rangeValuesChanged,     this, &InstrumentValueData::_updateRanges);
-    connect(this, &InstrumentValueData::rangeColorsChanged,     this, &InstrumentValueData::_updateRanges);
-    connect(this, &InstrumentValueData::rangeOpacitiesChanged,  this, &InstrumentValueData::_updateRanges);
-    connect(this, &InstrumentValueData::rangeIconsChanged,      this, &InstrumentValueData::_updateRanges);
+    connect(this, &InstrumentValueData::rangeTypeChanged, this, &InstrumentValueData::_resetRangeInfo);
+    connect(this, &InstrumentValueData::rangeTypeChanged, this, &InstrumentValueData::_updateRanges);
+    connect(this, &InstrumentValueData::rangeValuesChanged, this, &InstrumentValueData::_updateRanges);
+    connect(this, &InstrumentValueData::rangeColorsChanged, this, &InstrumentValueData::_updateRanges);
+    connect(this, &InstrumentValueData::rangeOpacitiesChanged, this, &InstrumentValueData::_updateRanges);
+    connect(this, &InstrumentValueData::rangeIconsChanged, this, &InstrumentValueData::_updateRanges);
 
     connect(_vehicle, &Vehicle::factGroupNamesChanged, this, &InstrumentValueData::_lookForMissingFact);
 
@@ -52,13 +53,13 @@ void InstrumentValueData::clearFact(void)
     _icon.clear();
     _showUnits = true;
 
-    emit factValueNamesChanged  ();
-    emit factChanged            (_fact);
-    emit factNameChanged        (_factName);
-    emit factGroupNameChanged   (_factGroupName);
-    emit textChanged            (_text);
-    emit iconChanged            (_icon);
-    emit showUnitsChanged       (_showUnits);
+    emit factValueNamesChanged();
+    emit factChanged(_fact);
+    emit factNameChanged(_factName);
+    emit factGroupNameChanged(_factGroupName);
+    emit textChanged(_text);
+    emit iconChanged(_icon);
+    emit showUnitsChanged(_showUnits);
 }
 
 void InstrumentValueData::_setFactWorker(void)
@@ -90,17 +91,17 @@ void InstrumentValueData::_setFactWorker(void)
         connect(_fact, &Fact::rawValueChanged, this, &InstrumentValueData::_updateRanges);
     }
 
-    emit factValueNamesChanged  ();
-    emit factChanged            (_fact);
-    emit factNameChanged        (_factName);
-    emit factGroupNameChanged   (_factGroupName);
+    emit factValueNamesChanged();
+    emit factChanged(_fact);
+    emit factNameChanged(_factName);
+    emit factGroupNameChanged(_factGroupName);
 
     _updateRanges();
 }
 void InstrumentValueData::setFact(const QString& factGroupName, const QString& factName)
 {
-    _factGroupName  = factGroupName;
-    _factName       = factName;
+    _factGroupName = factGroupName;
+    _factName = factName;
 
     _setFactWorker();
 }
@@ -143,7 +144,7 @@ void InstrumentValueData::setRangeValues(const QVariantList& rangeValues)
     emit rangeValuesChanged(rangeValues);
 }
 
-void InstrumentValueData::setRangeColors (const QVariantList& rangeColors)
+void InstrumentValueData::setRangeColors(const QVariantList& rangeColors)
 {
     _rangeColors = rangeColors;
     emit rangeColorsChanged(rangeColors);
@@ -169,9 +170,9 @@ void InstrumentValueData::_resetRangeInfo(void)
     _rangeIcons.clear();
 
     if (_rangeType != NoRangeInfo) {
-        _rangeValues = { 0.0, 100.0 };
+        _rangeValues = {0.0, 100.0};
     }
-    for (int i=0; i<_rangeValues.count() + 1; i++) {
+    for (int i = 0; i < _rangeValues.count() + 1; i++) {
         switch (_rangeType) {
         case NoRangeInfo:
             break;
@@ -187,10 +188,10 @@ void InstrumentValueData::_resetRangeInfo(void)
         }
     }
 
-    emit rangeValuesChanged     (_rangeValues);
-    emit rangeColorsChanged     (_rangeColors);
-    emit rangeOpacitiesChanged  (_rangeOpacities);
-    emit rangeIconsChanged      (_rangeIcons);
+    emit rangeValuesChanged(_rangeValues);
+    emit rangeColorsChanged(_rangeColors);
+    emit rangeOpacitiesChanged(_rangeOpacities);
+    emit rangeIconsChanged(_rangeIcons);
 }
 
 void InstrumentValueData::addRangeValue(void)
@@ -211,15 +212,15 @@ void InstrumentValueData::addRangeValue(void)
         break;
     }
 
-    emit rangeValuesChanged     (_rangeValues);
-    emit rangeColorsChanged     (_rangeColors);
-    emit rangeOpacitiesChanged  (_rangeOpacities);
-    emit rangeIconsChanged      (_rangeIcons);
+    emit rangeValuesChanged(_rangeValues);
+    emit rangeColorsChanged(_rangeColors);
+    emit rangeOpacitiesChanged(_rangeOpacities);
+    emit rangeIconsChanged(_rangeIcons);
 }
 
 void InstrumentValueData::removeRangeValue(int index)
 {
-    if (_rangeValues.count() < 2 || index <0 || index >= _rangeValues.count()) {
+    if (_rangeValues.count() < 2 || index < 0 || index >= _rangeValues.count()) {
         return;
     }
 
@@ -239,10 +240,10 @@ void InstrumentValueData::removeRangeValue(int index)
         break;
     }
 
-    emit rangeValuesChanged     (_rangeValues);
-    emit rangeColorsChanged     (_rangeColors);
-    emit rangeOpacitiesChanged  (_rangeOpacities);
-    emit rangeIconsChanged      (_rangeIcons);
+    emit rangeValuesChanged(_rangeValues);
+    emit rangeColorsChanged(_rangeColors);
+    emit rangeOpacitiesChanged(_rangeOpacities);
+    emit rangeIconsChanged(_rangeIcons);
 }
 
 void InstrumentValueData::_updateRanges(void)
@@ -259,7 +260,7 @@ void InstrumentValueData::_updateColor(void)
     int rangeIndex = -1;
 
     if (_rangeType == ColorRange && _fact) {
-        rangeIndex =_currentRangeIndex(_fact->rawValue().toDouble());
+        rangeIndex = _currentRangeIndex(_fact->rawValue().toDouble());
     }
     if (rangeIndex != -1) {
         newColor = _rangeColors[rangeIndex].value<QColor>();
@@ -278,7 +279,7 @@ void InstrumentValueData::_updateOpacity(void)
     int rangeIndex = -1;
 
     if (_rangeType == OpacityRange && _fact) {
-        rangeIndex =_currentRangeIndex(_fact->rawValue().toDouble());
+        rangeIndex = _currentRangeIndex(_fact->rawValue().toDouble());
     }
     if (rangeIndex != -1) {
         newOpacity = _rangeOpacities[rangeIndex].toDouble();
@@ -297,7 +298,7 @@ void InstrumentValueData::_updateIcon(void)
     int rangeIndex = -1;
 
     if (_rangeType == IconSelectRange && _fact) {
-        rangeIndex =_currentRangeIndex(_fact->rawValue().toDouble());
+        rangeIndex = _currentRangeIndex(_fact->rawValue().toDouble());
     }
     if (rangeIndex != -1) {
         newIcon = _rangeIcons[rangeIndex].toString();
@@ -314,7 +315,7 @@ int InstrumentValueData::_currentRangeIndex(const QVariant& value)
     if (qIsNaN(value.toDouble())) {
         return 0;
     }
-    for (int i=0; i<_rangeValues.count(); i++) {
+    for (int i = 0; i < _rangeValues.count(); i++) {
         if (value.toDouble() <= _rangeValues[i].toDouble()) {
             return i;
         }
@@ -326,7 +327,7 @@ QStringList InstrumentValueData::factGroupNames(void) const
 {
     QStringList groupNames = _vehicle->factGroupNames();
 
-    for (QString& name: groupNames) {
+    for (QString& name : groupNames) {
         name[0] = name[0].toUpper();
     }
     groupNames.prepend(vehicleFactGroupName);
@@ -347,7 +348,7 @@ QStringList InstrumentValueData::factValueNames(void) const
 
     if (factGroup) {
         valueNames = factGroup->factNames();
-        for (QString& name: valueNames) {
+        for (QString& name : valueNames) {
             name[0] = name[0].toUpper();
         }
     }

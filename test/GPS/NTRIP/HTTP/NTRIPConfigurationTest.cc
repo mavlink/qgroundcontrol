@@ -25,12 +25,9 @@ void NTRIPConfigurationTest::_validity_data()
     QTest::newRow("colon-in-username") << host << 2101 << QStringLiteral("user:name") << QString() << false << false;
     QTest::newRow("mountpoint") << host << 2101 << QString() << QStringLiteral("MP1") << true << true;
     QTest::newRow("blank-mountpoint") << host << 2101 << QString() << QStringLiteral("   ") << false << false;
-    QTest::newRow("unicode-space-mountpoint")
-        << host << 2101 << QString() << QStringLiteral("MP\u00A0B") << false << false;
-    QTest::newRow("host-header-injection")
-        << QStringLiteral("caster.example.com\r\nEvil: header") << 2101 << QString() << QString() << false << false;
-    QTest::newRow("mountpoint-header-injection")
-        << host << 2101 << QString() << QStringLiteral("MP\r\nInjected") << false << false;
+    QTest::newRow("unicode-space-mountpoint") << host << 2101 << QString() << QStringLiteral("MP\u00A0B") << false << false;
+    QTest::newRow("host-header-injection") << QStringLiteral("caster.example.com\r\nEvil: header") << 2101 << QString() << QString() << false << false;
+    QTest::newRow("mountpoint-header-injection") << host << 2101 << QString() << QStringLiteral("MP\r\nInjected") << false << false;
 }
 
 void NTRIPConfigurationTest::_validity()

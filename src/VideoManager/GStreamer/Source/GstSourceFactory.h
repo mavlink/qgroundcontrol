@@ -1,9 +1,10 @@
 #pragma once
 
 #include <chrono>
+#include <optional>
+
 #include <gst/gstelement.h>
 #include <gst/gstpad.h>
-#include <optional>
 
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QString>

@@ -1,8 +1,8 @@
 #include "LogManagerTest.h"
 
 #include "LogManager.h"
-#include "UnitTestList.h"
 #include "QGCLoggingCategory.h"
+#include "UnitTestList.h"
 
 QGC_LOGGING_CATEGORY(LogManagerTestLog, "Test.Logging.LogManagerTest")
 

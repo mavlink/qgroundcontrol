@@ -39,8 +39,7 @@ void MockJoystickTest::_createMockJoystickTest()
 void MockJoystickTest::_createWithCustomCountsTest()
 {
     // Test custom counts
-    _mockJoystick =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Custom Controller"), 8, 24, 2, 1, 1));
+    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Custom Controller"), 8, 24, 2, 1, 1));
     QVERIFY(_mockJoystick != nullptr);
     QVERIFY(_mockJoystick->isValid());
     QCOMPARE(_mockJoystick->mockAxisCount(), 8);
@@ -99,8 +98,7 @@ void MockJoystickTest::_stickConvenienceMethodsTest()
 
 void MockJoystickTest::_triggerMethodsTest()
 {
-    _mockJoystick =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Trigger Methods Test"), 6, 16, 1));
+    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Trigger Methods Test"), 6, 16, 1));
     QVERIFY(_mockJoystick->isValid());
     // Test left trigger
     QVERIFY(_mockJoystick->setLeftTrigger(20000));
@@ -115,8 +113,7 @@ void MockJoystickTest::_triggerMethodsTest()
 //-----------------------------------------------------------------------------
 void MockJoystickTest::_buttonStateTrackingTest()
 {
-    _mockJoystick =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Button Tracking Test"), 6, 16, 1));
+    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Button Tracking Test"), 6, 16, 1));
     QVERIFY(_mockJoystick->isValid());
     // Initial state should be false
     for (int i = 0; i < 16; ++i) {
@@ -144,8 +141,7 @@ void MockJoystickTest::_buttonStateTrackingTest()
 
 void MockJoystickTest::_gamepadButtonConvenienceTest()
 {
-    _mockJoystick =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Gamepad Button Test"), 6, 16, 1));
+    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Gamepad Button Test"), 6, 16, 1));
     QVERIFY(_mockJoystick->isValid());
     // Test face buttons
     QVERIFY(_mockJoystick->pressA());
@@ -248,8 +244,7 @@ void MockJoystickTest::_hatStateTrackingTest()
 
 void MockJoystickTest::_dpadConvenienceTest()
 {
-    _mockJoystick =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("DPad Convenience Test"), 6, 16, 1));
+    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("DPad Convenience Test"), 6, 16, 1));
     QVERIFY(_mockJoystick->isValid());
     // Test cardinal directions
     QVERIFY(_mockJoystick->pressDPadUp());
@@ -290,8 +285,7 @@ void MockJoystickTest::_buttonTapSequenceTest()
 
 void MockJoystickTest::_stickDeflectionSequenceTest()
 {
-    _mockJoystick =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Stick Deflection Test"), 6, 16, 1));
+    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Stick Deflection Test"), 6, 16, 1));
     QVERIFY(_mockJoystick->isValid());
     // Deflect should leave stick centered
     QVERIFY(_mockJoystick->deflectLeftStick(20000, -15000));
@@ -329,8 +323,7 @@ void MockJoystickTest::_dpadTapSequenceTest()
 //-----------------------------------------------------------------------------
 void MockJoystickTest::_simultaneousAxesTest()
 {
-    _mockJoystick =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Simultaneous Axes Test"), 6, 16, 1));
+    _mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Simultaneous Axes Test"), 6, 16, 1));
     QVERIFY(_mockJoystick->isValid());
     // Set multiple axes at once
     QVector<QPair<int, int>> axisValues = {{0, 10000}, {1, -5000}, {2, 20000}, {3, -15000}};

@@ -1,11 +1,12 @@
 #pragma once
 
+#include <functional>
+
 #include <QtCore/QJniEnvironment>
 #include <QtCore/QString>
 
-#include <functional>
-
 namespace AndroidInterface {
+
 void setNativeMethods();
 bool checkStoragePermissions();
 QString getSDCardPath();
@@ -33,19 +34,19 @@ template <typename T>
 class JniLocalRef
 {
 public:
-    JniLocalRef(JNIEnv* env, T ref = nullptr) : _env(env), _ref(ref)
-    {
-    }
+    JniLocalRef(JNIEnv* env, T ref = nullptr)
+        : _env(env)
+        , _ref(ref)
+    {}
 
-    ~JniLocalRef()
-    {
-        reset();
-    }
+    ~JniLocalRef() { reset(); }
 
     JniLocalRef(const JniLocalRef&) = delete;
     JniLocalRef& operator=(const JniLocalRef&) = delete;
 
-    JniLocalRef(JniLocalRef&& other) noexcept : _env(other._env), _ref(other._ref)
+    JniLocalRef(JniLocalRef&& other) noexcept
+        : _env(other._env)
+        , _ref(other._ref)
     {
         other._ref = nullptr;
     }
@@ -63,15 +64,9 @@ public:
         return *this;
     }
 
-    T get() const
-    {
-        return _ref;
-    }
+    T get() const { return _ref; }
 
-    operator T() const
-    {
-        return _ref;
-    }
+    operator T() const { return _ref; }
 
     void reset(T ref = nullptr)
     {
@@ -85,4 +80,5 @@ private:
     JNIEnv* _env = nullptr;
     T _ref = nullptr;
 };
+
 }  // namespace AndroidInterface

@@ -8,18 +8,16 @@
  ****************************************************************************/
 
 #include "ObjectListModelBase.h"
+
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(ObjectListModelBaseLog, "API.ObjectListModelBase")
 
 ObjectListModelBase::ObjectListModelBase(QObject* parent)
     : ObjectItemModelBase(parent)
-{
-}
+{}
 
-ObjectListModelBase::~ObjectListModelBase()
-{
-}
+ObjectListModelBase::~ObjectListModelBase() {}
 
 // Flat-list overrides — same semantics as QAbstractListModel
 

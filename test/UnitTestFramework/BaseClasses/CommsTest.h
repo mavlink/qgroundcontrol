@@ -47,8 +47,7 @@ protected:
     SharedLinkInterfacePtr createMockLink(const QString& name = "TestLink", bool highLatency = false);
 
     /// Creates a MockLink and waits for vehicle connection
-    Vehicle* createMockLinkAndWaitForVehicle(const QString& name = "TestLink",
-                                             MAV_AUTOPILOT autopilot = MAV_AUTOPILOT_PX4);
+    Vehicle* createMockLinkAndWaitForVehicle(const QString& name = "TestLink", MAV_AUTOPILOT autopilot = MAV_AUTOPILOT_PX4);
 
     /// Disconnects all links
     void disconnectAllLinks();

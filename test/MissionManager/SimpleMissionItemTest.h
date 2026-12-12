@@ -1,11 +1,11 @@
 #pragma once
 
+#include <memory>
+
+#include "MultiSignalSpy.h"
 #include "QGCMAVLinkTypes.h"
 #include "QGroundControlQmlGlobal.h"
-#include "MultiSignalSpy.h"
 #include "VisualMissionItemTest.h"
-
-#include <memory>
 
 class SimpleMissionItem;
 

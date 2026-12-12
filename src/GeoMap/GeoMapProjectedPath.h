@@ -79,8 +79,7 @@ public:
     /// Points evenly spaced around a circle (great-circle distance/azimuth
     /// from center, closed back to the first point), for consumers that want
     /// a loiter-ring outline as an ordinary coordinates list
-    Q_INVOKABLE static QVariantList circleCoordinates(const QGeoCoordinate& center, double radiusMeters,
-                                                      int segments = 32);
+    Q_INVOKABLE static QVariantList circleCoordinates(const QGeoCoordinate& center, double radiusMeters, int segments = 32);
 
 signals:
     void coordinatesChanged();

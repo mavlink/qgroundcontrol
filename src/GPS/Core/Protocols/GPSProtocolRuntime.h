@@ -50,8 +50,7 @@ public:
     /// Creates the family's protocol with its factory.
     GPSProtocolRuntime(const GPSReceiverFamily& family, GPSRuntimeIO io, GPSRuntimeObserver observer = {});
     /// Hosts @a protocol, for families configured by the caller such as test doubles.
-    GPSProtocolRuntime(const GPSReceiverFamily& family, std::unique_ptr<GPSFamilyProtocol> protocol, GPSRuntimeIO io,
-                       GPSRuntimeObserver observer = {});
+    GPSProtocolRuntime(const GPSReceiverFamily& family, std::unique_ptr<GPSFamilyProtocol> protocol, GPSRuntimeIO io, GPSRuntimeObserver observer = {});
     ~GPSProtocolRuntime();
 
     Q_DISABLE_COPY(GPSProtocolRuntime)

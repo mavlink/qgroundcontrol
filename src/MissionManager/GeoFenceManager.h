@@ -2,9 +2,10 @@
 
 #include <QtCore/QObject>
 #include <QtPositioning/QGeoCoordinate>
-#include "QGCFencePolygon.h"
-#include "QGCFenceCircle.h"
+
 #include "PlanManager.h"
+#include "QGCFenceCircle.h"
+#include "QGCFencePolygon.h"
 
 class Vehicle;
 class QmlObjectListModel;
@@ -24,9 +25,9 @@ public:
     bool supported(void) const;
 
     /// Signals sendComplete when done
-    void sendToVehicle(const QGeoCoordinate&    breachReturn,   ///< Breach return point
-                       QmlObjectListModel&      polygons,       ///< List of QGCFencePolygons
-                       QmlObjectListModel&      circles);       ///< List of QGCFenceCircles
+    void sendToVehicle(const QGeoCoordinate& breachReturn,  ///< Breach return point
+                       QmlObjectListModel& polygons,        ///< List of QGCFencePolygons
+                       QmlObjectListModel& circles);        ///< List of QGCFenceCircles
 
     /// Signals removeAllComplete when done
     void removeAll(void);
@@ -35,12 +36,13 @@ public:
     ///     Signal: polygonEnabledChanged
     bool polygonEnabled(void) const { return true; }
 
-    const QList<QGCFencePolygon>&   polygons(void) { return _polygons; }
-    const QList<QGCFenceCircle>&    circles(void) { return _circles; }
-    const QGeoCoordinate&           breachReturnPoint(void) const { return _breachReturnPoint; }
+    const QList<QGCFencePolygon>& polygons(void) { return _polygons; }
+    const QList<QGCFenceCircle>& circles(void) { return _circles; }
+    const QGeoCoordinate& breachReturnPoint(void) const { return _breachReturnPoint; }
 
     /// Error codes returned in error signal
-    typedef enum {
+    typedef enum
+    {
         InternalError,
         PolygonTooFewPoints,    ///< Too few points for valid fence polygon
         PolygonTooManyPoints,   ///< Too many points for valid fence polygon
@@ -51,23 +53,23 @@ public:
     } ErrorCode_t;
 
 signals:
-    void loadComplete       (void);
-    void inProgressChanged  (bool inProgress);
-    void error              (int errorCode, const QString& errorMsg);
-    void removeAllComplete  (bool error);
-    void sendComplete       (bool error);
+    void loadComplete(void);
+    void inProgressChanged(bool inProgress);
+    void error(int errorCode, const QString& errorMsg);
+    void removeAllComplete(bool error);
+    void sendComplete(bool error);
 
 private slots:
-    void _sendComplete              (bool error);
-    void _planManagerLoadComplete   (bool removeAllRequested);
+    void _sendComplete(bool error);
+    void _planManagerLoadComplete(bool removeAllRequested);
 
 private:
     void _sendError(ErrorCode_t errorCode, const QString& errorMsg);
 
-    QList<QGCFencePolygon>  _polygons;
-    QList<QGCFenceCircle>   _circles;
-    QGeoCoordinate          _breachReturnPoint;
-    bool                    _firstParamLoadComplete = false;
-    QList<QGCFencePolygon>  _sendPolygons;
-    QList<QGCFenceCircle>   _sendCircles;
+    QList<QGCFencePolygon> _polygons;
+    QList<QGCFenceCircle> _circles;
+    QGeoCoordinate _breachReturnPoint;
+    bool _firstParamLoadComplete = false;
+    QList<QGCFencePolygon> _sendPolygons;
+    QList<QGCFenceCircle> _sendCircles;
 };

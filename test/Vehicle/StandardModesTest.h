@@ -7,7 +7,9 @@ class StandardModesTest : public VehicleTest
     Q_OBJECT
 
 public:
-    explicit StandardModesTest(QObject* parent = nullptr) : VehicleTest(parent) {}
+    explicit StandardModesTest(QObject* parent = nullptr)
+        : VehicleTest(parent)
+    {}
 
 private slots:
     void _monitorSequenceBumpTriggersRequery();

@@ -3,10 +3,10 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "QGCFileWatcher.h"
-#include <QtCore/QTemporaryDir>
 
 namespace {
 
@@ -30,7 +30,7 @@ bool _pathsEquivalent(const QString& lhs, const QString& rhs)
 #endif
 }
 
-} // namespace
+}  // namespace
 
 // ============================================================================
 // File watching tests
@@ -77,13 +77,10 @@ void QGCFileWatcherTest::_testWatchFileWithCallback()
     if (!UnitTest::waitForSignal(fileChangedSpy, TestTimeout::longMs(), QStringLiteral("fileChanged"))) {
         QSKIP("File change notifications were not delivered in this environment");
     }
-    if (!UnitTest::waitForCondition([&callbackCalled]() { return callbackCalled; },
-                                    TestTimeout::longMs(),
-                                    QStringLiteral("file watcher callback"))) {
+    if (!UnitTest::waitForCondition([&callbackCalled]() { return callbackCalled; }, TestTimeout::longMs(), QStringLiteral("file watcher callback"))) {
         QSKIP("File watcher callback was not delivered in this environment");
     }
-    QVERIFY2(_pathsEquivalent(changedPath, filePath),
-             qPrintable(QStringLiteral("Path mismatch: actual=%1 expected=%2").arg(changedPath, filePath)));
+    QVERIFY2(_pathsEquivalent(changedPath, filePath), qPrintable(QStringLiteral("Path mismatch: actual=%1 expected=%2").arg(changedPath, filePath)));
 }
 
 void QGCFileWatcherTest::_testUnwatchFile()
@@ -154,8 +151,7 @@ void QGCFileWatcherTest::_testWatchDirectoryWithCallback()
     if (!UnitTest::waitForSignal(directoryChangedSpy, TestTimeout::longMs(), QStringLiteral("directoryChanged"))) {
         QSKIP("Directory change notifications were not delivered in this environment");
     }
-    QVERIFY2(_pathsEquivalent(changedPath, tempDir.path()),
-             qPrintable(QStringLiteral("Path mismatch: actual=%1 expected=%2").arg(changedPath, tempDir.path())));
+    QVERIFY2(_pathsEquivalent(changedPath, tempDir.path()), qPrintable(QStringLiteral("Path mismatch: actual=%1 expected=%2").arg(changedPath, tempDir.path())));
 }
 
 void QGCFileWatcherTest::_testUnwatchDirectory()
@@ -294,18 +290,14 @@ void QGCFileWatcherTest::_testWatchFilePersistent()
     recreated.write("recreated");
     recreated.close();
 
-    if (!UnitTest::waitForCondition([&watcher, &filePath]() { return watcher.isWatchingFile(filePath); },
-                                    TestTimeout::longMs(),
-                                    QStringLiteral("persistent file watch restored"))) {
+    if (!UnitTest::waitForCondition(
+            [&watcher, &filePath]() { return watcher.isWatchingFile(filePath); }, TestTimeout::longMs(), QStringLiteral("persistent file watch restored"))) {
         QSKIP("Persistent file watch was not restored in this environment");
     }
-    if (!UnitTest::waitForCondition([&callbackCount]() { return callbackCount > 0; },
-                                    TestTimeout::longMs(),
-                                    QStringLiteral("persistent callback"))) {
+    if (!UnitTest::waitForCondition([&callbackCount]() { return callbackCount > 0; }, TestTimeout::longMs(), QStringLiteral("persistent callback"))) {
         QSKIP("Persistent callback was not delivered in this environment");
     }
-    QVERIFY2(_pathsEquivalent(lastCallbackPath, filePath),
-             qPrintable(QStringLiteral("Path mismatch: actual=%1 expected=%2").arg(lastCallbackPath, filePath)));
+    QVERIFY2(_pathsEquivalent(lastCallbackPath, filePath), qPrintable(QStringLiteral("Path mismatch: actual=%1 expected=%2").arg(lastCallbackPath, filePath)));
 }
 
 // ============================================================================

@@ -18,8 +18,7 @@
 
 StructureScanComplexItemTest::StructureScanComplexItemTest()
 {
-    _polyPoints << TestFixtures::Coord::missionTestOrigin() << QGeoCoordinate(47.634129020000003, -122.08887249)
-                << QGeoCoordinate(47.633619320000001, -122.08811074)
+    _polyPoints << TestFixtures::Coord::missionTestOrigin() << QGeoCoordinate(47.634129020000003, -122.08887249) << QGeoCoordinate(47.633619320000001, -122.08811074)
                 << QGeoCoordinate(47.633189139999999, -122.08900124);
 }
 
@@ -106,8 +105,7 @@ void StructureScanComplexItemTest::_testSaveLoad()
     QJsonArray items;
     _structureScanItem->save(items);
     QString errorString;
-    StructureScanComplexItem* newItem =
-        new StructureScanComplexItem(planController(), false /* flyView */, QString() /* kmlFile */);
+    StructureScanComplexItem* newItem = new StructureScanComplexItem(planController(), false /* flyView */, QString() /* kmlFile */);
     QVERIFY(newItem->load(items[0].toObject(), 10, errorString));
     QVERIFY(errorString.isEmpty());
     _validateItem(newItem);
@@ -202,8 +200,7 @@ void StructureScanComplexItemTest::_testAcuteStructureCorner()
     QGCMapPolygon* flightPolygon = _structureScanItem->flightPolygon();
     QCOMPARE(flightPolygon->count(), structure.count() + 1);
     for (const QGeoCoordinate& vertex : flightPolygon->coordinateList()) {
-        QVERIFY(vertex.distanceTo(origin) < 30.0 || vertex.distanceTo(east) < 30.0 ||
-                vertex.distanceTo(structure.last()) < 30.0);
+        QVERIFY(vertex.distanceTo(origin) < 30.0 || vertex.distanceTo(east) < 30.0 || vertex.distanceTo(structure.last()) < 30.0);
     }
 
     // Mission item count follows the flight path rather than the structure vertex count
@@ -247,8 +244,7 @@ void StructureScanComplexItemTest::_testSquareOnCameraWithoutWPNextOffset()
     QCOMPARE(legCount, _polyPoints.count());
 
     const auto countCommand = [](const QList<MissionItem*>& items, MAV_CMD command) {
-        return std::count_if(items.cbegin(), items.cend(),
-                             [command](const MissionItem* item) { return item->command() == command; });
+        return std::count_if(items.cbegin(), items.cend(), [command](const MissionItem* item) { return item->command() == command; });
     };
 
     QList<MissionItem*> px4Items;
@@ -306,11 +302,8 @@ void StructureScanComplexItemTest::_testSquareOnCameraWithoutWPNextOffset()
 
             // The heading is square on to the leg, towards the structure
             const auto previousWaypoint =
-                std::find_if(apmItems.crbegin() + (apmItems.count() - i), apmItems.crend(),
-                             [](const MissionItem* item) { return item->command() == MAV_CMD_NAV_WAYPOINT; });
-            const auto nextWaypoint = std::find_if(apmItems.cbegin() + i, apmItems.cend(), [](const MissionItem* item) {
-                return item->command() == MAV_CMD_NAV_WAYPOINT;
-            });
+                std::find_if(apmItems.crbegin() + (apmItems.count() - i), apmItems.crend(), [](const MissionItem* item) { return item->command() == MAV_CMD_NAV_WAYPOINT; });
+            const auto nextWaypoint = std::find_if(apmItems.cbegin() + i, apmItems.cend(), [](const MissionItem* item) { return item->command() == MAV_CMD_NAV_WAYPOINT; });
             QVERIFY(previousWaypoint != apmItems.crend());
             QVERIFY(nextWaypoint != apmItems.cend());
             const QGeoCoordinate legStart((*previousWaypoint)->param5(), (*previousWaypoint)->param6());
@@ -318,8 +311,7 @@ void StructureScanComplexItemTest::_testSquareOnCameraWithoutWPNextOffset()
             const double heading = apmItems[i]->param1();
             const double offLeg = std::fmod(heading - legStart.azimuthTo(legEnd) + 360.0, 360.0);
             QVERIFY(qAbs(offLeg - 90.0) < 0.01 || qAbs(offLeg - 270.0) < 0.01);
-            const QGeoCoordinate legMiddle =
-                legStart.atDistanceAndAzimuth(legStart.distanceTo(legEnd) / 2.0, legStart.azimuthTo(legEnd));
+            const QGeoCoordinate legMiddle = legStart.atDistanceAndAzimuth(legStart.distanceTo(legEnd) / 2.0, legStart.azimuthTo(legEnd));
             QVERIFY(flightPolygon->containsCoordinate(legMiddle.atDistanceAndAzimuth(1.0, heading)));
             QCOMPARE(apmItems[i]->param4(), 0.0);
         }

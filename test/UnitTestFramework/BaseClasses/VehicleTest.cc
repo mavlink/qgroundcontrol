@@ -17,9 +17,9 @@
 
 QGC_LOGGING_CATEGORY(VehicleTestLog, "Test.VehicleTest")
 
-VehicleTest::VehicleTest(QObject* parent) : UnitTest(parent)
-{
-}
+VehicleTest::VehicleTest(QObject* parent)
+    : UnitTest(parent)
+{}
 
 void VehicleTest::init()
 {
@@ -145,30 +145,29 @@ void VehicleTest::_connectMockLink(MAV_AUTOPILOT autopilot, MockConfiguration::F
     QVERIFY2(spyVehicle.isValid(), "Failed to create spy for activeVehicleChanged");
 
     switch (autopilot) {
-        case MAV_AUTOPILOT_PX4:
-            _mockLink = MockLink::startPX4MockLink(options, failureMode);
-            break;
-        case MAV_AUTOPILOT_ARDUPILOTMEGA:
-            _mockLink = MockLink::startAPMArduCopterMockLink(options, failureMode);
-            break;
-        case MAV_AUTOPILOT_GENERIC:
-            _mockLink = MockLink::startGenericMockLink(options, failureMode);
-            break;
-        case MAV_AUTOPILOT_INVALID:
-            _mockLink = MockLink::startNoInitialConnectMockLink(options);
-            break;
-        default:
-            QFAIL(qPrintable(QStringLiteral("Unsupported autopilot type: %1").arg(autopilot)));
-            return;
+    case MAV_AUTOPILOT_PX4:
+        _mockLink = MockLink::startPX4MockLink(options, failureMode);
+        break;
+    case MAV_AUTOPILOT_ARDUPILOTMEGA:
+        _mockLink = MockLink::startAPMArduCopterMockLink(options, failureMode);
+        break;
+    case MAV_AUTOPILOT_GENERIC:
+        _mockLink = MockLink::startGenericMockLink(options, failureMode);
+        break;
+    case MAV_AUTOPILOT_INVALID:
+        _mockLink = MockLink::startNoInitialConnectMockLink(options);
+        break;
+    default:
+        QFAIL(qPrintable(QStringLiteral("Unsupported autopilot type: %1").arg(autopilot)));
+        return;
     }
 
     // Connect to destroyed signal to prevent dangling pointer
     if (_mockLink) {
-        (void)connect(_mockLink, &QObject::destroyed, this, [this]() { _mockLink = nullptr; });
+        (void) connect(_mockLink, &QObject::destroyed, this, [this]() { _mockLink = nullptr; });
     }
 
-    QVERIFY2(UnitTest::waitForSignal(spyVehicle, TestTimeout::longMs(), QStringLiteral("activeVehicleChanged")),
-             "Timeout waiting for vehicle connection");
+    QVERIFY2(UnitTest::waitForSignal(spyVehicle, TestTimeout::longMs(), QStringLiteral("activeVehicleChanged")), "Timeout waiting for vehicle connection");
     _vehicle = MultiVehicleManager::instance()->activeVehicle();
     QVERIFY2(_vehicle != nullptr, "Vehicle should not be null after connection");
     // A test can close the vehicle itself (e.g. an accepted reboot), which destroys it without _disconnectMockLink
@@ -192,8 +191,7 @@ void VehicleTest::_disconnectMockLink()
         // QSignalSpy::wait returns immediately once the test has failed; poll so a failed test still removes its
         // vehicle before the next one starts.
         MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
-        const bool vehicleRemoved =
-            QTest::qWaitFor([vehicleMgr] { return !vehicleMgr->activeVehicle(); }, TestTimeout::longMs());
+        const bool vehicleRemoved = QTest::qWaitFor([vehicleMgr] { return !vehicleMgr->activeVehicle(); }, TestTimeout::longMs());
         _vehicle = vehicleMgr->activeVehicle();
 
         // Ensure old vehicle/MockLink cleanup fully settles before subsequent tests.
@@ -225,12 +223,9 @@ QString VehicleTest::failureContextSummary() const
                      .arg(_mockLink ? QStringLiteral("present") : QStringLiteral("null")));
 
     if (_vehicle) {
-        lines.append(QStringLiteral("VehicleTest: vehicle.id=%1 initialConnectComplete=%2")
-                         .arg(_vehicle->id())
-                         .arg(_vehicle->isInitialConnectComplete()));
+        lines.append(QStringLiteral("VehicleTest: vehicle.id=%1 initialConnectComplete=%2").arg(_vehicle->id()).arg(_vehicle->isInitialConnectComplete()));
         if (_vehicle->parameterManager()) {
-            lines.append(QStringLiteral("VehicleTest: parametersReady=%1")
-                             .arg(_vehicle->parameterManager()->parametersReady()));
+            lines.append(QStringLiteral("VehicleTest: parametersReady=%1").arg(_vehicle->parameterManager()->parametersReady()));
         }
     }
 

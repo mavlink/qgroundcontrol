@@ -12,10 +12,9 @@ class TestableFactGroup : public FactGroup
 {
     Q_OBJECT
 public:
-    explicit TestableFactGroup(QObject *parent = nullptr, bool ignoreCamelCase = false)
+    explicit TestableFactGroup(QObject* parent = nullptr, bool ignoreCamelCase = false)
         : FactGroup(0 /* immediate updates */, parent, ignoreCamelCase)
-    {
-    }
+    {}
 
     using FactGroup::_addFact;
     using FactGroup::_addFactGroup;
@@ -43,7 +42,7 @@ void FactGroupTest::_getFactNonExistent_test()
 {
     TestableFactGroup group;
     expectLogMessage("FactSystem.FactGroup", QtWarningMsg, QRegularExpression("Unknown Fact"));
-    Fact *result = group.getFact(QStringLiteral("noSuchFact"));
+    Fact* result = group.getFact(QStringLiteral("noSuchFact"));
     verifyExpectedLogMessage();
     QVERIFY(result == nullptr);
 }
@@ -65,7 +64,7 @@ void FactGroupTest::_duplicateFact_test()
 void FactGroupTest::_addFactGroupAndLookup_test()
 {
     TestableFactGroup parent;
-    TestableFactGroup *child = new TestableFactGroup(&parent);
+    TestableFactGroup* child = new TestableFactGroup(&parent);
 
     parent._addFactGroup(child, QStringLiteral("childGroup"));
 
@@ -76,7 +75,7 @@ void FactGroupTest::_getFactGroupNonExistent_test()
 {
     TestableFactGroup group;
     expectLogMessage("FactSystem.FactGroup", QtWarningMsg, QRegularExpression("Unknown FactGroup"));
-    FactGroup *result = group.getFactGroup(QStringLiteral("noSuchGroup"));
+    FactGroup* result = group.getFactGroup(QStringLiteral("noSuchGroup"));
     verifyExpectedLogMessage();
     QVERIFY(result == nullptr);
 }
@@ -84,8 +83,8 @@ void FactGroupTest::_getFactGroupNonExistent_test()
 void FactGroupTest::_duplicateFactGroup_test()
 {
     TestableFactGroup parent;
-    TestableFactGroup *child1 = new TestableFactGroup(&parent);
-    TestableFactGroup *child2 = new TestableFactGroup(&parent);
+    TestableFactGroup* child1 = new TestableFactGroup(&parent);
+    TestableFactGroup* child2 = new TestableFactGroup(&parent);
 
     parent._addFactGroup(child1, QStringLiteral("dup"));
     expectLogMessage("FactSystem.FactGroup", QtWarningMsg, QRegularExpression("Duplicate FactGroup"));
@@ -97,7 +96,7 @@ void FactGroupTest::_duplicateFactGroup_test()
 void FactGroupTest::_dotNotationFact_test()
 {
     TestableFactGroup parent;
-    TestableFactGroup *child = new TestableFactGroup(&parent, true /* ignoreCamelCase */);
+    TestableFactGroup* child = new TestableFactGroup(&parent, true /* ignoreCamelCase */);
     Fact fact(0, "speed", FactMetaData::valueTypeDouble, child);
 
     child->_addFact(&fact, QStringLiteral("speed"));
@@ -111,7 +110,7 @@ void FactGroupTest::_dotNotationFact_test()
 void FactGroupTest::_dotNotationFactNotFound_test()
 {
     TestableFactGroup parent;
-    TestableFactGroup *child = new TestableFactGroup(&parent, true /* ignoreCamelCase */);
+    TestableFactGroup* child = new TestableFactGroup(&parent, true /* ignoreCamelCase */);
     parent._addFactGroup(child, QStringLiteral("gps"));
 
     QVERIFY(!parent.factExists(QStringLiteral("gps.noSuch")));
@@ -178,7 +177,7 @@ void FactGroupTest::_factGroupNamesSignal_test()
     QSignalSpy spy(&parent, &FactGroup::factGroupNamesChanged);
     QVERIFY(spy.isValid());
 
-    TestableFactGroup *child = new TestableFactGroup(&parent);
+    TestableFactGroup* child = new TestableFactGroup(&parent);
     parent._addFactGroup(child, QStringLiteral("sub"));
     QCOMPARE(spy.count(), 1);
 }
@@ -223,8 +222,8 @@ void FactGroupTest::_factNames_test()
 void FactGroupTest::_factGroupNames_test()
 {
     TestableFactGroup parent;
-    TestableFactGroup *c1 = new TestableFactGroup(&parent);
-    TestableFactGroup *c2 = new TestableFactGroup(&parent);
+    TestableFactGroup* c1 = new TestableFactGroup(&parent);
+    TestableFactGroup* c2 = new TestableFactGroup(&parent);
 
     parent._addFactGroup(c1, QStringLiteral("sub1"));
     parent._addFactGroup(c2, QStringLiteral("sub2"));
@@ -248,8 +247,7 @@ void FactGroupTest::_qmlCallKeepsCppOwnership_test()
 
     QJSEngine engine;
     engine.globalObject().setProperty(QStringLiteral("group"), engine.newQObject(&group));
-    const QJSValue result = engine.evaluate(
-        QStringLiteral("group.getFact('testFact') !== null && group.getFactGroup('childGroup') !== null"));
+    const QJSValue result = engine.evaluate(QStringLiteral("group.getFact('testFact') !== null && group.getFactGroup('childGroup') !== null"));
 
     QVERIFY2(!result.isError(), qPrintable(result.toString()));
     QVERIFY(result.toBool());

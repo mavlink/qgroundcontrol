@@ -37,8 +37,7 @@ public:
     static constexpr quint64 DATA_USAGE_WARNING_BYTES = 50 * 1024 * 1024;
 
     /// The stream counts as stale once no message has arrived for @a staleAfter.
-    explicit NTRIPConnectionStats(std::chrono::milliseconds staleAfter, QObject* parent = nullptr,
-                                  RuntimeScheduler* scheduler = nullptr);
+    explicit NTRIPConnectionStats(std::chrono::milliseconds staleAfter, QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr);
 
     void start();
     void stop();

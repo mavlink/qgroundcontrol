@@ -38,8 +38,7 @@ void ExponentialBackoffTest::_retryAfter_data()
     QTest::newRow("longer-hint") << qint64(300000) << 0 << qint64(17000) << qint64(17000) << qint64(2000);
     QTest::newRow("shorter-hint") << qint64(300000) << 4 << qint64(1000) << qint64(16000) << qint64(30000);
     QTest::newRow("negative-hint") << qint64(300000) << 0 << qint64(-1) << qint64(1000) << qint64(2000);
-    QTest::newRow("clamped-hint") << qint64(300000) << 0 << std::numeric_limits<qint64>::max() << qint64(300000)
-                                  << qint64(2000);
+    QTest::newRow("clamped-hint") << qint64(300000) << 0 << std::numeric_limits<qint64>::max() << qint64(300000) << qint64(2000);
     QTest::newRow("hints-disabled") << qint64(0) << 0 << qint64(17000) << qint64(1000) << qint64(2000);
 }
 

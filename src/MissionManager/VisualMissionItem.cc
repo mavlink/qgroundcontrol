@@ -1,15 +1,16 @@
 #include "VisualMissionItem.h"
-#include "TerrainElevation.h"
+
 #include "PlanMasterController.h"
-#include "Vehicle.h"
 #include "QGCMath.h"
+#include "TerrainElevation.h"
+#include "Vehicle.h"
 
 // All VisualMissionItem derived classes are parented to masterController in order to tie their lifecycles together.
 
 VisualMissionItem::VisualMissionItem(PlanMasterController* masterController, bool flyView)
-    : QObject           (masterController)
-    , _flyView          (flyView)
-    , _masterController (masterController)
+    : QObject(masterController)
+    , _flyView(flyView)
+    , _masterController(masterController)
     , _missionController(masterController->missionController())
     , _controllerVehicle(masterController->controllerVehicle())
 {
@@ -17,8 +18,8 @@ VisualMissionItem::VisualMissionItem(PlanMasterController* masterController, boo
 }
 
 VisualMissionItem::VisualMissionItem(const VisualMissionItem& other, bool flyView)
-    : QObject                   (other._masterController)
-    , _flyView                  (flyView)
+    : QObject(other._masterController)
+    , _flyView(flyView)
 {
     *this = other;
 
@@ -57,9 +58,7 @@ const VisualMissionItem& VisualMissionItem::operator=(const VisualMissionItem& o
     return *this;
 }
 
-VisualMissionItem::~VisualMissionItem()
-{
-}
+VisualMissionItem::~VisualMissionItem() {}
 
 void VisualMissionItem::setIsCurrentItem(bool isCurrentItem)
 {
@@ -161,11 +160,11 @@ void VisualMissionItem::_updateTerrainAltitude(void)
 void VisualMissionItem::_reallyUpdateTerrainAltitude(void)
 {
     QGeoCoordinate coord = coordinate();
-    if (specifiesCoordinate() && coord.isValid() && (qIsNaN(_terrainAltitude) || !QGC::fuzzyCompare(_lastLatTerrainQuery, coord.latitude()) || !QGC::fuzzyCompare(_lastLonTerrainQuery, coord.longitude()))) {
+    if (specifiesCoordinate() && coord.isValid() &&
+        (qIsNaN(_terrainAltitude) || !QGC::fuzzyCompare(_lastLatTerrainQuery, coord.latitude()) || !QGC::fuzzyCompare(_lastLonTerrainQuery, coord.longitude()))) {
         _lastLatTerrainQuery = coord.latitude();
         _lastLonTerrainQuery = coord.longitude();
-        _terrainRequest = TerrainElevation::instance()->requestHeights(
-            {coord}, this, [this](const TerrainHeights& result) { _terrainHeightsReceived(result); });
+        _terrainRequest = TerrainElevation::instance()->requestHeights({coord}, this, [this](const TerrainHeights& result) { _terrainHeightsReceived(result); });
     }
 }
 

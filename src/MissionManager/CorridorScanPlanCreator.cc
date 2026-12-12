@@ -1,13 +1,13 @@
 #include "CorridorScanPlanCreator.h"
+
+#include "CorridorScanComplexItem.h"
 #include "PlanMasterController.h"
 #include "QGCMAVLink.h"
-#include "CorridorScanComplexItem.h"
 
 CorridorScanPlanCreator::CorridorScanPlanCreator(PlanMasterController* planMasterController)
-    : PlanCreator(planMasterController, CorridorScanComplexItem::tr(CorridorScanComplexItem::canonicalName), QStringLiteral("/qmlimages/PlanCreator/CorridorScanPlanCreator.png"), QGCMAVLink::allVehicleClasses())
-{
-
-}
+    : PlanCreator(planMasterController, CorridorScanComplexItem::tr(CorridorScanComplexItem::canonicalName), QStringLiteral("/qmlimages/PlanCreator/CorridorScanPlanCreator.png"),
+                  QGCMAVLink::allVehicleClasses())
+{}
 
 void CorridorScanPlanCreator::createPlan(const QGeoCoordinate& mapCenterCoord)
 {

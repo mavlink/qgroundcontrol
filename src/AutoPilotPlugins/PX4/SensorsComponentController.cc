@@ -16,9 +16,7 @@ namespace {
 // while the calibration itself takes the cancel and answers ACCEPTED. Either can arrive first, so neither is an error.
 // The "calibration cancelled" status text is what ends the calibration.
 // https://github.com/PX4/PX4-Autopilot/issues/29424
-void px4SensorsCancelCalibrationResultHandler(void* /*resultHandlerData*/, int /*compId*/,
-                                              const mavlink_command_ack_t& ack,
-                                              Vehicle::MavCmdResultFailureCode_t failureCode)
+void px4SensorsCancelCalibrationResultHandler(void* /*resultHandlerData*/, int /*compId*/, const mavlink_command_ack_t& ack, Vehicle::MavCmdResultFailureCode_t failureCode)
 {
     if (failureCode == Vehicle::MavCmdResultFailureNoResponseToCommand) {
         QGC::showAppMessage(SensorsComponentController::tr("Vehicle did not respond to the calibration cancel"));
@@ -59,8 +57,7 @@ SensorsComponentController::SensorsComponentController(void)
 
     _largeVehicleCalibrationTimer.setSingleShot(true);
     _largeVehicleCalibrationTimer.setInterval(_largeVehicleCalibrationTimeoutMs);
-    connect(&_largeVehicleCalibrationTimer, &QTimer::timeout, this,
-            &SensorsComponentController::_largeVehicleCalibrationTimedOut);
+    connect(&_largeVehicleCalibrationTimer, &QTimer::timeout, this, &SensorsComponentController::_largeVehicleCalibrationTimedOut);
 }
 
 bool SensorsComponentController::usingUDPLink(void)
@@ -101,8 +98,7 @@ void SensorsComponentController::_startLogCalibration(void)
     _setCalibrationProgress(0);
     _hideAllCalAreas();
 
-    connect(_vehicle, &Vehicle::textMessageReceived, this, &SensorsComponentController::_handleUASTextMessage,
-            Qt::UniqueConnection);
+    connect(_vehicle, &Vehicle::textMessageReceived, this, &SensorsComponentController::_handleUASTextMessage, Qt::UniqueConnection);
 }
 
 void SensorsComponentController::_setCalibrationProgress(double progress)
@@ -154,23 +150,23 @@ void SensorsComponentController::_stopCalibration(SensorsComponentController::St
     _refreshParams();
 
     switch (code) {
-        case StopCalibrationSuccess:
-            _setCalibrationResult(CalibrationResultSuccess);
-            if (_magCalInProgress) {
-                _vehicle->setRebootRequired();
-                emit magCalComplete();
-            }
-            break;
+    case StopCalibrationSuccess:
+        _setCalibrationResult(CalibrationResultSuccess);
+        if (_magCalInProgress) {
+            _vehicle->setRebootRequired();
+            emit magCalComplete();
+        }
+        break;
 
-        case StopCalibrationCancelled:
-            _hideAllCalAreas();
-            break;
+    case StopCalibrationCancelled:
+        _hideAllCalAreas();
+        break;
 
-        default:
-            // Assume failed
-            _hideAllCalAreas();
-            _setCalibrationResult(CalibrationResultFailed);
-            break;
+    default:
+        // Assume failed
+        _hideAllCalAreas();
+        _setCalibrationResult(CalibrationResultFailed);
+        break;
     }
 
     if (inlineCalibration) {
@@ -230,16 +226,16 @@ void SensorsComponentController::calibrateCompassLargeVehicle(double headingDegr
     _watchLargeVehicleCalibration();
 
     // The firmware takes the vehicle's GPS position when the latitude and longitude are not set
-    _vehicle->sendMavCommand(_vehicle->defaultComponentId(), MAV_CMD_FIXED_MAG_CAL_YAW,
-                             false,  // showError
-                             static_cast<float>(headingDegrees),
-                             0,      // Unused by PX4
-                             0,      // Latitude, unset
-                             0);     // Longitude, unset
+    _vehicle->sendMavCommand(
+        _vehicle->defaultComponentId(), MAV_CMD_FIXED_MAG_CAL_YAW,
+        false,  // showError
+        static_cast<float>(headingDegrees),
+        0,      // Unused by PX4
+        0,      // Latitude, unset
+        0);     // Longitude, unset
 }
 
-SensorsComponentController::LargeVehicleCalibrationResult SensorsComponentController::largeVehicleCalibrationResult(
-    const QString& text)
+SensorsComponentController::LargeVehicleCalibrationResult SensorsComponentController::largeVehicleCalibrationResult(const QString& text)
 {
     // Texts from the firmware's do_mag_calibration_quick() and the worker thread
     if (text.contains(QStringLiteral("Mag quick calibration finished"), Qt::CaseInsensitive)) {
@@ -263,10 +259,8 @@ SensorsComponentController::LargeVehicleCalibrationResult SensorsComponentContro
 
 void SensorsComponentController::_watchLargeVehicleCalibration(void)
 {
-    connect(_vehicle, &Vehicle::textMessageReceived, this,
-            &SensorsComponentController::_handleLargeVehicleCalibrationMessage, Qt::UniqueConnection);
-    connect(_vehicle, &Vehicle::mavCommandResult, this, &SensorsComponentController::_handleLargeVehicleCommandResult,
-            Qt::UniqueConnection);
+    connect(_vehicle, &Vehicle::textMessageReceived, this, &SensorsComponentController::_handleLargeVehicleCalibrationMessage, Qt::UniqueConnection);
+    connect(_vehicle, &Vehicle::mavCommandResult, this, &SensorsComponentController::_handleLargeVehicleCommandResult, Qt::UniqueConnection);
     _largeVehicleCalibrationTimer.start();
     _setLargeVehicleCalibrationPending(true);
 }
@@ -274,10 +268,8 @@ void SensorsComponentController::_watchLargeVehicleCalibration(void)
 void SensorsComponentController::_stopWatchingLargeVehicleCalibration(void)
 {
     _largeVehicleCalibrationTimer.stop();
-    disconnect(_vehicle, &Vehicle::textMessageReceived, this,
-               &SensorsComponentController::_handleLargeVehicleCalibrationMessage);
-    disconnect(_vehicle, &Vehicle::mavCommandResult, this,
-               &SensorsComponentController::_handleLargeVehicleCommandResult);
+    disconnect(_vehicle, &Vehicle::textMessageReceived, this, &SensorsComponentController::_handleLargeVehicleCalibrationMessage);
+    disconnect(_vehicle, &Vehicle::mavCommandResult, this, &SensorsComponentController::_handleLargeVehicleCommandResult);
     _setLargeVehicleCalibrationPending(false);
 }
 
@@ -292,20 +284,18 @@ void SensorsComponentController::_setLargeVehicleCalibrationPending(bool pending
 QString SensorsComponentController::largeVehicleCommandFailureText(int failureCode)
 {
     switch (failureCode) {
-        case Vehicle::MavCmdResultFailureNoResponseToCommand:
-            return tr("The vehicle did not respond.");
-        case Vehicle::MavCmdResultFailureDuplicateCommand:
-            return tr("A calibration request is already waiting for the vehicle.");
-        default:
-            break;
+    case Vehicle::MavCmdResultFailureNoResponseToCommand:
+        return tr("The vehicle did not respond.");
+    case Vehicle::MavCmdResultFailureDuplicateCommand:
+        return tr("A calibration request is already waiting for the vehicle.");
+    default:
+        break;
     }
 
-    return tr(
-        "The vehicle did not accept the calibration. It may be armed or busy, or its firmware may not support it.");
+    return tr("The vehicle did not accept the calibration. It may be armed or busy, or its firmware may not support it.");
 }
 
-void SensorsComponentController::_handleLargeVehicleCommandResult(quint32 vehicleId, int targetComponent, int command,
-                                                                  int ackResult, int failureCode)
+void SensorsComponentController::_handleLargeVehicleCommandResult(quint32 vehicleId, int targetComponent, int command, int ackResult, int failureCode)
 {
     Q_UNUSED(targetComponent);
 
@@ -321,8 +311,7 @@ void SensorsComponentController::_handleLargeVehicleCommandResult(quint32 vehicl
     emit largeVehicleCalibrationFinished(false, largeVehicleCommandFailureText(failureCode));
 }
 
-void SensorsComponentController::_handleLargeVehicleCalibrationMessage(quint32 uasId, int compId, int severity,
-                                                                       QString text, const QString& description)
+void SensorsComponentController::_handleLargeVehicleCalibrationMessage(quint32 uasId, int compId, int severity, QString text, const QString& description)
 {
     Q_UNUSED(compId);
     Q_UNUSED(severity);
@@ -347,8 +336,7 @@ void SensorsComponentController::_largeVehicleCalibrationTimedOut(void)
     // The firmware may have saved offsets without saying so, so refresh anyway
     _stopWatchingLargeVehicleCalibration();
     _refreshParams();
-    emit largeVehicleCalibrationFinished(false,
-                                         tr("No result from the vehicle. Check the compass offsets, or try again."));
+    emit largeVehicleCalibrationFinished(false, tr("No result from the vehicle. Check the compass offsets, or try again."));
 }
 
 QString SensorsComponentController::deviceDescription(int deviceId) const
@@ -379,8 +367,7 @@ SensorsComponentController::ActiveCalibration SensorsComponentController::active
     return ActiveCalibrationNone;
 }
 
-void SensorsComponentController::_handleUASTextMessage(quint32 uasId, int compId, int severity, QString text,
-                                                       const QString& description)
+void SensorsComponentController::_handleUASTextMessage(quint32 uasId, int compId, int severity, QString text, const QString& description)
 {
     Q_UNUSED(compId);
     Q_UNUSED(severity);
@@ -462,21 +449,17 @@ void SensorsComponentController::_handleUASTextMessage(quint32 uasId, int compId
                 // Work out what the autopilot is configured to. CAL_MAG_SIDES is the legacy name of SENS_MAG_SIDES.
                 int sides = 0;
 
-                const QString sidesParamName = _vehicle->parameterManager()->parameterExists(
-                                                   ParameterManager::defaultComponentId, "SENS_MAG_SIDES")
-                                                   ? QStringLiteral("SENS_MAG_SIDES")
-                                                   : QStringLiteral("CAL_MAG_SIDES");
+                const QString sidesParamName = _vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, "SENS_MAG_SIDES")
+                    ? QStringLiteral("SENS_MAG_SIDES")
+                    : QStringLiteral("CAL_MAG_SIDES");
 
-                if (_vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId,
-                                                                  sidesParamName)) {
+                if (_vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, sidesParamName)) {
                     // Read the requested calibration directions off the system
-                    Fact* const calMagSides = _vehicle->parameterManager()->getParameter(
-                        ParameterManager::defaultComponentId, sidesParamName);
+                    Fact* const calMagSides = _vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, sidesParamName);
                     if (calMagSides) {
                         sides = calMagSides->rawValue().toFloat();
                     } else {
-                        qCWarning(SensorsComponentControllerLog)
-                            << sidesParamName << "disappeared while starting calibration";
+                        qCWarning(SensorsComponentControllerLog) << sidesParamName << "disappeared while starting calibration";
                         sides = (1 << 5) | (1 << 4) | (1 << 3) | (1 << 2) | (1 << 1) | (1 << 0);
                     }
                 } else {
@@ -485,12 +468,12 @@ void SensorsComponentController::_handleUASTextMessage(quint32 uasId, int compId
                 }
 
                 _magCalInProgress = true;
-                _orientationCalTailDownSideVisible =   ((sides & (1 << 0)) > 0);
-                _orientationCalNoseDownSideVisible =   ((sides & (1 << 1)) > 0);
-                _orientationCalLeftSideVisible =       ((sides & (1 << 2)) > 0);
-                _orientationCalRightSideVisible =      ((sides & (1 << 3)) > 0);
+                _orientationCalTailDownSideVisible = ((sides & (1 << 0)) > 0);
+                _orientationCalNoseDownSideVisible = ((sides & (1 << 1)) > 0);
+                _orientationCalLeftSideVisible = ((sides & (1 << 2)) > 0);
+                _orientationCalRightSideVisible = ((sides & (1 << 3)) > 0);
                 _orientationCalUpsideDownSideVisible = ((sides & (1 << 4)) > 0);
-                _orientationCalDownSideVisible =       ((sides & (1 << 5)) > 0);
+                _orientationCalDownSideVisible = ((sides & (1 << 5)) > 0);
             } else if (text == "gyro") {
                 _gyroCalInProgress = true;
                 _orientationCalDownSideVisible = true;
@@ -576,8 +559,7 @@ void SensorsComponentController::_handleUASTextMessage(quint32 uasId, int compId
     }
 
     if (text.startsWith("calibration failed")) {
-        _calibrationFailureText =
-            _calibrationDetail.isEmpty() ? text : _calibrationDetail + QStringLiteral(": ") + text;
+        _calibrationFailureText = _calibrationDetail.isEmpty() ? text : _calibrationDetail + QStringLiteral(": ") + text;
         _stopCalibration(StopCalibrationFailed);
         return;
     }
@@ -585,12 +567,19 @@ void SensorsComponentController::_handleUASTextMessage(quint32 uasId, int compId
 
 void SensorsComponentController::_refreshParams(void)
 {
-    _vehicle->parameterManager()->bulkRefresh(ParameterManager::defaultComponentId, {
-        QStringLiteral("CAL_MAG0_ID"), QStringLiteral("CAL_MAG1_ID"), QStringLiteral("CAL_MAG2_ID"),
-        QStringLiteral("CAL_MAG0_ROT"), QStringLiteral("CAL_MAG1_ROT"), QStringLiteral("CAL_MAG2_ROT"),
-        QStringLiteral("CAL_*"),
-        QStringLiteral("SENS_*"),
-    }, false /* notifyFailure */);
+    _vehicle->parameterManager()->bulkRefresh(
+        ParameterManager::defaultComponentId,
+        {
+            QStringLiteral("CAL_MAG0_ID"),
+            QStringLiteral("CAL_MAG1_ID"),
+            QStringLiteral("CAL_MAG2_ID"),
+            QStringLiteral("CAL_MAG0_ROT"),
+            QStringLiteral("CAL_MAG1_ROT"),
+            QStringLiteral("CAL_MAG2_ROT"),
+            QStringLiteral("CAL_*"),
+            QStringLiteral("SENS_*"),
+        },
+        false /* notifyFailure */);
 }
 
 void SensorsComponentController::_updateAndEmitShowOrientationCalArea(bool show)
@@ -624,11 +613,8 @@ void SensorsComponentController::_handleParametersReset(bool success)
     if (success) {
         QGC::showAppMessage(tr("Reset successful"));
 
-        QTimer::singleShot(1000, this, [this]() {
-            _refreshParams();
-        });
-    }
-    else {
+        QTimer::singleShot(1000, this, [this]() { _refreshParams(); });
+    } else {
         QGC::showAppMessage(tr("Reset failed"));
     }
 }
@@ -637,9 +623,9 @@ void SensorsComponentController::resetFactoryParameters()
 {
     auto compId = _vehicle->defaultComponentId();
 
-    _vehicle->sendMavCommand(compId,
-                             MAV_CMD_PREFLIGHT_STORAGE,
-                             true,  // showError
-                             3,     // Reset factory parameters
-                             -1);   // Don't do anything with mission storage
+    _vehicle->sendMavCommand(
+        compId, MAV_CMD_PREFLIGHT_STORAGE,
+        true,  // showError
+        3,     // Reset factory parameters
+        -1);   // Don't do anything with mission storage
 }

@@ -1,15 +1,16 @@
 #include "PX4AirframeLoader.h"
-#include "AppMessages.h"
-#include "QGCLoggingCategory.h"
-#include "AirframeComponentAirframes.h"
-#include "AutoPilotPlugin.h"
 
+#include <QDebug>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QDir>
-#include <QDebug>
-#include <QtCore/QXmlStreamReader>
 #include <QtCore/QSettings>
+#include <QtCore/QXmlStreamReader>
+
+#include "AirframeComponentAirframes.h"
+#include "AppMessages.h"
+#include "AutoPilotPlugin.h"
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(PX4AirframeLoaderLog, "AutoPilotPlugins.PX4AirframeLoader")
 
@@ -77,12 +78,12 @@ void PX4AirframeLoader::loadAirframeMetaData(void)
         return;
     }
 
-    QString         airframeGroup;
-    QString         image;
+    QString airframeGroup;
+    QString image;
     QString airframeName;
     QString airframeClass;
     int airframeId = 0;
-    int             xmlState = XmlStateNone;
+    int xmlState = XmlStateNone;
 
     while (!xml.atEnd()) {
         if (xml.isStartElement()) {

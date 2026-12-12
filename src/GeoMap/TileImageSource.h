@@ -44,8 +44,7 @@ public:
     /// (asynchronously) without touching the cache or network.
     /// \a networkManager overrides the internally created one (test injection
     /// seam); an injected manager is not owned and must outlive this object
-    explicit TileImageSource(const QString& mapType, QObject* parent = nullptr,
-                             QNetworkAccessManager* networkManager = nullptr);
+    explicit TileImageSource(const QString& mapType, QObject* parent = nullptr, QNetworkAccessManager* networkManager = nullptr);
 
     /// How many levels coarser than the tile asked for the imagery shown in its place may be
     static constexpr int kMaxCoarserTileLevels = 5;
@@ -113,10 +112,10 @@ private:
     const int _mapId;
     QNetworkAccessManager* _networkManager = nullptr;
     int _requestIdCounter = 0;
-    QSet<int> _pending;                         ///< ids that have not finished or been cancelled
-    QHash<TileMath::TileKey, Lookup> _lookups;  ///< in flight
+    QSet<int> _pending;                            ///< ids that have not finished or been cancelled
+    QHash<TileMath::TileKey, Lookup> _lookups;     ///< in flight
     QHash<int, TileMath::TileKey> _requestLookup;  ///< the lookup each pending request waits for
-    QElapsedTimer _failureWarnTimer;            ///< restarted on each emitted failure warning
+    QElapsedTimer _failureWarnTimer;               ///< restarted on each emitted failure warning
     QSet<TileMath::TileKey> _tilesWithoutImagery;  ///< the provider answered that it has none this fine
     int _maxTilesWithoutImagery = kMaxTilesWithoutImagery;
 };

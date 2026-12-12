@@ -25,21 +25,15 @@ void StreamWatchdogTest::_testStallDetection_data()
 
     QTest::newRow("source within timeout") << 2u << qint64(2000) << qint64(0) << kWatchdogNoFrame << true << none;
     QTest::newRow("source past timeout") << 2u << qint64(2001) << qint64(0) << kWatchdogNoFrame << true << source;
-    QTest::newRow("zero timeout floors at 1 s, within")
-        << 0u << qint64(1000) << kWatchdogNoFrame << kWatchdogNoFrame << false << none;
-    QTest::newRow("zero timeout floors at 1 s, past")
-        << 0u << qint64(1001) << kWatchdogNoFrame << kWatchdogNoFrame << false << source;
+    QTest::newRow("zero timeout floors at 1 s, within") << 0u << qint64(1000) << kWatchdogNoFrame << kWatchdogNoFrame << false << none;
+    QTest::newRow("zero timeout floors at 1 s, past") << 0u << qint64(1001) << kWatchdogNoFrame << kWatchdogNoFrame << false << source;
     QTest::newRow("sink within twice timeout") << 2u << qint64(0) << qint64(4000) << kWatchdogNoFrame << true << none;
     QTest::newRow("sink past twice timeout") << 2u << qint64(0) << qint64(4001) << kWatchdogNoFrame << true << decoder;
-    QTest::newRow("sink silence ignored when not decoding")
-        << 2u << qint64(0) << qint64(60000) << kWatchdogNoFrame << false << none;
-    QTest::newRow("source stall reported first")
-        << 2u << qint64(3000) << qint64(60000) << kWatchdogNoFrame << true << source;
+    QTest::newRow("sink silence ignored when not decoding") << 2u << qint64(0) << qint64(60000) << kWatchdogNoFrame << false << none;
+    QTest::newRow("source stall reported first") << 2u << qint64(3000) << qint64(60000) << kWatchdogNoFrame << true << source;
     // The keyframe gate may keep the stream from the decoder for as long as the shortest timeout gives the decoder.
-    QTest::newRow("frames kept from the decoder are not its silence")
-        << 1u << qint64(0) << qint64(2500) << qint64(500) << true << none;
-    QTest::newRow("sink past twice timeout since the last frame kept from the decoder")
-        << 1u << qint64(0) << qint64(4500) << qint64(2001) << true << decoder;
+    QTest::newRow("frames kept from the decoder are not its silence") << 1u << qint64(0) << qint64(2500) << qint64(500) << true << none;
+    QTest::newRow("sink past twice timeout since the last frame kept from the decoder") << 1u << qint64(0) << qint64(4500) << qint64(2001) << true << decoder;
 }
 
 void StreamWatchdogTest::_testStallDetection()
@@ -84,8 +78,7 @@ void StreamWatchdogTest::_testFirstFrameGrace()
 
     constexpr qint64 kHourMs = 3'600'000;
     StreamWatchdog watchdog;
-    watchdog.start(std::chrono::seconds(1),
-                   (graceMs == kWatchdogNoFrame) ? std::nullopt : std::optional(std::chrono::milliseconds(graceMs)));
+    watchdog.start(std::chrono::seconds(1), (graceMs == kWatchdogNoFrame) ? std::nullopt : std::optional(std::chrono::milliseconds(graceMs)));
     QCOMPARE(watchdog.check(kWatchdogNowMs, false).stall, StreamWatchdog::Stall::None);
     if (silentStallMs == kWatchdogNoFrame) {
         QCOMPARE(watchdog.check(kWatchdogNowMs + kHourMs, false).stall, StreamWatchdog::Stall::None);

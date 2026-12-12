@@ -1,8 +1,8 @@
 #pragma once
 
-#include "QGCState.h"
-
 #include <functional>
+
+#include "QGCState.h"
 
 class FunctionState : public QGCState
 {

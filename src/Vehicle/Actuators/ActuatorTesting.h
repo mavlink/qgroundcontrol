@@ -1,15 +1,14 @@
 #pragma once
 
-
-#include "QmlObjectListModel.h"
-#include "VehicleTypes.h"
-#include "MAVLinkMessageType.h"
-#include "MAVLinkEnums.h"
-#include "QGCMAVLinkTypes.h"
-
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtCore/QTimer>
+
+#include "MAVLinkEnums.h"
+#include "MAVLinkMessageType.h"
+#include "QGCMAVLinkTypes.h"
+#include "QmlObjectListModel.h"
+#include "VehicleTypes.h"
 
 class Vehicle;
 
@@ -20,8 +19,14 @@ class Actuator : public QObject
     Q_OBJECT
 public:
     Actuator(QObject* parent, const QString& label, float min, float max, float defaultValue, int function, bool isMotor)
-        : QObject(parent), _label(label), _min(min), _max(max), _defaultValue(defaultValue), _function(function),
-          _isMotor(isMotor) {}
+        : QObject(parent)
+        , _label(label)
+        , _min(min)
+        , _max(max)
+        , _defaultValue(defaultValue)
+        , _function(function)
+        , _isMotor(isMotor)
+    {}
 
     // clang-format off
     Q_PROPERTY(QString label        READ label        CONSTANT)
@@ -94,9 +99,10 @@ signals:
     void hadFailureChanged();
 
 private:
-
-    struct ActuatorState {
-        enum class State {
+    struct ActuatorState
+    {
+        enum class State
+        {
             NotActive,
             Active,
             StopRequest,
@@ -116,7 +122,7 @@ private:
     void sendNext();
     void watchdogTimeout();
 
-    QmlObjectListModel* _actuators{new QmlObjectListModel(this)}; ///< list of Actuator*
+    QmlObjectListModel* _actuators{new QmlObjectListModel(this)};  ///< list of Actuator*
     Vehicle* _vehicle{nullptr};
     Actuator* _allMotorsActuator{nullptr};
     bool _active{false};
@@ -128,4 +134,4 @@ private:
     bool _hadFailure{false};
 };
 
-} // namespace ActuatorTesting
+}  // namespace ActuatorTesting

@@ -1,7 +1,7 @@
 #include "SigningTest.h"
 
-#include <QtCore/QSettings>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QSettings>
 #include <QtTest/QTest>
 
 #include "MAVLinkLib.h"
@@ -42,7 +42,7 @@ void SigningTest::_testCheckSigningLinkId()
     QVERIFY(ch.init(MAVLINK_COMM_0, rawKey, MAVLinkSigning::insecureConnectionAcceptUnsignedCallback));
     const mavlink_heartbeat_t heartbeat{};
     mavlink_message_t message;
-    (void)mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_USER1, MAVLINK_COMM_0, &message, &heartbeat);
+    (void) mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_USER1, MAVLINK_COMM_0, &message, &heartbeat);
     QVERIFY(MAVLinkSigning::checkSigningLinkId(MAVLINK_COMM_0, message));
     QVERIFY(ch.init(MAVLINK_COMM_0, QByteArrayView(), nullptr));
 }
@@ -71,7 +71,7 @@ void SigningTest::_testCreateDisableSigning()
     target.compid = MAV_COMP_ID_AUTOPILOT1;
 
     mavlink_setup_signing_t setup{};
-    (void)memset(&setup, 0xFF, sizeof(setup));
+    (void) memset(&setup, 0xFF, sizeof(setup));
     MAVLinkSigning::createSetupSigning(MAVLINK_COMM_0, target, QByteArrayView{}, setup);
 
     QCOMPARE(setup.target_system, static_cast<uint8_t>(42));
@@ -136,7 +136,7 @@ void SigningTest::_testVerifySignature()
 
     const mavlink_heartbeat_t heartbeat{};
     mavlink_message_t message;
-    (void)mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_1, &message, &heartbeat);
+    (void) mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_1, &message, &heartbeat);
 
     QVERIFY(MAVLinkSigning::isMessageSigned(message));
 
@@ -168,11 +168,10 @@ void SigningTest::_testTryDetectKey()
 
     {
         SigningChannel ch;
-        QVERIFY(ch.init(MAVLINK_COMM_2, QByteArrayView(reinterpret_cast<const char*>(bravoKey.data()), bravoKey.size()),
-                        MAVLinkSigning::insecureConnectionAcceptUnsignedCallback));
+        QVERIFY(ch.init(MAVLINK_COMM_2, QByteArrayView(reinterpret_cast<const char*>(bravoKey.data()), bravoKey.size()), MAVLinkSigning::insecureConnectionAcceptUnsignedCallback));
         const mavlink_heartbeat_t heartbeat{};
         mavlink_message_t message;
-        (void)mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_2, &message, &heartbeat);
+        (void) mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_2, &message, &heartbeat);
         QVERIFY(MAVLinkSigning::isMessageSigned(message));
         QVERIFY(ch.init(MAVLINK_COMM_2, QByteArrayView(), nullptr));
 
@@ -198,7 +197,7 @@ void SigningTest::_testTryDetectKeyUnsignedMessage()
     SigningController ctrl(MAVLINK_COMM_0);
     const mavlink_heartbeat_t heartbeat{};
     mavlink_message_t message;
-    (void)mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_0, &message, &heartbeat);
+    (void) mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_0, &message, &heartbeat);
 
     QVERIFY(!MAVLinkSigning::isMessageSigned(message));
 
@@ -225,7 +224,7 @@ void SigningTest::_testTryDetectKeyHintCache()
         SigningChannel ch;
         QVERIFY(ch.init(MAVLINK_COMM_2, bravoKV, MAVLinkSigning::insecureConnectionAcceptUnsignedCallback));
         const mavlink_heartbeat_t heartbeat{};
-        (void)mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_2, &message, &heartbeat);
+        (void) mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_2, &message, &heartbeat);
         QVERIFY(MAVLinkSigning::isMessageSigned(message));
         QVERIFY(ch.init(MAVLINK_COMM_2, QByteArrayView(), nullptr));
     }
@@ -261,9 +260,7 @@ void SigningTest::_testAddRawKey()
     QCOMPARE(signingKeys->keys()->count(), 1);
     QCOMPARE(signingKeys->keyAt(0)->name(), QStringLiteral("RawKey"));
     QCOMPARE(static_cast<int>(signingKeys->keyAt(0)->keyBytes().size()), 32);
-    const auto toQBA = [](const MAVLinkSigning::SigningKey& k) {
-        return QByteArray(reinterpret_cast<const char*>(k.data()), static_cast<qsizetype>(k.size()));
-    };
+    const auto toQBA = [](const MAVLinkSigning::SigningKey& k) { return QByteArray(reinterpret_cast<const char*>(k.data()), static_cast<qsizetype>(k.size())); };
     QCOMPARE(toQBA(signingKeys->keyAt(0)->keyBytes()), QByteArray::fromHex(hexKey.toLatin1()));
 
     expectLogMessage("MAVLink.SigningKeys", QtWarningMsg, QRegularExpression("Key with name already exists:"));
@@ -387,7 +384,7 @@ void SigningTest::_testSetMessageSigned()
 {
     mavlink_heartbeat_t heartbeat{};
     mavlink_message_t message;
-    (void)mavlink_msg_heartbeat_encode(1, MAV_COMP_ID_AUTOPILOT1, &message, &heartbeat);
+    (void) mavlink_msg_heartbeat_encode(1, MAV_COMP_ID_AUTOPILOT1, &message, &heartbeat);
 
     QVERIFY(!MAVLinkSigning::isMessageSigned(message));
 
@@ -413,7 +410,7 @@ void SigningTest::_testSigningStatusString()
 
     const mavlink_heartbeat_t heartbeat{};
     mavlink_message_t message;
-    (void)mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_0, &message, &heartbeat);
+    (void) mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_0, &message, &heartbeat);
 
     uint8_t buf[MAVLINK_MAX_PACKET_LEN];
     const uint16_t len = mavlink_msg_to_send_buffer(buf, &message);
@@ -445,7 +442,7 @@ void SigningTest::_testSigningStreamCount()
 
     const mavlink_heartbeat_t heartbeat{};
     mavlink_message_t message;
-    (void)mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_0, &message, &heartbeat);
+    (void) mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_0, &message, &heartbeat);
 
     uint8_t buf[MAVLINK_MAX_PACKET_LEN];
     const uint16_t len = mavlink_msg_to_send_buffer(buf, &message);
@@ -493,7 +490,7 @@ void SigningTest::_testReplayProtection()
     auto encodeAndCapture = [](QByteArray& out) {
         const mavlink_heartbeat_t heartbeat{};
         mavlink_message_t message;
-        (void)mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_0, &message, &heartbeat);
+        (void) mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_0, &message, &heartbeat);
         uint8_t buf[MAVLINK_MAX_PACKET_LEN];
         const uint16_t len = mavlink_msg_to_send_buffer(buf, &message);
         out = QByteArray(reinterpret_cast<const char*>(buf), len);
@@ -509,7 +506,7 @@ void SigningTest::_testReplayProtection()
         mavlink_message_t parsed{};
         mavlink_status_t status{};
         for (qsizetype i = 0; i < bytes.size(); ++i) {
-            (void)mavlink_parse_char(MAVLINK_COMM_0, static_cast<uint8_t>(bytes[i]), &parsed, &status);
+            (void) mavlink_parse_char(MAVLINK_COMM_0, static_cast<uint8_t>(bytes[i]), &parsed, &status);
         }
         const mavlink_signing_t* signing = mavlink_get_channel_status(MAVLINK_COMM_0)->signing;
         return signing ? signing->last_status : MAVLINK_SIGNING_STATUS_NONE;
@@ -535,7 +532,7 @@ void SigningTest::_testTryDetectKeySuspended()
         SigningChannel ch;
         QVERIFY(ch.init(MAVLINK_COMM_2, kv, MAVLinkSigning::insecureConnectionAcceptUnsignedCallback));
         const mavlink_heartbeat_t heartbeat{};
-        (void)mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_2, &message, &heartbeat);
+        (void) mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_2, &message, &heartbeat);
         QVERIFY(ch.init(MAVLINK_COMM_2, QByteArrayView(), nullptr));
     }
 
@@ -576,7 +573,7 @@ void SigningTest::_testTryDetectKeyCooldown()
         SigningChannel ch;
         QVERIFY(ch.init(MAVLINK_COMM_2, kv, MAVLinkSigning::insecureConnectionAcceptUnsignedCallback));
         const mavlink_heartbeat_t heartbeat{};
-        (void)mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_2, &message, &heartbeat);
+        (void) mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_2, &message, &heartbeat);
         QVERIFY(ch.init(MAVLINK_COMM_2, QByteArrayView(), nullptr));
     }
 
@@ -660,8 +657,7 @@ void SigningTest::_testStripSignatureForRetransmitProducesValidCrc()
     QFETCH(quint32, targetId);
     auto* signingKeys = MAVLinkSigningKeys::instance();
     signingKeys->removeAllKeys();
-    QVERIFY(signingKeys->addRawKey(QStringLiteral("CrcKey"),
-                                   QStringLiteral("aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899")));
+    QVERIFY(signingKeys->addRawKey(QStringLiteral("CrcKey"), QStringLiteral("aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899")));
     const auto& keyBytes = signingKeys->keyAt(0)->keyBytes();
     const QByteArrayView kv(reinterpret_cast<const char*>(keyBytes.data()), keyBytes.size());
 
@@ -669,8 +665,7 @@ void SigningTest::_testStripSignatureForRetransmitProducesValidCrc()
     {
         SigningChannel ch;
         QVERIFY(ch.init(MAVLINK_COMM_0, kv, MAVLinkSigning::insecureConnectionAcceptUnsignedCallback));
-        mavlink_msg_command_long_pack_chan(sourceId, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_0, &signed_msg, targetId, 0,
-                                           MAV_CMD_REQUEST_MESSAGE, 0, 1, 2, 3, 4, 5, 6, 7);
+        mavlink_msg_command_long_pack_chan(sourceId, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_0, &signed_msg, targetId, 0, MAV_CMD_REQUEST_MESSAGE, 0, 1, 2, 3, 4, 5, 6, 7);
         QVERIFY(MAVLinkSigning::isMessageSigned(signed_msg));
         QVERIFY(MAVLinkSigning::verifySignature(kv, signed_msg));
         MAVLinkSigning::signMessage(kv, 0, 123456789, signed_msg);
@@ -717,8 +712,7 @@ void SigningTest::_testTryDetectKeyInstallsSecureCallback()
 {
     auto* signingKeys = MAVLinkSigningKeys::instance();
     signingKeys->removeAllKeys();
-    QVERIFY(signingKeys->addRawKey(QStringLiteral("DetectSecure"),
-                                   QStringLiteral("11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff")));
+    QVERIFY(signingKeys->addRawKey(QStringLiteral("DetectSecure"), QStringLiteral("11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff")));
     const auto& keyBytes = signingKeys->keyAt(0)->keyBytes();
     const QByteArrayView kv(reinterpret_cast<const char*>(keyBytes.data()), keyBytes.size());
 
@@ -727,7 +721,7 @@ void SigningTest::_testTryDetectKeyInstallsSecureCallback()
         SigningChannel ch;
         QVERIFY(ch.init(MAVLINK_COMM_2, kv, MAVLinkSigning::insecureConnectionAcceptUnsignedCallback));
         const mavlink_heartbeat_t heartbeat{};
-        (void)mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_2, &message, &heartbeat);
+        (void) mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_2, &message, &heartbeat);
         QVERIFY(ch.init(MAVLINK_COMM_2, QByteArrayView(), nullptr));
     }
 
@@ -737,10 +731,8 @@ void SigningTest::_testTryDetectKeyInstallsSecureCallback()
 
     const mavlink_status_t* const status = mavlink_get_channel_status(kCh);
     QVERIFY(status && status->signing);
-    QVERIFY(status->signing->accept_unsigned_callback ==
-            MAVLinkSigning::secureConnectionAcceptUnsignedCallback);
-    QVERIFY(status->signing->accept_unsigned_callback !=
-            MAVLinkSigning::insecureConnectionAcceptUnsignedCallback);
+    QVERIFY(status->signing->accept_unsigned_callback == MAVLinkSigning::secureConnectionAcceptUnsignedCallback);
+    QVERIFY(status->signing->accept_unsigned_callback != MAVLinkSigning::insecureConnectionAcceptUnsignedCallback);
 
     signingKeys->removeAllKeys();
 }
@@ -794,7 +786,7 @@ void SigningTest::_testSignOutgoingRefreshesCachedTimestamp()
 
     const mavlink_heartbeat_t heartbeat{};
     mavlink_message_t cached;
-    (void)mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_1, &cached, &heartbeat);
+    (void) mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, MAVLINK_COMM_1, &cached, &heartbeat);
     QVERIFY(MAVLinkSigning::isMessageSigned(cached));
     QVERIFY(MAVLinkSigning::verifySignature(rawKey, cached));
 

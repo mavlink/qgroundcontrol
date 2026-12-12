@@ -1,13 +1,13 @@
 #pragma once
 
-#include "Common.h"
-#include "ActuatorActions.h"
-#include "QmlObjectListModel.h"
+#include <functional>
 
 #include <QtCore/QObject>
 #include <QtCore/QString>
 
-#include <functional>
+#include "ActuatorActions.h"
+#include "Common.h"
+#include "QmlObjectListModel.h"
 
 namespace ActuatorOutputs {
 
@@ -18,14 +18,19 @@ class ConfigParameter : public QObject
 {
     Q_OBJECT
 public:
-    enum class Function {
+    enum class Function
+    {
         Unspecified = 0,
-        Enable,             ///< Parameter to enable/disable the outputs
-        Primary,            ///< Primary parameter to configure the group of outputs
+        Enable,   ///< Parameter to enable/disable the outputs
+        Primary,  ///< Primary parameter to configure the group of outputs
     };
 
     ConfigParameter(QObject* parent, Fact* fact, const QString& label, Function function)
-        : QObject(parent), _fact(fact), _label(label), _function(function) {}
+        : QObject(parent)
+        , _fact(fact)
+        , _label(label)
+        , _function(function)
+    {}
 
     // clang-format off
     Q_PROPERTY(QString label READ label CONSTANT)
@@ -49,9 +54,9 @@ class ChannelConfig : public QObject
 {
     Q_OBJECT
 public:
-
     /// Describes the meaning of the parameter
-    enum class Function {
+    enum class Function
+    {
         Unspecified = 0,
         OutputFunction,
         Disarmed,
@@ -60,9 +65,12 @@ public:
         Failsafe
     };
 
-    ChannelConfig(QObject* parent, const Parameter& param, Function function,
-            const Condition& visibilityCondition)
-        : QObject(parent), _parameter(param), _function(function), _visibilityCondition(visibilityCondition) {}
+    ChannelConfig(QObject* parent, const Parameter& param, Function function, const Condition& visibilityCondition)
+        : QObject(parent)
+        , _parameter(param)
+        , _function(function)
+        , _visibilityCondition(visibilityCondition)
+    {}
 
     // clang-format off
     Q_PROPERTY(QString label    READ label    CONSTANT)
@@ -85,6 +93,7 @@ public:
 
 signals:
     void visibleChanged();
+
 private:
     const Parameter _parameter;
     const Function _function;
@@ -99,7 +108,10 @@ class ChannelConfigInstance : public QObject
     Q_OBJECT
 public:
     ChannelConfigInstance(QObject* parent, Fact* fact, ChannelConfig& config)
-        : QObject(parent), _fact(fact), _config(config) {}
+        : QObject(parent)
+        , _fact(fact)
+        , _config(config)
+    {}
 
     // clang-format off
     Q_PROPERTY(ChannelConfig* config READ channelConfig CONSTANT)
@@ -111,7 +123,6 @@ public:
     ChannelConfig* channelConfig() const { return &_config; }
 
 private:
-
     Fact* _fact{nullptr};
     ChannelConfig& _config;
 };
@@ -120,8 +131,8 @@ class ActuatorOutputChannel : public QObject
 {
     Q_OBJECT
 public:
-    ActuatorOutputChannel(QObject* parent, const QString& label, int paramIndex, QmlObjectListModel& channelConfigs,
-            ParameterManager* parameterManager, std::function<void(Fact*)> factAddedCb);
+    ActuatorOutputChannel(QObject* parent, const QString& label, int paramIndex, QmlObjectListModel& channelConfigs, ParameterManager* parameterManager,
+                          std::function<void(Fact*)> factAddedCb);
 
     // clang-format off
     Q_PROPERTY(QString label READ label CONSTANT)
@@ -140,7 +151,7 @@ private:
     const QString _label;
     const int _paramIndex{};
 
-    QmlObjectListModel* _configInstances = new QmlObjectListModel(this); ///< list of ChannelConfigInstance*
+    QmlObjectListModel* _configInstances = new QmlObjectListModel(this);  ///< list of ChannelConfigInstance*
 };
 
 class ActuatorOutputSubgroup : public QObject
@@ -148,7 +159,9 @@ class ActuatorOutputSubgroup : public QObject
     Q_OBJECT
 public:
     ActuatorOutputSubgroup(QObject* parent, const QString& label)
-        : QObject(parent), _label(label) {}
+        : QObject(parent)
+        , _label(label)
+    {}
 
     // clang-format off
     Q_PROPERTY(QString             label        READ label        CONSTANT)
@@ -165,7 +178,6 @@ public:
     QmlObjectListModel* channelConfigs() { return _channelConfigs; }
     void addChannelConfig(ChannelConfig* channelConfig);
 
-
     QmlObjectListModel* channels() { return _channels; }
     void addChannel(ActuatorOutputChannel* channel);
 
@@ -179,14 +191,14 @@ public:
 signals:
     void channelsChanged();
     void channelConfigsChanged();
-private:
 
+private:
     const QString _label;
-    QmlObjectListModel* _channels = new QmlObjectListModel(this); ///< list of ActuatorOutputChannel*
-    QmlObjectListModel* _channelConfigs = new QmlObjectListModel(this); ///< list of ChannelConfig*
+    QmlObjectListModel* _channels = new QmlObjectListModel(this);        ///< list of ActuatorOutputChannel*
+    QmlObjectListModel* _channelConfigs = new QmlObjectListModel(this);  ///< list of ChannelConfig*
 
     ConfigParameter* _primaryParam{nullptr};
-    QmlObjectListModel* _params  = new QmlObjectListModel(this); ///< list of ConfigParameter*
+    QmlObjectListModel* _params = new QmlObjectListModel(this);  ///< list of ConfigParameter*
 
     QList<ActuatorActions::Config> _actions;
 };
@@ -222,8 +234,16 @@ public:
 
     bool hasExistingOutputFunctionParams() const;
 
-    void addNote(const QString& note) { _notes.append(note); emit notesChanged(); }
-    void clearNotes() { _notes.clear(); emit notesChanged(); }
+    void addNote(const QString& note)
+    {
+        _notes.append(note);
+        emit notesChanged();
+    }
+    void clearNotes()
+    {
+        _notes.clear();
+        emit notesChanged();
+    }
     const QStringList& notes() const { return _notes; }
 
     void forEachOutputFunction(std::function<void(ActuatorOutputSubgroup*, ChannelConfigInstance*, Fact*)> callback) const;
@@ -238,11 +258,11 @@ signals:
 private:
     const QString _label;
     const Condition _groupVisibilityCondition;
-    QmlObjectListModel* _subgroups = new QmlObjectListModel(this); ///< list of ActuatorOutputSubgroup*
+    QmlObjectListModel* _subgroups = new QmlObjectListModel(this);  ///< list of ActuatorOutputSubgroup*
 
     ConfigParameter* _enableParam{nullptr};
-    QmlObjectListModel* _params  = new QmlObjectListModel(this); ///< list of ConfigParameter*
+    QmlObjectListModel* _params = new QmlObjectListModel(this);  ///< list of ConfigParameter*
     QStringList _notes;
 };
 
-} // namespace ActuatorOutputs
+}  // namespace ActuatorOutputs

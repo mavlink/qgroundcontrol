@@ -33,11 +33,9 @@ void PX4FlightModesController::setMonitorRc(bool monitorRc)
     if (_vehicle) {
         // Raw rather than clamped: PX4 scales PWM against RC#_MIN/RC#_MAX, which can lie outside 1000-2000 us
         if (_monitorRc) {
-            (void) connect(_vehicle, &Vehicle::rcChannelsRawChanged, this,
-                           &PX4FlightModesController::_rcChannelsChanged);
+            (void) connect(_vehicle, &Vehicle::rcChannelsRawChanged, this, &PX4FlightModesController::_rcChannelsChanged);
         } else {
-            (void) disconnect(_vehicle, &Vehicle::rcChannelsRawChanged, this,
-                              &PX4FlightModesController::_rcChannelsChanged);
+            (void) disconnect(_vehicle, &Vehicle::rcChannelsRawChanged, this, &PX4FlightModesController::_rcChannelsChanged);
         }
     }
     if (!_monitorRc) {
@@ -104,21 +102,18 @@ QVariantList PX4FlightModesController::ignoredButtonChannels(int buttonMask) con
     return _toVariantList(PX4FlightModeConfig::ignoredButtonChannels(buttonMask));
 }
 
-QVariantList PX4FlightModesController::modeChoices(const QString& paramName, const QStringList& enumStrings,
-                                                   const QVariantList& enumValues, const QStringList& externalNames,
+QVariantList PX4FlightModesController::modeChoices(const QString& paramName, const QStringList& enumStrings, const QVariantList& enumValues, const QStringList& externalNames,
                                                    int currentValue) const
 {
     QVariantList choices;
-    for (const PX4FlightModeConfig::Choice& choice :
-         PX4FlightModeConfig::modeChoices(paramName, enumStrings, enumValues, externalNames, currentValue)) {
+    for (const PX4FlightModeConfig::Choice& choice : PX4FlightModeConfig::modeChoices(paramName, enumStrings, enumValues, externalNames, currentValue)) {
         choices.append(QVariantMap{{QStringLiteral("label"), choice.label}, {QStringLiteral("value"), choice.value}});
     }
 
     return choices;
 }
 
-QString PX4FlightModesController::modeName(const QString& paramName, const QStringList& enumStrings,
-                                           const QVariantList& enumValues, const QStringList& externalNames,
+QString PX4FlightModesController::modeName(const QString& paramName, const QStringList& enumStrings, const QVariantList& enumValues, const QStringList& externalNames,
                                            int value) const
 {
     return PX4FlightModeConfig::modeName(paramName, enumStrings, enumValues, externalNames, value);

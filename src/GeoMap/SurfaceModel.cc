@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <queue>
 #include <utility>
 #include <vector>
 
@@ -12,7 +13,6 @@
 #include <QtCore/QVarLengthArray>
 #include <QtCore/QtMath>
 #include <QtPositioning/QGeoCoordinate>
-#include <queue>
 
 #include "Fact.h"
 #include "FlyViewSettings.h"
@@ -77,17 +77,22 @@ static_assert((1 << kCellZoomDelta) == SurfaceModel::kGridSize);
 /// Edge of a boundary vertex; the cliff metric never reports corners
 QString boundaryLabel(int row, int col, int gridSize)
 {
+    // clang-format off
     const QChar edge = (row == 0)          ? QLatin1Char('N')
                        : (row == gridSize) ? QLatin1Char('S')
                        : (col == 0)        ? QLatin1Char('W')
                                            : QLatin1Char('E');
+    // clang-format on
     return edge + QStringLiteral(" edge");
 }
 
 }  // namespace
 
 SurfaceModel::SurfaceModel(GeoMapCamera* camera, HeightSource* heightSource, HeightField* field, QObject* parent)
-    : QObject(parent), _camera(camera), _heightSource(heightSource), _field(field)
+    : QObject(parent)
+    , _camera(camera)
+    , _heightSource(heightSource)
+    , _field(field)
 {
     qRegisterMetaType<TileMath::TileKey>();
     _cliffClock.start();
@@ -168,10 +173,8 @@ void SurfaceModel::update()
     }
 
     const qint64 elapsedUs = updateTimer.nsecsElapsed() / 1000;
-    qCDebug(GeoMapSurfaceModelVerboseLog)
-        << "update pass: desired" << desired.count() << "resident" << _patches.count() << "adds" << added.adds
-        << "removals" << removals << "deferred adds" << _addsDeferred << "deferred removals" << _removalsDeferred
-        << "elapsedUs" << elapsedUs << "addUs" << added.addUs;
+    qCDebug(GeoMapSurfaceModelVerboseLog) << "update pass: desired" << desired.count() << "resident" << _patches.count() << "adds" << added.adds << "removals" << removals
+                                          << "deferred adds" << _addsDeferred << "deferred removals" << _removalsDeferred << "elapsedUs" << elapsedUs << "addUs" << added.addUs;
     _updateStats.updates++;
     _updateStats.totalUs += elapsedUs;
     _updateStats.maxUs = std::max(_updateStats.maxUs, elapsedUs);
@@ -182,8 +185,7 @@ void SurfaceModel::update()
 /// zooming) blow the frame budget. A new patch meshes immediately from the
 /// field's best estimate; tile coverage is requested so the estimate refines
 /// when data arrives.
-SurfaceModel::AddResult SurfaceModel::_addDesiredPatches(const QList<TileMath::TileKey>& desired,
-                                                         QVarLengthArray<QRectF, 8>& churnRects)
+SurfaceModel::AddResult SurfaceModel::_addDesiredPatches(const QList<TileMath::TileKey>& desired, QVarLengthArray<QRectF, 8>& churnRects)
 {
     AddResult result;
     _addsDeferred = false;
@@ -215,8 +217,7 @@ SurfaceModel::AddResult SurfaceModel::_addDesiredPatches(const QList<TileMath::T
 /// synchronously destroys a render delegate, and pose jumps (high-tilt
 /// orbits) can invalidate hundreds of patches at once. Patches whose
 /// replacements are not resident yet stay for a follow-up pass.
-int SurfaceModel::_removeStalePatches(const QList<TileMath::TileKey>& desired,
-                                      const QSet<TileMath::TileKey>& desiredSet, QVarLengthArray<QRectF, 8>& churnRects)
+int SurfaceModel::_removeStalePatches(const QList<TileMath::TileKey>& desired, const QSet<TileMath::TileKey>& desiredSet, QVarLengthArray<QRectF, 8>& churnRects)
 {
     // Rects of desired patches still not resident after the capped adds: a
     // no-longer-desired patch overlapping one may not be removed yet, or the
@@ -253,8 +254,7 @@ int SurfaceModel::_removeStalePatches(const QList<TileMath::TileKey>& desired,
         }
         const TileMath::TileKey removedKey = it.key();
         if (it.value().cliffSinceMs >= 0) {
-            qCWarning(GeoMapSurfaceModelCliffsLog) << "cliff removed with patch" << removedKey << "after"
-                                                   << (_cliffClock.elapsed() - it.value().cliffSinceMs) << "ms";
+            qCWarning(GeoMapSurfaceModelCliffsLog) << "cliff removed with patch" << removedKey << "after" << (_cliffClock.elapsed() - it.value().cliffSinceMs) << "ms";
         }
         it = _patches.erase(it);
         churnRects.append(patchRect(removedKey));
@@ -324,8 +324,7 @@ QList<SurfaceModel::Patch> SurfaceModel::patches() const
     QList<Patch> result;
     result.reserve(_patches.count());
     for (auto it = _patches.cbegin(); it != _patches.cend(); ++it) {
-        result.append(Patch{it.key(), it.value().heights, true, false, it.value().edgeStep, it.value().edgeStepAt,
-                            it.value().edgeCliff});
+        result.append(Patch{it.key(), it.value().heights, true, false, it.value().edgeStep, it.value().edgeStepAt, it.value().edgeCliff});
     }
     return result;
 }
@@ -336,8 +335,7 @@ std::optional<SurfaceModel::Patch> SurfaceModel::patch(const TileMath::TileKey& 
     if (it == _patches.cend()) {
         return std::nullopt;
     }
-    return Patch{
-        key, it.value().heights, true, false, it.value().edgeStep, it.value().edgeStepAt, it.value().edgeCliff};
+    return Patch{key, it.value().heights, true, false, it.value().edgeStep, it.value().edgeStepAt, it.value().edgeCliff};
 }
 
 std::optional<double> SurfaceModel::renderedHeightAt(const QPointF& anyWorld) const
@@ -419,10 +417,8 @@ QList<SurfaceModel::RenderedPatch> SurfaceModel::renderedPatches(const QRectF& r
         const size_t heightsHash = qHashBits(it->heights.constData(), it->heights.size() * sizeof(float));
         const auto overlap = overlapped.constFind(it.key());
         const bool isOverlapped = overlap != overlapped.cend();
-        patches.append(RenderedPatch{
-            it.key(),
-            qHashMulti(0, heightsHash, deltas[0], deltas[1], deltas[2], deltas[3], isOverlapped ? *overlap : size_t(0)),
-            isOverlapped ? finestZoom : -1});
+        patches.append(
+            RenderedPatch{it.key(), qHashMulti(0, heightsHash, deltas[0], deltas[1], deltas[2], deltas[3], isOverlapped ? *overlap : size_t(0)), isOverlapped ? finestZoom : -1});
     }
     return patches;
 }
@@ -444,9 +440,7 @@ QList<PatchMesh::Triangle> SurfaceModel::renderedTriangles(const RenderedPatch& 
     const double cell = rect.width() / kGridSize;
     // Row 0 is the north (max y) edge
     const double north = rect.top() + rect.height();
-    const auto cellIndex = [cell](double offset) {
-        return std::clamp(static_cast<int>(std::floor(offset / cell)), 0, kGridSize - 1);
-    };
+    const auto cellIndex = [cell](double offset) { return std::clamp(static_cast<int>(std::floor(offset / cell)), 0, kGridSize - 1); };
     const int firstCol = cellIndex(bounds.left() - rect.left());
     const int lastCol = cellIndex(bounds.right() - rect.left());
     const int firstRow = cellIndex(north - bounds.bottom());
@@ -474,8 +468,7 @@ QList<PatchMesh::Triangle> SurfaceModel::renderedTriangles(const RenderedPatch& 
         }
     }
     // heights are those of the north-west, north-east, south-west and south-east corners
-    const auto appendQuad = [&triangles](const QPointF& southWest, const QPointF& northEast,
-                                         const std::array<double, 4>& heights) {
+    const auto appendQuad = [&triangles](const QPointF& southWest, const QPointF& northEast, const std::array<double, 4>& heights) {
         const QPointF northWest(southWest.x(), northEast.y());
         const QPointF southEast(northEast.x(), southWest.y());
         // The two triangles of a cell share the north-east to south-west diagonal, see PatchMesh::surfaceHeight
@@ -486,8 +479,7 @@ QList<PatchMesh::Triangle> SurfaceModel::renderedTriangles(const RenderedPatch& 
     // diagonal as the cell, so that its two triangles each lie within one of the cell's.
     const auto appendPartsNotDrawnFiner = [&](const TileMath::TileKey& cellTile) {
         const auto drawnHeight = [&](const QPointF& world) {
-            return PatchMesh::surfaceHeight(it->heights, kGridSize, deltas, (north - world.y()) / cell,
-                                            (world.x() - rect.left()) / cell);
+            return PatchMesh::surfaceHeight(it->heights, kGridSize, deltas, (north - world.y()) / cell, (world.x() - rect.left()) / cell);
         };
         QVarLengthArray<TileMath::TileKey, 16> tiles{cellTile};
         while (!tiles.isEmpty()) {
@@ -498,8 +490,7 @@ QList<PatchMesh::Triangle> SurfaceModel::renderedTriangles(const RenderedPatch& 
             }
             if (partlyDrawnFiner.contains(tile)) {
                 for (int quarter = 0; quarter < 4; quarter++) {
-                    tiles.append(TileMath::TileKey{(tile.x << 1) + (quarter & 1), (tile.y << 1) + (quarter >> 1),
-                                                   tile.zoom + 1});
+                    tiles.append(TileMath::TileKey{(tile.x << 1) + (quarter & 1), (tile.y << 1) + (quarter >> 1), tile.zoom + 1});
                 }
                 continue;
             }
@@ -507,8 +498,7 @@ QList<PatchMesh::Triangle> SurfaceModel::renderedTriangles(const RenderedPatch& 
             const QPointF southWest = quad.topLeft();
             const QPointF northEast = quad.bottomRight();
             appendQuad(southWest, northEast,
-                       {drawnHeight(QPointF(southWest.x(), northEast.y())), drawnHeight(northEast),
-                        drawnHeight(southWest), drawnHeight(QPointF(northEast.x(), southWest.y()))});
+                       {drawnHeight(QPointF(southWest.x(), northEast.y())), drawnHeight(northEast), drawnHeight(southWest), drawnHeight(QPointF(northEast.x(), southWest.y()))});
         }
     };
     // Drawn heights of the vertices from firstCol on, a row at a time: every cell shares its corners
@@ -517,8 +507,7 @@ QList<PatchMesh::Triangle> SurfaceModel::renderedTriangles(const RenderedPatch& 
     std::vector<double> southHeights(rowVertices);
     const auto fillRowHeights = [&](int row, std::vector<double>& heights) {
         for (int col = firstCol; col <= (lastCol + 1); col++) {
-            heights[static_cast<size_t>(col - firstCol)] =
-                PatchMesh::vertexHeight(it->heights, kGridSize, deltas, row, col);
+            heights[static_cast<size_t>(col - firstCol)] = PatchMesh::vertexHeight(it->heights, kGridSize, deltas, row, col);
         }
     };
     triangles.reserve(qsizetype(lastRow - firstRow + 1) * (lastCol - firstCol + 1) * 2);
@@ -545,8 +534,7 @@ QList<PatchMesh::Triangle> SurfaceModel::renderedTriangles(const RenderedPatch& 
                 continue;
             }
             const size_t west = static_cast<size_t>(col - firstCol);
-            appendQuad(corner(row + 1, col), corner(row, col + 1),
-                       {northHeights[west], northHeights[west + 1], southHeights[west], southHeights[west + 1]});
+            appendQuad(corner(row + 1, col), corner(row, col + 1), {northHeights[west], northHeights[west + 1], southHeights[west], southHeights[west + 1]});
         }
         std::swap(northHeights, southHeights);
     }
@@ -595,8 +583,7 @@ QRectF SurfaceModel::_visibleGroundRect(double terrainZ) const
     // Terrain-aware near boundary: rays that hit the ground plane far ahead
     // cross the terrain-top plane much closer to (or behind) the camera, so
     // tall terrain there is visible even though its flat-ground point is not
-    const double eyeZ =
-        _camera->centerElevation() + (_camera->distance() * std::cos(qDegreesToRadians(_camera->tilt())));
+    const double eyeZ = _camera->centerElevation() + (_camera->distance() * std::cos(qDegreesToRadians(_camera->tilt())));
     const QPointF cameraGround = _camera->cameraGroundPosition();
     const double terrainT = ((terrainZ > 0.0) && (eyeZ > terrainZ)) ? (1.0 - (terrainZ / eyeZ)) : 0.0;
 
@@ -621,8 +608,7 @@ QRectF SurfaceModel::_visibleGroundRect(double terrainZ) const
     };
     for (int row = 0; row < kVisibleSampleGrid; row++) {
         for (int col = 0; col < kVisibleSampleGrid; col++) {
-            const QPointF screenPos((viewport.width() * col) / (kVisibleSampleGrid - 1),
-                                    (viewport.height() * row) / (kVisibleSampleGrid - 1));
+            const QPointF screenPos((viewport.width() * col) / (kVisibleSampleGrid - 1), (viewport.height() * row) / (kVisibleSampleGrid - 1));
             const auto ground = _camera->groundPointCapped(screenPos, maxRange);
             if (!ground) {
                 continue;
@@ -662,8 +648,7 @@ double SurfaceModel::_maxTerrainZ() const
     return maxHeight * TileMath::mercatorScale(_camera->center().latitude());
 }
 
-double SurfaceModel::_projectedPixels(const TileMath::TileKey& key, const QPointF& cameraGround,
-                                      double cameraHeight) const
+double SurfaceModel::_projectedPixels(const TileMath::TileKey& key, const QPointF& cameraGround, double cameraHeight) const
 {
     const QRectF rect = patchRect(key);
     const double span = rect.width();
@@ -673,13 +658,11 @@ double SurfaceModel::_projectedPixels(const TileMath::TileKey& key, const QPoint
     const double dy = std::max({rect.top() - cameraGround.y(), cameraGround.y() - rect.bottom(), 0.0});
     const double distance = std::hypot(std::hypot(dx, dy), cameraHeight);
 
-    const double metersPerPixel =
-        (2.0 * distance * std::tan(qDegreesToRadians(_camera->verticalFieldOfView()) / 2.0)) / _camera->viewportSize().height();
+    const double metersPerPixel = (2.0 * distance * std::tan(qDegreesToRadians(_camera->verticalFieldOfView()) / 2.0)) / _camera->viewportSize().height();
     return span / metersPerPixel;
 }
 
-QList<TileMath::TileKey> SurfaceModel::_desiredPatches(const QRectF& visible, const QPointF& cameraGround,
-                                                       double cameraHeight) const
+QList<TileMath::TileKey> SurfaceModel::_desiredPatches(const QRectF& visible, const QPointF& cameraGround, double cameraHeight) const
 {
     // Coverage-preserving refinement: repeatedly split the visible patch with
     // the largest projected size while the budget allows. A split only ever
@@ -721,8 +704,7 @@ QList<TileMath::TileKey> SurfaceModel::_desiredPatches(const QRectF& visible, co
         QVarLengthArray<Entry, 4> children;
         for (int childY = 0; childY < 2; childY++) {
             for (int childX = 0; childX < 2; childX++) {
-                const TileMath::TileKey childKey{(entry.key.x * 2) + childX, (entry.key.y * 2) + childY,
-                                                 entry.key.zoom + 1};
+                const TileMath::TileKey childKey{(entry.key.x * 2) + childX, (entry.key.y * 2) + childY, entry.key.zoom + 1};
                 if (visible.intersects(patchRect(childKey))) {
                     children.append(Entry{_projectedPixels(childKey, cameraGround, cameraHeight), childKey});
                 }
@@ -760,8 +742,7 @@ void SurfaceModel::_fieldRegionChanged(const QRectF& worldRect)
         emit patchMeshChanged(it.key());
         remeshed++;
     }
-    qCDebug(GeoMapSurfaceModelVerboseLog)
-        << "regionChanged" << worldRect << "re-meshed" << remeshed << "of" << _patches.count() << "patches";
+    qCDebug(GeoMapSurfaceModelVerboseLog) << "regionChanged" << worldRect << "re-meshed" << remeshed << "of" << _patches.count() << "patches";
     // Emitted even with nothing re-meshed: heights beyond the patches come from the field
     emit surfaceHeightsChanged();
 
@@ -786,8 +767,7 @@ void SurfaceModel::_samplePatch(const TileMath::TileKey& key, PatchData& data)
     }
     const QRectF rect = patchRect(key);
     const double cell = rect.width() / kGridSize;
-    data.edgeStepAt =
-        QPointF(rect.left() + (edgeStep.col * cell), (rect.top() + rect.height()) - (edgeStep.row * cell));
+    data.edgeStepAt = QPointF(rect.left() + (edgeStep.col * cell), (rect.top() + rect.height()) - (edgeStep.row * cell));
     const QGeoCoordinate stepAt = TileMath::worldToGeo(data.edgeStepAt);
     // Mercator meters overstate ground distance by 1/cos(latitude)
     const double groundCell = cell * std::cos(qDegreesToRadians(stepAt.latitude()));
@@ -796,16 +776,12 @@ void SurfaceModel::_samplePatch(const TileMath::TileKey& key, PatchData& data)
     data.edgeCliff = cliff;
     if (cliff && (data.cliffSinceMs < 0)) {
         data.cliffSinceMs = _cliffClock.elapsed();
-        const QString interiorSource = (edgeStep.ownZoom < 0) ? QStringLiteral("no elevation data (flat 0 m)")
-                                                              : QStringLiteral("z%1 tile").arg(edgeStep.ownZoom);
+        const QString interiorSource = (edgeStep.ownZoom < 0) ? QStringLiteral("no elevation data (flat 0 m)") : QStringLiteral("z%1 tile").arg(edgeStep.ownZoom);
         qCWarning(GeoMapSurfaceModelCliffsLog).noquote()
-            << "cliff appeared: patch" << key << boundaryLabel(edgeStep.row, edgeStep.col, kGridSize) << "step"
-            << edgeStep.step << "m over a" << qRound(groundCell) << "m cell"
-            << "at" << stepAt << "| patch interior:" << interiorSource
-            << QStringLiteral("| edge vertex: z%1 tile").arg(edgeStep.boundaryZoom);
+            << "cliff appeared: patch" << key << boundaryLabel(edgeStep.row, edgeStep.col, kGridSize) << "step" << edgeStep.step << "m over a" << qRound(groundCell) << "m cell"
+            << "at" << stepAt << "| patch interior:" << interiorSource << QStringLiteral("| edge vertex: z%1 tile").arg(edgeStep.boundaryZoom);
     } else if (!cliff && (data.cliffSinceMs >= 0)) {
-        qCWarning(GeoMapSurfaceModelCliffsLog)
-            << "cliff cleared: patch" << key << "after" << (_cliffClock.elapsed() - data.cliffSinceMs) << "ms";
+        qCWarning(GeoMapSurfaceModelCliffsLog) << "cliff cleared: patch" << key << "after" << (_cliffClock.elapsed() - data.cliffSinceMs) << "ms";
         data.cliffSinceMs = -1;
     }
 }

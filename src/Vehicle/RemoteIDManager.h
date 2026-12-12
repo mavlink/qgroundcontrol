@@ -1,7 +1,7 @@
 #pragma once
 
-#include <QtCore/QObject>
 #include <QtCore/QDateTime>
+#include <QtCore/QObject>
 #include <QtCore/QTimer>
 #include <QtQmlIntegration/QtQmlIntegration>
 
@@ -32,17 +32,18 @@ public:
     // Declare emergency
     Q_INVOKABLE void setEmergency(bool declare);
 
-    bool    available           (void) const { return _available; }
-    bool    armStatusGoodToArm  (void) const { return _armStatusGoodToArm; }
-    QString armStatusError      (void) const { return _armStatusError; }
-    bool    ridDeviceCommsGood  (void) const { return _ridDeviceCommsGood; }
-    bool    gcsPositionUsable   (void) const { return _gcsPositionUsable; }
-    bool    vehicleReportsBasicIDMissing(void) const { return _vehicleReportsBasicIDMissing; }
-    bool    emergencyDeclared   (void) const { return _emergencyDeclared;}
+    bool available(void) const { return _available; }
+    bool armStatusGoodToArm(void) const { return _armStatusGoodToArm; }
+    QString armStatusError(void) const { return _armStatusError; }
+    bool ridDeviceCommsGood(void) const { return _ridDeviceCommsGood; }
+    bool gcsPositionUsable(void) const { return _gcsPositionUsable; }
+    bool vehicleReportsBasicIDMissing(void) const { return _vehicleReportsBasicIDMissing; }
+    bool emergencyDeclared(void) const { return _emergencyDeclared; }
 
-    void mavlinkMessageReceived (mavlink_message_t& message);
+    void mavlinkMessageReceived(mavlink_message_t& message);
 
-    enum LocationTypes {
+    enum LocationTypes
+    {
         TAKEOFF,
         LiveGNSS,
         FIXED
@@ -65,41 +66,41 @@ private:
     void _handleArmStatus(mavlink_message_t& message);
 
     // Self ID
-    void        _sendSelfIDMsg ();
+    void _sendSelfIDMsg();
     QByteArray _getSelfIDDescription() const;
 
     // Operator ID
-    void        _sendOperatorID ();
+    void _sendOperatorID();
 
     // System
-    void        _sendSystem();
-    uint32_t    _timestamp2019();
+    void _sendSystem();
+    uint32_t _timestamp2019();
 
     // Basic ID
-    void        _sendBasicID();
+    void _sendBasicID();
 
     // GCS position status
-    void        _updateGcsPositionStatus(bool usable, const QString& error = QString());
+    void _updateGcsPositionStatus(bool usable, const QString& error = QString());
 
-    Vehicle*            _vehicle;
-    RemoteIDSettings*   _settings;
+    Vehicle* _vehicle;
+    RemoteIDSettings* _settings;
 
     // Flags ODID
-    bool    _available = false;
-    bool    _armStatusGoodToArm;
+    bool _available = false;
+    bool _armStatusGoodToArm;
     QString _armStatusError;
-    bool    _ridDeviceCommsGood;
-    bool    _gcsPositionUsable;
+    bool _ridDeviceCommsGood;
+    bool _gcsPositionUsable;
     QString _gcsPositionError;
     bool _gcsAltitudeNotGeodeticReported = false;
-    bool    _vehicleReportsBasicIDMissing;
+    bool _vehicleReportsBasicIDMissing;
 
-    bool        _emergencyDeclared;
+    bool _emergencyDeclared;
     quint32 _targetSystem;
-    int         _targetComponent;
+    int _targetComponent;
 
     // After emergency cleared, this makes sure the non emergency selfID message makes it to the vehicle
-    bool        _enforceSendingSelfID;
+    bool _enforceSendingSelfID;
 
     static const uint8_t* _id_or_mac_unknown;
 

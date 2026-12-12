@@ -1,12 +1,12 @@
 #include "QGCSqlHelperTest.h"
 
+#include <QtCore/QTemporaryDir>
 #include <QtSql/QSqlDatabase>
 #include <QtSql/QSqlQuery>
 #include <QtTest/QTest>
 
 #include "QGCSqlHelper.h"
 #include "UnitTestList.h"
-#include <QtCore/QTemporaryDir>
 
 void QGCSqlHelperTest::_escapeLikePattern()
 {

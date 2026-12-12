@@ -5,8 +5,7 @@
 #include "RuntimeScheduler.h"
 #include "Vehicle.h"
 
-QGCStateMachine::QGCStateMachine(const QString& machineName, Vehicle* vehicle, QObject* parent,
-                                 RuntimeScheduler* scheduler)
+QGCStateMachine::QGCStateMachine(const QString& machineName, Vehicle* vehicle, QObject* parent, RuntimeScheduler* scheduler)
     : QStateMachine(parent)
     , _vehicle(vehicle)
     , _scheduler(RuntimeScheduler::orDefault(scheduler, this))
@@ -18,12 +17,10 @@ QGCStateMachine::QGCStateMachine(const QString& machineName, Vehicle* vehicle, Q
         connect(_vehicle, &QObject::destroyed, this, [this]() { _vehicle = nullptr; });
     }
 
-    connect(this, &QGCStateMachine::started, this, [this] () {
+    connect(this, &QGCStateMachine::started, this, [this]() {
         qCDebug(QGCStateMachineLog) << "State machine started:" << objectName();
         if (!_inProgress) {
-            qCCritical(QGCStateMachineLog)
-                << objectName()
-                << "started without QGCStateMachine::start() - QStateMachine::start() or setRunning() was used";
+            qCCritical(QGCStateMachineLog) << objectName() << "started without QGCStateMachine::start() - QStateMachine::start() or setRunning() was used";
             _setInProgress(true);
         }
     });
@@ -33,8 +30,7 @@ QGCStateMachine::QGCStateMachine(const QString& machineName, Vehicle* vehicle, Q
         if (error() != QStateMachine::NoError) {
             // Qt stops a machine that it finds wrongly built, and says so only in a warning of its own
             QString reason = errorString();
-            if ((error() == QStateMachine::StateMachineChildModeSetToParallelError) &&
-                (childMode() == QState::ExclusiveStates)) {
+            if ((error() == QStateMachine::StateMachineChildModeSetToParallelError) && (childMode() == QState::ExclusiveStates)) {
                 // Qt's text names the child mode, which is not at fault
                 reason += QStringLiteral(" Qt reports this for a transition to a state outside the machine.");
             }
@@ -57,8 +53,7 @@ QGCStateMachine::QGCStateMachine(const QString& machineName, Vehicle* vehicle, Q
 void QGCStateMachine::start()
 {
     if (_inProgress) {
-        qCCritical(QGCStateMachineLog) << objectName()
-                                       << "start() called but already in progress - check signal connections";
+        qCCritical(QGCStateMachineLog) << objectName() << "start() called but already in progress - check signal connections";
         return;
     }
     if ((childMode() == QState::ExclusiveStates) && !initialState()) {
@@ -107,8 +102,7 @@ void QGCStateMachine::postEvent(const QString& eventName, const QVariant& data, 
     if (!_canPostEvent(eventName)) {
         return;
     }
-    qCDebug(QGCStateMachineLog) << objectName() << "posting event:" << eventName
-                                 << (priority == HighPriority ? "(high priority)" : "");
+    qCDebug(QGCStateMachineLog) << objectName() << "posting event:" << eventName << (priority == HighPriority ? "(high priority)" : "");
     QStateMachine::postEvent(new QGCStateMachineEvent(eventName, data), priority);
 }
 
@@ -117,8 +111,7 @@ int QGCStateMachine::postDelayedEvent(const QString& eventName, int delayMsecs, 
     if (!_canPostEvent(eventName)) {
         return -1;
     }
-    qCDebug(QGCStateMachineLog) << objectName() << "posting delayed event:" << eventName << "delay:" << delayMsecs
-                                << "ms";
+    qCDebug(QGCStateMachineLog) << objectName() << "posting delayed event:" << eventName << "delay:" << delayMsecs << "ms";
     auto* const event = new QGCStateMachineEvent(eventName, data);
     const int eventId = QStateMachine::postDelayedEvent(event, delayMsecs);
     if (eventId == -1) {
@@ -197,9 +190,8 @@ void QGCStateMachine::setProgressWeights(const QList<QPair<QAbstractState*, int>
 
     for (const auto& pair : stateWeights) {
         if (!pair.first || (pair.second <= 0)) {
-            qCWarning(QGCStateMachineLog)
-                << objectName() << "progress weight ignored, it needs a state and a weight above 0:"
-                << (pair.first ? pair.first->objectName() : QStringLiteral("no state")) << pair.second;
+            qCWarning(QGCStateMachineLog) << objectName() << "progress weight ignored, it needs a state and a weight above 0:"
+                                          << (pair.first ? pair.first->objectName() : QStringLiteral("no state")) << pair.second;
             continue;
         }
         _progressStates.append(pair.first);
@@ -210,14 +202,15 @@ void QGCStateMachine::setProgressWeights(const QList<QPair<QAbstractState*, int>
         connect(pair.first, &QAbstractState::entered, this, &QGCStateMachine::_onStateEntered);
     }
 
-    qCDebug(QGCStateMachineLog) << objectName() << "progress tracking enabled for"
-                                 << _progressStates.size() << "states, total weight:" << _progressTotalWeight;
+    qCDebug(QGCStateMachineLog) << objectName() << "progress tracking enabled for" << _progressStates.size() << "states, total weight:" << _progressTotalWeight;
 }
 
 void QGCStateMachine::_onStateEntered()
 {
     auto* state = qobject_cast<QAbstractState*>(sender());
-    if (!state) return;
+    if (!state) {
+        return;
+    }
 
     const int index = static_cast<int>(_progressStates.indexOf(state));
     if (index >= 0 && index != _progressCurrentIndex) {
@@ -270,12 +263,9 @@ float QGCStateMachine::_calculateProgress() const
         completedWeight += _progressWeights[i];
     }
 
-    int currentWeight = (_progressCurrentIndex < _progressWeights.size())
-                            ? _progressWeights[_progressCurrentIndex]
-                            : 1;
+    int currentWeight = (_progressCurrentIndex < _progressWeights.size()) ? _progressWeights[_progressCurrentIndex] : 1;
 
-    return (static_cast<float>(completedWeight) + static_cast<float>(currentWeight) * _progressSubProgress) /
-           static_cast<float>(_progressTotalWeight);
+    return (static_cast<float>(completedWeight) + static_cast<float>(currentWeight) * _progressSubProgress) / static_cast<float>(_progressTotalWeight);
 }
 
 QGCStateMachine* qgcStateMachineOf(const QAbstractState* state)

@@ -77,8 +77,7 @@ public:
     static constexpr std::chrono::seconds kIdleGrace{15};
 
     /// @p ownReceiver, when given, is the source's receiver for good; the source takes ownership of it.
-    VideoStreamController(Role role, VideoSettings* videoSettings, QObject* parent = nullptr,
-                          VideoReceiver* ownReceiver = nullptr);
+    VideoStreamController(Role role, VideoSettings* videoSettings, QObject* parent = nullptr, VideoReceiver* ownReceiver = nullptr);
     ~VideoStreamController() override;
 
     Role role() const { return _role; }
@@ -158,8 +157,7 @@ public:
     bool canRecord() const;
     /// Records the source (VideoReceiver::startRecording()), which connects for it when it hasn't yet: the thermal
     /// stream out of use does.
-    void startRecording(const QString& file, VideoReceiver::FileFormat format,
-                        const VideoReceiver::RecordingEncoding& encoding = {});
+    void startRecording(const QString& file, VideoReceiver::FileFormat format, const VideoReceiver::RecordingEncoding& encoding = {});
     void stopRecording();
 
     /// True when the receiver encodes the source's recordings anew (VideoReceiver::encodesRecordings()), which the

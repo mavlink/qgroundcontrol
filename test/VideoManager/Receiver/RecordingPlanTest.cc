@@ -69,14 +69,10 @@ void RecordingPlanTest::_testFormatChangeNamesTheFilesThatFollow_data()
     QTest::addColumn<QString>("afterNext");
 
     // The container asked for can't hold the stream: nothing is recorded under the name asked for.
-    QTest::newRow("before the first frame") << QStringLiteral("/v/clip.mp4") << false << QStringLiteral("/v/clip.mkv")
-                                            << QStringLiteral("/v/clip_part2.mkv");
+    QTest::newRow("before the first frame") << QStringLiteral("/v/clip.mp4") << false << QStringLiteral("/v/clip.mkv") << QStringLiteral("/v/clip_part2.mkv");
     // The stream came back with another codec: the part recorded before keeps its file.
-    QTest::newRow("after a part that got frames")
-        << QStringLiteral("/v/clip.mp4") << true << QStringLiteral("/v/clip_part2.mkv")
-        << QStringLiteral("/v/clip_part3.mkv");
-    QTest::newRow("no extension") << QStringLiteral("/v.d/clip") << false << QStringLiteral("/v.d/clip.mkv")
-                                  << QStringLiteral("/v.d/clip_part2.mkv");
+    QTest::newRow("after a part that got frames") << QStringLiteral("/v/clip.mp4") << true << QStringLiteral("/v/clip_part2.mkv") << QStringLiteral("/v/clip_part3.mkv");
+    QTest::newRow("no extension") << QStringLiteral("/v.d/clip") << false << QStringLiteral("/v.d/clip.mkv") << QStringLiteral("/v.d/clip_part2.mkv");
 }
 
 void RecordingPlanTest::_testFormatChangeNamesTheFilesThatFollow()

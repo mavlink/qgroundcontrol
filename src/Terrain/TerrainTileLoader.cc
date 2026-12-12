@@ -15,8 +15,7 @@
 #include "QGCNetworkHelper.h"
 #include "TerrainDataMonitor.h"
 
-TerrainTileLoader::TerrainTileLoader(QObject* parent, QNetworkAccessManager* networkManager,
-                                     TerrainDataMonitor* dataMonitor, int maxConcurrentDownloads)
+TerrainTileLoader::TerrainTileLoader(QObject* parent, QNetworkAccessManager* networkManager, TerrainDataMonitor* dataMonitor, int maxConcurrentDownloads)
     : QObject(parent)
     , _networkManager(networkManager)
     , _dataMonitor(dataMonitor ? dataMonitor : TerrainDataMonitor::instance())
@@ -53,9 +52,7 @@ void TerrainTileLoader::load(const TileKey& key)
 
     if (_mapId < 0) {
         // Answered later, as every load is
-        (void) QMetaObject::invokeMethod(
-            this, [this, key]() { _failLoad(key, QStringLiteral("the terrain provider is not registered")); },
-            Qt::QueuedConnection);
+        (void) QMetaObject::invokeMethod(this, [this, key]() { _failLoad(key, QStringLiteral("the terrain provider is not registered")); }, Qt::QueuedConnection);
         return;
     }
 
@@ -75,9 +72,7 @@ void TerrainTileLoader::load(const TileKey& key)
     if (!getQGCMapEngine()->addTask(task)) {
         task->deleteLater();
         // Answered later, as every load is
-        (void) QMetaObject::invokeMethod(
-            this, [this, key]() { _failLoad(key, QStringLiteral("the tile cache is not available")); },
-            Qt::QueuedConnection);
+        (void) QMetaObject::invokeMethod(this, [this, key]() { _failLoad(key, QStringLiteral("the tile cache is not available")); }, Qt::QueuedConnection);
     }
 }
 
@@ -159,8 +154,7 @@ void TerrainTileLoader::_downloadFinished(const TileKey& key, QNetworkReply* rep
         const QByteArray body = reply->readAll();
         const QImage image = QGCTerrainElevationProvider::decodeTileImage(body);
         if (!image.isNull()) {
-            QGCMapEngine::cacheTile(_providerType, key.x, key.y, key.zoom, body,
-                                            UrlFactory::getImageFormat(_providerType, body));
+            QGCMapEngine::cacheTile(_providerType, key.x, key.y, key.zoom, body, UrlFactory::getImageFormat(_providerType, body));
             _finishLoad(key, image);
         } else {
             // Such as the sign-in page of a captive portal: caching it would fail every later read

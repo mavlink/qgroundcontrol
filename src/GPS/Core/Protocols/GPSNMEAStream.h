@@ -26,8 +26,7 @@ public:
     };
 
     /// Framers an ASCII family's descriptor declares.
-    static constexpr GPSStreamConfig STREAM{.framers = GPSFrameKind::ASCIILine | GPSFrameKind::RTCM3,
-                                            .enabled = GPSFrameKind::ASCIILine | GPSFrameKind::RTCM3};
+    static constexpr GPSStreamConfig STREAM{.framers = GPSFrameKind::ASCIILine | GPSFrameKind::RTCM3, .enabled = GPSFrameKind::ASCIILine | GPSFrameKind::RTCM3};
 
     explicit GPSNMEAStream(Navigation navigation = Navigation::StandardNMEA);
 
@@ -62,8 +61,7 @@ public:
     void flush(GPSDecodeContext& context);
 
     /// Shortens a receive @a timeout so a pending satellite epoch is published when it becomes due.
-    [[nodiscard]] std::chrono::milliseconds limitReceiveTimeout(std::chrono::milliseconds timeout,
-                                                                uint64_t nowUs) const;
+    [[nodiscard]] std::chrono::milliseconds limitReceiveTimeout(std::chrono::milliseconds timeout, uint64_t nowUs) const;
 
     /// An ASCII family's streaming receive: a receive cycle bounded by limitReceiveTimeout(), then the streaming
     /// services.

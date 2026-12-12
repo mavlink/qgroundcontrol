@@ -23,16 +23,14 @@ using namespace std::chrono_literals;
 using namespace GPSTest;
 
 namespace {
+
 // Fixed manufacturer examples: GNSS Protocol Specification V1.1 §2.3.23
 // and Base Station Mode Application Note V1.1 §3.2.2. These are not emitted by a driver encoder.
 constexpr std::string_view BOOT = "$PQTMVER,1,MODULE,LG290P03AANR01A03S,2024/04/30,10:53:07*32\r\n";
-constexpr std::string_view PROGRESS =
-    "$PQTMSVINSTATUS,1,291264000,1,,11,1,60,-2005560.2218,5411825.5447,2706139.7061,1.8691*0C\r\n";
-constexpr std::string_view COMPLETE =
-    "$PQTMSVINSTATUS,1,291323000,2,,11,60,60,-2005559.8481,5411823.1873,2706139.3995,1.8075*3F\r\n";
-constexpr std::array<uint8_t, 25> CORRECTION{0xD3, 0x00, 0x13, 0x3E, 0xD1, 0x22, 0x03, 0x3A, 0x22,
-                                             0x66, 0xA8, 0xEE, 0x8B, 0x4A, 0x8C, 0x4D, 0x35, 0x07,
-                                             0xA1, 0xBD, 0xDF, 0xBF, 0xBB, 0x0A, 0x12};
+constexpr std::string_view PROGRESS = "$PQTMSVINSTATUS,1,291264000,1,,11,1,60,-2005560.2218,5411825.5447,2706139.7061,1.8691*0C\r\n";
+constexpr std::string_view COMPLETE = "$PQTMSVINSTATUS,1,291323000,2,,11,60,60,-2005559.8481,5411823.1873,2706139.3995,1.8075*3F\r\n";
+constexpr std::array<uint8_t, 25> CORRECTION{
+    0xD3, 0x00, 0x13, 0x3E, 0xD1, 0x22, 0x03, 0x3A, 0x22, 0x66, 0xA8, 0xEE, 0x8B, 0x4A, 0x8C, 0x4D, 0x35, 0x07, 0xA1, 0xBD, 0xDF, 0xBF, 0xBB, 0x0A, 0x12};
 
 using Receiver = ModelReceiver<QuectelReceiverModel>;
 
@@ -48,8 +46,7 @@ GPSConfig fixedConfig()
 {
     auto config = surveyConfig();
     config.base.mode = GPSBaseStationConfig::Fixed{};
-    std::get<GPSBaseStationConfig::Fixed>(config.base.mode).position = {
-        .latitudeDegrees = 0, .longitudeDegrees = 90, .altitudeMeters = 100};
+    std::get<GPSBaseStationConfig::Fixed>(config.base.mode).position = {.latitudeDegrees = 0, .longitudeDegrees = 90, .altitudeMeters = 100};
     return config;
 }
 
@@ -80,8 +77,7 @@ uint32_t surveyMeanAccuracyMillimeters(const GPSSurveyReport& report)
 
 std::string surveyStatus(unsigned tow, unsigned validity, unsigned observations, unsigned count = 60)
 {
-    return nmeaSentence("PQTMSVINSTATUS,1," + std::to_string(tow) + ',' + std::to_string(validity) + ",,11," +
-                        std::to_string(observations) + ',' + std::to_string(count) +
+    return nmeaSentence("PQTMSVINSTATUS,1," + std::to_string(tow) + ',' + std::to_string(validity) + ",,11," + std::to_string(observations) + ',' + std::to_string(count) +
                         ",-2005559.8481,5411823.1873,2706139.3995,1.8075");
 }
 
@@ -105,8 +101,8 @@ void noPersistence(const Receiver& receiver)
 
 void identityAndRoleSafety(GPSTestClock& clock)
 {
-    for (const std::string& identity : {nmeaSentence("PQTMVERNO,LG290P99AANR01A03S,2024/04/30,10:53:07"),
-                                        std::string("$PQTMVERNO,LG290P03AANR01A03S,2024/04/30,10:53:07*00\r\n")}) {
+    for (const std::string& identity :
+         {nmeaSentence("PQTMVERNO,LG290P99AANR01A03S,2024/04/30,10:53:07"), std::string("$PQTMVERNO,LG290P03AANR01A03S,2024/04/30,10:53:07*00\r\n")}) {
         clock.reset();
         Receiver receiver(clock);
         receiver.model.identity = identity;
@@ -244,8 +240,7 @@ void surveyLifecycle(GPSTestClock& clock)
 
 void numericStatusFields(GPSTestClock& clock)
 {
-    for (const std::string_view invalid :
-         {"", "nan", "inf", "1e9999", "6378137junk", " 6378137", "6378137 ", "+6378137"}) {
+    for (const std::string_view invalid : {"", "nan", "inf", "1e9999", "6378137junk", " 6378137", "6378137 ", "+6378137"}) {
         clock.reset();
         Receiver receiver(clock);
         receiver.model.role = 2;
@@ -274,15 +269,12 @@ void malformedAndMixedFraming(GPSTestClock& clock)
     unsigned baud = 460800;
     QVERIFY(driver.configure(surveyConfig(), baud));
     const auto writes = receiver.model.commands.size();
-    for (const auto& line : {std::string("$PQTMSVINSTATUS,1,1000,2,,11,60,60,6378137,0,0,1*00\r\n"),
-                             nmeaSentence("PQTMSVINSTATUS,2,1000,2,,11,60,60,6378137,0,0,1"),
-                             nmeaSentence("PQTMSVINSTATUS,1,1001,2,,11,60,60,nan,0,0,1"),
-                             nmeaSentence("PQTMSVINSTATUS,1,1002,2,,11,60,60,6378137,0,0,-1"),
-                             nmeaSentence("PQTMSVINSTATUS,1,1003,2,,11,60,60,6378137,0,0,1,extra"),
-                             nmeaSentence("PQTMSVINSTATUS,1,1004,2,,11,60,60,6378137,0,0"),
-                             nmeaSentence("PQTMSVINSTATUS,1,1005,9,,11,60,60,6378137,0,0,1"),
-                             nmeaSentence("PQTMSVINSTATUS,1,604800000,2,,11,60,60,6378137,0,0,1"),
-                             nmeaSentence("PQTMSVINSTATUS,1,1006,2,,11,4294967296,60,6378137,0,0,1")}) {
+    for (const auto& line :
+         {std::string("$PQTMSVINSTATUS,1,1000,2,,11,60,60,6378137,0,0,1*00\r\n"), nmeaSentence("PQTMSVINSTATUS,2,1000,2,,11,60,60,6378137,0,0,1"),
+          nmeaSentence("PQTMSVINSTATUS,1,1001,2,,11,60,60,nan,0,0,1"), nmeaSentence("PQTMSVINSTATUS,1,1002,2,,11,60,60,6378137,0,0,-1"),
+          nmeaSentence("PQTMSVINSTATUS,1,1003,2,,11,60,60,6378137,0,0,1,extra"), nmeaSentence("PQTMSVINSTATUS,1,1004,2,,11,60,60,6378137,0,0"),
+          nmeaSentence("PQTMSVINSTATUS,1,1005,9,,11,60,60,6378137,0,0,1"), nmeaSentence("PQTMSVINSTATUS,1,604800000,2,,11,60,60,6378137,0,0,1"),
+          nmeaSentence("PQTMSVINSTATUS,1,1006,2,,11,4294967296,60,6378137,0,0,1")}) {
         feed(driver, line);
     }
     QVERIFY(receiver.log.reports<GPSSurveyReport>().empty());
@@ -324,8 +316,7 @@ void scheduledShortSurvey(GPSTestClock& clock)
             const auto captureCommand = observer.commandFinished;
             observer.commandFinished = [&](const GPSConfigurationEvidence& result) {
                 captureCommand(result);
-                if (receiver.model.sent("PQTMSRR") && result.command == "PQTMCFGSVIN,R" &&
-                    result.outcome == GPSCommandOutcome::ReadbackVerified) {
+                if (receiver.model.sent("PQTMSRR") && result.command == "PQTMCFGSVIN,R" && result.outcome == GPSCommandOutcome::ReadbackVerified) {
                     savedBaseVerified = true;
                     savedBaseVerifiedAt = clock.nowUs();
                 }
@@ -333,8 +324,7 @@ void scheduledShortSurvey(GPSTestClock& clock)
             const auto captureDecoded = observer.decoded;
             observer.decoded = [&](const GPSEventBatch& batch) {
                 for (const auto& event : batch.events) {
-                    if (const auto* report = std::get_if<GPSSurveyReport>(&event);
-                        report && surveyFlags(*report) == 1) {
+                    if (const auto* report = std::get_if<GPSSurveyReport>(&event); report && surveyFlags(*report) == 1) {
                         QVERIFY(savedBaseVerified);
                     }
                 }
@@ -350,8 +340,7 @@ void scheduledShortSurvey(GPSTestClock& clock)
             QCOMPARE(surveyFlags(receiver.log.latest<GPSSurveyReport>()), 1);
             QCOMPARE(surveyDuration(receiver.log.latest<GPSSurveyReport>()), 1);
             QCOMPARE(surveyMeanAccuracyMillimeters(receiver.log.latest<GPSSurveyReport>()), 1250);
-            QVERIFY(std::ranges::none_of(receiver.log.reports<GPSSurveyReport>(),
-                                         [](const auto& report) { return surveyFlags(report) == 2; }));
+            QVERIFY(std::ranges::none_of(receiver.log.reports<GPSSurveyReport>(), [](const auto& report) { return surveyFlags(report) == 2; }));
             if (previouslyEnabled) {
                 QVERIFY(receiver.log.reports<GPSSurveyReport>().front().timestampUs < savedBaseVerifiedAt);
             }
@@ -453,9 +442,8 @@ void restartAndConfigurationSafety(GPSTestClock& clock)
         QVERIFY(!driver.receiverReady());
         QVERIFY(clock.nowUs() < 12000000);
     }
-    for (const auto fault :
-         {QuectelReceiverModel::Fault::Reject, QuectelReceiverModel::Fault::Silent, QuectelReceiverModel::Fault::Cancel,
-          QuectelReceiverModel::Fault::Partial, QuectelReceiverModel::Fault::Checksum}) {
+    for (const auto fault : {QuectelReceiverModel::Fault::Reject, QuectelReceiverModel::Fault::Silent, QuectelReceiverModel::Fault::Cancel, QuectelReceiverModel::Fault::Partial,
+                             QuectelReceiverModel::Fault::Checksum}) {
         clock.reset();
         Receiver receiver(clock);
         receiver.model.failure = "PQTMSRR";
@@ -468,9 +456,8 @@ void restartAndConfigurationSafety(GPSTestClock& clock)
         QVERIFY(clock.nowUs() < 12000000);
     }
     // Saved base settings that differ from the request, without consent to rewrite them.
-    for (const auto& [base, fixed] : {std::pair{"1,59,15.0,0,0,0,0", false}, std::pair{"1,60,14.0,0,0,0,0", false},
-                                      std::pair{"1,60,15.0,0,0,0,1", false}, std::pair{"2,0,0.0,6378137,0,0,0", false},
-                                      std::pair{"0,0,0,0,0,0,0", true}}) {
+    for (const auto& [base, fixed] : {std::pair{"1,59,15.0,0,0,0,0", false}, std::pair{"1,60,14.0,0,0,0,0", false}, std::pair{"1,60,15.0,0,0,0,1", false},
+                                      std::pair{"2,0,0.0,6378137,0,0,0", false}, std::pair{"0,0,0,0,0,0,0", true}}) {
         Receiver receiver(clock);
         receiver.model.role = 2;
         receiver.model.base = base;
@@ -520,15 +507,11 @@ void managedChanges(GPSTestClock& clock)
         QVERIFY(driver.configure(config, baud));
         QVERIFY(driver.receiverReady());
         QCOMPARE(receiver.model.savedRole, 2);
-        QCOMPARE(receiver.model.savedBase,
-                 (fixed ? "2,0,0,0.0000,6378237.0000,0.0000,0" : "1,60,15.000000000,0,0,0,0"));
+        QCOMPARE(receiver.model.savedBase, (fixed ? "2,0,0,0.0000,6378237.0000,0.0000,0" : "1,60,15.000000000,0,0,0,0"));
         QCOMPARE(receiver.model.saves, 2);  // Role must be active before configuring base parameters.
         QCOMPARE(std::count(receiver.model.commands.begin(), receiver.model.commands.end(), "PQTMSRR"), 3);
         QCOMPARE(std::count_if(receiver.log.commands.begin(), receiver.log.commands.end(),
-                               [](const auto& outcome) {
-                                   return outcome.command == "PQTMSAVEPAR" &&
-                                          outcome.outcome == GPSCommandOutcome::Acknowledged;
-                               }),
+                               [](const auto& outcome) { return outcome.command == "PQTMSAVEPAR" && outcome.outcome == GPSCommandOutcome::Acknowledged; }),
                  2);
         QVERIFY(!receiver.model.sent("PQTMRESTOREPAR"));
         QVERIFY(!receiver.model.sent("PQTMCOLD"));
@@ -560,8 +543,7 @@ void managedBaseValuesAndNoUnnecessarySaves(GPSTestClock& clock)
         QVERIFY(driver.configure(config, baud));
         QCOMPARE(receiver.model.saves, 1);
         QVERIFY(!receiver.model.sent("PQTMCFGRCVRMODE,W"));
-        QCOMPARE(receiver.model.savedBase,
-                 (distanceSupported ? "1,3600,1.250000000,0,0,0,0" : "1,3600,1.250000000,0,0,0"));
+        QCOMPARE(receiver.model.savedBase, (distanceSupported ? "1,3600,1.250000000,0,0,0,0" : "1,3600,1.250000000,0,0,0"));
         QVERIFY(driver.configure(config, baud));
         QCOMPARE(receiver.model.saves, 1);
     }
@@ -600,8 +582,7 @@ void managedReadbackFailures(GPSTestClock& clock)
             receiver.model.failureOccurrence = afterSave ? 1 : roleReadback ? 3 : 2;
             receiver.model.failAfterSaves = afterSave ? 1 : 0;
             receiver.model.fault = QuectelReceiverModel::Fault::Readback;
-            receiver.model.wrongReadback = roleReadback ? nmeaSentence("PQTMCFGRCVRMODE,OK,1")
-                                                        : nmeaSentence("PQTMCFGSVIN,OK,2,0,0,1,6378237,0,0");
+            receiver.model.wrongReadback = roleReadback ? nmeaSentence("PQTMCFGRCVRMODE,OK,1") : nmeaSentence("PQTMCFGSVIN,OK,2,0,0,1,6378237,0,0");
             GPSProtocolRuntime driver = receiver.runtime(Quectel::FAMILY);
             auto config = fixedConfig();
             config.allowPersistentChanges = true;
@@ -653,16 +634,14 @@ void managedPersistenceScope(GPSTestClock& clock)
         QVERIFY(driver.errorDetail().contains("flash save was acknowledged"));
         QVERIFY(driver.errorDetail().contains("no rollback"));
     }
-    for (const auto& [latitude, expected] : {std::pair{90.0, "2,0,0,0.0000,0.0000,6356752.3142,0"},
-                                             std::pair{45.0, "2,0,0,3194419.1451,3194419.1451,4487348.4089,0"}}) {
+    for (const auto& [latitude, expected] : {std::pair{90.0, "2,0,0,0.0000,0.0000,6356752.3142,0"}, std::pair{45.0, "2,0,0,3194419.1451,3194419.1451,4487348.4089,0"}}) {
         Receiver receiver(clock);
         receiver.model.role = 2;
         receiver.model.base = "0,0,0,0,0,0,0";
         GPSProtocolRuntime driver = receiver.runtime(Quectel::FAMILY);
         auto config = fixedConfig();
         config.allowPersistentChanges = true;
-        std::get<GPSBaseStationConfig::Fixed>(config.base.mode).position = {
-            .latitudeDegrees = latitude, .longitudeDegrees = 45, .altitudeMeters = 0};
+        std::get<GPSBaseStationConfig::Fixed>(config.base.mode).position = {.latitudeDegrees = latitude, .longitudeDegrees = 45, .altitudeMeters = 0};
         unsigned baud = 460800;
         QVERIFY(driver.configure(config, baud));
         QCOMPARE(receiver.model.savedBase, expected);
@@ -684,6 +663,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"managed-readback-failures", managedReadbackFailures},
     {"managed-persistence-scope", managedPersistenceScope},
 };
+
 }  // namespace
 
 void QuectelProtocolTest::_scenario_data()
@@ -703,8 +683,7 @@ void QuectelProtocolTest::_commandFaults_data()
     QTest::addColumn<int>("fault");
     QTest::addColumn<GPSCommandOutcome>("outcome");
     QTest::addColumn<QString>("detail");
-    const auto row = [](const char* command, Fault fault, const char* name, GPSCommandOutcome outcome,
-                        const char* detail = "") {
+    const auto row = [](const char* command, Fault fault, const char* name, GPSCommandOutcome outcome, const char* detail = "") {
         QTest::addRow("%s-%s", command, name) << QByteArray(command) << int(fault) << outcome << QString(detail);
     };
     // A failed transaction ends the configuration at once.
@@ -716,12 +695,9 @@ void QuectelProtocolTest::_commandFaults_data()
     row("PQTMCFGMSGRATE,R,GGA", Fault::Readback, "readback", GPSCommandOutcome::Rejected);
     row("PQTMCFGMSGRATE,W,GGA", Fault::Checksum, "checksum", GPSCommandOutcome::TimedOut);
     // Each base stage names its failure.
-    row("PQTMCFGFIXRATE,R", Fault::Reject, "reject", GPSCommandOutcome::Rejected,
-        "LG290P base settings query failed; no base change was attempted");
-    row("PQTMCFGSVIN,W", Fault::Reject, "reject", GPSCommandOutcome::Rejected,
-        "LG290P rejected restarting the unchanged, externally saved survey");
-    row("PQTMCFGMSGRATE,W,PQTMSVINSTATUS", Fault::Reject, "reject", GPSCommandOutcome::Rejected,
-        "LG290P base message output configuration/readback failed");
+    row("PQTMCFGFIXRATE,R", Fault::Reject, "reject", GPSCommandOutcome::Rejected, "LG290P base settings query failed; no base change was attempted");
+    row("PQTMCFGSVIN,W", Fault::Reject, "reject", GPSCommandOutcome::Rejected, "LG290P rejected restarting the unchanged, externally saved survey");
+    row("PQTMCFGMSGRATE,W,PQTMSVINSTATUS", Fault::Reject, "reject", GPSCommandOutcome::Rejected, "LG290P base message output configuration/readback failed");
 }
 
 void QuectelProtocolTest::_commandFaults()
@@ -764,9 +740,8 @@ void QuectelProtocolTest::_managedFaults_data()
     QTest::addColumn<QByteArray>("command");
     QTest::addColumn<int>("fault");
     for (const auto* command : {"PQTMCFGRCVRMODE,W", "PQTMCFGSVIN,W", "PQTMSAVEPAR", "PQTMSRR"}) {
-        for (const auto& [fault, name] : {std::pair{Fault::Reject, "reject"}, std::pair{Fault::Silent, "silent"},
-                                          std::pair{Fault::Cancel, "cancel"}, std::pair{Fault::Partial, "partial"},
-                                          std::pair{Fault::Checksum, "checksum"}}) {
+        for (const auto& [fault, name] : {std::pair{Fault::Reject, "reject"}, std::pair{Fault::Silent, "silent"}, std::pair{Fault::Cancel, "cancel"},
+                                          std::pair{Fault::Partial, "partial"}, std::pair{Fault::Checksum, "checksum"}}) {
             QTest::addRow("%s-%s", command, name) << QByteArray(command) << int(fault);
         }
     }
@@ -804,9 +779,8 @@ void QuectelProtocolTest::_managedFaults()
         if (rejected) {
             QVERIFY(driver.errorDetail().contains("rejected PQTMSRR"));
         }
-        QVERIFY(std::ranges::any_of(receiver.log.commands, [](const auto& result) {
-            return result.command == "PQTMSAVEPAR" && result.outcome == GPSCommandOutcome::Acknowledged;
-        }));
+        QVERIFY(
+            std::ranges::any_of(receiver.log.commands, [](const auto& result) { return result.command == "PQTMSAVEPAR" && result.outcome == GPSCommandOutcome::Acknowledged; }));
     } else if (command == "PQTMSAVEPAR" && !rejected) {
         QVERIFY(driver.errorDetail().contains("flash save may"));
         QVERIFY(driver.errorDetail().contains("no rollback"));
@@ -823,8 +797,7 @@ void QuectelProtocolTest::_managedFaults()
 void QuectelProtocolTest::_codec()
 {
     const QByteArray body("PQTMCFGMSGRATE,OK,GGA,1,");
-    const QByteArray wire =
-        QByteArray::fromStdString(nmeaSentence({body.constData(), static_cast<size_t>(body.size())}));
+    const QByteArray wire = QByteArray::fromStdString(nmeaSentence({body.constData(), static_cast<size_t>(body.size())}));
     const std::string_view bodyView(body.constData(), body.size());
     QCOMPARE(NMEAUtils::frame(body), wire);
     const std::string_view line(wire.constData(), wire.size() - 2);

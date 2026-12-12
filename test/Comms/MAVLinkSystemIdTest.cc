@@ -42,8 +42,7 @@ void MAVLinkSystemIdTest::_connectWideVehicle()
     QCOMPARE(MAVLinkProtocol::instance()->getSystemId(), gcsId);
 
     auto* config = new MockConfiguration(QStringLiteral("32-bit system ID"));
-    const bool apmSupported =
-        FirmwarePluginManager::instance()->firmwareClassSupported(QGCMAVLink::FirmwareClassArduPilot);
+    const bool apmSupported = FirmwarePluginManager::instance()->firmwareClassSupported(QGCMAVLink::FirmwareClassArduPilot);
     config->setFirmwareType(apmSupported ? MAV_AUTOPILOT_ARDUPILOTMEGA : MAV_AUTOPILOT_PX4);
     config->setVehicleType(MAV_TYPE_QUADROTOR);
     config->setSystemId(systemId);
@@ -63,16 +62,14 @@ void MAVLinkSystemIdTest::_connectWideVehicle()
     _mockLink->clearReceivedMavlinkMessageCounts();
     _vehicle->sendMavCommand(_vehicle->defaultComponentId(), MAV_CMD_COMPONENT_ARM_DISARM, false, 1);
     mavlink_message_t command{};
-    QTRY_VERIFY_WITH_TIMEOUT(_mockLink->lastReceivedMavlinkMessage(MAVLINK_MSG_ID_COMMAND_LONG, command),
-                             TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(_mockLink->lastReceivedMavlinkMessage(MAVLINK_MSG_ID_COMMAND_LONG, command), TestTimeout::mediumMs());
     QCOMPARE(command.sysid, gcsId);
     QCOMPARE(mavlink_msg_get_target_sysid(&command, mavlink_get_msg_entry(command.msgid)), systemId);
     QTRY_VERIFY_WITH_TIMEOUT(_vehicle->armed(), TestTimeout::mediumMs());
 
     _vehicle->parameterManager()->refreshParameter(_vehicle->defaultComponentId(), QStringLiteral("RC1_MIN"));
     mavlink_message_t parameter{};
-    QTRY_VERIFY_WITH_TIMEOUT(_mockLink->lastReceivedMavlinkMessage(MAVLINK_MSG_ID_PARAM_REQUEST_READ, parameter),
-                             TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(_mockLink->lastReceivedMavlinkMessage(MAVLINK_MSG_ID_PARAM_REQUEST_READ, parameter), TestTimeout::mediumMs());
     QCOMPARE(parameter.sysid, gcsId);
     QCOMPARE(mavlink_msg_get_target_sysid(&parameter, mavlink_get_msg_entry(parameter.msgid)), systemId);
     ParameterManager* const parameters = _vehicle->parameterManager();
@@ -99,15 +96,13 @@ void MAVLinkSystemIdTest::_connectWideVehicle()
     // A gap in the event sequence requests the missing event from the full-width source.
     for (uint16_t sequence : {10, 11}) {
         mavlink_message_t message{};
-        mavlink_msg_current_event_sequence_pack(systemId, MAV_COMP_ID_AUTOPILOT1, &message, sequence,
-                                                sequence == 10 ? MAV_EVENT_CURRENT_SEQUENCE_FLAGS_RESET : 0);
+        mavlink_msg_current_event_sequence_pack(systemId, MAV_COMP_ID_AUTOPILOT1, &message, sequence, sequence == 10 ? MAV_EVENT_CURRENT_SEQUENCE_FLAGS_RESET : 0);
         uint8_t buffer[MAVLINK_MAX_PACKET_LEN];
         const auto length = mavlink_msg_to_send_buffer(buffer, &message);
         MAVLinkProtocol::instance()->receiveBytes(_mockLink, QByteArray(reinterpret_cast<const char*>(buffer), length));
     }
     mavlink_message_t eventRequest{};
-    QTRY_VERIFY_WITH_TIMEOUT(_mockLink->lastReceivedMavlinkMessage(MAVLINK_MSG_ID_REQUEST_EVENT, eventRequest),
-                             TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(_mockLink->lastReceivedMavlinkMessage(MAVLINK_MSG_ID_REQUEST_EVENT, eventRequest), TestTimeout::mediumMs());
     QCOMPARE(eventRequest.sysid, gcsId);
     QCOMPARE(mavlink_msg_get_target_sysid(&eventRequest, mavlink_get_msg_entry(eventRequest.msgid)), systemId);
     QCOMPARE(mavlink_msg_request_event_get_first_sequence(&eventRequest), uint16_t(11));
@@ -115,16 +110,14 @@ void MAVLinkSystemIdTest::_connectWideVehicle()
 
     _mockLink->setCommLost(true);
     int receivedCommands = 0;
-    const auto connection = connect(_vehicle, &Vehicle::mavlinkMessageReceived, this,
-                                    [&receivedCommands](const mavlink_message_t& message) {
-                                        if (message.msgid == MAVLINK_MSG_ID_COMMAND_LONG) {
-                                            ++receivedCommands;
-                                        }
-                                    });
+    const auto connection = connect(_vehicle, &Vehicle::mavlinkMessageReceived, this, [&receivedCommands](const mavlink_message_t& message) {
+        if (message.msgid == MAVLINK_MSG_ID_COMMAND_LONG) {
+            ++receivedCommands;
+        }
+    });
     const auto injectCommand = [&](quint32 target, quint8 component) {
         mavlink_message_t message{};
-        mavlink_msg_command_long_pack(systemId, MAV_COMP_ID_AUTOPILOT1, &message, target, component, 65535, 0, 0, 0, 0,
-                                      0, 0, 0, 0);
+        mavlink_msg_command_long_pack(systemId, MAV_COMP_ID_AUTOPILOT1, &message, target, component, 65535, 0, 0, 0, 0, 0, 0, 0, 0);
         uint8_t buffer[MAVLINK_MAX_PACKET_LEN];
         const auto length = mavlink_msg_to_send_buffer(buffer, &message);
         MAVLinkProtocol::instance()->receiveBytes(_mockLink, QByteArray(reinterpret_cast<const char*>(buffer), length));

@@ -3,17 +3,18 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <memory>
+#include <type_traits>
+
 #include <gst/gst.h>
 #include <gst/video/video-info.h>
-#include <memory>
-#include <private/qhwvideobuffer_p.h>
-#include <type_traits>
 
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QSize>
 #include <QtCore/qglobal.h>
 #include <QtMultimedia/QVideoFrame>
 #include <QtMultimedia/QVideoFrameFormat>
+#include <private/qhwvideobuffer_p.h>
 
 #include "GstHwFrameMapping.h"
 #include "GstHwTypes.h"
@@ -135,8 +136,7 @@ protected:
     /// Qt's textures of @p handles in @p rhi, for format(), which then own @p handles. Null when a plane doesn't
     /// wrap, which is warned of on @p log once per path. @p successTag names the path in a line logged at its first
     /// import.
-    QVideoFrameTexturesUPtr wrapTextures(QRhi& rhi, std::unique_ptr<GstHwTextureHandles> handles,
-                                         const QLoggingCategory& log, const char* successTag = nullptr) const;
+    QVideoFrameTexturesUPtr wrapTextures(QRhi& rhi, std::unique_ptr<GstHwTextureHandles> handles, const QLoggingCategory& log, const char* successTag = nullptr) const;
 
     /// False for a frame whose memory can't be read as format() describes it: an external-OES frame (Qt would read it
     /// as RGBA8), or one whose format() advertises another pixel format than its memory holds (Qt would upload it in
@@ -147,25 +147,28 @@ protected:
     template <class PlanePred>
     bool validatePlanes(PlanePred&& planePred) const
     {
-        if (!_sample)
+        if (!_sample) {
             return false;
+        }
         GstBuffer* buffer = gst_sample_get_buffer(_sample);
-        if (!buffer)
+        if (!buffer) {
             return false;
+        }
         const int memCount = (std::min) (int(gst_buffer_n_memory(buffer)), GstHw::kMaxPlanes);
-        if (memCount <= 0)
+        if (memCount <= 0) {
             return false;
+        }
         for (int i = 0; i < memCount; ++i) {
             GstMemory* mem = gst_buffer_peek_memory(buffer, i);
-            if (!planePred(mem))
+            if (!planePred(mem)) {
                 return false;
+            }
         }
         return true;
     }
 
     /// Shared importTextures() preamble; warns once per cause, returns false on first failure.
-    bool checkMapPreconditions(const QRhi& rhi, int expectedBackend, const QLoggingCategory& cat,
-                               GstBuffer*& outBuffer) const;
+    bool checkMapPreconditions(const QRhi& rhi, int expectedBackend, const QLoggingCategory& cat, GstBuffer*& outBuffer) const;
 
     GstSample* _sample = nullptr;
     GstVideoInfo _videoInfo = {};

@@ -61,9 +61,8 @@ bool APMMotorIdentificationControllerTest::_lastMotorTestIs(int motor, int throt
 
     mavlink_command_long_t command{};
     mavlink_msg_command_long_decode(&message, &command);
-    return (command.command == MAV_CMD_DO_MOTOR_TEST) && (static_cast<int>(command.param1) == motor) &&
-           (static_cast<int>(command.param2) == MOTOR_TEST_THROTTLE_PERCENT) &&
-           (static_cast<int>(command.param3) == throttlePercent) && (static_cast<int>(command.param4) == timeoutSecs);
+    return (command.command == MAV_CMD_DO_MOTOR_TEST) && (static_cast<int>(command.param1) == motor) && (static_cast<int>(command.param2) == MOTOR_TEST_THROTTLE_PERCENT) &&
+        (static_cast<int>(command.param3) == throttlePercent) && (static_cast<int>(command.param4) == timeoutSecs);
 }
 
 void APMMotorIdentificationControllerTest::_loadLayout_data()
@@ -75,15 +74,11 @@ void APMMotorIdentificationControllerTest::_loadLayout_data()
     QTest::addColumn<QList<int>>("testOrders");
     QTest::addColumn<QList<double>>("angles");
 
-    QTest::newRow("quadX") << 1 << 1 << true << QList<int>{1, 4, 2, 3} << QList<int>{1, 2, 3, 4}
-                           << QList<double>{45, 135, 225, 315};
-    QTest::newRow("quadPlus") << 1 << 0 << true << QList<int>{3, 1, 4, 2} << QList<int>{1, 2, 3, 4}
-                              << QList<double>{0, 90, 180, 270};
-    QTest::newRow("quadBetaflightX") << 1 << 12 << true << QList<int>{2, 1, 3, 4} << QList<int>{1, 2, 3, 4}
-                                     << QList<double>{45, 135, 225, 315};
+    QTest::newRow("quadX") << 1 << 1 << true << QList<int>{1, 4, 2, 3} << QList<int>{1, 2, 3, 4} << QList<double>{45, 135, 225, 315};
+    QTest::newRow("quadPlus") << 1 << 0 << true << QList<int>{3, 1, 4, 2} << QList<int>{1, 2, 3, 4} << QList<double>{0, 90, 180, 270};
+    QTest::newRow("quadBetaflightX") << 1 << 12 << true << QList<int>{2, 1, 3, 4} << QList<int>{1, 2, 3, 4} << QList<double>{45, 135, 225, 315};
     // The tail servo is test order 3, between the rear and front-left motors
-    QTest::newRow("tri") << 7 << 0 << true << QList<int>{1, 4, 2} << QList<int>{1, 2, 4}
-                         << QList<double>{63.4, 180, 296.6};
+    QTest::newRow("tri") << 7 << 0 << true << QList<int>{1, 4, 2} << QList<int>{1, 2, 4} << QList<double>{63.4, 180, 296.6};
     QTest::newRow("octaQuadStacked") << 4 << 1 << false << QList<int>{} << QList<int>{} << QList<double>{};
     // Both rear motors of a V-tail have no roll factor, so they can't be told apart on the diagram
     QTest::newRow("quadVTailSharedPosition") << 1 << 4 << false << QList<int>{} << QList<int>{} << QList<double>{};
@@ -99,8 +94,7 @@ void APMMotorIdentificationControllerTest::_loadLayout()
     QFETCH(QList<int>, testOrders);
     QFETCH(QList<double>, angles);
 
-    const std::optional<APMMotorIdentificationController::Layout> layout =
-        APMMotorIdentificationController::loadLayout(frameClass, frameType);
+    const std::optional<APMMotorIdentificationController::Layout> layout = APMMotorIdentificationController::loadLayout(frameClass, frameType);
     QCOMPARE(layout.has_value(), hasLayout);
     if (!layout) {
         return;
@@ -110,8 +104,7 @@ void APMMotorIdentificationControllerTest::_loadLayout()
     QCOMPARE(layout->testOrders, testOrders);
     QCOMPARE(layout->angles.count(), angles.count());
     for (int i = 0; i < angles.count(); i++) {
-        QVERIFY2(std::abs(layout->angles[i] - angles[i]) < 0.1,
-                 qPrintable(QStringLiteral("angle %1: %2").arg(i).arg(layout->angles[i])));
+        QVERIFY2(std::abs(layout->angles[i] - angles[i]) < 0.1, qPrintable(QStringLiteral("angle %1: %2").arg(i).arg(layout->angles[i])));
     }
 }
 
@@ -120,8 +113,7 @@ void APMMotorIdentificationControllerTest::_allLayoutsValid()
 {
     QFile file(QStringLiteral(":/json/APMMotorLayouts.json"));
     QVERIFY(file.open(QIODevice::ReadOnly));
-    const QJsonArray layouts =
-        QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("layouts")).toArray();
+    const QJsonArray layouts = QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("layouts")).toArray();
     QVERIFY(!layouts.isEmpty());
 
     int usableLayouts = 0;
@@ -131,8 +123,7 @@ void APMMotorIdentificationControllerTest::_allLayoutsValid()
         const int frameType = layoutObject.value(QStringLiteral("type")).toInt();
         const QByteArray frame = QStringLiteral("class %1 type %2").arg(frameClass).arg(frameType).toUtf8();
 
-        const std::optional<APMMotorIdentificationController::Layout> layout =
-            APMMotorIdentificationController::loadLayout(frameClass, frameType);
+        const std::optional<APMMotorIdentificationController::Layout> layout = APMMotorIdentificationController::loadLayout(frameClass, frameType);
         if (!layout) {
             continue;
         }
@@ -142,8 +133,7 @@ void APMMotorIdentificationControllerTest::_allLayoutsValid()
         QVERIFY2(layout->testOrders.count() == layout->motorNumbers.count(), frame.constData());
         QVERIFY2(layout->angles.count() == layout->motorNumbers.count(), frame.constData());
         for (int motor = 0; motor < layout->motorNumbers.count(); motor++) {
-            QVERIFY2(APMMotorIdentificationController::motorFunction(layout->motorNumbers[motor]) != -1,
-                     frame.constData());
+            QVERIFY2(APMMotorIdentificationController::motorFunction(layout->motorNumbers[motor]) != -1, frame.constData());
             QVERIFY2(layout->motorNumbers.count(layout->motorNumbers[motor]) == 1, frame.constData());
             QVERIFY2((motor == 0) || (layout->testOrders[motor] > layout->testOrders[motor - 1]), frame.constData());
         }
@@ -160,9 +150,7 @@ void APMMotorIdentificationControllerTest::_motorFunction()
     QCOMPARE(APMMotorIdentificationController::motorFunction(13), -1);
 
     for (int motorNumber = 1; motorNumber <= 12; motorNumber++) {
-        QCOMPARE(APMMotorIdentificationController::motorNumberForFunction(
-                     APMMotorIdentificationController::motorFunction(motorNumber)),
-                 motorNumber);
+        QCOMPARE(APMMotorIdentificationController::motorNumberForFunction(APMMotorIdentificationController::motorFunction(motorNumber)), motorNumber);
     }
     QCOMPARE(APMMotorIdentificationController::motorNumberForFunction(0), -1);
     QCOMPARE(APMMotorIdentificationController::motorNumberForFunction(-1), -1);
@@ -180,20 +168,13 @@ void APMMotorIdentificationControllerTest::_remapServoFunctions_data()
     const QList<int> firstTwoSwapped{1, 0, 2, 3};
     const QMap<int, int> quadServoFunctions{{1, 33}, {2, 34}, {3, 35}, {4, 36}, {5, 0}, {6, -1}, {9, 56}};
 
-    QTest::newRow("correctOrder") << quadXMotorNumbers << QList<int>{0, 1, 2, 3} << quadServoFunctions
-                                  << QMap<int, int>{};
-    QTest::newRow("frontAndRearRightSwapped")
-        << quadXMotorNumbers << firstTwoSwapped << quadServoFunctions << QMap<int, int>{{1, 36}, {4, 33}};
-    QTest::newRow("rotatedOnePosition") << quadXMotorNumbers << QList<int>{1, 2, 3, 0} << quadServoFunctions
-                                        << QMap<int, int>{{1, 36}, {2, 35}, {3, 33}, {4, 34}};
-    QTest::newRow("motors9To12") << QList<int>{9, 10, 11, 12} << firstTwoSwapped
-                                 << QMap<int, int>{{9, 82}, {10, 83}, {11, 84}, {12, 85}}
-                                 << QMap<int, int>{{9, 83}, {10, 82}};
+    QTest::newRow("correctOrder") << quadXMotorNumbers << QList<int>{0, 1, 2, 3} << quadServoFunctions << QMap<int, int>{};
+    QTest::newRow("frontAndRearRightSwapped") << quadXMotorNumbers << firstTwoSwapped << quadServoFunctions << QMap<int, int>{{1, 36}, {4, 33}};
+    QTest::newRow("rotatedOnePosition") << quadXMotorNumbers << QList<int>{1, 2, 3, 0} << quadServoFunctions << QMap<int, int>{{1, 36}, {2, 35}, {3, 33}, {4, 34}};
+    QTest::newRow("motors9To12") << QList<int>{9, 10, 11, 12} << firstTwoSwapped << QMap<int, int>{{9, 82}, {10, 83}, {11, 84}, {12, 85}} << QMap<int, int>{{9, 83}, {10, 82}};
     // A motor without a SERVOn_FUNCTION value must not be confused with the GPIO output, which is -1
-    QTest::newRow("unknownMotorNumber") << QList<int>{1, 13, 2, 3} << firstTwoSwapped << quadServoFunctions
-                                        << QMap<int, int>{};
-    QTest::newRow("noMotorOutputs") << quadXMotorNumbers << firstTwoSwapped
-                                    << QMap<int, int>{{1, 0}, {2, 26}, {3, 70}, {6, -1}} << QMap<int, int>{};
+    QTest::newRow("unknownMotorNumber") << QList<int>{1, 13, 2, 3} << firstTwoSwapped << quadServoFunctions << QMap<int, int>{};
+    QTest::newRow("noMotorOutputs") << quadXMotorNumbers << firstTwoSwapped << QMap<int, int>{{1, 0}, {2, 26}, {3, 70}, {6, -1}} << QMap<int, int>{};
 }
 
 // Each output takes the function of the motor which belongs at the position its motor spun at
@@ -204,8 +185,7 @@ void APMMotorIdentificationControllerTest::_remapServoFunctions()
     QFETCH(APMMotorIdServoFunctions, servoFunctions);
     QFETCH(APMMotorIdServoFunctions, expectedFunctions);
 
-    QCOMPARE(APMMotorIdentificationController::remapServoFunctions(motorNumbers, selectedPositions, servoFunctions),
-             expectedFunctions);
+    QCOMPARE(APMMotorIdentificationController::remapServoFunctions(motorNumbers, selectedPositions, servoFunctions), expectedFunctions);
 }
 
 // Without a layout there is no way to know where the motors are, so identification isn't offered
@@ -252,8 +232,7 @@ void APMMotorIdentificationControllerTest::_minPositionGap()
 
     APMMotorIdentificationController controller;
     QVERIFY(controller.supported());
-    QVERIFY2(std::abs(controller.minPositionGap() - expectedGap) < 0.1,
-             qPrintable(QString::number(controller.minPositionGap())));
+    QVERIFY2(std::abs(controller.minPositionGap() - expectedGap) < 0.1, qPrintable(QString::number(controller.minPositionGap())));
 }
 
 void APMMotorIdentificationControllerTest::_identify()
@@ -367,8 +346,7 @@ void APMMotorIdentificationControllerTest::_startRejectsInvalidThrottle()
 
     APMMotorIdentificationController controller;
 
-    expectLogMessage("AutoPilotPlugins.APMMotorIdentificationController", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Invalid throttle")));
+    expectLogMessage("AutoPilotPlugins.APMMotorIdentificationController", QtWarningMsg, QRegularExpression(QStringLiteral("Invalid throttle")));
     controller.start(0);
     verifyExpectedLogMessage();
 
@@ -384,8 +362,7 @@ void APMMotorIdentificationControllerTest::_cancelsWhenMotorTestRejected()
     APMMotorIdentificationController controller;
     controller.setPulseIntervalMs(50);
 
-    expectLogMessage("AutoPilotPlugins.APMMotorIdentificationController", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Motor test failed")));
+    expectLogMessage("AutoPilotPlugins.APMMotorIdentificationController", QtWarningMsg, QRegularExpression(QStringLiteral("Motor test failed")));
     expectAppMessage(QRegularExpression(QStringLiteral("Motor identification stopped")));
     controller.start(10);
     QVERIFY_TRUE_WAIT(!controller.running(), TestTimeout::mediumMs());
@@ -421,13 +398,12 @@ void APMMotorIdentificationControllerTest::_cancelWithoutPrimaryLink()
 
     bool cancelled = false;
     VehicleLinkManager* const vehicleLinkManager = vehicle()->vehicleLinkManager();
-    (void) connect(vehicleLinkManager, &VehicleLinkManager::primaryLinkChanged, controller.get(),
-                   [&cancelled, &controller, vehicleLinkManager]() {
-                       if (vehicleLinkManager->primaryLink().expired()) {
-                           controller->cancel();
-                           cancelled = true;
-                       }
-                   });
+    (void) connect(vehicleLinkManager, &VehicleLinkManager::primaryLinkChanged, controller.get(), [&cancelled, &controller, vehicleLinkManager]() {
+        if (vehicleLinkManager->primaryLink().expired()) {
+            controller->cancel();
+            cancelled = true;
+        }
+    });
 
     _disconnectMockLink();
     if (!cancelled) {
@@ -448,15 +424,13 @@ void APMMotorIdentificationControllerTest::_rejectsStartAndRemapWhileRunning()
     controller.selectPosition(1);
     QCOMPARE(controller.currentMotor(), 1);
 
-    expectLogMessage("AutoPilotPlugins.APMMotorIdentificationController", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Unable to start identification")));
+    expectLogMessage("AutoPilotPlugins.APMMotorIdentificationController", QtWarningMsg, QRegularExpression(QStringLiteral("Unable to start identification")));
     controller.start(10);
     verifyExpectedLogMessage();
     QCOMPARE(controller.currentMotor(), 1);
     QCOMPARE(controller.selectedPositions(), QVariantList{1});
 
-    expectLogMessage("AutoPilotPlugins.APMMotorIdentificationController", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Identification not complete")));
+    expectLogMessage("AutoPilotPlugins.APMMotorIdentificationController", QtWarningMsg, QRegularExpression(QStringLiteral("Identification not complete")));
     controller.remapMotors();
     verifyExpectedLogMessage();
     QVERIFY(controller.running());
@@ -499,16 +473,11 @@ void APMMotorIdentificationControllerTest::_remapMotors()
     }
     QVERIFY(controller.complete());
     QVERIFY(!controller.orderCorrect());
-    QCOMPARE(controller.remapChanges(), (QStringList{QStringLiteral("SERVO1_FUNCTION: Motor 1 to Motor 4"),
-                                                     QStringLiteral("SERVO4_FUNCTION: Motor 4 to Motor 1")}));
+    QCOMPARE(controller.remapChanges(), (QStringList{QStringLiteral("SERVO1_FUNCTION: Motor 1 to Motor 4"), QStringLiteral("SERVO4_FUNCTION: Motor 4 to Motor 1")}));
 
     ParameterManager* const parameterManager = vehicle()->parameterManager();
-    QSignalSpy servo1Spy(
-        parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("SERVO1_FUNCTION")),
-        &Fact::vehicleUpdated);
-    QSignalSpy servo4Spy(
-        parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("SERVO4_FUNCTION")),
-        &Fact::vehicleUpdated);
+    QSignalSpy servo1Spy(parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("SERVO1_FUNCTION")), &Fact::vehicleUpdated);
+    QSignalSpy servo4Spy(parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("SERVO4_FUNCTION")), &Fact::vehicleUpdated);
     controller.remapMotors();
     QVERIFY_TRUE_WAIT((servo1Spy.count() > 0) && (servo4Spy.count() > 0), TestTimeout::mediumMs());
     QCOMPARE(_intParam(QStringLiteral("SERVO1_FUNCTION")), 36);
@@ -536,8 +505,7 @@ void APMMotorIdentificationControllerTest::_remapRejectedWhileArmed()
     vehicle()->setArmed(true, false);
     QVERIFY_TRUE_WAIT(vehicle()->armed(), TestTimeout::mediumMs());
 
-    expectLogMessage("AutoPilotPlugins.APMMotorIdentificationController", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Unable to remap motors while armed")));
+    expectLogMessage("AutoPilotPlugins.APMMotorIdentificationController", QtWarningMsg, QRegularExpression(QStringLiteral("Unable to remap motors while armed")));
     controller.remapMotors();
     verifyExpectedLogMessage();
     QVERIFY(controller.complete());

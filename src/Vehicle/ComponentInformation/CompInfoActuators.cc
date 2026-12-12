@@ -1,18 +1,17 @@
 #include "CompInfoActuators.h"
+
+#include <QtCore/QJsonDocument>
+
 #include "JsonParsing.h"
 #include "JsonSchemaValidator.h"
 #include "QGCLoggingCategory.h"
 #include "Vehicle.h"
 
-#include <QtCore/QJsonDocument>
-
 QGC_LOGGING_CATEGORY(CompInfoActuatorsLog, "ComponentInformation.CompInfoActuators")
 
 CompInfoActuators::CompInfoActuators(uint8_t compId_, Vehicle* vehicle_, QObject* parent)
     : CompInfo(COMP_METADATA_TYPE_ACTUATORS, compId_, vehicle_, parent)
-{
-
-}
+{}
 
 void CompInfoActuators::setJson(const QString& metadataJsonFileName)
 {

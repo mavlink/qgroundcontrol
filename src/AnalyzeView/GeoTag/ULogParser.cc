@@ -11,7 +11,7 @@ QGC_LOGGING_CATEGORY(ULogParserLog, "AnalyzeView.ULogParser")
 
 namespace ULogParser {
 
-GeoTagData parseGeoTagData(const ulog_cpp::TypedDataView &sample)
+GeoTagData parseGeoTagData(const ulog_cpp::TypedDataView& sample)
 {
     GeoTagData feedback;
 
@@ -22,11 +22,7 @@ GeoTagData parseGeoTagData(const ulog_cpp::TypedDataView &sample)
     // Coordinate fields
     double longitude = sample.at("lon").as<double>();
     longitude = fmod(180.0 + longitude, 360.0) - 180.0;
-    feedback.coordinate = QGeoCoordinate(
-        sample.at("lat").as<double>(),
-        longitude,
-        sample.at("alt").as<float>()
-    );
+    feedback.coordinate = QGeoCoordinate(sample.at("lat").as<double>(), longitude, sample.at("alt").as<float>());
 
     // Optional fields with hasField() checks
     if (sample.hasField("timestamp_utc")) {
@@ -38,12 +34,7 @@ GeoTagData parseGeoTagData(const ulog_cpp::TypedDataView &sample)
     }
 
     if (sample.hasField("q")) {
-        feedback.attitude = QQuaternion(
-            sample.at("q")[0].as<float>(),
-            sample.at("q")[1].as<float>(),
-            sample.at("q")[2].as<float>(),
-            sample.at("q")[3].as<float>()
-        );
+        feedback.attitude = QQuaternion(sample.at("q")[0].as<float>(), sample.at("q")[1].as<float>(), sample.at("q")[2].as<float>(), sample.at("q")[3].as<float>());
     }
 
     if (sample.hasField("result")) {
@@ -57,15 +48,17 @@ GeoTagData parseGeoTagData(const ulog_cpp::TypedDataView &sample)
     return feedback;
 }
 
-bool getTagsFromLog(const char *data, qint64 size, QList<GeoTagData> &cameraFeedback, QString &errorMessage)
+bool getTagsFromLog(const char* data, qint64 size, QList<GeoTagData>& cameraFeedback, QString& errorMessage)
 {
     cameraFeedback.clear();
 
-    const bool success = PX4ULogUtility::iterateMessages(data, size, "camera_capture",
-        [&](const ulog_cpp::TypedDataView &sample) {
+    const bool success = PX4ULogUtility::iterateMessages(
+        data, size, "camera_capture",
+        [&](const ulog_cpp::TypedDataView& sample) {
             cameraFeedback.append(parseGeoTagData(sample));
             return true;
-        }, errorMessage);
+        },
+        errorMessage);
 
     if (!success) {
         return false;
@@ -79,4 +72,4 @@ bool getTagsFromLog(const char *data, qint64 size, QList<GeoTagData> &cameraFeed
     return true;
 }
 
-} // namespace ULogParser
+}  // namespace ULogParser

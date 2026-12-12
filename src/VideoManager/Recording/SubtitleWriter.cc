@@ -21,11 +21,7 @@ constexpr QSize kDefaultVideoSize{1920, 1080};
 QString assTime(qint64 ms)
 {
     const QChar zero(u'0');
-    return QStringLiteral("%1:%2:%3.%4")
-        .arg(ms / 3'600'000)
-        .arg((ms / 60'000) % 60, 2, 10, zero)
-        .arg((ms / 1000) % 60, 2, 10, zero)
-        .arg((ms / 10) % 100, 2, 10, zero);
+    return QStringLiteral("%1:%2:%3.%4").arg(ms / 3'600'000).arg((ms / 60'000) % 60, 2, 10, zero).arg((ms / 1000) % 60, 2, 10, zero).arg((ms / 10) % 100, 2, 10, zero);
 }
 
 }  // namespace
@@ -131,8 +127,7 @@ SubtitleWriter::Sample SubtitleWriter::_sample(qint64 startMs) const
     }
 
     // The clock time lets a recording be matched with the flight's logs.
-    sample.dateTime = QDateTime::currentDateTime().toString(QLocale::system().dateFormat(QLocale::ShortFormat) +
-                                                            QStringLiteral(" HH:mm:ss"));
+    sample.dateTime = QDateTime::currentDateTime().toString(QLocale::system().dateFormat(QLocale::ShortFormat) + QStringLiteral(" HH:mm:ss"));
     for (const TelemetryBarValues::Value& value : *values) {
         sample.names << QStringLiteral("%1:").arg(value.name);
         sample.values << value.value;
@@ -156,11 +151,9 @@ void SubtitleWriter::_writeSample(const Sample& sample, qint64 endMs)
     for (int column = 0; column < kColumnCount; column++) {
         const int x = (-kOffsetFactor / 2) + (_rowWidth * (column + 1));
         stream << QStringLiteral("Dialogue: 0,%1,%2,Default,,0,0,0,,{\\an3\\pos(%3,%4)}%5\n")
-                      .arg(start, end, QString::number(x - 10), y,
-                           sample.names.mid(column * valuesPerColumn, valuesPerColumn).join(QStringLiteral("\\N")));
+                      .arg(start, end, QString::number(x - 10), y, sample.names.mid(column * valuesPerColumn, valuesPerColumn).join(QStringLiteral("\\N")));
         stream << QStringLiteral("Dialogue: 0,%1,%2,Default,,0,0,0,,{\\pos(%3,%4)}%5\n")
-                      .arg(start, end, QString::number(x), y,
-                           sample.values.mid(column * valuesPerColumn, valuesPerColumn).join(QStringLiteral("\\N")));
+                      .arg(start, end, QString::number(x), y, sample.values.mid(column * valuesPerColumn, valuesPerColumn).join(QStringLiteral("\\N")));
     }
     stream << QStringLiteral("Dialogue: 0,%1,%2,Default,,0,0,0,,{\\pos(10,35)}%3\n").arg(start, end, sample.dateTime);
 }

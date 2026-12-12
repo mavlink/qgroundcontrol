@@ -20,14 +20,14 @@ namespace {
 bool isRetryable(NTRIPError error)
 {
     switch (error) {
-        case NTRIPError::AuthFailed:
-        case NTRIPError::InvalidConfig:
-        case NTRIPError::RequestRejected:
-        // TLS failures recur the same way until the user changes the TLS settings.
-        case NTRIPError::SslError:
-            return false;
-        default:
-            return true;
+    case NTRIPError::AuthFailed:
+    case NTRIPError::InvalidConfig:
+    case NTRIPError::RequestRejected:
+    // TLS failures recur the same way until the user changes the TLS settings.
+    case NTRIPError::SslError:
+        return false;
+    default:
+        return true;
     }
 }
 
@@ -73,8 +73,7 @@ NTRIPManager::NTRIPManager(QObject* parent, RuntimeScheduler* scheduler, const D
 
     connect(&_ggaReporter, &NTRIPGgaReporter::sourceChanged, this, &NTRIPManager::ggaSourceChanged);
 
-    connect(&_sourceTableController, &NTRIPSourceTableController::certificatePinned, this,
-            &NTRIPManager::_setPinnedCertificate);
+    connect(&_sourceTableController, &NTRIPSourceTableController::certificatePinned, this, &NTRIPManager::_setPinnedCertificate);
 
     if (_networkMonitor) {
         connect(_networkMonitor, &QGCNetworkAvailabilityMonitor::availableChanged, this, [this](bool available) {
@@ -98,23 +97,22 @@ NTRIPManager::~NTRIPManager()
 
 QString NTRIPManager::securityWarning() const
 {
-    return _connectionStatus == ConnectionStatus::Connected ? _running.connection.credentialsInClearWarning()
-                                                            : QString();
+    return _connectionStatus == ConnectionStatus::Connected ? _running.connection.credentialsInClearWarning() : QString();
 }
 
 QString NTRIPManager::connectionStatusText() const
 {
     switch (_connectionStatus) {
-        case ConnectionStatus::Disconnected:
-            return tr("Disconnected");
-        case ConnectionStatus::Connecting:
-            return tr("Connecting");
-        case ConnectionStatus::Connected:
-            return tr("Connected");
-        case ConnectionStatus::Reconnecting:
-            return tr("Reconnecting");
-        case ConnectionStatus::Error:
-            break;
+    case ConnectionStatus::Disconnected:
+        return tr("Disconnected");
+    case ConnectionStatus::Connecting:
+        return tr("Connecting");
+    case ConnectionStatus::Connected:
+        return tr("Connected");
+    case ConnectionStatus::Reconnecting:
+        return tr("Reconnecting");
+    case ConnectionStatus::Error:
+        break;
     }
     return tr("Error");
 }
@@ -136,9 +134,11 @@ void NTRIPManager::setConfiguration(const Configuration& configuration)
         return;
     }
     const bool ggaChanged = configuration.gga != _configuration.gga;
+    // clang-format off
     const bool streamChanged = configuration.enabled != _configuration.enabled ||
                                configuration.connection != _configuration.connection ||
                                configuration.filter != _configuration.filter;
+    // clang-format on
     _configuration = configuration;
     // Opting out forgets the pinned certificate, so opting in again trusts the caster's current certificate.
     QString& pin = _configuration.connection.pinnedCertificate;
@@ -157,8 +157,7 @@ void NTRIPManager::setConfiguration(const Configuration& configuration)
     }
 }
 
-void NTRIPManager::setGgaPositionProvider(NTRIPGgaReporter::PositionSource source,
-                                          NTRIPGgaReporter::PositionProvider provider)
+void NTRIPManager::setGgaPositionProvider(NTRIPGgaReporter::PositionSource source, NTRIPGgaReporter::PositionProvider provider)
 {
     if (_initialized || _transport) {
         qCWarning(NTRIPManagerLog) << "Inject GGA position providers before initializing NTRIP";
@@ -205,8 +204,7 @@ void NTRIPManager::fetchMountpoints(const QGeoCoordinate& sortCoordinate)
 
 void NTRIPManager::_start()
 {
-    if (_shutdown || _connectionStatus == ConnectionStatus::Connecting ||
-        _connectionStatus == ConnectionStatus::Connected) {
+    if (_shutdown || _connectionStatus == ConnectionStatus::Connecting || _connectionStatus == ConnectionStatus::Connected) {
         return;
     }
     _settingsDebounceTask.cancel();
@@ -316,16 +314,16 @@ void NTRIPManager::_enterState(ConnectionStatus to, const QString& detail, std::
 QString NTRIPManager::_defaultMessageFor(ConnectionStatus state)
 {
     switch (state) {
-        case ConnectionStatus::Disconnected:
-            return tr("Disconnected");
-        case ConnectionStatus::Connecting:
-            return tr("Connecting...");
-        case ConnectionStatus::Connected:
-            return tr("Connected");
-        case ConnectionStatus::Reconnecting:
-            return tr("Reconnecting...");
-        case ConnectionStatus::Error:
-            return {};  // Error always carries a detail from the caller.
+    case ConnectionStatus::Disconnected:
+        return tr("Disconnected");
+    case ConnectionStatus::Connecting:
+        return tr("Connecting...");
+    case ConnectionStatus::Connected:
+        return tr("Connected");
+    case ConnectionStatus::Reconnecting:
+        return tr("Reconnecting...");
+    case ConnectionStatus::Error:
+        return {};  // Error always carries a detail from the caller.
     }
     return {};
 }
@@ -333,30 +331,30 @@ QString NTRIPManager::_defaultMessageFor(ConnectionStatus state)
 void NTRIPManager::_onEnterState(ConnectionStatus to, std::chrono::milliseconds retryAfter)
 {
     switch (to) {
-        case ConnectionStatus::Disconnected:
-        case ConnectionStatus::Error:
-            _cancelReconnect();
-            _stopStreaming();
-            _running = {};
-            if (to == ConnectionStatus::Disconnected) {
-                _correctionSource.reset();
-            }
-            break;
+    case ConnectionStatus::Disconnected:
+    case ConnectionStatus::Error:
+        _cancelReconnect();
+        _stopStreaming();
+        _running = {};
+        if (to == ConnectionStatus::Disconnected) {
+            _correctionSource.reset();
+        }
+        break;
 
-        case ConnectionStatus::Connecting:
-            _cancelReconnect();
-            _openSession();
-            break;
+    case ConnectionStatus::Connecting:
+        _cancelReconnect();
+        _openSession();
+        break;
 
-        case ConnectionStatus::Connected:
-            _ggaReporter.start(_transport);
-            _stats.start();
-            break;
+    case ConnectionStatus::Connected:
+        _ggaReporter.start(_transport);
+        _stats.start();
+        break;
 
-        case ConnectionStatus::Reconnecting:
-            _stopStreaming();
-            _scheduleReconnect(retryAfter);
-            break;
+    case ConnectionStatus::Reconnecting:
+        _stopStreaming();
+        _scheduleReconnect(retryAfter);
+        break;
     }
 }
 
@@ -384,8 +382,7 @@ void NTRIPManager::_scheduleReconnect(std::chrono::milliseconds retryAfter)
     }
 
     if (_reconnectExhausted()) {
-        _dispatch(Event::ReconnectGaveUp,
-                  tr("Gave up after %1 reconnect attempts: %2").arg(MAX_RECONNECT_ATTEMPTS).arg(_lastFailureDetail));
+        _dispatch(Event::ReconnectGaveUp, tr("Gave up after %1 reconnect attempts: %2").arg(MAX_RECONNECT_ATTEMPTS).arg(_lastFailureDetail));
         return;
     }
     const ExponentialBackoff beforeAttempt = _reconnectBackoff;
@@ -439,19 +436,16 @@ void NTRIPManager::_openSession()
 
     _correctionSource.reset();
     if (_correctionManager) {
-        _correctionSource =
-            _correctionManager->openSource(GPSCorrectionSettings::Ntrip, correctionSourceInstance(connection));
+        _correctionSource = _correctionManager->openSource(GPSCorrectionSettings::Ntrip, correctionSourceInstance(connection));
     }
 
     if (const QString err = connection.streamValidationError(); !err.isEmpty()) {
-        qCWarning(NTRIPManagerLog) << "NTRIP config invalid:" << err << "host=" << connection.host
-                                   << " port=" << connection.port;
+        qCWarning(NTRIPManagerLog) << "NTRIP config invalid:" << err << "host=" << connection.host << " port=" << connection.port;
         _dispatch(Event::ConfigInvalid, err);
         return;
     }
 
-    qCDebug(NTRIPManagerLog) << "Starting NTRIP transport: host=" << connection.host << " port=" << connection.port
-                             << " mount=" << connection.mountpoint;
+    qCDebug(NTRIPManagerLog) << "Starting NTRIP transport: host=" << connection.host << " port=" << connection.port << " mount=" << connection.mountpoint;
 
     // Replace the generic "Connecting..." with a host-specific message.
     _statusMessage = tr("Connecting to %1:%2...").arg(connection.host).arg(connection.port);
@@ -466,9 +460,7 @@ void NTRIPManager::_openSession()
     _transport = transport;
 
     // Qt still delivers events queued before a transport was retired; they belong to the ended stream.
-    const auto isCurrent = [this, guard = QPointer<NTRIPTransport>(transport)]() {
-        return guard && guard == _transport;
-    };
+    const auto isCurrent = [this, guard = QPointer<NTRIPTransport>(transport)]() { return guard && guard == _transport; };
 
     // Queued: error handling stops and deletes the transport, which must not happen inside the transport's (or its
     // socket's) own signal emission.
@@ -524,10 +516,8 @@ void NTRIPManager::_onTransportError(const NTRIPFailure& failure)
 
     if (_isEnabled() && isRetryable(code)) {
         const auto backoffMs = _reconnectBackoff.peek(failure.retryAfter).count();
-        qCDebug(NTRIPManagerLog) << "NTRIP reconnecting in" << backoffMs << "ms (attempt"
-                                 << (_reconnectBackoff.attempts() + 1) << ")";
-        _dispatch(Event::TransportError, tr("Reconnecting in %1s: %2").arg(backoffMs / 1000).arg(detail),
-                  failure.retryAfter);
+        qCDebug(NTRIPManagerLog) << "NTRIP reconnecting in" << backoffMs << "ms (attempt" << (_reconnectBackoff.attempts() + 1) << ")";
+        _dispatch(Event::TransportError, tr("Reconnecting in %1s: %2").arg(backoffMs / 1000).arg(detail), failure.retryAfter);
     } else {
         _dispatch(Event::TransportFatalError, detail);
     }
@@ -568,8 +558,7 @@ void NTRIPManager::_applyConfiguration()
         return;
     }
     const Configuration& newConfig = _configuration;
-    const bool isActive =
-        (_connectionStatus == ConnectionStatus::Connecting || _connectionStatus == ConnectionStatus::Connected);
+    const bool isActive = (_connectionStatus == ConnectionStatus::Connecting || _connectionStatus == ConnectionStatus::Connected);
 
     if (!_isEnabled()) {
         _reconnectBackoff.reset();

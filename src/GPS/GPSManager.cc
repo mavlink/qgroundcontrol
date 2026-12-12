@@ -45,13 +45,11 @@ GPSManager::GPSManager(QObject* parent, RuntimeScheduler* scheduler)
     , _corrections(new GPSCorrectionManager(this, _scheduler))
     , _positionManager(new PositionManager(this, _scheduler))
     , _receiver(new GPSReceiver(this, _scheduler, receiverDependencies(_corrections, _positionManager)))
-    , _ntripManager(new NTRIPManager(this, _scheduler,
-                                     {.corrections = _corrections, .network = new QGCNetworkAvailabilityMonitor(this)}))
+    , _ntripManager(new NTRIPManager(this, _scheduler, {.corrections = _corrections, .network = new QGCNetworkAvailabilityMonitor(this)}))
     , _vehicleGga(new NTRIPVehicleGgaSource(_scheduler, this))
 {
     qCDebug(GPSManagerLog) << this;
-    _positionManager->setPlatformSourceFactory(
-        [](QObject* sourceParent) { return QGCCorePlugin::instance()->createPositionSource(sourceParent); });
+    _positionManager->setPlatformSourceFactory([](QObject* sourceParent) { return QGCCorePlugin::instance()->createPositionSource(sourceParent); });
     if (!scheduler) {
         // The last child, so the services it runs are destroyed before it.
         _scheduler->setParent(this);
@@ -119,13 +117,10 @@ void GPSManager::_initGgaSources()
     using Source = NTRIPGgaReporter::PositionSource;
     using Observation = std::optional<GPSObservation>;
     _vehicleGga->attach(_ntripManager);
-    _ntripManager->setGgaPositionProvider(
-        Source::RTKReceiver, [receiver = QPointer<GPSReceiver>(_receiver)]() -> Observation {
-            return receiver ? receiver->acceptedPositionObservation(GPSObservation::PositionUse::Gga) : std::nullopt;
-        });
-    _ntripManager->setGgaPositionProvider(
-        Source::GCSPosition, [positionManager = QPointer<PositionManager>(_positionManager)]() -> Observation {
-            return positionManager ? positionManager->acceptedObservation(GPSObservation::PositionUse::Gga)
-                                   : std::nullopt;
-        });
+    _ntripManager->setGgaPositionProvider(Source::RTKReceiver, [receiver = QPointer<GPSReceiver>(_receiver)]() -> Observation {
+        return receiver ? receiver->acceptedPositionObservation(GPSObservation::PositionUse::Gga) : std::nullopt;
+    });
+    _ntripManager->setGgaPositionProvider(Source::GCSPosition, [positionManager = QPointer<PositionManager>(_positionManager)]() -> Observation {
+        return positionManager ? positionManager->acceptedObservation(GPSObservation::PositionUse::Gga) : std::nullopt;
+    });
 }

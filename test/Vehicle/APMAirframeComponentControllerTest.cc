@@ -15,14 +15,11 @@ APMAirframeComponentControllerTest::APMAirframeComponentControllerTest()
 void APMAirframeComponentControllerTest::_downloadCompleteSlotsRestoreCursor()
 {
     // The test explicitly injects download and parse errors; all resulting showAppMessage logs are expected.
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg,
-                     QRegularExpression("Param file.*failed"));
+    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression("Param file.*failed"));
     // Invalid JSON parse warning from APMAirframeComponentController is expected.
-    ignoreLogMessage("AutoPilotPlugins.APMAirframeComponentController", QtWarningMsg,
-                     QRegularExpression("Unable to open json document"));
+    ignoreLogMessage("AutoPilotPlugins.APMAirframeComponentController", QtWarningMsg, QRegularExpression("Unable to open json document"));
     // Empty URL warning from QGCFileDownload when download_url is missing from JSON.
-    ignoreLogMessage("Utilities.QGCFileDownload", QtWarningMsg,
-                     QRegularExpression("Empty URL provided"));
+    ignoreLogMessage("Utilities.QGCFileDownload", QtWarningMsg, QRegularExpression("Empty URL provided"));
     APMAirframeComponentController controller(this);
 
     // Failure path for github metadata download should restore wait cursor.

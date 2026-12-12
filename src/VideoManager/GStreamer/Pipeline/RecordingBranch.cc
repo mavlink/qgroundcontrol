@@ -2,8 +2,9 @@
 
 #include <cerrno>
 #include <cstring>
-#include <gst/gst.h>
 #include <utility>
+
+#include <gst/gst.h>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QFile>
@@ -61,20 +62,17 @@ bool reportsFullStorage(const GError* error, const char* debug)
     if (g_error_matches(error, GST_RESOURCE_ERROR, GST_RESOURCE_ERROR_NO_SPACE_LEFT)) {
         return true;
     }
-    return g_error_matches(error, GST_RESOURCE_ERROR, GST_RESOURCE_ERROR_WRITE) && debug &&
-           (std::strstr(debug, g_strerror(ENOSPC)) != nullptr);
+    return g_error_matches(error, GST_RESOURCE_ERROR, GST_RESOURCE_ERROR_WRITE) && debug && (std::strstr(debug, g_strerror(ENOSPC)) != nullptr);
 }
 
 QString notFinalizedError()
 {
-    return QCoreApplication::translate("RecordingBranch",
-                                       "The recording was not finalized in time and may be incomplete.");
+    return QCoreApplication::translate("RecordingBranch", "The recording was not finalized in time and may be incomplete.");
 }
 
 void warnNotFinalized()
 {
-    qCWarning(GstVideoReceiverLog) << "Recording not finalized within"
-                                   << std::chrono::milliseconds(RecordingBranch::kFinalizeTimeout).count()
+    qCWarning(GstVideoReceiverLog) << "Recording not finalized within" << std::chrono::milliseconds(RecordingBranch::kFinalizeTimeout).count()
                                    << "ms; closing it (MP4/MOV stay playable up to the last moov update)";
 }
 
@@ -112,8 +110,7 @@ bool RecordingBranch::build()
 
     // Every frame must reach the muxer, so no time or buffer limit; storage that falls this far behind ends the
     // recording (_onQueueOverrun) instead of holding up the tee.
-    g_object_set(_head.queue(), "max-size-time", G_GUINT64_CONSTANT(0), "max-size-buffers", 0, "max-size-bytes",
-                 static_cast<guint>(kQueueMaxBytes), nullptr);
+    g_object_set(_head.queue(), "max-size-time", G_GUINT64_CONSTANT(0), "max-size-buffers", 0, "max-size-bytes", static_cast<guint>(kQueueMaxBytes), nullptr);
     _head.onOverrun(G_CALLBACK(_onQueueOverrun), this);
 
     // Preserve stream-start/caps/segment events while buffers are dropped. When recording
@@ -155,31 +152,31 @@ void RecordingBranch::onSourceStreaming()
 void RecordingBranch::_reconcile()
 {
     switch (_state) {
-        case State::Idle:
-            if (_requested && _streaming) {
-                _start(*_requested);
-            }
-            break;
-        case State::Recording:
-            if (_requested && (*_requested == _current)) {
-                _releaseSwitchHold();
-            } else if (_requested && _fileStarted.load(std::memory_order_acquire)) {
-                // A file with frames ends where the next one can begin, so the frames in between aren't lost: at the
-                // change of caps the stream is held at, or else at its next keyframe.
-                if (_capsHold.load(std::memory_order_acquire) != 0) {
-                    _end();
-                } else {
-                    _switchAtKeyframe();
-                }
-            } else if (!_requested && _fileStarted.load(std::memory_order_acquire)) {
-                _drain();
-            } else {
+    case State::Idle:
+        if (_requested && _streaming) {
+            _start(*_requested);
+        }
+        break;
+    case State::Recording:
+        if (_requested && (*_requested == _current)) {
+            _releaseSwitchHold();
+        } else if (_requested && _fileStarted.load(std::memory_order_acquire)) {
+            // A file with frames ends where the next one can begin, so the frames in between aren't lost: at the
+            // change of caps the stream is held at, or else at its next keyframe.
+            if (_capsHold.load(std::memory_order_acquire) != 0) {
                 _end();
+            } else {
+                _switchAtKeyframe();
             }
-            break;
-        case State::Draining:
-        case State::Finalizing:
-            break;
+        } else if (!_requested && _fileStarted.load(std::memory_order_acquire)) {
+            _drain();
+        } else {
+            _end();
+        }
+        break;
+    case State::Draining:
+    case State::Finalizing:
+        break;
     }
 }
 
@@ -192,12 +189,9 @@ void RecordingBranch::_start(Request request)
         inputCaps = GStreamer::adoptCaps(gst_pad_query_caps(valveSrc.get(), nullptr));
     }
 
-    const std::optional<VideoReceiver::FileFormat> container =
-        GStreamer::RecordingSink::containerFor(request.format, inputCaps.get());
+    const std::optional<VideoReceiver::FileFormat> container = GStreamer::RecordingSink::containerFor(request.format, inputCaps.get());
     if (container && (*container != request.format)) {
-        qCDebug(GstVideoReceiverLog) << "The container of" << request.file << "can't hold"
-                                     << PipelineStatsProbe::codecName(inputCaps.get()) << "video"
-                                     << _context.redactedUri;
+        qCDebug(GstVideoReceiverLog) << "The container of" << request.file << "can't hold" << PipelineStatsProbe::codecName(inputCaps.get()) << "video" << _context.redactedUri;
         // The listener's request for a file in that container starts it, from inside this call.
         _listener.onRecordingNeedsFormat(request.file, *container);
         if ((_state != State::Idle) || !_requested || (*_requested != request)) {
@@ -216,8 +210,7 @@ void RecordingBranch::_start(Request request)
     qCDebug(GstVideoReceiverLog) << "Starting recording" << request.file << _context.redactedUri;
 
     if (container != request.format) {
-        _failure = QCoreApplication::translate("RecordingBranch", "No recording format can hold %1 video.")
-                       .arg(PipelineStatsProbe::codecName(inputCaps.get()));
+        _failure = QCoreApplication::translate("RecordingBranch", "No recording format can hold %1 video.").arg(PipelineStatsProbe::codecName(inputCaps.get()));
         _finish(QString());
         return;
     }
@@ -231,8 +224,7 @@ void RecordingBranch::_start(Request request)
     TeeBranchHead::absorbFlowErrors(_fileSink.bin.get());
 
     gst_util_set_object_arg(G_OBJECT(_head.queue()), "leaky", "no");
-    if (!gst_bin_add(GST_BIN(_context.pipeline), _fileSink.bin.get()) ||
-        !gst_element_link(_head.valve(), _fileSink.bin.get())) {
+    if (!gst_bin_add(GST_BIN(_context.pipeline), _fileSink.bin.get()) || !gst_element_link(_head.valve(), _fileSink.bin.get())) {
         qCWarning(GstVideoReceiverLog) << "Failed to add the recording sink" << _context.redactedUri;
         _failure = QCoreApplication::translate("RecordingBranch", "Unable to add the recording sink.");
         _finish(QString());
@@ -251,16 +243,12 @@ void RecordingBranch::_start(Request request)
     // The file starts with a keyframe at t=0, so playback can decode from its first frame. The stream's first keyframe
     // lets it into the recorder, whose parser passes on nothing before a keyframe that comes with its parameter sets:
     // the first frame the file can hold.
-    const GStreamer::GstPadPtr parserSrc =
-        GStreamer::adoptPad(_fileSink.parser ? gst_element_get_static_pad(_fileSink.parser.get(), "src") : nullptr);
+    const GStreamer::GstPadPtr parserSrc = GStreamer::adoptPad(_fileSink.parser ? gst_element_get_static_pad(_fileSink.parser.get(), "src") : nullptr);
     const GStreamer::GstPadPtr valveSink = GStreamer::adoptPad(gst_element_get_static_pad(_head.valve(), "sink"));
-    const auto newWatch = [this]() {
-        return new RecordingWatch{.branch = this, .recording = _recording.load(std::memory_order_relaxed)};
-    };
+    const auto newWatch = [this]() { return new RecordingWatch{.branch = this, .recording = _recording.load(std::memory_order_relaxed)}; };
     const GDestroyNotify deleteWatch = [](gpointer watch) { delete static_cast<RecordingWatch*>(watch); };
     (void) _keyframeWatch.add(valveSrc.get(), GST_PAD_PROBE_TYPE_BUFFER, _keyframeProbe, this);
-    (void) _startWatch.add(parserSrc ? parserSrc.get() : valveSrc.get(), GST_PAD_PROBE_TYPE_BUFFER, _startProbe,
-                           newWatch(), deleteWatch);
+    (void) _startWatch.add(parserSrc ? parserSrc.get() : valveSrc.get(), GST_PAD_PROBE_TYPE_BUFFER, _startProbe, newWatch(), deleteWatch);
     (void) _capsWatch.add(valveSink.get(), GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, _capsProbe, newWatch(), deleteWatch);
 
     if (_switching || (_capsHold.load(std::memory_order_acquire) != 0)) {
@@ -280,12 +268,10 @@ void RecordingBranch::_switchAtKeyframe()
         return;
     }
     const GStreamer::GstPadPtr valveSrc = GStreamer::adoptPad(gst_element_get_static_pad(_head.valve(), "src"));
-    (void) _switchHold.add(
-        valveSrc.get(),
-        // GstPadProbeType is a flags type: NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
-        static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BLOCK | GST_PAD_PROBE_TYPE_BUFFER), _switchProbe,
-        new SwitchWatch{.branch = this, .hold = ++_switchHoldId},
-        [](gpointer watch) { delete static_cast<SwitchWatch*>(watch); });
+    (void) _switchHold.add(valveSrc.get(),
+                           // GstPadProbeType is a flags type: NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
+                           static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BLOCK | GST_PAD_PROBE_TYPE_BUFFER), _switchProbe,
+                           new SwitchWatch{.branch = this, .hold = ++_switchHoldId}, [](gpointer watch) { delete static_cast<SwitchWatch*>(watch); });
     _switching = true;
     // Not left to the stream: with a long GOP, or a camera that sends keyframes on request only, the current file
     // would go on growing meanwhile.
@@ -322,16 +308,13 @@ void RecordingBranch::_drain()
 
     const quint64 recording = _recording.load(std::memory_order_relaxed);
     const GStreamer::GstPadPtr valveSink = GStreamer::adoptPad(gst_element_get_static_pad(_head.valve(), "sink"));
-    (void) _drainWatch.add(valveSink.get(), GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, _drainProbe,
-                           new RecordingWatch{.branch = this, .recording = recording},
-                           [](gpointer watch) { delete static_cast<RecordingWatch*>(watch); });
+    (void) _drainWatch.add(valveSink.get(), GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, _drainProbe, new RecordingWatch{.branch = this, .recording = recording}, [](gpointer watch) {
+        delete static_cast<RecordingWatch*>(watch);
+    });
     // Closing the valve now would drop the backlog the queue holds for slow storage. The mark is serialized with the
     // frames, so sending it waits for the tee's streaming thread: not sent from here.
     const GStreamer::GstPadPtr queueSink = GStreamer::adoptPad(gst_element_get_static_pad(_head.queue(), "sink"));
-    GStreamer::sendEventAsync(
-        queueSink.get(),
-        gst_event_new_custom(GST_EVENT_CUSTOM_DOWNSTREAM,
-                             gst_structure_new(kEndMark, "recording", G_TYPE_UINT64, recording, nullptr)));
+    GStreamer::sendEventAsync(queueSink.get(), gst_event_new_custom(GST_EVENT_CUSTOM_DOWNSTREAM, gst_structure_new(kEndMark, "recording", G_TYPE_UINT64, recording, nullptr)));
     // Storage too slow to take the backlog in that time loses it, and the file is reported as not finalized.
     _finalizeTimer.start();
 }
@@ -486,8 +469,7 @@ void RecordingBranch::onBusError(GstMessage* message, const GError* error, const
         qCWarning(GstVideoReceiverLog) << "Recording error:" << text;
     }
     // GStreamer's text for it names the file, not the cause.
-    _failure = reportsFullStorage(error, debug) ? QCoreApplication::translate("RecordingBranch", "The storage is full.")
-                                                : text;
+    _failure = reportsFullStorage(error, debug) ? QCoreApplication::translate("RecordingBranch", "The storage is full.") : text;
     // The bus handler closed the valve already: a failing recorder ends the recording, not the stream.
     _finish(QString());
 }
@@ -531,8 +513,7 @@ void RecordingBranch::_onOverrun(quint64 recording)
     if ((recording != _recording.load(std::memory_order_relaxed)) || (_state != State::Recording)) {
         return;
     }
-    qCWarning(GstVideoReceiverLog) << "Recording storage too slow, its backlog is full; ending the recording"
-                                   << _current.file;
+    qCWarning(GstVideoReceiverLog) << "Recording storage too slow, its backlog is full; ending the recording" << _current.file;
     _end(QCoreApplication::translate("RecordingBranch", "The storage is too slow to keep up with the video."));
 }
 
@@ -573,16 +554,14 @@ void RecordingBranch::_checkStarted()
     qCWarning(GstVideoReceiverLog) << "No keyframe to start the recording with within" << timeout.count()
                                    << "ms of the stream's first one, as when keyframes come without their parameter"
                                    << "sets; ending the recording" << _current.file;
-    _end(
-        QCoreApplication::translate("RecordingBranch", "The video stream has no keyframe a recording can start from."));
+    _end(QCoreApplication::translate("RecordingBranch", "The video stream has no keyframe a recording can start from."));
 }
 
 void RecordingBranch::_checkHeaderSpace()
 {
     // A switch under way leaves the file soon enough. Until its second header update the muxer has its estimate from
     // the file's first frame alone: seconds, when that frame and the next arrived together.
-    if ((_state != State::Recording) || _switching || !_fileSink || !_openedReported ||
-        !_openedFor.hasExpired(_context.timings.recordingHeaderEstimateDelay.count())) {
+    if ((_state != State::Recording) || _switching || !_fileSink || !_openedReported || !_openedFor.hasExpired(_context.timings.recordingHeaderEstimateDelay.count())) {
         return;
     }
     GstElement* const muxer = _fileSink.muxer.get();
@@ -595,8 +574,7 @@ void RecordingBranch::_checkHeaderSpace()
     if (remainingNs >= static_cast<guint64>(std::chrono::nanoseconds(kHeaderSpaceMargin).count())) {
         return;
     }
-    qCDebug(GstVideoReceiverLog) << "Header space left for about" << (remainingNs / GST_SECOND) << "s in"
-                                 << _current.file;
+    qCDebug(GstVideoReceiverLog) << "Header space left for about" << (remainingNs / GST_SECOND) << "s in" << _current.file;
     _listener.onRecordingNeedsNewFile(_current.file);
 }
 
@@ -643,8 +621,7 @@ GstPadProbeReturn RecordingBranch::_startProbe(GstPad* pad, GstPadProbeInfo* inf
 
     // The offset applies to running time, which differs from the PTS when the segment doesn't start at 0.
     GstClockTime runningTime = GST_CLOCK_TIME_NONE;
-    if (const GStreamer::GstEventPtr segmentEvent =
-            GStreamer::adoptEvent(gst_pad_get_sticky_event(pad, GST_EVENT_SEGMENT, 0))) {
+    if (const GStreamer::GstEventPtr segmentEvent = GStreamer::adoptEvent(gst_pad_get_sticky_event(pad, GST_EVENT_SEGMENT, 0))) {
         const GstSegment* segment = nullptr;
         gst_event_parse_segment(segmentEvent.get(), &segment);
         if (segment && (segment->format == GST_FORMAT_TIME)) {
@@ -675,8 +652,7 @@ GstPadProbeReturn RecordingBranch::_capsProbe(GstPad* pad, GstPadProbeInfo* info
         return GST_PAD_PROBE_DROP;
     }
     // Until its file starts the recorder takes the caps as they come, and one change is held at a time.
-    if (!event || (GST_EVENT_TYPE(event) != GST_EVENT_CAPS) || !self->_fileStarted.load(std::memory_order_acquire) ||
-        (self->_capsHold.load(std::memory_order_acquire) != 0)) {
+    if (!event || (GST_EVENT_TYPE(event) != GST_EVENT_CAPS) || !self->_fileStarted.load(std::memory_order_acquire) || (self->_capsHold.load(std::memory_order_acquire) != 0)) {
         return GST_PAD_PROBE_OK;
     }
 
@@ -697,8 +673,7 @@ GstPadProbeReturn RecordingBranch::_capsProbe(GstPad* pad, GstPadProbeInfo* info
     self->_capsHold.store(
         gst_pad_add_probe(valveSrc.get(),
                           // A flags type: NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
-                          static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BLOCK | GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM),
-                          holdCapsEvent, gst_caps_ref(caps),
+                          static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BLOCK | GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM), holdCapsEvent, gst_caps_ref(caps),
                           [](gpointer held) { gst_caps_unref(static_cast<GstCaps*>(held)); }),
         std::memory_order_release);
     const quint64 recording = watch->recording;
@@ -730,8 +705,7 @@ GstPadProbeReturn RecordingBranch::_drainProbe(GstPad* pad, GstPadProbeInfo* inf
     }
     const auto* const watch = static_cast<const RecordingWatch*>(data);
     guint64 recording = 0;
-    if (gst_structure_get_uint64(gst_event_get_structure(event), "recording", &recording) &&
-        (recording == watch->recording)) {
+    if (gst_structure_get_uint64(gst_event_get_structure(event), "recording", &recording) && (recording == watch->recording)) {
         // Every frame queued ahead of the mark is in the recorder; what follows isn't the file's.
         if (const GStreamer::GstElementPtr valve = GStreamer::adoptElement(gst_pad_get_parent_element(pad))) {
             g_object_set(valve.get(), "drop", TRUE, nullptr);

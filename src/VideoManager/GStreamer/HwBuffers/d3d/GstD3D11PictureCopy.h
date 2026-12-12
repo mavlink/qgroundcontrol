@@ -5,9 +5,9 @@
 #if defined(QGC_HAS_GST_D3D_GPU_PATH)
 
 #include <d3d11.h>
-#include <private/qhwvideobuffer_p.h>
 
 #include <QtCore/QRect>
+#include <private/qhwvideobuffer_p.h>
 
 /// Copies of a picture out of a Direct3D 11 texture that holds more than it: a decoder's texture array or padded
 /// surface, or a texture opened from another device. For the render thread, on the device QRhi renders with.
@@ -23,8 +23,7 @@ bool hasEvenSizes(DXGI_FORMAT format);
 /// plane @p plane of @p old when that is a texture this function made with that layout, whose last read QRhi already
 /// queued on @p context, else a new one on @p device. AddRef'd; null when the texture can't be created. The caller
 /// keeps anyone else off @p context meanwhile.
-ID3D11Texture2D* copy(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11Texture2D* source, UINT slice,
-                      QRect picture, const QVideoFrameTexturesUPtr& old, int plane);
+ID3D11Texture2D* copy(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11Texture2D* source, UINT slice, QRect picture, const QVideoFrameTexturesUPtr& old, int plane);
 
 }  // namespace GstD3D11PictureCopy
 
