@@ -283,7 +283,7 @@ the whole project, also runs for `pyrightconfig.json`, `tools/pyproject.toml`, a
 lint configuration (`.vale.ini`, `.markdownlint*`, `.typos.toml`, `.pre-commit-config.yaml`,
 `tools/pre_commit.py`) likewise rechecks every English page with the docs hooks.
 
-Manual-stage hooks include the WIP file-mode, whitespace, EOF and QML checks, Vale, and the
+Manual-stage hooks include the WIP whitespace, EOF and QML checks, Vale, and the
 validators that download pinned tools (`renovate-config-validator`, `packer-validate`,
 `runs-on-lint`, which the WIP workflow runs only when their inputs change; Packer
 and the RunsOn CLI are the `build-config.json` pins, verified and cached in `.cache/tools/`), and

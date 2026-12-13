@@ -131,8 +131,6 @@ def test_build_precommit_args_places_hooks_before_options() -> None:
         (
             "required-wip",
             (
-                "check-shebang-scripts-are-executable",
-                "check-executables-have-shebangs",
                 "trailing-whitespace",
                 "end-of-file-fixer",
                 "qmllint",
@@ -178,10 +176,14 @@ def test_optional_findings_appear_in_the_job_summary(
     assert "Consider revising this sentence" in gh_summary.read_text(encoding="utf-8")
 
 
-def test_wip_and_optional_hooks_do_not_run_at_commit() -> None:
+def test_hook_categories_use_expected_stages() -> None:
     hooks = _hooks_by_id()
     for hook_id in (*pre_commit.WIP_HOOKS, *pre_commit.OPTIONAL_HOOKS, "trufflehog"):
         assert hooks[hook_id]["stages"] == ["manual"]
+    default_stages = load_yaml(".pre-commit-config.yaml")["default_stages"]
+    for hook_id in ("check-shebang-scripts-are-executable", "check-executables-have-shebangs"):
+        assert "pre-commit" in hooks[hook_id].get("stages", default_stages)
+        assert hook_id not in pre_commit.WIP_HOOKS
 
 
 @pytest.mark.parametrize(

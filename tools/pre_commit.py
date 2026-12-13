@@ -45,8 +45,6 @@ DOCS_FULL_SCAN_PATHSPECS = (
 # Manual-stage validators that download pinned tools.
 CI_MANUAL_HOOKS = ("renovate-config-validator", "packer-validate", "runs-on-lint")
 WIP_HOOKS = (
-    "check-shebang-scripts-are-executable",
-    "check-executables-have-shebangs",
     "trailing-whitespace",
     "end-of-file-fixer",
     "qmllint",
