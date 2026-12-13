@@ -744,6 +744,13 @@ void Fact::setMetaData(FactMetaData* metaData, bool setDefaultFromMetaData)
     _metaData = metaData;
     if (_metaData) {
         (void) connect(_metaData, &FactMetaData::appSettingsUnitsChanged, this, &Fact::_appSettingsUnitsChanged);
+
+        QVariant typedValue;
+        QString errorString;
+        QMutexLocker<QRecursiveMutex> locker(&_rawValueMutex);
+        if (_metaData->convertAndValidateRaw(_rawValue, true /* convertOnly */, typedValue, errorString)) {
+            _rawValue = typedValue;
+        }
     }
     if (setDefaultFromMetaData && metaData->defaultValueAvailable()) {
         setRawValue(rawDefaultValue());
