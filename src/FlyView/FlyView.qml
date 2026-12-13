@@ -77,6 +77,7 @@ Item {
                 occluders:              _mapOccluders
                 chromeTopMargin:        widgetLayer.y + _layerOccluders.topRight.y + _layerOccluders.topRight.height + _widgetMargin
                 chromeBottomMargin:     mapHolder.height - widgetLayer.y - Math.min(_layerOccluders.pipView.y, _layerOccluders.virtualJoystickLeft.y) + ScreenTools.defaultFontPixelWidth / 2
+                bannerTopInset:         toolbar.height + _widgetMargin + widgetLayer.mapControlsHeight
                 mapName:                "FlightDisplayView"
                 enabled:                !_is3DMode
                 visible:                !_is3DMode

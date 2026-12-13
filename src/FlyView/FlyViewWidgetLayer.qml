@@ -23,6 +23,10 @@ Item {
     property var    mapControl
     property var    viewer3DCameraController
 
+    // Height of the map's top-left camera/scale row, so the map can place
+    // transient notices below the controls instead of covering them.
+    readonly property real mapControlsHeight: mapScaleRow.coversMap ? mapScaleRow.height : 0
+
     property var    _activeVehicle:         QGroundControl.multiVehicleManager.activeVehicle
     property var    _planMasterController:  globals.planMasterControllerFlyView
     property var    _missionController:     _planMasterController.missionController

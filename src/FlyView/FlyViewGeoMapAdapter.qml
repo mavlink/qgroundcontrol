@@ -33,6 +33,7 @@ Item {
     property var occluders: []                               // Rects within the viewport covered by UI
     property real chromeTopMargin: 0     // Map controls on the right edge start below this
     property real chromeBottomMargin: 0  // Map overlays on the bottom left stay above this
+    property real bannerTopInset: 0      // View chrome above the map (toolbar + control row)
     property string mapName
 
     // The mapControl contract (center, zoomLevel, ...) is implemented by the map itself, see GeoMapView
@@ -119,9 +120,10 @@ Item {
         anchors.fill: parent
         followViewportRect: root.viewportRect
         followOccluders: root.occluders
-        // The Fly View toolbar is painted above the map subtree; keep the
-        // offline banner below it in the main view (not inside a PiP window).
-        bannerTopInset: root.pipMode ? 0 : ScreenTools.toolbarHeight
+        // The Fly View toolbar and control row are painted above the map subtree.
+        // PiP is too small for a wrapping notice, so the banner hides there.
+        bannerTopInset: root.bannerTopInset
+        showOfflineBanner: !root.pipMode && width >= ScreenTools.defaultFontPixelWidth * 30
 
         sharedZoom: !root.pipMode
         sharedHeading: !root.pipMode

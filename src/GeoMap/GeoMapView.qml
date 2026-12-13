@@ -46,6 +46,10 @@ GeoMap {
     // map's own control row and this inset.
     property real bannerTopInset: 0
 
+    // Views whose map is too small for a wrapping notice (e.g. picture-in-picture)
+    // can hide the banner entirely; the offline state remains in the settings UI.
+    property bool showOfflineBanner: true
+
     /// A polygon or polyline on this map is being traced with its tools: map clicks add its vertices
     property bool tracing: false
 
@@ -218,7 +222,7 @@ GeoMap {
         id: offlineBanner
         objectName: "mapOfflineBanner"
         z: 2
-        visible: !QGroundControl.mapEngineManager.networkAvailable
+        visible: root.showOfflineBanner && !QGroundControl.mapEngineManager.networkAvailable
         anchors.top: parent.top
         // Stay below the compass/2D-3D/scale row instead of covering it. When the
         // row is hidden, its implicit height is zero and only the margin applies.
