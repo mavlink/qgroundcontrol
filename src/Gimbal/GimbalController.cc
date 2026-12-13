@@ -18,7 +18,7 @@
 
 QGC_LOGGING_CATEGORY(GimbalControllerLog, "Gimbal.GimbalController")
 
-GimbalController::GimbalController(Vehicle *vehicle)
+GimbalController::GimbalController(Vehicle* vehicle)
     : QObject(vehicle)
     , _vehicle(vehicle)
     , _gimbals(new QmlObjectListModel(this))
@@ -42,7 +42,7 @@ void GimbalController::_initialConnectCompleted()
     _initialConnectComplete = true;
 }
 
-void GimbalController::setActiveGimbal(Gimbal *gimbal)
+void GimbalController::setActiveGimbal(Gimbal* gimbal)
 {
     if (!gimbal) {
         qCCritical(GimbalControllerLog) << "Set active gimbal: attempted to set a nullptr, returning";
@@ -56,7 +56,7 @@ void GimbalController::setActiveGimbal(Gimbal *gimbal)
     }
 }
 
-void GimbalController::_mavlinkMessageReceived(const mavlink_message_t &message)
+void GimbalController::_mavlinkMessageReceived(const mavlink_message_t& message)
 {
     if (!_initialConnectComplete) {
         return;
@@ -83,13 +83,13 @@ void GimbalController::_mavlinkMessageReceived(const mavlink_message_t &message)
     }
 }
 
-void GimbalController::_handleHeartbeat(const mavlink_message_t &message)
+void GimbalController::_handleHeartbeat(const mavlink_message_t& message)
 {
     if (!_potentialGimbalManagers.contains(message.compid)) {
         qCDebug(GimbalControllerLog) << "new potential gimbal manager component:" << message.compid;
     }
 
-    PotentialGimbalManager &gimbalManager = _potentialGimbalManagers[message.compid];
+    PotentialGimbalManager& gimbalManager = _potentialGimbalManagers[message.compid];
 
     // Note that we are working over potential gimbal managers here, instead of potential gimbals.
     // This is because we address the gimbal manager by compid, but a gimbal device might have an
@@ -101,14 +101,13 @@ void GimbalController::_handleHeartbeat(const mavlink_message_t &message)
     }
 }
 
-void GimbalController::_handleGimbalManagerInformation(const mavlink_message_t &message)
+void GimbalController::_handleGimbalManagerInformation(const mavlink_message_t& message)
 {
     mavlink_gimbal_manager_information_t information{};
     mavlink_msg_gimbal_manager_information_decode(&message, &information);
 
     if (information.gimbal_device_id == 0) {
-        qCWarning(GimbalControllerLog) << "_handleGimbalManagerInformation for invalid gimbal device:"
-                             << information.gimbal_device_id << ", from component id:" << message.compid;
+        qCWarning(GimbalControllerLog) << "_handleGimbalManagerInformation for invalid gimbal device:" << information.gimbal_device_id << ", from component id:" << message.compid;
         return;
     }
 
@@ -121,25 +120,24 @@ void GimbalController::_handleGimbalManagerInformation(const mavlink_message_t &
         gimbalIt = _potentialGimbals.insert(pairId, new Gimbal(this));
     }
 
-    Gimbal *const gimbal = gimbalIt.value();
+    Gimbal* const gimbal = gimbalIt.value();
     gimbal->setManagerCompid(message.compid);
     gimbal->setDeviceId(information.gimbal_device_id);
     gimbal->setCapabilityFlags(information.cap_flags);
 
     if (!gimbal->_receivedGimbalManagerInformation) {
-        qCDebug(GimbalControllerLog) << "gimbal manager with compId:" << message.compid
-                           << " is responsible for gimbal device:" << information.gimbal_device_id;
+        qCDebug(GimbalControllerLog) << "gimbal manager with compId:" << message.compid << " is responsible for gimbal device:" << information.gimbal_device_id;
     }
 
     gimbal->_receivedGimbalManagerInformation = true;
     // It is important to flag our potential gimbal manager as well, so we stop requesting gimbal_manger_information message
-    PotentialGimbalManager &gimbalManager = _potentialGimbalManagers[message.compid];
+    PotentialGimbalManager& gimbalManager = _potentialGimbalManagers[message.compid];
     gimbalManager.receivedGimbalManagerInformation = true;
 
     _checkComplete(*gimbal, pairId);
 }
 
-void GimbalController::_handleGimbalManagerStatus(const mavlink_message_t &message)
+void GimbalController::_handleGimbalManagerStatus(const mavlink_message_t& message)
 {
     mavlink_gimbal_manager_status_t status{};
     mavlink_msg_gimbal_manager_status_decode(&message, &status);
@@ -147,8 +145,8 @@ void GimbalController::_handleGimbalManagerStatus(const mavlink_message_t &messa
     // qCDebug(GimbalControllerLog) << "_handleGimbalManagerStatus for gimbal device:" << status.gimbal_device_id << ", component id:" << message.compid;
 
     if (status.gimbal_device_id == 0) {
-        qCDebug(GimbalControllerLog) << "gimbal manager with compId:" << message.compid
-        << "reported status of gimbal device id:" << status.gimbal_device_id << "which is not a valid gimbal device id";
+        qCDebug(GimbalControllerLog) << "gimbal manager with compId:" << message.compid << "reported status of gimbal device id:" << status.gimbal_device_id
+                                     << "which is not a valid gimbal device id";
         return;
     }
 
@@ -159,7 +157,7 @@ void GimbalController::_handleGimbalManagerStatus(const mavlink_message_t &messa
         gimbalIt = _potentialGimbals.insert(pairId, new Gimbal(this));
     }
 
-    Gimbal *const gimbal = gimbalIt.value();
+    Gimbal* const gimbal = gimbalIt.value();
     if (gimbal->deviceId()->rawValue().toUInt() == 0) {
         gimbal->setDeviceId(status.gimbal_device_id);
     } else if (gimbal->deviceId()->rawValue().toUInt() != status.gimbal_device_id) {
@@ -174,18 +172,14 @@ void GimbalController::_handleGimbalManagerStatus(const mavlink_message_t &messa
 
     // Only log this message once
     if (!gimbal->_receivedGimbalManagerStatus) {
-        qCDebug(GimbalControllerLog) << "_handleGimbalManagerStatus: gimbal manager with compId" << message.compid
-                                     << "is responsible for gimbal device" << status.gimbal_device_id;
+        qCDebug(GimbalControllerLog) << "_handleGimbalManagerStatus: gimbal manager with compId" << message.compid << "is responsible for gimbal device" << status.gimbal_device_id;
     }
 
     gimbal->_receivedGimbalManagerStatus = true;
 
-    const bool haveControl =
-        (status.primary_control_sysid == MAVLinkProtocol::instance()->getSystemId()) &&
-        (status.primary_control_compid == MAVLinkProtocol::getComponentId());
+    const bool haveControl = (status.primary_control_sysid == MAVLinkProtocol::instance()->getSystemId()) && (status.primary_control_compid == MAVLinkProtocol::getComponentId());
 
-    const bool othersHaveControl = !haveControl &&
-        (status.primary_control_sysid != 0 && status.primary_control_compid != 0);
+    const bool othersHaveControl = !haveControl && (status.primary_control_sysid != 0 && status.primary_control_compid != 0);
 
     if (gimbal->gimbalHaveControl() != haveControl) {
         gimbal->setGimbalHaveControl(haveControl);
@@ -198,7 +192,7 @@ void GimbalController::_handleGimbalManagerStatus(const mavlink_message_t &messa
     _checkComplete(*gimbal, pairId);
 }
 
-void GimbalController::_handleGimbalDeviceAttitudeStatus(const mavlink_message_t &message)
+void GimbalController::_handleGimbalDeviceAttitudeStatus(const mavlink_message_t& message)
 {
     mavlink_gimbal_device_attitude_status_t attitude_status{};
     mavlink_msg_gimbal_device_attitude_status_decode(&message, &attitude_status);
@@ -210,24 +204,22 @@ void GimbalController::_handleGimbalDeviceAttitudeStatus(const mavlink_message_t
         pairId.deviceId = message.compid;
 
         // We do a reverse lookup here
-        const auto foundGimbal = std::find_if(_potentialGimbals.begin(), _potentialGimbals.end(),
-                     [pairId](Gimbal *gimbal) { return (gimbal->deviceId()->rawValue().toUInt() == pairId.deviceId); });
+        const auto foundGimbal =
+            std::find_if(_potentialGimbals.begin(), _potentialGimbals.end(), [pairId](Gimbal* gimbal) { return (gimbal->deviceId()->rawValue().toUInt() == pairId.deviceId); });
 
         if (foundGimbal == _potentialGimbals.constEnd()) {
-            qCDebug(GimbalControllerLog) << "_handleGimbalDeviceAttitudeStatus for unknown device id:"
-                               << pairId.deviceId << "from component id:" << message.compid;
+            qCDebug(GimbalControllerLog) << "_handleGimbalDeviceAttitudeStatus for unknown device id:" << pairId.deviceId << "from component id:" << message.compid;
             return;
         }
 
         pairId.managerCompid = foundGimbal.key().managerCompid;
     } else if (attitude_status.gimbal_device_id <= 6) {
-         // If the gimbal_device_id field is set to 1-6, we must use this device id instead
+        // If the gimbal_device_id field is set to 1-6, we must use this device id instead
         pairId.deviceId = attitude_status.gimbal_device_id;
         pairId.managerCompid = message.compid;
     } else {
         // Otherwise, this is invalid and we don't know how to deal with it.
-        qCDebug(GimbalControllerLog) << "_handleGimbalDeviceAttitudeStatus for invalid device id: "
-                           << attitude_status.gimbal_device_id << " from component id: " << message.compid;
+        qCDebug(GimbalControllerLog) << "_handleGimbalDeviceAttitudeStatus for invalid device id: " << attitude_status.gimbal_device_id << " from component id: " << message.compid;
         return;
     }
 
@@ -236,7 +228,7 @@ void GimbalController::_handleGimbalDeviceAttitudeStatus(const mavlink_message_t
         gimbalIt = _potentialGimbals.insert(pairId, new Gimbal(this));
     }
 
-    Gimbal *const gimbal = gimbalIt.value();
+    Gimbal* const gimbal = gimbalIt.value();
 
     gimbal->setRetracted((attitude_status.flags & GIMBAL_DEVICE_FLAGS_RETRACT) > 0);
     gimbal->setYawLock((attitude_status.flags & GIMBAL_DEVICE_FLAGS_YAW_LOCK) > 0);
@@ -259,8 +251,7 @@ void GimbalController::_handleGimbalDeviceAttitudeStatus(const mavlink_message_t
     if (yawFrameFlagsInvalid != gimbal->_yawFrameFlagsInvalid) {
         gimbal->_yawFrameFlagsInvalid = yawFrameFlagsInvalid;
         if (yawFrameFlagsInvalid) {
-            qCWarning(GimbalControllerLog) << "GIMBAL_DEVICE_ATTITUDE_STATUS has both yaw frame flags set, ignoring them for device:"
-                                           << gimbal->deviceId()->rawValue().toUInt();
+            qCWarning(GimbalControllerLog) << "GIMBAL_DEVICE_ATTITUDE_STATUS has both yaw frame flags set, ignoring them for device:" << gimbal->deviceId()->rawValue().toUInt();
         }
     }
 
@@ -271,8 +262,7 @@ void GimbalController::_handleGimbalDeviceAttitudeStatus(const mavlink_message_t
     const float deltaYawDeg = deltaYawValid ? std::remainder(qRadiansToDegrees(attitude_status.delta_yaw), 360.0f) : qQNaN();
     if (deltaYawValid != gimbal->_deltaYawValid) {
         gimbal->_deltaYawValid = deltaYawValid;
-        qCDebug(GimbalControllerLog) << "delta_yaw heading source" << (deltaYawValid ? "available" : "unavailable")
-                                     << "for device:" << gimbal->deviceId()->rawValue().toUInt();
+        qCDebug(GimbalControllerLog) << "delta_yaw heading source" << (deltaYawValid ? "available" : "unavailable") << "for device:" << gimbal->deviceId()->rawValue().toUInt();
     }
     gimbal->setDeltaYaw(deltaYawDeg);
 
@@ -359,14 +349,12 @@ bool GimbalController::_requestGimbalInformation(uint8_t compid)
     // that it serializes with other request-message users targeting the same component
     // (a raw send collides with theirs in the command queue's duplicate-command check).
     _pendingInformationRequestCompId = compid;
-    _vehicle->requestMessage(_requestMessageResultHandler,
-                             this,
-                             compid,
-                             MAVLINK_MSG_ID_GIMBAL_MANAGER_INFORMATION);
+    _vehicle->requestMessage(_requestMessageResultHandler, this, compid, MAVLINK_MSG_ID_GIMBAL_MANAGER_INFORMATION);
     return true;
 }
 
-void GimbalController::_requestMessageResultHandler(void* resultHandlerData, MAV_RESULT result, VehicleTypes::RequestMessageResultHandlerFailureCode_t failureCode, const mavlink_message_t& message)
+void GimbalController::_requestMessageResultHandler(void* resultHandlerData, MAV_RESULT result, VehicleTypes::RequestMessageResultHandlerFailureCode_t failureCode,
+                                                    const mavlink_message_t& message)
 {
     Q_UNUSED(message);
 
@@ -380,9 +368,8 @@ void GimbalController::_requestMessageResultHandler(void* resultHandlerData, MAV
     }
 }
 
-void GimbalController::_requestDeviceInformationResultHandler(
-    void* resultHandlerData, MAV_RESULT result, VehicleTypes::RequestMessageResultHandlerFailureCode_t failureCode,
-    const mavlink_message_t& message)
+void GimbalController::_requestDeviceInformationResultHandler(void* resultHandlerData, MAV_RESULT result, VehicleTypes::RequestMessageResultHandlerFailureCode_t failureCode,
+                                                              const mavlink_message_t& message)
 {
     Q_UNUSED(resultHandlerData);
     Q_UNUSED(message);
@@ -390,12 +377,11 @@ void GimbalController::_requestDeviceInformationResultHandler(
     // Success is handled by the normal GIMBAL_DEVICE_INFORMATION message dispatch. The name is
     // optional, so on failure we keep showing the IDs.
     if (result != MAV_RESULT_ACCEPTED) {
-        qCDebug(GimbalControllerLog) << "GIMBAL_DEVICE_INFORMATION request failed - result:" << result
-                                     << "failureCode:" << failureCode;
+        qCDebug(GimbalControllerLog) << "GIMBAL_DEVICE_INFORMATION request failed - result:" << result << "failureCode:" << failureCode;
     }
 }
 
-void GimbalController::_checkComplete(Gimbal &gimbal, GimbalPairId pairId)
+void GimbalController::_checkComplete(Gimbal& gimbal, GimbalPairId pairId)
 {
     if (gimbal._isComplete) {
         // Already complete, nothing to do.
@@ -410,23 +396,17 @@ void GimbalController::_checkComplete(Gimbal &gimbal, GimbalPairId pairId)
     // Limit the rate of set message interval requests, per gimbal
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     const int statusRequestSpacingMs = QGC::runningUnitTests() ? kTestStatusRequestSpacingMs : kStatusRequestSpacingMs;
-    if (!gimbal._receivedGimbalManagerStatus && (gimbal._requestStatusRetries > 0) &&
-        (now - gimbal._lastStatusRequestMs > statusRequestSpacingMs)) {
+    if (!gimbal._receivedGimbalManagerStatus && (gimbal._requestStatusRetries > 0) && (now - gimbal._lastStatusRequestMs > statusRequestSpacingMs)) {
         gimbal._lastStatusRequestMs = now;
-        _vehicle->sendMavCommand(pairId.managerCompid,
-                                 MAV_CMD_SET_MESSAGE_INTERVAL,
-                                 false /* no error */,
-                                 MAVLINK_MSG_ID_GIMBAL_MANAGER_STATUS,
-                                 (gimbal._requestStatusRetries > 2) ? 0 : 5000000); // request default rate, if we don't succeed, last attempt is fixed 0.2 Hz instead
+        _vehicle->sendMavCommand(pairId.managerCompid, MAV_CMD_SET_MESSAGE_INTERVAL, false /* no error */, MAVLINK_MSG_ID_GIMBAL_MANAGER_STATUS,
+                                 (gimbal._requestStatusRetries > 2) ? 0 : 5000000);  // request default rate, if we don't succeed, last attempt is fixed 0.2 Hz instead
         --gimbal._requestStatusRetries;
-        qCDebug(GimbalControllerLog) << "attempt to set GIMBAL_MANAGER_STATUS message at"
-                           << (gimbal._requestStatusRetries > 2 ? "default rate" : "0.2 Hz") << "interval for device:"
-                           << gimbal.deviceId()->rawValue().toUInt() << "manager compID:" << pairId.managerCompid
-                           << ", retries remaining:" << gimbal._requestStatusRetries;
+        qCDebug(GimbalControllerLog) << "attempt to set GIMBAL_MANAGER_STATUS message at" << (gimbal._requestStatusRetries > 2 ? "default rate" : "0.2 Hz")
+                                     << "interval for device:" << gimbal.deviceId()->rawValue().toUInt() << "manager compID:" << pairId.managerCompid
+                                     << ", retries remaining:" << gimbal._requestStatusRetries;
     }
 
-    if (!gimbal._receivedGimbalDeviceAttitudeStatus && (gimbal._requestAttitudeRetries > 0) &&
-        gimbal._receivedGimbalManagerInformation && (pairId.deviceId != 0)) {
+    if (!gimbal._receivedGimbalDeviceAttitudeStatus && (gimbal._requestAttitudeRetries > 0) && gimbal._receivedGimbalManagerInformation && (pairId.deviceId != 0)) {
         // We request the attitude directly from the gimbal device component.
         // We can only do that once we have received the gimbal manager information
         // telling us which gimbal device it is responsible for.
@@ -435,11 +415,8 @@ void GimbalController::_checkComplete(Gimbal &gimbal, GimbalPairId pairId)
         if (gimbalDeviceCompid <= 6) {
             gimbalDeviceCompid = pairId.managerCompid;
         }
-        _vehicle->sendMavCommand(gimbalDeviceCompid,
-                                 MAV_CMD_SET_MESSAGE_INTERVAL,
-                                 false /* no error */,
-                                 MAVLINK_MSG_ID_GIMBAL_DEVICE_ATTITUDE_STATUS,
-                                 0 /* request default rate */);
+        _vehicle->sendMavCommand(
+            gimbalDeviceCompid, MAV_CMD_SET_MESSAGE_INTERVAL, false /* no error */, MAVLINK_MSG_ID_GIMBAL_DEVICE_ATTITUDE_STATUS, 0 /* request default rate */);
 
         --gimbal._requestAttitudeRetries;
     }
@@ -462,8 +439,7 @@ void GimbalController::_checkComplete(Gimbal &gimbal, GimbalPairId pairId)
             gimbalDeviceCompid = pairId.managerCompid;
         }
         // Use requestMessage so it serializes with other request-message users targeting this component.
-        _vehicle->requestMessage(_requestDeviceInformationResultHandler, nullptr, gimbalDeviceCompid,
-                                 MAVLINK_MSG_ID_GIMBAL_DEVICE_INFORMATION);
+        _vehicle->requestMessage(_requestDeviceInformationResultHandler, nullptr, gimbalDeviceCompid, MAVLINK_MSG_ID_GIMBAL_DEVICE_INFORMATION);
     }
 
     // If there is no current active gimbal, set this one as active
@@ -613,7 +589,8 @@ void GimbalController::tilt90Gimbal()
     }
 }
 
-void GimbalController::gimbalOnScreenControl(float panPct, float tiltPct, bool clickAndPoint, bool clickAndDrag, bool /*rateControl*/, bool /*retract*/, bool /*neutral*/, bool /*yawlock*/)
+void GimbalController::gimbalOnScreenControl(float panPct, float tiltPct, bool clickAndPoint, bool clickAndDrag, bool /*rateControl*/, bool /*retract*/, bool /*neutral*/,
+                                             bool /*yawlock*/)
 {
     // Pan and tilt comes as +-(0-1)
 
@@ -622,7 +599,7 @@ void GimbalController::gimbalOnScreenControl(float panPct, float tiltPct, bool c
         return;
     }
 
-    if (clickAndPoint) { // based on FOV
+    if (clickAndPoint) {  // based on FOV
         const float hFov = SettingsManager::instance()->gimbalControllerSettings()->cameraHFov()->rawValue().toFloat();
         const float vFov = SettingsManager::instance()->gimbalControllerSettings()->cameraVFov()->rawValue().toFloat();
 
@@ -637,7 +614,7 @@ void GimbalController::gimbalOnScreenControl(float panPct, float tiltPct, bool c
         } else {
             sendPitchBodyYaw(tiltDesired, panDesired, false);
         }
-    } else if (clickAndDrag) { // based on maximum speed
+    } else if (clickAndDrag) {  // based on maximum speed
         // Should send rate commands, but it seems for some reason it is not working on AP side.
         // Pitch works ok but yaw doesn't stop, it keeps like inertia, like if it was buffering the messages.
         // So we do a workaround with angle targets
@@ -669,21 +646,10 @@ void GimbalController::sendPitchBodyYaw(float pitch, float yaw, bool showError)
 
     // qCDebug(GimbalControllerLog) << "sendPitch: " << pitch << " BodyYaw: " << yaw;
 
-    const unsigned flags = GIMBAL_MANAGER_FLAGS_ROLL_LOCK
-                         | GIMBAL_MANAGER_FLAGS_PITCH_LOCK
-                         | GIMBAL_MANAGER_FLAGS_YAW_IN_VEHICLE_FRAME;
+    const unsigned flags = GIMBAL_MANAGER_FLAGS_ROLL_LOCK | GIMBAL_MANAGER_FLAGS_PITCH_LOCK | GIMBAL_MANAGER_FLAGS_YAW_IN_VEHICLE_FRAME;
 
-    _vehicle->sendMavCommand(
-        _activeGimbal->managerCompid()->rawValue().toUInt(),
-        MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW,
-        showError,
-        pitch,
-        yaw,
-        NAN,
-        NAN,
-        flags,
-        0,
-        _activeGimbal->deviceId()->rawValue().toUInt());
+    _vehicle->sendMavCommand(_activeGimbal->managerCompid()->rawValue().toUInt(), MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW, showError, pitch, yaw, NAN, NAN, flags, 0,
+                             _activeGimbal->deviceId()->rawValue().toUInt());
 }
 
 void GimbalController::sendPitchAbsoluteYaw(float pitch, float yaw, bool showError)
@@ -706,22 +672,10 @@ void GimbalController::sendPitchAbsoluteYaw(float pitch, float yaw, bool showErr
 
     // qCDebug() << "sendPitch: " << pitch << " absoluteYaw: " << yaw;
 
-    const unsigned flags = GIMBAL_MANAGER_FLAGS_ROLL_LOCK
-                         | GIMBAL_MANAGER_FLAGS_PITCH_LOCK
-                         | GIMBAL_MANAGER_FLAGS_YAW_LOCK
-                         | GIMBAL_MANAGER_FLAGS_YAW_IN_EARTH_FRAME;
+    const unsigned flags = GIMBAL_MANAGER_FLAGS_ROLL_LOCK | GIMBAL_MANAGER_FLAGS_PITCH_LOCK | GIMBAL_MANAGER_FLAGS_YAW_LOCK | GIMBAL_MANAGER_FLAGS_YAW_IN_EARTH_FRAME;
 
-    _vehicle->sendMavCommand(
-        _activeGimbal->managerCompid()->rawValue().toUInt(),
-        MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW,
-        showError,
-        pitch,
-        yaw,
-        NAN,
-        NAN,
-        flags,
-        0,
-        _activeGimbal->deviceId()->rawValue().toUInt());
+    _vehicle->sendMavCommand(_activeGimbal->managerCompid()->rawValue().toUInt(), MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW, showError, pitch, yaw, NAN, NAN, flags, 0,
+                             _activeGimbal->deviceId()->rawValue().toUInt());
 }
 
 void GimbalController::setGimbalRetract(bool set)
@@ -774,20 +728,15 @@ void GimbalController::sendGimbalRate(float pitch_rate_deg_s, float yaw_rate_deg
     }
 }
 
-void GimbalController::_sendGimbalAttitudeRates(float pitch_rate_deg_s,
-                                                float yaw_rate_deg_s)
+void GimbalController::_sendGimbalAttitudeRates(float pitch_rate_deg_s, float yaw_rate_deg_s)
 {
-
     auto sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
     if (!sharedLink) {
         qCDebug(GimbalControllerLog) << "_sendGimbalAttitudeRates: primary link gone!";
         return;
     }
 
-    uint32_t flags =
-        GIMBAL_MANAGER_FLAGS_ROLL_LOCK |
-        GIMBAL_MANAGER_FLAGS_PITCH_LOCK |
-        GIMBAL_MANAGER_FLAGS_YAW_IN_VEHICLE_FRAME;   // use vehicle/body frame
+    uint32_t flags = GIMBAL_MANAGER_FLAGS_ROLL_LOCK | GIMBAL_MANAGER_FLAGS_PITCH_LOCK | GIMBAL_MANAGER_FLAGS_YAW_IN_VEHICLE_FRAME;  // use vehicle/body frame
 
     // Preserve current yaw-lock state instead of changing it:
     if (_activeGimbal->yawLock()) {
@@ -798,19 +747,9 @@ void GimbalController::_sendGimbalAttitudeRates(float pitch_rate_deg_s,
     mavlink_message_t msg;
 
     mavlink_msg_gimbal_manager_set_attitude_pack_chan(
-        MAVLinkProtocol::instance()->getSystemId(),
-        MAVLinkProtocol::getComponentId(),
-        sharedLink->mavlinkChannel(),
-        &msg,
-        _vehicle->id(),
-        static_cast<uint8_t>(_activeGimbal->managerCompid()->rawValue().toUInt()),
-        flags,
-        static_cast<uint8_t>(_activeGimbal->deviceId()->rawValue().toUInt()),
-        qnan,
-        NAN,
-        qDegreesToRadians(pitch_rate_deg_s),
-        qDegreesToRadians(yaw_rate_deg_s)
-    );
+        MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _vehicle->id(),
+        static_cast<uint8_t>(_activeGimbal->managerCompid()->rawValue().toUInt()), flags, static_cast<uint8_t>(_activeGimbal->deviceId()->rawValue().toUInt()), qnan, NAN,
+        qDegreesToRadians(pitch_rate_deg_s), qDegreesToRadians(yaw_rate_deg_s));
 
     _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
 }
@@ -840,17 +779,9 @@ void GimbalController::sendPitchYawFlags(uint32_t flags)
 {
     const bool yaw_in_vehicle_frame = _yawInVehicleFrame(flags);
 
-    _vehicle->sendMavCommand(
-        _activeGimbal->managerCompid()->rawValue().toUInt(),
-        MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW,
-        true,
-        _activeGimbal->absolutePitch()->rawValue().toFloat(),
-        yaw_in_vehicle_frame ? _activeGimbal->bodyYaw()->rawValue().toFloat() : _activeGimbal->absoluteYaw()->rawValue().toFloat(),
-        NAN,
-        NAN,
-        flags,
-        0,
-        _activeGimbal->deviceId()->rawValue().toUInt());
+    _vehicle->sendMavCommand(_activeGimbal->managerCompid()->rawValue().toUInt(), MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW, true, _activeGimbal->absolutePitch()->rawValue().toFloat(),
+                             yaw_in_vehicle_frame ? _activeGimbal->bodyYaw()->rawValue().toFloat() : _activeGimbal->absoluteYaw()->rawValue().toFloat(), NAN, NAN, flags, 0,
+                             _activeGimbal->deviceId()->rawValue().toUInt());
 }
 
 void GimbalController::acquireGimbalControl()
@@ -866,15 +797,13 @@ void GimbalController::acquireGimbalControl()
     }
 
     _vehicle->sendMavCommand(
-        _activeGimbal->managerCompid()->rawValue().toUInt(),
-        MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE,
-        true,
-        MAVLinkProtocol::instance()->getSystemId(), // Set us in primary control.
-        MAVLinkProtocol::getComponentId(), // Set us in primary control
-        -1.f, // Leave secondary unchanged
-        -1.f, // Leave secondary unchanged
-        NAN, // Reserved
-        NAN, // Reserved
+        _activeGimbal->managerCompid()->rawValue().toUInt(), MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE, true,
+        MAVLinkProtocol::instance()->getSystemId(),  // Set us in primary control.
+        MAVLinkProtocol::getComponentId(),           // Set us in primary control
+        -1.f,                                        // Leave secondary unchanged
+        -1.f,                                        // Leave secondary unchanged
+        NAN,                                         // Reserved
+        NAN,                                         // Reserved
         _activeGimbal->deviceId()->rawValue().toUInt());
 }
 
@@ -886,14 +815,12 @@ void GimbalController::releaseGimbalControl()
     }
 
     _vehicle->sendMavCommand(
-        _activeGimbal->managerCompid()->rawValue().toUInt(),
-        MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE,
-        true,
-        -3.f, // Release primary control if we have control
-        -3.f, // Release primary control if we have control
-        -1.f, // Leave secondary control unchanged
-        -1.f, // Leave secondary control unchanged
-        NAN, // Reserved
-        NAN, // Reserved
+        _activeGimbal->managerCompid()->rawValue().toUInt(), MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE, true,
+        -3.f,  // Release primary control if we have control
+        -3.f,  // Release primary control if we have control
+        -1.f,  // Leave secondary control unchanged
+        -1.f,  // Leave secondary control unchanged
+        NAN,   // Reserved
+        NAN,   // Reserved
         _activeGimbal->deviceId()->rawValue().toUInt());
 }

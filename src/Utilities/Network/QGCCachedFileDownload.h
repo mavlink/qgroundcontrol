@@ -80,10 +80,10 @@ public:
     /// Construct with cache directory
     /// @param cacheDirectory Directory to store cached files
     /// @param parent Parent object
-    explicit QGCCachedFileDownload(const QString &cacheDirectory, QObject *parent = nullptr);
+    explicit QGCCachedFileDownload(const QString& cacheDirectory, QObject* parent = nullptr);
 
     /// Construct without cache directory (must call setCacheDirectory before use)
-    explicit QGCCachedFileDownload(QObject *parent = nullptr);
+    explicit QGCCachedFileDownload(QObject* parent = nullptr);
 
     ~QGCCachedFileDownload() override;
 
@@ -99,48 +99,48 @@ public:
     qint64 cacheSize() const;
 
     // Property setters
-    void setCacheDirectory(const QString &directory);
+    void setCacheDirectory(const QString& directory);
     void setMaxCacheSize(qint64 bytes);
 
     /// Check if a URL is cached and not expired
     /// @param url URL to check
     /// @param maxAgeSec Maximum age in seconds (0 = any age is valid)
     /// @return true if valid cached version exists
-    Q_INVOKABLE bool isCached(const QString &url, int maxAgeSec = 0) const;
+    Q_INVOKABLE bool isCached(const QString& url, int maxAgeSec = 0) const;
 
     /// Get the cached file path for a URL (empty if not cached)
     /// @param url URL to look up
     /// @return Path to a temporary file copy of cached data, or empty string.
     ///         Caller owns the temporary file and should remove it when no longer needed.
-    Q_INVOKABLE QString cachedPath(const QString &url) const;
+    Q_INVOKABLE QString cachedPath(const QString& url) const;
 
     /// Get cache entry age in seconds (-1 if not cached)
     /// @param url URL to look up
     /// @return Age in seconds, or -1 if not cached
-    Q_INVOKABLE int cacheAge(const QString &url) const;
+    Q_INVOKABLE int cacheAge(const QString& url) const;
 
     /// Get the underlying file downloader (for advanced configuration)
-    QGCFileDownload *fileDownloader() const { return _fileDownload; }
+    QGCFileDownload* fileDownloader() const { return _fileDownload; }
 
     /// Get the disk cache (for advanced configuration)
-    QNetworkDiskCache *diskCache() const { return _diskCache; }
+    QNetworkDiskCache* diskCache() const { return _diskCache; }
 
 public slots:
     /// Download a file with cache support
     /// @param url URL to download
     /// @param maxCacheAgeSec Maximum cache age in seconds (0 = any age is valid)
     /// @return true if download started successfully
-    bool download(const QString &url, int maxCacheAgeSec);
+    bool download(const QString& url, int maxCacheAgeSec);
 
     /// Download a file, always using cache if available (no expiration check)
     /// @param url URL to download
     /// @return true if download started successfully
-    bool downloadPreferCache(const QString &url);
+    bool downloadPreferCache(const QString& url);
 
     /// Download a file, bypassing cache entirely
     /// @param url URL to download
     /// @return true if download started successfully
-    bool downloadNoCache(const QString &url);
+    bool downloadNoCache(const QString& url);
 
     /// Cancel current download
     void cancel();
@@ -151,7 +151,7 @@ public slots:
     /// Remove a specific URL from cache
     /// @param url URL to remove
     /// @return true if removed successfully
-    bool removeFromCache(const QString &url);
+    bool removeFromCache(const QString& url);
 
 signals:
     /// Emitted when download progress changes
@@ -161,19 +161,19 @@ signals:
     void runningChanged(bool running);
 
     /// Emitted when error string changes
-    void errorStringChanged(const QString &errorString);
+    void errorStringChanged(const QString& errorString);
 
     /// Emitted when URL changes
-    void urlChanged(const QUrl &url);
+    void urlChanged(const QUrl& url);
 
     /// Emitted when local path changes
-    void localPathChanged(const QString &localPath);
+    void localPathChanged(const QString& localPath);
 
     /// Emitted when fromCache state changes
     void fromCacheChanged(bool fromCache);
 
     /// Emitted when cache directory changes
-    void cacheDirectoryChanged(const QString &directory);
+    void cacheDirectoryChanged(const QString& directory);
 
     /// Emitted when max cache size changes
     void maxCacheSizeChanged(qint64 bytes);
@@ -186,29 +186,28 @@ signals:
     /// @param localPath Path to downloaded/cached file
     /// @param errorMessage Error message (empty on success)
     /// @param fromCache true if result came from cache
-    void finished(bool success, const QString &localPath,
-                  const QString &errorMessage, bool fromCache);
+    void finished(bool success, const QString& localPath, const QString& errorMessage, bool fromCache);
 
     /// Emitted during download with byte counts
     void downloadProgress(qint64 bytesReceived, qint64 totalBytes);
 
 private slots:
-    void _onDownloadFinished(bool success, const QString &localPath, const QString &errorMessage);
+    void _onDownloadFinished(bool success, const QString& localPath, const QString& errorMessage);
     void _onDownloadProgress(qint64 bytesReceived, qint64 totalBytes);
 
 private:
-    void _initializeCache(const QString &directory);
+    void _initializeCache(const QString& directory);
     void _setRunning(bool running);
     void _setProgress(qreal progress);
-    void _setErrorString(const QString &error);
+    void _setErrorString(const QString& error);
     void _setFromCache(bool fromCache);
-    void _updateCacheTimestamp(const QString &url);
-    QDateTime _getCacheTimestamp(const QString &url) const;
-    bool _startDownload(const QString &url, bool forceNetwork, bool preferCache);
-    void _emitFinished(bool success, const QString &path, const QString &error);
+    void _updateCacheTimestamp(const QString& url);
+    QDateTime _getCacheTimestamp(const QString& url) const;
+    bool _startDownload(const QString& url, bool forceNetwork, bool preferCache);
+    void _emitFinished(bool success, const QString& path, const QString& error);
 
-    QGCFileDownload *_fileDownload = nullptr;
-    QNetworkDiskCache *_diskCache = nullptr;
+    QGCFileDownload* _fileDownload = nullptr;
+    QNetworkDiskCache* _diskCache = nullptr;
 
     QUrl _url;
     QString _localPath;

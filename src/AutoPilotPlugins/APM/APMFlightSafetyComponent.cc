@@ -1,12 +1,11 @@
 #include "APMFlightSafetyComponent.h"
-#include "Vehicle.h"
+
 #include "QGCMAVLink.h"
+#include "Vehicle.h"
 
-APMFlightSafetyComponent::APMFlightSafetyComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent)
+APMFlightSafetyComponent::APMFlightSafetyComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent)
     : VehicleComponent(vehicle, autopilot, AutoPilotPlugin::KnownSafetyVehicleComponent, parent)
-{
-
-}
+{}
 
 QString APMFlightSafetyComponent::vehicleConfigJson() const
 {

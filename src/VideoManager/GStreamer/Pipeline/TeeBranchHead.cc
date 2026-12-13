@@ -44,8 +44,7 @@ void TeeBranchHead::absorbFlowErrors(GstElement* part)
     // Wrapping the ghost pad's default functions is only right for a pad that still has them.
     if (!sink || !GST_IS_GHOST_PAD(sink.get()) || (GST_PAD_CHAINFUNC(sink.get()) != gst_proxy_pad_chain_default) ||
         (GST_PAD_CHAINLISTFUNC(sink.get()) != gst_proxy_pad_chain_list_default)) {
-        qCWarning(GstVideoReceiverLog) << "Unable to keep the flow errors of" << GST_OBJECT_NAME(part)
-                                       << "out of the tee";
+        qCWarning(GstVideoReceiverLog) << "Unable to keep the flow errors of" << GST_OBJECT_NAME(part) << "out of the tee";
         return;
     }
     gst_pad_set_chain_function(sink.get(), guardedChain);

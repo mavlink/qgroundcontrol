@@ -65,8 +65,7 @@ void NTRIPSourceTableController::fetch(const NTRIPConnectionConfig& config, cons
         const auto nowUs = _scheduler->nowUs();
         if (MonotonicClock::fresh(*_cacheStoredAtUs, nowUs, CACHE_TTL)) {
             qCDebug(NTRIPSourceTableControllerLog) << "Source table cache hit, age:"
-                                                   << std::chrono::duration_cast<std::chrono::milliseconds>(
-                                                          *MonotonicClock::age(*_cacheStoredAtUs, nowUs));
+                                                   << std::chrono::duration_cast<std::chrono::milliseconds>(*MonotonicClock::age(*_cacheStoredAtUs, nowUs));
             _sortCoord = sortCoord;
             _model->updateDistances(_sortCoord);
             _setFetchState(FetchStatus::Success, QString());
@@ -101,10 +100,8 @@ void NTRIPSourceTableController::_startFetch()
     connect(session, &NTRIPHttpSession::certificatePinned, this, &NTRIPSourceTableController::certificatePinned);
     connect(session, &NTRIPHttpSession::responseStarted, this, &NTRIPSourceTableController::_armFetchTimeout);
     connect(session, &NTRIPHttpSession::bodyReceived, this, &NTRIPSourceTableController::_readReply);
-    connect(session, &NTRIPHttpSession::failed, this,
-            [this](const NTRIPFailure& failure) { _finishFetch(failure.detail); });
-    connect(session, &NTRIPHttpSession::finished, this,
-            [this]() { _finishFetch(tr("Response does not contain a valid source table")); });
+    connect(session, &NTRIPHttpSession::failed, this, [this](const NTRIPFailure& failure) { _finishFetch(failure.detail); });
+    connect(session, &NTRIPHttpSession::finished, this, [this]() { _finishFetch(tr("Response does not contain a valid source table")); });
     _armFetchTimeout();
     if (const QString openError = session->open(_lastFetchConfig); !openError.isEmpty()) {
         _finishFetch(openError);

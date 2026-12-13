@@ -37,9 +37,7 @@ RTCMMAVLink::Output makeOutput(const std::shared_ptr<LinkInterface>& link)
             std::memcpy(payload.data, packet.data.constData(), packet.data.size());
         }
         mavlink_message_t message{};
-        mavlink_msg_gps_rtcm_data_encode_chan(MAVLinkProtocol::instance()->getSystemId(),
-                                              MAVLinkProtocol::getComponentId(), target->mavlinkChannel(), &message,
-                                              &payload);
+        mavlink_msg_gps_rtcm_data_encode_chan(MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), target->mavlinkChannel(), &message, &payload);
         target->sendMessageThreadSafe(message);
         return true;
     };

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <atomic>
 #include <functional>
 #include <memory>
 
@@ -13,9 +15,6 @@
 #include <QtCore/QVariantList>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
-
-#include <array>
-#include <atomic>
 
 #include "QGCMAVLink.h"
 #include "VehicleFactGroup.h"
@@ -116,23 +115,21 @@ class Vehicle : public VehicleFactGroup, public VehicleTypes
     friend class GimbalController;                  // Allow GimbalController to call _addFactGroup
 
 public:
-    Vehicle(LinkInterface* link, quint32 vehicleId, int defaultComponentId, MAV_AUTOPILOT firmwareType,
-            MAV_TYPE vehicleType, QObject* parent = nullptr);
+    Vehicle(LinkInterface* link, quint32 vehicleId, int defaultComponentId, MAV_AUTOPILOT firmwareType, MAV_TYPE vehicleType, QObject* parent = nullptr);
 
     // Pass these into the offline constructor to create an offline vehicle which tracks the offline vehicle settings.
     // Keep these as valid enum values to avoid UBSan failures on enum loads/comparisons.
     // Use ENUM_END sentinels — no real component should report these values.
-    static const MAV_AUTOPILOT    MAV_AUTOPILOT_TRACK = MAV_AUTOPILOT_ENUM_END;
-    static const MAV_TYPE         MAV_TYPE_TRACK = MAV_TYPE_ENUM_END;
+    static const MAV_AUTOPILOT MAV_AUTOPILOT_TRACK = MAV_AUTOPILOT_ENUM_END;
+    static const MAV_TYPE MAV_TYPE_TRACK = MAV_TYPE_ENUM_END;
 
     // The following is used to create a disconnected Vehicle for use while offline editing.
-    Vehicle(MAV_AUTOPILOT           firmwareType,
-            MAV_TYPE                vehicleType,
-            QObject*                parent = nullptr);
+    Vehicle(MAV_AUTOPILOT firmwareType, MAV_TYPE vehicleType, QObject* parent = nullptr);
 
     ~Vehicle();
 
-    enum CheckList {
+    enum CheckList
+    {
         CheckListNotSetup = 0,
         CheckListPassed,
         CheckListFailed,
@@ -267,7 +264,7 @@ public:
     // clang-format on
 
     /// Resets link status counters
-    Q_INVOKABLE void resetCounters  ();
+    Q_INVOKABLE void resetCounters();
 
     Q_INVOKABLE void virtualTabletJoystickValue(double roll, double pitch, double yaw, double thrust);
 
@@ -303,7 +300,7 @@ public:
 
     /// Command vehicle to change yaw
     ///     @param coordinate to rotate towards
-    Q_INVOKABLE void guidedModeChangeHeading(const QGeoCoordinate &headingCoord);
+    Q_INVOKABLE void guidedModeChangeHeading(const QGeoCoordinate& headingCoord);
 
     /// Command vehicle to change groundspeed
     ///     @param groundspeed Target horizontal groundspeed
@@ -322,7 +319,7 @@ public:
     ///     @param centerCoord ROI location (altitude within the coordinate is ignored)
     ///     @param relativeAltitudeMeters ROI altitude in meters above home
     /// @return true: ROI command sent, false: unable to send
-    Q_INVOKABLE bool guidedModeROI(const QGeoCoordinate &centerCoord, double relativeAltitudeMeters);
+    Q_INVOKABLE bool guidedModeROI(const QGeoCoordinate& centerCoord, double relativeAltitudeMeters);
     Q_INVOKABLE void stopGuidedModeROI();
 
     /// Command vehicle to pause at current location. If vehicle supports guide mode, vehicle will be left
@@ -380,7 +377,8 @@ public:
     ///     @param timeoutSec Disabled motor after this amount of time
     Q_INVOKABLE void motorTest(int motor, int percent, int timeoutSecs, bool showError);
 
-    enum PIDTuningTelemetryMode {
+    enum PIDTuningTelemetryMode
+    {
         ModeDisabled,
         ModeRateAndAttitude,
         ModeVelocityAndPosition,
@@ -390,7 +388,7 @@ public:
 
     Q_INVOKABLE void setPIDTuningTelemetryMode(PIDTuningTelemetryMode mode);
 
-    Q_INVOKABLE void forceArm           ();
+    Q_INVOKABLE void forceArm();
 
     /// Sends PARAM_MAP_RC message to vehicle
     Q_INVOKABLE void sendParamMapRC(const QString& paramName, double scale, double centerValue, int tuningID, double minValue, double maxValue);
@@ -409,21 +407,21 @@ public:
 
     Q_INVOKABLE QVariant expandedToolbarIndicatorSource(const QString& indicatorName);
 
-    bool    isInitialConnectComplete() const;
-    QString gotoFlightMode          () const;
+    bool isInitialConnectComplete() const;
+    QString gotoFlightMode() const;
 
     VehicleSupports* supports() { return _vehicleSupports; }
 
     /// nullptr for the offline editing vehicle, which has nothing to be ready for
     VehicleReadiness* readiness() { return _readiness; }
-    bool    hasGripper              () const;
+    bool hasGripper() const;
     bool haveMRSpeedLimits() const { return _multirotor_speed_limits_available; }
     bool haveFWSpeedLimits() const { return _fixed_wing_airspeed_limits_available; }
 
     // Property accessors
 
     QGeoCoordinate coordinate() { return _coordinate; }
-    QGeoCoordinate armedPosition    () { return _armedPosition; }
+    QGeoCoordinate armedPosition() { return _armedPosition; }
 
     qreal getInitialGCSPressure() const { return _initialGCSPressure; }
     qreal getInitialGCSTemperature() const { return _initialGCSTemperature; }
@@ -432,14 +430,16 @@ public:
 
     void updateFlightDistance(double distance);
 
-    void sendJoystickDataThreadSafe (float roll, float pitch, float yaw, float thrust, quint16 buttons, quint16 buttons2, float pitchExtension, float rollExtension, float aux1, float aux2, float aux3, float aux4, float aux5, float aux6);
+    void sendJoystickDataThreadSafe(float roll, float pitch, float yaw, float thrust, quint16 buttons, quint16 buttons2, float pitchExtension, float rollExtension, float aux1,
+                                    float aux2, float aux3, float aux4, float aux5, float aux6);
     /// Sends RC_CHANNELS_OVERRIDE for joystick aux axes mapped to RC channels 5–10 only.
-    static constexpr int kAuxRcOverrideChannelCount = 6; ///< Number of RC channels overridden (channels 5–10)
-    void sendJoystickAuxRcOverrideThreadSafe(const std::array<uint16_t, kAuxRcOverrideChannelCount> &channelValues, const std::array<bool, kAuxRcOverrideChannelCount> &channelEnabled, bool useRcOverride);
+    static constexpr int kAuxRcOverrideChannelCount = 6;  ///< Number of RC channels overridden (channels 5–10)
+    void sendJoystickAuxRcOverrideThreadSafe(const std::array<uint16_t, kAuxRcOverrideChannelCount>& channelValues,
+                                             const std::array<bool, kAuxRcOverrideChannelCount>& channelEnabled, bool useRcOverride);
 
     // Property accesors
     quint32 id() const { return _systemID; }
-    int compId() const{ return _compID; }
+    int compId() const { return _compID; }
     MAV_AUTOPILOT firmwareType() const { return _firmwareType; }
     MAV_TYPE vehicleType() const { return _vehicleType; }
     QGCMAVLink::VehicleClass_t vehicleClass(void) const { return QGCMAVLink::vehicleClass(_vehicleType); }
@@ -459,17 +459,16 @@ public:
     /// Provides access to the Firmware Plugin for this Vehicle
     FirmwarePlugin* firmwarePlugin() { return _firmwarePlugin; }
 
-
     QGeoCoordinate homePosition();
 
-    bool armed              () const{ return _armed; }
-    void setArmed           (bool armed, bool showError);
-    void setArmedShowError  (bool armed) { setArmed(armed, true); }
+    bool armed() const { return _armed; }
+    void setArmed(bool armed, bool showError);
+    void setArmedShowError(bool armed) { setArmed(armed, true); }
 
-    bool flightModeSetAvailable             ();
-    QStringList flightModes                 ();
-    QString flightMode                      () const;
-    void setFlightMode                      (const QString& flightMode);
+    bool flightModeSetAvailable();
+    QStringList flightModes();
+    QString flightMode() const;
+    void setFlightMode(const QString& flightMode);
 
     bool airship() const;
 
@@ -482,14 +481,12 @@ public:
     bool sub() const;
     bool spacecraft() const;
 
-
-
     void setGuidedMode(bool guidedMode);
 
     QString prearmError() const { return _prearmError; }
     void setPrearmError(const QString& prearmError);
 
-    QmlObjectListModel* cameraTriggerPoints ();
+    QmlObjectListModel* cameraTriggerPoints();
 
     //-- Mavlink Logging
     void startMavlinkLog();
@@ -505,101 +502,101 @@ public:
     void trackFirmwareVehicleTypeChanges(void);
     void stopTrackingFirmwareVehicleTypeChanges(void);
 
-    float           latitude                    () { return static_cast<float>(_coordinate.latitude()); }
-    float           longitude                   () { return static_cast<float>(_coordinate.longitude()); }
-    bool            px4Firmware                 () const { return _firmwareType == MAV_AUTOPILOT_PX4; }
-    bool            apmFirmware                 () const { return _firmwareType == MAV_AUTOPILOT_ARDUPILOTMEGA; }
-    bool            genericFirmware             () const { return !px4Firmware() && !apmFirmware(); }
-    uint            messagesReceived            () const{ return _messagesReceived; }
-    uint            messagesSent                () const{ return _messagesSent; }
-    uint            messagesLost                () const{ return _messagesLost; }
+    float latitude() { return static_cast<float>(_coordinate.latitude()); }
+    float longitude() { return static_cast<float>(_coordinate.longitude()); }
+    bool px4Firmware() const { return _firmwareType == MAV_AUTOPILOT_PX4; }
+    bool apmFirmware() const { return _firmwareType == MAV_AUTOPILOT_ARDUPILOTMEGA; }
+    bool genericFirmware() const { return !px4Firmware() && !apmFirmware(); }
+    uint messagesReceived() const { return _messagesReceived; }
+    uint messagesSent() const { return _messagesSent; }
+    uint messagesLost() const { return _messagesLost; }
 
     bool underway() const { return _underway; }
 
     bool airborne() const { return _airborne; }
 
-    bool            landing                     () const { return _landing; }
-    bool            guidedMode                  () const;
-    bool            inFwdFlight                 () const;
-    bool            vtolInFwdFlight             () const { return _vtolInFwdFlight; }
-    uint8_t         baseMode                    () const { return _base_mode; }
-    uint32_t        customMode                  () const { return _custom_mode; }
+    bool landing() const { return _landing; }
+    bool guidedMode() const;
+    bool inFwdFlight() const;
+    bool vtolInFwdFlight() const { return _vtolInFwdFlight; }
+    uint8_t baseMode() const { return _base_mode; }
+    uint32_t customMode() const { return _custom_mode; }
     /// Custom mode used for health/arming-check mode-group lookups: prefers the
     /// user-intention mode reported via CURRENT_MODE, falling back to HEARTBEAT.
-    uint32_t        effectiveCustomMode         () const { return _has_custom_mode_user_intention ? _custom_mode_user_intention : _custom_mode; }
-    bool            isOfflineEditingVehicle     () const { return _offlineEditingVehicle; }
-    int             sensorsPresentBits          () const { return static_cast<int>(_onboardControlSensorsPresent); }
-    int             sensorsEnabledBits          () const { return static_cast<int>(_onboardControlSensorsEnabled); }
-    int             sensorsHealthBits           () const { return static_cast<int>(_onboardControlSensorsHealth); }
-    int             sensorsUnhealthyBits        () const { return static_cast<int>(_onboardControlSensorsUnhealthy); }
-    QString         missionFlightMode           () const;
-    QString         pauseFlightMode             () const;
-    QString         rtlFlightMode               () const;
-    QString         smartRTLFlightMode          () const;
-    QString         landFlightMode              () const;
-    QString         takeControlFlightMode       () const;
-    QString         followFlightMode            () const;
-    QString         motorDetectionFlightMode    () const;
-    QString         stabilizedFlightMode        () const;
-    double          defaultCruiseSpeed          () const { return _defaultCruiseSpeed; }
-    double          defaultHoverSpeed           () const { return _defaultHoverSpeed; }
-    QString         firmwareTypeString          () const;
-    QString         vehicleTypeString           () const;
-    bool            autoDisarm                  ();
-    bool            orbitActive                 () const { return _orbitActive; }
-    QGCMapCircle*   orbitMapCircle              () { return _orbitMapCircle.get(); }
-    bool            readyToFlyAvailable         () const{ return _readyToFlyAvailable; }
-    bool            readyToFly                  () const{ return _readyToFly; }
-    bool            allSensorsHealthy           () const{ return _allSensorsHealthy; }
-    QObject*        sysStatusSensorInfo         ();
-    bool            requiresGpsFix              () const { return static_cast<bool>(_onboardControlSensorsPresent & MAV_SYS_STATUS_SENSOR_GPS); }
-    bool            rebootRequired              () const { return _rebootRequired; }
-    QString         newStableFirmwareVersion    () const { return _newStableFirmwareVersion; }
-    bool            newStableFirmwareVersionAcknowledged() const { return _newStableFirmwareVersionAcknowledged; }
-    bool            hilMode                     () const { return _base_mode & MAV_MODE_FLAG_HIL_ENABLED; }
-    Actuators*      actuators                   () const { return _actuators; }
+    uint32_t effectiveCustomMode() const { return _has_custom_mode_user_intention ? _custom_mode_user_intention : _custom_mode; }
+    bool isOfflineEditingVehicle() const { return _offlineEditingVehicle; }
+    int sensorsPresentBits() const { return static_cast<int>(_onboardControlSensorsPresent); }
+    int sensorsEnabledBits() const { return static_cast<int>(_onboardControlSensorsEnabled); }
+    int sensorsHealthBits() const { return static_cast<int>(_onboardControlSensorsHealth); }
+    int sensorsUnhealthyBits() const { return static_cast<int>(_onboardControlSensorsUnhealthy); }
+    QString missionFlightMode() const;
+    QString pauseFlightMode() const;
+    QString rtlFlightMode() const;
+    QString smartRTLFlightMode() const;
+    QString landFlightMode() const;
+    QString takeControlFlightMode() const;
+    QString followFlightMode() const;
+    QString motorDetectionFlightMode() const;
+    QString stabilizedFlightMode() const;
+    double defaultCruiseSpeed() const { return _defaultCruiseSpeed; }
+    double defaultHoverSpeed() const { return _defaultHoverSpeed; }
+    QString firmwareTypeString() const;
+    QString vehicleTypeString() const;
+    bool autoDisarm();
+    bool orbitActive() const { return _orbitActive; }
+    QGCMapCircle* orbitMapCircle() { return _orbitMapCircle.get(); }
+    bool readyToFlyAvailable() const { return _readyToFlyAvailable; }
+    bool readyToFly() const { return _readyToFly; }
+    bool allSensorsHealthy() const { return _allSensorsHealthy; }
+    QObject* sysStatusSensorInfo();
+    bool requiresGpsFix() const { return static_cast<bool>(_onboardControlSensorsPresent & MAV_SYS_STATUS_SENSOR_GPS); }
+    bool rebootRequired() const { return _rebootRequired; }
+    QString newStableFirmwareVersion() const { return _newStableFirmwareVersion; }
+    bool newStableFirmwareVersionAcknowledged() const { return _newStableFirmwareVersionAcknowledged; }
+    bool hilMode() const { return _base_mode & MAV_MODE_FLAG_HIL_ENABLED; }
+    Actuators* actuators() const { return _actuators; }
     VehicleSigningController* signingController() { return _signingController; }
     const VehicleSigningController* signingController() const { return _signingController; }
 
     const StandardModes* standardModes() const { return _standardModes; }
 
-    void startCalibration   (QGCMAVLink::CalibrationType calType);
-    void stopCalibration    (bool showError);
+    void startCalibration(QGCMAVLink::CalibrationType calType);
+    void stopCalibration(bool showError);
 
     FactGroup* vehicleFactGroup() { return _vehicleFactGroup; }
 
     VehicleGPSFactGroup* gpsFactGroup();
     VehicleGPSFactGroup* gps2FactGroup();
-    FactGroup* windFactGroup                ();
-    FactGroup* vibrationFactGroup           ();
-    FactGroup* temperatureFactGroup         ();
-    FactGroup* clockFactGroup               ();
-    FactGroup* setpointFactGroup            ();
-    FactGroup* distanceSensorFactGroup      ();
-    FactGroup* localPositionFactGroup       ();
+    FactGroup* windFactGroup();
+    FactGroup* vibrationFactGroup();
+    FactGroup* temperatureFactGroup();
+    FactGroup* clockFactGroup();
+    FactGroup* setpointFactGroup();
+    FactGroup* distanceSensorFactGroup();
+    FactGroup* localPositionFactGroup();
     FactGroup* localPositionSetpointFactGroup();
-    FactGroup* estimatorStatusFactGroup     ();
-    FactGroup* terrainFactGroup             ();
-    FactGroup* hygrometerFactGroup          ();
-    FactGroup* generatorFactGroup           ();
-    FactGroup* efiFactGroup                 ();
-    FactGroup* radioStatusFactGroup         ();
-    FactGroup* rpmFactGroup                 ();
+    FactGroup* estimatorStatusFactGroup();
+    FactGroup* terrainFactGroup();
+    FactGroup* hygrometerFactGroup();
+    FactGroup* generatorFactGroup();
+    FactGroup* efiFactGroup();
+    FactGroup* radioStatusFactGroup();
+    FactGroup* rpmFactGroup();
 
-    QmlObjectListModel* batteries           ();
-    QmlObjectListModel* escs                ();
+    QmlObjectListModel* batteries();
+    QmlObjectListModel* escs();
 
-    MissionManager*                 missionManager      () { return _missionManager; }
-    GeoFenceManager*                geoFenceManager     () { return _geoFenceManager; }
-    RallyPointManager*              rallyPointManager   () { return _rallyPointManager; }
-    ParameterManager*               parameterManager    () { return _parameterManager; }
-    ParameterManager*               parameterManager    () const { return _parameterManager; }
-    VehicleLinkManager*             vehicleLinkManager  () { return _vehicleLinkManager; }
-    FTPManager*                     ftpManager          () { return _ftpManager; }
-    ComponentInformationManager*    compInfoManager     () { return _componentInformationManager; }
-    VehicleObjectAvoidance*         objectAvoidance     () { return _objectAvoidance; }
-    Autotune*                       autotune            () const { return _autotune; }
-    RemoteIDManager*                remoteIDManager     () { return _remoteIDManager; }
+    MissionManager* missionManager() { return _missionManager; }
+    GeoFenceManager* geoFenceManager() { return _geoFenceManager; }
+    RallyPointManager* rallyPointManager() { return _rallyPointManager; }
+    ParameterManager* parameterManager() { return _parameterManager; }
+    ParameterManager* parameterManager() const { return _parameterManager; }
+    VehicleLinkManager* vehicleLinkManager() { return _vehicleLinkManager; }
+    FTPManager* ftpManager() { return _ftpManager; }
+    ComponentInformationManager* compInfoManager() { return _componentInformationManager; }
+    VehicleObjectAvoidance* objectAvoidance() { return _objectAvoidance; }
+    Autotune* autotune() const { return _autotune; }
+    RemoteIDManager* remoteIDManager() { return _remoteIDManager; }
 
     static void showCommandAckError(const mavlink_command_ack_t& ack);
 
@@ -609,9 +606,12 @@ public:
     ///     @param command MAV_CMD to send
     ///     @param showError true: Display error to user if command failed, false:  no error shown
     /// Signals: mavCommandResult on success or failure
-    void sendMavCommand(int compId, MAV_CMD command, bool showError, float param1 = 0.0f, float param2 = 0.0f, float param3 = 0.0f, float param4 = 0.0f, float param5 = 0.0f, float param6 = 0.0f, float param7 = 0.0f);
-    void sendMavCommandDelayed(int compId, MAV_CMD command, bool showError, int milliseconds, float param1 = 0.0f, float param2 = 0.0f, float param3 = 0.0f, float param4 = 0.0f, float param5 = 0.0f, float param6 = 0.0f, float param7 = 0.0f);
-    void sendMavCommandInt(int compId, MAV_CMD command, MAV_FRAME frame, bool showError, float param1, float param2, float param3, float param4, double param5, double param6, float param7);
+    void sendMavCommand(int compId, MAV_CMD command, bool showError, float param1 = 0.0f, float param2 = 0.0f, float param3 = 0.0f, float param4 = 0.0f, float param5 = 0.0f,
+                        float param6 = 0.0f, float param7 = 0.0f);
+    void sendMavCommandDelayed(int compId, MAV_CMD command, bool showError, int milliseconds, float param1 = 0.0f, float param2 = 0.0f, float param3 = 0.0f, float param4 = 0.0f,
+                               float param5 = 0.0f, float param6 = 0.0f, float param7 = 0.0f);
+    void sendMavCommandInt(int compId, MAV_CMD command, MAV_FRAME frame, bool showError, float param1, float param2, float param3, float param4, double param5, double param6,
+                           float param7);
 
     ///
     /// \brief isMavCommandPending
@@ -630,42 +630,34 @@ public:
     bool isMavCommandPending(int targetCompId, MAV_CMD command);
 
     /// Same as sendMavCommand but available from Qml.
-    Q_INVOKABLE void sendCommand(int compId, int command, bool showError, double param1 = 0.0, double param2 = 0.0, double param3 = 0.0, double param4 = 0.0, double param5 = 0.0, double param6 = 0.0, double param7 = 0.0);
+    Q_INVOKABLE void sendCommand(int compId, int command, bool showError, double param1 = 0.0, double param2 = 0.0, double param3 = 0.0, double param4 = 0.0, double param5 = 0.0,
+                                 double param6 = 0.0, double param7 = 0.0);
 
     static QString mavCmdResultFailureCodeToString(MavCmdResultFailureCode_t failureCode);
 
     // MavCmdProgressHandler, MavCmdResultHandler, MavCmdAckHandlerInfo_t are inherited from VehicleTypes.
 
     /// Sends the command and calls the callback with the result
-    void sendMavCommandWithHandler(
-        const MavCmdAckHandlerInfo_t* ackHandlerInfo,   ///> nullptr to signale no handlers
-        int compId, MAV_CMD command,
-        float param1 = 0.0f, float param2 = 0.0f, float param3 = 0.0f, float param4 = 0.0f, float param5 = 0.0f, float param6 = 0.0f, float param7 = 0.0f);
+    void sendMavCommandWithHandler(const MavCmdAckHandlerInfo_t* ackHandlerInfo,  ///> nullptr to signale no handlers
+                                   int compId, MAV_CMD command, float param1 = 0.0f, float param2 = 0.0f, float param3 = 0.0f, float param4 = 0.0f, float param5 = 0.0f,
+                                   float param6 = 0.0f, float param7 = 0.0f);
 
     /// Sends the command and calls the callback with the result
     ///     @param resultHandler    Callback for result, nullptr for no callback
     ///     @param resultHandleData Opaque data passed through callback
-    void sendMavCommandIntWithHandler(
-        const MavCmdAckHandlerInfo_t* ackHandlerInfo,   ///> nullptr to signale no handlers
-        int compId, MAV_CMD command, MAV_FRAME frame,
-        float param1 = 0.0f, float param2 = 0.0f, float param3 = 0.0f, float param4 = 0.0f, double param5 = 0.0f, double param6 = 0.0f, float param7 = 0.0f);
+    void sendMavCommandIntWithHandler(const MavCmdAckHandlerInfo_t* ackHandlerInfo,  ///> nullptr to signale no handlers
+                                      int compId, MAV_CMD command, MAV_FRAME frame, float param1 = 0.0f, float param2 = 0.0f, float param3 = 0.0f, float param4 = 0.0f,
+                                      double param5 = 0.0f, double param6 = 0.0f, float param7 = 0.0f);
 
     /// Sends the command and calls the fallback lambda function in
     /// case the command is MAV_RESULT_UNSUPPORTED
-    void sendMavCommandWithLambdaFallback(
-        std::function<void()> lambda,
-        int compId, MAV_CMD command,
-        bool showError,
-        float param1 = 0.0f, float param2 = 0.0f, float param3 = 0.0f, float param4 = 0.0f, float param5 = 0.0f, float param6 = 0.0f, float param7 = 0.0f);
+    void sendMavCommandWithLambdaFallback(std::function<void()> lambda, int compId, MAV_CMD command, bool showError, float param1 = 0.0f, float param2 = 0.0f, float param3 = 0.0f,
+                                          float param4 = 0.0f, float param5 = 0.0f, float param6 = 0.0f, float param7 = 0.0f);
 
     /// Sends the command as a COMMAND_INT and calls the fallback lambda function in
     /// case the command is MAV_RESULT_UNSUPPORTED
-    void sendMavCommandIntWithLambdaFallback(
-        std::function<void()> lambda,
-        int compId, MAV_CMD command, MAV_FRAME frame,
-        bool showError,
-        float param1 = 0.0f, float param2 = 0.0f, float param3 = 0.0f, float param4 = 0.0f, double param5 = 0.0, double param6 = 0.0, float param7 = 0.0f);
-
+    void sendMavCommandIntWithLambdaFallback(std::function<void()> lambda, int compId, MAV_CMD command, MAV_FRAME frame, bool showError, float param1 = 0.0f, float param2 = 0.0f,
+                                             float param3 = 0.0f, float param4 = 0.0f, double param5 = 0.0, double param6 = 0.0, float param7 = 0.0f);
 
     static QString requestMessageResultHandlerFailureCodeToString(RequestMessageResultHandlerFailureCode_t failureCode);
 
@@ -674,7 +666,8 @@ public:
     /// Requests the vehicle to send the specified message. Will retry a number of times.
     ///     @param resultHandler Callback for result
     ///     @param resultHandlerData Opaque data passed back to resultHandler
-    void requestMessage(RequestMessageResultHandler resultHandler, void* resultHandlerData, int compId, int messageId, float param1 = 0.0f, float param2 = 0.0f, float param3 = 0.0f, float param4 = 0.0f, float param5 = 0.0f);
+    void requestMessage(RequestMessageResultHandler resultHandler, void* resultHandlerData, int compId, int messageId, float param1 = 0.0f, float param2 = 0.0f,
+                        float param3 = 0.0f, float param4 = 0.0f, float param5 = 0.0f);
 
     /// Stops the result callbacks of all outstanding requestMessage() calls made with @a resultHandlerData.
     /// Call this before the object resultHandlerData points to is destroyed.
@@ -701,7 +694,7 @@ public:
     bool soloFirmware() const { return _soloFirmware; }
     void setSoloFirmware(bool soloFirmware);
 
-    int defaultComponentId() const{ return _defaultComponentId; }
+    int defaultComponentId() const { return _defaultComponentId; }
 
     /// Sets the default component id for an offline editing vehicle
     void setOfflineEditingDefaultComponentId(int defaultComponentId);
@@ -716,15 +709,15 @@ public:
     /// and destroyed when the vehicle goes away.
     void setFirmwarePluginInstanceData(FirmwarePluginInstanceData* firmwarePluginInstanceData);
 
-    QString vehicleImageOpaque  () const;
-    QString vehicleImageOutline () const;
+    QString vehicleImageOpaque() const;
+    QString vehicleImageOutline() const;
 
-    const QVariantList&         toolIndicators();
+    const QVariantList& toolIndicators();
 
-    bool capabilitiesKnown      () const { return _capabilityBitsKnown; }
-    uint64_t capabilityBits     () const { return _capabilityBits; }    // Change signalled by capabilityBitsChanged
+    bool capabilitiesKnown() const { return _capabilityBitsKnown; }
+    uint64_t capabilityBits() const { return _capabilityBits; }  // Change signalled by capabilityBitsChanged
 
-    QString                     hobbsMeter          ();
+    QString hobbsMeter();
 
     /// The vehicle is responsible for making the initial request for the Plan.
     /// @return: true: initial request is complete, false: initial request is still in progress;
@@ -742,83 +735,87 @@ public:
     /// Delete gimbal controller, handy for RequestMessageTest.cc, otherwise gimbal controller message requests will mess with this test
     void deleteGimbalController();
 
-    quint64     mavlinkSentCount        () const{ return _mavlinkSentCount; }        /// Calculated total number of messages sent to us
-    quint64     mavlinkReceivedCount    () const{ return _mavlinkReceivedCount; }    /// Total number of sucessful messages received
-    quint64     mavlinkLossCount        () const{ return _mavlinkLossCount; }        /// Total number of lost messages
-    float       mavlinkLossPercent      () const{ return _mavlinkLossPercent; }      /// Running loss rate
+    quint64 mavlinkSentCount() const { return _mavlinkSentCount; }          /// Calculated total number of messages sent to us
+    quint64 mavlinkReceivedCount() const { return _mavlinkReceivedCount; }  /// Total number of sucessful messages received
+    quint64 mavlinkLossCount() const { return _mavlinkLossCount; }          /// Total number of lost messages
+    float mavlinkLossPercent() const { return _mavlinkLossPercent; }        /// Running loss rate
 
-    bool        isROIEnabled            () const{ return _isROIEnabled; }
+    bool isROIEnabled() const { return _isROIEnabled; }
 
     /// Last commanded ROI altitude in meters above home. Used to preserve the altitude when the ROI is re-positioned.
-    double      roiRelativeAltitudeMeters() const{ return _roiRelativeAltitudeMeters; }
+    double roiRelativeAltitudeMeters() const { return _roiRelativeAltitudeMeters; }
 
-    CheckList   checkListState          () { return _checkListState; }
-    void        setCheckListState       (CheckList cl)  { _checkListState = cl; emit checkListStateChanged(); }
+    CheckList checkListState() { return _checkListState; }
+    void setCheckListState(CheckList cl)
+    {
+        _checkListState = cl;
+        emit checkListStateChanged();
+    }
 
-    double loadProgress                 () const { return _loadProgress; }
+    double loadProgress() const { return _loadProgress; }
 
     void setActuatorsMetadata(uint8_t compid, const QString& metadataJsonFileName, const QJsonDocument& metadataJson);
 
-    GimbalController* gimbalController  () { return _gimbalController; }
+    GimbalController* gimbalController() { return _gimbalController; }
 
 public slots:
-    void setVtolInFwdFlight                 (bool vtolInFwdFlight);
-    void _offlineFirmwareTypeSettingChanged (QVariant varFirmwareType); // Should only be used by MissionControler to set firmware from Plan file
-    void _offlineVehicleTypeSettingChanged  (QVariant varVehicleType);  // Should only be used by MissionController to set vehicle type from Plan file
+    void setVtolInFwdFlight(bool vtolInFwdFlight);
+    void _offlineFirmwareTypeSettingChanged(QVariant varFirmwareType);  // Should only be used by MissionControler to set firmware from Plan file
+    void _offlineVehicleTypeSettingChanged(QVariant varVehicleType);    // Should only be used by MissionController to set vehicle type from Plan file
     Q_INVOKABLE void sendGripperAction(GRIPPER_ACTIONS gripperOption);
 
 signals:
-    void coordinateChanged              (QGeoCoordinate coordinate);
-    void mavlinkMessageReceived         (const mavlink_message_t& message);
-    void homePositionChanged            (const QGeoCoordinate& homePosition);
+    void coordinateChanged(QGeoCoordinate coordinate);
+    void mavlinkMessageReceived(const mavlink_message_t& message);
+    void homePositionChanged(const QGeoCoordinate& homePosition);
     void armedPositionChanged();
-    void armedChanged                   (bool armed);
-    void flightModeChanged              (const QString& flightMode);
+    void armedChanged(bool armed);
+    void flightModeChanged(const QString& flightMode);
     /// The custom mode used for health and arming check mode groups changed. Unlike flightModeChanged this also fires
     /// when only CURRENT_MODE's intended mode changes.
     void effectiveCustomModeChanged();
     void underwayChanged(bool underway);
     void airborneChanged(bool airborne);
-    void landingChanged                 (bool landing);
-    void guidedModeChanged              (bool guidedMode);
-    void inFwdFlightChanged             ();
-    void vtolInFwdFlightChanged         (bool vtolInFwdFlight);
-    void prearmErrorChanged             (const QString& prearmError);
-    void soloFirmwareChanged            (bool soloFirmware);
-    void defaultCruiseSpeedChanged      (double cruiseSpeed);
-    void defaultHoverSpeedChanged       (double hoverSpeed);
-    void firmwareTypeChanged            ();
-    void vehicleTypeChanged             ();
-    void hobbsMeterChanged              ();
-    void capabilitiesKnownChanged       (bool capabilitiesKnown);
+    void landingChanged(bool landing);
+    void guidedModeChanged(bool guidedMode);
+    void inFwdFlightChanged();
+    void vtolInFwdFlightChanged(bool vtolInFwdFlight);
+    void prearmErrorChanged(const QString& prearmError);
+    void soloFirmwareChanged(bool soloFirmware);
+    void defaultCruiseSpeedChanged(double cruiseSpeed);
+    void defaultHoverSpeedChanged(double hoverSpeed);
+    void firmwareTypeChanged();
+    void vehicleTypeChanged();
+    void hobbsMeterChanged();
+    void capabilitiesKnownChanged(bool capabilitiesKnown);
     void initialPlanRequestCompleteChanged(bool initialPlanRequestComplete);
-    void capabilityBitsChanged          (uint64_t capabilityBits);
-    void toolIndicatorsChanged          ();
-    void checkListStateChanged          ();
-    void longitudeChanged               ();
-    void currentConfigChanged           ();
-    void autoDisarmChanged              ();
-    void flightModesChanged             ();
-    void sensorsPresentBitsChanged      (int sensorsPresentBits);
-    void sensorsEnabledBitsChanged      (int sensorsEnabledBits);
-    void sensorsHealthBitsChanged       (int sensorsHealthBits);
-    void sensorsUnhealthyBitsChanged    (int sensorsUnhealthyBits);
-    void orbitActiveChanged             (bool orbitActive);
-    void readyToFlyAvailableChanged     (bool readyToFlyAvailable);
-    void readyToFlyChanged              (bool readyToFy);
-    void allSensorsHealthyChanged       (bool allSensorsHealthy);
-    void requiresGpsFixChanged          ();
-    void rebootRequiredChanged          ();
+    void capabilityBitsChanged(uint64_t capabilityBits);
+    void toolIndicatorsChanged();
+    void checkListStateChanged();
+    void longitudeChanged();
+    void currentConfigChanged();
+    void autoDisarmChanged();
+    void flightModesChanged();
+    void sensorsPresentBitsChanged(int sensorsPresentBits);
+    void sensorsEnabledBitsChanged(int sensorsEnabledBits);
+    void sensorsHealthBitsChanged(int sensorsHealthBits);
+    void sensorsUnhealthyBitsChanged(int sensorsUnhealthyBits);
+    void orbitActiveChanged(bool orbitActive);
+    void readyToFlyAvailableChanged(bool readyToFlyAvailable);
+    void readyToFlyChanged(bool readyToFy);
+    void allSensorsHealthyChanged(bool allSensorsHealthy);
+    void requiresGpsFixChanged();
+    void rebootRequiredChanged();
     void newStableFirmwareVersionChanged();
-    void haveMRSpeedLimChanged          ();
-    void haveFWSpeedLimChanged          ();
-    void hasGripperChanged              ();
+    void haveMRSpeedLimChanged();
+    void haveFWSpeedLimChanged();
+    void hasGripperChanged();
 
-    void firmwareVersionChanged         ();
-    void firmwareCustomVersionChanged   ();
-    void gitHashChanged                 (QString hash);
-    void vehicleUIDChanged              ();
-    void loadProgressChanged            (float value);
+    void firmwareVersionChanged();
+    void firmwareCustomVersionChanged();
+    void gitHashChanged(QString hash);
+    void vehicleUIDChanged();
+    void loadProgressChanged(float value);
 
     /// Raw RC channel values coming from RC_CHANNELS message
     ///     @param channelValues The current raw values for rc channels
@@ -833,8 +830,7 @@ signals:
     void servoOutputsChanged(QVector<int> servoValues);
 
     // Mavlink Log Download
-    void mavlinkLogData(Vehicle* vehicle, quint32 target_system, uint8_t target_component, uint16_t sequence,
-                        uint8_t first_message, QByteArray data, bool acked);
+    void mavlinkLogData(Vehicle* vehicle, quint32 target_system, uint8_t target_component, uint16_t sequence, uint8_t first_message, QByteArray data, bool acked);
 
     /// Signalled in response to usage of sendMavCommand
     ///     @param vehicleId        Vehicle which command was sent to
@@ -845,102 +841,97 @@ signals:
     void mavCommandResult(quint32 vehicleId, int targetComponent, int command, int ackResult, int failureCode);
 
     // MAVlink Serial Data
-    void mavlinkSerialControl           (uint8_t device, uint8_t flags, uint16_t timeout, uint32_t baudrate, QByteArray data);
+    void mavlinkSerialControl(uint8_t device, uint8_t flags, uint16_t timeout, uint32_t baudrate, QByteArray data);
 
-    void mavlinkStatusChanged           ();
+    void mavlinkStatusChanged();
 
-    void isROIEnabledChanged            ();
+    void isROIEnabledChanged();
     void roiRelativeAltitudeMetersChanged();
-    void roiCoordChanged                (const QGeoCoordinate& centerCoord);
-    void initialConnectComplete         ();
+    void roiCoordChanged(const QGeoCoordinate& centerCoord);
+    void initialConnectComplete();
 
-    void sensorsParametersResetAck      (bool success);
+    void sensorsParametersResetAck(bool success);
 
-    void logEntry                       (uint32_t time_utc, uint32_t size, uint16_t id, uint16_t num_logs, uint16_t last_log_num);
-    void logData                        (uint32_t ofs, uint16_t id, uint8_t count, const uint8_t* data);
+    void logEntry(uint32_t time_utc, uint32_t size, uint16_t id, uint16_t num_logs, uint16_t last_log_num);
+    void logData(uint32_t ofs, uint16_t id, uint8_t count, const uint8_t* data);
 
 private slots:
-    void _mavlinkMessageReceived            (LinkInterface* link, mavlink_message_t message);
-    void _sendMessageMultipleNext           ();
-    void _parametersReady                   (bool parametersReady);
-    void _handleFlightModeChanged           (const QString& flightMode);
-    void _announceArmedChanged              (bool armed);
+    void _mavlinkMessageReceived(LinkInterface* link, mavlink_message_t message);
+    void _sendMessageMultipleNext();
+    void _parametersReady(bool parametersReady);
+    void _handleFlightModeChanged(const QString& flightMode);
+    void _announceArmedChanged(bool armed);
     void _updateAirborne();
-    void _offlineCruiseSpeedSettingChanged  (QVariant value);
-    void _offlineHoverSpeedSettingChanged   (QVariant value);
-    void _prearmErrorTimeout                ();
-    void _firstMissionLoadComplete          ();
-    void _firstGeoFenceLoadComplete         ();
-    void _firstRallyPointLoadComplete       ();
-    void _clearCameraTriggerPoints          ();
-    void _updateDistanceHeadingHome         ();
-    void _updateMissionItemIndex            ();
-    void _updateHeadingToNextWP             ();
-    void _updateDistanceHeadingGCS          ();
-    void _updateHomepoint                   ();
-    void _updateHobbsMeter                  ();
-    void _vehicleParamLoaded                (bool ready);
-    void _sendQGCTimeToVehicle              ();
-    void _mavlinkMessageStatus(quint32 uasId, uint64_t totalSent, uint64_t totalReceived, uint64_t totalLoss,
-                               float lossPercent);
-    void _orbitTelemetryTimeout             ();
-    void _updateFlightTime                  ();
-    void _gotProgressUpdate                 (float progressValue);
+    void _offlineCruiseSpeedSettingChanged(QVariant value);
+    void _offlineHoverSpeedSettingChanged(QVariant value);
+    void _prearmErrorTimeout();
+    void _firstMissionLoadComplete();
+    void _firstGeoFenceLoadComplete();
+    void _firstRallyPointLoadComplete();
+    void _clearCameraTriggerPoints();
+    void _updateDistanceHeadingHome();
+    void _updateMissionItemIndex();
+    void _updateHeadingToNextWP();
+    void _updateDistanceHeadingGCS();
+    void _updateHomepoint();
+    void _updateHobbsMeter();
+    void _vehicleParamLoaded(bool ready);
+    void _sendQGCTimeToVehicle();
+    void _mavlinkMessageStatus(quint32 uasId, uint64_t totalSent, uint64_t totalReceived, uint64_t totalLoss, float lossPercent);
+    void _orbitTelemetryTimeout();
+    void _updateFlightTime();
+    void _gotProgressUpdate(float progressValue);
 
 private:
-    void _activeVehicleChanged          (Vehicle* newActiveVehicle);
-    void _handlePing                    (LinkInterface* link, mavlink_message_t& message);
-    void _handleHomePosition            (mavlink_message_t& message);
-    void _handleHeartbeat               (mavlink_message_t& message);
-    void _handleCurrentMode             (mavlink_message_t& message);
-    void _handleRCChannels              (mavlink_message_t& message);
-    void _handleBatteryStatus           (mavlink_message_t& message);
-    void _handleSysStatus               (mavlink_message_t& message);
-    void _handleExtendedSysState        (mavlink_message_t& message);
-    void _handleCommandAck              (mavlink_message_t& message);
-    void _handleGpsRawInt               (mavlink_message_t& message);
-    void _handleGlobalPositionInt       (mavlink_message_t& message);
-    void _handleHighLatency             (mavlink_message_t& message);
-    void _handleHighLatency2            (mavlink_message_t& message);
-    void _handleOrbitExecutionStatus    (const mavlink_message_t& message);
-    void _handleGimbalOrientation       (const mavlink_message_t& message);
-    void _handleObstacleDistance        (const mavlink_message_t& message);
-    void _handleFenceStatus             (const mavlink_message_t& message);
+    void _activeVehicleChanged(Vehicle* newActiveVehicle);
+    void _handlePing(LinkInterface* link, mavlink_message_t& message);
+    void _handleHomePosition(mavlink_message_t& message);
+    void _handleHeartbeat(mavlink_message_t& message);
+    void _handleCurrentMode(mavlink_message_t& message);
+    void _handleRCChannels(mavlink_message_t& message);
+    void _handleBatteryStatus(mavlink_message_t& message);
+    void _handleSysStatus(mavlink_message_t& message);
+    void _handleExtendedSysState(mavlink_message_t& message);
+    void _handleCommandAck(mavlink_message_t& message);
+    void _handleGpsRawInt(mavlink_message_t& message);
+    void _handleGlobalPositionInt(mavlink_message_t& message);
+    void _handleHighLatency(mavlink_message_t& message);
+    void _handleHighLatency2(mavlink_message_t& message);
+    void _handleOrbitExecutionStatus(const mavlink_message_t& message);
+    void _handleGimbalOrientation(const mavlink_message_t& message);
+    void _handleObstacleDistance(const mavlink_message_t& message);
+    void _handleFenceStatus(const mavlink_message_t& message);
 
     // ArduPilot dialect messages
-    void _handleCameraFeedback          (const mavlink_message_t& message);
-    void _handleCameraImageCaptured     (const mavlink_message_t& message);
-    void _handleCommandLong             (const mavlink_message_t& message);
-    void _missionManagerError           (int errorCode, const QString& errorMsg);
-    void _geoFenceManagerError          (int errorCode, const QString& errorMsg);
-    void _rallyPointManagerError        (int errorCode, const QString& errorMsg);
-    void _say                           (const QString& text);
-    QString _vehicleIdSpeech            ();
-    void _handleMavlinkLoggingData      (mavlink_message_t& message);
-    void _handleMavlinkLoggingDataAcked (mavlink_message_t& message);
-    void _ackMavlinkLogData             (uint16_t sequence);
-    void _commonInit                    (LinkInterface* link);
-    void _setupAutoDisarmSignalling     ();
-    void _setCapabilities               (uint64_t capabilityBits);
+    void _handleCameraFeedback(const mavlink_message_t& message);
+    void _handleCameraImageCaptured(const mavlink_message_t& message);
+    void _handleCommandLong(const mavlink_message_t& message);
+    void _missionManagerError(int errorCode, const QString& errorMsg);
+    void _geoFenceManagerError(int errorCode, const QString& errorMsg);
+    void _rallyPointManagerError(int errorCode, const QString& errorMsg);
+    void _say(const QString& text);
+    QString _vehicleIdSpeech();
+    void _handleMavlinkLoggingData(mavlink_message_t& message);
+    void _handleMavlinkLoggingDataAcked(mavlink_message_t& message);
+    void _ackMavlinkLogData(uint16_t sequence);
+    void _commonInit(LinkInterface* link);
+    void _setupAutoDisarmSignalling();
+    void _setCapabilities(uint64_t capabilityBits);
     QString _acknowledgedStableFirmwareSettingsKey() const;
     bool _isNewStableFirmwareVersionAcknowledged() const;
-    void _updateArmed                   (bool armed);
-    bool _apmArmingNotRequired          ();
-    void _initializeCsv                 ();
-    void _writeCsvLine                  ();
-    void _flightTimerStart              ();
-    void _flightTimerStop               ();
-    void _setMessageInterval            (int messageId, int rate);
-    bool setFlightModeCustom            (const QString& flightMode, uint8_t* base_mode, uint32_t* custom_mode);
-    QString _formatMavCommand           (MAV_CMD command, float param1);
+    void _updateArmed(bool armed);
+    bool _apmArmingNotRequired();
+    void _initializeCsv();
+    void _writeCsvLine();
+    void _flightTimerStart();
+    void _flightTimerStop();
+    void _setMessageInterval(int messageId, int rate);
+    bool setFlightModeCustom(const QString& flightMode, uint8_t* base_mode, uint32_t* custom_mode);
+    QString _formatMavCommand(MAV_CMD command, float param1);
 
     static void _rebootCommandResultHandler(void* resultHandlerData, int compId, const mavlink_command_ack_t& ack, MavCmdResultFailureCode_t failureCode);
-    static void _rebootToRomBootloaderResultHandler(void* resultHandlerData, int compId,
-                                                    const mavlink_command_ack_t& ack,
-                                                    MavCmdResultFailureCode_t failureCode);
-    static void _rebootToRomBootloaderFinalResultHandler(void* resultHandlerData, int compId,
-                                                         const mavlink_command_ack_t& ack,
-                                                         MavCmdResultFailureCode_t failureCode);
+    static void _rebootToRomBootloaderResultHandler(void* resultHandlerData, int compId, const mavlink_command_ack_t& ack, MavCmdResultFailureCode_t failureCode);
+    static void _rebootToRomBootloaderFinalResultHandler(void* resultHandlerData, int compId, const mavlink_command_ack_t& ack, MavCmdResultFailureCode_t failureCode);
 
     // The following methods should only be called by unit tests
     void _deleteGimbalController();
@@ -950,111 +941,111 @@ private:
     /// Stops command processing timers to prevent callbacks during vehicle destruction.
     void _stopCommandProcessing();
 
-    quint32 _systemID;                      ///< Mavlink system id
-    int     _defaultComponentId;
-    bool    _offlineEditingVehicle = false; ///< true: This Vehicle is a "disconnected" vehicle for ui use while offline editing
+    quint32 _systemID;                    ///< Mavlink system id
+    int _defaultComponentId;
+    bool _offlineEditingVehicle = false;  ///< true: This Vehicle is a "disconnected" vehicle for ui use while offline editing
 
-    MAV_AUTOPILOT       _firmwareType;
-    MAV_TYPE            _vehicleType;
-    FirmwarePlugin*     _firmwarePlugin = nullptr;
-    class FirmwarePluginInstanceData*            _firmwarePluginInstanceData = nullptr;
-    AutoPilotPlugin*    _autopilotPlugin = nullptr;
-    bool                _soloFirmware = false;
+    MAV_AUTOPILOT _firmwareType;
+    MAV_TYPE _vehicleType;
+    FirmwarePlugin* _firmwarePlugin = nullptr;
+    class FirmwarePluginInstanceData* _firmwarePluginInstanceData = nullptr;
+    AutoPilotPlugin* _autopilotPlugin = nullptr;
+    bool _soloFirmware = false;
 
-    QTimer              _csvLogTimer;
-    QFile               _csvLogFile;
+    QTimer _csvLogTimer;
+    QFile _csvLogFile;
 
     bool _isActiveVehicle = false;
 
-    QGeoCoordinate  _coordinate;
-    QGeoCoordinate  _homePosition;
-    QGeoCoordinate  _armedPosition;
+    QGeoCoordinate _coordinate;
+    QGeoCoordinate _homePosition;
+    QGeoCoordinate _armedPosition;
 
-    qreal           _initialGCSPressure = 0.;
-    qreal           _initialGCSTemperature = 0.;
+    qreal _initialGCSPressure = 0.;
+    qreal _initialGCSTemperature = 0.;
 
     bool _underway = false;
     bool _airborne = false;
-    bool            _landing = false;
-    bool            _vtolInFwdFlight = false;
-    uint32_t        _onboardControlSensorsPresent = 0;
-    uint32_t        _onboardControlSensorsEnabled = 0;
-    uint32_t        _onboardControlSensorsHealth = 0;
-    uint32_t        _onboardControlSensorsUnhealthy = 0;
-    bool            _gpsRawIntMessageAvailable              = false;
-    bool            _gps2RawMessageAvailable                = false;
-    bool            _globalPositionIntMessageAvailable      = false;
-    bool            _cameraImageCapturedMessageAvailable    = false;
-    double          _defaultCruiseSpeed = qQNaN();
-    double          _defaultHoverSpeed = qQNaN();
-    bool            _capabilityBitsKnown                    = false;
-    uint64_t        _capabilityBits                         = 0;
-    CheckList       _checkListState                         = CheckListNotSetup;
-    bool            _readyToFlyAvailable                    = false;
-    bool            _readyToFly                             = false;
-    bool            _allSensorsHealthy                      = true;
-    bool            _rebootRequired                         = false;
-    QString         _newStableFirmwareVersion;
-    bool            _newStableFirmwareVersionAcknowledged   = false;
-    VehicleSigningController* _signingController            = nullptr;
-    std::atomic<bool> _joystickAuxRcOverrideActive           = false;
+    bool _landing = false;
+    bool _vtolInFwdFlight = false;
+    uint32_t _onboardControlSensorsPresent = 0;
+    uint32_t _onboardControlSensorsEnabled = 0;
+    uint32_t _onboardControlSensorsHealth = 0;
+    uint32_t _onboardControlSensorsUnhealthy = 0;
+    bool _gpsRawIntMessageAvailable = false;
+    bool _gps2RawMessageAvailable = false;
+    bool _globalPositionIntMessageAvailable = false;
+    bool _cameraImageCapturedMessageAvailable = false;
+    double _defaultCruiseSpeed = qQNaN();
+    double _defaultHoverSpeed = qQNaN();
+    bool _capabilityBitsKnown = false;
+    uint64_t _capabilityBits = 0;
+    CheckList _checkListState = CheckListNotSetup;
+    bool _readyToFlyAvailable = false;
+    bool _readyToFly = false;
+    bool _allSensorsHealthy = true;
+    bool _rebootRequired = false;
+    QString _newStableFirmwareVersion;
+    bool _newStableFirmwareVersionAcknowledged = false;
+    VehicleSigningController* _signingController = nullptr;
+    std::atomic<bool> _joystickAuxRcOverrideActive = false;
 
     std::unique_ptr<SysStatusSensorInfo> _sysStatusSensorInfo;
 
+    QString _prearmError;
+    QTimer _prearmErrorTimer;
+    static const int _prearmErrorTimeoutMSecs = 35 * 1000;  ///< Take away prearm error after 35 seconds
 
-    QString             _prearmError;
-    QTimer              _prearmErrorTimer;
-    static const int    _prearmErrorTimeoutMSecs = 35 * 1000;   ///< Take away prearm error after 35 seconds
+    bool _initialPlanRequestComplete = false;
 
-    bool                _initialPlanRequestComplete = false;
-
-    ParameterManager*               _parameterManager               = nullptr;
-    ComponentInformationManager*    _componentInformationManager    = nullptr;
-    VehicleObjectAvoidance*         _objectAvoidance                = nullptr;
-    Autotune*                       _autotune                       = nullptr;
-    GimbalController*               _gimbalController               = nullptr;
-    VehicleSupports*                _vehicleSupports                = nullptr;
+    ParameterManager* _parameterManager = nullptr;
+    ComponentInformationManager* _componentInformationManager = nullptr;
+    VehicleObjectAvoidance* _objectAvoidance = nullptr;
+    Autotune* _autotune = nullptr;
+    GimbalController* _gimbalController = nullptr;
+    VehicleSupports* _vehicleSupports = nullptr;
     VehicleReadiness* _readiness = nullptr;
 
-    bool    _armed = false;         ///< true: vehicle is armed
-    uint8_t _base_mode = 0;     ///< base_mode from HEARTBEAT
-    uint32_t _custom_mode = 0;  ///< custom_mode from HEARTBEAT
+    bool _armed = false;                       ///< true: vehicle is armed
+    uint8_t _base_mode = 0;                    ///< base_mode from HEARTBEAT
+    uint32_t _custom_mode = 0;                 ///< custom_mode from HEARTBEAT
     uint32_t _custom_mode_user_intention = 0;  ///< custom_mode_user_intention from CURRENT_MODE
     bool _has_custom_mode_user_intention = false;
     QString _lastAnnouncedFlightMode;
 
     /// Used to store a message being sent by sendMessageMultiple
-    typedef struct {
-        mavlink_message_t   message;    ///< Message to send multiple times
-        int                 retryCount; ///< Number of retries left
+    typedef struct
+    {
+        mavlink_message_t message;  ///< Message to send multiple times
+        int retryCount;             ///< Number of retries left
     } SendMessageMultipleInfo_t;
 
-    QList<SendMessageMultipleInfo_t> _sendMessageMultipleList;    ///< List of messages being sent multiple times
+    QList<SendMessageMultipleInfo_t> _sendMessageMultipleList;  ///< List of messages being sent multiple times
 
     static const int _sendMessageMultipleRetries = 5;
     static const int _sendMessageMultipleIntraMessageDelay = 500;
 
-    QTimer  _sendMultipleTimer;
-    int     _nextSendMessageMultipleIndex = 0;
+    QTimer _sendMultipleTimer;
+    int _nextSendMessageMultipleIndex = 0;
 
-    QElapsedTimer                   _flightTimer;
-    QTimer                          _flightTimeUpdater;
-    TrajectoryPoints*               _trajectoryPoints = nullptr;
+    QElapsedTimer _flightTimer;
+    QTimer _flightTimeUpdater;
+    TrajectoryPoints* _trajectoryPoints = nullptr;
     std::unique_ptr<QmlObjectListModel> _cameraTriggerPoints;
-    //QMap<QString, ADSBVehicle*>     _trafficVehicleMap;
+    // QMap<QString, ADSBVehicle*>     _trafficVehicleMap;
 
-    bool _allLinksRemovedSent = false; ///< true: allLinkRemoved signal already sent one time
+    bool _allLinksRemovedSent = false;  ///< true: allLinkRemoved signal already sent one time
 
-    uint                _messagesReceived = 0;
-    uint                _messagesSent = 0;
-    uint                _messagesLost = 0;
-    uint8_t             _messageSeq = 0;
-    uint8_t             _compID = 0;
-    bool                _heardFrom = false;
+    uint _messagesReceived = 0;
+    uint _messagesSent = 0;
+    uint _messagesLost = 0;
+    uint8_t _messageSeq = 0;
+    uint8_t _compID = 0;
+    bool _heardFrom = false;
 
-    bool                _isROIEnabled   = false;
-    double              _roiRelativeAltitudeMeters = 0;
-\
+    bool _isROIEnabled = false;
+    double _roiRelativeAltitudeMeters = 0;
+
     bool _checkLatestStableFWDone = false;
     int _firmwareMajorVersion = versionNotSetValue;
     int _firmwareMinorVersion = versionNotSetValue;
@@ -1067,40 +1058,39 @@ private:
     // Vendor and Product as reported from the first autopilot version message
     // during the initial connect. They may be zero eg ArduPilot SITL reports 0
     // by default.
-    uint16_t       _firmwareBoardVendorId = 0;
-    uint16_t       _firmwareBoardProductId = 0;
-
+    uint16_t _firmwareBoardVendorId = 0;
+    uint16_t _firmwareBoardProductId = 0;
 
     QString _gitHash;
     quint64 _uid = 0;
 
-    uint64_t    _mavlinkSentCount       = 0;
-    uint64_t    _mavlinkReceivedCount   = 0;
-    uint64_t    _mavlinkLossCount       = 0;
-    float       _mavlinkLossPercent     = 0.0f;
+    uint64_t _mavlinkSentCount = 0;
+    uint64_t _mavlinkReceivedCount = 0;
+    uint64_t _mavlinkLossCount = 0;
+    float _mavlinkLossPercent = 0.0f;
 
-    float       _loadProgress           = 0.0f;
+    float _loadProgress = 0.0f;
 
-    QMap<QString, QTime> _noisySpokenPrearmMap; ///< Used to prevent PreArm messages from being spoken too often
+    QMap<QString, QTime> _noisySpokenPrearmMap;  ///< Used to prevent PreArm messages from being spoken too often
 
     // Orbit status values
-    bool            _orbitActive = false;
+    bool _orbitActive = false;
     std::unique_ptr<QGCMapCircle> _orbitMapCircle;
-    QTimer          _orbitTelemetryTimer;
-    static const int _orbitTelemetryTimeoutMsecs = 3000; // No telemetry for this amount and orbit will go inactive
+    QTimer _orbitTelemetryTimer;
+    static const int _orbitTelemetryTimeoutMsecs = 3000;  // No telemetry for this amount and orbit will go inactive
 
     std::unique_ptr<MAVLinkStreamConfig> _mavlinkStreamConfig;
 
-    MavCommandQueue*            _mavCmdQueue    = nullptr;
-    RequestMessageCoordinator*  _reqMsgCoord    = nullptr;
+    MavCommandQueue* _mavCmdQueue = nullptr;
+    RequestMessageCoordinator* _reqMsgCoord = nullptr;
 
 public:
     /// Test-only helper: forwards to MavCommandQueue::findEntryIndex.
-    int  _findMavCommandListEntryIndex(int targetCompId, MAV_CMD command);
+    int _findMavCommandListEntryIndex(int targetCompId, MAV_CMD command);
 
     QMap<uint8_t /* batteryId */, uint8_t /* MAV_BATTERY_CHARGE_STATE_OK */> _lowestBatteryChargeStateAnnouncedMap;
 
-    float _altitudeTuningOffset = qQNaN(); // altitude offset, so the plotted value is around 0
+    float _altitudeTuningOffset = qQNaN();  // altitude offset, so the plotted value is around 0
 
     // these flags are used to determine if the speed change action from fly view should be shown
     bool _multirotor_speed_limits_available = false;
@@ -1108,65 +1098,65 @@ public:
 
     // FactGroup facts
 
-    const QString _vehicleFactGroupName =            QStringLiteral("vehicle");
-    const QString _gpsFactGroupName =                QStringLiteral("gps");
-    const QString _gps2FactGroupName =               QStringLiteral("gps2");
-    const QString _windFactGroupName =               QStringLiteral("wind");
-    const QString _vibrationFactGroupName =          QStringLiteral("vibration");
-    const QString _temperatureFactGroupName =        QStringLiteral("temperature");
-    const QString _clockFactGroupName =              QStringLiteral("clock");
-    const QString _setpointFactGroupName =           QStringLiteral("setpoint");
-    const QString _distanceSensorFactGroupName =     QStringLiteral("distanceSensor");
-    const QString _localPositionFactGroupName =      QStringLiteral("localPosition");
+    const QString _vehicleFactGroupName = QStringLiteral("vehicle");
+    const QString _gpsFactGroupName = QStringLiteral("gps");
+    const QString _gps2FactGroupName = QStringLiteral("gps2");
+    const QString _windFactGroupName = QStringLiteral("wind");
+    const QString _vibrationFactGroupName = QStringLiteral("vibration");
+    const QString _temperatureFactGroupName = QStringLiteral("temperature");
+    const QString _clockFactGroupName = QStringLiteral("clock");
+    const QString _setpointFactGroupName = QStringLiteral("setpoint");
+    const QString _distanceSensorFactGroupName = QStringLiteral("distanceSensor");
+    const QString _localPositionFactGroupName = QStringLiteral("localPosition");
     const QString _localPositionSetpointFactGroupName = QStringLiteral("localPositionSetpoint");
-    const QString _estimatorStatusFactGroupName =    QStringLiteral("estimatorStatus");
-    const QString _terrainFactGroupName =            QStringLiteral("terrain");
-    const QString _hygrometerFactGroupName =         QStringLiteral("hygrometer");
-    const QString _generatorFactGroupName =          QStringLiteral("generator");
-    const QString _efiFactGroupName =                QStringLiteral("efi");
-    const QString _rpmFactGroupName =                QStringLiteral("rpm");
-    const QString _radioStatusFactGroupName =        QStringLiteral("radioStatus");
+    const QString _estimatorStatusFactGroupName = QStringLiteral("estimatorStatus");
+    const QString _terrainFactGroupName = QStringLiteral("terrain");
+    const QString _hygrometerFactGroupName = QStringLiteral("hygrometer");
+    const QString _generatorFactGroupName = QStringLiteral("generator");
+    const QString _efiFactGroupName = QStringLiteral("efi");
+    const QString _rpmFactGroupName = QStringLiteral("rpm");
+    const QString _radioStatusFactGroupName = QStringLiteral("radioStatus");
 
-    VehicleFactGroup*               _vehicleFactGroup;
-    VehicleGPSFactGroup*                _gpsFactGroup               = nullptr;
+    VehicleFactGroup* _vehicleFactGroup;
+    VehicleGPSFactGroup* _gpsFactGroup = nullptr;
     VehicleGPSFactGroup* _gps2FactGroup = nullptr;
-    VehicleWindFactGroup*               _windFactGroup              = nullptr;
-    VehicleVibrationFactGroup*          _vibrationFactGroup         = nullptr;
-    VehicleTemperatureFactGroup*        _temperatureFactGroup       = nullptr;
-    VehicleClockFactGroup*              _clockFactGroup             = nullptr;
-    VehicleSetpointFactGroup*           _setpointFactGroup          = nullptr;
-    VehicleDistanceSensorFactGroup*     _distanceSensorFactGroup    = nullptr;
-    VehicleLocalPositionFactGroup*      _localPositionFactGroup     = nullptr;
+    VehicleWindFactGroup* _windFactGroup = nullptr;
+    VehicleVibrationFactGroup* _vibrationFactGroup = nullptr;
+    VehicleTemperatureFactGroup* _temperatureFactGroup = nullptr;
+    VehicleClockFactGroup* _clockFactGroup = nullptr;
+    VehicleSetpointFactGroup* _setpointFactGroup = nullptr;
+    VehicleDistanceSensorFactGroup* _distanceSensorFactGroup = nullptr;
+    VehicleLocalPositionFactGroup* _localPositionFactGroup = nullptr;
     VehicleLocalPositionSetpointFactGroup* _localPositionSetpointFactGroup = nullptr;
-    VehicleEstimatorStatusFactGroup*    _estimatorStatusFactGroup   = nullptr;
-    VehicleHygrometerFactGroup*         _hygrometerFactGroup        = nullptr;
-    VehicleGeneratorFactGroup*          _generatorFactGroup         = nullptr;
-    VehicleEFIFactGroup*                _efiFactGroup               = nullptr;
-    VehicleRPMFactGroup*                _rpmFactGroup               = nullptr;
-    TerrainFactGroup*                   _terrainFactGroup           = nullptr;
-    RadioStatusFactGroup*               _radioStatusFactGroup       = nullptr;
+    VehicleEstimatorStatusFactGroup* _estimatorStatusFactGroup = nullptr;
+    VehicleHygrometerFactGroup* _hygrometerFactGroup = nullptr;
+    VehicleGeneratorFactGroup* _generatorFactGroup = nullptr;
+    VehicleEFIFactGroup* _efiFactGroup = nullptr;
+    VehicleRPMFactGroup* _rpmFactGroup = nullptr;
+    TerrainFactGroup* _terrainFactGroup = nullptr;
+    RadioStatusFactGroup* _radioStatusFactGroup = nullptr;
 
     // Live SERVO_OUTPUT_RAW values (microseconds). Indexed 0..15 -> SERVO1..SERVO16.
-    QVector<int>                       _servoOutputRawValues = QVector<int>(16, -1);
+    QVector<int> _servoOutputRawValues = QVector<int>(16, -1);
 
     // Dynamic FactGroups
-    BatteryFactGroupListModel*          _batteryFactGroupListModel  = nullptr;
-    EscStatusFactGroupListModel*        _escStatusFactGroupListModel = nullptr;
+    BatteryFactGroupListModel* _batteryFactGroupListModel = nullptr;
+    EscStatusFactGroupListModel* _escStatusFactGroupListModel = nullptr;
 
     TerrainProtocolHandler* _terrainProtocolHandler = nullptr;
 
-    MissionManager*                 _missionManager             = nullptr;
-    GeoFenceManager*                _geoFenceManager            = nullptr;
-    RallyPointManager*              _rallyPointManager          = nullptr;
-    VehicleLinkManager*             _vehicleLinkManager         = nullptr;
-    FTPManager*                     _ftpManager                 = nullptr;
-    InitialConnectStateMachine*     _initialConnectStateMachine = nullptr;
-    Actuators*                      _actuators                  = nullptr;
-    RemoteIDManager*                _remoteIDManager            = nullptr;
-    StandardModes*                  _standardModes              = nullptr;
+    MissionManager* _missionManager = nullptr;
+    GeoFenceManager* _geoFenceManager = nullptr;
+    RallyPointManager* _rallyPointManager = nullptr;
+    VehicleLinkManager* _vehicleLinkManager = nullptr;
+    FTPManager* _ftpManager = nullptr;
+    InitialConnectStateMachine* _initialConnectStateMachine = nullptr;
+    Actuators* _actuators = nullptr;
+    RemoteIDManager* _remoteIDManager = nullptr;
+    StandardModes* _standardModes = nullptr;
 
     // All terrain query workflows (doSetHome, ROI, altAboveTerrain) live in the coordinator.
-    TerrainQueryCoordinator*    _terrainQueryCoordinator = nullptr;
+    TerrainQueryCoordinator* _terrainQueryCoordinator = nullptr;
 
 public:
     int32_t getMessageRate(uint8_t compId, uint16_t msgId);
@@ -1179,20 +1169,20 @@ signals:
 private:
     MessageIntervalManager* _messageIntervalManager = nullptr;
 
-/*---------------------------------------------------------------------------*/
-/*===========================================================================*/
-/*                         ardupilotmega Dialect                             */
-/*===========================================================================*/
+    /*---------------------------------------------------------------------------*/
+    /*===========================================================================*/
+    /*                         ardupilotmega Dialect                             */
+    /*===========================================================================*/
 public:
     Q_INVOKABLE void flashBootloader();
 
     /// Command vehicle to Enable/Disable Motor Interlock
     Q_INVOKABLE void motorInterlock(bool enable);
 
-/*---------------------------------------------------------------------------*/
-/*===========================================================================*/
-/*                         CONTROL STATUS HANDLER                            */
-/*===========================================================================*/
+    /*---------------------------------------------------------------------------*/
+    /*===========================================================================*/
+    /*                         CONTROL STATUS HANDLER                            */
+    /*===========================================================================*/
 public:
     Q_INVOKABLE void startTimerRevertAllowTakeover();
     Q_INVOKABLE void requestOperatorControl(bool allowOverride, int requestTimeoutSecs = 0);
@@ -1214,31 +1204,31 @@ private:
     // clang-format on
 
     uint8_t gcsMain() const { return _gcsMain; }
-    bool    gcsControlStatusFlags_SystemManager() const { return _gcsControlStatusFlags_SystemManager; }
-    bool    gcsControlStatusFlags_TakeoverAllowed() const { return _gcsControlStatusFlags_TakeoverAllowed; }
-    bool    firstControlStatusReceived() const { return _firstControlStatusReceived; }
-    int     operatorControlTakeoverTimeoutMsecs() const;
-    int     requestOperatorControlRemainingMsecs() const { return _timerRequestOperatorControl.remainingTime(); }
-    bool    sendControlRequestAllowed() const { return _sendControlRequestAllowed; }
-    void    requestOperatorControlStartTimer(int requestTimeoutMsecs);
+    bool gcsControlStatusFlags_SystemManager() const { return _gcsControlStatusFlags_SystemManager; }
+    bool gcsControlStatusFlags_TakeoverAllowed() const { return _gcsControlStatusFlags_TakeoverAllowed; }
+    bool firstControlStatusReceived() const { return _firstControlStatusReceived; }
+    int operatorControlTakeoverTimeoutMsecs() const;
+    int requestOperatorControlRemainingMsecs() const { return _timerRequestOperatorControl.remainingTime(); }
+    bool sendControlRequestAllowed() const { return _sendControlRequestAllowed; }
+    void requestOperatorControlStartTimer(int requestTimeoutMsecs);
 
     uint8_t _gcsMain = 0;
     uint8_t _gcsControlStatusFlags = 0;
-    bool    _gcsControlStatusFlags_SystemManager = 0;
-    bool    _gcsControlStatusFlags_TakeoverAllowed = 0;
-    bool    _firstControlStatusReceived = false;
-    QTimer  _timerRevertAllowTakeover;
-    QTimer  _timerRequestOperatorControl;
-    bool    _sendControlRequestAllowed = true;
+    bool _gcsControlStatusFlags_SystemManager = 0;
+    bool _gcsControlStatusFlags_TakeoverAllowed = 0;
+    bool _firstControlStatusReceived = false;
+    QTimer _timerRevertAllowTakeover;
+    QTimer _timerRequestOperatorControl;
+    bool _sendControlRequestAllowed = true;
 
 signals:
     void gcsControlStatusChanged();
     void requestOperatorControlReceived(int sysIdRequestingControl, int allowTakeover, int requestTimeoutSecs);
     void sendControlRequestAllowedChanged(bool sendControlRequestAllowed);
 
-/*===========================================================================*/
-/*                         STATUS TEXT HANDLER                               */
-/*===========================================================================*/
+    /*===========================================================================*/
+    /*                         STATUS TEXT HANDLER                               */
+    /*===========================================================================*/
 private:
     // clang-format off
     Q_PROPERTY(int     unreadCriticalMessageCount READ unreadCriticalMessageCount NOTIFY unreadCriticalMessageCountChanged)
@@ -1278,19 +1268,19 @@ signals:
     // void statusTextHandlerChanged();
 
 private slots:
-    void _onStatusTextFromEvent(uint8_t compid, int severity, const QString &text, const QString &description);
+    void _onStatusTextFromEvent(uint8_t compid, int severity, const QString& text, const QString& description);
     void _textMessageReceived(MAV_COMPONENT componentid, MAV_SEVERITY severity, QString text, QString description);
     void _errorMessageReceived(QString message);
 
 private:
     void _createStatusTextHandler();
 
-    StatusTextHandler *m_statusTextHandler = nullptr;
+    StatusTextHandler* m_statusTextHandler = nullptr;
 
-/*---------------------------------------------------------------------------*/
-/*===========================================================================*/
-/*                        Image Protocol Manager                             */
-/*===========================================================================*/
+    /*---------------------------------------------------------------------------*/
+    /*===========================================================================*/
+    /*                        Image Protocol Manager                             */
+    /*===========================================================================*/
 private:
     // clang-format off
     Q_PROPERTY(uint flowImageIndex READ flowImageIndex NOTIFY flowImageIndexChanged)
@@ -1306,19 +1296,19 @@ private:
     void _createImageProtocolManager();
     void _createSigningController();
 
-    ImageProtocolManager *_imageProtocolManager = nullptr;
+    ImageProtocolManager* _imageProtocolManager = nullptr;
 
-/*---------------------------------------------------------------------------*/
-/*===========================================================================*/
-/*                         MAVLink Log Manager                               */
-/*===========================================================================*/
+    /*---------------------------------------------------------------------------*/
+    /*===========================================================================*/
+    /*                         MAVLink Log Manager                               */
+    /*===========================================================================*/
 private:
     // clang-format off
     Q_PROPERTY(MAVLinkLogManager* mavlinkLogManager READ mavlinkLogManager NOTIFY mavlinkLogManagerChanged)
     // clang-format on
 
 public:
-    MAVLinkLogManager *mavlinkLogManager() const;
+    MAVLinkLogManager* mavlinkLogManager() const;
 
 signals:
     void mavlinkLogManagerChanged();
@@ -1326,12 +1316,12 @@ signals:
 private:
     void _createMAVLinkLogManager();
 
-    MAVLinkLogManager *_mavlinkLogManager = nullptr;
+    MAVLinkLogManager* _mavlinkLogManager = nullptr;
 
-/*---------------------------------------------------------------------------*/
-/*===========================================================================*/
-/*                             Camera Manager                                */
-/*===========================================================================*/
+    /*---------------------------------------------------------------------------*/
+    /*===========================================================================*/
+    /*                             Camera Manager                                */
+    /*===========================================================================*/
 private:
     Q_MOC_INCLUDE("QGCCameraManager.h")
 
@@ -1342,8 +1332,8 @@ private:
     // clang-format on
 
 public:
-    QGCCameraManager *cameraManager() { return _cameraManager; }
-    const QVariantList &staticCameraList() const;
+    QGCCameraManager* cameraManager() { return _cameraManager; }
+    const QVariantList& staticCameraList() const;
 
 signals:
     void cameraManagerChanged();
@@ -1351,12 +1341,12 @@ signals:
 private:
     void _createCameraManager();
 
-    QGCCameraManager *_cameraManager = nullptr;
+    QGCCameraManager* _cameraManager = nullptr;
 
-/*---------------------------------------------------------------------------*/
-/*===========================================================================*/
-/*                          MAVLinkEventsManager                             */
-/*===========================================================================*/
+    /*---------------------------------------------------------------------------*/
+    /*===========================================================================*/
+    /*                          MAVLinkEventsManager                             */
+    /*===========================================================================*/
 private:
     Q_MOC_INCLUDE("HealthAndArmingCheckReport.h")
 

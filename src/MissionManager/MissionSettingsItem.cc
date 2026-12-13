@@ -1,22 +1,23 @@
 #include "MissionSettingsItem.h"
-#include "PlanMasterController.h"
-#include "MissionItem.h"
-#include "QGCMath.h"
-#include "Vehicle.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QJsonArray>
+
+#include "MissionItem.h"
+#include "PlanMasterController.h"
+#include "QGCLoggingCategory.h"
+#include "QGCMath.h"
+#include "Vehicle.h"
 
 QGC_LOGGING_CATEGORY(MissionSettingsItemLog, "Plan.MissionSettingsItem")
 
 QMap<QString, FactMetaData*> MissionSettingsItem::_metaDataMap;
 
 MissionSettingsItem::MissionSettingsItem(PlanMasterController* masterController, bool flyView)
-    : ComplexMissionItem                (masterController, flyView)
-    , _managerVehicle                   (masterController->managerVehicle())
-    , _plannedHomePositionAltitudeFact  (0, _plannedHomePositionAltitudeName,   FactMetaData::valueTypeDouble)
-    , _cameraSection                    (masterController)
-    , _speedSection                     (masterController)
+    : ComplexMissionItem(masterController, flyView)
+    , _managerVehicle(masterController->managerVehicle())
+    , _plannedHomePositionAltitudeFact(0, _plannedHomePositionAltitudeName, FactMetaData::valueTypeDouble)
+    , _cameraSection(masterController)
+    , _speedSection(masterController)
 {
     _isIncomplete = false;
     _editorQml = "qrc:/qml/QGroundControl/PlanView/MissionSettingsEditor.qml";
@@ -25,30 +26,30 @@ MissionSettingsItem::MissionSettingsItem(PlanMasterController* masterController,
         _metaDataMap = FactMetaData::createMapFromJsonFile(QStringLiteral(":/json/MissionSettings.FactMetaData.json"), nullptr /* metaDataParent */);
     }
 
-    _plannedHomePositionAltitudeFact.setMetaData    (_metaDataMap[_plannedHomePositionAltitudeName]);
-    _plannedHomePositionAltitudeFact.setRawValue    (_plannedHomePositionAltitudeFact.rawDefaultValue());
+    _plannedHomePositionAltitudeFact.setMetaData(_metaDataMap[_plannedHomePositionAltitudeName]);
+    _plannedHomePositionAltitudeFact.setRawValue(_plannedHomePositionAltitudeFact.rawDefaultValue());
     setHomePositionSpecialCase(true);
 
     _cameraSection.setAvailable(true);
     _speedSection.setAvailable(true);
 
-    connect(this,               &MissionSettingsItem::specifyMissionFlightSpeedChanged, this, &MissionSettingsItem::_setDirtyAndUpdateLastSequenceNumber);
-    connect(&_cameraSection,    &CameraSection::itemCountChanged,                       this, &MissionSettingsItem::_setDirtyAndUpdateLastSequenceNumber);
-    connect(&_speedSection,     &CameraSection::itemCountChanged,                       this, &MissionSettingsItem::_setDirtyAndUpdateLastSequenceNumber);
-    connect(this,               &MissionSettingsItem::terrainAltitudeChanged,           this, &MissionSettingsItem::_setHomeAltFromTerrain);
-    connect(&_cameraSection,    &CameraSection::dirtyChanged,                           this, &MissionSettingsItem::_sectionDirtyChanged);
-    connect(&_speedSection,     &SpeedSection::dirtyChanged,                            this, &MissionSettingsItem::_sectionDirtyChanged);
-    connect(&_cameraSection,    &CameraSection::specifiedGimbalYawChanged,              this, &MissionSettingsItem::specifiedGimbalYawChanged);
-    connect(&_cameraSection,    &CameraSection::specifiedGimbalPitchChanged,            this, &MissionSettingsItem::specifiedGimbalPitchChanged);
-    connect(&_speedSection,     &SpeedSection::specifiedFlightSpeedChanged,             this, &MissionSettingsItem::specifiedFlightSpeedChanged);
-    connect(this,               &MissionSettingsItem::coordinateChanged,                this, &MissionSettingsItem::entryCoordinateChanged);
-    connect(this,               &MissionSettingsItem::coordinateChanged,                this, &MissionSettingsItem::exitCoordinateChanged);
-    connect(this,               &MissionSettingsItem::coordinateChanged,                this, &MissionSettingsItem::_amslEntryAltChanged);
-    connect(this,               &MissionSettingsItem::amslEntryAltChanged,              this, &MissionSettingsItem::amslExitAltChanged);
-    connect(this,               &MissionSettingsItem::amslEntryAltChanged,              this, &MissionSettingsItem::minAMSLAltitudeChanged);
-    connect(this,               &MissionSettingsItem::amslEntryAltChanged,              this, &MissionSettingsItem::maxAMSLAltitudeChanged);
+    connect(this, &MissionSettingsItem::specifyMissionFlightSpeedChanged, this, &MissionSettingsItem::_setDirtyAndUpdateLastSequenceNumber);
+    connect(&_cameraSection, &CameraSection::itemCountChanged, this, &MissionSettingsItem::_setDirtyAndUpdateLastSequenceNumber);
+    connect(&_speedSection, &CameraSection::itemCountChanged, this, &MissionSettingsItem::_setDirtyAndUpdateLastSequenceNumber);
+    connect(this, &MissionSettingsItem::terrainAltitudeChanged, this, &MissionSettingsItem::_setHomeAltFromTerrain);
+    connect(&_cameraSection, &CameraSection::dirtyChanged, this, &MissionSettingsItem::_sectionDirtyChanged);
+    connect(&_speedSection, &SpeedSection::dirtyChanged, this, &MissionSettingsItem::_sectionDirtyChanged);
+    connect(&_cameraSection, &CameraSection::specifiedGimbalYawChanged, this, &MissionSettingsItem::specifiedGimbalYawChanged);
+    connect(&_cameraSection, &CameraSection::specifiedGimbalPitchChanged, this, &MissionSettingsItem::specifiedGimbalPitchChanged);
+    connect(&_speedSection, &SpeedSection::specifiedFlightSpeedChanged, this, &MissionSettingsItem::specifiedFlightSpeedChanged);
+    connect(this, &MissionSettingsItem::coordinateChanged, this, &MissionSettingsItem::entryCoordinateChanged);
+    connect(this, &MissionSettingsItem::coordinateChanged, this, &MissionSettingsItem::exitCoordinateChanged);
+    connect(this, &MissionSettingsItem::coordinateChanged, this, &MissionSettingsItem::_amslEntryAltChanged);
+    connect(this, &MissionSettingsItem::amslEntryAltChanged, this, &MissionSettingsItem::amslExitAltChanged);
+    connect(this, &MissionSettingsItem::amslEntryAltChanged, this, &MissionSettingsItem::minAMSLAltitudeChanged);
+    connect(this, &MissionSettingsItem::amslEntryAltChanged, this, &MissionSettingsItem::maxAMSLAltitudeChanged);
 
-    connect(&_plannedHomePositionAltitudeFact,  &Fact::rawValueChanged,                 this, &MissionSettingsItem::_updateAltitudeInCoordinate);
+    connect(&_plannedHomePositionAltitudeFact, &Fact::rawValueChanged, this, &MissionSettingsItem::_updateAltitudeInCoordinate);
 
     connect(_managerVehicle, &Vehicle::homePositionChanged, this, &MissionSettingsItem::_updateFlyViewHomePosition);
     _updateFlyViewHomePosition(_managerVehicle->homePosition());
@@ -76,7 +77,7 @@ void MissionSettingsItem::setDirty(bool dirty)
     }
 }
 
-void MissionSettingsItem::save(QJsonArray&  missionItems)
+void MissionSettingsItem::save(QJsonArray& missionItems)
 {
     QList<MissionItem*> items;
 
@@ -84,7 +85,7 @@ void MissionSettingsItem::save(QJsonArray&  missionItems)
 
     // First item should be planned home position, we are not responsible for save/load
     // Remaining items we just output as is
-    for (int i=1; i<items.count(); i++) {
+    for (int i = 1; i < items.count(); i++) {
         MissionItem* item = items[i];
         QJsonObject saveObject;
         item->save(saveObject);
@@ -107,7 +108,7 @@ bool MissionSettingsItem::load(const QJsonObject& /*complexObject*/, int /*seque
     return true;
 }
 
-double MissionSettingsItem::greatestDistanceTo(const QGeoCoordinate &other) const
+double MissionSettingsItem::greatestDistanceTo(const QGeoCoordinate& other) const
 {
     Q_UNUSED(other);
     return 0;
@@ -125,19 +126,16 @@ void MissionSettingsItem::appendMissionItems(QList<MissionItem*>& items, QObject
     // IMPORTANT NOTE: If anything changes here you must also change MissionSettingsItem::scanForMissionSettings
 
     // Planned home position
-    MissionItem* item = new MissionItem(seqNum++,
-                                        MAV_CMD_NAV_WAYPOINT,
-                                        MAV_FRAME_GLOBAL,
-                                        0,                      // Hold time
-                                        0,                      // Acceptance radius
-                                        0,                      // Not sure?
-                                        0,                      // Yaw
-                                        coordinate().latitude(),
-                                        coordinate().longitude(),
-                                        _plannedHomePositionAltitudeFact.rawValue().toDouble(),
-                                        true,                   // autoContinue
-                                        false,                  // isCurrentItem
-                                        missionItemParent);
+    MissionItem* item = new MissionItem(
+        seqNum++, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL,
+        0,      // Hold time
+        0,      // Acceptance radius
+        0,      // Not sure?
+        0,      // Yaw
+        coordinate().latitude(), coordinate().longitude(), _plannedHomePositionAltitudeFact.rawValue().toDouble(),
+        true,   // autoContinue
+        false,  // isCurrentItem
+        missionItemParent);
     items.append(item);
 
     _cameraSection.appendSectionItems(items, missionItemParent, seqNum);

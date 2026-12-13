@@ -76,10 +76,7 @@ public:
 
     quint64 delivered() const { return _delivered.load(std::memory_order_relaxed); }
 
-    quint64 pathFrames(HwVideoBufferPath path) const
-    {
-        return _pathFrames[static_cast<std::size_t>(path)].load(std::memory_order_relaxed);
-    }
+    quint64 pathFrames(HwVideoBufferPath path) const { return _pathFrames[static_cast<std::size_t>(path)].load(std::memory_order_relaxed); }
 
     SinkStats snapshot() const;
 

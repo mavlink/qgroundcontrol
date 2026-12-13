@@ -59,16 +59,16 @@ void RemoteIDSettingsTest::_euValidatorValidation_data()
     QTest::addColumn<bool>("expectedAccepted");
 
     // The EU operator ID fact rejects writes which fail EN 4709-002 validation
-    QTest::newRow("valid dash form")          << "FIN87astrdge12k8-xyz" << true;
-    QTest::newRow("valid no-dash form")       << "FIN87astrdge12k8xyz"  << true;
-    QTest::newRow("empty always accepted")    << ""                     << true;
-    QTest::newRow("invalid checksum")         << "DEADBEEFDEADBEEFDEAD" << false;
-    QTest::newRow("dash at wrong position")   << "FIN87astrdge12k8x-yz" << false;
-    QTest::newRow("digit country code")       << "12387astrdge12k8-xyz" << false;
-    QTest::newRow("unicode upper country")    << "ÖST87astrdge12k8-xyz" << false;
+    QTest::newRow("valid dash form") << "FIN87astrdge12k8-xyz" << true;
+    QTest::newRow("valid no-dash form") << "FIN87astrdge12k8xyz" << true;
+    QTest::newRow("empty always accepted") << "" << true;
+    QTest::newRow("invalid checksum") << "DEADBEEFDEADBEEFDEAD" << false;
+    QTest::newRow("dash at wrong position") << "FIN87astrdge12k8x-yz" << false;
+    QTest::newRow("digit country code") << "12387astrdge12k8-xyz" << false;
+    QTest::newRow("unicode upper country") << "ÖST87astrdge12k8-xyz" << false;
     QTest::newRow("charset outside [0-9a-z]") << "FIN87astrdge12k8-x{z" << false;
-    QTest::newRow("too short")                << "FIN87astrdge12k8-x"   << false;
-    QTest::newRow("bare public part")         << "FIN87astrdge12k8"     << false;
+    QTest::newRow("too short") << "FIN87astrdge12k8-x" << false;
+    QTest::newRow("bare public part") << "FIN87astrdge12k8" << false;
 }
 
 void RemoteIDSettingsTest::_euValidatorValidation()

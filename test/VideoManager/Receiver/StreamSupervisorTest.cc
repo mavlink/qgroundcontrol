@@ -10,8 +10,7 @@ using namespace std::chrono_literals;
 
 qint64 failSec(StreamSupervisor& supervisor)
 {
-    const StreamSupervisor::FailureOutcome outcome = supervisor.sessionFailed(
-        QStringLiteral("failed"), StreamSupervisor::Failure::Transient, /*autoReconnect=*/true);
+    const StreamSupervisor::FailureOutcome outcome = supervisor.sessionFailed(QStringLiteral("failed"), StreamSupervisor::Failure::Transient, /*autoReconnect=*/true);
     return outcome.halted ? -1 : std::chrono::duration_cast<std::chrono::seconds>(outcome.reconnectDelay).count();
 }
 
@@ -83,9 +82,8 @@ void StreamSupervisorTest::_testHaltsWithoutAutoReconnect()
 
     StreamSupervisor supervisor;
     supervisor.sessionStarted();
-    const StreamSupervisor::FailureOutcome outcome = supervisor.sessionFailed(
-        QStringLiteral("gone"), permanent ? StreamSupervisor::Failure::Permanent : StreamSupervisor::Failure::Transient,
-        autoReconnect);
+    const StreamSupervisor::FailureOutcome outcome =
+        supervisor.sessionFailed(QStringLiteral("gone"), permanent ? StreamSupervisor::Failure::Permanent : StreamSupervisor::Failure::Transient, autoReconnect);
     QCOMPARE(outcome.halted, halted);
     QCOMPARE(supervisor.halted(), halted);
     QCOMPARE(supervisor.reconnectPending(), !halted);
@@ -138,9 +136,8 @@ void StreamSupervisorTest::_testStates()
     for (const QList<QVariant>& args : std::as_const(states)) {
         reported.append(args.at(0).value<VideoReceiver::State>());
     }
-    const QList<VideoReceiver::State> expected{VideoReceiver::State::Connecting, VideoReceiver::State::Streaming,
-                                               VideoReceiver::State::Reconnecting, VideoReceiver::State::Connecting,
-                                               VideoReceiver::State::Stopped};
+    const QList<VideoReceiver::State> expected{
+        VideoReceiver::State::Connecting, VideoReceiver::State::Streaming, VideoReceiver::State::Reconnecting, VideoReceiver::State::Connecting, VideoReceiver::State::Stopped};
     QCOMPARE(reported, expected);
 }
 
@@ -149,8 +146,7 @@ void StreamSupervisorTest::_testReconnectDue()
     StreamSupervisor supervisor(nullptr, ExponentialBackoff{10ms, 2, 40ms});
     QSignalSpy due(&supervisor, &StreamSupervisor::reconnectDue);
 
-    const StreamSupervisor::FailureOutcome outcome = supervisor.sessionFailed(
-        QStringLiteral("failed"), StreamSupervisor::Failure::Transient, /*autoReconnect=*/true);
+    const StreamSupervisor::FailureOutcome outcome = supervisor.sessionFailed(QStringLiteral("failed"), StreamSupervisor::Failure::Transient, /*autoReconnect=*/true);
     QCOMPARE(outcome.reconnectDelay, 10ms);
     QVERIFY(due.wait(TestTimeout::shortMs()));
     QCOMPARE(due.count(), 1);

@@ -43,8 +43,7 @@ PX4BatteryController::PX4BatteryController(QObject* parent)
     }
 
     (void) connect(_parameterManager, &ParameterManager::factAdded, this, &PX4BatteryController::_factAdded);
-    (void) connect(_parameterManager, &ParameterManager::_paramRequestReadFailure, this,
-                   &PX4BatteryController::_parameterReadFailed);
+    (void) connect(_parameterManager, &ParameterManager::_paramRequestReadFailure, this, &PX4BatteryController::_parameterReadFailed);
 }
 
 void PX4BatteryController::requestParameters(const QStringList& names)
@@ -56,8 +55,7 @@ void PX4BatteryController::requestParameters(const QStringList& names)
     const QSet<QString> unanswered = unansweredParams(_parameterManager);
     const qsizetype pendingCount = _pendingParams.count();
     for (const QString& name : names) {
-        if (_requestedParams.contains(name) || unanswered.contains(name) ||
-            _parameterManager->parameterExists(ParameterManager::defaultComponentId, name)) {
+        if (_requestedParams.contains(name) || unanswered.contains(name) || _parameterManager->parameterExists(ParameterManager::defaultComponentId, name)) {
             continue;
         }
         _requestedParams.insert(name);
@@ -72,8 +70,7 @@ void PX4BatteryController::requestParameters(const QStringList& names)
 
 bool PX4BatteryController::parameterReady(const QString& name) const
 {
-    return _parameterManager && !_pendingParams.contains(name) &&
-           _parameterManager->parameterExists(ParameterManager::defaultComponentId, name);
+    return _parameterManager && !_pendingParams.contains(name) && _parameterManager->parameterExists(ParameterManager::defaultComponentId, name);
 }
 
 void PX4BatteryController::_factAdded(int componentId, Fact* fact)
@@ -89,8 +86,7 @@ void PX4BatteryController::_factAdded(int componentId, Fact* fact)
 
 void PX4BatteryController::_parameterReadFailed(int componentId, const QString& paramName)
 {
-    if (!_vehicle || !_parameterManager || (componentId != _vehicle->defaultComponentId()) ||
-        !_pendingParams.contains(paramName)) {
+    if (!_vehicle || !_parameterManager || (componentId != _vehicle->defaultComponentId()) || !_pendingParams.contains(paramName)) {
         return;
     }
 

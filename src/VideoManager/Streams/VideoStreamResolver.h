@@ -16,6 +16,7 @@ class VideoSettings;
 
 /// Maps the video settings and a camera's advertised stream to what a stream source's VideoReceiver plays.
 namespace VideoStreamResolver {
+
 Q_NAMESPACE
 QML_NAMED_ELEMENT(VideoSourceRole)
 
@@ -41,6 +42,7 @@ struct Settings
     uint32_t rtspTimeoutSec = 8;
     bool lowLatency = false;
     int rtpJitterLatencyMs = 80;
+    bool audio = false;
     int softwareDecoderThreads = 1;
     bool autoReconnect = true;
     QByteArray conversionElement;

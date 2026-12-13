@@ -1,9 +1,9 @@
 #include "DataFlashTestGenerator.h"
 
+#include <cstring>
+
 #include <QtCore/QDataStream>
 #include <QtCore/QFile>
-
-#include <cstring>
 
 namespace DataFlashTestGenerator {
 
@@ -29,8 +29,7 @@ void writeHeader(QDataStream& stream)
     writeByte(stream, kHeaderByte2);
 }
 
-void writeFmtMessage(QDataStream& stream, uint8_t type, uint8_t length, const char* name, const char* format,
-                     const char* columns)
+void writeFmtMessage(QDataStream& stream, uint8_t type, uint8_t length, const char* name, const char* format, const char* columns)
 {
     writeHeader(stream);
     writeByte(stream, kFmtMessageType);

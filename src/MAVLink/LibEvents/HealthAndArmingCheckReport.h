@@ -24,14 +24,18 @@ class HealthAndArmingCheckProblem : public QObject
     // clang-format on
 
 public:
-    HealthAndArmingCheckProblem(const QString& message, const QString& description, const QString& severity, QObject *parent = nullptr);
+    HealthAndArmingCheckProblem(const QString& message, const QString& description, const QString& severity, QObject* parent = nullptr);
 
     const QString& message() const { return _message; }
     const QString& description() const { return _description; }
     const QString& severity() const { return _severity; }
 
     bool expanded() const { return _expanded; }
-    void setExpanded(bool expanded) { _expanded = expanded; emit expandedChanged(); }
+    void setExpanded(bool expanded)
+    {
+        _expanded = expanded;
+        emit expandedChanged();
+    }
 
     bool acknowledged() const { return _acknowledged; }
 
@@ -66,7 +70,7 @@ class HealthAndArmingCheckReport : public QObject
     // clang-format on
 
 public:
-    explicit HealthAndArmingCheckReport(QObject *parent = nullptr);
+    explicit HealthAndArmingCheckReport(QObject* parent = nullptr);
     ~HealthAndArmingCheckReport() override;
 
     /// Mode group results from the latest report. The current mode group is -1 until a report arrives, and while the
@@ -93,7 +97,7 @@ public:
     const QString& gpsState() const { return _gpsState; }
     QmlObjectListModel* problemsForCurrentMode() { return _problemsForCurrentMode; }
 
-    void update(uint8_t compid, const EventHandler &eventHandler, int flightModeGroup);
+    void update(uint8_t compid, const EventHandler& eventHandler, int flightModeGroup);
 
     /// Acknowledges the warnings for the current mode so they no longer count toward the warning state.
     /// An acknowledgement is dropped once its check stops being a warning or is missing from a report.
@@ -129,7 +133,7 @@ private:
     QString _gpsState{};
     ModeGroupResults _modeGroupResults;
 
-    QmlObjectListModel* _problemsForCurrentMode = nullptr; ///< list of HealthAndArmingCheckProblem*
+    QmlObjectListModel* _problemsForCurrentMode = nullptr;  ///< list of HealthAndArmingCheckProblem*
     QSet<quint64> _currentModeWarningKeys;
     QSet<quint64> _acknowledgedWarningKeys;
 };

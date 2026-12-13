@@ -69,10 +69,7 @@ public:
         return true;
     }
 
-    std::chrono::milliseconds nextReadSlice(std::chrono::milliseconds timeout) const override
-    {
-        return (std::min) (timeout, STATUS_POLL);
-    }
+    std::chrono::milliseconds nextReadSlice(std::chrono::milliseconds timeout) const override { return (std::min) (timeout, STATUS_POLL); }
 
 private:
     class Attempt;
@@ -182,11 +179,10 @@ bool Protocol::Attempt::run(GPSConfig config, unsigned& baud)
     _protocol._startAttempt(_channel.stream());
     const auto* survey = std::get_if<GPSBaseStationConfig::SurveyIn>(&config.base.mode);
     if (std::holds_alternative<GPSBaseStationConfig::ReceiverAveraging>(config.base.mode) ||
-        (survey && (survey->duration > Plan::MAXIMUM_SURVEY_DURATION ||
-                    survey->accuracyMeters > Plan::MAXIMUM_SURVEY_ACCURACY_METERS))) {
-        return _fail(
-            QStringLiteral("Unsupported LG290P configuration: use native 1 Hz observation count (maximum 86400) and "
-                           "3D position accuracy threshold (maximum 1000 m), not receiver-managed survey"));
+        (survey && (survey->duration > Plan::MAXIMUM_SURVEY_DURATION || survey->accuracyMeters > Plan::MAXIMUM_SURVEY_ACCURACY_METERS))) {
+        return _fail(QStringLiteral(
+            "Unsupported LG290P configuration: use native 1 Hz observation count (maximum 86400) and "
+            "3D position accuracy threshold (maximum 1000 m), not receiver-managed survey"));
     }
     const auto scope = _channel.deadlineScope(Plan::CONFIGURATION_TIMEOUT);
     _protocol._setBase(config.base.mode);
@@ -216,17 +212,15 @@ bool Protocol::Attempt::run(GPSConfig config, unsigned& baud)
         // Work from saved settings, not another client's uncommitted changes. A role
         // readback alone cannot distinguish a pending role from the active one.
         if (!_restart(false)) {
-            return _fail(
-                QStringLiteral("LG290P saved role query after restart failed; no persistent change was attempted"));
+            return _fail(QStringLiteral("LG290P saved role query after restart failed; no persistent change was attempted"));
         }
         restarted = true;
     }
     if (_role != Plan::BASE_ROLE) {
         if (!config.allowPersistentChanges) {
-            return _fail(
-                QStringLiteral("LG290P role mismatch: save the requested base role externally, reboot and reconnect. "
-                               "Alternatively, explicitly allow persistent changes for this connection"),
-                GPSProtocolError::ConsentRequired);
+            return _fail(QStringLiteral("LG290P role mismatch: save the requested base role externally, reboot and reconnect. "
+                                        "Alternatively, explicitly allow persistent changes for this connection"),
+                         GPSProtocolError::ConsentRequired);
         }
         if (!_changeRole()) {
             return _fail(QStringLiteral("LG290P role change was rejected or its readback did not match"));
@@ -245,11 +239,10 @@ bool Protocol::Attempt::run(GPSConfig config, unsigned& baud)
         return _fail(QStringLiteral("LG290P base settings query failed; no base change was attempted"));
     }
     if (!_baseMatches && !config.allowPersistentChanges) {
-        return _fail(
-            QStringLiteral("LG290P base settings mismatch: provision/save the requested ECEF coordinates or survey "
-                           "observation count/accuracy externally, or explicitly allow persistent changes for this "
-                           "connection"),
-            GPSProtocolError::ConsentRequired);
+        return _fail(QStringLiteral("LG290P base settings mismatch: provision/save the requested ECEF coordinates or survey "
+                                    "observation count/accuracy externally, or explicitly allow persistent changes for this "
+                                    "connection"),
+                     GPSProtocolError::ConsentRequired);
     }
     if (!_baseMatches) {
         const QByteArray base = Plan::writeBase(config.base.mode, _protocol._fixedECEF, _baseHasDistance);
@@ -265,17 +258,15 @@ bool Protocol::Attempt::run(GPSConfig config, unsigned& baud)
         baseChanged = true;
     }
     if (survey && !baseChanged) {
-        qCDebug(QuectelProtocolLog)
-            << "LG290P survey uses accepted 1 Hz observations, not wall time; accuracy filters individual 3D fixes. "
-               "The receiver itself stores converged coordinates";
+        qCDebug(QuectelProtocolLog) << "LG290P survey uses accepted 1 Hz observations, not wall time; accuracy filters individual 3D fixes. "
+                                       "The receiver itself stores converged coordinates";
         if (!_acknowledge(_surveyRestart, Plan::RESTART_SURVEY_LABEL)) {
             return _fail(QStringLiteral("LG290P rejected restarting the unchanged, externally saved survey"));
         }
         restarted = false;
     }
     if (!_verifySaved(restarted, baseChanged)) {
-        return _fail(
-            QStringLiteral("LG290P restart/readback failed; saved role or base settings do not match the request"));
+        return _fail(QStringLiteral("LG290P restart/readback failed; saved role or base settings do not match the request"));
     }
 
     _protocol._monitorSurvey(_channel.context());
@@ -316,8 +307,8 @@ bool Protocol::Attempt::_identify(std::chrono::milliseconds timeout)
             const std::string_view firmware = reply[1];
             _protocol._setFirmware(firmware);
             return firmware.starts_with(Plan::QUALIFIED_FIRMWARE) && firmware.size() > Plan::QUALIFIED_FIRMWARE.size()
-                       ? GPSCommandOutcome::ReadbackVerified
-                       : GPSCommandOutcome::Rejected;
+                ? GPSCommandOutcome::ReadbackVerified
+                : GPSCommandOutcome::Rejected;
         },
         timeout));
     return result.outcome == GPSCommandOutcome::ReadbackVerified;
@@ -328,8 +319,7 @@ bool Protocol::Attempt::_verifyRole(bool requireMatch)
     const auto result = _channel.transact(Plan::command(Plan::READ_ROLE, [this, requireMatch](std::string_view body) {
         const Fields reply(body);
         unsigned role = 0;
-        const bool valid = reply.size() == 3 && reply[0] == "PQTMCFGRCVRMODE" && reply[1] == "OK" &&
-                           number(reply[2], role) && role <= 2;
+        const bool valid = reply.size() == 3 && reply[0] == "PQTMCFGRCVRMODE" && reply[1] == "OK" && number(reply[2], role) && role <= 2;
         if (valid) {
             _role = role;
         }
@@ -344,8 +334,7 @@ bool Protocol::Attempt::_verifyBase(bool requireMatch)
     const auto rate = _channel.transact(Plan::command(Plan::READ_FIX_RATE, [](std::string_view body) {
         const Fields reply(body);
         unsigned interval = 0;
-        return readback(reply, "PQTMCFGFIXRATE",
-                        reply.size() == 3 && number(reply[2], interval) && interval == Plan::FIX_INTERVAL_MS);
+        return readback(reply, "PQTMCFGFIXRATE", reply.size() == 3 && number(reply[2], interval) && interval == Plan::FIX_INTERVAL_MS);
     }));
     if (rate.outcome != GPSCommandOutcome::ReadbackVerified) {
         return false;
@@ -357,12 +346,10 @@ bool Protocol::Attempt::_verifyBase(bool requireMatch)
         double accuracy = 0;
         double distance = 0;
         GPSProtocolMath::Ecef ecef;
-        const bool valid = (reply.size() == 8 || reply.size() == 9) && reply[0] == "PQTMCFGSVIN" && reply[1] == "OK" &&
-                           number(reply[2], mode) && mode <= 2 && number(reply[3], count) &&
-                           number(reply[4], accuracy) && number(reply[5], ecef.x) && number(reply[6], ecef.y) &&
-                           number(reply[7], ecef.z) && (reply.size() == 8 || number(reply[8], distance)) &&
-                           std::chrono::seconds(count) <= Plan::MAXIMUM_SURVEY_DURATION && accuracy >= 0 &&
-                           accuracy <= Plan::MAXIMUM_SURVEY_ACCURACY_METERS && distance >= 0 && distance <= 10;
+        const bool valid = (reply.size() == 8 || reply.size() == 9) && reply[0] == "PQTMCFGSVIN" && reply[1] == "OK" && number(reply[2], mode) && mode <= 2 &&
+            number(reply[3], count) && number(reply[4], accuracy) && number(reply[5], ecef.x) && number(reply[6], ecef.y) && number(reply[7], ecef.z) &&
+            (reply.size() == 8 || number(reply[8], distance)) && std::chrono::seconds(count) <= Plan::MAXIMUM_SURVEY_DURATION && accuracy >= 0 &&
+            accuracy <= Plan::MAXIMUM_SURVEY_ACCURACY_METERS && distance >= 0 && distance <= 10;
         bool matches = valid;
         if (valid) {
             _baseHasDistance = reply.size() == 9;
@@ -373,8 +360,7 @@ bool Protocol::Attempt::_verifyBase(bool requireMatch)
             matches = mode == 2 && count == 0 && accuracy == 0 && GPSProtocolMath::distance(ecef, fixed) <= 0.00011;
         } else if (matches) {
             const auto& survey = std::get<GPSBaseStationConfig::SurveyIn>(requested);
-            matches = mode == 1 && count == survey.duration.count() &&
-                      std::abs(accuracy - survey.accuracyMeters) <= 0.000000001 && distance == 0;
+            matches = mode == 1 && count == survey.duration.count() && std::abs(accuracy - survey.accuracyMeters) <= 0.000000001 && distance == 0;
             if (matches) {
                 // Re-execute precisely the read configuration, including otherwise ignored ECEF fields.
                 _surveyRestart = QByteArrayView(Plan::RESTART_SURVEY).toByteArray();
@@ -431,8 +417,7 @@ bool Protocol::Attempt::_verifySaved(bool restarted, bool baseVerified)
 
 bool Protocol::Attempt::_save()
 {
-    const auto result =
-        _channel.transact(Plan::command(Plan::SAVE, Plan::acknowledgement(Plan::SAVE), Plan::SAVE_TIMEOUT));
+    const auto result = _channel.transact(Plan::command(Plan::SAVE, Plan::acknowledgement(Plan::SAVE), Plan::SAVE_TIMEOUT));
     const bool saved = result.outcome == GPSCommandOutcome::Acknowledged;
     if (saved) {
         _saveAcknowledged = true;
@@ -485,12 +470,9 @@ bool Protocol::Attempt::_fail(const QString& reason, GPSProtocolError failure)
     }
     _channel.failControl(failure);
     if (_saveAcknowledged || _saveUncertain) {
-        const QString persistence =
-            _saveAcknowledged ? QStringLiteral("An LG290P flash save was acknowledged. ") : QString();
-        const QString uncertain =
-            _saveUncertain ? QStringLiteral("The latest flash save may have taken effect. ") : QString();
-        _channel.setErrorDetail(persistence + uncertain + detail +
-                                QStringLiteral(" Receiver settings may have changed; no rollback was attempted."));
+        const QString persistence = _saveAcknowledged ? QStringLiteral("An LG290P flash save was acknowledged. ") : QString();
+        const QString uncertain = _saveUncertain ? QStringLiteral("The latest flash save may have taken effect. ") : QString();
+        _channel.setErrorDetail(persistence + uncertain + detail + QStringLiteral(" Receiver settings may have changed; no rollback was attempted."));
     } else if (_channel.error() != GPSProtocolError::Cancelled) {
         _channel.setErrorDetail(detail);
     }
@@ -603,8 +585,7 @@ void Protocol::_revokeSurvey(GPSDecodeContext& context)
 
 void Protocol::_expireSurvey(GPSDecodeContext& context)
 {
-    if (_survey &&
-        (context.failed() || !MonotonicClock::withinAge(_survey->timestampUs, context.nowUs(), STATUS_MAX_AGE))) {
+    if (_survey && (context.failed() || !MonotonicClock::withinAge(_survey->timestampUs, context.nowUs(), STATUS_MAX_AGE))) {
         _revokeSurvey(context);
     }
 }
@@ -629,8 +610,7 @@ bool Protocol::_handleSurvey(std::string_view body, GPSDecodeContext& context)
     unsigned configuredCount = 0;
     double accuracy = 0;
     GPSProtocolMath::Ecef ecef;
-    if (reply.size() != 12 || !number(reply[1], version) || version != 1 || !number(reply[2], tow) ||
-        tow >= GPSTime::WEEK_MS) {
+    if (reply.size() != 12 || !number(reply[1], version) || version != 1 || !number(reply[2], tow) || tow >= GPSTime::WEEK_MS) {
         return false;
     }
     // TOW is a modular measurement clock, not a receipt timestamp. A late packet from before Sunday's rollover must
@@ -642,18 +622,14 @@ bool Protocol::_handleSurvey(std::string_view body, GPSDecodeContext& context)
     if (_phase != SurveyPhase::Verifying && _phase != SurveyPhase::Monitoring) {
         return false;
     }
-    if (!number(reply[3], validity) || validity > 2 || !reply[4].empty() || !number(reply[6], observations) ||
-        std::chrono::seconds(observations) > Plan::MAXIMUM_SURVEY_DURATION || !number(reply[7], configuredCount) ||
-        std::chrono::seconds(configuredCount) > Plan::MAXIMUM_SURVEY_DURATION || !number(reply[8], ecef.x) ||
-        !number(reply[9], ecef.y) || !number(reply[10], ecef.z) || !number(reply[11], accuracy) || accuracy < 0 ||
-        accuracy > std::numeric_limits<uint32_t>::max() / 1000.0) {
+    if (!number(reply[3], validity) || validity > 2 || !reply[4].empty() || !number(reply[6], observations) || std::chrono::seconds(observations) > Plan::MAXIMUM_SURVEY_DURATION ||
+        !number(reply[7], configuredCount) || std::chrono::seconds(configuredCount) > Plan::MAXIMUM_SURVEY_DURATION || !number(reply[8], ecef.x) || !number(reply[9], ecef.y) ||
+        !number(reply[10], ecef.z) || !number(reply[11], accuracy) || accuracy < 0 || accuracy > std::numeric_limits<uint32_t>::max() / 1000.0) {
         _revokeSurvey(context);
         return false;
     }
     const bool fixed = std::holds_alternative<GPSBaseStationConfig::Fixed>(_baseMode);
-    const bool matches = fixed
-                             ? configuredCount == 0 && observations == 0
-                             : configuredCount == std::get<GPSBaseStationConfig::SurveyIn>(_baseMode).duration.count();
+    const bool matches = fixed ? configuredCount == 0 && observations == 0 : configuredCount == std::get<GPSBaseStationConfig::SurveyIn>(_baseMode).duration.count();
     const bool coordinatesKnown = GPSProtocolMath::nearEarthSurface(ecef);
     if (!matches || (!coordinatesKnown && (validity == 2 || (validity == 1 && observations != 0)))) {
         _revokeSurvey(context);
@@ -688,8 +664,7 @@ QLatin1StringView signature(const GPSFrame& frame)
 {
     const std::string_view text = frame.text();
     const bool checked = text.starts_with("$PQTM") && !QuectelCodec::checkedBody(text).empty();
-    return frame.kind == GPSFrameKind::ASCIILine && checked ? QLatin1StringView("$PQTM sentences")
-                                                            : QLatin1StringView();
+    return frame.kind == GPSFrameKind::ASCIILine && checked ? QLatin1StringView("$PQTM sentences") : QLatin1StringView();
 }
 
 /// The firmware query configure() probes each rate with. Any firmware answers, qualified or not.
@@ -697,8 +672,7 @@ bool Protocol::probe(GPSCommandChannel& channel)
 {
     const auto query = Plan::command(Plan::IDENTIFY, [](std::string_view body) {
         const Fields reply(body);
-        return reply.size() == 4 && reply[0] == Plan::IDENTIFY ? GPSCommandOutcome::Acknowledged
-                                                               : GPSCommandOutcome::Pending;
+        return reply.size() == 4 && reply[0] == Plan::IDENTIFY ? GPSCommandOutcome::Acknowledged : GPSCommandOutcome::Pending;
     });
     return channel.transact(query).succeeded();
 }

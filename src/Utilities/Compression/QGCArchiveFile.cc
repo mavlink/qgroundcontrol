@@ -1,8 +1,9 @@
 #include "QGCArchiveFile.h"
-#include "QGCLoggingCategory.h"
 
 #include <archive.h>
 #include <archive_entry.h>
+
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(QGCArchiveFileLog, "Utilities.QGCArchiveFile")
 
@@ -10,17 +11,15 @@ QGC_LOGGING_CATEGORY(QGCArchiveFileLog, "Utilities.QGCArchiveFile")
 // Constructors
 // ============================================================================
 
-QGCArchiveFile::QGCArchiveFile(const QString &archivePath, const QString &entryName, QObject *parent)
+QGCArchiveFile::QGCArchiveFile(const QString& archivePath, const QString& entryName, QObject* parent)
     : QGCArchiveDeviceBase(archivePath, parent)
     , _entryName(entryName)
-{
-}
+{}
 
-QGCArchiveFile::QGCArchiveFile(QIODevice *source, const QString &entryName, QObject *parent)
+QGCArchiveFile::QGCArchiveFile(QIODevice* source, const QString& entryName, QObject* parent)
     : QGCArchiveDeviceBase(source, parent)
     , _entryName(entryName)
-{
-}
+{}
 
 // ============================================================================
 // QIODevice Interface
@@ -98,7 +97,7 @@ void QGCArchiveFile::resetState()
 
 bool QGCArchiveFile::seekToEntry()
 {
-    struct archive_entry *entry = nullptr;
+    struct archive_entry* entry = nullptr;
     _entryFound = false;
 
     while (archive_read_next_header(_archive, &entry) == ARCHIVE_OK) {
@@ -118,9 +117,7 @@ bool QGCArchiveFile::seekToEntry()
                 _entryModified = QDateTime::fromSecsSinceEpoch(archive_entry_mtime(entry));
             }
 
-            qCDebug(QGCArchiveFileLog) << "Found entry:" << _entryName
-                                        << "size:" << _entrySize
-                                        << "modified:" << _entryModified;
+            qCDebug(QGCArchiveFileLog) << "Found entry:" << _entryName << "size:" << _entrySize << "modified:" << _entryModified;
             return true;
         }
 

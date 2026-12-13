@@ -11,8 +11,8 @@
 #include "AppSettings.h"
 #include "MapsSettings.h"
 #include "QGCApplication.h"
-#include "QGCCachedTileSet.h"
 #include "QGCCacheTile.h"
+#include "QGCCachedTileSet.h"
 #include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMapTasks.h"
@@ -29,12 +29,12 @@ Q_APPLICATION_STATIC(QGCMapEngine, qgcMapEngineInstance);
 QString QGCMapEngine::_databaseFilePath;
 std::atomic<bool> QGCMapEngine::_cacheWasReset = false;
 
-QGCMapEngine *getQGCMapEngine()
+QGCMapEngine* getQGCMapEngine()
 {
     return QGCMapEngine::instance();
 }
 
-QGCMapEngine::QGCMapEngine(QObject *parent)
+QGCMapEngine::QGCMapEngine(QObject* parent)
     : QObject(parent)
 {
     qCDebug(QGCMapEngineLog) << this;
@@ -85,12 +85,12 @@ void QGCMapEngine::closeInstance()
     }
 }
 
-QGCMapEngine *QGCMapEngine::instance()
+QGCMapEngine* QGCMapEngine::instance()
 {
     return qgcMapEngineInstance();
 }
 
-void QGCMapEngine::init(const QString &databasePath)
+void QGCMapEngine::init(const QString& databasePath)
 {
     if (m_initialized || m_closed) {
         return;
@@ -103,7 +103,7 @@ void QGCMapEngine::init(const QString &databasePath)
     (void) connect(m_worker, &QGCCacheWorker::updateTotals, this, &QGCMapEngine::_updateTotals);
     (void) connect(m_worker, &QGCCacheWorker::retiredTileSetsDeleted, this, &QGCMapEngine::_retiredTileSetsDeleted);
 
-    QGCMapTask *task = new QGCMapTask(QGCMapTask::TaskType::taskInit);
+    QGCMapTask* task = new QGCMapTask(QGCMapTask::TaskType::taskInit);
     if (!addTask(task)) {
         task->deleteLater();
         m_initialized = false;
@@ -117,36 +117,34 @@ void QGCMapEngine::ensureInitialized()
     }
 
     static std::once_flag cachePathInit;
-    std::call_once(cachePathInit, [] {
-        _initCachePath();
-    });
+    std::call_once(cachePathInit, [] { _initCachePath(); });
     init(_databaseFilePath);
 }
 
-void QGCMapEngine::cacheTile(const QString &type, int x, int y, int z, const QByteArray &image, const QString &format, qulonglong set)
+void QGCMapEngine::cacheTile(const QString& type, int x, int y, int z, const QByteArray& image, const QString& format, qulonglong set)
 {
     cacheTile(type, UrlFactory::getTileHash(type, x, y, z), image, format, set);
 }
 
-void QGCMapEngine::cacheTile(const QString &type, const QString &hash, const QByteArray &image, const QString &format, qulonglong set)
+void QGCMapEngine::cacheTile(const QString& type, const QString& hash, const QByteArray& image, const QString& format, qulonglong set)
 {
     // The tile of an unknown provider has no hash
     if (hash.isEmpty() || SettingsManager::instance()->appSettings()->disableAllPersistence()->rawValue().toBool()) {
         return;
     }
 
-    QGCSaveTileTask *task = new QGCSaveTileTask(new QGCCacheTile(hash, image, format, type, set));
+    QGCSaveTileTask* task = new QGCSaveTileTask(new QGCCacheTile(hash, image, format, type, set));
     if (!getQGCMapEngine()->addTask(task)) {
         task->deleteLater();
     }
 }
 
-QGCFetchTileTask *QGCMapEngine::createFetchTileTask(const QString &type, int x, int y, int z)
+QGCFetchTileTask* QGCMapEngine::createFetchTileTask(const QString& type, int x, int y, int z)
 {
     return new QGCFetchTileTask(UrlFactory::getTileHash(type, x, y, z));
 }
 
-bool QGCMapEngine::_wipeDirectory(const QString &dirPath)
+bool QGCMapEngine::_wipeDirectory(const QString& dirPath)
 {
     bool result = true;
 
@@ -155,7 +153,7 @@ bool QGCMapEngine::_wipeDirectory(const QString &dirPath)
         _cacheWasReset = true;
 
         const QFileInfoList fileList = dir.entryInfoList(QDir::NoDotAndDotDot | QDir::System | QDir::Hidden | QDir::AllDirs | QDir::Files, QDir::DirsFirst);
-        for (const QFileInfo &info : fileList) {
+        for (const QFileInfo& info : fileList) {
             if (info.isDir()) {
                 result = _wipeDirectory(info.absoluteFilePath());
             } else {
@@ -175,7 +173,7 @@ bool QGCMapEngine::_wipeDirectory(const QString &dirPath)
 void QGCMapEngine::_wipeOldCaches()
 {
     const QStringList oldCaches = {"/QGCMapCache55", "/QGCMapCache100", "/QGCMapCache300"};
-    for (const QString &cache : oldCaches) {
+    for (const QString& cache : oldCaches) {
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
         QString oldCacheDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
 #else
@@ -214,13 +212,13 @@ void QGCMapEngine::_initCachePath()
     }
 
     if (_cacheWasReset) {
-        QGC::showAppMessage(tr(
-            "The Offline Map Cache database has been upgraded. "
-            "Your old map cache sets have been reset."));
+        QGC::showAppMessage(
+            tr("The Offline Map Cache database has been upgraded. "
+               "Your old map cache sets have been reset."));
     }
 }
 
-bool QGCMapEngine::addTask(QGCMapTask *task)
+bool QGCMapEngine::addTask(QGCMapTask* task)
 {
     if (!m_worker) {
         return false;
@@ -244,7 +242,7 @@ void QGCMapEngine::_updateTotals(quint32 totaltiles, quint64 totalsize, quint32 
         m_pruning = true;
 
         const quint64 amountToPrune = defaultsize - maxSize;
-        QGCPruneCacheTask *task = new QGCPruneCacheTask(amountToPrune);
+        QGCPruneCacheTask* task = new QGCPruneCacheTask(amountToPrune);
         (void) connect(task, &QGCPruneCacheTask::pruned, this, &QGCMapEngine::_pruned);
         if (!addTask(task)) {
             task->deleteLater();

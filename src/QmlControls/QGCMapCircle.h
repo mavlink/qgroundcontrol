@@ -43,27 +43,27 @@ public:
 
     // Property methods
 
-    bool            dirty               (void) const { return _dirty; }
-    QGeoCoordinate  center              (void) const { return _center; }
-    Fact*           radius              (void) { return &_radius; }
-    bool            interactive         (void) const { return _interactive; }
-    bool            showRotation        (void) const { return _showRotation; }
-    bool            clockwiseRotation   (void) const { return _clockwiseRotation; }
+    bool dirty(void) const { return _dirty; }
+    QGeoCoordinate center(void) const { return _center; }
+    Fact* radius(void) { return &_radius; }
+    bool interactive(void) const { return _interactive; }
+    bool showRotation(void) const { return _showRotation; }
+    bool clockwiseRotation(void) const { return _clockwiseRotation; }
 
-    void setDirty               (bool dirty);
-    void setCenter              (QGeoCoordinate newCenter);
-    void setInteractive         (bool interactive);
-    void setShowRotation        (bool showRotation);
-    void setClockwiseRotation   (bool clockwiseRotation);
+    void setDirty(bool dirty);
+    void setCenter(QGeoCoordinate newCenter);
+    void setInteractive(bool interactive);
+    void setShowRotation(bool showRotation);
+    void setClockwiseRotation(bool clockwiseRotation);
 
-    static constexpr const char* jsonCircleKey =   "circle";
+    static constexpr const char* jsonCircleKey = "circle";
 
 signals:
-    void dirtyChanged               (bool dirty);
-    void centerChanged              (QGeoCoordinate center);
-    void interactiveChanged         (bool interactive);
-    void showRotationChanged        (bool showRotation);
-    void clockwiseRotationChanged   (bool clockwiseRotation);
+    void dirtyChanged(bool dirty);
+    void centerChanged(QGeoCoordinate center);
+    void interactiveChanged(bool interactive);
+    void showRotationChanged(bool showRotation);
+    void clockwiseRotationChanged(bool clockwiseRotation);
 
 private slots:
     void _setDirty(void);
@@ -71,16 +71,16 @@ private slots:
 private:
     void _init(void);
 
-    bool            _dirty;
-    QGeoCoordinate  _center;
-    Fact            _radius;
-    bool            _interactive;
-    bool            _showRotation;
-    bool            _clockwiseRotation;
+    bool _dirty;
+    QGeoCoordinate _center;
+    Fact _radius;
+    bool _interactive;
+    bool _showRotation;
+    bool _clockwiseRotation;
 
     QMap<QString, FactMetaData*> _nameToMetaDataMap;
 
-    static constexpr const char* _jsonCenterKey =  "center";
-    static constexpr const char* _jsonRadiusKey =  "radius";
+    static constexpr const char* _jsonCenterKey = "center";
+    static constexpr const char* _jsonRadiusKey = "radius";
     static constexpr const char* _radiusFactName = "Radius";
 };

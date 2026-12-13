@@ -15,34 +15,31 @@
 #include "Vehicle.h"
 #include "VisualMissionItem.h"
 
-void MissionFlightStatusCalculator::reset(
-    Vehicle* controllerVehicle, Vehicle* managerVehicle, bool missionStartsInVTOLMulticopterMode)
+void MissionFlightStatusCalculator::reset(Vehicle* controllerVehicle, Vehicle* managerVehicle, bool missionStartsInVTOLMulticopterMode)
 {
-    _status.totalDistance =        0.0;
-    _status.plannedDistance =      0.0;
+    _status.totalDistance = 0.0;
+    _status.plannedDistance = 0.0;
     _status.maxTelemetryDistance = 0.0;
-    _status.totalTime =            0.0;
-    _status.hoverTime =            0.0;
-    _status.cruiseTime =           0.0;
-    _status.hoverDistance =        0.0;
-    _status.cruiseDistance =       0.0;
-    _status.cruiseSpeed =          controllerVehicle->defaultCruiseSpeed();
-    _status.hoverSpeed =           controllerVehicle->defaultHoverSpeed();
-    _status.vehicleSpeed =         controllerVehicle->multiRotor() || managerVehicle->vtol() ? _status.hoverSpeed : _status.cruiseSpeed;
-    _status.vehicleYaw =           qQNaN();
-    _status.gimbalYaw =            qQNaN();
-    _status.gimbalPitch =          qQNaN();
-    _status.mAhBattery =           0;
-    _status.hoverAmps =            0;
-    _status.cruiseAmps =           0;
-    _status.ampMinutesAvailable =  0;
-    _status.hoverAmpsTotal =       0;
-    _status.cruiseAmpsTotal =      0;
-    _status.batteryChangePoint =   -1;
-    _status.batteriesRequired =    -1;
-    _status.vtolMode = missionStartsInVTOLMulticopterMode
-        ? QGCMAVLink::VehicleClassMultiRotor
-        : QGCMAVLink::VehicleClassFixedWing;
+    _status.totalTime = 0.0;
+    _status.hoverTime = 0.0;
+    _status.cruiseTime = 0.0;
+    _status.hoverDistance = 0.0;
+    _status.cruiseDistance = 0.0;
+    _status.cruiseSpeed = controllerVehicle->defaultCruiseSpeed();
+    _status.hoverSpeed = controllerVehicle->defaultHoverSpeed();
+    _status.vehicleSpeed = controllerVehicle->multiRotor() || managerVehicle->vtol() ? _status.hoverSpeed : _status.cruiseSpeed;
+    _status.vehicleYaw = qQNaN();
+    _status.gimbalYaw = qQNaN();
+    _status.gimbalPitch = qQNaN();
+    _status.mAhBattery = 0;
+    _status.hoverAmps = 0;
+    _status.cruiseAmps = 0;
+    _status.ampMinutesAvailable = 0;
+    _status.hoverAmpsTotal = 0;
+    _status.cruiseAmpsTotal = 0;
+    _status.batteryChangePoint = -1;
+    _status.batteriesRequired = -1;
+    _status.vtolMode = missionStartsInVTOLMulticopterMode ? QGCMAVLink::VehicleClassMultiRotor : QGCMAVLink::VehicleClassFixedWing;
 
     controllerVehicle->firmwarePlugin()->batteryConsumptionData(controllerVehicle, _status.mAhBattery, _status.hoverAmps, _status.cruiseAmps);
     if (_status.mAhBattery != 0) {
@@ -51,16 +48,11 @@ void MissionFlightStatusCalculator::reset(
     }
 }
 
-void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems,
-                                            MissionSettingsItem* settingsItem,
-                                            Vehicle* controllerVehicle,
-                                            Vehicle* managerVehicle,
-                                            AppSettings* appSettings,
-                                            PlanViewSettings* planViewSettings,
-                                            bool missionStartsInVTOLMulticopterMode)
+void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems, MissionSettingsItem* settingsItem, Vehicle* controllerVehicle, Vehicle* managerVehicle,
+                                           AppSettings* appSettings, PlanViewSettings* planViewSettings, bool missionStartsInVTOLMulticopterMode)
 {
-    bool                firstCoordinateItem =           true;
-    VisualMissionItem*  lastFlyThroughVI =   qobject_cast<VisualMissionItem*>(visualItems->get(0));
+    bool firstCoordinateItem = true;
+    VisualMissionItem* lastFlyThroughVI = qobject_cast<VisualMissionItem*>(visualItems->get(0));
 
     bool homePositionValid = settingsItem->coordinate().isValid();
 
@@ -78,15 +70,15 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems,
 
     reset(controllerVehicle, managerVehicle, missionStartsInVTOLMulticopterMode);
 
-    bool   linkStartToHome =            false;
-    bool   foundRTL =                   false;
-    bool   pastLandCommand =            false;
-    double totalHorizontalDistance =    0;
+    bool linkStartToHome = false;
+    bool foundRTL = false;
+    bool pastLandCommand = false;
+    double totalHorizontalDistance = 0;
 
-    for (int i=0; i<visualItems->count(); i++) {
-        VisualMissionItem*  item =          qobject_cast<VisualMissionItem*>(visualItems->get(i));
-        SimpleMissionItem*  simpleItem =    qobject_cast<SimpleMissionItem*>(item);
-        ComplexMissionItem* complexItem =   qobject_cast<ComplexMissionItem*>(item);
+    for (int i = 0; i < visualItems->count(); i++) {
+        VisualMissionItem* item = qobject_cast<VisualMissionItem*>(visualItems->get(i));
+        SimpleMissionItem* simpleItem = qobject_cast<SimpleMissionItem*>(item);
+        ComplexMissionItem* complexItem = qobject_cast<ComplexMissionItem*>(item);
 
         if (simpleItem && simpleItem->mavCommand() == MAV_CMD_NAV_RETURN_TO_LAUNCH) {
             foundRTL = true;
@@ -106,8 +98,8 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems,
             case MAV_CMD_DO_SET_ROI_LOCATION:
             case MAV_CMD_DO_SET_ROI_WPNEXT_OFFSET:
             case MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW:
-                _status.gimbalYaw      = qQNaN();
-                _status.gimbalPitch    = qQNaN();
+                _status.gimbalYaw = qQNaN();
+                _status.gimbalPitch = qQNaN();
                 break;
             default:
                 break;
@@ -146,8 +138,9 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems,
                 }
             }
 
-            if (!pastLandCommand)
+            if (!pastLandCommand) {
                 _addTimeDistance(controllerVehicle, _status.vtolMode == QGCMAVLink::VehicleClassMultiRotor, 0, 0, item->additionalTimeDelay(), 0, -1);
+            }
 
             if (item->specifiesCoordinate()) {
                 // Keep track of the min/max AMSL altitude for the entire mission
@@ -195,7 +188,8 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems,
                                 // Calculate time/distance
                                 double hoverTime = distance / _status.hoverSpeed;
                                 double cruiseTime = distance / _status.cruiseSpeed;
-                                _addTimeDistance(controllerVehicle, _status.vtolMode == QGCMAVLink::VehicleClassMultiRotor, hoverTime, cruiseTime, 0, distance, item->sequenceNumber());
+                                _addTimeDistance(
+                                    controllerVehicle, _status.vtolMode == QGCMAVLink::VehicleClassMultiRotor, hoverTime, cruiseTime, 0, distance, item->sequenceNumber());
                             }
                         }
 
@@ -224,8 +218,7 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems,
                         if (!pastLandCommand) {
                             const double hoverTime = distance / _status.hoverSpeed;
                             const double cruiseTime = distance / _status.cruiseSpeed;
-                            _addTimeDistance(controllerVehicle, _status.vtolMode == QGCMAVLink::VehicleClassMultiRotor,
-                                             hoverTime, cruiseTime, 0, distance, item->sequenceNumber());
+                            _addTimeDistance(controllerVehicle, _status.vtolMode == QGCMAVLink::VehicleClassMultiRotor, hoverTime, cruiseTime, 0, distance, item->sequenceNumber());
                         }
 
                         totalHorizontalDistance += distance;
@@ -258,8 +251,7 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems,
         if (simpleItem && controllerVehicle->vtol()) {
             switch (simpleItem->command()) {
             case MAV_CMD_NAV_TAKEOFF:
-                _status.vtolMode = TakeoffMissionItem::isVTOLMulticopterTakeoff(
-                                       controllerVehicle, simpleItem->mavCommand())
+                _status.vtolMode = TakeoffMissionItem::isVTOLMulticopterTakeoff(controllerVehicle, simpleItem->mavCommand())
                     ? QGCMAVLink::VehicleClassMultiRotor
                     : QGCMAVLink::VehicleClassFixedWing;
                 break;
@@ -270,16 +262,15 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems,
             case MAV_CMD_NAV_VTOL_LAND:
                 _status.vtolMode = QGCMAVLink::VehicleClassMultiRotor;
                 break;
-            case MAV_CMD_DO_VTOL_TRANSITION:
-            {
+            case MAV_CMD_DO_VTOL_TRANSITION: {
                 int transitionState = simpleItem->missionItem().param1();
                 if (transitionState == MAV_VTOL_STATE_MC) {
                     _status.vtolMode = QGCMAVLink::VehicleClassMultiRotor;
                 } else if (transitionState == MAV_VTOL_STATE_FW) {
                     _status.vtolMode = QGCMAVLink::VehicleClassFixedWing;
                 }
-            }
                 break;
+            }
             default:
                 break;
             }
@@ -302,10 +293,7 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems,
             double hoverTime = distance / _status.hoverSpeed;
             double cruiseTime = distance / _status.cruiseSpeed;
             // An item that follows the terrain has no altitude to descend from
-            double landTime =
-                qIsNaN(altDifference)
-                    ? 0.0
-                    : qAbs(altDifference) / appSettings->offlineEditingDescentSpeed()->rawValue().toDouble();
+            double landTime = qIsNaN(altDifference) ? 0.0 : qAbs(altDifference) / appSettings->offlineEditingDescentSpeed()->rawValue().toDouble();
             _addTimeDistance(controllerVehicle, _status.vtolMode == QGCMAVLink::VehicleClassMultiRotor, hoverTime, cruiseTime, landTime, distance, -1);
         }
     }
@@ -323,7 +311,7 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems,
     }
 
     // Walk the list flagging the items that are below the terrain
-    for (int i=0; i<visualItems->count(); i++) {
+    for (int i = 0; i < visualItems->count(); i++) {
         VisualMissionItem* item = qobject_cast<VisualMissionItem*>(visualItems->get(i));
 
         if (item->specifiesCoordinate()) {
@@ -337,8 +325,7 @@ void MissionFlightStatusCalculator::recalc(QmlObjectListModel* visualItems,
 static const FlightPathSegment* splineLegSegment(VisualMissionItem* currentItem, VisualMissionItem* prevItem)
 {
     const FlightPathSegment* segment = prevItem->simpleFlightPathSegment();
-    if (!segment || segment->splineSampleDistances().count() < 2 ||
-        segment->coordinate2() != currentItem->entryCoordinate()) {
+    if (!segment || segment->splineSampleDistances().count() < 2 || segment->coordinate2() != currentItem->entryCoordinate()) {
         return nullptr;
     }
     return segment;
@@ -346,8 +333,8 @@ static const FlightPathSegment* splineLegSegment(VisualMissionItem* currentItem,
 
 void MissionFlightStatusCalculator::calcPrevWaypointValues(VisualMissionItem* currentItem, VisualMissionItem* prevItem, double* azimuth, double* distance, double* altDifference)
 {
-    QGeoCoordinate  currentCoord =  currentItem->entryCoordinate();
-    QGeoCoordinate  prevCoord =     prevItem->exitCoordinate();
+    QGeoCoordinate currentCoord = currentItem->entryCoordinate();
+    QGeoCoordinate prevCoord = prevItem->exitCoordinate();
 
     *altDifference = currentItem->amslEntryAlt() - prevItem->amslExitAlt();
     *azimuth = calcArrivalAzimuth(currentItem, prevItem);
@@ -363,16 +350,15 @@ double MissionFlightStatusCalculator::calcArrivalAzimuth(VisualMissionItem* curr
     const FlightPathSegment* splineSegment = splineLegSegment(currentItem, prevItem);
     if (splineSegment) {
         const QVariantList& splinePath = splineSegment->splinePath();
-        return splinePath[splinePath.count() - 2].value<QGeoCoordinate>().azimuthTo(
-            splinePath.last().value<QGeoCoordinate>());
+        return splinePath[splinePath.count() - 2].value<QGeoCoordinate>().azimuthTo(splinePath.last().value<QGeoCoordinate>());
     }
     return prevItem->exitCoordinate().azimuthTo(currentItem->entryCoordinate());
 }
 
 double MissionFlightStatusCalculator::calcDistanceToHome(VisualMissionItem* currentItem, VisualMissionItem* homeItem)
 {
-    QGeoCoordinate  currentCoord =  currentItem->entryCoordinate();
-    QGeoCoordinate  homeCoord =     homeItem->exitCoordinate();
+    QGeoCoordinate currentCoord = currentItem->entryCoordinate();
+    QGeoCoordinate homeCoord = homeItem->exitCoordinate();
 
     return homeCoord.distanceTo(currentCoord);
 }
@@ -407,7 +393,8 @@ void MissionFlightStatusCalculator::_addCruiseTime(double cruiseTime, double cru
     _updateBatteryInfo(waypointIndex);
 }
 
-void MissionFlightStatusCalculator::_addTimeDistance(Vehicle* controllerVehicle, bool vtolInHover, double hoverTime, double cruiseTime, double extraTime, double distance, int seqNum)
+void MissionFlightStatusCalculator::_addTimeDistance(Vehicle* controllerVehicle, bool vtolInHover, double hoverTime, double cruiseTime, double extraTime, double distance,
+                                                     int seqNum)
 {
     if (controllerVehicle->vtol()) {
         if (vtolInHover) {

@@ -14,15 +14,16 @@
 
 QGC_LOGGING_CATEGORY(VehicleSigningControllerLog, "Vehicle.SigningController")
 
-VehicleSigningController::VehicleSigningController(Vehicle* vehicle) : QObject(vehicle), _vehicle(vehicle)
+VehicleSigningController::VehicleSigningController(Vehicle* vehicle)
+    : QObject(vehicle)
+    , _vehicle(vehicle)
 {
     qCDebug(VehicleSigningControllerLog) << "VehicleSigningController ctor — vehicle" << _vehicle->id();
 
     _retryTimer.setInterval(kRetransmitIntervalMs);
     connect(&_retryTimer, &QTimer::timeout, this, &VehicleSigningController::_onRetryTimer);
 
-    connect(vehicle->vehicleLinkManager(), &VehicleLinkManager::primaryLinkChanged, this,
-            &VehicleSigningController::_onPrimaryLinkChanged);
+    connect(vehicle->vehicleLinkManager(), &VehicleLinkManager::primaryLinkChanged, this, &VehicleSigningController::_onPrimaryLinkChanged);
 
     if (const SharedLinkInterfacePtr sharedLink = vehicle->vehicleLinkManager()->primaryLink().lock()) {
         if (SigningController* ctrl = sharedLink->signing()) {
@@ -98,16 +99,14 @@ void VehicleSigningController::_onSigningConfirmed(const QString& confirmedKey)
     if (auto link = _vehicle->vehicleLinkManager()->primaryLink().lock()) {
         MAVLinkProtocol::instance()->resetSequenceTracking(link.get());
     }
-    qCDebug(VehicleSigningControllerLog) << "[veh" << _vehicle->id() << "] signing confirmed — key"
-                                         << (confirmedKey.isEmpty() ? "<disabled>" : confirmedKey);
+    qCDebug(VehicleSigningControllerLog) << "[veh" << _vehicle->id() << "] signing confirmed — key" << (confirmedKey.isEmpty() ? "<disabled>" : confirmedKey);
 }
 
 void VehicleSigningController::_onSigningFailed(const SigningFailure& failure)
 {
     _stopRetransmit();
-    qCWarning(VehicleSigningControllerLog)
-        << "[veh" << _vehicle->id() << "] signing failed:"
-        << QMetaEnum::fromType<SigningFailure::Reason>().valueToKey(static_cast<int>(failure.reason)) << failure.detail;
+    qCWarning(VehicleSigningControllerLog) << "[veh" << _vehicle->id()
+                                           << "] signing failed:" << QMetaEnum::fromType<SigningFailure::Reason>().valueToKey(static_cast<int>(failure.reason)) << failure.detail;
     emit signingFailed(failure);
     qgcApp()->showAppMessage(failure.detail);
 }
@@ -126,8 +125,7 @@ void VehicleSigningController::_stopRetransmit()
 
 void VehicleSigningController::_onRetryTimer()
 {
-    if (!_active || _active->state() == SigningController::State::On ||
-        _active->state() == SigningController::State::Off) {
+    if (!_active || _active->state() == SigningController::State::On || _active->state() == SigningController::State::Off) {
         _stopRetransmit();
         return;
     }
@@ -135,12 +133,10 @@ void VehicleSigningController::_onRetryTimer()
     if (!sharedLink) {
         return;
     }
-    const QByteArrayView keyView = _pendingHasKey ? QByteArrayView(reinterpret_cast<const char*>(_pendingKey.data()),
-                                                                   static_cast<qsizetype>(_pendingKey.size()))
-                                                  : QByteArrayView{};
-    (void)_sendSetupSigning(sharedLink, keyView);
-    qCDebug(VehicleSigningControllerLog) << "[veh" << _vehicle->id() << "] retransmitted SETUP_SIGNING ("
-                                         << (_pendingHasKey ? "enable" : "disable") << ")";
+    const QByteArrayView keyView =
+        _pendingHasKey ? QByteArrayView(reinterpret_cast<const char*>(_pendingKey.data()), static_cast<qsizetype>(_pendingKey.size())) : QByteArrayView{};
+    (void) _sendSetupSigning(sharedLink, keyView);
+    qCDebug(VehicleSigningControllerLog) << "[veh" << _vehicle->id() << "] retransmitted SETUP_SIGNING (" << (_pendingHasKey ? "enable" : "disable") << ")";
 }
 
 SharedLinkInterfacePtr VehicleSigningController::_activeLink(const char* op) const
@@ -158,10 +154,8 @@ SharedLinkInterfacePtr VehicleSigningController::_activeLink(const char* op) con
 
 void VehicleSigningController::_wireConfirmHandlers()
 {
-    connect(_active, &SigningController::signingConfirmed, this, &VehicleSigningController::_onSigningConfirmed,
-            Qt::SingleShotConnection);
-    connect(_active, &SigningController::signingFailed, this, &VehicleSigningController::_onSigningFailed,
-            Qt::SingleShotConnection);
+    connect(_active, &SigningController::signingConfirmed, this, &VehicleSigningController::_onSigningConfirmed, Qt::SingleShotConnection);
+    connect(_active, &SigningController::signingFailed, this, &VehicleSigningController::_onSigningFailed, Qt::SingleShotConnection);
 }
 
 bool VehicleSigningController::_sendAndStartRetransmit(const SharedLinkInterfacePtr& sharedLink, QByteArrayView keyView)
@@ -181,10 +175,8 @@ bool VehicleSigningController::_sendSetupSigning(const SharedLinkInterfacePtr& s
     const mavlink_system_t targetSystem{_vehicle->id(), static_cast<uint8_t>(_vehicle->defaultComponentId())};
 
     mavlink_message_t msg;
-    if (!MAVLinkSigning::encodeSetupSigning(channel, MAVLinkProtocol::instance()->getSystemId(),
-                                            MAVLinkProtocol::getComponentId(), targetSystem, keyView, msg)) {
-        qCWarning(VehicleSigningControllerLog)
-            << "[veh" << _vehicle->id() << "] failed to encode SETUP_SIGNING (channel" << channel << ")";
+    if (!MAVLinkSigning::encodeSetupSigning(channel, MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), targetSystem, keyView, msg)) {
+        qCWarning(VehicleSigningControllerLog) << "[veh" << _vehicle->id() << "] failed to encode SETUP_SIGNING (channel" << channel << ")";
         return false;
     }
 
@@ -204,8 +196,7 @@ void VehicleSigningController::enable(const QString& keyName)
 
     const auto keyBytes = MAVLinkSigningKeys::instance()->keyBytesByName(keyName);
     if (!keyBytes) {
-        qCCritical(VehicleSigningControllerLog)
-            << "[veh" << _vehicle->id() << "] enable: unknown signing key:" << keyName;
+        qCCritical(VehicleSigningControllerLog) << "[veh" << _vehicle->id() << "] enable: unknown signing key:" << keyName;
         return;
     }
 
@@ -226,8 +217,7 @@ void VehicleSigningController::enable(const QString& keyName)
         return;
     }
 
-    qCDebug(VehicleSigningControllerLog) << "[veh" << _vehicle->id() << "] SETUP_SIGNING sent — key" << keyName
-                                         << "awaiting signed HEARTBEAT";
+    qCDebug(VehicleSigningControllerLog) << "[veh" << _vehicle->id() << "] SETUP_SIGNING sent — key" << keyName << "awaiting signed HEARTBEAT";
 }
 
 void VehicleSigningController::disable()
@@ -252,6 +242,5 @@ void VehicleSigningController::disable()
         return;
     }
 
-    qCDebug(VehicleSigningControllerLog) << "[veh" << _vehicle->id()
-                                         << "] disable SETUP_SIGNING sent — awaiting unsigned HEARTBEAT";
+    qCDebug(VehicleSigningControllerLog) << "[veh" << _vehicle->id() << "] disable SETUP_SIGNING sent — awaiting unsigned HEARTBEAT";
 }

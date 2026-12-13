@@ -31,8 +31,7 @@ public:
 
 private:
     friend class GPSCorrectionManager;
-    GPSCorrectionSourceHandle(GPSCorrectionManager* manager, GPSCorrectionSettings::CorrectionSource source,
-                              const QString& instance);
+    GPSCorrectionSourceHandle(GPSCorrectionManager* manager, GPSCorrectionSettings::CorrectionSource source, const QString& instance);
 
     const QPointer<GPSCorrectionManager> _manager;
     const GPSCorrectionSettings::CorrectionSource _source;
@@ -111,8 +110,7 @@ public:
     void setConfiguration(const Configuration& configuration);
     /// Begins @a source, which delivers the stream @a instance, until the returned handle is destroyed. A category
     /// has one source at a time, so a replacement opens after the previous handle is gone.
-    [[nodiscard]] std::unique_ptr<GPSCorrectionSourceHandle> openSource(GPSCorrectionSettings::CorrectionSource source,
-                                                                        const QString& instance);
+    [[nodiscard]] std::unique_ptr<GPSCorrectionSourceHandle> openSource(GPSCorrectionSettings::CorrectionSource source, const QString& instance);
 
     /// As last published with stateChanged().
     State state() const { return _state; }
@@ -147,8 +145,7 @@ private:
     void _beginSource(GPSCorrectionSettings::CorrectionSource source);
     void _endSource(GPSCorrectionSettings::CorrectionSource source);
     /// See GPSCorrectionSelector::submit(); a selected frame goes to vehicles and UDP forwarding.
-    void _submit(GPSCorrectionSettings::CorrectionSource source, const QString& instance, const QByteArray& data,
-                 qint64 receivedAtMs);
+    void _submit(GPSCorrectionSettings::CorrectionSource source, const QString& instance, const QByteArray& data, qint64 receivedAtMs);
 
     /// Each returns whether the input's state or the output's error changed.
     [[nodiscard]] bool _applyUdpInput();

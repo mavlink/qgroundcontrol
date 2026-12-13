@@ -69,9 +69,8 @@ static QList<QQuickItem*> findSettingsDividers(QQuickItem* root)
 {
     QList<QQuickItem*> dividers;
     collectSettingsDividers(root, dividers);
-    std::sort(dividers.begin(), dividers.end(), [](const QQuickItem* a, const QQuickItem* b) {
-        return a->objectName().section('_', 1).toInt() < b->objectName().section('_', 1).toInt();
-    });
+    std::sort(dividers.begin(), dividers.end(),
+              [](const QQuickItem* a, const QQuickItem* b) { return a->objectName().section('_', 1).toInt() < b->objectName().section('_', 1).toInt(); });
     return dividers;
 }
 
@@ -95,9 +94,8 @@ static QQuickItem* findFirstVisibleSettingsButton(QQuickItem* root)
 {
     QList<QQuickItem*> buttons;
     collectVisibleSettingsButtons(root, buttons);
-    const auto first = std::min_element(buttons.cbegin(), buttons.cend(), [](const QQuickItem* a, const QQuickItem* b) {
-        return a->mapToScene(QPointF()).y() < b->mapToScene(QPointF()).y();
-    });
+    const auto first =
+        std::min_element(buttons.cbegin(), buttons.cend(), [](const QQuickItem* a, const QQuickItem* b) { return a->mapToScene(QPointF()).y() < b->mapToScene(QPointF()).y(); });
     return (first == buttons.cend()) ? nullptr : *first;
 }
 
@@ -155,8 +153,7 @@ QQuickItem* TopLevelViewsTest::_clickSettingsButton(const QString& pageName)
         return nullptr;
     }
     if (!scrollIntoView(button, QStringLiteral("settings_buttonList"))) {
-        QTest::qFail(qPrintable(QStringLiteral("Failed to scroll settings button into view: %1").arg(pageName)),
-                     __FILE__, __LINE__);
+        QTest::qFail(qPrintable(QStringLiteral("Failed to scroll settings button into view: %1").arg(pageName)), __FILE__, __LINE__);
         return nullptr;
     }
     if (!_clickItemAt(button, 0.5, 0.5, objectName)) {
@@ -168,28 +165,25 @@ QQuickItem* TopLevelViewsTest::_clickSettingsButton(const QString& pageName)
 void TopLevelViewsTest::_testNavigateViews()
 {
     startUI();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("toolbar_qgcLogo")), "Q logo button not found");
 
     // Navigate to a view and verify which main panels become visible
-    auto navigateAndVerify = [this](const QString& view, bool expectFlyView, bool expectPlanView,
-                                    bool expectToolDrawer) {
+    auto navigateAndVerify = [this](const QString& view, bool expectFlyView, bool expectPlanView, bool expectToolDrawer) {
         const QString buttonName = QStringLiteral("toolbar_view") + view;
-        QVERIFY2(clickToolSelectDropdownButton(buttonName),
-                 qPrintable(QStringLiteral("Failed to navigate to %1").arg(view)));
+        QVERIFY2(clickToolSelectDropdownButton(buttonName), qPrintable(QStringLiteral("Failed to navigate to %1").arg(view)));
 
         const int flyTimeout = expectFlyView ? 1000 : 0;
         const int planTimeout = expectPlanView ? 1000 : 0;
         const int drawerTimeout = expectToolDrawer ? 1000 : 0;
         QVERIFY2((findVisibleItem(_rootItem, QStringLiteral("mainView_fly"), flyTimeout) != nullptr) == expectFlyView,
                  qPrintable(QStringLiteral("mainView_fly visibility wrong after switching to %1").arg(view)));
-        QVERIFY2(
-            (findVisibleItem(_rootItem, QStringLiteral("mainView_plan"), planTimeout) != nullptr) == expectPlanView,
-            qPrintable(QStringLiteral("mainView_plan visibility wrong after switching to %1").arg(view)));
-        QVERIFY2((findVisibleItem(_rootItem, QStringLiteral("mainView_toolDrawer"), drawerTimeout) != nullptr) ==
-                     expectToolDrawer,
+        QVERIFY2((findVisibleItem(_rootItem, QStringLiteral("mainView_plan"), planTimeout) != nullptr) == expectPlanView,
+                 qPrintable(QStringLiteral("mainView_plan visibility wrong after switching to %1").arg(view)));
+        QVERIFY2((findVisibleItem(_rootItem, QStringLiteral("mainView_toolDrawer"), drawerTimeout) != nullptr) == expectToolDrawer,
                  qPrintable(QStringLiteral("mainView_toolDrawer visibility wrong after switching to %1").arg(view)));
         QTest::qWait(_viewDelay);
     };
@@ -206,10 +200,9 @@ void TopLevelViewsTest::_testNavigateViews()
         navigateAndVerify(QStringLiteral("Settings"), false, true, true);
 
         const QStringList settingsPages = {
-            QStringLiteral("General"),        QStringLiteral("Fly View"),   QStringLiteral("Plan View"),
-            QStringLiteral("ADSB Server"),    QStringLiteral("Comm Links"), QStringLiteral("App Logging"),
-            QStringLiteral("App Log Viewer"), QStringLiteral("Maps"),       QStringLiteral("Remote ID"),
-            QStringLiteral("Telemetry"),      QStringLiteral("Video"),      QStringLiteral("Help"),
+            QStringLiteral("General"),    QStringLiteral("Fly View"),    QStringLiteral("Plan View"),      QStringLiteral("ADSB Server"),
+            QStringLiteral("Comm Links"), QStringLiteral("App Logging"), QStringLiteral("App Log Viewer"), QStringLiteral("Maps"),
+            QStringLiteral("Remote ID"),  QStringLiteral("Telemetry"),   QStringLiteral("Video"),          QStringLiteral("Help"),
         };
 
         for (const QString& page : settingsPages) {
@@ -218,8 +211,7 @@ void TopLevelViewsTest::_testNavigateViews()
             }
 
             const QString expectedObjectName = QStringLiteral("settingsPage_") + QString(page).remove(' ');
-            QVERIFY2(findVisibleItem(_rootItem, expectedObjectName),
-                     qPrintable(QStringLiteral("Settings page objectName not found: %1").arg(expectedObjectName)));
+            QVERIFY2(findVisibleItem(_rootItem, expectedObjectName), qPrintable(QStringLiteral("Settings page objectName not found: %1").arg(expectedObjectName)));
         }
     }
 
@@ -229,8 +221,9 @@ void TopLevelViewsTest::_testNavigateViews()
 void TopLevelViewsTest::_testSettingsSectionVisibility()
 {
     startUI();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceRTSP);
 
@@ -261,8 +254,9 @@ void TopLevelViewsTest::_testSettingsSectionVisibility()
 void TopLevelViewsTest::_testSettingsHiddenSectionAfterPageSwitch()
 {
     startUI();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceRTSP);
 
@@ -302,8 +296,9 @@ void TopLevelViewsTest::_testSettingsHiddenSectionAfterPageSwitch()
 void TopLevelViewsTest::_testSettingsSectionCollapseToSingle()
 {
     startUI();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceRTSP);
 
@@ -334,8 +329,9 @@ void TopLevelViewsTest::_testSettingsSectionCollapseToSingle()
 void TopLevelViewsTest::_testSettingsPageUnavailableFallback()
 {
     startUI();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     VideoSettings* const videoSettings = SettingsManager::instance()->videoSettings();
     const auto restoreUserVisible = qScopeGuard([videoSettings] { videoSettings->setUserVisible(true); });
@@ -365,8 +361,9 @@ void TopLevelViewsTest::_testSettingsPageUnavailableFallback()
 void TopLevelViewsTest::_testSettingsSearchExcludesHiddenSections()
 {
     startUI();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceRTSP);
 
@@ -396,8 +393,9 @@ void TopLevelViewsTest::_testSettingsSearchExcludesHiddenSections()
 void TopLevelViewsTest::_testSettingsDividerVisibility()
 {
     startUI();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
     QVERIFY(findVisibleItem(_rootItem, QStringLiteral("settings_buttonList")));
@@ -429,8 +427,9 @@ void TopLevelViewsTest::_testSettingsDividerVisibility()
 void TopLevelViewsTest::_testVehicleConfigDividersNoVehicle()
 {
     startUI();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewConfigure")));
     QVERIFY(findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_root"), 3000));
@@ -460,13 +459,13 @@ void TopLevelViewsTest::_testDiscoveredCameraReceiverSettingsVisible()
 
     Fact* const lowLatencyMode = SettingsManager::instance()->videoSettings()->lowLatencyMode();
     const QVariant savedLowLatencyMode = lowLatencyMode->rawValue();
-    const auto restoreLowLatencyMode =
-        qScopeGuard([lowLatencyMode, savedLowLatencyMode] { lowLatencyMode->setRawValue(savedLowLatencyMode); });
+    const auto restoreLowLatencyMode = qScopeGuard([lowLatencyMode, savedLowLatencyMode] { lowLatencyMode->setRawValue(savedLowLatencyMode); });
     lowLatencyMode->setRawValue(false);
 
     startUI();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY(clickToolSelectDropdownButton(QStringLiteral("toolbar_viewSettings")));
     if (!_clickSettingsButton(QStringLiteral("Video"))) {
@@ -564,11 +563,10 @@ void TopLevelViewsTest::_testUsbCameraSettingsShowForTileCamera()
     const auto restoreVideoSource = setVideoSourceWithRestore(VideoSettings::videoSourceRTSP);
     VideoSettings* const videoSettings = SettingsManager::instance()->videoSettings();
     VideoManager* const videoManager = VideoManager::instance();
-    const auto restoreCamera =
-        qScopeGuard([videoSettings, videoManager, tileCamera = videoSettings->uvcTileCamera()->rawValue()] {
-            videoManager->_cameraAttached = &UVCDevices::deviceExists;
-            videoSettings->uvcTileCamera()->setRawValue(tileCamera);
-        });
+    const auto restoreCamera = qScopeGuard([videoSettings, videoManager, tileCamera = videoSettings->uvcTileCamera()->rawValue()] {
+        videoManager->_cameraAttached = &UVCDevices::deviceExists;
+        videoSettings->uvcTileCamera()->setRawValue(tileCamera);
+    });
 
     startUI();
     if (QTest::currentTestFailed()) {
@@ -617,8 +615,7 @@ void TopLevelViewsTest::_testVideoDisplaySettingsShown()
     QQuickItem* const displayGroup = findVisibleItem(_rootItem, QStringLiteral("settingsGroup_VideoDisplay"));
     QVERIFY(displayGroup);
     VideoSettings* const videoSettings = SettingsManager::instance()->videoSettings();
-    for (const Fact* const fact :
-         {videoSettings->videoFit(), videoSettings->gridLines(), videoSettings->showTelemetryOverlay()}) {
+    for (const Fact* const fact : {videoSettings->videoFit(), videoSettings->gridLines(), videoSettings->showTelemetryOverlay()}) {
         QVERIFY2(findVisibleFactControl(displayGroup, fact), qPrintable(fact->name()));
     }
 
@@ -636,12 +633,11 @@ void TopLevelViewsTest::_testVideoIndicatorShownWithoutStream()
     VideoManager* const videoManager = VideoManager::instance();
     VideoStreamController* const stream = videoManager->primaryStream();
     Fact* const disableWhenDisarmed = SettingsManager::instance()->videoSettings()->disableWhenDisarmed();
-    const auto restoreVideo =
-        qScopeGuard([videoManager, stream, disableWhenDisarmed, disable = disableWhenDisarmed->rawValue()] {
-            disableWhenDisarmed->setRawValue(disable);
-            videoManager->startVideo();
-            stream->setReceiver(nullptr);
-        });
+    const auto restoreVideo = qScopeGuard([videoManager, stream, disableWhenDisarmed, disable = disableWhenDisarmed->rawValue()] {
+        disableWhenDisarmed->setRawValue(disable);
+        videoManager->startVideo();
+        stream->setReceiver(nullptr);
+    });
     auto* const receiver = new FakeVideoReceiver;
     stream->setReceiver(receiver);
     // A main window that closed, as an earlier test's, left the video stopped.
@@ -713,9 +709,8 @@ void TopLevelViewsTest::_testVideoDrawerKeepsStreamControlsBesideMainCamera()
     VideoSettings* const videoSettings = SettingsManager::instance()->videoSettings();
     VideoManager* const videoManager = VideoManager::instance();
     VideoStreamController* const stream = videoManager->primaryStream();
-    const auto restoreVideo =
-        qScopeGuard([videoSettings, videoManager, stream, tileCamera = videoSettings->uvcTileCamera()->rawValue(),
-                     mainPicture = videoSettings->uvcTileCameraAsMainPicture()->rawValue()] {
+    const auto restoreVideo = qScopeGuard(
+        [videoSettings, videoManager, stream, tileCamera = videoSettings->uvcTileCamera()->rawValue(), mainPicture = videoSettings->uvcTileCameraAsMainPicture()->rawValue()] {
             videoManager->_cameraAttached = &UVCDevices::deviceExists;
             videoSettings->uvcTileCameraAsMainPicture()->setRawValue(mainPicture);
             videoSettings->uvcTileCamera()->setRawValue(tileCamera);

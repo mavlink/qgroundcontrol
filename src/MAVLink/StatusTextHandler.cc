@@ -1,9 +1,10 @@
 #include "StatusTextHandler.h"
-#include "MAVLinkLib.h"
-#include <QGCLoggingCategory.h>
 
-#include <QtCore/QTimer>
+#include <QGCLoggingCategory.h>
 #include <QtCore/QDateTime>
+#include <QtCore/QTimer>
+
+#include "MAVLinkLib.h"
 
 QGC_LOGGING_CATEGORY(StatusTextHandlerLog, "MAVLink.StatusTextHandler")
 
@@ -30,7 +31,7 @@ void appendMissingChunk(QList<std::optional<QByteArray>>& chunks)
 
 }  // namespace
 
-StatusText::StatusText(MAV_COMPONENT componentid, MAV_SEVERITY severity, const QString &text)
+StatusText::StatusText(MAV_COMPONENT componentid, MAV_SEVERITY severity, const QString& text)
     : m_compId(componentid)
     , m_severity(severity)
     , m_text(text)
@@ -41,30 +42,30 @@ StatusText::StatusText(MAV_COMPONENT componentid, MAV_SEVERITY severity, const Q
 bool StatusText::severityIsError() const
 {
     switch (m_severity) {
-        case MAV_SEVERITY_EMERGENCY:
-        case MAV_SEVERITY_ALERT:
-        case MAV_SEVERITY_CRITICAL:
-        case MAV_SEVERITY_ERROR:
-            return true;
+    case MAV_SEVERITY_EMERGENCY:
+    case MAV_SEVERITY_ALERT:
+    case MAV_SEVERITY_CRITICAL:
+    case MAV_SEVERITY_ERROR:
+        return true;
 
-        default:
-            return false;
+    default:
+        return false;
     }
 }
 
 bool StatusText::severityIsWarning() const
 {
     switch (m_severity) {
-        case MAV_SEVERITY_WARNING:
-        case MAV_SEVERITY_NOTICE:
-            return true;
+    case MAV_SEVERITY_WARNING:
+    case MAV_SEVERITY_NOTICE:
+        return true;
 
-        default:
-            return false;
+    default:
+        return false;
     }
 }
 
-StatusTextHandler::StatusTextHandler(QObject *parent)
+StatusTextHandler::StatusTextHandler(QObject* parent)
     : QObject(parent)
 {
     // qCDebug(StatusTextHandlerLog) << Q_FUNC_INFO << this;
@@ -77,7 +78,7 @@ StatusTextHandler::~StatusTextHandler()
     // qCDebug(StatusTextHandlerLog) << Q_FUNC_INFO << this;
 }
 
-QString StatusTextHandler::getMessageText(const mavlink_message_t &message)
+QString StatusTextHandler::getMessageText(const mavlink_message_t& message)
 {
     // Warning: There is a bug in mavlink which causes mavlink_msg_statustext_get_text to work incorrect.
     // It ends up copying crap off the end of the buffer, so don't use it for now.
@@ -100,7 +101,7 @@ QString StatusTextHandler::_displayText(const StatusText& message)
 QString StatusTextHandler::formattedMessages() const
 {
     QString result;
-    for (const StatusText *message: messages()) {
+    for (const StatusText* message : messages()) {
         (void) result.prepend(_displayText(*message));
     }
 
@@ -159,7 +160,7 @@ void StatusTextHandler::_resetUnreadSeverityCounts()
     }
 }
 
-void StatusTextHandler::handleHTMLEscapedTextMessage(MAV_COMPONENT compId, MAV_SEVERITY severity, const QString &text, const QString &description)
+void StatusTextHandler::handleHTMLEscapedTextMessage(MAV_COMPONENT compId, MAV_SEVERITY severity, const QString& text, const QString& description)
 {
     QString htmlText(text);
 
@@ -188,60 +189,60 @@ void StatusTextHandler::handleHTMLEscapedTextMessage(MAV_COMPONENT compId, MAV_S
     // 3: Otherwise color it the standard color, white.
     QString style;
     switch (severity) {
-        case MAV_SEVERITY_EMERGENCY:
-        case MAV_SEVERITY_ALERT:
-        case MAV_SEVERITY_CRITICAL:
-        case MAV_SEVERITY_ERROR:
-            style = QStringLiteral("<#E>");
-            break;
+    case MAV_SEVERITY_EMERGENCY:
+    case MAV_SEVERITY_ALERT:
+    case MAV_SEVERITY_CRITICAL:
+    case MAV_SEVERITY_ERROR:
+        style = QStringLiteral("<#E>");
+        break;
 
-        case MAV_SEVERITY_NOTICE:
-        case MAV_SEVERITY_WARNING:
-            style = QStringLiteral("<#I>");
-            break;
+    case MAV_SEVERITY_NOTICE:
+    case MAV_SEVERITY_WARNING:
+        style = QStringLiteral("<#I>");
+        break;
 
-        default:
-            style = QStringLiteral("<#N>");
-            break;
+    default:
+        style = QStringLiteral("<#N>");
+        break;
     }
 
     QString severityText;
     switch (severity) {
-        case MAV_SEVERITY_EMERGENCY:
-            severityText = tr("EMERGENCY");
-            break;
+    case MAV_SEVERITY_EMERGENCY:
+        severityText = tr("EMERGENCY");
+        break;
 
-        case MAV_SEVERITY_ALERT:
-            severityText = tr("ALERT");
-            break;
+    case MAV_SEVERITY_ALERT:
+        severityText = tr("ALERT");
+        break;
 
-        case MAV_SEVERITY_CRITICAL:
-            severityText = tr("Critical");
-            break;
+    case MAV_SEVERITY_CRITICAL:
+        severityText = tr("Critical");
+        break;
 
-        case MAV_SEVERITY_ERROR:
-            severityText = tr("Error");
-            break;
+    case MAV_SEVERITY_ERROR:
+        severityText = tr("Error");
+        break;
 
-        case MAV_SEVERITY_WARNING:
-            severityText = tr("Warning");
-            break;
+    case MAV_SEVERITY_WARNING:
+        severityText = tr("Warning");
+        break;
 
-        case MAV_SEVERITY_NOTICE:
-            severityText = tr("Notice");
-            break;
+    case MAV_SEVERITY_NOTICE:
+        severityText = tr("Notice");
+        break;
 
-        case MAV_SEVERITY_INFO:
-            severityText = tr("Info");
-            break;
+    case MAV_SEVERITY_INFO:
+        severityText = tr("Info");
+        break;
 
-        case MAV_SEVERITY_DEBUG:
-            severityText = tr("Debug");
-            break;
+    case MAV_SEVERITY_DEBUG:
+        severityText = tr("Debug");
+        break;
 
-        default:
-            qCWarning(StatusTextHandlerLog) << Q_FUNC_INFO << "Invalid MAV_SEVERITY";
-            break;
+    default:
+        qCWarning(StatusTextHandlerLog) << Q_FUNC_INFO << "Invalid MAV_SEVERITY";
+        break;
     }
 
     QString compString;
@@ -251,9 +252,7 @@ void StatusTextHandler::handleHTMLEscapedTextMessage(MAV_COMPONENT compId, MAV_S
 
     const QString dateString = QDateTime::currentDateTime().toString("hh:mm:ss.zzz");
 
-    const QString formatText =
-        QString("<font style=\"%1\">%2[%3 %4] %5: %6%7</font><br/>")
-            .arg(style, kUnreadStart, dateString, compString, severityText, htmlText, kUnreadEnd);
+    const QString formatText = QString("<font style=\"%1\">%2[%3 %4] %5: %6%7</font><br/>").arg(style, kUnreadStart, dateString, compString, severityText, htmlText, kUnreadEnd);
 
     StatusText* const message = new StatusText(compId, severity, text);
     message->setFormatedText(formatText);
@@ -277,7 +276,7 @@ void StatusTextHandler::handleHTMLEscapedTextMessage(MAV_COMPONENT compId, MAV_S
     }
 }
 
-void StatusTextHandler::mavlinkMessageReceived(const mavlink_message_t &message)
+void StatusTextHandler::mavlinkMessageReceived(const mavlink_message_t& message)
 {
     if (message.msgid != MAVLINK_MSG_ID_STATUSTEXT) {
         return;
@@ -286,7 +285,7 @@ void StatusTextHandler::mavlinkMessageReceived(const mavlink_message_t &message)
     _handleStatusText(message);
 }
 
-void StatusTextHandler::_handleStatusText(const mavlink_message_t &message)
+void StatusTextHandler::_handleStatusText(const mavlink_message_t& message)
 {
     mavlink_statustext_t statustext;
     mavlink_msg_statustext_decode(&message, &statustext);
@@ -328,8 +327,7 @@ void StatusTextHandler::_handleStatusText(const mavlink_message_t &message)
                 chunkedInfo.timer = new QTimer(this);
                 chunkedInfo.timer->setSingleShot(true);
                 chunkedInfo.timer->setInterval(kChunkedStatusTextTimeoutMs);
-                (void) connect(chunkedInfo.timer, &QTimer::timeout, this,
-                               [this, compId]() { _chunkedStatusTextIncomplete(compId); });
+                (void) connect(chunkedInfo.timer, &QTimer::timeout, this, [this, compId]() { _chunkedStatusTextIncomplete(compId); });
             }
             chunkedInfo.timer->start();
         }

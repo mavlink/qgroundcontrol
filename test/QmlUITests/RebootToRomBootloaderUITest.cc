@@ -52,17 +52,16 @@ void RebootToRomBootloaderUITest::_vehicleActionsFollowFirmware()
         QSKIP("ArduPilot support not registered in this build");
     }
 
-    runWithMockLink(
-        [ardupilot] { return ardupilot ? MockLink::startAPMArduCopterMockLink() : MockLink::startPX4MockLink(); },
-        [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
-            _showVehicleActions();
-            if (QTest::currentTestFailed()) {
-                return;
-            }
-            QVERIFY(verifyEnabled(kRebootButton, true, QStringLiteral("disarmed")));
-            // Flashing the ChibiOS bootloader is ArduPilot only
-            QVERIFY(verifyVisibility(kFlashBootloaderButton, ardupilot, QStringLiteral("firmware")));
-        });
+    runWithMockLink([ardupilot] { return ardupilot ? MockLink::startAPMArduCopterMockLink() : MockLink::startPX4MockLink(); },
+                    [&](QPointer<MockLink> /*mockLink*/, Vehicle* /*vehicle*/) {
+                        _showVehicleActions();
+                        if (QTest::currentTestFailed()) {
+                            return;
+                        }
+                        QVERIFY(verifyEnabled(kRebootButton, true, QStringLiteral("disarmed")));
+                        // Flashing the ChibiOS bootloader is ArduPilot only
+                        QVERIFY(verifyVisibility(kFlashBootloaderButton, ardupilot, QStringLiteral("firmware")));
+                    });
 }
 
 void RebootToRomBootloaderUITest::_buttonDisabledWhileArmed()
@@ -95,36 +94,35 @@ void RebootToRomBootloaderUITest::_rebootSentOnlyWhenConfirmed()
         QSKIP("ArduPilot support not registered in this build");
     }
 
-    runWithMockLink(
-        [] { return MockLink::startAPMArduCopterMockLink(); },
-        [&](QPointer<MockLink> mockLink, Vehicle* /*vehicle*/) {
-            mockLink->setRebootToRomBootloaderResult(MAV_RESULT_ACCEPTED);
-            QSignalSpy spyReboot(mockLink, &MockLink::rebootShutdownCommandReceived);
-            QVERIFY(spyReboot.isValid());
+    runWithMockLink([] { return MockLink::startAPMArduCopterMockLink(); },
+                    [&](QPointer<MockLink> mockLink, Vehicle* /*vehicle*/) {
+                        mockLink->setRebootToRomBootloaderResult(MAV_RESULT_ACCEPTED);
+                        QSignalSpy spyReboot(mockLink, &MockLink::rebootShutdownCommandReceived);
+                        QVERIFY(spyReboot.isValid());
 
-            _showVehicleActions();
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+                        _showVehicleActions();
+                        if (QTest::currentTestFailed()) {
+                            return;
+                        }
 
-            _openConfirmDialog();
-            if (QTest::currentTestFailed()) {
-                return;
-            }
-            QVERIFY(rejectDialog());
-            QTRY_VERIFY(!dialogVisible(kDialogTitle));
+                        _openConfirmDialog();
+                        if (QTest::currentTestFailed()) {
+                            return;
+                        }
+                        QVERIFY(rejectDialog());
+                        QTRY_VERIFY(!dialogVisible(kDialogTitle));
 
-            _openConfirmDialog();
-            if (QTest::currentTestFailed()) {
-                return;
-            }
-            QVERIFY(acceptDialog());
+                        _openConfirmDialog();
+                        if (QTest::currentTestFailed()) {
+                            return;
+                        }
+                        QVERIFY(acceptDialog());
 
-            // The accepted reboot closes the vehicle, so the single command is the confirmed one
-            QTRY_VERIFY_WITH_TIMEOUT(!MultiVehicleManager::instance()->activeVehicle(), TestTimeout::longMs());
-            QCOMPARE(spyReboot.count(), 1);
-            QCOMPARE(spyReboot.at(0).at(0).toInt(), static_cast<int>(REBOOT_SHUTDOWN_ACTION_REBOOT_TO_ROM_BOOTLOADER));
-        });
+                        // The accepted reboot closes the vehicle, so the single command is the confirmed one
+                        QTRY_VERIFY_WITH_TIMEOUT(!MultiVehicleManager::instance()->activeVehicle(), TestTimeout::longMs());
+                        QCOMPARE(spyReboot.count(), 1);
+                        QCOMPARE(spyReboot.at(0).at(0).toInt(), static_cast<int>(REBOOT_SHUTDOWN_ACTION_REBOOT_TO_ROM_BOOTLOADER));
+                    });
 }
 
 void RebootToRomBootloaderUITest::_vehicleGoneBeforeConfirmIsHarmless()
@@ -166,8 +164,7 @@ void RebootToRomBootloaderUITest::_vehicleActionsReachableAfterFirmwareDialog()
                         }
 
                         // The dialog shown when a board is plugged in resets the page's Advanced state
-                        QQuickItem* const dialogFactory =
-                            findItem(_rootItem, QStringLiteral("firmware_selectDialogFactory"));
+                        QQuickItem* const dialogFactory = findItem(_rootItem, QStringLiteral("firmware_selectDialogFactory"));
                         QVERIFY(dialogFactory);
                         QVERIFY(QMetaObject::invokeMethod(dialogFactory, "open", Q_ARG(QVariant, QVariant())));
                         QVERIFY(waitForDialog(QStringLiteral("Firmware Setup")));

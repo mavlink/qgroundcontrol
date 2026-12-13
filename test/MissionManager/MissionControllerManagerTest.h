@@ -26,7 +26,8 @@ protected:
 
     MissionManager* _missionManager;
 
-    struct ItemInfo_t {
+    struct ItemInfo_t
+    {
         int sequenceNumber;
         QGeoCoordinate coordinate;
         MAV_CMD command;
@@ -39,13 +40,13 @@ protected:
         MAV_FRAME frame;
     };
 
-    struct TestCase_t {
+    struct TestCase_t
+    {
         const char* itemStream;
         const ItemInfo_t expectedItem;
     };
 
     std::unique_ptr<MultiSignalSpy> _multiSpyMissionManager;
 
-    static const int _missionManagerSignalWaitTime =
-        MissionManager::_ackTimeoutMilliseconds * MissionManager::_maxRetryCount * 2;
+    static const int _missionManagerSignalWaitTime = MissionManager::_ackTimeoutMilliseconds * MissionManager::_maxRetryCount * 2;
 };

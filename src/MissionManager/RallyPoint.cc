@@ -4,8 +4,7 @@
 
 QMap<QString, FactMetaData*> RallyPoint::_metaDataMap;
 
-RallyPoint::RallyPoint(const QGeoCoordinate& coordinate, QGroundControlQmlGlobal::AltitudeFrame altitudeFrame,
-                       QObject* parent)
+RallyPoint::RallyPoint(const QGeoCoordinate& coordinate, QGroundControlQmlGlobal::AltitudeFrame altitudeFrame, QObject* parent)
     : QObject(parent)
     , _dirty(false)
     , _longitudeFact(0, _longitudeFactName, FactMetaData::valueTypeDouble)
@@ -49,10 +48,7 @@ const RallyPoint& RallyPoint::operator=(const RallyPoint& other)
     return *this;
 }
 
-RallyPoint::~RallyPoint()
-{
-
-}
+RallyPoint::~RallyPoint() {}
 
 void RallyPoint::_factSetup(void)
 {
@@ -72,8 +68,7 @@ void RallyPoint::_factSetup(void)
     _terrainQueryTimer.setSingleShot(true);
     connect(&_terrainQueryTimer, &QTimer::timeout, this, &RallyPoint::_requestTerrainAltitude);
     connect(this, &RallyPoint::coordinateChanged, this, [this](const QGeoCoordinate& coordinate) {
-        if (_followTerrain && (coordinate.latitude() != _lastTerrainQueryLatitude ||
-                               coordinate.longitude() != _lastTerrainQueryLongitude)) {
+        if (_followTerrain && (coordinate.latitude() != _lastTerrainQueryLatitude || coordinate.longitude() != _lastTerrainQueryLongitude)) {
             _terrainQueryTimer.start();
         }
     });
@@ -84,7 +79,8 @@ void RallyPoint::_factSetup(void)
     }
 }
 
-void RallyPoint::_cacheFactMetadata() {
+void RallyPoint::_cacheFactMetadata()
+{
     if (_metaDataMap.isEmpty()) {
         _metaDataMap = FactMetaData::createMapFromJsonFile(QStringLiteral(":/json/RallyPoint.FactMetaData.json"), nullptr /* metaDataParent */);
     }
@@ -118,8 +114,7 @@ void RallyPoint::setDirty(bool dirty)
     }
 }
 
-void RallyPoint::changeAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrame altitudeFrame, double seedAltitude,
-                                     bool seedFromTerrain)
+void RallyPoint::changeAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrame altitudeFrame, double seedAltitude, bool seedFromTerrain)
 {
     const bool terrainRequest = (altitudeFrame == QGroundControlQmlGlobal::AltitudeFrameAbsolute) && seedFromTerrain;
 
@@ -160,8 +155,7 @@ void RallyPoint::_requestTerrainAltitude(void)
     _lastTerrainQueryLatitude = coord.latitude();
     _lastTerrainQueryLongitude = coord.longitude();
 
-    _terrainRequest = TerrainElevation::instance()->requestHeights(
-        {coord}, this, [this](const TerrainHeights& result) { _terrainHeightsReceived(result); });
+    _terrainRequest = TerrainElevation::instance()->requestHeights({coord}, this, [this](const TerrainHeights& result) { _terrainHeightsReceived(result); });
 }
 
 void RallyPoint::_terrainHeightsReceived(const TerrainHeights& result)
@@ -228,33 +222,34 @@ void RallyPoint::_setTerrainQueryFailed(bool failed)
 MAV_FRAME RallyPoint::mavFrame(QGroundControlQmlGlobal::AltitudeFrame altitudeFrame)
 {
     switch (altitudeFrame) {
-        case QGroundControlQmlGlobal::AltitudeFrameAbsolute:
-            return MAV_FRAME_GLOBAL;
-        case QGroundControlQmlGlobal::AltitudeFrameTerrain:
-            return MAV_FRAME_GLOBAL_TERRAIN_ALT;
-        default:
-            return MAV_FRAME_GLOBAL_RELATIVE_ALT;
+    case QGroundControlQmlGlobal::AltitudeFrameAbsolute:
+        return MAV_FRAME_GLOBAL;
+    case QGroundControlQmlGlobal::AltitudeFrameTerrain:
+        return MAV_FRAME_GLOBAL_TERRAIN_ALT;
+    default:
+        return MAV_FRAME_GLOBAL_RELATIVE_ALT;
     }
 }
 
 QGroundControlQmlGlobal::AltitudeFrame RallyPoint::altitudeFrameFromMavFrame(MAV_FRAME mavFrame)
 {
     switch (mavFrame) {
-        case MAV_FRAME_GLOBAL:
-        case MAV_FRAME_GLOBAL_INT:
-            return QGroundControlQmlGlobal::AltitudeFrameAbsolute;
-        case MAV_FRAME_GLOBAL_TERRAIN_ALT:
-        case MAV_FRAME_GLOBAL_TERRAIN_ALT_INT:
-            return QGroundControlQmlGlobal::AltitudeFrameTerrain;
-        default:
-            return QGroundControlQmlGlobal::AltitudeFrameRelative;
+    case MAV_FRAME_GLOBAL:
+    case MAV_FRAME_GLOBAL_INT:
+        return QGroundControlQmlGlobal::AltitudeFrameAbsolute;
+    case MAV_FRAME_GLOBAL_TERRAIN_ALT:
+    case MAV_FRAME_GLOBAL_TERRAIN_ALT_INT:
+        return QGroundControlQmlGlobal::AltitudeFrameTerrain;
+    default:
+        return QGroundControlQmlGlobal::AltitudeFrameRelative;
     }
 }
 
-double RallyPoint::getDefaultFactAltitude() {
+double RallyPoint::getDefaultFactAltitude()
+{
     _cacheFactMetadata();
     auto it = _metaDataMap.find(QString(_altitudeFactName));
-    if(it != _metaDataMap.end() && (*it)->defaultValueAvailable()) {
+    if (it != _metaDataMap.end() && (*it)->defaultValueAvailable()) {
         return (*it)->rawDefaultValue().toDouble();
     }
     return 0.0;

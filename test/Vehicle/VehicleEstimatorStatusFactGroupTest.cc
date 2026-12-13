@@ -56,8 +56,7 @@ void VehicleEstimatorStatusFactGroupTest::_estimatorStatus()
     VehicleEstimatorStatusFactGroup factGroup;
     QVERIFY(!factGroup.telemetryAvailable());
 
-    factGroup.handleMessage(
-        nullptr, estimatorStatusMessage(ESTIMATOR_ATTITUDE | ESTIMATOR_GPS_GLITCH | ESTIMATOR_ACCEL_ERROR, 0.1f, 1.5f));
+    factGroup.handleMessage(nullptr, estimatorStatusMessage(ESTIMATOR_ATTITUDE | ESTIMATOR_GPS_GLITCH | ESTIMATOR_ACCEL_ERROR, 0.1f, 1.5f));
 
     QVERIFY(factGroup.telemetryAvailable());
     QVERIFY(factGroup.goodAttitudeEstimate()->rawValue().toBool());
@@ -73,9 +72,7 @@ void VehicleEstimatorStatusFactGroupTest::_ekfStatusReportFallback()
 {
     VehicleEstimatorStatusFactGroup factGroup;
 
-    factGroup.handleMessage(nullptr, ekfStatusReportMessage(EKF_ATTITUDE | EKF_VELOCITY_HORIZ | EKF_POS_HORIZ_ABS |
-                                                                EKF_PRED_POS_HORIZ_ABS | EKF_GPS_GLITCHING,
-                                                            0.2f));
+    factGroup.handleMessage(nullptr, ekfStatusReportMessage(EKF_ATTITUDE | EKF_VELOCITY_HORIZ | EKF_POS_HORIZ_ABS | EKF_PRED_POS_HORIZ_ABS | EKF_GPS_GLITCHING, 0.2f));
 
     QVERIFY(factGroup.telemetryAvailable());
     QVERIFY(factGroup.goodAttitudeEstimate()->rawValue().toBool());

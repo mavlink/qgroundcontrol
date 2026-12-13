@@ -1,28 +1,28 @@
 #include "JoystickConfigController.h"
 
+#include <QtCore/QSettings>
+
 #include "Fact.h"
 #include "Joystick.h"
 #include "ParameterManager.h"
 #include "QGCLoggingCategory.h"
 #include "Vehicle.h"
 
-#include <QtCore/QSettings>
-
 QGC_LOGGING_CATEGORY(JoystickConfigControllerLog, "AutoPilotPlugins.JoystickConfigController")
 QGC_LOGGING_CATEGORY(JoystickConfigControllerVerboseLog, "AutoPilotPlugins.JoystickConfigController:verbose")
 
-JoystickConfigController::JoystickConfigController(QObject *parent)
+JoystickConfigController::JoystickConfigController(QObject* parent)
     : RemoteControlCalibrationController(parent)
 {
     // Channel values are based on -32768:32767 range from SDL
 
-    _calCenterPoint =       0;
-    _calDefaultMinValue =   -32768;     ///< Default value for Min if not set
-    _calDefaultMaxValue =   32767;      ///< Default value for Max if not set
-    _calRoughCenterDelta =  700;        ///< Delta around center point which is considered to be roughly centered (Note: PS5 controller has very noisy center, hence 700)
-    _calMoveDelta =         32768/2;    ///< Amount of delta past center which is considered stick movement
-    _calSettleDelta =       1000;       ///< Amount of delta which is considered no stick movement (increased for noisy joysticks at extreme positions)
-    _stickDetectSettleMSecs = 300;      ///< Reduced settle time for joysticks (faster response than RC transmitters)
+    _calCenterPoint = 0;
+    _calDefaultMinValue = -32768;   ///< Default value for Min if not set
+    _calDefaultMaxValue = 32767;    ///< Default value for Max if not set
+    _calRoughCenterDelta = 700;     ///< Delta around center point which is considered to be roughly centered (Note: PS5 controller has very noisy center, hence 700)
+    _calMoveDelta = 32768 / 2;      ///< Amount of delta past center which is considered stick movement
+    _calSettleDelta = 1000;         ///< Amount of delta which is considered no stick movement (increased for noisy joysticks at extreme positions)
+    _stickDetectSettleMSecs = 300;  ///< Reduced settle time for joysticks (faster response than RC transmitters)
 
     int valueRange = _calDefaultMaxValue - _calDefaultMinValue;
     _calValidMinValue = _calDefaultMinValue + (valueRange * 0.3f);
@@ -76,30 +76,14 @@ void JoystickConfigController::_setJoystick(Joystick* joystick)
     connect(_joystick, &Joystick::rawChannelValuesChanged, this, &JoystickConfigController::_rawChannelValuesChanged);
 
     // Connect to settings changes to emit extension enabled signals
-    connect(_joystick->settings()->enableManualControlPitchExtension(), &Fact::rawValueChanged, this, [this]() {
-        emit pitchExtensionEnabledChanged(pitchExtensionEnabled());
-    });
-    connect(_joystick->settings()->enableManualControlRollExtension(), &Fact::rawValueChanged, this, [this]() {
-        emit rollExtensionEnabledChanged(rollExtensionEnabled());
-    });
-    connect(_joystick->settings()->enableAdditionalAxis1(), &Fact::rawValueChanged, this, [this]() {
-        emit additionalAxis1EnabledChanged(additionalAxis1Enabled());
-    });
-    connect(_joystick->settings()->enableAdditionalAxis2(), &Fact::rawValueChanged, this, [this]() {
-        emit additionalAxis2EnabledChanged(additionalAxis2Enabled());
-    });
-    connect(_joystick->settings()->enableAdditionalAxis3(), &Fact::rawValueChanged, this, [this]() {
-        emit additionalAxis3EnabledChanged(additionalAxis3Enabled());
-    });
-    connect(_joystick->settings()->enableAdditionalAxis4(), &Fact::rawValueChanged, this, [this]() {
-        emit additionalAxis4EnabledChanged(additionalAxis4Enabled());
-    });
-    connect(_joystick->settings()->enableAdditionalAxis5(), &Fact::rawValueChanged, this, [this]() {
-        emit additionalAxis5EnabledChanged(additionalAxis5Enabled());
-    });
-    connect(_joystick->settings()->enableAdditionalAxis6(), &Fact::rawValueChanged, this, [this]() {
-        emit additionalAxis6EnabledChanged(additionalAxis6Enabled());
-    });
+    connect(_joystick->settings()->enableManualControlPitchExtension(), &Fact::rawValueChanged, this, [this]() { emit pitchExtensionEnabledChanged(pitchExtensionEnabled()); });
+    connect(_joystick->settings()->enableManualControlRollExtension(), &Fact::rawValueChanged, this, [this]() { emit rollExtensionEnabledChanged(rollExtensionEnabled()); });
+    connect(_joystick->settings()->enableAdditionalAxis1(), &Fact::rawValueChanged, this, [this]() { emit additionalAxis1EnabledChanged(additionalAxis1Enabled()); });
+    connect(_joystick->settings()->enableAdditionalAxis2(), &Fact::rawValueChanged, this, [this]() { emit additionalAxis2EnabledChanged(additionalAxis2Enabled()); });
+    connect(_joystick->settings()->enableAdditionalAxis3(), &Fact::rawValueChanged, this, [this]() { emit additionalAxis3EnabledChanged(additionalAxis3Enabled()); });
+    connect(_joystick->settings()->enableAdditionalAxis4(), &Fact::rawValueChanged, this, [this]() { emit additionalAxis4EnabledChanged(additionalAxis4Enabled()); });
+    connect(_joystick->settings()->enableAdditionalAxis5(), &Fact::rawValueChanged, this, [this]() { emit additionalAxis5EnabledChanged(additionalAxis5Enabled()); });
+    connect(_joystick->settings()->enableAdditionalAxis6(), &Fact::rawValueChanged, this, [this]() { emit additionalAxis6EnabledChanged(additionalAxis6Enabled()); });
 
     emit joystickChanged(_joystick);
 }
@@ -130,24 +114,18 @@ void JoystickConfigController::_saveStoredCalibrationValues()
     _joystick->_resetFunctionToAxisMap();
 
     for (int chan = 0; chan < _joystick->axisCount(); chan++) {
-        ChannelInfo *const channelInfo = &_rgChannelInfo[chan];
+        ChannelInfo* const channelInfo = &_rgChannelInfo[chan];
         Joystick::AxisCalibration_t joystickAxisInfo;
 
-        qCDebug(JoystickConfigControllerLog)
-            << "chan:" <<       chan
-            << "function:" <<   _stickFunctionToString(channelInfo->stickFunction)
-            << "min:" <<        channelInfo->channelMin
-            << "max:" <<        channelInfo->channelMax
-            << "trim:" <<       channelInfo->channelTrim
-            << "reversed:" <<   channelInfo->channelReversed
-            << "deadband:" <<   channelInfo->deadband;
+        qCDebug(JoystickConfigControllerLog) << "chan:" << chan << "function:" << _stickFunctionToString(channelInfo->stickFunction) << "min:" << channelInfo->channelMin
+                                             << "max:" << channelInfo->channelMax << "trim:" << channelInfo->channelTrim << "reversed:" << channelInfo->channelReversed
+                                             << "deadband:" << channelInfo->deadband;
 
         // A non-centering throttle rests at its minimum during the neutral step, but manual
         // control conversion expects a -1..1 range around the center: a bottom-rest center
         // would command 50% throttle at stick fully down. Use the travel midpoint instead.
         if ((channelInfo->stickFunction == stickFunctionThrottle) && !centeredThrottle()) {
-            joystickAxisInfo.center =
-                channelInfo->channelMin + ((channelInfo->channelMax - channelInfo->channelMin) / 2);
+            joystickAxisInfo.center = channelInfo->channelMin + ((channelInfo->channelMax - channelInfo->channelMin) / 2);
         } else {
             joystickAxisInfo.center = channelInfo->channelTrim;
         }
@@ -179,7 +157,7 @@ void JoystickConfigController::_readStoredCalibrationValues()
 
     // Initialize all function mappings to not set
     for (int i = 0; i < _chanMax; i++) {
-        ChannelInfo *const info = &_rgChannelInfo[i];
+        ChannelInfo* const info = &_rgChannelInfo[i];
         info->stickFunction = stickFunctionMax;
     }
     for (size_t i = 0; i < stickFunctionMax; i++) {
@@ -187,14 +165,14 @@ void JoystickConfigController::_readStoredCalibrationValues()
     }
 
     for (int i = 0; i < _joystick->axisCount(); ++i) {
-        ChannelInfo *const info = &_rgChannelInfo[i];
+        ChannelInfo* const info = &_rgChannelInfo[i];
         Joystick::AxisCalibration_t calibration = _joystick->getAxisCalibration(i);
 
-        info->channelTrim  = calibration.center;
-        info->channelMin   = calibration.min;
-        info->channelMax   = calibration.max;
-        info->channelReversed  = calibration.reversed;
-        info->deadband  = calibration.deadband;
+        info->channelTrim = calibration.center;
+        info->channelMin = calibration.min;
+        info->channelMax = calibration.max;
+        info->channelReversed = calibration.reversed;
+        info->deadband = calibration.deadband;
     }
 
     for (int stickFunctionInt = 0; stickFunctionInt < Joystick::maxAxisFunction; stickFunctionInt++) {
@@ -208,7 +186,6 @@ void JoystickConfigController::_readStoredCalibrationValues()
 
     _signalAllAttitudeValueChanges();
 }
-
 
 bool JoystickConfigController::_stickFunctionEnabled(StickFunction stickFunction)
 {

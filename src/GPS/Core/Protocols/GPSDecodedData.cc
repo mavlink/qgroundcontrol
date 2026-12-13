@@ -33,13 +33,11 @@ GPSSatelliteReport SatelliteCounts::update(const GPSDecodedSatellites& source, u
         }
     }
     constexpr int LIMIT = GPSDecodedSatellites::SAT_INFO_MAX_SATELLITES;
-    const auto reported =
-        std::span(source.constellations).first(std::min<size_t>(source.count, source.constellations.size()));
+    const auto reported = std::span(source.constellations).first(std::min<size_t>(source.count, source.constellations.size()));
     for (const auto& native : reported) {
         auto& counts = _constellations[native.constellation];
         _accept(counts.inView, native.inViewTimestampUs, std::clamp(native.inView, 0, LIMIT), nowUs);
-        _accept(counts.used, native.inUseTimestampUs,
-                native.inUse ? std::optional<int>(std::clamp(*native.inUse, 0, LIMIT)) : std::nullopt, nowUs);
+        _accept(counts.used, native.inUseTimestampUs, native.inUse ? std::optional<int>(std::clamp(*native.inUse, 0, LIMIT)) : std::nullopt, nowUs);
     }
     (void) _expire(nowUs);
     return _report(false);
@@ -62,8 +60,7 @@ std::optional<GPSSatelliteReport> SatelliteCounts::expire(uint64_t nowUs)
 
 void SatelliteCounts::_accept(Count& count, uint64_t receivedAtUs, std::optional<int> value, uint64_t nowUs)
 {
-    if (receivedAtUs >= count.receivedAtUs &&
-        MonotonicClock::fresh(receivedAtUs, nowUs, SatelliteCounts::FRESHNESS_TIMEOUT)) {
+    if (receivedAtUs >= count.receivedAtUs && MonotonicClock::fresh(receivedAtUs, nowUs, SatelliteCounts::FRESHNESS_TIMEOUT)) {
         count = {receivedAtUs, value};
     }
 }
@@ -73,8 +70,7 @@ bool SatelliteCounts::_expire(uint64_t nowUs)
     bool expired = false;
     for (auto& [constellation, counts] : _constellations) {
         for (Count* count : {&counts.inView, &counts.used}) {
-            if (count->receivedAtUs &&
-                !MonotonicClock::fresh(count->receivedAtUs, nowUs, SatelliteCounts::FRESHNESS_TIMEOUT)) {
+            if (count->receivedAtUs && !MonotonicClock::fresh(count->receivedAtUs, nowUs, SatelliteCounts::FRESHNESS_TIMEOUT)) {
                 *count = {};
                 expired = true;
             }
@@ -117,4 +113,5 @@ GPSSatelliteReport SatelliteCounts::_report(bool countOnlyUsed) const
     report.used = countOnlyUsed || !viewUsed ? _countOnlyUsed : viewUsed;
     return report;
 }
+
 }  // namespace GPSDecodedData

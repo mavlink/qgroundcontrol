@@ -1,13 +1,13 @@
 #include "FactMetaDataTest.h"
 
+#include <cmath>
+#include <limits>
+
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QtNumeric>
-
-#include <cmath>
-#include <limits>
 
 #include "FactMetaData.h"
 #include "SettingsManager.h"
@@ -34,7 +34,7 @@ void FactMetaDataTest::_stringToTypeRoundTrip_test()
     };
     // clang-format on
 
-    for (const auto &[typeStr, expectedType] : knownTypes) {
+    for (const auto& [typeStr, expectedType] : knownTypes) {
         bool unknownType = false;
         const auto parsedType = FactMetaData::stringToType(typeStr, unknownType);
         QVERIFY2(!unknownType, qPrintable(QStringLiteral("Unknown type for: ") + typeStr));
@@ -80,16 +80,12 @@ void FactMetaDataTest::_minForType_test()
 
 void FactMetaDataTest::_maxForType_test()
 {
-    QCOMPARE(FactMetaData::maxForType(FactMetaData::valueTypeUint8).toUInt(),
-             static_cast<uint>(std::numeric_limits<unsigned char>::max()));
-    QCOMPARE(FactMetaData::maxForType(FactMetaData::valueTypeInt8).toInt(),
-             static_cast<int>(std::numeric_limits<signed char>::max()));
+    QCOMPARE(FactMetaData::maxForType(FactMetaData::valueTypeUint8).toUInt(), static_cast<uint>(std::numeric_limits<unsigned char>::max()));
+    QCOMPARE(FactMetaData::maxForType(FactMetaData::valueTypeInt8).toInt(), static_cast<int>(std::numeric_limits<signed char>::max()));
     QCOMPARE(FactMetaData::maxForType(FactMetaData::valueTypeBool).toInt(), 1);
     QVERIFY(!FactMetaData::maxForType(FactMetaData::valueTypeString).isValid());
-    QCOMPARE(FactMetaData::maxForType(FactMetaData::valueTypeFloat).toFloat(),
-             std::numeric_limits<float>::max());
-    QCOMPARE(FactMetaData::maxForType(FactMetaData::valueTypeDouble).toDouble(),
-             std::numeric_limits<double>::max());
+    QCOMPARE(FactMetaData::maxForType(FactMetaData::valueTypeFloat).toFloat(), std::numeric_limits<float>::max());
+    QCOMPARE(FactMetaData::maxForType(FactMetaData::valueTypeDouble).toDouble(), std::numeric_limits<double>::max());
 }
 
 void FactMetaDataTest::_convertAndValidateRawInt_test()
@@ -259,10 +255,10 @@ void FactMetaDataTest::_bitmaskIndexOutOfRangeRejected_test()
     // index of -1. Shifting by a negative (or too large) index is undefined
     // behavior, so out-of-range entries must be skipped instead of feeding the shift.
     const QJsonArray bitmaskArray = {
-        QJsonObject{ { "description", "Invalid negative" }, { "index", -1 } },
-        QJsonObject{ { "description", "Bit 0" },            { "index", 0 } },
-        QJsonObject{ { "description", "Bit 3" },            { "index", 3 } },
-        QJsonObject{ { "description", "Invalid too large" }, { "index", 32 } },
+        QJsonObject{{"description", "Invalid negative"}, {"index", -1}},
+        QJsonObject{{"description", "Bit 0"}, {"index", 0}},
+        QJsonObject{{"description", "Bit 3"}, {"index", 3}},
+        QJsonObject{{"description", "Invalid too large"}, {"index", 32}},
     };
 
     QJsonObject json;
@@ -270,7 +266,7 @@ void FactMetaDataTest::_bitmaskIndexOutOfRangeRejected_test()
     json.insert("type", "Uint32");
     json.insert("bitmask", bitmaskArray);
 
-    FactMetaData *const parsedMeta = FactMetaData::createFromJsonObject(json, {}, nullptr);
+    FactMetaData* const parsedMeta = FactMetaData::createFromJsonObject(json, {}, nullptr);
 
     QCOMPARE(parsedMeta->bitmaskStrings().count(), 2);
     QCOMPARE(parsedMeta->bitmaskStrings()[0], QStringLiteral("Bit 0"));
@@ -355,11 +351,9 @@ void FactMetaDataTest::_verticalMetersUnitsFeetTranslation_test()
 {
     // With vertical distance units set to feet, a double fact must translate to "ft"
     // and the artificial-unit fallback must not clobber the translated units
-    Fact *const vertUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
+    Fact* const vertUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
     const QVariant savedUnits = vertUnitsFact->rawValue();
-    const auto restoreUnits = qScopeGuard([vertUnitsFact, savedUnits] {
-        vertUnitsFact->setRawValue(savedUnits);
-    });
+    const auto restoreUnits = qScopeGuard([vertUnitsFact, savedUnits] { vertUnitsFact->setRawValue(savedUnits); });
     vertUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsFeet);
 
     FactMetaData meta(FactMetaData::valueTypeDouble);

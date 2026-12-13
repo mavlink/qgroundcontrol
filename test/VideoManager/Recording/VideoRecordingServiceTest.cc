@@ -59,8 +59,7 @@ void VideoRecordingServiceTest::init()
     _camera = new FakeVideoReceiver();
     _primaryStream->setReceiver(_primary);
     _thermalStream->setReceiver(_thermal);
-    _cameraStream =
-        new VideoStreamController(VideoStreamController::Role::Camera, videoSettings, _owner.get(), _camera);
+    _cameraStream = new VideoStreamController(VideoStreamController::Role::Camera, videoSettings, _owner.get(), _camera);
     _service = new VideoRecordingService({_primaryStream, _thermalStream, _cameraStream}, _owner.get());
 }
 
@@ -101,8 +100,7 @@ void VideoRecordingServiceTest::_testUniqueBaseName()
 void VideoRecordingServiceTest::_testRecordsActiveStreams()
 {
     _activate(_primaryStream);
-    const auto thermalInfo = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal",
-                                                              VIDEO_STREAM_ENCODING_H264, true);
+    const auto thermalInfo = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal", VIDEO_STREAM_ENCODING_H264, true);
     _thermalStream->setStreamInfo(thermalInfo.get());
     // The thermal stream's view is off, so nothing connects to it: it connects to be recorded.
     _thermalStream->setEnabled(true);
@@ -161,8 +159,7 @@ void VideoRecordingServiceTest::_testCameraRecordsAsTheVideo()
     QCOMPARE(_camera->recordings.size(), 1);
     QCOMPARE(_camera->recordings.first().file, file);
     // It encodes the recording itself, as the settings say when the recording starts.
-    const VideoReceiver::RecordingEncoding encoding{.codec = QMediaFormat::VideoCodec::MPEG2,
-                                                    .quality = QMediaRecorder::LowQuality};
+    const VideoReceiver::RecordingEncoding encoding{.codec = QMediaFormat::VideoCodec::MPEG2, .quality = QMediaRecorder::LowQuality};
     QCOMPARE(_camera->recordings.first().encoding, encoding);
 
     emit _camera->recordingStarted(file);
@@ -181,8 +178,7 @@ void VideoRecordingServiceTest::_testTilesAreNotRecorded()
 {
     _activate(_primaryStream);
     const auto tileInfo = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
-    auto* const tileStream = new VideoStreamController(VideoStreamController::Role::Tile,
-                                                       SettingsManager::instance()->videoSettings(), _owner.get());
+    auto* const tileStream = new VideoStreamController(VideoStreamController::Role::Tile, SettingsManager::instance()->videoSettings(), _owner.get());
     auto* const tile = new FakeVideoReceiver();
     tileStream->setReceiver(tile);
     tileStream->setStreamInfo(tileInfo.get());
@@ -248,8 +244,7 @@ void VideoRecordingServiceTest::_testRecordingFailureReachesUser()
 {
     expectLogMessage("Video.VideoRecordingService", QtWarningMsg, QRegularExpression(QStringLiteral("disk full")));
     expectAppMessage(QRegularExpression(QStringLiteral("flight\\.thermalVideo\\.mkv failed: disk full")));
-    emit _thermal->recordingFinished(_videoDir + QStringLiteral("/flight.thermalVideo.mkv"),
-                                     QStringLiteral("disk full"));
+    emit _thermal->recordingFinished(_videoDir + QStringLiteral("/flight.thermalVideo.mkv"), QStringLiteral("disk full"));
     verifyExpectedLogMessage();
     verifyExpectedLogMessage();
 }
@@ -281,8 +276,7 @@ void VideoRecordingServiceTest::_testPruneStorageLeavesFilesBeingWritten()
     writeFile(dir + QStringLiteral("/flight_part2.mkv"), 400, now);
 
     // Far over the limit, and still only the file nobody writes goes, though it isn't the oldest.
-    const QStringList removed = VideoRecordingService::pruneStorage(
-        dir, 100, {dir + QStringLiteral("/flight.mkv"), dir + QStringLiteral("/flight.ass")});
+    const QStringList removed = VideoRecordingService::pruneStorage(dir, 100, {dir + QStringLiteral("/flight.mkv"), dir + QStringLiteral("/flight.ass")});
     QCOMPARE(removed, QStringList{dir + QStringLiteral("/earlier.mkv")});
     QCOMPARE(QDir(dir).entryList(QDir::Files).size(), 3);
 }
@@ -376,10 +370,8 @@ void VideoRecordingServiceTest::_testStartNeedsFreeSpace()
     };
 
     if (!records) {
-        expectLogMessage("Video.VideoRecordingService", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("Not starting a recording: too little free space")));
-        expectAppMessage(QRegularExpression(QStringLiteral("Unable to record video: less than 256 MB free in ") +
-                                            QRegularExpression::escape(_videoDir)));
+        expectLogMessage("Video.VideoRecordingService", QtWarningMsg, QRegularExpression(QStringLiteral("Not starting a recording: too little free space")));
+        expectAppMessage(QRegularExpression(QStringLiteral("Unable to record video: less than 256 MB free in ") + QRegularExpression::escape(_videoDir)));
     }
     _service->startRecording(QStringLiteral("flight"));
     if (!records) {
@@ -423,8 +415,7 @@ void VideoRecordingServiceTest::_testStartShortOfSpaceWaitsForStorageLimit()
     QCOMPARE(reads, 1);
     QVERIFY(_primary->recordings.isEmpty());
     // Another start meanwhile is refused, as one is while a recording runs.
-    expectLogMessage("Video.VideoRecordingService", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("one waits for the storage limit")));
+    expectLogMessage("Video.VideoRecordingService", QtWarningMsg, QRegularExpression(QStringLiteral("one waits for the storage limit")));
     _service->startRecording(QStringLiteral("second"));
     verifyExpectedLogMessage();
     if (stopped) {
@@ -432,8 +423,7 @@ void VideoRecordingServiceTest::_testStartShortOfSpaceWaitsForStorageLimit()
     }
     const bool refused = !makesRoom && !stopped;
     if (refused) {
-        expectLogMessage("Video.VideoRecordingService", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("Not starting a recording: too little free space")));
+        expectLogMessage("Video.VideoRecordingService", QtWarningMsg, QRegularExpression(QStringLiteral("Not starting a recording: too little free space")));
         expectAppMessage(QRegularExpression(QStringLiteral("Unable to record video: less than 256 MB free")));
     }
     QVERIFY(QThreadPool::globalInstance()->waitForDone(TestTimeout::mediumMs()));
@@ -492,10 +482,8 @@ void VideoRecordingServiceTest::_testRecordingStopsShortOfFreeSpace()
     reported = freeSpace;
     checks = 0;
     if (stops) {
-        expectLogMessage("Video.VideoRecordingService", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("Stopping the recording: too little free space")));
-        expectAppMessage(QRegularExpression(QStringLiteral("Video recording stopped: less than 256 MB free in ") +
-                                            QRegularExpression::escape(_videoDir)));
+        expectLogMessage("Video.VideoRecordingService", QtWarningMsg, QRegularExpression(QStringLiteral("Stopping the recording: too little free space")));
+        expectAppMessage(QRegularExpression(QStringLiteral("Video recording stopped: less than 256 MB free in ") + QRegularExpression::escape(_videoDir)));
     }
     QTRY_VERIFY_WITH_TIMEOUT(checks > 0, TestTimeout::shortMs());
     if (!stops) {

@@ -7,7 +7,7 @@ class APMSensorsComponent : public VehicleComponent
     Q_OBJECT
 
 public:
-    explicit APMSensorsComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent = nullptr);
+    explicit APMSensorsComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent = nullptr);
 
     bool compassSetupNeeded() const;
     bool accelSetupNeeded() const;

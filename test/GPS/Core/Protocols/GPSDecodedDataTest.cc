@@ -41,9 +41,8 @@ void GPSDecodedDataTest::_positionValues_data()
     const double unknown = std::numeric_limits<double>::quiet_NaN();
     QTest::newRow("below-sea-level") << uint64_t{123} << uint64_t{456} << 0.0 << -8.2 << -25.0 << 7.5 << 1.25f;
     QTest::newRow("explicit-zero") << uint64_t{0} << uint64_t{0} << 0.0 << 0.0 << 0.0 << 0.0 << 0.0f;
-    QTest::newRow("precision-and-64-bit-time")
-        << uint64_t{4'294'967'297} << uint64_t{1'726'000'000'123'456} << -47.123456789 << 179.987654321
-        << 12'345.123456789 << 12'400.987654321 << 0.125f;
+    QTest::newRow("precision-and-64-bit-time") << uint64_t{4'294'967'297} << uint64_t{1'726'000'000'123'456} << -47.123456789 << 179.987654321 << 12'345.123456789
+                                               << 12'400.987654321 << 0.125f;
     QTest::newRow("msl-only") << uint64_t{123} << uint64_t{456} << 47.5 << 8.2 << -25.0 << unknown << 1.25f;
     QTest::newRow("ellipsoid-only") << uint64_t{123} << uint64_t{456} << 47.5 << 8.2 << unknown << 7.5 << 1.25f;
 }
@@ -206,8 +205,7 @@ void GPSDecodedDataTest::_integrityReceipts()
     const auto earlierEpoch = GPSDecodedData::position({.navigation = {.timestampUs = 6'500'000}}, diagnostic);
     QCOMPARE(earlierEpoch.integrity.spoofing.state, GPSIntegrityReport::SpoofingState::Indicated);
     QCOMPARE(earlierEpoch.integrity.jamming.state, GPSIntegrityReport::JammingState::Unknown);
-    const auto delayedPublication =
-        GPSDecodedData::position({.navigation = {.timestampUs = 6'500'000}}, diagnostic, 8'000'000);
+    const auto delayedPublication = GPSDecodedData::position({.navigation = {.timestampUs = 6'500'000}}, diagnostic, 8'000'000);
     QCOMPARE(delayedPublication.integrity.spoofing.state, GPSIntegrityReport::SpoofingState::Indicated);
     QCOMPARE(delayedPublication.integrity.jamming.timestampUs, uint64_t{1'000'000});
 
@@ -346,8 +344,7 @@ void GPSDecodedDataTest::_satelliteSnapshotBounds()
     gps->inView = GPSDecodedSatellites::SAT_INFO_MAX_SATELLITES;
     gps->inUseTimestampUs = gps->inViewTimestampUs;
     gps->inUse = GPSDecodedSatellites::SAT_INFO_MAX_SATELLITES;
-    QCOMPARE(counts.update(full, gps->inViewTimestampUs).inView,
-             std::optional<int>{int(GPSDecodedSatellites::SAT_INFO_MAX_SATELLITES)});
+    QCOMPARE(counts.update(full, gps->inViewTimestampUs).inView, std::optional<int>{int(GPSDecodedSatellites::SAT_INFO_MAX_SATELLITES)});
     GPSDecodedSatellites extra;
     extra.fullSnapshot = false;
     auto* galileo = extra.ensureConstellation(GPSConstellation::Galileo);

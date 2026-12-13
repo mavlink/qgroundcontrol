@@ -17,14 +17,17 @@ UT_REGISTER_TEST_STANDALONE(GeoMapPerfUITest, TestLabel::Integration)
 // Fixed benchmark pose: same land area with terrain relief the view starts on,
 // so imagery and elevation paths are exercised identically run to run
 namespace {
+
 const QGeoCoordinate kBenchCenter(47.6329078, -122.0876875);
+
 }
 
 void GeoMapPerfUITest::_benchmark()
 {
     startUI();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), 10000);
     QVERIFY2(viewport, "GeoMap 3D viewport not visible");

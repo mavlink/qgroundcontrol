@@ -19,7 +19,7 @@ class SimulatedCameraControl : public MavlinkCameraControlInterface
     Q_OBJECT
 
 public:
-    explicit SimulatedCameraControl(Vehicle *vehicle, QObject *parent = nullptr);
+    explicit SimulatedCameraControl(Vehicle* vehicle, QObject* parent = nullptr);
     ~SimulatedCameraControl() override;
 
     void setCameraModeVideo() override;
@@ -30,7 +30,7 @@ public:
     bool stopVideoRecording() override;
     bool toggleVideoRecording() override;
     void resetSettings() override {}
-    void formatCard(int id = 1) override { Q_UNUSED(id);}
+    void formatCard(int id = 1) override { Q_UNUSED(id); }
     void stepZoom(int /*direction*/) override {}
     void startZoom(int /*direction*/) override {}
     void stopZoom() override {}
@@ -38,7 +38,7 @@ public:
     void startFocus(int /*direction*/) override {}
     void stopFocus() override {}
     void stopStream() override {}
-    bool stopTakePhoto() override { return false;}
+    bool stopTakePhoto() override { return false; }
     void resumeStream() override {}
     void startTrackingRect(QRectF /*rec*/) override {}
     void startTrackingPoint(QPointF /*point*/, double /*radius*/) override {}
@@ -72,15 +72,15 @@ public:
     quint32 storageFree() const override { return 0; }
     QString storageFreeStr() const override { return QString(); }
     quint32 storageTotal() const override { return 0; }
-    int batteryRemaining() const override { return -1;}
+    int batteryRemaining() const override { return -1; }
     QString batteryRemainingStr() const override { return QString(); }
     bool paramComplete() const override { return true; }
     qreal zoomLevel() const override { return 1.0; }
     qreal focusLevel() const override { return 1.0; }
 
-    QmlObjectListModel *streams() override { return nullptr; }
-    QGCVideoStreamInfo *currentStreamInstance() override { return nullptr; }
-    QGCVideoStreamInfo *thermalStreamInstance() override { return nullptr; }
+    QmlObjectListModel* streams() override { return nullptr; }
+    QGCVideoStreamInfo* currentStreamInstance() override { return nullptr; }
+    QGCVideoStreamInfo* thermalStreamInstance() override { return nullptr; }
     int currentStream() const override { return 0; }
     void setCurrentStream(int /*stream*/) override {}
 
@@ -89,13 +89,13 @@ public:
     quint32 recordTime() const override;
     QString recordTimeStr() const override;
 
-    Fact *exposureMode() override { return nullptr; }
-    Fact *ev() override { return nullptr; }
-    Fact *iso() override { return nullptr; }
-    Fact *shutterSpeed() override { return nullptr; }
-    Fact *aperture() override { return nullptr; }
-    Fact *wb() override { return nullptr; }
-    Fact *mode() override { return nullptr; }
+    Fact* exposureMode() override { return nullptr; }
+    Fact* ev() override { return nullptr; }
+    Fact* iso() override { return nullptr; }
+    Fact* shutterSpeed() override { return nullptr; }
+    Fact* aperture() override { return nullptr; }
+    Fact* wb() override { return nullptr; }
+    Fact* mode() override { return nullptr; }
 
     QStringList streamLabels() const override { return QStringList(); }
 

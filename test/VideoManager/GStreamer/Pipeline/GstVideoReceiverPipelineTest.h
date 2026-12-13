@@ -12,6 +12,7 @@ private slots:
     void _testStaticSourcePadWaitsForData();
     void _testDecodesMockLinkStreams_data();
     void _testDecodesMockLinkStreams();
+    void _testRtspAudioPlaysBesideVideo();
     void _testConfigChangeRestarts();
     void _testOutputDetachKeepsPipeline();
     void _testRestartRebuildsVideoSink();

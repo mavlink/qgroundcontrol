@@ -51,11 +51,10 @@ class QGCStateMachine : public QStateMachine
 public:
     /// @param scheduler Times the waits and delays of the machine's states. The machine creates its own when none
     ///        is given; one that is given must share the machine's thread and outlive it.
-    QGCStateMachine(const QString& machineName, Vehicle* vehicle, QObject* parent = nullptr,
-                    RuntimeScheduler* scheduler = nullptr);
+    QGCStateMachine(const QString& machineName, Vehicle* vehicle, QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr);
 
     /// @return The vehicle, nullptr if the machine has none or the vehicle has been destroyed
-    Vehicle *vehicle() const { return _vehicle; }
+    Vehicle* vehicle() const { return _vehicle; }
 
     RuntimeScheduler* scheduler() const { return _scheduler; }
 
@@ -79,8 +78,7 @@ public:
     /// @param eventName Name of the event
     /// @param data Optional payload data
     /// @param priority Event priority (HighPriority events are processed before NormalPriority)
-    void postEvent(const QString& eventName, const QVariant& data = QVariant(),
-                   EventPriority priority = NormalPriority);
+    void postEvent(const QString& eventName, const QVariant& data = QVariant(), EventPriority priority = NormalPriority);
 
     /// Post a named event with a delay. The machine must be running, as for postEvent().
     /// @param eventName Name of the event
@@ -108,8 +106,7 @@ public:
     /// source state with it so that only the signal is deduced and the state converts to the signal's class (see
     /// SignalSender.h).
     template <typename Func>
-    using SignalSourceState =
-        std::conditional_t<std::is_base_of_v<SignalSender<Func>, QState>, QState, SignalSender<Func>>;
+    using SignalSourceState = std::conditional_t<std::is_base_of_v<SignalSender<Func>, QState>, QState, SignalSender<Func>>;
 
     /// Create a simple signal transition between states
     /// @param from Source state, which emits the signal
@@ -130,8 +127,7 @@ public:
     /// @param guard Predicate that must return true for transition
     template <typename Func>
         requires std::derived_from<SignalSourceState<Func>, QState>
-    GuardedTransition* addGuardedTransition(SignalSourceState<Func>* from, Func signal, QAbstractState* to,
-                                            GuardedTransition::Guard guard)
+    GuardedTransition* addGuardedTransition(SignalSourceState<Func>* from, Func signal, QAbstractState* to, GuardedTransition::Guard guard)
     {
         auto* transition = new GuardedTransition(from, signal, to, std::move(guard));
         from->QState::addTransition(transition);
@@ -150,8 +146,7 @@ public:
     /// @param maxRetries Maximum number of retries before advancing
     template <typename Func>
         requires std::derived_from<SignalSourceState<Func>, QState>
-    RetryTransition* addRetryTransition(SignalSourceState<Func>* from, Func signal, QAbstractState* to,
-                                        std::function<void()> retryAction, int maxRetries = 1)
+    RetryTransition* addRetryTransition(SignalSourceState<Func>* from, Func signal, QAbstractState* to, std::function<void()> retryAction, int maxRetries = 1)
     {
         auto* transition = new RetryTransition(from, signal, to, std::move(retryAction), maxRetries);
         // Qualified, because a source state that is a QGCStateMachine has addTransition() in place of QState's

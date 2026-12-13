@@ -8,8 +8,7 @@ PX4EscController::PX4EscController() {}
 void PX4EscController::calibrateEsc()
 {
     _warningMessages.clear();
-    connect(_vehicle, &Vehicle::textMessageReceived, this, &PX4EscController::_handleVehicleTextMessage,
-            Qt::UniqueConnection);
+    connect(_vehicle, &Vehicle::textMessageReceived, this, &PX4EscController::_handleVehicleTextMessage, Qt::UniqueConnection);
     _vehicle->startCalibration(QGCMAVLink::CalibrationEsc);
 }
 
@@ -18,8 +17,7 @@ void PX4EscController::_stopCalibration()
     disconnect(_vehicle, &Vehicle::textMessageReceived, this, &PX4EscController::_handleVehicleTextMessage);
 }
 
-void PX4EscController::_handleVehicleTextMessage(quint32 vehicleId, int /* compId */, int /* severity */, QString text,
-                                                 const QString& description)
+void PX4EscController::_handleVehicleTextMessage(quint32 vehicleId, int /* compId */, int /* severity */, QString text, const QString& description)
 {
     Q_UNUSED(description);
 

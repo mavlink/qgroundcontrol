@@ -18,12 +18,14 @@ int main()
     QBuffer ordinary;
     TimestampedBuffer timestamped;
     constexpr quint64 FALLBACK = 123;
-    if (rate.totalBytes() != 1 || ReadTimestamp::from(&ordinary, FALLBACK) != FALLBACK ||
-        ReadTimestamp::from(nullptr, FALLBACK) != FALLBACK || ReadTimestamp::from(&timestamped, FALLBACK) != 0)
+    if (rate.totalBytes() != 1 || ReadTimestamp::from(&ordinary, FALLBACK) != FALLBACK || ReadTimestamp::from(nullptr, FALLBACK) != FALLBACK ||
+        ReadTimestamp::from(&timestamped, FALLBACK) != 0) {
         return 1;
+    }
     timestamped.receipt = 42;
-    if (ReadTimestamp::from(&timestamped, FALLBACK) != timestamped.receipt)
+    if (ReadTimestamp::from(&timestamped, FALLBACK) != timestamped.receipt) {
         return 1;
+    }
     const auto before = MonotonicClock::nowUs();
     const auto receipt = ReadTimestamp::from(&ordinary);
     return receipt >= before && receipt <= MonotonicClock::nowUs() ? 0 : 1;

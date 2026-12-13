@@ -1,16 +1,17 @@
 #include "SerialWorkerTest.h"
 
-#include <QtCore/QFile>
-#include <QtCore/QScopeGuard>
-#include <QtTest/QSignalSpy>
-
 #include <cstdlib>
 #include <fcntl.h>
 #include <unistd.h>
 
+#include <QtCore/QFile>
+#include <QtCore/QScopeGuard>
+#include <QtTest/QSignalSpy>
+
 #include "SerialLink.h"
 
 namespace {
+
 QString openPseudoTerminal(QFile& master)
 {
     const int descriptor = ::posix_openpt(O_RDWR | O_NOCTTY | O_CLOEXEC | O_NONBLOCK);
@@ -27,6 +28,7 @@ QString openPseudoTerminal(QFile& master)
     const char* name = ::ptsname(descriptor);
     return name ? QString::fromLocal8Bit(name) : QString();
 }
+
 }  // namespace
 
 void SerialWorkerTest::_occupiedPort_data()

@@ -15,9 +15,9 @@ class FactGroupWithId : public FactGroup
     // clang-format on
 
 public:
-    explicit FactGroupWithId(int updateRateMsecs, const QString &metaDataFile, QObject *parent = nullptr, bool ignoreCamelCase = false);
+    explicit FactGroupWithId(int updateRateMsecs, const QString& metaDataFile, QObject* parent = nullptr, bool ignoreCamelCase = false);
 
-    Fact *id() { return &_idFact; }
+    Fact* id() { return &_idFact; }
 
 protected:
     Fact _idFact = Fact(0, QStringLiteral("id"), FactMetaData::valueTypeUint32);

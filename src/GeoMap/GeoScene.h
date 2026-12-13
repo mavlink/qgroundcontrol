@@ -106,9 +106,7 @@ public:
     /// pass the terrain elevation at the destination center when the pivot
     /// follows terrain; NaN keeps the camera's current value.
     /// Invalid coordinate when there is no camera.
-    Q_INVOKABLE QGeoCoordinate centerForCoordinateAtScreenPoint(const QGeoCoordinate& coordinate,
-                                                                const QPointF& screenPos,
-                                                                double centerElevation = qQNaN()) const;
+    Q_INVOKABLE QGeoCoordinate centerForCoordinateAtScreenPoint(const QGeoCoordinate& coordinate, const QPointF& screenPos, double centerElevation = qQNaN()) const;
 
 signals:
     void cameraChanged();

@@ -32,8 +32,7 @@ QString mismatchHint(const GPSReceiverSignatures& signatures, GPSType configured
     }
     QString evidence = match->evidence;
     evidence[0] = evidence[0].toUpper();
-    return QStringLiteral("%1 were received; this looks like a %2 receiver")
-        .arg(evidence, gpsReceiverName(match->family->type));
+    return QStringLiteral("%1 were received; this looks like a %2 receiver").arg(evidence, gpsReceiverName(match->family->type));
 }
 
 }  // namespace
@@ -61,8 +60,7 @@ struct GPSDriver::State
     ReceiveCycle cycle;
 };
 
-GPSDriver::GPSDriver(GPSType type, GPSTransport& transport, const GPSReceiverConfig& config, GPSDriverSinks sinks,
-                     GPSClock clock)
+GPSDriver::GPSDriver(GPSType type, GPSTransport& transport, const GPSReceiverConfig& config, GPSDriverSinks sinks, GPSClock clock)
     : _type(type)
     , _transport(transport)
     , _config(config)
@@ -106,11 +104,9 @@ bool GPSDriver::configure()
         if (std::holds_alternative<GPSBaseStationConfig::Fixed>(mode)) {
             qCDebug(GPSDriverLog) << "Fixed base configured";
         } else if (const auto* averaging = std::get_if<GPSBaseStationConfig::ReceiverAveraging>(&mode)) {
-            qCDebug(GPSDriverLog) << "Receiver-managed averaging maximum duration (s):"
-                                  << averaging->maximumDuration.count();
+            qCDebug(GPSDriverLog) << "Receiver-managed averaging maximum duration (s):" << averaging->maximumDuration.count();
         } else if (const auto* survey = std::get_if<GPSBaseStationConfig::SurveyIn>(&mode)) {
-            qCDebug(GPSDriverLog) << "Survey-in accuracy (m):" << survey->accuracyMeters
-                                  << "minimum duration (s):" << survey->duration.count();
+            qCDebug(GPSDriverLog) << "Survey-in accuracy (m):" << survey->accuracyMeters << "minimum duration (s):" << survey->duration.count();
         }
     }
 
@@ -118,8 +114,7 @@ bool GPSDriver::configure()
     io.clock = _clock;
     io.read = [this](std::span<uint8_t> bytes, GPSDeadline deadline) {
         const auto result = _transport.read(bytes, deadline.remaining(_clock.nowUs()));
-        const bool data = result.status == GPSReadStatus::Data && result.bytesRead > 0 &&
-                          static_cast<size_t>(result.bytesRead) <= bytes.size();
+        const bool data = result.status == GPSReadStatus::Data && result.bytesRead > 0 && static_cast<size_t>(result.bytesRead) <= bytes.size();
         _state->cycle.activity |= data;
         if (data && _state->signatures && _state->configuring) {
             _state->signatures->push(bytes.first(static_cast<size_t>(result.bytesRead)));
@@ -133,9 +128,8 @@ bool GPSDriver::configure()
             return GPSWriteResult{GPSWriteStatus::TimedOut};
         }
         // The transport waits in real time; only the remaining time carries over from the driver's clock.
-        const QDeadlineTimer transportDeadline = deadline.untilUs == UINT64_MAX
-                                                     ? QDeadlineTimer(QDeadlineTimer::Forever, Qt::PreciseTimer)
-                                                     : QDeadlineTimer(remaining, Qt::PreciseTimer);
+        const QDeadlineTimer transportDeadline =
+            deadline.untilUs == UINT64_MAX ? QDeadlineTimer(QDeadlineTimer::Forever, Qt::PreciseTimer) : QDeadlineTimer(remaining, Qt::PreciseTimer);
         return _transport.write(bytes, transportDeadline);
     };
     io.setBaudrate = [this](unsigned baud) {
@@ -164,9 +158,7 @@ bool GPSDriver::configure()
     }
     const GPSReceiverFamily* family = gpsReceiverFamily(_type);
     if (!family) {
-        _state->configurationError =
-            QStringLiteral("Unsupported GPS type: %1")
-                .arg(QLatin1StringView(QMetaEnum::fromType<GPSType>().valueToKey(static_cast<int>(_type))));
+        _state->configurationError = QStringLiteral("Unsupported GPS type: %1").arg(QLatin1StringView(QMetaEnum::fromType<GPSType>().valueToKey(static_cast<int>(_type))));
         qCWarning(GPSDriverLog) << "Unsupported GPS type:" << _type;
         return false;
     }
@@ -177,22 +169,19 @@ bool GPSDriver::configure()
     if (_type != GPSType::passive) {
         _state->signatures = std::make_unique<GPSReceiverSignatures>(gpsReceiverFamilies());
     }
-    return _configureFamily(*family, std::move(io), std::move(observer),
-                            {.base = _config.base, .allowPersistentChanges = _config.allowPersistentChanges}, baudrate,
-                            {});
+    return _configureFamily(*family, std::move(io), std::move(observer), {.base = _config.base, .allowPersistentChanges = _config.allowPersistentChanges}, baudrate, {});
 }
 
 bool GPSDriver::_configureDetected(GPSRuntimeIO io, GPSRuntimeObserver observer, unsigned baudrate)
 {
     _state->configuring = true;
-    const GPSReceiverDetection detection =
-        GPSReceiverDetector(gpsReceiverFamilies(), io, observer.commandFinished).detect(baudrate);
+    const GPSReceiverDetection detection = GPSReceiverDetector(gpsReceiverFamilies(), io, observer.commandFinished).detect(baudrate);
     _state->configuring = false;
     if (!detection.found()) {
         _state->configurationError = !detection.errorDetail.isEmpty() ? detection.errorDetail
-                                     : detection.error == GPSProtocolError::Cancelled
-                                         ? QStringLiteral("Receiver detection cancelled")
-                                         : QStringLiteral("No supported receiver was identified");
+            : detection.error == GPSProtocolError::Cancelled
+            ? QStringLiteral("Receiver detection cancelled")
+            : QStringLiteral("No supported receiver was identified");
         qCWarning(GPSDriverLog) << "Receiver detection failed:" << _state->configurationError;
         return false;
     }
@@ -204,9 +193,7 @@ bool GPSDriver::_configureDetected(GPSRuntimeIO io, GPSRuntimeObserver observer,
     bool compactFallback = false;
     const GPSReceiverConfig config = gpsReceiverConfigForDetected(detected, _config, &compactFallback);
     if (compactFallback) {
-        qCWarning(GPSDriverLog).noquote()
-            << QStringLiteral("Detected %1 receiver has no compact (MSM4) RTCM option; it sends its standard set")
-                   .arg(name);
+        qCWarning(GPSDriverLog).noquote() << QStringLiteral("Detected %1 receiver has no compact (MSM4) RTCM option; it sends its standard set").arg(name);
     }
     if (const QString error = gpsDetectedReceiverConfigError(detected, config); !error.isEmpty()) {
         _state->configurationError = error;
@@ -216,13 +203,11 @@ bool GPSDriver::_configureDetected(GPSRuntimeIO io, GPSRuntimeObserver observer,
     // Without a fixed or selected rate, the family's baud search starts at the detected rate and moves the link to
     // the rate the family prefers.
     return _configureFamily(
-        *detection.family, std::move(io), std::move(observer),
-        {.base = config.base, .allowPersistentChanges = config.allowPersistentChanges, .detectedBaud = detection.baud},
+        *detection.family, std::move(io), std::move(observer), {.base = config.base, .allowPersistentChanges = config.allowPersistentChanges, .detectedBaud = detection.baud},
         baudrate, QStringLiteral("Detected %1 receiver at %2 baud").arg(name).arg(detection.baud));
 }
 
-bool GPSDriver::_configureFamily(const GPSReceiverFamily& family, GPSRuntimeIO io, GPSRuntimeObserver observer,
-                                 const GPSConfig& config, unsigned baudrate, const QString& detected)
+bool GPSDriver::_configureFamily(const GPSReceiverFamily& family, GPSRuntimeIO io, GPSRuntimeObserver observer, const GPSConfig& config, unsigned baudrate, const QString& detected)
 {
     _state->runtime = std::make_unique<GPSProtocolRuntime>(family, std::move(io), std::move(observer));
     _state->configuring = true;
@@ -236,8 +221,7 @@ bool GPSDriver::_configureFamily(const GPSReceiverFamily& family, GPSRuntimeIO i
         }
         if (!detected.isEmpty()) {
             error = QStringLiteral("%1: %2").arg(detected, error);
-        } else if (const QString hint = signatures ? mismatchHint(*signatures, family.type) : QString();
-                   !hint.isEmpty()) {
+        } else if (const QString hint = signatures ? mismatchHint(*signatures, family.type) : QString(); !hint.isEmpty()) {
             error += (error.endsWith(u'.') ? QStringLiteral(" ") : QStringLiteral(". ")) + hint;
         }
         _state->configurationError = error;
@@ -260,9 +244,7 @@ GPSReceiveResult GPSDriver::receiveOutcome(std::chrono::milliseconds timeout)
     const GPSReceiveUpdates decoded = _state->runtime->receive(timeout);
     _publishExpiredSatellites();
     if (_state->runtime->error() != GPSProtocolError::None) {
-        return {.error = _state->runtime->error(),
-                .updates = _state->cycle.updates,
-                .detail = _state->runtime->errorDetail()};
+        return {.error = _state->runtime->error(), .updates = _state->cycle.updates, .detail = _state->runtime->errorDetail()};
     }
     if (_transport.isCancelled()) {
         return {.error = GPSProtocolError::Cancelled, .updates = _state->cycle.updates};
@@ -272,9 +254,10 @@ GPSReceiveResult GPSDriver::receiveOutcome(std::chrono::milliseconds timeout)
         const GPSReadResult failure = _transport.read({}, std::chrono::milliseconds::zero());
         return {.error = GPSProtocolError::Transport, .updates = _state->cycle.updates, .detail = failure.detail};
     }
-    return {.liveness = _state->cycle.usefulData                                   ? GPSReceiveLiveness::Data
-                        : _state->cycle.activity || decoded != GPSReceiveUpdates{} ? GPSReceiveLiveness::Activity
-                                                                                   : GPSReceiveLiveness::Idle,
+    return {.liveness = _state->cycle.usefulData ? GPSReceiveLiveness::Data
+                : _state->cycle.activity || decoded != GPSReceiveUpdates{}
+                ? GPSReceiveLiveness::Activity
+                : GPSReceiveLiveness::Idle,
             .updates = _state->cycle.updates};
 }
 

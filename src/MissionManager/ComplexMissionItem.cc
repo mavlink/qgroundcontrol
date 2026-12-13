@@ -1,23 +1,24 @@
 #include "ComplexMissionItem.h"
-#include "AppMessages.h"
-#include "QGCCorePlugin.h"
-#include "QGCOptions.h"
-#include "PlanMasterController.h"
-#include "FlightPathSegment.h"
-#include "MissionController.h"
-#include "KMLPlanDomDocument.h"
-#include "SettingsManager.h"
 
 #include <QtCore/QCborMap>
 #include <QtCore/QSettings>
 
+#include "AppMessages.h"
+#include "FlightPathSegment.h"
+#include "KMLPlanDomDocument.h"
+#include "MissionController.h"
+#include "PlanMasterController.h"
+#include "QGCCorePlugin.h"
+#include "QGCOptions.h"
+#include "SettingsManager.h"
+
 ComplexMissionItem::ComplexMissionItem(PlanMasterController* masterController, bool flyView)
-    : VisualMissionItem (masterController, flyView)
+    : VisualMissionItem(masterController, flyView)
 {
-    connect(_missionController, &MissionController::plannedHomePositionChanged,         this, &ComplexMissionItem::_amslEntryAltChanged);
-    connect(_missionController, &MissionController::plannedHomePositionChanged,         this, &ComplexMissionItem::_amslExitAltChanged);
-    connect(_missionController, &MissionController::plannedHomePositionChanged,         this, &ComplexMissionItem::minAMSLAltitudeChanged);
-    connect(_missionController, &MissionController::plannedHomePositionChanged,         this, &ComplexMissionItem::maxAMSLAltitudeChanged);
+    connect(_missionController, &MissionController::plannedHomePositionChanged, this, &ComplexMissionItem::_amslEntryAltChanged);
+    connect(_missionController, &MissionController::plannedHomePositionChanged, this, &ComplexMissionItem::_amslExitAltChanged);
+    connect(_missionController, &MissionController::plannedHomePositionChanged, this, &ComplexMissionItem::minAMSLAltitudeChanged);
+    connect(_missionController, &MissionController::plannedHomePositionChanged, this, &ComplexMissionItem::maxAMSLAltitudeChanged);
 }
 
 const ComplexMissionItem& ComplexMissionItem::operator=(const ComplexMissionItem& other)
@@ -71,9 +72,9 @@ void ComplexMissionItem::_savePresetJson(const QString& name, QJsonObject& prese
     settings.beginGroup(_presetSettingsKey);
     settings.setValue(name, QCborMap::fromJsonObject(presetObject).toCborValue().toVariant());
 
-    // Use this to save a survey preset as a JSON file to be included in the build
-    // as a built-in survey preset that cannot be deleted.
-    #if 0
+// Use this to save a survey preset as a JSON file to be included in the build
+// as a built-in survey preset that cannot be deleted.
+#if 0
     QString savePath = SettingsManager::instance()->appSettings()->missionSavePath();
     QDir saveDir(savePath);
 
@@ -88,7 +89,7 @@ void ComplexMissionItem::_savePresetJson(const QString& name, QJsonObject& prese
     qDebug() << "Saving survey preset to JSON";
     auto jsonDoc = QJsonDocument(jsonObj);
     jsonFile.write(jsonDoc.toJson());
-    #endif
+#endif
 
     emit presetNamesChanged();
 }
@@ -106,13 +107,14 @@ void ComplexMissionItem::addKMLVisuals(KMLPlanDomDocument& /* domDocument */)
     // Default implementation has no visuals
 }
 
-void ComplexMissionItem::_appendFlightPathSegment(FlightPathSegment::SegmentType segmentType, const QGeoCoordinate& coord1, double coord1AMSLAlt, const QGeoCoordinate& coord2, double coord2AMSLAlt)
+void ComplexMissionItem::_appendFlightPathSegment(FlightPathSegment::SegmentType segmentType, const QGeoCoordinate& coord1, double coord1AMSLAlt, const QGeoCoordinate& coord2,
+                                                  double coord2AMSLAlt)
 {
     FlightPathSegment* segment = new FlightPathSegment(segmentType, coord1, coord1AMSLAlt, coord2, coord2AMSLAlt, true /* queryTerrainData */, this /* parent */);
 
-    connect(segment, &FlightPathSegment::terrainCollisionChanged,       this,               &ComplexMissionItem::_segmentTerrainCollisionChanged);
-    connect(segment, &FlightPathSegment::terrainCollisionChanged,       _missionController, &MissionController::recalcTerrainProfile, Qt::QueuedConnection);
-    connect(segment, &FlightPathSegment::amslTerrainHeightsChanged,     _missionController, &MissionController::recalcTerrainProfile, Qt::QueuedConnection);
+    connect(segment, &FlightPathSegment::terrainCollisionChanged, this, &ComplexMissionItem::_segmentTerrainCollisionChanged);
+    connect(segment, &FlightPathSegment::terrainCollisionChanged, _missionController, &MissionController::recalcTerrainProfile, Qt::QueuedConnection);
+    connect(segment, &FlightPathSegment::amslTerrainHeightsChanged, _missionController, &MissionController::recalcTerrainProfile, Qt::QueuedConnection);
 
     // Signals may have been emitted in contructor so we need to deal with that now since they were missed
 

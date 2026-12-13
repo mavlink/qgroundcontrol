@@ -1,8 +1,8 @@
 #pragma once
 
-#include <QtGui/QColor>
 #include <QtCore/QObject>
 #include <QtCore/QString>
+#include <QtGui/QColor>
 #include <QtQmlIntegration/QtQmlIntegration>
 
 class QGCOptions;
@@ -24,7 +24,7 @@ class QGCFlyViewOptions : public QObject
     // clang-format on
 
 public:
-    explicit QGCFlyViewOptions(QGCOptions *options, QObject *parent = nullptr);
+    explicit QGCFlyViewOptions(QGCOptions* options, QObject* parent = nullptr);
     ~QGCFlyViewOptions();
 
 signals:
@@ -40,7 +40,7 @@ protected:
     virtual bool guidedBarShowOrbit() const { return true; }
     virtual bool guidedBarShowROI() const { return true; }
 
-    const QGCOptions *_options = nullptr;
+    const QGCOptions* _options = nullptr;
 };
 
 /*===========================================================================*/
@@ -83,7 +83,7 @@ class QGCOptions : public QObject
     // clang-format on
 
 public:
-    explicit QGCOptions(QObject *parent = nullptr);
+    explicit QGCOptions(QObject* parent = nullptr);
     ~QGCOptions();
 
     /// Should QGC hide its settings menu and colapse it into one single menu (Settings and Vehicle Setup)?
@@ -137,9 +137,9 @@ public:
     /// Desktop builds save the main application size and position on close (and restore it on open)
     virtual bool enableSaveMainWindowPosition() const { return true; }
 
-    virtual QStringList surveyBuiltInPresetNames() const { return QStringList(); } ///< Built in presets cannot be deleted
+    virtual QStringList surveyBuiltInPresetNames() const { return QStringList(); }  ///< Built in presets cannot be deleted
 
-#if defined (Q_OS_ANDROID) || defined(Q_OS_IOS)
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
     virtual bool useMobileFileDialog() const { return true; }
 #else
     virtual bool useMobileFileDialog() const { return false; }
@@ -154,7 +154,7 @@ public:
     virtual float devicePixelRatio() const { return 0.0f; }
     virtual float devicePixelDensity() const { return 0.0f; }
 
-    virtual const QGCFlyViewOptions *flyViewOptions() const { return _defaultFlyViewOptions; }
+    virtual const QGCFlyViewOptions* flyViewOptions() const { return _defaultFlyViewOptions; }
 
 signals:
     void allowJoystickSelectionChanged(bool allow);
@@ -174,5 +174,5 @@ signals:
     void showSimpleMissionStartChanged();
 
 protected:
-    const QGCFlyViewOptions *_defaultFlyViewOptions = nullptr;
+    const QGCFlyViewOptions* _defaultFlyViewOptions = nullptr;
 };

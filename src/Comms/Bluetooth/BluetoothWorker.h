@@ -1,39 +1,39 @@
 #pragma once
 
-#include "BluetoothConfiguration.h"
+#include <atomic>
 
 #include <QtBluetooth/QBluetoothDeviceInfo>
 #include <QtBluetooth/QBluetoothUuid>
 #include <QtCore/QPointer>
 #include <QtCore/QTimer>
 
-#include <atomic>
+#include "BluetoothConfiguration.h"
 
 class BluetoothWorker : public QObject
 {
     Q_OBJECT
 
 public:
-    explicit BluetoothWorker(const BluetoothConfiguration *config, QObject *parent = nullptr);
+    explicit BluetoothWorker(const BluetoothConfiguration* config, QObject* parent = nullptr);
     ~BluetoothWorker() override;
 
     bool isConnected() const;
 
-    static BluetoothWorker *create(const BluetoothConfiguration *config, QObject *parent = nullptr);
+    static BluetoothWorker* create(const BluetoothConfiguration* config, QObject* parent = nullptr);
 
 signals:
     void connected();
     void disconnected();
-    void errorOccurred(const QString &errorString);
-    void dataReceived(const QByteArray &data);
-    void dataSent(const QByteArray &data);
+    void errorOccurred(const QString& errorString);
+    void dataReceived(const QByteArray& data);
+    void dataSent(const QByteArray& data);
     void rssiUpdated(qint16 rssi);
 
 public slots:
     void setupConnection();
     void connectLink();
     void disconnectLink();
-    void writeData(const QByteArray &data);
+    void writeData(const QByteArray& data);
 
 protected slots:
     void _reconnectTimeout();
@@ -43,7 +43,7 @@ protected:
     virtual void onSetupConnection() = 0;
     virtual void onConnectLink() = 0;
     virtual void onDisconnectLink() = 0;
-    virtual void onWriteData(const QByteArray &data) = 0;
+    virtual void onWriteData(const QByteArray& data) = 0;
     virtual void onServiceDiscoveryTimeout() = 0;
     virtual void onResetAfterConsecutiveFailures() = 0;
 

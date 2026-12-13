@@ -1,5 +1,7 @@
 #include "TileImageSourceTest.h"
 
+#include <cstring>
+
 #include <QtCore/QBuffer>
 #include <QtCore/QFile>
 #include <QtCore/QScopeGuard>
@@ -9,10 +11,8 @@
 #include <QtNetwork/QNetworkReply>
 #include <QtTest/QSignalSpy>
 
-#include <cstring>
-
-#include "QGCMapUrlEngine.h"
 #include "QGCMapEngine.h"
+#include "QGCMapUrlEngine.h"
 #include "TileImageSource.h"
 #include "TileMath.h"
 #include "UnitTestTileGenerator.h"
@@ -39,9 +39,10 @@ const TileMath::TileKey kKey{4302, 2867, 13};  // Zurich area
 class CannedReply : public QNetworkReply
 {
 public:
-    CannedReply(const QNetworkRequest& request, const QByteArray& body, NetworkError cannedError, QObject* parent,
-                bool hold)
-        : QNetworkReply(parent), _body(body), _cannedError(cannedError)
+    CannedReply(const QNetworkRequest& request, const QByteArray& body, NetworkError cannedError, QObject* parent, bool hold)
+        : QNetworkReply(parent)
+        , _body(body)
+        , _cannedError(cannedError)
     {
         setRequest(request);
         setOperation(QNetworkAccessManager::GetOperation);
@@ -217,8 +218,7 @@ void TileImageSourceTest::_multipleRequestsIndependent()
 void TileImageSourceTest::_unknownProviderFails()
 {
     // Both the provider lookup and the source itself deliberately warn once at construction
-    expectLogMessage("MapTiles.QGCMapUrlEngine", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("type not found: \"No Such Provider\"")));
+    expectLogMessage("MapTiles.QGCMapUrlEngine", QtWarningMsg, QRegularExpression(QStringLiteral("type not found: \"No Such Provider\"")));
     expectLogMessage("GeoMap.TileImageSource", QtWarningMsg, QRegularExpression(QStringLiteral("unknown map type")));
     TileImageSource source(QStringLiteral("No Such Provider"));
     verifyExpectedLogMessage();

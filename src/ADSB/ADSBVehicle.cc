@@ -1,12 +1,13 @@
 #include "ADSBVehicle.h"
-#include "QGCMath.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QtNumeric>
 
+#include "QGCLoggingCategory.h"
+#include "QGCMath.h"
+
 QGC_LOGGING_CATEGORY(ADSBVehicleLog, "ADSB.ADSBVehicle")
 
-ADSBVehicle::ADSBVehicle(const ADSB::VehicleInfo_t &vehicleInfo, QObject *parent)
+ADSBVehicle::ADSBVehicle(const ADSB::VehicleInfo_t& vehicleInfo, QObject* parent)
     : QObject(parent)
 {
     // qCDebug(ADSBVehicleLog) << Q_FUNC_INFO << this;
@@ -20,7 +21,7 @@ ADSBVehicle::~ADSBVehicle()
     // qCDebug(ADSBVehicleLog) << Q_FUNC_INFO << this;
 }
 
-void ADSBVehicle::update(const ADSB::VehicleInfo_t &vehicleInfo)
+void ADSBVehicle::update(const ADSB::VehicleInfo_t& vehicleInfo)
 {
     if (vehicleInfo.icaoAddress != icaoAddress()) {
         qCWarning(ADSBVehicleLog) << "ICAO address mismatch expected:" << icaoAddress() << "actual:" << vehicleInfo.icaoAddress;

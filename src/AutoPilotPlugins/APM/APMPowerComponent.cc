@@ -1,11 +1,10 @@
 #include "APMPowerComponent.h"
+
 #include "Vehicle.h"
 
-APMPowerComponent::APMPowerComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent)
+APMPowerComponent::APMPowerComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent)
     : VehicleComponent(vehicle, autopilot, AutoPilotPlugin::KnownPowerVehicleComponent, parent)
-{
-
-}
+{}
 
 QString APMPowerComponent::vehicleConfigJson() const
 {

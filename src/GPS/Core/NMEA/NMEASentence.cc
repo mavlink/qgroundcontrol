@@ -8,6 +8,7 @@
 #include "Checksums.h"
 
 namespace {
+
 constexpr double DEGREE_MINUTE_SCALE = 100.0;
 constexpr double MAX_LATITUDE_DEGREES = 90.0;
 constexpr double MAX_LONGITUDE_DEGREES = 180.0;
@@ -49,9 +50,11 @@ constexpr int LATITUDE_DEGREE_DIGITS = 2;
 constexpr int LONGITUDE_DEGREE_DIGITS = 3;
 constexpr int ALTITUDE_DECIMAL_PLACES = 1;
 constexpr int DOP_DECIMAL_PLACES = 1;
+
 }  // namespace
 
 namespace NMEA {
+
 unsigned char checksum(std::string_view body)
 {
     return QGC::nmeaChecksum({reinterpret_cast<const uint8_t*>(body.data()), body.size()});
@@ -179,13 +182,9 @@ std::optional<GGA> gga(const Sentence& input)
     }
     const auto latitudeHemisphere = f[Field::GGA_LATITUDE_HEMISPHERE];
     const auto longitudeHemisphere = f[Field::GGA_LONGITUDE_HEMISPHERE];
-    const bool missingLatitude = f[Field::GGA_LATITUDE].empty() &&
-                                 (latitudeHemisphere.empty() || latitudeHemisphere == "N" || latitudeHemisphere == "S");
-    const bool missingLongitude =
-        f[Field::GGA_LONGITUDE].empty() &&
-        (longitudeHemisphere.empty() || longitudeHemisphere == "E" || longitudeHemisphere == "W");
-    if ((!latitude && !(*quality == GgaQuality::INVALID && missingLatitude)) ||
-        (!longitude && !(*quality == GgaQuality::INVALID && missingLongitude))) {
+    const bool missingLatitude = f[Field::GGA_LATITUDE].empty() && (latitudeHemisphere.empty() || latitudeHemisphere == "N" || latitudeHemisphere == "S");
+    const bool missingLongitude = f[Field::GGA_LONGITUDE].empty() && (longitudeHemisphere.empty() || longitudeHemisphere == "E" || longitudeHemisphere == "W");
+    if ((!latitude && !(*quality == GgaQuality::INVALID && missingLatitude)) || (!longitude && !(*quality == GgaQuality::INVALID && missingLongitude))) {
         return {};
     }
     GGA result{latitude.value_or(NAN), longitude.value_or(NAN)};
@@ -205,9 +204,11 @@ std::optional<GGA> gga(const Sentence& input)
 
 std::optional<int> utcMilliseconds(std::string_view field)
 {
+    // clang-format off
     if (field.size() < UTC_INTEGER_DIGITS ||
         (field.size() > UTC_INTEGER_DIGITS &&
          (field[UTC_INTEGER_DIGITS] != '.' || field.size() == UTC_FRACTION_OFFSET))) {
+        // clang-format on
         return {};
     }
     for (size_t index = 0; index < field.size(); ++index) {
@@ -218,18 +219,15 @@ std::optional<int> utcMilliseconds(std::string_view field)
     const auto hours = number<unsigned>(field.substr(0, UTC_COMPONENT_DIGITS));
     const auto minutes = number<unsigned>(field.substr(UTC_COMPONENT_DIGITS, UTC_COMPONENT_DIGITS));
     const auto seconds = number<unsigned>(field.substr(2 * UTC_COMPONENT_DIGITS, UTC_COMPONENT_DIGITS));
-    if (!hours || !minutes || !seconds || *hours >= HOURS_PER_DAY || *minutes >= MINUTES_PER_HOUR ||
-        *seconds >= SECONDS_PER_MINUTE) {
+    if (!hours || !minutes || !seconds || *hours >= HOURS_PER_DAY || *minutes >= MINUTES_PER_HOUR || *seconds >= SECONDS_PER_MINUTE) {
         return {};
     }
     int milliseconds = 0;
     // Truncate sub-millisecond precision without floating-point rounding into the preceding epoch.
-    for (size_t index = UTC_FRACTION_OFFSET, scale = FIRST_MILLISECOND_DIGIT_WEIGHT; index < field.size() && scale > 0;
-         ++index, scale /= DECIMAL_BASE) {
+    for (size_t index = UTC_FRACTION_OFFSET, scale = FIRST_MILLISECOND_DIGIT_WEIGHT; index < field.size() && scale > 0; ++index, scale /= DECIMAL_BASE) {
         milliseconds += static_cast<int>((field[index] - '0') * scale);
     }
-    const auto wholeSeconds =
-        std::chrono::hours(*hours) + std::chrono::minutes(*minutes) + std::chrono::seconds(*seconds);
+    const auto wholeSeconds = std::chrono::hours(*hours) + std::chrono::minutes(*minutes) + std::chrono::seconds(*seconds);
     return static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(wholeSeconds).count()) + milliseconds;
 }
 
@@ -293,8 +291,7 @@ std::optional<VTG> vtg(const Sentence& input)
     }
     VTG result;
     result.courseDegrees = nonnegativeDegrees(input.fields[Field::VTG_TRUE_COURSE]).value_or(NAN);
-    const auto speedKmh =
-        nonnegativeSpeed(input.fields[Field::VTG_SPEED_KMH], KILOMETERS_PER_HOUR_TO_METERS_PER_SECOND);
+    const auto speedKmh = nonnegativeSpeed(input.fields[Field::VTG_SPEED_KMH], KILOMETERS_PER_HOUR_TO_METERS_PER_SECOND);
     const auto speedKnots = nonnegativeSpeed(input.fields[Field::VTG_SPEED_KNOTS], KNOTS_TO_METERS_PER_SECOND);
     result.speedMetersPerSecond = speedKmh.value_or(speedKnots.value_or(NAN));
     return result;
@@ -321,22 +318,22 @@ std::optional<ZDA> zda(const Sentence& input)
 GPSFixQuality fixQuality(unsigned quality, GPSFixQuality autonomous)
 {
     switch (quality) {
-        case GgaQuality::INVALID:
-            return GPSFixQuality::NoFix;
-        case GgaQuality::GPS:
-            return autonomous;
-        case GgaQuality::DIFFERENTIAL:
-            return GPSFixQuality::Differential;
-        case GgaQuality::RTK_FIXED:
-            return GPSFixQuality::RTKFixed;
-        case GgaQuality::RTK_FLOAT:
-            return GPSFixQuality::RTKFloat;
-        case GgaQuality::ESTIMATED:
-            return GPSFixQuality::Extrapolated;
-        case GgaQuality::MANUAL:
-            return GPSFixQuality::Fix3D;
-        default:
-            return GPSFixQuality::Unknown;
+    case GgaQuality::INVALID:
+        return GPSFixQuality::NoFix;
+    case GgaQuality::GPS:
+        return autonomous;
+    case GgaQuality::DIFFERENTIAL:
+        return GPSFixQuality::Differential;
+    case GgaQuality::RTK_FIXED:
+        return GPSFixQuality::RTKFixed;
+    case GgaQuality::RTK_FLOAT:
+        return GPSFixQuality::RTKFloat;
+    case GgaQuality::ESTIMATED:
+        return GPSFixQuality::Extrapolated;
+    case GgaQuality::MANUAL:
+        return GPSFixQuality::Fix3D;
+    default:
+        return GPSFixQuality::Unknown;
     }
 }
 
@@ -384,9 +381,11 @@ std::optional<GST> gst(const Sentence& input)
     }
     return result;
 }
+
 }  // namespace NMEA
 
 namespace NMEAUtils {
+
 QByteArray frame(QByteArrayView body)
 {
     const char checksum = static_cast<char>(NMEA::checksum(body));
@@ -411,9 +410,8 @@ QByteArray repairChecksum(const QByteArray& sentence)
 
 QByteArray makeGGA(const NMEA::GGA& fix, const QTime& utc)
 {
-    if (!utc.isValid() || !std::isfinite(fix.latitude) || fix.latitude < -90.0 || fix.latitude > 90.0 ||
-        !std::isfinite(fix.longitude) || fix.longitude < -180.0 || fix.longitude > 180.0 || std::isinf(fix.altitude) ||
-        std::isinf(fix.geoidSeparation) || std::isinf(fix.hdop) || fix.hdop < 0.0 ||
+    if (!utc.isValid() || !std::isfinite(fix.latitude) || fix.latitude < -90.0 || fix.latitude > 90.0 || !std::isfinite(fix.longitude) || fix.longitude < -180.0 ||
+        fix.longitude > 180.0 || std::isinf(fix.altitude) || std::isinf(fix.geoidSeparation) || std::isinf(fix.hdop) || fix.hdop < 0.0 ||
         fix.quality > NMEA::GgaQuality::MAX_VALUE) {
         return {};
     }
@@ -445,9 +443,7 @@ QByteArray makeGGA(const NMEA::GGA& fix, const QTime& utc)
 
     const QByteArray latField = dmm(fix.latitude, true);
     const QByteArray lonField = dmm(fix.longitude, false);
-    const auto measurement = [](double value, int decimalPlaces) {
-        return std::isnan(value) ? QByteArray() : QByteArray::number(value, 'f', decimalPlaces);
-    };
+    const auto measurement = [](double value, int decimalPlaces) { return std::isnan(value) ? QByteArray() : QByteArray::number(value, 'f', decimalPlaces); };
 
     QByteArray core;
     core += "GPGGA,";

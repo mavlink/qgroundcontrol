@@ -40,14 +40,11 @@ private:
 
     void _testCaseWorker(TestCase_t& testCase);
 
-    static void _requestMessageResultHandler(void* resultHandlerData, MAV_RESULT commandResult,
-                                             Vehicle::RequestMessageResultHandlerFailureCode_t failureCode,
+    static void _requestMessageResultHandler(void* resultHandlerData, MAV_RESULT commandResult, Vehicle::RequestMessageResultHandlerFailureCode_t failureCode,
                                              const mavlink_message_t& message);
-    static void _compIdAllRequestMessageResultHandler(void* resultHandlerData, MAV_RESULT commandResult,
-                                                      Vehicle::RequestMessageResultHandlerFailureCode_t failureCode,
+    static void _compIdAllRequestMessageResultHandler(void* resultHandlerData, MAV_RESULT commandResult, Vehicle::RequestMessageResultHandlerFailureCode_t failureCode,
                                                       const mavlink_message_t& message);
-    static void _availableModesResultHandler(void* resultHandlerData, MAV_RESULT commandResult,
-                                             Vehicle::RequestMessageResultHandlerFailureCode_t failureCode,
+    static void _availableModesResultHandler(void* resultHandlerData, MAV_RESULT commandResult, Vehicle::RequestMessageResultHandlerFailureCode_t failureCode,
                                              const mavlink_message_t& message);
 
     static TestCase_t _rgTestCases[];

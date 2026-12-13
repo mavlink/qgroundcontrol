@@ -39,12 +39,10 @@ struct SerialSettingsPage
         for (const auto* name : {"_rowSpacing", "_colSpacing", "_secondColumnWidth"}) {
             engine.rootContext()->setContextProperty(QString::fromLatin1(name), 100);
         }
-        QQmlComponent component(&engine,
-                                QUrl(QStringLiteral("qrc:/qml/QGroundControl/AppSettings/SerialSettings.qml")));
+        QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/QGroundControl/AppSettings/SerialSettings.qml")));
         (void) QTest::qWaitFor([&component] { return !component.isLoading(); }, TestTimeout::mediumMs());
         if (component.isReady()) {
-            page.reset(component.createWithInitialProperties(
-                {{QStringLiteral("linkManager"), QVariant::fromValue(inventory.get())}}));
+            page.reset(component.createWithInitialProperties({{QStringLiteral("linkManager"), QVariant::fromValue(inventory.get())}}));
         }
         if (!page) {
             error = component.errorString();
@@ -148,8 +146,7 @@ void SerialSettingsTest::_losingItsConfigurationIsQuiet()
     QVERIFY2(settings.page, qPrintable(settings.error));
 
     // The link editor gives up the configuration it edits before its page is gone.
-    settings.engine.rootContext()->setContextProperty(QStringLiteral("subEditConfig"),
-                                                      QVariant::fromValue<QObject*>(nullptr));
+    settings.engine.rootContext()->setContextProperty(QStringLiteral("subEditConfig"), QVariant::fromValue<QObject*>(nullptr));
     QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QLatin1Char('\n'))));
 }
 

@@ -12,7 +12,8 @@ RuntimeScheduler* RuntimeScheduler::orDefault(RuntimeScheduler* scheduler, QObje
     return scheduler ? scheduler : new QtRuntimeScheduler(owner);
 }
 
-RuntimeScheduler::RuntimeScheduler(QObject* parent) : QObject(parent)
+RuntimeScheduler::RuntimeScheduler(QObject* parent)
+    : QObject(parent)
 {
     qCDebug(RuntimeSchedulerLog) << this;
 }

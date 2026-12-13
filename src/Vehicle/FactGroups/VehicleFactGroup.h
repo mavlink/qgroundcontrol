@@ -41,54 +41,54 @@ class VehicleFactGroup : public FactGroup
     // clang-format on
 
 public:
-    explicit VehicleFactGroup(QObject *parent = nullptr);
+    explicit VehicleFactGroup(QObject* parent = nullptr);
 
-    Fact *roll() { return &_rollFact; }
-    Fact *pitch() { return &_pitchFact; }
-    Fact *heading() { return &_headingFact; }
-    Fact *rollRate() { return &_rollRateFact; }
-    Fact *pitchRate() { return &_pitchRateFact; }
-    Fact *yawRate() { return &_yawRateFact; }
-    Fact *airSpeed() { return &_airSpeedFact; }
-    Fact *airSpeedSetpoint() { return &_airSpeedSetpointFact; }
-    Fact *groundSpeed() { return &_groundSpeedFact; }
-    Fact *climbRate() { return &_climbRateFact; }
-    Fact *altitudeRelative() { return &_altitudeRelativeFact; }
-    Fact *altitudeAMSL() { return &_altitudeAMSLFact; }
-    Fact *altitudeAboveTerr() { return &_altitudeAboveTerrFact; }
-    Fact *altitudeTuning() { return &_altitudeTuningFact; }
-    Fact *altitudeTuningSetpoint() { return &_altitudeTuningSetpointFact; }
-    Fact *xTrackError() { return &_xTrackErrorFact; }
-    Fact *rangeFinderDist() { return &_rangeFinderDistFact; }
-    Fact *flightDistance() { return &_flightDistanceFact; }
-    Fact *distanceToHome() { return &_distanceToHomeFact; }
-    Fact *timeToHome() { return &_timeToHomeFact; }
-    Fact *missionItemIndex() { return &_missionItemIndexFact; }
-    Fact *headingToNextWP() { return &_headingToNextWPFact; }
-    Fact *distanceToNextWP() { return &_distanceToNextWPFact; }
-    Fact *headingToHome() { return &_headingToHomeFact; }
-    Fact *headingFromHome() { return &_headingFromHomeFact; }
-    Fact *headingFromGCS() { return &_headingFromGCSFact; }
-    Fact *distanceToGCS() { return &_distanceToGCSFact; }
-    Fact *hobbs() { return &_hobbsFact; }
-    Fact *throttlePct() { return &_throttlePctFact; }
-    Fact *imuTemp() { return &_imuTempFact; }
-    Fact *rcRSSI() { return &_rcRSSIFact; }
+    Fact* roll() { return &_rollFact; }
+    Fact* pitch() { return &_pitchFact; }
+    Fact* heading() { return &_headingFact; }
+    Fact* rollRate() { return &_rollRateFact; }
+    Fact* pitchRate() { return &_pitchRateFact; }
+    Fact* yawRate() { return &_yawRateFact; }
+    Fact* airSpeed() { return &_airSpeedFact; }
+    Fact* airSpeedSetpoint() { return &_airSpeedSetpointFact; }
+    Fact* groundSpeed() { return &_groundSpeedFact; }
+    Fact* climbRate() { return &_climbRateFact; }
+    Fact* altitudeRelative() { return &_altitudeRelativeFact; }
+    Fact* altitudeAMSL() { return &_altitudeAMSLFact; }
+    Fact* altitudeAboveTerr() { return &_altitudeAboveTerrFact; }
+    Fact* altitudeTuning() { return &_altitudeTuningFact; }
+    Fact* altitudeTuningSetpoint() { return &_altitudeTuningSetpointFact; }
+    Fact* xTrackError() { return &_xTrackErrorFact; }
+    Fact* rangeFinderDist() { return &_rangeFinderDistFact; }
+    Fact* flightDistance() { return &_flightDistanceFact; }
+    Fact* distanceToHome() { return &_distanceToHomeFact; }
+    Fact* timeToHome() { return &_timeToHomeFact; }
+    Fact* missionItemIndex() { return &_missionItemIndexFact; }
+    Fact* headingToNextWP() { return &_headingToNextWPFact; }
+    Fact* distanceToNextWP() { return &_distanceToNextWPFact; }
+    Fact* headingToHome() { return &_headingToHomeFact; }
+    Fact* headingFromHome() { return &_headingFromHomeFact; }
+    Fact* headingFromGCS() { return &_headingFromGCSFact; }
+    Fact* distanceToGCS() { return &_distanceToGCSFact; }
+    Fact* hobbs() { return &_hobbsFact; }
+    Fact* throttlePct() { return &_throttlePctFact; }
+    Fact* imuTemp() { return &_imuTempFact; }
+    Fact* rcRSSI() { return &_rcRSSIFact; }
 
-    void handleMessage(Vehicle *vehicle, const mavlink_message_t &message) override;
+    void handleMessage(Vehicle* vehicle, const mavlink_message_t& message) override;
 
     /// Write a raw RSSI sample (0-100, or 255 for invalid) through the low-pass filter
     /// into the rcRSSI Fact. Called by Vehicle when an RC_CHANNELS message arrives.
     void updateRCRSSI(uint8_t rssi);
 
 protected:
-    void _handleAttitude(Vehicle *vehicle, const mavlink_message_t &message);
-    void _handleAttitudeQuaternion(Vehicle *vehicle, const mavlink_message_t &message);
-    void _handleAltitude(const mavlink_message_t &message);
-    void _handleVfrHud(const mavlink_message_t &message);
-    void _handleRawImuTemp(const mavlink_message_t &message);
-    void _handleNavControllerOutput(const mavlink_message_t &message);
-    void _handleRangefinder(const mavlink_message_t &message);
+    void _handleAttitude(Vehicle* vehicle, const mavlink_message_t& message);
+    void _handleAttitudeQuaternion(Vehicle* vehicle, const mavlink_message_t& message);
+    void _handleAltitude(const mavlink_message_t& message);
+    void _handleVfrHud(const mavlink_message_t& message);
+    void _handleRawImuTemp(const mavlink_message_t& message);
+    void _handleNavControllerOutput(const mavlink_message_t& message);
+    void _handleRangefinder(const mavlink_message_t& message);
 
     Fact _rollFact = Fact(0, QStringLiteral("roll"), FactMetaData::valueTypeDouble);
     Fact _pitchFact = Fact(0, QStringLiteral("pitch"), FactMetaData::valueTypeDouble);
@@ -115,8 +115,8 @@ protected:
     Fact _headingToNextWPFact = Fact(0, QStringLiteral("headingToNextWP"), FactMetaData::valueTypeDouble);
     Fact _distanceToNextWPFact = Fact(0, QStringLiteral("distanceToNextWP"), FactMetaData::valueTypeDouble);
     Fact _headingToHomeFact = Fact(0, QStringLiteral("headingToHome"), FactMetaData::valueTypeDouble);
-    Fact _headingFromHomeFact = Fact(0, QStringLiteral("headingFromHome"),FactMetaData::valueTypeDouble);
-    Fact _headingFromGCSFact = Fact(0, QStringLiteral("headingFromGCS"),FactMetaData::valueTypeDouble);
+    Fact _headingFromHomeFact = Fact(0, QStringLiteral("headingFromHome"), FactMetaData::valueTypeDouble);
+    Fact _headingFromGCSFact = Fact(0, QStringLiteral("headingFromGCS"), FactMetaData::valueTypeDouble);
     Fact _distanceToGCSFact = Fact(0, QStringLiteral("distanceToGCS"), FactMetaData::valueTypeDouble);
     Fact _hobbsFact = Fact(0, QStringLiteral("hobbs"), FactMetaData::valueTypeString);
     Fact _throttlePctFact = Fact(0, QStringLiteral("throttlePct"), FactMetaData::valueTypeUint16);

@@ -7,12 +7,12 @@
 #include "Protocols/Support/ProtocolTestPackets.h"
 
 namespace {
+
 std::optional<quint64> keyValue(const QByteArray& payload, quint32 requestedKey)
 {
     qsizetype offset = 4;
     while (offset + 4 <= payload.size()) {
-        const quint32 key =
-            LittleEndian::read<uint32_t>(GPSTest::bytesOf(payload), static_cast<size_t>(offset)).value_or(0);
+        const quint32 key = LittleEndian::read<uint32_t>(GPSTest::bytesOf(payload), static_cast<size_t>(offset)).value_or(0);
         offset += 4;
         const unsigned storage = key >> 28;
         if (storage < 1 || storage > 5) {
@@ -33,6 +33,7 @@ std::optional<quint64> keyValue(const QByteArray& payload, quint32 requestedKey)
     }
     return {};
 }
+
 }  // namespace
 
 GPSEvidenceTransport::GPSEvidenceTransport(GPSTransport& transport, GPSCancelToken cancelToken)
@@ -63,8 +64,7 @@ bool GPSEvidenceTransport::setBaudrate(unsigned baudrate)
 GPSReadResult GPSEvidenceTransport::read(std::span<uint8_t> buffer, std::chrono::milliseconds timeout)
 {
     const auto result = _transport.read(buffer, timeout);
-    if (result.status == GPSReadStatus::Data && result.bytesRead > 0 &&
-        static_cast<size_t>(result.bytesRead) <= buffer.size()) {
+    if (result.status == GPSReadStatus::Data && result.bytesRead > 0 && static_cast<size_t>(result.bytesRead) <= buffer.size()) {
         _observe(_incoming, buffer.first(static_cast<size_t>(result.bytesRead)), true);
     }
     return result;
@@ -86,8 +86,7 @@ void GPSEvidenceTransport::_recordWrite(QByteArrayView bytes, const GPSWriteResu
 {
     _acceptedBytes += result.acceptedBytes;
     _writtenBytes += result.writtenBytes;
-    if (result.status == GPSWriteStatus::Completed && result.writtenBytes == bytes.size() &&
-        result.acceptedBytes == bytes.size() && result.uncertainBytes() == 0) {
+    if (result.status == GPSWriteStatus::Completed && result.writtenBytes == bytes.size() && result.acceptedBytes == bytes.size() && result.uncertainBytes() == 0) {
         _observe(_outgoing, bytes, false);
     } else {
         ++_failedWrites;
@@ -113,8 +112,7 @@ QJsonObject GPSEvidenceTransport::evidence() const
 QJsonArray GPSEvidenceTransport::requestedSettings(const GPSReceiverConfig& config, bool passive) const
 {
     QJsonArray result;
-    auto setting = [&](const QString& name, quint64 requested, quint32 key, int legacyId, int legacyOffset,
-                       int legacySize) {
+    auto setting = [&](const QString& name, quint64 requested, quint32 key, int legacyId, int legacyOffset, int legacySize) {
         bool written = false;
         bool ack = false;
         std::optional<quint64> readback;
@@ -132,8 +130,7 @@ QJsonArray GPSEvidenceTransport::requestedSettings(const GPSReceiverConfig& conf
                 continue;
             }
             std::optional<quint64> value;
-            if ((!incoming && messageId == 0x8a) || (incoming && messageId == 0x8b && payload.size() >= 4 &&
-                                                     payload.first(4) == QByteArray::fromHex("01000000"))) {
+            if ((!incoming && messageId == 0x8a) || (incoming && messageId == 0x8b && payload.size() >= 4 && payload.first(4) == QByteArray::fromHex("01000000"))) {
                 value = keyValue(payload, key);
             } else if (messageId == legacyId && legacyOffset >= 0 && payload.size() >= legacyOffset + legacySize) {
                 quint64 number = 0;
@@ -151,14 +148,17 @@ QJsonArray GPSEvidenceTransport::requestedSettings(const GPSReceiverConfig& conf
                 }
             }
         }
-        QJsonObject evidence{{"setting", name},
-                             {"requested_wire_value", static_cast<qint64>(requested)},
-                             {"matching_write_observed", written},
-                             {"ack_with_same_message_type_observed", ack},
-                             {"readback", !readback                ? "not_observed"
-                                          : *readback == requested ? "matching_value_observed"
-                                                                   : "different_value_observed"},
-                             {"transaction_correlation_verified", false}};
+        QJsonObject evidence{
+            {"setting", name},
+            {"requested_wire_value", static_cast<qint64>(requested)},
+            {"matching_write_observed", written},
+            {"ack_with_same_message_type_observed", ack},
+            {"readback",
+             !readback                    ? "not_observed"
+                 : *readback == requested ? "matching_value_observed"
+                                          : "different_value_observed"},
+            {"transaction_correlation_verified", false},
+        };
         if (readback) {
             evidence.insert("readback_wire_value", static_cast<qint64>(*readback));
         }
@@ -220,9 +220,6 @@ void GPSEvidenceTransport::_observe(QByteArray& pending, QByteArrayView bytes, b
             ++_omittedFrames;
             continue;
         }
-        _frames.append(QJsonObject{{"direction", incoming ? "rx" : "tx"},
-                                   {"class", messageClass},
-                                   {"id", messageId},
-                                   {"payload_hex", QString::fromLatin1(payload.toHex())}});
+        _frames.append(QJsonObject{{"direction", incoming ? "rx" : "tx"}, {"class", messageClass}, {"id", messageId}, {"payload_hex", QString::fromLatin1(payload.toHex())}});
     }
 }

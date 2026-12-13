@@ -45,10 +45,10 @@ def test_detects_unsafe_variable_use(sample_violations: list[dict]) -> None:
 
 def test_fixture_reports_exactly_the_unsafe_samples(sample_violations: list[dict]) -> None:
     assert [(v["line"], v["pattern"]) for v in sample_violations] == [
-        (11, "unsafe_active_vehicle_direct"),
-        (18, "unsafe_active_vehicle_use"),
-        (29, "unsafe_active_vehicle_use"),
-        (96, "unsafe_active_vehicle_direct"),  # string literals are not parsed
+        (12, "unsafe_active_vehicle_direct"),
+        (20, "unsafe_active_vehicle_use"),
+        (31, "unsafe_active_vehicle_use"),
+        (105, "unsafe_active_vehicle_direct"),  # string literals are not parsed
     ]
 
 
@@ -71,7 +71,7 @@ def test_hook_script_reports_violations() -> None:
         [sys.executable, str(ANALYZER), str(FIXTURE)], capture_output=True, text=True, check=False
     )
     assert result.returncode == 1
-    assert f"{FIXTURE}:11:5: warning: unsafe_active_vehicle_direct" in result.stdout
+    assert f"{FIXTURE}:12:5: warning: unsafe_active_vehicle_direct" in result.stdout
     assert "4 vehicle-null-check finding(s)" in result.stderr
 
 

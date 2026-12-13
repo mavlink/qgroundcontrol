@@ -11,7 +11,7 @@ class PowerModulePresetController : public FactPanelController
     QML_ELEMENT
 
 public:
-    explicit PowerModulePresetController(QObject *parent = nullptr);
+    explicit PowerModulePresetController(QObject* parent = nullptr);
     ~PowerModulePresetController() override = default;
 
     Q_INVOKABLE QVariantList powerModulePresets() const;

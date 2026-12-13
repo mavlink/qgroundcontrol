@@ -86,8 +86,7 @@ public:
     /// The value of a state the vehicle has not reported.
     static constexpr int NOT_REPORTED = 255;
 
-    explicit VehicleGPSFactGroup(QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr,
-                                 ReceiverIndex receiver = ReceiverIndex::Primary);
+    explicit VehicleGPSFactGroup(QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr, ReceiverIndex receiver = ReceiverIndex::Primary);
 
     Fact* lat() { return &_latFact; }
 
@@ -168,8 +167,7 @@ private:
     void _handleGpsRtk(const mavlink_message_t& message);
     void _clearIntegrity();
     void _clearRtkStatus();
-    void _updateFix(int fixType, int satellitesVisible, double hdopValue, double vdopValue, double courseValue,
-                    double yawValue);
+    void _updateFix(int fixType, int satellitesVisible, double hdopValue, double vdopValue, double courseValue, double yawValue);
     /// Updates the position facts, then emits positionReported().
     void _reportPosition(QGeoPositionInfo position, int fixType);
 

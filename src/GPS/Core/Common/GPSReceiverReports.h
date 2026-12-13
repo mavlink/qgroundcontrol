@@ -11,6 +11,7 @@
 #include "MonotonicClock.h"
 
 namespace GPSFixQualities {
+
 Q_NAMESPACE
 
 enum class GPSFixQuality
@@ -32,10 +33,9 @@ using GPSFixQuality = GPSFixQualities::GPSFixQuality;
 
 [[nodiscard]] constexpr GPSFixQuality gpsFixQualityFromValue(int value)
 {
-    return (value >= static_cast<int>(GPSFixQuality::Unknown) && value <= static_cast<int>(GPSFixQuality::RTKFixed)) ||
-                   value == static_cast<int>(GPSFixQuality::Extrapolated)
-               ? static_cast<GPSFixQuality>(value)
-               : GPSFixQuality::Unknown;
+    return (value >= static_cast<int>(GPSFixQuality::Unknown) && value <= static_cast<int>(GPSFixQuality::RTKFixed)) || value == static_cast<int>(GPSFixQuality::Extrapolated)
+        ? static_cast<GPSFixQuality>(value)
+        : GPSFixQuality::Unknown;
 }
 
 enum class GPSConstellation
@@ -77,16 +77,12 @@ struct GPSIntegrityReport
 
     [[nodiscard]] static constexpr JammingState jammingStateFromValue(int value)
     {
-        return value >= static_cast<int>(JammingState::Unknown) && value <= static_cast<int>(JammingState::Critical)
-                   ? static_cast<JammingState>(value)
-                   : JammingState::Unknown;
+        return value >= static_cast<int>(JammingState::Unknown) && value <= static_cast<int>(JammingState::Critical) ? static_cast<JammingState>(value) : JammingState::Unknown;
     }
 
     [[nodiscard]] static constexpr SpoofingState spoofingStateFromValue(int value)
     {
-        return value >= static_cast<int>(SpoofingState::Unknown) && value <= static_cast<int>(SpoofingState::Multiple)
-                   ? static_cast<SpoofingState>(value)
-                   : SpoofingState::Unknown;
+        return value >= static_cast<int>(SpoofingState::Unknown) && value <= static_cast<int>(SpoofingState::Multiple) ? static_cast<SpoofingState>(value) : SpoofingState::Unknown;
     }
 
     struct Jamming

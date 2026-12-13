@@ -12,13 +12,11 @@ void MultiVehicleManagerTest::_testDuplicateAllLinksRemoved()
 {
     // The duplicate delivery must hit the not-found guard and warn instead of
     // double-scheduling vehicle deletion.
-    expectLogMessage("Vehicle.MultiVehicleManager", QtWarningMsg,
-                     QRegularExpression("Vehicle not found in map!"));
+    expectLogMessage("Vehicle.MultiVehicleManager", QtWarningMsg, QRegularExpression("Vehicle not found in map!"));
 
     // The forced deletion below bypasses the normal closeVehicle link-release path, so
     // the MockLink teardown warns about a leftover vehicle reference.
-    ignoreLogMessage("Comms.LinkInterface", QtWarningMsg,
-                     QRegularExpression("still have vehicle references:"));
+    ignoreLogMessage("Comms.LinkInterface", QtWarningMsg, QRegularExpression("still have vehicle references:"));
 
     Vehicle* vehicle = this->vehicle();
     QVERIFY(vehicle);

@@ -44,10 +44,7 @@ public:
     void adjustSurveyAreaPolygon();
 
     // Overrides from ComplexMissionItem
-    QString patternName() const final
-    {
-        return QString();
-    }
+    QString patternName() const final { return QString(); }
 
     bool load(const QJsonObject& complexObject, int sequenceNumber, QString& errorString) final
     {
@@ -58,20 +55,11 @@ public:
     }
 
     // Overrides from VisualMissionItem
-    void save(QJsonArray& missionItems) final
-    {
-        Q_UNUSED(missionItems);
-    }
+    void save(QJsonArray& missionItems) final { Q_UNUSED(missionItems); }
 
-    bool specifiesCoordinate() const final
-    {
-        return true;
-    }
+    bool specifiesCoordinate() const final { return true; }
 
-    double additionalTimeDelay() const final
-    {
-        return 0;
-    }
+    double additionalTimeDelay() const final { return 0; }
 
     bool rebuildTransectsPhase1Called;
     bool recalcComplexDistanceCalled;

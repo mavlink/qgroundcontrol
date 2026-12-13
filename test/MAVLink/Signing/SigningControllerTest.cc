@@ -57,8 +57,7 @@ void wireEnable(SigningController& ctrl, EnableOutcome& out)
 
 void wireDisable(SigningController& ctrl, DisableOutcome& out)
 {
-    QObject::connect(&ctrl, &SigningController::signingConfirmed, &ctrl,
-                     [&out](const QString&) { out.succeeded = true; });
+    QObject::connect(&ctrl, &SigningController::signingConfirmed, &ctrl, [&out](const QString&) { out.succeeded = true; });
     QObject::connect(&ctrl, &SigningController::signingFailed, &ctrl, [&out](const SigningFailure& f) {
         out.failed = true;
         out.reason = f.reason;
@@ -70,11 +69,11 @@ mavlink_message_t makeSignedHeartbeat(mavlink_channel_t channel, const MAVLinkSi
 {
     const QByteArrayView kv(reinterpret_cast<const char*>(keyBytes.data()), keyBytes.size());
     SigningController scratch(channel);
-    (void)scratch.initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict);
+    (void) scratch.initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict);
     const mavlink_heartbeat_t heartbeat{};
     mavlink_message_t message;
-    (void)mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, channel, &message, &heartbeat);
-    (void)scratch.clearSigning();
+    (void) mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, channel, &message, &heartbeat);
+    (void) scratch.clearSigning();
     return message;
 }
 
@@ -111,7 +110,7 @@ void SigningControllerTest::_testBeginEnableTransitionsToEnabling()
     QSignalSpy stateSpy(&ctrl, &SigningController::stateChanged);
 
     const auto key = makeKey(0xAB);
-    (void)ctrl.tryBeginEnable(kTestSysId, QStringLiteral("k1"), key);
+    (void) ctrl.tryBeginEnable(kTestSysId, QStringLiteral("k1"), key);
 
     QCOMPARE(ctrl.state(), SigningController::State::Enabling);
     QVERIFY(ctrl.status().pending());
@@ -126,7 +125,7 @@ void SigningControllerTest::_testBeginDisableTransitionsToDisabling()
     QVERIFY(ctrl.initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict));
 
     QSignalSpy stateSpy(&ctrl, &SigningController::stateChanged);
-    (void)ctrl.tryBeginDisable(kTestSysId);
+    (void) ctrl.tryBeginDisable(kTestSysId);
 
     QCOMPARE(ctrl.state(), SigningController::State::Disabling);
     QVERIFY(ctrl.status().pending());
@@ -164,7 +163,7 @@ void SigningControllerTest::_testEnableTimeoutFails()
     EnableOutcome outcome;
     wireEnable(ctrl, outcome);
     const auto key = makeKey(0x33);
-    (void)ctrl.tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
+    (void) ctrl.tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
 
     expectLogMessage("MAVLink.SigningController", QtWarningMsg, QRegularExpression("Signing setup not confirmed by vehicle"));
     QTRY_VERIFY_WITH_TIMEOUT(outcome.failed, kTimeoutWaitMs);
@@ -180,12 +179,11 @@ void SigningControllerTest::_testDisableTimeoutVehicleUnreachable()
     SigningController ctrl(kTestChannel);
     const auto key = makeKey(0x55);
     const QByteArrayView kv(reinterpret_cast<const char*>(key.data()), key.size());
-    QVERIFY(ctrl.initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict,
-                                      QStringLiteral("active")));
+    QVERIFY(ctrl.initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict, QStringLiteral("active")));
 
     DisableOutcome outcome;
     wireDisable(ctrl, outcome);
-    (void)ctrl.tryBeginDisable(kTestSysId);
+    (void) ctrl.tryBeginDisable(kTestSysId);
 
     expectLogMessage("MAVLink.SigningController", QtWarningMsg, QRegularExpression("Signing disable not confirmed"));
     QTRY_VERIFY_WITH_TIMEOUT(outcome.failed, kTimeoutWaitMs);
@@ -199,7 +197,7 @@ void SigningControllerTest::_testDestructorDuringPendingDoesNotCrash()
 {
     auto* ctrl = new SigningController(kTestChannel);
     const auto key = makeKey(0x77);
-    (void)ctrl->tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
+    (void) ctrl->tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
     QCOMPARE(ctrl->state(), SigningController::State::Enabling);
     delete ctrl;
     SigningController probe(kTestChannel);
@@ -210,7 +208,7 @@ void SigningControllerTest::_testDestructorDuringEnableRestoresAutoDetect()
 {
     auto* ctrl = new SigningController(kTestChannel);
     const auto key = makeKey(0xBB);
-    (void)ctrl->tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
+    (void) ctrl->tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
     QVERIFY(ctrl->channel().detectSnapshot().autoDetectSuspended);
 
     delete ctrl;
@@ -224,16 +222,14 @@ void SigningControllerTest::_testDestructorDuringDisableRestoresStrictCallback()
     auto* ctrl = new SigningController(kTestChannel);
     const auto key = makeKey(0xDD);
     const QByteArrayView kv(reinterpret_cast<const char*>(key.data()), key.size());
-    QVERIFY(ctrl->initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict,
-                                       QStringLiteral("active")));
+    QVERIFY(ctrl->initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict, QStringLiteral("active")));
 
-    (void)ctrl->tryBeginDisable(kTestSysId);
+    (void) ctrl->tryBeginDisable(kTestSysId);
     QCOMPARE(ctrl->state(), SigningController::State::Disabling);
 
     const mavlink_status_t* status = mavlink_get_channel_status(kTestChannel);
     QVERIFY(status && status->signing);
-    QVERIFY(status->signing->accept_unsigned_callback ==
-            MAVLinkSigning::callbackForPolicy(MAVLinkSigning::UnsignedAcceptancePolicy::Pending));
+    QVERIFY(status->signing->accept_unsigned_callback == MAVLinkSigning::callbackForPolicy(MAVLinkSigning::UnsignedAcceptancePolicy::Pending));
 
     delete ctrl;
 
@@ -250,7 +246,7 @@ void SigningControllerTest::_testCancelDuringPendingEnable()
     EnableOutcome outcome;
     wireEnable(ctrl, outcome);
     const auto key = makeKey(0x99);
-    (void)ctrl.tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
+    (void) ctrl.tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
 
     QCOMPARE(ctrl.state(), SigningController::State::Enabling);
     expectLogMessage("MAVLink.SigningController", QtWarningMsg, QRegularExpression("Signing operation cancelled"));
@@ -269,12 +265,11 @@ void SigningControllerTest::_testCancelDuringPendingDisable()
     SigningController ctrl(kTestChannel);
     const auto key = makeKey(0xAA);
     const QByteArrayView kv(reinterpret_cast<const char*>(key.data()), key.size());
-    QVERIFY(ctrl.initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict,
-                                      QStringLiteral("active")));
+    QVERIFY(ctrl.initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict, QStringLiteral("active")));
 
     DisableOutcome outcome;
     wireDisable(ctrl, outcome);
-    (void)ctrl.tryBeginDisable(kTestSysId);
+    (void) ctrl.tryBeginDisable(kTestSysId);
     expectLogMessage("MAVLink.SigningController", QtWarningMsg, QRegularExpression("Signing disable not confirmed"));
     ctrl.cancelPending();
 
@@ -286,15 +281,17 @@ void SigningControllerTest::_testCancelDuringPendingDisable()
 }
 
 namespace {
+
 constexpr mavlink_channel_t kMgrTestChannel = MAVLINK_COMM_5;
 
 mavlink_message_t makeUnsignedHeartbeat(mavlink_channel_t channel)
 {
     const mavlink_heartbeat_t heartbeat{};
     mavlink_message_t message;
-    (void)mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, channel, &message, &heartbeat);
+    (void) mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, channel, &message, &heartbeat);
     return message;
 }
+
 }  // namespace
 
 void SigningControllerTest::_testBadSignatureAlertThreshold()
@@ -407,7 +404,7 @@ void SigningControllerTest::_testKeyAutoDetectedNotEmittedOnUnsigned()
 
     const mavlink_heartbeat_t heartbeat{};
     mavlink_message_t message;
-    (void)mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, kMgrTestChannel, &message, &heartbeat);
+    (void) mavlink_msg_heartbeat_encode_chan(1, MAV_COMP_ID_AUTOPILOT1, kMgrTestChannel, &message, &heartbeat);
     QVERIFY(!MAVLinkSigning::isMessageSigned(message));
 
     const QString detected = MAVLinkSigningKeys::instance()->tryDetectKey(&ctrl, message);
@@ -427,8 +424,7 @@ void SigningControllerTest::_testStateOn()
     QByteArray rawKey(32, '\x42');
     const auto key = MAVLinkSigning::makeSigningKey(rawKey).value();
     const QByteArrayView kv(reinterpret_cast<const char*>(key.data()), key.size());
-    QVERIFY(ctrl.initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict,
-                                      QStringLiteral("named-key")));
+    QVERIFY(ctrl.initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict, QStringLiteral("named-key")));
 
     QCOMPARE(ctrl.state(), SigningController::State::On);
     QCOMPARE(ctrl.status().keyName, QStringLiteral("named-key"));
@@ -446,8 +442,7 @@ void SigningControllerTest::_testStatusTextOn()
     QByteArray rawKey(32, '\x42');
     const auto key = MAVLinkSigning::makeSigningKey(rawKey).value();
     const QByteArrayView kv(reinterpret_cast<const char*>(key.data()), key.size());
-    QVERIFY(ctrl.initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict,
-                                      QStringLiteral("named-key")));
+    QVERIFY(ctrl.initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict, QStringLiteral("named-key")));
 
     QCOMPARE(ctrl.statusText(), tr("On"));
 }
@@ -458,7 +453,7 @@ void SigningControllerTest::_testStateChangedFiresOnEnableThenCancel()
     QSignalSpy stateSpy(&ctrl, &SigningController::stateChanged);
 
     const auto key = makeKey(0x42);
-    (void)ctrl.tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
+    (void) ctrl.tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
     QCOMPARE(ctrl.state(), SigningController::State::Enabling);
     QCOMPARE(stateSpy.count(), 1);
 
@@ -474,12 +469,11 @@ void SigningControllerTest::_testStateChangedFiresOnDisableThenCancel()
     SigningController ctrl(kTestChannel);
     const auto key = makeKey(0x99);
     const QByteArrayView kv(reinterpret_cast<const char*>(key.data()), key.size());
-    QVERIFY(ctrl.initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict,
-                                      QStringLiteral("active")));
+    QVERIFY(ctrl.initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict, QStringLiteral("active")));
     QCOMPARE(ctrl.state(), SigningController::State::On);
 
     QSignalSpy stateSpy(&ctrl, &SigningController::stateChanged);
-    (void)ctrl.tryBeginDisable(kTestSysId);
+    (void) ctrl.tryBeginDisable(kTestSysId);
     QCOMPARE(ctrl.state(), SigningController::State::Disabling);
     QCOMPARE(stateSpy.count(), 1);
 
@@ -498,7 +492,7 @@ void SigningControllerTest::_testPermanentListenerSurvivesMultipleCycles()
 
     const auto key = makeKey(0x33);
     for (int i = 0; i < 3; ++i) {
-        (void)ctrl.tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
+        (void) ctrl.tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
         QCOMPARE(ctrl.state(), SigningController::State::Enabling);
         ignoreLogMessage("MAVLink.SigningController", QtWarningMsg, QRegularExpression("Signing operation cancelled"));
         ctrl.cancelPending();
@@ -526,7 +520,7 @@ void SigningControllerTest::_testStatusTextDuringPending()
     QCOMPARE(ctrl.statusText(), tr("Off"));
 
     const auto key = makeKey(0x55);
-    (void)ctrl.tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
+    (void) ctrl.tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
     QCOMPARE(ctrl.statusText(), tr("Configuring…"));
 
     expectLogMessage("MAVLink.SigningController", QtWarningMsg, QRegularExpression("Signing operation cancelled"));
@@ -536,7 +530,7 @@ void SigningControllerTest::_testStatusTextDuringPending()
 
     const QByteArrayView kv(reinterpret_cast<const char*>(key.data()), key.size());
     QVERIFY(ctrl.initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict, QStringLiteral("k")));
-    (void)ctrl.tryBeginDisable(kTestSysId);
+    (void) ctrl.tryBeginDisable(kTestSysId);
     QCOMPARE(ctrl.statusText(), tr("Disabling…"));
     expectLogMessage("MAVLink.SigningController", QtWarningMsg, QRegularExpression("Signing disable not confirmed"));
     ctrl.cancelPending();
@@ -549,17 +543,17 @@ void SigningControllerTest::_testExpectedSysIdScopedToPendingOp()
         const auto scratchKey = makeKey(0x77);  // bind temporary so kv doesn't dangle
         const QByteArrayView kv(reinterpret_cast<const char*>(scratchKey.data()), scratchKey.size());
         SigningController scratch(kTestChannel);
-        (void)scratch.initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict);
+        (void) scratch.initSigningImmediate(kv, MAVLinkSigning::UnsignedAcceptancePolicy::Strict);
         const mavlink_heartbeat_t heartbeat{};
         mavlink_message_t message;
-        (void)mavlink_msg_heartbeat_encode_chan(sysid, MAV_COMP_ID_AUTOPILOT1, kTestChannel, &message, &heartbeat);
-        (void)scratch.clearSigning();
+        (void) mavlink_msg_heartbeat_encode_chan(sysid, MAV_COMP_ID_AUTOPILOT1, kTestChannel, &message, &heartbeat);
+        (void) scratch.clearSigning();
         return message;
     };
 
     SigningController ctrl(kTestChannel);
     const auto key = makeKey(0x77);
-    (void)ctrl.tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
+    (void) ctrl.tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
 
     mavlink_message_t fromOtherSys = encodeSigned(static_cast<uint8_t>(kTestSysId + 1));
     ctrl.processFrame(true, fromOtherSys);
@@ -604,7 +598,7 @@ void SigningControllerTest::_testWallClockTimerStoppedWhenIdle()
 
     // Pending-enable installs the channel (signOutgoing flips on confirm) → timer runs meanwhile.
     const auto key = makeKey(0x6B);
-    (void)ctrl.tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
+    (void) ctrl.tryBeginEnable(kTestSysId, QStringLiteral("k"), key);
     QVERIFY(ctrl.wallClockRefreshActiveForTesting());
 
     // Aborting back to Idle disables the channel and must stop the timer.

@@ -1,8 +1,9 @@
 #include "GstHwVideoBuffer.h"
 
+#include <utility>
+
 #include <private/qvideotexturehelper_p.h>
 #include <rhi/qrhi.h>
-#include <utility>
 
 #include "GstHwPathTelemetry.h"
 
@@ -98,27 +99,24 @@ QVideoFrameTexturesUPtr GstHwVideoBuffer::mapTextures(QRhi& rhi, QVideoFrameText
     return std::move(oldTextures);
 }
 
-QVideoFrameTexturesUPtr GstHwVideoBuffer::wrapTextures(QRhi& rhi, std::unique_ptr<GstHwTextureHandles> handles,
-                                                       const QLoggingCategory& log, const char* successTag) const
+QVideoFrameTexturesUPtr GstHwVideoBuffer::wrapTextures(QRhi& rhi, std::unique_ptr<GstHwTextureHandles> handles, const QLoggingCategory& log, const char* successTag) const
 {
     const HwVideoBufferPath importPath = path();
     const QVideoFrameFormat::PixelFormat pixelFormat = _format.pixelFormat();
     const QSize frameSize = _format.frameSize();
-    QVideoFrameTexturesUPtr textures =
-        QVideoTextureHelper::createTexturesFromHandles(std::move(handles), rhi, pixelFormat, frameSize);
+    QVideoFrameTexturesUPtr textures = QVideoTextureHelper::createTexturesFromHandles(std::move(handles), rhi, pixelFormat, frameSize);
     if (!textures) {
         // A plane without a handle, or one QRhi refused: a partial set would render with missing planes.
         GstHwPathTelemetry::recordFallbackReason(importPath, GstHwPathTelemetry::HwFallbackReason::MapFailed);
         if (GstHw::firstSinceRearm(s_wrapFailureLatches[std::size_t(importPath)])) {
-            qCWarning(log) << "QRhiTexture::createFrom failed (format=" << int(pixelFormat) << "size=" << frameSize
-                           << ")";
+            qCWarning(log) << "QRhiTexture::createFrom failed (format=" << int(pixelFormat) << "size=" << frameSize << ")";
         }
         return {};
     }
     if (successTag && GstHw::firstSinceRearm(s_wrapSuccessLatches[std::size_t(importPath)])) {
         const auto* const description = QVideoTextureHelper::textureDescription(pixelFormat);
-        qCInfo(log) << "First" << successTag << "zero-copy mapTextures success: size=" << frameSize
-                    << "format=" << int(pixelFormat) << "planes=" << (description ? description->nplanes : 0);
+        qCInfo(log) << "First" << successTag << "zero-copy mapTextures success: size=" << frameSize << "format=" << int(pixelFormat)
+                    << "planes=" << (description ? description->nplanes : 0);
     }
     return textures;
 }
@@ -142,8 +140,7 @@ void GstHwVideoBuffer::unmap()
     _cpuView.unmap();
 }
 
-bool GstHwVideoBuffer::checkMapPreconditions(const QRhi& rhi, int expectedBackend, const QLoggingCategory& cat,
-                                             GstBuffer*& outBuffer) const
+bool GstHwVideoBuffer::checkMapPreconditions(const QRhi& rhi, int expectedBackend, const QLoggingCategory& cat, GstBuffer*& outBuffer) const
 {
     if (!_sample) {
         QGC_HW_WARN_ONCE(cat, "mapTextures: GstSample is null");
@@ -154,8 +151,7 @@ bool GstHwVideoBuffer::checkMapPreconditions(const QRhi& rhi, int expectedBacken
         return false;
     }
     if (static_cast<int>(rhi.backend()) != expectedBackend) {
-        QGC_HW_WARN_ONCE(cat, "mapTextures: QRhi backend is" << rhi.backendName() << "(backend id" << expectedBackend
-                                                             << "required)");
+        QGC_HW_WARN_ONCE(cat, "mapTextures: QRhi backend is" << rhi.backendName() << "(backend id" << expectedBackend << "required)");
         return false;
     }
     outBuffer = gst_sample_get_buffer(_sample);

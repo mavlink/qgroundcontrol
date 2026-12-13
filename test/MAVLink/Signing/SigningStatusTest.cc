@@ -51,11 +51,9 @@ void SigningStatusTest::_testEnumValues()
     const QMetaEnum me = QMetaEnum::fromType<SigningStatus::State>();
     QCOMPARE(me.keyCount(), 4);
     QCOMPARE(QString::fromLatin1(me.valueToKey(static_cast<int>(SigningStatus::State::Off))), QStringLiteral("Off"));
-    QCOMPARE(QString::fromLatin1(me.valueToKey(static_cast<int>(SigningStatus::State::Enabling))),
-             QStringLiteral("Enabling"));
+    QCOMPARE(QString::fromLatin1(me.valueToKey(static_cast<int>(SigningStatus::State::Enabling))), QStringLiteral("Enabling"));
     QCOMPARE(QString::fromLatin1(me.valueToKey(static_cast<int>(SigningStatus::State::On))), QStringLiteral("On"));
-    QCOMPARE(QString::fromLatin1(me.valueToKey(static_cast<int>(SigningStatus::State::Disabling))),
-             QStringLiteral("Disabling"));
+    QCOMPARE(QString::fromLatin1(me.valueToKey(static_cast<int>(SigningStatus::State::Disabling))), QStringLiteral("Disabling"));
 }
 
 void SigningStatusTest::_testRegisteredAsMetaType()

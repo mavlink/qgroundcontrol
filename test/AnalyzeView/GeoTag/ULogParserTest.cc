@@ -1,13 +1,13 @@
 #include "ULogParserTest.h"
 
 #include <QtCore/QDir>
+#include <QtCore/QTemporaryDir>
 #include <QtCore/QTemporaryFile>
 #include <QtTest/QTest>
 
 #include "GeoTagData.h"
 #include "ULogParser.h"
 #include "ULogTestGenerator.h"
-#include <QtCore/QTemporaryDir>
 
 namespace {
 
@@ -167,7 +167,7 @@ void ULogParserTest::_benchmarkGetTagsFromLog()
     {
         cameraFeedback.clear();
         errorMessage.clear();
-        (void)ULogParser::getTagsFromLog(logBuffer, cameraFeedback, errorMessage);
+        (void) ULogParser::getTagsFromLog(logBuffer, cameraFeedback, errorMessage);
     }
 
     QVERIFY(!cameraFeedback.isEmpty());

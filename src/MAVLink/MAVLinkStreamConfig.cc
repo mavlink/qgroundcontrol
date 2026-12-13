@@ -1,10 +1,11 @@
 #include "MAVLinkStreamConfig.h"
+
 #include "MAVLinkLib.h"
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(MAVLinkStreamConfigLog, "MAVLink.MAVLinkStreamConfig")
 
-MAVLinkStreamConfig::MAVLinkStreamConfig(const SetMessageIntervalCb &messageIntervalCb)
+MAVLinkStreamConfig::MAVLinkStreamConfig(const SetMessageIntervalCb& messageIntervalCb)
     : _messageIntervalCb(messageIntervalCb)
 {
     // qCDebug(MAVLinkStreamConfigLog) << Q_FUNC_INFO << this;
@@ -17,7 +18,7 @@ MAVLinkStreamConfig::~MAVLinkStreamConfig()
 
 void MAVLinkStreamConfig::setHighRateRateAndAttitude()
 {
-    static constexpr int requestedRate = static_cast<int>(1000000.0 / 100.0); // 100 Hz in usecs (better set this a bit higher than actually needed,
+    static constexpr int requestedRate = static_cast<int>(1000000.0 / 100.0);  // 100 Hz in usecs (better set this a bit higher than actually needed,
     // to give it more priority in case of exceeding link bandwidth)
 
     _nextDesiredRates = QList<DesiredStreamRate>{{
@@ -75,7 +76,7 @@ void MAVLinkStreamConfig::setNextState(State state)
 
 void MAVLinkStreamConfig::nextDesiredRate()
 {
-    if (_nextState != State::Idle) { // allow state to be interrupted by a new request
+    if (_nextState != State::Idle) {  // allow state to be interrupted by a new request
         _desiredRates.clear();
         _state = State::RestoringDefaults;
         restoreNextDefault();
@@ -87,7 +88,7 @@ void MAVLinkStreamConfig::nextDesiredRate()
         return;
     }
 
-    const DesiredStreamRate &rate = _desiredRates.last();
+    const DesiredStreamRate& rate = _desiredRates.last();
     _changedIds.push_back(rate.messageId);
     _messageIntervalCb(rate.messageId, rate.rate);
     _desiredRates.pop_back();
@@ -112,7 +113,7 @@ void MAVLinkStreamConfig::restoreNextDefault()
             break;
         case State::RestoringDefaults:
         case State::Idle:
-            _nextState = State::Idle; // nothing to do, we just finished restoring
+            _nextState = State::Idle;  // nothing to do, we just finished restoring
             _state = State::Idle;
             break;
         }
@@ -120,6 +121,6 @@ void MAVLinkStreamConfig::restoreNextDefault()
     }
 
     const int id = _changedIds.last();
-    _messageIntervalCb(id, 0); // restore the default rate
+    _messageIntervalCb(id, 0);  // restore the default rate
     _changedIds.pop_back();
 }

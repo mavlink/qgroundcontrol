@@ -109,7 +109,7 @@ def test_snapshot_keeps_latest_platform_and_precommit_runs(
 ) -> None:
     runs = [
         _run("Linux", created_at="2026-02-24T01:00:00Z"),
-        _run("pre-commit"),
+        _run("pre-commit-required"),
         _run("Linux"),
         _run("Linux", created_at="2026-02-24T02:00:00Z", event="push"),
         _run("Docker"),
@@ -348,7 +348,7 @@ def test_status_out_describes_platforms_precommit_and_analysis(
         # Attempt 2 started 25 minutes after the run was created and took 25 minutes.
         {**_run("Linux", run_id=11), "run_number": 7, "run_attempt": 2}
         | {"run_started_at": "2026-02-24T00:25:00Z", "updated_at": "2026-02-24T00:50:00Z"},
-        _run("pre-commit", run_id=12, conclusion="failure"),
+        _run("pre-commit-required", run_id=12, conclusion="failure"),
         _run("Code Analysis", run_id=13, status="in_progress"),
     ]
     jobs = {

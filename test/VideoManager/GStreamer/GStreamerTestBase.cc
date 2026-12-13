@@ -25,6 +25,5 @@ void GStreamerTestBase::init()
     ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtCriticalMsg, GstTest::glibTypeRegistrationCriticals());
     // libproxy can't parse some host proxy bypass entries (e.g. "169.254/16" on macOS runners), and warns through
     // rtspsrc's proxy lookup.
-    ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("\"pxbackend\" \"Could not parse ignore mask")));
+    ignoreLogMessage("Video.GStreamer.GStreamerLogging", QtWarningMsg, QRegularExpression(QStringLiteral("\"pxbackend\" \"Could not parse ignore mask")));
 }

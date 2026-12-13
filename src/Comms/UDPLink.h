@@ -1,7 +1,6 @@
 #pragma once
 
-#include "LinkConfiguration.h"
-#include "LinkInterface.h"
+#include <atomic>
 
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
@@ -9,7 +8,8 @@
 #include <QtCore/QString>
 #include <QtNetwork/QHostAddress>
 
-#include <atomic>
+#include "LinkConfiguration.h"
+#include "LinkInterface.h"
 
 class QUdpSocket;
 class QThread;
@@ -18,29 +18,26 @@ class QThread;
 
 struct UDPClient
 {
-    UDPClient(const QHostAddress &addr, quint16 portNum)
+    UDPClient(const QHostAddress& addr, quint16 portNum)
         : address(addr)
         , port(portNum)
     {}
 
-    UDPClient(const QString &host, const QHostAddress &addr, quint16 portNum)
+    UDPClient(const QString& host, const QHostAddress& addr, quint16 portNum)
         : hostname(host)
         , address(addr)
         , port(portNum)
     {}
 
-    explicit UDPClient(const UDPClient *other)
+    explicit UDPClient(const UDPClient* other)
         : hostname(other->hostname)
         , address(other->address)
         , port(other->port)
     {}
 
-    bool operator==(const UDPClient &other) const
-    {
-        return ((address == other.address) && (port == other.port));
-    }
+    bool operator==(const UDPClient& other) const { return ((address == other.address) && (port == other.port)); }
 
-    UDPClient &operator=(const UDPClient &other)
+    UDPClient& operator=(const UDPClient& other)
     {
         hostname = other.hostname;
         address = other.address;
@@ -66,19 +63,19 @@ class UDPConfiguration : public LinkConfiguration
     // clang-format on
 
 public:
-    explicit UDPConfiguration(const QString &name, QObject *parent = nullptr);
-    explicit UDPConfiguration(const UDPConfiguration *source, QObject *parent = nullptr);
+    explicit UDPConfiguration(const QString& name, QObject* parent = nullptr);
+    explicit UDPConfiguration(const UDPConfiguration* source, QObject* parent = nullptr);
     virtual ~UDPConfiguration();
 
-    Q_INVOKABLE void addHost(const QString &host);
-    Q_INVOKABLE void addHost(const QString &host, quint16 port);
-    Q_INVOKABLE void removeHost(const QString &host);
-    Q_INVOKABLE void removeHost(const QString &host, quint16 port);
+    Q_INVOKABLE void addHost(const QString& host);
+    Q_INVOKABLE void addHost(const QString& host, quint16 port);
+    Q_INVOKABLE void removeHost(const QString& host);
+    Q_INVOKABLE void removeHost(const QString& host, quint16 port);
 
     LinkType type() const override { return LinkConfiguration::TypeUdp; }
-    void copyFrom(const LinkConfiguration *source) override;
-    void loadSettings(QSettings &settings, const QString &root) override;
-    void saveSettings(QSettings &settings, const QString &root) const override;
+    void copyFrom(const LinkConfiguration* source) override;
+    void loadSettings(QSettings& settings, const QString& root) override;
+    void saveSettings(QSettings& settings, const QString& root) const override;
     QString settingsURL() const override { return QStringLiteral("UdpSettings.qml"); }
     QString settingsTitle() const override { return tr("UDP Link Settings"); }
 
@@ -94,7 +91,13 @@ public:
     void setRequireResolvedHosts(bool require) { _requireResolvedHosts = require; }
 
     quint16 localPort() const { return _localPort; }
-    void setLocalPort(quint16 port) { if (port != _localPort) { _localPort = port; emit localPortChanged(); } }
+    void setLocalPort(quint16 port)
+    {
+        if (port != _localPort) {
+            _localPort = port;
+            emit localPortChanged();
+        }
+    }
 
 signals:
     void hostListChanged();
@@ -103,7 +106,7 @@ signals:
 private:
     void _updateHostList();
 
-    static QString _getIpAddress(const QString &address);
+    static QString _getIpAddress(const QString& address);
 
     QStringList _hostList;
     QList<std::shared_ptr<UDPClient>> _targetHosts;
@@ -118,7 +121,7 @@ class UDPWorker : public QObject
     Q_OBJECT
 
 public:
-    explicit UDPWorker(const UDPConfiguration *config, QObject *parent = nullptr);
+    explicit UDPWorker(const UDPConfiguration* config, QObject* parent = nullptr);
     virtual ~UDPWorker();
 
     bool isConnected() const;
@@ -127,14 +130,14 @@ public slots:
     void setupSocket();
     void connectLink();
     void disconnectLink();
-    void writeData(const QByteArray &data);
+    void writeData(const QByteArray& data);
 
 signals:
     void connected();
     void disconnected();
-    void errorOccurred(const QString &errorString);
-    void dataReceived(const QByteArray &data);
-    void dataSent(const QByteArray &data);
+    void errorOccurred(const QString& errorString);
+    void dataReceived(const QByteArray& data);
+    void dataSent(const QByteArray& data);
 
 private slots:
     void _onSocketConnected();
@@ -144,8 +147,8 @@ private slots:
     void _onSocketErrorOccurred(QAbstractSocket::SocketError socketError);
 
 private:
-    const UDPConfiguration *_udpConfig = nullptr;
-    QUdpSocket *_socket = nullptr;
+    const UDPConfiguration* _udpConfig = nullptr;
+    QUdpSocket* _socket = nullptr;
     QMutex _sessionTargetsMutex;
     QList<std::shared_ptr<UDPClient>> _sessionTargets;
     std::atomic<bool> _isConnected{false};
@@ -162,7 +165,7 @@ class UDPLink : public LinkInterface
     Q_OBJECT
 
 public:
-    explicit UDPLink(SharedLinkConfigurationPtr &config, QObject *parent = nullptr);
+    explicit UDPLink(SharedLinkConfigurationPtr& config, QObject* parent = nullptr);
     virtual ~UDPLink();
 
     bool isConnected() const override;
@@ -173,16 +176,16 @@ protected:
     bool _connect() override;
 
 private slots:
-    void _writeBytes(const QByteArray &data) override;
+    void _writeBytes(const QByteArray& data) override;
     void _onConnected();
     void _onDisconnected();
-    void _onErrorOccurred(const QString &errorString);
-    void _onDataReceived(const QByteArray &data);
-    void _onDataSent(const QByteArray &data);
+    void _onErrorOccurred(const QString& errorString);
+    void _onDataReceived(const QByteArray& data);
+    void _onDataSent(const QByteArray& data);
 
 private:
-    const UDPConfiguration *_udpConfig = nullptr;
-    UDPWorker *_worker = nullptr;
-    QThread *_workerThread = nullptr;
+    const UDPConfiguration* _udpConfig = nullptr;
+    UDPWorker* _worker = nullptr;
+    QThread* _workerThread = nullptr;
     std::atomic<bool> _disconnectedEmitted{false};
 };

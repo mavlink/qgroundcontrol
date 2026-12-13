@@ -1,11 +1,11 @@
 #pragma once
 
-#include "QGCStateMachine.h"
+#include <QtCore/QElapsedTimer>
+
 #include "MAVLinkEnums.h"
 #include "MAVLinkMessageType.h"
+#include "QGCStateMachine.h"
 #include "VehicleTypes.h"
-
-#include <QtCore/QElapsedTimer>
 class Vehicle;
 class ComponentInformationManager;
 class CompInfo;
@@ -30,8 +30,7 @@ public:
     /// at the latest (about 6.7 s). The request timeout is a backstop above that.
     static constexpr Timeouts defaultTimeouts{8000, 30000, 15000};
 
-    explicit RequestMetaDataTypeStateMachine(ComponentInformationManager* compMgr, QObject* parent = nullptr,
-                                             const Timeouts& timeouts = defaultTimeouts);
+    explicit RequestMetaDataTypeStateMachine(ComponentInformationManager* compMgr, QObject* parent = nullptr, const Timeouts& timeouts = defaultTimeouts);
     ~RequestMetaDataTypeStateMachine() override;
 
     void request(CompInfo* compInfo);
@@ -63,8 +62,7 @@ private:
     bool _shouldSkipTranslation() const;
 
     // Download helpers
-    void _requestFile(CompletionWaitState* state, const QString& cacheFileTag, bool crcValid, const QString& uri,
-                      QString& outputFileName, bool trackMetadataSource);
+    void _requestFile(CompletionWaitState* state, const QString& cacheFileTag, bool crcValid, const QString& uri, QString& outputFileName, bool trackMetadataSource);
     QString _downloadCompleteJsonWorker(const QString& jsonFileName, const QString& cacheFileTag, bool crcValid);
     void _ftpDownloadProgress(float progress);
     static bool _uriIsMAVLinkFTP(const QString& uri);
@@ -73,7 +71,8 @@ private:
     void _cancelMessageRequest();
     void _cancelTransfer();
 
-    enum class MetadataSource {
+    enum class MetadataSource
+    {
         None,
         Cache,
         FTP,

@@ -1,13 +1,13 @@
 #pragma once
 
-#include "MAVLinkEnums.h"
-
 #include <QtCore/QObject>
 #include <QtQmlIntegration/QtQmlIntegration>
 
+#include "MAVLinkEnums.h"
+
 class Vehicle;
 
-class MavlinkAction: public QObject
+class MavlinkAction : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
@@ -19,27 +19,15 @@ class MavlinkAction: public QObject
     // clang-format on
 
 public:
-    explicit MavlinkAction(QObject *parent = nullptr);
-    MavlinkAction(
-        const QString &label,
-        const QString &description,
-        MAV_CMD mavCmd,
-        MAV_COMPONENT compId,
-        float param1,
-        float param2,
-        float param3,
-        float param4,
-        float param5,
-        float param6,
-        float param7,
-        QObject *parent = nullptr
-    );
+    explicit MavlinkAction(QObject* parent = nullptr);
+    MavlinkAction(const QString& label, const QString& description, MAV_CMD mavCmd, MAV_COMPONENT compId, float param1, float param2, float param3, float param4, float param5,
+                  float param6, float param7, QObject* parent = nullptr);
     ~MavlinkAction();
 
-    Q_INVOKABLE void sendTo(Vehicle *vehicle);
+    Q_INVOKABLE void sendTo(Vehicle* vehicle);
 
-    const QString &label() const { return _label; }
-    const QString &description() const { return _description; }
+    const QString& label() const { return _label; }
+    const QString& description() const { return _description; }
 
 private:
     const QString _label;

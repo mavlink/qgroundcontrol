@@ -47,13 +47,11 @@ public:
     void setLoggingEnabledForTest(bool enabled) { _loggingEnabledForTest = enabled; }
 
 signals:
-    void vehicleHeartbeatInfo(LinkInterface* link, quint32 vehicleId, int componentId, int vehicleFirmwareType,
-                              int vehicleType);
+    void vehicleHeartbeatInfo(LinkInterface* link, quint32 vehicleId, int componentId, int vehicleFirmwareType, int vehicleType);
 
     void messageReceived(LinkInterface* link, const mavlink_message_t& message);
 
-    void mavlinkMessageStatus(quint32 sysid, uint64_t totalSent, uint64_t totalReceived, uint64_t totalLoss,
-                              float lossPercent);
+    void mavlinkMessageStatus(quint32 sysid, uint64_t totalSent, uint64_t totalReceived, uint64_t totalLoss, float lossPercent);
 
 public slots:
     void receiveBytes(LinkInterface* link, const QByteArray& data);
@@ -82,8 +80,7 @@ private:
     void _forwardSupport(const mavlink_message_t& message);
 
     void _updateCounters(uint8_t mavlinkChannel, const mavlink_message_t& message);
-    bool _updateStatus(LinkInterface* link, const SharedLinkInterfacePtr linkPtr, uint8_t mavlinkChannel,
-                       const mavlink_message_t& message);
+    bool _updateStatus(LinkInterface* link, const SharedLinkInterfacePtr linkPtr, uint8_t mavlinkChannel, const mavlink_message_t& message);
 
     /// @return What is wrong with saveDirPath as the telemetry log save path, empty if it is usable
     static QString _telemetrySavePathError(const QString& saveDirPath);

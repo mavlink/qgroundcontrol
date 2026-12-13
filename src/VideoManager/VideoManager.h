@@ -230,8 +230,7 @@ private:
     /// Shows @p current as the primary stream and @p thermal as the thermal stream; @p others, in the order they are
     /// to fill the tiles, are the streams to show in tiles. The source that plays @p current in a tile, if one does,
     /// becomes the primary stream; otherwise the primary stream plays it.
-    void _setAdvertisedStreams(const AdvertisedStream& current, QGCVideoStreamInfo* thermal,
-                               const QList<AdvertisedStream>& others);
+    void _setAdvertisedStreams(const AdvertisedStream& current, QGCVideoStreamInfo* thermal, const QList<AdvertisedStream>& others);
     /// Gives the first @p count of the streams to show in tiles a source each, and removes the other tiles' sources.
     /// A stream whose address, its URI or the port it is listened for at, a stream on display already has gets none:
     /// its camera sends one of them at a time.

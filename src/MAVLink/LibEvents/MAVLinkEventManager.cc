@@ -1,20 +1,20 @@
 #include "MAVLinkEventManager.h"
 
-#include "EventHandler.h"
-#include "HealthAndArmingCheckReport.h"
-#include "MAVLinkProtocol.h"
-#include "QGCLoggingCategory.h"
-#include "Vehicle.h"
-#include "VehicleLinkManager.h"
-#include "LibEvents.h"
-
 #include <functional>
 #include <string>
 #include <utility>
 
+#include "EventHandler.h"
+#include "HealthAndArmingCheckReport.h"
+#include "LibEvents.h"
+#include "MAVLinkProtocol.h"
+#include "QGCLoggingCategory.h"
+#include "Vehicle.h"
+#include "VehicleLinkManager.h"
+
 QGC_LOGGING_CATEGORY(MAVLinkEventManagerLog, "MAVLink.LibEvents.EventManager")
 
-MAVLinkEventManager::MAVLinkEventManager(Vehicle *vehicle)
+MAVLinkEventManager::MAVLinkEventManager(Vehicle* vehicle)
     : QObject(vehicle)
     , _vehicle(vehicle)
     , _healthAndArmingCheckReport(std::make_unique<HealthAndArmingCheckReport>(vehicle))
@@ -32,12 +32,12 @@ MAVLinkEventManager::MAVLinkEventManager(Vehicle *vehicle)
 
 MAVLinkEventManager::~MAVLinkEventManager() = default;
 
-HealthAndArmingCheckReport *MAVLinkEventManager::healthAndArmingCheckReport() const
+HealthAndArmingCheckReport* MAVLinkEventManager::healthAndArmingCheckReport() const
 {
     return _healthAndArmingCheckReport.get();
 }
 
-void MAVLinkEventManager::handleEventMessage(const mavlink_message_t &message)
+void MAVLinkEventManager::handleEventMessage(const mavlink_message_t& message)
 {
     _eventHandlerForCompId(message.compid).handleEvents(message);
 }
@@ -51,7 +51,7 @@ bool MAVLinkEventManager::healthAndArmingChecksSupported(uint8_t compid) const
     return it.value()->healthAndArmingChecksSupported();
 }
 
-void MAVLinkEventManager::setMetadata(uint8_t compid, const QString &metadataJsonFileName)
+void MAVLinkEventManager::setMetadata(uint8_t compid, const QString& metadataJsonFileName)
 {
     _eventHandlerForCompId(compid).setMetadata(metadataJsonFileName);
 }
@@ -65,7 +65,7 @@ int MAVLinkEventManager::modeGroup(uint8_t compid, uint32_t customMode) const
     return it.value()->getModeGroup(static_cast<int32_t>(customMode));
 }
 
-EventHandler &MAVLinkEventManager::_eventHandlerForCompId(uint8_t compid)
+EventHandler& MAVLinkEventManager::_eventHandlerForCompId(uint8_t compid)
 {
     auto eventData = _events.find(compid);
     if (eventData != _events.end()) {
@@ -79,28 +79,19 @@ EventHandler &MAVLinkEventManager::_eventHandlerForCompId(uint8_t compid)
             return;
         }
         mavlink_message_t message;
-        mavlink_msg_request_event_pack_chan(
-            MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(),
-            &message, targetSystemId, msg.target_component, msg.first_sequence, msg.last_sequence);
+        mavlink_msg_request_event_pack_chan(MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &message, targetSystemId,
+                                            msg.target_component, msg.first_sequence, msg.last_sequence);
         _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), message);
     };
 
-    const QString profile = QStringLiteral("dev"); // TODO: should be configurable
+    const QString profile = QStringLiteral("dev");  // TODO: should be configurable
 
     QSharedPointer<EventHandler> eventHandler{new EventHandler(
-        this,
-        profile,
-        std::bind(&MAVLinkEventManager::_handleEvent, this, compid, std::placeholders::_1),
-        sendRequestEventMessageCB,
-        MAVLinkProtocol::instance()->getSystemId(),
-        MAVLinkProtocol::getComponentId(),
-        _vehicle->id(),
-        compid)};
+        this, profile, std::bind(&MAVLinkEventManager::_handleEvent, this, compid, std::placeholders::_1), sendRequestEventMessageCB, MAVLinkProtocol::instance()->getSystemId(),
+        MAVLinkProtocol::getComponentId(), _vehicle->id(), compid)};
     eventData = _events.insert(compid, eventHandler);
 
-    connect(eventHandler.data(), &EventHandler::healthAndArmingChecksUpdated, this, [this, compid]() {
-        _updateHealthReport(compid);
-    });
+    connect(eventHandler.data(), &EventHandler::healthAndArmingChecksUpdated, this, [this, compid]() { _updateHealthReport(compid); });
 
     return *eventData->data();
 }
@@ -119,14 +110,29 @@ void MAVLinkEventManager::_handleEvent(uint8_t comp_id, std::unique_ptr<events::
 {
     int severity = -1;
     switch (events::externalLogLevel(event->eventData().log_levels)) {
-        case events::Log::Emergency: severity = MAV_SEVERITY_EMERGENCY; break;
-        case events::Log::Alert:     severity = MAV_SEVERITY_ALERT;     break;
-        case events::Log::Critical:  severity = MAV_SEVERITY_CRITICAL;  break;
-        case events::Log::Error:     severity = MAV_SEVERITY_ERROR;     break;
-        case events::Log::Warning:   severity = MAV_SEVERITY_WARNING;   break;
-        case events::Log::Notice:    severity = MAV_SEVERITY_NOTICE;    break;
-        case events::Log::Info:      severity = MAV_SEVERITY_INFO;      break;
-        default: break;
+    case events::Log::Emergency:
+        severity = MAV_SEVERITY_EMERGENCY;
+        break;
+    case events::Log::Alert:
+        severity = MAV_SEVERITY_ALERT;
+        break;
+    case events::Log::Critical:
+        severity = MAV_SEVERITY_CRITICAL;
+        break;
+    case events::Log::Error:
+        severity = MAV_SEVERITY_ERROR;
+        break;
+    case events::Log::Warning:
+        severity = MAV_SEVERITY_WARNING;
+        break;
+    case events::Log::Notice:
+        severity = MAV_SEVERITY_NOTICE;
+        break;
+    case events::Log::Info:
+        severity = MAV_SEVERITY_INFO;
+        break;
+    default:
+        break;
     }
 
     // Health / arming-check events are rendered via HealthAndArmingCheckReport, not as raw status text.
@@ -148,18 +154,18 @@ void MAVLinkEventManager::_handleEvent(uint8_t comp_id, std::unique_ptr<events::
 
     if (event->type() == "append_health_and_arming_messages" && event->numArguments() > 0) {
         const uint32_t customMode = event->argumentValue(0).value.val_uint32_t;
-        EventHandler &handler = _eventHandlerForCompId(comp_id);
+        EventHandler& handler = _eventHandlerForCompId(comp_id);
         const int modeGroup = handler.getModeGroup(customMode);
         const std::vector<events::HealthAndArmingChecks::Check> checks = handler.healthAndArmingChecks()->results().checks(modeGroup);
 
         std::vector<std::string> messageChecks;
-        for (const auto &check : checks) {
+        for (const auto& check : checks) {
             if (events::externalLogLevel(check.log_levels) <= events::Log::Warning) {
                 messageChecks.push_back(check.message);
             }
         }
         if (messageChecks.empty()) {
-            for (const auto &check : checks) {
+            for (const auto& check : checks) {
                 messageChecks.push_back(check.message);
             }
         }
@@ -169,7 +175,7 @@ void MAVLinkEventManager::_handleEvent(uint8_t comp_id, std::unique_ptr<events::
         if (messageChecks.size() == 1) {
             message += messageChecks[0];
         } else {
-            for (const auto &messageCheck : messageChecks) {
+            for (const auto& messageCheck : messageChecks) {
                 message += "- " + messageCheck + "\n";
             }
         }

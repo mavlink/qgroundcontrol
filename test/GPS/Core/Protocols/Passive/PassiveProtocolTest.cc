@@ -18,6 +18,7 @@ using namespace std::chrono_literals;
 using namespace GPSTest;
 
 namespace {
+
 /// The passive family on the runtime, with a link that counts every operation and never delivers data.
 struct Receiver : LoggedRuntime
 {
@@ -29,17 +30,11 @@ struct Receiver : LoggedRuntime
     Receiver(const Receiver&) = delete;
     Receiver& operator=(const Receiver&) = delete;
 
-    void feed(std::string_view text)
-    {
-        (void) runtime.consume({reinterpret_cast<const uint8_t*>(text.data()), text.size()});
-    }
+    void feed(std::string_view text) { (void) runtime.consume({reinterpret_cast<const uint8_t*>(text.data()), text.size()}); }
 
     void consume(std::span<const uint8_t> bytes) { (void) runtime.consume(bytes); }
 
-    void feed(const QByteArray& bytes)
-    {
-        (void) runtime.consume({reinterpret_cast<const uint8_t*>(bytes.constData()), size_t(bytes.size())});
-    }
+    void feed(const QByteArray& bytes) { (void) runtime.consume({reinterpret_cast<const uint8_t*>(bytes.constData()), size_t(bytes.size())}); }
 
     std::vector<GPSType> inputs() const
     {
@@ -151,8 +146,7 @@ void navigation(GPSTestClock& clock)
     receiver.feed(nmeaSentence("GNGGA,123521,,,,,0,00,0.9,,M,,M,,"));
     QCOMPARE(receiver.reports<GPSDecodedPosition>().size(), 1);
     QCOMPARE(receiver.position.navigation.fixType, GPSPositionReport::FixType::NoFix);
-    QVERIFY(std::isnan(receiver.position.navigation.latitudeDegrees) &&
-            std::isnan(receiver.position.navigation.longitudeDegrees));
+    QVERIFY(std::isnan(receiver.position.navigation.latitudeDegrees) && std::isnan(receiver.position.navigation.longitudeDegrees));
     QCOMPARE(receiver.reports<GPSDecodedSatelliteUsage>().back().usedCount, 0);
     receiver.events.clear();
     receiver.feed(std::string(10000, 'A') + "\n" + gga);
@@ -160,15 +154,13 @@ void navigation(GPSTestClock& clock)
     QVERIFY(receiver.reports<GPSSurveyReport>().empty());
     QVERIFY(receiver.writes == 0 && receiver.reads == 0 && receiver.baud == 0);
 
-    for (const auto* body :
-         {"GNRMC,123522,V,,,,,,,090926,,,N", "GNGLL,,,,,123522,V", "GPGSA,A,1,,,,,,,,,,,,,1.0,0.8,0.6"}) {
+    for (const auto* body : {"GNRMC,123522,V,,,,,,,090926,,,N", "GNGLL,,,,,123522,V", "GPGSA,A,1,,,,,,,,,,,,,1.0,0.8,0.6"}) {
         receiver.feed(gga);
         receiver.events.clear();
         receiver.feed(nmeaSentence(body));
         const auto invalid = receiver.reports<GPSDecodedPosition>();
         QVERIFY(invalid.size() == 1 && invalid.front().navigation.fixType == GPSPositionReport::FixType::NoFix);
-        QVERIFY(std::isnan(invalid.front().navigation.latitudeDegrees) &&
-                std::isnan(invalid.front().navigation.horizontalAccuracyMeters));
+        QVERIFY(std::isnan(invalid.front().navigation.latitudeDegrees) && std::isnan(invalid.front().navigation.horizontalAccuracyMeters));
     }
 }
 
@@ -185,8 +177,7 @@ void corrections(GPSTestClock& clock)
         QVERIFY(receiver.reports<GPSDecodedPosition>().empty());
         QCOMPARE(receiver.reports<GPSRTCMFrame>().size(), 1);
         const auto correction = receiver.reports<GPSRTCMFrame>().front();
-        QCOMPARE(correction.bytes,
-                 QByteArray(reinterpret_cast<const char*>(binary.data()), static_cast<qsizetype>(binary.size())));
+        QCOMPARE(correction.bytes, QByteArray(reinterpret_cast<const char*>(binary.data()), static_cast<qsizetype>(binary.size())));
         QVERIFY(receiver.writes == 0 && receiver.reads == 0);
     }
     Receiver receiver(clock);
@@ -241,10 +232,8 @@ void satelliteEpochBoundaries(GPSTestClock& clock)
     send("GNRMC,120001.00,V,,,,,,,090926,,,N");
     auto reports = receiver.reports<GPSDecodedSatellites>();
     QCOMPARE(reports.size(), 3);
-    QVERIFY(reports[0].constellations[0].constellation == GPSConstellation::GPS &&
-            reports[0].constellations[0].inView == 6);
-    QVERIFY(reports[1].constellations[0].constellation == GPSConstellation::GLONASS &&
-            reports[1].constellations[0].inView == 1);
+    QVERIFY(reports[0].constellations[0].constellation == GPSConstellation::GPS && reports[0].constellations[0].inView == 6);
+    QVERIFY(reports[1].constellations[0].constellation == GPSConstellation::GLONASS && reports[1].constellations[0].inView == 1);
     QCOMPARE(reports[0].constellations[0].inViewTimestampUs, 1000000);
     receiver.events.clear();
     receiver.feed(nmeaSentence("GPGSA,A,3,01,,,,,,,,,,,,1.0,0.8,0.6"));
@@ -280,8 +269,7 @@ void satelliteBatchDeadline(GPSTestClock& clock)
     Receiver receiver(clock);
     receiver.feed(nmeaSentence("GLGSV,1,1,01,65,10,20,30"));
     for (int page = 1; page <= 10; ++page) {
-        receiver.feed(
-            nmeaSentence("GPGSV,64," + std::to_string(page) + ",256,01,10,20,30,02,20,30,40,03,30,40,50,04,40,50,60"));
+        receiver.feed(nmeaSentence("GPGSV,64," + std::to_string(page) + ",256,01,10,20,30,02,20,30,40,03,30,40,50,04,40,50,60"));
         receiver.clock.advanceBy(100000);
     }
     QVERIFY(receiver.reports<GPSDecodedSatellites>().empty());
@@ -328,6 +316,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"satellite-batch-deadline", satelliteBatchDeadline},
     {"protocol-switch", protocolSwitch},
 };
+
 }  // namespace
 
 void PassiveProtocolTest::_scenario_data()

@@ -66,6 +66,7 @@
 UT_REGISTER_TEST(PlanPanelUITest, TestLabel::Integration, TestLabel::MissionManager)
 
 namespace {
+
 constexpr int kPanelLayerPlan = 0;
 constexpr int kPanelLayerMission = 1;
 constexpr int kPanelLayerFence = 2;
@@ -131,8 +132,7 @@ QPointF mapScreenPoint(QQuickItem* map, const QGeoCoordinate& coordinate)
 {
     QVariant screenPoint;
     const bool projected =
-        QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, screenPoint),
-                                  Q_ARG(QVariant, QVariant::fromValue(coordinate)), Q_ARG(QVariant, false));
+        QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, screenPoint), Q_ARG(QVariant, QVariant::fromValue(coordinate)), Q_ARG(QVariant, false));
     return projected ? screenPoint.toPointF() : QPointF(-1, -1);
 }
 
@@ -152,9 +152,8 @@ QString geoMapMarkerLabelText(QQuickItem* map, const QObject* item)
 void setSquareArea(QGCMapPolygon* polygon, const QGeoCoordinate& center, double size)
 {
     const double cornerDistance = size / std::sqrt(2.0);
-    polygon->appendVertices(QList<QGeoCoordinate>{
-        center.atDistanceAndAzimuth(cornerDistance, 315), center.atDistanceAndAzimuth(cornerDistance, 45),
-        center.atDistanceAndAzimuth(cornerDistance, 135), center.atDistanceAndAzimuth(cornerDistance, 225)});
+    polygon->appendVertices(QList<QGeoCoordinate>{center.atDistanceAndAzimuth(cornerDistance, 315), center.atDistanceAndAzimuth(cornerDistance, 45),
+                                                  center.atDistanceAndAzimuth(cornerDistance, 135), center.atDistanceAndAzimuth(cornerDistance, 225)});
 }
 
 /// The visible GeoMapMissionLabel of \a map that shows \a index; null if none
@@ -217,8 +216,7 @@ QQuickItem* findFactTextField(QQuickItem* root)
 bool enterInvalidValue(QObject* textField)
 {
     textField->setProperty("text", QStringLiteral("not a number"));
-    return QMetaObject::invokeMethod(textField, "_onEditingFinished") &&
-           textField->property("validationError").toBool();
+    return QMetaObject::invokeMethod(textField, "_onEditingFinished") && textField->property("validationError").toBool();
 }
 
 /// Plans for an offline vehicle of firmwareClass and vehicleClass until destroyed
@@ -253,16 +251,17 @@ private:
 bool restoreValidValue(QObject* textField, const QVariant& validText)
 {
     textField->setProperty("text", validText);
-    return QMetaObject::invokeMethod(textField, "_onEditingFinished") &&
-           !textField->property("validationError").toBool();
+    return QMetaObject::invokeMethod(textField, "_onEditingFinished") && !textField->property("validationError").toBool();
 }
+
 }  // namespace
 
 void PlanPanelUITest::_startPlanPanel()
 {
     startUI();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _openPlanView();
 }
@@ -303,8 +302,9 @@ void PlanPanelUITest::_clickMap(qreal fractionX, qreal fractionY)
 void PlanPanelUITest::_setHome()
 {
     _clickMap(0.4, 0.5);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     QVERIFY2(waitForCondition(
                  [&] {
                      MissionController* const controller = _missionController();
@@ -358,24 +358,27 @@ bool PlanPanelUITest::_selectTab(const QString& tab)
 void PlanPanelUITest::_setHomeAndOpenMission()
 {
     _setHome();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     QVERIFY2(_selectTab(QStringLiteral("mission")), "Failed to open the Mission tab");
 }
 
 void PlanPanelUITest::_buildMission(int waypointCount)
 {
     _setHomeAndOpenMission();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY2(clickButton(QLatin1String(kTakeoffButton)), "Failed to click Takeoff button");
 
     QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to arm the Waypoint tool");
     for (int i = 0; i < waypointCount; i++) {
         _clickMap(0.2 + (0.1 * i), 0.3 + (0.08 * i));
-        if (QTest::currentTestFailed())
+        if (QTest::currentTestFailed()) {
             return;
+        }
     }
 
     const int expectedItemCount = 2 + waypointCount;  // mission settings item and takeoff included
@@ -391,31 +394,31 @@ void PlanPanelUITest::_buildMission(int waypointCount)
 void PlanPanelUITest::_testEmptyPlanStartsOnPlanTab()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QCOMPARE(_currentTab(), QStringLiteral("plan"));
-    QVERIFY2(waitForCondition([&] { return _editingLayer() == kPanelLayerPlan; }, 2000, QStringLiteral("plan layer")),
-             "Empty plan did not start on the plan editing layer");
-    verifyVisibility(QString::fromLatin1(kTakeoffButton), false,
-                     QStringLiteral("tool strip hidden off the Mission tab"));
-    for (const QString& tab :
-         {QStringLiteral("plan"), QStringLiteral("mission"), QStringLiteral("fence"), QStringLiteral("rally")}) {
-        verifyVisibility(QStringLiteral("planPanel_tabBadge_") + tab, false,
-                         QStringLiteral("no warning badge on %1 for an empty plan").arg(tab));
+    QVERIFY2(waitForCondition([&] { return _editingLayer() == kPanelLayerPlan; }, 2000, QStringLiteral("plan layer")), "Empty plan did not start on the plan editing layer");
+    verifyVisibility(QString::fromLatin1(kTakeoffButton), false, QStringLiteral("tool strip hidden off the Mission tab"));
+    for (const QString& tab : {QStringLiteral("plan"), QStringLiteral("mission"), QStringLiteral("fence"), QStringLiteral("rally")}) {
+        verifyVisibility(QStringLiteral("planPanel_tabBadge_") + tab, false, QStringLiteral("no warning badge on %1 for an empty plan").arg(tab));
     }
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     // Templates need a home position, and a map click on the Plan tab sets it
     verifyVisibility(QLatin1String(kTemplatesColumn), true, QStringLiteral("templates shown for an empty plan"));
     verifyEnabled(QLatin1String(kTemplatesColumn), false, QStringLiteral("templates before home"));
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _clickMap(0.4, 0.5);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     QVERIFY2(waitForCondition(
                  [&] {
                      MissionController* const controller = _missionController();
@@ -436,13 +439,12 @@ void PlanPanelUITest::_testEmptyPlanStartsOnPlanTab()
     verifyVisibility(QStringLiteral("planPanel_homeAltitude"), false, QStringLiteral("no altitude field by default"));
     QObject* const settingsItem = _missionController()->visualItems()->get(0);
     QVERIFY(settingsItem);
-    QVERIFY(
-        QMetaObject::invokeMethod(settingsItem, "_terrainHeightsReceived", Q_ARG(TerrainHeights, TerrainHeights())));
-    verifyVisibility(QStringLiteral("planPanel_homeAltitude"), true,
-                     QStringLiteral("altitude field after a failed terrain query"));
+    QVERIFY(QMetaObject::invokeMethod(settingsItem, "_terrainHeightsReceived", Q_ARG(TerrainHeights, TerrainHeights())));
+    verifyVisibility(QStringLiteral("planPanel_homeAltitude"), true, QStringLiteral("altitude field after a failed terrain query"));
     QCOMPARE(_currentTab(), QStringLiteral("plan"));
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     // An invalid Plan tab field blocks creating a plan from a template, which would switch to Mission
     QObject* const homeAltitude = findItem(_rootItem, QStringLiteral("planPanel_homeAltitude"));
@@ -457,17 +459,16 @@ void PlanPanelUITest::_testEmptyPlanStartsOnPlanTab()
 
     // Choosing no template starts manual mission editing
     QVERIFY2(clickButton(QStringLiteral("planCreator_No Template")), "Failed to click No Template");
-    QVERIFY2(
-        waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, 2000, QStringLiteral("mission")),
-        "No Template did not open the Mission tab");
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, 2000, QStringLiteral("mission")), "No Template did not open the Mission tab");
     QCOMPARE(_editingLayer(), kPanelLayerMission);
 }
 
 void PlanPanelUITest::_testLockedTabsKeepClicksFromTheMap()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     MissionController* const controller = _missionController();
     QVERIFY(controller);
@@ -476,10 +477,8 @@ void PlanPanelUITest::_testLockedTabsKeepClicksFromTheMap()
     // The tabs hang over the map, where a click on the Plan tab's layer would set home
     for (const QString& tab : {QStringLiteral("mission"), QStringLiteral("fence"), QStringLiteral("rally")}) {
         verifyEnabled(tabObjectName(tab), false, QStringLiteral("%1 tab locked before home").arg(tab));
-        QVERIFY2(clickItemFraction(tabObjectName(tab), 0.3, 0.5),
-                 qPrintable(QStringLiteral("Failed to click the locked %1 tab").arg(tab)));
-        QVERIFY2(homeSetSpy.isEmpty() && !controller->homePositionSet(),
-                 qPrintable(QStringLiteral("Click on the locked %1 tab set home on the map behind it").arg(tab)));
+        QVERIFY2(clickItemFraction(tabObjectName(tab), 0.3, 0.5), qPrintable(QStringLiteral("Failed to click the locked %1 tab").arg(tab)));
+        QVERIFY2(homeSetSpy.isEmpty() && !controller->homePositionSet(), qPrintable(QStringLiteral("Click on the locked %1 tab set home on the map behind it").arg(tab)));
         QCOMPARE(_currentTab(), QStringLiteral("plan"));
     }
 }
@@ -487,8 +486,9 @@ void PlanPanelUITest::_testLockedTabsKeepClicksFromTheMap()
 void PlanPanelUITest::_testTabSelectionDrivesEditingLayer()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     struct TabState
     {
@@ -509,27 +509,24 @@ void PlanPanelUITest::_testTabSelectionDrivesEditingLayer()
     };
 
     // Only the Plan tab, where home is set, can be opened until there is a home position
-    verifyText(QLatin1String(kStatusHint), QStringLiteral("Click in map to set Home"),
-               QStringLiteral("plan tab without home"));
+    verifyText(QLatin1String(kStatusHint), QStringLiteral("Click in map to set Home"), QStringLiteral("plan tab without home"));
     for (const QString& tab : {QStringLiteral("mission"), QStringLiteral("fence"), QStringLiteral("rally")}) {
         verifyEnabled(tabObjectName(tab), false, QStringLiteral("%1 tab without home").arg(tab));
     }
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     _setHome();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     for (const TabState& state : states) {
         const QString tab = QLatin1String(state.tab);
         QVERIFY2(_selectTab(tab), qPrintable(QStringLiteral("Failed to select the %1 tab").arg(tab)));
 
-        QVERIFY2(
-            waitForCondition([&] { return _editingLayer() == state.layer; }, 2000, QStringLiteral("editing layer")),
-            qPrintable(QStringLiteral("%1 tab: expected editing layer %2 but found %3")
-                           .arg(tab)
-                           .arg(state.layer)
-                           .arg(_editingLayer())));
+        QVERIFY2(waitForCondition([&] { return _editingLayer() == state.layer; }, 2000, QStringLiteral("editing layer")),
+                 qPrintable(QStringLiteral("%1 tab: expected editing layer %2 but found %3").arg(tab).arg(state.layer).arg(_editingLayer())));
         verifyProperty(tabObjectName(tab), "current", true, tab);
         verifyVisibility(pageObjectName(tab), true, tab);
         verifyVisibility(QString::fromLatin1(kTakeoffButton), state.toolStripVisible, tab);
@@ -540,16 +537,15 @@ void PlanPanelUITest::_testTabSelectionDrivesEditingLayer()
         if (!statusHint.isEmpty()) {
             verifyText(QLatin1String(kStatusHint), statusHint, tab);
         }
-        for (const QString& other :
-             {QStringLiteral("plan"), QStringLiteral("mission"), QStringLiteral("fence"), QStringLiteral("rally")}) {
+        for (const QString& other : {QStringLiteral("plan"), QStringLiteral("mission"), QStringLiteral("fence"), QStringLiteral("rally")}) {
             if (other != tab) {
-                verifyVisibility(pageObjectName(other), false,
-                                 QStringLiteral("%1 page hidden on %2 tab").arg(other, tab));
+                verifyVisibility(pageObjectName(other), false, QStringLiteral("%1 page hidden on %2 tab").arg(other, tab));
                 verifyProperty(tabObjectName(other), "current", false, tab);
             }
         }
-        if (QTest::currentTestFailed())
+        if (QTest::currentTestFailed()) {
             return;
+        }
     }
 }
 
@@ -571,8 +567,7 @@ void PlanPanelUITest::_testDisabledTabsDoNotPassClicksToTheMap()
             return;
         }
         QVERIFY2(clickButton(tabObjectName(tab)), qPrintable(QStringLiteral("Failed to click the %1 tab").arg(tab)));
-        QVERIFY2(!controller->homePositionSet(),
-                 qPrintable(QStringLiteral("Clicking the disabled %1 tab set home").arg(tab)));
+        QVERIFY2(!controller->homePositionSet(), qPrintable(QStringLiteral("Clicking the disabled %1 tab set home").arg(tab)));
         QCOMPARE(_currentTab(), QStringLiteral("plan"));
     }
 
@@ -580,9 +575,7 @@ void PlanPanelUITest::_testDisabledTabsDoNotPassClicksToTheMap()
     QQuickItem* const missionTab = findVisibleItem(_rootItem, tabObjectName(QStringLiteral("mission")));
     QQuickItem* const fenceTab = findVisibleItem(_rootItem, tabObjectName(QStringLiteral("fence")));
     QVERIFY(missionTab && fenceTab);
-    const QPointF gap((missionTab->mapToScene(QPointF(missionTab->width() / 2, missionTab->height())) +
-                       fenceTab->mapToScene(QPointF(fenceTab->width() / 2, 0))) /
-                      2);
+    const QPointF gap((missionTab->mapToScene(QPointF(missionTab->width() / 2, missionTab->height())) + fenceTab->mapToScene(QPointF(fenceTab->width() / 2, 0))) / 2);
     QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, gap.toPoint());
     QVERIFY2(!controller->homePositionSet(), "Clicking between two tabs set home");
 
@@ -600,34 +593,35 @@ void PlanPanelUITest::_testDisabledTabsDoNotPassClicksToTheMap()
     }
     QTest::mouseRelease(_window, Qt::RightButton, Qt::NoModifier, start + QPoint(-80, 0));
     QVERIFY2(
-        qFuzzyCompare(camera->heading() + 1, headingBefore + 1),
-        qPrintable(QStringLiteral("A right drag on the tab bar turned the map to heading %1").arg(camera->heading())));
+        qFuzzyCompare(camera->heading() + 1, headingBefore + 1), qPrintable(QStringLiteral("A right drag on the tab bar turned the map to heading %1").arg(camera->heading())));
 }
 
 void PlanPanelUITest::_testDefaultAltitudeChipOpensPlanTab()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _setHomeAndOpenMission();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     QVERIFY2(clickButton(QStringLiteral("planPanel_defaultAltitudeChip")), "Failed to click the default altitude chip");
-    QVERIFY2(
-        waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, 2000, QStringLiteral("chip to plan")),
-        "Default altitude chip did not open the Plan tab");
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, 2000, QStringLiteral("chip to plan")), "Default altitude chip did not open the Plan tab");
 }
 
 void PlanPanelUITest::_testMissionListFollowsItemsAndSelection()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _buildMission(2);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     MissionController* const controller = _missionController();
     QVERIFY(controller);
@@ -635,56 +629,48 @@ void PlanPanelUITest::_testMissionListFollowsItemsAndSelection()
 
     // Settings item, takeoff and two waypoints each get a row
     for (int seq = 0; seq < 4; seq++) {
-        QVERIFY2(findVisibleItem(_rootItem, rowObjectName(seq), 2000),
-                 qPrintable(QStringLiteral("Row %1 missing from the mission list").arg(seq)));
+        QVERIFY2(findVisibleItem(_rootItem, rowObjectName(seq), 2000), qPrintable(QStringLiteral("Row %1 missing from the mission list").arg(seq)));
     }
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     // The newest item is current; its inspector title follows it
-    QVERIFY2(
-        waitForCondition([&] { return controller->currentPlanViewSeqNum() == 3; }, 2000,
-                         QStringLiteral("newest item current")),
-        qPrintable(
-            QStringLiteral("Newest item is not current (current is %1)").arg(controller->currentPlanViewSeqNum())));
+    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewSeqNum() == 3; }, 2000, QStringLiteral("newest item current")),
+             qPrintable(QStringLiteral("Newest item is not current (current is %1)").arg(controller->currentPlanViewSeqNum())));
     verifyProperty(rowObjectName(3), "_current", true, QStringLiteral("newest row current"));
-    verifyText(QString::fromLatin1(kInspectorTitle), controller->currentPlanViewItem()->commandName(),
-               QStringLiteral("inspector title"));
-    if (QTest::currentTestFailed())
+    verifyText(QString::fromLatin1(kInspectorTitle), controller->currentPlanViewItem()->commandName(), QStringLiteral("inspector title"));
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY2(clickButton(rowObjectName(1)), "Failed to click row 1");
-    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewSeqNum() == 1; }, 2000,
-                              QStringLiteral("row selects item")),
-             "Clicking a row did not select its item");
+    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewSeqNum() == 1; }, 2000, QStringLiteral("row selects item")), "Clicking a row did not select its item");
     verifyProperty(rowObjectName(1), "_current", true, QStringLiteral("clicked row current"));
     verifyProperty(rowObjectName(3), "_current", false, QStringLiteral("old row no longer current"));
-    verifyText(QString::fromLatin1(kInspectorTitle), controller->currentPlanViewItem()->commandName(),
-               QStringLiteral("inspector title after click"));
-    if (QTest::currentTestFailed())
+    verifyText(QString::fromLatin1(kInspectorTitle), controller->currentPlanViewItem()->commandName(), QStringLiteral("inspector title after click"));
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     // The mission settings item cannot be deleted
     QVERIFY2(clickButton(rowObjectName(0)), "Failed to click row 0");
-    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewSeqNum() == 0; }, 2000,
-                              QStringLiteral("settings row selected")),
-             "Clicking the settings row did not select it");
+    QVERIFY2(
+        waitForCondition([&] { return controller->currentPlanViewSeqNum() == 0; }, 2000, QStringLiteral("settings row selected")), "Clicking the settings row did not select it");
     verifyVisibility(QLatin1String(kInspectorDelete), false, QStringLiteral("delete hidden for the settings item"));
     verifyVisibility(QLatin1String(kInspectorMenu), false, QStringLiteral("menu hidden for the settings item"));
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY2(clickButton(rowObjectName(3)), "Failed to click row 3");
-    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewSeqNum() == 3; }, 2000,
-                              QStringLiteral("row 3 selected")),
-             "Clicking row 3 did not select it");
+    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewSeqNum() == 3; }, 2000, QStringLiteral("row 3 selected")), "Clicking row 3 did not select it");
 
     // An invalid field in the editor blocks deleting the item until it is corrected
     QQuickItem* editorField = nullptr;
     QVERIFY2(waitForCondition(
                  [&] {
-                     editorField =
-                         findFactTextField(findVisibleItem(_rootItem, QStringLiteral("planPanel_inspectorEditor"), 0));
+                     editorField = findFactTextField(findVisibleItem(_rootItem, QStringLiteral("planPanel_inspectorEditor"), 0));
                      return editorField != nullptr;
                  },
                  2000, QStringLiteral("editor field")),
@@ -700,67 +686,58 @@ void PlanPanelUITest::_testMissionListFollowsItemsAndSelection()
     QVERIFY(restoreValidValue(editorField, validValue));
 
     QVERIFY2(clickButton(QLatin1String(kInspectorDelete)), "Failed to click the inspector delete button");
-    QVERIFY2(
-        waitForCondition([&] { return controller->visualItems()->count() == 3; }, 2000, QStringLiteral("item deleted")),
-        "Inspector delete did not remove the item");
-    QVERIFY2(waitForCondition([&] { return !findVisibleItem(_rootItem, rowObjectName(3), 0); }, 2000,
-                              QStringLiteral("row removed")),
-             "Deleted item still has a row");
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 3; }, 2000, QStringLiteral("item deleted")), "Inspector delete did not remove the item");
+    QVERIFY2(waitForCondition([&] { return !findVisibleItem(_rootItem, rowObjectName(3), 0); }, 2000, QStringLiteral("row removed")), "Deleted item still has a row");
 }
 
 void PlanPanelUITest::_testItemsAddedOnPlanTabSwitchToMission()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _clickMap(0.4, 0.5);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     MissionController* const controller = _missionController();
     QVERIFY(controller);
-    QVERIFY2(waitForCondition([&] { return controller->homePositionSet(); }, 2000, QStringLiteral("home set")),
-             "Home was not set");
+    QVERIFY2(waitForCondition([&] { return controller->homePositionSet(); }, 2000, QStringLiteral("home set")), "Home was not set");
     QCOMPARE(_currentTab(), QStringLiteral("plan"));
 
-    controller->insertSimpleMissionItem(QGeoCoordinate(47.3979, 8.5459), controller->visualItems()->count(),
-                                        true /* makeCurrentItem */);
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, 2000,
-                              QStringLiteral("switch to mission")),
+    controller->insertSimpleMissionItem(QGeoCoordinate(47.3979, 8.5459), controller->visualItems()->count(), true /* makeCurrentItem */);
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, 2000, QStringLiteral("switch to mission")),
              "Adding an item while on the Plan tab did not open the Mission tab");
 
     // Items added while already on another tab leave the tab alone
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
-    controller->insertSimpleMissionItem(QGeoCoordinate(47.3981, 8.5461), controller->visualItems()->count(),
-                                        true /* makeCurrentItem */);
-    QVERIFY2(
-        waitForCondition([&] { return controller->visualItems()->count() == 3; }, 2000, QStringLiteral("second item")),
-        "Second item was not inserted");
+    controller->insertSimpleMissionItem(QGeoCoordinate(47.3981, 8.5461), controller->visualItems()->count(), true /* makeCurrentItem */);
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 3; }, 2000, QStringLiteral("second item")), "Second item was not inserted");
     QCOMPARE(_currentTab(), QStringLiteral("fence"));
 
     // Clearing the plan returns to the Plan tab, even when rally points are cleared after the mission
     QQuickItem* const planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
     QVERIFY(planView);
-    PlanMasterController* const masterController =
-        qvariant_cast<PlanMasterController*>(planView->property("_planMasterController"));
+    PlanMasterController* const masterController = qvariant_cast<PlanMasterController*>(planView->property("_planMasterController"));
     QVERIFY(masterController);
     masterController->rallyPointController()->addPoint(QGeoCoordinate(47.3983, 8.5463));
     QVERIFY(masterController->rallyPointController()->containsItems());
     masterController->removeAll();
-    QVERIFY2(
-        waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, 2000, QStringLiteral("cleared plan")),
-        "Clearing the plan did not return to the Plan tab");
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, 2000, QStringLiteral("cleared plan")), "Clearing the plan did not return to the Plan tab");
 }
 
 void PlanPanelUITest::_testIncompleteItemsAreFlagged()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _setHomeAndOpenMission();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     MissionController* const controller = _missionController();
     QVERIFY(controller);
@@ -769,20 +746,16 @@ void PlanPanelUITest::_testIncompleteItemsAreFlagged()
     const QString canonicalName = complexItems.first().toMap().value(QStringLiteral("canonicalName")).toString();
 
     // A pattern without its area defined cannot be saved yet
-    VisualMissionItem* const complexItem =
-        controller->insertComplexMissionItem(canonicalName, QGeoCoordinate(47.3977, 8.5455), 1, true);
+    VisualMissionItem* const complexItem = controller->insertComplexMissionItem(canonicalName, QGeoCoordinate(47.3977, 8.5455), 1, true);
     QVERIFY(complexItem);
-    QVERIFY2(complexItem->readyForSaveState() != VisualMissionItem::ReadyForSave,
-             "Pattern item without an area should be incomplete");
+    QVERIFY2(complexItem->readyForSaveState() != VisualMissionItem::ReadyForSave, "Pattern item without an area should be incomplete");
 
     const int sequenceNumber = complexItem->sequenceNumber();
     QVERIFY2(findVisibleItem(_rootItem, rowObjectName(sequenceNumber), 2000), "Row for the pattern item missing");
-    verifyProperty(QStringLiteral("planPanel_missionRowIndex_") + QString::number(sequenceNumber), "text",
-                   QStringLiteral("?"), QStringLiteral("incomplete row marker"));
+    verifyProperty(QStringLiteral("planPanel_missionRowIndex_") + QString::number(sequenceNumber), "text", QStringLiteral("?"), QStringLiteral("incomplete row marker"));
     QVERIFY2(waitForCondition(
                  [&] {
-                     QQuickItem* const summary =
-                         findVisibleItem(_rootItem, QStringLiteral("planPanel_missionSummary"), 0);
+                     QQuickItem* const summary = findVisibleItem(_rootItem, QStringLiteral("planPanel_missionSummary"), 0);
                      return summary && summary->property("text").toString().contains(QStringLiteral("1"));
                  },
                  2000, QStringLiteral("summary counts incomplete")),
@@ -793,12 +766,14 @@ void PlanPanelUITest::_testIncompleteItemsAreFlagged()
 void PlanPanelUITest::_testDrillInShowsListOrInspector()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _buildMission(2);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     MissionController* const controller = _missionController();
     QVERIFY(controller);
 
@@ -807,45 +782,43 @@ void PlanPanelUITest::_testDrillInShowsListOrInspector()
     verifyVisibility(QLatin1String(kMissionList), true, QStringLiteral("split list"));
     verifyVisibility(QLatin1String(kInspectorLoader), true, QStringLiteral("split inspector"));
     verifyVisibility(QLatin1String(kInspectorBack), false, QStringLiteral("split back button"));
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QQuickItem* const listInspector = findVisibleItem(_rootItem, QLatin1String(kListInspector));
     QVERIFY(listInspector);
     listInspector->setProperty("layoutModeOverride", QStringLiteral("drillIn"));
-    QVERIFY2(waitForCondition([&] { return _layoutMode() == QStringLiteral("drillIn"); }, 2000,
-                              QStringLiteral("drill-in layout")),
-             "Layout override did not apply");
+    QVERIFY2(waitForCondition([&] { return _layoutMode() == QStringLiteral("drillIn"); }, 2000, QStringLiteral("drill-in layout")), "Layout override did not apply");
 
     // Drill-in starts on the list even though an item is current
     verifyVisibility(QLatin1String(kMissionList), true, QStringLiteral("drill-in list"));
     verifyVisibility(QLatin1String(kInspectorLoader), false, QStringLiteral("drill-in inspector hidden"));
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY2(clickButton(rowObjectName(2)), "Failed to click row 2");
     verifyVisibility(QLatin1String(kInspectorLoader), true, QStringLiteral("inspector after row click"));
     verifyVisibility(QLatin1String(kMissionList), false, QStringLiteral("list hidden while inspecting"));
     verifyVisibility(QLatin1String(kInspectorBack), true, QStringLiteral("back button"));
     QCOMPARE(controller->currentPlanViewSeqNum(), 2);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     // Stepping moves the selection without returning to the list
     QVERIFY2(clickButton(QLatin1String(kInspectorNext)), "Failed to click Next");
-    QVERIFY2(
-        waitForCondition([&] { return controller->currentPlanViewSeqNum() == 3; }, 2000, QStringLiteral("next item")),
-        "Next did not select the following item");
+    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewSeqNum() == 3; }, 2000, QStringLiteral("next item")), "Next did not select the following item");
     verifyEnabled(QLatin1String(kInspectorNext), false, QStringLiteral("next disabled on the last item"));
     verifyEnabled(QLatin1String(kInspectorPrevious), true, QStringLiteral("previous enabled"));
     verifyVisibility(QLatin1String(kMissionList), false, QStringLiteral("list stays hidden while stepping"));
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY2(clickButton(QLatin1String(kInspectorPrevious)), "Failed to click Previous");
-    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewSeqNum() == 2; }, 2000,
-                              QStringLiteral("previous item")),
-             "Previous did not select the preceding item");
+    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewSeqNum() == 2; }, 2000, QStringLiteral("previous item")), "Previous did not select the preceding item");
 
     QVERIFY2(clickButton(QLatin1String(kInspectorBack)), "Failed to click Back");
     verifyVisibility(QLatin1String(kMissionList), true, QStringLiteral("list after back"));
@@ -856,46 +829,46 @@ void PlanPanelUITest::_testDrillInShowsListOrInspector()
 void PlanPanelUITest::_testMapItemSelectionOpensClosedPanel()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _buildMission(2);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     MissionController* const controller = _missionController();
     QVERIFY(controller);
 
     QQuickItem* const rightPanel = findVisibleItem(_rootItem, QStringLiteral("planView_rightPanel"));
     QVERIFY(rightPanel);
-    const auto panelOnScreen = [&] {
-        return rightPanel->x() + rightPanel->width() <= rightPanel->parentItem()->width() + 1;
-    };
+    const auto panelOnScreen = [&] { return rightPanel->x() + rightPanel->width() <= rightPanel->parentItem()->width() + 1; };
     QVERIFY(panelOnScreen());
 
     // The mission stats panel shares the bottom edge of the map with the toggle and must leave it clickable
     QCOMPARE(_currentTab(), QStringLiteral("mission"));
     QVERIFY2(clickButton(QStringLiteral("planView_rightPanelToggle")), "Failed to click the panel toggle");
-    QVERIFY2(waitForCondition([&] { return !panelOnScreen(); }, 2000, QStringLiteral("panel closed")),
-             "The toggle did not close the panel");
+    QVERIFY2(waitForCondition([&] { return !panelOnScreen(); }, 2000, QStringLiteral("panel closed")), "The toggle did not close the panel");
 
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
     QVERIFY(QMetaObject::invokeMethod(map, "itemSelected", Q_ARG(int, 2)));
     QCOMPARE(controller->currentPlanViewSeqNum(), 2);
-    QVERIFY2(waitForCondition(panelOnScreen, 2000, QStringLiteral("panel reopened")),
-             "Selecting a mission item on the map did not reopen the closed panel");
+    QVERIFY2(waitForCondition(panelOnScreen, 2000, QStringLiteral("panel reopened")), "Selecting a mission item on the map did not reopen the closed panel");
     verifyVisibility(QLatin1String(kInspectorLoader), true, QStringLiteral("inspector of the selected item"));
 }
 
 void PlanPanelUITest::_testPanelHeightSelectsLayout()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _buildMission(1);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     QVERIFY(_window);
 
     const QSize originalSize = _window->size();
@@ -903,32 +876,28 @@ void PlanPanelUITest::_testPanelHeightSelectsLayout()
     QCOMPARE(_tabStyle(), QStringLiteral("text"));
 
     _window->resize(originalSize.width(), qRound(originalSize.height() * 0.2));
-    QVERIFY2(waitForCondition([&] { return _layoutMode() == QStringLiteral("drillIn"); }, 3000,
-                              QStringLiteral("short window drill-in")),
-             qPrintable(
-                 QStringLiteral("A %1x%2 window kept the split layout").arg(_window->width()).arg(_window->height())));
-    QVERIFY2(waitForCondition([&] { return _tabStyle() == QStringLiteral("icon"); }, 3000,
-                              QStringLiteral("short window icon tabs")),
-             "A short window kept the text tabs");
+    QVERIFY2(waitForCondition([&] { return _layoutMode() == QStringLiteral("drillIn"); }, 3000, QStringLiteral("short window drill-in")),
+             qPrintable(QStringLiteral("A %1x%2 window kept the split layout").arg(_window->width()).arg(_window->height())));
+    QVERIFY2(waitForCondition([&] { return _tabStyle() == QStringLiteral("icon"); }, 3000, QStringLiteral("short window icon tabs")), "A short window kept the text tabs");
 
     _window->resize(originalSize);
-    QVERIFY2(waitForCondition([&] { return _layoutMode() == QStringLiteral("split"); }, 3000,
-                              QStringLiteral("restored window split")),
+    QVERIFY2(waitForCondition([&] { return _layoutMode() == QStringLiteral("split"); }, 3000, QStringLiteral("restored window split")),
              "Restoring the window height did not restore the split layout");
-    QVERIFY2(waitForCondition([&] { return _tabStyle() == QStringLiteral("text"); }, 3000,
-                              QStringLiteral("restored window text tabs")),
+    QVERIFY2(waitForCondition([&] { return _tabStyle() == QStringLiteral("text"); }, 3000, QStringLiteral("restored window text tabs")),
              "Restoring the window height did not restore the text tabs");
 }
 
 void PlanPanelUITest::_testDividerResizesListAndInspector()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _buildMission(2);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QQuickItem* const listInspector = findItem(_rootItem, QLatin1String(kListInspector));
     QVERIFY(listInspector);
@@ -936,8 +905,7 @@ void PlanPanelUITest::_testDividerResizesListAndInspector()
 
     const auto dividerCenter = [&]() {
         QQuickItem* const divider = findVisibleItem(_rootItem, QStringLiteral("planPanel_listInspectorDivider"), 2000);
-        return divider ? divider->mapToScene(QPointF(divider->width() / 2, divider->height() / 2)).toPoint()
-                       : QPoint(-1, -1);
+        return divider ? divider->mapToScene(QPointF(divider->width() / 2, divider->height() / 2)).toPoint() : QPoint(-1, -1);
     };
     const auto drag = [&](int deltaY) {
         const QPoint start = dividerCenter();
@@ -953,50 +921,42 @@ void PlanPanelUITest::_testDividerResizesListAndInspector()
     QVERIFY2(listInspector->property("userListHeight").toReal() < 0, "List height should start automatic");
 
     drag(30);
-    QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - (initialHeight + 30)) < 2; }, 2000,
-                              QStringLiteral("drag down")),
-             qPrintable(
-                 QStringLiteral("Dragging down 30 moved the list from %1 to %2").arg(initialHeight).arg(listHeight())));
+    QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - (initialHeight + 30)) < 2; }, 2000, QStringLiteral("drag down")),
+             qPrintable(QStringLiteral("Dragging down 30 moved the list from %1 to %2").arg(initialHeight).arg(listHeight())));
     QVERIFY2(listInspector->property("userListHeight").toReal() >= 0, "Dragging did not set a user list height");
 
     drag(-15);
-    QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - (initialHeight + 15)) < 2; }, 2000,
-                              QStringLiteral("drag up")),
+    QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - (initialHeight + 15)) < 2; }, 2000, QStringLiteral("drag up")),
              qPrintable(QStringLiteral("Dragging up 15 left the list at %1").arg(listHeight())));
 
     // Neither side can be dragged below its minimum height
     const qreal minList = listInspector->property("_minListHeight").toReal();
-    const qreal maxList = listInspector->height() - listInspector->property("_dividerHeight").toReal() -
-                          listInspector->property("_minInspectorHeight").toReal();
+    const qreal maxList = listInspector->height() - listInspector->property("_dividerHeight").toReal() - listInspector->property("_minInspectorHeight").toReal();
     drag(5 - dividerCenter().y());
-    QVERIFY2(
-        waitForCondition([&] { return qAbs(listHeight() - minList) < 2; }, 2000, QStringLiteral("minimum list height")),
-        qPrintable(
-            QStringLiteral("Dragging to the top left the list at %1, minimum is %2").arg(listHeight()).arg(minList)));
+    QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - minList) < 2; }, 2000, QStringLiteral("minimum list height")),
+             qPrintable(QStringLiteral("Dragging to the top left the list at %1, minimum is %2").arg(listHeight()).arg(minList)));
     drag(_window->height() - 5 - dividerCenter().y());
-    QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - maxList) < 2; }, 2000,
-                              QStringLiteral("minimum inspector height")),
-             qPrintable(QStringLiteral("Dragging to the bottom left the list at %1, maximum is %2")
-                            .arg(listHeight())
-                            .arg(maxList)));
+    QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - maxList) < 2; }, 2000, QStringLiteral("minimum inspector height")),
+             qPrintable(QStringLiteral("Dragging to the bottom left the list at %1, maximum is %2").arg(listHeight()).arg(maxList)));
 
     // Double click returns to the height of the list content
     const QPoint center = dividerCenter();
     QTest::mouseDClick(_window, Qt::LeftButton, Qt::NoModifier, center);
     QVERIFY2(waitForCondition([&] { return qAbs(listHeight() - initialHeight) < 2; }, 2000, QStringLiteral("reset")),
-             qPrintable(
-                 QStringLiteral("Double click left the list at %1, expected %2").arg(listHeight()).arg(initialHeight)));
+             qPrintable(QStringLiteral("Double click left the list at %1, expected %2").arg(listHeight()).arg(initialHeight)));
 }
 
 void PlanPanelUITest::_testItemMenuActsOnInspectedItem()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _buildMission(2);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     MissionController* const controller = _missionController();
     QVERIFY(controller);
@@ -1006,22 +966,20 @@ void PlanPanelUITest::_testItemMenuActsOnInspectedItem()
     QVERIFY(itemIndex > 0);
     const QmlObjectListModel* const visualItems = controller->visualItems();
     const QGeoCoordinate previousCoordinate = visualItems->value<VisualMissionItem*>(itemIndex - 1)->coordinate();
-    QVERIFY2(item->coordinate().distanceTo(previousCoordinate) > 1.0,
-             "The inspected item must start away from the previous item");
+    QVERIFY2(item->coordinate().distanceTo(previousCoordinate) > 1.0, "The inspected item must start away from the previous item");
 
     QVERIFY2(clickButton(QLatin1String(kInspectorMenu)), "Failed to click the inspector menu button");
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("missionItemMenu_editPosition"), 2000),
-             "Item menu did not open");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("missionItemMenu_editPosition"), 2000), "Item menu did not open");
     verifyEnabled(QStringLiteral("missionItemMenu_editPosition"), true, QStringLiteral("edit position"));
     // Offline there is no vehicle position to move to
     verifyEnabled(QStringLiteral("missionItemMenu_moveToVehicle"), false, QStringLiteral("move to vehicle"));
     verifyEnabled(QStringLiteral("missionItemMenu_moveToPrevious"), true, QStringLiteral("move to previous"));
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY2(clickButton(QStringLiteral("missionItemMenu_moveToPrevious")), "Failed to click Move to previous");
-    QVERIFY2(waitForCondition([&] { return item->coordinate().distanceTo(previousCoordinate) < 1.0; }, 2000,
-                              QStringLiteral("item moved")),
+    QVERIFY2(waitForCondition([&] { return item->coordinate().distanceTo(previousCoordinate) < 1.0; }, 2000, QStringLiteral("item moved")),
              "Move to previous did not move the inspected item");
 }
 
@@ -1056,12 +1014,14 @@ void PlanPanelUITest::_testGeoMapMarkerClickSelectsItem()
     }
 
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _buildMission(2);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     // Disarm the Waypoint tool so a marker click can only select
     QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to disarm the Waypoint tool");
 
@@ -1084,29 +1044,24 @@ void PlanPanelUITest::_testGeoMapMarkerClickSelectsItem()
         QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
         QVERIFY(map);
         VisualMissionItem* const waypoint = controller->visualItems()->value<VisualMissionItem*>(itemCount - 1);
-        QVERIFY(waitForCondition([&] { return !geoMapMarkerLabelText(map, waypoint).isEmpty(); }, 3000,
-                                 QStringLiteral("markers")));
+        QVERIFY(waitForCondition([&] { return !geoMapMarkerLabelText(map, waypoint).isEmpty(); }, 3000, QStringLiteral("markers")));
         QCOMPARE(geoMapMarkerLabelText(map, target), QStringLiteral("T"));
         QCOMPARE(geoMapMarkerLabelText(map, waypoint), QString::number(waypoint->sequenceNumber()));
     }
 
     if (itemIndex == 0) {
-        QVERIFY2(clickItemFraction(QLatin1String(kHomeMarker), 0.5, kHomeMarkerHeadFractionY),
-                 "Failed to click the home marker");
+        QVERIFY2(clickItemFraction(QLatin1String(kHomeMarker), 0.5, kHomeMarkerHeadFractionY), "Failed to click the home marker");
     } else {
         QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
         QVERIFY(map);
         QVariant screenPoint;
-        QVERIFY(QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, screenPoint),
-                                          Q_ARG(QVariant, QVariant::fromValue(shownAt)), Q_ARG(QVariant, false)));
+        QVERIFY(QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, screenPoint), Q_ARG(QVariant, QVariant::fromValue(shownAt)), Q_ARG(QVariant, false)));
         const QPointF point = screenPoint.toPointF();
         QVERIFY2(QRectF(QPointF(0, 0), map->size()).contains(point), "The target item is not on screen");
-        QVERIFY2(clickItemFraction(QStringLiteral("planView_map"), point.x() / map->width(), point.y() / map->height()),
-                 "Failed to click the item marker");
+        QVERIFY2(clickItemFraction(QStringLiteral("planView_map"), point.x() / map->width(), point.y() / map->height()), "Failed to click the item marker");
     }
 
-    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewItem() == target; }, 2000,
-                              QStringLiteral("marker selects item")),
+    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewItem() == target; }, 2000, QStringLiteral("marker selects item")),
              "Clicking the item marker did not select the item");
     QCOMPARE(controller->visualItems()->count(), itemCount);
     verifyText(QString::fromLatin1(kInspectorTitle), target->commandName(), QStringLiteral("inspector title"));
@@ -1141,35 +1096,25 @@ void PlanPanelUITest::_testGeoMapWaypointMarkerShowsMissionGimbalYaw()
         }
         return nullptr;
     };
-    QVERIFY2(waitForCondition([&] { return gimbalYawIndicator() != nullptr; }, 3000, QStringLiteral("marker loaded")),
-             "The waypoint marker has no gimbal yaw indicator");
+    QVERIFY2(waitForCondition([&] { return gimbalYawIndicator() != nullptr; }, 3000, QStringLiteral("marker loaded")), "The waypoint marker has no gimbal yaw indicator");
     QVERIFY(qIsNaN(waypoint->missionGimbalYaw()));
     QVERIFY2(!gimbalYawIndicator()->isVisible(), "A waypoint without a gimbal yaw shows one");
 
     constexpr double gimbalYaw = 90.0;
     waypoint->cameraSection()->setSpecifyGimbal(true);
     waypoint->cameraSection()->gimbalYaw()->setRawValue(gimbalYaw);
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(waypoint->missionGimbalYaw(), gimbalYaw); }, 3000,
-                              QStringLiteral("mission gimbal yaw")),
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(waypoint->missionGimbalYaw(), gimbalYaw); }, 3000, QStringLiteral("mission gimbal yaw")),
              "The mission has no gimbal yaw at the waypoint");
-    QVERIFY2(
-        waitForCondition([&] { return gimbalYawIndicator()->isVisible(); }, 2000, QStringLiteral("gimbal yaw shown")),
-        "The waypoint marker does not show the gimbal yaw");
+    QVERIFY2(waitForCondition([&] { return gimbalYawIndicator()->isVisible(); }, 2000, QStringLiteral("gimbal yaw shown")), "The waypoint marker does not show the gimbal yaw");
 
     // Relative to the vehicle's yaw there, and turned with the map
-    const auto turnedTo = [&](double degrees) {
-        return qAbs(std::remainder(gimbalYawIndicator()->rotation() - degrees, 360.0)) < 0.01;
-    };
+    const auto turnedTo = [&](double degrees) { return qAbs(std::remainder(gimbalYawIndicator()->rotation() - degrees, 360.0)) < 0.01; };
     const double bearing = waypoint->missionVehicleYaw() + gimbalYaw;
-    QVERIFY2(turnedTo(bearing + camera->heading()),
-             qPrintable(QStringLiteral("The gimbal yaw is drawn at %1 for a bearing of %2")
-                            .arg(gimbalYawIndicator()->rotation())
-                            .arg(bearing)));
+    QVERIFY2(
+        turnedTo(bearing + camera->heading()), qPrintable(QStringLiteral("The gimbal yaw is drawn at %1 for a bearing of %2").arg(gimbalYawIndicator()->rotation()).arg(bearing)));
     const double headingBefore = camera->heading();
     camera->setHeading(headingBefore + 30.0);
-    QVERIFY2(waitForCondition([&] { return turnedTo(bearing + camera->heading()); }, 2000,
-                              QStringLiteral("turned with the map")),
-             "The gimbal yaw did not turn with the map");
+    QVERIFY2(waitForCondition([&] { return turnedTo(bearing + camera->heading()); }, 2000, QStringLiteral("turned with the map")), "The gimbal yaw did not turn with the map");
     QVERIFY(!qFuzzyCompare(camera->heading() + 1, headingBefore + 1));
 }
 
@@ -1180,32 +1125,21 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem_data()
     QTest::addColumn<QString>("tab");
     QTest::addColumn<int>("modifier");
 
-    QTest::newRow("current item moves") << QStringLiteral("item") << true << QStringLiteral("mission")
-                                        << int(Qt::NoModifier);
-    QTest::newRow("other item pans the map")
-        << QStringLiteral("item") << false << QStringLiteral("mission") << int(Qt::NoModifier);
-    QTest::newRow("current item off the mission layer pans the map")
-        << QStringLiteral("item") << true << QStringLiteral("fence") << int(Qt::NoModifier);
-    QTest::newRow("shift drag of the current item orbits the map")
-        << QStringLiteral("item") << true << QStringLiteral("mission") << int(Qt::ShiftModifier);
-    QTest::newRow("control drag of the current item looks around")
-        << QStringLiteral("item") << true << QStringLiteral("mission") << int(Qt::ControlModifier);
-    QTest::newRow("selected home moves") << QStringLiteral("home") << true << QStringLiteral("mission")
-                                         << int(Qt::NoModifier);
-    QTest::newRow("unselected home pans the map")
-        << QStringLiteral("home") << false << QStringLiteral("mission") << int(Qt::NoModifier);
+    QTest::newRow("current item moves") << QStringLiteral("item") << true << QStringLiteral("mission") << int(Qt::NoModifier);
+    QTest::newRow("other item pans the map") << QStringLiteral("item") << false << QStringLiteral("mission") << int(Qt::NoModifier);
+    QTest::newRow("current item off the mission layer pans the map") << QStringLiteral("item") << true << QStringLiteral("fence") << int(Qt::NoModifier);
+    QTest::newRow("shift drag of the current item orbits the map") << QStringLiteral("item") << true << QStringLiteral("mission") << int(Qt::ShiftModifier);
+    QTest::newRow("control drag of the current item looks around") << QStringLiteral("item") << true << QStringLiteral("mission") << int(Qt::ControlModifier);
+    QTest::newRow("selected home moves") << QStringLiteral("home") << true << QStringLiteral("mission") << int(Qt::NoModifier);
+    QTest::newRow("unselected home pans the map") << QStringLiteral("home") << false << QStringLiteral("mission") << int(Qt::NoModifier);
     // Home is placed on the Plan tab, where no item is selected on the map
-    QTest::newRow("home on the plan layer moves")
-        << QStringLiteral("home") << false << QStringLiteral("plan") << int(Qt::NoModifier);
+    QTest::newRow("home on the plan layer moves") << QStringLiteral("home") << false << QStringLiteral("plan") << int(Qt::NoModifier);
     // An ArduCopter takeoff climbs over the launch position and has no coordinate of its own
-    QTest::newRow("selected takeoff without a coordinate moves the launch position")
-        << QStringLiteral("launchTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier);
+    QTest::newRow("selected takeoff without a coordinate moves the launch position") << QStringLiteral("launchTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier);
     // A fixed wing takeoff is its climb out point, away from the launch position that the home marker shows
-    QTest::newRow("home moves while a takeoff away from it is selected")
-        << QStringLiteral("homeAwayFromTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier);
+    QTest::newRow("home moves while a takeoff away from it is selected") << QStringLiteral("homeAwayFromTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier);
     // The takeoff marker moves both
-    QTest::newRow("home under the selected takeoff pans the map")
-        << QStringLiteral("homeUnderTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier);
+    QTest::newRow("home under the selected takeoff pans the map") << QStringLiteral("homeUnderTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier);
 }
 
 void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
@@ -1222,8 +1156,7 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
     const bool homeMarker = (marker == QStringLiteral("home")) || takeoffSelected;
     const bool launchTakeoff = marker == QStringLiteral("launchTakeoff");
     const bool homeOnPlanLayer = homeMarker && (tab == QStringLiteral("plan"));
-    const bool expectMove =
-        (homeOnPlanLayer || (dragCurrentItem && (tab == QStringLiteral("mission")))) && !modifiers && !homeUnderTakeoff;
+    const bool expectMove = (homeOnPlanLayer || (dragCurrentItem && (tab == QStringLiteral("mission")))) && !modifiers && !homeUnderTakeoff;
 
     if (launchTakeoff && !apmFirmwareSupported()) {
         QSKIP("ArduPilot firmware support is not built");
@@ -1236,12 +1169,14 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
     }
 
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _buildMission(2);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     // Disarm the Waypoint tool so a marker press can only select or drag
     QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to disarm the Waypoint tool");
     if (tab != QStringLiteral("mission")) {
@@ -1278,24 +1213,20 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
     // The home and takeoff altitudes follow the ground under the launch position
     const bool movesLaunchPosition = homeMarker || launchTakeoff;
     // Without a coordinate the item is shown where the vehicle launches from
-    const auto markerCoordinate = [&] {
-        return launchTakeoff ? controller->plannedHomePosition() : target->coordinate();
-    };
+    const auto markerCoordinate = [&] { return launchTakeoff ? controller->plannedHomePosition() : target->coordinate(); };
 
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
     const auto windowPoint = [map](const QGeoCoordinate& coordinate) {
         QVariant screenPoint;
         const bool projected =
-            QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, screenPoint),
-                                      Q_ARG(QVariant, QVariant::fromValue(coordinate)), Q_ARG(QVariant, false));
+            QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, screenPoint), Q_ARG(QVariant, QVariant::fromValue(coordinate)), Q_ARG(QVariant, false));
         return projected ? map->mapToScene(screenPoint.toPointF()).toPoint() : QPoint(-1, -1);
     };
 
     // A home altitude that no terrain answer gives, to tell a drag that keeps it from one that resets it
     constexpr double homeAltitudeBefore = 123.0;
-    auto* const homeAltitudeFact =
-        controller->visualItems()->value<VisualMissionItem*>(0)->property("plannedHomePositionAltitude").value<Fact*>();
+    auto* const homeAltitudeFact = controller->visualItems()->value<VisualMissionItem*>(0)->property("plannedHomePositionAltitude").value<Fact*>();
     QVERIFY(homeAltitudeFact);
     homeAltitudeFact->setRawValue(homeAltitudeBefore);
     QCOMPARE(controller->plannedHomePosition().altitude(), homeAltitudeBefore);
@@ -1310,13 +1241,12 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
     // The home altitude as the drag first moves home, before a terrain query for the new position can answer
     double homeAltitudeOnMove = qQNaN();
     bool homeMoved = false;
-    const auto altitudeConnection =
-        connect(controller, &MissionController::plannedHomePositionChanged, controller, [&] {
-            if (!homeMoved) {
-                homeMoved = true;
-                homeAltitudeOnMove = controller->plannedHomePosition().altitude();
-            }
-        });
+    const auto altitudeConnection = connect(controller, &MissionController::plannedHomePositionChanged, controller, [&] {
+        if (!homeMoved) {
+            homeMoved = true;
+            homeAltitudeOnMove = controller->plannedHomePosition().altitude();
+        }
+    });
     const auto altitudeGuard = qScopeGuard([&] { disconnect(altitudeConnection); });
     QPoint press = start;
     if (homeMarker) {
@@ -1328,18 +1258,15 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
     dragMouse(press, press + delta, Qt::LeftButton, modifiers);
 
     if (expectMove) {
-        QVERIFY2(waitForCondition([&] { return markerCoordinate().distanceTo(before) > 1.0; }, 2000,
-                                  QStringLiteral("item moved")),
+        QVERIFY2(waitForCondition([&] { return markerCoordinate().distanceTo(before) > 1.0; }, 2000, QStringLiteral("item moved")),
                  "Dragging the current item's marker did not move the item");
         // The marker follows the cursor from where it was grabbed, so the item moves as far as the cursor did, with
         // its altitude untouched
         const QPoint end = windowPoint(markerCoordinate());
-        QVERIFY2((end - (start + delta)).manhattanLength() <= 4,
-                 qPrintable(QStringLiteral("Item ended at %1,%2 instead of the drag distance away at %3,%4")
-                                .arg(end.x())
-                                .arg(end.y())
-                                .arg(start.x() + delta.x())
-                                .arg(start.y() + delta.y())));
+        QVERIFY2(
+            (end - (start + delta)).manhattanLength() <= 4,
+            qPrintable(
+                QStringLiteral("Item ended at %1,%2 instead of the drag distance away at %3,%4").arg(end.x()).arg(end.y()).arg(start.x() + delta.x()).arg(start.y() + delta.y())));
         if (!movesLaunchPosition) {
             QVERIFY(qFuzzyCompare(target->property("amslEntryAlt").toDouble(), altitudeBefore));
         }
@@ -1353,8 +1280,7 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
     } else {
         // The press went to the map gesture: the map followed the cursor and the item stayed put
         if (!modifiers) {
-            QVERIFY2(waitForCondition([&] { return (windowPoint(before) - start).manhattanLength() > 20; }, 2000,
-                                      QStringLiteral("map panned")),
+            QVERIFY2(waitForCondition([&] { return (windowPoint(before) - start).manhattanLength() > 20; }, 2000, QStringLiteral("map panned")),
                      "Dragging another item's marker did not pan the map");
         }
         QVERIFY2(markerCoordinate().distanceTo(before) < 0.01, "Dragging a non-current marker moved its item");
@@ -1397,25 +1323,17 @@ void PlanPanelUITest::_testGeoMapLandingPatternDragMovesLandingAndTurnsApproach(
     MissionController* const controller = _missionController();
     QVERIFY(controller);
     const int itemCount = controller->visualItems()->count();
-    auto* const pattern = qobject_cast<LandingComplexItem*>(controller->insertComplexMissionItem(
-        QStringLiteral("Fixed Wing Landing"), mapCenter, itemCount, selected /* makeCurrentItem */));
+    auto* const pattern =
+        qobject_cast<LandingComplexItem*>(controller->insertComplexMissionItem(QStringLiteral("Fixed Wing Landing"), mapCenter, itemCount, selected /* makeCurrentItem */));
     QVERIFY(pattern);
     QCOMPARE(pattern->isCurrentItem(), selected);
     pattern->setLandingCoordinate(mapCenter.atDistanceAndAzimuth(150, 135));
     QVERIFY(pattern->landingCoordSet());
 
-    const auto windowPoint = [map](const QGeoCoordinate& coordinate) {
-        return map->mapToScene(mapScreenPoint(map, coordinate)).toPoint();
-    };
-    const auto approachDistance = [&] {
-        return pattern->landingCoordinate().distanceTo(pattern->finalApproachCoordinate());
-    };
-    const auto approachAzimuth = [&] {
-        return pattern->landingCoordinate().azimuthTo(pattern->finalApproachCoordinate());
-    };
-    const auto azimuthDifference = [](double first, double second) {
-        return qAbs(std::remainder(first - second, 360.0));
-    };
+    const auto windowPoint = [map](const QGeoCoordinate& coordinate) { return map->mapToScene(mapScreenPoint(map, coordinate)).toPoint(); };
+    const auto approachDistance = [&] { return pattern->landingCoordinate().distanceTo(pattern->finalApproachCoordinate()); };
+    const auto approachAzimuth = [&] { return pattern->landingCoordinate().azimuthTo(pattern->finalApproachCoordinate()); };
+    const auto azimuthDifference = [](double first, double second) { return qAbs(std::remainder(first - second, 360.0)); };
 
     const QGeoCoordinate landingBefore = pattern->landingCoordinate();
     const QGeoCoordinate approachBefore = pattern->finalApproachCoordinate();
@@ -1441,8 +1359,7 @@ void PlanPanelUITest::_testGeoMapLandingPatternDragMovesLandingAndTurnsApproach(
     dragMouse(start, start + delta);
 
     if (!selected) {
-        QVERIFY2(waitForCondition([&] { return (windowPoint(landingBefore) - start).manhattanLength() > 20; }, 2000,
-                                  QStringLiteral("map panned")),
+        QVERIFY2(waitForCondition([&] { return (windowPoint(landingBefore) - start).manhattanLength() > 20; }, 2000, QStringLiteral("map panned")),
                  "Dragging the marker of an unselected landing pattern did not pan the map");
         QCOMPARE(pattern->landingCoordinate(), landingBefore);
         QCOMPARE(pattern->finalApproachCoordinate(), approachBefore);
@@ -1453,21 +1370,17 @@ void PlanPanelUITest::_testGeoMapLandingPatternDragMovesLandingAndTurnsApproach(
     if (dragLandingPoint) {
         // The whole pattern follows the landing point
         QVERIFY2(
-            waitForCondition(
-                [&] { return (windowPoint(pattern->landingCoordinate()) - (start + delta)).manhattanLength() <= 4; },
-                2000, QStringLiteral("landing point dragged")),
+            waitForCondition([&] { return (windowPoint(pattern->landingCoordinate()) - (start + delta)).manhattanLength() <= 4; }, 2000, QStringLiteral("landing point dragged")),
             "Dragging the landing point did not move it under the cursor");
         QCOMPARE_LT(azimuthDifference(approachAzimuth(), azimuthBefore), 0.1);
     } else {
         // The approach point only turns about the landing point, towards the cursor
         QVariant cursor;
-        QVERIFY(QMetaObject::invokeMethod(map, "toCoordinate", Q_RETURN_ARG(QVariant, cursor),
-                                          Q_ARG(QVariant, QVariant::fromValue(map->mapFromScene(start + delta))),
-                                          Q_ARG(QVariant, false)));
+        QVERIFY(QMetaObject::invokeMethod(
+            map, "toCoordinate", Q_RETURN_ARG(QVariant, cursor), Q_ARG(QVariant, QVariant::fromValue(map->mapFromScene(start + delta))), Q_ARG(QVariant, false)));
         const double cursorAzimuth = landingBefore.azimuthTo(cursor.value<QGeoCoordinate>());
         QCOMPARE_GT(azimuthDifference(cursorAzimuth, azimuthBefore), 5.0);
-        QVERIFY2(waitForCondition([&] { return azimuthDifference(approachAzimuth(), cursorAzimuth) < 1.0; }, 2000,
-                                  QStringLiteral("approach point turned")),
+        QVERIFY2(waitForCondition([&] { return azimuthDifference(approachAzimuth(), cursorAzimuth) < 1.0; }, 2000, QStringLiteral("approach point turned")),
                  "Dragging the approach point did not turn it towards the cursor");
         QCOMPARE_LT(pattern->landingCoordinate().distanceTo(landingBefore), 0.01);
     }
@@ -1513,9 +1426,7 @@ void PlanPanelUITest::_testGeoMapLoiterCircleEditsTheSelectedItem()
     loiter->setCommand(MAV_CMD_NAV_LOITER_UNLIM);
     loiter->setRadius(-radiusBefore);
     QVERIFY(loiter->showLoiterRadius());
-    QVERIFY2(waitForCondition([&] { return visibleItem(radiusHandleName) != nullptr; }, 3000,
-                              QStringLiteral("radius handle")),
-             "The selected loiter item shows no radius handle");
+    QVERIFY2(waitForCondition([&] { return visibleItem(radiusHandleName) != nullptr; }, 3000, QStringLiteral("radius handle")), "The selected loiter item shows no radius handle");
     QQuickItem* const circleVisuals = visibleItem(QStringLiteral("geoMapWaypointLoiterCircle"));
     QVERIFY(circleVisuals);
     auto* const circle = qobject_cast<QGCMapCircle*>(circleVisuals->property("mapCircle").value<QObject*>());
@@ -1536,17 +1447,14 @@ void PlanPanelUITest::_testGeoMapLoiterCircleEditsTheSelectedItem()
     // Drag the handle, which is drawn due east of the item, to where the handle of a larger circle is drawn
     constexpr double radiusAfter = 150.0;
     const QPoint start = itemWindowCenter(visibleItem(radiusHandleName));
-    const QPoint end =
-        map->mapToScene(mapScreenPoint(map, loiter->coordinate().atDistanceAndAzimuth(radiusAfter, 90))).toPoint();
+    const QPoint end = map->mapToScene(mapScreenPoint(map, loiter->coordinate().atDistanceAndAzimuth(radiusAfter, 90))).toPoint();
     QVERIFY2(map->contains(map->mapFromScene(end)), "The larger circle is not on screen");
     QCOMPARE_GT(end.x() - start.x(), 10);
     // Ground distance of the two pixels the ends of a drag are rounded by
     const double tolerance = 2.0 * (radiusAfter - radiusBefore) / (end.x() - start.x());
     dragMouse(start, end);
-    QVERIFY2(
-        waitForCondition([&] { return qAbs(loiter->loiterRadius() + radiusAfter) < tolerance; }, 2000,
-                         QStringLiteral("radius dragged")),
-        qPrintable(QStringLiteral("Dragging the radius handle left the radius at %1").arg(loiter->loiterRadius())));
+    QVERIFY2(waitForCondition([&] { return qAbs(loiter->loiterRadius() + radiusAfter) < tolerance; }, 2000, QStringLiteral("radius dragged")),
+             qPrintable(QStringLiteral("Dragging the radius handle left the radius at %1").arg(loiter->loiterRadius())));
     QVERIFY2(controller->dirty(), "The drag did not mark the plan as changed");
 
     // The drag kept the direction, which the arrow reverses
@@ -1554,23 +1462,20 @@ void PlanPanelUITest::_testGeoMapLoiterCircleEditsTheSelectedItem()
     QQuickItem* const arrow = visibleItem(rotationIndicatorName);
     QVERIFY2(arrow, "The loiter circle shows no direction arrow");
     QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(arrow));
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(loiter->loiterRadius(), -draggedRadius); }, 2000,
-                              QStringLiteral("direction flipped")),
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(loiter->loiterRadius(), -draggedRadius); }, 2000, QStringLiteral("direction flipped")),
              "Clicking the direction arrow did not reverse the loiter direction");
 
     // A handle dragged onto the loiter point leaves a radius: none would lose the direction, which is its sign
     dragMouse(itemWindowCenter(visibleItem(radiusHandleName)), itemWindowCenter(loiterMarker));
-    QVERIFY2(waitForCondition([&] { return loiter->loiterRadius() != -draggedRadius; }, 2000,
-                              QStringLiteral("radius dragged to the loiter point")),
+    QVERIFY2(waitForCondition([&] { return loiter->loiterRadius() != -draggedRadius; }, 2000, QStringLiteral("radius dragged to the loiter point")),
              "Dragging the radius handle to the loiter point did not change the radius");
     QCOMPARE(loiter->loiterRadius(), 1.0);
     loiter->setRadius(-draggedRadius);
 
     // Another item selected: the circle stays, without its handle and with arrows that no longer take clicks
     controller->setCurrentPlanViewSeqNum(0, true /* force */);
-    QVERIFY2(
-        waitForCondition([&] { return !visibleItem(radiusHandleName); }, 2000, QStringLiteral("radius handle hidden")),
-        "The radius handle of an unselected loiter item is still shown");
+    QVERIFY2(waitForCondition([&] { return !visibleItem(radiusHandleName); }, 2000, QStringLiteral("radius handle hidden")),
+             "The radius handle of an unselected loiter item is still shown");
     QVERIFY2(visibleItem(rotationIndicatorName), "The loiter circle of an unselected item is not shown");
     QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(arrow));
     QCOMPARE(loiter->loiterRadius(), -draggedRadius);
@@ -1578,11 +1483,9 @@ void PlanPanelUITest::_testGeoMapLoiterCircleEditsTheSelectedItem()
 
     // Zoomed far out the takeoff marker stands for both items, and the circle stays
     map->setProperty("zoomLevel", 3.0);
-    QVERIFY2(waitForCondition([&] { return loiterMarker->property("collapsed").toBool(); }, 3000,
-                              QStringLiteral("markers grouped")),
+    QVERIFY2(waitForCondition([&] { return loiterMarker->property("collapsed").toBool(); }, 3000, QStringLiteral("markers grouped")),
              "The loiter marker did not join the overlap group of the takeoff marker");
-    QVERIFY2(visibleItem(QStringLiteral("geoMapWaypointLoiterCircle")),
-             "The loiter circle is hidden with its collapsed marker");
+    QVERIFY2(visibleItem(QStringLiteral("geoMapWaypointLoiterCircle")), "The loiter circle is hidden with its collapsed marker");
 }
 
 void PlanPanelUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
@@ -1606,8 +1509,8 @@ void PlanPanelUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
     MissionController* const controller = _missionController();
     QVERIFY(controller);
     const int itemCount = controller->visualItems()->count();
-    auto* const pattern = qobject_cast<LandingComplexItem*>(controller->insertComplexMissionItem(
-        QStringLiteral("Fixed Wing Landing"), mapCenter, itemCount, true /* makeCurrentItem */));
+    auto* const pattern =
+        qobject_cast<LandingComplexItem*>(controller->insertComplexMissionItem(QStringLiteral("Fixed Wing Landing"), mapCenter, itemCount, true /* makeCurrentItem */));
     QVERIFY(pattern);
     QVERIFY(pattern->isCurrentItem());
     constexpr double radiusBefore = 80.0;
@@ -1620,8 +1523,7 @@ void PlanPanelUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
     const auto visibleItem = [&](const QString& objectName) { return findVisibleItem(map, objectName, 0); };
     const QString radiusHandleName = QLatin1String(kCircleRadiusHandle);
     const QString rotationIndicatorName = QLatin1String(kCircleRotationIndicator);
-    QVERIFY2(waitForCondition([&] { return visibleItem(radiusHandleName) != nullptr; }, 3000,
-                              QStringLiteral("radius handle")),
+    QVERIFY2(waitForCondition([&] { return visibleItem(radiusHandleName) != nullptr; }, 3000, QStringLiteral("radius handle")),
              "The loiter circle of the selected landing pattern shows no radius handle");
     controller->setDirty(false);
 
@@ -1631,14 +1533,11 @@ void PlanPanelUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
     constexpr double radiusAfter = 150.0;
     const QGeoCoordinate slopeStart = pattern->slopeStartCoordinate();
     const double diameterAzimuth = slopeStart.azimuthTo(pattern->finalApproachCoordinate());
-    const auto windowPoint = [map](const QGeoCoordinate& coordinate) {
-        return map->mapToScene(mapScreenPoint(map, coordinate)).toPoint();
-    };
+    const auto windowPoint = [map](const QGeoCoordinate& coordinate) { return map->mapToScene(mapScreenPoint(map, coordinate)).toPoint(); };
     const QGeoCoordinate handleBefore = slopeStart.atDistanceAndAzimuth(2 * radiusBefore, diameterAzimuth);
     const QGeoCoordinate handleAfter = slopeStart.atDistanceAndAzimuth(2 * radiusAfter, diameterAzimuth);
     const QPoint start = itemWindowCenter(visibleItem(radiusHandleName));
-    QVERIFY2((start - windowPoint(handleBefore)).manhattanLength() <= 4,
-             "The radius handle is not across the circle from the start of the glide slope");
+    QVERIFY2((start - windowPoint(handleBefore)).manhattanLength() <= 4, "The radius handle is not across the circle from the start of the glide slope");
     const QPoint end = windowPoint(handleAfter.atDistanceAndAzimuth(60, diameterAzimuth + 90));
     QVERIFY2(map->contains(map->mapFromScene(end)), "The drag ends off screen");
     // Ground distance of the two pixels the ends of a drag are rounded by
@@ -1646,11 +1545,8 @@ void PlanPanelUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
     QCOMPARE_GT(handleTravel.manhattanLength(), 10);
     const double tolerance = 2.0 * (2 * (radiusAfter - radiusBefore)) / std::hypot(handleTravel.x(), handleTravel.y());
     dragMouse(start, end);
-    QVERIFY2(
-        waitForCondition([&] { return qAbs(pattern->loiterRadius()->rawValue().toDouble() - radiusAfter) < tolerance; },
-                         2000, QStringLiteral("radius dragged")),
-        qPrintable(QStringLiteral("Dragging the radius handle left the radius at %1")
-                       .arg(pattern->loiterRadius()->rawValue().toDouble())));
+    QVERIFY2(waitForCondition([&] { return qAbs(pattern->loiterRadius()->rawValue().toDouble() - radiusAfter) < tolerance; }, 2000, QStringLiteral("radius dragged")),
+             qPrintable(QStringLiteral("Dragging the radius handle left the radius at %1").arg(pattern->loiterRadius()->rawValue().toDouble())));
     QCOMPARE_LT(pattern->slopeStartCoordinate().distanceTo(slopeStart), 0.01);
     QVERIFY2((itemWindowCenter(visibleItem(radiusHandleName)) - windowPoint(handleAfter)).manhattanLength() <= 4,
              "The radius handle did not stay on the diameter through the start of the glide slope");
@@ -1662,8 +1558,7 @@ void PlanPanelUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
     const QPoint pastSlopeStart = windowPoint(slopeStart.atDistanceAndAzimuth(100, diameterAzimuth + 180));
     QVERIFY2(map->contains(map->mapFromScene(pastSlopeStart)), "The drag ends off screen");
     dragMouse(itemWindowCenter(visibleItem(radiusHandleName)), pastSlopeStart);
-    QVERIFY2(waitForCondition([&] { return pattern->loiterRadius()->rawValue().toDouble() < radiusBefore; }, 2000,
-                              QStringLiteral("radius dragged past the glide slope start")),
+    QVERIFY2(waitForCondition([&] { return pattern->loiterRadius()->rawValue().toDouble() < radiusBefore; }, 2000, QStringLiteral("radius dragged past the glide slope start")),
              "Dragging the radius handle past the start of the glide slope did not shrink the circle");
     QCOMPARE(pattern->loiterRadius()->rawValue().toDouble(), minimumRadius);
     pattern->loiterRadius()->setRawValue(radiusAfter);
@@ -1671,16 +1566,14 @@ void PlanPanelUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
     QQuickItem* const arrow = visibleItem(rotationIndicatorName);
     QVERIFY2(arrow, "The loiter circle shows no direction arrow");
     QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(arrow));
-    QVERIFY2(waitForCondition([&] { return !pattern->loiterClockwise()->rawValue().toBool(); }, 2000,
-                              QStringLiteral("direction flipped")),
+    QVERIFY2(waitForCondition([&] { return !pattern->loiterClockwise()->rawValue().toBool(); }, 2000, QStringLiteral("direction flipped")),
              "Clicking the direction arrow did not reverse the loiter direction");
 
     // Another item selected: the circle stays, without its handle and with arrows that no longer take clicks
     const double draggedRadius = pattern->loiterRadius()->rawValue().toDouble();
     controller->setCurrentPlanViewSeqNum(0, true /* force */);
-    QVERIFY2(
-        waitForCondition([&] { return !visibleItem(radiusHandleName); }, 2000, QStringLiteral("radius handle hidden")),
-        "The radius handle of an unselected landing pattern is still shown");
+    QVERIFY2(waitForCondition([&] { return !visibleItem(radiusHandleName); }, 2000, QStringLiteral("radius handle hidden")),
+             "The radius handle of an unselected landing pattern is still shown");
     QVERIFY2(visibleItem(rotationIndicatorName), "The loiter circle of an unselected landing pattern is not shown");
     QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(arrow));
     QVERIFY(!pattern->loiterClockwise()->rawValue().toBool());
@@ -1688,13 +1581,11 @@ void PlanPanelUITest::_testGeoMapLandingLoiterCircleEditsTheSelectedPattern()
 
     // Without a loiter the pattern has no circle
     pattern->useLoiterToAlt()->setRawValue(false);
-    QVERIFY2(
-        waitForCondition([&] { return !visibleItem(rotationIndicatorName); }, 2000, QStringLiteral("circle hidden")),
-        "A landing pattern without a loiter still shows a loiter circle");
+    QVERIFY2(waitForCondition([&] { return !visibleItem(rotationIndicatorName); }, 2000, QStringLiteral("circle hidden")),
+             "A landing pattern without a loiter still shows a loiter circle");
 }
 
-void PlanPanelUITest::_addGeoMapComplexItem(const QString& itemName, VisualMissionItem*& item,
-                                            const QString& visualsObjectName)
+void PlanPanelUITest::_addGeoMapComplexItem(const QString& itemName, VisualMissionItem*& item, const QString& visualsObjectName)
 {
     _startPlanPanel();
     if (QTest::currentTestFailed()) {
@@ -1710,11 +1601,9 @@ void PlanPanelUITest::_addGeoMapComplexItem(const QString& itemName, VisualMissi
     QVERIFY(controller);
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
-    item = controller->insertComplexMissionItem(itemName, map->property("center").value<QGeoCoordinate>(),
-                                                controller->visualItems()->count(), true /* makeCurrentItem */);
+    item = controller->insertComplexMissionItem(itemName, map->property("center").value<QGeoCoordinate>(), controller->visualItems()->count(), true /* makeCurrentItem */);
     QVERIFY2(item, qPrintable(QStringLiteral("The %1 was not inserted").arg(itemName)));
-    QVERIFY2(waitForCondition([&] { return !findGeoMapItems(map, visualsObjectName).isEmpty(); }, 3000,
-                              QStringLiteral("item visuals")),
+    QVERIFY2(waitForCondition([&] { return !findGeoMapItems(map, visualsObjectName).isEmpty(); }, 3000, QStringLiteral("item visuals")),
              qPrintable(QStringLiteral("The %1 has no visuals on the GeoMap").arg(itemName)));
 }
 
@@ -1735,10 +1624,8 @@ void PlanPanelUITest::_testGeoMapItemPolygonIsEditedOnlyWhileCurrent_data()
     QTest::addColumn<QString>("polygonProperty");
     QTest::addColumn<QString>("visualsName");
 
-    QTest::newRow("survey area") << QStringLiteral("Survey") << QStringLiteral("surveyAreaPolygon")
-                                 << QString::fromLatin1(kTransectVisuals);
-    QTest::newRow("structure polygon") << QStringLiteral("Structure Scan") << QStringLiteral("structurePolygon")
-                                       << QString::fromLatin1(kStructureScanVisuals);
+    QTest::newRow("survey area") << QStringLiteral("Survey") << QStringLiteral("surveyAreaPolygon") << QString::fromLatin1(kTransectVisuals);
+    QTest::newRow("structure polygon") << QStringLiteral("Structure Scan") << QStringLiteral("structurePolygon") << QString::fromLatin1(kStructureScanVisuals);
 }
 
 void PlanPanelUITest::_testGeoMapItemPolygonIsEditedOnlyWhileCurrent()
@@ -1765,14 +1652,12 @@ void PlanPanelUITest::_testGeoMapItemPolygonIsEditedOnlyWhileCurrent()
     QVERIFY2(findVisibleItem(_rootItem, QLatin1String(kPolygonToolbar), 2000), "The current item has no polygon tools");
 
     setSquareArea(polygon, map->property("center").value<QGeoCoordinate>(), 200);
-    QVERIFY2(waitForCondition([&] { return vertexHandles() == 4; }, 2000, QStringLiteral("vertex handles")),
-             "The polygon of the current item has no vertex handles");
+    QVERIFY2(waitForCondition([&] { return vertexHandles() == 4; }, 2000, QStringLiteral("vertex handles")), "The polygon of the current item has no vertex handles");
 
     // Another item is edited
     controller->setCurrentPlanViewSeqNum(item->sequenceNumber() - 1, true /* force */);
     QVERIFY(!item->isCurrentItem());
-    QVERIFY2(waitForCondition([&] { return vertexHandles() == 0; }, 2000, QStringLiteral("vertex handles hidden")),
-             "The polygon of an item that is not current can be edited");
+    QVERIFY2(waitForCondition([&] { return vertexHandles() == 0; }, 2000, QStringLiteral("vertex handles hidden")), "The polygon of an item that is not current can be edited");
     verifyVisibility(QLatin1String(kPolygonToolbar), false, QStringLiteral("polygon tools of an item not current"));
     if (QTest::currentTestFailed()) {
         return;
@@ -1789,15 +1674,12 @@ void PlanPanelUITest::_testGeoMapItemPolygonIsEditedOnlyWhileCurrent()
                  3000, QStringLiteral("entry marker")),
              "The item has no entry marker");
     QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(entryMarker));
-    QVERIFY2(waitForCondition([&] { return item->isCurrentItem(); }, 2000, QStringLiteral("item selected")),
-             "Clicking the entry marker did not select the item");
-    QVERIFY2(waitForCondition([&] { return vertexHandles() == 4; }, 2000, QStringLiteral("vertex handles again")),
-             "The polygon of the item selected again has no vertex handles");
+    QVERIFY2(waitForCondition([&] { return item->isCurrentItem(); }, 2000, QStringLiteral("item selected")), "Clicking the entry marker did not select the item");
+    QVERIFY2(waitForCondition([&] { return vertexHandles() == 4; }, 2000, QStringLiteral("vertex handles again")), "The polygon of the item selected again has no vertex handles");
 
     // Off the Mission tab no mission item is edited
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
-    QVERIFY2(waitForCondition([&] { return vertexHandles() == 0; }, 2000, QStringLiteral("vertex handles hidden")),
-             "The polygon can be edited outside the mission layer");
+    QVERIFY2(waitForCondition([&] { return vertexHandles() == 0; }, 2000, QStringLiteral("vertex handles hidden")), "The polygon can be edited outside the mission layer");
     verifyVisibility(QLatin1String(kPolygonToolbar), false, QStringLiteral("polygon tools off the Mission tab"));
 }
 
@@ -1830,28 +1712,22 @@ void PlanPanelUITest::_testGeoMapSurveyShowsAllTransectsOnlyWhileCurrent()
     survey->turnAroundDistance()->setRawValue(10);
     setSquareArea(survey->surveyAreaPolygon(), map->property("center").value<QGeoCoordinate>(), 400);
     // Four transects, each with its turnarounds: enough for every direction arrow
-    QVERIFY2(waitForCondition([&] { return survey->visualTransectPoints().count() >= 4 * 4; }, 3000,
-                              QStringLiteral("transects built")),
-             "The survey area did not get enough transects");
+    QVERIFY2(
+        waitForCondition([&] { return survey->visualTransectPoints().count() >= 4 * 4; }, 3000, QStringLiteral("transects built")), "The survey area did not get enough transects");
     const int pointCount = survey->visualTransectPoints().count();
     QVERIFY2(waitForCondition([&] { return drawnPoints() == pointCount; }, 3000, QStringLiteral("all transects")),
-             qPrintable(QStringLiteral("%1 of the %2 transect points of the current survey are drawn")
-                            .arg(drawnPoints())
-                            .arg(pointCount)));
-    QVERIFY2(waitForCondition([&] { return arrows() == 4; }, 2000, QStringLiteral("direction arrows")),
-             "The transects of the current survey have no direction arrows");
+             qPrintable(QStringLiteral("%1 of the %2 transect points of the current survey are drawn").arg(drawnPoints()).arg(pointCount)));
+    QVERIFY2(waitForCondition([&] { return arrows() == 4; }, 2000, QStringLiteral("direction arrows")), "The transects of the current survey have no direction arrows");
 
     // A survey that is not current only shows how it is entered and left
     controller->setCurrentPlanViewSeqNum(survey->sequenceNumber() - 1, true /* force */);
-    QVERIFY2(
-        waitForCondition([&] { return drawnPoints() == 4; }, 3000, QStringLiteral("entry and exit transects")),
-        qPrintable(QStringLiteral("%1 transect points of a survey that is not current are drawn").arg(drawnPoints())));
+    QVERIFY2(waitForCondition([&] { return drawnPoints() == 4; }, 3000, QStringLiteral("entry and exit transects")),
+             qPrintable(QStringLiteral("%1 transect points of a survey that is not current are drawn").arg(drawnPoints())));
     QCOMPARE(arrows(), 0);
 
     // Without turnarounds the mission path already enters and leaves at the area
     survey->turnAroundDistance()->setRawValue(0);
-    QVERIFY2(waitForCondition([&] { return drawnPoints() == 0; }, 3000, QStringLiteral("no transects")),
-             "A survey without turnarounds that is not current draws transects");
+    QVERIFY2(waitForCondition([&] { return drawnPoints() == 0; }, 3000, QStringLiteral("no transects")), "A survey without turnarounds that is not current draws transects");
 }
 
 void PlanPanelUITest::_testGeoMapSurveyTransectsFollowTheTerrainTheVehicleDoes()
@@ -1874,18 +1750,14 @@ void PlanPanelUITest::_testGeoMapSurveyTransectsFollowTheTerrainTheVehicleDoes()
     QVERIFY2(transects, "The survey visuals draw no transects");
 
     setSquareArea(survey->surveyAreaPolygon(), map->property("center").value<QGeoCoordinate>(), 1000);
-    QVERIFY2(waitForCondition([&] { return survey->visualTransectPoints().count() >= 4; }, 3000,
-                              QStringLiteral("transects built")),
-             "The survey area did not get transects");
+    QVERIFY2(waitForCondition([&] { return survey->visualTransectPoints().count() >= 4; }, 3000, QStringLiteral("transects built")), "The survey area did not get transects");
     const int pointCount = survey->visualTransectPoints().count();
-    QVERIFY2(waitForCondition([&] { return transects->coordinates().count() == pointCount; }, 3000,
-                              QStringLiteral("level transects")),
+    QVERIFY2(waitForCondition([&] { return transects->coordinates().count() == pointCount; }, 3000, QStringLiteral("level transects")),
              "A level survey is not drawn straight through its transect points");
 
     // The vehicle follows the terrain between the ends of a transect, which is all the plan has
     survey->cameraCalc()->setDistanceMode(QGroundControlQmlGlobal::AltitudeFrameTerrain);
-    QVERIFY2(waitForCondition([&] { return transects->coordinates().count() > (pointCount * 4); }, 3000,
-                              QStringLiteral("transects over the terrain")),
+    QVERIFY2(waitForCondition([&] { return transects->coordinates().count() > (pointCount * 4); }, 3000, QStringLiteral("transects over the terrain")),
              "A terrain frame survey is drawn straight between its transect points");
     const double distanceToSurface = survey->cameraCalc()->distanceToSurface()->rawValue().toDouble();
     // Highest above lowest drawn point, or -1 when a point is not at the survey's height over the terrain under it
@@ -1904,18 +1776,14 @@ void PlanPanelUITest::_testGeoMapSurveyTransectsFollowTheTerrainTheVehicleDoes()
         return highest - lowest;
     };
     // The terrain data arrives after the survey is drawn
-    QVERIFY2(
-        waitForCondition([&] { return climb() > 5.0; }, 5000, QStringLiteral("transects over the hills")),
-        qPrintable(
-            QStringLiteral("The transects climb %1 m over the hills (-1: not at the survey's height)").arg(climb())));
+    QVERIFY2(waitForCondition([&] { return climb() > 5.0; }, 5000, QStringLiteral("transects over the hills")),
+             qPrintable(QStringLiteral("The transects climb %1 m over the hills (-1: not at the survey's height)").arg(climb())));
 
     // A direction arrow is on a leg of the line as it is drawn over the hills, not on the straight line between the
     // ends of its transect. Counts the arrows, or -1 when one is elsewhere.
     const auto arrowsOnDrawnLegs = [&] {
         const QVariantList drawn = transects->coordinates();
-        const auto samePoint = [](const QGeoCoordinate& a, const QGeoCoordinate& b) {
-            return (a.distanceTo(b) < 0.01) && (qAbs(a.altitude() - b.altitude()) < 0.01);
-        };
+        const auto samePoint = [](const QGeoCoordinate& a, const QGeoCoordinate& b) { return (a.distanceTo(b) < 0.01) && (qAbs(a.altitude() - b.altitude()) < 0.01); };
         int arrows = 0;
         for (const QQuickItem* const arrow : findGeoMapItems(map, QStringLiteral("geoMapTransectArrow"))) {
             if (!arrow->isVisible()) {
@@ -1925,8 +1793,7 @@ void PlanPanelUITest::_testGeoMapSurveyTransectsFollowTheTerrainTheVehicleDoes()
             const QGeoCoordinate to = arrow->property("toCoord").value<QGeoCoordinate>();
             bool onLeg = false;
             for (qsizetype i = 0; ((i + 1) < drawn.count()) && !onLeg; i++) {
-                onLeg = samePoint(drawn[i].value<QGeoCoordinate>(), from) &&
-                        samePoint(drawn[i + 1].value<QGeoCoordinate>(), to);
+                onLeg = samePoint(drawn[i].value<QGeoCoordinate>(), from) && samePoint(drawn[i + 1].value<QGeoCoordinate>(), to);
             }
             if (!onLeg) {
                 return -1;
@@ -1936,8 +1803,7 @@ void PlanPanelUITest::_testGeoMapSurveyTransectsFollowTheTerrainTheVehicleDoes()
         return arrows;
     };
     QVERIFY2(waitForCondition([&] { return arrowsOnDrawnLegs() > 0; }, 3000, QStringLiteral("arrows on the transects")),
-             qPrintable(QStringLiteral("%1 direction arrows are on the drawn transects (-1: one is off them)")
-                            .arg(arrowsOnDrawnLegs())));
+             qPrintable(QStringLiteral("%1 direction arrows are on the drawn transects (-1: one is off them)").arg(arrowsOnDrawnLegs())));
 
     // The mission path arrives at the survey in the air where its first transect starts, not at the survey's height
     // above the terrain taken as an altitude
@@ -1955,10 +1821,8 @@ void PlanPanelUITest::_testGeoMapSurveyTransectsFollowTheTerrainTheVehicleDoes()
         return qQNaN();
     };
     QCOMPARE_GT(surface->terrainDataHeightAt(entry), distanceToSurface);
-    QVERIFY2(waitForCondition([&] { return qAbs(entryHeightAboveTerrain() - distanceToSurface) < 0.01; }, 3000,
-                              QStringLiteral("path to the survey entry")),
-             qPrintable(QStringLiteral("The mission path reaches the survey %1 m above the terrain")
-                            .arg(entryHeightAboveTerrain())));
+    QVERIFY2(waitForCondition([&] { return qAbs(entryHeightAboveTerrain() - distanceToSurface) < 0.01; }, 3000, QStringLiteral("path to the survey entry")),
+             qPrintable(QStringLiteral("The mission path reaches the survey %1 m above the terrain").arg(entryHeightAboveTerrain())));
 }
 
 void PlanPanelUITest::_testGeoMapMissionPathIsNotDrawnAcrossAComplexItem()
@@ -1972,9 +1836,7 @@ void PlanPanelUITest::_testGeoMapMissionPathIsNotDrawnAcrossAComplexItem()
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
     setSquareArea(survey->surveyAreaPolygon(), map->property("center").value<QGeoCoordinate>(), 400);
-    QVERIFY2(waitForCondition([&] { return survey->visualTransectPoints().count() >= 4; }, 3000,
-                              QStringLiteral("transects built")),
-             "The survey area did not get transects");
+    QVERIFY2(waitForCondition([&] { return survey->visualTransectPoints().count() >= 4; }, 3000, QStringLiteral("transects built")), "The survey area did not get transects");
 
     QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"), 3000);
     QVERIFY(missionPath);
@@ -2017,13 +1879,11 @@ void PlanPanelUITest::_testGeoMapTraceClicksOnlyAddVerticesOfTheTracedShape_data
     QTest::addColumn<QString>("traceButton");
     QTest::addColumn<QString>("visualsName");
 
-    QTest::newRow("survey area") << QStringLiteral("Survey") << QStringLiteral("surveyAreaPolygon")
-                                 << QStringLiteral("geoMapPolygonTrace") << QString::fromLatin1(kTransectVisuals);
-    QTest::newRow("corridor centerline") << QStringLiteral("Corridor Scan") << QStringLiteral("corridorPolyline")
-                                         << QStringLiteral("geoMapPolylineTrace")
+    QTest::newRow("survey area") << QStringLiteral("Survey") << QStringLiteral("surveyAreaPolygon") << QStringLiteral("geoMapPolygonTrace")
+                                 << QString::fromLatin1(kTransectVisuals);
+    QTest::newRow("corridor centerline") << QStringLiteral("Corridor Scan") << QStringLiteral("corridorPolyline") << QStringLiteral("geoMapPolylineTrace")
                                          << QString::fromLatin1(kTransectVisuals);
-    QTest::newRow("structure polygon") << QStringLiteral("Structure Scan") << QStringLiteral("structurePolygon")
-                                       << QStringLiteral("geoMapPolygonTrace")
+    QTest::newRow("structure polygon") << QStringLiteral("Structure Scan") << QStringLiteral("structurePolygon") << QStringLiteral("geoMapPolygonTrace")
                                        << QString::fromLatin1(kStructureScanVisuals);
 }
 
@@ -2060,8 +1920,7 @@ void PlanPanelUITest::_testGeoMapTraceClicksOnlyAddVerticesOfTheTracedShape()
     const QList<QPointF> fractions = {QPointF(0.45, 0.45), QPointF(0.55, 0.45), QPointF(0.5, 0.55)};
     for (int i = 0; i < fractions.count(); i++) {
         _clickMap(fractions[i].x(), fractions[i].y());
-        QVERIFY2(waitForCondition([&] { return vertexCount() == i + 1; }, 2000, QStringLiteral("traced")),
-                 "A map click did not add a vertex to the shape");
+        QVERIFY2(waitForCondition([&] { return vertexCount() == i + 1; }, 2000, QStringLiteral("traced")), "A map click did not add a vertex to the shape");
     }
     QCOMPARE(controller->visualItems()->count(), itemCount);
     QVERIFY2(item->isCurrentItem(), "Tracing moved the selection off the item");
@@ -2078,33 +1937,29 @@ void PlanPanelUITest::_testGeoMapTraceClicksOnlyAddVerticesOfTheTracedShape()
                  3000, QStringLiteral("item marker")),
              "The traced item has no marker");
     QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(marker));
-    QVERIFY2(waitForCondition([&] { return vertexCount() == fractions.count() + 1; }, 2000,
-                              QStringLiteral("traced on marker")),
+    QVERIFY2(waitForCondition([&] { return vertexCount() == fractions.count() + 1; }, 2000, QStringLiteral("traced on marker")),
              "A click on a marker of the item did not add a vertex to the shape");
     // Nor the home marker, or the split button of the leg that now arrives at the item
     QQuickItem* const homeMarker = findVisibleItem(_rootItem, QStringLiteral("planView_homeMarker"));
     QVERIFY(homeMarker);
     const int tracedCount = fractions.count() + 2;
     QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, itemWindowCenter(homeMarker));
-    QVERIFY2(waitForCondition([&] { return vertexCount() == tracedCount; }, 2000, QStringLiteral("traced on home")),
-             "A click on the home marker did not add a vertex to the shape");
+    QVERIFY2(
+        waitForCondition([&] { return vertexCount() == tracedCount; }, 2000, QStringLiteral("traced on home")), "A click on the home marker did not add a vertex to the shape");
     const QString splitIndicatorName = QStringLiteral("geoMapMissionSplitIndicator");
     QCOMPARE(visibleGeoMapItemCount(map, splitIndicatorName), 0);
     QCOMPARE(controller->visualItems()->count(), itemCount);
     QVERIFY2(item->isCurrentItem(), "Tracing over the markers moved the selection off the item");
 
     QVERIFY2(clickButton(traceButton), "Failed to click Done Tracing");
-    QVERIFY2(waitForCondition([&] { return !tracing(); }, 2000, QStringLiteral("tracing done")),
-             "Done Tracing did not end tracing");
+    QVERIFY2(waitForCondition([&] { return !tracing(); }, 2000, QStringLiteral("tracing done")), "Done Tracing did not end tracing");
     QCOMPARE(vertexCount(), tracedCount);
-    QVERIFY2(waitForCondition([&] { return visibleGeoMapItemCount(map, splitIndicatorName) == 1; }, 3000,
-                              QStringLiteral("split indicator")),
+    QVERIFY2(waitForCondition([&] { return visibleGeoMapItemCount(map, splitIndicatorName) == 1; }, 3000, QStringLiteral("split indicator")),
              "The leg to the traced item has no split button once the trace is done");
 
     // The Waypoint tool takes the map clicks again
     _clickMap(0.6, 0.65);
-    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == itemCount + 1; }, 2000,
-                              QStringLiteral("waypoint added")),
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == itemCount + 1; }, 2000, QStringLiteral("waypoint added")),
              "A map click after tracing did not add a waypoint");
     QCOMPARE(vertexCount(), tracedCount);
 }
@@ -2137,8 +1992,7 @@ void PlanPanelUITest::_testGeoMapCorridorCenterlineIsEditedOnlyWhileCurrent()
     // A new corridor has no centerline: the polyline tools are what gives it one, and the area polygon that follows
     // the centerline brings no polygon tools of its own
     QCOMPARE(centerline->count(), 0);
-    QVERIFY2(findVisibleItem(_rootItem, QLatin1String(kPolylineToolbar), 2000),
-             "The current corridor has no polyline tools");
+    QVERIFY2(findVisibleItem(_rootItem, QLatin1String(kPolylineToolbar), 2000), "The current corridor has no polyline tools");
     verifyVisibility(QLatin1String(kPolygonToolbar), false, QStringLiteral("polygon tools of a corridor"));
     if (QTest::currentTestFailed()) {
         return;
@@ -2146,11 +2000,8 @@ void PlanPanelUITest::_testGeoMapCorridorCenterlineIsEditedOnlyWhileCurrent()
 
     const QGeoCoordinate center = map->property("center").value<QGeoCoordinate>();
     centerline->appendVertices({center.atDistanceAndAzimuth(100, 180), center.atDistanceAndAzimuth(100, 0)});
-    QVERIFY2(waitForCondition([&] { return vertexHandles() == 2; }, 2000, QStringLiteral("vertex handles")),
-             "The centerline of the current corridor has no vertex handles");
-    QVERIFY2(waitForCondition([&] { return corridor->corridorBoundaries().count() > 0; }, 2000,
-                              QStringLiteral("boundaries")),
-             "The centerline got no corridor boundaries");
+    QVERIFY2(waitForCondition([&] { return vertexHandles() == 2; }, 2000, QStringLiteral("vertex handles")), "The centerline of the current corridor has no vertex handles");
+    QVERIFY2(waitForCondition([&] { return corridor->corridorBoundaries().count() > 0; }, 2000, QStringLiteral("boundaries")), "The centerline got no corridor boundaries");
 
     // The split handle halfway along the only segment inserts a vertex there
     const auto splitHandles = [&] { return findGeoMapItems(map, QStringLiteral("geoMapPolylineSplitHandle")); };
@@ -2158,20 +2009,16 @@ void PlanPanelUITest::_testGeoMapCorridorCenterlineIsEditedOnlyWhileCurrent()
              qPrintable(QStringLiteral("%1 split handles for 1 segment").arg(splitHandles().count())));
     QQuickItem* const handle = splitHandles().first();
     const QGeoCoordinate midpoint = handle->property("coordinate").value<QGeoCoordinate>();
-    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier,
-                      handle->mapToScene(handle->property("anchorPoint").toPointF()).toPoint());
-    QVERIFY2(waitForCondition([&] { return centerline->count() == 3; }, 2000, QStringLiteral("vertex inserted")),
-             "Clicking the split handle did not insert a vertex");
-    QVERIFY2(centerline->vertexCoordinate(1).distanceTo(midpoint) < 1.0,
-             "The vertex was not inserted at the split handle");
+    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, handle->mapToScene(handle->property("anchorPoint").toPointF()).toPoint());
+    QVERIFY2(waitForCondition([&] { return centerline->count() == 3; }, 2000, QStringLiteral("vertex inserted")), "Clicking the split handle did not insert a vertex");
+    QVERIFY2(centerline->vertexCoordinate(1).distanceTo(midpoint) < 1.0, "The vertex was not inserted at the split handle");
 
     // Another item is edited
     controller->setCurrentPlanViewSeqNum(corridor->sequenceNumber() - 1, true /* force */);
     QVERIFY(!corridor->isCurrentItem());
-    QVERIFY2(waitForCondition([&] { return vertexHandles() == 0; }, 2000, QStringLiteral("vertex handles hidden")),
-             "The centerline of a corridor that is not current can be edited");
-    verifyVisibility(QLatin1String(kPolylineToolbar), false,
-                     QStringLiteral("polyline tools of a corridor not current"));
+    QVERIFY2(
+        waitForCondition([&] { return vertexHandles() == 0; }, 2000, QStringLiteral("vertex handles hidden")), "The centerline of a corridor that is not current can be edited");
+    verifyVisibility(QLatin1String(kPolylineToolbar), false, QStringLiteral("polyline tools of a corridor not current"));
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -2212,21 +2059,19 @@ void PlanPanelUITest::_testGeoMapCorridorAreaIsDrawnAroundItsHoles()
     QVERIFY(map);
     const QGeoCoordinate center = map->property("center").value<QGeoCoordinate>();
     corridor->corridorWidth()->setRawValue(width);
-    QList<QGeoCoordinate> centerline = {center.atDistanceAndAzimuth(150, 225), center.atDistanceAndAzimuth(150, 315),
-                                        center.atDistanceAndAzimuth(150, 45), center.atDistanceAndAzimuth(150, 135)};
+    QList<QGeoCoordinate> centerline = {
+        center.atDistanceAndAzimuth(150, 225), center.atDistanceAndAzimuth(150, 315), center.atDistanceAndAzimuth(150, 45), center.atDistanceAndAzimuth(150, 135)};
     if (loop) {
         centerline.append(centerline.first());
     }
     corridor->corridorPolyline()->appendVertices(centerline);
-    QVERIFY2(waitForCondition([&] { return corridor->corridorBoundaries().count() == holeCount + 1; }, 3000,
-                              QStringLiteral("corridor boundaries")),
+    QVERIFY2(waitForCondition([&] { return corridor->corridorBoundaries().count() == holeCount + 1; }, 3000, QStringLiteral("corridor boundaries")),
              qPrintable(QStringLiteral("The corridor has %1 boundaries").arg(corridor->corridorBoundaries().count())));
 
     if (!areaFromBoundaries) {
         const auto areas = findGeoMapItems(map, QStringLiteral("geoMapTransectAreaRings"));
         QCOMPARE(areas.count(), 1);
-        QVERIFY2(!areas.first()->isVisible() && areas.first()->property("coordinates").toList().isEmpty(),
-                 "The centerline of a single pass is drawn as an area");
+        QVERIFY2(!areas.first()->isVisible() && areas.first()->property("coordinates").toList().isEmpty(), "The centerline of a single pass is drawn as an area");
         return;
     }
 
@@ -2236,9 +2081,7 @@ void PlanPanelUITest::_testGeoMapCorridorAreaIsDrawnAroundItsHoles()
                  [&] {
                      const auto areas = findGeoMapItems(map, QStringLiteral("geoMapTransectAreaRings"));
                      area = areas.isEmpty() ? nullptr : areas.first();
-                     return area && area->isVisible() &&
-                            (area->property("coordinates").toList().count() ==
-                             corridor->corridorBoundaries().first().toList().count());
+                     return area && area->isVisible() && (area->property("coordinates").toList().count() == corridor->corridorBoundaries().first().toList().count());
                  },
                  3000, QStringLiteral("corridor area")),
              "The corridor area is not drawn from its outer boundary");
@@ -2256,8 +2099,7 @@ void PlanPanelUITest::_testGeoMapCorridorAreaIsDrawnAroundItsHoles()
         }
         return nullptr;
     };
-    QVERIFY2(waitForCondition([&] { return areaGeometry() && (areaGeometry()->holes().count() == holeCount); }, 3000,
-                              QStringLiteral("holes of the draped area")),
+    QVERIFY2(waitForCondition([&] { return areaGeometry() && (areaGeometry()->holes().count() == holeCount); }, 3000, QStringLiteral("holes of the draped area")),
              "The holes of the corridor area did not reach its draped geometry");
     const QVariantList holes = areaGeometry()->holes();
     for (const QVariant& hole : holes) {
@@ -2292,21 +2134,16 @@ void PlanPanelUITest::_testGeoMapCorridorPolylineToolsReshapeTheCenterline()
         // Basic is what gives a new corridor its centerline: a line in the part of the map that is in view
         QCOMPARE(centerline->count(), 0);
         QVERIFY2(clickButton(QStringLiteral("geoMapPolylineBasic")), "Failed to click Basic");
-        QVERIFY2(waitForCondition([&] { return centerline->count() == 2; }, 2000, QStringLiteral("new centerline")),
-                 "Basic did not start over with a line of two vertices");
+        QVERIFY2(waitForCondition([&] { return centerline->count() == 2; }, 2000, QStringLiteral("new centerline")), "Basic did not start over with a line of two vertices");
         QCOMPARE_GT(centerline->vertexCoordinate(0).distanceTo(centerline->vertexCoordinate(1)), 10.0);
         const QRectF viewport = map->property("centerViewport").toRectF();
         for (int i = 0; i < centerline->count(); i++) {
             QVariant point;
-            QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, point),
-                                      Q_ARG(QVariant, QVariant::fromValue(centerline->vertexCoordinate(i))),
-                                      Q_ARG(QVariant, false));
-            QVERIFY2(viewport.contains(point.toPointF()),
-                     qPrintable(QStringLiteral("Vertex %1 of the new centerline is out of view").arg(i)));
+            QMetaObject::invokeMethod(
+                map, "fromCoordinate", Q_RETURN_ARG(QVariant, point), Q_ARG(QVariant, QVariant::fromValue(centerline->vertexCoordinate(i))), Q_ARG(QVariant, false));
+            QVERIFY2(viewport.contains(point.toPointF()), qPrintable(QStringLiteral("Vertex %1 of the new centerline is out of view").arg(i)));
         }
-        QVERIFY2(waitForCondition([&] { return !corridor->visualTransectPoints().isEmpty(); }, 3000,
-                                  QStringLiteral("transects built")),
-                 "The new centerline got no transects");
+        QVERIFY2(waitForCondition([&] { return !corridor->visualTransectPoints().isEmpty(); }, 3000, QStringLiteral("transects built")), "The new centerline got no transects");
         return;
     }
 
@@ -2316,8 +2153,7 @@ void PlanPanelUITest::_testGeoMapCorridorPolylineToolsReshapeTheCenterline()
     QCOMPARE(visuals.count(), 1);
     auto* const transects = visuals.first()->findChild<GeoMapProjectedPath*>(QStringLiteral("geoMapTransects"));
     QVERIFY2(transects, "The corridor visuals draw no transects");
-    QVERIFY2(waitForCondition([&] { return !transects->coordinates().isEmpty(); }, 3000, QStringLiteral("transects")),
-             "The transects of the current corridor are not drawn");
+    QVERIFY2(waitForCondition([&] { return !transects->coordinates().isEmpty(); }, 3000, QStringLiteral("transects")), "The transects of the current corridor are not drawn");
     // Looked up each time: nothing here keeps a handle alive across a change to the centerline
     const auto firstVertexHandle = [&]() -> QQuickItem* {
         for (QQuickItem* const item : findGeoMapItems(map, QLatin1String(kPolylineVertexHandle))) {
@@ -2327,11 +2163,8 @@ void PlanPanelUITest::_testGeoMapCorridorPolylineToolsReshapeTheCenterline()
         }
         return nullptr;
     };
-    QVERIFY2(waitForCondition([&] { return firstVertexHandle() != nullptr; }, 2000, QStringLiteral("vertex handle")),
-             "The first vertex of the centerline has no handle");
-    const auto segmentLengths = [&] {
-        return visibleGeoMapItemCount(map, QStringLiteral("geoMapPolylineSegmentLength"));
-    };
+    QVERIFY2(waitForCondition([&] { return firstVertexHandle() != nullptr; }, 2000, QStringLiteral("vertex handle")), "The first vertex of the centerline has no handle");
+    const auto segmentLengths = [&] { return visibleGeoMapItemCount(map, QStringLiteral("geoMapPolylineSegmentLength")); };
     const QGeoCoordinate original = centerline->vertexCoordinate(0);
 
     const QPoint start = itemWindowCenter(firstVertexHandle());
@@ -2343,17 +2176,13 @@ void PlanPanelUITest::_testGeoMapCorridorPolylineToolsReshapeTheCenterline()
     }
     // The corridor is only rebuilt when the drag ends: until then the length of the segments shows instead of the
     // transects of the centerline as it was
-    QVERIFY2(waitForCondition([&] { return centerline->vertexDrag() && segmentLengths() == 1; }, 2000,
-                              QStringLiteral("segment length while dragging")),
+    QVERIFY2(waitForCondition([&] { return centerline->vertexDrag() && segmentLengths() == 1; }, 2000, QStringLiteral("segment length while dragging")),
              qPrintable(QStringLiteral("%1 segment lengths show while dragging").arg(segmentLengths())));
-    QVERIFY2(
-        waitForCondition([&] { return transects->coordinates().isEmpty(); }, 2000, QStringLiteral("transects hidden")),
-        "The transects of the centerline as it was show during the drag");
+    QVERIFY2(waitForCondition([&] { return transects->coordinates().isEmpty(); }, 2000, QStringLiteral("transects hidden")),
+             "The transects of the centerline as it was show during the drag");
     QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, start + delta);
 
-    QVERIFY2(waitForCondition([&] { return !centerline->vertexDrag() && segmentLengths() == 0; }, 2000,
-                              QStringLiteral("drag ended")),
-             "The centerline was left in its drag state");
+    QVERIFY2(waitForCondition([&] { return !centerline->vertexDrag() && segmentLengths() == 0; }, 2000, QStringLiteral("drag ended")), "The centerline was left in its drag state");
     QCOMPARE_GT(centerline->vertexCoordinate(0).distanceTo(original), 5.0);
     QVERIFY2(waitForCondition(
                  [&] {
@@ -2362,9 +2191,7 @@ void PlanPanelUITest::_testGeoMapCorridorPolylineToolsReshapeTheCenterline()
                  },
                  2000, QStringLiteral("handle dragged")),
              "The dragged vertex did not end up under the cursor");
-    QVERIFY2(waitForCondition([&] { return !transects->coordinates().isEmpty(); }, 3000,
-                              QStringLiteral("transects rebuilt")),
-             "The transects were not drawn again after the drag");
+    QVERIFY2(waitForCondition([&] { return !transects->coordinates().isEmpty(); }, 3000, QStringLiteral("transects rebuilt")), "The transects were not drawn again after the drag");
 }
 
 void PlanPanelUITest::_addGeoMapStructureScan(StructureScanComplexItem*& structureScan)
@@ -2383,9 +2210,7 @@ void PlanPanelUITest::_setSquareStructurePolygon(StructureScanComplexItem* struc
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
     setSquareArea(structureScan->structurePolygon(), map->property("center").value<QGeoCoordinate>(), 200);
-    QVERIFY2(waitForCondition([&] { return structureScan->flightPolygon()->count() >= 4; }, 2000,
-                              QStringLiteral("flight polygon")),
-             "The structure polygon got no flight polygon");
+    QVERIFY2(waitForCondition([&] { return structureScan->flightPolygon()->count() >= 4; }, 2000, QStringLiteral("flight polygon")), "The structure polygon got no flight polygon");
 }
 
 void PlanPanelUITest::_testGeoMapStructureScanIsDrawnAtTheAltitudesFlown_data()
@@ -2455,10 +2280,7 @@ void PlanPanelUITest::_testGeoMapStructureScanIsDrawnAtTheAltitudesFlown()
                  },
                  3000, QStringLiteral("marker")),
              "The structure scan has no marker");
-    const auto homeAltitude = [&] {
-        return marker->property("coordinate").value<QGeoCoordinate>().altitude() -
-               structureScan->entranceAlt()->rawValue().toDouble();
-    };
+    const auto homeAltitude = [&] { return marker->property("coordinate").value<QGeoCoordinate>().altitude() - structureScan->entranceAlt()->rawValue().toDouble(); };
 
     // Altitude above home of each line drawn, with how many points are drawn there
     const auto drawnAltitudes = [&] {
@@ -2480,29 +2302,22 @@ void PlanPanelUITest::_testGeoMapStructureScanIsDrawnAtTheAltitudesFlown()
         }
         return points;
     };
-    QVERIFY2(waitForCondition([&] { return drawnAltitudes().count() == flownAltitudes.count(); }, 3000,
-                              QStringLiteral("layers drawn")),
-             qPrintable(QStringLiteral("Lines are drawn at %1 altitudes for the entrance and %2 layers")
-                            .arg(drawnAltitudes().count())
-                            .arg(layers)));
+    QVERIFY2(waitForCondition([&] { return drawnAltitudes().count() == flownAltitudes.count(); }, 3000, QStringLiteral("layers drawn")),
+             qPrintable(QStringLiteral("Lines are drawn at %1 altitudes for the entrance and %2 layers").arg(drawnAltitudes().count()).arg(layers)));
     const QMap<int, int> drawn = drawnAltitudes();
     const int ringPoints = structureScan->flightPolygon()->count() + 1;
     for (const double altitude : std::as_const(flownAltitudes)) {
         const int points = drawn.value(qRound(altitude * 100));
         const bool isEntrance = qAbs(altitude - structureScan->entranceAlt()->rawValue().toDouble()) < 0.01;
         // A layer is the closed flight polygon; the entrance is one end of the way up or down to the layers
-        QVERIFY2(isEntrance ? (points >= 1) : (points >= ringPoints),
-                 qPrintable(QStringLiteral("%1 points are drawn %2 m above home").arg(points).arg(altitude)));
+        QVERIFY2(isEntrance ? (points >= 1) : (points >= ringPoints), qPrintable(QStringLiteral("%1 points are drawn %2 m above home").arg(points).arg(altitude)));
     }
 
     // PR 15546 review: the lines are in the scene like the mission path, where the terrain hides what is behind it
     const auto* const geometry = qobject_cast<FlightPathGeometry*>(flightPath->property("_geometry").value<QObject*>());
     QVERIFY2(geometry, "The flight path is not drawn in the scene");
-    QVERIFY2(waitForCondition([&] { return geometry->pointCount() == drawnPointCount(); }, 2000,
-                              QStringLiteral("path in the scene")),
-             qPrintable(QStringLiteral("%1 of the %2 points of the flight path are in the scene")
-                            .arg(geometry->pointCount())
-                            .arg(drawnPointCount())));
+    QVERIFY2(waitForCondition([&] { return geometry->pointCount() == drawnPointCount(); }, 2000, QStringLiteral("path in the scene")),
+             qPrintable(QStringLiteral("%1 of the %2 points of the flight path are in the scene").arg(geometry->pointCount()).arg(drawnPointCount())));
 }
 
 void PlanPanelUITest::_testGeoMapDimmedStructureScanIsOneOutlineFromAbove()
@@ -2555,16 +2370,12 @@ void PlanPanelUITest::_testGeoMapDimmedStructureScanIsOneOutlineFromAbove()
     // PR 15546 review: blended on each other, the layers of a dimmed scan would not look dimmed
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
     QVERIFY2(waitForCondition([&] { return drawnPoints() == ringPoints; }, 3000, QStringLiteral("one outline")),
-             qPrintable(QStringLiteral("%1 points are drawn for the %2 of the outline of a dimmed scan in 2D")
-                            .arg(drawnPoints())
-                            .arg(ringPoints)));
+             qPrintable(QStringLiteral("%1 points are drawn for the %2 of the outline of a dimmed scan in 2D").arg(drawnPoints()).arg(ringPoints)));
 
     // Tilted, the layers are apart again
     camera->setMode(GeoMapCamera::Mode::Mode3D);
-    QVERIFY2(
-        waitForCondition([&] { return drawnPoints() == allPoints; }, 3000, QStringLiteral("layers drawn in 3D")),
-        qPrintable(
-            QStringLiteral("%1 points are drawn for %2 layers of a dimmed scan in 3D").arg(drawnPoints()).arg(layers)));
+    QVERIFY2(waitForCondition([&] { return drawnPoints() == allPoints; }, 3000, QStringLiteral("layers drawn in 3D")),
+             qPrintable(QStringLiteral("%1 points are drawn for %2 layers of a dimmed scan in 3D").arg(drawnPoints()).arg(layers)));
 }
 
 void PlanPanelUITest::_testGeoMapStructureScanShowsItsDirectionOnlyWhileCurrent_data()
@@ -2605,9 +2416,8 @@ void PlanPanelUITest::_testGeoMapStructureScanShowsItsDirectionOnlyWhileCurrent(
     QCOMPARE_GT(structureScan->layers()->rawValue().toInt(), 1);
 
     // One arrow where the first layer is entered and one where the last layer is left
-    QVERIFY2(
-        waitForCondition([&] { return visibleArrows().count() == 2; }, 3000, QStringLiteral("direction arrows")),
-        qPrintable(QStringLiteral("%1 direction arrows on the current structure scan").arg(visibleArrows().count())));
+    QVERIFY2(waitForCondition([&] { return visibleArrows().count() == 2; }, 3000, QStringLiteral("direction arrows")),
+             qPrintable(QStringLiteral("%1 direction arrows on the current structure scan").arg(visibleArrows().count())));
     const QGeoCoordinate entry = structureScan->coordinate();
     // The arrows are told apart by the leg they are on, not by the order they are found in
     const auto arrowWithEndAtEntry = [&](const char* endProperty) -> QQuickItem* {
@@ -2627,8 +2437,7 @@ void PlanPanelUITest::_testGeoMapStructureScanShowsItsDirectionOnlyWhileCurrent(
     const QGeoCoordinate lastLegEnd = exitArrow->property("toCoord").value<QGeoCoordinate>();
     // The scan starts on the layer at one end of the structure and ends on the one at the other end
     const double climb = lastLegEnd.altitude() - firstLegStart.altitude();
-    QVERIFY2(startFromTop ? (climb < -1.0) : (climb > 1.0),
-             qPrintable(QStringLiteral("The arrows mark a scan that climbs %1 m").arg(climb)));
+    QVERIFY2(startFromTop ? (climb < -1.0) : (climb > 1.0), qPrintable(QStringLiteral("The arrows mark a scan that climbs %1 m").arg(climb)));
     // Both layers are flown the same way around
     const int vertexCount = structureScan->flightPolygon()->count();
     int entryVertex = -1;
@@ -2639,15 +2448,13 @@ void PlanPanelUITest::_testGeoMapStructureScanShowsItsDirectionOnlyWhileCurrent(
     }
     QCOMPARE_GE(entryVertex, 0);
     const QGeoCoordinate next = structureScan->flightPolygon()->vertexCoordinate((entryVertex + 1) % vertexCount);
-    const QGeoCoordinate previous =
-        structureScan->flightPolygon()->vertexCoordinate((entryVertex + vertexCount - 1) % vertexCount);
+    const QGeoCoordinate previous = structureScan->flightPolygon()->vertexCoordinate((entryVertex + vertexCount - 1) % vertexCount);
     QCOMPARE_LT(entryArrow->property("toCoord").value<QGeoCoordinate>().distanceTo(next), 0.01);
     QCOMPARE_LT(exitArrow->property("fromCoord").value<QGeoCoordinate>().distanceTo(previous), 0.01);
 
     // Another item is edited
     controller->setCurrentPlanViewSeqNum(structureScan->sequenceNumber() - 1, true /* force */);
-    QVERIFY2(waitForCondition([&] { return visibleArrows().isEmpty(); }, 2000, QStringLiteral("arrows hidden")),
-             "A structure scan that is not current shows direction arrows");
+    QVERIFY2(waitForCondition([&] { return visibleArrows().isEmpty(); }, 2000, QStringLiteral("arrows hidden")), "A structure scan that is not current shows direction arrows");
 }
 
 void PlanPanelUITest::_testGeoMapStructureScanArrowsAreHiddenBehindTerrain()
@@ -2665,8 +2472,7 @@ void PlanPanelUITest::_testGeoMapStructureScanArrowsAreHiddenBehindTerrain()
     QVERIFY2(camera, "GeoMapCamera not found");
     auto* const surface = map->findChild<SurfacePatchModel*>(QStringLiteral("geoMapPatchModel"));
     QVERIFY2(surface, "The map has no surface model");
-    auto* const homeAltitudeFact =
-        controller->visualItems()->value<VisualMissionItem*>(0)->property("plannedHomePositionAltitude").value<Fact*>();
+    auto* const homeAltitudeFact = controller->visualItems()->value<VisualMissionItem*>(0)->property("plannedHomePositionAltitude").value<Fact*>();
     QVERIFY(homeAltitudeFact);
     const auto shownChevrons = [&] {
         int shown = 0;
@@ -2688,8 +2494,7 @@ void PlanPanelUITest::_testGeoMapStructureScanArrowsAreHiddenBehindTerrain()
     const double terrainHeight = surface->terrainHeightAt(structureScan->coordinate());
     homeAltitudeFact->setRawValue(terrainHeight);
     camera->setMode(GeoMapCamera::Mode::Mode3D);
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000,
-                              QStringLiteral("3D transition")),
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000, QStringLiteral("3D transition")),
              "The camera did not finish the transition to 3D");
     QVERIFY2(waitForCondition([&] { return shownChevrons() == 2; }, 3000, QStringLiteral("direction arrows")),
              qPrintable(QStringLiteral("%1 direction arrows on a scan above the terrain").arg(shownChevrons())));
@@ -2704,8 +2509,7 @@ void PlanPanelUITest::_testGeoMapStructureScanArrowsAreHiddenBehindTerrain()
         const double fraction = arrow->property("fraction").toDouble();
         const QGeoCoordinate legPoint = from.atDistanceAndAzimuth(from.distanceTo(to) * fraction, from.azimuthTo(to));
         const double altitude = from.altitude() + ((to.altitude() - from.altitude()) * fraction);
-        const auto projected = camera->worldToScreen(TileMath::geoToWorld(legPoint),
-                                                     altitude * scene->verticalScale() * scene->terrainScale());
+        const auto projected = camera->worldToScreen(TileMath::geoToWorld(legPoint), altitude * scene->verticalScale() * scene->terrainScale());
         const auto* const chevron = arrow->findChild<QQuickItem*>(QStringLiteral("geoMapSegmentArrowChevron"));
         if (!projected || !chevron) {
             return qInf();
@@ -2716,10 +2520,8 @@ void PlanPanelUITest::_testGeoMapStructureScanArrowsAreHiddenBehindTerrain()
     // Close enough for a leg to be seen in perspective
     camera->setDistance(1000.0);
     for (const QQuickItem* const arrow : findGeoMapItems(map, QStringLiteral("geoMapStructureScanArrow"))) {
-        QVERIFY2(waitForCondition([&] { return chevronOffItsLegPoint(arrow) < 0.5; }, 3000,
-                                  QStringLiteral("chevron on its leg point")),
-                 qPrintable(QStringLiteral("A chevron is %1 px off the point of its leg that the terrain is checked at")
-                                .arg(chevronOffItsLegPoint(arrow))));
+        QVERIFY2(waitForCondition([&] { return chevronOffItsLegPoint(arrow) < 0.5; }, 3000, QStringLiteral("chevron on its leg point")),
+                 qPrintable(QStringLiteral("A chevron is %1 px off the point of its leg that the terrain is checked at").arg(chevronOffItsLegPoint(arrow))));
     }
 
     // PR 15546 review: the terrain hides the path of a scan flown under it, and its arrows with it. Every layer is
@@ -2737,10 +2539,8 @@ void PlanPanelUITest::_testGeoMapStructureScanArrowsAreHiddenBehindTerrain()
     QVERIFY2(waitForCondition([&] { return shownChevrons() == 2; }, 3000, QStringLiteral("arrows off the map")),
              qPrintable(QStringLiteral("%1 direction arrows left unchecked off the map").arg(shownChevrons())));
     camera->setCenter(center);
-    QVERIFY2(
-        waitForCondition([&] { return shownChevrons() == 0; }, 3000, QStringLiteral("arrows hidden again")),
-        qPrintable(
-            QStringLiteral("%1 direction arrows on a scan under the terrain, back on the map").arg(shownChevrons())));
+    QVERIFY2(waitForCondition([&] { return shownChevrons() == 0; }, 3000, QStringLiteral("arrows hidden again")),
+             qPrintable(QStringLiteral("%1 direction arrows on a scan under the terrain, back on the map").arg(shownChevrons())));
 
     // Flat, the map has nothing in front of anything
     camera->setMode(GeoMapCamera::Mode::Mode2D);
@@ -2781,10 +2581,7 @@ void PlanPanelUITest::_testGeoMapMissionPathMeetsTheStructureScanMarker()
     // sea level.
     constexpr double homeAltitude = 123.0;
     if (homeAltitudeKnown) {
-        auto* const homeAltitudeFact = controller->visualItems()
-                                           ->value<VisualMissionItem*>(0)
-                                           ->property("plannedHomePositionAltitude")
-                                           .value<Fact*>();
+        auto* const homeAltitudeFact = controller->visualItems()->value<VisualMissionItem*>(0)->property("plannedHomePositionAltitude").value<Fact*>();
         QVERIFY(homeAltitudeFact);
         homeAltitudeFact->setRawValue(homeAltitude);
         QCOMPARE(controller->plannedHomePosition().altitude(), homeAltitude);
@@ -2812,15 +2609,11 @@ void PlanPanelUITest::_testGeoMapMissionPathMeetsTheStructureScanMarker()
         const QQuickItem* const marker = visibleGeoMapMissionLabel(map, structureScan->sequenceNumber());
         return marker ? marker->property("coordinate").value<QGeoCoordinate>().altitude() : qQNaN();
     };
-    QVERIFY2(waitForCondition([&] { return qAbs(pathAltitudeAtEntry() - markerAltitude()) < 0.01; }, 3000,
-                              QStringLiteral("path at the marker")),
-             qPrintable(QStringLiteral("The mission path arrives at %1 m and the marker is at %2 m")
-                            .arg(pathAltitudeAtEntry())
-                            .arg(markerAltitude())));
+    QVERIFY2(waitForCondition([&] { return qAbs(pathAltitudeAtEntry() - markerAltitude()) < 0.01; }, 3000, QStringLiteral("path at the marker")),
+             qPrintable(QStringLiteral("The mission path arrives at %1 m and the marker is at %2 m").arg(pathAltitudeAtEntry()).arg(markerAltitude())));
     QCOMPARE(qIsNaN(structureScan->amslEntryAlt()), !homeAltitudeKnown);
     if (homeAltitudeKnown) {
-        QCOMPARE_LT(qAbs(markerAltitude() - (homeAltitude + structureScan->entranceAlt()->rawValue().toDouble())),
-                    0.01);
+        QCOMPARE_LT(qAbs(markerAltitude() - (homeAltitude + structureScan->entranceAlt()->rawValue().toDouble())), 0.01);
     }
 }
 
@@ -2842,12 +2635,14 @@ void PlanPanelUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg()
     QFETCH(bool, steepLegIn3D);
 
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _buildMission(2);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     // Disarm the Waypoint tool so that only the split indicator can insert an item
     QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to disarm the Waypoint tool");
 
@@ -2883,37 +2678,31 @@ void PlanPanelUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg()
         QVERIFY(previous && climbTo);
         climbTo->altitude()->setRawValue(previous->altitude()->rawValue().toDouble() + 400.0);
         climbTo->setCoordinate(previous->coordinate());
-        QVERIFY2(waitForCondition([&] { return !indicatorVisible(); }, 3000, QStringLiteral("split indicator hidden")),
-                 "The split indicator shows on a leg with no length on screen");
+        QVERIFY2(
+            waitForCondition([&] { return !indicatorVisible(); }, 3000, QStringLiteral("split indicator hidden")), "The split indicator shows on a leg with no length on screen");
 
         auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
         QVERIFY2(camera, "GeoMapCamera not found");
         camera->setMode(GeoMapCamera::Mode::Mode3D);
-        QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000,
-                                  QStringLiteral("3D tilt")),
-                 "The camera did not tilt into 3D");
-        QVERIFY2(waitForCondition(indicatorVisible, 3000, QStringLiteral("split indicator shown in 3D")),
-                 "The split indicator is not shown on a climb that is long on screen in 3D");
+        QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000, QStringLiteral("3D tilt")), "The camera did not tilt into 3D");
+        QVERIFY2(
+            waitForCondition(indicatorVisible, 3000, QStringLiteral("split indicator shown in 3D")), "The split indicator is not shown on a climb that is long on screen in 3D");
 
         // Halfway up the climb, clear of the markers at its two ends
         const auto* const climb = controller->property("splitSegment").value<FlightPathSegment*>();
         QVERIFY(climb);
         QVERIFY(qAbs(climb->coord2AMSLAlt() - climb->coord1AMSLAlt() - 400.0) < 0.01);
-        const double shownAltitude =
-            findGeoMapItems(map, indicatorName).first()->property("coordinate").value<QGeoCoordinate>().altitude();
-        QVERIFY2(qAbs(shownAltitude - (climb->coord1AMSLAlt() + 200.0)) < 0.01,
-                 qPrintable(QStringLiteral("The split indicator is at %1 m on a climb from %2 m to %3 m")
-                                .arg(shownAltitude)
-                                .arg(climb->coord1AMSLAlt())
-                                .arg(climb->coord2AMSLAlt())));
+        const double shownAltitude = findGeoMapItems(map, indicatorName).first()->property("coordinate").value<QGeoCoordinate>().altitude();
+        QVERIFY2(
+            qAbs(shownAltitude - (climb->coord1AMSLAlt() + 200.0)) < 0.01,
+            qPrintable(QStringLiteral("The split indicator is at %1 m on a climb from %2 m to %3 m").arg(shownAltitude).arg(climb->coord1AMSLAlt()).arg(climb->coord2AMSLAlt())));
         return;
     }
     if (invalidEditorValue) {
         QQuickItem* editorField = nullptr;
         QVERIFY2(waitForCondition(
                      [&] {
-                         editorField = findFactTextField(
-                             findVisibleItem(_rootItem, QStringLiteral("planPanel_inspectorEditor"), 0));
+                         editorField = findFactTextField(findVisibleItem(_rootItem, QStringLiteral("planPanel_inspectorEditor"), 0));
                          return editorField != nullptr;
                      },
                      2000, QStringLiteral("editor field")),
@@ -2928,35 +2717,34 @@ void PlanPanelUITest::_testSplitIndicatorInsertsWaypointOnTheCurrentLeg()
     }
     QVERIFY2(clickButton(indicatorName), "Failed to click the split indicator");
 
-    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == itemCount + 1; }, 2000,
-                              QStringLiteral("waypoint inserted")),
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == itemCount + 1; }, 2000, QStringLiteral("waypoint inserted")),
              "Clicking the split indicator did not insert a waypoint");
     // The new waypoint is in the middle of the leg, before the item the leg arrived at, and is the one being edited
     VisualMissionItem* const inserted = controller->visualItems()->value<VisualMissionItem*>(itemCount - 1);
     QVERIFY(inserted);
     QCOMPARE(controller->visualItems()->value<VisualMissionItem*>(itemCount), current);
-    QVERIFY2(inserted->coordinate().distanceTo(midpoint) < 1.0,
-             qPrintable(QStringLiteral("Inserted %1 m from the middle of the leg")
-                            .arg(inserted->coordinate().distanceTo(midpoint))));
+    QVERIFY2(
+        inserted->coordinate().distanceTo(midpoint) < 1.0, qPrintable(QStringLiteral("Inserted %1 m from the middle of the leg").arg(inserted->coordinate().distanceTo(midpoint))));
     QCOMPARE(controller->currentPlanViewItem(), inserted);
 }
 
 void PlanPanelUITest::_testGeoMapRallyMarkerClickSelectsPoint()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     _setHome();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     RallyPointController* const rally = _planMasterController()->rallyPointController();
     QVERIFY2(rally->supported(), "Offline vehicle should support rally points");
     QVERIFY2(_selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
     _clickMap(0.3, 0.4);
     _clickMap(0.45, 0.6);
-    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 2; }, 2000, QStringLiteral("points added")),
-             "Map clicks did not add rally points");
+    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 2; }, 2000, QStringLiteral("points added")), "Map clicks did not add rally points");
     QObject* const first = rally->points()->get(0);
     QCOMPARE(rally->currentRallyPoint(), rally->points()->get(1));
 
@@ -2964,11 +2752,9 @@ void PlanPanelUITest::_testGeoMapRallyMarkerClickSelectsPoint()
     QVERIFY(map);
     const QPointF point = mapScreenPoint(map, first->property("coordinate").value<QGeoCoordinate>());
     QVERIFY2(QRectF(QPointF(0, 0), map->size()).contains(point), "The rally point is not on screen");
-    QVERIFY2(clickItemFraction(QStringLiteral("planView_map"), point.x() / map->width(), point.y() / map->height()),
-             "Failed to click the rally point marker");
+    QVERIFY2(clickItemFraction(QStringLiteral("planView_map"), point.x() / map->width(), point.y() / map->height()), "Failed to click the rally point marker");
 
-    QVERIFY2(waitForCondition([&] { return rally->currentRallyPoint() == first; }, 2000,
-                              QStringLiteral("marker selects point")),
+    QVERIFY2(waitForCondition([&] { return rally->currentRallyPoint() == first; }, 2000, QStringLiteral("marker selects point")),
              "Clicking the rally point marker did not select the point");
     QCOMPARE(rally->points()->count(), 2);
 }
@@ -2990,19 +2776,20 @@ void PlanPanelUITest::_testGeoMapRallyMarkerDragMovesOnlyTheCurrentPoint()
     const bool expectMove = dragCurrentPoint && (tab == QStringLiteral("rally"));
 
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     _setHome();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     RallyPointController* const rally = _planMasterController()->rallyPointController();
     QVERIFY2(rally->supported(), "Offline vehicle should support rally points");
     QVERIFY2(_selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
     _clickMap(0.3, 0.4);
     _clickMap(0.45, 0.6);
-    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 2; }, 2000, QStringLiteral("points added")),
-             "Map clicks did not add rally points");
+    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 2; }, 2000, QStringLiteral("points added")), "Map clicks did not add rally points");
     if (tab != QStringLiteral("rally")) {
         QVERIFY2(_selectTab(tab), "Failed to open the tab");
     }
@@ -3014,9 +2801,7 @@ void PlanPanelUITest::_testGeoMapRallyMarkerDragMovesOnlyTheCurrentPoint()
 
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
-    const auto windowPoint = [&](const QGeoCoordinate& coordinate) {
-        return map->mapToScene(mapScreenPoint(map, coordinate)).toPoint();
-    };
+    const auto windowPoint = [&](const QGeoCoordinate& coordinate) { return map->mapToScene(mapScreenPoint(map, coordinate)).toPoint(); };
     const auto targetCoordinate = [&]() { return target->property("coordinate").value<QGeoCoordinate>(); };
 
     const QGeoCoordinate before = targetCoordinate();
@@ -3027,23 +2812,18 @@ void PlanPanelUITest::_testGeoMapRallyMarkerDragMovesOnlyTheCurrentPoint()
     dragMouse(start, start + delta);
 
     if (expectMove) {
-        QVERIFY2(waitForCondition([&] { return targetCoordinate().distanceTo(before) > 1.0; }, 2000,
-                                  QStringLiteral("point moved")),
+        QVERIFY2(waitForCondition([&] { return targetCoordinate().distanceTo(before) > 1.0; }, 2000, QStringLiteral("point moved")),
                  "Dragging the current point's marker did not move the point");
         // The marker ends up under the cursor, with the point's altitude untouched
         const QPoint end = windowPoint(targetCoordinate());
         QVERIFY2((end - (start + delta)).manhattanLength() <= 4,
-                 qPrintable(QStringLiteral("Marker ended at %1,%2 instead of under the cursor at %3,%4")
-                                .arg(end.x())
-                                .arg(end.y())
-                                .arg(start.x() + delta.x())
-                                .arg(start.y() + delta.y())));
+                 qPrintable(
+                     QStringLiteral("Marker ended at %1,%2 instead of under the cursor at %3,%4").arg(end.x()).arg(end.y()).arg(start.x() + delta.x()).arg(start.y() + delta.y())));
         QVERIFY(qFuzzyCompare(targetCoordinate().altitude(), before.altitude()));
         QCOMPARE(rally->currentRallyPoint(), target);
     } else {
         // The press went to the map gesture: the map followed the cursor and the point stayed put
-        QVERIFY2(waitForCondition([&] { return (windowPoint(before) - start).manhattanLength() > 20; }, 2000,
-                                  QStringLiteral("map panned")),
+        QVERIFY2(waitForCondition([&] { return (windowPoint(before) - start).manhattanLength() > 20; }, 2000, QStringLiteral("map panned")),
                  "Dragging a marker that is not draggable did not pan the map");
         QVERIFY2(targetCoordinate().distanceTo(before) < 0.01, "Dragging a non-current marker moved its point");
     }
@@ -3054,25 +2834,26 @@ void PlanPanelUITest::_addGeoMapRallyPoint(QQuickItem*& marker)
 {
     marker = nullptr;
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _clickMap(0.4, 0.5);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     MissionController* const controller = _missionController();
     QVERIFY(controller);
-    QVERIFY2(waitForCondition([&] { return controller->homePositionSet(); }, 2000, QStringLiteral("home set")),
-             "Map click on the Plan tab did not set home");
+    QVERIFY2(waitForCondition([&] { return controller->homePositionSet(); }, 2000, QStringLiteral("home set")), "Map click on the Plan tab did not set home");
 
     RallyPointController* const rally = _planMasterController()->rallyPointController();
     QVERIFY2(rally->supported(), "Offline vehicle should support rally points");
     QVERIFY2(_selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
     _clickMap(0.5, 0.5);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
-    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 1; }, 2000, QStringLiteral("point added")),
-             "Map click did not add a rally point");
+    }
+    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 1; }, 2000, QStringLiteral("point added")), "Map click did not add a rally point");
 
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
@@ -3094,17 +2875,12 @@ void PlanPanelUITest::_testGeoMapRallyMarkerHeightFollowsFirmwareAndFrame_data()
     QTest::addColumn<bool>("onGround");
 
     // A PX4 rally altitude is the ground elevation, an ArduPilot one a flight altitude
-    QTest::newRow("px4 point lies on the terrain")
-        << int(QGCMAVLink::FirmwareClassPX4) << int(QGroundControlQmlGlobal::AltitudeFrameRelative) << 50.0 << true;
-    QTest::newRow("ardupilot relative point floats above home")
-        << int(QGCMAVLink::FirmwareClassArduPilot) << int(QGroundControlQmlGlobal::AltitudeFrameRelative) << 50.0
-        << false;
+    QTest::newRow("px4 point lies on the terrain") << int(QGCMAVLink::FirmwareClassPX4) << int(QGroundControlQmlGlobal::AltitudeFrameRelative) << 50.0 << true;
+    QTest::newRow("ardupilot relative point floats above home") << int(QGCMAVLink::FirmwareClassArduPilot) << int(QGroundControlQmlGlobal::AltitudeFrameRelative) << 50.0 << false;
     QTest::newRow("ardupilot amsl point floats at its altitude")
-        << int(QGCMAVLink::FirmwareClassArduPilot) << int(QGroundControlQmlGlobal::AltitudeFrameAbsolute) << 900.0
-        << false;
+        << int(QGCMAVLink::FirmwareClassArduPilot) << int(QGroundControlQmlGlobal::AltitudeFrameAbsolute) << 900.0 << false;
     QTest::newRow("ardupilot terrain point floats above the terrain")
-        << int(QGCMAVLink::FirmwareClassArduPilot) << int(QGroundControlQmlGlobal::AltitudeFrameTerrain) << 50.0
-        << false;
+        << int(QGCMAVLink::FirmwareClassArduPilot) << int(QGroundControlQmlGlobal::AltitudeFrameTerrain) << 50.0 << false;
 }
 
 void PlanPanelUITest::_testGeoMapRallyMarkerHeightFollowsFirmwareAndFrame()
@@ -3124,12 +2900,12 @@ void PlanPanelUITest::_testGeoMapRallyMarkerHeightFollowsFirmwareAndFrame()
 
     QQuickItem* marker = nullptr;
     _addGeoMapRallyPoint(marker);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QCOMPARE(marker->property("groundMarker").toBool(), onGround);
-    QCOMPARE(marker->property("altitudeMode").toInt(),
-             int(onGround ? GeoMapItem::AltitudeMode::ClampToGround : GeoMapItem::AltitudeMode::Absolute));
+    QCOMPARE(marker->property("altitudeMode").toInt(), int(onGround ? GeoMapItem::AltitudeMode::ClampToGround : GeoMapItem::AltitudeMode::Absolute));
     if (onGround) {
         return;
     }
@@ -3147,23 +2923,20 @@ void PlanPanelUITest::_testGeoMapRallyMarkerHeightFollowsFirmwareAndFrame()
     QVERIFY(controller);
     const auto expectedAltitude = [&]() {
         switch (frame) {
-            case QGroundControlQmlGlobal::AltitudeFrameAbsolute:
-                return altitude;
-            case QGroundControlQmlGlobal::AltitudeFrameTerrain: {
-                double terrainHeight = qQNaN();
-                QMetaObject::invokeMethod(surfaceModel, "terrainHeightAt", Q_RETURN_ARG(double, terrainHeight),
-                                          Q_ARG(QGeoCoordinate, point->coordinate()));
-                return terrainHeight + altitude;
-            }
-            default:
-                return controller->plannedHomePosition().altitude() + altitude;
+        case QGroundControlQmlGlobal::AltitudeFrameAbsolute:
+            return altitude;
+        case QGroundControlQmlGlobal::AltitudeFrameTerrain: {
+            double terrainHeight = qQNaN();
+            QMetaObject::invokeMethod(surfaceModel, "terrainHeightAt", Q_RETURN_ARG(double, terrainHeight), Q_ARG(QGeoCoordinate, point->coordinate()));
+            return terrainHeight + altitude;
+        }
+        default:
+            return controller->plannedHomePosition().altitude() + altitude;
         }
     };
     const auto markerAltitude = [&]() { return marker->property("coordinate").value<QGeoCoordinate>().altitude(); };
-    QVERIFY2(waitForCondition([&] { return qAbs(markerAltitude() - expectedAltitude()) < 0.01; }, 2000,
-                              QStringLiteral("marker altitude")),
-             qPrintable(
-                 QStringLiteral("Marker drawn at %1 m instead of %2 m").arg(markerAltitude()).arg(expectedAltitude())));
+    QVERIFY2(waitForCondition([&] { return qAbs(markerAltitude() - expectedAltitude()) < 0.01; }, 2000, QStringLiteral("marker altitude")),
+             qPrintable(QStringLiteral("Marker drawn at %1 m instead of %2 m").arg(markerAltitude()).arg(expectedAltitude())));
 }
 
 void PlanPanelUITest::_testGeoMapRallyGroundMarkingMatchesMarkerSize_data()
@@ -3173,13 +2946,10 @@ void PlanPanelUITest::_testGeoMapRallyGroundMarkingMatchesMarkerSize_data()
     QTest::addColumn<double>("altitude");  // NaN: the default altitude
     QTest::addColumn<double>("zoomLevel");
 
-    QTest::newRow("px4 ground circle") << int(QGCMAVLink::FirmwareClassPX4)
-                                       << QStringLiteral("geoMapGroundMarkerCircle") << qQNaN() << 15.0;
-    QTest::newRow("ardupilot drop shadow")
-        << int(QGCMAVLink::FirmwareClassArduPilot) << QStringLiteral("geoMapDropShadow") << qQNaN() << 15.0;
+    QTest::newRow("px4 ground circle") << int(QGCMAVLink::FirmwareClassPX4) << QStringLiteral("geoMapGroundMarkerCircle") << qQNaN() << 15.0;
+    QTest::newRow("ardupilot drop shadow") << int(QGCMAVLink::FirmwareClassArduPilot) << QStringLiteral("geoMapDropShadow") << qQNaN() << 15.0;
     // The shadow is much farther from the camera than the marker it belongs to
-    QTest::newRow("ardupilot drop shadow under a high point close up")
-        << int(QGCMAVLink::FirmwareClassArduPilot) << QStringLiteral("geoMapDropShadow") << 400.0 << 18.0;
+    QTest::newRow("ardupilot drop shadow under a high point close up") << int(QGCMAVLink::FirmwareClassArduPilot) << QStringLiteral("geoMapDropShadow") << 400.0 << 18.0;
 }
 
 void PlanPanelUITest::_testGeoMapRallyGroundMarkingMatchesMarkerSize()
@@ -3199,8 +2969,9 @@ void PlanPanelUITest::_testGeoMapRallyGroundMarkingMatchesMarkerSize()
 
     QQuickItem* marker = nullptr;
     _addGeoMapRallyPoint(marker);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
@@ -3214,8 +2985,7 @@ void PlanPanelUITest::_testGeoMapRallyGroundMarkingMatchesMarkerSize()
     auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
     QVERIFY2(camera, "GeoMapCamera not found");
     camera->setMode(GeoMapCamera::Mode::Mode3D);
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000,
-                              QStringLiteral("3D transition")),
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000, QStringLiteral("3D transition")),
              "The camera did not finish the transition to 3D");
 
     const QList<QQuickItem*> markings = findGeoMapItems(marker, markingName);
@@ -3239,11 +3009,8 @@ void PlanPanelUITest::_testGeoMapRallyGroundMarkingMatchesMarkerSize()
     };
     const qreal markerSize = marker->property("_indicatorSize").toReal();
     QVERIFY(markerSize > 0);
-    QVERIFY2(
-        waitForCondition([&] { return qAbs(markingWidth() - markerSize) < markerSize * 0.1; }, 3000,
-                         QStringLiteral("marking size")),
-        qPrintable(
-            QStringLiteral("%1 is %2 px wide, the marker %3 px").arg(markingName).arg(markingWidth()).arg(markerSize)));
+    QVERIFY2(waitForCondition([&] { return qAbs(markingWidth() - markerSize) < markerSize * 0.1; }, 3000, QStringLiteral("marking size")),
+             qPrintable(QStringLiteral("%1 is %2 px wide, the marker %3 px").arg(markingName).arg(markingWidth()).arg(markerSize)));
 }
 
 void PlanPanelUITest::_testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCursor_data()
@@ -3274,10 +3041,10 @@ void PlanPanelUITest::_testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCursor
         firmwareFact->setRawValue(QGCMAVLink::FirmwareClassArduPilot);
         QQuickItem* rallyMarker = nullptr;
         _addGeoMapRallyPoint(rallyMarker);
-        if (QTest::currentTestFailed())
+        if (QTest::currentTestFailed()) {
             return;
-        auto* const point =
-            qobject_cast<RallyPoint*>(_planMasterController()->rallyPointController()->points()->get(0));
+        }
+        auto* const point = qobject_cast<RallyPoint*>(_planMasterController()->rallyPointController()->points()->get(0));
         QVERIFY(point);
         point->setAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrameTerrain);
         point->altitude()->setRawValue(50.0);
@@ -3285,14 +3052,16 @@ void PlanPanelUITest::_testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCursor
         findMarker = [rallyMarker] { return rallyMarker; };
     } else {
         _startPlanPanel();
-        if (QTest::currentTestFailed())
+        if (QTest::currentTestFailed()) {
             return;
+        }
         MissionController* const controller = _missionController();
         QVERIFY(controller);
         controller->setGlobalAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain);
         _buildMission(2);
-        if (QTest::currentTestFailed())
+        if (QTest::currentTestFailed()) {
             return;
+        }
         // Disarm the Waypoint tool so a marker press can only select or drag
         QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to disarm the Waypoint tool");
         VisualMissionItem* const target = controller->currentPlanViewItem();
@@ -3321,14 +3090,12 @@ void PlanPanelUITest::_testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCursor
     QVERIFY(map->setProperty("zoomLevel", 17.0));
     QVERIFY(map->setProperty("center", QVariant::fromValue(targetCoordinate())));
     camera->setMode(GeoMapCamera::Mode::Mode3D);
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000,
-                              QStringLiteral("3D transition")),
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000, QStringLiteral("3D transition")),
              "The camera did not finish the transition to 3D");
 
     const auto markerPoint = [&]() {
         QQuickItem* const marker = findMarker();
-        return marker ? marker->mapToScene(QPointF(marker->width() / 2, marker->height() / 2)).toPoint()
-                      : QPoint(-1, -1);
+        return marker ? marker->mapToScene(QPointF(marker->width() / 2, marker->height() / 2)).toPoint() : QPoint(-1, -1);
     };
     // The rebuilt surface takes a moment to be there for the pick to find
     QVERIFY2(waitForCondition(
@@ -3347,9 +3114,7 @@ void PlanPanelUITest::_testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCursor
     QTest::mouseMove(_window, start + delta);
     QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, start + delta);
 
-    QVERIFY2(waitForCondition([&] { return targetCoordinate().distanceTo(before) > 1.0; }, 2000,
-                              QStringLiteral("marker moved")),
-             "Dragging the current marker did not move it");
+    QVERIFY2(waitForCondition([&] { return targetCoordinate().distanceTo(before) > 1.0; }, 2000, QStringLiteral("marker moved")), "Dragging the current marker did not move it");
     // Half a second after it moves, a waypoint asks QGC's terrain query for its altitude. The unit test terrain
     // answering it has no debug hills and would take the marker off them, so that answer is dropped: the marker
     // is checked where the drag left it, at its height above the hills. The marker is usually there before an
@@ -3360,38 +3125,35 @@ void PlanPanelUITest::_testGeoMapTerrainRelativeDragKeepsTheMarkerUnderTheCursor
     bool terrainAnswerDropped = true;
     const auto markerUnderCursor = [&] {
         if (waypoint && !qIsNaN(waypoint->amslEntryAlt())) {
-            terrainAnswerDropped =
-                QMetaObject::invokeMethod(waypoint, "_terrainHeightsReceived", Q_ARG(TerrainHeights, TerrainHeights()));
+            terrainAnswerDropped = QMetaObject::invokeMethod(waypoint, "_terrainHeightsReceived", Q_ARG(TerrainHeights, TerrainHeights()));
         }
         end = markerPoint();
         // A failed invoke ends the wait: it is reported below
         return !terrainAnswerDropped || (end - (start + delta)).manhattanLength() <= 6;
     };
-    QVERIFY2(waitForCondition(markerUnderCursor, 5000, QStringLiteral("marker under the cursor")),
-             qPrintable(QStringLiteral("Marker ended at %1,%2 instead of under the cursor at %3,%4")
-                            .arg(end.x())
-                            .arg(end.y())
-                            .arg(start.x() + delta.x())
-                            .arg(start.y() + delta.y())));
+    QVERIFY2(
+        waitForCondition(markerUnderCursor, 5000, QStringLiteral("marker under the cursor")),
+        qPrintable(QStringLiteral("Marker ended at %1,%2 instead of under the cursor at %3,%4").arg(end.x()).arg(end.y()).arg(start.x() + delta.x()).arg(start.y() + delta.y())));
     QVERIFY2(terrainAnswerDropped, "VisualMissionItem::_terrainHeightsReceived(TerrainHeights) could not be invoked");
 }
 
 void PlanPanelUITest::_testGeoMapMarkerShowsWhileTerrainAltitudePending()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     MissionController* const controller = _missionController();
     QVERIFY(controller);
     // Calculated above terrain altitudes have no AMSL altitude until a terrain query answers
     controller->setGlobalAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain);
     _buildMission(2);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
-    VisualMissionItem* const waypoint =
-        controller->visualItems()->value<VisualMissionItem*>(controller->visualItems()->count() - 1);
+    VisualMissionItem* const waypoint = controller->visualItems()->value<VisualMissionItem*>(controller->visualItems()->count() - 1);
     QVERIFY(waypoint);
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
@@ -3399,8 +3161,7 @@ void PlanPanelUITest::_testGeoMapMarkerShowsWhileTerrainAltitudePending()
     const std::function<QQuickItem*(QQuickItem*)> findMarker = [&](QQuickItem* parent) -> QQuickItem* {
         const auto children = parent->childItems();
         for (QQuickItem* const child : children) {
-            if (child->objectName() == QStringLiteral("geoMapWaypointMarker") &&
-                child->property("item").value<QObject*>() == waypoint) {
+            if (child->objectName() == QStringLiteral("geoMapWaypointMarker") && child->property("item").value<QObject*>() == waypoint) {
                 return child;
             }
             if (QQuickItem* const found = findMarker(child)) {
@@ -3410,20 +3171,16 @@ void PlanPanelUITest::_testGeoMapMarkerShowsWhileTerrainAltitudePending()
         return nullptr;
     };
     QQuickItem* marker = nullptr;
-    QVERIFY2(waitForCondition([&] { return (marker = findMarker(map)) != nullptr; }, 3000,
-                              QStringLiteral("waypoint marker created")),
-             "No marker was created for the waypoint");
+    QVERIFY2(waitForCondition([&] { return (marker = findMarker(map)) != nullptr; }, 3000, QStringLiteral("waypoint marker created")), "No marker was created for the waypoint");
 
     // The direction arrows show once every altitude of their segment is known, and not while one is pending
     const auto arrowsVisible = [&](bool visible) {
         const auto arrows = findGeoMapItems(map, QStringLiteral("geoMapDirectionArrow"));
-        return !arrows.isEmpty() && std::all_of(arrows.cbegin(), arrows.cend(),
-                                                [&](QQuickItem* arrow) { return arrow->isVisible() == visible; });
+        return !arrows.isEmpty() && std::all_of(arrows.cbegin(), arrows.cend(), [&](QQuickItem* arrow) { return arrow->isVisible() == visible; });
     };
-    QVERIFY2(
-        waitForCondition([&] { return !qIsNaN(waypoint->property("amslEntryAlt").toDouble()) && arrowsVisible(true); },
-                         8000, QStringLiteral("direction arrows with known altitudes")),
-        "The direction arrows are not shown once the terrain altitudes are known");
+    QVERIFY2(waitForCondition(
+                 [&] { return !qIsNaN(waypoint->property("amslEntryAlt").toDouble()) && arrowsVisible(true); }, 8000, QStringLiteral("direction arrows with known altitudes")),
+             "The direction arrows are not shown once the terrain altitudes are known");
 
     // Back to waiting on the terrain query
     QVERIFY(QMetaObject::invokeMethod(waypoint, "_terrainHeightsReceived", Q_ARG(TerrainHeights, TerrainHeights())));
@@ -3440,8 +3197,7 @@ void PlanPanelUITest::_testGeoMapMarkerShowsWhileTerrainAltitudePending()
             return false;
         }
         double terrainHeight = qQNaN();
-        const bool queried = QMetaObject::invokeMethod(
-            surfaceModel, "terrainHeightAt", Q_RETURN_ARG(double, terrainHeight), Q_ARG(QGeoCoordinate, coordinate));
+        const bool queried = QMetaObject::invokeMethod(surfaceModel, "terrainHeightAt", Q_RETURN_ARG(double, terrainHeight), Q_ARG(QGeoCoordinate, coordinate));
         return queried && (coordinate.altitude() - terrainHeight) >= 1.0;
     };
     QVERIFY2(markerStandsOnTerrain(), "The waypoint marker is not drawn on the terrain while its altitude is pending");
@@ -3451,21 +3207,17 @@ void PlanPanelUITest::_testGeoMapMarkerShowsWhileTerrainAltitudePending()
     const QGeoCoordinate waypointCoordinate = waypoint->coordinate();
     const auto terrainHeightAt = [&](const QGeoCoordinate& coordinate) {
         double terrainHeight = qQNaN();
-        QMetaObject::invokeMethod(surfaceModel, "terrainHeightAt", Q_RETURN_ARG(double, terrainHeight),
-                                  Q_ARG(QGeoCoordinate, coordinate));
+        QMetaObject::invokeMethod(surfaceModel, "terrainHeightAt", Q_RETURN_ARG(double, terrainHeight), Q_ARG(QGeoCoordinate, coordinate));
         return terrainHeight;
     };
-    QVERIFY2(waitForCondition([&] { return terrainHeightAt(waypointCoordinate) >= 5.0; }, 3000,
-                              QStringLiteral("hills under the waypoint")),
+    QVERIFY2(waitForCondition([&] { return terrainHeightAt(waypointCoordinate) >= 5.0; }, 3000, QStringLiteral("hills under the waypoint")),
              "The debug hills did not raise the terrain under the waypoint");
     const double heightAboveTerrain = qvariant_cast<Fact*>(waypoint->property("altitude"))->rawValue().toDouble();
     const auto standsAboveTerrain = [&](const QGeoCoordinate& coordinate, double bias) {
         return qAbs(coordinate.altitude() + bias - terrainHeightAt(coordinate) - heightAboveTerrain) < 0.5;
     };
-    QVERIFY2(
-        waitForCondition([&] { return standsAboveTerrain(marker->property("coordinate").value<QGeoCoordinate>(), 0); },
-                         3000, QStringLiteral("marker follows the terrain")),
-        "The waypoint marker did not follow the terrain that arrived while its altitude is pending");
+    QVERIFY2(waitForCondition([&] { return standsAboveTerrain(marker->property("coordinate").value<QGeoCoordinate>(), 0); }, 3000, QStringLiteral("marker follows the terrain")),
+             "The waypoint marker did not follow the terrain that arrived while its altitude is pending");
 
     QQuickItem* const missionPath = findVisibleItem(_rootItem, QStringLiteral("geoMapMissionPath"), 3000);
     QVERIFY(missionPath);
@@ -3475,8 +3227,7 @@ void PlanPanelUITest::_testGeoMapMarkerShowsWhileTerrainAltitudePending()
         for (const QVariant& point : points) {
             const QVariantMap pointMap = point.toMap();
             const QGeoCoordinate coordinate = pointMap.value(QStringLiteral("coordinate")).value<QGeoCoordinate>();
-            if (pointMap.value(QStringLiteral("pendingAmsl")).toBool() &&
-                coordinate.distanceTo(waypointCoordinate) < 1.0) {
+            if (pointMap.value(QStringLiteral("pendingAmsl")).toBool() && coordinate.distanceTo(waypointCoordinate) < 1.0) {
                 return standsAboveTerrain(coordinate, bias);
             }
         }
@@ -3489,18 +3240,19 @@ void PlanPanelUITest::_testGeoMapMarkerShowsWhileTerrainAltitudePending()
 void PlanPanelUITest::_testGeoMapMissionPathReturnsToPlannedHome()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _buildMission(1);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     MissionController* const controller = _missionController();
     QVERIFY(controller);
     const int itemCount = controller->visualItems()->count();
-    const QGeoCoordinate lastWaypoint =
-        controller->visualItems()->value<VisualMissionItem*>(itemCount - 1)->coordinate();
+    const QGeoCoordinate lastWaypoint = controller->visualItems()->value<VisualMissionItem*>(itemCount - 1)->coordinate();
     QVERIFY(controller->insertLandItem(lastWaypoint, itemCount));
     const QGeoCoordinate plannedHome = controller->plannedHomePosition();
     QVERIFY(plannedHome.isValid());
@@ -3509,21 +3261,17 @@ void PlanPanelUITest::_testGeoMapMissionPathReturnsToPlannedHome()
     QVERIFY(missionPath);
     const auto routeEnd = [&] {
         const QVariantList points = missionPath->property("_routePoints").toList();
-        return points.isEmpty() ? QGeoCoordinate()
-                                : points.last().toMap().value(QStringLiteral("coordinate")).value<QGeoCoordinate>();
+        return points.isEmpty() ? QGeoCoordinate() : points.last().toMap().value(QStringLiteral("coordinate")).value<QGeoCoordinate>();
     };
     // The offline editing vehicle has no home position of its own, only the planned one
-    QVERIFY2(waitForCondition([&] { return routeEnd().isValid() && routeEnd().distanceTo(plannedHome) < 0.5; }, 3000,
-                              QStringLiteral("route returns home")),
+    QVERIFY2(waitForCondition([&] { return routeEnd().isValid() && routeEnd().distanceTo(plannedHome) < 0.5; }, 3000, QStringLiteral("route returns home")),
              "The route of a mission ending in Return does not go back to the planned home");
 
     // A multirotor flies home level and descends over it
     QVERIFY(_planMasterController()->controllerVehicle()->multiRotor());
     const QVariantList points = missionPath->property("_routePoints").toList();
     QVERIFY(points.count() >= 3);
-    const auto coordinateAt = [&](qsizetype index) {
-        return points[index].toMap().value(QStringLiteral("coordinate")).value<QGeoCoordinate>();
-    };
+    const auto coordinateAt = [&](qsizetype index) { return points[index].toMap().value(QStringLiteral("coordinate")).value<QGeoCoordinate>(); };
     const QGeoCoordinate level = coordinateAt(points.count() - 2);
     QVERIFY2(level.distanceTo(plannedHome) < 0.5, "The return leg does not end over the planned home");
     QCOMPARE(level.altitude(), coordinateAt(points.count() - 3).altitude());
@@ -3540,12 +3288,14 @@ void PlanPanelUITest::_testGeoMapMissionPathClimbsOverHome()
     firmwareFact->setRawValue(QGCMAVLink::FirmwareClassArduPilot);
 
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _buildMission(1);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     // An ArduPilot takeoff has no coordinate, so the route climbs straight up over home to the takeoff altitude
     MissionController* const controller = _missionController();
@@ -3566,11 +3316,9 @@ void PlanPanelUITest::_testGeoMapMissionPathClimbsOverHome()
         }
         const QGeoCoordinate ground = points[0].toMap().value(QStringLiteral("coordinate")).value<QGeoCoordinate>();
         const QGeoCoordinate top = points[1].toMap().value(QStringLiteral("coordinate")).value<QGeoCoordinate>();
-        return (ground.distanceTo(plannedHome) < 0.5) && (top.distanceTo(plannedHome) < 0.5) &&
-               (qAbs(top.altitude() - takeoff->amslExitAlt()) < 0.01);
+        return (ground.distanceTo(plannedHome) < 0.5) && (top.distanceTo(plannedHome) < 0.5) && (qAbs(top.altitude() - takeoff->amslExitAlt()) < 0.01);
     };
-    QVERIFY2(waitForCondition(climbsOverHome, 3000, QStringLiteral("climb over home")),
-             "The route does not climb over home to the takeoff altitude");
+    QVERIFY2(waitForCondition(climbsOverHome, 3000, QStringLiteral("climb over home")), "The route does not climb over home to the takeoff altitude");
 }
 
 void PlanPanelUITest::_testGeoMapMissionPathDropsTheCurveOfADeletedSpline()
@@ -3584,12 +3332,14 @@ void PlanPanelUITest::_testGeoMapMissionPathDropsTheCurveOfADeletedSpline()
     firmwareFact->setRawValue(QGCMAVLink::FirmwareClassArduPilot);
 
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _buildMission(3);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     // home(0) takeoff(1) wp(2) spline(3) wp(4)
     MissionController* const controller = _missionController();
@@ -3613,37 +3363,26 @@ void PlanPanelUITest::_testGeoMapMissionPathDropsTheCurveOfADeletedSpline()
         }
         return static_cast<int>(path.toMap().value(QStringLiteral("coordinates")).toList().count());
     };
-    const auto routePointCount = [&] {
-        return static_cast<int>(missionPath->property("_routePoints").toList().count());
-    };
+    const auto routePointCount = [&] { return static_cast<int>(missionPath->property("_routePoints").toList().count()); };
     QVERIFY2(waitForCondition(
-                 [&] {
-                     return !controller->splinePathFrom(waypoint).isEmpty() &&
-                            (expectedPointCount() > routePointCount()) && (drawnPointCount() == expectedPointCount());
-                 },
-                 3000, QStringLiteral("curve drawn")),
+                 [&] { return !controller->splinePathFrom(waypoint).isEmpty() && (expectedPointCount() > routePointCount()) && (drawnPointCount() == expectedPointCount()); }, 3000,
+                 QStringLiteral("curve drawn")),
              "The spline leg is not drawn as a curve");
 
     // The path is redrawn before the segments catch up with the deletion: it must not draw the old curve meanwhile
     int mostDrawnPoints = 0;
     const QMetaObject::Connection drawnConnection =
-        connect(geometry, &FlightPathGeometry::pointCountChanged, this,
-                [&] { mostDrawnPoints = std::max(mostDrawnPoints, drawnPointCount()); });
+        connect(geometry, &FlightPathGeometry::pointCountChanged, this, [&] { mostDrawnPoints = std::max(mostDrawnPoints, drawnPointCount()); });
     const auto disconnectGuard = qScopeGuard([=] { disconnect(drawnConnection); });
 
     // The leg from the waypoint now ends at a plain waypoint, so it is straight
     controller->removeVisualItem(3);
-    QVERIFY2(waitForCondition([&] { return controller->splinePathFrom(waypoint).isEmpty(); }, 3000,
-                              QStringLiteral("segments rebuilt")),
+    QVERIFY2(waitForCondition([&] { return controller->splinePathFrom(waypoint).isEmpty(); }, 3000, QStringLiteral("segments rebuilt")),
              "The leg from the waypoint still has spline samples");
-    QVERIFY2(waitForCondition([&] { return drawnPointCount() == expectedPointCount(); }, 3000,
-                              QStringLiteral("straight leg drawn")),
-             qPrintable(QStringLiteral("The route draws %1 points instead of %2")
-                            .arg(drawnPointCount())
-                            .arg(expectedPointCount())));
+    QVERIFY2(waitForCondition([&] { return drawnPointCount() == expectedPointCount(); }, 3000, QStringLiteral("straight leg drawn")),
+             qPrintable(QStringLiteral("The route draws %1 points instead of %2").arg(drawnPointCount()).arg(expectedPointCount())));
     QCOMPARE(expectedPointCount(), routePointCount());
-    QVERIFY2(mostDrawnPoints <= drawnPointCount(),
-             qPrintable(QStringLiteral("The deleted spline's curve was drawn with %1 points").arg(mostDrawnPoints)));
+    QVERIFY2(mostDrawnPoints <= drawnPointCount(), qPrintable(QStringLiteral("The deleted spline's curve was drawn with %1 points").arg(mostDrawnPoints)));
 }
 
 void PlanPanelUITest::_testFenceTabAddsFenceInsideTheGeoMapViewport_data()
@@ -3663,11 +3402,13 @@ void PlanPanelUITest::_testFenceTabAddsFenceInsideTheGeoMapViewport()
     QFETCH(double, heading);
 
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     _setHome();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     PlanMasterController* const master = _planMasterController();
     QVERIFY(master);
@@ -3680,34 +3421,28 @@ void PlanPanelUITest::_testFenceTabAddsFenceInsideTheGeoMapViewport()
 
     const auto groundUnderTopLeft = [&] {
         QVariant coordinate;
-        QMetaObject::invokeMethod(
-            map, "toCoordinate", Q_RETURN_ARG(QVariant, coordinate),
-            Q_ARG(QVariant, QVariant::fromValue(map->property("centerViewport").toRectF().topLeft())),
-            Q_ARG(QVariant, false));
+        QMetaObject::invokeMethod(map, "toCoordinate", Q_RETURN_ARG(QVariant, coordinate),
+                                  Q_ARG(QVariant, QVariant::fromValue(map->property("centerViewport").toRectF().topLeft())), Q_ARG(QVariant, false));
         return coordinate.value<QGeoCoordinate>().isValid();
     };
     if (steepTilt) {
         // At the steepest tilt the upper viewport corners point into the sky; the tilt is set once the 3D
         // transition ended
         camera->setMode(GeoMapCamera::Mode::Mode3D);
-        QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000,
-                                  QStringLiteral("3D transition")),
+        QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000, QStringLiteral("3D transition")),
                  "The camera did not finish the transition to 3D");
         camera->setTilt(GeoMapCamera::kMaxTilt);
         QVERIFY2(waitForCondition([&] { return !groundUnderTopLeft(); }, 3000, QStringLiteral("sky above the horizon")),
                  "The upper viewport corner must point into the sky for this test");
     }
     camera->setHeading(heading);
-    QVERIFY2(waitForCondition([&] { return qAbs(std::remainder(camera->heading() - heading, 360.0)) < 0.01; }, 3000,
-                              QStringLiteral("heading")),
-             "The camera did not take the heading");
+    QVERIFY2(
+        waitForCondition([&] { return qAbs(std::remainder(camera->heading() - heading, 360.0)) < 0.01; }, 3000, QStringLiteral("heading")), "The camera did not take the heading");
 
     GeoFenceController* const fence = master->geoFenceController();
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceAddPolygon")), "Failed to click + Polygon");
-    QVERIFY2(!steepTilt || !groundUnderTopLeft(),
-             "The upper viewport corner must still point into the sky when the polygon is added");
-    QVERIFY2(waitForCondition([&] { return fence->polygons()->count() == 1; }, 2000, QStringLiteral("polygon added")),
-             "+ Polygon did not add a polygon");
+    QVERIFY2(!steepTilt || !groundUnderTopLeft(), "The upper viewport corner must still point into the sky when the polygon is added");
+    QVERIFY2(waitForCondition([&] { return fence->polygons()->count() == 1; }, 2000, QStringLiteral("polygon added")), "+ Polygon did not add a polygon");
 
     // Every vertex is a real coordinate, and the polygon is where the viewport shows ground
     QObject* const polygon = fence->polygons()->get(0);
@@ -3719,13 +3454,9 @@ void PlanPanelUITest::_testFenceTabAddsFenceInsideTheGeoMapViewport()
         QMetaObject::invokeMethod(polygon, "vertexCoordinate", Q_RETURN_ARG(QGeoCoordinate, vertex), Q_ARG(int, i));
         QVERIFY2(vertex.isValid(), qPrintable(QStringLiteral("Fence vertex %1 is not a valid coordinate").arg(i)));
         QVariant screenPoint;
-        QVERIFY(QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, screenPoint),
-                                          Q_ARG(QVariant, QVariant::fromValue(vertex)), Q_ARG(QVariant, false)));
+        QVERIFY(QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, screenPoint), Q_ARG(QVariant, QVariant::fromValue(vertex)), Q_ARG(QVariant, false)));
         QVERIFY2(viewport.adjusted(-2, -2, 2, 2).contains(screenPoint.toPointF()),
-                 qPrintable(QStringLiteral("Fence vertex %1 is outside the viewport at %2,%3")
-                                .arg(i)
-                                .arg(screenPoint.toPointF().x())
-                                .arg(screenPoint.toPointF().y())));
+                 qPrintable(QStringLiteral("Fence vertex %1 is outside the viewport at %2,%3").arg(i).arg(screenPoint.toPointF().x()).arg(screenPoint.toPointF().y())));
     }
 }
 
@@ -3748,11 +3479,13 @@ void PlanPanelUITest::_testFenceTabAddsFenceInsideTheViewportOverTheDateline()
     QFETCH(bool, wide);
 
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     _setHome();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     PlanMasterController* const master = _planMasterController();
     QVERIFY(master);
@@ -3769,27 +3502,21 @@ void PlanPanelUITest::_testFenceTabAddsFenceInsideTheViewportOverTheDateline()
     QVERIFY(map->setProperty("zoomLevel", zoomLevel));
     QVERIFY(map->setProperty("center", QVariant::fromValue(QGeoCoordinate(latitude, longitude))));
     const auto mapCenter = [&] { return map->property("center").value<QGeoCoordinate>(); };
-    QVERIFY2(waitForCondition(
-                 [&] {
-                     return qAbs(mapCenter().latitude() - latitude) < 0.5 &&
-                            qAbs(std::remainder(mapCenter().longitude() - longitude, 360.0)) < 1.0;
-                 },
-                 3000, QStringLiteral("map centered")),
+    QVERIFY2(waitForCondition([&] { return qAbs(mapCenter().latitude() - latitude) < 0.5 && qAbs(std::remainder(mapCenter().longitude() - longitude, 360.0)) < 1.0; }, 3000,
+                              QStringLiteral("map centered")),
              "The map did not move to the longitude");
 
     // The viewport must show the world beyond the antimeridian, or more than a half turn of it, for this test
     // The map's functions are JavaScript, which take and return variants
     const auto cornerLongitude = [&](const QPointF& corner) {
         QVariant coordinate;
-        QMetaObject::invokeMethod(map, "toCoordinate", Q_RETURN_ARG(QVariant, coordinate),
-                                  Q_ARG(QVariant, QVariant::fromValue(corner)), Q_ARG(QVariant, false));
+        QMetaObject::invokeMethod(map, "toCoordinate", Q_RETURN_ARG(QVariant, coordinate), Q_ARG(QVariant, QVariant::fromValue(corner)), Q_ARG(QVariant, false));
         return coordinate.value<QGeoCoordinate>().longitude();
     };
     const QRectF mapViewport = map->property("centerViewport").toRectF();
     const double leftLongitude = cornerLongitude(mapViewport.topLeft());
     const double rightLongitude = cornerLongitude(mapViewport.bottomRight());
-    const QString shown =
-        QStringLiteral("The viewport shows longitudes %1 to %2").arg(leftLongitude).arg(rightLongitude);
+    const QString shown = QStringLiteral("The viewport shows longitudes %1 to %2").arg(leftLongitude).arg(rightLongitude);
     if (wide) {
         QVERIFY2(rightLongitude - leftLongitude > 180.0, qPrintable(shown));
     } else {
@@ -3797,8 +3524,7 @@ void PlanPanelUITest::_testFenceTabAddsFenceInsideTheViewportOverTheDateline()
     }
     GeoFenceController* const fence = master->geoFenceController();
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceAddPolygon")), "Failed to click + Polygon");
-    QVERIFY2(waitForCondition([&] { return fence->polygons()->count() == 1; }, 2000, QStringLiteral("polygon added")),
-             "+ Polygon did not add a polygon");
+    QVERIFY2(waitForCondition([&] { return fence->polygons()->count() == 1; }, 2000, QStringLiteral("polygon added")), "+ Polygon did not add a polygon");
 
     QObject* const polygon = fence->polygons()->get(0);
     const QRectF viewport = map->property("centerViewport").toRectF();
@@ -3821,12 +3547,14 @@ void PlanPanelUITest::_testFenceTabAddsFenceInsideTheViewportOverTheDateline()
 void PlanPanelUITest::_testGeoMapDimsMissionOutsideTheMissionLayer()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _buildMission(1);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
@@ -3841,37 +3569,33 @@ void PlanPanelUITest::_testGeoMapDimsMissionOutsideTheMissionLayer()
         return node ? node->property("opacity").toReal() : qQNaN();
     };
     camera->setMode(GeoMapCamera::Mode::Mode3D);
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000,
-                              QStringLiteral("3D transition")),
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000, QStringLiteral("3D transition")),
              "The camera did not finish the transition to 3D");
     // The crossfade settles on 1 asymptotically
     const auto allMarkersAt = [&](double opacity) {
         const auto markers = findGeoMapWaypointMarkers(map);
-        return !markers.isEmpty() && std::all_of(markers.cbegin(), markers.cend(), [&](QQuickItem* marker) {
-            return qAbs(nodeOpacity(marker) - opacity) < 0.01;
-        });
+        return !markers.isEmpty() && std::all_of(markers.cbegin(), markers.cend(), [&](QQuickItem* marker) { return qAbs(nodeOpacity(marker) - opacity) < 0.01; });
     };
-    QVERIFY2(waitForCondition([&] { return allMarkersAt(1.0); }, 3000, QStringLiteral("opaque 3D markers")),
-             "The 3D markers must be opaque while the mission is edited");
+    QVERIFY2(waitForCondition([&] { return allMarkersAt(1.0); }, 3000, QStringLiteral("opaque 3D markers")), "The 3D markers must be opaque while the mission is edited");
     QCOMPARE(nodeOpacity(missionPath), 1.0);
 
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(nodeOpacity(missionPath), 0.5); }, 3000,
-                              QStringLiteral("dimmed route")),
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(nodeOpacity(missionPath), 0.5); }, 3000, QStringLiteral("dimmed route")),
              "The 3D route is not dimmed outside the mission layer");
-    QVERIFY2(waitForCondition([&] { return allMarkersAt(0.5); }, 3000, QStringLiteral("dimmed 3D markers")),
-             "The 3D markers are not dimmed outside the mission layer");
+    QVERIFY2(waitForCondition([&] { return allMarkersAt(0.5); }, 3000, QStringLiteral("dimmed 3D markers")), "The 3D markers are not dimmed outside the mission layer");
 }
 
 void PlanPanelUITest::_testGeoMapControlsReceiveClicksOverMissionMarkers()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _buildMission(2);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     // Disarm the Waypoint tool so a click can only select
     QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to disarm the Waypoint tool");
 
@@ -3889,98 +3613,89 @@ void PlanPanelUITest::_testGeoMapControlsReceiveClicksOverMissionMarkers()
     QVERIFY(button);
 
     // A waypoint marker panned under the camera control
-    const QPointF buttonCenter =
-        map->mapFromScene(button->mapToScene(QPointF(button->width() / 2, button->height() / 2)));
+    const QPointF buttonCenter = map->mapFromScene(button->mapToScene(QPointF(button->width() / 2, button->height() / 2)));
     QVariant coordinate;
-    QVERIFY(QMetaObject::invokeMethod(map, "toCoordinate", Q_RETURN_ARG(QVariant, coordinate),
-                                      Q_ARG(QVariant, QVariant::fromValue(buttonCenter)), Q_ARG(QVariant, false)));
+    QVERIFY(QMetaObject::invokeMethod(map, "toCoordinate", Q_RETURN_ARG(QVariant, coordinate), Q_ARG(QVariant, QVariant::fromValue(buttonCenter)), Q_ARG(QVariant, false)));
     QVERIFY(coordinate.value<QGeoCoordinate>().isValid());
     target->setCoordinate(coordinate.value<QGeoCoordinate>());
     const auto markerIsUnderButton = [&] {
         for (QQuickItem* const marker : findGeoMapWaypointMarkers(map)) {
             if (marker->property("item").value<QObject*>() == target) {
                 const QPointF center = marker->mapToScene(QPointF(marker->width() / 2, marker->height() / 2));
-                return (center - button->mapToScene(QPointF(button->width() / 2, button->height() / 2)))
-                           .manhattanLength() < 4;
+                return (center - button->mapToScene(QPointF(button->width() / 2, button->height() / 2))).manhattanLength() < 4;
             }
         }
         return false;
     };
-    QVERIFY2(waitForCondition(markerIsUnderButton, 3000, QStringLiteral("marker under the control")),
-             "The waypoint marker did not move under the camera control");
+    QVERIFY2(waitForCondition(markerIsUnderButton, 3000, QStringLiteral("marker under the control")), "The waypoint marker did not move under the camera control");
 
     QVERIFY2(clickButton(QStringLiteral("geoMapModeButton")), "Failed to click the 2D/3D button");
-    QVERIFY2(
-        waitForCondition([&] { return camera->mode() == GeoMapCamera::Mode::Mode3D; }, 2000, QStringLiteral("3D mode")),
-        "The marker under the 2D/3D button took its click");
+    QVERIFY2(waitForCondition([&] { return camera->mode() == GeoMapCamera::Mode::Mode3D; }, 2000, QStringLiteral("3D mode")), "The marker under the 2D/3D button took its click");
     QCOMPARE(controller->currentPlanViewItem(), current);
 }
 
 void PlanPanelUITest::_testGeoMapDoesNotRecenterOnOffscreenVehicleInPlanView()
 {
-    runWithMockLink(
-        [] { return MockLink::startPX4MockLink(); },
-        [this](QPointer<MockLink>, Vehicle* vehicle) {
-            _openPlanView();
-            if (QTest::currentTestFailed())
-                return;
+    runWithMockLink([] { return MockLink::startPX4MockLink(); },
+                    [this](QPointer<MockLink>, Vehicle* vehicle) {
+                        _openPlanView();
+                        if (QTest::currentTestFailed()) {
+                            return;
+                        }
 
-            QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
-            QVERIFY(map);
-            auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
-            QVERIFY2(camera, "GeoMapCamera not found");
-            QObject* const tracker = map->property("positionTracker").value<QObject*>();
-            QVERIFY(tracker);
-            QVERIFY2(waitForCondition([&] { return tracker->property("firstVehiclePositionReceived").toBool(); }, 5000,
-                                      QStringLiteral("first vehicle position")),
-                     "The map never took the vehicle position");
+                        QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
+                        QVERIFY(map);
+                        auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
+                        QVERIFY2(camera, "GeoMapCamera not found");
+                        QObject* const tracker = map->property("positionTracker").value<QObject*>();
+                        QVERIFY(tracker);
+                        QVERIFY2(waitForCondition([&] { return tracker->property("firstVehiclePositionReceived").toBool(); }, 5000, QStringLiteral("first vehicle position")),
+                                 "The map never took the vehicle position");
 
-            // Editing the plan away from the vehicle: the map stays where the user put it
-            QSignalSpy recenterSpy(tracker, SIGNAL(recenterVehicleTo(QPointF)));
-            QVERIFY(recenterSpy.isValid());
-            QGeoCoordinate away = vehicle->coordinate();
-            away.setLatitude(away.latitude() + 0.5);
-            camera->setCenter(away);
-            QVERIFY2(!recenterSpy.wait(2000), "The Plan map was recentered on the vehicle that left the viewport");
-            QVERIFY(camera->center().distanceTo(away) < 1000.0);
-        });
+                        // Editing the plan away from the vehicle: the map stays where the user put it
+                        QSignalSpy recenterSpy(tracker, SIGNAL(recenterVehicleTo(QPointF)));
+                        QVERIFY(recenterSpy.isValid());
+                        QGeoCoordinate away = vehicle->coordinate();
+                        away.setLatitude(away.latitude() + 0.5);
+                        camera->setCenter(away);
+                        QVERIFY2(!recenterSpy.wait(2000), "The Plan map was recentered on the vehicle that left the viewport");
+                        QVERIFY(camera->center().distanceTo(away) < 1000.0);
+                    });
 }
 
 void PlanPanelUITest::_testGeoMapMarkerClickOutsideTheMissionLayerReachesTheMap()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _buildMission(1);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     MissionController* const controller = _missionController();
     PlanMasterController* const master = _planMasterController();
     QVERIFY(controller && master);
     RallyPointController* const rally = master->rallyPointController();
     QVERIFY2(rally->supported(), "Offline vehicle should support rally points");
-    VisualMissionItem* const target =
-        controller->visualItems()->value<VisualMissionItem*>(controller->visualItems()->count() - 1);
+    VisualMissionItem* const target = controller->visualItems()->value<VisualMissionItem*>(controller->visualItems()->count() - 1);
     QVERIFY(target);
 
     QVERIFY2(_selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
     QVariant screenPoint;
-    QVERIFY(QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, screenPoint),
-                                      Q_ARG(QVariant, QVariant::fromValue(target->coordinate())),
-                                      Q_ARG(QVariant, false)));
+    QVERIFY(
+        QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, screenPoint), Q_ARG(QVariant, QVariant::fromValue(target->coordinate())), Q_ARG(QVariant, false)));
     const QPointF point = screenPoint.toPointF();
     QVERIFY2(QRectF(QPointF(0, 0), map->size()).contains(point), "The waypoint is not on screen");
 
     // The click belongs to the map, which adds the rally point, and not to the dimmed marker under it
     const int rallyPointCount = rally->points()->count();
-    QVERIFY2(clickItemFraction(QStringLiteral("planView_map"), point.x() / map->width(), point.y() / map->height()),
-             "Failed to click the map");
-    QVERIFY2(waitForCondition([&] { return rally->points()->count() == rallyPointCount + 1; }, 2000,
-                              QStringLiteral("rally point added")),
+    QVERIFY2(clickItemFraction(QStringLiteral("planView_map"), point.x() / map->width(), point.y() / map->height()), "Failed to click the map");
+    QVERIFY2(waitForCondition([&] { return rally->points()->count() == rallyPointCount + 1; }, 2000, QStringLiteral("rally point added")),
              "The click on a dimmed marker did not reach the map");
     QCOMPARE(_currentTab(), QStringLiteral("rally"));
 }
@@ -3988,27 +3703,27 @@ void PlanPanelUITest::_testGeoMapMarkerClickOutsideTheMissionLayerReachesTheMap(
 void PlanPanelUITest::_testGeoMapDimsLandingPatternOutsideTheMissionLayer()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _buildMission(1);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     MissionController* const controller = _missionController();
     QVERIFY(controller);
     const int itemCount = controller->visualItems()->count();
-    QVERIFY(controller->insertComplexMissionItem(
-        QStringLiteral("Fixed Wing Landing"),
-        controller->visualItems()->value<VisualMissionItem*>(itemCount - 1)->coordinate(), itemCount));
+    QVERIFY(
+        controller->insertComplexMissionItem(QStringLiteral("Fixed Wing Landing"), controller->visualItems()->value<VisualMissionItem*>(itemCount - 1)->coordinate(), itemCount));
 
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
     auto* const camera = map->findChild<GeoMapCamera*>(QStringLiteral("geoMapCamera"));
     QVERIFY2(camera, "GeoMapCamera not found");
     camera->setMode(GeoMapCamera::Mode::Mode3D);
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000,
-                              QStringLiteral("3D transition")),
+    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(camera->tilt(), GeoMapCamera::kDefault3DTilt); }, 3000, QStringLiteral("3D transition")),
              "The camera did not finish the transition to 3D");
 
     // The landing pattern's markers show the sequence numbers of its items; the fence and rally labels show none
@@ -4027,8 +3742,8 @@ void PlanPanelUITest::_testGeoMapDimsLandingPatternOutsideTheMissionLayer()
     QVERIFY2(waitForCondition([&] { return labelsAt(1.0); }, 3000, QStringLiteral("opaque 3D landing markers")),
              "The landing pattern markers must be opaque while the mission is edited");
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
-    QVERIFY2(waitForCondition([&] { return labelsAt(0.5); }, 3000, QStringLiteral("dimmed 3D landing markers")),
-             "The landing pattern markers are not dimmed outside the mission layer");
+    QVERIFY2(
+        waitForCondition([&] { return labelsAt(0.5); }, 3000, QStringLiteral("dimmed 3D landing markers")), "The landing pattern markers are not dimmed outside the mission layer");
 }
 
 void PlanPanelUITest::_testGeoMapFenceIsEditedOnlyOnTheFenceLayer_data()
@@ -4039,14 +3754,10 @@ void PlanPanelUITest::_testGeoMapFenceIsEditedOnlyOnTheFenceLayer_data()
     QTest::addColumn<bool>("edgeLengths");
 
     // The radius handle stays east of the center, so it is only dragged east
-    QTest::newRow("circle radius") << QStringLiteral("planPanel_fenceAddCircle")
-                                   << QStringLiteral("geoMapCircleRadiusHandle") << QPoint(40, 0) << false;
-    QTest::newRow("circle center") << QStringLiteral("planPanel_fenceAddCircle")
-                                   << QStringLiteral("geoMapCircleCenterHandle") << QPoint(40, 30) << false;
-    QTest::newRow("polygon vertex") << QStringLiteral("planPanel_fenceAddPolygon")
-                                    << QStringLiteral("geoMapPolygonVertexHandle") << QPoint(40, 30) << true;
-    QTest::newRow("polygon center") << QStringLiteral("planPanel_fenceAddPolygon")
-                                    << QStringLiteral("geoMapPolygonCenterHandle") << QPoint(40, 30) << false;
+    QTest::newRow("circle radius") << QStringLiteral("planPanel_fenceAddCircle") << QStringLiteral("geoMapCircleRadiusHandle") << QPoint(40, 0) << false;
+    QTest::newRow("circle center") << QStringLiteral("planPanel_fenceAddCircle") << QStringLiteral("geoMapCircleCenterHandle") << QPoint(40, 30) << false;
+    QTest::newRow("polygon vertex") << QStringLiteral("planPanel_fenceAddPolygon") << QStringLiteral("geoMapPolygonVertexHandle") << QPoint(40, 30) << true;
+    QTest::newRow("polygon center") << QStringLiteral("planPanel_fenceAddPolygon") << QStringLiteral("geoMapPolygonCenterHandle") << QPoint(40, 30) << false;
 }
 
 void PlanPanelUITest::_testGeoMapFenceIsEditedOnlyOnTheFenceLayer()
@@ -4074,9 +3785,7 @@ void PlanPanelUITest::_testGeoMapFenceIsEditedOnlyOnTheFenceLayer()
 
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
     QVERIFY2(clickButton(addButton), "Failed to add the fence");
-    QVERIFY2(waitForCondition([&] { return (fence->polygons()->count() + fence->circles()->count()) == 1; }, 2000,
-                              QStringLiteral("fence added")),
-             "The fence was not added");
+    QVERIFY2(waitForCondition([&] { return (fence->polygons()->count() + fence->circles()->count()) == 1; }, 2000, QStringLiteral("fence added")), "The fence was not added");
 
     const auto fenceVisuals = [&]() -> QQuickItem* {
         const auto items = findGeoMapItems(map, QLatin1String(kGeoFenceVisuals));
@@ -4087,9 +3796,7 @@ void PlanPanelUITest::_testGeoMapFenceIsEditedOnlyOnTheFenceLayer()
         handles.removeIf([](QQuickItem* handle) { return !handle->isVisible(); });
         return handles;
     };
-    const auto anchorInWindow = [](QQuickItem* handle) {
-        return handle->mapToScene(handle->property("anchorPoint").toPointF()).toPoint();
-    };
+    const auto anchorInWindow = [](QQuickItem* handle) { return handle->mapToScene(handle->property("anchorPoint").toPointF()).toPoint(); };
     // The wall's 3D node does not follow the 2D opacity the fence visuals are dimmed with. Rings without a wall, such
     // as the drag handles' ground shadows, have a hidden one.
     const auto wallsAt = [&](double opacity) {
@@ -4102,14 +3809,11 @@ void PlanPanelUITest::_testGeoMapFenceIsEditedOnlyOnTheFenceLayer()
     };
     QVERIFY2(fenceVisuals(), "Fence visuals not found on the GeoMap");
     QCOMPARE(fenceVisuals()->opacity(), 1.0);
-    QVERIFY2(waitForCondition([&] { return wallsAt(1.0); }, 3000, QStringLiteral("opaque fence walls")),
-             "The fence walls must be opaque while the fence is edited");
-    QVERIFY2(waitForCondition([&] { return !visibleHandles().isEmpty(); }, 2000, QStringLiteral("handle shown")),
-             "The selected fence has no handle on the Fence tab");
+    QVERIFY2(waitForCondition([&] { return wallsAt(1.0); }, 3000, QStringLiteral("opaque fence walls")), "The fence walls must be opaque while the fence is edited");
+    QVERIFY2(waitForCondition([&] { return !visibleHandles().isEmpty(); }, 2000, QStringLiteral("handle shown")), "The selected fence has no handle on the Fence tab");
     // Polygons also get the polygon tools toolbar
     const bool isPolygon = fence->polygons()->count() == 1;
-    verifyVisibility(QStringLiteral("geoMapPolygonToolbar"), isPolygon,
-                     QStringLiteral("polygon toolbar on the Fence tab"));
+    verifyVisibility(QStringLiteral("geoMapPolygonToolbar"), isPolygon, QStringLiteral("polygon toolbar on the Fence tab"));
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -4127,22 +3831,18 @@ void PlanPanelUITest::_testGeoMapFenceIsEditedOnlyOnTheFenceLayer()
         return labels.count();
     };
     const int edgeCount = (fence->polygons()->count() == 1) ? fence->polygons()->get(0)->property("count").toInt() : 0;
-    QVERIFY2(waitForCondition([&] { return visibleEdgeLengths() == (edgeLengths ? edgeCount : 0); }, 2000,
-                              QStringLiteral("edge lengths while dragging")),
+    QVERIFY2(waitForCondition([&] { return visibleEdgeLengths() == (edgeLengths ? edgeCount : 0); }, 2000, QStringLiteral("edge lengths while dragging")),
              qPrintable(QStringLiteral("%1 edge lengths show while dragging").arg(visibleEdgeLengths())));
     QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, start + delta);
-    QVERIFY2(waitForCondition([&] { return visibleEdgeLengths() == 0; }, 2000, QStringLiteral("edge lengths hidden")),
-             "Edge lengths still show after the drag");
+    QVERIFY2(waitForCondition([&] { return visibleEdgeLengths() == 0; }, 2000, QStringLiteral("edge lengths hidden")), "Edge lengths still show after the drag");
 
     // The fence follows the handle to the cursor
     const QPoint end = start + delta;
     const auto handleUnderCursor = [&] {
         const auto handles = visibleHandles();
-        return std::any_of(handles.cbegin(), handles.cend(),
-                           [&](QQuickItem* handle) { return (anchorInWindow(handle) - end).manhattanLength() <= 4; });
+        return std::any_of(handles.cbegin(), handles.cend(), [&](QQuickItem* handle) { return (anchorInWindow(handle) - end).manhattanLength() <= 4; });
     };
-    QVERIFY2(waitForCondition(handleUnderCursor, 2000, QStringLiteral("handle dragged")),
-             "The dragged handle did not end up under the cursor");
+    QVERIFY2(waitForCondition(handleUnderCursor, 2000, QStringLiteral("handle dragged")), "The dragged handle did not end up under the cursor");
     // A polygon left in its drag state stops notifying path changes
     if (fence->polygons()->count() == 1) {
         QObject* const polygon = fence->polygons()->get(0);
@@ -4154,25 +3854,18 @@ void PlanPanelUITest::_testGeoMapFenceIsEditedOnlyOnTheFenceLayer()
     if (handleName == QStringLiteral("geoMapCircleCenterHandle")) {
         QObject* const circle = fence->circles()->get(0);
         circle->setProperty("homeCentered", true);
-        QVERIFY2(waitForCondition([&] { return visibleHandles().isEmpty(); }, 2000,
-                                  QStringLiteral("home circle center handle hidden")),
-                 "A home circle shows a center handle");
+        QVERIFY2(waitForCondition([&] { return visibleHandles().isEmpty(); }, 2000, QStringLiteral("home circle center handle hidden")), "A home circle shows a center handle");
         circle->setProperty("homeCentered", false);
-        QVERIFY2(waitForCondition([&] { return !visibleHandles().isEmpty(); }, 2000,
-                                  QStringLiteral("center handle shown again")),
-                 "The center handle did not come back");
+        QVERIFY2(waitForCondition([&] { return !visibleHandles().isEmpty(); }, 2000, QStringLiteral("center handle shown again")), "The center handle did not come back");
     }
 
     // Off the Fence tab the fence is dimmed and cannot be edited
     QVERIFY2(_selectTab(QStringLiteral("mission")), "Failed to open the Mission tab");
-    QVERIFY2(waitForCondition([&] { return qFuzzyCompare(fenceVisuals()->opacity(), 0.5); }, 2000,
-                              QStringLiteral("dimmed fence")),
-             "The fence is not dimmed outside the fence layer");
-    QVERIFY2(waitForCondition([&] { return wallsAt(0.5); }, 3000, QStringLiteral("dimmed fence walls")),
-             "The fence walls are not dimmed outside the fence layer");
+    QVERIFY2(
+        waitForCondition([&] { return qFuzzyCompare(fenceVisuals()->opacity(), 0.5); }, 2000, QStringLiteral("dimmed fence")), "The fence is not dimmed outside the fence layer");
+    QVERIFY2(waitForCondition([&] { return wallsAt(0.5); }, 3000, QStringLiteral("dimmed fence walls")), "The fence walls are not dimmed outside the fence layer");
     QVERIFY2(visibleHandles().isEmpty(), "The fence handle shows outside the fence layer");
-    verifyVisibility(QStringLiteral("geoMapPolygonToolbar"), false,
-                     QStringLiteral("polygon toolbar off the Fence tab"));
+    verifyVisibility(QStringLiteral("geoMapPolygonToolbar"), false, QStringLiteral("polygon toolbar off the Fence tab"));
 }
 
 void PlanPanelUITest::_testGeoMapFencePolygonSplitHandleInsertsVertex()
@@ -4195,19 +3888,16 @@ void PlanPanelUITest::_testGeoMapFencePolygonSplitHandleInsertsVertex()
 
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceAddPolygon")), "Failed to click + Polygon");
-    QVERIFY2(waitForCondition([&] { return fence->polygons()->count() == 1; }, 2000, QStringLiteral("polygon added")),
-             "+ Polygon did not add a polygon");
+    QVERIFY2(waitForCondition([&] { return fence->polygons()->count() == 1; }, 2000, QStringLiteral("polygon added")), "+ Polygon did not add a polygon");
     QObject* const polygon = fence->polygons()->get(0);
     const int vertexCount = polygon->property("count").toInt();
 
     // One split handle per edge, each halfway between its two vertices
     const auto splitHandles = [&] { return findGeoMapItems(map, QStringLiteral("geoMapPolygonSplitHandle")); };
-    QVERIFY2(
-        waitForCondition([&] { return splitHandles().count() == vertexCount; }, 2000, QStringLiteral("split handles")),
-        qPrintable(QStringLiteral("%1 split handles for %2 edges").arg(splitHandles().count()).arg(vertexCount)));
+    QVERIFY2(waitForCondition([&] { return splitHandles().count() == vertexCount; }, 2000, QStringLiteral("split handles")),
+             qPrintable(QStringLiteral("%1 split handles for %2 edges").arg(splitHandles().count()).arg(vertexCount)));
     const auto handles = splitHandles();
-    const auto firstEdge = std::find_if(handles.cbegin(), handles.cend(),
-                                        [](QQuickItem* splitHandle) { return splitHandle->property("index") == 0; });
+    const auto firstEdge = std::find_if(handles.cbegin(), handles.cend(), [](QQuickItem* splitHandle) { return splitHandle->property("index") == 0; });
     QVERIFY(firstEdge != handles.cend());
     QQuickItem* const handle = *firstEdge;
     QGeoCoordinate first;
@@ -4215,13 +3905,10 @@ void PlanPanelUITest::_testGeoMapFencePolygonSplitHandleInsertsVertex()
     QMetaObject::invokeMethod(polygon, "vertexCoordinate", Q_RETURN_ARG(QGeoCoordinate, first), Q_ARG(int, 0));
     QMetaObject::invokeMethod(polygon, "vertexCoordinate", Q_RETURN_ARG(QGeoCoordinate, second), Q_ARG(int, 1));
     const QGeoCoordinate midpoint = handle->property("coordinate").value<QGeoCoordinate>();
-    QVERIFY2(qAbs(midpoint.distanceTo(first) - midpoint.distanceTo(second)) < 1.0,
-             "The split handle is not halfway along its edge");
+    QVERIFY2(qAbs(midpoint.distanceTo(first) - midpoint.distanceTo(second)) < 1.0, "The split handle is not halfway along its edge");
 
-    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier,
-                      handle->mapToScene(handle->property("anchorPoint").toPointF()).toPoint());
-    QVERIFY2(waitForCondition([&] { return polygon->property("count").toInt() == vertexCount + 1; }, 2000,
-                              QStringLiteral("vertex inserted")),
+    QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, handle->mapToScene(handle->property("anchorPoint").toPointF()).toPoint());
+    QVERIFY2(waitForCondition([&] { return polygon->property("count").toInt() == vertexCount + 1; }, 2000, QStringLiteral("vertex inserted")),
              "Clicking the split handle did not insert a vertex");
     QGeoCoordinate inserted;
     QMetaObject::invokeMethod(polygon, "vertexCoordinate", Q_RETURN_ARG(QGeoCoordinate, inserted), Q_ARG(int, 1));
@@ -4234,13 +3921,10 @@ void PlanPanelUITest::_testGeoMapFencePolygonMenuActsOnClickedHandle_data()
     QTest::addColumn<QString>("menuItem");
     QTest::addColumn<int>("vertexCountBefore");
 
-    QTest::newRow("remove vertex") << QStringLiteral("geoMapPolygonVertexHandle")
-                                   << QStringLiteral("geoMapPolygonRemoveVertex") << 4;
+    QTest::newRow("remove vertex") << QStringLiteral("geoMapPolygonVertexHandle") << QStringLiteral("geoMapPolygonRemoveVertex") << 4;
     QTest::newRow("no removal below three vertices") << QStringLiteral("geoMapPolygonVertexHandle") << QString() << 3;
-    QTest::newRow("edit vertex position")
-        << QStringLiteral("geoMapPolygonVertexHandle") << QStringLiteral("geoMapPolygonEditPosition") << 4;
-    QTest::newRow("edit center position")
-        << QStringLiteral("geoMapPolygonCenterHandle") << QStringLiteral("geoMapPolygonEditPosition") << 4;
+    QTest::newRow("edit vertex position") << QStringLiteral("geoMapPolygonVertexHandle") << QStringLiteral("geoMapPolygonEditPosition") << 4;
+    QTest::newRow("edit center position") << QStringLiteral("geoMapPolygonCenterHandle") << QStringLiteral("geoMapPolygonEditPosition") << 4;
 }
 
 void PlanPanelUITest::_testGeoMapFencePolygonMenuActsOnClickedHandle()
@@ -4267,8 +3951,7 @@ void PlanPanelUITest::_testGeoMapFencePolygonMenuActsOnClickedHandle()
 
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceAddPolygon")), "Failed to click + Polygon");
-    QVERIFY2(waitForCondition([&] { return fence->polygons()->count() == 1; }, 2000, QStringLiteral("polygon added")),
-             "+ Polygon did not add a polygon");
+    QVERIFY2(waitForCondition([&] { return fence->polygons()->count() == 1; }, 2000, QStringLiteral("polygon added")), "+ Polygon did not add a polygon");
     QObject* const polygon = fence->polygons()->get(0);
     const auto vertexCount = [polygon] { return polygon->property("count").toInt(); };
     while (vertexCount() > vertexCountBefore) {
@@ -4282,15 +3965,13 @@ void PlanPanelUITest::_testGeoMapFencePolygonMenuActsOnClickedHandle()
     const auto clickedHandle = [&]() -> QQuickItem* {
         const auto handles = findGeoMapItems(map, handleName);
         for (QQuickItem* const handle : handles) {
-            if (handle->isVisible() &&
-                (!handle->property("index").isValid() || handle->property("index") == clickedVertex)) {
+            if (handle->isVisible() && (!handle->property("index").isValid() || handle->property("index") == clickedVertex)) {
                 return handle;
             }
         }
         return nullptr;
     };
-    QVERIFY2(waitForCondition([&] { return clickedHandle() != nullptr; }, 2000, QStringLiteral("handle shown")),
-             "The handle is not shown");
+    QVERIFY2(waitForCondition([&] { return clickedHandle() != nullptr; }, 2000, QStringLiteral("handle shown")), "The handle is not shown");
     QQuickItem* const handle = clickedHandle();
     const QVariantList pathBefore = path();
     // A click that wobbles a little, as taps and trackpad clicks do, is still a click
@@ -4298,8 +3979,7 @@ void PlanPanelUITest::_testGeoMapFencePolygonMenuActsOnClickedHandle()
     QTest::mousePress(_window, Qt::LeftButton, Qt::NoModifier, clickPoint);
     QTest::mouseMove(_window, clickPoint + QPoint(2, 1));
     QTest::mouseRelease(_window, Qt::LeftButton, Qt::NoModifier, clickPoint + QPoint(2, 1));
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("geoMapPolygonEditPosition"), 2000),
-             "Clicking the handle did not open its menu");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("geoMapPolygonEditPosition"), 2000), "Clicking the handle did not open its menu");
     QVERIFY2(path() == pathBefore, "Clicking the handle moved the polygon");
 
     // A polygon keeps at least three vertices, and the center has none to remove
@@ -4314,9 +3994,7 @@ void PlanPanelUITest::_testGeoMapFencePolygonMenuActsOnClickedHandle()
     // Whether the polygon has a vertex at coordinate, within a meter
     const auto hasVertexAt = [&](const QGeoCoordinate& coordinate) {
         const QVariantList vertices = path();
-        return std::any_of(vertices.cbegin(), vertices.cend(), [&](const QVariant& other) {
-            return other.value<QGeoCoordinate>().distanceTo(coordinate) < 1.0;
-        });
+        return std::any_of(vertices.cbegin(), vertices.cend(), [&](const QVariant& other) { return other.value<QGeoCoordinate>().distanceTo(coordinate) < 1.0; });
     };
     // The vertices other than the clicked one are all still there
     const auto othersKept = [&] {
@@ -4330,18 +4008,14 @@ void PlanPanelUITest::_testGeoMapFencePolygonMenuActsOnClickedHandle()
     QVERIFY2(clickButton(menuItem), "Failed to click the menu item");
 
     if (menuItem == QStringLiteral("geoMapPolygonRemoveVertex")) {
-        QVERIFY2(waitForCondition([&] { return vertexCount() == vertexCountBefore - 1; }, 2000,
-                                  QStringLiteral("vertex removed")),
-                 "Remove vertex did not remove the vertex");
+        QVERIFY2(waitForCondition([&] { return vertexCount() == vertexCountBefore - 1; }, 2000, QStringLiteral("vertex removed")), "Remove vertex did not remove the vertex");
         QVERIFY2(!hasVertexAt(vertex) && othersKept(), "Remove vertex removed another vertex than the clicked one");
         return;
     }
 
     const bool editsCenter = (handleName == QStringLiteral("geoMapPolygonCenterHandle"));
-    const QString dialogName = editsCenter ? QStringLiteral("geoMapPolygonCenterPositionDialog")
-                                           : QStringLiteral("geoMapPolygonVertexPositionDialog");
-    const QString dialogTitle =
-        editsCenter ? QStringLiteral("Edit Center Position") : QStringLiteral("Edit Vertex Position");
+    const QString dialogName = editsCenter ? QStringLiteral("geoMapPolygonCenterPositionDialog") : QStringLiteral("geoMapPolygonVertexPositionDialog");
+    const QString dialogTitle = editsCenter ? QStringLiteral("Edit Center Position") : QStringLiteral("Edit Vertex Position");
     QVERIFY2(waitForDialog(dialogTitle), "Edit position did not open the position dialog");
     // The popup has no QObject parent to search from; the title label's context names it
     QObject* dialog = nullptr;
@@ -4356,15 +4030,12 @@ void PlanPanelUITest::_testGeoMapFencePolygonMenuActsOnClickedHandle()
     const QGeoCoordinate edited = (editsCenter ? center : vertex).atDistanceAndAzimuth(100, 45);
     dialog->setProperty("coordinate", QVariant::fromValue(edited));
     if (editsCenter) {
-        QVERIFY2(waitForCondition(
-                     [&] { return polygon->property("center").value<QGeoCoordinate>().distanceTo(edited) < 1.0; }, 2000,
-                     QStringLiteral("center moved")),
+        QVERIFY2(waitForCondition([&] { return polygon->property("center").value<QGeoCoordinate>().distanceTo(edited) < 1.0; }, 2000, QStringLiteral("center moved")),
                  "The polygon center did not move to the edited position");
         QVERIFY(!polygon->property("centerDrag").toBool());
     } else {
         // Winding may reorder the vertices, so they are compared as a set
-        QVERIFY2(waitForCondition([&] { return hasVertexAt(edited); }, 2000, QStringLiteral("vertex moved")),
-                 "No vertex moved to the edited position");
+        QVERIFY2(waitForCondition([&] { return hasVertexAt(edited); }, 2000, QStringLiteral("vertex moved")), "No vertex moved to the edited position");
         QVERIFY2(othersKept(), "Edit position moved another vertex than the clicked one");
         QCOMPARE(vertexCount(), vertexCountBefore);
     }
@@ -4408,8 +4079,7 @@ void PlanPanelUITest::_testGeoMapFencePolygonToolsReshapeThePolygon()
 
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceAddPolygon")), "Failed to click + Polygon");
-    QVERIFY2(waitForCondition([&] { return fence->polygons()->count() == 1; }, 2000, QStringLiteral("polygon added")),
-             "+ Polygon did not add a polygon");
+    QVERIFY2(waitForCondition([&] { return fence->polygons()->count() == 1; }, 2000, QStringLiteral("polygon added")), "+ Polygon did not add a polygon");
     QObject* const polygon = fence->polygons()->get(0);
     QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("geoMapPolygonToolbar"), 2000), "No polygon tools toolbar");
 
@@ -4425,9 +4095,7 @@ void PlanPanelUITest::_testGeoMapFencePolygonToolsReshapeThePolygon()
     // Every vertex at radius meters from the center, within tolerance meters
     const auto allAtRadius = [&](double radius, double tolerance = 1.0) {
         const auto list = vertices();
-        return !list.isEmpty() && std::all_of(list.cbegin(), list.cend(), [&](const QGeoCoordinate& vertex) {
-            return qAbs(center().distanceTo(vertex) - radius) < tolerance;
-        });
+        return !list.isEmpty() && std::all_of(list.cbegin(), list.cend(), [&](const QGeoCoordinate& vertex) { return qAbs(center().distanceTo(vertex) - radius) < tolerance; });
     };
     const auto meanDistance = [&] {
         const auto list = vertices();
@@ -4439,8 +4107,7 @@ void PlanPanelUITest::_testGeoMapFencePolygonToolsReshapeThePolygon()
     };
     const auto windowPoint = [map](const QGeoCoordinate& coordinate) {
         QVariant point;
-        QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, point),
-                                  Q_ARG(QVariant, QVariant::fromValue(coordinate)), Q_ARG(QVariant, false));
+        QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, point), Q_ARG(QVariant, QVariant::fromValue(coordinate)), Q_ARG(QVariant, false));
         return map->mapToScene(point.toPointF()).toPoint();
     };
     // Basic and Circular start over in view with the shapes a new fence gets: the polygon + Polygon just added, and
@@ -4464,8 +4131,7 @@ void PlanPanelUITest::_testGeoMapFencePolygonToolsReshapeThePolygon()
 
     const auto clickCircular = [&] {
         QVERIFY2(clickButton(QStringLiteral("geoMapPolygonCircular")), "Failed to click Circular");
-        QVERIFY2(waitForCondition([&] { return vertices().count() == 16 && allAtRadius(circleRadius); }, 2000,
-                                  QStringLiteral("circle")),
+        QVERIFY2(waitForCondition([&] { return vertices().count() == 16 && allAtRadius(circleRadius); }, 2000, QStringLiteral("circle")),
                  "Circular did not start over with the circle a new fence gets");
     };
 
@@ -4475,11 +4141,9 @@ void PlanPanelUITest::_testGeoMapFencePolygonToolsReshapeThePolygon()
             return;
         }
         QVERIFY2(clickButton(QStringLiteral("geoMapPolygonBasic")), "Failed to click Basic");
-        QVERIFY2(waitForCondition(matchesOriginal, 2000, QStringLiteral("new polygon")),
-                 "Basic did not start over with the polygon a new fence gets");
+        QVERIFY2(waitForCondition(matchesOriginal, 2000, QStringLiteral("new polygon")), "Basic did not start over with the polygon a new fence gets");
         // Back out of circle mode: vertices are edited again
-        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("geoMapPolygonVertexHandle"), 2000),
-                 "The new polygon has no vertex handles");
+        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("geoMapPolygonVertexHandle"), 2000), "The new polygon has no vertex handles");
         QVERIFY(!findVisibleItem(_rootItem, QStringLiteral("geoMapPolygonRadiusHandle"), 0));
     } else if (tool == QStringLiteral("circular")) {
         clickCircular();
@@ -4488,8 +4152,7 @@ void PlanPanelUITest::_testGeoMapFencePolygonToolsReshapeThePolygon()
         }
         QVERIFY(center().distanceTo(originalCenter) < 1.0);
         // A circle is sized by its radius handle instead of its vertices
-        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("geoMapPolygonRadiusHandle"), 2000),
-                 "The circle has no radius handle");
+        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("geoMapPolygonRadiusHandle"), 2000), "The circle has no radius handle");
         QVERIFY(!findVisibleItem(_rootItem, QStringLiteral("geoMapPolygonVertexHandle"), 0));
         QVERIFY(!findVisibleItem(_rootItem, QStringLiteral("geoMapPolygonSplitHandle"), 0));
     } else if (tool == QStringLiteral("radiusDrag")) {
@@ -4501,29 +4164,21 @@ void PlanPanelUITest::_testGeoMapFencePolygonToolsReshapeThePolygon()
         QVERIFY(handle);
         // The circle is wider than the viewport: zoom out until its radius handle is on screen
         const QRectF viewport = map->property("centerViewport").toRectF();
-        const auto handleInWindow = [&] {
-            return handle->mapToScene(handle->property("anchorPoint").toPointF()).toPoint();
-        };
+        const auto handleInWindow = [&] { return handle->mapToScene(handle->property("anchorPoint").toPointF()).toPoint(); };
         map->setProperty("zoomLevel", map->property("zoomLevel").toDouble() - 1);
-        QVERIFY2(waitForCondition([&] { return viewport.contains(map->mapFromScene(handleInWindow())); }, 3000,
-                                  QStringLiteral("radius handle on screen")),
+        QVERIFY2(waitForCondition([&] { return viewport.contains(map->mapFromScene(handleInWindow())); }, 3000, QStringLiteral("radius handle on screen")),
                  "The radius handle is not on screen");
         const QPoint start = handleInWindow();
         const QPoint delta(40, 0);
         dragMouse(start, start + delta);
         QVariant cursor;
-        QMetaObject::invokeMethod(map, "toCoordinate", Q_RETURN_ARG(QVariant, cursor),
-                                  Q_ARG(QVariant, QVariant::fromValue(QPointF(map->mapFromScene(start + delta)))),
-                                  Q_ARG(QVariant, false));
+        QMetaObject::invokeMethod(
+            map, "toCoordinate", Q_RETURN_ARG(QVariant, cursor), Q_ARG(QVariant, QVariant::fromValue(QPointF(map->mapFromScene(start + delta)))), Q_ARG(QVariant, false));
         const double expectedRadius = center().distanceTo(cursor.value<QGeoCoordinate>());
         QVERIFY(expectedRadius > circleRadius);
         // The handle keeps its sub-pixel grab offset, so the radius is within a pixel of the cursor's distance
-        QVERIFY2(waitForCondition(
-                     [&] { return vertices().count() == 16 && allAtRadius(expectedRadius, expectedRadius * 0.01); },
-                     2000, QStringLiteral("circle resized")),
-                 qPrintable(QStringLiteral("The circle is %1 m around after the radius drag instead of %2 m")
-                                .arg(meanDistance())
-                                .arg(expectedRadius)));
+        QVERIFY2(waitForCondition([&] { return vertices().count() == 16 && allAtRadius(expectedRadius, expectedRadius * 0.01); }, 2000, QStringLiteral("circle resized")),
+                 qPrintable(QStringLiteral("The circle is %1 m around after the radius drag instead of %2 m").arg(meanDistance()).arg(expectedRadius)));
         QVERIFY(!polygon->property("vertexDrag").toBool());
         QVERIFY2(center().distanceTo(originalCenter) < 1.0, "The circle's center moved while its radius was dragged");
     } else if (tool == QStringLiteral("setRadius")) {
@@ -4533,10 +4188,8 @@ void PlanPanelUITest::_testGeoMapFencePolygonToolsReshapeThePolygon()
         }
         QQuickItem* const handle = findVisibleItem(_rootItem, QStringLiteral("geoMapPolygonCenterHandle"), 2000);
         QVERIFY(handle);
-        QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier,
-                          handle->mapToScene(handle->property("anchorPoint").toPointF()).toPoint());
-        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("geoMapPolygonSetRadius"), 2000),
-                 "The circle's center menu has no Set radius");
+        QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, handle->mapToScene(handle->property("anchorPoint").toPointF()).toPoint());
+        QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("geoMapPolygonSetRadius"), 2000), "The circle's center menu has no Set radius");
         QVERIFY2(clickButton(QStringLiteral("geoMapPolygonSetRadius")), "Failed to click Set radius");
         QVERIFY2(waitForDialog(QStringLiteral("Set Radius")), "Set radius did not open its dialog");
         QQuickItem* const radiusField = findVisibleItem(_rootItem, QStringLiteral("geoMapPolygonRadiusField"), 2000);
@@ -4544,25 +4197,20 @@ void PlanPanelUITest::_testGeoMapFencePolygonToolsReshapeThePolygon()
         radiusField->setProperty("text", QStringLiteral("123"));
         QVERIFY2(acceptDialog(), "Failed to save the radius");
         const double expectedRadius = FactMetaData::appSettingsHorizontalDistanceUnitsToMeters(123.0).toDouble();
-        QVERIFY2(waitForCondition([&] { return vertices().count() == 16 && allAtRadius(expectedRadius); }, 2000,
-                                  QStringLiteral("radius set")),
-                 "Set radius did not resize the circle");
+        QVERIFY2(
+            waitForCondition([&] { return vertices().count() == 16 && allAtRadius(expectedRadius); }, 2000, QStringLiteral("radius set")), "Set radius did not resize the circle");
     } else if (tool.startsWith(QStringLiteral("trace"))) {
         const int clicks = (tool == QStringLiteral("trace")) ? 3 : 2;
         QVERIFY2(clickButton(QStringLiteral("geoMapPolygonTrace")), "Failed to click Trace");
-        QVERIFY2(waitForCondition([&] { return polygon->property("traceMode").toBool() && vertices().isEmpty(); }, 2000,
-                                  QStringLiteral("tracing")),
+        QVERIFY2(waitForCondition([&] { return polygon->property("traceMode").toBool() && vertices().isEmpty(); }, 2000, QStringLiteral("tracing")),
                  "Trace did not clear the polygon for tracing");
         const QList<QPointF> fractions = {QPointF(0.45, 0.45), QPointF(0.55, 0.45), QPointF(0.5, 0.55)};
         for (int i = 0; i < clicks; i++) {
             _clickMap(fractions[i].x(), fractions[i].y());
-            QVERIFY2(waitForCondition([&] { return vertices().count() == i + 1; }, 2000, QStringLiteral("traced")),
-                     "A map click did not add a vertex");
+            QVERIFY2(waitForCondition([&] { return vertices().count() == i + 1; }, 2000, QStringLiteral("traced")), "A map click did not add a vertex");
         }
         QVERIFY2(clickButton(QStringLiteral("geoMapPolygonTrace")), "Failed to click Done Tracing");
-        QVERIFY2(waitForCondition([&] { return !polygon->property("traceMode").toBool(); }, 2000,
-                                  QStringLiteral("tracing done")),
-                 "Done Tracing did not end tracing");
+        QVERIFY2(waitForCondition([&] { return !polygon->property("traceMode").toBool(); }, 2000, QStringLiteral("tracing done")), "Done Tracing did not end tracing");
         if (clicks < 3) {
             // Too few vertices for a polygon: the polygon from before tracing comes back
             QCOMPARE(vertices(), original);
@@ -4574,12 +4222,10 @@ void PlanPanelUITest::_testGeoMapFencePolygonToolsReshapeThePolygon()
         QMetaObject::invokeMethod(polygon, "clear");
         QVERIFY(vertices().isEmpty());
         QVERIFY2(clickButton(QStringLiteral("geoMapPolygonBasic")), "Failed to click Basic");
-        QVERIFY2(waitForCondition(matchesOriginal, 2000, QStringLiteral("new polygon")),
-                 "Basic did not start over with the polygon a new fence gets");
+        QVERIFY2(waitForCondition(matchesOriginal, 2000, QStringLiteral("new polygon")), "Basic did not start over with the polygon a new fence gets");
     } else if (tool.startsWith(QStringLiteral("loadFile"))) {
         if (tool == QStringLiteral("loadFileNarrow")) {
-            QQuickItem* const flickable =
-                findVisibleItem(_rootItem, QStringLiteral("geoMapPolygonToolbarFlickable"), 2000);
+            QQuickItem* const flickable = findVisibleItem(_rootItem, QStringLiteral("geoMapPolygonToolbarFlickable"), 2000);
             QVERIFY2(flickable, "The polygon toolbar does not scroll");
             QQuickItem* const loadButton = findVisibleItem(_rootItem, QStringLiteral("geoMapPolygonLoadFile"), 2000);
             QVERIFY(loadButton);
@@ -4592,23 +4238,19 @@ void PlanPanelUITest::_testGeoMapFencePolygonToolsReshapeThePolygon()
             const double rowWidth = flickable->property("contentWidth").toDouble();
             const double viewportWidth = map->property("centerViewport").toRectF().width();
             _window->resize(_window->width() - qRound(viewportWidth - rowWidth / 2), _window->height());
-            QVERIFY2(waitForCondition([&] { return flickable->width() < rowWidth && !buttonInView(); }, 2000,
-                                      QStringLiteral("toolbar cut off")),
+            QVERIFY2(waitForCondition([&] { return flickable->width() < rowWidth && !buttonInView(); }, 2000, QStringLiteral("toolbar cut off")),
                      "The narrow map does not cut off the toolbar");
             // Swiping the toolbar sideways scrolls to them
             flickable->setProperty("contentX", rowWidth - flickable->width());
-            QVERIFY2(waitForCondition(buttonInView, 2000, QStringLiteral("button scrolled into view")),
-                     "Scrolling the toolbar did not bring Load KML/SHP into view");
+            QVERIFY2(waitForCondition(buttonInView, 2000, QStringLiteral("button scrolled into view")), "Scrolling the toolbar did not bring Load KML/SHP into view");
         }
         QGCFileDialogController::setTestNextFileForAccept(QStringLiteral(":/unittest/PolygonGood.kml"));
         QVERIFY2(clickButton(QStringLiteral("geoMapPolygonLoadFile")), "Failed to click Load KML/SHP");
-        QVERIFY2(waitForCondition([&] { return vertices().count() == 4 && vertices() != original; }, 2000,
-                                  QStringLiteral("file loaded")),
+        QVERIFY2(waitForCondition([&] { return vertices().count() == 4 && vertices() != original; }, 2000, QStringLiteral("file loaded")),
                  "Loading the file did not replace the polygon");
         // The file's polygon is far from the map: the map moves to show it
         const QRectF viewport = map->property("centerViewport").toRectF();
-        QVERIFY2(waitForCondition([&] { return viewport.contains(map->mapFromScene(windowPoint(center()))); }, 3000,
-                                  QStringLiteral("map fit to the file")),
+        QVERIFY2(waitForCondition([&] { return viewport.contains(map->mapFromScene(windowPoint(center()))); }, 3000, QStringLiteral("map fit to the file")),
                  "The map did not move to the loaded polygon");
     }
 }
@@ -4651,15 +4293,13 @@ void PlanPanelUITest::_testGeoMapBreachReturnPointDragsOnlyOnTheFenceLayer()
 
     const QGeoCoordinate mapCenter = map->property("center").value<QGeoCoordinate>();
     const double altitude = 55.0;
-    fence->setBreachReturnPoint(
-        QGeoCoordinate(mapCenter.latitude(), mapCenter.longitude(), altitude).atDistanceAndAzimuth(200, 225));
+    fence->setBreachReturnPoint(QGeoCoordinate(mapCenter.latitude(), mapCenter.longitude(), altitude).atDistanceAndAzimuth(200, 225));
     QQuickItem* const marker = findVisibleItem(_rootItem, QStringLiteral("geoMapBreachReturnPoint"), 2000);
     QVERIFY2(marker, "The breach return point marker is not shown");
 
     const auto windowPoint = [map](const QGeoCoordinate& coordinate) {
         QVariant point;
-        QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, point),
-                                  Q_ARG(QVariant, QVariant::fromValue(coordinate)), Q_ARG(QVariant, false));
+        QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, point), Q_ARG(QVariant, QVariant::fromValue(coordinate)), Q_ARG(QVariant, false));
         return map->mapToScene(point.toPointF()).toPoint();
     };
     const QGeoCoordinate before = fence->breachReturnPoint();
@@ -4669,14 +4309,11 @@ void PlanPanelUITest::_testGeoMapBreachReturnPointDragsOnlyOnTheFenceLayer()
 
     if (expectMove) {
         // The point ends up under the cursor and keeps the altitude set in the inspector
-        QVERIFY2(waitForCondition(
-                     [&] { return (windowPoint(fence->breachReturnPoint()) - (start + delta)).manhattanLength() <= 4; },
-                     2000, QStringLiteral("point dragged")),
+        QVERIFY2(waitForCondition([&] { return (windowPoint(fence->breachReturnPoint()) - (start + delta)).manhattanLength() <= 4; }, 2000, QStringLiteral("point dragged")),
                  "Dragging the breach return point did not move it under the cursor");
         QVERIFY(qFuzzyCompare(fence->breachReturnPoint().altitude(), altitude));
     } else {
-        QVERIFY2(waitForCondition([&] { return (windowPoint(before) - start).manhattanLength() > 20; }, 2000,
-                                  QStringLiteral("map panned")),
+        QVERIFY2(waitForCondition([&] { return (windowPoint(before) - start).manhattanLength() > 20; }, 2000, QStringLiteral("map panned")),
                  "Dragging the breach return point off the Fence tab did not pan the map");
         QCOMPARE(fence->breachReturnPoint(), before);
     }
@@ -4689,22 +4326,15 @@ void PlanPanelUITest::_testGeoMapFenceClickSelectsTheFenceUnderIt_data()
     QTest::addColumn<bool>("drillIn");
     QTest::addColumn<bool>("reopenAfterBack");
 
-    QTest::newRow("polygon") << QStringLiteral("polygon") << QStringLiteral("planPanel_fenceRow_polygon_0") << false
-                             << false;
-    QTest::newRow("smaller of overlapping fences")
-        << QStringLiteral("nestedCircle") << QStringLiteral("planPanel_fenceRow_circle_0") << false << false;
-    QTest::newRow("outside every fence keeps the selection")
-        << QStringLiteral("outside") << QStringLiteral("planPanel_fenceRow_polygon_0") << false << false;
+    QTest::newRow("polygon") << QStringLiteral("polygon") << QStringLiteral("planPanel_fenceRow_polygon_0") << false << false;
+    QTest::newRow("smaller of overlapping fences") << QStringLiteral("nestedCircle") << QStringLiteral("planPanel_fenceRow_circle_0") << false << false;
+    QTest::newRow("outside every fence keeps the selection") << QStringLiteral("outside") << QStringLiteral("planPanel_fenceRow_polygon_0") << false << false;
     // The marker sits inside the polygon: the click goes to the marker, not to the fence under it
-    QTest::newRow("breach return point") << QStringLiteral("breach") << QStringLiteral("planPanel_fenceRow_breach")
-                                         << false << false;
+    QTest::newRow("breach return point") << QStringLiteral("breach") << QStringLiteral("planPanel_fenceRow_breach") << false << false;
     // Where the list and the inspector take turns, a pick on the map shows the inspector as a row click does
-    QTest::newRow("polygon reopens after Back in the drill-in layout")
-        << QStringLiteral("polygon") << QStringLiteral("planPanel_fenceRow_polygon_0") << true << true;
-    QTest::newRow("circle reopens after Back in the drill-in layout")
-        << QStringLiteral("nestedCircle") << QStringLiteral("planPanel_fenceRow_circle_0") << true << true;
-    QTest::newRow("breach return point in the drill-in layout")
-        << QStringLiteral("breach") << QStringLiteral("planPanel_fenceRow_breach") << true << false;
+    QTest::newRow("polygon reopens after Back in the drill-in layout") << QStringLiteral("polygon") << QStringLiteral("planPanel_fenceRow_polygon_0") << true << true;
+    QTest::newRow("circle reopens after Back in the drill-in layout") << QStringLiteral("nestedCircle") << QStringLiteral("planPanel_fenceRow_circle_0") << true << true;
+    QTest::newRow("breach return point in the drill-in layout") << QStringLiteral("breach") << QStringLiteral("planPanel_fenceRow_breach") << true << false;
 }
 
 void PlanPanelUITest::_testGeoMapFenceClickSelectsTheFenceUnderIt()
@@ -4742,9 +4372,8 @@ void PlanPanelUITest::_testGeoMapFenceClickSelectsTheFenceUnderIt()
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceAddPolygon")), "Failed to click + Polygon");
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceAddCircle")), "Failed to click + Circle");
-    QVERIFY2(waitForCondition([&] { return fence->polygons()->count() == 1 && fence->circles()->count() == 1; }, 2000,
-                              QStringLiteral("fences added")),
-             "The fences were not added");
+    QVERIFY2(
+        waitForCondition([&] { return fence->polygons()->count() == 1 && fence->circles()->count() == 1; }, 2000, QStringLiteral("fences added")), "The fences were not added");
     QObject* const polygon = fence->polygons()->get(0);
     QObject* const circle = fence->circles()->get(0);
 
@@ -4758,8 +4387,7 @@ void PlanPanelUITest::_testGeoMapFenceClickSelectsTheFenceUnderIt()
     fence->circles()->value<QGCMapCircle*>(0)->radius()->setRawValue(cornerDistance * 0.15);
 
     // The polygon starts selected, except when the click goes to the circle nested in it
-    QVERIFY2(clickButton(target == QStringLiteral("nestedCircle") ? QStringLiteral("planPanel_fenceRow_polygon_0")
-                                                                  : QStringLiteral("planPanel_fenceRow_circle_0")),
+    QVERIFY2(clickButton(target == QStringLiteral("nestedCircle") ? QStringLiteral("planPanel_fenceRow_polygon_0") : QStringLiteral("planPanel_fenceRow_circle_0")),
              "Failed to select the starting fence");
 
     const QRectF viewport = map->property("centerViewport").toRectF();
@@ -4769,17 +4397,13 @@ void PlanPanelUITest::_testGeoMapFenceClickSelectsTheFenceUnderIt()
         point = QPointF(viewport.left() + viewport.width() * 0.04, viewport.center().y());
         QVERIFY2(clickButton(QStringLiteral("planPanel_fenceRow_polygon_0")), "Failed to select the polygon");
     } else {
-        const QGeoCoordinate clickCoordinate = (target == QStringLiteral("nestedCircle"))
-                                                   ? circleCenter
-                                                   : polygonCenter.atDistanceAndAzimuth(cornerDistance * 0.5, 225);
+        const QGeoCoordinate clickCoordinate = (target == QStringLiteral("nestedCircle")) ? circleCenter : polygonCenter.atDistanceAndAzimuth(cornerDistance * 0.5, 225);
         if (target == QStringLiteral("breach")) {
             fence->setBreachReturnPoint(clickCoordinate);
-            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("geoMapBreachReturnPoint"), 2000),
-                     "The breach return point marker is not shown");
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("geoMapBreachReturnPoint"), 2000), "The breach return point marker is not shown");
         }
         QVariant projected;
-        QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, projected),
-                                  Q_ARG(QVariant, QVariant::fromValue(clickCoordinate)), Q_ARG(QVariant, false));
+        QMetaObject::invokeMethod(map, "fromCoordinate", Q_RETURN_ARG(QVariant, projected), Q_ARG(QVariant, QVariant::fromValue(clickCoordinate)), Q_ARG(QVariant, false));
         point = projected.toPointF();
     }
     QVERIFY2(viewport.contains(point), "The click point is off screen");
@@ -4787,8 +4411,7 @@ void PlanPanelUITest::_testGeoMapFenceClickSelectsTheFenceUnderIt()
         QQuickItem* const listInspector = findItem(_rootItem, QStringLiteral("planPanel_fenceListInspector"));
         QVERIFY(listInspector);
         listInspector->setProperty("layoutModeOverride", QStringLiteral("drillIn"));
-        verifyVisibility(QStringLiteral("planPanel_fenceInspector_title"), false,
-                         QStringLiteral("list shown before the map click"));
+        verifyVisibility(QStringLiteral("planPanel_fenceInspector_title"), false, QStringLiteral("list shown before the map click"));
         if (QTest::currentTestFailed()) {
             return;
         }
@@ -4805,32 +4428,29 @@ void PlanPanelUITest::_testGeoMapFenceClickSelectsTheFenceUnderIt()
     } else {
         expectedTitle = QStringLiteral("Breach return point");
     }
-    verifyText(QStringLiteral("planPanel_fenceInspector_title"), expectedTitle,
-               QStringLiteral("inspector of the fence selected by the map click"));
+    verifyText(QStringLiteral("planPanel_fenceInspector_title"), expectedTitle, QStringLiteral("inspector of the fence selected by the map click"));
     if (!drillIn) {
         verifyProperty(expectedRow, "selected", true, QStringLiteral("fence selected by the map click"));
     }
     if (reopenAfterBack) {
         QVERIFY2(clickButton(QStringLiteral("planPanel_fenceInspector_back")), "Failed to return to the fence list");
-        verifyVisibility(QStringLiteral("planPanel_fenceInspector_title"), false,
-                         QStringLiteral("inspector closed after Back"));
+        verifyVisibility(QStringLiteral("planPanel_fenceInspector_title"), false, QStringLiteral("inspector closed after Back"));
         if (QTest::currentTestFailed()) {
             return;
         }
 
         QTest::mouseClick(_window, Qt::LeftButton, Qt::NoModifier, map->mapToScene(point).toPoint());
-        verifyVisibility(QStringLiteral("planPanel_fenceInspector_title"), true,
-                         QStringLiteral("inspector reopened after clicking the selected fence"));
-        verifyText(QStringLiteral("planPanel_fenceInspector_title"), expectedTitle,
-                   QStringLiteral("clicking the selected fence reopens its inspector"));
+        verifyVisibility(QStringLiteral("planPanel_fenceInspector_title"), true, QStringLiteral("inspector reopened after clicking the selected fence"));
+        verifyText(QStringLiteral("planPanel_fenceInspector_title"), expectedTitle, QStringLiteral("clicking the selected fence reopens its inspector"));
     }
 }
 
 void PlanPanelUITest::_testGeoMapModeButtonTogglesCameraMode()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
@@ -4841,15 +4461,12 @@ void PlanPanelUITest::_testGeoMapModeButtonTogglesCameraMode()
     const QString modeButton = QStringLiteral("geoMapModeButton");
     verifyText(modeButton, QStringLiteral("3D"), QStringLiteral("button offers 3D from 2D"));
     QVERIFY2(clickButton(modeButton), "Failed to click the 2D/3D button");
-    QVERIFY2(
-        waitForCondition([&] { return camera->mode() == GeoMapCamera::Mode::Mode3D; }, 2000, QStringLiteral("3D mode")),
-        "The 2D/3D button did not switch the Plan map to 3D");
+    QVERIFY2(waitForCondition([&] { return camera->mode() == GeoMapCamera::Mode::Mode3D; }, 2000, QStringLiteral("3D mode")), "The 2D/3D button did not switch the Plan map to 3D");
     verifyText(modeButton, QStringLiteral("2D"), QStringLiteral("button offers 2D from 3D"));
 
     QVERIFY2(clickButton(modeButton), "Failed to click the 2D/3D button back");
     QVERIFY2(
-        waitForCondition([&] { return camera->mode() == GeoMapCamera::Mode::Mode2D; }, 2000, QStringLiteral("2D mode")),
-        "The 2D/3D button did not switch the Plan map back to 2D");
+        waitForCondition([&] { return camera->mode() == GeoMapCamera::Mode::Mode2D; }, 2000, QStringLiteral("2D mode")), "The 2D/3D button did not switch the Plan map back to 2D");
 }
 
 void PlanPanelUITest::_testGeoMapCameraModeAndTiltRestoredAtStartup_data()
@@ -4905,8 +4522,7 @@ void PlanPanelUITest::_testGeoMapCameraModeAndTiltSavedOnceSettled()
     QVERIFY2(clickButton(QStringLiteral("geoMapModeButton")), "Failed to click the 2D/3D button");
     const int saveDelayMs = map->property("cameraViewSaveDelayMs").toInt();
     QCOMPARE_GT(saveDelayMs, 0);
-    QVERIFY2(waitForCondition([&] { return modeFact->rawValue().toInt() == kMode3D; }, saveDelayMs + 3000,
-                              QStringLiteral("mode saved")),
+    QVERIFY2(waitForCondition([&] { return modeFact->rawValue().toInt() == kMode3D; }, saveDelayMs + 3000, QStringLiteral("mode saved")),
              "The 3D mode the Plan map was switched to was not saved");
     QCOMPARE(tiltFact->rawValue().toDouble(), GeoMapCamera::kDefault3DTilt);
 
@@ -4923,10 +4539,8 @@ void PlanPanelUITest::_testVehicleClassComboChangesToolStrip_data()
     QTest::addColumn<int>("chosenClass");
     QTest::addColumn<bool>("takeoffVisible");
 
-    QTest::newRow("multi-rotor to rover")
-        << int(QGCMAVLink::VehicleClassMultiRotor) << int(QGCMAVLink::VehicleClassRoverBoat) << false;
-    QTest::newRow("rover to multi-rotor")
-        << int(QGCMAVLink::VehicleClassRoverBoat) << int(QGCMAVLink::VehicleClassMultiRotor) << true;
+    QTest::newRow("multi-rotor to rover") << int(QGCMAVLink::VehicleClassMultiRotor) << int(QGCMAVLink::VehicleClassRoverBoat) << false;
+    QTest::newRow("rover to multi-rotor") << int(QGCMAVLink::VehicleClassRoverBoat) << int(QGCMAVLink::VehicleClassMultiRotor) << true;
 }
 
 void PlanPanelUITest::_testVehicleClassComboChangesToolStrip()
@@ -4948,8 +4562,9 @@ void PlanPanelUITest::_testVehicleClassComboChangesToolStrip()
     vehicleClass->setRawValue(startClass);
 
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QQuickItem* const combo = findVisibleItem(_rootItem, QStringLiteral("planPanel_vehicleTypeCombo"), 2000);
     QVERIFY2(combo, "Vehicle type combo not shown for an empty offline plan");
@@ -4962,13 +4577,13 @@ void PlanPanelUITest::_testVehicleClassComboChangesToolStrip()
     }
     QVERIFY2(chosenIndex >= 0, "Chosen vehicle class is not offered by the combo");
     QVERIFY(QMetaObject::invokeMethod(combo, "activated", Q_ARG(int, chosenIndex)));
-    QVERIFY2(waitForCondition([&] { return vehicleClass->rawValue().toInt() == chosenClass; }, 2000,
-                              QStringLiteral("vehicle class")),
+    QVERIFY2(waitForCondition([&] { return vehicleClass->rawValue().toInt() == chosenClass; }, 2000, QStringLiteral("vehicle class")),
              "Choosing a vehicle type did not change the offline vehicle class");
 
     _setHomeAndOpenMission();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     verifyVisibility(QLatin1String(kWaypointButton), true, QStringLiteral("tool strip after changing vehicle"));
     verifyVisibility(QLatin1String(kTakeoffButton), takeoffVisible, QStringLiteral("takeoff after changing vehicle"));
 }
@@ -4976,60 +4591,53 @@ void PlanPanelUITest::_testVehicleClassComboChangesToolStrip()
 void PlanPanelUITest::_testComplexItemEditorFitsInspector()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _clickMap(0.4, 0.5);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     MissionController* const controller = _missionController();
     QVERIFY(controller);
-    QVERIFY2(waitForCondition([&] { return controller->homePositionSet(); }, 2000, QStringLiteral("home set")),
-             "Home was not set");
+    QVERIFY2(waitForCondition([&] { return controller->homePositionSet(); }, 2000, QStringLiteral("home set")), "Home was not set");
 
     // The Survey template inserts settings, takeoff, the survey and land
     QVERIFY2(clickButton(QStringLiteral("planCreator_Survey")), "Failed to click the Survey template");
-    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 4; }, 3000,
-                              QStringLiteral("survey template")),
-             "Survey template did not create the plan");
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, 2000,
-                              QStringLiteral("mission tab")),
-             "Survey template did not open the Mission tab");
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 4; }, 3000, QStringLiteral("survey template")), "Survey template did not create the plan");
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, 2000, QStringLiteral("mission tab")), "Survey template did not open the Mission tab");
     VisualMissionItem* const survey = controller->visualItems()->value<VisualMissionItem*>(2);
     QVERIFY(survey);
     QVERIFY(survey->isSurveyItem());
     const int surveySeq = survey->sequenceNumber();
     QVERIFY2(clickButton(rowObjectName(surveySeq)), "Failed to click the survey row");
-    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewItem() == survey; }, 2000,
-                              QStringLiteral("survey selected")),
-             "Clicking the survey row did not select it");
+    QVERIFY2(waitForCondition([&] { return controller->currentPlanViewItem() == survey; }, 2000, QStringLiteral("survey selected")), "Clicking the survey row did not select it");
 
     verifyText(QString::fromLatin1(kInspectorTitle), survey->commandName(), QStringLiteral("survey inspector title"));
     QQuickItem* const editorLoader = findVisibleItem(_rootItem, QStringLiteral("planPanel_inspectorEditor"), 2000);
     QQuickItem* const flickable = findVisibleItem(_rootItem, QStringLiteral("planPanel_inspectorFlickable"), 2000);
     QVERIFY(editorLoader);
     QVERIFY(flickable);
-    QVERIFY2(waitForCondition([&] { return editorLoader->property("item").value<QQuickItem*>() != nullptr; }, 2000,
-                              QStringLiteral("survey editor loaded")),
+    QVERIFY2(waitForCondition([&] { return editorLoader->property("item").value<QQuickItem*>() != nullptr; }, 2000, QStringLiteral("survey editor loaded")),
              "Survey editor did not load in the inspector");
     QQuickItem* const editor = editorLoader->property("item").value<QQuickItem*>();
-    QVERIFY2(waitForCondition([&] { return editor->width() > 0 && editor->width() <= flickable->width(); }, 2000,
-                              QStringLiteral("survey editor fits inspector")),
-             qPrintable(QStringLiteral("Survey editor is %1 wide in a %2 wide inspector")
-                            .arg(editor->width())
-                            .arg(flickable->width())));
+    QVERIFY2(waitForCondition([&] { return editor->width() > 0 && editor->width() <= flickable->width(); }, 2000, QStringLiteral("survey editor fits inspector")),
+             qPrintable(QStringLiteral("Survey editor is %1 wide in a %2 wide inspector").arg(editor->width()).arg(flickable->width())));
     QVERIFY2(flickable->property("contentHeight").toReal() > 0, "Survey editor has no content height");
 }
 
 void PlanPanelUITest::_testOpenedPlanShowsMissionTab()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     _buildMission(1);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     PlanMasterController* const masterController = _planMasterController();
     QVERIFY(masterController);
     QTemporaryDir tempDir;
@@ -5038,46 +4646,41 @@ void PlanPanelUITest::_testOpenedPlanShowsMissionTab()
     QVERIFY(masterController->saveToFile(planFile));
 
     masterController->removeAll();
-    QVERIFY2(
-        waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, 2000, QStringLiteral("cleared plan")),
-        "Clearing the plan did not return to the Plan tab");
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, 2000, QStringLiteral("cleared plan")), "Clearing the plan did not return to the Plan tab");
     MissionController* const controller = _missionController();
     QVERIFY(controller);
     QCOMPARE(controller->visualItems()->count(), 1);
 
     QGCFileDialogController::setTestNextFileForAccept(planFile);
     QVERIFY2(clickButton(QStringLiteral("planToolbar_openButton")), "Failed to click Open");
-    QVERIFY2(waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, 5000,
-                              QStringLiteral("file dialog shim consumed")),
-             "Open: file dialog shim was not consumed");
     QVERIFY2(
-        waitForCondition([&] { return controller->visualItems()->count() == 3; }, 3000, QStringLiteral("plan loaded")),
-        "Open did not load the saved plan");
-    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, 2000,
-                              QStringLiteral("mission tab")),
+        waitForCondition([] { return !QGCFileDialogController::testHookArmed(); }, 5000, QStringLiteral("file dialog shim consumed")), "Open: file dialog shim was not consumed");
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 3; }, 3000, QStringLiteral("plan loaded")), "Open did not load the saved plan");
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, 2000, QStringLiteral("mission tab")),
              "Opening a plan with items did not show the Mission tab");
-    const int lastSeq =
-        controller->visualItems()->value<VisualMissionItem*>(controller->visualItems()->count() - 1)->sequenceNumber();
+    const int lastSeq = controller->visualItems()->value<VisualMissionItem*>(controller->visualItems()->count() - 1)->sequenceNumber();
     QVERIFY2(findVisibleItem(_rootItem, rowObjectName(lastSeq), 2000), "Loaded plan has no row for its last item");
 }
 
 void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     // A plan that is taller than it is wide: its height is what the fit makes room for
     _setHomeAndOpenMission();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     QVERIFY2(clickButton(QLatin1String(kTakeoffButton)), "Failed to click Takeoff button");
     QVERIFY2(clickButton(QLatin1String(kWaypointButton)), "Failed to arm the Waypoint tool");
     _clickMap(0.4, 0.2);
     _clickMap(0.42, 0.7);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
-    QVERIFY2(waitForCondition([&] { return _missionController() && _missionController()->visualItems()->count() == 4; },
-                              3000, QStringLiteral("mission built")),
+    }
+    QVERIFY2(waitForCondition([&] { return _missionController() && _missionController()->visualItems()->count() == 4; }, 3000, QStringLiteral("mission built")),
              "Mission items were not inserted");
     PlanMasterController* const masterController = _planMasterController();
     QVERIFY(masterController);
@@ -5089,9 +4692,7 @@ void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea()
     // Opened from the Plan tab, where the map has no mission status over its bottom edge: it comes with the Mission
     // tab the opened plan switches to
     masterController->removeAll();
-    QVERIFY2(
-        waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, 2000, QStringLiteral("cleared plan")),
-        "Clearing the plan did not return to the Plan tab");
+    QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("plan"); }, 2000, QStringLiteral("cleared plan")), "Clearing the plan did not return to the Plan tab");
     QQuickItem* const map = findVisibleItem(_rootItem, QStringLiteral("planView_map"));
     QVERIFY(map);
     const double planTabViewportHeight = map->property("centerViewport").toRectF().height();
@@ -5100,12 +4701,8 @@ void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea()
     QVERIFY2(clickButton(QStringLiteral("planToolbar_openButton")), "Failed to click Open");
     MissionController* const controller = _missionController();
     QVERIFY(controller);
-    QVERIFY2(
-        waitForCondition([&] { return controller->visualItems()->count() == 4; }, 5000, QStringLiteral("plan loaded")),
-        "Open did not load the saved plan");
-    QVERIFY2(waitForCondition(
-                 [&] { return map->property("centerViewport").toRectF().height() < planTabViewportHeight - 10; }, 3000,
-                 QStringLiteral("mission status shown")),
+    QVERIFY2(waitForCondition([&] { return controller->visualItems()->count() == 4; }, 5000, QStringLiteral("plan loaded")), "Open did not load the saved plan");
+    QVERIFY2(waitForCondition([&] { return map->property("centerViewport").toRectF().height() < planTabViewportHeight - 10; }, 3000, QStringLiteral("mission status shown")),
              "The mission status did not take its part of the map");
 
     // Every item is in the part of the map that the tools leave free
@@ -5116,21 +4713,21 @@ void PlanPanelUITest::_testOpenedPlanFitsTheFreeMapArea()
             const VisualMissionItem* const item = controller->visualItems()->value<VisualMissionItem*>(i);
             const QPointF point = mapScreenPoint(map, item->coordinate());
             if (!viewport.contains(point)) {
-                outside = QStringLiteral("item %1 at %2,%3, free area %4,%5 %6x%7")
-                              .arg(i)
-                              .arg(point.x())
-                              .arg(point.y())
-                              .arg(viewport.x())
-                              .arg(viewport.y())
-                              .arg(viewport.width())
-                              .arg(viewport.height());
+                outside =
+                    QStringLiteral("item %1 at %2,%3, free area %4,%5 %6x%7")
+                        .arg(i)
+                        .arg(point.x())
+                        .arg(point.y())
+                        .arg(viewport.x())
+                        .arg(viewport.y())
+                        .arg(viewport.width())
+                        .arg(viewport.height());
                 return false;
             }
         }
         return true;
     };
-    QVERIFY2(waitForCondition(itemsInFreeArea, 3000, QStringLiteral("plan fit to the free map area")),
-             qPrintable(outside));
+    QVERIFY2(waitForCondition(itemsInFreeArea, 3000, QStringLiteral("plan fit to the free map area")), qPrintable(outside));
 }
 
 void PlanPanelUITest::_testConnectedVehicleFixesVehicleChoiceAndEnablesVehicleActions()
@@ -5139,48 +4736,43 @@ void PlanPanelUITest::_testConnectedVehicleFixesVehicleChoiceAndEnablesVehicleAc
         [] { return MockLink::startPX4MockLink(); },
         [this](QPointer<MockLink>, Vehicle* vehicle) {
             _openPlanView();
-            if (QTest::currentTestFailed())
+            if (QTest::currentTestFailed()) {
                 return;
+            }
 
             // A connected vehicle decides firmware and vehicle type, so the offline combos become labels
-            verifyVisibility(QStringLiteral("planPanel_firmwareCombo"), false,
-                             QStringLiteral("firmware combo while connected"));
-            verifyVisibility(QStringLiteral("planPanel_vehicleTypeCombo"), false,
-                             QStringLiteral("vehicle type combo while connected"));
-            verifyText(QStringLiteral("planPanel_firmwareLabel"), vehicle->firmwareTypeString(),
-                       QStringLiteral("firmware label"));
-            verifyText(QStringLiteral("planPanel_vehicleTypeLabel"), vehicle->vehicleTypeString(),
-                       QStringLiteral("vehicle type label"));
-            if (QTest::currentTestFailed())
+            verifyVisibility(QStringLiteral("planPanel_firmwareCombo"), false, QStringLiteral("firmware combo while connected"));
+            verifyVisibility(QStringLiteral("planPanel_vehicleTypeCombo"), false, QStringLiteral("vehicle type combo while connected"));
+            verifyText(QStringLiteral("planPanel_firmwareLabel"), vehicle->firmwareTypeString(), QStringLiteral("firmware label"));
+            verifyText(QStringLiteral("planPanel_vehicleTypeLabel"), vehicle->vehicleTypeString(), QStringLiteral("vehicle type label"));
+            if (QTest::currentTestFailed()) {
                 return;
+            }
 
             _buildMission(1);
-            if (QTest::currentTestFailed())
+            if (QTest::currentTestFailed()) {
                 return;
-            verifyEnabled(QStringLiteral("planToolbar_uploadButton"), true,
-                          QStringLiteral("upload with items and a vehicle"));
-            if (QTest::currentTestFailed())
+            }
+            verifyEnabled(QStringLiteral("planToolbar_uploadButton"), true, QStringLiteral("upload with items and a vehicle"));
+            if (QTest::currentTestFailed()) {
                 return;
+            }
 
             MissionController* const controller = _missionController();
             QVERIFY(controller);
             VisualMissionItem* const item = controller->currentPlanViewItem();
             QVERIFY(item);
-            QVERIFY2(waitForCondition([&] { return vehicle->coordinate().isValid(); }, 5000,
-                                      QStringLiteral("vehicle position")),
-                     "MockLink vehicle never reported a position");
-            QVERIFY2(item->coordinate().distanceTo(vehicle->coordinate()) > 1.0,
-                     "Item must start away from the vehicle");
+            QVERIFY2(waitForCondition([&] { return vehicle->coordinate().isValid(); }, 5000, QStringLiteral("vehicle position")), "MockLink vehicle never reported a position");
+            QVERIFY2(item->coordinate().distanceTo(vehicle->coordinate()) > 1.0, "Item must start away from the vehicle");
 
             QVERIFY2(clickButton(QLatin1String(kInspectorMenu)), "Failed to click the inspector menu button");
-            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("missionItemMenu_moveToVehicle"), 2000),
-                     "Item menu did not open");
+            QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("missionItemMenu_moveToVehicle"), 2000), "Item menu did not open");
             verifyEnabled(QStringLiteral("missionItemMenu_moveToVehicle"), true, QStringLiteral("move to vehicle"));
-            if (QTest::currentTestFailed())
+            if (QTest::currentTestFailed()) {
                 return;
+            }
             QVERIFY2(clickButton(QStringLiteral("missionItemMenu_moveToVehicle")), "Failed to click Move to vehicle");
-            QVERIFY2(waitForCondition([&] { return item->coordinate().distanceTo(vehicle->coordinate()) < 1.0; }, 2000,
-                                      QStringLiteral("item moved")),
+            QVERIFY2(waitForCondition([&] { return item->coordinate().distanceTo(vehicle->coordinate()) < 1.0; }, 2000, QStringLiteral("item moved")),
                      "Move to vehicle did not move the inspected item");
         });
 }
@@ -5194,11 +4786,13 @@ PlanMasterController* PlanPanelUITest::_planMasterController()
 void PlanPanelUITest::_testFenceTabAddsSelectsAndEditsFences()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     _setHome();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     PlanMasterController* const master = _planMasterController();
     QVERIFY(master);
@@ -5206,75 +4800,66 @@ void PlanPanelUITest::_testFenceTabAddsSelectsAndEditsFences()
     QVERIFY2(fence->supported(), "Offline vehicle should support GeoFence");
 
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
-    verifyVisibility(QStringLiteral("planPanel_fenceInspector_title"), false,
-                     QStringLiteral("no inspector without selection"));
-    if (QTest::currentTestFailed())
+    verifyVisibility(QStringLiteral("planPanel_fenceInspector_title"), false, QStringLiteral("no inspector without selection"));
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     // A new polygon becomes the selected fence and the one edited on the map
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceAddPolygon")), "Failed to click + Polygon");
-    QVERIFY2(waitForCondition([&] { return fence->polygons()->count() == 1; }, 2000, QStringLiteral("polygon added")),
-             "+ Polygon did not add a polygon");
+    QVERIFY2(waitForCondition([&] { return fence->polygons()->count() == 1; }, 2000, QStringLiteral("polygon added")), "+ Polygon did not add a polygon");
     QObject* const polygon = fence->polygons()->get(0);
     verifyVisibility(QStringLiteral("planPanel_fenceRow_polygon_0"), true, QStringLiteral("polygon row"));
-    verifyProperty(QStringLiteral("planPanel_fenceRow_polygon_0"), "selected", true,
-                   QStringLiteral("new polygon selected"));
-    verifyText(QStringLiteral("planPanel_fenceInspector_title"), QStringLiteral("Polygon 1"),
-               QStringLiteral("polygon title"));
+    verifyProperty(QStringLiteral("planPanel_fenceRow_polygon_0"), "selected", true, QStringLiteral("new polygon selected"));
+    verifyText(QStringLiteral("planPanel_fenceInspector_title"), QStringLiteral("Polygon 1"), QStringLiteral("polygon title"));
     QVERIFY(polygon->property("interactive").toBool());
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     // Include/Exclude follows the fence in both directions
     verifyProperty(QStringLiteral("planPanel_fenceInclusion"), "currentIndex", 0, QStringLiteral("new fences include"));
     polygon->setProperty("inclusion", false);
-    verifyProperty(QStringLiteral("planPanel_fenceInclusion"), "currentIndex", 1,
-                   QStringLiteral("inclusion change shown"));
-    verifyText(QStringLiteral("planPanel_fenceRowMeta"), QStringLiteral("Exclude"),
-               QStringLiteral("row meta follows inclusion"));
-    if (QTest::currentTestFailed())
+    verifyProperty(QStringLiteral("planPanel_fenceInclusion"), "currentIndex", 1, QStringLiteral("inclusion change shown"));
+    verifyText(QStringLiteral("planPanel_fenceRowMeta"), QStringLiteral("Exclude"), QStringLiteral("row meta follows inclusion"));
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     // A new circle takes the selection and the edit state from the polygon
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceAddCircle")), "Failed to click + Circle");
-    QVERIFY2(waitForCondition([&] { return fence->circles()->count() == 1; }, 2000, QStringLiteral("circle added")),
-             "+ Circle did not add a circle");
+    QVERIFY2(waitForCondition([&] { return fence->circles()->count() == 1; }, 2000, QStringLiteral("circle added")), "+ Circle did not add a circle");
     QObject* const circle = fence->circles()->get(0);
-    verifyProperty(QStringLiteral("planPanel_fenceRow_circle_0"), "selected", true,
-                   QStringLiteral("new circle selected"));
-    verifyProperty(QStringLiteral("planPanel_fenceRow_polygon_0"), "selected", false,
-                   QStringLiteral("polygon deselected"));
-    verifyText(QStringLiteral("planPanel_fenceInspector_title"), QStringLiteral("Circle 1"),
-               QStringLiteral("circle title"));
+    verifyProperty(QStringLiteral("planPanel_fenceRow_circle_0"), "selected", true, QStringLiteral("new circle selected"));
+    verifyProperty(QStringLiteral("planPanel_fenceRow_polygon_0"), "selected", false, QStringLiteral("polygon deselected"));
+    verifyText(QStringLiteral("planPanel_fenceInspector_title"), QStringLiteral("Circle 1"), QStringLiteral("circle title"));
     verifyVisibility(QStringLiteral("planPanel_fenceRadius"), true, QStringLiteral("circle radius field"));
     QVERIFY(circle->property("interactive").toBool());
     QVERIFY(!polygon->property("interactive").toBool());
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     // Home is not offered on firmware without home circles, but an existing home circle can be turned off
     QVERIFY(!fence->homeCircleSupported());
-    verifyVisibility(QStringLiteral("planPanel_fenceHomeCentered"), false,
-                     QStringLiteral("Home hidden when unsupported"));
+    verifyVisibility(QStringLiteral("planPanel_fenceHomeCentered"), false, QStringLiteral("Home hidden when unsupported"));
     circle->setProperty("inclusion", false);
     circle->setProperty("homeCentered", true);
-    verifyVisibility(QStringLiteral("planPanel_fenceHomeCentered"), true,
-                     QStringLiteral("Home shown for a home circle"));
+    verifyVisibility(QStringLiteral("planPanel_fenceHomeCentered"), true, QStringLiteral("Home shown for a home circle"));
     verifyProperty(QStringLiteral("planPanel_fenceHomeCentered"), "checked", true, QStringLiteral("Home checked"));
-    verifyProperty(QStringLiteral("planPanel_fenceInclusion"), "currentIndex", 0,
-                   QStringLiteral("home circles include"));
+    verifyProperty(QStringLiteral("planPanel_fenceInclusion"), "currentIndex", 0, QStringLiteral("home circles include"));
     verifyEnabled(QStringLiteral("planPanel_fenceInclusion"), false, QStringLiteral("home circles are include only"));
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceHomeCentered")), "Failed to click Home");
-    QVERIFY2(waitForCondition([&] { return !circle->property("homeCentered").toBool(); }, 2000,
-                              QStringLiteral("Home turned off")),
-             "Unticking Home did not turn the home circle off");
+    QVERIFY2(
+        waitForCondition([&] { return !circle->property("homeCentered").toBool(); }, 2000, QStringLiteral("Home turned off")), "Unticking Home did not turn the home circle off");
     verifyEnabled(QStringLiteral("planPanel_fenceInclusion"), true, QStringLiteral("inclusion editable again"));
-    verifyVisibility(QStringLiteral("planPanel_fenceHomeCentered"), false,
-                     QStringLiteral("Home hidden again when unsupported"));
-    if (QTest::currentTestFailed())
+    verifyVisibility(QStringLiteral("planPanel_fenceHomeCentered"), false, QStringLiteral("Home hidden again when unsupported"));
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     // An invalid radius blocks selecting another fence until it is corrected
     QQuickItem* const radiusField = findItem(_rootItem, QStringLiteral("planPanel_fenceRadius"));
@@ -5284,46 +4869,38 @@ void PlanPanelUITest::_testFenceTabAddsSelectsAndEditsFences()
     const QVariant validRadius = radiusTextField->property("fact").value<QObject*>()->property("valueString");
     QVERIFY2(enterInvalidValue(radiusTextField), "Non-numeric radius was accepted");
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceRow_polygon_0")), "Failed to click the polygon row");
-    verifyProperty(QStringLiteral("planPanel_fenceRow_circle_0"), "selected", true,
-                   QStringLiteral("selection blocked by the invalid radius"));
+    verifyProperty(QStringLiteral("planPanel_fenceRow_circle_0"), "selected", true, QStringLiteral("selection blocked by the invalid radius"));
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceAddPolygon")), "Failed to click + Polygon");
     QCOMPARE(fence->polygons()->count(), 1);
-    verifyProperty(QStringLiteral("planPanel_fenceRow_circle_0"), "selected", true,
-                   QStringLiteral("adding a fence blocked by the invalid radius"));
+    verifyProperty(QStringLiteral("planPanel_fenceRow_circle_0"), "selected", true, QStringLiteral("adding a fence blocked by the invalid radius"));
     QVERIFY(circle->property("interactive").toBool());
     QVERIFY(restoreValidValue(radiusTextField, validRadius));
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     // Clicking a row selects that fence for map editing
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceRow_polygon_0")), "Failed to click the polygon row");
-    QVERIFY2(waitForCondition(
-                 [&] { return polygon->property("interactive").toBool() && !circle->property("interactive").toBool(); },
-                 2000, QStringLiteral("row selects fence")),
+    QVERIFY2(waitForCondition([&] { return polygon->property("interactive").toBool() && !circle->property("interactive").toBool(); }, 2000, QStringLiteral("row selects fence")),
              "Clicking a fence row did not make it the interactive fence");
     verifyVisibility(QStringLiteral("planPanel_fenceRadius"), false, QStringLiteral("radius hidden for polygons"));
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     // Deleting the selected fence removes its row and closes the inspector
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceRow_polygon_0")), "Failed to select the polygon");
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceInspector_delete")), "Failed to click delete");
-    QVERIFY2(waitForCondition([&] { return fence->polygons()->count() == 0; }, 2000, QStringLiteral("polygon deleted")),
-             "Delete did not remove the polygon");
-    verifyVisibility(QStringLiteral("planPanel_fenceInspector_title"), false,
-                     QStringLiteral("inspector closed after delete"));
-    QVERIFY2(
-        waitForCondition([&] { return !findVisibleItem(_rootItem, QStringLiteral("planPanel_fenceRow_polygon_0"), 0); },
-                         2000, QStringLiteral("polygon row removed")),
-        "Deleted polygon still has a row");
+    QVERIFY2(waitForCondition([&] { return fence->polygons()->count() == 0; }, 2000, QStringLiteral("polygon deleted")), "Delete did not remove the polygon");
+    verifyVisibility(QStringLiteral("planPanel_fenceInspector_title"), false, QStringLiteral("inspector closed after delete"));
+    QVERIFY2(waitForCondition([&] { return !findVisibleItem(_rootItem, QStringLiteral("planPanel_fenceRow_polygon_0"), 0); }, 2000, QStringLiteral("polygon row removed")),
+             "Deleted polygon still has a row");
 
     // The selection does not outlive its fences, so a plan loaded later does not open on a stale selection
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceRow_circle_0")), "Failed to select the circle");
-    verifyProperty(QStringLiteral("planPanel_page_fence"), "selectedKind", QStringLiteral("circle"),
-                   QStringLiteral("circle selected before clearing"));
+    verifyProperty(QStringLiteral("planPanel_page_fence"), "selectedKind", QStringLiteral("circle"), QStringLiteral("circle selected before clearing"));
     fence->removeAll();
-    verifyProperty(QStringLiteral("planPanel_page_fence"), "selectedKind", QString(),
-                   QStringLiteral("selection cleared with the fences"));
+    verifyProperty(QStringLiteral("planPanel_page_fence"), "selectedKind", QString(), QStringLiteral("selection cleared with the fences"));
 }
 
 void PlanPanelUITest::_testBreachReturnPointOnlyForArduPilotPlanes_data()
@@ -5333,18 +4910,12 @@ void PlanPanelUITest::_testBreachReturnPointOnlyForArduPilotPlanes_data()
     QTest::addColumn<bool>("supported");
 
     // PX4 ignores the point; of ArduPilot only Plane flies to it
-    QTest::newRow("PX4 multi-rotor") << int(QGCMAVLink::FirmwareClassPX4) << int(QGCMAVLink::VehicleClassMultiRotor)
-                                     << false;
-    QTest::newRow("PX4 fixed-wing") << int(QGCMAVLink::FirmwareClassPX4) << int(QGCMAVLink::VehicleClassFixedWing)
-                                    << false;
-    QTest::newRow("ArduPilot multi-rotor")
-        << int(QGCMAVLink::FirmwareClassArduPilot) << int(QGCMAVLink::VehicleClassMultiRotor) << false;
-    QTest::newRow("ArduPilot rover") << int(QGCMAVLink::FirmwareClassArduPilot)
-                                     << int(QGCMAVLink::VehicleClassRoverBoat) << false;
-    QTest::newRow("ArduPilot fixed-wing")
-        << int(QGCMAVLink::FirmwareClassArduPilot) << int(QGCMAVLink::VehicleClassFixedWing) << true;
-    QTest::newRow("ArduPilot VTOL") << int(QGCMAVLink::FirmwareClassArduPilot) << int(QGCMAVLink::VehicleClassVTOL)
-                                    << true;
+    QTest::newRow("PX4 multi-rotor") << int(QGCMAVLink::FirmwareClassPX4) << int(QGCMAVLink::VehicleClassMultiRotor) << false;
+    QTest::newRow("PX4 fixed-wing") << int(QGCMAVLink::FirmwareClassPX4) << int(QGCMAVLink::VehicleClassFixedWing) << false;
+    QTest::newRow("ArduPilot multi-rotor") << int(QGCMAVLink::FirmwareClassArduPilot) << int(QGCMAVLink::VehicleClassMultiRotor) << false;
+    QTest::newRow("ArduPilot rover") << int(QGCMAVLink::FirmwareClassArduPilot) << int(QGCMAVLink::VehicleClassRoverBoat) << false;
+    QTest::newRow("ArduPilot fixed-wing") << int(QGCMAVLink::FirmwareClassArduPilot) << int(QGCMAVLink::VehicleClassFixedWing) << true;
+    QTest::newRow("ArduPilot VTOL") << int(QGCMAVLink::FirmwareClassArduPilot) << int(QGCMAVLink::VehicleClassVTOL) << true;
 }
 
 void PlanPanelUITest::_testBreachReturnPointOnlyForArduPilotPlanes()
@@ -5389,70 +4960,61 @@ void PlanPanelUITest::_testBreachReturnPointOnlyForArduPilotPlanes()
 
     // Set and removed from its inspector, which has no altitude: Plane returns at FENCE_RET_ALT
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceRow_breach")), "Failed to click the breach row");
-    verifyText(QStringLiteral("planPanel_fenceInspector_title"), QStringLiteral("Breach return point"),
-               QStringLiteral("breach title"));
-    verifyVisibility(QStringLiteral("planPanel_fenceInspector_delete"), false,
-                     QStringLiteral("breach cannot be deleted"));
+    verifyText(QStringLiteral("planPanel_fenceInspector_title"), QStringLiteral("Breach return point"), QStringLiteral("breach title"));
+    verifyVisibility(QStringLiteral("planPanel_fenceInspector_delete"), false, QStringLiteral("breach cannot be deleted"));
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceBreachToggle")), "Failed to set the breach return point");
-    QVERIFY2(waitForCondition([&] { return fence->breachReturnPoint().isValid(); }, 2000, QStringLiteral("breach set")),
-             "Set at map center did not set the breach return point");
-    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("geoMapBreachReturnPoint"), 2000),
-             "The breach return point is not shown on the map");
+    QVERIFY2(waitForCondition([&] { return fence->breachReturnPoint().isValid(); }, 2000, QStringLiteral("breach set")), "Set at map center did not set the breach return point");
+    QVERIFY2(findVisibleItem(_rootItem, QStringLiteral("geoMapBreachReturnPoint"), 2000), "The breach return point is not shown on the map");
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceBreachToggle")), "Failed to remove the breach return point");
-    QVERIFY2(
-        waitForCondition([&] { return !fence->breachReturnPoint().isValid(); }, 2000, QStringLiteral("breach removed")),
-        "Remove did not clear the breach return point");
+    QVERIFY2(waitForCondition([&] { return !fence->breachReturnPoint().isValid(); }, 2000, QStringLiteral("breach removed")), "Remove did not clear the breach return point");
 }
 
 void PlanPanelUITest::_testFenceInspectorStepsAcrossEntriesInDrillIn()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     _setHome();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     GeoFenceController* const fence = _planMasterController()->geoFenceController();
     QVERIFY2(_selectTab(QStringLiteral("fence")), "Failed to open the Fence tab");
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceAddPolygon")), "Failed to add a polygon");
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceAddCircle")), "Failed to add a circle");
-    QVERIFY2(waitForCondition([&] { return fence->polygons()->count() == 1 && fence->circles()->count() == 1; }, 2000,
-                              QStringLiteral("fences added")),
-             "Fences were not added");
+    QVERIFY2(waitForCondition([&] { return fence->polygons()->count() == 1 && fence->circles()->count() == 1; }, 2000, QStringLiteral("fences added")), "Fences were not added");
 
     QQuickItem* const listInspector = findItem(_rootItem, QStringLiteral("planPanel_fenceListInspector"));
     QVERIFY(listInspector);
     QCOMPARE(listInspector->property("layoutMode").toString(), QStringLiteral("split"));
-    verifyVisibility(QStringLiteral("planPanel_fenceInspector_back"), false,
-                     QStringLiteral("no back button when split"));
+    verifyVisibility(QStringLiteral("planPanel_fenceInspector_back"), false, QStringLiteral("no back button when split"));
     listInspector->setProperty("layoutModeOverride", QStringLiteral("drillIn"));
     verifyVisibility(QStringLiteral("planPanel_fenceList"), true, QStringLiteral("list first in drill-in"));
-    verifyVisibility(QStringLiteral("planPanel_fenceInspector_title"), false,
-                     QStringLiteral("inspector hidden in drill-in"));
-    if (QTest::currentTestFailed())
+    verifyVisibility(QStringLiteral("planPanel_fenceInspector_title"), false, QStringLiteral("inspector hidden in drill-in"));
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceRow_polygon_0")), "Failed to open the polygon");
-    verifyText(QStringLiteral("planPanel_fenceInspector_title"), QStringLiteral("Polygon 1"),
-               QStringLiteral("polygon opened"));
+    verifyText(QStringLiteral("planPanel_fenceInspector_title"), QStringLiteral("Polygon 1"), QStringLiteral("polygon opened"));
     verifyVisibility(QStringLiteral("planPanel_fenceList"), false, QStringLiteral("list hidden while inspecting"));
-    verifyEnabled(QStringLiteral("planPanel_fenceInspector_previous"), false,
-                  QStringLiteral("no entry before the first"));
-    if (QTest::currentTestFailed())
+    verifyEnabled(QStringLiteral("planPanel_fenceInspector_previous"), false, QStringLiteral("no entry before the first"));
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     // Stepping walks polygons, then circles, in list order
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceInspector_next")), "Failed to step to the circle");
-    verifyText(QStringLiteral("planPanel_fenceInspector_title"), QStringLiteral("Circle 1"),
-               QStringLiteral("stepped to circle"));
+    verifyText(QStringLiteral("planPanel_fenceInspector_title"), QStringLiteral("Circle 1"), QStringLiteral("stepped to circle"));
     verifyEnabled(QStringLiteral("planPanel_fenceInspector_next"), false, QStringLiteral("no entry after the last"));
     QVERIFY(fence->circles()->get(0)->property("interactive").toBool());
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceInspector_previous")), "Failed to step back");
-    verifyText(QStringLiteral("planPanel_fenceInspector_title"), QStringLiteral("Polygon 1"),
-               QStringLiteral("stepped back"));
-    if (QTest::currentTestFailed())
+    verifyText(QStringLiteral("planPanel_fenceInspector_title"), QStringLiteral("Polygon 1"), QStringLiteral("stepped back"));
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY2(clickButton(QStringLiteral("planPanel_fenceInspector_back")), "Failed to go back to the list");
     verifyVisibility(QStringLiteral("planPanel_fenceList"), true, QStringLiteral("list after back"));
@@ -5462,121 +5024,118 @@ void PlanPanelUITest::_testFenceInspectorStepsAcrossEntriesInDrillIn()
 void PlanPanelUITest::_testRallyTabListsSelectsAndDeletesPoints()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     _setHome();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     RallyPointController* const rally = _planMasterController()->rallyPointController();
     QVERIFY2(rally->supported(), "Offline vehicle should support rally points");
 
     QVERIFY2(_selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
-    verifyVisibility(QStringLiteral("planPanel_rallyInspector_title"), false,
-                     QStringLiteral("no inspector without points"));
-    if (QTest::currentTestFailed())
+    verifyVisibility(QStringLiteral("planPanel_rallyInspector_title"), false, QStringLiteral("no inspector without points"));
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     // Map clicks on the Rally tab add points and select the newest
     _clickMap(0.3, 0.4);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     _clickMap(0.3, 0.6);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
-    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 2; }, 2000, QStringLiteral("points added")),
-             "Map clicks did not add rally points");
+    }
+    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 2; }, 2000, QStringLiteral("points added")), "Map clicks did not add rally points");
     verifyVisibility(QStringLiteral("planPanel_rallyRow_0"), true, QStringLiteral("first row"));
     verifyVisibility(QStringLiteral("planPanel_rallyRow_1"), true, QStringLiteral("second row"));
     verifyProperty(QStringLiteral("planPanel_rallyRow_1"), "selected", true, QStringLiteral("newest point selected"));
-    verifyText(QStringLiteral("planPanel_rallyInspector_title"), QStringLiteral("Rally Point 2"),
-               QStringLiteral("newest title"));
-    if (QTest::currentTestFailed())
+    verifyText(QStringLiteral("planPanel_rallyInspector_title"), QStringLiteral("Rally Point 2"), QStringLiteral("newest title"));
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY2(clickButton(QStringLiteral("planPanel_rallyRow_0")), "Failed to click the first row");
-    QVERIFY2(waitForCondition([&] { return rally->currentRallyPoint() == rally->points()->get(0); }, 2000,
-                              QStringLiteral("row selects point")),
+    QVERIFY2(waitForCondition([&] { return rally->currentRallyPoint() == rally->points()->get(0); }, 2000, QStringLiteral("row selects point")),
              "Clicking a rally row did not select the point");
     verifyProperty(QStringLiteral("planPanel_rallyRow_0"), "selected", true, QStringLiteral("clicked row selected"));
     verifyProperty(QStringLiteral("planPanel_rallyRow_1"), "selected", false, QStringLiteral("other row deselected"));
-    verifyText(QStringLiteral("planPanel_rallyInspector_title"), QStringLiteral("Rally Point 1"),
-               QStringLiteral("clicked title"));
-    if (QTest::currentTestFailed())
+    verifyText(QStringLiteral("planPanel_rallyInspector_title"), QStringLiteral("Rally Point 1"), QStringLiteral("clicked title"));
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY2(clickButton(QStringLiteral("planPanel_rallyInspector_delete")), "Failed to delete the point");
-    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 1; }, 2000, QStringLiteral("point deleted")),
-             "Delete did not remove the rally point");
-    QVERIFY2(waitForCondition([&] { return !findVisibleItem(_rootItem, QStringLiteral("planPanel_rallyRow_1"), 0); },
-                              2000, QStringLiteral("row removed")),
+    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 1; }, 2000, QStringLiteral("point deleted")), "Delete did not remove the rally point");
+    QVERIFY2(waitForCondition([&] { return !findVisibleItem(_rootItem, QStringLiteral("planPanel_rallyRow_1"), 0); }, 2000, QStringLiteral("row removed")),
              "Deleted point still has a row");
 
     // The inspector closes when the last point goes
     QVERIFY2(clickButton(QStringLiteral("planPanel_rallyInspector_delete")), "Failed to delete the last point");
-    QVERIFY2(
-        waitForCondition([&] { return rally->points()->count() == 0; }, 2000, QStringLiteral("last point deleted")),
-        "Delete did not remove the last rally point");
+    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 0; }, 2000, QStringLiteral("last point deleted")), "Delete did not remove the last rally point");
     verifyVisibility(QStringLiteral("planPanel_rallyInspector_title"), false, QStringLiteral("inspector closed"));
 }
 
 void PlanPanelUITest::_testRallyInspectorStepsInDrillIn()
 {
     _startPlanPanel();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     _setHome();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     RallyPointController* const rally = _planMasterController()->rallyPointController();
     QVERIFY2(_selectTab(QStringLiteral("rally")), "Failed to open the Rally tab");
     for (int i = 0; i < 3; i++) {
         _clickMap(0.25 + (0.05 * i), 0.3 + (0.1 * i));
-        if (QTest::currentTestFailed())
+        if (QTest::currentTestFailed()) {
             return;
+        }
     }
-    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 3; }, 2000, QStringLiteral("points added")),
-             "Map clicks did not add rally points");
+    QVERIFY2(waitForCondition([&] { return rally->points()->count() == 3; }, 2000, QStringLiteral("points added")), "Map clicks did not add rally points");
 
     QQuickItem* const listInspector = findItem(_rootItem, QStringLiteral("planPanel_rallyListInspector"));
     QVERIFY(listInspector);
     listInspector->setProperty("layoutModeOverride", QStringLiteral("drillIn"));
     verifyVisibility(QStringLiteral("planPanel_rallyList"), true, QStringLiteral("list first in drill-in"));
-    verifyVisibility(QStringLiteral("planPanel_rallyInspector_title"), false,
-                     QStringLiteral("inspector hidden in drill-in"));
-    if (QTest::currentTestFailed())
+    verifyVisibility(QStringLiteral("planPanel_rallyInspector_title"), false, QStringLiteral("inspector hidden in drill-in"));
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY2(clickButton(QStringLiteral("planPanel_rallyRow_1")), "Failed to open the middle point");
-    verifyText(QStringLiteral("planPanel_rallyInspector_title"), QStringLiteral("Rally Point 2"),
-               QStringLiteral("middle point opened"));
+    verifyText(QStringLiteral("planPanel_rallyInspector_title"), QStringLiteral("Rally Point 2"), QStringLiteral("middle point opened"));
     verifyVisibility(QStringLiteral("planPanel_rallyList"), false, QStringLiteral("list hidden while inspecting"));
 
     QVERIFY2(clickButton(QStringLiteral("planPanel_rallyInspector_next")), "Failed to step forward");
-    verifyText(QStringLiteral("planPanel_rallyInspector_title"), QStringLiteral("Rally Point 3"),
-               QStringLiteral("stepped forward"));
+    verifyText(QStringLiteral("planPanel_rallyInspector_title"), QStringLiteral("Rally Point 3"), QStringLiteral("stepped forward"));
     verifyEnabled(QStringLiteral("planPanel_rallyInspector_next"), false, QStringLiteral("no point after the last"));
     QVERIFY2(clickButton(QStringLiteral("planPanel_rallyInspector_previous")), "Failed to step back");
     QVERIFY2(clickButton(QStringLiteral("planPanel_rallyInspector_previous")), "Failed to step back to the first");
-    verifyText(QStringLiteral("planPanel_rallyInspector_title"), QStringLiteral("Rally Point 1"),
-               QStringLiteral("stepped to first"));
-    verifyEnabled(QStringLiteral("planPanel_rallyInspector_previous"), false,
-                  QStringLiteral("no point before the first"));
+    verifyText(QStringLiteral("planPanel_rallyInspector_title"), QStringLiteral("Rally Point 1"), QStringLiteral("stepped to first"));
+    verifyEnabled(QStringLiteral("planPanel_rallyInspector_previous"), false, QStringLiteral("no point before the first"));
     QCOMPARE(rally->currentRallyPoint(), rally->points()->get(0));
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY2(clickButton(QStringLiteral("planPanel_rallyInspector_back")), "Failed to go back");
     verifyVisibility(QStringLiteral("planPanel_rallyList"), true, QStringLiteral("list after back"));
     verifyVisibility(QStringLiteral("planPanel_rallyInspector_title"), false, QStringLiteral("inspector after back"));
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     // An invalid field keeps the inspector open until it is corrected
     QVERIFY2(clickButton(QStringLiteral("planPanel_rallyRow_0")), "Failed to reopen the first point");
-    verifyText(QStringLiteral("planPanel_rallyInspector_title"), QStringLiteral("Rally Point 1"),
-               QStringLiteral("first point reopened"));
+    verifyText(QStringLiteral("planPanel_rallyInspector_title"), QStringLiteral("Rally Point 1"), QStringLiteral("first point reopened"));
     verifyVisibility(QStringLiteral("rallyPointAltitudeField"), true, QStringLiteral("altitude field"));
     verifyVisibility(QStringLiteral("rallyPointAltitudeFrameCombo"), true, QStringLiteral("altitude frame selector"));
     verifyVisibility(QStringLiteral("rallyPointAltitudeHelp"), true, QStringLiteral("altitude help"));
@@ -5590,22 +5149,21 @@ void PlanPanelUITest::_testRallyInspectorStepsInDrillIn()
     QVERIFY2(enterInvalidValue(textField), "Non-numeric value was accepted");
 
     QVERIFY2(clickButton(QStringLiteral("planPanel_rallyInspector_back")), "Failed to click Back");
-    verifyVisibility(QStringLiteral("planPanel_rallyInspector_title"), true,
-                     QStringLiteral("back blocked by the invalid field"));
+    verifyVisibility(QStringLiteral("planPanel_rallyInspector_title"), true, QStringLiteral("back blocked by the invalid field"));
     QVERIFY2(clickButton(QStringLiteral("planPanel_rallyInspector_next")), "Failed to click Next");
-    verifyText(QStringLiteral("planPanel_rallyInspector_title"), QStringLiteral("Rally Point 1"),
-               QStringLiteral("step blocked by the invalid field"));
+    verifyText(QStringLiteral("planPanel_rallyInspector_title"), QStringLiteral("Rally Point 1"), QStringLiteral("step blocked by the invalid field"));
     _clickMap(0.3, 0.4);
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
     QCOMPARE(rally->currentRallyPoint(), rally->points()->get(0));
     QCOMPARE(rally->points()->count(), 3);
     listInspector->setProperty("layoutModeOverride", QStringLiteral("split"));
     listInspector->setProperty("layoutModeOverride", QStringLiteral("drillIn"));
-    verifyVisibility(QStringLiteral("planPanel_rallyInspector_title"), true,
-                     QStringLiteral("inspector kept when entering drill-in"));
-    if (QTest::currentTestFailed())
+    verifyVisibility(QStringLiteral("planPanel_rallyInspector_title"), true, QStringLiteral("inspector kept when entering drill-in"));
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     QVERIFY(restoreValidValue(textField, validText));
     QVERIFY2(clickButton(QStringLiteral("planPanel_rallyInspector_back")), "Failed to go back after correcting");

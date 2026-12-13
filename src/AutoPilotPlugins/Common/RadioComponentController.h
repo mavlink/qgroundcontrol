@@ -9,13 +9,14 @@ class RadioComponentController : public RemoteControlCalibrationController
     Q_OBJECT
     QML_ELEMENT
 
-    //friend class RadioConfigTest;
+    // friend class RadioConfigTest;
 
 public:
-    RadioComponentController(QObject *parent = nullptr);
+    RadioComponentController(QObject* parent = nullptr);
     ~RadioComponentController();
 
-    enum BindModes {
+    enum BindModes
+    {
         DSM2,
         DSMX7,
         DSMX8

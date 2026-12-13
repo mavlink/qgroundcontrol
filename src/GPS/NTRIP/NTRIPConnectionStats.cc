@@ -9,8 +9,7 @@
 
 QGC_LOGGING_CATEGORY(NTRIPConnectionStatsLog, "GPS.NTRIPConnectionStats")
 
-NTRIPConnectionStats::NTRIPConnectionStats(std::chrono::milliseconds staleAfter, QObject* parent,
-                                           RuntimeScheduler* scheduler)
+NTRIPConnectionStats::NTRIPConnectionStats(std::chrono::milliseconds staleAfter, QObject* parent, RuntimeScheduler* scheduler)
     : QObject(parent)
     , _staleAfter(staleAfter)
     , _scheduler(RuntimeScheduler::orDefault(scheduler, this))

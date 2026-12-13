@@ -11,12 +11,17 @@ namespace QGC {
 class AutoSuspendGuard
 {
 public:
-    explicit AutoSuspendGuard(std::atomic<bool>& flag) : _flag(&flag)
+    explicit AutoSuspendGuard(std::atomic<bool>& flag)
+        : _flag(&flag)
     {
         _flag->store(true, std::memory_order_release);
     }
 
-    AutoSuspendGuard(AutoSuspendGuard&& other) noexcept : _flag(other._flag) { other._flag = nullptr; }
+    AutoSuspendGuard(AutoSuspendGuard&& other) noexcept
+        : _flag(other._flag)
+    {
+        other._flag = nullptr;
+    }
 
     AutoSuspendGuard& operator=(AutoSuspendGuard&& other) noexcept
     {

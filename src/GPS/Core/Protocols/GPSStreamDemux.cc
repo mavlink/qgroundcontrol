@@ -68,8 +68,7 @@ public:
             const auto frame = _framer.frame();
             handler.frame({.kind = GPSFrameKind::RTCM3,
                            .bytes = frame,
-                           .payload = frame.subspan(RTCMFramer::HEADER_SIZE,
-                                                    frame.size() - RTCMFramer::HEADER_SIZE - RTCMFramer::CRC_SIZE),
+                           .payload = frame.subspan(RTCMFramer::HEADER_SIZE, frame.size() - RTCMFramer::HEADER_SIZE - RTCMFramer::CRC_SIZE),
                            .messageId = RTCMFramer::frameMessageId(frame)});
         }
     }
@@ -98,10 +97,7 @@ public:
     void feed(uint8_t byte, GPSStreamDemux::Handler& handler) override
     {
         if (const auto frame = _decoder.consume(byte)) {
-            handler.frame({.kind = GPSFrameKind::UBX,
-                           .bytes = frame->bytes,
-                           .payload = frame->payload,
-                           .messageId = frame->message});
+            handler.frame({.kind = GPSFrameKind::UBX, .bytes = frame->bytes, .payload = frame->payload, .messageId = frame->message});
         }
     }
 
@@ -125,13 +121,13 @@ public:
     Claim claim(uint8_t byte) const override
     {
         switch (_state) {
-            case State::Sync1:
-                return byte == SBF::SYNC1 ? (_shareSync ? Claim::Watch : Claim::Owns) : Claim::None;
-            case State::Sync2:
-                return _shareSync ? Claim::Watch : Claim::Locked;
-            case State::Payload:
-            case State::Skip:
-                return Claim::Locked;
+        case State::Sync1:
+            return byte == SBF::SYNC1 ? (_shareSync ? Claim::Watch : Claim::Owns) : Claim::None;
+        case State::Sync2:
+            return _shareSync ? Claim::Watch : Claim::Locked;
+        case State::Payload:
+        case State::Skip:
+            return Claim::Locked;
         }
         return Claim::None;
     }
@@ -139,43 +135,39 @@ public:
     void feed(uint8_t byte, GPSStreamDemux::Handler& handler) override
     {
         switch (_state) {
-            case State::Sync1:
-                if (byte == SBF::SYNC1) {
-                    (void) _add(byte);
-                    _state = State::Sync2;
+        case State::Sync1:
+            if (byte == SBF::SYNC1) {
+                (void) _add(byte);
+                _state = State::Sync2;
+            }
+            break;
+        case State::Sync2:
+            if (byte == SBF::SYNC2) {
+                (void) _add(byte);
+                _state = State::Payload;
+            } else {
+                reset();
+            }
+            break;
+        case State::Payload:
+            if (_add(byte)) {
+                // A complete candidate holds at least the header.
+                const std::span<const uint8_t> bytes(_wire.data(), _size);
+                const auto header = _header();
+                const uint16_t remaining = header.length > _size && header.length % 4 == 0 && header.length <= MAX_SKIPPED_LENGTH ? header.length - _size : 0;
+                handler.frame({.kind = GPSFrameKind::SBF, .bytes = bytes, .payload = bytes, .messageId = header.number()});
+                reset();
+                if (remaining > 0) {
+                    _state = State::Skip;
+                    _remaining = remaining;
                 }
-                break;
-            case State::Sync2:
-                if (byte == SBF::SYNC2) {
-                    (void) _add(byte);
-                    _state = State::Payload;
-                } else {
-                    reset();
-                }
-                break;
-            case State::Payload:
-                if (_add(byte)) {
-                    // A complete candidate holds at least the header.
-                    const std::span<const uint8_t> bytes(_wire.data(), _size);
-                    const auto header = _header();
-                    const uint16_t remaining =
-                        header.length > _size && header.length % 4 == 0 && header.length <= MAX_SKIPPED_LENGTH
-                            ? header.length - _size
-                            : 0;
-                    handler.frame(
-                        {.kind = GPSFrameKind::SBF, .bytes = bytes, .payload = bytes, .messageId = header.number()});
-                    reset();
-                    if (remaining > 0) {
-                        _state = State::Skip;
-                        _remaining = remaining;
-                    }
-                }
-                break;
-            case State::Skip:
-                if (--_remaining == 0) {
-                    reset();
-                }
-                break;
+            }
+            break;
+        case State::Skip:
+            if (--_remaining == 0) {
+                reset();
+            }
+            break;
         }
     }
 

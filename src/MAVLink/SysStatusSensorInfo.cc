@@ -1,10 +1,11 @@
 #include "SysStatusSensorInfo.h"
+
 #include "QGCLoggingCategory.h"
 #include "QGCMAVLink.h"
 
 QGC_LOGGING_CATEGORY(SysStatusSensorInfoLog, "MAVLink.SysStatusSensorInfo")
 
-SysStatusSensorInfo::SysStatusSensorInfo(QObject *parent)
+SysStatusSensorInfo::SysStatusSensorInfo(QObject* parent)
     : QObject(parent)
 {
     // qCDebug(SysStatusSensorInfoLog) << Q_FUNC_INFO << this;
@@ -15,7 +16,7 @@ SysStatusSensorInfo::~SysStatusSensorInfo()
     // qCDebug(SysStatusSensorInfoLog) << Q_FUNC_INFO << this;
 }
 
-void SysStatusSensorInfo::update(const mavlink_sys_status_t &sysStatus)
+void SysStatusSensorInfo::update(const mavlink_sys_status_t& sysStatus)
 {
     bool dirty = false;
 
@@ -24,7 +25,7 @@ void SysStatusSensorInfo::update(const mavlink_sys_status_t &sysStatus)
         const MAV_SYS_STATUS_SENSOR sensorBitMask = static_cast<MAV_SYS_STATUS_SENSOR>(1 << bitPosition);
         if (sysStatus.onboard_control_sensors_present & sensorBitMask) {
             if (_sensorInfoMap.contains(sensorBitMask)) {
-                SensorInfo &sensorInfo = _sensorInfoMap[sensorBitMask];
+                SensorInfo& sensorInfo = _sensorInfoMap[sensorBitMask];
 
                 const bool newEnabled = sysStatus.onboard_control_sensors_enabled & sensorBitMask;
                 if (sensorInfo.enabled != newEnabled) {
@@ -39,7 +40,7 @@ void SysStatusSensorInfo::update(const mavlink_sys_status_t &sysStatus)
                 }
             } else {
                 dirty = true;
-                const SensorInfo sensorInfo = { !!(sysStatus.onboard_control_sensors_enabled & sensorBitMask), !!(sysStatus.onboard_control_sensors_health & sensorBitMask) };
+                const SensorInfo sensorInfo = {!!(sysStatus.onboard_control_sensors_enabled & sensorBitMask), !!(sysStatus.onboard_control_sensors_health & sensorBitMask)};
                 _sensorInfoMap[sensorBitMask] = sensorInfo;
             }
         } else if (_sensorInfoMap.contains(sensorBitMask)) {
@@ -84,19 +85,19 @@ QStringList SysStatusSensorInfo::sensorStatus() const
     QStringList rgStatus;
 
     // List ordering is unhealthy, healthy, disabled
-    for (const SensorInfo &sensorInfo : _sensorInfoMap.values()) {
+    for (const SensorInfo& sensorInfo : _sensorInfoMap.values()) {
         if (sensorInfo.enabled && !sensorInfo.healthy) {
             rgStatus.append(tr("Error"));
         }
     }
 
-    for (const SensorInfo &sensorInfo : _sensorInfoMap.values()) {
+    for (const SensorInfo& sensorInfo : _sensorInfoMap.values()) {
         if (sensorInfo.enabled && sensorInfo.healthy) {
             rgStatus.append(tr("Normal"));
         }
     }
 
-    for (const SensorInfo &sensorInfo : _sensorInfoMap.values()) {
+    for (const SensorInfo& sensorInfo : _sensorInfoMap.values()) {
         if (!sensorInfo.enabled) {
             rgStatus.append(tr("Disabled"));
         }

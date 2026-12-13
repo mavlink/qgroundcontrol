@@ -1,4 +1,3 @@
-#include "QmlObjectListModel.h"
 #include "CommsTest.h"
 
 #include <QtCore/QElapsedTimer>
@@ -8,13 +7,14 @@
 #include "LinkManager.h"
 #include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
+#include "QmlObjectListModel.h"
 #include "Vehicle.h"
 
 QGC_LOGGING_CATEGORY(CommsTestLog, "Test.CommsTest")
 
-CommsTest::CommsTest(QObject* parent) : UnitTest(parent)
-{
-}
+CommsTest::CommsTest(QObject* parent)
+    : UnitTest(parent)
+{}
 
 void CommsTest::init()
 {
@@ -101,9 +101,7 @@ void CommsTest::disconnectAllLinks()
 
         // QSignalSpy::wait returns immediately once the test has failed, so poll
         MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
-        if (!QTest::qWaitFor(
-                [vehicleMgr] { return (vehicleMgr->vehicles()->count() == 0) && !vehicleMgr->activeVehicle(); },
-                TestTimeout::mediumMs())) {
+        if (!QTest::qWaitFor([vehicleMgr] { return (vehicleMgr->vehicles()->count() == 0) && !vehicleMgr->activeVehicle(); }, TestTimeout::mediumMs())) {
             qCWarning(CommsTestLog) << "Timeout waiting for vehicles to be removed";
         }
     }
@@ -133,8 +131,7 @@ Vehicle* CommsTest::waitForVehicleConnect(int timeoutMs)
             break;
         }
 
-        if ((MultiVehicleManager::instance()->vehicles()->count() > 0) &&
-            (MultiVehicleManager::instance()->activeVehicle() != nullptr)) {
+        if ((MultiVehicleManager::instance()->vehicles()->count() > 0) && (MultiVehicleManager::instance()->activeVehicle() != nullptr)) {
             return MultiVehicleManager::instance()->activeVehicle();
         }
     }
@@ -148,8 +145,7 @@ bool CommsTest::waitForAllVehiclesDisconnect(int timeoutMs)
         timeoutMs = TestTimeout::longMs();
     }
 
-    if ((MultiVehicleManager::instance()->vehicles()->count() == 0) &&
-        (MultiVehicleManager::instance()->activeVehicle() == nullptr)) {
+    if ((MultiVehicleManager::instance()->vehicles()->count() == 0) && (MultiVehicleManager::instance()->activeVehicle() == nullptr)) {
         return true;
     }
 
@@ -158,8 +154,7 @@ bool CommsTest::waitForAllVehiclesDisconnect(int timeoutMs)
     waitTimer.start();
 
     while (waitTimer.elapsed() < timeoutMs) {
-        if ((MultiVehicleManager::instance()->vehicles()->count() == 0) &&
-            (MultiVehicleManager::instance()->activeVehicle() == nullptr)) {
+        if ((MultiVehicleManager::instance()->vehicles()->count() == 0) && (MultiVehicleManager::instance()->activeVehicle() == nullptr)) {
             return true;
         }
 
@@ -173,6 +168,5 @@ bool CommsTest::waitForAllVehiclesDisconnect(int timeoutMs)
         }
     }
 
-    return (MultiVehicleManager::instance()->vehicles()->count() == 0) &&
-           (MultiVehicleManager::instance()->activeVehicle() == nullptr);
+    return (MultiVehicleManager::instance()->vehicles()->count() == 0) && (MultiVehicleManager::instance()->activeVehicle() == nullptr);
 }

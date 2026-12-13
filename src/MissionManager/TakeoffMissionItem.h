@@ -46,10 +46,10 @@ public:
     double specifiedGimbalPitch(void) final { return std::numeric_limits<double>::quiet_NaN(); }
 
     // Overrides from SimpleMissionItem
-    bool load(QTextStream &loadStream) final;
+    bool load(QTextStream& loadStream) final;
     bool load(const QJsonObject& json, int sequenceNumber, QString& errorString) final;
 
-    //void setDirty(bool dirty) final;
+    // void setDirty(bool dirty) final;
 
 signals:
     void launchCoordinateChanged(const QGeoCoordinate& launchCoordinate);
@@ -61,7 +61,6 @@ private:
     void _setLaunchCoordinate(const QGeoCoordinate& launchCoordinate);
     QGeoCoordinate _defaultTakeoffCoordinate(const QGeoCoordinate& launchCoordinate);
     void _setLaunchTakeoffAtSameLocation(bool launchTakeoffAtSameLocation);
-
 
     MissionSettingsItem* _settingsItem;
     bool _launchTakeoffAtSameLocation = true;

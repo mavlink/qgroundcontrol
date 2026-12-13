@@ -7,7 +7,7 @@ FunctionState::FunctionState(const QString& stateName, QState* parentState, std:
     : QGCState(stateName, parentState)
     , _function(std::move(function))
 {
-    connect(this, &QState::entered, this, [this] () {
+    connect(this, &QState::entered, this, [this]() {
         _function();
         emit advance();
     });

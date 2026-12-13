@@ -93,16 +93,14 @@ void VideoStreamOutputRenderTest::_testPictureIsDrawnWhereFitted()
 #endif
     window.resize(400, 400);
     VideoTestHelpers::InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> view =
-        engine.create<QQuickItem>(kRenderedOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(&stream)}});
+    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(kRenderedOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(&stream)}});
     QVERIFY2(view, qPrintable(engine.error()));
     view->setParentItem(window.contentItem());
     window.show();
     QVERIFY(QTest::qWaitForWindowExposed(&window));
 
     // A frame whose top-left quadrant is red and the rest blue.
-    VideoTestHelpers::showFrame(view->findChild<QQuickItem*>(QStringLiteral("output")),
-                                VideoTestHelpers::redTopLeftQuadrant());
+    VideoTestHelpers::showFrame(view->findChild<QQuickItem*>(QStringLiteral("output")), VideoTestHelpers::redTopLeftQuadrant());
     // The view as Qt Quick draws it into a texture, one pixel for each of its own. Not QQuickWindow::grabWindow(): the
     // offscreen platform's window isn't on screen, and on a desktop's X server its picture often came back empty.
     QImage shown;

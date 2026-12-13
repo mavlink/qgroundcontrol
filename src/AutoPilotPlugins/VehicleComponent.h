@@ -48,7 +48,7 @@ class VehicleComponent : public QObject
     // clang-format on
 
 public:
-    explicit VehicleComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, AutoPilotPlugin::KnownVehicleComponent KnownVehicleComponent, QObject *parent = nullptr);
+    explicit VehicleComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, AutoPilotPlugin::KnownVehicleComponent KnownVehicleComponent, QObject* parent = nullptr);
     virtual ~VehicleComponent();
 
     virtual QString name() const = 0;
@@ -91,7 +91,11 @@ public:
     virtual bool showFirstSectionOnRootClick() const { return false; }
 
     /// Returns setup-complete status for a section ID. Default returns true (no per-section tracking).
-    Q_INVOKABLE virtual bool sectionSetupComplete(const QString &sectionId) const { Q_UNUSED(sectionId); return true; }
+    Q_INVOKABLE virtual bool sectionSetupComplete(const QString& sectionId) const
+    {
+        Q_UNUSED(sectionId);
+        return true;
+    }
 
     // @return true: Setup panel can be shown while vehicle is armed
     virtual bool allowSetupWhileArmed() const { return false; }
@@ -128,8 +132,8 @@ protected:
     /// The fact's value followed by its units, when it has any
     static QString _valueWithUnits(const Fact* fact);
 
-    Vehicle *_vehicle = nullptr;
-    AutoPilotPlugin *_autopilot = nullptr;
+    Vehicle* _vehicle = nullptr;
+    AutoPilotPlugin* _autopilot = nullptr;
     AutoPilotPlugin::KnownVehicleComponent _KnownVehicleComponent;
 
 private:
@@ -137,15 +141,16 @@ private:
     void _ensureSectionsCached() const;
 
     /// Metadata for a repeat group that has enableParam/disabledParamValue filtering.
-    struct RepeatFilter {
-        QStringList sectionIds;     ///< Expanded section IDs in this repeat group
-        QStringList paramNames;     ///< Corresponding full enableParam names (e.g., BATT_MONITOR)
-        int         disabledValue = 0;
-        QString     disabledHeading; ///< From disabledSection.heading (empty if no disabledSection)
+    struct RepeatFilter
+    {
+        QStringList sectionIds;   ///< Expanded section IDs in this repeat group
+        QStringList paramNames;   ///< Corresponding full enableParam names (e.g., BATT_MONITOR)
+        int disabledValue = 0;
+        QString disabledHeading;  ///< From disabledSection.heading (empty if no disabledSection)
     };
 
-    mutable QStringList            _expandedSectionIds;  ///< All section IDs before enable/disable filtering
-    mutable QVector<RepeatFilter>  _repeatFilters;     ///< Filter metadata for repeat groups with enableParam
+    mutable QStringList _expandedSectionIds;              ///< All section IDs before enable/disable filtering
+    mutable QVector<RepeatFilter> _repeatFilters;         ///< Filter metadata for repeat groups with enableParam
     mutable QMap<QString, QStringList> _sectionKeywords;  ///< section ID -> original-case translatable search terms
-    mutable bool                   _sectionsCached = false;
+    mutable bool _sectionsCached = false;
 };

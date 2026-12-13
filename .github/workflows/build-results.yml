@@ -14,7 +14,9 @@ on:
       - MacOS
       - Android
       - iOS
-      - pre-commit
+      - pre-commit-required
+      - pre-commit-required-wip
+      - pre-commit-optional
       - Code Analysis
       - CI Scripts
       - ClusterFuzzLite
@@ -46,7 +48,7 @@ jobs:
       base_sha: ${{ steps.context.outputs.base_sha }}
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - uses: actions/checkout@v7
@@ -86,7 +88,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -141,7 +143,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 tools/ci/reporting/download_artifacts.py --include-failed --allow-missing \
-            --workflows pre-commit --artifact-prefixes pre-commit-results
+            --workflows pre-commit-required --artifact-prefixes pre-commit-results
 
       - name: Download Code Analysis results
         continue-on-error: true
@@ -202,7 +204,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 

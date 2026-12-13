@@ -1,8 +1,8 @@
 #pragma once
 
-#include "FactPanelController.h"
-
 #include <QtQmlIntegration/QtQmlIntegration>
+
+#include "FactPanelController.h"
 
 class RCChannelMonitorController : public FactPanelController
 {
@@ -15,7 +15,7 @@ class RCChannelMonitorController : public FactPanelController
     // clang-format on
 
 public:
-    explicit RCChannelMonitorController(QObject *parent = nullptr);
+    explicit RCChannelMonitorController(QObject* parent = nullptr);
     ~RCChannelMonitorController();
 
     int channelCount() const { return _chanCount; }

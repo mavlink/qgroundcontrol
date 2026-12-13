@@ -1,14 +1,13 @@
 #include "MockLinkWorker.h"
-#include "MockLink.h"
 
 #include <QtCore/QTimer>
 
-MockLinkWorker::MockLinkWorker(MockLink *link, QObject *parent)
+#include "MockLink.h"
+
+MockLinkWorker::MockLinkWorker(MockLink* link, QObject* parent)
     : QObject(parent)
     , _mockLink(link)
-{
-
-}
+{}
 
 MockLinkWorker::~MockLinkWorker()
 {

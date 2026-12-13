@@ -1,9 +1,10 @@
 #include "MockConfiguration.h"
+
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(MockConfigurationLog, "Comms.MockLink.MockConfiguration")
 
-MockConfiguration::MockConfiguration(const QString &name, QObject *parent)
+MockConfiguration::MockConfiguration(const QString& name, QObject* parent)
     : LinkConfiguration(name, parent)
 {
     qCDebug(MockConfigurationLog) << this;
@@ -56,9 +57,9 @@ MockConfiguration::~MockConfiguration()
     qCDebug(MockConfigurationLog) << this;
 }
 
-void MockConfiguration::copyFrom(const LinkConfiguration *source)
+void MockConfiguration::copyFrom(const LinkConfiguration* source)
 {
-    const MockConfiguration *mockLinkSource = qobject_cast<const MockConfiguration*>(source);
+    const MockConfiguration* mockLinkSource = qobject_cast<const MockConfiguration*>(source);
     if (!mockLinkSource) {
         qCWarning(MockConfigurationLog) << "Invalid source configuration type";
         return;
@@ -104,7 +105,7 @@ void MockConfiguration::copyFrom(const LinkConfiguration *source)
     setCompanionParams(mockLinkSource->companionParams());
 }
 
-void MockConfiguration::loadSettings(QSettings &settings, const QString &root)
+void MockConfiguration::loadSettings(QSettings& settings, const QString& root)
 {
     settings.beginGroup(root);
 
@@ -142,7 +143,7 @@ void MockConfiguration::loadSettings(QSettings &settings, const QString &root)
     settings.endGroup();
 }
 
-void MockConfiguration::saveSettings(QSettings &settings, const QString &root) const
+void MockConfiguration::saveSettings(QSettings& settings, const QString& root) const
 {
     settings.beginGroup(root);
 
@@ -183,13 +184,13 @@ void MockConfiguration::saveSettings(QSettings &settings, const QString &root) c
 QGeoCoordinate MockConfiguration::homeCoordinate(HomeLocation location)
 {
     switch (location) {
-        case HomeLocationArduPilotSITL:
-            // CMAC entry in ArduPilot Tools/autotest/locations.txt
-            return QGeoCoordinate(-35.363261, 149.165230, 584.0);
-        case HomeLocationTerrainTest:
-            return QGeoCoordinate(47.6305111, -122.0863806, 9.26);
-        case HomeLocationPX4SITL:
-            break;
+    case HomeLocationArduPilotSITL:
+        // CMAC entry in ArduPilot Tools/autotest/locations.txt
+        return QGeoCoordinate(-35.363261, 149.165230, 584.0);
+    case HomeLocationTerrainTest:
+        return QGeoCoordinate(47.6305111, -122.0863806, 9.26);
+    case HomeLocationPX4SITL:
+        break;
     }
 
     return QGeoCoordinate(47.397, 8.5455, 488.056);

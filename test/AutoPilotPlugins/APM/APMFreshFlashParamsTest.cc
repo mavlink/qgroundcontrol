@@ -14,7 +14,7 @@
 
 UT_REGISTER_TEST(APMFreshFlashParamsTest, TestLabel::Integration, TestLabel::Vehicle)
 
-void APMFreshFlashParamsTest::_connectAPMMockLink(const QString &vehicleKey, MockConfiguration::Options options)
+void APMFreshFlashParamsTest::_connectAPMMockLink(const QString& vehicleKey, MockConfiguration::Options options)
 {
     QVERIFY2(!_mockLink, "MockLink already connected");
 
@@ -35,15 +35,13 @@ void APMFreshFlashParamsTest::_connectAPMMockLink(const QString &vehicleKey, Moc
     QVERIFY2(_mockLink, "Failed to start MockLink");
     (void) connect(_mockLink, &QObject::destroyed, this, [this]() { _mockLink = nullptr; });
 
-    QVERIFY2(UnitTest::waitForSignal(spyVehicle, TestTimeout::longMs(), QStringLiteral("activeVehicleChanged")),
-             "Timeout waiting for vehicle connection");
+    QVERIFY2(UnitTest::waitForSignal(spyVehicle, TestTimeout::longMs(), QStringLiteral("activeVehicleChanged")), "Timeout waiting for vehicle connection");
     _vehicle = MultiVehicleManager::instance()->activeVehicle();
     QVERIFY2(_vehicle, "Vehicle should not be null after connection");
 
     QSignalSpy spyConnect(_vehicle, &Vehicle::initialConnectComplete);
     QVERIFY2(spyConnect.isValid(), "Failed to create spy for initialConnectComplete");
-    QVERIFY2(UnitTest::waitForSignal(spyConnect, TestTimeout::longMs(), QStringLiteral("initialConnectComplete")),
-             "Timeout waiting for initial connect");
+    QVERIFY2(UnitTest::waitForSignal(spyConnect, TestTimeout::longMs(), QStringLiteral("initialConnectComplete")), "Timeout waiting for initial connect");
 
     QVERIFY2(waitForParametersReady(), "Timeout waiting for parameters ready");
 }
@@ -74,10 +72,12 @@ void APMFreshFlashParamsTest::_testFreshFlashParams()
     expectAppMessage(QRegularExpression(QStringLiteral("Configuration tasks remain before this vehicle is ready to fly")));
 
     _connectAPMMockLink(vehicleKey, MockConfiguration::OptionAPMStartFreshParams);
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
     verifyExpectedLogMessage();
 
-    ParameterManager *mgr = _vehicle->parameterManager();
+    ParameterManager* mgr = _vehicle->parameterManager();
 
     // -------------------------------------------------------------------
     // Sensors uncalibrated: compass and accel offsets zeroed
@@ -92,7 +92,7 @@ void APMFreshFlashParamsTest::_testFreshFlashParams()
     // -------------------------------------------------------------------
     QCOMPARE(mgr->parameterExists(ParameterManager::defaultComponentId, QStringLiteral("FRAME_CLASS")), hasFrameClass);
     if (hasFrameClass) {
-        Fact *frameClassFact = mgr->getParameter(ParameterManager::defaultComponentId, QStringLiteral("FRAME_CLASS"));
+        Fact* frameClassFact = mgr->getParameter(ParameterManager::defaultComponentId, QStringLiteral("FRAME_CLASS"));
         QCOMPARE(frameClassFact->rawValue().toInt(), 0);
         // FRAME_CLASS is INT8 in the param file: the fresh-flash rewrite must preserve
         // the wire type through the PARAM_VALUE round-trip (Fact type comes from it)
@@ -110,12 +110,11 @@ void APMFreshFlashParamsTest::_testFreshFlashParams()
         QStringLiteral("RCMAP_YAW"),
         QStringLiteral("RCMAP_THROTTLE"),
     };
-    for (const QString &mapParam : rcMapParams) {
-        QVERIFY2(mgr->parameterExists(ParameterManager::defaultComponentId, mapParam),
-                 qPrintable(QStringLiteral("%1 missing").arg(mapParam)));
+    for (const QString& mapParam : rcMapParams) {
+        QVERIFY2(mgr->parameterExists(ParameterManager::defaultComponentId, mapParam), qPrintable(QStringLiteral("%1 missing").arg(mapParam)));
         const int channel = mgr->getParameter(ParameterManager::defaultComponentId, mapParam)->rawValue().toInt();
 
-        Fact *minFact = mgr->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC%1_MIN").arg(channel));
+        Fact* minFact = mgr->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC%1_MIN").arg(channel));
         QCOMPARE(minFact->rawValue().toInt(), 1100);
         QCOMPARE(mgr->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC%1_MAX").arg(channel))->rawValue().toInt(), 1900);
         QCOMPARE(mgr->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC%1_TRIM").arg(channel))->rawValue().toInt(), 1500);
@@ -129,11 +128,11 @@ void APMFreshFlashParamsTest::_testFreshFlashParams()
     // -------------------------------------------------------------------
     // Vehicle components report setup required
     // -------------------------------------------------------------------
-    VehicleComponent *sensorsComp = findVehicleComponent(_vehicle, QStringLiteral("Sensors"));
+    VehicleComponent* sensorsComp = findVehicleComponent(_vehicle, QStringLiteral("Sensors"));
     QVERIFY2(sensorsComp, "Sensors component not found");
     QVERIFY2(!sensorsComp->setupComplete(), "Sensors setupComplete despite zero cal offsets");
 
-    VehicleComponent *radioComp = findVehicleComponent(_vehicle, QStringLiteral("Radio"));
+    VehicleComponent* radioComp = findVehicleComponent(_vehicle, QStringLiteral("Radio"));
     if (hasRadio) {
         QVERIFY2(radioComp, "Radio component not found");
         QVERIFY2(!radioComp->setupComplete(), "Radio setupComplete despite default RC min/max/trim");
@@ -141,7 +140,7 @@ void APMFreshFlashParamsTest::_testFreshFlashParams()
         QVERIFY2(!radioComp, "Radio component unexpectedly present");
     }
 
-    VehicleComponent *frameComp = findVehicleComponent(_vehicle, QStringLiteral("Frame"));
+    VehicleComponent* frameComp = findVehicleComponent(_vehicle, QStringLiteral("Frame"));
     QVERIFY2(frameComp, "Frame component not found");
     QCOMPARE(frameComp->setupComplete(), !hasFrameClass);
 }
@@ -153,17 +152,17 @@ void APMFreshFlashParamsTest::_testNormalConnectNoSetupRequiredMessage()
     }
 
     // ArduPilot MockLink does not serve COMP_METADATA_TYPE_GENERAL.
-    ignoreLogMessage(
-        "ComponentInformation.RequestMetaDataTypeStateMachine",
-        QtWarningMsg,
-        QRegularExpression(QStringLiteral("\"COMP_METADATA_TYPE_GENERAL\" : failed to load metadata \\(primary and fallback\\) \"\"")));
+    ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("\"COMP_METADATA_TYPE_GENERAL\" : failed to load metadata \\(primary and fallback\\) \"\"")));
 
     // A normal (calibrated) connect must NOT pop the setup-required app message.
     // Strict log capture fails this test if any unexpected app message fires.
     _connectAPMMockLink(QStringLiteral("Copter"), MockConfiguration::OptionNone);
-    if (QTest::currentTestFailed()) return;
+    if (QTest::currentTestFailed()) {
+        return;
+    }
 
-    VehicleComponent *sensorsComp = findVehicleComponent(_vehicle, QStringLiteral("Sensors"));
+    VehicleComponent* sensorsComp = findVehicleComponent(_vehicle, QStringLiteral("Sensors"));
     QVERIFY2(sensorsComp, "Sensors component not found");
     QVERIFY2(sensorsComp->setupComplete(), "Sensors setup incomplete on normally provisioned MockLink");
     QVERIFY2(_vehicle->autopilotPlugin()->setupComplete(), "Vehicle setup incomplete on normally provisioned MockLink");

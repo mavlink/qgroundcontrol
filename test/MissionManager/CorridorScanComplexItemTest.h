@@ -37,8 +37,7 @@ private slots:
 private:
     void _waitForReadyForSave();
     QList<MAV_CMD> _createExpectedCommands(bool hasTurnaround, bool useConditionGate);
-    void _testItemGenerationWorker(bool imagesInTurnaround, bool hasTurnaround, bool useConditionGate,
-                                   const QList<MAV_CMD>& expectedCommands);
+    void _testItemGenerationWorker(bool imagesInTurnaround, bool hasTurnaround, bool useConditionGate, const QList<MAV_CMD>& expectedCommands);
 
     std::unique_ptr<MultiSignalSpy> _multiSpyCorridorPolygon;
     CorridorScanComplexItem* _corridorItem = nullptr;

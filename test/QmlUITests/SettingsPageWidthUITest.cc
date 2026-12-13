@@ -53,11 +53,9 @@ void SettingsPageWidthUITest::_testPageFitsHerelinkWidth()
     QQuickItem* const flickable = findVisibleItem(_rootItem, QStringLiteral("settingsPageFlickable"));
     QVERIFY2(flickable, "settingsPageFlickable not found");
 
-    QTRY_VERIFY2_WITH_TIMEOUT(flickable->property("contentWidth").toReal() <= flickable->width() + kWidthTolerancePx,
-                              qPrintable(QStringLiteral("contentWidth %1 exceeds flickable width %2")
-                                             .arg(flickable->property("contentWidth").toReal())
-                                             .arg(flickable->width())),
-                              TestTimeout::shortMs());
+    QTRY_VERIFY2_WITH_TIMEOUT(
+        flickable->property("contentWidth").toReal() <= flickable->width() + kWidthTolerancePx,
+        qPrintable(QStringLiteral("contentWidth %1 exceeds flickable width %2").arg(flickable->property("contentWidth").toReal()).arg(flickable->width())), TestTimeout::shortMs());
 
     // contentWidth is capped by construction, so also check no child is wider than the layout
     QQuickItem* const layout = findItem(_rootItem, QStringLiteral("settingsPageLayout"));
@@ -68,11 +66,10 @@ void SettingsPageWidthUITest::_testPageFitsHerelinkWidth()
             continue;
         }
         const qreal childRight = child->mapToScene(QPointF(child->width(), 0)).x();
-        QVERIFY2(
-            childRight <= rightEdge + kWidthTolerancePx,
-            qPrintable(QStringLiteral("%1 extends %2 px past the page")
-                           .arg(child->objectName().isEmpty() ? QStringLiteral("<unnamed child>") : child->objectName())
-                           .arg(childRight - rightEdge)));
+        QVERIFY2(childRight <= rightEdge + kWidthTolerancePx,
+                 qPrintable(QStringLiteral("%1 extends %2 px past the page")
+                                .arg(child->objectName().isEmpty() ? QStringLiteral("<unnamed child>") : child->objectName())
+                                .arg(childRight - rightEdge)));
     }
 
     stopUI();

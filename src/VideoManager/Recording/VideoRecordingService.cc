@@ -100,22 +100,20 @@ void VideoRecordingService::_connectRecordings(VideoStreamController* source)
         qCDebug(VideoRecordingServiceLog) << "Recording to" << file;
         _recordingFiles.insert(file);
     });
-    (void) connect(source, &VideoStreamController::recordingFinished, this,
-                   [this](const QString& file, const QString& error) {
-                       _recordingFiles.remove(file);
-                       if (error.isEmpty()) {
-                           qCDebug(VideoRecordingServiceLog) << "Recorded" << file;
-                           return;
-                       }
-                       qCWarning(VideoRecordingServiceLog) << "Recording" << file << "failed:" << error;
-                       QGC::showAppMessage(tr("Video recording %1 failed: %2").arg(QFileInfo(file).fileName(), error));
-                   });
+    (void) connect(source, &VideoStreamController::recordingFinished, this, [this](const QString& file, const QString& error) {
+        _recordingFiles.remove(file);
+        if (error.isEmpty()) {
+            qCDebug(VideoRecordingServiceLog) << "Recorded" << file;
+            return;
+        }
+        qCWarning(VideoRecordingServiceLog) << "Recording" << file << "failed:" << error;
+        QGC::showAppMessage(tr("Video recording %1 failed: %2").arg(QFileInfo(file).fileName(), error));
+    });
 }
 
 void VideoRecordingService::_updateRecording()
 {
-    const bool recording =
-        std::ranges::any_of(_sources, [](const VideoStreamController* source) { return source->recording(); });
+    const bool recording = std::ranges::any_of(_sources, [](const VideoStreamController* source) { return source->recording(); });
     if (recording != _recording) {
         _recording = recording;
         if (_recording) {
@@ -156,8 +154,7 @@ void VideoRecordingService::_checkFreeSpace()
     _freeSpaceTimer.stop();
     qCWarning(VideoRecordingServiceLog) << "Stopping the recording: too little free space in" << directory;
     stopRecording();
-    QGC::showAppMessage(
-        tr("Video recording stopped: less than %1 MB free in %2").arg(kFreeSpaceFloorMB).arg(directory));
+    QGC::showAppMessage(tr("Video recording stopped: less than %1 MB free in %2").arg(kFreeSpaceFloorMB).arg(directory));
 }
 
 QStringList VideoRecordingService::_openFiles() const
@@ -194,9 +191,8 @@ void VideoRecordingService::_startRecording(const QString& baseName, bool pruned
     }
     const auto format = static_cast<VideoReceiver::FileFormat>(formatValue);
     // For the sources that encode their recordings anew: the USB camera's and Qt Multimedia's.
-    const VideoReceiver::RecordingEncoding encoding{
-        .codec = QtVideoRecorder::recordingCodec(videoSettings->uvcRecordingCodec()->rawValue().toString()),
-        .quality = QtVideoRecorder::recordingQuality(videoSettings->uvcRecordingQuality()->rawValue().toInt())};
+    const VideoReceiver::RecordingEncoding encoding{.codec = QtVideoRecorder::recordingCodec(videoSettings->uvcRecordingCodec()->rawValue().toString()),
+                                                    .quality = QtVideoRecorder::recordingQuality(videoSettings->uvcRecordingQuality()->rawValue().toInt())};
 
     const QString directory = SettingsManager::instance()->appSettings()->videoSavePath();
     if (directory.isEmpty()) {
@@ -233,8 +229,7 @@ void VideoRecordingService::_startRecording(const QString& baseName, bool pruned
             return;
         }
         qCWarning(VideoRecordingServiceLog) << "Not starting a recording: too little free space in" << directory;
-        QGC::showAppMessage(
-            tr("Unable to record video: less than %1 MB free in %2").arg(kFreeSpaceFloorMB).arg(directory));
+        QGC::showAppMessage(tr("Unable to record video: less than %1 MB free in %2").arg(kFreeSpaceFloorMB).arg(directory));
         return;
     }
 
@@ -252,11 +247,9 @@ void VideoRecordingService::stopRecording()
     }
 }
 
-QString VideoRecordingService::recordingFile(const QString& directory, const QString& baseName,
-                                             const VideoStreamController* source, VideoReceiver::FileFormat format)
+QString VideoRecordingService::recordingFile(const QString& directory, const QString& baseName, const VideoStreamController* source, VideoReceiver::FileFormat format)
 {
-    return source->taggedFile(
-        QStringLiteral("%1/%2.%3").arg(directory, baseName, VideoReceiver::fileExtension(format)));
+    return source->taggedFile(QStringLiteral("%1/%2.%3").arg(directory, baseName, VideoReceiver::fileExtension(format)));
 }
 
 QString VideoRecordingService::uniqueBaseName(const QString& directory, const QDateTime& time)
@@ -270,8 +263,7 @@ QString VideoRecordingService::uniqueBaseName(const QString& directory, const QD
     return baseName;
 }
 
-QStringList VideoRecordingService::pruneStorage(const QString& directory, quint64 maxBytes,
-                                                const QStringList& openFiles)
+QStringList VideoRecordingService::pruneStorage(const QString& directory, quint64 maxBytes, const QStringList& openFiles)
 {
     QSet<QString> open;
     for (const QString& file : openFiles) {
@@ -280,14 +272,12 @@ QStringList VideoRecordingService::pruneStorage(const QString& directory, quint6
     const QDateTime beingWrittenSince = QDateTime::currentDateTime().addDuration(-kBeingWritten);
 
     QStringList nameFilters{QStringLiteral("*.ass")};
-    for (const VideoReceiver::FileFormat format :
-         {VideoReceiver::FileFormat::Mkv, VideoReceiver::FileFormat::Mov, VideoReceiver::FileFormat::Mp4}) {
+    for (const VideoReceiver::FileFormat format : {VideoReceiver::FileFormat::Mkv, VideoReceiver::FileFormat::Mov, VideoReceiver::FileFormat::Mp4}) {
         nameFilters.append(QStringLiteral("*.") + VideoReceiver::fileExtension(format));
     }
 
     QDir dir(directory);
-    const QFileInfoList files = dir.entryInfoList(
-        nameFilters, QDir::Files | QDir::Readable | QDir::Writable | QDir::NoSymLinks, QDir::Time | QDir::Reversed);
+    const QFileInfoList files = dir.entryInfoList(nameFilters, QDir::Files | QDir::Readable | QDir::Writable | QDir::NoSymLinks, QDir::Time | QDir::Reversed);
 
     quint64 total = 0;
     for (const QFileInfo& file : files) {

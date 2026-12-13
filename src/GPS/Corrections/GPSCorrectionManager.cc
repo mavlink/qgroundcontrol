@@ -13,27 +13,23 @@
 QGC_LOGGING_CATEGORY(GPSCorrectionManagerLog, "GPS.Corrections.GPSCorrectionManager")
 
 namespace {
+
 /// Whether this host's own sockets may receive datagrams sent to @a target. The UDP input is dual-stack, so an
 /// IPv4-mapped IPv6 target reaches it as the IPv4 address does, and multicast loops back to local group members.
 bool reachesThisHost(const QHostAddress& target)
 {
-    const auto matches = [&target](const QHostAddress& address) {
-        return !address.isNull() && address.isEqual(target, QHostAddress::TolerantConversion);
-    };
+    const auto matches = [&target](const QHostAddress& address) { return !address.isNull() && address.isEqual(target, QHostAddress::TolerantConversion); };
     if (target.isLoopback() || target.isBroadcast() || target.isMulticast() || matches(QHostAddress::Any)) {
         return true;
     }
     return std::ranges::any_of(QNetworkInterface::allInterfaces(), [&matches](const QNetworkInterface& interface) {
-        return std::ranges::any_of(interface.addressEntries(), [&matches](const QNetworkAddressEntry& entry) {
-            return matches(entry.ip()) || matches(entry.broadcast());
-        });
+        return std::ranges::any_of(interface.addressEntries(), [&matches](const QNetworkAddressEntry& entry) { return matches(entry.ip()) || matches(entry.broadcast()); });
     });
 }
+
 }  // namespace
 
-GPSCorrectionSourceHandle::GPSCorrectionSourceHandle(GPSCorrectionManager* manager,
-                                                     GPSCorrectionSettings::CorrectionSource source,
-                                                     const QString& instance)
+GPSCorrectionSourceHandle::GPSCorrectionSourceHandle(GPSCorrectionManager* manager, GPSCorrectionSettings::CorrectionSource source, const QString& instance)
     : _manager(manager)
     , _source(source)
     , _instance(instance)
@@ -64,12 +60,11 @@ GPSCorrectionManager::GPSCorrectionManager(QObject* parent, RuntimeScheduler* sc
     , _udpInput(this, _scheduler)
 {
     qCDebug(GPSCorrectionManagerLog) << this;
-    connect(&_udpInput, &RTCMUdpInput::frameReceived, this,
-            [this](const QString& sender, const QByteArray& data, qint64 receivedAtMs) {
-                if (_udpSource) {
-                    _udpSource->submit(data, receivedAtMs, sender);
-                }
-            });
+    connect(&_udpInput, &RTCMUdpInput::frameReceived, this, [this](const QString& sender, const QByteArray& data, qint64 receivedAtMs) {
+        if (_udpSource) {
+            _udpSource->submit(data, receivedAtMs, sender);
+        }
+    });
     _tickTask.scheduleRepeating(std::chrono::seconds(1), [this]() {
         _retryUdpInput();
         _selectedRate.refresh();
@@ -78,8 +73,7 @@ GPSCorrectionManager::GPSCorrectionManager(QObject* parent, RuntimeScheduler* sc
     _refresh();
 }
 
-std::unique_ptr<GPSCorrectionSourceHandle> GPSCorrectionManager::openSource(
-    GPSCorrectionSettings::CorrectionSource source, const QString& instance)
+std::unique_ptr<GPSCorrectionSourceHandle> GPSCorrectionManager::openSource(GPSCorrectionSettings::CorrectionSource source, const QString& instance)
 {
     return std::unique_ptr<GPSCorrectionSourceHandle>(new GPSCorrectionSourceHandle(this, source, instance));
 }
@@ -119,14 +113,10 @@ bool GPSCorrectionManager::_applyUdpOutput()
     QString error;
     if (output.enabled) {
         // Forwarding to this host's own UDP input would feed the selected stream back into itself.
-        if (_udpInputEnabled() && output.port == _configuration->udpInput.port &&
-            reachesThisHost(QHostAddress(address))) {
-            qCWarning(GPSCorrectionManagerLog)
-                << "Not forwarding corrections to this host's own UDP input port" << output.port;
+        if (_udpInputEnabled() && output.port == _configuration->udpInput.port && reachesThisHost(QHostAddress(address))) {
+            qCWarning(GPSCorrectionManagerLog) << "Not forwarding corrections to this host's own UDP input port" << output.port;
             //: %1 is an IP address, %2 a UDP port
-            error = tr("Not forwarding to %1 port %2: this computer's UDP input receives on that port.")
-                        .arg(address)
-                        .arg(output.port);
+            error = tr("Not forwarding to %1 port %2: this computer's UDP input receives on that port.").arg(address).arg(output.port);
         } else if (!_udpOutput.configure(address, output.port)) {
             error = tr("Enter an IP address and a port for UDP output.");
         }
@@ -191,8 +181,7 @@ void GPSCorrectionManager::_endSource(GPSCorrectionSettings::CorrectionSource so
     _scheduleRefresh();
 }
 
-void GPSCorrectionManager::_submit(GPSCorrectionSettings::CorrectionSource source, const QString& instance,
-                                   const QByteArray& data, qint64 receivedAtMs)
+void GPSCorrectionManager::_submit(GPSCorrectionSettings::CorrectionSource source, const QString& instance, const QByteArray& data, qint64 receivedAtMs)
 {
     if (_selector.submit(source, instance, receivedAtMs, _scheduler->nowMs())) {
         _selectedRate.recordBytes(data.size());
@@ -207,14 +196,14 @@ void GPSCorrectionManager::_submit(GPSCorrectionSettings::CorrectionSource sourc
 QString GPSCorrectionManager::sourceName(int source)
 {
     switch (static_cast<GPSCorrectionSettings::CorrectionSource>(source)) {
-        case GPSCorrectionSettings::LocalReceiver:
-            return tr("Local base station");
-        case GPSCorrectionSettings::Ntrip:
-            return tr("NTRIP");
-        case GPSCorrectionSettings::Udp:
-            return tr("UDP");
-        case GPSCorrectionSettings::HighestPriority:
-            break;
+    case GPSCorrectionSettings::LocalReceiver:
+        return tr("Local base station");
+    case GPSCorrectionSettings::Ntrip:
+        return tr("NTRIP");
+    case GPSCorrectionSettings::Udp:
+        return tr("UDP");
+    case GPSCorrectionSettings::HighestPriority:
+        break;
     }
     return tr("Unclassified");
 }

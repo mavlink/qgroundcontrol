@@ -1,13 +1,12 @@
 #include "PX4FirmwarePluginFactory.h"
+
 #include "PX4FirmwarePlugin.h"
 
 PX4FirmwarePluginFactory PX4FirmwarePluginFactory;
 
 PX4FirmwarePluginFactory::PX4FirmwarePluginFactory(void)
     : _pluginInstance(nullptr)
-{
-
-}
+{}
 
 QList<QGCMAVLink::FirmwareClass_t> PX4FirmwarePluginFactory::supportedFirmwareClasses(void) const
 {

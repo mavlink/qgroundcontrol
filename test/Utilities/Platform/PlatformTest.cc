@@ -63,7 +63,7 @@ void PlatformTest::_testInitializeSetsUnitTestEnvironment()
     args.allowMultiple = true;
 
     char appName[] = "qgc-unit-test";
-    char *argv[] = { appName };
+    char* argv[] = {appName};
     const std::optional<int> initResult = Platform::initialize(1, argv, args);
 
     QVERIFY(!initResult.has_value());

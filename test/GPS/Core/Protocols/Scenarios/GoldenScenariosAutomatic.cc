@@ -36,16 +36,13 @@ void addAutomatic(Table& table)
         b.setReceiverBaudrate(460800);
     };
 
-    table.add(type, "ublox-19200",
-              "u-blox sending UBX at 19200, which u-blox configuration does not probe, is configured from that rate",
+    table.add(type, "ublox-19200", "u-blox sending UBX at 19200, which u-blox configuration does not probe, is configured from that rate",
               automatic<UBXReceiverModel>(Dialect::UBX,
                                           [](UBXBench& b) {
                                               b.model.receiverBaud = 19200;
                                               b.atRate = [&b] { return b.model.hostBaud == b.model.receiverBaud; };
                                               b.detection->stream = ubx(0x0701, QByteArray(92, '\0'));
-                                              b.faults.rules.push_back(afterCommand(
-                                                  QByteArray("\xb5\x62\x06", 3),
-                                                  [&b](ScriptedReceiver&) { b.detection->stream.clear(); }));
+                                              b.faults.rules.push_back(afterCommand(QByteArray("\xb5\x62\x06", 3), [&b](ScriptedReceiver&) { b.detection->stream.clear(); }));
                                           }),
               surveyIn(1.25, 60));
     table.add(type, "septentrio-230400", "Septentrio streaming SBF at 230400 is identified and configured at that rate",
@@ -54,8 +51,7 @@ void addAutomatic(Table& table)
                                               b.setReceiverBaudrate(230400);
                                               b.detection->stream = SBFReceiverModel::pvt(12, 1000);
                                               // Forcing command input ends the stream.
-                                              b.faults.rules.push_back(afterCommand(
-                                                  "SSSS", [&b](ScriptedReceiver&) { b.detection->stream.clear(); }));
+                                              b.faults.rules.push_back(afterCommand("SSSS", [&b](ScriptedReceiver&) { b.detection->stream.clear(); }));
                                           }),
               surveyIn(1, 60));
     table.add(type, "trimble-38400", "Trimble answers the port query at 38400 and follows the speed command",
@@ -63,24 +59,20 @@ void addAutomatic(Table& table)
                   Dialect::Ashtech,
                   [](AshtechBench& b) {
                       b.setReceiverBaudrate(38400);
-                      b.faults.rules.push_back(afterCommand(
-                          "$PASHS,SPD", [](ScriptedReceiver& receiver) { receiver.setReceiverBaudrate(115200); }));
+                      b.faults.rules.push_back(afterCommand("$PASHS,SPD", [](ScriptedReceiver& receiver) { receiver.setReceiverBaudrate(115200); }));
                   }),
               surveyIn(1, 100));
     table.add(type, "quectel-rover-role", "Factory Quectel in its rover role, without consent: nothing is changed",
               automatic<GPSTest::QuectelReceiverModel>(Dialect::Quectel, quectelRover), surveyIn(15, 10));
-    table.add(type, "quectel-rover-role-persistent",
-              "Consent reaches the detected Quectel, which saves its base role and restarts",
+    table.add(type, "quectel-rover-role-persistent", "Consent reaches the detected Quectel, which saves its base role and restarts",
               automatic<GPSTest::QuectelReceiverModel>(Dialect::Quectel, quectelRover), persistent(surveyIn(15, 10)));
     table.add(type, "nothing-found", "Nothing answers at any rate: every probe at every rate, within the time limit",
-              automatic<FemtoReceiverModel>(Dialect::Femto, [](FemtoBench& b) { b.atRate = [] { return false; }; }),
-              surveyIn(1, 60));
+              automatic<FemtoReceiverModel>(Dialect::Femto, [](FemtoBench& b) { b.atRate = [] { return false; }; }), surveyIn(1, 60));
 
     // The detected family configures as its own goldens pin. Three keep the whole transcript, as the rate detection
     // found carries into their configuration.
     for (auto& row : table.rows) {
-        if (row.type == type && qstrcmp(row.name, "ublox-19200") != 0 && qstrcmp(row.name, "trimble-38400") != 0 &&
-            qstrcmp(row.name, "septentrio-230400") != 0) {
+        if (row.type == type && qstrcmp(row.name, "ublox-19200") != 0 && qstrcmp(row.name, "trimble-38400") != 0 && qstrcmp(row.name, "septentrio-230400") != 0) {
             row.detectionOnly = true;
         }
     }

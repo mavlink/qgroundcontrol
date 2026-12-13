@@ -1,21 +1,24 @@
 #include "KMLSchemaValidator.h"
-#include "KMLDomDocument.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QFile>
 #include <QtXml/QDomDocument>
 
+#include "KMLDomDocument.h"
+#include "QGCLoggingCategory.h"
+
 QGC_LOGGING_CATEGORY(KMLSchemaValidatorLog, "Utilities.KMLSchemaValidator")
 
 namespace {
-    // XSD namespace
-    [[maybe_unused]] constexpr const char *XS_NS = "http://www.w3.org/2001/XMLSchema";
 
-    // Schema resource path (PREFIX "/kml" + FILES "ogckml22.xsd")
-    constexpr const char *SCHEMA_RESOURCE = ":/kml/ogckml22.xsd";
-}
+// XSD namespace
+[[maybe_unused]] constexpr const char* XS_NS = "http://www.w3.org/2001/XMLSchema";
 
-KMLSchemaValidator *KMLSchemaValidator::instance()
+// Schema resource path (PREFIX "/kml" + FILES "ogckml22.xsd")
+constexpr const char* SCHEMA_RESOURCE = ":/kml/ogckml22.xsd";
+
+}  // namespace
+
+KMLSchemaValidator* KMLSchemaValidator::instance()
 {
     static KMLSchemaValidator validator;
     return &validator;
@@ -43,18 +46,17 @@ void KMLSchemaValidator::loadSchema()
 
     parseSchemaDocument(schemaDoc);
     _loaded = true;
-    qCDebug(KMLSchemaValidatorLog) << "Loaded KML schema with" << _enumTypes.size() << "enum types and"
-                                   << _validElements.size() << "elements";
+    qCDebug(KMLSchemaValidatorLog) << "Loaded KML schema with" << _enumTypes.size() << "enum types and" << _validElements.size() << "elements";
 }
 
-void KMLSchemaValidator::parseSchemaDocument(const QDomDocument &schemaDoc)
+void KMLSchemaValidator::parseSchemaDocument(const QDomDocument& schemaDoc)
 {
     const QDomElement root = schemaDoc.documentElement();
     extractEnumTypes(root);
     extractElements(root);
 }
 
-void KMLSchemaValidator::extractEnumTypes(const QDomElement &root)
+void KMLSchemaValidator::extractEnumTypes(const QDomElement& root)
 {
     // Find all xs:simpleType elements with xs:restriction/xs:enumeration children
     const QDomNodeList simpleTypes = root.elementsByTagName("simpleType");
@@ -90,7 +92,7 @@ void KMLSchemaValidator::extractEnumTypes(const QDomElement &root)
     }
 }
 
-void KMLSchemaValidator::extractElements(const QDomElement &root)
+void KMLSchemaValidator::extractElements(const QDomElement& root)
 {
     // Find all xs:element definitions
     const QDomNodeList elements = root.elementsByTagName("element");
@@ -104,7 +106,7 @@ void KMLSchemaValidator::extractElements(const QDomElement &root)
     }
 }
 
-bool KMLSchemaValidator::isValidEnumValue(const QString &enumTypeName, const QString &value) const
+bool KMLSchemaValidator::isValidEnumValue(const QString& enumTypeName, const QString& value) const
 {
     const auto it = _enumTypes.constFind(enumTypeName);
     if (it == _enumTypes.constEnd()) {
@@ -113,12 +115,12 @@ bool KMLSchemaValidator::isValidEnumValue(const QString &enumTypeName, const QSt
     return it->contains(value);
 }
 
-QStringList KMLSchemaValidator::validEnumValues(const QString &enumTypeName) const
+QStringList KMLSchemaValidator::validEnumValues(const QString& enumTypeName) const
 {
     return _enumTypes.value(enumTypeName);
 }
 
-bool KMLSchemaValidator::isValidElement(const QString &elementName) const
+bool KMLSchemaValidator::isValidElement(const QString& elementName) const
 {
     return _validElements.contains(elementName);
 }
@@ -128,7 +130,7 @@ QStringList KMLSchemaValidator::validElements() const
     return QStringList(_validElements.begin(), _validElements.end());
 }
 
-KMLSchemaValidator::ValidationResult KMLSchemaValidator::validateFile(const QString &kmlFile) const
+KMLSchemaValidator::ValidationResult KMLSchemaValidator::validateFile(const QString& kmlFile) const
 {
     ValidationResult result;
 
@@ -141,16 +143,14 @@ KMLSchemaValidator::ValidationResult KMLSchemaValidator::validateFile(const QStr
     QDomDocument doc;
     const QDomDocument::ParseResult parseResult = doc.setContent(&file);
     if (!parseResult) {
-        result.addError(QString("XML parse error at line %1: %2")
-                       .arg(parseResult.errorLine)
-                       .arg(parseResult.errorMessage));
+        result.addError(QString("XML parse error at line %1: %2").arg(parseResult.errorLine).arg(parseResult.errorMessage));
         return result;
     }
 
     return validate(doc);
 }
 
-KMLSchemaValidator::ValidationResult KMLSchemaValidator::validate(const QDomDocument &doc) const
+KMLSchemaValidator::ValidationResult KMLSchemaValidator::validate(const QDomDocument& doc) const
 {
     ValidationResult result;
 
@@ -174,7 +174,7 @@ KMLSchemaValidator::ValidationResult KMLSchemaValidator::validate(const QDomDocu
     return result;
 }
 
-void KMLSchemaValidator::validateElement(const QDomElement &element, ValidationResult &result) const
+void KMLSchemaValidator::validateElement(const QDomElement& element, ValidationResult& result) const
 {
     const QString tagName = element.tagName();
 
@@ -187,16 +187,14 @@ void KMLSchemaValidator::validateElement(const QDomElement &element, ValidationR
     if (tagName == "altitudeMode") {
         const QString value = element.text();
         if (!value.isEmpty() && !isValidEnumValue("altitudeModeEnumType", value)) {
-            result.addError(QString("Invalid altitudeMode value: '%1'. Valid values: %2")
-                           .arg(value, validEnumValues("altitudeModeEnumType").join(", ")));
+            result.addError(QString("Invalid altitudeMode value: '%1'. Valid values: %2").arg(value, validEnumValues("altitudeModeEnumType").join(", ")));
         } else if (value != "absolute" && !value.isEmpty()) {
             result.addWarning(QString("altitudeMode '%1' - QGC treats coordinates as absolute (AMSL)").arg(value));
         }
     } else if (tagName == "colorMode") {
         const QString value = element.text();
         if (!value.isEmpty() && !isValidEnumValue("colorModeEnumType", value)) {
-            result.addError(QString("Invalid colorMode value: '%1'. Valid values: %2")
-                           .arg(value, validEnumValues("colorModeEnumType").join(", ")));
+            result.addError(QString("Invalid colorMode value: '%1'. Valid values: %2").arg(value, validEnumValues("colorModeEnumType").join(", ")));
         }
     } else if (tagName == "coordinates") {
         validateCoordinates(element.text(), result);
@@ -210,7 +208,7 @@ void KMLSchemaValidator::validateElement(const QDomElement &element, ValidationR
     }
 }
 
-void KMLSchemaValidator::validateCoordinates(const QString &coordString, ValidationResult &result) const
+void KMLSchemaValidator::validateCoordinates(const QString& coordString, ValidationResult& result) const
 {
     const QString simplified = coordString.simplified();
     if (simplified.isEmpty()) {
@@ -219,7 +217,7 @@ void KMLSchemaValidator::validateCoordinates(const QString &coordString, Validat
     }
 
     const QStringList coords = simplified.split(' ');
-    for (const QString &coord : coords) {
+    for (const QString& coord : coords) {
         if (coord.isEmpty()) {
             continue;
         }

@@ -33,24 +33,24 @@ class VehicleLinkManager : public QObject
 #endif
 
 public:
-    VehicleLinkManager(Vehicle *vehicle);
+    VehicleLinkManager(Vehicle* vehicle);
     ~VehicleLinkManager();
 
-    void mavlinkMessageReceived(LinkInterface *link, const mavlink_message_t &message);
-    bool containsLink(LinkInterface *link);
+    void mavlinkMessageReceived(LinkInterface* link, const mavlink_message_t& message);
+    bool containsLink(LinkInterface* link);
     WeakLinkInterfacePtr primaryLink() const { return _primaryLink; }
     QString primaryLinkName() const;
     QStringList linkNames() const;
     QStringList linkStatuses() const;
     bool communicationLost() const { return _communicationLost; }
     bool communicationLostEnabled() const { return _communicationLostEnabled; }
-    void setPrimaryLinkByName(const QString &name);
+    void setPrimaryLinkByName(const QString& name);
     void setCommunicationLostEnabled(bool communicationLostEnabled);
     void closeVehicle();
 
 signals:
     void primaryLinkChanged();
-    void allLinksRemoved(Vehicle *vehicle);
+    void allLinksRemoved(Vehicle* vehicle);
     void communicationLostChanged(bool communicationLost);
     void communicationLostEnabledChanged(bool communicationLostEnabled);
     void linkNamesChanged();
@@ -61,31 +61,32 @@ private slots:
     void _commLostCheck();
 
 private:
-    int _containsLinkIndex(const LinkInterface *link);
-    void _addLink(LinkInterface *link);
-    void _removeLink(LinkInterface *link);
+    int _containsLinkIndex(const LinkInterface* link);
+    void _addLink(LinkInterface* link);
+    void _removeLink(LinkInterface* link);
     void _linkDisconnected();
     bool _updatePrimaryLink();
     SharedLinkInterfacePtr _bestActivePrimaryLink();
-    void _commRegainedOnLink(LinkInterface *link);
+    void _commRegainedOnLink(LinkInterface* link);
 
-    struct LinkInfo_t {
+    struct LinkInfo_t
+    {
         SharedLinkInterfacePtr link;
         bool commLost = false;
         QElapsedTimer heartbeatElapsedTimer;
     };
 
-    Vehicle *_vehicle = nullptr;
-    QTimer *_commLostCheckTimer = nullptr;
+    Vehicle* _vehicle = nullptr;
+    QTimer* _commLostCheckTimer = nullptr;
     QList<LinkInfo_t> _rgLinkInfo;
     WeakLinkInterfacePtr _primaryLink;
     bool _communicationLost = false;
     bool _communicationLostEnabled = true;
-    bool _autoDisconnect = false;                           ///< true: Automatically disconnect vehicle when last connection goes away or lost heartbeat
+    bool _autoDisconnect = false;  ///< true: Automatically disconnect vehicle when last connection goes away or lost heartbeat
     bool _allLinksRemovedSignalledByCloseVehicle = false;
 
-    static constexpr int _commLostCheckTimeoutMSecs = 1000; ///< Check for comm lost once a second
-    static constexpr int _heartbeatMaxElpasedMSecs = 3500;  ///< No heartbeat for longer than this indicates comm loss
+    static constexpr int _commLostCheckTimeoutMSecs = 1000;  ///< Check for comm lost once a second
+    static constexpr int _heartbeatMaxElpasedMSecs = 3500;   ///< No heartbeat for longer than this indicates comm loss
 
 public:
     /// Heartbeat timeout used in unit tests (shorter for faster tests). Margin kept wide so an

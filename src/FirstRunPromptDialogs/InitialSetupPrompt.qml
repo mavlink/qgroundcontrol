@@ -43,7 +43,7 @@ FirstRunPrompt {
     onAccepted: {
         // Apply the language once when the dialog closes. Switching it live would
         // retranslate this dialog and raise the restart-required message on every choice.
-        if (_pendingLanguageIndex >= 0) {
+        if (_pendingLanguageIndex >= 0 && _languageFact.userVisible) {
             const languageValue = _languageFact.enumValues[_pendingLanguageIndex]
             if (languageValue !== _languageFact.rawValue) {
                 _languageFact.rawValue = languageValue
@@ -63,7 +63,7 @@ FirstRunPrompt {
         QGCGroupBox {
             Layout.fillWidth: true
             Layout.maximumWidth: _descriptionWidth
-            visible: QGroundControl.corePlugin.showInitialSetupLanguage
+            visible: QGroundControl.corePlugin.showInitialSetupLanguage && _languageFact.userVisible
             heading: qsTr("Language")
             headingDescription: qsTr("Choose the application language. Some setting descriptions are fully translated after a restart.")
 

@@ -46,8 +46,7 @@ public:
     /// @param networkManager in place of one of its own, and @param dataMonitor in place of
     ///        TerrainDataMonitor::instance(): for unit tests
     /// @param maxConcurrentDownloads downloads beyond these wait their turn, first come first served
-    explicit TerrainTileLoader(QObject* parent = nullptr, QNetworkAccessManager* networkManager = nullptr,
-                               TerrainDataMonitor* dataMonitor = nullptr,
+    explicit TerrainTileLoader(QObject* parent = nullptr, QNetworkAccessManager* networkManager = nullptr, TerrainDataMonitor* dataMonitor = nullptr,
                                int maxConcurrentDownloads = kMaxConcurrentDownloads);
     ~TerrainTileLoader() override;
 

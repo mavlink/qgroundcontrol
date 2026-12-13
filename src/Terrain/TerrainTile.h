@@ -84,8 +84,7 @@ public:
                 const std::optional<TerrainTile::Key> key = _neighbor(dx, dy);
                 const TerrainTile* const neighbor = key ? tileAt(*key) : nullptr;
                 if (neighbor) {
-                    return neighbor->heightAt(px - (dx * TerrainTile::kSizePixels),
-                                              py - (dy * TerrainTile::kSizePixels));
+                    return neighbor->heightAt(px - (dx * TerrainTile::kSizePixels), py - (dy * TerrainTile::kSizePixels));
                 }
                 px = qBound(0, px, TerrainTile::kSizePixels - 1);
                 py = qBound(0, py, TerrainTile::kSizePixels - 1);

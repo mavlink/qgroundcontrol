@@ -1,8 +1,8 @@
 #include "PX4FlightModeConfig.h"
 
-#include <QtCore/QCoreApplication>
-
 #include <algorithm>
+
+#include <QtCore/QCoreApplication>
 
 #include "PX4FirmwarePlugin.h"
 
@@ -55,15 +55,13 @@ QList<int> ignoredButtonChannels(int buttonMask)
 
 int externalModeIndex(const QString& paramName, int value)
 {
-    const int firstExternalValue =
-        paramName == QLatin1String("COM_FLTMODE_BOOT") ? kFirstExternalBootValue : kFirstExternalSlotValue;
+    const int firstExternalValue = paramName == QLatin1String("COM_FLTMODE_BOOT") ? kFirstExternalBootValue : kFirstExternalSlotValue;
     const int index = value - firstExternalValue + 1;
 
     return (index >= 1 && index <= PX4FirmwarePlugin::kExternalFlightModeCount) ? index : 0;
 }
 
-QList<Choice> modeChoices(const QString& paramName, const QStringList& enumStrings, const QVariantList& enumValues,
-                          const QStringList& externalNames, int currentValue)
+QList<Choice> modeChoices(const QString& paramName, const QStringList& enumStrings, const QVariantList& enumValues, const QStringList& externalNames, int currentValue)
 {
     QList<Choice> choices;
     const qsizetype count = std::min(enumStrings.size(), enumValues.size());
@@ -79,20 +77,17 @@ QList<Choice> modeChoices(const QString& paramName, const QStringList& enumStrin
         if (!externalName.isEmpty()) {
             choices.append({externalName, value});
         } else if (value == currentValue) {
-            choices.append({QCoreApplication::translate("PX4FlightModeConfig", "%1 (not running)").arg(enumStrings.at(i)),
-                            value});
+            choices.append({QCoreApplication::translate("PX4FlightModeConfig", "%1 (not running)").arg(enumStrings.at(i)), value});
         }
     }
 
     return choices;
 }
 
-QString modeName(const QString& paramName, const QStringList& enumStrings, const QVariantList& enumValues,
-                 const QStringList& externalNames, int value)
+QString modeName(const QString& paramName, const QStringList& enumStrings, const QVariantList& enumValues, const QStringList& externalNames, int value)
 {
     const QList<Choice> choices = modeChoices(paramName, enumStrings, enumValues, externalNames, value);
-    const auto choice =
-        std::find_if(choices.cbegin(), choices.cend(), [value](const Choice& entry) { return entry.value == value; });
+    const auto choice = std::find_if(choices.cbegin(), choices.cend(), [value](const Choice& entry) { return entry.value == value; });
 
     return choice == choices.cend() ? QString() : choice->label;
 }

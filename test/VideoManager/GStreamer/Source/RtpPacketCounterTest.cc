@@ -21,9 +21,7 @@ void RtpPacketCounterTest::_testRtpPacketCounter_data()
     QTest::addColumn<quint64>("received");
     QTest::addColumn<quint64>("lost");
 
-    const auto row = [](const char* name, const QList<int>& sequences, quint64 received, quint64 lost) {
-        QTest::newRow(name) << sequences << received << lost;
-    };
+    const auto row = [](const char* name, const QList<int>& sequences, quint64 received, quint64 lost) { QTest::newRow(name) << sequences << received << lost; };
     const int other = kOtherRtpSender;
     row("first packet", {1000}, 1, 0);
     row("in order", {10, 11, 12, 13}, 4, 0);
@@ -70,8 +68,7 @@ void RtpPacketCounterTest::_testRtpPacketCounter()
     QCOMPARE(counter.packetsReceived(), quint64(0));
     QCOMPARE(counter.packetsLost(), quint64(0));
     for (const int sequence : sequences) {
-        counter.add(static_cast<quint16>(sequence), 0, (sequence >= kOtherRtpSender) ? (kRtpSsrc + 1) : kRtpSsrc,
-                    std::nullopt);
+        counter.add(static_cast<quint16>(sequence), 0, (sequence >= kOtherRtpSender) ? (kRtpSsrc + 1) : kRtpSsrc, std::nullopt);
     }
     QCOMPARE(counter.packetsReceived(), received);
     QCOMPARE(counter.packetsLost(), lost);
@@ -101,9 +98,7 @@ void RtpPacketCounterTest::_testRtpPacketCounterDropoutFollowsPacketRate()
 
     // Three seconds of the stream measure its packet rate.
     const int streamed = 3 * packetsPerSecond;
-    const auto timestamp = [packetsPerSecond](int packet) {
-        return static_cast<quint32>(qint64(packet) * kRtpClockRate / packetsPerSecond);
-    };
+    const auto timestamp = [packetsPerSecond](int packet) { return static_cast<quint32>(qint64(packet) * kRtpClockRate / packetsPerSecond); };
     RtpPacketCounter counter(kRtpClockRate);
     for (int packet = 0; packet <= streamed; ++packet) {
         counter.add(static_cast<quint16>(packet), timestamp(packet), kRtpSsrc, std::nullopt);
@@ -129,14 +124,10 @@ void RtpPacketCounterTest::_testRtpPacketCounterJitter_data()
     QTest::newRow("steady") << QList<quint32>{0, 9000, 18000} << QList<qint64>{0, 100, 200} << qint64(0);
     // RFC 3550: a sixteenth of each deviation goes into the estimate.
     QTest::newRow("late by 16 ms") << QList<quint32>{0, 9000, 18000} << QList<qint64>{0, 100, 216} << qint64(1'000'000);
-    QTest::newRow("decays") << QList<quint32>{0, 9000, 18000, 27000, 36000} << QList<qint64>{0, 100, 216, 316, 416}
-                            << qint64(878'906);
-    QTest::newRow("packets of one frame")
-        << QList<quint32>{0, 0, 9000} << QList<qint64>{0, 16, 100} << qint64(1'937'500);
-    QTest::newRow("timestamp wraparound")
-        << QList<quint32>{0xFFFFFF00, 0x00002228} << QList<qint64>{0, 100} << qint64(0);
-    QTest::newRow("sent before the previous packet")
-        << QList<quint32>{9000, 0} << QList<qint64>{100, 100} << qint64(6'250'000);
+    QTest::newRow("decays") << QList<quint32>{0, 9000, 18000, 27000, 36000} << QList<qint64>{0, 100, 216, 316, 416} << qint64(878'906);
+    QTest::newRow("packets of one frame") << QList<quint32>{0, 0, 9000} << QList<qint64>{0, 16, 100} << qint64(1'937'500);
+    QTest::newRow("timestamp wraparound") << QList<quint32>{0xFFFFFF00, 0x00002228} << QList<qint64>{0, 100} << qint64(0);
+    QTest::newRow("sent before the previous packet") << QList<quint32>{9000, 0} << QList<qint64>{100, 100} << qint64(6'250'000);
     QTest::newRow("no arrival times") << QList<quint32>{0, 9000, 18000} << QList<qint64>{-1, -1, -1} << qint64(-1);
     QTest::newRow("arrival time missing") << QList<quint32>{0, 9000, 18000} << QList<qint64>{0, -1, 200} << qint64(0);
 }
@@ -150,8 +141,7 @@ void RtpPacketCounterTest::_testRtpPacketCounterJitter()
     RtpPacketCounter counter(kRtpClockRate);
     for (qsizetype i = 0; i < timestamps.size(); ++i) {
         const qint64 arrivalMs = arrivalsMs.at(i);
-        counter.add(static_cast<quint16>(i), timestamps.at(i), kRtpSsrc,
-                    (arrivalMs >= 0) ? std::optional(arrivalMs * 1'000'000) : std::nullopt);
+        counter.add(static_cast<quint16>(i), timestamps.at(i), kRtpSsrc, (arrivalMs >= 0) ? std::optional(arrivalMs * 1'000'000) : std::nullopt);
     }
     QCOMPARE(counter.jitterNs().value_or(-1), jitterNs);
 }

@@ -18,6 +18,6 @@ private:
     void _deleteCacheFiles();
     void _connectAndWaitForParams();
     void _disconnectAndSettle();
-    MockLink *_startPX4MockLinkNoIncrement(MockConfiguration::FailureMode_t failureMode = MockConfiguration::FailNone);
-    MockLink *_startPX4MockLinkHighLatency();
+    MockLink* _startPX4MockLinkNoIncrement(MockConfiguration::FailureMode_t failureMode = MockConfiguration::FailNone);
+    MockLink* _startPX4MockLinkHighLatency();
 };

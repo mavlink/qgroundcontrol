@@ -20,8 +20,7 @@ double PatchSampler::heightAtUV(const ElevationTilePyramid::Grid& grid, double u
     return bilinearAtUV(grid.width, grid.height, u, v, at);
 }
 
-PatchSampler::PatchSampler(const ElevationTilePyramid& pyramid, const TileMath::TileKey& key, int gridSize,
-                           EdgeStep* edgeStep)
+PatchSampler::PatchSampler(const ElevationTilePyramid& pyramid, const TileMath::TileKey& key, int gridSize, EdgeStep* edgeStep)
     : _pyramid(pyramid)
     , _key(key)
     , _gridSize(gridSize)
@@ -127,8 +126,7 @@ ElevationTilePyramid::View PatchSampler::_resolveCell(qint64 cx, qint64 cy)
             return memo.view;
         }
     }
-    const ElevationTilePyramid::View view =
-        _pyramid.bestTileFor(TileMath::TileKey{int(cx), int(cy), TileMath::kMaxZoom});
+    const ElevationTilePyramid::View view = _pyramid.bestTileFor(TileMath::TileKey{int(cx), int(cy), TileMath::kMaxZoom});
     if (!_pyramid.hasDescendant(tile) && (_memos.size() < _memos.capacity())) {
         _memos.append({tile, view});
     }
@@ -185,8 +183,7 @@ float PatchSampler::_interiorCorrection(int row, int col) const
     const double south = weight(_gridSize - row);
     const double west = weight(col);
     const double east = weight(_gridSize - col);
-    const double sum = (north * _north[col].mismatch) + (south * _south[col].mismatch) + (west * _west[row].mismatch) +
-                       (east * _east[row].mismatch);
+    const double sum = (north * _north[col].mismatch) + (south * _south[col].mismatch) + (west * _west[row].mismatch) + (east * _east[row].mismatch);
     return static_cast<float>(sum / (north + south + west + east));
 }
 
@@ -201,10 +198,12 @@ void PatchSampler::_trackEdgeStep(const QList<float>& corrections)
             if (std::min(along, _gridSize - along) < cornerSpan) {
                 continue;
             }
+            // clang-format off
             const BoundaryVertex& vertex = (row == 0)           ? _north[col]
                                            : (row == _gridSize) ? _south[col]
                                            : (col == 0)         ? _west[row]
                                                                 : _east[row];
+            // clang-format on
             // Same-zoom neighbors differ only by edge clamping of real data: not a cliff
             if (vertex.zoom == ownZoom) {
                 continue;

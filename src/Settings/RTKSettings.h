@@ -1,11 +1,12 @@
 #pragma once
 
+#include <QObject>
 #include <QtQmlIntegration/QtQmlIntegration>
 
 #include "SettingsGroup.h"
-#include <QObject>
 
-class BaseModeDefinition : public QObject {
+class BaseModeDefinition : public QObject
+{
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
@@ -20,7 +21,9 @@ public:
     Q_ENUM(Mode)
 
 private:
-    explicit BaseModeDefinition(QObject* parent = nullptr) : QObject(parent) {}
+    explicit BaseModeDefinition(QObject* parent = nullptr)
+        : QObject(parent)
+    {}
 };
 
 class RTKSettings : public SettingsGroup

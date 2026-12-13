@@ -15,8 +15,7 @@ QList<PX4SerialPortConfig::Function> makeFunctions(const QList<Fact*>& functionF
     QList<PX4SerialPortConfig::Function> functions;
 
     for (const Fact* fact : functionFacts) {
-        functions.append(PX4SerialPortConfig::makeFunction(fact->name(), fact->shortDescription(), fact->enumValues(),
-                                                           fact->enumStrings(), fact->rawValue().toInt()));
+        functions.append(PX4SerialPortConfig::makeFunction(fact->name(), fact->shortDescription(), fact->enumValues(), fact->enumStrings(), fact->rawValue().toInt()));
     }
 
     return functions;
@@ -24,8 +23,7 @@ QList<PX4SerialPortConfig::Function> makeFunctions(const QList<Fact*>& functionF
 
 }  // namespace
 
-PX4SerialPortRow::PX4SerialPortRow(int portId, const QString& label, const QStringList& functionParamNames,
-                                   const QStringList& functionLabels, QObject* parent)
+PX4SerialPortRow::PX4SerialPortRow(int portId, const QString& label, const QStringList& functionParamNames, const QStringList& functionLabels, QObject* parent)
     : QObject(parent)
     , _portId(portId)
     , _label(label)
@@ -140,8 +138,7 @@ PX4SerialPortsController::PX4SerialPortsController(QObject* parent)
 
     setSuppressRebootMessage(true);
     (void) connect(_parameterManager, &ParameterManager::factAdded, this, &PX4SerialPortsController::_factAdded);
-    (void) connect(_parameterManager, &ParameterManager::_paramRequestReadFailure, this,
-                   &PX4SerialPortsController::_parameterReadFailed);
+    (void) connect(_parameterManager, &ParameterManager::_paramRequestReadFailure, this, &PX4SerialPortsController::_parameterReadFailed);
 
     _functionFacts = PX4SerialPortsComponent::functionFacts(_parameterManager);
     for (Fact* fact : _functionFacts) {
@@ -152,8 +149,7 @@ PX4SerialPortsController::PX4SerialPortsController(QObject* parent)
     for (const PX4SerialPortConfig::Port& port : PX4SerialPortConfig::ports(functions)) {
         QStringList functionParamNames{QString()};
         QStringList functionLabels{tr("None")};
-        for (const PX4SerialPortConfig::Function& function :
-             PX4SerialPortConfig::functionsForPort(functions, port.id)) {
+        for (const PX4SerialPortConfig::Function& function : PX4SerialPortConfig::functionsForPort(functions, port.id)) {
             functionParamNames.append(function.paramName);
             functionLabels.append(function.label);
         }
@@ -170,8 +166,7 @@ void PX4SerialPortsController::setPortFunction(int portId, int functionIndex)
         return;
     }
 
-    _writeParams(
-        PX4SerialPortConfig::assignPort(makeFunctions(_functionFacts), portId, row->functionParamName(functionIndex)));
+    _writeParams(PX4SerialPortConfig::assignPort(makeFunctions(_functionFacts), portId, row->functionParamName(functionIndex)));
 }
 
 void PX4SerialPortsController::setPortFunctionEnabled(int portId, int functionIndex, bool enabled)
@@ -183,8 +178,7 @@ void PX4SerialPortsController::setPortFunctionEnabled(int portId, int functionIn
 
     const QList<PX4SerialPortConfig::Function> functions = makeFunctions(_functionFacts);
     const QString functionParamName = row->functionParamName(functionIndex);
-    _writeParams(enabled ? PX4SerialPortConfig::assignPort(functions, portId, functionParamName)
-                         : PX4SerialPortConfig::removeFromPort(functions, portId, functionParamName));
+    _writeParams(enabled ? PX4SerialPortConfig::assignPort(functions, portId, functionParamName) : PX4SerialPortConfig::removeFromPort(functions, portId, functionParamName));
 }
 
 void PX4SerialPortsController::revertChanges()
@@ -221,10 +215,8 @@ void PX4SerialPortsController::_update()
         QStringList rowParams;
 
         // Choosing "None" can't remove a function from its default port
-        const bool defaultFunctionHere =
-            std::any_of(functions.cbegin(), functions.cend(), [portId](const PX4SerialPortConfig::Function& f) {
-                return (f.defaultPortId == portId) && (f.currentPortId == portId);
-            });
+        const bool defaultFunctionHere = std::any_of(
+            functions.cbegin(), functions.cend(), [portId](const PX4SerialPortConfig::Function& f) { return (f.defaultPortId == portId) && (f.currentPortId == portId); });
         row->setNoneAvailable(!defaultFunctionHere);
         row->setFunctionIndex(onPort.isEmpty() ? 0 : row->functionIndexOf(onPort.first()));
 
@@ -239,18 +231,16 @@ void PX4SerialPortsController::_update()
         for (const QString& paramName : onPort) {
             const Fact* const fact = _fact(paramName);
             const int value = fact ? fact->rawValue().toInt() : portId;
-            assignments.append((value == PX4SerialPortConfig::kDisabledPortId)
-                                   ? tr("%1 = %2 (default port)").arg(paramName).arg(value)
-                                   : QStringLiteral("%1 = %2").arg(paramName).arg(value));
+            assignments.append(
+                (value == PX4SerialPortConfig::kDisabledPortId) ? tr("%1 = %2 (default port)").arg(paramName).arg(value) : QStringLiteral("%1 = %2").arg(paramName).arg(value));
         }
         row->setAssignments(assignments);
 
         QString conflictText;
         if ((onPort.count() > 1) && !row->shared()) {
-            const auto defaultsHere = std::find_if(
-                functions.cbegin(), functions.cend(), [&onPort, portId](const PX4SerialPortConfig::Function& f) {
-                    return (f.defaultPortId == portId) && onPort.contains(f.paramName);
-                });
+            const auto defaultsHere = std::find_if(functions.cbegin(), functions.cend(), [&onPort, portId](const PX4SerialPortConfig::Function& f) {
+                return (f.defaultPortId == portId) && onPort.contains(f.paramName);
+            });
             QStringList labels;
             for (const QString& paramName : onPort) {
                 if ((defaultsHere == functions.cend()) || (paramName != defaultsHere->paramName)) {
@@ -263,11 +253,9 @@ void PX4SerialPortsController::_update()
                                   "here.")
                                    .arg(defaultsHere->label, labels.join(", "));
             } else {
-                conflictText =
-                    (labels.count() == 2)
-                        ? tr("%1 and %2 are both assigned to this port. Only one of them will start.")
-                              .arg(labels[0], labels[1])
-                        : tr("%1 are all assigned to this port. Only one of them will start.").arg(labels.join(", "));
+                conflictText = (labels.count() == 2)
+                    ? tr("%1 and %2 are both assigned to this port. Only one of them will start.").arg(labels[0], labels[1])
+                    : tr("%1 are all assigned to this port. Only one of them will start.").arg(labels.join(", "));
             }
         }
         row->setConflictText(conflictText);
@@ -319,15 +307,12 @@ void PX4SerialPortsController::_update()
 
         for (const PX4SerialPortConfig::Function& function : functions) {
             const int initialValue = _initialValues.value(function.paramName).toInt();
-            const int initialPortId =
-                (initialValue == PX4SerialPortConfig::kDisabledPortId) ? function.defaultPortId : initialValue;
+            const int initialPortId = (initialValue == PX4SerialPortConfig::kDisabledPortId) ? function.defaultPortId : initialValue;
             if ((function.currentPortId == portId) || (initialPortId == portId)) {
                 rowParams.append(function.paramName);
             }
         }
-        const bool rebootRequired = std::any_of(rowParams.cbegin(), rowParams.cend(), [this](const QString& paramName) {
-            return _differsFromInitial(paramName);
-        });
+        const bool rebootRequired = std::any_of(rowParams.cbegin(), rowParams.cend(), [this](const QString& paramName) { return _differsFromInitial(paramName); });
         row->setRebootRequired(rebootRequired);
         if (rebootRequired) {
             changedPortCount++;
@@ -395,8 +380,7 @@ void PX4SerialPortsController::_requestParameter(const QString& paramName)
 bool PX4SerialPortsController::_differsFromInitial(const QString& paramName) const
 {
     const auto initial = _initialValues.constFind(paramName);
-    if ((initial == _initialValues.cend()) || !_parameterManager ||
-        !_parameterManager->parameterExists(ParameterManager::defaultComponentId, paramName)) {
+    if ((initial == _initialValues.cend()) || !_parameterManager || !_parameterManager->parameterExists(ParameterManager::defaultComponentId, paramName)) {
         return false;
     }
 

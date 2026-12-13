@@ -1,14 +1,13 @@
 #include "EscStatusFactGroupListModel.h"
+
 #include "MAVLinkLib.h"
 #include "QGCMAVLink.h"
 
 EscStatusFactGroupListModel::EscStatusFactGroupListModel(QObject* parent)
     : FactGroupListModel("escStatus", parent)
-{
+{}
 
-}
-
-bool EscStatusFactGroupListModel::_shouldHandleMessage(const mavlink_message_t &message, QList<uint32_t> &ids) const
+bool EscStatusFactGroupListModel::_shouldHandleMessage(const mavlink_message_t& message, QList<uint32_t>& ids) const
 {
     bool shouldHandle = false;
     uint32_t firstIndex = 0;
@@ -16,24 +15,20 @@ bool EscStatusFactGroupListModel::_shouldHandleMessage(const mavlink_message_t &
     ids.clear();
 
     switch (message.msgid) {
-    case MAVLINK_MSG_ID_ESC_INFO:
-    {
+    case MAVLINK_MSG_ID_ESC_INFO: {
         mavlink_esc_status_t escStatus{};
         mavlink_msg_esc_status_decode(&message, &escStatus);
         firstIndex = escStatus.index;
         shouldHandle = true;
-    }
-        break;
-    case MAVLINK_MSG_ID_ESC_STATUS:
-    {
+    } break;
+    case MAVLINK_MSG_ID_ESC_STATUS: {
         mavlink_esc_status_t escStatus{};
         mavlink_msg_esc_status_decode(&message, &escStatus);
         firstIndex = escStatus.index;
         shouldHandle = true;
-    }
-        break;
+    } break;
     default:
-        shouldHandle = false; // Not a message we care about
+        shouldHandle = false;  // Not a message we care about
         break;
     }
 
@@ -46,12 +41,12 @@ bool EscStatusFactGroupListModel::_shouldHandleMessage(const mavlink_message_t &
     return shouldHandle;
 }
 
-FactGroupWithId *EscStatusFactGroupListModel::_createFactGroupWithId(uint32_t id)
+FactGroupWithId* EscStatusFactGroupListModel::_createFactGroupWithId(uint32_t id)
 {
     return new EscStatusFactGroup(id, this);
 }
 
-EscStatusFactGroup::EscStatusFactGroup(uint32_t escIndex, QObject *parent)
+EscStatusFactGroup::EscStatusFactGroup(uint32_t escIndex, QObject* parent)
     : FactGroupWithId(1000, QStringLiteral(":/json/Vehicle/EscStatusFactGroup.json"), parent)
 {
     _addFact(&_rpmFact);
@@ -76,7 +71,7 @@ EscStatusFactGroup::EscStatusFactGroup(uint32_t escIndex, QObject *parent)
     _temperatureFact.setRawValue(0);
 }
 
-void EscStatusFactGroup::handleMessage(Vehicle *vehicle, const mavlink_message_t &message)
+void EscStatusFactGroup::handleMessage(Vehicle* vehicle, const mavlink_message_t& message)
 {
     switch (message.msgid) {
     case MAVLINK_MSG_ID_ESC_INFO:
@@ -90,7 +85,7 @@ void EscStatusFactGroup::handleMessage(Vehicle *vehicle, const mavlink_message_t
     }
 }
 
-void EscStatusFactGroup::_handleEscInfo(Vehicle * /*vehicle*/, const mavlink_message_t &message)
+void EscStatusFactGroup::_handleEscInfo(Vehicle* /*vehicle*/, const mavlink_message_t& message)
 {
     mavlink_esc_info_t escInfo{};
     mavlink_msg_esc_info_decode(&message, &escInfo);
@@ -102,7 +97,7 @@ void EscStatusFactGroup::_handleEscInfo(Vehicle * /*vehicle*/, const mavlink_mes
         return;
     }
 
-    index %= 4; // Convert to 0-based index for the arrays in escInfo
+    index %= 4;  // Convert to 0-based index for the arrays in escInfo
     _countFact.setRawValue(escInfo.count);
     _connectionTypeFact.setRawValue(escInfo.connection_type);
     _infoFact.setRawValue(escInfo.info);
@@ -113,7 +108,7 @@ void EscStatusFactGroup::_handleEscInfo(Vehicle * /*vehicle*/, const mavlink_mes
     _setTelemetryAvailable(true);
 }
 
-void EscStatusFactGroup::_handleEscStatus(Vehicle * /*vehicle*/, const mavlink_message_t &message)
+void EscStatusFactGroup::_handleEscStatus(Vehicle* /*vehicle*/, const mavlink_message_t& message)
 {
     mavlink_esc_status_t escStatus{};
     mavlink_msg_esc_status_decode(&message, &escStatus);
@@ -125,7 +120,7 @@ void EscStatusFactGroup::_handleEscStatus(Vehicle * /*vehicle*/, const mavlink_m
         return;
     }
 
-    index %= 4; // Convert to 0-based index for the arrays in escInfo
+    index %= 4;  // Convert to 0-based index for the arrays in escInfo
     _rpmFact.setRawValue(escStatus.rpm[index]);
     _currentFact.setRawValue(escStatus.current[index]);
     _voltageFact.setRawValue(escStatus.voltage[index]);

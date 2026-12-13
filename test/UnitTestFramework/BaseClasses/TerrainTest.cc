@@ -6,18 +6,18 @@
 static const QGeoCoordinate pointNemo = TerrainTest::pointNemo();
 
 const UnitTestTerrainData::Flat10Region UnitTestTerrainData::flat10Region{
-    {pointNemo, QGeoCoordinate{pointNemo.latitude() - UnitTestTerrainData::regionSizeDeg,
-                               pointNemo.longitude() + UnitTestTerrainData::regionSizeDeg}}};
+    {pointNemo, QGeoCoordinate{pointNemo.latitude() - UnitTestTerrainData::regionSizeDeg, pointNemo.longitude() + UnitTestTerrainData::regionSizeDeg}},
+};
 
 const UnitTestTerrainData::LinearSlopeRegion UnitTestTerrainData::linearSlopeRegion{
     {flat10Region.topRight(),
-     QGeoCoordinate{flat10Region.topRight().latitude() - UnitTestTerrainData::regionSizeDeg,
-                    flat10Region.topRight().longitude() + UnitTestTerrainData::regionSizeDeg}}};
+     QGeoCoordinate{flat10Region.topRight().latitude() - UnitTestTerrainData::regionSizeDeg, flat10Region.topRight().longitude() + UnitTestTerrainData::regionSizeDeg}},
+};
 
 const UnitTestTerrainData::HillRegion UnitTestTerrainData::hillRegion{
     {linearSlopeRegion.topRight(),
-     QGeoCoordinate{linearSlopeRegion.topRight().latitude() - UnitTestTerrainData::regionSizeDeg,
-                    linearSlopeRegion.topRight().longitude() + UnitTestTerrainData::regionSizeDeg}}};
+     QGeoCoordinate{linearSlopeRegion.topRight().latitude() - UnitTestTerrainData::regionSizeDeg, linearSlopeRegion.topRight().longitude() + UnitTestTerrainData::regionSizeDeg}},
+};
 
 double UnitTestTerrainData::heightAt(const QGeoCoordinate& coordinate)
 {
@@ -38,8 +38,7 @@ double UnitTestTerrainData::heightAt(const QGeoCoordinate& coordinate)
         // Longitude degrees are scaled by cos(latitude) so the hill is truly spherical.
         const double metersPerDeg = earthsRadiusMts * (M_PI / 180.);
         const double x = (coordinate.latitude() - hillRegion.center().latitude()) * metersPerDeg;
-        const double y = (coordinate.longitude() - hillRegion.center().longitude()) * metersPerDeg *
-                         cos(hillRegion.center().latitude() * (M_PI / 180.));
+        const double y = (coordinate.longitude() - hillRegion.center().longitude()) * metersPerDeg * cos(hillRegion.center().latitude() * (M_PI / 180.));
         const double x2y2 = (x * x) + (y * y);
         const double r2 = HillRegion::radiusMts * HillRegion::radiusMts;
         return (x2y2 <= r2) ? sqrt(r2 - x2y2) : Flat10Region::amslElevation;
@@ -50,4 +49,6 @@ double UnitTestTerrainData::heightAt(const QGeoCoordinate& coordinate)
 
 /*===========================================================================*/
 
-TerrainTest::TerrainTest(QObject* parent) : UnitTest(parent) {}
+TerrainTest::TerrainTest(QObject* parent)
+    : UnitTest(parent)
+{}

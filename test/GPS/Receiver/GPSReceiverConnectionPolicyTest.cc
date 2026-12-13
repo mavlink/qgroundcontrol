@@ -14,6 +14,7 @@
 using namespace GPSTest;
 
 namespace {
+
 constexpr const char* kReceiverLog = "GPS.Receiver.GPSReceiver";
 
 GPSReceiver::Configuration tcpConfiguration(bool autoConnect = true)
@@ -86,6 +87,7 @@ struct PolicyHarness
     ScriptedGPSReceiver scripted;
     GPSReceiver& receiver = scripted.receiver;
 };
+
 }  // namespace
 
 bool GPSReceiverConnectionPolicyTest::_retryPending(const GPSReceiver& receiver)
@@ -156,13 +158,11 @@ void GPSReceiverConnectionPolicyTest::_lostConnectionRetriesWithBackoff()
 void GPSReceiverConnectionPolicyTest::_connectConfiguredValidationErrors_data()
 {
     QTest::addColumn<QString>("reason");
-    for (const auto* reason :
-         {"unknown-manufacturer", "already-connected", "tcp-host", "tcp-port", "udp-port", "base-over-udp"}) {
+    for (const auto* reason : {"unknown-manufacturer", "already-connected", "tcp-host", "tcp-port", "udp-port", "base-over-udp"}) {
         QTest::newRow(reason) << QString::fromLatin1(reason);
     }
 #ifndef QGC_NO_SERIAL_LINK
-    for (const auto* reason :
-         {"serial-empty", "serial-missing", "serial-bootloader", "invalid-baud", "passive-auto-baud"}) {
+    for (const auto* reason : {"serial-empty", "serial-missing", "serial-bootloader", "invalid-baud", "passive-auto-baud"}) {
         QTest::newRow(reason) << QString::fromLatin1(reason);
     }
 #endif
@@ -193,8 +193,7 @@ void GPSReceiverConnectionPolicyTest::_connectConfiguredValidationErrors()
 #else
     QList<SerialPortManager::Port> inventory{rtkPort()};
     if (reason.startsWith(QStringLiteral("serial-")) || reason == QStringLiteral("invalid-baud")) {
-        configuration = GPSTest::serialConfiguration(gpsReceiverManufacturerForType(GPSType::ublox),
-                                                     QStringLiteral("/test/rtk"), 115200);
+        configuration = GPSTest::serialConfiguration(gpsReceiverManufacturerForType(GPSType::ublox), QStringLiteral("/test/rtk"), 115200);
         configuration.autoConnect = false;
     }
     if (reason == QStringLiteral("serial-empty")) {
@@ -271,21 +270,16 @@ void GPSReceiverConnectionPolicyTest::_sessionEndMessages_data()
     QTest::addColumn<QString>("message");
     const QString lost = QStringLiteral("Receiver read failed");
     const QString broken = QStringLiteral("UBX checksum mismatch");
-    QTest::newRow("lost-retrying")
-        << GPSConnectionError::DeviceError << lost << true << QStringLiteral("session ended")
-        << GPSReceiver::tr("Receiver connection lost: %1. Reconnecting automatically.").arg(lost);
-    QTest::newRow("protocol-retrying")
-        << GPSConnectionError::ProtocolError << broken << true << QStringLiteral("session ended")
-        << GPSReceiver::tr("Receiver protocol error: %1. Reconnecting automatically.").arg(broken);
-    QTest::newRow("lost") << GPSConnectionError::DeviceError << lost << false
-                          << QStringLiteral("GPS device error, connection lost")
+    QTest::newRow("lost-retrying") << GPSConnectionError::DeviceError << lost << true << QStringLiteral("session ended")
+                                   << GPSReceiver::tr("Receiver connection lost: %1. Reconnecting automatically.").arg(lost);
+    QTest::newRow("protocol-retrying") << GPSConnectionError::ProtocolError << broken << true << QStringLiteral("session ended")
+                                       << GPSReceiver::tr("Receiver protocol error: %1. Reconnecting automatically.").arg(broken);
+    QTest::newRow("lost") << GPSConnectionError::DeviceError << lost << false << QStringLiteral("GPS device error, connection lost")
                           << GPSReceiver::tr("Receiver connection lost: %1. Check the device and reconnect.").arg(lost);
-    QTest::newRow("protocol")
-        << GPSConnectionError::ProtocolError << broken << false << QStringLiteral("protocol error")
-        << GPSReceiver::tr("Receiver protocol error: %1. Check the receiver type and reconnect.").arg(broken);
-    QTest::newRow("protocol-without-detail")
-        << GPSConnectionError::ProtocolError << QString() << false << QStringLiteral("protocol error")
-        << GPSReceiver::tr("Receiver protocol error. Check the receiver type and reconnect.");
+    QTest::newRow("protocol") << GPSConnectionError::ProtocolError << broken << false << QStringLiteral("protocol error")
+                              << GPSReceiver::tr("Receiver protocol error: %1. Check the receiver type and reconnect.").arg(broken);
+    QTest::newRow("protocol-without-detail") << GPSConnectionError::ProtocolError << QString() << false << QStringLiteral("protocol error")
+                                             << GPSReceiver::tr("Receiver protocol error. Check the receiver type and reconnect.");
 }
 
 void GPSReceiverConnectionPolicyTest::_sessionEndMessages()
@@ -416,11 +410,9 @@ void GPSReceiverConnectionPolicyTest::_savedReceiverReplacesDiscovery_data()
     QTest::addColumn<int>("connection");
     QTest::addColumn<QString>("device");
     QTest::addColumn<QString>("endpoint");
-    QTest::newRow("nothing-saved") << static_cast<int>(RTKSettings::Serial) << QString()
-                                   << QStringLiteral("/test/known");
+    QTest::newRow("nothing-saved") << static_cast<int>(RTKSettings::Serial) << QString() << QStringLiteral("/test/known");
     // Generic USB serial adapters are never identified as receivers, so they connect only when selected.
-    QTest::newRow("serial") << static_cast<int>(RTKSettings::Serial) << QStringLiteral("/test/ch340")
-                            << QStringLiteral("/test/ch340");
+    QTest::newRow("serial") << static_cast<int>(RTKSettings::Serial) << QStringLiteral("/test/ch340") << QStringLiteral("/test/ch340");
     QTest::newRow("tcp") << static_cast<int>(RTKSettings::Tcp) << QString() << QStringLiteral("rtk.test:2101");
 }
 
@@ -434,9 +426,7 @@ void GPSReceiverConnectionPolicyTest::_savedReceiverReplacesDiscovery()
     configuration.connectionType = static_cast<RTKSettings::ConnectionType>(connection);
     configuration.tcpHost = QStringLiteral("rtk.test");
     configuration.tcpPort = 2101;
-    const QList<SerialPortManager::Port> inventory{serialPort(QStringLiteral("/test/ch340")),
-                                                   serialPort(QStringLiteral("/test/ftdi")),
-                                                   rtkPort(QStringLiteral("/test/known"))};
+    const QList<SerialPortManager::Port> inventory{serialPort(QStringLiteral("/test/ch340")), serialPort(QStringLiteral("/test/ftdi")), rtkPort(QStringLiteral("/test/known"))};
     PolicyHarness harness(configuration, inventory);
 
     QVERIFY(harness.discover());
@@ -446,8 +436,7 @@ void GPSReceiverConnectionPolicyTest::_savedReceiverReplacesDiscovery()
     QCOMPARE(harness.worker()->type(), GPSType::quectel);
     for (const auto& port : inventory) {
         QCOMPARE(harness.ports.canReservePort(port.systemLocation), port.systemLocation != endpoint);
-        QCOMPARE(harness.ports.reservationOwner(port.systemLocation),
-                 (port.systemLocation == endpoint) ? QStringLiteral("the GPS receiver") : QString());
+        QCOMPARE(harness.ports.reservationOwner(port.systemLocation), (port.systemLocation == endpoint) ? QStringLiteral("the GPS receiver") : QString());
     }
 }
 
@@ -517,8 +506,7 @@ void GPSReceiverConnectionPolicyTest::_retryBacksOffAndRespectsReservations()
     claim.reset();
     harness.update();
     QCOMPARE(harness.attempts(), 3);
-    for (const auto delay : {std::chrono::seconds(4), std::chrono::seconds(8), std::chrono::seconds(16),
-                             std::chrono::seconds(30), std::chrono::seconds(30)}) {
+    for (const auto delay : {std::chrono::seconds(4), std::chrono::seconds(8), std::chrono::seconds(16), std::chrono::seconds(30), std::chrono::seconds(30)}) {
         failAttempt();
         retriesAfter(delay);
     }
@@ -526,8 +514,7 @@ void GPSReceiverConnectionPolicyTest::_retryBacksOffAndRespectsReservations()
 
     auto configuration = discoveryConfiguration();
     configuration.receiverRole = RTKSettings::Passive;
-    QCOMPARE(harness.receiver.errorMessage(),
-             GPSReceiver::tr("Failed to open the receiver. Reconnecting automatically."));
+    QCOMPARE(harness.receiver.errorMessage(), GPSReceiver::tr("Failed to open the receiver. Reconnecting automatically."));
     harness.receiver.setConfiguration(configuration);
     QVERIFY(!_retryPending(harness.receiver));
     // Nothing reconnects any more, so the message about it is withdrawn.
@@ -733,8 +720,7 @@ void GPSReceiverConnectionPolicyTest::_waitingMessageNamesPort_data()
     QTest::addColumn<bool>("listed");
     QTest::addColumn<QString>("message");
     // A listed port goes by its system location, as in the device picker, and never by its stable name.
-    QTest::newRow("listed-in-bootloader")
-        << true << GPSReceiver::tr("Waiting for the receiver on %1.").arg(QStringLiteral("/test/usb/001/004"));
+    QTest::newRow("listed-in-bootloader") << true << GPSReceiver::tr("Waiting for the receiver on %1.").arg(QStringLiteral("/test/usb/001/004"));
     // Without its device a USB port on Android has no name that the user knows it by.
     QTest::newRow("usb-device-not-listed") << false << GPSReceiver::tr("Waiting for the receiver on USB.");
 }
@@ -812,8 +798,7 @@ void GPSReceiverConnectionPolicyTest::_userConnectAsksForDeviceWithoutAccess()
 
     QVERIFY(!receiver.connectReceiver());
     QCOMPARE(asked, QStringList{stableName});
-    QCOMPARE(receiver.errorMessage(),
-             GPSReceiver::tr("Allow QGroundControl to open the receiver's USB device, then connect."));
+    QCOMPARE(receiver.errorMessage(), GPSReceiver::tr("Allow QGroundControl to open the receiver's USB device, then connect."));
     QCOMPARE(harness.attempts(), 0);
 
     // Allowed, the port has its stable name, and the automatic connection that waited for it connects.
@@ -892,9 +877,7 @@ void GPSReceiverConnectionPolicyTest::_discoveryPassesOverReceiverWithoutAccess(
     const SerialPortManager::Port other = rtkPort(QStringLiteral("/test/receiver-other"));
     PolicyHarness harness(discoveryConfiguration(), {first, other});
     bool otherAllowed = otherAllowedAtStart;
-    harness.ports._hasAccess = [&otherAllowed, &other](const QString& name) {
-        return otherAllowed && name == other.systemLocation;
-    };
+    harness.ports._hasAccess = [&otherAllowed, &other](const QString& name) { return otherAllowed && name == other.systemLocation; };
 
     QVERIFY(harness.discover());
     QCOMPARE(harness.attempts(), 1);
@@ -920,17 +903,11 @@ void GPSReceiverConnectionPolicyTest::_discoveryUsesSavedManufacturer_data()
     QTest::addColumn<int>("type");
     QTest::addColumn<bool>("consentRefused");
     // The USB identity only admits the port; its name never chooses or replaces the saved family.
-    QTest::newRow("automatic-generic-name") << GPS_AUTOMATIC_MANUFACTURER << QStringLiteral("CP2102 USB to UART")
-                                            << static_cast<int>(GPSType::automatic) << true;
-    QTest::newRow("automatic-named") << GPS_AUTOMATIC_MANUFACTURER << QStringLiteral("u-blox GNSS receiver")
-                                     << static_cast<int>(GPSType::automatic) << true;
+    QTest::newRow("automatic-generic-name") << GPS_AUTOMATIC_MANUFACTURER << QStringLiteral("CP2102 USB to UART") << static_cast<int>(GPSType::automatic) << true;
+    QTest::newRow("automatic-named") << GPS_AUTOMATIC_MANUFACTURER << QStringLiteral("u-blox GNSS receiver") << static_cast<int>(GPSType::automatic) << true;
     // Quectel saved, a u-blox receiver attached: the identity check fails, and flash consent would not help.
-    QTest::newRow("quectel-on-ublox") << gpsReceiverManufacturerForType(GPSType::quectel)
-                                      << QStringLiteral("u-blox GNSS receiver") << static_cast<int>(GPSType::quectel)
-                                      << false;
-    QTest::newRow("quectel-generic-name")
-        << gpsReceiverManufacturerForType(GPSType::quectel) << QStringLiteral("CP2102 USB to UART")
-        << static_cast<int>(GPSType::quectel) << true;
+    QTest::newRow("quectel-on-ublox") << gpsReceiverManufacturerForType(GPSType::quectel) << QStringLiteral("u-blox GNSS receiver") << static_cast<int>(GPSType::quectel) << false;
+    QTest::newRow("quectel-generic-name") << gpsReceiverManufacturerForType(GPSType::quectel) << QStringLiteral("CP2102 USB to UART") << static_cast<int>(GPSType::quectel) << true;
 }
 
 void GPSReceiverConnectionPolicyTest::_discoveryUsesSavedManufacturer()
@@ -959,24 +936,20 @@ void GPSReceiverConnectionPolicyTest::_discoveryUsesSavedManufacturer()
     }
 
     // Only a receiver that asked for flash-save consent, which discovery never passes, gets advice on giving it.
-    const QString detail =
-        consentRefused ? QStringLiteral("LG290P role mismatch: save the requested base role externally")
-                       : QStringLiteral(
-                             "No verified LG290P(03) identity; receiver configuration was not changed. UBX frames were "
-                             "received; this looks like a u-blox receiver");
-    expectLogMessage(kReceiverLog, QtWarningMsg,
-                     QRegularExpression(consentRefused ? QStringLiteral("did not accept configuration")
-                                                       : QStringLiteral("session ended")));
+    const QString detail = consentRefused
+        ? QStringLiteral("LG290P role mismatch: save the requested base role externally")
+        : QStringLiteral(
+              "No verified LG290P(03) identity; receiver configuration was not changed. UBX frames were "
+              "received; this looks like a u-blox receiver");
+    expectLogMessage(kReceiverLog, QtWarningMsg, QRegularExpression(consentRefused ? QStringLiteral("did not accept configuration") : QStringLiteral("session ended")));
     worker->fail(consentRefused ? GPSConnectionError::ConsentRequired : GPSConnectionError::ConfigFailed, detail);
     verifyExpectedLogMessage();
     QVERIFY(!receiver.hasReceiver());
     if (consentRefused) {
         QVERIFY(receiver.errorMessage().startsWith(QStringLiteral("Receiver configuration failed: %1.").arg(detail)));
-        QVERIFY2(receiver.errorMessage().contains(QStringLiteral("connect manually and allow flash save and restart")),
-                 qPrintable(receiver.errorMessage()));
+        QVERIFY2(receiver.errorMessage().contains(QStringLiteral("connect manually and allow flash save and restart")), qPrintable(receiver.errorMessage()));
     } else {
-        QCOMPARE(receiver.errorMessage(),
-                 GPSReceiver::tr("Receiver configuration failed: %1. Reconnecting automatically.").arg(detail));
+        QCOMPARE(receiver.errorMessage(), GPSReceiver::tr("Receiver configuration failed: %1. Reconnecting automatically.").arg(detail));
     }
     QVERIFY(_retryPending(receiver));
 }

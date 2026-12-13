@@ -47,7 +47,7 @@ private slots:
     void _testDynamicUdpLinkIgnoresSameNamedUserLink();
 
 private:
-    SharedLinkConfigurationPtr _addMockConfig(const QString &name, bool dynamic, bool autoConnect);
+    SharedLinkConfigurationPtr _addMockConfig(const QString& name, bool dynamic, bool autoConnect);
     void _reconnect();
     void _expectUdpBindFailureLogs();
     void _verifyUdpBindFailureLogs();

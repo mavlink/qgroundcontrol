@@ -53,9 +53,8 @@ public:
     /// Output decoded in navigation mode, besides NAV-EOE and NAV-SVIN. Other output is dropped and the streaming
     /// services ask the receiver to stop it (any message on legacy receivers, Plan::UNEXPECTED_OUTPUT from protocol
     /// 27), so every message the configuration plan enables must be listed.
-    static constexpr std::array NAVIGATION_MESSAGES{Msg::NAV_PVT,    Msg::NAV_HPPOSLLH, Msg::NAV_DOP,
-                                                    Msg::NAV_STATUS, Msg::MON_HW,       Msg::MON_RF,
-                                                    Msg::SEC_SIG,    Msg::NAV_SAT,      Msg::NAV_SVINFO};
+    static constexpr std::array NAVIGATION_MESSAGES{
+        Msg::NAV_PVT, Msg::NAV_HPPOSLLH, Msg::NAV_DOP, Msg::NAV_STATUS, Msg::MON_HW, Msg::MON_RF, Msg::SEC_SIG, Msg::NAV_SAT, Msg::NAV_SVINFO};
 
     /// A receiver warning or error repeated within this interval is logged at debug level.
     static constexpr std::chrono::seconds REPEATED_WARNING_INTERVAL{60};
@@ -160,8 +159,7 @@ private:
     void _disableUnexpectedMessage(GPSCommandChannel& channel, uint16_t message);
 
     /// Writes one UBX frame as a command attempt.
-    bool _send(GPSCommandChannel& channel, MessageId message, std::span<const uint8_t> payload,
-               GPSConfigurationStep step);
+    bool _send(GPSCommandChannel& channel, MessageId message, std::span<const uint8_t> payload, GPSConfigurationStep step);
     bool _sendAcknowledged(GPSCommandChannel& channel, MessageId message, std::span<const uint8_t> payload);
     GPSConfigurationEvidence _waitForAck(GPSCommandChannel& channel, MessageId message);
     bool _setMessageRate(GPSCommandChannel& channel, Plan::MessageRate rate);

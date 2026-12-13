@@ -1,11 +1,11 @@
 #include "GeoSceneTest.h"
 
+#include <cmath>
+
 #include <QtCore/QPointF>
 #include <QtCore/QVariant>
 #include <QtCore/qnumeric.h>
 #include <QtTest/QSignalSpy>
-
-#include <cmath>
 
 #include "GeoMapCamera.h"
 #include "GeoScene.h"
@@ -180,8 +180,7 @@ void GeoSceneTest::_centerElevationInMeters()
     // internally: must match the camera-level solve fed scene units
     const QGeoCoordinate sceneSolve = scene.centerForCoordinateAtScreenPoint(target, screenPos, elevationMeters);
     const double renderedScale = scene.verticalScale() * scene.terrainScale();
-    const QGeoCoordinate cameraSolve = camera.centerForCoordinateAtScreenPoint(
-        target, screenPos, target.altitude() * renderedScale, elevationMeters * renderedScale);
+    const QGeoCoordinate cameraSolve = camera.centerForCoordinateAtScreenPoint(target, screenPos, target.altitude() * renderedScale, elevationMeters * renderedScale);
     QVERIFY(sceneSolve.isValid());
     QCOMPARE_LT(sceneSolve.distanceTo(cameraSolve), 0.01);
 }

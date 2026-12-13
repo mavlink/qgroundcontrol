@@ -3,7 +3,7 @@
 #include "FirmwarePlugin/FirmwarePlugin.h"
 #include "Vehicle.h"
 
-VehicleSupports::VehicleSupports(Vehicle *vehicle)
+VehicleSupports::VehicleSupports(Vehicle* vehicle)
     : QObject(vehicle)
     , _vehicle(vehicle)
 {
@@ -80,8 +80,7 @@ bool VehicleSupports::guidedTakeoffWithAltitude() const
 bool VehicleSupports::guidedTakeoffWithoutAltitude() const
 {
     auto* fp = _vehicle->firmwarePlugin();
-    return fp->isCapable(_vehicle, FirmwarePlugin::TakeoffVehicleCapability)
-        && !fp->isCapable(_vehicle, FirmwarePlugin::GuidedTakeoffCapability);
+    return fp->isCapable(_vehicle, FirmwarePlugin::TakeoffVehicleCapability) && !fp->isCapable(_vehicle, FirmwarePlugin::GuidedTakeoffCapability);
 }
 
 bool VehicleSupports::changeHeading() const

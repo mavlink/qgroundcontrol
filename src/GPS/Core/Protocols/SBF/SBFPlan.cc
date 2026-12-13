@@ -13,9 +13,7 @@ constexpr std::chrono::milliseconds COMMAND_TIMEOUT{1000};
 /// Appends @a command, which the receiver echoes as "$R: <command>" when it accepts it.
 void add(GPSCommandSequence& sequence, const QByteArray& command, GPSCommandOptions options = {})
 {
-    sequence.steps.emplace_back(
-        gpsCommand(command + '\n', COMMAND_TIMEOUT,
-                   GPSCommandSequence::RawReply{.accepted = "$R: " + command, .rejected = "$R?"}, std::move(options)));
+    sequence.steps.emplace_back(gpsCommand(command + '\n', COMMAND_TIMEOUT, GPSCommandSequence::RawReply{.accepted = "$R: " + command, .rejected = "$R?"}, std::move(options)));
 }
 
 }  // namespace
@@ -54,9 +52,8 @@ GPSCommandSequence base(QByteArrayView port, const GPSBaseStationConfig& base)
     if (const auto* fixed = std::get_if<GPSBaseStationConfig::Fixed>(&base.mode)) {
         const auto& position = fixed->position;
         add(result,
-            "setStaticPosGeodetic, Geodetic1, " + gpsFixedDecimal(position.latitudeDegrees, 9) + ", " +
-                gpsFixedDecimal(position.longitudeDegrees, 9) + ", " + gpsFixedDecimal(position.altitudeMeters, 4) +
-                ", WGS84",
+            "setStaticPosGeodetic, Geodetic1, " + gpsFixedDecimal(position.latitudeDegrees, 9) + ", " + gpsFixedDecimal(position.longitudeDegrees, 9) + ", " +
+                gpsFixedDecimal(position.altitudeMeters, 4) + ", WGS84",
             {.label = "setStaticPosGeodetic (fixed position)"});
         add(result, "setAntennaOffset, Main, 0.000000, 0.000000, 0.000000");
         add(result, "setReceiverDynamics, Low, Static");

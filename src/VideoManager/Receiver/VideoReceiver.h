@@ -61,6 +61,8 @@ public:
         std::chrono::seconds timeout{3};
         bool lowLatency = false;
         int rtpJitterLatencyMs = 80;
+        /// Play the stream's audio: only the GStreamer receiver does, and only for RTSP.
+        bool audio = false;
         /// Frames a software decoder decodes at once, each on a thread of its own; above 1, each delays the picture
         /// by a frame at most. For the software decoders of the GStreamer receiver (libav) and of the FFmpeg receiver.
         int softwareDecoderThreads = 1;
@@ -85,7 +87,7 @@ public:
         /// Frames keep non-square pixels instead of being scaled to square ones: for a picture its output stretches
         /// to a forced ratio.
         bool disablePixelAspectRatio = false;
-        bool gpuZeroCopy = true;       ///< Off when the CPU video path or a software decoder is forced.
+        bool gpuZeroCopy = true;  ///< Off when the CPU video path or a software decoder is forced.
 
         friend bool operator==(const DisplayConfig&, const DisplayConfig&) = default;
     };

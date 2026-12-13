@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+
 #include <gst/gst.h>
 
 #include <QtCore/QObject>

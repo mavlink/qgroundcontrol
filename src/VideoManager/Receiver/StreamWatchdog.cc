@@ -15,8 +15,7 @@ qint64 StreamWatchdog::now()
     return MonotonicClock::nowMs();
 }
 
-void StreamWatchdog::start(std::chrono::seconds timeout, std::optional<std::chrono::milliseconds> firstFrameGrace,
-                           SinkLimits sink)
+void StreamWatchdog::start(std::chrono::seconds timeout, std::optional<std::chrono::milliseconds> firstFrameGrace, SinkLimits sink)
 {
     // A zero timeout would otherwise trip on every check.
     _timeoutMs = std::max<qint64>(std::chrono::milliseconds(timeout).count(), kMinTimeoutMs);
@@ -83,8 +82,7 @@ StreamWatchdog::Result StreamWatchdog::check(qint64 nowMs, bool displaying)
     if (displaying) {
         // The flag before the time, as for the source: a first frame noted in between gets the grace, not a false
         // stall.
-        const qint64 sinkTimeoutMs =
-            _sinkTimeoutMs + (_sinkFrameSeen.load(std::memory_order_relaxed) ? 0 : _firstSinkFrameGraceMs);
+        const qint64 sinkTimeoutMs = _sinkTimeoutMs + (_sinkFrameSeen.load(std::memory_order_relaxed) ? 0 : _firstSinkFrameGraceMs);
         const qint64 sinkSilentMs = nowMs - _lastSinkFrameMs.load(std::memory_order_relaxed);
         if (sinkSilentMs > sinkTimeoutMs) {
             return {.stall = Stall::Decoder, .silentMs = sinkSilentMs};

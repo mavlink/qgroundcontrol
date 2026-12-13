@@ -225,10 +225,8 @@ void FirmwareUpgradeControllerTest::_emptyFirmwareUrlCancelsUpgrade()
     QSignalSpy errorSpy(&controller, &FirmwareUpgradeController::error);
     QVERIFY(errorSpy.isValid());
 
-    expectLogMessage("Vehicle.VehicleSetup.FirmwareUpgradeController", QtWarningMsg,
-                     QRegularExpression("No firmware file selected"));
-    expectLogMessage("Vehicle.VehicleSetup.FirmwareUpgradeController", QtWarningMsg,
-                     QRegularExpression("Upgrade cancelled"));
+    expectLogMessage("Vehicle.VehicleSetup.FirmwareUpgradeController", QtWarningMsg, QRegularExpression("No firmware file selected"));
+    expectLogMessage("Vehicle.VehicleSetup.FirmwareUpgradeController", QtWarningMsg, QRegularExpression("Upgrade cancelled"));
     controller.flashFirmwareUrl(QString());
     verifyExpectedLogMessage();
     verifyExpectedLogMessage();
@@ -238,8 +236,7 @@ void FirmwareUpgradeControllerTest::_emptyFirmwareUrlCancelsUpgrade()
 void FirmwareUpgradeControllerTest::_statusWithoutLogIsReported()
 {
     FirmwareUpgradeController controller;
-    expectLogMessage("Vehicle.VehicleSetup.FirmwareUpgradeController", QtWarningMsg,
-                     QRegularExpression("status message"));
+    expectLogMessage("Vehicle.VehicleSetup.FirmwareUpgradeController", QtWarningMsg, QRegularExpression("status message"));
     controller._status(QStringLiteral("status message"));
     verifyExpectedLogMessage();
 }

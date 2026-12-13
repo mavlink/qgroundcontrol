@@ -1,10 +1,10 @@
 #include "PaperPlaneGeometryTest.h"
 
-#include <QtGui/QVector3D>
-
 #include <array>
 #include <cmath>
 #include <cstring>
+
+#include <QtGui/QVector3D>
 
 #include "PaperPlaneGeometry.h"
 
@@ -30,8 +30,7 @@ void PaperPlaneGeometryTest::_meshLayout()
 
     QCOMPARE(geometry.primitiveType(), QQuick3DGeometry::PrimitiveType::Triangles);
     QCOMPARE(geometry.stride(), PaperPlaneGeometry::kFloatsPerVertex * static_cast<int>(sizeof(float)));
-    QCOMPARE(geometry.vertexData().size(), PaperPlaneGeometry::kTriangleCount * 3 *
-                                               PaperPlaneGeometry::kFloatsPerVertex * static_cast<int>(sizeof(float)));
+    QCOMPARE(geometry.vertexData().size(), PaperPlaneGeometry::kTriangleCount * 3 * PaperPlaneGeometry::kFloatsPerVertex * static_cast<int>(sizeof(float)));
     QCOMPARE(geometry.attributeCount(), 3);
 
     const QQuick3DGeometry::Attribute position = geometry.attribute(0);

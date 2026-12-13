@@ -57,10 +57,7 @@ public:
         emit connected();
     }
 
-    void simulateError(NTRIPError code, const QString& detail, std::chrono::milliseconds retryAfter = {})
-    {
-        emit error(NTRIPFailure{code, detail, retryAfter});
-    }
+    void simulateError(NTRIPError code, const QString& detail, std::chrono::milliseconds retryAfter = {}) { emit error(NTRIPFailure{code, detail, retryAfter}); }
 
     /// Like NTRIPHttpTransport, a stream reports connected() before its first frame, and emits only valid frames of
     /// whitelisted messages.
@@ -72,8 +69,7 @@ public:
         if (!RTCMFramer::isValidFrame(data) || (!lastWhitelist.isEmpty() && !lastWhitelist.contains(messageId))) {
             return;
         }
-        emit correctionFrameReceived(
-            {.data = data, .messageId = messageId, .receivedAtMs = receivedAtMs, .valid = true});
+        emit correctionFrameReceived({.data = data, .messageId = messageId, .receivedAtMs = receivedAtMs, .valid = true});
     }
 
     bool autoConnect = true;
@@ -90,10 +86,7 @@ private:
 /// Makes @a manager open @a transport on its next connection attempt, then NTRIPHttpTransport again.
 inline void injectNextTransport(NTRIPManager& manager, NTRIPTransport* transport)
 {
-    manager.setTransportFactory(
-        [next = QPointer<NTRIPTransport>(transport)](const NTRIPManager::Configuration&, QObject*) mutable {
-            return std::exchange(next, {}).data();
-        });
+    manager.setTransportFactory([next = QPointer<NTRIPTransport>(transport)](const NTRIPManager::Configuration&, QObject*) mutable { return std::exchange(next, {}).data(); });
 }
 
 /// Makes @a manager open a new MockNTRIPTransport, which it owns, on its next connection attempt.
@@ -106,10 +99,8 @@ inline MockNTRIPTransport* injectMockTransport(NTRIPManager& manager, bool autoC
 }
 
 /// A position a GGA provider reports: @a coordinate, with its altitude above mean sea level.
-inline std::optional<GPSObservation> ggaObservation(const QGeoCoordinate& coordinate,
-                                                    GPSFixQuality quality = GPSFixQuality::Unknown,
-                                                    std::optional<int> satellitesUsed = std::nullopt,
-                                                    std::optional<double> horizontalDop = std::nullopt)
+inline std::optional<GPSObservation> ggaObservation(const QGeoCoordinate& coordinate, GPSFixQuality quality = GPSFixQuality::Unknown,
+                                                    std::optional<int> satellitesUsed = std::nullopt, std::optional<double> horizontalDop = std::nullopt)
 {
     GPSObservation observation;
     observation.position = QGeoPositionInfo(coordinate, {});

@@ -41,8 +41,8 @@ public:
     QGCMapPalette(QObject* parent = nullptr);
 
     /// Text color
-    QColor text(void)           const { return _text[_lightColors ? 0 : 1]; }
-    QColor textOutline(void)    const { return _textOutline[_lightColors ? 0 : 1]; }
+    QColor text(void) const { return _text[_lightColors ? 0 : 1]; }
+    QColor textOutline(void) const { return _textOutline[_lightColors ? 0 : 1]; }
 
     bool lightColors(void) const { return _lightColors; }
     void setLightColors(bool lightColors);

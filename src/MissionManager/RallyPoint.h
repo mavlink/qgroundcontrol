@@ -21,9 +21,7 @@ class RallyPoint : public QObject
     Q_OBJECT
 
 public:
-    RallyPoint(const QGeoCoordinate& coordinate,
-               QGroundControlQmlGlobal::AltitudeFrame altitudeFrame = QGroundControlQmlGlobal::AltitudeFrameRelative,
-               QObject* parent = nullptr);
+    RallyPoint(const QGeoCoordinate& coordinate, QGroundControlQmlGlobal::AltitudeFrame altitudeFrame = QGroundControlQmlGlobal::AltitudeFrameRelative, QObject* parent = nullptr);
     RallyPoint(const RallyPoint& other, QObject* parent = nullptr);
 
     ~RallyPoint();
@@ -65,8 +63,7 @@ public:
     /// User-driven frame change. The frame switches immediately and the altitude is reset to seedAltitude, except
     /// Absolute with seedFromTerrain which asks for the terrain elevation at the point instead (see
     /// useTerrainAltitude). Selecting a frame other than Absolute also cancels a pending terrain request.
-    Q_INVOKABLE void changeAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrame altitudeFrame, double seedAltitude = 0,
-                                         bool seedFromTerrain = false);
+    Q_INVOKABLE void changeAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrame altitudeFrame, double seedAltitude = 0, bool seedFromTerrain = false);
 
     /// Asks for the terrain elevation at the point. On success the point switches to the Absolute frame with that
     /// elevation as altitude and follows the terrain while it moves, until the altitude is edited. On failure the

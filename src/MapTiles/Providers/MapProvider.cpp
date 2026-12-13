@@ -1,25 +1,20 @@
 #include "MapProvider.h"
-#include "QGCLoggingCategory.h"
-
-#include "QGCTileSet.h"
 
 #include <cmath>
 
 #include <QtCore/QLocale>
-#include <QtCore/QtMath>
 #include <QtCore/QUrl>
+#include <QtCore/QtMath>
+
+#include "QGCLoggingCategory.h"
+#include "QGCTileSet.h"
 
 QGC_LOGGING_CATEGORY(MapProviderLog, "MapTiles.MapProvider")
 
 // Map ids start at 1 and are sequential.
 int MapProvider::_mapIdIndex = 1;
 
-MapProvider::MapProvider(
-    const QString &mapName,
-    const QString &referrer,
-    const QString &imageFormat,
-    quint32 averageSize,
-    MapStyle mapStyle)
+MapProvider::MapProvider(const QString& mapName, const QString& referrer, const QString& imageFormat, quint32 averageSize, MapStyle mapStyle)
     : _mapName(mapName)
     , _referrer(referrer)
     , _imageFormat(imageFormat)
@@ -116,9 +111,7 @@ double MapProvider::tileY2lat(int y, int z) const
     return qRadiansToDegrees(std::atan(std::sinh(n)));
 }
 
-QGCTileSet MapProvider::getTileCount(int zoom, double topleftLon,
-                                     double topleftLat, double bottomRightLon,
-                                     double bottomRightLat) const
+QGCTileSet MapProvider::getTileCount(int zoom, double topleftLon, double topleftLat, double bottomRightLon, double bottomRightLat) const
 {
     QGCTileSet set;
     set.tileX0 = long2tileX(topleftLon, zoom);
@@ -126,10 +119,7 @@ QGCTileSet MapProvider::getTileCount(int zoom, double topleftLon,
     set.tileX1 = long2tileX(bottomRightLon, zoom);
     set.tileY1 = lat2tileY(bottomRightLat, zoom);
 
-    set.tileCount = (static_cast<quint64>(set.tileX1) -
-                     static_cast<quint64>(set.tileX0) + 1) *
-                    (static_cast<quint64>(set.tileY1) -
-                     static_cast<quint64>(set.tileY0) + 1);
+    set.tileCount = (static_cast<quint64>(set.tileX1) - static_cast<quint64>(set.tileX0) + 1) * (static_cast<quint64>(set.tileY1) - static_cast<quint64>(set.tileY0) + 1);
 
     set.tileSize = getAverageSize() * set.tileCount;
     return set;

@@ -29,8 +29,7 @@ import QGroundControl.Controls
 FactSlider {}
 )";
 
-std::unique_ptr<QObject> createControl(QQmlEngine& engine, const QByteArray& qml, const QVariantMap& properties,
-                                       QString& error)
+std::unique_ptr<QObject> createControl(QQmlEngine& engine, const QByteArray& qml, const QVariantMap& properties, QString& error)
 {
     engine.addImportPath(QStringLiteral("qrc:/qml"));
     QQmlComponent component(&engine);
@@ -46,8 +45,7 @@ void FactControlsUnitsTest::_factTextFieldFocusOutKeepsRawValue_test()
 {
     Fact* const verticalUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
     const QVariant savedUnits = verticalUnitsFact->rawValue();
-    const auto restoreUnits =
-        qScopeGuard([verticalUnitsFact, savedUnits] { verticalUnitsFact->setRawValue(savedUnits); });
+    const auto restoreUnits = qScopeGuard([verticalUnitsFact, savedUnits] { verticalUnitsFact->setRawValue(savedUnits); });
     verticalUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
 
     Fact fact(0, QStringLiteral("Altitude"), FactMetaData::valueTypeDouble);
@@ -73,8 +71,7 @@ void FactControlsUnitsTest::_factSliderTracksUnitsChangeAfterDrag_test()
 {
     Fact* const horizontalUnitsFact = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
     const QVariant savedUnits = horizontalUnitsFact->rawValue();
-    const auto restoreUnits =
-        qScopeGuard([horizontalUnitsFact, savedUnits] { horizontalUnitsFact->setRawValue(savedUnits); });
+    const auto restoreUnits = qScopeGuard([horizontalUnitsFact, savedUnits] { horizontalUnitsFact->setRawValue(savedUnits); });
     horizontalUnitsFact->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
 
     Fact fact(0, QStringLiteral("Distance"), FactMetaData::valueTypeDouble);
@@ -109,8 +106,7 @@ void FactControlsUnitsTest::_factSliderRepositionsOnUnitsChange_test()
 {
     Fact* const horizontalUnitsFact = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
     const QVariant savedUnits = horizontalUnitsFact->rawValue();
-    const auto restoreUnits =
-        qScopeGuard([horizontalUnitsFact, savedUnits] { horizontalUnitsFact->setRawValue(savedUnits); });
+    const auto restoreUnits = qScopeGuard([horizontalUnitsFact, savedUnits] { horizontalUnitsFact->setRawValue(savedUnits); });
     horizontalUnitsFact->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
 
     Fact fact(0, QStringLiteral("Distance"), FactMetaData::valueTypeDouble);
@@ -140,8 +136,7 @@ void FactControlsUnitsTest::_factSliderRepositionsOnUnitsChange_test()
     horizontalUnitsFact->setRawValue(UnitsSettings::HorizontalDistanceUnitsFeet);
 
     QVERIFY(!qFuzzyCompare(expectedStripX.evaluate().toDouble(), initialStripX));
-    QTRY_VERIFY_WITH_TIMEOUT(qAbs(stripX.evaluate().toDouble() - expectedStripX.evaluate().toDouble()) < 1e-6,
-                             TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(qAbs(stripX.evaluate().toDouble() - expectedStripX.evaluate().toDouble()) < 1e-6, TestTimeout::mediumMs());
 }
 
 UT_REGISTER_TEST(FactControlsUnitsTest, TestLabel::Unit)

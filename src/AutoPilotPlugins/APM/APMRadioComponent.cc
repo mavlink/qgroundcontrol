@@ -1,13 +1,14 @@
 #include "APMRadioComponent.h"
-#include "ParameterManager.h"
+
 #include "Fact.h"
+#include "ParameterManager.h"
 #include "Vehicle.h"
 
-APMRadioComponent::APMRadioComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent)
+APMRadioComponent::APMRadioComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent)
     : VehicleComponent(vehicle, autopilot, AutoPilotPlugin::KnownRadioVehicleComponent, parent)
 {
-    for (const QString &mapParam : _mapParams) {
-        Fact *const fact = _vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, mapParam);
+    for (const QString& mapParam : _mapParams) {
+        Fact* const fact = _vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, mapParam);
         (void) connect(fact, &Fact::valueChanged, this, &APMRadioComponent::_triggerChanged);
     }
 
@@ -29,7 +30,7 @@ bool APMRadioComponent::setupComplete() const
     }
 
     // Next check RC#_MIN/MAX/TRIM all at defaults
-    for (const QString &mapParam : _mapParams) {
+    for (const QString& mapParam : _mapParams) {
         const int channel = _vehicle->parameterManager()->getParameter(-1, mapParam)->rawValue().toInt();
         if (_vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC%1_MIN").arg(channel))->rawValue().toInt() != 1100) {
             return true;
@@ -47,16 +48,16 @@ bool APMRadioComponent::setupComplete() const
 
 void APMRadioComponent::_connectSetupTriggers()
 {
-    for (Fact *fact : _triggerFacts) {
+    for (Fact* fact : _triggerFacts) {
         (void) disconnect(fact, &Fact::valueChanged, this, &APMRadioComponent::_triggerChanged);
     }
     _triggerFacts.clear();
 
     // Get the channels for attitude controls and connect to those values for triggers
-    for (const QString &mapParam : _mapParams) {
+    for (const QString& mapParam : _mapParams) {
         const int channel = _vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, mapParam)->rawValue().toInt();
 
-        Fact *fact = _vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC%1_MIN").arg(channel));
+        Fact* fact = _vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("RC%1_MIN").arg(channel));
         _triggerFacts << fact;
         (void) connect(fact, &Fact::valueChanged, this, &APMRadioComponent::_triggerChanged);
 

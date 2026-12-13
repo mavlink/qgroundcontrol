@@ -1,13 +1,14 @@
 #include "AutoPilotPlugin.h"
-#include "FirmwarePlugin.h"
+
 #include "AppMessages.h"
+#include "FirmwarePlugin.h"
 #include "QGCLoggingCategory.h"
 #include "Vehicle.h"
 #include "VehicleComponent.h"
 
 QGC_LOGGING_CATEGORY(AutoPilotPluginLog, "AutoPilotPlugins.AutoPilotPlugin");
 
-AutoPilotPlugin::AutoPilotPlugin(Vehicle *vehicle, QObject *parent)
+AutoPilotPlugin::AutoPilotPlugin(Vehicle* vehicle, QObject* parent)
     : QObject(parent)
     , _vehicle(vehicle)
     , _firmwarePlugin(vehicle->firmwarePlugin())
@@ -24,8 +25,8 @@ void AutoPilotPlugin::_recalcSetupComplete()
 {
     bool newSetupComplete = true;
 
-    for (const QVariant &componentVariant : vehicleComponents()) {
-        const VehicleComponent *const component = qobject_cast<const VehicleComponent*>(qvariant_cast<const QObject*>(componentVariant));
+    for (const QVariant& componentVariant : vehicleComponents()) {
+        const VehicleComponent* const component = qobject_cast<const VehicleComponent*>(qvariant_cast<const QObject*>(componentVariant));
         if (component) {
             if (!component->setupComplete()) {
                 newSetupComplete = false;
@@ -48,7 +49,7 @@ void AutoPilotPlugin::parametersReadyPreChecks()
 
     // Connect signals in order to keep setupComplete up to date
     for (QVariant componentVariant : vehicleComponents()) {
-        VehicleComponent *const component = qobject_cast<VehicleComponent*>(qvariant_cast<QObject*>(componentVariant));
+        VehicleComponent* const component = qobject_cast<VehicleComponent*>(qvariant_cast<QObject*>(componentVariant));
         if (component) {
             (void) connect(component, &VehicleComponent::setupCompleteChanged, this, &AutoPilotPlugin::_recalcSetupComplete);
         } else {
@@ -61,11 +62,11 @@ void AutoPilotPlugin::parametersReadyPreChecks()
     }
 }
 
-VehicleComponent *AutoPilotPlugin::findKnownVehicleComponent(KnownVehicleComponent knownVehicleComponent)
+VehicleComponent* AutoPilotPlugin::findKnownVehicleComponent(KnownVehicleComponent knownVehicleComponent)
 {
     if (knownVehicleComponent != UnknownVehicleComponent) {
-        for (const QVariant &componentVariant: vehicleComponents()) {
-            VehicleComponent *const component = qobject_cast<VehicleComponent*>(qvariant_cast<QObject *>(componentVariant));
+        for (const QVariant& componentVariant : vehicleComponents()) {
+            VehicleComponent* const component = qobject_cast<VehicleComponent*>(qvariant_cast<QObject*>(componentVariant));
             if (component && (component->KnownVehicleComponent() == knownVehicleComponent)) {
                 return component;
             }

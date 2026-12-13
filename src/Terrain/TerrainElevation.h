@@ -36,8 +36,7 @@ class TerrainElevation : public QObject
 public:
     /// @param networkManager in place of one of its own, and @param dataMonitor in place of
     ///        TerrainDataMonitor::instance(): for unit tests
-    explicit TerrainElevation(QObject* parent = nullptr, QNetworkAccessManager* networkManager = nullptr,
-                              TerrainDataMonitor* dataMonitor = nullptr);
+    explicit TerrainElevation(QObject* parent = nullptr, QNetworkAccessManager* networkManager = nullptr, TerrainDataMonitor* dataMonitor = nullptr);
     ~TerrainElevation() override;
 
     static TerrainElevation* instance();
@@ -59,15 +58,13 @@ public:
     /// @param context whose destruction drops the request. With none the request is never answered.
     /// @param done called once, later, on the main thread: never from within this call, and not at
     ///        all once the returned request is cancelled or @a context is destroyed
-    [[nodiscard]] TerrainRequest requestHeights(const QList<QGeoCoordinate>& coordinates, const QObject* context,
-                                                std::function<void(const TerrainHeights& result)> done);
+    [[nodiscard]] TerrainRequest requestHeights(const QList<QGeoCoordinate>& coordinates, const QObject* context, std::function<void(const TerrainHeights& result)> done);
 
     /// The heights along the straight segments between the coordinates of @a path: one at each
     /// coordinate, and between them one every kPathSpacingMeters at most, or further apart on a
     /// segment so long that it would have more than QGCGeo::kInterpolatePathMaxPoints.
     /// @param context and @param done as for requestHeights
-    [[nodiscard]] TerrainRequest requestPathHeights(const QList<QGeoCoordinate>& path, const QObject* context,
-                                                    std::function<void(const TerrainPathHeights& result)> done);
+    [[nodiscard]] TerrainRequest requestPathHeights(const QList<QGeoCoordinate>& path, const QObject* context, std::function<void(const TerrainPathHeights& result)> done);
 
 private:
     enum class Readiness

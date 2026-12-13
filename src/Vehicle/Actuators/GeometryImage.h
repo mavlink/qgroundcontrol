@@ -1,13 +1,12 @@
 #pragma once
 
-#include "QGCPalette.h"
-#include "Common.h"
-
 #include <QtCore/QObject>
 #include <QtCore/QString>
-#include <QtQuick/QQuickImageProvider>
 #include <QtGui/QPainter>
+#include <QtQuick/QQuickImageProvider>
 
+#include "Common.h"
+#include "QGCPalette.h"
 
 namespace GeometryImage {
 
@@ -17,8 +16,8 @@ namespace GeometryImage {
 class VehicleGeometryImageProvider : public QQuickImageProvider
 {
 public:
-
-    struct ImagePosition {
+    struct ImagePosition
+    {
         ActuatorGeometry::Type type;
         int index;
         QPointF position;
@@ -43,9 +42,9 @@ private:
 
     QList<ActuatorGeometry> _actuators{};
 
-    QSize                   _imageSize;                 ///< size of the image requested, used to scale click positions
-    QList<ImagePosition>    _actuatorImagePositions{};  ///< highlighted actuators image positions
-    QGCPalette              _palette;
+    QSize _imageSize;                                ///< size of the image requested, used to scale click positions
+    QList<ImagePosition> _actuatorImagePositions{};  ///< highlighted actuators image positions
+    QGCPalette _palette;
 };
 
-} // namespace GeometryImage
+}  // namespace GeometryImage

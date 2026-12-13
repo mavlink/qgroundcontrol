@@ -1,7 +1,7 @@
 #pragma once
 
-#include <QtStateMachine/QFinalState>
 #include <QtCore/QString>
+#include <QtStateMachine/QFinalState>
 
 /// \brief Final state for a QGCStateMachine with logging support
 ///

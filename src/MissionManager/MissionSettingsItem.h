@@ -1,8 +1,8 @@
 #pragma once
 
+#include "CameraSection.h"
 #include "ComplexMissionItem.h"
 #include "Fact.h"
-#include "CameraSection.h"
 #include "SpeedSection.h"
 
 class PlanMasterController;
@@ -22,9 +22,9 @@ public:
     Q_PROPERTY(QObject* speedSection                READ speedSection                CONSTANT)
     // clang-format on
 
-    Fact*           plannedHomePositionAltitude (void) { return &_plannedHomePositionAltitudeFact; }
-    CameraSection*  cameraSection               (void) { return &_cameraSection; }
-    SpeedSection*   speedSection                (void) { return &_speedSection; }
+    Fact* plannedHomePositionAltitude(void) { return &_plannedHomePositionAltitudeFact; }
+    CameraSection* cameraSection(void) { return &_cameraSection; }
+    SpeedSection* speedSection(void) { return &_speedSection; }
 
     /// Scans the loaded items for settings items
     bool scanForMissionSettings(QmlObjectListModel* visualItems, int scanIndex);
@@ -37,64 +37,64 @@ public:
     bool addMissionEndAction(QList<MissionItem*>& items, int seqNum, QObject* missionItemParent);
 
     // Overrides from ComplexMissionItem
-    QString patternName         (void) const final { return QString(); }
-    double  complexDistance     (void) const final;
-    int     lastSequenceNumber  (void) const final;
-    bool    load                (const QJsonObject& complexObject, int sequenceNumber, QString& errorString) final;
-    double  greatestDistanceTo  (const QGeoCoordinate &other) const final;
-    bool    isSingleItem        (void) const final { return true; }
-    bool    terrainCollision    (void) const final { return false; }
+    QString patternName(void) const final { return QString(); }
+    double complexDistance(void) const final;
+    int lastSequenceNumber(void) const final;
+    bool load(const QJsonObject& complexObject, int sequenceNumber, QString& errorString) final;
+    double greatestDistanceTo(const QGeoCoordinate& other) const final;
+    bool isSingleItem(void) const final { return true; }
+    bool terrainCollision(void) const final { return false; }
 
     // Overrides from VisualMissionItem
-    bool            dirty                       (void) const final { return _dirty; }
-    bool            isSimpleItem                (void) const final { return false; }
-    bool            isStandaloneCoordinate      (void) const final { return false; }
-    bool            specifiesCoordinate         (void) const final;
-    bool            specifiesAltitudeOnly       (void) const final { return false; }
-    QString         commandDescription          (void) const final { return tr("Initial Camera Settings"); }
-    QString         commandName                 (void) const final { return tr("Initial Camera Settings"); }
-    QString         abbreviation                (void) const final;
-    QGeoCoordinate  coordinate                  (void) const final { return _plannedHomePositionCoordinate; } // Includes altitude
-    QGeoCoordinate  entryCoordinate             (void) const final { return coordinate(); }
-    QGeoCoordinate  exitCoordinate              (void) const final { return coordinate(); }
-    int             sequenceNumber              (void) const final { return _sequenceNumber; }
-    double          specifiedGimbalYaw          (void) final;
-    double          specifiedGimbalPitch        (void) final;
-    void            appendMissionItems          (QList<MissionItem*>& items, QObject* missionItemParent) final;
-    void            applyNewAltitude            (double /*newAltitude*/) final { /* no action */ }
-    double          specifiedFlightSpeed        (void) final;
-    double          additionalTimeDelay         (void) const final { return 0; }
-    bool            exitCoordinateSameAsEntry   (void) const final { return true; }
-    void            setDirty                    (bool dirty) final;
-    void            setCoordinate               (const QGeoCoordinate& coordinate) final;   // Should only be called if the end user is moving
-    void            setSequenceNumber           (int sequenceNumber) final;
-    void            save                        (QJsonArray&  missionItems) final;
-    double          editableAlt                 (void) const final { return _plannedHomePositionAltitudeFact.rawValue().toDouble(); }
-    double          amslEntryAlt                (void) const final { return _plannedHomePositionCoordinate.altitude(); }
-    double          amslExitAlt                 (void) const final { return amslEntryAlt(); }
-    double          minAMSLAltitude             (void) const final { return amslEntryAlt(); }
-    double          maxAMSLAltitude             (void) const final { return amslEntryAlt(); }
+    bool dirty(void) const final { return _dirty; }
+    bool isSimpleItem(void) const final { return false; }
+    bool isStandaloneCoordinate(void) const final { return false; }
+    bool specifiesCoordinate(void) const final;
+    bool specifiesAltitudeOnly(void) const final { return false; }
+    QString commandDescription(void) const final { return tr("Initial Camera Settings"); }
+    QString commandName(void) const final { return tr("Initial Camera Settings"); }
+    QString abbreviation(void) const final;
+    QGeoCoordinate coordinate(void) const final { return _plannedHomePositionCoordinate; }  // Includes altitude
+    QGeoCoordinate entryCoordinate(void) const final { return coordinate(); }
+    QGeoCoordinate exitCoordinate(void) const final { return coordinate(); }
+    int sequenceNumber(void) const final { return _sequenceNumber; }
+    double specifiedGimbalYaw(void) final;
+    double specifiedGimbalPitch(void) final;
+    void appendMissionItems(QList<MissionItem*>& items, QObject* missionItemParent) final;
+    void applyNewAltitude(double /*newAltitude*/) final { /* no action */ }
+    double specifiedFlightSpeed(void) final;
+    double additionalTimeDelay(void) const final { return 0; }
+    bool exitCoordinateSameAsEntry(void) const final { return true; }
+    void setDirty(bool dirty) final;
+    void setCoordinate(const QGeoCoordinate& coordinate) final;  // Should only be called if the end user is moving
+    void setSequenceNumber(int sequenceNumber) final;
+    void save(QJsonArray& missionItems) final;
+    double editableAlt(void) const final { return _plannedHomePositionAltitudeFact.rawValue().toDouble(); }
+    double amslEntryAlt(void) const final { return _plannedHomePositionCoordinate.altitude(); }
+    double amslExitAlt(void) const final { return amslEntryAlt(); }
+    double minAMSLAltitude(void) const final { return amslEntryAlt(); }
+    double maxAMSLAltitude(void) const final { return amslEntryAlt(); }
 
     bool usesAltitudeFrame(QGroundControlQmlGlobal::AltitudeFrame altitudeFrame) const final;
 
 signals:
-    void specifyMissionFlightSpeedChanged   (bool specifyMissionFlightSpeed);
+    void specifyMissionFlightSpeedChanged(bool specifyMissionFlightSpeed);
 
 private slots:
-    void _setDirtyAndUpdateLastSequenceNumber   (void);
-    void _setDirty                              (void);
-    void _sectionDirtyChanged                   (bool dirty);
-    void _updateAltitudeInCoordinate            (QVariant value);
-    void _setHomeAltFromTerrain                 (double terrainAltitude);
-    void _updateFlyViewHomePosition             (const QGeoCoordinate& homePosition);
+    void _setDirtyAndUpdateLastSequenceNumber(void);
+    void _setDirty(void);
+    void _sectionDirtyChanged(bool dirty);
+    void _updateAltitudeInCoordinate(QVariant value);
+    void _setHomeAltFromTerrain(double terrainAltitude);
+    void _updateFlyViewHomePosition(const QGeoCoordinate& homePosition);
 
 private:
-    Vehicle*        _managerVehicle =                   nullptr;
-    QGeoCoordinate  _plannedHomePositionCoordinate;     // Does not include altitude
-    Fact            _plannedHomePositionAltitudeFact;
-    int             _sequenceNumber =                   0;
-    CameraSection   _cameraSection;
-    SpeedSection    _speedSection;
+    Vehicle* _managerVehicle = nullptr;
+    QGeoCoordinate _plannedHomePositionCoordinate;  // Does not include altitude
+    Fact _plannedHomePositionAltitudeFact;
+    int _sequenceNumber = 0;
+    CameraSection _cameraSection;
+    SpeedSection _speedSection;
 
     static QMap<QString, FactMetaData*> _metaDataMap;
 

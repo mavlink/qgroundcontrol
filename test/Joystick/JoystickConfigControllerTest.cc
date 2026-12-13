@@ -21,20 +21,17 @@ void JoystickConfigControllerTest::initTestCase()
 // halfRangeStickSuspected so the UI can offer switching to raw joystick mode (#11017).
 void JoystickConfigControllerTest::_halfRangeStickSuspectedTest()
 {
-    auto mockJoystick =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("HalfRange Controller"), 6, 8, 1));
+    auto mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("HalfRange Controller"), 6, 8, 1));
     QVERIFY(mockJoystick && mockJoystick->isValid());
     // The misdetected radio's throttle lands on an SDL trigger output; only trigger-bound
     // channels are watched for the half-range clamp
     mockJoystick->setHalfRangeTriggerChannels({4, 5});
 
     // Vehicle bring-up noise from MockLink component metadata, unrelated to this test
-    ignoreLogMessage("ComponentInformation.CompInfoGeneral", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Metadata json schema validation failed")));
+    ignoreLogMessage("ComponentInformation.CompInfoGeneral", QtWarningMsg, QRegularExpression(QStringLiteral("Metadata json schema validation failed")));
     // The controller destructor stops configuration polling, which this test never starts:
     // values are fed directly through _rawChannelValuesChanged for determinism
-    ignoreLogMessage("Joystick.Joystick", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Joystick not polling for configuration")));
+    ignoreLogMessage("Joystick.Joystick", QtWarningMsg, QRegularExpression(QStringLiteral("Joystick not polling for configuration")));
 
     QQuickItem statusText;
     QQuickItem cancelButton;
@@ -114,18 +111,14 @@ void JoystickConfigControllerTest::_halfRangeStickSuspectedTest()
 // can offer switching to raw joystick mode (#11017).
 void JoystickConfigControllerTest::_halfRangeStickSuspectedAtDetectTest()
 {
-    auto mockJoystick =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("MidRest Controller"), 6, 8, 1));
+    auto mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("MidRest Controller"), 6, 8, 1));
     QVERIFY(mockJoystick && mockJoystick->isValid());
     mockJoystick->setHalfRangeTriggerChannels({4, 5});
 
-    ignoreLogMessage("ComponentInformation.CompInfoGeneral", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Metadata json schema validation failed")));
-    ignoreLogMessage("Joystick.Joystick", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Joystick not polling for configuration")));
+    ignoreLogMessage("ComponentInformation.CompInfoGeneral", QtWarningMsg, QRegularExpression(QStringLiteral("Metadata json schema validation failed")));
+    ignoreLogMessage("Joystick.Joystick", QtWarningMsg, QRegularExpression(QStringLiteral("Joystick not polling for configuration")));
     // Vehicle readiness is re-evaluated against the MockLink vehicle while the wizard is open
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg,
-                     QRegularExpression(QStringLiteral("Configuration tasks remain")));
+    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Configuration tasks remain")));
 
     QQuickItem statusText;
     QQuickItem cancelButton;
@@ -186,17 +179,13 @@ void JoystickConfigControllerTest::_halfRangeStickSuspectedAtDetectTest()
 // A completed calibration must store the travel midpoint as the throttle center (#11017 review).
 void JoystickConfigControllerTest::_nonCenteredThrottleMidpointCenterTest()
 {
-    auto mockJoystick =
-        std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Midpoint Controller"), 6, 8, 1));
+    auto mockJoystick = std::unique_ptr<MockJoystick>(MockJoystick::create(QStringLiteral("Midpoint Controller"), 6, 8, 1));
     QVERIFY(mockJoystick && mockJoystick->isValid());
 
-    ignoreLogMessage("ComponentInformation.CompInfoGeneral", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Metadata json schema validation failed")));
-    ignoreLogMessage("Joystick.Joystick", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Joystick not polling for configuration")));
+    ignoreLogMessage("ComponentInformation.CompInfoGeneral", QtWarningMsg, QRegularExpression(QStringLiteral("Metadata json schema validation failed")));
+    ignoreLogMessage("Joystick.Joystick", QtWarningMsg, QRegularExpression(QStringLiteral("Joystick not polling for configuration")));
     // Completing the calibration re-evaluates vehicle readiness against the MockLink vehicle
-    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg,
-                     QRegularExpression(QStringLiteral("Configuration tasks remain")));
+    ignoreLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, QRegularExpression(QStringLiteral("Configuration tasks remain")));
 
     QQuickItem statusText;
     QQuickItem cancelButton;

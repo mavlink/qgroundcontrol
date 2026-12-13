@@ -25,9 +25,9 @@
 #include "Transport/Support/PseudoTerminal.h"
 #endif
 
-SharedLinkConfigurationPtr LinkManagerTest::_addMockConfig(const QString &name, bool dynamic, bool autoConnect)
+SharedLinkConfigurationPtr LinkManagerTest::_addMockConfig(const QString& name, bool dynamic, bool autoConnect)
 {
-    MockConfiguration *const mockConfig = new MockConfiguration(name);
+    MockConfiguration* const mockConfig = new MockConfiguration(name);
     mockConfig->setDynamic(dynamic);
     mockConfig->setAutoConnect(autoConnect);
 
@@ -123,7 +123,7 @@ void LinkManagerTest::_testNonAutoConnectLinkNotReconnected()
 
 void LinkManagerTest::_testNeverStartedLinkNotConnected()
 {
-    MockConfiguration *const mockConfig = new MockConfiguration(QStringLiteral("NeverStartedMock"));
+    MockConfiguration* const mockConfig = new MockConfiguration(QStringLiteral("NeverStartedMock"));
     mockConfig->setDynamic(false);
     mockConfig->setAutoConnect(true);
     SharedLinkConfigurationPtr config = linkManager()->addConfiguration(mockConfig);
@@ -160,8 +160,7 @@ void LinkManagerTest::_testUdpUnresolvedHostFailsConnect()
     udpConfig->addHost(QStringLiteral("drone.invalid"), 14550);
     SharedLinkConfigurationPtr config = linkManager()->addConfiguration(udpConfig);
 
-    expectLogMessage("Comms.UDPLink", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Could not resolve host: drone.invalid")));
+    expectLogMessage("Comms.UDPLink", QtWarningMsg, QRegularExpression(QStringLiteral("Could not resolve host: drone.invalid")));
     expectAppMessage(QRegularExpression(QStringLiteral("Could not resolve host: drone.invalid")));
     QVERIFY(linkManager()->createConnectedLink(config));
     QTRY_VERIFY_WITH_TIMEOUT(config->link() == nullptr, TestTimeout::mediumMs());
@@ -309,8 +308,7 @@ void LinkManagerTest::_testSupportForwardingFailureAllowsRetry()
 {
     MavlinkSettings* const mavlinkSettings = SettingsManager::instance()->mavlinkSettings();
     const QVariant oldHost = mavlinkSettings->forwardMavlinkAPMSupportHostName()->rawValue();
-    const auto restoreSettings =
-        qScopeGuard([&] { mavlinkSettings->forwardMavlinkAPMSupportHostName()->setRawValue(oldHost); });
+    const auto restoreSettings = qScopeGuard([&] { mavlinkSettings->forwardMavlinkAPMSupportHostName()->setRawValue(oldHost); });
     mavlinkSettings->forwardMavlinkAPMSupportHostName()->setRawValue(QStringLiteral("drone.invalid:14445"));
 
     const auto supportConfigs = [this] { return _configsNamed(LinkManager::_mavlinkForwardingSupportLinkName); };
@@ -339,8 +337,7 @@ void LinkManagerTest::_testDynamicUdpLinkIgnoresSameNamedUserLink()
     const auto restoreSettings = qScopeGuard([&] { mavlinkSettings->forwardMavlink()->setRawValue(oldForward); });
     mavlinkSettings->forwardMavlink()->setRawValue(true);
 
-    UDPConfiguration* const userUdpConfig =
-        new UDPConfiguration(QLatin1String(LinkManager::_mavlinkForwardingLinkName));
+    UDPConfiguration* const userUdpConfig = new UDPConfiguration(QLatin1String(LinkManager::_mavlinkForwardingLinkName));
     userUdpConfig->setDynamic(false);
     const SharedLinkConfigurationPtr userConfig = linkManager()->addConfiguration(userUdpConfig);
 
@@ -353,8 +350,7 @@ void LinkManagerTest::_testDynamicUdpLinkIgnoresSameNamedUserLink()
     QCOMPARE(configs.size(), 2);
 
     // Removing a config doesn't stop a UDP link that is still connecting, so let it connect first
-    const auto dynamicIt =
-        std::ranges::find_if(configs, [](const SharedLinkConfigurationPtr& c) { return c->isDynamic(); });
+    const auto dynamicIt = std::ranges::find_if(configs, [](const SharedLinkConfigurationPtr& c) { return c->isDynamic(); });
     QVERIFY(dynamicIt != configs.cend());
     const SharedLinkConfigurationPtr dynamicConfig = *dynamicIt;
     QTRY_VERIFY_WITH_TIMEOUT(dynamicConfig->link() && dynamicConfig->link()->isConnected(), TestTimeout::mediumMs());
@@ -436,8 +432,7 @@ void LinkManagerTest::_verifyOpenPortRefusesSecondLink(const QString& holderPort
     QVERIFY(linkManager()->createConnectedLink(holder));
     QTRY_VERIFY_WITH_TIMEOUT(holder->link() && holder->link()->isConnected(), TestTimeout::shortMs());
 
-    expectAppMessage(QRegularExpression(
-        QStringLiteral("Cannot connect 'Second link': its serial port is already open as the link 'Holder'")));
+    expectAppMessage(QRegularExpression(QStringLiteral("Cannot connect 'Second link': its serial port is already open as the link 'Holder'")));
     linkManager()->createConnectedLink(second.get());
     verifyExpectedLogMessage();
     QVERIFY(!second->link());
@@ -463,8 +458,7 @@ void LinkManagerTest::_testManualConnectToSerialPortInUseSaysWhy()
     reservation.reset();
     reservation = SerialPortManager::instance()->reservePort(reservedPort, QStringLiteral("the GPS receiver"));
     QVERIFY(reservation);
-    expectAppMessage(QRegularExpression(
-        QStringLiteral("Cannot connect 'Manual link': the serial port is in use by the GPS receiver\\.")));
+    expectAppMessage(QRegularExpression(QStringLiteral("Cannot connect 'Manual link': the serial port is in use by the GPS receiver\\.")));
     linkManager()->createConnectedLink(config.get());
     verifyExpectedLogMessage();
     QVERIFY(!config->link());
@@ -491,8 +485,10 @@ struct LinkManagerTest::PseudoTerminalPorts
     {
         SerialPortManager* const ports = SerialPortManager::instance();
         ports->_enumerator = [this] {
-            return QList<SerialPortManager::Port>{{first(), first(), QGCSerialPortInfo::BoardTypeUnknown, QString()},
-                                                  {second(), second(), QGCSerialPortInfo::BoardTypeUnknown, QString()}};
+            return QList<SerialPortManager::Port>{
+                {first(), first(), QGCSerialPortInfo::BoardTypeUnknown, QString()},
+                {second(), second(), QGCSerialPortInfo::BoardTypeUnknown, QString()},
+            };
         };
         ports->rescan();
     }
@@ -503,8 +499,7 @@ struct LinkManagerTest::PseudoTerminalPorts
         // for its port.
         for (const SharedLinkConfigurationPtr& config : std::as_const(_links)) {
             // A link can be disconnected only once it has connected.
-            (void) QTest::qWaitFor([&config] { return !config->link() || config->link()->isConnected(); },
-                                   TestTimeout::shortMs());
+            (void) QTest::qWaitFor([&config] { return !config->link() || config->link()->isConnected(); }, TestTimeout::shortMs());
             if (config->link()) {
                 _test.linkManager()->disconnectLink(config->link());
                 (void) QTest::qWaitFor([&config] { return !config->link(); }, TestTimeout::shortMs());
@@ -691,24 +686,24 @@ void LinkManagerTest::_testLinkWaitingForPortAccessNotConnected()
     linkManager()->createConnectedLink(config.get());
 
     switch (meanwhile) {
-        case WhileWaitingForAccess::MinutePassed:
-            linkManager()->_usbPermissionDeadline.setRemainingTime(0);
-            break;
-        case WhileWaitingForAccess::LinkStopped:
-            linkManager()->disconnectLinkConfiguration(config.get());
-            break;
-        case WhileWaitingForAccess::ConnectionsSuspended:
-            linkManager()->setConnectionsSuspended(QStringLiteral("Test"));
-            break;
-        case WhileWaitingForAccess::LinkConnectedAndDropped:
-            // As when an automatic connection opens the port between the grant and the scan that follows it.
-            ports.granted.insert(ports.first());
-            QVERIFY(linkManager()->createConnectedLink(config));
-            QTRY_VERIFY_WITH_TIMEOUT(config->link() && config->link()->isConnected(), TestTimeout::shortMs());
-            SerialPortManager::instance()->rescan();
-            config->link()->disconnect();
-            QTRY_VERIFY_WITH_TIMEOUT(!config->link(), TestTimeout::shortMs());
-            break;
+    case WhileWaitingForAccess::MinutePassed:
+        linkManager()->_usbPermissionDeadline.setRemainingTime(0);
+        break;
+    case WhileWaitingForAccess::LinkStopped:
+        linkManager()->disconnectLinkConfiguration(config.get());
+        break;
+    case WhileWaitingForAccess::ConnectionsSuspended:
+        linkManager()->setConnectionsSuspended(QStringLiteral("Test"));
+        break;
+    case WhileWaitingForAccess::LinkConnectedAndDropped:
+        // As when an automatic connection opens the port between the grant and the scan that follows it.
+        ports.granted.insert(ports.first());
+        QVERIFY(linkManager()->createConnectedLink(config));
+        QTRY_VERIFY_WITH_TIMEOUT(config->link() && config->link()->isConnected(), TestTimeout::shortMs());
+        SerialPortManager::instance()->rescan();
+        config->link()->disconnect();
+        QTRY_VERIFY_WITH_TIMEOUT(!config->link(), TestTimeout::shortMs());
+        break;
     }
 
     ports.granted.insert(ports.first());
@@ -788,12 +783,10 @@ void LinkManagerTest::_testSerialPortFlowControlIsThatOfItsDriver()
         ports->rescan();
     });
     // A flight controller on USB, whose driver on Android has no hardware flow control, and a radio's adapter.
-    SerialPortManager::Port board{QStringLiteral("/test/usb/001/004"), QStringLiteral("001/004"),
-                                  QGCSerialPortInfo::BoardTypeUnknown, QString()};
+    SerialPortManager::Port board{QStringLiteral("/test/usb/001/004"), QStringLiteral("001/004"), QGCSerialPortInfo::BoardTypeUnknown, QString()};
     board.stableName = QStringLiteral("usb:26ac:0011:B1");
     board.hardwareFlowControl = false;
-    const SerialPortManager::Port radio{QStringLiteral("/test/usb/001/005"), QStringLiteral("001/005"),
-                                        QGCSerialPortInfo::BoardTypeUnknown, QString()};
+    const SerialPortManager::Port radio{QStringLiteral("/test/usb/001/005"), QStringLiteral("001/005"), QGCSerialPortInfo::BoardTypeUnknown, QString()};
     ports->_enumerator = [&] { return QList<SerialPortManager::Port>{board, radio}; };
     ports->rescan();
 
@@ -916,8 +909,7 @@ void LinkManagerTest::_testSerialLinkSavedByStableNameOnceConnected()
         // that name is told which link has it.
         const SharedLinkConfigurationPtr second = _addSerialConfig(QStringLiteral("Second link"), location);
         const auto removeSecond = qScopeGuard([this, &second] { linkManager()->_removeConfiguration(second.get()); });
-        expectAppMessage(QRegularExpression(
-            QStringLiteral("Cannot connect 'Second link': its serial port is already open as the link 'Radio'")));
+        expectAppMessage(QRegularExpression(QStringLiteral("Cannot connect 'Second link': its serial port is already open as the link 'Radio'")));
         linkManager()->createConnectedLink(second.get());
         verifyExpectedLogMessage();
     }
@@ -955,9 +947,7 @@ void LinkManagerTest::_testSerialLinkSavedByStableNameWhenEditorCloses()
             linkManager()->_removeConfiguration(saved);
         }
     });
-    std::unique_ptr<LinkConfiguration> edited(
-        newLink ? linkManager()->createConfiguration(LinkConfiguration::TypeSerial, name)
-                : linkManager()->startConfigurationEditing(saved));
+    std::unique_ptr<LinkConfiguration> edited(newLink ? linkManager()->createConfiguration(LinkConfiguration::TypeSerial, name) : linkManager()->startConfigurationEditing(saved));
     auto* const editedSerialConfig = qobject_cast<SerialConfiguration*>(edited.get());
     QVERIFY(editedSerialConfig);
     // The editor has the port by its system location, the only name the port had when it was chosen.
@@ -988,8 +978,7 @@ void LinkManagerTest::_testOccupiedSerialAutoConnectRecovers()
     const QString location = QString::fromLocal8Bit(name);
     QSerialPort occupied(location);
     QVERIFY(occupied.open(QIODevice::ReadWrite));
-    const QList<SerialPortManager::Port> ports = {
-        {location, location, QGCSerialPortInfo::BoardTypePixhawk, QStringLiteral("Test")}};
+    const QList<SerialPortManager::Port> ports = {{location, location, QGCSerialPortInfo::BoardTypePixhawk, QStringLiteral("Test")}};
     const auto removePort = qScopeGuard([&] {
         linkManager()->_serialAutoConnect->_configs.remove(location);
         linkManager()->_serialAutoConnect->_waitingPorts.remove(location);

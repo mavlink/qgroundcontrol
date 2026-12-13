@@ -16,8 +16,7 @@ DECLARE_SETTINGGROUP(GPSCorrection, "NTRIP")
     // UDP forwarding moved from NTRIP-only to the selected stream, and its keys with it.
     QSettings settings;
     settings.beginGroup(settingsGroup);
-    for (const auto& [legacy, current] : {std::pair{"ntripUdpForwardEnabled", rtcmUdpOutputEnabledName},
-                                          std::pair{"ntripUdpTargetAddress", rtcmUdpOutputAddressName},
+    for (const auto& [legacy, current] : {std::pair{"ntripUdpForwardEnabled", rtcmUdpOutputEnabledName}, std::pair{"ntripUdpTargetAddress", rtcmUdpOutputAddressName},
                                           std::pair{"ntripUdpTargetPort", rtcmUdpOutputPortName}}) {
         const QString legacyKey = QLatin1String(legacy);
         if (settings.contains(legacyKey)) {

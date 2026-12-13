@@ -25,8 +25,7 @@ private slots:
     void _testCloseVehicleFromGiveUpHandler();
 
 private:
-    static void _closeVehicleResultHandler(void* resultHandlerData, int compId, const mavlink_command_ack_t& ack,
-                                           Vehicle::MavCmdResultFailureCode_t failureCode);
+    static void _closeVehicleResultHandler(void* resultHandlerData, int compId, const mavlink_command_ack_t& ack, Vehicle::MavCmdResultFailureCode_t failureCode);
 
     int _resultHandlerCallCount = 0;
 };

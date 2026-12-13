@@ -32,7 +32,7 @@ class ESP8266ComponentController : public FactPanelController
     // clang-format on
 
 public:
-    explicit ESP8266ComponentController(QObject *parent = nullptr);
+    explicit ESP8266ComponentController(QObject* parent = nullptr);
     ~ESP8266ComponentController();
 
     Q_INVOKABLE void restoreDefaults();
@@ -49,12 +49,12 @@ public:
     QStringList baudRates() const { return _baudRates; }
     int baudIndex() const;
     bool busy() const { return (_waitType != WAIT_FOR_NOTHING); }
-    Vehicle *vehicle() const { return _vehicle; }
+    Vehicle* vehicle() const { return _vehicle; }
 
-    void setWifiSSID(const QString &id) const;
-    void setWifiPassword(const QString &pwd) const;
-    void setWifiSSIDSta(const QString &id) const;
-    void setWifiPasswordSta(const QString &pwd) const;
+    void setWifiSSID(const QString& id) const;
+    void setWifiPassword(const QString& pwd) const;
+    void setWifiSSIDSta(const QString& id) const;
+    void setWifiPasswordSta(const QString& pwd) const;
     void setBaudIndex(int idx) const;
 
 signals:
@@ -78,10 +78,11 @@ private:
     void _restoreDefaults() const;
 
     QStringList _channels;
-    const QStringList _baudRates = { QStringLiteral("57600"), QStringLiteral("115200"), QStringLiteral("230400"), QStringLiteral("460800"), QStringLiteral("921600") };
+    const QStringList _baudRates = {QStringLiteral("57600"), QStringLiteral("115200"), QStringLiteral("230400"), QStringLiteral("460800"), QStringLiteral("921600")};
     QString _ipAddress;
 
-    enum {
+    enum
+    {
         WAIT_FOR_NOTHING,
         WAIT_FOR_REBOOT,
         WAIT_FOR_RESTORE
@@ -90,26 +91,26 @@ private:
     int _waitType = WAIT_FOR_NOTHING;
     int _retries = 0;
 
-    Fact *_baud = nullptr;
-    Fact *_ver = nullptr;
+    Fact* _baud = nullptr;
+    Fact* _ver = nullptr;
 
-    Fact *_ssid1 = nullptr;
-    Fact *_ssid2 = nullptr;
-    Fact *_ssid3 = nullptr;
-    Fact *_ssid4 = nullptr;
+    Fact* _ssid1 = nullptr;
+    Fact* _ssid2 = nullptr;
+    Fact* _ssid3 = nullptr;
+    Fact* _ssid4 = nullptr;
 
-    Fact *_pwd1 = nullptr;
-    Fact *_pwd2 = nullptr;
-    Fact *_pwd3 = nullptr;
-    Fact *_pwd4 = nullptr;
+    Fact* _pwd1 = nullptr;
+    Fact* _pwd2 = nullptr;
+    Fact* _pwd3 = nullptr;
+    Fact* _pwd4 = nullptr;
 
-    Fact *_ssidsta1 = nullptr;
-    Fact *_ssidsta2 = nullptr;
-    Fact *_ssidsta3 = nullptr;
-    Fact *_ssidsta4 = nullptr;
+    Fact* _ssidsta1 = nullptr;
+    Fact* _ssidsta2 = nullptr;
+    Fact* _ssidsta3 = nullptr;
+    Fact* _ssidsta4 = nullptr;
 
-    Fact *_pwdsta1 = nullptr;
-    Fact *_pwdsta2 = nullptr;
-    Fact *_pwdsta3 = nullptr;
-    Fact *_pwdsta4 = nullptr;
+    Fact* _pwdsta1 = nullptr;
+    Fact* _pwdsta2 = nullptr;
+    Fact* _pwdsta3 = nullptr;
+    Fact* _pwdsta4 = nullptr;
 };

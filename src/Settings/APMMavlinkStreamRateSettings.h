@@ -2,8 +2,8 @@
 
 #include <QtQmlIntegration/QtQmlIntegration>
 
-#include "SettingsGroup.h"
 #include "MAVLinkEnums.h"
+#include "SettingsGroup.h"
 
 class APMMavlinkStreamRateSettings : public SettingsGroup
 {
@@ -24,13 +24,13 @@ public:
     DEFINE_SETTINGFACT(streamRateExtra3)
 
 private slots:
-    void _updateStreamRateRawSensors    (QVariant value);
+    void _updateStreamRateRawSensors(QVariant value);
     void _updateStreamRateExtendedStatus(QVariant value);
-    void _updateStreamRateRCChannels    (QVariant value);
-    void _updateStreamRatePosition      (QVariant value);
-    void _updateStreamRateExtra1        (QVariant value);
-    void _updateStreamRateExtra2        (QVariant value);
-    void _updateStreamRateExtra3        (QVariant value);
+    void _updateStreamRateRCChannels(QVariant value);
+    void _updateStreamRatePosition(QVariant value);
+    void _updateStreamRateExtra1(QVariant value);
+    void _updateStreamRateExtra2(QVariant value);
+    void _updateStreamRateExtra3(QVariant value);
 
 private:
     void _updateStreamRateWorker(MAV_DATA_STREAM mavStream, QVariant rateVar);

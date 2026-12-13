@@ -86,9 +86,10 @@ public:
 // Expose LogEntry enums to QML under the uppercase "LogEntry" name.
 // Q_NAMESPACE + QML_NAMED_ELEMENT registers as a namespace (not a value type),
 // so the lowercase-name warning does not apply.
-namespace LogEntryForeign
-{
+namespace LogEntryForeign {
+
 Q_NAMESPACE
 QML_NAMED_ELEMENT(LogEntry)
 QML_FOREIGN_NAMESPACE(LogEntry)
-}
+
+}  // namespace LogEntryForeign

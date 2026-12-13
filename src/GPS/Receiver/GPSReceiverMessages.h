@@ -15,16 +15,14 @@ namespace GPSReceiverMessages {
 
 /// The error a session leaves when it ends with @a error and the transport's or protocol's @a detail, after the
 /// connection policy chose @a outcome.
-[[nodiscard]] QString sessionEnded(GPSReceiverSessionOutcome outcome, GPSConnectionError error, const QString& detail,
-                                   bool portRemoved);
+[[nodiscard]] QString sessionEnded(GPSReceiverSessionOutcome outcome, GPSConnectionError error, const QString& detail, bool portRemoved);
 
 /// The error of an automatic connection that the @a family receiver refused for lack of flash-save consent.
 [[nodiscard]] QString consentRefused(const QString& detail, GPSType family);
 
 /// Why a passive receiver delivers no position, for the protocol @a detected in its output; empty when positions
 /// arrive, or when forwarding is all a corrections-only receiver needs to do.
-[[nodiscard]] QString inputProblem(GPSInputProblem problem, std::optional<GPSType> detected, const QString& endpoint,
-                                   bool forwardingCorrections);
+[[nodiscard]] QString inputProblem(GPSInputProblem problem, std::optional<GPSType> detected, const QString& endpoint, bool forwardingCorrections);
 
 /// The warning that the receiver produces more output than its connection carries.
 [[nodiscard]] QString outputOverflow(RTKSettings::ReceiverRole role, bool compactObservations);

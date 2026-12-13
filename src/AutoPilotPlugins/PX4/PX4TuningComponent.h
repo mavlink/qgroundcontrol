@@ -24,5 +24,5 @@ public:
     bool allowSetupWhileFlying(void) const final { return true; }
 
 private:
-    const QString   _name;
+    const QString _name;
 };

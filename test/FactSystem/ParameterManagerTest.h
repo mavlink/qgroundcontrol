@@ -53,13 +53,12 @@ private:
     void _ignoreParamResponseTimeouts();
     void _expectIndexLoadFailureWarning();
     void _noFailureWorker(MockConfiguration::FailureMode_t failureMode);
-    Vehicle *_connectAndWaitForVehicle(MockConfiguration::FailureMode_t failureMode);
-    static int _readCountForComponent(const QList<QPair<int, int>> &readLog, int componentId);
+    Vehicle* _connectAndWaitForVehicle(MockConfiguration::FailureMode_t failureMode);
+    static int _readCountForComponent(const QList<QPair<int, int>>& readLog, int componentId);
     /// Waits until an app message matching pattern has been logged. Non-default component failures are reported
     /// after parametersReady, so tests can't rely on the ready signal to sequence them.
-    static bool _waitForAppMessage(const QRegularExpression &pattern);
-    void _setParamWithFailureMode(MockLink::ParamSetFailureMode_t failureMode, bool expectSuccess,
-                                  const QString &paramName, MAV_AUTOPILOT autopilot);
+    static bool _waitForAppMessage(const QRegularExpression& pattern);
+    void _setParamWithFailureMode(MockLink::ParamSetFailureMode_t failureMode, bool expectSuccess, const QString& paramName, MAV_AUTOPILOT autopilot);
     /// Times what the parameter manager of @a vehicle starts from now on with a scheduler that only the test
     /// advances, so that an attempt ends at its timeout when the test says so
     void _timeRequestsByHand(Vehicle* vehicle);

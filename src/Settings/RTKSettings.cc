@@ -5,6 +5,7 @@
 #include "AutoConnectSettings.h"
 
 namespace {
+
 // Values persisted before receivers had roles.
 constexpr int kLegacyPassiveManufacturer = 7;
 constexpr QLatin1StringView kManufacturerMigrated("manufacturerMigrated");
@@ -62,9 +63,7 @@ void migrateLegacySettings()
     // when changed. Left at its default, the input the user chose wins over a base that may not exist.
     settings.beginGroup(AutoConnectSettings::settingsGroup);
     const QString nmeaPort = settings.value(QStringLiteral("autoConnectNmeaPort")).toString().trimmed();
-    const int nmeaSource = settings.contains(QStringLiteral("nmeaSource"))
-                               ? settings.value(QStringLiteral("nmeaSource")).toInt()
-                               : legacyNmeaSourceFromPort(nmeaPort);
+    const int nmeaSource = settings.contains(QStringLiteral("nmeaSource")) ? settings.value(QStringLiteral("nmeaSource")).toInt() : legacyNmeaSourceFromPort(nmeaPort);
     const QVariant nmeaBaud = settings.value(QStringLiteral("autoConnectNmeaBaud"), 4800);
     const QVariant nmeaUdpPort = settings.value(QStringLiteral("nmeaUdpPort"));
     for (const auto* key : {"nmeaSource", "autoConnectNmeaPort", "autoConnectNmeaBaud", "nmeaUdpPort"}) {

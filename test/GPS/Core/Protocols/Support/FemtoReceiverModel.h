@@ -28,8 +28,7 @@ public:
     int readChunk = std::numeric_limits<int>::max();
 
 private:
-    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& command,
-                                 const ScriptedReceiver::WriteContext& context) override
+    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& command, const ScriptedReceiver::WriteContext& context) override
     {
         Q_UNUSED(context)
         QByteArray reply = QByteArray(noiseBytes, '\0') + '<' + command.split(' ').first().trimmed() + " OK";

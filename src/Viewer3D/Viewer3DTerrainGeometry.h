@@ -1,12 +1,12 @@
 #pragma once
 
+#include <vector>
+
 #include <QtGui/QVector2D>
 #include <QtGui/QVector3D>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
 #include <QtQuick3D/QQuick3DGeometry>
-
-#include <vector>
 
 class Viewer3DTerrainGeometry : public QQuick3DGeometry
 {
@@ -35,13 +35,13 @@ public:
     void setStackCount(int newStackCount);
 
     QGeoCoordinate roiMin() const { return _roiMin; }
-    void setRoiMin(const QGeoCoordinate &newRoiMin);
+    void setRoiMin(const QGeoCoordinate& newRoiMin);
 
     QGeoCoordinate roiMax() const { return _roiMax; }
-    void setRoiMax(const QGeoCoordinate &newRoiMax);
+    void setRoiMax(const QGeoCoordinate& newRoiMax);
 
     QGeoCoordinate refCoordinate() const { return _refCoordinate; }
-    void setRefCoordinate(const QGeoCoordinate &newRefCoordinate);
+    void setRefCoordinate(const QGeoCoordinate& newRefCoordinate);
 
 signals:
     void sectorCountChanged();
@@ -51,8 +51,8 @@ signals:
     void refCoordinateChanged();
 
 private:
-    bool _buildTerrain(const QGeoCoordinate &roiMinCoordinate, const QGeoCoordinate &roiMaxCoordinate, const QGeoCoordinate &refCoordinate, bool scale);
-    static QVector3D _computeFaceNormal(const QVector3D &x1, const QVector3D &x2, const QVector3D &x3);
+    bool _buildTerrain(const QGeoCoordinate& roiMinCoordinate, const QGeoCoordinate& roiMaxCoordinate, const QGeoCoordinate& refCoordinate, bool scale);
+    static QVector3D _computeFaceNormal(const QVector3D& x1, const QVector3D& x2, const QVector3D& x3);
     void _clearScene();
 
     std::vector<QVector3D> _vertices;

@@ -1,9 +1,9 @@
 #pragma once
 
-namespace APM
-{
+namespace APM {
 
-enum AUX_FUNC {
+enum AUX_FUNC
+{
     // clang-format off
     DO_NOTHING               = 0,   // aux switch disabled
     FLIP                     = 2,   // flip
@@ -204,4 +204,4 @@ enum AUX_FUNC {
     // clang-format on
 };
 
-} // namespace APM
+}  // namespace APM

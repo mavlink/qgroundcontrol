@@ -34,9 +34,8 @@ inline QString summary(const GPSDecodedPosition& report)
         .arg(n.timestampUs)
         .arg(n.utcTimeUs)
         .arg(static_cast<int>(n.fixType))
-        .arg(summaryNumber(n.latitudeDegrees), summaryNumber(n.longitudeDegrees), summaryNumber(n.altitudeMslMeters),
-             summaryNumber(n.altitudeEllipsoidMeters), summaryNumber(n.horizontalAccuracyMeters),
-             summaryNumber(n.verticalAccuracyMeters), summaryNumber(n.horizontalDop), summaryNumber(n.verticalDop),
+        .arg(summaryNumber(n.latitudeDegrees), summaryNumber(n.longitudeDegrees), summaryNumber(n.altitudeMslMeters), summaryNumber(n.altitudeEllipsoidMeters),
+             summaryNumber(n.horizontalAccuracyMeters), summaryNumber(n.verticalAccuracyMeters), summaryNumber(n.horizontalDop), summaryNumber(n.verticalDop),
              summaryNumber(n.speedMetersPerSecond))
         .arg(summaryNumber(n.courseRadians), summaryOptional(n.satellitesUsed))
         .arg(int(report.velocityValid));
@@ -79,8 +78,7 @@ inline QString summary(const GPSSurveyReport& survey)
 {
     return QStringLiteral("survey t=%1 lat=%2 lon=%3 alt=%4 acc=%5 duration=%6 valid=%7 active=%8")
         .arg(survey.timestampUs)
-        .arg(summaryNumber(survey.position.latitudeDegrees), summaryNumber(survey.position.longitudeDegrees),
-             summaryNumber(survey.position.altitudeMeters),
+        .arg(summaryNumber(survey.position.latitudeDegrees), summaryNumber(survey.position.longitudeDegrees), summaryNumber(survey.position.altitudeMeters),
              survey.meanAccuracyMeters ? summaryNumber(*survey.meanAccuracyMeters) : QStringLiteral("-"))
         .arg(survey.duration.count())
         .arg(int(survey.valid))

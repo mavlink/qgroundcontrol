@@ -1,16 +1,17 @@
 #include "TerrainProtocolHandler.h"
-#include "TerrainFactGroup.h"
-#include "TerrainElevation.h"
-#include "Vehicle.h"
-#include "VehicleLinkManager.h"
-#include "MAVLinkProtocol.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QTimer>
 
+#include "MAVLinkProtocol.h"
+#include "QGCLoggingCategory.h"
+#include "TerrainElevation.h"
+#include "TerrainFactGroup.h"
+#include "Vehicle.h"
+#include "VehicleLinkManager.h"
+
 QGC_LOGGING_CATEGORY(TerrainProtocolHandlerLog, "Vehicle.TerrainProtocolHandler")
 
-TerrainProtocolHandler::TerrainProtocolHandler(Vehicle *vehicle, TerrainFactGroup *terrainFactGroup, QObject *parent)
+TerrainProtocolHandler::TerrainProtocolHandler(Vehicle* vehicle, TerrainFactGroup* terrainFactGroup, QObject* parent)
     : QObject(parent)
     , _vehicle(vehicle)
     , _terrainFactGroup(terrainFactGroup)
@@ -19,7 +20,7 @@ TerrainProtocolHandler::TerrainProtocolHandler(Vehicle *vehicle, TerrainFactGrou
     // qCDebug(TerrainProtocolHandlerLog) << Q_FUNC_INFO << this;
 
     _terrainDataSendTimer->setSingleShot(false);
-    _terrainDataSendTimer->setInterval(1000.0/12.0);
+    _terrainDataSendTimer->setInterval(1000.0 / 12.0);
     (void) connect(_terrainDataSendTimer, &QTimer::timeout, this, &TerrainProtocolHandler::_sendNextTerrainData);
 }
 
@@ -28,7 +29,7 @@ TerrainProtocolHandler::~TerrainProtocolHandler()
     // qCDebug(TerrainProtocolHandlerLog) << Q_FUNC_INFO << this;
 }
 
-bool TerrainProtocolHandler::mavlinkMessageReceived(const mavlink_message_t &message)
+bool TerrainProtocolHandler::mavlinkMessageReceived(const mavlink_message_t& message)
 {
     switch (message.msgid) {
     case MAVLINK_MSG_ID_TERRAIN_REQUEST:
@@ -42,7 +43,7 @@ bool TerrainProtocolHandler::mavlinkMessageReceived(const mavlink_message_t &mes
     }
 }
 
-void TerrainProtocolHandler::_handleTerrainRequest(const mavlink_message_t &message)
+void TerrainProtocolHandler::_handleTerrainRequest(const mavlink_message_t& message)
 {
     mavlink_terrain_request_t terrainRequest;
     mavlink_msg_terrain_request_decode(&message, &terrainRequest);
@@ -59,7 +60,7 @@ void TerrainProtocolHandler::_handleTerrainRequest(const mavlink_message_t &mess
     _sendNextTerrainData();
 }
 
-void TerrainProtocolHandler::_handleTerrainReport(const mavlink_message_t &message)
+void TerrainProtocolHandler::_handleTerrainReport(const mavlink_message_t& message)
 {
     mavlink_terrain_report_t terrainReport;
     mavlink_msg_terrain_report_decode(&message, &terrainReport);
@@ -97,8 +98,8 @@ void TerrainProtocolHandler::_sendNextTerrainData()
     // gridBit = 0 refers to the the sw corner of the 8x7 grid
 
     bool bitFound = false;
-    for (int rowIndex=0; rowIndex<7; rowIndex++) {
-        for (int colIndex=0; colIndex<8; colIndex++) {
+    for (int rowIndex = 0; rowIndex < 7; rowIndex++) {
+        for (int colIndex = 0; colIndex < 8; colIndex++) {
             const uint8_t gridBit = (rowIndex * 8) + colIndex;
             const uint64_t checkBit = 1ull << gridBit;
             if (_currentTerrainRequest.mask & checkBit) {
@@ -124,11 +125,11 @@ void TerrainProtocolHandler::_sendNextTerrainData()
     }
 }
 
-void TerrainProtocolHandler::_sendTerrainData(const QGeoCoordinate &swCorner, uint8_t gridBit)
+void TerrainProtocolHandler::_sendTerrainData(const QGeoCoordinate& swCorner, uint8_t gridBit)
 {
     QList<QGeoCoordinate> coordinates;
-    for (int rowIndex=0; rowIndex<4; rowIndex++) {
-        for (int colIndex=0; colIndex<4; colIndex++) {
+    for (int rowIndex = 0; rowIndex < 4; rowIndex++) {
+        for (int colIndex = 0; colIndex < 4; colIndex++) {
             // Move east and then north to generate the coordinate for grid point
             QGeoCoordinate coord = swCorner.atDistanceAndAzimuth(_currentTerrainRequest.grid_spacing * colIndex, 90);
             coord = coord.atDistanceAndAzimuth(_currentTerrainRequest.grid_spacing * rowIndex, 0);
@@ -163,17 +164,8 @@ void TerrainProtocolHandler::_sendTerrainData(const QGeoCoordinate &swCorner, ui
     SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
     if (sharedLink) {
         mavlink_message_t msg;
-        (void) mavlink_msg_terrain_data_pack_chan(
-            MAVLinkProtocol::instance()->getSystemId(),
-            MAVLinkProtocol::getComponentId(),
-            sharedLink->mavlinkChannel(),
-            &msg,
-            _currentTerrainRequest.lat,
-            _currentTerrainRequest.lon,
-            _currentTerrainRequest.grid_spacing,
-            gridBit,
-            terrainData
-        );
+        (void) mavlink_msg_terrain_data_pack_chan(MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg,
+                                                  _currentTerrainRequest.lat, _currentTerrainRequest.lon, _currentTerrainRequest.grid_spacing, gridBit, terrainData);
 
         _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
     }

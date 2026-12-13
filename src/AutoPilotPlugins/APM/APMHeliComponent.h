@@ -7,7 +7,7 @@ class APMHeliComponent : public VehicleComponent
     Q_OBJECT
 
 public:
-    explicit APMHeliComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent = nullptr);
+    explicit APMHeliComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent = nullptr);
 
     QStringList setupCompleteChangedTriggerList() const final { return QStringList(); }
 

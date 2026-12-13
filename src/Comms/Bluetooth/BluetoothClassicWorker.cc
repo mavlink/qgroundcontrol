@@ -1,13 +1,13 @@
 #include "BluetoothClassicWorker.h"
+
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(BluetoothClassicWorkerLog, "Comms.Bluetooth.BluetoothClassicWorker")
 QGC_LOGGING_CATEGORY(BluetoothClassicWorkerVerboseLog, "Comms.Bluetooth.BluetoothClassicWorker.Verbose")
 
-BluetoothClassicWorker::BluetoothClassicWorker(const BluetoothConfiguration *config, QObject *parent)
+BluetoothClassicWorker::BluetoothClassicWorker(const BluetoothConfiguration* config, QObject* parent)
     : BluetoothWorker(config, parent)
-{
-}
+{}
 
 void BluetoothClassicWorker::onSetupConnection()
 {
@@ -46,7 +46,7 @@ void BluetoothClassicWorker::onDisconnectLink()
     }
 }
 
-void BluetoothClassicWorker::onWriteData(const QByteArray &data)
+void BluetoothClassicWorker::onWriteData(const QByteArray& data)
 {
     _writeClassicData(data);
 }
@@ -94,13 +94,11 @@ void BluetoothClassicWorker::_setupClassicSocket()
         (void) connect(_socket.data(), &QBluetoothSocket::bytesWritten, this, &BluetoothClassicWorker::_onSocketBytesWritten);
 
         (void) connect(_socket.data(), &QBluetoothSocket::stateChanged, this,
-                      [](QBluetoothSocket::SocketState state) {
-            qCDebug(BluetoothClassicWorkerLog) << "Bluetooth Socket State Changed:" << state;
-        });
+                       [](QBluetoothSocket::SocketState state) { qCDebug(BluetoothClassicWorkerLog) << "Bluetooth Socket State Changed:" << state; });
     }
 }
 
-void BluetoothClassicWorker::_writeClassicData(const QByteArray &data)
+void BluetoothClassicWorker::_writeClassicData(const QByteArray& data)
 {
     if (!_socket || !_socket->isWritable()) {
         emit errorOccurred(tr("Socket is not writable"));
@@ -109,8 +107,7 @@ void BluetoothClassicWorker::_writeClassicData(const QByteArray &data)
 
     qint64 totalBytesWritten = 0;
     while (totalBytesWritten < data.size()) {
-        const qint64 bytesWritten = _socket->write(data.constData() + totalBytesWritten,
-                                                   data.size() - totalBytesWritten);
+        const qint64 bytesWritten = _socket->write(data.constData() + totalBytesWritten, data.size() - totalBytesWritten);
         if (bytesWritten == -1) {
             emit errorOccurred(tr("Write failed: %1").arg(_socket->errorString()));
             return;
@@ -187,8 +184,7 @@ void BluetoothClassicWorker::_onSocketErrorOccurred(QBluetoothSocket::SocketErro
     }
 
     // Attempt service discovery for service-related errors only
-    if ((socketError == QBluetoothSocket::SocketError::ServiceNotFoundError) ||
-        (socketError == QBluetoothSocket::SocketError::UnsupportedProtocolError)) {
+    if ((socketError == QBluetoothSocket::SocketError::ServiceNotFoundError) || (socketError == QBluetoothSocket::SocketError::UnsupportedProtocolError)) {
         qCDebug(BluetoothClassicWorkerLog) << "Service-related error, attempting fallback discovery";
         _startClassicServiceDiscovery();
     }
@@ -202,14 +198,10 @@ void BluetoothClassicWorker::_startClassicServiceDiscovery()
 
     if (!_classicDiscovery) {
         _classicDiscovery = new QBluetoothServiceDiscoveryAgent(_device.address(), this);
-        (void) connect(_classicDiscovery.data(), &QBluetoothServiceDiscoveryAgent::serviceDiscovered,
-                       this, &BluetoothClassicWorker::_onClassicServiceDiscovered);
-        (void) connect(_classicDiscovery.data(), &QBluetoothServiceDiscoveryAgent::finished,
-                       this, &BluetoothClassicWorker::_onClassicServiceDiscoveryFinished);
-        (void) connect(_classicDiscovery.data(), &QBluetoothServiceDiscoveryAgent::canceled,
-                       this, &BluetoothClassicWorker::_onClassicServiceDiscoveryCanceled);
-        (void) connect(_classicDiscovery.data(), &QBluetoothServiceDiscoveryAgent::errorOccurred,
-                       this, &BluetoothClassicWorker::_onClassicServiceDiscoveryError);
+        (void) connect(_classicDiscovery.data(), &QBluetoothServiceDiscoveryAgent::serviceDiscovered, this, &BluetoothClassicWorker::_onClassicServiceDiscovered);
+        (void) connect(_classicDiscovery.data(), &QBluetoothServiceDiscoveryAgent::finished, this, &BluetoothClassicWorker::_onClassicServiceDiscoveryFinished);
+        (void) connect(_classicDiscovery.data(), &QBluetoothServiceDiscoveryAgent::canceled, this, &BluetoothClassicWorker::_onClassicServiceDiscoveryCanceled);
+        (void) connect(_classicDiscovery.data(), &QBluetoothServiceDiscoveryAgent::errorOccurred, this, &BluetoothClassicWorker::_onClassicServiceDiscoveryError);
     }
 
     qCDebug(BluetoothClassicWorkerLog) << "Starting classic service discovery on" << _device.name();
@@ -222,11 +214,10 @@ void BluetoothClassicWorker::_startClassicServiceDiscovery()
     }
 }
 
-void BluetoothClassicWorker::_onClassicServiceDiscovered(const QBluetoothServiceInfo &serviceInfo)
+void BluetoothClassicWorker::_onClassicServiceDiscovered(const QBluetoothServiceInfo& serviceInfo)
 {
-    qCDebug(BluetoothClassicWorkerLog) << "Classic service discovered: UUIDs=" << serviceInfo.serviceClassUuids()
-                              << "RFCOMM channel=" << serviceInfo.serverChannel()
-                              << "L2CAP PSM=" << serviceInfo.protocolServiceMultiplexer();
+    qCDebug(BluetoothClassicWorkerLog) << "Classic service discovered: UUIDs=" << serviceInfo.serviceClassUuids() << "RFCOMM channel=" << serviceInfo.serverChannel()
+                                       << "L2CAP PSM=" << serviceInfo.protocolServiceMultiplexer();
 
     const QList<QBluetoothUuid> serviceUuids = serviceInfo.serviceClassUuids();
     const bool isSerial = serviceUuids.contains(QBluetoothUuid(QBluetoothUuid::ServiceClassUuid::SerialPort));

@@ -1,9 +1,9 @@
 #include "GeoMapProjectedPathTest.h"
 
+#include <cmath>
+
 #include <QtPositioning/QGeoCoordinate>
 #include <QtTest/QSignalSpy>
-
-#include <cmath>
 
 #include "GeoMapCamera.h"
 #include "GeoMapProjectedPath.h"
@@ -23,11 +23,9 @@ void setupCamera(GeoMapCamera& camera, qreal tilt = 0)
     camera.lookAt(kCenter, 0, tilt, 2000);
 }
 
-QPointF expectedScreen(const GeoMapCamera& camera, const GeoScene& scene, const QGeoCoordinate& coordinate,
-                       double altitude)
+QPointF expectedScreen(const GeoMapCamera& camera, const GeoScene& scene, const QGeoCoordinate& coordinate, double altitude)
 {
-    const auto screen =
-        camera.worldToScreen(TileMath::geoToWorld(coordinate), altitude * scene.verticalScale() * scene.terrainScale());
+    const auto screen = camera.worldToScreen(TileMath::geoToWorld(coordinate), altitude * scene.verticalScale() * scene.terrainScale());
     return screen.value();
 }
 
@@ -173,8 +171,7 @@ void GeoMapProjectedPathTest::_linesAreCutWhereTheyCannotBeDrawn_data()
     QTest::newRow("passes behind the camera") << coordinateList({kCenter, behind, east}) << QList<int>{2, 2};
     QTest::newRow("starts behind the camera") << coordinateList({behind, kCenter, east}) << QList<int>{3};
     QTest::newRow("all behind the camera") << coordinateList({behind, farBehind}) << QList<int>{};
-    QTest::newRow("invalid coordinate between two lines")
-        << coordinateList({kCenter, north, QGeoCoordinate(), east, kCenter}) << QList<int>{2, 2};
+    QTest::newRow("invalid coordinate between two lines") << coordinateList({kCenter, north, QGeoCoordinate(), east, kCenter}) << QList<int>{2, 2};
     QTest::newRow("single point") << coordinateList({kCenter}) << QList<int>{};
 }
 

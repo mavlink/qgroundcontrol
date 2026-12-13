@@ -7,6 +7,7 @@
 QGC_LOGGING_CATEGORY(MultiSignalSpyLog, "Test.MultiSignalSpy")
 
 namespace {
+
 // Strip legacy SIGNAL() prefix and parameter list to yield a plain method name.
 // Input examples: "2isCurrentItemChanged(bool)" or "isCurrentItemChanged" -> "isCurrentItemChanged"
 QString normalizeSignalName(const char* signalName)
@@ -26,11 +27,12 @@ QString normalizeSignalName(const char* signalName)
 
     return name;
 }
+
 }  // namespace
 
-MultiSignalSpy::MultiSignalSpy(QObject* parent) : QObject(parent)
-{
-}
+MultiSignalSpy::MultiSignalSpy(QObject* parent)
+    : QObject(parent)
+{}
 
 MultiSignalSpy::~MultiSignalSpy()
 {

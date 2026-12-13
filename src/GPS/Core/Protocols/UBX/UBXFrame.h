@@ -30,6 +30,7 @@ struct MessageId
 }  // namespace UBX
 
 namespace UBX::MsgClass {
+
 inline constexpr uint8_t NAV = 0x01;
 inline constexpr uint8_t RXM = 0x02;
 inline constexpr uint8_t INF = 0x04;
@@ -38,9 +39,11 @@ inline constexpr uint8_t CFG = 0x06;
 inline constexpr uint8_t MON = 0x0a;
 inline constexpr uint8_t SEC = 0x27;
 inline constexpr uint8_t RTCM3 = 0xf5;
+
 }  // namespace UBX::MsgClass
 
 namespace UBX::Msg {
+
 inline constexpr MessageId NAV_STATUS{MsgClass::NAV, 0x03};
 inline constexpr MessageId NAV_DOP{MsgClass::NAV, 0x04};
 inline constexpr MessageId NAV_PVT{MsgClass::NAV, 0x07};
@@ -79,6 +82,7 @@ inline constexpr MessageId RTCM3_1097{MsgClass::RTCM3, 0x61};
 inline constexpr MessageId RTCM3_1124{MsgClass::RTCM3, 0x7c};
 inline constexpr MessageId RTCM3_1127{MsgClass::RTCM3, 0x7f};
 inline constexpr MessageId RTCM3_1230{MsgClass::RTCM3, 0xe6};
+
 }  // namespace UBX::Msg
 
 namespace UBX {
@@ -110,13 +114,13 @@ inline constexpr std::pair<MessageId, std::string_view> MESSAGE_NAMES[] = {
             return QByteArrayView(name).toByteArray();
         }
     }
-    return QByteArrayLiteral("UBX-0x") + QByteArray::number(message.cls, 16) + "-0x" +
-           QByteArray::number(message.id, 16);
+    return QByteArrayLiteral("UBX-0x") + QByteArray::number(message.cls, 16) + "-0x" + QByteArray::number(message.id, 16);
 }
 
 }  // namespace UBX
 
 namespace UBX {
+
 inline constexpr uint8_t SYNC1 = 0xb5;
 inline constexpr uint8_t SYNC2 = 0x62;
 inline constexpr size_t HEADER_SIZE = 6;
@@ -129,8 +133,7 @@ inline constexpr size_t MAX_PAYLOAD_SIZE = 4096;
 inline constexpr size_t MAX_SKIPPED_PAYLOAD_SIZE = 8192;
 
 /// Writes the frame of @a payload to the front of @a out. @return the frame, or empty when it does not fit.
-[[nodiscard]] constexpr std::span<const uint8_t> encodeFrame(MessageId message, std::span<const uint8_t> payload,
-                                                             std::span<uint8_t> out)
+[[nodiscard]] constexpr std::span<const uint8_t> encodeFrame(MessageId message, std::span<const uint8_t> payload, std::span<uint8_t> out)
 {
     const size_t size = payload.size() + FRAME_OVERHEAD;
     if (payload.size() > MAX_PAYLOAD_SIZE || size > out.size()) {
@@ -172,60 +175,59 @@ public:
     [[nodiscard]] std::optional<Frame> consume(uint8_t byte)
     {
         switch (_state) {
-            case State::Sync1:
-                if (byte == SYNC1) {
-                    _state = State::Sync2;
-                }
-                break;
-            case State::Sync2:
-                if (byte == SYNC2) {
-                    _size = 2;
-                    _state = State::Header;
-                } else if (byte != SYNC1) {
-                    reset();
-                }
-                break;
-            case State::Header:
-                _add(byte);
-                if (_size == HEADER_SIZE) {
-                    _length = static_cast<uint16_t>(_bytes[4] | (_bytes[5] << 8));
-                    _payloadRead = 0;
-                    if (_length > MAX_SKIPPED_PAYLOAD_SIZE) {
-                        reset();
-                    } else {
-                        _state = _length ? State::Payload : State::Checksum1;
-                    }
-                }
-                break;
-            case State::Payload:
-                if (_length <= MAX_PAYLOAD_SIZE) {
-                    _add(byte);
-                } else {
-                    _checksum = QGC::fletcher8({&byte, 1}, _checksum);
-                }
-                if (++_payloadRead == _length) {
-                    _state = State::Checksum1;
-                }
-                break;
-            case State::Checksum1:
-                if (byte == _checksum.a) {
-                    _bytes[_size++] = byte;
-                    _state = State::Checksum2;
-                } else {
-                    reset();
-                }
-                break;
-            case State::Checksum2: {
-                const bool valid = byte == _checksum.b && _length <= MAX_PAYLOAD_SIZE;
-                reset();
-                if (valid) {
-                    _bytes[_size++] = byte;
-                    const std::span<const uint8_t> bytes(_bytes.data(), _size);
-                    return Frame{static_cast<uint16_t>(_bytes[2] | (_bytes[3] << 8)), bytes,
-                                 bytes.subspan(HEADER_SIZE, _length)};
-                }
-                break;
+        case State::Sync1:
+            if (byte == SYNC1) {
+                _state = State::Sync2;
             }
+            break;
+        case State::Sync2:
+            if (byte == SYNC2) {
+                _size = 2;
+                _state = State::Header;
+            } else if (byte != SYNC1) {
+                reset();
+            }
+            break;
+        case State::Header:
+            _add(byte);
+            if (_size == HEADER_SIZE) {
+                _length = static_cast<uint16_t>(_bytes[4] | (_bytes[5] << 8));
+                _payloadRead = 0;
+                if (_length > MAX_SKIPPED_PAYLOAD_SIZE) {
+                    reset();
+                } else {
+                    _state = _length ? State::Payload : State::Checksum1;
+                }
+            }
+            break;
+        case State::Payload:
+            if (_length <= MAX_PAYLOAD_SIZE) {
+                _add(byte);
+            } else {
+                _checksum = QGC::fletcher8({&byte, 1}, _checksum);
+            }
+            if (++_payloadRead == _length) {
+                _state = State::Checksum1;
+            }
+            break;
+        case State::Checksum1:
+            if (byte == _checksum.a) {
+                _bytes[_size++] = byte;
+                _state = State::Checksum2;
+            } else {
+                reset();
+            }
+            break;
+        case State::Checksum2: {
+            const bool valid = byte == _checksum.b && _length <= MAX_PAYLOAD_SIZE;
+            reset();
+            if (valid) {
+                _bytes[_size++] = byte;
+                const std::span<const uint8_t> bytes(_bytes.data(), _size);
+                return Frame{static_cast<uint16_t>(_bytes[2] | (_bytes[3] << 8)), bytes, bytes.subspan(HEADER_SIZE, _length)};
+            }
+            break;
+        }
         }
         return std::nullopt;
     }
@@ -254,4 +256,5 @@ private:
     State _state = State::Sync1;
     QGC::Fletcher8 _checksum;
 };
+
 }  // namespace UBX

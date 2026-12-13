@@ -1,8 +1,8 @@
 #include "QmlObjectListModelTest.h"
+
 #include <QtTest/QSignalSpy>
 
 #include "TestDirtyObject.h"
-
 
 namespace {
 
@@ -11,13 +11,9 @@ class TestQmlObjectListModel : public QmlObjectListModel
 public:
     explicit TestQmlObjectListModel(QObject* parent = nullptr)
         : QmlObjectListModel(parent)
-    {
-    }
+    {}
 
-    void setSkipDirtyFirstItemForTest(bool skip)
-    {
-        _skipDirtyFirstItem = skip;
-    }
+    void setSkipDirtyFirstItemForTest(bool skip) { _skipDirtyFirstItem = skip; }
 };
 
 }  // namespace

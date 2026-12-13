@@ -11,14 +11,15 @@
 
 QGC_LOGGING_CATEGORY(FlightPathSegmentLog, "Plan.FlightPathSegment")
 
-FlightPathSegment::FlightPathSegment(SegmentType segmentType, const QGeoCoordinate& coord1, double amslCoord1Alt, const QGeoCoordinate& coord2, double amslCoord2Alt, bool queryTerrainData, QObject* parent)
-    : QObject           (parent)
-    , _coord1           (coord1)
-    , _coord2           (coord2)
-    , _coord1AMSLAlt     (amslCoord1Alt)
-    , _coord2AMSLAlt     (amslCoord2Alt)
-    , _queryTerrainData (queryTerrainData)
-    , _segmentType      (segmentType)
+FlightPathSegment::FlightPathSegment(SegmentType segmentType, const QGeoCoordinate& coord1, double amslCoord1Alt, const QGeoCoordinate& coord2, double amslCoord2Alt,
+                                     bool queryTerrainData, QObject* parent)
+    : QObject(parent)
+    , _coord1(coord1)
+    , _coord2(coord2)
+    , _coord1AMSLAlt(amslCoord1Alt)
+    , _coord2AMSLAlt(amslCoord2Alt)
+    , _queryTerrainData(queryTerrainData)
+    , _segmentType(segmentType)
 {
     _delayedTerrainPathQueryTimer.setSingleShot(true);
     _delayedTerrainPathQueryTimer.setInterval(200);
@@ -30,7 +31,7 @@ FlightPathSegment::FlightPathSegment(SegmentType segmentType, const QGeoCoordina
     _sendTerrainPathQuery();
 }
 
-void FlightPathSegment::setCoordinate1(const QGeoCoordinate &coordinate)
+void FlightPathSegment::setCoordinate1(const QGeoCoordinate& coordinate)
 {
     if (_coord1 != coordinate) {
         _coord1 = coordinate;
@@ -40,7 +41,7 @@ void FlightPathSegment::setCoordinate1(const QGeoCoordinate &coordinate)
     }
 }
 
-void FlightPathSegment::setCoordinate2(const QGeoCoordinate &coordinate)
+void FlightPathSegment::setCoordinate2(const QGeoCoordinate& coordinate)
 {
     if (_coord2 != coordinate) {
         _coord2 = coordinate;
@@ -138,8 +139,7 @@ QGeoCoordinate FlightPathSegment::midpoint() const
 
     const QGeoCoordinate point = from.atDistanceAndAzimuth(from.distanceTo(to) * fraction, from.azimuthTo(to));
     // A climb straight up has no distance to be halfway along: its midpoint is halfway up
-    const double altitude =
-        (_totalDistance > 0) ? amslAltitudeAtDistance(halfDistance) : ((_coord1AMSLAlt + _coord2AMSLAlt) / 2);
+    const double altitude = (_totalDistance > 0) ? amslAltitudeAtDistance(halfDistance) : ((_coord1AMSLAlt + _coord2AMSLAlt) / 2);
     return QGeoCoordinate(point.latitude(), point.longitude(), altitude);
 }
 
@@ -168,8 +168,7 @@ double FlightPathSegment::terrainFrameAltitudeAt(int heightIndex, double distanc
     const double fraction = lastSample ? 1.0 : splineParameterAtDistance(distance);
     const double beginClearance = _coord1AMSLAlt - _amslTerrainHeights.first().value<double>();
     const double endClearance = _coord2AMSLAlt - _amslTerrainHeights.last().value<double>();
-    double altitude = _amslTerrainHeights[heightIndex].value<double>() + beginClearance +
-                      ((endClearance - beginClearance) * fraction);
+    double altitude = _amslTerrainHeights[heightIndex].value<double>() + beginClearance + ((endClearance - beginClearance) * fraction);
 
     // A spline rises and dips around that ramp with its own vertical shape
     if (_splineSampleDistances.count() > 1 && !lastSample) {
@@ -221,8 +220,7 @@ QVector3D FlightPathSegment::_localOffset(const SplinePoint& from, const SplineP
 }
 
 // ArduPilot caps the tangents at four times the leg length so a curve cannot overshoot wildly
-void FlightPathSegment::_capSplineTangents(const QVector3D& legOffset, QVector3D& originTangent,
-                                           QVector3D& destinationTangent)
+void FlightPathSegment::_capSplineTangents(const QVector3D& legOffset, QVector3D& originTangent, QVector3D& destinationTangent)
 {
     const double tangentLength = originTangent.length() + destinationTangent.length();
     const double maxTangentLength = legOffset.length() * 4.0;
@@ -235,8 +233,7 @@ void FlightPathSegment::_capSplineTangents(const QVector3D& legOffset, QVector3D
 
 // Cubic Hermite curve in a local north/east/up frame, matching ArduPilot's SplineCurve::set_origin_and_destination.
 // The tangents must already be capped.
-QVariantList FlightPathSegment::_hermiteSplinePath(const QGeoCoordinate& origin, const QGeoCoordinate& destination,
-                                                   const QVector3D& legOffset, const QVector3D& originTangent,
+QVariantList FlightPathSegment::_hermiteSplinePath(const QGeoCoordinate& origin, const QGeoCoordinate& destination, const QVector3D& legOffset, const QVector3D& originTangent,
                                                    const QVector3D& destinationTangent)
 {
     const QVector3D& destinationOffset = legOffset;
@@ -245,10 +242,8 @@ QVariantList FlightPathSegment::_hermiteSplinePath(const QGeoCoordinate& origin,
     const QVector3D h3 = originTangent - (destinationOffset * 2.0) + destinationTangent;
 
     // Sample densely enough that the chords between samples stay close to the curve on long legs
-    const double lengthEstimate =
-        destinationOffset.length() + ((originTangent.length() + destinationTangent.length()) / 2.0);
-    const int sampleCount =
-        qBound(_minSplineSampleCount, qCeil(lengthEstimate / _splineSampleSpacingMeters), _maxSplineSampleCount);
+    const double lengthEstimate = destinationOffset.length() + ((originTangent.length() + destinationTangent.length()) / 2.0);
+    const int sampleCount = qBound(_minSplineSampleCount, qCeil(lengthEstimate / _splineSampleSpacingMeters), _maxSplineSampleCount);
 
     // A terrain-frame leg's vertical offset is a change in height above terrain, which need not match the change in
     // AMSL between the endpoints. Blending the difference in linearly keeps the samples continuous with both
@@ -270,8 +265,7 @@ QVariantList FlightPathSegment::_hermiteSplinePath(const QGeoCoordinate& origin,
             const double azimuth = qRadiansToDegrees(std::atan2(offset.y(), offset.x()));
             path.append(QVariant::fromValue(origin.atDistanceAndAzimuth(distance, azimuth, up)));
         } else {
-            path.append(
-                QVariant::fromValue(QGeoCoordinate(origin.latitude(), origin.longitude(), origin.altitude() + up)));
+            path.append(QVariant::fromValue(QGeoCoordinate(origin.latitude(), origin.longitude(), origin.altitude() + up)));
         }
     }
     path.append(QVariant::fromValue(destination));
@@ -296,8 +290,7 @@ QVariantList FlightPathSegment::splineSegmentPath(const QList<SplinePoint>& poin
     QVector3D destinationTangent;
     _splineTangents(points, index, originTangent, destinationTangent);
 
-    return _hermiteSplinePath(previous.coord, current.coord, _localOffset(previous, current), originTangent,
-                              destinationTangent);
+    return _hermiteSplinePath(previous.coord, current.coord, _localOffset(previous, current), originTangent, destinationTangent);
 }
 
 // Tangents follow AC_WPNav::set_spline_destination: the vehicle only carries velocity through a fly-through
@@ -305,8 +298,7 @@ QVariantList FlightPathSegment::splineSegmentPath(const QList<SplinePoint>& poin
 // exit velocity as computed before capping (SplineCurve keeps the unscaled vector), and the exit velocity aims
 // at the next target (through the current point when the next leg is also a spline). That handed-over velocity
 // depends only on the previous leg's own neighbouring points, so only that one leg is computed first.
-void FlightPathSegment::_splineTangents(const QList<SplinePoint>& points, int index, QVector3D& originTangent,
-                                        QVector3D& destinationTangent)
+void FlightPathSegment::_splineTangents(const QList<SplinePoint>& points, int index, QVector3D& originTangent, QVector3D& destinationTangent)
 {
     const bool followsSplineLeg = index > 1 && points[index - 1].spline && points[index - 1].flyThrough;
 
@@ -317,8 +309,7 @@ void FlightPathSegment::_splineTangents(const QList<SplinePoint>& points, int in
         originTangent = QVector3D();
         destinationTangent = QVector3D();
 
-        if (i > 1 && previous.flyThrough && !previous.runStart && points[i - 2].coord.isValid() &&
-            previous.terrainFrame == current.terrainFrame) {
+        if (i > 1 && previous.flyThrough && !previous.runStart && points[i - 2].coord.isValid() && previous.terrainFrame == current.terrainFrame) {
             originTangent = previous.spline ? carriedTangent : _localOffset(points[i - 2], previous);
         }
 
@@ -353,19 +344,16 @@ void FlightPathSegment::_sendTerrainPathQuery(void)
             double distanceBetween = 0;
             const QList<QGeoCoordinate> coordinates = _splineTerrainQueryCoords(distanceBetween);
             _terrainRequest = TerrainElevation::instance()->requestHeights(
-                coordinates, this, [this, distanceBetween](const TerrainHeights& result) {
-                    _terrainHeightsReceived(result.ok(), distanceBetween, result.heights);
-                });
+                coordinates, this, [this, distanceBetween](const TerrainHeights& result) { _terrainHeightsReceived(result.ok(), distanceBetween, result.heights); });
         } else {
-            _terrainRequest = TerrainElevation::instance()->requestPathHeights(
-                {_coord1, _coord2}, this, [this](const TerrainPathHeights& result) {
-                    if (result.ok()) {
-                        const TerrainPathHeights::Segment& segment = result.segments.first();
-                        _terrainHeightsReceived(true, segment.distanceBetween, segment.heights);
-                    } else {
-                        _terrainHeightsReceived(false, 0, {});
-                    }
-                });
+            _terrainRequest = TerrainElevation::instance()->requestPathHeights({_coord1, _coord2}, this, [this](const TerrainPathHeights& result) {
+                if (result.ok()) {
+                    const TerrainPathHeights::Segment& segment = result.segments.first();
+                    _terrainHeightsReceived(true, segment.distanceBetween, segment.heights);
+                } else {
+                    _terrainHeightsReceived(false, 0, {});
+                }
+            });
         }
     }
 }
@@ -421,7 +409,7 @@ void FlightPathSegment::_updateTerrainCollision(void)
         }
 
         double x = 0;
-        for (int i=0; i<_amslTerrainHeights.count(); i++) {
+        for (int i = 0; i < _amslTerrainHeights.count(); i++) {
             bool ignoreCollision = false;
             if (_segmentType == SegmentTypeTakeoff && x < _collisionIgnoreMeters) {
                 ignoreCollision = true;

@@ -1,39 +1,40 @@
 #include "SimpleMissionItem.h"
+
+#include <QtCore/QJsonArray>
+#include <QtCore/QStringList>
+
+#include "AppSettings.h"
+#include "CameraSection.h"
 #include "JsonParsing.h"
 #include "MissionCommandTree.h"
 #include "MissionCommandUIInfo.h"
+#include "MultiVehicleManager.h"
+#include "PlanMasterController.h"
+#include "QGCMath.h"
 #include "QGroundControlQmlGlobal.h"
 #include "SettingsManager.h"
-#include "AppSettings.h"
-#include "PlanMasterController.h"
 #include "SpeedSection.h"
-#include "MultiVehicleManager.h"
-#include "CameraSection.h"
 #include "Vehicle.h"
-#include "QGCMath.h"
 
-#include <QtCore/QStringList>
-#include <QtCore/QJsonArray>
-
-FactMetaData* SimpleMissionItem::_altitudeMetaData =        nullptr;
-FactMetaData* SimpleMissionItem::_commandMetaData =         nullptr;
-FactMetaData* SimpleMissionItem::_defaultParamMetaData =    nullptr;
-FactMetaData* SimpleMissionItem::_frameMetaData =           nullptr;
-FactMetaData* SimpleMissionItem::_latitudeMetaData =        nullptr;
-FactMetaData* SimpleMissionItem::_longitudeMetaData =       nullptr;
+FactMetaData* SimpleMissionItem::_altitudeMetaData = nullptr;
+FactMetaData* SimpleMissionItem::_commandMetaData = nullptr;
+FactMetaData* SimpleMissionItem::_defaultParamMetaData = nullptr;
+FactMetaData* SimpleMissionItem::_frameMetaData = nullptr;
+FactMetaData* SimpleMissionItem::_latitudeMetaData = nullptr;
+FactMetaData* SimpleMissionItem::_longitudeMetaData = nullptr;
 
 SimpleMissionItem::SimpleMissionItem(PlanMasterController* masterController, bool flyView, bool forLoad)
-    : VisualMissionItem                 (masterController, flyView)
-    , _supportedCommandFact             (0, "Command:",             FactMetaData::valueTypeUint32)
-    , _altitudeFact                     (0, "Altitude",             FactMetaData::valueTypeDouble)
-    , _amslAltAboveTerrainFact          (0, "Alt above terrain",    FactMetaData::valueTypeDouble)
-    , _param1MetaData                   (FactMetaData::valueTypeDouble)
-    , _param2MetaData                   (FactMetaData::valueTypeDouble)
-    , _param3MetaData                   (FactMetaData::valueTypeDouble)
-    , _param4MetaData                   (FactMetaData::valueTypeDouble)
-    , _param5MetaData                   (FactMetaData::valueTypeDouble)
-    , _param6MetaData                   (FactMetaData::valueTypeDouble)
-    , _param7MetaData                   (FactMetaData::valueTypeDouble)
+    : VisualMissionItem(masterController, flyView)
+    , _supportedCommandFact(0, "Command:", FactMetaData::valueTypeUint32)
+    , _altitudeFact(0, "Altitude", FactMetaData::valueTypeDouble)
+    , _amslAltAboveTerrainFact(0, "Alt above terrain", FactMetaData::valueTypeDouble)
+    , _param1MetaData(FactMetaData::valueTypeDouble)
+    , _param2MetaData(FactMetaData::valueTypeDouble)
+    , _param3MetaData(FactMetaData::valueTypeDouble)
+    , _param4MetaData(FactMetaData::valueTypeDouble)
+    , _param5MetaData(FactMetaData::valueTypeDouble)
+    , _param6MetaData(FactMetaData::valueTypeDouble)
+    , _param7MetaData(FactMetaData::valueTypeDouble)
 {
     _editorQml = QStringLiteral("qrc:/qml/QGroundControl/PlanView/SimpleItemEditor.qml");
 
@@ -50,24 +51,25 @@ SimpleMissionItem::SimpleMissionItem(PlanMasterController* masterController, boo
 }
 
 SimpleMissionItem::SimpleMissionItem(PlanMasterController* masterController, bool flyView, const MissionItem& missionItem)
-    : VisualMissionItem         (masterController, flyView)
-    , _missionItem              (missionItem)
-    , _supportedCommandFact     (0,         "Command:",             FactMetaData::valueTypeUint32)
-    , _altitudeFact             (0,         "Altitude",             FactMetaData::valueTypeDouble)
-    , _amslAltAboveTerrainFact  (0,         "Alt above terrain",    FactMetaData::valueTypeDouble)
-    , _param1MetaData           (FactMetaData::valueTypeDouble)
-    , _param2MetaData           (FactMetaData::valueTypeDouble)
-    , _param3MetaData           (FactMetaData::valueTypeDouble)
-    , _param4MetaData           (FactMetaData::valueTypeDouble)
-    , _param5MetaData           (FactMetaData::valueTypeDouble)
-    , _param6MetaData           (FactMetaData::valueTypeDouble)
-    , _param7MetaData           (FactMetaData::valueTypeDouble)
+    : VisualMissionItem(masterController, flyView)
+    , _missionItem(missionItem)
+    , _supportedCommandFact(0, "Command:", FactMetaData::valueTypeUint32)
+    , _altitudeFact(0, "Altitude", FactMetaData::valueTypeDouble)
+    , _amslAltAboveTerrainFact(0, "Alt above terrain", FactMetaData::valueTypeDouble)
+    , _param1MetaData(FactMetaData::valueTypeDouble)
+    , _param2MetaData(FactMetaData::valueTypeDouble)
+    , _param3MetaData(FactMetaData::valueTypeDouble)
+    , _param4MetaData(FactMetaData::valueTypeDouble)
+    , _param5MetaData(FactMetaData::valueTypeDouble)
+    , _param6MetaData(FactMetaData::valueTypeDouble)
+    , _param7MetaData(FactMetaData::valueTypeDouble)
 {
     _editorQml = QStringLiteral("qrc:/qml/QGroundControl/PlanView/SimpleItemEditor.qml");
 
-    struct MavFrame2AltFrame_s {
-        MAV_FRAME                               mavFrame;
-        QGroundControlQmlGlobal::AltitudeFrame   altFrame;
+    struct MavFrame2AltFrame_s
+    {
+        MAV_FRAME mavFrame;
+        QGroundControlQmlGlobal::AltitudeFrame altFrame;
     };
 
     // clang-format off
@@ -78,7 +80,7 @@ SimpleMissionItem::SimpleMissionItem(PlanMasterController* masterController, boo
     };
     // clang-format on
     _altitudeFrame = QGroundControlQmlGlobal::AltitudeFrameRelative;
-    for (size_t i=0; i<sizeof(rgMavFrame2AltFrame)/sizeof(rgMavFrame2AltFrame[0]); i++) {
+    for (size_t i = 0; i < sizeof(rgMavFrame2AltFrame) / sizeof(rgMavFrame2AltFrame[0]); i++) {
         const MavFrame2AltFrame_s& pMavFrame2AltFrame = rgMavFrame2AltFrame[i];
         if (pMavFrame2AltFrame.mavFrame == missionItem.frame()) {
             _altitudeFrame = pMavFrame2AltFrame.altFrame;
@@ -112,86 +114,86 @@ void SimpleMissionItem::_connectSignals(void)
     _commandBeforeChange = _missionItem.command();
 
     // Connect to change signals to track dirty state
-    connect(&_missionItem._param1Fact,          &Fact::rawValueChanged,                     this, &SimpleMissionItem::_setDirty);
-    connect(&_missionItem._param2Fact,          &Fact::rawValueChanged,                     this, &SimpleMissionItem::_setDirty);
-    connect(&_missionItem._param3Fact,          &Fact::rawValueChanged,                     this, &SimpleMissionItem::_setDirty);
-    connect(&_missionItem._param4Fact,          &Fact::rawValueChanged,                     this, &SimpleMissionItem::_setDirty);
-    connect(&_missionItem._param5Fact,          &Fact::rawValueChanged,                     this, &SimpleMissionItem::_setDirty);
-    connect(&_missionItem._param6Fact,          &Fact::rawValueChanged,                     this, &SimpleMissionItem::_setDirty);
-    connect(&_missionItem._param7Fact,          &Fact::rawValueChanged,                     this, &SimpleMissionItem::_setDirty);
-    connect(&_missionItem._frameFact,           &Fact::rawValueChanged,                     this, &SimpleMissionItem::_setDirty);
-    connect(&_missionItem._commandFact,         &Fact::rawValueChanged,                     this, &SimpleMissionItem::_setDirty);
-    connect(&_missionItem,                      &MissionItem::sequenceNumberChanged,        this, &SimpleMissionItem::_setDirty);
-    connect(this,                               &SimpleMissionItem::altitudeFrameChanged,    this, &SimpleMissionItem::_setDirty);
+    connect(&_missionItem._param1Fact, &Fact::rawValueChanged, this, &SimpleMissionItem::_setDirty);
+    connect(&_missionItem._param2Fact, &Fact::rawValueChanged, this, &SimpleMissionItem::_setDirty);
+    connect(&_missionItem._param3Fact, &Fact::rawValueChanged, this, &SimpleMissionItem::_setDirty);
+    connect(&_missionItem._param4Fact, &Fact::rawValueChanged, this, &SimpleMissionItem::_setDirty);
+    connect(&_missionItem._param5Fact, &Fact::rawValueChanged, this, &SimpleMissionItem::_setDirty);
+    connect(&_missionItem._param6Fact, &Fact::rawValueChanged, this, &SimpleMissionItem::_setDirty);
+    connect(&_missionItem._param7Fact, &Fact::rawValueChanged, this, &SimpleMissionItem::_setDirty);
+    connect(&_missionItem._frameFact, &Fact::rawValueChanged, this, &SimpleMissionItem::_setDirty);
+    connect(&_missionItem._commandFact, &Fact::rawValueChanged, this, &SimpleMissionItem::_setDirty);
+    connect(&_missionItem, &MissionItem::sequenceNumberChanged, this, &SimpleMissionItem::_setDirty);
+    connect(this, &SimpleMissionItem::altitudeFrameChanged, this, &SimpleMissionItem::_setDirty);
 
-    connect(&_altitudeFact,                     &Fact::rawValueChanged,                     this, &SimpleMissionItem::_altitudeChanged);
-    connect(this,                               &SimpleMissionItem::altitudeFrameChanged,    this, &SimpleMissionItem::_altitudeFrameChanged);
-    connect(this,                               &SimpleMissionItem::terrainAltitudeChanged, this, &SimpleMissionItem::_terrainAltChanged);
+    connect(&_altitudeFact, &Fact::rawValueChanged, this, &SimpleMissionItem::_altitudeChanged);
+    connect(this, &SimpleMissionItem::altitudeFrameChanged, this, &SimpleMissionItem::_altitudeFrameChanged);
+    connect(this, &SimpleMissionItem::terrainAltitudeChanged, this, &SimpleMissionItem::_terrainAltChanged);
 
-    connect(this,                               &SimpleMissionItem::sequenceNumberChanged,  this, &SimpleMissionItem::lastSequenceNumberChanged);
-    connect(this,                               &SimpleMissionItem::cameraSectionChanged,   this, &SimpleMissionItem::_setDirty);
-    connect(this,                               &SimpleMissionItem::cameraSectionChanged,   this, &SimpleMissionItem::_updateLastSequenceNumber);
+    connect(this, &SimpleMissionItem::sequenceNumberChanged, this, &SimpleMissionItem::lastSequenceNumberChanged);
+    connect(this, &SimpleMissionItem::cameraSectionChanged, this, &SimpleMissionItem::_setDirty);
+    connect(this, &SimpleMissionItem::cameraSectionChanged, this, &SimpleMissionItem::_updateLastSequenceNumber);
 
-    connect(&_missionItem._param7Fact,          &Fact::valueChanged,                        this, &SimpleMissionItem::_amslEntryAltChanged);
-    connect(this,                               &SimpleMissionItem::altitudeFrameChanged,    this, &SimpleMissionItem::_amslEntryAltChanged);
-    connect(this,                               &SimpleMissionItem::terrainAltitudeChanged, this, &SimpleMissionItem::_amslEntryAltChanged);
-    connect(this,                               &SimpleMissionItem::amslEntryAltChanged,    this, &SimpleMissionItem::amslExitAltChanged);
+    connect(&_missionItem._param7Fact, &Fact::valueChanged, this, &SimpleMissionItem::_amslEntryAltChanged);
+    connect(this, &SimpleMissionItem::altitudeFrameChanged, this, &SimpleMissionItem::_amslEntryAltChanged);
+    connect(this, &SimpleMissionItem::terrainAltitudeChanged, this, &SimpleMissionItem::_amslEntryAltChanged);
+    connect(this, &SimpleMissionItem::amslEntryAltChanged, this, &SimpleMissionItem::amslExitAltChanged);
 
-    connect(this, &SimpleMissionItem::wizardModeChanged,                                    this, &SimpleMissionItem::readyForSaveStateChanged);
+    connect(this, &SimpleMissionItem::wizardModeChanged, this, &SimpleMissionItem::readyForSaveStateChanged);
 
     // These are coordinate lat/lon values, they must emit coordinateChanged signal
-    connect(&_missionItem._param5Fact,          &Fact::valueChanged,                        this, &SimpleMissionItem::_sendCoordinateChanged);
-    connect(&_missionItem._param6Fact,          &Fact::valueChanged,                        this, &SimpleMissionItem::_sendCoordinateChanged);
+    connect(&_missionItem._param5Fact, &Fact::valueChanged, this, &SimpleMissionItem::_sendCoordinateChanged);
+    connect(&_missionItem._param6Fact, &Fact::valueChanged, this, &SimpleMissionItem::_sendCoordinateChanged);
 
-    connect(&_missionItem._param1Fact,          &Fact::valueChanged,                        this, &SimpleMissionItem::_possibleAdditionalTimeDelayChanged);
-    connect(&_missionItem._param1Fact,          &Fact::valueChanged,                        this, &SimpleMissionItem::_possibleLoiterDistanceChanged);
-    connect(&_missionItem._param4Fact,          &Fact::valueChanged,                        this, &SimpleMissionItem::_possibleVehicleYawChanged);
+    connect(&_missionItem._param1Fact, &Fact::valueChanged, this, &SimpleMissionItem::_possibleAdditionalTimeDelayChanged);
+    connect(&_missionItem._param1Fact, &Fact::valueChanged, this, &SimpleMissionItem::_possibleLoiterDistanceChanged);
+    connect(&_missionItem._param4Fact, &Fact::valueChanged, this, &SimpleMissionItem::_possibleVehicleYawChanged);
 
     // For NAV_LOITER_X commands, they must emit a radiusChanged signal
-    connect(&_missionItem._param2Fact,          &Fact::valueChanged,                        this, &SimpleMissionItem::_possibleRadiusChanged);
-    connect(&_missionItem._param3Fact,          &Fact::valueChanged,                        this, &SimpleMissionItem::_possibleRadiusChanged);
-    connect(&_missionItem._param3Fact,          &Fact::valueChanged,                        this, &SimpleMissionItem::_possibleLoiterDistanceChanged);
+    connect(&_missionItem._param2Fact, &Fact::valueChanged, this, &SimpleMissionItem::_possibleRadiusChanged);
+    connect(&_missionItem._param3Fact, &Fact::valueChanged, this, &SimpleMissionItem::_possibleRadiusChanged);
+    connect(&_missionItem._param3Fact, &Fact::valueChanged, this, &SimpleMissionItem::_possibleLoiterDistanceChanged);
 
     // Exit coordinate is the same as entrance coordinate
-    connect(this,                               &SimpleMissionItem::coordinateChanged,      this, &SimpleMissionItem::entryCoordinateChanged);
-    connect(this,                               &SimpleMissionItem::coordinateChanged,      this, &SimpleMissionItem::exitCoordinateChanged);
+    connect(this, &SimpleMissionItem::coordinateChanged, this, &SimpleMissionItem::entryCoordinateChanged);
+    connect(this, &SimpleMissionItem::coordinateChanged, this, &SimpleMissionItem::exitCoordinateChanged);
 
     // The following changes may also change friendlyEditAllowed
-    connect(&_missionItem._autoContinueFact,    &Fact::valueChanged,                        this, &SimpleMissionItem::_sendFriendlyEditAllowedChanged);
-    connect(&_missionItem._commandFact,         &Fact::valueChanged,                        this, &SimpleMissionItem::_sendFriendlyEditAllowedChanged);
-    connect(&_missionItem._frameFact,           &Fact::valueChanged,                        this, &SimpleMissionItem::_sendFriendlyEditAllowedChanged);
+    connect(&_missionItem._autoContinueFact, &Fact::valueChanged, this, &SimpleMissionItem::_sendFriendlyEditAllowedChanged);
+    connect(&_missionItem._commandFact, &Fact::valueChanged, this, &SimpleMissionItem::_sendFriendlyEditAllowedChanged);
+    connect(&_missionItem._frameFact, &Fact::valueChanged, this, &SimpleMissionItem::_sendFriendlyEditAllowedChanged);
 
     // A command change triggers a number of other changes as well.
-    connect(&_missionItem._commandFact,         &Fact::valueChanged,                        this, &SimpleMissionItem::_setDefaultsForCommand);
-    connect(&_missionItem._commandFact,         &Fact::valueChanged,                        this, &SimpleMissionItem::commandNameChanged);
-    connect(&_missionItem._commandFact,         &Fact::valueChanged,                        this, &SimpleMissionItem::commandDescriptionChanged);
-    connect(&_missionItem._commandFact,         &Fact::valueChanged,                        this, &SimpleMissionItem::abbreviationChanged);
-    connect(&_missionItem._commandFact,         &Fact::valueChanged,                        this, &SimpleMissionItem::specifiesCoordinateChanged);
-    connect(&_missionItem._commandFact,         &Fact::valueChanged,                        this, &SimpleMissionItem::specifiesAltitudeOnlyChanged);
-    connect(&_missionItem._commandFact,         &Fact::valueChanged,                        this, &SimpleMissionItem::isStandaloneCoordinateChanged);
-    connect(&_missionItem._commandFact,         &Fact::valueChanged,                        this, &SimpleMissionItem::isLandCommandChanged);
-    connect(&_missionItem._commandFact,         &Fact::valueChanged,                        this, &SimpleMissionItem::isLoiterItemChanged);
-    connect(&_missionItem._commandFact,         &Fact::valueChanged,                        this, &SimpleMissionItem::showLoiterRadiusChanged);
-    connect(&_missionItem._commandFact,         &Fact::valueChanged,                        this, &SimpleMissionItem::loiterDistanceChanged);
+    connect(&_missionItem._commandFact, &Fact::valueChanged, this, &SimpleMissionItem::_setDefaultsForCommand);
+    connect(&_missionItem._commandFact, &Fact::valueChanged, this, &SimpleMissionItem::commandNameChanged);
+    connect(&_missionItem._commandFact, &Fact::valueChanged, this, &SimpleMissionItem::commandDescriptionChanged);
+    connect(&_missionItem._commandFact, &Fact::valueChanged, this, &SimpleMissionItem::abbreviationChanged);
+    connect(&_missionItem._commandFact, &Fact::valueChanged, this, &SimpleMissionItem::specifiesCoordinateChanged);
+    connect(&_missionItem._commandFact, &Fact::valueChanged, this, &SimpleMissionItem::specifiesAltitudeOnlyChanged);
+    connect(&_missionItem._commandFact, &Fact::valueChanged, this, &SimpleMissionItem::isStandaloneCoordinateChanged);
+    connect(&_missionItem._commandFact, &Fact::valueChanged, this, &SimpleMissionItem::isLandCommandChanged);
+    connect(&_missionItem._commandFact, &Fact::valueChanged, this, &SimpleMissionItem::isLoiterItemChanged);
+    connect(&_missionItem._commandFact, &Fact::valueChanged, this, &SimpleMissionItem::showLoiterRadiusChanged);
+    connect(&_missionItem._commandFact, &Fact::valueChanged, this, &SimpleMissionItem::loiterDistanceChanged);
 
     // Whenever these properties change the ui model changes as well
-    connect(this,                               &SimpleMissionItem::commandChanged,         this, &SimpleMissionItem::_rebuildFacts);
-    connect(this,                               &SimpleMissionItem::rawEditChanged,         this, &SimpleMissionItem::_rebuildFacts);
-    connect(this,                               &SimpleMissionItem::previousVTOLModeChanged,this, &SimpleMissionItem::_rebuildFacts);
+    connect(this, &SimpleMissionItem::commandChanged, this, &SimpleMissionItem::_rebuildFacts);
+    connect(this, &SimpleMissionItem::rawEditChanged, this, &SimpleMissionItem::_rebuildFacts);
+    connect(this, &SimpleMissionItem::previousVTOLModeChanged, this, &SimpleMissionItem::_rebuildFacts);
 
     // The following changes must signal currentVTOLModeChanged to cause a MissionController recalc
-    connect(this,                               &SimpleMissionItem::commandChanged,         this, &SimpleMissionItem::_signalIfVTOLTransitionCommand);
-    connect(&_missionItem._param1Fact,          &Fact::valueChanged,                        this, &SimpleMissionItem::_signalIfVTOLTransitionCommand);
+    connect(this, &SimpleMissionItem::commandChanged, this, &SimpleMissionItem::_signalIfVTOLTransitionCommand);
+    connect(&_missionItem._param1Fact, &Fact::valueChanged, this, &SimpleMissionItem::_signalIfVTOLTransitionCommand);
 
     // These fact signals must alway signal out through SimpleMissionItem signals
-    connect(&_missionItem._commandFact,         &Fact::valueChanged,                        this, &SimpleMissionItem::_sendCommandChanged);
+    connect(&_missionItem._commandFact, &Fact::valueChanged, this, &SimpleMissionItem::_sendCommandChanged);
 
     // Propogate signals from MissionItem up to SimpleMissionItem
-    connect(&_missionItem,                      &MissionItem::sequenceNumberChanged,        this, &SimpleMissionItem::sequenceNumberChanged);
-    connect(&_missionItem,                      &MissionItem::specifiedFlightSpeedChanged,  this, &SimpleMissionItem::specifiedFlightSpeedChanged);
+    connect(&_missionItem, &MissionItem::sequenceNumberChanged, this, &SimpleMissionItem::sequenceNumberChanged);
+    connect(&_missionItem, &MissionItem::specifiedFlightSpeedChanged, this, &SimpleMissionItem::specifiedFlightSpeedChanged);
 
-    connect(_missionController,                 &MissionController::plannedHomePositionChanged, this, &SimpleMissionItem::_amslEntryAltChanged);
-    connect(_missionController,                 &MissionController::plannedHomePositionChanged, this, &SimpleMissionItem::_amslExitAltChanged);
+    connect(_missionController, &MissionController::plannedHomePositionChanged, this, &SimpleMissionItem::_amslEntryAltChanged);
+    connect(_missionController, &MissionController::plannedHomePositionChanged, this, &SimpleMissionItem::_amslExitAltChanged);
 }
 
 void SimpleMissionItem::_setupMetaData(void)
@@ -205,13 +207,13 @@ void SimpleMissionItem::_setupMetaData(void)
         _altitudeMetaData->setRawIncrement(1);
         _altitudeMetaData->setDecimalPlaces(1);
         _altitudeMetaData->setRawUserMin(0.0);
-        _altitudeMetaData->setRawUserMax(121.92); // 400 feet
+        _altitudeMetaData->setRawUserMax(121.92);  // 400 feet
 
         enumStrings.clear();
         enumValues.clear();
-        for (const MAV_CMD command: MissionCommandTree::instance()->allCommandIds()) {
+        for (const MAV_CMD command : MissionCommandTree::instance()->allCommandIds()) {
             enumStrings.append(MissionCommandTree::instance()->rawName(command));
-            enumValues.append(QVariant((int)command));
+            enumValues.append(QVariant((int) command));
         }
         _commandMetaData = new FactMetaData(FactMetaData::valueTypeUint32);
         _commandMetaData->setEnumInfo(enumStrings, enumValues);
@@ -221,7 +223,7 @@ void SimpleMissionItem::_setupMetaData(void)
 
         enumStrings.clear();
         enumValues.clear();
-        for (size_t i=0; i<sizeof(_rgMavFrameInfo)/sizeof(_rgMavFrameInfo[0]); i++) {
+        for (size_t i = 0; i < sizeof(_rgMavFrameInfo) / sizeof(_rgMavFrameInfo[0]); i++) {
             const struct EnumInfo_s* mavFrameInfo = &_rgMavFrameInfo[i];
 
             enumStrings.append(mavFrameInfo->label);
@@ -237,7 +239,6 @@ void SimpleMissionItem::_setupMetaData(void)
         _longitudeMetaData = new FactMetaData(FactMetaData::valueTypeDouble);
         _longitudeMetaData->setRawUnits("deg");
         _longitudeMetaData->setDecimalPlaces(7);
-
     }
 
     _missionItem._commandFact.setMetaData(_commandMetaData);
@@ -246,26 +247,24 @@ void SimpleMissionItem::_setupMetaData(void)
     _amslAltAboveTerrainFact.setMetaData(_altitudeMetaData);
 }
 
-SimpleMissionItem::~SimpleMissionItem()
-{
-}
+SimpleMissionItem::~SimpleMissionItem() {}
 
-void SimpleMissionItem::save(QJsonArray&  missionItems)
+void SimpleMissionItem::save(QJsonArray& missionItems)
 {
     QList<MissionItem*> items;
 
     appendMissionItems(items, this);
 
-    for (int i=0; i<items.count(); i++) {
+    for (int i = 0; i < items.count(); i++) {
         MissionItem* item = items[i];
         QJsonObject saveObject;
         item->save(saveObject);
         if (i == 0) {
             // This is the main simple item, save the alt/terrain data
             if (specifiesAltitude()) {
-                saveObject[_jsonAltitudeModeKey] =          _altitudeFrame;
-                saveObject[_jsonAltitudeKey] =              _altitudeFact.rawValue().toDouble();
-                saveObject[_jsonAMSLAltAboveTerrainKey] =   _amslAltAboveTerrainFact.rawValue().toDouble();
+                saveObject[_jsonAltitudeModeKey] = _altitudeFrame;
+                saveObject[_jsonAltitudeKey] = _altitudeFact.rawValue().toDouble();
+                saveObject[_jsonAMSLAltAboveTerrainKey] = _amslAltAboveTerrainFact.rawValue().toDouble();
             }
         }
         missionItems.append(saveObject);
@@ -273,7 +272,7 @@ void SimpleMissionItem::save(QJsonArray&  missionItems)
     }
 }
 
-bool SimpleMissionItem::load(QTextStream &loadStream)
+bool SimpleMissionItem::load(QTextStream& loadStream)
 {
     bool success;
     if ((success = _missionItem.load(loadStream))) {
@@ -310,7 +309,7 @@ bool SimpleMissionItem::load(const QJsonObject& json, int sequenceNumber, QStrin
                 return false;
             }
 
-            _altitudeFrame = (QGroundControlQmlGlobal::AltitudeFrame)(int)json[_jsonAltitudeModeKey].toDouble();
+            _altitudeFrame = (QGroundControlQmlGlobal::AltitudeFrame) (int) json[_jsonAltitudeModeKey].toDouble();
             _altitudeFact.setRawValue(JsonParsing::possibleNaNJsonValue(json[_jsonAltitudeKey]));
             _amslAltAboveTerrainFact.setRawValue(JsonParsing::possibleNaNJsonValue(json[_jsonAMSLAltAboveTerrainKey]));
         } else {
@@ -325,8 +324,7 @@ bool SimpleMissionItem::load(const QJsonObject& json, int sequenceNumber, QStrin
     _rebuildFacts();
 
     // Terrain-frame AMSL altitude, and calculated AMSL missing from the plan file, need a terrain query
-    const bool calcMissingAmsl =
-        (_altitudeFrame == QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain) && qIsNaN(_missionItem.param7());
+    const bool calcMissingAmsl = (_altitudeFrame == QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain) && qIsNaN(_missionItem.param7());
     if (specifiesAltitude() && ((_altitudeFrame == QGroundControlQmlGlobal::AltitudeFrameTerrain) || calcMissingAmsl)) {
         emit coordinateChanged(coordinate());
     }
@@ -338,7 +336,7 @@ bool SimpleMissionItem::load(const QJsonObject& json, int sequenceNumber, QStrin
 
 bool SimpleMissionItem::isStandaloneCoordinate(void) const
 {
-    const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, (MAV_CMD)command());
+    const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, (MAV_CMD) command());
     if (uiInfo) {
         return uiInfo->isStandaloneCoordinate();
     } else {
@@ -348,7 +346,7 @@ bool SimpleMissionItem::isStandaloneCoordinate(void) const
 
 bool SimpleMissionItem::specifiesCoordinate(void) const
 {
-    const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, (MAV_CMD)command());
+    const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, (MAV_CMD) command());
     if (uiInfo) {
         return uiInfo->specifiesCoordinate();
     } else {
@@ -358,7 +356,7 @@ bool SimpleMissionItem::specifiesCoordinate(void) const
 
 bool SimpleMissionItem::specifiesAltitudeOnly(void) const
 {
-    const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, (MAV_CMD)command());
+    const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, (MAV_CMD) command());
     if (uiInfo) {
         return uiInfo->specifiesAltitudeOnly();
     } else {
@@ -368,7 +366,7 @@ bool SimpleMissionItem::specifiesAltitudeOnly(void) const
 
 QString SimpleMissionItem::commandDescription(void) const
 {
-    const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, (MAV_CMD)command());
+    const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, (MAV_CMD) command());
     if (uiInfo) {
         return uiInfo->description();
     } else {
@@ -379,7 +377,7 @@ QString SimpleMissionItem::commandDescription(void) const
 
 QString SimpleMissionItem::commandName(void) const
 {
-    const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, (MAV_CMD)command());
+    const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, (MAV_CMD) command());
     if (uiInfo) {
         return uiInfo->friendlyName();
     } else {
@@ -390,10 +388,11 @@ QString SimpleMissionItem::commandName(void) const
 
 QString SimpleMissionItem::abbreviation() const
 {
-    if (homePosition())
+    if (homePosition()) {
         return tr("L");
+    }
 
-    switch(command()) {
+    switch (command()) {
     case MAV_CMD_NAV_TAKEOFF:
         return tr("Takeoff");
     case MAV_CMD_NAV_LAND:
@@ -452,19 +451,20 @@ void SimpleMissionItem::_rebuildTextFieldFacts(void)
             command = _missionItem.command();
         }
 
-        Fact*           rgParamFacts[7] =       { &_missionItem._param1Fact, &_missionItem._param2Fact, &_missionItem._param3Fact, &_missionItem._param4Fact, &_missionItem._param5Fact, &_missionItem._param6Fact, &_missionItem._param7Fact };
-        FactMetaData*   rgParamMetaData[7] =    { &_param1MetaData, &_param2MetaData, &_param3MetaData, &_param4MetaData, &_param5MetaData, &_param6MetaData, &_param7MetaData };
+        Fact* rgParamFacts[7] = {&_missionItem._param1Fact, &_missionItem._param2Fact, &_missionItem._param3Fact, &_missionItem._param4Fact,
+                                 &_missionItem._param5Fact, &_missionItem._param6Fact, &_missionItem._param7Fact};
+        FactMetaData* rgParamMetaData[7] = {&_param1MetaData, &_param2MetaData, &_param3MetaData, &_param4MetaData, &_param5MetaData, &_param6MetaData, &_param7MetaData};
 
         const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, command);
 
         if (uiInfo) {
-            for (int i=1; i<=7; i++) {
+            for (int i = 1; i <= 7; i++) {
                 bool showUI;
                 const MissionCmdParamInfo* paramInfo = uiInfo->getParamInfo(i, showUI);
 
                 if (showUI && paramInfo && paramInfo->enumStrings().count() == 0 && !paramInfo->nanUnchanged()) {
-                    Fact*               paramFact =     rgParamFacts[i-1];
-                    FactMetaData*       paramMetaData = rgParamMetaData[i-1];
+                    Fact* paramFact = rgParamFacts[i - 1];
+                    FactMetaData* paramMetaData = rgParamMetaData[i - 1];
 
                     paramFact->setName(paramInfo->label());
                     paramMetaData->setDecimalPlaces(paramInfo->decimalPlaces());
@@ -510,13 +510,14 @@ void SimpleMissionItem::_rebuildNaNFacts(void)
             command = _missionItem.command();
         }
 
-        Fact*           rgParamFacts[7] =       { &_missionItem._param1Fact, &_missionItem._param2Fact, &_missionItem._param3Fact, &_missionItem._param4Fact, &_missionItem._param5Fact, &_missionItem._param6Fact, &_missionItem._param7Fact };
-        FactMetaData*   rgParamMetaData[7] =    { &_param1MetaData, &_param2MetaData, &_param3MetaData, &_param4MetaData, &_param5MetaData, &_param6MetaData, &_param7MetaData };
+        Fact* rgParamFacts[7] = {&_missionItem._param1Fact, &_missionItem._param2Fact, &_missionItem._param3Fact, &_missionItem._param4Fact,
+                                 &_missionItem._param5Fact, &_missionItem._param6Fact, &_missionItem._param7Fact};
+        FactMetaData* rgParamMetaData[7] = {&_param1MetaData, &_param2MetaData, &_param3MetaData, &_param4MetaData, &_param5MetaData, &_param6MetaData, &_param7MetaData};
 
         const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, command);
 
         if (uiInfo) {
-            for (int i=1; i<=7; i++) {
+            for (int i = 1; i <= 7; i++) {
                 bool showUI;
                 const MissionCmdParamInfo* paramInfo = uiInfo->getParamInfo(i, showUI);
 
@@ -528,8 +529,8 @@ void SimpleMissionItem::_rebuildNaNFacts(void)
                         firmwareVehicle = _controllerVehicle;
                     }
 
-                    Fact*               paramFact =     rgParamFacts[i-1];
-                    FactMetaData*       paramMetaData = rgParamMetaData[i-1];
+                    Fact* paramFact = rgParamFacts[i - 1];
+                    FactMetaData* paramMetaData = rgParamMetaData[i - 1];
 
                     paramFact->setName(paramInfo->label());
                     paramMetaData->setDecimalPlaces(paramInfo->decimalPlaces());
@@ -567,7 +568,7 @@ bool SimpleMissionItem::specifiesAltitude(void) const
 
 bool SimpleMissionItem::isLoiterItem() const
 {
-    const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, (MAV_CMD)command());
+    const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, (MAV_CMD) command());
     if (uiInfo) {
         return uiInfo->isLoiterCommand();
     } else {
@@ -577,9 +578,7 @@ bool SimpleMissionItem::isLoiterItem() const
 
 bool SimpleMissionItem::showLoiterRadius() const
 {
-    const MissionCommandUIInfo *uiInfo =
-        MissionCommandTree::instance()->getUIInfo(
-            _controllerVehicle, _previousVTOLMode, MAV_CMD_NAV_LOITER_TIME);
+    const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, MAV_CMD_NAV_LOITER_TIME);
     bool showUI;
     uiInfo->getParamInfo(3, showUI);
 
@@ -621,23 +620,24 @@ void SimpleMissionItem::_rebuildComboBoxFacts(void)
     } else {
         _ignoreDirtyChangeSignals = true;
 
-        Fact*           rgParamFacts[7] =       { &_missionItem._param1Fact, &_missionItem._param2Fact, &_missionItem._param3Fact, &_missionItem._param4Fact, &_missionItem._param5Fact, &_missionItem._param6Fact, &_missionItem._param7Fact };
-        FactMetaData*   rgParamMetaData[7] =    { &_param1MetaData, &_param2MetaData, &_param3MetaData, &_param4MetaData, &_param5MetaData, &_param6MetaData, &_param7MetaData };
+        Fact* rgParamFacts[7] = {&_missionItem._param1Fact, &_missionItem._param2Fact, &_missionItem._param3Fact, &_missionItem._param4Fact,
+                                 &_missionItem._param5Fact, &_missionItem._param6Fact, &_missionItem._param7Fact};
+        FactMetaData* rgParamMetaData[7] = {&_param1MetaData, &_param2MetaData, &_param3MetaData, &_param4MetaData, &_param5MetaData, &_param6MetaData, &_param7MetaData};
 
         MAV_CMD command;
         if (_homePositionSpecialCase) {
             command = MAV_CMD_NAV_LAST;
         } else {
-            command = (MAV_CMD)this->command();
+            command = (MAV_CMD) this->command();
         }
 
-        for (int i=1; i<=7; i++) {
+        for (int i = 1; i <= 7; i++) {
             bool showUI;
             const MissionCmdParamInfo* paramInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, command)->getParamInfo(i, showUI);
 
             if (showUI && paramInfo && paramInfo->enumStrings().count() != 0) {
-                Fact*               paramFact =     rgParamFacts[i-1];
-                FactMetaData*       paramMetaData = rgParamMetaData[i-1];
+                Fact* paramFact = rgParamFacts[i - 1];
+                FactMetaData* paramMetaData = rgParamMetaData[i - 1];
 
                 paramFact->setName(paramInfo->label());
                 paramMetaData->setDecimalPlaces(paramInfo->decimalPlaces());
@@ -830,7 +830,7 @@ SimpleMissionItem::ReadyForSaveState SimpleMissionItem::readyForSaveState(void) 
         return NotReadyForSaveData;
     }
 
-    bool terrainReady =  !specifiesAltitude() || !qIsNaN(_missionItem._param7Fact.rawValue().toDouble());
+    bool terrainReady = !specifiesAltitude() || !qIsNaN(_missionItem._param7Fact.rawValue().toDouble());
     return terrainReady ? ReadyForSave : NotReadyForSaveTerrain;
 }
 
@@ -844,18 +844,15 @@ void SimpleMissionItem::_setDefaultsForCommand(void)
 
     // Params 5/6 of a known command without a coordinate are not lat/lon and must not carry across. A new item has
     // no command yet and keeps the coordinate it was given.
-    const MissionCommandUIInfo* previousUIInfo =
-        MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, _commandBeforeChange);
-    const bool previousCommandHadNoCoordinate =
-        previousUIInfo && !previousUIInfo->specifiesCoordinate() && !previousUIInfo->isStandaloneCoordinate();
+    const MissionCommandUIInfo* previousUIInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, _commandBeforeChange);
+    const bool previousCommandHadNoCoordinate = previousUIInfo && !previousUIInfo->specifiesCoordinate() && !previousUIInfo->isStandaloneCoordinate();
     _commandBeforeChange = _missionItem.command();
 
     if (!specifiesCoordinate() && !isStandaloneCoordinate()) {
         // No need to carry across previous lat/lon
         _missionItem._param5Fact.setRawValue(0);
         _missionItem._param6Fact.setRawValue(0);
-    } else if (previousCommandHadNoCoordinate || (_missionItem._param5Fact.rawValue().toDouble() == 0 &&
-                                                  _missionItem._param6Fact.rawValue().toDouble() == 0)) {
+    } else if (previousCommandHadNoCoordinate || (_missionItem._param5Fact.rawValue().toDouble() == 0 && _missionItem._param6Fact.rawValue().toDouble() == 0)) {
         // We switched from a command without a coordinate to a command with a coordinate. Use the hint.
         _missionItem._param5Fact.setRawValue(_mapCenterHint.latitude());
         _missionItem._param6Fact.setRawValue(_mapCenterHint.longitude());
@@ -881,12 +878,13 @@ void SimpleMissionItem::_setDefaultsForCommand(void)
     MAV_CMD command = static_cast<MAV_CMD>(this->command());
     const MissionCommandUIInfo* uiInfo = MissionCommandTree::instance()->getUIInfo(_controllerVehicle, _previousVTOLMode, command);
     if (uiInfo) {
-        for (int i=1; i<=7; i++) {
+        for (int i = 1; i <= 7; i++) {
             bool showUI;
             const MissionCmdParamInfo* paramInfo = uiInfo->getParamInfo(i, showUI);
             if (paramInfo) {
-                Fact* rgParamFacts[7] = { &_missionItem._param1Fact, &_missionItem._param2Fact, &_missionItem._param3Fact, &_missionItem._param4Fact, &_missionItem._param5Fact, &_missionItem._param6Fact, &_missionItem._param7Fact };
-                rgParamFacts[paramInfo->param()-1]->setRawValue(paramInfo->defaultValue());
+                Fact* rgParamFacts[7] = {&_missionItem._param1Fact, &_missionItem._param2Fact, &_missionItem._param3Fact, &_missionItem._param4Fact,
+                                         &_missionItem._param5Fact, &_missionItem._param6Fact, &_missionItem._param7Fact};
+                rgParamFacts[paramInfo->param() - 1]->setRawValue(paramInfo->defaultValue());
             }
         }
     }
@@ -932,10 +930,11 @@ void SimpleMissionItem::setRadius(double radius)
 {
     if (isLoiterItem()) {
         const MAV_CMD command = static_cast<MAV_CMD>(this->command());
-        if (command == MAV_CMD_NAV_LOITER_TO_ALT)
+        if (command == MAV_CMD_NAV_LOITER_TO_ALT) {
             _missionItem.setParam2(radius);
-        else
+        } else {
             _missionItem.setParam3(radius);
+        }
     }
 }
 
@@ -1024,16 +1023,16 @@ void SimpleMissionItem::_updateOptionalSections(void)
         _speedSection->setAvailable(true);
     }
 
-    connect(_cameraSection, &CameraSection::dirtyChanged,                   this, &SimpleMissionItem::_sectionDirtyChanged);
-    connect(_cameraSection, &CameraSection::itemCountChanged,               this, &SimpleMissionItem::_updateLastSequenceNumber);
-    connect(_cameraSection, &CameraSection::availableChanged,               this, &SimpleMissionItem::specifiedGimbalYawChanged);
-    connect(_cameraSection, &CameraSection::availableChanged,               this, &SimpleMissionItem::specifiedGimbalPitchChanged);
-    connect(_cameraSection, &CameraSection::specifiedGimbalPitchChanged,    this, &SimpleMissionItem::specifiedGimbalPitchChanged);
-    connect(_cameraSection, &CameraSection::specifiedGimbalYawChanged,      this, &SimpleMissionItem::specifiedGimbalYawChanged);
+    connect(_cameraSection, &CameraSection::dirtyChanged, this, &SimpleMissionItem::_sectionDirtyChanged);
+    connect(_cameraSection, &CameraSection::itemCountChanged, this, &SimpleMissionItem::_updateLastSequenceNumber);
+    connect(_cameraSection, &CameraSection::availableChanged, this, &SimpleMissionItem::specifiedGimbalYawChanged);
+    connect(_cameraSection, &CameraSection::availableChanged, this, &SimpleMissionItem::specifiedGimbalPitchChanged);
+    connect(_cameraSection, &CameraSection::specifiedGimbalPitchChanged, this, &SimpleMissionItem::specifiedGimbalPitchChanged);
+    connect(_cameraSection, &CameraSection::specifiedGimbalYawChanged, this, &SimpleMissionItem::specifiedGimbalYawChanged);
 
-    connect(_speedSection,  &SpeedSection::dirtyChanged,                this, &SimpleMissionItem::_sectionDirtyChanged);
-    connect(_speedSection,  &SpeedSection::itemCountChanged,            this, &SimpleMissionItem::_updateLastSequenceNumber);
-    connect(_speedSection,  &SpeedSection::specifiedFlightSpeedChanged, this, &SimpleMissionItem::specifiedFlightSpeedChanged);
+    connect(_speedSection, &SpeedSection::dirtyChanged, this, &SimpleMissionItem::_sectionDirtyChanged);
+    connect(_speedSection, &SpeedSection::itemCountChanged, this, &SimpleMissionItem::_updateLastSequenceNumber);
+    connect(_speedSection, &SpeedSection::specifiedFlightSpeedChanged, this, &SimpleMissionItem::specifiedFlightSpeedChanged);
 
     emit cameraSectionChanged(_cameraSection);
     emit speedSectionChanged(_speedSection);
@@ -1096,7 +1095,8 @@ void SimpleMissionItem::setMissionFlightStatus(MissionFlightStatus_t& missionFli
     VisualMissionItem::setMissionFlightStatus(missionFlightStatus);
 
     // If speed and/or gimbal are not specifically set on this item. Then use the flight status values as initial defaults should a user turn them on.
-    if (_speedSection->available() && !_speedSection->specifyFlightSpeed() && !QGC::fuzzyCompare(_speedSection->flightSpeed()->rawValue().toDouble(), missionFlightStatus.vehicleSpeed)) {
+    if (_speedSection->available() && !_speedSection->specifyFlightSpeed() &&
+        !QGC::fuzzyCompare(_speedSection->flightSpeed()->rawValue().toDouble(), missionFlightStatus.vehicleSpeed)) {
         _speedSection->flightSpeed()->setRawValue(missionFlightStatus.vehicleSpeed);
     }
     if (_cameraSection->available() && !_cameraSection->specifyGimbal()) {

@@ -61,13 +61,16 @@ def check(request, format_repo, monkeypatch):
     return run
 
 
-def test_unrelated_legacy_formatting_is_ignored(format_repo, check) -> None:
+def test_unchanged_formatting_in_changed_file(format_repo, check) -> None:
     source = format_repo / LEGACY_PATH
     changed = "#include <string>\n" + LEGACY
     source.write_text(changed)
-    assert check(LEGACY_PATH) == 0
+    assert check(LEGACY_PATH) == (0 if check.entry_point == "analyze" else 1)
     assert check(LEGACY_PATH, fix=True) == 0
-    assert source.read_text() == changed
+    if check.entry_point == "analyze":
+        assert source.read_text() == changed
+    else:
+        assert "int legacy() { return 1; }" in source.read_text()
 
 
 def test_fix_formats_only_changed_lines(format_repo, check) -> None:
@@ -75,7 +78,10 @@ def test_fix_formats_only_changed_lines(format_repo, check) -> None:
     source.write_text(LEGACY + "\nint  added( ){return 2;}\n")
     assert check(LEGACY_PATH) == 1
     assert check(LEGACY_PATH, fix=True) == 0
-    assert source.read_text().startswith(LEGACY)
+    if check.entry_point == "analyze":
+        assert source.read_text().startswith(LEGACY)
+    else:
+        assert "int legacy() { return 1; }" in source.read_text()
     assert "int  added" not in source.read_text()
     assert check(LEGACY_PATH) == 0
 
@@ -85,7 +91,7 @@ def test_committed_changes_since_merge_base_are_checked(format_repo, check) -> N
     source = format_repo / LEGACY_PATH
     source.write_text("#include <string>\n" + LEGACY)
     git(format_repo, "commit", "-q", "-am", "Add include")
-    assert check(LEGACY_PATH, base="master") == 0
+    assert check(LEGACY_PATH, base="master") == (0 if check.entry_point == "analyze" else 1)
     source.write_text(source.read_text() + "\nint  added( ){return 2;}\n")
     git(format_repo, "commit", "-q", "-am", "Add badly formatted function")
     assert check(LEGACY_PATH, base="master") == 1
@@ -113,21 +119,16 @@ def test_coding_style_example_is_checked_completely(format_repo, check) -> None:
     assert "int legacy() { return 1; }" in source.read_text()
 
 
-def test_deletion_only_change_is_skipped(format_repo, check) -> None:
+def test_deletion_only_change(format_repo, check) -> None:
     source = format_repo / LEGACY_PATH
     source.write_text(LEGACY.removeprefix("#include <vector>\n"))
-    assert check(LEGACY_PATH) == 0
+    assert check(LEGACY_PATH) == (0 if check.entry_point == "analyze" else 1)
 
 
-def test_invalid_base_fails_closed(format_repo, check, capfd) -> None:
+def test_analyze_without_usable_base_checks_whole_files(format_repo, monkeypatch, capfd) -> None:
     (format_repo / LEGACY_PATH).write_text("#include <string>\n" + LEGACY)
-    if check.entry_point == "analyze":
-        # Without a usable base analyze.py checks whole files, including the legacy formatting.
-        assert check(base="missing-ref") == 1
-        assert "checking everything" in capfd.readouterr().err
-    else:
-        assert check(LEGACY_PATH, base="missing-ref") == 1
-        assert "clang-format check failed" in capfd.readouterr().err
+    assert run_analyze(monkeypatch, base="missing-ref") == 1
+    assert "checking everything" in capfd.readouterr().err
 
 
 def test_analyze_all_and_explicit_paths_check_whole_files(format_repo, monkeypatch) -> None:

@@ -10,6 +10,7 @@ QmlUnitsConversion::QmlUnitsConversion(QObject* parent)
     : QObject(parent)
 {
     UnitsSettings* const unitsSettings = SettingsManager::instance()->unitsSettings();
+    // clang-format off
     const QList<Fact*> unitsFacts = {
         unitsSettings->horizontalDistanceUnits(),
         unitsSettings->verticalDistanceUnits(),
@@ -17,6 +18,7 @@ QmlUnitsConversion::QmlUnitsConversion(QObject* parent)
         unitsSettings->weightUnits(),
         unitsSettings->speedUnits(),
     };
+    // clang-format on
 
     for (Fact* const fact : unitsFacts) {
         (void) connect(fact, &Fact::rawValueChanged, this, [this, fact]() {

@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <cstdint>
+
 #include <mavlink.h>
 
 #ifdef QGC_MAVLINK_SEED_GENERATOR

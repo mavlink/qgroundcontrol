@@ -7,18 +7,13 @@ class QImage;
 class ElevationProvider : public MapProvider
 {
 protected:
-    ElevationProvider(const QString &mapName, const QString &referrer, const QString &imageFormat, quint32 averageSize,
-                      MapProvider::MapStyle mapType)
-        : MapProvider(
-            mapName,
-            referrer,
-            imageFormat,
-            averageSize,
-            mapType) {}
+    ElevationProvider(const QString& mapName, const QString& referrer, const QString& imageFormat, quint32 averageSize, MapProvider::MapStyle mapType)
+        : MapProvider(mapName, referrer, imageFormat, averageSize, mapType)
+    {}
 
 public:
     bool isElevationProvider() const final { return true; }
-    virtual QByteArray serialize(const QByteArray &image) const = 0;
+    virtual QByteArray serialize(const QByteArray& image) const = 0;
 };
 
 /// \brief QGC's own terrain pyramid: Copernicus GLO-30 (GLO-90 where GLO-30 has no cell) as

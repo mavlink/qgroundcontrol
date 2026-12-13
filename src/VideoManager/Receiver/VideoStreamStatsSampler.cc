@@ -16,8 +16,7 @@ bool VideoStreamStatsSampler::reset()
     return _publish(VideoStreamStats());
 }
 
-bool VideoStreamStatsSampler::sample(const VideoStreamStatsMeter::Counters& counters, VideoStreamStats stats,
-                                     const RecordingPlan* recording)
+bool VideoStreamStatsSampler::sample(const VideoStreamStatsMeter::Counters& counters, VideoStreamStats stats, const RecordingPlan* recording)
 {
     const qint64 recordingMs = recording ? recording->recordingMs() : -1;
     stats.recordingMs = recordingMs;

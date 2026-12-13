@@ -126,8 +126,7 @@ protected:
     bool openSettingsPage(const QString& pageName);
 
     /// Drags \a button between two window positions in steps, as a hand does
-    void dragMouse(const QPoint& from, const QPoint& to, Qt::MouseButton button = Qt::LeftButton,
-                   Qt::KeyboardModifiers modifiers = Qt::NoModifier);
+    void dragMouse(const QPoint& from, const QPoint& to, Qt::MouseButton button = Qt::LeftButton, Qt::KeyboardModifiers modifiers = Qt::NoModifier);
 
     /// Wait up to \a timeoutMs for a QGCPopupDialog whose title contains
     /// \a titleSubstring to become visible. Matches against the dialog title
@@ -166,8 +165,7 @@ protected:
     /// Verify an arbitrary property of a visible item found by \a objectName,
     /// waiting up to 2 seconds for bindings to settle. Fails the test if the
     /// item is missing, the property does not exist, or the value never matches.
-    bool verifyProperty(const QString& objectName, const char* propertyName, const QVariant& expectedValue,
-                        const QString& context);
+    bool verifyProperty(const QString& objectName, const char* propertyName, const QVariant& expectedValue, const QString& context);
 
     /// Verify that an item found by \a objectName is present-and-visible
     /// (\a expectedVisible true) or absent/hidden (false), waiting up to
@@ -210,8 +208,7 @@ protected:
     ///
     /// \a body may use QVERIFY2/QFAIL; on failure the lambda returns early and
     /// teardown still runs via the scope guard.
-    void runWithMockLink(const std::function<MockLink*()>& factory,
-                         const std::function<void(QPointer<MockLink>, Vehicle*)>& body);
+    void runWithMockLink(const std::function<MockLink*()>& factory, const std::function<void(QPointer<MockLink>, Vehicle*)>& body);
 
     /// Disconnect a MockLink and wait for the active vehicle to clear.
     /// Safe to call with a null pointer. Always call before closeUIWindow() so
@@ -247,6 +244,5 @@ private:
     /// converts to false/"" which would make false/empty expectations pass
     /// vacuously), then wait up to 2 seconds for the property to match.
     /// Exposed publicly as verifyProperty().
-    bool _verifyItemProperty(const QString& objectName, const char* propertyName, const QVariant& expectedValue,
-                             const QString& context);
+    bool _verifyItemProperty(const QString& objectName, const char* propertyName, const QVariant& expectedValue, const QString& context);
 };

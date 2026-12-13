@@ -16,7 +16,7 @@ QGC_LOGGING_CATEGORY(FollowMeLog, "API.FollowMe")
 
 Q_APPLICATION_STATIC(FollowMe, _followMeInstance);
 
-FollowMe::FollowMe(QObject *parent)
+FollowMe::FollowMe(QObject* parent)
     : QObject(parent)
     , _gcsMotionReportTimer(new QTimer(this))
 {
@@ -34,7 +34,7 @@ FollowMe::~FollowMe()
     // qCDebug(FollowMeLog) << Q_FUNC_INFO << this;
 }
 
-FollowMe *FollowMe::instance()
+FollowMe* FollowMe::instance()
 {
     return _followMeInstance();
 }
@@ -90,8 +90,7 @@ void FollowMe::_disableFollowSend()
 
 void FollowMe::_sendGCSMotionReport()
 {
-    const auto observation =
-        GPSManager::instance()->positionManager()->acceptedObservation(GPSObservation::PositionUse::Motion);
+    const auto observation = GPSManager::instance()->positionManager()->acceptedObservation(GPSObservation::PositionUse::Motion);
     if (!observation) {
         return;
     }
@@ -164,13 +163,13 @@ void FollowMe::_sendGCSMotionReport()
     }
 }
 
-void FollowMe::_vehicleAdded(Vehicle *vehicle)
+void FollowMe::_vehicleAdded(Vehicle* vehicle)
 {
     (void) connect(vehicle, &Vehicle::flightModeChanged, this, &FollowMe::_enableIfVehicleInFollow);
     _enableIfVehicleInFollow();
 }
 
-void FollowMe::_vehicleRemoved(Vehicle *vehicle)
+void FollowMe::_vehicleRemoved(Vehicle* vehicle)
 {
     (void) disconnect(vehicle, &Vehicle::flightModeChanged, this, &FollowMe::_enableIfVehicleInFollow);
     _enableIfVehicleInFollow();
@@ -196,7 +195,7 @@ void FollowMe::_enableIfVehicleInFollow()
     _disableFollowSend();
 }
 
-bool FollowMe::_isFollowFlightMode(const Vehicle *vehicle, const QString &flightMode)
+bool FollowMe::_isFollowFlightMode(const Vehicle* vehicle, const QString& flightMode)
 {
     return (flightMode.compare(vehicle->followFlightMode()) == 0);
 }

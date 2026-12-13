@@ -6,6 +6,7 @@
 #include <QtCore/QString>
 
 namespace NTRIPErrors {
+
 Q_NAMESPACE
 
 enum class NTRIPError

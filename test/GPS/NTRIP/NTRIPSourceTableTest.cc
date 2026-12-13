@@ -69,8 +69,7 @@ void NTRIPSourceTableTest::_updateDistancesAll()
     const auto change = changes.takeFirst();
     QCOMPARE(qvariant_cast<QModelIndex>(change[0]), model.index(0, 0));
     QCOMPARE(qvariant_cast<QModelIndex>(change[1]), model.index(1, 0));
-    QCOMPARE(qvariant_cast<QList<int>>(change[2]),
-             (QList<int>{NTRIPSourceTableModel::DistanceKmRole, NTRIPSourceTableModel::DetailsRole}));
+    QCOMPARE(qvariant_cast<QList<int>>(change[2]), (QList<int>{NTRIPSourceTableModel::DistanceKmRole, NTRIPSourceTableModel::DetailsRole}));
     // The source keeps caster order; the sorted view puts the nearest mountpoint first.
     QCOMPARE(mountpoints(model), (QStringList{QStringLiteral("NYC"), QStringLiteral("LON")}));
     QCOMPARE(mountpoints(sorted), (QStringList{QStringLiteral("LON"), QStringLiteral("NYC")}));
@@ -96,8 +95,7 @@ void NTRIPSourceTableTest::_singleMountpointDistanceNotification()
         const auto change = changes.takeFirst();
         QCOMPARE(qvariant_cast<QModelIndex>(change[0]), model.index(0, 0));
         QCOMPARE(qvariant_cast<QModelIndex>(change[1]), model.index(0, 0));
-        QCOMPARE(qvariant_cast<QList<int>>(change[2]),
-                 (QList<int>{NTRIPSourceTableModel::DistanceKmRole, NTRIPSourceTableModel::DetailsRole}));
+        QCOMPARE(qvariant_cast<QList<int>>(change[2]), (QList<int>{NTRIPSourceTableModel::DistanceKmRole, NTRIPSourceTableModel::DetailsRole}));
         const double distance = model.data(model.index(0, 0), NTRIPSourceTableModel::DistanceKmRole).toDouble();
         QCOMPARE(distance, coordinate.isValid() ? coordinate.distanceTo(QGeoCoordinate(40, -74)) / 1000 : -1.0);
     }
@@ -166,11 +164,9 @@ void NTRIPSourceTableTest::_rolesAreReadOnlyProperties()
     QCOMPARE(model.rowCount(), 1);
     const auto index = model.index(0, 0);
     QCOMPARE(model.data(index, NTRIPSourceTableModel::MountpointRole).toString(), QStringLiteral("MP1"));
-    QCOMPARE(model.data(index, NTRIPSourceTableModel::DetailsRole).toString(),
-             QStringLiteral("RTCM 3.2 · GPS · DEU · 9600 bps"));
+    QCOMPARE(model.data(index, NTRIPSourceTableModel::DetailsRole).toString(), QStringLiteral("RTCM 3.2 · GPS · DEU · 9600 bps"));
     model.updateDistances(QGeoCoordinate(52, 13));
-    QCOMPARE(model.data(index, NTRIPSourceTableModel::DetailsRole).toString(),
-             QStringLiteral("RTCM 3.2 · GPS · DEU · 9600 bps · 0.0 km"));
+    QCOMPARE(model.data(index, NTRIPSourceTableModel::DetailsRole).toString(), QStringLiteral("RTCM 3.2 · GPS · DEU · 9600 bps · 0.0 km"));
     QVERIFY(!(model.flags(index) & Qt::ItemIsEditable));
     QVERIFY(!model.setData(index, QStringLiteral("changed"), NTRIPSourceTableModel::MountpointRole));
     QCOMPARE(model.data(index, NTRIPSourceTableModel::MountpointRole).toString(), QStringLiteral("MP1"));
@@ -196,8 +192,7 @@ void NTRIPSourceTableTest::_coordinateValidity()
     QFETCH(QString, latitude);
     QFETCH(QString, longitude);
     QFETCH(bool, known);
-    auto mountpoint = NTRIPMountpoint::fromSourceTableLine(
-        QStringLiteral("STR;TEST;Id;RTCM 3.2;;2;GPS;NET;USA;%1;%2;0;1;gen;none;B;N;4800").arg(latitude, longitude));
+    auto mountpoint = NTRIPMountpoint::fromSourceTableLine(QStringLiteral("STR;TEST;Id;RTCM 3.2;;2;GPS;NET;USA;%1;%2;0;1;gen;none;B;N;4800").arg(latitude, longitude));
     QVERIFY(mountpoint);
     mountpoint->updateDistance(QGeoCoordinate(40, -74));
     QCOMPARE(mountpoint->distanceKm >= 0, known);

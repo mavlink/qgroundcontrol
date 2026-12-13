@@ -4,7 +4,8 @@
 
 struct APMPlaneMode
 {
-    enum Mode : uint32_t {
+    enum Mode : uint32_t
+    {
         // clang-format off
         MANUAL        = 0,
         CIRCLE        = 1,
@@ -42,17 +43,25 @@ class ArduPlaneFirmwarePlugin : public APMFirmwarePlugin
     Q_OBJECT
 
 public:
-    explicit ArduPlaneFirmwarePlugin(QObject *parent = nullptr);
+    explicit ArduPlaneFirmwarePlugin(QObject* parent = nullptr);
     ~ArduPlaneFirmwarePlugin();
 
-    QString offlineEditingParamFile(Vehicle *vehicle) const override { Q_UNUSED(vehicle); return QStringLiteral(":/FirmwarePlugin/APM/Plane.OfflineEditing.params"); }
-    QString autoDisarmParameter(Vehicle *vehicle) const override { Q_UNUSED(vehicle); return QStringLiteral("LAND_DISARMDELAY"); }
+    QString offlineEditingParamFile(Vehicle* vehicle) const override
+    {
+        Q_UNUSED(vehicle);
+        return QStringLiteral(":/FirmwarePlugin/APM/Plane.OfflineEditing.params");
+    }
+    QString autoDisarmParameter(Vehicle* vehicle) const override
+    {
+        Q_UNUSED(vehicle);
+        return QStringLiteral("LAND_DISARMDELAY");
+    }
     int remapParamNameHigestMinorVersionNumber(int majorVersionNumber) const override;
-    const FirmwarePlugin::remapParamNameMajorVersionMap_t &paramNameRemapMajorVersionMap() const override { return _remapParamName; }
+    const FirmwarePlugin::remapParamNameMajorVersionMap_t& paramNameRemapMajorVersionMap() const override { return _remapParamName; }
     QString pauseFlightMode() const override;
     QString takeOffFlightMode() const override;
     QString stabilizedFlightMode() const override;
-    void updateAvailableFlightModes(FlightModeList &modeList) override;
+    void updateAvailableFlightModes(FlightModeList& modeList) override;
 
 protected:
     uint32_t _convertToCustomFlightModeEnum(uint32_t val) const override;
@@ -86,5 +95,5 @@ protected:
 
 private:
     static bool _remapParamNameIntialized;
-    static FirmwarePlugin::remapParamNameMajorVersionMap_t  _remapParamName;
+    static FirmwarePlugin::remapParamNameMajorVersionMap_t _remapParamName;
 };

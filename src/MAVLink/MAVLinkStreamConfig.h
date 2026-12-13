@@ -10,7 +10,7 @@ class MAVLinkStreamConfig
 public:
     using SetMessageIntervalCb = std::function<void(int messageId, int rate)>;
 
-    MAVLinkStreamConfig(const SetMessageIntervalCb &messageIntervalCb);
+    MAVLinkStreamConfig(const SetMessageIntervalCb& messageIntervalCb);
     ~MAVLinkStreamConfig();
 
     void setHighRateRateAndAttitude();
@@ -20,14 +20,17 @@ public:
     void restoreDefaults();
 
     void gotSetMessageIntervalAck();
+
 private:
-    enum class State {
+    enum class State
+    {
         Idle,
         RestoringDefaults,
         Configuring
     };
 
-    struct DesiredStreamRate {
+    struct DesiredStreamRate
+    {
         const int messageId = 0;
         const int rate = 0;
     };

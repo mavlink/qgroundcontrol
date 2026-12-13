@@ -1,10 +1,8 @@
 #include "APMLoggingComponent.h"
 
-APMLoggingComponent::APMLoggingComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent)
+APMLoggingComponent::APMLoggingComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent)
     : VehicleComponent(vehicle, autopilot, AutoPilotPlugin::UnknownVehicleComponent, parent)
-{
-
-}
+{}
 
 QString APMLoggingComponent::vehicleConfigJson() const
 {

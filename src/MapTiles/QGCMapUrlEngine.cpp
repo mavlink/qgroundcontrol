@@ -1,11 +1,9 @@
 #include "QGCMapUrlEngine.h"
 
-#include "QGCTileSet.h"
-
 #include <chrono>
 
-#include <QtCore/QtMinMax>
 #include <QtCore/QUrl>
+#include <QtCore/QtMinMax>
 
 #include "BingMapProvider.h"
 #include "ElevationMapProvider.h"
@@ -13,12 +11,14 @@
 #include "GenericMapProvider.h"
 #include "GoogleMapProvider.h"
 #include "MapboxMapProvider.h"
-#include "TianDiTuProvider.h"
 #include "QGCLoggingCategory.h"
+#include "QGCTileSet.h"
+#include "TianDiTuProvider.h"
 
 QGC_LOGGING_CATEGORY(QGCMapUrlEngineLog, "MapTiles.QGCMapUrlEngine")
 
 namespace {
+
 // Keep pooled sockets warm across sparse tile/terrain fetches; Qt 6.11 otherwise reaps idle ones after 2 min.
 constexpr int kConnectionCacheExpirySecs = 300;
 constexpr std::chrono::seconds kTcpKeepAliveIdle{60};
@@ -36,6 +36,7 @@ constexpr const char* kTileUserAgent = "Mozilla/5.0 (X11; Linux x86_64; rv:109.0
 #else
 constexpr const char* kTileUserAgent = "Qt Location based application";
 #endif
+
 }  // namespace
 
 QNetworkRequest UrlFactory::getNetworkRequest(int mapId, int x, int y, int zoom)
@@ -244,7 +245,7 @@ QString UrlFactory::getProviderTypeFromMapId(int mapId)
         return QString();
     }
 
-    for (const SharedMapProvider &provider : _providers) {
+    for (const SharedMapProvider& provider : _providers) {
         if (provider->getMapId() == mapId) {
             return provider->getMapName();
         }
@@ -260,7 +261,7 @@ SharedMapProvider UrlFactory::getMapProviderFromMapId(int mapId)
         return nullptr;
     }
 
-    for (const SharedMapProvider &provider : _providers) {
+    for (const SharedMapProvider& provider : _providers) {
         if (provider->getMapId() == mapId) {
             return provider;
         }
@@ -276,7 +277,7 @@ SharedMapProvider UrlFactory::getMapProviderFromProviderType(QStringView type)
         return nullptr;
     }
 
-    for (const SharedMapProvider &provider : _providers) {
+    for (const SharedMapProvider& provider : _providers) {
         if (provider->getMapName() == type) {
             return provider;
         }
@@ -292,7 +293,7 @@ int UrlFactory::getMapIdFromProviderType(QStringView type)
         return -1;
     }
 
-    for (const SharedMapProvider &provider : _providers) {
+    for (const SharedMapProvider& provider : _providers) {
         if (provider->getMapName() == type) {
             return provider->getMapId();
         }
@@ -305,7 +306,7 @@ int UrlFactory::getMapIdFromProviderType(QStringView type)
 QStringList UrlFactory::getElevationProviderTypes()
 {
     QStringList types;
-    for (const SharedMapProvider &provider : _providers) {
+    for (const SharedMapProvider& provider : _providers) {
         if (provider->isElevationProvider()) {
             types.append(provider->getMapName());
         }
@@ -317,7 +318,7 @@ QStringList UrlFactory::getElevationProviderTypes()
 QStringList UrlFactory::getProviderTypes()
 {
     QStringList types;
-    for (const SharedMapProvider &provider : _providers) {
+    for (const SharedMapProvider& provider : _providers) {
         types.append(provider->getMapName());
     }
 
@@ -330,7 +331,7 @@ QString UrlFactory::providerTypeFromCacheId(int cacheId)
         return QString();
     }
 
-    for (const SharedMapProvider &provider : _providers) {
+    for (const SharedMapProvider& provider : _providers) {
         if (provider->cacheId() == cacheId) {
             return provider->getMapName();
         }
@@ -346,7 +347,7 @@ int UrlFactory::cacheIdFromProviderType(QStringView type)
         return -1;
     }
 
-    for (const SharedMapProvider &provider : _providers) {
+    for (const SharedMapProvider& provider : _providers) {
         if (provider->getMapName() == type) {
             return provider->cacheId();
         }
@@ -368,6 +369,5 @@ QString UrlFactory::getTileHash(QStringView type, int x, int y, int z)
     if (cacheId < 0) {
         return QString();
     }
-    return QString::asprintf("%0*d%0*d%0*d%0*d", kHashCacheIdDigits, cacheId, kHashXYDigits, x, kHashXYDigits, y,
-                             kHashZoomDigits, z);
+    return QString::asprintf("%0*d%0*d%0*d%0*d", kHashCacheIdDigits, cacheId, kHashXYDigits, x, kHashXYDigits, y, kHashZoomDigits, z);
 }

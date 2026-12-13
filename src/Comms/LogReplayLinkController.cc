@@ -5,7 +5,7 @@
 
 QGC_LOGGING_CATEGORY(LogReplayLinkControllerLog, "Comms.LogReplayLinkController")
 
-LogReplayLinkController::LogReplayLinkController(QObject *parent)
+LogReplayLinkController::LogReplayLinkController(QObject* parent)
     : QObject(parent)
 {
     qCDebug(LogReplayLinkControllerLog) << this;
@@ -16,7 +16,7 @@ LogReplayLinkController::~LogReplayLinkController()
     qCDebug(LogReplayLinkControllerLog) << this;
 }
 
-void LogReplayLinkController::setLink(LogReplayLink *link)
+void LogReplayLinkController::setLink(LogReplayLink* link)
 {
     if (_link) {
         (void) QObject::disconnect(_link, nullptr, this, nullptr);  // link signals -> this

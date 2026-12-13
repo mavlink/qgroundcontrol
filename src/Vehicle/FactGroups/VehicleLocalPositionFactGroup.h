@@ -16,17 +16,17 @@ class VehicleLocalPositionFactGroup : public FactGroup
     // clang-format on
 
 public:
-    explicit VehicleLocalPositionFactGroup(QObject *parent = nullptr);
+    explicit VehicleLocalPositionFactGroup(QObject* parent = nullptr);
 
-    Fact *x() { return &_xFact; }
-    Fact *y() { return &_yFact; }
-    Fact *z() { return &_zFact; }
-    Fact *vx() { return &_vxFact; }
-    Fact *vy() { return &_vyFact; }
-    Fact *vz() { return &_vzFact; }
+    Fact* x() { return &_xFact; }
+    Fact* y() { return &_yFact; }
+    Fact* z() { return &_zFact; }
+    Fact* vx() { return &_vxFact; }
+    Fact* vy() { return &_vyFact; }
+    Fact* vz() { return &_vzFact; }
 
     // Overrides from FactGroup
-    void handleMessage(Vehicle *vehicle, const mavlink_message_t &message) final;
+    void handleMessage(Vehicle* vehicle, const mavlink_message_t& message) final;
 
 private:
     Fact _xFact = Fact(0, QStringLiteral("x"), FactMetaData::valueTypeDouble);

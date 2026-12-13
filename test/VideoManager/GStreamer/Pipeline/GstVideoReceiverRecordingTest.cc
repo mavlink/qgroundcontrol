@@ -2,9 +2,10 @@
 
 #include <atomic>
 #include <cerrno>
-#include <gst/video/video-event.h>
 #include <memory>
 #include <optional>
+
+#include <gst/video/video-event.h>
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
@@ -45,11 +46,8 @@ enum class RecordingEnd
 QString recordingProblem(const QString& path)
 {
     QString failure;
-    const int frames =
-        GstTest::countPlayableFrames(path, failure, path.endsWith(QLatin1String(".mkv")) ? "matroskademux" : "qtdemux");
-    return (frames >= kMinRecordedFrames)
-               ? QString()
-               : QStringLiteral("%1: %2 frames recorded %3").arg(path).arg(frames).arg(failure);
+    const int frames = GstTest::countPlayableFrames(path, failure, path.endsWith(QLatin1String(".mkv")) ? "matroskademux" : "qtdemux");
+    return (frames >= kMinRecordedFrames) ? QString() : QStringLiteral("%1: %2 frames recorded %3").arg(path).arg(frames).arg(failure);
 }
 
 GstPadProbeReturn countRecordingKeyframeRequests([[maybe_unused]] GstPad* pad, GstPadProbeInfo* info, gpointer data)
@@ -64,8 +62,7 @@ GstPadProbeReturn countRecordingKeyframeRequests([[maybe_unused]] GstPad* pad, G
 /// Keeps the stream from the decoder while the flag passed as data is set, so that the decoder shows no frame.
 GstPadProbeReturn starveDecoder([[maybe_unused]] GstPad* pad, [[maybe_unused]] GstPadProbeInfo* info, gpointer data)
 {
-    return static_cast<std::atomic<bool>*>(data)->load(std::memory_order_relaxed) ? GST_PAD_PROBE_DROP
-                                                                                  : GST_PAD_PROBE_OK;
+    return static_cast<std::atomic<bool>*>(data)->load(std::memory_order_relaxed) ? GST_PAD_PROBE_DROP : GST_PAD_PROBE_OK;
 }
 
 /// Keeps the stream's keyframes from the recorder while held, as a camera that sends none for a while.
@@ -79,8 +76,7 @@ GstPadProbeReturn dropHeldKeyframes([[maybe_unused]] GstPad* pad, GstPadProbeInf
 {
     auto* const hold = static_cast<KeyframeHold*>(data);
     const GstBuffer* const buffer = GST_PAD_PROBE_INFO_BUFFER(info);
-    if (buffer && !GST_BUFFER_FLAG_IS_SET(buffer, GST_BUFFER_FLAG_DELTA_UNIT) &&
-        hold->held.load(std::memory_order_relaxed)) {
+    if (buffer && !GST_BUFFER_FLAG_IS_SET(buffer, GST_BUFFER_FLAG_DELTA_UNIT) && hold->held.load(std::memory_order_relaxed)) {
         hold->dropped.fetch_add(1, std::memory_order_relaxed);
         return GST_PAD_PROBE_DROP;
     }
@@ -121,9 +117,7 @@ GstBuffer* withoutParameterSets(GstBuffer* buffer)
     gst_buffer_unmap(buffer, &map);
 
     GstBuffer* const stripped = gst_buffer_new_memdup(kept.constData(), static_cast<gsize>(kept.size()));
-    (void) gst_buffer_copy_into(stripped, buffer,
-                                static_cast<GstBufferCopyFlags>(GST_BUFFER_COPY_FLAGS | GST_BUFFER_COPY_TIMESTAMPS), 0,
-                                static_cast<gsize>(-1));
+    (void) gst_buffer_copy_into(stripped, buffer, static_cast<GstBufferCopyFlags>(GST_BUFFER_COPY_FLAGS | GST_BUFFER_COPY_TIMESTAMPS), 0, static_cast<gsize>(-1));
     return stripped;
 }
 
@@ -156,10 +150,8 @@ GstPadProbeReturn failSyncAtEnd(GstPad* pad, GstPadProbeInfo* info, [[maybe_unus
         return GST_PAD_PROBE_OK;
     }
     const GStreamer::GstElementPtr fileSink = GStreamer::adoptElement(gst_pad_get_parent_element(pad));
-    const GStreamer::GErrorPtr error = GStreamer::adoptError(
-        g_error_new_literal(GST_RESOURCE_ERROR, GST_RESOURCE_ERROR_WRITE, "Error while writing to file."));
-    (void) gst_element_post_message(fileSink.get(),
-                                    gst_message_new_error(GST_OBJECT(fileSink.get()), error.get(), g_strerror(ENOSPC)));
+    const GStreamer::GErrorPtr error = GStreamer::adoptError(g_error_new_literal(GST_RESOURCE_ERROR, GST_RESOURCE_ERROR_WRITE, "Error while writing to file."));
+    (void) gst_element_post_message(fileSink.get(), gst_message_new_error(GST_OBJECT(fileSink.get()), error.get(), g_strerror(ENOSPC)));
     return GST_PAD_PROBE_DROP;
 }
 
@@ -212,22 +204,17 @@ void GstVideoReceiverRecordingTest::_testDecoderFailureKeepsRecording()
     // A replacement that gets no frame shows none, and so counts as failed when it posts an error too.
     std::atomic<bool> starved{givenUp};
     GStreamer::PadProbe starveProbe;
-    QVERIFY(stream.probeBranchHead(starveProbe, GStreamer::PipelineBranch::Decoding, "valve", "sink",
-                                   GST_PAD_PROBE_TYPE_BUFFER, starveDecoder, &starved));
+    QVERIFY(stream.probeBranchHead(starveProbe, GStreamer::PipelineBranch::Decoding, "valve", "sink", GST_PAD_PROBE_TYPE_BUFFER, starveDecoder, &starved));
     const auto currentDecoder = [&stream] {
         GStreamer::GstElementPtr decoder;
-        (void) runOnPipeline(stream.receiver.get(), [&decoder](GstElement* pipeline) {
-            decoder = GstTest::findByFactory(pipeline, "decodebin3");
-        });
+        (void) runOnPipeline(stream.receiver.get(), [&decoder](GstElement* pipeline) { decoder = GstTest::findByFactory(pipeline, "decodebin3"); });
         return decoder;
     };
 
     const QRegularExpression decoderError(QStringLiteral("^Decoder error from .*injected decoder failure"));
     const int failures = givenUp ? (DecodingBranch::kMaxDecoderRestarts + 1) : 1;
     if (givenUp) {
-        expectLogMessage(
-            "Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-            QRegularExpression(QStringLiteral("^Video stream without a picture:.*injected decoder failure")));
+        expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Video stream without a picture:.*injected decoder failure")));
     }
     // Held, so that the decoder that replaces it can't get its address.
     GStreamer::GstElementPtr failing = currentDecoder();
@@ -263,8 +250,7 @@ void GstVideoReceiverRecordingTest::_testDecoderFailureKeepsRecording()
     QVERIFY2(stream.stateSpy.isEmpty(), "A failing decoder restarted the stream");
     QCOMPARE(stream.receiver->state(), State::Streaming);
     QVERIFY(stream.recordingFinishedSpy.isEmpty());
-    QVERIFY_TRUE_WAIT(stream.receiver->stats().decoderRestarts == (givenUp ? DecodingBranch::kMaxDecoderRestarts : 1),
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(stream.receiver->stats().decoderRestarts == (givenUp ? DecodingBranch::kMaxDecoderRestarts : 1), TestTimeout::mediumMs());
     QVERIFY(stream.receiver->stats().recordingMs >= 0);
     QVERIFY_TRUE_WAIT(stream.receiver->stats().recordingBytes > 0, TestTimeout::mediumMs());
 
@@ -289,11 +275,9 @@ void GstVideoReceiverRecordingTest::_testUndecodableStreamIsRecorded()
         }
     });
 
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Video stream without a picture:.*H\\.265")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Video stream without a picture:.*H\\.265")));
 
-    Receiver stream(loopbackUri(QLatin1StringView("udp265"), 0), /*autoReconnect=*/false, kWatchdogTimeout,
-                    QString::fromLatin1(GstTest::kH265Stream));
+    Receiver stream(loopbackUri(QLatin1StringView("udp265"), 0), /*autoReconnect=*/false, kWatchdogTimeout, QString::fromLatin1(GstTest::kH265Stream));
     QVERIFY2(stream.sender.error().isEmpty(), qPrintable(stream.sender.error()));
     stream.window.show();
     stream.receiver->setVideoOutput(stream.output);
@@ -318,11 +302,9 @@ void GstVideoReceiverRecordingTest::_testUndecodableStreamIsRecorded()
 
 void GstVideoReceiverRecordingTest::_testCodecMp4CannotHoldIsRecordedAsMatroska()
 {
-    GSTTEST_SKIP_UNLESS_FACTORIES("videotestsrc", "avenc_mpeg2video", "mpegtsmux", "tsdemux", "matroskamux",
-                                  "matroskademux");
+    GSTTEST_SKIP_UNLESS_FACTORIES("videotestsrc", "avenc_mpeg2video", "mpegtsmux", "tsdemux", "matroskamux", "matroskademux");
 
-    Receiver stream(GstReceiverTimings{.recordingPartDuration = std::chrono::seconds(1)},
-                    loopbackUri(QLatin1StringView("mpegts"), 0));
+    Receiver stream(GstReceiverTimings{.recordingPartDuration = std::chrono::seconds(1)}, loopbackUri(QLatin1StringView("mpegts"), 0));
     stream.receiver->setActive(true);
     QVERIFY(stream.waitForState(State::Connecting));
     // MPEG-2 video, which neither MP4 nor MOV holds, as an MPEG-TS camera of that kind sends it.
@@ -337,8 +319,7 @@ void GstVideoReceiverRecordingTest::_testCodecMp4CannotHoldIsRecordedAsMatroska(
 
     // The recording goes into the container that holds the stream, in files named for it: the first one, and the
     // parts that follow.
-    const QStringList parts{_tempDir->filePath(QStringLiteral("mpeg2.mkv")),
-                            _tempDir->filePath(QStringLiteral("mpeg2_part2.mkv"))};
+    const QStringList parts{_tempDir->filePath(QStringLiteral("mpeg2.mkv")), _tempDir->filePath(QStringLiteral("mpeg2_part2.mkv"))};
     const QString asked = _tempDir->filePath(QStringLiteral("mpeg2.mp4"));
     stream.receiver->startRecording(asked, FileFormat::Mp4);
     QVERIFY_SIGNAL_COUNT_WAIT(stream.recordingStartedSpy, parts.size(), TestTimeout::mediumMs());
@@ -396,8 +377,7 @@ void GstVideoReceiverRecordingTest::_testReconnectResumesRecordingInNextPart()
 void GstVideoReceiverRecordingTest::_testLongRecordingContinuesInNextPart()
 {
     // Parts of three groups of pictures, which the worker looks for often enough to end them on time.
-    Receiver stream(GstReceiverTimings{.watchdogInterval = std::chrono::milliseconds(100),
-                                       .recordingPartDuration = std::chrono::milliseconds(500)});
+    Receiver stream(GstReceiverTimings{.watchdogInterval = std::chrono::milliseconds(100), .recordingPartDuration = std::chrono::milliseconds(500)});
     // Without the jitter buffer, which may drop a late packet: every frame sent is to reach a file.
     VideoReceiver::Config config = stream.receiver->config();
     config.lowLatency = true;
@@ -405,8 +385,7 @@ void GstVideoReceiverRecordingTest::_testLongRecordingContinuesInNextPart()
     QVERIFY(stream.startStreaming());
 
     const QString path = _tempDir->filePath(QStringLiteral("long.mp4"));
-    const QStringList parts{path, _tempDir->filePath(QStringLiteral("long_part2.mp4")),
-                            _tempDir->filePath(QStringLiteral("long_part3.mp4"))};
+    const QStringList parts{path, _tempDir->filePath(QStringLiteral("long_part2.mp4")), _tempDir->filePath(QStringLiteral("long_part3.mp4"))};
     QVERIFY(stream.record(path));
     QVERIFY_SIGNAL_COUNT_WAIT(stream.recordingStartedSpy, parts.size(), TestTimeout::mediumMs());
     QVERIFY(stream.receiver->recording());
@@ -440,10 +419,9 @@ void GstVideoReceiverRecordingTest::_testFileSwitchRequestsOneKeyframe()
     GStreamer::PadProbe requestProbe;
     GStreamer::PadProbe keyframeProbe;
     // Where the recording branch's requests leave it, and where the stream enters its recorder.
-    QVERIFY(stream.probeBranchHead(requestProbe, GStreamer::PipelineBranch::Recording, "queue", "sink",
-                                   GST_PAD_PROBE_TYPE_EVENT_UPSTREAM, countRecordingKeyframeRequests, &requests));
-    QVERIFY(stream.probeBranchHead(keyframeProbe, GStreamer::PipelineBranch::Recording, "valve", "sink",
-                                   GST_PAD_PROBE_TYPE_BUFFER, dropHeldKeyframes, &keyframes));
+    QVERIFY(
+        stream.probeBranchHead(requestProbe, GStreamer::PipelineBranch::Recording, "queue", "sink", GST_PAD_PROBE_TYPE_EVENT_UPSTREAM, countRecordingKeyframeRequests, &requests));
+    QVERIFY(stream.probeBranchHead(keyframeProbe, GStreamer::PipelineBranch::Recording, "valve", "sink", GST_PAD_PROBE_TYPE_BUFFER, dropHeldKeyframes, &keyframes));
 
     QVERIFY(stream.record(_tempDir->filePath(QStringLiteral("first.mp4"))));
     QCOMPARE(requests.load(), 1);
@@ -524,8 +502,7 @@ void GstVideoReceiverRecordingTest::_testRecordingLeavesFileBeforeHeaderSpaceRun
     // The stream waits in front of the recorder until its muxer is set up.
     GStreamer::PadProbe streamHold;
     QVERIFY(stream.probeBranchHead(
-        streamHold, GStreamer::PipelineBranch::Recording, "valve", "src",
-        static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BLOCK | GST_PAD_PROBE_TYPE_BUFFER),
+        streamHold, GStreamer::PipelineBranch::Recording, "valve", "src", static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BLOCK | GST_PAD_PROBE_TYPE_BUFFER),
         [](GstPad*, GstPadProbeInfo*, gpointer) { return GST_PAD_PROBE_OK; }, nullptr));
     const QString path = _tempDir->filePath(QStringLiteral("header.mp4"));
     stream.receiver->startRecording(path, FileFormat::Mp4);
@@ -580,8 +557,7 @@ void GstVideoReceiverRecordingTest::_testRecordingStartsAtKeyframeWithParameterS
     ParameterSetStrip strip;
     strip.keyframes.store(kStrippedKeyframes);
     GStreamer::PadProbe stripProbe;
-    QVERIFY(stream.probeBranchHead(stripProbe, GStreamer::PipelineBranch::Recording, "valve", "src",
-                                   GST_PAD_PROBE_TYPE_BUFFER, stripParameterSets, &strip));
+    QVERIFY(stream.probeBranchHead(stripProbe, GStreamer::PipelineBranch::Recording, "valve", "src", GST_PAD_PROBE_TYPE_BUFFER, stripParameterSets, &strip));
 
     const QString path = _tempDir->filePath(QStringLiteral("late-start.mkv"));
     QVERIFY(stream.record(path, FileFormat::Mkv));
@@ -608,12 +584,10 @@ void GstVideoReceiverRecordingTest::_testRecordingFailsWithoutKeyframeWithParame
     ParameterSetStrip strip;
     strip.keyframes.store(-1);
     GStreamer::PadProbe stripProbe;
-    QVERIFY(stream.probeBranchHead(stripProbe, GStreamer::PipelineBranch::Recording, "valve", "src",
-                                   GST_PAD_PROBE_TYPE_BUFFER, stripParameterSets, &strip));
+    QVERIFY(stream.probeBranchHead(stripProbe, GStreamer::PipelineBranch::Recording, "valve", "src", GST_PAD_PROBE_TYPE_BUFFER, stripParameterSets, &strip));
 
     // Nothing such a stream sends can start a file: the recording says so rather than go on recording nothing.
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^No keyframe to start the recording with")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^No keyframe to start the recording with")));
     const QString path = _tempDir->filePath(QStringLiteral("no-start.mp4"));
     stream.receiver->startRecording(path, FileFormat::Mp4);
     QVERIFY_SIGNAL_COUNT_WAIT(stream.errorSpy, 1, static_cast<int>(kStartTimeout.count()) + TestTimeout::mediumMs());
@@ -695,11 +669,9 @@ void GstVideoReceiverRecordingTest::_testSlowRecordingDoesNotStallDisplay()
 
     const QString path = _tempDir->filePath(QStringLiteral("slow.mp4"));
     QVERIFY(stream.record(path));
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Recording storage too slow")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Recording storage too slow")));
     // Whether the drained file closes before the finalize timeout depends on when the gate opens.
-    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Recording not finalized within")));
+    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Recording not finalized within")));
     QVERIFY(stream.blockRecorder(gate));
 
     // The backlog fills; the recording gives up on it instead of holding up the tee.
@@ -715,8 +687,7 @@ void GstVideoReceiverRecordingTest::_testSlowRecordingDoesNotStallDisplay()
 
     // The display keeps getting frames while the storage stays stuck.
     const int displayedBefore = displayed.load(std::memory_order_relaxed);
-    QVERIFY_TRUE_WAIT(displayed.load(std::memory_order_relaxed) >= (displayedBefore + kFrameRate),
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(displayed.load(std::memory_order_relaxed) >= (displayedBefore + kFrameRate), TestTimeout::mediumMs());
     QCOMPARE(stream.receiver->state(), State::Streaming);
     verifyExpectedLogMessage();
 
@@ -757,8 +728,7 @@ void GstVideoReceiverRecordingTest::_testStopRecordsFramesStillQueued()
     // Storage that takes nothing for a while: the frames wait in the queue.
     QVERIFY(stream.blockRecorder(gate));
     QVERIFY(gate->waitUntilReached(TestTimeout::mediumDuration()));
-    QVERIFY_TRUE_WAIT(queued.load(std::memory_order_relaxed) >= (recorded.load(std::memory_order_relaxed) + kFrameRate),
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(queued.load(std::memory_order_relaxed) >= (recorded.load(std::memory_order_relaxed) + kFrameRate), TestTimeout::mediumMs());
 
     stream.receiver->stopRecording();
     // The worker got to the request.
@@ -770,8 +740,7 @@ void GstVideoReceiverRecordingTest::_testStopRecordsFramesStillQueued()
     // The file ends behind what was queued when it was stopped, and is finalized.
     gate->release();
     QVERIFY_SIGNAL_COUNT_WAIT(stream.recordingFinishedSpy, 1, TestTimeout::mediumMs());
-    QVERIFY2(Receiver::lastFinished(stream.recordingFinishedSpy, 1).isEmpty(),
-             qPrintable(Receiver::lastFinished(stream.recordingFinishedSpy, 1)));
+    QVERIFY2(Receiver::lastFinished(stream.recordingFinishedSpy, 1).isEmpty(), qPrintable(Receiver::lastFinished(stream.recordingFinishedSpy, 1)));
     QVERIFY(recorded.load(std::memory_order_relaxed) >= queuedAtStop);
 }
 
@@ -858,22 +827,19 @@ void GstVideoReceiverRecordingTest::_testRecordingSwitchWithoutDisplay()
     QElapsedTimer clock;
     clock.start();
     switch (static_cast<RecordingEnd>(ending)) {
-        case RecordingEnd::Stopped:
-            stream.receiver->stopRecording();
-            break;
-        case RecordingEnd::RecorderError:
-            expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                             QRegularExpression(QStringLiteral("^Recording error: .*injected recorder failure")));
-            QVERIFY(stream.postError("filesink", GST_RESOURCE_ERROR, GST_RESOURCE_ERROR_WRITE,
-                                     "injected recorder failure"));
-            break;
-        case RecordingEnd::Deactivated:
-            stream.receiver->setActive(false);
-            break;
+    case RecordingEnd::Stopped:
+        stream.receiver->stopRecording();
+        break;
+    case RecordingEnd::RecorderError:
+        expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Recording error: .*injected recorder failure")));
+        QVERIFY(stream.postError("filesink", GST_RESOURCE_ERROR, GST_RESOURCE_ERROR_WRITE, "injected recorder failure"));
+        break;
+    case RecordingEnd::Deactivated:
+        stream.receiver->setActive(false);
+        break;
     }
     QVERIFY_SIGNAL_COUNT_WAIT(stream.recordingFinishedSpy, 2, TestTimeout::mediumMs());
-    QVERIFY2(clock.elapsed() < kFinalizeTimeoutMs,
-             qPrintable(QStringLiteral("The second recording closed after %1 ms").arg(clock.elapsed())));
+    QVERIFY2(clock.elapsed() < kFinalizeTimeoutMs, qPrintable(QStringLiteral("The second recording closed after %1 ms").arg(clock.elapsed())));
     QCOMPARE(Receiver::lastFinished(stream.recordingFinishedSpy, 0), second);
     QVERIFY_TRUE_WAIT(!stream.receiver->recording(), TestTimeout::shortMs());
     // A file that opened reports its error through recordingFinished() only.
@@ -903,15 +869,12 @@ void GstVideoReceiverRecordingTest::_testStreamEndClosesRecordingAtOnce()
         const GStreamer::GstElementPtr tee = GstTest::findByFactory(pipeline, "tee");
         const GStreamer::GstPadPtr teeSink = GStreamer::adoptPad(gst_element_get_static_pad(tee.get(), "sink"));
         const GStreamer::GstPadPtr sourcePad = GStreamer::adoptPad(gst_pad_get_peer(teeSink.get()));
-        (void) gst_pad_add_probe(
-            sourcePad.get(), GST_PAD_PROBE_TYPE_DATA_DOWNSTREAM,
-            [](GstPad*, GstPadProbeInfo*, gpointer) { return GST_PAD_PROBE_DROP; }, nullptr, nullptr);
+        (void) gst_pad_add_probe(sourcePad.get(), GST_PAD_PROBE_TYPE_DATA_DOWNSTREAM, [](GstPad*, GstPadProbeInfo*, gpointer) { return GST_PAD_PROBE_DROP; }, nullptr, nullptr);
         clock.start();
         (void) gst_pad_send_event(teeSink.get(), gst_event_new_eos());
     }));
     QVERIFY_SIGNAL_COUNT_WAIT(stream.recordingFinishedSpy, 1, TestTimeout::mediumMs());
-    QVERIFY2(clock.elapsed() < kFinalizeTimeoutMs,
-             qPrintable(QStringLiteral("The recording closed after %1 ms").arg(clock.elapsed())));
+    QVERIFY2(clock.elapsed() < kFinalizeTimeoutMs, qPrintable(QStringLiteral("The recording closed after %1 ms").arg(clock.elapsed())));
     QCOMPARE(Receiver::lastFinished(stream.recordingFinishedSpy, 0), path);
     QCOMPARE(Receiver::lastFinished(stream.recordingFinishedSpy, 1), QString());
     const QString problem = recordingProblem(path);
@@ -921,8 +884,7 @@ void GstVideoReceiverRecordingTest::_testStreamEndClosesRecordingAtOnce()
     QVERIFY(stream.receiver->recording());
     QVERIFY(stream.resumeSending());
     QVERIFY_SIGNAL_COUNT_WAIT(stream.recordingStartedSpy, 2, TestTimeout::mediumMs());
-    QCOMPARE(stream.recordingStartedSpy.constLast().constFirst().toString(),
-             _tempDir->filePath(QStringLiteral("ended_part2.mp4")));
+    QCOMPARE(stream.recordingStartedSpy.constLast().constFirst().toString(), _tempDir->filePath(QStringLiteral("ended_part2.mp4")));
     QCOMPARE(stream.recordingFinishedSpy.count(), 1);
     QVERIFY(stream.errorSpy.isEmpty());
 }
@@ -933,10 +895,8 @@ void GstVideoReceiverRecordingTest::_testRecordingErrorKeepsStreaming()
     QVERIFY(stream.startStreaming());
 
     // GStreamer adds follow-up errors (failed state change) whose number isn't ours to pin.
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Recording error: .*Could not open file")));
-    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Recording error:")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Recording error: .*Could not open file")));
+    ignoreLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Recording error:")));
     stream.receiver->startRecording(_tempDir->filePath(QStringLiteral("missing/unwritable.mp4")), FileFormat::Mp4);
     QVERIFY_SIGNAL_COUNT_WAIT(stream.errorSpy, 1, TestTimeout::mediumMs());
     QVERIFY_TRUE_WAIT(!stream.receiver->recording(), TestTimeout::shortMs());
@@ -978,15 +938,12 @@ void GstVideoReceiverRecordingTest::_testFullStorageNamedInRecordingError()
     QVERIFY(stream.record(path));
 
     const QString text = QStringLiteral("Error while writing to file.");
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Recording error:")));
-    QVERIFY(stream.postError("filesink", GST_RESOURCE_ERROR, code, qUtf8Printable(text),
-                             detailErrno ? g_strerror(detailErrno) : nullptr));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Recording error:")));
+    QVERIFY(stream.postError("filesink", GST_RESOURCE_ERROR, code, qUtf8Printable(text), detailErrno ? g_strerror(detailErrno) : nullptr));
     QVERIFY_SIGNAL_COUNT_WAIT(stream.recordingFinishedSpy, 1, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
     QCOMPARE(Receiver::lastFinished(stream.recordingFinishedSpy, 0), path);
-    QCOMPARE(Receiver::lastFinished(stream.recordingFinishedSpy, 1),
-             namedFull ? QStringLiteral("The storage is full.") : text);
+    QCOMPARE(Receiver::lastFinished(stream.recordingFinishedSpy, 1), namedFull ? QStringLiteral("The storage is full.") : text);
 }
 
 void GstVideoReceiverRecordingTest::_testFailedSyncAtEndFailsRecording()
@@ -1001,15 +958,12 @@ void GstVideoReceiverRecordingTest::_testFailedSyncAtEndFailsRecording()
     bool watched = false;
     QVERIFY(runOnPipeline(stream.receiver.get(), [&watched](GstElement* pipeline) {
         const GStreamer::GstElementPtr fileSink = GstTest::findByFactory(pipeline, "filesink");
-        const GStreamer::GstPadPtr fileSinkPad =
-            GStreamer::adoptPad(fileSink ? gst_element_get_static_pad(fileSink.get(), "sink") : nullptr);
-        watched = fileSinkPad &&
-                  gst_pad_add_probe(fileSinkPad.get(), GST_PAD_PROBE_TYPE_BUFFER, failSyncAtEnd, nullptr, nullptr);
+        const GStreamer::GstPadPtr fileSinkPad = GStreamer::adoptPad(fileSink ? gst_element_get_static_pad(fileSink.get(), "sink") : nullptr);
+        watched = fileSinkPad && gst_pad_add_probe(fileSinkPad.get(), GST_PAD_PROBE_TYPE_BUFFER, failSyncAtEnd, nullptr, nullptr);
     }));
     QVERIFY(watched);
 
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Recording error:")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Recording error:")));
     stream.receiver->stopRecording();
     QVERIFY_SIGNAL_COUNT_WAIT(stream.recordingFinishedSpy, 1, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
@@ -1032,15 +986,13 @@ void GstVideoReceiverRecordingTest::_testFailedRecordingStartLeavesBranchUsable(
     }));
     QVERIFY(nameTaken);
 
-    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Failed to add the recording sink")));
+    expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Failed to add the recording sink")));
     stream.receiver->startRecording(_tempDir->filePath(QStringLiteral("refused.mp4")), FileFormat::Mp4);
     QVERIFY_SIGNAL_COUNT_WAIT(stream.errorSpy, 1, TestTimeout::mediumMs());
     QVERIFY_TRUE_WAIT(!stream.receiver->recording(), TestTimeout::shortMs());
     verifyExpectedLogMessage();
 
-    QVERIFY(runOnPipeline(stream.receiver.get(),
-                          [nameTaken](GstElement* pipeline) { (void) gst_bin_remove(GST_BIN(pipeline), nameTaken); }));
+    QVERIFY(runOnPipeline(stream.receiver.get(), [nameTaken](GstElement* pipeline) { (void) gst_bin_remove(GST_BIN(pipeline), nameTaken); }));
     QVERIFY(stream.record(_tempDir->filePath(QStringLiteral("accepted.mp4"))));
 }
 
@@ -1084,8 +1036,7 @@ void GstVideoReceiverRecordingTest::_testDestroyWhileRecordingFinalizesFile()
     QElapsedTimer teardown;
     teardown.start();
     stream.receiver.reset();
-    QVERIFY2(teardown.elapsed() < TestTimeout::mediumMs(),
-             qPrintable(QStringLiteral("Destructor took %1 ms").arg(teardown.elapsed())));
+    QVERIFY2(teardown.elapsed() < TestTimeout::mediumMs(), qPrintable(QStringLiteral("Destructor took %1 ms").arg(teardown.elapsed())));
 
     const QString problem = recordingProblem(path);
     QVERIFY2(problem.isEmpty(), qPrintable(problem));
@@ -1094,9 +1045,7 @@ void GstVideoReceiverRecordingTest::_testDestroyWhileRecordingFinalizesFile()
 void GstVideoReceiverRecordingTest::_testDestroyWithHungRecorderIsBounded()
 {
     // The finalize timeout, then the receiver's margin for the pipeline to stop, then scheduling slack (more on CI).
-    const qint64 kMaxDestructionMs =
-        std::chrono::milliseconds(RecordingBranch::kFinalizeTimeout + std::chrono::seconds{2}).count() +
-        (2 * TestTimeout::shortMs());
+    const qint64 kMaxDestructionMs = std::chrono::milliseconds(RecordingBranch::kFinalizeTimeout + std::chrono::seconds{2}).count() + (2 * TestTimeout::shortMs());
 
     const auto gate = std::make_shared<Gate>();
     const auto releaseGate = qScopeGuard([gate] { gate->release(); });
@@ -1112,15 +1061,12 @@ void GstVideoReceiverRecordingTest::_testDestroyWithHungRecorderIsBounded()
         // Storage that never returns, as a hung network mount.
         QVERIFY(stream.blockRecorder(gate));
 
-        expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("^Recording not finalized within")));
-        expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("^Worker still busy after")));
+        expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Recording not finalized within")));
+        expectLogMessage("Video.GStreamer.GstVideoReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("^Worker still busy after")));
         QElapsedTimer teardown;
         teardown.start();
         stream.receiver.reset();
-        QVERIFY2(teardown.elapsed() < kMaxDestructionMs,
-                 qPrintable(QStringLiteral("Destructor took %1 ms").arg(teardown.elapsed())));
+        QVERIFY2(teardown.elapsed() < kMaxDestructionMs, qPrintable(QStringLiteral("Destructor took %1 ms").arg(teardown.elapsed())));
         verifyExpectedLogMessage();
         verifyExpectedLogMessage();
     }

@@ -31,8 +31,7 @@ bool checkScalar(const char* name, const std::array<uint8_t, sizeof(T)>& bytes, 
     }
     alignas(T) std::array<uint8_t, sizeof(T) + 2> encoded;
     encoded.fill(0xa5);
-    if (!LittleEndian::write(encoded, 1, *value) || encoded.front() != 0xa5 || encoded.back() != 0xa5 ||
-        !std::equal(bytes.begin(), bytes.end(), encoded.begin() + 1)) {
+    if (!LittleEndian::write(encoded, 1, *value) || encoded.front() != 0xa5 || encoded.back() != 0xa5 || !std::equal(bytes.begin(), bytes.end(), encoded.begin() + 1)) {
         std::cerr << name << ": incorrect unaligned scalar encoding or overwritten guard bytes\n";
         return false;
     }
@@ -48,8 +47,7 @@ bool checkScalar(const char* name, const std::array<uint8_t, sizeof(T)>& bytes, 
             return false;
         }
     }
-    for (const auto offset :
-         {std::size_t{1}, payload.size(), payload.size() + 1, (std::numeric_limits<std::size_t>::max)()}) {
+    for (const auto offset : {std::size_t{1}, payload.size(), payload.size() + 1, (std::numeric_limits<std::size_t>::max)()}) {
         if (LittleEndian::read<T>(payload, offset)) {
             std::cerr << name << ": accepted an invalid offset\n";
             return false;
@@ -79,25 +77,19 @@ static_assert(!LittleEndian::write({}, 0, uint64_t{1}));
 
 int main()
 {
-    const bool valid =
-        checkScalar<int8_t>("int8", {0x80}, -128) && checkScalar<uint8_t>("uint8", {0xfe}, 254) &&
-        checkScalar<int16_t>("int16", {0x2e, 0xfb}, -1234) && checkScalar<uint16_t>("uint16", {0x50, 0xc3}, 50000) &&
-        checkScalar<int32_t>("int32", {0xc0, 0x1d, 0xfe, 0xff}, -123456) &&
+    const bool valid = checkScalar<int8_t>("int8", {0x80}, -128) && checkScalar<uint8_t>("uint8", {0xfe}, 254) && checkScalar<int16_t>("int16", {0x2e, 0xfb}, -1234) &&
+        checkScalar<uint16_t>("uint16", {0x50, 0xc3}, 50000) && checkScalar<int32_t>("int32", {0xc0, 0x1d, 0xfe, 0xff}, -123456) &&
         checkScalar<uint32_t>("uint32", {0x00, 0x28, 0x6b, 0xee}, 4000000000u) &&
         checkScalar<int64_t>("int64", {0x35, 0xfb, 0x04, 0x8e, 0xe0, 0xfe, 0xff, 0xff}, -1234567890123LL) &&
-        checkScalar<uint64_t>("uint64", {0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x81}, 0x8102030405060708ULL) &&
-        checkScalar<float>("float", {0x00, 0x00, 0xc0, 0xbf}, -1.5f) &&
+        checkScalar<uint64_t>("uint64", {0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x81}, 0x8102030405060708ULL) && checkScalar<float>("float", {0x00, 0x00, 0xc0, 0xbf}, -1.5f) &&
         checkScalar<double>("double", {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf8, 0xbf}, -1.5) &&
         checkScalar<float>("float-subnormal", {0x01, 0x00, 0x00, 0x00}, std::numeric_limits<float>::denorm_min()) &&
-        checkScalar<double>("double-subnormal", {0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
-                            std::numeric_limits<double>::denorm_min()) &&
+        checkScalar<double>("double-subnormal", {0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}, std::numeric_limits<double>::denorm_min()) &&
         checkScalar<float>("float-negative-zero", {0x00, 0x00, 0x00, 0x80}, -0.0f) &&
         checkScalar<double>("double-negative-zero", {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80}, -0.0) &&
         checkScalar<float>("float-infinity", {0x00, 0x00, 0x80, 0x7f}, std::numeric_limits<float>::infinity()) &&
-        checkScalar<double>("double-infinity", {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf0, 0x7f},
-                            std::numeric_limits<double>::infinity()) &&
+        checkScalar<double>("double-infinity", {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf0, 0x7f}, std::numeric_limits<double>::infinity()) &&
         checkScalar<float>("float-nan", {0x01, 0x00, 0xc0, 0x7f}, std::numeric_limits<float>::quiet_NaN()) &&
-        checkScalar<double>("double-nan", {0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf8, 0x7f},
-                            std::numeric_limits<double>::quiet_NaN());
+        checkScalar<double>("double-nan", {0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf8, 0x7f}, std::numeric_limits<double>::quiet_NaN());
     return valid ? 0 : 1;
 }

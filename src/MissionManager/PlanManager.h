@@ -2,6 +2,7 @@
 
 #include <QtCore/QObject>
 #include <QtCore/QTimer>
+
 #include "MissionItem.h"
 #include "QGCMAVLink.h"
 
@@ -42,16 +43,17 @@ public:
     void removeAll(void);
 
     /// Error codes returned in error signal
-    typedef enum {
+    typedef enum
+    {
         InternalError,
-        AckTimeoutError,        ///< Timed out waiting for response from vehicle
-        ProtocolError,          ///< Incorrect protocol sequence from vehicle
-        RequestRangeError,      ///< Vehicle requested item out of range
-        ItemMismatchError,      ///< Vehicle returned item with seq # different than requested
-        VehicleAckError,        ///< Vehicle returned error in ack
-        MissingRequestsError,   ///< Vehicle did not request all items during write sequence
-        MaxRetryExceeded,       ///< Retry failed
-        MissionTypeMismatch,    ///< MAV_MISSION_TYPE does not match _planType
+        AckTimeoutError,       ///< Timed out waiting for response from vehicle
+        ProtocolError,         ///< Incorrect protocol sequence from vehicle
+        RequestRangeError,     ///< Vehicle requested item out of range
+        ItemMismatchError,     ///< Vehicle returned item with seq # different than requested
+        VehicleAckError,       ///< Vehicle returned error in ack
+        MissingRequestsError,  ///< Vehicle did not request all items during write sequence
+        MaxRetryExceeded,      ///< Retry failed
+        MissionTypeMismatch,   ///< MAV_MISSION_TYPE does not match _planType
     } ErrorCode_t;
 
     // These values are public so the unit test can set appropriate signal wait times
@@ -65,32 +67,34 @@ public:
     static constexpr int kTestAckTimeoutMs = 50;
 
 signals:
-    void newMissionItemsAvailable   (bool removeAllRequested);
-    void inProgressChanged          (bool inProgress);
-    void error                      (int errorCode, const QString& errorMsg);
-    void currentIndexChanged        (int currentIndex);
-    void lastCurrentIndexChanged    (int lastCurrentIndex);
-    void progressPctChanged         (double progressPercentPct);
-    void removeAllComplete          (bool error);
-    void sendComplete               (bool error);
-    void resumeMissionReady         (void);
-    void resumeMissionUploadFail    (void);
+    void newMissionItemsAvailable(bool removeAllRequested);
+    void inProgressChanged(bool inProgress);
+    void error(int errorCode, const QString& errorMsg);
+    void currentIndexChanged(int currentIndex);
+    void lastCurrentIndexChanged(int lastCurrentIndex);
+    void progressPctChanged(double progressPercentPct);
+    void removeAllComplete(bool error);
+    void sendComplete(bool error);
+    void resumeMissionReady(void);
+    void resumeMissionUploadFail(void);
 
 private slots:
     void _mavlinkMessageReceived(const mavlink_message_t& message);
     void _ackTimeout(void);
 
 protected:
-    typedef enum {
-        AckNone,            ///< State machine is idle
-        AckMissionCount,    ///< MISSION_COUNT message expected
-        AckMissionItem,     ///< MISSION_ITEM expected
-        AckMissionRequest,  ///< MISSION_REQUEST is expected, or MISSION_ACK to end sequence
-        AckMissionClearAll, ///< MISSION_CLEAR_ALL sent, MISSION_ACK is expected
-        AckGuidedItem,      ///< MISSION_ACK expected in response to ArduPilot guided mode single item send
+    typedef enum
+    {
+        AckNone,             ///< State machine is idle
+        AckMissionCount,     ///< MISSION_COUNT message expected
+        AckMissionItem,      ///< MISSION_ITEM expected
+        AckMissionRequest,   ///< MISSION_REQUEST is expected, or MISSION_ACK to end sequence
+        AckMissionClearAll,  ///< MISSION_CLEAR_ALL sent, MISSION_ACK is expected
+        AckGuidedItem,       ///< MISSION_ACK expected in response to ArduPilot guided mode single item send
     } AckType_t;
 
-    typedef enum {
+    typedef enum
+    {
         TransactionNone,
         TransactionRead,
         TransactionWrite,
@@ -123,24 +127,24 @@ protected:
     QString _planTypeString(void);
 
 protected:
-    Vehicle*            _vehicle =              nullptr;
-    MAV_MISSION_TYPE    _planType;
+    Vehicle* _vehicle = nullptr;
+    MAV_MISSION_TYPE _planType;
 
-    QTimer*             _ackTimeoutTimer =      nullptr;
-    AckType_t           _expectedAck;
-    int                 _retryCount;
+    QTimer* _ackTimeoutTimer = nullptr;
+    AckType_t _expectedAck;
+    int _retryCount;
 
-    TransactionType_t   _transactionInProgress;
-    bool                _resumeMission;
-    QList<int>          _itemIndicesToWrite;    ///< List of mission items which still need to be written to vehicle
-    QList<int>          _itemIndicesToRead;     ///< List of mission items which still need to be requested from vehicle
-    int                 _lastMissionRequest;    ///< Index of item last requested by MISSION_REQUEST
-    int                 _missionItemCountToRead;///< Count of all mission items to read
+    TransactionType_t _transactionInProgress;
+    bool _resumeMission;
+    QList<int> _itemIndicesToWrite;          ///< List of mission items which still need to be written to vehicle
+    QList<int> _itemIndicesToRead;           ///< List of mission items which still need to be requested from vehicle
+    int _lastMissionRequest;                 ///< Index of item last requested by MISSION_REQUEST
+    int _missionItemCountToRead;             ///< Count of all mission items to read
 
-    QList<MissionItem*> _missionItems;          ///< Set of mission items on vehicle
-    QList<MissionItem*> _writeMissionItems;     ///< Set of mission items currently being written to vehicle
-    int                 _currentMissionIndex;
-    int                 _lastCurrentIndex;
+    QList<MissionItem*> _missionItems;       ///< Set of mission items on vehicle
+    QList<MissionItem*> _writeMissionItems;  ///< Set of mission items currently being written to vehicle
+    int _currentMissionIndex;
+    int _lastCurrentIndex;
 
 private:
     void _setTransactionInProgress(TransactionType_t type);

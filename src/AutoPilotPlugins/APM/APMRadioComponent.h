@@ -9,7 +9,7 @@ class APMRadioComponent : public VehicleComponent
     Q_OBJECT
 
 public:
-    explicit APMRadioComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent = nullptr);
+    explicit APMRadioComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent = nullptr);
 
     QStringList setupCompleteChangedTriggerList() const final { return QStringList(); }
 
@@ -28,11 +28,13 @@ private:
     void _connectSetupTriggers();
 
     const QString _name = tr("Radio");
+    // clang-format off
     const QStringList _mapParams = {
         QStringLiteral("RCMAP_ROLL"),
         QStringLiteral("RCMAP_PITCH"),
         QStringLiteral("RCMAP_YAW"),
         QStringLiteral("RCMAP_THROTTLE")
     };
+    // clang-format on
     QList<Fact*> _triggerFacts;
 };

@@ -3,12 +3,12 @@
 /// @file QGCFileDownload.h
 /// @brief Unified file download utility with decompression, verification, and QML support
 
-#include "QGCNetworkHelper.h"
-
 #include <QtCore/QObject>
 #include <QtCore/QUrl>
 #include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QNetworkRequest>
+
+#include "QGCNetworkHelper.h"
 
 class QNetworkAccessManager;
 class QAbstractNetworkCache;
@@ -87,7 +87,8 @@ class QGCFileDownload : public QObject
 
 public:
     /// Download state
-    enum class State {
+    enum class State
+    {
         Idle,           ///< No download in progress
         Downloading,    ///< Actively downloading
         Decompressing,  ///< Decompressing downloaded file
@@ -98,15 +99,12 @@ public:
     };
     Q_ENUM(State)
 
-    explicit QGCFileDownload(QObject *parent = nullptr);
+    explicit QGCFileDownload(QObject* parent = nullptr);
     ~QGCFileDownload() override;
 
     // Property getters
     qreal progress() const { return _progress; }
-    bool isRunning() const {
-        return _state == State::Downloading || _state == State::Decompressing
-               || _state == State::Verifying;
-    }
+    bool isRunning() const { return _state == State::Downloading || _state == State::Decompressing || _state == State::Verifying; }
     QString errorString() const { return _errorString; }
     QUrl url() const { return _url; }
     QString localPath() const { return _localPath; }
@@ -120,29 +118,29 @@ public:
 
     // Property setters
     void setAutoDecompress(bool enabled);
-    void setOutputPath(const QString &path);
-    void setExpectedHash(const QString &hash);
+    void setOutputPath(const QString& path);
+    void setExpectedHash(const QString& hash);
 
     /// Set network cache for downloads
-    void setCache(QAbstractNetworkCache *cache);
+    void setCache(QAbstractNetworkCache* cache);
 
     /// Set request timeout in milliseconds
     void setTimeout(int timeoutMs);
 
     /// Get the network access manager (for advanced configuration)
-    QNetworkAccessManager *networkManager() const { return _networkManager; }
+    QNetworkAccessManager* networkManager() const { return _networkManager; }
 
 public slots:
     /// Start downloading a file
     /// @param remoteUrl URL or file path to download
     /// @return true if download started successfully
-    bool start(const QString &remoteUrl);
+    bool start(const QString& remoteUrl);
 
     /// Start downloading a file with custom request configuration
     /// @param remoteUrl URL or file path to download
     /// @param config Request configuration (timeout, headers, etc.)
     /// @return true if download started successfully
-    bool start(const QString &remoteUrl, const QGCNetworkHelper::RequestConfig &config);
+    bool start(const QString& remoteUrl, const QGCNetworkHelper::RequestConfig& config);
 
     /// Cancel current download
     void cancel();
@@ -155,13 +153,13 @@ signals:
     void runningChanged(bool running);
 
     /// Emitted when error string changes
-    void errorStringChanged(const QString &errorString);
+    void errorStringChanged(const QString& errorString);
 
     /// Emitted when URL changes
-    void urlChanged(const QUrl &url);
+    void urlChanged(const QUrl& url);
 
     /// Emitted when local path changes
-    void localPathChanged(const QString &localPath);
+    void localPathChanged(const QString& localPath);
 
     /// Emitted when total bytes changes
     void totalBytesChanged(qint64 totalBytes);
@@ -173,10 +171,10 @@ signals:
     void autoDecompressChanged(bool autoDecompress);
 
     /// Emitted when output path setting changes
-    void outputPathChanged(const QString &outputPath);
+    void outputPathChanged(const QString& outputPath);
 
     /// Emitted when expected hash setting changes
-    void expectedHashChanged(const QString &expectedHash);
+    void expectedHashChanged(const QString& expectedHash);
 
     /// Emitted when state changes
     void stateChanged(State state);
@@ -185,7 +183,7 @@ signals:
     /// @param success true if download succeeded
     /// @param localPath Path to downloaded file (empty on failure)
     /// @param errorMessage Error message (empty on success)
-    void finished(bool success, const QString &localPath, const QString &errorMessage);
+    void finished(bool success, const QString& localPath, const QString& errorMessage);
 
     /// Emitted during download with byte counts
     void downloadProgress(qint64 bytesReceived, qint64 totalBytes);
@@ -203,19 +201,19 @@ private slots:
 private:
     void _setState(State newState);
     void _setProgress(qreal progress);
-    void _setErrorString(const QString &error);
+    void _setErrorString(const QString& error);
     void _cleanup();
-    void _emitFinished(bool success, const QString &localPath, const QString &errorMessage);
-    bool _writeReplyData(const QByteArray &data);
-    bool _failForWriteError(const QString &context);
-    QString _generateOutputPath(const QString &remoteUrl) const;
+    void _emitFinished(bool success, const QString& localPath, const QString& errorMessage);
+    bool _writeReplyData(const QByteArray& data);
+    bool _failForWriteError(const QString& context);
+    QString _generateOutputPath(const QString& remoteUrl) const;
     bool _verifyHash();
     void _startDecompression();
 
-    QNetworkAccessManager *_networkManager = nullptr;
-    QNetworkReply *_currentReply = nullptr;
-    QGCCompressionJob *_decompressionJob = nullptr;
-    QFile *_outputFile = nullptr;
+    QNetworkAccessManager* _networkManager = nullptr;
+    QNetworkReply* _currentReply = nullptr;
+    QGCCompressionJob* _decompressionJob = nullptr;
+    QFile* _outputFile = nullptr;
 
     QUrl _url;
     QString _localPath;

@@ -82,8 +82,7 @@ inline std::vector<uint8_t> ubxFrame(uint16_t message, std::span<const uint8_t> 
         ModelViolations::record("UBX payload too large");
         return {};
     }
-    std::vector<uint8_t> result{
-        0xb5, 0x62, uint8_t(message), uint8_t(message >> 8), uint8_t(payload.size()), uint8_t(payload.size() >> 8)};
+    std::vector<uint8_t> result{0xb5, 0x62, uint8_t(message), uint8_t(message >> 8), uint8_t(payload.size()), uint8_t(payload.size() >> 8)};
     result.insert(result.end(), payload.begin(), payload.end());
     result.insert(result.end(), {0, 0});
     ubxChecksum(result);
@@ -130,8 +129,7 @@ inline std::vector<uint8_t> rtcmPacket(std::string_view payload)
     return rtcmPacket({reinterpret_cast<const uint8_t*>(payload.data()), payload.size()});
 }
 
-inline std::vector<uint8_t> sbfBlock(uint16_t id, std::span<const uint8_t> payload, uint32_t tow = 0,
-                                     uint16_t week = 2435)
+inline std::vector<uint8_t> sbfBlock(uint16_t id, std::span<const uint8_t> payload, uint32_t tow = 0, uint16_t week = 2435)
 {
     if (payload.size() > UINT16_MAX - 14) {
         ModelViolations::record("SBF payload too large");

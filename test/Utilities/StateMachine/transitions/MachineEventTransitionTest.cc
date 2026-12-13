@@ -23,9 +23,7 @@ void MachineEventTransitionTest::_testMachineEventTransition()
     bool eventHandled = false;
 
     auto* waitState = new QGCState(QStringLiteral("Wait"), &machine);
-    auto* eventState = new FunctionState(QStringLiteral("EventHandler"), &machine, [&eventHandled]() {
-        eventHandled = true;
-    });
+    auto* eventState = new FunctionState(QStringLiteral("EventHandler"), &machine, [&eventHandled]() { eventHandled = true; });
     auto* finalState = new QGCFinalState(QStringLiteral("Final"), &machine);
 
     auto* transition = new MachineEventTransition(QStringLiteral("myEvent"), eventState);
@@ -55,15 +53,13 @@ void MachineEventTransitionTest::_testMachineEventTransitionWithGuard()
     bool transitioned = false;
 
     auto* waitState = new FunctionState(QStringLiteral("Wait"), &machine, []() {});
-    auto* targetState =
-        new FunctionState(QStringLiteral("Target"), &machine, [&transitioned]() { transitioned = true; });
+    auto* targetState = new FunctionState(QStringLiteral("Target"), &machine, [&transitioned]() { transitioned = true; });
     auto* finalState = addFinalState(&machine);
 
-    auto* transition = new MachineEventTransition(QStringLiteral("myEvent"), targetState,
-                                                  [&guardCalled](const QGCStateMachineEvent* event) {
-                                                      guardCalled = true;
-                                                      return event->data().toString() == QStringLiteral("allowed");
-                                                  });
+    auto* transition = new MachineEventTransition(QStringLiteral("myEvent"), targetState, [&guardCalled](const QGCStateMachineEvent* event) {
+        guardCalled = true;
+        return event->data().toString() == QStringLiteral("allowed");
+    });
     waitState->addTransition(transition);
     targetState->addTransition(targetState, &QGCState::advance, finalState);
 
@@ -95,9 +91,7 @@ void MachineEventTransitionTest::_testDelayedEventCancel()
     bool eventReceived = false;
 
     auto* waitState = new QGCState(QStringLiteral("Wait"), &machine);
-    auto* eventState = new FunctionState(QStringLiteral("EventReceived"), &machine, [&eventReceived]() {
-        eventReceived = true;
-    });
+    auto* eventState = new FunctionState(QStringLiteral("EventReceived"), &machine, [&eventReceived]() { eventReceived = true; });
 
     auto* transition = new MachineEventTransition(QStringLiteral("testEvent"), eventState);
     waitState->addTransition(transition);
@@ -177,12 +171,8 @@ void MachineEventTransitionTest::_testEventPriority()
     QStringList eventOrder;
 
     auto* waitState = new QGCState(QStringLiteral("Wait"), &machine);
-    auto* normalState = new FunctionState(QStringLiteral("Normal"), &machine, [&eventOrder]() {
-        eventOrder.append(QStringLiteral("normal"));
-    });
-    auto* highState = new FunctionState(QStringLiteral("High"), &machine, [&eventOrder]() {
-        eventOrder.append(QStringLiteral("high"));
-    });
+    auto* normalState = new FunctionState(QStringLiteral("Normal"), &machine, [&eventOrder]() { eventOrder.append(QStringLiteral("normal")); });
+    auto* highState = new FunctionState(QStringLiteral("High"), &machine, [&eventOrder]() { eventOrder.append(QStringLiteral("high")); });
     auto* finalState = new QGCFinalState(QStringLiteral("Final"), &machine);
 
     auto* normalTransition = new MachineEventTransition(QStringLiteral("normalEvent"), normalState);

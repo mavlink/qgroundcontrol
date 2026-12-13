@@ -1,6 +1,6 @@
-#include <QtTest/QTest>
-
 #include <memory>
+
+#include <QtTest/QTest>
 
 #include "DataRateTracker.h"
 #include "JsonValidation.h"
@@ -56,9 +56,7 @@ private slots:
 
     void validationDiagnosticOrder()
     {
-        const QList<JsonParsing::KeyValidateInfo> keys{{"value", QJsonValue::Double, true},
-                                                       {"second", QJsonValue::Bool, true},
-                                                       {"first", QJsonValue::String, true}};
+        const QList<JsonParsing::KeyValidateInfo> keys{{"value", QJsonValue::Double, true}, {"second", QJsonValue::Bool, true}, {"first", QJsonValue::String, true}};
         QJsonObject object{{"value", QStringLiteral("wrong")}, {"extra", true}};
         QString error;
         QVERIFY(!JsonParsing::validateKeysStrict(object, keys, error));
@@ -112,8 +110,7 @@ private slots:
         const QGCLoggingCategory early(earlyName);
         QStringList received;
         auto context = std::make_unique<QObject>();
-        const auto snapshot =
-            qgcObserveLoggingCategories(context.get(), [&](const QString& category) { received.append(category); });
+        const auto snapshot = qgcObserveLoggingCategories(context.get(), [&](const QString& category) { received.append(category); });
         QVERIFY(snapshot.contains(earlyName));
         const QGCLoggingCategory late(lateName);
         QTRY_COMPARE_WITH_TIMEOUT(received, QStringList{lateName}, 1000);

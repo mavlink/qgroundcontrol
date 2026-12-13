@@ -12,14 +12,12 @@
 void MessageIntervalManagerTest::_setMessageRate(Vehicle* vehicle, uint16_t msgId, int32_t rate)
 {
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, msgId, rate);
-    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL),
-                      TestTimeout::longMs());
+    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL), TestTimeout::longMs());
 }
 
 void MessageIntervalManagerTest::_waitIdle(Vehicle* vehicle)
 {
-    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL),
-                      TestTimeout::longMs());
+    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL), TestTimeout::longMs());
     _mockLink->clearReceivedMavCommandCounts();
 }
 
@@ -50,8 +48,7 @@ void MessageIntervalManagerTest::_onlyRefusalsRemembered()
     // A command is pending as soon as it is sent, so none pending means the request was skipped
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG, 1);
     QCOMPARE(vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL), !remembered);
-    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL),
-                      TestTimeout::longMs());
+    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL), TestTimeout::longMs());
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL), remembered ? 1 : 2);
 }
 
@@ -80,8 +77,7 @@ void MessageIntervalManagerTest::_refusedRateRetriedOnRequest()
     // so later requests are sent too.
     _mockLink->setSetMessageIntervalResult(MAVLINK_MSG_ID_DEBUG, MAV_RESULT_ACCEPTED);
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_DEBUG, 1, true /* retryRefused */);
-    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL),
-                      TestTimeout::longMs());
+    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL), TestTimeout::longMs());
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL), 2);
 
     _setMessageRate(vehicle, MAVLINK_MSG_ID_DEBUG);
@@ -143,8 +139,7 @@ void MessageIntervalManagerTest::_acceptedRateConfirmed()
     QCOMPARE(spy.first().at(2).toInt(), rate);
 
     // The confirmed rate is cached, so reading it doesn't query the vehicle again
-    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE),
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE), TestTimeout::mediumMs());
     QCOMPARE(vehicle->getMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_VFR_HUD), rate);
     QVERIFY(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE));
     QCOMPARE(_mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_MESSAGE_INTERVAL), 1);
@@ -166,9 +161,9 @@ void MessageIntervalManagerTest::_rateChangedDuringQueryConfirmedAgain()
     // MockLink receives the first query's retry, then the second query
     _mockLink->clearReceivedRequestMessageCounts();
     _mockLink->setRequestMessageNoResponse(MAVLINK_MSG_ID_MESSAGE_INTERVAL, false);
-    QVERIFY_TRUE_WAIT(_mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_MESSAGE_INTERVAL) == 2 &&
-                          !vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE),
-                      TestTimeout::longMs());
+    QVERIFY_TRUE_WAIT(
+        _mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_MESSAGE_INTERVAL) == 2 && !vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE),
+        TestTimeout::longMs());
     QCOMPARE(vehicle->getMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_VFR_HUD), 10);
 }
 
@@ -188,8 +183,7 @@ void MessageIntervalManagerTest::_acceptedRatesConfirmedOneAtATime()
     _mockLink->setRequestMessageNoResponse(MAVLINK_MSG_ID_MESSAGE_INTERVAL);
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_VFR_HUD, 1);
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_ATTITUDE_TARGET, 1);
-    QVERIFY_TRUE_WAIT(_mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_MESSAGE_INTERVAL) ==
-                              2 * MavCommandQueue::kMaxRetryCount &&
+    QVERIFY_TRUE_WAIT(_mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_MESSAGE_INTERVAL) == 2 * MavCommandQueue::kMaxRetryCount &&
                           !vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE),
                       TestTimeout::longMs());
     _mockLink->setRequestMessageNoResponse(MAVLINK_MSG_ID_MESSAGE_INTERVAL, false);
@@ -203,16 +197,16 @@ void MessageIntervalManagerTest::_failedIntervalQueryNotRepeated()
 
     // MockLink reports MESSAGE_INTERVAL as unsupported
     QCOMPARE(vehicle->getMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_VFR_HUD), 0);
-    QVERIFY_TRUE_WAIT(_mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_MESSAGE_INTERVAL) == 1 &&
-                          !vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE),
-                      TestTimeout::longMs());
+    QVERIFY_TRUE_WAIT(
+        _mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_MESSAGE_INTERVAL) == 1 && !vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE),
+        TestTimeout::longMs());
 
     // Queries are sent in order, so a repeat for VFR_HUD would reach MockLink before the one for ATTITUDE_TARGET
     QCOMPARE(vehicle->getMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_VFR_HUD), 0);
     QCOMPARE(vehicle->getMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_ATTITUDE_TARGET), 0);
-    QVERIFY_TRUE_WAIT(_mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_MESSAGE_INTERVAL) >= 2 &&
-                          !vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE),
-                      TestTimeout::longMs());
+    QVERIFY_TRUE_WAIT(
+        _mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_MESSAGE_INTERVAL) >= 2 && !vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_REQUEST_MESSAGE),
+        TestTimeout::longMs());
     QCOMPARE(_mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_MESSAGE_INTERVAL), 2);
 }
 
@@ -247,10 +241,8 @@ void MessageIntervalManagerTest::_refusalAfterLostAckNotRemembered()
                      QRegularExpression("Giving up sending command after max retries: MAV_CMD_SET_MESSAGE_INTERVAL "
                                         "message: DEBUG"));
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_VFR_HUD, 1);
-    vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL, false /* showError */,
-                            MAVLINK_MSG_ID_DEBUG, 1000000);
-    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL),
-                      TestTimeout::longMs());
+    vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL, false /* showError */, MAVLINK_MSG_ID_DEBUG, 1000000);
+    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL), TestTimeout::longMs());
     verifyExpectedLogMessage();
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL), 2);
 
@@ -269,11 +261,9 @@ void MessageIntervalManagerTest::_duplicatedRefusalNotRemembered()
     // DEBUG request is matched to the VFR_HUD request sent after it. It mustn't be remembered as a refusal
     // of VFR_HUD.
     _mockLink->setDuplicateResponses(true);
-    vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL, false /* showError */,
-                            MAVLINK_MSG_ID_DEBUG, 1000000);
+    vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL, false /* showError */, MAVLINK_MSG_ID_DEBUG, 1000000);
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_VFR_HUD, 1);
-    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL),
-                      TestTimeout::longMs());
+    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL), TestTimeout::longMs());
     _mockLink->setDuplicateResponses(false);
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL), 2);
 
@@ -344,12 +334,10 @@ void MessageIntervalManagerTest::_componentsQueuedSeparately()
                                         "message: VFR_HUD"));
     vehicle->setMessageRate(MAV_COMP_ID_USER1, MAVLINK_MSG_ID_VFR_HUD, 1);
     vehicle->setMessageRate(MAV_COMP_ID_AUTOPILOT1, MAVLINK_MSG_ID_VFR_HUD, 1);
-    QVERIFY_TRUE_WAIT(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL, MAV_COMP_ID_AUTOPILOT1) == 1,
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL, MAV_COMP_ID_AUTOPILOT1) == 1, TestTimeout::mediumMs());
     QVERIFY(vehicle->isMavCommandPending(MAV_COMP_ID_USER1, MAV_CMD_SET_MESSAGE_INTERVAL));
 
-    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_USER1, MAV_CMD_SET_MESSAGE_INTERVAL),
-                      TestTimeout::longMs());
+    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_USER1, MAV_CMD_SET_MESSAGE_INTERVAL), TestTimeout::longMs());
     verifyExpectedLogMessage();
 }
 
@@ -367,8 +355,7 @@ void MessageIntervalManagerTest::_ardupilotRefusedRatesNotRequestedOnReinit()
     QVERIFY(firmwarePlugin);
 
     // MockLink refuses the three rates ArduPilot is asked for on connect, as firmware without them does
-    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL),
-                      TestTimeout::longMs());
+    QVERIFY_TRUE_WAIT(!vehicle->isMavCommandPending(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_SET_MESSAGE_INTERVAL), TestTimeout::longMs());
     QCOMPARE(_mockLink->receivedMavCommandCount(MAV_CMD_SET_MESSAGE_INTERVAL, MAV_COMP_ID_AUTOPILOT1), 3);
 
     firmwarePlugin->initializeStreamRates(vehicle);

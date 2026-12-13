@@ -170,22 +170,13 @@ public:
 
     /// Writes @a bytes and waits until a decoder resolves the reply through GPSDecodeContext, the step times out, or
     /// I/O fails. Received traffic keeps decoding while the reply is pending.
-    GPSConfigurationEvidence transact(GPSConfigurationStep step, QByteArrayView bytes)
-    {
-        return _transact(std::move(step), bytes, std::monostate{});
-    }
+    GPSConfigurationEvidence transact(GPSConfigurationStep step, QByteArrayView bytes) { return _transact(std::move(step), bytes, std::monostate{}); }
 
     /// As above, also resolved by @a reply from each text reply a decoder offers.
-    GPSConfigurationEvidence transact(GPSConfigurationStep step, QByteArrayView bytes, GPSTextMatcher reply)
-    {
-        return _transact(std::move(step), bytes, std::move(reply));
-    }
+    GPSConfigurationEvidence transact(GPSConfigurationStep step, QByteArrayView bytes, GPSTextMatcher reply) { return _transact(std::move(step), bytes, std::move(reply)); }
 
     /// As above, also resolved by @a reply from each dispatched frame.
-    GPSConfigurationEvidence transact(GPSConfigurationStep step, QByteArrayView bytes, GPSFrameMatcher reply)
-    {
-        return _transact(std::move(step), bytes, std::move(reply));
-    }
+    GPSConfigurationEvidence transact(GPSConfigurationStep step, QByteArrayView bytes, GPSFrameMatcher reply) { return _transact(std::move(step), bytes, std::move(reply)); }
 
     /// As above, for one command of a sequence: its step, bytes and text reply, or its raw reply matched in the
     /// received bytes.

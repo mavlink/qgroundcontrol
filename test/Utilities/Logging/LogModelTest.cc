@@ -1,9 +1,10 @@
 #include "LogModelTest.h"
-#include "LogModel.h"
-#include "UnitTest.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtTest/QSignalSpy>
+
+#include "LogModel.h"
+#include "UnitTest.h"
 
 void LogModelTest::_appendAndRowCount()
 {
@@ -118,7 +119,7 @@ void LogModelTest::_maxEntries()
     QCOMPARE(model.maxEntries(), 5000);
 }
 
-static void populateWithMixedEntries(LogModel &model)
+static void populateWithMixedEntries(LogModel& model)
 {
     // clang-format off
     const struct { LogEntry::Level level; QString category; QString message; } data[] = {
@@ -129,7 +130,7 @@ static void populateWithMixedEntries(LogModel &model)
         {LogEntry::Info,     QStringLiteral("cat.b"), QStringLiteral("another info")},
     };
     // clang-format on
-    for (const auto &d : data) {
+    for (const auto& d : data) {
         LogEntry entry;
         entry.level = d.level;
         entry.category = d.category;

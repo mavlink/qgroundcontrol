@@ -58,8 +58,7 @@ GStreamer::GstElementPtr GstVideoReceiverTestBase::displayVideoSink(const GstVid
     return GStreamer::adoptElement(qvideosink ? GST_ELEMENT(gst_object_ref(qvideosink)) : nullptr);
 }
 
-void GstVideoReceiverTestBase::holdWorker(GstVideoReceiver* receiver,
-                                          const std::shared_ptr<GstReceiverTest::Gate>& gate)
+void GstVideoReceiverTestBase::holdWorker(GstVideoReceiver* receiver, const std::shared_ptr<GstReceiverTest::Gate>& gate)
 {
     receiver->_postToWorker([gate](GstReceiverWorker& /*worker*/) { gate->wait(); });
 }

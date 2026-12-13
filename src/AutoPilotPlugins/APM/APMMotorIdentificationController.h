@@ -79,9 +79,7 @@ public:
     /// @param selectedPositions Position the user selected for each motor
     /// @param servoFunctions Current SERVOn_FUNCTION value keyed by n
     /// @return New SERVOn_FUNCTION value keyed by n, only for outputs which change
-    [[nodiscard]] static QMap<int, int> remapServoFunctions(const QList<int>& motorNumbers,
-                                                            const QList<int>& selectedPositions,
-                                                            const QMap<int, int>& servoFunctions);
+    [[nodiscard]] static QMap<int, int> remapServoFunctions(const QList<int>& motorNumbers, const QList<int>& selectedPositions, const QMap<int, int>& servoFunctions);
 
     /// @return SERVOn_FUNCTION value for MotorN, -1 if out of range
     [[nodiscard]] static int motorFunction(int motorNumber);

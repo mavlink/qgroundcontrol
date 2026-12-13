@@ -47,73 +47,45 @@ void PX4SummaryItemsTest::_summaryItems_data()
     QTest::addColumn<QStringList>("expectedItems");
 
     QTest::newRow("collision/off") << "Collision" << QVariantMap{} << QStringList{"Collision Prevention=Disabled:Muted"};
-    QTest::newRow("collision/on") << "Collision" << QVariantMap{{"CP_DIST", 5}}
-                                  << QStringList{"Collision Prevention=5.000 m:Normal"};
+    QTest::newRow("collision/on") << "Collision" << QVariantMap{{"CP_DIST", 5}} << QStringList{"Collision Prevention=5.000 m:Normal"};
 
-    QTest::newRow("returnLand/landImmediately")
-        << "Return & Land" << QVariantMap{}
-        << QStringList{"RTL Climb To=30.0 m:Normal", "RTL, Then=Land immediately:Normal"};
+    QTest::newRow("returnLand/landImmediately") << "Return & Land" << QVariantMap{} << QStringList{"RTL Climb To=30.0 m:Normal", "RTL, Then=Land immediately:Normal"};
     QTest::newRow("returnLand/loiterThenLand")
         << "Return & Land" << QVariantMap{{"RTL_LAND_DELAY", 20}}
-        << QStringList{"RTL Climb To=30.0 m:Normal", "RTL, Then=Loiter and land after specified time:Normal",
-                       "Loiter Alt=10.0 m:Normal", "Land Delay=20.0 s:Normal"};
-    QTest::newRow("returnLand/loiterForever")
-        << "Return & Land" << QVariantMap{{"RTL_LAND_DELAY", -1}}
-        << QStringList{"RTL, Then=Loiter and do not land:Normal", "Loiter Alt=10.0 m:Normal"};
+        << QStringList{"RTL Climb To=30.0 m:Normal", "RTL, Then=Loiter and land after specified time:Normal", "Loiter Alt=10.0 m:Normal", "Land Delay=20.0 s:Normal"};
+    QTest::newRow("returnLand/loiterForever") << "Return & Land" << QVariantMap{{"RTL_LAND_DELAY", -1}}
+                                              << QStringList{"RTL, Then=Loiter and do not land:Normal", "Loiter Alt=10.0 m:Normal"};
 
-    QTest::newRow("sensors/calibrated")
-        << "Sensors" << QVariantMap{}
-        << QStringList{"Compass 0=Ready:Normal", "Compass 1=Ready:Normal", "Gyro=Ready:Normal",
-                       "Accelerometer=Ready:Normal"};
-    QTest::newRow("sensors/uncalibrated")
-        << "Sensors" << QVariantMap{{"CAL_MAG0_ID", 0}, {"CAL_MAG1_ID", 0}, {"CAL_GYRO0_ID", 0}}
-        << QStringList{"Compass 0=Setup required:Attention", "Gyro=Setup required:Attention",
-                       "Accelerometer=Ready:Normal"};
+    QTest::newRow("sensors/calibrated") << "Sensors" << QVariantMap{}
+                                        << QStringList{"Compass 0=Ready:Normal", "Compass 1=Ready:Normal", "Gyro=Ready:Normal", "Accelerometer=Ready:Normal"};
+    QTest::newRow("sensors/uncalibrated") << "Sensors" << QVariantMap{{"CAL_MAG0_ID", 0}, {"CAL_MAG1_ID", 0}, {"CAL_GYRO0_ID", 0}}
+                                          << QStringList{"Compass 0=Setup required:Attention", "Gyro=Setup required:Attention", "Accelerometer=Ready:Normal"};
 
-    QTest::newRow("radio/rcOptional")
-        << "Radio" << QVariantMap{}
-        << QStringList{"Roll=Setup required:Muted", "Aux1=Disabled:Muted"};
-    QTest::newRow("radio/rcRequired")
-        << "Radio" << QVariantMap{{"COM_RC_IN_MODE", 0}, {"RC_MAP_PITCH", 2}}
-        << QStringList{"Roll=Setup required:Attention", "Pitch=2:Normal", "Aux1=Disabled:Muted"};
+    QTest::newRow("radio/rcOptional") << "Radio" << QVariantMap{} << QStringList{"Roll=Setup required:Muted", "Aux1=Disabled:Muted"};
+    QTest::newRow("radio/rcRequired") << "Radio" << QVariantMap{{"COM_RC_IN_MODE", 0}, {"RC_MAP_PITCH", 2}}
+                                      << QStringList{"Roll=Setup required:Attention", "Pitch=2:Normal", "Aux1=Disabled:Muted"};
 
-    QTest::newRow("airframe/notSet")
-        << "Airframe" << QVariantMap{{"SYS_AUTOSTART", 0}}
-        << QStringList{"System ID=1:Normal", "Airframe type=Setup required:Attention",
-                       "Vehicle=Setup required:Attention"};
+    QTest::newRow("airframe/notSet") << "Airframe" << QVariantMap{{"SYS_AUTOSTART", 0}}
+                                     << QStringList{"System ID=1:Normal", "Airframe type=Setup required:Attention", "Vehicle=Setup required:Attention"};
 
-    QTest::newRow("battery/estimated")
-        << "Battery" << QVariantMap{}
-        << QStringList{"Battery Full=4.05 V:Normal", "Battery Empty=3.60 V:Normal", "Number of Cells=4:Normal"};
-    QTest::newRow("battery/noCells")
-        << "Battery" << QVariantMap{{"BAT1_N_CELLS", 0}}
-        << QStringList{"Number of Cells=0:Attention"};
-    QTest::newRow("battery/disabledSecond")
-        << "Battery" << QVariantMap{{"BAT2_SOURCE", -1}}
-        << QStringList{"Battery Full=4.05 V:Normal", "Battery Empty=3.60 V:Normal", "Number of Cells=4:Normal"};
+    QTest::newRow("battery/estimated") << "Battery" << QVariantMap{} << QStringList{"Battery Full=4.05 V:Normal", "Battery Empty=3.60 V:Normal", "Number of Cells=4:Normal"};
+    QTest::newRow("battery/noCells") << "Battery" << QVariantMap{{"BAT1_N_CELLS", 0}} << QStringList{"Number of Cells=0:Attention"};
+    QTest::newRow("battery/disabledSecond") << "Battery" << QVariantMap{{"BAT2_SOURCE", -1}}
+                                            << QStringList{"Battery Full=4.05 V:Normal", "Battery Empty=3.60 V:Normal", "Number of Cells=4:Normal"};
     QTest::newRow("battery/disabledSecondCanFiltered")
         << "Battery" << QVariantMap{{"BAT2_SOURCE", -1}, {"UAVCAN_ENABLE", 2}, {"UAVCAN_SUB_BAT", 2}}
-        << QStringList{"Full=4.05 V:Normal", "Empty=3.60 V:Normal", "Number of Cells=4:Normal", "Full=N/A:Muted",
-                       "Empty=N/A:Muted", "Number of Cells=N/A:Muted"};
+        << QStringList{"Full=4.05 V:Normal", "Empty=3.60 V:Normal", "Number of Cells=4:Normal", "Full=N/A:Muted", "Empty=N/A:Muted", "Number of Cells=N/A:Muted"};
 
-    QTest::newRow("flightModes/noSelection")
-        << "Flight Modes" << QVariantMap{}
-        << QStringList{"Mode selection=Not assigned:Muted"};
-    QTest::newRow("flightModes/buttons")
-        << "Flight Modes" << QVariantMap{{"RC_MAP_FLTM_BTN", 0b110000}}
-        << QStringList{"Mode selection=Buttons on Ch 5, Ch 6:Normal"};
-    QTest::newRow("flightModes/externalModeNotRunning")
-        << "Flight Modes" << QVariantMap{{"RC_MAP_FLTM_BTN", 1}, {"COM_FLTMODE2", 100}}
-        << QStringList{"Flight Mode 2=External Mode 1 (not running):Normal"};
+    QTest::newRow("flightModes/noSelection") << "Flight Modes" << QVariantMap{} << QStringList{"Mode selection=Not assigned:Muted"};
+    QTest::newRow("flightModes/buttons") << "Flight Modes" << QVariantMap{{"RC_MAP_FLTM_BTN", 0b110000}} << QStringList{"Mode selection=Buttons on Ch 5, Ch 6:Normal"};
+    QTest::newRow("flightModes/externalModeNotRunning") << "Flight Modes" << QVariantMap{{"RC_MAP_FLTM_BTN", 1}, {"COM_FLTMODE2", 100}}
+                                                        << QStringList{"Flight Mode 2=External Mode 1 (not running):Normal"};
 
     // MockLink has the PX4 v1.18 DShot parameters: no DSHOT_BIDIR_EN or MOT_POLE_COUNT, a pole count per motor
     QTest::newRow("esc/pwm") << "ESC" << QVariantMap{} << QStringList{"Output=PWM:Normal"};
-    QTest::newRow("esc/dshot") << "ESC" << QVariantMap{{"PWM_MAIN_TIM0", -3}}
-                               << QStringList{"Output=DShot:Normal", "Bidirectional DShot=Disabled:Muted",
-                                              "Motor Poles=14:Normal"};
-    QTest::newRow("esc/bidirectionalDShotMixedPoles")
-        << "ESC" << QVariantMap{{"PWM_MAIN_TIM0", -6}, {"DSHOT_MOT_POL2", 12}}
-        << QStringList{"Output=DShot:Normal", "Bidirectional DShot=Enabled:Normal", "Motor Poles=Mixed:Normal"};
+    QTest::newRow("esc/dshot") << "ESC" << QVariantMap{{"PWM_MAIN_TIM0", -3}} << QStringList{"Output=DShot:Normal", "Bidirectional DShot=Disabled:Muted", "Motor Poles=14:Normal"};
+    QTest::newRow("esc/bidirectionalDShotMixedPoles") << "ESC" << QVariantMap{{"PWM_MAIN_TIM0", -6}, {"DSHOT_MOT_POL2", 12}}
+                                                      << QStringList{"Output=DShot:Normal", "Bidirectional DShot=Enabled:Normal", "Motor Poles=Mixed:Normal"};
 }
 
 void PX4SummaryItemsTest::_summaryItems()
@@ -139,9 +111,7 @@ void PX4SummaryItemsTest::_summaryItems()
         // PX4 only streams the parameters it uses, such as the second battery's, so ask for the others
         if (!parameterManager->parameterExists(ParameterManager::defaultComponentId, it.key())) {
             parameterManager->refreshParameter(ParameterManager::defaultComponentId, it.key(), false);
-            QTRY_VERIFY_WITH_TIMEOUT(
-                parameterManager->parameterExists(ParameterManager::defaultComponentId, it.key()),
-                TestTimeout::mediumMs());
+            QTRY_VERIFY_WITH_TIMEOUT(parameterManager->parameterExists(ParameterManager::defaultComponentId, it.key()), TestTimeout::mediumMs());
         }
         Fact* const fact = parameterManager->getParameter(ParameterManager::defaultComponentId, it.key());
         if (fact->rawValue() == it.value()) {
@@ -187,8 +157,7 @@ void PX4SummaryItemsTest::_summaryItemsChangedWithParameter()
     QSignalSpy changedSpy(collision, &VehicleComponent::summaryItemsChanged);
     QVERIFY(changedSpy.isValid());
 
-    Fact* const distance =
-        vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("CP_DIST"));
+    Fact* const distance = vehicle()->parameterManager()->getParameter(ParameterManager::defaultComponentId, QStringLiteral("CP_DIST"));
     QSignalSpy ackSpy(distance, &Fact::vehicleUpdated);
     QVERIFY(ackSpy.isValid());
     distance->setRawValue(7);
@@ -208,8 +177,7 @@ void PX4SummaryItemsTest::_summaryItemsChangedWhenBatteryFactAdded()
     QVERIFY(setupSpy.isValid());
 
     ParameterManager* const parameterManager = vehicle()->parameterManager();
-    Fact* const source =
-        parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("BAT1_SOURCE"));
+    Fact* const source = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("BAT1_SOURCE"));
     emit parameterManager->factAdded(vehicle()->defaultComponentId(), source);
 
     QVERIFY(changedSpy.count() >= 1);
@@ -226,8 +194,7 @@ void PX4SummaryItemsTest::_requiresSetupChangedWithParameter()
     QVERIFY(changedSpy.isValid());
 
     ParameterManager* const parameterManager = vehicle()->parameterManager();
-    Fact* const rcInputMode =
-        parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("COM_RC_IN_MODE"));
+    Fact* const rcInputMode = parameterManager->getParameter(ParameterManager::defaultComponentId, QStringLiteral("COM_RC_IN_MODE"));
     QSignalSpy ackSpy(rcInputMode, &Fact::vehicleUpdated);
     QVERIFY(ackSpy.isValid());
     const bool rebootNotice = rcInputMode->vehicleRebootRequired();

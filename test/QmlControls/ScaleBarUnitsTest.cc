@@ -51,8 +51,7 @@ void ScaleBarUnitsTest::_scaleTextFollowsUnitsChange()
 
     Fact* const horizontalUnitsFact = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
     const QVariant savedUnits = horizontalUnitsFact->rawValue();
-    const auto restoreUnits =
-        qScopeGuard([horizontalUnitsFact, savedUnits] { horizontalUnitsFact->setRawValue(savedUnits); });
+    const auto restoreUnits = qScopeGuard([horizontalUnitsFact, savedUnits] { horizontalUnitsFact->setRawValue(savedUnits); });
     horizontalUnitsFact->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
 
     Viewer3DCameraController controller;

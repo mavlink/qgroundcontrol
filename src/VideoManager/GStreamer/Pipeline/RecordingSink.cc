@@ -27,22 +27,20 @@ constexpr guint64 kRecordingMoovUpdatePeriodNs = 5 * GST_SECOND;
 // (an Android SD card, a network share) reports a full disk only to a sync: a recording there would lose everything
 // without an error. A sync as often as the MP4's also bounds what a power loss takes.
 constexpr gint64 kRecordingSyncPeriodUs = static_cast<gint64>(kRecordingMoovUpdatePeriodNs / GST_USECOND);
-static_assert(std::chrono::nanoseconds(GstReceiverTimings{}.recordingHeaderEstimateDelay).count() >=
-                  2 * static_cast<qint64>(kRecordingMoovUpdatePeriodNs),
+static_assert(std::chrono::nanoseconds(GstReceiverTimings{}.recordingHeaderEstimateDelay).count() >= 2 * static_cast<qint64>(kRecordingMoovUpdatePeriodNs),
               "The muxer's estimate of its header space counts from its second header update");
-static_assert((2 * std::chrono::nanoseconds(RecordingPlan::kMaxPartDuration).count()) <=
-                  static_cast<qint64>(kRecordingReservedMaxDurationNs),
+static_assert((2 * std::chrono::nanoseconds(RecordingPlan::kMaxPartDuration).count()) <= static_cast<qint64>(kRecordingReservedMaxDurationNs),
               "A recording's part must end well within the header space its muxer reserves");
 
 const char* muxerFactory(VideoReceiver::FileFormat format)
 {
     switch (format) {
-        case VideoReceiver::FileFormat::Mkv:
-            return "matroskamux";
-        case VideoReceiver::FileFormat::Mov:
-            return "qtmux";
-        case VideoReceiver::FileFormat::Mp4:
-            return "mp4mux";
+    case VideoReceiver::FileFormat::Mkv:
+        return "matroskamux";
+    case VideoReceiver::FileFormat::Mov:
+        return "qtmux";
+    case VideoReceiver::FileFormat::Mp4:
+        return "mp4mux";
     }
     return nullptr;
 }
@@ -169,13 +167,12 @@ SinkBin create(const QString& file, VideoReceiver::FileFormat format, const GstC
 
     // Tagged with the time it starts and the application, as a USB camera's recordings are (QtVideoRecorder).
     GstDateTime* const started = gst_date_time_new_from_g_date_time(g_date_time_new_now_utc());
-    gst_tag_setter_add_tags(GST_TAG_SETTER(muxerOwner.get()), GST_TAG_MERGE_REPLACE, GST_TAG_DATE_TIME, started,
-                            GST_TAG_COMMENT, VideoReceiver::recordingComment().toUtf8().constData(), nullptr);
+    gst_tag_setter_add_tags(
+        GST_TAG_SETTER(muxerOwner.get()), GST_TAG_MERGE_REPLACE, GST_TAG_DATE_TIME, started, GST_TAG_COMMENT, VideoReceiver::recordingComment().toUtf8().constData(), nullptr);
     gst_date_time_unref(started);
     // faststart stays off: it would spool the recording to a temp file and write the real file only at EOS.
     if ((format == VideoReceiver::FileFormat::Mp4) || (format == VideoReceiver::FileFormat::Mov)) {
-        g_object_set(muxerOwner.get(), "reserved-max-duration", kRecordingReservedMaxDurationNs,
-                     "reserved-moov-update-period", kRecordingMoovUpdatePeriodNs, nullptr);
+        g_object_set(muxerOwner.get(), "reserved-max-duration", kRecordingReservedMaxDurationNs, "reserved-moov-update-period", kRecordingMoovUpdatePeriodNs, nullptr);
     }
     // Not async: a sink that waits to preroll would take the live pipeline out of PLAYING until the first keyframe.
     g_object_set(fileSinkOwner.get(), "location", GStreamer::glibFileName(file).constData(), "async", FALSE, nullptr);
@@ -188,8 +185,7 @@ SinkBin create(const QString& file, VideoReceiver::FileFormat format, const GstC
     }
     if (format == VideoReceiver::FileFormat::Mkv) {
         const GStreamer::GstPadPtr fileSinkPad = GStreamer::adoptPad(gst_element_get_static_pad(fileSink, "sink"));
-        (void) gst_pad_add_probe(fileSinkPad.get(), GST_PAD_PROBE_TYPE_BUFFER, syncPeriodically, g_new0(gint64, 1),
-                                 g_free);
+        (void) gst_pad_add_probe(fileSinkPad.get(), GST_PAD_PROBE_TYPE_BUFFER, syncPeriodically, g_new0(gint64, 1), g_free);
         (void) gst_pad_add_probe(fileSinkPad.get(), GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, syncAtEnd, nullptr, nullptr);
     }
 
@@ -220,8 +216,7 @@ SinkBin create(const QString& file, VideoReceiver::FileFormat format, const GstC
         }
     }
 
-    (void) gst_element_add_pad(bin.get(),
-                               gst_ghost_pad_new("sink", parserSinkPad ? parserSinkPad.get() : muxerPad.get()));
+    (void) gst_element_add_pad(bin.get(), gst_ghost_pad_new("sink", parserSinkPad ? parserSinkPad.get() : muxerPad.get()));
 
     return {.bin = std::move(bin),
             .parser = parser ? GStreamer::adoptElement(GST_ELEMENT(gst_object_ref(parser))) : nullptr,
@@ -235,14 +230,12 @@ std::optional<VideoReceiver::FileFormat> containerFor(VideoReceiver::FileFormat 
     }
     // Of a stream the recorder parses, only the codec counts: the parser gives the muxer the layout it asks for.
     const RecordingParser* const parser = recordingParser(inputCaps);
-    const GStreamer::GstCapsPtr codec =
-        GStreamer::adoptCaps(parser ? gst_caps_new_empty_simple(parser->mediaType) : nullptr);
+    const GStreamer::GstCapsPtr codec = GStreamer::adoptCaps(parser ? gst_caps_new_empty_simple(parser->mediaType) : nullptr);
     const GstCaps* const muxed = codec ? codec.get() : inputCaps;
 
     for (const VideoReceiver::FileFormat container : {format, VideoReceiver::FileFormat::Mkv}) {
         const char* const muxerName = muxerFactory(container);
-        const GStreamer::GstFactoryPtr muxer =
-            GStreamer::adoptFactory(muxerName ? gst_element_factory_find(muxerName) : nullptr);
+        const GStreamer::GstFactoryPtr muxer = GStreamer::adoptFactory(muxerName ? gst_element_factory_find(muxerName) : nullptr);
         if (muxer && gst_element_factory_can_sink_any_caps(muxer.get(), muxed)) {
             return container;
         }

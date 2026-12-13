@@ -1,15 +1,16 @@
 #include "ComponentInformationManager.h"
-#include "ComponentInformationTranslation.h"
-#include "ComponentInformationCache.h"
-#include "Vehicle.h"
-#include "CompInfoGeneral.h"
-#include "CompInfoParam.h"
-#include "CompInfoEvents.h"
-#include "CompInfoActuators.h"
-#include "QGCCachedFileDownload.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QStandardPaths>
+
+#include "CompInfoActuators.h"
+#include "CompInfoEvents.h"
+#include "CompInfoGeneral.h"
+#include "CompInfoParam.h"
+#include "ComponentInformationCache.h"
+#include "ComponentInformationTranslation.h"
+#include "QGCCachedFileDownload.h"
+#include "QGCLoggingCategory.h"
+#include "Vehicle.h"
 
 QGC_LOGGING_CATEGORY(ComponentInformationManagerLog, "ComponentInformation.ComponentInformationManager")
 
@@ -17,19 +18,17 @@ ComponentInformationManager::ComponentInformationManager(Vehicle* vehicle, QObje
     : QGCStateMachine("ComponentInformationManager", vehicle, parent)
     // Without a QObject parent: a machine whose parent is this machine is one of its states to Qt
     , _requestTypeStateMachine(this)
-    , _cachedFileDownload(new QGCCachedFileDownload(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) +
-                                                        QLatin1String("/QGCCompInfoFileDownloadCache"),
-                                                    this))
+    , _cachedFileDownload(new QGCCachedFileDownload(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QLatin1String("/QGCCompInfoFileDownloadCache"), this))
     , _fileCache(ComponentInformationCache::defaultInstance())
     , _translation(new ComponentInformationTranslation(this, _cachedFileDownload))
 {
     qCDebug(ComponentInformationManagerLog) << this;
     qCDebug(ComponentInformationManagerLog) << "Cache location:" << QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QLatin1String("/QGCCompInfoCache");
 
-    _compInfoMap[MAV_COMP_ID_AUTOPILOT1][COMP_METADATA_TYPE_GENERAL]    = new CompInfoGeneral   (MAV_COMP_ID_AUTOPILOT1, vehicle, this);
-    _compInfoMap[MAV_COMP_ID_AUTOPILOT1][COMP_METADATA_TYPE_PARAMETER]  = new CompInfoParam     (MAV_COMP_ID_AUTOPILOT1, vehicle, this);
-    _compInfoMap[MAV_COMP_ID_AUTOPILOT1][COMP_METADATA_TYPE_EVENTS]     = new CompInfoEvents    (MAV_COMP_ID_AUTOPILOT1, vehicle, this);
-    _compInfoMap[MAV_COMP_ID_AUTOPILOT1][COMP_METADATA_TYPE_ACTUATORS]  = new CompInfoActuators (MAV_COMP_ID_AUTOPILOT1, vehicle, this);
+    _compInfoMap[MAV_COMP_ID_AUTOPILOT1][COMP_METADATA_TYPE_GENERAL] = new CompInfoGeneral(MAV_COMP_ID_AUTOPILOT1, vehicle, this);
+    _compInfoMap[MAV_COMP_ID_AUTOPILOT1][COMP_METADATA_TYPE_PARAMETER] = new CompInfoParam(MAV_COMP_ID_AUTOPILOT1, vehicle, this);
+    _compInfoMap[MAV_COMP_ID_AUTOPILOT1][COMP_METADATA_TYPE_EVENTS] = new CompInfoEvents(MAV_COMP_ID_AUTOPILOT1, vehicle, this);
+    _compInfoMap[MAV_COMP_ID_AUTOPILOT1][COMP_METADATA_TYPE_ACTUATORS] = new CompInfoActuators(MAV_COMP_ID_AUTOPILOT1, vehicle, this);
 
     _createStates();
     _wireTransitions();
@@ -46,36 +45,25 @@ ComponentInformationManager::~ComponentInformationManager()
 void ComponentInformationManager::_createStates()
 {
     // State 1: Request general component information
-    _stateRequestGeneral = new AsyncFunctionState(
-        QStringLiteral("RequestGeneral"),
-        this,
-        [this](AsyncFunctionState* state) { _requestCompInfoGeneral(state); }
-    );
+    _stateRequestGeneral = new AsyncFunctionState(QStringLiteral("RequestGeneral"), this, [this](AsyncFunctionState* state) { _requestCompInfoGeneral(state); });
 
     // State 2: Update URIs after general info received
     _stateUpdateUri = new FunctionState(QStringLiteral("UpdateUri"), this, [this]() { _updateAllUri(); });
 
     // State 3: Request parameter metadata (skippable)
-    _stateRequestParam = new AsyncFunctionState(QStringLiteral("RequestParam"), this,
-                                                [this](AsyncFunctionState* state) { _requestCompInfoParam(state); });
-    _stateRequestParam->setSkipPredicate(
-        [this]() { return !_isCompTypeSupported(COMP_METADATA_TYPE_PARAMETER); },
-        []() { qCDebug(ComponentInformationManagerLog) << "Skipping parameter metadata, not supported"; });
+    _stateRequestParam = new AsyncFunctionState(QStringLiteral("RequestParam"), this, [this](AsyncFunctionState* state) { _requestCompInfoParam(state); });
+    _stateRequestParam->setSkipPredicate([this]() { return !_isCompTypeSupported(COMP_METADATA_TYPE_PARAMETER); },
+                                         []() { qCDebug(ComponentInformationManagerLog) << "Skipping parameter metadata, not supported"; });
 
     // State 4: Request events metadata (skippable)
-    _stateRequestEvents = new AsyncFunctionState(QStringLiteral("RequestEvents"), this,
-                                                 [this](AsyncFunctionState* state) { _requestCompInfoEvents(state); });
+    _stateRequestEvents = new AsyncFunctionState(QStringLiteral("RequestEvents"), this, [this](AsyncFunctionState* state) { _requestCompInfoEvents(state); });
     _stateRequestEvents->setSkipPredicate(
-        [this]() { return !_isCompTypeSupported(COMP_METADATA_TYPE_EVENTS); },
-        []() { qCDebug(ComponentInformationManagerLog) << "Skipping events metadata, not supported"; });
+        [this]() { return !_isCompTypeSupported(COMP_METADATA_TYPE_EVENTS); }, []() { qCDebug(ComponentInformationManagerLog) << "Skipping events metadata, not supported"; });
 
     // State 5: Request actuators metadata (skippable)
-    _stateRequestActuators =
-        new AsyncFunctionState(QStringLiteral("RequestActuators"), this,
-                               [this](AsyncFunctionState* state) { _requestCompInfoActuators(state); });
-    _stateRequestActuators->setSkipPredicate(
-        [this]() { return !_isCompTypeSupported(COMP_METADATA_TYPE_ACTUATORS); },
-        []() { qCDebug(ComponentInformationManagerLog) << "Skipping actuators metadata, not supported"; });
+    _stateRequestActuators = new AsyncFunctionState(QStringLiteral("RequestActuators"), this, [this](AsyncFunctionState* state) { _requestCompInfoActuators(state); });
+    _stateRequestActuators->setSkipPredicate([this]() { return !_isCompTypeSupported(COMP_METADATA_TYPE_ACTUATORS); },
+                                             []() { qCDebug(ComponentInformationManagerLog) << "Skipping actuators metadata, not supported"; });
 
     // State 6: Signal completion
     _stateComplete = new FunctionState(QStringLiteral("Complete"), this, [this]() { _signalComplete(); });
@@ -117,12 +105,12 @@ void ComponentInformationManager::_wireProgressTracking()
     });
 }
 
-void ComponentInformationManager::requestAllComponentInformation(RequestAllCompleteFn requestAllCompletFn, void * requestAllCompleteFnData)
+void ComponentInformationManager::requestAllComponentInformation(RequestAllCompleteFn requestAllCompletFn, void* requestAllCompleteFnData)
 {
     qCDebug(ComponentInformationManagerLog) << Q_FUNC_INFO;
 
-    _requestAllCompleteFn       = requestAllCompletFn;
-    _requestAllCompleteFnData   = requestAllCompleteFnData;
+    _requestAllCompleteFn = requestAllCompletFn;
+    _requestAllCompleteFnData = requestAllCompleteFnData;
 
     // Guard against double-start: a request while already running just updates the
     // callback pointers; the running machine still emits requestAllComplete at the end.
@@ -181,8 +169,8 @@ void ComponentInformationManager::_signalComplete()
 
     if (_requestAllCompleteFn) {
         (*_requestAllCompleteFn)(_requestAllCompleteFnData);
-        _requestAllCompleteFn      = nullptr;
-        _requestAllCompleteFnData  = nullptr;
+        _requestAllCompleteFn = nullptr;
+        _requestAllCompleteFnData = nullptr;
     }
     emit requestAllComplete();
 }
@@ -204,10 +192,12 @@ CompInfoParam* ComponentInformationManager::compInfoParam(uint8_t compId)
 
 CompInfoGeneral* ComponentInformationManager::compInfoGeneral(uint8_t compId)
 {
-    return _compInfoMap.contains(compId) && _compInfoMap[compId].contains(COMP_METADATA_TYPE_GENERAL) ? qobject_cast<CompInfoGeneral*>(_compInfoMap[compId][COMP_METADATA_TYPE_GENERAL]) : nullptr;
+    return _compInfoMap.contains(compId) && _compInfoMap[compId].contains(COMP_METADATA_TYPE_GENERAL)
+        ? qobject_cast<CompInfoGeneral*>(_compInfoMap[compId][COMP_METADATA_TYPE_GENERAL])
+        : nullptr;
 }
 
 QString ComponentInformationManager::_getFileCacheTag(int compInfoType, uint32_t crc, bool isTranslation)
 {
-    return QString::asprintf("%08x_%02i_%i", crc, compInfoType, (int)isTranslation);
+    return QString::asprintf("%08x_%02i_%i", crc, compInfoType, (int) isTranslation);
 }

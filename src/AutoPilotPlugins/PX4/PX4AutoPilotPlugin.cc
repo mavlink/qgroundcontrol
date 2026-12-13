@@ -85,15 +85,14 @@ const QVariantList& PX4AutoPilotPlugin::vehicleComponents(void)
                 _escComponent->setupTriggerSignals();
                 _components.append(QVariant::fromValue(static_cast<VehicleComponent*>(_escComponent)));
 
-                if (_vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId,
-                                                                  "BAT1_SOURCE")) {
+                if (_vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, "BAT1_SOURCE")) {
                     _batteryComponent = new PX4BatteryComponent(_vehicle, this, this);
                     _batteryComponent->setupTriggerSignals();
                     _components.append(QVariant::fromValue(static_cast<VehicleComponent*>(_batteryComponent)));
                 }
 
                 if (_vehicle->actuators()) {
-                    _vehicle->actuators()->init(); // At this point params are loaded, so we can init the actuators
+                    _vehicle->actuators()->init();  // At this point params are loaded, so we can init the actuators
                 }
 
                 // Decide between new Actuators page or legacy Motor page
@@ -155,14 +154,14 @@ const QVariantList& PX4AutoPilotPlugin::vehicleComponents(void)
                 _tuningComponent->setupTriggerSignals();
                 _components.append(QVariant::fromValue(static_cast<VehicleComponent*>(_tuningComponent)));
 
-                if(_vehicle->parameterManager()->parameterExists(_vehicle->compId(), "SYS_VEHICLE_RESP")) {
+                if (_vehicle->parameterManager()->parameterExists(_vehicle->compId(), "SYS_VEHICLE_RESP")) {
                     _flightBehavior = new PX4FlightBehavior(_vehicle, this, this);
                     _flightBehavior->setupTriggerSignals();
                     _components.append(QVariant::fromValue(static_cast<VehicleComponent*>(_flightBehavior)));
                 }
 
                 //-- Is there an ESP8266 Connected?
-                if(_vehicle->parameterManager()->parameterExists(MAV_COMP_ID_UDP_BRIDGE, "SW_VER")) {
+                if (_vehicle->parameterManager()->parameterExists(MAV_COMP_ID_UDP_BRIDGE, "SW_VER")) {
                     _esp8266Component = new ESP8266Component(_vehicle, this, this);
                     _esp8266Component->setupTriggerSignals();
                     _components.append(QVariant::fromValue(static_cast<VehicleComponent*>(_esp8266Component)));
@@ -176,7 +175,7 @@ const QVariantList& PX4AutoPilotPlugin::vehicleComponents(void)
                 qWarning() << "Call to vehicleCompenents prior to parametersReady";
             }
 
-            if(_vehicle->parameterManager()->parameterExists(_vehicle->compId(), "SLNK_RADIO_CHAN")) {
+            if (_vehicle->parameterManager()->parameterExists(_vehicle->compId(), "SLNK_RADIO_CHAN")) {
                 _syslinkComponent = new SyslinkComponent(_vehicle, this, this);
                 _syslinkComponent->setupTriggerSignals();
                 _components.append(QVariant::fromValue(static_cast<VehicleComponent*>(_syslinkComponent)));
@@ -185,9 +184,8 @@ const QVariantList& PX4AutoPilotPlugin::vehicleComponents(void)
             qWarning() << "Internal error";
         }
 
-        std::sort(_components.begin(), _components.end(), [](const QVariant &a, const QVariant &b) {
-            return a.value<VehicleComponent*>()->name().toLower() < b.value<VehicleComponent*>()->name().toLower();
-        });
+        std::sort(_components.begin(), _components.end(),
+                  [](const QVariant& a, const QVariant& b) { return a.value<VehicleComponent*>()->name().toLower() < b.value<VehicleComponent*>()->name().toLower(); });
     }
 
     return _components;
@@ -200,7 +198,7 @@ void PX4AutoPilotPlugin::parametersReadyPreChecks(void)
 
     QString hitlParam("SYS_HITL");
     if (_vehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, hitlParam) &&
-            _vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, hitlParam)->rawValue().toBool()) {
+        _vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, hitlParam)->rawValue().toBool()) {
         QGC::showAppMessage(tr("Warning: Hardware In The Loop (HITL) simulation is enabled for this vehicle."));
     }
 }
@@ -222,14 +220,13 @@ QString PX4AutoPilotPlugin::prerequisiteSetup(VehicleComponent* component) const
         }
     } else if (qobject_cast<const PX4RadioComponent*>(component)) {
         if (_vehicle->parameterManager()->getParameter(-1, "COM_RC_IN_MODE")->rawValue().toInt() != 1) {
-            //requiresAirframeCheck = true;
+            // requiresAirframeCheck = true;
         }
     } else if (qobject_cast<const PX4TuningComponent*>(component)) {
         requiresAirframeCheck = true;
     } else if (qobject_cast<const PX4EscComponent*>(component) || qobject_cast<const PX4BatteryComponent*>(component)) {
         requiresAirframeCheck = true;
-    } else if (qobject_cast<const PX4ReturnLandComponent*>(component) ||
-               qobject_cast<const PX4CollisionComponent*>(component)) {
+    } else if (qobject_cast<const PX4ReturnLandComponent*>(component) || qobject_cast<const PX4CollisionComponent*>(component)) {
         requiresAirframeCheck = true;
     } else if (qobject_cast<const SensorsComponent*>(component)) {
         requiresAirframeCheck = true;

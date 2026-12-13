@@ -34,8 +34,7 @@ void SessionVideoReceiver::onConfigChanged()
 {
     // autoReconnect alone applies at once: a reconnect it no longer allows is dropped.
     if ((hasSession() || _supervisor->reconnectPending()) && config().sameStreamAs(_sessionConfig)) {
-        if (_supervisor->autoReconnectChanged(config().autoReconnect) ==
-            StreamSupervisor::AutoReconnectChange::Halted) {
+        if (_supervisor->autoReconnectChanged(config().autoReconnect) == StreamSupervisor::AutoReconnectChange::Halted) {
             _onHalted(_supervisor->lastFailure());
         }
         return;
@@ -111,8 +110,7 @@ void SessionVideoReceiver::open()
     // A UDP port waits for its sender for as long as it takes; a server that sends nothing has failed.
     const bool listens = source->transport && VideoStreamUri::listens(*source->transport);
     const bool serverWatched = (_packetsNoted == PacketsNoted::Yes) && !listens;
-    _watchdog.start(_sessionConfig.timeout, serverWatched ? std::optional(kSessionFirstFrameGrace) : std::nullopt,
-                    {.timeouts = 1, .firstFrameGrace = kSessionFirstFrameGrace});
+    _watchdog.start(_sessionConfig.timeout, serverWatched ? std::optional(kSessionFirstFrameGrace) : std::nullopt, {.timeouts = 1, .firstFrameGrace = kSessionFirstFrameGrace});
     const qint64 now = StreamWatchdog::now();
     _watchdog.startSinkClock(now);
     // Starts the clock of the first packet now, rather than with the first sample.
@@ -143,9 +141,8 @@ bool SessionVideoReceiver::_awaitingSender() const
 {
     const std::optional<VideoStreamUri::Transport> transport = VideoStreamUri::transportFor(QUrl(_sessionConfig.uri));
     // A session that ends sooner than its timeout didn't run out of patience: its port is taken, or it can't play.
-    return transport && VideoStreamUri::listens(*transport) &&
-           (_supervisor->phase() == StreamSupervisor::Phase::Connecting) &&
-           (_sinceOpened.durationElapsed() >= _sessionConfig.timeout);
+    return transport && VideoStreamUri::listens(*transport) && (_supervisor->phase() == StreamSupervisor::Phase::Connecting) &&
+        (_sinceOpened.durationElapsed() >= _sessionConfig.timeout);
 }
 
 void SessionVideoReceiver::fail(const QString& reason, bool permanent)
@@ -161,9 +158,8 @@ void SessionVideoReceiver::fail(const QString& reason, bool permanent)
     }
     _stopSession();
     const QString message = tr("Video stream failed: %1").arg(reason);
-    const StreamSupervisor::FailureOutcome outcome = _supervisor->sessionFailed(
-        message, permanent ? StreamSupervisor::Failure::Permanent : StreamSupervisor::Failure::Transient,
-        config().autoReconnect);
+    const StreamSupervisor::FailureOutcome outcome =
+        _supervisor->sessionFailed(message, permanent ? StreamSupervisor::Failure::Permanent : StreamSupervisor::Failure::Transient, config().autoReconnect);
     if (outcome.halted) {
         qCDebug(_log) << name() << "failed:" << reason;
         _onHalted(message);
@@ -185,14 +181,14 @@ void SessionVideoReceiver::_sample()
     }
     const StreamWatchdog::Result stalled = _watchdog.check(StreamWatchdog::now(), pictureDue());
     switch (stalled.stall) {
-        case StreamWatchdog::Stall::None:
-            break;
-        case StreamWatchdog::Stall::Source:
-            fail(tr("no video received for %1 s").arg(stalled.silentMs / 1000));
-            return;
-        case StreamWatchdog::Stall::Decoder:
-            fail(tr("no picture for %1 s").arg(stalled.silentMs / 1000));
-            return;
+    case StreamWatchdog::Stall::None:
+        break;
+    case StreamWatchdog::Stall::Source:
+        fail(tr("no video received for %1 s").arg(stalled.silentMs / 1000));
+        return;
+    case StreamWatchdog::Stall::Decoder:
+        fail(tr("no picture for %1 s").arg(stalled.silentMs / 1000));
+        return;
     }
     sampleSession();
 }

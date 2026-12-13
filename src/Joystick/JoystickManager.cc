@@ -1,12 +1,13 @@
 #include "JoystickManager.h"
+
 #include "Joystick.h"
-#include "Vehicle.h"
-#include "MultiVehicleManager.h"
-#include "SettingsManager.h"
 #include "JoystickManagerSettings.h"
 #include "JoystickSDL.h"
-#include "SDLJoystick.h"
+#include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
+#include "SDLJoystick.h"
+#include "SettingsManager.h"
+#include "Vehicle.h"
 
 #ifdef Q_OS_ANDROID
 #include "AndroidEvents.h"
@@ -23,7 +24,7 @@ QGC_LOGGING_CATEGORY(JoystickManagerLog, "Joystick.JoystickManager")
 
 Q_APPLICATION_STATIC(JoystickManager, _joystickManager);
 
-JoystickManager::JoystickManager(QObject *parent)
+JoystickManager::JoystickManager(QObject* parent)
     : QObject(parent)
     , _joystickManagerSettings(SettingsManager::instance()->joystickManagerSettings())
 {
@@ -31,16 +32,14 @@ JoystickManager::JoystickManager(QObject *parent)
 
     // SDL_PumpEvents() must be called from main thread for device add/remove events
     _pollTimer.setInterval(500);
-    (void) connect(&_pollTimer, &QTimer::timeout, this, []() {
-        SDLJoystick::pumpEvents();
-    });
+    (void) connect(&_pollTimer, &QTimer::timeout, this, []() { SDLJoystick::pumpEvents(); });
 
-    (void) connect(_joystickManagerSettings->activeJoystickName(), &Fact::rawValueChanged, this, [this](const QVariant &value) {
+    (void) connect(_joystickManagerSettings->activeJoystickName(), &Fact::rawValueChanged, this, [this](const QVariant& value) {
         QString joystickName = value.toString();
         _setActiveJoystickByName(joystickName);
     });
 
-    (void) connect(_joystickManagerSettings->joystickEnabledVehiclesIds(), &Fact::rawValueChanged, this, [this](const QVariant &value) {
+    (void) connect(_joystickManagerSettings->joystickEnabledVehiclesIds(), &Fact::rawValueChanged, this, [this](const QVariant& value) {
         Q_UNUSED(value);
         auto multiVehicleManager = MultiVehicleManager::instance();
         auto activeVehicle = multiVehicleManager->activeVehicle();
@@ -79,7 +78,7 @@ JoystickManager::~JoystickManager()
     qCDebug(JoystickManagerLog) << this;
 }
 
-JoystickManager *JoystickManager::instance()
+JoystickManager* JoystickManager::instance()
 {
     return _joystickManager();
 }
@@ -113,8 +112,7 @@ void JoystickManager::_checkForAddedOrRemovedJoysticks()
     }
 
     if (_activeJoystick && (activeJoystickName.isEmpty() || !newJoystickMap.contains(activeJoystickName))) {
-        qCDebug(JoystickManagerLog) << "Active joystick removed:"
-                                    << (activeJoystickName.isEmpty() ? QStringLiteral("<stale>") : activeJoystickName);
+        qCDebug(JoystickManagerLog) << "Active joystick removed:" << (activeJoystickName.isEmpty() ? QStringLiteral("<stale>") : activeJoystickName);
         _setActiveJoystick(nullptr);
     }
 
@@ -138,8 +136,7 @@ void JoystickManager::_checkForAddedOrRemovedJoysticks()
             if (!_name2JoystickMap.contains(it->first)) {
                 qCDebug(JoystickManagerLog) << "New joystick added:" << it->first;
             }
-            (void) connect(joystick->settings()->rawJoystick(), &Fact::rawValueChanged, this,
-                           [this, joystick]() { _handleRawJoystickModeChanged(joystick); });
+            (void) connect(joystick->settings()->rawJoystick(), &Fact::rawValueChanged, this, [this, joystick]() { _handleRawJoystickModeChanged(joystick); });
         }
     }
 
@@ -172,8 +169,7 @@ void JoystickManager::_handleRawJoystickModeChanged(Joystick* joystick)
                 return;
             }
 
-            qCDebug(JoystickManagerLog) << "Raw joystick mode for" << joystick->name() << "changed to"
-                                        << rawJoystickMode << "- recreating joystick, calibration must be redone";
+            qCDebug(JoystickManagerLog) << "Raw joystick mode for" << joystick->name() << "changed to" << rawJoystickMode << "- recreating joystick, calibration must be redone";
 
             // Rediscovery does this too, before it builds a replacement. Doing it here as well covers
             // a device that has been unplugged by then, which rediscovery never sees.
@@ -212,14 +208,14 @@ void JoystickManager::_setActiveJoystickFromSettings()
     _setActiveJoystickByName(activeJoystickName);
 }
 
-Joystick *JoystickManager::activeJoystick()
+Joystick* JoystickManager::activeJoystick()
 {
     return _activeJoystick;
 }
 
 bool JoystickManager::activeJoystickEnabledForActiveVehicle() const
 {
-    Vehicle *activeVehicle = MultiVehicleManager::instance()->activeVehicle();
+    Vehicle* activeVehicle = MultiVehicleManager::instance()->activeVehicle();
     if (!activeVehicle || !_activeJoystick) {
         return false;
     }
@@ -228,13 +224,13 @@ bool JoystickManager::activeJoystickEnabledForActiveVehicle() const
 
 void JoystickManager::setActiveJoystickEnabledForActiveVehicle(bool enabled)
 {
-    Vehicle *activeVehicle = MultiVehicleManager::instance()->activeVehicle();
+    Vehicle* activeVehicle = MultiVehicleManager::instance()->activeVehicle();
     if (activeVehicle) {
         _setJoystickEnabledForVehicle(activeVehicle, enabled);
     }
 }
 
-void JoystickManager::_setActiveJoystick(Joystick *newActiveJoystick)
+void JoystickManager::_setActiveJoystick(Joystick* newActiveJoystick)
 {
     if (newActiveJoystick && !_name2JoystickMap.contains(newActiveJoystick->name())) {
         qCWarning(JoystickManagerLog) << "Set active not in map" << newActiveJoystick->name();
@@ -274,7 +270,7 @@ void JoystickManager::_setActiveJoystick(Joystick *newActiveJoystick)
     }
 }
 
-void JoystickManager::_setActiveJoystickByName(const QString &name)
+void JoystickManager::_setActiveJoystickByName(const QString& name)
 {
     if (name.isEmpty() || !_name2JoystickMap.contains(name)) {
         _setActiveJoystick(nullptr);
@@ -284,7 +280,7 @@ void JoystickManager::_setActiveJoystickByName(const QString &name)
     _setActiveJoystick(_name2JoystickMap[name]);
 }
 
-void JoystickManager::_activeVehicleChanged(Vehicle *activeVehicle)
+void JoystickManager::_activeVehicleChanged(Vehicle* activeVehicle)
 {
     if (!_activeJoystick) {
         return;
@@ -304,13 +300,13 @@ void JoystickManager::_activeVehicleChanged(Vehicle *activeVehicle)
     emit activeJoystickEnabledForActiveVehicleChanged();
 }
 
-bool JoystickManager::_joystickEnabledForVehicle(Vehicle *vehicle) const
+bool JoystickManager::_joystickEnabledForVehicle(Vehicle* vehicle) const
 {
     const QStringList vehicleIds = _joystickManagerSettings->joystickEnabledVehiclesIds()->rawValue().toString().split(",", Qt::SkipEmptyParts);
     return vehicleIds.contains(QString::number(vehicle->id()));
 }
 
-void JoystickManager::_setJoystickEnabledForVehicle(Vehicle *vehicle, bool enabled)
+void JoystickManager::_setJoystickEnabledForVehicle(Vehicle* vehicle, bool enabled)
 {
     QStringList vehicleIds = _joystickManagerSettings->joystickEnabledVehiclesIds()->rawValue().toString().split(",", Qt::SkipEmptyParts);
     const QString vehicleIdStr = QString::number(vehicle->id());
@@ -328,7 +324,7 @@ void JoystickManager::_setJoystickEnabledForVehicle(Vehicle *vehicle, bool enabl
 
 void JoystickManager::_handleUpdateComplete(int instanceId)
 {
-    Joystick *joystick = _findJoystickByInstanceId(instanceId);
+    Joystick* joystick = _findJoystickByInstanceId(instanceId);
     if (joystick) {
         emit joystick->updateComplete();
     }
@@ -336,7 +332,7 @@ void JoystickManager::_handleUpdateComplete(int instanceId)
 
 void JoystickManager::_handleBatteryUpdated(int instanceId)
 {
-    Joystick *joystick = _findJoystickByInstanceId(instanceId);
+    Joystick* joystick = _findJoystickByInstanceId(instanceId);
     if (joystick) {
         qCDebug(JoystickManagerLog) << "Battery updated for" << joystick->name();
         emit joystick->batteryStateChanged();
@@ -345,7 +341,7 @@ void JoystickManager::_handleBatteryUpdated(int instanceId)
 
 void JoystickManager::_handleGamepadRemapped(int instanceId)
 {
-    Joystick *joystick = _findJoystickByInstanceId(instanceId);
+    Joystick* joystick = _findJoystickByInstanceId(instanceId);
     if (joystick) {
         qCDebug(JoystickManagerLog) << "Gamepad remapped:" << joystick->name();
         emit joystick->mappingRemapped();
@@ -354,7 +350,7 @@ void JoystickManager::_handleGamepadRemapped(int instanceId)
 
 void JoystickManager::_handleTouchpadEvent(int instanceId, int touchpad, int finger, bool down, float x, float y, float pressure)
 {
-    Joystick *joystick = _findJoystickByInstanceId(instanceId);
+    Joystick* joystick = _findJoystickByInstanceId(instanceId);
     if (joystick) {
         emit joystick->touchpadEvent(touchpad, finger, down, x, y, pressure);
     }
@@ -362,9 +358,9 @@ void JoystickManager::_handleTouchpadEvent(int instanceId, int touchpad, int fin
 
 void JoystickManager::_handleSensorUpdate(int instanceId, int sensor, float x, float y, float z)
 {
-    Joystick *joystick = _findJoystickByInstanceId(instanceId);
+    Joystick* joystick = _findJoystickByInstanceId(instanceId);
     if (joystick) {
-        auto *sdlJoystick = qobject_cast<JoystickBackend*>(joystick);
+        auto* sdlJoystick = qobject_cast<JoystickBackend*>(joystick);
         const QVector3D data(x, y, z);
         // SDL_SENSOR_ACCEL = 1, SDL_SENSOR_GYRO = 2
         if (sensor == 1 || sensor == 4 || sensor == 6) {  // ACCEL, ACCEL_L, ACCEL_R
@@ -383,10 +379,10 @@ void JoystickManager::_handleSensorUpdate(int instanceId, int sensor, float x, f
     }
 }
 
-Joystick *JoystickManager::_findJoystickByInstanceId(int instanceId)
+Joystick* JoystickManager::_findJoystickByInstanceId(int instanceId)
 {
-    for (Joystick *joystick : _name2JoystickMap) {
-        if (auto *sdlJoystick = qobject_cast<JoystickBackend*>(joystick)) {
+    for (Joystick* joystick : _name2JoystickMap) {
+        if (auto* sdlJoystick = qobject_cast<JoystickBackend*>(joystick)) {
             if (sdlJoystick->instanceId() == instanceId) {
                 return joystick;
             }
@@ -395,7 +391,7 @@ Joystick *JoystickManager::_findJoystickByInstanceId(int instanceId)
     return nullptr;
 }
 
-QStringList JoystickManager::linkedGroupMembers(const QString &groupId) const
+QStringList JoystickManager::linkedGroupMembers(const QString& groupId) const
 {
     QStringList members;
     if (groupId.isEmpty()) {
@@ -410,7 +406,7 @@ QStringList JoystickManager::linkedGroupMembers(const QString &groupId) const
     return members;
 }
 
-Joystick *JoystickManager::joystickByName(const QString &name) const
+Joystick* JoystickManager::joystickByName(const QString& name) const
 {
     return _name2JoystickMap.value(name, nullptr);
 }

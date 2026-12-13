@@ -75,6 +75,5 @@ private:
     QTimer _retryTimer;
     MAVLinkSigning::SigningKey _pendingKey{};
     bool _pendingHasKey = false;
-    Q_OBJECT_BINDABLE_PROPERTY(VehicleSigningController, SigningStatus, _signingStatus,
-                               &VehicleSigningController::signingStatusChanged)
+    Q_OBJECT_BINDABLE_PROPERTY(VehicleSigningController, SigningStatus, _signingStatus, &VehicleSigningController::signingStatusChanged)
 };

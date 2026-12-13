@@ -36,12 +36,7 @@ const QByteArray FACTORY_NMEA = nmeaBytes("GNGGA,092750.000,5321.6802,N,00630.33
 /// The identity queries of every family: detection writes nothing else.
 QList<QByteArray> identityQueries()
 {
-    return {toByteArray(ubxFrame(0x040a, {})),
-            "$PASHQ,PRT\r\n",
-            "\n\r",
-            "VERSION\r\n",
-            "VERSIONA\r\n",
-            nmeaBytes("PQTMVERNO")};
+    return {toByteArray(ubxFrame(0x040a, {})), "$PASHQ,PRT\r\n", "\n\r", "VERSION\r\n", "VERSIONA\r\n", nmeaBytes("PQTMVERNO")};
 }
 
 /// One receiver of a family at a rate on a serial link, on a virtual clock, behind receiver detection.
@@ -71,10 +66,7 @@ struct Bench
         return io;
     }
 
-    GPSReceiverDetection detect(unsigned fixedBaud = 0)
-    {
-        return GPSReceiverDetector(gpsReceiverFamilies(), io(), receiver->observer().commandFinished).detect(fixedBaud);
-    }
+    GPSReceiverDetection detect(unsigned fixedBaud = 0) { return GPSReceiverDetector(gpsReceiverFamilies(), io(), receiver->observer().commandFinished).detect(fixedBaud); }
 
     const std::vector<GPSConfigurationEvidence>& evidence() const { return receiver->log.commands; }
 };
@@ -98,31 +90,31 @@ std::unique_ptr<Bench> bench(std::optional<GPSType> type, unsigned baud)
     auto result = std::make_unique<Bench>();
     Bench& b = *result;
     switch (type.value_or(GPSType::passive)) {
-        case GPSType::ublox: {
-            auto& receiver = detecting<UBXReceiverModel>(b, Dialect::UBX, baud);
-            receiver.model.receiverBaud = baud;
-            receiver.atRate = [&model = receiver.model] { return model.hostBaud == model.receiverBaud; };
-            break;
-        }
-        case GPSType::trimble:
-            detecting<AshtechReceiverModel>(b, Dialect::Ashtech, baud);
-            break;
-        case GPSType::septentrio:
-            detecting<SBFReceiverModel>(b, Dialect::SBF, baud);
-            break;
-        case GPSType::femto:
-            detecting<FemtoReceiverModel>(b, Dialect::Femto, baud);
-            break;
-        case GPSType::unicore:
-            detecting<UnicoreReceiverModel>(b, Dialect::Unicore, baud).model.availableBaud = baud;
-            break;
-        case GPSType::quectel:
-            detecting<QuectelReceiverModel>(b, Dialect::Quectel, baud);
-            break;
-        case GPSType::passive:
-        case GPSType::automatic:
-            detecting<FemtoReceiverModel>(b, Dialect::SBF, baud).atRate = [] { return false; };
-            break;
+    case GPSType::ublox: {
+        auto& receiver = detecting<UBXReceiverModel>(b, Dialect::UBX, baud);
+        receiver.model.receiverBaud = baud;
+        receiver.atRate = [&model = receiver.model] { return model.hostBaud == model.receiverBaud; };
+        break;
+    }
+    case GPSType::trimble:
+        detecting<AshtechReceiverModel>(b, Dialect::Ashtech, baud);
+        break;
+    case GPSType::septentrio:
+        detecting<SBFReceiverModel>(b, Dialect::SBF, baud);
+        break;
+    case GPSType::femto:
+        detecting<FemtoReceiverModel>(b, Dialect::Femto, baud);
+        break;
+    case GPSType::unicore:
+        detecting<UnicoreReceiverModel>(b, Dialect::Unicore, baud).model.availableBaud = baud;
+        break;
+    case GPSType::quectel:
+        detecting<QuectelReceiverModel>(b, Dialect::Quectel, baud);
+        break;
+    case GPSType::passive:
+    case GPSType::automatic:
+        detecting<FemtoReceiverModel>(b, Dialect::SBF, baud).atRate = [] { return false; };
+        break;
     }
     return result;
 }
@@ -151,8 +143,7 @@ void GPSReceiverDetectorTest::_signatureDetection_data()
     const QByteArray pvtGeodetic = SBFReceiverModel::pvt(12, 1000);
     const QByteArray position = nmeaBytes("PASHR,POS,2,12,172814.0,3723.4,N,12202.2,W,18.9,0,90,10,0,1,1,1,1,");
     const QByteArray survey = QByteArray(GPSTest::QUECTEL_PROGRESS.data(), GPSTest::QUECTEL_PROGRESS.size());
-    const QByteArray unicoreLog =
-        QByteArray::fromStdString(GPSTest::unicorePosition("SINGLE", {-2160489.0276, 4383620.1006, 4084738.1110}));
+    const QByteArray unicoreLog = QByteArray::fromStdString(GPSTest::unicorePosition("SINGLE", {-2160489.0276, 4383620.1006, 4084738.1110}));
     const QByteArray novatelLog = QByteArray::fromStdString(GPSTest::unicoreChecked(
         "#VERSIONA,COM1,0,55.5,FINESTEERING,2167,254938.857,02000000,3681,16809;1,GPSCARD,\"FFNRNNCBN\",\"BMGX1\","
         "\"OM7CR0707RN0000\",\"OEM7FPGA-0\",\"2022/Jan/01\",\"12:00:00\"",
@@ -166,12 +157,9 @@ void GPSReceiverDetectorTest::_signatureDetection_data()
     QTest::newRow("trimble-57600") << GPSType::trimble << 57600U << position << QStringLiteral("$PASHR sentences");
     QTest::newRow("quectel-460800") << GPSType::quectel << 460800U << survey << QStringLiteral("$PQTM sentences");
     QTest::newRow("quectel-921600") << GPSType::quectel << 921600U << survey << QStringLiteral("$PQTM sentences");
-    QTest::newRow("unicore-115200") << GPSType::unicore << 115200U << unicoreLog
-                                    << QStringLiteral("Unicore ASCII logs");
-    QTest::newRow("unicore-230400") << GPSType::unicore << 230400U << unicoreLog
-                                    << QStringLiteral("Unicore ASCII logs");
-    QTest::newRow("femto-115200") << GPSType::femto << 115200U << novatelLog
-                                  << QStringLiteral("NovAtel-format ASCII logs");
+    QTest::newRow("unicore-115200") << GPSType::unicore << 115200U << unicoreLog << QStringLiteral("Unicore ASCII logs");
+    QTest::newRow("unicore-230400") << GPSType::unicore << 230400U << unicoreLog << QStringLiteral("Unicore ASCII logs");
+    QTest::newRow("femto-115200") << GPSType::femto << 115200U << novatelLog << QStringLiteral("NovAtel-format ASCII logs");
     QTest::newRow("femto-9600") << GPSType::femto << 9600U << novatelLog << QStringLiteral("NovAtel-format ASCII logs");
 }
 
@@ -254,8 +242,7 @@ void GPSReceiverDetectorTest::_standardNMEAEndsSearch()
     const auto detection = b->detect();
     QVERIFY(!detection.found());
     QCOMPARE(detection.error, GPSProtocolError::Protocol);
-    QVERIFY2(detection.errorDetail.contains(QStringLiteral("standard NMEA or RTCM at 38400 baud")),
-             qPrintable(detection.errorDetail));
+    QVERIFY2(detection.errorDetail.contains(QStringLiteral("standard NMEA or RTCM at 38400 baud")), qPrintable(detection.errorDetail));
     QCOMPARE(b->rates, (QList<unsigned>{115200, 38400}));
 }
 

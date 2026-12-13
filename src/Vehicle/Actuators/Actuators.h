@@ -1,15 +1,15 @@
 #pragma once
 
+#include <QtCore/QJsonDocument>
+#include <QtCore/QMap>
+#include <QtCore/QObject>
+#include <QtCore/QString>
+#include <QtCore/QStringList>
+
 #include "ActuatorOutputs.h"
 #include "ActuatorTesting.h"
 #include "Mixer.h"
 #include "MotorAssignment.h"
-
-#include <QtCore/QObject>
-#include <QtCore/QMap>
-#include <QtCore/QString>
-#include <QtCore/QStringList>
-#include <QtCore/QJsonDocument>
 
 class Vehicle;
 
@@ -113,14 +113,14 @@ private:
     bool _init{false};
     QString _initError;
     Condition _showUi;
-    QmlObjectListModel* _actuatorOutputs = new QmlObjectListModel(this); ///< list of ActuatorOutputs::ActuatorOutput*
-    QmlObjectListModel* _actuatorActions = new QmlObjectListModel(this); ///< list of ActuatorActionGroup*
+    QmlObjectListModel* _actuatorOutputs = new QmlObjectListModel(this);  ///< list of ActuatorOutputs::ActuatorOutput*
+    QmlObjectListModel* _actuatorActions = new QmlObjectListModel(this);  ///< list of ActuatorActionGroup*
     ActuatorTesting::ActuatorTest _actuatorTest;
     Mixer::Mixers _mixer;
     MotorAssignment _motorAssignment;
     bool _motorAssignmentEnabled{false};
     bool _hasUnsetRequiredFunctions{false};
-    bool _imageRefreshFlag{false}; ///< indicator to QML to reload the image
+    bool _imageRefreshFlag{false};  ///< indicator to QML to reload the image
     int _selectedActuatorOutput{0};
     Vehicle* _vehicle{nullptr};
     QMap<int, QString> _usedMixerLabels;

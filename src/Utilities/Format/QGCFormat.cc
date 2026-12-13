@@ -6,11 +6,13 @@
 namespace QGC {
 
 namespace {
+
 constexpr quint64 kKB = 1024ULL;
 constexpr quint64 kMB = kKB * 1024ULL;
 constexpr quint64 kGB = kMB * 1024ULL;
 constexpr quint64 kTB = kGB * 1024ULL;
-} // namespace
+
+}  // namespace
 
 QString numberToString(quint64 number)
 {
@@ -47,4 +49,4 @@ QString bigSizeMBToString(quint64 sizeMB)
     return locale.toString(static_cast<double>(sizeMB) / kMB, 'f', 2) + QStringLiteral(" TB");
 }
 
-}
+}  // namespace QGC

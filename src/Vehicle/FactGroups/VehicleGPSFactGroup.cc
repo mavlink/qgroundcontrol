@@ -104,8 +104,7 @@ void VehicleGPSFactGroup::handleMessage(Vehicle* vehicle, const mavlink_message_
     }
 }
 
-void VehicleGPSFactGroup::_updateFix(int fixType, int satellitesVisible, double hdopValue, double vdopValue,
-                                     double courseValue, double yawValue)
+void VehicleGPSFactGroup::_updateFix(int fixType, int satellitesVisible, double hdopValue, double vdopValue, double courseValue, double yawValue)
 {
     count()->setRawValue(satellitesVisible == UINT8_MAX ? 0 : satellitesVisible);
     hdop()->setRawValue(hdopValue);
@@ -145,8 +144,7 @@ void VehicleGPSFactGroup::_handleGpsRaw(const mavlink_message_t& message)
         const double hdopValue = raw.eph == UINT16_MAX ? qQNaN() : raw.eph / 100.0;
         const double vdopValue = raw.epv == UINT16_MAX ? qQNaN() : raw.epv / 100.0;
         const double yawValue = raw.yaw > 0 && raw.yaw <= 36000 ? (raw.yaw % 36000) / 100.0 : qQNaN();
-        _updateFix(raw.fix_type, raw.satellites_visible, hdopValue, vdopValue,
-                   position.attribute(QGeoPositionInfo::Direction), yawValue);
+        _updateFix(raw.fix_type, raw.satellites_visible, hdopValue, vdopValue, position.attribute(QGeoPositionInfo::Direction), yawValue);
         _reportPosition(position, raw.fix_type);
     };
     if (message.msgid == MAVLINK_MSG_ID_GPS_RAW_INT) {
@@ -166,8 +164,7 @@ void VehicleGPSFactGroup::_handleHighLatency(const mavlink_message_t& message)
     mavlink_msg_high_latency_decode(&message, &highLatency);
 
     QGeoPositionInfo position;
-    position.setCoordinate(
-        QGeoCoordinate(highLatency.latitude * 1e-7, highLatency.longitude * 1e-7, highLatency.altitude_amsl));
+    position.setCoordinate(QGeoCoordinate(highLatency.latitude * 1e-7, highLatency.longitude * 1e-7, highLatency.altitude_amsl));
     _updateFix(highLatency.gps_fix_type, highLatency.gps_nsat, qQNaN(), qQNaN(), qQNaN(), qQNaN());
     _reportPosition(position, highLatency.gps_fix_type);
 }
@@ -178,8 +175,7 @@ void VehicleGPSFactGroup::_handleHighLatency2(const mavlink_message_t& message)
     mavlink_msg_high_latency2_decode(&message, &highLatency2);
 
     QGeoPositionInfo position;
-    position.setCoordinate(
-        QGeoCoordinate(highLatency2.latitude * 1e-7, highLatency2.longitude * 1e-7, highLatency2.altitude));
+    position.setCoordinate(QGeoCoordinate(highLatency2.latitude * 1e-7, highLatency2.longitude * 1e-7, highLatency2.altitude));
     if (highLatency2.eph != UINT8_MAX) {
         position.setAttribute(QGeoPositionInfo::HorizontalAccuracy, highLatency2.eph / 10.0);
     }
@@ -200,13 +196,13 @@ void VehicleGPSFactGroup::_handleGnssIntegrity(const mavlink_message_t& message)
         return;
     }
 
-    systemErrors()->setRawValue         (gnssIntegrity.system_errors);
-    spoofingState()->setRawValue        (gnssIntegrity.spoofing_state);
-    jammingState()->setRawValue         (gnssIntegrity.jamming_state);
-    authenticationState()->setRawValue  (gnssIntegrity.authentication_state);
-    correctionsQuality()->setRawValue   (gnssIntegrity.corrections_quality);
-    systemQuality()->setRawValue        (gnssIntegrity.system_status_summary);
-    gnssSignalQuality()->setRawValue    (gnssIntegrity.gnss_signal_quality);
+    systemErrors()->setRawValue(gnssIntegrity.system_errors);
+    spoofingState()->setRawValue(gnssIntegrity.spoofing_state);
+    jammingState()->setRawValue(gnssIntegrity.jamming_state);
+    authenticationState()->setRawValue(gnssIntegrity.authentication_state);
+    correctionsQuality()->setRawValue(gnssIntegrity.corrections_quality);
+    systemQuality()->setRawValue(gnssIntegrity.system_status_summary);
+    gnssSignalQuality()->setRawValue(gnssIntegrity.gnss_signal_quality);
     postProcessingQuality()->setRawValue(gnssIntegrity.post_processing_quality);
     (void) _integrityExpiry.schedule(GNSS_INTEGRITY_TIMEOUT, [this]() { _clearIntegrity(); });
 }
@@ -214,8 +210,8 @@ void VehicleGPSFactGroup::_handleGnssIntegrity(const mavlink_message_t& message)
 void VehicleGPSFactGroup::_clearIntegrity()
 {
     _systemErrorsFact.setRawValue(0);
-    for (Fact* fact : {&_spoofingStateFact, &_jammingStateFact, &_authenticationStateFact, &_correctionsQualityFact,
-                       &_systemQualityFact, &_gnssSignalQualityFact, &_postProcessingQualityFact}) {
+    for (Fact* fact : {&_spoofingStateFact, &_jammingStateFact, &_authenticationStateFact, &_correctionsQualityFact, &_systemQualityFact, &_gnssSignalQualityFact,
+                       &_postProcessingQualityFact}) {
         fact->setRawValue(NOT_REPORTED);
     }
 }
@@ -254,13 +250,8 @@ QString VehicleGPSFactGroup::systemErrorText() const
 {
     // MAVLink GPS_SYSTEM_ERROR_FLAGS.
     static constexpr const char* ERROR_NAMES[] = {
-        QT_TR_NOOP("Incoming correction"),
-        QT_TR_NOOP("Configuration"),
-        QT_TR_NOOP("Software"),
-        QT_TR_NOOP("Antenna"),
-        QT_TR_NOOP("Event congestion"),
-        QT_TR_NOOP("CPU overload"),
-        QT_TR_NOOP("Output congestion"),
+        QT_TR_NOOP("Incoming correction"), QT_TR_NOOP("Configuration"), QT_TR_NOOP("Software"),          QT_TR_NOOP("Antenna"),
+        QT_TR_NOOP("Event congestion"),    QT_TR_NOOP("CPU overload"),  QT_TR_NOOP("Output congestion"),
     };
     const quint32 errors = _systemErrorsFact.rawValue().toUInt();
     QStringList names;
@@ -302,15 +293,15 @@ int VehicleGPSFactGroup::interferenceState() const
 int VehicleGPSFactGroup::authenticationSeverity() const
 {
     switch (static_cast<AuthenticationState>(_authenticationStateFact.rawValue().toInt())) {
-        case AuthenticationState::Disabled:
-            return 1;
-        case AuthenticationState::Initializing:
-            return 2;
-        case AuthenticationState::Ok:
-            return 3;
-        case AuthenticationState::Error:
-            return 4;
-        default:
-            return 0;
+    case AuthenticationState::Disabled:
+        return 1;
+    case AuthenticationState::Initializing:
+        return 2;
+    case AuthenticationState::Ok:
+        return 3;
+    case AuthenticationState::Error:
+        return 4;
+    default:
+        return 0;
     }
 }

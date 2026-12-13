@@ -23,12 +23,12 @@ QString withDetail(const QString& text, const QString& detail)
 QString resourceErrorText(AndroidSerial::ResourceErrorReason reason)
 {
     switch (reason) {
-        case AndroidSerial::ResourceErrorReason::DeviceDetached:
-            return QSerialPort::tr("Device disconnected");
-        case AndroidSerial::ResourceErrorReason::ReadFailed:
-            return QSerialPort::tr("Reading from the device failed");
-        case AndroidSerial::ResourceErrorReason::WriteFailed:
-            return QSerialPort::tr("Writing to the device failed");
+    case AndroidSerial::ResourceErrorReason::DeviceDetached:
+        return QSerialPort::tr("Device disconnected");
+    case AndroidSerial::ResourceErrorReason::ReadFailed:
+        return QSerialPort::tr("Reading from the device failed");
+    case AndroidSerial::ResourceErrorReason::WriteFailed:
+        return QSerialPort::tr("Writing to the device failed");
     }
 
     // A reason that only a newer Java side lists.
@@ -40,14 +40,14 @@ QString resourceErrorText(AndroidSerial::ResourceErrorReason reason)
 bool isPermissionRefusal(AndroidSerial::Result openResult)
 {
     switch (openResult) {
-        case AndroidSerial::Result::PermissionDenied:
-        case AndroidSerial::Result::PermissionRequested:
-        case AndroidSerial::Result::PermissionPending:
-        case AndroidSerial::Result::PermissionAwaitsAndroid:
-        case AndroidSerial::Result::PermissionAwaitsFocus:
-            return true;
-        default:
-            return false;
+    case AndroidSerial::Result::PermissionDenied:
+    case AndroidSerial::Result::PermissionRequested:
+    case AndroidSerial::Result::PermissionPending:
+    case AndroidSerial::Result::PermissionAwaitsAndroid:
+    case AndroidSerial::Result::PermissionAwaitsFocus:
+        return true;
+    default:
+        return false;
     }
 }
 
@@ -60,44 +60,41 @@ struct OpenFailure
 OpenFailure openFailure(AndroidSerial::Result openResult)
 {
     switch (openResult) {
-        case AndroidSerial::Result::DeviceNotFound:
-            return {QSerialPort::DeviceNotFoundError, QSerialPort::tr("No such device")};
-        // The port's owner shows the text to the user, so each refusal for lack of permission has a whole text
-        // of its own, and Java keeps no detail of it, which would follow the text untranslated.
-        case AndroidSerial::Result::PermissionDenied:
-            return {QSerialPort::PermissionError,
-                    QSerialPort::tr("USB permission was denied. Replug the device or connect to it by hand to be "
-                                    "asked again")};
-        case AndroidSerial::Result::PermissionRequested:
-            return {QSerialPort::PermissionError,
-                    QSerialPort::tr("USB permission has not been granted. You have been asked to allow it")};
-        case AndroidSerial::Result::PermissionPending:
-            return {QSerialPort::PermissionError,
-                    QSerialPort::tr("USB permission has not been granted. The request has not been answered yet")};
-        case AndroidSerial::Result::PermissionAwaitsAndroid:
-            return {QSerialPort::PermissionError,
-                    QSerialPort::tr("USB permission has not been granted. The device was just attached, and "
-                                    "Android asks first")};
-        case AndroidSerial::Result::PermissionAwaitsFocus:
-            return {QSerialPort::PermissionError,
-                    //: %1 is the name of the app, such as QGroundControl
-                    QSerialPort::tr("USB permission has not been granted. %1 asks once its window has the focus")
-                        .arg(QCoreApplication::applicationName())};
-        case AndroidSerial::Result::AlreadyOpen:
-            // Desktop QSerialPort reports a device that another owner holds as PermissionError too.
-            return {QSerialPort::PermissionError, QSerialPort::tr("Device is already open")};
-        case AndroidSerial::Result::AmbiguousName:
-            // Adapters of a kind that report the same serial number, or none. One of them alone has the name
-            // to itself, and each is listed under the name that Android gave it.
-            return {QSerialPort::UnknownError,
-                    QSerialPort::tr("More than one attached USB device has this name. Unplug the others, or choose "
-                                    "the port again")};
-        case AndroidSerial::Result::Ok:
-        case AndroidSerial::Result::Failed:
-        case AndroidSerial::Result::IoError:
-        case AndroidSerial::Result::Unsupported:
-        case AndroidSerial::Result::NotOpen:
-            break;
+    case AndroidSerial::Result::DeviceNotFound:
+        return {QSerialPort::DeviceNotFoundError, QSerialPort::tr("No such device")};
+    // The port's owner shows the text to the user, so each refusal for lack of permission has a whole text
+    // of its own, and Java keeps no detail of it, which would follow the text untranslated.
+    case AndroidSerial::Result::PermissionDenied:
+        return {QSerialPort::PermissionError,
+                QSerialPort::tr("USB permission was denied. Replug the device or connect to it by hand to be "
+                                "asked again")};
+    case AndroidSerial::Result::PermissionRequested:
+        return {QSerialPort::PermissionError, QSerialPort::tr("USB permission has not been granted. You have been asked to allow it")};
+    case AndroidSerial::Result::PermissionPending:
+        return {QSerialPort::PermissionError, QSerialPort::tr("USB permission has not been granted. The request has not been answered yet")};
+    case AndroidSerial::Result::PermissionAwaitsAndroid:
+        return {QSerialPort::PermissionError,
+                QSerialPort::tr("USB permission has not been granted. The device was just attached, and "
+                                "Android asks first")};
+    case AndroidSerial::Result::PermissionAwaitsFocus:
+        return {QSerialPort::PermissionError,
+                //: %1 is the name of the app, such as QGroundControl
+                QSerialPort::tr("USB permission has not been granted. %1 asks once its window has the focus").arg(QCoreApplication::applicationName())};
+    case AndroidSerial::Result::AlreadyOpen:
+        // Desktop QSerialPort reports a device that another owner holds as PermissionError too.
+        return {QSerialPort::PermissionError, QSerialPort::tr("Device is already open")};
+    case AndroidSerial::Result::AmbiguousName:
+        // Adapters of a kind that report the same serial number, or none. One of them alone has the name
+        // to itself, and each is listed under the name that Android gave it.
+        return {QSerialPort::UnknownError,
+                QSerialPort::tr("More than one attached USB device has this name. Unplug the others, or choose "
+                                "the port again")};
+    case AndroidSerial::Result::Ok:
+    case AndroidSerial::Result::Failed:
+    case AndroidSerial::Result::IoError:
+    case AndroidSerial::Result::Unsupported:
+    case AndroidSerial::Result::NotOpen:
+        break;
     }
 
     // Also a result that only a newer Java side lists.
@@ -122,8 +119,7 @@ public:
     bool waitForInput(const QDeadlineTimer& deadline) override;
     qint64 startWrite(const char* data, qint64 maxSize) override;
     bool waitForWritable(const QDeadlineTimer& deadline) override;
-    bool setParameters(qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits,
-                       QSerialPort::Parity parity, const QString& failureText) override;
+    bool setParameters(qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits, QSerialPort::Parity parity, const QString& failureText) override;
     bool setFlowControl(QSerialPort::FlowControl flowControl) override;
     bool setBreakEnabled(bool set) override;
     bool clear(QSerialPort::Directions directions) override;
@@ -291,8 +287,7 @@ qint64 UsbSerialBackend::startWrite(const char* data, qint64 maxSize)
         return std::min(result, length);
     }
 
-    if (result == static_cast<int>(AndroidSerial::Result::IoError) ||
-        result == static_cast<int>(AndroidSerial::Result::NotOpen)) {
+    if (result == static_cast<int>(AndroidSerial::Result::IoError) || result == static_cast<int>(AndroidSerial::Result::NotOpen)) {
         // Like desktop QSerialPort when the device disappears; the port's owner is expected to close it. The
         // port hears Java's own report of the loss if that has not reached it yet, and nothing more of a loss that
         // it has been told of: Java refuses output from then on.
@@ -302,8 +297,7 @@ qint64 UsbSerialBackend::startWrite(const char* data, qint64 maxSize)
         }
     } else {
         const QString detail = AndroidSerial::getLastErrorDetail();
-        qCWarning(AndroidSerialPortLog).noquote()
-            << withDetail(QStringLiteral("Failed to write to port ") + _port.systemLocation(), detail);
+        qCWarning(AndroidSerialPortLog).noquote() << withDetail(QStringLiteral("Failed to write to port ") + _port.systemLocation(), detail);
         _port.setError(QSerialPort::WriteError, withDetail(QSerialPort::tr("Failed to write to port"), detail));
     }
 
@@ -316,8 +310,7 @@ bool UsbSerialBackend::waitForWritable(const QDeadlineTimer& deadline)
     return !_reportLoss();
 }
 
-bool UsbSerialBackend::setParameters(qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits,
-                                     QSerialPort::Parity parity, const QString& failureText)
+bool UsbSerialBackend::setParameters(qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits, QSerialPort::Parity parity, const QString& failureText)
 {
     const DeviceParameters requested{baudRate, dataBits, stopBits, parity};
     if (_deviceParameters == requested) {
@@ -336,8 +329,7 @@ bool UsbSerialBackend::setParameters(qint32 baudRate, QSerialPort::DataBits data
 
 bool UsbSerialBackend::setFlowControl(QSerialPort::FlowControl flowControl)
 {
-    return _commandSucceeded(AndroidSerial::setFlowControl(_handle, flowControl),
-                             QSerialPort::tr("Failed to set flow control"));
+    return _commandSucceeded(AndroidSerial::setFlowControl(_handle, flowControl), QSerialPort::tr("Failed to set flow control"));
 }
 
 bool UsbSerialBackend::setBreakEnabled(bool set)
@@ -347,8 +339,7 @@ bool UsbSerialBackend::setBreakEnabled(bool set)
 
 bool UsbSerialBackend::clear(QSerialPort::Directions directions)
 {
-    return _commandSucceeded(AndroidSerial::purgeBuffers(_handle, directions),
-                             QSerialPort::tr("Failed to purge buffers"));
+    return _commandSucceeded(AndroidSerial::purgeBuffers(_handle, directions), QSerialPort::tr("Failed to purge buffers"));
 }
 
 QSerialPort::PinoutSignals UsbSerialBackend::pinoutSignals()
@@ -417,8 +408,7 @@ bool UsbSerialBackend::_reportLoss()
     // The port's owner shows the text to the user, so Java's detail, which is not translated, goes to the log
     // only.
     const QString text = resourceErrorText(loss->reason);
-    qCWarning(AndroidSerialPortLog) << "Resource error on" << _port.systemLocation() << ":"
-                                    << withDetail(text, loss->detail);
+    qCWarning(AndroidSerialPortLog) << "Resource error on" << _port.systemLocation() << ":" << withDetail(text, loss->detail);
     // Java reports this when its read thread has ended, so the next read starts it again.
     _readThreadStarted = false;
     _port.setError(QSerialPort::ResourceError, text);
@@ -434,45 +424,43 @@ bool UsbSerialBackend::_commandSucceeded(AndroidSerial::Result result, const QSt
 {
     QSerialPort::SerialPortError errorCode = QSerialPort::UnknownError;
     switch (result) {
-        case AndroidSerial::Result::Ok:
-            return true;
-        case AndroidSerial::Result::NotOpen:
-            // Java closes its side of the port when the device is detached, and reports the loss on a thread of
-            // its own. A command that gets ahead of that report tells the port of the loss in its place.
-            qCDebug(AndroidSerialPortLog).noquote()
-                << "Device is gone:" << failureText << "on" << _port.systemLocation();
-            _deviceGone = true;
-            if (!_reportLoss()) {
-                _setDeviceGoneError();
-            }
+    case AndroidSerial::Result::Ok:
+        return true;
+    case AndroidSerial::Result::NotOpen:
+        // Java closes its side of the port when the device is detached, and reports the loss on a thread of
+        // its own. A command that gets ahead of that report tells the port of the loss in its place.
+        qCDebug(AndroidSerialPortLog).noquote() << "Device is gone:" << failureText << "on" << _port.systemLocation();
+        _deviceGone = true;
+        if (!_reportLoss()) {
+            _setDeviceGoneError();
+        }
+        return false;
+    case AndroidSerial::Result::IoError:
+        // The device did not carry the command out. If Java has reported its loss, that is why, and all
+        // that the owner needs to hear. Otherwise the owner hears what failed: a link closes its port
+        // without a word over a ResourceError, which would hide a device that only refuses this command.
+        if (_reportLoss()) {
             return false;
-        case AndroidSerial::Result::IoError:
-            // The device did not carry the command out. If Java has reported its loss, that is why, and all
-            // that the owner needs to hear. Otherwise the owner hears what failed: a link closes its port
-            // without a word over a ResourceError, which would hide a device that only refuses this command.
-            if (_reportLoss()) {
-                return false;
-            }
-            break;
-        case AndroidSerial::Result::Unsupported:
-            errorCode = QSerialPort::UnsupportedOperationError;
-            break;
-        case AndroidSerial::Result::Failed:
-        case AndroidSerial::Result::DeviceNotFound:
-        case AndroidSerial::Result::PermissionDenied:
-        case AndroidSerial::Result::AlreadyOpen:
-        case AndroidSerial::Result::PermissionRequested:
-        case AndroidSerial::Result::PermissionPending:
-        case AndroidSerial::Result::PermissionAwaitsAndroid:
-        case AndroidSerial::Result::PermissionAwaitsFocus:
-        case AndroidSerial::Result::AmbiguousName:
-            // Java's other failures say nothing a caller could act on differently.
-            break;
+        }
+        break;
+    case AndroidSerial::Result::Unsupported:
+        errorCode = QSerialPort::UnsupportedOperationError;
+        break;
+    case AndroidSerial::Result::Failed:
+    case AndroidSerial::Result::DeviceNotFound:
+    case AndroidSerial::Result::PermissionDenied:
+    case AndroidSerial::Result::AlreadyOpen:
+    case AndroidSerial::Result::PermissionRequested:
+    case AndroidSerial::Result::PermissionPending:
+    case AndroidSerial::Result::PermissionAwaitsAndroid:
+    case AndroidSerial::Result::PermissionAwaitsFocus:
+    case AndroidSerial::Result::AmbiguousName:
+        // Java's other failures say nothing a caller could act on differently.
+        break;
     }
 
     const QString detail = AndroidSerial::getLastErrorDetail();
-    qCWarning(AndroidSerialPortLog).noquote()
-        << withDetail(failureText + QStringLiteral(" on ") + _port.systemLocation(), detail);
+    qCWarning(AndroidSerialPortLog).noquote() << withDetail(failureText + QStringLiteral(" on ") + _port.systemLocation(), detail);
     _port.setError(errorCode, withDetail(failureText, detail));
     return false;
 }

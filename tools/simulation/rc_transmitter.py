@@ -32,6 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 os.environ.setdefault("MAVLINK20", "1")
 
 from pymavlink import mavutil
+from pymavlink.dialects.v20 import common as mavlink
 
 CHANNEL_COUNT = 18
 PWM_MIN = 800
@@ -156,7 +157,7 @@ class Transmitter:
             if now - last_heartbeat >= 1.0:
                 last_heartbeat = now
                 self.mav.mav.heartbeat_send(
-                    mavutil.mavlink.MAV_TYPE_GCS, mavutil.mavlink.MAV_AUTOPILOT_INVALID, 0, 0, 0
+                    mavlink.MAV_TYPE_GCS, mavlink.MAV_AUTOPILOT_INVALID, 0, 0, 0
                 )
             with self.lock:
                 values = list(self.values)
@@ -168,7 +169,7 @@ class Transmitter:
     def _receive(self) -> None:
         while True:
             msg = self.mav.recv_match(type="HEARTBEAT", blocking=True, timeout=1)
-            if msg is None or msg.get_srcComponent() != mavutil.mavlink.MAV_COMP_ID_AUTOPILOT1:
+            if msg is None or msg.get_srcComponent() != mavlink.MAV_COMP_ID_AUTOPILOT1:
                 continue
             with self.lock:
                 if self.target_system != msg.get_srcSystem():

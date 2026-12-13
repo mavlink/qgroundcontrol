@@ -1,8 +1,8 @@
 #pragma once
 
 #include <QtCore/QElapsedTimer>
-#include <QtCore/QtNumeric>
 #include <QtCore/QObject>
+#include <QtCore/QtNumeric>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
 
@@ -29,7 +29,7 @@ class ADSBVehicle : public QObject
     // clang-format on
 
 public:
-    explicit ADSBVehicle(const ADSB::VehicleInfo_t &vehicleInfo, QObject *parent = nullptr);
+    explicit ADSBVehicle(const ADSB::VehicleInfo_t& vehicleInfo, QObject* parent = nullptr);
     ~ADSBVehicle();
 
     uint32_t icaoAddress() const { return _info.icaoAddress; }
@@ -42,7 +42,7 @@ public:
     uint16_t squawk() const { return _info.squawk; }
     bool alert() const { return _info.alert; }
     bool expired() const { return !_lastUpdateTimer.isValid() || _lastUpdateTimer.hasExpired(_expirationTimeoutMs); }
-    void update(const ADSB::VehicleInfo_t &vehicleInfo);
+    void update(const ADSB::VehicleInfo_t& vehicleInfo);
 
 signals:
     void coordinateChanged();
@@ -59,6 +59,6 @@ private:
     QElapsedTimer _lastUpdateTimer;
     QElapsedTimer _lastPropertyUpdateTimer;
 
-    static constexpr qint64 _expirationTimeoutMs = 120000; ///< timeout with no update in ms after which the vehicle is removed.
-    static constexpr qint64 _propertyUpdateMinIntervalMs = 1000; ///< min interval in ms between property updates
+    static constexpr qint64 _expirationTimeoutMs = 120000;        ///< timeout with no update in ms after which the vehicle is removed.
+    static constexpr qint64 _propertyUpdateMinIntervalMs = 1000;  ///< min interval in ms between property updates
 };

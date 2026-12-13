@@ -23,8 +23,9 @@ SignalHandler::SignalHandler(QObject* parent)
 
 #ifdef Q_OS_WIN
 
-#include <QtCore/QWinEventNotifier>
 #include <qt_windows.h>
+
+#include <QtCore/QWinEventNotifier>
 
 /// Plain C thunk with Windows signature. Delegates to class static.
 static BOOL WINAPI _consoleCtrlHandler(DWORD evt)
@@ -44,7 +45,7 @@ int SignalHandler::consoleCtrlHandler(unsigned long evt)
         if (!self || !self->_signalEvent || (self->_signalEvent == reinterpret_cast<Qt::HANDLE>(INVALID_HANDLE_VALUE))) {
             return 0;
         }
-        (void) SetEvent(static_cast<HANDLE>(self->_signalEvent)); // non-blocking
+        (void) SetEvent(static_cast<HANDLE>(self->_signalEvent));  // non-blocking
         return 1;
     }
     default:
@@ -96,14 +97,14 @@ int SignalHandler::setupSignalHandlers()
     return 0;
 }
 
-#else // POSIX
+#else  // POSIX
 
+#include <errno.h>
+#include <fcntl.h>
 #include <signal.h>
+#include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
-#include <errno.h>
-#include <string.h>
-#include <fcntl.h>
 
 #include <QtCore/QSocketNotifier>
 
@@ -155,18 +156,18 @@ int SignalHandler::setupSignalHandlers()
     }
 
     // Close-on-exec to prevent fd leaks into children
-    (void) fcntl(_sigIntFd[0],  F_SETFD, fcntl(_sigIntFd[0],  F_GETFD, 0) | FD_CLOEXEC);
-    (void) fcntl(_sigIntFd[1],  F_SETFD, fcntl(_sigIntFd[1],  F_GETFD, 0) | FD_CLOEXEC);
+    (void) fcntl(_sigIntFd[0], F_SETFD, fcntl(_sigIntFd[0], F_GETFD, 0) | FD_CLOEXEC);
+    (void) fcntl(_sigIntFd[1], F_SETFD, fcntl(_sigIntFd[1], F_GETFD, 0) | FD_CLOEXEC);
     (void) fcntl(_sigTermFd[0], F_SETFD, fcntl(_sigTermFd[0], F_GETFD, 0) | FD_CLOEXEC);
     (void) fcntl(_sigTermFd[1], F_SETFD, fcntl(_sigTermFd[1], F_GETFD, 0) | FD_CLOEXEC);
 
     // Non-blocking read ends
-    (void) fcntl(_sigIntFd[0],  F_SETFL, fcntl(_sigIntFd[0],  F_GETFL, 0) | O_NONBLOCK);
+    (void) fcntl(_sigIntFd[0], F_SETFL, fcntl(_sigIntFd[0], F_GETFL, 0) | O_NONBLOCK);
     (void) fcntl(_sigTermFd[0], F_SETFL, fcntl(_sigTermFd[0], F_GETFL, 0) | O_NONBLOCK);
 
-    _notifierInt  = new QSocketNotifier(_sigIntFd[0],  QSocketNotifier::Read, this);
+    _notifierInt = new QSocketNotifier(_sigIntFd[0], QSocketNotifier::Read, this);
     _notifierTerm = new QSocketNotifier(_sigTermFd[0], QSocketNotifier::Read, this);
-    (void) connect(_notifierInt,  &QSocketNotifier::activated, this, &SignalHandler::_onSigInt);
+    (void) connect(_notifierInt, &QSocketNotifier::activated, this, &SignalHandler::_onSigInt);
     (void) connect(_notifierTerm, &QSocketNotifier::activated, this, &SignalHandler::_onSigTerm);
 
     struct sigaction sa_int{};
@@ -191,7 +192,7 @@ int SignalHandler::setupSignalHandlers()
 void SignalHandler::_onSigInt()
 {
     char b;
-    [[maybe_unused]] const ssize_t n = ::read(_sigIntFd[0], &b, 1); // single-byte drain
+    [[maybe_unused]] const ssize_t n = ::read(_sigIntFd[0], &b, 1);  // single-byte drain
 
     if (!std::exchange(_sigIntTriggered, true)) {
         qCInfo(SignalHandlerLog) << "Caught SIGINT—press Ctrl+C again to exit immediately";
@@ -205,7 +206,7 @@ void SignalHandler::_onSigInt()
 void SignalHandler::_onSigTerm()
 {
     char b;
-    [[maybe_unused]] const ssize_t n = ::read(_sigTermFd[0], &b, 1); // single-byte drain
+    [[maybe_unused]] const ssize_t n = ::read(_sigTermFd[0], &b, 1);  // single-byte drain
 
     qCDebug(SignalHandlerLog) << "Caught SIGTERM—shutting down gracefully";
     if (isSignalConnected(QMetaMethod::fromSignal(&SignalHandler::terminateRequested))) {
@@ -225,7 +226,7 @@ void SignalHandler::_intSignalHandler(int signum)
         return;
     }
     const char b = 1;
-    [[maybe_unused]] const ssize_t n = ::write(self->_sigIntFd[1], &b, sizeof(b)); // no logging from signal handler
+    [[maybe_unused]] const ssize_t n = ::write(self->_sigIntFd[1], &b, sizeof(b));  // no logging from signal handler
 }
 
 void SignalHandler::_termSignalHandler(int signum)
@@ -238,7 +239,7 @@ void SignalHandler::_termSignalHandler(int signum)
         return;
     }
     const char b = 1;
-    [[maybe_unused]] const ssize_t n = ::write(self->_sigTermFd[1], &b, sizeof(b)); // no logging from signal handler
+    [[maybe_unused]] const ssize_t n = ::write(self->_sigTermFd[1], &b, sizeof(b));  // no logging from signal handler
 }
 
-#endif // POSIX
+#endif  // POSIX

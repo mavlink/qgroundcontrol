@@ -34,8 +34,7 @@ public:
     using TransportFactory = std::function<std::unique_ptr<GPSTransport>(GPSCancelToken)>;
 
     /// The session's receive deadlines and inactivity limit run on @a clock; the default is the steady clock.
-    GPSReceiverWorker(TransportFactory transportFactory, GPSType type, const GPSReceiverConfig& config,
-                      QObject* parent = nullptr, GPSClock clock = {});
+    GPSReceiverWorker(TransportFactory transportFactory, GPSType type, const GPSReceiverConfig& config, QObject* parent = nullptr, GPSClock clock = {});
     ~GPSReceiverWorker() override;
 
     /// Starts the session once; later calls are ignored.

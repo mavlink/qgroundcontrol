@@ -1,9 +1,10 @@
 #include "CustomAutoPilotPlugin.h"
+
 #include "ParameterManager.h"
 #include "QGCCorePlugin.h"
 #include "Vehicle.h"
 
-CustomAutoPilotPlugin::CustomAutoPilotPlugin(Vehicle *vehicle, QObject *parent)
+CustomAutoPilotPlugin::CustomAutoPilotPlugin(Vehicle* vehicle, QObject* parent)
     : PX4AutoPilotPlugin(vehicle, parent)
 {
     // Whenever we go on/out of advanced mode the available list of settings pages will change
@@ -16,7 +17,7 @@ void CustomAutoPilotPlugin::_advancedChanged(bool)
     emit vehicleComponentsChanged();
 }
 
-const QVariantList &CustomAutoPilotPlugin::vehicleComponents()
+const QVariantList& CustomAutoPilotPlugin::vehicleComponents()
 {
     if (!_components.isEmpty() || _incorrectParameterVersion) {
         return _components;

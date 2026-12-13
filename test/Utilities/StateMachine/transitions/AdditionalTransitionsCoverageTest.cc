@@ -30,8 +30,7 @@ void AdditionalTransitionsCoverageTest::_testGuardedTransitionGuardDecides()
 
     auto* startState = new FunctionState(QStringLiteral("Start"), &machine, []() {});
     auto* targetState = new FunctionState(QStringLiteral("Target"), &machine, [&targetEntries]() { targetEntries++; });
-    auto* alternateState =
-        new FunctionState(QStringLiteral("Alternate"), &machine, [&alternateEntries]() { alternateEntries++; });
+    auto* alternateState = new FunctionState(QStringLiteral("Alternate"), &machine, [&alternateEntries]() { alternateEntries++; });
     auto* finalState = addFinalState(&machine);
 
     const GuardedTransition::Guard guard = [&guardCalled, guardAllows]() {
@@ -111,20 +110,16 @@ void AdditionalTransitionsCoverageTest::_testRetryTransitionRetriesThenAdvances(
 
     // Never completes, so every wait ends in a timeout
     auto* startState = new AsyncFunctionState(QStringLiteral("Start"), &machine, [](AsyncFunctionState*) {}, 20);
-    auto* targetState =
-        new FunctionState(QStringLiteral("Target"), &machine, [&targetReached]() { targetReached = true; });
-    auto* alternateState =
-        new FunctionState(QStringLiteral("Alternate"), &machine, [&alternateReached]() { alternateReached = true; });
+    auto* targetState = new FunctionState(QStringLiteral("Target"), &machine, [&targetReached]() { targetReached = true; });
+    auto* alternateState = new FunctionState(QStringLiteral("Alternate"), &machine, [&alternateReached]() { alternateReached = true; });
     auto* finalState = addFinalState(&machine);
 
     const auto retryAction = [&retryCount]() { retryCount++; };
     RetryTransition* retryTransition = nullptr;
     if (throughFactory) {
-        retryTransition =
-            qgcMachine.addRetryTransition(startState, &WaitStateBase::timedOut, targetState, retryAction, maxRetries);
+        retryTransition = qgcMachine.addRetryTransition(startState, &WaitStateBase::timedOut, targetState, retryAction, maxRetries);
     } else {
-        retryTransition =
-            new RetryTransition(startState, &WaitStateBase::timedOut, targetState, retryAction, maxRetries);
+        retryTransition = new RetryTransition(startState, &WaitStateBase::timedOut, targetState, retryAction, maxRetries);
         startState->addTransition(retryTransition);
     }
     // Must not be taken: the start state is left through the retry transition
@@ -138,9 +133,8 @@ void AdditionalTransitionsCoverageTest::_testRetryTransitionRetriesThenAdvances(
 
     // The warning names the state with its machine when that is a QGCStateMachine
     const QString stateName = throughFactory ? QStringLiteral("RetryTest:Start") : QStringLiteral("Start");
-    expectLogMessage("Utilities.StateMachine.RetryTransition", QtWarningMsg,
-                     QRegularExpression(
-                         QStringLiteral("\"%1\" timeout after %2 retries, advancing").arg(stateName).arg(maxRetries)));
+    expectLogMessage(
+        "Utilities.StateMachine.RetryTransition", QtWarningMsg, QRegularExpression(QStringLiteral("\"%1\" timeout after %2 retries, advancing").arg(stateName).arg(maxRetries)));
     QVERIFY(startAndWaitForFinished(&machine));
     verifyExpectedLogMessage();
     QCOMPARE(retryCount, maxRetries);
@@ -161,17 +155,13 @@ void AdditionalTransitionsCoverageTest::_testRetryTransitionWaitRearmedBeforeRet
     auto* finalState = addFinalState(&machine);
 
     auto* retryTransition = new RetryTransition(
-        startState, &WaitStateBase::timedOut, targetState,
-        [&waitWasRearmedBeforeRetryAction, startState]() {
-            waitWasRearmedBeforeRetryAction = startState->waitSignalConnected;
-        },
+        startState, &WaitStateBase::timedOut, targetState, [&waitWasRearmedBeforeRetryAction, startState]() { waitWasRearmedBeforeRetryAction = startState->waitSignalConnected; },
         1);
     startState->addTransition(retryTransition);
     targetState->addTransition(targetState, &QGCState::advance, finalState);
     machine.setInitialState(startState);
 
-    expectLogMessage("Utilities.StateMachine.RetryTransition", QtWarningMsg,
-                     QRegularExpression(R"("Start" timeout after \d+ retries, advancing)"));
+    expectLogMessage("Utilities.StateMachine.RetryTransition", QtWarningMsg, QRegularExpression(R"("Start" timeout after \d+ retries, advancing)"));
     QVERIFY(startAndWaitForFinished(&machine));
     verifyExpectedLogMessage();
     QVERIFY(waitWasRearmedBeforeRetryAction);
@@ -203,8 +193,7 @@ void AdditionalTransitionsCoverageTest::_testRetrySetsAsyncStateUpAgain()
 
     // The answer comes while the retry is made. The timeout has ended the connection of the first attempt, so the
     // state hears it only if the retry has set it up again.
-    machine.addRetryTransition(
-        waitState, &WaitStateBase::timedOut, gaveUpState, [&replier]() { replier.emitAdvance(); }, 1);
+    machine.addRetryTransition(waitState, &WaitStateBase::timedOut, gaveUpState, [&replier]() { replier.emitAdvance(); }, 1);
     waitState->addTransition(waitState, &QGCState::advance, finalState);
     gaveUpState->addTransition(gaveUpState, &QGCState::advance, finalState);
     machine.setInitialState(waitState);
@@ -241,8 +230,7 @@ void AdditionalTransitionsCoverageTest::_testRetryTransitionCountStartsAgainOnEn
     machine.setInitialState(waitState);
 
     QSignalSpy waitEnteredSpy(waitState, &QState::entered);
-    expectLogMessage("Utilities.StateMachine.RetryTransition", QtWarningMsg,
-                     QRegularExpression("timeout after 1 retries, advancing"));
+    expectLogMessage("Utilities.StateMachine.RetryTransition", QtWarningMsg, QRegularExpression("timeout after 1 retries, advancing"));
     QVERIFY(startAndWaitForFinished(&machine));
     verifyExpectedLogMessage();
     QCOMPARE(waitEnteredSpy.count(), 2);
@@ -281,8 +269,7 @@ void AdditionalTransitionsCoverageTest::_testRetryTransitionKeepsSignalWhileRetr
     otherState->addTransition(otherState, &QGCState::advance, finalState);
     machine.setInitialState(parentState);
 
-    expectLogMessage("Utilities.StateMachine.RetryTransition", QtWarningMsg,
-                     QRegularExpression("timeout after 2 retries, advancing"));
+    expectLogMessage("Utilities.StateMachine.RetryTransition", QtWarningMsg, QRegularExpression("timeout after 2 retries, advancing"));
     QVERIFY(startAndWaitForFinished(&machine));
     verifyExpectedLogMessage();
     QCOMPARE(retries, 2);

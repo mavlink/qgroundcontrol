@@ -16,6 +16,7 @@
 using namespace std::chrono_literals;
 
 namespace {
+
 using Kind = PositionManager::SelectedSource;
 using Mode = PositionManager::SourceMode;
 using Status = PositionManager::SourceStatus;
@@ -34,6 +35,7 @@ GPSObservation fix(ManualScheduler& scheduler, double latitude = 47, quint64 ses
     observation.position.setAttribute(QGeoPositionInfo::Direction, 90);
     return observation;
 }
+
 }  // namespace
 
 void PositionManagerTest::_selectionStatusMatchesPublication_data()
@@ -55,9 +57,7 @@ void PositionManagerTest::_selectionStatusMatchesPublication()
     service.setConfiguration({.sourceMode = Mode::Automatic});
     primary.updateObservation(fix(scheduler));
     internal.publish(fix(scheduler, 48).position);
-    const auto checkPublication = [&]() {
-        QCOMPARE(service.sourceStatus() == Status::Active, service.gcsPosition().isValid());
-    };
+    const auto checkPublication = [&]() { QCOMPARE(service.sourceStatus() == Status::Active, service.gcsPosition().isValid()); };
     connect(&service, &PositionManager::selectionChanged, &service, checkPublication);
     connect(&service, &PositionManager::gcsPositionChanged, &service, checkPublication);
     service.setConfiguration({.sourceMode = Mode(mode)});
@@ -171,8 +171,7 @@ void PositionManagerTest::_sourcesShareAcceptance()
     QVERIFY(remoteId);
     QCOMPARE(remoteId->position.coordinate(), observation.position.coordinate());
     QCOMPARE(remoteId->altitudeDatum, GPSAltitudeDatum::Unknown);
-    QCOMPARE(service.selectedSourceName(),
-             custom ? PositionManager::tr("Plugin positioning") : PositionManager::tr("Internal positioning"));
+    QCOMPARE(service.selectedSourceName(), custom ? PositionManager::tr("Plugin positioning") : PositionManager::tr("Internal positioning"));
     observation.position.setAttribute(QGeoPositionInfo::HorizontalAccuracy, 101);
     source.publish(observation.position);
     QCOMPARE(service.sourceStatus(), Status::InvalidFix);

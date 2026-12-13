@@ -37,8 +37,7 @@ struct Guarded : std::is_constructible<GuardedTransition, Sender, Func, GuardedT
 };
 
 template <typename Sender, typename Func>
-struct GuardedWithTarget
-    : std::is_constructible<GuardedTransition, Sender, Func, QAbstractState*, GuardedTransition::Guard>
+struct GuardedWithTarget : std::is_constructible<GuardedTransition, Sender, Func, QAbstractState*, GuardedTransition::Guard>
 {
 };
 
@@ -48,13 +47,10 @@ struct Retry : std::is_constructible<RetryTransition, Sender, Func, QAbstractSta
 };
 
 template <typename State, typename Sender, typename Func>
-concept CompletesOnSignal =
-    requires(State& state, Sender sender, Func signal) { state.connectToCompletion(sender, signal); };
+concept CompletesOnSignal = requires(State& state, Sender sender, Func signal) { state.connectToCompletion(sender, signal); };
 
 template <typename State, typename Sender, typename Func>
-concept CompletesOnSignalWithSlot = requires(State& state, Sender sender, Func signal, Functor slot) {
-    state.connectToCompletion(sender, signal, slot);
-};
+concept CompletesOnSignalWithSlot = requires(State& state, Sender sender, Func signal, Functor slot) { state.connectToCompletion(sender, signal, slot); };
 
 template <typename State>
 struct ConnectToCompletion
@@ -81,8 +77,7 @@ struct Common
     static_assert(Accepts<QObject*, NoexceptMember>::value, "must accept a noexcept member function");
     static_assert(Accepts<QObject*, ConstNoexceptMember>::value, "must accept a const noexcept member function");
 
-    static_assert(!Accepts<QObject*, DerivedClassSignal>::value,
-                  "must reject a sender that is not of the signal's class");
+    static_assert(!Accepts<QObject*, DerivedClassSignal>::value, "must reject a sender that is not of the signal's class");
     static_assert(!Accepts<QObject*, VolatileMember>::value, "must reject a volatile member function");
     static_assert(!Accepts<QObject*, RefQualifiedMember>::value, "must reject a ref-qualified member function");
     static_assert(!Accepts<QObject*, DataMember>::value, "must reject a data member");
@@ -125,18 +120,17 @@ using InheritedStateSignal = decltype(&QState::entered);
 using DerivedStateSignal = decltype(&QGCState::advance);
 
 template <typename SourceState, typename Func>
-concept MachineAddsTransition = requires(QGCStateMachine& machine, SourceState from, Func signal,
-                                         QAbstractState* target) { machine.addTransition(from, signal, target); };
+concept MachineAddsTransition = requires(QGCStateMachine& machine, SourceState from, Func signal, QAbstractState* target) { machine.addTransition(from, signal, target); };
 
 template <typename SourceState, typename Func>
-concept MachineAddsGuardedTransition =
-    requires(QGCStateMachine& machine, SourceState from, Func signal, QAbstractState* target,
-             GuardedTransition::Guard guard) { machine.addGuardedTransition(from, signal, target, guard); };
+concept MachineAddsGuardedTransition = requires(QGCStateMachine& machine, SourceState from, Func signal, QAbstractState* target, GuardedTransition::Guard guard) {
+    machine.addGuardedTransition(from, signal, target, guard);
+};
 
 template <typename SourceState, typename Func>
-concept MachineAddsRetryTransition =
-    requires(QGCStateMachine& machine, SourceState from, Func signal, QAbstractState* target,
-             RetryTransition::RetryAction action) { machine.addRetryTransition(from, signal, target, action); };
+concept MachineAddsRetryTransition = requires(QGCStateMachine& machine, SourceState from, Func signal, QAbstractState* target, RetryTransition::RetryAction action) {
+    machine.addRetryTransition(from, signal, target, action);
+};
 
 template <typename SourceState, typename Func>
 struct MachineTransition : std::bool_constant<MachineAddsTransition<SourceState, Func>>
@@ -160,17 +154,13 @@ struct SourceStateFactory
     static_assert(Accepts<QState*, InheritedStateSignal>::value, "must accept a signal that QState inherits");
     static_assert(Accepts<QState*, Signal>::value, "must accept a signal of QObject");
     static_assert(Accepts<QGCState*, DerivedStateSignal>::value, "must accept a signal of a class derived from QState");
-    static_assert(Accepts<FunctionState*, DerivedStateSignal>::value,
-                  "must accept a state derived from the signal's class");
+    static_assert(Accepts<FunctionState*, DerivedStateSignal>::value, "must accept a state derived from the signal's class");
     static_assert(Accepts<QGCState*, StateSignal>::value, "must accept a derived state and a signal of QState");
-    static_assert(Accepts<QPointer<QGCState>, DerivedStateSignal>::value,
-                  "must accept a state that converts to a pointer");
+    static_assert(Accepts<QPointer<QGCState>, DerivedStateSignal>::value, "must accept a state that converts to a pointer");
 
-    static_assert(!Accepts<QState*, DerivedStateSignal>::value,
-                  "must reject a state that is not of the signal's class");
+    static_assert(!Accepts<QState*, DerivedStateSignal>::value, "must reject a state that is not of the signal's class");
     static_assert(!Accepts<const QGCState*, DerivedStateSignal>::value, "must reject a const state");
-    static_assert(!Accepts<QAbstractState*, InheritedStateSignal>::value,
-                  "must reject a state that cannot have transitions");
+    static_assert(!Accepts<QAbstractState*, InheritedStateSignal>::value, "must reject a state that cannot have transitions");
     static_assert(!Accepts<QTimer*, DerivedClassSignal>::value, "must reject a sender that is not a state");
     static_assert(!Accepts<QState*, DataMember>::value, "must reject a data member");
     static_assert(!Accepts<QState*, FreeFunction>::value, "must reject a function");

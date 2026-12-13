@@ -112,13 +112,10 @@ void VideoStreamResolverTest::_testResolve()
 
     std::unique_ptr<QGCVideoStreamInfo> streamInfo;
     if (streamType != kNoStreamInfo) {
-        streamInfo =
-            VideoTestHelpers::makeStreamInfo(static_cast<VIDEO_STREAM_TYPE>(streamType), streamUri.toUtf8().constData(),
-                                             static_cast<VIDEO_STREAM_ENCODING>(encoding));
+        streamInfo = VideoTestHelpers::makeStreamInfo(static_cast<VIDEO_STREAM_TYPE>(streamType), streamUri.toUtf8().constData(), static_cast<VIDEO_STREAM_ENCODING>(encoding));
     }
 
-    const std::optional<VideoReceiver::Config> config =
-        VideoStreamResolver::resolve(settings, streamInfo.get(), static_cast<Role>(role));
+    const std::optional<VideoReceiver::Config> config = VideoStreamResolver::resolve(settings, streamInfo.get(), static_cast<Role>(role));
     if (expectedUri.isEmpty()) {
         QVERIFY(!config.has_value());
         return;
@@ -135,17 +132,19 @@ void VideoStreamResolverTest::_testStreamSettingsPassThrough()
     settings.rtpJitterLatencyMs = 250;
     settings.softwareDecoderThreads = 3;
     settings.autoReconnect = false;
+    settings.audio = true;
     const auto streamInfo = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal");
 
     for (const auto& [info, role] :
-         {std::pair{static_cast<QGCVideoStreamInfo*>(nullptr), Role::Primary},
-          std::pair{streamInfo.get(), Role::Thermal}, std::pair{streamInfo.get(), Role::Tile}}) {
+         {std::pair{static_cast<QGCVideoStreamInfo*>(nullptr), Role::Primary}, std::pair{streamInfo.get(), Role::Thermal}, std::pair{streamInfo.get(), Role::Tile}}) {
         const std::optional<VideoReceiver::Config> config = VideoStreamResolver::resolve(settings, info, role);
         QVERIFY(config.has_value());
         QVERIFY(config->lowLatency);
         QCOMPARE(config->rtpJitterLatencyMs, 250);
         QCOMPARE(config->softwareDecoderThreads, 3);
         QVERIFY(!config->autoReconnect);
+        // One stream is heard at a time: the main one.
+        QCOMPARE(config->audio, role == Role::Primary);
     }
 }
 
@@ -203,11 +202,9 @@ void VideoStreamResolverTest::_testForcedAspectRatio()
     const auto streamInfo = VideoTestHelpers::makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/main");
     const QGCVideoStreamInfo* const info = advertised ? streamInfo.get() : nullptr;
 
-    QCOMPARE(VideoStreamResolver::forcedAspectRatio(settings, info, static_cast<Role>(role)),
-             forced ? (4.0 / 3.0) : 0.0);
+    QCOMPARE(VideoStreamResolver::forcedAspectRatio(settings, info, static_cast<Role>(role)), forced ? (4.0 / 3.0) : 0.0);
     // A picture that is stretched anyway isn't scaled to square pixels first.
-    QCOMPARE(VideoStreamResolver::displayConfig(settings, info, static_cast<Role>(role)).disablePixelAspectRatio,
-             forced);
+    QCOMPARE(VideoStreamResolver::displayConfig(settings, info, static_cast<Role>(role)).disablePixelAspectRatio, forced);
 }
 
 void VideoStreamResolverTest::_testNetworkSources_data()

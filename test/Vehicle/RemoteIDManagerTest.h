@@ -11,8 +11,7 @@ class RemoteIDManagerTest : public VehicleTestNoInitialConnect
 public:
     explicit RemoteIDManagerTest(QObject* parent = nullptr)
         : VehicleTestNoInitialConnect(parent)
-    {
-    }
+    {}
 
 private slots:
     void init() override;

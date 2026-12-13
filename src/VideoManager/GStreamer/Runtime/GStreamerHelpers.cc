@@ -1,6 +1,7 @@
 #include "GStreamerHelpers.h"
 
 #include <algorithm>
+
 #include <gst/video/video-event.h>
 
 #include <QtCore/QByteArray>
@@ -65,12 +66,9 @@ void disposeChildAsync(GstElement* element)
     }
 #if GST_CHECK_VERSION(1, 28, 0)
     // Replaces gst_element_call_async(), deprecated in 1.28.
-    gst_object_call_async(
-        GST_OBJECT_CAST(element), [](GstObject* object, gpointer /*data*/) { disposeChild(GST_ELEMENT_CAST(object)); },
-        nullptr);
+    gst_object_call_async(GST_OBJECT_CAST(element), [](GstObject* object, gpointer /*data*/) { disposeChild(GST_ELEMENT_CAST(object)); }, nullptr);
 #else
-    gst_element_call_async(
-        element, [](GstElement* child, gpointer /*data*/) { disposeChild(child); }, nullptr, nullptr);
+    gst_element_call_async(element, [](GstElement* child, gpointer /*data*/) { disposeChild(child); }, nullptr, nullptr);
 #endif
 }
 
@@ -158,8 +156,7 @@ GstPadPtr firstSrcPad(GstElement* element)
 
 const char* factoryNameOf(GstObject* object)
 {
-    GstElementFactory* const factory =
-        (object && GST_IS_ELEMENT(object)) ? gst_element_get_factory(GST_ELEMENT_CAST(object)) : nullptr;
+    GstElementFactory* const factory = (object && GST_IS_ELEMENT(object)) ? gst_element_get_factory(GST_ELEMENT_CAST(object)) : nullptr;
     return factory ? GST_OBJECT_NAME(factory) : nullptr;
 }
 
@@ -167,9 +164,7 @@ std::function<void()> holdPadUntilLinked(GstPad* pad, std::function<void(GstPad*
 {
     // Returning OK from a blocking probe keeps the pad blocked until the probe is removed.
     const gulong blockId = gst_pad_add_probe(
-        pad, GST_PAD_PROBE_TYPE_BLOCK_DOWNSTREAM,
-        [](GstPad* /*pad*/, GstPadProbeInfo* /*info*/, gpointer /*data*/) { return GST_PAD_PROBE_OK; }, nullptr,
-        nullptr);
+        pad, GST_PAD_PROBE_TYPE_BLOCK_DOWNSTREAM, [](GstPad* /*pad*/, GstPadProbeInfo* /*info*/, gpointer /*data*/) { return GST_PAD_PROBE_OK; }, nullptr, nullptr);
     return [blockId, heldPad = shareObject(pad), link = std::move(link)]() {
         link(heldPad.get());
         gst_pad_remove_probe(heldPad.get(), blockId);
@@ -178,13 +173,15 @@ std::function<void()> holdPadUntilLinked(GstPad* pad, std::function<void(GstPad*
 
 void forEachPlugin(GstRegistry* registry, const std::function<void(GstPlugin*)>& visitor)
 {
-    if (!registry || !visitor)
+    if (!registry || !visitor) {
         return;
+    }
     GList* plugins = gst_registry_get_plugin_list(registry);
     for (GList* node = plugins; node != nullptr; node = node->next) {
         GstPlugin* plugin = static_cast<GstPlugin*>(node->data);
-        if (plugin)
+        if (plugin) {
             visitor(plugin);
+        }
     }
     gst_plugin_list_free(plugins);
 }

@@ -28,10 +28,7 @@ public:
 
     QList<VehicleSummaryItem> summaryItems() const final;
 
-    QStringList summaryChangedTriggerList() const final
-    {
-        return {QStringLiteral("RTL_RETURN_ALT"), QStringLiteral("RTL_DESCEND_ALT"), QStringLiteral("RTL_LAND_DELAY")};
-    }
+    QStringList summaryChangedTriggerList() const final { return {QStringLiteral("RTL_RETURN_ALT"), QStringLiteral("RTL_DESCEND_ALT"), QStringLiteral("RTL_LAND_DELAY")}; }
 
     bool allowSetupWhileArmed() const final { return true; }
 

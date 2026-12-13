@@ -1,13 +1,13 @@
 #include "StructureScanPlanCreator.h"
+
 #include "PlanMasterController.h"
 #include "QGCMAVLink.h"
 #include "StructureScanComplexItem.h"
 
 StructureScanPlanCreator::StructureScanPlanCreator(PlanMasterController* planMasterController)
-    : PlanCreator(planMasterController, StructureScanComplexItem::tr(StructureScanComplexItem::canonicalName), QStringLiteral("/qmlimages/PlanCreator/StructureScanPlanCreator.png"), {QGCMAVLink::VehicleClassMultiRotor, QGCMAVLink::VehicleClassVTOL})
-{
-
-}
+    : PlanCreator(planMasterController, StructureScanComplexItem::tr(StructureScanComplexItem::canonicalName),
+                  QStringLiteral("/qmlimages/PlanCreator/StructureScanPlanCreator.png"), {QGCMAVLink::VehicleClassMultiRotor, QGCMAVLink::VehicleClassVTOL})
+{}
 
 void StructureScanPlanCreator::createPlan(const QGeoCoordinate& mapCenterCoord)
 {

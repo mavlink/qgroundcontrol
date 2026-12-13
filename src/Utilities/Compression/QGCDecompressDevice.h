@@ -27,12 +27,12 @@ public:
     /// @param source Compressed data source (must be open and readable)
     /// @param parent QObject parent
     /// @note The source device must remain valid until this device is closed
-    explicit QGCDecompressDevice(QIODevice *source, QObject *parent = nullptr);
+    explicit QGCDecompressDevice(QIODevice* source, QObject* parent = nullptr);
 
     /// Construct from file path
     /// @param filePath Path to compressed file (or Qt resource path :/)
     /// @param parent QObject parent
-    explicit QGCDecompressDevice(const QString &filePath, QObject *parent = nullptr);
+    explicit QGCDecompressDevice(const QString& filePath, QObject* parent = nullptr);
 
     ~QGCDecompressDevice() override = default;
 

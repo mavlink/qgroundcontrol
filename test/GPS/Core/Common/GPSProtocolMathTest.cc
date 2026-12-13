@@ -17,8 +17,7 @@ void GPSProtocolMathTest::_ecefConversion_data()
     QTest::newRow("equator") << GPSEllipsoidPosition{0, 0, 0} << 6378137.0 << 0.0 << 0.0;
     QTest::newRow("equator-east-height") << GPSEllipsoidPosition{0, 90, 100} << 0.0 << 6378237.0 << 0.0;
     QTest::newRow("north-pole") << GPSEllipsoidPosition{90, 45, 0} << 0.0 << 0.0 << 6356752.314245;
-    QTest::newRow("south-pole-below-ellipsoid")
-        << GPSEllipsoidPosition{-90, -120, -30} << 0.0 << 0.0 << -6356722.314245;
+    QTest::newRow("south-pole-below-ellipsoid") << GPSEllipsoidPosition{-90, -120, -30} << 0.0 << 0.0 << -6356722.314245;
     QTest::newRow("oblique") << GPSEllipsoidPosition{45, 45, 0} << 3194419.145061 << 3194419.145061 << 4487348.408866;
     QTest::newRow("antimeridian") << GPSEllipsoidPosition{0, 180, -30} << -6378107.0 << 0.0 << 0.0;
     QTest::newRow("unknown") << GPSEllipsoidPosition{} << qQNaN() << qQNaN() << qQNaN();
@@ -56,9 +55,7 @@ void GPSProtocolMathTest::_utcMicroseconds_data()
     QTest::addColumn<QList<int>>("calendar");
     QTest::addColumn<int>("nanoseconds");
     QTest::addColumn<qint64>("epoch");
-    const auto row = [](const char* name, QList<int> calendar, int nanoseconds, qint64 epoch) {
-        QTest::newRow(name) << calendar << nanoseconds << epoch;
-    };
+    const auto row = [](const char* name, QList<int> calendar, int nanoseconds, qint64 epoch) { QTest::newRow(name) << calendar << nanoseconds << epoch; };
     // 2026-07-12T23:00:00Z is 1783897200 s after the epoch.
     row("sub-second", {2026, 7, 12, 23, 0, 0}, 250000000, 1783897200);
     row("negative-sub-second", {2026, 7, 12, 23, 0, 0}, -1000, 1783897200);
@@ -85,12 +82,9 @@ void GPSProtocolMathTest::_utcMicroseconds()
     QFETCH(int, nanoseconds);
     QFETCH(qint64, epoch);
     // Dates the platform's time_t cannot hold are unknown.
-    const bool representable =
-        static_cast<uint64_t>(epoch) <= static_cast<uint64_t>((std::numeric_limits<time_t>::max)());
+    const bool representable = static_cast<uint64_t>(epoch) <= static_cast<uint64_t>((std::numeric_limits<time_t>::max)());
     const quint64 expected = epoch > 0 && representable ? quint64(epoch) * 1000000ULL + nanoseconds / 1000 : 0;
-    QCOMPARE(GPSProtocolMath::utcMicroseconds(calendar[0], calendar[1], calendar[2], calendar[3], calendar[4],
-                                              calendar[5], nanoseconds),
-             expected);
+    QCOMPARE(GPSProtocolMath::utcMicroseconds(calendar[0], calendar[1], calendar[2], calendar[3], calendar[4], calendar[5], nanoseconds), expected);
 }
 
 void GPSProtocolMathTest::_towAdvances_data()

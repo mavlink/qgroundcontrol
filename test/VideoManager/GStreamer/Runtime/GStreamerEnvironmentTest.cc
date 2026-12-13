@@ -1,7 +1,8 @@
 #include "GStreamerEnvironmentTest.h"
 
-#include <gst/gst.h>
 #include <vector>
+
+#include <gst/gst.h>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDateTime>
@@ -81,11 +82,8 @@ void GStreamerEnvironmentTest::_testPrivateRegistry()
     guint micro = 0;
     guint nano = 0;
     gst_version(&major, &minor, &micro, &nano);
-    const QRegularExpression expectedName(QStringLiteral("^gstreamer-%1\\.%2\\.%3-%4-[0-9a-f]{8}\\.bin$")
-                                              .arg(major)
-                                              .arg(minor)
-                                              .arg(micro)
-                                              .arg(QRegularExpression::escape(QSysInfo::buildCpuArchitecture())));
+    const QRegularExpression expectedName(
+        QStringLiteral("^gstreamer-%1\\.%2\\.%3-%4-[0-9a-f]{8}\\.bin$").arg(major).arg(minor).arg(micro).arg(QRegularExpression::escape(QSysInfo::buildCpuArchitecture())));
 
     const QString stable = GStreamer::Environment::usePrivateRegistry(cacheDir, stablePlugins);
     QCOMPARE(qEnvironmentVariable("GST_REGISTRY"), stable);
@@ -113,19 +111,15 @@ void GStreamerEnvironmentTest::_testPrivateRegistryStableInstall_data()
     QTest::addColumn<bool>("shared");
 
     const QString plugins = QStringLiteral("/usr/lib/gstreamer-1.0");
-    QTest::newRow("AppImage mounted again")
-        << QStringLiteral("/opt/QGroundControl.AppImage") << QStringLiteral("/tmp/.mount_QGrounA")
-        << QStringLiteral("/tmp/.mount_QGrounA") + plugins << QStringLiteral("/tmp/.mount_QGrounB")
-        << QStringLiteral("/tmp/.mount_QGrounB") + plugins << true;
+    QTest::newRow("AppImage mounted again") << QStringLiteral("/opt/QGroundControl.AppImage") << QStringLiteral("/tmp/.mount_QGrounA")
+                                            << QStringLiteral("/tmp/.mount_QGrounA") + plugins << QStringLiteral("/tmp/.mount_QGrounB")
+                                            << QStringLiteral("/tmp/.mount_QGrounB") + plugins << true;
     QTest::newRow("AppImage environment inherited by another install")
-        << QStringLiteral("/opt/Other.AppImage") << QStringLiteral("/tmp/.mount_OtherA")
-        << QStringLiteral("/opt/qgc-stable/lib/gstreamer-1.0") << QStringLiteral("/tmp/.mount_OtherA")
-        << QStringLiteral("/opt/qgc-daily/lib/gstreamer-1.0") << false;
-    const QString translocated = QStringLiteral(
-        "/private/var/folders/ab/cd/T/AppTranslocation/%1/d/QGroundControl.app/Contents/lib/gstreamer-1.0");
-    QTest::newRow("macOS app translocated again")
-        << QString() << QString() << translocated.arg(QStringLiteral("0A1B2C3D-0000-4000-8000-000000000001"))
-        << QString() << translocated.arg(QStringLiteral("0A1B2C3D-0000-4000-8000-000000000002")) << true;
+        << QStringLiteral("/opt/Other.AppImage") << QStringLiteral("/tmp/.mount_OtherA") << QStringLiteral("/opt/qgc-stable/lib/gstreamer-1.0")
+        << QStringLiteral("/tmp/.mount_OtherA") << QStringLiteral("/opt/qgc-daily/lib/gstreamer-1.0") << false;
+    const QString translocated = QStringLiteral("/private/var/folders/ab/cd/T/AppTranslocation/%1/d/QGroundControl.app/Contents/lib/gstreamer-1.0");
+    QTest::newRow("macOS app translocated again") << QString() << QString() << translocated.arg(QStringLiteral("0A1B2C3D-0000-4000-8000-000000000001")) << QString()
+                                                  << translocated.arg(QStringLiteral("0A1B2C3D-0000-4000-8000-000000000002")) << true;
 }
 
 void GStreamerEnvironmentTest::_testPrivateRegistryStableInstall()
@@ -211,8 +205,7 @@ void GStreamerEnvironmentTest::_testPrivateRegistryKeepsUserRegistry()
 void GStreamerEnvironmentTest::_testSystemGStreamerKeepsDefaultRegistry()
 {
 #ifdef Q_OS_LINUX
-    if (QFileInfo::exists(
-            QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("../lib/gstreamer-1.0")))) {
+    if (QFileInfo::exists(QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("../lib/gstreamer-1.0")))) {
         QSKIP("The test binary runs from a bundle with its own GStreamer plugins");
     }
     const ManagedEnvGuard guard;
@@ -233,19 +226,13 @@ void GStreamerEnvironmentTest::_testBundleLayouts_data()
     QTest::addColumn<QString>("gioModuleDir");
     QTest::addColumn<QStringList>("scanners");
 
-    QTest::newRow("macOS") << int(DesktopInstall::MacOS) << QStringLiteral("/QGC.app/Contents/MacOS")
-                           << QStringLiteral("/QGC.app/Contents/lib/gstreamer-1.0")
-                           << QStringLiteral("/QGC.app/Contents/lib/gio/modules")
-                           << QStringList{QStringLiteral("/QGC.app/Contents/libexec/gstreamer-1.0/gst-plugin-scanner")};
-    QTest::newRow("Windows") << int(DesktopInstall::Windows) << QStringLiteral("/QGC/bin")
-                             << QStringLiteral("/QGC/lib/gstreamer-1.0") << QStringLiteral("/QGC/lib/gio/modules")
+    QTest::newRow("macOS") << int(DesktopInstall::MacOS) << QStringLiteral("/QGC.app/Contents/MacOS") << QStringLiteral("/QGC.app/Contents/lib/gstreamer-1.0")
+                           << QStringLiteral("/QGC.app/Contents/lib/gio/modules") << QStringList{QStringLiteral("/QGC.app/Contents/libexec/gstreamer-1.0/gst-plugin-scanner")};
+    QTest::newRow("Windows") << int(DesktopInstall::Windows) << QStringLiteral("/QGC/bin") << QStringLiteral("/QGC/lib/gstreamer-1.0") << QStringLiteral("/QGC/lib/gio/modules")
                              << QStringList{QStringLiteral("/QGC/libexec/gstreamer-1.0/gst-plugin-scanner.exe")};
-    QTest::newRow("Linux") << int(DesktopInstall::Linux) << QStringLiteral("/opt/QGC/usr/bin")
-                           << QStringLiteral("/opt/QGC/usr/lib/gstreamer-1.0")
-                           << QStringLiteral("/opt/QGC/usr/lib/gio/modules")
-                           << QStringList{
-                                  QStringLiteral("/opt/QGC/usr/lib/gstreamer1.0/gstreamer-1.0/gst-plugin-scanner"),
-                                  QStringLiteral("/opt/QGC/usr/libexec/gstreamer-1.0/gst-plugin-scanner")};
+    QTest::newRow("Linux")
+        << int(DesktopInstall::Linux) << QStringLiteral("/opt/QGC/usr/bin") << QStringLiteral("/opt/QGC/usr/lib/gstreamer-1.0") << QStringLiteral("/opt/QGC/usr/lib/gio/modules")
+        << QStringList{QStringLiteral("/opt/QGC/usr/lib/gstreamer1.0/gstreamer-1.0/gst-plugin-scanner"), QStringLiteral("/opt/QGC/usr/libexec/gstreamer-1.0/gst-plugin-scanner")};
 }
 
 void GStreamerEnvironmentTest::_testBundleLayouts()
@@ -256,8 +243,7 @@ void GStreamerEnvironmentTest::_testBundleLayouts()
     QFETCH(QString, gioModuleDir);
     QFETCH(QStringList, scanners);
 
-    const GStreamer::Environment::BundleLayout layout =
-        GStreamer::Environment::bundleLayout(static_cast<GStreamer::Environment::DesktopInstall>(install), appDir);
+    const GStreamer::Environment::BundleLayout layout = GStreamer::Environment::bundleLayout(static_cast<GStreamer::Environment::DesktopInstall>(install), appDir);
     QCOMPARE(layout.pluginDir, pluginDir);
     QCOMPARE(layout.gioModuleDir, gioModuleDir);
     QCOMPARE(layout.scannerCandidates, scanners);
@@ -343,19 +329,16 @@ void GStreamerEnvironmentTest::_testEnvironmentSetup()
     const ManagedEnvGuard guard;
     QVERIFY(GStreamer::Environment::prepareEnvironment().ok);
 
-    for (const char* var :
-         {"GST_PLUGIN_PATH", "GST_PLUGIN_PATH_1_0", "GST_PLUGIN_SYSTEM_PATH", "GST_PLUGIN_SYSTEM_PATH_1_0"}) {
+    for (const char* var : {"GST_PLUGIN_PATH", "GST_PLUGIN_PATH_1_0", "GST_PLUGIN_SYSTEM_PATH", "GST_PLUGIN_SYSTEM_PATH_1_0"}) {
         for (const QString& path : qEnvironmentVariable(var).split(QDir::listSeparator(), Qt::SkipEmptyParts)) {
-            QVERIFY2(QDir(path).exists(),
-                     qPrintable(QStringLiteral("%1 contains non-existent path: %2").arg(QLatin1String(var), path)));
+            QVERIFY2(QDir(path).exists(), qPrintable(QStringLiteral("%1 contains non-existent path: %2").arg(QLatin1String(var), path)));
         }
     }
 
     for (const char* var : {"GST_PLUGIN_SCANNER", "GST_PLUGIN_SCANNER_1_0"}) {
         if (qEnvironmentVariableIsSet(var)) {
             const QString path = qEnvironmentVariable(var);
-            QVERIFY2(QFileInfo(path).isExecutable(),
-                     qPrintable(QStringLiteral("%1 is not executable: %2").arg(QLatin1String(var), path)));
+            QVERIFY2(QFileInfo(path).isExecutable(), qPrintable(QStringLiteral("%1 is not executable: %2").arg(QLatin1String(var), path)));
         }
     }
 }

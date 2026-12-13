@@ -121,7 +121,7 @@ versions from `.github/build-config.json` ([Centralized Configuration](#centrali
 | ------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `just test`                     | Run application tests via CTest; defaults to labels `Unit`/`Integration`, excluding `Flaky`/`Network`     |
 | `just test-python [ARGS]`       | Run the Python tooling tests (`tools/tests`) with CI's dependency groups, in parallel, in random order    |
-| `just lint [ARGS]`              | Run non-manual hooks on all files with prek (`prek run --all-files`); `ARGS` select hooks/stages          |
+| `just lint [ARGS]`              | Run required hooks on all files with prek (`prek run --all-files`); `ARGS` select hooks/stages            |
 | `just lint-docs [ARGS]`         | Lint English docs with only the docs hooks (every page; `--changed` for branch changes)                   |
 | `just format`                   | Check clang-format on lines changed since the default branch (no changes)                                 |
 | `just format-fix`               | Apply clang-format to lines changed since the default branch                                              |
@@ -203,7 +203,7 @@ never rewrites), `vehicle-null-check`, `qt-translate-noop-check`.
 Without paths or `--all`, files changed since the merge base with the default branch (or
 `PR_BASE_SHA`; in GitHub's merge checkout of `PR_HEAD_SHA`, its first parent) are analyzed,
 including uncommitted and untracked files; without a usable base every file is. For clang-format the
-selection narrows to changed lines, matching the pre-commit hook: deletion-only changes are skipped
+selection narrows to changed lines, unlike the whole-file pre-commit hook: deletion-only changes are skipped
 and new or untracked files are checked in full. `--all` or explicit paths check (or `--fix`) whole
 files for intentional reformatting. `--advisory` keeps warnings informational; error-level
 diagnostics and tool or compiler invocation errors still fail.
@@ -220,8 +220,8 @@ toolchain (the analysis LLVM, the pinned clang-tidy wheel, and Clazy, but not IW
 devcontainer image does; `source .cache/analysis-tools/env.sh` (its default prefix) before running
 `tools/analyze.py`. `--tool clang-tidy --fix` applies the selected translation units' fixes with
 `clang-apply-replacements` ([analyzers/README.md](analyzers/README.md#clang-tidy-fixes)); CI never
-applies fixes. The clang-tidy and Clazy pre-commit hooks run only with `--hook-stage manual`;
-fast hooks remain the PR lint check. CI sharding and result caching are described in the
+applies fixes. clang-tidy and Clazy run separately in Code Analysis, not as pre-commit hooks.
+CI sharding and result caching are described in the
 [Code Analysis notes](../.github/ci-notes/platforms.md#code-analysis); output files and profiling in
 [analyzers/README.md](analyzers/README.md).
 
@@ -233,12 +233,15 @@ source-only hook keeps its limited checks. `just lint-qml-build` runs it on ever
 ### pre_commit.py
 
 Runs the [`.pre-commit-config.yaml`](../.pre-commit-config.yaml) hooks with
-[prek](https://github.com/j178/prek) and CI-friendly summaries; the pre-commit workflow calls it
-with `--ci --changed --results-dir`. A `--changed` run whose docs lint configuration changed also
-runs the docs hooks over every English page.
+[prek](https://github.com/j178/prek) and CI-friendly summaries. The three pre-commit workflows
+select a category with `--ci --changed --category`; changes to docs lint configuration also
+recheck every English page with the applicable docs hooks.
 
 ```bash
 python tools/pre_commit.py --changed                             # Files changed vs PR_BASE_SHA or the default branch
+python tools/pre_commit.py --changed --category required         # Clean required checks
+python tools/pre_commit.py --changed --category required-wip     # Checks being cleaned up
+python tools/pre_commit.py --changed --category optional         # Advisory prose checks
 python tools/pre_commit.py --changed --hook ruff --hook pyright  # Only these hooks (repeatable)
 python tools/pre_commit.py --docs --changed                      # English docs with only the docs hooks (just lint-docs)
 python tools/pre_commit.py --changed --needs-qt                  # Whether the selection has QML (qmllint needs Qt)
@@ -248,9 +251,14 @@ python tools/pre_commit.py --prepare-cache                       # Install the h
 
 The selected hooks run in one `prek run` call; its output streams to the console and, with
 `--results-dir`, into `pre-commit-output.txt`. A failed run ends with the command that repeats it
-and, for the report-only Ruff and clang-format hooks, the recipe that applies their fixes
-(`just format-fix-python`, `just format-fix`); the CI job summary shows the same text. `--ci`
-skips the local-only `trufflehog` hook unless `SKIP` is already set. `--prepare-cache` installs
+and, for the report-only Ruff and clang-format hooks, a suggested fix recipe
+(`just format-fix-python`, `just format-fix`); the CI job summary shows the same text.
+`just format-fix` formats changed lines only; to format whole files, run
+`uv run --frozen --project tools --group lint python tools/analyzers/clang_format.py --fix FILE...`.
+`--ci` skips the local-only `trufflehog` hook unless `SKIP` is already set. The WIP and optional
+checks run separately from required checks; maintainers decide whether findings warrant action.
+The optional job summary includes its advisory output, with the full output in the job log.
+TruffleHog remains manual-only pending review of its verification behavior. `--prepare-cache` installs
 every hook environment except `CACHE_SKIPPED_HOOKS` (TruffleHog and the Renovate validator) and
 then runs `prek cache gc`; the pre-commit workflow runs it on pushes that miss the prek cache, and
 saves the cache only when the install succeeded
@@ -262,9 +270,8 @@ compatible with stock pre-commit, which the group keeps as a fallback runner for
 `editorconfig-checker` enforces [`.editorconfig`](../.editorconfig) with the exclusions and relaxed
 checks in `configs/editorconfig-checker.json`; `cmake-presets-schema` validates `CMakePresets.json` and
 `cmake/presets/*.json` offline against the schema shipped in the locked `cmake` package;
-`check-renovate` schema-checks `.github/renovate.json`. The C++ formatting hook checks modified
-regions against the PR merge base (or `HEAD` locally), following `CODING_STYLE.md`; new files and
-unchanged files supplied in a full sweep are checked in full. `prek install` also installs a
+`check-renovate` schema-checks `.github/renovate.json`. The C++ formatting hook checks each
+selected file in full. `prek install` also installs a
 `commit-msg` hook enforcing Conventional Commits; `default_stages` keeps the other hooks out of
 that stage.
 
@@ -276,9 +283,9 @@ the whole project, also runs for `pyrightconfig.json`, `tools/pyproject.toml`, a
 lint configuration (`.vale.ini`, `.markdownlint*`, `.typos.toml`, `.pre-commit-config.yaml`,
 `tools/pre_commit.py`) likewise rechecks every English page with the docs hooks.
 
-Manual-stage hooks run only on request: `clang-tidy`, `clazy` (CI runs both in `analysis.yml`), the
-CI validators that download pinned tools (`renovate-config-validator`, `packer-validate`,
-`runs-on-lint`, which `pre_commit.py --ci` also runs, each only when its own files change; Packer
+Manual-stage hooks include the WIP whitespace, EOF and QML checks, Vale, and the
+validators that download pinned tools (`renovate-config-validator`, `packer-validate`,
+`runs-on-lint`, which the WIP workflow runs only when their inputs change; Packer
 and the RunsOn CLI are the `build-config.json` pins, verified and cached in `.cache/tools/`), and
 three formatter trials that report differences without rewriting files: `gersemi` (CMake,
 `configs/gersemirc.yaml`), `yamlfmt` (`configs/yamlfmt.yaml`), and `qmlformat` (`analyzers/qmlformat.py`,
@@ -672,7 +679,7 @@ helpers:
 ## Static Analyzers
 
 `analyzers/` holds the `analyze.py` backends, whose `clang_format.py` also runs as the
-changed-region `clang-format` pre-commit hook and `qmlformat.py` as the manual-stage `qmlformat`
+whole-file `clang-format` pre-commit hook and `qmlformat.py` as the manual-stage `qmlformat`
 check, and two QGC-specific checks that also run as
 pre-commit hooks: `vehicle_null_check.py` detects `activeVehicle()` results dereferenced without a
 null check, and `qt_translate_noop_check.py` detects `QT_TRANSLATE_NOOP`/`QT_TR_NOOP` results used

@@ -9,23 +9,26 @@
 
 #include "FenceWallGeometry.h"
 
+#include <cmath>
+
 #include <QtCore/QPointF>
 #include <QtCore/qminmax.h>
 #include <QtCore/qnumeric.h>
-
-#include <cmath>
 
 #include "GeoScene.h"
 #include "SurfacePatchModel.h"
 #include "TileMath.h"
 
 namespace {
+
 constexpr double kMaxSegmentMeters = 50.0;  ///< bottom-edge terrain-following resolution
 constexpr int kMaxSubdivisionsPerEdge = 64;
 constexpr int kFloatsPerVertex = 3;
+
 }  // namespace
 
-FenceWallGeometry::FenceWallGeometry(QQuick3DObject* parent) : QQuick3DGeometry(parent)
+FenceWallGeometry::FenceWallGeometry(QQuick3DObject* parent)
+    : QQuick3DGeometry(parent)
 {
     _rebuild();
 }

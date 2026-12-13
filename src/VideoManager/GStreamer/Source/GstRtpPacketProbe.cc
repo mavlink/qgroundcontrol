@@ -26,8 +26,7 @@ struct RtpPacketProbe
     {
         // Copied out rather than mapped: mapping a buffer of several memories merges them into a new one.
         guint8 header[kRtpFixedHeaderSize];
-        if ((gst_buffer_extract(buffer, 0, header, sizeof(header)) != sizeof(header)) ||
-            ((header[0] >> 6) != kRtpVersion) ||
+        if ((gst_buffer_extract(buffer, 0, header, sizeof(header)) != sizeof(header)) || ((header[0] >> 6) != kRtpVersion) ||
             ((header[1] >= kRtcpPacketTypeFirst) && (header[1] <= kRtcpPacketTypeLast))) {
             return;
         }
@@ -85,8 +84,7 @@ bool countRtpPackets(GstElement* bin, GstPad* pad, int clockRate)
     }
     auto* const padProbe = new SharedRtpPacketProbe(std::make_shared<RtpPacketProbe>(clockRate));
     auto* const binProbe = new SharedRtpPacketProbe(*padProbe);
-    if (gst_pad_add_probe(pad, static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BUFFER | GST_PAD_PROBE_TYPE_BUFFER_LIST),
-                          onRtpPackets, padProbe, freeRtpPacketProbe) == 0) {
+    if (gst_pad_add_probe(pad, static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BUFFER | GST_PAD_PROBE_TYPE_BUFFER_LIST), onRtpPackets, padProbe, freeRtpPacketProbe) == 0) {
         delete padProbe;
         delete binProbe;
         return false;
@@ -97,8 +95,7 @@ bool countRtpPackets(GstElement* bin, GstPad* pad, int clockRate)
 
 std::optional<RtpPacketCounts> rtpPacketCounts(GstElement* bin)
 {
-    const auto* const shared =
-        bin ? static_cast<const SharedRtpPacketProbe*>(g_object_get_data(G_OBJECT(bin), kRtpPacketProbeKey)) : nullptr;
+    const auto* const shared = bin ? static_cast<const SharedRtpPacketProbe*>(g_object_get_data(G_OBJECT(bin), kRtpPacketProbeKey)) : nullptr;
     if (!shared) {
         return std::nullopt;
     }

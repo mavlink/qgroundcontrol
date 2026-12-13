@@ -1,8 +1,6 @@
 #include "FlightMapSettings.h"
 
-DECLARE_SETTINGGROUP(FlightMap, "FlightMap")
-{
-}
+DECLARE_SETTINGGROUP(FlightMap, "FlightMap") {}
 
 DECLARE_SETTINGSFACT(FlightMapSettings, mapProvider)
 DECLARE_SETTINGSFACT(FlightMapSettings, mapType)

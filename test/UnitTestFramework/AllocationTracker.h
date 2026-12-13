@@ -4,8 +4,10 @@
 
 namespace QGCTest {
 namespace detail {
+
 void recordAllocation(std::size_t size) noexcept;
 bool failAllocation() noexcept;
+
 }  // namespace detail
 
 /// Counts C++ allocation requests on this thread, including failed requests and nested scopes.
@@ -52,4 +54,5 @@ private:
     AllocationFailureScope* _previous;
     std::size_t _remaining;
 };
+
 }  // namespace QGCTest

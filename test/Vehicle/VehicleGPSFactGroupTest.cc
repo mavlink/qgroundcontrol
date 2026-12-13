@@ -15,18 +15,19 @@ namespace {
 mavlink_message_t gpsMessage(bool secondary, uint16_t yaw, uint8_t fixType)
 {
     using GPSTest::GPSReceiverIndex;
-    return GPSTest::gpsRawMessage({.latitudeE7 = 470000000,
-                                   .longitudeE7 = 80000000,
-                                   .altitudeMm = 123456,
-                                   .fixType = fixType,
-                                   .eph = 120,
-                                   .epv = 240,
-                                   .cog = 9000,
-                                   .satellitesVisible = 18,
-                                   .yaw = yaw,
-                                   .horizontalAccuracyMm = 3500,
-                                   .verticalAccuracyMm = 6000},
-                                  secondary ? GPSReceiverIndex::Secondary : GPSReceiverIndex::Primary);
+    return GPSTest::gpsRawMessage(
+        {.latitudeE7 = 470000000,
+         .longitudeE7 = 80000000,
+         .altitudeMm = 123456,
+         .fixType = fixType,
+         .eph = 120,
+         .epv = 240,
+         .cog = 9000,
+         .satellitesVisible = 18,
+         .yaw = yaw,
+         .horizontalAccuracyMm = 3500,
+         .verticalAccuracyMm = 6000},
+        secondary ? GPSReceiverIndex::Secondary : GPSReceiverIndex::Primary);
 }
 
 mavlink_message_t rtkMessage(bool secondary)
@@ -203,9 +204,7 @@ void VehicleGPSFactGroupTest::_systemErrorText_data()
     QTest::newRow("none") << 0u << QString();
     QTest::newRow("antenna") << 8u << VehicleGPSFactGroup::tr("Antenna");
     // Several errors are listed together rather than collapsed.
-    QTest::newRow("combined") << (1u | 32u)
-                              << VehicleGPSFactGroup::tr("Incoming correction") + QStringLiteral(", ") +
-                                     VehicleGPSFactGroup::tr("CPU overload");
+    QTest::newRow("combined") << (1u | 32u) << VehicleGPSFactGroup::tr("Incoming correction") + QStringLiteral(", ") + VehicleGPSFactGroup::tr("CPU overload");
     QTest::newRow("unknown-bit") << 0x100u << VehicleGPSFactGroup::tr("Other (0x%1)").arg(QStringLiteral("100"));
 }
 

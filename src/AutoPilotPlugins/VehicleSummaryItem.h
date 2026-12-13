@@ -5,6 +5,7 @@
 #include <QtQmlIntegration/QtQmlIntegration>
 
 namespace VehicleSummaryState {
+
 Q_NAMESPACE
 QML_ELEMENT
 
@@ -15,6 +16,7 @@ enum State
     Muted,      ///< Off, disabled or not set, which is fine
 };
 Q_ENUM_NS(State)
+
 }  // namespace VehicleSummaryState
 
 /// One caption and value shown on a component's card of the Summary page. Items with the same group are shown
@@ -41,11 +43,12 @@ public:
     QString group;
 
     VehicleSummaryItem() = default;
-    VehicleSummaryItem(const QString& itemCaption, const QString& itemValue, State itemState = Normal,
-                       const QString& itemGroup = {})
-        : caption(itemCaption), value(itemValue), state(itemState), group(itemGroup)
-    {
-    }
+    VehicleSummaryItem(const QString& itemCaption, const QString& itemValue, State itemState = Normal, const QString& itemGroup = {})
+        : caption(itemCaption)
+        , value(itemValue)
+        , state(itemState)
+        , group(itemGroup)
+    {}
 
     bool operator==(const VehicleSummaryItem&) const = default;
 };

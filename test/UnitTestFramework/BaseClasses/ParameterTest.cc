@@ -9,7 +9,8 @@
 
 QGC_LOGGING_CATEGORY(ParameterTestLog, "Test.ParameterTest")
 
-ParameterTest::ParameterTest(QObject* parent) : VehicleTest(parent)
+ParameterTest::ParameterTest(QObject* parent)
+    : VehicleTest(parent)
 {
     setWaitForParameters(true);
 }

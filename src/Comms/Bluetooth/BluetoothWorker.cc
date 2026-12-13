@@ -1,11 +1,12 @@
 #include "BluetoothWorker.h"
+
 #include "BluetoothBleWorker.h"
 #include "BluetoothClassicWorker.h"
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(BluetoothWorkerLog, "Comms.Bluetooth.BluetoothWorker")
 
-BluetoothWorker::BluetoothWorker(const BluetoothConfiguration *config, QObject *parent)
+BluetoothWorker::BluetoothWorker(const BluetoothConfiguration* config, QObject* parent)
     : QObject(parent)
     , _device(config->device())
     , _serviceUuid(QBluetoothUuid(config->serviceUuid()))
@@ -49,7 +50,7 @@ bool BluetoothWorker::isConnected() const
     return _connected.load();
 }
 
-BluetoothWorker *BluetoothWorker::create(const BluetoothConfiguration *config, QObject *parent)
+BluetoothWorker* BluetoothWorker::create(const BluetoothConfiguration* config, QObject* parent)
 {
     if (config->mode() == BluetoothConfiguration::BluetoothMode::ModeLowEnergy) {
         return new BluetoothBleWorker(config, parent);
@@ -90,7 +91,7 @@ void BluetoothWorker::disconnectLink()
     onDisconnectLink();
 }
 
-void BluetoothWorker::writeData(const QByteArray &data)
+void BluetoothWorker::writeData(const QByteArray& data)
 {
     if (data.isEmpty()) {
         qCWarning(BluetoothWorkerLog) << "Write called with empty data";

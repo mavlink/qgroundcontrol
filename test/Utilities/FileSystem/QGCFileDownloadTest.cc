@@ -1,17 +1,17 @@
 #include "QGCFileDownloadTest.h"
 
+#include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "QGCCompression.h"
 #include "QGCFileDownload.h"
 #include "QGCFileHelper.h"
-#include <QtCore/QTemporaryDir>
-#include <QtCore/QDir>
 
 void QGCFileDownloadTest::_testFileDownload()
 {
@@ -179,12 +179,11 @@ void QGCFileDownloadTest::_testAutoDecompressGzip()
     QGCFileDownload* const downloader = new QGCFileDownload(this);
     QString resultLocalFile;
     QString resultErrorMsg;
-    (void)connect(downloader, &QGCFileDownload::finished, this,
-                  [&resultLocalFile, &resultErrorMsg](bool success, const QString& localFile, const QString& errorMsg) {
-                      QVERIFY(success);
-                      resultLocalFile = localFile;
-                      resultErrorMsg = errorMsg;
-                  });
+    (void) connect(downloader, &QGCFileDownload::finished, this, [&resultLocalFile, &resultErrorMsg](bool success, const QString& localFile, const QString& errorMsg) {
+        QVERIFY(success);
+        resultLocalFile = localFile;
+        resultErrorMsg = errorMsg;
+    });
     QSignalSpy spy(downloader, &QGCFileDownload::finished);
     // Download with autoDecompress=true
     downloader->setAutoDecompress(true);
@@ -215,12 +214,11 @@ void QGCFileDownloadTest::_testAutoDecompressDisabled()
     QGCFileDownload* const downloader = new QGCFileDownload(this);
     QString resultLocalFile;
     QString resultErrorMsg;
-    (void)connect(downloader, &QGCFileDownload::finished, this,
-                  [&resultLocalFile, &resultErrorMsg](bool success, const QString& localFile, const QString& errorMsg) {
-                      QVERIFY(success);
-                      resultLocalFile = localFile;
-                      resultErrorMsg = errorMsg;
-                  });
+    (void) connect(downloader, &QGCFileDownload::finished, this, [&resultLocalFile, &resultErrorMsg](bool success, const QString& localFile, const QString& errorMsg) {
+        QVERIFY(success);
+        resultLocalFile = localFile;
+        resultErrorMsg = errorMsg;
+    });
     QSignalSpy spy(downloader, &QGCFileDownload::finished);
     // Download with autoDecompress=false (default)
     downloader->setAutoDecompress(false);
@@ -240,8 +238,7 @@ void QGCFileDownloadTest::_testAutoDecompressDisabled()
     outputFile.close();
     QVERIFY2(!content.isEmpty(), "File is empty");
     QVERIFY2(content.size() >= 2, "File too small to be gzip");
-    QVERIFY2(static_cast<unsigned char>(content[0]) == 0x1f && static_cast<unsigned char>(content[1]) == 0x8b,
-             "File doesn't have gzip magic bytes");
+    QVERIFY2(static_cast<unsigned char>(content[0]) == 0x1f && static_cast<unsigned char>(content[1]) == 0x8b, "File doesn't have gzip magic bytes");
     // Cleanup
     QFile::remove(resultLocalFile);
 }
@@ -253,12 +250,11 @@ void QGCFileDownloadTest::_testAutoDecompressUncompressedFile()
     QGCFileDownload* const downloader = new QGCFileDownload(this);
     QString resultLocalFile;
     QString resultErrorMsg;
-    (void)connect(downloader, &QGCFileDownload::finished, this,
-                  [&resultLocalFile, &resultErrorMsg](bool success, const QString& localFile, const QString& errorMsg) {
-                      QVERIFY(success);
-                      resultLocalFile = localFile;
-                      resultErrorMsg = errorMsg;
-                  });
+    (void) connect(downloader, &QGCFileDownload::finished, this, [&resultLocalFile, &resultErrorMsg](bool success, const QString& localFile, const QString& errorMsg) {
+        QVERIFY(success);
+        resultLocalFile = localFile;
+        resultErrorMsg = errorMsg;
+    });
     QSignalSpy spy(downloader, &QGCFileDownload::finished);
     // Download non-compressed file with autoDecompress=true
     downloader->setAutoDecompress(true);
@@ -286,12 +282,11 @@ void QGCFileDownloadTest::_testDownloadAndExtractZip()
     QGCFileDownload* const downloader = new QGCFileDownload(this);
     QString resultLocalFile;
     QString resultErrorMsg;
-    (void)connect(downloader, &QGCFileDownload::finished, this,
-                  [&resultLocalFile, &resultErrorMsg](bool success, const QString& localFile, const QString& errorMsg) {
-                      QVERIFY(success);
-                      resultLocalFile = localFile;
-                      resultErrorMsg = errorMsg;
-                  });
+    (void) connect(downloader, &QGCFileDownload::finished, this, [&resultLocalFile, &resultErrorMsg](bool success, const QString& localFile, const QString& errorMsg) {
+        QVERIFY(success);
+        resultLocalFile = localFile;
+        resultErrorMsg = errorMsg;
+    });
     QSignalSpy spy(downloader, &QGCFileDownload::finished);
     // Download ZIP archive (no auto-decompress for archives)
     downloader->setAutoDecompress(false);
@@ -332,12 +327,11 @@ void QGCFileDownloadTest::_testDownloadDecompressAndParse()
     QGCFileDownload* const downloader = new QGCFileDownload(this);
     QString resultLocalFile;
     QString resultErrorMsg;
-    (void)connect(downloader, &QGCFileDownload::finished, this,
-                  [&resultLocalFile, &resultErrorMsg](bool success, const QString& localFile, const QString& errorMsg) {
-                      QVERIFY(success);
-                      resultLocalFile = localFile;
-                      resultErrorMsg = errorMsg;
-                  });
+    (void) connect(downloader, &QGCFileDownload::finished, this, [&resultLocalFile, &resultErrorMsg](bool success, const QString& localFile, const QString& errorMsg) {
+        QVERIFY(success);
+        resultLocalFile = localFile;
+        resultErrorMsg = errorMsg;
+    });
     QSignalSpy spy(downloader, &QGCFileDownload::finished);
     // Download with auto-decompress enabled
     downloader->setAutoDecompress(true);

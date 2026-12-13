@@ -17,7 +17,9 @@
 #include "SurfacePatchModel.h"
 #include "TileMath.h"
 
-GeoMapProjectedPath::GeoMapProjectedPath(QObject* parent) : QObject(parent) {}
+GeoMapProjectedPath::GeoMapProjectedPath(QObject* parent)
+    : QObject(parent)
+{}
 
 void GeoMapProjectedPath::setCoordinates(const QVariantList& coordinates)
 {
@@ -62,8 +64,7 @@ void GeoMapProjectedPath::setSurfaceModel(SurfacePatchModel* surfaceModel)
     }
     _surfaceModel = surfaceModel;
     if (_surfaceModel) {
-        connect(_surfaceModel, &SurfacePatchModel::terrainHeightsChanged, this,
-                &GeoMapProjectedPath::_terrainHeightsChanged);
+        connect(_surfaceModel, &SurfacePatchModel::terrainHeightsChanged, this, &GeoMapProjectedPath::_terrainHeightsChanged);
         connect(_surfaceModel, &QObject::destroyed, this, [this] {
             _surfaceModel = nullptr;
             _rebuild();

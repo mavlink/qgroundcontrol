@@ -23,6 +23,8 @@ target_sources(
         HwBuffers/GstHwImageReadback.h
         HwBuffers/gl/GstHwBuffersGlTest.cc
         HwBuffers/gl/GstHwBuffersGlTest.h
+        Pipeline/GstAudioBranchTest.cc
+        Pipeline/GstAudioBranchTest.h
         Pipeline/GstRecordingSinkTest.cc
         Pipeline/GstRecordingSinkTest.h
         Pipeline/GstVideoReceiverComponentsTest.cc
@@ -97,6 +99,7 @@ add_qgc_test(GstSourceFactoryTest LABELS Unit)
 add_qgc_test(GstVideoReceiverComponentsTest LABELS Unit)
 add_qgc_test(RtpPacketCounterTest LABELS Unit)
 add_qgc_test(GStreamerHelpersTest LABELS Integration)
+add_qgc_test(GstAudioBranchTest LABELS Integration)
 add_qgc_test(GstHwBuffersGlTest LABELS Integration GPU)
 add_qgc_test(GstQgcSinkPipelineTest LABELS Integration)
 add_qgc_test(GstRecordingSinkTest LABELS Integration)

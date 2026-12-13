@@ -1,26 +1,26 @@
 #pragma once
 
-#include "BluetoothWorker.h"
-
 #include <QtBluetooth/QLowEnergyCharacteristic>
 #include <QtBluetooth/QLowEnergyController>
 #include <QtBluetooth/QLowEnergyDescriptor>
 #include <QtBluetooth/QLowEnergyService>
 #include <QtCore/QQueue>
 
+#include "BluetoothWorker.h"
+
 class BluetoothBleWorker : public BluetoothWorker
 {
     Q_OBJECT
 
 public:
-    explicit BluetoothBleWorker(const BluetoothConfiguration *config, QObject *parent = nullptr);
+    explicit BluetoothBleWorker(const BluetoothConfiguration* config, QObject* parent = nullptr);
     ~BluetoothBleWorker() override;
 
 protected:
     void onSetupConnection() override;
     void onConnectLink() override;
     void onDisconnectLink() override;
-    void onWriteData(const QByteArray &data) override;
+    void onWriteData(const QByteArray& data) override;
     void onServiceDiscoveryTimeout() override;
     void onResetAfterConsecutiveFailures() override;
 
@@ -28,14 +28,14 @@ private slots:
     void _onControllerConnected();
     void _onControllerDisconnected();
     void _onControllerErrorOccurred(QLowEnergyController::Error error);
-    void _onServiceDiscovered(const QBluetoothUuid &uuid);
+    void _onServiceDiscovered(const QBluetoothUuid& uuid);
     void _onServiceDiscoveryFinished();
     void _onServiceStateChanged(QLowEnergyService::ServiceState state);
-    void _onCharacteristicChanged(const QLowEnergyCharacteristic &characteristic, const QByteArray &value);
-    void _onCharacteristicRead(const QLowEnergyCharacteristic &characteristic, const QByteArray &value);
-    void _onCharacteristicWritten(const QLowEnergyCharacteristic &characteristic, const QByteArray &value);
-    void _onDescriptorRead(const QLowEnergyDescriptor &descriptor, const QByteArray &value);
-    void _onDescriptorWritten(const QLowEnergyDescriptor &descriptor, const QByteArray &value);
+    void _onCharacteristicChanged(const QLowEnergyCharacteristic& characteristic, const QByteArray& value);
+    void _onCharacteristicRead(const QLowEnergyCharacteristic& characteristic, const QByteArray& value);
+    void _onCharacteristicWritten(const QLowEnergyCharacteristic& characteristic, const QByteArray& value);
+    void _onDescriptorRead(const QLowEnergyDescriptor& descriptor, const QByteArray& value);
+    void _onDescriptorWritten(const QLowEnergyDescriptor& descriptor, const QByteArray& value);
     void _onServiceError(QLowEnergyService::ServiceError error);
 
 private:
@@ -44,7 +44,7 @@ private:
     void _setupBleService();
     void _discoverServiceDetails();
     void _enableNotifications();
-    void _writeBleData(const QByteArray &data);
+    void _writeBleData(const QByteArray& data);
     void _findCharacteristics();
     void _processNextBleWrite();
     void _clearBleWriteQueue();

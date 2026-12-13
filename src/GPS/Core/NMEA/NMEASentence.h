@@ -16,12 +16,14 @@
 #include "GPSReceiverReports.h"
 
 namespace NMEA {
+
 constexpr int DECIMAL_BASE = 10;
 constexpr int HEX_BASE = 16;
 constexpr int CHECKSUM_DIGITS = 2;
 constexpr double MINUTES_PER_DEGREE = 60.0;
 
 namespace Field {
+
 constexpr size_t UTC_TIME = 1;
 constexpr size_t GGA_LATITUDE = 2;
 constexpr size_t GGA_LATITUDE_HEMISPHERE = 3;
@@ -69,9 +71,11 @@ constexpr size_t ZDA_MIN_FIELDS = ZDA_YEAR + 1;
 constexpr size_t GST_LATITUDE_ERROR = 6;
 constexpr size_t GST_LONGITUDE_ERROR = 7;
 constexpr size_t GST_ALTITUDE_ERROR = 8;
+
 }  // namespace Field
 
 namespace GgaQuality {
+
 constexpr unsigned INVALID = 0;
 constexpr unsigned GPS = 1;
 constexpr unsigned DIFFERENTIAL = 2;
@@ -81,11 +85,14 @@ constexpr unsigned ESTIMATED = 6;
 /// Manual input: the position a base station was fixed at.
 constexpr unsigned MANUAL = 7;
 constexpr unsigned MAX_VALUE = 8;
+
 }  // namespace GgaQuality
 
 namespace FixDimension {
+
 constexpr unsigned NO_FIX = 1;
 constexpr unsigned THREE_D = 3;
+
 }  // namespace FixDimension
 
 /// Autonomous GGA does not distinguish 2D/3D; the caller supplies its independently resolved quality.
@@ -117,8 +124,7 @@ template <class T>
         // Qt parses floating point in the C locale on every platform; libc++ before 20 has no floating-point
         // from_chars. Qt skips surrounding whitespace, which a field must not carry.
         constexpr std::string_view WHITESPACE = " \t\n\v\f\r";
-        if (WHITESPACE.find(field.front()) != std::string_view::npos ||
-            WHITESPACE.find(field.back()) != std::string_view::npos) {
+        if (WHITESPACE.find(field.front()) != std::string_view::npos || WHITESPACE.find(field.back()) != std::string_view::npos) {
             return std::nullopt;
         }
         bool ok = false;
@@ -271,9 +277,11 @@ struct GST
 };
 
 [[nodiscard]] std::optional<GST> gst(const Sentence& input);
+
 }  // namespace NMEA
 
 namespace NMEAUtils {
+
 /// @a body as one "$<body>*hh\r\n" sentence, with uppercase checksum digits.
 [[nodiscard]] QByteArray frame(QByteArrayView body);
 

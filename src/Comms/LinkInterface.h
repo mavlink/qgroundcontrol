@@ -1,9 +1,9 @@
 #pragma once
 
+#include <memory>
+
 #include <QtCore/QElapsedTimer>
 #include <QtQmlIntegration/QtQmlIntegration>
-
-#include <memory>
 
 #include "LinkConfiguration.h"
 #include "MAVLinkMessageType.h"
@@ -25,11 +25,11 @@ class LinkInterface : public QObject
 public:
     virtual ~LinkInterface();
 
-    Q_INVOKABLE virtual void disconnect() = 0; // Implementations should guard against multiple calls
+    Q_INVOKABLE virtual void disconnect() = 0;  // Implementations should guard against multiple calls
 
     virtual bool isConnected() const = 0;
     virtual bool isLogReplay() const { return false; }
-    virtual bool isSecureConnection() const { return false; } ///< Returns true if the connection is secure (e.g. USB, wired ethernet)
+    virtual bool isSecureConnection() const { return false; }  ///< Returns true if the connection is secure (e.g. USB, wired ethernet)
     /// True for SiK/RFD telemetry radio links (~252 byte air frame). Detected from RADIO_STATUS traffic, which only
     /// the radios inject, so it also works through UDP/TCP bridges. Subclasses may add transport-specific knowledge.
     virtual bool isRadioLink() const { return _radioStatusSeen; }
@@ -41,10 +41,10 @@ public:
     bool mavlinkChannelIsSet() const;
     bool decodedFirstMavlinkPacket() const { return _decodedFirstMavlinkPacket; }
     void setDecodedFirstMavlinkPacket(bool decodedFirstMavlinkPacket) { _decodedFirstMavlinkPacket = decodedFirstMavlinkPacket; }
-    void writeBytesThreadSafe(const char *bytes, int length);
+    void writeBytesThreadSafe(const char* bytes, int length);
     /// Single message-level send chokepoint: re-signs (if signing is active), serializes, then writes. All
     /// outbound mavlink_message_t sends must route through here so signing can't be bypassed.
-    void sendMessageThreadSafe(mavlink_message_t &message);
+    void sendMessageThreadSafe(mavlink_message_t& message);
     void addVehicleReference() { ++_vehicleReferenceCount; }
     void removeVehicleReference();
     /// Called for each received v1 message which QGC drops. The warning is deferred by a grace
@@ -64,15 +64,15 @@ public:
     const SigningController* signing() const { return _signingController.get(); }
 
 signals:
-    void bytesReceived(LinkInterface *link, const QByteArray &data);
-    void bytesSent(LinkInterface *link, const QByteArray &data);
+    void bytesReceived(LinkInterface* link, const QByteArray& data);
+    void bytesSent(LinkInterface* link, const QByteArray& data);
     void connected();
     void disconnected();
-    void communicationError(const QString &title, const QString &error);
+    void communicationError(const QString& title, const QString& error);
 
 protected:
     /// Links are only created by LinkManager so constructor is not public
-    explicit LinkInterface(SharedLinkConfigurationPtr &config, QObject *parent = nullptr);
+    explicit LinkInterface(SharedLinkConfigurationPtr& config, QObject* parent = nullptr);
 
     /// Called by the LinkManager during LinkInterface construction instructing the link to setup channels.
     /// Default implementation allocates a single channel. But some link types (such as MockLink) need more than one.
@@ -89,19 +89,19 @@ protected:
     /// still running, with the link configuration kept alive so a resumed worker can't
     /// dereference a destroyed config. Pass allowTerminate = false when the worker holds locks
     /// that termination could leave locked.
-    void _shutdownWorkerThread(QThread *thread, const QLoggingCategory &category, bool allowTerminate = true);
+    void _shutdownWorkerThread(QThread* thread, const QLoggingCategory& category, bool allowTerminate = true);
 
     SharedLinkConfigurationPtr _config;
 
 private slots:
     /// Not thread safe if called directly, only writeBytesThreadSafe is thread safe
-    virtual void _writeBytes(const QByteArray &bytes) = 0;
+    virtual void _writeBytes(const QByteArray& bytes) = 0;
 
 private:
     /// connect is private since all links should be created through LinkManager::createConnectedLink calls
     virtual bool _connect() = 0;
 
-    void _orphanWorkerThread(QThread *thread);
+    void _orphanWorkerThread(QThread* thread);
 
     uint8_t _mavlinkChannel = std::numeric_limits<uint8_t>::max();
     bool _decodedFirstMavlinkPacket = false;

@@ -10,17 +10,19 @@
 QGC_LOGGING_CATEGORY(TCPGPSTransportLog, "GPS.Transport.TCPGPSTransport")
 
 namespace {
+
 GPSOpenResult socketOpenFailure(const GPSTransport& transport, QAbstractSocket& socket, QDeadlineTimer deadline)
 {
     const bool timedOut = deadline.hasExpired();
     const GPSOpenResult result{
         transport.isCancelled() ? GPSOpenStatus::Cancelled
-        : timedOut              ? GPSOpenStatus::TimedOut
+            : timedOut          ? GPSOpenStatus::TimedOut
                                 : GPSOpenStatus::Error,
         timedOut ? QCoreApplication::translate("GPSTransport", "Receiver connection timed out") : socket.errorString()};
     socket.abort();
     return result;
 }
+
 }  // namespace
 
 TCPGPSTransport::TCPGPSTransport(QString host, quint16 port, GPSCancelToken cancelToken)
@@ -44,8 +46,7 @@ GPSOpenResult TCPGPSTransport::open()
         return {GPSOpenStatus::Opened};
     }
     if (!isCancelled()) {
-        qCWarning(TCPGPSTransportLog) << "Failed to connect to GPS receiver" << _host << _port
-                                      << _socket->errorString();
+        qCWarning(TCPGPSTransportLog) << "Failed to connect to GPS receiver" << _host << _port << _socket->errorString();
     }
     return socketOpenFailure(*this, *_socket, connectDeadline);
 }

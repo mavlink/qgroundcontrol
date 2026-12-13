@@ -141,6 +141,8 @@ target_sources(
         Source/RtpPacketCounter.cc
         Source/RtpPacketCounter.h
         # Pipeline: the receiver, its worker, sessions and branches.
+        Pipeline/AudioBranch.cc
+        Pipeline/AudioBranch.h
         Pipeline/BranchContext.h
         Pipeline/DecodingBranch.cc
         Pipeline/DecodingBranch.h
