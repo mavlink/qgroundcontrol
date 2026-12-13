@@ -1,16 +1,9 @@
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Dialogs
-import QtQuick.Layouts
-
-import QtPositioning
 import QtQuick.Window
-import QtQml.Models
 
 import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.FlyView
-import QGroundControl.FlightMap
 import QGroundControl.Toolbar
 import QGroundControl.Viewer3D
 

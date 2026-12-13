@@ -1,14 +1,11 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Dialogs
 import QtQuick.Layouts
 import QtQuick.Window
 
 import QGroundControl
 import QGroundControl.FlightMap
 import QGroundControl.Controls
-import QGroundControl.FactControls
-import QGroundControl.FlyView
 import QGroundControl.Geo
 import QGroundControl.Toolbar
 

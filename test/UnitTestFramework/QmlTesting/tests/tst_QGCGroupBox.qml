@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import QtTest
 
 import "../../../../src/QmlControls"
-import "../../../../src/QmlControls/QGCGroupBox.js" as GroupBox
+import "../../../../src/QmlControls/QGCGroupBoxUtils.js" as GroupBox
 
 /// Tests the pure tab selection and header button sizing logic used by QGCGroupBox.qml, and QGCGroupBoxTab layout.
 TestCase {

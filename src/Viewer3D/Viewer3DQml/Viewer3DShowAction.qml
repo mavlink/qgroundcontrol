@@ -1,5 +1,4 @@
 import QGroundControl
-import QGroundControl.Controls
 
 ToolStripAction {
     id: root

@@ -9,13 +9,10 @@
 
 
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Dialogs
 import QtQuick.Layouts
 
 import QGroundControl
 import QGroundControl.Controls
-import QGroundControl.FactControls
 
 /// Generic version of Channel Monitor which should work with both RC Transmitters and Joysticks
 /// Used to display raw channel values

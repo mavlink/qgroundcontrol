@@ -2,7 +2,6 @@ import QtPositioning
 import QtQuick3D
 
 import QGroundControl
-import QGroundControl.Controls
 
 View3D {
     id: topView

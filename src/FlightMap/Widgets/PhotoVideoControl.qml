@@ -1,5 +1,4 @@
 import QtQuick
-import QtPositioning
 import QtQuick.Layouts
 import QtQuick.Controls
 import QtQuick.Dialogs

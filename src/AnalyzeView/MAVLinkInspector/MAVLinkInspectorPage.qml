@@ -1,9 +1,6 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Dialogs
 import QtQuick.Window
-import QtGraphs
 
 import QGroundControl
 import QGroundControl.Controls

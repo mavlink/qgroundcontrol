@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 
 import QGroundControl
@@ -182,7 +181,7 @@ Item {
                     model: _cMajorTicks * 2
 
                     Rectangle {
-                        y:          _majorTickPixelHeight / 2 * index +  + _firstTickPixelOffset
+                        y:          _majorTickPixelHeight / 2 * index + _firstTickPixelOffset
                         width:      _minorTickWidth
                         height:     1
                         color:      _qgcPal.textPrimary

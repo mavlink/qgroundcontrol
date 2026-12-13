@@ -1,11 +1,8 @@
 import QtQuick
-import QtQuick.Controls
-import QtQml.Models
 import QtQuick.Layouts
 
 import QGroundControl
 import QGroundControl.Controls
-import QGroundControl.FlyView
 
 /// Shows the pre-vehicle checks. Unlike PreFlightCheckList it is not tied to a vehicle, so its progress survives
 /// vehicle connect and disconnect.

@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import QGroundControl
 import QGroundControl.Controls
 
-import "QGCGroupBox.js" as GroupBox
+import "QGCGroupBoxUtils.js" as GroupBox
 
 /// Bordered content area with rounded header buttons sitting on the top border.
 ///     - Group box: set heading to show a single non-interactive header button.

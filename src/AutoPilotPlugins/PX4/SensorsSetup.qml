@@ -1,12 +1,10 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Dialogs
 import QtQuick.Layouts
 
 import QGroundControl
 import QGroundControl.AutoPilotPlugins.Common
 import QGroundControl.Controls
-import QGroundControl.FactControls
 
 import "../Common/ConfigRows.js" as ConfigRows
 import "PX4SensorsRows.js" as SensorsRows

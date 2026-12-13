@@ -4,7 +4,6 @@ import QtQuick.Layouts
 import QGroundControl
 import QGroundControl.AutoPilotPlugins.Common
 import QGroundControl.Controls
-import QGroundControl.FactControls
 
 import "../Common/ConfigRows.js" as ConfigRows
 import "PX4FailsafeRows.js" as FailsafeRows

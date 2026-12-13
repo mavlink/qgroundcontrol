@@ -1,6 +1,4 @@
 import QtQuick
-import QtQuick.Controls
-import QtQml.Models
 
 import QGroundControl
 import QGroundControl.Controls

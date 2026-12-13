@@ -8,7 +8,6 @@
  ****************************************************************************/
 
 import QtQuick
-import QtPositioning
 
 import QGroundControl
 import QGroundControl.Controls
