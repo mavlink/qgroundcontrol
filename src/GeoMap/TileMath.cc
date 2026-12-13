@@ -56,6 +56,19 @@ TileKey canonicalKey(const TileKey& key)
     return TileKey{((key.x % tilesAtZoom) + tilesAtZoom) % tilesAtZoom, key.y, key.zoom};
 }
 
+TileKey ancestorAtZoom(const TileKey& key, int zoom)
+{
+    const int target = std::clamp(zoom, kMinZoom, key.zoom);
+    const int levels = key.zoom - target;
+    if (levels == 0) {
+        return key;
+    }
+    // Floor division, not >>: an unwrapped x may be negative, and the ancestor of that copy of
+    // the world is the copy's ancestor, which floor division keeps consistent.
+    const double divisor = static_cast<double>(1 << levels);
+    return TileKey{static_cast<int>(std::floor(key.x / divisor)), key.y >> levels, target};
+}
+
 double wrapWorldX(double worldX)
 {
     const double half = worldSize() / 2.0;

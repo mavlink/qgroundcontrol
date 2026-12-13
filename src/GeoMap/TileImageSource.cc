@@ -83,7 +83,12 @@ int TileImageSource::requestTileImage(const TileMath::TileKey& key)
     }
     qCDebug(GeoMapTileImageSourceVerboseLog) << "requestTileImage: key" << key << "requestId" << requestId;
 
-    _lookUp(requestId, key, key);
+    // Start from the finest tile the provider actually has: past its maximumZoom() the server
+    // answers with a placeholder that decodes fine, so the coarser-tile fallback would never
+    // kick in. Asking for the ancestor straight away gives the requested tile its part of it.
+    const SharedMapProvider provider = UrlFactory::getMapProviderFromMapId(_mapId);
+    const int maximumZoom = provider ? provider->maximumZoom() : TileMath::kMaxZoom;
+    _lookUp(requestId, key, TileMath::ancestorAtZoom(key, maximumZoom));
     return requestId;
 }
 

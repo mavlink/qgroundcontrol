@@ -113,6 +113,12 @@ double MapProvider::tileY2lat(int y, int z) const
 
 QGCTileSet MapProvider::getTileCount(int zoom, double topleftLon, double topleftLat, double bottomRightLon, double bottomRightLat) const
 {
+    // Past maximumZoom() the server only has a placeholder: counting these tiles would make an
+    // offline download save (and a user pay for) blank levels.
+    if (zoom > maximumZoom()) {
+        return QGCTileSet();
+    }
+
     QGCTileSet set;
     set.tileX0 = long2tileX(topleftLon, zoom);
     set.tileY0 = lat2tileY(topleftLat, zoom);

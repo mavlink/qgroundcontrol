@@ -90,6 +90,35 @@ void TileMathTest::_tileZoom1Quadrants()
     QCOMPARE(tileForWorld(QPointF(quarter, -quarter), 1), (TileKey{1, 1, 1}));   // SE
 }
 
+void TileMathTest::_ancestorAtZoom()
+{
+    // The key itself at its own zoom, and at a finer one
+    QCOMPARE(ancestorAtZoom(TileKey{5, 6, 4}, 4), (TileKey{5, 6, 4}));
+    QCOMPARE(ancestorAtZoom(TileKey{5, 6, 4}, 9), (TileKey{5, 6, 4}));
+
+    // One level up halves x and y; five levels up shifts by five
+    QCOMPARE(ancestorAtZoom(TileKey{5, 6, 4}, 3), (TileKey{2, 3, 3}));
+    QCOMPARE(ancestorAtZoom(TileKey{37, 22, 18}, 18), (TileKey{37, 22, 18}));
+    QCOMPARE(ancestorAtZoom(TileKey{37 * 32 + 31, 22 * 32 + 31, 23}, 18), (TileKey{37, 22, 18}));
+
+    // Clamped to the valid range
+    QCOMPARE(ancestorAtZoom(TileKey{5, 6, 4}, -3), (TileKey{0, 0, kMinZoom}));
+
+    // An unwrapped x stays unwrapped: the ancestor of the copy just west of the world is in the
+    // copy west of the world, and it does contain the key
+    const int last = (1 << 5) - 1;
+    const TileKey west{-1, 3, 5};
+    const TileKey westAncestor = ancestorAtZoom(west, 3);
+    QCOMPARE(westAncestor, (TileKey{-1, 0, 3}));
+    const double span = tileSpanAtZoom(3);
+    QVERIFY(tileMinCorner(westAncestor).x() <= tileMinCorner(west).x());
+    QVERIFY(tileMinCorner(west).x() < tileMinCorner(westAncestor).x() + span);
+    QVERIFY(canonicalKey(TileKey{last + 1, 3, 5}).x == 0);
+
+    // East of the world, likewise
+    QCOMPARE(ancestorAtZoom(TileKey{last + 1, 3, 5}, 4), (TileKey{(last + 1) / 2, 1, 4}));
+}
+
 void TileMathTest::_tileWorldRoundTrip()
 {
     for (int zoom : {2, 8, 15}) {

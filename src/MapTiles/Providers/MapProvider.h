@@ -59,6 +59,11 @@ public:
     virtual bool isElevationProvider() const { return false; }
     virtual bool isBingProvider() const { return false; }
 
+    /// Finest zoom the provider has imagery for. Above it the server answers with a
+    /// placeholder instead of an error (TianDiTu returns the same fixed image for every
+    /// level past 18), so tiles must be shown from this level rather than requested.
+    virtual int maximumZoom() const { return QGC_MAX_MAP_ZOOM; }
+
     /// True if the provider's tiles are replaced in place on its server. The tile cache then
     /// records which data version its tiles of this provider belong to.
     virtual bool hasDataVersion() const { return false; }

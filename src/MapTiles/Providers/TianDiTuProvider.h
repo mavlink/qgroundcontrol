@@ -15,6 +15,11 @@ protected:
         , _mapType(mapTypeCode)
     {}
 
+public:
+    /// img_w / cia_w stop at level 18; beyond it the server replies 200 with one and the
+    /// same placeholder image, which would drape as a blank tile
+    int maximumZoom() const final { return 18; }
+
 private:
     QString _getURL(int x, int y, int zoom) const final;
 

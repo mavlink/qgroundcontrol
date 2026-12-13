@@ -15,6 +15,7 @@ private slots:
     void _tileZoom1Quadrants();
     void _tileWorldRoundTrip();
     void _tileEdgeClamp();
+    void _ancestorAtZoom();
     void _zoomForMetersPerPixel();
     void _mercatorScale();
     void _isValidKey();
