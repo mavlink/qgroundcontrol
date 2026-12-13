@@ -67,6 +67,11 @@ bool isValidKey(const TileKey& key);
 /// The tile of the canonical world that an unwrapped key is a copy of
 TileKey canonicalKey(const TileKey& key);
 
+/// The tile at \a zoom that contains \a key. Zoom is clamped to [kMinZoom, key.zoom], so a
+/// coarser zoom gives the ancestor and the same zoom gives the key itself. An unwrapped x
+/// stays unwrapped: the result is the ancestor of that copy of the world.
+TileKey ancestorAtZoom(const TileKey& key, int zoom);
+
 /// World x on the canonical world, in [-worldSize/2, worldSize/2]. An x already there is returned as it is, so
 /// both edges stay themselves.
 double wrapWorldX(double worldX);
