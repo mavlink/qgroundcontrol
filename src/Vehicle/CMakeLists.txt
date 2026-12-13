@@ -12,6 +12,8 @@ target_sources(
         FTPController.h
         FTPManager.cc
         FTPManager.h
+        HomePositionCoordinator.cc
+        HomePositionCoordinator.h
         InitialConnectStateMachine.cc
         InitialConnectStateMachine.h
         MavCommandQueue.cc

@@ -1,5 +1,7 @@
 #include "Vehicle.h"
 
+#include <utility>
+
 #include "ADSBVehicleManager.h"
 #include "APM.h"
 #include "Actuators.h"
@@ -17,6 +19,7 @@
 #include "GPSManager.h"
 #include "GeoFenceManager.h"
 #include "GimbalController.h"
+#include "HomePositionCoordinator.h"
 #include "ImageProtocolManager.h"
 #include "InitialConnectStateMachine.h"
 #include "Joystick.h"
@@ -233,7 +236,6 @@ void Vehicle::_commonInit(LinkInterface* link)
 
     PositionManager* const positionManager = GPSManager::instance()->positionManager();
     connect(positionManager, &PositionManager::gcsPositionChanged, this, &Vehicle::_updateDistanceHeadingGCS);
-    connect(positionManager, &PositionManager::gcsPositionChanged, this, &Vehicle::_updateHomepoint);
 
     _missionManager = new MissionManager(this);
     connect(_missionManager, &MissionManager::error, this, &Vehicle::_missionManagerError);
@@ -259,8 +261,9 @@ void Vehicle::_commonInit(LinkInterface* link)
     _reqMsgCoord = new RequestMessageCoordinator(this, _mavCmdQueue);
     _messageIntervalManager = new MessageIntervalManager(this, _mavCmdQueue, _reqMsgCoord);
     connect(_messageIntervalManager, &MessageIntervalManager::mavlinkMsgIntervalsChanged, this, &Vehicle::mavlinkMsgIntervalsChanged);
-    _terrainQueryCoordinator = new TerrainQueryCoordinator(this);
-    connect(this, &Vehicle::coordinateChanged, _terrainQueryCoordinator, &TerrainQueryCoordinator::updateAltAboveTerrain);
+    auto* const terrain = new TerrainQueryCoordinator(this);
+    _homePositionCoordinator = new HomePositionCoordinator(*this, *terrain, link ? positionManager : nullptr);
+    connect(this, &Vehicle::coordinateChanged, terrain, &TerrainQueryCoordinator::updateAltAboveTerrain);
 
     _vehicleLinkManager = new VehicleLinkManager(this);
     if (link) {
@@ -877,8 +880,6 @@ void Vehicle::_handleGpsRawInt(mavlink_message_t& message)
 
     mavlink_gps_raw_int_t gpsRawInt;
     mavlink_msg_gps_raw_int_decode(&message, &gpsRawInt);
-
-    _gpsRawIntMessageAvailable = true;
 
     if (gpsRawInt.fix_type >= GPS_FIX_TYPE_3D_FIX) {
         if (!_globalPositionIntMessageAvailable) {
@@ -2771,24 +2772,6 @@ void Vehicle::_updateDistanceHeadingGCS()
     }
 }
 
-void Vehicle::_updateHomepoint()
-{
-    const bool setHomeCmdSupported = firmwarePlugin()->supportedMissionCommands(vehicleClass()).contains(MAV_CMD_DO_SET_HOME);
-    const bool updateHomeActivated = SettingsManager::instance()->flyViewSettings()->updateHomePosition()->rawValue().toBool();
-    if (setHomeCmdSupported && updateHomeActivated) {
-        QGeoCoordinate gcsPosition = GPSManager::instance()->positionManager()->gcsPosition();
-        if (coordinate().isValid() && gcsPosition.isValid()) {
-            if (capabilityBits() & MAV_PROTOCOL_CAPABILITY_COMMAND_INT) {
-                sendMavCommandInt(defaultComponentId(), MAV_CMD_DO_SET_HOME, MAV_FRAME_GLOBAL, false, 0, 0, 0, 0, gcsPosition.latitude(), gcsPosition.longitude(),
-                                  static_cast<float>(gcsPosition.altitude()));
-            } else {
-                sendMavCommand(defaultComponentId(), MAV_CMD_DO_SET_HOME, false, 0, 0, 0, 0, static_cast<float>(gcsPosition.latitude()),
-                               static_cast<float>(gcsPosition.longitude()), static_cast<float>(gcsPosition.altitude()));
-            }
-        }
-    }
-}
-
 void Vehicle::_updateHobbsMeter()
 {
     _hobbsFact.setRawValue(hobbsMeter());
@@ -2953,7 +2936,7 @@ void Vehicle::_writeCsvLine()
 
 void Vehicle::doSetHome(const QGeoCoordinate& coord)
 {
-    _terrainQueryCoordinator->doSetHomeWithTerrain(coord);
+    _homePositionCoordinator->setHome(coord);
 }
 
 void Vehicle::_handleObstacleDistance(const mavlink_message_t& message)

@@ -1,5 +1,6 @@
 #include "FollowMeTest.h"
 
+#include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtTest/QSignalSpy>
@@ -27,11 +28,11 @@ void FollowMeTest::_testFollowMe()
     // Unit tests otherwise have no position for this device.
     auto* positioning = GPSManager::instance()->positionManager();
     GPSTest::PositionSource gcsSource;
-    positioning->setInternalPositionSource(&gcsSource, PositionManager::SourceStatus::WaitingForFix);
-    const auto removeSource = qScopeGuard([positioning]() { positioning->setInternalPositionSource(nullptr, PositionManager::SourceStatus::NoSource); });
+    const GPSTest::ScopedPositionSource binding(*positioning, gcsSource, GPSAltitudeDatum::MeanSeaLevel);
     _connectMockLinkNoInitialConnectSequence();
     MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
     Vehicle* vehicle = vehicleMgr->activeVehicle();
+    QVERIFY(vehicle);
     vehicle->setFlightMode(vehicle->followFlightMode());
     saved.setFactValue(SettingsManager::instance()->appSettings()->followTarget(), 1);
     // FollowMe reports this fix every 250 ms while it is fresh.
@@ -46,6 +47,7 @@ void FollowMeTest::_testFollowMe()
 
 void FollowMeTest::_motionPolicyReports_data()
 {
+    using Datum = GPSAltitudeDatum;
     QTest::addColumn<double>("speed");
     QTest::addColumn<bool>("hasCourse");
     QTest::addColumn<double>("verticalAccuracy");
@@ -53,20 +55,24 @@ void FollowMeTest::_motionPolicyReports_data()
     QTest::addColumn<bool>("hasHorizontalAccuracy");
     QTest::addColumn<bool>("hasPreviousReport");
     QTest::addColumn<bool>("ardupilot");
-    QTest::newRow("moving") << 2.0 << true << 1.0 << 500.0 << true << false << false;
-    QTest::newRow("moving-after-previous-report") << 2.0 << true << 1.0 << 500.0 << true << true << false;
-    QTest::newRow("slow") << 0.1 << true << 1.0 << 500.0 << true << false << false;
-    QTest::newRow("no-course") << 2.0 << false << 1.0 << 500.0 << true << false << false;
-    QTest::newRow("no-motion-or-vertical-attributes") << qQNaN() << false << qQNaN() << 500.0 << true << false << false;
-    QTest::newRow("uncertain-altitude") << 2.0 << true << 11.0 << 500.0 << true << false << false;
-    QTest::newRow("uncertain-altitude-after-report") << 2.0 << true << 11.0 << 500.0 << true << true << false;
-    QTest::newRow("missing-vertical-accuracy-after-report") << 2.0 << true << qQNaN() << 500.0 << true << true << false;
-    QTest::newRow("missing-altitude") << 2.0 << true << 1.0 << qQNaN() << true << false << false;
-    QTest::newRow("missing-altitude-after-report") << 2.0 << true << 1.0 << qQNaN() << true << true << false;
-    QTest::newRow("infinite-altitude") << 2.0 << true << 1.0 << qInf() << true << false << false;
-    QTest::newRow("no-horizontal-accuracy") << 2.0 << true << 1.0 << 500.0 << false << false << false;
-    QTest::newRow("ardupilot-home-altitude") << 2.0 << true << 1.0 << 500.0 << true << false << true;
-    QTest::newRow("ardupilot-2d-after-report") << 2.0 << true << qQNaN() << qQNaN() << true << true << true;
+    QTest::addColumn<Datum>("datum");
+    QTest::newRow("moving") << 2.0 << true << 1.0 << 500.0 << true << false << false << Datum::MeanSeaLevel;
+    QTest::newRow("below-sea-level") << 2.0 << true << 1.0 << -17.5 << true << false << false << Datum::MeanSeaLevel;
+    QTest::newRow("moving-after-previous-report") << 2.0 << true << 1.0 << 500.0 << true << true << false << Datum::MeanSeaLevel;
+    QTest::newRow("slow") << 0.1 << true << 1.0 << 500.0 << true << false << false << Datum::MeanSeaLevel;
+    QTest::newRow("no-course") << 2.0 << false << 1.0 << 500.0 << true << false << false << Datum::MeanSeaLevel;
+    QTest::newRow("no-motion-or-vertical-attributes") << qQNaN() << false << qQNaN() << 500.0 << true << false << false << Datum::Unknown;
+    QTest::newRow("uncertain-altitude") << 2.0 << true << 11.0 << 500.0 << true << false << false << Datum::MeanSeaLevel;
+    QTest::newRow("uncertain-altitude-after-report") << 2.0 << true << 11.0 << 500.0 << true << true << false << Datum::MeanSeaLevel;
+    QTest::newRow("missing-vertical-accuracy-after-report") << 2.0 << true << qQNaN() << 500.0 << true << true << false << Datum::Unknown;
+    QTest::newRow("missing-altitude") << 2.0 << true << 1.0 << qQNaN() << true << false << false << Datum::MeanSeaLevel;
+    QTest::newRow("missing-altitude-after-report") << 2.0 << true << 1.0 << qQNaN() << true << true << false << Datum::MeanSeaLevel;
+    QTest::newRow("infinite-altitude") << 2.0 << true << 1.0 << qInf() << true << false << false << Datum::MeanSeaLevel;
+    QTest::newRow("ellipsoid-after-msl") << 2.0 << true << 1.0 << 500.0 << true << true << false << Datum::Ellipsoid;
+    QTest::newRow("unknown-datum") << 2.0 << true << 1.0 << 500.0 << true << false << false << Datum::Unknown;
+    QTest::newRow("no-horizontal-accuracy") << 2.0 << true << 1.0 << 500.0 << false << false << false << Datum::MeanSeaLevel;
+    QTest::newRow("ardupilot-home-altitude") << 2.0 << true << 1.0 << 500.0 << true << false << true << Datum::MeanSeaLevel;
+    QTest::newRow("ardupilot-2d-after-report") << 2.0 << true << qQNaN() << qQNaN() << true << true << true << Datum::Unknown;
 }
 
 void FollowMeTest::_motionPolicyReports()
@@ -78,6 +84,7 @@ void FollowMeTest::_motionPolicyReports()
     QFETCH(bool, hasHorizontalAccuracy);
     QFETCH(bool, hasPreviousReport);
     QFETCH(bool, ardupilot);
+    QFETCH(GPSAltitudeDatum, datum);
     if (ardupilot && !apmFirmwareSupported()) {
         QSKIP("ArduPilot support not registered in this build");
     }
@@ -89,19 +96,15 @@ void FollowMeTest::_motionPolicyReports()
         _connectMockLinkNoInitialConnectSequence();
     }
     QVERIFY(vehicle());
-    if (ardupilot) {
-        QTRY_VERIFY_WITH_TIMEOUT(vehicle()->homePosition().isValid() && qIsFinite(vehicle()->homePosition().altitude()), TestTimeout::mediumMs());
-    }
+    QTRY_VERIFY_WITH_TIMEOUT(vehicle()->homePosition().isValid() && qIsFinite(vehicle()->homePosition().altitude()), TestTimeout::mediumMs());
     const uint32_t messageId = ardupilot ? MAVLINK_MSG_ID_GLOBAL_POSITION_INT : MAVLINK_MSG_ID_FOLLOW_TARGET;
     auto* positioning = GPSManager::instance()->positionManager();
-    const auto savedPositioning = positioning->configuration();
-    const auto restore = qScopeGuard([&]() { positioning->setConfiguration(savedPositioning); });
     ManualScheduler scheduler;
     GPSSourceHealth health(nullptr, &scheduler);
-    auto registration = positioning->registerReceiver(&health, 7);
-    positioning->setConfiguration({.sourceMode = PositionManager::SourceMode::ReceiverOnly});
+    const GPSTest::ScopedPositionSource binding(*positioning, health, 7);
     GPSObservation observation;
     observation.sessionId = 7;
+    observation.altitudeDatum = datum;
     observation.monotonicTimestampUs = scheduler.nowUs();
     observation.position = QGeoPositionInfo(QGeoCoordinate(47, 8, altitude), QDateTime::currentDateTimeUtc());
     if (hasHorizontalAccuracy) {
@@ -120,6 +123,7 @@ void FollowMeTest::_motionPolicyReports()
     QVERIFY(QMetaObject::invokeMethod(&follow, "_settingsChanged", Qt::DirectConnection, Q_ARG(QVariant, QVariant(1))));
     if (hasPreviousReport) {
         auto previousObservation = observation;
+        previousObservation.altitudeDatum = GPSAltitudeDatum::MeanSeaLevel;
         previousObservation.position.setCoordinate(QGeoCoordinate(46, 7, 400));
         health.updateObservation(previousObservation);
         QVERIFY(QMetaObject::invokeMethod(&follow, "_sendGCSMotionReport", Qt::DirectConnection));
@@ -131,7 +135,7 @@ void FollowMeTest::_motionPolicyReports()
     const int previousReportCount = mockLink()->receivedMavlinkMessageCount(messageId);
     QSignalSpy sent(vehicle(), &Vehicle::messagesSentChanged);
     QVERIFY(QMetaObject::invokeMethod(&follow, "_sendGCSMotionReport", Qt::DirectConnection));
-    const bool expectedReport = hasHorizontalAccuracy && (ardupilot || qIsFinite(altitude));
+    const bool expectedReport = hasHorizontalAccuracy;
     QCOMPARE(sent.size(), expectedReport ? 1 : 0);
     if (!expectedReport) {
         return;
@@ -156,13 +160,80 @@ void FollowMeTest::_motionPolicyReports()
         QCOMPARE(bool(report.est_capabilities & (1 << FollowMe::VEL)), reliableCourse);
         QVERIFY(qAbs(report.vel[0]) < 0.0001);
         QCOMPARE(report.vel[1], reliableCourse ? float(speed) : 0.0f);
-        QCOMPARE(report.position_cov[2], qIsFinite(verticalAccuracy) ? float(verticalAccuracy) : 0.0f);
-        QCOMPARE(report.alt, float(altitude));
+        const bool hasMsl = datum == GPSAltitudeDatum::MeanSeaLevel && qIsFinite(altitude);
+        QCOMPARE(report.position_cov[2], hasMsl && qIsFinite(verticalAccuracy) ? float(verticalAccuracy) : 0.0f);
+        QCOMPARE(report.alt, float(hasMsl ? altitude : vehicle()->homePosition().altitude()));
+        if (!hasMsl) {
+            QGeoCoordinate noHome;
+            vehicle()->_setHomePosition(noHome);
+            sent.clear();
+            QVERIFY(QMetaObject::invokeMethod(&follow, "_sendGCSMotionReport", Qt::DirectConnection));
+            QVERIFY(sent.isEmpty());
+        }
     }
     QVERIFY(scheduler.advanceBy(std::chrono::seconds(5)));
     sent.clear();
     QVERIFY(QMetaObject::invokeMethod(&follow, "_sendGCSMotionReport", Qt::DirectConnection));
     QVERIFY(sent.isEmpty());
+}
+
+void FollowMeTest::_fallbackAltitudePerVehicle()
+{
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(SettingsManager::instance()->appSettings()->followTarget(), 0);
+    _connectMockLink();
+    QVERIFY(vehicle());
+    auto* const vehicles = MultiVehicleManager::instance();
+    expectAppMessage(QRegularExpression(QStringLiteral("Connected to Vehicle [0-9]+")));
+    const QPointer<MockLink> secondLink = MockLink::startPX4MockLink();
+    QVERIFY(secondLink);
+    const auto secondId = secondLink->vehicleId();
+    const auto disconnectSecond = qScopeGuard([secondLink, secondId, vehicles] {
+        if (secondLink) {
+            secondLink->disconnect();
+        }
+        (void) QTest::qWaitFor([vehicles, secondId] { return !vehicles->getVehicleById(secondId); }, TestTimeout::mediumMs());
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(vehicles->getVehicleById(secondId), TestTimeout::longMs());
+    verifyExpectedLogMessage();
+    Vehicle* const second = vehicles->getVehicleById(secondId);
+    QVERIFY(second && second != vehicle());
+    QTRY_VERIFY_WITH_TIMEOUT(second->isInitialConnectComplete(), TestTimeout::longMs());
+
+    auto* const positioning = GPSManager::instance()->positionManager();
+    GPSTest::PositionSource source;
+    const GPSTest::ScopedPositionSource binding(*positioning, source, GPSAltitudeDatum::Ellipsoid);
+    QGeoPositionInfo fix(QGeoCoordinate(47, 8, 450), QDateTime::currentDateTimeUtc());
+    fix.setAttribute(QGeoPositionInfo::HorizontalAccuracy, 1);
+    fix.setAttribute(QGeoPositionInfo::VerticalAccuracy, 2);
+    source.publish(fix);
+
+    FollowMe follow;
+    QVERIFY(QMetaObject::invokeMethod(&follow, "_settingsChanged", Qt::DirectConnection, Q_ARG(QVariant, QVariant(1))));
+    QGeoCoordinate firstHome(47, 8, 100);
+    QGeoCoordinate secondHome(47, 8, 300);
+    vehicle()->_setHomePosition(firstHome);
+    second->_setHomePosition(secondHome);
+    QVERIFY(QMetaObject::invokeMethod(&follow, "_sendGCSMotionReport", Qt::DirectConnection));
+    const auto verifyAltitude = [](MockLink* link, float expected) {
+        mavlink_message_t message{};
+        QTRY_VERIFY_WITH_TIMEOUT(link->lastReceivedMavlinkMessage(MAVLINK_MSG_ID_FOLLOW_TARGET, message), TestTimeout::mediumMs());
+        mavlink_follow_target_t report{};
+        mavlink_msg_follow_target_decode(&message, &report);
+        QCOMPARE(report.alt, expected);
+        QCOMPARE(report.position_cov[2], 0.0f);
+    };
+    verifyAltitude(mockLink(), 100.0f);
+    verifyAltitude(secondLink, 300.0f);
+
+    // A missing home suppresses only that vehicle's target.
+    QGeoCoordinate noHome;
+    vehicle()->_setHomePosition(noHome);
+    QSignalSpy firstSent(vehicle(), &Vehicle::messagesSentChanged);
+    QSignalSpy secondSent(second, &Vehicle::messagesSentChanged);
+    QVERIFY(QMetaObject::invokeMethod(&follow, "_sendGCSMotionReport", Qt::DirectConnection));
+    QVERIFY(firstSent.isEmpty());
+    QCOMPARE(secondSent.size(), 1);
 }
 
 UT_REGISTER_TEST(FollowMeTest, TestLabel::Integration, TestLabel::Vehicle)

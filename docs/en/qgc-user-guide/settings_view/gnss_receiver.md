@@ -90,6 +90,16 @@ It may also use the GPS as a location source for _Follow Me Mode_.
 If the device stops reporting positions, for example while stationary, the map dims the icon at its last known position and hides the heading.
 The dimmed icon is for reference only. _Follow Me Mode_ and automatic home updates still require a fresh position.
 
+_Follow Me_ and [automatic home updates](fly_view.md) use the ground station's altitude only if it is known to be above mean sea level (MSL).
+If the device reports an ellipsoid height, an altitude of unknown reference, or no altitude, _QGroundControl_ uses the vehicle's home altitude instead.
+If neither altitude is available, _Follow Me_ skips the update.
+Automatic home updates wait for the vehicle to report its home altitude, then use the current ground station position if it is still fresh.
+If the vehicle was not ready to accept an earlier home update, _QGroundControl_ tries once more when the vehicle reports home.
+If the ground station moves while an automatic update is pending, _QGroundControl_ sends the latest fresh position once the vehicle accepts the previous update.
+If you select _Set home here_ while a previous home command is pending, _QGroundControl_ waits for the vehicle's response.
+If the previous command times out, _QGroundControl_ cancels your queued selection and notifies you.
+Check the vehicle's home position before trying again.
+
 A connected GNSS receiver can provide the ground station position instead; use the [Passive](#passive) role for a receiver that only does that.
 The settings are:
 

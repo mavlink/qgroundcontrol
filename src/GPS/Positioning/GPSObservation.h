@@ -53,5 +53,6 @@ struct GPSObservation
     [[nodiscard]] bool hasNavigationSolution() const;
     [[nodiscard]] bool usable() const;
     [[nodiscard]] QGeoCoordinate coordinate() const;
+    [[nodiscard]] std::optional<double> altitudeMslMeters() const;
     [[nodiscard]] double heading() const;
 };
