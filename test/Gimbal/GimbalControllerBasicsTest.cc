@@ -279,6 +279,37 @@ void GimbalControllerBasicsTest::_testCommandPaths()
     QVERIFY(!(cmd.flags & GIMBAL_MANAGER_FLAGS_RETRACT));
 }
 
+void GimbalControllerBasicsTest::_testAngleCommandKeepsMeasuredPitch()
+{
+    GimbalController* const controller = gimbalController();
+    Gimbal* const gimbal = activeGimbal();
+    MockLinkGimbal* const mock = mockGimbal();
+    const float speed = SettingsManager::instance()->gimbalControllerSettings()->joystickButtonsSpeed()->rawValue().toFloat();
+    const auto measuredPitch = [gimbal]() { return gimbal->absolutePitch()->rawValue().toFloat(); };
+
+    controller->acquireGimbalControl();
+    QVERIFY_TRUE_WAIT(gimbal->gimbalHaveControl(), TestTimeout::longMs());
+
+    mock->setAttitudeDeg(0.0f, -30.0f, 0.0f);
+    mock->sendGimbalDeviceAttitudeStatusNow();
+    QVERIFY_TRUE_WAIT(_near(measuredPitch(), -30.0f), TestTimeout::mediumMs());
+
+    // absolutePitch only changes when the gimbal reports its attitude; an angle target clears a held pitch rate
+    controller->gimbalPitchStart(-1);
+    QCOMPARE(gimbal->pitchRate(), -speed);
+    controller->sendPitchBodyYaw(-60.0f, 0.0f, false);
+    QVERIFY2(_near(measuredPitch(), -30.0f), qPrintable(_describe("absolutePitch", measuredPitch(), -30.0f)));
+    QCOMPARE(gimbal->pitchRate(), 0.0f);
+    QCOMPARE(gimbal->yawRate(), 0.0f);
+
+    controller->gimbalPitchStart(1);
+    QCOMPARE(gimbal->pitchRate(), speed);
+    controller->sendPitchAbsoluteYaw(-60.0f, 90.0f, false);
+    QVERIFY2(_near(measuredPitch(), -30.0f), qPrintable(_describe("absolutePitch", measuredPitch(), -30.0f)));
+    QCOMPARE(gimbal->pitchRate(), 0.0f);
+    QCOMPARE(gimbal->yawRate(), 0.0f);
+}
+
 void GimbalControllerBasicsTest::_testCenterAndTilt90YawLock_data()
 {
     QTest::addColumn<bool>("preserveYawLock");

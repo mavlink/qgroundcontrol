@@ -640,8 +640,10 @@ void GimbalController::sendPitchBodyYaw(float pitch, float yaw, bool showError)
         return;
     }
 
+    // An angle target supersedes rate control. absolutePitch is left alone: it is the measured
+    // attitude, and click-and-drag builds its next target on it.
     _rateSenderTimer.stop();
-    _activeGimbal->setAbsolutePitch(0.0f);
+    _activeGimbal->setPitchRate(0.0f);
     _activeGimbal->setYawRate(0.0f);
 
     // qCDebug(GimbalControllerLog) << "sendPitch: " << pitch << " BodyYaw: " << yaw;
@@ -658,8 +660,9 @@ void GimbalController::sendPitchAbsoluteYaw(float pitch, float yaw, bool showErr
         return;
     }
 
+    // See sendPitchBodyYaw.
     _rateSenderTimer.stop();
-    _activeGimbal->setAbsolutePitch(0.0f);
+    _activeGimbal->setPitchRate(0.0f);
     _activeGimbal->setYawRate(0.0f);
 
     if (yaw > 180.0f) {
