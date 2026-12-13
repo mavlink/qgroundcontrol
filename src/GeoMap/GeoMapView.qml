@@ -41,6 +41,11 @@ GeoMap {
     property real controlsLeftMargin: ScreenTools.defaultFontPixelWidth * 0.75
     property real controlsTopMargin: ScreenTools.defaultFontPixelWidth * 0.75
 
+    // Extra offset for overlays painted above the map by the containing view
+    // (for example the Fly View toolbar). The offline banner starts below the
+    // map's own control row and this inset.
+    property real bannerTopInset: 0
+
     /// A polygon or polyline on this map is being traced with its tools: map clicks add its vertices
     property bool tracing: false
 
@@ -184,6 +189,7 @@ GeoMap {
     }
 
     Loader {
+        id: mapControlsLoader
         x: root.controlsLeftMargin
         y: root.controlsTopMargin
         z: 1  // Above the content that views add, so a marker under a control does not take its clicks
@@ -214,7 +220,11 @@ GeoMap {
         z: 2
         visible: !QGroundControl.mapEngineManager.networkAvailable
         anchors.top: parent.top
-        anchors.topMargin: ScreenTools.defaultFontPixelHeight
+        // Stay below the compass/2D-3D/scale row instead of covering it. When the
+        // row is hidden, its implicit height is zero and only the margin applies.
+        anchors.topMargin: root.bannerTopInset + root.controlsTopMargin
+                           + (mapControlsLoader.visible && mapControlsLoader.item ? mapControlsLoader.item.height : 0)
+                           + ScreenTools.defaultFontPixelHeight * 0.5
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.max(0, Math.min(parent.width - ScreenTools.defaultFontPixelWidth * 4,
                                     offlineLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 2))

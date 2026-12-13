@@ -119,6 +119,9 @@ Item {
         anchors.fill: parent
         followViewportRect: root.viewportRect
         followOccluders: root.occluders
+        // The Fly View toolbar is painted above the map subtree; keep the
+        // offline banner below it in the main view (not inside a PiP window).
+        bannerTopInset: root.pipMode ? 0 : ScreenTools.toolbarHeight
 
         sharedZoom: !root.pipMode
         sharedHeading: !root.pipMode
