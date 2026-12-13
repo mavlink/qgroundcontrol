@@ -1226,13 +1226,17 @@ void MockLink::_updateIncomingMessageCounts(const mavlink_message_t& msg)
     _receivedMavlinkMessageCountMap[msg.msgid]++;
     _lastReceivedMavlinkMessageMap[msg.msgid] = msg;
 
-    // Update command-specific counts if this is a COMMAND_LONG message
+    const auto recordCommand = [this, &msg](const auto& request) {
+        const auto command = static_cast<MAV_CMD>(request.command);
+        _receivedMavCommandCountMap[command]++;
+        _receivedMavCommandByCompCountMap[command][request.target_component]++;
+        _lastReceivedMavCommandMap[command] = msg;
+    };
+
     if (msg.msgid == MAVLINK_MSG_ID_COMMAND_LONG) {
         mavlink_command_long_t request{};
         mavlink_msg_command_long_decode(&msg, &request);
-
-        _receivedMavCommandCountMap[static_cast<MAV_CMD>(request.command)]++;
-        _receivedMavCommandByCompCountMap[static_cast<MAV_CMD>(request.command)][request.target_component]++;
+        recordCommand(request);
 
         if (request.command == MAV_CMD_REQUEST_MESSAGE) {
             _receivedRequestMessageCountMap[static_cast<uint32_t>(request.param1)]++;
@@ -1241,9 +1245,7 @@ void MockLink::_updateIncomingMessageCounts(const mavlink_message_t& msg)
     } else if (msg.msgid == MAVLINK_MSG_ID_COMMAND_INT) {
         mavlink_command_int_t request{};
         mavlink_msg_command_int_decode(&msg, &request);
-
-        _receivedMavCommandCountMap[static_cast<MAV_CMD>(request.command)]++;
-        _receivedMavCommandByCompCountMap[static_cast<MAV_CMD>(request.command)][request.target_component]++;
+        recordCommand(request);
     }
 }
 

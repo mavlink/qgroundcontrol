@@ -59,7 +59,8 @@ void SetHomeTest::_verifySetHomeCommandInt(MockLink* link, const QGeoCoordinate&
     QVERIFY_TRUE_WAIT(link->receivedMavCommandCount(MAV_CMD_DO_SET_HOME) >= 1, TestTimeout::longMs());
 
     mavlink_message_t message{};
-    QVERIFY(link->lastReceivedMavlinkMessage(MAVLINK_MSG_ID_COMMAND_INT, message));
+    QVERIFY(link->lastReceivedMavCommand(MAV_CMD_DO_SET_HOME, message));
+    QCOMPARE(message.msgid, static_cast<uint32_t>(MAVLINK_MSG_ID_COMMAND_INT));
     mavlink_command_int_t command{};
     mavlink_msg_command_int_decode(&message, &command);
     QCOMPARE(command.command, static_cast<uint16_t>(MAV_CMD_DO_SET_HOME));
@@ -75,7 +76,8 @@ void SetHomeTest::_verifySetHomeCommandLong(const QGeoCoordinate& coord, double 
 {
     QVERIFY_TRUE_WAIT(mockLink()->receivedMavCommandCount(MAV_CMD_DO_SET_HOME) == 1, TestTimeout::mediumMs());
     mavlink_message_t message{};
-    QVERIFY(mockLink()->lastReceivedMavlinkMessage(MAVLINK_MSG_ID_COMMAND_LONG, message));
+    QVERIFY(mockLink()->lastReceivedMavCommand(MAV_CMD_DO_SET_HOME, message));
+    QCOMPARE(message.msgid, static_cast<uint32_t>(MAVLINK_MSG_ID_COMMAND_LONG));
     mavlink_command_long_t command{};
     mavlink_msg_command_long_decode(&message, &command);
     QCOMPARE(command.command, static_cast<uint16_t>(MAV_CMD_DO_SET_HOME));
@@ -111,6 +113,11 @@ void SetHomeTest::_setHomeHereReplacesPendingTerrainQuery()
     expectAppMessage(QRegularExpression(QStringLiteral("MAV_CMD_DO_SET_HOME.*not supported")));
     vehicle()->doSetHome(latest.atDistanceAndAzimuth(50, 90));
     vehicle()->doSetHome(latest);
+    QVERIFY_TRUE_WAIT(mockLink()->receivedMavCommandCount(MAV_CMD_DO_SET_HOME) == 1, TestTimeout::mediumMs());
+
+    // An unrelated COMMAND_LONG can arrive before the test inspects the home command.
+    vehicle()->sendMavCommand(vehicle()->defaultComponentId(), MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_ACCEPTED, false /* showError */);
+    QVERIFY_TRUE_WAIT(mockLink()->receivedMavCommandCount(MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_ACCEPTED) == 1, TestTimeout::mediumMs());
     _verifySetHomeCommandLong(latest, UnitTestTerrainData::Flat10Region::amslElevation);
     QVERIFY_TRUE_WAIT(!vehicle()->isMavCommandPending(vehicle()->defaultComponentId(), MAV_CMD_DO_SET_HOME), TestTimeout::mediumMs());
     verifyExpectedLogMessage();
