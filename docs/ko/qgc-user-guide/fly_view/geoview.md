@@ -6,7 +6,7 @@ The [Fly View](fly_view.md) map renders satellite/street imagery over real terra
 Map interaction (click-to-goto, orbit, ROI, and other map click actions, including dragging the orbit and loiter circles) works in both 2D and 3D modes.
 :::
 
-The long-term goal is for the GeoMap engine to eventually replace all map usage throughout QGroundControl, including the Plan view, providing one consistent 2D/3D map experience everywhere.
+The [Plan View](#plan-view) map uses the same GeoMap engine. The long-term goal is for it to replace the remaining map usage in QGroundControl, providing one consistent 2D/3D map experience everywhere.
 
 ## View Controls
 
@@ -46,6 +46,6 @@ To have the terrain of an area without an internet connection, download an [offl
 
 ## Plan View
 
-The [Plan View](../plan_view/plan_view.md) map can use the GeoMap engine too. Go to **Application Settings > Plan View**, turn on **Use GeoMap engine (preview)** under **Experimental**, then restart QGroundControl.
+The [Plan View](../plan_view/plan_view.md) map uses the GeoMap engine too, with the same view controls.
 
-In this preview, the Plan View map displays the plan, mission path, home position, fences, and rally points. Clicking the map sets the home position or adds a mission item or rally point. Clicking a mission marker or the home marker selects it, and dragging the selected mission, home, or rally marker moves it. On the Plan tab the home marker can be dragged without selecting it. Click the **+** on the leg arriving at the selected mission item to insert a waypoint in the middle of that leg. The ground station position is not shown. On the Fence tab, click a fence to select it; when fences overlap, the smallest is selected. Drag the breach return point or the selected fence's handles to edit them. A circle has center and radius handles; a polygon has center and vertex handles. Click the **+** on a polygon edge to add a vertex. The vertex and center menus can remove a vertex or set its position. The toolbar can replace the selected polygon with a rectangle (**Basic**) or circle (**Circular**), trace a polygon from map clicks (**Trace**), or load a KML or SHP file. Use the Plan panel to edit patterns.
+The Plan View map displays the plan, mission path, home position, fences, and rally points. Clicking the map sets the home position or adds a mission item or rally point. Clicking a mission marker or the home marker selects it, and dragging the selected mission, home, or rally marker moves it. On the Plan tab the home marker can be dragged without selecting it. Click the **+** on the leg arriving at the selected mission item to insert a waypoint in the middle of that leg. The ground station position is not shown. On the Fence tab, click a fence to select it; when fences overlap, the smallest is selected. Drag the breach return point or the selected fence's handles to edit them. A circle has center and radius handles; a polygon has center and vertex handles. Click the **+** on a polygon edge to add a vertex. The vertex and center menus can remove a vertex or set its position. The toolbar can replace the selected polygon with a rectangle (**Basic**) or circle (**Circular**), trace a polygon from map clicks (**Trace**), or load a KML or SHP file. While a Survey or Structure Scan is selected, its area or structure polygon is edited on the map with the same polygon handles and toolbar, and the centerline of a selected Corridor Scan with the equivalent polyline tools. The points and loiter circle of the selected landing pattern can be dragged.

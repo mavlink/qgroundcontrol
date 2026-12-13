@@ -50,7 +50,8 @@ Joystick'i ayarlamak için:
 
 6. Düğmelerin ve çubukların amaçlandığı gibi çalışıp çalışmadığını onlara basarak ve sonucu \*\* General \*\* sekmesindeki Axis/Buton monitöründe görüntüleyerek test edin.
 
-7. Her bir kumanda kolu düğmesiyle etkinleştirilen uçuş modlarını/araç işlevlerini seçin.
+7. In the **Buttons** tab, select a button number and the flight mode/vehicle function it should activate, then select **Add**.
+   Assigned buttons are listed by button number: change the action directly in the list, or select the trash can icon to remove the assignment.
 
 ## Gelişmiş Seçenekler
 
@@ -74,6 +75,14 @@ Expo kaydırıcısı, çubukları merkezde daha az hassas hale getirmenize ve bu
 Kaydırıcı, üstel eğrinin eğriliğini ayarlar.
 
 Expo değeri ne kadar yüksekse, eğri merkezde o kadar düz ve kenarlarda diktir.
+
+### Raw Joystick Mode
+
+The **Use as raw joystick** setting is only shown for controllers that SDL reports as gamepads.
+When enabled, the device is read through SDL's plain joystick interface so every axis keeps its full range, instead of being squeezed into the standard gamepad layout.
+Turn this on when some axes only show half their range — common for RC transmitters used as USB joysticks, see [Joystick Calibration failures](../troubleshooting/joystick_calibration.md).
+RC transmitters with known USB ids enable it automatically.
+Changing it requires recalibration.
 
 ### Gelişmiş Ayarlar
 
