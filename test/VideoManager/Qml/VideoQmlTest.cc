@@ -456,7 +456,7 @@ void VideoQmlTest::_testStreamStatsReachQml()
     stats.lossPercent = 1.5;
     _primary->setStats(stats);
     QCOMPARE(statsSpy.count(), 2);
-    QVERIFY(showsText(group.get(), QStringLiteral("1.5% (3 packet(s))")));
+    QVERIFY(showsText(group.get(), QStringLiteral("1.5% (3 packets)")));
     QVERIFY(!showsText(group.get(), QStringLiteral("Jitter")));
     QVERIFY(!showsText(group.get(), QStringLiteral("Late / duplicate packets")));
     QVERIFY(!showsText(group.get(), QStringLiteral("Retransmissions")));
@@ -475,7 +475,7 @@ void VideoQmlTest::_testStreamStatsReachQml()
     _primary->setStats(stats);
     QCOMPARE(statsSpy.count(), 3);
     QVERIFY(showsText(group.get(), QStringLiteral("Packet loss")));
-    QVERIFY(showsText(group.get(), QStringLiteral("1.5% (3 packet(s))")));
+    QVERIFY(showsText(group.get(), QStringLiteral("1.5% (3 packets)")));
     QVERIFY(showsText(group.get(), QStringLiteral("2.0 ms")));
     QVERIFY(showsText(group.get(), QStringLiteral("1 / 0")));
     QVERIFY(showsText(group.get(), QStringLiteral("4 requested, 3 recovered")));

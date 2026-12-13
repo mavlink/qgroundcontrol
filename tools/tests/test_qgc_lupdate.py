@@ -94,13 +94,54 @@ def test_main_runs_json_extractor_and_pseudo_loc_in_process(
     lupdate.write_text("#!/bin/sh\n")
     lupdate.chmod(0o755)
     calls: list[str] = []
+    lupdate_calls: list[tuple[Path, bool]] = []
+
+    def fake_run_lupdate(
+        _lupdate: Path,
+        ts_file: Path = qgc_lupdate._TS_FILE,
+        *,
+        plural_only: bool = False,
+    ) -> str:
+        lupdate_calls.append((ts_file, plural_only))
+        return ""
+
     monkeypatch.setenv("QT_ROOT_DIR", str(tmp_path))
     monkeypatch.setattr("sys.argv", ["qgc_lupdate.py"])
-    monkeypatch.setattr(qgc_lupdate, "run_lupdate", lambda _: "")
+    monkeypatch.setattr(qgc_lupdate, "run_lupdate", fake_run_lupdate)
     monkeypatch.setattr(qgc_lupdate.qgc_lupdate_json, "main", lambda: calls.append("json"))
     monkeypatch.setattr(qgc_lupdate.pseudo_loc, "main", lambda: calls.append("pseudo_loc"))
     assert qgc_lupdate.main() == 0
+    assert lupdate_calls == [
+        (Path("translations/qgc.ts"), False),
+        (Path("translations/qgc_source_en.ts"), True),
+    ]
     assert calls == ["json", "pseudo_loc"]
+
+
+def test_run_lupdate_passes_plural_only_flag(monkeypatch: pytest.MonkeyPatch) -> None:
+    commands: list[list[str]] = []
+
+    def fake_subprocess_run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        commands.append(command)
+        return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(qgc_lupdate.subprocess, "run", fake_subprocess_run)
+    qgc_lupdate.run_lupdate(
+        Path("lupdate"),
+        Path("translations/qgc_source_en.ts"),
+        plural_only=True,
+    )
+
+    assert commands == [
+        [
+            "lupdate",
+            "src",
+            "-ts",
+            "translations/qgc_source_en.ts",
+            "-no-obsolete",
+            "-pluralonly",
+        ]
+    ]
 
 
 @pytest.mark.parametrize(

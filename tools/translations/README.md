@@ -22,9 +22,10 @@ any changes. Trigger it manually from the Actions tab, or run it locally from th
 just translations   # Runs tools/translations/qgc_lupdate.py
 ```
 
-`qgc_lupdate.py` runs Qt's `lupdate` (from `QT_ROOT_DIR`, a standard Qt install, or `PATH`), then
-the JSON string extractor (`qgc_lupdate_json.py`), then `pseudo_loc.py`, which writes the
-pseudo-localized `eo` catalogs used for layout testing.
+`qgc_lupdate.py` runs Qt's `lupdate` (from `QT_ROOT_DIR`, a standard Qt install, or `PATH`) to
+update `qgc.ts` and the English plural-only source catalog, then the JSON string extractor
+(`qgc_lupdate_json.py`), then `pseudo_loc.py`, which writes the pseudo-localized `eo` catalogs used
+for layout testing.
 
 Crowdin picks these up and submits translations back as they become available.
 

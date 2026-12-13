@@ -221,11 +221,16 @@ void QGCApplication::setLanguage()
         } else {
             qCWarning(QGCApplicationLog) << "Qt lib localization for" << _locale.name() << "is not present";
         }
-        if (_qgcTranslatorSourceCode.load(_locale, QLatin1String("qgc_source_"), "", ":/i18n")) {
-            installTranslator(&_qgcTranslatorSourceCode);
-        } else {
-            qCWarning(QGCApplicationLog) << "Error loading source localization for" << _locale.name();
-        }
+    }
+
+    const QLocale sourceLocale = _locale.language() == QLocale::C ? QLocale(QLocale::English) : _locale;
+    if (_qgcTranslatorSourceCode.load(sourceLocale, QLatin1String("qgc_source_"), "", ":/i18n")) {
+        installTranslator(&_qgcTranslatorSourceCode);
+    } else {
+        qCWarning(QGCApplicationLog) << "Error loading source localization for" << _locale.name();
+    }
+
+    if (_locale.name() != "en_US") {
         if (JsonParsing::translator()->load(_locale, QLatin1String("qgc_json_"), "", ":/i18n")) {
             installTranslator(JsonParsing::translator());
         } else {
