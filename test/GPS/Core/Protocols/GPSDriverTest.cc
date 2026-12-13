@@ -339,6 +339,8 @@ void GPSDriverTest::_ubloxRoleTransition()
     GPSTestClock clock(GPSTestClock::START_US);
     ModelReceiver<UBXReceiverModel> transport(clock, model);
     auto& receiver = transport.model;
+    receiver.timeMode = 1;
+    receiver.retainedSurveyDuration = 600;
     {
         GPSReceiverConfig config;
         config.base = {
@@ -351,6 +353,9 @@ void GPSDriverTest::_ubloxRoleTransition()
         QCOMPARE(receiver.timeMode, fixed ? 2u : 1u);
         if (fixed) {
             QCOMPARE(receiver.fixedAccuracy, 0u);
+            QVERIFY(!receiver.gnssRestartedAt);
+        } else {
+            QCOMPARE(receiver.retainedSurveyDuration, 0u);
         }
     }
     // Destroying the driver leaves the receiver in its base role.

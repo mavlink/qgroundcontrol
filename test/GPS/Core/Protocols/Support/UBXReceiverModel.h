@@ -137,7 +137,7 @@ public:
     unsigned navigationModel = 0;
     unsigned surveyDuration = 0;
     uint32_t fixedAccuracy = 0;
-    /// The duration a survey the receiver kept from an earlier session reports until time mode is disabled.
+    /// A survey resumed before the GNSS restart takes effect keeps its earlier observations.
     unsigned retainedSurveyDuration = 0;
     /// The survey stays active after time mode is disabled.
     bool surveyStopStuck = false;
@@ -172,6 +172,7 @@ public:
     std::map<uint32_t, uint32_t> currentSettings;
     std::map<uint16_t, uint8_t> messageRates;
     uint64_t disabledAt = 0;
+    std::optional<uint64_t> gnssRestartedAt = std::nullopt;
     uint64_t startedAt = 0;
     int optionalAckDelays = 0;
     int resetCommands = 0;
@@ -200,6 +201,7 @@ private:
     bool _handleLegacyFrame(ScriptedReceiver& receiver, uint16_t message, const QByteArray& payload);
     /// Disables time mode as disableReply says; @a apply applies the rest of the command if time mode is disabled.
     bool _disableTimeMode(ScriptedReceiver& receiver, uint8_t messageId, const std::function<void()>& apply);
+    void _startSurvey();
     bool _replyToSetting(ScriptedReceiver& receiver, uint8_t messageId, DisableReply reply);
     bool _replyToReadback(ScriptedReceiver& receiver, uint8_t messageId, QByteArray payload, quint32 key);
     bool _replyToRatePoll(ScriptedReceiver& receiver, uint16_t output);

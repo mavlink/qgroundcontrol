@@ -101,6 +101,9 @@ inline constexpr std::chrono::milliseconds IDENTITY_TIMEOUT{2000};
 inline constexpr std::chrono::milliseconds PORT_TIMEOUT{2000};
 /// Traffic the baud probe drains before polling MON-VER.
 inline constexpr std::chrono::milliseconds BAUD_PROBE_DRAIN{20};
+/// CFG-RST with navBbrMask 0 and resetMode 2 restarts GNSS only, preserving settings and the connection.
+inline constexpr std::array<uint8_t, 4> GNSS_HOT_START{0x00, 0x00, 0x02, 0x00};
+inline constexpr std::chrono::milliseconds GNSS_RESTART_SETTLE{500};
 inline constexpr std::chrono::milliseconds SURVEY_STOP_TIMEOUT{3000};
 inline constexpr std::chrono::milliseconds SURVEY_STOP_POLL{100};
 /// An unwanted message is disabled at most this often; some cannot be disabled.
