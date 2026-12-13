@@ -4,6 +4,7 @@
 #include <functional>
 #include <optional>
 
+#include <QtCore/QDateTime>
 #include <QtCore/QDebug>
 #include <QtCore/QLineF>
 #include <QtCore/QList>
@@ -21,6 +22,7 @@
 #include <QtGui/QQuaternion>
 #include <QtGui/QVector3D>
 #include <QtPositioning/QGeoCoordinate>
+#include <QtPositioning/QGeoPositionInfo>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
 #include <QtTest/QSignalSpy>
@@ -28,6 +30,7 @@
 
 #include "Fact.h"
 #include "FlyViewSettings.h"
+#include "GPSManager.h"
 #include "GeoMapCamera.h"
 #include "Gimbal.h"
 #include "GimbalController.h"
@@ -38,11 +41,13 @@
 #include "MockLink.h"
 #include "MultiVehicleManager.h"
 #include "PlanMasterController.h"
+#include "PositionManager.h"
 #include "QGCMapCircle.h"
 #include "QGroundControlQmlGlobal.h"
 #include "QmlObjectListModel.h"
 #include "SettingsManager.h"
 #include "SimpleMissionItem.h"
+#include "Support/GPSTestHelpers.h"
 #include "SurfacePatchModel.h"
 #include "TileMath.h"
 #include "Vehicle.h"
@@ -86,6 +91,40 @@ std::optional<double> radiusToleranceMeters(const GeoMapCamera* cam, const QGeoC
 }
 
 }  // namespace
+
+void FlyViewGeoUITest::_testStationaryGcsMarker()
+{
+    startUI();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    QQuickItem* const viewport = findVisibleItem(_rootItem, QStringLiteral("geoMapViewport"), kItemAppearTimeoutMs);
+    QVERIFY(viewport);
+    auto* const marker = viewport->parentItem()->findChild<QQuickItem*>(QStringLiteral("geoMapGcsIndicator"));
+    QVERIFY(marker);
+
+    auto* const manager = GPSManager::instance()->positionManager();
+    GPSTest::PositionSource source;
+    const auto restore = qScopeGuard([manager] { manager->setInternalPositionSource(nullptr, PositionManager::SourceStatus::NoSource); });
+    manager->setInternalPositionSource(&source, PositionManager::SourceStatus::WaitingForFix);
+    QGeoPositionInfo fix(kMapCenter, QDateTime::currentDateTimeUtc());
+    fix.setAttribute(QGeoPositionInfo::HorizontalAccuracy, 3);
+    source.publish(fix);
+    QVERIFY(marker->isVisible());
+    QCOMPARE(marker->property("coordinate").value<QGeoCoordinate>(), kMapCenter);
+    const qreal liveOpacity = marker->opacity();
+
+    QTRY_COMPARE_WITH_TIMEOUT(manager->sourceStatus(), PositionManager::SourceStatus::Stale, TestTimeout::longMs());
+    QVERIFY(!manager->gcsPosition().isValid());
+    QVERIFY(marker->isVisible());
+    QCOMPARE(marker->property("coordinate").value<QGeoCoordinate>(), kMapCenter);
+    QVERIFY(marker->opacity() > 0 && marker->opacity() < liveOpacity);
+
+    source.publish(fix);
+    QCOMPARE(marker->opacity(), liveOpacity);
+    source.fail(QGeoPositionInfoSource::AccessError);
+    QVERIFY(!marker->isVisible());
+}
 
 void FlyViewGeoUITest::_testEngineEnabledAtStartup()
 {

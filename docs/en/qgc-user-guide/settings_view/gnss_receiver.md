@@ -84,6 +84,8 @@ In that case the RTK base station stays the receiver; select the NMEA device aga
 
 _QGroundControl_ will automatically use an internal GPS to display its own location on the map with a purple `Q` icon (if the GPS provides a heading, this will be also indicated by the icon).
 It may also use the GPS as a location source for _Follow Me Mode_.
+If the device stops reporting positions, for example while stationary, the map dims the icon at its last known position and hides the heading.
+The dimmed icon is for reference only. _Follow Me Mode_ and automatic home updates still require a fresh position.
 
 A connected GNSS receiver can provide the ground station position instead; use the [Passive](#passive) role for a receiver that only does that.
 The settings are:

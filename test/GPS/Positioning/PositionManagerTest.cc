@@ -75,7 +75,11 @@ void PositionManagerTest::_selectionStatusMatchesPublication()
     QVERIFY(scheduler.advanceBy(std::chrono::seconds(5)));
     QCOMPARE(service.sourceStatus(), Status::Stale);
     QVERIFY(!service.gcsPosition().isValid());
+    QCOMPARE(service.gcsMarkerPosition().isValid(), Mode(mode) == Mode::InternalOnly);
     QCOMPARE(reports.size(), 1);
+
+    service.setConfiguration({.sourceMode = Mode::Automatic});
+    QVERIFY(!service.gcsMarkerPosition().isValid());
 }
 
 void PositionManagerTest::_automaticRejectionMatchesPublication_data()
@@ -114,6 +118,8 @@ void PositionManagerTest::_automaticRejectionMatchesPublication()
     publish(fix(scheduler));
     QCOMPARE(service.sourceStatus(), Status::Active);
     QVERIFY(service.gcsPosition().isValid());
+    const QGeoCoordinate firstPosition = service.gcsPosition();
+    QCOMPARE(service.gcsMarkerPosition(), firstPosition);
 
     QSignalSpy selections(&service, &PositionManager::selectionChanged);
     QSignalSpy positions(&service, &PositionManager::gcsPositionChanged);
@@ -136,10 +142,12 @@ void PositionManagerTest::_automaticRejectionMatchesPublication()
     QCOMPARE(selections.size(), 1);
     QCOMPARE(positions.size(), 1);
     QVERIFY(!service.gcsPosition().isValid());
+    QCOMPARE(service.gcsMarkerPosition(), expire && !providedHealth ? firstPosition : QGeoCoordinate());
 
     publish(fix(scheduler, 48));
     QCOMPARE(service.sourceStatus(), Status::Active);
     QCOMPARE(service.gcsPosition().latitude(), 48);
+    QCOMPARE(service.gcsMarkerPosition(), service.gcsPosition());
     QCOMPARE(selections.size(), 2);
     QCOMPARE(positions.size(), 2);
 }
@@ -407,9 +415,14 @@ void PositionManagerTest::_backendStatus()
     platform.publish(fix(scheduler).position);
     QVERIFY(scheduler.advanceBy(std::chrono::seconds(5)));
     QCOMPARE(service.sourceStatus(), Status::Stale);
+    QVERIFY(service.gcsMarkerPosition().isValid());
+    for (const auto use : {GPSObservation::PositionUse::Motion, GPSObservation::PositionUse::RemoteID, GPSObservation::PositionUse::Gga}) {
+        QVERIFY(!service.acceptedObservation(use));
+    }
     platform.fail(QGeoPositionInfoSource::AccessError);
     QCOMPARE(service.gcsPositioningError(), QGeoPositionInfoSource::AccessError);
     QCOMPARE(service.sourceStatus(), Status::PermissionDenied);
+    QVERIFY(!service.gcsMarkerPosition().isValid());
     platform.publish(fix(scheduler).position);
     QCOMPARE(service.sourceStatus(), Status::Active);
     platform.fail(QGeoPositionInfoSource::ClosedError);
