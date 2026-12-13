@@ -1040,7 +1040,7 @@ QString UnitTest::failureContextSummary() const
 {
     QStringList lines;
 
-    if (!qgcApp()) {
+    if (!qobject_cast<QGCApplication*>(QCoreApplication::instance())) {
         lines.append(QStringLiteral("QGC application instance is not available"));
         return lines.join('\n');
     }

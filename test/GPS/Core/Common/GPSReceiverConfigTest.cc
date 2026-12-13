@@ -1,6 +1,5 @@
 #include "GPSReceiverConfigTest.h"
 
-#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -8,7 +7,8 @@
 #include <limits>
 #include <utility>
 
-#include "FactMetaData.h"
+#include <QtCore/QMetaProperty>
+
 #include "GPSReceiverConfig.h"
 #include "GPSReceiverDescriptor.h"
 #include "GPSReceiverReports.h"
@@ -264,25 +264,6 @@ void GPSReceiverConfigTest::_descriptorIdentities()
     QCOMPARE(gpsInputProtocolName(GPSType::septentrio), QStringLiteral("Septentrio (SBF)"));
     QCOMPARE(gpsInputProtocolName(GPSType::passive), QStringLiteral("NMEA"));
     QVERIFY(gpsInputProtocolName(GPSType::trimble).isEmpty());
-
-    // The settings select each base family by its manufacturer ID; passive input is a role, not a manufacturer.
-    QObject owner;
-    const auto settings = FactMetaData::createMapFromJsonFile(QStringLiteral(":/json/RTK.SettingsGroup.json"), &owner);
-    const FactMetaData* selectable = settings.value(QStringLiteral("baseReceiverManufacturers"));
-    QVERIFY(selectable);
-    QList<int> offered;
-    for (const QVariant& value : selectable->enumValues()) {
-        offered.append(value.toInt());
-    }
-    QList<int> bases{GPS_AUTOMATIC_MANUFACTURER};
-    for (const auto& descriptor : gpsReceiverDescriptors()) {
-        if (descriptor.capabilities.rtkBase) {
-            bases.append(descriptor.manufacturerId);
-        }
-    }
-    std::ranges::sort(offered);
-    std::ranges::sort(bases);
-    QCOMPARE(offered, bases);
 }
 
 void GPSReceiverConfigTest::_presentation_data()

@@ -22,14 +22,6 @@ constexpr int kStressIterations = 20;
 /// @return 0 on success, negative number indicating failure count
 int runTests(const QStringList& unitTests = QStringList(), int iterations = 1, const QString& outputFile = QString(), TestLabels labelFilter = TestLabels(), TestShard shard = {});
 
-/// Runs only the lightweight (pure-logic) subset registered via
-/// UT_REGISTER_TEST_LIGHTWEIGHT. Intended to be called from an entry point that has
-/// constructed a bare QCoreApplication instead of the full QGCApplication, so pure-logic
-/// tests skip QML-engine/plugin startup. If @a unitTests is non-empty, any name in it that
-/// is NOT a registered lightweight test is rejected (those must run on the full-app path).
-/// @return 0 on success, negative number indicating failure count
-int runLightweightTests(const QStringList& unitTests = QStringList(), int iterations = 1, const QString& outputFile = QString(), TestLabels labelFilter = TestLabels());
-
 /// Returns list of all registered test names
 QStringList registeredTestNames();
 
@@ -49,6 +41,6 @@ bool isTestRegistered(const QString& testName);
 /// @return List of invalid test names (empty if all valid)
 QStringList validateTestNames(const QStringList& testNames);
 
-// handleTestOptions(), which main.cc calls, is declared in UnitTestEntryPoint.h
+// The entry points called by main.cc are declared in UnitTestEntryPoint.h.
 
 }  // namespace QGCUnitTest

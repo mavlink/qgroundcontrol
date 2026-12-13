@@ -372,4 +372,4 @@ void GeoMapItemTest::_node3DVisibilityTracksItem()
     QVERIFY(node->property("visible").toBool());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GeoMapItemTest, TestLabel::Unit)
+UT_REGISTER_TEST(GeoMapItemTest, TestLabel::Unit)

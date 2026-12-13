@@ -684,4 +684,4 @@ void SurfacePatchModelTest::_surfacePickZeroZScaleMatchesPlanePick()
     QCOMPARE_LT(groundDistance(TileMath::geoToWorld(pick), TileMath::geoToWorld(plane)), 0.01);
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(SurfacePatchModelTest, TestLabel::Unit)
+UT_REGISTER_TEST(SurfacePatchModelTest, TestLabel::Unit)
