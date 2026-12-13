@@ -81,9 +81,7 @@ repos:
         exclude: ^(resources/icons/|resources/audio/)
       - id: check-case-conflict
       - id: check-shebang-scripts-are-executable
-        stages: [manual]
       - id: check-executables-have-shebangs
-        stages: [manual]
       # syrupy snapshots (*.ambr) keep generated whitespace byte-for-byte.
       - id: trailing-whitespace
         stages: [manual]
