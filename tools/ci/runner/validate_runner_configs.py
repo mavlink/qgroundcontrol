@@ -23,7 +23,7 @@ import _bootstrap as _bootstrap
 from common.build_config import load_build_config
 from common.net import download_file, fetch_release_member
 from common.paths import REPO_ROOT
-from common.platform import host_arch, is_linux, is_macos
+from common.platform import host_arch, is_linux, is_macos, is_windows
 
 RUNNER_IMAGES = REPO_ROOT / ".github/runner-images"
 PACKER_TEMPLATE = "qgc-ubuntu24-x64.pkr.hcl"
@@ -41,14 +41,17 @@ RUNS_ON_CONFIGS = (".github/runs-on.yml", ".github/runner-images/windows-warm-po
 GO_ARCH = {"x86_64": "amd64", "aarch64": "arm64"}
 
 
-def platform_key() -> str:
-    """Return the build-config.json digest key for this host: ``<linux|darwin>-<arch>``."""
+def platform_key(*, allow_windows: bool = False) -> str:
+    """Return the build-config.json digest key for this host."""
     if is_linux():
         system = "linux"
     elif is_macos():
         system = "darwin"
+    elif allow_windows and is_windows():
+        system = "windows"
     else:
-        raise SystemExit("The runner configuration hooks run on Linux and macOS")
+        supported = "Linux, macOS, and Windows" if allow_windows else "Linux and macOS"
+        raise SystemExit(f"The runner configuration hooks run on {supported}")
     return f"{system}-{host_arch()}"
 
 
@@ -86,13 +89,14 @@ def ensure_packer(pin: dict[str, Any], key: str) -> Path:
 def ensure_roc(pin: dict[str, Any], key: str) -> Path:
     """Return build-config.json's pinned RunsOn CLI, downloading and verifying it if needed."""
     version = pin["version"]
-    binary = tool_dir("roc", version, key) / "roc"
+    system, arch = key.split("-", 1)
+    suffix = ".exe" if system == "windows" else ""
+    binary = tool_dir("roc", version, key) / f"roc{suffix}"
     if binary.is_file():
         return binary
-    system, arch = key.split("-", 1)
     url = (
         f"https://github.com/{pin['repository']}/releases/download/v{version}/"
-        f"roc_v{version}_{system}_{GO_ARCH[arch]}"
+        f"roc_v{version}_{system}_{GO_ARCH[arch]}{suffix}"
     )
     with tempfile.TemporaryDirectory(prefix="qgc-roc-") as temporary:
         download = Path(temporary) / "roc"
@@ -125,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("check", choices=("packer", "runs-on"))
     args = parser.parse_args(argv)
-    key = platform_key()
+    key = platform_key(allow_windows=args.check == "runs-on")
     tools = load_build_config()["tools"]
     if args.check == "packer":
         return validate_packer(ensure_packer(tools["packer"], key))

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,12 @@ from ci.runner import validate_runner_configs as vrc
 PIN = {
     "repository": "owner/tool",
     "version": "1.2.3",
-    "sha256": {"linux-x86_64": "a" * 64, "darwin-aarch64": "b" * 64},
+    "sha256": {
+        "linux-x86_64": "a" * 64,
+        "darwin-aarch64": "b" * 64,
+        "windows-x86_64": "c" * 64,
+        "windows-aarch64": "d" * 64,
+    },
 }
 
 
@@ -21,20 +27,30 @@ def repo_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path
 
 
+@pytest.mark.windows
 @pytest.mark.parametrize(
-    ("linux", "macos", "arch", "expected"),
-    [(True, False, "x86_64", "linux-x86_64"), (False, True, "aarch64", "darwin-aarch64")],
+    ("linux", "macos", "windows", "arch", "expected"),
+    [
+        (True, False, False, "x86_64", "linux-x86_64"),
+        (False, True, False, "aarch64", "darwin-aarch64"),
+        (False, False, True, "x86_64", "windows-x86_64"),
+        (False, False, True, "aarch64", "windows-aarch64"),
+    ],
 )
-def test_platform_key(monkeypatch, linux, macos, arch, expected) -> None:
+def test_platform_key(monkeypatch, linux, macos, windows, arch, expected) -> None:
     monkeypatch.setattr(vrc, "is_linux", lambda: linux)
     monkeypatch.setattr(vrc, "is_macos", lambda: macos)
+    monkeypatch.setattr(vrc, "is_windows", lambda: windows)
     monkeypatch.setattr(vrc, "host_arch", lambda: arch)
-    assert vrc.platform_key() == expected
+    assert vrc.platform_key(allow_windows=True) == expected
 
 
-def test_platform_key_rejects_other_systems(monkeypatch) -> None:
+@pytest.mark.windows
+@pytest.mark.parametrize("windows", [False, True])
+def test_platform_key_rejects_other_systems(monkeypatch, windows: bool) -> None:
     monkeypatch.setattr(vrc, "is_linux", lambda: False)
     monkeypatch.setattr(vrc, "is_macos", lambda: False)
+    monkeypatch.setattr(vrc, "is_windows", lambda: windows)
     with pytest.raises(SystemExit, match="Linux and macOS"):
         vrc.platform_key()
 
@@ -66,7 +82,18 @@ def test_ensure_packer_downloads_the_pinned_zip_once(monkeypatch, repo_root: Pat
     assert len(calls) == 1
 
 
-def test_ensure_roc_downloads_the_pinned_binary(monkeypatch, repo_root: Path) -> None:
+@pytest.mark.windows
+@pytest.mark.parametrize(
+    ("key", "binary_name", "asset", "digest"),
+    [
+        ("darwin-aarch64", "roc", "roc_v1.2.3_darwin_arm64", "b"),
+        ("windows-x86_64", "roc.exe", "roc_v1.2.3_windows_amd64.exe", "c"),
+        ("windows-aarch64", "roc.exe", "roc_v1.2.3_windows_arm64.exe", "d"),
+    ],
+)
+def test_ensure_roc_downloads_the_pinned_binary(
+    monkeypatch, repo_root: Path, key: str, binary_name: str, asset: str, digest: str
+) -> None:
     calls: list[tuple[str, str | None]] = []
 
     def fake_download(url: str, dest: Path, *, expected_sha256: str | None = None) -> None:
@@ -74,15 +101,18 @@ def test_ensure_roc_downloads_the_pinned_binary(monkeypatch, repo_root: Path) ->
         dest.write_text("roc")
 
     monkeypatch.setattr(vrc, "download_file", fake_download)
-    binary = vrc.ensure_roc(PIN, "darwin-aarch64")
+    binary = vrc.ensure_roc(PIN, key)
 
-    assert binary == repo_root / ".cache/tools/roc/1.2.3/darwin-aarch64/roc"
+    assert binary == repo_root / ".cache/tools/roc/1.2.3" / key / binary_name
     assert binary.read_text() == "roc"
-    assert binary.stat().st_mode & 0o111
+    if sys.platform != "win32":
+        assert binary.stat().st_mode & 0o111
     assert calls == [
-        ("https://github.com/owner/tool/releases/download/v1.2.3/roc_v1.2.3_darwin_arm64", "b" * 64)
+        (f"https://github.com/owner/tool/releases/download/v1.2.3/{asset}", digest * 64)
     ]
     assert not list(binary.parent.glob(".*.partial"))
+    assert vrc.ensure_roc(PIN, key) == binary
+    assert len(calls) == 1
 
 
 def _record_runs(monkeypatch, returncodes: list[int]) -> list[dict]:
@@ -123,9 +153,15 @@ def test_lint_runs_on_lints_every_config_and_reports_the_first_failure(
     assert all(run["cwd"] == repo_root for run in runs)
 
 
+@pytest.mark.windows
 @pytest.mark.parametrize(("check", "tool"), [("packer", "packer"), ("runs-on", "roc")])
 def test_main_runs_the_selected_check(monkeypatch, check: str, tool: str) -> None:
-    monkeypatch.setattr(vrc, "platform_key", lambda: "linux-x86_64")
+    platform_options: list[bool] = []
+    monkeypatch.setattr(
+        vrc,
+        "platform_key",
+        lambda *, allow_windows: platform_options.append(allow_windows) or "linux-x86_64",
+    )
     monkeypatch.setattr(vrc, "load_build_config", lambda: {"tools": {"packer": PIN, "roc": PIN}})
     monkeypatch.setattr(vrc, "ensure_packer", lambda pin, key: Path(f"/bin/packer-{key}"))
     monkeypatch.setattr(vrc, "ensure_roc", lambda pin, key: Path(f"/bin/roc-{key}"))
@@ -135,3 +171,4 @@ def test_main_runs_the_selected_check(monkeypatch, check: str, tool: str) -> Non
 
     assert vrc.main([check]) == 0
     assert ran == [Path(f"/bin/{tool}-linux-x86_64")]
+    assert platform_options == [check == "runs-on"]

@@ -283,10 +283,16 @@ the whole project, also runs for `pyrightconfig.json`, `tools/pyproject.toml`, a
 lint configuration (`.vale.ini`, `.markdownlint*`, `.typos.toml`, `.pre-commit-config.yaml`,
 `tools/pre_commit.py`) likewise rechecks every English page with the docs hooks.
 
-Manual-stage hooks include the WIP whitespace, EOF and QML checks, Vale, and the
-validators that download pinned tools (`renovate-config-validator`, `packer-validate`,
-`runs-on-lint`, which the WIP workflow runs only when their inputs change; Packer
-and the RunsOn CLI are the `build-config.json` pins, verified and cached in `.cache/tools/`), and
+The trailing-whitespace hook preserves patch files and the bundled OGC KML schema. The end-of-file
+hook preserves the PX4 parameter metadata copied from upstream.
+
+The RunsOn validator runs as a required hook on Linux, macOS, and Windows when its inputs change.
+Its `build-config.json`-pinned CLI is verified and cached in `.cache/tools/`.
+
+Manual-stage hooks include the WIP QML check, Vale, and the validators
+`renovate-config-validator` and `packer-validate`, which the WIP workflow runs only when their
+inputs change. Packer is pinned in `build-config.json`, verified, and cached in `.cache/tools/`.
+They also include
 three formatter trials that report differences without rewriting files: `gersemi` (CMake,
 `configs/gersemirc.yaml`), `yamlfmt` (`configs/yamlfmt.yaml`), and `qmlformat` (`analyzers/qmlformat.py`,
 `.qmlformat.ini`). For example, `just lint gersemi --hook-stage manual` checks every CMake file.
