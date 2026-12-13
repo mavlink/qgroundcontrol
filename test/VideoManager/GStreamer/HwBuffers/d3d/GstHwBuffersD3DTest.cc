@@ -1,17 +1,18 @@
 #include "HwBuffers/d3d/GstHwBuffersD3DTest.h"
 
 #include <algorithm>
+#include <memory>
+#include <thread>
+
 #include <gst/app/gstappsink.h>
 #include <gst/gst.h>
 #include <gst/video/video-info.h>
-#include <memory>
-#include <rhi/qrhi.h>
-#include <rhi/qrhi_platform.h>
-#include <thread>
 
 #include <QtCore/QScopeGuard>
 #include <QtMultimedia/QVideoFrameFormat>
 #include <QtMultimedia/QVideoSink>
+#include <rhi/qrhi.h>
+#include <rhi/qrhi_platform.h>
 
 #include "GStreamer.h"
 #include "GStreamerLogging.h"
@@ -34,9 +35,7 @@ QRhi* createD3DRhi(QRhi::Implementation api, QRhiInitParams* params)
     bool software = qEnvironmentVariableIntValue("QSG_RHI_PREFER_SOFTWARE_RENDERER") != 0;
     if (!software) {
         const QRhi::AdapterList adapters = QRhi::enumerateAdapters(api, params);
-        software = std::ranges::none_of(adapters, [](const QRhiAdapter* adapter) {
-            return adapter->info().deviceType != QRhiDriverInfo::CpuDevice;
-        });
+        software = std::ranges::none_of(adapters, [](const QRhiAdapter* adapter) { return adapter->info().deviceType != QRhiDriverInfo::CpuDevice; });
         qDeleteAll(adapters);
     }
     return QRhi::create(api, params, software ? QRhi::Flags(QRhi::PreferSoftwareRenderer) : QRhi::Flags());
@@ -48,18 +47,18 @@ std::unique_ptr<QRhi> createPublishedRhi(QRhi::Implementation api, QString& fail
 {
     std::unique_ptr<QRhi> rhi;
     switch (api) {
-        case QRhi::D3D11: {
-            QRhiD3D11InitParams params;
-            rhi.reset(createD3DRhi(QRhi::D3D11, &params));
-            break;
-        }
-        case QRhi::D3D12: {
-            QRhiD3D12InitParams params;
-            rhi.reset(createD3DRhi(QRhi::D3D12, &params));
-            break;
-        }
-        default:
-            break;
+    case QRhi::D3D11: {
+        QRhiD3D11InitParams params;
+        rhi.reset(createD3DRhi(QRhi::D3D11, &params));
+        break;
+    }
+    case QRhi::D3D12: {
+        QRhiD3D12InitParams params;
+        rhi.reset(createD3DRhi(QRhi::D3D12, &params));
+        break;
+    }
+    default:
+        break;
     }
     if (!rhi) {
         failure = QStringLiteral("Could not create QRhi");
@@ -103,14 +102,14 @@ GStreamer::GstObjectPtr bridgeDevice(HwVideoBufferPath path)
 {
     GstObject* device = nullptr;
     switch (path) {
-        case HwVideoBufferPath::D3D11:
-            device = GST_OBJECT_CAST(GstD3D11ContextBridge::currentDevice());
-            break;
-        case HwVideoBufferPath::D3D12:
-            device = GST_OBJECT_CAST(GstD3D12ContextBridge::currentDevice());
-            break;
-        default:
-            break;
+    case HwVideoBufferPath::D3D11:
+        device = GST_OBJECT_CAST(GstD3D11ContextBridge::currentDevice());
+        break;
+    case HwVideoBufferPath::D3D12:
+        device = GST_OBJECT_CAST(GstD3D12ContextBridge::currentDevice());
+        break;
+    default:
+        break;
     }
     return GStreamer::adoptObject(device);
 }
@@ -142,18 +141,18 @@ GstContextBridgeBase* d3dContextBridge(HwVideoBufferPath path)
     return nullptr;
 }
 
-void pullD3DSample(D3DSample& result, const char* inputCaps, const char* uploadElement, const char* capsFilter,
-                   HwVideoBufferPath bridgePath = HwVideoBufferPath::None)
+void pullD3DSample(D3DSample& result, const char* inputCaps, const char* uploadElement, const char* capsFilter, HwVideoBufferPath bridgePath = HwVideoBufferPath::None)
 {
     GSTTEST_SKIP_UNLESS_FACTORIES(uploadElement);
 
-    const QString launch = QStringLiteral(
-                               "videotestsrc num-buffers=1 ! "
-                               "%1 ! "
-                               "%2 ! %3 ! appsink name=sink sync=false")
-                               .arg(QString::fromUtf8(inputCaps))
-                               .arg(QString::fromUtf8(uploadElement))
-                               .arg(QString::fromUtf8(capsFilter));
+    const QString launch =
+        QStringLiteral(
+            "videotestsrc num-buffers=1 ! "
+            "%1 ! "
+            "%2 ! %3 ! appsink name=sink sync=false")
+            .arg(QString::fromUtf8(inputCaps))
+            .arg(QString::fromUtf8(uploadElement))
+            .arg(QString::fromUtf8(capsFilter));
     if (!result.pipeline.launch(launch)) {
         QSKIP(qPrintable(QStringLiteral("D3D pipeline parse skipped: %1").arg(result.pipeline.error())));
     }
@@ -169,8 +168,7 @@ void pullD3DSample(D3DSample& result, const char* inputCaps, const char* uploadE
         QSKIP("D3D pipeline failed to PLAY");
     }
 
-    GstSample* sample = gst_app_sink_try_pull_sample(GST_APP_SINK(result.sink.get()),
-                                                     GstTest::clockTime(TestTimeout::mediumDuration()));
+    GstSample* sample = gst_app_sink_try_pull_sample(GST_APP_SINK(result.sink.get()), GstTest::clockTime(TestTimeout::mediumDuration()));
     if (!sample) {
         QSKIP("D3D pipeline produced no sample");
     }
@@ -192,11 +190,9 @@ void testD3DMemoryDispatch(const char* uploadElement, const char* capsFilter, Hw
     context.gpuEnabled = true;
     HwResolvedPathCache cache;
     HwVideoBufferPath path = HwVideoBufferPath::None;
-    QVideoFrameFormat format(QSize(GST_VIDEO_INFO_WIDTH(&sample.info), GST_VIDEO_INFO_HEIGHT(&sample.info)),
-                             QVideoFrameFormat::Format_RGBA8888);
+    QVideoFrameFormat format(QSize(GST_VIDEO_INFO_WIDTH(&sample.info), GST_VIDEO_INFO_HEIGHT(&sample.info)), QVideoFrameFormat::Format_RGBA8888);
 
-    auto buffer = makeHwVideoBuffer(gst_sample_get_buffer(sample.sample), gst_sample_get_caps(sample.sample),
-                                    sample.info, format, context, path, &cache);
+    auto buffer = makeHwVideoBuffer(gst_sample_get_buffer(sample.sample), gst_sample_get_caps(sample.sample), sample.info, format, context, path, &cache);
 
     QVERIFY2(buffer, "D3D memory sample did not create a hardware video buffer");
     QCOMPARE(path, expectedPath);
@@ -204,8 +200,8 @@ void testD3DMemoryDispatch(const char* uploadElement, const char* capsFilter, Hw
     QCOMPARE(cache.path, expectedPath);
 }
 
-void testD3DMapTextures(QRhi& rhi, const char* inputCaps, const char* uploadElement, const char* capsFilter,
-                        QVideoFrameFormat::PixelFormat pixelFormat, int expectedPlanes, HwVideoBufferPath expectedPath)
+void testD3DMapTextures(QRhi& rhi, const char* inputCaps, const char* uploadElement, const char* capsFilter, QVideoFrameFormat::PixelFormat pixelFormat, int expectedPlanes,
+                        HwVideoBufferPath expectedPath)
 {
     D3DSample sample;
     pullD3DSample(sample, inputCaps, uploadElement, capsFilter, expectedPath);
@@ -217,11 +213,9 @@ void testD3DMapTextures(QRhi& rhi, const char* inputCaps, const char* uploadElem
     context.gpuEnabled = true;
     HwResolvedPathCache cache;
     HwVideoBufferPath path = HwVideoBufferPath::None;
-    QVideoFrameFormat format(QSize(GST_VIDEO_INFO_WIDTH(&sample.info), GST_VIDEO_INFO_HEIGHT(&sample.info)),
-                             pixelFormat);
+    QVideoFrameFormat format(QSize(GST_VIDEO_INFO_WIDTH(&sample.info), GST_VIDEO_INFO_HEIGHT(&sample.info)), pixelFormat);
 
-    auto buffer = makeHwVideoBuffer(gst_sample_get_buffer(sample.sample), gst_sample_get_caps(sample.sample),
-                                    sample.info, format, context, path, &cache);
+    auto buffer = makeHwVideoBuffer(gst_sample_get_buffer(sample.sample), gst_sample_get_caps(sample.sample), sample.info, format, context, path, &cache);
 
     QVERIFY2(buffer, "D3D memory sample did not create a hardware video buffer");
     QCOMPARE(path, expectedPath);
@@ -230,8 +224,7 @@ void testD3DMapTextures(QRhi& rhi, const char* inputCaps, const char* uploadElem
     QVideoFrameTexturesUPtr textures = buffer->mapTextures(rhi, oldTextures);
     QVERIFY2(textures, "D3D hardware video buffer did not import into the active QRhi");
     for (int plane = 0; plane < expectedPlanes; ++plane) {
-        QVERIFY2(textures->texture(static_cast<uint>(plane)),
-                 qPrintable(QStringLiteral("D3D QRhi texture bundle has no plane %1 texture").arg(plane)));
+        QVERIFY2(textures->texture(static_cast<uint>(plane)), qPrintable(QStringLiteral("D3D QRhi texture bundle has no plane %1 texture").arg(plane)));
     }
     QVERIFY2(textures->takeHandles(), "D3D textures are not Qt's wraps of the frame's native handles");
 }
@@ -250,9 +243,8 @@ QByteArray d3dMemoryCaps(const QString& api, const QString& format, const QStrin
 /// Converts the uploaded frame with QVideoFrame::toImage() on @p rhi and compares it with the frame before the upload,
 /// passed through @p cpuElement into @p cpuCaps. @p subsampledInput: the source has one chroma sample per 2x2 pixels,
 /// which the GPU interpolates up to two pixels into a neighbor bar.
-void testD3DFrameToImage(QRhi& rhi, const char* inputCaps, const char* uploadElement, const char* capsFilter,
-                         const char* cpuElement, const char* cpuCaps, QVideoFrameFormat::PixelFormat pixelFormat,
-                         bool subsampledInput, HwVideoBufferPath expectedPath)
+void testD3DFrameToImage(QRhi& rhi, const char* inputCaps, const char* uploadElement, const char* capsFilter, const char* cpuElement, const char* cpuCaps,
+                         QVideoFrameFormat::PixelFormat pixelFormat, bool subsampledInput, HwVideoBufferPath expectedPath)
 {
     D3DSample gpu;
     pullD3DSample(gpu, inputCaps, uploadElement, capsFilter, expectedPath);
@@ -268,15 +260,12 @@ void testD3DFrameToImage(QRhi& rhi, const char* inputCaps, const char* uploadEle
     HwVideoBufferContext context;
     context.gpuEnabled = true;
     HwVideoBufferPath path = HwVideoBufferPath::None;
-    const QVideoFrameFormat format(QSize(GST_VIDEO_INFO_WIDTH(&gpu.info), GST_VIDEO_INFO_HEIGHT(&gpu.info)),
-                                   pixelFormat);
-    std::unique_ptr<QHwVideoBuffer> buffer = makeHwVideoBuffer(
-        gst_sample_get_buffer(gpu.sample), gst_sample_get_caps(gpu.sample), gpu.info, format, context, path);
+    const QVideoFrameFormat format(QSize(GST_VIDEO_INFO_WIDTH(&gpu.info), GST_VIDEO_INFO_HEIGHT(&gpu.info)), pixelFormat);
+    std::unique_ptr<QHwVideoBuffer> buffer = makeHwVideoBuffer(gst_sample_get_buffer(gpu.sample), gst_sample_get_caps(gpu.sample), gpu.info, format, context, path);
     QVERIFY2(buffer, "D3D memory sample did not create a hardware video buffer");
     QCOMPARE(path, expectedPath);
 
-    const QImage actual =
-        QVideoFrame(std::make_unique<GstTest::RhiBoundVideoBuffer>(std::move(buffer), &rhi)).toImage();
+    const QImage actual = QVideoFrame(std::make_unique<GstTest::RhiBoundVideoBuffer>(std::move(buffer), &rhi)).toImage();
     const QImage expected = GstTest::cpuImage(mapCpuFrame(gst_sample_get_buffer(cpu.sample), cpu.info, format));
     const int chromaEdgeRadius = subsampledInput ? 2 : 0;
     const QString mismatch = GstTest::firstImageMismatch(actual, expected, /*tolerance=*/8, chromaEdgeRadius);
@@ -342,8 +331,7 @@ void GstHwBuffersD3DTest::_testD3DMapTexturesWithQRhi()
     if (!rhi) {
         QSKIP(qPrintable(failure));
     }
-    if (!d3d11 && (rhiApi == int(QRhi::D3D11)) &&
-        !QGCRhiCapture::deviceSnapshot().d3d11OpensD3D12.load(std::memory_order_acquire)) {
+    if (!d3d11 && (rhiApi == int(QRhi::D3D11)) && !QGCRhiCapture::deviceSnapshot().d3d11OpensD3D12.load(std::memory_order_acquire)) {
         QSKIP("This Direct3D 11 device doesn't open Direct3D 12 resources");
     }
 
@@ -352,12 +340,10 @@ void GstHwBuffersD3DTest::_testD3DMapTexturesWithQRhi()
     QVERIFY2(bridge->prime(), "Could not prime the D3D context bridge from the QRhi snapshot");
 
     const QString api = d3d11 ? QStringLiteral("D3D11") : QStringLiteral("D3D12");
-    const QByteArray inputCaps =
-        QStringLiteral("video/x-raw,format=%1,width=64,height=64,framerate=30/1").arg(format).toUtf8();
+    const QByteArray inputCaps = QStringLiteral("video/x-raw,format=%1,width=64,height=64,framerate=30/1").arg(format).toUtf8();
     const QByteArray upload = (api.toLower() + QStringLiteral("upload")).toUtf8();
     const QByteArray memoryCaps = d3dMemoryCaps(api, format, outputFormat);
-    testD3DMapTextures(*rhi, inputCaps.constData(), upload.constData(), memoryCaps.constData(),
-                       static_cast<QVideoFrameFormat::PixelFormat>(pixelFormat), planes, hwPath);
+    testD3DMapTextures(*rhi, inputCaps.constData(), upload.constData(), memoryCaps.constData(), static_cast<QVideoFrameFormat::PixelFormat>(pixelFormat), planes, hwPath);
 }
 
 void GstHwBuffersD3DTest::_testD3DFrameToImage_data()
@@ -386,13 +372,11 @@ void GstHwBuffersD3DTest::_testD3DFrameToImage()
     if (!rhi) {
         QSKIP(qPrintable(failure));
     }
-    if (!d3d11 && (rhiApi == int(QRhi::D3D11)) &&
-        !QGCRhiCapture::deviceSnapshot().d3d11OpensD3D12.load(std::memory_order_acquire)) {
+    if (!d3d11 && (rhiApi == int(QRhi::D3D11)) && !QGCRhiCapture::deviceSnapshot().d3d11OpensD3D12.load(std::memory_order_acquire)) {
         QSKIP("This Direct3D 11 device doesn't open Direct3D 12 resources");
     }
     // WARP says it does, and then opens an NV12 resource with its luma plane only. No decoder runs on WARP.
-    if (!d3d11 && (rhiApi == int(QRhi::D3D11)) && (format == QStringLiteral("NV12")) &&
-        (rhi->driverInfo().deviceType == QRhiDriverInfo::CpuDevice)) {
+    if (!d3d11 && (rhiApi == int(QRhi::D3D11)) && (format == QStringLiteral("NV12")) && (rhi->driverInfo().deviceType == QRhiDriverInfo::CpuDevice)) {
         QSKIP("WARP opens a D3D12 device's NV12 resource without its chroma plane");
     }
 
@@ -402,16 +386,14 @@ void GstHwBuffersD3DTest::_testD3DFrameToImage()
 
     // An SMPTE pattern: a frame sampled with the wrong pitch, plane offset or padding shows in its bars.
     const QString api = d3d11 ? QStringLiteral("D3D11") : QStringLiteral("D3D12");
-    const QByteArray inputCaps =
-        QStringLiteral("video/x-raw,format=%1,width=64,height=64,framerate=30/1").arg(format).toUtf8();
+    const QByteArray inputCaps = QStringLiteral("video/x-raw,format=%1,width=64,height=64,framerate=30/1").arg(format).toUtf8();
     const QByteArray upload = (api.toLower() + QStringLiteral("upload")).toUtf8();
     const QByteArray memoryCaps = d3dMemoryCaps(api, format, outputFormat);
     // A converted frame's reference is GStreamer's CPU conversion of the same frame.
     const QByteArray cpuCaps = QStringLiteral("video/x-raw,format=%1").arg(outputFormat).toUtf8();
     const bool converted = (outputFormat != format);
     testD3DFrameToImage(
-        *rhi, inputCaps.constData(), upload.constData(), memoryCaps.constData(),
-        converted ? "videoconvert" : "identity", converted ? cpuCaps.constData() : inputCaps.constData(),
+        *rhi, inputCaps.constData(), upload.constData(), memoryCaps.constData(), converted ? "videoconvert" : "identity", converted ? cpuCaps.constData() : inputCaps.constData(),
         static_cast<QVideoFrameFormat::PixelFormat>(pixelFormat), (format == QStringLiteral("NV12")), hwPath);
 }
 
@@ -453,8 +435,7 @@ void GstHwBuffersD3DTest::_testD3DBridgeDropsRemovedDevice()
 
     // As GStreamer reports a removed device: on a thread of its own.
     std::thread([&device] { g_object_notify(G_OBJECT(device.get()), "device-removed-reason"); }).join();
-    QTRY_VERIFY2_WITH_TIMEOUT(!bridgeDevice(hwPath), "The bridge still shares the device GStreamer reported removed",
-                              TestTimeout::mediumMs());
+    QTRY_VERIFY2_WITH_TIMEOUT(!bridgeDevice(hwPath), "The bridge still shares the device GStreamer reported removed", TestTimeout::mediumMs());
 }
 
 void GstHwBuffersD3DTest::_testWindowsGpuSinkPreservesSoftwarePixels()
@@ -472,11 +453,10 @@ void GstHwBuffersD3DTest::_testWindowsGpuSinkPreservesSoftwarePixels()
     QVERIFY(result.frameCount > 0);
     QCOMPARE(result.lastFormat.pixelFormat(), QVideoFrameFormat::Format_BGRA8888);
     QVERIFY2(result.centerPixelValid, "System-memory fallback frame could not be mapped for pixel verification");
-    QVERIFY2((result.centerPixel.red() > 200) && (result.centerPixel.green() < 50) && (result.centerPixel.blue() < 50),
-             qUtf8Printable(QStringLiteral("Expected a red software frame, received RGB(%1,%2,%3)")
-                                .arg(result.centerPixel.red())
-                                .arg(result.centerPixel.green())
-                                .arg(result.centerPixel.blue())));
+    QVERIFY2(
+        (result.centerPixel.red() > 200) && (result.centerPixel.green() < 50) && (result.centerPixel.blue() < 50),
+        qUtf8Printable(
+            QStringLiteral("Expected a red software frame, received RGB(%1,%2,%3)").arg(result.centerPixel.red()).arg(result.centerPixel.green()).arg(result.centerPixel.blue())));
 }
 
 void GstHwBuffersD3DTest::_testWindowsGpuSinkPreservesDirectD3D11Memory()

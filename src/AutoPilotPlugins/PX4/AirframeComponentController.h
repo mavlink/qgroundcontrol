@@ -4,8 +4,8 @@
 #include <QtCore/QVariant>
 #include <QtQmlIntegration/QtQmlIntegration>
 
-#include "QmlObjectListModel.h"
 #include "FactPanelController.h"
+#include "QmlObjectListModel.h"
 
 /// \brief MVC Controller for AirframeComponent.qml.
 ///
@@ -44,13 +44,13 @@ private slots:
 private:
     static bool _typesRegistered;
 
-    QVariantList    _airframeTypes;
-    QString         _currentAirframeType;
-    QString         _currentVehicleName;
+    QVariantList _airframeTypes;
+    QString _currentAirframeType;
+    QString _currentVehicleName;
     int _currentAutostartId;
-    int             _autostartId;
-    bool            _showCustomConfigPanel;
-    int             _waitParamWriteSignalCount;
+    int _autostartId;
+    bool _showCustomConfigPanel;
+    int _waitParamWriteSignalCount;
 };
 
 class Airframe : public QObject
@@ -70,7 +70,7 @@ public:
 
 private:
     QString _name;
-    int     _autostartId;
+    int _autostartId;
 };
 
 class AirframeType : public QObject
@@ -93,8 +93,8 @@ public:
     void addAirframe(const QString& name, int autostartId);
 
 private:
-    QString         _name;
-    QString         _imageResource;
+    QString _name;
+    QString _imageResource;
     QString _category;
-    QVariantList    _airframes;
+    QVariantList _airframes;
 };

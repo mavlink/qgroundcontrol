@@ -6,7 +6,9 @@
 #include "UnitTest.h"
 
 namespace GPSTest {
+
 class MockNTRIPTransport;
+
 }
 
 /// Tests observable NTRIP state transitions and reconnect behavior.
@@ -15,8 +17,7 @@ class NTRIPManagerTest : public UnitTest
     Q_OBJECT
 
     /// Fails @a transport and delivers the failure, which the manager logs.
-    void _fail(GPSTest::MockNTRIPTransport* transport, const QString& detail, NTRIPError code = NTRIPError::SocketError,
-               std::chrono::milliseconds retryAfter = {});
+    void _fail(GPSTest::MockNTRIPTransport* transport, const QString& detail, NTRIPError code = NTRIPError::SocketError, std::chrono::milliseconds retryAfter = {});
 
 private slots:
     void _stopFromIdleIsNoop();

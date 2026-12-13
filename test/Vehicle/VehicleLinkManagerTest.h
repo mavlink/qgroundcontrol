@@ -18,8 +18,7 @@ private slots:
     void _highLatencyLinkTest();
 
 private:
-    void _startMockLink(int mockIndex, bool highLatency, bool incrementVehicleId,
-                        SharedLinkConfigurationPtr& sharedConfig, SharedLinkInterfacePtr& mockLink);
+    void _startMockLink(int mockIndex, bool highLatency, bool incrementVehicleId, SharedLinkConfigurationPtr& sharedConfig, SharedLinkInterfacePtr& mockLink);
 
     static constexpr const char* _primaryLinkChangedSignalName = "primaryLinkChanged";
     static constexpr const char* _allLinksRemovedSignalName = "allLinksRemoved";

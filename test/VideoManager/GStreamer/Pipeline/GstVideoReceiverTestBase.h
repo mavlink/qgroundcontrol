@@ -3,9 +3,10 @@
 #include <chrono>
 #include <condition_variable>
 #include <functional>
-#include <gst/gst.h>
 #include <memory>
 #include <mutex>
+
+#include <gst/gst.h>
 
 #include <QtCore/QString>
 #include <QtMultimediaQuick/private/qquickvideooutput_p.h>
@@ -23,7 +24,9 @@
 #include "VideoReceiver.h"
 
 namespace GstReceiverTest {
+
 struct Gate;
+
 }
 
 /// Base of the tests that drive GstVideoReceiver end to end against in-process H.264 and H.265 streams on loopback.
@@ -82,15 +85,13 @@ inline QString udpListenUri()
 }
 
 /// The head (@p factoryName: "queue" or "valve") of @p pipeline's tee branch @p branch, or null.
-inline GStreamer::GstElementPtr branchHead(GstElement* pipeline, GStreamer::PipelineBranch branch,
-                                           const char* factoryName)
+inline GStreamer::GstElementPtr branchHead(GstElement* pipeline, GStreamer::PipelineBranch branch, const char* factoryName)
 {
     if (!pipeline) {
         return nullptr;
     }
     for (GStreamer::GstElementPtr& element : GstTest::childElements(GST_BIN(pipeline))) {
-        if ((g_strcmp0(GStreamer::factoryNameOf(GST_OBJECT(element.get())), factoryName) == 0) &&
-            (GStreamer::branchOf(GST_OBJECT(element.get())) == branch)) {
+        if ((g_strcmp0(GStreamer::factoryNameOf(GST_OBJECT(element.get())), factoryName) == 0) && (GStreamer::branchOf(GST_OBJECT(element.get())) == branch)) {
             return std::move(element);
         }
     }
@@ -133,31 +134,28 @@ struct Gate
 /// Holds the streaming thread that pushes into @p element's sink pad until @p gate opens.
 inline bool holdAtSink(GstElement* element, const std::shared_ptr<Gate>& gate)
 {
-    const GStreamer::GstPadPtr pad =
-        GStreamer::adoptPad(element ? gst_element_get_static_pad(element, "sink") : nullptr);
-    return pad && gst_pad_add_probe(
-                      pad.get(), GST_PAD_PROBE_TYPE_BUFFER,
-                      [](GstPad*, GstPadProbeInfo*, gpointer data) {
-                          (*static_cast<std::shared_ptr<Gate>*>(data))->wait();
-                          return GST_PAD_PROBE_OK;
-                      },
-                      new std::shared_ptr<Gate>(gate),
-                      [](gpointer data) { delete static_cast<std::shared_ptr<Gate>*>(data); });
+    const GStreamer::GstPadPtr pad = GStreamer::adoptPad(element ? gst_element_get_static_pad(element, "sink") : nullptr);
+    return pad &&
+        gst_pad_add_probe(
+               pad.get(), GST_PAD_PROBE_TYPE_BUFFER,
+               [](GstPad*, GstPadProbeInfo*, gpointer data) {
+                   (*static_cast<std::shared_ptr<Gate>*>(data))->wait();
+                   return GST_PAD_PROBE_OK;
+               },
+               new std::shared_ptr<Gate>(gate), [](gpointer data) { delete static_cast<std::shared_ptr<Gate>*>(data); });
 }
 
 /// A GstVideoReceiver receiving @p uri, with spies on its signals, a VideoOutput in a shown window, and a sender of the
 /// test stream @p stream for its UDP port.
 struct Receiver
 {
-    explicit Receiver(const QString& uri = udpListenUri(), bool autoReconnect = false,
-                      std::chrono::seconds timeout = kWatchdogTimeout,
+    explicit Receiver(const QString& uri = udpListenUri(), bool autoReconnect = false, std::chrono::seconds timeout = kWatchdogTimeout,
                       const QString& stream = QString::fromLatin1(GstTest::kH264Stream))
         : Receiver(GstReceiverTimings{}, uri, autoReconnect, timeout, stream)
     {}
 
     /// With @p timings in place of the app's, for a test that would have to wait one of them out.
-    explicit Receiver(const GstReceiverTimings& timings, const QString& uri = udpListenUri(),
-                      bool autoReconnect = false, std::chrono::seconds timeout = kWatchdogTimeout,
+    explicit Receiver(const GstReceiverTimings& timings, const QString& uri = udpListenUri(), bool autoReconnect = false, std::chrono::seconds timeout = kWatchdogTimeout,
                       const QString& stream = QString::fromLatin1(GstTest::kH264Stream))
         : output(new QQuickVideoOutput(window.contentItem()))
         , receiver(new GstVideoReceiver(nullptr, timings))
@@ -185,8 +183,7 @@ struct Receiver
 
     [[nodiscard]] bool waitForState(State state) const
     {
-        return UnitTest::waitForCondition([this, state] { return receiver->state() == state; },
-                                          TestTimeout::mediumDuration(), u"receiver state");
+        return UnitTest::waitForCondition([this, state] { return receiver->state() == state; }, TestTimeout::mediumDuration(), u"receiver state");
     }
 
     /// The UDP port the receiver's source listens on, 0 without one.
@@ -209,18 +206,14 @@ struct Receiver
     }
 
     /// Sends to the port of the receiver's current pipeline, once it listens again.
-    [[nodiscard]] bool resumeSending()
-    {
-        return waitForState(State::Connecting) && sender.start(udpPort()) && waitForState(State::Streaming);
-    }
+    [[nodiscard]] bool resumeSending() { return waitForState(State::Connecting) && sender.start(udpPort()) && waitForState(State::Streaming); }
 
     /// Displays the stream in the visible window's VideoOutput.
     [[nodiscard]] bool display()
     {
         window.show();
         receiver->setVideoOutput(output);
-        return UnitTest::waitForCondition([this] { return receiver->decoding(); }, TestTimeout::mediumDuration(),
-                                          u"decoding");
+        return UnitTest::waitForCondition([this] { return receiver->decoding(); }, TestTimeout::mediumDuration(), u"decoding");
     }
 
     QVideoSink* videoSink() const { return output->videoSink(); }
@@ -229,9 +222,8 @@ struct Receiver
     GStreamer::GstElementPtr pipeline() const
     {
         GStreamer::GstElementPtr current;
-        (void) GstVideoReceiverTestBase::runOnPipeline(receiver.get(), [&current](GstElement* pipeline) {
-            current = GStreamer::adoptElement(pipeline ? GST_ELEMENT(gst_object_ref(pipeline)) : nullptr);
-        });
+        (void) GstVideoReceiverTestBase::runOnPipeline(
+            receiver.get(), [&current](GstElement* pipeline) { current = GStreamer::adoptElement(pipeline ? GST_ELEMENT(gst_object_ref(pipeline)) : nullptr); });
         return current;
     }
 
@@ -240,8 +232,7 @@ struct Receiver
     {
         const int started = recordingStartedSpy.count();
         receiver->startRecording(path, format);
-        if (!UnitTest::waitForSignalCount(recordingStartedSpy, started + 1, TestTimeout::mediumDuration(),
-                                          u"recordingStarted")) {
+        if (!UnitTest::waitForSignalCount(recordingStartedSpy, started + 1, TestTimeout::mediumDuration(), u"recordingStarted")) {
             return false;
         }
         return framesSent(kRecordFrames);
@@ -250,21 +241,18 @@ struct Receiver
     [[nodiscard]] bool framesSent(int count)
     {
         const int first = sender.frames();
-        return UnitTest::waitForCondition([this, first, count] { return sender.frames() >= (first + count); },
-                                          TestTimeout::mediumDuration(), u"frames sent");
+        return UnitTest::waitForCondition([this, first, count] { return sender.frames() >= (first + count); }, TestTimeout::mediumDuration(), u"frames sent");
     }
 
     /// Adds @p probe to the pad @p padName of the head (@p factoryName: "queue" or "valve") of the tee branch
     /// @p branch, on the worker.
-    [[nodiscard]] bool probeBranchHead(GStreamer::PadProbe& probe, GStreamer::PipelineBranch branch,
-                                       const char* factoryName, const char* padName, GstPadProbeType type,
+    [[nodiscard]] bool probeBranchHead(GStreamer::PadProbe& probe, GStreamer::PipelineBranch branch, const char* factoryName, const char* padName, GstPadProbeType type,
                                        GstPadProbeCallback callback, gpointer data) const
     {
         bool added = false;
         (void) GstVideoReceiverTestBase::runOnPipeline(receiver.get(), [&](GstElement* pipeline) {
             const GStreamer::GstElementPtr head = branchHead(pipeline, branch, factoryName);
-            const GStreamer::GstPadPtr pad =
-                GStreamer::adoptPad(head ? gst_element_get_static_pad(head.get(), padName) : nullptr);
+            const GStreamer::GstPadPtr pad = GStreamer::adoptPad(head ? gst_element_get_static_pad(head.get(), padName) : nullptr);
             added = pad && probe.add(pad.get(), type, callback, data);
         });
         return added;
@@ -274,9 +262,8 @@ struct Receiver
     [[nodiscard]] bool blockRecorder(const std::shared_ptr<Gate>& gate) const
     {
         bool blocked = false;
-        (void) GstVideoReceiverTestBase::runOnPipeline(receiver.get(), [&blocked, gate](GstElement* pipeline) {
-            blocked = holdAtSink(GstTest::findByFactory(pipeline, "filesink").get(), gate);
-        });
+        (void) GstVideoReceiverTestBase::runOnPipeline(
+            receiver.get(), [&blocked, gate](GstElement* pipeline) { blocked = holdAtSink(GstTest::findByFactory(pipeline, "filesink").get(), gate); });
         return blocked;
     }
 
@@ -284,22 +271,19 @@ struct Receiver
     [[nodiscard]] bool blockDecoder(const std::shared_ptr<Gate>& gate) const
     {
         bool blocked = false;
-        (void) GstVideoReceiverTestBase::runOnPipeline(receiver.get(), [&blocked, gate](GstElement* pipeline) {
-            blocked = holdAtSink(GstTest::findByFactory(pipeline, "decodebin3").get(), gate);
-        });
+        (void) GstVideoReceiverTestBase::runOnPipeline(
+            receiver.get(), [&blocked, gate](GstElement* pipeline) { blocked = holdAtSink(GstTest::findByFactory(pipeline, "decodebin3").get(), gate); });
         return blocked && gate->waitUntilReached(TestTimeout::mediumDuration());
     }
 
     /// Posts an ERROR message from the pipeline's @p factoryName element, as the element would.
-    [[nodiscard]] bool postError(const char* factoryName, GQuark domain, gint code, const char* text,
-                                 const char* debug = nullptr) const
+    [[nodiscard]] bool postError(const char* factoryName, GQuark domain, gint code, const char* text, const char* debug = nullptr) const
     {
         bool posted = false;
         (void) GstVideoReceiverTestBase::runOnPipeline(receiver.get(), [&](GstElement* pipeline) {
             if (const GStreamer::GstElementPtr element = GstTest::findByFactory(pipeline, factoryName)) {
                 const GStreamer::GErrorPtr error = GStreamer::adoptError(g_error_new_literal(domain, code, text));
-                posted = gst_element_post_message(element.get(),
-                                                  gst_message_new_error(GST_OBJECT(element.get()), error.get(), debug));
+                posted = gst_element_post_message(element.get(), gst_message_new_error(GST_OBJECT(element.get()), error.get(), debug));
             }
         });
         return posted;

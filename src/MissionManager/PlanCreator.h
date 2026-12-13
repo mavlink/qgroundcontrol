@@ -18,7 +18,8 @@ class PlanCreator : public QObject
 
 public:
     /// @param planMasterController also used as the QObject parent
-    PlanCreator(PlanMasterController* planMasterController, QString name, QString imageResource, QList<QGCMAVLinkTypes::VehicleClass_t> supportedVehicleClasses, bool blankPlan = false);
+    PlanCreator(PlanMasterController* planMasterController, QString name, QString imageResource, QList<QGCMAVLinkTypes::VehicleClass_t> supportedVehicleClasses,
+                bool blankPlan = false);
 
     // clang-format off
     Q_PROPERTY(QString name          MEMBER _name          CONSTANT)

@@ -22,8 +22,7 @@ QString PX4BatteryComponent::iconResource() const
 QStringList PX4BatteryComponent::searchKeywords() const
 {
     return {
-        tr("Voltage"),  tr("Current"),     tr("Power module"),     tr("Cells"),     tr("LiPo"),
-        tr("Capacity"), tr("Low battery"), tr("Critical battery"), tr("Emergency"),
+        tr("Voltage"), tr("Current"), tr("Power module"), tr("Cells"), tr("LiPo"), tr("Capacity"), tr("Low battery"), tr("Critical battery"), tr("Emergency"),
     };
 }
 
@@ -31,10 +30,8 @@ bool PX4BatteryComponent::setupComplete() const
 {
     ParameterManager* const parameterManager = _vehicle->parameterManager();
     const int componentId = ParameterManager::defaultComponentId;
-    if (!parameterManager->parameterExists(componentId, "BAT1_SOURCE") ||
-        !parameterManager->parameterExists(componentId, "BAT1_V_CHARGED") ||
-        !parameterManager->parameterExists(componentId, "BAT1_V_EMPTY") ||
-        !parameterManager->parameterExists(componentId, "BAT1_N_CELLS")) {
+    if (!parameterManager->parameterExists(componentId, "BAT1_SOURCE") || !parameterManager->parameterExists(componentId, "BAT1_V_CHARGED") ||
+        !parameterManager->parameterExists(componentId, "BAT1_V_EMPTY") || !parameterManager->parameterExists(componentId, "BAT1_N_CELLS")) {
         return true;
     }
 
@@ -47,8 +44,8 @@ bool PX4BatteryComponent::setupComplete() const
     }
 
     return parameterManager->getParameter(componentId, "BAT1_V_CHARGED")->rawValue().toFloat() != 0.0f &&
-           parameterManager->getParameter(componentId, "BAT1_V_EMPTY")->rawValue().toFloat() != 0.0f &&
-           parameterManager->getParameter(componentId, "BAT1_N_CELLS")->rawValue().toInt() != 0;
+        parameterManager->getParameter(componentId, "BAT1_V_EMPTY")->rawValue().toFloat() != 0.0f &&
+        parameterManager->getParameter(componentId, "BAT1_N_CELLS")->rawValue().toInt() != 0;
 }
 
 QStringList PX4BatteryComponent::setupCompleteChangedTriggerList() const
@@ -78,20 +75,19 @@ void PX4BatteryComponent::setupTriggerSignals()
     VehicleComponent::setupTriggerSignals();
 
     // PX4 only streams the parameters of batteries it uses, and the rest can arrive later
-    (void) connect(_vehicle->parameterManager(), &ParameterManager::factAdded, this,
-                   [this](int componentId, Fact* fact) {
-                       if (componentId != _vehicle->defaultComponentId() || !fact->name().startsWith("BAT")) {
-                           return;
-                       }
+    (void) connect(_vehicle->parameterManager(), &ParameterManager::factAdded, this, [this](int componentId, Fact* fact) {
+        if (componentId != _vehicle->defaultComponentId() || !fact->name().startsWith("BAT")) {
+            return;
+        }
 
-                       if (setupCompleteChangedTriggerList().contains(fact->name())) {
-                           (void) connect(fact, &Fact::valueChanged, this, &PX4BatteryComponent::_triggerUpdated);
-                           emit setupCompleteChanged();
-                       } else {
-                           (void) connect(fact, &Fact::valueChanged, this, &PX4BatteryComponent::summaryItemsChanged);
-                           emit summaryItemsChanged();
-                       }
-                   });
+        if (setupCompleteChangedTriggerList().contains(fact->name())) {
+            (void) connect(fact, &Fact::valueChanged, this, &PX4BatteryComponent::_triggerUpdated);
+            emit setupCompleteChanged();
+        } else {
+            (void) connect(fact, &Fact::valueChanged, this, &PX4BatteryComponent::summaryItemsChanged);
+            emit summaryItemsChanged();
+        }
+    });
 }
 
 QList<VehicleSummaryItem> PX4BatteryComponent::summaryItems() const
@@ -108,8 +104,7 @@ QList<VehicleSummaryItem> PX4BatteryComponent::summaryItems() const
     // DroneCAN battery estimate running
     QList<int> shownBatteries;
     for (int index = 1; index <= batteryCount; index++) {
-        if (index == 1 || _parameterFact(_batteryParam(index, "SOURCE"))->rawValue().toInt() != -1 ||
-            _canFiltered()) {
+        if (index == 1 || _parameterFact(_batteryParam(index, "SOURCE"))->rawValue().toInt() != -1 || _canFiltered()) {
             shownBatteries.append(index);
         }
     }
@@ -120,11 +115,8 @@ QList<VehicleSummaryItem> PX4BatteryComponent::summaryItems() const
     QList<VehicleSummaryItem> items;
     for (const int index : shownBatteries) {
         const QString group = grouped ? tr("Battery %1").arg(index) : QString();
-        const auto caption = [grouped](const QString& single, const QString& inGroup) {
-            return grouped ? inGroup : single;
-        };
-        const auto addValue = [this, &items, &group, index, battery1Incomplete](const char* suffix,
-                                                                               const QString& text, bool isCount) {
+        const auto caption = [grouped](const QString& single, const QString& inGroup) { return grouped ? inGroup : single; };
+        const auto addValue = [this, &items, &group, index, battery1Incomplete](const char* suffix, const QString& text, bool isCount) {
             const Fact* const fact = _parameterFact(_batteryParam(index, suffix));
             if (!fact) {
                 items.append({text, tr("N/A"), VehicleSummaryItem::Muted, group});
@@ -132,14 +124,11 @@ QList<VehicleSummaryItem> PX4BatteryComponent::summaryItems() const
             }
             const bool unset = fact->rawValue().toFloat() == 0.0f;
             items.append({text, isCount ? fact->cookedValueString() : _valueWithUnits(fact),
-                          (index == 1 && battery1Incomplete && unset) ? VehicleSummaryItem::Attention
-                                                                      : VehicleSummaryItem::Normal,
-                          group});
+                          (index == 1 && battery1Incomplete && unset) ? VehicleSummaryItem::Attention : VehicleSummaryItem::Normal, group});
         };
 
         Fact* const source = _parameterFact(_batteryParam(index, "SOURCE"));
-        items.append({caption(tr("Battery Source"), tr("Source")), source->enumStringValue(),
-                      VehicleSummaryItem::Normal, group});
+        items.append({caption(tr("Battery Source"), tr("Source")), source->enumStringValue(), VehicleSummaryItem::Normal, group});
         addValue("V_CHARGED", caption(tr("Battery Full"), tr("Full")), false);
         addValue("V_EMPTY", caption(tr("Battery Empty"), tr("Empty")), false);
         addValue("N_CELLS", caption(tr("Number of Cells"), tr("Number of Cells")), true);

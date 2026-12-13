@@ -7,7 +7,7 @@ class APMGimbalComponent : public VehicleComponent
     Q_OBJECT
 
 public:
-    explicit APMGimbalComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent = nullptr);
+    explicit APMGimbalComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent = nullptr);
 
     QStringList setupCompleteChangedTriggerList() const final { return QStringList(); }
 

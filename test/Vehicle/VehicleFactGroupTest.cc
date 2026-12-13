@@ -30,8 +30,7 @@ void VehicleFactGroupTest::_attitudeQuaternionReprOffsetRates()
 
     const float reprOffset[4] = {static_cast<float>(M_SQRT1_2), 0.0f, static_cast<float>(M_SQRT1_2), 0.0f};
     mavlink_message_t message{};
-    (void) mavlink_msg_attitude_quaternion_pack(vehicle()->id(), vehicle()->compId(), &message, 0, 1.0f, 0.0f, 0.0f,
-                                                0.0f, bodyRates.x(), bodyRates.y(), bodyRates.z(), reprOffset);
+    (void) mavlink_msg_attitude_quaternion_pack(vehicle()->id(), vehicle()->compId(), &message, 0, 1.0f, 0.0f, 0.0f, 0.0f, bodyRates.x(), bodyRates.y(), bodyRates.z(), reprOffset);
 
     VehicleFactGroup factGroup;
     factGroup.handleMessage(vehicle(), message);
@@ -113,9 +112,7 @@ void VehicleFactGroupTest::_altitudeTuningSetpoint()
 
     mavlink_nav_controller_output_t navControllerOutput{};
     navControllerOutput.alt_error = altError;
-    (void) mavlink_msg_nav_controller_output_encode(systemId, static_cast<uint8_t>(componentId), &message,
-                                                    &navControllerOutput);
+    (void) mavlink_msg_nav_controller_output_encode(systemId, static_cast<uint8_t>(componentId), &message, &navControllerOutput);
     mockLink()->respondWithMavlinkMessage(message);
-    QTRY_COMPARE_WITH_TIMEOUT(vehicle()->altitudeTuningSetpoint()->rawValue().toDouble(), expectedSetpoint,
-                              TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT(vehicle()->altitudeTuningSetpoint()->rawValue().toDouble(), expectedSetpoint, TestTimeout::mediumMs());
 }

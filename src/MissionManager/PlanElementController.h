@@ -4,7 +4,6 @@
 
 class PlanMasterController;
 
-
 /// \brief This is the abstract base clas for Plan Element controllers.
 ///
 /// Examples of plan elements are: missions (MissionController), geofence (GeoFenceController)
@@ -32,17 +31,17 @@ public:
     /// Should be called immediately upon Component.onCompleted.
     virtual void start(bool flyView);
 
-    virtual void save                       (QJsonObject& json) = 0;
-    virtual bool load                       (const QJsonObject& json, QString& errorString) = 0;
-    virtual void loadFromVehicle            (void) = 0;
-    virtual void removeAll                  (void) = 0;     ///< Removes all from controller only
-    virtual bool showPlanFromManagerVehicle (void) = 0;     /// true: controller is waiting for the current load to complete
+    virtual void save(QJsonObject& json) = 0;
+    virtual bool load(const QJsonObject& json, QString& errorString) = 0;
+    virtual void loadFromVehicle(void) = 0;
+    virtual void removeAll(void) = 0;                   ///< Removes all from controller only
+    virtual bool showPlanFromManagerVehicle(void) = 0;  /// true: controller is waiting for the current load to complete
 
-    virtual bool    supported       (void) const = 0;
-    virtual bool    containsItems   (void) const = 0;
-    virtual bool    syncInProgress  (void) const = 0;
-    virtual bool    dirty           (void) const = 0;
-    virtual void    setDirty        (bool dirty) = 0;
+    virtual bool supported(void) const = 0;
+    virtual bool containsItems(void) const = 0;
+    virtual bool syncInProgress(void) const = 0;
+    virtual bool dirty(void) const = 0;
+    virtual void setDirty(bool dirty) = 0;
 
     /// Sends the current plan element to the vehicle
     ///     Signals sendComplete when done
@@ -53,14 +52,14 @@ public:
     virtual void removeAllFromVehicle(void) = 0;
 
 signals:
-    void supportedChanged       (bool supported);
-    void containsItemsChanged   ();
-    void syncInProgressChanged  (bool syncInProgress);
-    void dirtyChanged           (bool dirty);
-    void sendComplete           (void);
-    void removeAllComplete      (void);
+    void supportedChanged(bool supported);
+    void containsItemsChanged();
+    void syncInProgressChanged(bool syncInProgress);
+    void dirtyChanged(bool dirty);
+    void sendComplete(void);
+    void removeAllComplete(void);
 
 protected:
-    PlanMasterController*   _masterController;
-    bool                    _flyView;
+    PlanMasterController* _masterController;
+    bool _flyView;
 };

@@ -21,8 +21,7 @@ namespace GPSTest {
 /// A QML file in the source tree, for components tested from their source rather than the compiled module.
 inline QUrl sourceQmlUrl(const QString& pathFromSrc)
 {
-    return QUrl::fromLocalFile(
-        QFileInfo(QString::fromUtf8(__FILE__)).dir().filePath(QStringLiteral("../../../src/") + pathFromSrc));
+    return QUrl::fromLocalFile(QFileInfo(QString::fromUtf8(__FILE__)).dir().filePath(QStringLiteral("../../../src/") + pathFromSrc));
 }
 
 /// Engine with the application QML modules and the colored SVG images QGC controls use.

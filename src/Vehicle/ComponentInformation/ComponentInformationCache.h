@@ -1,8 +1,8 @@
 #pragma once
 
-#include <QtCore/QString>
 #include <QtCore/QDir>
 #include <QtCore/QMap>
+#include <QtCore/QString>
 
 /**
  * Simple file cache with a maximum number of files and LRU retention policy based on last access
@@ -32,16 +32,16 @@ public:
      * @param fileName file to insert, will be moved (or deleted if already exists)
      * @return cached file name if inserted or already exists, "" on error
      */
-    QString insert(const QString &fileTag, const QString& fileName);
+    QString insert(const QString& fileTag, const QString& fileName);
 
 private:
-
     static constexpr const char* _metaExtension = ".meta";
     static constexpr const char* _cacheExtension = ".cache";
 
     using AccessCounterType = uint64_t;
 
-    struct Meta {
+    struct Meta
+    {
         uint32_t magic{0x9a9cad0e};
         uint32_t version{0};
         AccessCounterType accessCounter{0};

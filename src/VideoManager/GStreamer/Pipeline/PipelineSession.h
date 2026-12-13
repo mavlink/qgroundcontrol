@@ -7,6 +7,7 @@
 #include <QtCore/QObject>
 #include <QtCore/QString>
 
+#include "AudioBranch.h"
 #include "DecodingBranch.h"
 #include "GstBusPump.h"
 #include "GstScoped.h"
@@ -19,11 +20,14 @@ class StreamWatchdog;
 struct VideoStreamStats;
 
 namespace GstQgc {
+
 struct PathStats;
 struct SinkBin;
-}
 
-/// \brief One receiver pipeline: source ! tee, with the display and recording branches behind the tee.
+}  // namespace GstQgc
+
+/// \brief One receiver pipeline: source ! tee, with the display and recording branches behind the tee, and for an RTSP
+/// stream whose audio is wanted (Settings::audio) the AudioBranch behind the source's audio pad.
 ///
 /// Lives on the receiver's worker thread and owns everything about its pipeline: the elements, the bus, the probes
 /// and the branches. Streaming threads hand their work to the session as queued calls, so once shutdown() has stopped
@@ -47,6 +51,8 @@ public:
         QString redactedUri;
         bool lowLatency = false;
         int rtpJitterLatencyMs = 0;
+        /// Plays the RTSP stream's audio through an AudioBranch.
+        bool audio = false;
         int softwareDecoderThreads = 1;
         GstReceiverTimings timings{};
     };
@@ -75,8 +81,7 @@ public:
         ~Listener() = default;
     };
 
-    PipelineSession(const Settings& settings, Listener& listener, StreamWatchdog& watchdog,
-                    const PipelineDotDumper& dotDumper, QObject* parent = nullptr);
+    PipelineSession(const Settings& settings, Listener& listener, StreamWatchdog& watchdog, const PipelineDotDumper& dotDumper, QObject* parent = nullptr);
     ~PipelineSession() override;
 
     /// Builds the pipeline and sets it PLAYING. Returns why when it can't; shut the session down then.
@@ -118,6 +123,7 @@ private:
     void _noteMissingPlugin(GstMessage* message);
 
     void _linkSourcePad(GstPad* pad);
+    void _linkAudioPad(GstPad* pad);
     void _onFirstFrame();
     void _logLatency();
 
@@ -142,6 +148,8 @@ private:
 
     std::unique_ptr<DecodingBranch> _decoding;
     std::unique_ptr<RecordingBranch> _recording;
+    /// Only with Settings::audio.
+    std::unique_ptr<AudioBranch> _audio;
     GStreamer::PadProbe _teeFrameProbe;
     GStreamer::PadProbe _sourceEos;
     GStreamer::ScopedSignal _sourcePadAdded;

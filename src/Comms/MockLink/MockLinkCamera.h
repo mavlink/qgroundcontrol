@@ -47,7 +47,8 @@ class MockLinkCamera
 {
 public:
     /// Image capture status values
-    enum ImageCaptureStatus {
+    enum ImageCaptureStatus
+    {
         // clang-format off
         ImageCaptureIdle            = 0,   ///< No capture in progress
         ImageCaptureInProgress      = 1,   ///< Single image capture in progress
@@ -57,44 +58,43 @@ public:
     };
 
     /// Per-camera simulated state
-    struct CameraState {
-        uint8_t  compId              = MAV_COMP_ID_CAMERA;
-        uint32_t capFlags            = 0;                    ///< CAMERA_CAP_FLAGS
-        uint8_t  cameraMode          = CAMERA_MODE_IMAGE;    ///< CAMERA_MODE enum
-        bool     recording           = false;
-        int      imagesCaptured      = 0;
-        float    zoomLevel           = 1.0f;
-        float    focusLevel          = 0.0f;
-        uint8_t  image_status        = ImageCaptureIdle;     ///< ImageCaptureStatus enum
-        float    image_interval      = 0.0f;                 ///< Interval between image captures (seconds)
-        qint64   singleShotStartMs   = 0;                    ///< Timestamp when single-shot capture started (0 = not active)
-        int      intervalRemaining   = 0;                    ///< Images left in interval capture (0 = unlimited)
-        qint64   intervalLastCaptureMs = 0;                  ///< Timestamp of last interval capture
-        uint32_t transmittedStreams = 1;                     ///< Bit (stream id - 1) per stream; stream 1 at boot
-        uint8_t streamCount = kNumStreams;                   ///< Streams advertised, with the ids 1 to streamCount
-        uint8_t thermalStreamId = 0;                         ///< The stream that is a thermal one (0 = none)
+    struct CameraState
+    {
+        uint8_t compId = MAV_COMP_ID_CAMERA;
+        uint32_t capFlags = 0;                   ///< CAMERA_CAP_FLAGS
+        uint8_t cameraMode = CAMERA_MODE_IMAGE;  ///< CAMERA_MODE enum
+        bool recording = false;
+        int imagesCaptured = 0;
+        float zoomLevel = 1.0f;
+        float focusLevel = 0.0f;
+        uint8_t image_status = ImageCaptureIdle;  ///< ImageCaptureStatus enum
+        float image_interval = 0.0f;              ///< Interval between image captures (seconds)
+        qint64 singleShotStartMs = 0;             ///< Timestamp when single-shot capture started (0 = not active)
+        int intervalRemaining = 0;                ///< Images left in interval capture (0 = unlimited)
+        qint64 intervalLastCaptureMs = 0;         ///< Timestamp of last interval capture
+        uint32_t transmittedStreams = 1;          ///< Bit (stream id - 1) per stream; stream 1 at boot
+        uint8_t streamCount = kNumStreams;        ///< Streams advertised, with the ids 1 to streamCount
+        uint8_t thermalStreamId = 0;              ///< The stream that is a thermal one (0 = none)
 
         // Tracking state
-        uint8_t  trackingMode        = CAMERA_TRACKING_MODE_NONE; ///< CAMERA_TRACKING_MODE enum
-        float    trackPointX         = 0.0f;
-        float    trackPointY         = 0.0f;
-        float    trackRadius         = 0.0f;
-        float    trackRecTopX        = 0.0f;
-        float    trackRecTopY        = 0.0f;
-        float    trackRecBottomX     = 0.0f;
-        float    trackRecBottomY     = 0.0f;
-        qint64   trackingStatusIntervalUs = -1;               ///< Interval for CAMERA_TRACKING_IMAGE_STATUS (-1 = disabled)
-        qint64   trackingStatusLastSentMs = 0;                ///< Timestamp of last tracking status message
-        qint64   trackingStartMs     = 0;                     ///< Timestamp when tracking was started (for drift animation)
-        float    trackAnchorX        = 0.0f;                  ///< Original center X of tracked target
-        float    trackAnchorY        = 0.0f;                  ///< Original center Y of tracked target
+        uint8_t trackingMode = CAMERA_TRACKING_MODE_NONE;  ///< CAMERA_TRACKING_MODE enum
+        float trackPointX = 0.0f;
+        float trackPointY = 0.0f;
+        float trackRadius = 0.0f;
+        float trackRecTopX = 0.0f;
+        float trackRecTopY = 0.0f;
+        float trackRecBottomX = 0.0f;
+        float trackRecBottomY = 0.0f;
+        qint64 trackingStatusIntervalUs = -1;  ///< Interval for CAMERA_TRACKING_IMAGE_STATUS (-1 = disabled)
+        qint64 trackingStatusLastSentMs = 0;   ///< Timestamp of last tracking status message
+        qint64 trackingStartMs = 0;            ///< Timestamp when tracking was started (for drift animation)
+        float trackAnchorX = 0.0f;             ///< Original center X of tracked target
+        float trackAnchorY = 0.0f;             ///< Original center Y of tracked target
     };
 
-    explicit MockLinkCamera(
-        MockLink* mockLink, bool captureVideo = true, bool captureImage = true, bool hasModes = true,
-        bool hasVideoStream = true, bool canCaptureImageInVideoMode = true, bool canCaptureVideoInImageMode = false,
-        bool hasBasicZoom = true, bool hasTrackingPoint = false, bool hasTrackingRectangle = false,
-        MockConfiguration::CameraThermalStream thermalStream = MockConfiguration::CameraThermalStreamNone);
+    explicit MockLinkCamera(MockLink* mockLink, bool captureVideo = true, bool captureImage = true, bool hasModes = true, bool hasVideoStream = true,
+                            bool canCaptureImageInVideoMode = true, bool canCaptureVideoInImageMode = false, bool hasBasicZoom = true, bool hasTrackingPoint = false,
+                            bool hasTrackingRectangle = false, MockConfiguration::CameraThermalStream thermalStream = MockConfiguration::CameraThermalStreamNone);
     ~MockLinkCamera() = default;
 
     /// Send heartbeats for all simulated camera components (call from 10Hz tasks)
@@ -105,7 +105,7 @@ public:
 
     /// Handle all incoming MAVLink messages for camera.
     /// @return true if the message was handled by the camera
-    bool handleMavlinkMessage(const mavlink_message_t &msg);
+    bool handleMavlinkMessage(const mavlink_message_t& msg);
 
     /// Whether camera @p compId transmits its stream @p streamId: its first stream until
     /// MAV_CMD_VIDEO_STOP_STREAMING, another one after MAV_CMD_VIDEO_START_STREAMING.
@@ -114,11 +114,11 @@ public:
 private:
     /// Handle a COMMAND_LONG that targets a camera component.
     /// @return true if the command was handled (ack already sent)
-    bool _handleCameraCommand(const mavlink_command_long_t &request, uint8_t targetCompId);
+    bool _handleCameraCommand(const mavlink_command_long_t& request, uint8_t targetCompId);
 
     /// Handle a MAV_CMD_REQUEST_MESSAGE for camera-related message IDs.
     /// @return true if the message ID was handled
-    bool _handleRequestMessage(const mavlink_command_long_t &request, uint8_t targetCompId);
+    bool _handleRequestMessage(const mavlink_command_long_t& request, uint8_t targetCompId);
 
     void _sendCameraInformation(uint8_t compId);
     void _sendCameraSettings(uint8_t compId);
@@ -130,25 +130,25 @@ private:
     void _sendCameraTrackingImageStatus(uint8_t compId);
     void _sendCommandAck(uint8_t compId, uint16_t command, uint8_t result, int requestedMsgId = -1);
 
-    CameraState *_findCamera(uint8_t compId);
+    CameraState* _findCamera(uint8_t compId);
     /// The VIDEO_STREAM_STATUS_FLAGS of the thermal stream.
     uint16_t _thermalStreamFlags() const;
-    static const char *_imageCaptureStatusToString(uint8_t status);
+    static const char* _imageCaptureStatusToString(uint8_t status);
 
-    static constexpr uint8_t  kNumCameras       = 2;
-    static constexpr uint8_t kNumStreams = 2;             ///< Streams per camera, unless each camera has one stream
-    static constexpr uint32_t kStorageTotalMiB   = 16384; ///< 16 GiB simulated SD card
-    static constexpr uint32_t kStorageFreeMiB    = 8192;  ///< 8 GiB free
-    static constexpr float    kZoomMinPercent    = 0.0f;  ///< CAMERA_SETTINGS.zoomLevel range
-    static constexpr float    kZoomMaxPercent    = 100.0f;
-    static constexpr float    kZoomStepPercent   = 10.0f; ///< Zoom range change per ZOOM_TYPE_STEP
+    static constexpr uint8_t kNumCameras = 2;
+    static constexpr uint8_t kNumStreams = 2;            ///< Streams per camera, unless each camera has one stream
+    static constexpr uint32_t kStorageTotalMiB = 16384;  ///< 16 GiB simulated SD card
+    static constexpr uint32_t kStorageFreeMiB = 8192;    ///< 8 GiB free
+    static constexpr float kZoomMinPercent = 0.0f;       ///< CAMERA_SETTINGS.zoomLevel range
+    static constexpr float kZoomMaxPercent = 100.0f;
+    static constexpr float kZoomStepPercent = 10.0f;     ///< Zoom range change per ZOOM_TYPE_STEP
 
-    MockLink   *_mockLink = nullptr;
+    MockLink* _mockLink = nullptr;
     const MockConfiguration::CameraThermalStream _thermalStream;
-    CameraState _cameras[kNumCameras];           ///< Simulated cameras
+    CameraState _cameras[kNumCameras];  ///< Simulated cameras
     /// Protects _cameras array from race conditions between:
     ///   - Main thread: _handleCameraCommand() modifying camera state on MAVLink commands
     ///   - Worker thread: run10HzTasks() reading capture status and updating capture counts
     ///   Race example: Main sets singleShotStartMs while Worker checks it for completion
-    QMutex      _camerasMutex;
+    QMutex _camerasMutex;
 };

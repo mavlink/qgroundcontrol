@@ -13,6 +13,7 @@
 #include "UBX/UBXMessageSchema.h"
 
 namespace UBX {
+
 enum class Board : uint8_t
 {
     unknown = 0,
@@ -55,28 +56,12 @@ inline constexpr std::array RECEIVER_PROFILES = {
     ReceiverProfile{.board = Board::u_blox6, .hardwareVersion = "00040007", .baseCapabilityKnown = true},
     ReceiverProfile{.board = Board::u_blox7, .hardwareVersion = "00070000", .baseCapabilityKnown = true},
     ReceiverProfile{.board = Board::u_blox8, .hardwareVersion = "00080000"},
-    ReceiverProfile{
-        .board = Board::u_blox9, .hardwareVersion = "00190000", .baseCapabilityKnown = true, .protocol27 = true},
-    ReceiverProfile{.board = Board::u_blox9_F9P_L1L2,
-                    .rtcmOutput = true,
-                    .baseCapabilityKnown = true,
-                    .measurementPeriodMs = 200,
-                    .protocol27 = true},
-    ReceiverProfile{
-        .board = Board::u_blox10, .hardwareVersion = "000A0000", .baseCapabilityKnown = true, .protocol27 = true},
-    ReceiverProfile{.board = Board::u_blox9_F9P_L1L5,
-                    .rtcmOutput = true,
-                    .baseCapabilityKnown = true,
-                    .l5HealthOverride = true,
-                    .measurementPeriodMs = 200,
-                    .protocol27 = true},
+    ReceiverProfile{.board = Board::u_blox9, .hardwareVersion = "00190000", .baseCapabilityKnown = true, .protocol27 = true},
+    ReceiverProfile{.board = Board::u_blox9_F9P_L1L2, .rtcmOutput = true, .baseCapabilityKnown = true, .measurementPeriodMs = 200, .protocol27 = true},
+    ReceiverProfile{.board = Board::u_blox10, .hardwareVersion = "000A0000", .baseCapabilityKnown = true, .protocol27 = true},
+    ReceiverProfile{.board = Board::u_blox9_F9P_L1L5, .rtcmOutput = true, .baseCapabilityKnown = true, .l5HealthOverride = true, .measurementPeriodMs = 200, .protocol27 = true},
     ReceiverProfile{.board = Board::u_blox10_L1L5, .baseCapabilityKnown = true, .protocol27 = true},
-    ReceiverProfile{.board = Board::u_blox_X20,
-                    .hardwareVersion = "000B0000",
-                    .rtcmOutput = true,
-                    .baseCapabilityKnown = true,
-                    .l5HealthOverride = true,
-                    .protocol27 = true},
+    ReceiverProfile{.board = Board::u_blox_X20, .hardwareVersion = "000B0000", .rtcmOutput = true, .baseCapabilityKnown = true, .l5HealthOverride = true, .protocol27 = true},
 };
 
 [[nodiscard]] constexpr ReceiverProfile receiverProfile(Board board)
@@ -99,6 +84,7 @@ inline constexpr std::array RECEIVER_PROFILES = {
     }
     return Board::unknown;
 }
+
 }  // namespace UBX
 
 /// u-blox receiver configuration as data: the CFG-VALSET batches of protocol 27 and later, the CFG-PRT, CFG-RATE,
@@ -212,9 +198,8 @@ struct UnexpectedOutput
     MsgOutKey key;
 };
 
-inline constexpr std::array<UnexpectedOutput, 3> UNEXPECTED_OUTPUT{{{Msg::RXM_RAWX, Cfg::MSGOUT_UBX_RXM_RAWX},
-                                                                    {Msg::RXM_SFRBX, Cfg::MSGOUT_UBX_RXM_SFRBX},
-                                                                    {Msg::NAV_TIMEGPS, Cfg::MSGOUT_UBX_NAV_TIMEGPS}}};
+inline constexpr std::array<UnexpectedOutput, 3> UNEXPECTED_OUTPUT{
+    {{Msg::RXM_RAWX, Cfg::MSGOUT_UBX_RXM_RAWX}, {Msg::RXM_SFRBX, Cfg::MSGOUT_UBX_RXM_SFRBX}, {Msg::NAV_TIMEGPS, Cfg::MSGOUT_UBX_NAV_TIMEGPS}}};
 
 /// Disables unexpected output; the reply is not awaited.
 [[nodiscard]] ValsetBatch disableMessage(MsgOutKey key);

@@ -12,7 +12,7 @@
   | MacOS | ✅ Passed | 28m 08s | 439 passed, 1 skipped | -124.1 KB | [#903](https://github.com/mavlink/qgroundcontrol/actions/runs/9903) |
   | Android | ✅ Passed | 22m 04s | — | — | [#904](https://github.com/mavlink/qgroundcontrol/actions/runs/9904) |
   | iOS | ✅ Passed | 38m 34s | — | -36.3 KB | [#907](https://github.com/mavlink/qgroundcontrol/actions/runs/9907) |
-  | pre-commit | ✅ Passed | 1m 50s | hooks: 41 passed, 17 skipped | — | [#905](https://github.com/mavlink/qgroundcontrol/actions/runs/9905) |
+  | pre-commit-required | ✅ Passed | 1m 50s | hooks: 41 passed, 17 skipped | — | [#905](https://github.com/mavlink/qgroundcontrol/actions/runs/9905) |
   | Code Analysis | ✅ Passed | 6m 12s | **2 warnings on changed lines** | — | [#906](https://github.com/mavlink/qgroundcontrol/actions/runs/9906) |
   
   **Other checks:** ✅ CI Scripts, CodeQL, Docker
@@ -94,7 +94,7 @@
   '''
   ## Build Results
   
-  ❌ **4 workflows failed** (Linux, Windows, pre-commit, CI Scripts) · [`0123456`](https://github.com/mavlink/qgroundcontrol/commit/0123456789abcdef0123456789abcdef01234567) · 5 of 5 platform workflows done
+  ❌ **4 workflows failed** (Linux, Windows, pre-commit-required, CI Scripts) · [`0123456`](https://github.com/mavlink/qgroundcontrol/commit/0123456789abcdef0123456789abcdef01234567) · 5 of 5 platform workflows done
   
   | Workflow | Status | Duration | Results | Size Δ | Run |
   | --- | --- | --- | --- | --- | --- |
@@ -103,7 +103,7 @@
   | MacOS | ✅ Passed | 28m 08s | 439 passed, 1 skipped | -124.1 KB | [#903](https://github.com/mavlink/qgroundcontrol/actions/runs/9903) |
   | Android | ✅ Passed | 22m 04s | — | — | [#904](https://github.com/mavlink/qgroundcontrol/actions/runs/9904) |
   | iOS | ✅ Passed | 38m 34s | — | — | [#907](https://github.com/mavlink/qgroundcontrol/actions/runs/9907) |
-  | pre-commit | ❌ Failed | 2m 11s | hooks: 39 passed, **2 failed**, 17 skipped | — | [#905](https://github.com/mavlink/qgroundcontrol/actions/runs/9905) |
+  | pre-commit-required | ❌ Failed | 2m 11s | hooks: 39 passed, **2 failed**, 17 skipped | — | [#905](https://github.com/mavlink/qgroundcontrol/actions/runs/9905) |
   | Code Analysis | ✅ Passed | 6m 12s | **2 warnings on changed lines** | — | [#906](https://github.com/mavlink/qgroundcontrol/actions/runs/9906) |
   
   **Other checks:** ❌ [CI Scripts](https://github.com/mavlink/qgroundcontrol/actions/runs/9911) · ✅ CodeQL, Docker
@@ -117,7 +117,7 @@
   - **Linux** · Test + Coverage linux\_gcc\_64 Debug: failed at [`Run and report tests`](https://github.com/mavlink/qgroundcontrol/actions/runs/9901/job/2#step:14:1) · [log](https://github.com/mavlink/qgroundcontrol/actions/runs/9901/job/2)
   - **Windows** · Build x64 Release: failed at [`Build`](https://github.com/mavlink/qgroundcontrol/actions/runs/9902/job/2#step:9:1) · [log](https://github.com/mavlink/qgroundcontrol/actions/runs/9902/job/2)
   - **Windows** · Build arm64 Release: runner lost during `Build Setup` (started 11:02 UTC, ended 11:05 UTC), no logs; re-run · [log](https://github.com/mavlink/qgroundcontrol/actions/runs/9902/job/4)
-  - **pre-commit** · failed hooks: `clang-format`, `ruff check` · [log](https://github.com/mavlink/qgroundcontrol/actions/runs/9905/job/1)
+  - **pre-commit-required** · failed hooks: `clang-format`, `ruff check` · [log](https://github.com/mavlink/qgroundcontrol/actions/runs/9905/job/1)
   - **CI Scripts** · Test CI Scripts \(py3.12\): failed at [`Run CI script tests`](https://github.com/mavlink/qgroundcontrol/actions/runs/9911/job/1#step:8:1) · [log](https://github.com/mavlink/qgroundcontrol/actions/runs/9911/job/1)
   
   **Failed tests** (3 of 1,318)
@@ -250,7 +250,7 @@
   | MacOS | ✅ Passed | 28m 08s | 439 passed, 1 skipped | — | [#903](https://github.com/mavlink/qgroundcontrol/actions/runs/9903) |
   | Android | ✅ Passed | 22m 04s | — | — | [#904](https://github.com/mavlink/qgroundcontrol/actions/runs/9904) |
   | iOS | ✅ Passed | 38m 34s | — | — | [#907](https://github.com/mavlink/qgroundcontrol/actions/runs/9907) |
-  | pre-commit | ✅ Passed | 1m 50s | hooks: 41 passed, 17 skipped | — | [#905](https://github.com/mavlink/qgroundcontrol/actions/runs/9905) |
+  | pre-commit-required | ✅ Passed | 1m 50s | hooks: 41 passed, 17 skipped | — | [#905](https://github.com/mavlink/qgroundcontrol/actions/runs/9905) |
   | Code Analysis | ✅ Passed | 6m 12s | **2 warnings on changed lines** | — | [#906](https://github.com/mavlink/qgroundcontrol/actions/runs/9906) |
   
   **Other checks:** ✅ CI Scripts, CodeQL, Docker
@@ -339,7 +339,7 @@
   | MacOS | ✅ Passed | 28m 08s | 439 passed, 1 skipped | -124.1 KB | [#903](https://github.com/mavlink/qgroundcontrol/actions/runs/9903) |
   | Android | ⏭️ Skipped (no changes) | 21s | — | — | [#904](https://github.com/mavlink/qgroundcontrol/actions/runs/9904) |
   | iOS | 🔄 Running | running | — | — | [#907](https://github.com/mavlink/qgroundcontrol/actions/runs/9907) |
-  | pre-commit | ✅ Passed | 1m 50s | hooks: 41 passed, 17 skipped | — | [#905](https://github.com/mavlink/qgroundcontrol/actions/runs/9905) |
+  | pre-commit-required | ✅ Passed | 1m 50s | hooks: 41 passed, 17 skipped | — | [#905](https://github.com/mavlink/qgroundcontrol/actions/runs/9905) |
   | Code Analysis | 🔄 Running | running | — | — | [#906](https://github.com/mavlink/qgroundcontrol/actions/runs/9906) |
   
   **Other checks:** 🔄 [Docker](https://github.com/mavlink/qgroundcontrol/actions/runs/9913) · ✅ CI Scripts, CodeQL
@@ -392,7 +392,7 @@
   | MacOS | ✅ Passed | 28m 08s | 439 passed, 1 skipped | — | [#903](https://github.com/mavlink/qgroundcontrol/actions/runs/9903) |
   | Android | ✅ Passed | 22m 04s | — | — | [#904](https://github.com/mavlink/qgroundcontrol/actions/runs/9904) |
   | iOS | ✅ Passed | 38m 34s | — | — | [#907](https://github.com/mavlink/qgroundcontrol/actions/runs/9907) |
-  | pre-commit | ✅ Passed | 1m 50s | hooks: 41 passed, 17 skipped | — | [#905](https://github.com/mavlink/qgroundcontrol/actions/runs/9905) |
+  | pre-commit-required | ✅ Passed | 1m 50s | hooks: 41 passed, 17 skipped | — | [#905](https://github.com/mavlink/qgroundcontrol/actions/runs/9905) |
   | Code Analysis | ✅ Passed | 6m 12s | **2 warnings on changed lines** | — | [#906](https://github.com/mavlink/qgroundcontrol/actions/runs/9906) |
   
   **Other checks:** ✅ CI Scripts, CodeQL, Docker

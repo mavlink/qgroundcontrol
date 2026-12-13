@@ -1,7 +1,7 @@
 #pragma once
 
-#include <QtCore/QObject>
 #include <QtCore/QHash>
+#include <QtCore/QObject>
 #include <QtCore/QPointF>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
@@ -32,7 +32,7 @@ class APMDataFlashLogParser : public QObject
     // clang-format on
 
 public:
-    explicit APMDataFlashLogParser(QObject *parent = nullptr);
+    explicit APMDataFlashLogParser(QObject* parent = nullptr);
     ~APMDataFlashLogParser();
 
     bool parseComplete() const { return _parseComplete; }
@@ -48,11 +48,11 @@ public:
     double maxTimestamp() const { return _maxTimestamp; }
     int sampleCount() const { return _sampleCount; }
 
-    Q_INVOKABLE bool parseFile(const QString &filePath);
-    Q_INVOKABLE void parseFileAsync(const QString &filePath);
+    Q_INVOKABLE bool parseFile(const QString& filePath);
+    Q_INVOKABLE void parseFileAsync(const QString& filePath);
     Q_INVOKABLE void clear();
-    Q_INVOKABLE QVariantList fieldSamples(const QString &fieldName) const;
-    Q_INVOKABLE double fieldValueAt(const QString &fieldName, double timestampSeconds) const;
+    Q_INVOKABLE QVariantList fieldSamples(const QString& fieldName) const;
+    Q_INVOKABLE double fieldValueAt(const QString& fieldName, double timestampSeconds) const;
     Q_INVOKABLE QString modeAt(double timestampSeconds) const;
     Q_INVOKABLE QVariantList eventsNear(double timestampSeconds, double thresholdSeconds) const;
 
@@ -68,10 +68,10 @@ signals:
     void detectedVehicleTypeChanged();
     void timeRangeChanged();
     void sampleCountChanged();
-    void parseFileFinished(const QString &filePath, bool ok, const QString &errorMessage);
+    void parseFileFinished(const QString& filePath, bool ok, const QString& errorMessage);
 
 private:
-    void _setParseError(const QString &error);
+    void _setParseError(const QString& error);
 
     bool _parseComplete = false;
     QString _parseError;

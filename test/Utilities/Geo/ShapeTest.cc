@@ -2,12 +2,12 @@
 
 #include <QtCore/QDir>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QTemporaryDir>
 #include <QtCore/QTextStream>
 
 #include "KMLDomDocument.h"
 #include "KMLSchemaValidator.h"
 #include "ShapeFileHelper.h"
-#include <QtCore/QTemporaryDir>
 
 namespace {
 
@@ -44,9 +44,9 @@ bool loadFirstPolyline(const QString& file, QList<QGeoCoordinate>& vertices, QSt
 QString ShapeTest::_copyRes(const QString& dirPath, const QString& name)
 {
     const QString dstPath = QDir(dirPath).filePath(name);
-    (void)QFile::remove(dstPath);
+    (void) QFile::remove(dstPath);
     const QString resPath = QStringLiteral(":/unittest/%1").arg(name);
-    (void)QFile(resPath).copy(dstPath);
+    (void) QFile(resPath).copy(dstPath);
     return dstPath;
 }
 
@@ -74,9 +74,9 @@ void ShapeTest::_testLoadPolylineFromSHP()
 {
     QTemporaryDir tempDir;
     const QString shpFile = _copyRes(tempDir.path(), "pline.shp");
-    (void)_copyRes(tempDir.path(), "pline.dbf");
-    (void)_copyRes(tempDir.path(), "pline.shx");
-    (void)_copyRes(tempDir.path(), "pline.prj");
+    (void) _copyRes(tempDir.path(), "pline.dbf");
+    (void) _copyRes(tempDir.path(), "pline.shx");
+    (void) _copyRes(tempDir.path(), "pline.prj");
     QString errorString;
     QList<QGeoCoordinate> rgCoords;
     // Use 0 for filterMeters to disable vertex filtering for test
@@ -100,9 +100,9 @@ void ShapeTest::_testLoadPolygonFromSHP()
 {
     QTemporaryDir tempDir;
     const QString shpFile = _copyRes(tempDir.path(), "polygon.shp");
-    (void)_copyRes(tempDir.path(), "polygon.dbf");
-    (void)_copyRes(tempDir.path(), "polygon.shx");
-    (void)_copyRes(tempDir.path(), "polygon.prj");
+    (void) _copyRes(tempDir.path(), "polygon.dbf");
+    (void) _copyRes(tempDir.path(), "polygon.shx");
+    (void) _copyRes(tempDir.path(), "polygon.prj");
     QString errorString;
     QList<QGeoCoordinate> rgCoords;
     // Use 0 for filterMeters to disable vertex filtering for test
@@ -126,9 +126,9 @@ void ShapeTest::_testLoadPolygonsFromSHP()
 {
     QTemporaryDir tempDir;
     const QString shpFile = _copyRes(tempDir.path(), "polygon.shp");
-    (void)_copyRes(tempDir.path(), "polygon.dbf");
-    (void)_copyRes(tempDir.path(), "polygon.shx");
-    (void)_copyRes(tempDir.path(), "polygon.prj");
+    (void) _copyRes(tempDir.path(), "polygon.dbf");
+    (void) _copyRes(tempDir.path(), "polygon.shx");
+    (void) _copyRes(tempDir.path(), "polygon.prj");
     QString errorString;
     QList<QList<QGeoCoordinate>> polygons;
     // Use 0 for filterMeters to disable vertex filtering for test
@@ -142,9 +142,9 @@ void ShapeTest::_testLoadPolylinesFromSHP()
 {
     QTemporaryDir tempDir;
     const QString shpFile = _copyRes(tempDir.path(), "pline.shp");
-    (void)_copyRes(tempDir.path(), "pline.dbf");
-    (void)_copyRes(tempDir.path(), "pline.shx");
-    (void)_copyRes(tempDir.path(), "pline.prj");
+    (void) _copyRes(tempDir.path(), "pline.dbf");
+    (void) _copyRes(tempDir.path(), "pline.shx");
+    (void) _copyRes(tempDir.path(), "pline.prj");
     QString errorString;
     QList<QList<QGeoCoordinate>> polylines;
     // Use 0 for filterMeters to disable vertex filtering for test
@@ -183,9 +183,9 @@ void ShapeTest::_testGetEntityCount()
     QTemporaryDir tempDir;
     // Test SHP entity count
     const QString shpFile = _copyRes(tempDir.path(), "polygon.shp");
-    (void)_copyRes(tempDir.path(), "polygon.dbf");
-    (void)_copyRes(tempDir.path(), "polygon.shx");
-    (void)_copyRes(tempDir.path(), "polygon.prj");
+    (void) _copyRes(tempDir.path(), "polygon.dbf");
+    (void) _copyRes(tempDir.path(), "polygon.shx");
+    (void) _copyRes(tempDir.path(), "polygon.prj");
     QString errorString;
     const int shpCount = ShapeFileHelper::getEntityCount(shpFile, errorString);
     QVERIFY(errorString.isEmpty());
@@ -207,17 +207,17 @@ void ShapeTest::_testDetermineShapeType()
     QTemporaryDir tempDir;
     // Test polygon type detection
     const QString polygonFile = _copyRes(tempDir.path(), "polygon.shp");
-    (void)_copyRes(tempDir.path(), "polygon.dbf");
-    (void)_copyRes(tempDir.path(), "polygon.shx");
-    (void)_copyRes(tempDir.path(), "polygon.prj");
+    (void) _copyRes(tempDir.path(), "polygon.dbf");
+    (void) _copyRes(tempDir.path(), "polygon.shx");
+    (void) _copyRes(tempDir.path(), "polygon.prj");
     QString errorString;
     QCOMPARE(ShapeFileHelper::determineShapeType(polygonFile, errorString), ShapeFileHelper::ShapeType::Polygon);
     QVERIFY(errorString.isEmpty());
     // Test polyline type detection
     const QString polylineFile = _copyRes(tempDir.path(), "pline.shp");
-    (void)_copyRes(tempDir.path(), "pline.dbf");
-    (void)_copyRes(tempDir.path(), "pline.shx");
-    (void)_copyRes(tempDir.path(), "pline.prj");
+    (void) _copyRes(tempDir.path(), "pline.dbf");
+    (void) _copyRes(tempDir.path(), "pline.shx");
+    (void) _copyRes(tempDir.path(), "pline.prj");
     QCOMPARE(ShapeFileHelper::determineShapeType(polylineFile, errorString), ShapeFileHelper::ShapeType::Polyline);
     QVERIFY(errorString.isEmpty());
     // Test KML type detection
@@ -230,8 +230,8 @@ void ShapeTest::_testUnsupportedProjectionError()
 {
     QTemporaryDir tempDir;
     const QString shpFile = _copyRes(tempDir.path(), "polygon.shp");
-    (void)_copyRes(tempDir.path(), "polygon.dbf");
-    (void)_copyRes(tempDir.path(), "polygon.shx");
+    (void) _copyRes(tempDir.path(), "polygon.dbf");
+    (void) _copyRes(tempDir.path(), "polygon.shx");
     // Write an unsupported projection PRJ file
     const QString prjPath = tempDir.filePath("polygon.prj");
     _writePrjFile(prjPath, "PROJCS[\"NAD_1983_StatePlane_California_III\",GEOGCS[\"GCS_North_American_1983\"]]");
@@ -249,8 +249,7 @@ void ShapeTest::_testLoadFromQtResource()
     QString errorString;
     QList<QGeoCoordinate> rgCoords;
     // Test KML from resource (KML already uses QFile internally)
-    QVERIFY(
-        loadFirstPolygon(":/unittest/polygon.kml", rgCoords, errorString, ShapeFileHelper::kDefaultVertexFilterMeters));
+    QVERIFY(loadFirstPolygon(":/unittest/polygon.kml", rgCoords, errorString, ShapeFileHelper::kDefaultVertexFilterMeters));
     QVERIFY(errorString.isEmpty());
     QVERIFY(rgCoords.count() >= 3);
 }
@@ -259,9 +258,9 @@ void ShapeTest::_testVertexFiltering()
 {
     QTemporaryDir tempDir;
     const QString shpFile = _copyRes(tempDir.path(), "polygon.shp");
-    (void)_copyRes(tempDir.path(), "polygon.dbf");
-    (void)_copyRes(tempDir.path(), "polygon.shx");
-    (void)_copyRes(tempDir.path(), "polygon.prj");
+    (void) _copyRes(tempDir.path(), "polygon.dbf");
+    (void) _copyRes(tempDir.path(), "polygon.shx");
+    (void) _copyRes(tempDir.path(), "polygon.prj");
     QString errorString;
     QList<QGeoCoordinate> unfilteredCoords;
     QList<QGeoCoordinate> filteredCoords;

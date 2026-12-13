@@ -13,9 +13,7 @@
 
 QGC_LOGGING_CATEGORY(GPSReceiverConnectionPolicyLog, "GPS.Receiver.GPSReceiverConnectionPolicy")
 
-GPSReceiverConnectionPolicy::GPSReceiverConnectionPolicy(GPSReceiverConnector& receiver,
-                                                         const GPSReceiverConfiguration& configuration,
-                                                         RuntimeScheduler* scheduler)
+GPSReceiverConnectionPolicy::GPSReceiverConnectionPolicy(GPSReceiverConnector& receiver, const GPSReceiverConfiguration& configuration, RuntimeScheduler* scheduler)
     : _receiver(receiver)
     , _configuration(configuration)
     , _scheduler(scheduler)
@@ -147,13 +145,13 @@ void GPSReceiverConnectionPolicy::update()
 bool GPSReceiverConnectionPolicy::_hasSavedReceiver() const
 {
     switch (_configuration.effectiveConnectionType()) {
-        case RTKSettings::Serial:
-            return !_configuration.serialDevice.trimmed().isEmpty();
-        case RTKSettings::Tcp:
-            return !_configuration.tcpHost.trimmed().isEmpty() && _configuration.tcpPort != 0;
-        case RTKSettings::Udp:
-            // UDP only receives, so it cannot carry a configured base.
-            return _configuration.receiverRole != RTKSettings::ConfiguredBase;
+    case RTKSettings::Serial:
+        return !_configuration.serialDevice.trimmed().isEmpty();
+    case RTKSettings::Tcp:
+        return !_configuration.tcpHost.trimmed().isEmpty() && _configuration.tcpPort != 0;
+    case RTKSettings::Udp:
+        // UDP only receives, so it cannot carry a configured base.
+        return _configuration.receiverRole != RTKSettings::ConfiguredBase;
     }
     return false;
 }
@@ -165,8 +163,7 @@ bool GPSReceiverConnectionPolicy::_discoveryEnabled() const
 #else
     // Discovery configures known base receivers, so it never replaces a saved, network or passive receiver.
     return _configuration.autoConnect && !_paused && _configuration.receiverRole == RTKSettings::ConfiguredBase &&
-           _configuration.effectiveConnectionType() == RTKSettings::Serial &&
-           _configuration.serialDevice.trimmed().isEmpty();
+        _configuration.effectiveConnectionType() == RTKSettings::Serial && _configuration.serialDevice.trimmed().isEmpty();
 #endif
 }
 
@@ -227,8 +224,7 @@ QString GPSReceiverConnectionPolicy::_serialDeviceLabel(const QString& device) c
 bool GPSReceiverConnectionPolicy::_connectConfigured(bool allowPersistentChanges)
 {
     const bool configuredBase = _configuration.receiverRole == RTKSettings::ConfiguredBase;
-    const auto type = configuredBase ? gpsReceiverTypeForManufacturer(_configuration.baseReceiverManufacturer)
-                                     : std::optional(GPSType::passive);
+    const auto type = configuredBase ? gpsReceiverTypeForManufacturer(_configuration.baseReceiverManufacturer) : std::optional(GPSType::passive);
     if (!type) {
         _receiver.setConnectionError(tr("Select a receiver type before connecting."));
         return false;
@@ -246,8 +242,7 @@ bool GPSReceiverConnectionPolicy::_connectConfigured(bool allowPersistentChanges
     if (connection == RTKSettings::Udp) {
         const uint udpPort = _configuration.udpPort;
         if (configuredBase) {
-            _receiver.setConnectionError(
-                tr("A configured base needs a serial or TCP connection. UDP only receives data."));
+            _receiver.setConnectionError(tr("A configured base needs a serial or TCP connection. UDP only receives data."));
             return false;
         }
         if (udpPort == 0 || udpPort > 65535) {

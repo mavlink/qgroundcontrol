@@ -81,8 +81,7 @@ public:
     /// adapters that the kernel drives. sysTtyDir is the kernel's /sys/class/tty, which names the ports that have
     /// a driver, tells a UART without hardware and describes the adapters. The node of an adapter that usbPorts
     /// has a port of is left out, so that no device is listed twice.
-    static QList<QSerialPortInfo> posixPorts(const QString& devDir, const QString& sysTtyDir,
-                                             const QList<QSerialPortInfo>& usbPorts = {});
+    static QList<QSerialPortInfo> posixPorts(const QString& devDir, const QString& sysTtyDir, const QList<QSerialPortInfo>& usbPorts = {});
     /// What availablePorts() lists on a device that has its serial device nodes in these directories.
     static QList<QSerialPortInfo> availablePorts(const QString& devDir, const QString& sysTtyDir);
 

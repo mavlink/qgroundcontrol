@@ -3,12 +3,12 @@
 /// @file QGCArchiveWatcher.h
 /// @brief Watches directories for archive files with optional auto-decompression
 
-#include "QGCFileWatcher.h"
-#include "QGCCompression.h"
-
 #include <QtCore/QObject>
 #include <QtCore/QSet>
 #include <QtCore/QString>
+
+#include "QGCCompression.h"
+#include "QGCFileWatcher.h"
 
 class QGCCompressionJob;
 
@@ -49,14 +49,15 @@ class QGCArchiveWatcher : public QObject
 
 public:
     /// Filter mode for which files to watch
-    enum class FilterMode {
-        Archives,           ///< Watch for archive files (.zip, .tar, .tar.gz, .7z)
-        Compressed,         ///< Watch for single-file compressed (.gz, .xz, .zst, .bz2, .lz4)
-        Both                ///< Watch for both archives and compressed files
+    enum class FilterMode
+    {
+        Archives,    ///< Watch for archive files (.zip, .tar, .tar.gz, .7z)
+        Compressed,  ///< Watch for single-file compressed (.gz, .xz, .zst, .bz2, .lz4)
+        Both         ///< Watch for both archives and compressed files
     };
     Q_ENUM(FilterMode)
 
-    explicit QGCArchiveWatcher(QObject *parent = nullptr);
+    explicit QGCArchiveWatcher(QObject* parent = nullptr);
     ~QGCArchiveWatcher() override;
 
     // ========================================================================
@@ -75,7 +76,7 @@ public:
 
     /// Set output directory for extracted files
     /// @param directory Output directory (empty = same directory as archive)
-    void setOutputDirectory(const QString &directory);
+    void setOutputDirectory(const QString& directory);
     QString outputDirectory() const { return _outputDirectory; }
 
     /// Set whether to remove archives after successful extraction
@@ -95,12 +96,12 @@ public:
     /// Watch a directory for archive files
     /// @param directoryPath Path to directory to watch
     /// @return true if directory was added to watch list
-    bool watchDirectory(const QString &directoryPath);
+    bool watchDirectory(const QString& directoryPath);
 
     /// Stop watching a directory
     /// @param directoryPath Path to directory
     /// @return true if directory was being watched
-    bool unwatchDirectory(const QString &directoryPath);
+    bool unwatchDirectory(const QString& directoryPath);
 
     /// Get list of watched directories
     /// @return List of directory paths being watched
@@ -126,7 +127,7 @@ public:
     /// Scan a directory for existing archives (useful for initial scan)
     /// @param directoryPath Directory to scan
     /// @return List of archive files found
-    QStringList scanDirectory(const QString &directoryPath) const;
+    QStringList scanDirectory(const QString& directoryPath) const;
 
     /// Cancel current extraction
     void cancelExtraction();
@@ -135,36 +136,35 @@ signals:
     /// Emitted when an archive file is detected in a watched directory
     /// @param archivePath Full path to the archive file
     /// @param format Detected format
-    void archiveDetected(const QString &archivePath, QGCCompression::Format format);
+    void archiveDetected(const QString& archivePath, QGCCompression::Format format);
 
     /// Emitted when extraction completes (only if autoDecompress is enabled)
     /// @param archivePath Path to the source archive
     /// @param outputPath Path to extracted files/directory
     /// @param success true if extraction succeeded
     /// @param errorString Error message if failed
-    void extractionComplete(const QString &archivePath, const QString &outputPath,
-                            bool success, const QString &errorString);
+    void extractionComplete(const QString& archivePath, const QString& outputPath, bool success, const QString& errorString);
 
     /// Property change signals
     void autoDecompressChanged(bool autoDecompress);
     void extractingChanged(bool extracting);
     void progressChanged(qreal progress);
-    void outputDirectoryChanged(const QString &directory);
+    void outputDirectoryChanged(const QString& directory);
 
 private slots:
-    void _onDirectoryChanged(const QString &path);
+    void _onDirectoryChanged(const QString& path);
     void _onExtractionProgress(qreal progress);
     void _onExtractionFinished(bool success);
 
 private:
-    bool _isWatchedFormat(const QString &filePath) const;
-    void _processNewFile(const QString &filePath);
-    void _startExtraction(const QString &archivePath);
+    bool _isWatchedFormat(const QString& filePath) const;
+    void _processNewFile(const QString& filePath);
+    void _startExtraction(const QString& archivePath);
     void _setExtracting(bool extracting);
     void _setProgress(qreal progress);
 
-    QGCFileWatcher *_fileWatcher = nullptr;
-    QGCCompressionJob *_extractionJob = nullptr;
+    QGCFileWatcher* _fileWatcher = nullptr;
+    QGCCompressionJob* _extractionJob = nullptr;
 
     // Configuration
     FilterMode _filterMode = FilterMode::Both;

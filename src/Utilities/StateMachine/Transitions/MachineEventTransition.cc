@@ -4,8 +4,7 @@
 
 MachineEventTransition::MachineEventTransition(const QString& eventName, QAbstractState* target)
     : MachineEventTransition(eventName, target, Guard())
-{
-}
+{}
 
 MachineEventTransition::MachineEventTransition(const QString& eventName, QAbstractState* target, Guard guard)
     : _eventName(eventName)

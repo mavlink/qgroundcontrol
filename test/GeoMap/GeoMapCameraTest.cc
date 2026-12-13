@@ -81,8 +81,7 @@ void GeoMapCameraTest::_centerTakesShortWayAroundWorld()
         const double previousX = camera.centerWorld().x();
         longitude = std::remainder(longitude + 90.0, 360.0);
         camera.setCenter(QGeoCoordinate(20.0, longitude));
-        QCOMPARE_LT(qAbs(std::remainder(camera.centerWorld().x() - previousX - (90.0 * degree), TileMath::worldSize())),
-                    kWorldEpsilon);
+        QCOMPARE_LT(qAbs(std::remainder(camera.centerWorld().x() - previousX - (90.0 * degree), TileMath::worldSize())), kWorldEpsilon);
         QCOMPARE_LT(qAbs(camera.centerWorld().x()), TileMath::worldSize() + kWorldEpsilon);
         QCOMPARE_LT(qAbs(std::remainder(camera.center().longitude() - longitude, 360.0)), 1e-9);
     }
@@ -134,8 +133,7 @@ void GeoMapCameraTest::_fieldOfView()
 
     // Landscape viewport: fov applies to the wider axis, the vertical fov narrows
     camera.setViewportSize(QSizeF(800, 600));
-    const double expectedVfov =
-        qRadiansToDegrees(2.0 * std::atan(std::tan(qDegreesToRadians(45.0) / 2.0) / (800.0 / 600.0)));
+    const double expectedVfov = qRadiansToDegrees(2.0 * std::atan(std::tan(qDegreesToRadians(45.0) / 2.0) / (800.0 / 600.0)));
     QCOMPARE_LT(qAbs(camera.verticalFieldOfView() - expectedVfov), 1e-9);
 
     // Portrait viewport: the vertical axis is the larger one, fov applies directly
@@ -260,8 +258,7 @@ void GeoMapCameraTest::_worldToScreen()
     // Inverse of screenToGround at arbitrary screen points and tilts
     for (qreal tilt : {0.0, 30.0, 55.0}) {
         camera.lookAt(kCenter, 42, tilt, 3000);
-        for (const QPointF& screenPos :
-             {QPointF(200, 150), QPointF(650, 480), QPointF(kViewport.width() / 2.0, kViewport.height() / 2.0)}) {
+        for (const QPointF& screenPos : {QPointF(200, 150), QPointF(650, 480), QPointF(kViewport.width() / 2.0, kViewport.height() / 2.0)}) {
             const auto ground = camera.screenToGround(screenPos);
             QVERIFY(ground.has_value());
             const auto roundTrip = camera.worldToScreen(*ground);
@@ -366,9 +363,7 @@ void GeoMapCameraTest::_sceneUnitsPerPixel()
 
     // Top-down: the vertical fov (fov narrowed to the smaller axis on this
     // landscape viewport) spans 2*d*tan(vfov/2) world meters over the viewport height
-    const double expected =
-        (2.0 * camera.distance() * std::tan(qDegreesToRadians(camera.verticalFieldOfView()) / 2.0)) /
-        kViewport.height();
+    const double expected = (2.0 * camera.distance() * std::tan(qDegreesToRadians(camera.verticalFieldOfView()) / 2.0)) / kViewport.height();
     QCOMPARE_LT(qAbs(camera.sceneUnitsPerPixel() - expected), expected * 0.01);
 }
 
@@ -436,8 +431,7 @@ void GeoMapCameraTest::_centerForCoordinateAtScreenPoint()
     // solving with it (rather than the current one) puts the point at the
     // requested screen position once the pivot settles there
     const double destPivotElevation = 80.0;
-    const QGeoCoordinate destCenter =
-        camera.centerForCoordinateAtScreenPoint(target, screenPos, worldZ, destPivotElevation);
+    const QGeoCoordinate destCenter = camera.centerForCoordinateAtScreenPoint(target, screenPos, worldZ, destPivotElevation);
     camera.setCenter(destCenter);
     camera.setCenterElevation(destPivotElevation);
     const auto projectedAtDest = camera.worldToScreen(TileMath::geoToWorld(target), worldZ);
@@ -450,14 +444,11 @@ void GeoMapCameraTest::_centerForCoordinateAtScreenPoint()
     setupCamera(obliqueCamera, 75.0);  // top-of-screen ray points above the horizon
     const QPointF horizonPos(kViewport.width() / 2.0, 0);
     const QGeoCoordinate unchanged = obliqueCamera.centerForCoordinateAtScreenPoint(target, horizonPos);
-    QCOMPARE_LT(groundDistance(TileMath::geoToWorld(unchanged), TileMath::geoToWorld(obliqueCamera.center())),
-                kWorldEpsilon);
+    QCOMPARE_LT(groundDistance(TileMath::geoToWorld(unchanged), TileMath::geoToWorld(obliqueCamera.center())), kWorldEpsilon);
 
     // Plane above the camera: current center unchanged
-    const QGeoCoordinate unchangedAbove =
-        camera.centerForCoordinateAtScreenPoint(target, screenPos, GeoMapCamera::kMaxDistance * 2.0);
-    QCOMPARE_LT(groundDistance(TileMath::geoToWorld(unchangedAbove), TileMath::geoToWorld(camera.center())),
-                kWorldEpsilon);
+    const QGeoCoordinate unchangedAbove = camera.centerForCoordinateAtScreenPoint(target, screenPos, GeoMapCamera::kMaxDistance * 2.0);
+    QCOMPARE_LT(groundDistance(TileMath::geoToWorld(unchangedAbove), TileMath::geoToWorld(camera.center())), kWorldEpsilon);
 }
 
 void GeoMapCameraTest::_fitToRegionInvariant_data()
@@ -476,19 +467,14 @@ void GeoMapCameraTest::_fitToRegionInvariant_data()
     QTest::newRow("tilted rotated") << 30.0 << 55.0 << 0.0 << kViewport << region << false << QList<double>();
     QTest::newRow("tilted elevated pivot") << 200.0 << 40.0 << 700.0 << kViewport << region << false << QList<double>();
     // Closer than the distance limit would be needed: clamps to it
-    QTest::newRow("tiny region") << 0.0 << 0.0 << 0.0 << kViewport
-                                 << QGeoRectangle(kCenter, kCenter.atDistanceAndAzimuth(1.0, 135)) << true
-                                 << QList<double>();
+    QTest::newRow("tiny region") << 0.0 << 0.0 << 0.0 << kViewport << QGeoRectangle(kCenter, kCenter.atDistanceAndAzimuth(1.0, 135)) << true << QList<double>();
     // Unusable input leaves the pose alone
     QTest::newRow("invalid region") << 0.0 << 0.0 << 0.0 << kViewport << QGeoRectangle() << false << QList<double>();
-    QTest::newRow("over the antimeridian")
-        << 0.0 << 0.0 << 0.0 << kViewport << QGeoRectangle(QGeoCoordinate(10.0, 179.0), QGeoCoordinate(9.0, -179.0))
-        << false << QList<double>();
+    QTest::newRow("over the antimeridian") << 0.0 << 0.0 << 0.0 << kViewport << QGeoRectangle(QGeoCoordinate(10.0, 179.0), QGeoCoordinate(9.0, -179.0)) << false << QList<double>();
     // The view was panned east nearly once around the world: the region is nearest a whole world beyond where the
     // view started, which is where the center comes back onto the world it started on
-    QTest::newRow("after a lap around the world")
-        << 0.0 << 0.0 << 0.0 << kViewport << QGeoRectangle(QGeoCoordinate(10.0, 19.0), QGeoCoordinate(9.0, 21.0))
-        << false << QList<double>{100.0, -170.0, -80.0, -10.0};
+    QTest::newRow("after a lap around the world") << 0.0 << 0.0 << 0.0 << kViewport << QGeoRectangle(QGeoCoordinate(10.0, 19.0), QGeoCoordinate(9.0, 21.0)) << false
+                                                  << QList<double>{100.0, -170.0, -80.0, -10.0};
 }
 
 void GeoMapCameraTest::_fitToRegionInvariant()
@@ -536,8 +522,7 @@ void GeoMapCameraTest::_fitToRegionInvariant()
     QCOMPARE_LT(qAbs(camera.center().latitude() - region.center().latitude()), 1e-2);
     QCOMPARE_LT(qAbs(std::remainder(camera.center().longitude() - region.center().longitude(), 360.0)), 1e-6);
 
-    const QList<QPointF> corners{topLeft, bottomRight, QPointF(topLeft.x(), bottomRight.y()),
-                                 QPointF(bottomRight.x(), topLeft.y())};
+    const QList<QPointF> corners{topLeft, bottomRight, QPointF(topLeft.x(), bottomRight.y()), QPointF(bottomRight.x(), topLeft.y())};
     const QRectF screen(QPointF(0, 0), viewport);
     const auto allCornersOnScreen = [&camera, &corners, &screen, centerElevation] {
         for (const QPointF& corner : corners) {
@@ -575,8 +560,7 @@ void GeoMapCameraTest::_centerElevation()
 
     // The camera rises with the look-at point, staying above high terrain at
     // close zoom (the reported 2D->3D disappearance)
-    const double expectedZ =
-        700.0 + (GeoMapCamera::kDefaultDistance * std::cos(qDegreesToRadians(GeoMapCamera::kDefault3DTilt)));
+    const double expectedZ = 700.0 + (GeoMapCamera::kDefaultDistance * std::cos(qDegreesToRadians(GeoMapCamera::kDefault3DTilt)));
     QCOMPARE_LT(qAbs(camera.cameraPosition().z() - expectedZ), 0.5);
 
     // screenToGround and worldToScreen agree with the raised ray origin
@@ -783,8 +767,7 @@ void GeoMapCameraTest::_lookKeepsCameraFixed()
     // Camera position unchanged; center/distance re-solved along the new view axis
     QCOMPARE_LT(groundDistance(camera.cameraGroundPosition(), startCamGround), kWorldEpsilon);
     QCOMPARE_LT(qAbs(camera.cameraPosition().z() - startCamZ), 0.5);
-    const qreal expectedDistance =
-        (GeoMapCamera::kDefaultDistance * std::cos(qDegreesToRadians(40.0))) / std::cos(qDegreesToRadians(17.5));
+    const qreal expectedDistance = (GeoMapCamera::kDefaultDistance * std::cos(qDegreesToRadians(40.0))) / std::cos(qDegreesToRadians(17.5));
     QCOMPARE_LT(qAbs(camera.distance() - expectedDistance), 1e-6);
 }
 

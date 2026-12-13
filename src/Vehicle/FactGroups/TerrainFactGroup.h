@@ -12,10 +12,10 @@ class TerrainFactGroup : public FactGroup
     // clang-format on
 
 public:
-    explicit TerrainFactGroup(QObject *parent = nullptr);
+    explicit TerrainFactGroup(QObject* parent = nullptr);
 
-    Fact *blocksPending() { return &_blocksPendingFact; }
-    Fact *blocksLoaded() { return &_blocksLoadedFact; }
+    Fact* blocksPending() { return &_blocksPendingFact; }
+    Fact* blocksLoaded() { return &_blocksLoadedFact; }
 
 private:
     Fact _blocksPendingFact = Fact(0, QStringLiteral("blocksPending"), FactMetaData::valueTypeDouble);

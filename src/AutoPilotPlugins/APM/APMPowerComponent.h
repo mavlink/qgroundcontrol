@@ -7,7 +7,7 @@ class APMPowerComponent : public VehicleComponent
     Q_OBJECT
 
 public:
-    APMPowerComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent = nullptr);
+    APMPowerComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent = nullptr);
 
     QStringList setupCompleteChangedTriggerList() const final { return QStringList(); }
 

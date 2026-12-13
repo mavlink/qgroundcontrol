@@ -14,7 +14,9 @@ class SetEstimatorOriginTest : public VehicleTest
     Q_OBJECT
 
 public:
-    explicit SetEstimatorOriginTest(QObject* parent = nullptr) : VehicleTest(parent) {}
+    explicit SetEstimatorOriginTest(QObject* parent = nullptr)
+        : VehicleTest(parent)
+    {}
 
 private slots:
     void _cachedUnsupported_sendsLegacyMessageOnly();

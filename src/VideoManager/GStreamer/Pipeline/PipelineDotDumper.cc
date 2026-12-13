@@ -37,44 +37,37 @@ QString PipelineDotDumper::writePipelineDot(GstElement* pipeline, QStringView ta
     const QDir dir(directory);
 
     // Rotate: remove oldest .dot files until under cap. Sort by mtime ascending.
-    QFileInfoList existing =
-        dir.entryInfoList(QStringList{QStringLiteral("*.dot")}, QDir::Files, QDir::Time | QDir::Reversed);
+    QFileInfoList existing = dir.entryInfoList(QStringList{QStringLiteral("*.dot")}, QDir::Files, QDir::Time | QDir::Reversed);
     while (existing.size() >= kMaxDotFiles) {
         QFile::remove(existing.takeFirst().absoluteFilePath());
     }
 
-    const GStreamer::GCharPtr data =
-        GStreamer::adoptGChar(gst_debug_bin_to_dot_data(GST_BIN(pipeline), kDiagnosticDotGraphDetails));
+    const GStreamer::GCharPtr data = GStreamer::adoptGChar(gst_debug_bin_to_dot_data(GST_BIN(pipeline), kDiagnosticDotGraphDetails));
     if (!data) {
         return {};
     }
-    const QString fullPath = dir.absoluteFilePath(
-        QStringLiteral("%1-%2.dot")
-            .arg(dotFileTag(tag), QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd-HHmmss-zzz"))));
+    const QString fullPath =
+        dir.absoluteFilePath(QStringLiteral("%1-%2.dot").arg(dotFileTag(tag), QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd-HHmmss-zzz"))));
     // Creates the directory when needed.
-    const bool wrote = QGCFileHelper::atomicWrite(
-        fullPath, QByteArray::fromRawData(data.get(), static_cast<qsizetype>(qstrlen(data.get()))));
+    const bool wrote = QGCFileHelper::atomicWrite(fullPath, QByteArray::fromRawData(data.get(), static_cast<qsizetype>(qstrlen(data.get()))));
     return wrote ? fullPath : QString{};
 }
 
 void PipelineDotDumper::setReceiverName(const QString& receiverName)
 {
-    _pipelineName = receiverName.isEmpty() ? QByteArrayLiteral("receiver")
-                                           : (QStringLiteral("receiver-") + dotFileTag(receiverName)).toUtf8();
+    _pipelineName = receiverName.isEmpty() ? QByteArrayLiteral("receiver") : (QStringLiteral("receiver-") + dotFileTag(receiverName)).toUtf8();
 }
 
 void PipelineDotDumper::dump(GstElement* pipeline, const char* tag) const
 {
     // GST_DEBUG_BIN_TO_DOT_FILE is a no-op unless GST_DEBUG_DUMP_DOT_DIR is set; surface that
     // once per process so field debugging doesn't require re-reading the source.
-    [[maybe_unused]] static const bool dotDirHinted =
-        []() {
-            if (qEnvironmentVariableIsEmpty("GST_DEBUG_DUMP_DOT_DIR")) {
-                qCDebug(GstVideoReceiverLog)
-                    << "Pipeline dot-graph dumps are disabled. Set GST_DEBUG_DUMP_DOT_DIR=/path/to/dir to enable.";
-            }
-            return true;
-        }();
+    [[maybe_unused]] static const bool dotDirHinted = []() {
+        if (qEnvironmentVariableIsEmpty("GST_DEBUG_DUMP_DOT_DIR")) {
+            qCDebug(GstVideoReceiverLog) << "Pipeline dot-graph dumps are disabled. Set GST_DEBUG_DUMP_DOT_DIR=/path/to/dir to enable.";
+        }
+        return true;
+    }();
 
     if (!pipeline) {
         return;
@@ -99,8 +92,7 @@ void PipelineDotDumper::snapshot(GstElement* pipeline, const QString& tag) const
     if (cacheRoot.isEmpty()) {
         return;
     }
-    const QString dotPath = writePipelineDot(pipeline, QString::fromUtf8(_pipelineName) + u'-' + safeTag,
-                                             cacheRoot + QStringLiteral("/qgc-pipeline-dot"));
+    const QString dotPath = writePipelineDot(pipeline, QString::fromUtf8(_pipelineName) + u'-' + safeTag, cacheRoot + QStringLiteral("/qgc-pipeline-dot"));
     if (!dotPath.isEmpty()) {
         qCDebug(GstVideoReceiverLog) << "Pipeline graph saved to" << dotPath;
     }

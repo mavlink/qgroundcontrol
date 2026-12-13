@@ -21,33 +21,31 @@ bool activeVehicleConnected()
 {
     auto* manager = MultiVehicleManager::instance();
     Vehicle* const vehicle = manager ? manager->activeVehicle() : nullptr;
-    return vehicle && !vehicle->isOfflineEditingVehicle() && vehicle->vehicleLinkManager() &&
-           !vehicle->vehicleLinkManager()->communicationLost();
+    return vehicle && !vehicle->isOfflineEditingVehicle() && vehicle->vehicleLinkManager() && !vehicle->vehicleLinkManager()->communicationLost();
 }
 
 GPSObservation::FixQuality fixQuality(int fixType)
 {
     using Quality = GPSObservation::FixQuality;
     switch (fixType) {
-        case GPS_FIX_TYPE_2D_FIX:
-            return Quality::Fix2D;
-        case GPS_FIX_TYPE_3D_FIX:
-        case GPS_FIX_TYPE_STATIC:
-            return Quality::Fix3D;
-        case GPS_FIX_TYPE_DGPS:
-        case GPS_FIX_TYPE_PPP:
-            return Quality::Differential;
-        case GPS_FIX_TYPE_RTK_FLOAT:
-            return Quality::RTKFloat;
-        case GPS_FIX_TYPE_RTK_FIXED:
-            return Quality::RTKFixed;
-        default:
-            return Quality::NoFix;
+    case GPS_FIX_TYPE_2D_FIX:
+        return Quality::Fix2D;
+    case GPS_FIX_TYPE_3D_FIX:
+    case GPS_FIX_TYPE_STATIC:
+        return Quality::Fix3D;
+    case GPS_FIX_TYPE_DGPS:
+    case GPS_FIX_TYPE_PPP:
+        return Quality::Differential;
+    case GPS_FIX_TYPE_RTK_FLOAT:
+        return Quality::RTKFloat;
+    case GPS_FIX_TYPE_RTK_FIXED:
+        return Quality::RTKFixed;
+    default:
+        return Quality::NoFix;
     }
 }
 
-GPSObservation vehicleObservation(const QGeoPositionInfo& position, GPSObservation::FixQuality quality,
-                                  quint64 receivedAtUs)
+GPSObservation vehicleObservation(const QGeoPositionInfo& position, GPSObservation::FixQuality quality, quint64 receivedAtUs)
 {
     GPSObservation observation;
     observation.position = position;
@@ -96,32 +94,26 @@ void NTRIPVehicleGgaSource::setVehicle(Vehicle* vehicle)
         return;
     }
     if (auto* gps = vehicle->gpsFactGroup()) {
-        _gpsConnection = connect(gps, &VehicleGPSFactGroup::positionReported, this,
-                                 [this, gps](const QGeoPositionInfo& position, int fixType) {
-                                     _gps = GpsReport{.position = position,
-                                                      .fixType = fixType,
-                                                      .horizontalDop = gps->hdop()->rawValue().toDouble(),
-                                                      .receivedAtUs = _scheduler->nowUs()};
-                                 });
-    }
-    _messageConnection =
-        connect(vehicle, &Vehicle::mavlinkMessageReceived, this, [this](const mavlink_message_t& message) {
-            if (message.msgid != MAVLINK_MSG_ID_GLOBAL_POSITION_INT) {
-                return;
-            }
-            mavlink_global_position_int_t position;
-            mavlink_msg_global_position_int_decode(&message, &position);
-            // ArduPilot reports 0/0 without a position, to carry the relative altitude.
-            if (position.lat == 0 && position.lon == 0) {
-                _estimate.reset();
-                return;
-            }
-            _estimate =
-                EstimateReport{.coordinate = QGeoCoordinate(GPSProtocolMath::degreesFromE7(position.lat),
-                                                            GPSProtocolMath::degreesFromE7(position.lon),
-                                                            GPSProtocolMath::metersFromMillimeters(position.alt)),
-                               .receivedAtUs = _scheduler->nowUs()};
+        _gpsConnection = connect(gps, &VehicleGPSFactGroup::positionReported, this, [this, gps](const QGeoPositionInfo& position, int fixType) {
+            _gps = GpsReport{.position = position, .fixType = fixType, .horizontalDop = gps->hdop()->rawValue().toDouble(), .receivedAtUs = _scheduler->nowUs()};
         });
+    }
+    _messageConnection = connect(vehicle, &Vehicle::mavlinkMessageReceived, this, [this](const mavlink_message_t& message) {
+        if (message.msgid != MAVLINK_MSG_ID_GLOBAL_POSITION_INT) {
+            return;
+        }
+        mavlink_global_position_int_t position;
+        mavlink_msg_global_position_int_decode(&message, &position);
+        // ArduPilot reports 0/0 without a position, to carry the relative altitude.
+        if (position.lat == 0 && position.lon == 0) {
+            _estimate.reset();
+            return;
+        }
+        _estimate = EstimateReport{
+            .coordinate =
+                QGeoCoordinate(GPSProtocolMath::degreesFromE7(position.lat), GPSProtocolMath::degreesFromE7(position.lon), GPSProtocolMath::metersFromMillimeters(position.alt)),
+            .receivedAtUs = _scheduler->nowUs()};
+    });
 }
 
 bool NTRIPVehicleGgaSource::_fresh(quint64 receivedAtUs) const
@@ -148,7 +140,6 @@ std::optional<GPSObservation> NTRIPVehicleGgaSource::estimateObservation() const
         return std::nullopt;
     }
     // GLOBAL_POSITION_INT carries no fix time, so the observation is stamped when it is built.
-    return vehicleObservation(QGeoPositionInfo(_estimate->coordinate, QDateTime::currentDateTimeUtc()),
-                              GPSObservation::FixQuality::Extrapolated, _estimate->receivedAtUs)
+    return vehicleObservation(QGeoPositionInfo(_estimate->coordinate, QDateTime::currentDateTimeUtc()), GPSObservation::FixQuality::Extrapolated, _estimate->receivedAtUs)
         .projected(GPSObservation::PositionUse::Gga);
 }

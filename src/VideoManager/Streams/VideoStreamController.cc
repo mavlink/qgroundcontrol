@@ -18,14 +18,14 @@ namespace {
 QString nameForRole(VideoStreamResolver::Role role)
 {
     switch (role) {
-        case VideoStreamResolver::Role::Primary:
-            break;
-        case VideoStreamResolver::Role::Thermal:
-            return QStringLiteral("thermalVideo");
-        case VideoStreamResolver::Role::Camera:
-            return QStringLiteral("uvcCamera");
-        case VideoStreamResolver::Role::Tile:
-            return QStringLiteral("videoTile");
+    case VideoStreamResolver::Role::Primary:
+        break;
+    case VideoStreamResolver::Role::Thermal:
+        return QStringLiteral("thermalVideo");
+    case VideoStreamResolver::Role::Camera:
+        return QStringLiteral("uvcCamera");
+    case VideoStreamResolver::Role::Tile:
+        return QStringLiteral("videoTile");
     }
     return QStringLiteral("videoContent");
 }
@@ -46,8 +46,7 @@ int shownRotation(const QGCVideoStreamInfo* streamInfo)
 
 }  // namespace
 
-VideoStreamController::VideoStreamController(Role role, VideoSettings* videoSettings, QObject* parent,
-                                             VideoReceiver* ownReceiver)
+VideoStreamController::VideoStreamController(Role role, VideoSettings* videoSettings, QObject* parent, VideoReceiver* ownReceiver)
     : QObject(parent)
     , _role(role)
     , _name(nameForRole(role))
@@ -172,15 +171,14 @@ void VideoStreamController::setReceiver(VideoReceiver* receiver)
         });
         (void) connect(_receiver, &VideoReceiver::statsChanged, this, &VideoStreamController::statsChanged);
         (void) connect(_receiver, &VideoReceiver::recordingStarted, this, &VideoStreamController::recordingStarted);
-        (void) connect(_receiver, &VideoReceiver::recordingFinished, this,
-                       [this](const QString& file, const QString& error) {
-                           // A recording that failed before it began tells of its end this way alone.
-                           if (!error.isEmpty() && !recording()) {
-                               _recordingRequested = false;
-                               _updateInUse();
-                           }
-                           emit recordingFinished(file, error);
-                       });
+        (void) connect(_receiver, &VideoReceiver::recordingFinished, this, [this](const QString& file, const QString& error) {
+            // A recording that failed before it began tells of its end this way alone.
+            if (!error.isEmpty() && !recording()) {
+                _recordingRequested = false;
+                _updateInUse();
+            }
+            emit recordingFinished(file, error);
+        });
         (void) connect(_receiver, &VideoReceiver::errorOccurred, this, &VideoStreamController::errorOccurred);
         _receiver->setDisplayConfig(_resolvedDisplayConfig());
         _receiver->setVideoOutput(_displaySuspended ? nullptr : _videoOutput.data());
@@ -223,8 +221,7 @@ void VideoStreamController::setStreamInfo(QGCVideoStreamInfo* streamInfo)
     }
     _streamInfo = streamInfo;
     if (_streamInfo) {
-        (void) connect(_streamInfo, &QGCVideoStreamInfo::infoChanged, this,
-                       &VideoStreamController::_onStreamInfoChanged);
+        (void) connect(_streamInfo, &QGCVideoStreamInfo::infoChanged, this, &VideoStreamController::_onStreamInfoChanged);
         (void) connect(_streamInfo, &QObject::destroyed, this, &VideoStreamController::_onStreamInfoChanged);
     }
     _onStreamInfoChanged();
@@ -294,8 +291,7 @@ VideoReceiver::DisplayConfig VideoStreamController::_resolvedDisplayConfig() con
 
 void VideoStreamController::_updateForcedAspectRatio()
 {
-    const double ratio =
-        VideoStreamResolver::forcedAspectRatio(VideoStreamResolver::snapshot(_videoSettings), _streamInfo, _role);
+    const double ratio = VideoStreamResolver::forcedAspectRatio(VideoStreamResolver::snapshot(_videoSettings), _streamInfo, _role);
     if (!qFuzzyCompare(ratio + 1.0, _forcedAspectRatio + 1.0)) {
         _forcedAspectRatio = ratio;
         emit forcedAspectRatioChanged();
@@ -396,8 +392,7 @@ void VideoStreamController::_forgetDecoded()
 void VideoStreamController::_updateReconnecting()
 {
     // A camera that stops ends its stream with an empty frame: one that failed has none to keep up while it is retried.
-    const bool reconnecting = (_role != Role::Camera) && _decoded && _receiver && !_receiver->decoding() &&
-                              (_receiver->state() != VideoReceiver::State::Stopped);
+    const bool reconnecting = (_role != Role::Camera) && _decoded && _receiver && !_receiver->decoding() && (_receiver->state() != VideoReceiver::State::Stopped);
     if (reconnecting != _reconnecting) {
         _reconnecting = reconnecting;
         qCDebug(VideoStreamControllerLog) << name() << "reconnecting" << reconnecting;
@@ -451,9 +446,7 @@ void VideoStreamController::registerVideoOutput(QQuickItem* videoOutput)
         return;
     }
 
-    qCDebug(VideoStreamControllerLog) << name()
-                                      << ((videoOutput == _videoOutput) ? "re-attaching video output" : "video output")
-                                      << videoOutput;
+    qCDebug(VideoStreamControllerLog) << name() << ((videoOutput == _videoOutput) ? "re-attaching video output" : "video output") << videoOutput;
     _videoOutput = videoOutput;
     // An output that goes away without a word leaves the stream out of use as well.
     (void) connect(videoOutput, &QObject::destroyed, this, &VideoStreamController::_updateInUse, Qt::UniqueConnection);
@@ -511,8 +504,7 @@ bool VideoStreamController::canRecord() const
     return _receiver && _enabled && configured();
 }
 
-void VideoStreamController::startRecording(const QString& file, VideoReceiver::FileFormat format,
-                                           const VideoReceiver::RecordingEncoding& encoding)
+void VideoStreamController::startRecording(const QString& file, VideoReceiver::FileFormat format, const VideoReceiver::RecordingEncoding& encoding)
 {
     if (!_receiver) {
         return;

@@ -1,9 +1,9 @@
 #pragma once
 
-#include "CompInfo.h"
-
-#include <QtCore/QObject>
 #include <QtCore/QMap>
+#include <QtCore/QObject>
+
+#include "CompInfo.h"
 
 class FactMetaData;
 class Vehicle;
@@ -24,7 +24,7 @@ public:
     void setJson(const QString& metadataJsonFileName) override;
 
 private:
-    QMap<COMP_METADATA_TYPE, Uris>   _supportedTypes;
+    QMap<COMP_METADATA_TYPE, Uris> _supportedTypes;
 
     static constexpr const char* _jsonMetadataTypesKey = "metadataTypes";
 };

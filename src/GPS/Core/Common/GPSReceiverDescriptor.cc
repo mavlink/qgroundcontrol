@@ -8,6 +8,7 @@
 using namespace Qt::StringLiterals;
 
 namespace {
+
 using Accuracy = GPSReceiverDescriptor::SurveyAccuracy;
 using Duration = GPSReceiverDescriptor::SurveyDuration;
 
@@ -92,6 +93,7 @@ consteval bool registryComplete()
 }
 
 static_assert(registryComplete(), "Each GPSType needs one descriptor with a unique, nonzero manufacturer ID");
+
 }  // namespace
 
 std::span<const GPSReceiverDescriptor> gpsReceiverDescriptors()
@@ -172,6 +174,7 @@ GPSReceiverCapabilities gpsReceiverCapabilities(GPSType type)
 }
 
 namespace {
+
 GPSReceiverPresentation buildPresentation(int manufacturer)
 {
     const bool automatic = manufacturer == GPS_AUTOMATIC_MANUFACTURER;
@@ -207,14 +210,14 @@ GPSReceiverPresentation buildPresentation(int manufacturer)
     presentation.reportsSurveyDuration = selected && selected->surveyDuration != Duration::Unavailable;
     return presentation;
 }
+
 }  // namespace
 
 const GPSReceiverPresentation& gpsReceiverPresentation(int manufacturer)
 {
     // Immutable after first use, so QML bindings see one value per receiver family.
     static const QHash<int, GPSReceiverPresentation> presentations = [] {
-        QHash<int, GPSReceiverPresentation> result{
-            {GPS_AUTOMATIC_MANUFACTURER, buildPresentation(GPS_AUTOMATIC_MANUFACTURER)}};
+        QHash<int, GPSReceiverPresentation> result{{GPS_AUTOMATIC_MANUFACTURER, buildPresentation(GPS_AUTOMATIC_MANUFACTURER)}};
         for (const auto& descriptor : DESCRIPTORS) {
             result.insert(descriptor.manufacturerId, buildPresentation(descriptor.manufacturerId));
         }

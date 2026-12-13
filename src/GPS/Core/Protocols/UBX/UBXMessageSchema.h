@@ -206,15 +206,16 @@ struct CfgTmode3
 }  // namespace UBX
 
 namespace Wire {
+
 template <>
 struct Layout<UBX::NavHpposllh>
 {
     using T = UBX::NavHpposllh;
     static constexpr size_t SIZE = 36;
-    static constexpr auto FIELDS =
-        std::tuple{Field<&T::flags, 3>{},   Field<&T::lon, 8>{},    Field<&T::lat, 12>{},   Field<&T::height, 16>{},
-                   Field<&T::hMSL, 20>{},   Field<&T::lonHp, 24>{}, Field<&T::latHp, 25>{}, Field<&T::heightHp, 26>{},
-                   Field<&T::hMSLHp, 27>{}, Field<&T::hAcc, 28>{},  Field<&T::vAcc, 32>{}};
+    static constexpr auto FIELDS = std::tuple{
+        Field<&T::flags, 3>{},  Field<&T::lon, 8>{},       Field<&T::lat, 12>{},    Field<&T::height, 16>{}, Field<&T::hMSL, 20>{}, Field<&T::lonHp, 24>{},
+        Field<&T::latHp, 25>{}, Field<&T::heightHp, 26>{}, Field<&T::hMSLHp, 27>{}, Field<&T::hAcc, 28>{},   Field<&T::vAcc, 32>{},
+    };
 };
 
 template <>
@@ -230,12 +231,11 @@ struct Layout<UBX::NavPvt>
 {
     using T = UBX::NavPvt;
     static constexpr size_t SIZE = 92;
-    static constexpr auto FIELDS =
-        std::tuple{Field<&T::year, 4>{},     Field<&T::month, 6>{},   Field<&T::day, 7>{},     Field<&T::hour, 8>{},
-                   Field<&T::min, 9>{},      Field<&T::sec, 10>{},    Field<&T::valid, 11>{},  Field<&T::nano, 16>{},
-                   Field<&T::fixType, 20>{}, Field<&T::flags, 21>{},  Field<&T::numSV, 23>{},  Field<&T::lon, 24>{},
-                   Field<&T::lat, 28>{},     Field<&T::height, 32>{}, Field<&T::hMSL, 36>{},   Field<&T::hAcc, 40>{},
-                   Field<&T::vAcc, 44>{},    Field<&T::gSpeed, 60>{}, Field<&T::headMot, 64>{}};
+    static constexpr auto FIELDS = std::tuple{
+        Field<&T::year, 4>{},  Field<&T::month, 6>{},    Field<&T::day, 7>{},    Field<&T::hour, 8>{},    Field<&T::min, 9>{},      Field<&T::sec, 10>{}, Field<&T::valid, 11>{},
+        Field<&T::nano, 16>{}, Field<&T::fixType, 20>{}, Field<&T::flags, 21>{}, Field<&T::numSV, 23>{},  Field<&T::lon, 24>{},     Field<&T::lat, 28>{}, Field<&T::height, 32>{},
+        Field<&T::hMSL, 36>{}, Field<&T::hAcc, 40>{},    Field<&T::vAcc, 44>{},  Field<&T::gSpeed, 60>{}, Field<&T::headMot, 64>{},
+    };
 };
 
 template <>
@@ -252,9 +252,9 @@ struct Layout<UBX::NavSvin>
     using T = UBX::NavSvin;
     static constexpr size_t SIZE = 40;
     static constexpr auto FIELDS = std::tuple{
-        Field<&T::dur, 8>{},      Field<&T::meanX, 12>{},   Field<&T::meanY, 16>{},   Field<&T::meanZ, 20>{},
-        Field<&T::meanXHP, 24>{}, Field<&T::meanYHP, 25>{}, Field<&T::meanZHP, 26>{}, Field<&T::meanAcc, 28>{},
-        Field<&T::valid, 36>{},   Field<&T::active, 37>{}};
+        Field<&T::dur, 8>{},      Field<&T::meanX, 12>{},   Field<&T::meanY, 16>{},   Field<&T::meanZ, 20>{}, Field<&T::meanXHP, 24>{},
+        Field<&T::meanYHP, 25>{}, Field<&T::meanZHP, 26>{}, Field<&T::meanAcc, 28>{}, Field<&T::valid, 36>{}, Field<&T::active, 37>{},
+    };
 };
 
 template <>
@@ -350,8 +350,7 @@ struct Layout<UBX::CfgPrt>
 {
     using T = UBX::CfgPrt;
     static constexpr size_t SIZE = 20;
-    static constexpr auto FIELDS = std::tuple{Field<&T::portID, 0>{}, Field<&T::mode, 4>{}, Field<&T::baudRate, 8>{},
-                                              Field<&T::inProtoMask, 12>{}, Field<&T::outProtoMask, 14>{}};
+    static constexpr auto FIELDS = std::tuple{Field<&T::portID, 0>{}, Field<&T::mode, 4>{}, Field<&T::baudRate, 8>{}, Field<&T::inProtoMask, 12>{}, Field<&T::outProtoMask, 14>{}};
 };
 
 template <>
@@ -359,8 +358,7 @@ struct Layout<UBX::CfgRate>
 {
     using T = UBX::CfgRate;
     static constexpr size_t SIZE = 6;
-    static constexpr auto FIELDS =
-        std::tuple{Field<&T::measRate, 0>{}, Field<&T::navRate, 2>{}, Field<&T::timeRef, 4>{}};
+    static constexpr auto FIELDS = std::tuple{Field<&T::measRate, 0>{}, Field<&T::navRate, 2>{}, Field<&T::timeRef, 4>{}};
 };
 
 template <>
@@ -392,15 +390,16 @@ struct Layout<UBX::CfgTmode3>
 {
     using T = UBX::CfgTmode3;
     static constexpr size_t SIZE = 40;
-    static constexpr auto FIELDS =
-        std::tuple{Field<&T::flags, 2>{},         Field<&T::ecefXOrLat, 4>{},    Field<&T::ecefYOrLon, 8>{},
-                   Field<&T::ecefZOrAlt, 12>{},   Field<&T::ecefXOrLatHP, 16>{}, Field<&T::ecefYOrLonHP, 17>{},
-                   Field<&T::ecefZOrAltHP, 18>{}, Field<&T::fixedPosAcc, 20>{},  Field<&T::svinMinDur, 24>{},
-                   Field<&T::svinAccLimit, 28>{}};
+    static constexpr auto FIELDS = std::tuple{
+        Field<&T::flags, 2>{},         Field<&T::ecefXOrLat, 4>{},    Field<&T::ecefYOrLon, 8>{},   Field<&T::ecefZOrAlt, 12>{}, Field<&T::ecefXOrLatHP, 16>{},
+        Field<&T::ecefYOrLonHP, 17>{}, Field<&T::ecefZOrAltHP, 18>{}, Field<&T::fixedPosAcc, 20>{}, Field<&T::svinMinDur, 24>{}, Field<&T::svinAccLimit, 28>{},
+    };
 };
+
 }  // namespace Wire
 
 namespace UBX {
+
 template <Wire::Record T>
 inline constexpr size_t WIRE_SIZE = Wire::SIZE<T>;
 
@@ -411,8 +410,7 @@ inline constexpr float DOP_PER_UNIT = 0.01f;
 /// uninitialised solution and are reported as unavailable (NaN).
 [[nodiscard]] inline double coordinateDegrees(int32_t value, int64_t limitDegrees)
 {
-    return std::llabs(value) <= limitDegrees * 10'000'000 ? GPSProtocolMath::degreesFromE7(value)
-                                                          : std::numeric_limits<double>::quiet_NaN();
+    return std::llabs(value) <= limitDegrees * 10'000'000 ? GPSProtocolMath::degreesFromE7(value) : std::numeric_limits<double>::quiet_NaN();
 }
 
 [[nodiscard]] inline double latitudeDegrees(int32_t value)
@@ -445,8 +443,7 @@ template <typename T>
 template <typename Header, typename Block>
 [[nodiscard]] constexpr MessageSchema repeatedSchema(MessageId message, size_t maximumBlocks)
 {
-    return {message.value(), WIRE_SIZE<Header>, WIRE_SIZE<Header> + WIRE_SIZE<Block> * maximumBlocks, WIRE_SIZE<Block>,
-            -1};
+    return {message.value(), WIRE_SIZE<Header>, WIRE_SIZE<Header> + WIRE_SIZE<Block> * maximumBlocks, WIRE_SIZE<Block>, -1};
 }
 
 inline constexpr std::array MESSAGE_SCHEMAS = {
@@ -485,24 +482,21 @@ inline constexpr std::array MESSAGE_SCHEMAS = {
     if (!schema) {
         return true;
     }
-    if (payload.size() < schema->minimum || payload.size() > schema->maximum ||
-        (payload.size() - schema->minimum) % schema->stride != 0) {
+    if (payload.size() < schema->minimum || payload.size() > schema->maximum || (payload.size() - schema->minimum) % schema->stride != 0) {
         return false;
     }
     switch (message) {
-        case Msg::NAV_SAT.value():
-            return payload.size() == schema->minimum + schema->stride * size_t(payload[5]) && payload[4] == 1;
-        case Msg::NAV_SVINFO.value():
-            return payload.size() == schema->minimum + schema->stride * size_t(payload[4]);
-        case Msg::MON_RF.value():
-            return payload[0] == 0 && payload[1] > 0 &&
-                   payload.size() == schema->minimum + schema->stride * (size_t(payload[1]) - 1);
-        case Msg::SEC_SIG.value():
-            return payload[0] == 1
-                       ? payload.size() >= 5
-                       : (payload[0] == 2 || payload[0] == 3) && payload.size() == 4 + 4 * size_t(payload[3]);
-        default:
-            return true;
+    case Msg::NAV_SAT.value():
+        return payload.size() == schema->minimum + schema->stride * size_t(payload[5]) && payload[4] == 1;
+    case Msg::NAV_SVINFO.value():
+        return payload.size() == schema->minimum + schema->stride * size_t(payload[4]);
+    case Msg::MON_RF.value():
+        return payload[0] == 0 && payload[1] > 0 && payload.size() == schema->minimum + schema->stride * (size_t(payload[1]) - 1);
+    case Msg::SEC_SIG.value():
+        return payload[0] == 1 ? payload.size() >= 5 : (payload[0] == 2 || payload[0] == 3) && payload.size() == 4 + 4 * size_t(payload[3]);
+    default:
+        return true;
     }
 }
+
 }  // namespace UBX

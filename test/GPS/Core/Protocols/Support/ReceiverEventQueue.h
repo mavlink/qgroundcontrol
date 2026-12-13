@@ -23,10 +23,7 @@ public:
         : _clock(clock)
     {}
 
-    void schedule(uint64_t delayUs, std::function<void()> event)
-    {
-        _events.emplace(_clock.nowUs() + delayUs, std::move(event));
-    }
+    void schedule(uint64_t delayUs, std::function<void()> event) { _events.emplace(_clock.nowUs() + delayUs, std::move(event)); }
 
     void advanceTo(uint64_t timeUs)
     {
@@ -40,10 +37,7 @@ public:
         _clock.advanceTo(timeUs);
     }
 
-    void advanceToNext(uint64_t deadlineUs)
-    {
-        advanceTo(_events.empty() ? deadlineUs : (std::min) (deadlineUs, _events.begin()->first));
-    }
+    void advanceToNext(uint64_t deadlineUs) { advanceTo(_events.empty() ? deadlineUs : (std::min) (deadlineUs, _events.begin()->first)); }
 
     /// One protocol read of a receiver whose events append its @a output: runs the events of the next @a firstStepUs,
     /// then of the read's @a deadline until @a output reaches @a receiver.

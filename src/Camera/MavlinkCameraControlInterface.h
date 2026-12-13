@@ -263,11 +263,9 @@ public:
     virtual QPointF trackingImagePoint() const = 0;
     virtual qreal trackingImageRadius() const = 0;
 
-    virtual void factChanged(Fact* pFact) = 0;  ///< Notify controller a parameter has changed
-    virtual bool incomingParameter(
-        Fact* pFact, QVariant& newValue) = 0;   ///< Allow controller to modify or invalidate incoming parameter
-    virtual bool validateParameter(
-        Fact* pFact, QVariant& newValue) = 0;   ///< Allow controller to modify or invalidate parameter change
+    virtual void factChanged(Fact* pFact) = 0;                            ///< Notify controller a parameter has changed
+    virtual bool incomingParameter(Fact* pFact, QVariant& newValue) = 0;  ///< Allow controller to modify or invalidate incoming parameter
+    virtual bool validateParameter(Fact* pFact, QVariant& newValue) = 0;  ///< Allow controller to modify or invalidate parameter change
 
     virtual void handleBatteryStatus(const mavlink_battery_status_t& bs) = 0;
     virtual void handleCameraCaptureStatus(const mavlink_camera_capture_status_t& cameraCaptureStatus) = 0;

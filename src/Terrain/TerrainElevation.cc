@@ -27,8 +27,7 @@ TerrainElevation* TerrainElevation::instance()
     return _terrainElevation();
 }
 
-TerrainElevation::TerrainElevation(QObject* parent, QNetworkAccessManager* networkManager,
-                                   TerrainDataMonitor* dataMonitor)
+TerrainElevation::TerrainElevation(QObject* parent, QNetworkAccessManager* networkManager, TerrainDataMonitor* dataMonitor)
     : QObject(parent)
     , _dataMonitor(dataMonitor ? dataMonitor : TerrainDataMonitor::instance())
     , _loader(new TerrainTileLoader(this, networkManager, _dataMonitor))
@@ -40,19 +39,16 @@ TerrainElevation::TerrainElevation(QObject* parent, QNetworkAccessManager* netwo
         _failed.clear();
     });
 
-    (void) connect(_loader, &TerrainTileLoader::tileLoaded, this,
-                   [this](const TerrainTileLoader::TileKey& key, const QImage& image) {
-                       const std::optional<TerrainTile> tile = TerrainTile::fromImage(image);
-                       if (tile) {
-                           _tileLoaded({key.x, key.y}, *tile);
-                       } else {
-                           // The loader answers with decoded tiles: not expected
-                           _tileFailed({key.x, key.y}, QStringLiteral("the tile could not be decoded"));
-                       }
-                   });
-    (void) connect(
-        _loader, &TerrainTileLoader::tileFailed, this,
-        [this](const TerrainTileLoader::TileKey& key, const QString& reason) { _tileFailed({key.x, key.y}, reason); });
+    (void) connect(_loader, &TerrainTileLoader::tileLoaded, this, [this](const TerrainTileLoader::TileKey& key, const QImage& image) {
+        const std::optional<TerrainTile> tile = TerrainTile::fromImage(image);
+        if (tile) {
+            _tileLoaded({key.x, key.y}, *tile);
+        } else {
+            // The loader answers with decoded tiles: not expected
+            _tileFailed({key.x, key.y}, QStringLiteral("the tile could not be decoded"));
+        }
+    });
+    (void) connect(_loader, &TerrainTileLoader::tileFailed, this, [this](const TerrainTileLoader::TileKey& key, const QString& reason) { _tileFailed({key.x, key.y}, reason); });
     (void) connect(_loader, &TerrainTileLoader::tileBlockedOnVersionCheck, this, [this]() {
         // No request waits for such a tile any longer
         _scheduleAnswers();
@@ -87,27 +83,23 @@ std::optional<TerrainHeights> TerrainElevation::heightsIfLoaded(const QList<QGeo
     }
 
     switch (_readiness(*sampleSet)) {
-        case Readiness::Ready:
-            return TerrainHeights{.status = TerrainStatus::Ok, .heights = _heights(sampleSet->samples)};
-        case Readiness::Failed:
-            return TerrainHeights{.status = TerrainStatus::Unavailable, .heights = {}};
-        case Readiness::Loading:
-            break;
+    case Readiness::Ready:
+        return TerrainHeights{.status = TerrainStatus::Ok, .heights = _heights(sampleSet->samples)};
+    case Readiness::Failed:
+        return TerrainHeights{.status = TerrainStatus::Unavailable, .heights = {}};
+    case Readiness::Loading:
+        break;
     }
     return std::nullopt;
 }
 
-TerrainRequest TerrainElevation::requestHeights(const QList<QGeoCoordinate>& coordinates, const QObject* context,
-                                                std::function<void(const TerrainHeights& result)> done)
+TerrainRequest TerrainElevation::requestHeights(const QList<QGeoCoordinate>& coordinates, const QObject* context, std::function<void(const TerrainHeights& result)> done)
 {
     return _addRequest(coordinates, TerrainStatus::Ok, context,
-                       [done = std::move(done)](TerrainStatus status, const QList<double>& heights) {
-                           done(TerrainHeights{.status = status, .heights = heights});
-                       });
+                       [done = std::move(done)](TerrainStatus status, const QList<double>& heights) { done(TerrainHeights{.status = status, .heights = heights}); });
 }
 
-TerrainRequest TerrainElevation::requestPathHeights(const QList<QGeoCoordinate>& path, const QObject* context,
-                                                    std::function<void(const TerrainPathHeights& result)> done)
+TerrainRequest TerrainElevation::requestPathHeights(const QList<QGeoCoordinate>& path, const QObject* context, std::function<void(const TerrainPathHeights& result)> done)
 {
     QList<QGeoCoordinate> coordinates;
     QList<TerrainPathHeights::Segment> segments;  // their heights are filled in by the answer
@@ -129,25 +121,22 @@ TerrainRequest TerrainElevation::requestPathHeights(const QList<QGeoCoordinate>&
         status = TerrainStatus::Unavailable;
     }
 
-    return _addRequest(coordinates, status, context,
-                       [done = std::move(done), segments, segmentPoints](TerrainStatus answerStatus,
-                                                                         const QList<double>& heights) mutable {
-                           TerrainPathHeights result{.status = answerStatus, .segments = {}};
-                           if (result.ok()) {
-                               qsizetype first = 0;
-                               for (qsizetype i = 0; i < segments.count(); i++) {
-                                   segments[i].heights = heights.mid(first, segmentPoints[i]);
-                                   first += segmentPoints[i];
-                               }
-                               result.segments = segments;
-                           }
-                           done(result);
-                       });
+    return _addRequest(coordinates, status, context, [done = std::move(done), segments, segmentPoints](TerrainStatus answerStatus, const QList<double>& heights) mutable {
+        TerrainPathHeights result{.status = answerStatus, .segments = {}};
+        if (result.ok()) {
+            qsizetype first = 0;
+            for (qsizetype i = 0; i < segments.count(); i++) {
+                segments[i].heights = heights.mid(first, segmentPoints[i]);
+                first += segmentPoints[i];
+            }
+            result.segments = segments;
+        }
+        done(result);
+    });
 }
 
-TerrainRequest TerrainElevation::_addRequest(
-    const QList<QGeoCoordinate>& coordinates, TerrainStatus status, const QObject* context,
-    std::function<void(TerrainStatus status, const QList<double>& heights)> done)
+TerrainRequest TerrainElevation::_addRequest(const QList<QGeoCoordinate>& coordinates, TerrainStatus status, const QObject* context,
+                                             std::function<void(TerrainStatus status, const QList<double>& heights)> done)
 {
     Request request;
     request.status = status;
@@ -293,8 +282,7 @@ void TerrainElevation::_evictStaleTiles()
         return;
     }
     // Only which tiles are the least recently used matters, not their order
-    std::nth_element(droppable.begin(), droppable.begin() + excess, droppable.end(),
-                     [](const auto& a, const auto& b) { return a.first < b.first; });
+    std::nth_element(droppable.begin(), droppable.begin() + excess, droppable.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     for (qsizetype i = 0; i < excess; i++) {
         (void) _tiles.remove(droppable[i].second);
     }
@@ -314,8 +302,7 @@ void TerrainElevation::_tileFailed(const TerrainTile::Key& key, const QString& r
     if (_shouldWarnFailure()) {
         qCWarning(TerrainElevationLog) << "terrain tile" << key.x << key.y << "not loaded:" << reason;
     } else {
-        qCDebug(TerrainElevationLog) << "terrain tile" << key.x << key.y << "not loaded:" << reason
-                                     << "(warning suppressed)";
+        qCDebug(TerrainElevationLog) << "terrain tile" << key.x << key.y << "not loaded:" << reason << "(warning suppressed)";
     }
     // Not answered from here: a load can fail while a request is being added or answered
     _scheduleAnswers();

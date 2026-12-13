@@ -1,7 +1,8 @@
 #include "GstContextBridgeBase.h"
 
-#include <glib.h>
 #include <utility>
+
+#include <glib.h>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QLoggingCategory>
@@ -31,8 +32,7 @@ bool GstContextBridgeBase::primeIfNeededLocked()
     return _primed;
 }
 
-void GstContextBridgeBase::rememberServedLocked(GstElement* topLevelBin,
-                                                std::vector<GStreamer::GstElementPtr>& released)
+void GstContextBridgeBase::rememberServedLocked(GstElement* topLevelBin, std::vector<GStreamer::GstElementPtr>& released)
 {
     if (!_served) {
         _served = std::make_unique<WeakRefs>();

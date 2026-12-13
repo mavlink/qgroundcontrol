@@ -25,7 +25,7 @@
   },
   "build": {
     "cmake_minimum_version": "3.28",
-    "cmake_version": "4.4.2",
+    "cmake_version": "4.5.1",
     "ninja_version": "1.13.2",
     "platform_workflows": "Linux,Windows,MacOS,Android,iOS"
   },
@@ -47,6 +47,10 @@
     "plugins": {
       "common": [
         "app",
+        "audioconvert",
+        "audioparsers",
+        "audioresample",
+        "autodetect",
         "coreelements",
         "coretracers",
         "isomp4",
@@ -73,21 +77,26 @@
       ],
       "android": [
         "androidmedia",
-        "dav1d"
+        "dav1d",
+        "opensles"
       ],
       "apple": [
         "applemedia",
-        "dav1d"
+        "dav1d",
+        "osxaudio"
       ],
       "windows": [
         "d3d",
         "d3d11",
         "d3d12",
         "dav1d",
-        "nvcodec"
+        "nvcodec",
+        "wasapi"
       ],
       "linux": [
+        "alsa",
         "nvcodec",
+        "pulseaudio",
         "qsv",
         "switchbin",
         "va"
@@ -230,7 +239,7 @@
     },
     "grype": {
       "repository": "anchore/grype",
-      "version": "0.110.0",
+      "version": "0.122.1",
       "sha256": {
         "x86_64": "aaa98d27d2d7efd9317c6a1ad6d9b15f3e65bab320e7d03bde41e251387bb71c",
         "aarch64": "804041ee69f119022e3e866741a558eae6f2df372a5dc1a5376d456d16f8c931"

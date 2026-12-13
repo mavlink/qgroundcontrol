@@ -29,8 +29,7 @@ constexpr int kNoNewRequestWindowMs = 300;       // spans several MockLink heart
 
 }  // namespace
 
-void GimbalControllerDiscoveryTest::_startGimbalMockLink(const std::function<void(MockConfiguration*)>& configure,
-                                                         const std::function<void(MockLinkGimbal*)>& prepareGimbal)
+void GimbalControllerDiscoveryTest::_startGimbalMockLink(const std::function<void(MockConfiguration*)>& configure, const std::function<void(MockLinkGimbal*)>& prepareGimbal)
 {
     QVERIFY2(!_mockLink, "MockLink already connected");
 
@@ -53,8 +52,7 @@ void GimbalControllerDiscoveryTest::_startGimbalMockLink(const std::function<voi
         prepareGimbal(mockGimbal());
     }
 
-    QVERIFY2(UnitTest::waitForSignal(spyVehicle, TestTimeout::longMs(), QStringLiteral("activeVehicleChanged")),
-             "Timeout waiting for vehicle connection");
+    QVERIFY2(UnitTest::waitForSignal(spyVehicle, TestTimeout::longMs(), QStringLiteral("activeVehicleChanged")), "Timeout waiting for vehicle connection");
     _vehicle = MultiVehicleManager::instance()->activeVehicle();
     QVERIFY(_vehicle);
     QVERIFY_TRUE_WAIT(_vehicle->isInitialConnectComplete(), TestTimeout::longMs());
@@ -91,8 +89,7 @@ void GimbalControllerDiscoveryTest::_testDeviceInformationName()
 void GimbalControllerDiscoveryTest::_testAutopilotAttachedGimbal()
 {
     // Device ids 1-6 denote a gimbal without its own MAVLink component; all traffic comes from the manager
-    _startGimbalMockLink([](MockConfiguration* config) { config->setGimbalDeviceId(kAutopilotAttachedDeviceId); },
-                         nullptr);
+    _startGimbalMockLink([](MockConfiguration* config) { config->setGimbalDeviceId(kAutopilotAttachedDeviceId); }, nullptr);
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -101,9 +98,7 @@ void GimbalControllerDiscoveryTest::_testAutopilotAttachedGimbal()
     Gimbal* const gimbal = activeGimbal();
     QCOMPARE(gimbal->deviceId()->rawValue().toUInt(), static_cast<uint>(kAutopilotAttachedDeviceId));
     QCOMPARE(gimbal->managerCompid()->rawValue().toUInt(), static_cast<uint>(MAV_COMP_ID_AUTOPILOT1));
-    QCOMPARE(_vehicle->getFactGroup(
-                 QStringLiteral("gimbal%1%2").arg(MAV_COMP_ID_AUTOPILOT1).arg(kAutopilotAttachedDeviceId)),
-             gimbal);
+    QCOMPARE(_vehicle->getFactGroup(QStringLiteral("gimbal%1%2").arg(MAV_COMP_ID_AUTOPILOT1).arg(kAutopilotAttachedDeviceId)), gimbal);
 
     // Attitude addressed by device id field flows through
     mockGimbal()->setAttitudeDeg(0.0f, 12.0f, 0.0f);
@@ -130,8 +125,7 @@ void GimbalControllerDiscoveryTest::_testInvalidMessagesIgnored()
     MockLinkGimbal* const mock = mockGimbal();
 
     // Manager information with device id 0 is a protocol violation and is logged as such
-    expectLogMessage("Gimbal.GimbalController", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("invalid gimbal device")));
+    expectLogMessage("Gimbal.GimbalController", QtWarningMsg, QRegularExpression(QStringLiteral("invalid gimbal device")));
     mock->sendGimbalManagerInformationWithDeviceId(0);
     // Status with device id 0 and attitude from an unknown component / with an out-of-range device id are dropped
     QSignalSpy pitchSpy(gimbal->absolutePitch(), &Fact::rawValueChanged);
@@ -170,10 +164,9 @@ void GimbalControllerDiscoveryTest::_testManagerInformationUnavailable()
     if (response == MockLinkGimbal::InformationResponse::Silent) {
         shortAckTimeout.emplace();
         // Every unanswered request exhausts the command queue's resends
-        ignoreLogMessage(
-            "Vehicle.MavCommandQueue", QtWarningMsg,
-            QRegularExpression(QStringLiteral("Giving up sending command after max retries: MAV_CMD_REQUEST_MESSAGE "
-                                              "message: GIMBAL_MANAGER_INFORMATION")));
+        ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg,
+                         QRegularExpression(QStringLiteral("Giving up sending command after max retries: MAV_CMD_REQUEST_MESSAGE "
+                                                           "message: GIMBAL_MANAGER_INFORMATION")));
     }
 
     _startGimbalMockLink(nullptr, [response](MockLinkGimbal* mock) { mock->setInformationResponse(response); });
@@ -184,9 +177,7 @@ void GimbalControllerDiscoveryTest::_testManagerInformationUnavailable()
     // Requests are issued per heartbeat while the retry budget lasts. Each unanswered request also carries the
     // command layer's own resend attempts, so only the upper bound and the eventual stop are deterministic.
     constexpr int kCommandResends = 3;  // Vehicle command queue attempts per request
-    const auto requestCount = [this]() {
-        return _mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_GIMBAL_MANAGER_INFORMATION);
-    };
+    const auto requestCount = [this]() { return _mockLink->receivedRequestMessageCount(MAVLINK_MSG_ID_GIMBAL_MANAGER_INFORMATION); };
 
     QVERIFY_TRUE_WAIT(requestCount() >= 1, TestTimeout::longMs());
 
@@ -208,8 +199,7 @@ void GimbalControllerDiscoveryTest::_testManagerInformationUnavailable()
     QVERIFY_TRUE_WAIT(retryBudgetSpent(), TestTimeout::longMs());
     const int lastCount = requestCount();
     QVERIFY(!QTest::qWaitFor([&]() { return requestCount() > lastCount; }, kNoNewRequestWindowMs));
-    QVERIFY2(lastCount <= kManagerInfoHeartbeatRetries * kCommandResends,
-             qPrintable(QStringLiteral("%1 requests sent").arg(lastCount)));
+    QVERIFY2(lastCount <= kManagerInfoHeartbeatRetries * kCommandResends, qPrintable(QStringLiteral("%1 requests sent").arg(lastCount)));
     if (response == MockLinkGimbal::InformationResponse::Nack) {
         QCOMPARE(lastCount, kManagerInfoHeartbeatRetries);  // immediate NACK: no command-layer resends
     }
@@ -232,13 +222,11 @@ void GimbalControllerDiscoveryTest::_testInFlightRequestKeepsRetryBudget()
     // Another manager's request is still in flight, so this heartbeat cannot issue a request.
     controller->_pendingInformationRequestCompId = MAV_COMP_ID_GIMBAL;
     mavlink_message_t heartbeat{};
-    (void) mavlink_msg_heartbeat_pack(static_cast<uint8_t>(_vehicle->id()), kUnknownGimbalCompId, &heartbeat,
-                                      MAV_TYPE_GIMBAL, MAV_AUTOPILOT_INVALID, 0, 0, MAV_STATE_ACTIVE);
+    (void) mavlink_msg_heartbeat_pack(static_cast<uint8_t>(_vehicle->id()), kUnknownGimbalCompId, &heartbeat, MAV_TYPE_GIMBAL, MAV_AUTOPILOT_INVALID, 0, 0, MAV_STATE_ACTIVE);
     controller->_handleHeartbeat(heartbeat);
 
     QVERIFY(controller->_potentialGimbalManagers.contains(kUnknownGimbalCompId));
-    QCOMPARE(controller->_potentialGimbalManagers[kUnknownGimbalCompId].requestGimbalManagerInformationRetries,
-             static_cast<unsigned>(kManagerInfoHeartbeatRetries));
+    QCOMPARE(controller->_potentialGimbalManagers[kUnknownGimbalCompId].requestGimbalManagerInformationRetries, static_cast<unsigned>(kManagerInfoHeartbeatRetries));
     QCOMPARE(controller->_pendingInformationRequestCompId, static_cast<int>(MAV_COMP_ID_GIMBAL));
 }
 
@@ -251,9 +239,7 @@ void GimbalControllerDiscoveryTest::_testStatusBeforeInformation()
                      QRegularExpression(QStringLiteral("Giving up sending command after max retries: "
                                                        "MAV_CMD_REQUEST_MESSAGE message: GIMBAL_MANAGER_INFORMATION")));
 
-    _startGimbalMockLink(nullptr, [](MockLinkGimbal* mock) {
-        mock->setInformationResponse(MockLinkGimbal::InformationResponse::Silent);
-    });
+    _startGimbalMockLink(nullptr, [](MockLinkGimbal* mock) { mock->setInformationResponse(MockLinkGimbal::InformationResponse::Silent); });
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -281,8 +267,7 @@ void GimbalControllerDiscoveryTest::_testStatusIntervalRetryFallback()
 {
     // First four interval requests are ignored; QGC must fall back to an explicit 0.2 Hz interval and still complete
     constexpr int kIgnoredRequests = 4;
-    _startGimbalMockLink(nullptr,
-                         [](MockLinkGimbal* mock) { mock->setIgnoreStatusIntervalRequests(kIgnoredRequests); });
+    _startGimbalMockLink(nullptr, [](MockLinkGimbal* mock) { mock->setIgnoreStatusIntervalRequests(kIgnoredRequests); });
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -292,14 +277,12 @@ void GimbalControllerDiscoveryTest::_testStatusIntervalRetryFallback()
     elapsed.start();
     while (!activeGimbal() && (elapsed.elapsed() < TestTimeout::longMs())) {
         mockGimbal()->sendGimbalDeviceAttitudeStatusNow();
-        (void) QTest::qWaitFor([this]() { return activeGimbal() != nullptr; },
-                               2 * GimbalController::kTestStatusRequestSpacingMs);
+        (void) QTest::qWaitFor([this]() { return activeGimbal() != nullptr; }, 2 * GimbalController::kTestStatusRequestSpacingMs);
     }
     QVERIFY(activeGimbal());
 
     const QList<int> requests = mockGimbal()->statusIntervalRequests();
-    QVERIFY2(requests.count() > kIgnoredRequests,
-             qPrintable(QStringLiteral("only %1 interval requests").arg(requests.count())));
+    QVERIFY2(requests.count() > kIgnoredRequests, qPrintable(QStringLiteral("only %1 interval requests").arg(requests.count())));
     QVERIFY(requests.count() <= kStatusIntervalRetries);
     for (int i = 0; i < kIgnoredRequests; ++i) {
         QCOMPARE(requests[i], 0);  // default rate

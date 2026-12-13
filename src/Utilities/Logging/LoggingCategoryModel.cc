@@ -6,7 +6,9 @@
 // LoggingCategoryFlatModel
 // ---------------------------------------------------------------------------
 
-LoggingCategoryFlatModel::LoggingCategoryFlatModel(QObject* parent) : QAbstractListModel(parent) {}
+LoggingCategoryFlatModel::LoggingCategoryFlatModel(QObject* parent)
+    : QAbstractListModel(parent)
+{}
 
 int LoggingCategoryFlatModel::rowCount(const QModelIndex& parent) const
 {
@@ -24,13 +26,13 @@ QVariant LoggingCategoryFlatModel::data(const QModelIndex& index, int role) cons
     const auto* item = _items.at(index.row());
 
     switch (role) {
-        case Qt::DisplayRole:
-        case static_cast<int>(FullNameRole):
-            return item->fullCategory;
-        case static_cast<int>(ShortNameRole):
-            return item->shortCategory;
-        case static_cast<int>(EnabledRole):
-            return item->enabled();
+    case Qt::DisplayRole:
+    case static_cast<int>(FullNameRole):
+        return item->fullCategory;
+    case static_cast<int>(ShortNameRole):
+        return item->shortCategory;
+    case static_cast<int>(EnabledRole):
+        return item->enabled();
     }
 
     return {};
@@ -110,7 +112,9 @@ QGCLoggingCategoryItem* LoggingCategoryFlatModel::findByFullName(const QString& 
 // LoggingCategoryTreeModel (QAbstractItemModel for TreeView)
 // ---------------------------------------------------------------------------
 
-LoggingCategoryTreeModel::LoggingCategoryTreeModel(QObject* parent) : QAbstractItemModel(parent) {}
+LoggingCategoryTreeModel::LoggingCategoryTreeModel(QObject* parent)
+    : QAbstractItemModel(parent)
+{}
 
 LoggingCategoryTreeModel::~LoggingCategoryTreeModel() = default;
 
@@ -180,13 +184,13 @@ QVariant LoggingCategoryTreeModel::data(const QModelIndex& index, int role) cons
     }
 
     switch (role) {
-        case Qt::DisplayRole:
-        case static_cast<int>(ShortNameRole):
-            return item->shortCategory;
-        case static_cast<int>(FullNameRole):
-            return item->fullCategory;
-        case static_cast<int>(EnabledRole):
-            return item->enabled();
+    case Qt::DisplayRole:
+    case static_cast<int>(ShortNameRole):
+        return item->shortCategory;
+    case static_cast<int>(FullNameRole):
+        return item->fullCategory;
+    case static_cast<int>(EnabledRole):
+        return item->enabled();
     }
 
     return {};
@@ -263,8 +267,7 @@ int LoggingCategoryTreeModel::insertionIndex(LoggingCategoryTreeNode* parent, co
     return pos;
 }
 
-LoggingCategoryTreeNode* LoggingCategoryTreeModel::findOrCreateIntermediateNode(
-    LoggingCategoryTreeNode* parentNode, const QString& segment, const QString& fullPrefix)
+LoggingCategoryTreeNode* LoggingCategoryTreeModel::findOrCreateIntermediateNode(LoggingCategoryTreeNode* parentNode, const QString& segment, const QString& fullPrefix)
 {
     for (auto* child : std::as_const(parentNode->children)) {
         if (child->item && child->item->shortCategory == segment) {
@@ -278,8 +281,7 @@ LoggingCategoryTreeNode* LoggingCategoryTreeModel::findOrCreateIntermediateNode(
     node->item = item;
     node->parent = parentNode;
 
-    const QModelIndex parentIndex = (parentNode == &_root) ? QModelIndex() : createIndex(
-        parentNode->parent ? parentNode->parent->children.indexOf(parentNode) : 0, 0, parentNode);
+    const QModelIndex parentIndex = (parentNode == &_root) ? QModelIndex() : createIndex(parentNode->parent ? parentNode->parent->children.indexOf(parentNode) : 0, 0, parentNode);
     const int pos = insertionIndex(parentNode, segment);
 
     beginInsertRows(parentIndex, pos, pos);
@@ -317,8 +319,8 @@ void LoggingCategoryTreeModel::insertCategory(const QStringList& pathSegments, Q
     node->item = item;
     node->parent = currentParent;
 
-    const QModelIndex parentIndex = (currentParent == &_root) ? QModelIndex() : createIndex(
-        currentParent->parent ? currentParent->parent->children.indexOf(currentParent) : 0, 0, currentParent);
+    const QModelIndex parentIndex =
+        (currentParent == &_root) ? QModelIndex() : createIndex(currentParent->parent ? currentParent->parent->children.indexOf(currentParent) : 0, 0, currentParent);
     const int pos = insertionIndex(currentParent, pathSegments.last());
 
     beginInsertRows(parentIndex, pos, pos);

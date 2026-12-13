@@ -1,15 +1,15 @@
 #include "TrajectoryPoints.h"
-#include "Vehicle.h"
-
-#include <QtCore/qmath.h>
 
 #include <cmath>
 
+#include <QtCore/qmath.h>
+
+#include "Vehicle.h"
+
 TrajectoryPoints::TrajectoryPoints(Vehicle* vehicle, QObject* parent)
-    : QObject   (parent)
-    , _vehicle  (vehicle)
-{
-}
+    : QObject(parent)
+    , _vehicle(vehicle)
+{}
 
 void TrajectoryPoints::_vehicleCoordinateChanged(QGeoCoordinate coordinate)
 {
@@ -36,10 +36,8 @@ void TrajectoryPoints::_vehicleCoordinateChanged(QGeoCoordinate coordinate)
                 east = std::sin(azimuthRad) * horizontalDistance / distance;
                 north = std::cos(azimuthRad) * horizontalDistance / distance;
             }
-            const QVector3D newDirection(static_cast<float>(east), static_cast<float>(north),
-                                         static_cast<float>(altitudeDelta / distance));
-            static const float colinearDotThreshold =
-                static_cast<float>(std::cos(qDegreesToRadians(_directionTolerance)));
+            const QVector3D newDirection(static_cast<float>(east), static_cast<float>(north), static_cast<float>(altitudeDelta / distance));
+            static const float colinearDotThreshold = static_cast<float>(std::cos(qDegreesToRadians(_directionTolerance)));
             if (_lastDirection.isNull() || QVector3D::dotProduct(newDirection, _lastDirection) < colinearDotThreshold) {
                 // The new position IS NOT colinear with the last segment. Append the new position to the list.
                 _lastDirection = newDirection;

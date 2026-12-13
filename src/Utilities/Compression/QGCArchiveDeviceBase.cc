@@ -1,12 +1,13 @@
 #include "QGCArchiveDeviceBase.h"
-#include "QGCFileHelper.h"
-#include "QGClibarchive.h"
-#include "QGCLoggingCategory.h"
+
+#include <cstring>
 
 #include <archive.h>
 #include <archive_entry.h>
 
-#include <cstring>
+#include "QGCFileHelper.h"
+#include "QGCLoggingCategory.h"
+#include "QGClibarchive.h"
 
 QGC_LOGGING_CATEGORY(QGCArchiveDeviceBaseLog, "Utilities.QGCArchiveDeviceBase")
 
@@ -14,19 +15,17 @@ QGC_LOGGING_CATEGORY(QGCArchiveDeviceBaseLog, "Utilities.QGCArchiveDeviceBase")
 // Constructors / Destructor
 // ============================================================================
 
-QGCArchiveDeviceBase::QGCArchiveDeviceBase(const QString &filePath, QObject *parent)
+QGCArchiveDeviceBase::QGCArchiveDeviceBase(const QString& filePath, QObject* parent)
     : QIODevice(parent)
     , _filePath(filePath)
     , _ownsSource(true)
-{
-}
+{}
 
-QGCArchiveDeviceBase::QGCArchiveDeviceBase(QIODevice *source, QObject *parent)
+QGCArchiveDeviceBase::QGCArchiveDeviceBase(QIODevice* source, QObject* parent)
     : QIODevice(parent)
     , _sourceDevice(source)
     , _ownsSource(false)
-{
-}
+{}
 
 QGCArchiveDeviceBase::~QGCArchiveDeviceBase()
 {
@@ -71,7 +70,7 @@ QString QGCArchiveDeviceBase::errorString() const
 // Protected QIODevice Methods
 // ============================================================================
 
-qint64 QGCArchiveDeviceBase::readData(char *data, qint64 maxSize)
+qint64 QGCArchiveDeviceBase::readData(char* data, qint64 maxSize)
 {
     if (!isReadyToRead()) {
         return -1;
@@ -101,7 +100,7 @@ qint64 QGCArchiveDeviceBase::readData(char *data, qint64 maxSize)
     return bytesToCopy;
 }
 
-qint64 QGCArchiveDeviceBase::writeData(const char *, qint64)
+qint64 QGCArchiveDeviceBase::writeData(const char*, qint64)
 {
     return -1;
 }
@@ -178,11 +177,10 @@ bool QGCArchiveDeviceBase::openArchive()
         archive_read_set_seek_callback(_archive, QGClibarchive::deviceSeekCallback);
     }
 
-    const int result = archive_read_open2(_archive, _sourceDevice,
-                                          nullptr,  // open callback
-                                          QGClibarchive::deviceReadCallback,
-                                          QGClibarchive::deviceSkipCallback,
-                                          QGClibarchive::deviceCloseCallback);
+    const int result = archive_read_open2(
+        _archive, _sourceDevice,
+        nullptr,  // open callback
+        QGClibarchive::deviceReadCallback, QGClibarchive::deviceSkipCallback, QGClibarchive::deviceCloseCallback);
 
     if (result != ARCHIVE_OK) {
         _errorString = QString::fromUtf8(archive_error_string(_archive));
@@ -224,10 +222,10 @@ void QGCArchiveDeviceBase::captureFormatInfo()
         return;
     }
 
-    const char *fmt = archive_format_name(_archive);
+    const char* fmt = archive_format_name(_archive);
     _formatName = fmt ? QString::fromUtf8(fmt) : QString();
 
-    const char *flt = archive_filter_name(_archive, 0);
+    const char* flt = archive_filter_name(_archive, 0);
     _filterName = flt ? QString::fromUtf8(flt) : QStringLiteral("none");
 }
 

@@ -4,17 +4,16 @@
 #include <QtCore/QMutexLocker>
 #include <QtCore/QThread>
 
-QGCFileWriter::QGCFileWriter(QObject *parent)
+QGCFileWriter::QGCFileWriter(QObject* parent)
     : QObject(parent)
-{
-}
+{}
 
 QGCFileWriter::~QGCFileWriter()
 {
     _stop();
 }
 
-void QGCFileWriter::setFilePath(const QString &path)
+void QGCFileWriter::setFilePath(const QString& path)
 {
     bool wasRunning = false;
     {
@@ -60,7 +59,7 @@ QString QGCFileWriter::lastError() const
     return _lastError;
 }
 
-void QGCFileWriter::write(const QByteArray &data)
+void QGCFileWriter::write(const QByteArray& data)
 {
     if (data.isEmpty()) {
         return;
@@ -111,8 +110,7 @@ bool QGCFileWriter::flush(int timeoutMs)
     _condition.wakeOne();
 
     const auto deadline = QDeadlineTimer(timeoutMs);
-    while (_writeSeq.load(std::memory_order_acquire) < target
-           && !_quit.load(std::memory_order_relaxed)) {
+    while (_writeSeq.load(std::memory_order_acquire) < target && !_quit.load(std::memory_order_relaxed)) {
         if (!_condition.wait(&_mutex, deadline)) {
             return false;
         }
@@ -175,9 +173,7 @@ void QGCFileWriter::_workerLoop()
         const QMutexLocker locker(&_mutex);
         _lastError = file.errorString();
         _hasError.store(true, std::memory_order_relaxed);
-        QMetaObject::invokeMethod(this, [this, err = _lastError]() {
-            emit errorOccurred(err);
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, [this, err = _lastError]() { emit errorOccurred(err); }, Qt::QueuedConnection);
         return;
     }
 
@@ -197,7 +193,7 @@ void QGCFileWriter::_workerLoop()
 
         // Resolve deferred items; only track bytes that were counted in _pendingBytes
         qint64 pendingBytesConsumed = 0;
-        for (auto &item : batch) {
+        for (auto& item : batch) {
             if (item.formatter) {
                 item.data = item.formatter();
                 item.formatter = nullptr;
@@ -207,7 +203,7 @@ void QGCFileWriter::_workerLoop()
         }
 
         bool writeError = false;
-        for (const auto &item : std::as_const(batch)) {
+        for (const auto& item : std::as_const(batch)) {
             if (item.data.isEmpty()) {
                 continue;
             }
@@ -216,9 +212,7 @@ void QGCFileWriter::_workerLoop()
                 const QMutexLocker locker(&_mutex);
                 _lastError = file.errorString();
                 _hasError.store(true, std::memory_order_relaxed);
-                QMetaObject::invokeMethod(this, [this, err = _lastError]() {
-                    emit errorOccurred(err);
-                }, Qt::QueuedConnection);
+                QMetaObject::invokeMethod(this, [this, err = _lastError]() { emit errorOccurred(err); }, Qt::QueuedConnection);
                 writeError = true;
                 break;
             }
@@ -230,9 +224,7 @@ void QGCFileWriter::_workerLoop()
             file.flush();
             _fileSize.store(file.size(), std::memory_order_relaxed);
             const qint64 sz = file.size();
-            QMetaObject::invokeMethod(this, [this, sz]() {
-                emit fileSizeChanged(sz);
-            }, Qt::QueuedConnection);
+            QMetaObject::invokeMethod(this, [this, sz]() { emit fileSizeChanged(sz); }, Qt::QueuedConnection);
         }
 
         _writeSeq.fetch_add(1, std::memory_order_release);
@@ -246,7 +238,7 @@ void QGCFileWriter::_workerLoop()
     // Drain remaining queue
     {
         QMutexLocker locker(&_mutex);
-        for (auto &item : _queue) {
+        for (auto& item : _queue) {
             if (item.formatter) {
                 item.data = item.formatter();
                 item.formatter = nullptr;

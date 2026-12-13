@@ -1,6 +1,7 @@
 #include "MapboxMapProvider.h"
-#include "SettingsManager.h"
+
 #include "AppSettings.h"
+#include "SettingsManager.h"
 
 QString MapboxMapProvider::_getURL(int x, int y, int zoom) const
 {

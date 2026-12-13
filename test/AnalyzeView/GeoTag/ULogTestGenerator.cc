@@ -105,9 +105,10 @@ QList<CameraCaptureEvent> generateSampleEvents(int count, uint64_t startTimestam
         event.seq = static_cast<uint32_t>(i);
 
         // Move slightly for each capture
-        event.coordinate = QGeoCoordinate(startLat + (i * 0.0001),  // ~11m per step
-                                          startLon + (i * 0.0001),
-                                          altitude + (i * 0.5)      // Slight altitude variation
+        event.coordinate = QGeoCoordinate(
+            startLat + (i * 0.0001),  // ~11m per step
+            startLon + (i * 0.0001),
+            altitude + (i * 0.5)      // Slight altitude variation
         );
 
         event.groundDistance = static_cast<float>(altitude);

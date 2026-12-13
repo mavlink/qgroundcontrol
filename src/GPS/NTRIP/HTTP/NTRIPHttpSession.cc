@@ -78,8 +78,7 @@ void NTRIPHttpSession::_attach(QTcpSocket* socket)
         return;
     }
     connect(sslSocket, &QSslSocket::encrypted, this, &NTRIPHttpSession::_establish);
-    connect(sslSocket, &QSslSocket::sslErrors, this,
-            [this, sslSocket](const QList<QSslError>& errors) { _verifyCertificate(sslSocket, errors); });
+    connect(sslSocket, &QSslSocket::sslErrors, this, [this, sslSocket](const QList<QSslError>& errors) { _verifyCertificate(sslSocket, errors); });
 }
 
 void NTRIPHttpSession::_verifyCertificate(QSslSocket* socket, const QList<QSslError>& errors)
@@ -98,10 +97,10 @@ void NTRIPHttpSession::_verifyCertificate(QSslSocket* socket, const QList<QSslEr
         return;
     }
     if (!_allowSelfSignedCerts) {
-        qCWarning(NTRIPHttpSessionLog)
-            << "Rejecting self-signed certificate (enable 'Accept self-signed certificates' to allow)";
-        _fail(NTRIPError::SslError, tr("Self-signed certificate rejected. Enable 'Accept self-signed "
-                                       "certificates' in NTRIP settings to allow."));
+        qCWarning(NTRIPHttpSessionLog) << "Rejecting self-signed certificate (enable 'Accept self-signed certificates' to allow)";
+        _fail(NTRIPError::SslError,
+              tr("Self-signed certificate rejected. Enable 'Accept self-signed "
+                 "certificates' in NTRIP settings to allow."));
         return;
     }
     const QString pin = NTRIPTlsPolicy::certificatePin(_endpoint, certificate);
@@ -127,8 +126,8 @@ void NTRIPHttpSession::_establish()
         return;
     }
     qCDebug(NTRIPHttpSessionLog) << "Socket connected"
-                                 << "local" << _socket->localAddress().toString() << ":" << _socket->localPort()
-                                 << "-> peer" << _socket->peerAddress().toString() << ":" << _socket->peerPort();
+                                 << "local" << _socket->localAddress().toString() << ":" << _socket->localPort() << "-> peer" << _socket->peerAddress().toString() << ":"
+                                 << _socket->peerPort();
     // Qt ignores socket options set before the native socket exists.
     _socket->setSocketOption(QAbstractSocket::KeepAliveOption, 1);
     _socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);

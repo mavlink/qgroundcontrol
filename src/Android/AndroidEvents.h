@@ -3,10 +3,7 @@
 #include <QtCore/QObject>
 #include <QtCore/private/qandroidextras_p.h>
 
-class AndroidEvents : public QObject,
-                      public QtAndroidPrivate::ResumePauseListener,
-                      public QtAndroidPrivate::ActivityResultListener,
-                      public QtAndroidPrivate::NewIntentListener
+class AndroidEvents : public QObject, public QtAndroidPrivate::ResumePauseListener, public QtAndroidPrivate::ActivityResultListener, public QtAndroidPrivate::NewIntentListener
 {
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(AndroidEvents)

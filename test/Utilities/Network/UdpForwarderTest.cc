@@ -29,14 +29,12 @@ void UdpForwarderTest::testConfigureInvalid()
 {
     UdpForwarder fwd;
 
-    expectLogMessage("Utilities.UdpForwarder", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Invalid UDP forward config")));
+    expectLogMessage("Utilities.UdpForwarder", QtWarningMsg, QRegularExpression(QStringLiteral("Invalid UDP forward config")));
     QVERIFY(!fwd.configure(QString(), 9000));
     verifyExpectedLogMessage();
     QVERIFY(!fwd.isEnabled());
 
-    expectLogMessage("Utilities.UdpForwarder", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Invalid UDP forward config")));
+    expectLogMessage("Utilities.UdpForwarder", QtWarningMsg, QRegularExpression(QStringLiteral("Invalid UDP forward config")));
     QVERIFY(!fwd.configure(QStringLiteral("127.0.0.1"), 0));
     verifyExpectedLogMessage();
     QVERIFY(!fwd.isEnabled());
@@ -88,9 +86,7 @@ void UdpForwarderTest::testReconfigure()
     QFETCH(QString, secondAddress);
     QUdpSocket firstReceiver;
     QUdpSocket secondReceiver;
-    const auto bindReceiver = [](QUdpSocket& socket, const QString& address) {
-        return socket.bind(QHostAddress(address), 0);
-    };
+    const auto bindReceiver = [](QUdpSocket& socket, const QString& address) { return socket.bind(QHostAddress(address), 0); };
     if (!bindReceiver(firstReceiver, firstAddress) || !bindReceiver(secondReceiver, secondAddress)) {
         if (firstAddress == QStringLiteral("::1") || secondAddress == QStringLiteral("::1")) {
             QSKIP("IPv6 loopback is unavailable");

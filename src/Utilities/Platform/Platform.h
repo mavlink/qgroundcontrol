@@ -5,7 +5,9 @@
 #include <QtCore/QtGlobal>
 
 namespace QGCCommandLineParser {
-    struct CommandLineParseResult;
+
+struct CommandLineParseResult;
+
 }
 
 namespace Platform {
@@ -16,8 +18,7 @@ namespace Platform {
 /// @param args Parsed command line arguments
 /// @return Exit code if initialization failed, std::nullopt on success
 /// @note Call before constructing QGCApplication
-std::optional<int> initialize(int argc, char* argv[],
-                               const QGCCommandLineParser::CommandLineParseResult& args);
+std::optional<int> initialize(int argc, char* argv[], const QGCCommandLineParser::CommandLineParseResult& args);
 
 /// @brief Complete platform setup after application exists
 /// @note Call after Q(Core)Application exists and logging is installed
@@ -36,13 +37,13 @@ bool isRunningAsRoot();
 
 /// @brief Show error dialog and return exit code when running as root
 /// @return Exit code (-1)
-int showRootError(int argc, char *argv[]);
+int showRootError(int argc, char* argv[]);
 #endif
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
 /// @brief Show error dialog when another instance is already running
 /// @return Exit code (-1)
-int showMultipleInstanceError(int argc, char *argv[]);
+int showMultipleInstanceError(int argc, char* argv[]);
 
 /// @brief Check if another instance is already running (single instance guard)
 /// @param allowMultiple If true, skip the check and allow multiple instances
@@ -50,4 +51,4 @@ int showMultipleInstanceError(int argc, char *argv[]);
 bool checkSingleInstance(bool allowMultiple);
 #endif
 
-} // namespace Platform
+}  // namespace Platform

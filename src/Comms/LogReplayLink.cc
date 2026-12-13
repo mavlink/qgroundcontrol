@@ -1,26 +1,27 @@
 #include "LogReplayLink.h"
+
+#include <QtCore/QFileInfo>
+#include <QtCore/QThread>
+#include <QtCore/QTimer>
+#include <QtCore/QtEndian>
+
 #include "LinkManager.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
 #include "MultiVehicleManager.h"
 #include "QGCLoggingCategory.h"
 
-#include <QtCore/QFileInfo>
-#include <QtCore/QtEndian>
-#include <QtCore/QThread>
-#include <QtCore/QTimer>
-
 QGC_LOGGING_CATEGORY(LogReplayLinkLog, "Comms.LogReplayLink")
 
 /*===========================================================================*/
 
-LogReplayConfiguration::LogReplayConfiguration(const QString &name, QObject *parent)
+LogReplayConfiguration::LogReplayConfiguration(const QString& name, QObject* parent)
     : LinkConfiguration(name, parent)
 {
     qCDebug(LogReplayLinkLog) << this;
 }
 
-LogReplayConfiguration::LogReplayConfiguration(const LogReplayConfiguration *copy, QObject *parent)
+LogReplayConfiguration::LogReplayConfiguration(const LogReplayConfiguration* copy, QObject* parent)
     : LinkConfiguration(copy, parent)
     , _logFilename(copy->logFilename())
 {
@@ -32,9 +33,9 @@ LogReplayConfiguration::~LogReplayConfiguration()
     qCDebug(LogReplayLinkLog) << this;
 }
 
-void LogReplayConfiguration::copyFrom(const LinkConfiguration *source)
+void LogReplayConfiguration::copyFrom(const LinkConfiguration* source)
 {
-    const LogReplayConfiguration *logReplaySource = qobject_cast<const LogReplayConfiguration*>(source);
+    const LogReplayConfiguration* logReplaySource = qobject_cast<const LogReplayConfiguration*>(source);
     if (!logReplaySource) {
         qCWarning(LogReplayLinkLog) << "Invalid source configuration type";
         return;
@@ -45,7 +46,7 @@ void LogReplayConfiguration::copyFrom(const LinkConfiguration *source)
     setLogFilename(logReplaySource->logFilename());
 }
 
-void LogReplayConfiguration::loadSettings(QSettings &settings, const QString &root)
+void LogReplayConfiguration::loadSettings(QSettings& settings, const QString& root)
 {
     settings.beginGroup(root);
 
@@ -54,7 +55,7 @@ void LogReplayConfiguration::loadSettings(QSettings &settings, const QString &ro
     settings.endGroup();
 }
 
-void LogReplayConfiguration::saveSettings(QSettings &settings, const QString &root) const
+void LogReplayConfiguration::saveSettings(QSettings& settings, const QString& root) const
 {
     settings.beginGroup(root);
 
@@ -68,7 +69,7 @@ QString LogReplayConfiguration::logFilenameShort() const
     return QFileInfo(_logFilename).fileName();
 }
 
-void LogReplayConfiguration::setLogFilename(const QString &logFilename)
+void LogReplayConfiguration::setLogFilename(const QString& logFilename)
 {
     if (logFilename != _logFilename) {
         _logFilename = logFilename;
@@ -78,7 +79,7 @@ void LogReplayConfiguration::setLogFilename(const QString &logFilename)
 
 /*===========================================================================*/
 
-LogReplayWorker::LogReplayWorker(const LogReplayConfiguration *config, QObject *parent)
+LogReplayWorker::LogReplayWorker(const LogReplayConfiguration* config, QObject* parent)
     : QObject(parent)
     , _logReplayConfig(config)
 {
@@ -310,7 +311,7 @@ bool LogReplayWorker::_loadLogFile()
     return true;
 }
 
-quint64 LogReplayWorker::_parseTimestamp(const QByteArray &bytes)
+quint64 LogReplayWorker::_parseTimestamp(const QByteArray& bytes)
 {
     // Truncated log files can produce a short read; never read past the buffer.
     if (bytes.size() < static_cast<qsizetype>(sizeof(quint64))) {
@@ -328,7 +329,7 @@ quint64 LogReplayWorker::_parseTimestamp(const QByteArray &bytes)
     return timestamp;
 }
 
-quint64 LogReplayWorker::_readNextMavlinkMessage(QByteArray &bytes)
+quint64 LogReplayWorker::_readNextMavlinkMessage(QByteArray& bytes)
 {
     bytes.clear();
 
@@ -352,7 +353,7 @@ quint64 LogReplayWorker::_readNextMavlinkMessage(QByteArray &bytes)
     return 0;
 }
 
-quint64 LogReplayWorker::_seekToNextMavlinkMessage(mavlink_message_t &nextMsg)
+quint64 LogReplayWorker::_seekToNextMavlinkMessage(mavlink_message_t& nextMsg)
 {
     mavlink_reset_channel_status(_mavlinkChannel);
 
@@ -406,8 +407,7 @@ quint64 LogReplayWorker::_findLastTimestamp()
                 // Trailing bytes which don't form a complete MAVLink message (e.g. the log was not
                 // closed cleanly due to a crash or power loss). Ignore them and keep the timestamp
                 // of the last complete message.
-                qCWarning(LogReplayLinkLog)
-                    << "Ignoring trailing bytes at end of log file which do not form a complete MAVLink message";
+                qCWarning(LogReplayLinkLog) << "Ignoring trailing bytes at end of log file which do not form a complete MAVLink message";
             } else {
                 qCWarning(LogReplayLinkLog) << "No complete MAVLink message found in log file";
             }
@@ -422,7 +422,7 @@ quint64 LogReplayWorker::_findLastTimestamp()
 
 /*===========================================================================*/
 
-LogReplayLink::LogReplayLink(SharedLinkConfigurationPtr &config, QObject *parent)
+LogReplayLink::LogReplayLink(SharedLinkConfigurationPtr& config, QObject* parent)
     : LinkInterface(config, parent)
     , _logReplayConfig(qobject_cast<LogReplayConfiguration*>(config.get()))
     , _worker(new LogReplayWorker(_logReplayConfig))
@@ -497,13 +497,13 @@ void LogReplayLink::_onDisconnected()
     }
 }
 
-void LogReplayLink::_onErrorOccurred(const QString &errorString)
+void LogReplayLink::_onErrorOccurred(const QString& errorString)
 {
     qCWarning(LogReplayLinkLog) << "Error:" << errorString;
     emit communicationError(tr("Log Replay Link Error"), tr("Link: %1, %2.").arg(_logReplayConfig->name(), errorString));
 }
 
-void LogReplayLink::_onDataReceived(const QByteArray &data)
+void LogReplayLink::_onDataReceived(const QByteArray& data)
 {
     emit bytesReceived(this, data);
 }

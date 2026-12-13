@@ -48,11 +48,9 @@ int externalModeIndex(const QString& paramName, int value);
 /// Choices for a mode parameter. An external mode is offered under the name the vehicle reports for it, and left out
 /// when nothing is registered in that slot, unless currentValue already selects it. externalNames[n - 1] is External
 /// Mode n's name, empty if unknown.
-QList<Choice> modeChoices(const QString& paramName, const QStringList& enumStrings, const QVariantList& enumValues,
-                          const QStringList& externalNames, int currentValue);
+QList<Choice> modeChoices(const QString& paramName, const QStringList& enumStrings, const QVariantList& enumValues, const QStringList& externalNames, int currentValue);
 
 /// Label of the mode a parameter value selects, as modeChoices shows it. Empty for a value with no choice.
-QString modeName(const QString& paramName, const QStringList& enumStrings, const QVariantList& enumValues,
-                 const QStringList& externalNames, int value);
+QString modeName(const QString& paramName, const QStringList& enumStrings, const QVariantList& enumValues, const QStringList& externalNames, int value);
 
 }  // namespace PX4FlightModeConfig

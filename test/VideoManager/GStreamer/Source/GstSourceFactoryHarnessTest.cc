@@ -13,12 +13,10 @@
 namespace {
 
 /// RTP packets of @p units, payloaded by @p harness from the given unit on, PTS at 30 fps.
-QList<GstBuffer*> payload(GstHarness* harness, const QList<GstTest::AccessUnit>& units, qsizetype first,
-                          qsizetype count)
+QList<GstBuffer*> payload(GstHarness* harness, const QList<GstTest::AccessUnit>& units, qsizetype first, qsizetype count)
 {
     for (qsizetype i = first; i < first + count; ++i) {
-        GstBuffer* const buffer =
-            gst_buffer_new_memdup(units.at(i).bytes.constData(), static_cast<gsize>(units.at(i).bytes.size()));
+        GstBuffer* const buffer = gst_buffer_new_memdup(units.at(i).bytes.constData(), static_cast<gsize>(units.at(i).bytes.size()));
         GST_BUFFER_PTS(buffer) = i * (GST_SECOND / GstTest::kStreamFrameRate);
         (void) gst_harness_push(harness, buffer);
     }
@@ -141,9 +139,7 @@ void GstSourceFactoryHarnessTest::_testParameterSetGateOnDepayloadedStream()
     GstHarness* const payloader = gst_harness_new(h265 ? "rtph265pay" : "rtph264pay");
     const auto teardownPayloader = qScopeGuard([payloader] { gst_harness_teardown(payloader); });
     g_object_set(payloader->element, "config-interval", -1, "pt", 96, nullptr);
-    gst_harness_set_src_caps_str(
-        payloader,
-        qPrintable(QStringLiteral("video/x-%1,stream-format=byte-stream,alignment=au").arg(QLatin1String(codec))));
+    gst_harness_set_src_caps_str(payloader, qPrintable(QStringLiteral("video/x-%1,stream-format=byte-stream,alignment=au").arg(QLatin1String(codec))));
     // A receiver joining mid-GOP: the rest of a GOP whose keyframe it missed, then the next keyframe.
     const QList<GstBuffer*> deltaPackets = payload(payloader, units, 1, 4);
     const QList<GstBuffer*> keyframePackets = payload(payloader, units, 5, 1);
@@ -151,14 +147,10 @@ void GstSourceFactoryHarnessTest::_testParameterSetGateOnDepayloadedStream()
 
     GstHarness* const depayloader = gst_harness_new(h265 ? "rtph265depay" : "rtph264depay");
     const auto teardownDepayloader = qScopeGuard([depayloader] { gst_harness_teardown(depayloader); });
-    gst_harness_set_sink_caps_str(
-        depayloader,
-        qPrintable(QStringLiteral("video/x-%1,stream-format=byte-stream,alignment=au").arg(QLatin1String(codec))));
+    gst_harness_set_sink_caps_str(depayloader, qPrintable(QStringLiteral("video/x-%1,stream-format=byte-stream,alignment=au").arg(QLatin1String(codec))));
     gst_harness_set_src_caps_str(
-        depayloader, qPrintable(QStringLiteral("application/x-rtp,media=video,clock-rate=90000,encoding-name=%1")
-                                    .arg(QLatin1String(h265 ? "H265" : "H264"))));
-    const GStreamer::GstPadPtr depayloaderSrc =
-        GStreamer::adoptPad(gst_element_get_static_pad(depayloader->element, "src"));
+        depayloader, qPrintable(QStringLiteral("application/x-rtp,media=video,clock-rate=90000,encoding-name=%1").arg(QLatin1String(h265 ? "H265" : "H264"))));
+    const GStreamer::GstPadPtr depayloaderSrc = GStreamer::adoptPad(gst_element_get_static_pad(depayloader->element, "src"));
     GStreamer::SourceFactory::gateOnParameterSets(depayloaderSrc.get(), h265);
 
     for (GstBuffer* const packet : deltaPackets) {
@@ -173,8 +165,7 @@ void GstSourceFactoryHarnessTest::_testParameterSetGateOnDepayloadedStream()
     QVERIFY2(first, "the keyframe never left the depayloader");
     GstMapInfo map;
     QVERIFY(gst_buffer_map(first, &map, GST_MAP_READ));
-    const QList<int> types =
-        GstTest::nalTypes(QByteArray(reinterpret_cast<const char*>(map.data), static_cast<qsizetype>(map.size)), h265);
+    const QList<int> types = GstTest::nalTypes(QByteArray(reinterpret_cast<const char*>(map.data), static_cast<qsizetype>(map.size)), h265);
     gst_buffer_unmap(first, &map);
     gst_buffer_unref(first);
     for (const int type : parameterSets) {

@@ -7,23 +7,20 @@
 /// Timestamps from one monotonic clock domain. A zero (or negative) timestamp means "never", and a timestamp later
 /// than now has no age.
 namespace MonotonicClock {
+
 inline uint64_t nowUs()
 {
-    return static_cast<uint64_t>(
-        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch())
-            .count());
+    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
 }
 
 inline int64_t nowMs()
 {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
-        .count();
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
 /// Age of @a timestamp at @a now, both in the same unit; empty for a missing or future timestamp.
 template <typename Rep, typename Period>
-constexpr std::optional<std::chrono::duration<Rep, Period>> age(std::chrono::duration<Rep, Period> timestamp,
-                                                                std::chrono::duration<Rep, Period> now)
+constexpr std::optional<std::chrono::duration<Rep, Period>> age(std::chrono::duration<Rep, Period> timestamp, std::chrono::duration<Rep, Period> now)
 {
     if (timestamp <= timestamp.zero() || timestamp > now) {
         return std::nullopt;
@@ -58,4 +55,5 @@ constexpr bool withinAge(uint64_t timestampUs, uint64_t nowUs, std::chrono::micr
     const auto receiptAge = age(timestampUs, nowUs);
     return receiptAge && *receiptAge <= maximumAge;
 }
+
 }  // namespace MonotonicClock

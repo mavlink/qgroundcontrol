@@ -3,7 +3,7 @@
 #include "MAVLinkLib.h"
 #include "Vehicle.h"
 
-VehicleGeneratorFactGroup::VehicleGeneratorFactGroup(QObject *parent)
+VehicleGeneratorFactGroup::VehicleGeneratorFactGroup(QObject* parent)
     : FactGroup(1000, QStringLiteral(":/json/Vehicle/GeneratorFact.json"), parent)
 {
     _addFact(&_statusFact);
@@ -30,10 +30,10 @@ VehicleGeneratorFactGroup::VehicleGeneratorFactGroup(QObject *parent)
     _runtimeFact.setRawValue(qQNaN());
     _timeMaintenanceFact.setRawValue(qQNaN());
 
-    (void) connect(status(), &Fact::rawValueChanged, this,& VehicleGeneratorFactGroup::_updateGeneratorFlags);
+    (void) connect(status(), &Fact::rawValueChanged, this, &VehicleGeneratorFactGroup::_updateGeneratorFlags);
 }
 
-void VehicleGeneratorFactGroup::handleMessage(Vehicle *vehicle, const mavlink_message_t &message)
+void VehicleGeneratorFactGroup::handleMessage(Vehicle* vehicle, const mavlink_message_t& message)
 {
     Q_UNUSED(vehicle);
 
@@ -46,7 +46,7 @@ void VehicleGeneratorFactGroup::handleMessage(Vehicle *vehicle, const mavlink_me
     }
 }
 
-void VehicleGeneratorFactGroup::_handleGeneratorStatus(const mavlink_message_t &message)
+void VehicleGeneratorFactGroup::_handleGeneratorStatus(const mavlink_message_t& message)
 {
     mavlink_generator_status_t generator{};
     mavlink_msg_generator_status_decode(&message, &generator);
@@ -66,7 +66,7 @@ void VehicleGeneratorFactGroup::_handleGeneratorStatus(const mavlink_message_t &
     _setTelemetryAvailable(true);
 }
 
-void VehicleGeneratorFactGroup::_updateGeneratorFlags(const QVariant &value)
+void VehicleGeneratorFactGroup::_updateGeneratorFlags(const QVariant& value)
 {
     const int statusFlag = value.toInt();
     if (statusFlag == _prevFlag) {

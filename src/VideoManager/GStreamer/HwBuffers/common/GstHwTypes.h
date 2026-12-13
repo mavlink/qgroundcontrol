@@ -35,22 +35,22 @@ inline constexpr std::size_t kPathCount = static_cast<std::size_t>(HwVideoBuffer
 constexpr const char* toString(HwVideoBufferPath path) noexcept
 {
     switch (path) {
-        case HwVideoBufferPath::None:
-            return "CPU";
-        case HwVideoBufferPath::DmaBuf:
-            return "DMABuf";
-        case HwVideoBufferPath::GlMemory:
-            return "GL";
-        case HwVideoBufferPath::D3D11:
-            return "D3D11";
-        case HwVideoBufferPath::D3D12:
-            return "D3D12";
-        case HwVideoBufferPath::IOSurface:
-            return "IOSurface";
-        case HwVideoBufferPath::AHardwareBuffer:
-            return "AHWBuf";
-        case HwVideoBufferPath::Count:
-            break;
+    case HwVideoBufferPath::None:
+        return "CPU";
+    case HwVideoBufferPath::DmaBuf:
+        return "DMABuf";
+    case HwVideoBufferPath::GlMemory:
+        return "GL";
+    case HwVideoBufferPath::D3D11:
+        return "D3D11";
+    case HwVideoBufferPath::D3D12:
+        return "D3D12";
+    case HwVideoBufferPath::IOSurface:
+        return "IOSurface";
+    case HwVideoBufferPath::AHardwareBuffer:
+        return "AHWBuf";
+    case HwVideoBufferPath::Count:
+        break;
     }
     return "Unknown";
 }

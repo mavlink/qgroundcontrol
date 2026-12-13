@@ -15,8 +15,7 @@ QGC_LOGGING_CATEGORY(UnitTestListLog, "Test.UnitTestList")
 
 namespace QGCUnitTest {
 
-int runTests(const QStringList& unitTests, int iterations, const QString& outputFile, TestLabels labelFilter,
-             TestShard shard)
+int runTests(const QStringList& unitTests, int iterations, const QString& outputFile, TestLabels labelFilter, TestShard shard)
 {
     // Serve synthetic tiles on tile cache misses so no test ever hits the network
     UnitTestTileGenerator::install();
@@ -59,8 +58,7 @@ int runTests(const QStringList& unitTests, int iterations, const QString& output
 
         if (failures == 0) {
             if (iterations > 1) {
-                qCDebug(UnitTestListLog).noquote()
-                    << QString("ALL TESTS PASSED (iteration %1/%2)").arg(i + 1).arg(iterations);
+                qCDebug(UnitTestListLog).noquote() << QString("ALL TESTS PASSED (iteration %1/%2)").arg(i + 1).arg(iterations);
             } else {
                 qCDebug(UnitTestListLog) << "ALL TESTS PASSED";
             }
@@ -78,8 +76,7 @@ int runTests(const QStringList& unitTests, int iterations, const QString& output
     return result;
 }
 
-int runLightweightTests(const QStringList& unitTests, int iterations, const QString& outputFile,
-                        TestLabels labelFilter)
+int runLightweightTests(const QStringList& unitTests, int iterations, const QString& outputFile, TestLabels labelFilter)
 {
     if (!QCoreApplication::instance()) {
         qCWarning(UnitTestListLog) << "runLightweightTests called with no QCoreApplication instance";
@@ -102,9 +99,7 @@ int runLightweightTests(const QStringList& unitTests, int iterations, const QStr
             }
         }
         if (!nonLightweight.isEmpty()) {
-            qCWarning(UnitTestListLog)
-                << "Requested test(s) are not lightweight (must run on the full-app path):"
-                << nonLightweight.join(QStringLiteral(", "));
+            qCWarning(UnitTestListLog) << "Requested test(s) are not lightweight (must run on the full-app path):" << nonLightweight.join(QStringLiteral(", "));
             return -static_cast<int>(nonLightweight.size());
         }
     }
@@ -199,8 +194,7 @@ int handleTestOptions(const QGCCommandLineParser::CommandLineParseResult& args)
     // Handle --list-tests
     if (args.listTests) {
         const QStringList tests = registeredTestNames(labelFilter);
-        const QString filterDesc =
-            labelFilter != TestLabels() ? QString(" matching %1").arg(labelsToString(labelFilter)) : QString();
+        const QString filterDesc = labelFilter != TestLabels() ? QString(" matching %1").arg(labelsToString(labelFilter)) : QString();
 
         qCInfo(UnitTestListLog).noquote() << QString("Available unit tests%1: %2").arg(filterDesc).arg(tests.count());
 
@@ -219,29 +213,27 @@ int handleTestOptions(const QGCCommandLineParser::CommandLineParseResult& args)
         const QStringList testsToRun = args.unitTests.isEmpty() ? registeredTestNames(labelFilter) : args.unitTests;
         const int testCount = testsToRun.count();
 
-        const QString filterDesc =
-            labelFilter != TestLabels() ? QString(" %1").arg(labelsToString(labelFilter)) : QString();
+        const QString filterDesc = labelFilter != TestLabels() ? QString(" %1").arg(labelsToString(labelFilter)) : QString();
 
         qCInfo(UnitTestListLog).noquote() << QString("Running %1 unit test(s)%2...").arg(testCount).arg(filterDesc);
 
         QElapsedTimer timer;
         timer.start();
 
-        const int stressIterations =
-            args.stressUnitTests
-                ? static_cast<int>(args.stressUnitTestsCount > 0 ? args.stressUnitTestsCount : kStressIterations)
-                : 1;
+        // clang-format off
+        const int stressIterations = args.stressUnitTests
+                                         ? static_cast<int>(args.stressUnitTestsCount > 0 ? args.stressUnitTestsCount : kStressIterations)
+                                         : 1;
+        // clang-format on
 
         const TestShard shard{args.unitTestShardIndex, args.unitTestShardCount};
-        const int exitCode =
-            runTests(args.unitTests, stressIterations, args.unitTestOutput.value_or(QString()), labelFilter, shard);
+        const int exitCode = runTests(args.unitTests, stressIterations, args.unitTestOutput.value_or(QString()), labelFilter, shard);
 
         const qint64 elapsed = timer.elapsed();
         if (exitCode == 0) {
             qCInfo(UnitTestListLog).noquote() << QString("All %1 test(s) passed in %2 ms").arg(testCount).arg(elapsed);
         } else {
-            qCWarning(UnitTestListLog).noquote()
-                << QString("%1 test(s) failed (ran in %2 ms)").arg(-exitCode).arg(elapsed);
+            qCWarning(UnitTestListLog).noquote() << QString("%1 test(s) failed (ran in %2 ms)").arg(-exitCode).arg(elapsed);
         }
         return exitCode;
     }

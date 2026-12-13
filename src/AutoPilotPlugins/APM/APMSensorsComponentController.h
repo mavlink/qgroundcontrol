@@ -1,12 +1,12 @@
 #pragma once
 
+#include <QtCore/QObject>
+#include <QtQmlIntegration/QtQmlIntegration>
+#include <QtQuick/QQuickItem>
+
 #include "FactPanelController.h"
 #include "QGCMAVLink.h"
 #include "QGCMAVLinkTypes.h"
-
-#include <QtCore/QObject>
-#include <QtQuick/QQuickItem>
-#include <QtQmlIntegration/QtQmlIntegration>
 
 class APMSensorsComponent;
 class LinkInterface;
@@ -62,7 +62,7 @@ class APMSensorsComponentController : public FactPanelController
     // clang-format on
 
 public:
-    explicit APMSensorsComponentController(QObject *parent = nullptr);
+    explicit APMSensorsComponentController(QObject* parent = nullptr);
     ~APMSensorsComponentController();
 
     Q_INVOKABLE void calibrateCompass();
@@ -110,27 +110,27 @@ signals:
     void setAllCalButtonsEnabled(bool enabled);
 
 private slots:
-    void _handleTextMessage(quint32 sysid, int componentid, int severity, const QString& text,
-                            const QString& description);
-    void _mavlinkMessageReceived(LinkInterface *link, const mavlink_message_t &message);
+    void _handleTextMessage(quint32 sysid, int componentid, int severity, const QString& text, const QString& description);
+    void _mavlinkMessageReceived(LinkInterface* link, const mavlink_message_t& message);
     void _mavCommandResult(quint32 vehicleId, int component, int command, int result, int failureCode);
 
 private:
     void _startLogCalibration();
     void _startVisualCalibration();
     /// Appends the specified text to the status log area in the ui
-    void _appendStatusLog(const QString &text);
+    void _appendStatusLog(const QString& text);
     void _refreshParams();
     void _hideAllCalAreas();
     void _resetInternalState();
-    void _handleCommandAck(const mavlink_message_t &message);
-    void _handleMagCalProgress(const mavlink_message_t &message);
-    void _handleMagCalReport(const mavlink_message_t &message);
-    bool _handleCmdLongAccelcalVehiclePos(const mavlink_command_long_t &commandLong);
-    void _handleCommandLong(const mavlink_message_t &message);
+    void _handleCommandAck(const mavlink_message_t& message);
+    void _handleMagCalProgress(const mavlink_message_t& message);
+    void _handleMagCalReport(const mavlink_message_t& message);
+    bool _handleCmdLongAccelcalVehiclePos(const mavlink_command_long_t& commandLong);
+    void _handleCommandLong(const mavlink_message_t& message);
     void _restorePreviousCompassCalFitness();
 
-    enum StopCalibrationCode {
+    enum StopCalibrationCode
+    {
         StopCalibrationSuccess,
         StopCalibrationSuccessShowLog,
         StopCalibrationFailed,
@@ -144,13 +144,13 @@ private:
 
     void _updateAndEmitShowOrientationCalArea(bool show);
 
-    APMSensorsComponent *_sensorsComponent = nullptr;
+    APMSensorsComponent* _sensorsComponent = nullptr;
 
-    QQuickItem *_statusLog = nullptr;
-    QQuickItem *_progressBar = nullptr;
-    QQuickItem *_nextButton = nullptr;
-    QQuickItem *_cancelButton = nullptr;
-    QQuickItem *_orientationCalAreaHelpText = nullptr;
+    QQuickItem* _statusLog = nullptr;
+    QQuickItem* _progressBar = nullptr;
+    QQuickItem* _nextButton = nullptr;
+    QQuickItem* _cancelButton = nullptr;
+    QQuickItem* _orientationCalAreaHelpText = nullptr;
 
     bool _showOrientationCalArea = false;
 
@@ -163,46 +163,70 @@ private:
     /// True while waiting for the pre-start MAV_CMD_DO_CANCEL_MAG_CAL ack; START is sent from
     /// the ack handler so stale messages can't race into the new calibration session.
     bool _magCalCancelBeforeStartPending = false;
-    uint8_t _magCalCompassBits = 0; ///< Compasses to calibrate, sent with the deferred START
+    uint8_t _magCalCompassBits = 0;  ///< Compasses to calibrate, sent with the deferred START
 
     uint8_t _rgCompassCalProgress[3];
     bool _rgCompassCalComplete[3];
     bool _rgCompassCalSucceeded[3];
     float _rgCompassCalFitness[3];
 
-    bool _orientationCalDownSideDone = false;;
-    bool _orientationCalUpsideDownSideDone = false;;
-    bool _orientationCalLeftSideDone = false;;
-    bool _orientationCalRightSideDone = false;;
-    bool _orientationCalNoseDownSideDone = false;;
-    bool _orientationCalTailDownSideDone = false;;
+    bool _orientationCalDownSideDone = false;
+    ;
+    bool _orientationCalUpsideDownSideDone = false;
+    ;
+    bool _orientationCalLeftSideDone = false;
+    ;
+    bool _orientationCalRightSideDone = false;
+    ;
+    bool _orientationCalNoseDownSideDone = false;
+    ;
+    bool _orientationCalTailDownSideDone = false;
+    ;
 
-    bool _orientationCalDownSideVisible = false;;
-    bool _orientationCalUpsideDownSideVisible = false;;
-    bool _orientationCalLeftSideVisible = false;;
-    bool _orientationCalRightSideVisible = false;;
-    bool _orientationCalNoseDownSideVisible = false;;
-    bool _orientationCalTailDownSideVisible = false;;
+    bool _orientationCalDownSideVisible = false;
+    ;
+    bool _orientationCalUpsideDownSideVisible = false;
+    ;
+    bool _orientationCalLeftSideVisible = false;
+    ;
+    bool _orientationCalRightSideVisible = false;
+    ;
+    bool _orientationCalNoseDownSideVisible = false;
+    ;
+    bool _orientationCalTailDownSideVisible = false;
+    ;
 
-    bool _orientationCalDownSideInProgress = false;;
-    bool _orientationCalUpsideDownSideInProgress = false;;
-    bool _orientationCalLeftSideInProgress = false;;
-    bool _orientationCalRightSideInProgress = false;;
-    bool _orientationCalNoseDownSideInProgress = false;;
-    bool _orientationCalTailDownSideInProgress = false;;
+    bool _orientationCalDownSideInProgress = false;
+    ;
+    bool _orientationCalUpsideDownSideInProgress = false;
+    ;
+    bool _orientationCalLeftSideInProgress = false;
+    ;
+    bool _orientationCalRightSideInProgress = false;
+    ;
+    bool _orientationCalNoseDownSideInProgress = false;
+    ;
+    bool _orientationCalTailDownSideInProgress = false;
+    ;
 
-    bool _orientationCalDownSideRotate = false;;
-    bool _orientationCalUpsideDownSideRotate = false;;
-    bool _orientationCalLeftSideRotate = false;;
-    bool _orientationCalRightSideRotate = false;;
-    bool _orientationCalNoseDownSideRotate = false;;
-    bool _orientationCalTailDownSideRotate = false;;
+    bool _orientationCalDownSideRotate = false;
+    ;
+    bool _orientationCalUpsideDownSideRotate = false;
+    ;
+    bool _orientationCalLeftSideRotate = false;
+    ;
+    bool _orientationCalRightSideRotate = false;
+    ;
+    bool _orientationCalNoseDownSideRotate = false;
+    ;
+    bool _orientationCalTailDownSideRotate = false;
+    ;
 
     bool _waitingForCancel = false;
 
     bool _restoreCompassCalFitness = false;
     float _previousCompassCalFitness = 0.;
-    static constexpr const char *_compassCalFitnessParam = "COMPASS_CAL_FIT";
+    static constexpr const char* _compassCalFitnessParam = "COMPASS_CAL_FIT";
 
     static constexpr int _supportedFirmwareCalVersion = 2;
 };

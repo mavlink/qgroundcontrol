@@ -32,10 +32,10 @@
 using namespace GPSTest;
 
 namespace {
+
 /// The toolbar indicator in @a window without a vehicle, with @a inputs replacing the application state it shows; null
 /// on failure, with the reason in the engine's lastError().
-std::unique_ptr<QObject> createIndicator(GPSTest::QmlEngine& engine, const GPSTest::QmlWindowFixture& window,
-                                         QVariantMap inputs = {})
+std::unique_ptr<QObject> createIndicator(GPSTest::QmlEngine& engine, const GPSTest::QmlWindowFixture& window, QVariantMap inputs = {})
 {
     inputs.insert(QStringLiteral("parent"), QVariant::fromValue(window.contentItem()));
     inputs.insert(QStringLiteral("_activeVehicle"), QVariant::fromValue(static_cast<QObject*>(nullptr)));
@@ -44,8 +44,7 @@ std::unique_ptr<QObject> createIndicator(GPSTest::QmlEngine& engine, const GPSTe
 
 /// The indicator's drawer page in @a window for @a vehicle, laid out for a 640 pixel drawer unless @a inputs give an
 /// availableWidth; null on failure, with the reason in the engine's lastError().
-std::unique_ptr<QObject> createIndicatorPage(GPSTest::QmlEngine& engine, const GPSTest::QmlWindowFixture& window,
-                                             Vehicle* vehicle, QVariantMap inputs = {})
+std::unique_ptr<QObject> createIndicatorPage(GPSTest::QmlEngine& engine, const GPSTest::QmlWindowFixture& window, Vehicle* vehicle, QVariantMap inputs = {})
 {
     inputs.insert(QStringLiteral("parent"), QVariant::fromValue(window.contentItem()));
     inputs.insert(QStringLiteral("activeVehicle"), QVariant::fromValue(vehicle));
@@ -59,6 +58,7 @@ QColor colorOf(const QObject* item)
 {
     return item->property("color").value<QColor>();
 }
+
 }  // namespace
 
 void GPSIndicatorTest::_pagePanelUsesApplicationReceiver()
@@ -100,8 +100,7 @@ void GPSIndicatorTest::_pageFitsWidth()
 
     GPSTest::QmlWindowFixture window(width, 800);
     GPSTest::QmlEngine engine;
-    std::unique_ptr<QObject> page =
-        createIndicatorPage(engine, window, nullptr, {{QStringLiteral("availableWidth"), width}});
+    std::unique_ptr<QObject> page = createIndicatorPage(engine, window, nullptr, {{QStringLiteral("availableWidth"), width}});
     QVERIFY2(page, qPrintable(engine.lastError()));
     auto* item = qobject_cast<QQuickItem*>(page.get());
     QVERIFY(item);
@@ -136,8 +135,7 @@ void GPSIndicatorTest::_pageFitsWidth()
 
     // Expanded, the page shows the receiver settings within its width.
     QVERIFY(page->setProperty("expanded", true));
-    QTRY_VERIFY_WITH_TIMEOUT(page->findChild<QQuickItem*>(QStringLiteral("gpsReceiverSettings")),
-                             TestTimeout::shortMs());
+    QTRY_VERIFY_WITH_TIMEOUT(page->findChild<QQuickItem*>(QStringLiteral("gpsReceiverSettings")), TestTimeout::shortMs());
     auto* panel = page->findChild<QQuickItem*>(QStringLiteral("gpsReceiverSettings"));
     auto* connect = page->findChild<QQuickItem*>(QStringLiteral("rtkConnectButton"));
     QVERIFY(connect);
@@ -148,8 +146,7 @@ void GPSIndicatorTest::_pageFitsWidth()
     // Once laid out, the panel has the width the page reserves for it, not the much smaller width its wrapped notes
     // report.
     QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
-    QVERIFY2(qAbs(panel->width() - page->property("_settingsWidth").toReal()) <= 1,
-             qPrintable(QStringLiteral("panel width %1").arg(panel->width())));
+    QVERIFY2(qAbs(panel->width() - page->property("_settingsWidth").toReal()) <= 1, qPrintable(QStringLiteral("panel width %1").arg(panel->width())));
     QTRY_VERIFY_WITH_TIMEOUT(item->width() <= width + 1, TestTimeout::mediumMs());
     QVERIFY(panel->mapRectToItem(item, panel->boundingRect()).right() <= width + 1);
 }
@@ -186,11 +183,7 @@ void GPSIndicatorTest::_pageVehicleMeasurements()
     QVERIFY(gps);
     gps->setLiveUpdates(true);
     // The page shows vehicle GPS status only once the vehicle reports GPS telemetry.
-    gps->handleMessage(&vehicle, GPSTest::gpsRawMessage({.fixType = GPS_FIX_TYPE_3D_FIX,
-                                                         .eph = UINT16_MAX,
-                                                         .epv = UINT16_MAX,
-                                                         .cog = UINT16_MAX,
-                                                         .satellitesVisible = 10}));
+    gps->handleMessage(&vehicle, GPSTest::gpsRawMessage({.fixType = GPS_FIX_TYPE_3D_FIX, .eph = UINT16_MAX, .epv = UINT16_MAX, .cog = UINT16_MAX, .satellitesVisible = 10}));
     QVERIFY(gps->telemetryAvailable());
     gps->hdop()->setRawValue(0.8);
     gps->vdop()->setRawValue(1.2);
@@ -283,12 +276,9 @@ void GPSIndicatorTest::_resilienceIcon_data()
     QTest::addColumn<QByteArray>("authenticationColor");
     // Each icon shows the worse of the two receivers; VehicleGPSFactGroupTest covers how one receiver ranks.
     QTest::newRow("unknown-hidden") << NONE << NONE << NONE << NONE << QByteArray() << QByteArray();
-    QTest::newRow("second-receiver-only") << NONE << 2 << NONE << int(Auth::Initializing)
-                                          << QByteArrayLiteral("colorOrange") << QByteArrayLiteral("colorYellow");
-    QTest::newRow("worse-first") << 3 << 1 << int(Auth::Error) << int(Auth::Ok) << QByteArrayLiteral("colorRed")
-                                 << QByteArrayLiteral("colorRed");
-    QTest::newRow("worse-second") << 1 << 2 << int(Auth::Ok) << int(Auth::Error) << QByteArrayLiteral("colorOrange")
-                                  << QByteArrayLiteral("colorRed");
+    QTest::newRow("second-receiver-only") << NONE << 2 << NONE << int(Auth::Initializing) << QByteArrayLiteral("colorOrange") << QByteArrayLiteral("colorYellow");
+    QTest::newRow("worse-first") << 3 << 1 << int(Auth::Error) << int(Auth::Ok) << QByteArrayLiteral("colorRed") << QByteArrayLiteral("colorRed");
+    QTest::newRow("worse-second") << 1 << 2 << int(Auth::Ok) << int(Auth::Error) << QByteArrayLiteral("colorOrange") << QByteArrayLiteral("colorRed");
 }
 
 void GPSIndicatorTest::_resilienceIcon()
@@ -307,9 +297,8 @@ void GPSIndicatorTest::_resilienceIcon()
     gps2.authenticationState()->setRawValue(authentication2);
     GPSTest::QmlWindowFixture window;
     GPSTest::QmlEngine engine;
-    std::unique_ptr<QObject> indicator = createIndicator(
-        engine, window,
-        {{QStringLiteral("_gps"), QVariant::fromValue(&gps1)}, {QStringLiteral("_gps2"), QVariant::fromValue(&gps2)}});
+    std::unique_ptr<QObject> indicator =
+        createIndicator(engine, window, {{QStringLiteral("_gps"), QVariant::fromValue(&gps1)}, {QStringLiteral("_gps2"), QVariant::fromValue(&gps2)}});
     QVERIFY2(indicator, qPrintable(engine.lastError()));
     const QGCPalette palette;
     const auto verifyIcon = [&](const char* objectName, const QByteArray& color) {
@@ -370,9 +359,8 @@ void GPSIndicatorTest::_showsReceiverWithoutVehicleGPS()
     facts.setLiveUpdates(true);
     GPSTest::QmlWindowFixture window;
     GPSTest::QmlEngine engine;
-    std::unique_ptr<QObject> indicator = createIndicator(engine, window,
-                                                         {{QStringLiteral("_receiver"), QVariant::fromValue(&receiver)},
-                                                          {QStringLiteral("_correctionState"), correctionState}});
+    std::unique_ptr<QObject> indicator =
+        createIndicator(engine, window, {{QStringLiteral("_receiver"), QVariant::fromValue(&receiver)}, {QStringLiteral("_correctionState"), correctionState}});
     QVERIFY2(indicator, qPrintable(engine.lastError()));
     QVERIFY(indicator->property("showIndicator").toBool());
     auto* rtkLabel = indicator->findChild<QObject*>(QStringLiteral("gpsCorrectionsLabel"));
@@ -401,15 +389,14 @@ void GPSIndicatorTest::_receiverAntennaWarning()
     facts.setLiveUpdates(true);
     GPSTest::QmlWindowFixture window;
     GPSTest::QmlEngine engine;
-    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")),
-                                {{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())},
-                                 {QStringLiteral("receiver"), QVariant::fromValue(&receiver)},
-                                 {QStringLiteral("facts"), QVariant::fromValue(&facts)}});
+    auto status = engine.create(
+        GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")),
+        {{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())},
+         {QStringLiteral("receiver"), QVariant::fromValue(&receiver)},
+         {QStringLiteral("facts"), QVariant::fromValue(&facts)}});
     QVERIFY2(status, qPrintable(engine.lastError()));
-    std::unique_ptr<QObject> indicator =
-        createIndicator(engine, window,
-                        {{QStringLiteral("_receiver"), QVariant::fromValue(&receiver)},
-                         {QStringLiteral("_correctionState"), int(GPSCorrectionManager::State::Inactive)}});
+    std::unique_ptr<QObject> indicator = createIndicator(
+        engine, window, {{QStringLiteral("_receiver"), QVariant::fromValue(&receiver)}, {QStringLiteral("_correctionState"), int(GPSCorrectionManager::State::Inactive)}});
     QVERIFY2(indicator, qPrintable(engine.lastError()));
     auto* antenna = status->findChild<QObject*>(QStringLiteral("rtkAntenna"));
     auto* label = indicator->findChild<QObject*>(QStringLiteral("gpsCorrectionsLabel"));
@@ -421,8 +408,7 @@ void GPSIndicatorTest::_receiverAntennaWarning()
     QVERIFY(!antenna->property("visible").toBool());
     QCOMPARE(colorOf(label), palette.textPrimary());
     for (const auto& [state, text, warning] :
-         {std::tuple{GPSIntegrityReport::AntennaState::Ok, QStringLiteral("OK"), false},
-          std::tuple{GPSIntegrityReport::AntennaState::Open, QStringLiteral("Open"), true},
+         {std::tuple{GPSIntegrityReport::AntennaState::Ok, QStringLiteral("OK"), false}, std::tuple{GPSIntegrityReport::AntennaState::Open, QStringLiteral("Open"), true},
           std::tuple{GPSIntegrityReport::AntennaState::Short, QStringLiteral("Short"), true}}) {
         facts.antennaState()->setRawValue(static_cast<int>(state));
         QVERIFY(antenna->property("visible").toBool());

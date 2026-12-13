@@ -63,8 +63,7 @@ signals:
     /// show over it: the current camera's or, when that has none, that of the first other camera that has one; null
     /// when @p current is a thermal stream. @p others are the remaining streams that aren't thermal: the current
     /// camera's first, then the other cameras', in the cameras' order.
-    void streamsChanged(const VehicleVideoStreams::Stream& current, QGCVideoStreamInfo* thermal,
-                        const QList<VehicleVideoStreams::Stream>& others);
+    void streamsChanged(const VehicleVideoStreams::Stream& current, QGCVideoStreamInfo* thermal, const QList<VehicleVideoStreams::Stream>& others);
     void armedChanged(bool armed);
     void communicationLostChanged(bool communicationLost);
 

@@ -146,6 +146,7 @@ void TestDebug::clearMessages()
 }
 
 namespace {
+
 constexpr int kFileCompareBufferSize = 8192;
 constexpr int kMaxTimeoutDebugMessages = 10;
 
@@ -286,8 +287,7 @@ QStringList availableLabelNames()
 UnitTest::UnitTest(QObject* parent)
     : QObject(parent)
     , _expectedLogMessages(std::make_unique<ExpectedLogMessages>())
-{
-}
+{}
 
 UnitTest::~UnitTest()
 {
@@ -394,9 +394,8 @@ bool UnitTest::waitForSignal(QSignalSpy& spy, std::chrono::milliseconds timeout,
     }
 
     const QString displayName = signalName.isEmpty() ? QStringLiteral("<unnamed>") : signalName.toString();
-    qCWarning(UnitTestLog) << "Timeout waiting for signal" << displayName << "in" << currentTestName() << "after"
-                           << waitTimer.elapsed() << "ms (timeout:" << timeout.count() << "ms, count:" << spy.count()
-                           << ")";
+    qCWarning(UnitTestLog) << "Timeout waiting for signal" << displayName << "in" << currentTestName() << "after" << waitTimer.elapsed() << "ms (timeout:" << timeout.count()
+                           << "ms, count:" << spy.count() << ")";
 
     const QString context = TestContext::current();
     if (!context.isEmpty()) {
@@ -420,9 +419,8 @@ bool UnitTest::waitForNoSignal(QSignalSpy& spy, std::chrono::milliseconds timeou
     }
 
     const QString displayName = signalName.isEmpty() ? QStringLiteral("<unnamed>") : signalName.toString();
-    qCWarning(UnitTestLog) << "Unexpected signal" << displayName << "in" << currentTestName() << "after"
-                           << waitTimer.elapsed() << "ms (timeout:" << timeout.count() << "ms, initial:" << initialCount
-                           << ", current:" << spy.count() << ")";
+    qCWarning(UnitTestLog) << "Unexpected signal" << displayName << "in" << currentTestName() << "after" << waitTimer.elapsed() << "ms (timeout:" << timeout.count()
+                           << "ms, initial:" << initialCount << ", current:" << spy.count() << ")";
 
     const QString context = TestContext::current();
     if (!context.isEmpty()) {
@@ -455,9 +453,8 @@ bool UnitTest::waitForSignalCount(QSignalSpy& spy, int expectedCount, std::chron
     }
 
     const QString displayName = signalName.isEmpty() ? QStringLiteral("<unnamed>") : signalName.toString();
-    qCWarning(UnitTestLog) << "Timeout waiting for signal count" << displayName << "in" << currentTestName()
-                           << "after" << waitTimer.elapsed() << "ms (timeout:" << timeout.count() << "ms, expected:"
-                           << expectedCount << ", actual:" << spy.count() << ")";
+    qCWarning(UnitTestLog) << "Timeout waiting for signal count" << displayName << "in" << currentTestName() << "after" << waitTimer.elapsed() << "ms (timeout:" << timeout.count()
+                           << "ms, expected:" << expectedCount << ", actual:" << spy.count() << ")";
 
     const QString context = TestContext::current();
     if (!context.isEmpty()) {
@@ -479,8 +476,8 @@ bool UnitTest::waitForCondition(const std::function<bool()>& condition, std::chr
     }
 
     const QString displayName = conditionName.isEmpty() ? QStringLiteral("<unnamed>") : conditionName.toString();
-    qCWarning(UnitTestLog) << "Timeout waiting for condition" << displayName << "in" << currentTestName() << "after"
-                           << waitTimer.elapsed() << "ms (timeout:" << timeout.count() << "ms)";
+    qCWarning(UnitTestLog) << "Timeout waiting for condition" << displayName << "in" << currentTestName() << "after" << waitTimer.elapsed() << "ms (timeout:" << timeout.count()
+                           << "ms)";
 
     const QString context = TestContext::current();
     if (!context.isEmpty()) {
@@ -517,9 +514,8 @@ bool UnitTest::waitForDeleted(const QPointer<QObject>& objectPtr, std::chrono::m
     }
 
     const QString displayName = objectName.isEmpty() ? QStringLiteral("<unnamed>") : objectName.toString();
-    qCWarning(UnitTestLog) << "Timeout waiting for QObject deletion" << displayName << "in" << currentTestName()
-                           << "after" << waitTimer.elapsed() << "ms (timeout:" << timeout.count()
-                           << "ms, ptr:" << objectPtr.data() << ")";
+    qCWarning(UnitTestLog) << "Timeout waiting for QObject deletion" << displayName << "in" << currentTestName() << "after" << waitTimer.elapsed()
+                           << "ms (timeout:" << timeout.count() << "ms, ptr:" << objectPtr.data() << ")";
 
     const QString context = TestContext::current();
     if (!context.isEmpty()) {
@@ -549,15 +545,15 @@ void UnitTest::settleEventLoopForCleanup(int iterations, int waitMs)
     }
 }
 
-VehicleComponent *UnitTest::findVehicleComponent(Vehicle *vehicle, const QString &name)
+VehicleComponent* UnitTest::findVehicleComponent(Vehicle* vehicle, const QString& name)
 {
     if (!vehicle || !vehicle->autopilotPlugin()) {
         return nullptr;
     }
 
     const QVariantList components = vehicle->autopilotPlugin()->vehicleComponents();
-    for (const QVariant &compVariant : components) {
-        auto *comp = compVariant.value<VehicleComponent *>();
+    for (const QVariant& compVariant : components) {
+        auto* comp = compVariant.value<VehicleComponent*>();
         if (comp && (comp->name() == name)) {
             return comp;
         }
@@ -572,13 +568,11 @@ QStringList UnitTest::testFunctionNames(const QObject* test, TestShard shard)
     const QMetaObject* const metaObject = test->metaObject();
     for (int i = 0; i < metaObject->methodCount(); ++i) {
         const QMetaMethod method = metaObject->method(i);
-        if ((method.access() != QMetaMethod::Private) || (method.parameterCount() != 0) ||
-            (method.returnType() != QMetaType::Void) || (method.methodType() != QMetaMethod::Slot)) {
+        if ((method.access() != QMetaMethod::Private) || (method.parameterCount() != 0) || (method.returnType() != QMetaType::Void) || (method.methodType() != QMetaMethod::Slot)) {
             continue;
         }
         const QByteArray name = method.name();
-        if (name.isEmpty() || name.endsWith("_data") || (name == "initTestCase") || (name == "cleanupTestCase") ||
-            (name == "init") || (name == "cleanup")) {
+        if (name.isEmpty() || name.endsWith("_data") || (name == "initTestCase") || (name == "cleanupTestCase") || (name == "init") || (name == "cleanup")) {
             continue;
         }
         names.append(QString::fromLatin1(name));
@@ -674,15 +668,13 @@ int UnitTest::run(QStringView singleTest, const QString& outputFile, TestLabels 
 
         // Add JUnit XML output if configured
         if (!_outputFile().isEmpty()) {
-            args << "-o"
-                 << (testOutputFileName(_outputFile(), test->objectName(), shard) + QStringLiteral(",junitxml"));
+            args << "-o" << (testOutputFileName(_outputFile(), test->objectName(), shard) + QStringLiteral(",junitxml"));
         }
 
         if (shard.count > 0) {
             const QStringList shardFunctions = testFunctionNames(test, shard);
             if (shardFunctions.isEmpty()) {
-                qCWarning(UnitTestLog) << "Shard" << shard.index << "of" << shard.count << "selects no functions of"
-                                       << test->objectName() << "- lower its SHARDS count";
+                qCWarning(UnitTestLog) << "Shard" << shard.index << "of" << shard.count << "selects no functions of" << test->objectName() << "- lower its SHARDS count";
                 failed++;
                 failedTests.append(test->objectName());
                 ret++;
@@ -770,7 +762,7 @@ int UnitTest::run(QStringView singleTest, const QString& outputFile, TestLabels 
 
 static std::atomic<QtMessageHandler> s_qtestHandler{nullptr};
 
-static void testCaptureHandler(QtMsgType type, const QMessageLogContext &context, const QString &msg)
+static void testCaptureHandler(QtMsgType type, const QMessageLogContext& context, const QString& msg)
 {
     // Capture for unit‑test introspection
     LogManager::captureIfEnabled(type, context, msg);
@@ -796,11 +788,11 @@ void UnitTest::cleanupTestCase()
     // Restore QTest's handler so qExec teardown stays consistent
     const QtMessageHandler prev = s_qtestHandler.exchange(nullptr, std::memory_order_acq_rel);
     if (prev) {
-        (void)qInstallMessageHandler(prev);
+        (void) qInstallMessageHandler(prev);
     }
 }
 
-void UnitTest::expectLogMessage(const char *category, QtMsgType type, const QRegularExpression &pattern)
+void UnitTest::expectLogMessage(const char* category, QtMsgType type, const QRegularExpression& pattern)
 {
     Q_ASSERT_X(category && *category != '\0', "expectLogMessage", "category must not be empty — use the exact Qt logging category string (e.g. \"Utilities.QGCFileHelper\")");
     _expectedLogMessages->pending.append({
@@ -815,7 +807,7 @@ void UnitTest::verifyExpectedLogMessage()
         QFAIL("verifyExpectedLogMessage called with no pending expectLogMessage.");
     }
 
-    auto matches = [](const LogEntry &m, const ExpectedLogMessages::Entry &e) {
+    auto matches = [](const LogEntry& m, const ExpectedLogMessages::Entry& e) {
         if (e.level != m.level) {
             return false;
         }
@@ -844,19 +836,18 @@ void UnitTest::verifyExpectedLogMessage()
         return;
     }
 
-    const QString detail = QStringLiteral("Expected log message was not captured after expectLogMessage. pattern='%1' category='%2'")
-                               .arg(expected.entry.pattern.pattern(),
-                                    expected.entry.category);
+    const QString detail =
+        QStringLiteral("Expected log message was not captured after expectLogMessage. pattern='%1' category='%2'").arg(expected.entry.pattern.pattern(), expected.entry.category);
     _expectedLogMessages->pending.removeFirst();
     QFAIL(qPrintable(detail));
 }
 
-void UnitTest::expectAppMessage(const QRegularExpression &messagePattern)
+void UnitTest::expectAppMessage(const QRegularExpression& messagePattern)
 {
     expectLogMessage("API.QGCApplication.AppMessage", QtDebugMsg, messagePattern);
 }
 
-void UnitTest::ignoreLogMessage(const char *category, QtMsgType type, const QRegularExpression &pattern)
+void UnitTest::ignoreLogMessage(const char* category, QtMsgType type, const QRegularExpression& pattern)
 {
     Q_ASSERT_X(category && *category != '\0', "ignoreLogMessage", "category must not be empty — use the exact Qt logging category string (e.g. \"Utilities.QGCFileHelper\")");
     _expectedLogMessages->ignored.append({LogEntry::fromQtMsgType(type), pattern, QString::fromLatin1(category)});
@@ -878,7 +869,7 @@ void UnitTest::init()
     // showRebootAppMessage() debounces repeats (2 min) across tests — reset so each
     // test deterministically sees its own reboot message. Lightweight harness runs a
     // bare QCoreApplication, hence the cast check.
-    if (auto *app = qobject_cast<QGCApplication *>(QCoreApplication::instance())) {
+    if (auto* app = qobject_cast<QGCApplication*>(QCoreApplication::instance())) {
         app->resetRebootMessageDebounce();
     }
 
@@ -889,38 +880,31 @@ void UnitTest::init()
     // given test's strict-mode capture window is timing-dependent, so without this
     // ignore the warning lands in a random test each full run, causing flaky
     // failures across many vehicle/UI tests. Ignore it globally.
-    ignoreLogMessage("Vehicle.RemoteIDManager", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^GCS GPS error:")));
+    ignoreLogMessage("Vehicle.RemoteIDManager", QtWarningMsg, QRegularExpression(QStringLiteral("^GCS GPS error:")));
 
     // offscreen QPA exposes no GLX/EGL display, so Qt 6.11's QRhiGles2 probe can't
     // create a context and warns; UI tests use the software backend, so it's benign.
-    ignoreLogMessage("default", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^QRhiGles2: Failed to create")));
+    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("^QRhiGles2: Failed to create")));
 
     // QQuickPinchArea declares its own `enabled` property (gesture enable, distinct
     // from QQuickItem::enabled); Qt 6.11's property-cache shadow check warns once per
     // QML engine. A framework quirk, not QGC's — every UI test scene hits it.
-    ignoreLogMessage("qt.qml.propertyCache.append", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("QQuickPinchArea overrides a member")));
+    ignoreLogMessage("qt.qml.propertyCache.append", QtWarningMsg, QRegularExpression(QStringLiteral("QQuickPinchArea overrides a member")));
 
     // QtGraphs warns when a LineSeries is given the GraphsView's own axes (redundant
     // association); cosmetic, the chart still renders. Surfaces in the Analyze charts.
-    ignoreLogMessage("qt.graphs2d.axis.properties", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("axis already associated with")));
+    ignoreLogMessage("qt.graphs2d.axis.properties", QtWarningMsg, QRegularExpression(QStringLiteral("axis already associated with")));
 
     // Platforms without a "Sans Serif" family (macOS) warn once per process on first QML load.
-    ignoreLogMessage("qt.qpa.fonts", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Populating font family aliases")));
+    ignoreLogMessage("qt.qpa.fonts", QtWarningMsg, QRegularExpression(QStringLiteral("Populating font family aliases")));
 
     // On Windows the offscreen QPA's FreeType font database looks for fonts Qt no longer ships in its lib/fonts, and
     // warns once per process when a test first lays out text.
-    ignoreLogMessage("default", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^QFontDatabase: Cannot find font directory")));
+    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("^QFontDatabase: Cannot find font directory")));
 
     // Headless software-GL (xvfb) gives GStreamer no usable X11/EGL GL context, so the
     // GL bridge disables itself and falls back to software decode — by design in tests.
-    ignoreLogMessage("Video.GStreamer.HwBuffers.GstGlBridge", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("GL bridge disabled")));
+    ignoreLogMessage("Video.GStreamer.HwBuffers.GstGlBridge", QtWarningMsg, QRegularExpression(QStringLiteral("GL bridge disabled")));
 
     // Start capturing log messages for this test (cleared from previous test)
     LogManager::clearCapturedMessages();
@@ -946,10 +930,8 @@ void UnitTest::init()
     // (savePath in particular falls back to relative paths under the ctest cwd — the build
     // directory). Tests that mutate settings facts must save and restore them explicitly.
     if (AppSettings* const appSettings = SettingsManager::instance()->appSettings()) {
-        appSettings->offlineEditingFirmwareClass()->setRawValue(
-            appSettings->offlineEditingFirmwareClass()->rawDefaultValue());
-        appSettings->offlineEditingVehicleClass()->setRawValue(
-            appSettings->offlineEditingVehicleClass()->rawDefaultValue());
+        appSettings->offlineEditingFirmwareClass()->setRawValue(appSettings->offlineEditingFirmwareClass()->rawDefaultValue());
+        appSettings->offlineEditingVehicleClass()->setRawValue(appSettings->offlineEditingVehicleClass()->rawDefaultValue());
     }
 }
 
@@ -981,11 +963,17 @@ void UnitTest::cleanup()
             QFAIL(qPrintable(detail));
         }
 
-        auto isIgnored = [this](const LogEntry &m) {
-            for (const auto &e : _expectedLogMessages->ignored) {
-                if (e.level != m.level) continue;
-                if (!e.pattern.match(m.message).hasMatch()) continue;
-                if (e.category != m.category) continue;
+        auto isIgnored = [this](const LogEntry& m) {
+            for (const auto& e : _expectedLogMessages->ignored) {
+                if (e.level != m.level) {
+                    continue;
+                }
+                if (!e.pattern.match(m.message).hasMatch()) {
+                    continue;
+                }
+                if (e.category != m.category) {
+                    continue;
+                }
                 return true;
             }
             return false;
@@ -997,17 +985,17 @@ void UnitTest::cleanup()
             if (_expectedLogMessages->consumedMessageIndices.contains(i)) {
                 continue;
             }
-            const LogEntry &m = allMsgs[i];
+            const LogEntry& m = allMsgs[i];
             if (isIgnored(m)) {
                 continue;
             }
-            const char *lvl = (m.level == LogEntry::Debug)    ? "debug"
-                            : (m.level == LogEntry::Warning)  ? "warning"
-                            : (m.level == LogEntry::Info)     ? "info"
-                            : (m.level == LogEntry::Critical) ? "critical"
-                                                              : "other";
-            strictDetails += QStringLiteral("  [%1][%2] %3\n")
-                                 .arg(QLatin1String(lvl), m.category, m.message);
+            const char* lvl = (m.level == LogEntry::Debug) ? "debug"
+                : (m.level == LogEntry::Warning)           ? "warning"
+                : (m.level == LogEntry::Info)              ? "info"
+                : (m.level == LogEntry::Critical)
+                ? "critical"
+                : "other";
+            strictDetails += QStringLiteral("  [%1][%2] %3\n").arg(QLatin1String(lvl), m.category, m.message);
         }
 
         if (!strictDetails.isEmpty()) {
@@ -1028,8 +1016,7 @@ void UnitTest::dumpFailureContextIfTestFailed(QStringView reason)
     if (reason.isEmpty()) {
         qCWarning(UnitTestLog) << "Failure context dump for" << objectName() << "::" << testFunction;
     } else {
-        qCWarning(UnitTestLog) << "Failure context dump for" << objectName() << "::" << testFunction << "("
-                               << reason.toString() << ")";
+        qCWarning(UnitTestLog) << "Failure context dump for" << objectName() << "::" << testFunction << "(" << reason.toString() << ")";
     }
 
     const QString context = TestContext::current();
@@ -1063,13 +1050,9 @@ QString UnitTest::failureContextSummary() const
     const int vehicleCount = vehicles ? vehicles->count() : 0;
     Vehicle* activeVehicle = vehicleManager ? vehicleManager->activeVehicle() : nullptr;
 
-    lines.append(QStringLiteral("MultiVehicleManager: vehicles=%1 activeVehicle=%2")
-                     .arg(vehicleCount)
-                     .arg(activeVehicle ? QStringLiteral("present") : QStringLiteral("null")));
+    lines.append(QStringLiteral("MultiVehicleManager: vehicles=%1 activeVehicle=%2").arg(vehicleCount).arg(activeVehicle ? QStringLiteral("present") : QStringLiteral("null")));
     if (activeVehicle) {
-        lines.append(QStringLiteral("Active vehicle: id=%1 initialConnectComplete=%2")
-                         .arg(activeVehicle->id())
-                         .arg(activeVehicle->isInitialConnectComplete()));
+        lines.append(QStringLiteral("Active vehicle: id=%1 initialConnectComplete=%2").arg(activeVehicle->id()).arg(activeVehicle->isInitialConnectComplete()));
     }
 
     LinkManager* linkManager = LinkManager::instance();
@@ -1122,8 +1105,7 @@ bool UnitTest::fileCompare(const QString& file1, const QString& file2)
         // Find exact mismatch position for diagnostics
         for (qint64 i = 0; i < size1; ++i) {
             if (m1[i] != m2[i]) {
-                qCWarning(UnitTestLog) << "fileCompare: mismatch at offset" << i << "- got"
-                                       << static_cast<int>(m1[i]) << "expected" << static_cast<int>(m2[i]);
+                qCWarning(UnitTestLog) << "fileCompare: mismatch at offset" << i << "- got" << static_cast<int>(m1[i]) << "expected" << static_cast<int>(m2[i]);
                 return false;
             }
         }
@@ -1138,8 +1120,7 @@ bool UnitTest::fileCompare(const QString& file1, const QString& file2)
         if (buf1 != buf2) {
             for (int i = 0; i < buf1.size() && i < buf2.size(); ++i) {
                 if (buf1[i] != buf2[i]) {
-                    qCWarning(UnitTestLog) << "fileCompare: mismatch at offset" << (offset + i) << "- got"
-                                           << static_cast<int>(buf1[i]) << "expected" << static_cast<int>(buf2[i]);
+                    qCWarning(UnitTestLog) << "fileCompare: mismatch at offset" << (offset + i) << "- got" << static_cast<int>(buf1[i]) << "expected" << static_cast<int>(buf2[i]);
                     return false;
                 }
             }
@@ -1166,8 +1147,7 @@ bool UnitTest::fileContentsEqual(const QString& filePath, const QByteArray& expe
 
     const QByteArray actualContent = file.readAll();
     if (actualContent != expectedContent) {
-        qCWarning(UnitTestLog) << "fileContentsEqual: content mismatch" << "- actual size:" << actualContent.size()
-                               << "expected size:" << expectedContent.size();
+        qCWarning(UnitTestLog) << "fileContentsEqual: content mismatch" << "- actual size:" << actualContent.size() << "expected size:" << expectedContent.size();
         return false;
     }
 

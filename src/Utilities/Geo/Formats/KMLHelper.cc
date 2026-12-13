@@ -1,26 +1,28 @@
 #include "KMLHelper.h"
-#include "KMLSchemaValidator.h"
-#include "QGCLoggingCategory.h"
+
+#include <algorithm>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QFile>
 #include <QtXml/QDomDocument>
 
-#include <algorithm>
+#include "KMLSchemaValidator.h"
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(KMLHelperLog, "Utilities.KMLHelper")
 
-namespace KMLHelper
-{
-    QDomDocument _loadFile(const QString &kmlFile, QString &errorString);
-    bool _parseCoordinateString(const QString &coordinatesString, QList<QGeoCoordinate> &coords, QString &errorString);
-    void _filterVertices(QList<QGeoCoordinate> &vertices, double filterMeters, int minVertices);
-    void _checkAltitudeMode(const QDomNode &geometryNode, const QString &geometryType, int index);
+namespace KMLHelper {
 
-    constexpr const char *_errorPrefix = QT_TRANSLATE_NOOP("KMLHelper", "KML file load failed. %1");
-}
+QDomDocument _loadFile(const QString& kmlFile, QString& errorString);
+bool _parseCoordinateString(const QString& coordinatesString, QList<QGeoCoordinate>& coords, QString& errorString);
+void _filterVertices(QList<QGeoCoordinate>& vertices, double filterMeters, int minVertices);
+void _checkAltitudeMode(const QDomNode& geometryNode, const QString& geometryType, int index);
 
-QDomDocument KMLHelper::_loadFile(const QString &kmlFile, QString &errorString)
+constexpr const char* _errorPrefix = QT_TRANSLATE_NOOP("KMLHelper", "KML file load failed. %1");
+
+}  // namespace KMLHelper
+
+QDomDocument KMLHelper::_loadFile(const QString& kmlFile, QString& errorString)
 {
     errorString.clear();
 
@@ -31,21 +33,23 @@ QDomDocument KMLHelper::_loadFile(const QString &kmlFile, QString &errorString)
     }
 
     if (!file.open(QIODevice::ReadOnly)) {
-        errorString = QCoreApplication::translate("KMLHelper", _errorPrefix).arg(QCoreApplication::translate("KML", "Unable to open file: %1 error: %2").arg(kmlFile, file.errorString()));
+        errorString =
+            QCoreApplication::translate("KMLHelper", _errorPrefix).arg(QCoreApplication::translate("KML", "Unable to open file: %1 error: %2").arg(kmlFile, file.errorString()));
         return QDomDocument();
     }
 
     QDomDocument doc;
     const QDomDocument::ParseResult result = doc.setContent(&file, QDomDocument::ParseOption::Default);
     if (!result) {
-        errorString = QCoreApplication::translate("KMLHelper", _errorPrefix).arg(QCoreApplication::translate("KML", "Unable to parse KML file: %1 error: %2 line: %3").arg(kmlFile).arg(result.errorMessage).arg(result.errorLine));
+        errorString = QCoreApplication::translate("KMLHelper", _errorPrefix)
+                          .arg(QCoreApplication::translate("KML", "Unable to parse KML file: %1 error: %2 line: %3").arg(kmlFile).arg(result.errorMessage).arg(result.errorLine));
         return QDomDocument();
     }
 
     return doc;
 }
 
-bool KMLHelper::_parseCoordinateString(const QString &coordinatesString, QList<QGeoCoordinate> &coords, QString &errorString)
+bool KMLHelper::_parseCoordinateString(const QString& coordinatesString, QList<QGeoCoordinate>& coords, QString& errorString)
 {
     coords.clear();
     const QString simplified = coordinatesString.simplified();
@@ -55,7 +59,7 @@ bool KMLHelper::_parseCoordinateString(const QString &coordinatesString, QList<Q
     }
 
     const QStringList rgCoordinateStrings = simplified.split(' ');
-    for (const QString &coordinateString : rgCoordinateStrings) {
+    for (const QString& coordinateString : rgCoordinateStrings) {
         if (coordinateString.isEmpty()) {
             continue;
         }
@@ -93,7 +97,7 @@ bool KMLHelper::_parseCoordinateString(const QString &coordinatesString, QList<Q
     return true;
 }
 
-void KMLHelper::_filterVertices(QList<QGeoCoordinate> &vertices, double filterMeters, int minVertices)
+void KMLHelper::_filterVertices(QList<QGeoCoordinate>& vertices, double filterMeters, int minVertices)
 {
     if (filterMeters <= 0 || vertices.count() <= minVertices) {
         return;
@@ -109,7 +113,7 @@ void KMLHelper::_filterVertices(QList<QGeoCoordinate> &vertices, double filterMe
     }
 }
 
-void KMLHelper::_checkAltitudeMode(const QDomNode &geometryNode, const QString &geometryType, int index)
+void KMLHelper::_checkAltitudeMode(const QDomNode& geometryNode, const QString& geometryType, int index)
 {
     // Validate altitudeMode using schema-derived rules
     // QGC treats all coordinates as absolute (AMSL), so warn if a different mode is specified
@@ -119,19 +123,18 @@ void KMLHelper::_checkAltitudeMode(const QDomNode &geometryNode, const QString &
         if (mode.isEmpty()) {
             return;
         }
-        const auto *validator = KMLSchemaValidator::instance();
+        const auto* validator = KMLSchemaValidator::instance();
         const QString location = QStringLiteral("(line %1)").arg(altModeNode.lineNumber());
         if (!validator->isValidEnumValue("altitudeModeEnumType", mode)) {
             qCWarning(KMLHelperLog) << geometryType << index << location << "has invalid altitudeMode:" << mode
                                     << "- valid values are:" << validator->validEnumValues("altitudeModeEnumType").join(", ");
         } else if (mode != "absolute") {
-            qCWarning(KMLHelperLog) << geometryType << index << location << "uses altitudeMode:" << mode
-                                    << "- QGC will treat coordinates as absolute (AMSL)";
+            qCWarning(KMLHelperLog) << geometryType << index << location << "uses altitudeMode:" << mode << "- QGC will treat coordinates as absolute (AMSL)";
         }
     }
 }
 
-ShapeFileHelper::ShapeType KMLHelper::determineShapeType(const QString &kmlFile, QString &errorString)
+ShapeFileHelper::ShapeType KMLHelper::determineShapeType(const QString& kmlFile, QString& errorString)
 {
     using ShapeType = ShapeFileHelper::ShapeType;
 
@@ -159,7 +162,7 @@ ShapeFileHelper::ShapeType KMLHelper::determineShapeType(const QString &kmlFile,
     return ShapeType::Error;
 }
 
-int KMLHelper::getEntityCount(const QString &kmlFile, QString &errorString)
+int KMLHelper::getEntityCount(const QString& kmlFile, QString& errorString)
 {
     const QDomDocument domDocument = KMLHelper::_loadFile(kmlFile, errorString);
     if (!errorString.isEmpty()) {
@@ -173,7 +176,7 @@ int KMLHelper::getEntityCount(const QString &kmlFile, QString &errorString)
     return count;
 }
 
-bool KMLHelper::loadPolygonsFromFile(const QString &kmlFile, QList<QList<QGeoCoordinate>> &polygons, QString &errorString, double filterMeters)
+bool KMLHelper::loadPolygonsFromFile(const QString& kmlFile, QList<QList<QGeoCoordinate>>& polygons, QString& errorString, double filterMeters)
 {
     errorString.clear();
     polygons.clear();
@@ -195,36 +198,32 @@ bool KMLHelper::loadPolygonsFromFile(const QString &kmlFile, QList<QList<QGeoCoo
 
         const QDomNode coordinatesNode = polygonNode.namedItem("outerBoundaryIs").namedItem("LinearRing").namedItem("coordinates");
         if (coordinatesNode.isNull()) {
-            qCWarning(KMLHelperLog) << "Polygon" << nodeIdx << QStringLiteral("(line %1)").arg(polygonNode.lineNumber())
-                                    << "missing coordinates node, skipping";
+            qCWarning(KMLHelperLog) << "Polygon" << nodeIdx << QStringLiteral("(line %1)").arg(polygonNode.lineNumber()) << "missing coordinates node, skipping";
             continue;
         }
 
         QList<QGeoCoordinate> rgCoords;
         if (!_parseCoordinateString(coordinatesNode.toElement().text(), rgCoords, errorString)) {
-            qCWarning(KMLHelperLog) << "Polygon" << nodeIdx << QStringLiteral("(line %1)").arg(coordinatesNode.lineNumber())
-                                    << "failed to parse coordinates:" << errorString;
+            qCWarning(KMLHelperLog) << "Polygon" << nodeIdx << QStringLiteral("(line %1)").arg(coordinatesNode.lineNumber()) << "failed to parse coordinates:" << errorString;
             errorString.clear();
             continue;
         }
 
         if (rgCoords.count() < 3) {
-            qCWarning(KMLHelperLog) << "Polygon" << nodeIdx << QStringLiteral("(line %1)").arg(polygonNode.lineNumber())
-                                    << "has fewer than 3 vertices, skipping";
+            qCWarning(KMLHelperLog) << "Polygon" << nodeIdx << QStringLiteral("(line %1)").arg(polygonNode.lineNumber()) << "has fewer than 3 vertices, skipping";
             continue;
         }
 
         // Remove duplicate closing vertex (KML polygons repeat first vertex at end)
-        if (rgCoords.count() > 3 && rgCoords.first().latitude() == rgCoords.last().latitude() &&
-            rgCoords.first().longitude() == rgCoords.last().longitude()) {
+        if (rgCoords.count() > 3 && rgCoords.first().latitude() == rgCoords.last().latitude() && rgCoords.first().longitude() == rgCoords.last().longitude()) {
             rgCoords.removeLast();
         }
 
         // Determine winding, reverse if needed. QGC wants clockwise winding
         double sum = 0;
         for (int i = 0; i < rgCoords.count(); i++) {
-            const QGeoCoordinate &coord1 = rgCoords[i];
-            const QGeoCoordinate &coord2 = rgCoords[(i + 1) % rgCoords.count()];
+            const QGeoCoordinate& coord1 = rgCoords[i];
+            const QGeoCoordinate& coord2 = rgCoords[(i + 1) % rgCoords.count()];
             sum += (coord2.longitude() - coord1.longitude()) * (coord2.latitude() + coord1.latitude());
         }
         if (sum < 0.0) {
@@ -243,7 +242,7 @@ bool KMLHelper::loadPolygonsFromFile(const QString &kmlFile, QList<QList<QGeoCoo
     return true;
 }
 
-bool KMLHelper::loadPolylinesFromFile(const QString &kmlFile, QList<QList<QGeoCoordinate>> &polylines, QString &errorString, double filterMeters)
+bool KMLHelper::loadPolylinesFromFile(const QString& kmlFile, QList<QList<QGeoCoordinate>>& polylines, QString& errorString, double filterMeters)
 {
     errorString.clear();
     polylines.clear();
@@ -265,22 +264,19 @@ bool KMLHelper::loadPolylinesFromFile(const QString &kmlFile, QList<QList<QGeoCo
 
         const QDomNode coordinatesNode = lineStringNode.namedItem("coordinates");
         if (coordinatesNode.isNull()) {
-            qCWarning(KMLHelperLog) << "LineString" << nodeIdx << QStringLiteral("(line %1)").arg(lineStringNode.lineNumber())
-                                    << "missing coordinates node, skipping";
+            qCWarning(KMLHelperLog) << "LineString" << nodeIdx << QStringLiteral("(line %1)").arg(lineStringNode.lineNumber()) << "missing coordinates node, skipping";
             continue;
         }
 
         QList<QGeoCoordinate> rgCoords;
         if (!_parseCoordinateString(coordinatesNode.toElement().text(), rgCoords, errorString)) {
-            qCWarning(KMLHelperLog) << "LineString" << nodeIdx << QStringLiteral("(line %1)").arg(coordinatesNode.lineNumber())
-                                    << "failed to parse coordinates:" << errorString;
+            qCWarning(KMLHelperLog) << "LineString" << nodeIdx << QStringLiteral("(line %1)").arg(coordinatesNode.lineNumber()) << "failed to parse coordinates:" << errorString;
             errorString.clear();
             continue;
         }
 
         if (rgCoords.count() < 2) {
-            qCWarning(KMLHelperLog) << "LineString" << nodeIdx << QStringLiteral("(line %1)").arg(lineStringNode.lineNumber())
-                                    << "has fewer than 2 vertices, skipping";
+            qCWarning(KMLHelperLog) << "LineString" << nodeIdx << QStringLiteral("(line %1)").arg(lineStringNode.lineNumber()) << "has fewer than 2 vertices, skipping";
             continue;
         }
 
@@ -296,7 +292,7 @@ bool KMLHelper::loadPolylinesFromFile(const QString &kmlFile, QList<QList<QGeoCo
     return true;
 }
 
-bool KMLHelper::loadPointsFromFile(const QString &kmlFile, QList<QGeoCoordinate> &points, QString &errorString)
+bool KMLHelper::loadPointsFromFile(const QString& kmlFile, QList<QGeoCoordinate>& points, QString& errorString)
 {
     errorString.clear();
     points.clear();
@@ -318,15 +314,13 @@ bool KMLHelper::loadPointsFromFile(const QString &kmlFile, QList<QGeoCoordinate>
 
         const QDomNode coordinatesNode = pointNode.namedItem("coordinates");
         if (coordinatesNode.isNull()) {
-            qCWarning(KMLHelperLog) << "Point" << nodeIdx << QStringLiteral("(line %1)").arg(pointNode.lineNumber())
-                                    << "missing coordinates node, skipping";
+            qCWarning(KMLHelperLog) << "Point" << nodeIdx << QStringLiteral("(line %1)").arg(pointNode.lineNumber()) << "missing coordinates node, skipping";
             continue;
         }
 
         QList<QGeoCoordinate> coords;
         if (!_parseCoordinateString(coordinatesNode.toElement().text(), coords, errorString)) {
-            qCWarning(KMLHelperLog) << "Point" << nodeIdx << QStringLiteral("(line %1)").arg(coordinatesNode.lineNumber())
-                                    << "failed to parse coordinates:" << errorString;
+            qCWarning(KMLHelperLog) << "Point" << nodeIdx << QStringLiteral("(line %1)").arg(coordinatesNode.lineNumber()) << "failed to parse coordinates:" << errorString;
             errorString.clear();
             continue;
         }

@@ -1,9 +1,10 @@
 #include "GstQgcSinkPolicy.h"
 
 #include <atomic>
-#include <gst/gst.h>
 #include <string_view>
 #include <vector>
+
+#include <gst/gst.h>
 
 #include <QtCore/QByteArray>
 #include <QtCore/QThread>
@@ -30,20 +31,20 @@ constinit std::atomic<int> s_requestedBackend{static_cast<int>(RenderBackend::Un
 RenderBackend fromGraphicsApi(QSGRendererInterface::GraphicsApi api) noexcept
 {
     switch (api) {
-        case QSGRendererInterface::Unknown:
-            return RenderBackend::Unknown;
-        case QSGRendererInterface::OpenGL:
-            return RenderBackend::OpenGL;
-        case QSGRendererInterface::Direct3D11:
-            return RenderBackend::Direct3D11;
-        case QSGRendererInterface::Direct3D12:
-            return RenderBackend::Direct3D12;
-        case QSGRendererInterface::Metal:
-            return RenderBackend::Metal;
-        case QSGRendererInterface::Vulkan:
-            return RenderBackend::Vulkan;
-        default:
-            return RenderBackend::Null;
+    case QSGRendererInterface::Unknown:
+        return RenderBackend::Unknown;
+    case QSGRendererInterface::OpenGL:
+        return RenderBackend::OpenGL;
+    case QSGRendererInterface::Direct3D11:
+        return RenderBackend::Direct3D11;
+    case QSGRendererInterface::Direct3D12:
+        return RenderBackend::Direct3D12;
+    case QSGRendererInterface::Metal:
+        return RenderBackend::Metal;
+    case QSGRendererInterface::Vulkan:
+        return RenderBackend::Vulkan;
+    default:
+        return RenderBackend::Null;
     }
 }
 
@@ -51,18 +52,18 @@ RenderBackend fromGraphicsApi(QSGRendererInterface::GraphicsApi api) noexcept
 RenderBackend fromRhiImplementation(int implementation) noexcept
 {
     switch (static_cast<QRhi::Implementation>(implementation)) {
-        case QRhi::Null:
-            return RenderBackend::Null;
-        case QRhi::OpenGLES2:
-            return RenderBackend::OpenGL;
-        case QRhi::D3D11:
-            return RenderBackend::Direct3D11;
-        case QRhi::D3D12:
-            return RenderBackend::Direct3D12;
-        case QRhi::Metal:
-            return RenderBackend::Metal;
-        case QRhi::Vulkan:
-            return RenderBackend::Vulkan;
+    case QRhi::Null:
+        return RenderBackend::Null;
+    case QRhi::OpenGLES2:
+        return RenderBackend::OpenGL;
+    case QRhi::D3D11:
+        return RenderBackend::Direct3D11;
+    case QRhi::D3D12:
+        return RenderBackend::Direct3D12;
+    case QRhi::Metal:
+        return RenderBackend::Metal;
+    case QRhi::Vulkan:
+        return RenderBackend::Vulkan;
     }
     return RenderBackend::Unknown;
 }
@@ -74,8 +75,7 @@ RenderTarget currentRenderTarget()
 {
     // QQuickWindow::graphicsApi() may apply Qt Quick's settings on first use, so only the GUI thread asks it.
     if (QThread::isMainThread()) {
-        s_requestedBackend.store(static_cast<int>(fromGraphicsApi(QQuickWindow::graphicsApi())),
-                                 std::memory_order_relaxed);
+        s_requestedBackend.store(static_cast<int>(fromGraphicsApi(QQuickWindow::graphicsApi())), std::memory_order_relaxed);
     }
     RenderTarget target{.backend = static_cast<RenderBackend>(s_requestedBackend.load(std::memory_order_relaxed))};
 #if defined(QGC_HAS_ANY_GPU_PATH)
@@ -100,20 +100,20 @@ bool RenderTarget::sharesGlContext() const noexcept
 const char* toString(RenderBackend backend) noexcept
 {
     switch (backend) {
-        case RenderBackend::Unknown:
-            return "unknown";
-        case RenderBackend::Null:
-            return "null";
-        case RenderBackend::OpenGL:
-            return "OpenGL";
-        case RenderBackend::Direct3D11:
-            return "Direct3D11";
-        case RenderBackend::Direct3D12:
-            return "Direct3D12";
-        case RenderBackend::Metal:
-            return "Metal";
-        case RenderBackend::Vulkan:
-            return "Vulkan";
+    case RenderBackend::Unknown:
+        return "unknown";
+    case RenderBackend::Null:
+        return "null";
+    case RenderBackend::OpenGL:
+        return "OpenGL";
+    case RenderBackend::Direct3D11:
+        return "Direct3D11";
+    case RenderBackend::Direct3D12:
+        return "Direct3D12";
+    case RenderBackend::Metal:
+        return "Metal";
+    case RenderBackend::Vulkan:
+        return "Vulkan";
     }
     return "unknown";
 }
@@ -129,8 +129,7 @@ GpuBinPreference parseGpuBinPreference(QByteArrayView value)
         return {.mode = GpuBinMode::GlUpload, .explicitChoice = true};
     }
     if (!choice.isEmpty()) {
-        qCWarning(GstQgcGpuBinLog) << "Unknown QGC_GST_GPU_BIN value" << choice
-                                   << "(expected glupload or dmabuf); using the default bin";
+        qCWarning(GstQgcGpuBinLog) << "Unknown QGC_GST_GPU_BIN value" << choice << "(expected glupload or dmabuf); using the default bin";
     }
     return {.mode = GpuBinMode::DmaBufOrGlUpload};
 #else
@@ -147,8 +146,7 @@ GpuBinPreference gpuBinPreference()
 {
     static const GpuBinPreference preference = [] {
         const GpuBinPreference parsed = parseGpuBinPreference(qgetenv("QGC_GST_GPU_BIN"));
-        qCDebug(GstQgcGpuBinLog).nospace() << "GPU bin preference: " << gpuBinName(parsed.mode) << " ("
-                                           << (parsed.explicitChoice ? "QGC_GST_GPU_BIN" : "default") << ")";
+        qCDebug(GstQgcGpuBinLog).nospace() << "GPU bin preference: " << gpuBinName(parsed.mode) << " (" << (parsed.explicitChoice ? "QGC_GST_GPU_BIN" : "default") << ")";
         return parsed;
     }();
     return preference;
@@ -156,10 +154,7 @@ GpuBinPreference gpuBinPreference()
 
 SinkEnvironment currentSinkEnvironment()
 {
-    return {.target = currentRenderTarget(),
-            .gpuBin = gpuBinPreference(),
-            .dmaBufDisplay = HwBuffers::dmaBufImportDisplay(),
-            .d3d11OpensD3D12 = HwBuffers::d3d11OpensD3D12()};
+    return {.target = currentRenderTarget(), .gpuBin = gpuBinPreference(), .dmaBufDisplay = HwBuffers::dmaBufImportDisplay(), .d3d11OpensD3D12 = HwBuffers::d3d11OpensD3D12()};
 }
 
 GpuBinMode selectGpuBin(GpuBinPreference preference, const RenderTarget& target) noexcept
@@ -171,18 +166,18 @@ GpuBinMode selectGpuBin(GpuBinPreference preference, const RenderTarget& target)
 #endif
     bool suited = true;
     switch (preference.mode) {
-        case GpuBinMode::GlUpload:
-        case GpuBinMode::DmaBufOrGlUpload:
-            suited = target.sharesGlContext();
-            break;
-        case GpuBinMode::DirectDmaBuf:
-            suited = target.isOpenGlOnEgl();
-            break;
-        case GpuBinMode::D3D12Convert:
-            suited = (target.backend == RenderBackend::Direct3D12);
-            break;
-        case GpuBinMode::Passthrough:
-            break;
+    case GpuBinMode::GlUpload:
+    case GpuBinMode::DmaBufOrGlUpload:
+        suited = target.sharesGlContext();
+        break;
+    case GpuBinMode::DirectDmaBuf:
+        suited = target.isOpenGlOnEgl();
+        break;
+    case GpuBinMode::D3D12Convert:
+        suited = (target.backend == RenderBackend::Direct3D12);
+        break;
+    case GpuBinMode::Passthrough:
+        break;
     }
     return (suited || preference.explicitChoice) ? preference.mode : GpuBinMode::Passthrough;
 }
@@ -190,16 +185,16 @@ GpuBinMode selectGpuBin(GpuBinPreference preference, const RenderTarget& target)
 const char* gpuBinName(GpuBinMode mode) noexcept
 {
     switch (mode) {
-        case GpuBinMode::GlUpload:
-            return "glupload";
-        case GpuBinMode::DirectDmaBuf:
-            return "direct DMABuf";
-        case GpuBinMode::DmaBufOrGlUpload:
-            return "DMABuf-or-glupload";
-        case GpuBinMode::D3D12Convert:
-            return "d3d12convert";
-        case GpuBinMode::Passthrough:
-            break;
+    case GpuBinMode::GlUpload:
+        return "glupload";
+    case GpuBinMode::DirectDmaBuf:
+        return "direct DMABuf";
+    case GpuBinMode::DmaBufOrGlUpload:
+        return "DMABuf-or-glupload";
+    case GpuBinMode::D3D12Convert:
+        return "d3d12convert";
+    case GpuBinMode::Passthrough:
+        break;
     }
     return "passthrough";
 }
@@ -213,8 +208,7 @@ bool converterSuitsRenderTarget(const char* pluginName, const char* factoryName,
     return is(factoryName, "d3d11upload") || is(factoryName, "d3d11download");
 }
 
-static_assert(GpuBinMode{} == GpuBinMode::Passthrough,
-              "SinkCapsPolicy::gpuBin's value-initialized default must be Passthrough");
+static_assert(GpuBinMode{} == GpuBinMode::Passthrough, "SinkCapsPolicy::gpuBin's value-initialized default must be Passthrough");
 
 namespace {
 
@@ -274,46 +268,46 @@ std::string gpuMemoryCaps(const SinkCapsPolicy& policy, const std::string& forma
         caps += "; ";
     };
     switch (policy.target.backend) {
-        case RenderBackend::OpenGL:
-            // DMABuf and AHardwareBuffer reach Qt as EGLImages on its EGLDisplay; GLMemory through the GL share group,
-            // which gst-gl joins on EGL and GLX.
-            caps += dmaBufImportCaps(policy, formats);
+    case RenderBackend::OpenGL:
+        // DMABuf and AHardwareBuffer reach Qt as EGLImages on its EGLDisplay; GLMemory through the GL share group,
+        // which gst-gl joins on EGL and GLX.
+        caps += dmaBufImportCaps(policy, formats);
 #if defined(QGC_HAS_GST_GLMEMORY_GPU_PATH)
-            if (policy.target.sharesGlContext() && (policy.gpuBin != GpuBinMode::DirectDmaBuf)) {
-                offer(kGlMemory2D);
-            }
+        if (policy.target.sharesGlContext() && (policy.gpuBin != GpuBinMode::DirectDmaBuf)) {
+            offer(kGlMemory2D);
+        }
 #endif
 #if defined(QGC_HAS_GST_AHARDWAREBUFFER_GPU_PATH)
-            if (policy.target.egl) {
-                offer("video/x-raw(memory:AHardwareBuffer)");
-            }
+        if (policy.target.egl) {
+            offer("video/x-raw(memory:AHardwareBuffer)");
+        }
 #endif
-            break;
-        case RenderBackend::Direct3D11:
+        break;
+    case RenderBackend::Direct3D11:
 #if defined(QGC_HAS_GST_D3D_GPU_PATH)
-            // First: its decoder works on a device of its own, a D3D11Memory one on the device Qt renders with.
-            if (policy.d3d11OpensD3D12) {
-                caps += std::string(kD3D12Memory) + ", format=" + kD3D12DecoderFormats + "; ";
-            }
-            offer("video/x-raw(memory:D3D11Memory)");
+        // First: its decoder works on a device of its own, a D3D11Memory one on the device Qt renders with.
+        if (policy.d3d11OpensD3D12) {
+            caps += std::string(kD3D12Memory) + ", format=" + kD3D12DecoderFormats + "; ";
+        }
+        offer("video/x-raw(memory:D3D11Memory)");
 #endif
-            break;
-        case RenderBackend::Vulkan:
-            // DMA_DRM only, in the layouts Qt's Vulkan device imports: Vulkan needs the modifier, which legacy
-            // memory:DMABuf caps don't carry.
+        break;
+    case RenderBackend::Vulkan:
+        // DMA_DRM only, in the layouts Qt's Vulkan device imports: Vulkan needs the modifier, which legacy
+        // memory:DMABuf caps don't carry.
 #if defined(QGC_HAS_GST_DMABUF_VULKAN_IMPORT)
-            if (policy.dmaBufDisplay) {
-                caps += GstHw::buildVulkanDmaDrmCaps(advertisedFormats(kOfferDmaDrm), &toQtPixelFormat);
-            }
+        if (policy.dmaBufDisplay) {
+            caps += GstHw::buildVulkanDmaDrmCaps(advertisedFormats(kOfferDmaDrm), &toQtPixelFormat);
+        }
 #endif
-            break;
-        case RenderBackend::Direct3D12:
-        case RenderBackend::Metal:
-        case RenderBackend::Null:
-        case RenderBackend::Unknown:
-            // Direct3D12: D3D12Memory only through the D3D12Convert bin (buildSinkCaps). Metal: vtdec's
-            // IOSurface-backed CoreVideo buffers arrive as system memory.
-            break;
+        break;
+    case RenderBackend::Direct3D12:
+    case RenderBackend::Metal:
+    case RenderBackend::Null:
+    case RenderBackend::Unknown:
+        // Direct3D12: D3D12Memory only through the D3D12Convert bin (buildSinkCaps). Metal: vtdec's
+        // IOSurface-backed CoreVideo buffers arrive as system memory.
+        break;
     }
     return caps;
 }

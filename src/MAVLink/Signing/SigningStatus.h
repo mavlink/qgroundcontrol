@@ -20,7 +20,13 @@ struct SigningStatus
     // clang-format on
 
 public:
-    enum class State : uint8_t { Off, Enabling, On, Disabling };
+    enum class State : uint8_t
+    {
+        Off,
+        Enabling,
+        On,
+        Disabling
+    };
     Q_ENUM(State)
 
     State state{State::Off};

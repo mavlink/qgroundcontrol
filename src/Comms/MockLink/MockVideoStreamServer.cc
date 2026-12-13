@@ -38,8 +38,18 @@ constexpr const char* kOpenH264Encoder = "openh264enc complexity=low rate-contro
 constexpr const char* kX264Encoder = "x264enc tune=zerolatency speed-preset=ultrafast bitrate=2000 key-int-max=30";
 // No x265 thread pool: its workers run below normal priority, so they starve while every core is busy, and the
 // stream falls to a few frames a second. One thread at normal priority encodes this stream several times real-time.
-constexpr const char* kH265Encoder =
-    "x265enc tune=zerolatency speed-preset=ultrafast bitrate=2000 key-int-max=30 option-string=pools=none";
+constexpr const char* kH265Encoder = "x265enc tune=zerolatency speed-preset=ultrafast bitrate=2000 key-int-max=30 option-string=pools=none";
+
+// A tone as uncompressed RTP audio (L16), which the rtp plugin both pays and depays, so no audio codec is needed.
+constexpr const char* kTestAudio =
+    "audiotestsrc is-live=true wave=sine ! audio/x-raw,rate=8000,channels=1 ! audioconvert ! "
+    "rtpL16pay name=pay1 pt=97";
+
+bool isRtsp(MockVideoStreamServer::StreamType type)
+{
+    using StreamType = MockVideoStreamServer::StreamType;
+    return (type == StreamType::RtspH264) || (type == StreamType::RtspH265) || (type == StreamType::RtspH264Audio);
+}
 
 // The H.264 encoder description for gst_parse_launch, or nullptr when no H.264 encoder is installed.
 const char* h264Encoder()
@@ -59,8 +69,7 @@ const char* h264Encoder()
 bool gstInitialized()
 {
     if (!gst_is_initialized()) {
-        qCWarning(MockVideoStreamServerLog)
-            << "GStreamer not initialized; QGC's central GStreamer init must run before serving a mock stream";
+        qCWarning(MockVideoStreamServerLog) << "GStreamer not initialized; QGC's central GStreamer init must run before serving a mock stream";
         return false;
     }
     return true;
@@ -79,23 +88,24 @@ bool MockVideoStreamServer::isStreamTypeAvailable(StreamType type)
         return false;
     }
 #ifndef QGC_GST_RTSP_SERVER
-    if ((type == StreamType::RtspH264) || (type == StreamType::RtspH265)) {
+    if (isRtsp(type)) {
         return false;
     }
 #endif
 
     switch (type) {
-        case StreamType::RtpUdpH264:
-        case StreamType::RtspH264:
-            return h264Encoder() != nullptr;
-        case StreamType::MpegTsUdp:
-        case StreamType::MpegTsTcp:
-            // mpegtsmux and h264parse ship in gst-plugins-bad and can be absent even when the encoder is present.
-            return (h264Encoder() != nullptr) && GStreamer::hasElementFactory("mpegtsmux") &&
-                   GStreamer::hasElementFactory("h264parse");
-        case StreamType::RtpUdpH265:
-        case StreamType::RtspH265:
-            return GStreamer::hasElementFactory("x265enc");
+    case StreamType::RtpUdpH264:
+    case StreamType::RtspH264:
+        return h264Encoder() != nullptr;
+    case StreamType::RtspH264Audio:
+        return (h264Encoder() != nullptr) && GStreamer::hasElementFactory("audiotestsrc") && GStreamer::hasElementFactory("audioconvert");
+    case StreamType::MpegTsUdp:
+    case StreamType::MpegTsTcp:
+        // mpegtsmux and h264parse ship in gst-plugins-bad and can be absent even when the encoder is present.
+        return (h264Encoder() != nullptr) && GStreamer::hasElementFactory("mpegtsmux") && GStreamer::hasElementFactory("h264parse");
+    case StreamType::RtpUdpH265:
+    case StreamType::RtspH265:
+        return GStreamer::hasElementFactory("x265enc");
     }
 
     return false;
@@ -110,7 +120,7 @@ bool MockVideoStreamServer::start(StreamType type, const QString& host, quint16 
         return false;
     }
 
-    if ((type == StreamType::RtspH264) || (type == StreamType::RtspH265)) {
+    if (isRtsp(type)) {
 #ifdef QGC_GST_RTSP_SERVER
         const int boundPort = _startRtsp(type, host, port);
         if (boundPort <= 0) {
@@ -129,29 +139,26 @@ bool MockVideoStreamServer::start(StreamType type, const QString& host, quint16 
     QString uri;
     const QString portString = QString::number(port);
     switch (type) {
-        case StreamType::RtpUdpH264:
-            launch = QStringLiteral("%1 ! %2 ! rtph264pay config-interval=1 pt=96 ! udpsink host=%3 port=%4")
-                         .arg(kTestSource, h264Encoder(), host, portString);
-            uri = QStringLiteral("udp://%1:%2").arg(host, portString);
-            break;
-        case StreamType::RtpUdpH265:
-            launch = QStringLiteral("%1 ! %2 ! rtph265pay config-interval=1 pt=96 ! udpsink host=%3 port=%4")
-                         .arg(kTestSource, kH265Encoder, host, portString);
-            uri = QStringLiteral("udp265://%1:%2").arg(host, portString);
-            break;
-        case StreamType::MpegTsUdp:
-            launch = QStringLiteral("%1 ! %2 ! %3 ! mpegtsmux ! udpsink host=%4 port=%5")
-                         .arg(kTestSource, h264Encoder(), kH264InBandHeaders, host, portString);
-            uri = QStringLiteral("mpegts://%1:%2").arg(host, portString);
-            break;
-        case StreamType::MpegTsTcp:
-            launch = QStringLiteral("%1 ! %2 ! %3 ! mpegtsmux ! tcpserversink name=server host=%4 port=%5")
-                         .arg(kTestSource, h264Encoder(), kH264InBandHeaders, host, portString);
-            uri = QStringLiteral("tcp://%1:%2").arg(host, portString);
-            break;
-        case StreamType::RtspH264:
-        case StreamType::RtspH265:
-            return false;  // handled above
+    case StreamType::RtpUdpH264:
+        launch = QStringLiteral("%1 ! %2 ! rtph264pay config-interval=1 pt=96 ! udpsink host=%3 port=%4").arg(kTestSource, h264Encoder(), host, portString);
+        uri = QStringLiteral("udp://%1:%2").arg(host, portString);
+        break;
+    case StreamType::RtpUdpH265:
+        launch = QStringLiteral("%1 ! %2 ! rtph265pay config-interval=1 pt=96 ! udpsink host=%3 port=%4").arg(kTestSource, kH265Encoder, host, portString);
+        uri = QStringLiteral("udp265://%1:%2").arg(host, portString);
+        break;
+    case StreamType::MpegTsUdp:
+        launch = QStringLiteral("%1 ! %2 ! %3 ! mpegtsmux ! udpsink host=%4 port=%5").arg(kTestSource, h264Encoder(), kH264InBandHeaders, host, portString);
+        uri = QStringLiteral("mpegts://%1:%2").arg(host, portString);
+        break;
+    case StreamType::MpegTsTcp:
+        launch = QStringLiteral("%1 ! %2 ! %3 ! mpegtsmux ! tcpserversink name=server host=%4 port=%5").arg(kTestSource, h264Encoder(), kH264InBandHeaders, host, portString);
+        uri = QStringLiteral("tcp://%1:%2").arg(host, portString);
+        break;
+    case StreamType::RtspH264:
+    case StreamType::RtspH265:
+    case StreamType::RtspH264Audio:
+        return false;  // handled above
     }
 
     if (!_startPipeline(launch)) {
@@ -224,10 +231,13 @@ int MockVideoStreamServer::_startRtsp(StreamType type, const QString& host, quin
 
     GstRTSPMountPoints* mounts = gst_rtsp_server_get_mount_points(server);
     GstRTSPMediaFactory* factory = gst_rtsp_media_factory_new();
-    const QString launch =
-        (type == StreamType::RtspH265)
-            ? QStringLiteral("( %1 ! %2 ! rtph265pay name=pay0 pt=96 )").arg(kTestSource, kH265Encoder)
-            : QStringLiteral("( %1 ! %2 ! rtph264pay name=pay0 pt=96 )").arg(kTestSource, h264Encoder());
+    QString launch;
+    if (type == StreamType::RtspH265) {
+        launch = QStringLiteral("( %1 ! %2 ! rtph265pay name=pay0 pt=96 )").arg(kTestSource, kH265Encoder);
+    } else {
+        launch = QStringLiteral("( %1 ! %2 ! rtph264pay name=pay0 pt=96 %3 )")
+                     .arg(kTestSource, h264Encoder(), (type == StreamType::RtspH264Audio) ? QLatin1StringView(kTestAudio) : QLatin1StringView());
+    }
     gst_rtsp_media_factory_set_launch(factory, launch.toUtf8().constData());
     gst_rtsp_media_factory_set_shared(factory, TRUE);
     gst_rtsp_mount_points_add_factory(mounts, "/test", factory);

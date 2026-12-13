@@ -24,14 +24,12 @@ constexpr uint32_t modeGroupBit(int modeGroup)
     return 1u << modeGroup;
 }
 
-constexpr uint32_t AllModeGroups =
-    modeGroupBit(ManualModeGroup) | modeGroupBit(TakeoffModeGroup) | modeGroupBit(MissionModeGroup);
+constexpr uint32_t AllModeGroups = modeGroupBit(ManualModeGroup) | modeGroupBit(TakeoffModeGroup) | modeGroupBit(MissionModeGroup);
 
 /// Writes autopilot events metadata which supports the health and arming check protocol and maps each
 /// mode group to a custom mode.
 /// @return Metadata file path, or an empty string on failure
-QString writeMetadata(const QString& directory, uint32_t manualCustomMode, uint32_t takeoffCustomMode,
-                      uint32_t missionCustomMode);
+QString writeMetadata(const QString& directory, uint32_t manualCustomMode, uint32_t takeoffCustomMode, uint32_t missionCustomMode);
 
 /// Builds the EVENT message sequences of successive health and arming check reports from the autopilot
 class EventStream

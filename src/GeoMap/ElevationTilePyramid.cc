@@ -70,13 +70,11 @@ TileMath::TileKey ElevationTilePyramid::_evictLeastRecentlyUsed()
         }
     }
     if (!TileMath::isValidKey(lruKey)) {
-        qCDebug(GeoMapElevationTilePyramidVerboseLog)
-            << "all resident tiles pinned, growing past cap, tileCount" << _tiles.count();
+        qCDebug(GeoMapElevationTilePyramidVerboseLog) << "all resident tiles pinned, growing past cap, tileCount" << _tiles.count();
         return lruKey;
     }
     // Verbose: fires per insert once the working set is full
-    qCDebug(GeoMapElevationTilePyramidVerboseLog)
-        << "evicting least-recently-used tile" << lruKey << "tileCount" << _tiles.count();
+    qCDebug(GeoMapElevationTilePyramidVerboseLog) << "evicting least-recently-used tile" << lruKey << "tileCount" << _tiles.count();
     _tiles.remove(lruKey);
     _lastUsed.remove(lruKey);
     adjustAncestorCounts(_descendantCounts, lruKey, -1);
@@ -99,9 +97,7 @@ ElevationTilePyramid::View ElevationTilePyramid::bestTileFor(const TileMath::Til
         }
         _lastUsed.insert(candidate, ++_useTick);
         const double scale = 1.0 / (1LL << shift);
-        return View{&it.value(), candidate,
-                    QRectF((key.x - (qint64(candidate.x) << shift)) * scale,
-                           (key.y - (qint64(candidate.y) << shift)) * scale, scale, scale)};
+        return View{&it.value(), candidate, QRectF((key.x - (qint64(candidate.x) << shift)) * scale, (key.y - (qint64(candidate.y) << shift)) * scale, scale, scale)};
     }
     return View{};
 }

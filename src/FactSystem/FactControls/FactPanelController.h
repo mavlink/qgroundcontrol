@@ -28,15 +28,15 @@ class FactPanelController : public QObject
     // clang-format on
 
 public:
-    explicit FactPanelController(QObject *parent = nullptr);
+    explicit FactPanelController(QObject* parent = nullptr);
     virtual ~FactPanelController();
 
-    Q_INVOKABLE Fact *getParameterFact(int componentId, const QString &name, bool reportMissing = true) const;
-    Q_INVOKABLE bool parameterExists(int componentId, const QString &name) const;
+    Q_INVOKABLE Fact* getParameterFact(int componentId, const QString& name, bool reportMissing = true) const;
+    Q_INVOKABLE bool parameterExists(int componentId, const QString& name) const;
 
     /// Queries the vehicle for parameters which were not available on initial download but should be available now.
     /// Signals missingParametersAvailable when done. Only works for MAV_COMP_ID_AUTOPILOT1 parameters.
-    Q_INVOKABLE void getMissingParameters(const QStringList &rgNames);
+    Q_INVOKABLE void getMissingParameters(const QStringList& rgNames);
 
     bool suppressRebootMessage() const { return _rebootMessageSuppressedBy != nullptr; }
 
@@ -49,12 +49,12 @@ signals:
 protected:
     /// Checks for existence of the specified parameters
     ///     @return true: all parameters exists, false: parameters missing and reported
-    bool _allParametersExists(int componentId, const QStringList &names) const;
+    bool _allParametersExists(int componentId, const QStringList& names) const;
 
     /// Report a missing parameter
-    void _reportMissingParameter(int componentId, const QString &name) const;
+    void _reportMissingParameter(int componentId, const QString& name) const;
 
-    Vehicle *_vehicle = nullptr;
+    Vehicle* _vehicle = nullptr;
 
 private slots:
     void _checkForMissingParameters();

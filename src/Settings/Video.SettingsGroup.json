@@ -151,6 +151,15 @@
             "keywords": "rtp,jitter,latency,rtsp,rtx,retransmission,advanced"
         },
         {
+            "name": "audioEnabled",
+            "shortDesc": "Plays the audio of an RTSP video stream.",
+            "longDesc": "Plays the first audio stream an RTSP video stream offers (AAC, Opus, G.711 or another codec GStreamer decodes) on the default audio output, as soon as it arrives rather than in sync with the picture. Audio that can't be decoded or played is left out, and the video goes on. Only the GStreamer backend plays audio, and it doesn't go into recordings. Changing it restarts the video stream.",
+            "type": "bool",
+            "default": false,
+            "label": "Play Audio",
+            "keywords": "audio,sound,rtsp,aac"
+        },
+        {
             "name": "rtspAutoReconnect",
             "shortDesc": "Reconnects a lost or failed video stream of any transport: RTSP, UDP, TCP or MPEG-TS.",
             "longDesc": "Applies to every network video stream, whatever its transport, whether it is the configured source or one a camera announces. When enabled, a stream that is lost or fails reconnects after 1 s, then after waits that double up to 30 s. When disabled, the stream stops after its first failure. USB cameras don't use this setting.",

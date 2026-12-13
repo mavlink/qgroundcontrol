@@ -1,6 +1,8 @@
 #include "GeoTagControllerTest.h"
 
 #include <QtCore/QDir>
+#include <QtCore/QScopedPointer>
+#include <QtCore/QTemporaryDir>
 #include <QtCore/QUrl>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtTest/QSignalSpy>
@@ -11,8 +13,6 @@
 #include "GeoTagController.h"
 #include "GeoTagImageModel.h"
 #include "ULogTestGenerator.h"
-#include <QtCore/QScopedPointer>
-#include <QtCore/QTemporaryDir>
 
 namespace {
 
@@ -234,9 +234,8 @@ void GeoTagControllerTest::_fullGeotaggingTest()
     QTRY_VERIFY_WITH_TIMEOUT(inProgressSpy.count() >= 2, TestTimeout::longMs());
 
     QVERIFY2(controller->errorMessage().isEmpty(), qPrintable(controller->errorMessage()));
-    QVERIFY2(controller->taggedCount() > 0, qPrintable(QString("Expected tagged images, got %1 tagged, %2 skipped")
-                                                           .arg(controller->taggedCount())
-                                                           .arg(controller->skippedCount())));
+    QVERIFY2(
+        controller->taggedCount() > 0, qPrintable(QString("Expected tagged images, got %1 tagged, %2 skipped").arg(controller->taggedCount()).arg(controller->skippedCount())));
 
     // Verify output files exist and have GPS data
     QDir taggedDir(taggedDirPath);
@@ -327,8 +326,7 @@ void GeoTagControllerTest::_previewModeTest()
     QTRY_VERIFY_WITH_TIMEOUT(inProgressSpy.count() >= 2, TestTimeout::longMs());
 
     QVERIFY2(controller->errorMessage().isEmpty(), qPrintable(controller->errorMessage()));
-    QVERIFY2(controller->taggedCount() > 0,
-             qPrintable(QString("Expected tagged images, got %1 tagged").arg(controller->taggedCount())));
+    QVERIFY2(controller->taggedCount() > 0, qPrintable(QString("Expected tagged images, got %1 tagged").arg(controller->taggedCount())));
 
     // Verify no output directory or files were created
     QVERIFY2(!QDir(taggedDirPath).exists(), "Preview mode should not create output directory");

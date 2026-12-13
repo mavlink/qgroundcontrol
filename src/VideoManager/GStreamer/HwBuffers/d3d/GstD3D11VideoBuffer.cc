@@ -6,10 +6,11 @@
 #include <array>
 #include <atomic>
 #include <d3d11.h>
+
 #include <gst/d3d11/gstd3d11.h>
-#include <rhi/qrhi_platform.h>
 
 #include <QtCore/QScopeGuard>
+#include <rhi/qrhi_platform.h>
 
 #include "GstD3D11ContextBridge.h"
 #include "GstD3D11PictureCopy.h"
@@ -41,15 +42,9 @@ public:
     static Device* bridgeDevice() { return GstD3D11ContextBridge::currentDevice(); }
 
     // Compare the wrapped ID3D11Device, not the wrapper: each bridge prime wraps QRhi's device anew.
-    static bool sameDevice(Device* a, Device* b)
-    {
-        return gst_d3d11_device_get_device_handle(a) == gst_d3d11_device_get_device_handle(b);
-    }
+    static bool sameDevice(Device* a, Device* b) { return gst_d3d11_device_get_device_handle(a) == gst_d3d11_device_get_device_handle(b); }
 
-    static Handle* resource(Memory* mem)
-    {
-        return reinterpret_cast<ID3D11Texture2D*>(gst_d3d11_memory_get_resource_handle(mem));
-    }
+    static Handle* resource(Memory* mem) { return reinterpret_cast<ID3D11Texture2D*>(gst_d3d11_memory_get_resource_handle(mem)); }
 
     static guint subresource(Memory* mem, int /*plane*/) { return gst_d3d11_memory_get_subresource_index(mem); }
 
@@ -111,8 +106,7 @@ public:
         // maps it to the CPU for a window on another device and for screenshots.
         D3D11_TEXTURE2D_DESC desc = {};
         _handles[0]->GetDesc(&desc);
-        if (GstHw::texturePadsPicture(QSize(int(desc.Width), int(desc.Height)), _format.frameSize(),
-                                      GstD3D11PictureCopy::hasEvenSizes(desc.Format))) {
+        if (GstHw::texturePadsPicture(QSize(int(desc.Width), int(desc.Height)), _format.frameSize(), GstD3D11PictureCopy::hasEvenSizes(desc.Format))) {
             std::fill_n(_copied.begin(), _count, true);
         }
     }
@@ -159,25 +153,20 @@ public:
 private:
     /// Copies the picture of plane @p plane's array slice or padded texture into a texture of exactly its size (the
     /// decoder's surfaces carry alignment padding, cf. Qt's TextureBridge::copyToSharedTex). AddRef'd; null on failure.
-    ID3D11Texture2D* copyPicture(QRhi& rhi, ID3D11Device* device, ID3D11DeviceContext* context, GstBuffer* buffer,
-                                 int plane, QVideoFrameTexturesUPtr& old)
+    ID3D11Texture2D* copyPicture(QRhi& rhi, ID3D11Device* device, ID3D11DeviceContext* context, GstBuffer* buffer, int plane, QVideoFrameTexturesUPtr& old)
     {
         // One texture holds every plane (NV12, P010), else this plane's texture holds only its own share of the frame.
         const auto* textureDescription = QVideoTextureHelper::textureDescription(_format.pixelFormat());
-        const QSize picture = ((_count > 1) && textureDescription)
-                                  ? textureDescription->rhiPlaneSize(_format.frameSize(), plane, &rhi)
-                                  : _format.frameSize();
+        const QSize picture = ((_count > 1) && textureDescription) ? textureDescription->rhiPlaneSize(_format.frameSize(), plane, &rhi) : _format.frameSize();
 
         // Serializes with GStreamer's own use of this immediate context (the decoder, on the streaming thread).
         auto* memory = reinterpret_cast<GstD3D11Memory*>(gst_buffer_peek_memory(buffer, guint(plane)));
         gst_d3d11_device_lock(memory->device);
         ID3D11Texture2D* const target =
-            GstD3D11PictureCopy::copy(device, context, _handles[std::size_t(plane)], _slices[std::size_t(plane)],
-                                      QRect(QPoint(0, 0), picture), old, plane);
+            GstD3D11PictureCopy::copy(device, context, _handles[std::size_t(plane)], _slices[std::size_t(plane)], QRect(QPoint(0, 0), picture), old, plane);
         gst_d3d11_device_unlock(memory->device);
         if (!target) {
-            QGC_HW_WARN_ONCE(GstD3D11Log,
-                             "mapTextures: CreateTexture2D for the slice copy failed (plane=" << plane << ")");
+            QGC_HW_WARN_ONCE(GstD3D11Log, "mapTextures: CreateTexture2D for the slice copy failed (plane=" << plane << ")");
         }
         return target;
     }
@@ -204,8 +193,7 @@ bool proposePool(GstQuery* query, GstCaps* caps, const GstVideoInfo* vinfo, gsiz
         gst_buffer_pool_config_set_params(config, caps, size, minBuffers, 0);
         gst_buffer_pool_config_add_option(config, GST_BUFFER_POOL_OPTION_VIDEO_META);
         // SHADER_RESOURCE matches the importer's sampled texture.
-        if (GstD3D11AllocationParams* params = gst_d3d11_allocation_params_new(
-                device, vinfo, GST_D3D11_ALLOCATION_FLAG_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0)) {
+        if (GstD3D11AllocationParams* params = gst_d3d11_allocation_params_new(device, vinfo, GST_D3D11_ALLOCATION_FLAG_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0)) {
             gst_buffer_pool_config_set_d3d11_allocation_params(config, params);
             gst_d3d11_allocation_params_free(params);
         }

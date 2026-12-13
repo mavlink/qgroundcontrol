@@ -1,16 +1,17 @@
 #include "QGCFencePolygon.h"
+
 #include "JsonParsing.h"
 
 QGCFencePolygon::QGCFencePolygon(bool inclusion, QObject* parent)
-    : QGCMapPolygon (parent)
-    , _inclusion    (inclusion)
+    : QGCMapPolygon(parent)
+    , _inclusion(inclusion)
 {
     _init();
 }
 
 QGCFencePolygon::QGCFencePolygon(const QGCFencePolygon& other, QObject* parent)
-    : QGCMapPolygon (other, parent)
-    , _inclusion    (other._inclusion)
+    : QGCMapPolygon(other, parent)
+    , _inclusion(other._inclusion)
 {
     _init();
 }

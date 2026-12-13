@@ -140,12 +140,10 @@ void ExifParserTest::_writeAndReadBackTest()
     constexpr double coordTolerance = 0.001;
     constexpr double altTolerance = 0.1;
 
-    QVERIFY2(qAbs(latitude - geotag.coordinate.latitude()) < coordTolerance,
-             qPrintable(QString("Latitude: expected %1, got %2").arg(geotag.coordinate.latitude()).arg(latitude)));
-    QVERIFY2(qAbs(longitude - geotag.coordinate.longitude()) < coordTolerance,
-             qPrintable(QString("Longitude: expected %1, got %2").arg(geotag.coordinate.longitude()).arg(longitude)));
-    QVERIFY2(qAbs(altitude - geotag.coordinate.altitude()) < altTolerance,
-             qPrintable(QString("Altitude: expected %1, got %2").arg(geotag.coordinate.altitude()).arg(altitude)));
+    QVERIFY2(qAbs(latitude - geotag.coordinate.latitude()) < coordTolerance, qPrintable(QString("Latitude: expected %1, got %2").arg(geotag.coordinate.latitude()).arg(latitude)));
+    QVERIFY2(
+        qAbs(longitude - geotag.coordinate.longitude()) < coordTolerance, qPrintable(QString("Longitude: expected %1, got %2").arg(geotag.coordinate.longitude()).arg(longitude)));
+    QVERIFY2(qAbs(altitude - geotag.coordinate.altitude()) < altTolerance, qPrintable(QString("Altitude: expected %1, got %2").arg(geotag.coordinate.altitude()).arg(altitude)));
 }
 
 void ExifParserTest::_writeNegativeCoordinatesTest()

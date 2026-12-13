@@ -35,9 +35,7 @@ public:
     static int long2tileX(QStringView mapType, double lon, int z);
     static int lat2tileY(QStringView mapType, double lat, int z);
 
-    static QGCTileSet getTileCount(int zoom, double topleftLon, double topleftLat,
-                            double bottomRightLon, double bottomRightLat,
-                            QStringView mapType);
+    static QGCTileSet getTileCount(int zoom, double topleftLon, double topleftLat, double bottomRightLon, double bottomRightLat, QStringView mapType);
 
     static const QList<std::shared_ptr<const MapProvider>>& getProviders() { return _providers; }
 

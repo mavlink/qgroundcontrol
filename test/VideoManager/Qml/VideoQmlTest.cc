@@ -275,10 +275,8 @@ void VideoQmlTest::_testDecodingSettingsGroupRestartsStreams()
     // a new backend gives the sources new receivers.
     const auto shownFor = [this, decoderControl, cpuPathControl, decoderFact, cpuPathFact](int backend) {
         const bool taken = _videoSettings->backendTakesDecoderSettings(backend);
-        return (decoderControl->property("visible").toBool() ==
-                (taken && decoderFact->property("userVisible").toBool())) &&
-               (cpuPathControl->property("visible").toBool() ==
-                (taken && cpuPathFact->property("userVisible").toBool()));
+        return (decoderControl->property("visible").toBool() == (taken && decoderFact->property("userVisible").toBool())) &&
+            (cpuPathControl->property("visible").toBool() == (taken && cpuPathFact->property("userVisible").toBool()));
     };
     QVERIFY(shownFor(backendFact->rawValue().toInt()));
 
@@ -292,8 +290,7 @@ void VideoQmlTest::_testDecodingSettingsGroupRestartsStreams()
     // As picking the software decoder in the combo box does.
     QObject* const comboBox = decoderControl->property("comboBox").value<QObject*>();
     QVERIFY(comboBox);
-    const int softwareIndex =
-        decoderFact->enumValues().indexOf(QVariant(static_cast<int>(VideoDecoderOption::Software)));
+    const int softwareIndex = decoderFact->enumValues().indexOf(QVariant(static_cast<int>(VideoDecoderOption::Software)));
     QVERIFY(softwareIndex >= 0);
     QVERIFY(QMetaObject::invokeMethod(comboBox, "activated", Q_ARG(int, softwareIndex)));
     _settle();
@@ -349,8 +346,7 @@ void VideoQmlTest::_testPlaceholderTellsWhyThereIsNoVideo_data()
 
     QTest::newRow("awaited") << int(VideoManager::NoVideoReason::Waiting) << "WAITING FOR VIDEO";
     QTest::newRow("stopped") << int(VideoManager::NoVideoReason::Stopped) << "VIDEO STOPPED";
-    QTest::newRow("disarmed") << int(VideoManager::NoVideoReason::DisabledWhileDisarmed)
-                              << "VIDEO DISABLED WHILE DISARMED";
+    QTest::newRow("disarmed") << int(VideoManager::NoVideoReason::DisabledWhileDisarmed) << "VIDEO DISABLED WHILE DISARMED";
     QTest::newRow("stopped and disarmed") << int(VideoManager::NoVideoReason::Stopped) << "VIDEO STOPPED";
 }
 
@@ -360,8 +356,7 @@ void VideoQmlTest::_testPlaceholderTellsWhyThereIsNoVideo()
     QFETCH(QString, text);
 
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> placeholder = engine.create<QQuickItem>(
-        kPlaceholderQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    const std::unique_ptr<QQuickItem> placeholder = engine.create<QQuickItem>(kPlaceholderQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
     QVERIFY2(placeholder, qPrintable(engine.error()));
     // Items outside a scene are never visible.
     QQuickWindow window;
@@ -386,8 +381,7 @@ void VideoQmlTest::_testPlaceholderTellsWhyThereIsNoVideo()
 void VideoQmlTest::_testQmlVideoOutputRegistersItself()
 {
     InlineQmlEngine engine;
-    std::unique_ptr<QQuickItem> root = engine.create<QQuickItem>(
-        kStreamOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(_videoManager->primaryStream())}});
+    std::unique_ptr<QQuickItem> root = engine.create<QQuickItem>(kStreamOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(_videoManager->primaryStream())}});
     QVERIFY2(root, qPrintable(engine.error()));
     auto* const holder = root->findChild<QQuickItem*>(QStringLiteral("holder"));
     auto* const output = root->findChild<QQuickItem*>(QStringLiteral("output"));
@@ -425,8 +419,7 @@ void VideoQmlTest::_testStreamStatsReachQml()
 {
     VideoStreamController* const stream = _videoManager->primaryStream();
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> group =
-        engine.create<QQuickItem>(kStatsGroupQml, {{QStringLiteral("stream"), QVariant::fromValue(stream)}});
+    const std::unique_ptr<QQuickItem> group = engine.create<QQuickItem>(kStatsGroupQml, {{QStringLiteral("stream"), QVariant::fromValue(stream)}});
     QVERIFY2(group, qPrintable(engine.error()));
     // Items outside a scene are never visible.
     QQuickWindow window;
@@ -529,8 +522,7 @@ void VideoQmlTest::_testStatsGroupShowsCamera()
     VideoStreamController* const cameraSource = _videoManager->_cameraSource;
     UVCCameraController* const camera = _videoManager->uvcCamera();
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> group =
-        engine.create<QQuickItem>(kStatsGroupQml, {{QStringLiteral("stream"), QVariant::fromValue(cameraSource)}});
+    const std::unique_ptr<QQuickItem> group = engine.create<QQuickItem>(kStatsGroupQml, {{QStringLiteral("stream"), QVariant::fromValue(cameraSource)}});
     QVERIFY2(group, qPrintable(engine.error()));
     // Items outside a scene are never visible.
     QQuickWindow window;
@@ -576,8 +568,7 @@ void VideoQmlTest::_testStatsGroupShowsCamera()
 void VideoQmlTest::_testIndicatorReportsMeasuredSource()
 {
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> toolbar = engine.create<QQuickItem>(
-        kIndicatorQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    const std::unique_ptr<QQuickItem> toolbar = engine.create<QQuickItem>(kIndicatorQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
     QVERIFY2(toolbar, qPrintable(engine.error()));
     // Items outside a scene are never visible.
     QQuickWindow window;
@@ -642,8 +633,7 @@ void VideoQmlTest::_testIndicatorReportsMeasuredSource()
 void VideoQmlTest::_testSourceStatsShowMeasuredSources()
 {
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> sourceStats = engine.create<QQuickItem>(
-        kSourceStatsQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    const std::unique_ptr<QQuickItem> sourceStats = engine.create<QQuickItem>(kSourceStatsQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
     QVERIFY2(sourceStats, qPrintable(engine.error()));
     // Items outside a scene are never visible.
     QQuickWindow window;
@@ -692,8 +682,7 @@ void VideoQmlTest::_testSourceStatsShowMeasuredSources()
     // A stream in a tile gets a group too, under its name.
     const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
     const auto other = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
-    _videoManager->_setAdvertisedStreams({current.get(), nullptr, QStringLiteral("Main")}, nullptr,
-                                         {{other.get(), nullptr, QStringLiteral("Gimbal: Wide")}});
+    _videoManager->_setAdvertisedStreams({current.get(), nullptr, QStringLiteral("Main")}, nullptr, {{other.get(), nullptr, QStringLiteral("Gimbal: Wide")}});
     groups = sourceGroups();
     QCOMPARE(groups.size(), 4);
     QCOMPARE(group(3)->property("stream").value<VideoStreamController*>(), _videoManager->_sources.last());
@@ -733,8 +722,7 @@ void VideoQmlTest::_testVideoViewFitsVideo()
     _facts->set(_videoSettings->videoFit(), fitMode);
     _facts->set(_videoSettings->forcedAspectRatio(), forced);
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(
-        kVideoViewQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(kVideoViewQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
     QVERIFY2(view, qPrintable(engine.error()));
     auto* const output = view->findChild<QQuickItem*>(QStringLiteral("videoViewOutput"));
     QVERIFY(output);
@@ -764,8 +752,7 @@ void VideoQmlTest::_testVideoViewFitsVideo()
         QVERIFY2(qAbs(drawn.height() - fitted.height()) < 0.01, qPrintable(QString::number(drawn.height())));
         QVERIFY(QLineF(drawn.center(), QPointF(200, 200)).length() < 0.01);
     } else {
-        QCOMPARE(output->property("fillMode").toInt(),
-                 static_cast<int>(crops ? Qt::KeepAspectRatioByExpanding : Qt::KeepAspectRatio));
+        QCOMPARE(output->property("fillMode").toInt(), static_cast<int>(crops ? Qt::KeepAspectRatioByExpanding : Qt::KeepAspectRatio));
         QCOMPARE(drawn, QRectF(0, 0, 400, 400));
     }
 }
@@ -773,8 +760,7 @@ void VideoQmlTest::_testVideoViewFitsVideo()
 void VideoQmlTest::_testTelemetryOverlayFollowsTelemetry()
 {
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(
-        kVideoViewQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(kVideoViewQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
     QVERIFY2(view, qPrintable(engine.error()));
     // Items outside a scene are never visible.
     QQuickWindow window;
@@ -820,8 +806,7 @@ void VideoQmlTest::_testCameraPinchZoomSteps()
         QVariant sent = 0;
         for (const qreal scale : scales) {
             QVariant next;
-            if (!QMetaObject::invokeMethod(zoom.get(), "_stepToward", Q_RETURN_ARG(QVariant, next),
-                                           Q_ARG(QVariant, scale), Q_ARG(QVariant, sent))) {
+            if (!QMetaObject::invokeMethod(zoom.get(), "_stepToward", Q_RETURN_ARG(QVariant, next), Q_ARG(QVariant, scale), Q_ARG(QVariant, sent))) {
                 return QVariantList({QStringLiteral("invoke failed")});
             }
             sent = next;
@@ -874,20 +859,17 @@ void VideoQmlTest::_testVideoViewPlacesThermalPip()
 void VideoQmlTest::_testVideoViewShowsOtherSourcesInTiles()
 {
     const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
-    const auto thermalInfo =
-        makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal", VIDEO_STREAM_ENCODING_H264, true);
+    const auto thermalInfo = makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal", VIDEO_STREAM_ENCODING_H264, true);
     const auto second = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
     const auto third = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5603");
     _videoManager->_setAdvertisedStreams(
-        {current.get(), nullptr, QStringLiteral("Main")}, thermalInfo.get(),
-        {{second.get(), nullptr, QStringLiteral("Second")}, {third.get(), nullptr, QStringLiteral("Third")}});
+        {current.get(), nullptr, QStringLiteral("Main")}, thermalInfo.get(), {{second.get(), nullptr, QStringLiteral("Second")}, {third.get(), nullptr, QStringLiteral("Third")}});
     _settle();
     VideoStreamController* const secondSource = _videoManager->_sources.at(3);
     FakeVideoReceiver* const secondReceiver = _receiverOf(secondSource);
 
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(
-        kTilesVideoViewQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(kTilesVideoViewQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
     QVERIFY2(view, qPrintable(engine.error()));
     // Items outside a scene are never visible.
     QQuickWindow window;
@@ -913,9 +895,7 @@ void VideoQmlTest::_testVideoViewShowsOtherSourcesInTiles()
     // A press on a tile is the tile's, which the view tells whoever takes the presses over it.
     const auto tileAt = [&view](qreal x, qreal y) {
         QVariant onTile;
-        return QMetaObject::invokeMethod(view.get(), "tileAt", Q_RETURN_ARG(QVariant, onTile), Q_ARG(QVariant, x),
-                                         Q_ARG(QVariant, y)) &&
-               onTile.toBool();
+        return QMetaObject::invokeMethod(view.get(), "tileAt", Q_RETURN_ARG(QVariant, onTile), Q_ARG(QVariant, x), Q_ARG(QVariant, y)) && onTile.toBool();
     };
     QVERIFY(tileAt(tiles->x() + tiles->width() - 1, tiles->y() + 1));
     QVERIFY(!tileAt(tiles->x() + tiles->width() + 1, tiles->y() + 1));
@@ -1006,8 +986,7 @@ void VideoQmlTest::_testTappedTileBecomesMainPicture()
     const UVCCameraController* const uvcCamera = _videoManager->uvcCamera();
 
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(
-        kTilesVideoViewQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(kTilesVideoViewQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
     QVERIFY2(view, qPrintable(engine.error()));
     QQuickWindow window;
     window.resize(800, 400);
@@ -1019,16 +998,14 @@ void VideoQmlTest::_testTappedTileBecomesMainPicture()
     const auto tapTile = [&window, tiles] {
         const QQuickItem* const tile = shownTiles(tiles).value(0);
         if (tile) {
-            QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier,
-                              tile->mapToScene(QPointF(tile->width() / 2, tile->height() / 2)).toPoint());
+            QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, tile->mapToScene(QPointF(tile->width() / 2, tile->height() / 2)).toPoint());
         }
         return tile != nullptr;
     };
 
     // The camera plays in the one tile, the stream in the main picture.
     QCOMPARE(shownTiles(tiles).size(), 1);
-    QCOMPARE(shownTiles(tiles).first()->property("source").value<VideoStreamController*>(),
-             _videoManager->_cameraSource);
+    QCOMPARE(shownTiles(tiles).first()->property("source").value<VideoStreamController*>(), _videoManager->_cameraSource);
     const QPointer<QQuickItem> streamOutput = _primary->videoOutput();
     const QPointer<QQuickItem> cameraOutput = uvcCamera->videoOutput();
     QVERIFY(streamOutput);
@@ -1041,8 +1018,7 @@ void VideoQmlTest::_testTappedTileBecomesMainPicture()
     QVERIFY(_videoManager->isUvc());
     _settle();
     QCOMPARE(shownTiles(tiles).size(), 1);
-    QCOMPARE(shownTiles(tiles).first()->property("source").value<VideoStreamController*>(),
-             _videoManager->primaryStream());
+    QCOMPARE(shownTiles(tiles).first()->property("source").value<VideoStreamController*>(), _videoManager->primaryStream());
     QVERIFY(_primary->videoOutput());
     QVERIFY(_primary->videoOutput() != streamOutput);
     QCOMPARE(_primary->videoOutputChanges, 1);
@@ -1055,8 +1031,7 @@ void VideoQmlTest::_testTappedTileBecomesMainPicture()
     QVERIFY(tapTile());
     QVERIFY(!_videoManager->isUvc());
     _settle();
-    QCOMPARE(shownTiles(tiles).first()->property("source").value<VideoStreamController*>(),
-             _videoManager->_cameraSource);
+    QCOMPARE(shownTiles(tiles).first()->property("source").value<VideoStreamController*>(), _videoManager->_cameraSource);
     QCOMPARE(_primary->videoOutput(), streamOutput.data());
     QVERIFY(uvcCamera->videoOutput());
     QVERIFY(uvcCamera->videoOutput() != streamOutput);
@@ -1068,8 +1043,7 @@ void VideoQmlTest::_testTilesOutlastViewOnItsWayToFullSize()
 {
     const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
     const auto second = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
-    _videoManager->_setAdvertisedStreams({current.get(), nullptr, QStringLiteral("Main")}, nullptr,
-                                         {{second.get(), nullptr, QStringLiteral("Second")}});
+    _videoManager->_setAdvertisedStreams({current.get(), nullptr, QStringLiteral("Main")}, nullptr, {{second.get(), nullptr, QStringLiteral("Second")}});
     _settle();
     const QPointer<VideoReceiver> tileReceiver = _videoManager->_sources.at(3)->receiver();
     QVERIFY(tileReceiver);
@@ -1077,8 +1051,7 @@ void VideoQmlTest::_testTilesOutlastViewOnItsWayToFullSize()
     // The Fly View's video becomes the main view before it has that view's size: it shows its tiles while it still has
     // the room of the picture-in-picture, none.
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> flyView = engine.create<QQuickItem>(
-        kFlyViewVideoQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    const std::unique_ptr<QQuickItem> flyView = engine.create<QQuickItem>(kFlyViewVideoQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
     QVERIFY2(flyView, qPrintable(engine.error()));
     _settle();
 
@@ -1098,8 +1071,7 @@ void VideoQmlTest::_testFlyViewLeavesTapsOnTilesToThem()
     verifyExpectedLogMessage();
 
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> flyView = engine.create<QQuickItem>(
-        kFlyViewVideoQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    const std::unique_ptr<QQuickItem> flyView = engine.create<QQuickItem>(kFlyViewVideoQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
     QVERIFY2(flyView, qPrintable(engine.error()));
     QQuickWindow window;
     window.resize(800, 400);
@@ -1127,8 +1099,7 @@ void VideoQmlTest::_testFlyViewLeavesTapsOnTilesToThem()
 void VideoQmlTest::_testVideoViewReportsClicksAndDrags()
 {
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(
-        kVideoViewQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(kVideoViewQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
     QVERIFY2(view, qPrintable(engine.error()));
     QVERIFY(view->setProperty("interactive", true));
     QQuickWindow window;
@@ -1170,14 +1141,12 @@ void VideoQmlTest::_testVideoViewReportsClicksAndDrags()
 
 void VideoQmlTest::_testThermalDecodesOnlyWhileShown()
 {
-    const auto thermalInfo =
-        makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal", VIDEO_STREAM_ENCODING_H264, true);
+    const auto thermalInfo = makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal", VIDEO_STREAM_ENCODING_H264, true);
     _videoManager->thermalStream()->setStreamInfo(thermalInfo.get());
     QVERIFY(_videoManager->hasThermal());
 
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(
-        kThermalOverlayQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(kThermalOverlayQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
     QVERIFY2(view, qPrintable(engine.error()));
     auto* const camera = view->property("camera").value<QObject*>();
     QVERIFY(camera);
@@ -1205,13 +1174,11 @@ void VideoQmlTest::_testThermalDecodesOnlyWhileShown()
 
 void VideoQmlTest::_testThermalOverlayHasThePicturesShape()
 {
-    const auto thermalInfo =
-        makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal", VIDEO_STREAM_ENCODING_H264, true);
+    const auto thermalInfo = makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal", VIDEO_STREAM_ENCODING_H264, true);
     _videoManager->thermalStream()->setStreamInfo(thermalInfo.get());
 
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(
-        kThermalOverlayQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
+    const std::unique_ptr<QQuickItem> view = engine.create<QQuickItem>(kThermalOverlayQml, {{QStringLiteral("videoManager"), QVariant::fromValue(_videoManager.get())}});
     QVERIFY2(view, qPrintable(engine.error()));
     const auto* const overlay = view->findChild<QQuickItem*>(QStringLiteral("overlay"));
     QVERIFY(overlay);

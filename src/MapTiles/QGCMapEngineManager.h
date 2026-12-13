@@ -73,8 +73,7 @@ public:
     Q_INVOKABLE void selectAll();
     Q_INVOKABLE void selectNone();
     Q_INVOKABLE void startDownload(const QString& name, const QString& mapType);
-    Q_INVOKABLE void updateForCurrentView(double lon0, double lat0, double lon1, double lat1, int minZoom, int maxZoom,
-                                          const QString& mapName);
+    Q_INVOKABLE void updateForCurrentView(double lon0, double lat0, double lon1, double lat1, int minZoom, int maxZoom, const QString& mapName);
 
     Q_INVOKABLE static QString loadSetting(const QString& key, const QString& defaultValue);
     Q_INVOKABLE static QStringList mapTypeList(const QString& provider);
@@ -86,10 +85,7 @@ public:
 #ifdef QGC_UNITTEST_BUILD
     /// Test seam: the network manager handed to tile sets this manager creates (startDownload), so
     /// UI tests download from canned replies instead of the real tile providers
-    void setTileSetNetworkManagerForTest(QNetworkAccessManager* networkManager)
-    {
-        _tileSetNetworkManager = networkManager;
-    }
+    void setTileSetNetworkManagerForTest(QNetworkAccessManager* networkManager) { _tileSetNetworkManager = networkManager; }
 #endif
 
     ImportAction importAction() const { return _importAction; }

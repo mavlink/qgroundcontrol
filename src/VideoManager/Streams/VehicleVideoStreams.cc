@@ -38,8 +38,7 @@ VehicleVideoStreams::VehicleVideoStreams(QObject* parent)
 void VehicleVideoStreams::followActiveVehicle()
 {
     MultiVehicleManager* const multiVehicleManager = MultiVehicleManager::instance();
-    (void) connect(multiVehicleManager, &MultiVehicleManager::activeVehicleChanged, this,
-                   &VehicleVideoStreams::setVehicle);
+    (void) connect(multiVehicleManager, &MultiVehicleManager::activeVehicleChanged, this, &VehicleVideoStreams::setVehicle);
     setVehicle(multiVehicleManager->activeVehicle());
 }
 
@@ -69,8 +68,7 @@ void VehicleVideoStreams::setVehicle(Vehicle* vehicle)
 
     _vehicle = vehicle;
     if (_vehicle) {
-        (void) connect(_vehicle->vehicleLinkManager(), &VehicleLinkManager::communicationLostChanged, this,
-                       &VehicleVideoStreams::communicationLostChanged);
+        (void) connect(_vehicle->vehicleLinkManager(), &VehicleLinkManager::communicationLostChanged, this, &VehicleVideoStreams::communicationLostChanged);
         (void) connect(_vehicle, &Vehicle::armedChanged, this, &VehicleVideoStreams::armedChanged);
         if (QGCCameraManager* const cameraManager = _vehicle->cameraManager()) {
             (void) connect(cameraManager, &QGCCameraManager::streamChanged, this, &VehicleVideoStreams::_readStreams);
@@ -104,8 +102,7 @@ QGeoCoordinate VehicleVideoStreams::position() const
 void VehicleVideoStreams::resumeCurrentStream()
 {
     QGCCameraManager* const cameraManager = _vehicle ? _vehicle->cameraManager() : nullptr;
-    if (MavlinkCameraControlInterface* const camera =
-            cameraManager ? cameraManager->currentCameraInstance() : nullptr) {
+    if (MavlinkCameraControlInterface* const camera = cameraManager ? cameraManager->currentCameraInstance() : nullptr) {
         camera->resumeStream();
     }
 }
@@ -114,8 +111,7 @@ void VehicleVideoStreams::setPlaying(bool playing)
 {
     QGCCameraManager* const cameraManager = _vehicle ? _vehicle->cameraManager() : nullptr;
     // Also the camera that became the current one, or was found, while the video was off.
-    MavlinkCameraControlInterface* const camera =
-        (!playing && cameraManager) ? cameraManager->currentCameraInstance() : nullptr;
+    MavlinkCameraControlInterface* const camera = (!playing && cameraManager) ? cameraManager->currentCameraInstance() : nullptr;
     if (camera == _stoppedCamera) {
         return;
     }
@@ -128,8 +124,7 @@ void VehicleVideoStreams::setPlaying(bool playing)
     }
 }
 
-void VehicleVideoStreams::setExtraStreams(const QList<Stream>& inTiles,
-                                          const QList<const QGCVideoStreamInfo*>& mainStreams)
+void VehicleVideoStreams::setExtraStreams(const QList<Stream>& inTiles, const QList<const QGCVideoStreamInfo*>& mainStreams)
 {
     QGCCameraManager* const cameraManager = _vehicle ? _vehicle->cameraManager() : nullptr;
     if (!cameraManager) {
@@ -182,9 +177,7 @@ void VehicleVideoStreams::_readStreams()
         cameras.prepend(currentCamera);
     }
     const auto advertised = [&cameras](QGCVideoStreamInfo* streamInfo, MavlinkCameraControlInterface* camera) {
-        const QString name = (cameras.size() > 1)
-                                 ? QStringLiteral("%1: %2").arg(camera->modelName(), streamInfo->name())
-                                 : streamInfo->name();
+        const QString name = (cameras.size() > 1) ? QStringLiteral("%1: %2").arg(camera->modelName(), streamInfo->name()) : streamInfo->name();
         return Stream{streamInfo, camera, name};
     };
     QGCVideoStreamInfo* const currentStreamInfo = cameraManager->currentStreamInstance();

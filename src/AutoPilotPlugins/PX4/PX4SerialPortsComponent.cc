@@ -39,8 +39,7 @@ QString PX4SerialPortsComponent::iconResource() const
 
 QUrl PX4SerialPortsComponent::setupSource() const
 {
-    return QUrl::fromUserInput(
-        QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/PX4/PX4SerialPortsComponent.qml"));
+    return QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/PX4/PX4SerialPortsComponent.qml"));
 }
 
 QStringList PX4SerialPortsComponent::summaryChangedTriggerList() const
@@ -57,8 +56,7 @@ QList<VehicleSummaryItem> PX4SerialPortsComponent::summaryItems() const
 {
     QList<PX4SerialPortConfig::Function> functions;
     for (const Fact* const fact : functionFacts(_vehicle->parameterManager())) {
-        functions.append(PX4SerialPortConfig::makeFunction(fact->name(), fact->shortDescription(), fact->enumValues(),
-                                                           fact->enumStrings(), fact->rawValue().toInt()));
+        functions.append(PX4SerialPortConfig::makeFunction(fact->name(), fact->shortDescription(), fact->enumValues(), fact->enumStrings(), fact->rawValue().toInt()));
     }
 
     QList<VehicleSummaryItem> items;

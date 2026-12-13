@@ -31,8 +31,7 @@ void NTRIPGgaReporterTest::_sourceClearedOnStopAndFreshStart()
     NTRIPGgaReporter provider;
     MockNTRIPTransport transport;
 
-    provider.setPositionProvider(NTRIPGgaReporter::PositionSource::VehicleGPS,
-                                 []() { return ggaObservation(QGeoCoordinate(47.3977, 8.5456, 450.0)); });
+    provider.setPositionProvider(NTRIPGgaReporter::PositionSource::VehicleGPS, []() { return ggaObservation(QGeoCoordinate(47.3977, 8.5456, 450.0)); });
 
     provider.start(&transport);
     QCOMPARE(provider.currentSource(), NTRIPGgaReporter::tr("Vehicle GPS"));
@@ -46,8 +45,7 @@ void NTRIPGgaReporterTest::_sourceClearedOnStopAndFreshStart()
     provider.stop();
     QVERIFY(provider.currentSource().isEmpty());
 
-    provider.setPositionProvider(NTRIPGgaReporter::PositionSource::VehicleGPS,
-                                 []() { return std::optional<GPSObservation>{}; });
+    provider.setPositionProvider(NTRIPGgaReporter::PositionSource::VehicleGPS, []() { return std::optional<GPSObservation>{}; });
     provider.start(&transport);
     QVERIFY(provider.currentSource().isEmpty());
 }
@@ -121,8 +119,7 @@ void NTRIPGgaReporterTest::_providerMetadata()
     QFETCH(unsigned, expectedQuality);
     NTRIPGgaReporter provider;
     MockNTRIPTransport transport;
-    provider.setPositionProvider(Source::VehicleGPS,
-                                 [quality]() { return ggaObservation(QGeoCoordinate(47, 8, 450), quality, 18, 0.7); });
+    provider.setPositionProvider(Source::VehicleGPS, [quality]() { return ggaObservation(QGeoCoordinate(47, 8, 450), quality, 18, 0.7); });
     provider.start(&transport);
     QCOMPARE(transport.sentNmea.size(), 1);
     const auto fields = transport.sentNmea.first().split(',');
@@ -166,12 +163,9 @@ void NTRIPGgaReporterTest::_ggaSelectionDiagnostics()
     bool vehicleAvailable = false;
     bool gcsAvailable = false;
     QGeoCoordinate gcsPosition(48.125, 9.25, 123.4);
-    provider.setPositionProvider(Source::VehicleGPS, [&]() {
-        return vehicleAvailable ? ggaObservation(QGeoCoordinate(47.3977, 8.5456, 450)) : std::nullopt;
-    });
+    provider.setPositionProvider(Source::VehicleGPS, [&]() { return vehicleAvailable ? ggaObservation(QGeoCoordinate(47.3977, 8.5456, 450)) : std::nullopt; });
     provider.setPositionProvider(Source::RTKReceiver, []() { return ggaObservation(QGeoCoordinate(47, 8)); });
-    provider.setPositionProvider(Source::GCSPosition,
-                                 [&]() { return gcsAvailable ? ggaObservation(gcsPosition) : std::nullopt; });
+    provider.setPositionProvider(Source::GCSPosition, [&]() { return gcsAvailable ? ggaObservation(gcsPosition) : std::nullopt; });
 
     provider.configure({Source::Auto, interval});
     QStringList expected{QStringLiteral("GGA source selection: requested=Auto no eligible source")};
@@ -343,8 +337,7 @@ void NTRIPGgaReporterTest::_ggaFastRetryUntilFirstFix()
     NTRIPGgaReporter provider(nullptr, &scheduler);
     MockNTRIPTransport transport;
     bool fixed = false;
-    provider.setPositionProvider(NTRIPGgaReporter::PositionSource::VehicleGPS,
-                                 [&]() { return fixed ? ggaObservation(QGeoCoordinate(47, 8, 450)) : std::nullopt; });
+    provider.setPositionProvider(NTRIPGgaReporter::PositionSource::VehicleGPS, [&]() { return fixed ? ggaObservation(QGeoCoordinate(47, 8, 450)) : std::nullopt; });
     provider.configure({NTRIPGgaReporter::PositionSource::Auto, std::chrono::seconds{60}});
     provider.start(&transport);
     // A position that appears long after connecting still reaches the caster at the fast cadence.

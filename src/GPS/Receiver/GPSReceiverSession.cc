@@ -16,10 +16,8 @@ void GPSBaseStationState::applySurvey(const GPSSurveyReport& report)
     if (!mode || *mode == BaseModeDefinition::Mode::BaseFixed) {
         return;
     }
-    const bool located =
-        std::isfinite(report.position.latitudeDegrees) && std::isfinite(report.position.longitudeDegrees);
-    const double accuracy = report.meanAccuracyMeters.value_or(
-        surveyAccuracyLimitMeters.value_or(std::numeric_limits<double>::quiet_NaN()));
+    const bool located = std::isfinite(report.position.latitudeDegrees) && std::isfinite(report.position.longitudeDegrees);
+    const double accuracy = report.meanAccuracyMeters.value_or(surveyAccuracyLimitMeters.value_or(std::numeric_limits<double>::quiet_NaN()));
     if (report.valid && located && std::isfinite(accuracy)) {
         position = std::pair(report.position, accuracy);
     } else {
@@ -27,8 +25,7 @@ void GPSBaseStationState::applySurvey(const GPSSurveyReport& report)
     }
 }
 
-GPSReceiverConfig gpsReceiverConfigFor(const GPSBaseStationConfig& base, GPSType type, uint32_t baudRate,
-                                       bool allowPersistentChanges, QString* error)
+GPSReceiverConfig gpsReceiverConfigFor(const GPSBaseStationConfig& base, GPSType type, uint32_t baudRate, bool allowPersistentChanges, QString* error)
 {
     GPSReceiverConfig config{.baudRate = baudRate, .allowPersistentChanges = allowPersistentChanges};
     if (type != GPSType::passive) {
@@ -84,15 +81,13 @@ void GPSReceiverSession::registerCorrections(GPSCorrectionManager* manager, cons
     _correction = manager->openSource(GPSCorrectionSettings::LocalReceiver, sourceInstance);
 }
 
-bool GPSReceiverSession::start(const GPSReceiverWorkerFactory& factory,
-                               GPSReceiverWorker::TransportFactory transportFactory)
+bool GPSReceiverSession::start(const GPSReceiverWorkerFactory& factory, GPSReceiverWorker::TransportFactory transportFactory)
 {
     if (_retired || _worker) {
         return false;
     }
     const GPSType type = _connection.type;
-    _worker = factory ? factory(std::move(transportFactory), type, _connection.config, this)
-                      : new GPSReceiverWorker(std::move(transportFactory), type, _connection.config, this);
+    _worker = factory ? factory(std::move(transportFactory), type, _connection.config, this) : new GPSReceiverWorker(std::move(transportFactory), type, _connection.config, this);
     if (!_worker) {
         return false;
     }
@@ -107,8 +102,7 @@ bool GPSReceiverSession::start(const GPSReceiverWorkerFactory& factory,
         },
         Qt::QueuedConnection);
     (void) connect(worker, &GPSReceiverWorker::finished, worker, &QObject::deleteLater);
-    const auto relay = [this, worker]<typename... Args>(void (GPSReceiverWorker::*signal)(Args...),
-                                                        void (GPSReceiverSession::*handler)(Args...)) {
+    const auto relay = [this, worker]<typename... Args>(void (GPSReceiverWorker::*signal)(Args...), void (GPSReceiverSession::*handler)(Args...)) {
         (void) connect(
             worker, signal, this,
             [this, handler](Args... args) {
@@ -160,9 +154,9 @@ void GPSReceiverSession::retire()
 
 GPSObservation GPSReceiverSession::observation(const GPSPositionReport& report, quint64 receivedAtUs) const
 {
-    auto observation = _base.position ? GPSObservation::fromSurveyedPosition(_base.position->first,
-                                                                             _base.position->second, receivedAtUs)
-                                      : GPSObservation::fromNavigation(report.navigation, receivedAtUs);
+    auto observation = _base.position
+        ? GPSObservation::fromSurveyedPosition(_base.position->first, _base.position->second, receivedAtUs)
+        : GPSObservation::fromNavigation(report.navigation, receivedAtUs);
     observation.sessionId = _sessionId;
     return observation;
 }

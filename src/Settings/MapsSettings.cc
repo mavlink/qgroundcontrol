@@ -16,7 +16,7 @@ DECLARE_SETTINGGROUP(Maps, "Maps")
         uint32_t maxDiskCache = deprecatedSettings.value(kMaxDiskCacheKey, 1024).toUInt();
         deprecatedSettings.remove(kMaxDiskCacheKey);
         newSettings.setValue("maxCacheDiskSize", maxDiskCache);
-   }
+    }
 }
 
 DECLARE_SETTINGSFACT(MapsSettings, maxCacheDiskSize)

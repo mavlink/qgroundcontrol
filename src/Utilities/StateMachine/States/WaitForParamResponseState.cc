@@ -4,13 +4,11 @@
 
 #include "MAVLinkLib.h"
 
-WaitForParamResponseState::WaitForParamResponseState(QState* parent, int timeoutMsecs, Predicate paramValuePredicate,
-                                                     Predicate paramErrorPredicate)
+WaitForParamResponseState::WaitForParamResponseState(QState* parent, int timeoutMsecs, Predicate paramValuePredicate, Predicate paramErrorPredicate)
     : VehicleMessageWaitState(QStringLiteral("WaitForParamResponseState"), parent, timeoutMsecs)
     , _paramValuePredicate(std::move(paramValuePredicate))
     , _paramErrorPredicate(std::move(paramErrorPredicate))
-{
-}
+{}
 
 void WaitForParamResponseState::onWaitEntered()
 {
@@ -47,8 +45,7 @@ void WaitForParamResponseState::handleMessage(const mavlink_message_t& message)
         char paramId[MAVLINK_MSG_PARAM_ERROR_FIELD_PARAM_ID_LEN + 1] = {};
         (void) strncpy(paramId, paramError.param_id, MAVLINK_MSG_PARAM_ERROR_FIELD_PARAM_ID_LEN);
 
-        qCDebug(QGCStateMachineLog) << "Received PARAM_ERROR for" << paramId
-                                    << "error:" << _lastParamErrorString << stateName();
+        qCDebug(QGCStateMachineLog) << "Received PARAM_ERROR for" << paramId << "error:" << _lastParamErrorString << stateName();
         waitFailed();
         return;
     }

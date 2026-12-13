@@ -3,11 +3,12 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <memory>
+#include <utility>
+
 #include <gst/gst.h>
 #include <gst/video/gstvideoaffinetransformationmeta.h>
 #include <gst/video/gstvideometa.h>
-#include <memory>
-#include <utility>
 
 #include <QtCore/QtNumeric>
 #include <QtMultimedia/QAbstractVideoBuffer>
@@ -40,10 +41,7 @@ public:
         gst_buffer_unref(_buffer);
     }
 
-    MapData map(QVideoFrame::MapMode mode) override
-    {
-        return (mode == QVideoFrame::ReadOnly) ? _cpuView.map(_buffer, _info) : MapData{};
-    }
+    MapData map(QVideoFrame::MapMode mode) override { return (mode == QVideoFrame::ReadOnly) ? _cpuView.map(_buffer, _info) : MapData{}; }
 
     void unmap() override { _cpuView.unmap(); }
 
@@ -62,8 +60,8 @@ private:
 /// fractions of the picture; a negative extent is a flip. False for a matrix that does more than scale, move and flip.
 bool applyAffineMatrix(FrameGeometry& geometry, const gfloat* matrix)
 {
-    if (!qFuzzyIsNull(matrix[1]) || !qFuzzyIsNull(matrix[4]) || !qFuzzyIsNull(matrix[3]) || !qFuzzyIsNull(matrix[7]) ||
-        !qFuzzyCompare(matrix[15], 1.0F) || qFuzzyIsNull(matrix[0]) || qFuzzyIsNull(matrix[5])) {
+    if (!qFuzzyIsNull(matrix[1]) || !qFuzzyIsNull(matrix[4]) || !qFuzzyIsNull(matrix[3]) || !qFuzzyIsNull(matrix[7]) || !qFuzzyCompare(matrix[15], 1.0F) ||
+        qFuzzyIsNull(matrix[0]) || qFuzzyIsNull(matrix[5])) {
         return false;
     }
     const double scaleX = matrix[0];
@@ -101,17 +99,14 @@ FrameGeometry frameGeometry(GstBuffer* buffer, const GstVideoInfo& capsInfo)
     FrameGeometry geometry{.frameSize = capsSize, .picture = QRect(QPoint(0, 0), capsSize), .pictureSize = capsSize};
     // A meta smaller than the caps is no frame gst_video_frame_map() maps: left to fail there.
     if (const GstVideoMeta* const meta = gst_buffer_get_video_meta(buffer);
-        meta && (meta->width >= static_cast<guint>(capsSize.width())) &&
-        (meta->height >= static_cast<guint>(capsSize.height()))) {
+        meta && (meta->width >= static_cast<guint>(capsSize.width())) && (meta->height >= static_cast<guint>(capsSize.height()))) {
         geometry.frameSize = QSize(static_cast<int>(meta->width), static_cast<int>(meta->height));
     }
     if (const GstVideoCropMeta* const crop = gst_buffer_get_video_crop_meta(buffer)) {
-        geometry.picture = QRect(static_cast<int>(crop->x), static_cast<int>(crop->y), static_cast<int>(crop->width),
-                                 static_cast<int>(crop->height));
+        geometry.picture = QRect(static_cast<int>(crop->x), static_cast<int>(crop->y), static_cast<int>(crop->width), static_cast<int>(crop->height));
         geometry.pictureSize = geometry.picture.size();
     }
-    if (const GstVideoAffineTransformationMeta* const affine = gst_buffer_get_video_affine_transformation_meta(buffer);
-        affine && !applyAffineMatrix(geometry, affine->matrix)) {
+    if (const GstVideoAffineTransformationMeta* const affine = gst_buffer_get_video_affine_transformation_meta(buffer); affine && !applyAffineMatrix(geometry, affine->matrix)) {
         static std::atomic<bool> s_warnedUnapplied{false};
         if (!s_warnedUnapplied.exchange(true, std::memory_order_relaxed)) {
             qCWarning(GstQgcFrameMapLog) << "GstVideoAffineTransformationMeta is no viewport with flips (a scale, a "
@@ -163,8 +158,7 @@ QVideoFrame mapCpuFrame(GstBuffer* buffer, const GstVideoInfo& info, const QVide
     return QVideoFrame(std::move(cpuBuffer));
 }
 
-MappedFrame mapSampleToFrame(GstBuffer* buffer, GstCaps* caps, const GstVideoInfo& info,
-                             const QVideoFrameFormat& format, [[maybe_unused]] const HwVideoBufferContext& hwContext,
+MappedFrame mapSampleToFrame(GstBuffer* buffer, GstCaps* caps, const GstVideoInfo& info, const QVideoFrameFormat& format, [[maybe_unused]] const HwVideoBufferContext& hwContext,
                              [[maybe_unused]] HwResolvedPathCache* pathCache)
 {
     MappedFrame out;

@@ -1,12 +1,12 @@
 #include "QGCSensors.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QApplicationStatic>
 
+#include "QGCLoggingCategory.h"
+
 QGC_LOGGING_CATEGORY(QGCSensorsLog, "Utilities.QGCSensors")
 
-namespace QGCSensors
-{
+namespace QGCSensors {
 
 ////////////////////////////////////////////////////////////////////
 
@@ -22,9 +22,8 @@ QGCAmbientTemperature::QGCAmbientTemperature(QObject* parent)
     , _ambientTemperature(new QAmbientTemperatureSensor(this))
     , _ambientTemperatureFilter(std::make_shared<QGCAmbientTemperatureFilter>())
 {
-    connect(_ambientTemperature, &QAmbientTemperatureSensor::sensorError, this, [](int error) {
-        qCWarning(QGCSensorsLog) << Q_FUNC_INFO << "QAmbientTemperature error:" << error;
-    });
+    connect(
+        _ambientTemperature, &QAmbientTemperatureSensor::sensorError, this, [](int error) { qCWarning(QGCSensorsLog) << Q_FUNC_INFO << "QAmbientTemperature error:" << error; });
 
     if (!init()) {
         qCWarning(QGCSensorsLog) << Q_FUNC_INFO << "Error Initializing Ambient Temperature Sensor";
@@ -43,7 +42,7 @@ bool QGCAmbientTemperature::init()
     _ambientTemperature->addFilter(_ambientTemperatureFilter.get());
 
     const bool connected = _ambientTemperature->connectToBackend();
-    if(!connected) {
+    if (!connected) {
         qCWarning(QGCSensorsLog) << Q_FUNC_INFO << "Failed to connect to ambient temperature backend";
         return false;
     } else {
@@ -111,7 +110,7 @@ QGCAmbientTemperatureFilter::~QGCAmbientTemperatureFilter()
     qCDebug(QGCSensorsLog) << Q_FUNC_INFO << this;
 }
 
-bool QGCAmbientTemperatureFilter::filter(QAmbientTemperatureReading *reading)
+bool QGCAmbientTemperatureFilter::filter(QAmbientTemperatureReading* reading)
 {
     if (!reading) {
         return false;
@@ -135,9 +134,7 @@ QGCPressure::QGCPressure(QObject* parent)
     , _pressure(new QPressureSensor(this))
     , _pressureFilter(std::make_shared<QGCPressureFilter>())
 {
-    connect(_pressure, &QPressureSensor::sensorError, this, [](int error) {
-        qCWarning(QGCSensorsLog) << Q_FUNC_INFO << "QPressure error:" << error;
-    });
+    connect(_pressure, &QPressureSensor::sensorError, this, [](int error) { qCWarning(QGCSensorsLog) << Q_FUNC_INFO << "QPressure error:" << error; });
 
     if (!init()) {
         qCWarning(QGCSensorsLog) << Q_FUNC_INFO << "Error Initializing Pressure Sensor";
@@ -156,7 +153,7 @@ bool QGCPressure::init()
     _pressure->addFilter(_pressureFilter.get());
 
     const bool connected = _pressure->connectToBackend();
-    if(!connected) {
+    if (!connected) {
         qCWarning(QGCSensorsLog) << Q_FUNC_INFO << "Failed to connect to pressure backend";
         return false;
     } else {
@@ -224,7 +221,7 @@ QGCPressureFilter::~QGCPressureFilter()
     qCDebug(QGCSensorsLog) << Q_FUNC_INFO << this;
 }
 
-bool QGCPressureFilter::filter(QPressureReading *reading)
+bool QGCPressureFilter::filter(QPressureReading* reading)
 {
     if (!reading) {
         return false;
@@ -259,9 +256,7 @@ QGCCompass::QGCCompass(QObject* parent)
 {
     // qCDebug(QGCSensorsLog) << Q_FUNC_INFO << this;
 
-    (void) connect(_compass, &QCompass::sensorError, this, [](int error) {
-        qCWarning(QGCSensorsLog) << Q_FUNC_INFO << "Compass error:" << error;
-    });
+    (void) connect(_compass, &QCompass::sensorError, this, [](int error) { qCWarning(QGCSensorsLog) << Q_FUNC_INFO << "Compass error:" << error; });
 
     if (!init()) {
         qCWarning(QGCSensorsLog) << Q_FUNC_INFO << "Error Initializing Compass Sensor";
@@ -353,7 +348,7 @@ QGCCompassFilter::~QGCCompassFilter()
     qCDebug(QGCSensorsLog) << Q_FUNC_INFO << this;
 }
 
-bool QGCCompassFilter::filter(QCompassReading *reading)
+bool QGCCompassFilter::filter(QCompassReading* reading)
 {
     if (!reading) {
         return false;
@@ -365,4 +360,4 @@ bool QGCCompassFilter::filter(QCompassReading *reading)
 
 ////////////////////////////////////////////////////////////////////
 
-} // namespace QGCSensors
+}  // namespace QGCSensors

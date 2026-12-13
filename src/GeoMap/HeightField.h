@@ -68,8 +68,7 @@ public:
     /// patches sample bit-identical heights even across different backing
     /// tiles — patch edges never crack where data exists.
     /// \a edgeStep, when set, receives the resulting in-patch step (see PatchSampler::EdgeStep).
-    QList<float> samplePatch(const TileMath::TileKey& key, int gridSize,
-                             PatchSampler::EdgeStep* edgeStep = nullptr) const;
+    QList<float> samplePatch(const TileMath::TileKey& key, int gridSize, PatchSampler::EdgeStep* edgeStep = nullptr) const;
 
     int tileCount() const { return _pyramid.tileCount(); }
 

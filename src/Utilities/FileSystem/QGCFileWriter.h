@@ -1,14 +1,14 @@
 #pragma once
 
+#include <atomic>
+#include <functional>
+
 #include <QtCore/QByteArray>
 #include <QtCore/QList>
 #include <QtCore/QMutex>
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtCore/QWaitCondition>
-
-#include <atomic>
-#include <functional>
 
 class QThread;
 
@@ -17,10 +17,10 @@ class QGCFileWriter : public QObject
     Q_OBJECT
 
 public:
-    explicit QGCFileWriter(QObject *parent = nullptr);
+    explicit QGCFileWriter(QObject* parent = nullptr);
     ~QGCFileWriter() override;
 
-    void setFilePath(const QString &path);
+    void setFilePath(const QString& path);
     QString filePath() const;
 
     bool isRunning() const;
@@ -33,7 +33,7 @@ public:
 
     using FormatFunc = std::function<QByteArray()>;
 
-    void write(const QByteArray &data);
+    void write(const QByteArray& data);
     void writeDeferred(FormatFunc formatter);
     bool flush(int timeoutMs = 5000);
     void close();
@@ -43,7 +43,7 @@ public:
     qint64 maxPendingBytes() const { return _maxPendingBytes; }
 
 signals:
-    void errorOccurred(const QString &message);
+    void errorOccurred(const QString& message);
     void fileSizeChanged(qint64 size);
 
 private:
@@ -51,7 +51,8 @@ private:
     void _startLocked();
     void _stop();
 
-    struct WorkItem {
+    struct WorkItem
+    {
         QByteArray data;
         FormatFunc formatter;
     };
@@ -63,7 +64,7 @@ private:
     QString _filePath;
     QString _lastError;
 
-    QThread *_thread = nullptr;
+    QThread* _thread = nullptr;
     std::atomic<bool> _isOpen{false};
     std::atomic<bool> _hasError{false};
     std::atomic<bool> _quit{false};

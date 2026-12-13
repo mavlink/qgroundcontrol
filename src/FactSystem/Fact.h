@@ -66,28 +66,28 @@ class Fact : public QObject
     // clang-format on
 
 public:
-    explicit Fact(QObject *parent = nullptr);
-    explicit Fact(int componentId, const QString &name, FactMetaData::ValueType_t type, QObject *parent = nullptr);
-    explicit Fact(const Fact &other, QObject *parent = nullptr);
+    explicit Fact(QObject* parent = nullptr);
+    explicit Fact(int componentId, const QString& name, FactMetaData::ValueType_t type, QObject* parent = nullptr);
+    explicit Fact(const Fact& other, QObject* parent = nullptr);
 
     /// Creates a Fact using the name and type from metaData. Also calls SettingsManager::adjustSettingMetaData allowing
     /// custom builds to override the metadata.
-    explicit Fact(const QString &settingsGroup, FactMetaData *metaData, QObject *parent = nullptr);
+    explicit Fact(const QString& settingsGroup, FactMetaData* metaData, QObject* parent = nullptr);
     virtual ~Fact();
 
-    const Fact &operator=(const Fact &other);
+    const Fact& operator=(const Fact& other);
 
     /// Convert and validate value
     ///     @param cookedValue: Value to convert and validate
     ///     @param convertOnly true: validate type conversion only, false: validate against meta data as well
-    Q_INVOKABLE QString validate(const QString &cookedValue, bool convertOnly);
+    Q_INVOKABLE QString validate(const QString& cookedValue, bool convertOnly);
     /// Convert and clamp value
-    Q_INVOKABLE QVariant clamp(const QString &cookedValue);
-    QVariant cookedValue() const; /// Value after translation
+    Q_INVOKABLE QVariant clamp(const QString& cookedValue);
+    QVariant cookedValue() const;  /// Value after translation
     /// Converts an arbitrary raw value to the cooked (user units) domain using this fact's own translator.
     /// Use this instead of the QmlUnitsConversion helpers when mixing constants with Fact values so the
     /// conversion always follows the fact's metadata.
-    Q_INVOKABLE QVariant rawToCooked(const QVariant &rawValue) const;
+    Q_INVOKABLE QVariant rawToCooked(const QVariant& rawValue) const;
     QVariant rawValue() const
     {
         QMutexLocker<QRecursiveMutex> locker(&_rawValueMutex);
@@ -104,9 +104,9 @@ public:
     QVariantList bitmaskValues() const;
     /// Provide a list of selected strings based on the fact value with the bitmaskString/bitmaskValues map
     QStringList selectedBitmaskStrings() const;
-    int enumIndex(); // This is not const, since an unknown value can modify the enum lists
+    int enumIndex();            // This is not const, since an unknown value can modify the enum lists
     QStringList enumStrings() const;
-    QString enumStringValue();         // This is not const, since an unknown value can modify the enum lists
+    QString enumStringValue();  // This is not const, since an unknown value can modify the enum lists
     QVariantList enumValues() const;
     QString category() const;
     QString group() const;
@@ -138,7 +138,7 @@ public:
     bool valueEqualsDefault() const;
     bool vehicleRebootRequired() const;
     bool qgcRebootRequired() const;
-    QString enumOrValueString();         // This is not const, since an unknown value can modify the enum lists
+    QString enumOrValueString();  // This is not const, since an unknown value can modify the enum lists
     double rawIncrement() const;
     double cookedIncrement() const;
     bool typeIsString() const { return (type() == FactMetaData::valueTypeString); }
@@ -151,38 +151,38 @@ public:
     /// Returns the values as a string with full 18 digit precision if float/double.
     QString rawValueStringFullPrecision() const;
 
-    void setRawValue(const QVariant &value);
-    void setCookedValue(const QVariant &value);
+    void setRawValue(const QVariant& value);
+    void setCookedValue(const QVariant& value);
     void setEnumIndex(int index);
-    void setEnumStringValue(const QString &value);
-    int valueIndex(const QString &value) const;
+    void setEnumStringValue(const QString& value);
+    int valueIndex(const QString& value) const;
 
     // The following methods allow you to defer sending of the valueChanged signals in order to implement
     // rate limited signalling for ui performance. Used by FactGroup for example.
-    void setSendValueChangedSignals (bool sendValueChangedSignals);
-    bool sendValueChangedSignals () const { return _sendValueChangedSignals; }
+    void setSendValueChangedSignals(bool sendValueChangedSignals);
+    bool sendValueChangedSignals() const { return _sendValueChangedSignals; }
     bool deferredValueChangeSignal() const { return _deferredValueChangeSignal; }
     void clearDeferredValueChangeSignal() { _deferredValueChangeSignal = false; }
     void sendDeferredValueChangedSignal();
 
     /// Sets and sends new value to vehicle even if value is the same
-    void forceSetRawValue(const QVariant &value);
+    void forceSetRawValue(const QVariant& value);
 
     /// Sets the meta data associated with the Fact.
     ///     @param metaData FactMetaData for Fact
     ///     @param setDefaultFromMetaData true: set the fact value to the default specified in the meta data
-    void setMetaData(FactMetaData *metaData, bool setDefaultFromMetaData = false);
+    void setMetaData(FactMetaData* metaData, bool setDefaultFromMetaData = false);
 
-    FactMetaData *metaData() { return _metaData; }
+    FactMetaData* metaData() { return _metaData; }
 
     /// Value coming from Vehicle. This does NOT send a _containerRawValueChanged signal.
-    void containerSetRawValue(const QVariant &value);
+    void containerSetRawValue(const QVariant& value);
 
     /// Generally you should not change the name of a fact. But if you know what you are doing, you can.
-    void setName(const QString &name) { _name = name; }
+    void setName(const QString& name) { _name = name; }
 
     /// Generally this is done during parsing. But if you know what you are doing, you can.
-    void setEnumInfo(const QStringList &strings, const QVariantList &values);
+    void setEnumInfo(const QStringList& strings, const QVariantList& values);
 
 signals:
     void bitmaskStringsChanged();
@@ -193,29 +193,29 @@ signals:
     void sendValueChangedSignalsChanged(bool sendValueChangedSignals);
 
     /// This signal is only meant for use by the QT property system. It should not be connected to by client code.
-    void valueChanged(const QVariant &value);
-    void rawValueChanged(const QVariant &value);
+    void valueChanged(const QVariant& value);
+    void rawValueChanged(const QVariant& value);
 
     /// Signalled when the param write ack comes back from the vehicle
-    void vehicleUpdated(const QVariant &value);
+    void vehicleUpdated(const QVariant& value);
 
     /// This signal is meant for use by Fact container implementations. Used to send changed values to vehicle.
-    void containerRawValueChanged(const QVariant &value);
+    void containerRawValueChanged(const QVariant& value);
 
 protected:
-    QString _variantToString(const QVariant &variant, int decimalPlaces) const;
-    void _sendValueChangedSignal(const QVariant &value);
+    QString _variantToString(const QVariant& variant, int decimalPlaces) const;
+    void _sendValueChangedSignal(const QVariant& value);
 
     QString _name;
     int _componentId = -1;
     QVariant _rawValue{0};
     mutable QRecursiveMutex _rawValueMutex;
     FactMetaData::ValueType_t _type = FactMetaData::valueTypeInt32;
-    FactMetaData *_metaData = nullptr;
+    FactMetaData* _metaData = nullptr;
     bool _sendValueChangedSignals = true;
     bool _deferredValueChangeSignal = false;
 
-    static constexpr const char *kMissingMetadata = "Meta data pointer missing";
+    static constexpr const char* kMissingMetadata = "Meta data pointer missing";
 
 private slots:
     void _appSettingsUnitsChanged();

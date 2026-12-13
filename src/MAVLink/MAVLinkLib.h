@@ -14,23 +14,23 @@
 
 // Ignore warnings from mavlink headers for both GCC/Clang and MSVC
 #ifdef __GNUC__
-#   if __GNUC__ > 8
-#       pragma GCC diagnostic push
-#       pragma GCC diagnostic ignored "-Waddress-of-packed-member"
-#   else
-#       pragma GCC diagnostic push
-#       pragma GCC diagnostic ignored "-Wall"
-#   endif
+#if __GNUC__ > 8
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Waddress-of-packed-member"
 #else
-#   pragma warning(push, 0)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wall"
+#endif
+#else
+#pragma warning(push, 0)
 #endif
 
 #include <mavlink.h>
 
 #ifdef __GNUC__
-#	pragma GCC diagnostic pop
+#pragma GCC diagnostic pop
 #else
-#	pragma warning(pop, 0)
+#pragma warning(pop, 0)
 #endif
 
 #endif  // Q_MOC_RUN

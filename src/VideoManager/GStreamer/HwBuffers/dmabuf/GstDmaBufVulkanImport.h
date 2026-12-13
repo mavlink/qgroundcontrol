@@ -6,12 +6,13 @@
 
 #include <array>
 #include <functional>
-#include <gst/gst.h>
 #include <memory>
 #include <optional>
 #include <span>
 #include <vector>
 #include <vulkan/vulkan.h>
+
+#include <gst/gst.h>
 
 #include <QtCore/QSize>
 #include <QtMultimedia/QVideoFrameFormat>
@@ -50,10 +51,8 @@ std::vector<quint64> importableModifiers(quint32 planeFourcc);
 /// sample the dma-bufs in place. @p buffer stays referenced until the GPU has finished with the textures, @p source's
 /// sample until Qt destroys them. Without textures, @p failure tells why: NotImportable, Rejected or FdDupFailed.
 /// @p rhi's thread, Vulkan only.
-QVideoFrameTexturesUPtr importTextures(GstHwVideoBuffer& source, QRhi& rhi,
-                                       std::span<const GstQtDmaBufImport::Plane> planes,
-                                       QVideoFrameFormat::PixelFormat pixelFormat, QSize frameSize, GstBuffer* buffer,
-                                       GstQtDmaBufImport::ImportOutcome& failure);
+QVideoFrameTexturesUPtr importTextures(GstHwVideoBuffer& source, QRhi& rhi, std::span<const GstQtDmaBufImport::Plane> planes, QVideoFrameFormat::PixelFormat pixelFormat,
+                                       QSize frameSize, GstBuffer* buffer, GstQtDmaBufImport::ImportOutcome& failure);
 
 /// Makes every render thread resolve its Vulkan device functions again.
 void resetCachedState() noexcept;
@@ -79,17 +78,15 @@ struct DeviceFns
 
     bool ok() const noexcept
     {
-        return createImage && destroyImage && allocateMemory && freeMemory && bindImageMemory &&
-               getImageMemoryRequirements && getMemoryFdProperties && getPhysicalDeviceMemoryProperties &&
-               createFence && destroyFence && getFenceStatus && waitForFences && queueSubmit && queueWaitIdle;
+        return createImage && destroyImage && allocateMemory && freeMemory && bindImageMemory && getImageMemoryRequirements && getMemoryFdProperties &&
+            getPhysicalDeviceMemoryProperties && createFence && destroyFence && getFenceStatus && waitForFences && queueSubmit && queueWaitIdle;
     }
 };
 
 #ifdef QGC_UNITTEST_BUILD
 /// Imports @p plane as importTextures() does each plane of a frame, on a device that is @p fns alone, and destroys
 /// what it created. Why the import failed; nothing when it didn't.
-std::optional<GstQtDmaBufImport::ImportOutcome> importPlaneForTest(const DeviceFns& fns,
-                                                                   const GstQtDmaBufImport::Plane& plane);
+std::optional<GstQtDmaBufImport::ImportOutcome> importPlaneForTest(const DeviceFns& fns, const GstQtDmaBufImport::Plane& plane);
 /// The release callback importTextures() gives a frame's textures, for textures whose one image and its memory are on
 /// a device that is @p fns alone and of @p rhi, and which hold a new reference to @p buffer.
 std::function<void()> deferredReleaseForTest(QRhi& rhi, const DeviceFns& fns, GstBuffer* buffer);
@@ -104,8 +101,7 @@ class GstVulkanOwnedFrameTextures final : public QVideoFrameTextures
 {
 public:
     /// Planes QRhi rejects stay null, as do null images.
-    GstVulkanOwnedFrameTextures(QRhi* rhi, QSize size, QVideoFrameFormat::PixelFormat pixelFormat,
-                                std::span<const VkImage> images);
+    GstVulkanOwnedFrameTextures(QRhi* rhi, QSize size, QVideoFrameFormat::PixelFormat pixelFormat, std::span<const VkImage> images);
     ~GstVulkanOwnedFrameTextures() override;
 
     QRhiTexture* texture(uint plane) const override;

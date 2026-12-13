@@ -21,17 +21,14 @@ void FollowMeTest::_testFollowMe()
 {
     TestFixtures::SettingsFixture saved;
     // MockLink has no configured follow mode.
-    ignoreLogMessage("FirmwarePlugin.PX4FirmwarePlugin", QtWarningMsg,
-                     QRegularExpression("Unknown flight Mode"));
-    ignoreLogMessage("Vehicle.Vehicle", QtWarningMsg,
-                     QRegularExpression("setFlightMode failed"));
+    ignoreLogMessage("FirmwarePlugin.PX4FirmwarePlugin", QtWarningMsg, QRegularExpression("Unknown flight Mode"));
+    ignoreLogMessage("Vehicle.Vehicle", QtWarningMsg, QRegularExpression("setFlightMode failed"));
     FollowMe::instance()->init();
     // Unit tests otherwise have no position for this device.
     auto* positioning = GPSManager::instance()->positionManager();
     GPSTest::PositionSource gcsSource;
     positioning->setInternalPositionSource(&gcsSource, PositionManager::SourceStatus::WaitingForFix);
-    const auto removeSource = qScopeGuard(
-        [positioning]() { positioning->setInternalPositionSource(nullptr, PositionManager::SourceStatus::NoSource); });
+    const auto removeSource = qScopeGuard([positioning]() { positioning->setInternalPositionSource(nullptr, PositionManager::SourceStatus::NoSource); });
     _connectMockLinkNoInitialConnectSequence();
     MultiVehicleManager* vehicleMgr = MultiVehicleManager::instance();
     Vehicle* vehicle = vehicleMgr->activeVehicle();
@@ -93,8 +90,7 @@ void FollowMeTest::_motionPolicyReports()
     }
     QVERIFY(vehicle());
     if (ardupilot) {
-        QTRY_VERIFY_WITH_TIMEOUT(vehicle()->homePosition().isValid() && qIsFinite(vehicle()->homePosition().altitude()),
-                                 TestTimeout::mediumMs());
+        QTRY_VERIFY_WITH_TIMEOUT(vehicle()->homePosition().isValid() && qIsFinite(vehicle()->homePosition().altitude()), TestTimeout::mediumMs());
     }
     const uint32_t messageId = ardupilot ? MAVLINK_MSG_ID_GLOBAL_POSITION_INT : MAVLINK_MSG_ID_FOLLOW_TARGET;
     auto* positioning = GPSManager::instance()->positionManager();
@@ -140,8 +136,7 @@ void FollowMeTest::_motionPolicyReports()
     if (!expectedReport) {
         return;
     }
-    QTRY_COMPARE_WITH_TIMEOUT(mockLink()->receivedMavlinkMessageCount(messageId), previousReportCount + 1,
-                              TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT(mockLink()->receivedMavlinkMessageCount(messageId), previousReportCount + 1, TestTimeout::mediumMs());
     mavlink_message_t message{};
     QVERIFY(mockLink()->lastReceivedMavlinkMessage(messageId, message));
     if (ardupilot) {

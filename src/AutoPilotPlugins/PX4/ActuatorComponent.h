@@ -27,6 +27,6 @@ public:
     QList<VehicleSummaryItem> summaryItems() const final;
 
 private:
-    const QString   _name;
+    const QString _name;
     Actuators& _actuators;
 };

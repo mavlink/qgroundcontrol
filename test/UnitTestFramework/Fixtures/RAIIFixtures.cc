@@ -29,11 +29,11 @@ SettingsFixture::SettingsFixture()
     AppSettings* appSettings = SettingsManager::instance()->appSettings();
 
     // Save original values
-    _originalFirmware = static_cast<MAV_AUTOPILOT>(QGCMAVLink::firmwareClassToAutopilot(
-        static_cast<QGCMAVLink::FirmwareClass_t>(appSettings->offlineEditingFirmwareClass()->rawValue().toInt())));
+    _originalFirmware =
+        static_cast<MAV_AUTOPILOT>(QGCMAVLink::firmwareClassToAutopilot(static_cast<QGCMAVLink::FirmwareClass_t>(appSettings->offlineEditingFirmwareClass()->rawValue().toInt())));
 
-    _originalVehicleType = static_cast<MAV_TYPE>(QGCMAVLink::vehicleClassToMavType(
-        static_cast<QGCMAVLink::VehicleClass_t>(appSettings->offlineEditingVehicleClass()->rawValue().toInt())));
+    _originalVehicleType =
+        static_cast<MAV_TYPE>(QGCMAVLink::vehicleClassToMavType(static_cast<QGCMAVLink::VehicleClass_t>(appSettings->offlineEditingVehicleClass()->rawValue().toInt())));
 }
 
 SettingsFixture::~SettingsFixture()
@@ -83,7 +83,8 @@ void SettingsFixture::setFactValue(Fact* fact, const QVariant& value)
 // NetworkReplyFixture Implementation
 // ============================================================================
 
-NetworkReplyFixture::NetworkReplyFixture(const QUrl& url, QObject* parent) : QNetworkReply(parent)
+NetworkReplyFixture::NetworkReplyFixture(const QUrl& url, QObject* parent)
+    : QNetworkReply(parent)
 {
     setUrl(url);
     open(QIODevice::ReadOnly | QIODevice::Unbuffered);
@@ -134,9 +135,7 @@ void NetworkReplyFixture::setBody(const QByteArray& body, const QString& content
     }
 }
 
-void NetworkReplyFixture::abort()
-{
-}
+void NetworkReplyFixture::abort() {}
 
 qint64 NetworkReplyFixture::readData(char* data, qint64 maxSize)
 {
@@ -222,8 +221,9 @@ QString TempFileFixture::path() const
 
 bool TempFileFixture::write(const QByteArray& content)
 {
-    if (!_file)
+    if (!_file) {
         return false;
+    }
 
     _file->seek(0);
     _file->resize(0);
@@ -237,8 +237,9 @@ bool TempFileFixture::write(const QString& content)
 
 QByteArray TempFileFixture::readAll()
 {
-    if (!_file)
+    if (!_file) {
         return QByteArray();
+    }
 
     _file->seek(0);
     return _file->readAll();
@@ -248,9 +249,9 @@ QByteArray TempFileFixture::readAll()
 // TempJsonFileFixture Implementation
 // ============================================================================
 
-TempJsonFileFixture::TempJsonFileFixture(const QString& templateName) : _file(templateName)
-{
-}
+TempJsonFileFixture::TempJsonFileFixture(const QString& templateName)
+    : _file(templateName)
+{}
 
 TempJsonFileFixture::~TempJsonFileFixture() = default;
 
@@ -310,7 +311,8 @@ MavCommandAckTimeoutFixture::~MavCommandAckTimeoutFixture()
 // TempDirFixture Implementation
 // ============================================================================
 
-TempDirFixture::TempDirFixture() : _dir(std::make_unique<QTemporaryDir>())
+TempDirFixture::TempDirFixture()
+    : _dir(std::make_unique<QTemporaryDir>())
 {
     if (!_dir->isValid()) {
         qCWarning(RAIIFixturesLog) << "TempDirFixture: failed to create temp directory";
@@ -327,8 +329,9 @@ QString TempDirFixture::path() const
 
 QString TempDirFixture::createFile(const QString& relativePath, const QByteArray& content)
 {
-    if (!_dir)
+    if (!_dir) {
         return QString();
+    }
 
     const QString fullPath = _dir->path() + "/" + relativePath;
 

@@ -16,14 +16,14 @@ class FirmwarePluginManager : public QObject
 public:
     /// Constructs an FirmwarePluginManager object.
     ///     @param parent The parent QObject.
-    explicit FirmwarePluginManager(QObject *parent = nullptr);
+    explicit FirmwarePluginManager(QObject* parent = nullptr);
 
     /// Destructor for the FirmwarePluginManager class.
     ~FirmwarePluginManager();
 
     /// Gets the singleton instance of FirmwarePluginManager.
     ///     @return The singleton instance.
-    static FirmwarePluginManager *instance();
+    static FirmwarePluginManager* instance();
 
     /// Returns list of firmwares which are supported by the system
     QList<QGCMAVLink::FirmwareClass_t> supportedFirmwareClasses();
@@ -44,11 +44,11 @@ public:
     ///     @param firmwareType Type of firmwware to return plugin for.
     ///     @param vehicleType Vehicle type to return plugin for.
     /// @return Singleton FirmwarePlugin instance for the specified MAV_AUTOPILOT.
-    FirmwarePlugin *firmwarePluginForAutopilot(MAV_AUTOPILOT firmwareType, MAV_TYPE vehicleType);
+    FirmwarePlugin* firmwarePluginForAutopilot(MAV_AUTOPILOT firmwareType, MAV_TYPE vehicleType);
 
 private:
-    FirmwarePluginFactory *_findPluginFactory(QGCMAVLink::FirmwareClass_t firmwareClass);
+    FirmwarePluginFactory* _findPluginFactory(QGCMAVLink::FirmwareClass_t firmwareClass);
 
-    FirmwarePlugin *_genericFirmwarePlugin = nullptr;
+    FirmwarePlugin* _genericFirmwarePlugin = nullptr;
     QList<QGCMAVLink::FirmwareClass_t> _supportedFirmwareClasses;
 };

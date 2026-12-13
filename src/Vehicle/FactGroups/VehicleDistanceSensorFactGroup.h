@@ -22,23 +22,23 @@ class VehicleDistanceSensorFactGroup : public FactGroup
     // clang-format on
 
 public:
-    explicit VehicleDistanceSensorFactGroup(QObject *parent = nullptr);
+    explicit VehicleDistanceSensorFactGroup(QObject* parent = nullptr);
 
-    Fact *rotationNone() { return &_rotationNoneFact; }
-    Fact *rotationYaw45() { return &_rotationYaw45Fact; }
-    Fact *rotationYaw90() { return &_rotationYaw90Fact; }
-    Fact *rotationYaw135() { return &_rotationYaw135Fact; }
-    Fact *rotationYaw180() { return &_rotationYaw180Fact; }
-    Fact *rotationYaw225() { return &_rotationYaw225Fact; }
-    Fact *rotationYaw270() { return &_rotationYaw270Fact; }
-    Fact *rotationYaw315() { return &_rotationYaw315Fact; }
-    Fact *rotationPitch90() { return &_rotationPitch90Fact; }
-    Fact *rotationPitch270() { return &_rotationPitch270Fact; }
-    Fact *minDistance() { return &_minDistanceFact; }
-    Fact *maxDistance() { return &_maxDistanceFact; }
+    Fact* rotationNone() { return &_rotationNoneFact; }
+    Fact* rotationYaw45() { return &_rotationYaw45Fact; }
+    Fact* rotationYaw90() { return &_rotationYaw90Fact; }
+    Fact* rotationYaw135() { return &_rotationYaw135Fact; }
+    Fact* rotationYaw180() { return &_rotationYaw180Fact; }
+    Fact* rotationYaw225() { return &_rotationYaw225Fact; }
+    Fact* rotationYaw270() { return &_rotationYaw270Fact; }
+    Fact* rotationYaw315() { return &_rotationYaw315Fact; }
+    Fact* rotationPitch90() { return &_rotationPitch90Fact; }
+    Fact* rotationPitch270() { return &_rotationPitch270Fact; }
+    Fact* minDistance() { return &_minDistanceFact; }
+    Fact* maxDistance() { return &_maxDistanceFact; }
 
     // Overrides from FactGroup
-    void handleMessage(Vehicle *vehicle, const mavlink_message_t &message) final;
+    void handleMessage(Vehicle* vehicle, const mavlink_message_t& message) final;
 
 private:
     Fact _rotationNoneFact = Fact(0, QStringLiteral("rotationNone"), FactMetaData::valueTypeDouble);

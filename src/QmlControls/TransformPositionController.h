@@ -35,7 +35,7 @@ class TransformPositionController : public QObject
     // clang-format on
 
 public:
-    explicit TransformPositionController(QObject *parent = nullptr);
+    explicit TransformPositionController(QObject* parent = nullptr);
     ~TransformPositionController();
 
     Q_INVOKABLE void initValues();
@@ -48,19 +48,19 @@ public:
     void setCoordinate(QGeoCoordinate coordinate);
     QGeoCoordinate coordinate() const { return _coordinate; }
 
-    Fact *latitude() { return _latitudeFact; }
-    Fact *longitude() { return _longitudeFact; }
-    Fact *latitudeDMS() { return _latitudeDMSFact; }
-    Fact *longitudeDMS() { return _longitudeDMSFact; }
-    Fact *zone() { return _zoneFact; }
-    Fact *hemisphere() { return _hemisphereFact; }
-    Fact *easting() { return _eastingFact; }
-    Fact *northing() { return _northingFact; }
-    Fact *mgrs() { return _mgrsFact; }
-    Fact *offsetEast() { return _offsetEastFact; }
-    Fact *offsetNorth() { return _offsetNorthFact; }
-    Fact *offsetUp() { return _offsetUpFact; }
-    Fact *rotateDegreesCW() { return _rotateDegreesCWFact; }
+    Fact* latitude() { return _latitudeFact; }
+    Fact* longitude() { return _longitudeFact; }
+    Fact* latitudeDMS() { return _latitudeDMSFact; }
+    Fact* longitudeDMS() { return _longitudeDMSFact; }
+    Fact* zone() { return _zoneFact; }
+    Fact* hemisphere() { return _hemisphereFact; }
+    Fact* easting() { return _eastingFact; }
+    Fact* northing() { return _northingFact; }
+    Fact* mgrs() { return _mgrsFact; }
+    Fact* offsetEast() { return _offsetEastFact; }
+    Fact* offsetNorth() { return _offsetNorthFact; }
+    Fact* offsetUp() { return _offsetUpFact; }
+    Fact* rotateDegreesCW() { return _rotateDegreesCWFact; }
 
     /// UnitsSettings::coordinateFormat, which matches the coordinate system combo index in the position dialogs
     static int defaultCoordinateSystem();
@@ -71,33 +71,33 @@ signals:
 private:
     QGeoCoordinate _coordinate;
 
-    Fact *_latitudeFact = nullptr;
-    Fact *_longitudeFact = nullptr;
-    Fact *_latitudeDMSFact = nullptr;
-    Fact *_longitudeDMSFact = nullptr;
-    Fact *_zoneFact = nullptr;
-    Fact *_hemisphereFact = nullptr;
-    Fact *_eastingFact = nullptr;
-    Fact *_northingFact = nullptr;
-    Fact *_mgrsFact = nullptr;
-    Fact *_offsetEastFact = nullptr;
-    Fact *_offsetNorthFact = nullptr;
-    Fact *_offsetUpFact = nullptr;
-    Fact *_rotateDegreesCWFact = nullptr;
+    Fact* _latitudeFact = nullptr;
+    Fact* _longitudeFact = nullptr;
+    Fact* _latitudeDMSFact = nullptr;
+    Fact* _longitudeDMSFact = nullptr;
+    Fact* _zoneFact = nullptr;
+    Fact* _hemisphereFact = nullptr;
+    Fact* _eastingFact = nullptr;
+    Fact* _northingFact = nullptr;
+    Fact* _mgrsFact = nullptr;
+    Fact* _offsetEastFact = nullptr;
+    Fact* _offsetNorthFact = nullptr;
+    Fact* _offsetUpFact = nullptr;
+    Fact* _rotateDegreesCWFact = nullptr;
 
     static QMap<QString, FactMetaData*> _metaDataMap;
 
-    static constexpr const char *_latitudeFactName = "Latitude";
-    static constexpr const char *_longitudeFactName = "Longitude";
-    static constexpr const char *_latitudeDMSFactName = "LatitudeDMS";
-    static constexpr const char *_longitudeDMSFactName = "LongitudeDMS";
-    static constexpr const char *_zoneFactName = "Zone";
-    static constexpr const char *_hemisphereFactName = "Hemisphere";
-    static constexpr const char *_eastingFactName = "Easting";
-    static constexpr const char *_northingFactName = "Northing";
-    static constexpr const char *_mgrsFactName = "MGRS";
-    static constexpr const char *_offsetEastFactName = "OffsetEast";
-    static constexpr const char *_offsetNorthFactName = "OffsetNorth";
-    static constexpr const char *_offsetUpFactName = "OffsetUp";
-    static constexpr const char *_rotateDegreesCWFactName = "RotateDegreesCW";
+    static constexpr const char* _latitudeFactName = "Latitude";
+    static constexpr const char* _longitudeFactName = "Longitude";
+    static constexpr const char* _latitudeDMSFactName = "LatitudeDMS";
+    static constexpr const char* _longitudeDMSFactName = "LongitudeDMS";
+    static constexpr const char* _zoneFactName = "Zone";
+    static constexpr const char* _hemisphereFactName = "Hemisphere";
+    static constexpr const char* _eastingFactName = "Easting";
+    static constexpr const char* _northingFactName = "Northing";
+    static constexpr const char* _mgrsFactName = "MGRS";
+    static constexpr const char* _offsetEastFactName = "OffsetEast";
+    static constexpr const char* _offsetNorthFactName = "OffsetNorth";
+    static constexpr const char* _offsetUpFactName = "OffsetUp";
+    static constexpr const char* _rotateDegreesCWFactName = "RotateDegreesCW";
 };

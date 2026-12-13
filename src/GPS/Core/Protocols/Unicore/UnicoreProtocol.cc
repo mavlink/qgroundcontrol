@@ -63,23 +63,20 @@ bool supportedFirmware(std::string_view model, std::string_view firmware)
 bool validXorChecksum(std::string_view line)
 {
     const auto star = line.rfind('*');
-    return star != std::string_view::npos && star + 3 == line.size() &&
-           NMEA::hexNumber(line.substr(star + 1)) == NMEA::checksum(line.substr(0, star));
+    return star != std::string_view::npos && star + 3 == line.size() && NMEA::hexNumber(line.substr(star + 1)) == NMEA::checksum(line.substr(0, star));
 }
 
 /// Whether the MODE log's @a mode is the role @a reply reads back.
 bool modeMatches(std::string_view mode, Plan::Reply reply)
 {
-    const auto starts = [mode](std::string_view name) {
-        return mode == name || (mode.starts_with(name) && mode.size() > name.size() && mode[name.size()] == ' ');
-    };
+    const auto starts = [mode](std::string_view name) { return mode == name || (mode.starts_with(name) && mode.size() > name.size() && mode[name.size()] == ' '); };
     switch (reply) {
-        case Plan::Reply::RoverMode:
-            return starts("MODE ROVER");
-        case Plan::Reply::AveragingMode:
-            return starts("MODE BASE TIME");
-        default:
-            return mode == "MODE BASE";
+    case Plan::Reply::RoverMode:
+        return starts("MODE ROVER");
+    case Plan::Reply::AveragingMode:
+        return starts("MODE BASE TIME");
+    default:
+        return mode == "MODE BASE";
     }
 }
 
@@ -118,10 +115,7 @@ public:
         return true;
     }
 
-    std::chrono::milliseconds nextReadSlice(std::chrono::milliseconds timeout) const override
-    {
-        return (std::min) (timeout, STATUS_POLL);
-    }
+    std::chrono::milliseconds nextReadSlice(std::chrono::milliseconds timeout) const override { return (std::min) (timeout, STATUS_POLL); }
 
     /// The identity query configure() probes each rate with. A receiver that reports its model answered, even when its
     /// firmware is not supported.
@@ -181,8 +175,7 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
     const auto* fixed = std::get_if<GPSBaseStationConfig::Fixed>(&config.base.mode);
     const auto* averaging = std::get_if<GPSBaseStationConfig::ReceiverAveraging>(&config.base.mode);
     if (!fixed && !averaging) {
-        channel.failControl(
-            QStringLiteral("Unicore requires receiver-managed averaging with a duration between 1 and 3600 seconds"));
+        channel.failControl(QStringLiteral("Unicore requires receiver-managed averaging with a duration between 1 and 3600 seconds"));
         return _failAttempt(channel);
     }
     _setBase(config.base.mode);
@@ -257,9 +250,8 @@ GPSCommandSequence Protocol::_sequence(const QList<Plan::Command>& commands)
 {
     GPSCommandSequence result;
     for (const Plan::Command& command : commands) {
-        result.steps.push_back(gpsCommand(command.text + "\r\n", Plan::COMMAND_TIMEOUT,
-                                          [this, command](std::string_view line) { return _match(command, line); },
-                                          {.label = command.label}));
+        result.steps.push_back(
+            gpsCommand(command.text + "\r\n", Plan::COMMAND_TIMEOUT, [this, command](std::string_view line) { return _match(command, line); }, {.label = command.label}));
     }
     return result;
 }
@@ -268,46 +260,42 @@ GPSCommandOutcome Protocol::_match(const Plan::Command& command, std::string_vie
 {
     if (line.starts_with("$command,")) {
         const auto response = line.find(",response: ", 9);
-        if (response == std::string_view::npos ||
-            QByteArrayView(line.substr(9, response - 9)).compare(command.text, Qt::CaseInsensitive) != 0) {
+        if (response == std::string_view::npos || QByteArrayView(line.substr(9, response - 9)).compare(command.text, Qt::CaseInsensitive) != 0) {
             return GPSCommandOutcome::Pending;
         }
         _acknowledgementMatched = true;
         if (line.substr(response + 11, line.rfind('*') - response - 11) != "OK") {
             return GPSCommandOutcome::Rejected;
         }
-        return command.reply == Plan::Reply::Acknowledgement ? GPSCommandOutcome::Acknowledged
-                                                             : GPSCommandOutcome::Pending;
+        return command.reply == Plan::Reply::Acknowledgement ? GPSCommandOutcome::Acknowledged : GPSCommandOutcome::Pending;
     }
     switch (command.reply) {
-        case Plan::Reply::Acknowledgement:
+    case Plan::Reply::Acknowledgement:
+        return GPSCommandOutcome::Pending;
+    case Plan::Reply::Version:
+        if (!line.starts_with("#VERSIONA,")) {
             return GPSCommandOutcome::Pending;
-        case Plan::Reply::Version:
-            if (!line.starts_with("#VERSIONA,")) {
-                return GPSCommandOutcome::Pending;
-            }
-            if (supportedFirmware(_model.toStdString(), _firmware.toStdString())) {
-                return GPSCommandOutcome::ReadbackVerified;
-            }
-            _rejection = QStringLiteral(
-                             "Unsupported Unicore receiver '%1' firmware '%2'; requires UM980 R4.10Build7923+ "
-                             "or UM982 R4.10Build7650+")
-                             .arg(QString::fromUtf8(_model), QString::fromUtf8(_firmware));
-            return GPSCommandOutcome::Rejected;
-        case Plan::Reply::RoverMode:
-        case Plan::Reply::AveragingMode:
-        case Plan::Reply::FixedMode:
-            if (!line.starts_with("#MODE,")) {
-                return GPSCommandOutcome::Pending;
-            }
-            return modeMatches(_reportedMode.toStdString(), command.reply) ? GPSCommandOutcome::ReadbackVerified
-                                                                           : GPSCommandOutcome::Rejected;
-        case Plan::Reply::FixedPosition:
-            if (!line.starts_with("#BESTNAVXYZA,") || !_reportedFixed) {
-                return GPSCommandOutcome::Pending;
-            }
-            return samePosition(_reportedPosition, _fixedECEF) ? GPSCommandOutcome::ReadbackVerified
-                                                               : GPSCommandOutcome::Rejected;
+        }
+        if (supportedFirmware(_model.toStdString(), _firmware.toStdString())) {
+            return GPSCommandOutcome::ReadbackVerified;
+        }
+        _rejection = QStringLiteral(
+                         "Unsupported Unicore receiver '%1' firmware '%2'; requires UM980 R4.10Build7923+ "
+                         "or UM982 R4.10Build7650+")
+                         .arg(QString::fromUtf8(_model), QString::fromUtf8(_firmware));
+        return GPSCommandOutcome::Rejected;
+    case Plan::Reply::RoverMode:
+    case Plan::Reply::AveragingMode:
+    case Plan::Reply::FixedMode:
+        if (!line.starts_with("#MODE,")) {
+            return GPSCommandOutcome::Pending;
+        }
+        return modeMatches(_reportedMode.toStdString(), command.reply) ? GPSCommandOutcome::ReadbackVerified : GPSCommandOutcome::Rejected;
+    case Plan::Reply::FixedPosition:
+        if (!line.starts_with("#BESTNAVXYZA,") || !_reportedFixed) {
+            return GPSCommandOutcome::Pending;
+        }
+        return samePosition(_reportedPosition, _fixedECEF) ? GPSCommandOutcome::ReadbackVerified : GPSCommandOutcome::Rejected;
     }
     return GPSCommandOutcome::Pending;
 }
@@ -379,8 +367,9 @@ GPSReceiveUpdates Protocol::_decodeLine(std::string_view line, GPSDecodeContext&
         }
         const uint64_t epoch = GPSTime::epochMs(*week, *milliseconds);
         if (_lastBaseEpoch && epoch < *_lastBaseEpoch) {
-            _invalidateBase(context, QStringLiteral("Unicore base status went back in time; the receiver may have "
-                                                    "restarted"));
+            _invalidateBase(context,
+                            QStringLiteral("Unicore base status went back in time; the receiver may have "
+                                           "restarted"));
             return GPSReceiveUpdate::Activity;
         }
         if (_lastBaseEpoch && epoch == *_lastBaseEpoch) {
@@ -411,8 +400,7 @@ bool Protocol::_handleVersion(std::string_view body, GPSDecodeContext& context)
         _firmware = QByteArrayView(firmware).toByteArray();
     } else if (_ready) {
         // An unsolicited identity report can indicate a reboot; never retain old base validity.
-        _invalidateBase(context,
-                        QStringLiteral("Unicore receiver reported its identity unasked; it may have restarted"));
+        _invalidateBase(context, QStringLiteral("Unicore receiver reported its identity unasked; it may have restarted"));
     }
     return true;
 }
@@ -440,8 +428,7 @@ bool Protocol::_handlePosition(std::string_view body, GPSDecodeContext& context)
         return false;
     }
     const GPSProtocolMath::Ecef coordinates{*x, *y, *z};
-    const bool fixed =
-        fields[0] == "SOL_COMPUTED" && fields[1] == "FIXEDPOS" && GPSProtocolMath::nearEarthSurface(coordinates);
+    const bool fixed = fields[0] == "SOL_COMPUTED" && fields[1] == "FIXEDPOS" && GPSProtocolMath::nearEarthSurface(coordinates);
     _reportedPosition = coordinates;
     _reportedFixed = fixed;
     const bool matches = _averaging || samePosition(coordinates, _fixedECEF);
@@ -477,8 +464,7 @@ void Protocol::_invalidateBase(GPSDecodeContext& context, const QString& reason)
 
 void Protocol::_expire(GPSDecodeContext& context)
 {
-    if (_ready && (context.failed() ||
-                   (_baseValid && !MonotonicClock::withinAge(_lastBaseStatus, context.nowUs(), STATUS_MAX_AGE)))) {
+    if (_ready && (context.failed() || (_baseValid && !MonotonicClock::withinAge(_lastBaseStatus, context.nowUs(), STATUS_MAX_AGE)))) {
         _invalidateBase(context, QStringLiteral("Unicore base status stopped arriving"));
     }
 }

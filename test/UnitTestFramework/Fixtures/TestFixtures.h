@@ -10,6 +10,6 @@
 /// - TempFileFixture, TempJsonFileFixture, TempDirFixture
 
 #include "CoordFixtures.h"
+#include "LocalHttpTestServer.h"
 #include "MissionFixtures.h"
 #include "RAIIFixtures.h"
-#include "LocalHttpTestServer.h"

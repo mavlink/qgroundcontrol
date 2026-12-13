@@ -39,11 +39,9 @@ QGCMapEngineManager::QGCMapEngineManager(QObject* parent)
 {
     qCDebug(QGCMapEngineManagerLog) << this;
 
-    (void) qmlRegisterUncreatableType<QGCMapEngineManager>("QGroundControl.QGCMapEngineManager", 1, 0,
-                                                           "QGCMapEngineManager", "Reference only");
+    (void) qmlRegisterUncreatableType<QGCMapEngineManager>("QGroundControl.QGCMapEngineManager", 1, 0, "QGCMapEngineManager", "Reference only");
 
-    (void) connect(getQGCMapEngine(), &QGCMapEngine::updateTotals, this, &QGCMapEngineManager::_updateTotals,
-                   Qt::UniqueConnection);
+    (void) connect(getQGCMapEngine(), &QGCMapEngine::updateTotals, this, &QGCMapEngineManager::_updateTotals, Qt::UniqueConnection);
 
     _networkMonitor = new QGCNetworkAvailabilityMonitor(this);
     (void) connect(_networkMonitor, &QGCNetworkAvailabilityMonitor::availableChanged, this, &QGCMapEngineManager::networkAvailableChanged);
@@ -61,8 +59,7 @@ bool QGCMapEngineManager::networkAvailable() const
     return _networkMonitor ? _networkMonitor->available() : true;
 }
 
-void QGCMapEngineManager::updateForCurrentView(double lon0, double lat0, double lon1, double lat1, int minZoom,
-                                               int maxZoom, const QString& mapName)
+void QGCMapEngineManager::updateForCurrentView(double lon0, double lat0, double lon1, double lat1, int minZoom, int maxZoom, const QString& mapName)
 {
     _topleftLat = lat0;
     _topleftLon = lon0;
@@ -341,30 +338,30 @@ void QGCMapEngineManager::taskError(QGCMapTask::TaskType type, const QString& er
 {
     QString task;
     switch (type) {
-        case QGCMapTask::TaskType::taskFetchTileSets:
-            task = tr("Fetch Tile Set");
-            break;
-        case QGCMapTask::TaskType::taskCreateTileSet:
-            task = tr("Create Tile Set");
-            break;
-        case QGCMapTask::TaskType::taskGetTileDownloadList:
-            task = tr("Get Tile Download List");
-            break;
-        case QGCMapTask::TaskType::taskUpdateTileDownloadState:
-            task = tr("Update Tile Download Status");
-            break;
-        case QGCMapTask::TaskType::taskDeleteTileSet:
-            task = tr("Delete Tile Set");
-            break;
-        case QGCMapTask::TaskType::taskReset:
-            task = tr("Reset Tile Sets");
-            break;
-        case QGCMapTask::TaskType::taskExport:
-            task = tr("Export Tile Sets");
-            break;
-        default:
-            task = tr("Database Error");
-            break;
+    case QGCMapTask::TaskType::taskFetchTileSets:
+        task = tr("Fetch Tile Set");
+        break;
+    case QGCMapTask::TaskType::taskCreateTileSet:
+        task = tr("Create Tile Set");
+        break;
+    case QGCMapTask::TaskType::taskGetTileDownloadList:
+        task = tr("Get Tile Download List");
+        break;
+    case QGCMapTask::TaskType::taskUpdateTileDownloadState:
+        task = tr("Update Tile Download Status");
+        break;
+    case QGCMapTask::TaskType::taskDeleteTileSet:
+        task = tr("Delete Tile Set");
+        break;
+    case QGCMapTask::TaskType::taskReset:
+        task = tr("Reset Tile Sets");
+        break;
+    case QGCMapTask::TaskType::taskExport:
+        task = tr("Export Tile Sets");
+        break;
+    default:
+        task = tr("Database Error");
+        break;
     }
 
     const QString serror = tr("Error in task: %1\nError description:\n%2").arg(task, error);
@@ -374,8 +371,7 @@ void QGCMapEngineManager::taskError(QGCMapTask::TaskType type, const QString& er
     qCWarning(QGCMapEngineManagerLog) << "type:" << type << "error:" << error;
 }
 
-void QGCMapEngineManager::_updateTotals(quint32 totaltiles, quint64 totalsize, quint32 defaulttiles,
-                                        quint64 defaultsize)
+void QGCMapEngineManager::_updateTotals(quint32 totaltiles, quint64 totalsize, quint32 defaulttiles, quint64 defaultsize)
 {
     for (int i = 0; i < _tileSets->count(); i++) {
         QGCCachedTileSet* const set = qobject_cast<QGCCachedTileSet*>(_tileSets->get(i));
@@ -594,8 +590,7 @@ bool QGCMapEngineManager::importArchive(const QString& archivePath)
         return false;
     }
 
-    const QString tempPath =
-        QDir::temp().filePath(QStringLiteral("qgc_tiles_") + QString::number(QDateTime::currentMSecsSinceEpoch()));
+    const QString tempPath = QDir::temp().filePath(QStringLiteral("qgc_tiles_") + QString::number(QDateTime::currentMSecsSinceEpoch()));
     if (!QDir().mkpath(tempPath)) {
         setErrorMessage(tr("Could not create temporary directory"));
         return false;
@@ -605,8 +600,7 @@ bool QGCMapEngineManager::importArchive(const QString& archivePath)
 
     if (_extractionJob == nullptr) {
         _extractionJob = new QGCCompressionJob(this);
-        connect(_extractionJob, &QGCCompressionJob::progressChanged, this,
-                &QGCMapEngineManager::_handleExtractionProgress);
+        connect(_extractionJob, &QGCCompressionJob::progressChanged, this, &QGCMapEngineManager::_handleExtractionProgress);
         connect(_extractionJob, &QGCCompressionJob::finished, this, &QGCMapEngineManager::_handleExtractionFinished);
     }
 
@@ -634,8 +628,7 @@ void QGCMapEngineManager::_handleExtractionFinished(bool success)
     }
 
     QString dbPath;
-    QDirIterator it(_extractionOutputDir, {QStringLiteral("*.db"), QStringLiteral("*.sqlite")}, QDir::Files,
-                    QDirIterator::Subdirectories);
+    QDirIterator it(_extractionOutputDir, {QStringLiteral("*.db"), QStringLiteral("*.sqlite")}, QDir::Files, QDirIterator::Subdirectories);
     if (it.hasNext()) {
         dbPath = it.next();
     }
@@ -656,8 +649,7 @@ void QGCMapEngineManager::_handleExtractionFinished(bool success)
         QDir(_extractionOutputDir).removeRecursively();
         _extractionOutputDir.clear();
     });
-    (void) connect(task, &QGCImportTileTask::actionProgress, this,
-                   [this](int percentage) { setActionProgress(50 + (percentage / 2)); });
+    (void) connect(task, &QGCImportTileTask::actionProgress, this, [this](int percentage) { setActionProgress(50 + (percentage / 2)); });
     if (!getQGCMapEngine()->addTask(task)) {
         task->deleteLater();
         setErrorMessage(tr("Failed to start import task"));

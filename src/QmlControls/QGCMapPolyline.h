@@ -52,10 +52,10 @@ public:
 
     /// Loads a polyline from a KML/SHP file
     /// @return true: success
-    Q_INVOKABLE bool loadKMLOrSHPFile(const QString &file);
+    Q_INVOKABLE bool loadKMLOrSHPFile(const QString& file);
 
-    Q_INVOKABLE void beginReset (void);
-    Q_INVOKABLE void endReset   (void);
+    Q_INVOKABLE void beginReset(void);
+    Q_INVOKABLE void endReset(void);
 
     /// Returns the path in a list of QGeoCoordinate's format
     QList<QGeoCoordinate> coordinateList(void) const;
@@ -81,40 +81,40 @@ public:
     double length(void) const;
 
     // Property methods
-    int             count       (void) const { return _polylinePath.count(); }
-    bool            dirty       (void) const { return _dirty; }
-    void            setDirty    (bool dirty);
-    bool            interactive (void) const { return _interactive; }
-    bool            vertexDrag  (void) const { return _vertexDrag; }
-    QVariantList    path        (void) const { return _polylinePath; }
-    bool            isValid     (void) const { return _polylineModel.count() >= 2; }
-    bool            empty       (void) const { return _polylineModel.count() == 0; }
-    bool            traceMode   (void) const { return _traceMode; }
-    int             selectedVertex()   const { return _selectedVertexIndex; }
+    int count(void) const { return _polylinePath.count(); }
+    bool dirty(void) const { return _dirty; }
+    void setDirty(bool dirty);
+    bool interactive(void) const { return _interactive; }
+    bool vertexDrag(void) const { return _vertexDrag; }
+    QVariantList path(void) const { return _polylinePath; }
+    bool isValid(void) const { return _polylineModel.count() >= 2; }
+    bool empty(void) const { return _polylineModel.count() == 0; }
+    bool traceMode(void) const { return _traceMode; }
+    int selectedVertex() const { return _selectedVertexIndex; }
 
     QmlObjectListModel* qmlPathModel(void) { return &_polylineModel; }
-    QmlObjectListModel& pathModel   (void) { return _polylineModel; }
+    QmlObjectListModel& pathModel(void) { return _polylineModel; }
 
-    void setPath        (const QList<QGeoCoordinate>& path);
-    void setPath        (const QVariantList& path);
-    void setInteractive (bool interactive);
-    void setVertexDrag  (bool vertexDrag);
-    void setTraceMode   (bool traceMode);
-    void selectVertex   (int index);
+    void setPath(const QList<QGeoCoordinate>& path);
+    void setPath(const QVariantList& path);
+    void setInteractive(bool interactive);
+    void setVertexDrag(bool vertexDrag);
+    void setTraceMode(bool traceMode);
+    void selectVertex(int index);
 
     static constexpr const char* jsonPolylineKey = "polyline";
 
 signals:
-    void countChanged       (int count);
-    void pathChanged        (void);
-    void dragPathChanged    (void);
-    void dirtyChanged       (bool dirty);
-    void cleared            (void);
-    void interactiveChanged (bool interactive);
-    void vertexDragChanged  (bool vertexDrag);
-    void isValidChanged     (void);
-    void isEmptyChanged     (void);
-    void traceModeChanged   (bool traceMode);
+    void countChanged(int count);
+    void pathChanged(void);
+    void dragPathChanged(void);
+    void dirtyChanged(bool dirty);
+    void cleared(void);
+    void interactiveChanged(bool interactive);
+    void vertexDragChanged(bool vertexDrag);
+    void isValidChanged(void);
+    void isEmptyChanged(void);
+    void traceModeChanged(bool traceMode);
     void selectedVertexChanged(int index);
 
 private slots:
@@ -122,16 +122,16 @@ private slots:
     void _polylineModelDirtyChanged(bool dirty);
 
 private:
-    void            _init                   (void);
-    QGeoCoordinate  _coordFromPointF        (const QPointF& point) const;
-    QPointF         _pointFFromCoord        (const QGeoCoordinate& coordinate) const;
+    void _init(void);
+    QGeoCoordinate _coordFromPointF(const QPointF& point) const;
+    QPointF _pointFFromCoord(const QGeoCoordinate& coordinate) const;
 
-    QVariantList        _polylinePath;
-    QmlObjectListModel  _polylineModel;
-    bool                _deferredPathChanged = false;
-    bool                _dirty;
-    bool                _interactive;
-    bool                _vertexDrag = false;
-    bool                _traceMode = false;
-    int                 _selectedVertexIndex = -1;
+    QVariantList _polylinePath;
+    QmlObjectListModel _polylineModel;
+    bool _deferredPathChanged = false;
+    bool _dirty;
+    bool _interactive;
+    bool _vertexDrag = false;
+    bool _traceMode = false;
+    int _selectedVertexIndex = -1;
 };

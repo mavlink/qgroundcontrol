@@ -1,12 +1,13 @@
 #include "gstqgcqvideosink.h"
 
 #include <atomic>
-#include <gst/video/video-info.h>
-#include <gst/video/video.h>
 #include <memory>
 #include <new>
 #include <optional>
 #include <utility>
+
+#include <gst/video/video-info.h>
+#include <gst/video/video.h>
 
 #include <QtCore/QRect>
 #include <QtCore/QSize>
@@ -114,8 +115,7 @@ GstQgc::SinkEnvironment environment_now(GstQgcQVideoSink* self)
 /// or of the glupload and d3d12convert variants, so it is left out there: equal policies offer equal caps.
 GstQgc::SinkCapsPolicy caps_policy_locked(const PrivState* p, const GstQgc::SinkEnvironment& environment)
 {
-    const bool followsRenderer = p->gpu_zerocopy && (p->gpu_bin != GstQgc::GpuBinMode::GlUpload) &&
-                                 (p->gpu_bin != GstQgc::GpuBinMode::D3D12Convert);
+    const bool followsRenderer = p->gpu_zerocopy && (p->gpu_bin != GstQgc::GpuBinMode::GlUpload) && (p->gpu_bin != GstQgc::GpuBinMode::D3D12Convert);
     return {.gpuZeroCopy = p->gpu_zerocopy,
             .gpuBin = p->gpu_bin,
             .target = followsRenderer ? environment.target : GstQgc::RenderTarget{},
@@ -144,10 +144,8 @@ GstCaps* offered_caps(GstQgcQVideoSink* self)
         qCCritical(GstQgcQVideoSinkLog) << "sink caps did not parse";
         return gst_caps_new_empty();
     }
-    qCDebug(GstQgcQVideoSinkLog) << "offering" << GStreamer::adoptGChar(gst_caps_to_string(caps)).get()
-                                 << "for render backend" << GstQgc::toString(target.backend) << "EGL" << target.egl
-                                 << "DMABuf import" << (policy.dmaBufDisplay != nullptr) << "D3D12 import"
-                                 << policy.d3d11OpensD3D12;
+    qCDebug(GstQgcQVideoSinkLog) << "offering" << GStreamer::adoptGChar(gst_caps_to_string(caps)).get() << "for render backend" << GstQgc::toString(target.backend) << "EGL"
+                                 << target.egl << "DMABuf import" << (policy.dmaBufDisplay != nullptr) << "D3D12 import" << policy.d3d11OpensD3D12;
     GST_OBJECT_LOCK(self);
     gst_caps_replace(&p->offered_caps, caps);
     p->offered_policy = policy;
@@ -173,9 +171,8 @@ GstQgc::SinkCapsPolicy reconfigure_on_policy_change(GstQgcQVideoSink* self)
     }
     GST_OBJECT_UNLOCK(self);
     if (changed) {
-        qCDebug(GstQgcQVideoSinkLog) << "render backend now" << GstQgc::toString(target.backend) << "EGL" << target.egl
-                                     << "DMABuf import" << (policy.dmaBufDisplay != nullptr) << "D3D12 import"
-                                     << policy.d3d11OpensD3D12 << "- asking upstream to renegotiate";
+        qCDebug(GstQgcQVideoSinkLog) << "render backend now" << GstQgc::toString(target.backend) << "EGL" << target.egl << "DMABuf import" << (policy.dmaBufDisplay != nullptr)
+                                     << "D3D12 import" << policy.d3d11OpensD3D12 << "- asking upstream to renegotiate";
         (void) gst_pad_push_event(GST_BASE_SINK_PAD(self), gst_event_new_reconfigure());
     }
     return policy;
@@ -219,8 +216,7 @@ const char* map_failure_stage(const MappedFrame& mapped)
 }  // namespace
 
 /// get_caps narrows this to the formats and memory the sink takes for its render target.
-static GstStaticPadTemplate sink_template =
-    GST_STATIC_PAD_TEMPLATE("sink", GST_PAD_SINK, GST_PAD_ALWAYS, GST_STATIC_CAPS("video/x-raw(ANY)"));
+static GstStaticPadTemplate sink_template = GST_STATIC_PAD_TEMPLATE("sink", GST_PAD_SINK, GST_PAD_ALWAYS, GST_STATIC_CAPS("video/x-raw(ANY)"));
 
 G_DEFINE_FINAL_TYPE(GstQgcQVideoSink, gst_qgc_q_video_sink, GST_TYPE_VIDEO_SINK)
 
@@ -281,8 +277,7 @@ static gboolean gst_qgc_q_video_sink_set_caps(GstBaseSink* bsink, GstCaps* caps)
 
     const QVideoFrameFormat::PixelFormat pixelFormat = toQtPixelFormat(GST_VIDEO_INFO_FORMAT(&parsedInfo));
     if (pixelFormat == QVideoFrameFormat::Format_Invalid) {
-        qCWarning(GstQgcQVideoSinkLog) << "set_caps: unsupported video format"
-                                       << gst_video_format_to_string(GST_VIDEO_INFO_FORMAT(&parsedInfo));
+        qCWarning(GstQgcQVideoSinkLog) << "set_caps: unsupported video format" << gst_video_format_to_string(GST_VIDEO_INFO_FORMAT(&parsedInfo));
         return FALSE;
     }
 
@@ -314,9 +309,8 @@ static gboolean gst_qgc_q_video_sink_set_caps(GstBaseSink* bsink, GstCaps* caps)
     p->gpu_caps = caps_carry_gpu_memory(caps);
     p->path_session.startEpoch();
 
-    qCInfo(GstQgcQVideoSinkLog).noquote()
-        << "set_caps: format=" << gst_video_format_to_string(GST_VIDEO_INFO_FORMAT(&parsedInfo)) << w << "x" << h
-        << "pixfmt=" << int(pixelFormat);
+    qCInfo(GstQgcQVideoSinkLog).noquote() << "set_caps: format=" << gst_video_format_to_string(GST_VIDEO_INFO_FORMAT(&parsedInfo)) << w << "x" << h
+                                          << "pixfmt=" << int(pixelFormat);
     return TRUE;
 }
 
@@ -345,8 +339,7 @@ static GstFlowReturn gst_qgc_q_video_sink_show_frame(GstVideoSink* vsink, GstBuf
     }
     // Software-decoded frames skip GPU selection. Caps alone can't tell: GPU memory also arrives under plain
     // video/x-raw (vtdec's CoreVideo/IOSurface buffers, V4L2 dmabuf export), so frames in other memory still try it.
-    const HwVideoBufferContext hwCtx{.gpuEnabled = p->gpu_zerocopy && (p->gpu_caps || !nothing_to_import(buf)),
-                                     .dmaBufImporter = policy.dmaBufDisplay};
+    const HwVideoBufferContext hwCtx{.gpuEnabled = p->gpu_zerocopy && (p->gpu_caps || !nothing_to_import(buf)), .dmaBufImporter = policy.dmaBufDisplay};
 
     if (const FrameGeometry geometry = frameGeometry(buf, p->video_info); geometry != p->frame_geometry) {
         p->frame_geometry = geometry;
@@ -354,17 +347,16 @@ static GstFlowReturn gst_qgc_q_video_sink_show_frame(GstVideoSink* vsink, GstBuf
         p->picture_width.store(geometry.pictureSize.width(), std::memory_order_relaxed);
         p->picture_height.store(geometry.pictureSize.height(), std::memory_order_relaxed);
     }
-    MappedFrame mapped =
-        mapSampleToFrame(buf, p->cached_caps, p->video_info, p->frame_format, hwCtx, p->path_session.pathCache());
+    MappedFrame mapped = mapSampleToFrame(buf, p->cached_caps, p->video_info, p->frame_format, hwCtx, p->path_session.pathCache());
     if (!mapped.frame.isValid()) {
         p->counters.noteDropped();
         if (p->path_session.onMapFailed(mapped, p->counters) == GstQgc::PathSession::Verdict::Error) {
             const quint64 failures = p->path_session.consecutiveMapFailures();
             const char* const format = gst_video_format_to_string(GST_VIDEO_INFO_FORMAT(&p->video_info));
             // Without an element error upstream reports only a generic "Internal data stream error".
-            GST_ELEMENT_ERROR(self, STREAM, FAILED, ("Video frames could not be mapped for display"),
-                              ("%" G_GUINT64_FORMAT " consecutive map failures (%s, format %s)",
-                               static_cast<guint64>(failures), map_failure_stage(mapped), format ? format : "unknown"));
+            GST_ELEMENT_ERROR(
+                self, STREAM, FAILED, ("Video frames could not be mapped for display"),
+                ("%" G_GUINT64_FORMAT " consecutive map failures (%s, format %s)", static_cast<guint64>(failures), map_failure_stage(mapped), format ? format : "unknown"));
             return GST_FLOW_ERROR;
         }
         return GST_FLOW_OK;  // drop transient failure, keep the stream alive
@@ -384,14 +376,11 @@ static GstFlowReturn gst_qgc_q_video_sink_show_frame(GstVideoSink* vsink, GstBuf
     p->path_session.onDelivered(mapped, p->counters);
 
     if (delivered == 1) {
-        qCInfo(GstQgcQVideoSinkLog).noquote()
-            << "first frame delivered via" << GstHw::toString(mapped.gpuPath) << "path"
-            << QStringLiteral("%1x%2").arg(frameSize.width()).arg(frameSize.height());
+        qCInfo(GstQgcQVideoSinkLog).noquote() << "first frame delivered via" << GstHw::toString(mapped.gpuPath) << "path"
+                                              << QStringLiteral("%1x%2").arg(frameSize.width()).arg(frameSize.height());
     } else if ((delivered % 300) == 0) {
-        qCDebug(GstQgcQVideoSinkLog).noquote()
-            << "frame flow:" << GstHw::toString(mapped.gpuPath) << "delivered=" << delivered
-            << "input=" << p->counters.input() << "dropped=" << p->counters.dropped()
-            << "cpuFrames=" << p->counters.pathFrames(HwVideoBufferPath::None);
+        qCDebug(GstQgcQVideoSinkLog).noquote() << "frame flow:" << GstHw::toString(mapped.gpuPath) << "delivered=" << delivered << "input=" << p->counters.input()
+                                               << "dropped=" << p->counters.dropped() << "cpuFrames=" << p->counters.pathFrames(HwVideoBufferPath::None);
     }
     return GST_FLOW_OK;
 }
@@ -401,25 +390,25 @@ static gboolean gst_qgc_q_video_sink_event(GstBaseSink* bsink, GstEvent* event)
 {
     GstQgcQVideoSink* self = GST_QGC_Q_VIDEO_SINK(bsink);
     switch (GST_EVENT_TYPE(event)) {
-        case GST_EVENT_TAG: {
-            // A camera mounted sideways tags the stream (e.g. "rotate-90") instead of rotating every frame.
-            GstTagList* tags = nullptr;
-            gst_event_parse_tag(event, &tags);
-            GstVideoOrientationMethod method = GST_VIDEO_ORIENTATION_IDENTITY;
-            if (tags && gst_video_orientation_from_tag(tags, &method)) {
-                priv_of(self)->stream_orientation.store(method, std::memory_order_relaxed);
-            }
-            break;
+    case GST_EVENT_TAG: {
+        // A camera mounted sideways tags the stream (e.g. "rotate-90") instead of rotating every frame.
+        GstTagList* tags = nullptr;
+        gst_event_parse_tag(event, &tags);
+        GstVideoOrientationMethod method = GST_VIDEO_ORIENTATION_IDENTITY;
+        if (tags && gst_video_orientation_from_tag(tags, &method)) {
+            priv_of(self)->stream_orientation.store(method, std::memory_order_relaxed);
         }
-        case GST_EVENT_FLUSH_START:
-            priv_of(self)->delivery.dropPending();
-            break;
-        case GST_EVENT_STREAM_START:
-            // A new stream starts untagged; its tags follow this event.
-            priv_of(self)->stream_orientation.store(GST_VIDEO_ORIENTATION_IDENTITY, std::memory_order_relaxed);
-            break;
-        default:
-            break;
+        break;
+    }
+    case GST_EVENT_FLUSH_START:
+        priv_of(self)->delivery.dropPending();
+        break;
+    case GST_EVENT_STREAM_START:
+        // A new stream starts untagged; its tags follow this event.
+        priv_of(self)->stream_orientation.store(GST_VIDEO_ORIENTATION_IDENTITY, std::memory_order_relaxed);
+        break;
+    default:
+        break;
     }
     return GST_BASE_SINK_CLASS(gst_qgc_q_video_sink_parent_class)->event(bsink, event);
 }
@@ -512,8 +501,7 @@ bool populateAllocationQuery(GstQuery* query)
     const guint minBuffers = proposedMinBuffers();
 
     GstCapsFeatures* features = gst_caps_get_features(caps, 0);
-    const bool is_system_memory =
-        !features || gst_caps_features_is_equal(features, GST_CAPS_FEATURES_MEMORY_SYSTEM_MEMORY);
+    const bool is_system_memory = !features || gst_caps_features_is_equal(features, GST_CAPS_FEATURES_MEMORY_SYSTEM_MEMORY);
 
     if (!is_system_memory) {
         if (!HwBuffers::proposeDeviceBoundPool(query, caps, &vinfo, size, minBuffers)) {
@@ -522,8 +510,7 @@ bool populateAllocationQuery(GstQuery* query)
         // A d3d11 or d3d12 decoder offered crop meta hands over its whole texture when the picture starts off the
         // texture's origin, with the meta saying where; the D3D paths copy the picture from the origin. Without the
         // offer the decoder crops such a picture itself.
-        const bool d3dMemory = gst_caps_features_contains(features, "memory:D3D11Memory") ||
-                               gst_caps_features_contains(features, "memory:D3D12Memory");
+        const bool d3dMemory = gst_caps_features_contains(features, "memory:D3D11Memory") || gst_caps_features_contains(features, "memory:D3D12Memory");
         addConsumedAllocationMetas(query, !d3dMemory);
         return true;
     }
@@ -580,9 +567,8 @@ static void gst_qgc_q_video_sink_class_init(GstQgcQVideoSinkClass* klass)
     gobject_class->constructed = gst_qgc_q_video_sink_constructed;
     gobject_class->finalize = gst_qgc_q_video_sink_finalize;
 
-    gst_element_class_set_static_metadata(element_class, "QGC QVideoSink", "Sink/Video",
-                                          "Pushes decoded GstVideoFrames into a Qt QVideoSink",
-                                          "QGroundControl <https://qgroundcontrol.com/>");
+    gst_element_class_set_static_metadata(
+        element_class, "QGC QVideoSink", "Sink/Video", "Pushes decoded GstVideoFrames into a Qt QVideoSink", "QGroundControl <https://qgroundcontrol.com/>");
     gst_element_class_add_static_pad_template(element_class, &sink_template);
 
     basesink_class->get_caps = gst_qgc_q_video_sink_get_caps;
@@ -667,8 +653,7 @@ QSize sinkPictureSize(GstElement* sink)
     if (!p) {
         return {};
     }
-    const QSize size(p->picture_width.load(std::memory_order_relaxed),
-                     p->picture_height.load(std::memory_order_relaxed));
+    const QSize size(p->picture_width.load(std::memory_order_relaxed), p->picture_height.load(std::memory_order_relaxed));
     return size.isEmpty() ? QSize() : size;
 }
 

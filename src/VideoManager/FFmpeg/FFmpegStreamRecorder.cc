@@ -31,12 +31,12 @@ QString ffmpegRecorderError(int code)
 const char* ffmpegMuxerName(VideoReceiver::FileFormat format)
 {
     switch (format) {
-        case VideoReceiver::FileFormat::Mov:
-            return "mov";
-        case VideoReceiver::FileFormat::Mp4:
-            return "mp4";
-        case VideoReceiver::FileFormat::Mkv:
-            break;
+    case VideoReceiver::FileFormat::Mov:
+        return "mov";
+    case VideoReceiver::FileFormat::Mp4:
+        return "mp4";
+    case VideoReceiver::FileFormat::Mkv:
+        break;
     }
     return "matroska";
 }
@@ -57,8 +57,7 @@ void FFmpegStreamRecorder::completeParameters(AVCodecParameters& parameters, con
             const FFmpegPointers::BitstreamFilter bsf(context);
             FFmpegPointers::Packet in(av_packet_clone(&keyframe));
             const FFmpegPointers::Packet out(av_packet_alloc());
-            if (in && out && (avcodec_parameters_copy(bsf->par_in, &parameters) >= 0) &&
-                (av_bsf_init(bsf.get()) >= 0) && (av_bsf_send_packet(bsf.get(), in.get()) >= 0) &&
+            if (in && out && (avcodec_parameters_copy(bsf->par_in, &parameters) >= 0) && (av_bsf_init(bsf.get()) >= 0) && (av_bsf_send_packet(bsf.get(), in.get()) >= 0) &&
                 (av_bsf_receive_packet(bsf.get(), out.get()) >= 0)) {
                 size_t size = 0;
                 const uint8_t* const data = av_packet_get_side_data(out.get(), AV_PKT_DATA_NEW_EXTRADATA, &size);
@@ -82,8 +81,7 @@ void FFmpegStreamRecorder::completeParameters(AVCodecParameters& parameters, con
             parser->flags |= PARSER_FLAG_COMPLETE_FRAMES;
             uint8_t* parsed = nullptr;
             int parsedSize = 0;
-            (void) av_parser_parse2(parser.get(), context.get(), &parsed, &parsedSize, keyframe.data, keyframe.size,
-                                    AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
+            (void) av_parser_parse2(parser.get(), context.get(), &parsed, &parsedSize, keyframe.data, keyframe.size, AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
             if ((parser->width > 0) && (parser->height > 0)) {
                 parameters.width = parser->width;
                 parameters.height = parser->height;
@@ -265,14 +263,12 @@ bool FFmpegStreamRecorder::_open(const Target& target, const Stream& stream, con
     };
 
     AVFormatContext* context = nullptr;
-    const int allocated =
-        avformat_alloc_output_context2(&context, nullptr, ffmpegMuxerName(target.format), path.constData());
+    const int allocated = avformat_alloc_output_context2(&context, nullptr, ffmpegMuxerName(target.format), path.constData());
     FFmpegPointers::Output output(context);
     if ((allocated < 0) || !output) {
         return refuse(ffmpegRecorderError(allocated));
     }
-    if ((target.format != VideoReceiver::FileFormat::Mkv) &&
-        (avformat_query_codec(output->oformat, stream.parameters->codec_id, FF_COMPLIANCE_NORMAL) != 1)) {
+    if ((target.format != VideoReceiver::FileFormat::Mkv) && (avformat_query_codec(output->oformat, stream.parameters->codec_id, FF_COMPLIANCE_NORMAL) != 1)) {
         _targetRefused = true;
         _listener.onRecordingNeedsFormat(target.file, VideoReceiver::FileFormat::Mkv);
         return false;

@@ -19,28 +19,28 @@ namespace QGCCommandLineParser {
 namespace {
 
 // --- Core options ---
-constexpr QLatin1StringView kOptSystemId      = QLatin1StringView("system-id");
+constexpr QLatin1StringView kOptSystemId = QLatin1StringView("system-id");
 constexpr QLatin1StringView kOptClearSettings = QLatin1StringView("clear-settings");
-constexpr QLatin1StringView kOptClearCache    = QLatin1StringView("clear-cache");
-constexpr QLatin1StringView kOptLogging       = QLatin1StringView("logging");
-constexpr QLatin1StringView kOptLogOutput     = QLatin1StringView("log-output");
-constexpr QLatin1StringView kOptSimpleBoot    = QLatin1StringView("simple-boot-test");
+constexpr QLatin1StringView kOptClearCache = QLatin1StringView("clear-cache");
+constexpr QLatin1StringView kOptLogging = QLatin1StringView("logging");
+constexpr QLatin1StringView kOptLogOutput = QLatin1StringView("log-output");
+constexpr QLatin1StringView kOptSimpleBoot = QLatin1StringView("simple-boot-test");
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
 // --- Desktop-only options ---
-constexpr QLatin1StringView kOptFakeMobile    = QLatin1StringView("fake-mobile");
+constexpr QLatin1StringView kOptFakeMobile = QLatin1StringView("fake-mobile");
 constexpr QLatin1StringView kOptAllowMultiple = QLatin1StringView("allow-multiple");
 #endif
 
 #ifdef QGC_UNITTEST_BUILD
 // --- Test options ---
-constexpr QLatin1StringView kOptUnittest       = QLatin1StringView("unittest");
+constexpr QLatin1StringView kOptUnittest = QLatin1StringView("unittest");
 constexpr QLatin1StringView kOptUnittestStress = QLatin1StringView("unittest-stress");
 constexpr QLatin1StringView kOptUnittestOutput = QLatin1StringView("unittest-output");
 constexpr QLatin1StringView kOptUnittestShard = QLatin1StringView("unittest-shard");
-constexpr QLatin1StringView kOptUnittestLabel  = QLatin1StringView("label");
-constexpr QLatin1StringView kOptListTests      = QLatin1StringView("list-tests");
-constexpr QLatin1StringView kOptOnscreen       = QLatin1StringView("onscreen");
+constexpr QLatin1StringView kOptUnittestLabel = QLatin1StringView("label");
+constexpr QLatin1StringView kOptListTests = QLatin1StringView("list-tests");
+constexpr QLatin1StringView kOptOnscreen = QLatin1StringView("onscreen");
 #endif
 
 #ifdef Q_OS_WIN
@@ -53,7 +53,7 @@ constexpr QLatin1StringView kOptNoWinAssertUI = QLatin1StringView("no-windows-as
 constexpr QLatin1StringView kOptSwrast = QLatin1StringView("swrast");
 #endif
 
-} // anonymous namespace
+}  // anonymous namespace
 
 // ============================================================================
 // Argument Normalization
@@ -65,16 +65,16 @@ constexpr QLatin1StringView kOptSwrast = QLatin1StringView("swrast");
 /// leaves out GStreamer's own options (--gst-...), which gst_init_check() reads from the
 /// application's arguments.
 #ifdef QGC_UNITTEST_BUILD
-QStringList normalizeArgs(const QStringList &args)
+QStringList normalizeArgs(const QStringList& args)
 #else
-static QStringList normalizeArgs(const QStringList &args)
+static QStringList normalizeArgs(const QStringList& args)
 #endif
 {
     QStringList out;
     out.reserve(args.size() + 4);
 
     for (qsizetype i = 0; i < args.size(); ++i) {
-        const QString &arg = args.at(i);
+        const QString& arg = args.at(i);
 #ifdef QGC_GST_STREAMING
         // Ahead of the colon conversion: a value of theirs may hold a colon ("--gst-debug=rtspsrc:5").
         if (arg.startsWith(QLatin1String("--gst-"))) {
@@ -138,106 +138,73 @@ CommandLineParseResult parseCommandLine()
     const QCommandLineOption versionOption = parser.addVersionOption();
 
     // --- Core options (always available) ---
-    const QCommandLineOption systemIdOpt(
-        QString(kOptSystemId),
-        QCoreApplication::translate("main", "MAVLink GCS system id."),
-        QCoreApplication::translate("main", "id"));
+    const QCommandLineOption systemIdOpt(QString(kOptSystemId), QCoreApplication::translate("main", "MAVLink GCS system id."), QCoreApplication::translate("main", "id"));
     (void) parser.addOption(systemIdOpt);
 
-    const QCommandLineOption clearSettingsOpt(
-        QString(kOptClearSettings),
-        QCoreApplication::translate("main", "Clear stored application settings."));
+    const QCommandLineOption clearSettingsOpt(QString(kOptClearSettings), QCoreApplication::translate("main", "Clear stored application settings."));
     (void) parser.addOption(clearSettingsOpt);
 
-    const QCommandLineOption clearCacheOpt(
-        QString(kOptClearCache),
-        QCoreApplication::translate("main", "Clear parameter and airframe caches."));
+    const QCommandLineOption clearCacheOpt(QString(kOptClearCache), QCoreApplication::translate("main", "Clear parameter and airframe caches."));
     (void) parser.addOption(clearCacheOpt);
 
     const QCommandLineOption loggingOpt(
-        QString(kOptLogging),
-        QCoreApplication::translate("main", "Enable logging with optional rules string."),
-        QCoreApplication::translate("main", "rules"));
+        QString(kOptLogging), QCoreApplication::translate("main", "Enable logging with optional rules string."), QCoreApplication::translate("main", "rules"));
     (void) parser.addOption(loggingOpt);
 
-    const QCommandLineOption logOutputOpt(
-        QString(kOptLogOutput),
-        QCoreApplication::translate("main", "Log to console."));
+    const QCommandLineOption logOutputOpt(QString(kOptLogOutput), QCoreApplication::translate("main", "Log to console."));
     (void) parser.addOption(logOutputOpt);
 
-    const QCommandLineOption simpleBootOpt(
-        QString(kOptSimpleBoot),
-        QCoreApplication::translate("main", "Initialize subsystems and exit."));
+    const QCommandLineOption simpleBootOpt(QString(kOptSimpleBoot), QCoreApplication::translate("main", "Initialize subsystems and exit."));
     (void) parser.addOption(simpleBootOpt);
 
 #ifdef QGC_UNITTEST_BUILD
     // --- Test options (only in test builds) ---
     const QCommandLineOption unittestOpt(
-        QString(kOptUnittest),
-        QCoreApplication::translate("main", "Run unit tests (optional filter value)."),
-        QCoreApplication::translate("main", "filter"));
+        QString(kOptUnittest), QCoreApplication::translate("main", "Run unit tests (optional filter value)."), QCoreApplication::translate("main", "filter"));
     (void) parser.addOption(unittestOpt);
 
     const QCommandLineOption unittestStressOpt(
-        QString(kOptUnittestStress),
-        QCoreApplication::translate("main", "Stress unit tests."),
-        QCoreApplication::translate("main", "count"));
+        QString(kOptUnittestStress), QCoreApplication::translate("main", "Stress unit tests."), QCoreApplication::translate("main", "count"));
     (void) parser.addOption(unittestStressOpt);
 
     const QCommandLineOption unittestOutputOpt(
-        QString(kOptUnittestOutput),
-        QCoreApplication::translate("main", "Output test results to file (JUnit XML format)."),
-        QCoreApplication::translate("main", "file"));
+        QString(kOptUnittestOutput), QCoreApplication::translate("main", "Output test results to file (JUnit XML format)."), QCoreApplication::translate("main", "file"));
     (void) parser.addOption(unittestOutputOpt);
 
-    const QCommandLineOption unittestShardOpt(
-        QString(kOptUnittestShard),
-        QCoreApplication::translate("main", "Run one shard of a single test's functions (1-based index/count)."),
-        QCoreApplication::translate("main", "index/count"));
+    const QCommandLineOption unittestShardOpt(QString(kOptUnittestShard), QCoreApplication::translate("main", "Run one shard of a single test's functions (1-based index/count)."),
+                                              QCoreApplication::translate("main", "index/count"));
     (void) parser.addOption(unittestShardOpt);
 
     const QCommandLineOption unittestLabelOpt(
-        QString(kOptUnittestLabel),
-        QCoreApplication::translate("main", "Filter tests by label (unit, integration, vehicle, missionmanager, etc.)."),
+        QString(kOptUnittestLabel), QCoreApplication::translate("main", "Filter tests by label (unit, integration, vehicle, missionmanager, etc.)."),
         QCoreApplication::translate("main", "labels"));
     (void) parser.addOption(unittestLabelOpt);
 
-    const QCommandLineOption listTestsOpt(
-        QString(kOptListTests),
-        QCoreApplication::translate("main", "List available unit tests and exit."));
+    const QCommandLineOption listTestsOpt(QString(kOptListTests), QCoreApplication::translate("main", "List available unit tests and exit."));
     (void) parser.addOption(listTestsOpt);
 
-    const QCommandLineOption onscreenOpt(
-        QString(kOptOnscreen),
-        QCoreApplication::translate("main", "Show test windows on screen instead of running offscreen."));
+    const QCommandLineOption onscreenOpt(QString(kOptOnscreen), QCoreApplication::translate("main", "Show test windows on screen instead of running offscreen."));
     (void) parser.addOption(onscreenOpt);
 #endif
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
     // --- Desktop-only options ---
-    const QCommandLineOption fakeMobileOpt(
-        QString(kOptFakeMobile),
-        QCoreApplication::translate("main", "Run with mobile-style UI."));
+    const QCommandLineOption fakeMobileOpt(QString(kOptFakeMobile), QCoreApplication::translate("main", "Run with mobile-style UI."));
     (void) parser.addOption(fakeMobileOpt);
 
-    const QCommandLineOption allowMultipleOpt(
-        QString(kOptAllowMultiple),
-        QCoreApplication::translate("main", "Bypass single-instance guard."));
+    const QCommandLineOption allowMultipleOpt(QString(kOptAllowMultiple), QCoreApplication::translate("main", "Bypass single-instance guard."));
     (void) parser.addOption(allowMultipleOpt);
 #endif
 
 #if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
     // --- Windows/macOS options ---
-    const QCommandLineOption swrastOpt(QString(kOptSwrast),
-                                       QCoreApplication::translate("main", "Force software rendering."));
+    const QCommandLineOption swrastOpt(QString(kOptSwrast), QCoreApplication::translate("main", "Force software rendering."));
     (void) parser.addOption(swrastOpt);
 #endif
 
 #ifdef Q_OS_WIN
     // --- Windows-only options ---
-    const QCommandLineOption quietWinAssertOpt(
-        QString(kOptNoWinAssertUI),
-        QCoreApplication::translate("main", "Disable Windows assert dialog boxes."));
+    const QCommandLineOption quietWinAssertOpt(QString(kOptNoWinAssertUI), QCoreApplication::translate("main", "Disable Windows assert dialog boxes."));
     (void) parser.addOption(quietWinAssertOpt);
 #endif
 
@@ -251,17 +218,15 @@ CommandLineParseResult parseCommandLine()
     // Check for platform-specific option errors on wrong platform
     if (!out.unknownOptions.isEmpty()) {
         // Check for test options in non-test build
-        if (out.unknownOptions.contains(QLatin1String("unittest")) ||
-            out.unknownOptions.contains(QLatin1String("unittest-stress")) ||
-            out.unknownOptions.contains(QLatin1String("unittest-output")) ||
-            out.unknownOptions.contains(QLatin1String("unittest-shard")) ||
+        if (out.unknownOptions.contains(QLatin1String("unittest")) || out.unknownOptions.contains(QLatin1String("unittest-stress")) ||
+            out.unknownOptions.contains(QLatin1String("unittest-output")) || out.unknownOptions.contains(QLatin1String("unittest-shard")) ||
             out.unknownOptions.contains(QLatin1String("list-tests"))) {
 #ifndef QGC_UNITTEST_BUILD
             out.statusCode = CommandLineParseResult::Status::Error;
-            out.errorString =
-                QCoreApplication::translate("main",
-                                            "--unittest/--unittest-stress/--unittest-output/--unittest-shard/"
-                                            "--list-tests options are only available in unittest builds.");
+            out.errorString = QCoreApplication::translate(
+                "main",
+                "--unittest/--unittest-stress/--unittest-output/--unittest-shard/"
+                "--list-tests options are only available in unittest builds.");
             qCWarning(QGCCommandLineParserLog) << out.errorString.value();
             return out;
 #endif
@@ -269,11 +234,9 @@ CommandLineParseResult parseCommandLine()
 
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
         // Mobile platforms don't support desktop options
-        if (out.unknownOptions.contains(QLatin1String("fake-mobile")) ||
-            out.unknownOptions.contains(QLatin1String("allow-multiple"))) {
+        if (out.unknownOptions.contains(QLatin1String("fake-mobile")) || out.unknownOptions.contains(QLatin1String("allow-multiple"))) {
             out.statusCode = CommandLineParseResult::Status::Error;
-            out.errorString = QCoreApplication::translate("main",
-                "--fake-mobile/--allow-multiple are not supported on mobile platforms.");
+            out.errorString = QCoreApplication::translate("main", "--fake-mobile/--allow-multiple are not supported on mobile platforms.");
             qCWarning(QGCCommandLineParserLog) << out.errorString.value();
             return out;
         }
@@ -283,8 +246,7 @@ CommandLineParseResult parseCommandLine()
         // Non-Windows platforms don't support Windows-specific options
         if (out.unknownOptions.contains(QLatin1String("no-windows-assert-ui"))) {
             out.statusCode = CommandLineParseResult::Status::Error;
-            out.errorString = QCoreApplication::translate("main",
-                "--no-windows-assert-ui is only supported on Windows.");
+            out.errorString = QCoreApplication::translate("main", "--no-windows-assert-ui is only supported on Windows.");
             qCWarning(QGCCommandLineParserLog) << out.errorString.value();
             return out;
         }
@@ -294,8 +256,7 @@ CommandLineParseResult parseCommandLine()
         // Non-Windows/macOS platforms don't support swrast
         if (out.unknownOptions.contains(QLatin1String("swrast"))) {
             out.statusCode = CommandLineParseResult::Status::Error;
-            out.errorString = QCoreApplication::translate("main",
-                "--swrast is only supported on Windows and macOS.");
+            out.errorString = QCoreApplication::translate("main", "--swrast is only supported on Windows and macOS.");
             qCWarning(QGCCommandLineParserLog) << out.errorString.value();
             return out;
         }
@@ -303,8 +264,7 @@ CommandLineParseResult parseCommandLine()
 
         // Generic unknown options error
         out.statusCode = CommandLineParseResult::Status::Error;
-        out.errorString = QCoreApplication::translate("main", "Unknown options: %1")
-            .arg(out.unknownOptions.join(QLatin1String(", ")));
+        out.errorString = QCoreApplication::translate("main", "Unknown options: %1").arg(out.unknownOptions.join(QLatin1String(", ")));
         qCWarning(QGCCommandLineParserLog) << out.errorString.value();
         return out;
     }
@@ -313,8 +273,7 @@ CommandLineParseResult parseCommandLine()
     out.positional = parser.positionalArguments();
     if (!out.positional.isEmpty()) {
         out.statusCode = CommandLineParseResult::Status::Error;
-        out.errorString = QCoreApplication::translate("main", "Unexpected positional arguments: %1")
-            .arg(out.positional.join(QLatin1String(", ")));
+        out.errorString = QCoreApplication::translate("main", "Unexpected positional arguments: %1").arg(out.positional.join(QLatin1String(", ")));
         qCWarning(QGCCommandLineParserLog) << out.errorString.value();
         return out;
     }
@@ -338,8 +297,7 @@ CommandLineParseResult parseCommandLine()
         const std::optional<quint32> systemId = parseSystemId(systemIdStr);
         if (!systemId) {
             out.statusCode = CommandLineParseResult::Status::Error;
-            out.errorString =
-                QCoreApplication::translate("main", "Invalid System ID (must be 1-4294967295): %1").arg(systemIdStr);
+            out.errorString = QCoreApplication::translate("main", "Invalid System ID (must be 1-4294967295): %1").arg(systemIdStr);
             qCWarning(QGCCommandLineParserLog) << out.errorString.value();
             return out;
         }
@@ -381,8 +339,7 @@ CommandLineParseResult parseCommandLine()
             const uint count = stress.toUInt(&ok);
             if (!ok || (count == 0)) {
                 out.statusCode = CommandLineParseResult::Status::Error;
-                out.errorString = QCoreApplication::translate("main", "Invalid stress test count (must be > 0): %1")
-                    .arg(stress);
+                out.errorString = QCoreApplication::translate("main", "Invalid stress test count (must be > 0): %1").arg(stress);
                 qCWarning(QGCCommandLineParserLog) << out.errorString.value();
                 return out;
             }
@@ -401,17 +358,13 @@ CommandLineParseResult parseCommandLine()
         const std::optional<std::pair<uint, uint>> shard = parseUnitTestShard(shardValue);
         if (!shard) {
             out.statusCode = CommandLineParseResult::Status::Error;
-            out.errorString =
-                QCoreApplication::translate(
-                    "main", "Invalid unit test shard (expected <index>/<count> with 1 <= index <= count): %1")
-                    .arg(shardValue);
+            out.errorString = QCoreApplication::translate("main", "Invalid unit test shard (expected <index>/<count> with 1 <= index <= count): %1").arg(shardValue);
             qCWarning(QGCCommandLineParserLog) << out.errorString.value();
             return out;
         }
         if (out.unitTests.size() != 1) {
             out.statusCode = CommandLineParseResult::Status::Error;
-            out.errorString =
-                QCoreApplication::translate("main", "--unittest-shard requires exactly one --unittest:<name>.");
+            out.errorString = QCoreApplication::translate("main", "--unittest-shard requires exactly one --unittest:<name>.");
             qCWarning(QGCCommandLineParserLog) << out.errorString.value();
             return out;
         }
@@ -540,7 +493,7 @@ void overrideCommandLine(int& argc, char**& argv)
     static char arg0[256];
     static char arg1[] = "--unittest:FTPManagerTest";
     static char arg2[] = "--logging:Vehicle.FTPManager";
-    static char* newArgv[] = { arg0, arg1, arg2, nullptr };
+    static char* newArgv[] = {arg0, arg1, arg2, nullptr};
 
     qstrncpy(arg0, argv[0], sizeof(arg0));
     argc = 3;
@@ -548,4 +501,4 @@ void overrideCommandLine(int& argc, char**& argv)
 }
 #endif
 
-} // namespace QGCCommandLineParser
+}  // namespace QGCCommandLineParser

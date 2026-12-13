@@ -1,6 +1,6 @@
 #include "MAVLinkChartControllerTest.h"
-#include <QtTest/QSignalSpy>
 
+#include <QtTest/QSignalSpy>
 
 #include "MAVLinkChartController.h"
 #include "MAVLinkInspectorController.h"
@@ -73,7 +73,7 @@ void MAVLinkChartControllerTest::_setRangeYIndexTest()
     // Non-Auto range: rangeYMin and rangeYMax must be set symmetrically
     const qreal expectedRange = controller.rangeSt()[1]->range;
     QCOMPARE_FUZZY(chart.rangeYMin(), -expectedRange, 1e-9);
-    QCOMPARE_FUZZY(chart.rangeYMax(),  expectedRange, 1e-9);
+    QCOMPARE_FUZZY(chart.rangeYMax(), expectedRange, 1e-9);
 }
 
 void MAVLinkChartControllerTest::_setRangeYIndexSameValueNoSignalTest()

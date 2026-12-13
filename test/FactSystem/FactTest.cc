@@ -25,7 +25,7 @@ void FactTest::_selectedBitmaskStringsBit31_test()
     // compare them unsigned or bit-31 entries never report as selected.
     Fact fact(0, "BitmaskParam", FactMetaData::valueTypeUint32);
 
-    auto *meta = fact.metaData();
+    auto* meta = fact.metaData();
     QVERIFY(meta);
     meta->addBitmaskInfo("Bit 0", QVariant(1u << 0));
     meta->addBitmaskInfo("Bit 31", QVariant(1u << 31));
@@ -38,7 +38,7 @@ void FactTest::_labelFallback_test()
 {
     Fact fact(0, "FallbackParam", FactMetaData::valueTypeInt32);
 
-    auto *meta = fact.metaData();
+    auto* meta = fact.metaData();
     QVERIFY(meta);
 
     // No label, no short description -> falls back to name
@@ -84,7 +84,7 @@ void FactTest::_setCookedValueWithTranslator_test()
 {
     Fact fact(0, "RadParam", FactMetaData::valueTypeDouble);
 
-    auto *meta = fact.metaData();
+    auto* meta = fact.metaData();
     QVERIFY(meta);
     meta->setRawUnits("radians");
 
@@ -102,7 +102,7 @@ void FactTest::_rawToCooked_test()
     // Converts an arbitrary raw value through the fact's own translator
     Fact fact(0, "RadParam", FactMetaData::valueTypeDouble);
 
-    auto *meta = fact.metaData();
+    auto* meta = fact.metaData();
     QVERIFY(meta);
     meta->setRawUnits("radians");
 
@@ -117,8 +117,7 @@ void FactTest::_appSettingsUnitsChanged_test()
 {
     Fact* const verticalUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
     const QVariant savedUnits = verticalUnitsFact->rawValue();
-    const auto restoreUnits =
-        qScopeGuard([verticalUnitsFact, savedUnits] { verticalUnitsFact->setRawValue(savedUnits); });
+    const auto restoreUnits = qScopeGuard([verticalUnitsFact, savedUnits] { verticalUnitsFact->setRawValue(savedUnits); });
     verticalUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
 
     Fact fact(0, "Altitude", FactMetaData::valueTypeDouble);
@@ -150,7 +149,7 @@ void FactTest::_validateValid_test()
 {
     Fact fact(0, "IntParam", FactMetaData::valueTypeInt32);
 
-    auto *meta = fact.metaData();
+    auto* meta = fact.metaData();
     QVERIFY(meta);
     meta->setRawMin(QVariant(0));
     meta->setRawMax(QVariant(100));
@@ -163,7 +162,7 @@ void FactTest::_validateInvalid_test()
 {
     Fact fact(0, "IntParam", FactMetaData::valueTypeInt32);
 
-    auto *meta = fact.metaData();
+    auto* meta = fact.metaData();
     QVERIFY(meta);
     meta->setRawMin(QVariant(0));
     meta->setRawMax(QVariant(100));
@@ -176,7 +175,7 @@ void FactTest::_validateConvertOnly_test()
 {
     Fact fact(0, "IntParam", FactMetaData::valueTypeInt32);
 
-    auto *meta = fact.metaData();
+    auto* meta = fact.metaData();
     QVERIFY(meta);
     meta->setRawMin(QVariant(0));
     meta->setRawMax(QVariant(100));
@@ -190,7 +189,7 @@ void FactTest::_clampOutOfRange_test()
 {
     Fact fact(0, "IntParam", FactMetaData::valueTypeInt32);
 
-    auto *meta = fact.metaData();
+    auto* meta = fact.metaData();
     QVERIFY(meta);
     meta->setRawMin(QVariant(0));
     meta->setRawMax(QVariant(100));
@@ -236,7 +235,7 @@ void FactTest::_enumIndexUnknownValueNoSyncSignal_test()
     const QVariantList values = {QVariant(0), QVariant(1), QVariant(2), QVariant(3)};
     fact.setEnumInfo(strings, values);
 
-    fact.setRawValue(QVariant(42)); // Not in enum list
+    fact.setRawValue(QVariant(42));  // Not in enum list
 
     QSignalSpy spy(&fact, &Fact::enumsChanged);
     QVERIFY(spy.isValid());
@@ -314,7 +313,7 @@ void FactTest::_valueEqualsDefault_test()
 {
     Fact fact(0, "DefParam", FactMetaData::valueTypeInt32);
 
-    auto *meta = fact.metaData();
+    auto* meta = fact.metaData();
     QVERIFY(meta);
     meta->setRawDefaultValue(QVariant(42));
 

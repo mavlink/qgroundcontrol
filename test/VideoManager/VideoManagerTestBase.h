@@ -10,7 +10,9 @@ class VideoSettings;
 class VideoStreamController;
 
 namespace VideoTestHelpers {
+
 class FactRestorer;
+
 }
 
 /// What VideoManagerTest and VideoQmlTest start each test with: a VideoManager whose primary and thermal streams play

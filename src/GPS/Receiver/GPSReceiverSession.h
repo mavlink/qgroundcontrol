@@ -36,8 +36,7 @@ struct GPSBaseStationState
 /// Builds the receiver request for one connection: a passive receiver gets no base settings, and compact
 /// observations apply only where the family supports them. @a error, when given, receives the translated diagnostic,
 /// which is empty when the receiver supports the request; the request is returned either way.
-[[nodiscard]] GPSReceiverConfig gpsReceiverConfigFor(const GPSBaseStationConfig& base, GPSType type, uint32_t baudRate,
-                                                     bool allowPersistentChanges, QString* error);
+[[nodiscard]] GPSReceiverConfig gpsReceiverConfigFor(const GPSBaseStationConfig& base, GPSType type, uint32_t baudRate, bool allowPersistentChanges, QString* error);
 
 /// The state a session starts from; a fixed base knows its position before the receiver reports.
 [[nodiscard]] GPSBaseStationState gpsBaseStationStateFor(GPSType type, const GPSReceiverConfig& config);
@@ -89,11 +88,7 @@ public:
     bool compactObservations() const { return _connection.config.base.compactObservations; }
 
     /// The detected family's once an Automatic session detected it; a passive receiver's stays passive.
-    int manufacturer() const
-    {
-        return gpsReceiverManufacturerForType(
-            _connection.type == GPSType::automatic ? _detectedType.value_or(GPSType::automatic) : _connection.type);
-    }
+    int manufacturer() const { return gpsReceiverManufacturerForType(_connection.type == GPSType::automatic ? _detectedType.value_or(GPSType::automatic) : _connection.type); }
 
     /// The family an Automatic session detected, or the protocol a passive receiver's output carries: the family
     /// whose native protocol it is, or GPSType::passive for standard NMEA. Empty until then and for a selected family.

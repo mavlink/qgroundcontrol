@@ -1,32 +1,30 @@
 #include "GeoTagImageModel.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QFileInfo>
 
+#include "QGCLoggingCategory.h"
+
 QGC_LOGGING_CATEGORY(GeoTagImageModelLog, "AnalyzeView.GeoTagImageModel")
 
-GeoTagImageModel::GeoTagImageModel(QObject *parent)
+GeoTagImageModel::GeoTagImageModel(QObject* parent)
     : QAbstractListModel(parent)
-{
-}
+{}
 
-GeoTagImageModel::~GeoTagImageModel()
-{
-}
+GeoTagImageModel::~GeoTagImageModel() {}
 
-int GeoTagImageModel::rowCount(const QModelIndex &parent) const
+int GeoTagImageModel::rowCount(const QModelIndex& parent) const
 {
     Q_UNUSED(parent);
     return static_cast<int>(_images.count());
 }
 
-QVariant GeoTagImageModel::data(const QModelIndex &index, int role) const
+QVariant GeoTagImageModel::data(const QModelIndex& index, int role) const
 {
     if (!index.isValid() || index.row() < 0 || index.row() >= _images.count()) {
         return QVariant();
     }
 
-    const ImageInfo &info = _images.at(index.row());
+    const ImageInfo& info = _images.at(index.row());
 
     switch (role) {
     case FileNameRole:
@@ -49,12 +47,8 @@ QVariant GeoTagImageModel::data(const QModelIndex &index, int role) const
 QHash<int, QByteArray> GeoTagImageModel::roleNames() const
 {
     return {
-        {FileNameRole, "fileName"},
-        {FilePathRole, "filePath"},
-        {StatusRole, "status"},
-        {StatusStringRole, "statusString"},
-        {ErrorMessageRole, "errorMessage"},
-        {CoordinateRole, "coordinate"}
+        {FileNameRole, "fileName"},         {FilePathRole, "filePath"},         {StatusRole, "status"},
+        {StatusStringRole, "statusString"}, {ErrorMessageRole, "errorMessage"}, {CoordinateRole, "coordinate"},
     };
 }
 
@@ -71,7 +65,7 @@ void GeoTagImageModel::clear()
     emit countChanged();
 }
 
-void GeoTagImageModel::addImage(const QString &filePath)
+void GeoTagImageModel::addImage(const QString& filePath)
 {
     const int row = _images.count();
     beginInsertRows(QModelIndex(), row, row);
@@ -86,13 +80,13 @@ void GeoTagImageModel::addImage(const QString &filePath)
     emit countChanged();
 }
 
-void GeoTagImageModel::setStatus(int index, Status status, const QString &errorMessage)
+void GeoTagImageModel::setStatus(int index, Status status, const QString& errorMessage)
 {
     if (index < 0 || index >= _images.count()) {
         return;
     }
 
-    ImageInfo &info = _images[index];
+    ImageInfo& info = _images[index];
     if (info.status != status || info.errorMessage != errorMessage) {
         info.status = status;
         info.errorMessage = errorMessage;
@@ -102,13 +96,13 @@ void GeoTagImageModel::setStatus(int index, Status status, const QString &errorM
     }
 }
 
-void GeoTagImageModel::setCoordinate(int index, const QGeoCoordinate &coordinate)
+void GeoTagImageModel::setCoordinate(int index, const QGeoCoordinate& coordinate)
 {
     if (index < 0 || index >= _images.count()) {
         return;
     }
 
-    ImageInfo &info = _images[index];
+    ImageInfo& info = _images[index];
     if (info.coordinate != coordinate) {
         info.coordinate = coordinate;
 
@@ -117,7 +111,7 @@ void GeoTagImageModel::setCoordinate(int index, const QGeoCoordinate &coordinate
     }
 }
 
-void GeoTagImageModel::setStatusByPath(const QString &filePath, Status status, const QString &errorMessage)
+void GeoTagImageModel::setStatusByPath(const QString& filePath, Status status, const QString& errorMessage)
 {
     for (int i = 0; i < _images.count(); ++i) {
         if (_images.at(i).filePath == filePath) {
@@ -138,8 +132,7 @@ void GeoTagImageModel::setAllStatus(Status status)
         _images[i].errorMessage.clear();
     }
 
-    emit dataChanged(createIndex(0, 0), createIndex(_images.count() - 1, 0),
-                     {StatusRole, StatusStringRole, ErrorMessageRole});
+    emit dataChanged(createIndex(0, 0), createIndex(_images.count() - 1, 0), {StatusRole, StatusStringRole, ErrorMessageRole});
 }
 
 QString GeoTagImageModel::statusToString(Status status)

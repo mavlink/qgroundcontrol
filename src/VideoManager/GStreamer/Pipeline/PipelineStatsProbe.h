@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+
 #include <gst/gst.h>
 
 #include <QtCore/QString>
@@ -30,8 +31,7 @@ public:
     /// Fills the bytes and RTP counters of @p counters, and the RTP, keyframe interval, latency and codec fields of
     /// @p stats, for the stream @p source feeds into @p tee in @p pipeline. Any of them may be null. One thread
     /// samples.
-    void sample(GstElement* pipeline, GstElement* source, GstElement* tee, VideoStreamStatsMeter::Counters& counters,
-                VideoStreamStats& stats);
+    void sample(GstElement* pipeline, GstElement* source, GstElement* tee, VideoStreamStatsMeter::Counters& counters, VideoStreamStats& stats);
 
     /// The latency @p pipeline reports; false when it doesn't answer the latency query.
     static bool queryLatency(GstElement* pipeline, GstClockTime& min, GstClockTime& max);

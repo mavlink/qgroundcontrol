@@ -57,8 +57,7 @@ public:
 
     void accept(Acknowledgement response)
     {
-        if (!response.accepted &&
-            (_lastMessage == response.message || _unacknowledgedConfiguration == response.message)) {
+        if (!response.accepted && (_lastMessage == response.message || _unacknowledgedConfiguration == response.message)) {
             _lateRejection = true;
         }
         if (_awaitingMessage == response.message && _acknowledgement != GPSCommandOutcome::Rejected) {
@@ -159,10 +158,7 @@ public:
 
     /// Nothing more is to arrive for the rate or its poll: the poll's ACK followed its rates, or the rate's late reply
     /// came before the poll's NAK.
-    bool ratePollSettled() const
-    {
-        return _ratePoll && ((_ratePoll->rates && _ratePoll->acknowledged) || _ratePoll->repliesBeforeRates >= 2);
-    }
+    bool ratePollSettled() const { return _ratePoll && ((_ratePoll->rates && _ratePoll->acknowledged) || _ratePoll->repliesBeforeRates >= 2); }
 
     void accept(const MessageRates& response)
     {

@@ -1,8 +1,9 @@
 #include "QGCFileWatcher.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
+
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(QGCFileWatcherLog, "Utilities.QGCFileWatcher")
 
@@ -10,19 +11,16 @@ QGC_LOGGING_CATEGORY(QGCFileWatcherLog, "Utilities.QGCFileWatcher")
 // Construction / Destruction
 // ============================================================================
 
-QGCFileWatcher::QGCFileWatcher(QObject *parent)
+QGCFileWatcher::QGCFileWatcher(QObject* parent)
     : QObject(parent)
     , _watcher(new QFileSystemWatcher(this))
     , _debounceTimer(new QTimer(this))
 {
-    connect(_watcher, &QFileSystemWatcher::fileChanged,
-            this, &QGCFileWatcher::_onFileChanged);
-    connect(_watcher, &QFileSystemWatcher::directoryChanged,
-            this, &QGCFileWatcher::_onDirectoryChanged);
+    connect(_watcher, &QFileSystemWatcher::fileChanged, this, &QGCFileWatcher::_onFileChanged);
+    connect(_watcher, &QFileSystemWatcher::directoryChanged, this, &QGCFileWatcher::_onDirectoryChanged);
 
     _debounceTimer->setSingleShot(true);
-    connect(_debounceTimer, &QTimer::timeout,
-            this, &QGCFileWatcher::_processPendingChanges);
+    connect(_debounceTimer, &QTimer::timeout, this, &QGCFileWatcher::_processPendingChanges);
 }
 
 QGCFileWatcher::~QGCFileWatcher()
@@ -43,7 +41,7 @@ void QGCFileWatcher::setDebounceDelay(int milliseconds)
 // File Watching
 // ============================================================================
 
-bool QGCFileWatcher::watchFile(const QString &filePath, ChangeCallback callback)
+bool QGCFileWatcher::watchFile(const QString& filePath, ChangeCallback callback)
 {
     if (filePath.isEmpty()) {
         qCWarning(QGCFileWatcherLog) << "watchFile: empty path";
@@ -77,7 +75,7 @@ bool QGCFileWatcher::watchFile(const QString &filePath, ChangeCallback callback)
     return false;
 }
 
-bool QGCFileWatcher::unwatchFile(const QString &filePath)
+bool QGCFileWatcher::unwatchFile(const QString& filePath)
 {
     const QString canonicalPath = QFileInfo(filePath).absoluteFilePath();
 
@@ -93,7 +91,7 @@ bool QGCFileWatcher::unwatchFile(const QString &filePath)
     return false;
 }
 
-bool QGCFileWatcher::isWatchingFile(const QString &filePath) const
+bool QGCFileWatcher::isWatchingFile(const QString& filePath) const
 {
     const QString canonicalPath = QFileInfo(filePath).absoluteFilePath();
     return _watcher->files().contains(canonicalPath);
@@ -108,7 +106,7 @@ QStringList QGCFileWatcher::watchedFiles() const
 // Directory Watching
 // ============================================================================
 
-bool QGCFileWatcher::watchDirectory(const QString &directoryPath, ChangeCallback callback)
+bool QGCFileWatcher::watchDirectory(const QString& directoryPath, ChangeCallback callback)
 {
     if (directoryPath.isEmpty()) {
         qCWarning(QGCFileWatcherLog) << "watchDirectory: empty path";
@@ -142,7 +140,7 @@ bool QGCFileWatcher::watchDirectory(const QString &directoryPath, ChangeCallback
     return false;
 }
 
-bool QGCFileWatcher::unwatchDirectory(const QString &directoryPath)
+bool QGCFileWatcher::unwatchDirectory(const QString& directoryPath)
 {
     const QString canonicalPath = QFileInfo(directoryPath).absoluteFilePath();
 
@@ -157,7 +155,7 @@ bool QGCFileWatcher::unwatchDirectory(const QString &directoryPath)
     return false;
 }
 
-bool QGCFileWatcher::isWatchingDirectory(const QString &directoryPath) const
+bool QGCFileWatcher::isWatchingDirectory(const QString& directoryPath) const
 {
     const QString canonicalPath = QFileInfo(directoryPath).absoluteFilePath();
     return _watcher->directories().contains(canonicalPath);
@@ -172,10 +170,10 @@ QStringList QGCFileWatcher::watchedDirectories() const
 // Bulk Operations
 // ============================================================================
 
-int QGCFileWatcher::watchFiles(const QStringList &filePaths, ChangeCallback callback)
+int QGCFileWatcher::watchFiles(const QStringList& filePaths, ChangeCallback callback)
 {
     int count = 0;
-    for (const QString &path : filePaths) {
+    for (const QString& path : filePaths) {
         if (watchFile(path, callback)) {
             count++;
         }
@@ -183,10 +181,10 @@ int QGCFileWatcher::watchFiles(const QStringList &filePaths, ChangeCallback call
     return count;
 }
 
-int QGCFileWatcher::watchDirectories(const QStringList &directoryPaths, ChangeCallback callback)
+int QGCFileWatcher::watchDirectories(const QStringList& directoryPaths, ChangeCallback callback)
 {
     int count = 0;
-    for (const QString &path : directoryPaths) {
+    for (const QString& path : directoryPaths) {
         if (watchDirectory(path, callback)) {
             count++;
         }
@@ -220,7 +218,7 @@ void QGCFileWatcher::clear()
 // Persistent File Watching
 // ============================================================================
 
-bool QGCFileWatcher::watchFilePersistent(const QString &filePath, ChangeCallback callback)
+bool QGCFileWatcher::watchFilePersistent(const QString& filePath, ChangeCallback callback)
 {
     const QString canonicalPath = QFileInfo(filePath).absoluteFilePath();
 
@@ -249,7 +247,7 @@ bool QGCFileWatcher::watchFilePersistent(const QString &filePath, ChangeCallback
 // Internal Slots
 // ============================================================================
 
-void QGCFileWatcher::_onFileChanged(const QString &path)
+void QGCFileWatcher::_onFileChanged(const QString& path)
 {
     qCDebug(QGCFileWatcherLog) << "File changed:" << path;
 
@@ -262,12 +260,12 @@ void QGCFileWatcher::_onFileChanged(const QString &path)
     _scheduleCallback(path, false);
 }
 
-void QGCFileWatcher::_onDirectoryChanged(const QString &path)
+void QGCFileWatcher::_onDirectoryChanged(const QString& path)
 {
     qCDebug(QGCFileWatcherLog) << "Directory changed:" << path;
 
     // Check for recreated persistent files
-    for (const QString &persistentPath : std::as_const(_persistentFiles)) {
+    for (const QString& persistentPath : std::as_const(_persistentFiles)) {
         if (persistentPath.startsWith(path) && QFileInfo::exists(persistentPath)) {
             if (!_watcher->files().contains(persistentPath)) {
                 _watcher->addPath(persistentPath);
@@ -282,7 +280,7 @@ void QGCFileWatcher::_onDirectoryChanged(const QString &path)
     _scheduleCallback(path, true);
 }
 
-void QGCFileWatcher::_scheduleCallback(const QString &path, bool isDirectory)
+void QGCFileWatcher::_scheduleCallback(const QString& path, bool isDirectory)
 {
     if (isDirectory) {
         _pendingDirectoryChanges.insert(path);
@@ -314,7 +312,7 @@ void QGCFileWatcher::_processPendingChanges()
         _pendingFileChanges.clear();
         _pendingDirectoryChanges.clear();
 
-        for (const QString &path : fileChanges) {
+        for (const QString& path : fileChanges) {
             emit fileChanged(path);
 
             auto it = _fileCallbacks.find(path);
@@ -323,7 +321,7 @@ void QGCFileWatcher::_processPendingChanges()
             }
         }
 
-        for (const QString &path : directoryChanges) {
+        for (const QString& path : directoryChanges) {
             emit directoryChanged(path);
 
             auto it = _directoryCallbacks.find(path);

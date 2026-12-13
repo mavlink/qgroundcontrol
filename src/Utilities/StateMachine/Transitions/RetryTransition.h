@@ -54,8 +54,7 @@ public:
     /// @param retryAction Action to invoke on each retry attempt
     /// @param maxRetries Maximum retry attempts before transitioning (default: 1)
     template <typename Func>
-    RetryTransition(const SignalSender<Func>* sender, Func signalFn, QAbstractState* target, RetryAction retryAction,
-                    int maxRetries = 1)
+    RetryTransition(const SignalSender<Func>* sender, Func signalFn, QAbstractState* target, RetryAction retryAction, int maxRetries = 1)
         : QSignalTransition(sender, signalFn)
         , _retryAction(std::move(retryAction))
         , _maxRetries(maxRetries)

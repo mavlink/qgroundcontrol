@@ -31,9 +31,9 @@ class JsonTest : public UnitTest
     Q_DISABLE_COPY_MOVE(JsonTest)
 
 public:
-    explicit JsonTest(QObject* parent = nullptr) : UnitTest(parent)
-    {
-    }
+    explicit JsonTest(QObject* parent = nullptr)
+        : UnitTest(parent)
+    {}
 
 protected:
     /// Loads JSON from a Qt resource path and returns as QJsonDocument
@@ -116,16 +116,10 @@ protected:
 
     /// Compares two JSON objects for equality
     /// @return true if objects have same keys and values
-    bool jsonObjectsEqual(const QJsonObject& a, const QJsonObject& b)
-    {
-        return QJsonDocument(a) == QJsonDocument(b);
-    }
+    bool jsonObjectsEqual(const QJsonObject& a, const QJsonObject& b) { return QJsonDocument(a) == QJsonDocument(b); }
 
     /// Compares two JSON arrays for equality
-    bool jsonArraysEqual(const QJsonArray& a, const QJsonArray& b)
-    {
-        return QJsonDocument(a) == QJsonDocument(b);
-    }
+    bool jsonArraysEqual(const QJsonArray& a, const QJsonArray& b) { return QJsonDocument(a) == QJsonDocument(b); }
 
     /// Gets a nested value from a JSON object using dot notation
     /// @param obj The root object
@@ -166,8 +160,5 @@ protected:
     }
 
     /// Saves a JSON object to a file
-    bool saveJsonToFile(const QJsonObject& obj, const QString& filePath)
-    {
-        return saveJsonToFile(QJsonDocument(obj), filePath);
-    }
+    bool saveJsonToFile(const QJsonObject& obj, const QString& filePath) { return saveJsonToFile(QJsonDocument(obj), filePath); }
 };

@@ -13,20 +13,20 @@ class VehicleWindFactGroup : public FactGroup
     // clang-format on
 
 public:
-    explicit VehicleWindFactGroup(QObject *parent = nullptr);
+    explicit VehicleWindFactGroup(QObject* parent = nullptr);
 
-    Fact *direction() { return &_directionFact; }
-    Fact *speed() { return &_speedFact; }
-    Fact *verticalSpeed() { return &_verticalSpeedFact; }
+    Fact* direction() { return &_directionFact; }
+    Fact* speed() { return &_speedFact; }
+    Fact* verticalSpeed() { return &_verticalSpeedFact; }
 
     // Overrides from FactGroup
-    void handleMessage(Vehicle *vehicle, const mavlink_message_t &message) final;
+    void handleMessage(Vehicle* vehicle, const mavlink_message_t& message) final;
 
 private:
-    void _handleHighLatency(const mavlink_message_t &message);
-    void _handleHighLatency2(const mavlink_message_t &message);
-    void _handleWindCov(const mavlink_message_t &message);
-    void _handleWind(const mavlink_message_t &message);
+    void _handleHighLatency(const mavlink_message_t& message);
+    void _handleHighLatency2(const mavlink_message_t& message);
+    void _handleWindCov(const mavlink_message_t& message);
+    void _handleWind(const mavlink_message_t& message);
 
     Fact _directionFact = Fact(0, QStringLiteral("direction"), FactMetaData::valueTypeDouble);
     Fact _speedFact = Fact(0, QStringLiteral("speed"), FactMetaData::valueTypeDouble);

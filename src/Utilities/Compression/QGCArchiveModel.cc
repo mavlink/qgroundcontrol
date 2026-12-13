@@ -1,24 +1,24 @@
 #include "QGCArchiveModel.h"
-#include "QGCCompression.h"
-#include "QGCFileHelper.h"
-#include "QGCLoggingCategory.h"
+
+#include <algorithm>
 
 #include <QtCore/QCollator>
 #include <QtCore/QFileInfo>
 #include <QtCore/QLocale>
 
-#include <algorithm>
+#include "QGCCompression.h"
+#include "QGCFileHelper.h"
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(QGCArchiveModelLog, "Utilities.QGCArchiveModel")
 
-QGCArchiveModel::QGCArchiveModel(QObject *parent)
+QGCArchiveModel::QGCArchiveModel(QObject* parent)
     : QAbstractListModel(parent)
-{
-}
+{}
 
 QGCArchiveModel::~QGCArchiveModel() = default;
 
-void QGCArchiveModel::setArchivePath(const QString &path)
+void QGCArchiveModel::setArchivePath(const QString& path)
 {
     if (_archivePath == path) {
         return;
@@ -30,7 +30,7 @@ void QGCArchiveModel::setArchivePath(const QString &path)
     _loadArchive();
 }
 
-void QGCArchiveModel::setArchiveUrl(const QUrl &url)
+void QGCArchiveModel::setArchiveUrl(const QUrl& url)
 {
     const QString path = QGCFileHelper::toLocalPath(url);
     if (!path.isEmpty() && !QGCFileHelper::isLocalPath(path)) {
@@ -54,7 +54,7 @@ void QGCArchiveModel::setFilterMode(FilterMode mode)
     _applyFilter();
 }
 
-int QGCArchiveModel::rowCount(const QModelIndex &parent) const
+int QGCArchiveModel::rowCount(const QModelIndex& parent) const
 {
     if (parent.isValid()) {
         return 0;
@@ -62,13 +62,13 @@ int QGCArchiveModel::rowCount(const QModelIndex &parent) const
     return static_cast<int>(_filteredEntries.size());
 }
 
-QVariant QGCArchiveModel::data(const QModelIndex &index, int role) const
+QVariant QGCArchiveModel::data(const QModelIndex& index, int role) const
 {
     if (!index.isValid() || index.row() < 0 || index.row() >= _filteredEntries.size()) {
         return {};
     }
 
-    const QGCCompression::ArchiveEntry &entry = _filteredEntries.at(index.row());
+    const QGCCompression::ArchiveEntry& entry = _filteredEntries.at(index.row());
 
     switch (role) {
     case Qt::DisplayRole:
@@ -114,14 +114,8 @@ QVariant QGCArchiveModel::data(const QModelIndex &index, int role) const
 QHash<int, QByteArray> QGCArchiveModel::roleNames() const
 {
     static const QHash<int, QByteArray> roles = {
-        { NameRole, "name" },
-        { SizeRole, "size" },
-        { ModifiedRole, "modified" },
-        { IsDirectoryRole, "isDirectory" },
-        { PermissionsRole, "permissions" },
-        { FileNameRole, "fileName" },
-        { DirectoryRole, "directory" },
-        { FormattedSizeRole, "formattedSize" },
+        {NameRole, "name"},         {SizeRole, "size"},           {ModifiedRole, "modified"},           {IsDirectoryRole, "isDirectory"}, {PermissionsRole, "permissions"},
+        {FileNameRole, "fileName"}, {DirectoryRole, "directory"}, {FormattedSizeRole, "formattedSize"},
     };
     return roles;
 }
@@ -151,9 +145,15 @@ void QGCArchiveModel::clear()
     _totalSize = 0;
 
     emit countChanged();
-    if (hadFiles) emit fileCountChanged();
-    if (hadDirs) emit directoryCountChanged();
-    if (hadSize) emit totalSizeChanged();
+    if (hadFiles) {
+        emit fileCountChanged();
+    }
+    if (hadDirs) {
+        emit directoryCountChanged();
+    }
+    if (hadSize) {
+        emit totalSizeChanged();
+    }
 
     _setErrorString(QString());
 }
@@ -166,7 +166,7 @@ QVariantMap QGCArchiveModel::get(int index) const
         return result;
     }
 
-    const QGCCompression::ArchiveEntry &entry = _filteredEntries.at(index);
+    const QGCCompression::ArchiveEntry& entry = _filteredEntries.at(index);
 
     result[QStringLiteral("name")] = entry.name;
     result[QStringLiteral("size")] = entry.size;
@@ -188,13 +188,13 @@ QVariantMap QGCArchiveModel::get(int index) const
     return result;
 }
 
-bool QGCArchiveModel::contains(const QString &fileName) const
+bool QGCArchiveModel::contains(const QString& fileName) const
 {
     if (fileName.isEmpty()) {
         return false;
     }
 
-    for (const auto &entry : _allEntries) {
+    for (const auto& entry : _allEntries) {
         if (entry.name == fileName) {
             return true;
         }
@@ -208,7 +208,7 @@ QString QGCArchiveModel::formatSize(qint64 bytes)
         return QStringLiteral("--");
     }
 
-    static const char* units[] = { "B", "KB", "MB", "GB", "TB" };
+    static const char* units[] = {"B", "KB", "MB", "GB", "TB"};
     constexpr int numUnits = sizeof(units) / sizeof(units[0]);
 
     double size = static_cast<double>(bytes);
@@ -225,9 +225,7 @@ QString QGCArchiveModel::formatSize(qint64 bytes)
     }
 
     // Use locale-aware number formatting
-    return QStringLiteral("%1 %2")
-        .arg(QLocale().toString(size, 'f', 1))
-        .arg(QLatin1String(units[unitIndex]));
+    return QStringLiteral("%1 %2").arg(QLocale().toString(size, 'f', 1)).arg(QLatin1String(units[unitIndex]));
 }
 
 void QGCArchiveModel::_loadArchive()
@@ -262,7 +260,7 @@ void QGCArchiveModel::_loadArchive()
     int dirCount = 0;
     qint64 totalSize = 0;
 
-    for (const auto &entry : entries) {
+    for (const auto& entry : entries) {
         if (entry.isDirectory) {
             dirCount++;
         } else {
@@ -287,15 +285,19 @@ void QGCArchiveModel::_loadArchive()
     _applyFilter();
 
     // Emit property changes
-    if (fileCountChanged) emit this->fileCountChanged();
-    if (dirCountChanged) emit directoryCountChanged();
-    if (sizeChanged) emit totalSizeChanged();
+    if (fileCountChanged) {
+        emit this->fileCountChanged();
+    }
+    if (dirCountChanged) {
+        emit directoryCountChanged();
+    }
+    if (sizeChanged) {
+        emit totalSizeChanged();
+    }
 
     _setLoading(false);
 
-    qCDebug(QGCArchiveModelLog) << "Loaded" << _allEntries.size() << "entries:"
-                                 << _fileCount << "files," << _directoryCount << "dirs,"
-                                 << _totalSize << "bytes";
+    qCDebug(QGCArchiveModelLog) << "Loaded" << _allEntries.size() << "entries:" << _fileCount << "files," << _directoryCount << "dirs," << _totalSize << "bytes";
 
     emit loadingComplete(true);
 }
@@ -311,7 +313,7 @@ void QGCArchiveModel::_applyFilter()
 
     case FilesOnly:
         _filteredEntries.clear();
-        for (const auto &entry : _allEntries) {
+        for (const auto& entry : _allEntries) {
             if (!entry.isDirectory) {
                 _filteredEntries.append(entry);
             }
@@ -320,7 +322,7 @@ void QGCArchiveModel::_applyFilter()
 
     case DirectoriesOnly:
         _filteredEntries.clear();
-        for (const auto &entry : _allEntries) {
+        for (const auto& entry : _allEntries) {
             if (entry.isDirectory) {
                 _filteredEntries.append(entry);
             }
@@ -342,7 +344,7 @@ void QGCArchiveModel::_setLoading(bool loading)
     emit loadingChanged();
 }
 
-void QGCArchiveModel::_setErrorString(const QString &error)
+void QGCArchiveModel::_setErrorString(const QString& error)
 {
     if (_errorString == error) {
         return;

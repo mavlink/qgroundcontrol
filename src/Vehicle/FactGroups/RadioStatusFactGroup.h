@@ -25,26 +25,26 @@ class RadioStatusFactGroup : public FactGroup
     // clang-format on
 
 public:
-    explicit RadioStatusFactGroup(QObject *parent = nullptr);
+    explicit RadioStatusFactGroup(QObject* parent = nullptr);
 
-    Fact *lrssi()    { return &_lrssiFact; }
-    Fact *rrssi()    { return &_rrssiFact; }
-    Fact *rxErrors() { return &_rxErrorsFact; }
-    Fact *fixed()    { return &_fixedFact; }
-    Fact *txBuffer() { return &_txBufferFact; }
-    Fact *lNoise()   { return &_lNoiseFact; }
-    Fact *rNoise()   { return &_rNoiseFact; }
+    Fact* lrssi() { return &_lrssiFact; }
+    Fact* rrssi() { return &_rrssiFact; }
+    Fact* rxErrors() { return &_rxErrorsFact; }
+    Fact* fixed() { return &_fixedFact; }
+    Fact* txBuffer() { return &_txBufferFact; }
+    Fact* lNoise() { return &_lNoiseFact; }
+    Fact* rNoise() { return &_rNoiseFact; }
 
-    void handleMessage(Vehicle *vehicle, const mavlink_message_t &message) final;
+    void handleMessage(Vehicle* vehicle, const mavlink_message_t& message) final;
 
 private:
-    void _handleRadioStatus(const mavlink_message_t &message);
+    void _handleRadioStatus(const mavlink_message_t& message);
 
-    Fact _lrssiFact    = Fact(0, QStringLiteral("lrssi"),    FactMetaData::valueTypeInt16);
-    Fact _rrssiFact    = Fact(0, QStringLiteral("rrssi"),    FactMetaData::valueTypeInt16);
+    Fact _lrssiFact = Fact(0, QStringLiteral("lrssi"), FactMetaData::valueTypeInt16);
+    Fact _rrssiFact = Fact(0, QStringLiteral("rrssi"), FactMetaData::valueTypeInt16);
     Fact _rxErrorsFact = Fact(0, QStringLiteral("rxErrors"), FactMetaData::valueTypeUint32);
-    Fact _fixedFact    = Fact(0, QStringLiteral("fixed"),    FactMetaData::valueTypeUint32);
+    Fact _fixedFact = Fact(0, QStringLiteral("fixed"), FactMetaData::valueTypeUint32);
     Fact _txBufferFact = Fact(0, QStringLiteral("txBuffer"), FactMetaData::valueTypeUint32);
-    Fact _lNoiseFact   = Fact(0, QStringLiteral("lNoise"),   FactMetaData::valueTypeInt16);
-    Fact _rNoiseFact   = Fact(0, QStringLiteral("rNoise"),   FactMetaData::valueTypeInt16);
+    Fact _lNoiseFact = Fact(0, QStringLiteral("lNoise"), FactMetaData::valueTypeInt16);
+    Fact _rNoiseFact = Fact(0, QStringLiteral("rNoise"), FactMetaData::valueTypeInt16);
 };

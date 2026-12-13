@@ -1,6 +1,11 @@
 #pragma once
 
-#include "LogParseResultPrivate.h"
+#include <map>
+#include <memory>
+#include <string>
+
+#include <ulog_cpp/data_handler_interface.hpp>
+#include <ulog_cpp/messages.hpp>
 
 #include <QtCore/QHash>
 #include <QtCore/QPointF>
@@ -8,12 +13,7 @@
 #include <QtCore/QString>
 #include <QtCore/QVector>
 
-#include <map>
-#include <memory>
-#include <string>
-
-#include <ulog_cpp/data_handler_interface.hpp>
-#include <ulog_cpp/messages.hpp>
+#include "LogParseResultPrivate.h"
 
 struct LogParseResult;
 
@@ -26,19 +26,20 @@ struct LogParseResult;
 class ULogFullHandler final : public ulog_cpp::DataHandlerInterface
 {
 public:
-    explicit ULogFullHandler(LogParseResult &result, const ProgressCallback &progressCallback = nullptr); // progressCallback unused; progress is reported by the caller's chunk loop
+    explicit ULogFullHandler(LogParseResult& result,
+                             const ProgressCallback& progressCallback = nullptr);  // progressCallback unused; progress is reported by the caller's chunk loop
     ~ULogFullHandler() = default;
 
-    void error(const std::string &msg, bool is_recoverable) override;
+    void error(const std::string& msg, bool is_recoverable) override;
     void fileHeader(const ulog_cpp::FileHeader& header) override;
-    void messageFormat(const ulog_cpp::MessageFormat &message_format) override;
-    void addLoggedMessage(const ulog_cpp::AddLoggedMessage &add_logged_message) override;
+    void messageFormat(const ulog_cpp::MessageFormat& message_format) override;
+    void addLoggedMessage(const ulog_cpp::AddLoggedMessage& add_logged_message) override;
     void headerComplete() override;
-    void data(const ulog_cpp::Data &data) override;
-    void logging(const ulog_cpp::Logging &logging) override;
-    void parameter(const ulog_cpp::Parameter &parameter) override;
-    void parameterDefault(const ulog_cpp::ParameterDefault &parameter_default) override;
-    void dropout(const ulog_cpp::Dropout &dropout) override;
+    void data(const ulog_cpp::Data& data) override;
+    void logging(const ulog_cpp::Logging& logging) override;
+    void parameter(const ulog_cpp::Parameter& parameter) override;
+    void parameterDefault(const ulog_cpp::ParameterDefault& parameter_default) override;
+    void dropout(const ulog_cpp::Dropout& dropout) override;
 
     bool hadFatalError() const { return _hadFatalError; }
     bool isHeaderComplete() const { return _headerComplete; }
@@ -49,14 +50,13 @@ public:
 
 private:
     // Flattens arrays to "name[i]" and nested structs to "name.sub" so each numeric element is a signal
-    void _collectFieldSamples(const QString& fieldName, const ulog_cpp::Field& field, const ulog_cpp::Value& value,
-                              double timestampSecs);
-    void _collectElementSamples(const QString& fieldName, const ulog_cpp::Field& field, const ulog_cpp::Value& value,
-                                double timestampSecs);
+    void _collectFieldSamples(const QString& fieldName, const ulog_cpp::Field& field, const ulog_cpp::Value& value, double timestampSecs);
+    void _collectElementSamples(const QString& fieldName, const ulog_cpp::Field& field, const ulog_cpp::Value& value, double timestampSecs);
 
-    LogParseResult &_result;
+    LogParseResult& _result;
 
-    struct SubscriptionInfo {
+    struct SubscriptionInfo
+    {
         std::shared_ptr<ulog_cpp::MessageFormat> format;
         uint8_t multiId{0};
         std::string topicName;

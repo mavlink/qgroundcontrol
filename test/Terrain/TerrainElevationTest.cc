@@ -9,8 +9,8 @@
 
 #include "Fixtures/CannedNetwork.h"
 #include "QGCGeo.h"
-#include "QGCMapUrlEngine.h"
 #include "QGCMapEngine.h"
+#include "QGCMapUrlEngine.h"
 #include "ScriptedTerrainDataMonitor.h"
 #include "TerrainElevation.h"
 #include "UnitTestTileGenerator.h"
@@ -61,11 +61,9 @@ void TerrainElevationTest::_testHeights()
     TerrainElevation terrain;
 
     // In the order asked for, whatever tiles they are in
-    const QList<QGeoCoordinate> coordinates = {flatCoordinate(), QGeoCoordinate(0.005, 0.005),
-                                               linearSlopeRegion().center()};
+    const QList<QGeoCoordinate> coordinates = {flatCoordinate(), QGeoCoordinate(0.005, 0.005), linearSlopeRegion().center()};
     std::optional<TerrainHeights> answer;
-    const TerrainRequest request =
-        terrain.requestHeights(coordinates, this, [&answer](const TerrainHeights& result) { answer = result; });
+    const TerrainRequest request = terrain.requestHeights(coordinates, this, [&answer](const TerrainHeights& result) { answer = result; });
 
     // Never answered from within the call, even when nothing has to be loaded
     QVERIFY(!answer.has_value());
@@ -82,8 +80,7 @@ void TerrainElevationTest::_testHeights()
 
     // The tiles are decoded by now
     answer.reset();
-    const TerrainRequest again =
-        terrain.requestHeights({flatCoordinate()}, this, [&answer](const TerrainHeights& result) { answer = result; });
+    const TerrainRequest again = terrain.requestHeights({flatCoordinate()}, this, [&answer](const TerrainHeights& result) { answer = result; });
     QVERIFY(!answer.has_value());
     QTRY_VERIFY_WITH_TIMEOUT(answer.has_value(), TestTimeout::mediumMs());
     QCOMPARE(answer->heights, QList<double>{UnitTestTerrainData::Flat10Region::amslElevation});
@@ -103,8 +100,7 @@ void TerrainElevationTest::_testHeightsIfLoaded()
     QCOMPARE(heights->heights.count(), 2);
     QCOMPARE(heights->heights[0], UnitTestTerrainData::Flat10Region::amslElevation);
     // The top of the hill, to within what a pixel beside the peak loses
-    QVERIFY2(qAbs(heights->heights[1] - UnitTestTerrainData::HillRegion::radiusMts) < 1.0,
-             qPrintable(QString::number(heights->heights[1])));
+    QVERIFY2(qAbs(heights->heights[1] - UnitTestTerrainData::HillRegion::radiusMts) < 1.0, qPrintable(QString::number(heights->heights[1])));
 }
 
 void TerrainElevationTest::_testOutsideCoverage()
@@ -117,8 +113,7 @@ void TerrainElevationTest::_testOutsideCoverage()
     QCOMPARE(loaded->status, TerrainStatus::OutsideCoverage);
 
     std::optional<TerrainHeights> answer;
-    const TerrainRequest request =
-        terrain.requestHeights(coordinates, this, [&answer](const TerrainHeights& result) { answer = result; });
+    const TerrainRequest request = terrain.requestHeights(coordinates, this, [&answer](const TerrainHeights& result) { answer = result; });
     QVERIFY(!answer.has_value());
     QTRY_VERIFY_WITH_TIMEOUT(answer.has_value(), TestTimeout::shortMs());
     QCOMPARE(answer->status, TerrainStatus::OutsideCoverage);
@@ -131,12 +126,10 @@ void TerrainElevationTest::_testPathHeights()
 
     // Two segments of different lengths within the flat region
     const QGeoCoordinate center = flatCoordinate();
-    const QList<QGeoCoordinate> path = {QGeoCoordinate(center.latitude(), center.longitude() - 0.02),
-                                        QGeoCoordinate(center.latitude(), center.longitude() + 0.02),
+    const QList<QGeoCoordinate> path = {QGeoCoordinate(center.latitude(), center.longitude() - 0.02), QGeoCoordinate(center.latitude(), center.longitude() + 0.02),
                                         QGeoCoordinate(center.latitude() + 0.005, center.longitude() + 0.02)};
     std::optional<TerrainPathHeights> answer;
-    const TerrainRequest request =
-        terrain.requestPathHeights(path, this, [&answer](const TerrainPathHeights& result) { answer = result; });
+    const TerrainRequest request = terrain.requestPathHeights(path, this, [&answer](const TerrainPathHeights& result) { answer = result; });
     QVERIFY(!answer.has_value());
     QTRY_VERIFY_WITH_TIMEOUT(answer.has_value(), TestTimeout::mediumMs());
     QVERIFY(answer->ok());
@@ -150,10 +143,7 @@ void TerrainElevationTest::_testPathHeights()
         QCOMPARE(segment.heights.count(), qCeil(length / TerrainElevation::kPathSpacingMeters) + 1);
         QVERIFY(segment.distanceBetween <= TerrainElevation::kPathSpacingMeters);
         QVERIFY2(qAbs((segment.distanceBetween * (segment.heights.count() - 1)) - length) < (length * 0.005),
-                 qPrintable(QStringLiteral("%1 heights %2 m apart over %3 m")
-                                .arg(segment.heights.count())
-                                .arg(segment.distanceBetween)
-                                .arg(length)));
+                 qPrintable(QStringLiteral("%1 heights %2 m apart over %3 m").arg(segment.heights.count()).arg(segment.distanceBetween).arg(length)));
         for (const double height : segment.heights) {
             QCOMPARE(height, UnitTestTerrainData::Flat10Region::amslElevation);
         }
@@ -166,8 +156,7 @@ void TerrainElevationTest::_testPathNeedsTwoCoordinates()
 
     std::optional<TerrainPathHeights> answer;
     expectLogMessage("Terrain.TerrainElevation", QtWarningMsg, QRegularExpression(QStringLiteral("at least two")));
-    const TerrainRequest request = terrain.requestPathHeights(
-        {flatCoordinate()}, this, [&answer](const TerrainPathHeights& result) { answer = result; });
+    const TerrainRequest request = terrain.requestPathHeights({flatCoordinate()}, this, [&answer](const TerrainPathHeights& result) { answer = result; });
     verifyExpectedLogMessage();
 
     QVERIFY(!answer.has_value());
@@ -181,9 +170,7 @@ void TerrainElevationTest::_testCancelledAndOrphanedRequestsAreNotAnswered()
     TerrainElevation terrain;
     const QList<QGeoCoordinate> coordinates = {flatCoordinate()};
     QStringList answered;
-    const auto record = [&answered](const QString& name) {
-        return [&answered, name](const TerrainHeights&) { answered.append(name); };
-    };
+    const auto record = [&answered](const QString& name) { return [&answered, name](const TerrainHeights&) { answered.append(name); }; };
 
     TerrainRequest cancelled = terrain.requestHeights(coordinates, this, record(QStringLiteral("cancelled")));
     cancelled.cancel();
@@ -242,8 +229,7 @@ void TerrainElevationTest::_testTileFromNetworkWaitsForTheVersionCheck()
     UnitTestTileGenerator::setForcedMissCount(1);
     const auto forcedMisses = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
     std::optional<TerrainHeights> answer;
-    const TerrainRequest request = scripted.terrain.requestHeights(
-        {coordinate}, this, [&answer](const TerrainHeights& result) { answer = result; });
+    const TerrainRequest request = scripted.terrain.requestHeights({coordinate}, this, [&answer](const TerrainHeights& result) { answer = result; });
 
     // The tile is not cached, and the check it started has not been answered: the cache would
     // take a tile fetched now for one of the version it has recorded
@@ -276,8 +262,7 @@ void TerrainElevationTest::_testUndecodableCachedTileIsFetchedAgain()
     const TerrainTile::Key tile = sample->tile();
 
     // The cache worker runs its tasks in order: this is stored before the tile is looked up
-    QGCMapEngine::cacheTile(QStringLiteral("QGC Terrain"), tile.x, tile.y, TerrainTile::kZoom,
-                                    QByteArrayLiteral("not a tile"), QStringLiteral("png"));
+    QGCMapEngine::cacheTile(QStringLiteral("QGC Terrain"), tile.x, tile.y, TerrainTile::kZoom, QByteArrayLiteral("not a tile"), QStringLiteral("png"));
 
     ScriptedTerrain scripted;
     scripted.monitor.succeedCheck();
@@ -285,8 +270,7 @@ void TerrainElevationTest::_testUndecodableCachedTileIsFetchedAgain()
 
     // Failing would read the same body on every try: the tile is fetched as if it were not cached
     std::optional<TerrainHeights> answer;
-    const TerrainRequest request = scripted.terrain.requestHeights(
-        {coordinate}, this, [&answer](const TerrainHeights& result) { answer = result; });
+    const TerrainRequest request = scripted.terrain.requestHeights({coordinate}, this, [&answer](const TerrainHeights& result) { answer = result; });
     QTRY_VERIFY_WITH_TIMEOUT(answer.has_value(), TestTimeout::mediumMs());
     QVERIFY(answer->ok());
     QCOMPARE(answer->heights, QList<double>{0.0});
@@ -296,8 +280,7 @@ void TerrainElevationTest::_testUndecodableCachedTileIsFetchedAgain()
     // has not decoded it reads it from the cache, with no network
     ScriptedTerrain later;
     std::optional<TerrainHeights> again;
-    QTRY_VERIFY_WITH_TIMEOUT((again = later.terrain.heightsIfLoaded({coordinate})).has_value(),
-                             TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT((again = later.terrain.heightsIfLoaded({coordinate})).has_value(), TestTimeout::mediumMs());
     QVERIFY(again->ok());
     QVERIFY(later.server.requests.isEmpty());
     QCOMPARE(scripted.server.requests.count(), 1);
@@ -311,12 +294,10 @@ void TerrainElevationTest::_testTileOutOfReach_data()
     QTest::addColumn<QString>("warning");
 
     // No connection: the check fails, and nothing else is asked of the network
-    QTest::newRow("version not checked") << false << QByteArray() << 0
-                                         << QStringLiteral("version could not be checked");
+    QTest::newRow("version not checked") << false << QByteArray() << 0 << QStringLiteral("version could not be checked");
     QTest::newRow("network error") << true << QByteArray() << 1 << QStringLiteral("canned error");
     // Such as the sign-in page of a captive portal
-    QTest::newRow("not a tile") << true << QByteArray("<html>Sign in to continue</html>") << 1
-                                << QStringLiteral("not a terrain tile");
+    QTest::newRow("not a tile") << true << QByteArray("<html>Sign in to continue</html>") << 1 << QStringLiteral("not a terrain tile");
 }
 
 void TerrainElevationTest::_testTileOutOfReach()
@@ -338,8 +319,7 @@ void TerrainElevationTest::_testTileOutOfReach()
     const auto forcedMisses = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
     std::optional<TerrainHeights> answer;
     expectLogMessage("Terrain.TerrainElevation", QtWarningMsg, QRegularExpression(warning));
-    const TerrainRequest request = scripted.terrain.requestHeights(
-        {flatCoordinate()}, this, [&answer](const TerrainHeights& result) { answer = result; });
+    const TerrainRequest request = scripted.terrain.requestHeights({flatCoordinate()}, this, [&answer](const TerrainHeights& result) { answer = result; });
     QTRY_VERIFY_WITH_TIMEOUT(answer.has_value(), TestTimeout::mediumMs());
     verifyExpectedLogMessage();
 
@@ -370,8 +350,7 @@ void TerrainElevationTest::_testTileDoesNotWaitForACheckAfterOneFailed()
 
     const auto heightsAt = [this, &scripted](const QGeoCoordinate& at) {
         std::optional<TerrainHeights> answer;
-        const TerrainRequest request =
-            scripted.terrain.requestHeights({at}, this, [&answer](const TerrainHeights& result) { answer = result; });
+        const TerrainRequest request = scripted.terrain.requestHeights({at}, this, [&answer](const TerrainHeights& result) { answer = result; });
         (void) QTest::qWaitFor([&answer]() { return answer.has_value(); }, TestTimeout::mediumMs());
         return answer;
     };
@@ -379,8 +358,7 @@ void TerrainElevationTest::_testTileDoesNotWaitForACheckAfterOneFailed()
     // Whether a tile can be fetched is not known until the check is answered: the request waits this once
     UnitTestTileGenerator::setForcedMissCount(1);
     const auto forcedMisses = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
-    expectLogMessage("Terrain.TerrainElevation", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("version could not be checked")));
+    expectLogMessage("Terrain.TerrainElevation", QtWarningMsg, QRegularExpression(QStringLiteral("version could not be checked")));
     const std::optional<TerrainHeights> first = heightsAt(flatCoordinate());
     verifyExpectedLogMessage();
     QVERIFY(first.has_value());
@@ -414,8 +392,7 @@ void TerrainElevationTest::_testNeighborOutOfReachIsDoneWithout()
     // On the slope, a quarter of a pixel inside the east edge of a tile: its height is between
     // the last pixel of that tile and the first of the next
     const TerrainTile::Key tile = TerrainSample::at(linearSlopeRegion().center())->tile();
-    const QGeoCoordinate coordinate(linearSlopeRegion().center().latitude(),
-                                    longitudeAt(tile, TerrainTile::kSizePixels - 0.25));
+    const QGeoCoordinate coordinate(linearSlopeRegion().center().latitude(), longitudeAt(tile, TerrainTile::kSizePixels - 0.25));
     const std::optional<TerrainSample> sample = TerrainSample::at(coordinate);
     QVERIFY(sample.has_value());
     QCOMPARE(sample->tile(), tile);
@@ -423,8 +400,7 @@ void TerrainElevationTest::_testNeighborOutOfReachIsDoneWithout()
 
     TerrainElevation withNeighbor;
     std::optional<TerrainHeights> continuous;
-    const TerrainRequest continuousRequest = withNeighbor.requestHeights(
-        {coordinate}, this, [&continuous](const TerrainHeights& result) { continuous = result; });
+    const TerrainRequest continuousRequest = withNeighbor.requestHeights({coordinate}, this, [&continuous](const TerrainHeights& result) { continuous = result; });
     QTRY_VERIFY_WITH_TIMEOUT(continuous.has_value(), TestTimeout::mediumMs());
     QVERIFY(continuous->ok());
 
@@ -440,8 +416,7 @@ void TerrainElevationTest::_testNeighborOutOfReachIsDoneWithout()
     const auto forcedMisses = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
     std::optional<TerrainHeights> clamped;
     expectLogMessage("Terrain.TerrainElevation", QtWarningMsg, QRegularExpression(QStringLiteral("canned error")));
-    const TerrainRequest clampedRequest = scripted.terrain.requestHeights(
-        {coordinate}, this, [&clamped](const TerrainHeights& result) { clamped = result; });
+    const TerrainRequest clampedRequest = scripted.terrain.requestHeights({coordinate}, this, [&clamped](const TerrainHeights& result) { clamped = result; });
     QTRY_VERIFY_WITH_TIMEOUT(clamped.has_value(), TestTimeout::mediumMs());
     verifyExpectedLogMessage();
     QCOMPARE(scripted.server.requests, QList<QUrl>{tileUrl(sample->neighborTiles().first())});
@@ -450,14 +425,11 @@ void TerrainElevationTest::_testNeighborOutOfReachIsDoneWithout()
     QVERIFY(clamped->ok());
     const std::optional<TerrainTile> ownTile = TerrainTile::fromPng(syntheticTile(tile));
     QVERIFY(ownTile.has_value());
-    const double ownHeight =
-        sample->height([&ownTile, tile](const TerrainTile::Key& key) { return (key == tile) ? &*ownTile : nullptr; });
+    const double ownHeight = sample->height([&ownTile, tile](const TerrainTile::Key& key) { return (key == tile) ? &*ownTile : nullptr; });
     QCOMPARE(clamped->heights.first(), ownHeight);
     // The slope rises eastward, so the neighbor's first pixel is higher
     QVERIFY2(continuous->heights.first() > clamped->heights.first(),
-             qPrintable(QStringLiteral("%1 with the neighbor, %2 without")
-                            .arg(continuous->heights.first())
-                            .arg(clamped->heights.first())));
+             qPrintable(QStringLiteral("%1 with the neighbor, %2 without").arg(continuous->heights.first()).arg(clamped->heights.first())));
 }
 
 void TerrainElevationTest::_testNeighborThatFailedIsNotWaitedForAgain()
@@ -481,8 +453,7 @@ void TerrainElevationTest::_testNeighborThatFailedIsNotWaitedForAgain()
     UnitTestTileGenerator::setForcedMissCount(2);
     const auto forcedMisses = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
     std::optional<TerrainHeights> answer;
-    const TerrainRequest request = scripted.terrain.requestHeights(
-        {coordinate}, this, [&answer](const TerrainHeights& result) { answer = result; });
+    const TerrainRequest request = scripted.terrain.requestHeights({coordinate}, this, [&answer](const TerrainHeights& result) { answer = result; });
     QTRY_COMPARE_WITH_TIMEOUT(scripted.server.replies.count(), 1, TestTimeout::mediumMs());
     QVERIFY(!answer.has_value());
 
@@ -520,17 +491,14 @@ void TerrainElevationTest::_testNeighborDoesNotWaitForACheckAfterOneFailed()
     // No connection: the first check of the data version fails, and those after it get no answer
     ScriptedTerrain scripted;
     scripted.monitor.fetches = {std::nullopt};
-    scripted.server.bodyForUrl = [westTile](const QUrl& url) {
-        return (url == tileUrl(westTile)) ? syntheticTile(westTile) : QByteArray();
-    };
+    scripted.server.bodyForUrl = [westTile](const QUrl& url) { return (url == tileUrl(westTile)) ? syntheticTile(westTile) : QByteArray(); };
 
     // The tile itself is at hand, as one of an offline tile set is
     QTRY_VERIFY_WITH_TIMEOUT(scripted.terrain.heightsIfLoaded({middle}).has_value(), TestTimeout::mediumMs());
 
     const auto heightAt = [this, &scripted](const QGeoCoordinate& coordinate) {
         std::optional<TerrainHeights> answer;
-        const TerrainRequest request = scripted.terrain.requestHeights(
-            {coordinate}, this, [&answer](const TerrainHeights& result) { answer = result; });
+        const TerrainRequest request = scripted.terrain.requestHeights({coordinate}, this, [&answer](const TerrainHeights& result) { answer = result; });
         (void) QTest::qWaitFor([&answer]() { return answer.has_value(); }, TestTimeout::mediumMs());
         return answer;
     };
@@ -539,8 +507,7 @@ void TerrainElevationTest::_testNeighborDoesNotWaitForACheckAfterOneFailed()
     // check is answered: the request waits for it this once
     UnitTestTileGenerator::setForcedMissCount(1);
     const auto forcedMisses = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
-    expectLogMessage("Terrain.TerrainElevation", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("version could not be checked")));
+    expectLogMessage("Terrain.TerrainElevation", QtWarningMsg, QRegularExpression(QStringLiteral("version could not be checked")));
     const std::optional<TerrainHeights> first = heightAt(nearEastEdge);
     verifyExpectedLogMessage();
     QVERIFY(first.has_value());
@@ -562,10 +529,8 @@ void TerrainElevationTest::_testNeighborDoesNotWaitForACheckAfterOneFailed()
     QVERIFY(third.has_value());
     QVERIFY(third->ok());
     // The slope rises eastward, so the neighbor's last pixel is lower than the tile's first
-    QVERIFY2(third->heights.first() < second->heights.first(),
-             qPrintable(QStringLiteral("%1 with the neighbor, %2 without")
-                            .arg(third->heights.first())
-                            .arg(second->heights.first())));
+    QVERIFY2(
+        third->heights.first() < second->heights.first(), qPrintable(QStringLiteral("%1 with the neighbor, %2 without").arg(third->heights.first()).arg(second->heights.first())));
 }
 
 void TerrainElevationTest::_testDownloadsAreLimited()
@@ -583,8 +548,7 @@ void TerrainElevationTest::_testDownloadsAreLimited()
     ScriptedTerrain scripted;
     scripted.monitor.succeedCheck();
     scripted.server.holdReplies = true;
-    scripted.server.body =
-        syntheticTile(TerrainSample::at(coordinates.first())->tile());  // sea level, as all eight are
+    scripted.server.body = syntheticTile(TerrainSample::at(coordinates.first())->tile());  // sea level, as all eight are
 
     UnitTestTileGenerator::setForcedMissCount(coordinates.count());
     const auto forcedMisses = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
@@ -605,8 +569,7 @@ void TerrainElevationTest::_testDownloadsAreLimited()
     QCOMPARE(scripted.server.replies.count(), coordinates.count());
 
     std::optional<TerrainHeights> heights;
-    QTRY_VERIFY_WITH_TIMEOUT((heights = scripted.terrain.heightsIfLoaded(coordinates)).has_value(),
-                             TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT((heights = scripted.terrain.heightsIfLoaded(coordinates)).has_value(), TestTimeout::mediumMs());
     QVERIFY(heights->ok());
     QCOMPARE(heights->heights, QList<double>(coordinates.count(), 0.0));
 }
@@ -645,8 +608,7 @@ void TerrainElevationTest::_testDecodedTilesAreBounded()
 
     // A request that needs more tiles at once than are kept holds all of them until it is answered
     std::optional<TerrainHeights> answer;
-    const TerrainRequest request =
-        terrain.requestHeights({first, second}, this, [&answer](const TerrainHeights& result) { answer = result; });
+    const TerrainRequest request = terrain.requestHeights({first, second}, this, [&answer](const TerrainHeights& result) { answer = result; });
     QTRY_VERIFY_WITH_TIMEOUT(answer.has_value(), TestTimeout::mediumMs());
     QVERIFY(answer->ok());
     QCOMPARE(answer->heights.count(), 2);
@@ -679,15 +641,13 @@ void TerrainElevationTest::_testPendingRequestDoesNotCostAPollItsTile()
     UnitTestTileGenerator::setForcedMissCount(1);
     const auto forcedMisses = qScopeGuard([] { UnitTestTileGenerator::setForcedMissCount(0); });
     std::optional<TerrainHeights> answer;
-    const TerrainRequest request = scripted.terrain.requestHeights(
-        coordinates, this, [&answer](const TerrainHeights& result) { answer = result; });
+    const TerrainRequest request = scripted.terrain.requestHeights(coordinates, this, [&answer](const TerrainHeights& result) { answer = result; });
     QTRY_COMPARE_WITH_TIMEOUT(scripted.server.replies.count(), 1, TestTimeout::mediumMs());
 
     // A vehicle's terrain handler polls. Its tile is the only one the request does not hold: were
     // it dropped as it loads to make up for those held, every poll would load it again
     std::optional<TerrainHeights> heights;
-    QTRY_VERIFY_WITH_TIMEOUT((heights = scripted.terrain.heightsIfLoaded({polled})).has_value(),
-                             TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT((heights = scripted.terrain.heightsIfLoaded({polled})).has_value(), TestTimeout::mediumMs());
     QVERIFY(heights->ok());
     QVERIFY(!answer.has_value());
 

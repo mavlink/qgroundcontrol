@@ -92,16 +92,17 @@ void SubtitleTrackTest::_testStyleAlignmentWithoutPosition()
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     // The fields in another order, no resolution, and events placed by the style's alignment and margins.
-    const QUrl source = writeText(dir, QStringLiteral("other.ass"),
-                                  "[Script Info]\n"
-                                  "[V4+ Styles]\n"
-                                  "Format: Name, Alignment, MarginL, MarginR, MarginV, Fontsize\n"
-                                  "Style: Other,1,0,0,0,10\n"
-                                  "Style: Default,2,20,30,40,18\n"
-                                  "[Events]\n"
-                                  "Format: Start, End, Text\n"
-                                  "Dialogue: 0:00:00.00,0:00:01.00,{\\b1}bottom\\hcenter\n"
-                                  "Dialogue: 0:00:00.00,0:00:01.00,{\\an9}top right\n");
+    const QUrl source = writeText(
+        dir, QStringLiteral("other.ass"),
+        "[Script Info]\n"
+        "[V4+ Styles]\n"
+        "Format: Name, Alignment, MarginL, MarginR, MarginV, Fontsize\n"
+        "Style: Other,1,0,0,0,10\n"
+        "Style: Default,2,20,30,40,18\n"
+        "[Events]\n"
+        "Format: Start, End, Text\n"
+        "Dialogue: 0:00:00.00,0:00:01.00,{\\b1}bottom\\hcenter\n"
+        "Dialogue: 0:00:00.00,0:00:01.00,{\\an9}top right\n");
     QVERIFY(!source.isEmpty());
 
     SubtitleTrack track;
@@ -113,8 +114,7 @@ void SubtitleTrackTest::_testStyleAlignmentWithoutPosition()
     const QVariantList events = track.events();
     QCOMPARE(events.size(), 2);
     const QVariantMap bottom = events.at(0).toMap();
-    QCOMPARE(bottom.value(QStringLiteral("text")).toString(),
-             QStringLiteral("bottom") + QChar(QChar::Nbsp) + QStringLiteral("center"));
+    QCOMPARE(bottom.value(QStringLiteral("text")).toString(), QStringLiteral("bottom") + QChar(QChar::Nbsp) + QStringLiteral("center"));
     QCOMPARE(bottom.value(QStringLiteral("alignment")).toInt(), 2);
     QCOMPARE(bottom.value(QStringLiteral("x")).toDouble(), 192.0);
     QCOMPARE(bottom.value(QStringLiteral("y")).toDouble(), 248.0);
@@ -150,9 +150,7 @@ void SubtitleTrackTest::_testSourceReplacesShownEvents()
 {
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
-    const auto oneEvent = [](const char* text) {
-        return QByteArray("[Events]\nFormat: Start, End, Text\nDialogue: 0:00:00.00,0:00:10.00,") + text + "\n";
-    };
+    const auto oneEvent = [](const char* text) { return QByteArray("[Events]\nFormat: Start, End, Text\nDialogue: 0:00:00.00,0:00:10.00,") + text + "\n"; };
     const QUrl first = writeText(dir, QStringLiteral("first.ass"), oneEvent("first"));
     const QUrl second = writeText(dir, QStringLiteral("second.ass"), oneEvent("second"));
 
@@ -176,16 +174,10 @@ void SubtitleTrackTest::_testImplausibleValues_data()
     QTest::addColumn<int>("playResY");
     QTest::addColumn<double>("fontSize");
 
-    QTest::newRow("resolution too small to derive the other")
-        << QByteArray("[Script Info]\nPlayResX: 1\n") << 1 << 1 << 20.0;
-    QTest::newRow("resolution out of range")
-        << QByteArray("[Script Info]\nPlayResX: 2000000000\nPlayResY: -5\n") << 384 << 288 << 20.0;
-    QTest::newRow("style ahead of its format")
-        << QByteArray("[V4+ Styles]\nStyle: Default,Monospace,36\nFormat: Name, Fontname, Fontsize\n") << 384 << 288
-        << 20.0;
-    QTest::newRow("font size out of range")
-        << QByteArray("[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Monospace,-3\n") << 384 << 288
-        << 20.0;
+    QTest::newRow("resolution too small to derive the other") << QByteArray("[Script Info]\nPlayResX: 1\n") << 1 << 1 << 20.0;
+    QTest::newRow("resolution out of range") << QByteArray("[Script Info]\nPlayResX: 2000000000\nPlayResY: -5\n") << 384 << 288 << 20.0;
+    QTest::newRow("style ahead of its format") << QByteArray("[V4+ Styles]\nStyle: Default,Monospace,36\nFormat: Name, Fontname, Fontsize\n") << 384 << 288 << 20.0;
+    QTest::newRow("font size out of range") << QByteArray("[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Monospace,-3\n") << 384 << 288 << 20.0;
     // Fields that sum to a time after the start, and an hour count that overflows.
     QTest::newRow("times out of range") << QByteArray(
                                                "[Events]\nFormat: Start, End, Text\n"

@@ -22,8 +22,7 @@ public:
     static constexpr std::chrono::milliseconds CONNECT_TIMEOUT{10000};
     static constexpr std::chrono::milliseconds DATA_WATCHDOG{30000};
 
-    NTRIPHttpTransport(const NTRIPConnectionConfig& config, const QVector<int>& rtcmWhitelist,
-                       QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr);
+    NTRIPHttpTransport(const NTRIPConnectionConfig& config, const QVector<int>& rtcmWhitelist, QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr);
     ~NTRIPHttpTransport() override;
 
     void start() override;

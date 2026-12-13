@@ -36,7 +36,6 @@ private slots:
     void _testCheckNoSignal();
     void _testCheckNoSignals();
 
-
     // Clear tests
     void _testClearSignal();
     void _testClearAllSignals();

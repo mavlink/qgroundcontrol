@@ -1,7 +1,8 @@
 #pragma once
 
-#include <gst/gst.h>
 #include <optional>
+
+#include <gst/gst.h>
 
 #include <QtCore/QtTypes>
 

@@ -85,8 +85,7 @@ void DataFlashParserTest::_getTagsFromLogTruncatedValueTest()
     const QByteArray logBuffer = QByteArray::fromHex("a39580") + format + QByteArray::fromHex("a3956400");
     QList<GeoTagData> cameraFeedback;
     QString errorMessage;
-    expectLogMessage("Utilities.APMDataFlashUtility", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^Missing or truncated DataFlash value for format:")));
+    expectLogMessage("Utilities.APMDataFlashUtility", QtWarningMsg, QRegularExpression(QStringLiteral("^Missing or truncated DataFlash value for format:")));
     QVERIFY(!DataFlashParser::getTagsFromLog(logBuffer, cameraFeedback, errorMessage));
     verifyExpectedLogMessage();
     QVERIFY(cameraFeedback.isEmpty());
@@ -175,7 +174,7 @@ void DataFlashParserTest::_benchmarkGetTagsFromLog()
     {
         cameraFeedback.clear();
         errorMessage.clear();
-        (void)DataFlashParser::getTagsFromLog(logBuffer, cameraFeedback, errorMessage);
+        (void) DataFlashParser::getTagsFromLog(logBuffer, cameraFeedback, errorMessage);
     }
 
     QVERIFY(!cameraFeedback.isEmpty());

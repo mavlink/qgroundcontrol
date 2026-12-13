@@ -9,20 +9,20 @@
 
 #if defined(QGC_HAS_GST_GLMEMORY_GPU_PATH)
 
+#include <algorithm>
+#include <atomic>
+#include <utility>
+
 #include <gst/gl/gl.h>
 #include <gst/gl/gstglbasememory.h>
 #include <gst/gl/gstglmemory.h>
 #include <gst/gl/gstglsyncmeta.h>
 #include <gst/video/video.h>
-#include <rhi/qrhi.h>
 
 #include <QtCore/QLoggingCategory>
+#include <rhi/qrhi.h>
 
 #include "QGCLoggingCategory.h"
-
-#include <algorithm>
-#include <atomic>
-#include <utility>
 
 // Qt's portable GL types (GLuint et al.) — works on Linux/macOS/Android without GLES2 SDK headers.
 #include <QtGui/qopengl.h>
@@ -93,9 +93,8 @@ void waitInQtContext(GstGLSyncMeta* syncMeta, GstGLContext* glCtx)
     const auto sync = static_cast<GLsync>(syncMeta->data);
     if (qtCtx && sync) {
         const QSurfaceFormat format = qtCtx->format();
-        const bool hasSyncObjects = qtCtx->isOpenGLES() ? format.majorVersion() >= 3
-                                                        : (format.version() >= qMakePair(3, 2) ||
-                                                           qtCtx->hasExtension(QByteArrayLiteral("GL_ARB_sync")));
+        const bool hasSyncObjects =
+            qtCtx->isOpenGLES() ? format.majorVersion() >= 3 : (format.version() >= qMakePair(3, 2) || qtCtx->hasExtension(QByteArrayLiteral("GL_ARB_sync")));
         QOpenGLExtraFunctions* gl = hasSyncObjects ? qtCtx->extraFunctions() : nullptr;
         if (gl && gl->glIsSync(sync)) {
             gl->glWaitSync(sync, 0, GL_TIMEOUT_IGNORED);
@@ -122,8 +121,7 @@ bool admitGlMemory(GstMemory* mem, const HwVideoBufferContext&)
     } else {
         return true;
     }
-    GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::GlMemory,
-                                             GstHwPathTelemetry::HwFallbackReason::ImportUnsupported);
+    GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::GlMemory, GstHwPathTelemetry::HwFallbackReason::ImportUnsupported);
     return false;
 }
 
@@ -155,8 +153,7 @@ QVideoFrameTexturesUPtr GstGlVideoBuffer::importTextures(QRhi& rhi, QVideoFrameT
     // GST_MAP_GL (a gst-gl extension flag) OR'd with GST_MAP_READ triggers GstGLMemory upload.
     if (!mapping.mapFrame(buffer, _videoInfo, static_cast<GstMapFlags>(GST_MAP_READ | GST_MAP_GL))) {
         qCWarning(GstGlBufLog) << "gst_video_frame_map(GST_MAP_READ | GST_MAP_GL) failed";
-        GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::GlMemory,
-                                                 GstHwPathTelemetry::HwFallbackReason::MapFailed);
+        GstHwPathTelemetry::recordFallbackReason(HwVideoBufferPath::GlMemory, GstHwPathTelemetry::HwFallbackReason::MapFailed);
         return {};
     }
 

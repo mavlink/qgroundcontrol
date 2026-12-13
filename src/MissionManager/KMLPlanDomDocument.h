@@ -10,18 +10,17 @@ class QmlObjectListModel;
 ///
 class KMLPlanDomDocument : public KMLDomDocument
 {
-
 public:
     KMLPlanDomDocument();
 
     void addMission(Vehicle* vehicle, QmlObjectListModel* visualItems, QList<MissionItem*> rgMissionItems);
 
-    static constexpr const char* surveyPolygonStyleName =   "SurveyPolygonStyle";
+    static constexpr const char* surveyPolygonStyleName = "SurveyPolygonStyle";
 
 private:
-    void _addStyles         (void);
-    void _addFlightPath     (Vehicle* vehicle, QList<MissionItem*> rgMissionItems);
-    void _addComplexItems   (QmlObjectListModel* visualItems);
+    void _addStyles(void);
+    void _addFlightPath(Vehicle* vehicle, QList<MissionItem*> rgMissionItems);
+    void _addComplexItems(QmlObjectListModel* visualItems);
 
-    static constexpr const char* _missionLineStyleName =     "MissionLineStyle";
+    static constexpr const char* _missionLineStyleName = "MissionLineStyle";
 };

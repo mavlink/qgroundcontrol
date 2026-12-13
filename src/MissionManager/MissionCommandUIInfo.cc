@@ -1,22 +1,21 @@
 #include "MissionCommandUIInfo.h"
-#include "JsonParsing.h"
-#include "FactMetaData.h"
-#include "QGCLoggingCategory.h"
 
 #include <limits>
+
+#include "FactMetaData.h"
+#include "JsonParsing.h"
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(MissionCommandsLog, "Plan.MissionCommands")
 
 MissionCmdParamInfo::MissionCmdParamInfo(QObject* parent)
     : QObject(parent)
     , _advanced(false)
-    , _min   (FactMetaData::minForType(FactMetaData::valueTypeDouble).toDouble())
-    , _max   (FactMetaData::maxForType(FactMetaData::valueTypeDouble).toDouble())
+    , _min(FactMetaData::minForType(FactMetaData::valueTypeDouble).toDouble())
+    , _max(FactMetaData::maxForType(FactMetaData::valueTypeDouble).toDouble())
     , _userMin(std::numeric_limits<double>::quiet_NaN())
     , _userMax(std::numeric_limits<double>::quiet_NaN())
-{
-
-}
+{}
 
 MissionCmdParamInfo::MissionCmdParamInfo(const MissionCmdParamInfo& other, QObject* parent)
     : QObject(parent)
@@ -26,28 +25,26 @@ MissionCmdParamInfo::MissionCmdParamInfo(const MissionCmdParamInfo& other, QObje
 
 const MissionCmdParamInfo& MissionCmdParamInfo::operator=(const MissionCmdParamInfo& other)
 {
-    _decimalPlaces =    other._decimalPlaces;
-    _defaultValue =     other._defaultValue;
-    _enumStrings =      other._enumStrings;
-    _enumValues =       other._enumValues;
-    _label =            other._label;
-    _param =            other._param;
-    _units =            other._units;
-    _nanUnchanged =     other._nanUnchanged;
-    _advanced =         other._advanced;
-    _min =              other._min;
-    _max =              other._max;
-    _userMin =          other._userMin;
-    _userMax =          other._userMax;
+    _decimalPlaces = other._decimalPlaces;
+    _defaultValue = other._defaultValue;
+    _enumStrings = other._enumStrings;
+    _enumValues = other._enumValues;
+    _label = other._label;
+    _param = other._param;
+    _units = other._units;
+    _nanUnchanged = other._nanUnchanged;
+    _advanced = other._advanced;
+    _min = other._min;
+    _max = other._max;
+    _userMin = other._userMin;
+    _userMax = other._userMax;
 
     return *this;
 }
 
 MissionCommandUIInfo::MissionCommandUIInfo(QObject* parent)
     : QObject(parent)
-{
-
-}
+{}
 
 MissionCommandUIInfo::MissionCommandUIInfo(const MissionCommandUIInfo& other, QObject* parent)
     : QObject(parent)
@@ -57,11 +54,11 @@ MissionCommandUIInfo::MissionCommandUIInfo(const MissionCommandUIInfo& other, QO
 
 const MissionCommandUIInfo& MissionCommandUIInfo::operator=(const MissionCommandUIInfo& other)
 {
-    _command =          other._command;
-    _infoMap =          other._infoMap;
-    _paramRemoveList =  other._paramRemoveList;
+    _command = other._command;
+    _infoMap = other._infoMap;
+    _paramRemoveList = other._paramRemoveList;
 
-    for (int index: other._paramInfoMap.keys()) {
+    for (int index : other._paramInfoMap.keys()) {
         _paramInfoMap[index] = new MissionCmdParamInfo(*other._paramInfoMap[index], this);
     }
 
@@ -170,19 +167,19 @@ bool MissionCommandUIInfo::isLoiterCommand() const
 void MissionCommandUIInfo::_overrideInfo(MissionCommandUIInfo* uiInfo)
 {
     // Override info values
-    for (const QString& valueKey: uiInfo->_infoMap.keys()) {
+    for (const QString& valueKey : uiInfo->_infoMap.keys()) {
         _setInfoValue(valueKey, uiInfo->_infoMap[valueKey]);
     }
 
     // Add to the remove params list
-    for (int removeIndex: uiInfo->_paramRemoveList) {
+    for (int removeIndex : uiInfo->_paramRemoveList) {
         if (!_paramRemoveList.contains(removeIndex)) {
             _paramRemoveList.append(removeIndex);
         }
     }
 
     // Override param info
-    for (const int paramIndex: uiInfo->_paramInfoMap.keys()) {
+    for (const int paramIndex : uiInfo->_paramInfoMap.keys()) {
         _paramRemoveList.removeOne(paramIndex);
         // MissionCmdParamInfo objects are owned by MissionCommandTree are are in existence for the entire run so
         // we can just use the same pointer reference.
@@ -212,12 +209,12 @@ bool MissionCommandUIInfo::loadJsonInfo(const QJsonObject& jsonObject, bool requ
     _commandIdLoaded = idValue.toInt(-1) >= 0;
 
     QStringList allKeys;
-    allKeys << _idJsonKey << _rawNameJsonKey << _friendlyNameJsonKey << _descriptionJsonKey << _standaloneCoordinateJsonKey << _specifiesCoordinateJsonKey
-            <<_friendlyEditJsonKey << _param1JsonKey << _param2JsonKey << _param3JsonKey << _param4JsonKey << _param5JsonKey << _param6JsonKey << _param7JsonKey
-            << _paramRemoveJsonKey << _categoryJsonKey << _specifiesAltitudeOnlyJsonKey << _isLandCommandJsonKey << _isTakeoffCommandJsonKey << _isLoiterCommandJsonKey;
+    allKeys << _idJsonKey << _rawNameJsonKey << _friendlyNameJsonKey << _descriptionJsonKey << _standaloneCoordinateJsonKey << _specifiesCoordinateJsonKey << _friendlyEditJsonKey
+            << _param1JsonKey << _param2JsonKey << _param3JsonKey << _param4JsonKey << _param5JsonKey << _param6JsonKey << _param7JsonKey << _paramRemoveJsonKey << _categoryJsonKey
+            << _specifiesAltitudeOnlyJsonKey << _isLandCommandJsonKey << _isTakeoffCommandJsonKey << _isLoiterCommandJsonKey;
 
     // Look for unknown keys in top level object
-    for (const QString& key: jsonObject.keys()) {
+    for (const QString& key : jsonObject.keys()) {
         if (!allKeys.contains(key) && key != _commentJsonKey) {
             errorString = _loadErrorString(QString("Unknown key: %1").arg(key));
             return false;
@@ -244,9 +241,9 @@ bool MissionCommandUIInfo::loadJsonInfo(const QJsonObject& jsonObject, bool requ
     // Validate key types
 
     QList<QJsonValue::Type> types;
-    types << QJsonValue::Double << QJsonValue::String << QJsonValue::String<< QJsonValue::String << QJsonValue::Bool << QJsonValue::Bool << QJsonValue::Bool
-          << QJsonValue::Object << QJsonValue::Object << QJsonValue::Object << QJsonValue::Object << QJsonValue::Object << QJsonValue::Object << QJsonValue::Object
-          << QJsonValue::String << QJsonValue::String << QJsonValue::Bool << QJsonValue::Bool << QJsonValue::Bool << QJsonValue::Bool;
+    types << QJsonValue::Double << QJsonValue::String << QJsonValue::String << QJsonValue::String << QJsonValue::Bool << QJsonValue::Bool << QJsonValue::Bool << QJsonValue::Object
+          << QJsonValue::Object << QJsonValue::Object << QJsonValue::Object << QJsonValue::Object << QJsonValue::Object << QJsonValue::Object << QJsonValue::String
+          << QJsonValue::String << QJsonValue::Bool << QJsonValue::Bool << QJsonValue::Bool << QJsonValue::Bool;
     if (!JsonParsing::validateKeyTypes(jsonObject, allKeys, types, internalError)) {
         errorString = _loadErrorString(internalError);
         return false;
@@ -289,7 +286,7 @@ bool MissionCommandUIInfo::loadJsonInfo(const QJsonObject& jsonObject, bool requ
     }
     if (jsonObject.contains(_paramRemoveJsonKey)) {
         QStringList indexList = jsonObject.value(_paramRemoveJsonKey).toString().split(QStringLiteral(","));
-        for (const QString& indexString: indexList) {
+        for (const QString& indexString : indexList) {
             _paramRemoveList.append(indexString.toInt());
         }
     }
@@ -339,27 +336,25 @@ bool MissionCommandUIInfo::loadJsonInfo(const QJsonObject& jsonObject, bool requ
     }
 
     QString debugOutput;
-    for (const QString& infoKey: _infoMap.keys()) {
+    for (const QString& infoKey : _infoMap.keys()) {
         debugOutput.append(QString("MavCmdInfo %1: %2 ").arg(infoKey).arg(_infoMap[infoKey].toString()));
     }
     qCDebug(MissionCommandsLog) << debugOutput;
 
     // Read params
 
-    for (int i=1; i<=7; i++) {
+    for (int i = 1; i <= 7; i++) {
         QString paramKey = QString(_paramJsonKeyFormat).arg(i);
 
         if (jsonObject.contains(paramKey)) {
             QJsonObject paramObject = jsonObject.value(paramKey).toObject();
 
             QStringList allParamKeys;
-            allParamKeys << _defaultJsonKey << _decimalPlacesJsonKey << _enumStringsJsonKey << _enumValuesJsonKey
-                         << _labelJsonKey << _unitsJsonKey << _nanUnchangedJsonKey
-                         << _advancedJsonKey
-                         << _minJsonKey << _maxJsonKey << _userMinJsonKey << _userMaxJsonKey;
+            allParamKeys << _defaultJsonKey << _decimalPlacesJsonKey << _enumStringsJsonKey << _enumValuesJsonKey << _labelJsonKey << _unitsJsonKey << _nanUnchangedJsonKey
+                         << _advancedJsonKey << _minJsonKey << _maxJsonKey << _userMinJsonKey << _userMaxJsonKey;
 
             // Look for unknown keys in param object
-            for (const QString& key: paramObject.keys()) {
+            for (const QString& key : paramObject.keys()) {
                 if (!allParamKeys.contains(key) && key != _commentJsonKey) {
                     errorString = _loadErrorString(QString("Unknown param key: %1").arg(key));
                     return false;
@@ -368,16 +363,14 @@ bool MissionCommandUIInfo::loadJsonInfo(const QJsonObject& jsonObject, bool requ
 
             // Validate key types
             QList<QJsonValue::Type> paramTypes;
-            paramTypes << QJsonValue::Null << QJsonValue::Double << QJsonValue::String << QJsonValue::String
-                       << QJsonValue::String << QJsonValue::String << QJsonValue::Bool
-                       << QJsonValue::Bool
-                       << QJsonValue::Double << QJsonValue::Double << QJsonValue::Double << QJsonValue::Double;
+            paramTypes << QJsonValue::Null << QJsonValue::Double << QJsonValue::String << QJsonValue::String << QJsonValue::String << QJsonValue::String << QJsonValue::Bool
+                       << QJsonValue::Bool << QJsonValue::Double << QJsonValue::Double << QJsonValue::Double << QJsonValue::Double;
             if (!JsonParsing::validateKeyTypes(paramObject, allParamKeys, paramTypes, internalError)) {
                 errorString = _loadErrorString(internalError);
                 return false;
             }
 
-            _setInfoValue(_friendlyEditJsonKey, true); // Assume friendly edit if we have params
+            _setInfoValue(_friendlyEditJsonKey, true);  // Assume friendly edit if we have params
 
             if (!paramObject.contains(_labelJsonKey)) {
                 internalError = QString("param object missing label key: %1").arg(paramKey);
@@ -387,13 +380,13 @@ bool MissionCommandUIInfo::loadJsonInfo(const QJsonObject& jsonObject, bool requ
 
             MissionCmdParamInfo* paramInfo = new MissionCmdParamInfo(this);
 
-            paramInfo->_label =         paramObject.value(_labelJsonKey).toString();
+            paramInfo->_label = paramObject.value(_labelJsonKey).toString();
             paramInfo->_decimalPlaces = paramObject.value(_decimalPlacesJsonKey).toInt(FactMetaData::kUnknownDecimalPlaces);
-            paramInfo->_param =         i;
-            paramInfo->_units =         paramObject.value(_unitsJsonKey).toString();
-            paramInfo->_nanUnchanged =  paramObject.value(_nanUnchangedJsonKey).toBool(false);
-            paramInfo->_advanced =      paramObject.value(_advancedJsonKey).toBool(false);
-            paramInfo->_enumStrings =   FactMetaData::splitTranslatedList(paramObject.value(_enumStringsJsonKey).toString());
+            paramInfo->_param = i;
+            paramInfo->_units = paramObject.value(_unitsJsonKey).toString();
+            paramInfo->_nanUnchanged = paramObject.value(_nanUnchangedJsonKey).toBool(false);
+            paramInfo->_advanced = paramObject.value(_advancedJsonKey).toBool(false);
+            paramInfo->_enumStrings = FactMetaData::splitTranslatedList(paramObject.value(_enumStringsJsonKey).toString());
 
             // The min and max values are defaulted correctly already, so only set them if a value is present in the JSON.
             if (paramObject.value(_minJsonKey).isDouble()) {
@@ -423,10 +416,11 @@ bool MissionCommandUIInfo::loadJsonInfo(const QJsonObject& jsonObject, bool requ
                 paramInfo->_defaultValue = paramInfo->_nanUnchanged ? std::numeric_limits<double>::quiet_NaN() : 0;
             }
 
-            QStringList enumValues = FactMetaData::splitTranslatedList(paramObject.value(_enumValuesJsonKey).toString()); //Never translated but still useful to use common string splitting code
-            for (const QString &enumValue: enumValues) {
-                bool    convertOk;
-                double  value = enumValue.toDouble(&convertOk);
+            QStringList enumValues =
+                FactMetaData::splitTranslatedList(paramObject.value(_enumValuesJsonKey).toString());  // Never translated but still useful to use common string splitting code
+            for (const QString& enumValue : enumValues) {
+                bool convertOk;
+                double value = enumValue.toDouble(&convertOk);
 
                 if (!convertOk) {
                     internalError = QString("Bad enumValue: %1").arg(enumValue);
@@ -437,27 +431,20 @@ bool MissionCommandUIInfo::loadJsonInfo(const QJsonObject& jsonObject, bool requ
                 paramInfo->_enumValues << QVariant(value);
             }
             if (paramInfo->_enumValues.count() != paramInfo->_enumStrings.count()) {
-                internalError = QStringLiteral("Enum strings/values count mismatch - label: '%1' strings: '%2'[%3] values: '%4'[%5]")
-                                    .arg(paramInfo->_label).arg(paramObject.value(_enumStringsJsonKey).toString()).arg(paramInfo->_enumStrings.count())
-                                    .arg(paramObject.value(_enumValuesJsonKey).toString()).arg(paramInfo->_enumValues.count());
+                internalError =
+                    QStringLiteral("Enum strings/values count mismatch - label: '%1' strings: '%2'[%3] values: '%4'[%5]")
+                        .arg(paramInfo->_label)
+                        .arg(paramObject.value(_enumStringsJsonKey).toString())
+                        .arg(paramInfo->_enumStrings.count())
+                        .arg(paramObject.value(_enumValuesJsonKey).toString())
+                        .arg(paramInfo->_enumValues.count());
                 errorString = _loadErrorString(internalError);
                 return false;
             }
 
-            qCDebug(MissionCommandsLog) << "Param"
-                                        << paramInfo->_label
-                                        << paramInfo->_defaultValue
-                                        << paramInfo->_decimalPlaces
-                                        << paramInfo->_param
-                                        << paramInfo->_units
-                                        << paramInfo->_enumStrings
-                                        << paramInfo->_enumValues
-                                        << paramInfo->_nanUnchanged
-                                        << paramInfo->_advanced
-                                        << paramInfo->_min
-                                        << paramInfo->_max
-                                        << paramInfo->_userMin
-                                        << paramInfo->_userMax;
+            qCDebug(MissionCommandsLog) << "Param" << paramInfo->_label << paramInfo->_defaultValue << paramInfo->_decimalPlaces << paramInfo->_param << paramInfo->_units
+                                        << paramInfo->_enumStrings << paramInfo->_enumValues << paramInfo->_nanUnchanged << paramInfo->_advanced << paramInfo->_min
+                                        << paramInfo->_max << paramInfo->_userMin << paramInfo->_userMax;
 
             _paramInfoMap[i] = paramInfo;
         }

@@ -1,13 +1,12 @@
 #include "BulkRefreshJob.h"
-#include "ParameterManager.h"
 
 #include "AppMessages.h"
+#include "ParameterManager.h"
 #include "QGCLoggingCategory.h"
 
 Q_DECLARE_LOGGING_CATEGORY(ParameterManagerLog)
 
-BulkRefreshJob::BulkRefreshJob(ParameterManager* mgr, int componentId, const QStringList& resolvedNames,
-                               bool notifyFailure, std::function<void(const QString&)> requestFn,
+BulkRefreshJob::BulkRefreshJob(ParameterManager* mgr, int componentId, const QStringList& resolvedNames, bool notifyFailure, std::function<void(const QString&)> requestFn,
                                RuntimeScheduler* scheduler, QObject* parent)
     : QObject(parent)
     , _mgr(mgr)
@@ -24,27 +23,26 @@ BulkRefreshJob::BulkRefreshJob(ParameterManager* mgr, int componentId, const QSt
 
 void BulkRefreshJob::_sendPendingRequests()
 {
-    qCDebug(ParameterManagerLog) << "BulkRefreshJob: round" << _round
-                                 << "\u2014 firing" << _pending.count() << "requests";
-    for (const QString &name : std::as_const(_pending)) {
+    qCDebug(ParameterManagerLog) << "BulkRefreshJob: round" << _round << "\u2014 firing" << _pending.count() << "requests";
+    for (const QString& name : std::as_const(_pending)) {
         _requestFn(name);
     }
 }
 
-void BulkRefreshJob::_onParamSuccess(int componentId, const QString &paramName, int /*paramIndex*/)
+void BulkRefreshJob::_onParamSuccess(int componentId, const QString& paramName, int /*paramIndex*/)
 {
     if (componentId != _componentId) {
         return;
     }
     const bool wasPending = _pending.remove(paramName);
-    const bool wasFailed  = _failed.remove(paramName);
+    const bool wasFailed = _failed.remove(paramName);
     if (!wasPending && !wasFailed) {
         return;
     }
     _checkRoundComplete();
 }
 
-void BulkRefreshJob::_onParamFailure(int componentId, const QString &paramName, int /*paramIndex*/)
+void BulkRefreshJob::_onParamFailure(int componentId, const QString& paramName, int /*paramIndex*/)
 {
     if (componentId != _componentId || !_pending.remove(paramName)) {
         return;
@@ -62,29 +60,24 @@ void BulkRefreshJob::_checkRoundComplete()
     _retryTask.cancel();
 
     if (_failed.isEmpty()) {
-        qCDebug(ParameterManagerLog) << "BulkRefreshJob: complete after round" << _round
-                                     << "\u2014 all params refreshed successfully";
+        qCDebug(ParameterManagerLog) << "BulkRefreshJob: complete after round" << _round << "\u2014 all params refreshed successfully";
         deleteLater();
         return;
     }
 
     if (_round < kMaxRetryRounds) {
         const int delayMs = kRetryBaseDelayMs << _round;
-        qCDebug(ParameterManagerLog) << "BulkRefreshJob: round" << _round
-                                     << "finished with" << _failed.count()
-                                     << "failures \u2014 retrying in" << delayMs << "ms";
+        qCDebug(ParameterManagerLog) << "BulkRefreshJob: round" << _round << "finished with" << _failed.count() << "failures \u2014 retrying in" << delayMs << "ms";
         _pending = std::move(_failed);
         _failed.clear();
         ++_round;
         _retryTask.schedule(std::chrono::milliseconds(delayMs), [this]() { _sendPendingRequests(); });
     } else {
-        qCDebug(ParameterManagerLog) << "BulkRefreshJob: complete after round" << _round
-                                     << "\u2014" << _failed.count() << "params still failed";
+        qCDebug(ParameterManagerLog) << "BulkRefreshJob: complete after round" << _round << "\u2014" << _failed.count() << "params still failed";
         if (_notifyFailure) {
             const QStringList failedList(_failed.cbegin(), _failed.cend());
             QGC::showAppMessage(
-                ParameterManager::tr("Parameter refresh failed for: %1").arg(failedList.join(QStringLiteral(", "))),
-                ParameterManager::tr("Parameter Bulk Refresh"));
+                ParameterManager::tr("Parameter refresh failed for: %1").arg(failedList.join(QStringLiteral(", "))), ParameterManager::tr("Parameter Bulk Refresh"));
         }
         deleteLater();
     }

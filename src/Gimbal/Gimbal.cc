@@ -1,10 +1,11 @@
 #include "Gimbal.h"
+
 #include "GimbalController.h"
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(GimbalLog, "Gimbal.Gimbal")
 
-Gimbal::Gimbal(GimbalController *parent)
+Gimbal::Gimbal(GimbalController* parent)
     : FactGroup(1000, QStringLiteral(":/json/Vehicle/GimbalFact.json"), parent)
 {
     qCDebug(GimbalLog) << this;
@@ -12,7 +13,7 @@ Gimbal::Gimbal(GimbalController *parent)
     _initFacts();
 }
 
-Gimbal::Gimbal(const Gimbal &other)
+Gimbal::Gimbal(const Gimbal& other)
     : FactGroup(1000, QStringLiteral(":/json/Vehicle/GimbalFact.json"), other.parent())
 {
     _initFacts();
@@ -24,7 +25,7 @@ Gimbal::~Gimbal()
     // qCDebug(GimbalLog) << Q_FUNC_INFO << this;
 }
 
-const Gimbal &Gimbal::operator=(const Gimbal &other)
+const Gimbal& Gimbal::operator=(const Gimbal& other)
 {
     _requestInformationRetries = other._requestInformationRetries;
     _requestStatusRetries = other._requestStatusRetries;

@@ -20,22 +20,22 @@ QGC_LOGGING_CATEGORY(RemoteIDManagerLog, "Vehicle.RemoteIDManager")
 #define MAVLINK_UNKNOWN_LAT 0
 #define MAVLINK_UNKNOWN_LON 0
 #define SENDING_RATE_MSEC 1000
-#define RID_TIMEOUT 2500 // Messages should be arriving at 1 Hz, so we set a 2 second timeout
+#define RID_TIMEOUT 2500  // Messages should be arriving at 1 Hz, so we set a 2 second timeout
 
 const uint8_t* RemoteIDManager::_id_or_mac_unknown = new uint8_t[MAVLINK_MSG_OPEN_DRONE_ID_OPERATOR_ID_FIELD_ID_OR_MAC_LEN]();
 
 RemoteIDManager::RemoteIDManager(Vehicle* vehicle)
-    : QObject               (vehicle)
-    , _vehicle              (vehicle)
-    , _settings             (nullptr)
-    , _armStatusGoodToArm   (false)
-    , _ridDeviceCommsGood   (false)
-    , _gcsPositionUsable    (false)
+    : QObject(vehicle)
+    , _vehicle(vehicle)
+    , _settings(nullptr)
+    , _armStatusGoodToArm(false)
+    , _ridDeviceCommsGood(false)
+    , _gcsPositionUsable(false)
     , _vehicleReportsBasicIDMissing(false)
-    , _emergencyDeclared    (false)
-    , _targetSystem         (0) // By default 0 means broadcast
-    , _targetComponent      (0) // By default 0 means broadcast
-    , _enforceSendingSelfID (false)
+    , _emergencyDeclared(false)
+    , _targetSystem(0)     // By default 0 means broadcast
+    , _targetComponent(0)  // By default 0 means broadcast
+    , _enforceSendingSelfID(false)
 {
     _settings = SettingsManager::instance()->remoteIDSettings();
 
@@ -53,7 +53,7 @@ RemoteIDManager::RemoteIDManager(Vehicle* vehicle)
     _targetComponent = _vehicle->compId();
 }
 
-void RemoteIDManager::mavlinkMessageReceived(mavlink_message_t& message )
+void RemoteIDManager::mavlinkMessageReceived(mavlink_message_t& message)
 {
     switch (message.msgid) {
     // So far we are only listening to this one, as heartbeat won't be sent if connected by CAN
@@ -68,7 +68,7 @@ void RemoteIDManager::mavlinkMessageReceived(mavlink_message_t& message )
 void RemoteIDManager::_odidTimeout()
 {
     _ridDeviceCommsGood = false;
-    _sendMessagesTimer.stop(); // We stop sending messages if the communication with the RID device is down
+    _sendMessagesTimer.stop();  // We stop sending messages if the communication with the RID device is down
     emit ridDeviceCommsGoodChanged();
     qCDebug(RemoteIDManagerLog) << "We stopped receiving heartbeat from RID device.";
 }
@@ -77,7 +77,7 @@ void RemoteIDManager::_odidTimeout()
 void RemoteIDManager::_handleArmStatus(mavlink_message_t& message)
 {
     // Compid must be ODID_TXRX_X
-    if ( (message.compid < MAV_COMP_ID_ODID_TXRX_1) || (message.compid > MAV_COMP_ID_ODID_TXRX_3) ) {
+    if ((message.compid < MAV_COMP_ID_ODID_TXRX_1) || (message.compid > MAV_COMP_ID_ODID_TXRX_3)) {
         // or same as autopilot, in the case of Ardupilot and CAN RID modules
         if (message.compid != MAV_COMP_ID_AUTOPILOT1) {
             return;
@@ -103,7 +103,7 @@ void RemoteIDManager::_handleArmStatus(mavlink_message_t& message)
 
     if (!_ridDeviceCommsGood) {
         _ridDeviceCommsGood = true;
-        _sendMessagesTimer.start();     // Start sending our messages
+        _sendMessagesTimer.start();  // Start sending our messages
         emit ridDeviceCommsGoodChanged();
         qCDebug(RemoteIDManagerLog) << "Receiving ODID_ARM_STATUS from RID device";
     }
@@ -177,10 +177,10 @@ void RemoteIDManager::_sendMessages()
 
     // We only send the OperatorID if the pilot wants it or if the region we have set is europe.
     // To be able to send it, it needs to be filled correclty
-    if ((_settings->sendOperatorID()->rawValue().toBool() || (_settings->region()->rawValue().toInt() == static_cast<int>(RemoteIDSettings::RegionOperation::EU))) && _settings->operatorIDValidForRegion()) {
+    if ((_settings->sendOperatorID()->rawValue().toBool() || (_settings->region()->rawValue().toInt() == static_cast<int>(RemoteIDSettings::RegionOperation::EU))) &&
+        _settings->operatorIDValidForRegion()) {
         _sendOperatorID();
     }
-
 }
 
 void RemoteIDManager::_sendSelfIDMsg()
@@ -192,15 +192,10 @@ void RemoteIDManager::_sendSelfIDMsg()
         mavlink_message_t msg;
         const QByteArray selfIdDescription = _getSelfIDDescription();
 
-        mavlink_msg_open_drone_id_self_id_pack_chan(MAVLinkProtocol::instance()->getSystemId(),
-                                                    MAVLinkProtocol::getComponentId(),
-                                                    sharedLink->mavlinkChannel(),
-                                                    &msg,
-                                                    _targetSystem,
-                                                    _targetComponent,
-                                                    _id_or_mac_unknown,
-                                                    _emergencyDeclared ? 1 : _settings->selfIDType()->rawValue().toInt(), // If emergency is delcared we send directly a 1 (1 = EMERGENCY)
-                                                    selfIdDescription.constData()); // Depending on the type of SelfID we send a different description
+        mavlink_msg_open_drone_id_self_id_pack_chan(
+            MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _targetSystem, _targetComponent, _id_or_mac_unknown,
+            _emergencyDeclared ? 1 : _settings->selfIDType()->rawValue().toInt(),  // If emergency is delcared we send directly a 1 (1 = EMERGENCY)
+            selfIdDescription.constData());                                        // Depending on the type of SelfID we send a different description
         _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
     }
 }
@@ -215,17 +210,17 @@ QByteArray RemoteIDManager::_getSelfIDDescription() const
         descriptionToSend = _settings->selfIDEmergency()->rawValue().toString();
     } else {
         switch (_settings->selfIDType()->rawValue().toInt()) {
-            case 0:
-                descriptionToSend = _settings->selfIDFree()->rawValue().toString();
-                break;
-            case 1:
-                descriptionToSend = _settings->selfIDEmergency()->rawValue().toString();
-                break;
-            case 2:
-                descriptionToSend = _settings->selfIDExtended()->rawValue().toString();
-                break;
-            default:
-                descriptionToSend = _settings->selfIDEmergency()->rawValue().toString();
+        case 0:
+            descriptionToSend = _settings->selfIDFree()->rawValue().toString();
+            break;
+        case 1:
+            descriptionToSend = _settings->selfIDEmergency()->rawValue().toString();
+            break;
+        case 2:
+            descriptionToSend = _settings->selfIDExtended()->rawValue().toString();
+            break;
+        default:
+            descriptionToSend = _settings->selfIDEmergency()->rawValue().toString();
         }
     }
 
@@ -249,15 +244,8 @@ void RemoteIDManager::_sendOperatorID()
         bytesOperatorID.resize(MAVLINK_MSG_OPEN_DRONE_ID_OPERATOR_ID_FIELD_OPERATOR_ID_LEN, '\0');
 
         mavlink_msg_open_drone_id_operator_id_pack_chan(
-                                                    MAVLinkProtocol::instance()->getSystemId(),
-                                                    MAVLinkProtocol::getComponentId(),
-                                                    sharedLink->mavlinkChannel(),
-                                                    &msg,
-                                                    _targetSystem,
-                                                    _targetComponent,
-                                                    _id_or_mac_unknown,
-                                                    _settings->operatorIDType()->rawValue().toInt(),
-                                                    bytesOperatorID.constData());
+            MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _targetSystem, _targetComponent, _id_or_mac_unknown,
+            _settings->operatorIDType()->rawValue().toInt(), bytesOperatorID.constData());
 
         _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
     }
@@ -300,16 +288,13 @@ void RemoteIDManager::_sendSystem()
         }
     } else {
         PositionManager* positionManager = GPSManager::instance()->positionManager();
-        const auto observation = positionManager->acceptedObservation(GPSObservation::PositionUse::RemoteID,
-                                                                      GPSSourceHealth::FRESHNESS_TIMEOUT);
+        const auto observation = positionManager->acceptedObservation(GPSObservation::PositionUse::RemoteID, GPSSourceHealth::FRESHNESS_TIMEOUT);
         if (observation) {
             gcsPosition = observation->position.coordinate();
             // An altitude of another or an unknown datum is still the best available operator altitude.
-            const bool notGeodetic =
-                observation->altitudeDatum != GPSAltitudeDatum::Ellipsoid && qIsFinite(gcsPosition.altitude());
+            const bool notGeodetic = observation->altitudeDatum != GPSAltitudeDatum::Ellipsoid && qIsFinite(gcsPosition.altitude());
             if (notGeodetic && !std::exchange(_gcsAltitudeNotGeodeticReported, true)) {
-                qCWarning(RemoteIDManagerLog)
-                    << "GCS altitude is not a WGS84 ellipsoid height; sending it as the operator's geodetic altitude";
+                qCWarning(RemoteIDManagerLog) << "GCS altitude is not a WGS84 ellipsoid height; sending it as the operator's geodetic altitude";
             } else if (!notGeodetic) {
                 _gcsAltitudeNotGeodeticReported = false;
             }
@@ -317,20 +302,16 @@ void RemoteIDManager::_sendSystem()
 
         const auto sourceStatus = positionManager->sourceStatus();
         const auto positioningError = positionManager->gcsPositioningError();
-        if (positioningError != QGeoPositionInfoSource::NoError &&
-            positioningError != QGeoPositionInfoSource::UpdateTimeoutError) {
+        if (positioningError != QGeoPositionInfoSource::NoError && positioningError != QGeoPositionInfoSource::UpdateTimeoutError) {
             _updateGcsPositionStatus(false, QString("GCS GPS data error: %1").arg(positioningError));
         } else if (sourceStatus != PositionManager::SourceStatus::Active) {
-            const bool waiting = sourceStatus == PositionManager::SourceStatus::WaitingForFix ||
-                                 sourceStatus == PositionManager::SourceStatus::PermissionRequired;
+            const bool waiting = sourceStatus == PositionManager::SourceStatus::WaitingForFix || sourceStatus == PositionManager::SourceStatus::PermissionRequired;
             _updateGcsPositionStatus(false, waiting ? QString() : positionManager->sourceStatusText());
         } else if (!observation) {
             _updateGcsPositionStatus(false, QStringLiteral("GCS GPS data is not valid."));
         } else if (!gcsPosition.isValid() || gcsPosition.type() == QGeoCoordinate::InvalidCoordinate) {
             _updateGcsPositionStatus(false, "GCS GPS data error: Invalid coordinate type.");
-        } else if (_settings->region()->rawValue().toInt() ==
-                       static_cast<int>(RemoteIDSettings::RegionOperation::FAA) &&
-                   gcsPosition.type() != QGeoCoordinate::Coordinate3D) {
+        } else if (_settings->region()->rawValue().toInt() == static_cast<int>(RemoteIDSettings::RegionOperation::FAA) && gcsPosition.type() != QGeoCoordinate::Coordinate3D) {
             _updateGcsPositionStatus(false, "GCS GPS data error: Altitude data is mandatory for FAA regions.");
         } else {
             _updateGcsPositionStatus(true);
@@ -344,15 +325,11 @@ void RemoteIDManager::_sendSystem()
         mavlink_message_t msg;
 
         mavlink_msg_open_drone_id_system_pack_chan(
-            MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(),
-            &msg, _targetSystem, _targetComponent, _id_or_mac_unknown, _settings->locationType()->rawValue().toUInt(),
-            _settings->classificationType()->rawValue().toUInt(),
-            _gcsPositionUsable ? (gcsPosition.latitude() * 1.0e7) : MAVLINK_UNKNOWN_LAT,
-            _gcsPositionUsable ? (gcsPosition.longitude() * 1.0e7) : MAVLINK_UNKNOWN_LON, AREA_COUNT, AREA_RADIUS,
-            MAVLINK_UNKNOWN_METERS, MAVLINK_UNKNOWN_METERS, _settings->categoryEU()->rawValue().toUInt(),
-            _settings->classEU()->rawValue().toUInt(),
-            _gcsPositionUsable && qIsFinite(gcsPosition.altitude()) ? gcsPosition.altitude() : MAVLINK_UNKNOWN_METERS,
-            _timestamp2019());
+            MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _targetSystem, _targetComponent, _id_or_mac_unknown,
+            _settings->locationType()->rawValue().toUInt(), _settings->classificationType()->rawValue().toUInt(),
+            _gcsPositionUsable ? (gcsPosition.latitude() * 1.0e7) : MAVLINK_UNKNOWN_LAT, _gcsPositionUsable ? (gcsPosition.longitude() * 1.0e7) : MAVLINK_UNKNOWN_LON, AREA_COUNT,
+            AREA_RADIUS, MAVLINK_UNKNOWN_METERS, MAVLINK_UNKNOWN_METERS, _settings->categoryEU()->rawValue().toUInt(), _settings->classEU()->rawValue().toUInt(),
+            _gcsPositionUsable && qIsFinite(gcsPosition.altitude()) ? gcsPosition.altitude() : MAVLINK_UNKNOWN_METERS, _timestamp2019());
         _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
     }
 }
@@ -360,7 +337,7 @@ void RemoteIDManager::_sendSystem()
 // Returns seconds elapsed since 00:00:00 1/1/2019
 uint32_t RemoteIDManager::_timestamp2019()
 {
-    uint32_t secsSinceEpoch2019 = 1546300800; // Secs elapsed since epoch to 1-1-2019
+    uint32_t secsSinceEpoch2019 = 1546300800;  // Secs elapsed since epoch to 1-1-2019
 
     return ((QDateTime::currentDateTime().currentSecsSinceEpoch()) - secsSinceEpoch2019);
 }
@@ -378,18 +355,11 @@ void RemoteIDManager::_sendBasicID()
         // To make sure the buffer is large enough to fit the message. It will add padding bytes if smaller, or exclude the extra ones if bigger
         ba.resize(MAVLINK_MSG_OPEN_DRONE_ID_BASIC_ID_FIELD_UAS_ID_LEN, '\0');
 
-        mavlink_msg_open_drone_id_basic_id_pack_chan(MAVLinkProtocol::instance()->getSystemId(),
-                                                    MAVLinkProtocol::getComponentId(),
-                                                    sharedLink->mavlinkChannel(),
-                                                    &msg,
-                                                    _targetSystem,
-                                                    _targetComponent,
-                                                    _id_or_mac_unknown,
-                                                    _settings->basicIDType()->rawValue().toUInt(),
-                                                    _settings->basicIDUaType()->rawValue().toUInt(),
-                                                    reinterpret_cast<const unsigned char*>(ba.constData())),
+        mavlink_msg_open_drone_id_basic_id_pack_chan(
+            MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _targetSystem, _targetComponent, _id_or_mac_unknown,
+            _settings->basicIDType()->rawValue().toUInt(), _settings->basicIDUaType()->rawValue().toUInt(), reinterpret_cast<const unsigned char*>(ba.constData())),
 
-        _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
+            _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
     }
 }
 
@@ -402,5 +372,5 @@ void RemoteIDManager::setEmergency(bool declare)
     // could remain in the wrong state. It is clarified to the user in remoteidsettings.qml
     _enforceSendingSelfID = true;
 
-    qCDebug(RemoteIDManagerLog) << ( declare ? "Emergency declared." : "Emergency cleared.");
+    qCDebug(RemoteIDManagerLog) << (declare ? "Emergency declared." : "Emergency cleared.");
 }

@@ -3,6 +3,7 @@
 #include <QtCore/QObject>
 
 namespace GPSConnectionErrors {
+
 Q_NAMESPACE
 
 enum class GPSConnectionError

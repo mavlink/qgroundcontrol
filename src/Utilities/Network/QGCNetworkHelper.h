@@ -268,8 +268,7 @@ QList<QSslCertificate> loadCaCertificates(const QString& filePath, QString* erro
 /// @param keyOut Receives the loaded key
 /// @param errorOut Optional pointer to receive error message
 /// @return true on success
-bool loadClientCertAndKey(const QString& certPath, const QString& keyPath, QSslCertificate& certOut, QSslKey& keyOut,
-                          QString* errorOut = nullptr);
+bool loadClientCertAndKey(const QString& certPath, const QString& keyPath, QSslCertificate& certOut, QSslKey& keyOut, QString* errorOut = nullptr);
 
 // ============================================================================
 // JSON Response Helpers

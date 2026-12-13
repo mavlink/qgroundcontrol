@@ -5,7 +5,7 @@
 
 QGC_LOGGING_CATEGORY(QGCVideoStreamInfoLog, "Camera.QGCVideoStreamInfo")
 
-QGCVideoStreamInfo::QGCVideoStreamInfo(const mavlink_video_stream_information_t &info, QObject *parent)
+QGCVideoStreamInfo::QGCVideoStreamInfo(const mavlink_video_stream_information_t& info, QObject* parent)
     : QObject(parent)
 {
     qCDebug(QGCVideoStreamInfoLog) << this;
@@ -45,7 +45,7 @@ bool QGCVideoStreamInfo::update(const mavlink_video_stream_information_t& info)
     return true;
 }
 
-bool QGCVideoStreamInfo::update(const mavlink_video_stream_status_t &status)
+bool QGCVideoStreamInfo::update(const mavlink_video_stream_status_t& status)
 {
     bool changed = false;
     // mavlink_video_stream_information_t is packed, and GCC will not bind a reference to a packed field

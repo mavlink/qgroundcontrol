@@ -10,6 +10,7 @@
 namespace TestFixtures {
 
 namespace {
+
 constexpr qsizetype MAX_REQUEST_HEADER_SIZE = 64 * 1024;
 
 struct RawResponderState
@@ -21,17 +22,26 @@ struct RawResponderState
 QByteArray httpReasonPhrase(int statusCode)
 {
     switch (statusCode) {
-    case 200: return QByteArrayLiteral("OK");
-    case 204: return QByteArrayLiteral("No Content");
-    case 206: return QByteArrayLiteral("Partial Content");
-    case 304: return QByteArrayLiteral("Not Modified");
-    case 400: return QByteArrayLiteral("Bad Request");
-    case 404: return QByteArrayLiteral("Not Found");
-    case 500: return QByteArrayLiteral("Internal Server Error");
-    default: return QByteArrayLiteral("Status");
+    case 200:
+        return QByteArrayLiteral("OK");
+    case 204:
+        return QByteArrayLiteral("No Content");
+    case 206:
+        return QByteArrayLiteral("Partial Content");
+    case 304:
+        return QByteArrayLiteral("Not Modified");
+    case 400:
+        return QByteArrayLiteral("Bad Request");
+    case 404:
+        return QByteArrayLiteral("Not Found");
+    case 500:
+        return QByteArrayLiteral("Internal Server Error");
+    default:
+        return QByteArrayLiteral("Status");
     }
 }
-} // namespace
+
+}  // namespace
 
 LocalHttpTestServer::~LocalHttpTestServer()
 {
@@ -40,8 +50,7 @@ LocalHttpTestServer::~LocalHttpTestServer()
 
 bool LocalHttpTestServer::listen()
 {
-    if (_server.listen(QHostAddress::LocalHost, 0) || _server.listen(QHostAddress::LocalHostIPv6, 0) ||
-        _server.listen(QHostAddress::Any, 0)) {
+    if (_server.listen(QHostAddress::LocalHost, 0) || _server.listen(QHostAddress::LocalHostIPv6, 0) || _server.listen(QHostAddress::Any, 0)) {
         return true;
     }
     qCWarning(UnitTestLog) << "LocalHttpTestServer: could not bind:" << _server.errorString();
@@ -60,22 +69,21 @@ quint16 LocalHttpTestServer::port() const
 
 QString LocalHttpTestServer::url(const QString& path) const
 {
-    const QString host = (_server.serverAddress().protocol() == QAbstractSocket::IPv6Protocol)
-                             ? QStringLiteral("[::1]")
-                             : QStringLiteral("127.0.0.1");
+    const QString host = (_server.serverAddress().protocol() == QAbstractSocket::IPv6Protocol) ? QStringLiteral("[::1]") : QStringLiteral("127.0.0.1");
     return QStringLiteral("http://%1:%2%3").arg(host).arg(port()).arg(path);
 }
 
-void LocalHttpTestServer::installHttpResponder(const QByteArray& body, int statusCode, const QByteArray& contentType,
-                                               int cacheMaxAge)
+void LocalHttpTestServer::installHttpResponder(const QByteArray& body, int statusCode, const QByteArray& contentType, int cacheMaxAge)
 {
-    QByteArray header = QStringLiteral("HTTP/1.1 %1 %2\r\n"
-                                       "Content-Type: %3\r\n"
-                                       "Connection: close\r\n")
-                            .arg(statusCode)
-                            .arg(QString::fromLatin1(httpReasonPhrase(statusCode)))
-                            .arg(QString::fromLatin1(contentType))
-                            .toUtf8();
+    QByteArray header =
+        QStringLiteral(
+            "HTTP/1.1 %1 %2\r\n"
+            "Content-Type: %3\r\n"
+            "Connection: close\r\n")
+            .arg(statusCode)
+            .arg(QString::fromLatin1(httpReasonPhrase(statusCode)))
+            .arg(QString::fromLatin1(contentType))
+            .toUtf8();
     if (cacheMaxAge >= 0) {
         header += QStringLiteral("Cache-Control: max-age=%1\r\n").arg(cacheMaxAge).toUtf8();
     }

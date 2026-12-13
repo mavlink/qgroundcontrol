@@ -22,8 +22,7 @@ void AdditionalStatesCoverageTest::_testStatesConstructWithoutVehicle()
     new SendMavlinkCommandState(&machine, MAV_CMD_COMPONENT_ARM_DISARM, 1.0);
     auto* deferredCommandState = new SendMavlinkCommandState(&machine);
     deferredCommandState->setup(MAV_CMD_DO_SET_MODE, 1.0, 4.0);
-    new WaitForMavlinkMessageState(&machine, MAVLINK_MSG_ID_HEARTBEAT, 5000,
-                                   [](const mavlink_message_t&) { return true; });
+    new WaitForMavlinkMessageState(&machine, MAVLINK_MSG_ID_HEARTBEAT, 5000, [](const mavlink_message_t&) { return true; });
 
     QCOMPARE(machine.findChildren<QGCState*>().size(), 3);
 }
@@ -33,12 +32,9 @@ void AdditionalStatesCoverageTest::_testVehicleStatesFailWithoutVehicle_data()
     using StateFactory = std::function<QGCState*(QState*)>;
     QTest::addColumn<StateFactory>("createState");
 
-    QTest::newRow("SendMavlinkCommandState") << StateFactory(
-        [](QState* parent) { return new SendMavlinkCommandState(parent, MAV_CMD_COMPONENT_ARM_DISARM); });
-    QTest::newRow("WaitForMavlinkMessageState") << StateFactory(
-        [](QState* parent) { return new WaitForMavlinkMessageState(parent, MAVLINK_MSG_ID_HEARTBEAT, 0); });
-    QTest::newRow("WaitForParamResponseState")
-        << StateFactory([](QState* parent) { return new WaitForParamResponseState(parent, 0, nullptr, nullptr); });
+    QTest::newRow("SendMavlinkCommandState") << StateFactory([](QState* parent) { return new SendMavlinkCommandState(parent, MAV_CMD_COMPONENT_ARM_DISARM); });
+    QTest::newRow("WaitForMavlinkMessageState") << StateFactory([](QState* parent) { return new WaitForMavlinkMessageState(parent, MAVLINK_MSG_ID_HEARTBEAT, 0); });
+    QTest::newRow("WaitForParamResponseState") << StateFactory([](QState* parent) { return new WaitForParamResponseState(parent, 0, nullptr, nullptr); });
 }
 
 void AdditionalStatesCoverageTest::_testVehicleStatesFailWithoutVehicle()
@@ -62,8 +58,7 @@ void AdditionalStatesCoverageTest::_testFunctionState()
     QStateMachine machine;
     bool functionCalled = false;
 
-    auto* state =
-        new FunctionState(QStringLiteral("TestFunction"), &machine, [&functionCalled]() { functionCalled = true; });
+    auto* state = new FunctionState(QStringLiteral("TestFunction"), &machine, [&functionCalled]() { functionCalled = true; });
 
     QVERIFY(runStateToCompletion(state, &machine));
     QVERIFY(functionCalled);
@@ -74,12 +69,9 @@ void AdditionalStatesCoverageTest::_testFunctionStateChain()
     QStateMachine machine;
     QStringList executionOrder;
 
-    auto* state1 = new FunctionState(QStringLiteral("State1"), &machine,
-                                     [&executionOrder]() { executionOrder.append(QStringLiteral("state1")); });
-    auto* state2 = new FunctionState(QStringLiteral("State2"), &machine,
-                                     [&executionOrder]() { executionOrder.append(QStringLiteral("state2")); });
-    auto* state3 = new FunctionState(QStringLiteral("State3"), &machine,
-                                     [&executionOrder]() { executionOrder.append(QStringLiteral("state3")); });
+    auto* state1 = new FunctionState(QStringLiteral("State1"), &machine, [&executionOrder]() { executionOrder.append(QStringLiteral("state1")); });
+    auto* state2 = new FunctionState(QStringLiteral("State2"), &machine, [&executionOrder]() { executionOrder.append(QStringLiteral("state2")); });
+    auto* state3 = new FunctionState(QStringLiteral("State3"), &machine, [&executionOrder]() { executionOrder.append(QStringLiteral("state3")); });
     auto* finalState = addFinalState(&machine);
 
     state1->addTransition(state1, &QGCState::advance, state2);
@@ -290,9 +282,7 @@ void AdditionalStatesCoverageTest::_testWaitForParamResponseEndsOnItsAnswer()
     // Both predicates take the messages of one component for the answer
     constexpr uint8_t answeringComponentId = MAV_COMP_ID_AUTOPILOT1;
     constexpr uint8_t otherComponentId = MAV_COMP_ID_CAMERA;
-    const auto fromAnsweringComponent = [](const mavlink_message_t& message) {
-        return message.compid == answeringComponentId;
-    };
+    const auto fromAnsweringComponent = [](const mavlink_message_t& message) { return message.compid == answeringComponentId; };
     auto* const state = new WaitForParamResponseState(&machine, 0, fromAnsweringComponent, fromAnsweringComponent);
     QFinalState* const finalState = addFinalState(&machine);
     state->addTransition(state, &QGCState::advance, finalState);
@@ -348,9 +338,7 @@ void AdditionalStatesCoverageTest::_testWaitForParamResponseForgetsEarlierError(
     // After a PARAM_ERROR the state is entered once more, as in a machine that runs again
     auto* const state = new WaitForParamResponseState(&machine, 0, nullptr, nullptr);
     uint8_t errorSeenWhenFailed = MAV_PARAM_ERROR_NO_ERROR;
-    auto* const again = new FunctionState(QStringLiteral("Again"), &machine, [state, &errorSeenWhenFailed]() {
-        errorSeenWhenFailed = state->lastParamError();
-    });
+    auto* const again = new FunctionState(QStringLiteral("Again"), &machine, [state, &errorSeenWhenFailed]() { errorSeenWhenFailed = state->lastParamError(); });
     state->addTransition(state, &QGCState::error, again);
     again->addTransition(again, &QGCState::advance, state);
     machine.setInitialState(state);
@@ -361,8 +349,7 @@ void AdditionalStatesCoverageTest::_testWaitForParamResponseForgetsEarlierError(
     // The pack function copies the whole field, so the name is given as one
     const char paramId[MAVLINK_MSG_PARAM_ERROR_FIELD_PARAM_ID_LEN] = "TEST_PARAM";
     mavlink_message_t message{};
-    (void) mavlink_msg_param_error_pack(1, MAV_COMP_ID_AUTOPILOT1, &message, 0, 0, paramId, -1,
-                                        MAV_PARAM_ERROR_READ_ONLY);
+    (void) mavlink_msg_param_error_pack(1, MAV_COMP_ID_AUTOPILOT1, &message, 0, 0, paramId, -1, MAV_PARAM_ERROR_READ_ONLY);
     emit vehicle.mavlinkMessageReceived(message);
     QTRY_COMPARE_WITH_TIMEOUT(enteredSpy.count(), 2, TestTimeout::shortMs());
     QCOMPARE(errorSeenWhenFailed, static_cast<uint8_t>(MAV_PARAM_ERROR_READ_ONLY));

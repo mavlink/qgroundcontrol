@@ -4,11 +4,11 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QTemporaryDir>
 #include <QtCore/QUrl>
 
 #include "QGCCompression.h"
 #include "QGCFileHelper.h"
-#include <QtCore/QTemporaryDir>
 
 // ============================================================================
 // exists() tests
@@ -394,17 +394,13 @@ void QGCFileHelperTest::_testComputeHash()
 {
     // Known test vectors
     // SHA-256 of empty string
-    QCOMPARE(QGCFileHelper::computeHash(QByteArray()),
-             QString("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"));
+    QCOMPARE(QGCFileHelper::computeHash(QByteArray()), QString("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"));
     // SHA-256 of "hello"
-    QCOMPARE(QGCFileHelper::computeHash(QByteArray("hello")),
-             QString("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"));
+    QCOMPARE(QGCFileHelper::computeHash(QByteArray("hello")), QString("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"));
     // MD5 of "hello"
-    QCOMPARE(QGCFileHelper::computeHash(QByteArray("hello"), QCryptographicHash::Md5),
-             QString("5d41402abc4b2a76b9719d911017c592"));
+    QCOMPARE(QGCFileHelper::computeHash(QByteArray("hello"), QCryptographicHash::Md5), QString("5d41402abc4b2a76b9719d911017c592"));
     // SHA-1 of "hello"
-    QCOMPARE(QGCFileHelper::computeHash(QByteArray("hello"), QCryptographicHash::Sha1),
-             QString("aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d"));
+    QCOMPARE(QGCFileHelper::computeHash(QByteArray("hello"), QCryptographicHash::Sha1), QString("aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d"));
 }
 
 void QGCFileHelperTest::_testComputeFileHash()

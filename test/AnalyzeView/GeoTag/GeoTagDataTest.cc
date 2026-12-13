@@ -1,6 +1,5 @@
 #include "GeoTagDataTest.h"
 
-
 #include "GeoTagData.h"
 
 void GeoTagDataTest::_captureResultEnumTest()

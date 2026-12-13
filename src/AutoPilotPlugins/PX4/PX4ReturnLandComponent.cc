@@ -20,15 +20,13 @@ QString PX4ReturnLandComponent::iconResource() const
 QStringList PX4ReturnLandComponent::searchKeywords() const
 {
     return {
-        tr("RTL"),     tr("Return to launch"), tr("Return home"), tr("Loiter"),   tr("Landing"),
-        tr("Descent"), tr("Disarm"),           tr("Touchdown"),   tr("Altitude"),
+        tr("RTL"), tr("Return to launch"), tr("Return home"), tr("Loiter"), tr("Landing"), tr("Descent"), tr("Disarm"), tr("Touchdown"), tr("Altitude"),
     };
 }
 
 QUrl PX4ReturnLandComponent::setupSource() const
 {
-    return QUrl::fromUserInput(
-        QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/PX4/PX4ReturnLandComponent.qml"));
+    return QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/PX4/PX4ReturnLandComponent.qml"));
 }
 
 QList<VehicleSummaryItem> PX4ReturnLandComponent::summaryItems() const
@@ -43,9 +41,11 @@ QList<VehicleSummaryItem> PX4ReturnLandComponent::summaryItems() const
         items.append({tr("RTL Climb To"), _valueWithUnits(returnAlt), VehicleSummaryItem::Normal});
     }
     if (landDelay) {
+        // clang-format off
         const QString then = landDelayValue == 0  ? tr("Land immediately")
                              : landDelayValue < 0 ? tr("Loiter and do not land")
                                                   : tr("Loiter and land after specified time");
+        // clang-format on
         items.append({tr("RTL, Then"), then, VehicleSummaryItem::Normal});
     }
     if (descendAlt && landDelayValue != 0) {

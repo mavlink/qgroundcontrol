@@ -1,11 +1,11 @@
 #pragma once
 
-#include "QGCMAVLink.h"
-
 #include <QtCore/QMap>
 #include <QtCore/QObject>
 #include <QtCore/QVariantList>
 #include <QtQmlIntegration/QtQmlIntegration>
+
+#include "QGCMAVLink.h"
 
 class MissionCommandList;
 class MissionCommandTreeTest;
@@ -46,19 +46,19 @@ public:
     /// Constructs an MissionCommandTree object.
     ///     @param unitTest Unit Tests are Running.
     ///     @param parent The parent QObject.
-    explicit MissionCommandTree(bool unitTest = false, QObject *parent = nullptr);
+    explicit MissionCommandTree(bool unitTest = false, QObject* parent = nullptr);
 
     /// Destructor for the MissionCommandTree class.
     ~MissionCommandTree();
 
     /// Gets the singleton instance of MissionCommandTree.
     ///     @return The singleton instance.
-    static MissionCommandTree *instance();
+    static MissionCommandTree* instance();
 
-    Q_INVOKABLE QStringList categoriesForVehicle(Vehicle *vehicle);
+    Q_INVOKABLE QStringList categoriesForVehicle(Vehicle* vehicle);
 
     /// @param showFlyThroughCommands - true: all commands shows, false: filter out commands which the vehicle flies through (specifiedCoordinate=true, standaloneCoordinate=false)
-    Q_INVOKABLE QVariantList getCommandsForCategory(Vehicle *vehicle, const QString &category, bool showFlyThroughCommands);
+    Q_INVOKABLE QVariantList getCommandsForCategory(Vehicle* vehicle, const QString& category, bool showFlyThroughCommands);
 
     /// Returns the friendly name for the specified command
     QString friendlyName(MAV_CMD command) const;
@@ -69,22 +69,22 @@ public:
     bool isLandCommand(MAV_CMD command) const;
     bool isTakeoffCommand(MAV_CMD command) const;
 
-    const QList<MAV_CMD> &allCommandIds() const;
+    const QList<MAV_CMD>& allCommandIds() const;
 
-    const MissionCommandUIInfo *getUIInfo(Vehicle *vehicle, QGCMAVLink::VehicleClass_t vtolMode, MAV_CMD command);
+    const MissionCommandUIInfo* getUIInfo(Vehicle* vehicle, QGCMAVLink::VehicleClass_t vtolMode, MAV_CMD command);
 
 private:
     /// Add the next level of the hierarchy to a collapsed tree.
     ///     @param cmdList          List of mission commands to collapse into ui info
     ///     @param collapsedTree    Tree we are collapsing into
     ///     @param baseList         true only for the base list; override lists cannot add new commands
-    void _collapseHierarchy(const MissionCommandList* cmdList, QMap<MAV_CMD, MissionCommandUIInfo*>& collapsedTree,
-                            bool baseList = false) const;
-    void _buildAllCommands(Vehicle *vehicle, QGCMAVLink::VehicleClass_t vtolMode);
-    QStringList _availableCategoriesForVehicle(Vehicle *vehicle);
-    void _firmwareAndVehicleClassInfo(Vehicle *vehicle, QGCMAVLink::VehicleClass_t vtolMode, QGCMAVLink::FirmwareClass_t &firmwareClass, QGCMAVLink::VehicleClass_t &vehicleClass) const;
+    void _collapseHierarchy(const MissionCommandList* cmdList, QMap<MAV_CMD, MissionCommandUIInfo*>& collapsedTree, bool baseList = false) const;
+    void _buildAllCommands(Vehicle* vehicle, QGCMAVLink::VehicleClass_t vtolMode);
+    QStringList _availableCategoriesForVehicle(Vehicle* vehicle);
+    void _firmwareAndVehicleClassInfo(Vehicle* vehicle, QGCMAVLink::VehicleClass_t vtolMode, QGCMAVLink::FirmwareClass_t& firmwareClass,
+                                      QGCMAVLink::VehicleClass_t& vehicleClass) const;
 
-    const QString _allCommandsCategory = tr("All commands");    ///< Category which contains all available commands
+    const QString _allCommandsCategory = tr("All commands");  ///< Category which contains all available commands
 
     /// Full hierarchy
     QMap<QGCMAVLink::FirmwareClass_t, QMap<QGCMAVLink::VehicleClass_t, MissionCommandList*>> _staticCommandTree;

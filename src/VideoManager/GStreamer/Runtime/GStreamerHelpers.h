@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+
 #include <glib.h>
 #include <gst/gst.h>
 

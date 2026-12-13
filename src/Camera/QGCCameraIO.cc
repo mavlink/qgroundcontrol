@@ -1,8 +1,9 @@
 #include "QGCCameraIO.h"
-#include "MAVLinkLib.h"
-#include "MavlinkCameraControlInterface.h"
+
 #include "LinkInterface.h"
+#include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
+#include "MavlinkCameraControlInterface.h"
 #include "QGCLoggingCategory.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
@@ -11,10 +12,12 @@ QGC_LOGGING_CATEGORY(QGCCameraParamIOLog, "Camera.QGCCameraParamIO")
 QGC_LOGGING_CATEGORY(QGCCameraParamIOVerbose, "Camera.QGCCameraParamIO:verbose")
 
 namespace {
-    constexpr int kMaxRetries = 3;
+
+constexpr int kMaxRetries = 3;
+
 }
 
-QGCCameraParamIO::QGCCameraParamIO(MavlinkCameraControlInterface *control, Fact *fact, Vehicle *vehicle)
+QGCCameraParamIO::QGCCameraParamIO(MavlinkCameraControlInterface* control, Fact* fact, Vehicle* vehicle)
     : QObject(control)
     , _control(control)
     , _fact(fact)
@@ -33,50 +36,50 @@ QGCCameraParamIO::QGCCameraParamIO(MavlinkCameraControlInterface *control, Fact 
     } else {
         (void) connect(&_paramRequestTimer, &QTimer::timeout, this, &QGCCameraParamIO::_paramRequestTimeout);
     }
-    (void) connect(&_paramWriteTimer,   &QTimer::timeout, this, &QGCCameraParamIO::_paramWriteTimeout);
+    (void) connect(&_paramWriteTimer, &QTimer::timeout, this, &QGCCameraParamIO::_paramWriteTimeout);
     (void) connect(_fact, &Fact::rawValueChanged, this, &QGCCameraParamIO::_factChanged);
     (void) connect(_fact, &Fact::containerRawValueChanged, this, &QGCCameraParamIO::_containerRawValueChanged);
 
     switch (_fact->type()) {
-        case FactMetaData::valueTypeUint8:
-        case FactMetaData::valueTypeBool:
-            _mavParamType = MAV_PARAM_EXT_TYPE_UINT8;
-            break;
-        case FactMetaData::valueTypeInt8:
-            _mavParamType = MAV_PARAM_EXT_TYPE_INT8;
-            break;
-        case FactMetaData::valueTypeUint16:
-            _mavParamType = MAV_PARAM_EXT_TYPE_UINT16;
-            break;
-        case FactMetaData::valueTypeInt16:
-            _mavParamType = MAV_PARAM_EXT_TYPE_INT16;
-            break;
-        case FactMetaData::valueTypeUint32:
-            _mavParamType = MAV_PARAM_EXT_TYPE_UINT32;
-            break;
-        case FactMetaData::valueTypeUint64:
-            _mavParamType = MAV_PARAM_EXT_TYPE_UINT64;
-            break;
-        case FactMetaData::valueTypeInt64:
-            _mavParamType = MAV_PARAM_EXT_TYPE_INT64;
-            break;
-        case FactMetaData::valueTypeFloat:
-            _mavParamType = MAV_PARAM_EXT_TYPE_REAL32;
-            break;
-        case FactMetaData::valueTypeDouble:
-            _mavParamType = MAV_PARAM_EXT_TYPE_REAL64;
-            break;
-            // String and custom are the same for now
-        case FactMetaData::valueTypeString:
-        case FactMetaData::valueTypeCustom:
-            _mavParamType = MAV_PARAM_EXT_TYPE_CUSTOM;
-            break;
-        default:
-            qCWarning(QGCCameraParamIOLog) << "Unsupported fact type" << _fact->type() << "for" << _fact->name();
-            Q_FALLTHROUGH();
-        case FactMetaData::valueTypeInt32:
-            _mavParamType = MAV_PARAM_EXT_TYPE_INT32;
-            break;
+    case FactMetaData::valueTypeUint8:
+    case FactMetaData::valueTypeBool:
+        _mavParamType = MAV_PARAM_EXT_TYPE_UINT8;
+        break;
+    case FactMetaData::valueTypeInt8:
+        _mavParamType = MAV_PARAM_EXT_TYPE_INT8;
+        break;
+    case FactMetaData::valueTypeUint16:
+        _mavParamType = MAV_PARAM_EXT_TYPE_UINT16;
+        break;
+    case FactMetaData::valueTypeInt16:
+        _mavParamType = MAV_PARAM_EXT_TYPE_INT16;
+        break;
+    case FactMetaData::valueTypeUint32:
+        _mavParamType = MAV_PARAM_EXT_TYPE_UINT32;
+        break;
+    case FactMetaData::valueTypeUint64:
+        _mavParamType = MAV_PARAM_EXT_TYPE_UINT64;
+        break;
+    case FactMetaData::valueTypeInt64:
+        _mavParamType = MAV_PARAM_EXT_TYPE_INT64;
+        break;
+    case FactMetaData::valueTypeFloat:
+        _mavParamType = MAV_PARAM_EXT_TYPE_REAL32;
+        break;
+    case FactMetaData::valueTypeDouble:
+        _mavParamType = MAV_PARAM_EXT_TYPE_REAL64;
+        break;
+        // String and custom are the same for now
+    case FactMetaData::valueTypeString:
+    case FactMetaData::valueTypeCustom:
+        _mavParamType = MAV_PARAM_EXT_TYPE_CUSTOM;
+        break;
+    default:
+        qCWarning(QGCCameraParamIOLog) << "Unsupported fact type" << _fact->type() << "for" << _fact->name();
+        Q_FALLTHROUGH();
+    case FactMetaData::valueTypeInt32:
+        _mavParamType = MAV_PARAM_EXT_TYPE_INT32;
+        break;
     }
 }
 
@@ -114,7 +117,7 @@ void QGCCameraParamIO::_paramWriteTimeout()
     }
 }
 
-void QGCCameraParamIO::_factChanged(const QVariant &value)
+void QGCCameraParamIO::_factChanged(const QVariant& value)
 {
     Q_UNUSED(value);
 
@@ -124,7 +127,7 @@ void QGCCameraParamIO::_factChanged(const QVariant &value)
     }
 }
 
-void QGCCameraParamIO::_containerRawValueChanged(const QVariant &value)
+void QGCCameraParamIO::_containerRawValueChanged(const QVariant& value)
 {
     Q_UNUSED(value);
 
@@ -178,7 +181,8 @@ void QGCCameraParamIO::_sendParameter()
         case FactMetaData::valueTypeString:
         case FactMetaData::valueTypeCustom: {
             const QByteArray custom = _fact->rawValue().toByteArray();
-            (void) memcpy(union_value.bytes, custom.constData(), static_cast<size_t>(std::max(custom.size(), static_cast<qsizetype>(MAVLINK_MSG_PARAM_EXT_SET_FIELD_PARAM_VALUE_LEN))));
+            (void) memcpy(
+                union_value.bytes, custom.constData(), static_cast<size_t>(std::max(custom.size(), static_cast<qsizetype>(MAVLINK_MSG_PARAM_EXT_SET_FIELD_PARAM_VALUE_LEN))));
             break;
         }
         default:
@@ -198,17 +202,15 @@ void QGCCameraParamIO::_sendParameter()
         (void) qstrncpy(p.param_id, _fact->name().toStdString().c_str(), MAVLINK_MSG_PARAM_EXT_SET_FIELD_PARAM_ID_LEN);
 
         mavlink_message_t msg{};
-        (void) mavlink_msg_param_ext_set_pack_chan(MAVLinkProtocol::instance()->getSystemId(),
-                                                   static_cast<uint8_t>(MAVLinkProtocol::getComponentId()),
-                                                   sharedLink->mavlinkChannel(), &msg, _vehicle->id(),
-                                                   p.target_component, p.param_id, p.param_value, p.param_type);
+        (void) mavlink_msg_param_ext_set_pack_chan(MAVLinkProtocol::instance()->getSystemId(), static_cast<uint8_t>(MAVLinkProtocol::getComponentId()),
+                                                   sharedLink->mavlinkChannel(), &msg, _vehicle->id(), p.target_component, p.param_id, p.param_value, p.param_type);
         (void) _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
     }
 
     _paramWriteTimer.start();
 }
 
-void QGCCameraParamIO::handleParamAck(const mavlink_param_ext_ack_t &ack)
+void QGCCameraParamIO::handleParamAck(const mavlink_param_ext_ack_t& ack)
 {
     _paramWriteTimer.stop();
 
@@ -217,7 +219,7 @@ void QGCCameraParamIO::handleParamAck(const mavlink_param_ext_ack_t &ack)
         QVariant val = _valueFromMessage(ack.param_value, ack.param_type);
         if (_fact->rawValue() != val) {
             _fact->containerSetRawValue(val);
-            if(_updateOnSet) {
+            if (_updateOnSet) {
                 _updateOnSet = false;
                 _control->factChanged(_fact);
             }
@@ -252,57 +254,57 @@ void QGCCameraParamIO::handleParamAck(const mavlink_param_ext_ack_t &ack)
     }
 }
 
-QVariant QGCCameraParamIO::_valueFromMessage(const char *value, uint8_t param_type)
+QVariant QGCCameraParamIO::_valueFromMessage(const char* value, uint8_t param_type)
 {
     QVariant var;
     QGCMAVLink::param_ext_union_t u{};
     (void) memcpy(u.bytes, value, MAVLINK_MSG_PARAM_EXT_SET_FIELD_PARAM_VALUE_LEN);
     switch (param_type) {
-        case MAV_PARAM_EXT_TYPE_REAL32:
-            var = QVariant(u.param_float);
-            break;
-        case MAV_PARAM_EXT_TYPE_UINT8:
-            var = QVariant(u.param_uint8);
-            break;
-        case MAV_PARAM_EXT_TYPE_INT8:
-            var = QVariant(u.param_int8);
-            break;
-        case MAV_PARAM_EXT_TYPE_UINT16:
-            var = QVariant(u.param_uint16);
-            break;
-        case MAV_PARAM_EXT_TYPE_INT16:
-            var = QVariant(u.param_int16);
-            break;
-        case MAV_PARAM_EXT_TYPE_UINT32:
-            var = QVariant(u.param_uint32);
-            break;
-        case MAV_PARAM_EXT_TYPE_INT32:
-            var = QVariant(u.param_int32);
-            break;
-        case MAV_PARAM_EXT_TYPE_UINT64:
-            var = QVariant(static_cast<quint64>(u.param_uint64));
-            break;
-        case MAV_PARAM_EXT_TYPE_INT64:
-            var = QVariant(static_cast<qint64>(u.param_int64));
-            break;
-        case MAV_PARAM_EXT_TYPE_CUSTOM: {
-            // This will null terminate the name string
-            char strValueWithNull[MAVLINK_MSG_PARAM_EXT_SET_FIELD_PARAM_VALUE_LEN + 1] = {};
-            (void) strncpy(strValueWithNull, value, MAVLINK_MSG_PARAM_EXT_SET_FIELD_PARAM_VALUE_LEN);
-            const QString strValue(strValueWithNull);
-            var = QVariant(strValue);
-            break;
-        }
-        default:
-            var = QVariant(0);
-            qCCritical(QGCCameraParamIOLog) << "Invalid param_type used for camera setting:" << param_type;
-            break;
+    case MAV_PARAM_EXT_TYPE_REAL32:
+        var = QVariant(u.param_float);
+        break;
+    case MAV_PARAM_EXT_TYPE_UINT8:
+        var = QVariant(u.param_uint8);
+        break;
+    case MAV_PARAM_EXT_TYPE_INT8:
+        var = QVariant(u.param_int8);
+        break;
+    case MAV_PARAM_EXT_TYPE_UINT16:
+        var = QVariant(u.param_uint16);
+        break;
+    case MAV_PARAM_EXT_TYPE_INT16:
+        var = QVariant(u.param_int16);
+        break;
+    case MAV_PARAM_EXT_TYPE_UINT32:
+        var = QVariant(u.param_uint32);
+        break;
+    case MAV_PARAM_EXT_TYPE_INT32:
+        var = QVariant(u.param_int32);
+        break;
+    case MAV_PARAM_EXT_TYPE_UINT64:
+        var = QVariant(static_cast<quint64>(u.param_uint64));
+        break;
+    case MAV_PARAM_EXT_TYPE_INT64:
+        var = QVariant(static_cast<qint64>(u.param_int64));
+        break;
+    case MAV_PARAM_EXT_TYPE_CUSTOM: {
+        // This will null terminate the name string
+        char strValueWithNull[MAVLINK_MSG_PARAM_EXT_SET_FIELD_PARAM_VALUE_LEN + 1] = {};
+        (void) strncpy(strValueWithNull, value, MAVLINK_MSG_PARAM_EXT_SET_FIELD_PARAM_VALUE_LEN);
+        const QString strValue(strValueWithNull);
+        var = QVariant(strValue);
+        break;
+    }
+    default:
+        var = QVariant(0);
+        qCCritical(QGCCameraParamIOLog) << "Invalid param_type used for camera setting:" << param_type;
+        break;
     }
 
     return var;
 }
 
-void QGCCameraParamIO::handleParamValue(const mavlink_param_ext_value_t &value)
+void QGCCameraParamIO::handleParamValue(const mavlink_param_ext_value_t& value)
 {
     _paramRequestTimer.stop();
 
@@ -340,7 +342,7 @@ void QGCCameraParamIO::paramRequest(bool reset)
 
     if (reset) {
         _requestRetries = 0;
-        _forceUIUpdate  = true;
+        _forceUIUpdate = true;
     }
 
     qCDebug(QGCCameraParamIOLog) << "Request parameter:" << _fact->name();
@@ -349,9 +351,8 @@ void QGCCameraParamIO::paramRequest(bool reset)
         char param_id[MAVLINK_MSG_PARAM_EXT_REQUEST_READ_FIELD_PARAM_ID_LEN + 1] = {};
         (void) strncpy(param_id, _fact->name().toStdString().c_str(), MAVLINK_MSG_PARAM_EXT_REQUEST_READ_FIELD_PARAM_ID_LEN);
         mavlink_message_t msg{};
-        (void) mavlink_msg_param_ext_request_read_pack_chan(
-            MAVLinkProtocol::instance()->getSystemId(), static_cast<uint8_t>(MAVLinkProtocol::getComponentId()),
-            sharedLink->mavlinkChannel(), &msg, _vehicle->id(), static_cast<uint8_t>(_control->compID()), param_id, -1);
+        (void) mavlink_msg_param_ext_request_read_pack_chan(MAVLinkProtocol::instance()->getSystemId(), static_cast<uint8_t>(MAVLinkProtocol::getComponentId()),
+                                                            sharedLink->mavlinkChannel(), &msg, _vehicle->id(), static_cast<uint8_t>(_control->compID()), param_id, -1);
         _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
     }
     _paramRequestTimer.start();

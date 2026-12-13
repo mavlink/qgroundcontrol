@@ -32,14 +32,14 @@ class MAVLinkChartController : public QObject
     // clang-format on
 
 public:
-    explicit MAVLinkChartController(QObject *parent = nullptr);
+    explicit MAVLinkChartController(QObject* parent = nullptr);
     ~MAVLinkChartController();
 
-    Q_INVOKABLE void addSeries(QGCMAVLinkMessageField *field, QAbstractSeries *series);
-    Q_INVOKABLE void delSeries(QGCMAVLinkMessageField *field);
+    Q_INVOKABLE void addSeries(QGCMAVLinkMessageField* field, QAbstractSeries* series);
+    Q_INVOKABLE void delSeries(QGCMAVLinkMessageField* field);
 
-    void setInspectorController(MAVLinkInspectorController *inspectorController);
-    MAVLinkInspectorController *inspectorController() const { return _inspectorController; }
+    void setInspectorController(MAVLinkInspectorController* inspectorController);
+    MAVLinkInspectorController* inspectorController() const { return _inspectorController; }
     QVariantList chartFields() const { return _chartFields; }
     qreal rangeXMin() const { return _rangeXMin; }
     qreal rangeXMax() const { return _rangeXMax; }
@@ -73,15 +73,15 @@ private slots:
 private:
     void _resetFieldBucketing();
     int _chartIndex = 0;
-    MAVLinkInspectorController *_inspectorController = nullptr;
-    QTimer *_updateSeriesTimer = nullptr;
+    MAVLinkInspectorController* _inspectorController = nullptr;
+    QTimer* _updateSeriesTimer = nullptr;
 
     qreal _rangeXMin = 0;
     qreal _rangeXMax = 0;
     qreal _rangeYMin = 0;
     qreal _rangeYMax = 1;
-    quint32 _rangeXIndex = 0;   ///< 5 Seconds
-    quint32 _rangeYIndex = 0;   ///< Auto Range
+    quint32 _rangeXIndex = 0;  ///< 5 Seconds
+    quint32 _rangeYIndex = 0;  ///< Auto Range
     int _plotPixelWidth = 0;
     QVariantList _chartFields;
 

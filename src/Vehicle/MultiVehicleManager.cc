@@ -19,16 +19,16 @@
 #elif defined(Q_OS_ANDROID)
 #include "AndroidInterface.h"
 #endif
-#include "QGCLoggingCategory.h"
-
 #include <QtCore/QApplicationStatic>
 #include <QtCore/QTimer>
+
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(MultiVehicleManagerLog, "Vehicle.MultiVehicleManager")
 
 Q_APPLICATION_STATIC(MultiVehicleManager, _multiVehicleManagerInstance);
 
-MultiVehicleManager::MultiVehicleManager(QObject *parent)
+MultiVehicleManager::MultiVehicleManager(QObject* parent)
     : QObject(parent)
     , _gcsHeartbeatTimer(new QTimer(this))
     , _vehicles(new QmlObjectListModel(this))
@@ -42,7 +42,7 @@ MultiVehicleManager::~MultiVehicleManager()
     qCDebug(MultiVehicleManagerLog) << this;
 }
 
-MultiVehicleManager *MultiVehicleManager::instance()
+MultiVehicleManager* MultiVehicleManager::instance()
 {
     return _multiVehicleManagerInstance();
 }
@@ -65,17 +65,12 @@ void MultiVehicleManager::init()
     _initialized = true;
 }
 
-void MultiVehicleManager::_vehicleHeartbeatInfo(LinkInterface* link, quint32 vehicleId, int componentId,
-                                                int vehicleFirmwareType, int vehicleType)
+void MultiVehicleManager::_vehicleHeartbeatInfo(LinkInterface* link, quint32 vehicleId, int componentId, int vehicleFirmwareType, int vehicleType)
 {
     if (componentId != MAV_COMP_ID_AUTOPILOT1) {
         // Don't create vehicles for components other than the autopilot
-        qCDebug(MultiVehicleManagerLog) << "Ignoring heartbeat from unknown component port:vehicleId:componentId:fwType:vehicleType"
-                                        << link->linkConfiguration()->name()
-                                        << vehicleId
-                                        << componentId
-                                        << vehicleFirmwareType
-                                        << vehicleType;
+        qCDebug(MultiVehicleManagerLog) << "Ignoring heartbeat from unknown component port:vehicleId:componentId:fwType:vehicleType" << link->linkConfiguration()->name()
+                                        << vehicleId << componentId << vehicleFirmwareType << vehicleType;
         return;
     }
 
@@ -105,18 +100,14 @@ void MultiVehicleManager::_vehicleHeartbeatInfo(LinkInterface* link, quint32 veh
         return;
     }
 
-    qCDebug(MultiVehicleManagerLog) << "Adding new vehicle link:vehicleId:componentId:vehicleFirmwareType:vehicleType "
-                                    << link->linkConfiguration()->name()
-                                    << vehicleId
-                                    << componentId
-                                    << vehicleFirmwareType
-                                    << vehicleType;
+    qCDebug(MultiVehicleManagerLog) << "Adding new vehicle link:vehicleId:componentId:vehicleFirmwareType:vehicleType " << link->linkConfiguration()->name() << vehicleId
+                                    << componentId << vehicleFirmwareType << vehicleType;
 
     if (vehicleId == MAVLinkProtocol::instance()->getSystemId()) {
         QGC::showAppMessage(tr("Warning: A vehicle is using the same system id as %1: %2").arg(QCoreApplication::applicationName()).arg(vehicleId));
     }
 
-    Vehicle *const vehicle = new Vehicle(link, vehicleId, componentId, (MAV_AUTOPILOT)vehicleFirmwareType, (MAV_TYPE)vehicleType, this);
+    Vehicle* const vehicle = new Vehicle(link, vehicleId, componentId, (MAV_AUTOPILOT) vehicleFirmwareType, (MAV_TYPE) vehicleType, this);
     (void) connect(vehicle->vehicleLinkManager(), &VehicleLinkManager::allLinksRemoved, this, &MultiVehicleManager::_deleteVehiclePhase1);
     (void) connect(vehicle->parameterManager(), &ParameterManager::parametersReadyChanged, this, &MultiVehicleManager::_vehicleParametersReadyChanged);
 
@@ -148,7 +139,7 @@ void MultiVehicleManager::_vehicleHeartbeatInfo(LinkInterface* link, quint32 veh
 #endif
 }
 
-void MultiVehicleManager::_deleteVehiclePhase1(Vehicle *vehicle)
+void MultiVehicleManager::_deleteVehiclePhase1(Vehicle* vehicle)
 {
     qCDebug(MultiVehicleManagerLog) << Q_FUNC_INFO << vehicle;
 
@@ -172,7 +163,7 @@ void MultiVehicleManager::_deleteVehiclePhase1(Vehicle *vehicle)
     _setParameterReadyVehicleAvailable(false);
     emit vehicleRemoved(vehicle);
 
-#if defined(Q_OS_ANDROID) || defined (Q_OS_IOS)
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
     if (_vehicles->count() == 0) {
         qCDebug(MultiVehicleManagerLog) << "restoreScreenOn";
 #if defined(Q_OS_ANDROID)
@@ -190,19 +181,17 @@ void MultiVehicleManager::_deleteVehiclePhase1(Vehicle *vehicle)
     // until we get back to the main loop. So we set a short timer which will then fire after Qt has finished
     // doing all of its internal nastiness to clean up the Qml. This works for both the normal running case
     // as well as the unit testing case which of course has a different signal flow!
-    QTimer::singleShot(20, this, [this, vehicle]() {
-        _deleteVehiclePhase2(vehicle);
-    });
+    QTimer::singleShot(20, this, [this, vehicle]() { _deleteVehiclePhase2(vehicle); });
 }
 
-void MultiVehicleManager::_deleteVehiclePhase2(Vehicle *vehicle)
+void MultiVehicleManager::_deleteVehiclePhase2(Vehicle* vehicle)
 {
     qCDebug(MultiVehicleManagerLog) << Q_FUNC_INFO << vehicle;
 
     /// Qml has been notified of vehicle about to go away and should be disconnected from it by now.
     /// This means we can now clear the active vehicle property and delete the Vehicle for real.
 
-    Vehicle *newActiveVehicle = nullptr;
+    Vehicle* newActiveVehicle = nullptr;
     if (_vehicles->count() > 0) {
         newActiveVehicle = qobject_cast<Vehicle*>(_vehicles->get(0));
     }
@@ -219,7 +208,7 @@ void MultiVehicleManager::_deleteVehiclePhase2(Vehicle *vehicle)
     vehicle->deleteLater();
 }
 
-void MultiVehicleManager::setActiveVehicle(Vehicle *vehicle)
+void MultiVehicleManager::setActiveVehicle(Vehicle* vehicle)
 {
     qCDebug(MultiVehicleManagerLog) << Q_FUNC_INFO << vehicle;
 
@@ -234,13 +223,11 @@ void MultiVehicleManager::setActiveVehicle(Vehicle *vehicle)
             _setParameterReadyVehicleAvailable(false);
         }
 
-        QTimer::singleShot(20, this, [this, vehicle]() {
-            _setActiveVehiclePhase2(vehicle);
-        });
+        QTimer::singleShot(20, this, [this, vehicle]() { _setActiveVehiclePhase2(vehicle); });
     }
 }
 
-void MultiVehicleManager::_setActiveVehiclePhase2(Vehicle *vehicle)
+void MultiVehicleManager::_setActiveVehiclePhase2(Vehicle* vehicle)
 {
     qCDebug(MultiVehicleManagerLog) << Q_FUNC_INFO << vehicle;
 
@@ -257,7 +244,7 @@ void MultiVehicleManager::_setActiveVehiclePhase2(Vehicle *vehicle)
 
 void MultiVehicleManager::_vehicleParametersReadyChanged(bool parametersReady)
 {
-    ParameterManager *const paramMgr = qobject_cast<ParameterManager*>(sender());
+    ParameterManager* const paramMgr = qobject_cast<ParameterManager*>(sender());
     if (!paramMgr) {
         return;
     }
@@ -274,7 +261,7 @@ void MultiVehicleManager::_sendGCSHeartbeat()
     }
 
     const QList<SharedLinkInterfacePtr> sharedLinks = LinkManager::instance()->links();
-    for (const SharedLinkInterfacePtr &link: sharedLinks) {
+    for (const SharedLinkInterfacePtr& link : sharedLinks) {
         if (!link->isConnected()) {
             continue;
         }
@@ -285,17 +272,8 @@ void MultiVehicleManager::_sendGCSHeartbeat()
         }
 
         mavlink_message_t message{};
-        (void) mavlink_msg_heartbeat_pack_chan(
-            MAVLinkProtocol::instance()->getSystemId(),
-            MAVLinkProtocol::instance()->getComponentId(),
-            link->mavlinkChannel(),
-            &message,
-            MAV_TYPE_GCS,
-            MAV_AUTOPILOT_INVALID,
-            MAV_MODE_MANUAL_ARMED,
-            0,
-            MAV_STATE_ACTIVE
-        );
+        (void) mavlink_msg_heartbeat_pack_chan(MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::instance()->getComponentId(), link->mavlinkChannel(), &message,
+                                               MAV_TYPE_GCS, MAV_AUTOPILOT_INVALID, MAV_MODE_MANUAL_ARMED, 0, MAV_STATE_ACTIVE);
 
         link->sendMessageThreadSafe(message);
     }
@@ -303,8 +281,8 @@ void MultiVehicleManager::_sendGCSHeartbeat()
 
 void MultiVehicleManager::selectVehicle(quint32 vehicleId)
 {
-    if(!_vehicleSelected(vehicleId)) {
-        Vehicle *const vehicle = getVehicleById(vehicleId);
+    if (!_vehicleSelected(vehicleId)) {
+        Vehicle* const vehicle = getVehicleById(vehicleId);
         _selectedVehicles->append(vehicle);
         return;
     }
@@ -313,7 +291,7 @@ void MultiVehicleManager::selectVehicle(quint32 vehicleId)
 void MultiVehicleManager::deselectVehicle(quint32 vehicleId)
 {
     for (int i = 0; i < _selectedVehicles->count(); i++) {
-        Vehicle *const vehicle = qobject_cast<Vehicle*>(_selectedVehicles->get(i));
+        Vehicle* const vehicle = qobject_cast<Vehicle*>(_selectedVehicles->get(i));
         if (vehicle->id() == vehicleId) {
             _selectedVehicles->removeAt(i);
             return;
@@ -329,7 +307,7 @@ void MultiVehicleManager::deselectAllVehicles()
 bool MultiVehicleManager::_vehicleSelected(quint32 vehicleId)
 {
     for (int i = 0; i < _selectedVehicles->count(); i++) {
-        Vehicle *const vehicle = qobject_cast<Vehicle*>(_selectedVehicles->get(i));
+        Vehicle* const vehicle = qobject_cast<Vehicle*>(_selectedVehicles->get(i));
         if (vehicle->id() == vehicleId) {
             return true;
         }
@@ -340,7 +318,7 @@ bool MultiVehicleManager::_vehicleSelected(quint32 vehicleId)
 Vehicle* MultiVehicleManager::getVehicleById(quint32 vehicleId) const
 {
     for (int i = 0; i < _vehicles->count(); i++) {
-        Vehicle *const vehicle = qobject_cast<Vehicle*>(_vehicles->get(i));
+        Vehicle* const vehicle = qobject_cast<Vehicle*>(_vehicles->get(i));
         if (vehicle->id() == vehicleId) {
             return vehicle;
         }
@@ -349,7 +327,7 @@ Vehicle* MultiVehicleManager::getVehicleById(quint32 vehicleId) const
     return nullptr;
 }
 
-void MultiVehicleManager::_setActiveVehicle(Vehicle *vehicle)
+void MultiVehicleManager::_setActiveVehicle(Vehicle* vehicle)
 {
     if (vehicle != _activeVehicle) {
         _activeVehicle = vehicle;

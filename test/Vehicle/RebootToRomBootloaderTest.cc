@@ -27,9 +27,7 @@ void RebootToRomBootloaderTest::_connect(MAV_AUTOPILOT autopilot, MAV_RESULT rom
 
 void RebootToRomBootloaderTest::_waitForRebootAcked()
 {
-    QVERIFY_TRUE_WAIT(
-        !vehicle()->isMavCommandPending(vehicle()->defaultComponentId(), MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN),
-        TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT(!vehicle()->isMavCommandPending(vehicle()->defaultComponentId(), MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN), TestTimeout::mediumMs());
 }
 
 void RebootToRomBootloaderTest::_flushCommandQueue()
@@ -38,15 +36,11 @@ void RebootToRomBootloaderTest::_flushCommandQueue()
     QVERIFY(vehicle() && mockLink());
     // Send a tracked no-op so any further reboot command would already have reached MockLink
     mockLink()->clearReceivedMavCommandCounts();
-    vehicle()->sendMavCommand(vehicle()->defaultComponentId(), MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_ACCEPTED,
-                              false /* showError */);
-    QVERIFY_TRUE_WAIT(
-        mockLink() && (mockLink()->receivedMavCommandCount(MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_ACCEPTED) == 1),
-        TestTimeout::mediumMs());
+    vehicle()->sendMavCommand(vehicle()->defaultComponentId(), MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_ACCEPTED, false /* showError */);
+    QVERIFY_TRUE_WAIT(mockLink() && (mockLink()->receivedMavCommandCount(MockLink::MAV_CMD_MOCKLINK_ALWAYS_RESULT_ACCEPTED) == 1), TestTimeout::mediumMs());
 }
 
-void RebootToRomBootloaderTest::_verifyRebootParams(const QSignalSpy& spy, int index, float param1, float param2,
-                                                    float param3, float param4)
+void RebootToRomBootloaderTest::_verifyRebootParams(const QSignalSpy& spy, int index, float param1, float param2, float param3, float param4)
 {
     QVERIFY(index < spy.count());
     const QList<QVariant>& args = spy.at(index);
@@ -101,19 +95,16 @@ void RebootToRomBootloaderTest::_refusalIsReported_data()
     const QString refused = QStringLiteral("refused to reboot into the ROM bootloader");
     const QString unsupported = QStringLiteral("does not support rebooting into the ROM bootloader");
 
-    QTest::newRow("ArduPilot failed") << static_cast<int>(MAV_AUTOPILOT_ARDUPILOTMEGA)
-                                      << static_cast<int>(MAV_RESULT_FAILED) << static_cast<int>(MAV_RESULT_ACCEPTED)
-                                      << refused << 1;
+    QTest::newRow("ArduPilot failed") << static_cast<int>(MAV_AUTOPILOT_ARDUPILOTMEGA) << static_cast<int>(MAV_RESULT_FAILED) << static_cast<int>(MAV_RESULT_ACCEPTED) << refused
+                                      << 1;
     // The ArduPilot DFU sequence is never sent to other firmware
-    QTest::newRow("PX4 unsupported") << static_cast<int>(MAV_AUTOPILOT_PX4) << static_cast<int>(MAV_RESULT_UNSUPPORTED)
-                                     << static_cast<int>(MAV_RESULT_ACCEPTED) << unsupported << 1;
-    QTest::newRow("ArduPilot DFU sequence failed")
-        << static_cast<int>(MAV_AUTOPILOT_ARDUPILOTMEGA) << static_cast<int>(MAV_RESULT_UNSUPPORTED)
-        << static_cast<int>(MAV_RESULT_FAILED) << refused << 2;
+    QTest::newRow("PX4 unsupported") << static_cast<int>(MAV_AUTOPILOT_PX4) << static_cast<int>(MAV_RESULT_UNSUPPORTED) << static_cast<int>(MAV_RESULT_ACCEPTED) << unsupported
+                                     << 1;
+    QTest::newRow("ArduPilot DFU sequence failed") << static_cast<int>(MAV_AUTOPILOT_ARDUPILOTMEGA) << static_cast<int>(MAV_RESULT_UNSUPPORTED)
+                                                   << static_cast<int>(MAV_RESULT_FAILED) << refused << 2;
     // ArduPilot built without DFU support
-    QTest::newRow("ArduPilot DFU sequence unsupported")
-        << static_cast<int>(MAV_AUTOPILOT_ARDUPILOTMEGA) << static_cast<int>(MAV_RESULT_UNSUPPORTED)
-        << static_cast<int>(MAV_RESULT_UNSUPPORTED) << unsupported << 2;
+    QTest::newRow("ArduPilot DFU sequence unsupported") << static_cast<int>(MAV_AUTOPILOT_ARDUPILOTMEGA) << static_cast<int>(MAV_RESULT_UNSUPPORTED)
+                                                        << static_cast<int>(MAV_RESULT_UNSUPPORTED) << unsupported << 2;
 }
 
 void RebootToRomBootloaderTest::_refusalIsReported()
@@ -192,9 +183,7 @@ void RebootToRomBootloaderTest::_noAckIsNotReported()
 
     // A vehicle which resets on the command cannot ack it, so no app message is shown
     const TestFixtures::MavCommandAckTimeoutFixture shortAckTimeout;
-    expectLogMessage("Vehicle.MavCommandQueue", QtWarningMsg,
-                     QRegularExpression(QStringLiteral(
-                         "Giving up sending command after max retries: MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN")));
+    expectLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, QRegularExpression(QStringLiteral("Giving up sending command after max retries: MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN")));
     vehicle()->rebootVehicleToRomBootloader();
     _waitForRebootAcked();
     verifyExpectedLogMessage();
@@ -230,13 +219,12 @@ void RebootToRomBootloaderTest::_apmArmedBeforeAckDoesNotFallBack()
 
     expectAppMessage(QRegularExpression(QStringLiteral("does not support rebooting into the ROM bootloader")));
     mavlink_message_t ack{};
-    (void) mavlink_msg_command_ack_pack_chan(mockLink()->vehicleId(), vehicle()->defaultComponentId(),
-                                             mockLink()->outgoingMavlinkChannel(), &ack,
-                                             MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN, MAV_RESULT_UNSUPPORTED,
-                                             0,   // progress
-                                             0,   // result_param2
-                                             0,   // target_system
-                                             0);  // target_component
+    (void) mavlink_msg_command_ack_pack_chan(
+        mockLink()->vehicleId(), vehicle()->defaultComponentId(), mockLink()->outgoingMavlinkChannel(), &ack, MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN, MAV_RESULT_UNSUPPORTED,
+        0,   // progress
+        0,   // result_param2
+        0,   // target_system
+        0);  // target_component
     mockLink()->respondWithMavlinkMessage(ack);
     _waitForRebootAcked();
     verifyExpectedLogMessage();

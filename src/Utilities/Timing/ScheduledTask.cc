@@ -7,7 +7,9 @@
 QGC_LOGGING_CATEGORY(ScheduledTaskLog, "Utilities.Timing.ScheduledTask")
 
 ScheduledTask::ScheduledTask(RuntimeScheduler* scheduler, QObject* context)
-    : _scheduler(scheduler), _context(context), _state(std::make_shared<State>())
+    : _scheduler(scheduler)
+    , _context(context)
+    , _state(std::make_shared<State>())
 {
     qCDebug(ScheduledTaskLog) << this;
 }

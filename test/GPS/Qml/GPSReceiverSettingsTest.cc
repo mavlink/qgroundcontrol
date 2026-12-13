@@ -25,6 +25,7 @@
 using namespace GPSTest;
 
 namespace {
+
 /// A receiver session that follows the settings; scripted workers stand in for the receiver hardware.
 struct SettingsReceiver
 {
@@ -34,8 +35,7 @@ struct SettingsReceiver
 
 #ifndef QGC_NO_SERIAL_LINK
     // Every device the tests select; the panel's own port list decides which ones it shows as available.
-    TestSerialPorts serial{{serialPort(QStringLiteral("/test/receiver")), serialPort(QStringLiteral("/test/other")),
-                            serialPort(QStringLiteral("/test/missing"))}};
+    TestSerialPorts serial{{serialPort(QStringLiteral("/test/receiver")), serialPort(QStringLiteral("/test/other")), serialPort(QStringLiteral("/test/missing"))}};
     GPSTest::ScriptedGPSReceiver scripted{nullptr, {.serialPorts = &serial.manager}};
 #else
     GPSTest::ScriptedGPSReceiver scripted;
@@ -61,12 +61,13 @@ struct Panel
     /// Creates the panel; false on failure, with the reason in the engine's lastError().
     [[nodiscard]] bool create()
     {
-        item = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverSettings.qml")),
-                             {{QStringLiteral("receiver"), QVariant::fromValue(&receiver.gps)},
-                              {QStringLiteral("settings"), QVariant::fromValue(settings.settings)},
-                              {QStringLiteral("autoConnectFact"), QVariant::fromValue(settings.autoConnect)},
-                              {QStringLiteral("serialPorts"), portEntries(QStringLiteral("/test/receiver"))},
-                              {QStringLiteral("serialBaudRates"), QVariant::fromValue(QList<int>{115200, 230400})}});
+        item = engine.create(
+            GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverSettings.qml")),
+            {{QStringLiteral("receiver"), QVariant::fromValue(&receiver.gps)},
+             {QStringLiteral("settings"), QVariant::fromValue(settings.settings)},
+             {QStringLiteral("autoConnectFact"), QVariant::fromValue(settings.autoConnect)},
+             {QStringLiteral("serialPorts"), portEntries(QStringLiteral("/test/receiver"))},
+             {QStringLiteral("serialBaudRates"), QVariant::fromValue(QList<int>{115200, 230400})}});
         return item != nullptr;
     }
 
@@ -81,6 +82,7 @@ struct Panel
     GPSTest::QmlEngine engine;
     std::unique_ptr<QObject> item;
 };
+
 }  // namespace
 
 void GPSReceiverSettingsTest::_surveySaveWorkflow()
@@ -120,8 +122,7 @@ void GPSReceiverSettingsTest::_surveySaveWorkflow()
     QVERIFY(QMetaObject::invokeMethod(connect, "click"));
     QCOMPARE(workers.count(), 2);
     // The saved position starts the fixed base.
-    const GPSBaseStationConfig::Mode savedPosition =
-        GPSBaseStationConfig::Fixed{.position = kSurveyedPosition, .accuracyMeters = 0.75f};
+    const GPSBaseStationConfig::Mode savedPosition = GPSBaseStationConfig::Fixed{.position = kSurveyedPosition, .accuracyMeters = 0.75f};
     QVERIFY(workers.current()->capturedConfig().base.mode == savedPosition);
 }
 
@@ -307,8 +308,7 @@ void GPSReceiverSettingsTest::_automaticManufacturer()
     GPSReceiverFactGroup& facts = *receiver.facts();
     facts.setLiveUpdates(true);
     auto status = panel.engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")),
-                                      {{QStringLiteral("receiver"), QVariant::fromValue(&receiver)},
-                                       {QStringLiteral("facts"), QVariant::fromValue(&facts)}});
+                                      {{QStringLiteral("receiver"), QVariant::fromValue(&receiver)}, {QStringLiteral("facts"), QVariant::fromValue(&facts)}});
     QVERIFY2(status, qPrintable(panel.engine.lastError()));
     auto* text = status->findChild<QObject*>(QStringLiteral("rtkReceiverStatus"));
     auto* detected = status->findChild<QQuickItem*>(QStringLiteral("rtkDetectedReceiver"));
@@ -339,9 +339,8 @@ void GPSReceiverSettingsTest::_automaticOffersQuectelConsent()
     // A factory LG290P needs this consent, so Automatic offers it and words it for an identified Quectel receiver.
     for (auto* item : {consent, consentWarning, restartNote, surveyNote}) {
         QVERIFY2(item->isVisible(), qPrintable(item->objectName()));
-        QVERIFY2(item->property("text").toString().contains(QStringLiteral("if a Quectel receiver is identified"),
-                                                            Qt::CaseInsensitive),
-                 qPrintable(item->property("text").toString()));
+        QVERIFY2(
+            item->property("text").toString().contains(QStringLiteral("if a Quectel receiver is identified"), Qt::CaseInsensitive), qPrintable(item->property("text").toString()));
     }
     QVERIFY(consent->isEnabled());
     QVERIFY(QMetaObject::invokeMethod(consent, "click"));
@@ -398,8 +397,7 @@ void GPSReceiverSettingsTest::_consentIsOneUse()
     QVERIFY(receiver.worker()->capturedConfig().allowPersistentChanges);
     QVERIFY(!consent->property("checked").toBool());
     const auto failToOpen = [this, &receiver]() {
-        expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("Failed to open")));
+        expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to open")));
         receiver.worker()->fail(GPSConnectionError::OpenFailed);
         verifyExpectedLogMessage();
         receiver.workers.finishRetired();
@@ -468,16 +466,11 @@ void GPSReceiverSettingsTest::_warningWidth()
             QVERIFY(warning->setProperty("text", translated.repeated(4)));
         }
         // Text changes its content height before the enclosing layout's next polish.
-        QTRY_VERIFY_WITH_TIMEOUT(warning->width() > 0 && warning->property("lineCount").toInt() > 1 &&
-                                     warning->height() >= warning->property("contentHeight").toDouble(),
-                                 TestTimeout::mediumMs());
+        QTRY_VERIFY_WITH_TIMEOUT(
+            warning->width() > 0 && warning->property("lineCount").toInt() > 1 && warning->height() >= warning->property("contentHeight").toDouble(), TestTimeout::mediumMs());
         const auto bounds = warning->mapRectToItem(item, warning->boundingRect());
         QVERIFY2(bounds.left() >= 0 && bounds.right() <= item->width() + 1,
-                 qPrintable(QStringLiteral("%1: text bounds %2..%3, panel width %4")
-                                .arg(QString::fromLatin1(name))
-                                .arg(bounds.left())
-                                .arg(bounds.right())
-                                .arg(item->width())));
+                 qPrintable(QStringLiteral("%1: text bounds %2..%3, panel width %4").arg(QString::fromLatin1(name)).arg(bounds.left()).arg(bounds.right()).arg(item->width())));
         QVERIFY(item->implicitWidth() < 1200);
     }
 }
@@ -547,10 +540,8 @@ void GPSReceiverSettingsTest::_horizontalAccuracyLabel()
     Fact* const units = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
     saved.setFactValue(units, UnitsSettings::HorizontalDistanceUnitsMeters);
     GPSTest::QmlEngine engine;
-    std::unique_ptr<QObject> panel =
-        engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GcsPositionStatus.qml")),
-                      {{QStringLiteral("gcsPosition"), QVariant::fromValue(QGeoCoordinate(47.0, 8.0))},
-                       {QStringLiteral("horizontalAccuracy"), 5.1}});
+    std::unique_ptr<QObject> panel = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GcsPositionStatus.qml")),
+                                                   {{QStringLiteral("gcsPosition"), QVariant::fromValue(QGeoCoordinate(47.0, 8.0))}, {QStringLiteral("horizontalAccuracy"), 5.1}});
     QVERIFY2(panel, qPrintable(engine.lastError()));
     auto* accuracy = panel->findChild<QObject*>(QStringLiteral("gcsHorizontalAccuracy"));
     QVERIFY(accuracy);

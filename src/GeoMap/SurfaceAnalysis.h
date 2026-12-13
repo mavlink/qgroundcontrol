@@ -82,21 +82,20 @@ struct ViewState
 
 struct Report
 {
-    QList<Seam> seams;                ///< sorted by maxStep, largest first
-    QList<Hole> holes;                ///< one entry per uncovered sample point
+    QList<Seam> seams;                  ///< sorted by maxStep, largest first
+    QList<Hole> holes;                  ///< one entry per uncovered sample point
     QList<BadHeights> badHeights;
-    QList<InPatchStep> inPatchSteps;  ///< cliff-monitor steps steep enough to log, largest first
-    int totalSamples = 0;             ///< coverage sample points tested (0 = hole check skipped)
-    int rendered = 0;                 ///< patches participating (ready, or rendering flat uncovered)
-    int pending = 0;                  ///< rendered flat: heights still loading
-    int degraded = 0;                 ///< rendered flat: terrain fetches failed
+    QList<InPatchStep> inPatchSteps;    ///< cliff-monitor steps steep enough to log, largest first
+    int totalSamples = 0;               ///< coverage sample points tested (0 = hole check skipped)
+    int rendered = 0;                   ///< patches participating (ready, or rendering flat uncovered)
+    int pending = 0;                    ///< rendered flat: heights still loading
+    int degraded = 0;                   ///< rendered flat: terrain fetches failed
     bool cameraChecked = false;
-    bool surfaceUnderCamera = false;  ///< a rendered patch with heights spans the camera ground point
-    bool cameraBelowSurface = false;  ///< eye is below rendered terrain at/near the camera: hole at screen bottom
-    double cameraHeight = 0.0;        ///< scene units above the ground plane
-    double surfaceAtCamera = 0.0;     ///< rendered surface height at the camera ground position (scene units)
-    double maxSurfaceNearCamera =
-        0.0;                          ///< highest rendered surface at ground samples within cameraHeight of the camera
+    bool surfaceUnderCamera = false;    ///< a rendered patch with heights spans the camera ground point
+    bool cameraBelowSurface = false;    ///< eye is below rendered terrain at/near the camera: hole at screen bottom
+    double cameraHeight = 0.0;          ///< scene units above the ground plane
+    double surfaceAtCamera = 0.0;       ///< rendered surface height at the camera ground position (scene units)
+    double maxSurfaceNearCamera = 0.0;  ///< highest rendered surface at ground samples within cameraHeight of the camera
     double minStep = 0.0;
 
     QString text() const;  ///< human-readable report

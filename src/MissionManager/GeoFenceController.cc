@@ -22,11 +22,11 @@ QGC_LOGGING_CATEGORY(GeoFenceControllerLog, "PlanManager.GeoFenceController")
 QMap<QString, FactMetaData*> GeoFenceController::_metaDataMap;
 
 GeoFenceController::GeoFenceController(PlanMasterController* masterController, QObject* parent)
-    : PlanElementController         (masterController, parent)
-    , _managerVehicle               (masterController->managerVehicle())
-    , _geoFenceManager              (masterController->managerVehicle()->geoFenceManager())
-    , _breachReturnAltitudeFact     (0, _breachReturnAltitudeFactName, FactMetaData::valueTypeDouble)
-    , _breachReturnDefaultAltitude  (SettingsManager::instance()->appSettings()->defaultMissionItemAltitude()->rawValue().toDouble())
+    : PlanElementController(masterController, parent)
+    , _managerVehicle(masterController->managerVehicle())
+    , _geoFenceManager(masterController->managerVehicle()->geoFenceManager())
+    , _breachReturnAltitudeFact(0, _breachReturnAltitudeFactName, FactMetaData::valueTypeDouble)
+    , _breachReturnDefaultAltitude(SettingsManager::instance()->appSettings()->defaultMissionItemAltitude()->rawValue().toDouble())
 {
     if (_metaDataMap.isEmpty()) {
         _metaDataMap = FactMetaData::createMapFromJsonFile(QStringLiteral(":/json/BreachReturn.FactMetaData.json"), nullptr /* metaDataParent */);
@@ -36,19 +36,16 @@ GeoFenceController::GeoFenceController(PlanMasterController* masterController, Q
     _breachReturnAltitudeFact.setRawValue(_breachReturnDefaultAltitude);
 
     connect(&_polygons, &QmlObjectListModel::countChanged, this, &GeoFenceController::containsItemsChanged);
-    connect(&_circles,  &QmlObjectListModel::countChanged, this, &GeoFenceController::containsItemsChanged);
+    connect(&_circles, &QmlObjectListModel::countChanged, this, &GeoFenceController::containsItemsChanged);
     connect(&_circles, &QmlObjectListModel::countChanged, this, &GeoFenceController::hasHomeCircleChanged);
 
-    connect(this,                       &GeoFenceController::breachReturnPointChanged,  this, &GeoFenceController::_setDirty);
-    connect(&_breachReturnAltitudeFact, &Fact::rawValueChanged,                         this, &GeoFenceController::_setDirty);
-    connect(&_polygons,                 &QmlObjectListModel::dirtyChanged,              this, &GeoFenceController::_fenceListDirtyChanged);
-    connect(&_circles,                  &QmlObjectListModel::dirtyChanged,              this, &GeoFenceController::_fenceListDirtyChanged);
+    connect(this, &GeoFenceController::breachReturnPointChanged, this, &GeoFenceController::_setDirty);
+    connect(&_breachReturnAltitudeFact, &Fact::rawValueChanged, this, &GeoFenceController::_setDirty);
+    connect(&_polygons, &QmlObjectListModel::dirtyChanged, this, &GeoFenceController::_fenceListDirtyChanged);
+    connect(&_circles, &QmlObjectListModel::dirtyChanged, this, &GeoFenceController::_fenceListDirtyChanged);
 }
 
-GeoFenceController::~GeoFenceController()
-{
-
-}
+GeoFenceController::~GeoFenceController() {}
 
 void GeoFenceController::start(bool flyView)
 {
@@ -56,17 +53,13 @@ void GeoFenceController::start(bool flyView)
 
     _managerVehicleChanged(_masterController->managerVehicle());
     connect(_masterController, &PlanMasterController::managerVehicleChanged, this, &GeoFenceController::_managerVehicleChanged);
-    connect(_masterController->missionController(), &MissionController::plannedHomePositionChanged, this,
-            &GeoFenceController::_updateHomeCircleCenters);
+    connect(_masterController->missionController(), &MissionController::plannedHomePositionChanged, this, &GeoFenceController::_updateHomeCircleCenters);
 
     PlanElementController::start(flyView);
     _init();
 }
 
-void GeoFenceController::_init(void)
-{
-
-}
+void GeoFenceController::_init(void) {}
 
 void GeoFenceController::setBreachReturnPoint(const QGeoCoordinate& breachReturnPoint)
 {
@@ -94,21 +87,18 @@ void GeoFenceController::_managerVehicleChanged(Vehicle* managerVehicle)
     }
 
     _geoFenceManager = _managerVehicle->geoFenceManager();
-    connect(_geoFenceManager, &GeoFenceManager::loadComplete,                   this, &GeoFenceController::_managerLoadComplete);
-    connect(_geoFenceManager, &GeoFenceManager::sendComplete,                   this, &GeoFenceController::_managerSendComplete);
-    connect(_geoFenceManager, &GeoFenceManager::removeAllComplete,              this, &GeoFenceController::_managerRemoveAllComplete);
-    connect(_geoFenceManager, &GeoFenceManager::inProgressChanged,              this, &GeoFenceController::syncInProgressChanged);
+    connect(_geoFenceManager, &GeoFenceManager::loadComplete, this, &GeoFenceController::_managerLoadComplete);
+    connect(_geoFenceManager, &GeoFenceManager::sendComplete, this, &GeoFenceController::_managerSendComplete);
+    connect(_geoFenceManager, &GeoFenceManager::removeAllComplete, this, &GeoFenceController::_managerRemoveAllComplete);
+    connect(_geoFenceManager, &GeoFenceManager::inProgressChanged, this, &GeoFenceController::syncInProgressChanged);
 
     (void) connect(_managerVehicle, &Vehicle::capabilityBitsChanged, this, [this](uint64_t capabilityBits) {
         Q_UNUSED(capabilityBits);
         emit supportedChanged(supported());
     });
-    (void) connect(_managerVehicle, &Vehicle::firmwareVersionChanged, this,
-                   &GeoFenceController::homeCircleSupportedChanged);
-    (void) connect(_managerVehicle, &Vehicle::firmwareTypeChanged, this,
-                   &GeoFenceController::breachReturnSupportedChanged);
-    (void) connect(_managerVehicle, &Vehicle::vehicleTypeChanged, this,
-                   &GeoFenceController::breachReturnSupportedChanged);
+    (void) connect(_managerVehicle, &Vehicle::firmwareVersionChanged, this, &GeoFenceController::homeCircleSupportedChanged);
+    (void) connect(_managerVehicle, &Vehicle::firmwareTypeChanged, this, &GeoFenceController::breachReturnSupportedChanged);
+    (void) connect(_managerVehicle, &Vehicle::vehicleTypeChanged, this, &GeoFenceController::breachReturnSupportedChanged);
 
     connect(_managerVehicle->parameterManager(), &ParameterManager::parametersReadyChanged, this, &GeoFenceController::_parametersReady);
     _parametersReady();
@@ -124,8 +114,7 @@ bool GeoFenceController::load(const QJsonObject& json, QString& errorString)
 
     errorString.clear();
 
-    if (!json.contains(JsonParsing::jsonVersionKey) ||
-            (json.contains(JsonParsing::jsonVersionKey) && json[JsonParsing::jsonVersionKey].toInt() == 1)) {
+    if (!json.contains(JsonParsing::jsonVersionKey) || (json.contains(JsonParsing::jsonVersionKey) && json[JsonParsing::jsonVersionKey].toInt() == 1)) {
         // We just ignore old version 1 or prior data
         return true;
     }
@@ -148,7 +137,7 @@ bool GeoFenceController::load(const QJsonObject& json, QString& errorString)
     }
 
     QJsonArray jsonPolygonArray = json[_jsonPolygonsKey].toArray();
-    for (const QJsonValue jsonPolygonValue: jsonPolygonArray) {
+    for (const QJsonValue jsonPolygonValue : jsonPolygonArray) {
         if (jsonPolygonValue.type() != QJsonValue::Object) {
             errorString = tr("GeoFence polygon not stored as object");
             return false;
@@ -162,7 +151,7 @@ bool GeoFenceController::load(const QJsonObject& json, QString& errorString)
     }
 
     QJsonArray jsonCircleArray = json[_jsonCirclesKey].toArray();
-    for (const QJsonValue jsonCircleValue: jsonCircleArray) {
+    for (const QJsonValue jsonCircleValue : jsonCircleArray) {
         if (jsonCircleValue.type() != QJsonValue::Object) {
             errorString = tr("GeoFence circle not stored as object");
             return false;
@@ -177,8 +166,7 @@ bool GeoFenceController::load(const QJsonObject& json, QString& errorString)
     _updateHomeCircleCenters();
 
     if (json.contains(_jsonBreachReturnKey)) {
-        if (!JsonParsing::loadGeoCoordinate(json[_jsonBreachReturnKey], true /* altitudeRequired */, _breachReturnPoint,
-                                            errorString)) {
+        if (!JsonParsing::loadGeoCoordinate(json[_jsonBreachReturnKey], true /* altitudeRequired */, _breachReturnPoint, errorString)) {
             return false;
         }
         _breachReturnAltitudeFact.setRawValue(_breachReturnPoint.altitude());
@@ -198,7 +186,7 @@ void GeoFenceController::save(QJsonObject& json)
     json[JsonParsing::jsonVersionKey] = _jsonCurrentVersion;
 
     QJsonArray jsonPolygonArray;
-    for (int i=0; i<_polygons.count(); i++) {
+    for (int i = 0; i < _polygons.count(); i++) {
         QJsonObject jsonPolygon;
         QGCFencePolygon* fencePolygon = _polygons.value<QGCFencePolygon*>(i);
         fencePolygon->saveToJson(jsonPolygon);
@@ -207,7 +195,7 @@ void GeoFenceController::save(QJsonObject& json)
     json[_jsonPolygonsKey] = jsonPolygonArray;
 
     QJsonArray jsonCircleArray;
-    for (int i=0; i<_circles.count(); i++) {
+    for (int i = 0; i < _circles.count(); i++) {
         QJsonObject jsonCircle;
         QGCFenceCircle* fenceCircle = _circles.value<QGCFenceCircle*>(i);
         fenceCircle->saveToJson(jsonCircle);
@@ -263,8 +251,7 @@ void GeoFenceController::sendToVehicle(void)
     } else {
         qCDebug(GeoFenceControllerLog) << "GeoFenceController::sendToVehicle";
         // A point from a plan made for another vehicle stays in the plan but is not sent to one that has no use for it
-        _geoFenceManager->sendToVehicle(breachReturnSupported() ? _breachReturnPoint : QGeoCoordinate(), _polygons,
-                                        _circles);
+        _geoFenceManager->sendToVehicle(breachReturnSupported() ? _breachReturnPoint : QGeoCoordinate(), _polygons, _circles);
         setDirty(false);
     }
 }
@@ -278,7 +265,6 @@ bool GeoFenceController::dirty(void) const
 {
     return _dirty;
 }
-
 
 void GeoFenceController::setDirty(bool dirty)
 {
@@ -305,17 +291,16 @@ void GeoFenceController::_setDirty(void)
     setDirty(true);
 }
 
-void GeoFenceController::_setFenceFromManager(const QList<QGCFencePolygon>& polygons,
-                                              const QList<QGCFenceCircle>&  circles)
+void GeoFenceController::_setFenceFromManager(const QList<QGCFencePolygon>& polygons, const QList<QGCFenceCircle>& circles)
 {
     _polygons.clearAndDeleteContents();
     _circles.clearAndDeleteContents();
 
-    for (int i=0; i<polygons.count(); i++) {
+    for (int i = 0; i < polygons.count(); i++) {
         _polygons.append(new QGCFencePolygon(polygons[i], this));
     }
 
-    for (int i=0; i<circles.count(); i++) {
+    for (int i = 0; i < circles.count(); i++) {
         _appendCircle(new QGCFenceCircle(circles[i], this));
     }
     _updateHomeCircleCenters();
@@ -375,7 +360,7 @@ bool GeoFenceController::showPlanFromManagerVehicle(void)
     qCDebug(GeoFenceControllerLog) << "showPlanFromManagerVehicle _flyView" << _flyView;
     if (_masterController->offline()) {
         qCCritical(GeoFenceControllerLog) << "GeoFenceController::showPlanFromManagerVehicle called while offline";
-        return true;    // stops further propagation of showPlanFromManagerVehicle due to error
+        return true;  // stops further propagation of showPlanFromManagerVehicle due to error
     } else {
         _itemsRequested = true;
         if (!_managerVehicle->initialPlanRequestComplete()) {
@@ -400,8 +385,7 @@ void GeoFenceController::addInclusionPolygon(QGeoCoordinate topLeft, QGeoCoordin
 {
     const QGCMapPolygon::DefaultShape shape = QGCMapPolygon::defaultShape(topLeft, bottomRight);
     const auto corner = [&shape](double eastWest, double northSouth) {
-        return shape.center.atDistanceAndAzimuth(shape.halfWidthMeters, eastWest)
-            .atDistanceAndAzimuth(shape.halfHeightMeters, northSouth);
+        return shape.center.atDistanceAndAzimuth(shape.halfWidthMeters, eastWest).atDistanceAndAzimuth(shape.halfHeightMeters, northSouth);
     };
 
     QGCFencePolygon* polygon = new QGCFencePolygon(true /* inclusion */, this);
@@ -449,10 +433,10 @@ void GeoFenceController::deleteCircle(int index)
 
 void GeoFenceController::clearAllInteractive(void)
 {
-    for (int i=0; i<_polygons.count(); i++) {
+    for (int i = 0; i < _polygons.count(); i++) {
         _polygons.value<QGCFencePolygon*>(i)->setInteractive(false);
     }
-    for (int i=0; i<_circles.count(); i++) {
+    for (int i = 0; i < _circles.count(); i++) {
         _circles.value<QGCFenceCircle*>(i)->setInteractive(false);
     }
 }
@@ -528,40 +512,36 @@ bool GeoFenceController::breachReturnSupported(void) const
  * this code should ideally live in the firmware plugin since it is specific to apm and px4 firmwares */
 double GeoFenceController::paramCircularFence(void)
 {
-    if(_managerVehicle->isOfflineEditingVehicle()){
+    if (_managerVehicle->isOfflineEditingVehicle()) {
         return 0;
     }
 
-    if(_managerVehicle->px4Firmware()){
-        if(!_managerVehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, _px4ParamCircularFence)){
+    if (_managerVehicle->px4Firmware()) {
+        if (!_managerVehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, _px4ParamCircularFence)) {
             return 0;
         }
 
-        const Fact* const radiusFact = _managerVehicle->parameterManager()->getParameter(
-            ParameterManager::defaultComponentId, _px4ParamCircularFence);
+        const Fact* const radiusFact = _managerVehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, _px4ParamCircularFence);
         return radiusFact->rawValue().toDouble();
     }
 
-    if(_managerVehicle->apmFirmware())
-    {
+    if (_managerVehicle->apmFirmware()) {
         if (!_managerVehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, _apmParamCircularFenceRadius) ||
             !_managerVehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, _apmParamCircularFenceEnabled) ||
-            !_managerVehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, _apmParamCircularFenceType)){
+            !_managerVehicle->parameterManager()->parameterExists(ParameterManager::defaultComponentId, _apmParamCircularFenceType)) {
             return 0;
         }
 
-        const Fact* const enabledFact = _managerVehicle->parameterManager()->getParameter(
-            ParameterManager::defaultComponentId, _apmParamCircularFenceEnabled);
-        const Fact* const typeFact = _managerVehicle->parameterManager()->getParameter(
-            ParameterManager::defaultComponentId, _apmParamCircularFenceType);
-        const Fact* const radiusFact = _managerVehicle->parameterManager()->getParameter(
-            ParameterManager::defaultComponentId, _apmParamCircularFenceRadius);
+        const Fact* const enabledFact = _managerVehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, _apmParamCircularFenceEnabled);
+        const Fact* const typeFact = _managerVehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, _apmParamCircularFenceType);
+        const Fact* const radiusFact = _managerVehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, _apmParamCircularFenceRadius);
 
         bool apm_fence_enabled = enabledFact->rawValue().toBool();
         bool apm_fence_type_circle = (1 << 1) & typeFact->rawValue().toUInt();
 
-        if(!apm_fence_enabled || !apm_fence_type_circle)
+        if (!apm_fence_enabled || !apm_fence_type_circle) {
             return 0;
+        }
 
         return radiusFact->rawValue().toDouble();
     }
@@ -597,25 +577,23 @@ void GeoFenceController::_parametersReady(void)
     // While checking they exist to avoid errors
     ParameterManager* _paramManager = _managerVehicle->parameterManager();
 
-    if(_managerVehicle->isOfflineEditingVehicle()){
+    if (_managerVehicle->isOfflineEditingVehicle()) {
         emit paramCircularFenceChanged();
         return;
     }
 
-    if(_managerVehicle->px4Firmware()){
-        if(!_paramManager->parameterExists(ParameterManager::defaultComponentId, _px4ParamCircularFence)){
+    if (_managerVehicle->px4Firmware()) {
+        if (!_paramManager->parameterExists(ParameterManager::defaultComponentId, _px4ParamCircularFence)) {
             emit paramCircularFenceChanged();
             return;
         }
 
         _px4ParamCircularFenceFact = _paramManager->getParameter(ParameterManager::defaultComponentId, _px4ParamCircularFence);
         connect(_px4ParamCircularFenceFact, &Fact::rawValueChanged, this, &GeoFenceController::paramCircularFenceChanged);
-    }
-    else if(_managerVehicle->apmFirmware())
-    {
+    } else if (_managerVehicle->apmFirmware()) {
         if (!_paramManager->parameterExists(ParameterManager::defaultComponentId, _apmParamCircularFenceRadius) ||
             !_paramManager->parameterExists(ParameterManager::defaultComponentId, _apmParamCircularFenceEnabled) ||
-            !_paramManager->parameterExists(ParameterManager::defaultComponentId, _apmParamCircularFenceType)){
+            !_paramManager->parameterExists(ParameterManager::defaultComponentId, _apmParamCircularFenceType)) {
             emit paramCircularFenceChanged();
             return;
         }
@@ -634,5 +612,4 @@ void GeoFenceController::_parametersReady(void)
 bool GeoFenceController::isEmpty(void) const
 {
     return _polygons.count() == 0 && _circles.count() == 0 && !_breachReturnPoint.isValid();
-
 }

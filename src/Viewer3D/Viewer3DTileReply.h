@@ -20,7 +20,7 @@ class Viewer3DTileReply : public QObject
 public:
     using TileInfo_t = Viewer3DTileInfo;
 
-    explicit Viewer3DTileReply(int zoomLevel, int tileX, int tileY, int mapId, const QString &mapType, QNetworkAccessManager *networkManager, QObject *parent = nullptr);
+    explicit Viewer3DTileReply(int zoomLevel, int tileX, int tileY, int mapId, const QString& mapType, QNetworkAccessManager* networkManager, QObject* parent = nullptr);
     ~Viewer3DTileReply();
 
 signals:
@@ -33,19 +33,19 @@ private:
     void _onRequestFinished();
     void _onRequestError();
     void _onTimeout();
-    void _onCacheHit(QGCCacheTile *tile);
+    void _onCacheHit(QGCCacheTile* tile);
     void _onCacheMiss();
     void _disconnectReply();
     bool _isBingEmptyTile() const;
 
-    static constexpr int kTimeoutMs   = 10000;
-    static constexpr int kMaxRetries  = 5;
+    static constexpr int kTimeoutMs = 10000;
+    static constexpr int kMaxRetries = 5;
 
-    QNetworkAccessManager *_networkManager = nullptr;
+    QNetworkAccessManager* _networkManager = nullptr;
     // QPointer: the reply is parented to the network manager and may be
     // destroyed before us during ~Viewer3DTileQuery child cleanup.
     QPointer<QNetworkReply> _reply;
-    QTimer *_timeoutTimer = nullptr;
+    QTimer* _timeoutTimer = nullptr;
 
     TileInfo_t _tile;
     int _timeoutCounter = 0;

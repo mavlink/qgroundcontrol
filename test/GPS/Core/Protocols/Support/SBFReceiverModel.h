@@ -42,8 +42,7 @@ public:
     int readChunk = std::numeric_limits<int>::max();
 
 private:
-    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& command,
-                                 const ScriptedReceiver::WriteContext& context) override
+    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& command, const ScriptedReceiver::WriteContext& context) override
     {
         Q_UNUSED(context)
         receiver.clearReplies();
@@ -98,10 +97,7 @@ private:
         }
     }
 
-    static QByteArray block(uint16_t id, int length, uint32_t tow)
-    {
-        return block(id, std::vector<uint8_t>(static_cast<size_t>(length - 14)), tow);
-    }
+    static QByteArray block(uint16_t id, int length, uint32_t tow) { return block(id, std::vector<uint8_t>(static_cast<size_t>(length - 14)), tow); }
 
     static QByteArray block(uint16_t id, const std::vector<uint8_t>& payload, uint32_t tow)
     {

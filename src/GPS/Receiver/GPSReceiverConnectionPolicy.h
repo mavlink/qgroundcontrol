@@ -47,8 +47,7 @@ class GPSReceiverConnectionPolicy
 public:
     /// Drives @a receiver as @a configuration, the receiver's, selects; all three must outlive the policy, and
     /// @a scheduler times the retries.
-    GPSReceiverConnectionPolicy(GPSReceiverConnector& receiver, const GPSReceiverConfiguration& configuration,
-                                RuntimeScheduler* scheduler);
+    GPSReceiverConnectionPolicy(GPSReceiverConnector& receiver, const GPSReceiverConfiguration& configuration, RuntimeScheduler* scheduler);
 
     /// The receiver's configuration changed from @a previous.
     void configurationChanged(const GPSReceiverConfiguration& previous);

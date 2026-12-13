@@ -2,8 +2,9 @@
 
 #include <algorithm>
 #include <atomic>
-#include <gst/app/gstappsrc.h>
 #include <mutex>
+
+#include <gst/app/gstappsrc.h>
 
 #include "GStreamerDecoderRanks.h"
 #include "GStreamerHelpers.h"
@@ -24,8 +25,7 @@ GstCapsPtr byteStreamCaps(const Sample& sample)
 QString errorText(GstMessage* message)
 {
     const auto [error, debug] = parseMessageError(message);
-    QString text = QStringLiteral("%1: %2").arg(QString::fromUtf8(GST_MESSAGE_SRC_NAME(message)),
-                                                error ? QString::fromUtf8(error->message) : QStringLiteral("error"));
+    QString text = QStringLiteral("%1: %2").arg(QString::fromUtf8(GST_MESSAGE_SRC_NAME(message)), error ? QString::fromUtf8(error->message) : QStringLiteral("error"));
     if (debug) {
         text += QStringLiteral(" (%1)").arg(QString::fromUtf8(debug.get()));
     }
@@ -39,14 +39,11 @@ QString playToEos(GstElement* pipeline, GstElement* source, const QByteArray& da
     const GstBusPtr bus = adoptBus(gst_element_get_bus(pipeline));
     const bool started = gst_element_set_state(pipeline, GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE;
     if (started && source) {
-        (void) gst_app_src_push_buffer(GST_APP_SRC(source),
-                                       gst_buffer_new_memdup(data.constData(), static_cast<gsize>(data.size())));
+        (void) gst_app_src_push_buffer(GST_APP_SRC(source), gst_buffer_new_memdup(data.constData(), static_cast<gsize>(data.size())));
         (void) gst_app_src_end_of_stream(GST_APP_SRC(source));
     }
-    const GstClockTime wait =
-        started ? static_cast<GstClockTime>(std::chrono::nanoseconds(std::max(timeout, 0ms)).count()) : 0;
-    const GstMessagePtr message = adoptMessage(
-        gst_bus_timed_pop_filtered(bus.get(), wait, static_cast<GstMessageType>(GST_MESSAGE_EOS | GST_MESSAGE_ERROR)));
+    const GstClockTime wait = started ? static_cast<GstClockTime>(std::chrono::nanoseconds(std::max(timeout, 0ms)).count()) : 0;
+    const GstMessagePtr message = adoptMessage(gst_bus_timed_pop_filtered(bus.get(), wait, static_cast<GstMessageType>(GST_MESSAGE_EOS | GST_MESSAGE_ERROR)));
     (void) gst_element_set_state(pipeline, GST_STATE_NULL);
 
     if (message && (GST_MESSAGE_TYPE(message.get()) == GST_MESSAGE_EOS)) {
@@ -55,8 +52,7 @@ QString playToEos(GstElement* pipeline, GstElement* source, const QByteArray& da
     if (message) {
         return errorText(message.get());
     }
-    return started ? QStringLiteral("no end of stream within %1 ms").arg(timeout.count())
-                   : QStringLiteral("the pipeline failed to start");
+    return started ? QStringLiteral("no end of stream within %1 ms").arg(timeout.count()) : QStringLiteral("the pipeline failed to start");
 }
 
 void linkNewSrcPad([[maybe_unused]] GstElement* element, GstPad* pad, gpointer sinkPad)
@@ -98,9 +94,7 @@ bool hasDecoderFor(const Sample& sample)
 {
     const GstCapsPtr caps = adoptCaps(gst_caps_new_empty_simple(sample.mediaType));
     bool found = false;
-    forEachVideoDecoderFactory(GST_RANK_MARGINAL, [&caps, &found](GstElementFactory* factory) {
-        found = found || gst_element_factory_can_sink_any_caps(factory, caps.get());
-    });
+    forEachVideoDecoderFactory(GST_RANK_MARGINAL, [&caps, &found](GstElementFactory* factory) { found = found || gst_element_factory_can_sink_any_caps(factory, caps.get()); });
     return found;
 }
 
@@ -123,8 +117,7 @@ DecodeResult decodeSample(const Sample& sample, const QByteArray& data, std::chr
     const GstCapsPtr rawCaps = adoptCaps(gst_caps_new_empty_simple("video/x-raw"));
     g_object_set(sourceOwner.get(), "caps", inputCaps.get(), nullptr);
     // Nothing pulls the samples: keep only the latest, and post the EOS without waiting for them to be taken.
-    g_object_set(sinkOwner.get(), "caps", rawCaps.get(), "sync", FALSE, "max-buffers", 1u, "drop", TRUE, "wait-on-eos",
-                 FALSE, nullptr);
+    g_object_set(sinkOwner.get(), "caps", rawCaps.get(), "sync", FALSE, "max-buffers", 1u, "drop", TRUE, "wait-on-eos", FALSE, nullptr);
 
     GstElement* const source = addToBin(pipeline.get(), std::move(sourceOwner), "appsrc");
     GstElement* const parser = addToBin(pipeline.get(), std::move(parserOwner), sample.parser);
@@ -152,8 +145,7 @@ DecodeResult decodeSample(const Sample& sample, const QByteArray& data, std::chr
     return result;
 }
 
-QString recordSample(const QString& file, VideoReceiver::FileFormat format, const QByteArray& h264,
-                     std::chrono::milliseconds timeout)
+QString recordSample(const QString& file, VideoReceiver::FileFormat format, const QByteArray& h264, std::chrono::milliseconds timeout)
 {
     const GstElementPtr pipeline = adoptFloating(gst_pipeline_new("selftest-record"));
     const GstCapsPtr caps = byteStreamCaps(kH264Sample);

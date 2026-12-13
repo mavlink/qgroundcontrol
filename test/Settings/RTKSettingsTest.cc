@@ -7,6 +7,7 @@
 #include "RTKSettings.h"
 
 namespace {
+
 QHash<QString, QVariant> readGroup(const QString& group)
 {
     QSettings settings;
@@ -34,6 +35,7 @@ QVariant stored(const char* group, const char* key)
     settings.beginGroup(QLatin1String(group));
     return settings.value(QLatin1String(key));
 }
+
 }  // namespace
 
 // Migrations run in the constructors. SettingsFacts ignore QSettings under unit tests,
@@ -127,12 +129,9 @@ void RTKSettingsTest::_nmeaInputBecomesPassiveReceiver()
 
 void RTKSettingsTest::_configuredReceiverKeepsSettings()
 {
-    writeGroup(QLatin1String(RTKSettings::settingsGroup),
-               {{QStringLiteral("serialDevice"), QStringLiteral("/dev/ttyBase")}});
+    writeGroup(QLatin1String(RTKSettings::settingsGroup), {{QStringLiteral("serialDevice"), QStringLiteral("/dev/ttyBase")}});
     writeGroup(QLatin1String(AutoConnectSettings::settingsGroup),
-               {{QStringLiteral("autoConnectRTKGPS"), false},
-                {QStringLiteral("nmeaSource"), 2},
-                {QStringLiteral("autoConnectNmeaPort"), QStringLiteral("/dev/ttyNMEA")}});
+               {{QStringLiteral("autoConnectRTKGPS"), false}, {QStringLiteral("nmeaSource"), 2}, {QStringLiteral("autoConnectNmeaPort"), QStringLiteral("/dev/ttyNMEA")}});
     const RTKSettings rtk;
     QCOMPARE(stored(RTKSettings::settingsGroup, "serialDevice").toString(), QStringLiteral("/dev/ttyBase"));
     QVERIFY(!stored(RTKSettings::settingsGroup, "receiverRole").isValid());
@@ -172,12 +171,10 @@ void RTKSettingsTest::_manufacturerMigration()
     QCOMPARE(stored(RTKSettings::settingsGroup, "receiverRole").toInt(), migratedRole.toInt());
     // As a SettingsFact resolves it outside unit tests: the stored value, else the default.
     const QVariant saved = stored(RTKSettings::settingsGroup, "baseReceiverManufacturers");
-    QCOMPARE(saved.isValid() ? saved.toInt() : rtk.baseReceiverManufacturers()->rawDefaultValue().toInt(),
-             migratedManufacturer);
+    QCOMPARE(saved.isValid() ? saved.toInt() : rtk.baseReceiverManufacturers()->rawDefaultValue().toInt(), migratedManufacturer);
 
     // The migration runs once: a manufacturer chosen afterwards is kept, with or without a stored role.
-    QSettings().setValue(QStringLiteral("%1/baseReceiverManufacturers").arg(QLatin1String(RTKSettings::settingsGroup)),
-                         5);
+    QSettings().setValue(QStringLiteral("%1/baseReceiverManufacturers").arg(QLatin1String(RTKSettings::settingsGroup)), 5);
     const RTKSettings again;
     QCOMPARE(stored(RTKSettings::settingsGroup, "baseReceiverManufacturers").toInt(), 5);
     QCOMPARE(stored(RTKSettings::settingsGroup, "receiverRole").isValid(), migratedRole.isValid());

@@ -8,7 +8,7 @@ SensorsComponent::SensorsComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot,
     : VehicleComponent(vehicle, autopilot, AutoPilotPlugin::KnownSensorsVehicleComponent, parent)
     , _name(tr("Sensors"))
 {
-    _deviceIds = QStringList({QStringLiteral("CAL_GYRO0_ID"), QStringLiteral("CAL_ACC0_ID") });
+    _deviceIds = QStringList({QStringLiteral("CAL_GYRO0_ID"), QStringLiteral("CAL_ACC0_ID")});
 }
 
 QString SensorsComponent::name(void) const
@@ -26,9 +26,8 @@ QString SensorsComponent::description(void) const
 QStringList SensorsComponent::searchKeywords() const
 {
     return {
-        tr("Compass"),     tr("Magnetometer"), tr("Gyroscope"),      tr("Accelerometer"),
-        tr("Barometer"),   tr("Airspeed"),     tr("Level horizon"),  tr("Orientation"),
-        tr("Calibration"), tr("Priority"),     tr("Board rotation"),
+        tr("Compass"),       tr("Magnetometer"), tr("Gyroscope"),   tr("Accelerometer"), tr("Barometer"),      tr("Airspeed"),
+        tr("Level horizon"), tr("Orientation"),  tr("Calibration"), tr("Priority"),      tr("Board rotation"),
     };
 }
 
@@ -44,7 +43,7 @@ bool SensorsComponent::requiresSetup(void) const
 
 bool SensorsComponent::setupComplete(void) const
 {
-    for (const QString &triggerParam : std::as_const(_deviceIds)) {
+    for (const QString& triggerParam : std::as_const(_deviceIds)) {
         if (_vehicle->parameterManager()->getParameter(ParameterManager::defaultComponentId, triggerParam)->rawValue().toFloat() == 0.0f) {
             return false;
         }
@@ -141,8 +140,7 @@ Fact* SensorsComponent::_airspeedParam(const char* name) const
 
 bool SensorsComponent::_airspeedLegacyFirmware(void) const
 {
-    return !(_vehicle->firmwareMajorVersion() > 1 ||
-             (_vehicle->firmwareMajorVersion() == 1 && _vehicle->firmwareMinorVersion() > 14));
+    return !(_vehicle->firmwareMajorVersion() > 1 || (_vehicle->firmwareMajorVersion() == 1 && _vehicle->firmwareMinorVersion() > 14));
 }
 
 bool SensorsComponent::_airspeedCalSupported(void) const
@@ -152,17 +150,14 @@ bool SensorsComponent::_airspeedCalSupported(void) const
     }
 
     if (!_airspeedLegacyFirmware()) {
-        return _airspeedParamExists(_airspeedPresentParam) &&
-               _airspeedParam(_airspeedPresentParam)->rawValue().toBool();
+        return _airspeedParamExists(_airspeedPresentParam) && _airspeedParam(_airspeedPresentParam)->rawValue().toBool();
     }
 
-    return _airspeedParamExists(_airspeedModeParam) && _airspeedParamExists(_airspeedCheckBreakerParam) &&
-           !_airspeedParam(_airspeedModeParam)->rawValue().toBool() &&
-           _airspeedParam(_airspeedCheckBreakerParam)->rawValue().toInt() != _airspeedCheckBreakerDisabled;
+    return _airspeedParamExists(_airspeedModeParam) && _airspeedParamExists(_airspeedCheckBreakerParam) && !_airspeedParam(_airspeedModeParam)->rawValue().toBool() &&
+        _airspeedParam(_airspeedCheckBreakerParam)->rawValue().toInt() != _airspeedCheckBreakerDisabled;
 }
 
 bool SensorsComponent::_airspeedCalRequired(void) const
 {
-    return _airspeedCalSupported() && _airspeedParamExists(_airspeedCalParam) &&
-           _airspeedParam(_airspeedCalParam)->rawValue().toFloat() == 0.0f;
+    return _airspeedCalSupported() && _airspeedParamExists(_airspeedCalParam) && _airspeedParam(_airspeedCalParam)->rawValue().toFloat() == 0.0f;
 }

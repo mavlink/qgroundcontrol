@@ -51,10 +51,8 @@ void VideoManagerTest::_testSettingReachesReceiver_data()
     QTest::addColumn<QVariant>("expected");
 
     QTest::newRow("lowLatencyMode") << "lowLatencyMode" << QVariant(true) << "lowLatency" << QVariant(true);
-    QTest::newRow("rtpJitterLatencyMs") << "rtpJitterLatencyMs" << QVariant(300) << "rtpJitterLatencyMs"
-                                        << QVariant(300);
-    QTest::newRow("softwareDecoderThreads")
-        << "softwareDecoderThreads" << QVariant(2) << "softwareDecoderThreads" << QVariant(2);
+    QTest::newRow("rtpJitterLatencyMs") << "rtpJitterLatencyMs" << QVariant(300) << "rtpJitterLatencyMs" << QVariant(300);
+    QTest::newRow("softwareDecoderThreads") << "softwareDecoderThreads" << QVariant(2) << "softwareDecoderThreads" << QVariant(2);
     QTest::newRow("rtspAutoReconnect") << "rtspAutoReconnect" << QVariant(false) << "autoReconnect" << QVariant(false);
 }
 
@@ -73,11 +71,11 @@ void VideoManagerTest::_testSettingReachesReceiver()
     QCOMPARE(_primary->configChanges, 1);
     QVERIFY(_primary->active());
     const VideoReceiver::Config& config = _primary->config();
-    const QVariant actual = (field == QLatin1String("lowLatency"))           ? QVariant(config.lowLatency)
-                            : (field == QLatin1String("rtpJitterLatencyMs")) ? QVariant(config.rtpJitterLatencyMs)
-                            : (field == QLatin1String("softwareDecoderThreads"))
-                                ? QVariant(config.softwareDecoderThreads)
-                                : QVariant(config.autoReconnect);
+    const QVariant actual = (field == QLatin1String("lowLatency")) ? QVariant(config.lowLatency)
+        : (field == QLatin1String("rtpJitterLatencyMs"))           ? QVariant(config.rtpJitterLatencyMs)
+        : (field == QLatin1String("softwareDecoderThreads"))
+        ? QVariant(config.softwareDecoderThreads)
+        : QVariant(config.autoReconnect);
     QCOMPARE(actual, expected);
 }
 
@@ -101,11 +99,9 @@ void VideoManagerTest::_testRestartingSettingsRestartStreams_data()
     QTest::addColumn<QString>("setting");
     QTest::addColumn<QVariant>("value");
 
-    QTest::newRow("videoConversionElement")
-        << "videoConversionElement" << QVariant(QStringLiteral("videoconvertscale"));
+    QTest::newRow("videoConversionElement") << "videoConversionElement" << QVariant(QStringLiteral("videoconvertscale"));
     QTest::newRow("forceCpuVideoPath") << "forceCpuVideoPath" << QVariant(true);
-    QTest::newRow("forceVideoDecoder") << "forceVideoDecoder"
-                                       << QVariant(static_cast<int>(VideoDecoderOption::Software));
+    QTest::newRow("forceVideoDecoder") << "forceVideoDecoder" << QVariant(static_cast<int>(VideoDecoderOption::Software));
 }
 
 void VideoManagerTest::_testRestartingSettingsRestartStreams()
@@ -148,14 +144,12 @@ void VideoManagerTest::_testStopVideoCancelsEverything()
 void VideoManagerTest::_testAutoStreamLeavesSettingsAlone()
 {
     QList<QSharedPointer<QSignalSpy>> settingSpies;
-    for (Fact* fact : {_videoSettings->videoSource(), _videoSettings->udpUrl(), _videoSettings->rtspUrl(),
-                       _videoSettings->tcpUrl()}) {
+    for (Fact* fact : {_videoSettings->videoSource(), _videoSettings->udpUrl(), _videoSettings->rtspUrl(), _videoSettings->tcpUrl()}) {
         settingSpies.append(QSharedPointer<QSignalSpy>::create(fact, &Fact::rawValueChanged));
     }
 
     const auto primaryInfo = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
-    const auto thermalInfo =
-        makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal", VIDEO_STREAM_ENCODING_H264, true);
+    const auto thermalInfo = makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal", VIDEO_STREAM_ENCODING_H264, true);
     // The thermal view is on: its stream plays only while it is in use.
     QQuickItem thermalView;
     _videoManager->thermalStream()->registerVideoOutput(&thermalView);
@@ -185,15 +179,13 @@ void VideoManagerTest::_testAutoStreamLeavesSettingsAlone()
 
 void VideoManagerTest::_testThermalOnlyChangeReconfiguresThermal()
 {
-    const auto first =
-        makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal1", VIDEO_STREAM_ENCODING_H264, true);
+    const auto first = makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal1", VIDEO_STREAM_ENCODING_H264, true);
     _videoManager->thermalStream()->setStreamInfo(first.get());
     _settle();
     QCOMPARE(_thermal->config().uri, QStringLiteral("rtsp://10.0.0.1/thermal1"));
     _resetCounters();
 
-    const auto second =
-        makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal2", VIDEO_STREAM_ENCODING_H264, true);
+    const auto second = makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal2", VIDEO_STREAM_ENCODING_H264, true);
     _videoManager->thermalStream()->setStreamInfo(second.get());
     _settle();
 
@@ -235,23 +227,21 @@ void VideoManagerTest::_testOtherStreamsPlayInTiles()
     const auto second = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
     // A camera sends the streams it advertises at one address one at a time: the stream on display has that port,
     // whatever the stream to listen for there.
-    const auto sameAddress =
-        makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "udp://127.0.0.1:5601", VIDEO_STREAM_ENCODING_H265);
+    const auto sameAddress = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "udp://127.0.0.1:5601", VIDEO_STREAM_ENCODING_H265);
     const auto wide = makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.2/wide");
     const auto fourth = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5604");
     QSignalSpy sourcesSpy(_videoManager.get(), &VideoManager::sourcesChanged);
-    _videoManager->_setAdvertisedStreams({current.get(), nullptr, QStringLiteral("Main")}, nullptr,
-                                         {{second.get(), nullptr, QStringLiteral("Second")},
-                                          {sameAddress.get(), nullptr, QStringLiteral("Same address")},
-                                          {wide.get(), nullptr, QStringLiteral("Gimbal: Wide")},
-                                          {fourth.get(), nullptr, QStringLiteral("Fourth")}});
+    _videoManager->_setAdvertisedStreams(
+        {current.get(), nullptr, QStringLiteral("Main")}, nullptr,
+        {{second.get(), nullptr, QStringLiteral("Second")},
+         {sameAddress.get(), nullptr, QStringLiteral("Same address")},
+         {wide.get(), nullptr, QStringLiteral("Gimbal: Wide")},
+         {fourth.get(), nullptr, QStringLiteral("Fourth")}});
     _settle();
 
     // The tiles' sources follow the three there always are, in the order the streams were given.
     const QList<VideoStreamController*> sources = _videoManager->_sources;
-    QCOMPARE(sources.mid(0, 3),
-             QList<VideoStreamController*>(
-                 {_videoManager->primaryStream(), _videoManager->thermalStream(), _videoManager->_cameraSource}));
+    QCOMPARE(sources.mid(0, 3), QList<VideoStreamController*>({_videoManager->primaryStream(), _videoManager->thermalStream(), _videoManager->_cameraSource}));
     QCOMPARE(sourcesSpy.count(), tileUris.isEmpty() ? 0 : 1);
     QStringList uris;
     QList<QPointer<VideoReceiver>> receivers;
@@ -304,8 +294,7 @@ void VideoManagerTest::_testStateChangeWhileTileGoesIsTakenUp()
 
     // A receiver that is recording runs the event loop as it goes, here the tile's as its stream leaves. The vehicle
     // disarms in there, which turns the video off: that must hold once the tile is gone.
-    (void) connect(_receiverOf(_videoManager->_sources.at(3)), &QObject::destroyed, this,
-                   [this] { _videoManager->_onArmedChanged(false); });
+    (void) connect(_receiverOf(_videoManager->_sources.at(3)), &QObject::destroyed, this, [this] { _videoManager->_onArmedChanged(false); });
     _videoManager->_setAdvertisedStreams(currentStream, nullptr, {});
     _settle();
     QCOMPARE(_videoManager->_sources.size(), 3);
@@ -346,9 +335,7 @@ void VideoManagerTest::_testStreamInTileBecomesPrimaryAsItIs()
     QVERIFY(!secondSource->tile());
     QCOMPARE(firstSource->role(), VideoStreamController::Role::Tile);
     QVERIFY(firstSource->tile());
-    QCOMPARE(_videoManager->_sources,
-             QList<VideoStreamController*>({secondSource, _videoManager->thermalStream(), _videoManager->_cameraSource,
-                                            firstSource, thirdSource}));
+    QCOMPARE(_videoManager->_sources, QList<VideoStreamController*>({secondSource, _videoManager->thermalStream(), _videoManager->_cameraSource, firstSource, thirdSource}));
     // Every stream plays on as it was.
     for (const FakeVideoReceiver* receiver : receivers) {
         QVERIFY(receiver->active());
@@ -382,8 +369,7 @@ void VideoManagerTest::_testTilesStopAndStartWithTheVideo()
 {
     const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
     const auto second = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
-    _videoManager->_setAdvertisedStreams({current.get(), nullptr, QStringLiteral("Main")}, nullptr,
-                                         {{second.get(), nullptr, QStringLiteral("Second")}});
+    _videoManager->_setAdvertisedStreams({current.get(), nullptr, QStringLiteral("Main")}, nullptr, {{second.get(), nullptr, QStringLiteral("Second")}});
     _settle();
     QCOMPARE(_videoManager->_sources.size(), 4);
     const FakeVideoReceiver* tile = _receiverOf(_videoManager->_sources.last());
@@ -429,19 +415,16 @@ void VideoManagerTest::_testCameraSourcePlaysVideoSourceOrTileCamera_data()
     const QString other = QStringLiteral("QGC Other Test Camera");
     const QString missing = QStringLiteral("QGC Test Missing Camera");
     QTest::newRow("the video source") << attached << QString() << 3 << 4 << attached << false << true;
-    QTest::newRow("the video source, not the tile's camera")
-        << attached << other << 3 << 4 << attached << false << true;
+    QTest::newRow("the video source, not the tile's camera") << attached << other << 3 << 4 << attached << false << true;
     QTest::newRow("the video source without tiles") << attached << QString() << 0 << 4 << attached << false << true;
-    QTest::newRow("the video source without a row of tiles")
-        << attached << QString() << 3 << -1 << attached << false << true;
+    QTest::newRow("the video source without a row of tiles") << attached << QString() << 3 << -1 << attached << false << true;
     QTest::newRow("in a tile beside a stream") << udp << attached << 3 << 4 << attached << true << true;
     QTest::newRow("no tile's camera") << udp << QString() << 3 << 4 << QString() << false << false;
     QTest::newRow("no tiles") << udp << attached << 0 << 4 << QString() << false << false;
     // The camera's settings stay in view while its tile has no room, where it doesn't play.
     QTest::newRow("no room for its tile") << udp << attached << 3 << 0 << QString() << false << true;
     QTest::newRow("no row has told its room") << udp << attached << 3 << -1 << QString() << false << true;
-    QTest::newRow("no stream to play beside")
-        << QString(VideoSettings::videoDisabled) << attached << 3 << 4 << QString() << false << false;
+    QTest::newRow("no stream to play beside") << QString(VideoSettings::videoDisabled) << attached << 3 << 4 << QString() << false << false;
     QTest::newRow("the tile's camera isn't attached") << udp << missing << 3 << 4 << QString() << false << false;
 }
 
@@ -455,17 +438,14 @@ void VideoManagerTest::_testCameraSourcePlaysVideoSourceOrTileCamera()
     QFETCH(bool, tile);
     QFETCH(bool, hasCamera);
 
-    _videoManager->_cameraAttached = [](const QString& name) {
-        return name.startsWith(QLatin1String("QGC ")) && !name.contains(QLatin1String("Missing"));
-    };
+    _videoManager->_cameraAttached = [](const QString& name) { return name.startsWith(QLatin1String("QGC ")) && !name.contains(QLatin1String("Missing")); };
     _videoManager->setTileRoom(tileRoom);
     _facts->set(_videoSettings->maxVideoTiles(), maxTiles);
     _facts->set(_videoSettings->uvcTileCamera(), tileCamera);
     _facts->set(_videoSettings->videoSource(), videoSource);
     if (!camera.isEmpty()) {
         // The camera the test attached isn't one Qt knows.
-        expectLogMessage("Video.UVCCameraController", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("No camera named")));
+        expectLogMessage("Video.UVCCameraController", QtWarningMsg, QRegularExpression(QStringLiteral("No camera named")));
     }
     _settle();
     if (!camera.isEmpty()) {
@@ -493,8 +473,7 @@ void VideoManagerTest::_testSelectedCameraTileTakesMainPicture()
     const QString camera = QStringLiteral("QGC Test Camera");
     _videoManager->_cameraAttached = [camera](const QString& name) { return name == camera; };
     const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
-    const auto thermalInfo =
-        makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal", VIDEO_STREAM_ENCODING_H264, true);
+    const auto thermalInfo = makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal", VIDEO_STREAM_ENCODING_H264, true);
     const auto second = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
     const auto third = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5603");
     _facts->set(_videoSettings->maxVideoTiles(), 2);
@@ -503,8 +482,7 @@ void VideoManagerTest::_testSelectedCameraTileTakesMainPicture()
     QQuickItem thermalView;
     _videoManager->thermalStream()->registerVideoOutput(&thermalView);
     _videoManager->_setAdvertisedStreams(
-        {current.get(), nullptr, QStringLiteral("Main")}, thermalInfo.get(),
-        {{second.get(), nullptr, QStringLiteral("Second")}, {third.get(), nullptr, QStringLiteral("Third")}});
+        {current.get(), nullptr, QStringLiteral("Main")}, thermalInfo.get(), {{second.get(), nullptr, QStringLiteral("Second")}, {third.get(), nullptr, QStringLiteral("Third")}});
     // The camera the test attached isn't one Qt knows.
     expectLogMessage("Video.UVCCameraController", QtWarningMsg, QRegularExpression(QStringLiteral("No camera named")));
     _settle();
@@ -692,15 +670,15 @@ void VideoManagerTest::_testDisableWhenDisarmed()
     QVERIFY(!_primary->active());
 
     switch (lift) {
-        case 0:
-            _videoManager->_onArmedChanged(true);
-            break;
-        case 1:
-            _videoSettings->disableWhenDisarmed()->setRawValue(false);
-            break;
-        default:
-            _videoManager->startVideo();
-            break;
+    case 0:
+        _videoManager->_onArmedChanged(true);
+        break;
+    case 1:
+        _videoSettings->disableWhenDisarmed()->setRawValue(false);
+        break;
+    default:
+        _videoManager->startVideo();
+        break;
     }
     QVERIFY(_videoManager->hasVideo());
     QCOMPARE(_videoManager->noVideoReason(), VideoManager::NoVideoReason::Waiting);
@@ -829,8 +807,7 @@ void VideoManagerTest::_testScreenshotsComeFromStreamsOnDisplay()
     // A stream in a tile is on display too, but a photo is of the main picture and its thermal stream.
     const auto current = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601");
     const auto other = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5602");
-    _videoManager->_setAdvertisedStreams({current.get(), nullptr, QString()}, nullptr,
-                                         {{other.get(), nullptr, QString()}});
+    _videoManager->_setAdvertisedStreams({current.get(), nullptr, QString()}, nullptr, {{other.get(), nullptr, QString()}});
     QCOMPARE(_videoManager->_sources.size(), 4);
     VideoStreamController* const tile = _videoManager->_sources.last();
     const std::unique_ptr<QQuickItem> tileOutput = createVideoOutput(engine);
@@ -843,8 +820,7 @@ void VideoManagerTest::_testScreenshotsComeFromStreamsOnDisplay()
     const QString second = tempDir.filePath(QStringLiteral("second.png"));
     _videoManager->grabImage(second);
     QTRY_COMPARE_WITH_TIMEOUT(QImage(second).size(), frame.size(), TestTimeout::mediumMs());
-    QTRY_COMPARE_WITH_TIMEOUT(QImage(tempDir.filePath(QStringLiteral("second.thermalVideo.png"))).size(), frame.size(),
-                              TestTimeout::mediumMs());
+    QTRY_COMPARE_WITH_TIMEOUT(QImage(tempDir.filePath(QStringLiteral("second.thermalVideo.png"))).size(), frame.size(), TestTimeout::mediumMs());
     QCOMPARE(_primary->screenshots, 2);
     QCOMPARE(_thermal->screenshots, 1);
     QCOMPARE(_receiverOf(tile)->screenshots, 0);
@@ -889,12 +865,10 @@ void VideoManagerTest::_testScreenshotFailuresReachUser()
     if (written) {
         // A debug build of Qt, which a Windows Debug build links, warns of the failed write as well.
         ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("^QImage::save: failed to write")));
-        expectLogMessage("Video.VideoScreenshot", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("Failed to save screenshot")));
+        expectLogMessage("Video.VideoScreenshot", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to save screenshot")));
     }
     if (written || !onDisplay) {
-        expectLogMessage("Video.VideoManager", QtWarningMsg,
-                         QRegularExpression(written ? message : QStringLiteral("No video on display")));
+        expectLogMessage("Video.VideoManager", QtWarningMsg, QRegularExpression(written ? message : QStringLiteral("No video on display")));
     }
     expectAppMessage(QRegularExpression(message));
     _videoManager->grabImage(file.isEmpty() ? QString() : tempDir.filePath(file));
@@ -946,8 +920,7 @@ void VideoManagerTest::_testScreenshotFollowsForcedAspectRatio()
     QVERIFY(tempDir.isValid());
     _facts->set(_videoSettings->forcedAspectRatio(), static_cast<int>(VideoSettings::AspectRatio16x9));
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> root = engine.create<QQuickItem>(
-        kStreamOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(_videoManager->primaryStream())}});
+    const std::unique_ptr<QQuickItem> root = engine.create<QQuickItem>(kStreamOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(_videoManager->primaryStream())}});
     QVERIFY2(root, qPrintable(engine.error()));
     auto* const output = root->findChild<QQuickItem*>(QStringLiteral("output"));
     QVERIFY(output);
@@ -990,14 +963,12 @@ void VideoManagerTest::_testAdvertisedRotationTurnsVideo()
     QVERIFY(tempDir.isValid());
     VideoStreamController* const stream = _videoManager->primaryStream();
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> root =
-        engine.create<QQuickItem>(kStreamOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(stream)}});
+    const std::unique_ptr<QQuickItem> root = engine.create<QQuickItem>(kStreamOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(stream)}});
     QVERIFY2(root, qPrintable(engine.error()));
     auto* const output = root->findChild<QQuickItem*>(QStringLiteral("output"));
     QVERIFY(output);
 
-    const auto info = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601", VIDEO_STREAM_ENCODING_H264, false,
-                                     static_cast<quint16>(advertised));
+    const auto info = makeStreamInfo(VIDEO_STREAM_TYPE_RTPUDP, "5601", VIDEO_STREAM_ENCODING_H264, false, static_cast<quint16>(advertised));
     QSignalSpy rotationSpy(stream, &VideoStreamController::rotationChanged);
     stream->setStreamInfo(info.get());
     QCOMPARE(stream->rotation(), rotation);
@@ -1014,8 +985,7 @@ void VideoManagerTest::_testAdvertisedRotationTurnsVideo()
 
     // The output tells the ratio of the picture as it shows it, turned, and a screenshot shows the same.
     showFrame(output, VideoTestHelpers::redTopLeftQuadrant());
-    QTRY_COMPARE_WITH_TIMEOUT(output->property("aspectRatio").toReal(),
-                              static_cast<qreal>(videoSize.width()) / videoSize.height(), TestTimeout::shortMs());
+    QTRY_COMPARE_WITH_TIMEOUT(output->property("aspectRatio").toReal(), static_cast<qreal>(videoSize.width()) / videoSize.height(), TestTimeout::shortMs());
     _primary->setState(VideoReceiver::State::Streaming);
     ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("No RHI backend")));
     const QString shot = tempDir.filePath(QStringLiteral("shot.png"));
@@ -1038,8 +1008,7 @@ void VideoManagerTest::_testCameraTransformTurnsItsPicture()
     VideoStreamController* const cameraSource = _videoManager->_cameraSource;
     UVCCameraController* const camera = _videoManager->uvcCamera();
     InlineQmlEngine engine;
-    const std::unique_ptr<QQuickItem> root =
-        engine.create<QQuickItem>(kStreamOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(cameraSource)}});
+    const std::unique_ptr<QQuickItem> root = engine.create<QQuickItem>(kStreamOutputQml, {{QStringLiteral("stream"), QVariant::fromValue(cameraSource)}});
     QVERIFY2(root, qPrintable(engine.error()));
     auto* const output = root->findChild<QQuickItem*>(QStringLiteral("output"));
     QVERIFY(output);
@@ -1076,8 +1045,7 @@ void VideoManagerTest::_testCameraTransformTurnsItsPicture()
 void VideoManagerTest::_testSourceErrorsReachUser()
 {
     // The USB camera's among them, as when its photo can't be saved.
-    for (VideoReceiver* const receiver :
-         {static_cast<VideoReceiver*>(_thermal), _videoManager->_cameraSource->receiver()}) {
+    for (VideoReceiver* const receiver : {static_cast<VideoReceiver*>(_thermal), _videoManager->_cameraSource->receiver()}) {
         const QRegularExpression message(QStringLiteral("source failed"));
         expectLogMessage("Video.VideoManager", QtWarningMsg, message);
         expectAppMessage(message);
@@ -1112,8 +1080,7 @@ void VideoManagerTest::_testReconnectingFollowsLostStream()
     VideoStreamController* const stream = _videoManager->primaryStream();
     QSignalSpy reconnectingSpy(stream, &VideoStreamController::reconnectingChanged);
     QList<bool> reconnectingAtDecodingChange;
-    (void) connect(stream, &VideoStreamController::decodingChanged, this,
-                   [&] { reconnectingAtDecodingChange.append(stream->reconnecting()); });
+    (void) connect(stream, &VideoStreamController::decodingChanged, this, [&] { reconnectingAtDecodingChange.append(stream->reconnecting()); });
 
     // Before the first decoded frame there is nothing to recover.
     _primary->setState(State::Connecting);
@@ -1214,8 +1181,7 @@ void VideoManagerTest::_testUvcCameraFormatReachesCamera()
     // The formats the camera offers are the setting's choices, after Auto.
     camera->_formats = {QStringLiteral("640x480 30 fps YUYV")};
     emit camera->formatsChanged();
-    QCOMPARE(_videoSettings->uvcCameraFormat()->enumValues(),
-             QVariantList({QString(), QStringLiteral("640x480 30 fps YUYV")}));
+    QCOMPARE(_videoSettings->uvcCameraFormat()->enumValues(), QVariantList({QString(), QStringLiteral("640x480 30 fps YUYV")}));
 }
 
 void VideoManagerTest::_testUvcControlsReachCamera()
@@ -1227,10 +1193,7 @@ void VideoManagerTest::_testUvcControlsReachCamera()
     _facts->set(_videoSettings->uvcZoom(), 1.5);
     _facts->set(_videoSettings->uvcExposureCompensation(), -0.5);
     _facts->set(_videoSettings->uvcFocusMode(), int(QCamera::FocusModeInfinity));
-    const UVCCameraController::Controls expected{.whiteBalance = QCamera::WhiteBalanceCloudy,
-                                                 .zoom = 1.5f,
-                                                 .exposureCompensation = -0.5f,
-                                                 .focusMode = QCamera::FocusModeInfinity};
+    const UVCCameraController::Controls expected{.whiteBalance = QCamera::WhiteBalanceCloudy, .zoom = 1.5f, .exposureCompensation = -0.5f, .focusMode = QCamera::FocusModeInfinity};
     QCOMPARE(camera->controls(), expected);
 }
 
@@ -1249,16 +1212,12 @@ void VideoManagerTest::_testSourceFallingShortDegradesVideo_data()
     QTest::newRow("steady") << false << true << kNoRtp << 0.0 << 30.0 << 30.0 << true << false;
     QTest::newRow("losing packets") << false << true << 1.5 << 0.0 << 30.0 << 30.0 << true << true;
     QTest::newRow("dropping frames") << false << true << kNoRtp << 2.0 << 30.0 << 30.0 << true << true;
-    QTest::newRow("under three quarters of the advertised frame rate")
-        << false << true << kNoRtp << 0.0 << 22.0 << 30.0 << true << true;
-    QTest::newRow("three quarters of the advertised frame rate")
-        << false << true << kNoRtp << 0.0 << 22.5 << 30.0 << true << false;
+    QTest::newRow("under three quarters of the advertised frame rate") << false << true << kNoRtp << 0.0 << 22.0 << 30.0 << true << true;
+    QTest::newRow("three quarters of the advertised frame rate") << false << true << kNoRtp << 0.0 << 22.5 << 30.0 << true << false;
     QTest::newRow("no advertised frame rate") << false << true << kNoRtp << 0.0 << 5.0 << 0.0 << true << false;
-    QTest::newRow("not decoded, as the thermal stream with its view off")
-        << false << true << kNoRtp << 0.0 << 0.0 << 30.0 << false << false;
+    QTest::newRow("not decoded, as the thermal stream with its view off") << false << true << kNoRtp << 0.0 << 0.0 << 30.0 << false << false;
     QTest::newRow("not measured") << false << false << 1.5 << 2.0 << 0.0 << 30.0 << true << false;
-    QTest::newRow("USB camera under three quarters of its frame rate")
-        << true << true << kNoRtp << 0.0 << 20.0 << 30.0 << true << true;
+    QTest::newRow("USB camera under three quarters of its frame rate") << true << true << kNoRtp << 0.0 << 20.0 << 30.0 << true << true;
     QTest::newRow("USB camera at its frame rate") << true << true << kNoRtp << 0.0 << 30.0 << 30.0 << true << false;
 }
 
@@ -1311,8 +1270,7 @@ void VideoManagerTest::_testSourceFallingShortDegradesVideo()
 void VideoManagerTest::_testThermalPlaysOnlyWhileInUse()
 {
     VideoStreamController* const thermalStream = _videoManager->thermalStream();
-    const auto thermalInfo =
-        makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal", VIDEO_STREAM_ENCODING_H264, true);
+    const auto thermalInfo = makeStreamInfo(VIDEO_STREAM_TYPE_RTSP, "rtsp://10.0.0.1/thermal", VIDEO_STREAM_ENCODING_H264, true);
     thermalStream->setStreamInfo(thermalInfo.get());
     _settle();
     // What the manager goes by when it asks the stream's camera to transmit it.
@@ -1408,9 +1366,10 @@ void VideoManagerTest::_testStreamUriAndTransport()
     VideoStreamController* const stream = _videoManager->primaryStream();
     QSignalSpy uriSpy(stream, &VideoStreamController::uriChanged);
     _facts->set(_videoSettings->videoSource(), source);
-    Fact* const urlFact = (source == QString(VideoSettings::videoSourceRTSP))  ? _videoSettings->rtspUrl()
-                          : (source == QString(VideoSettings::videoSourceTCP)) ? _videoSettings->tcpUrl()
-                                                                               : _videoSettings->udpUrl();
+    Fact* const urlFact = (source == QString(VideoSettings::videoSourceRTSP)) ? _videoSettings->rtspUrl()
+        : (source == QString(VideoSettings::videoSourceTCP))
+        ? _videoSettings->tcpUrl()
+        : _videoSettings->udpUrl();
     _facts->set(urlFact, url);
     _settle();
 

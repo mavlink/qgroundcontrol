@@ -15,7 +15,7 @@ class MotorComponent : public VehicleComponent
     // clang-format on
 
 public:
-    explicit MotorComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent = nullptr);
+    explicit MotorComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent = nullptr);
 
     QStringList setupCompleteChangedTriggerList() const override { return QStringList(); }
     QString name() const override { return _name; }

@@ -1,10 +1,10 @@
 #pragma once
 
-#include "QGCMAVLink.h"
-
+#include <QtCore/QMap>
 #include <QtCore/QObject>
 #include <QtCore/QString>
-#include <QtCore/QMap>
+
+#include "QGCMAVLink.h"
 
 class MissionCommandUIInfo;
 
@@ -31,10 +31,10 @@ public:
 private:
     void _loadMavCmdInfoJson(const QString& jsonFilename, bool baseCommandList);
 
-    QMap<MAV_CMD, MissionCommandUIInfo*>    _infoMap;
-    QList<MAV_CMD>                          _ids;
-    QStringList                             _categories;
+    QMap<MAV_CMD, MissionCommandUIInfo*> _infoMap;
+    QList<MAV_CMD> _ids;
+    QStringList _categories;
 
-    static constexpr const char* _versionJsonKey =       "version";
-    static constexpr const char* _mavCmdInfoJsonKey =    "mavCmdInfo";
+    static constexpr const char* _versionJsonKey = "version";
+    static constexpr const char* _mavCmdInfoJsonKey = "mavCmdInfo";
 };

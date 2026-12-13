@@ -56,7 +56,8 @@ private:
         bool retryRefused;
     };
 
-    static void _requestMessageIntervalResultHandler(void* resultHandlerData, MAV_RESULT result, RequestMessageResultHandlerFailureCode_t failureCode, const mavlink_message_t& message);
+    static void _requestMessageIntervalResultHandler(void* resultHandlerData, MAV_RESULT result, RequestMessageResultHandlerFailureCode_t failureCode,
+                                                     const mavlink_message_t& message);
     static void _setMessageRateCommandResultHandler(void* resultHandlerData, int compId, const mavlink_command_ack_t& ack, MavCmdResultFailureCode_t failureCode);
 
     void _requestMessageInterval(uint8_t compId, uint16_t msgId, bool rateChanged);
@@ -64,11 +65,11 @@ private:
     void _sendQueuedMessageRate(uint8_t compId);
     bool _messageRateRefused(uint8_t compId, uint16_t msgId, int32_t rate) const;
 
-    Vehicle*                    _vehicle      = nullptr;
-    MavCommandQueue*            _commandQueue = nullptr;
-    RequestMessageCoordinator*  _reqMsgCoord  = nullptr;
+    Vehicle* _vehicle = nullptr;
+    MavCommandQueue* _commandQueue = nullptr;
+    RequestMessageCoordinator* _reqMsgCoord = nullptr;
 
-    QHash<MavCompMsgId, int32_t>   _mavlinkMsgIntervals;
+    QHash<MavCompMsgId, int32_t> _mavlinkMsgIntervals;
     QMultiHash<uint8_t, uint16_t> _unsupportedMessageIds;     ///< MESSAGE_INTERVAL queries which failed
     QHash<uint8_t, QQueue<uint16_t>> _intervalRequestQueues;  ///< Per component; the head is in flight
     QMultiHash<MavCompMsgId, int32_t> _refusedSetRates;       ///< SET_MESSAGE_INTERVAL requests which were refused

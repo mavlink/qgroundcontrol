@@ -19,7 +19,7 @@ class JoystickSettings : public SettingsGroup
     QML_UNCREATABLE("")
 
 public:
-    JoystickSettings(const QString &joystickName, int axisCount, int buttonCount, QObject* parent = nullptr);
+    JoystickSettings(const QString& joystickName, int axisCount, int buttonCount, QObject* parent = nullptr);
 
     /// QSettings group holding the settings for the named joystick
     static QString settingsGroupName(const QString& joystickName);

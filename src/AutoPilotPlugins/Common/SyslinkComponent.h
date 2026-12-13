@@ -6,7 +6,7 @@ class SyslinkComponent : public VehicleComponent
 {
     Q_OBJECT
 public:
-    explicit SyslinkComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent = nullptr);
+    explicit SyslinkComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent = nullptr);
 
     QStringList setupCompleteChangedTriggerList() const final { return QStringList(); }
     QString name() const final { return _name; }

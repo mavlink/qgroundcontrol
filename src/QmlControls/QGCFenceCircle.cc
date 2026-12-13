@@ -1,16 +1,17 @@
 #include "QGCFenceCircle.h"
+
 #include "JsonParsing.h"
 
 QGCFenceCircle::QGCFenceCircle(QObject* parent)
-    : QGCMapCircle  (parent)
-    , _inclusion    (true)
+    : QGCMapCircle(parent)
+    , _inclusion(true)
 {
     _init();
 }
 
 QGCFenceCircle::QGCFenceCircle(const QGeoCoordinate& center, double radius, bool inclusion, QObject* parent)
-    : QGCMapCircle  (center, radius, false /* showRotation */, true /* clockwiseRotation */, parent)
-    , _inclusion    (inclusion)
+    : QGCMapCircle(center, radius, false /* showRotation */, true /* clockwiseRotation */, parent)
+    , _inclusion(inclusion)
 {
     _init();
 }
@@ -69,9 +70,7 @@ bool QGCFenceCircle::loadFromJson(const QJsonObject& json, QString& errorString)
 
     const int version = json[JsonParsing::jsonVersionKey].toInt();
     if (version != _jsonCurrentVersion && version != _jsonHomeCenteredVersion) {
-        errorString = tr("GeoFence Circle only supports versions %1 and %2")
-                          .arg(_jsonCurrentVersion)
-                          .arg(_jsonHomeCenteredVersion);
+        errorString = tr("GeoFence Circle only supports versions %1 and %2").arg(_jsonCurrentVersion).arg(_jsonHomeCenteredVersion);
         return false;
     }
 

@@ -26,8 +26,7 @@ QStringList PX4CollisionComponent::searchKeywords() const
 
 QUrl PX4CollisionComponent::setupSource() const
 {
-    return QUrl::fromUserInput(
-        QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/PX4/PX4CollisionComponent.qml"));
+    return QUrl::fromUserInput(QStringLiteral("qrc:/qml/QGroundControl/AutoPilotPlugins/PX4/PX4CollisionComponent.qml"));
 }
 
 QList<VehicleSummaryItem> PX4CollisionComponent::summaryItems() const

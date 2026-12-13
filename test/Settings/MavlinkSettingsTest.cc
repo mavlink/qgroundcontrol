@@ -7,7 +7,9 @@
 #include "MavlinkSettings.h"
 
 namespace {
+
 constexpr const char* kDeprecatedNoInitialDownloadKey = "noInitialDownloadWhenFlying";
+
 }
 
 void MavlinkSettingsTest::_noInitialDownloadWhenFlyingMigration_data()

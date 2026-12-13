@@ -71,7 +71,8 @@ private:
         DownloadEmptyNotDirtyForSave,
     };
 
-    enum DirtyState {
+    enum DirtyState
+    {
         DirtyStateFalse,
         DirtyStateTrue,
         DirtyStateUnchanged

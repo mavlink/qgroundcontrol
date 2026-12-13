@@ -1,11 +1,11 @@
 #pragma once
 
-#include "BluetoothConfiguration.h"
-#include "LinkInterface.h"
+#include <atomic>
 
 #include <QtCore/QPointer>
 
-#include <atomic>
+#include "BluetoothConfiguration.h"
+#include "LinkInterface.h"
 
 class BluetoothWorker;
 class QThread;
@@ -15,19 +15,19 @@ class BluetoothLink : public LinkInterface
     Q_OBJECT
 
 public:
-    explicit BluetoothLink(SharedLinkConfigurationPtr &config, QObject *parent = nullptr);
+    explicit BluetoothLink(SharedLinkConfigurationPtr& config, QObject* parent = nullptr);
     ~BluetoothLink() override;
 
     bool isConnected() const override;
     void disconnect() override;
 
 private slots:
-    void _writeBytes(const QByteArray &bytes) override;
+    void _writeBytes(const QByteArray& bytes) override;
     void _onConnected();
     void _onDisconnected();
-    void _onErrorOccurred(const QString &errorString);
-    void _onDataReceived(const QByteArray &data);
-    void _onDataSent(const QByteArray &data);
+    void _onErrorOccurred(const QString& errorString);
+    void _onDataReceived(const QByteArray& data);
+    void _onDataSent(const QByteArray& data);
     void _onRssiUpdated(qint16 rssi);
 
 private:
@@ -35,7 +35,7 @@ private:
     void _checkPermission();
     void _handlePermissionStatus(Qt::PermissionStatus permissionStatus);
 
-    BluetoothConfiguration *_bluetoothConfig = nullptr;
+    BluetoothConfiguration* _bluetoothConfig = nullptr;
     QPointer<BluetoothWorker> _worker;
     QPointer<QThread> _workerThread;
     std::atomic<bool> _connectedCache{false};

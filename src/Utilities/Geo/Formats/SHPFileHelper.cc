@@ -1,6 +1,4 @@
 #include "SHPFileHelper.h"
-#include "QGCGeo.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QFile>
@@ -8,151 +6,154 @@
 #include <QtCore/QScopeGuard>
 #include <QtCore/QTextStream>
 
+#include "QGCGeo.h"
+#include "QGCLoggingCategory.h"
 #include "shapefil.h"
 
 QGC_LOGGING_CATEGORY(SHPFileHelperLog, "Utilities.SHPFileHelper")
 
 namespace {
-    constexpr const char *_errorPrefix = QT_TRANSLATE_NOOP("SHPFileHelper", "SHP file load failed. %1");
 
-    // QFile-based hooks for shapelib to support Qt Resource System (qrc:/) paths.
-    // This allows loading shapefiles embedded in the application binary.
+constexpr const char* _errorPrefix = QT_TRANSLATE_NOOP("SHPFileHelper", "SHP file load failed. %1");
 
-    SAFile qfileOpen(const char *filename, const char *access, void *pvUserData)
-    {
-        Q_UNUSED(pvUserData);
+// QFile-based hooks for shapelib to support Qt Resource System (qrc:/) paths.
+// This allows loading shapefiles embedded in the application binary.
 
-        if (!filename || !access) {
-            qCWarning(SHPFileHelperLog) << "QFile open called with null filename or access mode";
-            return nullptr;
-        }
-
-        // Only support read mode - shapefiles are read-only in QGC
-        if (access[0] != 'r') {
-            qCWarning(SHPFileHelperLog) << "QFile hooks only support read mode, requested:" << access;
-            return nullptr;
-        }
-
-        auto *file = new QFile(QString::fromUtf8(filename));
-        if (!file->open(QIODevice::ReadOnly)) {
-            qCWarning(SHPFileHelperLog) << "Failed to open file:" << filename << file->errorString();
-            delete file;
-            return nullptr;
-        }
-
-        return reinterpret_cast<SAFile>(file);
-    }
-
-    SAOffset qfileRead(void *p, SAOffset size, SAOffset nmemb, SAFile file)
-    {
-        if (!file || !p || size == 0) {
-            return 0;
-        }
-        auto *qfile = reinterpret_cast<QFile *>(file);
-        const qint64 bytesRequested = static_cast<qint64>(size) * static_cast<qint64>(nmemb);
-        const qint64 bytesRead = qfile->read(static_cast<char *>(p), bytesRequested);
-        if (bytesRead < 0) {
-            return 0;
-        }
-        return static_cast<SAOffset>(bytesRead / static_cast<qint64>(size));
-    }
-
-    SAOffset qfileWrite(const void *p, SAOffset size, SAOffset nmemb, SAFile file)
-    {
-        Q_UNUSED(p);
-        Q_UNUSED(size);
-        Q_UNUSED(nmemb);
-        Q_UNUSED(file);
-        qCWarning(SHPFileHelperLog) << "QFile write not supported - shapefiles are read-only in QGC";
-        return 0;
-    }
-
-    SAOffset qfileSeek(SAFile file, SAOffset offset, int whence)
-    {
-        if (!file) {
-            return -1;
-        }
-        auto *qfile = reinterpret_cast<QFile *>(file);
-        qint64 newPos = 0;
-
-        switch (whence) {
-        case SEEK_SET:
-            newPos = static_cast<qint64>(offset);
-            break;
-        case SEEK_CUR:
-            newPos = qfile->pos() + static_cast<qint64>(offset);
-            break;
-        case SEEK_END:
-            newPos = qfile->size() + static_cast<qint64>(offset);
-            break;
-        default:
-            return -1;
-        }
-
-        if (newPos < 0) {
-            return -1;
-        }
-
-        return qfile->seek(newPos) ? 0 : -1;
-    }
-
-    SAOffset qfileTell(SAFile file)
-    {
-        if (!file) {
-            return 0;
-        }
-        auto *qfile = reinterpret_cast<QFile *>(file);
-        return static_cast<SAOffset>(qfile->pos());
-    }
-
-    int qfileFlush(SAFile file)
-    {
-        Q_UNUSED(file);
-        // No-op for read-only files
-        return 0;
-    }
-
-    int qfileClose(SAFile file)
-    {
-        if (!file) {
-            return 0;
-        }
-        auto *qfile = reinterpret_cast<QFile *>(file);
-        qfile->close();
-        delete qfile;
-        return 0;
-    }
-
-    void setupQFileHooks(SAHooks *hooks)
-    {
-        SASetupDefaultHooks(hooks);
-        hooks->FOpen = qfileOpen;
-        hooks->FRead = qfileRead;
-        hooks->FWrite = qfileWrite;
-        hooks->FSeek = qfileSeek;
-        hooks->FTell = qfileTell;
-        hooks->FFlush = qfileFlush;
-        hooks->FClose = qfileClose;
-        hooks->Error = [](const char *message) {
-            qCWarning(SHPFileHelperLog) << "SHP Error:" << message;
-        };
-    }
-}
-
-namespace SHPFileHelper
+SAFile qfileOpen(const char* filename, const char* access, void* pvUserData)
 {
-    /// Validates the specified SHP file is truly a SHP file and is in the format we understand.
-    ///     @param utmZone[out] Zone for UTM shape, 0 for lat/lon shape
-    ///     @param utmSouthernHemisphere[out] true/false for UTM hemisphere
-    /// @return true: Valid supported SHP file found, false: Invalid or unsupported file found
-    bool _validateSHPFiles(const QString &shpFile, int *utmZone, bool *utmSouthernHemisphere, QString &errorString);
+    Q_UNUSED(pvUserData);
 
-    /// @param utmZone[out] Zone for UTM shape, 0 for lat/lon shape
-    /// @param utmSouthernHemisphere[out] true/false for UTM hemisphere
-    SHPHandle _loadShape(const QString &shpFile, int *utmZone, bool *utmSouthernHemisphere, QString &errorString);
+    if (!filename || !access) {
+        qCWarning(SHPFileHelperLog) << "QFile open called with null filename or access mode";
+        return nullptr;
+    }
+
+    // Only support read mode - shapefiles are read-only in QGC
+    if (access[0] != 'r') {
+        qCWarning(SHPFileHelperLog) << "QFile hooks only support read mode, requested:" << access;
+        return nullptr;
+    }
+
+    auto* file = new QFile(QString::fromUtf8(filename));
+    if (!file->open(QIODevice::ReadOnly)) {
+        qCWarning(SHPFileHelperLog) << "Failed to open file:" << filename << file->errorString();
+        delete file;
+        return nullptr;
+    }
+
+    return reinterpret_cast<SAFile>(file);
 }
 
-bool SHPFileHelper::_validateSHPFiles(const QString &shpFile, int *utmZone, bool *utmSouthernHemisphere, QString &errorString)
+SAOffset qfileRead(void* p, SAOffset size, SAOffset nmemb, SAFile file)
+{
+    if (!file || !p || size == 0) {
+        return 0;
+    }
+    auto* qfile = reinterpret_cast<QFile*>(file);
+    const qint64 bytesRequested = static_cast<qint64>(size) * static_cast<qint64>(nmemb);
+    const qint64 bytesRead = qfile->read(static_cast<char*>(p), bytesRequested);
+    if (bytesRead < 0) {
+        return 0;
+    }
+    return static_cast<SAOffset>(bytesRead / static_cast<qint64>(size));
+}
+
+SAOffset qfileWrite(const void* p, SAOffset size, SAOffset nmemb, SAFile file)
+{
+    Q_UNUSED(p);
+    Q_UNUSED(size);
+    Q_UNUSED(nmemb);
+    Q_UNUSED(file);
+    qCWarning(SHPFileHelperLog) << "QFile write not supported - shapefiles are read-only in QGC";
+    return 0;
+}
+
+SAOffset qfileSeek(SAFile file, SAOffset offset, int whence)
+{
+    if (!file) {
+        return -1;
+    }
+    auto* qfile = reinterpret_cast<QFile*>(file);
+    qint64 newPos = 0;
+
+    switch (whence) {
+    case SEEK_SET:
+        newPos = static_cast<qint64>(offset);
+        break;
+    case SEEK_CUR:
+        newPos = qfile->pos() + static_cast<qint64>(offset);
+        break;
+    case SEEK_END:
+        newPos = qfile->size() + static_cast<qint64>(offset);
+        break;
+    default:
+        return -1;
+    }
+
+    if (newPos < 0) {
+        return -1;
+    }
+
+    return qfile->seek(newPos) ? 0 : -1;
+}
+
+SAOffset qfileTell(SAFile file)
+{
+    if (!file) {
+        return 0;
+    }
+    auto* qfile = reinterpret_cast<QFile*>(file);
+    return static_cast<SAOffset>(qfile->pos());
+}
+
+int qfileFlush(SAFile file)
+{
+    Q_UNUSED(file);
+    // No-op for read-only files
+    return 0;
+}
+
+int qfileClose(SAFile file)
+{
+    if (!file) {
+        return 0;
+    }
+    auto* qfile = reinterpret_cast<QFile*>(file);
+    qfile->close();
+    delete qfile;
+    return 0;
+}
+
+void setupQFileHooks(SAHooks* hooks)
+{
+    SASetupDefaultHooks(hooks);
+    hooks->FOpen = qfileOpen;
+    hooks->FRead = qfileRead;
+    hooks->FWrite = qfileWrite;
+    hooks->FSeek = qfileSeek;
+    hooks->FTell = qfileTell;
+    hooks->FFlush = qfileFlush;
+    hooks->FClose = qfileClose;
+    hooks->Error = [](const char* message) { qCWarning(SHPFileHelperLog) << "SHP Error:" << message; };
+}
+
+}  // namespace
+
+namespace SHPFileHelper {
+
+/// Validates the specified SHP file is truly a SHP file and is in the format we understand.
+///     @param utmZone[out] Zone for UTM shape, 0 for lat/lon shape
+///     @param utmSouthernHemisphere[out] true/false for UTM hemisphere
+/// @return true: Valid supported SHP file found, false: Invalid or unsupported file found
+bool _validateSHPFiles(const QString& shpFile, int* utmZone, bool* utmSouthernHemisphere, QString& errorString);
+
+/// @param utmZone[out] Zone for UTM shape, 0 for lat/lon shape
+/// @param utmSouthernHemisphere[out] true/false for UTM hemisphere
+SHPHandle _loadShape(const QString& shpFile, int* utmZone, bool* utmSouthernHemisphere, QString& errorString);
+
+}  // namespace SHPFileHelper
+
+bool SHPFileHelper::_validateSHPFiles(const QString& shpFile, int* utmZone, bool* utmSouthernHemisphere, QString& errorString)
 {
     *utmZone = 0;
     errorString.clear();
@@ -170,7 +171,8 @@ bool SHPFileHelper::_validateSHPFiles(const QString &shpFile, int *utmZone, bool
     }
 
     if (!prjFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        errorString = QCoreApplication::translate("SHPFileHelper", _errorPrefix).arg(QCoreApplication::translate("SHPFileHelper", "PRJ file open failed: %1").arg(prjFile.errorString()));
+        errorString =
+            QCoreApplication::translate("SHPFileHelper", _errorPrefix).arg(QCoreApplication::translate("SHPFileHelper", "PRJ file open failed: %1").arg(prjFile.errorString()));
         return false;
     }
 
@@ -192,7 +194,8 @@ bool SHPFileHelper::_validateSHPFiles(const QString &shpFile, int *utmZone, bool
         }
 
         if (*utmZone == 0) {
-            errorString = QCoreApplication::translate("SHPFileHelper", _errorPrefix).arg(QCoreApplication::translate("SHP", "UTM projection is not in supported format. Must be PROJCS[\"WGS_1984_UTM_Zone_##N/S"));
+            errorString = QCoreApplication::translate("SHPFileHelper", _errorPrefix)
+                              .arg(QCoreApplication::translate("SHP", "UTM projection is not in supported format. Must be PROJCS[\"WGS_1984_UTM_Zone_##N/S"));
         }
     } else {
         // Extract projection name from WKT for error reporting
@@ -205,19 +208,24 @@ bool SHPFileHelper::_validateSHPFiles(const QString &shpFile, int *utmZone, bool
         }
 
         if (!projectionName.isEmpty()) {
-            errorString = QCoreApplication::translate("SHPFileHelper", _errorPrefix).arg(
-                QCoreApplication::translate("SHP", "Unsupported projection: %1. Supported projections are: WGS84 (GEOGCS[\"GCS_WGS_1984\"]) and UTM (PROJCS[\"WGS_1984_UTM_Zone_##N/S\"]). Convert your shapefile to WGS84 using QGIS or ogr2ogr.")
-                .arg(projectionName));
+            errorString = QCoreApplication::translate("SHPFileHelper", _errorPrefix)
+                              .arg(QCoreApplication::translate("SHP",
+                                                               "Unsupported projection: %1. Supported projections are: WGS84 (GEOGCS[\"GCS_WGS_1984\"]) and UTM "
+                                                               "(PROJCS[\"WGS_1984_UTM_Zone_##N/S\"]). Convert your shapefile to WGS84 using QGIS or ogr2ogr.")
+                                       .arg(projectionName));
         } else {
-            errorString = QCoreApplication::translate("SHPFileHelper", _errorPrefix).arg(
-                QCoreApplication::translate("SHP", "Unable to parse projection from PRJ file. Supported projections are: WGS84 (GEOGCS[\"GCS_WGS_1984\"]) and UTM (PROJCS[\"WGS_1984_UTM_Zone_##N/S\"])."));
+            errorString =
+                QCoreApplication::translate("SHPFileHelper", _errorPrefix)
+                    .arg(QCoreApplication::translate(
+                        "SHP",
+                        "Unable to parse projection from PRJ file. Supported projections are: WGS84 (GEOGCS[\"GCS_WGS_1984\"]) and UTM (PROJCS[\"WGS_1984_UTM_Zone_##N/S\"])."));
         }
     }
 
     return errorString.isEmpty();
 }
 
-SHPHandle SHPFileHelper::_loadShape(const QString &shpFile, int *utmZone, bool *utmSouthernHemisphere, QString &errorString)
+SHPHandle SHPFileHelper::_loadShape(const QString& shpFile, int* utmZone, bool* utmSouthernHemisphere, QString& errorString)
 {
     errorString.clear();
 
@@ -237,7 +245,7 @@ SHPHandle SHPFileHelper::_loadShape(const QString &shpFile, int *utmZone, bool *
     return shpHandle;
 }
 
-ShapeFileHelper::ShapeType SHPFileHelper::determineShapeType(const QString &shpFile, QString &errorString)
+ShapeFileHelper::ShapeType SHPFileHelper::determineShapeType(const QString& shpFile, QString& errorString)
 {
     using ShapeType = ShapeFileHelper::ShapeType;
 
@@ -274,7 +282,7 @@ ShapeFileHelper::ShapeType SHPFileHelper::determineShapeType(const QString &shpF
     return shapeType;
 }
 
-int SHPFileHelper::getEntityCount(const QString &shpFile, QString &errorString)
+int SHPFileHelper::getEntityCount(const QString& shpFile, QString& errorString)
 {
     errorString.clear();
 
@@ -292,7 +300,7 @@ int SHPFileHelper::getEntityCount(const QString &shpFile, QString &errorString)
     return cEntities;
 }
 
-bool SHPFileHelper::loadPolygonsFromFile(const QString &shpFile, QList<QList<QGeoCoordinate>> &polygons, QString &errorString, double filterMeters)
+bool SHPFileHelper::loadPolygonsFromFile(const QString& shpFile, QList<QList<QGeoCoordinate>>& polygons, QString& errorString, double filterMeters)
 {
     int utmZone = 0;
     bool utmSouthernHemisphere = false;
@@ -302,7 +310,9 @@ bool SHPFileHelper::loadPolygonsFromFile(const QString &shpFile, QList<QList<QGe
     polygons.clear();
 
     auto cleanup = qScopeGuard([&]() {
-        if (shpHandle) SHPClose(shpHandle);
+        if (shpHandle) {
+            SHPClose(shpHandle);
+        }
     });
 
     shpHandle = SHPFileHelper::_loadShape(shpFile, &utmZone, &utmSouthernHemisphere, errorString);
@@ -314,14 +324,15 @@ bool SHPFileHelper::loadPolygonsFromFile(const QString &shpFile, QList<QList<QGe
     int cEntities, shapeType;
     SHPGetInfo(shpHandle, &cEntities, &shapeType, nullptr, nullptr);
     if (shapeType != SHPT_POLYGON && shapeType != SHPT_POLYGONZ) {
-        errorString = QCoreApplication::translate("SHPFileHelper", _errorPrefix).arg(QCoreApplication::translate("SHPFileHelper", "File contains %1, expected Polygon.").arg(SHPTypeName(shapeType)));
+        errorString = QCoreApplication::translate("SHPFileHelper", _errorPrefix)
+                          .arg(QCoreApplication::translate("SHPFileHelper", "File contains %1, expected Polygon.").arg(SHPTypeName(shapeType)));
         return false;
     }
 
     const bool hasAltitude = (shapeType == SHPT_POLYGONZ);
 
     for (int entityIdx = 0; entityIdx < cEntities; entityIdx++) {
-        SHPObject *shpObject = SHPReadObject(shpHandle, entityIdx);
+        SHPObject* shpObject = SHPReadObject(shpHandle, entityIdx);
         if (!shpObject) {
             qCWarning(SHPFileHelperLog) << "Failed to read polygon entity" << entityIdx;
             continue;
@@ -337,8 +348,7 @@ bool SHPFileHelper::loadPolygonsFromFile(const QString &shpFile, QList<QList<QGe
         // outer boundary is what matters for mission planning.
         const int firstPartEnd = (shpObject->nParts > 1) ? shpObject->panPartStart[1] : shpObject->nVertices;
         if (shpObject->nParts > 1) {
-            qCDebug(SHPFileHelperLog) << "Polygon entity" << entityIdx << "has" << shpObject->nParts
-                                      << "parts; using outer ring only (" << firstPartEnd << "vertices)";
+            qCDebug(SHPFileHelperLog) << "Polygon entity" << entityIdx << "has" << shpObject->nParts << "parts; using outer ring only (" << firstPartEnd << "vertices)";
         }
 
         QList<QGeoCoordinate> vertices;
@@ -388,8 +398,7 @@ bool SHPFileHelper::loadPolygonsFromFile(const QString &shpFile, QList<QList<QGe
             // If the original polygon had an explicit closure vertex, remove a single trailing
             // duplicate after filtering, but do not strip distinct vertices that merely happen
             // to be within filterMeters of the first.
-            if (hadExplicitClosure && vertices.count() > 3 &&
-                vertices.last().distanceTo(firstVertex) < kClosureThreshold) {
+            if (hadExplicitClosure && vertices.count() > 3 && vertices.last().distanceTo(firstVertex) < kClosureThreshold) {
                 vertices.removeLast();
             }
         }
@@ -405,7 +414,7 @@ bool SHPFileHelper::loadPolygonsFromFile(const QString &shpFile, QList<QList<QGe
     return true;
 }
 
-bool SHPFileHelper::loadPolylinesFromFile(const QString &shpFile, QList<QList<QGeoCoordinate>> &polylines, QString &errorString, double filterMeters)
+bool SHPFileHelper::loadPolylinesFromFile(const QString& shpFile, QList<QList<QGeoCoordinate>>& polylines, QString& errorString, double filterMeters)
 {
     int utmZone = 0;
     bool utmSouthernHemisphere = false;
@@ -415,7 +424,9 @@ bool SHPFileHelper::loadPolylinesFromFile(const QString &shpFile, QList<QList<QG
     polylines.clear();
 
     auto cleanup = qScopeGuard([&]() {
-        if (shpHandle) SHPClose(shpHandle);
+        if (shpHandle) {
+            SHPClose(shpHandle);
+        }
     });
 
     shpHandle = SHPFileHelper::_loadShape(shpFile, &utmZone, &utmSouthernHemisphere, errorString);
@@ -427,14 +438,15 @@ bool SHPFileHelper::loadPolylinesFromFile(const QString &shpFile, QList<QList<QG
     int cEntities, shapeType;
     SHPGetInfo(shpHandle, &cEntities, &shapeType, nullptr, nullptr);
     if (shapeType != SHPT_ARC && shapeType != SHPT_ARCZ) {
-        errorString = QCoreApplication::translate("SHPFileHelper", _errorPrefix).arg(QCoreApplication::translate("SHPFileHelper", "File contains %1, expected Arc.").arg(SHPTypeName(shapeType)));
+        errorString = QCoreApplication::translate("SHPFileHelper", _errorPrefix)
+                          .arg(QCoreApplication::translate("SHPFileHelper", "File contains %1, expected Arc.").arg(SHPTypeName(shapeType)));
         return false;
     }
 
     const bool hasAltitude = (shapeType == SHPT_ARCZ);
 
     for (int entityIdx = 0; entityIdx < cEntities; entityIdx++) {
-        SHPObject *shpObject = SHPReadObject(shpHandle, entityIdx);
+        SHPObject* shpObject = SHPReadObject(shpHandle, entityIdx);
         if (!shpObject) {
             qCWarning(SHPFileHelperLog) << "Failed to read polyline entity" << entityIdx;
             continue;
@@ -446,8 +458,7 @@ bool SHPFileHelper::loadPolylinesFromFile(const QString &shpFile, QList<QList<QG
         // Each part in a multi-part polyline is typically a separate disconnected segment.
         const int firstPartEnd = (shpObject->nParts > 1) ? shpObject->panPartStart[1] : shpObject->nVertices;
         if (shpObject->nParts > 1) {
-            qCDebug(SHPFileHelperLog) << "Polyline entity" << entityIdx << "has" << shpObject->nParts
-                                      << "parts; using first part only (" << firstPartEnd << "vertices)";
+            qCDebug(SHPFileHelperLog) << "Polyline entity" << entityIdx << "has" << shpObject->nParts << "parts; using first part only (" << firstPartEnd << "vertices)";
         }
 
         QList<QGeoCoordinate> vertices;
@@ -479,8 +490,8 @@ bool SHPFileHelper::loadPolylinesFromFile(const QString &shpFile, QList<QList<QG
         if (filterMeters > 0) {
             int i = 0;
             while (i < (vertices.count() - 1)) {
-                if ((vertices.count() > 2) && (vertices[i].distanceTo(vertices[i+1]) < filterMeters)) {
-                    vertices.removeAt(i+1);
+                if ((vertices.count() > 2) && (vertices[i].distanceTo(vertices[i + 1]) < filterMeters)) {
+                    vertices.removeAt(i + 1);
                 } else {
                     i++;
                 }
@@ -498,7 +509,7 @@ bool SHPFileHelper::loadPolylinesFromFile(const QString &shpFile, QList<QList<QG
     return true;
 }
 
-bool SHPFileHelper::loadPointsFromFile(const QString &shpFile, QList<QGeoCoordinate> &points, QString &errorString)
+bool SHPFileHelper::loadPointsFromFile(const QString& shpFile, QList<QGeoCoordinate>& points, QString& errorString)
 {
     int utmZone = 0;
     bool utmSouthernHemisphere = false;
@@ -508,7 +519,9 @@ bool SHPFileHelper::loadPointsFromFile(const QString &shpFile, QList<QGeoCoordin
     points.clear();
 
     auto cleanup = qScopeGuard([&]() {
-        if (shpHandle) SHPClose(shpHandle);
+        if (shpHandle) {
+            SHPClose(shpHandle);
+        }
     });
 
     shpHandle = SHPFileHelper::_loadShape(shpFile, &utmZone, &utmSouthernHemisphere, errorString);
@@ -520,14 +533,15 @@ bool SHPFileHelper::loadPointsFromFile(const QString &shpFile, QList<QGeoCoordin
     int cEntities, shapeType;
     SHPGetInfo(shpHandle, &cEntities, &shapeType, nullptr, nullptr);
     if (shapeType != SHPT_POINT && shapeType != SHPT_POINTZ) {
-        errorString = QCoreApplication::translate("SHPFileHelper", _errorPrefix).arg(QCoreApplication::translate("SHPFileHelper", "File contains %1, expected Point.").arg(SHPTypeName(shapeType)));
+        errorString = QCoreApplication::translate("SHPFileHelper", _errorPrefix)
+                          .arg(QCoreApplication::translate("SHPFileHelper", "File contains %1, expected Point.").arg(SHPTypeName(shapeType)));
         return false;
     }
 
     const bool hasAltitude = (shapeType == SHPT_POINTZ);
 
     for (int entityIdx = 0; entityIdx < cEntities; entityIdx++) {
-        SHPObject *shpObject = SHPReadObject(shpHandle, entityIdx);
+        SHPObject* shpObject = SHPReadObject(shpHandle, entityIdx);
         if (!shpObject) {
             qCWarning(SHPFileHelperLog) << "Failed to read point entity" << entityIdx;
             continue;

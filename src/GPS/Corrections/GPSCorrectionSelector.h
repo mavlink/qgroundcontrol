@@ -46,8 +46,7 @@ public:
     void endSource(GPSCorrectionSettings::CorrectionSource source, qint64 now);
     /// Offers one valid RTCM frame of a begun source; the stream is @a instance within the source. Returns whether the
     /// frame is fresh and from the selected stream, so it is to be sent.
-    bool submit(GPSCorrectionSettings::CorrectionSource source, const QString& instance, qint64 receivedAtMs,
-                qint64 now);
+    bool submit(GPSCorrectionSettings::CorrectionSource source, const QString& instance, qint64 receivedAtMs, qint64 now);
     void shutdown();
 
     /// Whether any source is begun.

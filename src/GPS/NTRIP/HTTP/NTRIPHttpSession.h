@@ -39,8 +39,7 @@ public:
     static constexpr qint64 READ_CHUNK_BYTES = 16 * 1024;
     static constexpr std::chrono::milliseconds ERROR_BODY_TIMEOUT{250};
 
-    explicit NTRIPHttpSession(QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr,
-                              NTRIPHttpPurpose purpose = NTRIPHttpPurpose::Corrections);
+    explicit NTRIPHttpSession(QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr, NTRIPHttpPurpose purpose = NTRIPHttpPurpose::Corrections);
 
     /// Connects once and sends the request of the session's purpose when connected; later calls are ignored. Returns
     /// why @a config cannot build a request, without connecting, or empty.

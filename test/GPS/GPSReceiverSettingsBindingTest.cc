@@ -51,8 +51,7 @@ void GPSReceiverSettingsBindingTest::_capabilitiesFor()
     GPSReceiver receiver;
     // The passive family is selected by role, so a passive receiver's manufacturer does not matter.
     const bool passive = manufacturer == kPassiveManufacturer;
-    const auto caps =
-        receiver.capabilitiesFor(passive ? RTKSettings::Passive : RTKSettings::ConfiguredBase, manufacturer);
+    const auto caps = receiver.capabilitiesFor(passive ? RTKSettings::Passive : RTKSettings::ConfiguredBase, manufacturer);
     QCOMPARE(caps.passive, passive);
     QCOMPARE(caps.rtkBase, rtkBase);
     QCOMPARE(caps.receiverAveraging, receiverAveraging);
@@ -111,13 +110,10 @@ void GPSReceiverSettingsBindingTest::_receiverSettingsMapping()
     const auto& config = harness.workers.current()->capturedConfig();
     QCOMPARE(config.baudRate, uint32_t(GPSTransport::BRIDGE_BAUDRATE));
     QVERIFY(!config.allowPersistentChanges);
-    const GPSBaseStationConfig::Mode expected =
-        baseMode == 1 ? GPSBaseStationConfig::Mode{GPSBaseStationConfig::Fixed{
-                            .position = {.latitudeDegrees = 47.5, .longitudeDegrees = 8.25, .altitudeMeters = 512.0f},
-                            .accuracyMeters = 1.5f}}
-        : baseMode == 2
-            ? GPSBaseStationConfig::Mode{GPSBaseStationConfig::ReceiverAveraging{.maximumDuration = 321s}}
-            : GPSBaseStationConfig::Mode{GPSBaseStationConfig::SurveyIn{.accuracyMeters = 1.75, .duration = 195s}};
+    const GPSBaseStationConfig::Mode expected = baseMode == 1
+        ? GPSBaseStationConfig::Mode{GPSBaseStationConfig::Fixed{.position = {.latitudeDegrees = 47.5, .longitudeDegrees = 8.25, .altitudeMeters = 512.0f}, .accuracyMeters = 1.5f}}
+        : baseMode == 2 ? GPSBaseStationConfig::Mode{GPSBaseStationConfig::ReceiverAveraging{.maximumDuration = 321s}}
+                        : GPSBaseStationConfig::Mode{GPSBaseStationConfig::SurveyIn{.accuracyMeters = 1.75, .duration = 195s}};
     QVERIFY(config.base.mode == expected);
     // Automatic keeps the compact MSM4 option until detection, which falls back to MSM7 on receivers without it.
     QVERIFY(config.base.compactObservations);
@@ -135,25 +131,22 @@ void GPSReceiverSettingsBindingTest::_configurationDiagnosticRetained_data()
         const char* name;
         GPSConnectionError error;
         QString detail;
-    } cases[] = {{"provisioning-mismatch", GPSConnectionError::ConfigFailed,
-                  QStringLiteral("Requested base settings differ from receiver readback.")},
-                 {"possibly-persisted", GPSConnectionError::ConfigFailed,
-                  QStringLiteral("Settings may have been saved, but reconnect failed.")},
-                 {"empty-fallback", GPSConnectionError::ConfigFailed, QString()},
-                 // Flash-save advice is for auto-connect; a manual connection reports a refusal like any failure.
-                 {"consent-refused", GPSConnectionError::ConsentRequired,
-                  QStringLiteral("LG290P role mismatch: save the requested base role externally")}};
+    } cases[] = {
+        {"provisioning-mismatch", GPSConnectionError::ConfigFailed, QStringLiteral("Requested base settings differ from receiver readback.")},
+        {"possibly-persisted", GPSConnectionError::ConfigFailed, QStringLiteral("Settings may have been saved, but reconnect failed.")},
+        {"empty-fallback", GPSConnectionError::ConfigFailed, QString()},
+        // Flash-save advice is for auto-connect; a manual connection reports a refusal like any failure.
+        {"consent-refused", GPSConnectionError::ConsentRequired, QStringLiteral("LG290P role mismatch: save the requested base role externally")},
+    };
 
     for (const auto& [name, error, detail] : cases) {
-        const QString reported =
-            detail.isEmpty()
-                ? GPSReceiver::tr("Receiver configuration failed. Check the receiver type, baud rate, and base mode.")
-                : GPSReceiver::tr("Receiver configuration failed: %1").arg(detail);
+        const QString reported = detail.isEmpty()
+            ? GPSReceiver::tr("Receiver configuration failed. Check the receiver type, baud rate, and base mode.")
+            : GPSReceiver::tr("Receiver configuration failed: %1").arg(detail);
         // Only a connection that reached the receiver is retried, as Connect automatically is on by default.
-        const QString retried =
-            detail.isEmpty()
-                ? GPSReceiver::tr("Receiver configuration failed. Reconnecting automatically.")
-                : GPSReceiver::tr("Receiver configuration failed: %1. Reconnecting automatically.").arg(detail);
+        const QString retried = detail.isEmpty()
+            ? GPSReceiver::tr("Receiver configuration failed. Reconnecting automatically.")
+            : GPSReceiver::tr("Receiver configuration failed: %1. Reconnecting automatically.").arg(detail);
         QTest::addRow("first-attempt-%s", name) << QStringLiteral("first-attempt") << error << detail << reported;
         QTest::addRow("reconnecting-%s", name) << QStringLiteral("reconnecting") << error << detail << retried;
     }
@@ -181,8 +174,7 @@ void GPSReceiverSettingsBindingTest::_configurationDiagnosticRetained()
     receiver.setConnectionError(QStringLiteral("An earlier configuration error"));
     QSignalSpy messages(&receiver, &GPSReceiver::errorMessageChanged);
     expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg,
-                     QRegularExpression(reconnecting ? QStringLiteral("GPS receiver session ended")
-                                                     : QStringLiteral("GPS receiver did not accept configuration")));
+                     QRegularExpression(reconnecting ? QStringLiteral("GPS receiver session ended") : QStringLiteral("GPS receiver did not accept configuration")));
     worker->fail(error, detail);
     verifyExpectedLogMessage();
     QCOMPARE(messages.size(), 1);
@@ -314,8 +306,7 @@ void GPSReceiverSettingsBindingTest::_persistentConsentScope_data()
     QTest::addColumn<QString>("setting");
     QTest::addColumn<bool>("keepsConsent");
     // The permission covers one receiver, connection and base selection.
-    for (const auto* setting : {"serial-device", "baud-rate", "base-mode", "manufacturer", "role", "connection-type",
-                                "tcp-host", "tcp-port", "udp-port"}) {
+    for (const auto* setting : {"serial-device", "baud-rate", "base-mode", "manufacturer", "role", "connection-type", "tcp-host", "tcp-port", "udp-port"}) {
         QTest::newRow(setting) << QString::fromLatin1(setting) << false;
     }
     QTest::newRow("survey-accuracy") << QStringLiteral("survey-accuracy") << true;
@@ -411,10 +402,8 @@ void GPSReceiverSettingsBindingTest::_effectiveConnection_data()
     const int serial = RTKSettings::Serial;
 #endif
     QTest::newRow("base-serial") << int(RTKSettings::ConfiguredBase) << int(RTKSettings::Serial) << serial << true;
-    QTest::newRow("base-tcp") << int(RTKSettings::ConfiguredBase) << int(RTKSettings::Tcp) << int(RTKSettings::Tcp)
-                              << true;
-    QTest::newRow("base-udp") << int(RTKSettings::ConfiguredBase) << int(RTKSettings::Udp) << int(RTKSettings::Udp)
-                              << false;
+    QTest::newRow("base-tcp") << int(RTKSettings::ConfiguredBase) << int(RTKSettings::Tcp) << int(RTKSettings::Tcp) << true;
+    QTest::newRow("base-udp") << int(RTKSettings::ConfiguredBase) << int(RTKSettings::Udp) << int(RTKSettings::Udp) << false;
     QTest::newRow("passive-udp") << int(RTKSettings::Passive) << int(RTKSettings::Udp) << int(RTKSettings::Udp) << true;
     QTest::newRow("unknown-type") << int(RTKSettings::ConfiguredBase) << 7 << serial << true;
 }
@@ -494,17 +483,12 @@ void GPSReceiverSettingsBindingTest::_settingsLogRedactsSecrets_data()
     QTest::addColumn<bool>("redacted");
     NTRIPSettings* const ntrip = SettingsManager::instance()->ntripSettings();
     RTKSettings* const rtk = SettingsManager::instance()->rtkSettings();
-    QTest::newRow("ntrip-password") << ntrip->ntripPassword() << QVariant(QStringLiteral("private-password"))
-                                    << QVariant(QStringLiteral("changed-password")) << true;
-    QTest::newRow("ntrip-mountpoint") << ntrip->ntripMountpoint() << QVariant(QStringLiteral("MOUNT"))
-                                      << QVariant(QStringLiteral("OTHER")) << false;
-    QTest::newRow("base-latitude") << rtk->fixedBasePositionLatitude() << QVariant(12.3456789) << QVariant(12.5678)
-                                   << true;
-    QTest::newRow("base-longitude") << rtk->fixedBasePositionLongitude() << QVariant(98.7654321) << QVariant(98.1234)
-                                    << true;
+    QTest::newRow("ntrip-password") << ntrip->ntripPassword() << QVariant(QStringLiteral("private-password")) << QVariant(QStringLiteral("changed-password")) << true;
+    QTest::newRow("ntrip-mountpoint") << ntrip->ntripMountpoint() << QVariant(QStringLiteral("MOUNT")) << QVariant(QStringLiteral("OTHER")) << false;
+    QTest::newRow("base-latitude") << rtk->fixedBasePositionLatitude() << QVariant(12.3456789) << QVariant(12.5678) << true;
+    QTest::newRow("base-longitude") << rtk->fixedBasePositionLongitude() << QVariant(98.7654321) << QVariant(98.1234) << true;
     QTest::newRow("base-altitude") << rtk->fixedBasePositionAltitude() << QVariant(543.21) << QVariant(432.1) << true;
-    QTest::newRow("base-mode") << rtk->useFixedBasePosition()
-                               << QVariant(static_cast<int>(BaseModeDefinition::Mode::BaseFixed))
+    QTest::newRow("base-mode") << rtk->useFixedBasePosition() << QVariant(static_cast<int>(BaseModeDefinition::Mode::BaseFixed))
                                << QVariant(static_cast<int>(BaseModeDefinition::Mode::BaseSurveyIn)) << false;
 }
 
@@ -548,12 +532,9 @@ void GPSReceiverSettingsBindingTest::_settingsBindingsCoverEveryFact_data()
 
     // A new setting must be bound.
     SettingsManager* const settings = SettingsManager::instance();
-    QTest::newRow("RTK") << static_cast<SettingsGroup*>(settings->rtkSettings())
-                         << GPSSettingsBindings::_boundFacts(settings->rtkSettings());
-    QTest::newRow("NTRIP") << static_cast<SettingsGroup*>(settings->ntripSettings())
-                           << GPSSettingsBindings::_boundFacts(settings->ntripSettings());
-    QTest::newRow("GPSCorrection") << static_cast<SettingsGroup*>(settings->gpsCorrectionSettings())
-                                   << GPSSettingsBindings::_boundFacts(settings->gpsCorrectionSettings());
+    QTest::newRow("RTK") << static_cast<SettingsGroup*>(settings->rtkSettings()) << GPSSettingsBindings::_boundFacts(settings->rtkSettings());
+    QTest::newRow("NTRIP") << static_cast<SettingsGroup*>(settings->ntripSettings()) << GPSSettingsBindings::_boundFacts(settings->ntripSettings());
+    QTest::newRow("GPSCorrection") << static_cast<SettingsGroup*>(settings->gpsCorrectionSettings()) << GPSSettingsBindings::_boundFacts(settings->gpsCorrectionSettings());
 }
 
 void GPSReceiverSettingsBindingTest::_settingsBindingsCoverEveryFact()
@@ -567,8 +548,7 @@ void GPSReceiverSettingsBindingTest::_settingsBindingsCoverEveryFact()
         if (property.metaType() != QMetaType::fromType<Fact*>()) {
             continue;
         }
-        QVERIFY2(bound.count(property.read(group).value<Fact*>()) == 1,
-                 qPrintable(QStringLiteral("%1 must be bound once").arg(QString::fromLatin1(property.name()))));
+        QVERIFY2(bound.count(property.read(group).value<Fact*>()) == 1, qPrintable(QStringLiteral("%1 must be bound once").arg(QString::fromLatin1(property.name()))));
     }
 }
 

@@ -66,17 +66,13 @@ bool VideoStreamStatsMeter::update(const Counters& counters, VideoStreamStats& s
     const double windowSeconds = static_cast<double>(nowMs - oldest.ms) / 1000.0;
     stats.valid = true;
     stats.fps = static_cast<double>(_framesDisplayed - oldest.framesDisplayed) / windowSeconds;
-    stats.bitrateKbps =
-        counters.bytesReceived
-            ? (static_cast<double>(_bytesReceived - oldest.bytesReceived) * 8.0 / 1000.0 / windowSeconds)
-            : -1.0;
+    stats.bitrateKbps = counters.bytesReceived ? (static_cast<double>(_bytesReceived - oldest.bytesReceived) * 8.0 / 1000.0 / windowSeconds) : -1.0;
     stats.framesDropped = static_cast<qint64>(_framesDropped);
     stats.droppedFps = static_cast<double>(framesDropped) / seconds;
     if (counters.rtp) {
         const quint64 packetsDue = packetsReceived + packetsLost;
         stats.packetsLost = static_cast<qint64>(_packetsLost);
-        stats.lossPercent =
-            (packetsDue > 0) ? (100.0 * static_cast<double>(packetsLost) / static_cast<double>(packetsDue)) : 0.0;
+        stats.lossPercent = (packetsDue > 0) ? (100.0 * static_cast<double>(packetsLost) / static_cast<double>(packetsDue)) : 0.0;
     } else {
         stats.packetsLost = -1;
         stats.lossPercent = -1.0;

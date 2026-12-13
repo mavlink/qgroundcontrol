@@ -5,6 +5,7 @@
 /// What the app decides about the serial ports of the Android device: which of them
 /// QSerialPortInfo::availablePorts() lists, and when the user is asked again for a USB permission.
 namespace AndroidSerialAccess {
+
 // Whether the list has, after the USB ports, the serial device nodes too: the /dev/tty* that some devices, such
 // as rooted ones, let an app open (POSIX). The app sets it from its androidUsePosixSerial setting, at startup and
 // whenever the setting changes. How a port opens depends on its name alone.
@@ -22,4 +23,5 @@ bool hasUsbPermission(const QString& portName);
 bool requestUsbPermission(const QString& portName);
 /// Whether the port is a USB one whose device the user has denied QGC, and has not been asked for again since.
 bool isUsbPermissionDenied(const QString& portName);
+
 }  // namespace AndroidSerialAccess

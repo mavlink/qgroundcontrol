@@ -1,7 +1,7 @@
 #pragma once
 
-#include "VehicleTestManualConnect.h"
 #include "Vehicle.h"
+#include "VehicleTestManualConnect.h"
 
 /// Tests for RetryableRequestMessageState
 /// These tests require MockLink infrastructure for full Vehicle integration.

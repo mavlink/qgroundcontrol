@@ -25,13 +25,13 @@ class MavlinkActionManager : public QObject
     // clang-format on
 
 public:
-    explicit MavlinkActionManager(QObject *parent = nullptr);
-    explicit MavlinkActionManager(Fact *actionFileNameFact, QObject *parent = nullptr);
+    explicit MavlinkActionManager(QObject* parent = nullptr);
+    explicit MavlinkActionManager(Fact* actionFileNameFact, QObject* parent = nullptr);
     ~MavlinkActionManager();
 
-    Fact *actionFileNameFact() { return _actionFileNameFact; }
-    void setActionFileNameFact(Fact *actionFileNameFact);
-    QmlObjectListModel *actions() { return _actions; }
+    Fact* actionFileNameFact() { return _actionFileNameFact; }
+    void setActionFileNameFact(Fact* actionFileNameFact);
+    QmlObjectListModel* actions() { return _actions; }
 
 signals:
     void actionFileNameFactChanged();
@@ -40,6 +40,6 @@ private slots:
     void _loadActionsFile();
 
 private:
-    Fact *_actionFileNameFact = nullptr;
-    QmlObjectListModel *_actions = nullptr;
+    Fact* _actionFileNameFact = nullptr;
+    QmlObjectListModel* _actions = nullptr;
 };

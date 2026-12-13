@@ -56,10 +56,7 @@ struct [[nodiscard]] GPSReceiveResult
     GPSReceiveUpdates updates = {};
     QString detail = {};
 
-    [[nodiscard]] bool terminal() const
-    {
-        return error != GPSProtocolError::None && error != GPSProtocolError::Cancelled;
-    }
+    [[nodiscard]] bool terminal() const { return error != GPSProtocolError::None && error != GPSProtocolError::Cancelled; }
 };
 
 /// Hosts a native receiver family and adapts its decoded events to public reports. GPSType::automatic detects the
@@ -70,8 +67,7 @@ class GPSDriver
 {
 public:
     /// Deadlines, report times and satellite freshness run on @a clock; the default is the steady clock.
-    GPSDriver(GPSType type, GPSTransport& transport, const GPSReceiverConfig& config, GPSDriverSinks sinks,
-              GPSClock clock = {});
+    GPSDriver(GPSType type, GPSTransport& transport, const GPSReceiverConfig& config, GPSDriverSinks sinks, GPSClock clock = {});
     ~GPSDriver();
 
     Q_DISABLE_COPY(GPSDriver)
@@ -98,8 +94,7 @@ public:
 private:
     bool _configureDetected(GPSRuntimeIO io, GPSRuntimeObserver observer, unsigned baudrate);
     /// @a detected describes the detection that chose @a family; empty for a configured type.
-    bool _configureFamily(const GPSReceiverFamily& family, GPSRuntimeIO io, GPSRuntimeObserver observer,
-                          const GPSConfig& config, unsigned baudrate, const QString& detected);
+    bool _configureFamily(const GPSReceiverFamily& family, GPSRuntimeIO io, GPSRuntimeObserver observer, const GPSConfig& config, unsigned baudrate, const QString& detected);
     void _publish(const GPSEventBatch& batch);
     void _handle(const GPSIntegrityReport& report);
     void _handle(const GPSDecodedPosition& report);

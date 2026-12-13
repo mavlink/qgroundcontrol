@@ -45,7 +45,7 @@ private slots:
 private:
     /// Returns the Plan view's PlanMasterController, or nullptr (after recording
     /// a test failure) if it cannot be reached.
-    PlanMasterController *_planViewMasterController();
+    PlanMasterController* _planViewMasterController();
 
     /// Force the Plan view's (offline) mission into a dirty-for-save state so the
     /// unsaved-mission close warning fires, without editing the mission through

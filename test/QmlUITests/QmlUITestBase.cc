@@ -81,8 +81,8 @@ void QmlUITestBase::_resetGeoMapCameraViews()
     // The GeoMap engine maps save these as their cameras move, and they outlive a test function
     FlyViewSettings* const flyViewSettings = SettingsManager::instance()->flyViewSettings();
     PlanViewSettings* const planViewSettings = SettingsManager::instance()->planViewSettings();
-    for (Fact* const fact : {flyViewSettings->geoMapCameraMode(), flyViewSettings->geoMapCameraTilt(),
-                             planViewSettings->geoMapCameraMode(), planViewSettings->geoMapCameraTilt()}) {
+    for (Fact* const fact :
+         {flyViewSettings->geoMapCameraMode(), flyViewSettings->geoMapCameraTilt(), planViewSettings->geoMapCameraMode(), planViewSettings->geoMapCameraTilt()}) {
         fact->setRawValue(fact->rawDefaultValue());
     }
     QSettings settings;
@@ -169,23 +169,19 @@ void QmlUITestBase::startUI()
     QVERIFY2(QGCCorePlugin::instance()->showAdvancedUI(), "Test requires Advanced UI mode");
 
     // Ignore benign Qt platform warnings that cannot be avoided in offscreen mode
-    ignoreLogMessage("default", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("This plugin does not support propagateSizeHints")));
+    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("This plugin does not support propagateSizeHints")));
     ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("QRhiGles2")));
     // Async QML incubation rides QQuickWindow's render-loop controller, which never pumps in
     // offscreen mode, so a component still incubating at engine teardown logs this.
-    ignoreLogMessage("default", QtInfoMsg,
-                     QRegularExpression(QStringLiteral("Object or context destroyed during incubation")));
+    ignoreLogMessage("default", QtInfoMsg, QRegularExpression(QStringLiteral("Object or context destroyed during incubation")));
     // Offscreen incubation can leave an item incubating at teardown; the drain is best-effort.
-    ignoreLogMessage("default", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("in the process of being created at engine destruction")));
+    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("in the process of being created at engine destruction")));
 
     // Slow headless/software-GL runners can leave async-incubated QML items still
     // creating when the engine is torn down (destroyUIEngine drains best-effort but
     // cannot guarantee completion). Benign at shutdown, so ignore it rather than fail
     // strict mode on a timing artifact.
-    ignoreLogMessage("default", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("items in the process of being created at engine destruction")));
+    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("items in the process of being created at engine destruction")));
 
 #ifdef QT_DEBUG
     // Debug builds on macOS are ad-hoc signed with an unbound Info.plist, so
@@ -349,8 +345,7 @@ bool QmlUITestBase::_clickItemAt(QQuickItem* item, qreal fractionX, qreal fracti
         },
         TestTimeout::shortMs(), QStringLiteral("%1 position settled").arg(objectName));
     if (!guarded) {
-        QTest::qFail(qPrintable(QStringLiteral("%1 destroyed while waiting to click it").arg(objectName)), __FILE__,
-                     __LINE__);
+        QTest::qFail(qPrintable(QStringLiteral("%1 destroyed while waiting to click it").arg(objectName)), __FILE__, __LINE__);
         return false;
     }
     if (!settled) {
@@ -384,12 +379,8 @@ bool QmlUITestBase::clickItemFraction(const QString& objectName, qreal fractionX
 {
     // Fail loudly on nonsense fractions rather than silently clicking outside
     // the item (which would surface as an unrelated failure later in the test)
-    if (!qIsFinite(fractionX) || !qIsFinite(fractionY) || (fractionX < 0) || (fractionX > 1) || (fractionY < 0) ||
-        (fractionY > 1)) {
-        QTest::qFail(
-            qPrintable(
-                QStringLiteral("clickItemFraction: fractions out of [0,1]: (%1, %2)").arg(fractionX).arg(fractionY)),
-            __FILE__, __LINE__);
+    if (!qIsFinite(fractionX) || !qIsFinite(fractionY) || (fractionX < 0) || (fractionX > 1) || (fractionY < 0) || (fractionY > 1)) {
+        QTest::qFail(qPrintable(QStringLiteral("clickItemFraction: fractions out of [0,1]: (%1, %2)").arg(fractionX).arg(fractionY)), __FILE__, __LINE__);
         return false;
     }
     QQuickItem* item = findVisibleItem(_rootItem, objectName);
@@ -451,13 +442,11 @@ bool QmlUITestBase::clickToolSelectDropdownButton(const QString& viewObjectName,
         return false;
     }
     if (!findVisibleItem(_rootItem, viewObjectName, timeoutMs)) {
-        QTest::qFail(qPrintable(QStringLiteral("Tool select dropdown button not found: %1").arg(viewObjectName)),
-                     __FILE__, __LINE__);
+        QTest::qFail(qPrintable(QStringLiteral("Tool select dropdown button not found: %1").arg(viewObjectName)), __FILE__, __LINE__);
         return false;
     }
     if (!clickButton(viewObjectName)) {
-        QTest::qFail(qPrintable(QStringLiteral("Failed to click tool select dropdown button: %1").arg(viewObjectName)),
-                     __FILE__, __LINE__);
+        QTest::qFail(qPrintable(QStringLiteral("Failed to click tool select dropdown button: %1").arg(viewObjectName)), __FILE__, __LINE__);
         return false;
     }
     return true;
@@ -471,17 +460,14 @@ bool QmlUITestBase::openSettingsPage(const QString& pageName)
     const QString buttonName = QStringLiteral("settingsButton_") + pageName;
     QQuickItem* const button = findVisibleItem(_rootItem, buttonName);
     if (!button) {
-        QTest::qFail(qPrintable(QStringLiteral("Settings page button not found: %1").arg(buttonName)), __FILE__,
-                     __LINE__);
+        QTest::qFail(qPrintable(QStringLiteral("Settings page button not found: %1").arg(buttonName)), __FILE__, __LINE__);
         return false;
     }
     // scrollIntoView fails the test itself when the item never settles into view; the silent
     // false (the flickable is missing) gets its own failure so the click cannot land elsewhere
     if (!scrollIntoView(button, QStringLiteral("settings_buttonList"))) {
         if (!QTest::currentTestFailed()) {
-            QTest::qFail(
-                qPrintable(QStringLiteral("Settings page list not found to scroll %1 into view").arg(buttonName)),
-                __FILE__, __LINE__);
+            QTest::qFail(qPrintable(QStringLiteral("Settings page list not found to scroll %1 into view").arg(buttonName)), __FILE__, __LINE__);
         }
         return false;
     }
@@ -499,8 +485,7 @@ bool QmlUITestBase::openSettingsPage(const QString& pageName)
     return true;
 }
 
-void QmlUITestBase::dragMouse(const QPoint& from, const QPoint& to, Qt::MouseButton button,
-                              Qt::KeyboardModifiers modifiers)
+void QmlUITestBase::dragMouse(const QPoint& from, const QPoint& to, Qt::MouseButton button, Qt::KeyboardModifiers modifiers)
 {
     QTest::mousePress(_window, button, modifiers, from);
     constexpr int steps = 10;
@@ -540,8 +525,7 @@ bool QmlUITestBase::dialogVisible(const QString& titleSubstring)
 
 bool QmlUITestBase::waitForDialog(const QString& titleSubstring, int timeoutMs)
 {
-    return waitForCondition([this, &titleSubstring] { return dialogVisible(titleSubstring); }, timeoutMs,
-                            QStringLiteral("dialog '%1'").arg(titleSubstring));
+    return waitForCondition([this, &titleSubstring] { return dialogVisible(titleSubstring); }, timeoutMs, QStringLiteral("dialog '%1'").arg(titleSubstring));
 }
 
 bool QmlUITestBase::acceptDialog(int timeoutMs)
@@ -570,8 +554,7 @@ static QString _displayValue(const QVariant& value)
     return value.toString();
 }
 
-bool QmlUITestBase::_verifyItemProperty(const QString& objectName, const char* propertyName,
-                                        const QVariant& expectedValue, const QString& context)
+bool QmlUITestBase::_verifyItemProperty(const QString& objectName, const char* propertyName, const QVariant& expectedValue, const QString& context)
 {
     // Item discovery is as asynchronous as state propagation (view transitions,
     // Loaders); poll for the item with the same ceiling as the state check.
@@ -585,10 +568,7 @@ bool QmlUITestBase::_verifyItemProperty(const QString& objectName, const char* p
     // An invalid QVariant silently converts to false/"", which would make a
     // false/empty expected value pass vacuously on an item without the property.
     if (!item->property(propertyName).isValid()) {
-        QTest::qFail(
-            qPrintable(
-                QStringLiteral("%1: %2 has no '%3' property").arg(context, objectName, QLatin1String(propertyName))),
-            __FILE__, __LINE__);
+        QTest::qFail(qPrintable(QStringLiteral("%1: %2 has no '%3' property").arg(context, objectName, QLatin1String(propertyName))), __FILE__, __LINE__);
         return false;
     }
 
@@ -596,16 +576,12 @@ bool QmlUITestBase::_verifyItemProperty(const QString& objectName, const char* p
     const QPointer<QQuickItem> guardedItem(item);
 
     // State changes propagate through bindings; allow them to settle
-    const bool matched = waitForCondition(
-        [guardedItem, propertyName, expectedValue] {
-            return guardedItem && (guardedItem->property(propertyName) == expectedValue);
-        },
-        2000, QStringLiteral("%1 %2 == %3").arg(objectName, QLatin1String(propertyName), _displayValue(expectedValue)));
+    const bool matched = waitForCondition([guardedItem, propertyName, expectedValue] { return guardedItem && (guardedItem->property(propertyName) == expectedValue); }, 2000,
+                                          QStringLiteral("%1 %2 == %3").arg(objectName, QLatin1String(propertyName), _displayValue(expectedValue)));
     if (!matched) {
         QTest::qFail(qPrintable(QStringLiteral("%1: %2 expected %3=%4 but was %5")
                                     .arg(context, objectName, QLatin1String(propertyName), _displayValue(expectedValue),
-                                         guardedItem ? _displayValue(guardedItem->property(propertyName))
-                                                     : QStringLiteral("<item destroyed>"))),
+                                         guardedItem ? _displayValue(guardedItem->property(propertyName)) : QStringLiteral("<item destroyed>"))),
                      __FILE__, __LINE__);
         return false;
     }
@@ -617,26 +593,18 @@ bool QmlUITestBase::verifyEnabled(const QString& objectName, bool expectedEnable
     return _verifyItemProperty(objectName, "enabled", expectedEnabled, context);
 }
 
-bool QmlUITestBase::verifyProperty(const QString& objectName, const char* propertyName, const QVariant& expectedValue,
-                                   const QString& context)
+bool QmlUITestBase::verifyProperty(const QString& objectName, const char* propertyName, const QVariant& expectedValue, const QString& context)
 {
     return _verifyItemProperty(objectName, propertyName, expectedValue, context);
 }
 
 bool QmlUITestBase::verifyVisibility(const QString& objectName, bool expectedVisible, const QString& context)
 {
-    const bool result = waitForCondition(
-        [this, objectName, expectedVisible] {
-            return (findVisibleItem(_rootItem, objectName, 0) != nullptr) == expectedVisible;
-        },
-        2000,
-        QStringLiteral("%1 %2").arg(objectName,
-                                    expectedVisible ? QStringLiteral("visible") : QStringLiteral("absent")));
+    const bool result = waitForCondition([this, objectName, expectedVisible] { return (findVisibleItem(_rootItem, objectName, 0) != nullptr) == expectedVisible; }, 2000,
+                                         QStringLiteral("%1 %2").arg(objectName, expectedVisible ? QStringLiteral("visible") : QStringLiteral("absent")));
     if (!result) {
-        QTest::qFail(qPrintable(QStringLiteral("%1: %2 expected %3")
-                                    .arg(context, objectName,
-                                         expectedVisible ? QStringLiteral("visible") : QStringLiteral("absent"))),
-                     __FILE__, __LINE__);
+        QTest::qFail(
+            qPrintable(QStringLiteral("%1: %2 expected %3").arg(context, objectName, expectedVisible ? QStringLiteral("visible") : QStringLiteral("absent"))), __FILE__, __LINE__);
     }
     return result;
 }
@@ -674,8 +642,7 @@ std::optional<bool> QmlUITestBase::expectSoftwareBackendWarnings(bool strict)
             // per View3D init/render pass), so ignore absorbs the surplus repeats
             // that would otherwise fail strict mode.
             expectLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("isApiRhiBased")));
-            expectLogMessage("default", QtWarningMsg,
-                             QRegularExpression(QStringLiteral("Qt Quick 3D is not functional")));
+            expectLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("Qt Quick 3D is not functional")));
         }
         ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("isApiRhiBased")));
         ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("Qt Quick 3D is not functional")));
@@ -727,10 +694,8 @@ bool QmlUITestBase::scrollIntoView(QQuickItem* item, const QString& flickableObj
             for (QQuickItem* ancestor = guardedItem; ancestor; ancestor = ancestor->parentItem()) {
                 ancestor->ensurePolished();
             }
-            const QPointF sceneCenter =
-                guardedItem->mapToScene(QPointF(guardedItem->width() / 2, guardedItem->height() / 2));
-            const QRectF flickableViewport(guardedFlickable->mapToScene(QPointF(0, 0)),
-                                           QSizeF(guardedFlickable->width(), guardedFlickable->height()));
+            const QPointF sceneCenter = guardedItem->mapToScene(QPointF(guardedItem->width() / 2, guardedItem->height() / 2));
+            const QRectF flickableViewport(guardedFlickable->mapToScene(QPointF(0, 0)), QSizeF(guardedFlickable->width(), guardedFlickable->height()));
             const QRectF windowRect(0, 0, _window->width(), _window->height());
             const QRectF clickableViewport = flickableViewport.intersected(windowRect).adjusted(1, 1, -1, -1);
 
@@ -747,8 +712,7 @@ bool QmlUITestBase::scrollIntoView(QQuickItem* item, const QString& flickableObj
             const double currentContentY = guardedFlickable->property("contentY").toDouble();
             const double absoluteY = itemInFlickable.y() + currentContentY;
             const double targetY = absoluteY + guardedItem->height() / 2.0 - guardedFlickable->height() / 2.0;
-            const double maxContentY =
-                guardedFlickable->property("contentHeight").toDouble() - guardedFlickable->height();
+            const double maxContentY = guardedFlickable->property("contentHeight").toDouble() - guardedFlickable->height();
             guardedFlickable->setProperty("contentY", qBound(0.0, targetY, qMax(0.0, maxContentY)));
             return false;
         },
@@ -757,26 +721,24 @@ bool QmlUITestBase::scrollIntoView(QQuickItem* item, const QString& flickableObj
         // Record a test failure (as the pre-refactor QTRY_VERIFY_WITH_TIMEOUT did)
         // rather than letting a click on a still-clipped item surface as a
         // harder-to-diagnose failure later in the test.
-        QTest::qFail(
-            qPrintable(
-                QStringLiteral("scrollIntoView: item never settled inside flickable %1").arg(flickableObjectName)),
-            __FILE__, __LINE__);
+        QTest::qFail(qPrintable(QStringLiteral("scrollIntoView: item never settled inside flickable %1").arg(flickableObjectName)), __FILE__, __LINE__);
         return false;
     }
     return true;
 }
 
-void QmlUITestBase::runWithMockLink(const std::function<MockLink*()>& factory,
-                                    const std::function<void(QPointer<MockLink>, Vehicle*)>& body)
+void QmlUITestBase::runWithMockLink(const std::function<MockLink*()>& factory, const std::function<void(QPointer<MockLink>, Vehicle*)>& body)
 {
     startUI();
-    if (QTest::currentTestFailed())
+    if (QTest::currentTestFailed()) {
         return;
+    }
 
     Vehicle* vehicle = nullptr;
     QPointer<MockLink> mockLink = connectMockLinkAndWaitReady(factory, vehicle);
-    if (!mockLink)
+    if (!mockLink) {
         return;
+    }
 
     const auto cleanup = qScopeGuard([&] {
         disconnectMockLink(mockLink);
@@ -789,18 +751,17 @@ void QmlUITestBase::runWithMockLink(const std::function<MockLink*()>& factory,
 
 void QmlUITestBase::disconnectMockLink(QPointer<MockLink> mockLink)
 {
-    if (!mockLink)
+    if (!mockLink) {
         return;
+    }
 
     mockLink->disconnect();
     // QSignalSpy::wait returns immediately once the test has failed, so poll
     MultiVehicleManager* const vehicleMgr = MultiVehicleManager::instance();
-    QVERIFY2(QTest::qWaitFor([vehicleMgr] { return !vehicleMgr->activeVehicle(); }, TestTimeout::mediumMs()),
-             "Timeout waiting for vehicle disconnection");
+    QVERIFY2(QTest::qWaitFor([vehicleMgr] { return !vehicleMgr->activeVehicle(); }, TestTimeout::mediumMs()), "Timeout waiting for vehicle disconnection");
 }
 
-QPointer<MockLink> QmlUITestBase::connectMockLinkAndWaitReady(const std::function<MockLink*()>& factory,
-                                                              Vehicle*& vehicleOut)
+QPointer<MockLink> QmlUITestBase::connectMockLinkAndWaitReady(const std::function<MockLink*()>& factory, Vehicle*& vehicleOut)
 {
     vehicleOut = nullptr;
 
@@ -843,8 +804,7 @@ QPointer<MockLink> QmlUITestBase::connectMockLinkAndWaitReady(const std::functio
         }
     }
 
-    QSignalSpy spyParamsReady(MultiVehicleManager::instance(),
-                              &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
+    QSignalSpy spyParamsReady(MultiVehicleManager::instance(), &MultiVehicleManager::parameterReadyVehicleAvailableChanged);
     if (!spyParamsReady.isValid()) {
         return failAndDisconnect("Failed to create spy for parameterReadyVehicleAvailableChanged");
     }

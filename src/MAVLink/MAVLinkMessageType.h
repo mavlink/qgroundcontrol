@@ -10,7 +10,8 @@
 
 #define HAVE_MAVLINK_CHANNEL_T
 #ifdef HAVE_MAVLINK_CHANNEL_T
-typedef enum : uint8_t {
+typedef enum : uint8_t
+{
     MAVLINK_COMM_0,
     MAVLINK_COMM_1,
     MAVLINK_COMM_2,
@@ -37,10 +38,10 @@ typedef enum : uint8_t {
 
 #define MAVLINK_EXTERNAL_RX_STATUS
 #ifdef MAVLINK_EXTERNAL_RX_STATUS
-    extern mavlink_status_t m_mavlink_status[MAVLINK_COMM_NUM_BUFFERS];
+extern mavlink_status_t m_mavlink_status[MAVLINK_COMM_NUM_BUFFERS];
 #endif
 
 #define MAVLINK_GET_CHANNEL_STATUS
 #ifdef MAVLINK_GET_CHANNEL_STATUS
-    extern mavlink_status_t* mavlink_get_channel_status(uint8_t chan);
+extern mavlink_status_t* mavlink_get_channel_status(uint8_t chan);
 #endif

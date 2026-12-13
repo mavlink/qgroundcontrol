@@ -39,6 +39,7 @@ void NTRIPHttpTransportTest::_feed(NTRIPHttpTransport& transport, QByteArrayView
 }
 
 namespace {
+
 /// A write-only socket that admits as many bytes per write as @a admit returns.
 class WriteSocket : public QTcpSocket
 {
@@ -55,6 +56,7 @@ public:
 protected:
     qint64 writeData(const char*, qint64 size) override { return admit ? admit(size) : size; }
 };
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -160,10 +162,7 @@ void NTRIPHttpTransportTest::_receiptTimesAndEvidence()
     if (chunked) {
         _feed(transport, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chu", 50);
         _feed(transport, "nked\r\n\r\n1\r\n" + first.first(1), 100);
-        _feed(transport,
-              "\r\n" + QByteArray::number(first.size() - 1 + second.size(), 16) + "\r\n" + first.sliced(1) + second +
-                  "\r\n",
-              200);
+        _feed(transport, "\r\n" + QByteArray::number(first.size() - 1 + second.size(), 16) + "\r\n" + first.sliced(1) + second + "\r\n", 200);
     } else {
         _feed(transport, "HTTP/1.1 200 OK\r\n\r\n" + first.first(1), 100);
         _feed(transport, first.sliced(1) + second, 200);
@@ -291,8 +290,7 @@ void NTRIPHttpTransportTest::_legacyCaster()
     if (authenticated) {
         configuration.username = QStringLiteral("test-user");
         configuration.password = QStringLiteral("test-password");
-        expectLogMessage("GPS.NTRIPHttpTransport", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("Sending credentials without TLS")));
+        expectLogMessage("GPS.NTRIPHttpTransport", QtWarningMsg, QRegularExpression(QStringLiteral("Sending credentials without TLS")));
     }
     NTRIPHttpTransport transport(configuration, {});
     MultiSignalSpy spy;
@@ -301,10 +299,8 @@ void NTRIPHttpTransportTest::_legacyCaster()
     auto* connection = caster.waitForConnection();
     QVERIFY(connection && connection->peer);
     const QByteArray request = connection->waitForRequest();
-    const bool accepted =
-        request.startsWith("GET /TEST HTTP/1.1\r\n") && request.contains("\r\nUser-Agent: NTRIP ") &&
-        (!authenticated ||
-         request.contains("\r\nAuthorization: Basic " + QByteArray("test-user:test-password").toBase64() + "\r\n"));
+    const bool accepted = request.startsWith("GET /TEST HTTP/1.1\r\n") && request.contains("\r\nUser-Agent: NTRIP ") &&
+        (!authenticated || request.contains("\r\nAuthorization: Basic " + QByteArray("test-user:test-password").toBase64() + "\r\n"));
     const auto frame = GPSTest::rtcmMessage(1005);
     if (accepted) {
         const QByteArray response = "ICY 200 OK\r\n" + frame;
@@ -382,8 +378,7 @@ void NTRIPHttpTransportTest::_remoteCloseEmitsSingleError()
     QCOMPARE(errors.size(), 1);
     const auto failure = failureAt(errors);
     QCOMPARE(failure.code, NTRIPError::InvalidHttpResponse);
-    QCOMPARE(failure.detail, QCoreApplication::translate("NTRIPHttpTransport",
-                                                         "Caster disconnected before completing the HTTP response"));
+    QCOMPARE(failure.detail, QCoreApplication::translate("NTRIPHttpTransport", "Caster disconnected before completing the HTTP response"));
     QCOMPARE(session.scheduler.pendingCount(), 0);
 }
 
@@ -394,9 +389,7 @@ void NTRIPHttpTransportTest::_socketTermination_data()
     const QByteArray body = GPSTest::rtcmMessage(1005).repeated(4000);
     QTest::newRow("close-delimited") << "HTTP/1.1 200 OK\r\n\r\n" + body << false;
     QTest::newRow("length-complete") << okResponse(body) << false;
-    QTest::newRow("length-truncated") << "HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(body.size() + 1) +
-                                             "\r\n\r\n" + body
-                                      << true;
+    QTest::newRow("length-truncated") << "HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(body.size() + 1) + "\r\n\r\n" + body << true;
     QTest::newRow("chunked-complete") << okChunkedResponse(body) << false;
     QTest::newRow("chunked-truncated") << okChunkedResponse(body, false) << true;
 }
@@ -418,8 +411,7 @@ void NTRIPHttpTransportTest::_socketTermination()
     QCOMPARE(failure.code, truncated ? NTRIPError::InvalidHttpResponse : NTRIPError::ServerDisconnected);
     if (truncated) {
         // Truncation after the stream started reads as a mid-transfer close, not a missing HTTP response.
-        QCOMPARE(failure.detail,
-                 QCoreApplication::translate("NTRIPHttpTransport", "Caster closed the connection mid-transfer"));
+        QCOMPARE(failure.detail, QCoreApplication::translate("NTRIPHttpTransport", "Caster closed the connection mid-transfer"));
     }
     QCOMPARE(session.scheduler.pendingCount(), 0);
     deliverQueuedCalls();
@@ -440,8 +432,7 @@ void NTRIPHttpTransportTest::_errorBodyEnds()
     NTRIPHttpTransport transport(connectionConfig(), {}, nullptr, &scheduler);
     QSignalSpy errors(&transport, &NTRIPTransport::error);
     QSignalSpy frames(&transport, &NTRIPTransport::correctionFrameReceived);
-    _feed(transport, "HTTP/1.1 503 Unavailable\r\nRetry-After: 120\r\nContent-Length: 1000000\r\n\r\nPartial detail",
-          123);
+    _feed(transport, "HTTP/1.1 503 Unavailable\r\nRetry-After: 120\r\nContent-Length: 1000000\r\n\r\nPartial detail", 123);
     QVERIFY(errors.isEmpty());
     if (socketFailure) {
         transport._session->_fail(NTRIPError::SocketError, QStringLiteral("Connection reset"));
@@ -506,8 +497,7 @@ void NTRIPHttpTransportTest::_silentStreamWatchdog()
     QTRY_COMPARE_WITH_TIMEOUT(session.spy.count("correctionFrameReceived"), 1, TestTimeout::mediumMs());
     QVERIFY(session.scheduler.advanceBy(NTRIPHttpTransport::DATA_WATCHDOG - std::chrono::milliseconds(1)));
     QVERIFY(errors.isEmpty());
-    expectLogMessage("GPS.NTRIPHttpTransport", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("^No data received for")));
+    expectLogMessage("GPS.NTRIPHttpTransport", QtWarningMsg, QRegularExpression(QStringLiteral("^No data received for")));
     QVERIFY(session.scheduler.advanceBy(std::chrono::milliseconds(1)));
     verifyExpectedLogMessage();
     QCOMPARE(errors.size(), 1);
@@ -545,9 +535,7 @@ void NTRIPHttpTransportTest::_handshakeRetiresAttempt()
     socket->open(QIODevice::ReadOnly);
     _attachSession(transport)->_attach(socket);
     const auto frame = GPSTest::rtcmMessage(1005);
-    const QByteArray response =
-        chunked ? okChunkedResponse(frame)
-                : (icy ? QByteArrayLiteral("ICY 200 OK\r\n") : QByteArrayLiteral("HTTP/1.1 200 OK\r\n\r\n")) + frame;
+    const QByteArray response = chunked ? okChunkedResponse(frame) : (icy ? QByteArrayLiteral("ICY 200 OK\r\n") : QByteArrayLiteral("HTTP/1.1 200 OK\r\n\r\n")) + frame;
     int frames = 0;
     connect(&transport, &NTRIPTransport::correctionFrameReceived, this, [&]() { ++frames; });
     connect(&transport, &NTRIPTransport::connected, this, [&]() {
@@ -592,10 +580,7 @@ void NTRIPHttpTransportTest::_failureCanRestart()
             transport.stop();
         }
     });
-    _feed(transport,
-          "HTTP/1.1 503 Unavailable\r\nRetry-After: 17\r\nContent-Length: " + QByteArray(deferred ? "100" : "0") +
-              "\r\n\r\n",
-          123);
+    _feed(transport, "HTTP/1.1 503 Unavailable\r\nRetry-After: 17\r\nContent-Length: " + QByteArray(deferred ? "100" : "0") + "\r\n\r\n", 123);
     if (deferred) {
         QCOMPARE(failures, 0);
         QVERIFY(scheduler.advanceBy(NTRIPHttpSession::ERROR_BODY_TIMEOUT));
@@ -629,8 +614,7 @@ void NTRIPHttpTransportTest::_pendingErrorRetiresAttempt()
     ScriptedNTRIPCaster caster;
     QVERIFY(caster.isListening());
     ManualScheduler scheduler;
-    auto transport =
-        std::make_unique<NTRIPHttpTransport>(caster.connectionConfig(), QVector<int>{}, nullptr, &scheduler);
+    auto transport = std::make_unique<NTRIPHttpTransport>(caster.connectionConfig(), QVector<int>{}, nullptr, &scheduler);
     QSignalSpy errors(transport.get(), &NTRIPTransport::error);
     _feed(*transport, "HTTP/1.1 503 Unavailable\r\nContent-Length: 100\r\n\r\n", 123);
     // The error waits for its body.
@@ -679,9 +663,9 @@ void NTRIPHttpTransportTest::_bodyPublicationRetiresAttempt()
             transport.stop();
         }
     });
-    const QByteArray wire = chunked ? "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" +
-                                          QByteArray::number(frame.size() * 2, 16) + "\r\n" + frame + frame + "!\r\n"
-                                    : "HTTP/1.1 200 OK\r\n\r\n" + frame + frame;
+    const QByteArray wire = chunked
+        ? "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + QByteArray::number(frame.size() * 2, 16) + "\r\n" + frame + frame + "!\r\n"
+        : "HTTP/1.1 200 OK\r\n\r\n" + frame + frame;
     _feed(transport, wire, 123);
     QCOMPARE(frames, 1);
     QCOMPARE(errors, 0);

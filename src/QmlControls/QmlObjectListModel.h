@@ -18,21 +18,25 @@ public:
     void clear() override final;
     QObject* removeOne(const QObject* object) override final { return removeAt(indexOf(object)); }
     bool contains(const QObject* object) override final { return _objectList.indexOf(object) != -1; }
-    void clearAndDeleteContents() override final; ///< Clears the list and calls deleteLater on each entry
+    void clearAndDeleteContents() override final;  ///< Clears the list and calls deleteLater on each entry
 
     // QmlObjectListModel specific methods
     Q_INVOKABLE QObject* get(int index);
     QObject* operator[](int index);
     const QObject* operator[](int index) const;
-    void append(QObject* object); ///< Caller maintains responsibility for object ownership and deletion
-    void append(QList<QObject*> objects); ///< Caller maintains responsibility for object ownership and deletion
+    void append(QObject* object);          ///< Caller maintains responsibility for object ownership and deletion
+    void append(QList<QObject*> objects);  ///< Caller maintains responsibility for object ownership and deletion
     QObjectList swapObjectList(const QObjectList& newlist);
     QObject* removeAt(int index);
     void insert(int index, QObject* object);
     void insert(int index, QList<QObject*> objects);
     int indexOf(const QObject* object) { return _objectList.indexOf(object); }
     void move(int from, int to);
-    template<class T> T value(int index) const { return qobject_cast<T>(_objectList[index]); }
+    template <class T>
+    T value(int index) const
+    {
+        return qobject_cast<T>(_objectList[index]);
+    }
     QList<QObject*>* objectList() { return &_objectList; }
 
 protected:

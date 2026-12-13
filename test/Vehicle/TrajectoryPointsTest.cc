@@ -1,11 +1,11 @@
 #include "TrajectoryPointsTest.h"
 
+#include <cmath>
+
 #include <QtCore/QMetaObject>
 #include <QtCore/QVariant>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtTest/QSignalSpy>
-
-#include <cmath>
 
 #include "Fact.h"
 #include "TrajectoryPoints.h"

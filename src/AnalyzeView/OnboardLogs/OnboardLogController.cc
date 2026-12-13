@@ -1,17 +1,4 @@
 #include "OnboardLogController.h"
-#include "AppSettings.h"
-#include "FTPManager.h"
-#include "OnboardLogEntry.h"
-#include "MAVLinkLib.h"
-#include "MAVLinkProtocol.h"
-#include "MultiVehicleManager.h"
-#include "ParameterManager.h"
-#include "QGCFormat.h"
-#include "QGCLoggingCategory.h"
-#include "QmlObjectListModel.h"
-#include "SettingsManager.h"
-#include "Vehicle.h"
-#include "VehicleLinkManager.h"
 
 #include <algorithm>
 
@@ -20,16 +7,30 @@
 #include <QtCore/QTimeZone>
 #include <QtCore/QTimer>
 
+#include "AppSettings.h"
+#include "FTPManager.h"
+#include "MAVLinkLib.h"
+#include "MAVLinkProtocol.h"
+#include "MultiVehicleManager.h"
+#include "OnboardLogEntry.h"
+#include "ParameterManager.h"
+#include "QGCFormat.h"
+#include "QGCLoggingCategory.h"
+#include "QmlObjectListModel.h"
+#include "SettingsManager.h"
+#include "Vehicle.h"
+#include "VehicleLinkManager.h"
+
 QGC_LOGGING_CATEGORY(OnboardLogControllerLog, "AnalyzeView.OnboardLogController")
 
 // MAVLink FTP defines "@MAV_LOG" as the virtual log directory.
 // Older firmware that doesn't implement the alias requires the physical path
 // instead — which is firmware-specific.
-static constexpr const char *kMavlinkLogRoot = "@MAV_LOG";
-static constexpr const char *kPx4LogRootFallback = "/fs/microsd/log";
-static constexpr const char *kApmLogRootFallback = "/APM/LOGS";
+static constexpr const char* kMavlinkLogRoot = "@MAV_LOG";
+static constexpr const char* kPx4LogRootFallback = "/fs/microsd/log";
+static constexpr const char* kApmLogRootFallback = "/APM/LOGS";
 
-OnboardLogController::OnboardLogController(QObject *parent)
+OnboardLogController::OnboardLogController(QObject* parent)
     : QObject(parent)
     , _timer(new QTimer(this))
     , _logEntriesModel(new QmlObjectListModel(this))
@@ -62,7 +63,7 @@ void OnboardLogController::_vehicleArmedChanged(bool armed)
     }
 }
 
-void OnboardLogController::download(const QString &path)
+void OnboardLogController::download(const QString& path)
 {
     if (_vehicleArmed()) {
         qCWarning(OnboardLogControllerLog) << "ignored - vehicle is armed";
@@ -77,7 +78,7 @@ void OnboardLogController::download(const QString &path)
     }
 }
 
-void OnboardLogController::_downloadToDirectory(const QString &dir)
+void OnboardLogController::_downloadToDirectory(const QString& dir)
 {
     _receivedAllEntries();
 
@@ -92,7 +93,7 @@ void OnboardLogController::_downloadToDirectory(const QString &dir)
         _downloadPath += QDir::separator();
     }
 
-    QGCOnboardLogEntry *const log = _getNextSelected();
+    QGCOnboardLogEntry* const log = _getNextSelected();
     if (log) {
         log->setStatus(tr("Waiting"));
     }
@@ -116,7 +117,7 @@ void OnboardLogController::_findMissingEntries()
     int start = -1;
     int end = -1;
     for (int i = 0; i < num_logs; i++) {
-        const QGCOnboardLogEntry *const entry = _logEntriesModel->value<const QGCOnboardLogEntry*>(i);
+        const QGCOnboardLogEntry* const entry = _logEntriesModel->value<const QGCOnboardLogEntry*>(i);
         if (!entry) {
             continue;
         }
@@ -139,7 +140,7 @@ void OnboardLogController::_findMissingEntries()
 
     if (_retries++ > 2) {
         for (int i = 0; i < num_logs; i++) {
-            QGCOnboardLogEntry *const entry = _logEntriesModel->value<QGCOnboardLogEntry*>(i);
+            QGCOnboardLogEntry* const entry = _logEntriesModel->value<QGCOnboardLogEntry*>(i);
             if (entry && !entry->received()) {
                 entry->setStatus(tr("Error"));
             }
@@ -160,7 +161,7 @@ void OnboardLogController::_findMissingEntries()
     _requestLogList(static_cast<uint32_t>(start), static_cast<uint32_t>(end));
 }
 
-void OnboardLogController::_setActiveVehicle(Vehicle *vehicle)
+void OnboardLogController::_setActiveVehicle(Vehicle* vehicle)
 {
     if (vehicle == _vehicle) {
         return;
@@ -181,14 +182,14 @@ void OnboardLogController::_setActiveVehicle(Vehicle *vehicle)
 
         _logEntriesModel->clearAndDeleteContents();
         (void) disconnect(_vehicle, &Vehicle::logEntry, this, &OnboardLogController::_logEntry);
-        (void) disconnect(_vehicle, &Vehicle::logData,  this, &OnboardLogController::_logData);
+        (void) disconnect(_vehicle, &Vehicle::logData, this, &OnboardLogController::_logData);
         (void) disconnect(_vehicle, &Vehicle::armedChanged, this, &OnboardLogController::_vehicleArmedChanged);
 
-        FTPManager *const ftp = _vehicle->ftpManager();
+        FTPManager* const ftp = _vehicle->ftpManager();
         (void) disconnect(ftp, &FTPManager::listDirectoryComplete, this, &OnboardLogController::_ftpListDirComplete);
-        (void) disconnect(ftp, &FTPManager::downloadComplete,      this, &OnboardLogController::_ftpDownloadComplete);
-        (void) disconnect(ftp, &FTPManager::commandProgress,       this, &OnboardLogController::_ftpDownloadProgress);
-        (void) disconnect(ftp, &FTPManager::deleteComplete,        this, &OnboardLogController::_ftpDeleteComplete);
+        (void) disconnect(ftp, &FTPManager::downloadComplete, this, &OnboardLogController::_ftpDownloadComplete);
+        (void) disconnect(ftp, &FTPManager::commandProgress, this, &OnboardLogController::_ftpDownloadProgress);
+        (void) disconnect(ftp, &FTPManager::deleteComplete, this, &OnboardLogController::_ftpDeleteComplete);
 
         _ftpListState = FtpListState::Idle;
         _ftpDirsToList.clear();
@@ -206,14 +207,14 @@ void OnboardLogController::_setActiveVehicle(Vehicle *vehicle)
 
     if (_vehicle) {
         (void) connect(_vehicle, &Vehicle::logEntry, this, &OnboardLogController::_logEntry);
-        (void) connect(_vehicle, &Vehicle::logData,  this, &OnboardLogController::_logData);
+        (void) connect(_vehicle, &Vehicle::logData, this, &OnboardLogController::_logData);
         (void) connect(_vehicle, &Vehicle::armedChanged, this, &OnboardLogController::_vehicleArmedChanged);
 
-        FTPManager *const ftp = _vehicle->ftpManager();
+        FTPManager* const ftp = _vehicle->ftpManager();
         (void) connect(ftp, &FTPManager::listDirectoryComplete, this, &OnboardLogController::_ftpListDirComplete);
-        (void) connect(ftp, &FTPManager::downloadComplete,      this, &OnboardLogController::_ftpDownloadComplete);
-        (void) connect(ftp, &FTPManager::commandProgress,       this, &OnboardLogController::_ftpDownloadProgress);
-        (void) connect(ftp, &FTPManager::deleteComplete,        this, &OnboardLogController::_ftpDeleteComplete);
+        (void) connect(ftp, &FTPManager::downloadComplete, this, &OnboardLogController::_ftpDownloadComplete);
+        (void) connect(ftp, &FTPManager::commandProgress, this, &OnboardLogController::_ftpDownloadProgress);
+        (void) connect(ftp, &FTPManager::deleteComplete, this, &OnboardLogController::_ftpDeleteComplete);
     }
 }
 
@@ -232,7 +233,7 @@ void OnboardLogController::_logEntry(uint32_t time_utc, uint32_t size, uint16_t 
         }
 
         for (int i = 0; i < num_logs; i++) {
-            QGCOnboardLogEntry *const entry = new QGCOnboardLogEntry(i);
+            QGCOnboardLogEntry* const entry = new QGCOnboardLogEntry(i);
             (void) connect(entry, &QGCOnboardLogEntry::selectedChanged, this, &OnboardLogController::selectionChanged);
             _logEntriesModel->append(entry);
         }
@@ -242,7 +243,7 @@ void OnboardLogController::_logEntry(uint32_t time_utc, uint32_t size, uint16_t 
         if ((size > 0) || (_vehicle->firmwareType() != MAV_AUTOPILOT_ARDUPILOTMEGA)) {
             id -= _apmOffset;
             if (id < _logEntriesModel->count()) {
-                QGCOnboardLogEntry *const entry = _logEntriesModel->value<QGCOnboardLogEntry*>(id);
+                QGCOnboardLogEntry* const entry = _logEntriesModel->value<QGCOnboardLogEntry*>(id);
                 entry->setSize(size);
                 entry->setTime(QDateTime::fromSecsSinceEpoch(time_utc));
                 entry->setReceived(true);
@@ -274,7 +275,7 @@ bool OnboardLogController::_entriesComplete() const
 {
     const int num_logs = _logEntriesModel->count();
     for (int i = 0; i < num_logs; i++) {
-        const QGCOnboardLogEntry *const entry = _logEntriesModel->value<const QGCOnboardLogEntry*>(i);
+        const QGCOnboardLogEntry* const entry = _logEntriesModel->value<const QGCOnboardLogEntry*>(i);
         if (!entry) {
             continue;
         }
@@ -287,7 +288,7 @@ bool OnboardLogController::_entriesComplete() const
     return true;
 }
 
-void OnboardLogController::_logData(uint32_t ofs, uint16_t id, uint8_t count, const uint8_t *data)
+void OnboardLogController::_logData(uint32_t ofs, uint16_t id, uint8_t count, const uint8_t* data)
 {
     if (!_downloadingLogs || !_downloadData || (_transport != Transport::Messages)) {
         return;
@@ -341,9 +342,8 @@ void OnboardLogController::_logData(uint32_t ofs, uint16_t id, uint8_t count, co
                 _receivedAllData();
             } else if (_chunkComplete()) {
                 _downloadData->advanceChunk();
-                _requestLogData(_downloadData->ID,
-                                _downloadData->current_chunk * OnboardLogDownloadData::kChunkSize,
-                                _downloadData->chunk_table.size() * MAVLINK_MSG_LOG_DATA_FIELD_DATA_LEN);
+                _requestLogData(
+                    _downloadData->ID, _downloadData->current_chunk * OnboardLogDownloadData::kChunkSize, _downloadData->chunk_table.size() * MAVLINK_MSG_LOG_DATA_FIELD_DATA_LEN);
             } else if ((bin < (_downloadData->chunk_table.size() - 1)) && _downloadData->chunk_table.at(bin + 1)) {
                 // Likely to be grabbing fragments and got to the end of a gap
                 _findMissingData();
@@ -396,7 +396,7 @@ void OnboardLogController::_findMissingData()
 
 void OnboardLogController::_updateDataRate()
 {
-    constexpr uint kSizeUpdateThreshold = 102400; // 0.1 MB
+    constexpr uint kSizeUpdateThreshold = 102400;  // 0.1 MB
     const bool timeThresholdMet = _downloadData->elapsed.elapsed() >= kGUIRateMs;
     const bool sizeThresholdMet = (_downloadData->written - _downloadData->last_status_written) >= kSizeUpdateThreshold;
 
@@ -411,13 +411,11 @@ void OnboardLogController::_updateDataRate()
         _downloadData->rate_avg = (_downloadData->rate_avg * 0.95) + (rate * 0.05);
         _downloadData->rate_bytes = 0;
 
-        status = QStringLiteral("%1 (%2/s)").arg(QGC::bigSizeToString(_downloadData->written),
-                                                   QGC::bigSizeToString(_downloadData->rate_avg));
+        status = QStringLiteral("%1 (%2/s)").arg(QGC::bigSizeToString(_downloadData->written), QGC::bigSizeToString(_downloadData->rate_avg));
         _downloadData->elapsed.start();
     } else {
         // Update size only, keep previous rate
-        status = QStringLiteral("%1 (%2/s)").arg(QGC::bigSizeToString(_downloadData->written),
-                                                   QGC::bigSizeToString(_downloadData->rate_avg));
+        status = QStringLiteral("%1 (%2/s)").arg(QGC::bigSizeToString(_downloadData->written), QGC::bigSizeToString(_downloadData->rate_avg));
     }
 
     _downloadData->entry->setStatus(status);
@@ -460,7 +458,7 @@ bool OnboardLogController::_prepareLogDownload()
 {
     _downloadData.reset();
 
-    QGCOnboardLogEntry *const entry = _getNextSelected();
+    QGCOnboardLogEntry* const entry = _getNextSelected();
     if (!entry) {
         return false;
     }
@@ -475,8 +473,10 @@ bool OnboardLogController::_prepareLogDownload()
 
     if (_vehicle->firmwareType() == MAV_AUTOPILOT_PX4) {
         const QString loggerParam = QStringLiteral("SYS_LOGGER");
-        ParameterManager *const parameterManager = _vehicle->parameterManager();
-        Fact *const loggerFact = parameterManager->parameterExists(ParameterManager::defaultComponentId, loggerParam) ? parameterManager->getParameter(ParameterManager::defaultComponentId, loggerParam) : nullptr;
+        ParameterManager* const parameterManager = _vehicle->parameterManager();
+        Fact* const loggerFact = parameterManager->parameterExists(ParameterManager::defaultComponentId, loggerParam)
+            ? parameterManager->getParameter(ParameterManager::defaultComponentId, loggerParam)
+            : nullptr;
         if (loggerFact && (loggerFact->rawValue().toInt() == 0)) {
             _downloadData->filename += ".px4log";
         } else {
@@ -495,14 +495,14 @@ bool OnboardLogController::_prepareLogDownload()
             numDups += 1;
             const QString filename = filename_spl[0] + '_' + QString::number(numDups) + '.' + filename_spl[1];
             _downloadData->file.setFileName(_downloadPath + filename);
-        } while ( _downloadData->file.exists());
+        } while (_downloadData->file.exists());
     }
 
     bool result = false;
     if (!_downloadData->file.open(QIODevice::WriteOnly)) {
-        qCWarning(OnboardLogControllerLog) << "Failed to create log file:" <<  _downloadData->filename;
+        qCWarning(OnboardLogControllerLog) << "Failed to create log file:" << _downloadData->filename;
     } else if (!_downloadData->file.resize(entry->size())) {
-        qCWarning(OnboardLogControllerLog) << "Failed to allocate space for log file:" <<  _downloadData->filename;
+        qCWarning(OnboardLogControllerLog) << "Failed to allocate space for log file:" << _downloadData->filename;
     } else {
         _downloadData->current_chunk = 0;
         _downloadData->chunk_table = QBitArray(_downloadData->chunkBins(), false);
@@ -544,25 +544,24 @@ void OnboardLogController::refresh()
         _setTransport(Transport::Ftp);
         _ftpStartListing();
     } else {
-        qCDebug(OnboardLogControllerLog) << "refresh: using message transport - ftpDisabled:" << _ftpDisabled
-            << "capabilitiesKnown:" << (_vehicle && _vehicle->capabilitiesKnown())
-            << "ftpCapable:" << bool(_vehicle && (_vehicle->capabilityBits() & MAV_PROTOCOL_CAPABILITY_FTP));
+        qCDebug(OnboardLogControllerLog) << "refresh: using message transport - ftpDisabled:" << _ftpDisabled << "capabilitiesKnown:" << (_vehicle && _vehicle->capabilitiesKnown())
+                                         << "ftpCapable:" << bool(_vehicle && (_vehicle->capabilityBits() & MAV_PROTOCOL_CAPABILITY_FTP));
         _setTransport(Transport::Messages);
         _requestLogList(0, 0xffff);
     }
 }
 
-QGCOnboardLogEntry *OnboardLogController::_getNextSelected() const
+QGCOnboardLogEntry* OnboardLogController::_getNextSelected() const
 {
     const int numLogs = _logEntriesModel->count();
     for (int i = 0; i < numLogs; i++) {
-        QGCOnboardLogEntry *const entry = _logEntriesModel->value<QGCOnboardLogEntry*>(i);
+        QGCOnboardLogEntry* const entry = _logEntriesModel->value<QGCOnboardLogEntry*>(i);
         if (!entry) {
             continue;
         }
 
         if (entry->selected()) {
-           return entry;
+            return entry;
         }
     }
 
@@ -622,7 +621,7 @@ void OnboardLogController::selectAll(bool select)
 {
     const int count = _logEntriesModel->count();
     for (int i = 0; i < count; i++) {
-        QGCOnboardLogEntry *const entry = _logEntriesModel->value<QGCOnboardLogEntry*>(i);
+        QGCOnboardLogEntry* const entry = _logEntriesModel->value<QGCOnboardLogEntry*>(i);
         if (!entry || !entry->received()) {
             continue;
         }
@@ -644,7 +643,7 @@ int OnboardLogController::selectedCount() const
     int selected = 0;
     const int count = _logEntriesModel->count();
     for (int i = 0; i < count; i++) {
-        const QGCOnboardLogEntry *const entry = _logEntriesModel->value<const QGCOnboardLogEntry*>(i);
+        const QGCOnboardLogEntry* const entry = _logEntriesModel->value<const QGCOnboardLogEntry*>(i);
         if (entry && entry->received() && entry->selected()) {
             selected++;
         }
@@ -659,7 +658,7 @@ bool OnboardLogController::allLogsSelected() const
     int selected = 0;
     const int count = _logEntriesModel->count();
     for (int i = 0; i < count; i++) {
-        const QGCOnboardLogEntry *const entry = _logEntriesModel->value<const QGCOnboardLogEntry*>(i);
+        const QGCOnboardLogEntry* const entry = _logEntriesModel->value<const QGCOnboardLogEntry*>(i);
         if (entry && entry->received()) {
             selectable++;
             if (entry->selected()) {
@@ -691,7 +690,7 @@ void OnboardLogController::_resetSelection(bool canceled)
 {
     const int num_logs = _logEntriesModel->count();
     for (int i = 0; i < num_logs; i++) {
-        QGCOnboardLogEntry *const entry = _logEntriesModel->value<QGCOnboardLogEntry*>(i);
+        QGCOnboardLogEntry* const entry = _logEntriesModel->value<QGCOnboardLogEntry*>(i);
         if (!entry) {
             continue;
         }
@@ -710,9 +709,9 @@ void OnboardLogController::_resetSelection(bool canceled)
 void OnboardLogController::_sortEntriesByTimestamp()
 {
     QObjectList sortedEntries = *_logEntriesModel->objectList();
-    std::stable_sort(sortedEntries.begin(), sortedEntries.end(), [this](const QObject *lhsObj, const QObject *rhsObj) {
-        const QGCOnboardLogEntry *const lhs = qobject_cast<const QGCOnboardLogEntry*>(lhsObj);
-        const QGCOnboardLogEntry *const rhs = qobject_cast<const QGCOnboardLogEntry*>(rhsObj);
+    std::stable_sort(sortedEntries.begin(), sortedEntries.end(), [this](const QObject* lhsObj, const QObject* rhsObj) {
+        const QGCOnboardLogEntry* const lhs = qobject_cast<const QGCOnboardLogEntry*>(lhsObj);
+        const QGCOnboardLogEntry* const rhs = qobject_cast<const QGCOnboardLogEntry*>(rhsObj);
         if (lhs == rhs) {
             return false;
         }
@@ -765,13 +764,7 @@ void OnboardLogController::eraseAll()
 
     mavlink_message_t msg{};
     (void) mavlink_msg_log_erase_pack_chan(
-        MAVLinkProtocol::instance()->getSystemId(),
-        MAVLinkProtocol::getComponentId(),
-        sharedLink->mavlinkChannel(),
-        &msg,
-        _vehicle->id(),
-        _vehicle->defaultComponentId()
-    );
+        MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _vehicle->id(), _vehicle->defaultComponentId());
 
     if (!_vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg)) {
         qCWarning(OnboardLogControllerLog) << "Failed to send";
@@ -801,7 +794,7 @@ void OnboardLogController::eraseSelected()
     _ftpDeleteQueue.clear();
     const int numLogs = _logEntriesModel->count();
     for (int i = 0; i < numLogs; i++) {
-        QGCOnboardLogEntry *const entry = _logEntriesModel->value<QGCOnboardLogEntry*>(i);
+        QGCOnboardLogEntry* const entry = _logEntriesModel->value<QGCOnboardLogEntry*>(i);
         if (entry && entry->selected() && !entry->ftpPath().isEmpty()) {
             _ftpDeleteQueue.enqueue(entry);
         }
@@ -833,7 +826,7 @@ void OnboardLogController::_ftpDeleteNext()
         return;
     }
 
-    QGCOnboardLogEntry *const entry = _ftpDeleteQueue.dequeue();
+    QGCOnboardLogEntry* const entry = _ftpDeleteQueue.dequeue();
     entry->setSelected(false);
     entry->setStatus(tr("Erasing"));
 
@@ -846,7 +839,7 @@ void OnboardLogController::_ftpDeleteNext()
     }
 }
 
-void OnboardLogController::_ftpDeleteComplete(const QString &file, const QString &errorMsg)
+void OnboardLogController::_ftpDeleteComplete(const QString& file, const QString& errorMsg)
 {
     if (!_ftpDeleting) {
         return;
@@ -873,16 +866,8 @@ void OnboardLogController::_requestLogList(uint32_t start, uint32_t end)
     }
 
     mavlink_message_t msg{};
-    (void) mavlink_msg_log_request_list_pack_chan(
-        MAVLinkProtocol::instance()->getSystemId(),
-        MAVLinkProtocol::getComponentId(),
-        sharedLink->mavlinkChannel(),
-        &msg,
-        _vehicle->id(),
-        _vehicle->defaultComponentId(),
-        start,
-        end
-    );
+    (void) mavlink_msg_log_request_list_pack_chan(MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _vehicle->id(),
+                                                  _vehicle->defaultComponentId(), start, end);
 
     if (!_vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg)) {
         qCWarning(OnboardLogControllerLog) << "Failed to send";
@@ -911,17 +896,8 @@ void OnboardLogController::_requestLogData(uint16_t id, uint32_t offset, uint32_
     qCDebug(OnboardLogControllerLog) << "Request log data (id:" << id << "offset:" << offset << "size:" << count << "retryCount" << retryCount << ")";
 
     mavlink_message_t msg{};
-    (void) mavlink_msg_log_request_data_pack_chan(
-        MAVLinkProtocol::instance()->getSystemId(),
-        MAVLinkProtocol::getComponentId(),
-        sharedLink->mavlinkChannel(),
-        &msg,
-        _vehicle->id(),
-        _vehicle->defaultComponentId(),
-        id,
-        offset,
-        count
-    );
+    (void) mavlink_msg_log_request_data_pack_chan(MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _vehicle->id(),
+                                                  _vehicle->defaultComponentId(), id, offset, count);
 
     if (!_vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg)) {
         qCWarning(OnboardLogControllerLog) << "Failed to send";
@@ -943,13 +919,7 @@ void OnboardLogController::_requestLogEnd()
 
     mavlink_message_t msg{};
     (void) mavlink_msg_log_request_end_pack_chan(
-        MAVLinkProtocol::instance()->getSystemId(),
-        MAVLinkProtocol::getComponentId(),
-        sharedLink->mavlinkChannel(),
-        &msg,
-        _vehicle->id(),
-        _vehicle->defaultComponentId()
-    );
+        MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg, _vehicle->id(), _vehicle->defaultComponentId());
 
     if (!_vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg)) {
         qCWarning(OnboardLogControllerLog) << "Failed to send";
@@ -1012,7 +982,7 @@ void OnboardLogController::_ftpListRoot()
     }
 }
 
-void OnboardLogController::_ftpListDirComplete(const QStringList &dirList, const QString &errorMsg)
+void OnboardLogController::_ftpListDirComplete(const QStringList& dirList, const QString& errorMsg)
 {
     if (_ftpListState == FtpListState::Idle) {
         return;
@@ -1020,7 +990,7 @@ void OnboardLogController::_ftpListDirComplete(const QStringList &dirList, const
 
     if (!errorMsg.isEmpty()) {
         if ((_ftpListState == FtpListState::ListingRoot) && !_ftpTriedFallbackRoot && _vehicle) {
-            const char *fallback = nullptr;
+            const char* fallback = nullptr;
             if (_vehicle->px4Firmware()) {
                 fallback = kPx4LogRootFallback;
             } else if (_vehicle->apmFirmware()) {
@@ -1028,8 +998,7 @@ void OnboardLogController::_ftpListDirComplete(const QStringList &dirList, const
             }
 
             if (fallback) {
-                qCDebug(OnboardLogControllerLog) << "ftp: root listing of" << _ftpLogRoot << "failed (" << errorMsg
-                    << "), falling back to" << fallback;
+                qCDebug(OnboardLogControllerLog) << "ftp: root listing of" << _ftpLogRoot << "failed (" << errorMsg << "), falling back to" << fallback;
                 _ftpTriedFallbackRoot = true;
                 _ftpLogRoot = QString::fromLatin1(fallback);
                 _ftpListRoot();
@@ -1044,8 +1013,7 @@ void OnboardLogController::_ftpListDirComplete(const QStringList &dirList, const
 
     // Raw entries expose whether the server included the optional mtime field (date/time diagnosis)
     qCDebug(OnboardLogControllerLog) << "ftp: raw entries for"
-        << ((_ftpListState == FtpListState::ListingRoot) ? _ftpLogRoot : (_ftpDirsToList.isEmpty() ? QString() : _ftpDirsToList.first()))
-        << dirList;
+                                     << ((_ftpListState == FtpListState::ListingRoot) ? _ftpLogRoot : (_ftpDirsToList.isEmpty() ? QString() : _ftpDirsToList.first())) << dirList;
 
     if (_ftpListState == FtpListState::ListingRoot) {
         // The root listing may contain log files directly (flat layout, e.g. @MAV_LOG)
@@ -1059,7 +1027,7 @@ void OnboardLogController::_ftpListDirComplete(const QStringList &dirList, const
         // of the name, so only strip the fields when times were asked for.
         const bool withTime = _vehicle && !_vehicle->ftpManager()->listDirectoryWithTimeUnsupported();
 
-        for (const QString &entry : dirList) {
+        for (const QString& entry : dirList) {
             if (entry.startsWith(QLatin1Char('D'))) {
                 QString dirName = entry.mid(1);
                 if (withTime) {
@@ -1068,16 +1036,14 @@ void OnboardLogController::_ftpListDirComplete(const QStringList &dirList, const
                 // Some servers list "." and ".."; descending into those would
                 // list this directory again, or its parent (ArduPilot sends
                 // them, PX4 does not).
-                if (!dirName.isEmpty() &&
-                    (dirName != QStringLiteral(".")) && (dirName != QStringLiteral(".."))) {
+                if (!dirName.isEmpty() && (dirName != QStringLiteral(".")) && (dirName != QStringLiteral(".."))) {
                     _ftpDirsToList.append(dirName);
                 }
             }
         }
 
         _ftpDirsToList.sort();
-        qCDebug(OnboardLogControllerLog) << "ftp: root listing of" << _ftpLogRoot
-            << "found" << flatLogs << "flat logs and" << _ftpDirsToList.size() << "subdirectories";
+        qCDebug(OnboardLogControllerLog) << "ftp: root listing of" << _ftpLogRoot << "found" << flatLogs << "flat logs and" << _ftpDirsToList.size() << "subdirectories";
 
         _ftpListState = FtpListState::ListingSubdir;
         _ftpListNextSubdir();
@@ -1096,12 +1062,12 @@ void OnboardLogController::_ftpListDirComplete(const QStringList &dirList, const
     _ftpListNextSubdir();
 }
 
-uint OnboardLogController::_ftpProcessFileEntries(const QStringList &dirList, const QString &subdir)
+uint OnboardLogController::_ftpProcessFileEntries(const QStringList& dirList, const QString& subdir)
 {
     const QDate dirDate = subdir.isEmpty() ? QDate() : QDate::fromString(subdir, QStringLiteral("yyyy-MM-dd"));
     uint logsFound = 0;
 
-    for (const QString &entry : dirList) {
+    for (const QString& entry : dirList) {
         if (!entry.startsWith(QLatin1Char('F'))) {
             continue;
         }
@@ -1118,8 +1084,7 @@ uint OnboardLogController::_ftpProcessFileEntries(const QStringList &dirList, co
         const QString sizeStr = fileInfo.section(QLatin1Char('\t'), 1, 1);
         const QString mtimeStr = fileInfo.section(QLatin1Char('\t'), 2, 2);
 
-        if (!fileName.endsWith(QStringLiteral(".ulg"), Qt::CaseInsensitive) &&
-            !fileName.endsWith(QStringLiteral(".bin"), Qt::CaseInsensitive)) {
+        if (!fileName.endsWith(QStringLiteral(".ulg"), Qt::CaseInsensitive) && !fileName.endsWith(QStringLiteral(".bin"), Qt::CaseInsensitive)) {
             continue;
         }
 
@@ -1149,11 +1114,9 @@ uint OnboardLogController::_ftpProcessFileEntries(const QStringList &dirList, co
             }
         }
 
-        const QString ftpPath = subdir.isEmpty()
-            ? (_ftpLogRoot + QStringLiteral("/") + fileName)
-            : (_ftpLogRoot + QStringLiteral("/") + subdir + QStringLiteral("/") + fileName);
+        const QString ftpPath = subdir.isEmpty() ? (_ftpLogRoot + QStringLiteral("/") + fileName) : (_ftpLogRoot + QStringLiteral("/") + subdir + QStringLiteral("/") + fileName);
 
-        QGCOnboardLogEntry *const logEntry = new QGCOnboardLogEntry(_ftpLogIdCounter++, dateTime, fileSize, true);
+        QGCOnboardLogEntry* const logEntry = new QGCOnboardLogEntry(_ftpLogIdCounter++, dateTime, fileSize, true);
         logEntry->setFtpPath(ftpPath);
         logEntry->setStatus(tr("Available"));
         (void) connect(logEntry, &QGCOnboardLogEntry::selectedChanged, this, &OnboardLogController::selectionChanged);
@@ -1214,7 +1177,7 @@ void OnboardLogController::_ftpFallbackToMessages()
     _requestLogList(0, 0xffff);
 }
 
-void OnboardLogController::_ftpDownloadToDirectory(const QString &dir)
+void OnboardLogController::_ftpDownloadToDirectory(const QString& dir)
 {
     _downloadPath = dir;
     if (_downloadPath.isEmpty()) {
@@ -1229,7 +1192,7 @@ void OnboardLogController::_ftpDownloadToDirectory(const QString &dir)
     _ftpDownloadHadError = false;
     const int numLogs = _logEntriesModel->count();
     for (int i = 0; i < numLogs; i++) {
-        QGCOnboardLogEntry *const entry = _logEntriesModel->value<QGCOnboardLogEntry*>(i);
+        QGCOnboardLogEntry* const entry = _logEntriesModel->value<QGCOnboardLogEntry*>(i);
         if (entry && entry->selected() && !entry->ftpPath().isEmpty()) {
             entry->setStatus(tr("Waiting"));
             _ftpDownloadQueue.enqueue(entry);
@@ -1247,7 +1210,7 @@ void OnboardLogController::_ftpDownloadToDirectory(const QString &dir)
     _ftpDownloadEntry(_ftpDownloadQueue.dequeue());
 }
 
-void OnboardLogController::_ftpDownloadEntry(QGCOnboardLogEntry *entry)
+void OnboardLogController::_ftpDownloadEntry(QGCOnboardLogEntry* entry)
 {
     if (!entry || !_vehicle) {
         return;
@@ -1305,7 +1268,7 @@ void OnboardLogController::_ftpDownloadQueueNext()
     _setDownloading(false);
 }
 
-void OnboardLogController::_ftpDownloadComplete(const QString &file, const QString &errorMsg)
+void OnboardLogController::_ftpDownloadComplete(const QString& file, const QString& errorMsg)
 {
     if (!_ftpCurrentDownloadEntry) {
         return;
@@ -1348,9 +1311,7 @@ void OnboardLogController::_ftpDownloadProgress(float value)
     _ftpDownloadBytesAtLastUpdate = totalBytes;
     _ftpDownloadElapsed.start();
 
-    const QString status = QStringLiteral("%1 (%2/s)").arg(
-        QGC::bigSizeToString(totalBytes),
-        QGC::bigSizeToString(_ftpDownloadRateAvg));
+    const QString status = QStringLiteral("%1 (%2/s)").arg(QGC::bigSizeToString(totalBytes), QGC::bigSizeToString(_ftpDownloadRateAvg));
 
     _ftpCurrentDownloadEntry->setStatus(status);
 }
@@ -1363,7 +1324,7 @@ void OnboardLogController::setCompressLogs(bool compress)
     }
 }
 
-bool OnboardLogController::compressLogFile(const QString &logPath)
+bool OnboardLogController::compressLogFile(const QString& logPath)
 {
     Q_UNUSED(logPath)
     qCWarning(OnboardLogControllerLog) << "Log compression not yet implemented (decompression-only API)";

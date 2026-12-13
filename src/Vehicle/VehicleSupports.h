@@ -13,7 +13,7 @@ class VehicleSupports : public QObject
     QML_UNCREATABLE("")
 
 public:
-    explicit VehicleSupports(Vehicle *vehicle);
+    explicit VehicleSupports(Vehicle* vehicle);
 
     // clang-format off
     Q_PROPERTY(bool throttleModeCenterZero       READ throttleModeCenterZero       CONSTANT)
@@ -57,5 +57,5 @@ signals:
     void vtolMulticopterTakeoffChanged();
 
 private:
-    Vehicle *_vehicle = nullptr;
+    Vehicle* _vehicle = nullptr;
 };

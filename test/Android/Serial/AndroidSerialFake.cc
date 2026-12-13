@@ -21,8 +21,7 @@ void AndroidSerialFake::OpenPort::bytesWritten(int count) const
     AndroidSerial::deliverBytesWritten(handle, count);
 }
 
-void AndroidSerialFake::OpenPort::resourceErrorArrived(AndroidSerial::ResourceErrorReason reason,
-                                                       const QString& detail) const
+void AndroidSerialFake::OpenPort::resourceErrorArrived(AndroidSerial::ResourceErrorReason reason, const QString& detail) const
 {
     AndroidSerial::deliverResourceError(handle, reason, detail);
 }
@@ -78,8 +77,7 @@ Result close(PortHandle handle)
     return fake.closeResult;
 }
 
-Result setParameters(PortHandle, qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits,
-                     QSerialPort::Parity parity)
+Result setParameters(PortHandle, qint32 baudRate, QSerialPort::DataBits dataBits, QSerialPort::StopBits stopBits, QSerialPort::Parity parity)
 {
     AndroidSerialFake& fake = AndroidSerialFake::instance();
     ++fake.setParametersCalls;

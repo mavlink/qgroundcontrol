@@ -1,9 +1,10 @@
 #include "ActuatorTesting.h"
-#include "MAVLinkLib.h"
-#include "Common.h"
+
 #include "AppMessages.h"
-#include "Vehicle.h"
+#include "Common.h"
+#include "MAVLinkLib.h"
 #include "QGCLoggingCategory.h"
+#include "Vehicle.h"
 
 QGC_LOGGING_CATEGORY(ActuatorTestingLog, "Vehicle.Actuators.ActuatorTesting")
 
@@ -24,12 +25,12 @@ ActuatorTest::~ActuatorTest()
     delete _allMotorsActuator;
 }
 
-void ActuatorTest::updateFunctions(const QList<Actuator*> &actuators)
+void ActuatorTest::updateFunctions(const QList<Actuator*>& actuators)
 {
     _actuators->clearAndDeleteContents();
 
     if (_allMotorsActuator) {
-      _allMotorsActuator->deleteLater();
+        _allMotorsActuator->deleteLater();
     }
 
     _allMotorsActuator = nullptr;
@@ -42,8 +43,7 @@ void ActuatorTest::updateFunctions(const QList<Actuator*> &actuators)
         _actuators->append(actuator);
     }
     if (motorActuator) {
-        _allMotorsActuator = new Actuator(this, tr("All Motors"), motorActuator->min(), motorActuator->max(), motorActuator->defaultValue(),
-                motorActuator->function(), true);
+        _allMotorsActuator = new Actuator(this, tr("All Motors"), motorActuator->min(), motorActuator->max(), motorActuator->defaultValue(), motorActuator->function(), true);
     }
     resetStates();
 
@@ -117,7 +117,7 @@ void ActuatorTest::setActive(bool active)
 
 void ActuatorTest::ackHandlerEntry(void* resultHandlerData, int /*compId*/, const mavlink_command_ack_t& ack, VehicleTypes::MavCmdResultFailureCode_t failureCode)
 {
-    ActuatorTest* actuatorTest = (ActuatorTest*)resultHandlerData;
+    ActuatorTest* actuatorTest = (ActuatorTest*) resultHandlerData;
     actuatorTest->ackHandler(static_cast<MAV_RESULT>(ack.result), failureCode);
 }
 
@@ -133,7 +133,7 @@ void ActuatorTest::ackHandler(MAV_RESULT commandResult, VehicleTypes::MavCmdResu
             _states[_currentState].state = ActuatorState::State::NotActive;
         }
         sendNext();
-    } else { // failure
+    } else {  // failure
         if (_currentState != -1) {
             _states[_currentState].state = ActuatorState::State::NotActive;
         }
@@ -185,19 +185,19 @@ void ActuatorTest::sendMavlinkRequest(int function, float value, float timeout)
     // TODO: consider using a lower command timeout
 
     Vehicle::MavCmdAckHandlerInfo_t handlerInfo = {};
-    handlerInfo.resultHandler       = ackHandlerEntry;
-    handlerInfo.resultHandlerData   = this;
+    handlerInfo.resultHandler = ackHandlerEntry;
+    handlerInfo.resultHandlerData = this;
 
     _vehicle->sendMavCommandWithHandler(
-            &handlerInfo,
-            MAV_COMP_ID_AUTOPILOT1,           // the ID of the autopilot
-            MAV_CMD_ACTUATOR_TEST,            // the mavlink command
-            value,                            // value
-            timeout,                          // timeout
-            0,                                // unused parameter
-            0,                                // unused parameter
-            1000+function,                    // function
-            0,                                // unused parameter
-            0);
+        &handlerInfo,
+        MAV_COMP_ID_AUTOPILOT1,  // the ID of the autopilot
+        MAV_CMD_ACTUATOR_TEST,   // the mavlink command
+        value,                   // value
+        timeout,                 // timeout
+        0,                       // unused parameter
+        0,                       // unused parameter
+        1000 + function,         // function
+        0,                       // unused parameter
+        0);
     _commandInProgress = true;
 }

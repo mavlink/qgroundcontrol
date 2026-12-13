@@ -34,7 +34,7 @@ class QGCVideoStreamInfo : public QObject
     Q_ENUM(VIDEO_STREAM_ENCODING)
 
 public:
-    explicit QGCVideoStreamInfo(const mavlink_video_stream_information_t &info, QObject *parent = nullptr);
+    explicit QGCVideoStreamInfo(const mavlink_video_stream_information_t& info, QObject* parent = nullptr);
 
     QString uri() const;
     QString name() const;
@@ -50,7 +50,7 @@ public:
     uint32_t bitrate() const { return _streamInfo.bitrate; }
     qreal framerate() const { return _streamInfo.framerate; }
 
-    bool update(const mavlink_video_stream_status_t &info);
+    bool update(const mavlink_video_stream_status_t& info);
     /// Takes what the camera announced anew for the stream. True, with infoChanged(), when anything differs.
     bool update(const mavlink_video_stream_information_t& info);
 

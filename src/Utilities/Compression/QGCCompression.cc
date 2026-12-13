@@ -1,5 +1,8 @@
 #include "QGCCompression.h"
 
+#include <algorithm>
+#include <cstring>
+
 #include <QtCore/QCollator>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -8,9 +11,6 @@
 #include <QtCore/QMimeDatabase>
 #include <QtCore/QMimeType>
 #include <QtCore/QtEndian>
-
-#include <algorithm>
-#include <cstring>
 
 #include "QGCDecompressDevice.h"
 #include "QGCFileHelper.h"
@@ -90,8 +90,7 @@ Format formatFromMimeType(const QString& mimeType)
     if (mimeType == QLatin1String("application/x-zstd-compressed-tar")) {
         return Format::TAR_ZSTD;
     }
-    if (mimeType == QLatin1String("application/x-bzip2-compressed-tar") ||
-        mimeType == QLatin1String("application/x-bzip-compressed-tar")) {
+    if (mimeType == QLatin1String("application/x-bzip2-compressed-tar") || mimeType == QLatin1String("application/x-bzip-compressed-tar")) {
         return Format::TAR_BZ2;
     }
     if (mimeType == QLatin1String("application/x-lz4-compressed-tar")) {
@@ -165,26 +164,26 @@ QString lastErrorString()
 QString errorName(Error error)
 {
     switch (error) {
-        case Error::None:
-            return QStringLiteral("No error");
-        case Error::FileNotFound:
-            return QStringLiteral("File not found");
-        case Error::PermissionDenied:
-            return QStringLiteral("Permission denied");
-        case Error::InvalidArchive:
-            return QStringLiteral("Invalid or corrupt archive");
-        case Error::UnsupportedFormat:
-            return QStringLiteral("Unsupported format");
-        case Error::SizeLimitExceeded:
-            return QStringLiteral("Size limit exceeded");
-        case Error::Cancelled:
-            return QStringLiteral("Operation cancelled");
-        case Error::FileNotInArchive:
-            return QStringLiteral("File not found in archive");
-        case Error::IoError:
-            return QStringLiteral("I/O error");
-        case Error::InternalError:
-            return QStringLiteral("Internal error");
+    case Error::None:
+        return QStringLiteral("No error");
+    case Error::FileNotFound:
+        return QStringLiteral("File not found");
+    case Error::PermissionDenied:
+        return QStringLiteral("Permission denied");
+    case Error::InvalidArchive:
+        return QStringLiteral("Invalid or corrupt archive");
+    case Error::UnsupportedFormat:
+        return QStringLiteral("Unsupported format");
+    case Error::SizeLimitExceeded:
+        return QStringLiteral("Size limit exceeded");
+    case Error::Cancelled:
+        return QStringLiteral("Operation cancelled");
+    case Error::FileNotInArchive:
+        return QStringLiteral("File not found in archive");
+    case Error::IoError:
+        return QStringLiteral("I/O error");
+    case Error::InternalError:
+        return QStringLiteral("Internal error");
     }
     return QStringLiteral("Unknown error");
 }
@@ -376,8 +375,7 @@ Format detectFormatFromData(const QByteArray& data)
     const auto* bytes = reinterpret_cast<const unsigned char*>(data.constData());
 
     // ZIP: PK\x03\x04 (local file) or PK\x05\x06 (empty) or PK\x07\x08 (spanned)
-    if (bytes[0] == kMagicZip[0] && bytes[1] == kMagicZip[1] &&
-        (bytes[2] == kZipLocalFile || bytes[2] == kZipEmptyArchive || bytes[2] == kZipSpannedArchive)) {
+    if (bytes[0] == kMagicZip[0] && bytes[1] == kMagicZip[1] && (bytes[2] == kZipLocalFile || bytes[2] == kZipEmptyArchive || bytes[2] == kZipSpannedArchive)) {
         return Format::ZIP;
     }
 
@@ -435,34 +433,34 @@ Format detectFormatFromData(const QByteArray& data)
 QString formatExtension(Format format)
 {
     switch (format) {
-        case Format::ZIP:
-            return QStringLiteral(".zip");
-        case Format::SEVENZ:
-            return QStringLiteral(".7z");
-        case Format::GZIP:
-            return QStringLiteral(".gz");
-        case Format::XZ:
-            return QStringLiteral(".xz");
-        case Format::ZSTD:
-            return QStringLiteral(".zst");
-        case Format::BZIP2:
-            return QStringLiteral(".bz2");
-        case Format::LZ4:
-            return QStringLiteral(".lz4");
-        case Format::TAR:
-            return QStringLiteral(".tar");
-        case Format::TAR_GZ:
-            return QStringLiteral(".tar.gz");
-        case Format::TAR_XZ:
-            return QStringLiteral(".tar.xz");
-        case Format::TAR_ZSTD:
-            return QStringLiteral(".tar.zst");
-        case Format::TAR_BZ2:
-            return QStringLiteral(".tar.bz2");
-        case Format::TAR_LZ4:
-            return QStringLiteral(".tar.lz4");
-        case Format::Auto:
-            return QString();
+    case Format::ZIP:
+        return QStringLiteral(".zip");
+    case Format::SEVENZ:
+        return QStringLiteral(".7z");
+    case Format::GZIP:
+        return QStringLiteral(".gz");
+    case Format::XZ:
+        return QStringLiteral(".xz");
+    case Format::ZSTD:
+        return QStringLiteral(".zst");
+    case Format::BZIP2:
+        return QStringLiteral(".bz2");
+    case Format::LZ4:
+        return QStringLiteral(".lz4");
+    case Format::TAR:
+        return QStringLiteral(".tar");
+    case Format::TAR_GZ:
+        return QStringLiteral(".tar.gz");
+    case Format::TAR_XZ:
+        return QStringLiteral(".tar.xz");
+    case Format::TAR_ZSTD:
+        return QStringLiteral(".tar.zst");
+    case Format::TAR_BZ2:
+        return QStringLiteral(".tar.bz2");
+    case Format::TAR_LZ4:
+        return QStringLiteral(".tar.lz4");
+    case Format::Auto:
+        return QString();
     }
     Q_UNREACHABLE();
 }
@@ -470,34 +468,34 @@ QString formatExtension(Format format)
 QString formatName(Format format)
 {
     switch (format) {
-        case Format::Auto:
-            return QStringLiteral("Auto");
-        case Format::ZIP:
-            return QStringLiteral("ZIP");
-        case Format::SEVENZ:
-            return QStringLiteral("7-Zip");
-        case Format::GZIP:
-            return QStringLiteral("GZIP");
-        case Format::XZ:
-            return QStringLiteral("XZ/LZMA");
-        case Format::ZSTD:
-            return QStringLiteral("Zstandard");
-        case Format::BZIP2:
-            return QStringLiteral("BZip2");
-        case Format::LZ4:
-            return QStringLiteral("LZ4");
-        case Format::TAR:
-            return QStringLiteral("TAR");
-        case Format::TAR_GZ:
-            return QStringLiteral("TAR.GZ");
-        case Format::TAR_XZ:
-            return QStringLiteral("TAR.XZ");
-        case Format::TAR_ZSTD:
-            return QStringLiteral("TAR.ZSTD");
-        case Format::TAR_BZ2:
-            return QStringLiteral("TAR.BZ2");
-        case Format::TAR_LZ4:
-            return QStringLiteral("TAR.LZ4");
+    case Format::Auto:
+        return QStringLiteral("Auto");
+    case Format::ZIP:
+        return QStringLiteral("ZIP");
+    case Format::SEVENZ:
+        return QStringLiteral("7-Zip");
+    case Format::GZIP:
+        return QStringLiteral("GZIP");
+    case Format::XZ:
+        return QStringLiteral("XZ/LZMA");
+    case Format::ZSTD:
+        return QStringLiteral("Zstandard");
+    case Format::BZIP2:
+        return QStringLiteral("BZip2");
+    case Format::LZ4:
+        return QStringLiteral("LZ4");
+    case Format::TAR:
+        return QStringLiteral("TAR");
+    case Format::TAR_GZ:
+        return QStringLiteral("TAR.GZ");
+    case Format::TAR_XZ:
+        return QStringLiteral("TAR.XZ");
+    case Format::TAR_ZSTD:
+        return QStringLiteral("TAR.ZSTD");
+    case Format::TAR_BZ2:
+        return QStringLiteral("TAR.BZ2");
+    case Format::TAR_LZ4:
+        return QStringLiteral("TAR.LZ4");
     }
     Q_UNREACHABLE();
 }
@@ -505,31 +503,31 @@ QString formatName(Format format)
 bool isArchiveFormat(Format format)
 {
     switch (format) {
-        case Format::ZIP:
-        case Format::SEVENZ:
-        case Format::TAR:
-        case Format::TAR_GZ:
-        case Format::TAR_XZ:
-        case Format::TAR_ZSTD:
-        case Format::TAR_BZ2:
-        case Format::TAR_LZ4:
-            return true;
-        default:
-            return false;
+    case Format::ZIP:
+    case Format::SEVENZ:
+    case Format::TAR:
+    case Format::TAR_GZ:
+    case Format::TAR_XZ:
+    case Format::TAR_ZSTD:
+    case Format::TAR_BZ2:
+    case Format::TAR_LZ4:
+        return true;
+    default:
+        return false;
     }
 }
 
 bool isCompressionFormat(Format format)
 {
     switch (format) {
-        case Format::GZIP:
-        case Format::XZ:
-        case Format::ZSTD:
-        case Format::BZIP2:
-        case Format::LZ4:
-            return true;
-        default:
-            return false;
+    case Format::GZIP:
+    case Format::XZ:
+    case Format::ZSTD:
+    case Format::BZIP2:
+    case Format::LZ4:
+        return true;
+    default:
+        return false;
     }
 }
 
@@ -552,8 +550,7 @@ QString strippedPath(const QString& filePath)
 // Single-File Decompression
 // ============================================================================
 
-bool decompressFile(const QString& inputPath, const QString& outputPath, Format format, ProgressCallback progress,
-                    qint64 maxDecompressedBytes)
+bool decompressFile(const QString& inputPath, const QString& outputPath, Format format, ProgressCallback progress, qint64 maxDecompressedBytes)
 {
     if (!validateFileInput(inputPath, format)) {
         return false;
@@ -574,8 +571,7 @@ bool decompressFile(const QString& inputPath, const QString& outputPath, Format 
 
     // Single-file compression formats
     if (isCompressionFormat(format)) {
-        const bool success =
-            QGClibarchive::decompressSingleFile(inputPath, actualOutput, progress, maxDecompressedBytes);
+        const bool success = QGClibarchive::decompressSingleFile(inputPath, actualOutput, progress, maxDecompressedBytes);
         captureFormatInfo();
         if (!success) {
             setError(Error::IoError, QStringLiteral("Decompression failed: ") + inputPath);
@@ -650,18 +646,15 @@ QByteArray decompressData(const QByteArray& data, Format format, qint64 maxDecom
 // Archive Extraction
 // ============================================================================
 
-bool extractArchive(const QString& archivePath, const QString& outputDirectoryPath, Format format,
-                    ProgressCallback progress, qint64 maxDecompressedBytes)
+bool extractArchive(const QString& archivePath, const QString& outputDirectoryPath, Format format, ProgressCallback progress, qint64 maxDecompressedBytes)
 {
     if (!validateArchiveInput(archivePath, format)) {
         return false;
     }
 
-    qCDebug(QGCCompressionLog) << "Extracting" << formatName(format) << "archive" << archivePath << "to"
-                               << outputDirectoryPath;
+    qCDebug(QGCCompressionLog) << "Extracting" << formatName(format) << "archive" << archivePath << "to" << outputDirectoryPath;
 
-    const bool success =
-        QGClibarchive::extractAnyArchive(archivePath, outputDirectoryPath, progress, maxDecompressedBytes);
+    const bool success = QGClibarchive::extractAnyArchive(archivePath, outputDirectoryPath, progress, maxDecompressedBytes);
     captureFormatInfo();
     if (!success) {
         setError(Error::IoError, QStringLiteral("Failed to extract archive: ") + archivePath);
@@ -669,18 +662,15 @@ bool extractArchive(const QString& archivePath, const QString& outputDirectoryPa
     return success;
 }
 
-bool extractArchiveAtomic(const QString& archivePath, const QString& outputDirectoryPath, Format format,
-                          ProgressCallback progress, qint64 maxDecompressedBytes)
+bool extractArchiveAtomic(const QString& archivePath, const QString& outputDirectoryPath, Format format, ProgressCallback progress, qint64 maxDecompressedBytes)
 {
     if (!validateArchiveInput(archivePath, format)) {
         return false;
     }
 
-    qCDebug(QGCCompressionLog) << "Atomically extracting" << formatName(format) << "archive" << archivePath
-                               << "to" << outputDirectoryPath;
+    qCDebug(QGCCompressionLog) << "Atomically extracting" << formatName(format) << "archive" << archivePath << "to" << outputDirectoryPath;
 
-    const bool success =
-        QGClibarchive::extractArchiveAtomic(archivePath, outputDirectoryPath, progress, maxDecompressedBytes);
+    const bool success = QGClibarchive::extractArchiveAtomic(archivePath, outputDirectoryPath, progress, maxDecompressedBytes);
     captureFormatInfo();
     if (!success) {
         setError(Error::IoError, QStringLiteral("Failed to atomically extract archive: ") + archivePath);
@@ -688,8 +678,7 @@ bool extractArchiveAtomic(const QString& archivePath, const QString& outputDirec
     return success;
 }
 
-bool extractArchiveFiltered(const QString& archivePath, const QString& outputDirectoryPath, EntryFilter filter,
-                            ProgressCallback progress, qint64 maxDecompressedBytes)
+bool extractArchiveFiltered(const QString& archivePath, const QString& outputDirectoryPath, EntryFilter filter, ProgressCallback progress, qint64 maxDecompressedBytes)
 {
     if (!filter) {
         setError(Error::InternalError, QStringLiteral("No filter callback provided"));
@@ -702,8 +691,7 @@ bool extractArchiveFiltered(const QString& archivePath, const QString& outputDir
 
     qCDebug(QGCCompressionLog) << "Extracting archive with filter:" << archivePath;
 
-    const bool success =
-        QGClibarchive::extractWithFilter(archivePath, outputDirectoryPath, filter, progress, maxDecompressedBytes);
+    const bool success = QGClibarchive::extractWithFilter(archivePath, outputDirectoryPath, filter, progress, maxDecompressedBytes);
     captureFormatInfo();
     if (!success) {
         setError(Error::IoError, QStringLiteral("Failed to extract archive: ") + archivePath);
@@ -740,9 +728,7 @@ QList<ArchiveEntry> listArchiveDetailed(const QString& archivePath, Format forma
     QCollator collator{QLocale{QLocale::English}};
     collator.setNumericMode(true);
     collator.setCaseSensitivity(Qt::CaseInsensitive);
-    std::sort(entries.begin(), entries.end(), [&collator](const ArchiveEntry& a, const ArchiveEntry& b) {
-        return collator.compare(a.name, b.name) < 0;
-    });
+    std::sort(entries.begin(), entries.end(), [&collator](const ArchiveEntry& a, const ArchiveEntry& b) { return collator.compare(a.name, b.name) < 0; });
 
     return entries;
 }
@@ -804,8 +790,7 @@ QByteArray extractFileData(const QString& archivePath, const QString& fileName, 
     return QGClibarchive::extractFileToMemory(archivePath, fileName);
 }
 
-bool extractFiles(const QString& archivePath, const QStringList& fileNames, const QString& outputDirectoryPath,
-                  Format format)
+bool extractFiles(const QString& archivePath, const QStringList& fileNames, const QString& outputDirectoryPath, Format format)
 {
     if (fileNames.isEmpty()) {
         return true;
@@ -817,8 +802,7 @@ bool extractFiles(const QString& archivePath, const QStringList& fileNames, cons
     return QGClibarchive::extractMultipleFiles(archivePath, fileNames, outputDirectoryPath);
 }
 
-bool extractByPattern(const QString& archivePath, const QStringList& patterns, const QString& outputDirectoryPath,
-                      QStringList* extractedFiles, Format format)
+bool extractByPattern(const QString& archivePath, const QStringList& patterns, const QString& outputDirectoryPath, QStringList* extractedFiles, Format format)
 {
     if (patterns.isEmpty()) {
         setError(Error::FileNotInArchive, QStringLiteral("No patterns provided"));
@@ -839,8 +823,7 @@ bool extractByPattern(const QString& archivePath, const QStringList& patterns, c
 // QIODevice-based Operations
 // ============================================================================
 
-bool decompressFromDevice(QIODevice* device, const QString& outputPath, ProgressCallback progress,
-                          qint64 maxDecompressedBytes)
+bool decompressFromDevice(QIODevice* device, const QString& outputPath, ProgressCallback progress, qint64 maxDecompressedBytes)
 {
     if (!validateDeviceInput(device)) {
         return false;
@@ -868,8 +851,7 @@ QByteArray decompressFromDevice(QIODevice* device, qint64 maxDecompressedBytes)
     return result;
 }
 
-bool extractFromDevice(QIODevice* device, const QString& outputDirectoryPath, ProgressCallback progress,
-                       qint64 maxDecompressedBytes)
+bool extractFromDevice(QIODevice* device, const QString& outputDirectoryPath, ProgressCallback progress, qint64 maxDecompressedBytes)
 {
     if (!validateDeviceInput(device)) {
         return false;
@@ -906,7 +888,7 @@ QByteArray extractFileDataFromDevice(QIODevice* device, const QString& fileName)
 // In-Memory Compression
 // ============================================================================
 
-QByteArray compress(const QByteArray &data, CompressionLevel level)
+QByteArray compress(const QByteArray& data, CompressionLevel level)
 {
     if (data.isEmpty() || level == CompressionLevel::None) {
         return data;
@@ -914,7 +896,7 @@ QByteArray compress(const QByteArray &data, CompressionLevel level)
     return qCompress(data, static_cast<int>(level));
 }
 
-QByteArray uncompress(const QByteArray &data)
+QByteArray uncompress(const QByteArray& data)
 {
     if (data.isEmpty()) {
         return {};
@@ -923,11 +905,11 @@ QByteArray uncompress(const QByteArray &data)
 }
 
 static constexpr quint8 kHeaderUncompressed = 0x00;
-static constexpr quint8 kHeaderCompressed   = 0x01;
+static constexpr quint8 kHeaderCompressed = 0x01;
 
-static thread_local int s_lastCompressionRatio = 100; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+static thread_local int s_lastCompressionRatio = 100;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
-QByteArray compressData(const QByteArray &data, CompressionLevel level, int minSize)
+QByteArray compressData(const QByteArray& data, CompressionLevel level, int minSize)
 {
     if (level == CompressionLevel::None || data.size() < minSize) {
         s_lastCompressionRatio = 100;
@@ -957,7 +939,7 @@ QByteArray compressData(const QByteArray &data, CompressionLevel level, int minS
     return result;
 }
 
-QByteArray uncompressData(const QByteArray &data, qint64 maxDecompressedSize)
+QByteArray uncompressData(const QByteArray& data, qint64 maxDecompressedSize)
 {
     if (data.isEmpty()) {
         return {};
@@ -974,8 +956,7 @@ QByteArray uncompressData(const QByteArray &data, qint64 maxDecompressedSize)
         if (maxDecompressedSize > 0 && payload.size() >= 4) {
             const quint32 declaredSize = qFromBigEndian<quint32>(payload.constData());
             if (declaredSize > static_cast<quint32>(maxDecompressedSize)) {
-                qCWarning(QGCCompressionLog) << "Rejected decompression: declared size"
-                                             << declaredSize << "exceeds limit" << maxDecompressedSize;
+                qCWarning(QGCCompressionLog) << "Rejected decompression: declared size" << declaredSize << "exceeds limit" << maxDecompressedSize;
                 return {};
             }
         }
@@ -991,7 +972,7 @@ QByteArray uncompressData(const QByteArray &data, qint64 maxDecompressedSize)
     return {};
 }
 
-bool isDataCompressed(const QByteArray &data)
+bool isDataCompressed(const QByteArray& data)
 {
     return !data.isEmpty() && static_cast<quint8>(data[0]) == kHeaderCompressed;
 }
@@ -1001,7 +982,7 @@ int lastCompressionRatio()
     return s_lastCompressionRatio;
 }
 
-QByteArray readFile(const QString &filePath, QString *errorString, qint64 maxBytes)
+QByteArray readFile(const QString& filePath, QString* errorString, qint64 maxBytes)
 {
     if (!isCompressedFile(filePath)) {
         return QGCFileHelper::readFile(filePath, errorString, maxBytes);
@@ -1020,7 +1001,7 @@ QByteArray readFile(const QString &filePath, QString *errorString, qint64 maxByt
     return data;
 }
 
-QString computeFileHash(const QString &filePath, QCryptographicHash::Algorithm algorithm)
+QString computeFileHash(const QString& filePath, QCryptographicHash::Algorithm algorithm)
 {
     if (filePath.isEmpty()) {
         qCWarning(QGCCompressionLog) << "computeFileHash: empty file path";
@@ -1060,12 +1041,12 @@ QString computeFileHash(const QString &filePath, QCryptographicHash::Algorithm a
 // Compressed JSON Helpers
 // ============================================================================
 
-bool looksLikeCompressedData(const QByteArray &data)
+bool looksLikeCompressedData(const QByteArray& data)
 {
     return isCompressionFormat(detectFormatFromData(data));
 }
 
-QJsonDocument parseCompressedJson(const QByteArray &data, QJsonParseError *error)
+QJsonDocument parseCompressedJson(const QByteArray& data, QJsonParseError* error)
 {
     QByteArray jsonData = data;
 

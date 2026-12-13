@@ -1,11 +1,12 @@
 #include "ArduRoverFirmwarePlugin.h"
+
 #include "AppMessages.h"
 #include "Vehicle.h"
 
 bool ArduRoverFirmwarePlugin::_remapParamNameIntialized = false;
 FirmwarePlugin::remapParamNameMajorVersionMap_t ArduRoverFirmwarePlugin::_remapParamName;
 
-ArduRoverFirmwarePlugin::ArduRoverFirmwarePlugin(QObject *parent)
+ArduRoverFirmwarePlugin::ArduRoverFirmwarePlugin(QObject* parent)
     : APMFirmwarePlugin(parent)
 {
     // clang-format off
@@ -52,22 +53,19 @@ ArduRoverFirmwarePlugin::ArduRoverFirmwarePlugin(QObject *parent)
 
     if (!_remapParamNameIntialized) {
         // ArduPilot 4.7: parameter renames and SI unit conversion
-        FirmwarePlugin::remapParamNameMap_t &remapV4_7 = _remapParamName[4][7];
+        FirmwarePlugin::remapParamNameMap_t& remapV4_7 = _remapParamName[4][7];
 
         // EKF
-        remapV4_7["EK3_FLOW_MAX"]    = QStringLiteral("EK3_MAX_FLOW");
+        remapV4_7["EK3_FLOW_MAX"] = QStringLiteral("EK3_MAX_FLOW");
 
         // Common
-        remapV4_7["ARMING_SKIPCHK"]  = QStringLiteral("ARMING_CHECK");
+        remapV4_7["ARMING_SKIPCHK"] = QStringLiteral("ARMING_CHECK");
 
         _remapParamNameIntialized = true;
     }
 }
 
-ArduRoverFirmwarePlugin::~ArduRoverFirmwarePlugin()
-{
-
-}
+ArduRoverFirmwarePlugin::~ArduRoverFirmwarePlugin() {}
 
 int ArduRoverFirmwarePlugin::remapParamNameHigestMinorVersionNumber(int majorVersionNumber) const
 {
@@ -94,9 +92,9 @@ QString ArduRoverFirmwarePlugin::followFlightMode() const
     return _modeEnumToString.value(APMRoverMode::FOLLOW, _followFlightMode);
 }
 
-void ArduRoverFirmwarePlugin::updateAvailableFlightModes(FlightModeList &modeList)
+void ArduRoverFirmwarePlugin::updateAvailableFlightModes(FlightModeList& modeList)
 {
-    for (FirmwareFlightMode &mode: modeList) {
+    for (FirmwareFlightMode& mode : modeList) {
         mode.fixedWing = false;
         mode.multiRotor = true;
     }

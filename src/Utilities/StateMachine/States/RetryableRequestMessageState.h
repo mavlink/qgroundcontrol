@@ -1,9 +1,9 @@
 #pragma once
 
-#include "WaitStateBase.h"
 #include "MAVLinkEnums.h"
 #include "MAVLinkMessageType.h"
 #include "VehicleTypes.h"
+#include "WaitStateBase.h"
 
 class Vehicle;
 
@@ -59,13 +59,8 @@ public:
     /// @param maxRetries Maximum retry attempts (default: 1)
     /// @param compId Component ID to request from (default: MAV_COMP_ID_AUTOPILOT1)
     /// @param timeoutMsecs Timeout per attempt in milliseconds (default: 5000)
-    RetryableRequestMessageState(const QString& stateName,
-                                  QState* parent,
-                                  uint32_t messageId,
-                                  MessageHandler messageHandler = nullptr,
-                                  int maxRetries = 1,
-                                  int compId = MAV_COMP_ID_AUTOPILOT1,
-                                  int timeoutMsecs = 5000);
+    RetryableRequestMessageState(const QString& stateName, QState* parent, uint32_t messageId, MessageHandler messageHandler = nullptr, int maxRetries = 1,
+                                 int compId = MAV_COMP_ID_AUTOPILOT1, int timeoutMsecs = 5000);
     ~RetryableRequestMessageState() override;
 
     /// Set handler called when all retries fail
@@ -108,9 +103,7 @@ private:
     void _sendRequest();
     void _cancelRequest();
     void _queueRetry();
-    void _handleResult(MAV_RESULT result,
-                       VehicleTypes::RequestMessageResultHandlerFailureCode_t failureCode,
-                       const mavlink_message_t& message);
+    void _handleResult(MAV_RESULT result, VehicleTypes::RequestMessageResultHandlerFailureCode_t failureCode, const mavlink_message_t& message);
 
     uint32_t _messageId;
     MessageHandler _messageHandler;

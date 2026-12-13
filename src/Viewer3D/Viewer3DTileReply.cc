@@ -1,11 +1,6 @@
 #include "Viewer3DTileReply.h"
 
-#include "MapProvider.h"
-#include "QGCCacheTile.h"
-#include "QGCLoggingCategory.h"
-#include "QGCMapEngine.h"
-#include "QGCMapTasks.h"
-#include "QGCMapUrlEngine.h"
+#include <mutex>
 
 #include <QtCore/QFile>
 #include <QtCore/QString>
@@ -13,14 +8,19 @@
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 
-#include <mutex>
+#include "MapProvider.h"
+#include "QGCCacheTile.h"
+#include "QGCLoggingCategory.h"
+#include "QGCMapEngine.h"
+#include "QGCMapTasks.h"
+#include "QGCMapUrlEngine.h"
 
 QGC_LOGGING_CATEGORY(Viewer3DTileReplyLog, "Viewer3d.Viewer3DTileReply")
 
 QByteArray Viewer3DTileReply::_bingNoTileImage;
 static std::once_flag s_bingNoTileInitFlag;
 
-Viewer3DTileReply::Viewer3DTileReply(int zoomLevel, int tileX, int tileY, int mapId, const QString &mapType, QNetworkAccessManager *networkManager, QObject *parent)
+Viewer3DTileReply::Viewer3DTileReply(int zoomLevel, int tileX, int tileY, int mapId, const QString& mapType, QNetworkAccessManager* networkManager, QObject* parent)
     : QObject{parent}
     , _networkManager(networkManager)
 {
@@ -40,9 +40,9 @@ Viewer3DTileReply::Viewer3DTileReply(int zoomLevel, int tileX, int tileY, int ma
     _tile.zoomLevel = zoomLevel;
     _tile.mapId = mapId;
 
-    QGCFetchTileTask *task = QGCMapEngine::createFetchTileTask(mapType, tileX, tileY, zoomLevel);
+    QGCFetchTileTask* task = QGCMapEngine::createFetchTileTask(mapType, tileX, tileY, zoomLevel);
     connect(task, &QGCFetchTileTask::tileFetched, this, &Viewer3DTileReply::_onCacheHit);
-    connect(task, &QGCMapTask::error, this, [this](QGCMapTask::TaskType, const QString &) { _onCacheMiss(); });
+    connect(task, &QGCMapTask::error, this, [this](QGCMapTask::TaskType, const QString&) { _onCacheMiss(); });
     if (!getQGCMapEngine()->addTask(task)) {
         task->deleteLater();
         _onCacheMiss();
@@ -67,7 +67,7 @@ void Viewer3DTileReply::_prepareDownload()
     connect(_reply, &QNetworkReply::errorOccurred, this, &Viewer3DTileReply::_onRequestError);
 }
 
-void Viewer3DTileReply::_onCacheHit(QGCCacheTile *tile)
+void Viewer3DTileReply::_onCacheHit(QGCCacheTile* tile)
 {
     if (!tile) {
         _onCacheMiss();
@@ -110,8 +110,7 @@ void Viewer3DTileReply::_onRequestFinished()
     if (mapProvider && !_tile.data.isEmpty()) {
         const QString format = mapProvider->getImageFormat(_tile.data);
         if (!format.isEmpty()) {
-            QGCMapEngine::cacheTile(mapProvider->getMapName(), _tile.x, _tile.y, _tile.zoomLevel, _tile.data,
-                                            format);
+            QGCMapEngine::cacheTile(mapProvider->getMapName(), _tile.x, _tile.y, _tile.zoomLevel, _tile.data, format);
         }
     }
 

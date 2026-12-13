@@ -31,8 +31,7 @@ void ADSBMapItemUnitsTest::_altitudeLabelFollowsUnitsChange()
 {
     Fact* const verticalUnitsFact = SettingsManager::instance()->unitsSettings()->verticalDistanceUnits();
     const QVariant savedUnits = verticalUnitsFact->rawValue();
-    const auto restoreUnits =
-        qScopeGuard([verticalUnitsFact, savedUnits] { verticalUnitsFact->setRawValue(savedUnits); });
+    const auto restoreUnits = qScopeGuard([verticalUnitsFact, savedUnits] { verticalUnitsFact->setRawValue(savedUnits); });
     verticalUnitsFact->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
 
     QQmlEngine engine;

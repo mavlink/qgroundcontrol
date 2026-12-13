@@ -24,8 +24,7 @@ std::optional<Transport> transportFor(const QUrl& url);
 /// The receiver listens on a local UDP port for @p transport, rather than connect to a server.
 constexpr bool listens(Transport transport)
 {
-    return (transport == Transport::RtpUdpH264) || (transport == Transport::RtpUdpH265) ||
-           (transport == Transport::MpegTsUdp);
+    return (transport == Transport::RtpUdpH264) || (transport == Transport::RtpUdpH265) || (transport == Transport::MpegTsUdp);
 }
 
 /// A TCP or UDP port a source can name: 1 to 65535.

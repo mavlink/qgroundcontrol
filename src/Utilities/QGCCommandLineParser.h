@@ -15,7 +15,8 @@ namespace QGCCommandLineParser {
 /// command-line options are only available in QGC_UNITTEST_BUILD.
 struct CommandLineParseResult
 {
-    enum class Status {
+    enum class Status
+    {
         Ok,
         Error,
         VersionRequested,
@@ -78,12 +79,13 @@ CommandLineParseResult parse(int argc, char* argv[]);
 std::optional<int> handleParseResult(const CommandLineParseResult& result);
 
 /// @brief Application execution mode
-enum class AppMode {
-    Gui,        ///< Normal GUI application
-    BootTest,   ///< Initialize and exit (for CI validation)
+enum class AppMode
+{
+    Gui,       ///< Normal GUI application
+    BootTest,  ///< Initialize and exit (for CI validation)
 #ifdef QGC_UNITTEST_BUILD
-    Test,       ///< Run unit tests
-    ListTests   ///< List available tests and exit
+    Test,      ///< Run unit tests
+    ListTests  ///< List available tests and exit
 #endif
 };
 
@@ -101,7 +103,7 @@ std::optional<quint32> parseSystemId(const QString& value);
 std::optional<std::pair<uint, uint>> parseUnitTestShard(const QString& value);
 
 #ifdef QGC_UNITTEST_BUILD
-QStringList normalizeArgs(const QStringList &args);
+QStringList normalizeArgs(const QStringList& args);
 
 /// @brief Developer helper: Override argc/argv for debugging specific tests.
 ///
@@ -111,4 +113,4 @@ QStringList normalizeArgs(const QStringList &args);
 void overrideCommandLine(int& argc, char**& argv);
 #endif
 
-} // namespace QGCCommandLineParser
+}  // namespace QGCCommandLineParser

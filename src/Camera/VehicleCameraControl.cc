@@ -39,8 +39,7 @@ QGCCameraOptionExclusion::QGCCameraOptionExclusion(QObject* parent, QString para
     , param(param_)
     , value(value_)
     , exclusions(exclusions_)
-{
-}
+{}
 
 QGCCameraOptionRange::QGCCameraOptionRange(QObject* parent, QString param_, QString value_, QString targetParam_, QString condition_, QStringList optNames_, QStringList optValues_)
     : QObject(parent)
@@ -50,17 +49,16 @@ QGCCameraOptionRange::QGCCameraOptionRange(QObject* parent, QString param_, QStr
     , condition(condition_)
     , optNames(optNames_)
     , optValues(optValues_)
-{
-}
+{}
 
 static bool read_attribute(QDomNode& node, const char* tagName, bool& target)
 {
     QDomNamedNodeMap attrs = node.attributes();
-    if(!attrs.count()) {
+    if (!attrs.count()) {
         return false;
     }
     QDomNode subNode = attrs.namedItem(tagName);
-    if(subNode.isNull()) {
+    if (subNode.isNull()) {
         return false;
     }
     target = subNode.nodeValue() != "0";
@@ -70,11 +68,11 @@ static bool read_attribute(QDomNode& node, const char* tagName, bool& target)
 static bool read_attribute(QDomNode& node, const char* tagName, int& target)
 {
     QDomNamedNodeMap attrs = node.attributes();
-    if(!attrs.count()) {
+    if (!attrs.count()) {
         return false;
     }
     QDomNode subNode = attrs.namedItem(tagName);
-    if(subNode.isNull()) {
+    if (subNode.isNull()) {
         return false;
     }
     target = subNode.nodeValue().toInt();
@@ -84,11 +82,11 @@ static bool read_attribute(QDomNode& node, const char* tagName, int& target)
 static bool read_attribute(QDomNode& node, const char* tagName, QString& target)
 {
     QDomNamedNodeMap attrs = node.attributes();
-    if(!attrs.count()) {
+    if (!attrs.count()) {
         return false;
     }
     QDomNode subNode = attrs.namedItem(tagName);
-    if(subNode.isNull()) {
+    if (subNode.isNull()) {
         return false;
     }
     target = subNode.nodeValue();
@@ -98,7 +96,7 @@ static bool read_attribute(QDomNode& node, const char* tagName, QString& target)
 static bool read_value(QDomNode& element, const char* tagName, QString& target)
 {
     QDomElement de = element.firstChildElement(tagName);
-    if(de.isNull()) {
+    if (de.isNull()) {
         return false;
     }
     target = de.text();
@@ -111,8 +109,7 @@ QString VehicleCameraControl::pathSafeNameToken(const QString& name)
 
     for (QChar& ch : token) {
         const char16_t c = ch.unicode();
-        const bool safe = ((c >= u'A') && (c <= u'Z')) || ((c >= u'a') && (c <= u'z')) ||
-                          ((c >= u'0') && (c <= u'9')) || (c == u'.') || (c == u'-') || (c == u'_');
+        const bool safe = ((c >= u'A') && (c <= u'Z')) || ((c >= u'a') && (c <= u'z')) || ((c >= u'0') && (c <= u'9')) || (c == u'.') || (c == u'-') || (c == u'_');
         if (!safe) {
             ch = QLatin1Char('_');
         }
@@ -153,15 +150,12 @@ QString VehicleCameraControl::cacheFileToken(const QString& vendor, const QStrin
     // practically impossible. The NUL separator stops "A_B"+"C" and "A"+"B_C" from hashing
     // the same.
     const QByteArray rawId = vendor.toUtf8() + '\0' + modelName.toUtf8();
-    const QString idHash =
-        QString::fromLatin1(QCryptographicHash::hash(rawId, QCryptographicHash::Sha256).toHex().left(8));
+    const QString idHash = QString::fromLatin1(QCryptographicHash::hash(rawId, QCryptographicHash::Sha256).toHex().left(8));
 
-    return QStringLiteral("%1_%2_%3_%4")
-        .arg(pathSafeNameToken(vendor), pathSafeNameToken(modelName), idHash)
-        .arg(definitionVersion, 3, 10, QLatin1Char('0'));
+    return QStringLiteral("%1_%2_%3_%4").arg(pathSafeNameToken(vendor), pathSafeNameToken(modelName), idHash).arg(definitionVersion, 3, 10, QLatin1Char('0'));
 }
 
-VehicleCameraControl::VehicleCameraControl(const mavlink_camera_information_t *info, Vehicle* vehicle, int compID, QObject* parent)
+VehicleCameraControl::VehicleCameraControl(const mavlink_camera_information_t* info, Vehicle* vehicle, int compID, QObject* parent)
     : MavlinkCameraControlInterface(vehicle, parent)
     , _compID(compID)
 {
@@ -218,10 +212,9 @@ VehicleCameraControl::VehicleCameraControl(const mavlink_camera_information_t *i
     constexpr int kCameraSettingsRefreshDelayMsecs = 1000;
     constexpr int kTestCameraSettingsRefreshDelayMsecs = 50;
     _cameraSettingsRefreshTimer.setSingleShot(true);
-    _cameraSettingsRefreshTimer.setInterval(QGC::runningUnitTests() ? kTestCameraSettingsRefreshDelayMsecs
-                                                                    : kCameraSettingsRefreshDelayMsecs);
+    _cameraSettingsRefreshTimer.setInterval(QGC::runningUnitTests() ? kTestCameraSettingsRefreshDelayMsecs : kCameraSettingsRefreshDelayMsecs);
     connect(&_cameraSettingsRefreshTimer, &QTimer::timeout, this, [this]() {
-        _cameraSettingsRetries = 0; // Start a fresh request/retry cycle
+        _cameraSettingsRetries = 0;  // Start a fresh request/retry cycle
         _requestCameraSettings();
     });
 
@@ -266,7 +259,7 @@ VehicleCameraControl::~VehicleCameraControl()
 void VehicleCameraControl::_initWhenReady()
 {
     qCDebug(VehicleCameraControlLog) << "_initWhenReady()";
-    if(isBasic()) {
+    if (isBasic()) {
         qCDebug(VehicleCameraControlLog) << "Basic, MAVLink only messages, no parameters.";
         //-- Basic cameras have no parameters
         _paramComplete = true;
@@ -314,7 +307,7 @@ bool VehicleCameraControl::capturesVideo() const
 bool VehicleCameraControl::capturesPhotos() const
 {
     // If we have a video stream we can always screen grab from it,
-    //even if the camera itself does not report still capture capability.
+    // even if the camera itself does not report still capture capability.
     return _mavlinkCameraInfo.flags & (CAMERA_CAP_FLAGS_CAPTURE_IMAGE | CAMERA_CAP_FLAGS_HAS_VIDEO_STREAM);
 }
 
@@ -355,10 +348,10 @@ QString VehicleCameraControl::firmwareVersion() const
     if (_mavlinkCameraInfo.firmware_version == 0) {
         return {};
     }
-    int major = (_mavlinkCameraInfo.firmware_version)       & 0xFF;
-    int minor = (_mavlinkCameraInfo.firmware_version >> 8)  & 0xFF;
+    int major = (_mavlinkCameraInfo.firmware_version) & 0xFF;
+    int minor = (_mavlinkCameraInfo.firmware_version >> 8) & 0xFF;
     int patch = (_mavlinkCameraInfo.firmware_version >> 16) & 0xFF;
-    int dev   = (_mavlinkCameraInfo.firmware_version >> 24) & 0xFF;
+    int dev = (_mavlinkCameraInfo.firmware_version >> 24) & 0xFF;
     if (dev != 0) {
         return QString::asprintf("%d.%d.%d.%d", major, minor, patch, dev);
     }
@@ -377,7 +370,7 @@ QString VehicleCameraControl::storageFreeStr() const
 
 QString VehicleCameraControl::batteryRemainingStr() const
 {
-    if(_batteryRemaining >= 0) {
+    if (_batteryRemaining >= 0) {
         return QGC::numberToString(static_cast<quint64>(_batteryRemaining)) + " %";
     }
     return "";
@@ -432,24 +425,24 @@ void VehicleCameraControl::setCameraMode(CameraMode cameraMode)
 
     //-- Does it have a mode parameter?
     Fact* pMode = mode();
-    if(pMode) {
+    if (pMode) {
         pMode->setRawValue(cameraMode);
         _setCameraMode(cameraMode);
     } else {
         //-- Use MAVLink Command
         _vehicle->sendMavCommand(
-            _compID,                                // Target component
-            MAV_CMD_SET_CAMERA_MODE,                // Command id
-            true,                                   // ShowError
-            0,                                      // Reserved (Set to 0)
-            cameraMode);                            // Camera mode (0: photo, 1: video)
+            _compID,                  // Target component
+            MAV_CMD_SET_CAMERA_MODE,  // Command id
+            true,                     // ShowError
+            0,                        // Reserved (Set to 0)
+            cameraMode);              // Camera mode (0: photo, 1: video)
         _setCameraMode(cameraMode);
     }
 }
 
 void VehicleCameraControl::setPhotoCaptureMode(PhotoCaptureMode mode)
 {
-    if(!_resetting) {
+    if (!_resetting) {
         _photoCaptureMode = mode;
         QSettings settings;
         settings.setValue(kPhotoMode, static_cast<int>(mode));
@@ -475,7 +468,7 @@ void VehicleCameraControl::setPhotoLapseCount(int count)
 
 void VehicleCameraControl::_setCameraMode(CameraMode mode)
 {
-    if(_cameraMode != mode) {
+    if (_cameraMode != mode) {
         _cameraMode = mode;
         emit cameraModeChanged();
         //-- Update stream status
@@ -485,10 +478,10 @@ void VehicleCameraControl::_setCameraMode(CameraMode mode)
 
 void VehicleCameraControl::toggleCameraMode()
 {
-    if(!_resetting) {
-        if(_cameraMode == CAM_MODE_PHOTO || _cameraMode == CAM_MODE_SURVEY) {
+    if (!_resetting) {
+        if (_cameraMode == CAM_MODE_PHOTO || _cameraMode == CAM_MODE_SURVEY) {
             setCameraModeVideo();
-        } else if(_cameraMode == CAM_MODE_VIDEO) {
+        } else if (_cameraMode == CAM_MODE_VIDEO) {
             setCameraModePhoto();
         }
     }
@@ -496,7 +489,7 @@ void VehicleCameraControl::toggleCameraMode()
 
 bool VehicleCameraControl::toggleVideoRecording()
 {
-    if(_resetting) {
+    if (_resetting) {
         return false;
     }
 
@@ -525,19 +518,16 @@ bool VehicleCameraControl::takePhoto()
 
     qCDebug(VehicleCameraControlLog) << "takePhoto()";
 
-    const bool canUseMavlinkImageCapture =
-        (_mavlinkCameraInfo.flags & CAMERA_CAP_FLAGS_CAPTURE_IMAGE) &&
-        (_cameraMode != CAM_MODE_VIDEO || photosInVideoMode());
+    const bool canUseMavlinkImageCapture = (_mavlinkCameraInfo.flags & CAMERA_CAP_FLAGS_CAPTURE_IMAGE) && (_cameraMode != CAM_MODE_VIDEO || photosInVideoMode());
 
     if (canUseMavlinkImageCapture) {
         const bool timelapse = _photoCaptureMode == PHOTO_CAPTURE_TIMELAPSE;
         _vehicle->sendMavCommand(
-            _compID,
-            MAV_CMD_IMAGE_START_CAPTURE,
-            true,                                           // ShowError
-            0,                                              // All cameras
-            static_cast<float>(timelapse ? _photoLapse : 0),   // Duration between two consecutive pictures (in seconds--ignored if single image)
-            timelapse ? _photoLapseCount : 1);              // Number of images to capture total - 0 for unlimited capture
+            _compID, MAV_CMD_IMAGE_START_CAPTURE,
+            true,                                             // ShowError
+            0,                                                // All cameras
+            static_cast<float>(timelapse ? _photoLapse : 0),  // Duration between two consecutive pictures (in seconds--ignored if single image)
+            timelapse ? _photoLapseCount : 1);                // Number of images to capture total - 0 for unlimited capture
         // Interval state must be visible immediately so the shutter can stop the sequence before the camera reports status
         _setPhotoCaptureStatus(timelapse ? PHOTO_CAPTURE_INTERVAL_IDLE : PHOTO_CAPTURE_IN_PROGRESS);
         _captureInfoRetries = 0;
@@ -546,9 +536,7 @@ bool VehicleCameraControl::takePhoto()
         if (_photoCaptureMode == PHOTO_CAPTURE_SINGLE) {
             VideoManager::instance()->grabImage();
             _setPhotoCaptureStatus(PHOTO_CAPTURE_IN_PROGRESS);
-            QTimer::singleShot(500, this, [this]() {
-                _setPhotoCaptureStatus(PHOTO_CAPTURE_IDLE);
-            });
+            QTimer::singleShot(500, this, [this]() { _setPhotoCaptureStatus(PHOTO_CAPTURE_IDLE); });
             return true;
         } else {
             QGC::showAppMessage(tr("Timelapse photo capture is not supported on cameras without still capture capability"));
@@ -572,10 +560,10 @@ bool VehicleCameraControl::stopTakePhoto()
 
     // Interval capture is only supported directly by cameras
     _vehicle->sendMavCommand(
-        _compID,                    // Target component
+        _compID,  // Target component
         MAV_CMD_IMAGE_STOP_CAPTURE,
-        true,                       // ShowError
-        0);                         // All cameras
+        true,     // ShowError
+        0);       // All cameras
     _setPhotoCaptureStatus(PHOTO_CAPTURE_IDLE);
     _captureInfoRetries = 0;
 
@@ -602,12 +590,12 @@ bool VehicleCameraControl::startVideoRecording()
 
     if (useMavlinkCommand) {
         _vehicle->sendMavCommand(
-            _compID,                        // Target component
+            _compID,  // Target component
             MAV_CMD_VIDEO_START_CAPTURE,
-            true,                           // Show error on failure
-            0,                              // All streams
-            0,                              // CAMERA_CAPTURE_STATUS streaming frequency
-            0);                             // All cameras
+            true,     // Show error on failure
+            0,        // All streams
+            0,        // CAMERA_CAPTURE_STATUS streaming frequency
+            0);       // All cameras
     } else {
         VideoManager::instance()->startRecording();
     }
@@ -631,11 +619,11 @@ bool VehicleCameraControl::stopVideoRecording()
 
     if (useMavlinkCommand) {
         _vehicle->sendMavCommand(
-            _compID,                    // Target component
+            _compID,  // Target component
             MAV_CMD_VIDEO_STOP_CAPTURE,
-            true,                       // Show error on failure
-            0,                          // All streams
-            0);                         // All cameras
+            true,     // Show error on failure
+            0,        // All streams
+            0);       // All cameras
     } else {
         VideoManager::instance()->stopRecording();
     }
@@ -653,9 +641,13 @@ void VehicleCameraControl::setThermalMode(ThermalViewMode mode)
 
 void VehicleCameraControl::setThermalOpacity(double val)
 {
-    if(val < 0.0) val = 0.0;
-    if(val > 100.0) val = 100.0;
-    if(fabs(_thermalOpacity - val) > 0.1) {
+    if (val < 0.0) {
+        val = 0.0;
+    }
+    if (val > 100.0) {
+        val = 100.0;
+    }
+    if (fabs(_thermalOpacity - val) > 0.1) {
         _thermalOpacity = val;
         QSettings settings;
         settings.setValue(kThermalOpacity, val);
@@ -666,16 +658,16 @@ void VehicleCameraControl::setThermalOpacity(double val)
 void VehicleCameraControl::setZoomLevel(qreal level)
 {
     qCDebug(VehicleCameraControlLog) << "Camera set zoom level to" << level;
-    if(hasZoom()) {
+    if (hasZoom()) {
         //-- Limit
         level = std::min(std::max(level, 0.0), 100.0);
-        if(_vehicle) {
+        if (_vehicle) {
             _vehicle->sendMavCommand(
-                _compID,                                // Target component
-                MAV_CMD_SET_CAMERA_ZOOM,                // Command id
-                false,                                  // ShowError
-                ZOOM_TYPE_RANGE,                        // Zoom type
-                static_cast<float>(level));             // Level
+                _compID,                     // Target component
+                MAV_CMD_SET_CAMERA_ZOOM,     // Command id
+                false,                       // ShowError
+                ZOOM_TYPE_RANGE,             // Zoom type
+                static_cast<float>(level));  // Level
         }
     }
 }
@@ -683,44 +675,44 @@ void VehicleCameraControl::setZoomLevel(qreal level)
 void VehicleCameraControl::setFocusLevel(qreal level)
 {
     qCDebug(VehicleCameraControlLog) << "Camera set focus level to" << level;
-    if(hasFocus()) {
+    if (hasFocus()) {
         //-- Limit
         level = std::min(std::max(level, 0.0), 100.0);
-        if(_vehicle) {
+        if (_vehicle) {
             _vehicle->sendMavCommand(
-                _compID,                                // Target component
-                MAV_CMD_SET_CAMERA_FOCUS,               // Command id
-                false,                                  // ShowError
-                FOCUS_TYPE_RANGE,                       // Focus type
-                static_cast<float>(level));             // Level
+                _compID,                     // Target component
+                MAV_CMD_SET_CAMERA_FOCUS,    // Command id
+                false,                       // ShowError
+                FOCUS_TYPE_RANGE,            // Focus type
+                static_cast<float>(level));  // Level
         }
     }
 }
 
 void VehicleCameraControl::resetSettings()
 {
-    if(!_resetting) {
+    if (!_resetting) {
         qCDebug(VehicleCameraControlLog) << "resetSettings()";
         _resetting = true;
         _vehicle->sendMavCommand(
-            _compID,                                // Target component
-            MAV_CMD_RESET_CAMERA_SETTINGS,          // Command id
-            true,                                   // ShowError
-            1);                                     // Do Reset
+            _compID,                        // Target component
+            MAV_CMD_RESET_CAMERA_SETTINGS,  // Command id
+            true,                           // ShowError
+            1);                             // Do Reset
     }
 }
 
 void VehicleCameraControl::formatCard(int id)
 {
-    if(!_resetting) {
+    if (!_resetting) {
         qCDebug(VehicleCameraControlLog) << "formatCard()";
-        if(_vehicle) {
+        if (_vehicle) {
             _vehicle->sendMavCommand(
-                _compID,                                // Target component
-                MAV_CMD_STORAGE_FORMAT,                 // Command id
-                true,                                   // ShowError
-                id,                                     // Storage ID (1 for first, 2 for second, etc.)
-                1);                                     // Do Format
+                _compID,                 // Target component
+                MAV_CMD_STORAGE_FORMAT,  // Command id
+                true,                    // ShowError
+                id,                      // Storage ID (1 for first, 2 for second, etc.)
+                1);                      // Do Format
         }
     }
 }
@@ -728,78 +720,78 @@ void VehicleCameraControl::formatCard(int id)
 void VehicleCameraControl::stepZoom(int direction)
 {
     qCDebug(VehicleCameraControlLog) << "Camera step zoom" << direction;
-    if(_vehicle && hasZoom()) {
+    if (_vehicle && hasZoom()) {
         _vehicle->sendMavCommand(
-            _compID,                                // Target component
-            MAV_CMD_SET_CAMERA_ZOOM,                // Command id
-            false,                                  // ShowError
-            ZOOM_TYPE_STEP,                         // Zoom type
-            direction);                             // Direction (-1 wide, 1 tele)
+            _compID,                  // Target component
+            MAV_CMD_SET_CAMERA_ZOOM,  // Command id
+            false,                    // ShowError
+            ZOOM_TYPE_STEP,           // Zoom type
+            direction);               // Direction (-1 wide, 1 tele)
     }
 }
 
 void VehicleCameraControl::startZoom(int direction)
 {
     qCDebug(VehicleCameraControlLog) << "Camera start zoom" << direction;
-    if(_vehicle && hasZoom()) {
+    if (_vehicle && hasZoom()) {
         _vehicle->sendMavCommand(
-            _compID,                                // Target component
-            MAV_CMD_SET_CAMERA_ZOOM,                // Command id
-            false,                                  // ShowError
-            ZOOM_TYPE_CONTINUOUS,                   // Zoom type
-            direction);                             // Direction (-1 wide, 1 tele)
+            _compID,                  // Target component
+            MAV_CMD_SET_CAMERA_ZOOM,  // Command id
+            false,                    // ShowError
+            ZOOM_TYPE_CONTINUOUS,     // Zoom type
+            direction);               // Direction (-1 wide, 1 tele)
     }
 }
 
 void VehicleCameraControl::stopZoom()
 {
     qCDebug(VehicleCameraControlLog) << "Camera stop zoom";
-    if(_vehicle && hasZoom()) {
+    if (_vehicle && hasZoom()) {
         _vehicle->sendMavCommand(
-            _compID,                                // Target component
-            MAV_CMD_SET_CAMERA_ZOOM,                // Command id
-            false,                                  // ShowError
-            ZOOM_TYPE_CONTINUOUS,                   // Zoom type
-            0);                                     // Direction (-1 wide, 1 tele)
+            _compID,                  // Target component
+            MAV_CMD_SET_CAMERA_ZOOM,  // Command id
+            false,                    // ShowError
+            ZOOM_TYPE_CONTINUOUS,     // Zoom type
+            0);                       // Direction (-1 wide, 1 tele)
     }
 }
 
 void VehicleCameraControl::stepFocus(int direction)
 {
     qCDebug(VehicleCameraControlLog) << "Camera step focus" << direction;
-    if(_vehicle && hasFocus()) {
+    if (_vehicle && hasFocus()) {
         _vehicle->sendMavCommand(
-            _compID,                                // Target component
-            MAV_CMD_SET_CAMERA_FOCUS,               // Command id
-            false,                                  // ShowError
-            FOCUS_TYPE_STEP,                        // Focus type
-            direction);                             // Direction (-1 in, 1 out)
+            _compID,                   // Target component
+            MAV_CMD_SET_CAMERA_FOCUS,  // Command id
+            false,                     // ShowError
+            FOCUS_TYPE_STEP,           // Focus type
+            direction);                // Direction (-1 in, 1 out)
     }
 }
 
 void VehicleCameraControl::startFocus(int direction)
 {
     qCDebug(VehicleCameraControlLog) << "Camera start focus" << direction;
-    if(_vehicle && hasFocus()) {
+    if (_vehicle && hasFocus()) {
         _vehicle->sendMavCommand(
-            _compID,                                // Target component
-            MAV_CMD_SET_CAMERA_FOCUS,               // Command id
-            false,                                  // ShowError
-            FOCUS_TYPE_CONTINUOUS,                  // Focus type
-            direction);                             // Direction (-1 in, 1 out)
+            _compID,                   // Target component
+            MAV_CMD_SET_CAMERA_FOCUS,  // Command id
+            false,                     // ShowError
+            FOCUS_TYPE_CONTINUOUS,     // Focus type
+            direction);                // Direction (-1 in, 1 out)
     }
 }
 
 void VehicleCameraControl::stopFocus()
 {
     qCDebug(VehicleCameraControlLog) << "Camera stop focus";
-    if(_vehicle && hasFocus()) {
+    if (_vehicle && hasFocus()) {
         _vehicle->sendMavCommand(
-            _compID,                                // Target component
-            MAV_CMD_SET_CAMERA_FOCUS,               // Command id
-            false,                                  // ShowError
-            FOCUS_TYPE_CONTINUOUS,                  // Focus type
-            0);                                     // Direction (-1 in, 1 out)
+            _compID,                   // Target component
+            MAV_CMD_SET_CAMERA_FOCUS,  // Command id
+            false,                     // ShowError
+            FOCUS_TYPE_CONTINUOUS,     // Focus type
+            0);                        // Direction (-1 in, 1 out)
     }
 }
 
@@ -807,7 +799,7 @@ void VehicleCameraControl::_requestCaptureStatus()
 {
     qCDebug(VehicleCameraControlLog) << "Camera request capture status - retries:" << _cameraCaptureStatusRetries;
 
-    if(_cameraCaptureStatusRetries++ % 2 == 0) {
+    if (_cameraCaptureStatusRetries++ % 2 == 0) {
         qCDebug(VehicleCameraControlLog) << "  Sending REQUEST_MESSAGE:MAVLINK_MSG_ID_CAMERA_CAPTURE_STATUS";
         _vehicle->sendMavCommand(
             _compID,                                // target component
@@ -838,8 +830,7 @@ void VehicleCameraControl::_mavCommandResult(quint32 vehicleId, int component, i
     if (_vehicle->id() != vehicleId || compID() != component) {
         return;
     }
-    if (_streamCommandPending && (result != MAV_RESULT_IN_PROGRESS) &&
-        ((command == MAV_CMD_VIDEO_START_STREAMING) || (command == MAV_CMD_VIDEO_STOP_STREAMING))) {
+    if (_streamCommandPending && (result != MAV_RESULT_IN_PROGRESS) && ((command == MAV_CMD_VIDEO_START_STREAMING) || (command == MAV_CMD_VIDEO_STOP_STREAMING))) {
         //-- Answered, or given up on: the next stream to stop or start can be
         _streamCommandPending = false;
         _syncStreams();
@@ -847,38 +838,38 @@ void VehicleCameraControl::_mavCommandResult(quint32 vehicleId, int component, i
     if (result == MAV_RESULT_IN_PROGRESS) {
         //-- Do Nothing
         qCDebug(VehicleCameraControlLog) << "In progress response for" << command;
-    } else if(result == MAV_RESULT_ACCEPTED) {
-        switch(command) {
-            case MAV_CMD_RESET_CAMERA_SETTINGS:
-                _resetting = false;
-                if(isBasic()) {
-                    _requestCameraSettings();
-                } else {
-                    QTimer::singleShot(500, this, &VehicleCameraControl::_requestAllParameters);
-                    QTimer::singleShot(2500, this, &VehicleCameraControl::_requestCameraSettings);
-                }
-                break;
-            case MAV_CMD_VIDEO_START_CAPTURE:
-                _setVideoCaptureStatus(VIDEO_CAPTURE_STATUS_RUNNING);
-                _captureStatusTimer.start(1000);
-                break;
-            case MAV_CMD_VIDEO_STOP_CAPTURE:
-                _setVideoCaptureStatus(VIDEO_CAPTURE_STATUS_STOPPED);
-                _captureStatusTimer.start(1000);
-                break;
-            case MAV_CMD_REQUEST_CAMERA_CAPTURE_STATUS:
-                _cameraCaptureStatusRetries = 0;
-                break;
-            case MAV_CMD_REQUEST_STORAGE_INFORMATION:
-                _storageInfoRetries = 0;
-                break;
-            case MAV_CMD_IMAGE_START_CAPTURE:
-                _captureStatusTimer.start(1000);
-                break;
-            case MAV_CMD_SET_CAMERA_ZOOM:
-            case MAV_CMD_SET_CAMERA_FOCUS:
-                _cameraSettingsRefreshTimer.start();
-                break;
+    } else if (result == MAV_RESULT_ACCEPTED) {
+        switch (command) {
+        case MAV_CMD_RESET_CAMERA_SETTINGS:
+            _resetting = false;
+            if (isBasic()) {
+                _requestCameraSettings();
+            } else {
+                QTimer::singleShot(500, this, &VehicleCameraControl::_requestAllParameters);
+                QTimer::singleShot(2500, this, &VehicleCameraControl::_requestCameraSettings);
+            }
+            break;
+        case MAV_CMD_VIDEO_START_CAPTURE:
+            _setVideoCaptureStatus(VIDEO_CAPTURE_STATUS_RUNNING);
+            _captureStatusTimer.start(1000);
+            break;
+        case MAV_CMD_VIDEO_STOP_CAPTURE:
+            _setVideoCaptureStatus(VIDEO_CAPTURE_STATUS_STOPPED);
+            _captureStatusTimer.start(1000);
+            break;
+        case MAV_CMD_REQUEST_CAMERA_CAPTURE_STATUS:
+            _cameraCaptureStatusRetries = 0;
+            break;
+        case MAV_CMD_REQUEST_STORAGE_INFORMATION:
+            _storageInfoRetries = 0;
+            break;
+        case MAV_CMD_IMAGE_START_CAPTURE:
+            _captureStatusTimer.start(1000);
+            break;
+        case MAV_CMD_SET_CAMERA_ZOOM:
+        case MAV_CMD_SET_CAMERA_FOCUS:
+            _cameraSettingsRefreshTimer.start();
+            break;
         }
     } else {
         QString commandStr = MissionCommandTree::instance()->rawName(static_cast<MAV_CMD>(command));
@@ -888,34 +879,34 @@ void VehicleCameraControl::_mavCommandResult(quint32 vehicleId, int component, i
             } else {
                 qCDebug(VehicleCameraControlLog) << "Command failed (MAV_RESULT_FAILED) for" << commandStr;
             }
-            switch(command) {
-                case MAV_CMD_RESET_CAMERA_SETTINGS:
-                    _resetting = false;
-                    qCDebug(VehicleCameraControlLog) << "Failed to reset camera settings";
+            switch (command) {
+            case MAV_CMD_RESET_CAMERA_SETTINGS:
+                _resetting = false;
+                qCDebug(VehicleCameraControlLog) << "Failed to reset camera settings";
                 break;
-                case MAV_CMD_IMAGE_START_CAPTURE:
-                case MAV_CMD_IMAGE_STOP_CAPTURE:
-                    if(++_captureInfoRetries <= 5) {
-                        _captureStatusTimer.start(1000);
-                    } else {
-                        qCDebug(VehicleCameraControlLog) << "Giving up start/stop image capture";
-                        _setPhotoCaptureStatus(PHOTO_CAPTURE_IDLE);
-                    }
-                    break;
-                case MAV_CMD_REQUEST_CAMERA_CAPTURE_STATUS:
-                    if(++_cameraCaptureStatusRetries <= 5) {
-                        _captureStatusTimer.start(1000);
-                    } else {
-                        qCDebug(VehicleCameraControlLog) << "Giving up requesting capture status";
-                    }
-                    break;
-                case MAV_CMD_REQUEST_STORAGE_INFORMATION:
-                    if(++_storageInfoRetries <= 5) {
-                        QTimer::singleShot(1000, this, &VehicleCameraControl::_requestStorageInfo);
-                    } else {
-                        qCDebug(VehicleCameraControlLog) << "Giving up requesting storage status";
-                    }
-                    break;
+            case MAV_CMD_IMAGE_START_CAPTURE:
+            case MAV_CMD_IMAGE_STOP_CAPTURE:
+                if (++_captureInfoRetries <= 5) {
+                    _captureStatusTimer.start(1000);
+                } else {
+                    qCDebug(VehicleCameraControlLog) << "Giving up start/stop image capture";
+                    _setPhotoCaptureStatus(PHOTO_CAPTURE_IDLE);
+                }
+                break;
+            case MAV_CMD_REQUEST_CAMERA_CAPTURE_STATUS:
+                if (++_cameraCaptureStatusRetries <= 5) {
+                    _captureStatusTimer.start(1000);
+                } else {
+                    qCDebug(VehicleCameraControlLog) << "Giving up requesting capture status";
+                }
+                break;
+            case MAV_CMD_REQUEST_STORAGE_INFORMATION:
+                if (++_storageInfoRetries <= 5) {
+                    QTimer::singleShot(1000, this, &VehicleCameraControl::_requestStorageInfo);
+                } else {
+                    qCDebug(VehicleCameraControlLog) << "Giving up requesting storage status";
+                }
+                break;
             }
         } else {
             qCDebug(VehicleCameraControlLog) << "Bad response for" << commandStr << QGCMAVLink::mavResultToString(result);
@@ -925,17 +916,17 @@ void VehicleCameraControl::_mavCommandResult(quint32 vehicleId, int component, i
 
 void VehicleCameraControl::_setVideoCaptureStatus(VideoCaptureStatus captureStatus)
 {
-    if(_videoCaptureStatusValue != captureStatus) {
+    if (_videoCaptureStatusValue != captureStatus) {
         _videoCaptureStatusValue = captureStatus;
         emit videoCaptureStatusChanged();
-        if(captureStatus == VIDEO_CAPTURE_STATUS_RUNNING) {
-             _recordTime = 0;
-             _recTime = QTime::currentTime();
-             _videoRecordTimeUpdateTimer.start();
+        if (captureStatus == VIDEO_CAPTURE_STATUS_RUNNING) {
+            _recordTime = 0;
+            _recTime = QTime::currentTime();
+            _videoRecordTimeUpdateTimer.start();
         } else {
-             _videoRecordTimeUpdateTimer.stop();
-             _recordTime = 0;
-             emit recordTimeChanged();
+            _videoRecordTimeUpdateTimer.stop();
+            _recordTime = 0;
+            emit recordTimeChanged();
         }
     }
 }
@@ -966,7 +957,7 @@ void VehicleCameraControl::_onVideoManagerRecordingChanged(bool recording)
 
 void VehicleCameraControl::_setPhotoCaptureStatus(PhotoCaptureStatus captureStatus)
 {
-    if(_photoCaptureStatusValue != captureStatus) {
+    if (_photoCaptureStatusValue != captureStatus) {
         qCDebug(VehicleCameraControlLog) << "Set Photo Status:" << captureStatus;
         _photoCaptureStatusValue = captureStatus;
         emit photoCaptureStatusChanged();
@@ -977,7 +968,7 @@ bool VehicleCameraControl::_loadCameraDefinitionFile(QByteArray& bytes)
 {
     QByteArray originalData(bytes);
     //-- Handle localization
-    if(!_handleLocalization(bytes)) {
+    if (!_handleLocalization(bytes)) {
         return false;
     }
 
@@ -990,22 +981,22 @@ bool VehicleCameraControl::_loadCameraDefinitionFile(QByteArray& bytes)
     }
     //-- Load camera constants
     QDomNodeList defElements = doc.elementsByTagName(kDefnition);
-    if(!defElements.size() || !_loadConstants(defElements)) {
-        qCWarning(VehicleCameraControlLog) <<  "Unable to load camera constants from camera definition";
+    if (!defElements.size() || !_loadConstants(defElements)) {
+        qCWarning(VehicleCameraControlLog) << "Unable to load camera constants from camera definition";
         return false;
     }
     //-- Load camera parameters
     QDomNodeList paramElements = doc.elementsByTagName(kParameters);
-    if(!paramElements.size()) {
-        qCDebug(VehicleCameraControlLog) <<  "No parameters to load from camera";
+    if (!paramElements.size()) {
+        qCDebug(VehicleCameraControlLog) << "No parameters to load from camera";
         return false;
     }
-    if(!_loadSettings(paramElements)) {
-        qCWarning(VehicleCameraControlLog) <<  "Unable to load camera parameters from camera definition";
+    if (!_loadSettings(paramElements)) {
+        qCWarning(VehicleCameraControlLog) << "Unable to load camera parameters from camera definition";
         return false;
     }
     //-- If this is new, cache it
-    if(!_cached) {
+    if (!_cached) {
         qCDebug(VehicleCameraControlLog) << "Saving camera definition file" << _cacheFile;
         QFile file(_cacheFile);
         if (!file.open(QIODevice::WriteOnly)) {
@@ -1020,13 +1011,13 @@ bool VehicleCameraControl::_loadCameraDefinitionFile(QByteArray& bytes)
 bool VehicleCameraControl::_loadConstants(const QDomNodeList nodeList)
 {
     QDomNode node = nodeList.item(0);
-    if(!read_attribute(node, kVersion, _version)) {
+    if (!read_attribute(node, kVersion, _version)) {
         return false;
     }
-    if(!read_value(node, kModel, _modelName)) {
+    if (!read_value(node, kModel, _modelName)) {
         return false;
     }
-    if(!read_value(node, kVendor, _vendor)) {
+    if (!read_value(node, kVendor, _vendor)) {
         return false;
     }
     return true;
@@ -1038,13 +1029,13 @@ bool VehicleCameraControl::_loadSettings(const QDomNodeList nodeList)
     QDomElement elem = node.toElement();
     QDomNodeList parameters = elem.elementsByTagName(kParameter);
     //-- Pre-process settings (maintain order and skip non-controls)
-    for(int i = 0; i < parameters.size(); i++) {
+    for (int i = 0; i < parameters.size(); i++) {
         QDomNode parameterNode = parameters.item(i);
         QString name;
-        if(read_attribute(parameterNode, kName, name)) {
+        if (read_attribute(parameterNode, kName, name)) {
             bool control = true;
             read_attribute(parameterNode, kControl, control);
-            if(control) {
+            if (control) {
                 _settings << name;
             }
         } else {
@@ -1053,12 +1044,12 @@ bool VehicleCameraControl::_loadSettings(const QDomNodeList nodeList)
         }
     }
     //-- Load parameters
-    for(int i = 0; i < parameters.size(); i++) {
+    for (int i = 0; i < parameters.size(); i++) {
         QDomNode parameterNode = parameters.item(i);
         QString factName;
         read_attribute(parameterNode, kName, factName);
         QString type;
-        if(!read_attribute(parameterNode, kType, type)) {
+        if (!read_attribute(parameterNode, kType, type)) {
             qCritical() << QString("Parameter %1 missing parameter type").arg(factName);
             return false;
         }
@@ -1072,7 +1063,7 @@ bool VehicleCameraControl::_loadSettings(const QDomNodeList nodeList)
         bool writeOnly = false;
         read_attribute(parameterNode, kWriteOnly, writeOnly);
         //-- It can't be both
-        if(readOnly && writeOnly) {
+        if (readOnly && writeOnly) {
             qCritical() << QString("Parameter %1 cannot be both read only and write only").arg(factName);
         }
         //-- Param type
@@ -1083,18 +1074,18 @@ bool VehicleCameraControl::_loadSettings(const QDomNodeList nodeList)
             return false;
         }
         //-- By definition, custom types do not have control
-        if(factType == FactMetaData::valueTypeCustom) {
+        if (factType == FactMetaData::valueTypeCustom) {
             control = false;
         }
         //-- Description
         QString description;
-        if(!read_value(parameterNode, kDescription, description)) {
+        if (!read_value(parameterNode, kDescription, description)) {
             qCritical() << QString("Parameter %1 missing parameter description").arg(factName);
             return false;
         }
         //-- Check for updates
         QStringList updates = _loadUpdates(parameterNode);
-        if(updates.size()) {
+        if (updates.size()) {
             qCDebug(VehicleCameraControlVerboseLog) << "Parameter" << factName << "requires updates for:" << updates;
             _requestUpdates[factName] = updates;
         }
@@ -1109,49 +1100,46 @@ bool VehicleCameraControl::_loadSettings(const QDomNodeList nodeList)
         //-- Options (enums)
         QDomElement optionElem = parameterNode.toElement();
         QDomNodeList optionsRoot = optionElem.elementsByTagName(kOptions);
-        if(optionsRoot.size()) {
+        if (optionsRoot.size()) {
             //-- Iterate options
             QDomNode optionsNode = optionsRoot.item(0);
             QDomElement optionsElem = optionsNode.toElement();
             QDomNodeList options = optionsElem.elementsByTagName(kOption);
-            for(int optionIndex = 0; optionIndex < options.size(); optionIndex++) {
+            for (int optionIndex = 0; optionIndex < options.size(); optionIndex++) {
                 QDomNode option = options.item(optionIndex);
                 QString optName;
                 QString optValue;
                 QVariant optVariant;
-                if(!_loadNameValue(option, factName, metaData, optName, optValue, optVariant)) {
+                if (!_loadNameValue(option, factName, metaData, optName, optValue, optVariant)) {
                     delete metaData;
                     return false;
                 }
                 metaData->addEnumInfo(optName, optVariant);
-                _originalOptNames[factName]  << optName;
+                _originalOptNames[factName] << optName;
                 _originalOptValues[factName] << optVariant;
                 //-- Check for exclusions
                 QStringList exclusions = _loadExclusions(option);
-                if(exclusions.size()) {
+                if (exclusions.size()) {
                     qCDebug(VehicleCameraControlVerboseLog) << "New exclusions:" << factName << optValue << exclusions;
                     QGCCameraOptionExclusion* pExc = new QGCCameraOptionExclusion(this, factName, optValue, exclusions);
                     QQmlEngine::setObjectOwnership(pExc, QQmlEngine::CppOwnership);
                     _valueExclusions.append(pExc);
                 }
                 //-- Check for range rules
-                if(!_loadRanges(option, factName, optValue)) {
+                if (!_loadRanges(option, factName, optValue)) {
                     delete metaData;
                     return false;
                 }
             }
         }
         QString defaultValue;
-        if(read_attribute(parameterNode, kDefault, defaultValue)) {
+        if (read_attribute(parameterNode, kDefault, defaultValue)) {
             QVariant defaultVariant;
-            QString  errorString;
+            QString errorString;
             if (metaData->convertAndValidateRaw(defaultValue, false, defaultVariant, errorString)) {
                 metaData->setRawDefaultValue(defaultVariant);
             } else {
-                qWarning() << "Invalid default value for" << factName
-                           << " type:"  << metaData->type()
-                           << " value:" << defaultValue
-                           << " error:" << errorString;
+                qWarning() << "Invalid default value for" << factName << " type:" << metaData->type() << " value:" << defaultValue << " error:" << errorString;
             }
         }
         //-- Set metadata and Fact
@@ -1162,71 +1150,59 @@ bool VehicleCameraControl::_loadSettings(const QDomNodeList nodeList)
             {
                 //-- Check for Min Value
                 QString attr;
-                if(read_attribute(parameterNode, kMin, attr)) {
+                if (read_attribute(parameterNode, kMin, attr)) {
                     QVariant typedValue;
-                    QString  errorString;
+                    QString errorString;
                     if (metaData->convertAndValidateRaw(attr, true /* convertOnly */, typedValue, errorString)) {
                         metaData->setRawMin(typedValue);
                     } else {
-                        qWarning() << "Invalid min value for" << factName
-                                   << " type:"  << metaData->type()
-                                   << " value:" << attr
-                                   << " error:" << errorString;
+                        qWarning() << "Invalid min value for" << factName << " type:" << metaData->type() << " value:" << attr << " error:" << errorString;
                     }
                 }
             }
             {
                 //-- Check for Max Value
                 QString attr;
-                if(read_attribute(parameterNode, kMax, attr)) {
+                if (read_attribute(parameterNode, kMax, attr)) {
                     QVariant typedValue;
-                    QString  errorString;
+                    QString errorString;
                     if (metaData->convertAndValidateRaw(attr, true /* convertOnly */, typedValue, errorString)) {
                         metaData->setRawMax(typedValue);
                     } else {
-                        qWarning() << "Invalid max value for" << factName
-                                   << " type:"  << metaData->type()
-                                   << " value:" << attr
-                                   << " error:" << errorString;
+                        qWarning() << "Invalid max value for" << factName << " type:" << metaData->type() << " value:" << attr << " error:" << errorString;
                     }
                 }
             }
             {
                 //-- Check for Step Value
                 QString attr;
-                if(read_attribute(parameterNode, kStep, attr)) {
+                if (read_attribute(parameterNode, kStep, attr)) {
                     QVariant typedValue;
-                    QString  errorString;
+                    QString errorString;
                     if (metaData->convertAndValidateRaw(attr, true /* convertOnly */, typedValue, errorString)) {
                         metaData->setRawIncrement(typedValue.toDouble());
                     } else {
-                        qWarning() << "Invalid step value for" << factName
-                                   << " type:"  << metaData->type()
-                                   << " value:" << attr
-                                   << " error:" << errorString;
+                        qWarning() << "Invalid step value for" << factName << " type:" << metaData->type() << " value:" << attr << " error:" << errorString;
                     }
                 }
             }
             {
                 //-- Check for Decimal Places
                 QString attr;
-                if(read_attribute(parameterNode, kDecimalPlaces, attr)) {
+                if (read_attribute(parameterNode, kDecimalPlaces, attr)) {
                     QVariant typedValue;
-                    QString  errorString;
+                    QString errorString;
                     if (metaData->convertAndValidateRaw(attr, true /* convertOnly */, typedValue, errorString)) {
                         metaData->setDecimalPlaces(typedValue.toInt());
                     } else {
-                        qWarning() << "Invalid decimal places value for" << factName
-                                   << " type:"  << metaData->type()
-                                   << " value:" << attr
-                                   << " error:" << errorString;
+                        qWarning() << "Invalid decimal places value for" << factName << " type:" << metaData->type() << " value:" << attr << " error:" << errorString;
                     }
                 }
             }
             {
                 //-- Check for Units
                 QString attr;
-                if(read_attribute(parameterNode, kUnit, attr)) {
+                if (read_attribute(parameterNode, kUnit, attr)) {
                     metaData->setRawUnits(attr);
                 }
             }
@@ -1242,7 +1218,7 @@ bool VehicleCameraControl::_loadSettings(const QDomNodeList nodeList)
             _addFact(pFact, factName);
         }
     }
-    if(_nameToFactMetaDataMap.size() > 0) {
+    if (_nameToFactMetaDataMap.size() > 0) {
         _addFactGroup(this, "camera");
         _processRanges();
         _activeSettings = _settings;
@@ -1263,17 +1239,17 @@ bool VehicleCameraControl::_handleLocalization(QByteArray& bytes)
     }
     //-- Find out where we are
     QLocale locale = QLocale::system();
-#if defined (Q_OS_MACOS)
+#if defined(Q_OS_MACOS)
     locale = QLocale(locale.name());
 #endif
     QString localeName = locale.name().toLower().replace("-", "_");
     qCDebug(VehicleCameraControlLog) << "Current locale:" << localeName;
-    if(localeName == "en_us") {
+    if (localeName == "en_us") {
         // Nothing to do
         return true;
     }
     QDomNodeList locRoot = doc.elementsByTagName(kLocalization);
-    if(!locRoot.size()) {
+    if (!locRoot.size()) {
         // Nothing to do
         return true;
     }
@@ -1281,30 +1257,30 @@ bool VehicleCameraControl::_handleLocalization(QByteArray& bytes)
     QDomNode node = locRoot.item(0);
     QDomElement elem = node.toElement();
     QDomNodeList locales = elem.elementsByTagName(kLocale);
-    for(int i = 0; i < locales.size(); i++) {
+    for (int i = 0; i < locales.size(); i++) {
         QDomNode localeNode = locales.item(i);
         QString name;
-        if(!read_attribute(localeNode, kName, name)) {
+        if (!read_attribute(localeNode, kName, name)) {
             qWarning() << "Localization entry is missing its name attribute";
             continue;
         }
         // If we found a direct match, deal with it now
-        if(localeName == name.toLower().replace("-", "_")) {
+        if (localeName == name.toLower().replace("-", "_")) {
             return _replaceLocaleStrings(localeNode, bytes);
         }
     }
     //-- No direct match. Pick first matching language (if any)
     localeName = localeName.left(3);
-    for(int i = 0; i < locales.size(); i++) {
+    for (int i = 0; i < locales.size(); i++) {
         QDomNode localeNode = locales.item(i);
         QString name;
         read_attribute(localeNode, kName, name);
-        if(name.toLower().startsWith(localeName)) {
+        if (name.toLower().startsWith(localeName)) {
             return _replaceLocaleStrings(localeNode, bytes);
         }
     }
     //-- Could not find a language to use
-    qWarning() <<  "No match for" << QLocale::system().name() << "in camera definition file";
+    qWarning() << "No match for" << QLocale::system().name() << "in camera definition file";
     //-- Just use default, en_US
     return true;
 }
@@ -1313,14 +1289,16 @@ bool VehicleCameraControl::_replaceLocaleStrings(const QDomNode node, QByteArray
 {
     QDomElement stringElem = node.toElement();
     QDomNodeList strings = stringElem.elementsByTagName(kStrings);
-    for(int i = 0; i < strings.size(); i++) {
+    for (int i = 0; i < strings.size(); i++) {
         QDomNode stringNode = strings.item(i);
         QString original;
         QString translated;
-        if(read_attribute(stringNode, kOriginal, original)) {
-            if(read_attribute(stringNode, kTranslated, translated)) {
-                QString o; o = "\"" + original + "\"";
-                QString t; t = "\"" + translated + "\"";
+        if (read_attribute(stringNode, kOriginal, original)) {
+            if (read_attribute(stringNode, kTranslated, translated)) {
+                QString o;
+                o = "\"" + original + "\"";
+                QString t;
+                t = "\"" + translated + "\"";
                 bytes.replace(o.toUtf8(), t.toUtf8());
                 o = ">" + original + "<";
                 t = ">" + translated + "<";
@@ -1334,8 +1312,8 @@ bool VehicleCameraControl::_replaceLocaleStrings(const QDomNode node, QByteArray
 void VehicleCameraControl::_requestAllParameters()
 {
     //-- Reset receive list
-    for(const QString& paramName: _paramIO.keys()) {
-        if(_paramIO[paramName]) {
+    for (const QString& paramName : _paramIO.keys()) {
+        if (_paramIO[paramName]) {
             _paramIO[paramName]->setParamRequest();
         } else {
             qCritical() << "QGCParamIO is NULL" << paramName;
@@ -1344,9 +1322,8 @@ void VehicleCameraControl::_requestAllParameters()
     SharedLinkInterfacePtr sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
     if (sharedLink) {
         mavlink_message_t msg;
-        mavlink_msg_param_ext_request_list_pack_chan(
-            MAVLinkProtocol::instance()->getSystemId(), static_cast<uint8_t>(MAVLinkProtocol::getComponentId()),
-            sharedLink->mavlinkChannel(), &msg, _vehicle->id(), static_cast<uint8_t>(compID()));
+        mavlink_msg_param_ext_request_list_pack_chan(MAVLinkProtocol::instance()->getSystemId(), static_cast<uint8_t>(MAVLinkProtocol::getComponentId()),
+                                                     sharedLink->mavlinkChannel(), &msg, _vehicle->id(), static_cast<uint8_t>(compID()));
         _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
     }
     qCDebug(VehicleCameraControlVerboseLog) << "Request all parameters";
@@ -1365,15 +1342,14 @@ void VehicleCameraControl::handleParamExtAck(const mavlink_param_ext_ack_t& para
 {
     QString paramName = _getParamName(paramExtAck.param_id);
     qCDebug(VehicleCameraControlLog).noquote() << "Received PARAM_EXT_ACK:"
-        << "\n\tParam name:" << paramName
-        << "\n\tResult:" << static_cast<int>(paramExtAck.param_result)
-        << "\n\tType:" << static_cast<int>(paramExtAck.param_type);
+                                               << "\n\tParam name:" << paramName << "\n\tResult:" << static_cast<int>(paramExtAck.param_result)
+                                               << "\n\tType:" << static_cast<int>(paramExtAck.param_type);
 
-    if(!_paramIO.contains(paramName)) {
+    if (!_paramIO.contains(paramName)) {
         qCWarning(VehicleCameraControlLog) << "Received PARAM_EXT_ACK for unknown param:" << paramName;
         return;
     }
-    if(_paramIO[paramName]) {
+    if (_paramIO[paramName]) {
         _paramIO[paramName]->handleParamAck(paramExtAck);
     } else {
         qCritical() << "QGCParamIO is NULL" << paramName;
@@ -1384,16 +1360,14 @@ void VehicleCameraControl::handleParamExtValue(const mavlink_param_ext_value_t& 
 {
     QString paramName = _getParamName(paramExtValue.param_id);
     qCDebug(VehicleCameraControlLog).noquote() << "Received PARAM_EXT_VALUE:"
-        << "\n\tParam name:" << paramName
-        << "\n\tType:" << static_cast<int>(paramExtValue.param_type)
-        << "\n\tIndex:" << static_cast<int>(paramExtValue.param_index)
-        << "\n\tCount:" << static_cast<int>(paramExtValue.param_count);
+                                               << "\n\tParam name:" << paramName << "\n\tType:" << static_cast<int>(paramExtValue.param_type)
+                                               << "\n\tIndex:" << static_cast<int>(paramExtValue.param_index) << "\n\tCount:" << static_cast<int>(paramExtValue.param_count);
 
-    if(!_paramIO.contains(paramName)) {
+    if (!_paramIO.contains(paramName)) {
         qCWarning(VehicleCameraControlLog) << "Received PARAM_EXT_VALUE for unknown param:" << paramName;
         return;
     }
-    if(_paramIO[paramName]) {
+    if (_paramIO[paramName]) {
         _paramIO[paramName]->handleParamValue(paramExtValue);
     } else {
         qCritical() << "QGCParamIO is NULL" << paramName;
@@ -1404,27 +1378,27 @@ void VehicleCameraControl::_updateActiveList()
 {
     //-- Clear out excluded parameters based on exclusion rules
     QStringList exclusionList;
-    for(QGCCameraOptionExclusion* param: _valueExclusions) {
+    for (QGCCameraOptionExclusion* param : _valueExclusions) {
         Fact* pFact = getFact(param->param);
-        if(pFact) {
+        if (pFact) {
             QString option = pFact->rawValueString();
-            if(param->value == option) {
+            if (param->value == option) {
                 exclusionList << param->exclusions;
             }
         }
     }
     QStringList active;
-    for(QString key: _settings) {
-        if(!exclusionList.contains(key)) {
+    for (QString key : _settings) {
+        if (!exclusionList.contains(key)) {
             active.append(key);
         }
     }
-    if(active != _activeSettings) {
+    if (active != _activeSettings) {
         qCDebug(VehicleCameraControlVerboseLog) << "Excluding" << exclusionList;
         _activeSettings = active;
         emit activeSettingsChanged();
         //-- Force validity of "Facts" based on active set
-        if(_paramComplete) {
+        if (_paramComplete) {
             emit parametersReady();
         }
     }
@@ -1432,7 +1406,8 @@ void VehicleCameraControl::_updateActiveList()
 
 bool VehicleCameraControl::_processConditionTest(const QString conditionTest)
 {
-    enum {
+    enum
+    {
         TEST_NONE,
         TEST_EQUAL,
         TEST_NOT_EQUAL,
@@ -1443,27 +1418,25 @@ bool VehicleCameraControl::_processConditionTest(const QString conditionTest)
     int op = TEST_NONE;
     QStringList test;
 
-    auto split = [&conditionTest](const QString& sep ) {
-        return conditionTest.split(sep, Qt::SkipEmptyParts);
-    };
+    auto split = [&conditionTest](const QString& sep) { return conditionTest.split(sep, Qt::SkipEmptyParts); };
 
-    if(conditionTest.contains("!=")) {
+    if (conditionTest.contains("!=")) {
         test = split("!=");
         op = TEST_NOT_EQUAL;
-    } else if(conditionTest.contains("=")) {
+    } else if (conditionTest.contains("=")) {
         test = split("=");
         op = TEST_EQUAL;
-    } else if(conditionTest.contains(">")) {
+    } else if (conditionTest.contains(">")) {
         test = split(">");
         op = TEST_GREATER;
-    } else if(conditionTest.contains("<")) {
+    } else if (conditionTest.contains("<")) {
         test = split("<");
         op = TEST_SMALLER;
     }
-    if(test.size() == 2) {
+    if (test.size() == 2) {
         Fact* pFact = getFact(test[0]);
-        if(pFact) {
-            switch(op) {
+        if (pFact) {
+            switch (op) {
             case TEST_EQUAL:
                 return pFact->rawValueString() == test[1];
             case TEST_NOT_EQUAL:
@@ -1488,18 +1461,18 @@ bool VehicleCameraControl::_processCondition(const QString condition)
 {
     qCDebug(VehicleCameraControlVerboseLog) << "_processCondition(" << condition << ")";
     bool result = true;
-    bool andOp  = true;
-    if(!condition.isEmpty()) {
+    bool andOp = true;
+    if (!condition.isEmpty()) {
         QStringList scond = condition.split(" ", Qt::SkipEmptyParts);
-        while(scond.size()) {
+        while (scond.size()) {
             QString test = scond.first();
             scond.removeFirst();
-            if(andOp) {
+            if (andOp) {
                 result = result && _processConditionTest(test);
             } else {
                 result = result || _processConditionTest(test);
             }
-            if(!scond.size()) {
+            if (!scond.size()) {
                 return result;
             }
             andOp = scond.first().toUpper() == "AND";
@@ -1517,18 +1490,18 @@ void VehicleCameraControl::_updateRanges(Fact* pFact)
     QStringList resetList;
     QStringList updates;
     //-- Iterate range sets looking for limited ranges
-    for(QGCCameraOptionRange* pRange: _optionRanges) {
+    for (QGCCameraOptionRange* pRange : _optionRanges) {
         //-- If this fact or one of its conditions is part of this range set
-        if(!changedList.contains(pRange->targetParam) && (pRange->param == pFact->name() || pRange->condition.contains(pFact->name()))) {
-            Fact* pRFact = getFact(pRange->param);          //-- This parameter
-            Fact* pTFact = getFact(pRange->targetParam);    //-- The target parameter (the one its range is to change)
-            if(pRFact && pTFact) {
-                //qCDebug(VehicleCameraControlVerboseLog) << "Check new set of options for" << pTFact->name();
+        if (!changedList.contains(pRange->targetParam) && (pRange->param == pFact->name() || pRange->condition.contains(pFact->name()))) {
+            Fact* pRFact = getFact(pRange->param);        //-- This parameter
+            Fact* pTFact = getFact(pRange->targetParam);  //-- The target parameter (the one its range is to change)
+            if (pRFact && pTFact) {
+                // qCDebug(VehicleCameraControlVerboseLog) << "Check new set of options for" << pTFact->name();
                 QString option = pRFact->rawValueString();  //-- This parameter value
                 //-- If this value (and condition) triggers a change in the target range
-                //qCDebug(VehicleCameraControlVerboseLog) << "Range value:" << pRange->value << "Current value:" << option << "Condition:" << pRange->condition;
-                if(pRange->value == option && _processCondition(pRange->condition)) {
-                    if(pTFact->enumStrings() != pRange->optNames) {
+                // qCDebug(VehicleCameraControlVerboseLog) << "Range value:" << pRange->value << "Current value:" << option << "Condition:" << pRange->condition;
+                if (pRange->value == option && _processCondition(pRange->condition)) {
+                    if (pTFact->enumStrings() != pRange->optNames) {
                         //-- Set limited range set
                         rangesSet[pTFact] = pRange;
                     }
@@ -1538,11 +1511,11 @@ void VehicleCameraControl::_updateRanges(Fact* pFact)
         }
     }
     //-- Iterate range sets again looking for resets
-    for(QGCCameraOptionRange* pRange: _optionRanges) {
-        if(!changedList.contains(pRange->targetParam) && (pRange->param == pFact->name() || pRange->condition.contains(pFact->name()))) {
-            Fact* pTFact = getFact(pRange->targetParam);    //-- The target parameter (the one its range is to change)
-            if(!resetList.contains(pRange->targetParam)) {
-                if(pTFact->enumStrings() != _originalOptNames[pRange->targetParam]) {
+    for (QGCCameraOptionRange* pRange : _optionRanges) {
+        if (!changedList.contains(pRange->targetParam) && (pRange->param == pFact->name() || pRange->condition.contains(pFact->name()))) {
+            Fact* pTFact = getFact(pRange->targetParam);  //-- The target parameter (the one its range is to change)
+            if (!resetList.contains(pRange->targetParam)) {
+                if (pTFact->enumStrings() != _originalOptNames[pRange->targetParam]) {
                     //-- Restore full option set
                     rangesReset[pTFact] = pRange->targetParam;
                 }
@@ -1551,39 +1524,40 @@ void VehicleCameraControl::_updateRanges(Fact* pFact)
         }
     }
     //-- Update limited range set
-    for (Fact* f: rangesSet.keys()) {
+    for (Fact* f : rangesSet.keys()) {
         f->setEnumInfo(rangesSet[f]->optNames, rangesSet[f]->optVariants);
-        if(!updates.contains(f->name())) {
+        if (!updates.contains(f->name())) {
             emit f->enumsChanged();
-            qCDebug(VehicleCameraControlVerboseLog) << "Limited set of options for:" << f->name() << rangesSet[f]->optNames;;
+            qCDebug(VehicleCameraControlVerboseLog) << "Limited set of options for:" << f->name() << rangesSet[f]->optNames;
+            ;
             updates << f->name();
         }
     }
     //-- Restore full range set
-    for (Fact* f: rangesReset.keys()) {
+    for (Fact* f : rangesReset.keys()) {
         f->setEnumInfo(_originalOptNames[rangesReset[f]], _originalOptValues[rangesReset[f]]);
-        if(!updates.contains(f->name())) {
+        if (!updates.contains(f->name())) {
             emit f->enumsChanged();
             qCDebug(VehicleCameraControlVerboseLog) << "Restore full set of options for:" << f->name() << _originalOptNames[f->name()];
             updates << f->name();
         }
     }
     //-- Parameter update requests
-    if(_requestUpdates.contains(pFact->name())) {
-        for(const QString& param: _requestUpdates[pFact->name()]) {
-            if(!_updatesToRequest.contains(param)) {
+    if (_requestUpdates.contains(pFact->name())) {
+        for (const QString& param : _requestUpdates[pFact->name()]) {
+            if (!_updatesToRequest.contains(param)) {
                 _updatesToRequest << param;
             }
         }
     }
-    if(_updatesToRequest.size()) {
+    if (_updatesToRequest.size()) {
         QTimer::singleShot(500, this, &VehicleCameraControl::_requestParamUpdates);
     }
 }
 
 void VehicleCameraControl::_requestParamUpdates()
 {
-    for(const QString& param: _updatesToRequest) {
+    for (const QString& param : _updatesToRequest) {
         _paramIO[param]->paramRequest();
     }
     _updatesToRequest.clear();
@@ -1592,69 +1566,66 @@ void VehicleCameraControl::_requestParamUpdates()
 void VehicleCameraControl::_requestCameraSettings()
 {
     qCDebug(VehicleCameraControlLog) << "_requestCameraSettings() - retries:" << _cameraSettingsRetries << "timer active:" << _cameraSettingsTimer.isActive();
-    if(_vehicle) {
+    if (_vehicle) {
         // Use REQUEST_MESSAGE instead of deprecated REQUEST_CAMERA_SETTINGS
         // first time and every other time after that.
 
-        if(_cameraSettingsRetries % 2 == 0) {
+        if (_cameraSettingsRetries % 2 == 0) {
             qCDebug(VehicleCameraControlLog) << "  Sending REQUEST_MESSAGE:MAVLINK_MSG_ID_CAMERA_SETTINGS";
             _vehicle->sendMavCommand(
-                _compID,                                 // target component
-                MAV_CMD_REQUEST_MESSAGE,                // command id
-                false,                                  // showError
-                MAVLINK_MSG_ID_CAMERA_SETTINGS);        // msgid
+                _compID,                          // target component
+                MAV_CMD_REQUEST_MESSAGE,          // command id
+                false,                            // showError
+                MAVLINK_MSG_ID_CAMERA_SETTINGS);  // msgid
         } else {
             qCDebug(VehicleCameraControlLog) << "  Sending MAV_CMD_REQUEST_CAMERA_SETTINGS (legacy)";
             _vehicle->sendMavCommand(
-                _compID,                                // Target component
-                MAV_CMD_REQUEST_CAMERA_SETTINGS,        // command id
-                false,                                  // showError
-                1);                                     // Do Request
+                _compID,                          // Target component
+                MAV_CMD_REQUEST_CAMERA_SETTINGS,  // command id
+                false,                            // showError
+                1);                               // Do Request
         }
-        if(_cameraSettingsTimer.isActive()) {
+        if (_cameraSettingsTimer.isActive()) {
             qCDebug(VehicleCameraControlLog) << "_requestCameraSettings() - RESTARTING already active timer";
         } else {
             qCDebug(VehicleCameraControlLog) << "_requestCameraSettings() - starting timer";
         }
-        _cameraSettingsTimer.start(1000);               // Wait up to a second for it
+        _cameraSettingsTimer.start(1000);  // Wait up to a second for it
     }
-
 }
 
 void VehicleCameraControl::_requestStorageInfo()
 {
     qCDebug(VehicleCameraControlLog) << "_requestStorageInfo() - retries:" << _storageInfoRetries << "timer active:" << _storageInfoTimer.isActive();
-    if(_vehicle) {
+    if (_vehicle) {
         // Use REQUEST_MESSAGE instead of deprecated REQUEST_STORAGE_INFORMATION
         // first time and every other time after that.
-        if(_storageInfoRetries % 2 == 0) {
+        if (_storageInfoRetries % 2 == 0) {
             qCDebug(VehicleCameraControlLog) << "  Sending REQUEST_MESSAGE:MAVLINK_MSG_ID_STORAGE_INFORMATION";
             _vehicle->sendMavCommand(
-                _compID,                                 // target component
-                MAV_CMD_REQUEST_MESSAGE,                // command id
-                false,                                  // showError
-                MAVLINK_MSG_ID_STORAGE_INFORMATION,     // msgid
-                0);                                     // storage ID
+                _compID,                             // target component
+                MAV_CMD_REQUEST_MESSAGE,             // command id
+                false,                               // showError
+                MAVLINK_MSG_ID_STORAGE_INFORMATION,  // msgid
+                0);                                  // storage ID
         } else {
             qCDebug(VehicleCameraControlLog) << "  Sending MAV_CMD_REQUEST_STORAGE_INFORMATION (legacy)";
             _vehicle->sendMavCommand(
-                _compID,                                // Target component
-                MAV_CMD_REQUEST_STORAGE_INFORMATION,    // command id
-                false,                                  // showError
-                0,                                      // Storage ID (0 for all, 1 for first, 2 for second, etc.)
-                1);                                     // Do Request
+                _compID,                              // Target component
+                MAV_CMD_REQUEST_STORAGE_INFORMATION,  // command id
+                false,                                // showError
+                0,                                    // Storage ID (0 for all, 1 for first, 2 for second, etc.)
+                1);                                   // Do Request
         }
         qCDebug(VehicleCameraControlLog) << "_requestStorageInfo() - starting timer";
-        _storageInfoTimer.start(1000);                  // Wait up to a second for it
+        _storageInfoTimer.start(1000);  // Wait up to a second for it
     }
 }
 
 void VehicleCameraControl::handleCameraSettings(const mavlink_camera_settings_t& settings)
 {
     qCDebug(VehicleCameraControlLog).noquote() << "Received CAMERA_SETTINGS - stopping timer, resetting retries:"
-        << "\n\tMode:" << settings.mode_id
-        << "\n\tZoom level:" << settings.zoomLevel
-        << "\n\tFocus level:" << settings.focusLevel;
+                                               << "\n\tMode:" << settings.mode_id << "\n\tZoom level:" << settings.zoomLevel << "\n\tFocus level:" << settings.focusLevel;
 
     _cameraSettingsTimer.stop();
     _cameraSettingsRetries = 0;
@@ -1662,11 +1633,11 @@ void VehicleCameraControl::handleCameraSettings(const mavlink_camera_settings_t&
     _setCameraMode(static_cast<CameraMode>(settings.mode_id));
     qreal z = static_cast<qreal>(settings.zoomLevel);
     qreal f = static_cast<qreal>(settings.focusLevel);
-    if(std::isfinite(z) && z != _zoomLevel) {
+    if (std::isfinite(z) && z != _zoomLevel) {
         _zoomLevel = z;
         emit zoomLevelChanged();
     }
-    if(std::isfinite(f) && f != _focusLevel) {
+    if (std::isfinite(f) && f != _focusLevel) {
         _focusLevel = f;
         emit focusLevelChanged();
     }
@@ -1675,29 +1646,26 @@ void VehicleCameraControl::handleCameraSettings(const mavlink_camera_settings_t&
 void VehicleCameraControl::handleStorageInformation(const mavlink_storage_information_t& storageInformation)
 {
     qCDebug(VehicleCameraControlLog) << "Received STORAGE_INFORMATION - stopping timer, resetting retries:"
-        << "\n\tStorage id:" << storageInformation.storage_id
-        << "\n\tStorage count:" << storageInformation.storage_count
-        << "\n\tStatus:"<< storageStatusToStr(storageInformation.status)
-        << "\n\tTotal capacity:" << storageInformation.total_capacity
-        << "\n\tUsed capacity:" << storageInformation.used_capacity
-        << "\n\tAvailable capacity:" << storageInformation.available_capacity;
+                                     << "\n\tStorage id:" << storageInformation.storage_id << "\n\tStorage count:" << storageInformation.storage_count
+                                     << "\n\tStatus:" << storageStatusToStr(storageInformation.status) << "\n\tTotal capacity:" << storageInformation.total_capacity
+                                     << "\n\tUsed capacity:" << storageInformation.used_capacity << "\n\tAvailable capacity:" << storageInformation.available_capacity;
 
-        _storageInfoTimer.stop();
+    _storageInfoTimer.stop();
     _storageInfoRetries = 0;
 
-    if(storageInformation.status == STORAGE_STATUS_READY) {
+    if (storageInformation.status == STORAGE_STATUS_READY) {
         uint32_t t = static_cast<uint32_t>(storageInformation.total_capacity);
-        if(_storageTotal != t) {
+        if (_storageTotal != t) {
             _storageTotal = t;
             emit storageTotalChanged();
         }
         uint32_t a = static_cast<uint32_t>(storageInformation.available_capacity);
-        if(_storageFree != a) {
+        if (_storageFree != a) {
             _storageFree = a;
             emit storageFreeChanged();
         }
     }
-    if(_storageStatus != static_cast<StorageStatus>(storageInformation.status)) {
+    if (_storageStatus != static_cast<StorageStatus>(storageInformation.status)) {
         _storageStatus = static_cast<StorageStatus>(storageInformation.status);
         emit storageStatusChanged();
     }
@@ -1706,9 +1674,9 @@ void VehicleCameraControl::handleStorageInformation(const mavlink_storage_inform
 void VehicleCameraControl::handleBatteryStatus(const mavlink_battery_status_t& bs)
 {
     qCDebug(VehicleCameraControlLog).noquote() << "Received BATTERY_STATUS:"
-        << "\n\tBattery remaining (%):" << bs.battery_remaining;
+                                               << "\n\tBattery remaining (%):" << bs.battery_remaining;
 
-    if(bs.battery_remaining >= 0 && _batteryRemaining != static_cast<int>(bs.battery_remaining)) {
+    if (bs.battery_remaining >= 0 && _batteryRemaining != static_cast<int>(bs.battery_remaining)) {
         _batteryRemaining = static_cast<int>(bs.battery_remaining);
         emit batteryRemainingChanged();
     }
@@ -1717,41 +1685,42 @@ void VehicleCameraControl::handleBatteryStatus(const mavlink_battery_status_t& b
 void VehicleCameraControl::handleCameraCaptureStatus(const mavlink_camera_capture_status_t& cameraCaptureStatus)
 {
     qCDebug(VehicleCameraControlLog).noquote() << "Received CAMERA_CAPTURE_STATUS - stopping timer, resetting retries:"
-        << "\n\tImage status:" << captureImageStatusToStr(cameraCaptureStatus.image_status)
-        << "\n\tVideo status:" << captureVideoStatusToStr(cameraCaptureStatus.video_status)
-        << "\n\tInterval:" << cameraCaptureStatus.image_interval
-        << "\n\tRecording time (ms):" << cameraCaptureStatus.recording_time_ms
-        << "\n\tCapacity:" << cameraCaptureStatus.available_capacity;
+                                               << "\n\tImage status:" << captureImageStatusToStr(cameraCaptureStatus.image_status) << "\n\tVideo status:"
+                                               << captureVideoStatusToStr(cameraCaptureStatus.video_status) << "\n\tInterval:" << cameraCaptureStatus.image_interval
+                                               << "\n\tRecording time (ms):" << cameraCaptureStatus.recording_time_ms << "\n\tCapacity:" << cameraCaptureStatus.available_capacity;
 
     _captureStatusTimer.stop();
     _cameraCaptureStatusRetries = 0;
 
     //-- Disk Free Space
     uint32_t a = static_cast<uint32_t>(cameraCaptureStatus.available_capacity);
-    if(_storageFree != a) {
+    if (_storageFree != a) {
         _storageFree = a;
         emit storageFreeChanged();
     }
     //-- Do we have recording time?
-    if(cameraCaptureStatus.recording_time_ms) {
+    if (cameraCaptureStatus.recording_time_ms) {
         // Resync our _recTime timer to the time info received from the camera component
         _recordTime = cameraCaptureStatus.recording_time_ms;
         _recTime = _recTime.addMSecs(_recTime.msecsTo(QTime::currentTime()) - static_cast<int>(cameraCaptureStatus.recording_time_ms));
         emit recordTimeChanged();
     }
     //-- Video/Image Capture Status
-    uint8_t vs = cameraCaptureStatus.video_status < static_cast<uint8_t>(VIDEO_CAPTURE_STATUS_LAST) ? cameraCaptureStatus.video_status : static_cast<uint8_t>(VIDEO_CAPTURE_STATUS_UNDEFINED);
-    uint8_t ps = cameraCaptureStatus.image_status < static_cast<uint8_t>(PHOTO_CAPTURE_LAST) ? cameraCaptureStatus.image_status : static_cast<uint8_t>(PHOTO_CAPTURE_STATUS_UNDEFINED);
+    uint8_t vs = cameraCaptureStatus.video_status < static_cast<uint8_t>(VIDEO_CAPTURE_STATUS_LAST)
+        ? cameraCaptureStatus.video_status
+        : static_cast<uint8_t>(VIDEO_CAPTURE_STATUS_UNDEFINED);
+    uint8_t ps =
+        cameraCaptureStatus.image_status < static_cast<uint8_t>(PHOTO_CAPTURE_LAST) ? cameraCaptureStatus.image_status : static_cast<uint8_t>(PHOTO_CAPTURE_STATUS_UNDEFINED);
     _setVideoCaptureStatus(static_cast<VideoCaptureStatus>(vs));
     _setPhotoCaptureStatus(static_cast<PhotoCaptureStatus>(ps));
     //-- Keep asking for it once in a while when recording
-    if(_videoCaptureStatus() == VIDEO_CAPTURE_STATUS_RUNNING) {
+    if (_videoCaptureStatus() == VIDEO_CAPTURE_STATUS_RUNNING) {
         _captureStatusTimer.start(5000);
-    //-- Same while a single image capture is busy
-    } else if(_photoCaptureStatus() == PHOTO_CAPTURE_IN_PROGRESS) {
+    } else if (_photoCaptureStatus() == PHOTO_CAPTURE_IN_PROGRESS) {
+        //-- Same while a single image capture is busy
         _captureStatusTimer.start(1000);
-    //-- Interval capture can run for hours; poll at the video cadence
-    } else if(_photoCaptureStatus() == PHOTO_CAPTURE_INTERVAL_IDLE || _photoCaptureStatus() == PHOTO_CAPTURE_INTERVAL_IN_PROGRESS) {
+    } else if (_photoCaptureStatus() == PHOTO_CAPTURE_INTERVAL_IDLE || _photoCaptureStatus() == PHOTO_CAPTURE_INTERVAL_IN_PROGRESS) {
+        //-- Interval capture can run for hours; poll at the video cadence
         _captureStatusTimer.start(5000);
     }
 }
@@ -1761,13 +1730,10 @@ void VehicleCameraControl::handleVideoStreamInformation(const mavlink_video_stre
     qCDebug(VehicleCameraControlLog).noquote()
         << "Received VIDEO_STREAM_INFORMATION:"
         << "\n\tStream ID:" << videoStreamInformation.stream_id << "\n\tStream count:" << videoStreamInformation.count
-        << "\n\tType:" << static_cast<int>(videoStreamInformation.type) << "\n\tFlags:" << Qt::hex << Qt::showbase
-        << videoStreamInformation.flags << Qt::dec << Qt::noshowbase
-        << "\n\tBitrate (bits/s):" << videoStreamInformation.bitrate
-        << "\n\tFramerate (fps):" << videoStreamInformation.framerate
-        << "\n\tResolution:" << videoStreamInformation.resolution_h << "x" << videoStreamInformation.resolution_v
-        << "\n\tRotation (deg):" << videoStreamInformation.rotation << "\n\tHFOV (deg):" << videoStreamInformation.hfov
-        << "\n\tURI:" << QGCMAVLink::boundedStringField(videoStreamInformation.uri);
+        << "\n\tType:" << static_cast<int>(videoStreamInformation.type) << "\n\tFlags:" << Qt::hex << Qt::showbase << videoStreamInformation.flags << Qt::dec << Qt::noshowbase
+        << "\n\tBitrate (bits/s):" << videoStreamInformation.bitrate << "\n\tFramerate (fps):" << videoStreamInformation.framerate
+        << "\n\tResolution:" << videoStreamInformation.resolution_h << "x" << videoStreamInformation.resolution_v << "\n\tRotation (deg):" << videoStreamInformation.rotation
+        << "\n\tHFOV (deg):" << videoStreamInformation.hfov << "\n\tURI:" << QGCMAVLink::boundedStringField(videoStreamInformation.uri);
 
     _expectedCount = videoStreamInformation.count;
     QGCVideoStreamInfo* const known = _findStream(videoStreamInformation.stream_id, false);
@@ -1799,7 +1765,7 @@ void VehicleCameraControl::handleVideoStreamInformation(const mavlink_video_stre
         QQmlEngine::setObjectOwnership(pStream, QQmlEngine::CppOwnership);
         _streams.append(pStream);
         //-- Thermal is handled separately and not listed
-        if(!pStream->isThermal()) {
+        if (!pStream->isThermal()) {
             _streamLabels.append(pStream->name());
             if (_streamLabels.size() == 1) {
                 //-- The camera's first stream is the current one, which it transmits without being asked
@@ -1814,7 +1780,7 @@ void VehicleCameraControl::handleVideoStreamInformation(const mavlink_video_stre
         }
     }
     //-- Check for missing count
-    if(_streams.count() < _expectedCount) {
+    if (_streams.count() < _expectedCount) {
         _streamInfoTimer.start(1000);
     } else if (_streamInfoTimer.isActive()) {
         //-- Done
@@ -1829,32 +1795,27 @@ void VehicleCameraControl::handleVideoStreamInformation(const mavlink_video_stre
 void VehicleCameraControl::handleVideoStreamStatus(const mavlink_video_stream_status_t& videoStreamStatus)
 {
     qCDebug(VehicleCameraControlLog) << "Received VIDEO_STREAM_STATUS - stopping timer, resetting retries:"
-        << "\n\tStream ID:" << videoStreamStatus.stream_id
-        << "\n\tFlags:" << Qt::hex << Qt::showbase << videoStreamStatus.flags << Qt::dec << Qt::noshowbase
-        << "\n\tBitrate (bits/s):" << videoStreamStatus.bitrate
-        << "\n\tFramerate (fps):" << videoStreamStatus.framerate
-        << "\n\tResolution: " << videoStreamStatus.resolution_h << "x" << videoStreamStatus.resolution_v
-        << "\n\tRotation (deg):" << videoStreamStatus.rotation
-        << "\n\tHFOV (deg):" << videoStreamStatus.hfov;
+                                     << "\n\tStream ID:" << videoStreamStatus.stream_id << "\n\tFlags:" << Qt::hex << Qt::showbase << videoStreamStatus.flags << Qt::dec
+                                     << Qt::noshowbase << "\n\tBitrate (bits/s):" << videoStreamStatus.bitrate << "\n\tFramerate (fps):" << videoStreamStatus.framerate
+                                     << "\n\tResolution: " << videoStreamStatus.resolution_h << "x" << videoStreamStatus.resolution_v
+                                     << "\n\tRotation (deg):" << videoStreamStatus.rotation << "\n\tHFOV (deg):" << videoStreamStatus.hfov;
 
     _streamStatusTimer.stop();
     _videoStreamStatusRetries = 0;
 
     QGCVideoStreamInfo* pInfo = _findStream(videoStreamStatus.stream_id);
-    if(pInfo) {
+    if (pInfo) {
         pInfo->update(videoStreamStatus);
     }
 }
 
 void VehicleCameraControl::handleTrackingImageStatus(const mavlink_camera_tracking_image_status_t& trackingImageStatus)
 {
-    qCDebug(VehicleCameraControlLog).noquote() << "Received CAMERA_TRACKING_IMAGE_STATUS:"
-        << "\n\tTracking status:" << static_cast<int>(trackingImageStatus.tracking_status)
-        << "\n\tTracking mode:" << static_cast<int>(trackingImageStatus.tracking_mode)
-        << "\n\tPoint:" << trackingImageStatus.point_x << "," << trackingImageStatus.point_y
-        << "\n\tRectangle:" << trackingImageStatus.rec_top_x << "," << trackingImageStatus.rec_top_y
-        << " -> " << trackingImageStatus.rec_bottom_x << "," << trackingImageStatus.rec_bottom_y
-        << "\n\tRadius:" << trackingImageStatus.radius;
+    qCDebug(VehicleCameraControlLog).noquote()
+        << "Received CAMERA_TRACKING_IMAGE_STATUS:"
+        << "\n\tTracking status:" << static_cast<int>(trackingImageStatus.tracking_status) << "\n\tTracking mode:" << static_cast<int>(trackingImageStatus.tracking_mode)
+        << "\n\tPoint:" << trackingImageStatus.point_x << "," << trackingImageStatus.point_y << "\n\tRectangle:" << trackingImageStatus.rec_top_x << ","
+        << trackingImageStatus.rec_top_y << " -> " << trackingImageStatus.rec_bottom_x << "," << trackingImageStatus.rec_bottom_y << "\n\tRadius:" << trackingImageStatus.radius;
 
     _trackingImageStatus = trackingImageStatus;
 
@@ -1867,8 +1828,7 @@ void VehicleCameraControl::handleTrackingImageStatus(const mavlink_camera_tracki
         _trackingImagePoint = {};
         _trackingImageRadius = 0.0;
     } else if (isPoint) {
-        const QPointF point(std::clamp(static_cast<qreal>(_trackingImageStatus.point_x), 0.0, 1.0),
-                              std::clamp(static_cast<qreal>(_trackingImageStatus.point_y), 0.0, 1.0));
+        const QPointF point(std::clamp(static_cast<qreal>(_trackingImageStatus.point_x), 0.0, 1.0), std::clamp(static_cast<qreal>(_trackingImageStatus.point_y), 0.0, 1.0));
         qreal radius = static_cast<qreal>(_trackingImageStatus.radius);
         if (qIsNaN(radius) || radius <= 0) {
             radius = 0.05;
@@ -1887,10 +1847,11 @@ void VehicleCameraControl::handleTrackingImageStatus(const mavlink_camera_tracki
         }
     } else {
         // Rectangle tracking
-        const QRectF rect = QRectF(QPointF(std::clamp(static_cast<qreal>(_trackingImageStatus.rec_top_x), 0.0, 1.0),
-                                        std::clamp(static_cast<qreal>(_trackingImageStatus.rec_top_y), 0.0, 1.0)),
-                                QPointF(std::clamp(static_cast<qreal>(_trackingImageStatus.rec_bottom_x), 0.0, 1.0),
-                                        std::clamp(static_cast<qreal>(_trackingImageStatus.rec_bottom_y), 0.0, 1.0))).normalized();
+        const QRectF rect =
+            QRectF(
+                QPointF(std::clamp(static_cast<qreal>(_trackingImageStatus.rec_top_x), 0.0, 1.0), std::clamp(static_cast<qreal>(_trackingImageStatus.rec_top_y), 0.0, 1.0)),
+                QPointF(std::clamp(static_cast<qreal>(_trackingImageStatus.rec_bottom_x), 0.0, 1.0), std::clamp(static_cast<qreal>(_trackingImageStatus.rec_bottom_y), 0.0, 1.0)))
+                .normalized();
         qCDebug(VehicleCameraControlLog) << "Tracking Rect [" << rect << "]";
         _trackingImagePoint = {};
         _trackingImageRadius = 0.0;
@@ -1919,7 +1880,7 @@ void VehicleCameraControl::setCurrentStream(int stream)
         emit _vehicle->cameraManager()->streamChanged();
         _syncStreams();
         QGCVideoStreamInfo* pInfo = currentStreamInstance();
-        if(pInfo) {
+        if (pInfo) {
             //-- Update stream status
             _requestStreamStatus(static_cast<uint8_t>(pInfo->streamID()));
         }
@@ -1966,15 +1927,14 @@ void VehicleCameraControl::_syncStreams()
 
 void VehicleCameraControl::_sendStreamCommand(MAV_CMD command, quint8 streamID)
 {
-    qCDebug(VehicleCameraControlLog) << ((command == MAV_CMD_VIDEO_START_STREAMING) ? "Starting stream:"
-                                                                                    : "Stopping stream:")
-                                     << streamID;
+    qCDebug(VehicleCameraControlLog) << ((command == MAV_CMD_VIDEO_START_STREAMING) ? "Starting stream:" : "Stopping stream:") << streamID;
     //-- Set first: a command that can't be sent is answered from within the call
     _streamCommandPending = true;
-    _vehicle->sendMavCommand(_compID,    // Target component
-                             command,    // Command id
-                             false,      // ShowError
-                             streamID);  // Stream ID
+    _vehicle->sendMavCommand(
+        _compID,    // Target component
+        command,    // Command id
+        false,      // ShowError
+        streamID);  // Stream ID
 }
 
 void VehicleCameraControl::stopStream()
@@ -1999,31 +1959,29 @@ void VehicleCameraControl::resumeStream()
 
 bool VehicleCameraControl::autoStream() const
 {
-    if(hasVideoStream()) {
+    if (hasVideoStream()) {
         return _streams.count() > 0;
     }
     return false;
 }
 
-QGCVideoStreamInfo*
-VehicleCameraControl::currentStreamInstance()
+QGCVideoStreamInfo* VehicleCameraControl::currentStreamInstance()
 {
-    if(_currentStream < _streamLabels.count() && _streamLabels.count()) {
+    if (_currentStream < _streamLabels.count() && _streamLabels.count()) {
         QGCVideoStreamInfo* pStream = _findStream(_streamLabels[_currentStream]);
         return pStream;
     }
     return nullptr;
 }
 
-QGCVideoStreamInfo*
-VehicleCameraControl::thermalStreamInstance()
+QGCVideoStreamInfo* VehicleCameraControl::thermalStreamInstance()
 {
     //-- For now, it will return the first thermal listed (if any)
-    for(int i = 0; i < _streams.count(); i++) {
-        if(_streams[i]) {
+    for (int i = 0; i < _streams.count(); i++) {
+        if (_streams[i]) {
             QGCVideoStreamInfo* pStream = qobject_cast<QGCVideoStreamInfo*>(_streams[i]);
-            if(pStream) {
-                if(pStream->isThermal()) {
+            if (pStream) {
+                if (pStream->isThermal()) {
                     return pStream;
                 }
             }
@@ -2040,20 +1998,20 @@ void VehicleCameraControl::_requestStreamInfo(uint8_t streamID)
     if (_videoStreamInfoRetries % 2 == 0) {
         qCDebug(VehicleCameraControlLog) << "  Sending REQUEST_MESSAGE:MAVLINK_MSG_ID_VIDEO_STREAM_INFORMATION";
         _vehicle->sendMavCommand(
-            _compID,                                         // target component
-            MAV_CMD_REQUEST_MESSAGE,                        // command id
-            false,                                          // showError
-            MAVLINK_MSG_ID_VIDEO_STREAM_INFORMATION,        // msgid
-            streamID);                                      // stream ID
+            _compID,                                  // target component
+            MAV_CMD_REQUEST_MESSAGE,                  // command id
+            false,                                    // showError
+            MAVLINK_MSG_ID_VIDEO_STREAM_INFORMATION,  // msgid
+            streamID);                                // stream ID
     } else {
         qCDebug(VehicleCameraControlLog) << "  Sending MAV_CMD_REQUEST_VIDEO_STREAM_INFORMATION (legacy)";
         _vehicle->sendMavCommand(
-            _compID,                                            // Target component
-            MAV_CMD_REQUEST_VIDEO_STREAM_INFORMATION,           // Command id
-            false,                                              // ShowError
-            streamID);                                          // Stream ID
+            _compID,                                   // Target component
+            MAV_CMD_REQUEST_VIDEO_STREAM_INFORMATION,  // Command id
+            false,                                     // ShowError
+            streamID);                                 // Stream ID
     }
-    _streamInfoTimer.start(1000);                           // Wait up to a second for it
+    _streamInfoTimer.start(1000);                      // Wait up to a second for it
 }
 
 void VehicleCameraControl::_requestStreamStatus(uint8_t streamID)
@@ -2064,30 +2022,29 @@ void VehicleCameraControl::_requestStreamStatus(uint8_t streamID)
     if (_videoStreamStatusRetries % 2 == 0) {
         qCDebug(VehicleCameraControlLog) << "  Sending REQUEST_MESSAGE:MAVLINK_MSG_ID_VIDEO_STREAM_STATUS";
         _vehicle->sendMavCommand(
-            _compID,                                         // target component
-            MAV_CMD_REQUEST_MESSAGE,                        // command id
-            false,                                          // showError
-            MAVLINK_MSG_ID_VIDEO_STREAM_STATUS,             // msgid
-            streamID);                                      // stream id
+            _compID,                             // target component
+            MAV_CMD_REQUEST_MESSAGE,             // command id
+            false,                               // showError
+            MAVLINK_MSG_ID_VIDEO_STREAM_STATUS,  // msgid
+            streamID);                           // stream id
     } else {
         qCDebug(VehicleCameraControlLog) << "  Sending MAV_CMD_REQUEST_VIDEO_STREAM_STATUS (legacy)";
         _vehicle->sendMavCommand(
-            _compID,                                            // Target component
-            MAV_CMD_REQUEST_VIDEO_STREAM_STATUS,                // Command id
-            false,                                              // ShowError
-            streamID);                                          // Stream ID
+            _compID,                              // Target component
+            MAV_CMD_REQUEST_VIDEO_STREAM_STATUS,  // Command id
+            false,                                // ShowError
+            streamID);                            // Stream ID
     }
-    _streamStatusTimer.start(1000);                         // Wait up to a second for it
+    _streamStatusTimer.start(1000);               // Wait up to a second for it
 }
 
-QGCVideoStreamInfo*
-VehicleCameraControl::_findStream(uint8_t id, bool report)
+QGCVideoStreamInfo* VehicleCameraControl::_findStream(uint8_t id, bool report)
 {
-    for(int i = 0; i < _streams.count(); i++) {
-        if(_streams[i]) {
+    for (int i = 0; i < _streams.count(); i++) {
+        if (_streams[i]) {
             QGCVideoStreamInfo* pStream = qobject_cast<QGCVideoStreamInfo*>(_streams[i]);
-            if(pStream) {
-                if(pStream->streamID() == id) {
+            if (pStream) {
+                if (pStream->streamID() == id) {
                     return pStream;
                 }
             } else {
@@ -2095,20 +2052,19 @@ VehicleCameraControl::_findStream(uint8_t id, bool report)
             }
         }
     }
-    if(report) {
+    if (report) {
         qWarning() << "Stream id not found:" << id;
     }
     return nullptr;
 }
 
-QGCVideoStreamInfo*
-VehicleCameraControl::_findStream(const QString name)
+QGCVideoStreamInfo* VehicleCameraControl::_findStream(const QString name)
 {
-    for(int i = 0; i < _streams.count(); i++) {
-        if(_streams[i]) {
+    for (int i = 0; i < _streams.count(); i++) {
+        if (_streams[i]) {
             QGCVideoStreamInfo* pStream = qobject_cast<QGCVideoStreamInfo*>(_streams[i]);
-            if(pStream) {
-                if(pStream->name() == name) {
+            if (pStream) {
+                if (pStream->name() == name) {
                     return pStream;
                 }
             }
@@ -2121,20 +2077,20 @@ void VehicleCameraControl::_streamInfoTimeout()
 {
     _videoStreamInfoRetries++;
     int count = _expectedCount * 6;
-    if(_videoStreamInfoRetries > count) {
+    if (_videoStreamInfoRetries > count) {
         qCWarning(VehicleCameraControlLog) << "Giving up requesting video stream info";
         _streamInfoTimer.stop();
         //-- If we have at least one stream, work with what we have.
-        if(_streams.count()) {
+        if (_streams.count()) {
             emit autoStreamChanged();
             emit _vehicle->cameraManager()->streamChanged();
         }
         return;
     }
-    for(uint8_t i = 0; i < _expectedCount; i++) {
+    for (uint8_t i = 0; i < _expectedCount; i++) {
         //-- Stream ID starts at 1
-        if(!_findStream(i+1, false)) {
-            _requestStreamInfo(i+1);
+        if (!_findStream(i + 1, false)) {
+            _requestStreamInfo(i + 1);
             return;
         }
     }
@@ -2143,13 +2099,13 @@ void VehicleCameraControl::_streamInfoTimeout()
 void VehicleCameraControl::_streamStatusTimeout()
 {
     _videoStreamStatusRetries++;
-    if(_videoStreamStatusRetries > 5) {
+    if (_videoStreamStatusRetries > 5) {
         qCWarning(VehicleCameraControlLog) << "Giving up requesting video stream status";
         _streamStatusTimer.stop();
         return;
     }
     QGCVideoStreamInfo* pStream = currentStreamInstance();
-    if(pStream) {
+    if (pStream) {
         _requestStreamStatus(static_cast<uint8_t>(pStream->streamID()));
     }
 }
@@ -2158,7 +2114,7 @@ void VehicleCameraControl::_cameraSettingsTimeout()
 {
     _cameraSettingsRetries++;
     qCDebug(VehicleCameraControlLog) << "_cameraSettingsTimeout() - retries now:" << _cameraSettingsRetries;
-    if(_cameraSettingsRetries > 5) {
+    if (_cameraSettingsRetries > 5) {
         qCWarning(VehicleCameraControlLog) << "Giving up requesting camera settings after" << _cameraSettingsRetries << "retries";
         _cameraSettingsTimer.stop();
         return;
@@ -2171,7 +2127,7 @@ void VehicleCameraControl::_storageInfoTimeout()
 {
     _storageInfoRetries++;
     qCDebug(VehicleCameraControlLog) << "_storageInfoTimeout() - retries now:" << _storageInfoRetries;
-    if(_storageInfoRetries > 5) {
+    if (_storageInfoRetries > 5) {
         qCWarning(VehicleCameraControlLog) << "Giving up requesting storage info after" << _storageInfoRetries << "retries";
         _storageInfoTimer.stop();
         return;
@@ -2180,20 +2136,19 @@ void VehicleCameraControl::_storageInfoTimeout()
     _requestStorageInfo();
 }
 
-QStringList
-VehicleCameraControl::_loadExclusions(QDomNode option)
+QStringList VehicleCameraControl::_loadExclusions(QDomNode option)
 {
     QStringList exclusionList;
     QDomElement optionElem = option.toElement();
     QDomNodeList excRoot = optionElem.elementsByTagName(kExclusions);
-    if(excRoot.size()) {
+    if (excRoot.size()) {
         //-- Iterate exclusions
         QDomNode node = excRoot.item(0);
         QDomElement elem = node.toElement();
         QDomNodeList exclusions = elem.elementsByTagName(kExclusion);
-        for(int i = 0; i < exclusions.size(); i++) {
+        for (int i = 0; i < exclusions.size(); i++) {
             QString exclude = exclusions.item(i).toElement().text();
-            if(!exclude.isEmpty()) {
+            if (!exclude.isEmpty()) {
                 exclusionList << exclude;
             }
         }
@@ -2201,20 +2156,19 @@ VehicleCameraControl::_loadExclusions(QDomNode option)
     return exclusionList;
 }
 
-QStringList
-VehicleCameraControl::_loadUpdates(QDomNode option)
+QStringList VehicleCameraControl::_loadUpdates(QDomNode option)
 {
     QStringList updateList;
     QDomElement optionElem = option.toElement();
     QDomNodeList updateRoot = optionElem.elementsByTagName(kUpdates);
-    if(updateRoot.size()) {
+    if (updateRoot.size()) {
         //-- Iterate updates
         QDomNode node = updateRoot.item(0);
         QDomElement elem = node.toElement();
         QDomNodeList updates = elem.elementsByTagName(kUpdate);
-        for(int i = 0; i < updates.size(); i++) {
+        for (int i = 0; i < updates.size(); i++) {
             QString update = updates.item(i).toElement().text();
-            if(!update.isEmpty()) {
+            if (!update.isEmpty()) {
                 updateList << update;
             }
         }
@@ -2226,41 +2180,41 @@ bool VehicleCameraControl::_loadRanges(QDomNode option, const QString factName, 
 {
     QDomElement optionElem = option.toElement();
     QDomNodeList rangeRoot = optionElem.elementsByTagName(kParameterranges);
-    if(rangeRoot.size()) {
+    if (rangeRoot.size()) {
         QDomNode node = rangeRoot.item(0);
         QDomElement elem = node.toElement();
         QDomNodeList parameterRanges = elem.elementsByTagName(kParameterrange);
         //-- Iterate parameter ranges
-        for(int i = 0; i < parameterRanges.size(); i++) {
+        for (int i = 0; i < parameterRanges.size(); i++) {
             QString param;
             QString condition;
             QDomNode paramRange = parameterRanges.item(i);
-            if(!read_attribute(paramRange, kParameter, param)) {
+            if (!read_attribute(paramRange, kParameter, param)) {
                 qCritical() << QString("Malformed option range for parameter %1").arg(factName);
                 return false;
             }
             read_attribute(paramRange, kCondition, condition);
             QDomElement pelem = paramRange.toElement();
             QDomNodeList rangeOptions = pelem.elementsByTagName(kRoption);
-            QStringList  optNames;
-            QStringList  optValues;
+            QStringList optNames;
+            QStringList optValues;
             //-- Iterate options
-            for(int rangeOptionIndex = 0; rangeOptionIndex < rangeOptions.size(); rangeOptionIndex++) {
+            for (int rangeOptionIndex = 0; rangeOptionIndex < rangeOptions.size(); rangeOptionIndex++) {
                 QString optName;
                 QString optValue;
                 QDomNode roption = rangeOptions.item(rangeOptionIndex);
-                if(!read_attribute(roption, kName, optName)) {
+                if (!read_attribute(roption, kName, optName)) {
                     qCritical() << QString("Malformed roption for parameter %1").arg(factName);
                     return false;
                 }
-                if(!read_attribute(roption, kValue, optValue)) {
+                if (!read_attribute(roption, kValue, optValue)) {
                     qCritical() << QString("Malformed rvalue for parameter %1").arg(factName);
                     return false;
                 }
-                optNames  << optName;
+                optNames << optName;
                 optValues << optValue;
             }
-            if(optNames.size()) {
+            if (optNames.size()) {
                 QGCCameraOptionRange* pRange = new QGCCameraOptionRange(this, factName, paramValue, param, condition, optNames, optValues);
                 _optionRanges.append(pRange);
                 qCDebug(VehicleCameraControlVerboseLog) << "New range limit:" << factName << paramValue << param << condition << optNames << optValues;
@@ -2273,16 +2227,14 @@ bool VehicleCameraControl::_loadRanges(QDomNode option, const QString factName, 
 void VehicleCameraControl::_processRanges()
 {
     //-- After all parameter are loaded, process parameter ranges
-    for(QGCCameraOptionRange* pRange: _optionRanges) {
+    for (QGCCameraOptionRange* pRange : _optionRanges) {
         Fact* pRFact = getFact(pRange->targetParam);
-        if(pRFact) {
-            for(int i = 0; i < pRange->optNames.size(); i++) {
+        if (pRFact) {
+            for (int i = 0; i < pRange->optNames.size(); i++) {
                 QVariant optVariant;
-                QString  errorString;
+                QString errorString;
                 if (!pRFact->metaData()->convertAndValidateRaw(pRange->optValues[i], false, optVariant, errorString)) {
-                    qWarning() << "Invalid roption value, name:" << pRange->targetParam
-                               << " type:"  << pRFact->metaData()->type()
-                               << " value:" << pRange->optValues[i]
+                    qWarning() << "Invalid roption value, name:" << pRange->targetParam << " type:" << pRFact->metaData()->type() << " value:" << pRange->optValues[i]
                                << " error:" << errorString;
                 } else {
                     pRange->optVariants << optVariant;
@@ -2294,25 +2246,22 @@ void VehicleCameraControl::_processRanges()
 
 bool VehicleCameraControl::_loadNameValue(QDomNode option, const QString factName, FactMetaData* metaData, QString& optName, QString& optValue, QVariant& optVariant)
 {
-    if(!read_attribute(option, kName, optName)) {
+    if (!read_attribute(option, kName, optName)) {
         qCritical() << QString("Malformed option for parameter %1").arg(factName);
         return false;
     }
-    if(!read_attribute(option, kValue, optValue)) {
+    if (!read_attribute(option, kValue, optValue)) {
         qCritical() << QString("Malformed value for parameter %1").arg(factName);
         return false;
     }
-    QString  errorString;
+    QString errorString;
     if (!metaData->convertAndValidateRaw(optValue, false, optVariant, errorString)) {
-        qWarning() << "Invalid option value, name:" << factName
-                   << " type:"  << metaData->type()
-                   << " value:" << optValue
-                   << " error:" << errorString;
+        qWarning() << "Invalid option value, name:" << factName << " type:" << metaData->type() << " value:" << optValue << " error:" << errorString;
     }
     return true;
 }
 
-void VehicleCameraControl::_handleDefinitionFile(const QString &url)
+void VehicleCameraControl::_handleDefinitionFile(const QString& url)
 {
     //-- First check and see if we have it cached
     QFile xmlFile(_cacheFile);
@@ -2321,18 +2270,19 @@ void VehicleCameraControl::_handleDefinitionFile(const QString &url)
     if (!xmlFile.exists() && url.startsWith(ftpPrefix, Qt::CaseInsensitive)) {
         qCDebug(VehicleCameraControlLog) << "No camera definition file cached, attempt ftp download";
         QString ext = "";
-        if (url.endsWith(".lzma", Qt::CaseInsensitive)) { ext = ".lzma"; }
-        if (url.endsWith(".xz", Qt::CaseInsensitive)) { ext = ".xz"; }
+        if (url.endsWith(".lzma", Qt::CaseInsensitive)) {
+            ext = ".lzma";
+        }
+        if (url.endsWith(".xz", Qt::CaseInsensitive)) {
+            ext = ".xz";
+        }
         // Built from the sanitised token, not from the raw vendor/model strings, so the
         // vehicle cannot steer FTPManager's toDir.filePath() join out of the cache folder.
         QString fileName = _cacheFileToken + QStringLiteral(".xml") + ext;
-        connect(_vehicle->ftpManager(), &FTPManager::downloadComplete, this,
-                &VehicleCameraControl::_ftpDownloadComplete);
-        if (!_vehicle->ftpManager()->download(
-                _compID, url, SettingsManager::instance()->appSettings()->parameterSavePath(), fileName)) {
+        connect(_vehicle->ftpManager(), &FTPManager::downloadComplete, this, &VehicleCameraControl::_ftpDownloadComplete);
+        if (!_vehicle->ftpManager()->download(_compID, url, SettingsManager::instance()->appSettings()->parameterSavePath(), fileName)) {
             qCWarning(VehicleCameraControlLog) << "Could not start camera definition ftp download:" << url;
-            disconnect(_vehicle->ftpManager(), &FTPManager::downloadComplete, this,
-                       &VehicleCameraControl::_ftpDownloadComplete);
+            disconnect(_vehicle->ftpManager(), &FTPManager::downloadComplete, this, &VehicleCameraControl::_ftpDownloadComplete);
             emit dataReady(QByteArray());
         }
         return;
@@ -2362,10 +2312,10 @@ void VehicleCameraControl::_handleDefinitionFile(const QString &url)
     emit dataReady(bytes);
 }
 
-void VehicleCameraControl::_httpRequest(const QString &url)
+void VehicleCameraControl::_httpRequest(const QString& url)
 {
     qCDebug(VehicleCameraControlLog) << "Request camera definition:" << url;
-    if(!_netManager) {
+    if (!_netManager) {
         _netManager = new QNetworkAccessManager(this);
     }
     QGCNetworkHelper::configureProxy(_netManager);
@@ -2375,30 +2325,27 @@ void VehicleCameraControl::_httpRequest(const QString &url)
     conf.setPeerVerifyMode(QSslSocket::VerifyNone);
     request.setSslConfiguration(conf);
     QNetworkReply* reply = _netManager->get(request);
-    connect(reply, &QNetworkReply::finished,  this, &VehicleCameraControl::_downloadFinished);
+    connect(reply, &QNetworkReply::finished, this, &VehicleCameraControl::_downloadFinished);
 }
 
 void VehicleCameraControl::_downloadFinished()
 {
     QNetworkReply* reply = qobject_cast<QNetworkReply*>(sender());
-    if(!reply) {
+    if (!reply) {
         return;
     }
     int err = reply->error();
     int http_code = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     QByteArray data = reply->readAll();
-    if(err == QNetworkReply::NoError && http_code == 200) {
+    if (err == QNetworkReply::NoError && http_code == 200) {
         data.append("\n");
     } else {
         data.clear();
-        qWarning() << QString("Camera Definition (%1) download error: %2 status: %3").arg(
-            reply->url().toDisplayString(),
-            reply->errorString(),
-            reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toString()
-        );
+        qWarning() << QString("Camera Definition (%1) download error: %2 status: %3")
+                          .arg(reply->url().toDisplayString(), reply->errorString(), reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toString());
     }
     emit dataReady(data);
-    //reply->deleteLater();
+    // reply->deleteLater();
 }
 
 void VehicleCameraControl::_ftpDownloadComplete(const QString& fileName, const QString& errorMsg)
@@ -2430,13 +2377,13 @@ void VehicleCameraControl::_ftpDownloadComplete(const QString& fileName, const Q
 
 void VehicleCameraControl::_dataReady(QByteArray data)
 {
-    if(data.size()) {
+    if (data.size()) {
         qCDebug(VehicleCameraControlLog) << "Parsing camera definition";
         _loadCameraDefinitionFile(data);
     } else {
         qCDebug(VehicleCameraControlLog) << "No camera definition received, trying to search on our own...";
         QFile definitionFile;
-        if(QGCCorePlugin::instance()->getOfflineCameraDefinitionFile(_modelName, definitionFile)) {
+        if (QGCCorePlugin::instance()->getOfflineCameraDefinitionFile(_modelName, definitionFile)) {
             qCDebug(VehicleCameraControlLog) << "Found offline definition file for: " << _modelName << ", loading: " << definitionFile.fileName();
             if (definitionFile.open(QIODevice::ReadOnly)) {
                 QByteArray newData = definitionFile.readAll();
@@ -2453,8 +2400,8 @@ void VehicleCameraControl::_dataReady(QByteArray data)
 
 void VehicleCameraControl::_paramDone()
 {
-    for(const QString& param: _paramIO.keys()) {
-        if(!_paramIO[param]->paramDone()) {
+    for (const QString& param : _paramIO.keys()) {
+        if (!_paramIO[param]->paramDone()) {
             return;
         }
     }
@@ -2465,7 +2412,7 @@ void VehicleCameraControl::_paramDone()
 
 void VehicleCameraControl::_checkForVideoStreams()
 {
-    if(_mavlinkCameraInfo.flags & CAMERA_CAP_FLAGS_HAS_VIDEO_STREAM) {
+    if (_mavlinkCameraInfo.flags & CAMERA_CAP_FLAGS_HAS_VIDEO_STREAM) {
         connect(&_streamInfoTimer, &QTimer::timeout, this, &VehicleCameraControl::_streamInfoTimeout);
         _streamInfoTimer.setSingleShot(false);
         connect(&_streamStatusTimer, &QTimer::timeout, this, &VehicleCameraControl::_streamStatusTimeout);
@@ -2490,51 +2437,43 @@ bool VehicleCameraControl::validateParameter(Fact* pFact, QVariant& newValue)
     return true;
 }
 
-QStringList
-VehicleCameraControl::activeSettings() const
+QStringList VehicleCameraControl::activeSettings() const
 {
     qCDebug(VehicleCameraControlLog) << "Active:" << _activeSettings;
     return _activeSettings;
 }
 
-Fact*
-VehicleCameraControl::exposureMode()
+Fact* VehicleCameraControl::exposureMode()
 {
     return (_paramComplete && _activeSettings.contains(kCAM_EXPMODE)) ? getFact(kCAM_EXPMODE) : nullptr;
 }
 
-Fact*
-VehicleCameraControl::ev()
+Fact* VehicleCameraControl::ev()
 {
     return (_paramComplete && _activeSettings.contains(kCAM_EV)) ? getFact(kCAM_EV) : nullptr;
 }
 
-Fact*
-VehicleCameraControl::iso()
+Fact* VehicleCameraControl::iso()
 {
     return (_paramComplete && _activeSettings.contains(kCAM_ISO)) ? getFact(kCAM_ISO) : nullptr;
 }
 
-Fact*
-VehicleCameraControl::shutterSpeed()
+Fact* VehicleCameraControl::shutterSpeed()
 {
     return (_paramComplete && _activeSettings.contains(kCAM_SHUTTERSPD)) ? getFact(kCAM_SHUTTERSPD) : nullptr;
 }
 
-Fact*
-VehicleCameraControl::aperture()
+Fact* VehicleCameraControl::aperture()
 {
     return (_paramComplete && _activeSettings.contains(kCAM_APERTURE)) ? getFact(kCAM_APERTURE) : nullptr;
 }
 
-Fact*
-VehicleCameraControl::wb()
+Fact* VehicleCameraControl::wb()
 {
     return (_paramComplete && _activeSettings.contains(kCAM_WBMODE)) ? getFact(kCAM_WBMODE) : nullptr;
 }
 
-Fact*
-VehicleCameraControl::mode()
+Fact* VehicleCameraControl::mode()
 {
     return _paramComplete && factExists(kCAM_MODE) ? getFact(kCAM_MODE) : nullptr;
 }
@@ -2558,18 +2497,10 @@ void VehicleCameraControl::startTrackingRect(QRectF rec)
         return;
     }
 
-    qCDebug(VehicleCameraControlLog) << "Start Tracking (Rectangle: ["
-                              << static_cast<float>(rec.x()) << ", "
-                              << static_cast<float>(rec.y()) << "] - ["
-                              << static_cast<float>(rec.x() + rec.width()) << ", "
-                              << static_cast<float>(rec.y() + rec.height()) << "]";
+    qCDebug(VehicleCameraControlLog) << "Start Tracking (Rectangle: [" << static_cast<float>(rec.x()) << ", " << static_cast<float>(rec.y()) << "] - ["
+                                     << static_cast<float>(rec.x() + rec.width()) << ", " << static_cast<float>(rec.y() + rec.height()) << "]";
 
-    _vehicle->sendMavCommand(_compID,
-                             MAV_CMD_CAMERA_TRACK_RECTANGLE,
-                             true,
-                             static_cast<float>(rec.x()),
-                             static_cast<float>(rec.y()),
-                             static_cast<float>(rec.x() + rec.width()),
+    _vehicle->sendMavCommand(_compID, MAV_CMD_CAMERA_TRACK_RECTANGLE, true, static_cast<float>(rec.x()), static_cast<float>(rec.y()), static_cast<float>(rec.x() + rec.width()),
                              static_cast<float>(rec.y() + rec.height()));
 
     _requestTrackingStatus();
@@ -2582,17 +2513,10 @@ void VehicleCameraControl::startTrackingPoint(QPointF point, double radius)
         return;
     }
 
-    qCDebug(VehicleCameraControlLog) << "Start Tracking (Point: ["
-                              << static_cast<float>(point.x()) << ", "
-                              << static_cast<float>(point.y()) << "], Radius:  "
-                              << static_cast<float>(radius);
+    qCDebug(VehicleCameraControlLog) << "Start Tracking (Point: [" << static_cast<float>(point.x()) << ", " << static_cast<float>(point.y())
+                                     << "], Radius:  " << static_cast<float>(radius);
 
-    _vehicle->sendMavCommand(_compID,
-                             MAV_CMD_CAMERA_TRACK_POINT,
-                             true,
-                             static_cast<float>(point.x()),
-                             static_cast<float>(point.y()),
-                             static_cast<float>(radius));
+    _vehicle->sendMavCommand(_compID, MAV_CMD_CAMERA_TRACK_POINT, true, static_cast<float>(point.x()), static_cast<float>(point.y()), static_cast<float>(radius));
 
     _requestTrackingStatus();
 }
@@ -2602,16 +2526,10 @@ void VehicleCameraControl::stopTracking()
     qCDebug(VehicleCameraControlLog) << "Stop Tracking";
 
     //-- Stop Tracking
-    _vehicle->sendMavCommand(_compID,
-                             MAV_CMD_CAMERA_STOP_TRACKING,
-                             true);
+    _vehicle->sendMavCommand(_compID, MAV_CMD_CAMERA_STOP_TRACKING, true);
 
     //-- Stop Sending Tracking Status
-    _vehicle->sendMavCommand(_compID,
-                             MAV_CMD_SET_MESSAGE_INTERVAL,
-                             true,
-                             MAVLINK_MSG_ID_CAMERA_TRACKING_IMAGE_STATUS,
-                             -1);
+    _vehicle->sendMavCommand(_compID, MAV_CMD_SET_MESSAGE_INTERVAL, true, MAVLINK_MSG_ID_CAMERA_TRACKING_IMAGE_STATUS, -1);
 
     // reset tracking state
     _trackingImageRect = {};
@@ -2629,9 +2547,6 @@ void VehicleCameraControl::stopTracking()
 
 void VehicleCameraControl::_requestTrackingStatus()
 {
-    _vehicle->sendMavCommand(_compID,
-                             MAV_CMD_SET_MESSAGE_INTERVAL,
-                             true,
-                             MAVLINK_MSG_ID_CAMERA_TRACKING_IMAGE_STATUS,
-                             500000); // Interval (us)
+    _vehicle->sendMavCommand(_compID, MAV_CMD_SET_MESSAGE_INTERVAL, true, MAVLINK_MSG_ID_CAMERA_TRACKING_IMAGE_STATUS,
+                             500000);  // Interval (us)
 }

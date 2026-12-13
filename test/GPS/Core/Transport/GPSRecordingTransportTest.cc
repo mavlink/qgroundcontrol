@@ -20,6 +20,7 @@ using namespace std::chrono_literals;
 using namespace GPSTest;
 
 namespace {
+
 /// Serves its input in fixed chunks; once drained, every read times out at once rather than waiting out its timeout.
 /// Writes are kept.
 class MemoryGPSTransport final : public GPSTransport
@@ -43,8 +44,7 @@ public:
         if (drained()) {
             return {GPSReadStatus::TimedOut};
         }
-        const int count = static_cast<int>(
-            std::min<qsizetype>({static_cast<qsizetype>(buffer.size()), _chunkBytes, _input.size() - _offset}));
+        const int count = static_cast<int>(std::min<qsizetype>({static_cast<qsizetype>(buffer.size()), _chunkBytes, _input.size() - _offset}));
         std::memcpy(buffer.data(), _input.constData() + _offset, static_cast<size_t>(count));
         _offset += count;
         return {GPSReadStatus::Data, count};
@@ -100,6 +100,7 @@ GPSWriteResult writeBytes(GPSTransport& transport, const QByteArray& bytes)
 {
     return transport.write(bytes, QDeadlineTimer(TestTimeout::shortDuration()));
 }
+
 }  // namespace
 
 void GPSRecordingTransportTest::_fileErrorKeepsLink_data()
@@ -143,8 +144,7 @@ void GPSRecordingTransportTest::_fileErrorKeepsLink()
 void GPSRecordingTransportTest::_filesStopAtSizeCap()
 {
     TestFixtures::TempDirFixture directory;
-    const auto files = GPSRecordingTransport::sessionFiles(directory.path(), GPSType::passive,
-                                                           QDateTime(QDate(2026, 1, 2), QTime(3, 4, 5)));
+    const auto files = GPSRecordingTransport::sessionFiles(directory.path(), GPSType::passive, QDateTime(QDate(2026, 1, 2), QTime(3, 4, 5)));
     const QByteArray input = bytePattern(250, 1);
     const QByteArray command = bytePattern(60, 2);
     {

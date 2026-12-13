@@ -23,7 +23,8 @@ class LogViewerController : public QObject
     // clang-format on
 
 public:
-    enum class SourceType {
+    enum class SourceType
+    {
         None,
         TLog,
         Bin,
@@ -31,7 +32,7 @@ public:
     };
     Q_ENUM(SourceType)
 
-    explicit LogViewerController(QObject *parent = nullptr);
+    explicit LogViewerController(QObject* parent = nullptr);
     ~LogViewerController();
 
     SourceType sourceType() const { return _sourceType; }
@@ -43,19 +44,19 @@ public:
     QStringList selectedFields() const { return _selectedFields; }
 
     Q_INVOKABLE void clear();
-    Q_INVOKABLE void openTLog(const QString &path);
-    Q_INVOKABLE void openBinLog(const QString &path);
-    Q_INVOKABLE void openULogFile(const QString &path);
-    Q_INVOKABLE void setPlottableFields(const QStringList &fieldNames);
+    Q_INVOKABLE void openTLog(const QString& path);
+    Q_INVOKABLE void openBinLog(const QString& path);
+    Q_INVOKABLE void openULogFile(const QString& path);
+    Q_INVOKABLE void setPlottableFields(const QStringList& fieldNames);
     Q_INVOKABLE void clearSelection();
-    Q_INVOKABLE void toggleGroupExpanded(const QString &groupName);
-    Q_INVOKABLE bool isGroupExpanded(const QString &groupName) const;
-    Q_INVOKABLE void setFieldSelected(const QString &fieldName, bool selected);
-    Q_INVOKABLE bool isFieldSelected(const QString &fieldName) const;
+    Q_INVOKABLE void toggleGroupExpanded(const QString& groupName);
+    Q_INVOKABLE bool isGroupExpanded(const QString& groupName) const;
+    Q_INVOKABLE void setFieldSelected(const QString& fieldName, bool selected);
+    Q_INVOKABLE bool isFieldSelected(const QString& fieldName) const;
     /// Returns a deterministic hash-based color for unselected fields.
     /// For selected fields, QML assigns index-based colors from its own palette.
-    Q_INVOKABLE QString fieldColor(const QString &fieldName) const;
-    Q_INVOKABLE QString eventColor(const QString &eventType) const;
+    Q_INVOKABLE QString fieldColor(const QString& fieldName) const;
+    Q_INVOKABLE QString eventColor(const QString& eventType) const;
 
 signals:
     void sourceTypeChanged();
@@ -66,8 +67,8 @@ signals:
 
 private:
     void _rebuildFieldRows();
-    QString _assignColorForKey(const QString &key) const;
-    void _setLog(SourceType sourceType, const QString &path);
+    QString _assignColorForKey(const QString& key) const;
+    void _setLog(SourceType sourceType, const QString& path);
 
     SourceType _sourceType = SourceType::None;
     QString _currentLogPath;

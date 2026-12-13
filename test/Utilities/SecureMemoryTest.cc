@@ -1,8 +1,9 @@
 #include "SecureMemoryTest.h"
 
-#include <QtCore/QByteArray>
 #include <array>
 #include <cstring>
+
+#include <QtCore/QByteArray>
 
 #include "SecureMemory.h"
 

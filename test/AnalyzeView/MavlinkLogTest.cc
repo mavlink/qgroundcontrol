@@ -25,6 +25,7 @@
 #include "Vehicle.h"
 
 namespace {
+
 constexpr const char* inProgressTelemetryLogFilter = "*.tlog.inprogress";
 constexpr const char* savedTelemetryLogFilter = "*.tlog";
 
@@ -52,6 +53,7 @@ void createFile(const QString& filePath)
     QVERIFY(file.open(QIODevice::WriteOnly));
     QCOMPARE(file.write("foo"), 3);
 }
+
 }  // namespace
 
 void MavlinkLogTest::init()
@@ -110,9 +112,7 @@ void MavlinkLogTest::_disconnectNotArmed_test()
     SettingsManager::instance()->mavlinkSettings()->telemetrySaveNotArmed()->setRawValue(saveNotArmed);
 
     _connectMockLink();
-    QVERIFY_TRUE_WAIT((telemetryLogNames(inProgressTelemetryLogFilter).count() +
-                       telemetryLogNames(savedTelemetryLogFilter).count()) == 1,
-                      TestTimeout::mediumMs());
+    QVERIFY_TRUE_WAIT((telemetryLogNames(inProgressTelemetryLogFilter).count() + telemetryLogNames(savedTelemetryLogFilter).count()) == 1, TestTimeout::mediumMs());
     _disconnectMockLink();
 
     QCOMPARE(telemetryLogNames(inProgressTelemetryLogFilter).count(), 0);
@@ -146,8 +146,7 @@ void MavlinkLogTest::_armedLogSavedWhileConnected_test()
 #ifdef Q_OS_UNIX
     // Windows only emulates these bits, so the mode is checked on Unix.
     constexpr QFileDevice::Permissions userBits = QFileDevice::ReadUser | QFileDevice::WriteUser | QFileDevice::ExeUser;
-    QCOMPARE(QFile::permissions(savedLogPath) & ~userBits,
-             QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ReadGroup | QFileDevice::ReadOther);
+    QCOMPARE(QFile::permissions(savedLogPath) & ~userBits, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ReadGroup | QFileDevice::ReadOther);
 #endif
 
     // Traffic after the rename must still land in the same file.
@@ -205,8 +204,7 @@ void MavlinkLogTest::_replayArmedStateNotInherited_test()
         (void) tlog.append(reinterpret_cast<const char*>(&bigEndianTimestamp), sizeof(bigEndianTimestamp));
 
         mavlink_message_t message{};
-        (void) mavlink_msg_heartbeat_pack(1, MAV_COMP_ID_CAMERA, &message, MAV_TYPE_CAMERA, MAV_AUTOPILOT_INVALID,
-                                          MAV_MODE_FLAG_SAFETY_ARMED, 0, MAV_STATE_ACTIVE);
+        (void) mavlink_msg_heartbeat_pack(1, MAV_COMP_ID_CAMERA, &message, MAV_TYPE_CAMERA, MAV_AUTOPILOT_INVALID, MAV_MODE_FLAG_SAFETY_ARMED, 0, MAV_STATE_ACTIVE);
         uint8_t buffer[MAVLINK_MAX_PACKET_LEN]{};
         (void) tlog.append(reinterpret_cast<const char*>(buffer), mavlink_msg_to_send_buffer(buffer, &message));
     }
@@ -227,8 +225,7 @@ void MavlinkLogTest::_replayArmedStateNotInherited_test()
     auto* const replayLink = qobject_cast<LogReplayLink*>(replayLinkConfig->link());
     QVERIFY(replayLink);
     // The worker closes the replay log on its own thread, which must happen before replayDir is removed.
-    const SharedLinkInterfacePtr sharedReplayLink =
-        LinkManager::instance()->sharedLinkInterfacePointerForLink(replayLink);
+    const SharedLinkInterfacePtr sharedReplayLink = LinkManager::instance()->sharedLinkInterfacePointerForLink(replayLink);
     QVERIFY(sharedReplayLink);
     const auto disconnectReplay = qScopeGuard([sharedReplayLink] {
         if (!sharedReplayLink->isConnected()) {
@@ -265,12 +262,10 @@ void MavlinkLogTest::_foreignArmedHeartbeatIgnored_test()
     // A target system above 255 is carried in the TARGET32 header extension.
     constexpr uint32_t foreignTargetSystem = 300;
     mavlink_message_t message{};
-    (void) mavlink_msg_heartbeat_pack(2, MAV_COMP_ID_AUTOPILOT1, &message, MAV_TYPE_QUADROTOR, MAV_AUTOPILOT_PX4,
-                                      MAV_MODE_FLAG_SAFETY_ARMED, 0, MAV_STATE_ACTIVE);
+    (void) mavlink_msg_heartbeat_pack(2, MAV_COMP_ID_AUTOPILOT1, &message, MAV_TYPE_QUADROTOR, MAV_AUTOPILOT_PX4, MAV_MODE_FLAG_SAFETY_ARMED, 0, MAV_STATE_ACTIVE);
     mavlink_status_t status{};
-    (void) mavlink_finalize_message_buffer_target(&message, 2, MAV_COMP_ID_AUTOPILOT1, &status,
-                                                  MAVLINK_MSG_ID_HEARTBEAT_MIN_LEN, MAVLINK_MSG_ID_HEARTBEAT_LEN,
-                                                  MAVLINK_MSG_ID_HEARTBEAT_CRC, foreignTargetSystem);
+    (void) mavlink_finalize_message_buffer_target(
+        &message, 2, MAV_COMP_ID_AUTOPILOT1, &status, MAVLINK_MSG_ID_HEARTBEAT_MIN_LEN, MAVLINK_MSG_ID_HEARTBEAT_LEN, MAVLINK_MSG_ID_HEARTBEAT_CRC, foreignTargetSystem);
     QVERIFY(message.incompat_flags & MAVLINK_IFLAG_TARGET32);
 
     QSignalSpy heartbeatSpy(MAVLinkProtocol::instance(), &MAVLinkProtocol::vehicleHeartbeatInfo);
@@ -286,8 +281,7 @@ void MavlinkLogTest::_saveDirectoryMissing_test()
     const QString saveDirPath = telemetrySaveDir().path();
     QVERIFY(QDir(saveDirPath).removeRecursively());
 
-    expectAppMessage(QRegularExpression(
-        QStringLiteral("Telemetry log save path is not valid\\. Telemetry save directory .* does not exist")));
+    expectAppMessage(QRegularExpression(QStringLiteral("Telemetry log save path is not valid\\. Telemetry save directory .* does not exist")));
     _connectMockLink();
     verifyExpectedLogMessage();
 
@@ -311,8 +305,7 @@ void MavlinkLogTest::_savedNameCollision_test()
     QVERIFY_TRUE_WAIT(telemetryLogNames(inProgressTelemetryLogFilter).count() == 0, TestTimeout::mediumMs());
     _disconnectMockLink();
 
-    QCOMPARE(telemetryLogNames(savedTelemetryLogFilter),
-             QStringList({startTimeString + QStringLiteral(".1.tlog"), existingLogName}));
+    QCOMPARE(telemetryLogNames(savedTelemetryLogFilter), QStringList({startTimeString + QStringLiteral(".1.tlog"), existingLogName}));
     QCOMPARE(QFileInfo(telemetrySaveDir().filePath(existingLogName)).size(), 3);
 }
 
@@ -328,5 +321,4 @@ void MavlinkLogTest::_removeOrphanedLogFiles_test()
     QCOMPARE(telemetryLogNames(inProgressTelemetryLogFilter).count(), 0);
 }
 
-UT_REGISTER_TEST(MavlinkLogTest, TestLabel::Integration, TestLabel::AnalyzeView, TestLabel::Vehicle,
-                 TestLabel::Serial)
+UT_REGISTER_TEST(MavlinkLogTest, TestLabel::Integration, TestLabel::AnalyzeView, TestLabel::Vehicle, TestLabel::Serial)

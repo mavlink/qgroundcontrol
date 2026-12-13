@@ -1,6 +1,7 @@
 #include "JsonSchemaValidator.h"
 
 #include <memory>
+
 #include <valijson/adapters/qtjson_adapter.hpp>
 #include <valijson/schema.hpp>
 #include <valijson/schema_parser.hpp>
@@ -65,8 +66,7 @@ std::shared_ptr<const valijson::Schema> loadSchema(const QString& schemaResource
         const valijson::adapters::QtJsonAdapter schemaAdapter(schemaObj);
         parser.populateSchema(schemaAdapter, *schema);
     } catch (const std::exception& e) {
-        errorString =
-            QStringLiteral("Failed to load schema %1: %2").arg(schemaResourcePath, QString::fromUtf8(e.what()));
+        errorString = QStringLiteral("Failed to load schema %1: %2").arg(schemaResourcePath, QString::fromUtf8(e.what()));
         return nullptr;
     }
 
@@ -111,8 +111,7 @@ bool validate(const QJsonDocument& doc, const QString& schemaResourcePath, QStri
     QStringList failures;
     valijson::ValidationResults::Error error;
     while (results.popError(error)) {
-        failures.append(QStringLiteral("%1: %2").arg(QString::fromStdString(error.jsonPointer),
-                                                     QString::fromStdString(error.description)));
+        failures.append(QStringLiteral("%1: %2").arg(QString::fromStdString(error.jsonPointer), QString::fromStdString(error.description)));
     }
     errorString = failures.join(QStringLiteral("; "));
     return false;

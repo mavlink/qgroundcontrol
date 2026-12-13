@@ -1,9 +1,10 @@
 #include "GStreamerUdpSrcWorkaround.h"
 
 #include <atomic>
+#include <mutex>
+
 #include <gst/base/gstbasesrc.h>
 #include <gst/gst.h>
-#include <mutex>
 
 #include "GstScoped.h"
 #include "QGCLoggingCategory.h"
@@ -47,11 +48,9 @@ void serializeUdpSrcUnlock()
         }
 
         const GstFeaturePtr loaded = adoptFeature(gst_plugin_feature_load(GST_PLUGIN_FEATURE(factory.get())));
-        const GType type =
-            loaded ? gst_element_factory_get_element_type(GST_ELEMENT_FACTORY(loaded.get())) : G_TYPE_INVALID;
+        const GType type = loaded ? gst_element_factory_get_element_type(GST_ELEMENT_FACTORY(loaded.get())) : G_TYPE_INVALID;
         if (!g_type_is_a(type, GST_TYPE_BASE_SRC)) {
-            qCWarning(GStreamerUdpSrcWorkaroundLog)
-                << "udpsrc failed to load; stopping a UDP stream right after it starts may crash";
+            qCWarning(GStreamerUdpSrcWorkaroundLog) << "udpsrc failed to load; stopping a UDP stream right after it starts may crash";
             return;
         }
 
@@ -63,8 +62,7 @@ void serializeUdpSrcUnlock()
             klass->unlock = _udpSrcUnlockSerialized;
             klass->unlock_stop = _udpSrcUnlockStopSerialized;
             s_serialized.store(true, std::memory_order_release);
-            qCDebug(GStreamerUdpSrcWorkaroundLog)
-                << "Serialized udpsrc unlock/unlock_stop (gst-plugins-good before 1.24.10)";
+            qCDebug(GStreamerUdpSrcWorkaroundLog) << "Serialized udpsrc unlock/unlock_stop (gst-plugins-good before 1.24.10)";
         }
     });
 }

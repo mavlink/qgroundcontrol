@@ -37,8 +37,7 @@ public:
 
     std::vector<Rule> rules;
 
-    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& command,
-                                 const ScriptedReceiver::WriteContext& context) override
+    GPSWriteResult handleCommand(ScriptedReceiver& receiver, const QByteArray& command, const ScriptedReceiver::WriteContext& context) override
     {
         for (auto& rule : rules) {
             if (!rule.matches(command)) {
@@ -75,8 +74,7 @@ inline std::function<bool(const QByteArray&)> startsWith(QByteArray prefix)
     return [prefix = std::move(prefix)](const QByteArray& command) { return command.startsWith(prefix); };
 }
 
-inline ScriptedFaults::Rule reply(std::function<bool(const QByteArray&)> matches, QByteArray bytes, int first = 1,
-                                  int last = std::numeric_limits<int>::max())
+inline ScriptedFaults::Rule reply(std::function<bool(const QByteArray&)> matches, QByteArray bytes, int first = 1, int last = std::numeric_limits<int>::max())
 {
     return {.matches = std::move(matches), .reply = std::move(bytes), .first = first, .last = last};
 }
@@ -99,8 +97,7 @@ inline ScriptedFaults::Rule afterCommand(QByteArray prefix, std::function<void(S
 }
 
 /// Septentrio and Femtomes models answer only the latest command.
-inline ScriptedFaults::Rule latestReply(QByteArray prefix, QByteArray bytes, int first = 1,
-                                        int last = std::numeric_limits<int>::max())
+inline ScriptedFaults::Rule latestReply(QByteArray prefix, QByteArray bytes, int first = 1, int last = std::numeric_limits<int>::max())
 {
     auto rule = reply(startsWith(std::move(prefix)), std::move(bytes), first, last);
     rule.clearReplies = true;

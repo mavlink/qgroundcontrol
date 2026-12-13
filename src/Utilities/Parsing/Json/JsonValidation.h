@@ -13,8 +13,7 @@ bool validateRequiredKeys(const QJsonObject& jsonObject, const QStringList& keys
 
 /// Validates value types for listed keys that are present in the object.
 /// `QJsonValue::Null` as expected type means "double value with possible NaN".
-bool validateKeyTypes(const QJsonObject& jsonObject, const QStringList& keys, const QList<QJsonValue::Type>& types,
-                      QString& errorString);
+bool validateKeyTypes(const QJsonObject& jsonObject, const QStringList& keys, const QList<QJsonValue::Type>& types, QString& errorString);
 
 struct KeyValidateInfo
 {

@@ -14,12 +14,10 @@ struct Observations
     std::array<MessageId, 4> messages;
 };
 
-constexpr Observations MSM7{{Cfg::MSGOUT_RTCM_3X_TYPE1077, Cfg::MSGOUT_RTCM_3X_TYPE1087, Cfg::MSGOUT_RTCM_3X_TYPE1097,
-                             Cfg::MSGOUT_RTCM_3X_TYPE1127},
+constexpr Observations MSM7{{Cfg::MSGOUT_RTCM_3X_TYPE1077, Cfg::MSGOUT_RTCM_3X_TYPE1087, Cfg::MSGOUT_RTCM_3X_TYPE1097, Cfg::MSGOUT_RTCM_3X_TYPE1127},
                             {Msg::RTCM3_1077, Msg::RTCM3_1087, Msg::RTCM3_1097, Msg::RTCM3_1127}};
 /// About a third less bandwidth than MSM7, without Doppler.
-constexpr Observations MSM4{{Cfg::MSGOUT_RTCM_3X_TYPE1074, Cfg::MSGOUT_RTCM_3X_TYPE1084, Cfg::MSGOUT_RTCM_3X_TYPE1094,
-                             Cfg::MSGOUT_RTCM_3X_TYPE1124},
+constexpr Observations MSM4{{Cfg::MSGOUT_RTCM_3X_TYPE1074, Cfg::MSGOUT_RTCM_3X_TYPE1084, Cfg::MSGOUT_RTCM_3X_TYPE1094, Cfg::MSGOUT_RTCM_3X_TYPE1124},
                             {Msg::RTCM3_1074, Msg::RTCM3_1084, Msg::RTCM3_1094, Msg::RTCM3_1124}};
 
 constexpr uint32_t LEGACY_PORT_MODE_8N1 = 0x08d0;
@@ -50,9 +48,8 @@ FixedPositionWire fixedPositionWire(const GPSEllipsoidPosition& position)
     const auto latitude = static_cast<int64_t>(position.latitudeDegrees * 1e9);
     const auto longitude = static_cast<int64_t>(position.longitudeDegrees * 1e9);
     const auto height = static_cast<int64_t>(position.altitudeMeters * 1e4);
-    return {static_cast<int32_t>(latitude / 100),  static_cast<int8_t>(latitude % 100),
-            static_cast<int32_t>(longitude / 100), static_cast<int8_t>(longitude % 100),
-            static_cast<int32_t>(height / 100),    static_cast<int8_t>(height % 100)};
+    return {static_cast<int32_t>(latitude / 100), static_cast<int8_t>(latitude % 100), static_cast<int32_t>(longitude / 100),
+            static_cast<int8_t>(longitude % 100), static_cast<int32_t>(height / 100),  static_cast<int8_t>(height % 100)};
 }
 
 }  // namespace
@@ -96,8 +93,7 @@ std::vector<ValsetBatch> portsAndNavigation(const ReceiverProfile& profile)
                    {Cfg::RATE_NAV, 1},
                    {Cfg::RATE_TIMEREF, 0}}},  // UTC
         // Odometer off. The F20 platform (ZED-X20P HPG 2.10+) has no CFG-ODO.
-        {.policy = NakPolicy::Tolerate,
-         .items = {{Cfg::ODO_USE_ODO, 0}, {Cfg::ODO_USE_COG, 0}, {Cfg::ODO_OUTLPVEL, 0}, {Cfg::ODO_OUTLPCOG, 0}}},
+        {.policy = NakPolicy::Tolerate, .items = {{Cfg::ODO_USE_ODO, 0}, {Cfg::ODO_USE_COG, 0}, {Cfg::ODO_OUTLPVEL, 0}, {Cfg::ODO_OUTLPCOG, 0}}},
         // RTK fixed mode, on RTK receivers only.
         {.policy = NakPolicy::Tolerate, .items = {{Cfg::NAVHPG_DGNSSMODE, 3}}},
     };
@@ -110,9 +106,7 @@ ValsetBatch jammingDetection()
 
 ValsetBatch interferenceMonitor()
 {
-    return {.policy = NakPolicy::Warn,
-            .warning = "Jamming monitor not supported by this receiver",
-            .items = {{Cfg::ITFM_ENABLE, 1}}};
+    return {.policy = NakPolicy::Warn, .warning = "Jamming monitor not supported by this receiver", .items = {{Cfg::ITFM_ENABLE, 1}}};
 }
 
 std::vector<ValsetBatch> messageOutput(const ReceiverProfile& profile)
@@ -137,9 +131,7 @@ std::vector<ValsetBatch> messageOutput(const ReceiverProfile& profile)
         // Unused output that u-center or other firmware can leave enabled in non-volatile layers.
         {.policy = NakPolicy::Warn,
          .warning = "Could not disable unused messages",
-         .items = {{Cfg::MSGOUT_UBX_NAV_TIMEGPS, NO_OUTPUT},
-                   {Cfg::MSGOUT_UBX_RXM_SFRBX, NO_OUTPUT},
-                   {Cfg::MSGOUT_UBX_RXM_RAWX, NO_OUTPUT}}},
+         .items = {{Cfg::MSGOUT_UBX_NAV_TIMEGPS, NO_OUTPUT}, {Cfg::MSGOUT_UBX_RXM_SFRBX, NO_OUTPUT}, {Cfg::MSGOUT_UBX_RXM_RAWX, NO_OUTPUT}}},
     };
 }
 
@@ -216,12 +208,12 @@ std::array<uint8_t, 2 * WIRE_SIZE<CfgPrt>> legacyPorts(uint32_t baudrate)
     auto next = payload.begin();
     for (const uint16_t id : {LEGACY_PORT_UART1, LEGACY_PORT_USB}) {
         const uint16_t nmea = id == LEGACY_PORT_USB ? LEGACY_PROTOCOL_NMEA : 0;
-        const auto port = Wire::encode(
-            CfgPrt{.portID = static_cast<uint8_t>(id),
-                   .mode = LEGACY_PORT_MODE_8N1,
-                   .baudRate = baudrate,
-                   .inProtoMask = LEGACY_PROTOCOL_UBX,
-                   .outProtoMask = static_cast<uint16_t>(LEGACY_PROTOCOL_UBX | nmea | LEGACY_PROTOCOL_RTCM3)});
+        const auto port = Wire::encode(CfgPrt{
+            .portID = static_cast<uint8_t>(id),
+            .mode = LEGACY_PORT_MODE_8N1,
+            .baudRate = baudrate,
+            .inProtoMask = LEGACY_PROTOCOL_UBX,
+            .outProtoMask = static_cast<uint16_t>(LEGACY_PROTOCOL_UBX | nmea | LEGACY_PROTOCOL_RTCM3)});
         next = std::copy(port.begin(), port.end(), next);
     }
     return payload;
@@ -264,9 +256,7 @@ std::array<RTCMOutput, 6> legacyRTCMOutput(bool compactObservations)
 
 CfgTmode3 legacySurveyIn(const GPSBaseStationConfig::SurveyIn& survey)
 {
-    return {.flags = 1,
-            .svinMinDur = static_cast<uint32_t>(survey.duration.count()),
-            .svinAccLimit = accuracyWireUnits(survey.accuracyMeters)};
+    return {.flags = 1, .svinMinDur = static_cast<uint32_t>(survey.duration.count()), .svinAccLimit = accuracyWireUnits(survey.accuracyMeters)};
 }
 
 CfgTmode3 legacyFixedBase(const GPSBaseStationConfig::Fixed& fixed)

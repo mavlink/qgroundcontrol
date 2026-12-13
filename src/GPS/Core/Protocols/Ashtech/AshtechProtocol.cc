@@ -40,14 +40,11 @@ std::optional<T> numberOr(std::string_view field, T fallback)
 
 uint64_t utcUs(std::chrono::year_month_day date, int milliseconds)
 {
-    return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::sys_days(date).time_since_epoch() +
-                                                                 std::chrono::milliseconds(milliseconds))
-        .count();
+    return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::sys_days(date).time_since_epoch() + std::chrono::milliseconds(milliseconds)).count();
 }
 
 /// Resolves a fresh time of day against the nearest day of a receiver's UTC reference.
-uint64_t utcAtTimeOfDay(uint64_t referenceUtcUs, uint64_t referenceReceiptUs, std::optional<int> timeMs, uint64_t nowUs,
-                        std::chrono::microseconds maximumAge)
+uint64_t utcAtTimeOfDay(uint64_t referenceUtcUs, uint64_t referenceReceiptUs, std::optional<int> timeMs, uint64_t nowUs, std::chrono::microseconds maximumAge)
 {
     if (!referenceUtcUs || !timeMs || !MonotonicClock::withinAge(referenceReceiptUs, nowUs, maximumAge)) {
         return 0;
@@ -88,8 +85,7 @@ std::optional<uint64_t> receiptUtc(std::string_view date, std::string_view time)
     if (!day || !month || !year || *year < 1980 || *year > 9999 || !milliseconds) {
         return std::nullopt;
     }
-    const std::chrono::year_month_day calendar{std::chrono::year{*year}, std::chrono::month{*month},
-                                               std::chrono::day{*day}};
+    const std::chrono::year_month_day calendar{std::chrono::year{*year}, std::chrono::month{*month}, std::chrono::day{*day}};
     if (!calendar.ok()) {
         return std::nullopt;
     }
@@ -132,8 +128,7 @@ private:
 
         [[nodiscard]] bool matches(const EpochReceipt& position, std::chrono::microseconds maximumAge) const
         {
-            return time && time == position.time &&
-                   MonotonicClock::withinAge(receivedAtUs, position.receivedAtUs, maximumAge);
+            return time && time == position.time && MonotonicClock::withinAge(receivedAtUs, position.receivedAtUs, maximumAge);
         }
     };
 
@@ -222,14 +217,12 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
         }
     }
 
-    const GPSCommandSequence board{{gpsCommand(Plan::line(Plan::BOARD_QUERY), Plan::RESPONSE_TIMEOUT,
-                                               [this](std::string_view reply) { return _boardReply(reply); })}};
+    const GPSCommandSequence board{{gpsCommand(Plan::line(Plan::BOARD_QUERY), Plan::RESPONSE_TIMEOUT, [this](std::string_view reply) { return _boardReply(reply); })}};
     if (!channel.runRequired(board)) {
         return false;
     }
     if (!_board.startsWith(QLatin1StringView(Plan::BASE_BOARD))) {
-        channel.failControl(
-            QStringLiteral("Trimble %1 cannot run as an RTK base station; only the MB-Two can").arg(_board));
+        channel.failControl(QStringLiteral("Trimble %1 cannot run as an RTK base station; only the MB-Two can").arg(_board));
         return false;
     }
     (void) channel.runSequence(Plan::sequence(Plan::OUTPUTS, _port));
@@ -254,8 +247,7 @@ void Protocol::serviceStreaming(GPSCommandChannel& channel)
 
 bool Protocol::_queryPort(GPSCommandChannel& channel, unsigned attempts)
 {
-    auto query = gpsCommand(Plan::line(Plan::PORT_QUERY), Plan::RESPONSE_TIMEOUT,
-                            [this](std::string_view reply) { return _portReply(reply); });
+    auto query = gpsCommand(Plan::line(Plan::PORT_QUERY), Plan::RESPONSE_TIMEOUT, [this](std::string_view reply) { return _portReply(reply); });
     query.attempts = attempts;
     const GPSCommandSequence sequence{{std::move(query)}};
     _portQuery = channel.runSequence(sequence);
@@ -279,8 +271,7 @@ void Protocol::_setUpBase(GPSCommandChannel& channel)
         context.publishSurvey(false, true, {}, fixed->position);
     } else if (const auto* survey = std::get_if<GPSBaseStationConfig::SurveyIn>(&_base.mode)) {
         // Decoding acknowledges the command from its start receipt; the matcher only sees a NAK.
-        const GPSCommandSequence start{
-            {gpsCommand(Plan::surveyStart(survey->duration), Plan::RESPONSE_TIMEOUT, &Plan::rejection)}};
+        const GPSCommandSequence start{{gpsCommand(Plan::surveyStart(survey->duration), Plan::RESPONSE_TIMEOUT, &Plan::rejection)}};
         _requestSurveyReceipts(true);
         _awaitingSurveyReceipt = true;
         const bool started = channel.runSequence(start).succeeded();
@@ -398,8 +389,7 @@ std::optional<GPSReceiveUpdates> Protocol::_handleTime(const NMEA::Sentence& sen
         return std::nullopt;
     }
     const auto& date = zda->date;
-    const std::chrono::year_month_day calendar{std::chrono::year{date.year}, std::chrono::month{date.month},
-                                               std::chrono::day{date.day}};
+    const std::chrono::year_month_day calendar{std::chrono::year{date.year}, std::chrono::month{date.month}, std::chrono::day{date.day}};
     const uint64_t utc = utcUs(calendar, *zda->utcMilliseconds);
     _utcReference = utc / 1000000 > static_cast<uint64_t>(GPSProtocolMath::UTC_PLAUSIBILITY_FLOOR_SECS) ? utc : 0;
     _nmea.position().navigation.utcTimeUs = _utcReference;
@@ -470,10 +460,9 @@ std::optional<GPSReceiveUpdates> Protocol::_handlePosition(const NMEA::Sentence&
     }
     const std::string_view northSouth = fields[6];
     const std::string_view eastWest = fields[8];
-    if (!quality || *quality < 0 || *quality > 23 || !satellites || *satellites < 0 || *satellites > 255 || !latitude ||
-        *latitude < 0 || *latitude > 9000 || !longitude || *longitude < 0 || *longitude > 18000 || !altitude ||
-        !trackDegrees || !groundSpeedKnots || !horizontalDop || !verticalDop ||
-        (northSouth != "N" && northSouth != "S") || (eastWest != "E" && eastWest != "W")) {
+    if (!quality || *quality < 0 || *quality > 23 || !satellites || *satellites < 0 || *satellites > 255 || !latitude || *latitude < 0 || *latitude > 9000 || !longitude ||
+        *longitude < 0 || *longitude > 18000 || !altitude || !trackDegrees || !groundSpeedKnots || !horizontalDop || !verticalDop || (northSouth != "N" && northSouth != "S") ||
+        (eastWest != "E" && eastWest != "W")) {
         return std::nullopt;
     }
     const bool coordinatesFound = !fields[5].empty() && !fields[7].empty() && !fields[9].empty();
@@ -538,8 +527,7 @@ std::optional<GPSReceiveUpdates> Protocol::_handleAccuracy(const NMEA::Sentence&
     return GPSReceiveUpdates{};
 }
 
-std::optional<GPSReceiveUpdates> Protocol::_handleSurveyReceipt(const NMEA::Sentence& sentence,
-                                                                GPSDecodeContext& context)
+std::optional<GPSReceiveUpdates> Protocol::_handleSurveyReceipt(const NMEA::Sentence& sentence, GPSDecodeContext& context)
 {
     if (sentence.count < 9) {
         return std::nullopt;
@@ -564,8 +552,7 @@ std::optional<GPSReceiveUpdates> Protocol::_handleSurveyReceipt(const NMEA::Sent
     } else {
         interval = NMEA::number<uint32_t>(fields[4]);
         receiptTime = receiptUtc(fields[7], fields[6]);
-        if (!interval || *interval == 0 || fields[5] != "FINISHED" || !receiptTime ||
-            sentence.count != (failed ? 9 : 16)) {
+        if (!interval || *interval == 0 || fields[5] != "FINISHED" || !receiptTime || sentence.count != (failed ? 9 : 16)) {
             return std::nullopt;
         }
         if (!failed) {
@@ -595,14 +582,12 @@ std::optional<GPSReceiveUpdates> Protocol::_handleSurveyReceipt(const NMEA::Sent
             return std::nullopt;
         }
         if (_utcReference && MonotonicClock::withinAge(_utcReceivedUs, now, STATUS_MAX_AGE) &&
-            (*receiptTime < _utcReference ||
-             std::chrono::microseconds(*receiptTime - _utcReference) > STATUS_MAX_AGE)) {
+            (*receiptTime < _utcReference || std::chrono::microseconds(*receiptTime - _utcReference) > STATUS_MAX_AGE)) {
             return std::nullopt;
         }
         _surveyReceiptStartUtc = receiptTime;
     } else {
-        if (!_surveyReceiptStartUtc || *receiptTime < *_surveyReceiptStartUtc ||
-            (!failed && *receiptTime - *_surveyReceiptStartUtc < uint64_t(*interval) * 1000000)) {
+        if (!_surveyReceiptStartUtc || *receiptTime < *_surveyReceiptStartUtc || (!failed && *receiptTime - *_surveyReceiptStartUtc < uint64_t(*interval) * 1000000)) {
             return std::nullopt;
         }
         _requestSurveyReceipts(false);
@@ -644,9 +629,7 @@ void Protocol::_applyMetadata(std::optional<int> time, uint64_t nowUs)
 QLatin1StringView signature(const GPSFrame& frame)
 {
     const std::string_view text = frame.text();
-    return frame.kind == GPSFrameKind::ASCIILine && text.starts_with("$PASHR,") && NMEA::sentence(text)
-               ? QLatin1StringView("$PASHR sentences")
-               : QLatin1StringView();
+    return frame.kind == GPSFrameKind::ASCIILine && text.starts_with("$PASHR,") && NMEA::sentence(text) ? QLatin1StringView("$PASHR sentences") : QLatin1StringView();
 }
 
 }  // namespace

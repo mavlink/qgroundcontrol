@@ -86,8 +86,7 @@ public:
 
     /// @a families are the candidates, in probe order; a family without baud candidates is never detected. Probe
     /// commands reach @a commandFinished. Decoded events are never published.
-    GPSReceiverDetector(std::span<const GPSReceiverFamily* const> families, GPSRuntimeIO io,
-                        std::function<void(const GPSConfigurationEvidence&)> commandFinished = {});
+    GPSReceiverDetector(std::span<const GPSReceiverFamily* const> families, GPSRuntimeIO io, std::function<void(const GPSConfigurationEvidence&)> commandFinished = {});
 
     Q_DISABLE_COPY(GPSReceiverDetector)
 

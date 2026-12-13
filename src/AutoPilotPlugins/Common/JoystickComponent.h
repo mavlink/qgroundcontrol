@@ -17,7 +17,7 @@ class JoystickComponent : public VehicleComponent
     // clang-format on
 
 public:
-    explicit JoystickComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent = nullptr);
+    explicit JoystickComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent = nullptr);
     ~JoystickComponent() override;
 
     QStringList setupCompleteChangedTriggerList() const final { return QStringList(); }
@@ -29,7 +29,7 @@ public:
     QUrl setupSource() const final;
     QUrl summaryQmlSource() const final;
 
-    Joystick *activeJoystick() const { return _activeJoystick; }
+    Joystick* activeJoystick() const { return _activeJoystick; }
     bool hasActiveJoystick() const { return _activeJoystick != nullptr; }
     QString joystickStatusText() const;
     QString joystickFeaturesText() const;
@@ -39,11 +39,11 @@ signals:
     void joystickStatusChanged();
 
 private slots:
-    void _activeJoystickChanged(Joystick *joystick);
+    void _activeJoystickChanged(Joystick* joystick);
     void _joystickCalibrationChanged();
     void _joystickBatteryChanged();
 
 private:
     const QString _name;
-    Joystick *_activeJoystick = nullptr;
+    Joystick* _activeJoystick = nullptr;
 };

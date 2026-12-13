@@ -53,8 +53,7 @@ void GPSReceiverFactGroup::_setSurvey(const GPSSurveyReport& report)
     }
     std::optional<GPSBaseStationConfig::Fixed> base;
     if (report.valid && std::isfinite(accuracy) && accuracy >= 0 && accuracy <= (std::numeric_limits<float>::max)()) {
-        const GPSBaseStationConfig::Fixed fixed{.position = report.position,
-                                                .accuracyMeters = static_cast<float>(accuracy)};
+        const GPSBaseStationConfig::Fixed fixed{.position = report.position, .accuracyMeters = static_cast<float>(accuracy)};
         if (gpsValidateBaseStationConfig({.mode = fixed}) == GPSReceiverConfigError::None) {
             base = fixed;
         }
@@ -78,15 +77,13 @@ void GPSReceiverFactGroup::_setSolution(GPSFixQuality fixType, const GPSIntegrit
 
 void GPSReceiverFactGroup::_clearSolution()
 {
-    _restoreDefaults({&_numSatellitesFact, &_numSatellitesUsedFact, &_fixTypeFact, &_jammingStateFact,
-                      &_spoofingStateFact, &_antennaStateFact});
+    _restoreDefaults({&_numSatellitesFact, &_numSatellitesUsedFact, &_fixTypeFact, &_jammingStateFact, &_spoofingStateFact, &_antennaStateFact});
 }
 
 void GPSReceiverFactGroup::_reset()
 {
-    _restoreDefaults({&_currentDurationFact, &_currentAccuracyFact, &_validFact, &_activeFact, &_numSatellitesFact,
-                      &_numSatellitesUsedFact, &_fixTypeFact, &_jammingStateFact, &_spoofingStateFact,
-                      &_antennaStateFact});
+    _restoreDefaults({&_currentDurationFact, &_currentAccuracyFact, &_validFact, &_activeFact, &_numSatellitesFact, &_numSatellitesUsedFact, &_fixTypeFact, &_jammingStateFact,
+                      &_spoofingStateFact, &_antennaStateFact});
     _setCurrentBasePosition(std::nullopt);
     _setTelemetryAvailable(false);
 }
@@ -99,10 +96,8 @@ void GPSReceiverFactGroup::_updateReceiverWarning()
     const int jamming = _jammingStateFact.rawValue().toInt();
     const int spoofing = _spoofingStateFact.rawValue().toInt();
     const int antenna = _antennaStateFact.rawValue().toInt();
-    const bool warning =
-        jamming == static_cast<int>(JammingState::Warning) || jamming == static_cast<int>(JammingState::Critical) ||
-        spoofing == static_cast<int>(SpoofingState::Indicated) ||
-        spoofing == static_cast<int>(SpoofingState::Multiple) || antenna == static_cast<int>(AntennaState::Open) ||
+    const bool warning = jamming == static_cast<int>(JammingState::Warning) || jamming == static_cast<int>(JammingState::Critical) ||
+        spoofing == static_cast<int>(SpoofingState::Indicated) || spoofing == static_cast<int>(SpoofingState::Multiple) || antenna == static_cast<int>(AntennaState::Open) ||
         antenna == static_cast<int>(AntennaState::Short);
     if (std::exchange(_receiverWarning, warning) != warning) {
         emit receiverWarningChanged();

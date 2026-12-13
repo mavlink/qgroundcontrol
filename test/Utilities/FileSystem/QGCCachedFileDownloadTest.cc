@@ -1,7 +1,9 @@
 #include "QGCCachedFileDownloadTest.h"
 
+#include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QTemporaryDir>
 #include <QtNetwork/QNetworkCacheMetaData>
 #include <QtNetwork/QNetworkDiskCache>
 #include <QtNetwork/QNetworkRequest>
@@ -10,8 +12,6 @@
 #include "LocalHttpTestServer.h"
 #include "QGCCachedFileDownload.h"
 #include "QGCFileDownload.h"
-#include <QtCore/QTemporaryDir>
-#include <QtCore/QDir>
 
 // ============================================================================
 // QGCCachedFileDownload Tests
@@ -99,13 +99,12 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadDownload()
     bool success = false;
     QString localPath;
     bool fromCache = false;
-    connect(&downloader, &QGCCachedFileDownload::finished, this,
-            [&](bool s, const QString& path, const QString&, bool cached) {
-                finished = true;
-                success = s;
-                localPath = path;
-                fromCache = cached;
-            });
+    connect(&downloader, &QGCCachedFileDownload::finished, this, [&](bool s, const QString& path, const QString&, bool cached) {
+        finished = true;
+        success = s;
+        localPath = path;
+        fromCache = cached;
+    });
     QSignalSpy spy(&downloader, &QGCCachedFileDownload::finished);
     // Download with 1 hour cache
     QVERIFY(downloader.download(":/unittest/manifest.json.gz", 3600));
@@ -190,11 +189,10 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadPreferCache()
     QGCCachedFileDownload downloader(tempDir.path(), this);
     bool success = false;
     QString localPath;
-    connect(&downloader, &QGCCachedFileDownload::finished, this,
-            [&](bool s, const QString& path, const QString&, bool) {
-                success = s;
-                localPath = path;
-            });
+    connect(&downloader, &QGCCachedFileDownload::finished, this, [&](bool s, const QString& path, const QString&, bool) {
+        success = s;
+        localPath = path;
+    });
     QSignalSpy spy(&downloader, &QGCCachedFileDownload::finished);
     QVERIFY(downloader.downloadPreferCache(":/unittest/arducopter.apj"));
     QVERIFY_SIGNAL_WAIT(spy, TestTimeout::mediumMs());
@@ -209,11 +207,10 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadNoCache()
     QGCCachedFileDownload downloader(tempDir.path(), this);
     bool success = false;
     QString localPath;
-    connect(&downloader, &QGCCachedFileDownload::finished, this,
-            [&](bool s, const QString& path, const QString&, bool) {
-                success = s;
-                localPath = path;
-            });
+    connect(&downloader, &QGCCachedFileDownload::finished, this, [&](bool s, const QString& path, const QString&, bool) {
+        success = s;
+        localPath = path;
+    });
     QSignalSpy spy(&downloader, &QGCCachedFileDownload::finished);
     QVERIFY(downloader.downloadNoCache(":/unittest/arducopter.apj"));
     QVERIFY_SIGNAL_WAIT(spy, TestTimeout::mediumMs());
@@ -357,14 +354,13 @@ void QGCCachedFileDownloadTest::_testCachedFileDownloadReentrantStartFromComplet
     bool secondStartSucceeded = false;
     QString secondStartError;
 
-    connect(&downloader, &QGCCachedFileDownload::finished, this,
-            [&](bool success, const QString&, const QString&, bool) {
-                if (!secondStartAttempted && success) {
-                    secondStartAttempted = true;
-                    secondStartSucceeded = downloader.download(":/unittest/arducopter.apj", 3600);
-                    secondStartError = downloader.errorString();
-                }
-            });
+    connect(&downloader, &QGCCachedFileDownload::finished, this, [&](bool success, const QString&, const QString&, bool) {
+        if (!secondStartAttempted && success) {
+            secondStartAttempted = true;
+            secondStartSucceeded = downloader.download(":/unittest/arducopter.apj", 3600);
+            secondStartError = downloader.errorString();
+        }
+    });
 
     QVERIFY(downloader.download(":/unittest/manifest.json.gz", 3600));
 

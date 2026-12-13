@@ -31,18 +31,14 @@ GPSRecordingTransport::~GPSRecordingTransport()
     qCDebug(GPSRecordingTransportLog) << this;
 }
 
-GPSRecordingTransport::Files GPSRecordingTransport::sessionFiles(const QString& directory, GPSType type,
-                                                                 const QDateTime& startedAt)
+GPSRecordingTransport::Files GPSRecordingTransport::sessionFiles(const QString& directory, GPSType type, const QDateTime& startedAt)
 {
     const QDir folder(directory);
     const char* const family = QMetaEnum::fromType<GPSType>().valueToKey(static_cast<int>(type));
-    const QString stem = QStringLiteral("gps-%1-%2")
-                             .arg(family ? QLatin1StringView(family) : QLatin1StringView("gnss"),
-                                  startedAt.toString(QStringLiteral("yyyyMMdd-HHmmss")));
+    const QString stem = QStringLiteral("gps-%1-%2").arg(family ? QLatin1StringView(family) : QLatin1StringView("gnss"), startedAt.toString(QStringLiteral("yyyyMMdd-HHmmss")));
     for (int session = 1;; ++session) {
         const QString name = session == 1 ? stem : QStringLiteral("%1-%2").arg(stem).arg(session);
-        Files files{folder.filePath(QStringLiteral("%1-rx.%2").arg(name, receivedExtension(type))),
-                    folder.filePath(QStringLiteral("%1-tx.bin").arg(name))};
+        Files files{folder.filePath(QStringLiteral("%1-rx.%2").arg(name, receivedExtension(type))), folder.filePath(QStringLiteral("%1-tx.bin").arg(name))};
         if (!QFileInfo::exists(files.received) && !QFileInfo::exists(files.sent)) {
             return files;
         }
@@ -52,18 +48,18 @@ GPSRecordingTransport::Files GPSRecordingTransport::sessionFiles(const QString& 
 QString GPSRecordingTransport::receivedExtension(GPSType type)
 {
     switch (type) {
-        case GPSType::ublox:
-            return QStringLiteral("ubx");
-        case GPSType::septentrio:
-            return QStringLiteral("sbf");
-        case GPSType::trimble:
-        case GPSType::quectel:
-        case GPSType::passive:
-            return QStringLiteral("nmea");
-        case GPSType::femto:
-        case GPSType::unicore:
-        case GPSType::automatic:
-            break;
+    case GPSType::ublox:
+        return QStringLiteral("ubx");
+    case GPSType::septentrio:
+        return QStringLiteral("sbf");
+    case GPSType::trimble:
+    case GPSType::quectel:
+    case GPSType::passive:
+        return QStringLiteral("nmea");
+    case GPSType::femto:
+    case GPSType::unicore:
+    case GPSType::automatic:
+        break;
     }
     return QStringLiteral("bin");
 }
@@ -96,8 +92,7 @@ GPSReadResult GPSRecordingTransport::read(std::span<uint8_t> buffer, std::chrono
         return {GPSReadStatus::Closed};
     }
     GPSReadResult result = _transport->read(buffer, timeout);
-    if (result.status == GPSReadStatus::Data && result.bytesRead > 0 &&
-        static_cast<size_t>(result.bytesRead) <= buffer.size()) {
+    if (result.status == GPSReadStatus::Data && result.bytesRead > 0 && static_cast<size_t>(result.bytesRead) <= buffer.size()) {
         _record(_received, buffer.first(static_cast<size_t>(result.bytesRead)));
     }
     _flushIfDue();
@@ -145,8 +140,7 @@ void GPSRecordingTransport::_start()
         capture->active = true;
     }
     _nextFlush.setRemainingTime(FLUSH_INTERVAL, Qt::CoarseTimer);
-    qCDebug(GPSRecordingTransportLog) << "Recording receiver data to" << _received.file.fileName() << "and"
-                                      << _sent.file.fileName();
+    qCDebug(GPSRecordingTransportLog) << "Recording receiver data to" << _received.file.fileName() << "and" << _sent.file.fileName();
 }
 
 void GPSRecordingTransport::_record(Capture& capture, QByteArrayView bytes)
@@ -161,8 +155,7 @@ void GPSRecordingTransport::_record(Capture& capture, QByteArrayView bytes)
     }
     capture.bytes += count;
     if (capture.bytes >= _maxFileBytes) {
-        qCWarning(GPSRecordingTransportLog) << "Receiver recording reached its size limit of" << _maxFileBytes
-                                            << "bytes and stopped:" << capture.file.fileName();
+        qCWarning(GPSRecordingTransportLog) << "Receiver recording reached its size limit of" << _maxFileBytes << "bytes and stopped:" << capture.file.fileName();
         _finish(capture);
     }
 }

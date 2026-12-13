@@ -120,8 +120,7 @@ void GeoFenceControllerTest::_testHomeCircleFollowsHomeWithoutDirty()
 
     // Start from a plan that is clean for both upload and save
     planController()->sendToVehicle();
-    QTRY_VERIFY_WITH_TIMEOUT(!planController()->syncInProgress() && !planController()->dirtyForUpload(),
-                             TestTimeout::mediumMs());
+    QTRY_VERIFY_WITH_TIMEOUT(!planController()->syncInProgress() && !planController()->dirtyForUpload(), TestTimeout::mediumMs());
     QTemporaryDir tempDir;
     QVERIFY(tempDir.isValid());
     QVERIFY(planController()->saveToFile(tempDir.filePath(QStringLiteral("home.plan"))));

@@ -1,11 +1,12 @@
 #pragma once
 
+#include <atomic>
+#include <cstdint>
+
 #include <QtCore/QByteArrayView>
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QReadWriteLock>
 #include <QtCore/QString>
-#include <atomic>
-#include <cstdint>
 
 #include "AutoSuspendGuard.h"
 #include "MAVLinkMessageType.h"
@@ -30,8 +31,8 @@ public:
 
     /// Initialize signing for `channel`; empty key disables. `signOutgoing=false` is inbound-verify-only (pending-enable).
     /// Non-empty `keyName` seeds `_signing.timestamp` with max(wallClock, persistedTimestamp+safetyBump) and records keyHint.
-    bool init(mavlink_channel_t channel, QByteArrayView key, mavlink_accept_unsigned_t callback,
-              uint64_t persistedTimestamp = 0, const QString& keyName = {}, bool signOutgoing = true);
+    bool init(mavlink_channel_t channel, QByteArrayView key, mavlink_accept_unsigned_t callback, uint64_t persistedTimestamp = 0, const QString& keyName = {},
+              bool signOutgoing = true);
 
     /// Swap the accept-unsigned callback without resetting the key. Returns false if signing isn't enabled.
     bool setAcceptUnsignedCallback(mavlink_accept_unsigned_t callback);
@@ -90,7 +91,8 @@ private:
     bool setSignOutgoing(bool signOutgoing);
 
     mavlink_signing_t _signing{};
-    /// Per-link by design. ArduPilot/PX4 use a single global table; QGC must scope per link because USB+radio failover sees divergent timestamp histories per medium and a shared table causes OLD_TIMESTAMP rejections on the slower link.
+    /// Per-link by design. ArduPilot/PX4 use a single global table; QGC must scope per link because USB+radio failover sees divergent timestamp histories per medium and a shared
+    /// table causes OLD_TIMESTAMP rejections on the slower link.
     mavlink_signing_streams_t _streams{};
     QString _keyHint;
     bool _enabled = false;

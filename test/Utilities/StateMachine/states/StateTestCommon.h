@@ -1,18 +1,16 @@
 #pragma once
 
-#include "StateMachineTest.h"
-
-#include "MultiSignalSpy.h"
-#include "QGCStateMachine.h"
-
 #include <QtCore/QTimer>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
+#include "MultiSignalSpy.h"
+#include "QGCStateMachine.h"
+#include "StateMachineTest.h"
+
 /// Start the machine and wait until @a state is entered.
 /// @return true if the state was entered within the timeout
-inline bool startAndWaitForEntered(QStateMachine* machine, QAbstractState* state,
-                                   int timeoutMs = TestTimeout::shortMs())
+inline bool startAndWaitForEntered(QStateMachine* machine, QAbstractState* state, int timeoutMs = TestTimeout::shortMs())
 {
     QSignalSpy enteredSpy(state, &QAbstractState::entered);
     if (auto* qgcMachine = qobject_cast<QGCStateMachine*>(machine)) {

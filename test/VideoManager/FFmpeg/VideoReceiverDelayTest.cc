@@ -5,11 +5,12 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <gst/gst.h>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <vector>
+
+#include <gst/gst.h>
 
 #include <QtCore/QFile>
 #include <QtGui/QImage>
@@ -80,8 +81,7 @@ void paintStamp(uint8_t* luma, int stride, quint64 value)
         const bool on = ((word >> (kStampBits - 1 - bit)) & 1u) != 0;
         const QPoint square = stampSquare(bit);
         for (int y = 0; y < kStampSquare; ++y) {
-            std::memset(luma + (static_cast<ptrdiff_t>(square.y() + y) * stride) + square.x(), on ? 235 : 16,
-                        kStampSquare);
+            std::memset(luma + (static_cast<ptrdiff_t>(square.y() + y) * stride) + square.x(), on ? 235 : 16, kStampSquare);
         }
     }
 }
@@ -98,8 +98,7 @@ std::optional<qint64> readStamp(QSize size, LumaAt lumaAt)
         int sum = 0;
         for (int dy = -4; dy < 4; ++dy) {
             for (int dx = -4; dx < 4; ++dx) {
-                sum += lumaAt(int((square.x() + (kStampSquare / 2) + dx) * scaleX),
-                              int((square.y() + (kStampSquare / 2) + dy) * scaleY));
+                sum += lumaAt(int((square.x() + (kStampSquare / 2) + dx) * scaleX), int((square.y() + (kStampSquare / 2) + dy) * scaleY));
             }
         }
         word = (word << 1) | ((sum / 64 > 128) ? 1u : 0u);
@@ -115,15 +114,12 @@ std::optional<qint64> readFrameStamp(const QVideoFrame& shown)
 {
     QVideoFrame frame(shown);
     const QVideoFrameFormat::PixelFormat format = frame.pixelFormat();
-    const bool lumaFirst8 = (format == QVideoFrameFormat::Format_YUV420P) ||
-                            (format == QVideoFrameFormat::Format_YUV422P) ||
-                            (format == QVideoFrameFormat::Format_YV12) || (format == QVideoFrameFormat::Format_NV12) ||
-                            (format == QVideoFrameFormat::Format_NV21) || (format == QVideoFrameFormat::Format_Y8);
+    const bool lumaFirst8 = (format == QVideoFrameFormat::Format_YUV420P) || (format == QVideoFrameFormat::Format_YUV422P) || (format == QVideoFrameFormat::Format_YV12) ||
+        (format == QVideoFrameFormat::Format_NV12) || (format == QVideoFrameFormat::Format_NV21) || (format == QVideoFrameFormat::Format_Y8);
     if (lumaFirst8 && frame.map(QVideoFrame::ReadOnly)) {
         const uchar* const bits = frame.bits(0);
         const int stride = frame.bytesPerLine(0);
-        const std::optional<qint64> stamp =
-            readStamp(frame.size(), [bits, stride](int x, int y) { return int(bits[(y * stride) + x]); });
+        const std::optional<qint64> stamp = readStamp(frame.size(), [bits, stride](int x, int y) { return int(bits[(y * stride) + x]); });
         frame.unmap();
         return stamp;
     }
@@ -144,16 +140,17 @@ public:
 
     bool start(quint16 port)
     {
-        const QByteArray launch = QStringLiteral(
-                                      "videotestsrc is-live=true pattern=black ! "
-                                      "video/x-raw,format=I420,width=%1,height=%2,framerate=30/1 ! "
-                                      "x264enc name=encoder tune=zerolatency speed-preset=ultrafast "
-                                      "bitrate=2000 key-int-max=30 ! rtph264pay config-interval=1 pt=96 ! "
-                                      "udpsink host=127.0.0.1 port=%3 sync=false async=false")
-                                      .arg(kDelayWidth)
-                                      .arg(kDelayHeight)
-                                      .arg(port)
-                                      .toLatin1();
+        const QByteArray launch =
+            QStringLiteral(
+                "videotestsrc is-live=true pattern=black ! "
+                "video/x-raw,format=I420,width=%1,height=%2,framerate=30/1 ! "
+                "x264enc name=encoder tune=zerolatency speed-preset=ultrafast "
+                "bitrate=2000 key-int-max=30 ! rtph264pay config-interval=1 pt=96 ! "
+                "udpsink host=127.0.0.1 port=%3 sync=false async=false")
+                .arg(kDelayWidth)
+                .arg(kDelayHeight)
+                .arg(port)
+                .toLatin1();
         GError* error = nullptr;
         _pipeline = gst_parse_launch(launch.constData(), &error);
         if (error) {
@@ -267,15 +264,15 @@ std::unique_ptr<VideoReceiver> createDelayReceiver(DelayBackend backend)
     display.gpuZeroCopy = (backend == DelayBackend::FFmpeg) && !delaySoftwareDecoding();
     std::unique_ptr<VideoReceiver> receiver;
     switch (backend) {
-        case DelayBackend::GStreamer:
-            receiver = std::make_unique<GstVideoReceiver>();
-            break;
-        case DelayBackend::QtMultimedia:
-            receiver = std::make_unique<QtMultimediaVideoReceiver>();
-            break;
-        case DelayBackend::FFmpeg:
-            receiver = std::make_unique<FFmpegVideoReceiver>();
-            break;
+    case DelayBackend::GStreamer:
+        receiver = std::make_unique<GstVideoReceiver>();
+        break;
+    case DelayBackend::QtMultimedia:
+        receiver = std::make_unique<QtMultimediaVideoReceiver>();
+        break;
+    case DelayBackend::FFmpeg:
+        receiver = std::make_unique<FFmpegVideoReceiver>();
+        break;
     }
     receiver->setDisplayConfig(display);
     return receiver;
@@ -289,14 +286,9 @@ struct DelayRun
         , receiver(createDelayReceiver(backend))
     {
         output->setSize(window.size());
-        (void) QObject::connect(
-            output->videoSink(), &QVideoSink::videoFrameChanged, &context,
-            [this](const QVideoFrame& frame) { frames.onFrame(frame); }, Qt::DirectConnection);
+        (void) QObject::connect(output->videoSink(), &QVideoSink::videoFrameChanged, &context, [this](const QVideoFrame& frame) { frames.onFrame(frame); }, Qt::DirectConnection);
         receiver->setName(QStringLiteral("delay"));
-        receiver->setConfig({.uri = QStringLiteral("udp://127.0.0.1:%1").arg(port),
-                             .timeout = std::chrono::seconds(5),
-                             .lowLatency = lowLatency,
-                             .autoReconnect = false});
+        receiver->setConfig({.uri = QStringLiteral("udp://127.0.0.1:%1").arg(port), .timeout = std::chrono::seconds(5), .lowLatency = lowLatency, .autoReconnect = false});
         receiver->setVideoOutput(output.get());
     }
 
@@ -315,12 +307,12 @@ struct DelayRun
 const char* backendName(DelayBackend backend)
 {
     switch (backend) {
-        case DelayBackend::GStreamer:
-            return "GStreamer";
-        case DelayBackend::QtMultimedia:
-            return "Qt Multimedia";
-        case DelayBackend::FFmpeg:
-            return "FFmpeg";
+    case DelayBackend::GStreamer:
+        return "GStreamer";
+    case DelayBackend::QtMultimedia:
+        return "Qt Multimedia";
+    case DelayBackend::FFmpeg:
+        return "FFmpeg";
     }
     return "";
 }
@@ -356,13 +348,10 @@ void VideoReceiverDelayTest::_testDelay()
     }
     const auto delayBackend = static_cast<DelayBackend>(backend);
     const bool software = delaySoftwareDecoding();
-    if (software && (delayBackend == DelayBackend::QtMultimedia) &&
-        !qEnvironmentVariableIsSet("QT_FFMPEG_DECODING_HW_DEVICE_TYPES")) {
-        QSKIP(
-            "Qt Multimedia decodes in software only with QT_FFMPEG_DECODING_HW_DEVICE_TYPES set as the process starts");
+    if (software && (delayBackend == DelayBackend::QtMultimedia) && !qEnvironmentVariableIsSet("QT_FFMPEG_DECODING_HW_DEVICE_TYPES")) {
+        QSKIP("Qt Multimedia decodes in software only with QT_FFMPEG_DECODING_HW_DEVICE_TYPES set as the process starts");
     }
-    VideoBackend::instance().applyDecoderPriorities(software ? VideoDecoderOption::Software
-                                                             : VideoDecoderOption::Default);
+    VideoBackend::instance().applyDecoderPriorities(software ? VideoDecoderOption::Software : VideoDecoderOption::Default);
     if (delayBackend == DelayBackend::QtMultimedia) {
         for (const QtMultimediaTest::IgnoredLog& log : QtMultimediaTest::playerLogs()) {
             ignoreLogMessage(log.category, log.type, log.pattern);
@@ -389,15 +378,13 @@ void VideoReceiverDelayTest::_testDelay()
         DelayRun run(delayBackend, lowLatency, port, window);
         const qint64 startedUs = delayNowUs();
         run.receiver->setActive(true);
-        QVERIFY(UnitTest::waitForCondition([&run] { return run.frames.count() > 0; }, TestTimeout::longDuration(),
-                                           u"first frame"));
+        QVERIFY(UnitTest::waitForCondition([&run] { return run.frames.count() > 0; }, TestTimeout::longDuration(), u"first frame"));
         {
             const std::lock_guard<std::mutex> lock(run.frames.mutex);
             firstFrameMs.append((run.frames.samples.front().givenUs - startedUs) / 1000.0);
         }
         // A delay that a start sets for the whole session shows in its first second.
-        QVERIFY(UnitTest::waitForCondition([&run] { return run.frames.count() >= kSettleFrames; },
-                                           TestTimeout::longDuration(), u"first second"));
+        QVERIFY(UnitTest::waitForCondition([&run] { return run.frames.count() >= kSettleFrames; }, TestTimeout::longDuration(), u"first second"));
         {
             const std::lock_guard<std::mutex> lock(run.frames.mutex);
             std::vector<double> firstSecond;
@@ -411,8 +398,7 @@ void VideoReceiverDelayTest::_testDelay()
             continue;
         }
 
-        QVERIFY(UnitTest::waitForCondition([&run] { return run.frames.count() >= (kSettleFrames + kMeasuredFrames); },
-                                           TestTimeout::longDuration(), u"measured frames"));
+        QVERIFY(UnitTest::waitForCondition([&run] { return run.frames.count() >= (kSettleFrames + kMeasuredFrames); }, TestTimeout::longDuration(), u"measured frames"));
         const std::lock_guard<std::mutex> lock(run.frames.mutex);
         for (int i = kSettleFrames; i < (kSettleFrames + kMeasuredFrames); ++i) {
             const DelaySamples::Sample& sample = run.frames.samples.at(static_cast<size_t>(i));
@@ -431,8 +417,7 @@ void VideoReceiverDelayTest::_testDelay()
             "DELAY | %1%2 | decoding asked: %3 | decoder: %4 | pixel format: %5 | first frame ms: %6, "
             "median of the later starts %12 | delay of each start's first second ms: %13 | delay to sink ms of the "
             "last start: median %7, p95 %8 | delay to pixels read ms: median %9, p95 %10 | unreadable frames: %11")
-            .arg(QString::fromLatin1(backendName(delayBackend)),
-                 lowLatency ? QStringLiteral(" low latency") : QString(),
+            .arg(QString::fromLatin1(backendName(delayBackend)), lowLatency ? QStringLiteral(" low latency") : QString(),
                  software ? QStringLiteral("software") : QStringLiteral("default"), decoder, pixelFormat)
             .arg(joinedMs(firstFrameMs))
             .arg(percentile(givenMs, 0.5), 0, 'f', 1)

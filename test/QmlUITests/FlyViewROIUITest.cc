@@ -12,7 +12,9 @@ UT_REGISTER_TEST(FlyViewROIUITest, TestLabel::Integration)
 UT_REGISTER_TEST(FlyViewROIAPMUITest, TestLabel::Integration)
 
 namespace {
+
 constexpr double kSliderValue = 15.0;  // in app display units
+
 }  // namespace
 
 void FlyViewROIUITest::_testROIFromMapClick()
@@ -39,18 +41,14 @@ void FlyViewROIUITestBase::_runROIFromMapClick(bool apmFirmware)
         [apmFirmware] { return apmFirmware ? MockLink::startAPMArduCopterMockLink() : MockLink::startPX4MockLink(); },
         [this, apmFirmware](QPointer<MockLink> mockLink, Vehicle* vehicle) {
             // Home position arrives on MockLink's first 1Hz tick and is required for the PX4 AMSL conversion
-            QVERIFY_TRUE_WAIT(vehicle->homePosition().isValid() && !qIsNaN(vehicle->homePosition().altitude()),
-                              TestTimeout::shortMs());
+            QVERIFY_TRUE_WAIT(vehicle->homePosition().isValid() && !qIsNaN(vehicle->homePosition().altitude()), TestTimeout::shortMs());
 
             // Put the vehicle in the air: MockLink raises its altitude above home and reports
             // MAV_LANDED_STATE_IN_AIR, which enables the ROI guided action.
             // The airborne transition creates QGCPressure, which warns on hosts without a pressure backend.
-            ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg,
-                             QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
-            ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg,
-                             QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
-            vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false /* showError */, 0.0f,
-                                    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10.0f /* altitude */);
+            ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
+            ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
+            vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false /* showError */, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10.0f /* altitude */);
             QVERIFY_TRUE_WAIT(vehicle->airborne(), TestTimeout::longMs());
 
             // Click the map to open the click-action drop panel, then choose ROI.
@@ -69,25 +67,21 @@ void FlyViewROIUITestBase::_runROIFromMapClick(bool apmFirmware)
             QVERIFY(QMetaObject::invokeMethod(slider, "getOutputValue", Q_RETURN_ARG(QVariant, sliderOutputValue)));
             QCOMPARE(sliderOutputValue.toDouble(), 0.0);
 
-            QVERIFY(QMetaObject::invokeMethod(slider, "setCurrentValue", Q_ARG(QVariant, kSliderValue),
-                                              Q_ARG(QVariant, false /* animate */)));
+            QVERIFY(QMetaObject::invokeMethod(slider, "setCurrentValue", Q_ARG(QVariant, kSliderValue), Q_ARG(QVariant, false /* animate */)));
 
             // Read back the value the slider will actually emit (pixel positioning may round it)
             QVERIFY(QMetaObject::invokeMethod(slider, "getOutputValue", Q_RETURN_ARG(QVariant, sliderOutputValue)));
-            const double relativeAltitudeMeters =
-                FactMetaData::appSettingsVerticalDistanceUnitsToMeters(sliderOutputValue).toDouble();
+            const double relativeAltitudeMeters = FactMetaData::appSettingsVerticalDistanceUnitsToMeters(sliderOutputValue).toDouble();
 
             mockLink->clearReceivedMavCommandCounts();
 
             // Confirm by emitting the delay button's activated signal directly instead of
             // simulating the press-and-hold gesture
-            QQuickItem* const confirmButton =
-                findVisibleItem(_rootItem, QStringLiteral("guidedActionConfirmButton"), 3000);
+            QQuickItem* const confirmButton = findVisibleItem(_rootItem, QStringLiteral("guidedActionConfirmButton"), 3000);
             QVERIFY2(confirmButton, "Guided action confirm button never became visible");
             QVERIFY(QMetaObject::invokeMethod(confirmButton, "activated"));
 
-            QVERIFY_TRUE_WAIT(mockLink->receivedMavCommandCount(MAV_CMD_DO_SET_ROI_LOCATION) == 1,
-                              TestTimeout::longMs());
+            QVERIFY_TRUE_WAIT(mockLink->receivedMavCommandCount(MAV_CMD_DO_SET_ROI_LOCATION) == 1, TestTimeout::longMs());
 
             mavlink_message_t message{};
             QVERIFY(mockLink->lastReceivedMavlinkMessage(MAVLINK_MSG_ID_COMMAND_INT, message));

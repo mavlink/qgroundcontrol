@@ -13,7 +13,8 @@ AndroidEvents* AndroidEvents::instance()
     return _androidEvents();
 }
 
-AndroidEvents::AndroidEvents(QObject* parent) : QObject(parent)
+AndroidEvents::AndroidEvents(QObject* parent)
+    : QObject(parent)
 {
     QtAndroidPrivate::registerResumePauseListener(this);
     QtAndroidPrivate::registerActivityResultListener(this);

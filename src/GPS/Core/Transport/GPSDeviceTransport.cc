@@ -67,8 +67,7 @@ GPSWriteResult GPSDeviceTransport::writeData(QByteArrayView bytes, QDeadlineTime
         return {GPSWriteStatus::Error, 0, 0, readFailure().detail};
     }
     qint64 drained = 0;
-    const QMetaObject::Connection counter = QObject::connect(
-        io, &QIODevice::bytesWritten, io, [&drained](qint64 count) { drained += count; }, Qt::DirectConnection);
+    const QMetaObject::Connection counter = QObject::connect(io, &QIODevice::bytesWritten, io, [&drained](qint64 count) { drained += count; }, Qt::DirectConnection);
     const int length = static_cast<int>(bytes.size());
     int accepted = 0;
     GPSWriteStatus status = GPSWriteStatus::Completed;
@@ -77,9 +76,7 @@ GPSWriteResult GPSDeviceTransport::writeData(QByteArrayView bytes, QDeadlineTime
             break;
         }
         if (accepted < length && io->bytesToWrite() < WRITE_BUFFER_BYTES) {
-            const qint64 count =
-                io->write(bytes.data() + accepted,
-                          (std::min) (qint64(length - accepted), WRITE_BUFFER_BYTES - io->bytesToWrite()));
+            const qint64 count = io->write(bytes.data() + accepted, (std::min) (qint64(length - accepted), WRITE_BUFFER_BYTES - io->bytesToWrite()));
             if (count < 0) {
                 status = GPSWriteStatus::Error;
                 break;
@@ -102,8 +99,7 @@ GPSWriteResult GPSDeviceTransport::writeData(QByteArrayView bytes, QDeadlineTime
             status = GPSWriteStatus::TimedOut;
         }
     }
-    const GPSWriteResult result{status, accepted, written,
-                                status == GPSWriteStatus::Error ? readFailure().detail : QString()};
+    const GPSWriteResult result{status, accepted, written, status == GPSWriteStatus::Error ? readFailure().detail : QString()};
     if (status != GPSWriteStatus::Completed && accepted > 0) {
         retire();
     }
@@ -154,13 +150,11 @@ bool GPSDeviceTransport::waitUntil(const std::function<bool()>& done, QDeadlineT
         timeout.setSingleShot(true);
         timeout.setTimerType(Qt::PreciseTimer);
         if (!deadline.isForever()) {
-            timeout.start(
-                static_cast<int>((std::min) (deadline.remainingTime(), qint64((std::numeric_limits<int>::max)()))));
+            timeout.start(static_cast<int>((std::min) (deadline.remainingTime(), qint64((std::numeric_limits<int>::max)()))));
         }
         // cancel() runs this on the cancelling thread, so it only posts. Declared after the loop so it is destroyed
         // first: the destructor waits for a running invocation, and the loop's destructor discards an unhandled post.
-        const GPSCancelCallback wake(
-            cancelToken(), [&loop]() { QMetaObject::invokeMethod(&loop, &QEventLoop::quit, Qt::QueuedConnection); });
+        const GPSCancelCallback wake(cancelToken(), [&loop]() { QMetaObject::invokeMethod(&loop, &QEventLoop::quit, Qt::QueuedConnection); });
         loop.exec();
     }
     return !isCancelled() && done();

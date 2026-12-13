@@ -1,11 +1,12 @@
 #include "APMAirframeComponent.h"
+
 #include "ParameterManager.h"
 #include "Vehicle.h"
 
-APMAirframeComponent::APMAirframeComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent)
+APMAirframeComponent::APMAirframeComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent)
     : VehicleComponent(vehicle, autopilot, AutoPilotPlugin::UnknownVehicleComponent, parent)
 {
-    ParameterManager *const paramMgr = vehicle->parameterManager();
+    ParameterManager* const paramMgr = vehicle->parameterManager();
 
     if (paramMgr->parameterExists(ParameterManager::defaultComponentId, _frameClassParam)) {
         _frameClassFact = paramMgr->getParameter(ParameterManager::defaultComponentId, _frameClassParam);

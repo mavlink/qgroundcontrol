@@ -56,7 +56,7 @@ class LogFileParser : public QObject
     // clang-format on
 
 public:
-    explicit LogFileParser(QObject *parent = nullptr);
+    explicit LogFileParser(QObject* parent = nullptr);
     ~LogFileParser();
 
     bool parseComplete() const { return _parseComplete; }
@@ -77,15 +77,15 @@ public:
     bool parsing() const { return _parsing; }
     float parseProgress() const { return _parseProgress; }
 
-    Q_INVOKABLE bool parseFile(const QString &filePath);
-    Q_INVOKABLE void startParsingAsync(const QString &filePath);
+    Q_INVOKABLE bool parseFile(const QString& filePath);
+    Q_INVOKABLE void startParsingAsync(const QString& filePath);
     Q_INVOKABLE void clear();
-    Q_INVOKABLE QVariantList fieldSamples(const QString &fieldName) const;
-    Q_INVOKABLE QVariantList fieldSamplesFiltered(const QString &fieldName, double minX, double maxX, int pixelWidth) const;
-    Q_INVOKABLE QVariantMap  fieldMinMax(const QString &fieldName) const;
-    Q_INVOKABLE double fieldValueAt(const QString &fieldName, double timestampSeconds) const;
+    Q_INVOKABLE QVariantList fieldSamples(const QString& fieldName) const;
+    Q_INVOKABLE QVariantList fieldSamplesFiltered(const QString& fieldName, double minX, double maxX, int pixelWidth) const;
+    Q_INVOKABLE QVariantMap fieldMinMax(const QString& fieldName) const;
+    Q_INVOKABLE double fieldValueAt(const QString& fieldName, double timestampSeconds) const;
     Q_INVOKABLE QString modeAt(double timestampSeconds) const;
-    Q_INVOKABLE QString modeColor(const QString &modeName) const;
+    Q_INVOKABLE QString modeColor(const QString& modeName) const;
     Q_INVOKABLE QVariantList eventsNear(double timestampSeconds, double thresholdSeconds) const;
 
     /// Returns the GPS path as a list of QGeoCoordinate. The points carry their altitude (meters AMSL) when the
@@ -126,11 +126,11 @@ signals:
     void startTimeChanged();
     void parsingChanged();
     void parseProgressChanged();
-    void parseFileFinished(const QString &filePath, bool ok, const QString &errorMessage);
+    void parseFileFinished(const QString& filePath, bool ok, const QString& errorMessage);
 
 private:
-    void _setParseError(const QString &error);
-    void _applyResult(const struct LogParseResult &result);
+    void _setParseError(const QString& error);
+    void _applyResult(const struct LogParseResult& result);
 
     bool _parseComplete = false;
     QString _parseError;

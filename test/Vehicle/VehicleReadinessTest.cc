@@ -101,46 +101,30 @@ QList<VehicleReadinessTest::EvaluateCase> VehicleReadinessTest::_evaluateCases()
         {"libEventsCurrentModeBlocked", libEvents(takeoff | mission, all), result(false, true, true, Status::NotReady)},
         {"libEventsDisarmedIgnoresCanRun", libEvents(all, 0), result(true, true, true, Status::Ready)},
         {"libEventsArmedUsesCanRun", armed(libEvents(0, all)), result(true, true, true, Status::Ready)},
-        {"libEventsArmedMissionCannotRun", armed(libEvents(all, manual | takeoff)),
-         result(true, true, false, Status::Ready)},
-        {"libEventsArmedCurrentModeCannotRun", armed(libEvents(all, takeoff | mission)),
-         result(false, true, true, Status::NotReady)},
-        {"libEventsUnresolvedActionModesUseCurrent", modeGroups(libEvents(manual, 0), 0, -1, -1),
-         result(true, true, true, Status::Ready)},
-        {"libEventsUnresolvedCurrentMode", modeGroups(libEvents(all, all), -1, 1, 2),
-         result(false, true, true, Status::Unknown)},
-        {"libEventsUnresolvedCurrentAndActionModes", modeGroups(libEvents(all, all), -1, -1, -1),
-         result(false, false, false, Status::Unknown)},
-        {"libEventsModeGroupOutOfRange", modeGroups(libEvents(~0ull, ~0ull), 0, 64, 2),
-         result(true, false, true, Status::Ready)},
-        {"libEventsArmThenSwitchReady", armThenSwitch(libEvents(manual | takeoff, all)),
-         result(true, true, true, Status::Ready)},
-        {"libEventsArmThenSwitchArmModeBlocked", armThenSwitch(libEvents(manual | mission, all)),
-         result(true, false, false, Status::Ready)},
-        {"libEventsArmThenSwitchTargetCannotRun", armThenSwitch(libEvents(all, manual | takeoff)),
-         result(true, true, false, Status::Ready)},
-        {"libEventsArmedArmThenSwitchUsesTarget", armed(armThenSwitch(libEvents(0, mission))),
-         result(false, false, true, Status::NotReady)},
+        {"libEventsArmedMissionCannotRun", armed(libEvents(all, manual | takeoff)), result(true, true, false, Status::Ready)},
+        {"libEventsArmedCurrentModeCannotRun", armed(libEvents(all, takeoff | mission)), result(false, true, true, Status::NotReady)},
+        {"libEventsUnresolvedActionModesUseCurrent", modeGroups(libEvents(manual, 0), 0, -1, -1), result(true, true, true, Status::Ready)},
+        {"libEventsUnresolvedCurrentMode", modeGroups(libEvents(all, all), -1, 1, 2), result(false, true, true, Status::Unknown)},
+        {"libEventsUnresolvedCurrentAndActionModes", modeGroups(libEvents(all, all), -1, -1, -1), result(false, false, false, Status::Unknown)},
+        {"libEventsModeGroupOutOfRange", modeGroups(libEvents(~0ull, ~0ull), 0, 64, 2), result(true, false, true, Status::Ready)},
+        {"libEventsArmThenSwitchReady", armThenSwitch(libEvents(manual | takeoff, all)), result(true, true, true, Status::Ready)},
+        {"libEventsArmThenSwitchArmModeBlocked", armThenSwitch(libEvents(manual | mission, all)), result(true, false, false, Status::Ready)},
+        {"libEventsArmThenSwitchTargetCannotRun", armThenSwitch(libEvents(all, manual | takeoff)), result(true, true, false, Status::Ready)},
+        {"libEventsArmedArmThenSwitchUsesTarget", armed(armThenSwitch(libEvents(0, mission))), result(false, false, true, Status::NotReady)},
         {"waitingForSupportedReport", waitingForSupportedReport, result(false, false, false, Status::Unknown)},
         {"supportedReportWaitExpired", supportedReportWaitExpired, result(true, true, true, Status::Ready)},
         {"prearmCheckPassed", prearmCheck(true), result(true, true, true, Status::Ready)},
         {"prearmCheckFailed", prearmCheck(false), result(false, false, false, Status::NotReady)},
         {"sensorHealthReady", sensorHealth(true, true), result(true, true, true, Status::Ready)},
         {"sensorHealthUnhealthyNeverBlocks", sensorHealth(false, true), result(true, true, true, Status::NotReady)},
-        {"sensorHealthSetupIncompleteNeverBlocks", sensorHealth(true, false),
-         result(true, true, true, Status::NotReady)},
+        {"sensorHealthSetupIncompleteNeverBlocks", sensorHealth(true, false), result(true, true, true, Status::NotReady)},
         {"sensorHealthIgnoredWhenArmed", armed(sensorHealth(false, false)), result(true, true, true, Status::Ready)},
-        {"checklistBlocksDisarmed", checklistBlocking(libEvents(all, all)),
-         result(false, false, false, Status::NotReady)},
-        {"checklistIgnoredWhenArmed", checklistBlocking(armed(libEvents(all, all))),
-         result(true, true, true, Status::Ready)},
+        {"checklistBlocksDisarmed", checklistBlocking(libEvents(all, all)), result(false, false, false, Status::NotReady)},
+        {"checklistIgnoredWhenArmed", checklistBlocking(armed(libEvents(all, all))), result(true, true, true, Status::Ready)},
         {"syncingLocksOutReadyVehicle", syncing(libEvents(all, all)), result(false, false, false, Status::Syncing)},
-        {"syncingLocksOutArmedVehicle", syncing(armed(libEvents(all, all))),
-         result(false, false, false, Status::Syncing)},
-        {"syncingLocksOutWithoutHealthReport", syncing(prearmCheck(true)),
-         result(false, false, false, Status::Syncing)},
-        {"syncingOverridesChecklist", checklistBlocking(syncing(prearmCheck(true))),
-         result(false, false, false, Status::Syncing)},
+        {"syncingLocksOutArmedVehicle", syncing(armed(libEvents(all, all))), result(false, false, false, Status::Syncing)},
+        {"syncingLocksOutWithoutHealthReport", syncing(prearmCheck(true)), result(false, false, false, Status::Syncing)},
+        {"syncingOverridesChecklist", checklistBlocking(syncing(prearmCheck(true))), result(false, false, false, Status::Syncing)},
     };
 }
 
@@ -233,8 +217,7 @@ void VehicleReadinessPX4Test::_testCurrentModeIntentionRefreshesReadiness()
 
     QTemporaryDir metadataDir;
     QVERIFY(metadataDir.isValid());
-    const QString metadataFile =
-        writeMetadata(metadataDir.path(), heartbeatCustomMode, takeoffCustomMode, missionCustomMode);
+    const QString metadataFile = writeMetadata(metadataDir.path(), heartbeatCustomMode, takeoffCustomMode, missionCustomMode);
     QVERIFY(!metadataFile.isEmpty());
     vehicle->setEventsMetadata(MAV_COMP_ID_AUTOPILOT1, metadataFile);
 
@@ -248,9 +231,8 @@ void VehicleReadinessPX4Test::_testCurrentModeIntentionRefreshesReadiness()
     // CURRENT_MODE changes only the intended mode, so the displayed flight mode does not change
     const QString flightMode = vehicle->flightMode();
     mavlink_message_t currentMode{};
-    (void) mavlink_msg_current_mode_pack(static_cast<uint8_t>(mockLink()->vehicleId()), MAV_COMP_ID_AUTOPILOT1,
-                                         &currentMode, MAV_STANDARD_MODE_NON_STANDARD, heartbeatCustomMode,
-                                         takeoffCustomMode);
+    (void) mavlink_msg_current_mode_pack(
+        static_cast<uint8_t>(mockLink()->vehicleId()), MAV_COMP_ID_AUTOPILOT1, &currentMode, MAV_STANDARD_MODE_NON_STANDARD, heartbeatCustomMode, takeoffCustomMode);
     mockLink()->respondWithMavlinkMessage(currentMode);
     QVERIFY_TRUE_WAIT(vehicle->effectiveCustomMode() == takeoffCustomMode, TestTimeout::mediumMs());
     QCOMPARE(vehicle->flightMode(), flightMode);
@@ -279,8 +261,7 @@ void VehicleReadinessPX4Test::_testUnmappedModeMakesReadinessUnknown()
 
     QTemporaryDir metadataDir;
     QVERIFY(metadataDir.isValid());
-    const QString metadataFile =
-        writeMetadata(metadataDir.path(), heartbeatCustomMode, takeoffCustomMode, missionCustomMode);
+    const QString metadataFile = writeMetadata(metadataDir.path(), heartbeatCustomMode, takeoffCustomMode, missionCustomMode);
     QVERIFY(!metadataFile.isEmpty());
     vehicle->setEventsMetadata(MAV_COMP_ID_AUTOPILOT1, metadataFile);
 
@@ -292,12 +273,10 @@ void VehicleReadinessPX4Test::_testUnmappedModeMakesReadinessUnknown()
 
     // Switching to a mode the metadata does not cover must not keep the previous mode's readiness
     constexpr uint32_t unmappedCustomMode = 0xFFFF0000;
-    expectLogMessage("MAVLink.LibEvents.HealthAndArmingCheckReport", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Flight mode group not set")));
+    expectLogMessage("MAVLink.LibEvents.HealthAndArmingCheckReport", QtWarningMsg, QRegularExpression(QStringLiteral("Flight mode group not set")));
     mavlink_message_t currentMode{};
-    (void) mavlink_msg_current_mode_pack(static_cast<uint8_t>(mockLink()->vehicleId()), MAV_COMP_ID_AUTOPILOT1,
-                                         &currentMode, MAV_STANDARD_MODE_NON_STANDARD, heartbeatCustomMode,
-                                         unmappedCustomMode);
+    (void) mavlink_msg_current_mode_pack(
+        static_cast<uint8_t>(mockLink()->vehicleId()), MAV_COMP_ID_AUTOPILOT1, &currentMode, MAV_STANDARD_MODE_NON_STANDARD, heartbeatCustomMode, unmappedCustomMode);
     mockLink()->respondWithMavlinkMessage(currentMode);
     QVERIFY_TRUE_WAIT(readiness->status() == VehicleReadiness::Status::Unknown, TestTimeout::mediumMs());
     verifyExpectedLogMessage();
@@ -328,8 +307,7 @@ void VehicleReadinessPX4Test::_testMissingHealthReportFallsBack()
     QVERIFY(!readiness->canArm());
 
     // Rather than waiting forever it falls back to the other sources, which allow every action on MockLink
-    expectLogMessage("Vehicle.VehicleReadiness", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("No health and arming check report received")));
+    expectLogMessage("Vehicle.VehicleReadiness", QtWarningMsg, QRegularExpression(QStringLiteral("No health and arming check report received")));
     readiness->_healthReportWaitTimer.start(0);
     QVERIFY_TRUE_WAIT(readiness->canArm(), TestTimeout::mediumMs());
     verifyExpectedLogMessage();
@@ -352,10 +330,8 @@ void VehicleReadinessPX4Test::_testLockedOutDuringInitialConnect()
     std::optional<VehicleReadiness::Result> resultWhenAdded;
     std::optional<VehicleReadiness::Result> overriddenResultWhenAdded;
     const auto readinessResult = [](const VehicleReadiness& readiness) {
-        return VehicleReadiness::Result{.canArm = readiness.canArm(),
-                                        .canTakeoff = readiness.canTakeoff(),
-                                        .canStartMission = readiness.canStartMission(),
-                                        .status = readiness.status()};
+        return VehicleReadiness::Result{
+            .canArm = readiness.canArm(), .canTakeoff = readiness.canTakeoff(), .canStartMission = readiness.canStartMission(), .status = readiness.status()};
     };
     // The setArmed values a joystick passes on to the vehicle for a sequence of Arm (true) / Disarm (false) presses
     const auto joystickArmRequests = [](Vehicle* vehicle, const QList<bool>& presses) {
@@ -479,8 +455,7 @@ void VehicleReadinessPX4Test::_testHealthReportReadiness()
 
     QTemporaryDir metadataDir;
     QVERIFY(metadataDir.isValid());
-    const QString metadataFile =
-        writeMetadata(metadataDir.path(), currentCustomMode, takeoffCustomMode, missionCustomMode);
+    const QString metadataFile = writeMetadata(metadataDir.path(), currentCustomMode, takeoffCustomMode, missionCustomMode);
     QVERIFY(!metadataFile.isEmpty());
     vehicle->setEventsMetadata(MAV_COMP_ID_AUTOPILOT1, metadataFile);
     QVERIFY(vehicle->healthAndArmingChecksSupported(MAV_COMP_ID_AUTOPILOT1));
@@ -604,8 +579,7 @@ void VehicleReadinessAPMTest::_testHealthReportUsesArduPilotActionModes()
     sendReport(modeGroupBit(ManualModeGroup) | modeGroupBit(guidedModeGroup), AllModeGroups);
     QVERIFY_TRUE_WAIT(readiness->canTakeoff() && readiness->canStartMission(), TestTimeout::mediumMs());
 
-    sendReport(modeGroupBit(ManualModeGroup) | modeGroupBit(guidedModeGroup),
-               AllModeGroups & ~modeGroupBit(autoModeGroup));
+    sendReport(modeGroupBit(ManualModeGroup) | modeGroupBit(guidedModeGroup), AllModeGroups & ~modeGroupBit(autoModeGroup));
     QVERIFY_TRUE_WAIT(!readiness->canStartMission(), TestTimeout::mediumMs());
     QVERIFY(readiness->canTakeoff());
 

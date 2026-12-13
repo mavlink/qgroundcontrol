@@ -1,15 +1,17 @@
 #include "ComponentInformationCache.h"
+
+#include <QtCore/QDirIterator>
+#include <QtCore/QFile>
+#include <QtCore/QStandardPaths>
+
 #include "QGCFileHelper.h"
 #include "QGCLoggingCategory.h"
-
-#include <QtCore/QFile>
-#include <QtCore/QDirIterator>
-#include <QtCore/QStandardPaths>
 
 QGC_LOGGING_CATEGORY(ComponentInformationCacheLog, "ComponentInformation.ComponentInformationCache")
 
 ComponentInformationCache::ComponentInformationCache(const QDir& path, int maxNumFiles)
-    : _path(path), _maxNumFiles(maxNumFiles)
+    : _path(path)
+    , _maxNumFiles(maxNumFiles)
 {
     initializeDirectory();
 }
@@ -23,15 +25,15 @@ ComponentInformationCache& ComponentInformationCache::defaultInstance()
 
 QString ComponentInformationCache::metaFileName(const QString& fileTag)
 {
-    return _path.filePath(fileTag+_metaExtension);
+    return _path.filePath(fileTag + _metaExtension);
 }
 
 QString ComponentInformationCache::dataFileName(const QString& fileTag)
 {
-    return _path.filePath(fileTag+_cacheExtension);
+    return _path.filePath(fileTag + _cacheExtension);
 }
 
-QString ComponentInformationCache::access(const QString &fileTag)
+QString ComponentInformationCache::access(const QString& fileTag)
 {
     QFile meta(metaFileName(fileTag));
     QFile data(dataFileName(fileTag));
@@ -46,11 +48,11 @@ QString ComponentInformationCache::access(const QString &fileTag)
     Meta m{};
     AccessCounterType previousCounter = -1;
     if (meta.open(QIODevice::ReadWrite)) {
-        if (meta.read((char*)&m, sizeof(m)) == sizeof(m)) {
+        if (meta.read((char*) &m, sizeof(m)) == sizeof(m)) {
             previousCounter = m.accessCounter;
             m.accessCounter = _nextAccessCounter;
             meta.seek(0);
-            if (meta.write((const char*)&m, sizeof(m)) != sizeof(m)) {
+            if (meta.write((const char*) &m, sizeof(m)) != sizeof(m)) {
                 qCWarning(ComponentInformationCacheLog) << "Meta write failed" << meta.fileName() << meta.errorString();
             }
         } else {
@@ -68,7 +70,7 @@ QString ComponentInformationCache::access(const QString &fileTag)
     return data.fileName();
 }
 
-QString ComponentInformationCache::insert(const QString &fileTag, const QString &fileName)
+QString ComponentInformationCache::insert(const QString& fileTag, const QString& fileName)
 {
     QFile meta(metaFileName(fileTag));
     QFile data(dataFileName(fileTag));
@@ -95,7 +97,7 @@ QString ComponentInformationCache::insert(const QString &fileTag, const QString 
     Meta m{};
     m.accessCounter = _nextAccessCounter;
     if (meta.open(QIODevice::WriteOnly)) {
-        if (meta.write((const char*)&m, sizeof(m)) != sizeof(m)) {
+        if (meta.write((const char*) &m, sizeof(m)) != sizeof(m)) {
             qCWarning(ComponentInformationCacheLog) << "Meta write failed" << meta.fileName() << meta.errorString();
         }
         meta.close();
@@ -124,7 +126,7 @@ void ComponentInformationCache::initializeDirectory()
 
         if (path.endsWith(_metaExtension)) {
             QFile meta(path);
-            QFile data(path.mid(0, path.length()-strlen(_metaExtension))+_cacheExtension);
+            QFile data(path.mid(0, path.length() - strlen(_metaExtension)) + _cacheExtension);
             bool validationFailed = false;
             if (!data.exists()) {
                 validationFailed = true;
@@ -135,7 +137,7 @@ void ComponentInformationCache::initializeDirectory()
             const uint32_t expectedMagic = m.magic;
             const uint32_t expectedVersion = m.version;
             if (meta.open(QIODevice::ReadOnly)) {
-                if (meta.read((char*)&m, sizeof(m)) == sizeof(m)) {
+                if (meta.read((char*) &m, sizeof(m)) == sizeof(m)) {
                     if (m.magic != expectedMagic || m.version != expectedVersion) {
                         validationFailed = true;
                     }
@@ -154,7 +156,7 @@ void ComponentInformationCache::initializeDirectory()
             } else {
                 // extract the tag
                 QString tag = it.fileName();
-                tag = tag.mid(0, tag.length()-strlen(_metaExtension));
+                tag = tag.mid(0, tag.length() - strlen(_metaExtension));
                 _cachedFiles[m.accessCounter] = tag;
 
                 qCDebug(ComponentInformationCacheLog) << "Found cached file:counter" << meta.fileName() << m.accessCounter;

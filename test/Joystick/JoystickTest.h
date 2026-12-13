@@ -1,8 +1,8 @@
 #pragma once
 
-#include <QtCore/QMap>
-
 #include <memory>
+
+#include <QtCore/QMap>
 
 #include "Joystick.h"
 #include "UnitTest.h"
@@ -95,7 +95,7 @@ private slots:
 private:
     JoystickSDL* _findJoystickByInstanceId(int instanceId);
     void _pumpEvents();
-    static void _seedButtonActionSetting(const QString &joystickName, int buttonIndex, const QString &actionName);
+    static void _seedButtonActionSetting(const QString& joystickName, int buttonIndex, const QString& actionName);
     static void _seedRawJoystickSetting(const QString& joystickName, bool rawJoystick);
 
     std::unique_ptr<MockJoystick> _mockJoystick;

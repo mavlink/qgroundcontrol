@@ -34,13 +34,11 @@ void PX4SerialPortsUITest::_inUseFilterHidesUnusedPorts()
                         QVERIFY(summary);
                         const auto [visibleRows, totalRows] = countRows(QStringLiteral("ports_port_"));
                         QVERIFY(visibleRows < totalRows);
-                        QCOMPARE(summary->property("text").toString(),
-                                 QStringLiteral("Showing %1 of %2 ports.").arg(visibleRows).arg(totalRows));
+                        QCOMPARE(summary->property("text").toString(), QStringLiteral("Showing %1 of %2 ports.").arg(visibleRows).arg(totalRows));
 
                         QVERIFY(QMetaObject::invokeMethod(filterBar, "activated", Q_ARG(int, 0)));
                         QTRY_VERIFY(findVisibleItem(_rootItem, telem2, 0));
-                        QCOMPARE(summary->property("text").toString(),
-                                 QStringLiteral("Showing all %1 ports.").arg(totalRows));
+                        QCOMPARE(summary->property("text").toString(), QStringLiteral("Showing all %1 ports.").arg(totalRows));
 
                         QVERIFY(QMetaObject::invokeMethod(filterBar, "activated", Q_ARG(int, 1)));
                         QTRY_VERIFY(!findVisibleItem(_rootItem, telem2, 0));

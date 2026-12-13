@@ -20,6 +20,7 @@
 using namespace std::chrono_literals;
 
 namespace {
+
 QGeoPositionInfo position()
 {
     QGeoPositionInfo result(QGeoCoordinate(0, 0, 500), QDateTime::fromMSecsSinceEpoch(1000));
@@ -48,8 +49,7 @@ void GPSSourceHealthTest::_normalizesObservation_data()
     QTest::addColumn<bool>("altitude");
     QTest::addColumn<bool>("heading");
     QTest::newRow("origin-and-old-receiver-clock") << position() << true << true << true;
-    const auto row = [](const char* name, QGeoPositionInfo::Attribute attribute, double value, bool usable,
-                        bool altitude, bool heading) {
+    const auto row = [](const char* name, QGeoPositionInfo::Attribute attribute, double value, bool usable, bool altitude, bool heading) {
         auto fix = position();
         fix.setAttribute(attribute, value);
         QTest::newRow(name) << fix << usable << altitude << heading;
@@ -129,8 +129,7 @@ void GPSSourceHealthTest::_logsOnlyHealthTransitions()
     const auto logCount = [&] { return GPSTest::debugMessages(category).size(); };
     const auto initialCount = logCount();
 
-    expectLogMessage("GPS.Core.GPSSourceHealth", QtDebugMsg,
-                     QRegularExpression(QStringLiteral("Position health changed:.*NoData.*Usable")));
+    expectLogMessage("GPS.Core.GPSSourceHealth", QtDebugMsg, QRegularExpression(QStringLiteral("Position health changed:.*NoData.*Usable")));
     health.updateObservation(observation(position(), scheduler, 60));
     verifyExpectedLogMessage();
     QCOMPARE(logCount(), initialCount + 1);
@@ -143,24 +142,20 @@ void GPSSourceHealthTest::_logsOnlyHealthTransitions()
     QCOMPARE(changed.size(), 4);
     QCOMPARE(health._observation().position.coordinate().latitude(), 49.123456);
 
-    expectLogMessage("GPS.Core.GPSSourceHealth", QtDebugMsg,
-                     QRegularExpression(QStringLiteral("Position health changed:.*Usable.*Stale")));
+    expectLogMessage("GPS.Core.GPSSourceHealth", QtDebugMsg, QRegularExpression(QStringLiteral("Position health changed:.*Usable.*Stale")));
     health.setFreshnessTimeout(50ms);
     verifyExpectedLogMessage();
     QCOMPARE(health.state(), GPSSourceHealth::State::Stale);
     QCOMPARE(logCount(), initialCount + 2);
-    expectLogMessage("GPS.Core.GPSSourceHealth", QtDebugMsg,
-                     QRegularExpression(QStringLiteral("Position health changed:.*Stale.*Usable")));
+    expectLogMessage("GPS.Core.GPSSourceHealth", QtDebugMsg, QRegularExpression(QStringLiteral("Position health changed:.*Stale.*Usable")));
     health.updateObservation(observation(position(), scheduler));
     verifyExpectedLogMessage();
     QCOMPARE(logCount(), initialCount + 3);
-    expectLogMessage("GPS.Core.GPSSourceHealth", QtDebugMsg,
-                     QRegularExpression(QStringLiteral("Position health changed:.*Usable.*Invalid")));
+    expectLogMessage("GPS.Core.GPSSourceHealth", QtDebugMsg, QRegularExpression(QStringLiteral("Position health changed:.*Usable.*Invalid")));
     health.invalidatePosition();
     verifyExpectedLogMessage();
     QCOMPARE(logCount(), initialCount + 4);
-    expectLogMessage("GPS.Core.GPSSourceHealth", QtDebugMsg,
-                     QRegularExpression(QStringLiteral("Position health changed:.*Invalid.*NoData")));
+    expectLogMessage("GPS.Core.GPSSourceHealth", QtDebugMsg, QRegularExpression(QStringLiteral("Position health changed:.*Invalid.*NoData")));
     health.reset();
     verifyExpectedLogMessage();
     QCOMPARE(logCount(), initialCount + 5);
@@ -313,8 +308,7 @@ void GPSSourceHealthTest::_consumerPolicies()
     }
     QCOMPARE(accepted->position.hasAttribute(QGeoPositionInfo::Direction), courseAvailable);
     QCOMPARE(accepted->position.hasAttribute(QGeoPositionInfo::DirectionAccuracy), courseAvailable);
-    QCOMPARE(accepted->altitudeDatum, use == GPSObservation::PositionUse::RemoteID ? GPSAltitudeDatum::Ellipsoid
-                                                                                   : GPSAltitudeDatum::MeanSeaLevel);
+    QCOMPARE(accepted->altitudeDatum, use == GPSObservation::PositionUse::RemoteID ? GPSAltitudeDatum::Ellipsoid : GPSAltitudeDatum::MeanSeaLevel);
     // Projections keep the satellites and dilution GGA reports.
     QCOMPARE(accepted->satellitesUsed, observation.satellitesUsed);
     QCOMPARE(accepted->horizontalDop, observation.horizontalDop);
@@ -364,16 +358,11 @@ void GPSSourceHealthTest::_remoteIdDatum_data()
     QTest::addColumn<GPSAltitudeDatum>("expectedDatum");
     // Without an ellipsoid height the altitude keeps its datum, which Remote ID checks.
     QTest::newRow("unknown") << GPSAltitudeDatum::Unknown << 500.0 << qQNaN() << 500.0 << GPSAltitudeDatum::Unknown;
-    QTest::newRow("msl-without-geoid") << GPSAltitudeDatum::MeanSeaLevel << 500.0 << qQNaN() << 500.0
-                                       << GPSAltitudeDatum::MeanSeaLevel;
-    QTest::newRow("msl-with-ellipsoid") << GPSAltitudeDatum::MeanSeaLevel << 500.0 << 550.0 << 550.0
-                                        << GPSAltitudeDatum::Ellipsoid;
-    QTest::newRow("ellipsoid-coordinate")
-        << GPSAltitudeDatum::Ellipsoid << 550.0 << qQNaN() << 550.0 << GPSAltitudeDatum::Ellipsoid;
-    QTest::newRow("ellipsoid-only") << GPSAltitudeDatum::MeanSeaLevel << qQNaN() << 550.0 << 550.0
-                                    << GPSAltitudeDatum::Ellipsoid;
-    QTest::newRow("nonfinite-ellipsoid") << GPSAltitudeDatum::Ellipsoid << qInf() << qQNaN() << qQNaN()
-                                         << GPSAltitudeDatum::Unknown;
+    QTest::newRow("msl-without-geoid") << GPSAltitudeDatum::MeanSeaLevel << 500.0 << qQNaN() << 500.0 << GPSAltitudeDatum::MeanSeaLevel;
+    QTest::newRow("msl-with-ellipsoid") << GPSAltitudeDatum::MeanSeaLevel << 500.0 << 550.0 << 550.0 << GPSAltitudeDatum::Ellipsoid;
+    QTest::newRow("ellipsoid-coordinate") << GPSAltitudeDatum::Ellipsoid << 550.0 << qQNaN() << 550.0 << GPSAltitudeDatum::Ellipsoid;
+    QTest::newRow("ellipsoid-only") << GPSAltitudeDatum::MeanSeaLevel << qQNaN() << 550.0 << 550.0 << GPSAltitudeDatum::Ellipsoid;
+    QTest::newRow("nonfinite-ellipsoid") << GPSAltitudeDatum::Ellipsoid << qInf() << qQNaN() << qQNaN() << GPSAltitudeDatum::Unknown;
 }
 
 void GPSSourceHealthTest::_remoteIdDatum()

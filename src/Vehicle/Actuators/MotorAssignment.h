@@ -1,13 +1,13 @@
 #pragma once
 
-#include "VehicleTypes.h"
-#include "MAVLinkMessageType.h"
-#include "MAVLinkEnums.h"
-#include "QGCMAVLinkTypes.h"
-
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtCore/QTimer>
+
+#include "MAVLinkEnums.h"
+#include "MAVLinkMessageType.h"
+#include "QGCMAVLinkTypes.h"
+#include "VehicleTypes.h"
 
 class Fact;
 class QmlObjectListModel;
@@ -56,20 +56,21 @@ private slots:
 
 private:
     static constexpr int _spinTimeoutDefaultSec = 1000;
-    static constexpr int _spinTimeoutHighSec = 3000; ///< wait a bit longer after assigning motors, so ESCs can initialize
+    static constexpr int _spinTimeoutHighSec = 3000;  ///< wait a bit longer after assigning motors, so ESCs can initialize
 
     static void ackHandlerEntry(void* resultHandlerData, int compId, const mavlink_command_ack_t& ack, VehicleTypes::MavCmdResultFailureCode_t failureCode);
     void ackHandler(MAV_RESULT commandResult, VehicleTypes::MavCmdResultFailureCode_t failureCode);
     void sendMavlinkRequest(int function, float value);
 
-    enum class State {
+    enum class State
+    {
         Idle,
         Init,
         Running
     };
 
     Vehicle* _vehicle{nullptr};
-    QmlObjectListModel* _actuators{nullptr}; ///< list of ActuatorOutput*
+    QmlObjectListModel* _actuators{nullptr};  ///< list of ActuatorOutput*
 
     int _selectedActuatorIdx{-1};
     int _firstMotorsFunction{};
@@ -81,5 +82,5 @@ private:
     QList<int> _selectedMotors{};
     bool _commandInProgress{false};
     QList<QList<Fact*>> _functionFacts;
-    QString _message; ///< current message to show to the user after initializing
+    QString _message;  ///< current message to show to the user after initializing
 };

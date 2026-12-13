@@ -38,16 +38,14 @@ void QGCCameraManagerTest::_testCameraList()
 void QGCCameraManagerTest::_testLostCameraCleanupWithPendingRequest()
 {
     TestFixtures::MavCommandAckTimeoutFixture shortAckTimeout;
-    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg,
-                     QRegularExpression("Giving up sending command after max retries:"));
+    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, QRegularExpression("Giving up sending command after max retries:"));
 
     // Enable camera manager debug logging: the failure handlers log CameraStruct
     // fields, widening the use-after-free reads for ASan to catch. Scoped so the
     // process-global filter rules are restored even on early test failure.
     const QByteArray oldLoggingRules = qgetenv("QT_LOGGING_RULES");
     QLoggingCategory::setFilterRules(QStringLiteral("Camera.QGCCameraManager.debug=true"));
-    const auto restoreLoggingRules =
-        qScopeGuard([oldLoggingRules]() { QLoggingCategory::setFilterRules(QString::fromUtf8(oldLoggingRules)); });
+    const auto restoreLoggingRules = qScopeGuard([oldLoggingRules]() { QLoggingCategory::setFilterRules(QString::fromUtf8(oldLoggingRules)); });
 
     // Ensure MockLink never responds to the camera info request so it stays pending
     // and eventually times out.
@@ -56,19 +54,18 @@ void QGCCameraManagerTest::_testLostCameraCleanupWithPendingRequest()
     // Inject a camera component heartbeat. The camera manager creates a CameraStruct
     // and immediately requests CAMERA_INFORMATION with the struct as handler data.
     mavlink_message_t msg{};
-    (void) mavlink_msg_heartbeat_pack_chan(vehicle()->id(), MAV_COMP_ID_CAMERA, mockLink()->mavlinkChannel(), &msg,
-                                           MAV_TYPE_CAMERA, MAV_AUTOPILOT_INVALID,
-                                           0,  // base_mode
-                                           0,  // custom_mode
-                                           MAV_STATE_ACTIVE);
+    (void) mavlink_msg_heartbeat_pack_chan(
+        vehicle()->id(), MAV_COMP_ID_CAMERA, mockLink()->mavlinkChannel(), &msg, MAV_TYPE_CAMERA, MAV_AUTOPILOT_INVALID,
+        0,  // base_mode
+        0,  // custom_mode
+        MAV_STATE_ACTIVE);
     mockLink()->respondWithMavlinkMessage(msg);
 
     QGCCameraManager* cameraManager = vehicle()->cameraManager();
     QVERIFY(cameraManager);
 
     QTRY_VERIFY_WITH_TIMEOUT(cameraManager->findCameraStruct(MAV_COMP_ID_CAMERA) != nullptr, TestTimeout::longMs());
-    QTRY_VERIFY_WITH_TIMEOUT(vehicle()->isMavCommandPending(MAV_COMP_ID_CAMERA, MAV_CMD_REQUEST_MESSAGE),
-                             TestTimeout::longMs());
+    QTRY_VERIFY_WITH_TIMEOUT(vehicle()->isMavCommandPending(MAV_COMP_ID_CAMERA, MAV_CMD_REQUEST_MESSAGE), TestTimeout::longMs());
 
     // Mimic the lost-camera cleanup in _checkForLostCameras() while the camera info
     // request is still pending in the MavCommandQueue.
@@ -80,8 +77,7 @@ void QGCCameraManagerTest::_testLostCameraCleanupWithPendingRequest()
     // handler dereferenced the freed CameraStruct (issue #13251 crash 1) — detected
     // by the CI ASan job. With the fix, the handler resolves the compId via the
     // manager-owned request context, finds the camera gone, and bails out.
-    QTRY_VERIFY_WITH_TIMEOUT(!vehicle()->isMavCommandPending(MAV_COMP_ID_CAMERA, MAV_CMD_REQUEST_MESSAGE),
-                             TestTimeout::longMs());
+    QTRY_VERIFY_WITH_TIMEOUT(!vehicle()->isMavCommandPending(MAV_COMP_ID_CAMERA, MAV_CMD_REQUEST_MESSAGE), TestTimeout::longMs());
 }
 
 /// The Fly View's camera controls read the current camera, and a camera that is deleted reads as null to them: they
@@ -89,8 +85,7 @@ void QGCCameraManagerTest::_testLostCameraCleanupWithPendingRequest()
 void QGCCameraManagerTest::_testLostCurrentCameraIsAnnounced()
 {
     // Nothing answers what the vehicle asks of the camera.
-    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg,
-                     QRegularExpression("Giving up sending command after max retries:"));
+    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg, QRegularExpression("Giving up sending command after max retries:"));
 
     QGCCameraManager* const cameraManager = vehicle()->cameraManager();
     QVERIFY(cameraManager);
@@ -99,8 +94,8 @@ void QGCCameraManagerTest::_testLostCurrentCameraIsAnnounced()
 
     // A camera appears: one heartbeat, and its answer to the request for its information.
     mavlink_message_t heartbeat{};
-    (void) mavlink_msg_heartbeat_pack_chan(vehicle()->id(), MAV_COMP_ID_CAMERA, mockLink()->mavlinkChannel(),
-                                           &heartbeat, MAV_TYPE_CAMERA, MAV_AUTOPILOT_INVALID, 0, 0, MAV_STATE_ACTIVE);
+    (void) mavlink_msg_heartbeat_pack_chan(
+        vehicle()->id(), MAV_COMP_ID_CAMERA, mockLink()->mavlinkChannel(), &heartbeat, MAV_TYPE_CAMERA, MAV_AUTOPILOT_INVALID, 0, 0, MAV_STATE_ACTIVE);
     mockLink()->respondWithMavlinkMessage(heartbeat);
     QTRY_VERIFY_WITH_TIMEOUT(cameraManager->findCameraStruct(MAV_COMP_ID_CAMERA) != nullptr, TestTimeout::longMs());
 
@@ -109,8 +104,7 @@ void QGCCameraManagerTest::_testLostCurrentCameraIsAnnounced()
     (void) qstrncpy(reinterpret_cast<char*>(information.model_name), "Test camera", sizeof(information.model_name));
     information.flags = CAMERA_CAP_FLAGS_CAPTURE_IMAGE;
     mavlink_message_t informationMessage{};
-    (void) mavlink_msg_camera_information_encode_chan(vehicle()->id(), MAV_COMP_ID_CAMERA, mockLink()->mavlinkChannel(),
-                                                      &informationMessage, &information);
+    (void) mavlink_msg_camera_information_encode_chan(vehicle()->id(), MAV_COMP_ID_CAMERA, mockLink()->mavlinkChannel(), &informationMessage, &information);
     mockLink()->respondWithMavlinkMessage(informationMessage);
     QTRY_VERIFY_WITH_TIMEOUT(cameraManager->currentCameraInstance() != standIn, TestTimeout::longMs());
     QCOMPARE(cameraManager->currentCamera(), 0);

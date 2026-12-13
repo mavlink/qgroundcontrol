@@ -70,7 +70,8 @@ public:
 
 constexpr GPSReceiverFamily UBX_STREAM_FAMILY{
     .type = GPSType::ublox,
-    .stream = {.framers = GPSFrameKind::UBX | GPSFrameKind::RTCM3, .enabled = GPSFrameKind::UBX | GPSFrameKind::RTCM3}};
+    .stream = {.framers = GPSFrameKind::UBX | GPSFrameKind::RTCM3, .enabled = GPSFrameKind::UBX | GPSFrameKind::RTCM3},
+};
 
 }  // namespace
 

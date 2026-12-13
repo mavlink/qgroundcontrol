@@ -7,7 +7,7 @@ class APMRemoteSupportComponent : public VehicleComponent
     Q_OBJECT
 
 public:
-    explicit APMRemoteSupportComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot, QObject *parent = nullptr);
+    explicit APMRemoteSupportComponent(Vehicle* vehicle, AutoPilotPlugin* autopilot, QObject* parent = nullptr);
 
     QStringList setupCompleteChangedTriggerList() const final { return QStringList(); }
 

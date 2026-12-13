@@ -1,9 +1,10 @@
 #pragma once
 
-#include <gst/video/video.h>
 #include <memory>
 #include <string>
 #include <utility>
+
+#include <gst/video/video.h>
 
 #include <QtCore/QString>
 #include <QtGui/QColor>
@@ -17,8 +18,9 @@
 
 #if defined(QGC_HAS_GST_DMABUF_GPU_PATH)
 #include <cerrno>
-#include <gst/allocators/gstdmabuf.h>
 #include <poll.h>
+
+#include <gst/allocators/gstdmabuf.h>
 #endif
 
 class QRhi;
@@ -48,10 +50,7 @@ public:
 
     QMatrix4x4 externalTextureMatrix() const override { return _buffer->externalTextureMatrix(); }
 
-    QVideoFrameTexturesUPtr mapTextures(QRhi& rhi, QVideoFrameTexturesUPtr& oldTextures) override
-    {
-        return _buffer->mapTextures(rhi, oldTextures);
-    }
+    QVideoFrameTexturesUPtr mapTextures(QRhi& rhi, QVideoFrameTexturesUPtr& oldTextures) override { return _buffer->mapTextures(rhi, oldTextures); }
 
     void initTextureConverter(QRhi& rhi) override { _buffer->initTextureConverter(rhi); }
 
@@ -74,20 +73,13 @@ inline QImage cpuImage(const QVideoFrame& frame)
 inline QString firstImageMismatch(const QImage& actual, const QImage& expected, int tolerance, int edgeRadius = 0)
 {
     if (actual.isNull() || expected.isNull()) {
-        return QStringLiteral("no image (actual null: %1, expected null: %2)")
-            .arg(actual.isNull())
-            .arg(expected.isNull());
+        return QStringLiteral("no image (actual null: %1, expected null: %2)").arg(actual.isNull()).arg(expected.isNull());
     }
     if (actual.size() != expected.size()) {
-        return QStringLiteral("size %1x%2, expected %3x%4")
-            .arg(actual.width())
-            .arg(actual.height())
-            .arg(expected.width())
-            .arg(expected.height());
+        return QStringLiteral("size %1x%2, expected %3x%4").arg(actual.width()).arg(actual.height()).arg(expected.width()).arg(expected.height());
     }
     const auto close = [tolerance](const QColor& a, const QColor& b) {
-        return (qAbs(a.red() - b.red()) <= tolerance) && (qAbs(a.green() - b.green()) <= tolerance) &&
-               (qAbs(a.blue() - b.blue()) <= tolerance);
+        return (qAbs(a.red() - b.red()) <= tolerance) && (qAbs(a.green() - b.green()) <= tolerance) && (qAbs(a.blue() - b.blue()) <= tolerance);
     };
     const auto nearEdge = [&expected, &close, edgeRadius](int x, int y, const QColor& want) {
         for (int ny = qMax(0, y - edgeRadius); ny <= qMin(expected.height() - 1, y + edgeRadius); ++ny) {
@@ -146,8 +138,7 @@ struct VaFramePair
 /// those of @p drmCaps, the DMA_DRM caps an importer offers (usually a tiled one), and downloaded to system memory as
 /// @p cpuFormat, the reference. A frame sampled with the wrong pitch, plane offset, plane format or tiling shows in
 /// the bars. Skips the test where this host's VA driver can't; @p frames then holds no sample.
-inline void pullVaFramePair(VaFramePair& frames, const QString& source, const QString& producer, std::string drmCaps,
-                            GstVideoFormat cpuFormat)
+inline void pullVaFramePair(VaFramePair& frames, const QString& source, const QString& producer, std::string drmCaps, GstVideoFormat cpuFormat)
 {
     drmCaps.resize(drmCaps.find_last_not_of("; ") + 1);
     TestPipeline& pipeline = frames.pipeline;
@@ -161,8 +152,7 @@ inline void pullVaFramePair(VaFramePair& frames, const QString& source, const QS
     QVERIFY(gpuCaps);
     g_object_set(pipeline.element("gpucaps").get(), "caps", gpuCaps.get(), nullptr);
     // VA hands out DMA_DRM memory only to a peer that takes GstVideoMeta, as qgcqvideosink does.
-    const GStreamer::GstPadPtr gpuPad =
-        GStreamer::adoptPad(gst_element_get_static_pad(pipeline.element("gpu").get(), "sink"));
+    const GStreamer::GstPadPtr gpuPad = GStreamer::adoptPad(gst_element_get_static_pad(pipeline.element("gpu").get(), "sink"));
     QVERIFY(gpuPad);
     GStreamer::PadProbe allocationProbe;
     QVERIFY(allocationProbe.add(
@@ -181,16 +171,14 @@ inline void pullVaFramePair(VaFramePair& frames, const QString& source, const QS
     }
     const QString failure = pipeline.runToEos();
     if (!failure.isEmpty()) {
-        QSKIP(qPrintable(QStringLiteral("VA driver can't produce the offered layouts (%1): %2")
-                             .arg(QString::fromStdString(drmCaps), failure)));
+        QSKIP(qPrintable(QStringLiteral("VA driver can't produce the offered layouts (%1): %2").arg(QString::fromStdString(drmCaps), failure)));
     }
     SamplePtr gpu = pipeline.lastSample("gpu");
     SamplePtr cpu = pipeline.lastSample("cpu");
     QVERIFY(gpu && cpu);
     // The importer waits 100 ms for the driver to finish a frame, then shows it some other way. A busy GPU takes
     // longer over a postprocessor's frame, and these tests are about the frame's layout, not about that wait.
-    QVERIFY2(waitForDmaBufWrites(gst_sample_get_buffer(gpu.get()), TestTimeout::mediumMs()),
-             "the VA driver did not finish writing the frame");
+    QVERIFY2(waitForDmaBufWrites(gst_sample_get_buffer(gpu.get()), TestTimeout::mediumMs()), "the VA driver did not finish writing the frame");
     frames.gpu = std::move(gpu);
     frames.cpu = std::move(cpu);
 }

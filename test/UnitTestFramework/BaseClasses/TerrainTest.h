@@ -23,7 +23,9 @@ public:
     /// Region with constant 10m terrain elevation
     struct Flat10Region : public QGeoRectangle
     {
-        explicit Flat10Region(const QGeoRectangle& region) : QGeoRectangle(region) {}
+        explicit Flat10Region(const QGeoRectangle& region)
+            : QGeoRectangle(region)
+        {}
 
         static constexpr double amslElevation = 10.;
     };
@@ -33,7 +35,9 @@ public:
     /// Region with a linear west to east slope raising at a rate of 100 meters per kilometer (-100m to 1000m)
     struct LinearSlopeRegion : public QGeoRectangle
     {
-        explicit LinearSlopeRegion(const QGeoRectangle& region) : QGeoRectangle(region) {}
+        explicit LinearSlopeRegion(const QGeoRectangle& region)
+            : QGeoRectangle(region)
+        {}
 
         static constexpr double minAMSLElevation = -100.;
         static constexpr double maxAMSLElevation = 1000.;
@@ -45,7 +49,9 @@ public:
     /// Region with a hill (top half of a sphere) in the center.
     struct HillRegion : public QGeoRectangle
     {
-        explicit HillRegion(const QGeoRectangle& region) : QGeoRectangle(region) {}
+        explicit HillRegion(const QGeoRectangle& region)
+            : QGeoRectangle(region)
+        {}
 
         /// Sphere radius in meters (also the hill's peak height)
         static constexpr double radiusMts = 360.;
@@ -80,10 +86,7 @@ public:
     static const UnitTestTerrainData::Flat10Region& flat10Region() { return UnitTestTerrainData::flat10Region; }
 
     /// Access to linear slope region
-    static const UnitTestTerrainData::LinearSlopeRegion& linearSlopeRegion()
-    {
-        return UnitTestTerrainData::linearSlopeRegion;
-    }
+    static const UnitTestTerrainData::LinearSlopeRegion& linearSlopeRegion() { return UnitTestTerrainData::linearSlopeRegion; }
 
     /// Access to hill region
     static const UnitTestTerrainData::HillRegion& hillRegion() { return UnitTestTerrainData::hillRegion; }

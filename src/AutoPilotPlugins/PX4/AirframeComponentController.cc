@@ -1,17 +1,18 @@
-#include "QmlObjectListModel.h"
 #include "AirframeComponentController.h"
-#include <QtGui/QGuiApplication>
-#include "AirframeComponentAirframes.h"
-#include "MultiVehicleManager.h"
-#include "AppMessages.h"
-#include "LinkManager.h"
-#include "Fact.h"
-#include "Vehicle.h"
-#include "ParameterManager.h"
 
 #include <QtCore/QThread>
 #include <QtCore/QVariant>
 #include <QtGui/QCursor>
+#include <QtGui/QGuiApplication>
+
+#include "AirframeComponentAirframes.h"
+#include "AppMessages.h"
+#include "Fact.h"
+#include "LinkManager.h"
+#include "MultiVehicleManager.h"
+#include "ParameterManager.h"
+#include "QmlObjectListModel.h"
+#include "Vehicle.h"
 
 bool AirframeComponentController::_typesRegistered = false;
 
@@ -35,7 +36,7 @@ AirframeComponentController::AirframeComponentController(void)
     bool autostartFound = false;
     _autostartId = getParameterFact(ParameterManager::defaultComponentId, "SYS_AUTOSTART")->rawValue().toInt();
     _currentAutostartId = _autostartId;
-    _currentVehicleName = QString::number(_autostartId); // Temp val. Replaced with actual vehicle name if found
+    _currentVehicleName = QString::number(_autostartId);  // Temp val. Replaced with actual vehicle name if found
 
     for (const AirframeComponentAirframes::AirframeType_t* pType : AirframeComponentAirframes::sortedTypes()) {
         AirframeType* airframeType = new AirframeType(pType->name, pType->imageResource, pType->category, this);
@@ -65,21 +66,18 @@ AirframeComponentController::AirframeComponentController(void)
     }
 }
 
-AirframeComponentController::~AirframeComponentController()
-{
-
-}
+AirframeComponentController::~AirframeComponentController() {}
 
 void AirframeComponentController::changeAutostart(void)
 {
     if (MultiVehicleManager::instance()->vehicles()->count() > 1) {
         QGC::showAppMessage(tr("You cannot change airframe configuration while connected to multiple vehicles."));
-		return;
-	}
+        return;
+    }
 
     QGuiApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
 
-    Fact* sysAutoStartFact  = getParameterFact(-1, "SYS_AUTOSTART");
+    Fact* sysAutoStartFact = getParameterFact(-1, "SYS_AUTOSTART");
     Fact* sysAutoConfigFact = getParameterFact(-1, "SYS_AUTOCONFIG");
 
     // We need to wait for the vehicleUpdated signals to come back before we reboot
@@ -122,14 +120,9 @@ AirframeType::AirframeType(const QString& name, const QString& imageResource, co
     , _name(name)
     , _imageResource(imageResource)
     , _category(category)
-{
+{}
 
-}
-
-AirframeType::~AirframeType()
-{
-
-}
+AirframeType::~AirframeType() {}
 
 void AirframeType::addAirframe(const QString& name, int autostartId)
 {
@@ -139,15 +132,10 @@ void AirframeType::addAirframe(const QString& name, int autostartId)
     _airframes.append(QVariant::fromValue(airframe));
 }
 
-Airframe::Airframe(const QString& name, int autostartId, QObject* parent) :
-    QObject(parent),
-    _name(name),
-    _autostartId(autostartId)
-{
+Airframe::Airframe(const QString& name, int autostartId, QObject* parent)
+    : QObject(parent)
+    , _name(name)
+    , _autostartId(autostartId)
+{}
 
-}
-
-Airframe::~Airframe()
-{
-
-}
+Airframe::~Airframe() {}

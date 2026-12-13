@@ -1,10 +1,10 @@
 #include "ScheduledTaskTest.h"
 
+#include <memory>
+
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
 #include <QtTest/QSignalSpy>
-
-#include <memory>
 
 #include "ManualScheduler.h"
 #include "QtRuntimeScheduler.h"
@@ -57,6 +57,7 @@ void ScheduledTaskTest::_repeatingRunsUntilCancelled()
 }
 
 namespace {
+
 void addBackends()
 {
     QTest::addColumn<bool>("useQt");
@@ -66,8 +67,9 @@ void addBackends()
 
 std::unique_ptr<RuntimeScheduler> makeScheduler(bool useQt)
 {
-    if (useQt)
+    if (useQt) {
         return std::make_unique<QtRuntimeScheduler>();
+    }
     return std::make_unique<ManualScheduler>();
 }
 
@@ -82,6 +84,7 @@ bool dispatch(RuntimeScheduler* scheduler)
     marker.start(0);
     return fired.wait(TestTimeout::shortMs());
 }
+
 }  // namespace
 
 void ScheduledTaskTest::_dependencyLifetime_data()
@@ -104,12 +107,13 @@ void ScheduledTaskTest::_dependencyLifetime()
     auto task = std::make_unique<ScheduledTask>(scheduler.get(), context.get());
     bool called = false;
     QVERIFY(task->schedule(std::chrono::microseconds::zero(), [&] { called = true; }));
-    if (destroyed == 0)
+    if (destroyed == 0) {
         task.reset();
-    else if (destroyed == 1)
+    } else if (destroyed == 1) {
         context.reset();
-    else
+    } else {
         scheduler.reset();
+    }
     if (task) {
         QVERIFY(!task->active());
         QVERIFY(!task->schedule(std::chrono::microseconds::zero(), [&] { called = true; }));
@@ -160,8 +164,7 @@ void ScheduledTaskTest::_invalidRequests()
     const auto zero = std::chrono::microseconds::zero();
     QCOMPARE(scheduler->schedule(nullptr, zero, [] {}), RuntimeScheduler::TaskId{0});
     QCOMPARE(scheduler->schedule(&context, zero, {}), RuntimeScheduler::TaskId{0});
-    QCOMPARE(scheduler->schedule(&context, RuntimeScheduler::MAX_DELAY + std::chrono::microseconds(1), [] {}),
-             RuntimeScheduler::TaskId{0});
+    QCOMPARE(scheduler->schedule(&context, RuntimeScheduler::MAX_DELAY + std::chrono::microseconds(1), [] {}), RuntimeScheduler::TaskId{0});
     const auto maximum = scheduler->schedule(&context, RuntimeScheduler::MAX_DELAY, [] {});
     QVERIFY(maximum);
     scheduler->cancel(maximum);
@@ -180,8 +183,9 @@ void ScheduledTaskTest::_invalidRequests()
     worker->start();
     QVERIFY(worker->wait(TestTimeout::shortMs()));
     QCOMPARE(rejected, RuntimeScheduler::TaskId{0});
-    if (!useQt)
+    if (!useQt) {
         QVERIFY(!advanced);
+    }
     QVERIFY(dispatch(scheduler.get()));
     QTRY_VERIFY_WITH_TIMEOUT(called, TestTimeout::shortMs());
 }
@@ -201,12 +205,13 @@ void ScheduledTaskTest::_callbackDestroysDependency()
     bool called = false;
     QVERIFY(task->schedule(std::chrono::microseconds::zero(), [&] {
         called = true;
-        if (destroyed == 0)
+        if (destroyed == 0) {
             task.reset();
-        else if (destroyed == 1)
+        } else if (destroyed == 1) {
             context.reset();
-        else
+        } else {
             scheduler.reset();
+        }
     }));
     // ManualScheduler returns false when a callback destroys the scheduler itself.
     const bool survived = dispatch(scheduler.get());

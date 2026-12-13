@@ -1,26 +1,27 @@
 #include "APMSensorsComponentController.h"
+
+#include <QtCore/QVariant>
+
 #include "APMAutoPilotPlugin.h"
 #include "APMSensorsComponent.h"
+#include "AppMessages.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
 #include "ParameterManager.h"
-#include "AppMessages.h"
 #include "QGCLoggingCategory.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 
-#include <QtCore/QVariant>
-
 QGC_LOGGING_CATEGORY(APMSensorsComponentControllerLog, "AutoPilotPlugins.APMSensorsComponentController")
 QGC_LOGGING_CATEGORY(APMSensorsComponentControllerVerboseLog, "AutoPilotPlugins.APMSensorsComponentController:verbose")
 
-APMSensorsComponentController::APMSensorsComponentController(QObject *parent)
+APMSensorsComponentController::APMSensorsComponentController(QObject* parent)
     : FactPanelController(parent)
 {
-    APMAutoPilotPlugin *const apmPlugin = qobject_cast<APMAutoPilotPlugin*>(_vehicle->autopilotPlugin());
+    APMAutoPilotPlugin* const apmPlugin = qobject_cast<APMAutoPilotPlugin*>(_vehicle->autopilotPlugin());
 
     // Find the sensors component
-    for (const QVariant &varVehicleComponent : apmPlugin->vehicleComponents()) {
+    for (const QVariant& varVehicleComponent : apmPlugin->vehicleComponents()) {
         _sensorsComponent = qobject_cast<APMSensorsComponent*>(varVehicleComponent.value<VehicleComponent*>());
         if (_sensorsComponent) {
             break;
@@ -32,7 +33,6 @@ APMSensorsComponentController::APMSensorsComponentController(QObject *parent)
     } else {
         qCWarning(APMSensorsComponentControllerLog) << "Sensors component is missing";
     }
-
 }
 
 APMSensorsComponentController::~APMSensorsComponentController()
@@ -40,7 +40,7 @@ APMSensorsComponentController::~APMSensorsComponentController()
     _restorePreviousCompassCalFitness();
 }
 
-void APMSensorsComponentController::_appendStatusLog(const QString &text)
+void APMSensorsComponentController::_appendStatusLog(const QString& text)
 {
     if (!_statusLog) {
         qCWarning(APMSensorsComponentControllerLog) << "Status log is not available";
@@ -146,8 +146,7 @@ void APMSensorsComponentController::_stopCalibration(APMSensorsComponentControll
     _refreshParams();
 
     const bool succeeded = (code == StopCalibrationSuccess) || (code == StopCalibrationSuccessShowLog);
-    if (succeeded &&
-        ((_calTypeInProgress == QGCMAVLink::CalibrationMag) || (_calTypeInProgress == QGCMAVLink::CalibrationAccel))) {
+    if (succeeded && ((_calTypeInProgress == QGCMAVLink::CalibrationMag) || (_calTypeInProgress == QGCMAVLink::CalibrationAccel))) {
         _vehicle->setRebootRequired();
     }
 
@@ -176,10 +175,10 @@ void APMSensorsComponentController::_stopCalibration(APMSensorsComponentControll
     emit calibrationActiveChanged();
 }
 
-void APMSensorsComponentController::_mavCommandResult(quint32 vehicleId, int component, int command, int result,
-                                                      int failureCode)
+void APMSensorsComponentController::_mavCommandResult(quint32 vehicleId, int component, int command, int result, int failureCode)
 {
-    Q_UNUSED(component); Q_UNUSED(failureCode);
+    Q_UNUSED(component);
+    Q_UNUSED(failureCode);
 
     if (_vehicle->id() != vehicleId) {
         return;
@@ -230,7 +229,7 @@ void APMSensorsComponentController::calibrateCompass()
     _startLogCalibration();
     uint8_t compassBits = 0;
     if ((getParameterFact(ParameterManager::defaultComponentId, QStringLiteral("COMPASS_DEV_ID"))->rawValue().toInt() > 0) &&
-            getParameterFact(ParameterManager::defaultComponentId, QStringLiteral("COMPASS_USE"))->rawValue().toBool()) {
+        getParameterFact(ParameterManager::defaultComponentId, QStringLiteral("COMPASS_USE"))->rawValue().toBool()) {
         compassBits |= 1 << 0;
         qCDebug(APMSensorsComponentControllerLog) << "Performing onboard compass cal for compass 1";
     } else {
@@ -239,7 +238,7 @@ void APMSensorsComponentController::calibrateCompass()
         _rgCompassCalFitness[0] = 0;
     }
     if ((getParameterFact(ParameterManager::defaultComponentId, QStringLiteral("COMPASS_DEV_ID2"))->rawValue().toInt() > 0) &&
-            getParameterFact(ParameterManager::defaultComponentId, QStringLiteral("COMPASS_USE2"))->rawValue().toBool()) {
+        getParameterFact(ParameterManager::defaultComponentId, QStringLiteral("COMPASS_USE2"))->rawValue().toBool()) {
         compassBits |= 1 << 1;
         qCDebug(APMSensorsComponentControllerLog) << "Performing onboard compass cal for compass 2";
     } else {
@@ -248,7 +247,7 @@ void APMSensorsComponentController::calibrateCompass()
         _rgCompassCalFitness[1] = 0;
     }
     if ((getParameterFact(ParameterManager::defaultComponentId, QStringLiteral("COMPASS_DEV_ID3"))->rawValue().toInt() > 0) &&
-            getParameterFact(ParameterManager::defaultComponentId, QStringLiteral("COMPASS_USE3"))->rawValue().toBool()) {
+        getParameterFact(ParameterManager::defaultComponentId, QStringLiteral("COMPASS_USE3"))->rawValue().toBool()) {
         compassBits |= 1 << 2;
         qCDebug(APMSensorsComponentControllerLog) << "Performing onboard compass cal for compass 3";
     } else {
@@ -258,7 +257,7 @@ void APMSensorsComponentController::calibrateCompass()
     }
 
     // We bump up the fitness value so calibration will always succeed
-    const Fact *const compassCalFitness = getParameterFact(ParameterManager::defaultComponentId, _compassCalFitnessParam);
+    const Fact* const compassCalFitness = getParameterFact(ParameterManager::defaultComponentId, _compassCalFitnessParam);
     _restoreCompassCalFitness = true;
     _previousCompassCalFitness = compassCalFitness->rawValue().toFloat();
     getParameterFact(ParameterManager::defaultComponentId, _compassCalFitnessParam)->setRawValue(100.0);
@@ -277,8 +276,7 @@ void APMSensorsComponentController::calibrateCompass()
 void APMSensorsComponentController::_sendStartMagCal()
 {
     _vehicle->sendMavCommand(
-        _vehicle->defaultComponentId(),
-        MAV_CMD_DO_START_MAG_CAL,
+        _vehicle->defaultComponentId(), MAV_CMD_DO_START_MAG_CAL,
         true,                // showError
         _magCalCompassBits,  // which compass(es) to calibrate
         0,                   // no retry on failure
@@ -386,10 +384,11 @@ void APMSensorsComponentController::calibrateGyro()
     _vehicle->startCalibration(_calTypeInProgress);
 }
 
-void APMSensorsComponentController::_handleTextMessage(quint32 sysid, int componentid, int severity,
-                                                       const QString& text, const QString& description)
+void APMSensorsComponentController::_handleTextMessage(quint32 sysid, int componentid, int severity, const QString& text, const QString& description)
 {
-    Q_UNUSED(componentid); Q_UNUSED(severity); Q_UNUSED(description);
+    Q_UNUSED(componentid);
+    Q_UNUSED(severity);
+    Q_UNUSED(description);
 
     if (sysid != _vehicle->id()) {
         return;
@@ -398,8 +397,8 @@ void APMSensorsComponentController::_handleTextMessage(quint32 sysid, int compon
     const QString originalMessageText = text;
     const QString messageText = text.toLower();
 
-    const QStringList hidePrefixList = { QStringLiteral("prearm:"), QStringLiteral("ekf"), QStringLiteral("arm"), QStringLiteral("initialising") };
-    for (const QString &hidePrefix : hidePrefixList) {
+    const QStringList hidePrefixList = {QStringLiteral("prearm:"), QStringLiteral("ekf"), QStringLiteral("arm"), QStringLiteral("initialising")};
+    for (const QString& hidePrefix : hidePrefixList) {
         if (messageText.startsWith(hidePrefix)) {
             return;
         }
@@ -411,12 +410,19 @@ void APMSensorsComponentController::_handleTextMessage(quint32 sysid, int compon
 
 void APMSensorsComponentController::_refreshParams()
 {
-    _vehicle->parameterManager()->bulkRefresh(ParameterManager::defaultComponentId, {
-        QStringLiteral("COMPASS_OFS_X"), QStringLiteral("COMPASS_OFS_Y"), QStringLiteral("COMPASS_OFS_Z"),
-        QStringLiteral("INS_ACCOFFS_X"), QStringLiteral("INS_ACCOFFS_Y"), QStringLiteral("INS_ACCOFFS_Z"),
-        QStringLiteral("COMPASS_*"),
-        QStringLiteral("INS_*"),
-    }, false /* notifyFailure */);
+    _vehicle->parameterManager()->bulkRefresh(
+        ParameterManager::defaultComponentId,
+        {
+            QStringLiteral("COMPASS_OFS_X"),
+            QStringLiteral("COMPASS_OFS_Y"),
+            QStringLiteral("COMPASS_OFS_Z"),
+            QStringLiteral("INS_ACCOFFS_X"),
+            QStringLiteral("INS_ACCOFFS_Y"),
+            QStringLiteral("INS_ACCOFFS_Z"),
+            QStringLiteral("COMPASS_*"),
+            QStringLiteral("INS_*"),
+        },
+        false /* notifyFailure */);
 }
 
 void APMSensorsComponentController::_updateAndEmitShowOrientationCalArea(bool show)
@@ -455,16 +461,13 @@ void APMSensorsComponentController::nextClicked()
         mavlink_message_t msg{};
 
         (void) mavlink_msg_command_ack_pack_chan(
-            MAVLinkProtocol::instance()->getSystemId(),
-            MAVLinkProtocol::getComponentId(),
-            sharedLink->mavlinkChannel(),
-            &msg,
-            0,    // command
-            1,    // result
-            0,    // progress
-            0,    // result_param2
-            0,    // target_system
-            0     // target_component
+            MAVLinkProtocol::instance()->getSystemId(), MAVLinkProtocol::getComponentId(), sharedLink->mavlinkChannel(), &msg,
+            0,  // command
+            1,  // result
+            0,  // progress
+            0,  // result_param2
+            0,  // target_system
+            0   // target_component
         );
 
         (void) _vehicle->sendMessageOnLinkThreadSafe(sharedLink.get(), msg);
@@ -495,9 +498,10 @@ bool APMSensorsComponentController::usingUDPLink() const
     return (sharedLink->linkConfiguration()->type() == LinkConfiguration::TypeUdp);
 }
 
-void APMSensorsComponentController::_handleCommandAck(const mavlink_message_t &message)
+void APMSensorsComponentController::_handleCommandAck(const mavlink_message_t& message)
 {
-    if ((_calTypeInProgress == QGCMAVLink::CalibrationLevel) || (_calTypeInProgress == QGCMAVLink::CalibrationGyro) || (_calTypeInProgress == QGCMAVLink::CalibrationAPMPressureAirspeed) || (_calTypeInProgress == QGCMAVLink::CalibrationAPMAccelSimple)) {
+    if ((_calTypeInProgress == QGCMAVLink::CalibrationLevel) || (_calTypeInProgress == QGCMAVLink::CalibrationGyro) ||
+        (_calTypeInProgress == QGCMAVLink::CalibrationAPMPressureAirspeed) || (_calTypeInProgress == QGCMAVLink::CalibrationAPMAccelSimple)) {
         mavlink_command_ack_t commandAck{};
         mavlink_msg_command_ack_decode(&message, &commandAck);
 
@@ -519,7 +523,7 @@ void APMSensorsComponentController::_handleCommandAck(const mavlink_message_t &m
     }
 }
 
-void APMSensorsComponentController::_handleMagCalProgress(const mavlink_message_t &message)
+void APMSensorsComponentController::_handleMagCalProgress(const mavlink_message_t& message)
 {
     if ((_calTypeInProgress != QGCMAVLink::CalibrationMag) || !_magCalStartAccepted) {
         return;
@@ -528,10 +532,7 @@ void APMSensorsComponentController::_handleMagCalProgress(const mavlink_message_
     mavlink_mag_cal_progress_t magCalProgress{};
     mavlink_msg_mag_cal_progress_decode(&message, &magCalProgress);
 
-    qCDebug(APMSensorsComponentControllerVerboseLog) << "id:mask:pct"
-                                                     << magCalProgress.compass_id
-                                                     << magCalProgress.cal_mask
-                                                     << magCalProgress.completion_pct;
+    qCDebug(APMSensorsComponentControllerVerboseLog) << "id:mask:pct" << magCalProgress.compass_id << magCalProgress.cal_mask << magCalProgress.completion_pct;
 
     // How many compasses are we calibrating?
     int compassCalCount = 0;
@@ -551,7 +552,7 @@ void APMSensorsComponentController::_handleMagCalProgress(const mavlink_message_
     }
 }
 
-void APMSensorsComponentController::_handleMagCalReport(const mavlink_message_t &message)
+void APMSensorsComponentController::_handleMagCalReport(const mavlink_message_t& message)
 {
     if ((_calTypeInProgress != QGCMAVLink::CalibrationMag) || !_magCalStartAccepted) {
         return;
@@ -560,8 +561,8 @@ void APMSensorsComponentController::_handleMagCalReport(const mavlink_message_t 
     mavlink_mag_cal_report_t magCalReport{};
     mavlink_msg_mag_cal_report_decode(&message, &magCalReport);
 
-    qCDebug(APMSensorsComponentControllerVerboseLog) << "id:mask:status:fitness"
-                                                     << magCalReport.compass_id << magCalReport.cal_mask << magCalReport.cal_status << magCalReport.fitness;
+    qCDebug(APMSensorsComponentControllerVerboseLog) << "id:mask:status:fitness" << magCalReport.compass_id << magCalReport.cal_mask << magCalReport.cal_status
+                                                     << magCalReport.fitness;
 
     bool additionalCompassCompleted = false;
     if ((magCalReport.compass_id < 3) && !_rgCompassCalComplete[magCalReport.compass_id]) {
@@ -576,9 +577,10 @@ void APMSensorsComponentController::_handleMagCalReport(const mavlink_message_t 
         additionalCompassCompleted = true;
     }
 
-    if (_rgCompassCalComplete[0] && _rgCompassCalComplete[1] &&_rgCompassCalComplete[2]) {
+    if (_rgCompassCalComplete[0] && _rgCompassCalComplete[1] && _rgCompassCalComplete[2]) {
         for (int i = 0; i < 3; i++) {
-            qCDebug(APMSensorsComponentControllerLog) << QString("Onboard compass call report #%1: succeed:fitness %2:%3").arg(i).arg(_rgCompassCalSucceeded[i]).arg(_rgCompassCalFitness[i]);
+            qCDebug(APMSensorsComponentControllerLog)
+                << QString("Onboard compass call report #%1: succeed:fitness %2:%3").arg(i).arg(_rgCompassCalSucceeded[i]).arg(_rgCompassCalFitness[i]);
         }
         emit compass1CalFitnessChanged(_rgCompassCalFitness[0]);
         emit compass2CalFitnessChanged(_rgCompassCalFitness[1]);
@@ -601,7 +603,7 @@ void APMSensorsComponentController::_handleMagCalReport(const mavlink_message_t 
     }
 }
 
-bool APMSensorsComponentController::_handleCmdLongAccelcalVehiclePos(const mavlink_command_long_t &commandLong)
+bool APMSensorsComponentController::_handleCmdLongAccelcalVehiclePos(const mavlink_command_long_t& commandLong)
 {
     bool updateImages = false;
 
@@ -672,7 +674,7 @@ bool APMSensorsComponentController::_handleCmdLongAccelcalVehiclePos(const mavli
     return updateImages;
 }
 
-void APMSensorsComponentController::_handleCommandLong(const mavlink_message_t &message)
+void APMSensorsComponentController::_handleCommandLong(const mavlink_message_t& message)
 {
     bool updateImages = false;
     mavlink_command_long_t commandLong{};
@@ -690,7 +692,7 @@ void APMSensorsComponentController::_handleCommandLong(const mavlink_message_t &
     }
 }
 
-void APMSensorsComponentController::_mavlinkMessageReceived(LinkInterface *link, const mavlink_message_t &message)
+void APMSensorsComponentController::_mavlinkMessageReceived(LinkInterface* link, const mavlink_message_t& message)
 {
     Q_UNUSED(link);
 

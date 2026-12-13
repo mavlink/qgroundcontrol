@@ -32,31 +32,31 @@ class VehicleEstimatorStatusFactGroup : public FactGroup
     // clang-format on
 
 public:
-    explicit VehicleEstimatorStatusFactGroup(QObject *parent = nullptr);
+    explicit VehicleEstimatorStatusFactGroup(QObject* parent = nullptr);
 
-    Fact *goodAttitudeEstimate() { return &_goodAttitudeEstimateFact; }
-    Fact *goodHorizVelEstimate() { return &_goodHorizVelEstimateFact; }
-    Fact *goodVertVelEstimate() { return &_goodVertVelEstimateFact; }
-    Fact *goodHorizPosRelEstimate() { return &_goodHorizPosRelEstimateFact; }
-    Fact *goodHorizPosAbsEstimate() { return &_goodHorizPosAbsEstimateFact; }
-    Fact *goodVertPosAbsEstimate() { return &_goodVertPosAbsEstimateFact; }
-    Fact *goodVertPosAGLEstimate() { return &_goodVertPosAGLEstimateFact; }
-    Fact *goodConstPosModeEstimate() { return &_goodConstPosModeEstimateFact; }
-    Fact *goodPredHorizPosRelEstimate() { return &_goodPredHorizPosRelEstimateFact; }
-    Fact *goodPredHorizPosAbsEstimate() { return &_goodPredHorizPosAbsEstimateFact; }
-    Fact *gpsGlitch() { return &_gpsGlitchFact; }
-    Fact *accelError() { return &_accelErrorFact; }
-    Fact *velRatio() { return &_velRatioFact; }
-    Fact *horizPosRatio() { return &_horizPosRatioFact; }
-    Fact *vertPosRatio() { return &_vertPosRatioFact; }
-    Fact *magRatio() { return &_magRatioFact; }
-    Fact *haglRatio() { return &_haglRatioFact; }
-    Fact *tasRatio() { return &_tasRatioFact; }
-    Fact *horizPosAccuracy() { return &_horizPosAccuracyFact; }
-    Fact *vertPosAccuracy() { return &_vertPosAccuracyFact; }
+    Fact* goodAttitudeEstimate() { return &_goodAttitudeEstimateFact; }
+    Fact* goodHorizVelEstimate() { return &_goodHorizVelEstimateFact; }
+    Fact* goodVertVelEstimate() { return &_goodVertVelEstimateFact; }
+    Fact* goodHorizPosRelEstimate() { return &_goodHorizPosRelEstimateFact; }
+    Fact* goodHorizPosAbsEstimate() { return &_goodHorizPosAbsEstimateFact; }
+    Fact* goodVertPosAbsEstimate() { return &_goodVertPosAbsEstimateFact; }
+    Fact* goodVertPosAGLEstimate() { return &_goodVertPosAGLEstimateFact; }
+    Fact* goodConstPosModeEstimate() { return &_goodConstPosModeEstimateFact; }
+    Fact* goodPredHorizPosRelEstimate() { return &_goodPredHorizPosRelEstimateFact; }
+    Fact* goodPredHorizPosAbsEstimate() { return &_goodPredHorizPosAbsEstimateFact; }
+    Fact* gpsGlitch() { return &_gpsGlitchFact; }
+    Fact* accelError() { return &_accelErrorFact; }
+    Fact* velRatio() { return &_velRatioFact; }
+    Fact* horizPosRatio() { return &_horizPosRatioFact; }
+    Fact* vertPosRatio() { return &_vertPosRatioFact; }
+    Fact* magRatio() { return &_magRatioFact; }
+    Fact* haglRatio() { return &_haglRatioFact; }
+    Fact* tasRatio() { return &_tasRatioFact; }
+    Fact* horizPosAccuracy() { return &_horizPosAccuracyFact; }
+    Fact* vertPosAccuracy() { return &_vertPosAccuracyFact; }
 
     // Overrides from FactGroup
-    void handleMessage(Vehicle *vehicle, const mavlink_message_t &message) final;
+    void handleMessage(Vehicle* vehicle, const mavlink_message_t& message) final;
 
     /// ArduPilot's EKF_STATUS_REPORT is used only when no ESTIMATOR_STATUS has arrived for this long
     static constexpr qint64 kEstimatorStatusPreferredMs = 5000;

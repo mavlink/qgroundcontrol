@@ -17,8 +17,7 @@ void applyNavigationEpoch(GPSDecodedPosition& report, const NMEA::NavigationEpoc
     report.navigation.latitudeDegrees = epoch.latitude;
     report.navigation.longitudeDegrees = epoch.longitude;
     report.navigation.altitudeMslMeters = epoch.altitudeMslMeters.value_or(std::numeric_limits<double>::quiet_NaN());
-    report.navigation.altitudeEllipsoidMeters =
-        epoch.altitudeEllipsoidMeters().value_or(std::numeric_limits<double>::quiet_NaN());
+    report.navigation.altitudeEllipsoidMeters = epoch.altitudeEllipsoidMeters().value_or(std::numeric_limits<double>::quiet_NaN());
     report.navigation.horizontalDop = static_cast<float>(epoch.horizontalDop.value_or(NAN));
     report.navigation.verticalDop = static_cast<float>(epoch.verticalDop.value_or(NAN));
     report.navigation.horizontalAccuracyMeters = static_cast<float>(epoch.horizontalAccuracyMeters.value_or(NAN));
@@ -27,8 +26,7 @@ void applyNavigationEpoch(GPSDecodedPosition& report, const NMEA::NavigationEpoc
     report.navigation.fixType = epoch.fixQuality;
     report.navigation.timestampUs = epoch.positionReceivedAtUs;
     report.navigation.speedMetersPerSecond = static_cast<float>(epoch.speedMetersPerSecond.value_or(NAN));
-    report.navigation.courseRadians =
-        epoch.courseDegrees ? static_cast<float>(*epoch.courseDegrees * GPSProtocolMath::DEG_TO_RAD) : NAN;
+    report.navigation.courseRadians = epoch.courseDegrees ? static_cast<float>(*epoch.courseDegrees * GPSProtocolMath::DEG_TO_RAD) : NAN;
     report.velocityValid = epoch.speedMetersPerSecond || epoch.courseDegrees;
 }
 
@@ -87,8 +85,8 @@ GPSReceiveUpdates GPSNMEAStream::_decodeStandard(std::string_view line, GPSDecod
     }
     const auto navigation = NMEA::navigationStatus(*sentence);
     const auto update = sentence->type() == "GSA" && navigation && navigation->valid && !satelliteUpdate.accepted
-                            ? std::optional<NMEA::NavigationUpdate>()
-                            : _navigationAssembler.ingest(*sentence, now);
+        ? std::optional<NMEA::NavigationUpdate>()
+        : _navigationAssembler.ingest(*sentence, now);
     if (update && update->type == NMEA::NavigationUpdate::Type::FixLoss) {
         _position = {};
         _position.navigation.timestampUs = now;
@@ -98,13 +96,11 @@ GPSReceiveUpdates GPSNMEAStream::_decodeStandard(std::string_view line, GPSDecod
         _position.navigation.satellitesUsed = used;
         context.publishSatelliteUsage(used);
         updates |= GPSReceiveUpdate::Position;
-    } else if (update && update->type == NMEA::NavigationUpdate::Type::Epoch &&
-               update->trigger == NMEA::NavigationUpdate::Trigger::Position && sentence->type() == "GGA") {
+    } else if (update && update->type == NMEA::NavigationUpdate::Type::Epoch && update->trigger == NMEA::NavigationUpdate::Trigger::Position && sentence->type() == "GGA") {
         applyNavigationEpoch(_position, update->epoch);
         context.publishSatelliteUsage(gpsSatellitesUsed(update->epoch.satellitesUsed));
         updates |= GPSReceiveUpdate::Position;
-    } else if (update && update->type == NMEA::NavigationUpdate::Type::Epoch &&
-               update->trigger == NMEA::NavigationUpdate::Trigger::TimedMetadata) {
+    } else if (update && update->type == NMEA::NavigationUpdate::Type::Epoch && update->trigger == NMEA::NavigationUpdate::Trigger::TimedMetadata) {
         applyNavigationEpoch(_position, update->epoch);
         updates |= GPSReceiveUpdate::Position;
     }

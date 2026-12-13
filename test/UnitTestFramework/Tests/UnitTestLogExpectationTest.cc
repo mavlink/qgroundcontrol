@@ -13,9 +13,7 @@ void UnitTestLogExpectationTest::_testExpectVerifySingleMessage()
 
 void UnitTestLogExpectationTest::_testExpectVerifyCategoryScopedMessage()
 {
-    expectLogMessage("Test.UnitTest",
-                     QtWarningMsg,
-                     QRegularExpression(QStringLiteral("category scoped expected log")));
+    expectLogMessage("Test.UnitTest", QtWarningMsg, QRegularExpression(QStringLiteral("category scoped expected log")));
 
     qCWarning(UnitTestLog) << "category scoped expected log";
 

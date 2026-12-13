@@ -4,8 +4,7 @@
 
 #include <QtCore/QFileInfo>
 
-RecordingPlan::RecordingPlan(const QString& file, VideoReceiver::FileFormat format,
-                             std::chrono::milliseconds maxPartDuration)
+RecordingPlan::RecordingPlan(const QString& file, VideoReceiver::FileFormat format, std::chrono::milliseconds maxPartDuration)
     : _file(file)
     , _format(format)
     , _maxPartDuration(maxPartDuration)

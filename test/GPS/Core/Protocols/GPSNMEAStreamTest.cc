@@ -33,10 +33,7 @@ class NMEAStreamFamily final : public GPSFamilyProtocol
 public:
     bool configure(GPSCommandChannel&, GPSConfig, unsigned&) override { return true; }
 
-    GPSReceiveUpdates onFrame(const GPSFrame& frame, GPSDecodeContext& context) override
-    {
-        return _nmea.onFrame(frame, context);
-    }
+    GPSReceiveUpdates onFrame(const GPSFrame& frame, GPSDecodeContext& context) override { return _nmea.onFrame(frame, context); }
 
     void flush(GPSDecodeContext& context) override { _nmea.flush(context); }
 
@@ -87,8 +84,7 @@ QStringList decodeEvents(const QByteArray& bytes, qsizetype chunk)
     QStringList events;
     GPSRuntimeObserver observer;
     observer.decoded = [&events](const GPSEventBatch& batch) { events += summary(batch).mid(1); };
-    GPSProtocolRuntime runtime(NMEA_FAMILY, std::make_unique<NMEAStreamFamily>(),
-                               {.clock = {.nowUs = [] { return GPSTestClock::START_US; }}}, std::move(observer));
+    GPSProtocolRuntime runtime(NMEA_FAMILY, std::make_unique<NMEAStreamFamily>(), {.clock = {.nowUs = [] { return GPSTestClock::START_US; }}}, std::move(observer));
     const auto* data = reinterpret_cast<const uint8_t*>(bytes.constData());
     for (qsizetype offset = 0; offset < bytes.size(); offset += chunk) {
         (void) runtime.consume({data + offset, static_cast<size_t>(std::min(chunk, bytes.size() - offset))});
@@ -101,8 +97,7 @@ QStringList decodeEvents(const QByteArray& bytes, qsizetype chunk)
 struct NMEAReceiver
 {
     NMEAReceiver()
-        : runtime(NMEA_FAMILY, std::make_unique<NMEAStreamFamily>(), {.clock = {.nowUs = [this] { return now; }}},
-                  {.decoded = [this](const GPSEventBatch& batch) {
+        : runtime(NMEA_FAMILY, std::make_unique<NMEAStreamFamily>(), {.clock = {.nowUs = [this] { return now; }}}, {.decoded = [this](const GPSEventBatch& batch) {
                       for (const auto& event : batch.events) {
                           if (const auto* report = std::get_if<GPSDecodedPosition>(&event)) {
                               published = *report;
@@ -111,16 +106,9 @@ struct NMEAReceiver
                   }})
     {}
 
-    void feed(const QByteArray& body)
-    {
-        send(QByteArray::fromStdString(nmeaSentence({body.constData(), static_cast<size_t>(body.size())})));
-    }
+    void feed(const QByteArray& body) { send(QByteArray::fromStdString(nmeaSentence({body.constData(), static_cast<size_t>(body.size())}))); }
 
-    void send(const QByteArray& bytes)
-    {
-        (void) runtime.consume(
-            {reinterpret_cast<const uint8_t*>(bytes.constData()), static_cast<size_t>(bytes.size())});
-    }
+    void send(const QByteArray& bytes) { (void) runtime.consume({reinterpret_cast<const uint8_t*>(bytes.constData()), static_cast<size_t>(bytes.size())}); }
 
     uint64_t now = 1000000;
     std::optional<GPSDecodedPosition> published;
@@ -149,16 +137,13 @@ void GPSNMEAStreamTest::_chunkingIndependence_data()
         inputs.append({name, readFile(corpus.filePath(name)).value_or(QByteArray())});
     }
     const QDir fixtures(QString::fromUtf8(GPSTest::FIXTURE_DIR));
-    for (const auto& name : {QStringLiteral("gga.nmea"), QStringLiteral("synthetic-gga.nmea"),
-                             QStringLiteral("synthetic-gst.nmea"), QStringLiteral("mixed.gps")}) {
+    for (const auto& name : {QStringLiteral("gga.nmea"), QStringLiteral("synthetic-gga.nmea"), QStringLiteral("synthetic-gst.nmea"), QStringLiteral("mixed.gps")}) {
         inputs.append({QStringLiteral("fixture-") + name, readFile(fixtures.filePath(name)).value_or(QByteArray())});
     }
     inputs.append({QStringLiteral("synthetic-epochs"), syntheticEpochs()});
     QVERIFY(inputs.size() > 12);
     // Inputs without a standard navigation epoch decode to nothing; the navigation inputs must produce events.
-    const auto productive = std::count_if(inputs.cbegin(), inputs.cend(), [](const auto& input) {
-        return !decodeEvents(input.second, input.second.size()).isEmpty();
-    });
+    const auto productive = std::count_if(inputs.cbegin(), inputs.cend(), [](const auto& input) { return !decodeEvents(input.second, input.second.size()).isEmpty(); });
     QVERIFY2(productive >= PRODUCTIVE_INPUTS, qPrintable(QString::number(productive)));
     for (const auto& [name, bytes] : inputs) {
         QVERIFY2(!bytes.isEmpty(), qPrintable(name));
@@ -184,10 +169,7 @@ void GPSNMEAStreamTest::_limitsReceiveToSatelliteDeadline()
     public:
         bool configure(GPSCommandChannel&, GPSConfig, unsigned&) override { return true; }
 
-        GPSReceiveUpdates onFrame(const GPSFrame& frame, GPSDecodeContext& context) override
-        {
-            return nmea.onFrame(frame, context);
-        }
+        GPSReceiveUpdates onFrame(const GPSFrame& frame, GPSDecodeContext& context) override { return nmea.onFrame(frame, context); }
 
         GPSNMEAStream nmea;
     };
@@ -197,8 +179,7 @@ void GPSNMEAStreamTest::_limitsReceiveToSatelliteDeadline()
     GPSProtocolRuntime runtime(NMEA_FAMILY, std::move(probe), {.clock = {.nowUs = [&clock] { return clock.nowUs(); }}});
     QCOMPARE(nmea.limitReceiveTimeout(std::chrono::milliseconds(5000), clock.nowUs()), std::chrono::milliseconds(5000));
     const QByteArray partial = nmeaBytes("GPGSV,2,1,05,01,40,083,46,02,17,308,41,03,07,344,39,04,22,228,45");
-    (void) runtime.consume(
-        {reinterpret_cast<const uint8_t*>(partial.constData()), static_cast<size_t>(partial.size())});
+    (void) runtime.consume({reinterpret_cast<const uint8_t*>(partial.constData()), static_cast<size_t>(partial.size())});
     // An incomplete multipart view is published once idle, so a receive may not block past that.
     const auto limited = nmea.limitReceiveTimeout(std::chrono::milliseconds(5000), clock.nowUs());
     QVERIFY(limited > std::chrono::milliseconds::zero());

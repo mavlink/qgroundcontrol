@@ -5,15 +5,13 @@
 
 QGC_LOGGING_CATEGORY(ServoOutputMonitorControllerLog, "QMLControls.ServoOutputMonitorController")
 
-ServoOutputMonitorController::ServoOutputMonitorController(QObject *parent)
+ServoOutputMonitorController::ServoOutputMonitorController(QObject* parent)
     : FactPanelController(parent)
 {
     (void) connect(_vehicle, &Vehicle::servoOutputsChanged, this, &ServoOutputMonitorController::servoValuesChanged);
 }
 
-ServoOutputMonitorController::~ServoOutputMonitorController()
-{
-}
+ServoOutputMonitorController::~ServoOutputMonitorController() {}
 
 int ServoOutputMonitorController::servoValue(int servoIndex) const
 {

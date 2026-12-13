@@ -16,17 +16,17 @@ class VehicleVibrationFactGroup : public FactGroup
     // clang-format on
 
 public:
-    explicit VehicleVibrationFactGroup(QObject *parent = nullptr);
+    explicit VehicleVibrationFactGroup(QObject* parent = nullptr);
 
-    Fact *xAxis() { return &_xAxisFact; }
-    Fact *yAxis() { return &_yAxisFact; }
-    Fact *zAxis() { return &_zAxisFact; }
-    Fact *clipCount1() { return &_clipCount1Fact; }
-    Fact *clipCount2() { return &_clipCount2Fact; }
-    Fact *clipCount3() { return &_clipCount3Fact; }
+    Fact* xAxis() { return &_xAxisFact; }
+    Fact* yAxis() { return &_yAxisFact; }
+    Fact* zAxis() { return &_zAxisFact; }
+    Fact* clipCount1() { return &_clipCount1Fact; }
+    Fact* clipCount2() { return &_clipCount2Fact; }
+    Fact* clipCount3() { return &_clipCount3Fact; }
 
     // Overrides from FactGroup
-    void handleMessage(Vehicle *vehicle, const mavlink_message_t &message) final;
+    void handleMessage(Vehicle* vehicle, const mavlink_message_t& message) final;
 
 private:
     Fact _xAxisFact = Fact(0, QStringLiteral("xAxis"), FactMetaData::valueTypeDouble);

@@ -1,18 +1,18 @@
 #include "Autotune.h"
-#include "MAVLinkLib.h"
+
 #include "AppMessages.h"
+#include "MAVLinkLib.h"
 #include "Vehicle.h"
 
 //-----------------------------------------------------------------------------
-Autotune::Autotune(Vehicle *vehicle) :
-    QObject(vehicle)
+Autotune::Autotune(Vehicle* vehicle)
+    : QObject(vehicle)
     , _vehicle(vehicle)
 {
-    _pollTimer.setInterval(1000); // 1s for the polling interval
+    _pollTimer.setInterval(1000);  // 1s for the polling interval
     _pollTimer.setSingleShot(false);
     connect(&_pollTimer, &QTimer::timeout, this, &Autotune::sendMavlinkRequest);
 }
-
 
 //-----------------------------------------------------------------------------
 void Autotune::autotuneRequest()
@@ -20,12 +20,11 @@ void Autotune::autotuneRequest()
     sendMavlinkRequest();
 
     startTimers();
-    _autotuneInProgress  = true;
+    _autotuneInProgress = true;
     _autotuneStatus = tr("Autotune: In progress");
 
     emit autotuneChanged();
 }
-
 
 //-----------------------------------------------------------------------------
 void Autotune::ackHandler(void* resultHandlerData, int compId, const mavlink_command_ack_t& ack, VehicleTypes::MavCmdResultFailureCode_t failureCode)
@@ -33,17 +32,15 @@ void Autotune::ackHandler(void* resultHandlerData, int compId, const mavlink_com
     Q_UNUSED(compId);
     Q_UNUSED(failureCode);
 
-    auto * autotune = static_cast<Autotune *>(resultHandlerData);
+    auto* autotune = static_cast<Autotune*>(resultHandlerData);
 
     if (autotune->_autotuneInProgress) {
         if (failureCode == Vehicle::MavCmdResultCommandResultOnly) {
             if ((ack.result == MAV_RESULT_IN_PROGRESS) || (ack.result == MAV_RESULT_ACCEPTED)) {
                 autotune->handleAckStatus(ack.progress);
-            }
-            else if (ack.result == MAV_RESULT_FAILED) {
+            } else if (ack.result == MAV_RESULT_FAILED) {
                 autotune->handleAckFailure();
-            }
-            else {
+            } else {
                 autotune->handleAckError(ack.result);
             }
         } else {
@@ -59,7 +56,7 @@ void Autotune::progressHandler(void* progressHandlerData, int compId, const mavl
 {
     Q_UNUSED(compId);
 
-    auto * autotune = static_cast<Autotune *>(progressHandlerData);
+    auto* autotune = static_cast<Autotune*>(progressHandlerData);
 
     if (autotune->_autotuneInProgress) {
         autotune->handleAckStatus(ack.progress);
@@ -72,32 +69,26 @@ void Autotune::progressHandler(void* progressHandlerData, int compId, const mavl
 //-----------------------------------------------------------------------------
 void Autotune::handleAckStatus(uint8_t ackProgress)
 {
-    _autotuneProgress = ackProgress/100.f;
+    _autotuneProgress = ackProgress / 100.f;
 
     if (ackProgress < 20) {
         _autotuneStatus = tr("Autotune: initializing");
-    }
-    else if (ackProgress < 40) {
+    } else if (ackProgress < 40) {
         _autotuneStatus = tr("Autotune: roll");
-    }
-    else if (ackProgress < 60) {
+    } else if (ackProgress < 60) {
         _autotuneStatus = tr("Autotune: pitch");
-    }
-    else if (ackProgress < 80) {
+    } else if (ackProgress < 80) {
         _autotuneStatus = tr("Autotune: yaw");
-    }
-    else if (ackProgress == 95) {
+    } else if (ackProgress == 95) {
         _autotuneStatus = tr("Wait for disarm");
 
-        if(!_disarmMessageDisplayed) {
+        if (!_disarmMessageDisplayed) {
             QGC::showAppMessage(tr("Land and disarm the vehicle in order to apply the parameters."));
             _disarmMessageDisplayed = true;
         }
-    }
-    else if (ackProgress < 100) {
+    } else if (ackProgress < 100) {
         _autotuneStatus = tr("Autotune: in progress");
-    }
-    else { // success or unknown error
+    } else {  // success or unknown error
         stopTimers();
         _autotuneInProgress = false;
 
@@ -105,13 +96,11 @@ void Autotune::handleAckStatus(uint8_t ackProgress)
             _autotuneStatus = tr("Autotune: Success");
 
             QGC::showAppMessage(tr("Autotune successful."));
-        }
-        else {
+        } else {
             _autotuneStatus = tr("Autotune: Unknown error");
         }
     }
 }
-
 
 //-----------------------------------------------------------------------------
 void Autotune::handleAckFailure()
@@ -122,7 +111,6 @@ void Autotune::handleAckFailure()
     _autotuneStatus = tr("Autotune: Failed");
 }
 
-
 //-----------------------------------------------------------------------------
 void Autotune::handleAckError(uint8_t ackError)
 {
@@ -132,13 +120,11 @@ void Autotune::handleAckError(uint8_t ackError)
     _autotuneStatus = tr("Autotune: Ack error %1").arg(ackError);
 }
 
-
 //-----------------------------------------------------------------------------
 void Autotune::startTimers()
 {
     _pollTimer.start();
 }
-
 
 //-----------------------------------------------------------------------------
 void Autotune::stopTimers()
@@ -146,25 +132,24 @@ void Autotune::stopTimers()
     _pollTimer.stop();
 }
 
-
 //-----------------------------------------------------------------------------
 void Autotune::sendMavlinkRequest()
 {
     Vehicle::MavCmdAckHandlerInfo_t handlerInfo = {};
-    handlerInfo.resultHandler       = ackHandler;
-    handlerInfo.resultHandlerData   = this;
-    handlerInfo.progressHandler     = progressHandler;
+    handlerInfo.resultHandler = ackHandler;
+    handlerInfo.resultHandlerData = this;
+    handlerInfo.progressHandler = progressHandler;
     handlerInfo.progressHandlerData = this;
 
     _vehicle->sendMavCommandWithHandler(
-            &handlerInfo,
-            MAV_COMP_ID_AUTOPILOT1,           // the ID of the autopilot
-            MAV_CMD_DO_AUTOTUNE_ENABLE,       // the mavlink command
-            1,                                // request autotune
-            0,                                // unused parameter
-            0,                                // unused parameter
-            0,                                // unused parameter
-            0,                                // unused parameter
-            0,                                // unused parameter
-            0);
+        &handlerInfo,
+        MAV_COMP_ID_AUTOPILOT1,      // the ID of the autopilot
+        MAV_CMD_DO_AUTOTUNE_ENABLE,  // the mavlink command
+        1,                           // request autotune
+        0,                           // unused parameter
+        0,                           // unused parameter
+        0,                           // unused parameter
+        0,                           // unused parameter
+        0,                           // unused parameter
+        0);
 }

@@ -11,39 +11,21 @@ class TestEmitter : public QObject
 {
     Q_OBJECT
 public:
-    explicit TestEmitter(QObject* parent = nullptr) : QObject(parent)
-    {
-    }
+    explicit TestEmitter(QObject* parent = nullptr)
+        : QObject(parent)
+    {}
 
-    void emitSignal1()
-    {
-        emit signal1();
-    }
+    void emitSignal1() { emit signal1(); }
 
-    void emitSignal2()
-    {
-        emit signal2();
-    }
+    void emitSignal2() { emit signal2(); }
 
-    void emitSignal3()
-    {
-        emit signal3();
-    }
+    void emitSignal3() { emit signal3(); }
 
-    void emitValueChanged(int value)
-    {
-        emit valueChanged(value);
-    }
+    void emitValueChanged(int value) { emit valueChanged(value); }
 
-    void emitBoolChanged(bool value)
-    {
-        emit boolChanged(value);
-    }
+    void emitBoolChanged(bool value) { emit boolChanged(value); }
 
-    void emitStringChanged(const QString& value)
-    {
-        emit stringChanged(value);
-    }
+    void emitStringChanged(const QString& value) { emit stringChanged(value); }
 
 signals:
     void signal1();

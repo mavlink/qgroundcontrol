@@ -23,17 +23,17 @@ public:
     Q_PROPERTY(Fact* minTriggerInterval READ minTriggerInterval CONSTANT)  ///< Minimum time in seconds between each photo taken, 0 for not specified
     // clang-format on
 
-    SettingsFact* sensorWidth       (void) { return &_sensorWidthFact; }
-    SettingsFact* sensorHeight      (void) { return &_sensorHeightFact; }
-    SettingsFact* imageWidth        (void) { return &_imageWidthFact; }
-    SettingsFact* imageHeight       (void) { return &_imageHeightFact; }
-    SettingsFact* focalLength       (void) { return &_focalLengthFact; }
-    SettingsFact* landscape         (void) { return &_landscapeFact; }
-    SettingsFact* fixedOrientation  (void) { return &_fixedOrientationFact; }
+    SettingsFact* sensorWidth(void) { return &_sensorWidthFact; }
+    SettingsFact* sensorHeight(void) { return &_sensorHeightFact; }
+    SettingsFact* imageWidth(void) { return &_imageWidthFact; }
+    SettingsFact* imageHeight(void) { return &_imageHeightFact; }
+    SettingsFact* focalLength(void) { return &_focalLengthFact; }
+    SettingsFact* landscape(void) { return &_landscapeFact; }
+    SettingsFact* fixedOrientation(void) { return &_fixedOrientationFact; }
     SettingsFact* minTriggerInterval(void) { return &_minTriggerIntervalFact; }
 
-    bool dirty      (void) const { return _dirty; }
-    void setDirty   (bool dirty);
+    bool dirty(void) const { return _dirty; }
+    void setDirty(bool dirty);
 
     void save(QJsonObject& json) const;
     bool load(const QJsonObject& json, QString& errorString);
@@ -55,12 +55,12 @@ private:
     SettingsFact _fixedOrientationFact;
     SettingsFact _minTriggerIntervalFact;
 
-    static constexpr const char* _sensorWidthName =          "SensorWidth";
-    static constexpr const char* _sensorHeightName =         "SensorHeight";
-    static constexpr const char* _imageWidthName =           "ImageWidth";
-    static constexpr const char* _imageHeightName =          "ImageHeight";
-    static constexpr const char* _focalLengthName =          "FocalLength";
-    static constexpr const char* _landscapeName =            "Landscape";
-    static constexpr const char* _fixedOrientationName =     "FixedOrientation";
-    static constexpr const char* _minTriggerIntervalName =   "MinTriggerInterval";
+    static constexpr const char* _sensorWidthName = "SensorWidth";
+    static constexpr const char* _sensorHeightName = "SensorHeight";
+    static constexpr const char* _imageWidthName = "ImageWidth";
+    static constexpr const char* _imageHeightName = "ImageHeight";
+    static constexpr const char* _focalLengthName = "FocalLength";
+    static constexpr const char* _landscapeName = "Landscape";
+    static constexpr const char* _fixedOrientationName = "FixedOrientation";
+    static constexpr const char* _minTriggerIntervalName = "MinTriggerInterval";
 };

@@ -1,7 +1,7 @@
 #include "QGCMAVLinkTest.h"
 
-#include "QGCMAVLink.h"
 #include "MAVLinkMessageType.h"
+#include "QGCMAVLink.h"
 
 // ---------------------------------------------------------------------------
 // Firmware class
@@ -73,12 +73,7 @@ void QGCMAVLinkTest::_testVehicleClassVTOL()
 {
     // Every VTOL MAV_TYPE variant should classify as VTOL.
     const MAV_TYPE vtolTypes[] = {
-        MAV_TYPE_VTOL_TAILSITTER_DUOROTOR,
-        MAV_TYPE_VTOL_TAILSITTER_QUADROTOR,
-        MAV_TYPE_VTOL_TILTROTOR,
-        MAV_TYPE_VTOL_FIXEDROTOR,
-        MAV_TYPE_VTOL_TAILSITTER,
-        MAV_TYPE_VTOL_TILTWING,
+        MAV_TYPE_VTOL_TAILSITTER_DUOROTOR, MAV_TYPE_VTOL_TAILSITTER_QUADROTOR, MAV_TYPE_VTOL_TILTROTOR, MAV_TYPE_VTOL_FIXEDROTOR, MAV_TYPE_VTOL_TAILSITTER, MAV_TYPE_VTOL_TILTWING,
         MAV_TYPE_VTOL_RESERVED5,
     };
     for (MAV_TYPE t : vtolTypes) {
@@ -132,8 +127,8 @@ void QGCMAVLinkTest::_testVehicleTypeFromString()
 {
     QCOMPARE(QGCMAVLink::vehicleTypeFromString(QStringLiteral("Multi-Rotor")), MAV_TYPE_QUADROTOR);
     QCOMPARE(QGCMAVLink::vehicleTypeFromString(QStringLiteral("Fixed Wing")), MAV_TYPE_FIXED_WING);
-    QCOMPARE(QGCMAVLink::vehicleTypeFromString(QStringLiteral("Rover")), MAV_TYPE_GROUND_ROVER);         // legacy spelling
-    QCOMPARE(QGCMAVLink::vehicleTypeFromString(QStringLiteral("Rover-Boat")), MAV_TYPE_GROUND_ROVER);    // canonical spelling
+    QCOMPARE(QGCMAVLink::vehicleTypeFromString(QStringLiteral("Rover")), MAV_TYPE_GROUND_ROVER);       // legacy spelling
+    QCOMPARE(QGCMAVLink::vehicleTypeFromString(QStringLiteral("Rover-Boat")), MAV_TYPE_GROUND_ROVER);  // canonical spelling
     QCOMPARE(QGCMAVLink::vehicleTypeFromString(QStringLiteral("Sub")), MAV_TYPE_SUBMARINE);
 
     // Whitespace tolerance.
@@ -149,46 +144,46 @@ void QGCMAVLinkTest::_testVehicleTypeFromString()
 
 void QGCMAVLinkTest::_testMotorCountStandardTypes()
 {
-    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_HELICOPTER),                      1);
-    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_VTOL_TAILSITTER_DUOROTOR),        2);
-    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_TRICOPTER),                       3);
-    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_QUADROTOR),                       4);
-    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_VTOL_TAILSITTER_QUADROTOR),       4);
-    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_HEXAROTOR),                       6);
-    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_OCTOROTOR),                       8);
-    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_SPACECRAFT_ORBITER),              8);
+    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_HELICOPTER), 1);
+    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_VTOL_TAILSITTER_DUOROTOR), 2);
+    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_TRICOPTER), 3);
+    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_QUADROTOR), 4);
+    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_VTOL_TAILSITTER_QUADROTOR), 4);
+    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_HEXAROTOR), 6);
+    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_OCTOROTOR), 8);
+    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_SPACECRAFT_ORBITER), 8);
 }
 
 void QGCMAVLinkTest::_testMotorCountSubmarineFrames()
 {
     // Frame type constants are internal to motorCount (sub_frame_t), use raw
     // indices that match the enum declaration order in QGCMAVLink.cc.
-    constexpr uint8_t kBluerov1     = 0;
-    constexpr uint8_t kVectored     = 1;
+    constexpr uint8_t kBluerov1 = 0;
+    constexpr uint8_t kVectored = 1;
     constexpr uint8_t kVectored6DOF = 2;
-    constexpr uint8_t kSimplerov3   = 4;
-    constexpr uint8_t kSimplerov4   = 5;
-    constexpr uint8_t kSimplerov5   = 6;
-    constexpr uint8_t kCustom       = 7;
+    constexpr uint8_t kSimplerov3 = 4;
+    constexpr uint8_t kSimplerov4 = 5;
+    constexpr uint8_t kSimplerov5 = 6;
+    constexpr uint8_t kCustom = 7;
 
-    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_SUBMARINE, kBluerov1),     6);
-    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_SUBMARINE, kVectored),     6);
+    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_SUBMARINE, kBluerov1), 6);
+    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_SUBMARINE, kVectored), 6);
     QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_SUBMARINE, kVectored6DOF), 8);
-    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_SUBMARINE, kSimplerov3),   3);
-    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_SUBMARINE, kSimplerov4),   4);
-    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_SUBMARINE, kSimplerov5),   5);
-    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_SUBMARINE, kCustom),       8);
+    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_SUBMARINE, kSimplerov3), 3);
+    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_SUBMARINE, kSimplerov4), 4);
+    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_SUBMARINE, kSimplerov5), 5);
+    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_SUBMARINE, kCustom), 8);
 
     // Unknown submarine frame returns -1.
-    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_SUBMARINE, 99),           -1);
+    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_SUBMARINE, 99), -1);
 }
 
 void QGCMAVLinkTest::_testMotorCountUnknownReturnsNegative()
 {
     // Fixed wing / rover / generic have no motor count in this model.
-    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_FIXED_WING),    -1);
-    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_GROUND_ROVER),  -1);
-    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_GENERIC),       -1);
+    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_FIXED_WING), -1);
+    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_GROUND_ROVER), -1);
+    QCOMPARE(QGCMAVLink::motorCount(MAV_TYPE_GENERIC), -1);
 }
 
 // ---------------------------------------------------------------------------
@@ -197,12 +192,12 @@ void QGCMAVLinkTest::_testMotorCountUnknownReturnsNegative()
 
 void QGCMAVLinkTest::_testMavResultToString()
 {
-    QCOMPARE(QGCMAVLink::mavResultToString(MAV_RESULT_ACCEPTED),                QStringLiteral("MAV_RESULT_ACCEPTED"));
-    QCOMPARE(QGCMAVLink::mavResultToString(MAV_RESULT_TEMPORARILY_REJECTED),    QStringLiteral("MAV_RESULT_TEMPORARILY_REJECTED"));
-    QCOMPARE(QGCMAVLink::mavResultToString(MAV_RESULT_DENIED),                  QStringLiteral("MAV_RESULT_DENIED"));
-    QCOMPARE(QGCMAVLink::mavResultToString(MAV_RESULT_UNSUPPORTED),             QStringLiteral("MAV_RESULT_UNSUPPORTED"));
-    QCOMPARE(QGCMAVLink::mavResultToString(MAV_RESULT_FAILED),                  QStringLiteral("MAV_RESULT_FAILED"));
-    QCOMPARE(QGCMAVLink::mavResultToString(MAV_RESULT_IN_PROGRESS),             QStringLiteral("MAV_RESULT_IN_PROGRESS"));
+    QCOMPARE(QGCMAVLink::mavResultToString(MAV_RESULT_ACCEPTED), QStringLiteral("MAV_RESULT_ACCEPTED"));
+    QCOMPARE(QGCMAVLink::mavResultToString(MAV_RESULT_TEMPORARILY_REJECTED), QStringLiteral("MAV_RESULT_TEMPORARILY_REJECTED"));
+    QCOMPARE(QGCMAVLink::mavResultToString(MAV_RESULT_DENIED), QStringLiteral("MAV_RESULT_DENIED"));
+    QCOMPARE(QGCMAVLink::mavResultToString(MAV_RESULT_UNSUPPORTED), QStringLiteral("MAV_RESULT_UNSUPPORTED"));
+    QCOMPARE(QGCMAVLink::mavResultToString(MAV_RESULT_FAILED), QStringLiteral("MAV_RESULT_FAILED"));
+    QCOMPARE(QGCMAVLink::mavResultToString(MAV_RESULT_IN_PROGRESS), QStringLiteral("MAV_RESULT_IN_PROGRESS"));
 }
 
 void QGCMAVLinkTest::_testMavResultToStringUnknown()
@@ -210,7 +205,7 @@ void QGCMAVLinkTest::_testMavResultToStringUnknown()
     // Unknown result codes are formatted with the numeric suffix.
     const QString result = QGCMAVLink::mavResultToString(static_cast<uint8_t>(250));
     QVERIFY2(result.contains(QStringLiteral("unknown")), qPrintable(result));
-    QVERIFY2(result.contains(QStringLiteral("250")),     qPrintable(result));
+    QVERIFY2(result.contains(QStringLiteral("250")), qPrintable(result));
 }
 
 // ---------------------------------------------------------------------------
@@ -219,10 +214,10 @@ void QGCMAVLinkTest::_testMavResultToStringUnknown()
 
 void QGCMAVLinkTest::_testFirmwareVersionTypeToString()
 {
-    QCOMPARE(QGCMAVLink::firmwareVersionTypeToString(FIRMWARE_VERSION_TYPE_DEV),      QStringLiteral("dev"));
-    QCOMPARE(QGCMAVLink::firmwareVersionTypeToString(FIRMWARE_VERSION_TYPE_ALPHA),    QStringLiteral("alpha"));
-    QCOMPARE(QGCMAVLink::firmwareVersionTypeToString(FIRMWARE_VERSION_TYPE_BETA),     QStringLiteral("beta"));
-    QCOMPARE(QGCMAVLink::firmwareVersionTypeToString(FIRMWARE_VERSION_TYPE_RC),       QStringLiteral("rc"));
+    QCOMPARE(QGCMAVLink::firmwareVersionTypeToString(FIRMWARE_VERSION_TYPE_DEV), QStringLiteral("dev"));
+    QCOMPARE(QGCMAVLink::firmwareVersionTypeToString(FIRMWARE_VERSION_TYPE_ALPHA), QStringLiteral("alpha"));
+    QCOMPARE(QGCMAVLink::firmwareVersionTypeToString(FIRMWARE_VERSION_TYPE_BETA), QStringLiteral("beta"));
+    QCOMPARE(QGCMAVLink::firmwareVersionTypeToString(FIRMWARE_VERSION_TYPE_RC), QStringLiteral("rc"));
     // OFFICIAL / unknown both map to empty string.
     QCOMPARE(QGCMAVLink::firmwareVersionTypeToString(FIRMWARE_VERSION_TYPE_OFFICIAL), QString());
 }
@@ -241,11 +236,11 @@ void QGCMAVLinkTest::_testFirmwareVersionTypeRoundTrip()
     }
 
     // Empty/unknown tokens fall back to OFFICIAL.
-    QCOMPARE(QGCMAVLink::firmwareVersionTypeFromString(QString()),                      FIRMWARE_VERSION_TYPE_OFFICIAL);
-    QCOMPARE(QGCMAVLink::firmwareVersionTypeFromString(QStringLiteral("garbage")),      FIRMWARE_VERSION_TYPE_OFFICIAL);
+    QCOMPARE(QGCMAVLink::firmwareVersionTypeFromString(QString()), FIRMWARE_VERSION_TYPE_OFFICIAL);
+    QCOMPARE(QGCMAVLink::firmwareVersionTypeFromString(QStringLiteral("garbage")), FIRMWARE_VERSION_TYPE_OFFICIAL);
 
     // Whitespace tolerance in parse.
-    QCOMPARE(QGCMAVLink::firmwareVersionTypeFromString(QStringLiteral("  beta ")),      FIRMWARE_VERSION_TYPE_BETA);
+    QCOMPARE(QGCMAVLink::firmwareVersionTypeFromString(QStringLiteral("  beta ")), FIRMWARE_VERSION_TYPE_BETA);
 }
 
 // ---------------------------------------------------------------------------
@@ -256,8 +251,7 @@ void QGCMAVLinkTest::_testCompIdToStringKnown()
 {
     const QString autopilot = QGCMAVLink::compIdToString(MAV_COMP_ID_AUTOPILOT1);
     QVERIFY2(autopilot.contains(QStringLiteral("Autopilot")), qPrintable(autopilot));
-    QVERIFY2(autopilot.contains(QString::number(static_cast<int>(MAV_COMP_ID_AUTOPILOT1))),
-             qPrintable(autopilot));
+    QVERIFY2(autopilot.contains(QString::number(static_cast<int>(MAV_COMP_ID_AUTOPILOT1))), qPrintable(autopilot));
 
     const QString camera1 = QGCMAVLink::compIdToString(MAV_COMP_ID_CAMERA);
     QVERIFY2(camera1.contains(QStringLiteral("Camera1")), qPrintable(camera1));
@@ -269,8 +263,7 @@ void QGCMAVLinkTest::_testCompIdToStringUnknown()
     const uint8_t unmappedCompId = 250;
     const QString formatted = QGCMAVLink::compIdToString(unmappedCompId);
     QVERIFY2(formatted.contains(QStringLiteral("Unknown")), qPrintable(formatted));
-    QVERIFY2(formatted.contains(QString::number(static_cast<int>(unmappedCompId))),
-             qPrintable(formatted));
+    QVERIFY2(formatted.contains(QString::number(static_cast<int>(unmappedCompId))), qPrintable(formatted));
 }
 
 // ---------------------------------------------------------------------------
@@ -311,8 +304,7 @@ void QGCMAVLinkTest::_testAllVehicleClasses()
     // No duplicates — use a plain linear scan since QList<enum> has no toSet().
     for (int i = 0; i < classes.size(); ++i) {
         for (int j = i + 1; j < classes.size(); ++j) {
-            QVERIFY2(classes.at(i) != classes.at(j),
-                     qPrintable(QStringLiteral("duplicate vehicle class at %1/%2").arg(i).arg(j)));
+            QVERIFY2(classes.at(i) != classes.at(j), qPrintable(QStringLiteral("duplicate vehicle class at %1/%2").arg(i).arg(j)));
         }
     }
 }

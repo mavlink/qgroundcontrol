@@ -64,8 +64,7 @@ bool selfTest()
         Qt::DirectConnection);
     const PortHandle handle = registerPort(&echo);
 
-    const Result echoed = echoToCallbacks(handle, kData, static_cast<int>(sizeof(kData)), kDataLength, kWritten,
-                                          ResourceErrorReason::WriteFailed, detail);
+    const Result echoed = echoToCallbacks(handle, kData, static_cast<int>(sizeof(kData)), kDataLength, kWritten, ResourceErrorReason::WriteFailed, detail);
 
     unregisterPort(handle);
     (void) QObject::disconnect(watching);
@@ -81,22 +80,17 @@ bool selfTest()
         failures.append(QStringLiteral("echoToCallbacks returned %1").arg(static_cast<int>(echoed)));
     }
     if (echo.heard != expected) {
-        failures.append(QStringLiteral("Java's callbacks delivered (%1), not (%2)")
-                            .arg(echo.heard.join(QStringLiteral(", ")), expected.join(QStringLiteral(", "))));
+        failures.append(QStringLiteral("Java's callbacks delivered (%1), not (%2)").arg(echo.heard.join(QStringLiteral(", ")), expected.join(QStringLiteral(", "))));
     }
 
     // Calls that Java itself answers, with a result that a call which fails on its way cannot return.
     const int opened = open(QStringLiteral("usb:self-test"), handle);
     if (opened != static_cast<int>(Result::DeviceNotFound)) {
-        failures.append(QStringLiteral("Opening a device that does not exist returned %1, not %2")
-                            .arg(opened)
-                            .arg(static_cast<int>(Result::DeviceNotFound)));
+        failures.append(QStringLiteral("Opening a device that does not exist returned %1, not %2").arg(opened).arg(static_cast<int>(Result::DeviceNotFound)));
     }
     const int written = writeAsync(handle, kData, static_cast<int>(sizeof(kData)));
     if (written != static_cast<int>(Result::NotOpen)) {
-        failures.append(QStringLiteral("Writing to a port that is not open returned %1, not %2")
-                            .arg(written)
-                            .arg(static_cast<int>(Result::NotOpen)));
+        failures.append(QStringLiteral("Writing to a port that is not open returned %1, not %2").arg(written).arg(static_cast<int>(Result::NotOpen)));
     }
 
     for (const QString& failure : std::as_const(failures)) {

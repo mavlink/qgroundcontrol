@@ -93,9 +93,7 @@ static const char* kQGCParamsInvalidValues =
 static void verifyDiffInvariant(ParameterEditorController& controller)
 {
     QCOMPARE(controller.property("diffParsedCount").toInt(),
-             controller.diffList()->count()
-                 + controller.property("diffUnchangedCount").toInt()
-                 + controller.property("diffReadOnlyCount").toInt());
+             controller.diffList()->count() + controller.property("diffUnchangedCount").toInt() + controller.property("diffReadOnlyCount").toInt());
 }
 
 void ParameterEditorControllerTest::_buildDiffQGCFormat()
@@ -427,13 +425,10 @@ void ParameterEditorControllerTest::_buildDiffInvalidFileValues()
     QVERIFY(tempFile.write(QByteArray(kQGCParamsInvalidValues)));
 
     const QStringList invalidNames = {
-        QStringLiteral("SYS_AUTOSTART"), QStringLiteral("COM_FLTMODE1"),  QStringLiteral("COM_FLTMODE2"),
-        QStringLiteral("COM_DL_LOSS_T"), QStringLiteral("NO_SUCH_PARAM"),
+        QStringLiteral("SYS_AUTOSTART"), QStringLiteral("COM_FLTMODE1"), QStringLiteral("COM_FLTMODE2"), QStringLiteral("COM_DL_LOSS_T"), QStringLiteral("NO_SUCH_PARAM"),
     };
     const QStringList rawFileValues = {
-        QStringLiteral("4002.5"), QStringLiteral("1.0000000000000000001"),
-        QStringLiteral("3e1"),    QStringLiteral("5000000000.000000"),
-        QStringLiteral("abc"),
+        QStringLiteral("4002.5"), QStringLiteral("1.0000000000000000001"), QStringLiteral("3e1"), QStringLiteral("5000000000.000000"), QStringLiteral("abc"),
     };
     const qsizetype noVehicleIndex = invalidNames.count() - 1;
 
@@ -450,8 +445,7 @@ void ParameterEditorControllerTest::_buildDiffInvalidFileValues()
     ParameterEditorController controller;
     QSignalSpy invalidSpy(&controller, &ParameterEditorController::diffInvalidParamsChanged);
     for (const QString& name : invalidNames) {
-        expectLogMessage("QMLControls.ParameterEditorController", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("invalid file value.*%1").arg(name)));
+        expectLogMessage("QMLControls.ParameterEditorController", QtWarningMsg, QRegularExpression(QStringLiteral("invalid file value.*%1").arg(name)));
     }
     QVERIFY(controller.buildDiffFromFile(tempFile.path()));
     for (qsizetype i = 0; i < invalidNames.count(); i++) {
@@ -547,16 +541,13 @@ void ParameterEditorControllerTest::_buildDiffFileValueConversion_data()
     QTest::newRow("uint32 above max") << kUint32 << "4294967296" << invalid;
     QTest::newRow("uint32 negative") << kUint32 << "-1" << invalid;
 
-    QTest::newRow("int64 max float") << kInt64 << "9223372036854775807.0"
-                                     << QVariant(std::numeric_limits<qlonglong>::max());
-    QTest::newRow("int64 min float") << kInt64 << "-9223372036854775808.0"
-                                     << QVariant(std::numeric_limits<qlonglong>::min());
+    QTest::newRow("int64 max float") << kInt64 << "9223372036854775807.0" << QVariant(std::numeric_limits<qlonglong>::max());
+    QTest::newRow("int64 min float") << kInt64 << "-9223372036854775808.0" << QVariant(std::numeric_limits<qlonglong>::min());
     QTest::newRow("int64 above max float") << kInt64 << "9223372036854775808.0" << invalid;
     // 2^53 + 1 is not representable as a double, so this would round if parsed as one
     QTest::newRow("int64 above 2^53 float") << kInt64 << "9007199254740993.0" << QVariant(9007199254740993LL);
 
-    QTest::newRow("uint64 max float") << kUint64 << "18446744073709551615.0"
-                                      << QVariant(std::numeric_limits<qulonglong>::max());
+    QTest::newRow("uint64 max float") << kUint64 << "18446744073709551615.0" << QVariant(std::numeric_limits<qulonglong>::max());
     QTest::newRow("uint64 above max") << kUint64 << "18446744073709551616" << invalid;
     QTest::newRow("uint64 negative float") << kUint64 << "-1.0" << invalid;
 
@@ -569,10 +560,7 @@ void ParameterEditorControllerTest::_buildDiffFileValueConversion()
     QFETCH(QString, fileValue);
     QFETCH(QVariant, expected);
 
-    const QString fileContents =
-        QStringLiteral("# Vehicle-Id Component-Id Name Value Type\n1\t1\tNO_SUCH_PARAM\t%1\t%2\n")
-            .arg(fileValue)
-            .arg(mavParamType);
+    const QString fileContents = QStringLiteral("# Vehicle-Id Component-Id Name Value Type\n1\t1\tNO_SUCH_PARAM\t%1\t%2\n").arg(fileValue).arg(mavParamType);
     TestFixtures::TempFileFixture tempFile(QStringLiteral("test_XXXXXX.params"));
     QVERIFY(tempFile.isValid());
     QVERIFY(tempFile.write(fileContents.toUtf8()));
@@ -580,8 +568,7 @@ void ParameterEditorControllerTest::_buildDiffFileValueConversion()
     ParameterEditorController controller;
     const bool expectInvalid = !expected.isValid();
     if (expectInvalid) {
-        expectLogMessage("QMLControls.ParameterEditorController", QtWarningMsg,
-                         QRegularExpression(QStringLiteral("invalid file value.*NO_SUCH_PARAM")));
+        expectLogMessage("QMLControls.ParameterEditorController", QtWarningMsg, QRegularExpression(QStringLiteral("invalid file value.*NO_SUCH_PARAM")));
     }
     QVERIFY(controller.buildDiffFromFile(tempFile.path()));
     if (expectInvalid) {

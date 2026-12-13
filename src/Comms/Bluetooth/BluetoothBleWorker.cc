@@ -1,7 +1,8 @@
 #include "BluetoothBleWorker.h"
-#include "QGCLoggingCategory.h"
 
 #include <QtBluetooth/QLowEnergyConnectionParameters>
+
+#include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(BluetoothBleWorkerLog, "Comms.Bluetooth.BluetoothBleWorker")
 QGC_LOGGING_CATEGORY(BluetoothBleWorkerVerboseLog, "Comms.Bluetooth.BluetoothBleWorker.Verbose")
@@ -9,25 +10,38 @@ QGC_LOGGING_CATEGORY(BluetoothBleWorkerVerboseLog, "Comms.Bluetooth.BluetoothBle
 static QString characteristicPropertiesToString(QLowEnergyCharacteristic::PropertyTypes props)
 {
     QStringList propList;
-    if (props & QLowEnergyCharacteristic::Read) propList << "Read";
-    if (props & QLowEnergyCharacteristic::Write) propList << "Write";
-    if (props & QLowEnergyCharacteristic::WriteNoResponse) propList << "WriteNoResponse";
-    if (props & QLowEnergyCharacteristic::Notify) propList << "Notify";
-    if (props & QLowEnergyCharacteristic::Indicate) propList << "Indicate";
-    if (props & QLowEnergyCharacteristic::WriteSigned) propList << "WriteSigned";
-    if (props & QLowEnergyCharacteristic::ExtendedProperty) propList << "Extended";
+    if (props & QLowEnergyCharacteristic::Read) {
+        propList << "Read";
+    }
+    if (props & QLowEnergyCharacteristic::Write) {
+        propList << "Write";
+    }
+    if (props & QLowEnergyCharacteristic::WriteNoResponse) {
+        propList << "WriteNoResponse";
+    }
+    if (props & QLowEnergyCharacteristic::Notify) {
+        propList << "Notify";
+    }
+    if (props & QLowEnergyCharacteristic::Indicate) {
+        propList << "Indicate";
+    }
+    if (props & QLowEnergyCharacteristic::WriteSigned) {
+        propList << "WriteSigned";
+    }
+    if (props & QLowEnergyCharacteristic::ExtendedProperty) {
+        propList << "Extended";
+    }
     return propList.isEmpty() ? "None" : propList.join("|");
 }
 
-BluetoothBleWorker::BluetoothBleWorker(const BluetoothConfiguration *config, QObject *parent)
+BluetoothBleWorker::BluetoothBleWorker(const BluetoothConfiguration* config, QObject* parent)
     : BluetoothWorker(config, parent)
 {
     _rssiTimer = new QTimer(this);
     _rssiTimer->setInterval(RSSI_POLL_INTERVAL_MS);
     _rssiTimer->setSingleShot(false);
     (void) connect(_rssiTimer.data(), &QTimer::timeout, this, [this]() {
-        if (_controller && _controller->state() != QLowEnergyController::UnconnectedState
-                       && _controller->state() != QLowEnergyController::ClosingState) {
+        if (_controller && _controller->state() != QLowEnergyController::UnconnectedState && _controller->state() != QLowEnergyController::ClosingState) {
             _controller->readRssi();
         }
     });
@@ -97,7 +111,7 @@ void BluetoothBleWorker::onDisconnectLink()
     }
 }
 
-void BluetoothBleWorker::onWriteData(const QByteArray &data)
+void BluetoothBleWorker::onWriteData(const QByteArray& data)
 {
     _writeBleData(data);
 }
@@ -140,29 +154,22 @@ void BluetoothBleWorker::_setupBleController()
     (void) connect(_controller.data(), &QLowEnergyController::serviceDiscovered, this, &BluetoothBleWorker::_onServiceDiscovered);
     (void) connect(_controller.data(), &QLowEnergyController::discoveryFinished, this, &BluetoothBleWorker::_onServiceDiscoveryFinished);
 
-    (void) connect(_controller.data(), &QLowEnergyController::mtuChanged, this,
-                  [this](int mtu) {
-                      _mtu = mtu;
-                      qCDebug(BluetoothBleWorkerLog) << "MTU changed to:" << mtu;
-                  });
-    (void) connect(_controller.data(), &QLowEnergyController::rssiRead, this,
-                  [this](qint16 rssi) {
-                      _rssi = rssi;
-                      emit rssiUpdated(rssi);
-                  });
+    (void) connect(_controller.data(), &QLowEnergyController::mtuChanged, this, [this](int mtu) {
+        _mtu = mtu;
+        qCDebug(BluetoothBleWorkerLog) << "MTU changed to:" << mtu;
+    });
+    (void) connect(_controller.data(), &QLowEnergyController::rssiRead, this, [this](qint16 rssi) {
+        _rssi = rssi;
+        emit rssiUpdated(rssi);
+    });
 
     if (BluetoothBleWorkerLog().isDebugEnabled()) {
         (void) connect(_controller.data(), &QLowEnergyController::stateChanged, this,
-                      [](QLowEnergyController::ControllerState state) {
-            qCDebug(BluetoothBleWorkerLog) << "BLE Controller State Changed:" << state;
-        });
+                       [](QLowEnergyController::ControllerState state) { qCDebug(BluetoothBleWorkerLog) << "BLE Controller State Changed:" << state; });
 
-        (void) connect(_controller.data(), &QLowEnergyController::connectionUpdated, this,
-                  [](const QLowEnergyConnectionParameters &params) {
-            qCDebug(BluetoothBleWorkerLog) << "BLE connection updated: min(ms)" << params.minimumInterval()
-                                      << "max(ms)" << params.maximumInterval()
-                                      << "latency" << params.latency()
-                                      << "supervision(ms)" << params.supervisionTimeout();
+        (void) connect(_controller.data(), &QLowEnergyController::connectionUpdated, this, [](const QLowEnergyConnectionParameters& params) {
+            qCDebug(BluetoothBleWorkerLog) << "BLE connection updated: min(ms)" << params.minimumInterval() << "max(ms)" << params.maximumInterval() << "latency"
+                                           << params.latency() << "supervision(ms)" << params.supervisionTimeout();
         });
     }
 }
@@ -194,7 +201,7 @@ void BluetoothBleWorker::_recreateBleController()
     _setupBleController();
 }
 
-void BluetoothBleWorker::_writeBleData(const QByteArray &data)
+void BluetoothBleWorker::_writeBleData(const QByteArray& data)
 {
     if (!_writeCharacteristic.isValid()) {
         emit errorOccurred(tr("Write characteristic is not valid"));
@@ -213,9 +220,8 @@ void BluetoothBleWorker::_writeBleData(const QByteArray &data)
     const bool useWriteWithoutResponse = (_writeCharacteristic.properties() & QLowEnergyCharacteristic::WriteNoResponse);
     const int numChunks = (data.size() + packetSize - 1) / packetSize;
 
-    qCDebug(BluetoothBleWorkerLog) << _device.name() << "BLE Write:" << data.size() << "bytes,"
-                              << numChunks << "chunks (MTU:" << _mtu << ", packet:" << packetSize << ")"
-                              << (useWriteWithoutResponse ? "WriteNoResponse" : "WriteWithResponse");
+    qCDebug(BluetoothBleWorkerLog) << _device.name() << "BLE Write:" << data.size() << "bytes," << numChunks << "chunks (MTU:" << _mtu << ", packet:" << packetSize << ")"
+                                   << (useWriteWithoutResponse ? "WriteNoResponse" : "WriteWithResponse");
 
     // Queue all chunks and pace writes through _processNextBleWrite
     const int chunksNeeded = (data.size() + packetSize - 1) / packetSize;
@@ -326,10 +332,12 @@ void BluetoothBleWorker::_onControllerErrorOccurred(QLowEnergyController::Error 
     // On Linux BlueZ, without CAP_NET_ADMIN the backend may fail to determine
     // remote address type and default to public, which can fail for private BLE devices.
     // Retry once with RandomAddress before surfacing the error.
+    // clang-format off
     if (!_connected.load() && !_intentionalDisconnect.load() && !_forceRandomAddressType &&
         ((error == QLowEnergyController::UnknownRemoteDeviceError) ||
          (error == QLowEnergyController::ConnectionError) ||
          (error == QLowEnergyController::NetworkError))) {
+        // clang-format on
         qCDebug(BluetoothBleWorkerLog) << "BLE connect failed; retrying with RandomAddress fallback:" << error;
         _forceRandomAddressType = true;
         _recreateBleController();
@@ -356,7 +364,7 @@ void BluetoothBleWorker::_onControllerErrorOccurred(QLowEnergyController::Error 
     }
 }
 
-void BluetoothBleWorker::_onServiceDiscovered(const QBluetoothUuid &uuid)
+void BluetoothBleWorker::_onServiceDiscovered(const QBluetoothUuid& uuid)
 {
     qCDebug(BluetoothBleWorkerLog) << "Service discovered:" << uuid.toString();
 
@@ -454,15 +462,14 @@ void BluetoothBleWorker::_findCharacteristics()
     const QList<QLowEnergyCharacteristic> characteristics = _service->characteristics();
     qCDebug(BluetoothBleWorkerLog) << "Service has" << characteristics.size() << "characteristics";
 
-    for (const QLowEnergyCharacteristic &c : characteristics) {
-        qCDebug(BluetoothBleWorkerLog) << "  Characteristic:" << c.uuid().toString()
-                                  << "Properties:" << characteristicPropertiesToString(c.properties());
+    for (const QLowEnergyCharacteristic& c : characteristics) {
+        qCDebug(BluetoothBleWorkerLog) << "  Characteristic:" << c.uuid().toString() << "Properties:" << characteristicPropertiesToString(c.properties());
     }
 
     const QBluetoothUuid readUuid = _readCharacteristicUuid;
     const QBluetoothUuid writeUuid = _writeCharacteristicUuid;
 
-    for (const QLowEnergyCharacteristic &c : characteristics) {
+    for (const QLowEnergyCharacteristic& c : characteristics) {
         if (!readUuid.isNull() && (c.uuid() == readUuid)) {
             _readCharacteristic = c;
             qCDebug(BluetoothBleWorkerLog) << "Read characteristic found by UUID:" << c.uuid().toString();
@@ -474,15 +481,13 @@ void BluetoothBleWorker::_findCharacteristics()
     }
 
     if (!_readCharacteristic.isValid() || !_writeCharacteristic.isValid()) {
-        for (const QLowEnergyCharacteristic &c : characteristics) {
-            if (!_readCharacteristic.isValid() &&
-                (c.properties() & (QLowEnergyCharacteristic::Read | QLowEnergyCharacteristic::Notify))) {
+        for (const QLowEnergyCharacteristic& c : characteristics) {
+            if (!_readCharacteristic.isValid() && (c.properties() & (QLowEnergyCharacteristic::Read | QLowEnergyCharacteristic::Notify))) {
                 _readCharacteristic = c;
                 qCDebug(BluetoothBleWorkerLog) << "Read characteristic auto-detected:" << c.uuid().toString();
             }
 
-            if (!_writeCharacteristic.isValid() &&
-                (c.properties() & (QLowEnergyCharacteristic::Write | QLowEnergyCharacteristic::WriteNoResponse))) {
+            if (!_writeCharacteristic.isValid() && (c.properties() & (QLowEnergyCharacteristic::Write | QLowEnergyCharacteristic::WriteNoResponse))) {
                 _writeCharacteristic = c;
                 qCDebug(BluetoothBleWorkerLog) << "Write characteristic auto-detected:" << c.uuid().toString();
             }
@@ -492,24 +497,22 @@ void BluetoothBleWorker::_findCharacteristics()
     // Summary of what we found
     if (_readCharacteristic.isValid()) {
         qCDebug(BluetoothBleWorkerLog) << "Using read characteristic:" << _readCharacteristic.uuid().toString()
-                                  << "Properties:" << characteristicPropertiesToString(_readCharacteristic.properties());
+                                       << "Properties:" << characteristicPropertiesToString(_readCharacteristic.properties());
     } else {
         qCDebug(BluetoothBleWorkerLog) << "No read characteristic found";
     }
 
     if (_writeCharacteristic.isValid()) {
         qCDebug(BluetoothBleWorkerLog) << "Using write characteristic:" << _writeCharacteristic.uuid().toString()
-                                  << "Properties:" << characteristicPropertiesToString(_writeCharacteristic.properties());
+                                       << "Properties:" << characteristicPropertiesToString(_writeCharacteristic.properties());
     } else {
         qCDebug(BluetoothBleWorkerLog) << "No write characteristic found";
     }
 
     // Warn if read and write resolved to the same characteristic
-    if (_readCharacteristic.isValid() && _writeCharacteristic.isValid() &&
-        _readCharacteristic.uuid() == _writeCharacteristic.uuid()) {
-        qCWarning(BluetoothBleWorkerLog) << "Read and write characteristics resolved to the same UUID:"
-                                    << _readCharacteristic.uuid().toString()
-                                    << "- bidirectional communication may not work as intended";
+    if (_readCharacteristic.isValid() && _writeCharacteristic.isValid() && _readCharacteristic.uuid() == _writeCharacteristic.uuid()) {
+        qCWarning(BluetoothBleWorkerLog) << "Read and write characteristics resolved to the same UUID:" << _readCharacteristic.uuid().toString()
+                                         << "- bidirectional communication may not work as intended";
     }
 }
 
@@ -564,8 +567,7 @@ void BluetoothBleWorker::_enableNotifications()
         return;
     }
 
-    const QLowEnergyDescriptor notificationDescriptor = _readCharacteristic.descriptor(
-        QBluetoothUuid::DescriptorType::ClientCharacteristicConfiguration);
+    const QLowEnergyDescriptor notificationDescriptor = _readCharacteristic.descriptor(QBluetoothUuid::DescriptorType::ClientCharacteristicConfiguration);
 
     if (!notificationDescriptor.isValid()) {
         qCWarning(BluetoothBleWorkerLog) << "CCCD descriptor missing on read characteristic — notifications will not work";
@@ -586,8 +588,7 @@ void BluetoothBleWorker::_enableNotifications()
     }
 }
 
-void BluetoothBleWorker::_onCharacteristicChanged(const QLowEnergyCharacteristic &characteristic,
-                                                   const QByteArray &value)
+void BluetoothBleWorker::_onCharacteristicChanged(const QLowEnergyCharacteristic& characteristic, const QByteArray& value)
 {
     if ((characteristic.uuid() == _readCharacteristic.uuid()) && !value.isEmpty()) {
         qCDebug(BluetoothBleWorkerLog) << _device.name() << "BLE Received" << value.size() << "bytes";
@@ -595,15 +596,12 @@ void BluetoothBleWorker::_onCharacteristicChanged(const QLowEnergyCharacteristic
     }
 }
 
-void BluetoothBleWorker::_onCharacteristicRead(const QLowEnergyCharacteristic &characteristic,
-                                                const QByteArray &value)
+void BluetoothBleWorker::_onCharacteristicRead(const QLowEnergyCharacteristic& characteristic, const QByteArray& value)
 {
-    qCDebug(BluetoothBleWorkerVerboseLog) << "Characteristic read:" << characteristic.uuid().toString()
-                                     << "Value length:" << value.size();
+    qCDebug(BluetoothBleWorkerVerboseLog) << "Characteristic read:" << characteristic.uuid().toString() << "Value length:" << value.size();
 }
 
-void BluetoothBleWorker::_onCharacteristicWritten(const QLowEnergyCharacteristic &characteristic,
-                                                   const QByteArray &value)
+void BluetoothBleWorker::_onCharacteristicWritten(const QLowEnergyCharacteristic& characteristic, const QByteArray& value)
 {
     Q_UNUSED(value)
 
@@ -612,18 +610,14 @@ void BluetoothBleWorker::_onCharacteristicWritten(const QLowEnergyCharacteristic
     }
 }
 
-void BluetoothBleWorker::_onDescriptorRead(const QLowEnergyDescriptor &descriptor,
-                                            const QByteArray &value)
+void BluetoothBleWorker::_onDescriptorRead(const QLowEnergyDescriptor& descriptor, const QByteArray& value)
 {
-    qCDebug(BluetoothBleWorkerVerboseLog) << "Descriptor read:" << descriptor.uuid().toString()
-                                     << "Value:" << value.toHex();
+    qCDebug(BluetoothBleWorkerVerboseLog) << "Descriptor read:" << descriptor.uuid().toString() << "Value:" << value.toHex();
 }
 
-void BluetoothBleWorker::_onDescriptorWritten(const QLowEnergyDescriptor &descriptor,
-                                               const QByteArray &value)
+void BluetoothBleWorker::_onDescriptorWritten(const QLowEnergyDescriptor& descriptor, const QByteArray& value)
 {
-    qCDebug(BluetoothBleWorkerLog) << "Descriptor written:" << descriptor.uuid().toString()
-                              << "Value:" << value.toHex();
+    qCDebug(BluetoothBleWorkerLog) << "Descriptor written:" << descriptor.uuid().toString() << "Value:" << value.toHex();
 }
 
 void BluetoothBleWorker::_onServiceError(QLowEnergyService::ServiceError error)

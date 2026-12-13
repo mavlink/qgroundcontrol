@@ -1,15 +1,16 @@
 #include "ESP8266ComponentController.h"
+
+#include <QtNetwork/QHostAddress>
+
 #include "ParameterManager.h"
 #include "QGCLoggingCategory.h"
 #include "Vehicle.h"
-
-#include <QtNetwork/QHostAddress>
 
 QGC_LOGGING_CATEGORY(ESP8266ComponentControllerLog, "AutoPilotPlugins.ESP8266ComponentController")
 
 #define MAX_RETRIES 5
 
-ESP8266ComponentController::ESP8266ComponentController(QObject *parent)
+ESP8266ComponentController::ESP8266ComponentController(QObject* parent)
     : FactPanelController(parent)
     , _baud(getParameterFact(componentID(), QStringLiteral("UART_BAUDRATE")))
     , _ver(getParameterFact(componentID(), QStringLiteral("SW_VER")))
@@ -77,15 +78,15 @@ QString ESP8266ComponentController::wifiSSID() const
     const uint32_t s4 = _ssid4->rawValue().toUInt();
 
     char tmp[20];
-    (void) memcpy(&tmp[0],  &s1, sizeof(uint32_t));
-    (void) memcpy(&tmp[4],  &s2, sizeof(uint32_t));
-    (void) memcpy(&tmp[8],  &s3, sizeof(uint32_t));
+    (void) memcpy(&tmp[0], &s1, sizeof(uint32_t));
+    (void) memcpy(&tmp[4], &s2, sizeof(uint32_t));
+    (void) memcpy(&tmp[8], &s3, sizeof(uint32_t));
     (void) memcpy(&tmp[12], &s4, sizeof(uint32_t));
 
     return QString(tmp);
 }
 
-void ESP8266ComponentController::setWifiSSID(const QString &ssid) const
+void ESP8266ComponentController::setWifiSSID(const QString& ssid) const
 {
     char tmp[20];
     (void) memset(tmp, 0, sizeof(tmp));
@@ -111,15 +112,15 @@ QString ESP8266ComponentController::wifiPassword() const
     const uint32_t s4 = _pwd4->rawValue().toUInt();
 
     char tmp[20];
-    (void) memcpy(&tmp[0],  &s1, sizeof(uint32_t));
-    (void) memcpy(&tmp[4],  &s2, sizeof(uint32_t));
-    (void) memcpy(&tmp[8],  &s3, sizeof(uint32_t));
+    (void) memcpy(&tmp[0], &s1, sizeof(uint32_t));
+    (void) memcpy(&tmp[4], &s2, sizeof(uint32_t));
+    (void) memcpy(&tmp[8], &s3, sizeof(uint32_t));
     (void) memcpy(&tmp[12], &s4, sizeof(uint32_t));
 
     return QString(tmp);
 }
 
-void ESP8266ComponentController::setWifiPassword(const QString &password) const
+void ESP8266ComponentController::setWifiPassword(const QString& password) const
 {
     char tmp[20];
     (void) memset(tmp, 0, sizeof(tmp));
@@ -149,15 +150,15 @@ QString ESP8266ComponentController::wifiSSIDSta() const
     const uint32_t s4 = _ssidsta4->rawValue().toUInt();
 
     char tmp[20];
-    (void) memcpy(&tmp[0],  &s1, sizeof(uint32_t));
-    (void) memcpy(&tmp[4],  &s2, sizeof(uint32_t));
-    (void) memcpy(&tmp[8],  &s3, sizeof(uint32_t));
+    (void) memcpy(&tmp[0], &s1, sizeof(uint32_t));
+    (void) memcpy(&tmp[4], &s2, sizeof(uint32_t));
+    (void) memcpy(&tmp[8], &s3, sizeof(uint32_t));
     (void) memcpy(&tmp[12], &s4, sizeof(uint32_t));
 
     return QString(tmp);
 }
 
-void ESP8266ComponentController::setWifiSSIDSta(const QString &ssid) const
+void ESP8266ComponentController::setWifiSSIDSta(const QString& ssid) const
 {
     if (!parameterExists(componentID(), "WIFI_SSIDSTA1")) {
         return;
@@ -191,15 +192,15 @@ QString ESP8266ComponentController::wifiPasswordSta() const
     const uint32_t s4 = _pwdsta4->rawValue().toUInt();
 
     char tmp[20];
-    (void) memcpy(&tmp[0],  &s1, sizeof(uint32_t));
-    (void) memcpy(&tmp[4],  &s2, sizeof(uint32_t));
-    (void) memcpy(&tmp[8],  &s3, sizeof(uint32_t));
+    (void) memcpy(&tmp[0], &s1, sizeof(uint32_t));
+    (void) memcpy(&tmp[4], &s2, sizeof(uint32_t));
+    (void) memcpy(&tmp[8], &s3, sizeof(uint32_t));
     (void) memcpy(&tmp[12], &s4, sizeof(uint32_t));
 
     return QString(tmp);
 }
 
-void ESP8266ComponentController::setWifiPasswordSta(const QString &password) const
+void ESP8266ComponentController::setWifiPasswordSta(const QString& password) const
 {
     if (!parameterExists(componentID(), QStringLiteral("WIFI_PWDSTA1"))) {
         return;
@@ -243,7 +244,7 @@ void ESP8266ComponentController::setBaudIndex(int idx) const
 {
     if ((idx >= 0) && (idx != baudIndex())) {
         int baud = 921600;
-        switch(idx) {
+        switch (idx) {
         case 0:
             baud = 57600;
             break;
@@ -291,10 +292,10 @@ void ESP8266ComponentController::_restoreDefaults() const
     qCDebug(ESP8266ComponentControllerLog) << "_restoreDefaults()";
 }
 
-void ESP8266ComponentController::_mavCommandResult(quint32 vehicleId, int component, int command, int result,
-                                                   int failureCode)
+void ESP8266ComponentController::_mavCommandResult(quint32 vehicleId, int component, int command, int result, int failureCode)
 {
-    Q_UNUSED(vehicleId); Q_UNUSED(failureCode);
+    Q_UNUSED(vehicleId);
+    Q_UNUSED(failureCode);
 
     if (component != componentID()) {
         return;

@@ -1,6 +1,7 @@
 #include "PX4ULogUtility.h"
 
 #include <cstring>
+
 #include <ulog_cpp/reader.hpp>
 
 #include "LittleEndian.h"
@@ -8,14 +9,13 @@
 
 QGC_LOGGING_CATEGORY(PX4ULogUtilityLog, "Utilities.PX4ULogUtility")
 
-namespace PX4ULogUtility
-{
+namespace PX4ULogUtility {
 
 // ============================================================================
 // Header Validation
 // ============================================================================
 
-bool isValidHeader(const char *data, qint64 size)
+bool isValidHeader(const char* data, qint64 size)
 {
     if (size < kMagicSize) {
         return false;
@@ -23,7 +23,7 @@ bool isValidHeader(const char *data, qint64 size)
     return memcmp(data, kMagicBytes, kMagicSize) == 0;
 }
 
-int getVersion(const char *data, qint64 size)
+int getVersion(const char* data, qint64 size)
 {
     if (size < 5) {
         return -1;
@@ -34,7 +34,7 @@ int getVersion(const char *data, qint64 size)
     return static_cast<uint8_t>(data[4]);
 }
 
-uint64_t getHeaderTimestamp(const char *data, qint64 size)
+uint64_t getHeaderTimestamp(const char* data, qint64 size)
 {
     if (size < kHeaderSize) {
         return 0;
@@ -51,16 +51,13 @@ uint64_t getHeaderTimestamp(const char *data, qint64 size)
 // MessageHandler Implementation
 // ============================================================================
 
-MessageHandler::MessageHandler(const std::string &messageName,
-                               const MessageCallback &callback,
-                               QString &errorMsg)
+MessageHandler::MessageHandler(const std::string& messageName, const MessageCallback& callback, QString& errorMsg)
     : _targetMessageName(messageName)
     , _callback(callback)
     , _errorMessage(errorMsg)
-{
-}
+{}
 
-void MessageHandler::error(const std::string &msg, bool is_recoverable)
+void MessageHandler::error(const std::string& msg, bool is_recoverable)
 {
     if (!is_recoverable) {
         _hadFatalError = true;
@@ -71,14 +68,14 @@ void MessageHandler::error(const std::string &msg, bool is_recoverable)
     _errorMessage.append(QString::fromStdString(msg));
 }
 
-void MessageHandler::messageFormat(const ulog_cpp::MessageFormat &message_format)
+void MessageHandler::messageFormat(const ulog_cpp::MessageFormat& message_format)
 {
     if (message_format.name() == _targetMessageName) {
         _messageFormat = std::make_shared<ulog_cpp::MessageFormat>(message_format);
     }
 }
 
-void MessageHandler::addLoggedMessage(const ulog_cpp::AddLoggedMessage &add_logged_message)
+void MessageHandler::addLoggedMessage(const ulog_cpp::AddLoggedMessage& add_logged_message)
 {
     if (add_logged_message.messageName() == _targetMessageName && _messageFormat) {
         _messageIds.insert(add_logged_message.msgId());
@@ -93,7 +90,7 @@ void MessageHandler::headerComplete()
     }
 }
 
-void MessageHandler::data(const ulog_cpp::Data &data)
+void MessageHandler::data(const ulog_cpp::Data& data)
 {
     if (!_headerComplete || !_messageFormat) {
         return;
@@ -110,11 +107,10 @@ void MessageHandler::data(const ulog_cpp::Data &data)
             // Callback returned false, stop processing
             // Note: ulog_cpp doesn't support early termination, so we just skip remaining
         }
-    } catch (const ulog_cpp::AccessException &exception) {
-        qCWarning(PX4ULogUtilityLog) << "Failed to parse" << QString::fromStdString(_targetMessageName)
-                                  << ":" << exception.what();
+    } catch (const ulog_cpp::AccessException& exception) {
+        qCWarning(PX4ULogUtilityLog) << "Failed to parse" << QString::fromStdString(_targetMessageName) << ":" << exception.what();
         QStringList fields;
-        for (const std::string &name : _messageFormat->fieldNames()) {
+        for (const std::string& name : _messageFormat->fieldNames()) {
             fields.append(QString::fromStdString(name));
         }
         qCDebug(PX4ULogUtilityLog) << "Available fields:" << fields;
@@ -125,10 +121,7 @@ void MessageHandler::data(const ulog_cpp::Data &data)
 // Message Iteration
 // ============================================================================
 
-bool iterateMessages(const char *data, qint64 size,
-                     const std::string &messageName,
-                     const MessageCallback &callback,
-                     QString &errorMessage)
+bool iterateMessages(const char* data, qint64 size, const std::string& messageName, const MessageCallback& callback, QString& errorMessage)
 {
     errorMessage.clear();
 
@@ -149,4 +142,4 @@ bool iterateMessages(const char *data, qint64 size,
     return true;
 }
 
-} // namespace PX4ULogUtility
+}  // namespace PX4ULogUtility

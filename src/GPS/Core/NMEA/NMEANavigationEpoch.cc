@@ -5,6 +5,7 @@
 #include "MonotonicClock.h"
 
 namespace {
+
 std::optional<double> finiteValue(double value)
 {
     return std::isfinite(value) ? std::optional<double>(value) : std::nullopt;
@@ -20,15 +21,14 @@ void markReceipt(NMEA::NavigationEpoch& epoch, uint64_t receivedAtUs)
 {
     epoch.receivedAtUs = epoch.receivedAtUs == 0 ? receivedAtUs : std::min(epoch.receivedAtUs, receivedAtUs);
 }
+
 }  // namespace
 
 namespace NMEA {
 
 std::optional<double> NavigationEpoch::altitudeEllipsoidMeters() const
 {
-    return altitudeMslMeters && geoidSeparationMeters
-               ? std::optional<double>(*altitudeMslMeters + *geoidSeparationMeters)
-               : std::nullopt;
+    return altitudeMslMeters && geoidSeparationMeters ? std::optional<double>(*altitudeMslMeters + *geoidSeparationMeters) : std::nullopt;
 }
 
 void NavigationEpochAssembler::reset()
@@ -53,8 +53,7 @@ std::optional<NavigationUpdate> NavigationEpochAssembler::ingest(const Sentence&
             if (sentence.type() == "GGA" && sentence.count > Field::GGA_SATELLITES_USED) {
                 loss.satellitesUsed = number<unsigned>(sentence.fields[Field::GGA_SATELLITES_USED]);
             }
-            return NavigationUpdate{
-                .type = NavigationUpdate::Type::FixLoss, .trigger = NavigationUpdate::Trigger::Position, .epoch = loss};
+            return NavigationUpdate{.type = NavigationUpdate::Type::FixLoss, .trigger = NavigationUpdate::Trigger::Position, .epoch = loss};
         }
         _navigationValid = true;
     }
@@ -71,8 +70,7 @@ std::optional<NavigationUpdate> NavigationEpochAssembler::ingest(const Sentence&
 std::optional<NavigationEpoch> NavigationEpochAssembler::expireUntimedMetadata(uint64_t nowUs)
 {
     auto* stored = _current();
-    if (!stored || !stored->epoch.verticalDopReceivedAtUs ||
-        MonotonicClock::withinAge(stored->epoch.verticalDopReceivedAtUs, nowUs, METADATA_MAX_AGE)) {
+    if (!stored || !stored->epoch.verticalDopReceivedAtUs || MonotonicClock::withinAge(stored->epoch.verticalDopReceivedAtUs, nowUs, METADATA_MAX_AGE)) {
         return std::nullopt;
     }
     stored->epoch.verticalDop.reset();
@@ -134,8 +132,7 @@ void NavigationEpochAssembler::_resetEpoch(StoredEpoch& stored, std::optional<in
 
 void NavigationEpochAssembler::_resetExpiredEpoch(StoredEpoch& stored, uint64_t receivedAtUs)
 {
-    if (stored.epoch.receivedAtUs && receivedAtUs > stored.epoch.receivedAtUs &&
-        !MonotonicClock::withinAge(stored.epoch.receivedAtUs, receivedAtUs, METADATA_MAX_AGE)) {
+    if (stored.epoch.receivedAtUs && receivedAtUs > stored.epoch.receivedAtUs && !MonotonicClock::withinAge(stored.epoch.receivedAtUs, receivedAtUs, METADATA_MAX_AGE)) {
         _resetEpoch(stored, stored.epoch.timeMs);
     }
 }
@@ -154,8 +151,7 @@ bool NavigationEpochAssembler::_hiddenByFixLoss(const NavigationEpoch& epoch) co
     return !_navigationValid || epoch.sequence <= _invalidThroughSequence;
 }
 
-std::optional<NavigationUpdate> NavigationEpochAssembler::_handlePositionSentence(const Sentence& sentence,
-                                                                                  uint64_t receivedAtUs)
+std::optional<NavigationUpdate> NavigationEpochAssembler::_handlePositionSentence(const Sentence& sentence, uint64_t receivedAtUs)
 {
     // Position sentences reach here only with a receiver-declared valid fix; ingest() reports fix loss first.
     NavigationEpoch* epoch = nullptr;
@@ -177,8 +173,7 @@ std::optional<NavigationUpdate> NavigationEpochAssembler::_handlePositionSentenc
         epoch->geoidSeparationMeters = finiteValue(ggaFix->geoidSeparation);
         epoch->satellitesUsed = ggaFix->satellitesUsed;
         epoch->horizontalDop = finiteValue(ggaFix->hdop);
-        if (!epoch->accuracyReceivedAtUs ||
-            !MonotonicClock::withinAge(epoch->accuracyReceivedAtUs, receivedAtUs, METADATA_MAX_AGE)) {
+        if (!epoch->accuracyReceivedAtUs || !MonotonicClock::withinAge(epoch->accuracyReceivedAtUs, receivedAtUs, METADATA_MAX_AGE)) {
             epoch->horizontalAccuracyMeters.reset();
             epoch->verticalAccuracyMeters.reset();
             epoch->accuracyReceivedAtUs = 0;
@@ -198,12 +193,10 @@ std::optional<NavigationUpdate> NavigationEpochAssembler::_handlePositionSentenc
     markReceipt(*epoch, receivedAtUs);
     epoch->positionReceivedAtUs = receivedAtUs;
     epoch->sequence = _sequence;
-    return NavigationUpdate{
-        .type = NavigationUpdate::Type::Epoch, .trigger = NavigationUpdate::Trigger::Position, .epoch = *epoch};
+    return NavigationUpdate{.type = NavigationUpdate::Type::Epoch, .trigger = NavigationUpdate::Trigger::Position, .epoch = *epoch};
 }
 
-std::optional<NavigationUpdate> NavigationEpochAssembler::_handleAccuracy(const Sentence& sentence,
-                                                                          uint64_t receivedAtUs)
+std::optional<NavigationUpdate> NavigationEpochAssembler::_handleAccuracy(const Sentence& sentence, uint64_t receivedAtUs)
 {
     const auto accuracy = gst(sentence);
     if (!accuracy) {
@@ -223,16 +216,13 @@ std::optional<NavigationUpdate> NavigationEpochAssembler::_handleAccuracy(const 
     if (!_hasCurrent || _currentKey != stored.key || _hiddenByFixLoss(epoch)) {
         return std::nullopt;
     }
-    return NavigationUpdate{
-        .type = NavigationUpdate::Type::Epoch, .trigger = NavigationUpdate::Trigger::TimedMetadata, .epoch = epoch};
+    return NavigationUpdate{.type = NavigationUpdate::Type::Epoch, .trigger = NavigationUpdate::Trigger::TimedMetadata, .epoch = epoch};
 }
 
-std::optional<NavigationUpdate> NavigationEpochAssembler::_handleUntimedMetadata(const Sentence& sentence,
-                                                                                 uint64_t receivedAtUs)
+std::optional<NavigationUpdate> NavigationEpochAssembler::_handleUntimedMetadata(const Sentence& sentence, uint64_t receivedAtUs)
 {
     auto* stored = _current();
-    if (!stored || !stored->epoch.positionReceivedAtUs ||
-        !MonotonicClock::withinAge(stored->epoch.positionReceivedAtUs, receivedAtUs, METADATA_MAX_AGE)) {
+    if (!stored || !stored->epoch.positionReceivedAtUs || !MonotonicClock::withinAge(stored->epoch.positionReceivedAtUs, receivedAtUs, METADATA_MAX_AGE)) {
         return std::nullopt;
     }
 
@@ -256,8 +246,7 @@ std::optional<NavigationUpdate> NavigationEpochAssembler::_handleUntimedMetadata
     if (_hiddenByFixLoss(epoch)) {
         return std::nullopt;
     }
-    return NavigationUpdate{
-        .type = NavigationUpdate::Type::Epoch, .trigger = NavigationUpdate::Trigger::UntimedMetadata, .epoch = epoch};
+    return NavigationUpdate{.type = NavigationUpdate::Type::Epoch, .trigger = NavigationUpdate::Trigger::UntimedMetadata, .epoch = epoch};
 }
 
 }  // namespace NMEA

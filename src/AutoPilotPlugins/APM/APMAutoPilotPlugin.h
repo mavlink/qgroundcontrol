@@ -34,37 +34,37 @@ class APMAutoPilotPlugin : public AutoPilotPlugin
     Q_OBJECT
 
 public:
-    explicit APMAutoPilotPlugin(Vehicle *vehicle, QObject *parent = nullptr);
+    explicit APMAutoPilotPlugin(Vehicle* vehicle, QObject* parent = nullptr);
     ~APMAutoPilotPlugin();
 
-    const QVariantList &vehicleComponents() override;
-    QString prerequisiteSetup(VehicleComponent *component) const override;
+    const QVariantList& vehicleComponents() override;
+    QString prerequisiteSetup(VehicleComponent* component) const override;
 
 protected:
-    bool _incorrectParameterVersion = false; ///< true: parameter version incorrect, setup not allowed
-    APMAirframeComponent *_airframeComponent = nullptr;
-    APMAirspeedComponent *_airspeedComponent = nullptr;
-    APMGimbalComponent *_gimbalComponent = nullptr;
-    APMLightsComponent *_lightsComponent = nullptr;
-    APMSubFrameComponent *_subFrameComponent = nullptr;
-    APMFlightModesComponent *_flightModesComponent = nullptr;
-    APMServoComponent *_servoComponent = nullptr;
-    APMPowerComponent *_powerComponent = nullptr;
-    APMESCComponent *_escComponent = nullptr;
-    APMMotorComponent *_motorComponent = nullptr;
-    APMRadioComponent *_radioComponent = nullptr;
-    APMFailsafesComponent *_failsafesComponent = nullptr;
-    APMFlightSafetyComponent *_flightSafetyComponent = nullptr;
-    APMSensorsComponent *_sensorsComponent = nullptr;
-    APMTuningComponent *_tuningComponent = nullptr;
-    APMAdvancedTuningCopterComponent *_advancedTuningCopterComponent = nullptr;
-    ESP8266Component *_esp8266Component = nullptr;
-    APMHeliComponent *_heliComponent = nullptr;
-    APMLoggingComponent *_loggingComponent = nullptr;
-    APMRemoteSupportComponent *_apmRemoteSupportComponent = nullptr;
-    APMFollowComponent *_followComponent = nullptr;
-    JoystickComponent *_joystickComponent = nullptr;
-    ScriptingComponent *_scriptingComponent = nullptr;
+    bool _incorrectParameterVersion = false;  ///< true: parameter version incorrect, setup not allowed
+    APMAirframeComponent* _airframeComponent = nullptr;
+    APMAirspeedComponent* _airspeedComponent = nullptr;
+    APMGimbalComponent* _gimbalComponent = nullptr;
+    APMLightsComponent* _lightsComponent = nullptr;
+    APMSubFrameComponent* _subFrameComponent = nullptr;
+    APMFlightModesComponent* _flightModesComponent = nullptr;
+    APMServoComponent* _servoComponent = nullptr;
+    APMPowerComponent* _powerComponent = nullptr;
+    APMESCComponent* _escComponent = nullptr;
+    APMMotorComponent* _motorComponent = nullptr;
+    APMRadioComponent* _radioComponent = nullptr;
+    APMFailsafesComponent* _failsafesComponent = nullptr;
+    APMFlightSafetyComponent* _flightSafetyComponent = nullptr;
+    APMSensorsComponent* _sensorsComponent = nullptr;
+    APMTuningComponent* _tuningComponent = nullptr;
+    APMAdvancedTuningCopterComponent* _advancedTuningCopterComponent = nullptr;
+    ESP8266Component* _esp8266Component = nullptr;
+    APMHeliComponent* _heliComponent = nullptr;
+    APMLoggingComponent* _loggingComponent = nullptr;
+    APMRemoteSupportComponent* _apmRemoteSupportComponent = nullptr;
+    APMFollowComponent* _followComponent = nullptr;
+    JoystickComponent* _joystickComponent = nullptr;
+    ScriptingComponent* _scriptingComponent = nullptr;
 
 #ifndef QGC_NO_SERIAL_LINK
 private slots:

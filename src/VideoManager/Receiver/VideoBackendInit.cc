@@ -22,9 +22,8 @@ void VideoBackendInit::start()
     }
 
     _state = State::Pending;
-    const VideoBackend::InitParams params{.arguments = QCoreApplication::arguments(),
-                                          .environment = backend.prepareEnvironment(),
-                                          .debugLevel = VideoBackend::persistedDebugLevel()};
+    const VideoBackend::InitParams params{
+        .arguments = QCoreApplication::arguments(), .environment = backend.prepareEnvironment(), .debugLevel = VideoBackend::persistedDebugLevel()};
     start(QtConcurrent::run([&backend, params] { return backend.initialize(params); }));
 }
 
@@ -33,9 +32,7 @@ void VideoBackendInit::start(const QFuture<bool>& initialization)
     _state = State::Pending;
     _initialization = initialization;
     // Ignored when waitUntilFinished() already took the result.
-    (void) _initialization.then(this, [this](bool ready) { _finish(ready); }).onCanceled(this, [this] {
-        _finish(false);
-    });
+    (void) _initialization.then(this, [this](bool ready) { _finish(ready); }).onCanceled(this, [this] { _finish(false); });
 }
 
 bool VideoBackendInit::waitUntilFinished()

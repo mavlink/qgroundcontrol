@@ -8,8 +8,8 @@ namespace {
 QByteArray rtpSdp(const QString& host, int port, QByteArrayView encoding)
 {
     const QByteArray address = (host.isEmpty() ? QStringLiteral("0.0.0.0") : host).toLatin1();
-    return QByteArrayLiteral("v=0\r\n") + "o=- 0 0 IN IP4 " + address + "\r\ns=QGroundControl\r\nc=IN IP4 " + address +
-           "\r\nt=0 0\r\nm=video " + QByteArray::number(port) + " RTP/AVP 96\r\na=rtpmap:96 " + encoding + "/90000\r\n";
+    return QByteArrayLiteral("v=0\r\n") + "o=- 0 0 IN IP4 " + address + "\r\ns=QGroundControl\r\nc=IN IP4 " + address + "\r\nt=0 0\r\nm=video " + QByteArray::number(port) +
+        " RTP/AVP 96\r\na=rtpmap:96 " + encoding + "/90000\r\n";
 }
 
 }  // namespace
@@ -41,23 +41,23 @@ std::optional<AddressError> addressError(Transport transport, const QUrl& url)
 {
     const int port = url.port();
     switch (transport) {
-        case Transport::Rtsp:
-            break;
-        case Transport::RtpUdpH264:
-        case Transport::RtpUdpH265:
-        case Transport::MpegTsUdp:
-            if ((port != 0) && !isValidPort(port)) {
-                return AddressError::InvalidPort;
-            }
-            break;
-        case Transport::MpegTsTcp:
-            if (!isValidPort(port)) {
-                return AddressError::InvalidPort;
-            }
-            if (url.host().isEmpty()) {
-                return AddressError::MissingHost;
-            }
-            break;
+    case Transport::Rtsp:
+        break;
+    case Transport::RtpUdpH264:
+    case Transport::RtpUdpH265:
+    case Transport::MpegTsUdp:
+        if ((port != 0) && !isValidPort(port)) {
+            return AddressError::InvalidPort;
+        }
+        break;
+    case Transport::MpegTsTcp:
+        if (!isValidPort(port)) {
+            return AddressError::InvalidPort;
+        }
+        if (url.host().isEmpty()) {
+            return AddressError::MissingHost;
+        }
+        break;
     }
     return std::nullopt;
 }
@@ -81,8 +81,7 @@ std::optional<FFmpegSource> ffmpegSource(const QString& uri)
         source.sdp = rtpSdp(url.host(), url.port(), (transport == Transport::RtpUdpH265) ? "H265" : "H264");
     } else if (transport == Transport::MpegTsUdp) {
         source.url.setScheme(QStringLiteral("udp"));
-    } else if ((transport == Transport::Rtsp) &&
-               (url.scheme().compare(QStringLiteral("rtspt"), Qt::CaseInsensitive) == 0)) {
+    } else if ((transport == Transport::Rtsp) && (url.scheme().compare(QStringLiteral("rtspt"), Qt::CaseInsensitive) == 0)) {
         source.url.setScheme(QStringLiteral("rtsp"));
         source.rtspOverTcp = true;
     }
