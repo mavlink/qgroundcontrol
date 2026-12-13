@@ -100,7 +100,7 @@ void LocalHttpTestServer::installRawResponder(const QByteArray& rawResponse)
             (void) QObject::connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
 
             const auto state = QSharedPointer<RawResponderState>::create();
-            const auto sendResponseWhenRequestComplete = [socket, rawResponse, state]() {
+            const auto sendResponseWhenRequestComplete = [this, socket, rawResponse, state]() {
                 if (state->responseSent) {
                     return;
                 }
@@ -115,6 +115,7 @@ void LocalHttpTestServer::installRawResponder(const QByteArray& rawResponse)
                 }
 
                 state->responseSent = true;
+                _lastRequest = state->request;
                 socket->write(rawResponse);
                 socket->flush();
                 socket->disconnectFromHost();

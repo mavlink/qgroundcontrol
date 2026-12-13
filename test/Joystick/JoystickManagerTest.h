@@ -28,6 +28,7 @@ private slots:
     void _linkedGroupMembersTest();
     void _commandActionsTest();
     void _runCommandActionTest();
+    void _runRestCommandActionTest();
 
 private:
     void _refreshJoysticks(JoystickManager* manager);
