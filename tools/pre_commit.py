@@ -43,10 +43,8 @@ DOCS_FULL_SCAN_PATHSPECS = (
     "tools/pre_commit.py",
 )
 # Manual-stage validators that download pinned tools.
-CI_MANUAL_HOOKS = ("renovate-config-validator", "packer-validate", "runs-on-lint")
+CI_MANUAL_HOOKS = ("renovate-config-validator", "packer-validate")
 WIP_HOOKS = (
-    "trailing-whitespace",
-    "end-of-file-fixer",
     "qmllint",
     *CI_MANUAL_HOOKS,
 )

@@ -262,7 +262,9 @@
         "linux-x86_64": "c3bffa3ab059464c757e40ceec04550628e42b46d12ee4ce873742c4022bfdc5",
         "linux-aarch64": "2117505f9701ef84f6f7257024d91ef86da3659d6e55a6b1d6b65f15de592dda",
         "darwin-x86_64": "25a87a0f2694853765cfa7cb3827fb6748ce9835d4384954615f1b42ea6e2ca7",
-        "darwin-aarch64": "9c26b071fbdfb2f4d8fa77fa30875b6ee1b5687c11bf30b5fe6148b80206a0df"
+        "darwin-aarch64": "9c26b071fbdfb2f4d8fa77fa30875b6ee1b5687c11bf30b5fe6148b80206a0df",
+        "windows-x86_64": "b9e2a96eee42c86800310e25515b639a0d14098eeb0ade0e36a9a3eb8e8dd8ba",
+        "windows-aarch64": "828e8868b7910975fcc5c399a0c21f0b72cf17e0d84c8782e7c4d30290df1ac1"
       }
     },
     "clang_build_analyzer": {

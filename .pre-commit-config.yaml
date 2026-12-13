@@ -39,7 +39,7 @@ repos:
         language: system
         files: ^translations/.*\.ts$
 
-      # WIP validators download pinned tools (build-config.json).
+      # Runner validators download pinned tools (build-config.json).
       - id: packer-validate
         name: Validate the runner image Packer template
         entry: uv run --frozen --project tools --group scripts python tools/ci/runner/validate_runner_configs.py packer
@@ -54,7 +54,6 @@ repos:
         language: system
         files: ^(\.github/(runs-on\.yml|runner-images/windows-warm-pool\.example\.yml|build-config\.json)|tools/ci/runner/validate_runner_configs\.py)$
         pass_filenames: false
-        stages: [manual]
 
       # Types match the release-notes parsers in tools/configs/cliff.toml and the PR title check.
       - id: conventional-commit-msg
@@ -82,14 +81,27 @@ repos:
       - id: check-case-conflict
       - id: check-shebang-scripts-are-executable
       - id: check-executables-have-shebangs
-      # syrupy snapshots (*.ambr) keep generated whitespace byte-for-byte.
+      # Patch context markers, the bundled OGC schema, and syrupy snapshots preserve whitespace.
       - id: trailing-whitespace
-        stages: [manual]
         args: ['--markdown-linebreak-ext=md']
-        exclude: ^(translations/|src/MAVLink/.*\.patch$|.*\.ambr$|test/GPS/Core/Protocols/(corpus|fixtures)/.*\.(bin|gps|nmea|sbf|ubx)$)
+        exclude: >-
+          (?x)^(
+            translations/|
+            .*\.patch$|
+            .*\.ambr$|
+            src/Utilities/Geo/Formats/ogckml22\.xsd$|
+            test/GPS/Core/Protocols/(corpus|fixtures)/.*\.(bin|gps|nmea|sbf|ubx)$
+          )
+      # PX4 parameter metadata is copied from upstream unchanged.
       - id: end-of-file-fixer
-        stages: [manual]
-        exclude: ^(src/MAVLink/.*\.patch$|translations/.*\.ts|.*\.(ambr|png|jpg|jpeg|gif|svg|ico|bin|dat)|test/GPS/Core/Protocols/(corpus|fixtures)/.*\.(gps|nmea|sbf|ubx))$
+        exclude: >-
+          (?x)^(
+            src/MAVLink/.*\.patch|
+            translations/.*\.ts|
+            .*\.(ambr|png|jpg|jpeg|gif|svg|ico|bin|dat)|
+            test/GPS/Core/Protocols/(corpus|fixtures)/.*\.(gps|nmea|sbf|ubx)|
+            src/FirmwarePlugin/PX4/PX4ParameterFactMetaData\.json
+          )$
       - id: mixed-line-ending
         args: ['--fix=lf']
         exclude: (\.(ambr|bat|ps1)$|^test/GPS/Core/Protocols/(corpus|fixtures)/.*\.(bin|gps|nmea|sbf|ubx)$)

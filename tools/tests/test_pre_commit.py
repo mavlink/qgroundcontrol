@@ -131,12 +131,9 @@ def test_build_precommit_args_places_hooks_before_options() -> None:
         (
             "required-wip",
             (
-                "trailing-whitespace",
-                "end-of-file-fixer",
                 "qmllint",
                 "renovate-config-validator",
                 "packer-validate",
-                "runs-on-lint",
             ),
             "manual",
         ),
@@ -181,7 +178,13 @@ def test_hook_categories_use_expected_stages() -> None:
     for hook_id in (*pre_commit.WIP_HOOKS, *pre_commit.OPTIONAL_HOOKS, "trufflehog"):
         assert hooks[hook_id]["stages"] == ["manual"]
     default_stages = load_yaml(".pre-commit-config.yaml")["default_stages"]
-    for hook_id in ("check-shebang-scripts-are-executable", "check-executables-have-shebangs"):
+    for hook_id in (
+        "check-shebang-scripts-are-executable",
+        "check-executables-have-shebangs",
+        "trailing-whitespace",
+        "end-of-file-fixer",
+        "runs-on-lint",
+    ):
         assert "pre-commit" in hooks[hook_id].get("stages", default_stages)
         assert hook_id not in pre_commit.WIP_HOOKS
 
@@ -561,8 +564,9 @@ def test_ci_runs_the_manual_validators_on_the_same_selection(
     selection = ["--from-ref", "base", "--to-ref", "HEAD"]
     validators = build_precommit_args(selection, CI_MANUAL_HOOKS, "manual")
     assert (validators in fake_precommit) is runs_validators
-    assert validators[2:5] == list(CI_MANUAL_HOOKS)
-    assert validators[5:7] == ["--hook-stage", "manual"]
+    stage_index = 2 + len(CI_MANUAL_HOOKS)
+    assert validators[2:stage_index] == list(CI_MANUAL_HOOKS)
+    assert validators[stage_index : stage_index + 2] == ["--hook-stage", "manual"]
 
 
 def test_ci_manual_hooks_are_manual_stage_hooks() -> None:
@@ -955,3 +959,22 @@ def test_whitespace_hooks_leave_syrupy_snapshots_alone() -> None:
         assert re.search(hooks[hook_id]["exclude"], snapshot), hook_id
     config = json.loads(EDITORCONFIG_CHECKER_CONFIG.read_text(encoding="utf-8"))
     assert any(re.search(pattern, snapshot) for pattern in config["Exclude"])
+
+
+@pytest.mark.parametrize(
+    ("hook_id", "path", "excluded"),
+    [
+        ("trailing-whitespace", "src/Utilities/Geo/geographiclib.patch", True),
+        ("trailing-whitespace", "src/Utilities/Parsing/valijson-qtjson-int64.patch", True),
+        ("trailing-whitespace", "test/example.patch", True),
+        ("trailing-whitespace", "src/Utilities/Geo/Formats/ogckml22.xsd", True),
+        ("trailing-whitespace", "src/Utilities/Geo/Formats/other.xsd", False),
+        ("trailing-whitespace", "src/Utilities/Geo/geographiclib.patch.txt", False),
+        ("end-of-file-fixer", "src/FirmwarePlugin/PX4/PX4ParameterFactMetaData.json", True),
+        ("end-of-file-fixer", "src/FirmwarePlugin/PX4/OtherMetaData.json", False),
+        ("end-of-file-fixer", "src/FirmwarePlugin/PX4/PX4ParameterFactMetaData.json.bak", False),
+    ],
+)
+def test_whitespace_hook_exclusions(hook_id: str, path: str, excluded: bool) -> None:
+    pattern = _hooks_by_id()[hook_id]["exclude"]
+    assert bool(re.search(pattern, path)) is excluded
