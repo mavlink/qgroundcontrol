@@ -19,6 +19,26 @@ void FactTest::_constructWithTypeAndName_test()
     QCOMPARE(fact.type(), FactMetaData::valueTypeInt32);
 }
 
+void FactTest::_bareBoolConstructorInitialValueType_test()
+{
+    Fact fact(0, "BoolParam", FactMetaData::valueTypeBool);
+
+    QCOMPARE(fact.rawValue().typeId(), QMetaType::Bool);
+    QCOMPARE(fact.rawValue().toBool(), false);
+
+    fact.setRawValue(false);
+    QCOMPARE(fact.rawValue().typeId(), QMetaType::Bool);
+    QCOMPARE(fact.rawValue().toBool(), false);
+
+    fact.setRawValue(true);
+    QCOMPARE(fact.rawValue().typeId(), QMetaType::Bool);
+    QCOMPARE(fact.rawValue().toBool(), true);
+
+    fact.setRawValue(false);
+    QCOMPARE(fact.rawValue().typeId(), QMetaType::Bool);
+    QCOMPARE(fact.rawValue().toBool(), false);
+}
+
 void FactTest::_selectedBitmaskStringsBit31_test()
 {
     // Bit 31 bitmask values (0x80000000) exceed INT_MAX. The selection logic must

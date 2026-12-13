@@ -8,6 +8,7 @@ class FactTest : public UnitTest
 
 private slots:
     void _constructWithTypeAndName_test();
+    void _bareBoolConstructorInitialValueType_test();
     void _setRawValueInt_test();
     void _setRawValueDouble_test();
     void _setRawValueString_test();
