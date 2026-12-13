@@ -49,6 +49,7 @@ private slots:
     // Button command actions
     void _commandActionsTest();
     void _runCommandActionTest();
+    void _runRestCommandActionTest();
 
 private:
     void _refreshJoysticks(JoystickManager* manager);
