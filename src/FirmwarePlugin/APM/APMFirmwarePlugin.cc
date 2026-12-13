@@ -1,5 +1,7 @@
 #include "APMFirmwarePlugin.h"
 
+#include <cmath>
+
 #include <QtCore/QRegularExpression>
 #include <QtCore/QRegularExpressionMatch>
 #include <QtNetwork/QTcpSocket>
@@ -1310,25 +1312,46 @@ void APMFirmwarePlugin::_setBaroAltOffset(Vehicle* vehicle, qreal offset)
     }
 }
 
-#define ALT_METERS (145366.45 * 0.3048)
-#define ALT_EXP (1. / 5.225)
-#define SEA_PRESSURE 101325.
-#define CELSIUS_TO_KELVIN(celsius) (celsius + 273.15)
-#define ALT_OFFSET_P(pressure) (1. - pow((pressure / SEA_PRESSURE), ALT_EXP))
-#define ALT_OFFSET_PT(pressure, temperature) ((ALT_OFFSET_P(pressure) * CELSIUS_TO_KELVIN(temperature)) / 0.0065)
+namespace {
+
+// ArduPilot barometric compensation approximation:
+// pressure is in Pa, temperature is in degrees Celsius, and altitude offsets are in meters.
+// The model uses 101325 Pa sea-level pressure, a 1/5.225 exponent, and a 0.0065 K/m lapse rate.
+// ALT_METERS converts the pressure term from feet to meters.
+constexpr qreal ALT_METERS = 145366.45 * 0.3048;
+constexpr qreal ALT_EXP = 1.0 / 5.225;
+constexpr qreal SEA_PRESSURE = 101325.0;
+constexpr qreal TEMP_LAPSE_RATE_K_PER_M = 0.0065;
+
+constexpr qreal celsiusToKelvin(qreal celsius)
+{
+    return celsius + 273.15;
+}
+
+qreal altOffsetP(qreal pressure)
+{
+    return 1.0 - std::pow(pressure / SEA_PRESSURE, ALT_EXP);
+}
+
+qreal altOffsetPT(qreal pressure, qreal temperature)
+{
+    return altOffsetP(pressure) * celsiusToKelvin(temperature) / TEMP_LAPSE_RATE_K_PER_M;
+}
+
+}  // namespace
 
 qreal APMFirmwarePlugin::calcAltOffsetPT(uint32_t atmospheric1, qreal temperature1, uint32_t atmospheric2, qreal temperature2)
 {
-    const qreal alt1 = ALT_OFFSET_PT(atmospheric1, temperature1);
-    const qreal alt2 = ALT_OFFSET_PT(atmospheric2, temperature2);
+    const qreal alt1 = altOffsetPT(atmospheric1, temperature1);
+    const qreal alt2 = altOffsetPT(atmospheric2, temperature2);
     const qreal offset = alt1 - alt2;
     return offset;
 }
 
 qreal APMFirmwarePlugin::calcAltOffsetP(uint32_t atmospheric1, uint32_t atmospheric2)
 {
-    const qreal alt1 = ALT_OFFSET_P(atmospheric1) * ALT_METERS;
-    const qreal alt2 = ALT_OFFSET_P(atmospheric2) * ALT_METERS;
+    const qreal alt1 = altOffsetP(atmospheric1) * ALT_METERS;
+    const qreal alt2 = altOffsetP(atmospheric2) * ALT_METERS;
     const qreal offset = alt1 - alt2;
     return offset;
 }
