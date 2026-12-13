@@ -40,8 +40,8 @@ struct ReceiverProfile
     bool rtcmOutput = false;
     /// The board alone tells whether it can be a base station.
     bool baseCapabilityKnown = false;
-    /// GPS L5 is broadcast unhealthy while pre-operational; L1/L5 receivers take the L1 health flag instead.
-    bool l5HealthOverride = false;
+    /// Enable GPS L5 tracking and use the L1 health flag for L5 on these receivers.
+    bool gpsL5 = false;
     /// Measurement period (CFG-RATE-MEAS) until RTCM output starts. F9P computes 5 Hz with RTK and four constellations
     /// on firmware 1.50 and later; X20 could run at 25 Hz, but drops out at 115200 baud with RTK.
     uint16_t measurementPeriodMs = 100;
@@ -59,9 +59,9 @@ inline constexpr std::array RECEIVER_PROFILES = {
     ReceiverProfile{.board = Board::u_blox9, .hardwareVersion = "00190000", .baseCapabilityKnown = true, .protocol27 = true},
     ReceiverProfile{.board = Board::u_blox9_F9P_L1L2, .rtcmOutput = true, .baseCapabilityKnown = true, .measurementPeriodMs = 200, .protocol27 = true},
     ReceiverProfile{.board = Board::u_blox10, .hardwareVersion = "000A0000", .baseCapabilityKnown = true, .protocol27 = true},
-    ReceiverProfile{.board = Board::u_blox9_F9P_L1L5, .rtcmOutput = true, .baseCapabilityKnown = true, .l5HealthOverride = true, .measurementPeriodMs = 200, .protocol27 = true},
+    ReceiverProfile{.board = Board::u_blox9_F9P_L1L5, .rtcmOutput = true, .baseCapabilityKnown = true, .gpsL5 = true, .measurementPeriodMs = 200, .protocol27 = true},
     ReceiverProfile{.board = Board::u_blox10_L1L5, .baseCapabilityKnown = true, .protocol27 = true},
-    ReceiverProfile{.board = Board::u_blox_X20, .hardwareVersion = "000B0000", .rtcmOutput = true, .baseCapabilityKnown = true, .l5HealthOverride = true, .protocol27 = true},
+    ReceiverProfile{.board = Board::u_blox_X20, .hardwareVersion = "000B0000", .rtcmOutput = true, .baseCapabilityKnown = true, .gpsL5 = true, .protocol27 = true},
 };
 
 [[nodiscard]] constexpr ReceiverProfile receiverProfile(Board board)

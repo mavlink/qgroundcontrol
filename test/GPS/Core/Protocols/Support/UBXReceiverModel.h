@@ -21,7 +21,7 @@
 namespace GPSTest {
 
 /// Stateful UBX model: receiver configuration survives transport sessions. A receiver preset reports its recorded
-/// identity; otherwise the module, hardware, protocol and legacy fields describe the receiver.
+/// identity; otherwise the module, hardware, firmware, protocol and legacy fields describe the receiver.
 class UBXReceiverModel : public ScriptedReceiver::Model
 {
 public:
@@ -83,7 +83,7 @@ public:
         Ignored,  ///< Neither applied nor answered.
     };
 
-    /// A receiver the module, hardware, protocol and legacy fields describe.
+    /// A receiver described by the model's identity fields.
     explicit UBXReceiverModel(GPSTestClock& clock);
     /// A receiver that reports @a receiver's recorded identity.
     UBXReceiverModel(Receiver receiver, GPSTestClock& clock);
@@ -150,6 +150,8 @@ public:
     std::string module = "ZED-F9P";
     std::string hardware;
     std::string protocol;
+    std::string firmwareVersion;
+    bool firmwareFirst = false;
     unsigned receiverBaud = 0;
     unsigned hostBaud = 0;
     bool usb = false;

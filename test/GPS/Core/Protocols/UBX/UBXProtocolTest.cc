@@ -1310,6 +1310,43 @@ void receiversWithoutBase(GPSTestClock& clock)
     }
 }
 
+void gpsL5Signal(GPSTestClock& clock)
+{
+    const struct
+    {
+        const char* module;
+        const char* firmware;
+        bool supportsL5;
+        bool rejectsEnable;
+    } cases[] = {
+        {"NEO-F9P", "HPGL1L5 1.40", true, false},
+        {"NEO-F9P", "HPGL1L5 1.40", true, true},
+        {"ZED-X20P", "HPG 2.10", true, false},
+        {"ZED-F9P", "HPG 1.13", false, false},
+    };
+    for (const auto& row : cases) {
+        for (const bool firmwareFirst : {true, false}) {
+            Fixture f(clock);
+            auto& model = f.receiver.model;
+            model.module = row.module;
+            model.firmwareVersion = row.firmware;
+            model.firmwareFirst = firmwareFirst;
+            if (row.rejectsEnable) {
+                model.unsupportedKeys = {Cfg::SIGNAL_GPS_L5_ENA.id};
+            }
+            QVERIFY2(f.configure(), row.module);
+            if (row.supportsL5 && !row.rejectsEnable) {
+                QVERIFY(model.currentSettings.contains(Cfg::SIGNAL_GPS_L5_ENA.id));
+                QCOMPARE(model.currentSettings.at(Cfg::SIGNAL_GPS_L5_ENA.id), 1u);
+            } else {
+                QVERIFY(!model.currentSettings.contains(Cfg::SIGNAL_GPS_L5_ENA.id));
+            }
+            QCOMPARE(model.currentSettings.contains(Cfg::SIGNAL_HEALTH_L5.id), row.supportsL5);
+            QCOMPARE(f.log.warnings(), row.rejectsEnable ? QStringList{QStringLiteral("GPS L5 signal not supported by this receiver")} : QStringList{});
+        }
+    }
+}
+
 // Recorded and synthetic fixtures with independently decoded expectations.
 
 /// The u-blox family without a link, decoding navigation output.
@@ -1562,6 +1599,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"reconfigure-does-not-reuse-stop-confirmation", reconfigureDoesNotReuseStopConfirmation},
     {"survey-stop-poll-failures", surveyStopPollFailures},
     {"receivers-without-base", receiversWithoutBase},
+    {"gps-l5-signal", gpsL5Signal},
     {"fixture-sequences", independentSequences},
     {"fixture-integrity", independentIntegrity},
     {"fixture-navigation-epochs", navigationEpochs},

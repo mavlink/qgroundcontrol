@@ -274,7 +274,7 @@ QByteArray UBXReceiverModel::_identityPayload()
     if (!_presetIdentity.isEmpty()) {
         return _presetIdentity;
     }
-    QByteArray version(70, '\0');
+    QByteArray version(40, '\0');
     std::memcpy(version.data(), "HPG 1.32", 8);
     // clang-format off
     const std::string hardwareVersion = hardware.empty() ? (legacy                 ? "00080000"
@@ -287,20 +287,19 @@ QByteArray UBXReceiverModel::_identityPayload()
     } else {
         wireValid = false;
     }
-    const std::string identity = "MOD=" + module;
-    if (identity.size() < 30) {
-        std::memcpy(version.data() + 40, identity.c_str(), identity.size());
-    } else {
-        wireValid = false;
-    }
+    std::vector<std::string> extensions{"MOD=" + module};
     if (!protocol.empty()) {
-        const std::string extension = "PROTVER=" + protocol;
-        if (extension.size() < 30) {
-            version.resize(100, '\0');
-            std::copy(extension.begin(), extension.end(), version.begin() + 70);
-        } else {
+        extensions.push_back("PROTVER=" + protocol);
+    }
+    if (!firmwareVersion.empty()) {
+        extensions.insert(firmwareFirst ? extensions.begin() : extensions.end(), "FWVER=" + firmwareVersion);
+    }
+    for (const auto& extension : extensions) {
+        if (extension.size() >= 30) {
             wireValid = false;
+            break;
         }
+        version.append(padded(QByteArray::fromStdString(extension), 30));
     }
     return version;
 }
