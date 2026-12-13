@@ -1,11 +1,8 @@
 import QtQuick
-import QtQuick.Controls
-import QtQml.Models
 import QtQuick.Layouts
 
 import QGroundControl
 import QGroundControl.Controls
-import QGroundControl.FlyView
 
 ColumnLayout {
     objectName: "preFlightCheckList"

@@ -1,7 +1,6 @@
 import QtQuick
 
 import QGroundControl
-import QGroundControl.Controls
 import QGroundControl.AutoPilotPlugins.Common
 
 MotorComponent {

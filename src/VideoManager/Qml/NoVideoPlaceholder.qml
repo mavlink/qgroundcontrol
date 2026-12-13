@@ -1,7 +1,6 @@
 import QtQuick
 
 import QGroundControl
-import QGroundControl.Controls
 
 // What a video view shows without video: why it has none, over a background picture.
 Image {

@@ -11,7 +11,6 @@ import QtQuick
 import QtPositioning
 
 import QGroundControl
-import QGroundControl.Controls
 
 import "GeoMapAltitude.js" as GeoMapAltitude
 

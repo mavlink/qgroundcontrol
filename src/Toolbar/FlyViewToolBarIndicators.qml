@@ -2,7 +2,6 @@ import QtQuick
 
 import QGroundControl
 import QGroundControl.Controls
-import QGroundControl.Toolbar
 
 Item {
     objectName:    "flyViewToolBarIndicators"

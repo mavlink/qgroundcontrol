@@ -2,8 +2,6 @@ import QtQuick
 
 import QGroundControl
 import QGroundControl.Controls
-import QGroundControl.FlyView
-import QGroundControl.FlightMap
 
 Item {
     implicitWidth:  _totalRadius * 2

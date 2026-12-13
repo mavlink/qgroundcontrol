@@ -153,9 +153,9 @@ qt_add_qml_module(
         QGCFileDialog.qml
         QGCFlickable.qml
         QGCFlickableScrollIndicator.qml
-        QGCGroupBox.js
         QGCGroupBox.qml
         QGCGroupBoxTab.qml
+        QGCGroupBoxUtils.js
         QGCLabel.qml
         QGCListView.qml
         QGCMapLabel.qml
