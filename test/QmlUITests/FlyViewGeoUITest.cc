@@ -105,8 +105,7 @@ void FlyViewGeoUITest::_testStationaryGcsMarker()
 
     auto* const manager = GPSManager::instance()->positionManager();
     GPSTest::PositionSource source;
-    const auto restore = qScopeGuard([manager] { manager->setInternalPositionSource(nullptr, PositionManager::SourceStatus::NoSource); });
-    manager->setInternalPositionSource(&source, PositionManager::SourceStatus::WaitingForFix);
+    const GPSTest::ScopedPositionSource binding(*manager, source);
     QGeoPositionInfo fix(kMapCenter, QDateTime::currentDateTimeUtc());
     fix.setAttribute(QGeoPositionInfo::HorizontalAccuracy, 3);
     source.publish(fix);

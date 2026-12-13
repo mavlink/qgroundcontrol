@@ -354,7 +354,6 @@ void GPSTransportContractTest::_closedPeerIsTerminal()
     std::array<uint8_t, 8> buffer{};
     const auto result = endpoint->transport->read(buffer, SHORT_READ);
     QVERIFY(result.status == GPSReadStatus::Closed || result.status == GPSReadStatus::Error || result.status == GPSReadStatus::Cancelled);
-    QVERIFY(endpoint->transport->fatalError() || result.status != GPSReadStatus::Data);
     if (endpoint->transport->fatalError()) {
         // An empty read reports the failure without reading, as GPSDriver asks why a link failed.
         const auto reported = endpoint->transport->read({}, 0ms);

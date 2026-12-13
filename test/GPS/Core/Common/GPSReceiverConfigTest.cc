@@ -214,25 +214,11 @@ void GPSReceiverConfigTest::_receiverValidation_data()
         QTest::addRow("unsupported-receiver-averaging-%d", static_cast<int>(type))
             << type << GPSReceiverConfig{.base = {.mode = GPSBaseStationConfig::ReceiverAveraging{1s}}} << Error::UnsupportedBaseMode;
     }
-    for (int value : {-1, 8, 255}) {
+    for (int value : {8, 255}) {
         QTest::addRow("unknown-type-%d", value) << static_cast<GPSType>(value) << GPSReceiverConfig{} << Error::UnknownReceiver;
     }
-}
 
-void GPSReceiverConfigTest::_receiverValidation()
-{
-    QFETCH(GPSType, type);
-    QFETCH(GPSReceiverConfig, config);
-    QFETCH(Error, expected);
-    QCOMPARE(gpsValidateReceiverConfig(type, config), expected);
-}
-
-void GPSReceiverConfigTest::_validationPrecedence_data()
-{
-    QTest::addColumn<GPSType>("type");
-    QTest::addColumn<GPSReceiverConfig>("config");
-    QTest::addColumn<Error>("expected");
-
+    // When several fields are invalid, report the most specific error first.
     QTest::newRow("unknown-receiver-precedes-invalid-base") << static_cast<GPSType>(-1) << GPSReceiverConfig{} << Error::UnknownReceiver;
     QTest::newRow("persistent-precedes-base") << GPSType::ublox << GPSReceiverConfig{.allowPersistentChanges = true} << Error::UnsupportedPersistentConfiguration;
     QTest::newRow("unsupported-base-mode-precedes-invalid-baud")
@@ -241,7 +227,7 @@ void GPSReceiverConfigTest::_validationPrecedence_data()
     QTest::newRow("invalid-baud-after-valid-base") << GPSType::ublox << GPSReceiverConfig{.base = VALID_SURVEY, .baudRate = 1} << Error::InvalidBaudRate;
 }
 
-void GPSReceiverConfigTest::_validationPrecedence()
+void GPSReceiverConfigTest::_receiverValidation()
 {
     QFETCH(GPSType, type);
     QFETCH(GPSReceiverConfig, config);

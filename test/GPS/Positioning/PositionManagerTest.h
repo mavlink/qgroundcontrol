@@ -12,6 +12,7 @@ private slots:
     void _deviceAltitudeDatum_data();
     void _deviceAltitudeDatum();
     void _registrationReplacementAndSessions();
+    void _scopedSourceRestoresSelection();
     void _producerLoss_data();
     void _producerLoss();
     void _selectionStatusMatchesPublication_data();
@@ -30,6 +31,6 @@ private slots:
     void _accuracyNotifiesOnlyChanges();
     void _destructionStopsDevice();
     void _qmlPositionProperties();
-    void _initUsesPlatformSourceFactory();
+    void _permissionGatesPlatformSourceFactory();
     void _shutdownReleasesSources();
 };

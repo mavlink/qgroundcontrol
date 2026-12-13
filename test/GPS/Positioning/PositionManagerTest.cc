@@ -4,8 +4,6 @@
 #include <memory>
 #include <utility>
 
-#include <QtCore/QCoreApplication>
-#include <QtCore/QPermissions>
 #include <QtTest/QSignalSpy>
 
 #include "ManualScheduler.h"
@@ -347,6 +345,30 @@ void PositionManagerTest::_standbyReportsDoNotRepublish()
     QCOMPARE(coordinates.last().first().value<QGeoCoordinate>().latitude(), 47);
 }
 
+void PositionManagerTest::_scopedSourceRestoresSelection()
+{
+    ManualScheduler scheduler;
+    PositionManager service(nullptr, &scheduler);
+    PositionSource device;
+    GPSSourceHealth receiver(nullptr, &scheduler);
+    {
+        const GPSTest::ScopedPositionSource internal(service, device);
+        device.publish(fix(scheduler).position);
+        QCOMPARE(service.selectedSource(), Kind::Internal);
+        {
+            const GPSTest::ScopedPositionSource external(service, receiver, 7);
+            receiver.updateObservation(fix(scheduler, 48, 7));
+            QCOMPARE(service.gcsPosition().latitude(), 48);
+        }
+        QCOMPARE(service.configuration().sourceMode, Mode::InternalOnly);
+        QVERIFY(device.active);
+        QVERIFY(!service.gcsPosition().isValid());
+    }
+    QCOMPARE(service.configuration().sourceMode, Mode::Automatic);
+    QCOMPARE(service.selectedSource(), Kind::None);
+    QVERIFY(!device.active);
+}
+
 void PositionManagerTest::_consumerMaximumAge()
 {
     // How a consumer's age limit combines with source freshness is GPSSourceHealthTest::_maximumAge's; the manager
@@ -607,13 +629,8 @@ void PositionManagerTest::_qmlPositionProperties()
     QVERIFY(!object->property("usable").toBool());
 }
 
-void PositionManagerTest::_initUsesPlatformSourceFactory()
+void PositionManagerTest::_permissionGatesPlatformSourceFactory()
 {
-    QLocationPermission permission;
-    permission.setAccuracy(QLocationPermission::Precise);
-    if (QCoreApplication::instance()->checkPermission(permission) != Qt::PermissionStatus::Granted) {
-        QSKIP("The platform source is created only after location permission is granted");
-    }
     ManualScheduler scheduler;
     PositionManager manager(nullptr, &scheduler);
     manager.setConfiguration({.sourceMode = Mode::InternalOnly});
@@ -625,8 +642,13 @@ void PositionManagerTest::_initUsesPlatformSourceFactory()
         platformSource->setParent(parent);
         return platformSource;
     });
-    manager.init();
+    // Exercise the permission callback without asking the host for location access.
+    manager._handlePermissionStatus(Qt::PermissionStatus::Denied);
+    QCOMPARE(manager.sourceStatus(), Status::PermissionDenied);
+    QVERIFY(factoryParents.isEmpty());
+    QVERIFY(!manager.gcsMarkerPosition().isValid());
 
+    manager._handlePermissionStatus(Qt::PermissionStatus::Granted);
     QCOMPARE(factoryParents, QList<QObject*>{&manager});
     QCOMPARE(manager.sourceStatus(), Status::WaitingForFix);
     QVERIFY(platformSource->active);
@@ -634,6 +656,11 @@ void PositionManagerTest::_initUsesPlatformSourceFactory()
     QCOMPARE(manager.selectedSource(), Kind::Internal);
     QCOMPARE(manager.selectedSourceName(), QStringLiteral("Plugin positioning"));
     QCOMPARE(manager.gcsPosition().latitude(), 47);
+    const auto lastFix = manager.gcsPosition();
+    QVERIFY(scheduler.advanceBy(GPSSourceHealth::FRESHNESS_TIMEOUT));
+    QCOMPARE(manager.sourceStatus(), Status::Stale);
+    QVERIFY(!manager.acceptedObservation());
+    QCOMPARE(manager.gcsMarkerPosition(), lastFix);
 }
 
 void PositionManagerTest::_shutdownReleasesSources()
