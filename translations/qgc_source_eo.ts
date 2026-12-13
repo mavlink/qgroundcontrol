@@ -146,7 +146,7 @@
             <translation>[Ċǒńƒıġũŕė ṫħė ȧıŕƒŕȧm̃ė ṫẏṗė ṫħȧṫ m̃ȧṫċħėŝ ẏǒũŕ v̇ėħıċĺė.________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMAirframeComponent.h" line="26" />
+            <location filename="../src/AutoPilotPlugins/APM/APMAirframeComponent.h" line="32" />
             <source>Frame</source>
             <translation>[Ƒŕȧm̃ė__]</translation>
         </message>
@@ -154,22 +154,22 @@
     <context>
         <name>APMAirframeComponentController</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMAirframeComponentController.cc" line="107" />
+            <location filename="../src/AutoPilotPlugins/APM/APMAirframeComponentController.cc" line="102" />
             <source>Param file github json download failed to start: %1</source>
             <translation>[Ṗȧŕȧm̃ ƒıĺė ġıṫħũƀ ĵŝǒń ḋǒẇńĺǒȧḋ ƒȧıĺėḋ ṫǒ ŝṫȧŕṫ: %1______________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMAirframeComponentController.cc" line="138" />
+            <location filename="../src/AutoPilotPlugins/APM/APMAirframeComponentController.cc" line="133" />
             <source>Param file download failed to start: %1</source>
             <translation>[Ṗȧŕȧm̃ ƒıĺė ḋǒẇńĺǒȧḋ ƒȧıĺėḋ ṫǒ ŝṫȧŕṫ: %1__________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMAirframeComponentController.cc" line="143" />
+            <location filename="../src/AutoPilotPlugins/APM/APMAirframeComponentController.cc" line="138" />
             <source>Param file github json download failed: %1</source>
             <translation>[Ṗȧŕȧm̃ ƒıĺė ġıṫħũƀ ĵŝǒń ḋǒẇńĺǒȧḋ ƒȧıĺėḋ: %1____________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMAirframeComponentController.cc" line="153" />
+            <location filename="../src/AutoPilotPlugins/APM/APMAirframeComponentController.cc" line="148" />
             <source>Param file download failed: %1</source>
             <translation>[Ṗȧŕȧm̃ ƒıĺė ḋǒẇńĺǒȧḋ ƒȧıĺėḋ: %1________]</translation>
         </message>
@@ -394,7 +394,7 @@
     <context>
         <name>APMAutoPilotPlugin</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMAutoPilotPlugin.cc" line="272" />
+            <location filename="../src/AutoPilotPlugins/APM/APMAutoPilotPlugin.cc" line="273" />
             <source>WARNING: The flight board you are using has a critical service bulletin against it which advises against flying. For details see: https://discuss.cubepilot.org/t/sb-0000002-critical-service-bulletin-for-cubes-purchased-between-january-2019-to-present-do-not-fly/406</source>
             <translation>[ẆȦŔŃİŃĠ: Ṫħė ƒĺıġħṫ ƀǒȧŕḋ ẏǒũ ȧŕė ũŝıńġ ħȧŝ ȧ ċŕıṫıċȧĺ ŝėŕv̇ıċė ƀũĺĺėṫıń ȧġȧıńŝṫ ıṫ ẇħıċħ ȧḋv̇ıŝėŝ ȧġȧıńŝṫ ƒĺẏıńġ. Ƒǒŕ ḋėṫȧıĺŝ ŝėė: ħṫṫṗŝ://ḋıŝċũŝŝ.ċũƀėṗıĺǒṫ.ǒŕġ/ṫ/ŝƀ-0000002-ċŕıṫıċȧĺ-ŝėŕv̇ıċė-ƀũĺĺėṫıń-ƒǒŕ-ċũƀėŝ-ṗũŕċħȧŝėḋ-ƀėṫẇėėń-ĵȧńũȧŕẏ-2019-ṫǒ-ṗŕėŝėńṫ-ḋǒ-ńǒṫ-ƒĺẏ/406_______________________________________________________________________]</translation>
         </message>
@@ -557,87 +557,87 @@
     <context>
         <name>APMDataFlashLogParser</name>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="128" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="94" />
             <source>Main</source>
             <translation>[M̃ȧıń_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="129" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="97" />
             <source>Radio</source>
             <translation>[Ŕȧḋıǒ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="130" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="100" />
             <source>Compass</source>
             <translation>[Ċǒm̃ṗȧŝŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="131" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="103" />
             <source>Optflow</source>
             <translation>[Ǒṗṫƒĺǒẇ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="132" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="106" />
             <source>Radio Failsafe</source>
             <translation>[Ŕȧḋıǒ Ƒȧıĺŝȧƒė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="133" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="109" />
             <source>Battery Failsafe</source>
             <translation>[Ɓȧṫṫėŕẏ Ƒȧıĺŝȧƒė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="134" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="112" />
             <source>GPS Failsafe</source>
             <translation>[ĠṖŜ Ƒȧıĺŝȧƒė____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="135" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="115" />
             <source>GCS Failsafe</source>
             <translation>[ĠĊŜ Ƒȧıĺŝȧƒė____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="136" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="118" />
             <source>Fence Failsafe</source>
             <translation>[Ƒėńċė Ƒȧıĺŝȧƒė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="137" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="121" />
             <source>Flight mode</source>
             <translation>[Ƒĺıġħṫ m̃ǒḋė____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="138" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="124" />
             <source>GPS</source>
             <translation>[ĠṖŜ_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="139" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="127" />
             <source>Crash Check</source>
             <translation>[Ċŕȧŝħ Ċħėċķ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="140" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="130" />
             <source>Flip</source>
             <translation>[Ƒĺıṗ_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="141" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="133" />
             <source>Autotune</source>
             <translation>[Ȧũṫǒṫũńė___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="142" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="136" />
             <source>Parachute</source>
             <translation>[Ṗȧŕȧċħũṫė___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="143" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="139" />
             <source>EKF Check</source>
             <translation>[ĖĶƑ Ċħėċķ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="144" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="142" />
             <source>EKF Failsafe</source>
             <translation>[ĖĶƑ Ƒȧıĺŝȧƒė____]</translation>
         </message>
@@ -647,677 +647,677 @@
             <translation>[Ɓȧŕǒm̃ėṫėŕ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="146" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="148" />
             <source>CPU Load Watchdog</source>
             <translation>[ĊṖŨ Ĺǒȧḋ Ẇȧṫċħḋǒġ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="147" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="151" />
             <source>ADSB Failsafe</source>
             <translation>[ȦḊŜƁ Ƒȧıĺŝȧƒė____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="148" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="154" />
             <source>Terrain Data</source>
             <translation>[Ṫėŕŕȧıń Ḋȧṫȧ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="149" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="157" />
             <source>Navigation</source>
             <translation>[Ńȧv̇ıġȧṫıǒń____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="150" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="160" />
             <source>Terrain Failsafe</source>
             <translation>[Ṫėŕŕȧıń Ƒȧıĺŝȧƒė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="151" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="163" />
             <source>EKF Primary</source>
             <translation>[ĖĶƑ Ṗŕım̃ȧŕẏ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="152" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="166" />
             <source>Thrust Loss Check</source>
             <translation>[Ṫħŕũŝṫ Ĺǒŝŝ Ċħėċķ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="153" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="169" />
             <source>Sensor Failsafe</source>
             <translation>[Ŝėńŝǒŕ Ƒȧıĺŝȧƒė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="154" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="172" />
             <source>Leak Failsafe</source>
             <translation>[Ĺėȧķ Ƒȧıĺŝȧƒė____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="155" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="175" />
             <source>Pilot Input</source>
             <translation>[Ṗıĺǒṫ İńṗũṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="156" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="178" />
             <source>Vibration Failsafe</source>
             <translation>[V̇ıƀŕȧṫıǒń Ƒȧıĺŝȧƒė______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="157" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="181" />
             <source>Internal Error</source>
             <translation>[İńṫėŕńȧĺ Ėŕŕǒŕ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="158" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="184" />
             <source>Deadreckon Failsafe</source>
             <translation>[Ḋėȧḋŕėċķǒń Ƒȧıĺŝȧƒė______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="159" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="187" />
             <source>Subsystem %1</source>
             <translation>[Ŝũƀŝẏŝṫėm̃ %1___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="165" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="195" />
             <source>INS delay</source>
             <translation>[İŃŜ ḋėĺȧẏ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="168" />
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="172" />
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="220" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="200" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="207" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="284" />
             <source>Errors Resolved</source>
             <translation>[Ėŕŕǒŕŝ Ŕėŝǒĺv̇ėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="169" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="202" />
             <source>Late Frame</source>
             <translation>[Ĺȧṫė Ƒŕȧm̃ė___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="173" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="209" />
             <source>Failed to initialise</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ıńıṫıȧĺıŝė______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="174" />
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="223" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="211" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="290" />
             <source>Unhealthy</source>
             <translation>[Ũńħėȧĺṫħẏ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="187" />
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="191" />
             <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="226" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="233" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="295" />
             <source>Failsafe Resolved</source>
             <translation>[Ƒȧıĺŝȧƒė Ŕėŝǒĺv̇ėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="188" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="228" />
             <source>Failsafe Triggered</source>
             <translation>[Ƒȧıĺŝȧƒė Ṫŕıġġėŕėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="192" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="235" />
             <source>Altitude fence breach</source>
             <translation>[Ȧĺṫıṫũḋė ƒėńċė ƀŕėȧċħ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="193" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="237" />
             <source>Circular fence breach</source>
             <translation>[Ċıŕċũĺȧŕ ƒėńċė ƀŕėȧċħ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="194" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="239" />
             <source>Altitude and circular fence breach</source>
             <translation>[Ȧĺṫıṫũḋė ȧńḋ ċıŕċũĺȧŕ ƒėńċė ƀŕėȧċħ__________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="195" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="241" />
             <source>Polygon fence breach</source>
             <translation>[Ṗǒĺẏġǒń ƒėńċė ƀŕėȧċħ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="198" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="246" />
             <source>Flight mode change failure</source>
             <translation>[Ƒĺıġħṫ m̃ǒḋė ċħȧńġė ƒȧıĺũŕė________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="201" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="251" />
             <source>Glitch cleared</source>
             <translation>[Ġĺıṫċħ ċĺėȧŕėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="202" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="253" />
             <source>GPS glitch occurred</source>
             <translation>[ĠṖŜ ġĺıṫċħ ǒċċũŕŕėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="205" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="258" />
             <source>Crash into ground detected</source>
             <translation>[Ċŕȧŝħ ıńṫǒ ġŕǒũńḋ ḋėṫėċṫėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="206" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="260" />
             <source>Loss of control detected</source>
             <translation>[Ĺǒŝŝ ǒƒ ċǒńṫŕǒĺ ḋėṫėċṫėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="209" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="265" />
             <source>Flip abandoned</source>
             <translation>[Ƒĺıṗ ȧƀȧńḋǒńėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="212" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="270" />
             <source>Parachute not deployed (too low)</source>
             <translation>[Ṗȧŕȧċħũṫė ńǒṫ ḋėṗĺǒẏėḋ (ṫǒǒ ĺǒẇ)_________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="213" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="272" />
             <source>Parachute not deployed (landed)</source>
             <translation>[Ṗȧŕȧċħũṫė ńǒṫ ḋėṗĺǒẏėḋ (ĺȧńḋėḋ)_________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="216" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="277" />
             <source>Variance cleared</source>
             <translation>[V̇ȧŕıȧńċė ċĺėȧŕėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="217" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="279" />
             <source>Bad variance</source>
             <translation>[Ɓȧḋ v̇ȧŕıȧńċė____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="221" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="286" />
             <source>Baro glitch</source>
             <translation>[Ɓȧŕǒ ġĺıṫċħ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="222" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="288" />
             <source>Bad depth</source>
             <translation>[Ɓȧḋ ḋėṗṫħ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="227" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="297" />
             <source>No action report only</source>
             <translation>[Ńǒ ȧċṫıǒń ŕėṗǒŕṫ ǒńĺẏ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="228" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="299" />
             <source>Avoid by climb/descend</source>
             <translation>[Ȧv̇ǒıḋ ƀẏ ċĺım̃ƀ/ḋėŝċėńḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="229" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="301" />
             <source>Avoid by horizontal move</source>
             <translation>[Ȧv̇ǒıḋ ƀẏ ħǒŕıżǒńṫȧĺ m̃ǒv̇ė_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="230" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="303" />
             <source>Avoid perpendicular move</source>
             <translation>[Ȧv̇ǒıḋ ṗėŕṗėńḋıċũĺȧŕ m̃ǒv̇ė________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="231" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="305" />
             <source>RTL invoked</source>
             <translation>[ŔṪĹ ıńv̇ǒķėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="234" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="310" />
             <source>Missing terrain data</source>
             <translation>[M̃ıŝŝıńġ ṫėŕŕȧıń ḋȧṫȧ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="237" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="315" />
             <source>Failed to set destination</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ŝėṫ ḋėŝṫıńȧṫıǒń________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="238" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="317" />
             <source>RTL restarted</source>
             <translation>[ŔṪĹ ŕėŝṫȧŕṫėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="239" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="319" />
             <source>Circle initialisation failed</source>
             <translation>[Ċıŕċĺė ıńıṫıȧĺıŝȧṫıǒń ƒȧıĺėḋ_________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="240" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="321" />
             <source>Destination outside fence</source>
             <translation>[Ḋėŝṫıńȧṫıǒń ǒũṫŝıḋė ƒėńċė________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="241" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="323" />
             <source>RTL missing rangefinder</source>
             <translation>[ŔṪĹ m̃ıŝŝıńġ ŕȧńġėƒıńḋėŕ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="244" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="328" />
             <source>1st EKF became primary</source>
             <translation>[1ŝṫ ĖĶƑ ƀėċȧm̃ė ṗŕım̃ȧŕẏ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="245" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="330" />
             <source>2nd EKF became primary</source>
             <translation>[2ńḋ ĖĶƑ ƀėċȧm̃ė ṗŕım̃ȧŕẏ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="248" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="335" />
             <source>Thrust restored</source>
             <translation>[Ṫħŕũŝṫ ŕėŝṫǒŕėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="249" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="337" />
             <source>Thrust loss detected</source>
             <translation>[Ṫħŕũŝṫ ĺǒŝŝ ḋėṫėċṫėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="252" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="342" />
             <source>Excessive vibration compensation de-activated</source>
             <translation>[Ėẋċėŝŝıv̇ė v̇ıƀŕȧṫıǒń ċǒm̃ṗėńŝȧṫıǒń ḋė-ȧċṫıv̇ȧṫėḋ______________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="253" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="344" />
             <source>Excessive vibration compensation activated</source>
             <translation>[Ėẋċėŝŝıv̇ė v̇ıƀŕȧṫıǒń ċǒm̃ṗėńŝȧṫıǒń ȧċṫıv̇ȧṫėḋ______________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="256" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="349" />
             <source>Internal errors detected</source>
             <translation>[İńṫėŕńȧĺ ėŕŕǒŕŝ ḋėṫėċṫėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="263" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="357" />
             <source>Code %1</source>
             <translation>[Ċǒḋė %1_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="272" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="367" />
             <source>Armed</source>
             <translation>[Ȧŕm̃ėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="273" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="369" />
             <source>Disarmed</source>
             <translation>[Ḋıŝȧŕm̃ėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="274" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="371" />
             <source>Auto Armed</source>
             <translation>[Ȧũṫǒ Ȧŕm̃ėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="275" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="373" />
             <source>Land Complete Maybe</source>
             <translation>[Ĺȧńḋ Ċǒm̃ṗĺėṫė M̃ȧẏƀė______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="276" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="375" />
             <source>Land Complete</source>
             <translation>[Ĺȧńḋ Ċǒm̃ṗĺėṫė____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="277" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="377" />
             <source>Lost GPS</source>
             <translation>[Ĺǒŝṫ ĠṖŜ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="278" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="379" />
             <source>Flip Start</source>
             <translation>[Ƒĺıṗ Ŝṫȧŕṫ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="279" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="381" />
             <source>Flip End</source>
             <translation>[Ƒĺıṗ Ėńḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="280" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="383" />
             <source>Set Home</source>
             <translation>[Ŝėṫ Ħǒm̃ė__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="281" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="385" />
             <source>Simple Mode Enabled</source>
             <translation>[Ŝım̃ṗĺė M̃ǒḋė Ėńȧƀĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="282" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="387" />
             <source>Simple Mode Disabled</source>
             <translation>[Ŝım̃ṗĺė M̃ǒḋė Ḋıŝȧƀĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="283" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="389" />
             <source>Not Landed</source>
             <translation>[Ńǒṫ Ĺȧńḋėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="284" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="391" />
             <source>Super Simple Mode Enabled</source>
             <translation>[Ŝũṗėŕ Ŝım̃ṗĺė M̃ǒḋė Ėńȧƀĺėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="285" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="393" />
             <source>AutoTune Initialised</source>
             <translation>[ȦũṫǒṪũńė İńıṫıȧĺıŝėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="286" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="395" />
             <source>AutoTune Off</source>
             <translation>[ȦũṫǒṪũńė Ǒƒƒ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="287" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="397" />
             <source>AutoTune Restart</source>
             <translation>[ȦũṫǒṪũńė Ŕėŝṫȧŕṫ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="288" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="399" />
             <source>AutoTune Success</source>
             <translation>[ȦũṫǒṪũńė Ŝũċċėŝŝ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="289" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="401" />
             <source>AutoTune Failed</source>
             <translation>[ȦũṫǒṪũńė Ƒȧıĺėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="290" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="403" />
             <source>AutoTune Reached Limit</source>
             <translation>[ȦũṫǒṪũńė Ŕėȧċħėḋ Ĺım̃ıṫ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="291" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="405" />
             <source>AutoTune Pilot Testing</source>
             <translation>[ȦũṫǒṪũńė Ṗıĺǒṫ Ṫėŝṫıńġ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="292" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="407" />
             <source>AutoTune Saved Gains</source>
             <translation>[ȦũṫǒṪũńė Ŝȧv̇ėḋ Ġȧıńŝ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="293" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="409" />
             <source>Save Trim</source>
             <translation>[Ŝȧv̇ė Ṫŕım̃___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="294" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="411" />
             <source>Save Waypoint Add</source>
             <translation>[Ŝȧv̇ė Ẇȧẏṗǒıńṫ Ȧḋḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="295" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="413" />
             <source>Fence Enabled</source>
             <translation>[Ƒėńċė Ėńȧƀĺėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="296" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="415" />
             <source>Fence Disabled</source>
             <translation>[Ƒėńċė Ḋıŝȧƀĺėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="297" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="417" />
             <source>Acro Trainer Off</source>
             <translation>[Ȧċŕǒ Ṫŕȧıńėŕ Ǒƒƒ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="298" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="419" />
             <source>Acro Trainer Leveling</source>
             <translation>[Ȧċŕǒ Ṫŕȧıńėŕ Ĺėv̇ėĺıńġ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="299" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="421" />
             <source>Acro Trainer Limited</source>
             <translation>[Ȧċŕǒ Ṫŕȧıńėŕ Ĺım̃ıṫėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="300" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="423" />
             <source>Gripper Grab</source>
             <translation>[Ġŕıṗṗėŕ Ġŕȧƀ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="301" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="425" />
             <source>Gripper Release</source>
             <translation>[Ġŕıṗṗėŕ Ŕėĺėȧŝė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="302" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="427" />
             <source>Parachute Disabled</source>
             <translation>[Ṗȧŕȧċħũṫė Ḋıŝȧƀĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="303" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="429" />
             <source>Parachute Enabled</source>
             <translation>[Ṗȧŕȧċħũṫė Ėńȧƀĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="304" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="431" />
             <source>Parachute Released</source>
             <translation>[Ṗȧŕȧċħũṫė Ŕėĺėȧŝėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="305" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="433" />
             <source>Landing Gear Deployed</source>
             <translation>[Ĺȧńḋıńġ Ġėȧŕ Ḋėṗĺǒẏėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="306" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="435" />
             <source>Landing Gear Retracted</source>
             <translation>[Ĺȧńḋıńġ Ġėȧŕ Ŕėṫŕȧċṫėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="307" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="437" />
             <source>Motors Emergency Stopped</source>
             <translation>[M̃ǒṫǒŕŝ Ėm̃ėŕġėńċẏ Ŝṫǒṗṗėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="308" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="439" />
             <source>Motors Emergency Stop Cleared</source>
             <translation>[M̃ǒṫǒŕŝ Ėm̃ėŕġėńċẏ Ŝṫǒṗ Ċĺėȧŕėḋ_________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="309" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="441" />
             <source>Motors Interlock Disabled</source>
             <translation>[M̃ǒṫǒŕŝ İńṫėŕĺǒċķ Ḋıŝȧƀĺėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="310" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="443" />
             <source>Motors Interlock Enabled</source>
             <translation>[M̃ǒṫǒŕŝ İńṫėŕĺǒċķ Ėńȧƀĺėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="311" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="445" />
             <source>Rotor Runup Complete</source>
             <translation>[Ŕǒṫǒŕ Ŕũńũṗ Ċǒm̃ṗĺėṫė______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="312" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="447" />
             <source>Rotor Speed Below Critical</source>
             <translation>[Ŕǒṫǒŕ Ŝṗėėḋ Ɓėĺǒẇ Ċŕıṫıċȧĺ________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="313" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="449" />
             <source>EKF Altitude Reset</source>
             <translation>[ĖĶƑ Ȧĺṫıṫũḋė Ŕėŝėṫ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="314" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="451" />
             <source>Land Cancelled By Pilot</source>
             <translation>[Ĺȧńḋ Ċȧńċėĺĺėḋ Ɓẏ Ṗıĺǒṫ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="315" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="453" />
             <source>EKF Yaw Reset</source>
             <translation>[ĖĶƑ Ẏȧẇ Ŕėŝėṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="316" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="455" />
             <source>ADSB Avoidance Enabled</source>
             <translation>[ȦḊŜƁ Ȧv̇ǒıḋȧńċė Ėńȧƀĺėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="317" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="457" />
             <source>ADSB Avoidance Disabled</source>
             <translation>[ȦḊŜƁ Ȧv̇ǒıḋȧńċė Ḋıŝȧƀĺėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="318" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="459" />
             <source>Proximity Avoidance Enabled</source>
             <translation>[Ṗŕǒẋım̃ıṫẏ Ȧv̇ǒıḋȧńċė Ėńȧƀĺėḋ_________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="319" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="461" />
             <source>Proximity Avoidance Disabled</source>
             <translation>[Ṗŕǒẋım̃ıṫẏ Ȧv̇ǒıḋȧńċė Ḋıŝȧƀĺėḋ_________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="320" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="463" />
             <source>GPS Primary Changed</source>
             <translation>[ĠṖŜ Ṗŕım̃ȧŕẏ Ċħȧńġėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="321" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="465" />
             <source>ZigZag Store A</source>
             <translation>[ŻıġŻȧġ Ŝṫǒŕė Ȧ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="322" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="467" />
             <source>ZigZag Store B</source>
             <translation>[ŻıġŻȧġ Ŝṫǒŕė Ɓ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="323" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="469" />
             <source>Land Repo Active</source>
             <translation>[Ĺȧńḋ Ŕėṗǒ Ȧċṫıv̇ė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="324" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="471" />
             <source>Standby Enabled</source>
             <translation>[Ŝṫȧńḋƀẏ Ėńȧƀĺėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="325" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="473" />
             <source>Standby Disabled</source>
             <translation>[Ŝṫȧńḋƀẏ Ḋıŝȧƀĺėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="326" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="475" />
             <source>Fence Alt Max Enabled</source>
             <translation>[Ƒėńċė Ȧĺṫ M̃ȧẋ Ėńȧƀĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="327" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="477" />
             <source>Fence Alt Max Disabled</source>
             <translation>[Ƒėńċė Ȧĺṫ M̃ȧẋ Ḋıŝȧƀĺėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="328" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="479" />
             <source>Fence Circle Enabled</source>
             <translation>[Ƒėńċė Ċıŕċĺė Ėńȧƀĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="329" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="481" />
             <source>Fence Circle Disabled</source>
             <translation>[Ƒėńċė Ċıŕċĺė Ḋıŝȧƀĺėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="330" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="483" />
             <source>Fence Alt Min Enabled</source>
             <translation>[Ƒėńċė Ȧĺṫ M̃ıń Ėńȧƀĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="331" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="485" />
             <source>Fence Alt Min Disabled</source>
             <translation>[Ƒėńċė Ȧĺṫ M̃ıń Ḋıŝȧƀĺėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="332" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="487" />
             <source>Fence Polygon Enabled</source>
             <translation>[Ƒėńċė Ṗǒĺẏġǒń Ėńȧƀĺėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="333" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="489" />
             <source>Fence Polygon Disabled</source>
             <translation>[Ƒėńċė Ṗǒĺẏġǒń Ḋıŝȧƀĺėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="334" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="491" />
             <source>EK3 Source Set: Primary</source>
             <translation>[ĖĶ3 Ŝǒũŕċė Ŝėṫ: Ṗŕım̃ȧŕẏ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="335" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="493" />
             <source>EK3 Source Set: Secondary</source>
             <translation>[ĖĶ3 Ŝǒũŕċė Ŝėṫ: Ŝėċǒńḋȧŕẏ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="336" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="495" />
             <source>EK3 Source Set: Tertiary</source>
             <translation>[ĖĶ3 Ŝǒũŕċė Ŝėṫ: Ṫėŕṫıȧŕẏ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="337" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="497" />
             <source>Airspeed Primary Changed</source>
             <translation>[Ȧıŕŝṗėėḋ Ṗŕım̃ȧŕẏ Ċħȧńġėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="338" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="499" />
             <source>Surfaced</source>
             <translation>[Ŝũŕƒȧċėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="339" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="501" />
             <source>Not Surfaced</source>
             <translation>[Ńǒṫ Ŝũŕƒȧċėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="340" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="503" />
             <source>Bottomed</source>
             <translation>[Ɓǒṫṫǒm̃ėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="341" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="505" />
             <source>Not Bottomed</source>
             <translation>[Ńǒṫ Ɓǒṫṫǒm̃ėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="342" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="507" />
             <source>Event %1</source>
             <translation>[Ėv̇ėńṫ %1__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="380" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="545" />
             <source>Failed to open DataFlash file</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ǒṗėń ḊȧṫȧƑĺȧŝħ ƒıĺė_________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="386" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="551" />
             <source>DataFlash file is empty</source>
             <translation>[ḊȧṫȧƑĺȧŝħ ƒıĺė ıŝ ėm̃ṗṫẏ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="390" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="555" />
             <source>DataFlash file is too large to parse</source>
             <translation>[ḊȧṫȧƑĺȧŝħ ƒıĺė ıŝ ṫǒǒ ĺȧŕġė ṫǒ ṗȧŕŝė__________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="396" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="561" />
             <source>Failed to memory-map DataFlash file</source>
             <translation>[Ƒȧıĺėḋ ṫǒ m̃ėm̃ǒŕẏ-m̃ȧṗ ḊȧṫȧƑĺȧŝħ ƒıĺė__________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="415" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="581" />
             <source>No valid FMT messages were found</source>
             <translation>[Ńǒ v̇ȧĺıḋ ƑM̃Ṫ m̃ėŝŝȧġėŝ ẇėŕė ƒǒũńḋ_________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="492" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="655" />
             <source>Unknown</source>
             <translation>[Ũńķńǒẇń__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="495" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/APMDataFlashLogParser.cc" line="657" />
             <source>Mode: %1</source>
             <translation>[M̃ǒḋė: %1_]</translation>
         </message>
@@ -1471,22 +1471,22 @@
     <context>
         <name>APMFailsafesComponent</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMFailsafesComponent.cc" line="20" />
+            <location filename="../src/AutoPilotPlugins/APM/APMFailsafesComponent.cc" line="19" />
             <source>Configure failsafe actions and leak detection.</source>
             <translation>[Ċǒńƒıġũŕė ƒȧıĺŝȧƒė ȧċṫıǒńŝ ȧńḋ ĺėȧķ ḋėṫėċṫıǒń.______________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMFailsafesComponent.cc" line="22" />
+            <location filename="../src/AutoPilotPlugins/APM/APMFailsafesComponent.cc" line="21" />
             <source>Configure battery, GCS, throttle, and EKF failsafes.</source>
             <translation>[Ċǒńƒıġũŕė ƀȧṫṫėŕẏ, ĠĊŜ, ṫħŕǒṫṫĺė, ȧńḋ ĖĶƑ ƒȧıĺŝȧƒėŝ._______________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMFailsafesComponent.cc" line="24" />
+            <location filename="../src/AutoPilotPlugins/APM/APMFailsafesComponent.cc" line="23" />
             <source>Configure battery, GCS, and throttle failsafes.</source>
             <translation>[Ċǒńƒıġũŕė ƀȧṫṫėŕẏ, ĠĊŜ, ȧńḋ ṫħŕǒṫṫĺė ƒȧıĺŝȧƒėŝ.______________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMFailsafesComponent.cc" line="26" />
+            <location filename="../src/AutoPilotPlugins/APM/APMFailsafesComponent.cc" line="25" />
             <source>Configure battery, GCS, RC, throttle, EKF, and dead reckoning failsafes.</source>
             <translation>[Ċǒńƒıġũŕė ƀȧṫṫėŕẏ, ĠĊŜ, ŔĊ, ṫħŕǒṫṫĺė, ĖĶƑ, ȧńḋ ḋėȧḋ ŕėċķǒńıńġ ƒȧıĺŝȧƒėŝ.____________________]</translation>
         </message>
@@ -1554,6 +1554,16 @@
             <translation>[Ɓȧṫṫėŕẏ ƒȧıĺŝȧƒė:_____]</translation>
         </message>
         <message>
+            <location filename="../src/AutoPilotPlugins/APM/APMFailsafesComponentSummarySub.qml" line="39" />
+            <source>Firmware not supported</source>
+            <translation>[Ƒıŕm̃ẇȧŕė ńǒṫ ŝũṗṗǒŕṫėḋ_______]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/APM/APMFailsafesComponentSummarySub.qml" line="42" />
+            <source>Disabled</source>
+            <translation>[Ḋıŝȧƀĺėḋ___]</translation>
+        </message>
+        <message>
             <location filename="../src/AutoPilotPlugins/APM/APMFailsafesComponentSummarySub.qml" line="49" />
             <source>EKF failsafe:</source>
             <translation>[ĖĶƑ ƒȧıĺŝȧƒė:____]</translation>
@@ -1577,109 +1587,109 @@
     <context>
         <name>APMFirmwarePlugin</name>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="710" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="707" />
             <source>Error during Solo video link setup: %1</source>
             <translation>[Ėŕŕǒŕ ḋũŕıńġ Ŝǒĺǒ v̇ıḋėǒ ĺıńķ ŝėṫũṗ: %1__________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="809" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="806" />
             <source>Unable to go to location, vehicle position not known.</source>
             <translation>[Ũńȧƀĺė ṫǒ ġǒ ṫǒ ĺǒċȧṫıǒń, v̇ėħıċĺė ṗǒŝıṫıǒń ńǒṫ ķńǒẇń._______________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="880" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="865" />
             <source>Unable to change altitude, vehicle altitude not known.</source>
             <translation>[Ũńȧƀĺė ṫǒ ċħȧńġė ȧĺṫıṫũḋė, v̇ėħıċĺė ȧĺṫıṫũḋė ńǒṫ ķńǒẇń.________________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="885" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="870" />
             <source>Unable to pause vehicle.</source>
             <translation>[Ũńȧƀĺė ṫǒ ṗȧũŝė v̇ėħıċĺė._______]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="968" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="951" />
             <source>Vehicle does not support guided rotate</source>
             <translation>[V̇ėħıċĺė ḋǒėŝ ńǒṫ ŝũṗṗǒŕṫ ġũıḋėḋ ŕǒṫȧṫė____________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1043" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1019" />
             <source>Vehicle does not support guided takeoff</source>
             <translation>[V̇ėħıċĺė ḋǒėŝ ńǒṫ ŝũṗṗǒŕṫ ġũıḋėḋ ṫȧķėǒƒƒ____________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1049" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1025" />
             <source>Unable to takeoff, vehicle position not known.</source>
             <translation>[Ũńȧƀĺė ṫǒ ṫȧķėǒƒƒ, v̇ėħıċĺė ṗǒŝıṫıǒń ńǒṫ ķńǒẇń._____________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1059" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1035" />
             <source>Unable to takeoff: Vehicle failed to change to Guided mode.</source>
             <translation>[Ũńȧƀĺė ṫǒ ṫȧķėǒƒƒ: V̇ėħıċĺė ƒȧıĺėḋ ṫǒ ċħȧńġė ṫǒ Ġũıḋėḋ m̃ǒḋė._________________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1064" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1040" />
             <source>Unable to takeoff: Vehicle failed to arm.</source>
             <translation>[Ũńȧƀĺė ṫǒ ṫȧķėǒƒƒ: V̇ėħıċĺė ƒȧıĺėḋ ṫǒ ȧŕm̃.____________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1082" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1057" />
             <source>Unable to start takeoff: Vehicle is already in the air.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝṫȧŕṫ ṫȧķėǒƒƒ: V̇ėħıċĺė ıŝ ȧĺŕėȧḋẏ ıń ṫħė ȧıŕ._______________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1088" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1063" />
             <source>Unable to start takeoff: Vehicle failed to change to Takeoff mode.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝṫȧŕṫ ṫȧķėǒƒƒ: V̇ėħıċĺė ƒȧıĺėḋ ṫǒ ċħȧńġė ṫǒ Ṫȧķėǒƒƒ m̃ǒḋė.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1093" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1068" />
             <source>Unable to start takeoff: Vehicle failed to arm.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝṫȧŕṫ ṫȧķėǒƒƒ: V̇ėħıċĺė ƒȧıĺėḋ ṫǒ ȧŕm̃._____________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1108" />
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1119" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1083" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1094" />
             <source>Unable to start mission: Vehicle failed to change to Auto mode.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝṫȧŕṫ m̃ıŝŝıǒń: V̇ėħıċĺė ƒȧıĺėḋ ṫǒ ċħȧńġė ṫǒ Ȧũṫǒ m̃ǒḋė.__________________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1131" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1106" />
             <source>Unable to start mission: Vehicle failed to change to Guided mode.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝṫȧŕṫ m̃ıŝŝıǒń: V̇ėħıċĺė ƒȧıĺėḋ ṫǒ ċħȧńġė ṫǒ Ġũıḋėḋ m̃ǒḋė.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1204" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1177" />
             <source>Follow failed: Home position not set.</source>
             <translation>[Ƒǒĺĺǒẇ ƒȧıĺėḋ: Ħǒm̃ė ṗǒŝıṫıǒń ńǒṫ ŝėṫ.__________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1214" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1187" />
             <source>Follow failed: Ground station cannot provide required position information.</source>
             <translation>[Ƒǒĺĺǒẇ ƒȧıĺėḋ: Ġŕǒũńḋ ŝṫȧṫıǒń ċȧńńǒṫ ṗŕǒv̇ıḋė ŕėq̈ũıŕėḋ ṗǒŝıṫıǒń ıńƒǒŕm̃ȧṫıǒń._______________________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1124" />
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1136" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1099" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.cc" line="1111" />
             <source>Unable to start mission: Vehicle failed to arm.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝṫȧŕṫ m̃ıŝŝıǒń: V̇ėħıċĺė ƒȧıĺėḋ ṫǒ ȧŕm̃._____________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.h" line="91" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.h" line="94" />
             <source>Guided</source>
             <translation>[Ġũıḋėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.h" line="92" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.h" line="95" />
             <source>RTL</source>
             <translation>[ŔṪĹ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.h" line="93" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.h" line="96" />
             <source>Smart RTL</source>
             <translation>[Ŝm̃ȧŕṫ ŔṪĹ___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.h" line="94" />
+            <location filename="../src/FirmwarePlugin/APM/APMFirmwarePlugin.h" line="97" />
             <source>Auto</source>
             <translation>[Ȧũṫǒ_]</translation>
         </message>
@@ -1813,22 +1823,22 @@
     <context>
         <name>APMFlightModesComponentController</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMFlightModesComponentController.h" line="65" />
+            <location filename="../src/AutoPilotPlugins/APM/APMFlightModesComponentController.h" line="70" />
             <source>Off</source>
             <translation>[Ǒƒƒ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMFlightModesComponentController.h" line="65" />
+            <location filename="../src/AutoPilotPlugins/APM/APMFlightModesComponentController.h" line="70" />
             <source>Simple</source>
             <translation>[Ŝım̃ṗĺė__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMFlightModesComponentController.h" line="65" />
+            <location filename="../src/AutoPilotPlugins/APM/APMFlightModesComponentController.h" line="70" />
             <source>Super-Simple</source>
             <translation>[Ŝũṗėŕ-Ŝım̃ṗĺė____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMFlightModesComponentController.h" line="65" />
+            <location filename="../src/AutoPilotPlugins/APM/APMFlightModesComponentController.h" line="70" />
             <source>Custom</source>
             <translation>[Ċũŝṫǒm̃__]</translation>
         </message>
@@ -1869,10 +1879,10 @@
     <context>
         <name>APMFlightSafetyComponent</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMFlightSafetyComponent.cc" line="20" />
-            <location filename="../src/AutoPilotPlugins/APM/APMFlightSafetyComponent.cc" line="22" />
-            <location filename="../src/AutoPilotPlugins/APM/APMFlightSafetyComponent.cc" line="24" />
-            <location filename="../src/AutoPilotPlugins/APM/APMFlightSafetyComponent.cc" line="26" />
+            <location filename="../src/AutoPilotPlugins/APM/APMFlightSafetyComponent.cc" line="19" />
+            <location filename="../src/AutoPilotPlugins/APM/APMFlightSafetyComponent.cc" line="21" />
+            <location filename="../src/AutoPilotPlugins/APM/APMFlightSafetyComponent.cc" line="23" />
+            <location filename="../src/AutoPilotPlugins/APM/APMFlightSafetyComponent.cc" line="25" />
             <source>Configure Return to Launch, geofence, and arming checks.</source>
             <translation>[Ċǒńƒıġũŕė Ŕėṫũŕń ṫǒ Ĺȧũńċħ, ġėǒƒėńċė, ȧńḋ ȧŕm̃ıńġ ċħėċķŝ.________________]</translation>
         </message>
@@ -2708,17 +2718,17 @@
     <context>
         <name>APMMotorIdentificationController</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMMotorIdentificationController.cc" line="234" />
+            <location filename="../src/AutoPilotPlugins/APM/APMMotorIdentificationController.cc" line="226" />
             <source>Motor %1</source>
             <translation>[M̃ǒṫǒŕ %1__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMMotorIdentificationController.cc" line="240" />
+            <location filename="../src/AutoPilotPlugins/APM/APMMotorIdentificationController.cc" line="231" />
             <source>%1: %2 to %3</source>
             <translation>[%1: %2 ṫǒ %3_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMMotorIdentificationController.cc" line="375" />
+            <location filename="../src/AutoPilotPlugins/APM/APMMotorIdentificationController.cc" line="359" />
             <source>Motor identification stopped because the vehicle did not accept the motor test.</source>
             <translation>[M̃ǒṫǒŕ ıḋėńṫıƒıċȧṫıǒń ŝṫǒṗṗėḋ ƀėċȧũŝė ṫħė v̇ėħıċĺė ḋıḋ ńǒṫ ȧċċėṗṫ ṫħė m̃ǒṫǒŕ ṫėŝṫ._______________________]</translation>
         </message>
@@ -2841,10 +2851,10 @@
     <context>
         <name>APMSafetyComponent</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSafetyComponent.cc" line="20" />
-            <location filename="../src/AutoPilotPlugins/APM/APMSafetyComponent.cc" line="22" />
-            <location filename="../src/AutoPilotPlugins/APM/APMSafetyComponent.cc" line="24" />
-            <location filename="../src/AutoPilotPlugins/APM/APMSafetyComponent.cc" line="26" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSafetyComponent.cc" line="19" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSafetyComponent.cc" line="21" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSafetyComponent.cc" line="23" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSafetyComponent.cc" line="25" />
             <source>Configure Return to Launch, geofence, and arming checks.</source>
             <translation>[Ċǒńƒıġũŕė Ŕėṫũŕń ṫǒ Ĺȧũńċħ, ġėǒƒėńċė, ȧńḋ ȧŕm̃ıńġ ċħėċķŝ.________________]</translation>
         </message>
@@ -3291,109 +3301,109 @@ Click Ok to start calibration.</source>
     <context>
         <name>APMSensorsComponentController</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="156" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="155" />
             <source>Calibration complete</source>
             <translation>[Ċȧĺıƀŕȧṫıǒń ċǒm̃ṗĺėṫė_______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="170" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="169" />
             <source>Calibration failed. Calibration log will be displayed.</source>
             <translation>[Ċȧĺıƀŕȧṫıǒń ƒȧıĺėḋ. Ċȧĺıƀŕȧṫıǒń ĺǒġ ẇıĺĺ ƀė ḋıŝṗĺȧẏėḋ.________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="356" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="354" />
             <source>Raise the throttle slowly to between 50% ~ 75% (the props will spin!) for 5 ~ 10 seconds.</source>
             <translation>[Ŕȧıŝė ṫħė ṫħŕǒṫṫĺė ŝĺǒẇĺẏ ṫǒ ƀėṫẇėėń 50% ~ 75% (ṫħė ṗŕǒṗŝ ẇıĺĺ ŝṗıń!) ƒǒŕ 5 ~ 10 ŝėċǒńḋŝ.____________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="357" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="355" />
             <source>Quickly bring the throttle back down to zero</source>
             <translation>[Q̈ũıċķĺẏ ƀŕıńġ ṫħė ṫħŕǒṫṫĺė ƀȧċķ ḋǒẇń ṫǒ żėŕǒ_____________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="358" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="356" />
             <source>Press the Next button to complete the calibration</source>
             <translation>[Ṗŕėŝŝ ṫħė Ńėẋṫ ƀũṫṫǒń ṫǒ ċǒm̃ṗĺėṫė ṫħė ċȧĺıƀŕȧṫıǒń_______________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="367" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="365" />
             <source>Hold the vehicle in its level flight position.</source>
             <translation>[Ħǒĺḋ ṫħė v̇ėħıċĺė ıń ıṫŝ ĺėv̇ėĺ ƒĺıġħṫ ṗǒŝıṫıǒń._____________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="376" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="374" />
             <source>Requesting pressure calibration...</source>
             <translation>[Ŕėq̈ũėŝṫıńġ ṗŕėŝŝũŕė ċȧĺıƀŕȧṫıǒń...__________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="385" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="383" />
             <source>Requesting gyro calibration...</source>
             <translation>[Ŕėq̈ũėŝṫıńġ ġẏŕǒ ċȧĺıƀŕȧṫıǒń..._________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="207" />
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="510" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="206" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="514" />
             <source>Successfully completed</source>
             <translation>[Ŝũċċėŝŝƒũĺĺẏ ċǒm̃ṗĺėṫėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="201" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="200" />
             <source>Failed to start compass calibration</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ŝṫȧŕṫ ċǒm̃ṗȧŝŝ ċȧĺıƀŕȧṫıǒń___________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="210" />
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="514" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="209" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="518" />
             <source>Failed</source>
             <translation>[Ƒȧıĺėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="266" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="265" />
             <source>Rotate the vehicle randomly around all axes until the progress bar fills all the way to the right.</source>
             <translation>[Ŕǒṫȧṫė ṫħė v̇ėħıċĺė ŕȧńḋǒm̃ĺẏ ȧŕǒũńḋ ȧĺĺ ȧẋėŝ ũńṫıĺ ṫħė ṗŕǒġŕėŝŝ ƀȧŕ ƒıĺĺŝ ȧĺĺ ṫħė ẇȧẏ ṫǒ ṫħė ŕıġħṫ.____________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="311" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="309" />
             <source>Hold still in the current orientation and press Next when ready</source>
             <translation>[Ħǒĺḋ ŝṫıĺĺ ıń ṫħė ċũŕŕėńṫ ǒŕıėńṫȧṫıǒń ȧńḋ ṗŕėŝŝ Ńėẋṫ ẇħėń ŕėȧḋẏ___________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="507" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="511" />
             <source>In progress</source>
             <translation>[İń ṗŕǒġŕėŝŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="569" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="570" />
             <source>Compass %1 calibration complete</source>
             <translation>[Ċǒm̃ṗȧŝŝ %1 ċȧĺıƀŕȧṫıǒń ċǒm̃ṗĺėṫė_________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="571" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="572" />
             <source>Compass %1 calibration below quality threshold</source>
             <translation>[Ċǒm̃ṗȧŝŝ %1 ċȧĺıƀŕȧṫıǒń ƀėĺǒẇ q̈ũȧĺıṫẏ ṫħŕėŝħǒĺḋ______________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="590" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="592" />
             <source>All compasses calibrated successfully</source>
             <translation>[Ȧĺĺ ċǒm̃ṗȧŝŝėŝ ċȧĺıƀŕȧṫėḋ ŝũċċėŝŝƒũĺĺẏ____________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="591" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="593" />
             <source>YOU MUST REBOOT YOUR VEHICLE NOW FOR NEW SETTINGS TO TAKE AFFECT</source>
             <translation>[ẎǑŨ M̃ŨŜṪ ŔĖƁǑǑṪ ẎǑŨŔ V̇ĖĦİĊĹĖ ŃǑẆ ƑǑŔ ŃĖẆ ŜĖṪṪİŃĠŜ ṪǑ ṪȦĶĖ ȦƑƑĖĊṪ___________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="594" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="596" />
             <source>Compass calibration failed</source>
             <translation>[Ċǒm̃ṗȧŝŝ ċȧĺıƀŕȧṫıǒń ƒȧıĺėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="595" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="597" />
             <source>YOU MUST REBOOT YOUR VEHICLE NOW AND RETRY COMPASS CALIBRATION PRIOR TO FLIGHT</source>
             <translation>[ẎǑŨ M̃ŨŜṪ ŔĖƁǑǑṪ ẎǑŨŔ V̇ĖĦİĊĹĖ ŃǑẆ ȦŃḊ ŔĖṪŔẎ ĊǑM̃ṖȦŜŜ ĊȦĹİƁŔȦṪİǑŃ ṖŔİǑŔ ṪǑ ƑĹİĠĦṪ_______________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="600" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentController.cc" line="602" />
             <source>Continue rotating...</source>
             <translation>[Ċǒńṫıńũė ŕǒṫȧṫıńġ...______]</translation>
         </message>
@@ -3406,33 +3416,69 @@ Click Ok to start calibration.</source>
             <translation>[Ċǒm̃ṗȧŝŝėŝ:___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="45" />
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="73" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="42" />
+            <source>%1, %2</source>
+            <comment>compass priority, then External or Internal</comment>
+            <translation>[%1, %2_]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="44" />
+            <source>External</source>
+            <translation>[Ėẋṫėŕńȧĺ___]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="44" />
+            <source>Internal</source>
+            <translation>[İńṫėŕńȧĺ___]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="46" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="74" />
             <source>Setup required</source>
             <translation>[Ŝėṫũṗ ŕėq̈ũıŕėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="46" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="47" />
             <source>Not installed</source>
             <translation>[Ńǒṫ ıńŝṫȧĺĺėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="72" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="51" />
+            <source>Primary</source>
+            <translation>[Ṗŕım̃ȧŕẏ__]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="54" />
+            <source>Secondary</source>
+            <translation>[Ŝėċǒńḋȧŕẏ___]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="57" />
+            <source>Tertiary</source>
+            <translation>[Ṫėŕṫıȧŕẏ___]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="59" />
+            <source>Unused</source>
+            <translation>[Ũńũŝėḋ__]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="73" />
             <source>Accelerometer(s):</source>
             <translation>[Ȧċċėĺėŕǒm̃ėṫėŕ(ŝ):_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="85" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="86" />
             <source>Barometer(s):</source>
             <translation>[Ɓȧŕǒm̃ėṫėŕ(ŝ):____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="86" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="87" />
             <source>Not Supported(Over APM 4.1)</source>
             <translation>[Ńǒṫ Ŝũṗṗǒŕṫėḋ(Ǒv̇ėŕ ȦṖM̃ 4.1)_______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="73" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSensorsComponentSummary.qml" line="74" />
             <source>Ready</source>
             <translation>[Ŕėȧḋẏ__]</translation>
         </message>
@@ -3576,29 +3622,29 @@ Blue Robotics thrusters are lubricated by water and are not designed to be run i
 Ɓĺũė Ŕǒƀǒṫıċŝ ṫħŕũŝṫėŕŝ ȧŕė ĺũƀŕıċȧṫėḋ ƀẏ ẇȧṫėŕ ȧńḋ ȧŕė ńǒṫ ḋėŝıġńėḋ ṫǒ ƀė ŕũń ıń ȧıŕ. Ṫėŝṫıńġ ṫħė ṫħŕũŝṫėŕŝ ıń ȧıŕ ıŝ ǒķ ȧṫ ĺǒẇ ŝṗėėḋŝ ƒǒŕ ŝħǒŕṫ ṗėŕıǒḋŝ ǒƒ ṫım̃ė. Ėẋṫėńḋėḋ ǒṗėŕȧṫıǒń ǒƒ Ɓĺũė Ŕǒƀǒṫıċŝ ıń ȧıŕ m̃ȧẏ ĺėȧḋ ṫǒ ǒv̇ėŕħėȧṫıńġ ȧńḋ ṗėŕm̃ȧńėńṫ ḋȧm̃ȧġė. Ẇıṫħǒũṫ ẇȧṫėŕ ĺũƀŕıċȧṫıǒń, Ɓĺũė Ŕǒƀǒṫıċŝ ṫħŕũŝṫėŕŝ m̃ȧẏ ȧĺŝǒ m̃ȧķė ŝǒm̃ė ũńṗĺėȧŝȧńṫ ńǒıŝėŝ ẇħėń ǒṗėŕȧṫėḋ ıń ȧıŕ; ṫħıŝ ıŝ ńǒŕm̃ȧĺ.________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSubMotorComponent.qml" line="194" />
-            <source>A 10 second coooldown is required before testing again, please stand by...</source>
-            <translation>[Ȧ 10 ŝėċǒńḋ ċǒǒǒĺḋǒẇń ıŝ ŕėq̈ũıŕėḋ ƀėƒǒŕė ṫėŝṫıńġ ȧġȧıń, ṗĺėȧŝė ŝṫȧńḋ ƀẏ...____________________]</translation>
+            <location filename="../src/AutoPilotPlugins/APM/APMSubMotorComponent.qml" line="162" />
+            <source>A 10 second cooldown is required before testing again, please stand by...</source>
+            <translation>[Ȧ 10 ŝėċǒńḋ ċǒǒĺḋǒẇń ıŝ ŕėq̈ũıŕėḋ ƀėƒǒŕė ṫėŝṫıńġ ȧġȧıń, ṗĺėȧŝė ŝṫȧńḋ ƀẏ...____________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSubMotorComponent.qml" line="195" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSubMotorComponent.qml" line="163" />
             <source>Slide this switch to arm the vehicle and enable the motor test (CAUTION!)</source>
             <translation>[Ŝĺıḋė ṫħıŝ ŝẇıṫċħ ṫǒ ȧŕm̃ ṫħė v̇ėħıċĺė ȧńḋ ėńȧƀĺė ṫħė m̃ǒṫǒŕ ṫėŝṫ (ĊȦŨṪİǑŃ!)____________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSubMotorComponent.qml" line="205" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSubMotorComponent.qml" line="201" />
             <source>Automatic Motor Direction Detection</source>
             <translation>[Ȧũṫǒm̃ȧṫıċ M̃ǒṫǒŕ Ḋıŕėċṫıǒń Ḋėṫėċṫıǒń___________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSubMotorComponent.qml" line="213" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSubMotorComponent.qml" line="209" />
             <source>This will attempt to automatically detect the direction (normal/reversed) of your thrusters.
 Please place your vehicle in water, click the button, and wait. Note that the thrusters still need to be connected to the correct outputs (thrusters 2 and 3 can't be swapped, for example).</source>
             <translation>[Ṫħıŝ ẇıĺĺ ȧṫṫėm̃ṗṫ ṫǒ ȧũṫǒm̃ȧṫıċȧĺĺẏ ḋėṫėċṫ ṫħė ḋıŕėċṫıǒń (ńǒŕm̃ȧĺ/ŕėv̇ėŕŝėḋ) ǒƒ ẏǒũŕ ṫħŕũŝṫėŕŝ.
 Ṗĺėȧŝė ṗĺȧċė ẏǒũŕ v̇ėħıċĺė ıń ẇȧṫėŕ, ċĺıċķ ṫħė ƀũṫṫǒń, ȧńḋ ẇȧıṫ. Ńǒṫė ṫħȧṫ ṫħė ṫħŕũŝṫėŕŝ ŝṫıĺĺ ńėėḋ ṫǒ ƀė ċǒńńėċṫėḋ ṫǒ ṫħė ċǒŕŕėċṫ ǒũṫṗũṫŝ (ṫħŕũŝṫėŕŝ 2 ȧńḋ 3 ċȧń'ṫ ƀė ŝẇȧṗṗėḋ, ƒǒŕ ėẋȧm̃ṗĺė).______________________________________________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/APM/APMSubMotorComponent.qml" line="227" />
+            <location filename="../src/AutoPilotPlugins/APM/APMSubMotorComponent.qml" line="223" />
             <source>Auto-Detect Directions</source>
             <translation>[Ȧũṫǒ-Ḋėṫėċṫ Ḋıŕėċṫıǒńŝ_______]</translation>
         </message>
@@ -3632,27 +3678,27 @@ Please place your vehicle in water, click the button, and wait. Note that the th
     <context>
         <name>ActuatorAction</name>
         <message>
-            <location filename="../src/Vehicle/Actuators/ActuatorActions.cc" line="14" />
+            <location filename="../src/Vehicle/Actuators/ActuatorActions.cc" line="16" />
             <source>Beep</source>
             <translation>[Ɓėėṗ_]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Actuators/ActuatorActions.cc" line="15" />
+            <location filename="../src/Vehicle/Actuators/ActuatorActions.cc" line="18" />
             <source>3D mode: On</source>
             <translation>[3Ḋ m̃ǒḋė: Ǒń__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Actuators/ActuatorActions.cc" line="16" />
+            <location filename="../src/Vehicle/Actuators/ActuatorActions.cc" line="20" />
             <source>3D mode: Off</source>
             <translation>[3Ḋ m̃ǒḋė: Ǒƒƒ___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Actuators/ActuatorActions.cc" line="17" />
+            <location filename="../src/Vehicle/Actuators/ActuatorActions.cc" line="22" />
             <source>Set Spin Direction 1</source>
             <translation>[Ŝėṫ Ŝṗıń Ḋıŕėċṫıǒń 1______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Actuators/ActuatorActions.cc" line="18" />
+            <location filename="../src/Vehicle/Actuators/ActuatorActions.cc" line="24" />
             <source>Set Spin Direction 2</source>
             <translation>[Ŝėṫ Ŝṗıń Ḋıŕėċṫıǒń 2______]</translation>
         </message>
@@ -3660,7 +3706,7 @@ Please place your vehicle in water, click the button, and wait. Note that the th
     <context>
         <name>ActuatorActions::Action</name>
         <message>
-            <location filename="../src/Vehicle/Actuators/ActuatorActions.cc" line="50" />
+            <location filename="../src/Vehicle/Actuators/ActuatorActions.cc" line="54" />
             <source>Actuator action command failed</source>
             <translation>[Ȧċṫũȧṫǒŕ ȧċṫıǒń ċǒm̃m̃ȧńḋ ƒȧıĺėḋ_________]</translation>
         </message>
@@ -3669,7 +3715,7 @@ Please place your vehicle in water, click the button, and wait. Note that the th
         <name>ActuatorComponent</name>
         <message>
             <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="37" />
-            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.cc" line="76" />
+            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.cc" line="77" />
             <source>Geometry</source>
             <translation>[Ġėǒm̃ėṫŕẏ___]</translation>
         </message>
@@ -3684,82 +3730,82 @@ Please place your vehicle in water, click the button, and wait. Note that the th
             <translation>[Ċǒńƒıġũŕė ŝǒm̃ė ǒũṫṗũṫŝ ıń ǒŕḋėŕ ṫǒ ṫėŝṫ ṫħėm̃._____________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="235" />
+            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="211" />
             <source>Careful: Actuator sliders are enabled</source>
             <translation>[Ċȧŕėƒũĺ: Ȧċṫũȧṫǒŕ ŝĺıḋėŕŝ ȧŕė ėńȧƀĺėḋ___________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="235" />
+            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="212" />
             <source>Propellers are removed - Enable sliders</source>
             <translation>[Ṗŕǒṗėĺĺėŕŝ ȧŕė ŕėm̃ǒv̇ėḋ - Ėńȧƀĺė ŝĺıḋėŕŝ____________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="324" />
+            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="323" />
             <source>Actuator Outputs</source>
             <translation>[Ȧċṫũȧṫǒŕ Ǒũṫṗũṫŝ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="329" />
+            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="328" />
             <source>One or more actuator still needs to be assigned to an output.</source>
             <translation>[Ǒńė ǒŕ m̃ǒŕė ȧċṫũȧṫǒŕ ŝṫıĺĺ ńėėḋŝ ṫǒ ƀė ȧŝŝıġńėḋ ṫǒ ȧń ǒũṫṗũṫ._________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="368" />
+            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="367" />
             <source>Identify &amp; Assign Motors</source>
             <translation>[İḋėńṫıƒẏ &amp; Ȧŝŝıġń M̃ǒṫǒŕŝ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="384" />
+            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="383" />
             <source>Motor Order Identification and Assignment</source>
             <translation>[M̃ǒṫǒŕ Ǒŕḋėŕ İḋėńṫıƒıċȧṫıǒń ȧńḋ Ȧŝŝıġńm̃ėńṫ_____________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="399" />
+            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="398" />
             <source>Error</source>
             <translation>[Ėŕŕǒŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="404" />
+            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="403" />
             <source>Spin Motor Again</source>
             <translation>[Ŝṗıń M̃ǒṫǒŕ Ȧġȧıń_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="411" />
+            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.qml" line="410" />
             <source>Abort</source>
             <translation>[Ȧƀǒŕṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.cc" line="14" />
+            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.cc" line="15" />
             <source>Actuators</source>
             <translation>[Ȧċṫũȧṫǒŕŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.cc" line="79" />
+            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.cc" line="80" />
             <source>Required Outputs</source>
             <translation>[Ŕėq̈ũıŕėḋ Ǒũṫṗũṫŝ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.cc" line="79" />
+            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.cc" line="80" />
             <source>Setup required</source>
             <translation>[Ŝėṫũṗ ŕėq̈ũıŕėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.cc" line="90" />
+            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.cc" line="91" />
             <source>Motors</source>
             <translation>[M̃ǒṫǒŕŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.cc" line="92" />
+            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.cc" line="93" />
             <source>Servos</source>
             <translation>[Ŝėŕv̇ǒŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.cc" line="99" />
+            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.cc" line="100" />
             <source>Other Outputs</source>
             <translation>[Ǒṫħėŕ Ǒũṫṗũṫŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.cc" line="105" />
+            <location filename="../src/AutoPilotPlugins/PX4/ActuatorComponent.cc" line="106" />
             <source>Function %1</source>
             <translation>[Ƒũńċṫıǒń %1___]</translation>
         </message>
@@ -3775,7 +3821,7 @@ Please place your vehicle in water, click the button, and wait. Note that the th
     <context>
         <name>ActuatorTesting::ActuatorTest</name>
         <message>
-            <location filename="../src/Vehicle/Actuators/ActuatorTesting.cc" line="45" />
+            <location filename="../src/Vehicle/Actuators/ActuatorTesting.cc" line="46" />
             <source>All Motors</source>
             <translation>[Ȧĺĺ M̃ǒṫǒŕŝ___]</translation>
         </message>
@@ -3803,42 +3849,42 @@ Please place your vehicle in water, click the button, and wait. Note that the th
     <context>
         <name>AirframeComponent</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="17" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="18" />
             <source>All</source>
             <translation>[Ȧĺĺ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="17" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="18" />
             <source>Copter</source>
             <translation>[Ċǒṗṫėŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="17" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="18" />
             <source>Plane</source>
             <translation>[Ṗĺȧńė__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="17" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="18" />
             <source>VTOL</source>
             <translation>[V̇ṪǑĹ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="17" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="18" />
             <source>Rover</source>
             <translation>[Ŕǒv̇ėŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="17" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="18" />
             <source>Other</source>
             <translation>[Ǒṫħėŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="91" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="92" />
             <source>Your vehicle is using a custom airframe configuration. </source>
             <translation>[Ẏǒũŕ v̇ėħıċĺė ıŝ ũŝıńġ ȧ ċũŝṫǒm̃ ȧıŕƒŕȧm̃ė ċǒńƒıġũŕȧṫıǒń. ________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="92" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="93" />
             <source>This configuration can only be modified through the Parameter Editor.
 
 </source>
@@ -3847,54 +3893,54 @@ Please place your vehicle in water, click the button, and wait. Note that the th
 _____________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="93" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="94" />
             <source>If you want to reset your airframe configuration and select a standard configuration, click 'Reset' below.</source>
             <translation>[İƒ ẏǒũ ẇȧńṫ ṫǒ ŕėŝėṫ ẏǒũŕ ȧıŕƒŕȧm̃ė ċǒńƒıġũŕȧṫıǒń ȧńḋ ŝėĺėċṫ ȧ ŝṫȧńḋȧŕḋ ċǒńƒıġũŕȧṫıǒń, ċĺıċķ 'Ŕėŝėṫ' ƀėĺǒẇ.______________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="96" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="97" />
             <source>Reset</source>
             <translation>[Ŕėŝėṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="149" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="150" />
             <source>Connected airframe</source>
             <translation>[Ċǒńńėċṫėḋ ȧıŕƒŕȧm̃ė______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="161" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="162" />
             <source>Airframe is not set</source>
             <translation>[Ȧıŕƒŕȧm̃ė ıŝ ńǒṫ ŝėṫ______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="170" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="171" />
             <source>SYS_AUTOSTART %1 - %2</source>
             <translation>[ŜẎŜ_ȦŨṪǑŜṪȦŔṪ %1 - %2____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="171" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="172" />
             <source>Select a frame type below, then choose your airframe.</source>
             <translation>[Ŝėĺėċṫ ȧ ƒŕȧm̃ė ṫẏṗė ƀėĺǒẇ, ṫħėń ċħǒǒŝė ẏǒũŕ ȧıŕƒŕȧm̃ė._______________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="182" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="183" />
             <source>Showing %1 of %2 frame types.</source>
             <translation>[Ŝħǒẇıńġ %1 ǒƒ %2 ƒŕȧm̃ė ṫẏṗėŝ._______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="201" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="202" />
             <source>No frame types match.</source>
             <translation>[Ńǒ ƒŕȧm̃ė ṫẏṗėŝ m̃ȧṫċħ.______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="262" />
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="374" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="263" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="375" />
             <source>Current</source>
             <translation>[Ċũŕŕėńṫ__]</translation>
         </message>
         <message numerus="yes">
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="279" />
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="315" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="280" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="316" />
             <source>%n airframe(s)</source>
             <translation>
                 <numerusform>[%n ȧıŕƒŕȧm̃ė(ŝ)____]</numerusform>
@@ -3902,38 +3948,38 @@ _____________________]</translation>
             </translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="306" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="307" />
             <source>Airframes</source>
             <translation>[Ȧıŕƒŕȧm̃ėŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="316" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="317" />
             <source>Select a frame type to choose an airframe.</source>
             <translation>[Ŝėĺėċṫ ȧ ƒŕȧm̃ė ṫẏṗė ṫǒ ċħǒǒŝė ȧń ȧıŕƒŕȧm̃ė.____________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="397" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="398" />
             <source>Selected: %1 (%2). Click 'Apply and Restart' to change the airframe.</source>
             <translation>[Ŝėĺėċṫėḋ: %1 (%2). Ċĺıċķ 'Ȧṗṗĺẏ ȧńḋ Ŕėŝṫȧŕṫ' ṫǒ ċħȧńġė ṫħė ȧıŕƒŕȧm̃ė.________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="400" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="401" />
             <source>Choose an airframe, then click 'Apply and Restart'.</source>
             <translation>[Ċħǒǒŝė ȧń ȧıŕƒŕȧm̃ė, ṫħėń ċĺıċķ 'Ȧṗṗĺẏ ȧńḋ Ŕėŝṫȧŕṫ'.______________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="413" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="414" />
             <source>Discard</source>
             <translation>[Ḋıŝċȧŕḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="424" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="425" />
             <source>Clicking 'Apply' will save the changes you have made to your airframe configuration.&lt;br&gt;&lt;br&gt;                                                                                All vehicle parameters other than Radio Calibration will be reset.&lt;br&gt;&lt;br&gt;                                                                                Your vehicle will also be restarted in order to complete the process.</source>
             <translation>[Ċĺıċķıńġ 'Ȧṗṗĺẏ' ẇıĺĺ ŝȧv̇ė ṫħė ċħȧńġėŝ ẏǒũ ħȧv̇ė m̃ȧḋė ṫǒ ẏǒũŕ ȧıŕƒŕȧm̃ė ċǒńƒıġũŕȧṫıǒń.&lt;br&gt;&lt;br&gt;                                                                                Ȧĺĺ v̇ėħıċĺė ṗȧŕȧm̃ėṫėŕŝ ǒṫħėŕ ṫħȧń Ŕȧḋıǒ Ċȧĺıƀŕȧṫıǒń ẇıĺĺ ƀė ŕėŝėṫ.&lt;br&gt;&lt;br&gt;                                                                                Ẏǒũŕ v̇ėħıċĺė ẇıĺĺ ȧĺŝǒ ƀė ŕėŝṫȧŕṫėḋ ıń ǒŕḋėŕ ṫǒ ċǒm̃ṗĺėṫė ṫħė ṗŕǒċėŝŝ.__________________________________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="420" />
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="423" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="421" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.qml" line="424" />
             <source>Apply and Restart</source>
             <translation>[Ȧṗṗĺẏ ȧńḋ Ŕėŝṫȧŕṫ_____]</translation>
         </message>
@@ -3943,47 +3989,47 @@ _____________________]</translation>
             <translation>[Ȧıŕƒŕȧm̃ė___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="22" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="20" />
             <source>Configure the airframe type and apply default tuning parameters.</source>
             <translation>[Ċǒńƒıġũŕė ṫħė ȧıŕƒŕȧm̃ė ṫẏṗė ȧńḋ ȧṗṗĺẏ ḋėƒȧũĺṫ ṫũńıńġ ṗȧŕȧm̃ėṫėŕŝ.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="69" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="67" />
             <source>System ID</source>
             <translation>[Ŝẏŝṫėm̃ İḊ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="77" />
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="80" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="75" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="78" />
             <source>Airframe type</source>
             <translation>[Ȧıŕƒŕȧm̃ė ṫẏṗė____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="77" />
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="78" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="75" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="76" />
             <source>Setup required</source>
             <translation>[Ŝėṫũṗ ŕėq̈ũıŕėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="78" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="76" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="79" />
             <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="81" />
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="83" />
             <source>Vehicle</source>
             <translation>[V̇ėħıċĺė__]</translation>
         </message>
         <message>
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="85" />
             <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="87" />
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="89" />
             <source>Firmware Version</source>
             <translation>[Ƒıŕm̃ẇȧŕė V̇ėŕŝıǒń_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="87" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="85" />
             <source>Unknown</source>
             <translation>[Ũńķńǒẇń__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="99" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponent.cc" line="98" />
             <source>Custom Fw. Ver.</source>
             <translation>[Ċũŝṫǒm̃ Ƒẇ. V̇ėŕ.____]</translation>
         </message>
@@ -3991,7 +4037,7 @@ _____________________]</translation>
     <context>
         <name>AirframeComponentController</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponentController.cc" line="76" />
+            <location filename="../src/AutoPilotPlugins/PX4/AirframeComponentController.cc" line="74" />
             <source>You cannot change airframe configuration while connected to multiple vehicles.</source>
             <translation>[Ẏǒũ ċȧńńǒṫ ċħȧńġė ȧıŕƒŕȧm̃ė ċǒńƒıġũŕȧṫıǒń ẇħıĺė ċǒńńėċṫėḋ ṫǒ m̃ũĺṫıṗĺė v̇ėħıċĺėŝ.________________________]</translation>
         </message>
@@ -4053,17 +4099,17 @@ _____________________]</translation>
     <context>
         <name>AndroidInterface</name>
         <message>
-            <location filename="../src/Android/AndroidInterface.cc" line="219" />
+            <location filename="../src/Android/AndroidInterface.cc" line="212" />
             <source>Background activity</source>
             <translation>[Ɓȧċķġŕǒũńḋ ȧċṫıv̇ıṫẏ______]</translation>
         </message>
         <message>
-            <location filename="../src/Android/AndroidInterface.cc" line="221" />
+            <location filename="../src/Android/AndroidInterface.cc" line="213" />
             <source>%1 is running</source>
             <translation>[%1 ıŝ ŕũńńıńġ___]</translation>
         </message>
         <message>
-            <location filename="../src/Android/AndroidInterface.cc" line="222" />
+            <location filename="../src/Android/AndroidInterface.cc" line="215" />
             <source>Active in the background while a vehicle is connected or video is recording.</source>
             <translation>[Ȧċṫıv̇ė ıń ṫħė ƀȧċķġŕǒũńḋ ẇħıĺė ȧ v̇ėħıċĺė ıŝ ċǒńńėċṫėḋ ǒŕ v̇ıḋėǒ ıŝ ŕėċǒŕḋıńġ.______________________]</translation>
         </message>
@@ -4159,72 +4205,72 @@ _____________________]</translation>
     <context>
         <name>AppSettings</name>
         <message>
-            <location filename="../src/Settings/AppSettings.h" line="118" />
+            <location filename="../src/Settings/AppSettings.h" line="119" />
             <source>Parameters</source>
             <translation>[Ṗȧŕȧm̃ėṫėŕŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/AppSettings.h" line="119" />
+            <location filename="../src/Settings/AppSettings.h" line="120" />
             <source>Telemetry</source>
             <translation>[Ṫėĺėm̃ėṫŕẏ___]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/AppSettings.h" line="120" />
+            <location filename="../src/Settings/AppSettings.h" line="121" />
             <source>Missions</source>
             <translation>[M̃ıŝŝıǒńŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/AppSettings.h" line="121" />
+            <location filename="../src/Settings/AppSettings.h" line="122" />
             <source>Logs</source>
             <translation>[Ĺǒġŝ_]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/AppSettings.h" line="122" />
+            <location filename="../src/Settings/AppSettings.h" line="123" />
             <source>Video</source>
             <translation>[V̇ıḋėǒ__]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/AppSettings.h" line="123" />
+            <location filename="../src/Settings/AppSettings.h" line="124" />
             <source>Photo</source>
             <translation>[Ṗħǒṫǒ__]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/AppSettings.h" line="124" />
+            <location filename="../src/Settings/AppSettings.h" line="125" />
             <source>CrashLogs</source>
             <translation>[ĊŕȧŝħĹǒġŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/AppSettings.h" line="125" />
+            <location filename="../src/Settings/AppSettings.h" line="126" />
             <source>MavlinkActions</source>
             <translation>[M̃ȧv̇ĺıńķȦċṫıǒńŝ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/AppSettings.h" line="126" />
+            <location filename="../src/Settings/AppSettings.h" line="127" />
             <source>Settings</source>
             <translation>[Ŝėṫṫıńġŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/AppSettings.cc" line="105" />
+            <location filename="../src/Settings/AppSettings.cc" line="110" />
             <source>This version of Android does not allow saving to the SD card. Application data is saved in the Documents folder.</source>
             <translation>[Ṫħıŝ v̇ėŕŝıǒń ǒƒ Ȧńḋŕǒıḋ ḋǒėŝ ńǒṫ ȧĺĺǒẇ ŝȧv̇ıńġ ṫǒ ṫħė ŜḊ ċȧŕḋ. Ȧṗṗĺıċȧṫıǒń ḋȧṫȧ ıŝ ŝȧv̇ėḋ ıń ṫħė Ḋǒċũm̃ėńṫŝ ƒǒĺḋėŕ.________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/AppSettings.cc" line="109" />
+            <location filename="../src/Settings/AppSettings.cc" line="115" />
             <source>Save to SD card specified for application data. But SD card is write protected. Using Documents folder.</source>
             <translation>[Ŝȧv̇ė ṫǒ ŜḊ ċȧŕḋ ŝṗėċıƒıėḋ ƒǒŕ ȧṗṗĺıċȧṫıǒń ḋȧṫȧ. Ɓũṫ ŜḊ ċȧŕḋ ıŝ ẇŕıṫė ṗŕǒṫėċṫėḋ. Ũŝıńġ Ḋǒċũm̃ėńṫŝ ƒǒĺḋėŕ._____________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/AppSettings.cc" line="286" />
+            <location filename="../src/Settings/AppSettings.cc" line="291" />
             <source> (Partial)</source>
             <translation>[ (Ṗȧŕṫıȧĺ)__]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/AppSettings.cc" line="294" />
+            <location filename="../src/Settings/AppSettings.cc" line="299" />
             <source> (Test Only)</source>
             <translation>[ (Ṫėŝṫ Ǒńĺẏ)___]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/AppSettings.cc" line="301" />
+            <location filename="../src/Settings/AppSettings.cc" line="306" />
             <source>Pseudo Localization (Test Only)</source>
             <translation>[Ṗŝėũḋǒ Ĺǒċȧĺıżȧṫıǒń (Ṫėŝṫ Ǒńĺẏ)_________]</translation>
         </message>
@@ -4237,132 +4283,132 @@ _____________________]</translation>
     <context>
         <name>ArduCopterFirmwarePlugin</name>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="69" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="80" />
             <source>Stabilize</source>
             <translation>[Ŝṫȧƀıĺıżė___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="70" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="81" />
             <source>Acro</source>
             <translation>[Ȧċŕǒ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="71" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="82" />
             <source>Altitude Hold</source>
             <translation>[Ȧĺṫıṫũḋė Ħǒĺḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="72" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="83" />
             <source>Auto</source>
             <translation>[Ȧũṫǒ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="73" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="84" />
             <source>Guided</source>
             <translation>[Ġũıḋėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="74" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="85" />
             <source>Loiter</source>
             <translation>[Ĺǒıṫėŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="75" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="86" />
             <source>RTL</source>
             <translation>[ŔṪĹ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="76" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="87" />
             <source>Circle</source>
             <translation>[Ċıŕċĺė__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="77" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="88" />
             <source>Land</source>
             <translation>[Ĺȧńḋ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="78" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="89" />
             <source>Drift</source>
             <translation>[Ḋŕıƒṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="79" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="90" />
             <source>Sport</source>
             <translation>[Ŝṗǒŕṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="80" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="91" />
             <source>Flip</source>
             <translation>[Ƒĺıṗ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="81" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="92" />
             <source>Autotune</source>
             <translation>[Ȧũṫǒṫũńė___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="82" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="93" />
             <source>Position Hold</source>
             <translation>[Ṗǒŝıṫıǒń Ħǒĺḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="83" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="94" />
             <source>Brake</source>
             <translation>[Ɓŕȧķė__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="84" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="95" />
             <source>Throw</source>
             <translation>[Ṫħŕǒẇ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="85" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="96" />
             <source>Avoid ADSB</source>
             <translation>[Ȧv̇ǒıḋ ȦḊŜƁ___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="86" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="97" />
             <source>Guided No GPS</source>
             <translation>[Ġũıḋėḋ Ńǒ ĠṖŜ____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="87" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="98" />
             <source>Smart RTL</source>
             <translation>[Ŝm̃ȧŕṫ ŔṪĹ___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="88" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="99" />
             <source>Flow Hold</source>
             <translation>[Ƒĺǒẇ Ħǒĺḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="89" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="100" />
             <source>Follow</source>
             <translation>[Ƒǒĺĺǒẇ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="90" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="101" />
             <source>ZigZag</source>
             <translation>[ŻıġŻȧġ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="91" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="102" />
             <source>SystemID</source>
             <translation>[Ŝẏŝṫėm̃İḊ___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="92" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="103" />
             <source>AutoRotate</source>
             <translation>[ȦũṫǒŔǒṫȧṫė____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="93" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="104" />
             <source>AutoRTL</source>
             <translation>[ȦũṫǒŔṪĹ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="94" />
+            <location filename="../src/FirmwarePlugin/APM/ArduCopterFirmwarePlugin.h" line="105" />
             <source>Turtle</source>
             <translation>[Ṫũŕṫĺė__]</translation>
         </message>
@@ -4370,132 +4416,132 @@ _____________________]</translation>
     <context>
         <name>ArduPlaneFirmwarePlugin</name>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="58" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="69" />
             <source>Manual</source>
             <translation>[M̃ȧńũȧĺ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="59" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="70" />
             <source>Circle</source>
             <translation>[Ċıŕċĺė__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="60" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="71" />
             <source>Stabilize</source>
             <translation>[Ŝṫȧƀıĺıżė___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="61" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="72" />
             <source>Training</source>
             <translation>[Ṫŕȧıńıńġ___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="62" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="73" />
             <source>Acro</source>
             <translation>[Ȧċŕǒ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="63" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="74" />
             <source>FBW A</source>
             <translation>[ƑƁẆ Ȧ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="64" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="75" />
             <source>FBW B</source>
             <translation>[ƑƁẆ Ɓ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="65" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="76" />
             <source>Cruise</source>
             <translation>[Ċŕũıŝė__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="66" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="77" />
             <source>Autotune</source>
             <translation>[Ȧũṫǒṫũńė___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="67" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="78" />
             <source>Auto</source>
             <translation>[Ȧũṫǒ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="68" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="79" />
             <source>RTL</source>
             <translation>[ŔṪĹ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="69" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="80" />
             <source>Loiter</source>
             <translation>[Ĺǒıṫėŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="70" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="81" />
             <source>Takeoff</source>
             <translation>[Ṫȧķėǒƒƒ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="71" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="82" />
             <source>Avoid ADSB</source>
             <translation>[Ȧv̇ǒıḋ ȦḊŜƁ___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="72" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="83" />
             <source>Guided</source>
             <translation>[Ġũıḋėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="73" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="84" />
             <source>Initializing</source>
             <translation>[İńıṫıȧĺıżıńġ____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="74" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="85" />
             <source>QuadPlane Stabilize</source>
             <translation>[Q̈ũȧḋṖĺȧńė Ŝṫȧƀıĺıżė______]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="75" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="86" />
             <source>QuadPlane Hover</source>
             <translation>[Q̈ũȧḋṖĺȧńė Ħǒv̇ėŕ_____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="76" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="87" />
             <source>QuadPlane Loiter</source>
             <translation>[Q̈ũȧḋṖĺȧńė Ĺǒıṫėŕ_____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="77" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="88" />
             <source>QuadPlane Land</source>
             <translation>[Q̈ũȧḋṖĺȧńė Ĺȧńḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="78" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="89" />
             <source>QuadPlane RTL</source>
             <translation>[Q̈ũȧḋṖĺȧńė ŔṪĹ____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="79" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="90" />
             <source>QuadPlane AutoTune</source>
             <translation>[Q̈ũȧḋṖĺȧńė ȦũṫǒṪũńė______]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="80" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="91" />
             <source>QuadPlane Acro</source>
             <translation>[Q̈ũȧḋṖĺȧńė Ȧċŕǒ_____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="81" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="92" />
             <source>Thermal</source>
             <translation>[Ṫħėŕm̃ȧĺ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="82" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="93" />
             <source>Loiter to QLand</source>
             <translation>[Ĺǒıṫėŕ ṫǒ Q̈Ĺȧńḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="83" />
+            <location filename="../src/FirmwarePlugin/APM/ArduPlaneFirmwarePlugin.h" line="94" />
             <source>Autoland</source>
             <translation>[Ȧũṫǒĺȧńḋ___]</translation>
         </message>
@@ -4503,82 +4549,82 @@ _____________________]</translation>
     <context>
         <name>ArduRoverFirmwarePlugin</name>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="49" />
+            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="56" />
             <source>Manual</source>
             <translation>[M̃ȧńũȧĺ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="50" />
+            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="57" />
             <source>Acro</source>
             <translation>[Ȧċŕǒ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="51" />
+            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="58" />
             <source>Learning</source>
             <translation>[Ĺėȧŕńıńġ___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="52" />
+            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="59" />
             <source>Steering</source>
             <translation>[Ŝṫėėŕıńġ___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="53" />
+            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="60" />
             <source>Hold</source>
             <translation>[Ħǒĺḋ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="54" />
+            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="61" />
             <source>Loiter</source>
             <translation>[Ĺǒıṫėŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="55" />
+            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="62" />
             <source>Follow</source>
             <translation>[Ƒǒĺĺǒẇ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="56" />
+            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="63" />
             <source>Simple</source>
             <translation>[Ŝım̃ṗĺė__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="57" />
+            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="64" />
             <source>Dock</source>
             <translation>[Ḋǒċķ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="58" />
+            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="65" />
             <source>Circle</source>
             <translation>[Ċıŕċĺė__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="59" />
+            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="66" />
             <source>Auto</source>
             <translation>[Ȧũṫǒ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="60" />
+            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="67" />
             <source>RTL</source>
             <translation>[ŔṪĹ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="61" />
+            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="68" />
             <source>Smart RTL</source>
             <translation>[Ŝm̃ȧŕṫ ŔṪĹ___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="62" />
+            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="69" />
             <source>Guided</source>
             <translation>[Ġũıḋėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="63" />
+            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.h" line="70" />
             <source>Initializing</source>
             <translation>[İńıṫıȧĺıżıńġ____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.cc" line="75" />
+            <location filename="../src/FirmwarePlugin/APM/ArduRoverFirmwarePlugin.cc" line="77" />
             <source>Change altitude not supported.</source>
             <translation>[Ċħȧńġė ȧĺṫıṫũḋė ńǒṫ ŝũṗṗǒŕṫėḋ._________]</translation>
         </message>
@@ -4586,57 +4632,57 @@ _____________________]</translation>
     <context>
         <name>ArduSubFirmwarePlugin</name>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="114" />
+            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="128" />
             <source>Manual</source>
             <translation>[M̃ȧńũȧĺ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="115" />
+            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="129" />
             <source>Stabilize</source>
             <translation>[Ŝṫȧƀıĺıżė___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="116" />
+            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="130" />
             <source>Acro</source>
             <translation>[Ȧċŕǒ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="117" />
+            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="131" />
             <source>Depth Hold</source>
             <translation>[Ḋėṗṫħ Ħǒĺḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="118" />
+            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="132" />
             <source>Auto</source>
             <translation>[Ȧũṫǒ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="119" />
+            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="133" />
             <source>Guided</source>
             <translation>[Ġũıḋėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="120" />
+            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="134" />
             <source>Circle</source>
             <translation>[Ċıŕċĺė__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="121" />
+            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="135" />
             <source>Surface</source>
             <translation>[Ŝũŕƒȧċė__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="122" />
+            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="136" />
             <source>Position Hold</source>
             <translation>[Ṗǒŝıṫıǒń Ħǒĺḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="123" />
+            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="137" />
             <source>Motor Detection</source>
             <translation>[M̃ǒṫǒŕ Ḋėṫėċṫıǒń_____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="124" />
+            <location filename="../src/FirmwarePlugin/APM/ArduSubFirmwarePlugin.h" line="138" />
             <source>Surftrak</source>
             <translation>[Ŝũŕƒṫŕȧķ___]</translation>
         </message>
@@ -4644,12 +4690,12 @@ _____________________]</translation>
     <context>
         <name>AudioOutput</name>
         <message>
-            <location filename="../src/Utilities/Audio/AudioOutput.cc" line="286" />
+            <location filename="../src/Utilities/Audio/AudioOutput.cc" line="276" />
             <source>%1</source>
             <translation>[%1_]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Audio/AudioOutput.cc" line="324" />
+            <location filename="../src/Utilities/Audio/AudioOutput.cc" line="313" />
             <source>Audio test. Volume is %1 percent</source>
             <translation>[Ȧũḋıǒ ṫėŝṫ. V̇ǒĺũm̃ė ıŝ %1 ṗėŕċėńṫ________]</translation>
         </message>
@@ -4657,7 +4703,7 @@ _____________________]</translation>
     <context>
         <name>AutoPilotPlugin</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/AutoPilotPlugin.cc" line="60" />
+            <location filename="../src/AutoPilotPlugins/AutoPilotPlugin.cc" line="61" />
             <source>Configuration tasks remain before this vehicle is ready to fly. See Vehicle Configuration for details.</source>
             <translation>[Ċǒńƒıġũŕȧṫıǒń ṫȧŝķŝ ŕėm̃ȧıń ƀėƒǒŕė ṫħıŝ v̇ėħıċĺė ıŝ ŕėȧḋẏ ṫǒ ƒĺẏ. Ŝėė V̇ėħıċĺė Ċǒńƒıġũŕȧṫıǒń ƒǒŕ ḋėṫȧıĺŝ.______________________________]</translation>
         </message>
@@ -4670,67 +4716,67 @@ _____________________]</translation>
             <translation>[Ȧũṫǒṫũńė: İń ṗŕǒġŕėŝŝ______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Autotune.cpp" line="78" />
+            <location filename="../src/Vehicle/Autotune.cpp" line="75" />
             <source>Autotune: initializing</source>
             <translation>[Ȧũṫǒṫũńė: ıńıṫıȧĺıżıńġ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Autotune.cpp" line="81" />
+            <location filename="../src/Vehicle/Autotune.cpp" line="77" />
             <source>Autotune: roll</source>
             <translation>[Ȧũṫǒṫũńė: ŕǒĺĺ____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Autotune.cpp" line="84" />
+            <location filename="../src/Vehicle/Autotune.cpp" line="79" />
             <source>Autotune: pitch</source>
             <translation>[Ȧũṫǒṫũńė: ṗıṫċħ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Autotune.cpp" line="87" />
+            <location filename="../src/Vehicle/Autotune.cpp" line="81" />
             <source>Autotune: yaw</source>
             <translation>[Ȧũṫǒṫũńė: ẏȧẇ____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Autotune.cpp" line="90" />
+            <location filename="../src/Vehicle/Autotune.cpp" line="83" />
             <source>Wait for disarm</source>
             <translation>[Ẇȧıṫ ƒǒŕ ḋıŝȧŕm̃_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Autotune.cpp" line="93" />
+            <location filename="../src/Vehicle/Autotune.cpp" line="86" />
             <source>Land and disarm the vehicle in order to apply the parameters.</source>
             <translation>[Ĺȧńḋ ȧńḋ ḋıŝȧŕm̃ ṫħė v̇ėħıċĺė ıń ǒŕḋėŕ ṫǒ ȧṗṗĺẏ ṫħė ṗȧŕȧm̃ėṫėŕŝ.__________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Autotune.cpp" line="98" />
+            <location filename="../src/Vehicle/Autotune.cpp" line="90" />
             <source>Autotune: in progress</source>
             <translation>[Ȧũṫǒṫũńė: ıń ṗŕǒġŕėŝŝ______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Autotune.cpp" line="105" />
+            <location filename="../src/Vehicle/Autotune.cpp" line="96" />
             <source>Autotune: Success</source>
             <translation>[Ȧũṫǒṫũńė: Ŝũċċėŝŝ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Autotune.cpp" line="107" />
+            <location filename="../src/Vehicle/Autotune.cpp" line="98" />
             <source>Autotune successful.</source>
             <translation>[Ȧũṫǒṫũńė ŝũċċėŝŝƒũĺ.______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Autotune.cpp" line="110" />
+            <location filename="../src/Vehicle/Autotune.cpp" line="100" />
             <source>Autotune: Unknown error</source>
             <translation>[Ȧũṫǒṫũńė: Ũńķńǒẇń ėŕŕǒŕ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Autotune.cpp" line="122" />
+            <location filename="../src/Vehicle/Autotune.cpp" line="111" />
             <source>Autotune: Failed</source>
             <translation>[Ȧũṫǒṫũńė: Ƒȧıĺėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Autotune.cpp" line="132" />
+            <location filename="../src/Vehicle/Autotune.cpp" line="120" />
             <source>Autotune: Ack error %1</source>
             <translation>[Ȧũṫǒṫũńė: Ȧċķ ėŕŕǒŕ %1______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Autotune.h" line="52" />
+            <location filename="../src/Vehicle/Autotune.h" line="53" />
             <source>Autotune: Not performed</source>
             <translation>[Ȧũṫǒṫũńė: Ńǒṫ ṗėŕƒǒŕm̃ėḋ_______]</translation>
         </message>
@@ -4875,7 +4921,7 @@ ________________________________________________________________________________
     <context>
         <name>BatteryThresholdBar</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/BatteryThresholdBar.qml" line="44" />
+            <location filename="../src/AutoPilotPlugins/Common/BatteryThresholdBar.qml" line="44" />
             <source>Emergency %1%, critical %2%, low %3%</source>
             <translation>[Ėm̃ėŕġėńċẏ %1%, ċŕıṫıċȧĺ %2%, ĺǒẇ %3%_______]</translation>
         </message>
@@ -4883,7 +4929,7 @@ ________________________________________________________________________________
     <context>
         <name>BlankPlanCreator</name>
         <message>
-            <location filename="../src/MissionManager/BlankPlanCreator.cc" line="6" />
+            <location filename="../src/MissionManager/BlankPlanCreator.cc" line="7" />
             <source>No Template</source>
             <translation>[Ńǒ Ṫėm̃ṗĺȧṫė____]</translation>
         </message>
@@ -4891,62 +4937,62 @@ ________________________________________________________________________________
     <context>
         <name>BluetoothBleWorker</name>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="72" />
+            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="86" />
             <source>BLE controller not available</source>
             <translation>[ƁĹĖ ċǒńṫŕǒĺĺėŕ ńǒṫ ȧv̇ȧıĺȧƀĺė_________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="128" />
+            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="142" />
             <source>Failed to create BLE controller</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ċŕėȧṫė ƁĹĖ ċǒńṫŕǒĺĺėŕ_________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="200" />
+            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="207" />
             <source>Write characteristic is not valid</source>
             <translation>[Ẇŕıṫė ċħȧŕȧċṫėŕıŝṫıċ ıŝ ńǒṫ v̇ȧĺıḋ__________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="205" />
+            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="212" />
             <source>BLE service not available</source>
             <translation>[ƁĹĖ ŝėŕv̇ıċė ńǒṫ ȧv̇ȧıĺȧƀĺė________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="224" />
+            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="230" />
             <source>Write queue full, dropping data</source>
             <translation>[Ẇŕıṫė q̈ũėũė ƒũĺĺ, ḋŕǒṗṗıńġ ḋȧṫȧ_________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="347" />
+            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="355" />
             <source>Controller error: %1</source>
             <translation>[Ċǒńṫŕǒĺĺėŕ ėŕŕǒŕ: %1_____]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="387" />
+            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="395" />
             <source>No services found on BLE device</source>
             <translation>[Ńǒ ŝėŕv̇ıċėŝ ƒǒũńḋ ǒń ƁĹĖ ḋėv̇ıċė_________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="395" />
+            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="403" />
             <source>Controller not available</source>
             <translation>[Ċǒńṫŕǒĺĺėŕ ńǒṫ ȧv̇ȧıĺȧƀĺė________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="404" />
+            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="412" />
             <source>No services available</source>
             <translation>[Ńǒ ŝėŕv̇ıċėŝ ȧv̇ȧıĺȧƀĺė_______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="423" />
+            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="431" />
             <source>Failed to create service object</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ċŕėȧṫė ŝėŕv̇ıċė ǒƀĵėċṫ_________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="528" />
+            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="531" />
             <source>Write characteristic not found</source>
             <translation>[Ẇŕıṫė ċħȧŕȧċṫėŕıŝṫıċ ńǒṫ ƒǒũńḋ_________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="631" />
+            <location filename="../src/Comms/Bluetooth/BluetoothBleWorker.cc" line="625" />
             <source>Service error: %1</source>
             <translation>[Ŝėŕv̇ıċė ėŕŕǒŕ: %1____]</translation>
         </message>
@@ -4959,27 +5005,27 @@ ________________________________________________________________________________
             <translation>[Ŝǒċķėṫ ńǒṫ ȧv̇ȧıĺȧƀĺė______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothClassicWorker.cc" line="106" />
+            <location filename="../src/Comms/Bluetooth/BluetoothClassicWorker.cc" line="104" />
             <source>Socket is not writable</source>
             <translation>[Ŝǒċķėṫ ıŝ ńǒṫ ẇŕıṫȧƀĺė_______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothClassicWorker.cc" line="115" />
+            <location filename="../src/Comms/Bluetooth/BluetoothClassicWorker.cc" line="112" />
             <source>Write failed: %1</source>
             <translation>[Ẇŕıṫė ƒȧıĺėḋ: %1____]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothClassicWorker.cc" line="118" />
+            <location filename="../src/Comms/Bluetooth/BluetoothClassicWorker.cc" line="115" />
             <source>Write returned 0 bytes</source>
             <translation>[Ẇŕıṫė ŕėṫũŕńėḋ 0 ƀẏṫėŝ______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothClassicWorker.cc" line="175" />
+            <location filename="../src/Comms/Bluetooth/BluetoothClassicWorker.cc" line="172" />
             <source>Socket error: Null Socket</source>
             <translation>[Ŝǒċķėṫ ėŕŕǒŕ: Ńũĺĺ Ŝǒċķėṫ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothClassicWorker.cc" line="274" />
+            <location filename="../src/Comms/Bluetooth/BluetoothClassicWorker.cc" line="265" />
             <source>Service discovery error: %1</source>
             <translation>[Ŝėŕv̇ıċė ḋıŝċǒv̇ėŕẏ ėŕŕǒŕ: %1_______]</translation>
         </message>
@@ -4987,207 +5033,207 @@ ________________________________________________________________________________
     <context>
         <name>BluetoothConfiguration</name>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="359" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="344" />
             <source>Bluetooth Link Settings</source>
             <translation>[Ɓĺũėṫǒǒṫħ Ĺıńķ Ŝėṫṫıńġŝ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="359" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="344" />
             <source>Bluetooth Low Energy Link Settings</source>
             <translation>[Ɓĺũėṫǒǒṫħ Ĺǒẇ Ėńėŕġẏ Ĺıńķ Ŝėṫṫıńġŝ__________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="361" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="346" />
             <source>Bluetooth Not Available</source>
             <translation>[Ɓĺũėṫǒǒṫħ Ńǒṫ Ȧv̇ȧıĺȧƀĺė_______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="400" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="385" />
             <source>Invalid service UUID format: %1</source>
             <translation>[İńv̇ȧĺıḋ ŝėŕv̇ıċė ŨŨİḊ ƒǒŕm̃ȧṫ: %1________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="413" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="398" />
             <source>Invalid read characteristic UUID format: %1</source>
             <translation>[İńv̇ȧĺıḋ ŕėȧḋ ċħȧŕȧċṫėŕıŝṫıċ ŨŨİḊ ƒǒŕm̃ȧṫ: %1____________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="426" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="411" />
             <source>Invalid write characteristic UUID format: %1</source>
             <translation>[İńv̇ȧĺıḋ ẇŕıṫė ċħȧŕȧċṫėŕıŝṫıċ ŨŨİḊ ƒǒŕm̃ȧṫ: %1_____________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="452" />
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="457" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="437" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="442" />
             <source>Bluetooth Permission Denied</source>
             <translation>[Ɓĺũėṫǒǒṫħ Ṗėŕm̃ıŝŝıǒń Ḋėńıėḋ_________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="563" />
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="817" />
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="839" />
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1013" />
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1066" />
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1085" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="548" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="791" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="813" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="987" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1040" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1059" />
             <source>Bluetooth adapter not available</source>
             <translation>[Ɓĺũėṫǒǒṫħ ȧḋȧṗṫėŕ ńǒṫ ȧv̇ȧıĺȧƀĺė__________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="685" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="664" />
             <source>Discovery error: %1</source>
             <translation>[Ḋıŝċǒv̇ėŕẏ ėŕŕǒŕ: %1_____]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="699" />
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1183" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="678" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1157" />
             <source>Powered Off</source>
             <translation>[Ṗǒẇėŕėḋ Ǒƒƒ____]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="702" />
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1185" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="681" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1159" />
             <source>Connectable</source>
             <translation>[Ċǒńńėċṫȧƀĺė____]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="705" />
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1187" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="684" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1161" />
             <source>Discoverable</source>
             <translation>[Ḋıŝċǒv̇ėŕȧƀĺė____]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="708" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="687" />
             <source>Discoverable (Limited Inquiry)</source>
             <translation>[Ḋıŝċǒv̇ėŕȧƀĺė (Ĺım̃ıṫėḋ İńq̈ũıŕẏ)_________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="727" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="704" />
             <source>Bluetooth adapter powered off</source>
             <translation>[Ɓĺũėṫǒǒṫħ ȧḋȧṗṫėŕ ṗǒẇėŕėḋ ǒƒƒ_________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="758" />
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="876" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="735" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="850" />
             <source>Unpaired</source>
             <translation>[Ũńṗȧıŕėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="761" />
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="878" />
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="961" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="738" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="852" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="935" />
             <source>Paired</source>
             <translation>[Ṗȧıŕėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="764" />
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="880" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="741" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="854" />
             <source>Authorized Paired</source>
             <translation>[Ȧũṫħǒŕıżėḋ Ṗȧıŕėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="780" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="756" />
             <source>Device %1 unpaired</source>
             <translation>[Ḋėv̇ıċė %1 ũńṗȧıŕėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="781" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="756" />
             <source>Device %1 (%2) unpaired</source>
             <translation>[Ḋėv̇ıċė %1 (%2) ũńṗȧıŕėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="785" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="760" />
             <source>Device %1 paired successfully</source>
             <translation>[Ḋėv̇ıċė %1 ṗȧıŕėḋ ŝũċċėŝŝƒũĺĺẏ________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="786" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="760" />
             <source>Device %1 (%2) paired successfully</source>
             <translation>[Ḋėv̇ıċė %1 (%2) ṗȧıŕėḋ ŝũċċėŝŝƒũĺĺẏ________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="799" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="773" />
             <source>Pairing Error</source>
             <translation>[Ṗȧıŕıńġ Ėŕŕǒŕ____]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="802" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="776" />
             <source>Missing Bluetooth Permissions</source>
             <translation>[M̃ıŝŝıńġ Ɓĺũėṫǒǒṫħ Ṗėŕm̃ıŝŝıǒńŝ_________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="806" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="780" />
             <source>Unknown Bluetooth Adapter Error</source>
             <translation>[Ũńķńǒẇń Ɓĺũėṫǒǒṫħ Ȧḋȧṗṫėŕ Ėŕŕǒŕ__________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="822" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="796" />
             <source>Pairing is only supported for Classic Bluetooth</source>
             <translation>[Ṗȧıŕıńġ ıŝ ǒńĺẏ ŝũṗṗǒŕṫėḋ ƒǒŕ Ċĺȧŝŝıċ Ɓĺũėṫǒǒṫħ______________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="828" />
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="850" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="802" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="824" />
             <source>Invalid Bluetooth address</source>
             <translation>[İńv̇ȧĺıḋ Ɓĺũėṫǒǒṫħ ȧḋḋŕėŝŝ________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="844" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="818" />
             <source>Unpairing is only supported for Classic Bluetooth</source>
             <translation>[Ũńṗȧıŕıńġ ıŝ ǒńĺẏ ŝũṗṗǒŕṫėḋ ƒǒŕ Ċĺȧŝŝıċ Ɓĺũėṫǒǒṫħ_______________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="861" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="835" />
             <source>Adapter unavailable</source>
             <translation>[Ȧḋȧṗṫėŕ ũńȧv̇ȧıĺȧƀĺė______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="865" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="839" />
             <source>N/A (BLE mode)</source>
             <translation>[Ń/Ȧ (ƁĹĖ m̃ǒḋė)___]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="870" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="844" />
             <source>Invalid address</source>
             <translation>[İńv̇ȧĺıḋ ȧḋḋŕėŝŝ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="882" />
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1191" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="856" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1165" />
             <source>Unknown</source>
             <translation>[Ũńķńǒẇń__]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="959" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="933" />
             <source>Authorized</source>
             <translation>[Ȧũṫħǒŕıżėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1003" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="977" />
             <source>Unknown Device</source>
             <translation>[Ũńķńǒẇń Ḋėv̇ıċė_____]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1116" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1090" />
             <source>Invalid adapter address</source>
             <translation>[İńv̇ȧĺıḋ ȧḋȧṗṫėŕ ȧḋḋŕėŝŝ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1130" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1104" />
             <source>Adapter not found</source>
             <translation>[Ȧḋȧṗṫėŕ ńǒṫ ƒǒũńḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1141" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1115" />
             <source>Failed to initialize adapter</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ıńıṫıȧĺıżė ȧḋȧṗṫėŕ_________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1178" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1152" />
             <source>Unavailable</source>
             <translation>[Ũńȧv̇ȧıĺȧƀĺė____]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1189" />
+            <location filename="../src/Comms/Bluetooth/BluetoothConfiguration.cc" line="1163" />
             <source>Discoverable (Limited)</source>
             <translation>[Ḋıŝċǒv̇ėŕȧƀĺė (Ĺım̃ıṫėḋ)_______]</translation>
         </message>
@@ -5200,32 +5246,32 @@ ________________________________________________________________________________
             <translation>[Ɓĺũėṫǒǒṫħ Ĺıńķ Ėŕŕǒŕ______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothLink.cc" line="109" />
+            <location filename="../src/Comms/Bluetooth/BluetoothLink.cc" line="108" />
             <source>Bluetooth Low Energy</source>
             <translation>[Ɓĺũėṫǒǒṫħ Ĺǒẇ Ėńėŕġẏ______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothLink.cc" line="109" />
+            <location filename="../src/Comms/Bluetooth/BluetoothLink.cc" line="108" />
             <source>Bluetooth</source>
             <translation>[Ɓĺũėṫǒǒṫħ___]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothLink.cc" line="111" />
+            <location filename="../src/Comms/Bluetooth/BluetoothLink.cc" line="110" />
             <source>%1 Link Error</source>
             <translation>[%1 Ĺıńķ Ėŕŕǒŕ___]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothLink.cc" line="112" />
+            <location filename="../src/Comms/Bluetooth/BluetoothLink.cc" line="110" />
             <source>Link %1: (Device: %2) %3</source>
             <translation>[Ĺıńķ %1: (Ḋėv̇ıċė: %2) %3____]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothLink.cc" line="160" />
+            <location filename="../src/Comms/Bluetooth/BluetoothLink.cc" line="154" />
             <source>Bluetooth Permission Denied</source>
             <translation>[Ɓĺũėṫǒǒṫħ Ṗėŕm̃ıŝŝıǒń Ḋėńıėḋ_________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothLink.cc" line="171" />
+            <location filename="../src/Comms/Bluetooth/BluetoothLink.cc" line="165" />
             <source>Failed to start Bluetooth worker thread</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ŝṫȧŕṫ Ɓĺũėṫǒǒṫħ ẇǒŕķėŕ ṫħŕėȧḋ____________]</translation>
         </message>
@@ -5249,6 +5295,7 @@ ________________________________________________________________________________
         </message>
         <message>
             <location filename="../src/AppSettings/BluetoothSettings.qml" line="209" />
+            <location filename="../src/AppSettings/BluetoothSettings.qml" line="471" />
             <location filename="../src/AppSettings/BluetoothSettings.qml" line="471" />
             <location filename="../src/AppSettings/BluetoothSettings.qml" line="573" />
             <source>Unknown</source>
@@ -5382,6 +5429,11 @@ ________________________________________________________________________________
             <translation>[Ķńǒẇń Ḋėv̇ıċėŝ____]</translation>
         </message>
         <message>
+            <location filename="../src/AppSettings/BluetoothSettings.qml" line="471" />
+            <source>%1 [Connected]</source>
+            <translation>[%1 [Ċǒńńėċṫėḋ]___]</translation>
+        </message>
+        <message>
             <location filename="../src/AppSettings/BluetoothSettings.qml" line="484" />
             <source>Available BLE Devices</source>
             <translation>[Ȧv̇ȧıĺȧƀĺė ƁĹĖ Ḋėv̇ıċėŝ_______]</translation>
@@ -5430,17 +5482,17 @@ ________________________________________________________________________________
     <context>
         <name>BluetoothWorker</name>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothWorker.cc" line="101" />
+            <location filename="../src/Comms/Bluetooth/BluetoothWorker.cc" line="102" />
             <source>Device is not connected</source>
             <translation>[Ḋėv̇ıċė ıŝ ńǒṫ ċǒńńėċṫėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothWorker.cc" line="116" />
+            <location filename="../src/Comms/Bluetooth/BluetoothWorker.cc" line="117" />
             <source>Max reconnection attempts reached</source>
             <translation>[M̃ȧẋ ŕėċǒńńėċṫıǒń ȧṫṫėm̃ṗṫŝ ŕėȧċħėḋ__________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Bluetooth/BluetoothWorker.cc" line="143" />
+            <location filename="../src/Comms/Bluetooth/BluetoothWorker.cc" line="144" />
             <source>Service discovery timed out</source>
             <translation>[Ŝėŕv̇ıċė ḋıŝċǒv̇ėŕẏ ṫım̃ėḋ ǒũṫ________]</translation>
         </message>
@@ -5448,164 +5500,164 @@ ________________________________________________________________________________
     <context>
         <name>Bootloader</name>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="225" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="224" />
             <source>Write failed: %1</source>
             <translation>[Ẇŕıṫė ƒȧıĺėḋ: %1____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="230" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="229" />
             <source>Incorrect number of bytes returned for write: actual(%1) expected(%2)</source>
             <translation>[İńċǒŕŕėċṫ ńũm̃ƀėŕ ǒƒ ƀẏṫėŝ ŕėṫũŕńėḋ ƒǒŕ ẇŕıṫė: ȧċṫũȧĺ(%1) ėẋṗėċṫėḋ(%2)__________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="251" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="250" />
             <source>Timeout waiting for bytes to be available</source>
             <translation>[Ṫım̃ėǒũṫ ẇȧıṫıńġ ƒǒŕ ƀẏṫėŝ ṫǒ ƀė ȧv̇ȧıĺȧƀĺė____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="261" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="260" />
             <source>Read failed: error: %1</source>
             <translation>[Ŕėȧḋ ƒȧıĺėḋ: ėŕŕǒŕ: %1_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="275" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="274" />
             <source>Get Command Response: </source>
             <translation>[Ġėṫ Ċǒm̃m̃ȧńḋ Ŕėŝṗǒńŝė: ______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="281" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="280" />
             <source>Invalid sync response: 0x%1 0x%2</source>
             <translation>[İńv̇ȧĺıḋ ŝẏńċ ŕėŝṗǒńŝė: 0ẋ%1 0ẋ%2_______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="284" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="283" />
             <source>This board is using a microcontroller with faulty silicon and an incorrect configuration and should be put out of service.</source>
             <translation>[Ṫħıŝ ƀǒȧŕḋ ıŝ ũŝıńġ ȧ m̃ıċŕǒċǒńṫŕǒĺĺėŕ ẇıṫħ ƒȧũĺṫẏ ŝıĺıċǒń ȧńḋ ȧń ıńċǒŕŕėċṫ ċǒńƒıġũŕȧṫıǒń ȧńḋ ŝħǒũĺḋ ƀė ṗũṫ ǒũṫ ǒƒ ŝėŕv̇ıċė.____________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="287" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="286" />
             <source>Unknown response code</source>
             <translation>[Ũńķńǒẇń ŕėŝṗǒńŝė ċǒḋė_______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="293" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="292" />
             <source>Command failed: 0x%1 (%2)</source>
             <translation>[Ċǒm̃m̃ȧńḋ ƒȧıĺėḋ: 0ẋ%1 (%2)_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="149" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="148" />
             <source>Get Board Info: </source>
             <translation>[Ġėṫ Ɓǒȧŕḋ İńƒǒ: ____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="343" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="342" />
             <source>Send Command: </source>
             <translation>[Ŝėńḋ Ċǒm̃m̃ȧńḋ: ____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="351" />
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="517" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="350" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="513" />
             <source>Unable to open firmware file %1: %2</source>
             <translation>[Ũńȧƀĺė ṫǒ ǒṗėń ƒıŕm̃ẇȧŕė ƒıĺė %1: %2________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="358" />
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="523" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="357" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="519" />
             <source>Firmware image size (%1 bytes) is not a multiple of 4</source>
             <translation>[Ƒıŕm̃ẇȧŕė ım̃ȧġė ŝıżė (%1 ƀẏṫėŝ) ıŝ ńǒṫ ȧ m̃ũĺṫıṗĺė ǒƒ 4_____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="376" />
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="545" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="375" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="541" />
             <source>Firmware file read failed: %1</source>
             <translation>[Ƒıŕm̃ẇȧŕė ƒıĺė ŕėȧḋ ƒȧıĺėḋ: %1________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="390" />
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="473" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="386" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="469" />
             <source>Flash failed: %1 at address 0x%2</source>
             <translation>[Ƒĺȧŝħ ƒȧıĺėḋ: %1 ȧṫ ȧḋḋŕėŝŝ 0ẋ%2_______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="424" />
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="593" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="420" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="590" />
             <source>Unable to retrieve block from ihx: index %1</source>
             <translation>[Ũńȧƀĺė ṫǒ ŕėṫŕıėv̇ė ƀĺǒċķ ƒŕǒm̃ ıħẋ: ıńḋėẋ %1____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="444" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="438" />
             <source>Unable to set flash start address: 0x%2</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝėṫ ƒĺȧŝħ ŝṫȧŕṫ ȧḋḋŕėŝŝ: 0ẋ%2__________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="561" />
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="644" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="555" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="637" />
             <source>Read failed: %1 at address: 0x%2</source>
             <translation>[Ŕėȧḋ ƒȧıĺėḋ: %1 ȧṫ ȧḋḋŕėŝŝ: 0ẋ%2_______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="567" />
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="652" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="561" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="645" />
             <source>Compare failed: expected(0x%1) actual(0x%2) at address: 0x%3</source>
             <translation>[Ċǒm̃ṗȧŕė ƒȧıĺėḋ: ėẋṗėċṫėḋ(0ẋ%1) ȧċṫũȧĺ(0ẋ%2) ȧṫ ȧḋḋŕėŝŝ: 0ẋ%3______________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="613" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="608" />
             <source>Unable to set read start address: 0x%2</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝėṫ ŕėȧḋ ŝṫȧŕṫ ȧḋḋŕėŝŝ: 0ẋ%2__________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="692" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="685" />
             <source>CRC mismatch: board(0x%1) file(0x%2)</source>
             <translation>[ĊŔĊ m̃ıŝm̃ȧṫċħ: ƀǒȧŕḋ(0ẋ%1) ƒıĺė(0ẋ%2)________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="33" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="32" />
             <source>Open failed on port %1: %2</source>
             <translation>[Ǒṗėń ƒȧıĺėḋ ǒń ṗǒŕṫ %1: %2______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="85" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="84" />
             <source>Unable to put radio into command mode +++</source>
             <translation>[Ũńȧƀĺė ṫǒ ṗũṫ ŕȧḋıǒ ıńṫǒ ċǒm̃m̃ȧńḋ m̃ǒḋė +++___________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="90" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="89" />
             <source>Radio did not respond to command mode</source>
             <translation>[Ŕȧḋıǒ ḋıḋ ńǒṫ ŕėŝṗǒńḋ ṫǒ ċǒm̃m̃ȧńḋ m̃ǒḋė___________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="98" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="97" />
             <source>Radio did not respond to ATI2 command</source>
             <translation>[Ŕȧḋıǒ ḋıḋ ńǒṫ ŕėŝṗǒńḋ ṫǒ ȦṪİ2 ċǒm̃m̃ȧńḋ__________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="105" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="104" />
             <source>Radio did not return board id</source>
             <translation>[Ŕȧḋıǒ ḋıḋ ńǒṫ ŕėṫũŕń ƀǒȧŕḋ ıḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="122" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="121" />
             <source>Found unsupported bootloader version: %1</source>
             <translation>[Ƒǒũńḋ ũńŝũṗṗǒŕṫėḋ ƀǒǒṫĺǒȧḋėŕ v̇ėŕŝıǒń: %1____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="158" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="157" />
             <source>Unable to reboot radio (ready read)</source>
             <translation>[Ũńȧƀĺė ṫǒ ŕėƀǒǒṫ ŕȧḋıǒ (ŕėȧḋẏ ŕėȧḋ)__________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="182" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="181" />
             <source>Erase failed: %1</source>
             <translation>[Ėŕȧŝė ƒȧıĺėḋ: %1____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="320" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="319" />
             <source>Get Device: </source>
             <translation>[Ġėṫ Ḋėv̇ıċė: ___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="750" />
+            <location filename="../src/Vehicle/VehicleSetup/Bootloader.cc" line="743" />
             <source>Get Board Id: </source>
             <translation>[Ġėṫ Ɓǒȧŕḋ İḋ: ____]</translation>
         </message>
@@ -5679,17 +5731,17 @@ ________________________________________________________________________________
     <context>
         <name>CameraCalc</name>
         <message>
-            <location filename="../src/MissionManager/CameraCalc.cc" line="216" />
+            <location filename="../src/MissionManager/CameraCalc.cc" line="218" />
             <source>CameraCalc section version %1 not supported</source>
             <translation>[Ċȧm̃ėŕȧĊȧĺċ ŝėċṫıǒń v̇ėŕŝıǒń %1 ńǒṫ ŝũṗṗǒŕṫėḋ_____________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/CameraCalc.cc" line="288" />
+            <location filename="../src/MissionManager/CameraCalc.cc" line="294" />
             <source>Custom Camera</source>
             <translation>[Ċũŝṫǒm̃ Ċȧm̃ėŕȧ____]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/CameraCalc.cc" line="293" />
+            <location filename="../src/MissionManager/CameraCalc.cc" line="299" />
             <source>Manual (no camera specs)</source>
             <translation>[M̃ȧńũȧĺ (ńǒ ċȧm̃ėŕȧ ŝṗėċŝ)_______]</translation>
         </message>
@@ -5806,88 +5858,50 @@ ________________________________________________________________________________
     <context>
         <name>CenterMapDropButton</name>
         <message>
-            <location filename="../src/FlightMap/Widgets/CenterMapDropButton.qml" line="151" />
+            <location filename="../src/FlightMap/Widgets/CenterMapDropButton.qml" line="119" />
             <source>Center map on:</source>
             <translation>[Ċėńṫėŕ m̃ȧṗ ǒń:____]</translation>
         </message>
         <message>
-            <location filename="../src/FlightMap/Widgets/CenterMapDropButton.qml" line="154" />
+            <location filename="../src/FlightMap/Widgets/CenterMapDropButton.qml" line="122" />
             <source>Mission</source>
             <translation>[M̃ıŝŝıǒń__]</translation>
         </message>
         <message>
-            <location filename="../src/FlightMap/Widgets/CenterMapDropButton.qml" line="166" />
+            <location filename="../src/FlightMap/Widgets/CenterMapDropButton.qml" line="134" />
             <source>All items</source>
             <translation>[Ȧĺĺ ıṫėm̃ŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/FlightMap/Widgets/CenterMapDropButton.qml" line="178" />
+            <location filename="../src/FlightMap/Widgets/CenterMapDropButton.qml" line="146" />
             <source>Home</source>
             <translation>[Ħǒm̃ė_]</translation>
         </message>
         <message>
-            <location filename="../src/FlightMap/Widgets/CenterMapDropButton.qml" line="189" />
+            <location filename="../src/FlightMap/Widgets/CenterMapDropButton.qml" line="157" />
             <source>Current Location</source>
             <translation>[Ċũŕŕėńṫ Ĺǒċȧṫıǒń_____]</translation>
         </message>
         <message>
-            <location filename="../src/FlightMap/Widgets/CenterMapDropButton.qml" line="201" />
+            <location filename="../src/FlightMap/Widgets/CenterMapDropButton.qml" line="169" />
             <source>Specified Location</source>
             <translation>[Ŝṗėċıƒıėḋ Ĺǒċȧṫıǒń______]</translation>
         </message>
         <message>
-            <location filename="../src/FlightMap/Widgets/CenterMapDropButton.qml" line="211" />
+            <location filename="../src/FlightMap/Widgets/CenterMapDropButton.qml" line="179" />
             <source>Vehicle</source>
             <translation>[V̇ėħıċĺė__]</translation>
         </message>
         <message>
-            <location filename="../src/FlightMap/Widgets/CenterMapDropButton.qml" line="223" />
+            <location filename="../src/FlightMap/Widgets/CenterMapDropButton.qml" line="191" />
             <source>Follow Vehicle</source>
             <translation>[Ƒǒĺĺǒẇ V̇ėħıċĺė_____]</translation>
         </message>
     </context>
     <context>
-        <name>CenterMapDropPanel</name>
-        <message>
-            <location filename="../src/FlightMap/Widgets/CenterMapDropPanel.qml" line="18" />
-            <source>Center map on:</source>
-            <translation>[Ċėńṫėŕ m̃ȧṗ ǒń:____]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/Widgets/CenterMapDropPanel.qml" line="21" />
-            <source>Mission</source>
-            <translation>[M̃ıŝŝıǒń__]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/Widgets/CenterMapDropPanel.qml" line="32" />
-            <source>All items</source>
-            <translation>[Ȧĺĺ ıṫėm̃ŝ___]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/Widgets/CenterMapDropPanel.qml" line="43" />
-            <source>Home</source>
-            <translation>[Ħǒm̃ė_]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/Widgets/CenterMapDropPanel.qml" line="53" />
-            <source>Vehicle</source>
-            <translation>[V̇ėħıċĺė__]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/Widgets/CenterMapDropPanel.qml" line="64" />
-            <source>Current Location</source>
-            <translation>[Ċũŕŕėńṫ Ĺǒċȧṫıǒń_____]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/Widgets/CenterMapDropPanel.qml" line="75" />
-            <source>Specified Location</source>
-            <translation>[Ŝṗėċıƒıėḋ Ĺǒċȧṫıǒń______]</translation>
-        </message>
-    </context>
-    <context>
         <name>CompInfoParam</name>
         <message>
-            <location filename="../src/Vehicle/ComponentInformation/CompInfoParam.cc" line="114" />
+            <location filename="../src/Vehicle/ComponentInformation/CompInfoParam.cc" line="113" />
             <source>Component %1</source>
             <translation>[Ċǒm̃ṗǒńėńṫ %1___]</translation>
         </message>
@@ -5895,13 +5909,13 @@ ________________________________________________________________________________
     <context>
         <name>ComplexMissionItem</name>
         <message>
-            <location filename="../src/MissionManager/ComplexMissionItem.cc" line="44" />
-            <location filename="../src/MissionManager/ComplexMissionItem.cc" line="50" />
+            <location filename="../src/MissionManager/ComplexMissionItem.cc" line="45" />
+            <location filename="../src/MissionManager/ComplexMissionItem.cc" line="51" />
             <source>This Pattern does not support Presets.</source>
             <translation>[Ṫħıŝ Ṗȧṫṫėŕń ḋǒėŝ ńǒṫ ŝũṗṗǒŕṫ Ṗŕėŝėṫŝ.___________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/ComplexMissionItem.cc" line="56" />
+            <location filename="../src/MissionManager/ComplexMissionItem.cc" line="57" />
             <source>'%1' is a built-in preset which cannot be deleted.</source>
             <translation>['%1' ıŝ ȧ ƀũıĺṫ-ıń ṗŕėŝėṫ ẇħıċħ ċȧńńǒṫ ƀė ḋėĺėṫėḋ._____________]</translation>
         </message>
@@ -5909,7 +5923,7 @@ ________________________________________________________________________________
     <context>
         <name>ComponentInformationTranslation</name>
         <message>
-            <location filename="../src/Vehicle/ComponentInformation/ComponentInformationTranslation.cc" line="210" />
+            <location filename="../src/Vehicle/ComponentInformation/ComponentInformationTranslation.cc" line="207" />
             <source>File open failed: file:error %1 %2</source>
             <translation>[Ƒıĺė ǒṗėń ƒȧıĺėḋ: ƒıĺė:ėŕŕǒŕ %1 %2________]</translation>
         </message>
@@ -5917,12 +5931,12 @@ ________________________________________________________________________________
     <context>
         <name>ConfigParamCell</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/ConfigParamCell.qml" line="123" />
+            <location filename="../src/AutoPilotPlugins/Common/ConfigParamCell.qml" line="123" />
             <source>Reboot required</source>
             <translation>[Ŕėƀǒǒṫ ŕėq̈ũıŕėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/ConfigParamCell.qml" line="123" />
+            <location filename="../src/AutoPilotPlugins/Common/ConfigParamCell.qml" line="123" />
             <source>Applies after reboot</source>
             <translation>[Ȧṗṗĺıėŝ ȧƒṫėŕ ŕėƀǒǒṫ______]</translation>
         </message>
@@ -5970,29 +5984,29 @@ ________________________________________________________________________________
             <translation>[İńṫėŕńȧĺ Ėŕŕǒŕ: Ṗŕėŝėṫ ĺǒȧḋ ƒȧıĺėḋ. Ńȧm̃ė: %1 Ėŕŕǒŕ: %2_____________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/CorridorScanComplexItem.cc" line="113" />
+            <location filename="../src/MissionManager/CorridorScanComplexItem.cc" line="115" />
             <source>%1 does not support loading this complex mission item type: %2:%3</source>
             <translation>[%1 ḋǒėŝ ńǒṫ ŝũṗṗǒŕṫ ĺǒȧḋıńġ ṫħıŝ ċǒm̃ṗĺėẋ m̃ıŝŝıǒń ıṫėm̃ ṫẏṗė: %2:%3________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/CorridorScanComplexItem.cc" line="120" />
+            <location filename="../src/MissionManager/CorridorScanComplexItem.cc" line="122" />
             <source>%1 complex item version %2 not supported</source>
             <translation>[%1 ċǒm̃ṗĺėẋ ıṫėm̃ v̇ėŕŝıǒń %2 ńǒṫ ŝũṗṗǒŕṫėḋ__________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/CorridorScanComplexItem.cc" line="464" />
+            <location filename="../src/MissionManager/CorridorScanComplexItem.cc" line="465" />
             <source>Corridor Scan: Unable to calculate transects for the corridor path.</source>
             <translation>[Ċǒŕŕıḋǒŕ Ŝċȧń: Ũńȧƀĺė ṫǒ ċȧĺċũĺȧṫė ṫŕȧńŝėċṫŝ ƒǒŕ ṫħė ċǒŕŕıḋǒŕ ṗȧṫħ.____________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/CorridorScanComplexItem.h" line="52" />
-            <location filename="../src/MissionManager/CorridorScanComplexItem.h" line="53" />
-            <location filename="../src/MissionManager/CorridorScanComplexItem.h" line="59" />
+            <location filename="../src/MissionManager/CorridorScanComplexItem.h" line="60" />
+            <location filename="../src/MissionManager/CorridorScanComplexItem.h" line="61" />
+            <location filename="../src/MissionManager/CorridorScanComplexItem.h" line="67" />
             <source>Corridor Scan</source>
             <translation>[Ċǒŕŕıḋǒŕ Ŝċȧń____]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/CorridorScanComplexItem.h" line="54" />
+            <location filename="../src/MissionManager/CorridorScanComplexItem.h" line="62" />
             <source>C</source>
             <translation>[Ċ_]</translation>
         </message>
@@ -6023,6 +6037,29 @@ ________________________________________________________________________________
             <location filename="../src/PlanView/CorridorScanEditor.qml" line="47" />
             <source>Images in turnarounds</source>
             <translation>[İm̃ȧġėŝ ıń ṫũŕńȧŕǒũńḋŝ_______]</translation>
+        </message>
+    </context>
+    <context>
+        <name>DataFlashParser</name>
+        <message>
+            <location filename="../src/AnalyzeView/GeoTag/DataFlashParser.cc" line="87" />
+            <source>Invalid DataFlash log format</source>
+            <translation>[İńv̇ȧĺıḋ ḊȧṫȧƑĺȧŝħ ĺǒġ ƒǒŕm̃ȧṫ_________]</translation>
+        </message>
+        <message>
+            <location filename="../src/AnalyzeView/GeoTag/DataFlashParser.cc" line="94" />
+            <source>No message formats found in log</source>
+            <translation>[Ńǒ m̃ėŝŝȧġė ƒǒŕm̃ȧṫŝ ƒǒũńḋ ıń ĺǒġ_________]</translation>
+        </message>
+        <message>
+            <location filename="../src/AnalyzeView/GeoTag/DataFlashParser.cc" line="109" />
+            <source>No CAM (camera) messages found in log</source>
+            <translation>[Ńǒ ĊȦM̃ (ċȧm̃ėŕȧ) m̃ėŝŝȧġėŝ ƒǒũńḋ ıń ĺǒġ__________]</translation>
+        </message>
+        <message>
+            <location filename="../src/AnalyzeView/GeoTag/DataFlashParser.cc" line="130" />
+            <source>No valid camera capture events found in log</source>
+            <translation>[Ńǒ v̇ȧĺıḋ ċȧm̃ėŕȧ ċȧṗṫũŕė ėv̇ėńṫŝ ƒǒũńḋ ıń ĺǒġ_____________]</translation>
         </message>
     </context>
     <context>
@@ -6181,17 +6218,17 @@ ________________________________________________________________________________
     <context>
         <name>DecodingBranch</name>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/DecodingBranch.cc" line="313" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/DecodingBranch.cc" line="307" />
             <source>No decoder for %1 video is available.</source>
             <translation>[Ńǒ ḋėċǒḋėŕ ƒǒŕ %1 v̇ıḋėǒ ıŝ ȧv̇ȧıĺȧƀĺė.__________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/DecodingBranch.cc" line="321" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/DecodingBranch.cc" line="314" />
             <source>The video decoder could not be set up.</source>
             <translation>[Ṫħė v̇ıḋėǒ ḋėċǒḋėŕ ċǒũĺḋ ńǒṫ ƀė ŝėṫ ũṗ.__________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/DecodingBranch.cc" line="408" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/DecodingBranch.cc" line="397" />
             <source>The video decoder could not be linked to the display.</source>
             <translation>[Ṫħė v̇ıḋėǒ ḋėċǒḋėŕ ċǒũĺḋ ńǒṫ ƀė ĺıńķėḋ ṫǒ ṫħė ḋıŝṗĺȧẏ._______________]</translation>
         </message>
@@ -6361,6 +6398,16 @@ ________________________________________________________________________________
             <location filename="../src/AutoPilotPlugins/Common/ESP8266Component.qml" line="129" />
             <source>WiFi Mode</source>
             <translation>[ẆıƑı M̃ǒḋė___]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/Common/ESP8266Component.qml" line="136" />
+            <source>Access Point Mode</source>
+            <translation>[Ȧċċėŝŝ Ṗǒıńṫ M̃ǒḋė_____]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/Common/ESP8266Component.qml" line="136" />
+            <source>Station Mode</source>
+            <translation>[Ŝṫȧṫıǒń M̃ǒḋė____]</translation>
         </message>
         <message>
             <location filename="../src/AutoPilotPlugins/Common/ESP8266Component.qml" line="145" />
@@ -6721,17 +6768,17 @@ ________________________________________________________________________________
     <context>
         <name>FFmpegVideoReceiver</name>
         <message>
-            <location filename="../src/VideoManager/FFmpeg/FFmpegVideoReceiver.cc" line="210" />
+            <location filename="../src/VideoManager/FFmpeg/FFmpegVideoReceiver.cc" line="209" />
             <source>the stream ended</source>
             <translation>[ṫħė ŝṫŕėȧm̃ ėńḋėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/FFmpeg/FFmpegVideoReceiver.cc" line="281" />
+            <location filename="../src/VideoManager/FFmpeg/FFmpegVideoReceiver.cc" line="280" />
             <source>Unable to decode the video: %1</source>
             <translation>[Ũńȧƀĺė ṫǒ ḋėċǒḋė ṫħė v̇ıḋėǒ: %1________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/FFmpeg/FFmpegVideoReceiver.cc" line="346" />
+            <location filename="../src/VideoManager/FFmpeg/FFmpegVideoReceiver.cc" line="343" />
             <source>Video recording failed: %1</source>
             <translation>[V̇ıḋėǒ ŕėċǒŕḋıńġ ƒȧıĺėḋ: %1_______]</translation>
         </message>
@@ -6804,7 +6851,7 @@ ________________________________________________________________________________
             <translation>[Ċǒũĺḋ ńǒṫ ċŕėȧṫė ǒũṫṗũṫ ḋıŕėċṫǒŕẏ: %1__________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/FTPController.cc" line="442" />
+            <location filename="../src/Vehicle/FTPController.cc" line="440" />
             <source>Extraction failed</source>
             <translation>[Ėẋṫŕȧċṫıǒń ƒȧıĺėḋ______]</translation>
         </message>
@@ -6812,7 +6859,7 @@ ________________________________________________________________________________
     <context>
         <name>FTPManager</name>
         <message>
-            <location filename="../src/Vehicle/FTPManager.cc" line="700" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="701" />
             <source>Invalid Nak format</source>
             <translation>[İńv̇ȧĺıḋ Ńȧķ ƒǒŕm̃ȧṫ______]</translation>
         </message>
@@ -6822,8 +6869,8 @@ ________________________________________________________________________________
             <translation>[ėŕŕńǒ %1__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/FTPManager.cc" line="1072" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="1081" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="1074" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="1083" />
             <source>List directory failed</source>
             <translation>[Ĺıŝṫ ḋıŕėċṫǒŕẏ ƒȧıĺėḋ_______]</translation>
         </message>
@@ -6833,64 +6880,64 @@ ________________________________________________________________________________
             <location filename="../src/Vehicle/FTPManager.cc" line="756" />
             <location filename="../src/Vehicle/FTPManager.cc" line="777" />
             <location filename="../src/Vehicle/FTPManager.cc" line="781" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="915" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="955" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="970" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="1119" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="1154" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="1203" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="1211" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="917" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="957" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="972" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="1123" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="1158" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="1208" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="1216" />
             <source>Download failed</source>
             <translation>[Ḋǒẇńĺǒȧḋ ƒȧıĺėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/FTPManager.cc" line="233" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="246" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="270" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="280" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="237" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="250" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="274" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="284" />
             <source>Aborted</source>
             <translation>[Ȧƀǒŕṫėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/FTPManager.cc" line="363" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="371" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="367" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="375" />
             <source>Delete failed</source>
             <translation>[Ḋėĺėṫė ƒȧıĺėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/FTPManager.cc" line="427" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="532" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="580" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="431" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="536" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="585" />
             <source>Upload failed for: %1 - error: %2</source>
             <translation>[Ũṗĺǒȧḋ ƒȧıĺėḋ ƒǒŕ: %1 - ėŕŕǒŕ: %2_______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/FTPManager.cc" line="434" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="540" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="588" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="438" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="544" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="593" />
             <source>Upload failed for: %1 - no response from vehicle</source>
             <translation>[Ũṗĺǒȧḋ ƒȧıĺėḋ ƒǒŕ: %1 - ńǒ ŕėŝṗǒńŝė ƒŕǒm̃ v̇ėħıċĺė_____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/FTPManager.cc" line="445" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="449" />
             <source>Upload failed for: %1 - file not open</source>
             <translation>[Ũṗĺǒȧḋ ƒȧıĺėḋ ƒǒŕ: %1 - ƒıĺė ńǒṫ ǒṗėń_________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/FTPManager.cc" line="475" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="482" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="479" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="486" />
             <source>Upload failed for: %1 - error reading file</source>
             <translation>[Ũṗĺǒȧḋ ƒȧıĺėḋ ƒǒŕ: %1 - ėŕŕǒŕ ŕėȧḋıńġ ƒıĺė___________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/FTPManager.cc" line="597" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="602" />
             <source>Aborted for: %1</source>
             <translation>[Ȧƀǒŕṫėḋ ƒǒŕ: %1____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/FTPManager.cc" line="849" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="875" />
-            <location filename="../src/Vehicle/FTPManager.cc" line="1167" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="851" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="877" />
+            <location filename="../src/Vehicle/FTPManager.cc" line="1172" />
             <source>Download failed: Error saving file</source>
             <translation>[Ḋǒẇńĺǒȧḋ ƒȧıĺėḋ: Ėŕŕǒŕ ŝȧv̇ıńġ ƒıĺė__________]</translation>
         </message>
@@ -7006,47 +7053,29 @@ ________________________________________________________________________________
         </message>
     </context>
     <context>
-        <name>FWLandingPatternMapVisual</name>
-        <message>
-            <location filename="../src/PlanView/FWLandingPatternMapVisual.qml" line="265" />
-            <source>Loiter</source>
-            <translation>[Ĺǒıṫėŕ__]</translation>
-        </message>
-        <message>
-            <location filename="../src/PlanView/FWLandingPatternMapVisual.qml" line="265" />
-            <source>Approach</source>
-            <translation>[Ȧṗṗŕǒȧċħ___]</translation>
-        </message>
-        <message>
-            <location filename="../src/PlanView/FWLandingPatternMapVisual.qml" line="319" />
-            <source>Landing Area</source>
-            <translation>[Ĺȧńḋıńġ Ȧŕėȧ____]</translation>
-        </message>
-        <message>
-            <location filename="../src/PlanView/FWLandingPatternMapVisual.qml" line="357" />
-            <source>Glide Slope</source>
-            <translation>[Ġĺıḋė Ŝĺǒṗė____]</translation>
-        </message>
-    </context>
-    <context>
         <name>Fact</name>
         <message>
-            <location filename="../src/FactSystem/Fact.cc" line="284" />
+            <location filename="../src/FactSystem/Fact.cc" line="285" />
             <source>Unknown: %1</source>
             <translation>[Ũńķńǒẇń: %1__]</translation>
         </message>
         <message>
-            <location filename="../src/FactSystem/Fact.cc" line="408" />
+            <location filename="../src/FactSystem/Fact.cc" line="363" />
+            <source>No value selected</source>
+            <translation>[Ńǒ v̇ȧĺũė ŝėĺėċṫėḋ_____]</translation>
+        </message>
+        <message>
+            <location filename="../src/FactSystem/Fact.cc" line="406" />
             <source>true</source>
             <translation>[ṫŕũė_]</translation>
         </message>
         <message>
-            <location filename="../src/FactSystem/Fact.cc" line="408" />
+            <location filename="../src/FactSystem/Fact.cc" line="406" />
             <source>false</source>
             <translation>[ƒȧĺŝė__]</translation>
         </message>
         <message>
-            <location filename="../src/FactSystem/Fact.cc" line="945" />
+            <location filename="../src/FactSystem/Fact.cc" line="942" />
             <source>Restart application for changes to take effect.</source>
             <translation>[Ŕėŝṫȧŕṫ ȧṗṗĺıċȧṫıǒń ƒǒŕ ċħȧńġėŝ ṫǒ ṫȧķė ėƒƒėċṫ.______________]</translation>
         </message>
@@ -7054,39 +7083,39 @@ ________________________________________________________________________________
     <context>
         <name>FactMetaData</name>
         <message>
-            <location filename="../src/FactSystem/FactMetaData.h" line="241" />
+            <location filename="../src/FactSystem/FactMetaData.h" line="242" />
             <source>Other</source>
             <translation>[Ǒṫħėŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/FactSystem/FactMetaData.h" line="242" />
+            <location filename="../src/FactSystem/FactMetaData.h" line="243" />
             <source>Misc</source>
             <translation>[M̃ıŝċ_]</translation>
         </message>
         <message>
-            <location filename="../src/FactSystem/FactMetaData.cc" line="374" />
-            <location filename="../src/FactSystem/FactMetaData.cc" line="382" />
-            <location filename="../src/FactSystem/FactMetaData.cc" line="392" />
-            <location filename="../src/FactSystem/FactMetaData.cc" line="400" />
-            <location filename="../src/FactSystem/FactMetaData.cc" line="408" />
-            <location filename="../src/FactSystem/FactMetaData.cc" line="417" />
-            <location filename="../src/FactSystem/FactMetaData.cc" line="462" />
-            <location filename="../src/FactSystem/FactMetaData.cc" line="470" />
-            <location filename="../src/FactSystem/FactMetaData.cc" line="480" />
-            <location filename="../src/FactSystem/FactMetaData.cc" line="488" />
-            <location filename="../src/FactSystem/FactMetaData.cc" line="496" />
-            <location filename="../src/FactSystem/FactMetaData.cc" line="505" />
+            <location filename="../src/FactSystem/FactMetaData.cc" line="367" />
+            <location filename="../src/FactSystem/FactMetaData.cc" line="375" />
+            <location filename="../src/FactSystem/FactMetaData.cc" line="385" />
+            <location filename="../src/FactSystem/FactMetaData.cc" line="393" />
+            <location filename="../src/FactSystem/FactMetaData.cc" line="401" />
+            <location filename="../src/FactSystem/FactMetaData.cc" line="410" />
+            <location filename="../src/FactSystem/FactMetaData.cc" line="455" />
+            <location filename="../src/FactSystem/FactMetaData.cc" line="463" />
+            <location filename="../src/FactSystem/FactMetaData.cc" line="473" />
+            <location filename="../src/FactSystem/FactMetaData.cc" line="481" />
+            <location filename="../src/FactSystem/FactMetaData.cc" line="489" />
+            <location filename="../src/FactSystem/FactMetaData.cc" line="498" />
             <source>Value must be within %1 and %2</source>
             <translation>[V̇ȧĺũė m̃ũŝṫ ƀė ẇıṫħıń %1 ȧńḋ %2_______]</translation>
         </message>
         <message>
-            <location filename="../src/FactSystem/FactMetaData.cc" line="436" />
-            <location filename="../src/FactSystem/FactMetaData.cc" line="527" />
+            <location filename="../src/FactSystem/FactMetaData.cc" line="429" />
+            <location filename="../src/FactSystem/FactMetaData.cc" line="520" />
             <source>Invalid number</source>
             <translation>[İńv̇ȧĺıḋ ńũm̃ƀėŕ_____]</translation>
         </message>
         <message>
-            <location filename="../src/FactSystem/FactMetaData.cc" line="513" />
+            <location filename="../src/FactSystem/FactMetaData.cc" line="506" />
             <source>Value must be %1 characters or less</source>
             <translation>[V̇ȧĺũė m̃ũŝṫ ƀė %1 ċħȧŕȧċṫėŕŝ ǒŕ ĺėŝŝ_________]</translation>
         </message>
@@ -7102,32 +7131,32 @@ ________________________________________________________________________________
     <context>
         <name>FactValueGrid</name>
         <message>
-            <location filename="../src/QmlControls/FactValueGrid.cc" line="27" />
+            <location filename="../src/QmlControls/FactValueGrid.cc" line="28" />
             <source>Default</source>
             <translation>[Ḋėƒȧũĺṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/FactValueGrid.cc" line="28" />
+            <location filename="../src/QmlControls/FactValueGrid.cc" line="29" />
             <source>Small</source>
             <translation>[Ŝm̃ȧĺĺ__]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/FactValueGrid.cc" line="29" />
+            <location filename="../src/QmlControls/FactValueGrid.cc" line="30" />
             <source>Medium</source>
             <translation>[M̃ėḋıũm̃__]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/FactValueGrid.cc" line="30" />
+            <location filename="../src/QmlControls/FactValueGrid.cc" line="31" />
             <source>Large</source>
             <translation>[Ĺȧŕġė__]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/FactValueGrid.cc" line="361" />
+            <location filename="../src/QmlControls/FactValueGrid.cc" line="360" />
             <source>Settings version %1 for %2 is not supported. Setup will be reset to defaults.</source>
             <translation>[Ŝėṫṫıńġŝ v̇ėŕŝıǒń %1 ƒǒŕ %2 ıŝ ńǒṫ ŝũṗṗǒŕṫėḋ. Ŝėṫũṗ ẇıĺĺ ƀė ŕėŝėṫ ṫǒ ḋėƒȧũĺṫŝ.____________________]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/FactValueGrid.cc" line="361" />
+            <location filename="../src/QmlControls/FactValueGrid.cc" line="360" />
             <source>Load Settings</source>
             <translation>[Ĺǒȧḋ Ŝėṫṫıńġŝ____]</translation>
         </message>
@@ -7135,167 +7164,157 @@ ________________________________________________________________________________
     <context>
         <name>FailureInjection</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjection.cc" line="57" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjection.cc" line="56" />
             <source>No response</source>
             <translation>[Ńǒ ŕėŝṗǒńŝė____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjection.cc" line="59" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjection.cc" line="58" />
             <source>Duplicate command</source>
             <translation>[Ḋũṗĺıċȧṫė ċǒm̃m̃ȧńḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjection.cc" line="121" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjection.cc" line="113" />
             <source>Temporarily rejected</source>
             <translation>[Ṫėm̃ṗǒŕȧŕıĺẏ ŕėĵėċṫėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjection.cc" line="124" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjection.cc" line="116" />
             <source>Denied</source>
             <translation>[Ḋėńıėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjection.cc" line="127" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjection.cc" line="119" />
             <source>Unsupported</source>
             <translation>[Ũńŝũṗṗǒŕṫėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjection.cc" line="130" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjection.cc" line="122" />
             <source>Failed</source>
             <translation>[Ƒȧıĺėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjection.cc" line="133" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjection.cc" line="125" />
             <source>Cancelled</source>
             <translation>[Ċȧńċėĺĺėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjection.cc" line="167" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjection.cc" line="159" />
             <source>Interrupted</source>
             <translation>[İńṫėŕŕũṗṫėḋ____]</translation>
-        </message>
-        <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjection.cc" line="203" />
-            <source>GPS fix type</source>
-            <translation>[ĠṖŜ ƒıẋ ṫẏṗė____]</translation>
-        </message>
-        <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjection.cc" line="204" />
-            <source>Battery level</source>
-            <translation>[Ɓȧṫṫėŕẏ ĺėv̇ėĺ____]</translation>
         </message>
     </context>
     <context>
         <name>FailureInjectionComponent</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="201" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="194" />
             <source>Injects simulated failures into flight components (sensors, GPS, motors, and more) to test failsafe behavior. Use with care — an injected failure affects the vehicle immediately.</source>
             <translation>[İńĵėċṫŝ ŝım̃ũĺȧṫėḋ ƒȧıĺũŕėŝ ıńṫǒ ƒĺıġħṫ ċǒm̃ṗǒńėńṫŝ (ŝėńŝǒŕŝ, ĠṖŜ, m̃ǒṫǒŕŝ, ȧńḋ m̃ǒŕė) ṫǒ ṫėŝṫ ƒȧıĺŝȧƒė ƀėħȧv̇ıǒŕ. Ũŝė ẇıṫħ ċȧŕė — ȧń ıńĵėċṫėḋ ƒȧıĺũŕė ȧƒƒėċṫŝ ṫħė v̇ėħıċĺė ım̃m̃ėḋıȧṫėĺẏ.___________________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="208" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="201" />
             <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.cc" line="7" />
             <source>Failure Injection</source>
             <translation>[Ƒȧıĺũŕė İńĵėċṫıǒń______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="217" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="210" />
             <source>SYS_FAILURE_EN</source>
             <translation>[ŜẎŜ_ƑȦİĹŨŔĖ_ĖŃ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="227" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="220" />
             <source>Failure injection enabled.</source>
             <translation>[Ƒȧıĺũŕė ıńĵėċṫıǒń ėńȧƀĺėḋ.________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="234" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="227" />
             <source>Inject Failure</source>
             <translation>[İńĵėċṫ Ƒȧıĺũŕė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="243" />
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="382" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="236" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="346" />
             <source>Component</source>
             <translation>[Ċǒm̃ṗǒńėńṫ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="256" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="249" />
             <source>Failure type</source>
             <translation>[Ƒȧıĺũŕė ṫẏṗė____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="296" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="260" />
             <source>Inject failure</source>
             <translation>[İńĵėċṫ ƒȧıĺũŕė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="304" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="268" />
             <source>Instances — select one or more, or All</source>
             <translation>[İńŝṫȧńċėŝ — ŝėĺėċṫ ǒńė ǒŕ m̃ǒŕė, ǒŕ Ȧĺĺ__________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="311" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="275" />
             <source>i = %1</source>
             <translation>[ı = %1_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="324" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="288" />
             <source>All (i = 0)</source>
             <translation>[Ȧĺĺ (ı = 0)_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="339" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="303" />
             <source>MAV_CMD_INJECT_FAILURE  param1=%1  param2=%2  (no instance selected)</source>
             <translation>[M̃ȦV̇_ĊM̃Ḋ_İŃĴĖĊṪ_ƑȦİĹŨŔĖ  ṗȧŕȧm̃1=%1  ṗȧŕȧm̃2=%2  (ńǒ ıńŝṫȧńċė ŝėĺėċṫėḋ)________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="346" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="310" />
             <source>MAV_CMD_INJECT_FAILURE  param1=%1  param2=%2  param3=%3  param4=%4  (i=%5)</source>
             <translation>[M̃ȦV̇_ĊM̃Ḋ_İŃĴĖĊṪ_ƑȦİĹŨŔĖ  ṗȧŕȧm̃1=%1  ṗȧŕȧm̃2=%2  ṗȧŕȧm̃3=%3  ṗȧŕȧm̃4=%4  (ı=%5)______________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="354" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="318" />
             <source>Activity</source>
             <translation>[Ȧċṫıv̇ıṫẏ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="359" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="323" />
             <source>Newest first</source>
             <translation>[Ńėẇėŝṫ ƒıŕŝṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="362" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="326" />
             <source>Reset all</source>
             <translation>[Ŕėŝėṫ ȧĺĺ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="376" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="340" />
             <source>Time</source>
             <translation>[Ṫım̃ė_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="388" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="352" />
             <source>Failure</source>
             <translation>[Ƒȧıĺũŕė__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="394" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="358" />
             <source>Instances</source>
             <translation>[İńŝṫȧńċėŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="399" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="363" />
             <source>Result</source>
             <translation>[Ŕėŝũĺṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="453" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="417" />
             <source>…</source>
             <translation>[…_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="454" />
+            <location filename="../src/AutoPilotPlugins/PX4/FailureInjectionComponent.qml" line="418" />
             <source>✓ Accepted</source>
             <translation>[✓ Ȧċċėṗṫėḋ___]</translation>
         </message>
@@ -7442,22 +7461,22 @@ ________________________________________________________________________________
     <context>
         <name>Firmware Class</name>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="122" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="116" />
             <source>PX4 Pro</source>
             <translation>[ṖẊ4 Ṗŕǒ__]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="124" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="118" />
             <source>ArduPilot</source>
             <translation>[ȦŕḋũṖıĺǒṫ___]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="126" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="120" />
             <source>Generic</source>
             <translation>[Ġėńėŕıċ__]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="128" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="122" />
             <source>Unknown</source>
             <translation>[Ũńķńǒẇń__]</translation>
         </message>
@@ -7465,102 +7484,118 @@ ________________________________________________________________________________
     <context>
         <name>FirmwareImage</name>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="125" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="121" />
             <source>Incorrectly formatted line in .ihx file, line too short</source>
             <translation>[İńċǒŕŕėċṫĺẏ ƒǒŕm̃ȧṫṫėḋ ĺıńė ıń .ıħẋ ƒıĺė, ĺıńė ṫǒǒ ŝħǒŕṫ________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="130" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="126" />
             <source>Unsupported record type in file: %1</source>
             <translation>[Ũńŝũṗṗǒŕṫėḋ ŕėċǒŕḋ ṫẏṗė ıń ƒıĺė: %1_________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="200" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="101" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="199" />
             <source>Unable to open firmware file %1, error: %2</source>
             <translation>[Ũńȧƀĺė ṫǒ ǒṗėń ƒıŕm̃ẇȧŕė ƒıĺė %1, ėŕŕǒŕ: %2__________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="209" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="43" />
+            <source>Unsupported file format</source>
+            <translation>[Ũńŝũṗṗǒŕṫėḋ ƒıĺė ƒǒŕm̃ȧṫ_______]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="109" />
+            <source>Incorrectly formatted .ihx file, line does not begin with :</source>
+            <translation>[İńċǒŕŕėċṫĺẏ ƒǒŕm̃ȧṫṫėḋ .ıħẋ ƒıĺė, ĺıńė ḋǒėŝ ńǒṫ ƀėġıń ẇıṫħ :________________]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="208" />
             <source>Supplied file is not a valid JSON document</source>
             <translation>[Ŝũṗṗĺıėḋ ƒıĺė ıŝ ńǒṫ ȧ v̇ȧĺıḋ ĴŜǑŃ ḋǒċũm̃ėńṫ____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="220" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="219" />
             <source>Firmware file missing required key: %1</source>
             <translation>[Ƒıŕm̃ẇȧŕė ƒıĺė m̃ıŝŝıńġ ŕėq̈ũıŕėḋ ķėẏ: %1__________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="230" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="231" />
             <source>Firmware file has invalid key: %1</source>
             <translation>[Ƒıŕm̃ẇȧŕė ƒıĺė ħȧŝ ıńv̇ȧĺıḋ ķėẏ: %1_________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="236" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="237" />
             <source>Downloaded firmware board id does not match hardware board id: %1 != %2</source>
             <translation>[Ḋǒẇńĺǒȧḋėḋ ƒıŕm̃ẇȧŕė ƀǒȧŕḋ ıḋ ḋǒėŝ ńǒṫ m̃ȧṫċħ ħȧŕḋẇȧŕė ƀǒȧŕḋ ıḋ: %1 != %2__________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="263" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="265" />
             <source>Write failed for parameter meta data file, error: %1</source>
             <translation>[Ẇŕıṫė ƒȧıĺėḋ ƒǒŕ ṗȧŕȧm̃ėṫėŕ m̃ėṫȧ ḋȧṫȧ ƒıĺė, ėŕŕǒŕ: %1______________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="270" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="272" />
             <source>Unable to open parameter meta data file %1 for writing, error: %2</source>
             <translation>[Ũńȧƀĺė ṫǒ ǒṗėń ṗȧŕȧm̃ėṫėŕ m̃ėṫȧ ḋȧṫȧ ƒıĺė %1 ƒǒŕ ẇŕıṫıńġ, ėŕŕǒŕ: %2_________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="294" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="297" />
             <source>Write failed for airframe meta data file, error: %1</source>
             <translation>[Ẇŕıṫė ƒȧıĺėḋ ƒǒŕ ȧıŕƒŕȧm̃ė m̃ėṫȧ ḋȧṫȧ ƒıĺė, ėŕŕǒŕ: %1______________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="301" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="304" />
             <source>Unable to open airframe meta data file %1 for writing, error: %2</source>
             <translation>[Ũńȧƀĺė ṫǒ ǒṗėń ȧıŕƒŕȧm̃ė m̃ėṫȧ ḋȧṫȧ ƒıĺė %1 ƒǒŕ ẇŕıṫıńġ, ėŕŕǒŕ: %2________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="327" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="331" />
             <source>Unable to open decompressed file %1 for writing, error: %2</source>
             <translation>[Ũńȧƀĺė ṫǒ ǒṗėń ḋėċǒm̃ṗŕėŝŝėḋ ƒıĺė %1 ƒǒŕ ẇŕıṫıńġ, ėŕŕǒŕ: %2_______________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="333" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="337" />
             <source>Write failed for decompressed image file, error: %1</source>
             <translation>[Ẇŕıṫė ƒȧıĺėḋ ƒǒŕ ḋėċǒm̃ṗŕėŝŝėḋ ım̃ȧġė ƒıĺė, ėŕŕǒŕ: %1______________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="357" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="356" />
+            <source>Firmware file missing %1 key</source>
+            <translation>[Ƒıŕm̃ẇȧŕė ƒıĺė m̃ıŝŝıńġ %1 ķėẏ________]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="361" />
             <source>Firmware file has invalid decompressed size for %1</source>
             <translation>[Ƒıŕm̃ẇȧŕė ƒıĺė ħȧŝ ıńv̇ȧĺıḋ ḋėċǒm̃ṗŕėŝŝėḋ ŝıżė ƒǒŕ %1______________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="369" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="373" />
             <source>Could not find compressed bytes for %1 in Firmware file</source>
             <translation>[Ċǒũĺḋ ńǒṫ ƒıńḋ ċǒm̃ṗŕėŝŝėḋ ƀẏṫėŝ ƒǒŕ %1 ıń Ƒıŕm̃ẇȧŕė ƒıĺė_______________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="374" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="378" />
             <source>Incorrectly formed compressed bytes section for %1 in Firmware file</source>
             <translation>[İńċǒŕŕėċṫĺẏ ƒǒŕm̃ėḋ ċǒm̃ṗŕėŝŝėḋ ƀẏṫėŝ ŝėċṫıǒń ƒǒŕ %1 ıń Ƒıŕm̃ẇȧŕė ƒıĺė____________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="390" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="394" />
             <source>Firmware file has 0 length %1</source>
             <translation>[Ƒıŕm̃ẇȧŕė ƒıĺė ħȧŝ 0 ĺėńġṫħ %1_______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="394" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="398" />
             <source>Size for decompressed %1 does not match stored size: Expected(%1) Actual(%2)</source>
             <translation>[Ŝıżė ƒǒŕ ḋėċǒm̃ṗŕėŝŝėḋ %1 ḋǒėŝ ńǒṫ m̃ȧṫċħ ŝṫǒŕėḋ ŝıżė: Ėẋṗėċṫėḋ(%1) Ȧċṫũȧĺ(%2)___________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="424" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="428" />
             <source>Unable to open firmware file %1, %2</source>
             <translation>[Ũńȧƀĺė ṫǒ ǒṗėń ƒıŕm̃ẇȧŕė ƒıĺė %1, %2________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="435" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareImage.cc" line="439" />
             <source>Firmware image size (%1 bytes) is not a multiple of 4</source>
             <translation>[Ƒıŕm̃ẇȧŕė ım̃ȧġė ŝıżė (%1 ƀẏṫėŝ) ıŝ ńǒṫ ȧ m̃ũĺṫıṗĺė ǒƒ 4_____________]</translation>
         </message>
@@ -7568,7 +7603,7 @@ ________________________________________________________________________________
     <context>
         <name>FirmwarePlugin</name>
         <message>
-            <location filename="../src/FirmwarePlugin/FirmwarePlugin.cc" line="415" />
+            <location filename="../src/FirmwarePlugin/FirmwarePlugin.cc" line="395" />
             <source>Vehicle is not running latest stable firmware! Running %1, latest stable is %2.</source>
             <translation>[V̇ėħıċĺė ıŝ ńǒṫ ŕũńńıńġ ĺȧṫėŝṫ ŝṫȧƀĺė ƒıŕm̃ẇȧŕė! Ŕũńńıńġ %1, ĺȧṫėŝṫ ŝṫȧƀĺė ıŝ %2._____________________]</translation>
         </message>
@@ -7582,7 +7617,7 @@ ________________________________________________________________________________
         </message>
         <message>
             <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="29" />
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="195" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="205" />
             <source>Firmware Setup</source>
             <translation>[Ƒıŕm̃ẇȧŕė Ŝėṫũṗ_____]</translation>
         </message>
@@ -7592,12 +7627,12 @@ ________________________________________________________________________________
             <translation>[Ũṗḋȧṫė ṫħė ȧũṫǒṗıĺǒṫ ƒıŕm̃ẇȧŕė ṫǒ ṫħė ĺȧṫėŝṫ v̇ėŕŝıǒń_______________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="303" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="318" />
             <source>Upgrade cancelled</source>
             <translation>[Ũṗġŕȧḋė ċȧńċėĺĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="202" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="212" />
             <source>Select Firmware File</source>
             <translation>[Ŝėĺėċṫ Ƒıŕm̃ẇȧŕė Ƒıĺė______]</translation>
         </message>
@@ -7637,69 +7672,59 @@ ________________________________________________________________________________
             <translation>[ńǒṫ ƀȧṫṫėŕẏ____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="203" />
-            <source>Firmware Files (*.px4 *.apj *.bin *.ihx)</source>
-            <translation>[Ƒıŕm̃ẇȧŕė Ƒıĺėŝ (*.ṗẋ4 *.ȧṗĵ *.ƀıń *.ıħẋ)________]</translation>
-        </message>
-        <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="203" />
-            <source>All Files (*)</source>
-            <translation>[Ȧĺĺ Ƒıĺėŝ (*)___]</translation>
-        </message>
-        <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="164" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="173" />
             <source>Found device</source>
             <translation>[Ƒǒũńḋ ḋėv̇ıċė____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="237" />
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="370" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="247" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="385" />
             <source>PX4 Pro </source>
             <translation>[ṖẊ4 Ṗŕǒ __]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="273" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="288" />
             <source>Either firmware list is still downloading, or no firmware is available for current selection.</source>
             <translation>[Ėıṫħėŕ ƒıŕm̃ẇȧŕė ĺıŝṫ ıŝ ŝṫıĺĺ ḋǒẇńĺǒȧḋıńġ, ǒŕ ńǒ ƒıŕm̃ẇȧŕė ıŝ ȧv̇ȧıĺȧƀĺė ƒǒŕ ċũŕŕėńṫ ŝėĺėċṫıǒń.___________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="278" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="293" />
             <source>You must choose a board type.</source>
             <translation>[Ẏǒũ m̃ũŝṫ ċħǒǒŝė ȧ ƀǒȧŕḋ ṫẏṗė.________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="285" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="300" />
             <source>No firmware was found for the current selection.</source>
             <translation>[Ńǒ ƒıŕm̃ẇȧŕė ẇȧŝ ƒǒũńḋ ƒǒŕ ṫħė ċũŕŕėńṫ ŝėĺėċṫıǒń.______________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="312" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="327" />
             <source>Standard Version (stable)</source>
             <translation>[Ŝṫȧńḋȧŕḋ V̇ėŕŝıǒń (ŝṫȧƀĺė)_______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="316" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="331" />
             <source>Beta Testing (beta)</source>
             <translation>[Ɓėṫȧ Ṫėŝṫıńġ (ƀėṫȧ)_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="320" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="335" />
             <source>Developer Build (master)</source>
             <translation>[Ḋėv̇ėĺǒṗėŕ Ɓũıĺḋ (m̃ȧŝṫėŕ)_______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="324" />
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="337" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="339" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="352" />
             <source>Custom firmware file...</source>
             <translation>[Ċũŝṫǒm̃ ƒıŕm̃ẇȧŕė ƒıĺė...______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="382" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="398" />
             <source>ArduPilot</source>
             <translation>[ȦŕḋũṖıĺǒṫ___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="333" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="348" />
             <source>Standard Version</source>
             <translation>[Ŝṫȧńḋȧŕḋ V̇ėŕŝıǒń_____]</translation>
         </message>
@@ -7710,7 +7735,7 @@ ________________________________________________________________________________
         </message>
         <message>
             <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="34" />
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="538" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="553" />
             <source>Flash</source>
             <translation>[Ƒĺȧŝħ__]</translation>
         </message>
@@ -7720,215 +7745,255 @@ ________________________________________________________________________________
             <translation>[Ńǒẇ ũńṗĺũġ ẏǒũŕ ḋėv̇ıċė ȧńḋ ṗĺũġ ıṫ ƀȧċķ ıń ṫǒ ėńṫėŕ ƀǒǒṫĺǒȧḋėŕ m̃ǒḋė.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="103" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="112" />
             <source>Multiple devices detected. Make sure to select the correct one from the list.</source>
             <translation>[M̃ũĺṫıṗĺė ḋėv̇ıċėŝ ḋėṫėċṫėḋ. M̃ȧķė ŝũŕė ṫǒ ŝėĺėċṫ ṫħė ċǒŕŕėċṫ ǒńė ƒŕǒm̃ ṫħė ĺıŝṫ.______________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="158" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="167" />
             <source>Device disconnected — waiting for it to reappear in bootloader mode...</source>
             <translation>[Ḋėv̇ıċė ḋıŝċǒńńėċṫėḋ — ẇȧıṫıńġ ƒǒŕ ıṫ ṫǒ ŕėȧṗṗėȧŕ ıń ƀǒǒṫĺǒȧḋėŕ m̃ǒḋė...____________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="351" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="213" />
+            <source>Firmware Files</source>
+            <translation>[Ƒıŕm̃ẇȧŕė Ƒıĺėŝ_____]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="275" />
+            <source>No supported flight stack is available for firmware upgrade.</source>
+            <translation>[Ńǒ ŝũṗṗǒŕṫėḋ ƒĺıġħṫ ŝṫȧċķ ıŝ ȧv̇ȧıĺȧƀĺė ƒǒŕ ƒıŕm̃ẇȧŕė ũṗġŕȧḋė.__________________]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="366" />
             <source>Detected Pixhawk board. You can select from the following flight stacks:</source>
             <translation>[Ḋėṫėċṫėḋ Ṗıẋħȧẇķ ƀǒȧŕḋ. Ẏǒũ ċȧń ŝėĺėċṫ ƒŕǒm̃ ṫħė ƒǒĺĺǒẇıńġ ƒĺıġħṫ ŝṫȧċķŝ:_____________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="352" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="367" />
             <source>Press Ok to upgrade your vehicle.</source>
             <translation>[Ṗŕėŝŝ Ǒķ ṫǒ ũṗġŕȧḋė ẏǒũŕ v̇ėħıċĺė._________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="419" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="435" />
             <source>Downloading list of available firmwares...</source>
             <translation>[Ḋǒẇńĺǒȧḋıńġ ĺıŝṫ ǒƒ ȧv̇ȧıĺȧƀĺė ƒıŕm̃ẇȧŕėŝ...____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="426" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="442" />
             <source>No Firmware Available</source>
             <translation>[Ńǒ Ƒıŕm̃ẇȧŕė Ȧv̇ȧıĺȧƀĺė_______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="432" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="448" />
             <source>Advanced settings</source>
             <translation>[Ȧḋv̇ȧńċėḋ ŝėṫṫıńġŝ______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="446" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="462" />
             <source>Select the standard version or one from the file system (previously downloaded):</source>
             <translation>[Ŝėĺėċṫ ṫħė ŝṫȧńḋȧŕḋ v̇ėŕŝıǒń ǒŕ ǒńė ƒŕǒm̃ ṫħė ƒıĺė ŝẏŝṫėm̃ (ṗŕėv̇ıǒũŝĺẏ ḋǒẇńĺǒȧḋėḋ):_______________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="447" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="463" />
             <source>Select which version of the above flight stack you would like to install:</source>
             <translation>[Ŝėĺėċṫ ẇħıċħ v̇ėŕŝıǒń ǒƒ ṫħė ȧƀǒv̇ė ƒĺıġħṫ ŝṫȧċķ ẏǒũ ẇǒũĺḋ ĺıķė ṫǒ ıńŝṫȧĺĺ:_____________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="462" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="478" />
             <source>WARNING: BETA FIRMWARE. </source>
             <translation>[ẆȦŔŃİŃĠ: ƁĖṪȦ ƑİŔM̃ẆȦŔĖ. _______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="463" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="479" />
             <source>This firmware version is ONLY intended for beta testers. </source>
             <translation>[Ṫħıŝ ƒıŕm̃ẇȧŕė v̇ėŕŝıǒń ıŝ ǑŃĹẎ ıńṫėńḋėḋ ƒǒŕ ƀėṫȧ ṫėŝṫėŕŝ. ________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="464" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="480" />
             <source>Although it has received FLIGHT TESTING, it represents actively changed code. </source>
             <translation>[Ȧĺṫħǒũġħ ıṫ ħȧŝ ŕėċėıv̇ėḋ ƑĹİĠĦṪ ṪĖŜṪİŃĠ, ıṫ ŕėṗŕėŝėńṫŝ ȧċṫıv̇ėĺẏ ċħȧńġėḋ ċǒḋė. _______________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="465" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="481" />
             <source>Do NOT use for normal operation.</source>
             <translation>[Ḋǒ ŃǑṪ ũŝė ƒǒŕ ńǒŕm̃ȧĺ ǒṗėŕȧṫıǒń._________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="468" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="484" />
             <source>WARNING: CONTINUOUS BUILD FIRMWARE. </source>
             <translation>[ẆȦŔŃİŃĠ: ĊǑŃṪİŃŨǑŨŜ ƁŨİĹḊ ƑİŔM̃ẆȦŔĖ. __________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="469" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="485" />
             <source>This firmware has NOT BEEN FLIGHT TESTED. </source>
             <translation>[Ṫħıŝ ƒıŕm̃ẇȧŕė ħȧŝ ŃǑṪ ƁĖĖŃ ƑĹİĠĦṪ ṪĖŜṪĖḊ. ____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="470" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="486" />
             <source>It is only intended for DEVELOPERS. </source>
             <translation>[İṫ ıŝ ǒńĺẏ ıńṫėńḋėḋ ƒǒŕ ḊĖV̇ĖĹǑṖĖŔŜ. __________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="471" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="487" />
             <source>Run bench tests without props first. </source>
             <translation>[Ŕũń ƀėńċħ ṫėŝṫŝ ẇıṫħǒũṫ ṗŕǒṗŝ ƒıŕŝṫ. __________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="472" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="488" />
             <source>Do NOT fly this without additional safety precautions. </source>
             <translation>[Ḋǒ ŃǑṪ ƒĺẏ ṫħıŝ ẇıṫħǒũṫ ȧḋḋıṫıǒńȧĺ ŝȧƒėṫẏ ṗŕėċȧũṫıǒńŝ. ________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="473" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="489" />
             <source>Follow the forums actively when using it.</source>
             <translation>[Ƒǒĺĺǒẇ ṫħė ƒǒŕũm̃ŝ ȧċṫıv̇ėĺẏ ẇħėń ũŝıńġ ıṫ.____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="532" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="547" />
             <source>Flashing - %1</source>
             <translation>[Ƒĺȧŝħıńġ - %1___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="560" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="575" />
             <source>Cancel</source>
             <translation>[Ċȧńċėĺ__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="568" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="583" />
             <source>Cancelled. Select a port and press Flash to try again.</source>
             <translation>[Ċȧńċėĺĺėḋ. Ŝėĺėċṫ ȧ ṗǒŕṫ ȧńḋ ṗŕėŝŝ Ƒĺȧŝħ ṫǒ ṫŕẏ ȧġȧıń._______________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="581" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="603" />
+            <source>Connected vehicle %1 (%2, link %3). These act on it, not on the port selected above:</source>
+            <translation>[Ċǒńńėċṫėḋ v̇ėħıċĺė %1 (%2, ĺıńķ %3). Ṫħėŝė ȧċṫ ǒń ıṫ, ńǒṫ ǒń ṫħė ṗǒŕṫ ŝėĺėċṫėḋ ȧƀǒv̇ė:____________________]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="607" />
+            <source>No vehicle is connected.</source>
+            <translation>[Ńǒ v̇ėħıċĺė ıŝ ċǒńńėċṫėḋ._______]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="612" />
             <source>Flash ChibiOS Bootloader</source>
             <translation>[Ƒĺȧŝħ ĊħıƀıǑŜ Ɓǒǒṫĺǒȧḋėŕ________]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="619" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="624" />
+            <source>Reboot to ROM Bootloader</source>
+            <translation>[Ŕėƀǒǒṫ ṫǒ ŔǑM̃ Ɓǒǒṫĺǒȧḋėŕ_______]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgrade.qml" line="625" />
+            <source>The vehicle will reboot into its processor's ROM bootloader (such as STM32 USB DFU), so that vendor tools can rewrite all of its flash.
+
+It will stay in the ROM bootloader, with no MAVLink connection, until it is power cycled.
+
+Select Ok to continue.</source>
+            <translation>[Ṫħė v̇ėħıċĺė ẇıĺĺ ŕėƀǒǒṫ ıńṫǒ ıṫŝ ṗŕǒċėŝŝǒŕ'ŝ ŔǑM̃ ƀǒǒṫĺǒȧḋėŕ (ŝũċħ ȧŝ ŜṪM̃32 ŨŜƁ ḊƑŨ), ŝǒ ṫħȧṫ v̇ėńḋǒŕ ṫǒǒĺŝ ċȧń ŕėẇŕıṫė ȧĺĺ ǒƒ ıṫŝ ƒĺȧŝħ.
+
+İṫ ẇıĺĺ ŝṫȧẏ ıń ṫħė ŔǑM̃ ƀǒǒṫĺǒȧḋėŕ, ẇıṫħ ńǒ M̃ȦV̇Ĺıńķ ċǒńńėċṫıǒń, ũńṫıĺ ıṫ ıŝ ṗǒẇėŕ ċẏċĺėḋ.
+
+Ŝėĺėċṫ Ǒķ ṫǒ ċǒńṫıńũė.____________________________________________________________________]</translation>
         </message>
     </context>
     <context>
         <name>FirmwareUpgradeController</name>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="172" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="175" />
             <source>Connect not allowed during Firmware Upgrade.</source>
             <translation>[Ċǒńńėċṫ ńǒṫ ȧĺĺǒẇėḋ ḋũŕıńġ Ƒıŕm̃ẇȧŕė Ũṗġŕȧḋė._____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="314" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="312" />
             <source>Connected to bootloader:</source>
             <translation>[Ċǒńńėċṫėḋ ṫǒ ƀǒǒṫĺǒȧḋėŕ:_______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="315" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="313" />
             <source>  Version: %1</source>
             <translation>[  V̇ėŕŝıǒń: %1__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="316" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="314" />
             <source>  Board ID: %1</source>
             <translation>[  Ɓǒȧŕḋ İḊ: %1__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="317" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="315" />
             <source>  Flash size: %1</source>
             <translation>[  Ƒĺȧŝħ ŝıżė: %1___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="333" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="331" />
             <source>Unable to sync with bootloader.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝẏńċ ẇıṫħ ƀǒǒṫĺǒȧḋėŕ._________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="372" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="367" />
             <source>Custom firmware selected but no filename given.</source>
             <translation>[Ċũŝṫǒm̃ ƒıŕm̃ẇȧŕė ŝėĺėċṫėḋ ƀũṫ ńǒ ƒıĺėńȧm̃ė ġıv̇ėń.______________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="377" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="372" />
             <source>Unable to find specified firmware for board type</source>
             <translation>[Ũńȧƀĺė ṫǒ ƒıńḋ ŝṗėċıƒıėḋ ƒıŕm̃ẇȧŕė ƒǒŕ ƀǒȧŕḋ ṫẏṗė______________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="383" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="378" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="388" />
             <source>No firmware file selected</source>
             <translation>[Ńǒ ƒıŕm̃ẇȧŕė ƒıĺė ŝėĺėċṫėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="398" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="396" />
             <source>Downloading firmware from %1</source>
             <translation>[Ḋǒẇńĺǒȧḋıńġ ƒıŕm̃ẇȧŕė ƒŕǒm̃ %1________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="400" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="398" />
             <source>Using firmware file %1</source>
             <translation>[Ũŝıńġ ƒıŕm̃ẇȧŕė ƒıĺė %1______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="438" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="436" />
             <source>Download complete</source>
             <translation>[Ḋǒẇńĺǒȧḋ ċǒm̃ṗĺėṫė______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="447" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="445" />
             <source>Image load failed</source>
             <translation>[İm̃ȧġė ĺǒȧḋ ƒȧıĺėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="453" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="451" />
             <source>Bootloader not found</source>
             <translation>[Ɓǒǒṫĺǒȧḋėŕ ńǒṫ ƒǒũńḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="458" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="456" />
             <source>Image size of %1 is too large for board flash size %2</source>
             <translation>[İm̃ȧġė ŝıżė ǒƒ %1 ıŝ ṫǒǒ ĺȧŕġė ƒǒŕ ƀǒȧŕḋ ƒĺȧŝħ ŝıżė %2_____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="490" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="488" />
             <source>Upgrade complete</source>
             <translation>[Ũṗġŕȧḋė ċǒm̃ṗĺėṫė_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="500" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="498" />
             <source>Error: %1</source>
             <translation>[Ėŕŕǒŕ: %1__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="545" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="544" />
             <source>Upgrade cancelled</source>
             <translation>[Ũṗġŕȧḋė ċȧńċėĺĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="620" />
+            <location filename="../src/Vehicle/VehicleSetup/FirmwareUpgradeController.cc" line="629" />
             <source>Choose board type</source>
             <translation>[Ċħǒǒŝė ƀǒȧŕḋ ṫẏṗė_____]</translation>
         </message>
@@ -8024,27 +8089,19 @@ ________________________________________________________________________________
     <context>
         <name>FixedWingLandingComplexItem</name>
         <message>
-            <location filename="../src/MissionManager/FixedWingLandingComplexItem.h" line="36" />
+            <location filename="../src/MissionManager/FixedWingLandingComplexItem.h" line="37" />
             <source>Fixed Wing Landing</source>
             <translation>[Ƒıẋėḋ Ẇıńġ Ĺȧńḋıńġ______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/FixedWingLandingComplexItem.cc" line="50" />
+            <location filename="../src/MissionManager/FixedWingLandingComplexItem.cc" line="52" />
             <source>Alternate Landing</source>
             <translation>[Ȧĺṫėŕńȧṫė Ĺȧńḋıńġ______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/FixedWingLandingComplexItem.cc" line="89" />
+            <location filename="../src/MissionManager/FixedWingLandingComplexItem.cc" line="91" />
             <source>%1 complex item version %2 not supported</source>
             <translation>[%1 ċǒm̃ṗĺėẋ ıṫėm̃ v̇ėŕŝıǒń %2 ńǒṫ ŝũṗṗǒŕṫėḋ__________]</translation>
-        </message>
-    </context>
-    <context>
-        <name>FlightMap</name>
-        <message>
-            <location filename="../src/FlightMap/FlightMap.qml" line="71" />
-            <source>Specify Position</source>
-            <translation>[Ŝṗėċıƒẏ Ṗǒŝıṫıǒń_____]</translation>
         </message>
     </context>
     <context>
@@ -8141,7 +8198,7 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>FlightModesComponent</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FlightModesComponent.cc" line="17" />
+            <location filename="../src/AutoPilotPlugins/PX4/FlightModesComponent.cc" line="18" />
             <source>Flight Modes</source>
             <translation>[Ƒĺıġħṫ M̃ǒḋėŝ____]</translation>
         </message>
@@ -8151,34 +8208,34 @@ V̇ṪǑĹ__]</translation>
             <translation>[Ċħǒǒŝė ħǒẇ ṫħė ṗıĺǒṫ ŝėĺėċṫŝ ƒĺıġħṫ m̃ǒḋėŝ, ȧńḋ ẇħȧṫ ėȧċħ ṫŕȧńŝm̃ıṫṫėŕ ŝẇıṫċħ ḋǒėŝ._______________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FlightModesComponent.cc" line="87" />
-            <location filename="../src/AutoPilotPlugins/PX4/FlightModesComponent.cc" line="94" />
-            <location filename="../src/AutoPilotPlugins/PX4/FlightModesComponent.cc" line="100" />
+            <location filename="../src/AutoPilotPlugins/PX4/FlightModesComponent.cc" line="83" />
+            <location filename="../src/AutoPilotPlugins/PX4/FlightModesComponent.cc" line="90" />
+            <location filename="../src/AutoPilotPlugins/PX4/FlightModesComponent.cc" line="95" />
             <source>Mode selection</source>
             <translation>[M̃ǒḋė ŝėĺėċṫıǒń_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FlightModesComponent.cc" line="92" />
+            <location filename="../src/AutoPilotPlugins/PX4/FlightModesComponent.cc" line="88" />
             <source>Ch %1</source>
             <translation>[Ċħ %1_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FlightModesComponent.cc" line="94" />
+            <location filename="../src/AutoPilotPlugins/PX4/FlightModesComponent.cc" line="90" />
             <source>Buttons on %1</source>
             <translation>[Ɓũṫṫǒńŝ ǒń %1___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FlightModesComponent.cc" line="100" />
+            <location filename="../src/AutoPilotPlugins/PX4/FlightModesComponent.cc" line="95" />
             <source>Not assigned</source>
             <translation>[Ńǒṫ ȧŝŝıġńėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FlightModesComponent.cc" line="108" />
+            <location filename="../src/AutoPilotPlugins/PX4/FlightModesComponent.cc" line="103" />
             <source>Flight Mode %1</source>
             <translation>[Ƒĺıġħṫ M̃ǒḋė %1____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/FlightModesComponent.cc" line="114" />
+            <location filename="../src/AutoPilotPlugins/PX4/FlightModesComponent.cc" line="109" />
             <source>Mode on boot</source>
             <translation>[M̃ǒḋė ǒń ƀǒǒṫ____]</translation>
         </message>
@@ -8535,38 +8592,38 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>GPSCorrectionManager</name>
         <message>
-            <location filename="../src/GPS/Corrections/GPSCorrectionManager.cc" line="127" />
+            <location filename="../src/GPS/Corrections/GPSCorrectionManager.cc" line="119" />
             <source>Not forwarding to %1 port %2: this computer's UDP input receives on that port.</source>
             <extracomment>%1 is an IP address, %2 a UDP port</extracomment>
             <translation>[Ńǒṫ ƒǒŕẇȧŕḋıńġ ṫǒ %1 ṗǒŕṫ %2: ṫħıŝ ċǒm̃ṗũṫėŕ'ŝ ŨḊṖ ıńṗũṫ ŕėċėıv̇ėŝ ǒń ṫħȧṫ ṗǒŕṫ.____________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Corrections/GPSCorrectionManager.cc" line="131" />
+            <location filename="../src/GPS/Corrections/GPSCorrectionManager.cc" line="121" />
             <source>Enter an IP address and a port for UDP output.</source>
             <translation>[Ėńṫėŕ ȧń İṖ ȧḋḋŕėŝŝ ȧńḋ ȧ ṗǒŕṫ ƒǒŕ ŨḊṖ ǒũṫṗũṫ._____________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Corrections/GPSCorrectionManager.cc" line="154" />
+            <location filename="../src/GPS/Corrections/GPSCorrectionManager.cc" line="144" />
             <source>Cannot listen on UDP port %1: %2</source>
             <translation>[Ċȧńńǒṫ ĺıŝṫėń ǒń ŨḊṖ ṗǒŕṫ %1: %2_______]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Corrections/GPSCorrectionManager.cc" line="211" />
+            <location filename="../src/GPS/Corrections/GPSCorrectionManager.cc" line="200" />
             <source>Local base station</source>
             <translation>[Ĺǒċȧĺ ƀȧŝė ŝṫȧṫıǒń______]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Corrections/GPSCorrectionManager.cc" line="213" />
+            <location filename="../src/GPS/Corrections/GPSCorrectionManager.cc" line="202" />
             <source>NTRIP</source>
             <translation>[ŃṪŔİṖ__]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Corrections/GPSCorrectionManager.cc" line="215" />
+            <location filename="../src/GPS/Corrections/GPSCorrectionManager.cc" line="204" />
             <source>UDP</source>
             <translation>[ŨḊṖ_]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Corrections/GPSCorrectionManager.cc" line="219" />
+            <location filename="../src/GPS/Corrections/GPSCorrectionManager.cc" line="208" />
             <source>Unclassified</source>
             <translation>[Ũńċĺȧŝŝıƒıėḋ____]</translation>
         </message>
@@ -8646,280 +8703,280 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>GPSReceiver</name>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiver.cc" line="408" />
+            <location filename="../src/GPS/Receiver/GPSReceiver.cc" line="399" />
             <source>the GPS receiver</source>
             <extracomment>Ends the sentence "Cannot connect the link: the serial port is in use by ..."</extracomment>
             <translation>[ṫħė ĠṖŜ ŕėċėıv̇ėŕ_____]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiver.cc" line="429" />
+            <location filename="../src/GPS/Receiver/GPSReceiver.cc" line="420" />
             <source>%1 – %2</source>
             <extracomment>%1 is a serial device's name, such as u-blox GNSS receiver; %2 its path, such as /dev/ttyACM0 or COM3</extracomment>
             <translation>[%1 – %2_]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiver.cc" line="432" />
+            <location filename="../src/GPS/Receiver/GPSReceiver.cc" line="423" />
             <source>%1 (in use)</source>
             <extracomment>%1 is a serial device that another QGroundControl connection, such as a vehicle link, uses</extracomment>
             <translation>[%1 (ıń ũŝė)__]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiver.cc" line="474" />
+            <location filename="../src/GPS/Receiver/GPSReceiver.cc" line="456" />
             <source>UDP port %1</source>
             <extracomment>%1 is the local UDP port the receiver's data arrives on</extracomment>
             <translation>[ŨḊṖ ṗǒŕṫ %1__]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiver.cc" line="569" />
+            <location filename="../src/GPS/Receiver/GPSReceiver.cc" line="546" />
             <source>Allow QGroundControl to open the receiver's USB device, then connect.</source>
             <translation>[Ȧĺĺǒẇ Q̈ĠŕǒũńḋĊǒńṫŕǒĺ ṫǒ ǒṗėń ṫħė ŕėċėıv̇ėŕ'ŝ ŨŜƁ ḋėv̇ıċė, ṫħėń ċǒńńėċṫ.____________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiver.cc" line="659" />
+            <location filename="../src/GPS/Receiver/GPSReceiver.cc" line="633" />
             <source>Failed to create the receiver session.</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ċŕėȧṫė ṫħė ŕėċėıv̇ėŕ ŝėŝŝıǒń.___________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiver.cc" line="758" />
+            <location filename="../src/GPS/Receiver/GPSReceiver.cc" line="731" />
             <source>Survey</source>
             <comment>Base survey-in in progress</comment>
             <translation>[Ŝũŕv̇ėẏ__]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiver.cc" line="758" />
+            <location filename="../src/GPS/Receiver/GPSReceiver.cc" line="731" />
             <source>Base</source>
             <translation>[Ɓȧŝė_]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="14" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="13" />
             <source>Failed to open the receiver. Reconnecting automatically.</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ǒṗėń ṫħė ŕėċėıv̇ėŕ. Ŕėċǒńńėċṫıńġ ȧũṫǒm̃ȧṫıċȧĺĺẏ._________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="15" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="14" />
             <source>Failed to open the receiver: %1. Reconnecting automatically.</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ǒṗėń ṫħė ŕėċėıv̇ėŕ: %1. Ŕėċǒńńėċṫıńġ ȧũṫǒm̃ȧṫıċȧĺĺẏ._________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="19" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="17" />
             <source>Receiver configuration failed. Reconnecting automatically.</source>
             <translation>[Ŕėċėıv̇ėŕ ċǒńƒıġũŕȧṫıǒń ƒȧıĺėḋ. Ŕėċǒńńėċṫıńġ ȧũṫǒm̃ȧṫıċȧĺĺẏ.__________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="20" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="18" />
             <source>Receiver configuration failed: %1. Reconnecting automatically.</source>
             <translation>[Ŕėċėıv̇ėŕ ċǒńƒıġũŕȧṫıǒń ƒȧıĺėḋ: %1. Ŕėċǒńńėċṫıńġ ȧũṫǒm̃ȧṫıċȧĺĺẏ.__________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="23" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="20" />
             <source>Receiver protocol error. Reconnecting automatically.</source>
             <translation>[Ŕėċėıv̇ėŕ ṗŕǒṫǒċǒĺ ėŕŕǒŕ. Ŕėċǒńńėċṫıńġ ȧũṫǒm̃ȧṫıċȧĺĺẏ.________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="24" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="21" />
             <source>Receiver protocol error: %1. Reconnecting automatically.</source>
             <translation>[Ŕėċėıv̇ėŕ ṗŕǒṫǒċǒĺ ėŕŕǒŕ: %1. Ŕėċǒńńėċṫıńġ ȧũṫǒm̃ȧṫıċȧĺĺẏ.________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="29" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="26" />
             <source>Receiver connection lost. Reconnecting automatically.</source>
             <translation>[Ŕėċėıv̇ėŕ ċǒńńėċṫıǒń ĺǒŝṫ. Ŕėċǒńńėċṫıńġ ȧũṫǒm̃ȧṫıċȧĺĺẏ.________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="30" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="27" />
             <source>Receiver connection lost: %1. Reconnecting automatically.</source>
             <translation>[Ŕėċėıv̇ėŕ ċǒńńėċṫıǒń ĺǒŝṫ: %1. Ŕėċǒńńėċṫıńġ ȧũṫǒm̃ȧṫıċȧĺĺẏ.________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="42" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="38" />
             <source>Receiver unplugged.</source>
             <translation>[Ŕėċėıv̇ėŕ ũńṗĺũġġėḋ.______]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="47" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="43" />
             <source>Receiver unplugged. Reconnecting when it is plugged back in.</source>
             <translation>[Ŕėċėıv̇ėŕ ũńṗĺũġġėḋ. Ŕėċǒńńėċṫıńġ ẇħėń ıṫ ıŝ ṗĺũġġėḋ ƀȧċķ ıń.__________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="52" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="48" />
             <source>Receiver unplugged. Select a device and reconnect.</source>
             <translation>[Ŕėċėıv̇ėŕ ũńṗĺũġġėḋ. Ŝėĺėċṫ ȧ ḋėv̇ıċė ȧńḋ ŕėċǒńńėċṫ._______________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="56" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="53" />
             <source>Failed to open the receiver. Check the device or network address, permissions, and other connections.</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ǒṗėń ṫħė ŕėċėıv̇ėŕ. Ċħėċķ ṫħė ḋėv̇ıċė ǒŕ ńėṫẇǒŕķ ȧḋḋŕėŝŝ, ṗėŕm̃ıŝŝıǒńŝ, ȧńḋ ǒṫħėŕ ċǒńńėċṫıǒńŝ._____________________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="59" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="56" />
             <source>Failed to open the receiver: %1.</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ǒṗėń ṫħė ŕėċėıv̇ėŕ: %1.________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="63" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="59" />
             <source>Receiver configuration failed. Check the receiver type, baud rate, and base mode.</source>
             <translation>[Ŕėċėıv̇ėŕ ċǒńƒıġũŕȧṫıǒń ƒȧıĺėḋ. Ċħėċķ ṫħė ŕėċėıv̇ėŕ ṫẏṗė, ƀȧũḋ ŕȧṫė, ȧńḋ ƀȧŝė m̃ǒḋė._______________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="65" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="60" />
             <source>Receiver configuration failed: %1</source>
             <translation>[Ŕėċėıv̇ėŕ ċǒńƒıġũŕȧṫıǒń ƒȧıĺėḋ: %1_________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="69" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="63" />
             <source>Receiver protocol error. Check the receiver type and reconnect.</source>
             <extracomment>%1 explains the protocol error</extracomment>
             <translation>[Ŕėċėıv̇ėŕ ṗŕǒṫǒċǒĺ ėŕŕǒŕ. Ċħėċķ ṫħė ŕėċėıv̇ėŕ ṫẏṗė ȧńḋ ŕėċǒńńėċṫ.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="70" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="64" />
             <source>Receiver protocol error: %1. Check the receiver type and reconnect.</source>
             <translation>[Ŕėċėıv̇ėŕ ṗŕǒṫǒċǒĺ ėŕŕǒŕ: %1. Ċħėċķ ṫħė ŕėċėıv̇ėŕ ṫẏṗė ȧńḋ ŕėċǒńńėċṫ.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="75" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="67" />
             <source>Receiver connection lost. Check the device and reconnect.</source>
             <extracomment>%1 explains why the connection was lost</extracomment>
             <translation>[Ŕėċėıv̇ėŕ ċǒńńėċṫıǒń ĺǒŝṫ. Ċħėċķ ṫħė ḋėv̇ıċė ȧńḋ ŕėċǒńńėċṫ._________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="76" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="68" />
             <source>Receiver connection lost: %1. Check the device and reconnect.</source>
             <translation>[Ŕėċėıv̇ėŕ ċǒńńėċṫıǒń ĺǒŝṫ: %1. Ċħėċķ ṫħė ḋėv̇ıċė ȧńḋ ŕėċǒńńėċṫ._________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="86" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="78" />
             <source>Receiver configuration failed: %1. Automatic connections never save settings to the receiver's flash. To let QGroundControl save the %2 receiver's settings, connect manually and allow flash save and restart.</source>
             <extracomment>%1 explains the failure; %2 is a receiver manufacturer, such as Quectel</extracomment>
             <translation>[Ŕėċėıv̇ėŕ ċǒńƒıġũŕȧṫıǒń ƒȧıĺėḋ: %1. Ȧũṫǒm̃ȧṫıċ ċǒńńėċṫıǒńŝ ńėv̇ėŕ ŝȧv̇ė ŝėṫṫıńġŝ ṫǒ ṫħė ŕėċėıv̇ėŕ'ŝ ƒĺȧŝħ. Ṫǒ ĺėṫ Q̈ĠŕǒũńḋĊǒńṫŕǒĺ ŝȧv̇ė ṫħė %2 ŕėċėıv̇ėŕ'ŝ ŝėṫṫıńġŝ, ċǒńńėċṫ m̃ȧńũȧĺĺẏ ȧńḋ ȧĺĺǒẇ ƒĺȧŝħ ŝȧv̇ė ȧńḋ ŕėŝṫȧŕṫ.___________________________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="101" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="92" />
             <source>No data from the receiver on %1. Check the device and that no other program is using it.</source>
             <extracomment>%1 is the receiver's serial device or network address</extracomment>
             <translation>[Ńǒ ḋȧṫȧ ƒŕǒm̃ ṫħė ŕėċėıv̇ėŕ ǒń %1. Ċħėċķ ṫħė ḋėv̇ıċė ȧńḋ ṫħȧṫ ńǒ ǒṫħėŕ ṗŕǒġŕȧm̃ ıŝ ũŝıńġ ıṫ._______________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="105" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="94" />
             <source>Receiving data that isn't GNSS output. Check the device and baud rate.</source>
             <translation>[Ŕėċėıv̇ıńġ ḋȧṫȧ ṫħȧṫ ıŝń'ṫ ĠŃŜŜ ǒũṫṗũṫ. Ċħėċķ ṫħė ḋėv̇ıċė ȧńḋ ƀȧũḋ ŕȧṫė.____________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="109" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="98" />
             <source>Receiving u-blox UBX data without position messages. Enable NAV-PVT or NMEA output.</source>
             <translation>[Ŕėċėıv̇ıńġ ũ-ƀĺǒẋ ŨƁẊ ḋȧṫȧ ẇıṫħǒũṫ ṗǒŝıṫıǒń m̃ėŝŝȧġėŝ. Ėńȧƀĺė ŃȦV̇-ṖV̇Ṫ ǒŕ ŃM̃ĖȦ ǒũṫṗũṫ.________________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="112" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="100" />
             <source>Receiving Septentrio SBF data without position messages. Enable PVTGeodetic or NMEA output.</source>
             <translation>[Ŕėċėıv̇ıńġ Ŝėṗṫėńṫŕıǒ ŜƁƑ ḋȧṫȧ ẇıṫħǒũṫ ṗǒŝıṫıǒń m̃ėŝŝȧġėŝ. Ėńȧƀĺė ṖV̇ṪĠėǒḋėṫıċ ǒŕ ŃM̃ĖȦ ǒũṫṗũṫ.___________________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="116" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="104" />
             <source>Receiving NMEA data without position messages. Enable GGA output.</source>
             <translation>[Ŕėċėıv̇ıńġ ŃM̃ĖȦ ḋȧṫȧ ẇıṫħǒũṫ ṗǒŝıṫıǒń m̃ėŝŝȧġėŝ. Ėńȧƀĺė ĠĠȦ ǒũṫṗũṫ.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="121" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="110" />
             <source>Receiving RTCM corrections without position messages. Turn on Forward receiver RTCM to send them to vehicles.</source>
             <translation>[Ŕėċėıv̇ıńġ ŔṪĊM̃ ċǒŕŕėċṫıǒńŝ ẇıṫħǒũṫ ṗǒŝıṫıǒń m̃ėŝŝȧġėŝ. Ṫũŕń ǒń Ƒǒŕẇȧŕḋ ŕėċėıv̇ėŕ ŔṪĊM̃ ṫǒ ŝėńḋ ṫħėm̃ ṫǒ v̇ėħıċĺėŝ.________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="131" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="120" />
             <source>The receiver produces more output than the connection carries, so data is being lost. Use a higher baud rate or reduce the receiver's output.</source>
             <translation>[Ṫħė ŕėċėıv̇ėŕ ṗŕǒḋũċėŝ m̃ǒŕė ǒũṫṗũṫ ṫħȧń ṫħė ċǒńńėċṫıǒń ċȧŕŕıėŝ, ŝǒ ḋȧṫȧ ıŝ ƀėıńġ ĺǒŝṫ. Ũŝė ȧ ħıġħėŕ ƀȧũḋ ŕȧṫė ǒŕ ŕėḋũċė ṫħė ŕėċėıv̇ėŕ'ŝ ǒũṫṗũṫ.________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="136" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="125" />
             <source>The receiver produces more output than the connection carries, so corrections are being lost. Use a higher baud rate.</source>
             <translation>[Ṫħė ŕėċėıv̇ėŕ ṗŕǒḋũċėŝ m̃ǒŕė ǒũṫṗũṫ ṫħȧń ṫħė ċǒńńėċṫıǒń ċȧŕŕıėŝ, ŝǒ ċǒŕŕėċṫıǒńŝ ȧŕė ƀėıńġ ĺǒŝṫ. Ũŝė ȧ ħıġħėŕ ƀȧũḋ ŕȧṫė.__________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="141" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="130" />
             <source>The receiver produces more output than the connection carries, so corrections are being lost. Use a higher baud rate or turn on Compact RTCM corrections (MSM4).</source>
             <extracomment>"Compact RTCM corrections (MSM4)" is the label of the base receiver setting</extracomment>
             <translation>[Ṫħė ŕėċėıv̇ėŕ ṗŕǒḋũċėŝ m̃ǒŕė ǒũṫṗũṫ ṫħȧń ṫħė ċǒńńėċṫıǒń ċȧŕŕıėŝ, ŝǒ ċǒŕŕėċṫıǒńŝ ȧŕė ƀėıńġ ĺǒŝṫ. Ũŝė ȧ ħıġħėŕ ƀȧũḋ ŕȧṫė ǒŕ ṫũŕń ǒń Ċǒm̃ṗȧċṫ ŔṪĊM̃ ċǒŕŕėċṫıǒńŝ (M̃ŜM̃4)._____________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="150" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="139" />
             <source>No fix</source>
             <translation>[Ńǒ ƒıẋ__]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="152" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="141" />
             <source>2D</source>
             <translation>[2Ḋ_]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="154" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="143" />
             <source>3D</source>
             <translation>[3Ḋ_]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="156" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="145" />
             <source>DGPS</source>
             <translation>[ḊĠṖŜ_]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="158" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="147" />
             <source>Float</source>
             <comment>RTK float fix</comment>
             <translation>[Ƒĺǒȧṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="160" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="149" />
             <source>Fixed</source>
             <comment>RTK fixed fix</comment>
             <translation>[Ƒıẋėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="162" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="151" />
             <source>DR</source>
             <comment>Dead reckoning (extrapolated) fix</comment>
             <translation>[ḊŔ_]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="174" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="163" />
             <source>Identifying receiver...</source>
             <translation>[İḋėńṫıƒẏıńġ ŕėċėıv̇ėŕ..._______]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="175" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="163" />
             <source>Connecting to receiver...</source>
             <translation>[Ċǒńńėċṫıńġ ṫǒ ŕėċėıv̇ėŕ..._______]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="177" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="165" />
             <source>Connecting automatically...</source>
             <translation>[Ċǒńńėċṫıńġ ȧũṫǒm̃ȧṫıċȧĺĺẏ...________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="180" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="168" />
             <source>Passive receiver connected; forwarding its RTCM</source>
             <translation>[Ṗȧŝŝıv̇ė ŕėċėıv̇ėŕ ċǒńńėċṫėḋ; ƒǒŕẇȧŕḋıńġ ıṫŝ ŔṪĊM̃______________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="181" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="168" />
             <source>Passive receiver connected; position only</source>
             <translation>[Ṗȧŝŝıv̇ė ŕėċėıv̇ėŕ ċǒńńėċṫėḋ; ṗǒŝıṫıǒń ǒńĺẏ_____________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="184" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="171" />
             <source>Receiver-managed averaging — no accuracy guarantee</source>
             <translation>[Ŕėċėıv̇ėŕ-m̃ȧńȧġėḋ ȧv̇ėŕȧġıńġ — ńǒ ȧċċũŕȧċẏ ġũȧŕȧńṫėė_______________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="187" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="174" />
             <source>Fixed position</source>
             <translation>[Ƒıẋėḋ ṗǒŝıṫıǒń_____]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="189" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="176" />
             <source>Survey-In active</source>
             <translation>[Ŝũŕv̇ėẏ-İń ȧċṫıv̇ė_____]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="189" />
+            <location filename="../src/GPS/Receiver/GPSReceiverMessages.cc" line="176" />
             <source>Receiver connected</source>
             <translation>[Ŕėċėıv̇ėŕ ċǒńńėċṫėḋ______]</translation>
         </message>
@@ -8927,78 +8984,78 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>GPSReceiverConfig</name>
         <message>
-            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="90" />
+            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="84" />
             <source>Unsupported GPS receiver type</source>
             <translation>[Ũńŝũṗṗǒŕṫėḋ ĠṖŜ ŕėċėıv̇ėŕ ṫẏṗė_________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="92" />
+            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="86" />
             <source>Enter a valid fixed base position and accuracy</source>
             <translation>[Ėńṫėŕ ȧ v̇ȧĺıḋ ƒıẋėḋ ƀȧŝė ṗǒŝıṫıǒń ȧńḋ ȧċċũŕȧċẏ______________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="94" />
+            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="88" />
             <source>Enter a valid survey-in accuracy and duration</source>
             <translation>[Ėńṫėŕ ȧ v̇ȧĺıḋ ŝũŕv̇ėẏ-ıń ȧċċũŕȧċẏ ȧńḋ ḋũŕȧṫıǒń_____________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="96" />
+            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="90" />
             <source>This receiver does not support the selected base mode</source>
             <translation>[Ṫħıŝ ŕėċėıv̇ėŕ ḋǒėŝ ńǒṫ ŝũṗṗǒŕṫ ṫħė ŝėĺėċṫėḋ ƀȧŝė m̃ǒḋė________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="99" />
+            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="92" />
             <source>Enter a receiver averaging duration between 1 and 3600 seconds</source>
             <translation>[Ėńṫėŕ ȧ ŕėċėıv̇ėŕ ȧv̇ėŕȧġıńġ ḋũŕȧṫıǒń ƀėṫẇėėń 1 ȧńḋ 3600 ŝėċǒńḋŝ_________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="102" />
+            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="94" />
             <source>Select a valid serial baud rate; passive input requires an explicit rate</source>
             <translation>[Ŝėĺėċṫ ȧ v̇ȧĺıḋ ŝėŕıȧĺ ƀȧũḋ ŕȧṫė; ṗȧŝŝıv̇ė ıńṗũṫ ŕėq̈ũıŕėŝ ȧń ėẋṗĺıċıṫ ŕȧṫė_____________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="105" />
+            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="96" />
             <source>This driver does not support persistent receiver configuration</source>
             <translation>[Ṫħıŝ ḋŕıv̇ėŕ ḋǒėŝ ńǒṫ ŝũṗṗǒŕṫ ṗėŕŝıŝṫėńṫ ŕėċėıv̇ėŕ ċǒńƒıġũŕȧṫıǒń___________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="108" />
+            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="98" />
             <source>This receiver cannot send compact (MSM4) RTCM corrections</source>
             <translation>[Ṫħıŝ ŕėċėıv̇ėŕ ċȧńńǒṫ ŝėńḋ ċǒm̃ṗȧċṫ (M̃ŜM̃4) ŔṪĊM̃ ċǒŕŕėċṫıǒńŝ________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="111" />
+            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="100" />
             <source>Invalid GPS receiver configuration</source>
             <translation>[İńv̇ȧĺıḋ ĠṖŜ ŕėċėıv̇ėŕ ċǒńƒıġũŕȧṫıǒń___________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="140" />
+            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="129" />
             <source>unknown</source>
             <translation>[ũńķńǒẇń__]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="143" />
+            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="132" />
             <source>receiver-managed averaging</source>
             <translation>[ŕėċėıv̇ėŕ-m̃ȧńȧġėḋ ȧv̇ėŕȧġıńġ________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="145" />
+            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="134" />
             <source>survey-in</source>
             <translation>[ŝũŕv̇ėẏ-ıń___]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="146" />
+            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="135" />
             <source>a fixed base position</source>
             <translation>[ȧ ƒıẋėḋ ƀȧŝė ṗǒŝıṫıǒń______]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="148" />
+            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="137" />
             <source>Detected %1 receiver does not support %2</source>
             <extracomment>%1 is a receiver manufacturer, such as Septentrio; %2 is a base mode, such as survey-in</extracomment>
             <translation>[Ḋėṫėċṫėḋ %1 ŕėċėıv̇ėŕ ḋǒėŝ ńǒṫ ŝũṗṗǒŕṫ %2__________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="152" />
+            <location filename="../src/GPS/Core/Common/GPSReceiverConfig.cc" line="140" />
             <source>Detected %1 receiver: %2</source>
             <extracomment>%1 is a receiver manufacturer; %2 explains the unsupported request</extracomment>
             <translation>[Ḋėṫėċṫėḋ %1 ŕėċėıv̇ėŕ: %2______]</translation>
@@ -9007,49 +9064,49 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>GPSReceiverConnectionPolicy</name>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="70" />
+            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="68" />
             <source>Disconnect the current receiver before connecting another.</source>
             <translation>[Ḋıŝċǒńńėċṫ ṫħė ċũŕŕėńṫ ŕėċėıv̇ėŕ ƀėƒǒŕė ċǒńńėċṫıńġ ȧńǒṫħėŕ.__________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="181" />
+            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="178" />
             <source>Waiting for the receiver on USB.</source>
             <translation>[Ẇȧıṫıńġ ƒǒŕ ṫħė ŕėċėıv̇ėŕ ǒń ŨŜƁ._________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="184" />
+            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="181" />
             <source>Waiting for the receiver on %1.</source>
             <extracomment>%1 is a serial device, such as /dev/ttyACM0 or COM3</extracomment>
             <translation>[Ẇȧıṫıńġ ƒǒŕ ṫħė ŕėċėıv̇ėŕ ǒń %1.________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="233" />
-            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="332" />
+            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="229" />
+            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="327" />
             <source>Select a receiver type before connecting.</source>
             <translation>[Ŝėĺėċṫ ȧ ŕėċėıv̇ėŕ ṫẏṗė ƀėƒǒŕė ċǒńńėċṫıńġ.____________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="241" />
+            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="237" />
             <source>Enter the receiver's TCP host and port.</source>
             <translation>[Ėńṫėŕ ṫħė ŕėċėıv̇ėŕ'ŝ ṪĊṖ ħǒŝṫ ȧńḋ ṗǒŕṫ.___________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="250" />
+            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="245" />
             <source>A configured base needs a serial or TCP connection. UDP only receives data.</source>
             <translation>[Ȧ ċǒńƒıġũŕėḋ ƀȧŝė ńėėḋŝ ȧ ŝėŕıȧĺ ǒŕ ṪĊṖ ċǒńńėċṫıǒń. ŨḊṖ ǒńĺẏ ŕėċėıv̇ėŝ ḋȧṫȧ._____________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="254" />
+            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="249" />
             <source>Enter the UDP port that receives the data.</source>
             <translation>[Ėńṫėŕ ṫħė ŨḊṖ ṗǒŕṫ ṫħȧṫ ŕėċėıv̇ėŝ ṫħė ḋȧṫȧ.____________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="262" />
+            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="257" />
             <source>Select an available serial device that is not a bootloader.</source>
             <translation>[Ŝėĺėċṫ ȧń ȧv̇ȧıĺȧƀĺė ŝėŕıȧĺ ḋėv̇ıċė ṫħȧṫ ıŝ ńǒṫ ȧ ƀǒǒṫĺǒȧḋėŕ._________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="273" />
+            <location filename="../src/GPS/Receiver/GPSReceiverConnectionPolicy.cc" line="268" />
             <source>The selected serial device is already in use.</source>
             <translation>[Ṫħė ŝėĺėċṫėḋ ŝėŕıȧĺ ḋėv̇ıċė ıŝ ȧĺŕėȧḋẏ ıń ũŝė._____________]</translation>
         </message>
@@ -9266,7 +9323,7 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>GPSTransport</name>
         <message>
-            <location filename="../src/GPS/Core/Transport/TCPGPSTransport.cc" line="20" />
+            <location filename="../src/GPS/Core/Transport/TCPGPSTransport.cc" line="21" />
             <source>Receiver connection timed out</source>
             <translation>[Ŕėċėıv̇ėŕ ċǒńńėċṫıǒń ṫım̃ėḋ ǒũṫ_________]</translation>
         </message>
@@ -9320,17 +9377,17 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>GeoFenceController</name>
         <message>
-            <location filename="../src/MissionManager/GeoFenceController.cc" line="145" />
+            <location filename="../src/MissionManager/GeoFenceController.cc" line="135" />
             <source>GeoFence supports version %1</source>
             <translation>[ĠėǒƑėńċė ŝũṗṗǒŕṫŝ v̇ėŕŝıǒń %1________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/GeoFenceController.cc" line="152" />
+            <location filename="../src/MissionManager/GeoFenceController.cc" line="142" />
             <source>GeoFence polygon not stored as object</source>
             <translation>[ĠėǒƑėńċė ṗǒĺẏġǒń ńǒṫ ŝṫǒŕėḋ ȧŝ ǒƀĵėċṫ___________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/GeoFenceController.cc" line="166" />
+            <location filename="../src/MissionManager/GeoFenceController.cc" line="156" />
             <source>GeoFence circle not stored as object</source>
             <translation>[ĠėǒƑėńċė ċıŕċĺė ńǒṫ ŝṫǒŕėḋ ȧŝ ǒƀĵėċṫ___________]</translation>
         </message>
@@ -9338,105 +9395,45 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>GeoFenceManager</name>
         <message>
-            <location filename="../src/MissionManager/GeoFenceManager.cc" line="149" />
+            <location filename="../src/MissionManager/GeoFenceManager.cc" line="146" />
             <source>GeoFence load: Vertex count change mid-polygon - actual:expected</source>
             <translation>[ĠėǒƑėńċė ĺǒȧḋ: V̇ėŕṫėẋ ċǒũńṫ ċħȧńġė m̃ıḋ-ṗǒĺẏġǒń - ȧċṫũȧĺ:ėẋṗėċṫėḋ___________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/GeoFenceManager.cc" line="153" />
+            <location filename="../src/MissionManager/GeoFenceManager.cc" line="151" />
             <source>GeoFence load: Polygon type changed before last load complete - actual:expected</source>
             <translation>[ĠėǒƑėńċė ĺǒȧḋ: Ṗǒĺẏġǒń ṫẏṗė ċħȧńġėḋ ƀėƒǒŕė ĺȧŝṫ ĺǒȧḋ ċǒm̃ṗĺėṫė - ȧċṫũȧĺ:ėẋṗėċṫėḋ_______________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/GeoFenceManager.cc" line="167" />
+            <location filename="../src/MissionManager/GeoFenceManager.cc" line="164" />
             <source>GeoFence load: Incomplete polygon loaded</source>
             <translation>[ĠėǒƑėńċė ĺǒȧḋ: İńċǒm̃ṗĺėṫė ṗǒĺẏġǒń ĺǒȧḋėḋ____________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/GeoFenceManager.cc" line="177" />
+            <location filename="../src/MissionManager/GeoFenceManager.cc" line="173" />
             <source>GeoFence load: Unsupported command %1</source>
             <translation>[ĠėǒƑėńċė ĺǒȧḋ: Ũńŝũṗṗǒŕṫėḋ ċǒm̃m̃ȧńḋ %1__________]</translation>
         </message>
     </context>
     <context>
-        <name>GeoFenceMapVisuals</name>
-        <message>
-            <location filename="../src/PlanView/GeoFenceMapVisuals.qml" line="160" />
-            <source>B</source>
-            <comment>Breach Return Point item indicator</comment>
-            <translation>[Ɓ_]</translation>
-        </message>
-    </context>
-    <context>
-        <name>GeoJson</name>
-        <message>
-            <location filename="../src/Utilities/Geo/Formats/GeoJsonHelper.cc" line="66" />
-            <source>File not found: %1</source>
-            <translation>[Ƒıĺė ńǒṫ ƒǒũńḋ: %1____]</translation>
-        </message>
-        <message>
-            <location filename="../src/Utilities/Geo/Formats/GeoJsonHelper.cc" line="72" />
-            <source>Unable to open file: %1 error: %2</source>
-            <translation>[Ũńȧƀĺė ṫǒ ǒṗėń ƒıĺė: %1 ėŕŕǒŕ: %2_______]</translation>
-        </message>
-        <message>
-            <location filename="../src/Utilities/Geo/Formats/GeoJsonHelper.cc" line="99" />
-            <source>No shapes found in GeoJson file.</source>
-            <translation>[Ńǒ ŝħȧṗėŝ ƒǒũńḋ ıń ĠėǒĴŝǒń ƒıĺė._________]</translation>
-        </message>
-        <message>
-            <location filename="../src/Utilities/Geo/Formats/GeoJsonHelper.cc" line="122" />
-            <source>No supported type found in GeoJson file.</source>
-            <translation>[Ńǒ ŝũṗṗǒŕṫėḋ ṫẏṗė ƒǒũńḋ ıń ĠėǒĴŝǒń ƒıĺė.____________]</translation>
-        </message>
-        <message>
-            <location filename="../src/Utilities/Geo/Formats/GeoJsonHelper.cc" line="140" />
-            <source>No polygon data found in GeoJson file.</source>
-            <translation>[Ńǒ ṗǒĺẏġǒń ḋȧṫȧ ƒǒũńḋ ıń ĠėǒĴŝǒń ƒıĺė.___________]</translation>
-        </message>
-        <message>
-            <location filename="../src/Utilities/Geo/Formats/GeoJsonHelper.cc" line="163" />
-            <source>No polygon found in GeoJson file.</source>
-            <translation>[Ńǒ ṗǒĺẏġǒń ƒǒũńḋ ıń ĠėǒĴŝǒń ƒıĺė._________]</translation>
-        </message>
-        <message>
-            <location filename="../src/Utilities/Geo/Formats/GeoJsonHelper.cc" line="181" />
-            <source>No polyline data found in GeoJson file.</source>
-            <translation>[Ńǒ ṗǒĺẏĺıńė ḋȧṫȧ ƒǒũńḋ ıń ĠėǒĴŝǒń ƒıĺė.___________]</translation>
-        </message>
-        <message>
-            <location filename="../src/Utilities/Geo/Formats/GeoJsonHelper.cc" line="204" />
-            <source>No polyline found in GeoJson file.</source>
-            <translation>[Ńǒ ṗǒĺẏĺıńė ƒǒũńḋ ıń ĠėǒĴŝǒń ƒıĺė.__________]</translation>
-        </message>
-    </context>
-    <context>
         <name>GeoJsonHelper</name>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/GeoJsonHelper.cc" line="24" />
-            <source>GeoJson file load failed. %1</source>
-            <translation>[ĠėǒĴŝǒń ƒıĺė ĺǒȧḋ ƒȧıĺėḋ. %1_______]</translation>
-        </message>
-        <message>
-            <location filename="../src/Utilities/Geo/Formats/GeoJsonHelper.cc" line="211" />
-            <location filename="../src/Utilities/Geo/Formats/GeoJsonHelper.cc" line="253" />
+            <location filename="../src/Utilities/Parsing/Json/JsonParsing.cc" line="67" />
             <source>value for coordinate is not array</source>
             <translation>[v̇ȧĺũė ƒǒŕ ċǒǒŕḋıńȧṫė ıŝ ńǒṫ ȧŕŕȧẏ__________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/GeoJsonHelper.cc" line="218" />
-            <location filename="../src/Utilities/Geo/Formats/GeoJsonHelper.cc" line="260" />
+            <location filename="../src/Utilities/Parsing/Json/JsonParsing.cc" line="74" />
             <source>Coordinate array must contain %1 values</source>
             <translation>[Ċǒǒŕḋıńȧṫė ȧŕŕȧẏ m̃ũŝṫ ċǒńṫȧıń %1 v̇ȧĺũėŝ___________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/GeoJsonHelper.cc" line="225" />
-            <location filename="../src/Utilities/Geo/Formats/GeoJsonHelper.cc" line="267" />
+            <location filename="../src/Utilities/Parsing/Json/JsonParsing.cc" line="81" />
             <source>Coordinate array may only contain double values, found: %1</source>
             <translation>[Ċǒǒŕḋıńȧṫė ȧŕŕȧẏ m̃ȧẏ ǒńĺẏ ċǒńṫȧıń ḋǒũƀĺė v̇ȧĺũėŝ, ƒǒũńḋ: %1________________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/GeoJsonHelper.cc" line="299" />
+            <location filename="../src/Utilities/Parsing/Json/JsonParsing.cc" line="110" />
             <source>value for coordinate array is not array</source>
             <translation>[v̇ȧĺũė ƒǒŕ ċǒǒŕḋıńȧṫė ȧŕŕȧẏ ıŝ ńǒṫ ȧŕŕȧẏ____________]</translation>
         </message>
@@ -9457,12 +9454,12 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>GeoMapFWLandingPatternVisual</name>
         <message>
-            <location filename="../src/GeoMap/GeoMapFWLandingPatternVisual.qml" line="147" />
+            <location filename="../src/GeoMap/GeoMapFWLandingPatternVisual.qml" line="145" />
             <source>Landing Area</source>
             <translation>[Ĺȧńḋıńġ Ȧŕėȧ____]</translation>
         </message>
         <message>
-            <location filename="../src/GeoMap/GeoMapFWLandingPatternVisual.qml" line="165" />
+            <location filename="../src/GeoMap/GeoMapFWLandingPatternVisual.qml" line="163" />
             <source>Glide Slope</source>
             <translation>[Ġĺıḋė Ŝĺǒṗė____]</translation>
         </message>
@@ -9470,7 +9467,7 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>GeoMapGeoFenceVisuals</name>
         <message>
-            <location filename="../src/GeoMap/GeoMapGeoFenceVisuals.qml" line="104" />
+            <location filename="../src/GeoMap/GeoMapGeoFenceVisuals.qml" line="103" />
             <source>B</source>
             <comment>Breach Return Point item indicator</comment>
             <translation>[Ɓ_]</translation>
@@ -9479,12 +9476,12 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>GeoMapLandingPatternVisuals</name>
         <message>
-            <location filename="../src/GeoMap/GeoMapLandingPatternVisuals.qml" line="100" />
+            <location filename="../src/GeoMap/GeoMapLandingPatternVisuals.qml" line="97" />
             <source>Loiter</source>
             <translation>[Ĺǒıṫėŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/GeoMap/GeoMapLandingPatternVisuals.qml" line="100" />
+            <location filename="../src/GeoMap/GeoMapLandingPatternVisuals.qml" line="97" />
             <source>Approach</source>
             <translation>[Ȧṗṗŕǒȧċħ___]</translation>
         </message>
@@ -9492,79 +9489,132 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>GeoMapPolygonVisuals</name>
         <message>
-            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="340" />
+            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="300" />
             <source>Basic</source>
             <translation>[Ɓȧŝıċ__]</translation>
         </message>
         <message>
-            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="347" />
+            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="307" />
             <source>Circular</source>
             <translation>[Ċıŕċũĺȧŕ___]</translation>
         </message>
         <message>
-            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="354" />
+            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="314" />
             <source>Done Tracing</source>
             <translation>[Ḋǒńė Ṫŕȧċıńġ____]</translation>
         </message>
         <message>
-            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="354" />
+            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="314" />
             <source>Trace</source>
             <translation>[Ṫŕȧċė__]</translation>
         </message>
         <message>
-            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="360" />
+            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="320" />
             <source>Load KML/SHP...</source>
             <translation>[Ĺǒȧḋ ĶM̃Ĺ/ŜĦṖ...____]</translation>
         </message>
         <message>
-            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="366" />
+            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="326" />
             <source>Click in the map to add vertices. Click 'Done Tracing' when finished.</source>
             <translation>[Ċĺıċķ ıń ṫħė m̃ȧṗ ṫǒ ȧḋḋ v̇ėŕṫıċėŝ. Ċĺıċķ 'Ḋǒńė Ṫŕȧċıńġ' ẇħėń ƒıńıŝħėḋ.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="367" />
+            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="327" />
             <source>Polygon Tools</source>
             <translation>[Ṗǒĺẏġǒń Ṫǒǒĺŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="375" />
+            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="333" />
             <source>Select Polygon File</source>
             <translation>[Ŝėĺėċṫ Ṗǒĺẏġǒń Ƒıĺė______]</translation>
         </message>
         <message>
-            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="395" />
+            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="353" />
             <source>Remove vertex</source>
             <translation>[Ŕėm̃ǒv̇ė v̇ėŕṫėẋ____]</translation>
         </message>
         <message>
-            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="406" />
+            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="364" />
             <source>Set radius...</source>
             <translation>[Ŝėṫ ŕȧḋıũŝ...___]</translation>
         </message>
         <message>
-            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="413" />
+            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="371" />
             <source>Edit position...</source>
             <translation>[Ėḋıṫ ṗǒŝıṫıǒń...____]</translation>
         </message>
         <message>
-            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="437" />
+            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="395" />
             <source>Edit Vertex Position</source>
             <translation>[Ėḋıṫ V̇ėŕṫėẋ Ṗǒŝıṫıǒń______]</translation>
         </message>
         <message>
-            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="460" />
+            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="418" />
             <source>Edit Center Position</source>
             <translation>[Ėḋıṫ Ċėńṫėŕ Ṗǒŝıṫıǒń______]</translation>
         </message>
         <message>
-            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="482" />
+            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="440" />
             <source>Set Radius</source>
             <translation>[Ŝėṫ Ŕȧḋıũŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="502" />
+            <location filename="../src/GeoMap/GeoMapPolygonVisuals.qml" line="460" />
             <source>Enter circle radius.</source>
             <translation>[Ėńṫėŕ ċıŕċĺė ŕȧḋıũŝ.______]</translation>
+        </message>
+    </context>
+    <context>
+        <name>GeoMapPolylineVisuals</name>
+        <message>
+            <location filename="../src/GeoMap/GeoMapPolylineVisuals.qml" line="190" />
+            <source>Basic</source>
+            <translation>[Ɓȧŝıċ__]</translation>
+        </message>
+        <message>
+            <location filename="../src/GeoMap/GeoMapPolylineVisuals.qml" line="197" />
+            <source>Done Tracing</source>
+            <translation>[Ḋǒńė Ṫŕȧċıńġ____]</translation>
+        </message>
+        <message>
+            <location filename="../src/GeoMap/GeoMapPolylineVisuals.qml" line="197" />
+            <source>Trace</source>
+            <translation>[Ṫŕȧċė__]</translation>
+        </message>
+        <message>
+            <location filename="../src/GeoMap/GeoMapPolylineVisuals.qml" line="203" />
+            <source>Load KML/SHP...</source>
+            <translation>[Ĺǒȧḋ ĶM̃Ĺ/ŜĦṖ...____]</translation>
+        </message>
+        <message>
+            <location filename="../src/GeoMap/GeoMapPolylineVisuals.qml" line="209" />
+            <source>Click in the map to add vertices. Click 'Done Tracing' when finished.</source>
+            <translation>[Ċĺıċķ ıń ṫħė m̃ȧṗ ṫǒ ȧḋḋ v̇ėŕṫıċėŝ. Ċĺıċķ 'Ḋǒńė Ṫŕȧċıńġ' ẇħėń ƒıńıŝħėḋ.___________________]</translation>
+        </message>
+        <message>
+            <location filename="../src/GeoMap/GeoMapPolylineVisuals.qml" line="210" />
+            <source>Polyline Tools</source>
+            <translation>[Ṗǒĺẏĺıńė Ṫǒǒĺŝ_____]</translation>
+        </message>
+        <message>
+            <location filename="../src/GeoMap/GeoMapPolylineVisuals.qml" line="216" />
+            <source>Select Polyline File</source>
+            <translation>[Ŝėĺėċṫ Ṗǒĺẏĺıńė Ƒıĺė______]</translation>
+        </message>
+        <message>
+            <location filename="../src/GeoMap/GeoMapPolylineVisuals.qml" line="234" />
+            <source>Remove vertex</source>
+            <translation>[Ŕėm̃ǒv̇ė v̇ėŕṫėẋ____]</translation>
+        </message>
+        <message>
+            <location filename="../src/GeoMap/GeoMapPolylineVisuals.qml" line="241" />
+            <source>Edit position...</source>
+            <translation>[Ėḋıṫ ṗǒŝıṫıǒń...____]</translation>
+        </message>
+        <message>
+            <location filename="../src/GeoMap/GeoMapPolylineVisuals.qml" line="261" />
+            <source>Edit Vertex Position</source>
+            <translation>[Ėḋıṫ V̇ėŕṫėẋ Ṗǒŝıṫıǒń______]</translation>
         </message>
     </context>
     <context>
@@ -9574,6 +9624,14 @@ V̇ṪǑĹ__]</translation>
             <source>R</source>
             <comment>rally point map item label</comment>
             <translation>[Ŕ_]</translation>
+        </message>
+    </context>
+    <context>
+        <name>GeoMapStructureScanVisual</name>
+        <message>
+            <location filename="../src/GeoMap/GeoMapStructureScanVisual.qml" line="191" />
+            <source>Entry/Exit</source>
+            <translation>[Ėńṫŕẏ/Ėẋıṫ___]</translation>
         </message>
     </context>
     <context>
@@ -9593,164 +9651,172 @@ V̇ṪǑĹ__]</translation>
         </message>
     </context>
     <context>
+        <name>GeoMapView</name>
+        <message>
+            <location filename="../src/GeoMap/GeoMapView.qml" line="220" />
+            <source>Specify Position</source>
+            <translation>[Ŝṗėċıƒẏ Ṗǒŝıṫıǒń_____]</translation>
+        </message>
+    </context>
+    <context>
         <name>GeoTagController</name>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="211" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="215" />
             <source>Empty Filename.</source>
             <translation>[Ėm̃ṗṫẏ Ƒıĺėńȧm̃ė._____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="217" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="221" />
             <source>Invalid Filename.</source>
             <translation>[İńv̇ȧĺıḋ Ƒıĺėńȧm̃ė._____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="234" />
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="240" />
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="265" />
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="271" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="238" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="244" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="269" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="275" />
             <source>Invalid Directory.</source>
             <translation>[İńv̇ȧĺıḋ Ḋıŕėċṫǒŕẏ.______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="252" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="256" />
             <source>Images have already been tagged. Existing images will be removed.</source>
             <translation>[İm̃ȧġėŝ ħȧv̇ė ȧĺŕėȧḋẏ ƀėėń ṫȧġġėḋ. Ėẋıŝṫıńġ ım̃ȧġėŝ ẇıĺĺ ƀė ŕėm̃ǒv̇ėḋ.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="285" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="289" />
             <source>The save folder already contains images.</source>
             <translation>[Ṫħė ŝȧv̇ė ƒǒĺḋėŕ ȧĺŕėȧḋẏ ċǒńṫȧıńŝ ım̃ȧġėŝ.____________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="361" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="365" />
             <source>Please select an image directory.</source>
             <translation>[Ṗĺėȧŝė ŝėĺėċṫ ȧń ım̃ȧġė ḋıŕėċṫǒŕẏ.__________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="366" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="370" />
             <source>Please select a log file.</source>
             <translation>[Ṗĺėȧŝė ŝėĺėċṫ ȧ ĺǒġ ƒıĺė._______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="371" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="375" />
             <source>Cannot find the image directory.</source>
             <translation>[Ċȧńńǒṫ ƒıńḋ ṫħė ım̃ȧġė ḋıŕėċṫǒŕẏ._________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="406" />
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="412" />
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="518" />
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="643" />
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="736" />
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="959" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="410" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="416" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="521" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="642" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="731" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="946" />
             <source>Tagging cancelled</source>
             <translation>[Ṫȧġġıńġ ċȧńċėĺĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="475" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="479" />
             <source>%1 image(s) failed to tag</source>
             <translation>[%1 ım̃ȧġė(ŝ) ƒȧıĺėḋ ṫǒ ṫȧġ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="545" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="547" />
             <source>Could not read EXIF timestamp</source>
             <translation>[Ċǒũĺḋ ńǒṫ ŕėȧḋ ĖẊİƑ ṫım̃ėŝṫȧm̃ṗ_________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="551" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="553" />
             <source>Could not read EXIF data from any images</source>
             <translation>[Ċǒũĺḋ ńǒṫ ŕėȧḋ ĖẊİƑ ḋȧṫȧ ƒŕǒm̃ ȧńẏ ım̃ȧġėŝ____________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="663" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="662" />
             <source>All images failed to tag</source>
             <translation>[Ȧĺĺ ım̃ȧġėŝ ƒȧıĺėḋ ṫǒ ṫȧġ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="697" />
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="714" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="694" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="710" />
             <source>The image directory doesn't contain supported images. Supported formats: JPEG, TIFF, DNG</source>
             <translation>[Ṫħė ım̃ȧġė ḋıŕėċṫǒŕẏ ḋǒėŝń'ṫ ċǒńṫȧıń ŝũṗṗǒŕṫėḋ ım̃ȧġėŝ. Ŝũṗṗǒŕṫėḋ ƒǒŕm̃ȧṫŝ: ĴṖĖĠ, ṪİƑƑ, ḊŃĠ_________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="743" />
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="966" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="738" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="953" />
             <source>Geotagging failed. Couldn't open image: %1</source>
             <translation>[Ġėǒṫȧġġıńġ ƒȧıĺėḋ. Ċǒũĺḋń'ṫ ǒṗėń ım̃ȧġė: %1___________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="749" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="744" />
             <source>Geotagging failed. Couldn't extract time from image: %1</source>
             <translation>[Ġėǒṫȧġġıńġ ƒȧıĺėḋ. Ċǒũĺḋń'ṫ ėẋṫŕȧċṫ ṫım̃ė ƒŕǒm̃ ım̃ȧġė: %1_______________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="764" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="759" />
             <source>Geotagging failed. Couldn't open log file.</source>
             <translation>[Ġėǒṫȧġġıńġ ƒȧıĺėḋ. Ċǒũĺḋń'ṫ ǒṗėń ĺǒġ ƒıĺė.____________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="770" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="765" />
             <source>Geotagging failed. Log file is empty.</source>
             <translation>[Ġėǒṫȧġġıńġ ƒȧıĺėḋ. Ĺǒġ ƒıĺė ıŝ ėm̃ṗṫẏ.__________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="788" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="783" />
             <source>Geotagging failed. Couldn't read log file.</source>
             <translation>[Ġėǒṫȧġġıńġ ƒȧıĺėḋ. Ċǒũĺḋń'ṫ ŕėȧḋ ĺǒġ ƒıĺė.____________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="823" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="818" />
             <source>Log parsing failed</source>
             <translation>[Ĺǒġ ṗȧŕŝıńġ ƒȧıĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="847" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="840" />
             <source>Calibration failed: No triggers or images available.</source>
             <translation>[Ċȧĺıƀŕȧṫıǒń ƒȧıĺėḋ: Ńǒ ṫŕıġġėŕŝ ǒŕ ım̃ȧġėŝ ȧv̇ȧıĺȧƀĺė._______________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="870" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="860" />
             <source>No matching trigger</source>
             <translation>[Ńǒ m̃ȧṫċħıńġ ṫŕıġġėŕ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="876" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="866" />
             <source>Calibration failed: No matching triggers found for images.</source>
             <translation>[Ċȧĺıƀŕȧṫıǒń ƒȧıĺėḋ: Ńǒ m̃ȧṫċħıńġ ṫŕıġġėŕŝ ƒǒũńḋ ƒǒŕ ım̃ȧġėŝ._________________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="887" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="877" />
             <source>Geotagging failed. Insufficient disk space. Need approximately %1 MB.</source>
             <translation>[Ġėǒṫȧġġıńġ ƒȧıĺėḋ. İńŝũƒƒıċıėńṫ ḋıŝķ ŝṗȧċė. Ńėėḋ ȧṗṗŕǒẋım̃ȧṫėĺẏ %1 M̃Ɓ.____________________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="893" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="882" />
             <source>Geotagging failed. Couldn't create output directory: %1</source>
             <translation>[Ġėǒṫȧġġıńġ ƒȧıĺėḋ. Ċǒũĺḋń'ṫ ċŕėȧṫė ǒũṫṗũṫ ḋıŕėċṫǒŕẏ: %1_______________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="912" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="901" />
             <source>Geotagging failed. Requesting image #%1, but only %2 images present.</source>
             <translation>[Ġėǒṫȧġġıńġ ƒȧıĺėḋ. Ŕėq̈ũėŝṫıńġ ım̃ȧġė #%1, ƀũṫ ǒńĺẏ %2 ım̃ȧġėŝ ṗŕėŝėńṫ.__________________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="918" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="906" />
             <source>Geotagging failed. Requesting trigger #%1, but only %2 triggers present.</source>
             <translation>[Ġėǒṫȧġġıńġ ƒȧıĺėḋ. Ŕėq̈ũėŝṫıńġ ṫŕıġġėŕ #%1, ƀũṫ ǒńĺẏ %2 ṫŕıġġėŕŝ ṗŕėŝėńṫ.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="976" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="963" />
             <source>Geotagging failed. Couldn't write EXIF to image: %1</source>
             <translation>[Ġėǒṫȧġġıńġ ƒȧıĺėḋ. Ċǒũĺḋń'ṫ ẇŕıṫė ĖẊİƑ ṫǒ ım̃ȧġė: %1______________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="982" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="969" />
             <source>Geotagging failed. Couldn't save image: %1</source>
             <translation>[Ġėǒṫȧġġıńġ ƒȧıĺėḋ. Ċǒũĺḋń'ṫ ŝȧv̇ė ım̃ȧġė: %1___________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="376" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagController.cc" line="380" />
             <source>Cannot find the save directory.</source>
             <translation>[Ċȧńńǒṫ ƒıńḋ ṫħė ŝȧv̇ė ḋıŕėċṫǒŕẏ._________]</translation>
         </message>
@@ -9758,27 +9824,27 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>GeoTagImageModel</name>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagImageModel.cc" line="149" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagImageModel.cc" line="142" />
             <source>Pending</source>
             <translation>[Ṗėńḋıńġ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagImageModel.cc" line="151" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagImageModel.cc" line="144" />
             <source>Processing</source>
             <translation>[Ṗŕǒċėŝŝıńġ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagImageModel.cc" line="153" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagImageModel.cc" line="146" />
             <source>Tagged</source>
             <translation>[Ṫȧġġėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagImageModel.cc" line="155" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagImageModel.cc" line="148" />
             <source>Skipped</source>
             <translation>[Ŝķıṗṗėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagImageModel.cc" line="157" />
+            <location filename="../src/AnalyzeView/GeoTag/GeoTagImageModel.cc" line="150" />
             <source>Failed</source>
             <translation>[Ƒȧıĺėḋ__]</translation>
         </message>
@@ -9825,23 +9891,18 @@ V̇ṪǑĹ__]</translation>
         </message>
         <message>
             <location filename="../src/AnalyzeView/GeoTag/GeoTagPage.qml" line="158" />
-            <source>All Files (*)</source>
-            <translation>[Ȧĺĺ Ƒıĺėŝ (*)___]</translation>
+            <source>Flight logs</source>
+            <translation>[Ƒĺıġħṫ ĺǒġŝ____]</translation>
         </message>
         <message>
             <location filename="../src/AnalyzeView/GeoTag/GeoTagPage.qml" line="158" />
-            <source>Flight logs (*.ulg *.bin)</source>
-            <translation>[Ƒĺıġħṫ ĺǒġŝ (*.ũĺġ *.ƀıń)______]</translation>
+            <source>ULog</source>
+            <translation>[ŨĹǒġ_]</translation>
         </message>
         <message>
             <location filename="../src/AnalyzeView/GeoTag/GeoTagPage.qml" line="158" />
-            <source>ULog (*.ulg)</source>
-            <translation>[ŨĹǒġ (*.ũĺġ)__]</translation>
-        </message>
-        <message>
-            <location filename="../src/AnalyzeView/GeoTag/GeoTagPage.qml" line="158" />
-            <source>DataFlash (*.bin)</source>
-            <translation>[ḊȧṫȧƑĺȧŝħ (*.ƀıń)____]</translation>
+            <source>DataFlash</source>
+            <translation>[ḊȧṫȧƑĺȧŝħ___]</translation>
         </message>
         <message>
             <location filename="../src/AnalyzeView/GeoTag/GeoTagPage.qml" line="169" />
@@ -9948,7 +10009,7 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>GimbalController</name>
         <message>
-            <location filename="../src/Gimbal/GimbalController.cc" line="515" />
+            <location filename="../src/Gimbal/GimbalController.cc" line="491" />
             <source>Gimbal control unavailable. The gimbal can only identify a ground station with a system ID from 1 to 255, but this one uses ID %1. Change MAVLink System ID in Application Settings &gt; Telemetry to 255 or lower to control the gimbal.</source>
             <translation>[Ġım̃ƀȧĺ ċǒńṫŕǒĺ ũńȧv̇ȧıĺȧƀĺė. Ṫħė ġım̃ƀȧĺ ċȧń ǒńĺẏ ıḋėńṫıƒẏ ȧ ġŕǒũńḋ ŝṫȧṫıǒń ẇıṫħ ȧ ŝẏŝṫėm̃ İḊ ƒŕǒm̃ 1 ṫǒ 255, ƀũṫ ṫħıŝ ǒńė ũŝėŝ İḊ %1. Ċħȧńġė M̃ȦV̇Ĺıńķ Ŝẏŝṫėm̃ İḊ ıń Ȧṗṗĺıċȧṫıǒń Ŝėṫṫıńġŝ &gt; Ṫėĺėm̃ėṫŕẏ ṫǒ 255 ǒŕ ĺǒẇėŕ ṫǒ ċǒńṫŕǒĺ ṫħė ġım̃ƀȧĺ._____________________________________________________________]</translation>
         </message>
@@ -10129,37 +10190,37 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>GstVideoReceiver</name>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/GstReceiverWorker.cc" line="122" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/GstReceiverWorker.cc" line="119" />
             <source>Unable to record video: the video stream has stopped.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŕėċǒŕḋ v̇ıḋėǒ: ṫħė v̇ıḋėǒ ŝṫŕėȧm̃ ħȧŝ ŝṫǒṗṗėḋ._______________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/GstReceiverWorker.cc" line="287" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/GstReceiverWorker.cc" line="280" />
             <source>The video decoder gave no picture for %1 s.</source>
             <translation>[Ṫħė v̇ıḋėǒ ḋėċǒḋėŕ ġȧv̇ė ńǒ ṗıċṫũŕė ƒǒŕ %1 ŝ.___________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/GstReceiverWorker.cc" line="296" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/GstReceiverWorker.cc" line="287" />
             <source>No video received for %1 s.</source>
             <translation>[Ńǒ v̇ıḋėǒ ŕėċėıv̇ėḋ ƒǒŕ %1 ŝ._______]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/GstReceiverWorker.cc" line="358" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/GstReceiverWorker.cc" line="347" />
             <source>Unable to decode the video: %1</source>
             <translation>[Ũńȧƀĺė ṫǒ ḋėċǒḋė ṫħė v̇ıḋėǒ: %1________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/GstReceiverWorker.cc" line="387" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/GstReceiverWorker.cc" line="375" />
             <source>Video recording failed: %1</source>
             <translation>[V̇ıḋėǒ ŕėċǒŕḋıńġ ƒȧıĺėḋ: %1_______]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/GstVideoReceiver.cc" line="201" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/GstVideoReceiver.cc" line="196" />
             <source>The video decoder or recorder stopped responding. Restart %1 to get video working again.</source>
             <translation>[Ṫħė v̇ıḋėǒ ḋėċǒḋėŕ ǒŕ ŕėċǒŕḋėŕ ŝṫǒṗṗėḋ ŕėŝṗǒńḋıńġ. Ŕėŝṫȧŕṫ %1 ṫǒ ġėṫ v̇ıḋėǒ ẇǒŕķıńġ ȧġȧıń._________________________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/GstVideoReceiver.cc" line="291" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/GstVideoReceiver.cc" line="283" />
             <source>Unable to display video: the video sink could not be created.</source>
             <translation>[Ũńȧƀĺė ṫǒ ḋıŝṗĺȧẏ v̇ıḋėǒ: ṫħė v̇ıḋėǒ ŝıńķ ċǒũĺḋ ńǒṫ ƀė ċŕėȧṫėḋ._________________]</translation>
         </message>
@@ -10167,328 +10228,320 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>GuidedActionsController</name>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="24" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="23" />
             <source>EMERGENCY STOP</source>
             <translation>[ĖM̃ĖŔĠĖŃĊẎ ŜṪǑṖ_____]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="25" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="24" />
             <source>Arm</source>
             <translation>[Ȧŕm̃_]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="26" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="25" />
             <source>Arm (MV)</source>
             <translation>[Ȧŕm̃ (M̃V̇)__]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="28" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="27" />
             <source>Disarm</source>
             <translation>[Ḋıŝȧŕm̃__]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="29" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="28" />
             <source>Disarm (MV)</source>
             <translation>[Ḋıŝȧŕm̃ (M̃V̇)___]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="30" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="29" />
             <source>Return</source>
             <translation>[Ŕėṫũŕń__]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="31" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="30" />
             <source>Takeoff</source>
             <translation>[Ṫȧķėǒƒƒ__]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="32" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="31" />
             <source>Land</source>
             <translation>[Ĺȧńḋ_]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="33" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="32" />
             <source>Start Mission</source>
             <translation>[Ŝṫȧŕṫ M̃ıŝŝıǒń____]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="34" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="33" />
             <source>Start Mission (MV)</source>
             <translation>[Ŝṫȧŕṫ M̃ıŝŝıǒń (M̃V̇)_____]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="35" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="34" />
             <source>Continue Mission</source>
             <translation>[Ċǒńṫıńũė M̃ıŝŝıǒń_____]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="36" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="35" />
             <source>Resume FAILED</source>
             <translation>[Ŕėŝũm̃ė ƑȦİĹĖḊ____]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="37" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="36" />
             <source>Pause</source>
             <translation>[Ṗȧũŝė__]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="38" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="37" />
             <source>Pause (MV)</source>
             <translation>[Ṗȧũŝė (M̃V̇)__]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="39" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="38" />
             <source>Change Altitude</source>
             <translation>[Ċħȧńġė Ȧĺṫıṫũḋė_____]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="43" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="42" />
             <source>Orbit</source>
             <translation>[Ǒŕƀıṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="44" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="43" />
             <source>Land Abort</source>
             <translation>[Ĺȧńḋ Ȧƀǒŕṫ___]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="45" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="44" />
             <source>Set Waypoint</source>
             <translation>[Ŝėṫ Ẇȧẏṗǒıńṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="46" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="45" />
             <source>Go To Location</source>
             <translation>[Ġǒ Ṫǒ Ĺǒċȧṫıǒń____]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="49" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="48" />
             <source>Set Estimator Origin</source>
             <translation>[Ŝėṫ Ėŝṫım̃ȧṫǒŕ Ǒŕıġıń______]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="59" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="58" />
             <source>Takeoff and hold position</source>
             <translation>[Ṫȧķėǒƒƒ ȧńḋ ħǒĺḋ ṗǒŝıṫıǒń________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="60" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="59" />
             <source>Takeoff and start the current mission</source>
             <translation>[Ṫȧķėǒƒƒ ȧńḋ ŝṫȧŕṫ ṫħė ċũŕŕėńṫ m̃ıŝŝıǒń___________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="61" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="60" />
             <source>Takeoff and start the current mission for selected vehicles</source>
             <translation>[Ṫȧķėǒƒƒ ȧńḋ ŝṫȧŕṫ ṫħė ċũŕŕėńṫ m̃ıŝŝıǒń ƒǒŕ ŝėĺėċṫėḋ v̇ėħıċĺėŝ__________________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="62" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="61" />
             <source>Continue the mission from the current waypoint</source>
             <translation>[Ċǒńṫıńũė ṫħė m̃ıŝŝıǒń ƒŕǒm̃ ṫħė ċũŕŕėńṫ ẇȧẏṗǒıńṫ______________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="64" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="63" />
             <source>Land the vehicle at the current position</source>
             <translation>[Ĺȧńḋ ṫħė v̇ėħıċĺė ȧṫ ṫħė ċũŕŕėńṫ ṗǒŝıṫıǒń____________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="65" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="64" />
             <source>Return to the launch position of the vehicle</source>
             <translation>[Ŕėṫũŕń ṫǒ ṫħė ĺȧũńċħ ṗǒŝıṫıǒń ǒƒ ṫħė v̇ėħıċĺė_____________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="66" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="65" />
             <source>Change the altitude of the vehicle up or down</source>
             <translation>[Ċħȧńġė ṫħė ȧĺṫıṫũḋė ǒƒ ṫħė v̇ėħıċĺė ũṗ ǒŕ ḋǒẇń_____________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="67" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="66" />
             <source>Change the forward flight loiter radius</source>
             <translation>[Ċħȧńġė ṫħė ƒǒŕẇȧŕḋ ƒĺıġħṫ ĺǒıṫėŕ ŕȧḋıũŝ____________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="68" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="67" />
             <source>Change the maximum horizontal cruise speed</source>
             <translation>[Ċħȧńġė ṫħė m̃ȧẋım̃ũm̃ ħǒŕıżǒńṫȧĺ ċŕũıŝė ŝṗėėḋ_____________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="69" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="68" />
             <source>Change the equivalent airspeed setpoint</source>
             <translation>[Ċħȧńġė ṫħė ėq̈ũıv̇ȧĺėńṫ ȧıŕŝṗėėḋ ŝėṫṗǒıńṫ____________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="70" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="69" />
             <source>Move the vehicle to the specified location</source>
             <translation>[M̃ǒv̇ė ṫħė v̇ėħıċĺė ṫǒ ṫħė ŝṗėċıƒıėḋ ĺǒċȧṫıǒń_____________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="71" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="70" />
             <source>Adjust current waypoint to %1</source>
             <translation>[Ȧḋĵũŝṫ ċũŕŕėńṫ ẇȧẏṗǒıńṫ ṫǒ %1________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="72" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="71" />
             <source>Orbit the vehicle around the specified location</source>
             <translation>[Ǒŕƀıṫ ṫħė v̇ėħıċĺė ȧŕǒũńḋ ṫħė ŝṗėċıƒıėḋ ĺǒċȧṫıǒń______________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="73" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="72" />
             <source>Abort the landing sequence</source>
             <translation>[Ȧƀǒŕṫ ṫħė ĺȧńḋıńġ ŝėq̈ũėńċė________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="74" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="73" />
             <source>Pause at current position</source>
             <translation>[Ṗȧũŝė ȧṫ ċũŕŕėńṫ ṗǒŝıṫıǒń________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="75" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="74" />
             <source>Pause selected vehicles at their current position</source>
             <translation>[Ṗȧũŝė ŝėĺėċṫėḋ v̇ėħıċĺėŝ ȧṫ ṫħėıŕ ċũŕŕėńṫ ṗǒŝıṫıǒń_______________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="76" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="75" />
             <source>Make the specified location a Region Of Interest</source>
             <translation>[M̃ȧķė ṫħė ŝṗėċıƒıėḋ ĺǒċȧṫıǒń ȧ Ŕėġıǒń Ǒƒ İńṫėŕėŝṫ______________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="78" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="77" />
             <source>Make the specified location the estimator origin</source>
             <translation>[M̃ȧķė ṫħė ŝṗėċıƒıėḋ ĺǒċȧṫıǒń ṫħė ėŝṫım̃ȧṫǒŕ ǒŕıġıń_______________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="80" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="79" />
             <source>Set the vehicle heading towards the specified location</source>
             <translation>[Ŝėṫ ṫħė v̇ėħıċĺė ħėȧḋıńġ ṫǒẇȧŕḋŝ ṫħė ŝṗėċıƒıėḋ ĺǒċȧṫıǒń________________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="27" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="26" />
             <source>Force Arm</source>
             <translation>[Ƒǒŕċė Ȧŕm̃___]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="40" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="39" />
             <source>Change Loiter Radius</source>
             <translation>[Ċħȧńġė Ĺǒıṫėŕ Ŕȧḋıũŝ______]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="41" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="40" />
             <source>Change Max Ground Speed</source>
             <translation>[Ċħȧńġė M̃ȧẋ Ġŕǒũńḋ Ŝṗėėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="42" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="41" />
             <source>Change Airspeed</source>
             <translation>[Ċħȧńġė Ȧıŕŝṗėėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="47" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="46" />
             <source>ROI</source>
             <translation>[ŔǑİ_]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="48" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="47" />
             <source>Set Home</source>
             <translation>[Ŝėṫ Ħǒm̃ė__]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="50" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="49" />
             <source>Set Flight Mode</source>
             <translation>[Ŝėṫ Ƒĺıġħṫ M̃ǒḋė_____]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="51" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="50" />
             <source>Change Heading</source>
             <translation>[Ċħȧńġė Ħėȧḋıńġ_____]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="53" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="52" />
             <source>Arm the vehicle.</source>
             <translation>[Ȧŕm̃ ṫħė v̇ėħıċĺė._____]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="54" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="53" />
             <source>Arm selected vehicles.</source>
             <translation>[Ȧŕm̃ ŝėĺėċṫėḋ v̇ėħıċĺėŝ._______]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="55" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="54" />
             <source>WARNING: This will force arming of the vehicle bypassing any safety checks.</source>
             <translation>[ẆȦŔŃİŃĠ: Ṫħıŝ ẇıĺĺ ƒǒŕċė ȧŕm̃ıńġ ǒƒ ṫħė v̇ėħıċĺė ƀẏṗȧŝŝıńġ ȧńẏ ŝȧƒėṫẏ ċħėċķŝ.______________________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="56" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="55" />
             <source>Disarm the vehicle</source>
             <translation>[Ḋıŝȧŕm̃ ṫħė v̇ėħıċĺė______]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="57" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="56" />
             <source>Disarm selected vehicles.</source>
             <translation>[Ḋıŝȧŕm̃ ŝėĺėċṫėḋ v̇ėħıċĺėŝ.________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="58" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="57" />
             <source>WARNING: THIS WILL STOP ALL MOTORS. IF VEHICLE IS CURRENTLY IN THE AIR IT WILL CRASH.</source>
             <translation>[ẆȦŔŃİŃĠ: ṪĦİŜ ẆİĹĹ ŜṪǑṖ ȦĹĹ M̃ǑṪǑŔŜ. İƑ V̇ĖĦİĊĹĖ İŜ ĊŨŔŔĖŃṪĹẎ İŃ ṪĦĖ ȦİŔ İṪ ẆİĹĹ ĊŔȦŜĦ._______________________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="63" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="62" />
             <source>Upload of resume mission failed. Confirm to retry upload</source>
             <translation>[Ũṗĺǒȧḋ ǒƒ ŕėŝũm̃ė m̃ıŝŝıǒń ƒȧıĺėḋ. Ċǒńƒıŕm̃ ṫǒ ŕėṫŕẏ ũṗĺǒȧḋ________________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="77" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="76" />
             <source>Set vehicle home as the specified location. This will affect Return to Home position</source>
             <translation>[Ŝėṫ v̇ėħıċĺė ħǒm̃ė ȧŝ ṫħė ŝṗėċıƒıėḋ ĺǒċȧṫıǒń. Ṫħıŝ ẇıĺĺ ȧƒƒėċṫ Ŕėṫũŕń ṫǒ Ħǒm̃ė ṗǒŝıṫıǒń________________________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="79" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="78" />
             <source>Set the vehicle flight mode to %1</source>
             <translation>[Ŝėṫ ṫħė v̇ėħıċĺė ƒĺıġħṫ m̃ǒḋė ṫǒ %1_________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="202" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="201" />
             <source>_activeVehicle(%1) _vehicleArmed(%2) guidedModeSupported(%3) _vehicleUnderway(%4) _vehicleWasUnderway(%5) _vehicleInRTLMode(%6) pauseVehicleSupported(%7) _vehiclePaused(%8) _flightMode(%9) _visualItemsCount(%10) roiSupported(%11) orbitSupported(%12) _missionActive(%13) _hideROI(%14) _hideOrbit(%15)</source>
             <translation>[_ȧċṫıv̇ėV̇ėħıċĺė(%1) _v̇ėħıċĺėȦŕm̃ėḋ(%2) ġũıḋėḋM̃ǒḋėŜũṗṗǒŕṫėḋ(%3) _v̇ėħıċĺėŨńḋėŕẇȧẏ(%4) _v̇ėħıċĺėẆȧŝŨńḋėŕẇȧẏ(%5) _v̇ėħıċĺėİńŔṪĹM̃ǒḋė(%6) ṗȧũŝėV̇ėħıċĺėŜũṗṗǒŕṫėḋ(%7) _v̇ėħıċĺėṖȧũŝėḋ(%8) _ƒĺıġħṫM̃ǒḋė(%9) _v̇ıŝũȧĺİṫėm̃ŝĊǒũńṫ(%10) ŕǒıŜũṗṗǒŕṫėḋ(%11) ǒŕƀıṫŜũṗṗǒŕṫėḋ(%12) _m̃ıŝŝıǒńȦċṫıv̇ė(%13) _ħıḋėŔǑİ(%14) _ħıḋėǑŕƀıṫ(%15)_________________________________________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="213" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="212" />
             <source>Height (rel)</source>
             <translation>[Ħėıġħṫ (ŕėĺ)___]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="221" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="220" />
             <source>Airspeed</source>
             <translation>[Ȧıŕŝṗėėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="228" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="227" />
             <source>Speed</source>
             <translation>[Ŝṗėėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="238" />
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="246" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="237" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="245" />
             <source>Alt (rel)</source>
             <translation>[Ȧĺṫ (ŕėĺ)__]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="493" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="492" />
             <source>Smart RTL</source>
             <translation>[Ŝm̃ȧŕṫ ŔṪĹ___]</translation>
         </message>
         <message>
-            <location filename="../src/FlyView/GuidedActionsController.qml" line="716" />
+            <location filename="../src/FlyView/GuidedActionsController.qml" line="715" />
             <source>Internal error: unknown actionCode</source>
             <translation>[İńṫėŕńȧĺ ėŕŕǒŕ: ũńķńǒẇń ȧċṫıǒńĊǒḋė__________]</translation>
-        </message>
-    </context>
-    <context>
-        <name>HeightIndicator</name>
-        <message>
-            <location filename="../src/QmlControls/HeightIndicator.qml" line="13" />
-            <source>30 ft</source>
-            <translation>[30 ƒṫ_]</translation>
         </message>
     </context>
     <context>
@@ -10610,22 +10663,22 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>InstrumentValue</name>
         <message>
-            <location filename="../src/QmlControls/InstrumentValueData.cc" line="16" />
+            <location filename="../src/QmlControls/InstrumentValueData.cc" line="17" />
             <source>None</source>
             <translation>[Ńǒńė_]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/InstrumentValueData.cc" line="17" />
+            <location filename="../src/QmlControls/InstrumentValueData.cc" line="18" />
             <source>Color</source>
             <translation>[Ċǒĺǒŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/InstrumentValueData.cc" line="18" />
+            <location filename="../src/QmlControls/InstrumentValueData.cc" line="19" />
             <source>Opacity</source>
             <translation>[Ǒṗȧċıṫẏ__]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/InstrumentValueData.cc" line="19" />
+            <location filename="../src/QmlControls/InstrumentValueData.cc" line="20" />
             <source>Icon</source>
             <translation>[İċǒń_]</translation>
         </message>
@@ -10738,192 +10791,192 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>Joystick</name>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="492" />
+            <location filename="../src/Joystick/Joystick.h" line="655" />
             <source>No Action</source>
             <translation>[Ńǒ Ȧċṫıǒń___]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="493" />
+            <location filename="../src/Joystick/Joystick.h" line="656" />
             <source>Arm</source>
             <translation>[Ȧŕm̃_]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="494" />
+            <location filename="../src/Joystick/Joystick.h" line="657" />
             <source>Disarm</source>
             <translation>[Ḋıŝȧŕm̃__]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="495" />
+            <location filename="../src/Joystick/Joystick.h" line="658" />
             <source>Toggle Arm</source>
             <translation>[Ṫǒġġĺė Ȧŕm̃___]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="496" />
+            <location filename="../src/Joystick/Joystick.h" line="659" />
             <source>VTOL: Fixed Wing</source>
             <translation>[V̇ṪǑĹ: Ƒıẋėḋ Ẇıńġ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="497" />
+            <location filename="../src/Joystick/Joystick.h" line="660" />
             <source>VTOL: Multi-Rotor</source>
             <translation>[V̇ṪǑĹ: M̃ũĺṫı-Ŕǒṫǒŕ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="498" />
+            <location filename="../src/Joystick/Joystick.h" line="661" />
             <source>Continuous Zoom In</source>
             <translation>[Ċǒńṫıńũǒũŝ Żǒǒm̃ İń______]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="499" />
+            <location filename="../src/Joystick/Joystick.h" line="662" />
             <source>Continuous Zoom Out</source>
             <translation>[Ċǒńṫıńũǒũŝ Żǒǒm̃ Ǒũṫ______]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="500" />
+            <location filename="../src/Joystick/Joystick.h" line="663" />
             <source>Step Zoom In</source>
             <translation>[Ŝṫėṗ Żǒǒm̃ İń____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="501" />
+            <location filename="../src/Joystick/Joystick.h" line="664" />
             <source>Step Zoom Out</source>
             <translation>[Ŝṫėṗ Żǒǒm̃ Ǒũṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="502" />
+            <location filename="../src/Joystick/Joystick.h" line="665" />
             <source>Continuous Focus In</source>
             <translation>[Ċǒńṫıńũǒũŝ Ƒǒċũŝ İń______]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="503" />
+            <location filename="../src/Joystick/Joystick.h" line="666" />
             <source>Continuous Focus Out</source>
             <translation>[Ċǒńṫıńũǒũŝ Ƒǒċũŝ Ǒũṫ______]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="504" />
+            <location filename="../src/Joystick/Joystick.h" line="667" />
             <source>Step Focus In</source>
             <translation>[Ŝṫėṗ Ƒǒċũŝ İń____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="505" />
+            <location filename="../src/Joystick/Joystick.h" line="668" />
             <source>Step Focus Out</source>
             <translation>[Ŝṫėṗ Ƒǒċũŝ Ǒũṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="510" />
+            <location filename="../src/Joystick/Joystick.h" line="673" />
             <source>Trigger Camera</source>
             <translation>[Ṫŕıġġėŕ Ċȧm̃ėŕȧ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="511" />
+            <location filename="../src/Joystick/Joystick.h" line="674" />
             <source>Start Recording Video</source>
             <translation>[Ŝṫȧŕṫ Ŕėċǒŕḋıńġ V̇ıḋėǒ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="512" />
+            <location filename="../src/Joystick/Joystick.h" line="675" />
             <source>Stop Recording Video</source>
             <translation>[Ŝṫǒṗ Ŕėċǒŕḋıńġ V̇ıḋėǒ______]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="513" />
+            <location filename="../src/Joystick/Joystick.h" line="676" />
             <source>Toggle Recording Video</source>
             <translation>[Ṫǒġġĺė Ŕėċǒŕḋıńġ V̇ıḋėǒ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="514" />
+            <location filename="../src/Joystick/Joystick.h" line="677" />
             <source>Gimbal Down</source>
             <translation>[Ġım̃ƀȧĺ Ḋǒẇń____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="515" />
+            <location filename="../src/Joystick/Joystick.h" line="678" />
             <source>Gimbal Up</source>
             <translation>[Ġım̃ƀȧĺ Ũṗ___]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="516" />
+            <location filename="../src/Joystick/Joystick.h" line="679" />
             <source>Gimbal Left</source>
             <translation>[Ġım̃ƀȧĺ Ĺėƒṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="517" />
+            <location filename="../src/Joystick/Joystick.h" line="680" />
             <source>Gimbal Right</source>
             <translation>[Ġım̃ƀȧĺ Ŕıġħṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="518" />
+            <location filename="../src/Joystick/Joystick.h" line="681" />
             <source>Gimbal Center</source>
             <translation>[Ġım̃ƀȧĺ Ċėńṫėŕ____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="519" />
+            <location filename="../src/Joystick/Joystick.h" line="682" />
             <source>Gimbal Yaw Lock</source>
             <translation>[Ġım̃ƀȧĺ Ẏȧẇ Ĺǒċķ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="520" />
+            <location filename="../src/Joystick/Joystick.h" line="683" />
             <source>Gimbal Yaw Follow</source>
             <translation>[Ġım̃ƀȧĺ Ẏȧẇ Ƒǒĺĺǒẇ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="521" />
+            <location filename="../src/Joystick/Joystick.h" line="684" />
             <source>Emergency Stop</source>
             <translation>[Ėm̃ėŕġėńċẏ Ŝṫǒṗ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="522" />
+            <location filename="../src/Joystick/Joystick.h" line="685" />
             <source>Gripper Grab</source>
             <translation>[Ġŕıṗṗėŕ Ġŕȧƀ____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="523" />
+            <location filename="../src/Joystick/Joystick.h" line="686" />
             <source>Gripper Release</source>
             <translation>[Ġŕıṗṗėŕ Ŕėĺėȧŝė_____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="524" />
+            <location filename="../src/Joystick/Joystick.h" line="687" />
             <source>Gripper Hold</source>
             <translation>[Ġŕıṗṗėŕ Ħǒĺḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="525" />
+            <location filename="../src/Joystick/Joystick.h" line="688" />
             <source>Landing gear deploy</source>
             <translation>[Ĺȧńḋıńġ ġėȧŕ ḋėṗĺǒẏ______]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="526" />
+            <location filename="../src/Joystick/Joystick.h" line="689" />
             <source>Landing gear retract</source>
             <translation>[Ĺȧńḋıńġ ġėȧŕ ŕėṫŕȧċṫ______]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="527" />
+            <location filename="../src/Joystick/Joystick.h" line="690" />
             <source>Motor Interlock enable</source>
             <translation>[M̃ǒṫǒŕ İńṫėŕĺǒċķ ėńȧƀĺė_______]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="528" />
+            <location filename="../src/Joystick/Joystick.h" line="691" />
             <source>Motor Interlock disable</source>
             <translation>[M̃ǒṫǒŕ İńṫėŕĺǒċķ ḋıŝȧƀĺė_______]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="506" />
+            <location filename="../src/Joystick/Joystick.h" line="669" />
             <source>Next Video Stream</source>
             <translation>[Ńėẋṫ V̇ıḋėǒ Ŝṫŕėȧm̃_____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="507" />
+            <location filename="../src/Joystick/Joystick.h" line="670" />
             <source>Previous Video Stream</source>
             <translation>[Ṗŕėv̇ıǒũŝ V̇ıḋėǒ Ŝṫŕėȧm̃_______]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="508" />
+            <location filename="../src/Joystick/Joystick.h" line="671" />
             <source>Next Camera</source>
             <translation>[Ńėẋṫ Ċȧm̃ėŕȧ____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.h" line="509" />
+            <location filename="../src/Joystick/Joystick.h" line="672" />
             <source>Previous Camera</source>
             <translation>[Ṗŕėv̇ıǒũŝ Ċȧm̃ėŕȧ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/Joystick.cc" line="1670" />
+            <location filename="../src/Joystick/Joystick.cc" line="1609" />
             <source>Arming is not available until vehicle sync completes.</source>
             <translation>[Ȧŕm̃ıńġ ıŝ ńǒṫ ȧv̇ȧıĺȧƀĺė ũńṫıĺ v̇ėħıċĺė ŝẏńċ ċǒm̃ṗĺėṫėŝ.________________]</translation>
         </message>
@@ -10962,17 +11015,31 @@ V̇ṪǑĹ__]</translation>
             <translation>[%1 ċȧĺıƀŕȧṫıǒń ıŝ ċǒm̃ṗĺėṫė. Ėńȧƀĺė ıṫ ńǒẇ?___________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponent.qml" line="145" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponent.qml" line="141" />
+            <source>Joystick Misdetected as Gamepad?</source>
+            <translation>[Ĵǒẏŝṫıċķ M̃ıŝḋėṫėċṫėḋ ȧŝ Ġȧm̃ėṗȧḋ?__________]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponent.qml" line="142" />
+            <source>The %1 input only moves through the top half of its range. This usually means an RC transmitter was misdetected as a gamepad.
+
+Switch to raw joystick mode and calibrate again?</source>
+            <translation>[Ṫħė %1 ıńṗũṫ ǒńĺẏ m̃ǒv̇ėŝ ṫħŕǒũġħ ṫħė ṫǒṗ ħȧĺƒ ǒƒ ıṫŝ ŕȧńġė. Ṫħıŝ ũŝũȧĺĺẏ m̃ėȧńŝ ȧń ŔĊ ṫŕȧńŝm̃ıṫṫėŕ ẇȧŝ m̃ıŝḋėṫėċṫėḋ ȧŝ ȧ ġȧm̃ėṗȧḋ.
+
+Ŝẇıṫċħ ṫǒ ŕȧẇ ĵǒẏŝṫıċķ m̃ǒḋė ȧńḋ ċȧĺıƀŕȧṫė ȧġȧıń?_________________________________________________]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponent.qml" line="157" />
             <source>Buttons</source>
             <translation>[Ɓũṫṫǒńŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponent.qml" line="156" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponent.qml" line="168" />
             <source>Settings</source>
             <translation>[Ŝėṫṫıńġŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponent.qml" line="183" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponent.qml" line="195" />
             <source>No joysticks or gamepads detected.</source>
             <translation>[Ńǒ ĵǒẏŝṫıċķŝ ǒŕ ġȧm̃ėṗȧḋŝ ḋėṫėċṫėḋ.__________]</translation>
         </message>
@@ -11040,12 +11107,32 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>JoystickComponentButtons</name>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentButtons.qml" line="22" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentButtons.qml" line="79" />
             <source>Multiple buttons that have the same action must be pressed simultaneously to invoke the action.</source>
             <translation>[M̃ũĺṫıṗĺė ƀũṫṫǒńŝ ṫħȧṫ ħȧv̇ė ṫħė ŝȧm̃ė ȧċṫıǒń m̃ũŝṫ ƀė ṗŕėŝŝėḋ ŝım̃ũĺṫȧńėǒũŝĺẏ ṫǒ ıńv̇ǒķė ṫħė ȧċṫıǒń.____________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentButtons.qml" line="76" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentButtons.qml" line="86" />
+            <source>Button</source>
+            <translation>[Ɓũṫṫǒń__]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentButtons.qml" line="104" />
+            <source>Add</source>
+            <translation>[Ȧḋḋ_]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentButtons.qml" line="115" />
+            <source>Assigned buttons</source>
+            <translation>[Ȧŝŝıġńėḋ ƀũṫṫǒńŝ_____]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentButtons.qml" line="138" />
+            <source>Delete</source>
+            <translation>[Ḋėĺėṫė__]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentButtons.qml" line="160" />
             <source>Repeat</source>
             <translation>[Ŕėṗėȧṫ__]</translation>
         </message>
@@ -11068,113 +11155,128 @@ V̇ṪǑĹ__]</translation>
             <translation>[Ńėġȧṫıv̇ė Ṫħŕũŝṫ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="66" />
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="73" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="70" />
+            <source>Use as raw joystick</source>
+            <translation>[Ũŝė ȧŝ ŕȧẇ ĵǒẏŝṫıċķ______]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="80" />
+            <source>Ignores the gamepad mapping. Turn this on if some axes only show half their range (common for RC transmitters like OpenTX/EdgeTX radios). Changing it requires recalibration.</source>
+            <translation>[İġńǒŕėŝ ṫħė ġȧm̃ėṗȧḋ m̃ȧṗṗıńġ. Ṫũŕń ṫħıŝ ǒń ıƒ ŝǒm̃ė ȧẋėŝ ǒńĺẏ ŝħǒẇ ħȧĺƒ ṫħėıŕ ŕȧńġė (ċǒm̃m̃ǒń ƒǒŕ ŔĊ ṫŕȧńŝm̃ıṫṫėŕŝ ĺıķė ǑṗėńṪẊ/ĖḋġėṪẊ ŕȧḋıǒŝ). Ċħȧńġıńġ ıṫ ŕėq̈ũıŕėŝ ŕėċȧĺıƀŕȧṫıǒń.__________________________________________________]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="89" />
+            <source>Some inputs rest off-center in a way typical of a misdetected RC transmitter. If calibration fails, turn this on.</source>
+            <translation>[Ŝǒm̃ė ıńṗũṫŝ ŕėŝṫ ǒƒƒ-ċėńṫėŕ ıń ȧ ẇȧẏ ṫẏṗıċȧĺ ǒƒ ȧ m̃ıŝḋėṫėċṫėḋ ŔĊ ṫŕȧńŝm̃ıṫṫėŕ. İƒ ċȧĺıƀŕȧṫıǒń ƒȧıĺŝ, ṫũŕń ṫħıŝ ǒń.________________________________]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="96" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="103" />
             <source>Advanced Settings</source>
             <translation>[Ȧḋv̇ȧńċėḋ Ŝėṫṫıńġŝ______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="78" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="108" />
             <source>Circle Correction</source>
             <translation>[Ċıŕċĺė Ċǒŕŕėċṫıǒń______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="102" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="132" />
             <source>Deadband</source>
             <translation>[Ḋėȧḋƀȧńḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="112" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="142" />
             <source>Deadband can be set during the first step of calibration by gently wiggling each axis. </source>
             <translation>[Ḋėȧḋƀȧńḋ ċȧń ƀė ŝėṫ ḋũŕıńġ ṫħė ƒıŕŝṫ ŝṫėṗ ǒƒ ċȧĺıƀŕȧṫıǒń ƀẏ ġėńṫĺẏ ẇıġġĺıńġ ėȧċħ ȧẋıŝ. _________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="120" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="150" />
             <source>MANUAL_CONTROL Extensions</source>
             <translation>[M̃ȦŃŨȦĹ_ĊǑŃṪŔǑĹ Ėẋṫėńŝıǒńŝ________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="129" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="159" />
             <source>Pitch</source>
             <translation>[Ṗıṫċħ__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="136" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="166" />
             <source>Roll</source>
             <translation>[Ŕǒĺĺ_]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="147" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="177" />
             <source>Additional Axes</source>
             <translation>[Ȧḋḋıṫıǒńȧĺ Ȧẋėŝ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="159" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="189" />
             <source>Send using MANUAL_CONTROL</source>
             <translation>[Ŝėńḋ ũŝıńġ M̃ȦŃŨȦĹ_ĊǑŃṪŔǑĹ________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="166" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="196" />
             <source>Send using RC_CHANNELS_OVERRIDE</source>
             <translation>[Ŝėńḋ ũŝıńġ ŔĊ_ĊĦȦŃŃĖĹŜ_ǑV̇ĖŔŔİḊĖ_________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="174" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="204" />
             <source>Aux1</source>
             <translation>[Ȧũẋ1_]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="174" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="204" />
             <source>Channel 5</source>
             <translation>[Ċħȧńńėĺ 5__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="181" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="211" />
             <source>Aux2</source>
             <translation>[Ȧũẋ2_]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="181" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="211" />
             <source>Channel 6</source>
             <translation>[Ċħȧńńėĺ 6__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="188" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="218" />
             <source>Aux3</source>
             <translation>[Ȧũẋ3_]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="188" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="218" />
             <source>Channel 7</source>
             <translation>[Ċħȧńńėĺ 7__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="195" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="225" />
             <source>Aux4</source>
             <translation>[Ȧũẋ4_]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="195" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="225" />
             <source>Channel 8</source>
             <translation>[Ċħȧńńėĺ 8__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="202" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="232" />
             <source>Aux5</source>
             <translation>[Ȧũẋ5_]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="202" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="232" />
             <source>Channel 9</source>
             <translation>[Ċħȧńńėĺ 9__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="209" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="239" />
             <source>Aux6</source>
             <translation>[Ȧũẋ6_]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="209" />
+            <location filename="../src/Vehicle/VehicleSetup/JoystickComponentSettings.qml" line="239" />
             <source>Channel 10</source>
             <translation>[Ċħȧńńėĺ 10__]</translation>
         </message>
@@ -11522,14 +11624,14 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>JoystickSDL</name>
         <message>
-            <location filename="../src/Joystick/JoystickSDL.cc" line="781" />
-            <location filename="../src/Joystick/JoystickSDL.cc" line="796" />
-            <location filename="../src/Joystick/JoystickSDL.cc" line="799" />
+            <location filename="../src/Joystick/JoystickSDL.cc" line="926" />
+            <location filename="../src/Joystick/JoystickSDL.cc" line="941" />
+            <location filename="../src/Joystick/JoystickSDL.cc" line="944" />
             <source>Axis %1</source>
             <translation>[Ȧẋıŝ %1_]</translation>
         </message>
         <message>
-            <location filename="../src/Joystick/JoystickSDL.cc" line="810" />
+            <location filename="../src/Joystick/JoystickSDL.cc" line="955" />
             <source>Button %1</source>
             <translation>[Ɓũṫṫǒń %1__]</translation>
         </message>
@@ -11537,62 +11639,62 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>KML</name>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="29" />
+            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="31" />
             <source>File not found: %1</source>
             <translation>[Ƒıĺė ńǒṫ ƒǒũńḋ: %1____]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="34" />
+            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="37" />
             <source>Unable to open file: %1 error: %2</source>
             <translation>[Ũńȧƀĺė ṫǒ ǒṗėń ƒıĺė: %1 ėŕŕǒŕ: %2_______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="41" />
+            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="45" />
             <source>Unable to parse KML file: %1 error: %2 line: %3</source>
             <translation>[Ũńȧƀĺė ṫǒ ṗȧŕŝė ĶM̃Ĺ ƒıĺė: %1 ėŕŕǒŕ: %2 ĺıńė: %3__________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="53" />
+            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="57" />
             <source>Empty coordinates string</source>
             <translation>[Ėm̃ṗṫẏ ċǒǒŕḋıńȧṫėŝ ŝṫŕıńġ________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="90" />
+            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="94" />
             <source>No valid coordinates found</source>
             <translation>[Ńǒ v̇ȧĺıḋ ċǒǒŕḋıńȧṫėŝ ƒǒũńḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="158" />
+            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="161" />
             <source>No supported type found in KML file.</source>
             <translation>[Ńǒ ŝũṗṗǒŕṫėḋ ṫẏṗė ƒǒũńḋ ıń ĶM̃Ĺ ƒıĺė.__________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="188" />
+            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="191" />
             <source>Unable to find Polygon node in KML</source>
             <translation>[Ũńȧƀĺė ṫǒ ƒıńḋ Ṗǒĺẏġǒń ńǒḋė ıń ĶM̃Ĺ__________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="239" />
+            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="238" />
             <source>No valid polygons found in KML file</source>
             <translation>[Ńǒ v̇ȧĺıḋ ṗǒĺẏġǒńŝ ƒǒũńḋ ıń ĶM̃Ĺ ƒıĺė__________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="292" />
+            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="288" />
             <source>No valid polylines found in KML file</source>
             <translation>[Ńǒ v̇ȧĺıḋ ṗǒĺẏĺıńėŝ ƒǒũńḋ ıń ĶM̃Ĺ ƒıĺė__________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="311" />
+            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="307" />
             <source>Unable to find Point node in KML</source>
             <translation>[Ũńȧƀĺė ṫǒ ƒıńḋ Ṗǒıńṫ ńǒḋė ıń ĶM̃Ĺ_________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="340" />
+            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="334" />
             <source>No valid points found in KML file</source>
             <translation>[Ńǒ v̇ȧĺıḋ ṗǒıńṫŝ ƒǒũńḋ ıń ĶM̃Ĺ ƒıĺė_________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="258" />
+            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="257" />
             <source>Unable to find LineString node in KML</source>
             <translation>[Ũńȧƀĺė ṫǒ ƒıńḋ ĹıńėŜṫŕıńġ ńǒḋė ıń ĶM̃Ĺ___________]</translation>
         </message>
@@ -11600,7 +11702,7 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>KMLHelper</name>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="20" />
+            <location filename="../src/Utilities/Geo/Formats/KMLHelper.cc" line="21" />
             <source>KML file load failed. %1</source>
             <translation>[ĶM̃Ĺ ƒıĺė ĺǒȧḋ ƒȧıĺėḋ. %1______]</translation>
         </message>
@@ -11629,12 +11731,12 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>LandingComplexItem</name>
         <message>
-            <location filename="../src/MissionManager/LandingComplexItem.cc" line="769" />
+            <location filename="../src/MissionManager/LandingComplexItem.cc" line="752" />
             <source>%1 does not support loading this complex mission item type: %2:%3</source>
             <translation>[%1 ḋǒėŝ ńǒṫ ŝũṗṗǒŕṫ ĺǒȧḋıńġ ṫħıŝ ċǒm̃ṗĺėẋ m̃ıŝŝıǒń ıṫėm̃ ṫẏṗė: %2:%3________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/LandingComplexItem.cc" line="789" />
+            <location filename="../src/MissionManager/LandingComplexItem.cc" line="774" />
             <source>Fixed Wing Landing Pattern: Setting the loiter and landing altitudes with different settings for altitude relative is no longer supported. Both have been set to relative altitude. Be sure to adjust/check your plan prior to flight.</source>
             <translation>[Ƒıẋėḋ Ẇıńġ Ĺȧńḋıńġ Ṗȧṫṫėŕń: Ŝėṫṫıńġ ṫħė ĺǒıṫėŕ ȧńḋ ĺȧńḋıńġ ȧĺṫıṫũḋėŝ ẇıṫħ ḋıƒƒėŕėńṫ ŝėṫṫıńġŝ ƒǒŕ ȧĺṫıṫũḋė ŕėĺȧṫıv̇ė ıŝ ńǒ ĺǒńġėŕ ŝũṗṗǒŕṫėḋ. Ɓǒṫħ ħȧv̇ė ƀėėń ŝėṫ ṫǒ ŕėĺȧṫıv̇ė ȧĺṫıṫũḋė. Ɓė ŝũŕė ṫǒ ȧḋĵũŝṫ/ċħėċķ ẏǒũŕ ṗĺȧń ṗŕıǒŕ ṫǒ ƒĺıġħṫ.__________________________________________________________________]</translation>
         </message>
@@ -11711,7 +11813,7 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>LinkInterface</name>
         <message>
-            <location filename="../src/Comms/LinkInterface.cc" line="210" />
+            <location filename="../src/Comms/LinkInterface.cc" line="213" />
             <source>MAVLink v1 traffic detected on link '%1'. %2 only supports MAVLink v2. Please ensure your vehicle is configured to use MAVLink v2.</source>
             <translation>[M̃ȦV̇Ĺıńķ v̇1 ṫŕȧƒƒıċ ḋėṫėċṫėḋ ǒń ĺıńķ '%1'. %2 ǒńĺẏ ŝũṗṗǒŕṫŝ M̃ȦV̇Ĺıńķ v̇2. Ṗĺėȧŝė ėńŝũŕė ẏǒũŕ v̇ėħıċĺė ıŝ ċǒńƒıġũŕėḋ ṫǒ ũŝė M̃ȦV̇Ĺıńķ v̇2.__________________________________]</translation>
         </message>
@@ -11719,69 +11821,69 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>LinkManager</name>
         <message>
-            <location filename="../src/Comms/LinkManager.cc" line="479" />
+            <location filename="../src/Comms/LinkManager.cc" line="473" />
             <source>Connect not allowed: %1</source>
             <translation>[Ċǒńńėċṫ ńǒṫ ȧĺĺǒẇėḋ: %1______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Serial/SerialAutoConnect.cc" line="70" />
+            <location filename="../src/Comms/Serial/SerialAutoConnect.cc" line="67" />
             <source>%1 on %2 (AutoConnect)</source>
             <translation>[%1 ǒń %2 (ȦũṫǒĊǒńńėċṫ)_____]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/LinkManager.cc" line="165" />
+            <location filename="../src/Comms/LinkManager.cc" line="161" />
             <source>Cannot connect '%1': its serial port is already open as the link '%2'. Disconnect that link first.</source>
             <translation>[Ċȧńńǒṫ ċǒńńėċṫ '%1': ıṫŝ ŝėŕıȧĺ ṗǒŕṫ ıŝ ȧĺŕėȧḋẏ ǒṗėń ȧŝ ṫħė ĺıńķ '%2'. Ḋıŝċǒńńėċṫ ṫħȧṫ ĺıńķ ƒıŕŝṫ._________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/LinkManager.cc" line="173" />
+            <location filename="../src/Comms/LinkManager.cc" line="168" />
             <source>Cannot connect '%1': the serial port is in use.</source>
             <translation>[Ċȧńńǒṫ ċǒńńėċṫ '%1': ṫħė ŝėŕıȧĺ ṗǒŕṫ ıŝ ıń ũŝė.____________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/LinkManager.cc" line="176" />
+            <location filename="../src/Comms/LinkManager.cc" line="171" />
             <source>Cannot connect '%1': the serial port is in use by %2.</source>
             <extracomment>%2 is what has the port open, such as "the GPS receiver"</extracomment>
             <translation>[Ċȧńńǒṫ ċǒńńėċṫ '%1': ṫħė ŝėŕıȧĺ ṗǒŕṫ ıŝ ıń ũŝė ƀẏ %2.____________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/LinkManager.cc" line="218" />
+            <location filename="../src/Comms/LinkManager.cc" line="213" />
             <source>Cannot connect '%1': USB permission was denied.</source>
             <translation>[Ċȧńńǒṫ ċǒńńėċṫ '%1': ŨŜƁ ṗėŕm̃ıŝŝıǒń ẇȧŝ ḋėńıėḋ.____________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/LinkManager.cc" line="707" />
+            <location filename="../src/Comms/LinkManager.cc" line="699" />
             <source>Shutdown</source>
             <translation>[Ŝħũṫḋǒẇń___]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/LinkManager.cc" line="725" />
+            <location filename="../src/Comms/LinkManager.cc" line="717" />
             <source>Serial</source>
             <translation>[Ŝėŕıȧĺ__]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/LinkManager.cc" line="727" />
+            <location filename="../src/Comms/LinkManager.cc" line="719" />
             <source>UDP</source>
             <translation>[ŨḊṖ_]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/LinkManager.cc" line="728" />
+            <location filename="../src/Comms/LinkManager.cc" line="720" />
             <source>TCP</source>
             <translation>[ṪĊṖ_]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/LinkManager.cc" line="729" />
+            <location filename="../src/Comms/LinkManager.cc" line="721" />
             <source>Bluetooth</source>
             <translation>[Ɓĺũėṫǒǒṫħ___]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/LinkManager.cc" line="731" />
+            <location filename="../src/Comms/LinkManager.cc" line="723" />
             <source>Mock Link</source>
             <translation>[M̃ǒċķ Ĺıńķ___]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/LinkManager.cc" line="733" />
-            <location filename="../src/Comms/LinkManager.cc" line="939" />
+            <location filename="../src/Comms/LinkManager.cc" line="725" />
+            <location filename="../src/Comms/LinkManager.cc" line="928" />
             <source>Log Replay</source>
             <translation>[Ĺǒġ Ŕėṗĺȧẏ___]</translation>
         </message>
@@ -11789,586 +11891,586 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>LogFileParser</name>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="97" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="118" />
             <source>Main</source>
             <translation>[M̃ȧıń_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="98" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="121" />
             <source>Radio</source>
             <translation>[Ŕȧḋıǒ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="99" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="124" />
             <source>Compass</source>
             <translation>[Ċǒm̃ṗȧŝŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="100" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="127" />
             <source>Optflow</source>
             <translation>[Ǒṗṫƒĺǒẇ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="101" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="130" />
             <source>Radio Failsafe</source>
             <translation>[Ŕȧḋıǒ Ƒȧıĺŝȧƒė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="102" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="133" />
             <source>Battery Failsafe</source>
             <translation>[Ɓȧṫṫėŕẏ Ƒȧıĺŝȧƒė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="103" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="136" />
             <source>GPS Failsafe</source>
             <translation>[ĠṖŜ Ƒȧıĺŝȧƒė____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="104" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="139" />
             <source>GCS Failsafe</source>
             <translation>[ĠĊŜ Ƒȧıĺŝȧƒė____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="105" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="142" />
             <source>Fence Failsafe</source>
             <translation>[Ƒėńċė Ƒȧıĺŝȧƒė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="106" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="145" />
             <source>Flight mode</source>
             <translation>[Ƒĺıġħṫ m̃ǒḋė____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="107" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="148" />
             <source>GPS</source>
             <translation>[ĠṖŜ_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="108" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="151" />
             <source>Crash Check</source>
             <translation>[Ċŕȧŝħ Ċħėċķ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="109" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="154" />
             <source>Flip</source>
             <translation>[Ƒĺıṗ_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="110" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="157" />
             <source>Autotune</source>
             <translation>[Ȧũṫǒṫũńė___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="111" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="160" />
             <source>Parachute</source>
             <translation>[Ṗȧŕȧċħũṫė___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="112" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="163" />
             <source>EKF Check</source>
             <translation>[ĖĶƑ Ċħėċķ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="113" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="166" />
             <source>EKF Failsafe</source>
             <translation>[ĖĶƑ Ƒȧıĺŝȧƒė____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="114" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="169" />
             <source>Barometer</source>
             <translation>[Ɓȧŕǒm̃ėṫėŕ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="115" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="172" />
             <source>CPU Load Watchdog</source>
             <translation>[ĊṖŨ Ĺǒȧḋ Ẇȧṫċħḋǒġ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="116" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="175" />
             <source>ADSB Failsafe</source>
             <translation>[ȦḊŜƁ Ƒȧıĺŝȧƒė____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="117" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="178" />
             <source>Terrain Data</source>
             <translation>[Ṫėŕŕȧıń Ḋȧṫȧ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="118" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="181" />
             <source>Navigation</source>
             <translation>[Ńȧv̇ıġȧṫıǒń____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="119" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="184" />
             <source>Terrain Failsafe</source>
             <translation>[Ṫėŕŕȧıń Ƒȧıĺŝȧƒė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="120" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="187" />
             <source>EKF Primary</source>
             <translation>[ĖĶƑ Ṗŕım̃ȧŕẏ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="121" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="190" />
             <source>Thrust Loss Check</source>
             <translation>[Ṫħŕũŝṫ Ĺǒŝŝ Ċħėċķ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="122" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="193" />
             <source>Sensor Failsafe</source>
             <translation>[Ŝėńŝǒŕ Ƒȧıĺŝȧƒė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="123" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="196" />
             <source>Leak Failsafe</source>
             <translation>[Ĺėȧķ Ƒȧıĺŝȧƒė____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="124" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="199" />
             <source>Pilot Input</source>
             <translation>[Ṗıĺǒṫ İńṗũṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="125" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="202" />
             <source>Vibration Failsafe</source>
             <translation>[V̇ıƀŕȧṫıǒń Ƒȧıĺŝȧƒė______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="126" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="205" />
             <source>Internal Error</source>
             <translation>[İńṫėŕńȧĺ Ėŕŕǒŕ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="127" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="208" />
             <source>Deadreckon Failsafe</source>
             <translation>[Ḋėȧḋŕėċķǒń Ƒȧıĺŝȧƒė______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="128" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="211" />
             <source>Subsystem %1</source>
             <translation>[Ŝũƀŝẏŝṫėm̃ %1___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="136" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="221" />
             <source>Armed</source>
             <translation>[Ȧŕm̃ėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="137" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="223" />
             <source>Disarmed</source>
             <translation>[Ḋıŝȧŕm̃ėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="138" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="225" />
             <source>Auto Armed</source>
             <translation>[Ȧũṫǒ Ȧŕm̃ėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="139" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="227" />
             <source>Land Complete Maybe</source>
             <translation>[Ĺȧńḋ Ċǒm̃ṗĺėṫė M̃ȧẏƀė______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="140" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="229" />
             <source>Land Complete</source>
             <translation>[Ĺȧńḋ Ċǒm̃ṗĺėṫė____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="141" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="231" />
             <source>Lost GPS</source>
             <translation>[Ĺǒŝṫ ĠṖŜ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="142" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="233" />
             <source>Flip Start</source>
             <translation>[Ƒĺıṗ Ŝṫȧŕṫ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="143" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="235" />
             <source>Flip End</source>
             <translation>[Ƒĺıṗ Ėńḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="144" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="237" />
             <source>Set Home</source>
             <translation>[Ŝėṫ Ħǒm̃ė__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="145" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="239" />
             <source>Simple Mode Enabled</source>
             <translation>[Ŝım̃ṗĺė M̃ǒḋė Ėńȧƀĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="146" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="241" />
             <source>Simple Mode Disabled</source>
             <translation>[Ŝım̃ṗĺė M̃ǒḋė Ḋıŝȧƀĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="147" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="243" />
             <source>Not Landed</source>
             <translation>[Ńǒṫ Ĺȧńḋėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="148" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="245" />
             <source>Super Simple Mode Enabled</source>
             <translation>[Ŝũṗėŕ Ŝım̃ṗĺė M̃ǒḋė Ėńȧƀĺėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="149" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="247" />
             <source>AutoTune Initialised</source>
             <translation>[ȦũṫǒṪũńė İńıṫıȧĺıŝėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="150" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="249" />
             <source>AutoTune Off</source>
             <translation>[ȦũṫǒṪũńė Ǒƒƒ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="151" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="251" />
             <source>AutoTune Restart</source>
             <translation>[ȦũṫǒṪũńė Ŕėŝṫȧŕṫ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="152" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="253" />
             <source>AutoTune Success</source>
             <translation>[ȦũṫǒṪũńė Ŝũċċėŝŝ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="153" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="255" />
             <source>AutoTune Failed</source>
             <translation>[ȦũṫǒṪũńė Ƒȧıĺėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="154" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="257" />
             <source>AutoTune Reached Limit</source>
             <translation>[ȦũṫǒṪũńė Ŕėȧċħėḋ Ĺım̃ıṫ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="155" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="259" />
             <source>AutoTune Pilot Testing</source>
             <translation>[ȦũṫǒṪũńė Ṗıĺǒṫ Ṫėŝṫıńġ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="156" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="261" />
             <source>AutoTune Saved Gains</source>
             <translation>[ȦũṫǒṪũńė Ŝȧv̇ėḋ Ġȧıńŝ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="157" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="263" />
             <source>Save Trim</source>
             <translation>[Ŝȧv̇ė Ṫŕım̃___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="158" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="265" />
             <source>Save Waypoint Add</source>
             <translation>[Ŝȧv̇ė Ẇȧẏṗǒıńṫ Ȧḋḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="159" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="267" />
             <source>Fence Enabled</source>
             <translation>[Ƒėńċė Ėńȧƀĺėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="160" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="269" />
             <source>Fence Disabled</source>
             <translation>[Ƒėńċė Ḋıŝȧƀĺėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="161" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="271" />
             <source>Acro Trainer Off</source>
             <translation>[Ȧċŕǒ Ṫŕȧıńėŕ Ǒƒƒ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="162" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="273" />
             <source>Acro Trainer Leveling</source>
             <translation>[Ȧċŕǒ Ṫŕȧıńėŕ Ĺėv̇ėĺıńġ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="163" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="275" />
             <source>Acro Trainer Limited</source>
             <translation>[Ȧċŕǒ Ṫŕȧıńėŕ Ĺım̃ıṫėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="164" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="277" />
             <source>Gripper Grab</source>
             <translation>[Ġŕıṗṗėŕ Ġŕȧƀ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="165" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="279" />
             <source>Gripper Release</source>
             <translation>[Ġŕıṗṗėŕ Ŕėĺėȧŝė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="166" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="281" />
             <source>Parachute Disabled</source>
             <translation>[Ṗȧŕȧċħũṫė Ḋıŝȧƀĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="167" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="283" />
             <source>Parachute Enabled</source>
             <translation>[Ṗȧŕȧċħũṫė Ėńȧƀĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="168" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="285" />
             <source>Parachute Released</source>
             <translation>[Ṗȧŕȧċħũṫė Ŕėĺėȧŝėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="169" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="287" />
             <source>Landing Gear Deployed</source>
             <translation>[Ĺȧńḋıńġ Ġėȧŕ Ḋėṗĺǒẏėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="170" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="289" />
             <source>Landing Gear Retracted</source>
             <translation>[Ĺȧńḋıńġ Ġėȧŕ Ŕėṫŕȧċṫėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="171" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="291" />
             <source>Motors Emergency Stopped</source>
             <translation>[M̃ǒṫǒŕŝ Ėm̃ėŕġėńċẏ Ŝṫǒṗṗėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="172" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="293" />
             <source>Motors Emergency Stop Cleared</source>
             <translation>[M̃ǒṫǒŕŝ Ėm̃ėŕġėńċẏ Ŝṫǒṗ Ċĺėȧŕėḋ_________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="173" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="295" />
             <source>Motors Interlock Disabled</source>
             <translation>[M̃ǒṫǒŕŝ İńṫėŕĺǒċķ Ḋıŝȧƀĺėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="174" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="297" />
             <source>Motors Interlock Enabled</source>
             <translation>[M̃ǒṫǒŕŝ İńṫėŕĺǒċķ Ėńȧƀĺėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="175" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="299" />
             <source>Rotor Runup Complete</source>
             <translation>[Ŕǒṫǒŕ Ŕũńũṗ Ċǒm̃ṗĺėṫė______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="176" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="301" />
             <source>Rotor Speed Below Critical</source>
             <translation>[Ŕǒṫǒŕ Ŝṗėėḋ Ɓėĺǒẇ Ċŕıṫıċȧĺ________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="177" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="303" />
             <source>EKF Altitude Reset</source>
             <translation>[ĖĶƑ Ȧĺṫıṫũḋė Ŕėŝėṫ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="178" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="305" />
             <source>Land Cancelled By Pilot</source>
             <translation>[Ĺȧńḋ Ċȧńċėĺĺėḋ Ɓẏ Ṗıĺǒṫ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="179" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="307" />
             <source>EKF Yaw Reset</source>
             <translation>[ĖĶƑ Ẏȧẇ Ŕėŝėṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="180" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="309" />
             <source>ADSB Avoidance Enabled</source>
             <translation>[ȦḊŜƁ Ȧv̇ǒıḋȧńċė Ėńȧƀĺėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="181" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="311" />
             <source>ADSB Avoidance Disabled</source>
             <translation>[ȦḊŜƁ Ȧv̇ǒıḋȧńċė Ḋıŝȧƀĺėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="182" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="313" />
             <source>Proximity Avoidance Enabled</source>
             <translation>[Ṗŕǒẋım̃ıṫẏ Ȧv̇ǒıḋȧńċė Ėńȧƀĺėḋ_________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="183" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="315" />
             <source>Proximity Avoidance Disabled</source>
             <translation>[Ṗŕǒẋım̃ıṫẏ Ȧv̇ǒıḋȧńċė Ḋıŝȧƀĺėḋ_________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="184" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="317" />
             <source>GPS Primary Changed</source>
             <translation>[ĠṖŜ Ṗŕım̃ȧŕẏ Ċħȧńġėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="185" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="319" />
             <source>ZigZag Store A</source>
             <translation>[ŻıġŻȧġ Ŝṫǒŕė Ȧ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="186" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="321" />
             <source>ZigZag Store B</source>
             <translation>[ŻıġŻȧġ Ŝṫǒŕė Ɓ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="187" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="323" />
             <source>Land Repo Active</source>
             <translation>[Ĺȧńḋ Ŕėṗǒ Ȧċṫıv̇ė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="188" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="325" />
             <source>Standby Enabled</source>
             <translation>[Ŝṫȧńḋƀẏ Ėńȧƀĺėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="189" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="327" />
             <source>Standby Disabled</source>
             <translation>[Ŝṫȧńḋƀẏ Ḋıŝȧƀĺėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="190" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="329" />
             <source>Fence Alt Max Enabled</source>
             <translation>[Ƒėńċė Ȧĺṫ M̃ȧẋ Ėńȧƀĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="191" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="331" />
             <source>Fence Alt Max Disabled</source>
             <translation>[Ƒėńċė Ȧĺṫ M̃ȧẋ Ḋıŝȧƀĺėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="192" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="333" />
             <source>Fence Circle Enabled</source>
             <translation>[Ƒėńċė Ċıŕċĺė Ėńȧƀĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="193" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="335" />
             <source>Fence Circle Disabled</source>
             <translation>[Ƒėńċė Ċıŕċĺė Ḋıŝȧƀĺėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="194" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="337" />
             <source>Fence Alt Min Enabled</source>
             <translation>[Ƒėńċė Ȧĺṫ M̃ıń Ėńȧƀĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="195" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="339" />
             <source>Fence Alt Min Disabled</source>
             <translation>[Ƒėńċė Ȧĺṫ M̃ıń Ḋıŝȧƀĺėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="196" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="341" />
             <source>Fence Polygon Enabled</source>
             <translation>[Ƒėńċė Ṗǒĺẏġǒń Ėńȧƀĺėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="197" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="343" />
             <source>Fence Polygon Disabled</source>
             <translation>[Ƒėńċė Ṗǒĺẏġǒń Ḋıŝȧƀĺėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="198" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="345" />
             <source>EK3 Source Set: Primary</source>
             <translation>[ĖĶ3 Ŝǒũŕċė Ŝėṫ: Ṗŕım̃ȧŕẏ______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="199" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="347" />
             <source>EK3 Source Set: Secondary</source>
             <translation>[ĖĶ3 Ŝǒũŕċė Ŝėṫ: Ŝėċǒńḋȧŕẏ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="200" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="349" />
             <source>EK3 Source Set: Tertiary</source>
             <translation>[ĖĶ3 Ŝǒũŕċė Ŝėṫ: Ṫėŕṫıȧŕẏ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="201" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="351" />
             <source>Airspeed Primary Changed</source>
             <translation>[Ȧıŕŝṗėėḋ Ṗŕım̃ȧŕẏ Ċħȧńġėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="202" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="353" />
             <source>Surfaced</source>
             <translation>[Ŝũŕƒȧċėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="203" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="355" />
             <source>Not Surfaced</source>
             <translation>[Ńǒṫ Ŝũŕƒȧċėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="204" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="357" />
             <source>Bottomed</source>
             <translation>[Ɓǒṫṫǒm̃ėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="205" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="359" />
             <source>Not Bottomed</source>
             <translation>[Ńǒṫ Ɓǒṫṫǒm̃ėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="206" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="361" />
             <source>Event %1</source>
             <translation>[Ėv̇ėńṫ %1__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="247" />
-            <location filename="../src/AnalyzeView/LogViewer/PX4ULog/LogViewerULogParser.cc" line="22" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="402" />
+            <location filename="../src/AnalyzeView/LogViewer/PX4ULog/LogViewerULogParser.cc" line="21" />
             <source>Failed to open file</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ǒṗėń ƒıĺė______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="253" />
-            <location filename="../src/AnalyzeView/LogViewer/PX4ULog/LogViewerULogParser.cc" line="28" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="408" />
+            <location filename="../src/AnalyzeView/LogViewer/PX4ULog/LogViewerULogParser.cc" line="27" />
             <source>File is empty</source>
             <translation>[Ƒıĺė ıŝ ėm̃ṗṫẏ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="257" />
-            <location filename="../src/AnalyzeView/LogViewer/PX4ULog/LogViewerULogParser.cc" line="32" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="412" />
+            <location filename="../src/AnalyzeView/LogViewer/PX4ULog/LogViewerULogParser.cc" line="31" />
             <source>File is too large to parse</source>
             <translation>[Ƒıĺė ıŝ ṫǒǒ ĺȧŕġė ṫǒ ṗȧŕŝė_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="263" />
-            <location filename="../src/AnalyzeView/LogViewer/PX4ULog/LogViewerULogParser.cc" line="38" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="418" />
+            <location filename="../src/AnalyzeView/LogViewer/PX4ULog/LogViewerULogParser.cc" line="37" />
             <source>Failed to memory-map file</source>
             <translation>[Ƒȧıĺėḋ ṫǒ m̃ėm̃ǒŕẏ-m̃ȧṗ ƒıĺė_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="279" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="438" />
             <source>File does not appear to be a DataFlash log (invalid header)</source>
             <translation>[Ƒıĺė ḋǒėŝ ńǒṫ ȧṗṗėȧŕ ṫǒ ƀė ȧ ḊȧṫȧƑĺȧŝħ ĺǒġ (ıńv̇ȧĺıḋ ħėȧḋėŕ)________________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="287" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="446" />
             <source>No valid FMT messages were found</source>
             <translation>[Ńǒ v̇ȧĺıḋ ƑM̃Ṫ m̃ėŝŝȧġėŝ ẇėŕė ƒǒũńḋ_________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="391" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="545" />
             <source>Unknown</source>
             <translation>[Ũńķńǒẇń__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="394" />
+            <location filename="../src/AnalyzeView/LogViewer/APMDataFlash/LogViewerDataFlashParser.cc" line="547" />
             <source>Mode: %1</source>
             <translation>[M̃ǒḋė: %1_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogFileParser.cc" line="35" />
+            <location filename="../src/AnalyzeView/LogViewer/LogFileParser.cc" line="93" />
             <source>no extension</source>
             <translation>[ńǒ ėẋṫėńŝıǒń____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogFileParser.cc" line="39" />
+            <location filename="../src/AnalyzeView/LogViewer/LogFileParser.cc" line="96" />
             <source>Unsupported file type (%1) for file '%2'. Expected .bin, .log, or .ulg.</source>
             <translation>[Ũńŝũṗṗǒŕṫėḋ ƒıĺė ṫẏṗė (%1) ƒǒŕ ƒıĺė '%2'. Ėẋṗėċṫėḋ .ƀıń, .ĺǒġ, ǒŕ .ũĺġ.________________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/PX4ULog/LogViewerULogParser.cc" line="52" />
+            <location filename="../src/AnalyzeView/LogViewer/PX4ULog/LogViewerULogParser.cc" line="57" />
             <source>File does not appear to be a ULog file (invalid header)</source>
             <translation>[Ƒıĺė ḋǒėŝ ńǒṫ ȧṗṗėȧŕ ṫǒ ƀė ȧ ŨĹǒġ ƒıĺė (ıńv̇ȧĺıḋ ħėȧḋėŕ)_______________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/PX4ULog/LogViewerULogParser.cc" line="76" />
+            <location filename="../src/AnalyzeView/LogViewer/PX4ULog/LogViewerULogParser.cc" line="81" />
             <source>Fatal error while parsing ULog file</source>
             <translation>[Ƒȧṫȧĺ ėŕŕǒŕ ẇħıĺė ṗȧŕŝıńġ ŨĹǒġ ƒıĺė__________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/PX4ULog/LogViewerULogParser.cc" line="82" />
+            <location filename="../src/AnalyzeView/LogViewer/PX4ULog/LogViewerULogParser.cc" line="87" />
             <source>ULog file header is incomplete or corrupt</source>
             <translation>[ŨĹǒġ ƒıĺė ħėȧḋėŕ ıŝ ıńċǒm̃ṗĺėṫė ǒŕ ċǒŕŕũṗṫ____________]</translation>
         </message>
@@ -12376,7 +12478,7 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>LogReplayConfiguration</name>
         <message>
-            <location filename="../src/Comms/LogReplayLink.h" line="33" />
+            <location filename="../src/Comms/LogReplayLink.h" line="36" />
             <source>Log Replay Link Settings</source>
             <translation>[Ĺǒġ Ŕėṗĺȧẏ Ĺıńķ Ŝėṫṫıńġŝ_______]</translation>
         </message>
@@ -12413,13 +12515,8 @@ V̇ṪǑĹ__]</translation>
         </message>
         <message>
             <location filename="../src/AppSettings/LogReplaySettings.qml" line="32" />
-            <source>Telemetry Logs (*.%1)</source>
-            <translation>[Ṫėĺėm̃ėṫŕẏ Ĺǒġŝ (*.%1)_____]</translation>
-        </message>
-        <message>
-            <location filename="../src/AppSettings/LogReplaySettings.qml" line="32" />
-            <source>All Files (*)</source>
-            <translation>[Ȧĺĺ Ƒıĺėŝ (*)___]</translation>
+            <source>Telemetry Logs</source>
+            <translation>[Ṫėĺėm̃ėṫŕẏ Ĺǒġŝ_____]</translation>
         </message>
     </context>
     <context>
@@ -12441,13 +12538,8 @@ V̇ṪǑĹ__]</translation>
         </message>
         <message>
             <location filename="../src/QmlControls/LogReplayStatusBar.qml" line="31" />
-            <source>Telemetry Logs (*.%1)</source>
-            <translation>[Ṫėĺėm̃ėṫŕẏ Ĺǒġŝ (*.%1)_____]</translation>
-        </message>
-        <message>
-            <location filename="../src/QmlControls/LogReplayStatusBar.qml" line="31" />
-            <source>All Files (*)</source>
-            <translation>[Ȧĺĺ Ƒıĺėŝ (*)___]</translation>
+            <source>Telemetry Logs</source>
+            <translation>[Ṫėĺėm̃ėṫŕẏ Ĺǒġŝ_____]</translation>
         </message>
         <message>
             <location filename="../src/QmlControls/LogReplayStatusBar.qml" line="58" />
@@ -12473,33 +12565,33 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>LogReplayWorker</name>
         <message>
-            <location filename="../src/Comms/LogReplayLink.cc" line="112" />
+            <location filename="../src/Comms/LogReplayLink.cc" line="113" />
             <source>You must close all connections prior to replaying a log.</source>
             <translation>[Ẏǒũ m̃ũŝṫ ċĺǒŝė ȧĺĺ ċǒńńėċṫıǒńŝ ṗŕıǒŕ ṫǒ ŕėṗĺȧẏıńġ ȧ ĺǒġ.________________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/LogReplayLink.cc" line="155" />
+            <location filename="../src/Comms/LogReplayLink.cc" line="156" />
             <source>Connect not allowed during Flight Data replay.</source>
             <translation>[Ċǒńńėċṫ ńǒṫ ȧĺĺǒẇėḋ ḋũŕıńġ Ƒĺıġħṫ Ḋȧṫȧ ŕėṗĺȧẏ.______________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/LogReplayLink.cc" line="200" />
-            <location filename="../src/Comms/LogReplayLink.cc" line="212" />
+            <location filename="../src/Comms/LogReplayLink.cc" line="201" />
+            <location filename="../src/Comms/LogReplayLink.cc" line="213" />
             <source>Unable to seek to new position</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝėėķ ṫǒ ńėẇ ṗǒŝıṫıǒń_________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/LogReplayLink.cc" line="275" />
+            <location filename="../src/Comms/LogReplayLink.cc" line="276" />
             <source>Attempt to load new log while log being played</source>
             <translation>[Ȧṫṫėm̃ṗṫ ṫǒ ĺǒȧḋ ńėẇ ĺǒġ ẇħıĺė ĺǒġ ƀėıńġ ṗĺȧẏėḋ_____________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/LogReplayLink.cc" line="282" />
+            <location filename="../src/Comms/LogReplayLink.cc" line="283" />
             <source>Unable to open log file: '%1', error: %2</source>
             <translation>[Ũńȧƀĺė ṫǒ ǒṗėń ĺǒġ ƒıĺė: '%1', ėŕŕǒŕ: %2________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/LogReplayLink.cc" line="294" />
+            <location filename="../src/Comms/LogReplayLink.cc" line="295" />
             <source>The log file '%1' is corrupt or empty.</source>
             <translation>[Ṫħė ĺǒġ ƒıĺė '%1' ıŝ ċǒŕŕũṗṫ ǒŕ ėm̃ṗṫẏ._________]</translation>
         </message>
@@ -12691,79 +12783,94 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>LogViewerPage</name>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="15" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="13" />
             <source>Open and inspect DataFlash (.bin), PX4 ULog (.ulg), and telemetry (.tlog) logs in a unified workflow.</source>
             <translation>[Ǒṗėń ȧńḋ ıńŝṗėċṫ ḊȧṫȧƑĺȧŝħ (.ƀıń), ṖẊ4 ŨĹǒġ (.ũĺġ), ȧńḋ ṫėĺėm̃ėṫŕẏ (.ṫĺǒġ) ĺǒġŝ ıń ȧ ũńıƒıėḋ ẇǒŕķƒĺǒẇ.__________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="83" />
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="135" />
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="553" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="81" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="134" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="499" />
             <source>Log Viewer</source>
             <translation>[Ĺǒġ V̇ıėẇėŕ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="114" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="113" />
             <source>Open .bin</source>
             <translation>[Ǒṗėń .ƀıń__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="123" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="116" />
+            <source>DataFlash Logs</source>
+            <translation>[ḊȧṫȧƑĺȧŝħ Ĺǒġŝ_____]</translation>
+        </message>
+        <message>
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="122" />
             <source>Open .ulg</source>
             <translation>[Ǒṗėń .ũĺġ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="131" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="124" />
+            <source>PX4 ULog Files</source>
+            <translation>[ṖẊ4 ŨĹǒġ Ƒıĺėŝ____]</translation>
+        </message>
+        <message>
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="130" />
             <source>Open .tlog</source>
             <translation>[Ǒṗėń .ṫĺǒġ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="135" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="134" />
             <source>Close active vehicle connections before starting telemetry replay.</source>
             <translation>[Ċĺǒŝė ȧċṫıv̇ė v̇ėħıċĺė ċǒńńėċṫıǒńŝ ƀėƒǒŕė ŝṫȧŕṫıńġ ṫėĺėm̃ėṫŕẏ ŕėṗĺȧẏ.____________________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="144" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="137" />
+            <source>Telemetry Logs</source>
+            <translation>[Ṫėĺėm̃ėṫŕẏ Ĺǒġŝ_____]</translation>
+        </message>
+        <message>
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="143" />
             <source>Clear</source>
             <translation>[Ċĺėȧŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="154" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="153" />
             <source>No log selected</source>
             <translation>[Ńǒ ĺǒġ ŝėĺėċṫėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="159" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="158" />
             <source>Start time:</source>
             <translation>[Ŝṫȧŕṫ ṫım̃ė:___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="169" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="168" />
             <source>N/A</source>
             <translation>[Ń/Ȧ_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="174" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="173" />
             <source>Vehicle:</source>
             <translation>[V̇ėħıċĺė:__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="189" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="188" />
             <source>Loading...</source>
             <translation>[Ĺǒȧḋıńġ...__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="207" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="206" />
             <source>Pause</source>
             <translation>[Ṗȧũŝė__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="207" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="206" />
             <source>Play</source>
             <translation>[Ṗĺȧẏ_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="264" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="263" />
             <source>Charting</source>
             <translation>[Ċħȧŕṫıńġ___]</translation>
         </message>
@@ -12773,42 +12880,42 @@ V̇ṪǑĹ__]</translation>
             <translation>[M̃ȧṗ_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="461" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="407" />
             <source>Expand altitude chart</source>
             <translation>[Ėẋṗȧńḋ ȧĺṫıṫũḋė ċħȧŕṫ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="461" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="407" />
             <source>Collapse altitude chart</source>
             <translation>[Ċǒĺĺȧṗŝė ȧĺṫıṫũḋė ċħȧŕṫ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="513" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="459" />
             <source>Parameters</source>
             <translation>[Ṗȧŕȧm̃ėṫėŕŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="525" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="471" />
             <source>Messages</source>
             <translation>[M̃ėŝŝȧġėŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="442" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="388" />
             <source>No GPS data found in this log</source>
             <translation>[Ńǒ ĠṖŜ ḋȧṫȧ ƒǒũńḋ ıń ṫħıŝ ĺǒġ________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="449" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="395" />
             <source>Load a log file to view the flight path</source>
             <translation>[Ĺǒȧḋ ȧ ĺǒġ ƒıĺė ṫǒ v̇ıėẇ ṫħė ƒĺıġħṫ ṗȧṫħ___________]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="539" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="485" />
             <source>Select log file</source>
             <translation>[Ŝėĺėċṫ ĺǒġ ƒıĺė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="554" />
+            <location filename="../src/AnalyzeView/LogViewer/LogViewerPage.qml" line="500" />
             <source>Failed to start telemetry replay for the selected .tlog file.</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ŝṫȧŕṫ ṫėĺėm̃ėṫŕẏ ŕėṗĺȧẏ ƒǒŕ ṫħė ŝėĺėċṫėḋ .ṫĺǒġ ƒıĺė.__________________]</translation>
         </message>
@@ -12887,157 +12994,157 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>MAVLink SYS_STATUS_SENSOR value</name>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="336" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="341" />
             <source>Gyro</source>
             <translation>[Ġẏŕǒ_]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="337" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="342" />
             <source>Accelerometer</source>
             <translation>[Ȧċċėĺėŕǒm̃ėṫėŕ_____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="338" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="343" />
             <source>Magnetometer</source>
             <translation>[M̃ȧġńėṫǒm̃ėṫėŕ____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="339" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="344" />
             <source>Absolute pressure</source>
             <translation>[Ȧƀŝǒĺũṫė ṗŕėŝŝũŕė______]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="340" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="345" />
             <source>Differential pressure</source>
             <translation>[Ḋıƒƒėŕėńṫıȧĺ ṗŕėŝŝũŕė_______]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="341" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="346" />
             <source>GPS</source>
             <translation>[ĠṖŜ_]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="342" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="347" />
             <source>Optical flow</source>
             <translation>[Ǒṗṫıċȧĺ ƒĺǒẇ____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="343" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="348" />
             <source>Computer vision position</source>
             <translation>[Ċǒm̃ṗũṫėŕ v̇ıŝıǒń ṗǒŝıṫıǒń________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="344" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="349" />
             <source>Laser based position</source>
             <translation>[Ĺȧŝėŕ ƀȧŝėḋ ṗǒŝıṫıǒń______]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="345" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="350" />
             <source>External ground truth</source>
             <translation>[Ėẋṫėŕńȧĺ ġŕǒũńḋ ṫŕũṫħ_______]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="346" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="351" />
             <source>Angular rate control</source>
             <translation>[Ȧńġũĺȧŕ ŕȧṫė ċǒńṫŕǒĺ______]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="347" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="352" />
             <source>Attitude stabilization</source>
             <translation>[Ȧṫṫıṫũḋė ŝṫȧƀıĺıżȧṫıǒń_______]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="348" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="353" />
             <source>Yaw position</source>
             <translation>[Ẏȧẇ ṗǒŝıṫıǒń____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="349" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="354" />
             <source>Z/altitude control</source>
             <translation>[Ż/ȧĺṫıṫũḋė ċǒńṫŕǒĺ______]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="350" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="355" />
             <source>X/Y position control</source>
             <translation>[Ẋ/Ẏ ṗǒŝıṫıǒń ċǒńṫŕǒĺ______]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="351" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="356" />
             <source>Motor outputs / control</source>
             <translation>[M̃ǒṫǒŕ ǒũṫṗũṫŝ / ċǒńṫŕǒĺ_______]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="352" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="357" />
             <source>RC receiver</source>
             <translation>[ŔĊ ŕėċėıv̇ėŕ____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="353" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="358" />
             <source>Gyro 2</source>
             <translation>[Ġẏŕǒ 2_]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="354" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="359" />
             <source>Accelerometer 2</source>
             <translation>[Ȧċċėĺėŕǒm̃ėṫėŕ 2_____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="355" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="360" />
             <source>Magnetometer 2</source>
             <translation>[M̃ȧġńėṫǒm̃ėṫėŕ 2____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="356" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="361" />
             <source>GeoFence</source>
             <translation>[ĠėǒƑėńċė___]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="357" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="362" />
             <source>AHRS</source>
             <translation>[ȦĦŔŜ_]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="358" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="363" />
             <source>Terrain</source>
             <translation>[Ṫėŕŕȧıń__]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="359" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="364" />
             <source>Motors reversed</source>
             <translation>[M̃ǒṫǒŕŝ ŕėv̇ėŕŝėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="360" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="365" />
             <source>Logging</source>
             <translation>[Ĺǒġġıńġ__]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="361" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="366" />
             <source>Battery</source>
             <translation>[Ɓȧṫṫėŕẏ__]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="362" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="367" />
             <source>Proximity</source>
             <translation>[Ṗŕǒẋım̃ıṫẏ___]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="363" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="368" />
             <source>Satellite Communication</source>
             <translation>[Ŝȧṫėĺĺıṫė Ċǒm̃m̃ũńıċȧṫıǒń________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="364" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="369" />
             <source>Pre-Arm Check</source>
             <translation>[Ṗŕė-Ȧŕm̃ Ċħėċķ____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="365" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="370" />
             <source>Avoidance/collision prevention</source>
             <translation>[Ȧv̇ǒıḋȧńċė/ċǒĺĺıŝıǒń ṗŕėv̇ėńṫıǒń__________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="366" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="371" />
             <source>Propulsion</source>
             <translation>[Ṗŕǒṗũĺŝıǒń____]</translation>
         </message>
@@ -13045,7 +13152,7 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>MAVLink unknown SYS_STATUS_SENSOR value</name>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="378" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="384" />
             <source>Unknown sensor</source>
             <translation>[Ũńķńǒẇń ŝėńŝǒŕ_____]</translation>
         </message>
@@ -13084,87 +13191,87 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>MAVLinkInspectorController</name>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="53" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="50" />
             <source>5 Sec</source>
             <translation>[5 Ŝėċ_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="54" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="51" />
             <source>10 Sec</source>
             <translation>[10 Ŝėċ_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="55" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="52" />
             <source>30 Sec</source>
             <translation>[30 Ŝėċ_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="56" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="53" />
             <source>60 Sec</source>
             <translation>[60 Ŝėċ_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="57" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="54" />
             <source>2 Min</source>
             <translation>[2 M̃ıń_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="58" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="55" />
             <source>5 Min</source>
             <translation>[5 M̃ıń_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="60" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="57" />
             <source>Auto</source>
             <translation>[Ȧũṫǒ_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="61" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="58" />
             <source>10,000</source>
             <translation>[10,000_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="62" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="59" />
             <source>1,000</source>
             <translation>[1,000_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="63" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="60" />
             <source>100</source>
             <translation>[100_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="64" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="61" />
             <source>10</source>
             <translation>[10_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="65" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="62" />
             <source>1</source>
             <translation>[1_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="66" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="63" />
             <source>0.1</source>
             <translation>[0.1_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="67" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="64" />
             <source>0.01</source>
             <translation>[0.01_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="68" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="65" />
             <source>0.001</source>
             <translation>[0.001_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="69" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="66" />
             <source>0.0001</source>
             <translation>[0.0001_]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="87" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkInspectorController.cc" line="84" />
             <source>System %1</source>
             <translation>[Ŝẏŝṫėm̃ %1__]</translation>
         </message>
@@ -13310,27 +13417,38 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>MAVLinkProtocol</name>
         <message>
-            <location filename="../src/Comms/MAVLinkProtocol.cc" line="381" />
+            <location filename="../src/Comms/MAVLinkProtocol.cc" line="98" />
+            <location filename="../src/Comms/MAVLinkProtocol.cc" line="264" />
+            <source>MAVLink Logging failed. Could not write to file %1, logging disabled.</source>
+            <translation>[M̃ȦV̇Ĺıńķ Ĺǒġġıńġ ƒȧıĺėḋ. Ċǒũĺḋ ńǒṫ ẇŕıṫė ṫǒ ƒıĺė %1, ĺǒġġıńġ ḋıŝȧƀĺėḋ.___________________]</translation>
+        </message>
+        <message>
+            <location filename="../src/Comms/MAVLinkProtocol.cc" line="376" />
             <source>Telemetry log save path is not valid. %1</source>
             <translation>[Ṫėĺėm̃ėṫŕẏ ĺǒġ ŝȧv̇ė ṗȧṫħ ıŝ ńǒṫ v̇ȧĺıḋ. %1__________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/MAVLinkProtocol.cc" line="418" />
+            <location filename="../src/Comms/MAVLinkProtocol.cc" line="384" />
+            <source>Opening Flight Data file for writing failed. Unable to write to %1. Please choose a different file location.</source>
+            <translation>[Ǒṗėńıńġ Ƒĺıġħṫ Ḋȧṫȧ ƒıĺė ƒǒŕ ẇŕıṫıńġ ƒȧıĺėḋ. Ũńȧƀĺė ṫǒ ẇŕıṫė ṫǒ %1. Ṗĺėȧŝė ċħǒǒŝė ȧ ḋıƒƒėŕėńṫ ƒıĺė ĺǒċȧṫıǒń.______________________________]</translation>
+        </message>
+        <message>
+            <location filename="../src/Comms/MAVLinkProtocol.cc" line="410" />
             <source>Unable to save telemetry log '%1': '%2'. Rename it to .%3 to keep it, otherwise it is deleted the next time the application starts.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝȧv̇ė ṫėĺėm̃ėṫŕẏ ĺǒġ '%1': '%2'. Ŕėńȧm̃ė ıṫ ṫǒ .%3 ṫǒ ķėėṗ ıṫ, ǒṫħėŕẇıŝė ıṫ ıŝ ḋėĺėṫėḋ ṫħė ńėẋṫ ṫım̃ė ṫħė ȧṗṗĺıċȧṫıǒń ŝṫȧŕṫŝ._________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/MAVLinkProtocol.cc" line="489" />
+            <location filename="../src/Comms/MAVLinkProtocol.cc" line="476" />
             <source>MAVLink Logging failed. Could not reopen file '%1': '%2', logging disabled.</source>
             <translation>[M̃ȦV̇Ĺıńķ Ĺǒġġıńġ ƒȧıĺėḋ. Ċǒũĺḋ ńǒṫ ŕėǒṗėń ƒıĺė '%1': '%2', ĺǒġġıńġ ḋıŝȧƀĺėḋ.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/MAVLinkProtocol.cc" line="517" />
+            <location filename="../src/Comms/MAVLinkProtocol.cc" line="501" />
             <source>Application save directory is not set or does not exist.</source>
             <translation>[Ȧṗṗĺıċȧṫıǒń ŝȧv̇ė ḋıŕėċṫǒŕẏ ıŝ ńǒṫ ŝėṫ ǒŕ ḋǒėŝ ńǒṫ ėẋıŝṫ.________________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/MAVLinkProtocol.cc" line="521" />
+            <location filename="../src/Comms/MAVLinkProtocol.cc" line="505" />
             <source>Telemetry save directory "%1" does not exist.</source>
             <translation>[Ṫėĺėm̃ėṫŕẏ ŝȧv̇ė ḋıŕėċṫǒŕẏ "%1" ḋǒėŝ ńǒṫ ėẋıŝṫ.____________]</translation>
         </message>
@@ -13338,147 +13456,147 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>MAV_TYPE</name>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="383" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="391" />
             <source>Generic micro air vehicle</source>
             <translation>[Ġėńėŕıċ m̃ıċŕǒ ȧıŕ v̇ėħıċĺė________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="384" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="393" />
             <source>Fixed wing aircraft</source>
             <translation>[Ƒıẋėḋ ẇıńġ ȧıŕċŕȧƒṫ______]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="385" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="395" />
             <source>Quadrotor</source>
             <translation>[Q̈ũȧḋŕǒṫǒŕ___]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="386" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="397" />
             <source>Coaxial helicopter</source>
             <translation>[Ċǒȧẋıȧĺ ħėĺıċǒṗṫėŕ______]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="387" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="399" />
             <source>Normal helicopter with tail rotor.</source>
             <translation>[Ńǒŕm̃ȧĺ ħėĺıċǒṗṫėŕ ẇıṫħ ṫȧıĺ ŕǒṫǒŕ.__________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="388" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="401" />
             <source>Ground installation</source>
             <translation>[Ġŕǒũńḋ ıńŝṫȧĺĺȧṫıǒń______]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="389" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="403" />
             <source>Operator control unit / ground control station</source>
             <translation>[Ǒṗėŕȧṫǒŕ ċǒńṫŕǒĺ ũńıṫ / ġŕǒũńḋ ċǒńṫŕǒĺ ŝṫȧṫıǒń______________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="390" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="405" />
             <source>Airship, controlled</source>
             <translation>[Ȧıŕŝħıṗ, ċǒńṫŕǒĺĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="391" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="407" />
             <source>Free balloon, uncontrolled</source>
             <translation>[Ƒŕėė ƀȧĺĺǒǒń, ũńċǒńṫŕǒĺĺėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="392" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="409" />
             <source>Rocket</source>
             <translation>[Ŕǒċķėṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="393" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="411" />
             <source>Ground rover</source>
             <translation>[Ġŕǒũńḋ ŕǒv̇ėŕ____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="394" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="413" />
             <source>Surface vessel, boat, ship</source>
             <translation>[Ŝũŕƒȧċė v̇ėŝŝėĺ, ƀǒȧṫ, ŝħıṗ_______]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="395" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="415" />
             <source>Submarine</source>
             <translation>[Ŝũƀm̃ȧŕıńė___]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="396" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="417" />
             <source>Spacecraft, orbiter</source>
             <translation>[Ŝṗȧċėċŕȧƒṫ, ǒŕƀıṫėŕ______]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="397" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="419" />
             <source>Hexarotor</source>
             <translation>[Ħėẋȧŕǒṫǒŕ___]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="398" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="421" />
             <source>Octorotor</source>
             <translation>[Ǒċṫǒŕǒṫǒŕ___]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="399" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="423" />
             <source>trirotor</source>
             <translation>[ṫŕıŕǒṫǒŕ___]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="400" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="425" />
             <source>Flapping wing</source>
             <translation>[Ƒĺȧṗṗıńġ ẇıńġ____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="401" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="427" />
             <source>Kite</source>
             <translation>[Ķıṫė_]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="402" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="429" />
             <source>Onboard companion controller</source>
             <translation>[Ǒńƀǒȧŕḋ ċǒm̃ṗȧńıǒń ċǒńṫŕǒĺĺėŕ_________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="403" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="431" />
             <source>Two-rotor VTOL using control surfaces in vertical operation in addition. Tailsitter</source>
             <translation>[Ṫẇǒ-ŕǒṫǒŕ V̇ṪǑĹ ũŝıńġ ċǒńṫŕǒĺ ŝũŕƒȧċėŝ ıń v̇ėŕṫıċȧĺ ǒṗėŕȧṫıǒń ıń ȧḋḋıṫıǒń. Ṫȧıĺŝıṫṫėŕ_________________________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="404" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="433" />
             <source>Quad-rotor VTOL using a V-shaped quad config in vertical operation. Tailsitter</source>
             <translation>[Q̈ũȧḋ-ŕǒṫǒŕ V̇ṪǑĹ ũŝıńġ ȧ V̇-ŝħȧṗėḋ q̈ũȧḋ ċǒńƒıġ ıń v̇ėŕṫıċȧĺ ǒṗėŕȧṫıǒń. Ṫȧıĺŝıṫṫėŕ_______________________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="405" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="435" />
             <source>Tiltrotor VTOL</source>
             <translation>[Ṫıĺṫŕǒṫǒŕ V̇ṪǑĹ_____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="406" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="437" />
             <source>VTOL Fixedrotor</source>
             <translation>[V̇ṪǑĹ Ƒıẋėḋŕǒṫǒŕ_____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="407" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="439" />
             <source>VTOL Tailsitter</source>
             <translation>[V̇ṪǑĹ Ṫȧıĺŝıṫṫėŕ_____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="408" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="441" />
             <source>VTOL Tiltwing</source>
             <translation>[V̇ṪǑĹ Ṫıĺṫẇıńġ____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="409" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="443" />
             <source>VTOL reserved 5</source>
             <translation>[V̇ṪǑĹ ŕėŝėŕv̇ėḋ 5____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="410" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="445" />
             <source>Onboard gimbal</source>
             <translation>[Ǒńƀǒȧŕḋ ġım̃ƀȧĺ_____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="411" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="447" />
             <source>Onboard ADSB peripheral</source>
             <translation>[Ǒńƀǒȧŕḋ ȦḊŜƁ ṗėŕıṗħėŕȧĺ_______]</translation>
         </message>
@@ -13869,47 +13987,47 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>MavCommandQueue</name>
         <message>
-            <location filename="../src/Vehicle/MavCommandQueue.cc" line="331" />
+            <location filename="../src/Vehicle/MavCommandQueue.cc" line="318" />
             <source>Unable to send command: %1.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝėńḋ ċǒm̃m̃ȧńḋ: %1._______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/MavCommandQueue.cc" line="331" />
+            <location filename="../src/Vehicle/MavCommandQueue.cc" line="318" />
             <source>Internal error - MAV_COMP_ID_ALL not supported</source>
             <translation>[İńṫėŕńȧĺ ėŕŕǒŕ - M̃ȦV̇_ĊǑM̃Ṗ_İḊ_ȦĹĹ ńǒṫ ŝũṗṗǒŕṫėḋ_____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/MavCommandQueue.cc" line="331" />
+            <location filename="../src/Vehicle/MavCommandQueue.cc" line="318" />
             <source>Waiting on previous response to same command.</source>
             <translation>[Ẇȧıṫıńġ ǒń ṗŕėv̇ıǒũŝ ŕėŝṗǒńŝė ṫǒ ŝȧm̃ė ċǒm̃m̃ȧńḋ._____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/MavCommandQueue.cc" line="351" />
+            <location filename="../src/Vehicle/MavCommandQueue.cc" line="338" />
             <source>Unable to send command: Vehicle is not connected.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝėńḋ ċǒm̃m̃ȧńḋ: V̇ėħıċĺė ıŝ ńǒṫ ċǒńńėċṫėḋ.______________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/MavCommandQueue.cc" line="411" />
+            <location filename="../src/Vehicle/MavCommandQueue.cc" line="398" />
             <source>Vehicle did not respond to command: %1</source>
             <translation>[V̇ėħıċĺė ḋıḋ ńǒṫ ŕėŝṗǒńḋ ṫǒ ċǒm̃m̃ȧńḋ: %1__________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/MavCommandQueue.cc" line="510" />
+            <location filename="../src/Vehicle/MavCommandQueue.cc" line="495" />
             <source>%1 command temporarily rejected</source>
             <translation>[%1 ċǒm̃m̃ȧńḋ ṫėm̃ṗǒŕȧŕıĺẏ ŕėĵėċṫėḋ_________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/MavCommandQueue.cc" line="513" />
+            <location filename="../src/Vehicle/MavCommandQueue.cc" line="498" />
             <source>%1 command denied</source>
             <translation>[%1 ċǒm̃m̃ȧńḋ ḋėńıėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/MavCommandQueue.cc" line="516" />
+            <location filename="../src/Vehicle/MavCommandQueue.cc" line="501" />
             <source>%1 command not supported</source>
             <translation>[%1 ċǒm̃m̃ȧńḋ ńǒṫ ŝũṗṗǒŕṫėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/MavCommandQueue.cc" line="519" />
+            <location filename="../src/Vehicle/MavCommandQueue.cc" line="504" />
             <source>%1 command failed</source>
             <translation>[%1 ċǒm̃m̃ȧńḋ ƒȧıĺėḋ_____]</translation>
         </message>
@@ -13917,18 +14035,18 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>MavlinkActionManager</name>
         <message>
-            <location filename="../src/QmlControls/MavlinkActionManager.cc" line="73" />
+            <location filename="../src/QmlControls/MavlinkActionManager.cc" line="74" />
             <source>Failed to load custom actions file: `%1` error: `%2`</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ĺǒȧḋ ċũŝṫǒm̃ ȧċṫıǒńŝ ƒıĺė: `%1` ėŕŕǒŕ: `%2`____________]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/MavlinkActionManager.cc" line="81" />
-            <location filename="../src/QmlControls/MavlinkActionManager.cc" line="110" />
+            <location filename="../src/QmlControls/MavlinkActionManager.cc" line="82" />
+            <location filename="../src/QmlControls/MavlinkActionManager.cc" line="113" />
             <source>Custom actions file - incorrect format: %1</source>
             <translation>[Ċũŝṫǒm̃ ȧċṫıǒńŝ ƒıĺė - ıńċǒŕŕėċṫ ƒǒŕm̃ȧṫ: %1___________]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/MavlinkActionManager.cc" line="88" />
+            <location filename="../src/QmlControls/MavlinkActionManager.cc" line="89" />
             <source>Custom actions file - incorrect format: JsonValue not an object</source>
             <translation>[Ċũŝṫǒm̃ ȧċṫıǒńŝ ƒıĺė - ıńċǒŕŕėċṫ ƒǒŕm̃ȧṫ: ĴŝǒńV̇ȧĺũė ńǒṫ ȧń ǒƀĵėċṫ__________________]</translation>
         </message>
@@ -13964,12 +14082,12 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>MavlinkActionsSettings</name>
         <message>
-            <location filename="../src/Settings/MavlinkActionsSettings.cc" line="17" />
+            <location filename="../src/Settings/MavlinkActionsSettings.cc" line="18" />
             <source>Support for Fly View custom actions has changed. The location of the files has changed. You will need to setup up your settings again from Fly View Settings.</source>
             <translation>[Ŝũṗṗǒŕṫ ƒǒŕ Ƒĺẏ V̇ıėẇ ċũŝṫǒm̃ ȧċṫıǒńŝ ħȧŝ ċħȧńġėḋ. Ṫħė ĺǒċȧṫıǒń ǒƒ ṫħė ƒıĺėŝ ħȧŝ ċħȧńġėḋ. Ẏǒũ ẇıĺĺ ńėėḋ ṫǒ ŝėṫũṗ ũṗ ẏǒũŕ ŝėṫṫıńġŝ ȧġȧıń ƒŕǒm̃ Ƒĺẏ V̇ıėẇ Ŝėṫṫıńġŝ.____________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/MavlinkActionsSettings.cc" line="23" />
+            <location filename="../src/Settings/MavlinkActionsSettings.cc" line="25" />
             <source>Support for Joystick custom actions has changed. The format and location of the files has changed. New setting is available from Fly View Settings. File format is documented in user guide. Delete the %1 file to disable this warning</source>
             <translation>[Ŝũṗṗǒŕṫ ƒǒŕ Ĵǒẏŝṫıċķ ċũŝṫǒm̃ ȧċṫıǒńŝ ħȧŝ ċħȧńġėḋ. Ṫħė ƒǒŕm̃ȧṫ ȧńḋ ĺǒċȧṫıǒń ǒƒ ṫħė ƒıĺėŝ ħȧŝ ċħȧńġėḋ. Ńėẇ ŝėṫṫıńġ ıŝ ȧv̇ȧıĺȧƀĺė ƒŕǒm̃ Ƒĺẏ V̇ıėẇ Ŝėṫṫıńġŝ. Ƒıĺė ƒǒŕm̃ȧṫ ıŝ ḋǒċũm̃ėńṫėḋ ıń ũŝėŕ ġũıḋė. Ḋėĺėṫė ṫħė %1 ƒıĺė ṫǒ ḋıŝȧƀĺė ṫħıŝ ẇȧŕńıńġ_________________________________________________________________]</translation>
         </message>
@@ -14051,38 +14169,38 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>MissionController</name>
         <message>
-            <location filename="../src/MissionManager/MissionController.cc" line="689" />
+            <location filename="../src/MissionManager/MissionController.cc" line="679" />
             <source>Mission item %1 is not an object</source>
             <translation>[M̃ıŝŝıǒń ıṫėm̃ %1 ıŝ ńǒṫ ȧń ǒƀĵėċṫ________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/MissionController.cc" line="732" />
+            <location filename="../src/MissionManager/MissionController.cc" line="722" />
             <source>Unsupported complex item type: %1</source>
             <translation>[Ũńŝũṗṗǒŕṫėḋ ċǒm̃ṗĺėẋ ıṫėm̃ ṫẏṗė: %1_________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/MissionController.cc" line="743" />
+            <location filename="../src/MissionManager/MissionController.cc" line="733" />
             <source>Unknown item type: %1</source>
             <translation>[Ũńķńǒẇń ıṫėm̃ ṫẏṗė: %1_____]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/MissionController.cc" line="766" />
+            <location filename="../src/MissionManager/MissionController.cc" line="756" />
             <source>Could not find doJumpId: %1</source>
             <translation>[Ċǒũĺḋ ńǒṫ ƒıńḋ ḋǒĴũm̃ṗİḋ: %1_______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/MissionController.cc" line="816" />
+            <location filename="../src/MissionManager/MissionController.cc" line="806" />
             <source>The mission file is corrupted.</source>
             <translation>[Ṫħė m̃ıŝŝıǒń ƒıĺė ıŝ ċǒŕŕũṗṫėḋ._________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/MissionController.cc" line="821" />
+            <location filename="../src/MissionManager/MissionController.cc" line="811" />
             <source>The mission file is not compatible with this version of %1.</source>
             <translation>[Ṫħė m̃ıŝŝıǒń ƒıĺė ıŝ ńǒṫ ċǒm̃ṗȧṫıƀĺė ẇıṫħ ṫħıŝ v̇ėŕŝıǒń ǒƒ %1.________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/MissionController.cc" line="856" />
-            <location filename="../src/MissionManager/MissionController.cc" line="871" />
+            <location filename="../src/MissionManager/MissionController.cc" line="846" />
+            <location filename="../src/MissionManager/MissionController.cc" line="861" />
             <source>Mission: %1</source>
             <translation>[M̃ıŝŝıǒń: %1__]</translation>
         </message>
@@ -14164,17 +14282,17 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>MissionItem</name>
         <message>
-            <location filename="../src/MissionManager/MissionItem.cc" line="261" />
+            <location filename="../src/MissionManager/MissionItem.cc" line="251" />
             <source>Type found: %1 must be: %2</source>
             <translation>[Ṫẏṗė ƒǒũńḋ: %1 m̃ũŝṫ ƀė: %2_____]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/MissionItem.cc" line="267" />
+            <location filename="../src/MissionManager/MissionItem.cc" line="257" />
             <source>%1 key must contains 7 values</source>
             <translation>[%1 ķėẏ m̃ũŝṫ ċǒńṫȧıńŝ 7 v̇ȧĺũėŝ_______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/MissionItem.cc" line="273" />
+            <location filename="../src/MissionManager/MissionItem.cc" line="263" />
             <source>Param %1 incorrect type %2, must be double or null</source>
             <translation>[Ṗȧŕȧm̃ %1 ıńċǒŕŕėċṫ ṫẏṗė %2, m̃ũŝṫ ƀė ḋǒũƀĺė ǒŕ ńũĺĺ_____________]</translation>
         </message>
@@ -14274,17 +14392,9 @@ V̇ṪǑĹ__]</translation>
         </message>
     </context>
     <context>
-        <name>MissionItemStatus</name>
-        <message>
-            <location filename="../src/PlanView/MissionItemStatus.qml" line="34" />
-            <source>Terrain Altitude</source>
-            <translation>[Ṫėŕŕȧıń Ȧĺṫıṫũḋė_____]</translation>
-        </message>
-    </context>
-    <context>
         <name>MissionManager</name>
         <message>
-            <location filename="../src/MissionManager/MissionManager.cc" line="85" />
+            <location filename="../src/MissionManager/MissionManager.cc" line="80" />
             <source>Unable to generate resume mission due to MAV_CMD_DO_JUMP command.</source>
             <translation>[Ũńȧƀĺė ṫǒ ġėńėŕȧṫė ŕėŝũm̃ė m̃ıŝŝıǒń ḋũė ṫǒ M̃ȦV̇_ĊM̃Ḋ_ḊǑ_ĴŨM̃Ṗ ċǒm̃m̃ȧńḋ.___________________]</translation>
         </message>
@@ -14300,18 +14410,18 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>MissionSettingsItem</name>
         <message>
-            <location filename="../src/MissionManager/MissionSettingsItem.cc" line="242" />
+            <location filename="../src/MissionManager/MissionSettingsItem.cc" line="240" />
             <source>H</source>
             <translation>[Ħ_]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/MissionSettingsItem.cc" line="242" />
+            <location filename="../src/MissionManager/MissionSettingsItem.cc" line="240" />
             <source>Home</source>
             <translation>[Ħǒm̃ė_]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/MissionSettingsItem.h" line="53" />
             <location filename="../src/MissionManager/MissionSettingsItem.h" line="54" />
+            <location filename="../src/MissionManager/MissionSettingsItem.h" line="55" />
             <source>Initial Camera Settings</source>
             <translation>[İńıṫıȧĺ Ċȧm̃ėŕȧ Ŝėṫṫıńġŝ_______]</translation>
         </message>
@@ -14406,37 +14516,37 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>Mixer::ChannelConfigInstanceVirtualAxis</name>
         <message>
-            <location filename="../src/Vehicle/Actuators/Mixer.cc" line="108" />
+            <location filename="../src/Vehicle/Actuators/Mixer.cc" line="106" />
             <source>Custom</source>
             <translation>[Ċũŝṫǒm̃__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Actuators/Mixer.cc" line="108" />
+            <location filename="../src/Vehicle/Actuators/Mixer.cc" line="106" />
             <source>Upwards</source>
             <translation>[Ũṗẇȧŕḋŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Actuators/Mixer.cc" line="108" />
+            <location filename="../src/Vehicle/Actuators/Mixer.cc" line="106" />
             <source>Downwards</source>
             <translation>[Ḋǒẇńẇȧŕḋŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Actuators/Mixer.cc" line="108" />
+            <location filename="../src/Vehicle/Actuators/Mixer.cc" line="106" />
             <source>Forwards</source>
             <translation>[Ƒǒŕẇȧŕḋŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Actuators/Mixer.cc" line="108" />
+            <location filename="../src/Vehicle/Actuators/Mixer.cc" line="106" />
             <source>Backwards</source>
             <translation>[Ɓȧċķẇȧŕḋŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Actuators/Mixer.cc" line="109" />
+            <location filename="../src/Vehicle/Actuators/Mixer.cc" line="106" />
             <source>Leftwards</source>
             <translation>[Ĺėƒṫẇȧŕḋŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Actuators/Mixer.cc" line="109" />
+            <location filename="../src/Vehicle/Actuators/Mixer.cc" line="106" />
             <source>Rightwards</source>
             <translation>[Ŕıġħṫẇȧŕḋŝ____]</translation>
         </message>
@@ -14444,7 +14554,7 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>Mixer::Mixers</name>
         <message>
-            <location filename="../src/Vehicle/Actuators/Mixer.cc" line="486" />
+            <location filename="../src/Vehicle/Actuators/Mixer.cc" line="489" />
             <source>Axis</source>
             <translation>[Ȧẋıŝ_]</translation>
         </message>
@@ -14452,7 +14562,7 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>MockConfiguration</name>
         <message>
-            <location filename="../src/Comms/MockLink/MockConfiguration.h" line="101" />
+            <location filename="../src/Comms/MockLink/MockConfiguration.h" line="107" />
             <source>Mock Link Settings</source>
             <translation>[M̃ǒċķ Ĺıńķ Ŝėṫṫıńġŝ______]</translation>
         </message>
@@ -14731,7 +14841,7 @@ V̇ṪǑĹ__]</translation>
     <context>
         <name>MotorAssignment</name>
         <message>
-            <location filename="../src/Vehicle/Actuators/MotorAssignment.cc" line="71" />
+            <location filename="../src/Vehicle/Actuators/MotorAssignment.cc" line="74" />
             <source>&lt;br /&gt;No motors are assigned yet.
 By saying yes, all motors will be assigned to the first %1 channels of the selected output (%2)
  (you can also first assign all motors, then start the identification).&lt;br /&gt;</source>
@@ -14740,19 +14850,19 @@ By saying yes, all motors will be assigned to the first %1 channels of the selec
  (ẏǒũ ċȧń ȧĺŝǒ ƒıŕŝṫ ȧŝŝıġń ȧĺĺ m̃ǒṫǒŕŝ, ṫħėń ŝṫȧŕṫ ṫħė ıḋėńṫıƒıċȧṫıǒń).&lt;br /&gt;______________________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Actuators/MotorAssignment.cc" line="78" />
+            <location filename="../src/Vehicle/Actuators/MotorAssignment.cc" line="83" />
             <source>&lt;br /&gt;Motors are currently assigned to a different output.
 By saying yes, all motors will be reassigned to the first %1 channels of the selected output (%2).&lt;br /&gt;</source>
             <translation>[&lt;br /&gt;M̃ǒṫǒŕŝ ȧŕė ċũŕŕėńṫĺẏ ȧŝŝıġńėḋ ṫǒ ȧ ḋıƒƒėŕėńṫ ǒũṫṗũṫ.
 Ɓẏ ŝȧẏıńġ ẏėŝ, ȧĺĺ m̃ǒṫǒŕŝ ẇıĺĺ ƀė ŕėȧŝŝıġńėḋ ṫǒ ṫħė ƒıŕŝṫ %1 ċħȧńńėĺŝ ǒƒ ṫħė ŝėĺėċṫėḋ ǒũṫṗũṫ (%2).&lt;br /&gt;__________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Actuators/MotorAssignment.cc" line="84" />
+            <location filename="../src/Vehicle/Actuators/MotorAssignment.cc" line="90" />
             <source>Not all motors are assigned yet. Either clear all existing assignments or assign all motors to an output.</source>
             <translation>[Ńǒṫ ȧĺĺ m̃ǒṫǒŕŝ ȧŕė ȧŝŝıġńėḋ ẏėṫ. Ėıṫħėŕ ċĺėȧŕ ȧĺĺ ėẋıŝṫıńġ ȧŝŝıġńm̃ėńṫŝ ǒŕ ȧŝŝıġń ȧĺĺ m̃ǒṫǒŕŝ ṫǒ ȧń ǒũṫṗũṫ.______________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Actuators/MotorAssignment.cc" line="89" />
+            <location filename="../src/Vehicle/Actuators/MotorAssignment.cc" line="95" />
             <source>This will automatically spin individual motors at 15% thrust.&lt;br /&gt;&lt;br /&gt;
 &lt;b&gt;Warning: Only proceed if you removed all propellers&lt;/b&gt;.&lt;br /&gt;
 %1
@@ -14777,7 +14887,7 @@ Do you wish to proceed?</source>
 Ḋǒ ẏǒũ ẇıŝħ ṫǒ ṗŕǒċėėḋ?_________________________________________________________________________________________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Actuators/MotorAssignment.cc" line="207" />
+            <location filename="../src/Vehicle/Actuators/MotorAssignment.cc" line="213" />
             <source>Actuator test command failed</source>
             <translation>[Ȧċṫũȧṫǒŕ ṫėŝṫ ċǒm̃m̃ȧńḋ ƒȧıĺėḋ_________]</translation>
         </message>
@@ -14815,12 +14925,12 @@ Do you wish to proceed?</source>
             <translation>[Ŝṫǒṗ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/Common/MotorComponent.qml" line="156" />
-            <source>Careful : Motors are enabled</source>
-            <translation>[Ċȧŕėƒũĺ : M̃ǒṫǒŕŝ ȧŕė ėńȧƀĺėḋ________]</translation>
+            <location filename="../src/AutoPilotPlugins/Common/MotorComponent.qml" line="147" />
+            <source>Careful: Motors are enabled</source>
+            <translation>[Ċȧŕėƒũĺ: M̃ǒṫǒŕŝ ȧŕė ėńȧƀĺėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/Common/MotorComponent.qml" line="156" />
+            <location filename="../src/AutoPilotPlugins/Common/MotorComponent.qml" line="148" />
             <source>Propellers are removed - Enable slider and motors</source>
             <translation>[Ṗŕǒṗėĺĺėŕŝ ȧŕė ŕėm̃ǒv̇ėḋ - Ėńȧƀĺė ŝĺıḋėŕ ȧńḋ m̃ǒṫǒŕŝ______________]</translation>
         </message>
@@ -14830,7 +14940,7 @@ Do you wish to proceed?</source>
             <translation>[M̃ǒṫǒŕŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/Common/MotorComponent.h" line="19" />
+            <location filename="../src/AutoPilotPlugins/Common/MotorComponent.h" line="22" />
             <source>Motors Setup is used to manually test motor control and direction.</source>
             <translation>[M̃ǒṫǒŕŝ Ŝėṫũṗ ıŝ ũŝėḋ ṫǒ m̃ȧńũȧĺĺẏ ṫėŝṫ m̃ǒṫǒŕ ċǒńṫŕǒĺ ȧńḋ ḋıŕėċṫıǒń.___________________]</translation>
         </message>
@@ -14929,12 +15039,12 @@ Do you wish to proceed?</source>
     <context>
         <name>MultiVehicleManager</name>
         <message>
-            <location filename="../src/Vehicle/MultiVehicleManager.cc" line="116" />
+            <location filename="../src/Vehicle/MultiVehicleManager.cc" line="107" />
             <source>Warning: A vehicle is using the same system id as %1: %2</source>
             <translation>[Ẇȧŕńıńġ: Ȧ v̇ėħıċĺė ıŝ ũŝıńġ ṫħė ŝȧm̃ė ŝẏŝṫėm̃ ıḋ ȧŝ %1: %2______________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/MultiVehicleManager.cc" line="133" />
+            <location filename="../src/Vehicle/MultiVehicleManager.cc" line="124" />
             <source>Connected to Vehicle %1</source>
             <translation>[Ċǒńńėċṫėḋ ṫǒ V̇ėħıċĺė %1______]</translation>
         </message>
@@ -15128,17 +15238,17 @@ Do you wish to proceed?</source>
     <context>
         <name>NTRIPHttpSession</name>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpSession.cc" line="103" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpSession.cc" line="102" />
             <source>Self-signed certificate rejected. Enable 'Accept self-signed certificates' in NTRIP settings to allow.</source>
             <translation>[Ŝėĺƒ-ŝıġńėḋ ċėŕṫıƒıċȧṫė ŕėĵėċṫėḋ. Ėńȧƀĺė 'Ȧċċėṗṫ ŝėĺƒ-ŝıġńėḋ ċėŕṫıƒıċȧṫėŝ' ıń ŃṪŔİṖ ŝėṫṫıńġŝ ṫǒ ȧĺĺǒẇ.______________________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpSession.cc" line="113" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpSession.cc" line="112" />
             <source>The caster's certificate changed since it was first trusted. If the change is expected, turn 'Accept self-signed certificates' off and on again to trust the new certificate.</source>
             <translation>[Ṫħė ċȧŝṫėŕ'ŝ ċėŕṫıƒıċȧṫė ċħȧńġėḋ ŝıńċė ıṫ ẇȧŝ ƒıŕŝṫ ṫŕũŝṫėḋ. İƒ ṫħė ċħȧńġė ıŝ ėẋṗėċṫėḋ, ṫũŕń 'Ȧċċėṗṫ ŝėĺƒ-ŝıġńėḋ ċėŕṫıƒıċȧṫėŝ' ǒƒƒ ȧńḋ ǒń ȧġȧıń ṫǒ ṫŕũŝṫ ṫħė ńėẇ ċėŕṫıƒıċȧṫė._________________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpSession.cc" line="143" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpSession.cc" line="142" />
             <source>Socket did not accept the complete NTRIP write</source>
             <translation>[Ŝǒċķėṫ ḋıḋ ńǒṫ ȧċċėṗṫ ṫħė ċǒm̃ṗĺėṫė ŃṪŔİṖ ẇŕıṫė______________]</translation>
         </message>
@@ -15146,128 +15256,128 @@ Do you wish to proceed?</source>
     <context>
         <name>NTRIPHttpTransport</name>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPHttpTransport.cc" line="75" />
+            <location filename="../src/GPS/NTRIP/NTRIPHttpTransport.cc" line="73" />
             <source>NTRIP correction stream ended</source>
             <translation>[ŃṪŔİṖ ċǒŕŕėċṫıǒń ŝṫŕėȧm̃ ėńḋėḋ_________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPHttpTransport.cc" line="98" />
+            <location filename="../src/GPS/NTRIP/NTRIPHttpTransport.cc" line="96" />
             <source>Connection timeout</source>
             <translation>[Ċǒńńėċṫıǒń ṫım̃ėǒũṫ______]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPHttpTransport.cc" line="110" />
+            <location filename="../src/GPS/NTRIP/NTRIPHttpTransport.cc" line="108" />
             <source>No valid RTCM corrections received</source>
             <translation>[Ńǒ v̇ȧĺıḋ ŔṪĊM̃ ċǒŕŕėċṫıǒńŝ ŕėċėıv̇ėḋ__________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPHttpTransport.cc" line="114" />
+            <location filename="../src/GPS/NTRIP/NTRIPHttpTransport.cc" line="112" />
             <source>No data received for %1 seconds</source>
             <translation>[Ńǒ ḋȧṫȧ ŕėċėıv̇ėḋ ƒǒŕ %1 ŝėċǒńḋŝ________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPHttpTransport.cc" line="191" />
+            <location filename="../src/GPS/NTRIP/NTRIPHttpTransport.cc" line="189" />
             <source>Socket did not accept the complete NTRIP write</source>
             <translation>[Ŝǒċķėṫ ḋıḋ ńǒṫ ȧċċėṗṫ ṫħė ċǒm̃ṗĺėṫė ŃṪŔİṖ ẇŕıṫė______________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="70" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="69" />
             <source>Invalid NTRIP endpoint</source>
             <translation>[İńv̇ȧĺıḋ ŃṪŔİṖ ėńḋṗǒıńṫ_______]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="145" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="139" />
             <source>Unexpected data after HTTP response</source>
             <translation>[Ũńėẋṗėċṫėḋ ḋȧṫȧ ȧƒṫėŕ ĦṪṪṖ ŕėŝṗǒńŝė___________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="183" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="175" />
             <source>Invalid HTTP chunk terminator</source>
             <translation>[İńv̇ȧĺıḋ ĦṪṪṖ ċħũńķ ṫėŕm̃ıńȧṫǒŕ_________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="196" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="188" />
             <source>Invalid HTTP line ending</source>
             <translation>[İńv̇ȧĺıḋ ĦṪṪṖ ĺıńė ėńḋıńġ_______]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="201" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="193" />
             <source>HTTP response header too large</source>
             <translation>[ĦṪṪṖ ŕėŝṗǒńŝė ħėȧḋėŕ ṫǒǒ ĺȧŕġė_________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="218" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="210" />
             <source>Invalid HTTP status line</source>
             <translation>[İńv̇ȧĺıḋ ĦṪṪṖ ŝṫȧṫũŝ ĺıńė_______]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="224" />
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="320" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="216" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="309" />
             <source>Caster returned a source table; select a valid mountpoint</source>
             <translation>[Ċȧŝṫėŕ ŕėṫũŕńėḋ ȧ ŝǒũŕċė ṫȧƀĺė; ŝėĺėċṫ ȧ v̇ȧĺıḋ m̃ǒũńṫṗǒıńṫ_________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="247" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="238" />
             <source>Invalid or oversized HTTP chunk</source>
             <translation>[İńv̇ȧĺıḋ ǒŕ ǒv̇ėŕŝıżėḋ ĦṪṪṖ ċħũńķ_________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="269" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="262" />
             <source>Authentication failed (401): check username and password</source>
             <translation>[Ȧũṫħėńṫıċȧṫıǒń ƒȧıĺėḋ (401): ċħėċķ ũŝėŕńȧm̃ė ȧńḋ ṗȧŝŝẇǒŕḋ_______________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="285" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="277" />
             <source>Invalid or conflicting HTTP content length</source>
             <translation>[İńv̇ȧĺıḋ ǒŕ ċǒńƒĺıċṫıńġ ĦṪṪṖ ċǒńṫėńṫ ĺėńġṫħ_____________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="295" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="286" />
             <source>Unsupported or conflicting HTTP transfer encoding</source>
             <translation>[Ũńŝũṗṗǒŕṫėḋ ǒŕ ċǒńƒĺıċṫıńġ ĦṪṪṖ ṫŕȧńŝƒėŕ ėńċǒḋıńġ_______________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="300" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="291" />
             <source>Unsupported HTTP informational response</source>
             <translation>[Ũńŝũṗṗǒŕṫėḋ ĦṪṪṖ ıńƒǒŕm̃ȧṫıǒńȧĺ ŕėŝṗǒńŝė_____________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="310" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="300" />
             <source>Unsupported HTTP content encoding</source>
             <translation>[Ũńŝũṗṗǒŕṫėḋ ĦṪṪṖ ċǒńṫėńṫ ėńċǒḋıńġ__________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="327" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="315" />
             <source>Unexpected framing for an empty HTTP response</source>
             <translation>[Ũńėẋṗėċṫėḋ ƒŕȧm̃ıńġ ƒǒŕ ȧń ėm̃ṗṫẏ ĦṪṪṖ ŕėŝṗǒńŝė______________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="346" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="333" />
             <source>Invalid HTTP response header</source>
             <translation>[İńv̇ȧĺıḋ ĦṪṪṖ ŕėŝṗǒńŝė ħėȧḋėŕ_________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="350" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="337" />
             <source>Too many HTTP response headers</source>
             <translation>[Ṫǒǒ m̃ȧńẏ ĦṪṪṖ ŕėŝṗǒńŝė ħėȧḋėŕŝ_________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="361" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="346" />
             <source>Forbidden HTTP trailer</source>
             <translation>[Ƒǒŕƀıḋḋėń ĦṪṪṖ ṫŕȧıĺėŕ_______]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="393" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="376" />
             <source>Caster closed the connection mid-transfer</source>
             <translation>[Ċȧŝṫėŕ ċĺǒŝėḋ ṫħė ċǒńńėċṫıǒń m̃ıḋ-ṫŕȧńŝƒėŕ_____________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="395" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="378" />
             <source>Caster disconnected before completing the HTTP response</source>
             <translation>[Ċȧŝṫėŕ ḋıŝċǒńńėċṫėḋ ƀėƒǒŕė ċǒm̃ṗĺėṫıńġ ṫħė ĦṪṪṖ ŕėŝṗǒńŝė_________________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="270" />
+            <location filename="../src/GPS/NTRIP/HTTP/NTRIPHttpCodec.cc" line="262" />
             <source>HTTP %1: %2</source>
             <translation>[ĦṪṪṖ %1: %2_]</translation>
         </message>
@@ -15275,59 +15385,59 @@ Do you wish to proceed?</source>
     <context>
         <name>NTRIPManager</name>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="457" />
+            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="451" />
             <source>Connecting to %1:%2...</source>
             <translation>[Ċǒńńėċṫıńġ ṫǒ %1:%2...____]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="113" />
-            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="324" />
+            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="111" />
+            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="322" />
             <source>Connected</source>
             <translation>[Ċǒńńėċṫėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="109" />
-            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="320" />
+            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="107" />
+            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="318" />
             <source>Disconnected</source>
             <translation>[Ḋıŝċǒńńėċṫėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="111" />
+            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="109" />
             <source>Connecting</source>
             <translation>[Ċǒńńėċṫıńġ____]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="115" />
+            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="113" />
             <source>Reconnecting</source>
             <translation>[Ŕėċǒńńėċṫıńġ____]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="119" />
+            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="117" />
             <source>Error</source>
             <translation>[Ėŕŕǒŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="322" />
+            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="320" />
             <source>Connecting...</source>
             <translation>[Ċǒńńėċṫıńġ...____]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="326" />
+            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="324" />
             <source>Reconnecting...</source>
             <translation>[Ŕėċǒńńėċṫıńġ...____]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="388" />
+            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="385" />
             <source>Gave up after %1 reconnect attempts: %2</source>
             <translation>[Ġȧv̇ė ũṗ ȧƒṫėŕ %1 ŕėċǒńńėċṫ ȧṫṫėm̃ṗṫŝ: %2__________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="430" />
+            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="427" />
             <source>Waiting for network</source>
             <translation>[Ẇȧıṫıńġ ƒǒŕ ńėṫẇǒŕķ______]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="529" />
+            <location filename="../src/GPS/NTRIP/NTRIPManager.cc" line="520" />
             <source>Reconnecting in %1s: %2</source>
             <translation>[Ŕėċǒńńėċṫıńġ ıń %1ŝ: %2_____]</translation>
         </message>
@@ -15335,19 +15445,19 @@ Do you wish to proceed?</source>
     <context>
         <name>NTRIPMountpoint</name>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPSourceTable.cc" line="71" />
+            <location filename="../src/GPS/NTRIP/NTRIPSourceTable.cc" line="69" />
             <source>%1 bps</source>
             <extracomment>Mountpoint bitrate in bits per second</extracomment>
             <translation>[%1 ƀṗŝ_]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPSourceTable.cc" line="75" />
+            <location filename="../src/GPS/NTRIP/NTRIPSourceTable.cc" line="73" />
             <source>%1 km</source>
             <extracomment>Distance to the mountpoint in kilometers</extracomment>
             <translation>[%1 ķm̃_]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPSourceTable.cc" line="78" />
+            <location filename="../src/GPS/NTRIP/NTRIPSourceTable.cc" line="76" />
             <source> · </source>
             <extracomment>Separator between mountpoint details</extracomment>
             <translation>[ · _]</translation>
@@ -15405,17 +15515,17 @@ Do you wish to proceed?</source>
     <context>
         <name>NTRIPSourceTableController</name>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPSourceTableController.cc" line="107" />
+            <location filename="../src/GPS/NTRIP/NTRIPSourceTableController.cc" line="104" />
             <source>Response does not contain a valid source table</source>
             <translation>[Ŕėŝṗǒńŝė ḋǒėŝ ńǒṫ ċǒńṫȧıń ȧ v̇ȧĺıḋ ŝǒũŕċė ṫȧƀĺė______________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPSourceTableController.cc" line="120" />
+            <location filename="../src/GPS/NTRIP/NTRIPSourceTableController.cc" line="117" />
             <source>Source table request timed out</source>
             <translation>[Ŝǒũŕċė ṫȧƀĺė ŕėq̈ũėŝṫ ṫım̃ėḋ ǒũṫ_________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/NTRIP/NTRIPSourceTableController.cc" line="129" />
+            <location filename="../src/GPS/NTRIP/NTRIPSourceTableController.cc" line="126" />
             <source>Source table too large (exceeds %1 MB)</source>
             <translation>[Ŝǒũŕċė ṫȧƀĺė ṫǒǒ ĺȧŕġė (ėẋċėėḋŝ %1 M̃Ɓ)__________]</translation>
         </message>
@@ -15439,151 +15549,162 @@ Do you wish to proceed?</source>
         </message>
     </context>
     <context>
+        <name>OfflineMapButton</name>
+        <message numerus="yes">
+            <location filename="../src/QmlControls/OfflineMapButton.qml" line="52" />
+            <source>%1 (%n tile(s))</source>
+            <translation>
+                <numerusform>[%1 (%n ṫıĺė(ŝ))__]</numerusform>
+                <numerusform>[%1 (%n ṫıĺė(ŝ))__]</numerusform>
+            </translation>
+        </message>
+    </context>
+    <context>
         <name>OfflineMapEditor</name>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="204" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="213" />
             <source>System Wide Tile Cache</source>
             <translation>[Ŝẏŝṫėm̃ Ẇıḋė Ṫıĺė Ċȧċħė_______]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="217" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="226" />
             <source>Zoom Levels:</source>
             <translation>[Żǒǒm̃ Ĺėv̇ėĺŝ:____]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="224" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="233" />
             <source>Total:</source>
             <translation>[Ṫǒṫȧĺ:__]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="231" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="240" />
             <source>Unique:</source>
             <translation>[Ũńıq̈ũė:__]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="239" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="248" />
             <source>Downloaded:</source>
             <translation>[Ḋǒẇńĺǒȧḋėḋ:____]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="246" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="255" />
             <source>Error Count:</source>
             <translation>[Ėŕŕǒŕ Ċǒũńṫ:____]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="254" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="263" />
             <source>Size:</source>
             <translation>[Ŝıżė:_]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="261" />
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="619" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="270" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="666" />
             <source>Tile Count:</source>
             <translation>[Ṫıĺė Ċǒũńṫ:___]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="268" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="278" />
             <source>Resume Download</source>
             <translation>[Ŕėŝũm̃ė Ḋǒẇńĺǒȧḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="274" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="285" />
             <source>Cancel Download</source>
             <translation>[Ċȧńċėĺ Ḋǒẇńĺǒȧḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="280" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="292" />
             <source>Delete</source>
             <translation>[Ḋėĺėṫė__]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="286" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="299" />
             <source>Ok</source>
             <translation>[Ǒķ_]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="299" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="313" />
             <source>Close</source>
             <translation>[Ċĺǒŝė__]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="299" />
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="672" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="313" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="725" />
             <source>Cancel</source>
             <translation>[Ċȧńċėĺ__]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="325" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="424" />
             <source>Show zoom previews</source>
             <translation>[Ŝħǒẇ żǒǒm̃ ṗŕėv̇ıėẇŝ______]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="359" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="435" />
             <source>Min Zoom: %1</source>
             <translation>[M̃ıń Żǒǒm̃: %1__]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="397" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="444" />
             <source>Max Zoom: %1</source>
             <translation>[M̃ȧẋ Żǒǒm̃: %1__]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="428" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="469" />
             <source>Add New Set</source>
             <translation>[Ȧḋḋ Ńėẇ Ŝėṫ___]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="456" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="498" />
             <source>Name:</source>
             <translation>[Ńȧm̃ė:_]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="475" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="518" />
             <source>Map type:</source>
             <translation>[M̃ȧṗ ṫẏṗė:__]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="498" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="543" />
             <source>Fetch elevation data</source>
             <translation>[Ƒėṫċħ ėĺėv̇ȧṫıǒń ḋȧṫȧ______]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="524" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="569" />
             <source>Min/Max Zoom Levels</source>
             <translation>[M̃ıń/M̃ȧẋ Żǒǒm̃ Ĺėv̇ėĺŝ______]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="628" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="676" />
             <source>Est Size:</source>
             <translation>[Ėŝṫ Ŝıżė:__]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="640" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="690" />
             <source>Too many tiles</source>
             <translation>[Ṫǒǒ m̃ȧńẏ ṫıĺėŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="648" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="699" />
             <source>Tile set with this name already exists</source>
             <translation>[Ṫıĺė ŝėṫ ẇıṫħ ṫħıŝ ńȧm̃ė ȧĺŕėȧḋẏ ėẋıŝṫŝ___________]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="659" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="711" />
             <source>Download</source>
             <translation>[Ḋǒẇńĺǒȧḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="705" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="758" />
             <source>Error Message</source>
             <translation>[Ėŕŕǒŕ M̃ėŝŝȧġė____]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="721" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="774" />
             <source>Confirm Delete</source>
             <translation>[Ċǒńƒıŕm̃ Ḋėĺėṫė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="728" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="781" />
             <source>This will delete all tiles INCLUDING the tile sets you have created yourself.
 
 Is this really what you want?</source>
@@ -15592,7 +15713,7 @@ Is this really what you want?</source>
 İŝ ṫħıŝ ŕėȧĺĺẏ ẇħȧṫ ẏǒũ ẇȧńṫ?______________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="730" />
+            <location filename="../src/AppSettings/OfflineMapEditor.qml" line="783" />
             <source>Delete %1 and all its tiles.
 
 Is this really what you want?</source>
@@ -15603,8 +15724,16 @@ Is this really what you want?</source>
     </context>
     <context>
         <name>OfflineMapInfo</name>
+        <message numerus="yes">
+            <location filename="../src/AppSettings/OfflineMapInfo.qml" line="29" />
+            <source>%1 (%n tile(s))</source>
+            <translation>
+                <numerusform>[%1 (%n ṫıĺė(ŝ))__]</numerusform>
+                <numerusform>[%1 (%n ṫıĺė(ŝ))__]</numerusform>
+            </translation>
+        </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapInfo.qml" line="38" />
+            <location filename="../src/AppSettings/OfflineMapInfo.qml" line="42" />
             <source>Edit</source>
             <translation>[Ėḋıṫ_]</translation>
         </message>
@@ -15632,72 +15761,72 @@ Is this really what you want?</source>
             <translation>[Ȧḋḋ_]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="54" />
+            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="55" />
             <source>Import Map Tiles</source>
             <translation>[İm̃ṗǒŕṫ M̃ȧṗ Ṫıĺėŝ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="55" />
+            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="56" />
             <source>Import</source>
             <translation>[İm̃ṗǒŕṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="65" />
+            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="67" />
             <source>Export Map Tiles</source>
             <translation>[Ėẋṗǒŕṫ M̃ȧṗ Ṫıĺėŝ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="66" />
+            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="68" />
             <source>Export</source>
             <translation>[Ėẋṗǒŕṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="78" />
+            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="82" />
             <source>Exporting</source>
             <translation>[Ėẋṗǒŕṫıńġ___]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="78" />
+            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="82" />
             <source>Importing</source>
             <translation>[İm̃ṗǒŕṫıńġ___]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="94" />
-            <source>Tile Sets (*.%1)</source>
-            <translation>[Ṫıĺė Ŝėṫŝ (*.%1)___]</translation>
+            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="98" />
+            <source>Tile Sets</source>
+            <translation>[Ṫıĺė Ŝėṫŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="117" />
+            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="121" />
             <source>Export Selected Tile Sets</source>
             <translation>[Ėẋṗǒŕṫ Ŝėĺėċṫėḋ Ṫıĺė Ŝėṫŝ________]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="122" />
+            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="126" />
             <source>Export Tiles</source>
             <translation>[Ėẋṗǒŕṫ Ṫıĺėŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="151" />
+            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="156" />
             <source>Import TileSets</source>
             <translation>[İm̃ṗǒŕṫ ṪıĺėŜėṫŝ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="156" />
+            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="161" />
             <source>Import Tiles</source>
             <translation>[İm̃ṗǒŕṫ Ṫıĺėŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="164" />
+            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="170" />
             <source>Append to existing sets</source>
             <translation>[Ȧṗṗėńḋ ṫǒ ėẋıŝṫıńġ ŝėṫŝ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="169" />
+            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="176" />
             <source>Replace existing sets</source>
             <translation>[Ŕėṗĺȧċė ėẋıŝṫıńġ ŝėṫŝ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="186" />
+            <location filename="../src/AppSettings/OfflineMapSettings.qml" line="193" />
             <source>Error Message</source>
             <translation>[Ėŕŕǒŕ M̃ėŝŝȧġė____]</translation>
         </message>
@@ -15705,48 +15834,48 @@ Is this really what you want?</source>
     <context>
         <name>OnboardLogController</name>
         <message>
-            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="97" />
-            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="1234" />
+            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="98" />
+            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="1197" />
             <source>Waiting</source>
             <translation>[Ẇȧıṫıńġ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="144" />
+            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="145" />
             <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="359" />
             <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="518" />
-            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="844" />
-            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="1286" />
-            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="1318" />
+            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="837" />
+            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="1249" />
+            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="1281" />
             <source>Error</source>
             <translation>[Ėŕŕǒŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="249" />
-            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="1158" />
+            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="250" />
+            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="1121" />
             <source>Available</source>
             <translation>[Ȧv̇ȧıĺȧƀĺė___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="340" />
-            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="445" />
-            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="1315" />
+            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="341" />
+            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="443" />
+            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="1278" />
             <source>Downloaded</source>
             <translation>[Ḋǒẇńĺǒȧḋėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="596" />
-            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="608" />
-            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="701" />
+            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="595" />
+            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="607" />
+            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="700" />
             <source>Canceled</source>
             <translation>[Ċȧńċėĺėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="838" />
+            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="831" />
             <source>Erasing</source>
             <translation>[Ėŕȧŝıńġ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="1263" />
+            <location filename="../src/AnalyzeView/OnboardLogs/OnboardLogController.cc" line="1226" />
             <source>Downloading</source>
             <translation>[Ḋǒẇńĺǒȧḋıńġ____]</translation>
         </message>
@@ -15953,7 +16082,7 @@ Is this really what you want?</source>
     <context>
         <name>PX4AutoPilotPlugin</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4AutoPilotPlugin.cc" line="204" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4AutoPilotPlugin.cc" line="202" />
             <source>Warning: Hardware In The Loop (HITL) simulation is enabled for this vehicle.</source>
             <translation>[Ẇȧŕńıńġ: Ħȧŕḋẇȧŕė İń Ṫħė Ĺǒǒṗ (ĦİṪĹ) ŝım̃ũĺȧṫıǒń ıŝ ėńȧƀĺėḋ ƒǒŕ ṫħıŝ v̇ėħıċĺė._____________________]</translation>
         </message>
@@ -15961,103 +16090,103 @@ Is this really what you want?</source>
     <context>
         <name>PX4BatteryComponent</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="84" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="85" />
             <source>DroneCAN data filtered through the battery estimate below. Its live values are listed under Other Reported Batteries once the vehicle reports it.</source>
             <translation>[ḊŕǒńėĊȦŃ ḋȧṫȧ ƒıĺṫėŕėḋ ṫħŕǒũġħ ṫħė ƀȧṫṫėŕẏ ėŝṫım̃ȧṫė ƀėĺǒẇ. İṫŝ ĺıv̇ė v̇ȧĺũėŝ ȧŕė ĺıŝṫėḋ ũńḋėŕ Ǒṫħėŕ Ŕėṗǒŕṫėḋ Ɓȧṫṫėŕıėŝ ǒńċė ṫħė v̇ėħıċĺė ŕėṗǒŕṫŝ ıṫ.___________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="85" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="86" />
             <source>DroneCAN data filtered through the battery estimate below.</source>
             <translation>[ḊŕǒńėĊȦŃ ḋȧṫȧ ƒıĺṫėŕėḋ ṫħŕǒũġħ ṫħė ƀȧṫṫėŕẏ ėŝṫım̃ȧṫė ƀėĺǒẇ.__________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="88" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="89" />
             <source>Reported by MAVLink, DroneCAN or a driver, which estimates the charge itself. Its live values are listed under Other Reported Batteries once the vehicle reports it.</source>
             <translation>[Ŕėṗǒŕṫėḋ ƀẏ M̃ȦV̇Ĺıńķ, ḊŕǒńėĊȦŃ ǒŕ ȧ ḋŕıv̇ėŕ, ẇħıċħ ėŝṫım̃ȧṫėŝ ṫħė ċħȧŕġė ıṫŝėĺƒ. İṫŝ ĺıv̇ė v̇ȧĺũėŝ ȧŕė ĺıŝṫėḋ ũńḋėŕ Ǒṫħėŕ Ŕėṗǒŕṫėḋ Ɓȧṫṫėŕıėŝ ǒńċė ṫħė v̇ėħıċĺė ŕėṗǒŕṫŝ ıṫ._______________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="91" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="92" />
             <source>Voltage and current from ESC telemetry.</source>
             <translation>[V̇ǒĺṫȧġė ȧńḋ ċũŕŕėńṫ ƒŕǒm̃ ĖŜĊ ṫėĺėm̃ėṫŕẏ.____________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="94" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="95" />
             <source>Analog power module or I2C power monitor. The analog settings only apply to the board's ADC inputs.</source>
             <translation>[Ȧńȧĺǒġ ṗǒẇėŕ m̃ǒḋũĺė ǒŕ İ2Ċ ṗǒẇėŕ m̃ǒńıṫǒŕ. Ṫħė ȧńȧĺǒġ ŝėṫṫıńġŝ ǒńĺẏ ȧṗṗĺẏ ṫǒ ṫħė ƀǒȧŕḋ'ŝ ȦḊĊ ıńṗũṫŝ.____________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="96" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="97" />
             <source>Not monitored.</source>
             <translation>[Ńǒṫ m̃ǒńıṫǒŕėḋ.____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="170" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="171" />
             <source>All</source>
             <translation>[Ȧĺĺ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="170" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="171" />
             <source>In Use</source>
             <translation>[İń Ũŝė__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="176" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="177" />
             <source>Showing %1 of 1 battery or power monitor.</source>
             <translation>[Ŝħǒẇıńġ %1 ǒƒ 1 ƀȧṫṫėŕẏ ǒŕ ṗǒẇėŕ m̃ǒńıṫǒŕ.__________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="177" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="178" />
             <source>Showing %1 of %2 batteries and power monitors.</source>
             <translation>[Ŝħǒẇıńġ %1 ǒƒ %2 ƀȧṫṫėŕıėŝ ȧńḋ ṗǒẇėŕ m̃ǒńıṫǒŕŝ.____________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="180" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="181" />
             <source>Showing the only battery or power monitor.</source>
             <translation>[Ŝħǒẇıńġ ṫħė ǒńĺẏ ƀȧṫṫėŕẏ ǒŕ ṗǒẇėŕ m̃ǒńıṫǒŕ.____________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="181" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="182" />
             <source>Showing all %1 batteries and power monitors.</source>
             <translation>[Ŝħǒẇıńġ ȧĺĺ %1 ƀȧṫṫėŕıėŝ ȧńḋ ṗǒẇėŕ m̃ǒńıṫǒŕŝ.____________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="191" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="192" />
             <source>Loading settings from the vehicle...</source>
             <translation>[Ĺǒȧḋıńġ ŝėṫṫıńġŝ ƒŕǒm̃ ṫħė v̇ėħıċĺė...__________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="253" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="254" />
             <source>Calculate</source>
             <translation>[Ċȧĺċũĺȧṫė___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="275" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="276" />
             <source>Other Reported Batteries</source>
             <translation>[Ǒṫħėŕ Ŕėṗǒŕṫėḋ Ɓȧṫṫėŕıėŝ________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="281" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="282" />
             <source>Reported batteries the page cannot match to a battery above. A battery set to External can report under any ID, so it appears here.</source>
             <translation>[Ŕėṗǒŕṫėḋ ƀȧṫṫėŕıėŝ ṫħė ṗȧġė ċȧńńǒṫ m̃ȧṫċħ ṫǒ ȧ ƀȧṫṫėŕẏ ȧƀǒv̇ė. Ȧ ƀȧṫṫėŕẏ ŝėṫ ṫǒ Ėẋṫėŕńȧĺ ċȧń ŕėṗǒŕṫ ũńḋėŕ ȧńẏ İḊ, ŝǒ ıṫ ȧṗṗėȧŕŝ ħėŕė._____________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="290" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="291" />
             <source>ID %1</source>
             <translation>[İḊ %1_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="299" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="300" />
             <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="25" />
             <source>Voltage</source>
             <translation>[V̇ǒĺṫȧġė__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="300" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="301" />
             <source>Charge</source>
             <translation>[Ċħȧŕġė__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="301" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.qml" line="302" />
             <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="25" />
             <source>Current</source>
             <translation>[Ċũŕŕėńṫ__]</translation>
@@ -16088,68 +16217,68 @@ Is this really what you want?</source>
             <translation>[ĹıṖǒ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="26" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="25" />
             <source>Capacity</source>
             <translation>[Ċȧṗȧċıṫẏ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="26" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="25" />
             <source>Low battery</source>
             <translation>[Ĺǒẇ ƀȧṫṫėŕẏ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="26" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="25" />
             <source>Critical battery</source>
             <translation>[Ċŕıṫıċȧĺ ƀȧṫṫėŕẏ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="26" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="25" />
             <source>Emergency</source>
             <translation>[Ėm̃ėŕġėńċẏ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="122" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="117" />
             <source>Battery %1</source>
             <translation>[Ɓȧṫṫėŕẏ %1__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="130" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="122" />
             <source>N/A</source>
             <translation>[Ń/Ȧ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="141" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="131" />
             <source>Battery Source</source>
             <translation>[Ɓȧṫṫėŕẏ Ŝǒũŕċė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="141" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="131" />
             <source>Source</source>
             <translation>[Ŝǒũŕċė__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="143" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="132" />
             <source>Battery Full</source>
             <translation>[Ɓȧṫṫėŕẏ Ƒũĺĺ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="143" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="132" />
             <source>Full</source>
             <translation>[Ƒũĺĺ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="144" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="133" />
             <source>Battery Empty</source>
             <translation>[Ɓȧṫṫėŕẏ Ėm̃ṗṫẏ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="144" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="133" />
             <source>Empty</source>
             <translation>[Ėm̃ṗṫẏ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="145" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="145" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="134" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4BatteryComponent.cc" line="134" />
             <source>Number of Cells</source>
             <translation>[Ńũm̃ƀėŕ ǒƒ Ċėĺĺŝ_____]</translation>
         </message>
@@ -16468,22 +16597,22 @@ Is this really what you want?</source>
     <context>
         <name>PX4CollisionComponent</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4CollisionComponent.qml" line="96" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4CollisionComponent.qml" line="97" />
             <source>Display</source>
             <translation>[Ḋıŝṗĺȧẏ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4CollisionComponent.qml" line="101" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4CollisionComponent.qml" line="102" />
             <source>Obstacle overlay</source>
             <translation>[Ǒƀŝṫȧċĺė ǒv̇ėŕĺȧẏ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4CollisionComponent.qml" line="105" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4CollisionComponent.qml" line="106" />
             <source>Draws the distances measured around the vehicle on the fly view.</source>
             <translation>[Ḋŕȧẇŝ ṫħė ḋıŝṫȧńċėŝ m̃ėȧŝũŕėḋ ȧŕǒũńḋ ṫħė v̇ėħıċĺė ǒń ṫħė ƒĺẏ v̇ıėẇ.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4CollisionComponent.qml" line="109" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4CollisionComponent.qml" line="110" />
             <source>Show obstacle distance overlay</source>
             <translation>[Ŝħǒẇ ǒƀŝṫȧċĺė ḋıŝṫȧńċė ǒv̇ėŕĺȧẏ_________]</translation>
         </message>
@@ -16523,13 +16652,13 @@ Is this really what you want?</source>
             <translation>[Ḋıŝṫȧńċė ŝėńŝǒŕ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4CollisionComponent.cc" line="41" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4CollisionComponent.cc" line="44" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4CollisionComponent.cc" line="40" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4CollisionComponent.cc" line="43" />
             <source>Collision Prevention</source>
             <translation>[Ċǒĺĺıŝıǒń Ṗŕėv̇ėńṫıǒń_______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4CollisionComponent.cc" line="44" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4CollisionComponent.cc" line="43" />
             <source>Disabled</source>
             <translation>[Ḋıŝȧƀĺėḋ___]</translation>
         </message>
@@ -16601,89 +16730,106 @@ Is this really what you want?</source>
     <context>
         <name>PX4EscComponent</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.qml" line="90" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="30" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.qml" line="91" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="35" />
             <source>Calibration</source>
             <translation>[Ċȧĺıƀŕȧṫıǒń____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.qml" line="95" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.qml" line="96" />
             <source>PWM calibration</source>
             <translation>[ṖẆM̃ ċȧĺıƀŕȧṫıǒń_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.qml" line="99" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.qml" line="100" />
             <source>Teaches ESCs which take a PWM signal the full throttle range. DShot and DroneCAN ESCs do not need it.</source>
             <translation>[Ṫėȧċħėŝ ĖŜĊŝ ẇħıċħ ṫȧķė ȧ ṖẆM̃ ŝıġńȧĺ ṫħė ƒũĺĺ ṫħŕǒṫṫĺė ŕȧńġė. ḊŜħǒṫ ȧńḋ ḊŕǒńėĊȦŃ ĖŜĊŝ ḋǒ ńǒṫ ńėėḋ ıṫ.____________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.qml" line="104" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.qml" line="105" />
             <source>Remove the propellers first. Use a USB connection, with the battery disconnected until calibration asks for it.</source>
             <translation>[Ŕėm̃ǒv̇ė ṫħė ṗŕǒṗėĺĺėŕŝ ƒıŕŝṫ. Ũŝė ȧ ŨŜƁ ċǒńńėċṫıǒń, ẇıṫħ ṫħė ƀȧṫṫėŕẏ ḋıŝċǒńńėċṫėḋ ũńṫıĺ ċȧĺıƀŕȧṫıǒń ȧŝķŝ ƒǒŕ ıṫ.________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.qml" line="110" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.qml" line="111" />
             <source>Calibrate</source>
             <translation>[Ċȧĺıƀŕȧṫė___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="14" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="19" />
             <source>ESC</source>
             <translation>[ĖŜĊ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="19" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="24" />
             <source>Calibrate PWM ESCs and configure DShot and DroneCAN ESC settings.</source>
             <translation>[Ċȧĺıƀŕȧṫė ṖẆM̃ ĖŜĊŝ ȧńḋ ċǒńƒıġũŕė ḊŜħǒṫ ȧńḋ ḊŕǒńėĊȦŃ ĖŜĊ ŝėṫṫıńġŝ.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="30" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="35" />
             <source>Electronic speed controller</source>
             <translation>[Ėĺėċṫŕǒńıċ ŝṗėėḋ ċǒńṫŕǒĺĺėŕ_________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="30" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="35" />
             <source>Motor</source>
             <translation>[M̃ǒṫǒŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="30" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="75" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="35" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="86" />
             <source>PWM</source>
             <translation>[ṖẆM̃_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="30" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="73" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="35" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="84" />
             <source>DShot</source>
             <translation>[ḊŜħǒṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="30" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="35" />
             <source>DroneCAN</source>
             <translation>[ḊŕǒńėĊȦŃ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="71" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="73" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="75" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="82" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="84" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="86" />
             <source>Output</source>
             <translation>[Ǒũṫṗũṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="71" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="82" />
             <source>DShot and PWM</source>
             <translation>[ḊŜħǒṫ ȧńḋ ṖẆM̃____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="81" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="93" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="97" />
             <source>Bidirectional DShot</source>
             <translation>[Ɓıḋıŕėċṫıǒńȧĺ ḊŜħǒṫ______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="87" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="97" />
+            <source>Enabled</source>
+            <translation>[Ėńȧƀĺėḋ__]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="97" />
+            <source>Disabled</source>
+            <translation>[Ḋıŝȧƀĺėḋ___]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="101" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="105" />
             <source>Motor Poles</source>
             <translation>[M̃ǒṫǒŕ Ṗǒĺėŝ____]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/PX4/PX4EscComponent.cc" line="128" />
+            <source>Mixed</source>
+            <translation>[M̃ıẋėḋ__]</translation>
         </message>
     </context>
     <context>
@@ -16850,12 +16996,12 @@ Is this really what you want?</source>
             <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="142" />
             <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="153" />
             <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="171" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="195" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="226" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="243" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="245" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="256" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="275" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="197" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="231" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="248" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="250" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="261" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="280" />
             <source>Action</source>
             <translation>[Ȧċṫıǒń__]</translation>
         </message>
@@ -16888,7 +17034,7 @@ Is this really what you want?</source>
             <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="25" />
             <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="55" />
             <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="100" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="245" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="250" />
             <source>Warning</source>
             <translation>[Ẇȧŕńıńġ__]</translation>
         </message>
@@ -16942,7 +17088,8 @@ Is this really what you want?</source>
             <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="141" />
             <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="151" />
             <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="152" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="216" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="218" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="221" />
             <source>0 or negative disables.</source>
             <translation>[0 ǒŕ ńėġȧṫıv̇ė ḋıŝȧƀĺėŝ.______]</translation>
         </message>
@@ -16968,7 +17115,7 @@ Is this really what you want?</source>
         </message>
         <message>
             <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="56" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="256" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="261" />
             <source>Disarm</source>
             <translation>[Ḋıŝȧŕm̃__]</translation>
         </message>
@@ -17089,16 +17236,16 @@ Is this really what you want?</source>
             <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="111" />
             <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="123" />
             <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="162" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="197" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="198" />
             <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="199" />
             <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="200" />
             <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="201" />
             <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="202" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="211" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="213" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="242" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="273" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="203" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="204" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="214" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="216" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="247" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="278" />
             <source>0 disables.</source>
             <translation>[0 ḋıŝȧƀĺėŝ.___]</translation>
         </message>
@@ -17179,7 +17326,7 @@ Is this really what you want?</source>
         </message>
         <message>
             <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="141" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="242" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="247" />
             <source>Threshold</source>
             <translation>[Ṫħŕėŝħǒĺḋ___]</translation>
         </message>
@@ -17284,213 +17431,233 @@ Is this really what you want?</source>
             <translation>[Ǒv̇ėŕŕıḋė ṫħŕėŝħǒĺḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="191" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="187" />
+            <source>Override stick speed</source>
+            <translation>[Ǒv̇ėŕŕıḋė ŝṫıċķ ŝṗėėḋ______]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="188" />
+            <source>Negative disables. At 1, moving a stick half its range in about half a second takes over.</source>
+            <translation>[Ńėġȧṫıv̇ė ḋıŝȧƀĺėŝ. Ȧṫ 1, m̃ǒv̇ıńġ ȧ ŝṫıċķ ħȧĺƒ ıṫŝ ŕȧńġė ıń ȧƀǒũṫ ħȧĺƒ ȧ ŝėċǒńḋ ṫȧķėŝ ǒv̇ėŕ.________________________]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="193" />
             <source>VTOL</source>
             <translation>[V̇ṪǑĹ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="191" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="193" />
             <source>Quadchute</source>
             <translation>[Q̈ũȧḋċħũṫė___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="192" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="194" />
             <source>VTOL falls back to multicopter flight when fixed-wing flight is unsafe.</source>
             <translation>[V̇ṪǑĹ ƒȧĺĺŝ ƀȧċķ ṫǒ m̃ũĺṫıċǒṗṫėŕ ƒĺıġħṫ ẇħėń ƒıẋėḋ-ẇıńġ ƒĺıġħṫ ıŝ ũńŝȧƒė._____________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="197" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="199" />
             <source>Min. altitude</source>
             <translation>[M̃ıń. ȧĺṫıṫũḋė____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="198" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="200" />
             <source>Max height</source>
             <translation>[M̃ȧẋ ħėıġħṫ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="199" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="213" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="201" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="216" />
             <source>Max pitch</source>
             <translation>[M̃ȧẋ ṗıṫċħ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="200" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="211" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="202" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="214" />
             <source>Max roll</source>
             <translation>[M̃ȧẋ ŕǒĺĺ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="201" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="203" />
             <source>Uncommanded descent</source>
             <translation>[Ũńċǒm̃m̃ȧńḋėḋ ḋėŝċėńṫ______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="202" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="204" />
             <source>Transition altitude loss</source>
             <translation>[Ṫŕȧńŝıṫıǒń ȧĺṫıṫũḋė ĺǒŝŝ________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="207" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="220" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="237" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="249" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="260" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="268" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="279" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="209" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="225" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="242" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="254" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="265" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="273" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="284" />
             <source>Vehicle Health</source>
             <translation>[V̇ėħıċĺė Ħėȧĺṫħ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="207" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="209" />
             <source>Attitude failure</source>
             <translation>[Ȧṫṫıṫũḋė ƒȧıĺũŕė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="208" />
-            <source>Roll or pitch beyond the limits. Disarms shortly after takeoff, otherwise warns unless flight termination is enabled.</source>
-            <translation>[Ŕǒĺĺ ǒŕ ṗıṫċħ ƀėẏǒńḋ ṫħė ĺım̃ıṫŝ. Ḋıŝȧŕm̃ŝ ŝħǒŕṫĺẏ ȧƒṫėŕ ṫȧķėǒƒƒ, ǒṫħėŕẇıŝė ẇȧŕńŝ ũńĺėŝŝ ƒĺıġħṫ ṫėŕm̃ıńȧṫıǒń ıŝ ėńȧƀĺėḋ.__________________________________]</translation>
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="210" />
+            <source>Roll or pitch beyond the limits, or tilt too far from the setpoint. Disarms shortly after takeoff, otherwise warns unless flight termination is enabled.</source>
+            <translation>[Ŕǒĺĺ ǒŕ ṗıṫċħ ƀėẏǒńḋ ṫħė ĺım̃ıṫŝ, ǒŕ ṫıĺṫ ṫǒǒ ƒȧŕ ƒŕǒm̃ ṫħė ŝėṫṗǒıńṫ. Ḋıŝȧŕm̃ŝ ŝħǒŕṫĺẏ ȧƒṫėŕ ṫȧķėǒƒƒ, ǒṫħėŕẇıŝė ẇȧŕńŝ ũńĺėŝŝ ƒĺıġħṫ ṫėŕm̃ıńȧṫıǒń ıŝ ėńȧƀĺėḋ.____________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="212" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="215" />
             <source>Roll trigger time</source>
             <translation>[Ŕǒĺĺ ṫŕıġġėŕ ṫım̃ė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="214" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="217" />
             <source>Pitch trigger time</source>
             <translation>[Ṗıṫċħ ṫŕıġġėŕ ṫım̃ė______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="215" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="218" />
+            <source>Max tilt error</source>
+            <translation>[M̃ȧẋ ṫıĺṫ ėŕŕǒŕ____]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="219" />
+            <source>Tilt trigger time</source>
+            <translation>[Ṫıĺṫ ṫŕıġġėŕ ṫım̃ė_____]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="220" />
             <source>Lockdown window after takeoff</source>
             <translation>[Ĺǒċķḋǒẇń ẇıńḋǒẇ ȧƒṫėŕ ṫȧķėǒƒƒ_________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="220" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="225" />
             <source>Motor / actuator failure</source>
             <translation>[M̃ǒṫǒŕ / ȧċṫũȧṫǒŕ ƒȧıĺũŕė_______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="221" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="226" />
             <source>Motor current does not match its throttle (stuck or lost rotor).</source>
             <translation>[M̃ǒṫǒŕ ċũŕŕėńṫ ḋǒėŝ ńǒṫ m̃ȧṫċħ ıṫŝ ṫħŕǒṫṫĺė (ŝṫũċķ ǒŕ ĺǒŝṫ ŕǒṫǒŕ).__________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="225" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="254" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="255" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="230" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="259" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="260" />
             <source>Detection</source>
             <translation>[Ḋėṫėċṫıǒń___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="228" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="233" />
             <source>Throttle above</source>
             <translation>[Ṫħŕǒṫṫĺė ȧƀǒv̇ė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="228" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="233" />
             <source>100% disables.</source>
             <translation>[100% ḋıŝȧƀĺėŝ.___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="229" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="234" />
             <source>Current / throttle below</source>
             <translation>[Ċũŕŕėńṫ / ṫħŕǒṫṫĺė ƀėĺǒẇ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="230" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="233" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="235" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="238" />
             <source>For longer than</source>
             <translation>[Ƒǒŕ ĺǒńġėŕ ṫħȧń_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="231" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="236" />
             <source>Expected current per throttle</source>
             <translation>[Ėẋṗėċṫėḋ ċũŕŕėńṫ ṗėŕ ṫħŕǒṫṫĺė_________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="232" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="237" />
             <source>Allowed current deviation</source>
             <translation>[Ȧĺĺǒẇėḋ ċũŕŕėńṫ ḋėv̇ıȧṫıǒń________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="237" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="242" />
             <source>Imbalanced propeller</source>
             <translation>[İm̃ƀȧĺȧńċėḋ ṗŕǒṗėĺĺėŕ_______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="238" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="243" />
             <source>Vibration pattern consistent with a damaged propeller.</source>
             <translation>[V̇ıƀŕȧṫıǒń ṗȧṫṫėŕń ċǒńŝıŝṫėńṫ ẇıṫħ ȧ ḋȧm̃ȧġėḋ ṗŕǒṗėĺĺėŕ.________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="249" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="254" />
             <source>ESC arming failure</source>
             <translation>[ĖŜĊ ȧŕm̃ıńġ ƒȧıĺũŕė______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="250" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="255" />
             <source>An ESC does not report armed after arming. Disarms.</source>
             <translation>[Ȧń ĖŜĊ ḋǒėŝ ńǒṫ ŕėṗǒŕṫ ȧŕm̃ėḋ ȧƒṫėŕ ȧŕm̃ıńġ. Ḋıŝȧŕm̃ŝ.______________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="260" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="265" />
             <source>Parachute</source>
             <translation>[Ṗȧŕȧċħũṫė___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="261" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="266" />
             <source>Deployed on flight termination.</source>
             <translation>[Ḋėṗĺǒẏėḋ ǒń ƒĺıġħṫ ṫėŕm̃ıńȧṫıǒń._________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="264" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="269" />
             <source>Require healthy MAVLink parachute</source>
             <translation>[Ŕėq̈ũıŕė ħėȧĺṫħẏ M̃ȦV̇Ĺıńķ ṗȧŕȧċħũṫė__________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="268" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="273" />
             <source>Altitude loss</source>
             <translation>[Ȧĺṫıṫũḋė ĺǒŝŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="269" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="274" />
             <source>Altitude falls below the setpoint by more than the limit. Terminates and deploys the parachute.</source>
             <translation>[Ȧĺṫıṫũḋė ƒȧĺĺŝ ƀėĺǒẇ ṫħė ŝėṫṗǒıńṫ ƀẏ m̃ǒŕė ṫħȧń ṫħė ĺım̃ıṫ. Ṫėŕm̃ıńȧṫėŝ ȧńḋ ḋėṗĺǒẏŝ ṫħė ṗȧŕȧċħũṫė.____________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="273" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="278" />
             <source>Max loss</source>
             <translation>[M̃ȧẋ ĺǒŝŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="274" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="279" />
             <source>Trigger time</source>
             <translation>[Ṫŕıġġėŕ ṫım̃ė____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="275" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="280" />
             <source>Terminate</source>
             <translation>[Ṫėŕm̃ıńȧṫė___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="279" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="284" />
             <source>External trigger (ATS)</source>
             <translation>[Ėẋṫėŕńȧĺ ṫŕıġġėŕ (ȦṪŜ)______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="280" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="285" />
             <source>PWM input from an external automatic trigger system (ASTM F3322-18). Terminates.</source>
             <translation>[ṖẆM̃ ıńṗũṫ ƒŕǒm̃ ȧń ėẋṫėŕńȧĺ ȧũṫǒm̃ȧṫıċ ṫŕıġġėŕ ŝẏŝṫėm̃ (ȦŜṪM̃ Ƒ3322-18). Ṫėŕm̃ıńȧṫėŝ._____________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="283" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="288" />
             <source>Input</source>
             <translation>[İńṗũṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="284" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafeRows.js" line="289" />
             <source>Trigger above</source>
             <translation>[Ṫŕıġġėŕ ȧƀǒv̇ė____]</translation>
         </message>
@@ -17498,62 +17665,62 @@ Is this really what you want?</source>
     <context>
         <name>PX4FailsafesComponent</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="102" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="103" />
             <source>All Failsafes</source>
             <translation>[Ȧĺĺ Ƒȧıĺŝȧƒėŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="102" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="103" />
             <source>Active</source>
             <translation>[Ȧċṫıv̇ė__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="105" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="106" />
             <source>Showing %1 of %2 failsafes.</source>
             <translation>[Ŝħǒẇıńġ %1 ǒƒ %2 ƒȧıĺŝȧƒėŝ.______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="106" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="107" />
             <source>Showing all %1 failsafes.</source>
             <translation>[Ŝħǒẇıńġ ȧĺĺ %1 ƒȧıĺŝȧƒėŝ._______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="115" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="116" />
             <source>Warning</source>
             <translation>[Ẇȧŕńıńġ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="116" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="117" />
             <source>Hold</source>
             <translation>[Ħǒĺḋ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="117" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="118" />
             <source>Mode fallback</source>
             <translation>[M̃ǒḋė ƒȧĺĺƀȧċķ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="118" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="119" />
             <source>Return</source>
             <translation>[Ŕėṫũŕń__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="119" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="120" />
             <source>Land</source>
             <translation>[Ĺȧńḋ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="120" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="121" />
             <source>Terminate / Disarm</source>
             <translation>[Ṫėŕm̃ıńȧṫė / Ḋıŝȧŕm̃_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="144" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="145" />
             <source>Return actions use the settings on the Return &amp; Land page.</source>
             <translation>[Ŕėṫũŕń ȧċṫıǒńŝ ũŝė ṫħė ŝėṫṫıńġŝ ǒń ṫħė Ŕėṫũŕń &amp; Ĺȧńḋ ṗȧġė.________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="167" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.qml" line="168" />
             <source>Warning only</source>
             <translation>[Ẇȧŕńıńġ ǒńĺẏ____]</translation>
         </message>
@@ -17588,88 +17755,88 @@ Is this really what you want?</source>
             <translation>[Ŝıġńȧĺ ĺǒŝŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="27" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="26" />
             <source>Data link loss</source>
             <translation>[Ḋȧṫȧ ĺıńķ ĺǒŝŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="27" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="26" />
             <source>Telemetry</source>
             <translation>[Ṫėĺėm̃ėṫŕẏ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="27" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="26" />
             <source>Ground station</source>
             <translation>[Ġŕǒũńḋ ŝṫȧṫıǒń_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="27" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="26" />
             <source>GCS</source>
             <translation>[ĠĊŜ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="28" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="67" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="27" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="63" />
             <source>Geofence</source>
             <translation>[Ġėǒƒėńċė___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="28" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="27" />
             <source>Fence</source>
             <translation>[Ƒėńċė__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="28" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="27" />
             <source>Breach</source>
             <translation>[Ɓŕėȧċħ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="28" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="27" />
             <source>Low battery</source>
             <translation>[Ĺǒẇ ƀȧṫṫėŕẏ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="29" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="27" />
             <source>Critical battery</source>
             <translation>[Ċŕıṫıċȧĺ ƀȧṫṫėŕẏ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="29" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="27" />
             <source>GPS loss</source>
             <translation>[ĠṖŜ ĺǒŝŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="29" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="27" />
             <source>Wind</source>
             <translation>[Ẇıńḋ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="29" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="27" />
             <source>Flight time</source>
             <translation>[Ƒĺıġħṫ ṫım̃ė____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="30" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="28" />
             <source>Traffic avoidance</source>
             <translation>[Ṫŕȧƒƒıċ ȧv̇ǒıḋȧńċė______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="59" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="55" />
             <source>Low Battery</source>
             <translation>[Ĺǒẇ Ɓȧṫṫėŕẏ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="64" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="60" />
             <source>Manual Control Loss</source>
             <translation>[M̃ȧńũȧĺ Ċǒńṫŕǒĺ Ĺǒŝŝ______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="66" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="62" />
             <source>Data Link Loss</source>
             <translation>[Ḋȧṫȧ Ĺıńķ Ĺǒŝŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="69" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FailsafesComponent.cc" line="65" />
             <source>Quadchute</source>
             <translation>[Q̈ũȧḋċħũṫė___]</translation>
         </message>
@@ -17677,112 +17844,112 @@ Is this really what you want?</source>
     <context>
         <name>PX4FirmwarePlugin</name>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="31" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="29" />
             <source>Manual</source>
             <translation>[M̃ȧńũȧĺ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="32" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="30" />
             <source>Acro</source>
             <translation>[Ȧċŕǒ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="33" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="31" />
             <source>Stabilized</source>
             <translation>[Ŝṫȧƀıĺıżėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="34" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="32" />
             <source>Rattitude</source>
             <translation>[Ŕȧṫṫıṫũḋė___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="35" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="33" />
             <source>Altitude</source>
             <translation>[Ȧĺṫıṫũḋė___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="36" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="34" />
             <source>Position</source>
             <translation>[Ṗǒŝıṫıǒń___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="37" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="35" />
             <source>Offboard</source>
             <translation>[Ǒƒƒƀǒȧŕḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="38" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="36" />
             <source>Ready</source>
             <translation>[Ŕėȧḋẏ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="39" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="37" />
             <source>Takeoff</source>
             <translation>[Ṫȧķėǒƒƒ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="40" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="38" />
             <source>Hold</source>
             <translation>[Ħǒĺḋ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="41" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="39" />
             <source>Mission</source>
             <translation>[M̃ıŝŝıǒń__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="42" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="40" />
             <source>Return</source>
             <translation>[Ŕėṫũŕń__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="43" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="41" />
             <source>Land</source>
             <translation>[Ĺȧńḋ_]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="44" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="42" />
             <source>Precision Land</source>
             <translation>[Ṗŕėċıŝıǒń Ĺȧńḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="45" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="43" />
             <source>Follow Me</source>
             <translation>[Ƒǒĺĺǒẇ M̃ė___]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="46" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="44" />
             <source>Simple</source>
             <translation>[Ŝım̃ṗĺė__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="47" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="45" />
             <source>Orbit</source>
             <translation>[Ǒŕƀıṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="48" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="46" />
             <source>Position Slow</source>
             <translation>[Ṗǒŝıṫıǒń Ŝĺǒẇ____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="49" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="47" />
             <source>Altitude Cruise</source>
             <translation>[Ȧĺṫıṫũḋė Ċŕũıŝė_____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="50" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="48" />
             <source>Termination</source>
             <translation>[Ṫėŕm̃ıńȧṫıǒń____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="51" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="49" />
             <source>VTOL Takeoff</source>
             <translation>[V̇ṪǑĹ Ṫȧķėǒƒƒ____]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="52" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="50" />
             <source>Guided Course</source>
             <translation>[Ġũıḋėḋ Ċǒũŕŝė____]</translation>
         </message>
@@ -17792,12 +17959,12 @@ Is this really what you want?</source>
             <translation>[Ũńķńǒẇń %1:%2__]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="351" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="352" />
             <source>Vehicle did not respond to takeoff command.</source>
             <translation>[V̇ėħıċĺė ḋıḋ ńǒṫ ŕėŝṗǒńḋ ṫǒ ṫȧķėǒƒƒ ċǒm̃m̃ȧńḋ._____________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="354" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="355" />
             <source>Takeoff not sent: a previous takeoff command is still waiting for a vehicle response.</source>
             <translation>[Ṫȧķėǒƒƒ ńǒṫ ŝėńṫ: ȧ ṗŕėv̇ıǒũŝ ṫȧķėǒƒƒ ċǒm̃m̃ȧńḋ ıŝ ŝṫıĺĺ ẇȧıṫıńġ ƒǒŕ ȧ v̇ėħıċĺė ŕėŝṗǒńŝė.________________________]</translation>
         </message>
@@ -17807,57 +17974,57 @@ Is this really what you want?</source>
             <translation>[Ũńȧƀĺė ṫǒ ṫȧķėǒƒƒ, v̇ėħıċĺė ṗǒŝıṫıǒń ńǒṫ ķńǒẇń._____________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="447" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="445" />
             <source>Unable to go to location, vehicle position not known.</source>
             <translation>[Ũńȧƀĺė ṫǒ ġǒ ṫǒ ĺǒċȧṫıǒń, v̇ėħıċĺė ṗǒŝıṫıǒń ńǒṫ ķńǒẇń._______________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="512" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="498" />
             <source>Unable to pause vehicle.</source>
             <translation>[Ũńȧƀĺė ṫǒ ṗȧũŝė v̇ėħıċĺė._______]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="521" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="507" />
             <source>Unable to change altitude, home position unknown.</source>
             <translation>[Ũńȧƀĺė ṫǒ ċħȧńġė ȧĺṫıṫũḋė, ħǒm̃ė ṗǒŝıṫıǒń ũńķńǒẇń.______________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="525" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="511" />
             <source>Unable to change altitude, home position altitude unknown.</source>
             <translation>[Ũńȧƀĺė ṫǒ ċħȧńġė ȧĺṫıṫũḋė, ħǒm̃ė ṗǒŝıṫıǒń ȧĺṫıṫũḋė ũńķńǒẇń._________________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="579" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="561" />
             <source>Vehicle does not support guided rotate</source>
             <translation>[V̇ėħıċĺė ḋǒėŝ ńǒṫ ŝũṗṗǒŕṫ ġũıḋėḋ ŕǒṫȧṫė____________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="594" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="576" />
             <source>Unable to set ROI, home position altitude unknown.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝėṫ ŔǑİ, ħǒm̃ė ṗǒŝıṫıǒń ȧĺṫıṫũḋė ũńķńǒẇń.______________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="606" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="588" />
             <source>Unable to start takeoff: Vehicle rejected arming.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝṫȧŕṫ ṫȧķėǒƒƒ: V̇ėħıċĺė ŕėĵėċṫėḋ ȧŕm̃ıńġ.______________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="610" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="592" />
             <source>Unable to start takeoff: Vehicle not changing to %1 flight mode.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝṫȧŕṫ ṫȧķėǒƒƒ: V̇ėħıċĺė ńǒṫ ċħȧńġıńġ ṫǒ %1 ƒĺıġħṫ m̃ǒḋė.__________________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="618" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="600" />
             <source>Unable to start mission: Vehicle rejected arming.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝṫȧŕṫ m̃ıŝŝıǒń: V̇ėħıċĺė ŕėĵėċṫėḋ ȧŕm̃ıńġ.______________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="622" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="604" />
             <source>Unable to start mission: Vehicle not changing to %1 flight mode.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝṫȧŕṫ m̃ıŝŝıǒń: V̇ėħıċĺė ńǒṫ ċħȧńġıńġ ṫǒ %1 ƒĺıġħṫ m̃ǒḋė.__________________]</translation>
         </message>
         <message>
-            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="758" />
+            <location filename="../src/FirmwarePlugin/PX4/PX4FirmwarePlugin.cc" line="740" />
             <source>QGroundControl supports PX4 Pro firmware Version %1.%2.%3 and above. You are using a version prior to that which will lead to unpredictable results. Please upgrade your firmware.</source>
             <translation>[Q̈ĠŕǒũńḋĊǒńṫŕǒĺ ŝũṗṗǒŕṫŝ ṖẊ4 Ṗŕǒ ƒıŕm̃ẇȧŕė V̇ėŕŝıǒń %1.%2.%3 ȧńḋ ȧƀǒv̇ė. Ẏǒũ ȧŕė ũŝıńġ ȧ v̇ėŕŝıǒń ṗŕıǒŕ ṫǒ ṫħȧṫ ẇħıċħ ẇıĺĺ ĺėȧḋ ṫǒ ũńṗŕėḋıċṫȧƀĺė ŕėŝũĺṫŝ. Ṗĺėȧŝė ũṗġŕȧḋė ẏǒũŕ ƒıŕm̃ẇȧŕė._________________________________________________]</translation>
         </message>
@@ -17865,27 +18032,27 @@ Is this really what you want?</source>
     <context>
         <name>PX4FirmwareUpgradeThreadWorker</name>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/PX4FirmwareUpgradeThread.cc" line="255" />
+            <location filename="../src/Vehicle/VehicleSetup/PX4FirmwareUpgradeThread.cc" line="249" />
             <source>Programming new version...</source>
             <translation>[Ṗŕǒġŕȧm̃m̃ıńġ ńėẇ v̇ėŕŝıǒń..._______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/PX4FirmwareUpgradeThread.cc" line="264" />
+            <location filename="../src/Vehicle/VehicleSetup/PX4FirmwareUpgradeThread.cc" line="258" />
             <source>Verifying program...</source>
             <translation>[V̇ėŕıƒẏıńġ ṗŕǒġŕȧm̃...______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/PX4FirmwareUpgradeThread.cc" line="274" />
+            <location filename="../src/Vehicle/VehicleSetup/PX4FirmwareUpgradeThread.cc" line="268" />
             <source>Rebooting board</source>
             <translation>[Ŕėƀǒǒṫıńġ ƀǒȧŕḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/PX4FirmwareUpgradeThread.cc" line="300" />
+            <location filename="../src/Vehicle/VehicleSetup/PX4FirmwareUpgradeThread.cc" line="294" />
             <source>Erasing previous program...</source>
             <translation>[Ėŕȧŝıńġ ṗŕėv̇ıǒũŝ ṗŕǒġŕȧm̃...________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/PX4FirmwareUpgradeThread.cc" line="304" />
+            <location filename="../src/Vehicle/VehicleSetup/PX4FirmwareUpgradeThread.cc" line="298" />
             <source>Erase complete</source>
             <translation>[Ėŕȧŝė ċǒm̃ṗĺėṫė_____]</translation>
         </message>
@@ -17893,7 +18060,7 @@ Is this really what you want?</source>
     <context>
         <name>PX4FlightBehavior</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightBehavior.cc" line="7" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightBehavior.cc" line="8" />
             <source>Flight Behavior</source>
             <translation>[Ƒĺıġħṫ Ɓėħȧv̇ıǒŕ_____]</translation>
         </message>
@@ -17969,7 +18136,7 @@ Is this really what you want?</source>
     <context>
         <name>PX4FlightModeConfig</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModeConfig.cc" line="82" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModeConfig.cc" line="80" />
             <source>%1 (not running)</source>
             <translation>[%1 (ńǒṫ ŕũńńıńġ)____]</translation>
         </message>
@@ -18419,206 +18586,206 @@ Is this really what you want?</source>
     <context>
         <name>PX4FlightModes</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="80" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="81" />
             <source>Roll</source>
             <translation>[Ŕǒĺĺ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="81" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="82" />
             <source>Pitch</source>
             <translation>[Ṗıṫċħ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="82" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="83" />
             <source>Yaw</source>
             <translation>[Ẏȧẇ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="83" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="84" />
             <source>Throttle</source>
             <translation>[Ṫħŕǒṫṫĺė___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="86" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="340" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="87" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="341" />
             <source>Mode channel</source>
             <translation>[M̃ǒḋė ċħȧńńėĺ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="89" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="90" />
             <source>Mode button %1</source>
             <translation>[M̃ǒḋė ƀũṫṫǒń %1____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="187" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="188" />
             <source>up to %1 µs</source>
             <translation>[ũṗ ṫǒ %1 µŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="190" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="191" />
             <source>%1 µs and up</source>
             <translation>[%1 µŝ ȧńḋ ũṗ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="192" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="193" />
             <source>%1 – %2 µs</source>
             <translation>[%1 – %2 µŝ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="216" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="217" />
             <source>All</source>
             <translation>[Ȧĺĺ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="216" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="217" />
             <source>Assigned</source>
             <translation>[Ȧŝŝıġńėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="219" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="220" />
             <source>Showing %1 of %2 settings.</source>
             <translation>[Ŝħǒẇıńġ %1 ǒƒ %2 ŝėṫṫıńġŝ.______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="220" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="221" />
             <source>Showing all %1 settings.</source>
             <translation>[Ŝħǒẇıńġ ȧĺĺ %1 ŝėṫṫıńġŝ.______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="233" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="234" />
             <source>Manual control source: %1. RC input is not used, so the mode channel and switches have no effect.</source>
             <translation>[M̃ȧńũȧĺ ċǒńṫŕǒĺ ŝǒũŕċė: %1. ŔĊ ıńṗũṫ ıŝ ńǒṫ ũŝėḋ, ŝǒ ṫħė m̃ǒḋė ċħȧńńėĺ ȧńḋ ŝẇıṫċħėŝ ħȧv̇ė ńǒ ėƒƒėċṫ.__________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="234" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="235" />
             <source>Manual control source: %1. The mode channel, mode buttons and switches act on RC input.</source>
             <translation>[M̃ȧńũȧĺ ċǒńṫŕǒĺ ŝǒũŕċė: %1. Ṫħė m̃ǒḋė ċħȧńńėĺ, m̃ǒḋė ƀũṫṫǒńŝ ȧńḋ ŝẇıṫċħėŝ ȧċṫ ǒń ŔĊ ıńṗũṫ._______________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="261" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="262" />
             <source>Channel %1: %2 can be on at the same time. Use separate channels, or thresholds that do not overlap.</source>
             <translation>[Ċħȧńńėĺ %1: %2 ċȧń ƀė ǒń ȧṫ ṫħė ŝȧm̃ė ṫım̃ė. Ũŝė ŝėṗȧŕȧṫė ċħȧńńėĺŝ, ǒŕ ṫħŕėŝħǒĺḋŝ ṫħȧṫ ḋǒ ńǒṫ ǒv̇ėŕĺȧṗ.__________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="289" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="290" />
             <source>Cannot be undone until reboot</source>
             <translation>[Ċȧńńǒṫ ƀė ũńḋǒńė ũńṫıĺ ŕėƀǒǒṫ_________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="320" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="321" />
             <source>Method</source>
             <translation>[M̃ėṫħǒḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="325" />
             <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="326" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="327" />
             <source>Switch channel</source>
             <translation>[Ŝẇıṫċħ ċħȧńńėĺ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="325" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="326" />
             <source>Buttons</source>
             <translation>[Ɓũṫṫǒńŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="325" />
             <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="326" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="327" />
             <source>None</source>
             <translation>[Ńǒńė_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="356" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="357" />
             <source>Mode button channels</source>
             <translation>[M̃ǒḋė ƀũṫṫǒń ċħȧńńėĺŝ______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="368" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="390" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="369" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="391" />
             <source>Ch %1</source>
             <translation>[Ċħ %1_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="379" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="380" />
             <source>The lowest channel selects slot 1, the next slot 2, and so on. PX4 uses up to six.</source>
             <translation>[Ṫħė ĺǒẇėŝṫ ċħȧńńėĺ ŝėĺėċṫŝ ŝĺǒṫ 1, ṫħė ńėẋṫ ŝĺǒṫ 2, ȧńḋ ŝǒ ǒń. ṖẊ4 ũŝėŝ ũṗ ṫǒ ŝıẋ.____________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="389" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="390" />
             <source>PX4 ignores %1, as only the lowest six channels select a slot.</source>
             <translation>[ṖẊ4 ıġńǒŕėŝ %1, ȧŝ ǒńĺẏ ṫħė ĺǒẇėŝṫ ŝıẋ ċħȧńńėĺŝ ŝėĺėċṫ ȧ ŝĺǒṫ.________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="403" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="404" />
             <source>Channel %1 live</source>
             <translation>[Ċħȧńńėĺ %1 ĺıv̇ė____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="404" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="405" />
             <source>Channel %1, no RC input</source>
             <translation>[Ċħȧńńėĺ %1, ńǒ ŔĊ ıńṗũṫ______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="448" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="449" />
             <source>Unassigned</source>
             <translation>[Ũńȧŝŝıġńėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="482" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="483" />
             <source>Slot %1</source>
             <translation>[Ŝĺǒṫ %1_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="504" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="505" />
             <source>Ch %1 button</source>
             <translation>[Ċħ %1 ƀũṫṫǒń___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="504" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="505" />
             <source>No button</source>
             <translation>[Ńǒ ƀũṫṫǒń___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="536" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="537" />
             <source>Last pressed</source>
             <translation>[Ĺȧŝṫ ṗŕėŝŝėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="536" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="537" />
             <source>Active</source>
             <translation>[Ȧċṫıv̇ė__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="552" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="553" />
             <source>Live</source>
             <translation>[Ĺıv̇ė_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="560" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="561" />
             <source>No RC input</source>
             <translation>[Ńǒ ŔĊ ıńṗũṫ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="562" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="563" />
             <source>On</source>
             <translation>[Ǒń_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="562" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="563" />
             <source>Mid</source>
             <translation>[M̃ıḋ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="562" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="563" />
             <source>Off</source>
             <translation>[Ǒƒƒ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="564" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="565" />
             <source>%1 · %2 µs</source>
             <translation>[%1 · %2 µŝ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="564" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4FlightModes.qml" line="565" />
             <source>%1 µs</source>
             <translation>[%1 µŝ_]</translation>
         </message>
@@ -18856,57 +19023,57 @@ Is this really what you want?</source>
             <translation>[Ŕȧḋıǒ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="20" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="19" />
             <source>Configure and calibrate your transmitter and assign control channels.</source>
             <translation>[Ċǒńƒıġũŕė ȧńḋ ċȧĺıƀŕȧṫė ẏǒũŕ ṫŕȧńŝm̃ıṫṫėŕ ȧńḋ ȧŝŝıġń ċǒńṫŕǒĺ ċħȧńńėĺŝ._____________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="91" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="88" />
             <source>Roll</source>
             <translation>[Ŕǒĺĺ_]</translation>
         </message>
         <message>
+            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="88" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="89" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="90" />
             <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="91" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="92" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="93" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="94" />
             <source>Setup required</source>
             <translation>[Ŝėṫũṗ ŕėq̈ũıŕėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="92" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="89" />
             <source>Pitch</source>
             <translation>[Ṗıṫċħ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="93" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="90" />
             <source>Yaw</source>
             <translation>[Ẏȧẇ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="94" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="91" />
             <source>Throttle</source>
             <translation>[Ṫħŕǒṫṫĺė___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="96" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="93" />
             <source>Flaps</source>
             <translation>[Ƒĺȧṗŝ__]</translation>
         </message>
         <message>
+            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="93" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="95" />
             <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="96" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="98" />
-            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="99" />
             <source>Disabled</source>
             <translation>[Ḋıŝȧƀĺėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="98" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="95" />
             <source>Aux1</source>
             <translation>[Ȧũẋ1_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="99" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4RadioComponent.cc" line="96" />
             <source>Aux2</source>
             <translation>[Ȧũẋ2_]</translation>
         </message>
@@ -18949,42 +19116,42 @@ Is this really what you want?</source>
             <translation>[Ĺȧńḋıńġ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4ReturnLandComponent.cc" line="24" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4ReturnLandComponent.cc" line="23" />
             <source>Descent</source>
             <translation>[Ḋėŝċėńṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4ReturnLandComponent.cc" line="24" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4ReturnLandComponent.cc" line="23" />
             <source>Disarm</source>
             <translation>[Ḋıŝȧŕm̃__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4ReturnLandComponent.cc" line="24" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4ReturnLandComponent.cc" line="23" />
             <source>Touchdown</source>
             <translation>[Ṫǒũċħḋǒẇń___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4ReturnLandComponent.cc" line="24" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4ReturnLandComponent.cc" line="23" />
             <source>Altitude</source>
             <translation>[Ȧĺṫıṫũḋė___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4ReturnLandComponent.cc" line="43" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4ReturnLandComponent.cc" line="41" />
             <source>RTL Climb To</source>
             <translation>[ŔṪĹ Ċĺım̃ƀ Ṫǒ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4ReturnLandComponent.cc" line="46" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4ReturnLandComponent.cc" line="45" />
             <source>Land immediately</source>
             <translation>[Ĺȧńḋ ım̃m̃ėḋıȧṫėĺẏ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4ReturnLandComponent.cc" line="47" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4ReturnLandComponent.cc" line="46" />
             <source>Loiter and do not land</source>
             <translation>[Ĺǒıṫėŕ ȧńḋ ḋǒ ńǒṫ ĺȧńḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4ReturnLandComponent.cc" line="48" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4ReturnLandComponent.cc" line="47" />
             <source>Loiter and land after specified time</source>
             <translation>[Ĺǒıṫėŕ ȧńḋ ĺȧńḋ ȧƒṫėŕ ŝṗėċıƒıėḋ ṫım̃ė___________]</translation>
         </message>
@@ -19152,7 +19319,7 @@ Is this really what you want?</source>
     <context>
         <name>PX4SensorDevice</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4SensorDevice.cc" line="82" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4SensorDevice.cc" line="84" />
             <source>Simulation</source>
             <translation>[Ŝım̃ũĺȧṫıǒń____]</translation>
         </message>
@@ -19768,27 +19935,27 @@ Is this really what you want?</source>
     <context>
         <name>PX4SerialPortsController</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4SerialPortsController.cc" line="154" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4SerialPortsController.cc" line="151" />
             <source>None</source>
             <translation>[Ńǒńė_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4SerialPortsController.cc" line="243" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4SerialPortsController.cc" line="235" />
             <source>%1 = %2 (default port)</source>
             <translation>[%1 = %2 (ḋėƒȧũĺṫ ṗǒŕṫ)____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4SerialPortsController.cc" line="262" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4SerialPortsController.cc" line="252" />
             <source>%1 always uses this port unless it is assigned to another port, so %2 will not work here.</source>
             <translation>[%1 ȧĺẇȧẏŝ ũŝėŝ ṫħıŝ ṗǒŕṫ ũńĺėŝŝ ıṫ ıŝ ȧŝŝıġńėḋ ṫǒ ȧńǒṫħėŕ ṗǒŕṫ, ŝǒ %2 ẇıĺĺ ńǒṫ ẇǒŕķ ħėŕė._______________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4SerialPortsController.cc" line="268" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4SerialPortsController.cc" line="257" />
             <source>%1 and %2 are both assigned to this port. Only one of them will start.</source>
             <translation>[%1 ȧńḋ %2 ȧŕė ƀǒṫħ ȧŝŝıġńėḋ ṫǒ ṫħıŝ ṗǒŕṫ. Ǒńĺẏ ǒńė ǒƒ ṫħėm̃ ẇıĺĺ ŝṫȧŕṫ.__________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4SerialPortsController.cc" line="270" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4SerialPortsController.cc" line="258" />
             <source>%1 are all assigned to this port. Only one of them will start.</source>
             <translation>[%1 ȧŕė ȧĺĺ ȧŝŝıġńėḋ ṫǒ ṫħıŝ ṗǒŕṫ. Ǒńĺẏ ǒńė ǒƒ ṫħėm̃ ẇıĺĺ ŝṫȧŕṫ.________________]</translation>
         </message>
@@ -19796,7 +19963,7 @@ Is this really what you want?</source>
     <context>
         <name>PX4TuningComponent</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/PX4TuningComponent.cc" line="7" />
+            <location filename="../src/AutoPilotPlugins/PX4/PX4TuningComponent.cc" line="8" />
             <source>PID Tuning</source>
             <translation>[ṖİḊ Ṫũńıńġ___]</translation>
         </message>
@@ -20282,6 +20449,26 @@ Is this really what you want?</source>
             <location filename="../src/AutoPilotPlugins/PX4/PX4TuningComponentPlaneTECS.qml" line="19" />
             <source>Altitude &amp; Airspeed</source>
             <translation>[Ȧĺṫıṫũḋė &amp; Ȧıŕŝṗėėḋ______]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/PX4/PX4TuningComponentPlaneTECS.qml" line="21" />
+            <source>Airspeed</source>
+            <translation>[Ȧıŕŝṗėėḋ___]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/PX4/PX4TuningComponentPlaneTECS.qml" line="22" />
+            <source>Airspeed Setpoint</source>
+            <translation>[Ȧıŕŝṗėėḋ Ŝėṫṗǒıńṫ______]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/PX4/PX4TuningComponentPlaneTECS.qml" line="23" />
+            <source>Altitude (Rel)</source>
+            <translation>[Ȧĺṫıṫũḋė (Ŕėĺ)____]</translation>
+        </message>
+        <message>
+            <location filename="../src/AutoPilotPlugins/PX4/PX4TuningComponentPlaneTECS.qml" line="24" />
+            <source>Altitude Setpoint</source>
+            <translation>[Ȧĺṫıṫũḋė Ŝėṫṗǒıńṫ______]</translation>
         </message>
         <message>
             <location filename="../src/AutoPilotPlugins/PX4/PX4TuningComponentPlaneTECS.qml" line="28" />
@@ -20770,13 +20957,13 @@ Is this really what you want?</source>
         </message>
         <message>
             <location filename="../src/QmlControls/ParameterEditor.qml" line="102" />
-            <source>All Files (*)</source>
-            <translation>[Ȧĺĺ Ƒıĺėŝ (*)___]</translation>
+            <source>Parameter Files</source>
+            <translation>[Ṗȧŕȧm̃ėṫėŕ Ƒıĺėŝ_____]</translation>
         </message>
         <message>
             <location filename="../src/QmlControls/ParameterEditor.qml" line="102" />
-            <source>Mission Planner Files (*.param)</source>
-            <translation>[M̃ıŝŝıǒń Ṗĺȧńńėŕ Ƒıĺėŝ (*.ṗȧŕȧm̃)________]</translation>
+            <source>Mission Planner Files</source>
+            <translation>[M̃ıŝŝıǒń Ṗĺȧńńėŕ Ƒıĺėŝ_______]</translation>
         </message>
         <message>
             <location filename="../src/QmlControls/ParameterEditor.qml" line="157" />
@@ -20824,11 +21011,6 @@ Note that this will also completely reset everything, including UAVCAN nodes, al
             <translation>[Ŕėƀǒǒṫ V̇ėħıċĺė_____]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/ParameterEditor.qml" line="102" />
-            <source>Parameter Files (*.%1)</source>
-            <translation>[Ṗȧŕȧm̃ėṫėŕ Ƒıĺėŝ (*.%1)_____]</translation>
-        </message>
-        <message>
             <location filename="../src/QmlControls/ParameterEditor.qml" line="57" />
             <source>Select Reset to reset all parameters to the vehicle's configuration defaults.</source>
             <translation>[Ŝėĺėċṫ Ŕėŝėṫ ṫǒ ŕėŝėṫ ȧĺĺ ṗȧŕȧm̃ėṫėŕŝ ṫǒ ṫħė v̇ėħıċĺė'ŝ ċǒńƒıġũŕȧṫıǒń ḋėƒȧũĺṫŝ._______________________]</translation>
@@ -20842,17 +21024,27 @@ Note that this will also completely reset everything, including UAVCAN nodes, al
     <context>
         <name>ParameterEditorController</name>
         <message>
-            <location filename="../src/QmlControls/ParameterEditorController.cc" line="356" />
+            <location filename="../src/QmlControls/ParameterEditorController.cc" line="350" />
             <source>Unable to create file: %1</source>
             <translation>[Ũńȧƀĺė ṫǒ ċŕėȧṫė ƒıĺė: %1______]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/ParameterEditorController.cc" line="514" />
+            <location filename="../src/QmlControls/ParameterEditorController.cc" line="460" />
+            <source>Not a whole number within the parameter's range</source>
+            <translation>[Ńǒṫ ȧ ẇħǒĺė ńũm̃ƀėŕ ẇıṫħıń ṫħė ṗȧŕȧm̃ėṫėŕ'ŝ ŕȧńġė______________]</translation>
+        </message>
+        <message>
+            <location filename="../src/QmlControls/ParameterEditorController.cc" line="465" />
+            <source>Out of range for the parameter's type</source>
+            <translation>[Ǒũṫ ǒƒ ŕȧńġė ƒǒŕ ṫħė ṗȧŕȧm̃ėṫėŕ'ŝ ṫẏṗė__________]</translation>
+        </message>
+        <message>
+            <location filename="../src/QmlControls/ParameterEditorController.cc" line="505" />
             <source>Unable to open file: %1</source>
             <translation>[Ũńȧƀĺė ṫǒ ǒṗėń ƒıĺė: %1______]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/ParameterEditorController.cc" line="719" />
+            <location filename="../src/QmlControls/ParameterEditorController.cc" line="709" />
             <source>No valid parameters found in file. Check that the file is in QGC or Mission Planner format.</source>
             <translation>[Ńǒ v̇ȧĺıḋ ṗȧŕȧm̃ėṫėŕŝ ƒǒũńḋ ıń ƒıĺė. Ċħėċķ ṫħȧṫ ṫħė ƒıĺė ıŝ ıń Q̈ĠĊ ǒŕ M̃ıŝŝıǒń Ṗĺȧńńėŕ ƒǒŕm̃ȧṫ.__________________________]</translation>
         </message>
@@ -20948,42 +21140,42 @@ Note that this will also completely reset everything, including UAVCAN nodes, al
     <context>
         <name>ParameterManager</name>
         <message>
-            <location filename="../src/FactSystem/ParameterManager.cc" line="551" />
+            <location filename="../src/FactSystem/ParameterManager.cc" line="534" />
             <source>Vehicle reboot required for changes to take effect. Use the main status indicator in the toolbar to reboot.</source>
             <translation>[V̇ėħıċĺė ŕėƀǒǒṫ ŕėq̈ũıŕėḋ ƒǒŕ ċħȧńġėŝ ṫǒ ṫȧķė ėƒƒėċṫ. Ũŝė ṫħė m̃ȧıń ŝṫȧṫũŝ ıńḋıċȧṫǒŕ ıń ṫħė ṫǒǒĺƀȧŕ ṫǒ ŕėƀǒǒṫ._______________________________]</translation>
         </message>
         <message>
-            <location filename="../src/FactSystem/ParameterManager.cc" line="1305" />
+            <location filename="../src/FactSystem/ParameterManager.cc" line="1269" />
             <source>Parameter cache CRC match failed</source>
             <translation>[Ṗȧŕȧm̃ėṫėŕ ċȧċħė ĊŔĊ m̃ȧṫċħ ƒȧıĺėḋ__________]</translation>
         </message>
         <message>
-            <location filename="../src/FactSystem/ParameterManager.cc" line="1455" />
+            <location filename="../src/FactSystem/ParameterManager.cc" line="1419" />
             <source>%1 was unable to retrieve the full set of parameters from vehicle %2. This will cause %1 to be unable to display its full user interface. If you are using modified firmware, you may need to resolve any vehicle startup errors to resolve the issue. If you are using standard firmware, you may need to upgrade to a newer version to resolve the issue.</source>
             <translation>[%1 ẇȧŝ ũńȧƀĺė ṫǒ ŕėṫŕıėv̇ė ṫħė ƒũĺĺ ŝėṫ ǒƒ ṗȧŕȧm̃ėṫėŕŝ ƒŕǒm̃ v̇ėħıċĺė %2. Ṫħıŝ ẇıĺĺ ċȧũŝė %1 ṫǒ ƀė ũńȧƀĺė ṫǒ ḋıŝṗĺȧẏ ıṫŝ ƒũĺĺ ũŝėŕ ıńṫėŕƒȧċė. İƒ ẏǒũ ȧŕė ũŝıńġ m̃ǒḋıƒıėḋ ƒıŕm̃ẇȧŕė, ẏǒũ m̃ȧẏ ńėėḋ ṫǒ ŕėŝǒĺv̇ė ȧńẏ v̇ėħıċĺė ŝṫȧŕṫũṗ ėŕŕǒŕŝ ṫǒ ŕėŝǒĺv̇ė ṫħė ıŝŝũė. İƒ ẏǒũ ȧŕė ũŝıńġ ŝṫȧńḋȧŕḋ ƒıŕm̃ẇȧŕė, ẏǒũ m̃ȧẏ ńėėḋ ṫǒ ũṗġŕȧḋė ṫǒ ȧ ńėẇėŕ v̇ėŕŝıǒń ṫǒ ŕėŝǒĺv̇ė ṫħė ıŝŝũė._______________________________________________________________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/FactSystem/ParameterManager.cc" line="1512" />
+            <location filename="../src/FactSystem/ParameterManager.cc" line="1479" />
             <source>Vehicle %1: </source>
             <translation>[V̇ėħıċĺė %1: __]</translation>
         </message>
         <message>
-            <location filename="../src/FactSystem/ParameterManager.cc" line="1514" />
+            <location filename="../src/FactSystem/ParameterManager.cc" line="1482" />
             <source>%1 was unable to retrieve the full set of parameters from component(s) %2.</source>
             <translation>[%1 ẇȧŝ ũńȧƀĺė ṫǒ ŕėṫŕıėv̇ė ṫħė ƒũĺĺ ŝėṫ ǒƒ ṗȧŕȧm̃ėṫėŕŝ ƒŕǒm̃ ċǒm̃ṗǒńėńṫ(ŝ) %2.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/FactSystem/ParameterManager.cc" line="1553" />
+            <location filename="../src/FactSystem/ParameterManager.cc" line="1522" />
             <source>Vehicle %1 did not respond to request for parameters. This will cause %2 to be unable to display its full user interface.</source>
             <translation>[V̇ėħıċĺė %1 ḋıḋ ńǒṫ ŕėŝṗǒńḋ ṫǒ ŕėq̈ũėŝṫ ƒǒŕ ṗȧŕȧm̃ėṫėŕŝ. Ṫħıŝ ẇıĺĺ ċȧũŝė %2 ṫǒ ƀė ũńȧƀĺė ṫǒ ḋıŝṗĺȧẏ ıṫŝ ƒũĺĺ ũŝėŕ ıńṫėŕƒȧċė._________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/FactSystem/BulkRefreshJob.cc" line="86" />
+            <location filename="../src/FactSystem/BulkRefreshJob.cc" line="80" />
             <source>Parameter refresh failed for: %1</source>
             <translation>[Ṗȧŕȧm̃ėṫėŕ ŕėƒŕėŝħ ƒȧıĺėḋ ƒǒŕ: %1_________]</translation>
         </message>
         <message>
-            <location filename="../src/FactSystem/BulkRefreshJob.cc" line="87" />
+            <location filename="../src/FactSystem/BulkRefreshJob.cc" line="80" />
             <source>Parameter Bulk Refresh</source>
             <translation>[Ṗȧŕȧm̃ėṫėŕ Ɓũĺķ Ŕėƒŕėŝħ_______]</translation>
         </message>
@@ -20991,22 +21183,22 @@ Note that this will also completely reset everything, including UAVCAN nodes, al
     <context>
         <name>ParameterTableModel</name>
         <message>
-            <location filename="../src/QmlControls/ParameterEditorController.cc" line="67" />
+            <location filename="../src/QmlControls/ParameterEditorController.cc" line="63" />
             <source>Fav</source>
             <translation>[Ƒȧv̇_]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/ParameterEditorController.cc" line="68" />
+            <location filename="../src/QmlControls/ParameterEditorController.cc" line="65" />
             <source>Name</source>
             <translation>[Ńȧm̃ė_]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/ParameterEditorController.cc" line="69" />
+            <location filename="../src/QmlControls/ParameterEditorController.cc" line="67" />
             <source>Value</source>
             <translation>[V̇ȧĺũė__]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/ParameterEditorController.cc" line="70" />
+            <location filename="../src/QmlControls/ParameterEditorController.cc" line="69" />
             <source>Description</source>
             <translation>[Ḋėŝċŕıṗṫıǒń____]</translation>
         </message>
@@ -21152,33 +21344,33 @@ Note that this will also completely reset everything, including UAVCAN nodes, al
     <context>
         <name>PipelineSession</name>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/PipelineSession.cc" line="183" />
-            <location filename="../src/VideoManager/GStreamer/Pipeline/PipelineSession.cc" line="203" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/PipelineSession.cc" line="177" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/PipelineSession.cc" line="194" />
             <source>Unable to create the video pipeline.</source>
             <translation>[Ũńȧƀĺė ṫǒ ċŕėȧṫė ṫħė v̇ıḋėǒ ṗıṗėĺıńė.__________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/PipelineSession.cc" line="221" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/PipelineSession.cc" line="213" />
             <source>The video stream %1 is not supported, or a GStreamer plugin it needs is missing.</source>
             <translation>[Ṫħė v̇ıḋėǒ ŝṫŕėȧm̃ %1 ıŝ ńǒṫ ŝũṗṗǒŕṫėḋ, ǒŕ ȧ ĠŜṫŕėȧm̃ėŕ ṗĺũġıń ıṫ ńėėḋŝ ıŝ m̃ıŝŝıńġ.______________________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/PipelineSession.cc" line="237" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/PipelineSession.cc" line="227" />
             <source>Unable to start the video stream: %1</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝṫȧŕṫ ṫħė v̇ıḋėǒ ŝṫŕėȧm̃: %1_________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/PipelineSession.cc" line="463" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/PipelineSession.cc" line="453" />
             <source>The video stream refused the connection: its user name or password is missing or wrong.</source>
             <translation>[Ṫħė v̇ıḋėǒ ŝṫŕėȧm̃ ŕėƒũŝėḋ ṫħė ċǒńńėċṫıǒń: ıṫŝ ũŝėŕ ńȧm̃ė ǒŕ ṗȧŝŝẇǒŕḋ ıŝ m̃ıŝŝıńġ ǒŕ ẇŕǒńġ._________________________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/PipelineSession.cc" line="464" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/PipelineSession.cc" line="454" />
             <source>Video stream error: %1</source>
             <translation>[V̇ıḋėǒ ŝṫŕėȧm̃ ėŕŕǒŕ: %1______]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/PipelineSession.cc" line="476" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/PipelineSession.cc" line="464" />
             <source>unknown error</source>
             <translation>[ũńķńǒẇń ėŕŕǒŕ____]</translation>
         </message>
@@ -21196,7 +21388,7 @@ Note that this will also completely reset everything, including UAVCAN nodes, al
             <translation>[Ṗıṗėŕ ǒŕ ȧ Ṗıṗėŕ v̇ǒıċė ıŝ ńǒṫ ıńŝṫȧĺĺėḋ___________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Audio/PiperTtsEngine.cc" line="160" />
+            <location filename="../src/Utilities/Audio/PiperTtsEngine.cc" line="156" />
             <source>Piper exited with code %1</source>
             <translation>[Ṗıṗėŕ ėẋıṫėḋ ẇıṫħ ċǒḋė %1_______]</translation>
         </message>
@@ -21227,188 +21419,188 @@ Note that this will also completely reset everything, including UAVCAN nodes, al
     <context>
         <name>PlanManager</name>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="210" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="192" />
             <source>Internal error occurred during Mission Item communication: _ackTimeOut:_expectedAck == AckNone</source>
             <translation>[İńṫėŕńȧĺ ėŕŕǒŕ ǒċċũŕŕėḋ ḋũŕıńġ M̃ıŝŝıǒń İṫėm̃ ċǒm̃m̃ũńıċȧṫıǒń: _ȧċķṪım̃ėǑũṫ:_ėẋṗėċṫėḋȦċķ == ȦċķŃǒńė____________________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="215" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="197" />
             <source>Mission request list failed, maximum retries exceeded.</source>
             <translation>[M̃ıŝŝıǒń ŕėq̈ũėŝṫ ĺıŝṫ ƒȧıĺėḋ, m̃ȧẋım̃ũm̃ ŕėṫŕıėŝ ėẋċėėḋėḋ.________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="219" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="201" />
             <source>Retrying %1 REQUEST_LIST retry Count</source>
             <translation>[Ŕėṫŕẏıńġ %1 ŔĖQ̈ŨĖŜṪ_ĹİŜṪ ŕėṫŕẏ Ċǒũńṫ__________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="226" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="208" />
             <source>Mission read failed, maximum retries exceeded.</source>
             <translation>[M̃ıŝŝıǒń ŕėȧḋ ƒȧıĺėḋ, m̃ȧẋım̃ũm̃ ŕėṫŕıėŝ ėẋċėėḋėḋ.______________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="230" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="212" />
             <source>Retrying %1 MISSION_REQUEST retry Count</source>
             <translation>[Ŕėṫŕẏıńġ %1 M̃İŜŜİǑŃ_ŔĖQ̈ŨĖŜṪ ŕėṫŕẏ Ċǒũńṫ___________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="240" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="222" />
             <source>Mission write failed, vehicle failed to send final ack.</source>
             <translation>[M̃ıŝŝıǒń ẇŕıṫė ƒȧıĺėḋ, v̇ėħıċĺė ƒȧıĺėḋ ṫǒ ŝėńḋ ƒıńȧĺ ȧċķ.________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="243" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="225" />
             <source>Mission write failed, maximum retries exceeded waiting for final ack.</source>
             <translation>[M̃ıŝŝıǒń ẇŕıṫė ƒȧıĺėḋ, m̃ȧẋım̃ũm̃ ŕėṫŕıėŝ ėẋċėėḋėḋ ẇȧıṫıńġ ƒǒŕ ƒıńȧĺ ȧċķ.____________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="256" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="238" />
             <source>Mission write mission count failed, maximum retries exceeded.</source>
             <translation>[M̃ıŝŝıǒń ẇŕıṫė m̃ıŝŝıǒń ċǒũńṫ ƒȧıĺėḋ, m̃ȧẋım̃ũm̃ ŕėṫŕıėŝ ėẋċėėḋėḋ.__________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="265" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="247" />
             <source>Vehicle did not request all items from ground station: %1</source>
             <translation>[V̇ėħıċĺė ḋıḋ ńǒṫ ŕėq̈ũėŝṫ ȧĺĺ ıṫėm̃ŝ ƒŕǒm̃ ġŕǒũńḋ ŝṫȧṫıǒń: %1________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="273" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="255" />
             <source>Mission remove all, maximum retries exceeded.</source>
             <translation>[M̃ıŝŝıǒń ŕėm̃ǒv̇ė ȧĺĺ, m̃ȧẋım̃ũm̃ ŕėṫŕıėŝ ėẋċėėḋėḋ._____________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="277" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="259" />
             <source>Retrying %1 MISSION_CLEAR_ALL retry Count</source>
             <translation>[Ŕėṫŕẏıńġ %1 M̃İŜŜİǑŃ_ĊĹĖȦŔ_ȦĹĹ ŕėṫŕẏ Ċǒũńṫ____________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="284" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="266" />
             <source>Vehicle did not respond to mission item communication: %1</source>
             <translation>[V̇ėħıċĺė ḋıḋ ńǒṫ ŕėŝṗǒńḋ ṫǒ m̃ıŝŝıǒń ıṫėm̃ ċǒm̃m̃ũńıċȧṫıǒń: %1________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="401" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="376" />
             <source>Internal Error: Call to Vehicle _requestNextMissionItem with no more indices to read</source>
             <translation>[İńṫėŕńȧĺ Ėŕŕǒŕ: Ċȧĺĺ ṫǒ V̇ėħıċĺė _ŕėq̈ũėŝṫŃėẋṫM̃ıŝŝıǒńİṫėm̃ ẇıṫħ ńǒ m̃ǒŕė ıńḋıċėŝ ṫǒ ŕėȧḋ_________________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="561" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="521" />
             <source>Vehicle requested item outside range, count:request %1:%2. Send to Vehicle failed.</source>
             <translation>[V̇ėħıċĺė ŕėq̈ũėŝṫėḋ ıṫėm̃ ǒũṫŝıḋė ŕȧńġė, ċǒũńṫ:ŕėq̈ũėŝṫ %1:%2. Ŝėńḋ ṫǒ V̇ėħıċĺė ƒȧıĺėḋ.______________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="670" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="630" />
             <source>Mission write could not be confirmed, the vehicle never acknowledged the final item. The mission may have been uploaded, load it from the vehicle to verify.</source>
             <translation>[M̃ıŝŝıǒń ẇŕıṫė ċǒũĺḋ ńǒṫ ƀė ċǒńƒıŕm̃ėḋ, ṫħė v̇ėħıċĺė ńėv̇ėŕ ȧċķńǒẇĺėḋġėḋ ṫħė ƒıńȧĺ ıṫėm̃. Ṫħė m̃ıŝŝıǒń m̃ȧẏ ħȧv̇ė ƀėėń ũṗĺǒȧḋėḋ, ĺǒȧḋ ıṫ ƒŕǒm̃ ṫħė v̇ėħıċĺė ṫǒ v̇ėŕıƒẏ.____________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="680" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="641" />
             <source>Vehicle remove all failed. Error: %1</source>
             <translation>[V̇ėħıċĺė ŕėm̃ǒv̇ė ȧĺĺ ƒȧıĺėḋ. Ėŕŕǒŕ: %1_________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="755" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="716" />
             <source>Item #%1 Command: %2</source>
             <translation>[İṫėm̃ #%1 Ċǒm̃m̃ȧńḋ: %2____]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="759" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="720" />
             <source>Frame: %1</source>
             <translation>[Ƒŕȧm̃ė: %1__]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="765" />
-            <location filename="../src/MissionManager/PlanManager.cc" line="768" />
-            <location filename="../src/MissionManager/PlanManager.cc" line="771" />
-            <location filename="../src/MissionManager/PlanManager.cc" line="774" />
-            <location filename="../src/MissionManager/PlanManager.cc" line="777" />
-            <location filename="../src/MissionManager/PlanManager.cc" line="780" />
-            <location filename="../src/MissionManager/PlanManager.cc" line="783" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="726" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="729" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="732" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="735" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="738" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="741" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="744" />
             <source>Value: %1</source>
             <translation>[V̇ȧĺũė: %1__]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="802" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="763" />
             <source>Mission accepted.</source>
             <translation>[M̃ıŝŝıǒń ȧċċėṗṫėḋ._____]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="805" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="766" />
             <source>Unspecified error.</source>
             <translation>[Ũńŝṗėċıƒıėḋ ėŕŕǒŕ.______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="808" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="769" />
             <source>Coordinate frame is not supported.</source>
             <translation>[Ċǒǒŕḋıńȧṫė ƒŕȧm̃ė ıŝ ńǒṫ ŝũṗṗǒŕṫėḋ.__________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="811" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="772" />
             <source>Command is not supported.</source>
             <translation>[Ċǒm̃m̃ȧńḋ ıŝ ńǒṫ ŝũṗṗǒŕṫėḋ._______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="814" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="775" />
             <source>Mission item exceeds storage space.</source>
             <translation>[M̃ıŝŝıǒń ıṫėm̃ ėẋċėėḋŝ ŝṫǒŕȧġė ŝṗȧċė.__________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="817" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="778" />
             <source>One of the parameters has an invalid value.</source>
             <translation>[Ǒńė ǒƒ ṫħė ṗȧŕȧm̃ėṫėŕŝ ħȧŝ ȧń ıńv̇ȧĺıḋ v̇ȧĺũė.____________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="820" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="781" />
             <source>Param 1 invalid value.</source>
             <translation>[Ṗȧŕȧm̃ 1 ıńv̇ȧĺıḋ v̇ȧĺũė.______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="823" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="784" />
             <source>Param 2 invalid value.</source>
             <translation>[Ṗȧŕȧm̃ 2 ıńv̇ȧĺıḋ v̇ȧĺũė.______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="826" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="787" />
             <source>Param 3 invalid value.</source>
             <translation>[Ṗȧŕȧm̃ 3 ıńv̇ȧĺıḋ v̇ȧĺũė.______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="829" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="790" />
             <source>Param 4 invalid value.</source>
             <translation>[Ṗȧŕȧm̃ 4 ıńv̇ȧĺıḋ v̇ȧĺũė.______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="832" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="793" />
             <source>Param 5 invalid value.</source>
             <translation>[Ṗȧŕȧm̃ 5 ıńv̇ȧĺıḋ v̇ȧĺũė.______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="835" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="796" />
             <source>Param 6 invalid value.</source>
             <translation>[Ṗȧŕȧm̃ 6 ıńv̇ȧĺıḋ v̇ȧĺũė.______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="838" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="799" />
             <source>Param 7 invalid value.</source>
             <translation>[Ṗȧŕȧm̃ 7 ıńv̇ȧĺıḋ v̇ȧĺũė.______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="841" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="802" />
             <source>Received mission item out of sequence.</source>
             <translation>[Ŕėċėıv̇ėḋ m̃ıŝŝıǒń ıṫėm̃ ǒũṫ ǒƒ ŝėq̈ũėńċė.___________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="844" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="805" />
             <source>Not accepting any mission commands.</source>
             <translation>[Ńǒṫ ȧċċėṗṫıńġ ȧńẏ m̃ıŝŝıǒń ċǒm̃m̃ȧńḋŝ.__________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="848" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="809" />
             <source>Unknown error: %1.</source>
             <translation>[Ũńķńǒẇń ėŕŕǒŕ: %1.____]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanManager.cc" line="691" />
+            <location filename="../src/MissionManager/PlanManager.cc" line="652" />
             <source>Vehicle returned error: %1. %2Vehicle did not accept guided item.</source>
             <translation>[V̇ėħıċĺė ŕėṫũŕńėḋ ėŕŕǒŕ: %1. %2V̇ėħıċĺė ḋıḋ ńǒṫ ȧċċėṗṫ ġũıḋėḋ ıṫėm̃._________________]</translation>
         </message>
@@ -21416,51 +21608,51 @@ Note that this will also completely reset everything, including UAVCAN nodes, al
     <context>
         <name>PlanMasterController</name>
         <message>
-            <location filename="../src/MissionManager/PlanMasterController.cc" line="210" />
+            <location filename="../src/MissionManager/PlanMasterController.cc" line="207" />
             <source>Download not supported on high latency links.</source>
             <translation>[Ḋǒẇńĺǒȧḋ ńǒṫ ŝũṗṗǒŕṫėḋ ǒń ħıġħ ĺȧṫėńċẏ ĺıńķŝ._____________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanMasterController.cc" line="326" />
+            <location filename="../src/MissionManager/PlanMasterController.cc" line="322" />
             <source>Upload not supported on high latency links.</source>
             <translation>[Ũṗĺǒȧḋ ńǒṫ ŝũṗṗǒŕṫėḋ ǒń ħıġħ ĺȧṫėńċẏ ĺıńķŝ._____________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanMasterController.cc" line="342" />
+            <location filename="../src/MissionManager/PlanMasterController.cc" line="337" />
             <source>This vehicle does not support home-centered GeoFence circles. Untick "Center on home" on those circles or delete them, then upload again.</source>
             <translation>[Ṫħıŝ v̇ėħıċĺė ḋǒėŝ ńǒṫ ŝũṗṗǒŕṫ ħǒm̃ė-ċėńṫėŕėḋ ĠėǒƑėńċė ċıŕċĺėŝ. Ũńṫıċķ "Ċėńṫėŕ ǒń ħǒm̃ė" ǒń ṫħǒŝė ċıŕċĺėŝ ǒŕ ḋėĺėṫė ṫħėm̃, ṫħėń ũṗĺǒȧḋ ȧġȧıń._______________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanMasterController.cc" line="357" />
+            <location filename="../src/MissionManager/PlanMasterController.cc" line="352" />
             <source>Error loading Plan file (%1). %2</source>
             <translation>[Ėŕŕǒŕ ĺǒȧḋıńġ Ṗĺȧń ƒıĺė (%1). %2_______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanMasterController.cc" line="474" />
-            <location filename="../src/MissionManager/PlanMasterController.cc" line="480" />
+            <location filename="../src/MissionManager/PlanMasterController.cc" line="472" />
+            <location filename="../src/MissionManager/PlanMasterController.cc" line="478" />
             <source>Plan save error %1 : %2</source>
             <translation>[Ṗĺȧń ŝȧv̇ė ėŕŕǒŕ %1 : %2_____]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanMasterController.cc" line="507" />
+            <location filename="../src/MissionManager/PlanMasterController.cc" line="505" />
             <source>KML save error %1 : %2</source>
             <translation>[ĶM̃Ĺ ŝȧv̇ė ėŕŕǒŕ %1 : %2____]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanMasterController.cc" line="597" />
-            <source>Supported types (*.%1 *.%2 *.%3)</source>
-            <translation>[Ŝũṗṗǒŕṫėḋ ṫẏṗėŝ (*.%1 *.%2 *.%3)_____]</translation>
+            <location filename="../src/MissionManager/PlanMasterController.cc" line="595" />
+            <source>Supported types</source>
+            <translation>[Ŝũṗṗǒŕṫėḋ ṫẏṗėŝ_____]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanMasterController.cc" line="598" />
-            <location filename="../src/MissionManager/PlanMasterController.cc" line="607" />
-            <source>All Files (*)</source>
-            <translation>[Ȧĺĺ Ƒıĺėŝ (*)___]</translation>
+            <location filename="../src/MissionManager/PlanMasterController.cc" line="596" />
+            <location filename="../src/MissionManager/PlanMasterController.cc" line="604" />
+            <source>All Files</source>
+            <translation>[Ȧĺĺ Ƒıĺėŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/PlanMasterController.cc" line="607" />
-            <source>Plan Files (*.%1)</source>
-            <translation>[Ṗĺȧń Ƒıĺėŝ (*.%1)___]</translation>
+            <location filename="../src/MissionManager/PlanMasterController.cc" line="604" />
+            <source>Plan Files</source>
+            <translation>[Ṗĺȧń Ƒıĺėŝ___]</translation>
         </message>
     </context>
     <context>
@@ -21648,142 +21840,142 @@ Note that this will also completely reset everything, including UAVCAN nodes, al
     <context>
         <name>PlanView</name>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="157" />
+            <location filename="../src/PlanView/PlanView.qml" line="152" />
             <source>Plan is waiting on terrain data from server for correct altitude values.</source>
             <translation>[Ṗĺȧń ıŝ ẇȧıṫıńġ ǒń ṫėŕŕȧıń ḋȧṫȧ ƒŕǒm̃ ŝėŕv̇ėŕ ƒǒŕ ċǒŕŕėċṫ ȧĺṫıṫũḋė v̇ȧĺũėŝ._____________________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="180" />
+            <location filename="../src/PlanView/PlanView.qml" line="175" />
             <source>Plan Upload</source>
             <translation>[Ṗĺȧń Ũṗĺǒȧḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="192" />
+            <location filename="../src/PlanView/PlanView.qml" line="187" />
             <source>Select Plan File</source>
             <translation>[Ŝėĺėċṫ Ṗĺȧń Ƒıĺė_____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="202" />
+            <location filename="../src/PlanView/PlanView.qml" line="197" />
             <source>Save Plan</source>
             <translation>[Ŝȧv̇ė Ṗĺȧń___]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="216" />
+            <location filename="../src/PlanView/PlanView.qml" line="213" />
             <source>Save KML</source>
             <translation>[Ŝȧv̇ė ĶM̃Ĺ__]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="604" />
+            <location filename="../src/PlanView/PlanView.qml" line="417" />
             <source>Waypoint</source>
             <translation>[Ẇȧẏṗǒıńṫ___]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="622" />
+            <location filename="../src/PlanView/PlanView.qml" line="435" />
             <source>ROI</source>
             <translation>[ŔǑİ_]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="590" />
+            <location filename="../src/PlanView/PlanView.qml" line="403" />
             <source>Pattern</source>
             <translation>[Ṗȧṫṫėŕń__]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="318" />
+            <location filename="../src/PlanView/PlanView.qml" line="315" />
             <source>Click in map to move Home</source>
             <translation>[Ċĺıċķ ıń m̃ȧṗ ṫǒ m̃ǒv̇ė Ħǒm̃ė_______]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="318" />
+            <location filename="../src/PlanView/PlanView.qml" line="315" />
             <source>Click in map to set Home</source>
             <translation>[Ċĺıċķ ıń m̃ȧṗ ṫǒ ŝėṫ Ħǒm̃ė_______]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="321" />
+            <location filename="../src/PlanView/PlanView.qml" line="318" />
             <source>Click in map to add rally points</source>
             <translation>[Ċĺıċķ ıń m̃ȧṗ ṫǒ ȧḋḋ ŕȧĺĺẏ ṗǒıńṫŝ_________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="622" />
+            <location filename="../src/PlanView/PlanView.qml" line="435" />
             <source>Cancel ROI</source>
             <translation>[Ċȧńċėĺ ŔǑİ___]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="646" />
+            <location filename="../src/PlanView/PlanView.qml" line="459" />
             <source>Stats</source>
             <translation>[Ŝṫȧṫŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="836" />
+            <location filename="../src/PlanView/PlanView.qml" line="639" />
             <source>Choose takeoff mode:</source>
             <translation>[Ċħǒǒŝė ṫȧķėǒƒƒ m̃ǒḋė:______]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="840" />
+            <location filename="../src/PlanView/PlanView.qml" line="643" />
             <source>VTOL takeoff</source>
             <translation>[V̇ṪǑĹ ṫȧķėǒƒƒ____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="852" />
+            <location filename="../src/PlanView/PlanView.qml" line="655" />
             <source>Multicopter takeoff</source>
             <translation>[M̃ũĺṫıċǒṗṫėŕ ṫȧķėǒƒƒ______]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="872" />
+            <location filename="../src/PlanView/PlanView.qml" line="675" />
             <source>Plan View - Vehicle Disconnected</source>
             <translation>[Ṗĺȧń V̇ıėẇ - V̇ėħıċĺė Ḋıŝċǒńńėċṫėḋ_________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="872" />
+            <location filename="../src/PlanView/PlanView.qml" line="675" />
             <source>Plan View - Vehicle Changed</source>
             <translation>[Ṗĺȧń V̇ıėẇ - V̇ėħıċĺė Ċħȧńġėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="880" />
+            <location filename="../src/PlanView/PlanView.qml" line="683" />
             <source>The vehicle associated with the plan in the Plan View is no longer available. What would you like to do with that plan?</source>
             <translation>[Ṫħė v̇ėħıċĺė ȧŝŝǒċıȧṫėḋ ẇıṫħ ṫħė ṗĺȧń ıń ṫħė Ṗĺȧń V̇ıėẇ ıŝ ńǒ ĺǒńġėŕ ȧv̇ȧıĺȧƀĺė. Ẇħȧṫ ẇǒũĺḋ ẏǒũ ĺıķė ṫǒ ḋǒ ẇıṫħ ṫħȧṫ ṗĺȧń?_________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="880" />
+            <location filename="../src/PlanView/PlanView.qml" line="683" />
             <source>The plan being worked on in the Plan View is not from the current vehicle. What would you like to do with that plan?</source>
             <translation>[Ṫħė ṗĺȧń ƀėıńġ ẇǒŕķėḋ ǒń ıń ṫħė Ṗĺȧń V̇ıėẇ ıŝ ńǒṫ ƒŕǒm̃ ṫħė ċũŕŕėńṫ v̇ėħıċĺė. Ẇħȧṫ ẇǒũĺḋ ẏǒũ ĺıķė ṫǒ ḋǒ ẇıṫħ ṫħȧṫ ṗĺȧń?________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="887" />
+            <location filename="../src/PlanView/PlanView.qml" line="690" />
             <source>Discard Unsaved Changes</source>
             <translation>[Ḋıŝċȧŕḋ Ũńŝȧv̇ėḋ Ċħȧńġėŝ_______]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="887" />
+            <location filename="../src/PlanView/PlanView.qml" line="690" />
             <source>Discard Unsaved Changes, Load New Plan From Vehicle</source>
             <translation>[Ḋıŝċȧŕḋ Ũńŝȧv̇ėḋ Ċħȧńġėŝ, Ĺǒȧḋ Ńėẇ Ṗĺȧń Ƒŕǒm̃ V̇ėħıċĺė_______________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="887" />
+            <location filename="../src/PlanView/PlanView.qml" line="690" />
             <source>Load New Plan From Vehicle</source>
             <translation>[Ĺǒȧḋ Ńėẇ Ṗĺȧń Ƒŕǒm̃ V̇ėħıċĺė________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="898" />
+            <location filename="../src/PlanView/PlanView.qml" line="701" />
             <source>Keep Current Plan</source>
             <translation>[Ķėėṗ Ċũŕŕėńṫ Ṗĺȧń_____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="898" />
+            <location filename="../src/PlanView/PlanView.qml" line="701" />
             <source>Keep Current Plan, Don't Update From Vehicle</source>
             <translation>[Ķėėṗ Ċũŕŕėńṫ Ṗĺȧń, Ḋǒń'ṫ Ũṗḋȧṫė Ƒŕǒm̃ V̇ėħıċĺė_____________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="923" />
+            <location filename="../src/PlanView/PlanView.qml" line="726" />
             <source>Insert ROI</source>
             <translation>[İńŝėŕṫ ŔǑİ___]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="933" />
+            <location filename="../src/PlanView/PlanView.qml" line="736" />
             <source>Insert Cancel ROI</source>
             <translation>[İńŝėŕṫ Ċȧńċėĺ ŔǑİ_____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="181" />
+            <location filename="../src/PlanView/PlanView.qml" line="176" />
             <source>This Plan was created for a different firmware or vehicle type than the firmware/vehicle type of vehicle you are uploading to. This can lead to errors or incorrect behavior. It is recommended to recreate the Plan for the correct firmware/vehicle type.
 
 Click 'Ok' to upload the Plan anyway.</source>
@@ -21792,60 +21984,60 @@ Click 'Ok' to upload the Plan anyway.</source>
 Ċĺıċķ 'Ǒķ' ṫǒ ũṗĺǒȧḋ ṫħė Ṗĺȧń ȧńẏẇȧẏ.__________________________________________________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="178" />
+            <location filename="../src/PlanView/PlanView.qml" line="173" />
             <source>Send To Vehicle</source>
             <translation>[Ŝėńḋ Ṫǒ V̇ėħıċĺė_____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="178" />
+            <location filename="../src/PlanView/PlanView.qml" line="173" />
             <source>Current mission must be paused prior to uploading a new Plan</source>
             <translation>[Ċũŕŕėńṫ m̃ıŝŝıǒń m̃ũŝṫ ƀė ṗȧũŝėḋ ṗŕıǒŕ ṫǒ ũṗĺǒȧḋıńġ ȧ ńėẇ Ṗĺȧń__________________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="577" />
+            <location filename="../src/PlanView/PlanView.qml" line="390" />
             <source>Takeoff</source>
             <translation>[Ṫȧķėǒƒƒ__]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="280" />
+            <location filename="../src/PlanView/PlanView.qml" line="277" />
             <source>Return</source>
             <translation>[Ŕėṫũŕń__]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="283" />
+            <location filename="../src/PlanView/PlanView.qml" line="280" />
             <source>Alt Land</source>
             <translation>[Ȧĺṫ Ĺȧńḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="285" />
+            <location filename="../src/PlanView/PlanView.qml" line="282" />
             <source>Land</source>
             <translation>[Ĺȧńḋ_]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="812" />
+            <location filename="../src/PlanView/PlanView.qml" line="615" />
             <source>Create complex pattern:</source>
             <translation>[Ċŕėȧṫė ċǒm̃ṗĺėẋ ṗȧṫṫėŕń:_______]</translation>
         </message>
         <message>
+            <location filename="../src/PlanView/PlanView.qml" line="146" />
             <location filename="../src/PlanView/PlanView.qml" line="151" />
-            <location filename="../src/PlanView/PlanView.qml" line="156" />
             <source>Save</source>
             <translation>[Ŝȧv̇ė_]</translation>
         </message>
         <message>
+            <location filename="../src/PlanView/PlanView.qml" line="147" />
             <location filename="../src/PlanView/PlanView.qml" line="152" />
-            <location filename="../src/PlanView/PlanView.qml" line="157" />
             <source>Unable to %1</source>
             <translation>[Ũńȧƀĺė ṫǒ %1___]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/PlanView.qml" line="152" />
+            <location filename="../src/PlanView/PlanView.qml" line="147" />
             <source>Plan has incomplete items. Complete all items and %1 again.</source>
             <translation>[Ṗĺȧń ħȧŝ ıńċǒm̃ṗĺėṫė ıṫėm̃ŝ. Ċǒm̃ṗĺėṫė ȧĺĺ ıṫėm̃ŝ ȧńḋ %1 ȧġȧıń.________________]</translation>
         </message>
         <message>
+            <location filename="../src/PlanView/PlanView.qml" line="146" />
             <location filename="../src/PlanView/PlanView.qml" line="151" />
-            <location filename="../src/PlanView/PlanView.qml" line="156" />
             <source>Upload</source>
             <translation>[Ũṗĺǒȧḋ__]</translation>
         </message>
@@ -21853,7 +22045,7 @@ Click 'Ok' to upload the Plan anyway.</source>
     <context>
         <name>PlanViewGeoMap</name>
         <message>
-            <location filename="../src/PlanView/PlanViewGeoMap.qml" line="127" />
+            <location filename="../src/PlanView/PlanViewGeoMap.qml" line="149" />
             <source>H</source>
             <translation>[Ħ_]</translation>
         </message>
@@ -21879,62 +22071,62 @@ Click 'Ok' to upload the Plan anyway.</source>
     <context>
         <name>PositionManager</name>
         <message>
-            <location filename="../src/GPS/Positioning/PositionManager.cc" line="463" />
+            <location filename="../src/GPS/Positioning/PositionManager.cc" line="452" />
             <source>None</source>
             <translation>[Ńǒńė_]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Positioning/PositionManager.cc" line="465" />
+            <location filename="../src/GPS/Positioning/PositionManager.cc" line="454" />
             <source>GNSS receiver</source>
             <translation>[ĠŃŜŜ ŕėċėıv̇ėŕ____]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Positioning/PositionManager.cc" line="467" />
+            <location filename="../src/GPS/Positioning/PositionManager.cc" line="456" />
             <source>Plugin positioning</source>
             <translation>[Ṗĺũġıń ṗǒŝıṫıǒńıńġ______]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Positioning/PositionManager.cc" line="467" />
+            <location filename="../src/GPS/Positioning/PositionManager.cc" line="456" />
             <source>Internal positioning</source>
             <translation>[İńṫėŕńȧĺ ṗǒŝıṫıǒńıńġ_______]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Positioning/PositionManager.cc" line="476" />
+            <location filename="../src/GPS/Positioning/PositionManager.cc" line="465" />
             <source>Selected position source is not connected</source>
             <translation>[Ŝėĺėċṫėḋ ṗǒŝıṫıǒń ŝǒũŕċė ıŝ ńǒṫ ċǒńńėċṫėḋ_____________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Positioning/PositionManager.cc" line="478" />
+            <location filename="../src/GPS/Positioning/PositionManager.cc" line="467" />
             <source>Waiting for location permission</source>
             <translation>[Ẇȧıṫıńġ ƒǒŕ ĺǒċȧṫıǒń ṗėŕm̃ıŝŝıǒń__________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Positioning/PositionManager.cc" line="480" />
+            <location filename="../src/GPS/Positioning/PositionManager.cc" line="469" />
             <source>Location permission denied</source>
             <translation>[Ĺǒċȧṫıǒń ṗėŕm̃ıŝŝıǒń ḋėńıėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Positioning/PositionManager.cc" line="482" />
+            <location filename="../src/GPS/Positioning/PositionManager.cc" line="471" />
             <source>No internal positioning backend is available</source>
             <translation>[Ńǒ ıńṫėŕńȧĺ ṗǒŝıṫıǒńıńġ ƀȧċķėńḋ ıŝ ȧv̇ȧıĺȧƀĺė______________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Positioning/PositionManager.cc" line="484" />
+            <location filename="../src/GPS/Positioning/PositionManager.cc" line="473" />
             <source>Waiting for a position fix</source>
             <translation>[Ẇȧıṫıńġ ƒǒŕ ȧ ṗǒŝıṫıǒń ƒıẋ________]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Positioning/PositionManager.cc" line="486" />
+            <location filename="../src/GPS/Positioning/PositionManager.cc" line="475" />
             <source>Position is usable</source>
             <translation>[Ṗǒŝıṫıǒń ıŝ ũŝȧƀĺė______]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Positioning/PositionManager.cc" line="488" />
+            <location filename="../src/GPS/Positioning/PositionManager.cc" line="477" />
             <source>Position data is stale</source>
             <translation>[Ṗǒŝıṫıǒń ḋȧṫȧ ıŝ ŝṫȧĺė_______]</translation>
         </message>
         <message>
-            <location filename="../src/GPS/Positioning/PositionManager.cc" line="490" />
+            <location filename="../src/GPS/Positioning/PositionManager.cc" line="479" />
             <source>Position fix does not meet accuracy requirements</source>
             <translation>[Ṗǒŝıṫıǒń ƒıẋ ḋǒėŝ ńǒṫ m̃ėėṫ ȧċċũŕȧċẏ ŕėq̈ũıŕėm̃ėńṫŝ_______________]</translation>
         </message>
@@ -22112,17 +22304,17 @@ Click 'Ok' to upload the Plan anyway.</source>
     <context>
         <name>QGCApplication</name>
         <message>
-            <location filename="../src/QGCApplication.cc" line="363" />
+            <location filename="../src/QGCApplication.cc" line="353" />
             <source>The current user does not have the correct permissions to access serial devices. You should also remove modemmanager since it also interferes.&lt;br/&gt;&lt;br/&gt;If you are using Ubuntu, execute the following commands to fix these issues:&lt;br/&gt;&lt;pre&gt;sudo usermod -a -G dialout $USER&lt;br/&gt;sudo apt-get remove modemmanager&lt;/pre&gt;</source>
             <translation>[Ṫħė ċũŕŕėńṫ ũŝėŕ ḋǒėŝ ńǒṫ ħȧv̇ė ṫħė ċǒŕŕėċṫ ṗėŕm̃ıŝŝıǒńŝ ṫǒ ȧċċėŝŝ ŝėŕıȧĺ ḋėv̇ıċėŝ. Ẏǒũ ŝħǒũĺḋ ȧĺŝǒ ŕėm̃ǒv̇ė m̃ǒḋėm̃m̃ȧńȧġėŕ ŝıńċė ıṫ ȧĺŝǒ ıńṫėŕƒėŕėŝ.&lt;br/&gt;&lt;br/&gt;İƒ ẏǒũ ȧŕė ũŝıńġ Ũƀũńṫũ, ėẋėċũṫė ṫħė ƒǒĺĺǒẇıńġ ċǒm̃m̃ȧńḋŝ ṫǒ ƒıẋ ṫħėŝė ıŝŝũėŝ:&lt;br/&gt;&lt;pre&gt;ŝũḋǒ ũŝėŕm̃ǒḋ -ȧ -Ġ ḋıȧĺǒũṫ $ŨŜĖŔ&lt;br/&gt;ŝũḋǒ ȧṗṫ-ġėṫ ŕėm̃ǒv̇ė m̃ǒḋėm̃m̃ȧńȧġėŕ&lt;/pre&gt;______________________________________________________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/QGCApplication.cc" line="388" />
+            <location filename="../src/QGCApplication.cc" line="379" />
             <source>The format for %1 saved settings has been modified. Your saved settings have been reset to defaults.</source>
             <translation>[Ṫħė ƒǒŕm̃ȧṫ ƒǒŕ %1 ŝȧv̇ėḋ ŝėṫṫıńġŝ ħȧŝ ƀėėń m̃ǒḋıƒıėḋ. Ẏǒũŕ ŝȧv̇ėḋ ŝėṫṫıńġŝ ħȧv̇ė ƀėėń ŕėŝėṫ ṫǒ ḋėƒȧũĺṫŝ.____________________________]</translation>
         </message>
         <message>
-            <location filename="../src/QGCApplication.cc" line="428" />
+            <location filename="../src/QGCApplication.cc" line="419" />
             <source>Parameters are missing from firmware. You may be running a version of firmware which is not fully supported or your firmware has a bug in it. Missing params: %1</source>
             <translation>[Ṗȧŕȧm̃ėṫėŕŝ ȧŕė m̃ıŝŝıńġ ƒŕǒm̃ ƒıŕm̃ẇȧŕė. Ẏǒũ m̃ȧẏ ƀė ŕũńńıńġ ȧ v̇ėŕŝıǒń ǒƒ ƒıŕm̃ẇȧŕė ẇħıċħ ıŝ ńǒṫ ƒũĺĺẏ ŝũṗṗǒŕṫėḋ ǒŕ ẏǒũŕ ƒıŕm̃ẇȧŕė ħȧŝ ȧ ƀũġ ıń ıṫ. M̃ıŝŝıńġ ṗȧŕȧm̃ŝ: %1____________________________________________]</translation>
         </message>
@@ -22130,17 +22322,17 @@ Click 'Ok' to upload the Plan anyway.</source>
     <context>
         <name>QGCCacheWorker</name>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCTileCacheWorker.cpp" line="57" />
+            <location filename="../src/MapTiles/QGCTileCacheWorker.cpp" line="57" />
             <source>Database Not Initialized</source>
             <translation>[Ḋȧṫȧƀȧŝė Ńǒṫ İńıṫıȧĺıżėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCTileCacheWorker.cpp" line="87" />
+            <location filename="../src/MapTiles/QGCTileCacheWorker.cpp" line="87" />
             <source>Database Init Failed</source>
             <translation>[Ḋȧṫȧƀȧŝė İńıṫ Ƒȧıĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCTileCacheWorker.cpp" line="138" />
+            <location filename="../src/MapTiles/QGCTileCacheWorker.cpp" line="138" />
             <source>Worker shutting down</source>
             <translation>[Ẇǒŕķėŕ ŝħũṫṫıńġ ḋǒẇń______]</translation>
         </message>
@@ -22148,20 +22340,20 @@ Click 'Ok' to upload the Plan anyway.</source>
     <context>
         <name>QGCCachedFileDownload</name>
         <message>
-            <location filename="../src/Utilities/Network/QGCCachedFileDownload.cc" line="156" />
-            <location filename="../src/Utilities/Network/QGCCachedFileDownload.cc" line="213" />
-            <location filename="../src/Utilities/Network/QGCCachedFileDownload.cc" line="244" />
+            <location filename="../src/Utilities/Network/QGCCachedFileDownload.cc" line="153" />
+            <location filename="../src/Utilities/Network/QGCCachedFileDownload.cc" line="210" />
+            <location filename="../src/Utilities/Network/QGCCachedFileDownload.cc" line="241" />
             <source>Empty URL</source>
             <translation>[Ėm̃ṗṫẏ ŨŔĹ___]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCCachedFileDownload.cc" line="162" />
-            <location filename="../src/Utilities/Network/QGCCachedFileDownload.cc" line="219" />
+            <location filename="../src/Utilities/Network/QGCCachedFileDownload.cc" line="159" />
+            <location filename="../src/Utilities/Network/QGCCachedFileDownload.cc" line="216" />
             <source>Cache directory not configured</source>
             <translation>[Ċȧċħė ḋıŕėċṫǒŕẏ ńǒṫ ċǒńƒıġũŕėḋ_________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCCachedFileDownload.cc" line="272" />
+            <location filename="../src/Utilities/Network/QGCCachedFileDownload.cc" line="269" />
             <source>Download cancelled</source>
             <translation>[Ḋǒẇńĺǒȧḋ ċȧńċėĺĺėḋ______]</translation>
         </message>
@@ -22169,12 +22361,12 @@ Click 'Ok' to upload the Plan anyway.</source>
     <context>
         <name>QGCCachedTileSet</name>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCCachedTileSet.cpp" line="101" />
+            <location filename="../src/MapTiles/QGCCachedTileSet.cpp" line="99" />
             <source>The download of "%1" did not start: QGroundControl could not check the version of its terrain data, which needs an internet connection. Resume the download once connected.</source>
             <translation>[Ṫħė ḋǒẇńĺǒȧḋ ǒƒ "%1" ḋıḋ ńǒṫ ŝṫȧŕṫ: Q̈ĠŕǒũńḋĊǒńṫŕǒĺ ċǒũĺḋ ńǒṫ ċħėċķ ṫħė v̇ėŕŝıǒń ǒƒ ıṫŝ ṫėŕŕȧıń ḋȧṫȧ, ẇħıċħ ńėėḋŝ ȧń ıńṫėŕńėṫ ċǒńńėċṫıǒń. Ŕėŝũm̃ė ṫħė ḋǒẇńĺǒȧḋ ǒńċė ċǒńńėċṫėḋ.________________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCCachedTileSet.cpp" line="104" />
+            <location filename="../src/MapTiles/QGCCachedTileSet.cpp" line="102" />
             <source>Terrain Not Downloaded</source>
             <translation>[Ṫėŕŕȧıń Ńǒṫ Ḋǒẇńĺǒȧḋėḋ_______]</translation>
         </message>
@@ -22190,12 +22382,12 @@ Click 'Ok' to upload the Plan anyway.</source>
     <context>
         <name>QGCCorePlugin</name>
         <message>
-            <location filename="../src/API/QGCCorePlugin.cc" line="115" />
+            <location filename="../src/API/QGCCorePlugin.cc" line="100" />
             <source>Vibration</source>
             <translation>[V̇ıƀŕȧṫıǒń___]</translation>
         </message>
         <message>
-            <location filename="../src/API/QGCCorePlugin.cc" line="89" />
+            <location filename="../src/API/QGCCorePlugin.cc" line="87" />
             <source>Onboard Logs</source>
             <translation>[Ǒńƀǒȧŕḋ Ĺǒġŝ____]</translation>
         </message>
@@ -22205,27 +22397,27 @@ Click 'Ok' to upload the Plan anyway.</source>
             <translation>[Ĺǒġ V̇ıėẇėŕ___]</translation>
         </message>
         <message>
-            <location filename="../src/API/QGCCorePlugin.cc" line="94" />
+            <location filename="../src/API/QGCCorePlugin.cc" line="89" />
             <source>GeoTag Images</source>
             <translation>[ĠėǒṪȧġ İm̃ȧġėŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/API/QGCCorePlugin.cc" line="98" />
+            <location filename="../src/API/QGCCorePlugin.cc" line="92" />
             <source>Video Recordings</source>
             <translation>[V̇ıḋėǒ Ŕėċǒŕḋıńġŝ_____]</translation>
         </message>
         <message>
-            <location filename="../src/API/QGCCorePlugin.cc" line="103" />
+            <location filename="../src/API/QGCCorePlugin.cc" line="95" />
             <source>MAVLink Console</source>
             <translation>[M̃ȦV̇Ĺıńķ Ċǒńŝǒĺė_____]</translation>
         </message>
         <message>
-            <location filename="../src/API/QGCCorePlugin.cc" line="109" />
+            <location filename="../src/API/QGCCorePlugin.cc" line="98" />
             <source>MAVLink Inspector</source>
             <translation>[M̃ȦV̇Ĺıńķ İńŝṗėċṫǒŕ______]</translation>
         </message>
         <message>
-            <location filename="../src/API/QGCCorePlugin.cc" line="177" />
+            <location filename="../src/API/QGCCorePlugin.cc" line="160" />
             <source>WARNING: You are about to enter Advanced Mode. If used incorrectly, this may cause your vehicle to malfunction thus voiding your warranty. You should do so only if instructed by customer support. Are you sure you want to enable Advanced Mode?</source>
             <translation>[ẆȦŔŃİŃĠ: Ẏǒũ ȧŕė ȧƀǒũṫ ṫǒ ėńṫėŕ Ȧḋv̇ȧńċėḋ M̃ǒḋė. İƒ ũŝėḋ ıńċǒŕŕėċṫĺẏ, ṫħıŝ m̃ȧẏ ċȧũŝė ẏǒũŕ v̇ėħıċĺė ṫǒ m̃ȧĺƒũńċṫıǒń ṫħũŝ v̇ǒıḋıńġ ẏǒũŕ ẇȧŕŕȧńṫẏ. Ẏǒũ ŝħǒũĺḋ ḋǒ ŝǒ ǒńĺẏ ıƒ ıńŝṫŕũċṫėḋ ƀẏ ċũŝṫǒm̃ėŕ ŝũṗṗǒŕṫ. Ȧŕė ẏǒũ ŝũŕė ẏǒũ ẇȧńṫ ṫǒ ėńȧƀĺė Ȧḋv̇ȧńċėḋ M̃ǒḋė?_____________________________________________________________________]</translation>
         </message>
@@ -22243,12 +22435,12 @@ Click 'Ok' to upload the Plan anyway.</source>
     <context>
         <name>QGCFenceCircle</name>
         <message>
-            <location filename="../src/QmlControls/QGCFenceCircle.cc" line="72" />
+            <location filename="../src/QmlControls/QGCFenceCircle.cc" line="73" />
             <source>GeoFence Circle only supports versions %1 and %2</source>
             <translation>[ĠėǒƑėńċė Ċıŕċĺė ǒńĺẏ ŝũṗṗǒŕṫŝ v̇ėŕŝıǒńŝ %1 ȧńḋ %2_____________]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGCFenceCircle.cc" line="80" />
+            <location filename="../src/QmlControls/QGCFenceCircle.cc" line="79" />
             <source>GeoFence Circle version %1 does not match its home-centered setting</source>
             <translation>[ĠėǒƑėńċė Ċıŕċĺė v̇ėŕŝıǒń %1 ḋǒėŝ ńǒṫ m̃ȧṫċħ ıṫŝ ħǒm̃ė-ċėńṫėŕėḋ ŝėṫṫıńġ___________________]</translation>
         </message>
@@ -22256,7 +22448,7 @@ Click 'Ok' to upload the Plan anyway.</source>
     <context>
         <name>QGCFencePolygon</name>
         <message>
-            <location filename="../src/QmlControls/QGCFencePolygon.cc" line="57" />
+            <location filename="../src/QmlControls/QGCFencePolygon.cc" line="60" />
             <source>GeoFence Polygon only supports version %1</source>
             <translation>[ĠėǒƑėńċė Ṗǒĺẏġǒń ǒńĺẏ ŝũṗṗǒŕṫŝ v̇ėŕŝıǒń %1____________]</translation>
         </message>
@@ -22264,39 +22456,44 @@ Click 'Ok' to upload the Plan anyway.</source>
     <context>
         <name>QGCFileDialog</name>
         <message>
-            <location filename="../src/QmlControls/QGCFileDialog.qml" line="120" />
-            <location filename="../src/QmlControls/QGCFileDialog.qml" line="226" />
+            <location filename="../src/QmlControls/QGCFileDialog.qml" line="21" />
+            <source>All Files</source>
+            <translation>[Ȧĺĺ Ƒıĺėŝ___]</translation>
+        </message>
+        <message>
+            <location filename="../src/QmlControls/QGCFileDialog.qml" line="122" />
+            <location filename="../src/QmlControls/QGCFileDialog.qml" line="228" />
             <source>Import</source>
             <translation>[İm̃ṗǒŕṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGCFileDialog.qml" line="177" />
+            <location filename="../src/QmlControls/QGCFileDialog.qml" line="179" />
             <source>Path: %1</source>
             <translation>[Ṗȧṫħ: %1_]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGCFileDialog.qml" line="208" />
-            <location filename="../src/QmlControls/QGCFileDialog.qml" line="331" />
+            <location filename="../src/QmlControls/QGCFileDialog.qml" line="210" />
+            <location filename="../src/QmlControls/QGCFileDialog.qml" line="333" />
             <source>Delete</source>
             <translation>[Ḋėĺėṫė__]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGCFileDialog.qml" line="219" />
+            <location filename="../src/QmlControls/QGCFileDialog.qml" line="221" />
             <source>No files</source>
             <translation>[Ńǒ ƒıĺėŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGCFileDialog.qml" line="277" />
+            <location filename="../src/QmlControls/QGCFileDialog.qml" line="279" />
             <source>New file name:</source>
             <translation>[Ńėẇ ƒıĺė ńȧm̃ė:____]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGCFileDialog.qml" line="291" />
+            <location filename="../src/QmlControls/QGCFileDialog.qml" line="293" />
             <source>The file %1 exists. Click Save again to replace it.</source>
             <translation>[Ṫħė ƒıĺė %1 ėẋıŝṫŝ. Ċĺıċķ Ŝȧv̇ė ȧġȧıń ṫǒ ŕėṗĺȧċė ıṫ._____________]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGCFileDialog.qml" line="299" />
+            <location filename="../src/QmlControls/QGCFileDialog.qml" line="301" />
             <source>Save to existing file:</source>
             <translation>[Ŝȧv̇ė ṫǒ ėẋıŝṫıńġ ƒıĺė:______]</translation>
         </message>
@@ -22304,17 +22501,17 @@ Click 'Ok' to upload the Plan anyway.</source>
     <context>
         <name>QGCFileDialogController</name>
         <message>
-            <location filename="../src/QmlControls/QGCFileDialogController.cc" line="178" />
+            <location filename="../src/QmlControls/QGCFileDialogController.cc" line="180" />
             <source>Missions directory is not configured</source>
             <translation>[M̃ıŝŝıǒńŝ ḋıŕėċṫǒŕẏ ıŝ ńǒṫ ċǒńƒıġũŕėḋ___________]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGCFileDialogController.cc" line="185" />
+            <location filename="../src/QmlControls/QGCFileDialogController.cc" line="187" />
             <source>Missions save path does not exist</source>
             <translation>[M̃ıŝŝıǒńŝ ŝȧv̇ė ṗȧṫħ ḋǒėŝ ńǒṫ ėẋıŝṫ__________]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGCFileDialogController.cc" line="209" />
+            <location filename="../src/QmlControls/QGCFileDialogController.cc" line="208" />
             <source>Failed to import file</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ım̃ṗǒŕṫ ƒıĺė______]</translation>
         </message>
@@ -22322,93 +22519,93 @@ Click 'Ok' to upload the Plan anyway.</source>
     <context>
         <name>QGCFileDownload</name>
         <message>
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="86" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="87" />
             <source>Empty URL</source>
             <translation>[Ėm̃ṗṫẏ ŨŔĹ___]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="103" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="104" />
             <source>Invalid URL: %1</source>
             <translation>[İńv̇ȧĺıḋ ŨŔĹ: %1____]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="123" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="124" />
             <source>Unable to determine output path</source>
             <translation>[Ũńȧƀĺė ṫǒ ḋėṫėŕm̃ıńė ǒũṫṗũṫ ṗȧṫħ_________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="130" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="131" />
             <source>Cannot create output directory</source>
             <translation>[Ċȧńńǒṫ ċŕėȧṫė ǒũṫṗũṫ ḋıŕėċṫǒŕẏ_________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="137" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="138" />
             <source>Cannot open output file: %1</source>
             <translation>[Ċȧńńǒṫ ǒṗėń ǒũṫṗũṫ ƒıĺė: %1_______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="154" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="153" />
             <source>Failed to start download</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ŝṫȧŕṫ ḋǒẇńĺǒȧḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="184" />
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="325" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="178" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="316" />
             <source>Download cancelled</source>
             <translation>[Ḋǒẇńĺǒȧḋ ċȧńċėĺĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="281" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="275" />
             <source>HTTP error %1: %2</source>
             <translation>[ĦṪṪṖ ėŕŕǒŕ %1: %2___]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="328" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="319" />
             <source>File not found (404)</source>
             <translation>[Ƒıĺė ńǒṫ ƒǒũńḋ (404)____]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="331" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="322" />
             <source>Connection timed out</source>
             <translation>[Ċǒńńėċṫıǒń ṫım̃ėḋ ǒũṫ______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="334" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="325" />
             <source>Host not found</source>
             <translation>[Ħǒŝṫ ńǒṫ ƒǒũńḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="337" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="328" />
             <source>Connection refused</source>
             <translation>[Ċǒńńėċṫıǒń ŕėƒũŝėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="340" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="331" />
             <source>SSL handshake failed</source>
             <translation>[ŜŜĹ ħȧńḋŝħȧķė ƒȧıĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="346" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="337" />
             <source>Network error: %1</source>
             <translation>[Ńėṫẇǒŕķ ėŕŕǒŕ: %1____]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="378" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="368" />
             <source>Decompression failed: %1</source>
             <translation>[Ḋėċǒm̃ṗŕėŝŝıǒń ƒȧıĺėḋ: %1_______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="464" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="454" />
             <source>Failed to write downloaded file (%1): %2</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ẇŕıṫė ḋǒẇńĺǒȧḋėḋ ƒıĺė (%1): %2_________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="519" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="508" />
             <source>Failed to compute file hash</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ċǒm̃ṗũṫė ƒıĺė ħȧŝħ________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="524" />
+            <location filename="../src/Utilities/Network/QGCFileDownload.cc" line="513" />
             <source>Hash verification failed. Expected: %1, Got: %2</source>
             <translation>[Ħȧŝħ v̇ėŕıƒıċȧṫıǒń ƒȧıĺėḋ. Ėẋṗėċṫėḋ: %1, Ġǒṫ: %2____________]</translation>
         </message>
@@ -22416,12 +22613,12 @@ Click 'Ok' to upload the Plan anyway.</source>
     <context>
         <name>QGCMAVLinkSystem</name>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkSystem.cc" line="116" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkSystem.cc" line="118" />
             <source>Comp All</source>
             <translation>[Ċǒm̃ṗ Ȧĺĺ__]</translation>
         </message>
         <message>
-            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkSystem.cc" line="122" />
+            <location filename="../src/AnalyzeView/MAVLinkInspector/MAVLinkSystem.cc" line="124" />
             <source>Comp %1</source>
             <translation>[Ċǒm̃ṗ %1_]</translation>
         </message>
@@ -22429,7 +22626,12 @@ Click 'Ok' to upload the Plan anyway.</source>
     <context>
         <name>QGCMapEngine</name>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCMapEngine.cpp" line="147" />
+            <location filename="../src/MapTiles/QGCMapEngine.cpp" line="216" />
+            <source>The Offline Map Cache database has been upgraded. Your old map cache sets have been reset.</source>
+            <translation>[Ṫħė Ǒƒƒĺıńė M̃ȧṗ Ċȧċħė ḋȧṫȧƀȧŝė ħȧŝ ƀėėń ũṗġŕȧḋėḋ. Ẏǒũŕ ǒĺḋ m̃ȧṗ ċȧċħė ŝėṫŝ ħȧv̇ė ƀėėń ŕėŝėṫ.__________________________]</translation>
+        </message>
+        <message>
+            <location filename="../src/MapTiles/QGCMapEngine.cpp" line="259" />
             <source>QGroundControl now takes terrain elevation from its own terrain tiles. These offline elevation tile sets hold data of the earlier source, which is no longer used, and were removed: %1.
 
 Create them again to have terrain elevation without an internet connection.</source>
@@ -22438,7 +22640,7 @@ Create them again to have terrain elevation without an internet connection.</sou
 Ċŕėȧṫė ṫħėm̃ ȧġȧıń ṫǒ ħȧv̇ė ṫėŕŕȧıń ėĺėv̇ȧṫıǒń ẇıṫħǒũṫ ȧń ıńṫėŕńėṫ ċǒńńėċṫıǒń.__________________________________________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCMapEngine.cpp" line="151" />
+            <location filename="../src/MapTiles/QGCMapEngine.cpp" line="263" />
             <source>Offline Elevation Removed</source>
             <translation>[Ǒƒƒĺıńė Ėĺėv̇ȧṫıǒń Ŕėm̃ǒv̇ėḋ________]</translation>
         </message>
@@ -22446,62 +22648,111 @@ Create them again to have terrain elevation without an internet connection.</sou
     <context>
         <name>QGCMapEngineManager</name>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCMapEngineManager.cc" line="509" />
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="333" />
+            <source>Fetch Tile Set</source>
+            <translation>[Ƒėṫċħ Ṫıĺė Ŝėṫ____]</translation>
+        </message>
+        <message>
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="336" />
+            <source>Create Tile Set</source>
+            <translation>[Ċŕėȧṫė Ṫıĺė Ŝėṫ_____]</translation>
+        </message>
+        <message>
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="339" />
+            <source>Get Tile Download List</source>
+            <translation>[Ġėṫ Ṫıĺė Ḋǒẇńĺǒȧḋ Ĺıŝṫ_______]</translation>
+        </message>
+        <message>
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="342" />
+            <source>Update Tile Download Status</source>
+            <translation>[Ũṗḋȧṫė Ṫıĺė Ḋǒẇńĺǒȧḋ Ŝṫȧṫũŝ________]</translation>
+        </message>
+        <message>
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="345" />
+            <source>Delete Tile Set</source>
+            <translation>[Ḋėĺėṫė Ṫıĺė Ŝėṫ_____]</translation>
+        </message>
+        <message>
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="348" />
+            <source>Reset Tile Sets</source>
+            <translation>[Ŕėŝėṫ Ṫıĺė Ŝėṫŝ_____]</translation>
+        </message>
+        <message>
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="351" />
+            <source>Export Tile Sets</source>
+            <translation>[Ėẋṗǒŕṫ Ṫıĺė Ŝėṫŝ_____]</translation>
+        </message>
+        <message>
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="354" />
+            <source>Database Error</source>
+            <translation>[Ḋȧṫȧƀȧŝė Ėŕŕǒŕ_____]</translation>
+        </message>
+        <message>
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="358" />
+            <source>Error in task: %1
+Error description:
+%2</source>
+            <translation>[Ėŕŕǒŕ ıń ṫȧŝķ: %1
+Ėŕŕǒŕ ḋėŝċŕıṗṫıǒń:
+%2_________]</translation>
+        </message>
+        <message>
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="509" />
             <source>Terrain elevation tiles left out of the import: %1.</source>
             <translation>[Ṫėŕŕȧıń ėĺėv̇ȧṫıǒń ṫıĺėŝ ĺėƒṫ ǒũṫ ǒƒ ṫħė ım̃ṗǒŕṫ: %1.______________]</translation>
         </message>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCMapEngineManager.cc" line="512" />
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="512" />
             <source>Elevation tile sets left out: %1.</source>
             <translation>[Ėĺėv̇ȧṫıǒń ṫıĺė ŝėṫŝ ĺėƒṫ ǒũṫ: %1.________]</translation>
         </message>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCMapEngineManager.cc" line="515" />
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="515" />
             <source>QGroundControl could not confirm that their terrain is of the current data version, so it could hold errors that have since been corrected. Download the terrain of those areas again.</source>
             <translation>[Q̈ĠŕǒũńḋĊǒńṫŕǒĺ ċǒũĺḋ ńǒṫ ċǒńƒıŕm̃ ṫħȧṫ ṫħėıŕ ṫėŕŕȧıń ıŝ ǒƒ ṫħė ċũŕŕėńṫ ḋȧṫȧ v̇ėŕŝıǒń, ŝǒ ıṫ ċǒũĺḋ ħǒĺḋ ėŕŕǒŕŝ ṫħȧṫ ħȧv̇ė ŝıńċė ƀėėń ċǒŕŕėċṫėḋ. Ḋǒẇńĺǒȧḋ ṫħė ṫėŕŕȧıń ǒƒ ṫħǒŝė ȧŕėȧŝ ȧġȧıń.____________________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCMapEngineManager.cc" line="517" />
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="517" />
             <source>Terrain Not Imported</source>
             <translation>[Ṫėŕŕȧıń Ńǒṫ İm̃ṗǒŕṫėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCMapEngineManager.cc" line="565" />
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="565" />
             <source>No archive path specified</source>
             <translation>[Ńǒ ȧŕċħıv̇ė ṗȧṫħ ŝṗėċıƒıėḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCMapEngineManager.cc" line="570" />
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="570" />
             <source>Archive file not found: %1</source>
             <translation>[Ȧŕċħıv̇ė ƒıĺė ńǒṫ ƒǒũńḋ: %1_______]</translation>
         </message>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCMapEngineManager.cc" line="575" />
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="575" />
             <source>Not a supported archive format: %1</source>
             <translation>[Ńǒṫ ȧ ŝũṗṗǒŕṫėḋ ȧŕċħıv̇ė ƒǒŕm̃ȧṫ: %1_________]</translation>
         </message>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCMapEngineManager.cc" line="580" />
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="580" />
             <source>Import already in progress</source>
             <translation>[İm̃ṗǒŕṫ ȧĺŕėȧḋẏ ıń ṗŕǒġŕėŝŝ________]</translation>
         </message>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCMapEngineManager.cc" line="586" />
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="586" />
             <source>Could not create temporary directory</source>
             <translation>[Ċǒũĺḋ ńǒṫ ċŕėȧṫė ṫėm̃ṗǒŕȧŕẏ ḋıŕėċṫǒŕẏ___________]</translation>
         </message>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCMapEngineManager.cc" line="615" />
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="613" />
             <source>Extraction failed</source>
             <translation>[Ėẋṫŕȧċṫıǒń ƒȧıĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCMapEngineManager.cc" line="631" />
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="628" />
             <source>No tile database found in archive</source>
             <translation>[Ńǒ ṫıĺė ḋȧṫȧƀȧŝė ƒǒũńḋ ıń ȧŕċħıv̇ė__________]</translation>
         </message>
         <message>
-            <location filename="../src/QtLocationPlugin/QGCMapEngineManager.cc" line="651" />
+            <location filename="../src/MapTiles/QGCMapEngineManager.cc" line="646" />
             <source>Failed to start import task</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ŝṫȧŕṫ ım̃ṗǒŕṫ ṫȧŝķ________]</translation>
         </message>
@@ -22509,144 +22760,17 @@ Create them again to have terrain elevation without an internet connection.</sou
     <context>
         <name>QGCMapPolygon</name>
         <message>
-            <location filename="../src/QmlControls/QGCMapPolygon.cc" line="558" />
+            <location filename="../src/QmlControls/QGCMapPolygon.cc" line="555" />
             <source>No polygons found in file</source>
             <translation>[Ńǒ ṗǒĺẏġǒńŝ ƒǒũńḋ ıń ƒıĺė_______]</translation>
         </message>
     </context>
     <context>
-        <name>QGCMapPolygonVisuals</name>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolygonVisuals.qml" line="212" />
-            <source>Select Polygon File</source>
-            <translation>[Ŝėĺėċṫ Ṗǒĺẏġǒń Ƒıĺė______]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolygonVisuals.qml" line="239" />
-            <source>Remove vertex</source>
-            <translation>[Ŕėm̃ǒv̇ė v̇ėŕṫėẋ____]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolygonVisuals.qml" line="39" />
-            <source>Polygon Tools</source>
-            <translation>[Ṗǒĺẏġǒń Ṫǒǒĺŝ____]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolygonVisuals.qml" line="40" />
-            <source>Click in the map to add vertices. Click 'Done Tracing' when finished.</source>
-            <translation>[Ċĺıċķ ıń ṫħė m̃ȧṗ ṫǒ ȧḋḋ v̇ėŕṫıċėŝ. Ċĺıċķ 'Ḋǒńė Ṫŕȧċıńġ' ẇħėń ƒıńıŝħėḋ.___________________]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolygonVisuals.qml" line="252" />
-            <source>Set radius...</source>
-            <translation>[Ŝėṫ ŕȧḋıũŝ...___]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolygonVisuals.qml" line="258" />
-            <location filename="../src/FlightMap/MapItems/QGCMapPolygonVisuals.qml" line="264" />
-            <source>Edit position...</source>
-            <translation>[Ėḋıṫ ṗǒŝıṫıǒń...____]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolygonVisuals.qml" line="526" />
-            <source>Set Radius</source>
-            <translation>[Ŝėṫ Ŕȧḋıũŝ___]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolygonVisuals.qml" line="545" />
-            <source>Enter circle radius.</source>
-            <translation>[Ėńṫėŕ ċıŕċĺė ŕȧḋıũŝ.______]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolygonVisuals.qml" line="575" />
-            <source>Edit Center Position</source>
-            <translation>[Ėḋıṫ Ċėńṫėŕ Ṗǒŝıṫıǒń______]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolygonVisuals.qml" line="597" />
-            <source>Edit Vertex Position</source>
-            <translation>[Ėḋıṫ V̇ėŕṫėẋ Ṗǒŝıṫıǒń______]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolygonVisuals.qml" line="651" />
-            <source>Basic</source>
-            <translation>[Ɓȧŝıċ__]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolygonVisuals.qml" line="658" />
-            <source>Circular</source>
-            <translation>[Ċıŕċũĺȧŕ___]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolygonVisuals.qml" line="665" />
-            <source>Done Tracing</source>
-            <translation>[Ḋǒńė Ṫŕȧċıńġ____]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolygonVisuals.qml" line="665" />
-            <source>Trace</source>
-            <translation>[Ṫŕȧċė__]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolygonVisuals.qml" line="683" />
-            <source>Load KML/SHP...</source>
-            <translation>[Ĺǒȧḋ ĶM̃Ĺ/ŜĦṖ...____]</translation>
-        </message>
-    </context>
-    <context>
         <name>QGCMapPolyline</name>
         <message>
-            <location filename="../src/QmlControls/QGCMapPolyline.cc" line="347" />
+            <location filename="../src/QmlControls/QGCMapPolyline.cc" line="345" />
             <source>No polylines found in file</source>
             <translation>[Ńǒ ṗǒĺẏĺıńėŝ ƒǒũńḋ ıń ƒıĺė________]</translation>
-        </message>
-    </context>
-    <context>
-        <name>QGCMapPolylineVisuals</name>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolylineVisuals.qml" line="31" />
-            <source>Polyline Tools</source>
-            <translation>[Ṗǒĺẏĺıńė Ṫǒǒĺŝ_____]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolylineVisuals.qml" line="32" />
-            <source>Click in the map to add vertices. Click 'Done Tracing' when finished.</source>
-            <translation>[Ċĺıċķ ıń ṫħė m̃ȧṗ ṫǒ ȧḋḋ v̇ėŕṫıċėŝ. Ċĺıċķ 'Ḋǒńė Ṫŕȧċıńġ' ẇħėń ƒıńıŝħėḋ.___________________]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolylineVisuals.qml" line="118" />
-            <source>Select Polyline File</source>
-            <translation>[Ŝėĺėċṫ Ṗǒĺẏĺıńė Ƒıĺė______]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolylineVisuals.qml" line="139" />
-            <source>Remove vertex</source>
-            <translation>[Ŕėm̃ǒv̇ė v̇ėŕṫėẋ____]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolylineVisuals.qml" line="144" />
-            <source>Edit position...</source>
-            <translation>[Ėḋıṫ ṗǒŝıṫıǒń...____]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolylineVisuals.qml" line="397" />
-            <source>Basic</source>
-            <translation>[Ɓȧŝıċ__]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolylineVisuals.qml" line="404" />
-            <source>Done Tracing</source>
-            <translation>[Ḋǒńė Ṫŕȧċıńġ____]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolylineVisuals.qml" line="404" />
-            <source>Trace</source>
-            <translation>[Ṫŕȧċė__]</translation>
-        </message>
-        <message>
-            <location filename="../src/FlightMap/MapItems/QGCMapPolylineVisuals.qml" line="421" />
-            <source>Load KML/SHP...</source>
-            <translation>[Ĺǒȧḋ ĶM̃Ĺ/ŜĦṖ...____]</translation>
         </message>
     </context>
     <context>
@@ -22751,147 +22875,71 @@ Create them again to have terrain elevation without an internet connection.</sou
     <context>
         <name>QGCVersionCheck</name>
         <message>
-            <location filename="../src/Utilities/QGCVersionCheck.cc" line="119" />
+            <location filename="../src/Utilities/QGCVersionCheck.cc" line="117" />
             <source>There is a newer version of %1 available. You can download it from &lt;a href="%2"&gt;%2&lt;/a&gt;.</source>
             <translation>[Ṫħėŕė ıŝ ȧ ńėẇėŕ v̇ėŕŝıǒń ǒƒ %1 ȧv̇ȧıĺȧƀĺė. Ẏǒũ ċȧń ḋǒẇńĺǒȧḋ ıṫ ƒŕǒm̃ &lt;a href="%2"&gt;%2&lt;/a&gt;.____________________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCVersionCheck.cc" line="121" />
+            <location filename="../src/Utilities/QGCVersionCheck.cc" line="118" />
             <source>New Version Available</source>
             <translation>[Ńėẇ V̇ėŕŝıǒń Ȧv̇ȧıĺȧƀĺė_______]</translation>
         </message>
     </context>
     <context>
-        <name>QGeoFileTileCacheQGC</name>
-        <message>
-            <location filename="../src/QtLocationPlugin/QGeoFileTileCacheQGC.cpp" line="213" />
-            <source>The Offline Map Cache database has been upgraded. Your old map cache sets have been reset.</source>
-            <translation>[Ṫħė Ǒƒƒĺıńė M̃ȧṗ Ċȧċħė ḋȧṫȧƀȧŝė ħȧŝ ƀėėń ũṗġŕȧḋėḋ. Ẏǒũŕ ǒĺḋ m̃ȧṗ ċȧċħė ŝėṫŝ ħȧv̇ė ƀėėń ŕėŝėṫ.__________________________]</translation>
-        </message>
-    </context>
-    <context>
-        <name>QGeoTiledMapReplyQGC</name>
-        <message>
-            <location filename="../src/QtLocationPlugin/QGeoMapReplyQGC.cpp" line="99" />
-            <source>Unexpected Error</source>
-            <translation>[Ũńėẋṗėċṫėḋ Ėŕŕǒŕ_____]</translation>
-        </message>
-        <message>
-            <location filename="../src/QtLocationPlugin/QGeoMapReplyQGC.cpp" line="112" />
-            <source>Empty Reply</source>
-            <translation>[Ėm̃ṗṫẏ Ŕėṗĺẏ____]</translation>
-        </message>
-        <message>
-            <location filename="../src/QtLocationPlugin/QGeoMapReplyQGC.cpp" line="124" />
-            <source>Image is Empty</source>
-            <translation>[İm̃ȧġė ıŝ Ėm̃ṗṫẏ____]</translation>
-        </message>
-        <message>
-            <location filename="../src/QtLocationPlugin/QGeoMapReplyQGC.cpp" line="130" />
-            <source>Invalid Map Provider</source>
-            <translation>[İńv̇ȧĺıḋ M̃ȧṗ Ṗŕǒv̇ıḋėŕ______]</translation>
-        </message>
-        <message>
-            <location filename="../src/QtLocationPlugin/QGeoMapReplyQGC.cpp" line="135" />
-            <source>Bing Tile Above Zoom Level</source>
-            <translation>[Ɓıńġ Ṫıĺė Ȧƀǒv̇ė Żǒǒm̃ Ĺėv̇ėĺ________]</translation>
-        </message>
-        <message>
-            <location filename="../src/QtLocationPlugin/QGeoMapReplyQGC.cpp" line="143" />
-            <source>Failed to Serialize Terrain Tile</source>
-            <translation>[Ƒȧıĺėḋ ṫǒ Ŝėŕıȧĺıżė Ṫėŕŕȧıń Ṫıĺė__________]</translation>
-        </message>
-        <message>
-            <location filename="../src/QtLocationPlugin/QGeoMapReplyQGC.cpp" line="151" />
-            <source>Unknown Format</source>
-            <translation>[Ũńķńǒẇń Ƒǒŕm̃ȧṫ_____]</translation>
-        </message>
-        <message>
-            <location filename="../src/QtLocationPlugin/QGeoMapReplyQGC.cpp" line="166" />
-            <source>Invalid Reply</source>
-            <translation>[İńv̇ȧĺıḋ Ŕėṗĺẏ____]</translation>
-        </message>
-        <message>
-            <location filename="../src/QtLocationPlugin/QGeoMapReplyQGC.cpp" line="199" />
-            <source>Invalid Cache Tile</source>
-            <translation>[İńv̇ȧĺıḋ Ċȧċħė Ṫıĺė______]</translation>
-        </message>
-        <message>
-            <location filename="../src/QtLocationPlugin/QGeoMapReplyQGC.cpp" line="208" />
-            <source>Unexpected Cache Error</source>
-            <translation>[Ũńėẋṗėċṫėḋ Ċȧċħė Ėŕŕǒŕ_______]</translation>
-        </message>
-        <message>
-            <location filename="../src/QtLocationPlugin/QGeoMapReplyQGC.cpp" line="213" />
-            <source>Network Manager Not Available</source>
-            <translation>[Ńėṫẇǒŕķ M̃ȧńȧġėŕ Ńǒṫ Ȧv̇ȧıĺȧƀĺė_________]</translation>
-        </message>
-        <message>
-            <location filename="../src/QtLocationPlugin/QGeoMapReplyQGC.cpp" line="218" />
-            <source>Network Not Available</source>
-            <translation>[Ńėṫẇǒŕķ Ńǒṫ Ȧv̇ȧıĺȧƀĺė_______]</translation>
-        </message>
-        <message>
-            <location filename="../src/QtLocationPlugin/QGeoMapReplyQGC.cpp" line="226" />
-            <source>Failed to Create Network Reply</source>
-            <translation>[Ƒȧıĺėḋ ṫǒ Ċŕėȧṫė Ńėṫẇǒŕķ Ŕėṗĺẏ_________]</translation>
-        </message>
-    </context>
-    <context>
         <name>QGroundControlQmlGlobal</name>
         <message>
-            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="222" />
+            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="232" />
             <source>32 bit</source>
             <translation>[32 ƀıṫ_]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="226" />
+            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="234" />
             <source>64 bit</source>
             <translation>[64 ƀıṫ_]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="247" />
+            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="255" />
             <source>Rel</source>
             <translation>[Ŕėĺ_]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="251" />
+            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="259" />
             <source>AGLC</source>
             <translation>[ȦĠĹĊ_]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="253" />
+            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="261" />
             <source>AGL</source>
             <translation>[ȦĠĹ_]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="255" />
-            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="276" />
+            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="263" />
+            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="284" />
             <source>Mixed</source>
             <translation>[M̃ıẋėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="268" />
+            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="276" />
             <source>Relative (%1)</source>
             <translation>[Ŕėĺȧṫıv̇ė (%1)___]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="270" />
+            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="278" />
             <source>Absolute (%1)</source>
             <translation>[Ȧƀŝǒĺũṫė (%1)___]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="272" />
+            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="280" />
             <source>Above Terrain Calculated (%1)</source>
             <translation>[Ȧƀǒv̇ė Ṫėŕŕȧıń Ċȧĺċũĺȧṫėḋ (%1)________]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="274" />
+            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="282" />
             <source>Above Terrain (%1)</source>
             <translation>[Ȧƀǒv̇ė Ṫėŕŕȧıń (%1)____]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="249" />
+            <location filename="../src/QmlControls/QGroundControlQmlGlobal.cc" line="257" />
             <source>AMSL</source>
             <translation>[ȦM̃ŜĹ_]</translation>
         </message>
@@ -22905,72 +22953,72 @@ Create them again to have terrain elevation without an internet connection.</sou
             <translation>[Ġũıḋėḋ m̃ǒḋė ńǒṫ ŝũṗṗǒŕṫėḋ ƀẏ V̇ėħıċĺė.___________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Parsing/Json/JsonValidation.cc" line="41" />
+            <location filename="../src/Utilities/Parsing/Json/JsonValidation.cc" line="46" />
             <source>The following required keys are missing: %1</source>
             <translation>[Ṫħė ƒǒĺĺǒẇıńġ ŕėq̈ũıŕėḋ ķėẏŝ ȧŕė m̃ıŝŝıńġ: %1____________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Parsing/Json/JsonValidation.cc" line="57" />
+            <location filename="../src/Utilities/Parsing/Json/JsonValidation.cc" line="62" />
             <source>Incorrect value type - key:type:expected %1:%2:%3</source>
             <translation>[İńċǒŕŕėċṫ v̇ȧĺũė ṫẏṗė - ķėẏ:ṫẏṗė:ėẋṗėċṫėḋ %1:%2:%3____________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Parsing/Json/JsonValidation.cc" line="138" />
+            <location filename="../src/Utilities/Parsing/Json/JsonValidation.cc" line="137" />
             <source>Mismatched key and type list sizes: keys=%1 types=%2</source>
             <translation>[M̃ıŝm̃ȧṫċħėḋ ķėẏ ȧńḋ ṫẏṗė ĺıŝṫ ŝıżėŝ: ķėẏŝ=%1 ṫẏṗėŝ=%2_____________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Parsing/Json/JsonValidation.cc" line="166" />
+            <location filename="../src/Utilities/Parsing/Json/JsonValidation.cc" line="165" />
             <source>Unknown key: %1</source>
             <translation>[Ũńķńǒẇń ķėẏ: %1____]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Parsing/Json/JsonParsing.cc" line="181" />
+            <location filename="../src/Utilities/Parsing/Json/JsonParsing.cc" line="281" />
             <source>Incorrect file type key expected:%1 actual:%2</source>
             <translation>[İńċǒŕŕėċṫ ƒıĺė ṫẏṗė ķėẏ ėẋṗėċṫėḋ:%1 ȧċṫũȧĺ:%2____________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Parsing/Json/JsonParsing.cc" line="187" />
+            <location filename="../src/Utilities/Parsing/Json/JsonParsing.cc" line="287" />
             <source>File version %1 is no longer supported</source>
             <translation>[Ƒıĺė v̇ėŕŝıǒń %1 ıŝ ńǒ ĺǒńġėŕ ŝũṗṗǒŕṫėḋ__________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Parsing/Json/JsonParsing.cc" line="192" />
+            <location filename="../src/Utilities/Parsing/Json/JsonParsing.cc" line="292" />
             <source>File version %1 is newer than current supported version %2</source>
             <translation>[Ƒıĺė v̇ėŕŝıǒń %1 ıŝ ńėẇėŕ ṫħȧń ċũŕŕėńṫ ŝũṗṗǒŕṫėḋ v̇ėŕŝıǒń %2________________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Parsing/Json/JsonParsing.cc" line="225" />
+            <location filename="../src/Utilities/Parsing/Json/JsonParsing.cc" line="318" />
             <source>Unable to parse json file: %1 error: %2</source>
             <translation>[Ũńȧƀĺė ṫǒ ṗȧŕŝė ĵŝǒń ƒıĺė: %1 ėŕŕǒŕ: %2_________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Parsing/Json/JsonParsing.cc" line="230" />
+            <location filename="../src/Utilities/Parsing/Json/JsonParsing.cc" line="323" />
             <source>Root of json file is not object: %1</source>
             <translation>[Ŕǒǒṫ ǒƒ ĵŝǒń ƒıĺė ıŝ ńǒṫ ǒƀĵėċṫ: %1_________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Parsing/Json/JsonParsing.cc" line="238" />
+            <location filename="../src/Utilities/Parsing/Json/JsonParsing.cc" line="330" />
             <source>Json file: '%1'. %2</source>
             <translation>[Ĵŝǒń ƒıĺė: '%1'. %2___]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Parsing/Json/JsonValidation.cc" line="32" />
+            <location filename="../src/Utilities/Parsing/Json/JsonValidation.cc" line="34" />
             <source>Unknown type: %1</source>
             <translation>[Ũńķńǒẇń ṫẏṗė: %1____]</translation>
         </message>
         <message>
-            <location filename="../src/QtLocationPlugin/Providers/TianDiTuProvider.h" line="30" />
+            <location filename="../src/MapTiles/Providers/TianDiTuProvider.h" line="29" />
             <source>TianDiTu Road</source>
             <translation>[ṪıȧńḊıṪũ Ŕǒȧḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/QtLocationPlugin/Providers/TianDiTuProvider.h" line="42" />
+            <location filename="../src/MapTiles/Providers/TianDiTuProvider.h" line="37" />
             <source>TianDiTu Satellite</source>
             <translation>[ṪıȧńḊıṪũ Ŝȧṫėĺĺıṫė______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Compression/QGCCompression.cc" line="1013" />
+            <location filename="../src/Utilities/Compression/QGCCompression.cc" line="994" />
             <source>Failed to open compressed file: %1</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ǒṗėń ċǒm̃ṗŕėŝŝėḋ ƒıĺė: %1_________]</translation>
         </message>
@@ -22994,7 +23042,7 @@ Create them again to have terrain elevation without an internet connection.</sou
         </message>
         <message>
             <location filename="../src/Android/Serial/AndroidSerialPort.cc" line="44" />
-            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="88" />
+            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="85" />
             <source>Device is already open</source>
             <translation>[Ḋėv̇ıċė ıŝ ȧĺŕėȧḋẏ ǒṗėń_______]</translation>
         </message>
@@ -23034,7 +23082,7 @@ Create them again to have terrain elevation without an internet connection.</sou
             <translation>[Ƒȧıĺėḋ ṫǒ ŝėṫ ŝṫǒṗ ƀıṫŝ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/AndroidSerialPort.cc" line="693" />
+            <location filename="../src/Android/Serial/AndroidSerialPort.cc" line="690" />
             <source>Timeout while writing data</source>
             <translation>[Ṫım̃ėǒũṫ ẇħıĺė ẇŕıṫıńġ ḋȧṫȧ________]</translation>
         </message>
@@ -23064,126 +23112,126 @@ Create them again to have terrain elevation without an internet connection.</sou
             <translation>[ŨŜƁ ṗėŕm̃ıŝŝıǒń ẇȧŝ ḋėńıėḋ. Ŕėṗĺũġ ṫħė ḋėv̇ıċė ǒŕ ċǒńńėċṫ ṫǒ ıṫ ƀẏ ħȧńḋ ṫǒ ƀė ȧŝķėḋ ȧġȧıń________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="73" />
+            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="72" />
             <source>USB permission has not been granted. You have been asked to allow it</source>
             <translation>[ŨŜƁ ṗėŕm̃ıŝŝıǒń ħȧŝ ńǒṫ ƀėėń ġŕȧńṫėḋ. Ẏǒũ ħȧv̇ė ƀėėń ȧŝķėḋ ṫǒ ȧĺĺǒẇ ıṫ___________________]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="76" />
+            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="74" />
             <source>USB permission has not been granted. The request has not been answered yet</source>
             <translation>[ŨŜƁ ṗėŕm̃ıŝŝıǒń ħȧŝ ńǒṫ ƀėėń ġŕȧńṫėḋ. Ṫħė ŕėq̈ũėŝṫ ħȧŝ ńǒṫ ƀėėń ȧńŝẇėŕėḋ ẏėṫ_____________________]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="79" />
+            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="77" />
             <source>USB permission has not been granted. The device was just attached, and Android asks first</source>
             <translation>[ŨŜƁ ṗėŕm̃ıŝŝıǒń ħȧŝ ńǒṫ ƀėėń ġŕȧńṫėḋ. Ṫħė ḋėv̇ıċė ẇȧŝ ĵũŝṫ ȧṫṫȧċħėḋ, ȧńḋ Ȧńḋŕǒıḋ ȧŝķŝ ƒıŕŝṫ__________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="84" />
+            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="82" />
             <source>USB permission has not been granted. %1 asks once its window has the focus</source>
             <extracomment>%1 is the name of the app, such as QGroundControl</extracomment>
             <translation>[ŨŜƁ ṗėŕm̃ıŝŝıǒń ħȧŝ ńǒṫ ƀėėń ġŕȧńṫėḋ. %1 ȧŝķŝ ǒńċė ıṫŝ ẇıńḋǒẇ ħȧŝ ṫħė ƒǒċũŝ____________________]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="93" />
+            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="90" />
             <source>More than one attached USB device has this name. Unplug the others, or choose the port again</source>
             <translation>[M̃ǒŕė ṫħȧń ǒńė ȧṫṫȧċħėḋ ŨŜƁ ḋėv̇ıċė ħȧŝ ṫħıŝ ńȧm̃ė. Ũńṗĺũġ ṫħė ǒṫħėŕŝ, ǒŕ ċħǒǒŝė ṫħė ṗǒŕṫ ȧġȧıń__________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="104" />
+            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="101" />
             <source>Failed to open the USB device</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ǒṗėń ṫħė ŨŜƁ ḋėv̇ıċė________]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="243" />
+            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="239" />
             <source>Closing device failed</source>
             <translation>[Ċĺǒŝıńġ ḋėv̇ıċė ƒȧıĺėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="271" />
+            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="267" />
             <source>Failed to start async read</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ŝṫȧŕṫ ȧŝẏńċ ŕėȧḋ________]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="340" />
+            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="332" />
             <source>Failed to set flow control</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ŝėṫ ƒĺǒẇ ċǒńṫŕǒĺ________]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/AndroidSerialPort.cc" line="664" />
+            <location filename="../src/Android/Serial/AndroidSerialPort.cc" line="662" />
             <source>Timeout while waiting for ready read</source>
             <translation>[Ṫım̃ėǒũṫ ẇħıĺė ẇȧıṫıńġ ƒǒŕ ŕėȧḋẏ ŕėȧḋ___________]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="369" />
-            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="307" />
+            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="364" />
+            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="301" />
             <source>Failed to write to port</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ẇŕıṫė ṫǒ ṗǒŕṫ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/AndroidSerialPort.cc" line="706" />
+            <location filename="../src/Android/Serial/AndroidSerialPort.cc" line="703" />
             <source>Invalid data or size</source>
             <translation>[İńv̇ȧĺıḋ ḋȧṫȧ ǒŕ ŝıżė______]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="351" />
+            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="342" />
             <source>Failed to purge buffers</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ṗũŕġė ƀũƒƒėŕŝ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="191" />
+            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="189" />
             <source>Not a tty device</source>
             <translation>[Ńǒṫ ȧ ṫṫẏ ḋėv̇ıċė_____]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="284" />
-            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="351" />
-            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="367" />
+            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="281" />
+            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="346" />
+            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="362" />
             <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="27" />
             <source>Device disconnected</source>
             <translation>[Ḋėv̇ıċė ḋıŝċǒńńėċṫėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="440" />
-            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="552" />
+            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="434" />
+            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="545" />
             <source>Unsupported baud rate</source>
             <translation>[Ũńŝũṗṗǒŕṫėḋ ƀȧũḋ ŕȧṫė_______]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="467" />
+            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="461" />
             <source>Unsupported data bits</source>
             <translation>[Ũńŝũṗṗǒŕṫėḋ ḋȧṫȧ ƀıṫŝ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="490" />
+            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="484" />
             <source>Unsupported parity</source>
             <translation>[Ũńŝũṗṗǒŕṫėḋ ṗȧŕıṫẏ______]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="503" />
+            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="497" />
             <source>Unsupported stop bits</source>
             <translation>[Ũńŝũṗṗǒŕṫėḋ ŝṫǒṗ ƀıṫŝ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="522" />
+            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="516" />
             <source>Unsupported flow control</source>
             <translation>[Ũńŝũṗṗǒŕṫėḋ ƒĺǒẇ ċǒńṫŕǒĺ________]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="635" />
-            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="361" />
+            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="626" />
+            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="352" />
             <source>Failed to set DTR</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ŝėṫ ḊṪŔ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="640" />
-            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="366" />
+            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="631" />
+            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="357" />
             <source>Failed to set RTS</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ŝėṫ ŔṪŜ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="647" />
-            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="345" />
+            <location filename="../src/Android/Serial/PosixSerialBackend.cc" line="638" />
+            <location filename="../src/Android/Serial/UsbSerialBackend.cc" line="337" />
             <source>Failed to set break</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ŝėṫ ƀŕėȧķ______]</translation>
         </message>
@@ -23334,12 +23382,12 @@ Create them again to have terrain elevation without an internet connection.</sou
     <context>
         <name>QtMultimediaVideoReceiver</name>
         <message>
-            <location filename="../src/VideoManager/QtMultimedia/QtMultimediaVideoReceiver.cc" line="115" />
+            <location filename="../src/VideoManager/QtMultimedia/QtMultimediaVideoReceiver.cc" line="113" />
             <source>A recording is in progress already</source>
             <translation>[Ȧ ŕėċǒŕḋıńġ ıŝ ıń ṗŕǒġŕėŝŝ ȧĺŕėȧḋẏ__________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/QtMultimedia/QtMultimediaVideoReceiver.cc" line="233" />
+            <location filename="../src/VideoManager/QtMultimedia/QtMultimediaVideoReceiver.cc" line="229" />
             <source>the stream ended</source>
             <translation>[ṫħė ŝṫŕėȧm̃ ėńḋėḋ_____]</translation>
         </message>
@@ -23347,7 +23395,7 @@ Create them again to have terrain elevation without an internet connection.</sou
     <context>
         <name>QtVideoRecorder</name>
         <message>
-            <location filename="../src/VideoManager/QtMultimedia/QtVideoRecorder.cc" line="189" />
+            <location filename="../src/VideoManager/QtMultimedia/QtVideoRecorder.cc" line="183" />
             <source>No video encoder is available</source>
             <translation>[Ńǒ v̇ıḋėǒ ėńċǒḋėŕ ıŝ ȧv̇ȧıĺȧƀĺė_________]</translation>
         </message>
@@ -23547,22 +23595,22 @@ Create them again to have terrain elevation without an internet connection.</sou
     <context>
         <name>RallyPointController</name>
         <message>
-            <location filename="../src/MissionManager/RallyPointController.cc" line="90" />
+            <location filename="../src/MissionManager/RallyPointController.cc" line="88" />
             <source>Rally: %1</source>
             <translation>[Ŕȧĺĺẏ: %1__]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/RallyPointController.cc" line="95" />
+            <location filename="../src/MissionManager/RallyPointController.cc" line="92" />
             <source>Rally Points supports versions %1 to %2</source>
             <translation>[Ŕȧĺĺẏ Ṗǒıńṫŝ ŝũṗṗǒŕṫŝ v̇ėŕŝıǒńŝ %1 ṫǒ %2__________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/RallyPointController.cc" line="108" />
+            <location filename="../src/MissionManager/RallyPointController.cc" line="104" />
             <source>Each point must be an object</source>
             <translation>[Ėȧċħ ṗǒıńṫ m̃ũŝṫ ƀė ȧń ǒƀĵėċṫ________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/RallyPointController.cc" line="125" />
+            <location filename="../src/MissionManager/RallyPointController.cc" line="119" />
             <source>Unsupported frame %1</source>
             <translation>[Ũńŝũṗṗǒŕṫėḋ ƒŕȧm̃ė %1______]</translation>
         </message>
@@ -23589,15 +23637,6 @@ Create them again to have terrain elevation without an internet connection.</sou
         </message>
     </context>
     <context>
-        <name>RallyPointMapVisuals</name>
-        <message>
-            <location filename="../src/PlanView/RallyPointMapVisuals.qml" line="70" />
-            <source>R</source>
-            <comment>rally point map item label</comment>
-            <translation>[Ŕ_]</translation>
-        </message>
-    </context>
-    <context>
         <name>RallyTabPage</name>
         <message>
             <location filename="../src/PlanView/RallyTabPage.qml" line="77" />
@@ -23618,37 +23657,37 @@ Create them again to have terrain elevation without an internet connection.</sou
             <translation>[Ṫħė ŕėċǒŕḋıńġ ẇȧŝ ńǒṫ ƒıńȧĺıżėḋ ıń ṫım̃ė ȧńḋ m̃ȧẏ ƀė ıńċǒm̃ṗĺėṫė.__________________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/RecordingBranch.cc" line="219" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/RecordingBranch.cc" line="213" />
             <source>No recording format can hold %1 video.</source>
             <translation>[Ńǒ ŕėċǒŕḋıńġ ƒǒŕm̃ȧṫ ċȧń ħǒĺḋ %1 v̇ıḋėǒ.__________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/RecordingBranch.cc" line="227" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/RecordingBranch.cc" line="220" />
             <source>Unable to create the recording sink.</source>
             <translation>[Ũńȧƀĺė ṫǒ ċŕėȧṫė ṫħė ŕėċǒŕḋıńġ ŝıńķ.__________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/RecordingBranch.cc" line="237" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/RecordingBranch.cc" line="229" />
             <source>Unable to add the recording sink.</source>
             <translation>[Ũńȧƀĺė ṫǒ ȧḋḋ ṫħė ŕėċǒŕḋıńġ ŝıńķ._________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/RecordingBranch.cc" line="245" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/RecordingBranch.cc" line="237" />
             <source>Unable to start recording to %1.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝṫȧŕṫ ŕėċǒŕḋıńġ ṫǒ %1.________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/RecordingBranch.cc" line="489" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/RecordingBranch.cc" line="472" />
             <source>The storage is full.</source>
             <translation>[Ṫħė ŝṫǒŕȧġė ıŝ ƒũĺĺ.______]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/RecordingBranch.cc" line="536" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/RecordingBranch.cc" line="517" />
             <source>The storage is too slow to keep up with the video.</source>
             <translation>[Ṫħė ŝṫǒŕȧġė ıŝ ṫǒǒ ŝĺǒẇ ṫǒ ķėėṗ ũṗ ẇıṫħ ṫħė v̇ıḋėǒ.______________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/GStreamer/Pipeline/RecordingBranch.cc" line="577" />
+            <location filename="../src/VideoManager/GStreamer/Pipeline/RecordingBranch.cc" line="557" />
             <source>The video stream has no keyframe a recording can start from.</source>
             <translation>[Ṫħė v̇ıḋėǒ ŝṫŕėȧm̃ ħȧŝ ńǒ ķėẏƒŕȧm̃ė ȧ ŕėċǒŕḋıńġ ċȧń ŝṫȧŕṫ ƒŕǒm̃._________________]</translation>
         </message>
@@ -23748,53 +23787,53 @@ Create them again to have terrain elevation without an internet connection.</sou
             <translation>[Ċėńṫėŕėḋ Ṫħŕǒṫṫĺė______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="256" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="255" />
             <source>Cancel</source>
             <translation>[Ċȧńċėĺ__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="261" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="260" />
             <source>One-Sided</source>
             <translation>[Ǒńė-Ŝıḋėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="269" />
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="272" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="268" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="271" />
             <source>Calibrate</source>
             <translation>[Ċȧĺıƀŕȧṫė___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="277" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="276" />
             <source>Joystick Not Ready</source>
             <translation>[Ĵǒẏŝṫıċķ Ńǒṫ Ŕėȧḋẏ______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="278" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="277" />
             <source>%1 axes or more are needed to fly. Joystick is reporting %2 axes.</source>
             <translation>[%1 ȧẋėŝ ǒŕ m̃ǒŕė ȧŕė ńėėḋėḋ ṫǒ ƒĺẏ. Ĵǒẏŝṫıċķ ıŝ ŕėṗǒŕṫıńġ %2 ȧẋėŝ.________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="280" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="279" />
             <source>Not Ready</source>
             <translation>[Ńǒṫ Ŕėȧḋẏ___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="281" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="280" />
             <source>Please turn on RC transmitter.</source>
             <translation>[Ṗĺėȧŝė ṫũŕń ǒń ŔĊ ṫŕȧńŝm̃ıṫṫėŕ._________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="281" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="280" />
             <source>%1 channels or more are needed to fly.</source>
             <translation>[%1 ċħȧńńėĺŝ ǒŕ m̃ǒŕė ȧŕė ńėėḋėḋ ṫǒ ƒĺẏ.__________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="286" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="285" />
             <source>Zero Trims</source>
             <translation>[Żėŕǒ Ṫŕım̃ŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="287" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="286" />
             <source>Before calibrating you should zero all your trims and subtrims. Click Ok to start Calibration.
 
 %1</source>
@@ -23803,7 +23842,7 @@ Create them again to have terrain elevation without an internet connection.</sou
 %1___________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="288" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibration.qml" line="287" />
             <source>Please ensure all motor power is disconnected AND all props are removed from the vehicle.</source>
             <translation>[Ṗĺėȧŝė ėńŝũŕė ȧĺĺ m̃ǒṫǒŕ ṗǒẇėŕ ıŝ ḋıŝċǒńńėċṫėḋ ȦŃḊ ȧĺĺ ṗŕǒṗŝ ȧŕė ŕėm̃ǒv̇ėḋ ƒŕǒm̃ ṫħė v̇ėħıċĺė.__________________________]</translation>
         </message>
@@ -23811,7 +23850,7 @@ Create them again to have terrain elevation without an internet connection.</sou
     <context>
         <name>RemoteControlCalibrationController</name>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="15" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="19" />
             <source>* Lower the Throttle stick all the way down as shown in diagram
 * Please ensure all motor power is disconnected AND all props are removed from the vehicle.
 * Click Next to continue</source>
@@ -23820,57 +23859,57 @@ Create them again to have terrain elevation without an internet connection.</sou
 * Ċĺıċķ Ńėẋṫ ṫǒ ċǒńṫıńũė__________________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="26" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="31" />
             <source>Move the Throttle stick all the way up and hold it there...</source>
             <translation>[M̃ǒv̇ė ṫħė Ṫħŕǒṫṫĺė ŝṫıċķ ȧĺĺ ṫħė ẇȧẏ ũṗ ȧńḋ ħǒĺḋ ıṫ ṫħėŕė...________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="27" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="32" />
             <source>Move the Throttle stick all the way down and leave it there...</source>
             <translation>[M̃ǒv̇ė ṫħė Ṫħŕǒṫṫĺė ŝṫıċķ ȧĺĺ ṫħė ẇȧẏ ḋǒẇń ȧńḋ ĺėȧv̇ė ıṫ ṫħėŕė..._________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="28" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="33" />
             <source>Move the Yaw stick all the way to the left and hold it there...</source>
             <translation>[M̃ǒv̇ė ṫħė Ẏȧẇ ŝṫıċķ ȧĺĺ ṫħė ẇȧẏ ṫǒ ṫħė ĺėƒṫ ȧńḋ ħǒĺḋ ıṫ ṫħėŕė...________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="29" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="34" />
             <source>Move the Yaw stick all the way to the right and hold it there...</source>
             <translation>[M̃ǒv̇ė ṫħė Ẏȧẇ ŝṫıċķ ȧĺĺ ṫħė ẇȧẏ ṫǒ ṫħė ŕıġħṫ ȧńḋ ħǒĺḋ ıṫ ṫħėŕė..._________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="30" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="35" />
             <source>Move the Roll stick all the way to the left and hold it there...</source>
             <translation>[M̃ǒv̇ė ṫħė Ŕǒĺĺ ŝṫıċķ ȧĺĺ ṫħė ẇȧẏ ṫǒ ṫħė ĺėƒṫ ȧńḋ ħǒĺḋ ıṫ ṫħėŕė..._________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="31" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="36" />
             <source>Move the Roll stick all the way to the right and hold it there...</source>
             <translation>[M̃ǒv̇ė ṫħė Ŕǒĺĺ ŝṫıċķ ȧĺĺ ṫħė ẇȧẏ ṫǒ ṫħė ŕıġħṫ ȧńḋ ħǒĺḋ ıṫ ṫħėŕė..._________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="32" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="37" />
             <source>Move the Pitch stick all the way down and hold it there...</source>
             <translation>[M̃ǒv̇ė ṫħė Ṗıṫċħ ŝṫıċķ ȧĺĺ ṫħė ẇȧẏ ḋǒẇń ȧńḋ ħǒĺḋ ıṫ ṫħėŕė..._______________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="33" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="38" />
             <source>Move the Pitch stick all the way up and hold it there...</source>
             <translation>[M̃ǒv̇ė ṫħė Ṗıṫċħ ŝṫıċķ ȧĺĺ ṫħė ẇȧẏ ũṗ ȧńḋ ħǒĺḋ ıṫ ṫħėŕė..._______________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="34" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="39" />
             <source>Allow the Pitch stick to move back to center...</source>
             <translation>[Ȧĺĺǒẇ ṫħė Ṗıṫċħ ŝṫıċķ ṫǒ m̃ǒv̇ė ƀȧċķ ṫǒ ċėńṫėŕ..._____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="35" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="40" />
             <source>Move the %1 Extension stick to its high value position and hold it there...</source>
             <translation>[M̃ǒv̇ė ṫħė %1 Ėẋṫėńŝıǒń ŝṫıċķ ṫǒ ıṫŝ ħıġħ v̇ȧĺũė ṗǒŝıṫıǒń ȧńḋ ħǒĺḋ ıṫ ṫħėŕė...____________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="20" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="24" />
             <source>* Center all sticks as shown in diagram.
 * Make sure any additional axes are at a neutral position.
 * Please ensure all motor power is disconnected from the vehicle.
@@ -23881,132 +23920,132 @@ Create them again to have terrain elevation without an internet connection.</sou
 * Ċĺıċķ Ńėẋṫ ṫǒ ċǒńṫıńũė____________________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="36" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="41" />
             <source>* Move the %1 Extension stick to its low value position and hold it there...
 * Select 'One-Sided' for controls like gamepad triggers.</source>
             <translation>[* M̃ǒv̇ė ṫħė %1 Ėẋṫėńŝıǒń ŝṫıċķ ṫǒ ıṫŝ ĺǒẇ v̇ȧĺũė ṗǒŝıṫıǒń ȧńḋ ħǒĺḋ ıṫ ṫħėŕė...
 * Ŝėĺėċṫ 'Ǒńė-Ŝıḋėḋ' ƒǒŕ ċǒńṫŕǒĺŝ ĺıķė ġȧm̃ėṗȧḋ ṫŕıġġėŕŝ.___________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="37" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="42" />
             <source>Move all the transmitter switches and/or dials back and forth to their extreme positions.</source>
             <translation>[M̃ǒv̇ė ȧĺĺ ṫħė ṫŕȧńŝm̃ıṫṫėŕ ŝẇıṫċħėŝ ȧńḋ/ǒŕ ḋıȧĺŝ ƀȧċķ ȧńḋ ƒǒŕṫħ ṫǒ ṫħėıŕ ėẋṫŕėm̃ė ṗǒŝıṫıǒńŝ.__________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="38" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="43" />
             <source>All settings have been captured. Click Next to write the new parameters to your board.</source>
             <translation>[Ȧĺĺ ŝėṫṫıńġŝ ħȧv̇ė ƀėėń ċȧṗṫũŕėḋ. Ċĺıċķ Ńėẋṫ ṫǒ ẇŕıṫė ṫħė ńėẇ ṗȧŕȧm̃ėṫėŕŝ ṫǒ ẏǒũŕ ƀǒȧŕḋ.________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="367" />
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1405" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="382" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1530" />
             <source>Pitch</source>
             <translation>[Ṗıṫċħ__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="368" />
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1403" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="383" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1528" />
             <source>Roll</source>
             <translation>[Ŕǒĺĺ_]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="369" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="384" />
             <source>Aux 1</source>
             <translation>[Ȧũẋ 1_]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="370" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="385" />
             <source>Aux 2</source>
             <translation>[Ȧũẋ 2_]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="371" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="386" />
             <source>Aux 3</source>
             <translation>[Ȧũẋ 3_]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="372" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="387" />
             <source>Aux 4</source>
             <translation>[Ȧũẋ 4_]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="373" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="388" />
             <source>Aux 5</source>
             <translation>[Ȧũẋ 5_]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="374" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="389" />
             <source>Aux 6</source>
             <translation>[Ȧũẋ 6_]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="376" />
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1427" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="392" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1552" />
             <source>Unknown</source>
             <translation>[Ũńķńǒẇń__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="478" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="506" />
             <source>Detected %1 channels. To operate vehicle, you need at least %2 channels.</source>
             <translation>[Ḋėṫėċṫėḋ %1 ċħȧńńėĺŝ. Ṫǒ ǒṗėŕȧṫė v̇ėħıċĺė, ẏǒũ ńėėḋ ȧṫ ĺėȧŝṫ %2 ċħȧńńėĺŝ.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="847" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="971" />
             <source>Next</source>
             <translation>[Ńėẋṫ_]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="879" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1004" />
             <source>Calibrate</source>
             <translation>[Ċȧĺıƀŕȧṫė___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1407" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1532" />
             <source>Yaw</source>
             <translation>[Ẏȧẇ_]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1409" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1534" />
             <source>Throttle</source>
             <translation>[Ṫħŕǒṫṫĺė___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1411" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1536" />
             <source>Additional Axis 1</source>
             <translation>[Ȧḋḋıṫıǒńȧĺ Ȧẋıŝ 1_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1413" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1538" />
             <source>Additional Axis 2</source>
             <translation>[Ȧḋḋıṫıǒńȧĺ Ȧẋıŝ 2_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1415" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1540" />
             <source>Additional Axis 3</source>
             <translation>[Ȧḋḋıṫıǒńȧĺ Ȧẋıŝ 3_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1417" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1542" />
             <source>Additional Axis 4</source>
             <translation>[Ȧḋḋıṫıǒńȧĺ Ȧẋıŝ 4_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1419" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1544" />
             <source>Additional Axis 5</source>
             <translation>[Ȧḋḋıṫıǒńȧĺ Ȧẋıŝ 5_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1421" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1546" />
             <source>Additional Axis 6</source>
             <translation>[Ȧḋḋıṫıǒńȧĺ Ȧẋıŝ 6_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1423" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1548" />
             <source>Pitch Extension</source>
             <translation>[Ṗıṫċħ Ėẋṫėńŝıǒń_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1425" />
+            <location filename="../src/Vehicle/VehicleSetup/RemoteControlCalibrationController.cc" line="1550" />
             <source>Roll Extension</source>
             <translation>[Ŕǒĺĺ Ėẋṫėńŝıǒń_____]</translation>
         </message>
@@ -24199,57 +24238,57 @@ Create them again to have terrain elevation without an internet connection.</sou
     <context>
         <name>SHP</name>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="161" />
+            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="162" />
             <source>File is not a .shp file: %1</source>
             <translation>[Ƒıĺė ıŝ ńǒṫ ȧ .ŝħṗ ƒıĺė: %1______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="168" />
+            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="169" />
             <source>File not found: %1</source>
             <translation>[Ƒıĺė ńǒṫ ƒǒũńḋ: %1____]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="209" />
+            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="212" />
             <source>Unsupported projection: %1. Supported projections are: WGS84 (GEOGCS["GCS_WGS_1984"]) and UTM (PROJCS["WGS_1984_UTM_Zone_##N/S"]). Convert your shapefile to WGS84 using QGIS or ogr2ogr.</source>
             <translation>[Ũńŝũṗṗǒŕṫėḋ ṗŕǒĵėċṫıǒń: %1. Ŝũṗṗǒŕṫėḋ ṗŕǒĵėċṫıǒńŝ ȧŕė: ẆĠŜ84 (ĠĖǑĠĊŜ["ĠĊŜ_ẆĠŜ_1984"]) ȧńḋ ŨṪM̃ (ṖŔǑĴĊŜ["ẆĠŜ_1984_ŨṪM̃_Żǒńė_##Ń/Ŝ"]). Ċǒńv̇ėŕṫ ẏǒũŕ ŝħȧṗėƒıĺė ṫǒ ẆĠŜ84 ũŝıńġ Q̈ĠİŜ ǒŕ ǒġŕ2ǒġŕ.____________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="213" />
+            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="219" />
             <source>Unable to parse projection from PRJ file. Supported projections are: WGS84 (GEOGCS["GCS_WGS_1984"]) and UTM (PROJCS["WGS_1984_UTM_Zone_##N/S"]).</source>
             <translation>[Ũńȧƀĺė ṫǒ ṗȧŕŝė ṗŕǒĵėċṫıǒń ƒŕǒm̃ ṖŔĴ ƒıĺė. Ŝũṗṗǒŕṫėḋ ṗŕǒĵėċṫıǒńŝ ȧŕė: ẆĠŜ84 (ĠĖǑĠĊŜ["ĠĊŜ_ẆĠŜ_1984"]) ȧńḋ ŨṪM̃ (ṖŔǑĴĊŜ["ẆĠŜ_1984_ŨṪM̃_Żǒńė_##Ń/Ŝ"]).__________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="258" />
+            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="266" />
             <source>No entities found.</source>
             <translation>[Ńǒ ėńṫıṫıėŝ ƒǒũńḋ._____]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="401" />
+            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="410" />
             <source>No valid polygons found.</source>
             <translation>[Ńǒ v̇ȧĺıḋ ṗǒĺẏġǒńŝ ƒǒũńḋ._______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="494" />
+            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="505" />
             <source>No valid polylines found.</source>
             <translation>[Ńǒ v̇ȧĺıḋ ṗǒĺẏĺıńėŝ ƒǒũńḋ._______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="562" />
+            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="576" />
             <source>No valid points found.</source>
             <translation>[Ńǒ v̇ȧĺıḋ ṗǒıńṫŝ ƒǒũńḋ.______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="195" />
+            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="198" />
             <source>UTM projection is not in supported format. Must be PROJCS["WGS_1984_UTM_Zone_##N/S</source>
             <translation>[ŨṪM̃ ṗŕǒĵėċṫıǒń ıŝ ńǒṫ ıń ŝũṗṗǒŕṫėḋ ƒǒŕm̃ȧṫ. M̃ũŝṫ ƀė ṖŔǑĴĊŜ["ẆĠŜ_1984_ŨṪM̃_Żǒńė_##Ń/Ŝ_____________________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="234" />
+            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="242" />
             <source>SHPOpen failed.</source>
             <translation>[ŜĦṖǑṗėń ƒȧıĺėḋ._____]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="266" />
+            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="274" />
             <source>No supported types found.</source>
             <translation>[Ńǒ ŝũṗṗǒŕṫėḋ ṫẏṗėŝ ƒǒũńḋ._______]</translation>
         </message>
@@ -24257,27 +24296,27 @@ Create them again to have terrain elevation without an internet connection.</sou
     <context>
         <name>SHPFileHelper</name>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="16" />
+            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="17" />
             <source>SHP file load failed. %1</source>
             <translation>[ŜĦṖ ƒıĺė ĺǒȧḋ ƒȧıĺėḋ. %1______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="173" />
+            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="175" />
             <source>PRJ file open failed: %1</source>
             <translation>[ṖŔĴ ƒıĺė ǒṗėń ƒȧıĺėḋ: %1______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="317" />
+            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="328" />
             <source>File contains %1, expected Polygon.</source>
             <translation>[Ƒıĺė ċǒńṫȧıńŝ %1, ėẋṗėċṫėḋ Ṗǒĺẏġǒń._________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="430" />
+            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="442" />
             <source>File contains %1, expected Arc.</source>
             <translation>[Ƒıĺė ċǒńṫȧıńŝ %1, ėẋṗėċṫėḋ Ȧŕċ.________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="523" />
+            <location filename="../src/Utilities/Geo/Formats/SHPFileHelper.cc" line="537" />
             <source>File contains %1, expected Point.</source>
             <translation>[Ƒıĺė ċǒńṫȧıńŝ %1, ėẋṗėċṫėḋ Ṗǒıńṫ._________]</translation>
         </message>
@@ -24286,13 +24325,8 @@ Create them again to have terrain elevation without an internet connection.</sou
         <name>ScriptingComponent</name>
         <message>
             <location filename="../src/AutoPilotPlugins/Common/ScriptingComponent.qml" line="22" />
-            <source>Lua Scripts (*.lua)</source>
-            <translation>[Ĺũȧ Ŝċŕıṗṫŝ (*.ĺũȧ)_____]</translation>
-        </message>
-        <message>
-            <location filename="../src/AutoPilotPlugins/Common/ScriptingComponent.qml" line="22" />
-            <source>All Files (*)</source>
-            <translation>[Ȧĺĺ Ƒıĺėŝ (*)___]</translation>
+            <source>Lua Scripts</source>
+            <translation>[Ĺũȧ Ŝċŕıṗṫŝ____]</translation>
         </message>
         <message>
             <location filename="../src/AutoPilotPlugins/Common/ScriptingComponent.qml" line="86" />
@@ -24446,249 +24480,249 @@ Create them again to have terrain elevation without an internet connection.</sou
     <context>
         <name>SensorsCalibrationPanel</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="51" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="52" />
             <source>Accelerometer</source>
             <translation>[Ȧċċėĺėŕǒm̃ėṫėŕ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="51" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="52" />
             <source>Compass</source>
             <translation>[Ċǒm̃ṗȧŝŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="105" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="106" />
             <source>The calibration did not finish. Keep the sensor out of the wind, blow across it when asked, then try again.</source>
             <translation>[Ṫħė ċȧĺıƀŕȧṫıǒń ḋıḋ ńǒṫ ƒıńıŝħ. Ķėėṗ ṫħė ŝėńŝǒŕ ǒũṫ ǒƒ ṫħė ẇıńḋ, ƀĺǒẇ ȧċŕǒŝŝ ıṫ ẇħėń ȧŝķėḋ, ṫħėń ṫŕẏ ȧġȧıń._____________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="110" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="111" />
             <source>The readings were not consistent. Move away from metal and magnets, then try again.</source>
             <translation>[Ṫħė ŕėȧḋıńġŝ ẇėŕė ńǒṫ ċǒńŝıŝṫėńṫ. M̃ǒv̇ė ȧẇȧẏ ƒŕǒm̃ m̃ėṫȧĺ ȧńḋ m̃ȧġńėṫŝ, ṫħėń ṫŕẏ ȧġȧıń._______________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="111" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="112" />
             <source>The readings could not be used. Keep the vehicle still on each side, then try again.</source>
             <translation>[Ṫħė ŕėȧḋıńġŝ ċǒũĺḋ ńǒṫ ƀė ũŝėḋ. Ķėėṗ ṫħė v̇ėħıċĺė ŝṫıĺĺ ǒń ėȧċħ ŝıḋė, ṫħėń ṫŕẏ ȧġȧıń._______________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="119" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="120" />
             <source>Starting…</source>
             <translation>[Ŝṫȧŕṫıńġ…___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="119" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="120" />
             <source>Waiting for the vehicle.</source>
             <translation>[Ẇȧıṫıńġ ƒǒŕ ṫħė v̇ėħıċĺė._______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="122" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="123" />
             <source>Could not start</source>
             <translation>[Ċǒũĺḋ ńǒṫ ŝṫȧŕṫ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="125" />
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="127" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="126" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="128" />
             <source>Ready to calibrate</source>
             <translation>[Ŕėȧḋẏ ṫǒ ċȧĺıƀŕȧṫė______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="128" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="129" />
             <source>Put the vehicle on each of its sides, in any order, and hold it still on each.</source>
             <translation>[Ṗũṫ ṫħė v̇ėħıċĺė ǒń ėȧċħ ǒƒ ıṫŝ ŝıḋėŝ, ıń ȧńẏ ǒŕḋėŕ, ȧńḋ ħǒĺḋ ıṫ ŝṫıĺĺ ǒń ėȧċħ._____________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="129" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="130" />
             <source>Move away from metal and magnets. On each side, turn the vehicle slowly until the side is marked done.</source>
             <translation>[M̃ǒv̇ė ȧẇȧẏ ƒŕǒm̃ m̃ėṫȧĺ ȧńḋ m̃ȧġńėṫŝ. Ǒń ėȧċħ ŝıḋė, ṫũŕń ṫħė v̇ėħıċĺė ŝĺǒẇĺẏ ũńṫıĺ ṫħė ŝıḋė ıŝ m̃ȧŕķėḋ ḋǒńė.____________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="131" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="132" />
             <source>Waiting for the vehicle to cancel</source>
             <translation>[Ẇȧıṫıńġ ƒǒŕ ṫħė v̇ėħıċĺė ṫǒ ċȧńċėĺ__________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="131" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="132" />
             <source>This can take a few seconds.</source>
             <translation>[Ṫħıŝ ċȧń ṫȧķė ȧ ƒėẇ ŝėċǒńḋŝ.________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="133" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="134" />
             <source>%1 calibrated</source>
             <translation>[%1 ċȧĺıƀŕȧṫėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="134" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="135" />
             <source>Reboot the vehicle before flight so it takes effect.</source>
             <translation>[Ŕėƀǒǒṫ ṫħė v̇ėħıċĺė ƀėƒǒŕė ƒĺıġħṫ ŝǒ ıṫ ṫȧķėŝ ėƒƒėċṫ._______________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="134" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="135" />
             <source>The result is saved on the vehicle.</source>
             <translation>[Ṫħė ŕėŝũĺṫ ıŝ ŝȧv̇ėḋ ǒń ṫħė v̇ėħıċĺė.__________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="136" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="137" />
             <source>Calibration failed</source>
             <translation>[Ċȧĺıƀŕȧṫıǒń ƒȧıĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="140" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="141" />
             <source>Calibrating %1</source>
             <translation>[Ċȧĺıƀŕȧṫıńġ %1____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="140" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="141" />
             <source>Follow the instructions in the log.</source>
             <translation>[Ƒǒĺĺǒẇ ṫħė ıńŝṫŕũċṫıǒńŝ ıń ṫħė ĺǒġ.__________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="143" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="144" />
             <source>Rotate the vehicle slowly</source>
             <translation>[Ŕǒṫȧṫė ṫħė v̇ėħıċĺė ŝĺǒẇĺẏ________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="143" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="144" />
             <source>Keep turning until the side is marked done.</source>
             <translation>[Ķėėṗ ṫũŕńıńġ ũńṫıĺ ṫħė ŝıḋė ıŝ m̃ȧŕķėḋ ḋǒńė.____________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="144" />
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="403" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="145" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="404" />
             <source>Hold still</source>
             <translation>[Ħǒĺḋ ŝṫıĺĺ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="144" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="145" />
             <source>Do not move it until the side is marked done.</source>
             <translation>[Ḋǒ ńǒṫ m̃ǒv̇ė ıṫ ũńṫıĺ ṫħė ŝıḋė ıŝ m̃ȧŕķėḋ ḋǒńė.____________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="147" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="148" />
             <source>That side is already done</source>
             <translation>[Ṫħȧṫ ŝıḋė ıŝ ȧĺŕėȧḋẏ ḋǒńė_______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="147" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="148" />
             <source>Use a side that is not done yet.</source>
             <translation>[Ũŝė ȧ ŝıḋė ṫħȧṫ ıŝ ńǒṫ ḋǒńė ẏėṫ.________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="150" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="151" />
             <source>%1 done</source>
             <translation>[%1 ḋǒńė_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="151" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="152" />
             <source>Now place it on another side.</source>
             <translation>[Ńǒẇ ṗĺȧċė ıṫ ǒń ȧńǒṫħėŕ ŝıḋė.________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="153" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="154" />
             <source>Next: %1</source>
             <translation>[Ńėẋṫ: %1_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="233" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="234" />
             <source>Calibrated</source>
             <translation>[Ċȧĺıƀŕȧṫėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="235" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="236" />
             <source>Failed</source>
             <translation>[Ƒȧıĺėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="237" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="238" />
             <source>%1 sides</source>
             <translation>[%1 ŝıḋėŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="239" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="240" />
             <source>%1 of %2 sides done</source>
             <translation>[%1 ǒƒ %2 ŝıḋėŝ ḋǒńė____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="247" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="248" />
             <source>Cancelling…</source>
             <translation>[Ċȧńċėĺĺıńġ…____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="247" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="248" />
             <source>Close</source>
             <translation>[Ċĺǒŝė__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="247" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="248" />
             <source>Cancel</source>
             <translation>[Ċȧńċėĺ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="349" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="350" />
             <source>Start</source>
             <translation>[Ŝṫȧŕṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="358" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="359" />
             <source>Retry</source>
             <translation>[Ŕėṫŕẏ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="366" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="367" />
             <source>Reboot vehicle</source>
             <translation>[Ŕėƀǒǒṫ v̇ėħıċĺė_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="374" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="375" />
             <source>Done</source>
             <translation>[Ḋǒńė_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="403" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="404" />
             <source>Rotate</source>
             <translation>[Ŕǒṫȧṫė__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="409" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="410" />
             <source>Start here</source>
             <translation>[Ŝṫȧŕṫ ħėŕė___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="414" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="415" />
             <source>Detected</source>
             <translation>[Ḋėṫėċṫėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="414" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="415" />
             <source>Suggested</source>
             <translation>[Ŝũġġėŝṫėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="418" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="419" />
             <source>All sides done</source>
             <translation>[Ȧĺĺ ŝıḋėŝ ḋǒńė____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="421" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="422" />
             <source>Calibration incomplete</source>
             <translation>[Ċȧĺıƀŕȧṫıǒń ıńċǒm̃ṗĺėṫė_______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="456" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="457" />
             <source>Autopilot orientation</source>
             <translation>[Ȧũṫǒṗıĺǒṫ ǒŕıėńṫȧṫıǒń_______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="465" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="466" />
             <source>Set this before calibrating.</source>
             <translation>[Ŝėṫ ṫħıŝ ƀėƒǒŕė ċȧĺıƀŕȧṫıńġ.________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="491" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="492" />
             <source>Hide log</source>
             <translation>[Ħıḋė ĺǒġ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="491" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationPanel.qml" line="492" />
             <source>Show log</source>
             <translation>[Ŝħǒẇ ĺǒġ__]</translation>
         </message>
@@ -24696,48 +24730,48 @@ Create them again to have terrain elevation without an internet connection.</sou
     <context>
         <name>SensorsCalibrationRow</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="53" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="54" />
             <source>Keep the vehicle still.</source>
             <translation>[Ķėėṗ ṫħė v̇ėħıċĺė ŝṫıĺĺ._______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="81" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="82" />
             <source>Calibration</source>
             <translation>[Ċȧĺıƀŕȧṫıǒń____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="92" />
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="104" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="93" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="105" />
             <source>Calibrating…</source>
             <translation>[Ċȧĺıƀŕȧṫıńġ…____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="93" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="94" />
             <source>Calibration failed</source>
             <translation>[Ċȧĺıƀŕȧṫıǒń ƒȧıĺėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="94" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="95" />
             <source>Calibrated</source>
             <translation>[Ċȧĺıƀŕȧṫėḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="110" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="111" />
             <source>Cancel</source>
             <translation>[Ċȧńċėĺ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="110" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="111" />
             <source>Retry</source>
             <translation>[Ŕėṫŕẏ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="110" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="111" />
             <source>Calibrate</source>
             <translation>[Ċȧĺıƀŕȧṫė___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="152" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsCalibrationRow.qml" line="153" />
             <source>GPS</source>
             <translation>[ĠṖŜ_]</translation>
         </message>
@@ -24774,7 +24808,7 @@ Create them again to have terrain elevation without an internet connection.</sou
         </message>
         <message>
             <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="29" />
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="114" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="113" />
             <source>Accelerometer</source>
             <translation>[Ȧċċėĺėŕǒm̃ėṫėŕ_____]</translation>
         </message>
@@ -24784,7 +24818,7 @@ Create them again to have terrain elevation without an internet connection.</sou
             <translation>[M̃ȧġńėṫǒm̃ėṫėŕ____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="30" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="29" />
             <source>Barometer</source>
             <translation>[Ɓȧŕǒm̃ėṫėŕ___]</translation>
         </message>
@@ -24799,56 +24833,56 @@ Create them again to have terrain elevation without an internet connection.</sou
             <translation>[Ǒŕıėńṫȧṫıǒń____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="31" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="30" />
             <source>Calibration</source>
             <translation>[Ċȧĺıƀŕȧṫıǒń____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="31" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="30" />
             <source>Priority</source>
             <translation>[Ṗŕıǒŕıṫẏ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="31" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="30" />
             <source>Board rotation</source>
             <translation>[Ɓǒȧŕḋ ŕǒṫȧṫıǒń_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="104" />
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="118" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="103" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="117" />
             <source>Setup required</source>
             <translation>[Ŝėṫũṗ ŕėq̈ũıŕėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="106" />
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="120" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="105" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="119" />
             <source>Ready</source>
             <translation>[Ŕėȧḋẏ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="110" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="109" />
             <source>Compass 0</source>
             <translation>[Ċǒm̃ṗȧŝŝ 0__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="111" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="110" />
             <source>Compass 1</source>
             <translation>[Ċǒm̃ṗȧŝŝ 1__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="112" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="111" />
             <source>Compass 2</source>
             <translation>[Ċǒm̃ṗȧŝŝ 2__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="113" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="112" />
             <source>Gyro</source>
             <translation>[Ġẏŕǒ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="30" />
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="118" />
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="120" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="29" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="117" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponent.cc" line="119" />
             <source>Airspeed</source>
             <translation>[Ȧıŕŝṗėėḋ___]</translation>
         </message>
@@ -24856,42 +24890,42 @@ Create them again to have terrain elevation without an internet connection.</sou
     <context>
         <name>SensorsComponentController</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponentController.cc" line="433" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponentController.cc" line="420" />
             <source>Unsupported calibration firmware version, using log</source>
             <translation>[Ũńŝũṗṗǒŕṫėḋ ċȧĺıƀŕȧṫıǒń ƒıŕm̃ẇȧŕė v̇ėŕŝıǒń, ũŝıńġ ĺǒġ________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponentController.cc" line="24" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponentController.cc" line="22" />
             <source>Vehicle did not respond to the calibration cancel</source>
             <translation>[V̇ėħıċĺė ḋıḋ ńǒṫ ŕėŝṗǒńḋ ṫǒ ṫħė ċȧĺıƀŕȧṫıǒń ċȧńċėĺ_______________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponentController.cc" line="296" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponentController.cc" line="288" />
             <source>The vehicle did not respond.</source>
             <translation>[Ṫħė v̇ėħıċĺė ḋıḋ ńǒṫ ŕėŝṗǒńḋ.________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponentController.cc" line="298" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponentController.cc" line="290" />
             <source>A calibration request is already waiting for the vehicle.</source>
             <translation>[Ȧ ċȧĺıƀŕȧṫıǒń ŕėq̈ũėŝṫ ıŝ ȧĺŕėȧḋẏ ẇȧıṫıńġ ƒǒŕ ṫħė v̇ėħıċĺė._________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponentController.cc" line="303" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponentController.cc" line="295" />
             <source>The vehicle did not accept the calibration. It may be armed or busy, or its firmware may not support it.</source>
             <translation>[Ṫħė v̇ėħıċĺė ḋıḋ ńǒṫ ȧċċėṗṫ ṫħė ċȧĺıƀŕȧṫıǒń. İṫ m̃ȧẏ ƀė ȧŕm̃ėḋ ǒŕ ƀũŝẏ, ǒŕ ıṫŝ ƒıŕm̃ẇȧŕė m̃ȧẏ ńǒṫ ŝũṗṗǒŕṫ ıṫ._____________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponentController.cc" line="351" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponentController.cc" line="339" />
             <source>No result from the vehicle. Check the compass offsets, or try again.</source>
             <translation>[Ńǒ ŕėŝũĺṫ ƒŕǒm̃ ṫħė v̇ėħıċĺė. Ċħėċķ ṫħė ċǒm̃ṗȧŝŝ ǒƒƒŝėṫŝ, ǒŕ ṫŕẏ ȧġȧıń.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponentController.cc" line="625" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponentController.cc" line="614" />
             <source>Reset successful</source>
             <translation>[Ŕėŝėṫ ŝũċċėŝŝƒũĺ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponentController.cc" line="632" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsComponentController.cc" line="618" />
             <source>Reset failed</source>
             <translation>[Ŕėŝėṫ ƒȧıĺėḋ____]</translation>
         </message>
@@ -24953,27 +24987,27 @@ Create them again to have terrain elevation without an internet connection.</sou
     <context>
         <name>SensorsLiveCard</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsLiveCard.qml" line="37" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsLiveCard.qml" line="38" />
             <source>Live orientation</source>
             <translation>[Ĺıv̇ė ǒŕıėńṫȧṫıǒń_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsLiveCard.qml" line="87" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsLiveCard.qml" line="88" />
             <source>Roll</source>
             <translation>[Ŕǒĺĺ_]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsLiveCard.qml" line="88" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsLiveCard.qml" line="89" />
             <source>Pitch</source>
             <translation>[Ṗıṫċħ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsLiveCard.qml" line="89" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsLiveCard.qml" line="90" />
             <source>Heading</source>
             <translation>[Ħėȧḋıńġ__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsLiveCard.qml" line="145" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsLiveCard.qml" line="146" />
             <source>Tilt and turn the vehicle: the model should follow. If it moves the wrong way, change the autopilot rotation.</source>
             <translation>[Ṫıĺṫ ȧńḋ ṫũŕń ṫħė v̇ėħıċĺė: ṫħė m̃ǒḋėĺ ŝħǒũĺḋ ƒǒĺĺǒẇ. İƒ ıṫ m̃ǒv̇ėŝ ṫħė ẇŕǒńġ ẇȧẏ, ċħȧńġė ṫħė ȧũṫǒṗıĺǒṫ ŕǒṫȧṫıǒń.______________________________]</translation>
         </message>
@@ -24981,43 +25015,43 @@ Create them again to have terrain elevation without an internet connection.</sou
     <context>
         <name>SensorsSetup</name>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="89" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="90" />
             <source>For Airspeed calibration you will need to keep your airspeed sensor out of any wind and then blow across the sensor. Do not touch the sensor or obstruct any holes during the calibration.</source>
             <translation>[Ƒǒŕ Ȧıŕŝṗėėḋ ċȧĺıƀŕȧṫıǒń ẏǒũ ẇıĺĺ ńėėḋ ṫǒ ķėėṗ ẏǒũŕ ȧıŕŝṗėėḋ ŝėńŝǒŕ ǒũṫ ǒƒ ȧńẏ ẇıńḋ ȧńḋ ṫħėń ƀĺǒẇ ȧċŕǒŝŝ ṫħė ŝėńŝǒŕ. Ḋǒ ńǒṫ ṫǒũċħ ṫħė ŝėńŝǒŕ ǒŕ ǒƀŝṫŕũċṫ ȧńẏ ħǒĺėŝ ḋũŕıńġ ṫħė ċȧĺıƀŕȧṫıǒń._____________________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="178" />
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="280" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="179" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="281" />
             <source>The vehicle did not start the calibration. It may be busy or armed.</source>
             <translation>[Ṫħė v̇ėħıċĺė ḋıḋ ńǒṫ ŝṫȧŕṫ ṫħė ċȧĺıƀŕȧṫıǒń. İṫ m̃ȧẏ ƀė ƀũŝẏ ǒŕ ȧŕm̃ėḋ.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="187" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="188" />
             <source>Reset sensor calibration</source>
             <translation>[Ŕėŝėṫ ŝėńŝǒŕ ċȧĺıƀŕȧṫıǒń________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="188" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="189" />
             <source>This clears the gyroscope, accelerometer and compass calibration and reboots the autopilot. Are you sure?</source>
             <translation>[Ṫħıŝ ċĺėȧŕŝ ṫħė ġẏŕǒŝċǒṗė, ȧċċėĺėŕǒm̃ėṫėŕ ȧńḋ ċǒm̃ṗȧŝŝ ċȧĺıƀŕȧṫıǒń ȧńḋ ŕėƀǒǒṫŝ ṫħė ȧũṫǒṗıĺǒṫ. Ȧŕė ẏǒũ ŝũŕė?_______________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="202" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="203" />
             <source>Offsets set. They are saved when the vehicle disarms or reboots.</source>
             <translation>[Ǒƒƒŝėṫŝ ŝėṫ. Ṫħėẏ ȧŕė ŝȧv̇ėḋ ẇħėń ṫħė v̇ėħıċĺė ḋıŝȧŕm̃ŝ ǒŕ ŕėƀǒǒṫŝ.__________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="310" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="311" />
             <source>Calibration Cancel</source>
             <translation>[Ċȧĺıƀŕȧṫıǒń Ċȧńċėĺ______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="311" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="312" />
             <source>Waiting for Vehicle to response to Cancel. This may take a few seconds.</source>
             <translation>[Ẇȧıṫıńġ ƒǒŕ V̇ėħıċĺė ṫǒ ŕėŝṗǒńŝė ṫǒ Ċȧńċėĺ. Ṫħıŝ m̃ȧẏ ṫȧķė ȧ ƒėẇ ŝėċǒńḋŝ.____________________]</translation>
         </message>
         <message numerus="yes">
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="380" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="381" />
             <source>%n sensor(s) need calibration before flight</source>
             <translation>
                 <numerusform>[%n ŝėńŝǒŕ(ŝ) ńėėḋ ċȧĺıƀŕȧṫıǒń ƀėƒǒŕė ƒĺıġħṫ____________]</numerusform>
@@ -25025,73 +25059,73 @@ Create them again to have terrain elevation without an internet connection.</sou
             </translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="381" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="382" />
             <source>Sensors are ready</source>
             <translation>[Ŝėńŝǒŕŝ ȧŕė ŕėȧḋẏ_____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="400" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="401" />
             <source>Reboot the vehicle before flight</source>
             <translation>[Ŕėƀǒǒṫ ṫħė v̇ėħıċĺė ƀėƒǒŕė ƒĺıġħṫ__________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="463" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="464" />
             <source>Calibration</source>
             <translation>[Ċȧĺıƀŕȧṫıǒń____]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="511" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="512" />
             <source>Compasses</source>
             <translation>[Ċǒm̃ṗȧŝŝėŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="547" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="548" />
             <source>Device</source>
             <translation>[Ḋėv̇ıċė__]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="558" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="559" />
             <source>External</source>
             <translation>[Ėẋṫėŕńȧĺ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="558" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="559" />
             <source>Internal</source>
             <translation>[İńṫėŕńȧĺ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="603" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="604" />
             <source>Reset calibration</source>
             <translation>[Ŕėŝėṫ ċȧĺıƀŕȧṫıǒń______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="607" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="608" />
             <source>Clears the gyroscope, accelerometer and compass calibration and reboots the autopilot.</source>
             <translation>[Ċĺėȧŕŝ ṫħė ġẏŕǒŝċǒṗė, ȧċċėĺėŕǒm̃ėṫėŕ ȧńḋ ċǒm̃ṗȧŝŝ ċȧĺıƀŕȧṫıǒń ȧńḋ ŕėƀǒǒṫŝ ṫħė ȧũṫǒṗıĺǒṫ.__________________________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="62" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="63" />
             <source>Complete or cancel the current calibration first</source>
             <translation>[Ċǒm̃ṗĺėṫė ǒŕ ċȧńċėĺ ṫħė ċũŕŕėńṫ ċȧĺıƀŕȧṫıǒń ƒıŕŝṫ_______________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="357" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="358" />
             <source>Click Ok to start calibration.</source>
             <translation>[Ċĺıċķ Ǒķ ṫǒ ŝṫȧŕṫ ċȧĺıƀŕȧṫıǒń._________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="143" />
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="237" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="144" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="238" />
             <source>Airspeed</source>
             <translation>[Ȧıŕŝṗėėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="88" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="89" />
             <source>Calibrate Airspeed</source>
             <translation>[Ċȧĺıƀŕȧṫė Ȧıŕŝṗėėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="613" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="614" />
             <source>Factory Reset</source>
             <translation>[Ƒȧċṫǒŕẏ Ŕėŝėṫ____]</translation>
         </message>
@@ -25122,7 +25156,7 @@ Create them again to have terrain elevation without an internet connection.</sou
     <context>
         <name>SerialConfiguration</name>
         <message>
-            <location filename="../src/Comms/Serial/SerialLink.h" line="53" />
+            <location filename="../src/Comms/Serial/SerialLink.h" line="56" />
             <source>Serial Link Settings</source>
             <translation>[Ŝėŕıȧĺ Ĺıńķ Ŝėṫṫıńġŝ______]</translation>
         </message>
@@ -25151,12 +25185,12 @@ Create them again to have terrain elevation without an internet connection.</sou
     <context>
         <name>SerialLink</name>
         <message>
-            <location filename="../src/Comms/Serial/SerialLink.cc" line="444" />
+            <location filename="../src/Comms/Serial/SerialLink.cc" line="440" />
             <source>Serial Link Error</source>
             <translation>[Ŝėŕıȧĺ Ĺıńķ Ėŕŕǒŕ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Serial/SerialLink.cc" line="444" />
+            <location filename="../src/Comms/Serial/SerialLink.cc" line="440" />
             <source>Link %1: (Port: %2) %3</source>
             <translation>[Ĺıńķ %1: (Ṗǒŕṫ: %2) %3___]</translation>
         </message>
@@ -25242,37 +25276,37 @@ Create them again to have terrain elevation without an internet connection.</sou
             <translation>[Ńǒṫ ċǒńńėċṫıńġ ṫǒ ȧ ƀǒǒṫĺǒȧḋėŕ_________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Serial/SerialLink.cc" line="203" />
+            <location filename="../src/Comms/Serial/SerialLink.cc" line="202" />
             <source>Could not open port: %1</source>
             <translation>[Ċǒũĺḋ ńǒṫ ǒṗėń ṗǒŕṫ: %1______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Serial/SerialLink.cc" line="214" />
+            <location filename="../src/Comms/Serial/SerialLink.cc" line="213" />
             <source>Could not configure port: %1</source>
             <translation>[Ċǒũĺḋ ńǒṫ ċǒńƒıġũŕė ṗǒŕṫ: %1_______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Serial/SerialLink.cc" line="235" />
+            <location filename="../src/Comms/Serial/SerialLink.cc" line="234" />
             <source>Data to Send is Empty</source>
             <translation>[Ḋȧṫȧ ṫǒ Ŝėńḋ ıŝ Ėm̃ṗṫẏ______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Serial/SerialLink.cc" line="240" />
+            <location filename="../src/Comms/Serial/SerialLink.cc" line="239" />
             <source>Port is not Connected</source>
             <translation>[Ṗǒŕṫ ıŝ ńǒṫ Ċǒńńėċṫėḋ______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Serial/SerialLink.cc" line="245" />
+            <location filename="../src/Comms/Serial/SerialLink.cc" line="244" />
             <source>Port is not Writable</source>
             <translation>[Ṗǒŕṫ ıŝ ńǒṫ Ẇŕıṫȧƀĺė______]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Serial/SerialLink.cc" line="253" />
+            <location filename="../src/Comms/Serial/SerialLink.cc" line="252" />
             <source>Could Not Send Data - Write Failed: %1</source>
             <translation>[Ċǒũĺḋ Ńǒṫ Ŝėńḋ Ḋȧṫȧ - Ẇŕıṫė Ƒȧıĺėḋ: %1_________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/Serial/SerialLink.cc" line="256" />
+            <location filename="../src/Comms/Serial/SerialLink.cc" line="255" />
             <source>Could Not Send Data - Write Returned 0 Bytes</source>
             <translation>[Ċǒũĺḋ Ńǒṫ Ŝėńḋ Ḋȧṫȧ - Ẇŕıṫė Ŕėṫũŕńėḋ 0 Ɓẏṫėŝ____________]</translation>
         </message>
@@ -25280,27 +25314,27 @@ Create them again to have terrain elevation without an internet connection.</sou
     <context>
         <name>SessionVideoReceiver</name>
         <message>
-            <location filename="../src/VideoManager/Receiver/SessionVideoReceiver.cc" line="67" />
+            <location filename="../src/VideoManager/Receiver/SessionVideoReceiver.cc" line="66" />
             <source>Unable to record video: the video stream has stopped.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŕėċǒŕḋ v̇ıḋėǒ: ṫħė v̇ıḋėǒ ŝṫŕėȧm̃ ħȧŝ ŝṫǒṗṗėḋ._______________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/Receiver/SessionVideoReceiver.cc" line="93" />
+            <location filename="../src/VideoManager/Receiver/SessionVideoReceiver.cc" line="92" />
             <source>Unable to play the video stream %1.</source>
             <translation>[Ũńȧƀĺė ṫǒ ṗĺȧẏ ṫħė v̇ıḋėǒ ŝṫŕėȧm̃ %1._________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/Receiver/SessionVideoReceiver.cc" line="163" />
+            <location filename="../src/VideoManager/Receiver/SessionVideoReceiver.cc" line="160" />
             <source>Video stream failed: %1</source>
             <translation>[V̇ıḋėǒ ŝṫŕėȧm̃ ƒȧıĺėḋ: %1______]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/Receiver/SessionVideoReceiver.cc" line="191" />
+            <location filename="../src/VideoManager/Receiver/SessionVideoReceiver.cc" line="187" />
             <source>no video received for %1 s</source>
             <translation>[ńǒ v̇ıḋėǒ ŕėċėıv̇ėḋ ƒǒŕ %1 ŝ_______]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/Receiver/SessionVideoReceiver.cc" line="194" />
+            <location filename="../src/VideoManager/Receiver/SessionVideoReceiver.cc" line="190" />
             <source>no picture for %1 s</source>
             <translation>[ńǒ ṗıċṫũŕė ƒǒŕ %1 ŝ_____]</translation>
         </message>
@@ -25318,13 +25352,13 @@ Create them again to have terrain elevation without an internet connection.</sou
             <translation>[ƒĺẏıńġ__]</translation>
         </message>
         <message>
-            <location filename="../src/QmlControls/SetupPage.qml" line="92" />
+            <location filename="../src/QmlControls/SetupPage.qml" line="93" />
             <source>Disabled while the vehicle is %1</source>
             <translation>[Ḋıŝȧƀĺėḋ ẇħıĺė ṫħė v̇ėħıċĺė ıŝ %1_________]</translation>
         </message>
         <message>
-            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="591" />
-            <location filename="../src/QmlControls/SetupPage.qml" line="74" />
+            <location filename="../src/AutoPilotPlugins/PX4/SensorsSetup.qml" line="592" />
+            <location filename="../src/QmlControls/SetupPage.qml" line="75" />
             <source>Advanced</source>
             <translation>[Ȧḋv̇ȧńċėḋ___]</translation>
         </message>
@@ -25350,101 +25384,101 @@ Create them again to have terrain elevation without an internet connection.</sou
     <context>
         <name>ShapeFileHelper</name>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/ShapeFileHelper.cc" line="9" />
+            <location filename="../src/Utilities/Geo/Formats/ShapeFileHelper.cc" line="11" />
             <source>Shape file load failed. %1</source>
             <translation>[Ŝħȧṗė ƒıĺė ĺǒȧḋ ƒȧıĺėḋ. %1_______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/ShapeFileHelper.cc" line="25" />
+            <location filename="../src/Utilities/Geo/Formats/ShapeFileHelper.cc" line="27" />
             <source>Unsupported file type. Only %1 and %2 are supported.</source>
             <translation>[Ũńŝũṗṗǒŕṫėḋ ƒıĺė ṫẏṗė. Ǒńĺẏ %1 ȧńḋ %2 ȧŕė ŝũṗṗǒŕṫėḋ._____________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/ShapeFileHelper.cc" line="111" />
-            <source>KML Files (*%1)</source>
-            <translation>[ĶM̃Ĺ Ƒıĺėŝ (*%1)___]</translation>
+            <location filename="../src/Utilities/Geo/Formats/ShapeFileHelper.cc" line="113" />
+            <source>KML Files</source>
+            <translation>[ĶM̃Ĺ Ƒıĺėŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Geo/Formats/ShapeFileHelper.cc" line="117" />
-            <source>KML/SHP Files (*%1 *%2)</source>
-            <translation>[ĶM̃Ĺ/ŜĦṖ Ƒıĺėŝ (*%1 *%2)____]</translation>
+            <location filename="../src/Utilities/Geo/Formats/ShapeFileHelper.cc" line="119" />
+            <source>KML/SHP Files</source>
+            <translation>[ĶM̃Ĺ/ŜĦṖ Ƒıĺėŝ____]</translation>
         </message>
     </context>
     <context>
         <name>SigningController</name>
         <message>
-            <location filename="../src/MAVLink/Signing/SigningController.cc" line="111" />
+            <location filename="../src/MAVLink/Signing/SigningController.cc" line="112" />
             <source>Configuring…</source>
             <translation>[Ċǒńƒıġũŕıńġ…____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/Signing/SigningController.cc" line="114" />
+            <location filename="../src/MAVLink/Signing/SigningController.cc" line="115" />
             <source>Disabling…</source>
             <translation>[Ḋıŝȧƀĺıńġ…___]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/Signing/SigningController.cc" line="117" />
+            <location filename="../src/MAVLink/Signing/SigningController.cc" line="118" />
             <source>Off</source>
             <translation>[Ǒƒƒ_]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/Signing/SigningController.cc" line="121" />
+            <location filename="../src/MAVLink/Signing/SigningController.cc" line="122" />
             <source>On</source>
             <translation>[Ǒń_]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/Signing/SigningController.cc" line="155" />
-            <location filename="../src/MAVLink/Signing/SigningController.cc" line="193" />
+            <location filename="../src/MAVLink/Signing/SigningController.cc" line="153" />
+            <location filename="../src/MAVLink/Signing/SigningController.cc" line="188" />
             <source>Signing operation already pending</source>
             <translation>[Ŝıġńıńġ ǒṗėŕȧṫıǒń ȧĺŕėȧḋẏ ṗėńḋıńġ__________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/Signing/SigningController.cc" line="166" />
+            <location filename="../src/MAVLink/Signing/SigningController.cc" line="163" />
             <source>Failed to install signing for pending verification</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ıńŝṫȧĺĺ ŝıġńıńġ ƒǒŕ ṗėńḋıńġ v̇ėŕıƒıċȧṫıǒń_______________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/Signing/SigningController.cc" line="199" />
+            <location filename="../src/MAVLink/Signing/SigningController.cc" line="193" />
             <source>Channel not signing — cannot disable</source>
             <translation>[Ċħȧńńėĺ ńǒṫ ŝıġńıńġ — ċȧńńǒṫ ḋıŝȧƀĺė__________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/Signing/SigningController.cc" line="237" />
+            <location filename="../src/MAVLink/Signing/SigningController.cc" line="229" />
             <source>MAVLink signing: %1 consecutive bad signatures while enabling — the chosen key likely does not match the vehicle's stored key. Verify the key on the vehicle, then retry.</source>
             <translation>[M̃ȦV̇Ĺıńķ ŝıġńıńġ: %1 ċǒńŝėċũṫıv̇ė ƀȧḋ ŝıġńȧṫũŕėŝ ẇħıĺė ėńȧƀĺıńġ — ṫħė ċħǒŝėń ķėẏ ĺıķėĺẏ ḋǒėŝ ńǒṫ m̃ȧṫċħ ṫħė v̇ėħıċĺė'ŝ ŝṫǒŕėḋ ķėẏ. V̇ėŕıƒẏ ṫħė ķėẏ ǒń ṫħė v̇ėħıċĺė, ṫħėń ŕėṫŕẏ._______________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/Signing/SigningController.cc" line="240" />
+            <location filename="../src/MAVLink/Signing/SigningController.cc" line="232" />
             <source>MAVLink signing: %1 consecutive bad signatures on this link — wrong key or vehicle clock drift</source>
             <translation>[M̃ȦV̇Ĺıńķ ŝıġńıńġ: %1 ċǒńŝėċũṫıv̇ė ƀȧḋ ŝıġńȧṫũŕėŝ ǒń ṫħıŝ ĺıńķ — ẇŕǒńġ ķėẏ ǒŕ v̇ėħıċĺė ċĺǒċķ ḋŕıƒṫ__________________________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/Signing/SigningController.cc" line="295" />
+            <location filename="../src/MAVLink/Signing/SigningController.cc" line="287" />
             <source>Vehicle rejected signing change: %1</source>
             <translation>[V̇ėħıċĺė ŕėĵėċṫėḋ ŝıġńıńġ ċħȧńġė: %1__________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/Signing/SigningController.cc" line="329" />
+            <location filename="../src/MAVLink/Signing/SigningController.cc" line="318" />
             <source>Signing confirmation received but local activation failed</source>
             <translation>[Ŝıġńıńġ ċǒńƒıŕm̃ȧṫıǒń ŕėċėıv̇ėḋ ƀũṫ ĺǒċȧĺ ȧċṫıv̇ȧṫıǒń ƒȧıĺėḋ__________________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/Signing/SigningController.cc" line="371" />
+            <location filename="../src/MAVLink/Signing/SigningController.cc" line="358" />
             <source>Signing disable not confirmed — vehicle is unreachable or still requires signed messages. Local signing remains enabled.</source>
             <translation>[Ŝıġńıńġ ḋıŝȧƀĺė ńǒṫ ċǒńƒıŕm̃ėḋ — v̇ėħıċĺė ıŝ ũńŕėȧċħȧƀĺė ǒŕ ŝṫıĺĺ ŕėq̈ũıŕėŝ ŝıġńėḋ m̃ėŝŝȧġėŝ. Ĺǒċȧĺ ŝıġńıńġ ŕėm̃ȧıńŝ ėńȧƀĺėḋ.___________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/Signing/SigningController.cc" line="392" />
+            <location filename="../src/MAVLink/Signing/SigningController.cc" line="375" />
             <source>Signing operation cancelled — primary link changed before vehicle confirmation</source>
             <translation>[Ŝıġńıńġ ǒṗėŕȧṫıǒń ċȧńċėĺĺėḋ — ṗŕım̃ȧŕẏ ĺıńķ ċħȧńġėḋ ƀėƒǒŕė v̇ėħıċĺė ċǒńƒıŕm̃ȧṫıǒń________________________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/Signing/SigningController.cc" line="405" />
+            <location filename="../src/MAVLink/Signing/SigningController.cc" line="386" />
             <source>Signing setup not confirmed by vehicle (timeout)</source>
             <translation>[Ŝıġńıńġ ŝėṫũṗ ńǒṫ ċǒńƒıŕm̃ėḋ ƀẏ v̇ėħıċĺė (ṫım̃ėǒũṫ)______________]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/Signing/SigningController.cc" line="406" />
+            <location filename="../src/MAVLink/Signing/SigningController.cc" line="386" />
             <source>Signing disable not confirmed by vehicle (timeout)</source>
             <translation>[Ŝıġńıńġ ḋıŝȧƀĺė ńǒṫ ċǒńƒıŕm̃ėḋ ƀẏ v̇ėħıċĺė (ṫım̃ėǒũṫ)_______________]</translation>
         </message>
@@ -25712,42 +25746,42 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>SimpleMissionItem</name>
         <message>
-            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="383" />
+            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="385" />
             <source>Unknown: %1</source>
             <translation>[Ũńķńǒẇń: %1__]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="390" />
+            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="392" />
             <source>L</source>
             <translation>[Ĺ_]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="394" />
+            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="397" />
             <source>Takeoff</source>
             <translation>[Ṫȧķėǒƒƒ__]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="396" />
+            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="399" />
             <source>Land</source>
             <translation>[Ĺȧńḋ_]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="398" />
+            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="401" />
             <source>Transition Direction</source>
             <translation>[Ṫŕȧńŝıṫıǒń Ḋıŕėċṫıǒń_______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="400" />
+            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="403" />
             <source>VTOL Land</source>
             <translation>[V̇ṪǑĹ Ĺȧńḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="403" />
+            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="406" />
             <source>ROI</source>
             <translation>[ŔǑİ_]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="408" />
+            <location filename="../src/MissionManager/SimpleMissionItem.cc" line="411" />
             <source>Loiter</source>
             <translation>[Ĺǒıṫėŕ__]</translation>
         </message>
@@ -25755,7 +25789,7 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>SimulatedCameraControl</name>
         <message>
-            <location filename="../src/Camera/SimulatedCameraControl.cc" line="152" />
+            <location filename="../src/Camera/SimulatedCameraControl.cc" line="156" />
             <source>Time lapse capture not supported by this camera</source>
             <translation>[Ṫım̃ė ĺȧṗŝė ċȧṗṫũŕė ńǒṫ ŝũṗṗǒŕṫėḋ ƀẏ ṫħıŝ ċȧm̃ėŕȧ______________]</translation>
         </message>
@@ -25763,47 +25797,47 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>StatusTextHandler</name>
         <message>
-            <location filename="../src/MAVLink/StatusTextHandler.cc" line="211" />
+            <location filename="../src/MAVLink/StatusTextHandler.cc" line="212" />
             <source>EMERGENCY</source>
             <translation>[ĖM̃ĖŔĠĖŃĊẎ___]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/StatusTextHandler.cc" line="215" />
+            <location filename="../src/MAVLink/StatusTextHandler.cc" line="216" />
             <source>ALERT</source>
             <translation>[ȦĹĖŔṪ__]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/StatusTextHandler.cc" line="219" />
+            <location filename="../src/MAVLink/StatusTextHandler.cc" line="220" />
             <source>Critical</source>
             <translation>[Ċŕıṫıċȧĺ___]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/StatusTextHandler.cc" line="223" />
+            <location filename="../src/MAVLink/StatusTextHandler.cc" line="224" />
             <source>Error</source>
             <translation>[Ėŕŕǒŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/StatusTextHandler.cc" line="227" />
+            <location filename="../src/MAVLink/StatusTextHandler.cc" line="228" />
             <source>Warning</source>
             <translation>[Ẇȧŕńıńġ__]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/StatusTextHandler.cc" line="231" />
+            <location filename="../src/MAVLink/StatusTextHandler.cc" line="232" />
             <source>Notice</source>
             <translation>[Ńǒṫıċė__]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/StatusTextHandler.cc" line="235" />
+            <location filename="../src/MAVLink/StatusTextHandler.cc" line="236" />
             <source>Info</source>
             <translation>[İńƒǒ_]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/StatusTextHandler.cc" line="239" />
+            <location filename="../src/MAVLink/StatusTextHandler.cc" line="240" />
             <source>Debug</source>
             <translation>[Ḋėƀũġ__]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/StatusTextHandler.cc" line="368" />
+            <location filename="../src/MAVLink/StatusTextHandler.cc" line="366" />
             <source> ... </source>
             <comment>Indicates missing chunk from chunked STATUS_TEXT</comment>
             <translation>[ ... _]</translation>
@@ -25822,14 +25856,14 @@ If a vehicle still has this key configured, you will no longer be able to commun
             <translation>[%1 v̇ėŕŝıǒń %2 ńǒṫ ŝũṗṗǒŕṫėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/StructureScanComplexItem.cc" line="614" />
+            <location filename="../src/MissionManager/StructureScanComplexItem.cc" line="580" />
             <source>Structure Scan: Unable to calculate a flight path at the specified distance from the structure.</source>
             <translation>[Ŝṫŕũċṫũŕė Ŝċȧń: Ũńȧƀĺė ṫǒ ċȧĺċũĺȧṫė ȧ ƒĺıġħṫ ṗȧṫħ ȧṫ ṫħė ŝṗėċıƒıėḋ ḋıŝṫȧńċė ƒŕǒm̃ ṫħė ŝṫŕũċṫũŕė.____________________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/StructureScanComplexItem.h" line="65" />
-            <location filename="../src/MissionManager/StructureScanComplexItem.h" line="66" />
-            <location filename="../src/MissionManager/StructureScanComplexItem.h" line="92" />
+            <location filename="../src/MissionManager/StructureScanComplexItem.h" line="69" />
+            <location filename="../src/MissionManager/StructureScanComplexItem.h" line="70" />
+            <location filename="../src/MissionManager/StructureScanComplexItem.h" line="96" />
             <source>Structure Scan</source>
             <translation>[Ŝṫŕũċṫũŕė Ŝċȧń_____]</translation>
         </message>
@@ -25837,134 +25871,121 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>StructureScanEditor</name>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="66" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="49" />
             <source>Use the Polygon Tools to create the polygon which outlines the structure.</source>
             <translation>[Ũŝė ṫħė Ṗǒĺẏġǒń Ṫǒǒĺŝ ṫǒ ċŕėȧṫė ṫħė ṗǒĺẏġǒń ẇħıċħ ǒũṫĺıńėŝ ṫħė ŝṫŕũċṫũŕė._____________________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="77" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="60" />
             <source>Grid</source>
             <translation>[Ġŕıḋ_]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="207" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="190" />
             <source>Camera</source>
             <translation>[Ċȧm̃ėŕȧ__]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="81" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="64" />
             <source>Note: Polygon respresents structure surface not vehicle flight path.</source>
             <translation>[Ńǒṫė: Ṗǒĺẏġǒń ŕėŝṗŕėŝėńṫŝ ŝṫŕũċṫũŕė ŝũŕƒȧċė ńǒṫ v̇ėħıċĺė ƒĺıġħṫ ṗȧṫħ.____________________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="88" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="71" />
             <source>WARNING: Photo interval is below minimum interval (%1 secs) supported by camera.</source>
             <translation>[ẆȦŔŃİŃĠ: Ṗħǒṫǒ ıńṫėŕv̇ȧĺ ıŝ ƀėĺǒẇ m̃ıńım̃ũm̃ ıńṫėŕv̇ȧĺ (%1 ŝėċŝ) ŝũṗṗǒŕṫėḋ ƀẏ ċȧm̃ėŕȧ.______________________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="98" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="81" />
             <source>Scan Distance</source>
             <translation>[Ŝċȧń Ḋıŝṫȧńċė____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="99" />
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="186" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="82" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="169" />
             <source>Layer Height</source>
             <translation>[Ĺȧẏėŕ Ħėıġħṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="100" />
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="201" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="83" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="184" />
             <source>Trigger Distance</source>
             <translation>[Ṫŕıġġėŕ Ḋıŝṫȧńċė_____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="106" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="89" />
             <source>Scan</source>
             <translation>[Ŝċȧń_]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="123" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="106" />
             <source>Start Scan From Bottom</source>
             <translation>[Ŝṫȧŕṫ Ŝċȧń Ƒŕǒm̃ Ɓǒṫṫǒm̃_______]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="123" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="106" />
             <source>Start Scan From Top</source>
             <translation>[Ŝṫȧŕṫ Ŝċȧń Ƒŕǒm̃ Ṫǒṗ______]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="129" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="112" />
             <source>Structure Height</source>
             <translation>[Ŝṫŕũċṫũŕė Ħėıġħṫ_____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="136" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="119" />
             <source>Scan Bottom Alt</source>
             <translation>[Ŝċȧń Ɓǒṫṫǒm̃ Ȧĺṫ_____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="143" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="126" />
             <source>Entrance/Exit Alt</source>
             <translation>[Ėńṫŕȧńċė/Ėẋıṫ Ȧĺṫ_____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="151" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="134" />
             <source>Gimbal Pitch</source>
             <translation>[Ġım̃ƀȧĺ Ṗıṫċħ____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="167" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="150" />
             <source>Rotate entry point</source>
             <translation>[Ŕǒṫȧṫė ėńṫŕẏ ṗǒıńṫ______]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="175" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="158" />
             <source>Statistics</source>
             <translation>[Ŝṫȧṫıŝṫıċŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="183" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="166" />
             <source>Layers</source>
             <translation>[Ĺȧẏėŕŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="189" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="172" />
             <source>Top Layer Alt</source>
             <translation>[Ṫǒṗ Ĺȧẏėŕ Ȧĺṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="192" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="175" />
             <source>Bottom Layer Alt</source>
             <translation>[Ɓǒṫṫǒm̃ Ĺȧẏėŕ Ȧĺṫ_____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="195" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="178" />
             <source>Photo Count</source>
             <translation>[Ṗħǒṫǒ Ċǒũńṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="198" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="181" />
             <source>Photo Interval</source>
             <translation>[Ṗħǒṫǒ İńṫėŕv̇ȧĺ_____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/StructureScanEditor.qml" line="199" />
+            <location filename="../src/PlanView/StructureScanEditor.qml" line="182" />
             <source>secs</source>
             <translation>[ŝėċŝ_]</translation>
-        </message>
-    </context>
-    <context>
-        <name>StructureScanMapVisual</name>
-        <message>
-            <location filename="../src/PlanView/StructureScanMapVisual.qml" line="67" />
-            <source>Entry</source>
-            <translation>[Ėńṫŕẏ__]</translation>
-        </message>
-        <message>
-            <location filename="../src/PlanView/StructureScanMapVisual.qml" line="87" />
-            <source>Exit</source>
-            <translation>[Ėẋıṫ_]</translation>
         </message>
     </context>
     <context>
@@ -26048,25 +26069,25 @@ If a vehicle still has this key configured, you will no longer be able to commun
             <translation>[Ŝũŕv̇ėẏ ıṫėm̃ŝ ḋǒ ńǒṫ ŝũṗṗǒŕṫ v̇ėŕŝıǒń %1__________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SurveyComplexItem.cc" line="257" />
-            <location filename="../src/MissionManager/SurveyComplexItem.cc" line="312" />
+            <location filename="../src/MissionManager/SurveyComplexItem.cc" line="259" />
+            <location filename="../src/MissionManager/SurveyComplexItem.cc" line="316" />
             <source>%1 does not support loading this complex mission item type: %2:%3</source>
             <translation>[%1 ḋǒėŝ ńǒṫ ŝũṗṗǒŕṫ ĺǒȧḋıńġ ṫħıŝ ċǒm̃ṗĺėẋ m̃ıŝŝıǒń ıṫėm̃ ṫẏṗė: %2:%3________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SurveyComplexItem.cc" line="361" />
+            <location filename="../src/MissionManager/SurveyComplexItem.cc" line="368" />
             <source>%1 but %2 object is missing</source>
             <translation>[%1 ƀũṫ %2 ǒƀĵėċṫ ıŝ m̃ıŝŝıńġ______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SurveyComplexItem.h" line="49" />
-            <location filename="../src/MissionManager/SurveyComplexItem.h" line="50" />
-            <location filename="../src/MissionManager/SurveyComplexItem.h" line="65" />
+            <location filename="../src/MissionManager/SurveyComplexItem.h" line="51" />
+            <location filename="../src/MissionManager/SurveyComplexItem.h" line="52" />
+            <location filename="../src/MissionManager/SurveyComplexItem.h" line="68" />
             <source>Survey</source>
             <translation>[Ŝũŕv̇ėẏ__]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/SurveyComplexItem.h" line="51" />
+            <location filename="../src/MissionManager/SurveyComplexItem.h" line="53" />
             <source>S</source>
             <translation>[Ŝ_]</translation>
         </message>
@@ -26132,17 +26153,17 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>SysStatusSensorInfo</name>
         <message>
-            <location filename="../src/MAVLink/SysStatusSensorInfo.cc" line="89" />
+            <location filename="../src/MAVLink/SysStatusSensorInfo.cc" line="90" />
             <source>Error</source>
             <translation>[Ėŕŕǒŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/SysStatusSensorInfo.cc" line="95" />
+            <location filename="../src/MAVLink/SysStatusSensorInfo.cc" line="96" />
             <source>Normal</source>
             <translation>[Ńǒŕm̃ȧĺ__]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/SysStatusSensorInfo.cc" line="101" />
+            <location filename="../src/MAVLink/SysStatusSensorInfo.cc" line="102" />
             <source>Disabled</source>
             <translation>[Ḋıŝȧƀĺėḋ___]</translation>
         </message>
@@ -26198,7 +26219,7 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>TCPConfiguration</name>
         <message>
-            <location filename="../src/Comms/TCPLink.h" line="34" />
+            <location filename="../src/Comms/TCPLink.h" line="36" />
             <source>TCP Link Settings</source>
             <translation>[ṪĊṖ Ĺıńķ Ŝėṫṫıńġŝ_____]</translation>
         </message>
@@ -26250,22 +26271,14 @@ If a vehicle still has this key configured, you will no longer be able to commun
         </message>
     </context>
     <context>
-        <name>TakeoffItemMapVisual</name>
-        <message>
-            <location filename="../src/PlanView/TakeoffItemMapVisual.qml" line="123" />
-            <source>Home</source>
-            <translation>[Ħǒm̃ė_]</translation>
-        </message>
-    </context>
-    <context>
         <name>TakeoffMissionItem</name>
         <message>
-            <location filename="../src/MissionManager/TakeoffMissionItem.cc" line="129" />
+            <location filename="../src/MissionManager/TakeoffMissionItem.cc" line="128" />
             <source>Take off vertically and continue the mission in multicopter mode.</source>
             <translation>[Ṫȧķė ǒƒƒ v̇ėŕṫıċȧĺĺẏ ȧńḋ ċǒńṫıńũė ṫħė m̃ıŝŝıǒń ıń m̃ũĺṫıċǒṗṫėŕ m̃ǒḋė.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/TakeoffMissionItem.cc" line="136" />
+            <location filename="../src/MissionManager/TakeoffMissionItem.cc" line="134" />
             <source>Multicopter takeoff</source>
             <translation>[M̃ũĺṫıċǒṗṫėŕ ṫȧķėǒƒƒ______]</translation>
         </message>
@@ -26350,32 +26363,32 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>TerrainDataMonitor</name>
         <message>
-            <location filename="../src/Terrain/TerrainDataMonitor.cc" line="129" />
+            <location filename="../src/Terrain/TerrainDataMonitor.cc" line="128" />
             <source>An error in QGroundControl's terrain elevation data was corrected in version %1.</source>
             <translation>[Ȧń ėŕŕǒŕ ıń Q̈ĠŕǒũńḋĊǒńṫŕǒĺ'ŝ ṫėŕŕȧıń ėĺėv̇ȧṫıǒń ḋȧṫȧ ẇȧŝ ċǒŕŕėċṫėḋ ıń v̇ėŕŝıǒń %1._______________________]</translation>
         </message>
         <message>
-            <location filename="../src/Terrain/TerrainDataMonitor.cc" line="131" />
+            <location filename="../src/Terrain/TerrainDataMonitor.cc" line="130" />
             <source>What changed: %1</source>
             <translation>[Ẇħȧṫ ċħȧńġėḋ: %1____]</translation>
         </message>
         <message>
-            <location filename="../src/Terrain/TerrainDataMonitor.cc" line="135" />
+            <location filename="../src/Terrain/TerrainDataMonitor.cc" line="134" />
             <source>Terrain you had already downloaded may hold the error and was removed. It downloads again as you use it, which needs an internet connection.</source>
             <translation>[Ṫėŕŕȧıń ẏǒũ ħȧḋ ȧĺŕėȧḋẏ ḋǒẇńĺǒȧḋėḋ m̃ȧẏ ħǒĺḋ ṫħė ėŕŕǒŕ ȧńḋ ẇȧŝ ŕėm̃ǒv̇ėḋ. İṫ ḋǒẇńĺǒȧḋŝ ȧġȧıń ȧŝ ẏǒũ ũŝė ıṫ, ẇħıċħ ńėėḋŝ ȧń ıńṫėŕńėṫ ċǒńńėċṫıǒń.________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Terrain/TerrainDataMonitor.cc" line="139" />
+            <location filename="../src/Terrain/TerrainDataMonitor.cc" line="138" />
             <source>These offline terrain tile sets were removed: %1. Create them again to have their terrain offline.</source>
             <translation>[Ṫħėŝė ǒƒƒĺıńė ṫėŕŕȧıń ṫıĺė ŝėṫŝ ẇėŕė ŕėm̃ǒv̇ėḋ: %1. Ċŕėȧṫė ṫħėm̃ ȧġȧıń ṫǒ ħȧv̇ė ṫħėıŕ ṫėŕŕȧıń ǒƒƒĺıńė.___________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Terrain/TerrainDataMonitor.cc" line="144" />
+            <location filename="../src/Terrain/TerrainDataMonitor.cc" line="143" />
             <source>Plans made with the old data are not updated: check any that use terrain heights in the affected area. Terrain already stored on a vehicle is not updated either.</source>
             <translation>[Ṗĺȧńŝ m̃ȧḋė ẇıṫħ ṫħė ǒĺḋ ḋȧṫȧ ȧŕė ńǒṫ ũṗḋȧṫėḋ: ċħėċķ ȧńẏ ṫħȧṫ ũŝė ṫėŕŕȧıń ħėıġħṫŝ ıń ṫħė ȧƒƒėċṫėḋ ȧŕėȧ. Ṫėŕŕȧıń ȧĺŕėȧḋẏ ŝṫǒŕėḋ ǒń ȧ v̇ėħıċĺė ıŝ ńǒṫ ũṗḋȧṫėḋ ėıṫħėŕ.______________________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Terrain/TerrainDataMonitor.cc" line="147" />
+            <location filename="../src/Terrain/TerrainDataMonitor.cc" line="146" />
             <source>Terrain Data Corrected</source>
             <translation>[Ṫėŕŕȧıń Ḋȧṫȧ Ċǒŕŕėċṫėḋ_______]</translation>
         </message>
@@ -26396,7 +26409,7 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>TerrainQueryCoordinator</name>
         <message>
-            <location filename="../src/Vehicle/TerrainQueryCoordinator.cc" line="69" />
+            <location filename="../src/Vehicle/TerrainQueryCoordinator.cc" line="67" />
             <source>Set Home failed, terrain data not available for selected coordinate</source>
             <translation>[Ŝėṫ Ħǒm̃ė ƒȧıĺėḋ, ṫėŕŕȧıń ḋȧṫȧ ńǒṫ ȧv̇ȧıĺȧƀĺė ƒǒŕ ŝėĺėċṫėḋ ċǒǒŕḋıńȧṫė____________________]</translation>
         </message>
@@ -26427,7 +26440,7 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>TransectStyleComplexItem</name>
         <message>
-            <location filename="../src/MissionManager/TransectStyleComplexItem.cc" line="231" />
+            <location filename="../src/MissionManager/TransectStyleComplexItem.cc" line="230" />
             <source>TransectStyleComplexItem version %2 not supported</source>
             <translation>[ṪŕȧńŝėċṫŜṫẏĺėĊǒm̃ṗĺėẋİṫėm̃ v̇ėŕŝıǒń %2 ńǒṫ ŝũṗṗǒŕṫėḋ_______________]</translation>
         </message>
@@ -26456,89 +26469,89 @@ If a vehicle still has this key configured, you will no longer be able to commun
             <translation>[Ḋǒńė_]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="85" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="68" />
             <source>WARNING: Photo interval is below minimum interval (%1 secs) supported by camera.</source>
             <translation>[ẆȦŔŃİŃĠ: Ṗħǒṫǒ ıńṫėŕv̇ȧĺ ıŝ ƀėĺǒẇ m̃ıńım̃ũm̃ ıńṫėŕv̇ȧĺ (%1 ŝėċŝ) ŝũṗṗǒŕṫėḋ ƀẏ ċȧm̃ėŕȧ.______________________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="95" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="78" />
             <source>Altitude</source>
             <translation>[Ȧĺṫıṫũḋė___]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="96" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="79" />
             <source>Trigger Dist</source>
             <translation>[Ṫŕıġġėŕ Ḋıŝṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="97" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="80" />
             <source>Spacing</source>
             <translation>[Ŝṗȧċıńġ__]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="116" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="99" />
             <source>Rotate Entry Point</source>
             <translation>[Ŕǒṫȧṫė Ėńṫŕẏ Ṗǒıńṫ______]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="124" />
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="232" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="107" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="215" />
             <source>Statistics</source>
             <translation>[Ŝṫȧṫıŝṫıċŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="157" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="140" />
             <source>Presets</source>
             <translation>[Ṗŕėŝėṫŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="172" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="155" />
             <source>Apply Preset</source>
             <translation>[Ȧṗṗĺẏ Ṗŕėŝėṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="179" />
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="193" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="162" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="176" />
             <source>Delete Preset</source>
             <translation>[Ḋėĺėṫė Ṗŕėŝėṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="194" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="177" />
             <source>Are you sure you want to delete '%1' preset?</source>
             <translation>[Ȧŕė ẏǒũ ŝũŕė ẏǒũ ẇȧńṫ ṫǒ ḋėĺėṫė '%1' ṗŕėŝėṫ?___________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="210" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="193" />
             <source>Save Settings As New Preset</source>
             <translation>[Ŝȧv̇ė Ŝėṫṫıńġŝ Ȧŝ Ńėẇ Ṗŕėŝėṫ________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="253" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="236" />
             <source>Save Preset</source>
             <translation>[Ŝȧv̇ė Ṗŕėŝėṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="270" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="253" />
             <source>Save the current settings as a named preset.</source>
             <translation>[Ŝȧv̇ė ṫħė ċũŕŕėńṫ ŝėṫṫıńġŝ ȧŝ ȧ ńȧm̃ėḋ ṗŕėŝėṫ._____________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="275" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="258" />
             <source>Preset Name</source>
             <translation>[Ṗŕėŝėṫ Ńȧm̃ė____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="281" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="264" />
             <source>Enter preset name</source>
             <translation>[Ėńṫėŕ ṗŕėŝėṫ ńȧm̃ė_____]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="288" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="271" />
             <source>Preset name cannot be blank.</source>
             <translation>[Ṗŕėŝėṫ ńȧm̃ė ċȧńńǒṫ ƀė ƀĺȧńķ.________]</translation>
         </message>
         <message>
-            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="291" />
+            <location filename="../src/PlanView/TransectStyleComplexItemEditor.qml" line="274" />
             <source>Preset name cannot include the "/" character.</source>
             <translation>[Ṗŕėŝėṫ ńȧm̃ė ċȧńńǒṫ ıńċĺũḋė ṫħė "/" ċħȧŕȧċṫėŕ.____________]</translation>
         </message>
@@ -26766,7 +26779,7 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>UDPConfiguration</name>
         <message>
-            <location filename="../src/Comms/UDPLink.h" line="81" />
+            <location filename="../src/Comms/UDPLink.h" line="80" />
             <source>UDP Link Settings</source>
             <translation>[ŨḊṖ Ĺıńķ Ŝėṫṫıńġŝ_____]</translation>
         </message>
@@ -26774,12 +26787,12 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>UDPLink</name>
         <message>
-            <location filename="../src/Comms/UDPLink.cc" line="575" />
+            <location filename="../src/Comms/UDPLink.cc" line="574" />
             <source>UDP Link Error</source>
             <translation>[ŨḊṖ Ĺıńķ Ėŕŕǒŕ____]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/UDPLink.cc" line="575" />
+            <location filename="../src/Comms/UDPLink.cc" line="574" />
             <source>Link %1: %2</source>
             <translation>[Ĺıńķ %1: %2_]</translation>
         </message>
@@ -26797,55 +26810,63 @@ If a vehicle still has this key configured, you will no longer be able to commun
             <translation>[Ƒȧıĺėḋ ṫǒ ƀıńḋ ŨḊṖ ŝǒċķėṫ ṫǒ ṗǒŕṫ_________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/UDPLink.cc" line="386" />
+            <location filename="../src/Comms/UDPLink.cc" line="385" />
             <source>Could Not Send Data - Link is Disconnected!</source>
             <translation>[Ċǒũĺḋ Ńǒṫ Ŝėńḋ Ḋȧṫȧ - Ĺıńķ ıŝ Ḋıŝċǒńńėċṫėḋ!____________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/UDPLink.cc" line="435" />
+            <location filename="../src/Comms/UDPLink.cc" line="434" />
             <source>Could Not Read Data - Link is Disconnected!</source>
             <translation>[Ċǒũĺḋ Ńǒṫ Ŕėȧḋ Ḋȧṫȧ - Ĺıńķ ıŝ Ḋıŝċǒńńėċṫėḋ!____________]</translation>
         </message>
         <message>
-            <location filename="../src/Comms/UDPLink.cc" line="441" />
+            <location filename="../src/Comms/UDPLink.cc" line="440" />
             <source>Could Not Read Data - No Data Available!</source>
             <translation>[Ċǒũĺḋ Ńǒṫ Ŕėȧḋ Ḋȧṫȧ - Ńǒ Ḋȧṫȧ Ȧv̇ȧıĺȧƀĺė!___________]</translation>
         </message>
     </context>
     <context>
+        <name>ULogParser</name>
+        <message>
+            <location filename="../src/AnalyzeView/GeoTag/ULogParser.cc" line="68" />
+            <source>Could not detect camera_capture packets in ULog</source>
+            <translation>[Ċǒũĺḋ ńǒṫ ḋėṫėċṫ ċȧm̃ėŕȧ_ċȧṗṫũŕė ṗȧċķėṫŝ ıń ŨĹǒġ______________]</translation>
+        </message>
+    </context>
+    <context>
         <name>UVCCameraController</name>
         <message>
-            <location filename="../src/VideoManager/UVC/UVCCameraController.cc" line="157" />
+            <location filename="../src/VideoManager/UVC/UVCCameraController.cc" line="153" />
             <source>A recording is in progress already</source>
             <translation>[Ȧ ŕėċǒŕḋıńġ ıŝ ıń ṗŕǒġŕėŝŝ ȧĺŕėȧḋẏ__________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/UVC/UVCCameraController.cc" line="162" />
+            <location filename="../src/VideoManager/UVC/UVCCameraController.cc" line="158" />
             <source>The USB camera isn't running</source>
             <translation>[Ṫħė ŨŜƁ ċȧm̃ėŕȧ ıŝń'ṫ ŕũńńıńġ________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/UVC/UVCCameraController.cc" line="276" />
+            <location filename="../src/VideoManager/UVC/UVCCameraController.cc" line="269" />
             <source>Unable to take a photo: no video is on display.</source>
             <translation>[Ũńȧƀĺė ṫǒ ṫȧķė ȧ ṗħǒṫǒ: ńǒ v̇ıḋėǒ ıŝ ǒń ḋıŝṗĺȧẏ._____________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/UVC/UVCCameraController.cc" line="287" />
+            <location filename="../src/VideoManager/UVC/UVCCameraController.cc" line="280" />
             <source>Unable to save the photo %1.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝȧv̇ė ṫħė ṗħǒṫǒ %1._______]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/UVC/UVCCameraController.cc" line="468" />
+            <location filename="../src/VideoManager/UVC/UVCCameraController.cc" line="460" />
             <source>USB camera %1: %2</source>
             <translation>[ŨŜƁ ċȧm̃ėŕȧ %1: %2___]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/UVC/UVCCameraController.cc" line="471" />
+            <location filename="../src/VideoManager/UVC/UVCCameraController.cc" line="463" />
             <source>USB camera %1: %2. Retrying.</source>
             <translation>[ŨŜƁ ċȧm̃ėŕȧ %1: %2. Ŕėṫŕẏıńġ.______]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/UVC/UVCCameraController.cc" line="485" />
+            <location filename="../src/VideoManager/UVC/UVCCameraController.cc" line="477" />
             <source>USB camera %1 was disconnected</source>
             <translation>[ŨŜƁ ċȧm̃ėŕȧ %1 ẇȧŝ ḋıŝċǒńńėċṫėḋ________]</translation>
         </message>
@@ -26853,7 +26874,7 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>UVCDevices</name>
         <message>
-            <location filename="../src/VideoManager/UVC/UVCDevices.cc" line="97" />
+            <location filename="../src/VideoManager/UVC/UVCDevices.cc" line="94" />
             <source>Failed to get camera permission</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ġėṫ ċȧm̃ėŕȧ ṗėŕm̃ıŝŝıǒń_________]</translation>
         </message>
@@ -26894,165 +26915,165 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>UnitsSettings</name>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="13" />
-            <location filename="../src/Settings/UnitsSettings.cc" line="44" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="11" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="41" />
             <source>Feet</source>
             <translation>[Ƒėėṫ_]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="13" />
-            <location filename="../src/Settings/UnitsSettings.cc" line="44" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="11" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="41" />
             <source>Meters</source>
             <translation>[M̃ėṫėŕŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="18" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="15" />
             <source>Horizontal Distance</source>
             <translation>[Ħǒŕıżǒńṫȧĺ Ḋıŝṫȧńċė______]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="19" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="16" />
             <source>Display unit for horizontal distances and ranges.</source>
             <translation>[Ḋıŝṗĺȧẏ ũńıṫ ƒǒŕ ħǒŕıżǒńṫȧĺ ḋıŝṫȧńċėŝ ȧńḋ ŕȧńġėŝ._______________]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="49" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="45" />
             <source>Vertical Distance</source>
             <translation>[V̇ėŕṫıċȧĺ Ḋıŝṫȧńċė______]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="50" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="46" />
             <source>Display unit for altitudes and vertical heights.</source>
             <translation>[Ḋıŝṗĺȧẏ ũńıṫ ƒǒŕ ȧĺṫıṫũḋėŝ ȧńḋ v̇ėŕṫıċȧĺ ħėıġħṫŝ.______________]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="74" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="70" />
             <source>SquareFeet</source>
             <translation>[Ŝq̈ũȧŕėƑėėṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="74" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="70" />
             <source>SquareMeters</source>
             <translation>[Ŝq̈ũȧŕėM̃ėṫėŕŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="74" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="70" />
             <source>SquareKilometers</source>
             <translation>[Ŝq̈ũȧŕėĶıĺǒm̃ėṫėŕŝ______]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="74" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="70" />
             <source>Hectares</source>
             <translation>[Ħėċṫȧŕėŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="74" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="71" />
             <source>Acres</source>
             <translation>[Ȧċŕėŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="74" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="71" />
             <source>SquareMiles</source>
             <translation>[Ŝq̈ũȧŕėM̃ıĺėŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="84" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="77" />
             <source>Area</source>
             <translation>[Ȧŕėȧ_]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="85" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="78" />
             <source>Display unit for area measurements.</source>
             <translation>[Ḋıŝṗĺȧẏ ũńıṫ ƒǒŕ ȧŕėȧ m̃ėȧŝũŕėm̃ėńṫŝ.__________]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="110" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="103" />
             <source>Knots</source>
             <translation>[Ķńǒṫŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="119" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="109" />
             <source>Speed</source>
             <translation>[Ŝṗėėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="120" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="110" />
             <source>Display unit for speed and velocity values.</source>
             <translation>[Ḋıŝṗĺȧẏ ũńıṫ ƒǒŕ ŝṗėėḋ ȧńḋ v̇ėĺǒċıṫẏ v̇ȧĺũėŝ._____________]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="145" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="135" />
             <source>Celsius</source>
             <translation>[Ċėĺŝıũŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="145" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="135" />
             <source>Fahrenheit</source>
             <translation>[Ƒȧħŕėńħėıṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="149" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="139" />
             <source>Temperature</source>
             <translation>[Ṫėm̃ṗėŕȧṫũŕė____]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="150" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="140" />
             <source>Display unit for temperature readings.</source>
             <translation>[Ḋıŝṗĺȧẏ ũńıṫ ƒǒŕ ṫėm̃ṗėŕȧṫũŕė ŕėȧḋıńġŝ.____________]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="175" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="165" />
             <source>Grams</source>
             <translation>[Ġŕȧm̃ŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="175" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="165" />
             <source>Kilograms</source>
             <translation>[Ķıĺǒġŕȧm̃ŝ___]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="175" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="165" />
             <source>Ounces</source>
             <translation>[Ǒũńċėŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="175" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="165" />
             <source>Pounds</source>
             <translation>[Ṗǒũńḋŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="183" />
-            <location filename="../src/Settings/UnitsSettings.cc" line="184" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="170" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="171" />
             <source>Weight</source>
             <translation>[Ẇėıġħṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="208" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="195" />
             <source>Decimal Degrees</source>
             <translation>[Ḋėċım̃ȧĺ Ḋėġŕėėŝ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="208" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="195" />
             <source>Degrees Minutes Seconds</source>
             <translation>[Ḋėġŕėėŝ M̃ıńũṫėŝ Ŝėċǒńḋŝ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="208" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="195" />
             <source>UTM</source>
             <translation>[ŨṪM̃_]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="208" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="195" />
             <source>MGRS</source>
             <translation>[M̃ĠŔŜ_]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="216" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="200" />
             <source>Coordinates</source>
             <translation>[Ċǒǒŕḋıńȧṫėŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/UnitsSettings.cc" line="217" />
+            <location filename="../src/Settings/UnitsSettings.cc" line="201" />
             <source>Default format for entering and displaying coordinates.</source>
             <translation>[Ḋėƒȧũĺṫ ƒǒŕm̃ȧṫ ƒǒŕ ėńṫėŕıńġ ȧńḋ ḋıŝṗĺȧẏıńġ ċǒǒŕḋıńȧṫėŝ._________________]</translation>
         </message>
@@ -27148,17 +27169,17 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>VTOLLandingComplexItem</name>
         <message>
-            <location filename="../src/MissionManager/VTOLLandingComplexItem.h" line="29" />
+            <location filename="../src/MissionManager/VTOLLandingComplexItem.h" line="28" />
             <source>VTOL Landing</source>
             <translation>[V̇ṪǑĹ Ĺȧńḋıńġ____]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/VTOLLandingComplexItem.cc" line="54" />
+            <location filename="../src/MissionManager/VTOLLandingComplexItem.cc" line="56" />
             <source>Alternate Landing</source>
             <translation>[Ȧĺṫėŕńȧṫė Ĺȧńḋıńġ______]</translation>
         </message>
         <message>
-            <location filename="../src/MissionManager/VTOLLandingComplexItem.cc" line="81" />
+            <location filename="../src/MissionManager/VTOLLandingComplexItem.cc" line="82" />
             <source>%1 complex item version %2 not supported</source>
             <translation>[%1 ċǒm̃ṗĺėẋ ıṫėm̃ v̇ėŕŝıǒń %2 ńǒṫ ŝũṗṗǒŕṫėḋ__________]</translation>
         </message>
@@ -27263,153 +27284,155 @@ If a vehicle still has this key configured, you will no longer be able to commun
         </message>
     </context>
     <context>
-        <name>VTOLLandingPatternMapVisual</name>
-        <message>
-            <location filename="../src/PlanView/VTOLLandingPatternMapVisual.qml" line="224" />
-            <source>Loiter</source>
-            <translation>[Ĺǒıṫėŕ__]</translation>
-        </message>
-        <message>
-            <location filename="../src/PlanView/VTOLLandingPatternMapVisual.qml" line="224" />
-            <source>Approach</source>
-            <translation>[Ȧṗṗŕǒȧċħ___]</translation>
-        </message>
-        <message>
-            <location filename="../src/PlanView/VTOLLandingPatternMapVisual.qml" line="245" />
-            <source>Land</source>
-            <translation>[Ĺȧńḋ_]</translation>
-        </message>
-    </context>
-    <context>
         <name>Vehicle</name>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="1628" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="1622" />
             <source>Mission transfer failed. Error: %1</source>
             <translation>[M̃ıŝŝıǒń ṫŕȧńŝƒėŕ ƒȧıĺėḋ. Ėŕŕǒŕ: %1_________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="1634" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="1628" />
             <source>GeoFence transfer failed. Error: %1</source>
             <translation>[ĠėǒƑėńċė ṫŕȧńŝƒėŕ ƒȧıĺėḋ. Ėŕŕǒŕ: %1_________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="1640" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="1634" />
             <source>Rally Point transfer failed. Error: %1</source>
             <translation>[Ŕȧĺĺẏ Ṗǒıńṫ ṫŕȧńŝƒėŕ ƒȧıĺėḋ. Ėŕŕǒŕ: %1__________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="1180" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="1195" />
             <source>battery %1 level low</source>
             <translation>[ƀȧṫṫėŕẏ %1 ĺėv̇ėĺ ĺǒẇ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="1186" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="1201" />
             <source>battery %1 level is critical</source>
             <translation>[ƀȧṫṫėŕẏ %1 ĺėv̇ėĺ ıŝ ċŕıṫıċȧĺ________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="1192" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="1207" />
             <source>battery %1 level emergency</source>
             <translation>[ƀȧṫṫėŕẏ %1 ĺėv̇ėĺ ėm̃ėŕġėńċẏ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="1198" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="1213" />
             <source>battery %1 failed</source>
             <translation>[ƀȧṫṫėŕẏ %1 ƒȧıĺėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="1204" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="1219" />
             <source>battery %1 unhealthy</source>
             <translation>[ƀȧṫṫėŕẏ %1 ũńħėȧĺṫħẏ______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="1216" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="1231" />
             <source>warning</source>
             <translation>[ẇȧŕńıńġ__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="1984" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="1927" />
+            <source>New location is too far. Must be less than %1 %2.</source>
+            <translation>[Ńėẇ ĺǒċȧṫıǒń ıŝ ṫǒǒ ƒȧŕ. M̃ũŝṫ ƀė ĺėŝŝ ṫħȧń %1 %2.____________]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/Vehicle.cc" line="1966" />
             <source>Orbit mode not supported by Vehicle.</source>
             <translation>[Ǒŕƀıṫ m̃ǒḋė ńǒṫ ŝũṗṗǒŕṫėḋ ƀẏ V̇ėħıċĺė.__________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="2019" />
-            <location filename="../src/Vehicle/Vehicle.cc" line="2044" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="1996" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="2021" />
             <source>ROI mode not supported by Vehicle.</source>
             <translation>[ŔǑİ m̃ǒḋė ńǒṫ ŝũṗṗǒŕṫėḋ ƀẏ V̇ėħıċĺė.__________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="2088" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="2062" />
             <source>Pause not supported by vehicle.</source>
             <translation>[Ṗȧũŝė ńǒṫ ŝũṗṗǒŕṫėḋ ƀẏ v̇ėħıċĺė._________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="3555" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="2358" />
+            <source>Vehicle does not support rebooting into the ROM bootloader.</source>
+            <translation>[V̇ėħıċĺė ḋǒėŝ ńǒṫ ŝũṗṗǒŕṫ ŕėƀǒǒṫıńġ ıńṫǒ ṫħė ŔǑM̃ ƀǒǒṫĺǒȧḋėŕ.__________________]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/Vehicle.cc" line="2360" />
+            <source>Vehicle refused to reboot into the ROM bootloader (%1). It may be armed or running secure firmware.</source>
+            <translation>[V̇ėħıċĺė ŕėƒũŝėḋ ṫǒ ŕėƀǒǒṫ ıńṫǒ ṫħė ŔǑM̃ ƀǒǒṫĺǒȧḋėŕ (%1). İṫ m̃ȧẏ ƀė ȧŕm̃ėḋ ǒŕ ŕũńńıńġ ŝėċũŕė ƒıŕm̃ẇȧŕė.___________________________]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/Vehicle.cc" line="2378" />
+            <source>Disarm the vehicle before rebooting it into the ROM bootloader.</source>
+            <translation>[Ḋıŝȧŕm̃ ṫħė v̇ėħıċĺė ƀėƒǒŕė ŕėƀǒǒṫıńġ ıṫ ıńṫǒ ṫħė ŔǑM̃ ƀǒǒṫĺǒȧḋėŕ.___________________]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/Vehicle.cc" line="3531" />
             <source>Vehicle %1: </source>
             <translation>[V̇ėħıċĺė %1: __]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="2976" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="2984" />
             <source>minimum altitude</source>
             <translation>[m̃ıńım̃ũm̃ ȧĺṫıṫũḋė_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="2979" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="2987" />
             <source>maximum altitude</source>
             <translation>[m̃ȧẋım̃ũm̃ ȧĺṫıṫũḋė_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="2982" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="2990" />
             <source>boundary</source>
             <translation>[ƀǒũńḋȧŕẏ___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="2988" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="2996" />
             <source>fence breached</source>
             <translation>[ƒėńċė ƀŕėȧċħėḋ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="3286" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="3272" />
             <source>Waiting for previous operator control request</source>
             <translation>[Ẇȧıṫıńġ ƒǒŕ ṗŕėv̇ıǒũŝ ǒṗėŕȧṫǒŕ ċǒńṫŕǒĺ ŕėq̈ũėŝṫ______________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="3289" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="3275" />
             <source>No response to operator control request</source>
             <translation>[Ńǒ ŕėŝṗǒńŝė ṫǒ ǒṗėŕȧṫǒŕ ċǒńṫŕǒĺ ŕėq̈ũėŝṫ____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="1810" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="1795" />
             <source>Vehicle %1 </source>
             <translation>[V̇ėħıċĺė %1 __]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="2352" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="2313" />
             <source>Vehicle reboot failed.</source>
             <translation>[V̇ėħıċĺė ŕėƀǒǒṫ ƒȧıĺėḋ._______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="1820" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="1805" />
             <source>%1 %2 flight mode</source>
             <translation>[%1 %2 ƒĺıġħṫ m̃ǒḋė____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="1827" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="1812" />
             <source>armed</source>
             <translation>[ȧŕm̃ėḋ__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="1827" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="1812" />
             <source>disarmed</source>
             <translation>[ḋıŝȧŕm̃ėḋ___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="2078" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="2052" />
             <source>Change Heading not supported by Vehicle.</source>
             <translation>[Ċħȧńġė Ħėȧḋıńġ ńǒṫ ŝũṗṗǒŕṫėḋ ƀẏ V̇ėħıċĺė.____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/Vehicle.cc" line="2276" />
+            <location filename="../src/Vehicle/Vehicle.cc" line="2236" />
             <source>Bootloader flash succeeded</source>
             <translation>[Ɓǒǒṫĺǒȧḋėŕ ƒĺȧŝħ ŝũċċėėḋėḋ________]</translation>
         </message>
@@ -27417,47 +27440,47 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>Vehicle Class</name>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="231" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="225" />
             <source>Airship</source>
             <translation>[Ȧıŕŝħıṗ__]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="233" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="227" />
             <source>Fixed Wing</source>
             <translation>[Ƒıẋėḋ Ẇıńġ___]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="235" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="229" />
             <source>Rover-Boat</source>
             <translation>[Ŕǒv̇ėŕ-Ɓǒȧṫ___]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="237" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="231" />
             <source>Sub</source>
             <translation>[Ŝũƀ_]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="239" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="233" />
             <source>Spacecraft</source>
             <translation>[Ŝṗȧċėċŕȧƒṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="241" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="235" />
             <source>Multi-Rotor</source>
             <translation>[M̃ũĺṫı-Ŕǒṫǒŕ____]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="243" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="237" />
             <source>VTOL</source>
             <translation>[V̇ṪǑĹ_]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="245" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="239" />
             <source>Generic</source>
             <translation>[Ġėńėŕıċ__]</translation>
         </message>
         <message>
-            <location filename="../src/MAVLink/QGCMAVLink.cc" line="247" />
+            <location filename="../src/MAVLink/QGCMAVLink.cc" line="241" />
             <source>Unknown</source>
             <translation>[Ũńķńǒẇń__]</translation>
         </message>
@@ -27465,7 +27488,7 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>VehicleCameraControl</name>
         <message>
-            <location filename="../src/Camera/VehicleCameraControl.cc" line="554" />
+            <location filename="../src/Camera/VehicleCameraControl.cc" line="542" />
             <source>Timelapse photo capture is not supported on cameras without still capture capability</source>
             <translation>[Ṫım̃ėĺȧṗŝė ṗħǒṫǒ ċȧṗṫũŕė ıŝ ńǒṫ ŝũṗṗǒŕṫėḋ ǒń ċȧm̃ėŕȧŝ ẇıṫħǒũṫ ŝṫıĺĺ ċȧṗṫũŕė ċȧṗȧƀıĺıṫẏ__________________________]</translation>
         </message>
@@ -27488,62 +27511,62 @@ If a vehicle still has this key configured, you will no longer be able to commun
             <translation>[%1 ŝėṫũṗ m̃ũŝṫ ƀė ċǒm̃ṗĺėṫėḋ ṗŕıǒŕ ṫǒ %2 ŝėṫũṗ.___________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="299" />
-            <source>%1 does not currently support configuration of your vehicle. </source>
-            <translation>[%1 ḋǒėŝ ńǒṫ ċũŕŕėńṫĺẏ ŝũṗṗǒŕṫ ċǒńƒıġũŕȧṫıǒń ǒƒ ẏǒũŕ v̇ėħıċĺė. _________________]</translation>
-        </message>
-        <message>
-            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="320" />
+            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="319" />
             <source>Vehicle configuration pages will display after you connect your vehicle and parameters have been downloaded.</source>
             <translation>[V̇ėħıċĺė ċǒńƒıġũŕȧṫıǒń ṗȧġėŝ ẇıĺĺ ḋıŝṗĺȧẏ ȧƒṫėŕ ẏǒũ ċǒńńėċṫ ẏǒũŕ v̇ėħıċĺė ȧńḋ ṗȧŕȧm̃ėṫėŕŝ ħȧv̇ė ƀėėń ḋǒẇńĺǒȧḋėḋ._________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="322" />
+            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="321" />
             <source>Parameter download was skipped because the vehicle is armed. Configuration pages will be available after parameters are downloaded.</source>
             <translation>[Ṗȧŕȧm̃ėṫėŕ ḋǒẇńĺǒȧḋ ẇȧŝ ŝķıṗṗėḋ ƀėċȧũŝė ṫħė v̇ėħıċĺė ıŝ ȧŕm̃ėḋ. Ċǒńƒıġũŕȧṫıǒń ṗȧġėŝ ẇıĺĺ ƀė ȧv̇ȧıĺȧƀĺė ȧƒṫėŕ ṗȧŕȧm̃ėṫėŕŝ ȧŕė ḋǒẇńĺǒȧḋėḋ._______________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="423" />
+            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="422" />
             <source>Overview</source>
             <translation>[Ǒv̇ėŕv̇ıėẇ___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="323" />
+            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="322" />
             <source>Waiting for vehicle parameters to download…</source>
             <translation>[Ẇȧıṫıńġ ƒǒŕ v̇ėħıċĺė ṗȧŕȧm̃ėṫėŕŝ ṫǒ ḋǒẇńĺǒȧḋ…_____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="327" />
+            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="299" />
+            <source>%1 does not currently support configuration of your vehicle. If your vehicle is already configured you can still Fly.</source>
+            <translation>[%1 ḋǒėŝ ńǒṫ ċũŕŕėńṫĺẏ ŝũṗṗǒŕṫ ċǒńƒıġũŕȧṫıǒń ǒƒ ẏǒũŕ v̇ėħıċĺė. İƒ ẏǒũŕ v̇ėħıċĺė ıŝ ȧĺŕėȧḋẏ ċǒńƒıġũŕėḋ ẏǒũ ċȧń ŝṫıĺĺ Ƒĺẏ._________________________________]</translation>
+        </message>
+        <message>
+            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="326" />
             <source>Download Parameters</source>
             <translation>[Ḋǒẇńĺǒȧḋ Ṗȧŕȧm̃ėṫėŕŝ______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="349" />
+            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="348" />
             <source>Vehicle did not return the full parameter list. </source>
             <translation>[V̇ėħıċĺė ḋıḋ ńǒṫ ŕėṫũŕń ṫħė ƒũĺĺ ṗȧŕȧm̃ėṫėŕ ĺıŝṫ. ______________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="350" />
+            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="349" />
             <source>As a result, the configuration pages are not available.</source>
             <translation>[Ȧŝ ȧ ŕėŝũĺṫ, ṫħė ċǒńƒıġũŕȧṫıǒń ṗȧġėŝ ȧŕė ńǒṫ ȧv̇ȧıĺȧƀĺė.________________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="396" />
+            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="395" />
             <source>Search configuration...</source>
             <translation>[Ŝėȧŕċħ ċǒńƒıġũŕȧṫıǒń..._______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="573" />
+            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="572" />
             <source>Optical Flow</source>
             <translation>[Ǒṗṫıċȧĺ Ƒĺǒẇ____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="592" />
+            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="591" />
             <source>Parameters</source>
             <translation>[Ṗȧŕȧm̃ėṫėŕŝ____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="605" />
+            <location filename="../src/Vehicle/VehicleSetup/VehicleConfigView.qml" line="604" />
             <source>Firmware</source>
             <translation>[Ƒıŕm̃ẇȧŕė___]</translation>
         </message>
@@ -27551,42 +27574,42 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>VehicleGPSFactGroup</name>
         <message>
-            <location filename="../src/Vehicle/FactGroups/VehicleGPSFactGroup.cc" line="257" />
+            <location filename="../src/Vehicle/FactGroups/VehicleGPSFactGroup.cc" line="253" />
             <source>Incoming correction</source>
             <translation>[İńċǒm̃ıńġ ċǒŕŕėċṫıǒń______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/FactGroups/VehicleGPSFactGroup.cc" line="258" />
+            <location filename="../src/Vehicle/FactGroups/VehicleGPSFactGroup.cc" line="253" />
             <source>Configuration</source>
             <translation>[Ċǒńƒıġũŕȧṫıǒń_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/FactGroups/VehicleGPSFactGroup.cc" line="259" />
+            <location filename="../src/Vehicle/FactGroups/VehicleGPSFactGroup.cc" line="253" />
             <source>Software</source>
             <translation>[Ŝǒƒṫẇȧŕė___]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/FactGroups/VehicleGPSFactGroup.cc" line="260" />
+            <location filename="../src/Vehicle/FactGroups/VehicleGPSFactGroup.cc" line="253" />
             <source>Antenna</source>
             <translation>[Ȧńṫėńńȧ__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/FactGroups/VehicleGPSFactGroup.cc" line="261" />
+            <location filename="../src/Vehicle/FactGroups/VehicleGPSFactGroup.cc" line="254" />
             <source>Event congestion</source>
             <translation>[Ėv̇ėńṫ ċǒńġėŝṫıǒń_____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/FactGroups/VehicleGPSFactGroup.cc" line="262" />
+            <location filename="../src/Vehicle/FactGroups/VehicleGPSFactGroup.cc" line="254" />
             <source>CPU overload</source>
             <translation>[ĊṖŨ ǒv̇ėŕĺǒȧḋ____]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/FactGroups/VehicleGPSFactGroup.cc" line="263" />
+            <location filename="../src/Vehicle/FactGroups/VehicleGPSFactGroup.cc" line="254" />
             <source>Output congestion</source>
             <translation>[Ǒũṫṗũṫ ċǒńġėŝṫıǒń______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/FactGroups/VehicleGPSFactGroup.cc" line="275" />
+            <location filename="../src/Vehicle/FactGroups/VehicleGPSFactGroup.cc" line="266" />
             <source>Other (0x%1)</source>
             <translation>[Ǒṫħėŕ (0ẋ%1)__]</translation>
         </message>
@@ -27600,13 +27623,13 @@ If a vehicle still has this key configured, you will no longer be able to commun
         </message>
         <message>
             <location filename="../src/Vehicle/VehicleLinkManager.cc" line="69" />
-            <location filename="../src/Vehicle/VehicleLinkManager.cc" line="118" />
+            <location filename="../src/Vehicle/VehicleLinkManager.cc" line="116" />
             <source>primary</source>
             <translation>[ṗŕım̃ȧŕẏ__]</translation>
         </message>
         <message>
             <location filename="../src/Vehicle/VehicleLinkManager.cc" line="69" />
-            <location filename="../src/Vehicle/VehicleLinkManager.cc" line="118" />
+            <location filename="../src/Vehicle/VehicleLinkManager.cc" line="116" />
             <source>secondary</source>
             <translation>[ŝėċǒńḋȧŕẏ___]</translation>
         </message>
@@ -27621,32 +27644,24 @@ If a vehicle still has this key configured, you will no longer be able to commun
             <translation>[%1Ŝẇıṫċħıńġ ċǒm̃m̃ũńıċȧṫıǒń ṫǒ ńėẇ ṗŕım̃ȧŕẏ ĺıńķ_____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleLinkManager.cc" line="118" />
+            <location filename="../src/Vehicle/VehicleLinkManager.cc" line="116" />
             <source>%1Communication lost on %2 link.</source>
             <translation>[%1Ċǒm̃m̃ũńıċȧṫıǒń ĺǒŝṫ ǒń %2 ĺıńķ.________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleLinkManager.cc" line="129" />
+            <location filename="../src/Vehicle/VehicleLinkManager.cc" line="127" />
             <source>%1Switching communication to secondary link.</source>
             <translation>[%1Ŝẇıṫċħıńġ ċǒm̃m̃ũńıċȧṫıǒń ṫǒ ŝėċǒńḋȧŕẏ ĺıńķ._____________]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleLinkManager.cc" line="153" />
+            <location filename="../src/Vehicle/VehicleLinkManager.cc" line="151" />
             <source>%1Communication lost</source>
             <translation>[%1Ċǒm̃m̃ũńıċȧṫıǒń ĺǒŝṫ______]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleLinkManager.cc" line="412" />
+            <location filename="../src/Vehicle/VehicleLinkManager.cc" line="405" />
             <source>Comm Lost</source>
             <translation>[Ċǒm̃m̃ Ĺǒŝṫ___]</translation>
-        </message>
-    </context>
-    <context>
-        <name>VehicleMapItem</name>
-        <message>
-            <location filename="../src/FlightMap/MapItems/VehicleMapItem.qml" line="112" />
-            <source>Vehicle %1</source>
-            <translation>[V̇ėħıċĺė %1__]</translation>
         </message>
     </context>
     <context>
@@ -27683,12 +27698,12 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>VehicleSigningController</name>
         <message>
-            <location filename="../src/Vehicle/VehicleSigningController.cc" line="92" />
+            <location filename="../src/Vehicle/VehicleSigningController.cc" line="93" />
             <source>Vehicle %1: %2</source>
             <translation>[V̇ėħıċĺė %1: %2__]</translation>
         </message>
         <message>
-            <location filename="../src/Vehicle/VehicleSigningController.cc" line="170" />
+            <location filename="../src/Vehicle/VehicleSigningController.cc" line="164" />
             <source>Failed to transmit SETUP_SIGNING to vehicle</source>
             <translation>[Ƒȧıĺėḋ ṫǒ ṫŕȧńŝm̃ıṫ ŜĖṪŨṖ_ŜİĠŃİŃĠ ṫǒ v̇ėħıċĺė_____________]</translation>
         </message>
@@ -27888,12 +27903,12 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>VideoManager</name>
         <message>
-            <location filename="../src/VideoManager/VideoManager.cc" line="431" />
+            <location filename="../src/VideoManager/VideoManager.cc" line="422" />
             <source>Unable to save the photo. The save path must be specified in Settings.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝȧv̇ė ṫħė ṗħǒṫǒ. Ṫħė ŝȧv̇ė ṗȧṫħ m̃ũŝṫ ƀė ŝṗėċıƒıėḋ ıń Ŝėṫṫıńġŝ.____________________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/VideoManager.cc" line="451" />
+            <location filename="../src/VideoManager/VideoManager.cc" line="442" />
             <source>Unable to take a photo: no video is on display.</source>
             <translation>[Ũńȧƀĺė ṫǒ ṫȧķė ȧ ṗħǒṫǒ: ńǒ v̇ıḋėǒ ıŝ ǒń ḋıŝṗĺȧẏ._____________]</translation>
         </message>
@@ -27901,17 +27916,17 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>VideoReceiver</name>
         <message>
-            <location filename="../src/VideoManager/Receiver/VideoReceiver.cc" line="126" />
+            <location filename="../src/VideoManager/Receiver/VideoReceiver.cc" line="125" />
             <source>Unable to record video: the video stream is not active.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŕėċǒŕḋ v̇ıḋėǒ: ṫħė v̇ıḋėǒ ŝṫŕėȧm̃ ıŝ ńǒṫ ȧċṫıv̇ė._______________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/Receiver/VideoReceiver.cc" line="131" />
+            <location filename="../src/VideoManager/Receiver/VideoReceiver.cc" line="130" />
             <source>Unable to record video: no file name.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŕėċǒŕḋ v̇ıḋėǒ: ńǒ ƒıĺė ńȧm̃ė.__________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/Receiver/VideoReceiver.cc" line="174" />
+            <location filename="../src/VideoManager/Receiver/VideoReceiver.cc" line="173" />
             <source>Unable to save the photo %1.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŝȧv̇ė ṫħė ṗħǒṫǒ %1._______]</translation>
         </message>
@@ -27919,32 +27934,32 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>VideoRecordingService</name>
         <message>
-            <location filename="../src/VideoManager/Recording/VideoRecordingService.cc" line="111" />
+            <location filename="../src/VideoManager/Recording/VideoRecordingService.cc" line="110" />
             <source>Video recording %1 failed: %2</source>
             <translation>[V̇ıḋėǒ ŕėċǒŕḋıńġ %1 ƒȧıĺėḋ: %2_______]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/Recording/VideoRecordingService.cc" line="160" />
+            <location filename="../src/VideoManager/Recording/VideoRecordingService.cc" line="157" />
             <source>Video recording stopped: less than %1 MB free in %2</source>
             <translation>[V̇ıḋėǒ ŕėċǒŕḋıńġ ŝṫǒṗṗėḋ: ĺėŝŝ ṫħȧń %1 M̃Ɓ ƒŕėė ıń %2_____________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/Recording/VideoRecordingService.cc" line="192" />
+            <location filename="../src/VideoManager/Recording/VideoRecordingService.cc" line="189" />
             <source>Invalid video format defined.</source>
             <translation>[İńv̇ȧĺıḋ v̇ıḋėǒ ƒǒŕm̃ȧṫ ḋėƒıńėḋ._________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/Recording/VideoRecordingService.cc" line="203" />
+            <location filename="../src/VideoManager/Recording/VideoRecordingService.cc" line="199" />
             <source>Unable to record video. Video save path must be specified in Settings.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŕėċǒŕḋ v̇ıḋėǒ. V̇ıḋėǒ ŝȧv̇ė ṗȧṫħ m̃ũŝṫ ƀė ŝṗėċıƒıėḋ ıń Ŝėṫṫıńġŝ.____________________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/Recording/VideoRecordingService.cc" line="214" />
+            <location filename="../src/VideoManager/Recording/VideoRecordingService.cc" line="210" />
             <source>Unable to record video: no video stream is active.</source>
             <translation>[Ũńȧƀĺė ṫǒ ŕėċǒŕḋ v̇ıḋėǒ: ńǒ v̇ıḋėǒ ŝṫŕėȧm̃ ıŝ ȧċṫıv̇ė.______________]</translation>
         </message>
         <message>
-            <location filename="../src/VideoManager/Recording/VideoRecordingService.cc" line="237" />
+            <location filename="../src/VideoManager/Recording/VideoRecordingService.cc" line="232" />
             <source>Unable to record video: less than %1 MB free in %2</source>
             <translation>[Ũńȧƀĺė ṫǒ ŕėċǒŕḋ v̇ıḋėǒ: ĺėŝŝ ṫħȧń %1 M̃Ɓ ƒŕėė ıń %2____________]</translation>
         </message>
@@ -28016,88 +28031,88 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>VideoSettings</name>
         <message>
-            <location filename="../src/Settings/VideoSettings.h" line="130" />
+            <location filename="../src/Settings/VideoSettings.h" line="134" />
             <source>Video Stream Disabled</source>
             <translation>[V̇ıḋėǒ Ŝṫŕėȧm̃ Ḋıŝȧƀĺėḋ_______]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/VideoSettings.h" line="131" />
+            <location filename="../src/Settings/VideoSettings.h" line="135" />
             <source>RTSP Video Stream</source>
             <translation>[ŔṪŜṖ V̇ıḋėǒ Ŝṫŕėȧm̃_____]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/VideoSettings.h" line="132" />
+            <location filename="../src/Settings/VideoSettings.h" line="136" />
             <source>UDP h.264 Video Stream</source>
             <translation>[ŨḊṖ ħ.264 V̇ıḋėǒ Ŝṫŕėȧm̃_____]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/VideoSettings.h" line="133" />
+            <location filename="../src/Settings/VideoSettings.h" line="137" />
             <source>UDP h.265 Video Stream</source>
             <translation>[ŨḊṖ ħ.265 V̇ıḋėǒ Ŝṫŕėȧm̃_____]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/VideoSettings.h" line="134" />
+            <location filename="../src/Settings/VideoSettings.h" line="138" />
             <source>TCP-MPEG2 Video Stream</source>
             <translation>[ṪĊṖ-M̃ṖĖĠ2 V̇ıḋėǒ Ŝṫŕėȧm̃______]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/VideoSettings.h" line="135" />
+            <location filename="../src/Settings/VideoSettings.h" line="139" />
             <source>MPEG-TS Video Stream</source>
             <translation>[M̃ṖĖĠ-ṪŜ V̇ıḋėǒ Ŝṫŕėȧm̃______]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/VideoSettings.h" line="138" />
+            <location filename="../src/Settings/VideoSettings.h" line="142" />
             <source>3DR Solo (requires restart)</source>
             <translation>[3ḊŔ Ŝǒĺǒ (ŕėq̈ũıŕėŝ ŕėŝṫȧŕṫ)_______]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/VideoSettings.h" line="139" />
+            <location filename="../src/Settings/VideoSettings.h" line="143" />
             <source>Parrot Discovery</source>
             <translation>[Ṗȧŕŕǒṫ Ḋıŝċǒv̇ėŕẏ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/VideoSettings.h" line="140" />
+            <location filename="../src/Settings/VideoSettings.h" line="144" />
             <source>Yuneec Mantis G</source>
             <translation>[Ẏũńėėċ M̃ȧńṫıŝ Ġ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/VideoSettings.h" line="141" />
+            <location filename="../src/Settings/VideoSettings.h" line="145" />
             <source>Herelink AirUnit</source>
             <translation>[Ħėŕėĺıńķ ȦıŕŨńıṫ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/VideoSettings.h" line="142" />
+            <location filename="../src/Settings/VideoSettings.h" line="146" />
             <source>Herelink Hotspot</source>
             <translation>[Ħėŕėĺıńķ Ħǒṫŝṗǒṫ_____]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/VideoSettings.cc" line="38" />
+            <location filename="../src/Settings/VideoSettings.cc" line="37" />
             <source>FFmpeg (experimental)</source>
             <translation>[ƑƑm̃ṗėġ (ėẋṗėŕım̃ėńṫȧĺ)______]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/VideoSettings.cc" line="79" />
+            <location filename="../src/Settings/VideoSettings.cc" line="78" />
             <source>None</source>
             <translation>[Ńǒńė_]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/VideoSettings.cc" line="90" />
+            <location filename="../src/Settings/VideoSettings.cc" line="88" />
             <source>%1 (not connected)</source>
             <translation>[%1 (ńǒṫ ċǒńńėċṫėḋ)____]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/VideoSettings.cc" line="102" />
-            <location filename="../src/Settings/VideoSettings.cc" line="114" />
+            <location filename="../src/Settings/VideoSettings.cc" line="100" />
+            <location filename="../src/Settings/VideoSettings.cc" line="111" />
             <source>Auto</source>
             <translation>[Ȧũṫǒ_]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/VideoSettings.cc" line="108" />
+            <location filename="../src/Settings/VideoSettings.cc" line="105" />
             <source>%1 (not offered)</source>
             <translation>[%1 (ńǒṫ ǒƒƒėŕėḋ)____]</translation>
         </message>
         <message>
-            <location filename="../src/Settings/VideoSettings.cc" line="120" />
+            <location filename="../src/Settings/VideoSettings.cc" line="116" />
             <source>%1 (not available)</source>
             <translation>[%1 (ńǒṫ ȧv̇ȧıĺȧƀĺė)____]</translation>
         </message>
@@ -28207,6 +28222,11 @@ If a vehicle still has this key configured, you will no longer be able to commun
             <location filename="../src/VideoManager/Qml/VideoStreamSettingsGroup.qml" line="28" />
             <source>RTP jitter latency</source>
             <translation>[ŔṪṖ ĵıṫṫėŕ ĺȧṫėńċẏ______]</translation>
+        </message>
+        <message>
+            <location filename="../src/VideoManager/Qml/VideoStreamSettingsGroup.qml" line="37" />
+            <source>Play Audio (RTSP)</source>
+            <translation>[Ṗĺȧẏ Ȧũḋıǒ (ŔṪŜṖ)_____]</translation>
         </message>
     </context>
     <context>
@@ -28486,182 +28506,182 @@ If a vehicle still has this key configured, you will no longer be able to commun
     <context>
         <name>main</name>
         <message>
-            <location filename="../src/Utilities/Platform/Platform.cc" line="436" />
+            <location filename="../src/Utilities/Platform/Platform.cc" line="425" />
             <source>You are running %1 as root. You should not do this since it will cause other issues with %1. %1 will now exit.</source>
             <translation>[Ẏǒũ ȧŕė ŕũńńıńġ %1 ȧŝ ŕǒǒṫ. Ẏǒũ ŝħǒũĺḋ ńǒṫ ḋǒ ṫħıŝ ŝıńċė ıṫ ẇıĺĺ ċȧũŝė ǒṫħėŕ ıŝŝũėŝ ẇıṫħ %1. %1 ẇıĺĺ ńǒẇ ėẋıṫ.____________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/Platform/Platform.cc" line="448" />
+            <location filename="../src/Utilities/Platform/Platform.cc" line="440" />
             <source>A second instance of %1 is already running. Please close the other instance and try again.</source>
             <translation>[Ȧ ŝėċǒńḋ ıńŝṫȧńċė ǒƒ %1 ıŝ ȧĺŕėȧḋẏ ŕũńńıńġ. Ṗĺėȧŝė ċĺǒŝė ṫħė ǒṫħėŕ ıńŝṫȧńċė ȧńḋ ṫŕẏ ȧġȧıń._________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="143" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="141" />
             <source>MAVLink GCS system id.</source>
             <translation>[M̃ȦV̇Ĺıńķ ĠĊŜ ŝẏŝṫėm̃ ıḋ.______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="144" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="141" />
             <source>id</source>
             <translation>[ıḋ_]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="149" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="144" />
             <source>Clear stored application settings.</source>
             <translation>[Ċĺėȧŕ ŝṫǒŕėḋ ȧṗṗĺıċȧṫıǒń ŝėṫṫıńġŝ.__________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="154" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="147" />
             <source>Clear parameter and airframe caches.</source>
             <translation>[Ċĺėȧŕ ṗȧŕȧm̃ėṫėŕ ȧńḋ ȧıŕƒŕȧm̃ė ċȧċħėŝ.___________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="159" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="151" />
             <source>Enable logging with optional rules string.</source>
             <translation>[Ėńȧƀĺė ĺǒġġıńġ ẇıṫħ ǒṗṫıǒńȧĺ ŕũĺėŝ ŝṫŕıńġ._____________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="160" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="151" />
             <source>rules</source>
             <translation>[ŕũĺėŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="165" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="154" />
             <source>Log to console.</source>
             <translation>[Ĺǒġ ṫǒ ċǒńŝǒĺė.____]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="170" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="157" />
             <source>Initialize subsystems and exit.</source>
             <translation>[İńıṫıȧĺıżė ŝũƀŝẏŝṫėm̃ŝ ȧńḋ ėẋıṫ._________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="177" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="163" />
             <source>Run unit tests (optional filter value).</source>
             <translation>[Ŕũń ũńıṫ ṫėŝṫŝ (ǒṗṫıǒńȧĺ ƒıĺṫėŕ v̇ȧĺũė).___________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="178" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="163" />
             <source>filter</source>
             <translation>[ƒıĺṫėŕ__]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="183" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="167" />
             <source>Stress unit tests.</source>
             <translation>[Ŝṫŕėŝŝ ũńıṫ ṫėŝṫŝ._____]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="184" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="167" />
             <source>count</source>
             <translation>[ċǒũńṫ__]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="189" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="171" />
             <source>Output test results to file (JUnit XML format).</source>
             <translation>[Ǒũṫṗũṫ ṫėŝṫ ŕėŝũĺṫŝ ṫǒ ƒıĺė (ĴŨńıṫ ẊM̃Ĺ ƒǒŕm̃ȧṫ)._____________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="190" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="171" />
             <source>file</source>
             <translation>[ƒıĺė_]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="195" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="174" />
             <source>Run one shard of a single test's functions (1-based index/count).</source>
             <translation>[Ŕũń ǒńė ŝħȧŕḋ ǒƒ ȧ ŝıńġĺė ṫėŝṫ'ŝ ƒũńċṫıǒńŝ (1-ƀȧŝėḋ ıńḋėẋ/ċǒũńṫ)._________________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="196" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="175" />
             <source>index/count</source>
             <translation>[ıńḋėẋ/ċǒũńṫ____]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="201" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="179" />
             <source>Filter tests by label (unit, integration, vehicle, missionmanager, etc.).</source>
             <translation>[Ƒıĺṫėŕ ṫėŝṫŝ ƀẏ ĺȧƀėĺ (ũńıṫ, ıńṫėġŕȧṫıǒń, v̇ėħıċĺė, m̃ıŝŝıǒńm̃ȧńȧġėŕ, ėṫċ.).____________________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="202" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="180" />
             <source>labels</source>
             <translation>[ĺȧƀėĺŝ__]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="207" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="183" />
             <source>List available unit tests and exit.</source>
             <translation>[Ĺıŝṫ ȧv̇ȧıĺȧƀĺė ũńıṫ ṫėŝṫŝ ȧńḋ ėẋıṫ.__________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="212" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="186" />
             <source>Show test windows on screen instead of running offscreen.</source>
             <translation>[Ŝħǒẇ ṫėŝṫ ẇıńḋǒẇŝ ǒń ŝċŕėėń ıńŝṫėȧḋ ǒƒ ŕũńńıńġ ǒƒƒŝċŕėėń._________________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="220" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="192" />
             <source>Run with mobile-style UI.</source>
             <translation>[Ŕũń ẇıṫħ m̃ǒƀıĺė-ŝṫẏĺė Ũİ._______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="225" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="195" />
             <source>Bypass single-instance guard.</source>
             <translation>[Ɓẏṗȧŝŝ ŝıńġĺė-ıńŝṫȧńċė ġũȧŕḋ._________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="232" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="201" />
             <source>Force software rendering.</source>
             <translation>[Ƒǒŕċė ŝǒƒṫẇȧŕė ŕėńḋėŕıńġ.________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="262" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="226" />
             <source>--unittest/--unittest-stress/--unittest-output/--unittest-shard/--list-tests options are only available in unittest builds.</source>
             <translation>[--ũńıṫṫėŝṫ/--ũńıṫṫėŝṫ-ŝṫŕėŝŝ/--ũńıṫṫėŝṫ-ǒũṫṗũṫ/--ũńıṫṫėŝṫ-ŝħȧŕḋ/--ĺıŝṫ-ṫėŝṫŝ ǒṗṫıǒńŝ ȧŕė ǒńĺẏ ȧv̇ȧıĺȧƀĺė ıń ũńıṫṫėŝṫ ƀũıĺḋŝ.__________________________________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="286" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="249" />
             <source>--no-windows-assert-ui is only supported on Windows.</source>
             <translation>[--ńǒ-ẇıńḋǒẇŝ-ȧŝŝėŕṫ-ũı ıŝ ǒńĺẏ ŝũṗṗǒŕṫėḋ ǒń Ẇıńḋǒẇŝ.______________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="342" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="300" />
             <source>Invalid System ID (must be 1-4294967295): %1</source>
             <translation>[İńv̇ȧĺıḋ Ŝẏŝṫėm̃ İḊ (m̃ũŝṫ ƀė 1-4294967295): %1_______]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="405" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="361" />
             <source>Invalid unit test shard (expected &lt;index&gt;/&lt;count&gt; with 1 &lt;= index &lt;= count): %1</source>
             <translation>[İńv̇ȧĺıḋ ũńıṫ ṫėŝṫ ŝħȧŕḋ (ėẋṗėċṫėḋ &lt;index&gt;/&lt;count&gt; ẇıṫħ 1 &lt;= ıńḋėẋ &lt;= ċǒũńṫ): %1__________________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="414" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="367" />
             <source>--unittest-shard requires exactly one --unittest:&lt;name&gt;.</source>
             <translation>[--ũńıṫṫėŝṫ-ŝħȧŕḋ ŕėq̈ũıŕėŝ ėẋȧċṫĺẏ ǒńė --ũńıṫṫėŝṫ:&lt;name&gt;._______________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="240" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="207" />
             <source>Disable Windows assert dialog boxes.</source>
             <translation>[Ḋıŝȧƀĺė Ẇıńḋǒẇŝ ȧŝŝėŕṫ ḋıȧĺǒġ ƀǒẋėŝ.___________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="275" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="239" />
             <source>--fake-mobile/--allow-multiple are not supported on mobile platforms.</source>
             <translation>[--ƒȧķė-m̃ǒƀıĺė/--ȧĺĺǒẇ-m̃ũĺṫıṗĺė ȧŕė ńǒṫ ŝũṗṗǒŕṫėḋ ǒń m̃ǒƀıĺė ṗĺȧṫƒǒŕm̃ŝ.___________________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="297" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="259" />
             <source>--swrast is only supported on Windows and macOS.</source>
             <translation>[--ŝẇŕȧŝṫ ıŝ ǒńĺẏ ŝũṗṗǒŕṫėḋ ǒń Ẇıńḋǒẇŝ ȧńḋ m̃ȧċǑŜ._____________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="306" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="267" />
             <source>Unknown options: %1</source>
             <translation>[Ũńķńǒẇń ǒṗṫıǒńŝ: %1_____]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="316" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="276" />
             <source>Unexpected positional arguments: %1</source>
             <translation>[Ũńėẋṗėċṫėḋ ṗǒŝıṫıǒńȧĺ ȧŕġũm̃ėńṫŝ: %1__________]</translation>
         </message>
         <message>
-            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="384" />
+            <location filename="../src/Utilities/QGCCommandLineParser.cc" line="342" />
             <source>Invalid stress test count (must be &gt; 0): %1</source>
             <translation>[İńv̇ȧĺıḋ ŝṫŕėŝŝ ṫėŝṫ ċǒũńṫ (m̃ũŝṫ ƀė &gt; 0): %1__________]</translation>
         </message>
