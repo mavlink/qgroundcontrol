@@ -37,3 +37,15 @@ _QGroundContro&#x6C;_&#xC740; SiK 라디오 및 PX4 Flow 기기용 펌웨어도 
 
 펌웨어의 업로드가 완료되면, 장치가 재부팅되고 다시 연결됩니다.
 다음으로 [기체 프레임](../setup_view/airframe.md)을 지정하여야 합니다(그리고 센서, 라디오 등).
+
+## Connected Vehicle Actions
+
+When a vehicle is connected, an **Advanced** checkbox is shown at the top of the _Firmware_ page.
+Checking it shows actions that are sent to the connected vehicle over MAVLink (they do not use the port selected for flashing).
+The page shows which vehicle and link they will act on.
+
+- **Reboot to ROM Bootloader**: Reboots the flight controller into its processor's ROM bootloader (for example, STM32 USB DFU), so that vendor tools can rewrite all of its flash, including the flight stack's own bootloader.
+  The vehicle must be disarmed.
+  The flight controller stays in the ROM bootloader, with no MAVLink connection, until it is power cycled.
+  Firmware may refuse the request, for example if it is running secure (signed) firmware or does not support the action.
+- **Flash ChibiOS Bootloader** (ArduPilot only): Asks the vehicle to rewrite its bootloader with the one included in the running firmware.
