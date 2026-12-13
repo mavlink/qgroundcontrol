@@ -12,4 +12,9 @@ private slots:
     void _arduSubHasNoRtlFlightMode();
     void _apmSplineWaypointOnlyForMultiRotor_data();
     void _apmSplineWaypointOnlyForMultiRotor();
+    void _pressureOffsetRepresentativeValues_data();
+    void _pressureOffsetRepresentativeValues();
+    void _temperatureAdjustedOffsetRepresentativeValues_data();
+    void _temperatureAdjustedOffsetRepresentativeValues();
+    void _pressureOffsetMonotonic();
 };
