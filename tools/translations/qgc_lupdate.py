@@ -29,6 +29,7 @@ _TR_NO_CONTEXT_MARKER = "tr() cannot be called without context"
 _NO_QOBJECT_MARKER = "lacks Q_OBJECT macro"
 _TR_ON_OBJECT_MARKER = "Cannot invoke tr() like this"
 _TS_FILE = Path("translations/qgc.ts")
+_ENGLISH_TS_FILE = Path("translations/qgc_source_en.ts")
 
 
 def resolve_lupdate() -> Path:
@@ -73,11 +74,14 @@ def collect_lupdate_errors(output: str) -> list[str]:
     return errors
 
 
-def run_lupdate(lupdate: Path, ts_file: Path = _TS_FILE) -> str:
+def run_lupdate(lupdate: Path, ts_file: Path = _TS_FILE, *, plural_only: bool = False) -> str:
     """Run lupdate against src/ into ts_file, return combined stdout+stderr."""
     print(f"Using lupdate: {lupdate}")
+    command = [str(lupdate), "src", "-ts", str(ts_file), "-no-obsolete"]
+    if plural_only:
+        command.append("-pluralonly")
     result = subprocess.run(
-        [str(lupdate), "src", "-ts", str(ts_file), "-no-obsolete"],
+        command,
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -107,17 +111,19 @@ def main() -> int:
         return 1
 
     try:
+        outputs: list[str] = []
         if args.check:
             # lupdate has no dry run, so it extracts into a scratch catalog.
             with tempfile.TemporaryDirectory(prefix="qgc-lupdate-") as scratch_dir:
-                output = run_lupdate(lupdate, Path(scratch_dir) / _TS_FILE.name)
+                outputs.append(run_lupdate(lupdate, Path(scratch_dir) / _TS_FILE.name))
         else:
-            output = run_lupdate(lupdate)
+            outputs.append(run_lupdate(lupdate))
+            outputs.append(run_lupdate(lupdate, _ENGLISH_TS_FILE, plural_only=True))
     except subprocess.CalledProcessError as e:
         print(f"Error: lupdate failed with exit code {e.returncode}", file=sys.stderr)
         return 1
 
-    if errors := collect_lupdate_errors(output):
+    if errors := [error for output in outputs for error in collect_lupdate_errors(output)]:
         print("", file=sys.stderr)
         for block in errors:
             print(block, file=sys.stderr)
