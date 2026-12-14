@@ -18,6 +18,7 @@ qt_add_qml_module(
     QML_FILES
         CorrectionsStatus.qml
         GcsPositionStatus.qml
+        GPSBaseSites.qml
         GPSField.qml
         GPSNoteLabel.qml
         GPSReceiverSerialPort.qml

@@ -58,9 +58,9 @@ public:
 
     PositionManager* positionManager() const { return _positionManager; }
 
-    /// Stores the receiver's current position and accuracy as the fixed base position for a later connection.
+    /// Stores the receiver's current position and accuracy as the fixed base position for a later connection and optionally as a named site.
     /// Returns false if there is no completed position, a save is in progress or the settings did not retain the values.
-    Q_INVOKABLE bool saveCurrentBasePosition();
+    Q_INVOKABLE bool saveCurrentBasePosition(const QString& siteName = {});
 
 private:
     /// Supplies NTRIP's GGA positions from the active vehicle, the local receiver and the ground station. Must precede

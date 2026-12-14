@@ -95,6 +95,21 @@ Select **Fixed position** to start the base from the saved position next time.
 The values persist across QGC reboots until they are changed.
 :::
 
+#### Saved base sites
+
+If you use a base at several locations, save each one under a name.
+A site includes latitude, longitude, WGS84 ellipsoid height and accuracy.
+You can keep up to 50 sites with names of up to 64 characters.
+
+- After a survey, enter an optional **Site name** before selecting **Save Survey Position**.
+  Leave the name blank to update only the fixed position.
+- To save coordinates you entered, select **Fixed position**, enter a name and select **Save Site**.
+  Using an existing name replaces that site's coordinates.
+- To return to a site, disconnect the receiver, select **Fixed position**, choose a site and select **Use Site**.
+  Check the coordinates before reconnecting. Selecting a name alone leaves the fixed position unchanged.
+- To remove a site, choose **Delete Site**, then **Confirm Delete**.
+  Removing a site keeps the current fixed position and any active connection.
+
 ### Passive Receiver {#passive}
 
 An external GNSS receiver connected over serial, TCP or UDP can provide the ground station position.

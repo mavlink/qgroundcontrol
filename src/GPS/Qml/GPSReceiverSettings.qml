@@ -274,6 +274,12 @@ QGCGroupBox {
         }
     }
 
+    GPSBaseSites {
+        settings: root.settings
+        editable: root._editable
+        visible: root.baseMode === BaseModeDefinition.BaseFixed && root.presentation.rtkBase
+    }
+
     SwitchField {
         fact: root.settings.compactRtcmCorrections
         note: root.settings.compactRtcmCorrections.shortDescription

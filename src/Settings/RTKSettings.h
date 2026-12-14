@@ -1,6 +1,8 @@
 #pragma once
 
-#include <QObject>
+#include <QtCore/QList>
+#include <QtCore/QObject>
+#include <QtCore/QStringList>
 #include <QtQmlIntegration/QtQmlIntegration>
 
 #include "SettingsGroup.h"
@@ -26,11 +28,28 @@ private:
     {}
 };
 
+/// A WGS84 position in degrees with ellipsoid height and accuracy in meters.
+struct RTKBaseSite
+{
+    QString name;
+    double latitude = 0.;
+    double longitude = 0.;
+    double altitude = 0.;
+    double accuracy = 0.;
+
+    bool operator==(const RTKBaseSite&) const = default;
+};
+
 class RTKSettings : public SettingsGroup
 {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("")
+
+    // clang-format off
+    Q_PROPERTY(QStringList baseSiteNames READ baseSiteNames NOTIFY baseSitesChanged FINAL)
+    // clang-format on
+
 public:
     RTKSettings(QObject* parent = nullptr);
 
@@ -50,6 +69,24 @@ public:
         Udp = 2,
     };
     Q_ENUM(ConnectionType)
+
+    enum BaseSiteLimit : int
+    {
+        MaxBaseSites = 50,
+        MaxBaseSiteNameLength = 64,
+    };
+    Q_ENUM(BaseSiteLimit)
+
+    QList<RTKBaseSite> baseSites() const { return _baseSites; }
+
+    QStringList baseSiteNames() const;
+
+    /// Apply the position to the next connection and optionally keep a named copy.
+    bool setFixedBasePosition(RTKBaseSite site);
+    bool saveBaseSite(RTKBaseSite site);
+    Q_INVOKABLE bool saveFixedBasePositionAsSite(const QString& siteName);
+    Q_INVOKABLE bool useBaseSite(const QString& siteName);
+    Q_INVOKABLE bool removeBaseSite(const QString& siteName);
 
     DEFINE_SETTING_NAME_GROUP()
     DEFINE_SETTINGFACT(receiverRole)
@@ -72,4 +109,15 @@ public:
     DEFINE_SETTINGFACT(fixedBasePositionAltitude)
     DEFINE_SETTINGFACT(fixedBasePositionAccuracy)
     DEFINE_SETTINGFACT(compactRtcmCorrections)
+    DEFINE_SETTINGFACT(savedBaseSites)
+
+signals:
+    void baseSitesChanged();
+
+private:
+    void _loadBaseSites();
+    bool _writeBasePosition(const RTKBaseSite* position, const QList<RTKBaseSite>* sites);
+
+    QList<RTKBaseSite> _baseSites;
+    bool _writingBasePosition = false;
 };

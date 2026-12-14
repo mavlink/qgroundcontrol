@@ -35,6 +35,7 @@ struct RTKSettingsFixture
         saved.setFactValue(settings->useFixedBasePosition(), 0);
         saved.setFactValue(settings->serialDevice(), QStringLiteral("/test/receiver"));
         saved.setFactValue(settings->serialBaudRate(), 115200);
+        saved.setFactValue(settings->savedBaseSites(), QString());
         saved.setFactValue(settings->fixedBasePositionLatitude(), 0);
         saved.setFactValue(settings->fixedBasePositionLongitude(), 0);
         saved.setFactValue(settings->fixedBasePositionAltitude(), 0);
