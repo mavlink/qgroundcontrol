@@ -36,6 +36,22 @@ using QuectelCodec::number;
 using QuectelCodec::readback;
 using QuectelCodec::rejected;
 
+struct SurveyEpoch
+{
+    unsigned tow;
+    unsigned observations;
+    uint64_t receivedUs;
+
+    bool plausibleAfter(const SurveyEpoch& earlier) const
+    {
+        // One observation per fix at most. Allow one fix interval of delivery jitter across the link.
+        const auto elapsed = MonotonicClock::age(earlier.receivedUs, receivedUs);
+        const unsigned advanceMs = (tow + GPSTime::WEEK_MS - earlier.tow) % GPSTime::WEEK_MS;
+        return elapsed && std::chrono::milliseconds(advanceMs) <= *elapsed + std::chrono::milliseconds(Plan::FIX_INTERVAL_MS) &&
+            observations <= earlier.observations + advanceMs / Plan::FIX_INTERVAL_MS;
+    }
+};
+
 /// Configures an LG290P(03) as an RTK base: finds it at one of Plan::BAUD_RATES, or at the rate configure() gets when
 /// nonzero, which then reports the rate found. The receiver must run the requested role and base from its saved
 /// settings, verified after a restart; with consent to persistent changes, what differs is written, saved and
@@ -112,6 +128,7 @@ private:
     void _expire(GPSDecodeContext& context) override;
     GPSReceiveUpdates _decodeLine(std::string_view line, GPSDecodeContext& context) override;
     bool _handleSurvey(std::string_view body, GPSDecodeContext& context);
+    bool _confirmCompletion(const SurveyEpoch& epoch, const GPSProtocolMath::Ecef& position);
     void _revokeSurvey(GPSDecodeContext& context);
     void _publishSurvey(GPSDecodeContext& context);
 
@@ -122,11 +139,11 @@ private:
     QByteArray _firmware;
     struct Completion
     {
-        unsigned tow;
-        uint64_t receivedUs;
+        SurveyEpoch epoch;
         GPSProtocolMath::Ecef position;
     };
     std::optional<Completion> _pendingCompletion = std::nullopt;
+    std::optional<SurveyEpoch> _rollbackEpoch = std::nullopt;
     std::optional<unsigned> _preBootTow = std::nullopt;
     std::optional<unsigned> _lastTow;
     std::optional<GPSSurveyReport> _survey;
@@ -496,6 +513,7 @@ void Protocol::_stop(GPSDecodeContext& context)
 
 void Protocol::_startAttempt(GPSStreamDemux& stream)
 {
+    _rollbackEpoch.reset();
     _preBootTow.reset();
     _lastTow.reset();
     _survey.reset();
@@ -571,6 +589,7 @@ GPSReceiveUpdates Protocol::_decodeLine(std::string_view line, GPSDecodeContext&
                 if (_phase == SurveyPhase::AwaitingBoot) {
                     // The receiver can resolve a different time after boot. Keep the old epoch only as a replay guard.
                     _preBootTow = std::exchange(_lastTow, std::nullopt);
+                    _rollbackEpoch.reset();
                     _phase = SurveyPhase::Verifying;
                 }
             } else if (!_expectingBoot && (_ready || _phase != SurveyPhase::Off)) {
@@ -612,6 +631,29 @@ void Protocol::_publishSurvey(GPSDecodeContext& context)
     }
 }
 
+bool Protocol::_confirmCompletion(const SurveyEpoch& epoch, const GPSProtocolMath::Ecef& position)
+{
+    if (_pendingCompletion) {
+        const auto& previous = _pendingCompletion->epoch;
+        // Expiry or a position change invalidates the evidence, not the ordering of the candidate epochs.
+        if (!GPSTime::towAdvances(epoch.tow, previous.tow)) {
+            return false;
+        }
+        if (MonotonicClock::withinAge(previous.receivedUs, epoch.receivedUs, STATUS_MAX_AGE)) {
+            if (epoch.receivedUs <= previous.receivedUs || !epoch.plausibleAfter(previous)) {
+                return false;
+            }
+            if (GPSProtocolMath::distance(position, _pendingCompletion->position) <= 0.001) {
+                return true;
+            }
+        }
+    }
+    // Only an initial no-survey report can precede this candidate. Its expiry must not clear the candidate.
+    _survey.reset();
+    _pendingCompletion = Completion{epoch, position};
+    return false;
+}
+
 bool Protocol::_handleSurvey(std::string_view body, GPSDecodeContext& context)
 {
     const Fields reply(body);
@@ -639,13 +681,20 @@ bool Protocol::_handleSurvey(std::string_view body, GPSDecodeContext& context)
     if (validity == 2 && _preBootTow == tow) {
         return false;
     }
+    // A buffered pre-boot report can be ahead of the new clock. Check it before advancing _lastTow,
+    // even if the last progress report has since expired.
+    const bool observationsKnown = number(reply[6], observations) && std::chrono::seconds(observations) <= Plan::MAXIMUM_SURVEY_DURATION;
+    const SurveyEpoch epoch{tow, observationsKnown ? observations : 0, context.nowUs()};
+    if (_rollbackEpoch && !epoch.plausibleAfter(*_rollbackEpoch)) {
+        return false;
+    }
     // Once time is established, even a revocation must prevent an older fix from restoring corrections.
     if (_lastTow) {
         _lastTow = tow;
     }
-    if (!validityKnown || !reply[4].empty() || !number(reply[6], observations) || std::chrono::seconds(observations) > Plan::MAXIMUM_SURVEY_DURATION ||
-        !number(reply[7], configuredCount) || std::chrono::seconds(configuredCount) > Plan::MAXIMUM_SURVEY_DURATION || !number(reply[8], ecef.x) || !number(reply[9], ecef.y) ||
-        !number(reply[10], ecef.z) || !number(reply[11], accuracy) || accuracy < 0 || accuracy > std::numeric_limits<uint32_t>::max() / 1000.0) {
+    if (!validityKnown || !reply[4].empty() || !observationsKnown || !number(reply[7], configuredCount) || std::chrono::seconds(configuredCount) > Plan::MAXIMUM_SURVEY_DURATION ||
+        !number(reply[8], ecef.x) || !number(reply[9], ecef.y) || !number(reply[10], ecef.z) || !number(reply[11], accuracy) || accuracy < 0 ||
+        accuracy > std::numeric_limits<uint32_t>::max() / 1000.0) {
         _revokeSurvey(context);
         return false;
     }
@@ -662,20 +711,18 @@ bool Protocol::_handleSurvey(std::string_view body, GPSDecodeContext& context)
     const bool valid = validity == 2 && (!survey || observations >= configuredCount);
     // A short survey can finish before the first progress report. After a backwards clock step, confirm
     // its position at a second fresh epoch instead of accepting one delayed completion from before boot.
-    if (survey && valid && !_lastTow && _preBootTow && !GPSTime::towAdvances(tow, *_preBootTow)) {
-        const uint64_t now = context.nowUs();
-        if (!_pendingCompletion || !MonotonicClock::withinAge(_pendingCompletion->receivedUs, now, STATUS_MAX_AGE) ||
-            GPSProtocolMath::distance(ecef, _pendingCompletion->position) > 0.001) {
-            _pendingCompletion = Completion{tow, now, ecef};
-            return false;
-        }
-        if (now <= _pendingCompletion->receivedUs || !GPSTime::towAdvances(tow, _pendingCompletion->tow)) {
-            return false;
-        }
+    const bool behindBootTime = survey && _preBootTow && !GPSTime::towAdvances(tow, *_preBootTow);
+    if (behindBootTime && !_lastTow && valid && !_confirmCompletion(epoch, ecef)) {
+        return false;
     }
     _pendingCompletion.reset();
     // An initial no-survey status can carry uninitialized time.
     if (validity != 0) {
+        if (!behindBootTime) {
+            _rollbackEpoch.reset();
+        } else if (!_lastTow) {
+            _rollbackEpoch = epoch;
+        }
         _lastTow = tow;
     }
     GPSSurveyReport report{};
@@ -690,7 +737,7 @@ bool Protocol::_handleSurvey(std::string_view body, GPSDecodeContext& context)
     if (coordinatesKnown && validity != 0) {
         report.position = GPSProtocolMath::fromEcef(ecef);
     }
-    report.timestampUs = context.nowUs();
+    report.timestampUs = epoch.receivedUs;
     _survey = report;
     _publishSurvey(context);
     return true;

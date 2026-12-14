@@ -419,11 +419,79 @@ void statusOrderAfterRestart(GPSTestClock& clock)
     QVERIFY(receiver.log.latest<GPSSurveyReport>().active);
     feed(driver, surveyStatus(398999000, 2, 60));
     feed(driver, previous);
+    // The previous survey's penultimate epoch looks newer than the restarted receiver's progress.
+    clock.advanceBy(1s);
+    feed(driver, surveyStatus(399999000, 2, 60));
     driver.consume(CORRECTION);
     QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+    QVERIFY(receiver.log.latest<GPSSurveyReport>().active);
+    // Expiry of the displayed progress must not forget the new clock.
+    clock.advanceBy(6s);
+    feed(driver, surveyStatus(399998000, 2, 60));
+    feed(driver, surveyStatus(399999000, 0, 0));
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+    clock.advanceBy(52s);
     feed(driver, surveyStatus(399059000, 2, 60));
     driver.consume(CORRECTION);
     QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
+}
+
+void surveyClockStepAcrossWeek(GPSTestClock& clock)
+{
+    Receiver receiver(clock);
+    receiver.model.role = 2;
+    receiver.model.periodicStatus = false;
+    receiver.model.queued = surveyStatus(1000, 2, 60);
+    GPSProtocolRuntime driver = receiver.runtime(Quectel::FAMILY);
+    unsigned baud = 460800;
+    QVERIFY(driver.configure(surveyConfig(), baud));
+    feed(driver, surveyStatus(604799000, 1, 1));
+    // Even a plausible time of week cannot account for 59 more accepted fixes in one second.
+    clock.advanceBy(1s);
+    feed(driver, surveyStatus(0, 2, 60));
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+    clock.advanceBy(58s);
+    feed(driver, surveyStatus(58000, 2, 60));
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
+}
+
+void replayedCompletionCannotReplaceCandidate(GPSTestClock& clock)
+{
+    for (const auto delay : {1s, 6s}) {
+        clock.reset(GPSTestClock::START_US);
+        Receiver receiver(clock);
+        receiver.model.role = 2;
+        receiver.model.base = "1,1,15.0,0,0,0,0";
+        receiver.model.periodicStatus = false;
+        receiver.model.queued = surveyStatus(400000000, 2, 1, 1);
+        GPSProtocolRuntime driver = receiver.runtime(Quectel::FAMILY);
+        unsigned baud = 460800;
+        QVERIFY(driver.configure({.base = surveyInBase(15, 1s)}, baud));
+        feed(driver, surveyStatus(0, 0, 0, 1));
+
+        // Neither a position change nor expiry permits a rewind to an older candidate.
+        const auto otherPosition = nmeaSentence("PQTMSVINSTATUS,1,399008000,2,,11,1,1,-2005558.8481,5411823.1873,2706139.3995,1.8075");
+        feed(driver, delay == 1s ? otherPosition : surveyStatus(399008000, 2, 1, 1));
+        clock.advanceBy(delay);
+        feed(driver, surveyStatus(399007000, 2, 1, 1));
+        clock.advanceBy(1s);
+        feed(driver, surveyStatus(399008000, 2, 1, 1));
+        driver.consume(CORRECTION);
+        QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+        QVERIFY(!receiver.log.latest<GPSSurveyReport>().valid);
+
+        clock.advanceBy(1s);
+        feed(driver, surveyStatus(399009000, 2, 1, 1));
+        driver.consume(CORRECTION);
+        QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+        clock.advanceBy(1s);
+        feed(driver, surveyStatus(399010000, 2, 1, 1));
+        driver.consume(CORRECTION);
+        QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
+    }
 }
 
 void completedSurveyAfterClockStep(GPSTestClock& clock)
@@ -721,6 +789,8 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"scheduled-short-survey", scheduledShortSurvey},
     {"measurement-order-and-rollover", measurementOrderAndRollover},
     {"status-order-after-restart", statusOrderAfterRestart},
+    {"survey-clock-step-across-week", surveyClockStepAcrossWeek},
+    {"replayed-completion-cannot-replace-candidate", replayedCompletionCannotReplaceCandidate},
     {"completed-survey-after-clock-step", completedSurveyAfterClockStep},
     {"cancellation-revokes-published-state", cancellationRevokesPublishedState},
     {"restart-and-configuration-safety", restartAndConfigurationSafety},
