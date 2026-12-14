@@ -38,7 +38,7 @@ QGCGroupBox {
 
     GPSNoteLabel {
         objectName: "rtkReceiverStatus"
-        warning: root.receiver.surveyOverdue
+        warning: root.receiver.surveyOverdue || root.receiver.fixedBaseMismatch
         text: root.receiver.statusText || root.disconnectedText
     }
 

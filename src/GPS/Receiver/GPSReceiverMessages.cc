@@ -158,6 +158,9 @@ QString fixLabel(GPSFixQuality fixType)
 QString receiverStatus(const ReceiverStatus& status)
 {
     using Mode = BaseModeDefinition::Mode;
+    if (status.fixedCheck && status.fixedCheck->result == GPSFixedBaseCheck::Result::Waiting) {
+        return GPSReceiver::tr("Waiting for the receiver's own position to check the fixed base coordinates. Corrections are on hold.");
+    }
     if (!status.configured) {
         if (status.hasReceiver) {
             return status.identifying ? GPSReceiver::tr("Identifying receiver...") : GPSReceiver::tr("Connecting to receiver...");
@@ -196,6 +199,21 @@ QString receiverStatus(const ReceiverStatus& status)
         return GPSReceiver::tr("Receiver-managed averaging — no accuracy guarantee");
     }
     if (status.baseMode == static_cast<int>(Mode::BaseFixed)) {
+        if (status.fixedCheck) {
+            const auto& check = *status.fixedCheck;
+            switch (check.result) {
+            case GPSFixedBaseCheck::Result::Implausible:
+                return GPSReceiver::tr(
+                           "The fixed base is %L1 m from the receiver's measured position. Check the site, coordinates and height. Corrections still use the fixed position.")
+                    .arg(check.distanceMeters, 0, 'f', 1);
+            case GPSFixedBaseCheck::Result::Plausible:
+                return GPSReceiver::tr("Fixed position is %L1 m from the receiver's measured position.").arg(check.distanceMeters, 0, 'f', 1);
+            case GPSFixedBaseCheck::Result::Unchecked:
+                return GPSReceiver::tr("Using the fixed position. No independent fix was available to check it.");
+            case GPSFixedBaseCheck::Result::Waiting:
+                break;
+            }
+        }
         return GPSReceiver::tr("Fixed position");
     }
     return surveying ? GPSReceiver::tr("Survey-In active") : GPSReceiver::tr("Receiver connected");

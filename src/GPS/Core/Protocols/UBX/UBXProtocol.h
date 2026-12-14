@@ -151,11 +151,13 @@ private:
     bool _configureDevice(GPSCommandChannel& channel);
     bool _configureJammingDetection(GPSCommandChannel& channel);
     bool _configureLegacyDevice(GPSCommandChannel& channel);
-    bool _restartSurveyIn(GPSCommandChannel& channel);
-    bool _restartLegacySurveyIn(GPSCommandChannel& channel);
-    bool _disableTimeMode(GPSCommandChannel& channel);
+    bool _configureBase(GPSCommandChannel& channel);
+    bool _configureFixedBase(GPSCommandChannel& channel, const GPSBaseStationConfig::Fixed& fixed);
+    GPSFixedBaseCheck _checkFixedBase(GPSCommandChannel& channel, const GPSEllipsoidPosition& position);
+    bool _disableTimeMode(GPSCommandChannel& channel, Plan::NakPolicy policy = Plan::NakPolicy::Fail);
     bool _verifyLegacyTimeMode(GPSCommandChannel& channel, uint8_t expected);
-    bool _restartNavigationForSurvey(GPSCommandChannel& channel);
+    bool _restartNavigation(GPSCommandChannel& channel);
+    bool _waitForSurveyStop(GPSCommandChannel& channel);
     RTCMActivation _activateRTCMOutput(GPSCommandChannel& channel);
     RTCMActivation _activateLegacyRTCMOutput(GPSCommandChannel& channel);
     void _disableUnexpectedMessage(GPSCommandChannel& channel, uint16_t message);
@@ -192,6 +194,8 @@ private:
     std::optional<uint8_t> _timeModeReadback = std::nullopt;
     /// NAV-SVIN reported survey-in neither active nor valid.
     bool _surveyStopped = false;
+    bool _checkingFixedBase = false;
+    std::optional<GPSEllipsoidPosition> _measuredPosition;
     bool _ready = false;
     /// SEC-SIG jammingState supersedes the deprecated MON-RF flags.
     bool _secSigSeen = false;

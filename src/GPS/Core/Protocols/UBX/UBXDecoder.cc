@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <string_view>
 #include <variant>
 
@@ -28,6 +29,7 @@ constexpr std::chrono::milliseconds EPOCH_READ_SLICE{200};
 constexpr uint8_t PVT_VALID_DATE = 0x01;
 constexpr uint8_t PVT_VALID_TIME = 0x02;
 constexpr uint8_t PVT_FULLY_RESOLVED = 0x04;
+constexpr uint8_t PVT_FIX_3D = 3;
 constexpr uint8_t FIX_OK = 0x01;
 constexpr uint8_t DIFFERENTIAL_SOLUTION = 0x02;
 
@@ -48,7 +50,7 @@ GPSPositionReport::FixType navigationFix(uint8_t wireFix, uint8_t flags)
     case 2:
         // Correction flags cannot establish a three-dimensional navigation solution.
         return Fix::Fix2D;
-    case 3:
+    case PVT_FIX_3D:
     case 4:
         break;
     default:
@@ -176,6 +178,18 @@ GPSReceiveUpdates Protocol::_decode(uint16_t message, std::span<const uint8_t> p
         const uint32_t tow = LittleEndian::read<uint32_t>(payload, 0).value_or(GPSTime::WEEK_MS);
         if (tow < GPSTime::WEEK_MS) {
             _epochs.end(tow, context);
+        }
+        return GPSReceiveUpdate::Activity;
+    }
+    if (_checkingFixedBase && message == Msg::NAV_PVT.value()) {
+        const auto pvt = Wire::decode<UBX::NavPvt>(payload);
+        // A time-only fix describes the held position, even when gnssFixOK is set.
+        constexpr auto MAX_ACCURACY_MM = static_cast<uint32_t>(GPSFixedBaseCheck::PLAUSIBLE_DISTANCE_METERS * 1e3);
+        const double latitude = UBX::latitudeDegrees(pvt.lat);
+        const double longitude = UBX::longitudeDegrees(pvt.lon);
+        if (!_measuredPosition && pvt.fixType == PVT_FIX_3D && (pvt.flags & FIX_OK) && pvt.hAcc <= MAX_ACCURACY_MM && pvt.vAcc <= MAX_ACCURACY_MM && std::isfinite(latitude) &&
+            std::isfinite(longitude)) {
+            _measuredPosition = GPSEllipsoidPosition{latitude, longitude, pvt.height * 1e-3};
         }
         return GPSReceiveUpdate::Activity;
     }

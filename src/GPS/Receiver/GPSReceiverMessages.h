@@ -53,6 +53,7 @@ struct ReceiverStatus
     RTKSettings::ReceiverRole role = RTKSettings::ConfiguredBase;
     bool forwardingCorrections = false;
     int baseMode = -1;
+    std::optional<GPSFixedBaseCheck> fixedCheck = std::nullopt;
     SurveyState survey = SurveyState::Inactive;
     bool correctionsWithheld = false;
 };

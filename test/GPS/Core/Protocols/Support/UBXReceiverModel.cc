@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <utility>
 
@@ -381,6 +382,23 @@ bool UBXReceiverModel::_handleFrame(ScriptedReceiver& receiver, const QByteArray
     if (gnssHotStart) {
         if (timeMode == 0) {
             gnssRestartedAt = _clock->nowUs();
+            const auto queuePosition = [&](const GPSEllipsoidPosition& position, const OwnPositionFix& fix, std::chrono::milliseconds delay) {
+                auto pvt = ubxFix3D();
+                pvt[20] = fix.fixType;
+                pvt[21] = fix.flags;
+                (void) LittleEndian::write<int32_t>(pvt, 24, static_cast<int32_t>(std::llround(position.longitudeDegrees * 1e7)));
+                (void) LittleEndian::write<int32_t>(pvt, 28, static_cast<int32_t>(std::llround(position.latitudeDegrees * 1e7)));
+                (void) LittleEndian::write<int32_t>(pvt, 32, static_cast<int32_t>(std::llround(position.altitudeMeters * 1e3)));
+                (void) LittleEndian::write(pvt, 40, fix.horizontalAccuracyMm);
+                (void) LittleEndian::write(pvt, 44, fix.verticalAccuracyMm);
+                _queueResponse(receiver, Response{_frame(UBX::Msg::NAV_PVT.value(), pvt)}, delay);
+            };
+            if (heldPosition) {
+                queuePosition(*heldPosition, {}, std::chrono::milliseconds{200});
+            }
+            if (ownPosition) {
+                queuePosition(*ownPosition, ownPositionFix, std::chrono::seconds{1});
+            }
         }
         return true;
     }

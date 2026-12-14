@@ -495,6 +495,49 @@ void GPSReceiverTest::_delayedEpochKeepsPositionReceipt()
     QVERIFY(receiver.acceptedPositionObservation(GPSObservation::PositionUse::Gga));
 }
 
+void GPSReceiverTest::_fixedBaseCheck()
+{
+    using Result = GPSFixedBaseCheck::Result;
+    ScriptedGPSReceiver harness;
+    auto& receiver = harness.receiver;
+    auto configuration = receiverConfiguration();
+    configuration.base.mode = GPSBaseStationConfig::Fixed{.position = kSurveyedPosition, .accuracyMeters = 0.5f};
+    QVERIFY(connectOverTcp(receiver, configuration));
+    auto* worker = harness.workers.current();
+    QVERIFY(worker);
+    // u-blox waits inside configure(), before the worker announces readiness.
+    worker->survey({.fixedCheck = GPSFixedBaseCheck{}});
+    QVERIFY(receiver.statusText().contains(QStringLiteral("Waiting for the receiver")));
+    QVERIFY(!receiver.fixedBaseMismatch());
+    worker->survey({.position = kSurveyedPosition, .valid = true, .fixedCheck = GPSFixedBaseCheck{Result::Implausible, 300.}});
+    worker->ready();
+    QVERIFY(receiver.fixedBaseMismatch());
+    QVERIFY(receiver.statusText().contains(QStringLiteral("300")));
+    QVERIFY(receiver.statusText().contains(QStringLiteral("Check the site")));
+    QVERIFY(receiver.errorMessage().isEmpty());
+    QCOMPARE(receiver.summaryLabel(), QStringLiteral("Check site"));
+    QVERIFY(!receiver.facts()->canSaveCurrentBasePosition());
+
+    QSignalSpy changes(&receiver, &GPSReceiver::statusTextChanged);
+    worker->survey({.position = kSurveyedPosition, .valid = true});
+    QCOMPARE(changes.size(), 0);
+    QVERIFY(receiver.fixedBaseMismatch());
+    receiver.disconnectReceiver();
+    QVERIFY(!receiver.fixedBaseMismatch());
+    QVERIFY(!receiver.statusText().contains(QStringLiteral("300")));
+
+    QVERIFY(connectOverTcp(receiver, configuration));
+    worker = harness.workers.current();
+    worker->ready();
+    QVERIFY(!receiver.fixedBaseMismatch());
+    worker->survey({.valid = true, .fixedCheck = GPSFixedBaseCheck{Result::Unchecked}});
+    QVERIFY(receiver.statusText().contains(QStringLiteral("No independent fix")));
+    worker->survey({.valid = true, .fixedCheck = GPSFixedBaseCheck{Result::Plausible, 12.}});
+    QVERIFY(receiver.statusText().contains(QStringLiteral("12")));
+    QVERIFY(!receiver.fixedBaseMismatch());
+    QCOMPARE(receiver.summaryLabel(), QStringLiteral("Base"));
+}
+
 void GPSReceiverTest::_fixedBasePositionIsGcsPosition()
 {
     PositionManager positions;

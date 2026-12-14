@@ -8,6 +8,7 @@
 
 #include "GPSCommandChannel.h"
 #include "GPSDeadline.h"
+#include "GPSProtocolMath.h"
 #include "GPSReceiverFamilies.h"
 #include "LittleEndian.h"
 #include "NMEASentence.h"
@@ -93,11 +94,8 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
     if (!deviceConfigured) {
         return false;
     }
-    if (!_restartSurveyIn(channel)) {
+    if (!_configureBase(channel)) {
         return false;
-    }
-    if (const auto* fixed = std::get_if<GPSBaseStationConfig::Fixed>(&_base.mode)) {
-        channel.context().publishSurvey(false, true, {}, fixed->position);
     }
     _ready = true;
     _mode.navigation = true;
@@ -219,70 +217,96 @@ bool Protocol::_configureLegacyDevice(GPSCommandChannel& channel)
     return true;
 }
 
-bool Protocol::_restartSurveyIn(GPSCommandChannel& channel)
+bool Protocol::_configureBase(GPSCommandChannel& channel)
 {
-    if (!_identity.protocol27) {
-        return _restartLegacySurveyIn(channel);
-    }
-    (void) _transactValset(channel, Plan::disableRTCMOutput());
-    if (const auto* fixed = std::get_if<GPSBaseStationConfig::Fixed>(&_base.mode)) {
-        if (!_transactValset(channel, Plan::fixedBase(*fixed)).succeeded()) {
-            return false;
+    if (_identity.protocol27) {
+        (void) _transactValset(channel, Plan::disableRTCMOutput());
+    } else {
+        for (const auto& output : Plan::legacyDisableRTCMOutput()) {
+            (void) _setMessageRate(channel, output);
         }
-        return _activateRTCMOutput(channel) == RTCMActivation::Active;
     }
-    const auto* survey = std::get_if<GPSBaseStationConfig::SurveyIn>(&_base.mode);
-    if (!survey) {
-        return false;
+    if (const auto* fixed = std::get_if<GPSBaseStationConfig::Fixed>(&_base.mode)) {
+        return _configureFixedBase(channel, *fixed);
     }
     // Reapplying survey-in mode does not restart an existing survey.
-    if (!_disableTimeMode(channel)) {
+    const auto* survey = std::get_if<GPSBaseStationConfig::SurveyIn>(&_base.mode);
+    if (!survey || !_disableTimeMode(channel) || !_restartNavigation(channel) || !_waitForSurveyStop(channel)) {
         return false;
     }
-    if (!_restartNavigationForSurvey(channel)) {
-        return false;
+    if (_identity.protocol27) {
+        return _transactValset(channel, Plan::surveyIn(*survey)).succeeded();
     }
-    return _transactValset(channel, Plan::surveyIn(*survey)).succeeded();
+    const auto timeMode = Wire::encode(Plan::legacySurveyIn(*survey));
+    return _sendAcknowledged(channel, Msg::CFG_TMODE3, timeMode) && _setMessageRateAcknowledged(channel, Plan::LEGACY_SURVEY_STATUS);
 }
 
-bool Protocol::_restartLegacySurveyIn(GPSCommandChannel& channel)
+bool Protocol::_configureFixedBase(GPSCommandChannel& channel, const GPSBaseStationConfig::Fixed& fixed)
 {
-    for (const auto& output : Plan::legacyDisableRTCMOutput()) {
-        (void) _setMessageRate(channel, output);
-    }
-    const auto* fixed = std::get_if<GPSBaseStationConfig::Fixed>(&_base.mode);
-    if (!_disableTimeMode(channel)) {
+    GPSSurveyReport status{.fixedCheck = GPSFixedBaseCheck{}};
+    channel.context().publishSurvey(status);
+    (void) channel.flush();
+    // Legacy receivers already require a verified exit from time mode before setting a new position.
+    if (!_identity.protocol27 && !_disableTimeMode(channel)) {
         return false;
     }
-    if (fixed) {
-        const auto timeMode = Wire::encode(Plan::legacyFixedBase(*fixed));
+    status.fixedCheck = _checkFixedBase(channel, fixed.position);
+    if (channel.failed()) {
+        return false;
+    }
+    if (_identity.protocol27) {
+        if (!_transactValset(channel, Plan::fixedBase(fixed)).succeeded()) {
+            return false;
+        }
+    } else {
+        const auto timeMode = Wire::encode(Plan::legacyFixedBase(fixed));
         // A late ACK for the disabled-mode poll has the same ID as this write. Verify fixed mode before enabling RTCM.
         if (!_sendAcknowledged(channel, Msg::CFG_TMODE3, timeMode) || !_verifyLegacyTimeMode(channel, 2)) {
             return false;
         }
-        return _activateRTCMOutput(channel) == RTCMActivation::Active;
     }
-    const auto* survey = std::get_if<GPSBaseStationConfig::SurveyIn>(&_base.mode);
-    if (!survey) {
+    if (_activateRTCMOutput(channel) != RTCMActivation::Active) {
         return false;
     }
-    if (!_restartNavigationForSurvey(channel)) {
-        return false;
-    }
-    const auto timeMode = Wire::encode(Plan::legacySurveyIn(*survey));
-    if (!_sendAcknowledged(channel, Msg::CFG_TMODE3, timeMode)) {
-        return false;
-    }
-    return _setMessageRateAcknowledged(channel, Plan::LEGACY_SURVEY_STATUS);
+    status.valid = true;
+    status.position = fixed.position;
+    channel.context().publishSurvey(status);
+    return true;
 }
 
-bool Protocol::_disableTimeMode(GPSCommandChannel& channel)
+GPSFixedBaseCheck Protocol::_checkFixedBase(GPSCommandChannel& channel, const GPSEllipsoidPosition& position)
+{
+    constexpr GPSFixedBaseCheck unchecked{.result = GPSFixedBaseCheck::Result::Unchecked};
+    // A receiver that refuses to leave time mode cannot supply an independent fix.
+    if (_identity.protocol27 && !_disableTimeMode(channel, NakPolicy::Tolerate)) {
+        return unchecked;
+    }
+    if (!_restartNavigation(channel)) {
+        return unchecked;
+    }
+    // Ignore everything received before the restart settled, including the previous site's held position.
+    channel.beginCommand({"UBX-NAV-PVT own position", GPSFixedBaseCheck::WAIT, false});
+    _measuredPosition.reset();
+    _checkingFixedBase = true;
+    const bool found = channel.receiveUntil([this] { return _measuredPosition.has_value(); }, GPSFixedBaseCheck::WAIT);
+    _checkingFixedBase = false;
+    if (channel.failed()) {
+        channel.finishCommand(channel.failureOutcome());
+        return unchecked;
+    }
+    channel.finishCommand(found ? GPSCommandOutcome::ReadbackVerified : GPSCommandOutcome::TimedOut);
+    return found ? GPSProtocolMath::checkFixedBase(position, *_measuredPosition) : unchecked;
+}
+
+bool Protocol::_disableTimeMode(GPSCommandChannel& channel, NakPolicy policy)
 {
     if (_identity.protocol27) {
-        if (!_transactValset(channel, Plan::disableTimeMode()).succeeded()) {
+        auto disable = Plan::disableTimeMode();
+        disable.policy = policy;
+        if (!_transactValset(channel, disable).succeeded()) {
             return false;
         }
-        return _verifyValset(channel, {"UBX-CFG-VALGET " + QByteArray::number(Cfg::TMODE_MODE.id), Plan::CONFIG_TIMEOUT}).succeeded();
+        return _verifyValset(channel, {"UBX-CFG-VALGET " + QByteArray::number(Cfg::TMODE_MODE.id), Plan::CONFIG_TIMEOUT, disable.required()}).succeeded();
     }
     const auto disabled = Wire::encode(UBX::CfgTmode3{});
     return _sendAcknowledged(channel, Msg::CFG_TMODE3, disabled) && _verifyLegacyTimeMode(channel, 0);
@@ -310,7 +334,7 @@ bool Protocol::_verifyLegacyTimeMode(GPSCommandChannel& channel, uint8_t expecte
     return result.outcome == GPSCommandOutcome::ReadbackVerified;
 }
 
-bool Protocol::_restartNavigationForSurvey(GPSCommandChannel& channel)
+bool Protocol::_restartNavigation(GPSCommandChannel& channel)
 {
     // Leaving time mode alone can leave navigation at the previous base position. CFG-RST has no reliable ACK;
     // drain old reports until the restart takes effect, or a NEO-F9P can resume the previous survey.
@@ -322,6 +346,11 @@ bool Protocol::_restartNavigationForSurvey(GPSCommandChannel& channel)
         channel.finishCommand(channel.failureOutcome());
         return false;
     }
+    return true;
+}
+
+bool Protocol::_waitForSurveyStop(GPSCommandChannel& channel)
+{
     _surveyStopped = false;
     const uint64_t deadline = GPSDeadline::after(channel.nowUs(), Plan::SURVEY_STOP_TIMEOUT).untilUs;
     while (!_surveyStopped && channel.nowUs() < deadline) {

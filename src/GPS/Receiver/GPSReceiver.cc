@@ -220,7 +220,8 @@ GPSReceiver::ReceiverState GPSReceiver::_receiverState() const
             .reconnecting = reconnecting(),
             .presentation = activePresentation(),
             .role = activeRole(),
-            .forwardingCorrections = forwardingCorrections()};
+            .forwardingCorrections = forwardingCorrections(),
+            .fixedBaseMismatch = fixedBaseMismatch()};
 }
 
 void GPSReceiver::_emitChanges()
@@ -782,6 +783,12 @@ bool GPSReceiver::surveyOverdue() const
     return surveyState(*_facts) == GPSReceiverMessages::SurveyState::Overdue;
 }
 
+bool GPSReceiver::fixedBaseMismatch() const
+{
+    const auto check = _session ? _session->fixedCheck() : std::nullopt;
+    return check && check->result == GPSFixedBaseCheck::Result::Implausible;
+}
+
 QString GPSReceiver::statusText() const
 {
     return GPSReceiverMessages::receiverStatus(
@@ -792,6 +799,7 @@ QString GPSReceiver::statusText() const
          .role = activeRole(),
          .forwardingCorrections = forwardingCorrections(),
          .baseMode = activeBaseMode(),
+         .fixedCheck = _session ? _session->fixedCheck() : std::nullopt,
          .survey = surveyState(*_facts),
          .correctionsWithheld = _correctionsWithheld()});
 }
@@ -799,7 +807,10 @@ QString GPSReceiver::statusText() const
 QString GPSReceiver::summaryLabel() const
 {
     if (hasReceiver() && activeRole() == RTKSettings::ConfiguredBase) {
-        if (_facts->active()->rawValue().toBool()) {
+        if (fixedBaseMismatch()) {
+            return tr("Check site", "Fixed base differs from receiver position");
+        }
+        if (activeBaseMode() != static_cast<int>(BaseModeDefinition::Mode::BaseFixed) && _facts->active()->rawValue().toBool()) {
             if (surveyOverdue()) {
                 return tr("Overdue", "Survey-In still exceeds the accuracy limit");
             }

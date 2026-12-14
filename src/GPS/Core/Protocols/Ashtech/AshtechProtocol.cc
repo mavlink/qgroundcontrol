@@ -169,6 +169,7 @@ private:
     bool _baseSetupDone = false;
     /// The configured receiver reported its first valid position, so the base setup is due.
     bool _baseSetupPending = false;
+    GPSEllipsoidPosition _measuredPosition;
     /// Position averaging finished, so RTCM output is due.
     bool _rtcmActivationPending = false;
     /// The survey-start command is outstanding, and its start receipt acknowledges it.
@@ -229,7 +230,11 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
     (void) channel.runSequence(Plan::sequence(Plan::OUTPUTS, _port));
 
     _nmea.setRTCMEnabled(true);
-    channel.context().publishSurvey(true, false, {});
+    GPSSurveyReport status{.active = true};
+    if (std::holds_alternative<GPSBaseStationConfig::Fixed>(_base.mode)) {
+        status.fixedCheck = GPSFixedBaseCheck{};
+    }
+    channel.context().publishSurvey(status);
     _positionOutputAtUs = channel.nowUs();
     _ready = true;
     return !channel.failed();
@@ -238,8 +243,8 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
 void Protocol::serviceStreaming(GPSCommandChannel& channel)
 {
     if (_baseSetupPending) {
-        _baseSetupPending = false;
         _setUpBase(channel);
+        _baseSetupPending = false;
     }
     if (_rtcmActivationPending) {
         _rtcmActivationPending = false;
@@ -267,7 +272,8 @@ void Protocol::_setUpBase(GPSCommandChannel& channel)
             return;
         }
         // Corrections can arrive with the replies to the output commands.
-        context.publishSurvey(false, true, {}, fixed->position);
+        GPSSurveyReport status{.position = fixed->position, .valid = true, .fixedCheck = GPSProtocolMath::checkFixedBase(fixed->position, _measuredPosition)};
+        context.publishSurvey(status);
         _activateRTCMOutput(channel);
         if (channel.failed()) {
             return;
@@ -500,7 +506,12 @@ std::optional<GPSReceiveUpdates> Protocol::_handlePosition(const NMEA::Sentence&
 
         _receiverPositions = true;
         // The first valid position sets up the configured receiver as a base station.
-        if (_ready && !_baseSetupDone) {
+        if (_ready && !_baseSetupDone && !_baseSetupPending) {
+            // A dead-reckoning solution (mode 5) is not an independent satellite measurement.
+            _measuredPosition = {};
+            if (!fields[2].empty() && *quality != 5 && *satellites > 0) {
+                _measuredPosition = {navigation.latitudeDegrees, navigation.longitudeDegrees, navigation.altitudeEllipsoidMeters};
+            }
             _baseSetupPending = true;
         }
     }

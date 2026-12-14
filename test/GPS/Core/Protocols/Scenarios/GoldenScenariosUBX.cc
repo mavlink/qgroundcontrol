@@ -26,6 +26,10 @@ void addUblox(Table& table)
     table.add(type, "profile-m8p-base-fixed", "M8P base profile, fixed base", ubxProfile(Receiver::M8PBase), fixed, stream);
     table.add(type, "profile-m8p-base-fixed-compact", "M8P base profile, fixed base with MSM4", ubxProfile(Receiver::M8PBase), compact(fixed), stream);
     table.add(type, "profile-f9p-survey", "F9P profile, survey-in", ubxProfile(Receiver::F9P), survey, stream);
+    const auto finds = [](GPSEllipsoidPosition own) { return [own](UBXBench& b) { b.model.ownPosition = own; }; };
+    table.add(type, "profile-f9p-fixed-checked", "F9P finds itself 20 m from the fixed position", ubxProfile(Receiver::F9P, finds({47, 8, 520})), fixed);
+    table.add(type, "profile-f9p-fixed-far", "F9P finds itself far from a fixed position with a wrong sign", ubxProfile(Receiver::F9P, finds({47, -8, 500})), fixed);
+    table.add(type, "profile-m8p-base-fixed-checked", "M8P finds itself 20 m from the fixed position", ubxProfile(Receiver::M8PBase, finds({47, 8, 520})), fixed);
     table.add(type, "profile-f9p-fixed", "F9P profile, fixed base", ubxProfile(Receiver::F9P), fixed);
     // UBXProtocolTest checks the other receivers without base support.
     table.add(type, "profile-m8n-survey", "Receiver profile without base support", ubxProfile(Receiver::M8N), survey, stream);

@@ -27,5 +27,6 @@ private slots:
     void _showsReceiverWithoutVehicleGPS_data();
     void _showsReceiverWithoutVehicleGPS();
     void _overdueSurvey();
+    void _fixedBaseMismatch();
     void _receiverAntennaWarning();
 };

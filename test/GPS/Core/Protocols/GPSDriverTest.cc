@@ -475,7 +475,9 @@ void GPSDriverTest::_ubloxRoleTransition()
         QCOMPARE(corrections, fixed ? 1 : 0);
         if (fixed) {
             QCOMPARE(receiver.fixedAccuracy, 0u);
-            QVERIFY(!receiver.gnssRestartedAt);
+            QVERIFY(receiver.gnssRestartedAt);
+            QVERIFY(status.fixedCheck);
+            QCOMPARE(status.fixedCheck->result, GPSFixedBaseCheck::Result::Unchecked);
         } else {
             QCOMPARE(receiver.retainedSurveyDuration, 0u);
         }

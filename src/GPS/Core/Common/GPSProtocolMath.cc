@@ -27,6 +27,24 @@ GPSEllipsoidPosition fromEcef(const Ecef& position)
     return result;
 }
 
+GPSFixedBaseCheck checkFixedBase(const GPSEllipsoidPosition& fixed, const GPSEllipsoidPosition& measured)
+{
+    const auto valid = [](const GPSEllipsoidPosition& position) {
+        return std::abs(position.latitudeDegrees) <= 90. && std::abs(position.longitudeDegrees) <= 180. && std::isfinite(position.altitudeMeters);
+    };
+    using Result = GPSFixedBaseCheck::Result;
+    if (!valid(fixed) || !valid(measured)) {
+        return {.result = Result::Unchecked};
+    }
+    const double meters = distance(toEcef(fixed), toEcef(measured));
+    if (!std::isfinite(meters)) {
+        return {.result = Result::Unchecked};
+    }
+    // Subtracting two Earth-centered positions can introduce nanometer-scale error at the threshold.
+    constexpr double toleranceMeters = 1e-8;
+    return {.result = meters <= GPSFixedBaseCheck::PLAUSIBLE_DISTANCE_METERS + toleranceMeters ? Result::Plausible : Result::Implausible, .distanceMeters = meters};
+}
+
 bool nearEarthSurface(const Ecef& position)
 {
     const double radius = std::hypot(position.x, position.y, position.z);

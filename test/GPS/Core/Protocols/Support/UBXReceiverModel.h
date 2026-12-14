@@ -15,6 +15,7 @@
 #include <QtCore/QString>
 
 #include "GPSCommandChannel.h"
+#include "GPSReceiverConfig.h"
 #include "Protocols/Support/GPSTestClock.h"
 #include "Protocols/Support/ScriptedReceiver.h"
 
@@ -136,6 +137,17 @@ public:
     quint32 faultReadbackKey = 0;
     /// The time mode in effect: 0 disabled, 1 survey-in, 2 fixed.
     unsigned timeMode = 0;
+    /// NAV-PVT during restart can still describe the position held by the previous base.
+    std::optional<GPSEllipsoidPosition> heldPosition;
+    std::optional<GPSEllipsoidPosition> ownPosition;
+    struct OwnPositionFix
+    {
+        uint8_t fixType = 3;
+        uint8_t flags = 1;
+        uint32_t horizontalAccuracyMm = 1500;
+        uint32_t verticalAccuracyMm = 2500;
+    };
+    OwnPositionFix ownPositionFix;
     unsigned navigationModel = 0;
     unsigned surveyDuration = 0;
     uint32_t fixedAccuracy = 0;

@@ -27,6 +27,8 @@ struct GPSBaseStationState
     std::optional<BaseModeDefinition::Mode> mode;
     /// Antenna position and its accuracy in meters once known; the receiver then reports only a time fix.
     std::optional<std::pair<GPSEllipsoidPosition, double>> position;
+    /// An independent measurement belongs to the connection that configured this site.
+    std::optional<GPSFixedBaseCheck> fixedCheck;
     /// Assumed accuracy of a survey-in result that reports none.
     std::optional<double> surveyAccuracyLimitMeters;
 
@@ -96,6 +98,8 @@ public:
     /// The family an Automatic session detected, or the protocol a passive receiver's output carries: the family
     /// whose native protocol it is, or GPSType::passive for standard NMEA. Empty until then and for a selected family.
     std::optional<GPSType> detectedType() const { return _detectedType; }
+
+    std::optional<GPSFixedBaseCheck> fixedCheck() const { return _base.fixedCheck; }
 
     /// BaseModeDefinition::Mode of a configured base, or -1 for a passive receiver.
     int baseMode() const { return _base.mode ? static_cast<int>(*_base.mode) : -1; }

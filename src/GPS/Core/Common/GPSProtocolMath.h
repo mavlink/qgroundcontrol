@@ -10,9 +10,13 @@
 #include <QtCore/QByteArray>
 
 #include "GPSReceiverConfig.h"
+#include "GPSReceiverReports.h"
 
 /// Unit conversions and geodesy shared by receiver families and their callers.
 namespace GPSProtocolMath {
+
+/// Compare WGS84 positions in three dimensions, including ellipsoid height.
+[[nodiscard]] GPSFixedBaseCheck checkFixedBase(const GPSEllipsoidPosition& fixed, const GPSEllipsoidPosition& measured);
 
 inline constexpr double DEG_TO_RAD = std::numbers::pi / 180.0;
 inline constexpr double RAD_TO_DEG = 180.0 / std::numbers::pi;

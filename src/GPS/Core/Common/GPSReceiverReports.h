@@ -171,6 +171,25 @@ struct GPSSatelliteReport
     bool operator==(const GPSSatelliteReport&) const = default;
 };
 
+/// An advisory comparison made before the receiver starts holding its configured position.
+struct GPSFixedBaseCheck
+{
+    enum class Result : uint8_t
+    {
+        Waiting,
+        Unchecked,
+        Plausible,
+        Implausible,
+    };
+
+    // Allow for the first uncorrected fix after startup. This check catches gross site errors.
+    static constexpr double PLAUSIBLE_DISTANCE_METERS = 50;
+    static constexpr std::chrono::seconds WAIT{30};
+
+    Result result = Result::Waiting;
+    double distanceMeters = std::numeric_limits<double>::quiet_NaN();
+};
+
 struct GPSSurveyReport
 {
     /// Receipt of this status; a status a family buffered keeps its original receipt.
@@ -180,6 +199,8 @@ struct GPSSurveyReport
     std::chrono::seconds duration{0};
     bool valid = false;
     bool active = false;
+
+    std::optional<GPSFixedBaseCheck> fixedCheck = std::nullopt;
 
     /// An active survey can still carry the previous result's valid flag.
     bool isComplete() const { return valid && !active; }

@@ -606,6 +606,39 @@ void GPSIndicatorTest::_overdueSurvey()
     QCOMPARE(label->property("text").toString(), QStringLiteral("RTK"));
 }
 
+void GPSIndicatorTest::_fixedBaseMismatch()
+{
+    ScriptedGPSReceiver harness;
+    auto config = receiverConfiguration();
+    config.base.mode = GPSBaseStationConfig::Fixed{.position = kSurveyedPosition, .accuracyMeters = 0.5f};
+    QVERIFY(connectOverTcp(harness.receiver, config));
+    auto* worker = harness.workers.current();
+    worker->ready();
+    GPSTest::QmlWindowFixture window;
+    GPSTest::QmlEngine engine;
+    auto indicator = createIndicator(
+        engine, window, {{QStringLiteral("_receiver"), QVariant::fromValue(&harness.receiver)}, {QStringLiteral("_correctionState"), int(GPSCorrectionManager::State::Waiting)}});
+    QVERIFY2(indicator, qPrintable(engine.lastError()));
+    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")),
+                                {{QStringLiteral("receiver"), QVariant::fromValue(&harness.receiver)}, {QStringLiteral("width"), 200}});
+    QVERIFY2(status, qPrintable(engine.lastError()));
+    auto* label = indicator->findChild<QQuickItem*>(QStringLiteral("gpsCorrectionsLabel"));
+    auto* detail = indicator->findChild<QQuickItem*>(QStringLiteral("gpsDetail"));
+    auto* message = status->findChild<QQuickItem*>(QStringLiteral("rtkReceiverStatus"));
+    QVERIFY(label && detail && message);
+    worker->survey({.active = true, .fixedCheck = GPSFixedBaseCheck{}});
+    QCOMPARE(detail->property("text").toString(), QStringLiteral("Waiting"));
+    QVERIFY(!message->property("warning").toBool());
+    worker->survey({.valid = true, .fixedCheck = GPSFixedBaseCheck{GPSFixedBaseCheck::Result::Implausible, 250.}});
+    QCOMPARE(label->property("text").toString(), QStringLiteral("RTK!"));
+    QCOMPARE(detail->property("text").toString(), QStringLiteral("Check site"));
+    QVERIFY(message->property("warning").toBool());
+    QVERIFY(message->property("text").toString().contains(QStringLiteral("250")));
+    harness.receiver.disconnectReceiver();
+    QCOMPARE(label->property("text").toString(), QStringLiteral("RTK"));
+    QVERIFY(!message->property("warning").toBool());
+}
+
 void GPSIndicatorTest::_receiverAntennaWarning()
 {
     ScriptedGPSReceiver harness;
