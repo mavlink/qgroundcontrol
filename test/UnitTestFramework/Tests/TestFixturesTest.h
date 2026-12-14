@@ -32,6 +32,7 @@ private slots:
     // SettingsFixture
     void _testSettingsFixtureRestore();
     void _testSettingsFixtureFactValue();
+    void _testSettingsFixtureDestroyedFact();
 
     // LoggingCategoryFixture
     void _testLoggingCategoryFixtureRestore();

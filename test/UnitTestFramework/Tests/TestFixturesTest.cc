@@ -270,19 +270,35 @@ void TestFixturesTest::_testSettingsFixtureRestore()
 
 void TestFixturesTest::_testSettingsFixtureFactValue()
 {
-    AppSettings* appSettings = SettingsManager::instance()->appSettings();
-    Fact* testFact = appSettings->offlineEditingVehicleClass();
-    const QVariant originalValue = testFact->rawValue();
-    const QVariant newValue = (originalValue.toInt() + 1) % 5;  // Cycle to a different value
+    Fact fact(0, QStringLiteral("test"), FactMetaData::valueTypeInt32);
+    fact.setRawValue(1);
+    {
+        SettingsFixture outer;
+        outer.setFactValue(&fact, 2);
+        {
+            SettingsFixture inner;
+            inner.setFactValue(&fact, 3);
+            inner.setFactValue(&fact, 4);
+            QCOMPARE(fact.rawValue().toInt(), 4);
+        }
+        QCOMPARE(fact.rawValue().toInt(), 2);
+    }
+    QCOMPARE(fact.rawValue().toInt(), 1);
+}
+
+void TestFixturesTest::_testSettingsFixtureDestroyedFact()
+{
+    Fact surviving(0, QStringLiteral("surviving"), FactMetaData::valueTypeInt32);
+    surviving.setRawValue(1);
     {
         SettingsFixture settings;
-        // Set a fact value
-        settings.setFactValue(testFact, newValue);
-        // Verify it changed
-        QCOMPARE(testFact->rawValue(), newValue);
+        Fact temporary(0, QStringLiteral("temporary"), FactMetaData::valueTypeInt32);
+        settings.setFactValue(&temporary, 2);
+        settings.setFactValue(&surviving, 3);
+        QCOMPARE(temporary.rawValue().toInt(), 2);
+        QCOMPARE(surviving.rawValue().toInt(), 3);
     }
-    // After fixture destruction, original value should be restored
-    QCOMPARE(testFact->rawValue(), originalValue);
+    QCOMPARE(surviving.rawValue().toInt(), 1);
 }
 
 // ============================================================================
