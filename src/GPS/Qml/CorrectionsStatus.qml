@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtPositioning
 
 import QGroundControl
 import QGroundControl.Controls
@@ -14,10 +15,14 @@ QGCGroupBox {
     property GPSCorrectionManager corrections: QGroundControl.gpsManager.corrections
     /// Keep the group visible while no correction source is configured.
     property bool showWhenInactive: true
+    property bool showCoordinates: true
+    property geoCoordinate gcsPosition: QGroundControl.positionManager.gcsPosition
 
     readonly property gpsCorrectionStream _selected: root.corrections.selectedStream
     readonly property bool _active: root.corrections.state !== GPSCorrectionManager.Inactive
     readonly property bool _fresh: root.corrections.state === GPSCorrectionManager.Fresh
+    readonly property geoCoordinate _basePosition: root.corrections.basePosition
+    readonly property bool _baseKnown: root._fresh && root._basePosition.isValid
     readonly property string _udpInputError: root.corrections.udpInputError
     readonly property string _udpOutputError: root.corrections.udpOutputError
 
@@ -69,6 +74,36 @@ QGCGroupBox {
             Layout.minimumWidth: 0
             Layout.preferredWidth: 0
             messageCounts: root.corrections.messageCounts
+        }
+    }
+
+    LabelledLabel {
+        objectName: "correctionsBaseLatitude"
+        visible: root.showCoordinates && root._baseKnown
+        label: qsTr("Base latitude")
+        labelText: visible ? root._basePosition.latitude.toFixed(7) : ""
+    }
+
+    LabelledLabel {
+        objectName: "correctionsBaseLongitude"
+        visible: root.showCoordinates && root._baseKnown
+        label: qsTr("Base longitude")
+        labelText: visible ? root._basePosition.longitude.toFixed(7) : ""
+    }
+
+    LabelledLabel {
+        objectName: "correctionsBaseDistance"
+        visible: root._baseKnown && root.gcsPosition.isValid
+        label: qsTr("Base distance from GCS")
+        labelText: {
+            if (!visible) {
+                return ""
+            }
+            const conversion = QGroundControl.unitsConversion
+            const meters = root._basePosition.distanceTo(root.gcsPosition)
+            //: %1 is the distance from the ground station to the base, %2 the horizontal distance unit.
+            return qsTr("%1 %2").arg(conversion.metersToAppSettingsHorizontalDistanceUnits(meters).toFixed(0))
+                                .arg(conversion.appSettingsHorizontalDistanceUnitsString)
         }
     }
 

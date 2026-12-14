@@ -8,6 +8,7 @@
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
 #include <QtCore/QVarLengthArray>
+#include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
 
 #include "DataRateTracker.h"
@@ -56,6 +57,7 @@ class GPSCorrectionManager : public QObject
     Q_PROPERTY(GPSCorrectionStream     selectedStream         READ selectedStream         NOTIFY stateChanged                  FINAL)
     Q_PROPERTY(quint64                 selectedBytesPerSecond READ selectedBytesPerSecond NOTIFY selectedBytesPerSecondChanged FINAL)
     Q_PROPERTY(QList<RTCMMessageCount> messageCounts          READ messageCounts          NOTIFY messageCountsChanged          FINAL)
+    Q_PROPERTY(QGeoCoordinate          basePosition           READ basePosition           NOTIFY basePositionChanged           FINAL)
     Q_PROPERTY(quint64                 vehicleBytesSubmitted  READ vehicleBytesSubmitted  NOTIFY vehicleBytesSubmittedChanged  FINAL)
     Q_PROPERTY(QString                 udpInputError          READ udpInputError          NOTIFY udpInputChanged               FINAL)
     Q_PROPERTY(QString                 udpOutputError         READ udpOutputError         NOTIFY udpOutputChanged              FINAL)
@@ -130,6 +132,9 @@ public:
     /// Routed frames of the selected stream, grouped by RTCM message ID in ascending order.
     QList<RTCMMessageCount> messageCounts() const { return _messageCounts; }
 
+    /// Invalid until the selected stream announces its antenna reference point. Altitude is WGS84 ellipsoid height.
+    QGeoCoordinate basePosition() const { return _basePosition; }
+
     /// Bytes of the selected streams that vehicle links admitted, from every source since startup.
     quint64 vehicleBytesSubmitted() const { return _rtcmMavlink.totalBytesSubmitted(); }
 
@@ -145,6 +150,7 @@ signals:
     void stateChanged();
     void selectedBytesPerSecondChanged();
     void messageCountsChanged();
+    void basePositionChanged();
     void vehicleBytesSubmittedChanged();
     void udpInputChanged();
     void udpOutputChanged();
@@ -195,6 +201,9 @@ private:
     GPSCorrectionStream _trackedStream;
     QMap<int, MessageHistory> _messageHistory;
     QList<RTCMMessageCount> _messageCounts;
+    QGeoCoordinate _trackedBasePosition;
+    qint64 _basePositionReceiptMs = 0;
+    QGeoCoordinate _basePosition;
     quint64 _selectedBytesPerSecond = 0;
     QString _udpInputError;
     QString _udpOutputError;

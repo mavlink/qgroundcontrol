@@ -109,6 +109,10 @@ void GPSIndicatorTest::_pageFitsWidth()
     QTRY_VERIFY_WITH_TIMEOUT(item->height() > 0 && item->implicitHeight() > 0, TestTimeout::shortMs());
     QVERIFY(item->width() <= width + 1);
 
+    auto* corrections = page->findChild<QObject*>(QStringLiteral("gpsIndicatorCorrections"));
+    QVERIFY(corrections);
+    QCOMPARE(corrections->property("showCoordinates"), QVariant(false));
+
     auto* status = page->findChild<QQuickItem*>(QStringLiteral("rtkReceiverStatus"));
     auto* satellites = page->findChild<QQuickItem*>(QStringLiteral("rtkSatellitesInView"));
     auto* usage = page->findChild<QQuickItem*>(QStringLiteral("rtkSatellitesUsed"));

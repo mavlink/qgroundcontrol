@@ -9,6 +9,7 @@
 
 #include "QGCLoggingCategory.h"
 #include "RTCMFramer.h"
+#include "RTCMStationPosition.h"
 #include "RuntimeScheduler.h"
 
 QGC_LOGGING_CATEGORY(GPSCorrectionManagerLog, "GPS.Corrections.GPSCorrectionManager")
@@ -193,6 +194,13 @@ void GPSCorrectionManager::_submit(GPSCorrectionSettings::CorrectionSource sourc
     if (_selector.submit(source, instance, receivedAtMs, now)) {
         _trackStream({.source = static_cast<int>(source), .instanceId = instance});
         _messageHistory[RTCMFramer::frameMessageId(data)].record(receivedAtMs);
+        if (receivedAtMs >= _basePositionReceiptMs) {
+            if (const auto station = RTCMStationPosition::fromFrame(data)) {
+                const auto& position = station->position;
+                _trackedBasePosition = QGeoCoordinate(position.latitudeDegrees, position.longitudeDegrees, position.altitudeMeters);
+                _basePositionReceiptMs = receivedAtMs;
+            }
+        }
         _selectedRate.recordBytes(data.size());
         if (_rtcmMavlink.submitToOutputs(data) > 0) {
             emit vehicleBytesSubmittedChanged();
@@ -210,6 +218,8 @@ void GPSCorrectionManager::_trackStream(const GPSCorrectionStream& stream)
     _trackedStream = stream;
     _selectedRate.resetRate();
     _messageHistory.clear();
+    _trackedBasePosition = {};
+    _basePositionReceiptMs = 0;
 }
 
 void GPSCorrectionManager::MessageHistory::record(qint64 receivedAtMs)
@@ -294,6 +304,7 @@ void GPSCorrectionManager::_refresh()
     }
     const quint64 rate = static_cast<quint64>(qRound64(_selectedRate.bytesPerSec()));
     const bool rateChanged = std::exchange(_selectedBytesPerSecond, rate) != rate;
+    const bool positionChanged = std::exchange(_basePosition, _trackedBasePosition) != _trackedBasePosition;
     const bool streamChanged = std::exchange(_selected, stream) != stream;
     if (std::exchange(_state, state) != state || streamChanged) {
         emit stateChanged();
@@ -303,6 +314,9 @@ void GPSCorrectionManager::_refresh()
     }
     if (countsChanged) {
         emit messageCountsChanged();
+    }
+    if (positionChanged) {
+        emit basePositionChanged();
     }
 }
 

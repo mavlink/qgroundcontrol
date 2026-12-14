@@ -8,6 +8,10 @@ Shows the selected correction stream and its data rate, whether it comes from a 
 **Message Types** lists each routed RTCM message ID and count. Once enough messages arrive, it also shows the recent rate (for example, `5 Hz` or `every 10 s`).
 If a message type stops arriving, its count remains but its rate disappears. Counts reset when the stream changes or goes five seconds without corrections.
 The NTRIP panel counts incoming messages separately, before filtering.
+
+**Base latitude** and **Base longitude** appear when the selected stream delivers a valid RTCM 1005 or 1006 message.
+**Base distance from GCS** uses the current ground station position and your configured distance units.
+The base position and distance clear when the stream changes or goes stale.
 The toolbar GNSS indicator also offers **Connect** once an NTRIP server is configured.
 
 ## NTRIP Connection

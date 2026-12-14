@@ -5,8 +5,10 @@
 
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
+#include <QtPositioning/QGeoCoordinate>
 #include <QtQuick/QQuickItem>
 #include <QtQuickTest/quicktest.h>
+#include <QtTest/QSignalSpy>
 
 #include "Fact.h"
 #include "Fixtures/RAIIFixtures.h"
@@ -22,6 +24,7 @@
 #include "SettingsManager.h"
 #include "Support/GPSQmlTestHelpers.h"
 #include "Support/GPSTestHelpers.h"
+#include "UnitsSettings.h"
 
 using namespace GPSTest;
 
@@ -134,6 +137,68 @@ void GPSCorrectionsPanelTest::_selectedMessageRates()
     QVERIFY(scheduler.advanceBy(4s));
     QVERIFY(!types->isVisible());
     QVERIFY(chips().isEmpty());
+}
+
+void GPSCorrectionsPanelTest::_selectedBaseStation()
+{
+    using namespace std::chrono_literals;
+    TestFixtures::SettingsFixture saved;
+    auto* units = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
+    saved.setFactValue(units, UnitsSettings::HorizontalDistanceUnitsMeters);
+    ManualScheduler scheduler;
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    QSignalSpy changes(&corrections, &GPSCorrectionManager::basePositionChanged);
+    GPSTest::QmlEngine engine;
+    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")),
+                                {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}, {QStringLiteral("gcsPosition"), QVariant::fromValue(QGeoCoordinate())}});
+    QVERIFY2(status, qPrintable(engine.lastError()));
+    auto* latitude = status->findChild<QQuickItem*>(QStringLiteral("correctionsBaseLatitude"));
+    auto* longitude = status->findChild<QQuickItem*>(QStringLiteral("correctionsBaseLongitude"));
+    auto* distance = status->findChild<QQuickItem*>(QStringLiteral("correctionsBaseDistance"));
+    QVERIFY(latitude && longitude && distance);
+
+    const auto ntrip = corrections.openSource(GPSCorrectionSettings::Ntrip, QStringLiteral("caster/MOUNT"));
+    const auto observations = rtcmMessage(1077);
+    ntrip->submit(observations, scheduler.nowMs());
+    QVERIFY(scheduler.advanceBy(100ms));
+    QVERIFY(!latitude->isVisible() && !longitude->isVisible() && !distance->isVisible());
+
+    // The u-blox 1005 from Core/Protocols/fixtures/mixed.gps.
+    const auto frame = QByteArray::fromHex("d300133ed000038a58d9493c872f34109d07d6af48205ad7f7");
+    ntrip->submit(frame, scheduler.nowMs());
+    QVERIFY(scheduler.advanceBy(100ms));
+    QVERIFY(latitude->isVisible() && longitude->isVisible());
+    QCOMPARE(latitude->property("labelText").toString(), QStringLiteral("32.0658325"));
+    QCOMPARE(longitude->property("labelText").toString(), QStringLiteral("34.7738190"));
+    QVERIFY(!distance->isVisible());
+    const auto base = corrections.basePosition();
+    QVERIFY(qAbs(base.altitude() - 72.1342) < 0.001);
+    ntrip->submit(frame, scheduler.nowMs());
+    ntrip->submit(rtcmBytes(QByteArray::fromHex("3eeffffff52eb688dac5f1d7e7e6f7c55452398001")), scheduler.nowMs() - 1);
+    QVERIFY(scheduler.advanceBy(100ms));
+    QCOMPARE(changes.size(), 1);
+    QCOMPARE(corrections.basePosition(), base);
+    QVERIFY(status->setProperty("gcsPosition", QVariant::fromValue(base.atDistanceAndAzimuth(2500, 90))));
+    QVERIFY(distance->isVisible());
+    QCOMPARE(distance->property("labelText").toString(), QStringLiteral("2500 m"));
+    units->setRawValue(UnitsSettings::HorizontalDistanceUnitsFeet);
+    QCOMPARE(distance->property("labelText").toString(), QStringLiteral("8202 ft"));
+    QVERIFY(status->setProperty("showCoordinates", false));
+    QVERIFY(!latitude->isVisible() && !longitude->isVisible() && distance->isVisible());
+
+    const auto local = corrections.openSource(GPSCorrectionSettings::LocalReceiver, {});
+    local->submit(observations, scheduler.nowMs());
+    QVERIFY(scheduler.advanceBy(GPSCorrectionSelector::SWITCH_HOLD_DOWN));
+    QVERIFY(distance->isVisible());
+    local->submit(observations, scheduler.nowMs());
+    QVERIFY(scheduler.advanceBy(100ms));
+    QVERIFY(!distance->isVisible());
+    local->submit(frame, scheduler.nowMs());
+    QVERIFY(scheduler.advanceBy(100ms));
+    QVERIFY(distance->isVisible());
+    QVERIFY(scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT + 1s));
+    QVERIFY(!distance->isVisible());
+    QVERIFY(!corrections.basePosition().isValid());
 }
 
 void GPSCorrectionsPanelTest::_ntripErrorActionRetries()
