@@ -1147,6 +1147,44 @@ void surveyWithoutFixedCheck(GPSTestClock& clock)
     QVERIFY(!survey.receiver.log.latest<GPSSurveyReport>().fixedCheck);
 }
 
+void fixedBaseSetupFailures(GPSTestClock& clock)
+{
+    const auto verifyFailure = [](Fixture& f, GPSCommandOutcome expected) {
+        f.base = fixedBaseAt(47, 8, 500, 1);
+        f.receiver.model.timeMode = 2;
+        QVERIFY(!f.configure());
+        QVERIFY(!f.driver.receiverReady());
+        QCOMPARE(f.receiver.model.rtcmEnables, 0U);
+        QVERIFY(!f.evidence().empty());
+        QCOMPARE(f.evidence().back().outcome, expected);
+        QCOMPARE(f.receiver.log.count<GPSSurveyReport>(), 1);
+        QVERIFY(!f.receiver.log.latest<GPSSurveyReport>().isComplete());
+    };
+    {
+        Fixture f(clock);
+        f.receiver.model.legacy = true;
+        f.receiver.model.module = "NEO-M8P";
+        f.receiver.model.disableReply = UBXReceiverModel::DisableReply::Nak;
+        verifyFailure(f, GPSCommandOutcome::Rejected);
+        QVERIFY(!f.receiver.model.gnssRestartedAt);
+    }
+    {
+        Fixture f(clock);
+        const QByteArray restart("\xb5\x62\x06\x04", 4);
+        f.receiver.faults.rules.push_back(writeFails(restart, [](const QByteArray&) { return GPSWriteResult{GPSWriteStatus::Error}; }));
+        verifyFailure(f, GPSCommandOutcome::TransportError);
+        QCOMPARE(f.receiver.model.modes, std::vector<uint32_t>{0});
+    }
+    {
+        Fixture f(clock);
+        f.receiver.model.restartPositions = {{.position = {47, 8, 500}}};
+        f.receiver.model.unsupportedKeys = {Cfg::TMODE_LAT.id};
+        verifyFailure(f, GPSCommandOutcome::Rejected);
+        QCOMPARE(f.receiver.model.modes, std::vector<uint32_t>({0, 2}));
+        QCOMPARE(f.receiver.model.timeMode, 0U);
+    }
+}
+
 void legacyTimeModePollAck(GPSTestClock& clock)
 {
     // The poll and the fixed-position write share a message ID. Some receivers may ACK the poll after the data.
@@ -1698,6 +1736,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"rejected-optional-batch", rejectedOptionalBatch},
     {"legacy-rtcm-rate-polls", legacyRTCMRatePolls},
     {"survey-without-fixed-check", surveyWithoutFixedCheck},
+    {"fixed-base-setup-failures", fixedBaseSetupFailures},
     {"legacy-time-mode-poll-ack", legacyTimeModePollAck},
     {"legacy-fixed-readback-failure", legacyFixedReadbackFailure},
     {"slow-legacy-rtcm-activation", slowLegacyRTCMActivation},

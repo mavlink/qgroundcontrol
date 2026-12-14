@@ -214,11 +214,13 @@ void RTKSettingsTest::_baseSitesLoad_data()
         siteJson(QString(RTKSettings::MaxBaseSiteNameLength + 1, QLatin1Char('n'))),
         siteJson(QStringLiteral("Off the globe"), QStringLiteral("90.5")),
         siteJson(QStringLiteral("Not a number"), QStringLiteral("\"47.5\"")),
+        QStringLiteral(R"({"name":"No longitude","latitude":47.5,"altitude":512.5,"accuracy":0.75})"),
+        QStringLiteral(R"({"name":"No height","latitude":47.5,"longitude":8.25,"accuracy":0.75})"),
         QStringLiteral(R"({"name":"No accuracy","latitude":47.5,"longitude":8.25,"altitude":512.5})"),
         siteJson(north, QStringLiteral("-12")),
         siteJson(south),
     };
-    QTest::newRow("invalid-and-repeated") << QStringLiteral("[%1]").arg(entries.join(QLatin1Char(','))) << QStringList{north, south} << QStringLiteral("Dropped 8 of 10 ");
+    QTest::newRow("invalid-and-repeated") << QStringLiteral("[%1]").arg(entries.join(QLatin1Char(','))) << QStringList{north, south} << QStringLiteral("Dropped 10 of 12 ");
 
     QStringList many;
     for (int i = 0; i < RTKSettings::MaxBaseSites + 10; ++i) {

@@ -67,6 +67,9 @@ void GPSProtocolMathTest::_fixedBaseCheck_data()
     QTest::newRow("next-village") << fixed << GPSEllipsoidPosition{47.02, 8, 500} << Result::Implausible << 2223.6;
     QTest::newRow("wrong-longitude-sign") << fixed << GPSEllipsoidPosition{47, -8, 500} << Result::Implausible << 1213041.0;
     QTest::newRow("at-limit") << fixed << GPSEllipsoidPosition{47, 8, 550} << Result::Plausible << 50.0;
+    QTest::newRow("missing-fixed-height") << GPSEllipsoidPosition{47, 8, qQNaN()} << fixed << Result::Unchecked << qQNaN();
+    const double maxHeight = (std::numeric_limits<double>::max)();
+    QTest::newRow("distance-overflow") << GPSEllipsoidPosition{0, 0, maxHeight} << GPSEllipsoidPosition{0, 180, maxHeight} << Result::Unchecked << qQNaN();
     QTest::newRow("invalid-latitude") << fixed << GPSEllipsoidPosition{123, 8, 500} << Result::Unchecked << qQNaN();
     QTest::newRow("invalid-longitude") << fixed << GPSEllipsoidPosition{47, 368, 500} << Result::Unchecked << qQNaN();
     QTest::newRow("no-position") << fixed << GPSEllipsoidPosition{} << Result::Unchecked << qQNaN();
