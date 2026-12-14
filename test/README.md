@@ -431,12 +431,14 @@ failing tests. Keep application-dependent fixtures in the full harness.
 
 `GPSGoldenTranscriptTest` pins the native GPS receiver protocols on a virtual clock. For each
 scenario it records host-to-receiver bytes, baud changes, configuration evidence, identity and
-decoded events. It also records the events decoded from every file in `test/GPS/Core/Protocols/corpus/`
+decoded events. Each RTCM line records whether `GPSDriver` delivered the decoded frame to its
+correction sink (`forwarded=1`) or withheld it (`forwarded=0`).
+It also records the events decoded from every file in `test/GPS/Core/Protocols/corpus/`
 and `test/GPS/Core/Protocols/fixtures/` at several chunk sizes. The expected transcripts live in
 `test/GPS/Core/Protocols/golden/`, and `test/GPS/Core/Protocols/Support/GoldenTranscript.h` documents the driver
 seam. The suite also checks that a decoder armed without I/O for a recording replay
 (`GPSProtocolRuntime::armDecodeOnly()`) decodes those files as the configured decoder does.
-[`test/GPS/Core/Protocols/GPSGoldenTranscriptTest.cc`](GPS/Core/Protocols/GPSGoldenTranscriptTest.cc) describes the
+[`GoldenFormat.cc`](GPS/Core/Protocols/Support/GoldenFormat.cc) describes the
 format. A scenario that behaves exactly as another one names it in `sameAs` and has no golden of its own, and a
 scenario records its stream phase only when that differs from every other scenario's of its family.
 

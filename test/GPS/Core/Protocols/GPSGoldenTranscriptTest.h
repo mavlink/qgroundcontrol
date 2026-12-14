@@ -8,6 +8,7 @@ class GPSGoldenTranscriptTest : public GPSProtocolTestBase
     Q_OBJECT
 
 private slots:
+    void init() override;
     void _scenario_data();
     void _scenario();
     void _decode_data();

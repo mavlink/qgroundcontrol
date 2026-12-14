@@ -52,6 +52,6 @@ stream failure=none ready=1
   survey active=0 valid=1 duration=0s accuracy=- lat=40.07899408 lon=116.23661281 alt=58.0041 receipt=1
   survey active=0 valid=1 duration=0s accuracy=- lat=40.07899408 lon=116.23661281 alt=58.0041 receipt=1
   survey active=0 valid=1 duration=0s accuracy=- lat=40.07899408 lon=116.23661281 alt=58.0041 receipt=1
-  rtcm type=1005 size=25 fnv=f8e3bb62
+  rtcm type=1005 size=25 fnv=f8e3bb62 forwarded=1
   survey active=0 valid=1 duration=0s accuracy=- lat=40.07899408 lon=116.23661281 alt=58.0041 receipt=1
   survey active=0 valid=1 duration=0s accuracy=- lat=40.07899408 lon=116.23661281 alt=58.0041 receipt=1

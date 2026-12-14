@@ -16,8 +16,10 @@
 #include "GPSReceiverReports.h"
 #include "GPSType.h"
 
+class GPSProtocolRuntime;
 class GPSTransport;
 struct GPSConfig;
+struct GPSReceiverDetection;
 struct GPSReceiverFamily;
 struct GPSRuntimeIO;
 struct GPSRuntimeObserver;
@@ -35,6 +37,17 @@ struct GPSDriverSinks
     /// the protocol its input carries once identified and whenever it changes: the family whose native protocol it
     /// decodes, or GPSType::passive for standard NMEA.
     std::function<void(GPSType)> onReceiverDetected;
+};
+
+/// Optional synchronous trace of the wire protocol, before the driver filters events for the sinks.
+/// Callbacks must not reenter the driver. Only a successfully configured runtime survives configure(),
+/// and only until the next configuration or driver destruction.
+struct GPSDriverObserver
+{
+    std::function<void(const GPSConfigurationEvidence&)> commandFinished;
+    std::function<void(const GPSProtocolEvent&)> decoded;
+    std::function<void(const GPSReceiverDetection&, unsigned requestedBaud)> detected;
+    std::function<void(GPSProtocolRuntime&, unsigned requestedBaud, unsigned baud)> configured;
 };
 
 /// What one receive cycle heard from the receiver.
@@ -67,7 +80,7 @@ class GPSDriver
 {
 public:
     /// Deadlines, report times and satellite freshness run on @a clock; the default is the steady clock.
-    GPSDriver(GPSType type, GPSTransport& transport, const GPSReceiverConfig& config, GPSDriverSinks sinks, GPSClock clock = {});
+    GPSDriver(GPSType type, GPSTransport& transport, const GPSReceiverConfig& config, GPSDriverSinks sinks, GPSClock clock = {}, GPSDriverObserver observer = {});
     ~GPSDriver();
 
     Q_DISABLE_COPY(GPSDriver)
@@ -112,6 +125,7 @@ private:
     GPSReceiverConfig _config;
     GPSDriverSinks _sinks;
     GPSClock _clock;
+    GPSDriverObserver _observer;
 
     struct State;
     std::unique_ptr<State> _state;

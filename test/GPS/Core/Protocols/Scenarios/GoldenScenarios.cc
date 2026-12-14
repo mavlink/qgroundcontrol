@@ -137,7 +137,8 @@ QByteArray navStatus()
 std::vector<StreamStep> ubxStream()
 {
     return {
-        {navSvin(1000, {.duration = 30s, .active = true}) + navPvt(1000) + navSat(1000) + navEoe(1000) + monRf() + navStatus(), 1500ms},
+        // A previous configuration may still be emitting observations when a new survey starts.
+        {navSvin(1000, {.duration = 30s, .active = true}) + rtcm1077() + navPvt(1000) + navSat(1000) + navEoe(1000) + monRf() + navStatus(), 1500ms},
         {navSvin(2000, {.duration = 181s, .valid = true}) + navPvt(2000) + navEoe(2000), 1500ms},
         {rtcm1005(), 3000ms},
     };
