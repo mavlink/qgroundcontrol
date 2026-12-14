@@ -585,11 +585,8 @@ void GPSIndicatorTest::_receiverAntennaWarning()
     facts.setLiveUpdates(true);
     GPSTest::QmlWindowFixture window;
     GPSTest::QmlEngine engine;
-    auto status = engine.create(
-        GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")),
-        {{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())},
-         {QStringLiteral("receiver"), QVariant::fromValue(&receiver)},
-         {QStringLiteral("facts"), QVariant::fromValue(&facts)}});
+    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")),
+                                {{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())}, {QStringLiteral("receiver"), QVariant::fromValue(&receiver)}});
     QVERIFY2(status, qPrintable(engine.lastError()));
     std::unique_ptr<QObject> indicator = createIndicator(
         engine, window, {{QStringLiteral("_receiver"), QVariant::fromValue(&receiver)}, {QStringLiteral("_correctionState"), int(GPSCorrectionManager::State::Inactive)}});

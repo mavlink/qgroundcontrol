@@ -14,7 +14,7 @@ QGCGroupBox {
 
     property GPSReceiver receiver: QGroundControl.gpsManager.receiver
     /// The receiver's status Facts.
-    property GPSReceiverFactGroup facts: root.receiver.facts
+    readonly property GPSReceiverFactGroup facts: root.receiver.facts
     /// Keep the group visible without a receiver, showing disconnectedText.
     property bool showWhenDisconnected: false
     property string disconnectedText: qsTr("No GNSS receiver connected.")
@@ -22,12 +22,9 @@ QGCGroupBox {
     readonly property bool _connected: root.facts.telemetryAvailable
     readonly property gpsReceiverPresentation _presentation: root.receiver.activePresentation
     readonly property bool _surveyConnected: root.receiver.activeBaseMode === BaseModeDefinition.BaseSurveyIn
-    // A finished survey is the moment to keep its position, so the next connection can start as a fixed base.
-    readonly property bool _surveyComplete: root._connected && root._surveyConnected && !root.facts.active.value
-                                            && root.facts.canSaveCurrentBasePosition
     // GPSManager can only save the position reported by its own receiver.
-    readonly property bool _showSurveyPrompt: root._surveyComplete && root.receiver === QGroundControl.gpsManager.receiver
-                                              && root.facts === root.receiver.facts
+    readonly property bool _showSurveyPrompt: root._connected && root._surveyConnected && root.facts.canSaveCurrentBasePosition
+                                              && root.receiver === QGroundControl.gpsManager.receiver
     readonly property bool _surveySaved: root.facts.currentBasePositionSaved
 
     heading: qsTr("GNSS Receiver Status")
@@ -118,7 +115,7 @@ QGCGroupBox {
         objectName: "rtkSurveyAccuracy"
         label: root.facts.valid.value ? qsTr("Accuracy") : qsTr("Current Accuracy")
         fact: root.facts.currentAccuracy
-        visible: root._connected && root._surveyConnected && root.facts.currentAccuracy.value > 0
+        visible: root._connected && root._surveyConnected && Number.isFinite(fact.value) && fact.value >= 0
     }
 
     GPSNoteLabel {

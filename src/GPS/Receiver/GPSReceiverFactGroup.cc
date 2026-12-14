@@ -49,26 +49,20 @@ void GPSReceiverFactGroup::_restoreDefaults(std::initializer_list<Fact*> facts)
 void GPSReceiverFactGroup::_setSurvey(const GPSSurveyReport& report)
 {
     const quint64 generation = _generation;
-    // An observer of the first Fact can try to save before the rest of the report is published.
-    if (report.active) {
-        _setCurrentBasePosition(std::nullopt);
-    }
     const double accuracy = report.meanAccuracyMeters.value_or(qQNaN());
-    _update(generation, _currentDurationFact, static_cast<qint64>(report.duration.count()));
-    _update(generation, _currentAccuracyFact, accuracy);
-    _update(generation, _validFact, report.valid);
-    _update(generation, _activeFact, report.active);
-    if (report.active || generation != _generation) {
-        return;
-    }
     std::optional<GPSBaseStationConfig::Fixed> base;
-    if (report.valid && std::isfinite(accuracy) && accuracy >= 0 && accuracy <= (std::numeric_limits<float>::max)()) {
+    if (report.valid && !report.active && std::isfinite(accuracy) && accuracy >= 0 && accuracy <= (std::numeric_limits<float>::max)()) {
         const GPSBaseStationConfig::Fixed fixed{.position = report.position, .accuracyMeters = static_cast<float>(accuracy)};
         if (gpsValidateBaseStationConfig({.mode = fixed}) == GPSReceiverConfigError::None) {
             base = fixed;
         }
     }
+    // An observer of the first Fact can synchronously save the position.
     _setCurrentBasePosition(base);
+    _update(generation, _currentDurationFact, static_cast<qint64>(report.duration.count()));
+    _update(generation, _currentAccuracyFact, accuracy);
+    _update(generation, _validFact, report.valid);
+    _update(generation, _activeFact, report.active);
 }
 
 void GPSReceiverFactGroup::_setSatellites(int inView, int used)
@@ -95,10 +89,10 @@ void GPSReceiverFactGroup::_clearSolution()
 void GPSReceiverFactGroup::_reset()
 {
     const quint64 generation = ++_generation;
-    _restoreDefaults({&_currentDurationFact, &_currentAccuracyFact, &_validFact, &_activeFact, &_numSatellitesFact, &_numSatellitesUsedFact, &_fixTypeFact, &_jammingStateFact,
-                      &_spoofingStateFact, &_antennaStateFact});
+    _setCurrentBasePosition(std::nullopt);
     if (generation == _generation) {
-        _setCurrentBasePosition(std::nullopt);
+        _restoreDefaults({&_currentDurationFact, &_currentAccuracyFact, &_validFact, &_activeFact, &_numSatellitesFact, &_numSatellitesUsedFact, &_fixTypeFact, &_jammingStateFact,
+                          &_spoofingStateFact, &_antennaStateFact});
     }
     if (generation == _generation) {
         _setTelemetryAvailable(false);
@@ -134,9 +128,10 @@ void GPSReceiverFactGroup::_setCurrentBasePosition(const std::optional<GPSBaseSt
     }
 }
 
-void GPSReceiverFactGroup::_setCurrentBasePositionSaved(bool saved)
+void GPSReceiverFactGroup::_markBasePositionSaved(const GPSBaseStationConfig::Fixed& position)
 {
-    if (std::exchange(_currentBasePositionSaved, saved) != saved) {
+    if (_currentBasePosition == position && !_currentBasePositionSaved) {
+        _currentBasePositionSaved = true;
         emit currentBasePositionChanged();
     }
 }

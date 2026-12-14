@@ -11,7 +11,8 @@ private slots:
     void _surveySaveWorkflow();
     void _surveyCompletePrompt();
     void _surveyPositionReplaced();
-    void _surveySaveOwnership_data();
+    void _surveySaveFromObserver();
+    void _surveySaveReentry();
     void _surveySaveOwnership();
     void _reconnectingOffersDisconnect();
     void _tcpConnectionFields();

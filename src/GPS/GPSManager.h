@@ -59,7 +59,7 @@ public:
     PositionManager* positionManager() const { return _positionManager; }
 
     /// Stores the receiver's current position and accuracy as the fixed base position for a later connection.
-    /// Returns false, leaving the settings unchanged, when the receiver's facts cannot save the current position.
+    /// Returns false if there is no completed position, a save is in progress or the settings did not retain the values.
     Q_INVOKABLE bool saveCurrentBasePosition();
 
 private:
@@ -75,4 +75,5 @@ private:
     NTRIPVehicleGgaSource* const _vehicleGga;
     bool _initialized = false;
     bool _shutdown = false;
+    bool _savingBasePosition = false;
 };

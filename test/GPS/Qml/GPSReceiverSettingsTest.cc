@@ -5,7 +5,6 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QSignalBlocker>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQuick/QQuickItem>
 
@@ -139,7 +138,8 @@ void GPSReceiverSettingsTest::_surveyCompletePrompt()
     QVERIFY2(status, qPrintable(engine.lastError()));
     auto* prompt = status->findChild<QObject*>(QStringLiteral("rtkSurveyCompletePrompt"));
     auto* save = status->findChild<QObject*>(QStringLiteral("rtkSurveySaveButton"));
-    QVERIFY(prompt && save);
+    auto* accuracy = status->findChild<QQuickItem*>(QStringLiteral("rtkSurveyAccuracy"));
+    QVERIFY(prompt && save && accuracy);
     // Still surveying: nothing to keep yet.
     base.survey(0.75, true);
     QVERIFY(!prompt->property("visible").toBool());
@@ -148,26 +148,32 @@ void GPSReceiverSettingsTest::_surveyCompletePrompt()
 
     // A position without a known accuracy cannot start a fixed base.
     base.survey(std::nullopt);
+    QVERIFY(!accuracy->isVisible());
     QVERIFY(!prompt->property("visible").toBool());
     QVERIFY(!GPSManager::instance()->saveCurrentBasePosition());
     QCOMPARE(settings.settings->fixedBasePositionLatitude()->rawValue().toDouble(), 0.0);
     QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.0);
 
-    base.survey(0.75);
+    base.survey(0.0);
+    QVERIFY(accuracy->isVisible());
     QVERIFY(prompt->property("visible").toBool());
     QVERIFY(save->property("visible").toBool());
-    // The position becomes unavailable before the panel hears about it.
-    {
-        const QSignalBlocker block(base.facts());
-        base.survey(std::nullopt);
-    }
+    // A settings observer overwrites an earlier field while the save is in progress.
+    base.survey(0.75);
+    QObject observer;
+    connect(
+        settings.settings->fixedBasePositionAccuracy(), &Fact::rawValueChanged, &observer, [&] { settings.settings->fixedBasePositionLatitude()->setRawValue(1.0); },
+        Qt::SingleShotConnection);
     QVERIFY(QMetaObject::invokeMethod(save, "click"));
     QVERIFY(prompt->property("warning").toBool());
     QVERIFY(prompt->property("text").toString().contains(QStringLiteral("could not be saved")));
     QVERIFY(save->property("visible").toBool());
+    QVERIFY(!base.facts()->currentBasePositionSaved());
     QCOMPARE(settings.settings->fixedBasePositionLatitude()->rawValue().toDouble(), 0.0);
+    QCOMPARE(settings.settings->fixedBasePositionLongitude()->rawValue().toDouble(), 0.0);
+    QCOMPARE(settings.settings->fixedBasePositionAltitude()->rawValue().toDouble(), 0.0);
+    QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.0);
 
-    base.survey(0.75);
     QVERIFY(QMetaObject::invokeMethod(save, "click"));
     QCOMPARE(settings.settings->fixedBasePositionLatitude()->rawValue().toDouble(), kSurveyedPosition.latitudeDegrees);
     QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.75);
@@ -192,8 +198,6 @@ void GPSReceiverSettingsTest::_surveyCompletePrompt()
     QVERIFY(!save->property("visible").toBool());
 
     // Starting another survey revokes the previous result even when the new report carries a valid position.
-    QObject observer;
-    connect(base.facts()->currentAccuracy(), &Fact::rawValueChanged, &observer, [&] { QVERIFY(!base.facts()->currentBasePosition()); }, Qt::SingleShotConnection);
     base.survey(0.75, true);
     QVERIFY(!GPSManager::instance()->saveCurrentBasePosition());
     QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.5);
@@ -208,29 +212,78 @@ void GPSReceiverSettingsTest::_surveyPositionReplaced()
     AppReceiver base;
     QVERIFY(base.connect());
     base.survey(0.75);
+    QObject observer;
+    int saved = 0;
+    connect(base.facts(), &GPSReceiverFactGroup::currentBasePositionChanged, &observer, [&] {
+        if (base.facts()->currentBasePositionSaved()) {
+            ++saved;
+            const auto position = base.facts()->currentBasePosition();
+            QVERIFY(position);
+            QCOMPARE(settings.settings->fixedBasePositionLatitude()->rawValue().toDouble(), position->position.latitudeDegrees);
+            QCOMPARE(settings.settings->fixedBasePositionLongitude()->rawValue().toDouble(), position->position.longitudeDegrees);
+            QCOMPARE(settings.settings->fixedBasePositionAltitude()->rawValue().toFloat(), static_cast<float>(position->position.altitudeMeters));
+            QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toFloat(), position->accuracyMeters);
+        }
+    });
     QVERIFY(GPSManager::instance()->saveCurrentBasePosition());
     auto revised = kSurveyedPosition;
     revised.longitudeDegrees += 0.001;
+    revised.altitudeMeters += 0.123456;
     base.survey(0.75, false, revised);
     QVERIFY(!base.facts()->currentBasePositionSaved());
     QCOMPARE(settings.settings->fixedBasePositionLongitude()->rawValue().toDouble(), kSurveyedPosition.longitudeDegrees);
     QVERIFY(GPSManager::instance()->saveCurrentBasePosition());
     QCOMPARE(settings.settings->fixedBasePositionLongitude()->rawValue().toDouble(), revised.longitudeDegrees);
+    QCOMPARE(saved, 2);
 }
 
-void GPSReceiverSettingsTest::_surveySaveOwnership_data()
+void GPSReceiverSettingsTest::_surveySaveFromObserver()
 {
-    QTest::addColumn<bool>("appReceiver");
-    QTest::addColumn<bool>("appFacts");
-    QTest::newRow("other-receiver") << false << false;
-    QTest::newRow("other-facts") << true << false;
-    QTest::newRow("other-receiver-with-app-facts") << false << true;
+    RTKSettingsFixture settings(gpsReceiverManufacturerForType(GPSType::ublox));
+    AppReceiver base;
+    QVERIFY(base.connect());
+    base.survey(0.75);
+    QObject observer;
+    QList<bool> saves;
+    connect(base.facts()->currentAccuracy(), &Fact::rawValueChanged, &observer, [&] { saves.append(GPSManager::instance()->saveCurrentBasePosition()); });
+
+    base.survey(0.5);
+    QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.5);
+    base.survey(std::nullopt);
+    base.survey(0.75);
+    base.survey(0.5, true);
+    base.survey(0.75);
+    base.disconnect();
+    QCOMPARE(saves, (QList<bool>{true, false, true, false, true, false}));
+}
+
+void GPSReceiverSettingsTest::_surveySaveReentry()
+{
+    RTKSettingsFixture settings(gpsReceiverManufacturerForType(GPSType::ublox));
+    AppReceiver base;
+    QVERIFY(base.connect());
+    base.survey(0.75);
+    QObject observer;
+    std::optional<bool> nestedSave;
+    connect(
+        settings.settings->fixedBasePositionLatitude(), &Fact::rawValueChanged, &observer,
+        [&] {
+            base.survey(0.5);
+            nestedSave = GPSManager::instance()->saveCurrentBasePosition();
+        },
+        Qt::SingleShotConnection);
+
+    QVERIFY(GPSManager::instance()->saveCurrentBasePosition());
+    QCOMPARE(nestedSave, std::optional(false));
+    QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.75);
+    QVERIFY(!base.facts()->currentBasePositionSaved());
+    QVERIFY(GPSManager::instance()->saveCurrentBasePosition());
+    QVERIFY(base.facts()->currentBasePositionSaved());
+    QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.5);
 }
 
 void GPSReceiverSettingsTest::_surveySaveOwnership()
 {
-    QFETCH(bool, appReceiver);
-    QFETCH(bool, appFacts);
     RTKSettingsFixture settings(gpsReceiverManufacturerForType(GPSType::ublox));
     AppReceiver base;
     QVERIFY(base.connect());
@@ -242,10 +295,10 @@ void GPSReceiverSettingsTest::_surveySaveOwnership()
     other.workers.current()->survey({.position = kSurveyedPosition, .meanAccuracyMeters = 0.5, .valid = true});
 
     GPSTest::QmlEngine engine;
-    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")),
-                                {{QStringLiteral("receiver"), QVariant::fromValue(appReceiver ? GPSManager::instance()->receiver() : &other.receiver)},
-                                 {QStringLiteral("facts"), QVariant::fromValue(appFacts ? base.facts() : other.receiver.facts())}});
+    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")), {{QStringLiteral("receiver"), QVariant::fromValue(&other.receiver)}});
     QVERIFY2(status, qPrintable(engine.lastError()));
+    QVERIFY(!status->setProperty("facts", QVariant::fromValue(base.facts())));
+    QCOMPARE(status->property("facts").value<GPSReceiverFactGroup*>(), other.receiver.facts());
     auto* accuracy = status->findChild<QQuickItem*>(QStringLiteral("rtkSurveyAccuracy"));
     auto* prompt = status->findChild<QQuickItem*>(QStringLiteral("rtkSurveyCompletePrompt"));
     auto* save = status->findChild<QQuickItem*>(QStringLiteral("rtkSurveySaveButton"));
@@ -394,8 +447,7 @@ void GPSReceiverSettingsTest::_automaticManufacturer()
 
     GPSReceiverFactGroup& facts = *receiver.facts();
     facts.setLiveUpdates(true);
-    auto status = panel.engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")),
-                                      {{QStringLiteral("receiver"), QVariant::fromValue(&receiver)}, {QStringLiteral("facts"), QVariant::fromValue(&facts)}});
+    auto status = panel.engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")), {{QStringLiteral("receiver"), QVariant::fromValue(&receiver)}});
     QVERIFY2(status, qPrintable(panel.engine.lastError()));
     auto* text = status->findChild<QObject*>(QStringLiteral("rtkReceiverStatus"));
     auto* detected = status->findChild<QQuickItem*>(QStringLiteral("rtkDetectedReceiver"));
