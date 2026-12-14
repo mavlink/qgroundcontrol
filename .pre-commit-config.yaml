@@ -326,7 +326,6 @@ repos:
     hooks:
       - id: qmllint
         name: Lint QML files
-        stages: [manual]
         entry: uv run --frozen --project tools --group scripts python ./tools/analyze.py --tool qmllint
         language: system
         files: \.qml$

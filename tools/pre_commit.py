@@ -44,10 +44,7 @@ DOCS_FULL_SCAN_PATHSPECS = (
 )
 # Manual-stage validators that download pinned tools.
 CI_MANUAL_HOOKS = ("renovate-config-validator", "packer-validate")
-WIP_HOOKS = (
-    "qmllint",
-    *CI_MANUAL_HOOKS,
-)
+WIP_HOOKS = CI_MANUAL_HOOKS
 OPTIONAL_HOOKS = ("vale",)
 # TruffleHog runs only on explicit local request; --ci skips it unless SKIP is already set.
 CI_SKIPPED_HOOKS = ("trufflehog",)

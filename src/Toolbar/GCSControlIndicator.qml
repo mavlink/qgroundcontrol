@@ -97,7 +97,6 @@ Item {
             }
 
             contentComponent: GridLayout {
-                id:                 mainLayout
                 columns:            3
 
                 // Action label
@@ -128,7 +127,6 @@ Item {
                     text:                   qsTr("Ignoring automatically in ") + requestProgressTracker.progressLabel + qsTr(" seconds")
                 }
                 QGCButton {
-                    id:                     ignoreButton
                     text:                   qsTr("Ignore")
                     onClicked:              mainWindow.closeIndicatorDrawer()
                     Layout.alignment:       Qt.AlignHCenter
@@ -227,7 +225,6 @@ Item {
             }
 
             contentComponent: GridLayout {
-                id:                 mainLayout
                 columns:            2
 
                 QGCLabel {

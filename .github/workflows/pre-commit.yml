@@ -45,6 +45,18 @@ jobs:
         with:
           groups: dev
 
+      - name: Check for QML changes
+        id: qml
+        run: python3 ./tools/pre_commit.py --changed --needs-qt
+
+      - name: Install Qt (for qmllint)
+        if: steps.qml.outputs.needs-qt == 'true'
+        uses: ./.github/actions/qt-install
+        with:
+          host: linux
+          arch: linux_gcc_64
+          archives: qtbase qtdeclarative icu
+
       # Hook environments are reused across config changes; prek reinstalls unhealthy ones. Its
       # download and build caches (Go modules, uv, npm) are only needed while installing hooks.
       - name: Restore prek environments
