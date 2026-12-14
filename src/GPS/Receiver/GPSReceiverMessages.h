@@ -30,6 +30,17 @@ namespace GPSReceiverMessages {
 /// The short label of a fix type; empty for an unknown one.
 [[nodiscard]] QString fixLabel(GPSFixQuality fixType);
 
+enum class SurveyState
+{
+    Inactive,
+    Active,
+    Observing,
+    AwaitingAccuracy,
+    AboveLimit,
+    Overdue,
+    Confirming,
+};
+
 /// What the receiver status sentence describes.
 struct ReceiverStatus
 {
@@ -42,7 +53,7 @@ struct ReceiverStatus
     RTKSettings::ReceiverRole role = RTKSettings::ConfiguredBase;
     bool forwardingCorrections = false;
     int baseMode = -1;
-    bool surveyActive = false;
+    SurveyState survey = SurveyState::Inactive;
     bool correctionsWithheld = false;
 };
 

@@ -126,6 +126,8 @@ void GPSIndicatorTest::_pageFitsWidth()
     QVERIFY(base.connect());
     settings.saved.setFactValue(facts->numSatellites(), 12);
     settings.saved.setFactValue(facts->numSatellitesUsed(), 7);
+    facts->numSatellites()->sendDeferredValueChangedSignal();
+    facts->numSatellitesUsed()->sendDeferredValueChangedSignal();
     QVERIFY(satellites->isVisible() && usage->isVisible());
     QVERIFY(status->property("text").toString() != disconnectedText);
     base.disconnect();
@@ -315,6 +317,31 @@ void GPSIndicatorTest::_pageFixLabelsFit()
     const qreal statusWidth = qMin(static_cast<qreal>(width), page->property("_preferredStatusWidth").toReal());
     verifyLabelFits(item, gps->lock()->enumStringValue(), statusWidth, width == 200);
     verifyLabelFits(item, base.facts()->fixType()->enumStringValue(), statusWidth, width == 200);
+}
+
+void GPSIndicatorTest::_pageSurveyPreview()
+{
+    RTKSettingsFixture settings(gpsReceiverManufacturerForType(GPSType::ublox));
+    settings.saved.setFactValue(SettingsManager::instance()->unitsSettings()->verticalDistanceUnits(), UnitsSettings::VerticalDistanceUnitsFeet);
+    AppReceiver base;
+    QVERIFY(base.connect());
+    GPSTest::QmlWindowFixture window(200, 900);
+    GPSTest::QmlEngine engine;
+    auto page = createIndicatorPage(engine, window, nullptr, {{QStringLiteral("availableWidth"), 200}});
+    QVERIFY2(page, qPrintable(engine.lastError()));
+    auto* reveal = page->findChild<QQuickItem*>(QStringLiteral("rtkShowSurveyPosition"));
+    auto* latitude = page->findChild<QQuickItem*>(QStringLiteral("rtkSurveyLatitude"));
+    auto* height = page->findChild<QQuickItem*>(QStringLiteral("rtkSurveyHeight"));
+    QVERIFY(reveal && latitude && height);
+    base.survey(1.0);
+    QVERIFY(reveal->isVisible() && !latitude->isVisible() && !height->isVisible());
+    QVERIFY(QMetaObject::invokeMethod(reveal, "click"));
+    QVERIFY(latitude->isVisible() && height->isVisible());
+    QCOMPARE(height->property("labelText").toString(), QStringLiteral("1680.61 ft"));
+    base.survey(1.0, true);
+    QVERIFY(!reveal->isVisible() && !latitude->isVisible());
+    base.survey(0.5);
+    QVERIFY(reveal->isVisible() && !latitude->isVisible());
 }
 
 void GPSIndicatorTest::_pageResilienceGroups()
@@ -517,8 +544,6 @@ void GPSIndicatorTest::_showsReceiverWithoutVehicleGPS()
     receiver.setConfiguration(configuration);
     QVERIFY(receiver.connectReceiver());
     QCOMPARE(int(receiver.activeRole()), role);
-    GPSReceiverFactGroup& facts = *receiver.facts();
-    facts.setLiveUpdates(true);
     GPSTest::QmlWindowFixture window;
     GPSTest::QmlEngine engine;
     std::unique_ptr<QObject> indicator =
@@ -542,6 +567,43 @@ void GPSIndicatorTest::_showsReceiverWithoutVehicleGPS()
     QVERIFY(satellites->property("visible").toBool());
     QCOMPARE(satellites->property("text").toString(), QStringLiteral("9"));
     QCOMPARE(detailLabel->property("text").toString(), detail);
+}
+
+void GPSIndicatorTest::_overdueSurvey()
+{
+    using namespace std::chrono_literals;
+    ScriptedGPSReceiver harness;
+    QVERIFY(connectOverTcp(harness.receiver));
+    auto* worker = harness.workers.current();
+    worker->ready();
+    GPSTest::QmlWindowFixture window;
+    GPSTest::QmlEngine engine;
+    auto indicator = createIndicator(
+        engine, window, {{QStringLiteral("_receiver"), QVariant::fromValue(&harness.receiver)}, {QStringLiteral("_correctionState"), int(GPSCorrectionManager::State::Waiting)}});
+    QVERIFY2(indicator, qPrintable(engine.lastError()));
+    auto* label = indicator->findChild<QQuickItem*>(QStringLiteral("gpsCorrectionsLabel"));
+    auto* detail = indicator->findChild<QQuickItem*>(QStringLiteral("gpsDetail"));
+    QVERIFY(label && detail);
+    worker->survey({.meanAccuracyMeters = 3.0, .duration = 359s, .active = true});
+    QCOMPARE(label->property("text").toString(), QStringLiteral("RTK"));
+    QCOMPARE(detail->property("text").toString(), QStringLiteral("Survey"));
+    worker->survey({.meanAccuracyMeters = 3.0, .duration = 360s, .active = true});
+    QCOMPARE(label->property("text").toString(), QStringLiteral("RTK!"));
+    QCOMPARE(detail->property("text").toString(), QStringLiteral("Overdue"));
+
+    Vehicle vehicle(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
+    auto* gps = vehicle.gpsFactGroup();
+    gps->setLiveUpdates(true);
+    gps->handleMessage(&vehicle, gpsRawMessage({.fixType = GPS_FIX_TYPE_RTK_FIXED, .satellitesVisible = 12}));
+    gps->hdop()->setRawValue(0.9);
+    QVERIFY(indicator->setProperty("_activeVehicle", QVariant::fromValue(&vehicle)));
+    QCOMPARE(detail->property("text").toString(), gps->hdop()->cookedValueString());
+    QCOMPARE(label->property("text").toString(), QStringLiteral("RTK!"));
+    worker->survey({.meanAccuracyMeters = 2.0, .duration = 361s, .active = true});
+    QCOMPARE(label->property("text").toString(), QStringLiteral("RTK"));
+    worker->survey({.meanAccuracyMeters = 3.0, .duration = 362s, .active = true});
+    harness.receiver.disconnectReceiver();
+    QCOMPARE(label->property("text").toString(), QStringLiteral("RTK"));
 }
 
 void GPSIndicatorTest::_receiverAntennaWarning()

@@ -18,6 +18,7 @@ private slots:
     void _pageVehicleMeasurements();
     void _pageFixLabelsFit_data();
     void _pageFixLabelsFit();
+    void _pageSurveyPreview();
     void _pageResilienceGroups();
     void _pageResilienceErrors();
     void _resilienceIcon_data();
@@ -25,5 +26,6 @@ private slots:
     void _authenticationExpiry();
     void _showsReceiverWithoutVehicleGPS_data();
     void _showsReceiverWithoutVehicleGPS();
+    void _overdueSurvey();
     void _receiverAntennaWarning();
 };

@@ -214,7 +214,7 @@ void GPSReceiverConnectionPolicyTest::_observerActsOnLoss()
 void GPSReceiverConnectionPolicyTest::_observerReplacesDuringReport_data()
 {
     QTest::addColumn<QByteArray>("fact");
-    for (const char* name : {"fixType", "jammingState", "currentDuration", "valid", "numSatellites"}) {
+    for (const char* name : {"fixType", "jammingState", "currentDuration", "valid", "numSatellites", "targetDuration", "targetAccuracy"}) {
         QTest::newRow(name) << QByteArray(name);
     }
 }
@@ -228,7 +228,10 @@ void GPSReceiverConnectionPolicyTest::_observerReplacesDuringReport()
     GPSReceiver& receiver = harness.receiver;
     GPSReceiverFactGroup& facts = *receiver.facts();
     QVERIFY(receiver.connectReceiver());
-    harness.worker()->ready();
+    const bool configuring = fact == "targetDuration" || fact == "targetAccuracy";
+    if (!configuring) {
+        harness.worker()->ready();
+    }
     Fact* const observed = facts.getFact(QString::fromLatin1(fact));
     QVERIFY(observed);
     QObject observer;
@@ -240,7 +243,9 @@ void GPSReceiverConnectionPolicyTest::_observerReplacesDuringReport()
         },
         Qt::SingleShotConnection);
 
-    if (fact == "currentDuration" || fact == "valid") {
+    if (configuring) {
+        harness.worker()->ready();
+    } else if (fact == "currentDuration" || fact == "valid") {
         harness.worker()->survey(
             {.position = {.latitudeDegrees = 47, .longitudeDegrees = 8, .altitudeMeters = 500}, .meanAccuracyMeters = 1.0, .duration = std::chrono::seconds(60), .valid = true});
     } else if (fact == "numSatellites") {
@@ -257,6 +262,9 @@ void GPSReceiverConnectionPolicyTest::_observerReplacesDuringReport()
     }
     QCOMPARE(harness.attempts(), 2);
     QCOMPARE(solution(facts), Solution{});
+    QVERIFY(!facts.telemetryAvailable());
+    QCOMPARE(facts.targetDuration()->rawValue().toInt(), 0);
+    QVERIFY(qIsNaN(facts.targetAccuracy()->rawValue().toDouble()));
     QVERIFY(!facts.valid()->rawValue().toBool());
     QVERIFY(!facts.canSaveCurrentBasePosition());
     QVERIFY(receiver.errorMessage().isEmpty());

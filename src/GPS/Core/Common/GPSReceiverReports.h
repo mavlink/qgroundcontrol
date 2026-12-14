@@ -180,4 +180,7 @@ struct GPSSurveyReport
     std::chrono::seconds duration{0};
     bool valid = false;
     bool active = false;
+
+    /// An active survey can still carry the previous result's valid flag.
+    bool isComplete() const { return valid && !active; }
 };

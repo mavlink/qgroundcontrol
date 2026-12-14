@@ -9,6 +9,11 @@ class GPSReceiverFactGroupTest : public UnitTest
 
 private slots:
     void _defaultsWithoutReceiver();
+    void _surveyTargetsFollowSession();
+    void _surveyUpdatesTogether();
+    void _nestedSurveyReport_data();
+    void _nestedSurveyReport();
+    void _replaceDuringSurveyPublication();
     void _satelliteCounts_data();
     void _satelliteCounts();
     void _currentBaseSaveValidity_data();

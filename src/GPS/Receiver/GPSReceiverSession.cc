@@ -18,7 +18,7 @@ void GPSBaseStationState::applySurvey(const GPSSurveyReport& report)
     }
     const bool located = std::isfinite(report.position.latitudeDegrees) && std::isfinite(report.position.longitudeDegrees);
     const double accuracy = report.meanAccuracyMeters.value_or(surveyAccuracyLimitMeters.value_or(std::numeric_limits<double>::quiet_NaN()));
-    if (report.valid && located && std::isfinite(accuracy)) {
+    if (report.isComplete() && located && std::isfinite(accuracy)) {
         position = std::pair(report.position, accuracy);
     } else {
         position.reset();
@@ -161,6 +161,18 @@ GPSObservation GPSReceiverSession::observation(const GPSPositionReport& report, 
         : GPSObservation::fromNavigation(report.navigation, positionUs);
     observation.sessionId = _sessionId;
     return observation;
+}
+
+GPSBaseStationConfig::SurveyIn GPSReceiverSession::surveyTargets() const
+{
+    const auto* survey = std::get_if<GPSBaseStationConfig::SurveyIn>(&_connection.config.base.mode);
+    const auto* descriptor = gpsReceiverDescriptor(family());
+    if (!survey || !descriptor || _connection.role != RTKSettings::ConfiguredBase) {
+        return {};
+    }
+    // An observation filter rejects individual samples and says nothing about the final position accuracy.
+    return {.accuracyMeters = descriptor->surveyAccuracy == GPSReceiverDescriptor::SurveyAccuracy::PositionAccuracy ? survey->accuracyMeters : 0.0,
+            .duration = descriptor->configurableSurveyDuration ? survey->duration : std::chrono::seconds::zero()};
 }
 
 void GPSReceiverSession::_onSurvey(const GPSSurveyReport& report)

@@ -309,7 +309,9 @@ void GPSReceiverTest::_baseCorrectionStatus()
     }
     const QString connected = GPSReceiver::tr("Receiver connected");
     const QString waiting = family == GPSType::septentrio ? connected : GPSReceiver::tr("Waiting for a valid base position before forwarding corrections.");
-    const QString active = family == GPSType::septentrio ? GPSReceiver::tr("Survey-In active") : GPSReceiver::tr("Survey-In active. Corrections are on hold.");
+    const QString active = family == GPSType::septentrio
+        ? GPSReceiver::tr("Survey-In active")
+        : GPSReceiver::tr("Survey-In is collecting observations for the minimum time. Corrections are on hold.");
     QStringList changes;
     QObject observer;
     connect(&receiver, &GPSReceiver::statusTextChanged, &observer, [&] { changes.append(receiver.statusText()); });
@@ -326,6 +328,80 @@ void GPSReceiverTest::_baseCorrectionStatus()
         expected.append(waiting);
     }
     QCOMPARE(changes, expected);
+}
+
+void GPSReceiverTest::_surveyAccuracyWarning_data()
+{
+    QTest::addColumn<GPSSurveyReport>("report");
+    QTest::addColumn<QString>("message");
+    QTest::addColumn<bool>("overdue");
+    const auto survey = [](std::chrono::seconds duration, std::optional<double> accuracy) {
+        return GPSSurveyReport{.meanAccuracyMeters = accuracy, .duration = duration, .active = true};
+    };
+    QTest::newRow("before-minimum") << survey(59s, 1.0) << "minimum time" << false;
+    QTest::newRow("minimum-met") << survey(60s, 3.0) << "Waiting for the survey" << false;
+    QTest::newRow("before-grace-period-ends") << survey(239s, 3.0) << "Waiting for the survey" << false;
+    QTest::newRow("missing-estimate") << survey(240s, std::nullopt) << "accuracy estimate" << false;
+    QTest::newRow("negative-estimate") << survey(240s, -1.0) << "accuracy estimate" << false;
+    QTest::newRow("zero-estimate") << survey(240s, 0.0) << "receiver confirmation" << false;
+    QTest::newRow("exact-limit") << survey(240s, 1.4) << "receiver confirmation" << false;
+    // NAV-SVIN converts 0.1 mm units by multiplication, which can round just above the configured double.
+    QTest::newRow("wire-at-limit") << survey(240s, 14000 * 1e-4) << "receiver confirmation" << false;
+    QTest::newRow("wire-above-limit") << survey(240s, 14001 * 1e-4) << "still above the accuracy limit" << true;
+}
+
+void GPSReceiverTest::_surveyAccuracyWarning()
+{
+    QFETCH(GPSSurveyReport, report);
+    QFETCH(QString, message);
+    QFETCH(bool, overdue);
+    ScriptedGPSReceiver harness;
+    GPSReceiver& receiver = harness.receiver;
+    auto config = receiverConfiguration(GPS_AUTOMATIC_MANUFACTURER);
+    config.base = surveyInBase(1.4, 60s);
+    QVERIFY(connectOverTcp(receiver, config));
+    auto* worker = harness.workers.current();
+    worker->detected(GPSType::ublox);
+    worker->ready();
+    worker->survey(report);
+    QCOMPARE(receiver.surveyOverdue(), overdue);
+    QVERIFY2(receiver.statusText().contains(message), qPrintable(receiver.statusText()));
+    QVERIFY(receiver.statusText().contains(QStringLiteral("Corrections are on hold")));
+}
+
+void GPSReceiverTest::_surveyWarningTransitions()
+{
+    ScriptedGPSReceiver harness;
+    GPSReceiver& receiver = harness.receiver;
+    QVERIFY(connectOverTcp(receiver));
+    auto* worker = harness.workers.current();
+    worker->ready();
+    worker->survey({.meanAccuracyMeters = 3.0, .duration = 359s, .active = true});
+
+    QSignalSpy changes(&receiver, &GPSReceiver::statusTextChanged);
+    worker->survey({.meanAccuracyMeters = 3.0, .duration = 360s, .active = true});
+    QVERIFY(receiver.surveyOverdue());
+    const QString warning = receiver.statusText();
+    worker->survey({.meanAccuracyMeters = 2.5, .duration = 361s, .active = true});
+    QCOMPARE(changes.size(), 1);
+    worker->survey({.duration = 362s, .active = true});
+    QVERIFY(!receiver.surveyOverdue());
+    QCOMPARE(changes.size(), 2);
+    worker->survey({.meanAccuracyMeters = 0.0, .duration = 363s, .active = true});
+    worker->survey({.meanAccuracyMeters = 2.0, .duration = 364s, .active = true});
+    QCOMPARE(changes.size(), 3);
+    worker->survey({.meanAccuracyMeters = 2.5, .duration = 365s, .active = true});
+    QCOMPARE(receiver.statusText(), warning);
+    worker->survey({});
+    QVERIFY(!receiver.surveyOverdue());
+    QVERIFY(!receiver.statusText().contains(QStringLiteral("Survey-In")));
+    worker->survey({.meanAccuracyMeters = 2.5, .duration = 1s, .active = true});
+    QVERIFY(receiver.statusText().contains(QStringLiteral("minimum time")));
+    worker->survey({.meanAccuracyMeters = 2.5, .duration = 366s, .valid = true});
+    QCOMPARE(receiver.statusText(), GPSReceiver::tr("Receiver connected"));
+    QCOMPARE(changes.size(), 7);
+    receiver.disconnectReceiver();
+    QVERIFY(receiver.statusText().isEmpty());
 }
 
 void GPSReceiverTest::_notificationsFollowCompletedConnection()
@@ -483,6 +559,21 @@ void GPSReceiverTest::_surveyedBasePositionIsGcsPosition()
     worker->survey(survey);
     deliver(fixReport(GPSFixQuality::NoFix));
     QCOMPARE(positions.gcsPositionHorizontalAccuracy(), 2.0);
+
+    // A restarted survey can retain the previous valid bit. Stop using its base position immediately.
+    survey.active = true;
+    survey.meanAccuracyMeters = 1.5;
+    worker->survey(survey);
+    deliver(fixReport(GPSFixQuality::NoFix));
+    QVERIFY(!positions.gcsPosition().isValid());
+    QVERIFY(!receiver.facts()->canSaveCurrentBasePosition());
+    QVERIFY(!receiver.facts()->surveyPosition().isValid());
+    deliver(navigating);
+    QCOMPARE(positions.gcsPosition(), QGeoCoordinate(10, 20));
+    survey.active = false;
+    worker->survey(survey);
+    deliver(fixReport(GPSFixQuality::NoFix));
+    QCOMPARE(positions.gcsPosition(), QGeoCoordinate(11, 21));
 
     survey.valid = false;
     survey.active = true;

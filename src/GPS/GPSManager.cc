@@ -74,12 +74,14 @@ GPSManager* GPSManager::instance()
 
 bool GPSManager::saveCurrentBasePosition()
 {
-    // A copy: a settings observer may reconfigure the receiver, which rewrites the receiver Facts.
-    const std::optional<GPSBaseStationConfig::Fixed> base = _receiver->facts()->currentBasePosition();
+    auto* const facts = _receiver->facts();
+    const auto base = facts->currentBasePosition();
     if (!base || _savingBasePosition) {
         return false;
     }
     const QScopedValueRollback saving(_savingBasePosition, true);
+    // A settings observer can restart the survey and get the same coordinates and accuracy again.
+    const quint64 revision = facts->_basePositionRevision;
     RTKSettings* settings = SettingsManager::instance()->rtkSettings();
     struct Field
     {
@@ -97,14 +99,14 @@ bool GPSManager::saveCurrentBasePosition()
         field.fact->setRawValue(field.value);
     }
     // A settings observer can change an earlier field. Avoid leaving a mix of two positions.
-    if (std::ranges::any_of(fields, [](const Field& field) { return field.fact->rawValue() != field.value; })) {
+    const bool saved = std::ranges::all_of(fields, [](const Field& field) { return field.fact->rawValue() == field.value; });
+    if (!saved) {
         for (const auto& field : fields) {
             field.fact->setRawValue(field.previous);
         }
-        return false;
     }
-    _receiver->facts()->_markBasePositionSaved(*base);
-    return true;
+    facts->_setBasePositionSaveResult(revision, saved);
+    return saved;
 }
 
 void GPSManager::init()

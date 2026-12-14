@@ -61,18 +61,36 @@ If the receiver stays silent or the connection fails, **Connect automatically** 
 Receiver-specific errors can end the session sooner: a Trimble base needs position messages to start setup, and a Unicore base needs status messages while averaging.
 If those messages stop for more than five seconds, other traffic does not keep the session open.
 
+#### Survey-In progress
+
+During Survey-In, open the GNSS indicator or **GNSS Receiver** settings to check progress.
+The status uses the settings from the start of the connection.
+For a survey with a time bar, **minimum met** means the receiver has collected the required observation time.
+The receiver decides when the survey is complete, even if the progress bars are full.
+
+- **u-blox** must reach both the minimum observation time and the position accuracy limit.
+  The status explains whether the survey needs more time, a better position estimate, or confirmation from the receiver.
+  The accuracy bar fills as the reported error decreases and can move back if the estimate gets worse.
+  If the error still exceeds the limit three minutes after the minimum time, the status warns you to check the antenna's view of the sky.
+  The toolbar shows **RTK!** and, when no vehicle GPS is available, **Overdue**.
+  Corrections stay on hold until the receiver confirms a valid base position.
+- **Accepted observation time** counts samples that pass the receiver's filter, so the time bar can pause while the receiver rejects samples.
+  The observation filter does not set a target for the final position accuracy.
+- **Averaging** shows elapsed time without a progress bar for receivers that report when averaging ends.
+  If the receiver supports a configurable averaging duration, the status also shows that target.
+
 ::: info
-The _Survey-In_ process is a startup procedure required by RTK GPS systems to get an accurate estimate of the base station position.
-The process takes measurements over time, leading to increasing position accuracy.
 When starting a new survey on a u-blox base, _QGroundControl_ restarts GNSS navigation so that measurements from the previous site do not carry over.
-Both of the setting conditions must be met for the Survey-In process to complete.
 A u-blox base may send its position in an RTCM message as soon as the survey completes.
 The satellite observations the rover needs for RTK can take another minute or more to arrive.
 For more information see [RTK GPS](https://docs.px4.io/main/en/gps_compass/rtk_gps.html) (PX4 docs) and [GPS- How it works](http://ardupilot.org/copter/docs/common-gps-how-it-works.html#rtk-corrections) (ArduPilot docs).
 :::
 
 ::: tip
-Survey-In is time consuming, so save its result: when a survey completes, the receiver status offers **Save Survey Position**.
+After a survey, review the latitude, longitude, and WGS84 ellipsoid height in **GNSS Receiver** settings.
+In the toolbar drawer, select **Show surveyed position** to see the coordinates.
+Select **Save Survey Position** to keep the result.
+If the receiver omits the height or accuracy, you can still see the reported coordinates and the status explains why saving is unavailable.
 Select **Fixed position** to start the base from the saved position next time.
 The values persist across QGC reboots until they are changed.
 :::

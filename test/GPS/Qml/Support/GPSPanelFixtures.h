@@ -47,19 +47,11 @@ struct RTKSettingsFixture
     }
 };
 
-/// The surveyed base position the application's receiver reports.
-inline constexpr GPSEllipsoidPosition kSurveyedPosition{.latitudeDegrees = 47.123456789, .longitudeDegrees = 8.987654321, .altitudeMeters = 512.25f};
-
-/// The application's receiver, which GPSManager saves the base position of, as a scripted u-blox base over TCP. Its
-/// status Facts publish at once instead of at the fact group's update rate.
+/// The application's receiver as a scripted u-blox base over TCP, with normal Fact notification timing.
 class AppReceiver
 {
 public:
-    AppReceiver()
-    {
-        _receiver->setWorkerFactory(_workers.workerFactory());
-        _receiver->facts()->setLiveUpdates(true);
-    }
+    AppReceiver() { _receiver->setWorkerFactory(_workers.workerFactory()); }
 
     ~AppReceiver()
     {
@@ -67,7 +59,6 @@ public:
         _workers.finishRetired();
         _receiver->setWorkerFactory({});
         _receiver->setConfiguration(_unbound);
-        _receiver->facts()->setLiveUpdates(false);
     }
 
     AppReceiver(const AppReceiver&) = delete;

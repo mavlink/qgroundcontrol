@@ -324,7 +324,7 @@ void GPSDriver::_handleSatellites(const GPSSatelliteReport& report)
 
 void GPSDriver::_handle(const GPSSurveyReport& report)
 {
-    _state->baseValid = report.valid && !report.active;
+    _state->baseValid = report.isComplete();
     _state->cycle.usefulData = true;
     if (_sinks.onSurveyIn) {
         _sinks.onSurveyIn(report);

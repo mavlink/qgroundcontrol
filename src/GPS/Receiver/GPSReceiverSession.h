@@ -100,6 +100,9 @@ public:
     /// BaseModeDefinition::Mode of a configured base, or -1 for a passive receiver.
     int baseMode() const { return _base.mode ? static_cast<int>(*_base.mode) : -1; }
 
+    /// Completion targets for the connected family. Zero means the receiver has no such target.
+    GPSBaseStationConfig::SurveyIn surveyTargets() const;
+
     const QString& serialDevice() const { return _connection.serialDevice; }
 
     const QString& endpoint() const { return _connection.endpoint; }
