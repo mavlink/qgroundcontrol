@@ -389,6 +389,7 @@ void GPSNMEAStreamTest::_lossWhileWaiting()
     receiver.feed("GPGSA,A,1,,,,,,,,,,,,,1.0,0.8,0.6");
     receiver.feed("GNGLL,,,,,123521,V");
     receiver.feed(gst("123521"));
+    receiver.feed(gga("123521").replace(0, 2, "GL"));
     QCOMPARE(receiver.receipts.size(), 3);
     QCOMPARE(receiver.published->navigation.fixType, GPSFixQuality::NoFix);
     receiver.now += 1000000;
@@ -397,6 +398,36 @@ void GPSNMEAStreamTest::_lossWhileWaiting()
     QCOMPARE(receiver.receipts.size(), 4);
     QVERIFY(receiver.published->velocityValid);
     QVERIFY(std::isnan(receiver.published->navigation.horizontalAccuracyMeters));
+}
+
+void GPSNMEAStreamTest::_sameTimeRecovery_data()
+{
+    QTest::addColumn<QByteArrayList>("sentences");
+    QTest::newRow("void-rmc") << QByteArrayList{gst("123519"), "GPRMC,123519,V,,,,,,,230394,,,N"};
+    QTest::newRow("no-fix-gsa") << QByteArrayList{rmc("123519"), GSA, gst("123519"), "GPGSA,A,1,,,,,,,,,,,,,1.0,0.8,0.6"};
+}
+
+void GPSNMEAStreamTest::_sameTimeRecovery()
+{
+    QFETCH(QByteArrayList, sentences);
+    NMEAReceiver receiver;
+    for (const auto& sentence : sentences) {
+        receiver.feed(sentence);
+    }
+    QCOMPARE(receiver.receipts.size(), 1);
+    QCOMPARE(receiver.published->navigation.fixType, GPSFixQuality::NoFix);
+
+    receiver.now += 200000;
+    receiver.feed(gga("123519"));
+    QCOMPARE(receiver.receipts.size(), 2);
+    const auto& navigation = receiver.published->navigation;
+    QCOMPARE(navigation.fixType, GPSFixQuality::Fix3D);
+    QCOMPARE(navigation.timestampUs, receiver.now);
+    QVERIFY(!receiver.published->velocityValid);
+    QVERIFY(std::isnan(navigation.verticalDop));
+    QVERIFY(std::isnan(navigation.horizontalAccuracyMeters));
+    receiver.feed(gga("123519").replace(0, 2, "GL"));
+    QCOMPARE(receiver.receipts.size(), 2);
 }
 
 void GPSNMEAStreamTest::_unassociatedGsa()

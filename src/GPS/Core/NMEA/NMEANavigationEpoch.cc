@@ -171,6 +171,10 @@ NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_joinPosition(c
 {
     // Position sentences reach here only with a receiver-declared valid fix; ingest() reports fix loss first.
     if (const auto ggaFix = gga(sentence)) {
+        // Recovery can share the loss's UTC. Keep an existing GGA's talker so a duplicate cannot revive it.
+        if (_current.fixLost && !_current.positions[static_cast<size_t>(Position::GGA)]) {
+            _current = {};
+        }
         auto* const stored = _positionEpoch(utcMilliseconds(sentence.fields[Field::UTC_TIME]), Position::GGA, sentence.talker(), overdue);
         if (!stored) {
             return &_current;

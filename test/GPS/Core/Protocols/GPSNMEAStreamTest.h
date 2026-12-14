@@ -21,6 +21,8 @@ private slots:
     void _duplicateAccuracyTalkers_data();
     void _duplicateAccuracyTalkers();
     void _lossWhileWaiting();
+    void _sameTimeRecovery_data();
+    void _sameTimeRecovery();
     void _unassociatedGsa();
     void _boundedFields_data();
     void _boundedFields();
