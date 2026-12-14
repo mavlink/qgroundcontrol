@@ -430,6 +430,11 @@ std::optional<quint64> QGCTileCacheDatabase::createTileSet(const QString& name, 
 
     for (int z = minZoom; z <= maxZoom; z++) {
         const QGCTileSet set = UrlFactory::getTileCount(z, topleftLon, topleftLat, bottomRightLon, bottomRightLat, type);
+        if (set.tileCount == 0) {
+            // A provider may have no imagery at this level, and its empty set still has
+            // zero-valued bounds, which the loops below would take as the single tile (0, 0, z).
+            continue;
+        }
 
         QList<TileCoord> batch;
         batch.reserve(kHashBatchSize);
