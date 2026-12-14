@@ -11,6 +11,8 @@ private slots:
     void _receiverPublishesGcsPosition();
     void _delayedEpochKeepsPositionReceipt();
     void _fixedBaseCheck();
+    void _fixedBaseDistance_data();
+    void _fixedBaseDistance();
     void _fixedBasePositionIsGcsPosition();
     void _surveyedBasePositionIsGcsPosition();
     void _workerCanOutliveManager();

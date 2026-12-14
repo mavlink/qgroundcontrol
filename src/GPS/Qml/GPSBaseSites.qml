@@ -31,9 +31,19 @@ ColumnLayout {
         QGCComboBox {
             id: baseSitePicker
             objectName: "rtkBaseSitePicker"
+
+            readonly property list<string> siteNames: root.settings.baseSiteNames
+
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            model: root.settings.baseSiteNames
+            // Replacing a combo box model selects the first row. Keep this panel's selection by name.
+            onSiteNamesChanged: {
+                const restoredIndex = siteNames.indexOf(currentText)
+                model = siteNames
+                if (restoredIndex >= 0) {
+                    currentIndex = restoredIndex
+                }
+            }
             onCurrentTextChanged: {
                 root._confirming = false
                 baseSiteSave.cancelConfirmation()

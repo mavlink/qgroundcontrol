@@ -19,6 +19,7 @@
 #include "GPSCorrectionManager.h"
 #include "GPSReceiver.h"
 #include "GPSReceiverFactGroup.h"
+#include "GPSReceiverMessages.h"
 #include "GPSReceiverWorker.h"
 #include "GPSSettingsBindings.h"
 #include "GPSTransport.h"
@@ -552,6 +553,35 @@ void GPSReceiverTest::_fixedBaseCheck()
     QVERIFY(receiver.statusText().contains(QStringLiteral("%L1 m").arg(12., 0, 'f', 1)));
     QVERIFY(!receiver.fixedBaseMismatch());
     QCOMPARE(receiver.summaryLabel(), QStringLiteral("Base"));
+}
+
+void GPSReceiverTest::_fixedBaseDistance_data()
+{
+    using Result = GPSFixedBaseCheck::Result;
+    QTest::addColumn<double>("meters");
+    QTest::addColumn<Result>("result");
+    QTest::addColumn<QString>("metric");
+    QTest::addColumn<QString>("imperial");
+    QTest::newRow("below") << 49.99 << Result::Plausible << QStringLiteral("%L1 m").arg(49.99, 0, 'f', 2) << QStringLiteral("%L1 ft").arg(164.01, 0, 'f', 2);
+    QTest::newRow("at-limit") << 50. << Result::Plausible << QStringLiteral("%L1 m").arg(50., 0, 'f', 2) << QStringLiteral("%L1 ft").arg(164.04, 0, 'f', 2);
+    QTest::newRow("above") << 50.01 << Result::Implausible << QStringLiteral("%L1 m").arg(50.01, 0, 'f', 2) << QStringLiteral("%L1 ft").arg(164.07, 0, 'f', 2);
+    QTest::newRow("rounds-to-limit") << 50.0001 << Result::Implausible << QStringLiteral("over %L1 m").arg(50., 0, 'f', 2) << QStringLiteral("over %L1 ft").arg(164.04, 0, 'f', 2);
+}
+
+void GPSReceiverTest::_fixedBaseDistance()
+{
+    QFETCH(double, meters);
+    QFETCH(GPSFixedBaseCheck::Result, result);
+    QFETCH(QString, metric);
+    QFETCH(QString, imperial);
+    TestFixtures::SettingsFixture saved;
+    auto* const units = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
+    const GPSReceiverMessages::ReceiverStatus status{
+        .configured = true, .baseMode = static_cast<int>(BaseModeDefinition::Mode::BaseFixed), .fixedCheck = GPSFixedBaseCheck{result, meters}};
+    saved.setFactValue(units, UnitsSettings::HorizontalDistanceUnitsMeters);
+    QVERIFY(GPSReceiverMessages::receiverStatus(status).contains(metric));
+    units->setRawValue(UnitsSettings::HorizontalDistanceUnitsFeet);
+    QVERIFY(GPSReceiverMessages::receiverStatus(status).contains(imperial));
 }
 
 void GPSReceiverTest::_fixedBasePositionIsGcsPosition()

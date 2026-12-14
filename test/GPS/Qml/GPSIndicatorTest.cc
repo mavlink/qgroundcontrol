@@ -62,6 +62,14 @@ QColor colorOf(const QObject* item)
     return item->property("color").value<QColor>();
 }
 
+void reportRtkFix(Vehicle& vehicle)
+{
+    auto* gps = vehicle.gpsFactGroup();
+    gps->setLiveUpdates(true);
+    gps->handleMessage(&vehicle, gpsRawMessage({.fixType = GPS_FIX_TYPE_RTK_FIXED, .satellitesVisible = 12}));
+    gps->hdop()->setRawValue(0.9);
+}
+
 }  // namespace
 
 void GPSIndicatorTest::_pagePanelUsesApplicationReceiver()
@@ -606,12 +614,9 @@ void GPSIndicatorTest::_overdueSurvey()
     QCOMPARE(detail->property("text").toString(), QStringLiteral("Overdue"));
 
     Vehicle vehicle(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
-    auto* gps = vehicle.gpsFactGroup();
-    gps->setLiveUpdates(true);
-    gps->handleMessage(&vehicle, gpsRawMessage({.fixType = GPS_FIX_TYPE_RTK_FIXED, .satellitesVisible = 12}));
-    gps->hdop()->setRawValue(0.9);
+    reportRtkFix(vehicle);
     QVERIFY(indicator->setProperty("_activeVehicle", QVariant::fromValue(&vehicle)));
-    QCOMPARE(detail->property("text").toString(), gps->hdop()->cookedValueString());
+    QCOMPARE(detail->property("text").toString(), vehicle.gpsFactGroup()->hdop()->cookedValueString());
     QCOMPARE(label->property("text").toString(), QStringLiteral("RTK!"));
     worker->survey({.meanAccuracyMeters = 2.0, .duration = 361s, .active = true});
     QCOMPARE(label->property("text").toString(), QStringLiteral("RTK"));
@@ -654,6 +659,12 @@ void GPSIndicatorTest::_fixedBaseMismatch()
     distanceUnits->setRawValue(UnitsSettings::HorizontalDistanceUnitsFeet);
     QVERIFY(message->property("text").toString().contains(QStringLiteral("%L1 ft").arg(820.2, 0, 'f', 1)));
     QVERIFY(message->property("warning").toBool());
+
+    Vehicle vehicle(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
+    reportRtkFix(vehicle);
+    QVERIFY(indicator->setProperty("_activeVehicle", QVariant::fromValue(&vehicle)));
+    QCOMPARE(detail->property("text").toString(), vehicle.gpsFactGroup()->hdop()->cookedValueString());
+    QCOMPARE(label->property("text").toString(), QStringLiteral("RTK!"));
     harness.receiver.disconnectReceiver();
     QCOMPARE(label->property("text").toString(), QStringLiteral("RTK"));
     QVERIFY(!message->property("warning").toBool());

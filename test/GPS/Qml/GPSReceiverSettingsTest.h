@@ -13,6 +13,7 @@ private slots:
     void _replaceSiteFromSurvey();
     void _namedSurveyRollback();
     void _baseSitePicker();
+    void _baseSiteSelectionAcrossPanels();
     void _baseSitePreviewAndReplacement();
     void _cancelSiteConfirmation_data();
     void _cancelSiteConfirmation();

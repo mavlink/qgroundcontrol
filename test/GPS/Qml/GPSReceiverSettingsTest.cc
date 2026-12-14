@@ -374,6 +374,49 @@ void GPSReceiverSettingsTest::_baseSitePicker()
     QCOMPARE(settings->baseSiteNames().first(), north);
 }
 
+void GPSReceiverSettingsTest::_baseSiteSelectionAcrossPanels()
+{
+    Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));
+    Panel other(gpsReceiverManufacturerForType(GPSType::ublox));
+    auto* const settings = panel.settings.settings;
+    settings->useFixedBasePosition()->setRawValue(static_cast<int>(BaseModeDefinition::Mode::BaseFixed));
+    const auto chosen = sampleBaseSite(QStringLiteral("South"));
+    QVERIFY(settings->saveBaseSite({.name = QStringLiteral("North"), .latitude = 42.}));
+    QVERIFY(settings->saveBaseSite({.name = QStringLiteral("East"), .latitude = 43.}));
+    QVERIFY(settings->saveBaseSite(chosen));
+    QVERIFY2(panel.create(), qPrintable(panel.engine.lastError()));
+    QVERIFY2(other.create(), qPrintable(other.engine.lastError()));
+    const BaseSiteControls sites{panel};
+    const BaseSiteControls editor{other};
+    QVERIFY(sites.complete() && editor.complete());
+    QVERIFY(sites.picker->setProperty("currentIndex", 2));
+    QVERIFY(QMetaObject::invokeMethod(sites.remove, "click"));
+    QCOMPARE(sites.remove->property("text").toString(), QStringLiteral("Confirm Delete"));
+
+    // Only the panel saving a site switches to the new name.
+    const QString west = QStringLiteral("West");
+    QVERIFY(editor.name->setProperty("text", west));
+    QVERIFY(QMetaObject::invokeMethod(editor.save, "click"));
+    QCOMPARE(editor.picker->property("currentText").toString(), west);
+    QCOMPARE(sites.picker->property("currentText").toString(), chosen.name);
+    QCOMPARE(sites.remove->property("text").toString(), QStringLiteral("Delete Site"));
+
+    // Removing an earlier entry moves the selected site to another index.
+    QVERIFY(editor.picker->setProperty("currentIndex", 0));
+    QVERIFY(QMetaObject::invokeMethod(editor.remove, "click"));
+    QVERIFY(QMetaObject::invokeMethod(editor.remove, "click"));
+    QCOMPARE(sites.picker->property("currentIndex").toInt(), 1);
+    QCOMPARE(sites.picker->property("currentText").toString(), chosen.name);
+    QVERIFY(sites.preview->property("text").toString().contains(QStringLiteral("47.123456789")));
+    QCOMPARE(settings->fixedBasePosition().latitude, 0.);
+    QVERIFY(QMetaObject::invokeMethod(sites.use, "click"));
+    QVERIFY(settings->fixedBasePosition().matchesPosition(chosen));
+
+    QVERIFY(settings->removeBaseSite(chosen.name));
+    QCOMPARE(sites.picker->property("currentText").toString(), QStringLiteral("East"));
+    QVERIFY(settings->fixedBasePosition().matchesPosition(chosen));
+}
+
 void GPSReceiverSettingsTest::_baseSitePreviewAndReplacement()
 {
     Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));
