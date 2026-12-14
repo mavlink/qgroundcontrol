@@ -565,6 +565,49 @@ void replayedCompletionCannotReplaceCandidate(GPSTestClock& clock)
     }
 }
 
+void noSurveyRevokesPendingCompletion(GPSTestClock& clock)
+{
+    for (const bool expired : {false, true}) {
+        clock.reset(GPSTestClock::START_US);
+        Receiver receiver(clock);
+        receiver.model.role = 2;
+        receiver.model.base = "1,1,15.0,0,0,0,0";
+        receiver.model.periodicStatus = false;
+        receiver.model.queued = surveyStatus(400000000, 2, 1, 1);
+        GPSProtocolRuntime driver = receiver.runtime(Quectel::FAMILY);
+        unsigned baud = 460800;
+        QVERIFY(driver.configure({.base = surveyInBase(15, 1s)}, baud));
+
+        // In the immediate case the new clock catches up to its pre-boot value during confirmation.
+        const unsigned start = expired ? 399000000 : 399996500;
+        feed(driver, surveyStatus(start, 2, 1, 1));
+        clock.advanceBy(3s);
+        feed(driver, surveyStatus(start + 3000, 0, 0, 1));
+        if (expired) {
+            clock.advanceBy(6s);
+        }
+        // Both completions postdate the candidate but predate its revocation.
+        feed(driver, surveyStatus(start + 1000, 2, 1, 1));
+        clock.advanceBy(1s);
+        feed(driver, surveyStatus(start + 2000, 2, 1, 1));
+        driver.consume(CORRECTION);
+        QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+        QVERIFY(!receiver.log.latest<GPSSurveyReport>().valid);
+
+        // Only two newer completions count. Replaying the revocation cannot interrupt that pair.
+        feed(driver, surveyStatus(start + 3000, 2, 1, 1));
+        clock.advanceBy(1s);
+        feed(driver, surveyStatus(start + 4000, 2, 1, 1));
+        driver.consume(CORRECTION);
+        QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+        feed(driver, surveyStatus(start + 3000, 0, 0, 1));
+        clock.advanceBy(1s);
+        feed(driver, surveyStatus(start + 5000, 2, 1, 1));
+        driver.consume(CORRECTION);
+        QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
+    }
+}
+
 void completedSurveyAfterClockStep(GPSTestClock& clock)
 {
     Receiver receiver(clock);
@@ -864,6 +907,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"buffered-completions-after-restart", bufferedCompletionsAfterRestart},
     {"survey-count-after-slow-progress", surveyCountAfterSlowProgress},
     {"replayed-completion-cannot-replace-candidate", replayedCompletionCannotReplaceCandidate},
+    {"no-survey-revokes-pending-completion", noSurveyRevokesPendingCompletion},
     {"completed-survey-after-clock-step", completedSurveyAfterClockStep},
     {"cancellation-revokes-published-state", cancellationRevokesPublishedState},
     {"restart-and-configuration-safety", restartAndConfigurationSafety},
