@@ -342,6 +342,9 @@ void GPSIndicatorTest::_resilienceIcon_data()
     QTest::newRow("second-receiver-only") << NONE << 2 << NONE << int(Auth::Initializing) << QByteArrayLiteral("colorOrange") << QByteArrayLiteral("colorYellow");
     QTest::newRow("worse-first") << 3 << 1 << int(Auth::Error) << int(Auth::Ok) << QByteArrayLiteral("colorRed") << QByteArrayLiteral("colorRed");
     QTest::newRow("worse-second") << 1 << 2 << int(Auth::Ok) << int(Auth::Error) << QByteArrayLiteral("colorOrange") << QByteArrayLiteral("colorRed");
+    QTest::newRow("initializing-first") << NONE << NONE << int(Auth::Initializing) << int(Auth::Ok) << QByteArray() << QByteArrayLiteral("colorYellow");
+    QTest::newRow("initializing-second") << NONE << NONE << int(Auth::Ok) << int(Auth::Initializing) << QByteArray() << QByteArrayLiteral("colorYellow");
+    QTest::newRow("disabled-with-ok") << NONE << NONE << int(Auth::Disabled) << int(Auth::Ok) << QByteArray() << QByteArrayLiteral("colorGreen");
 }
 
 void GPSIndicatorTest::_resilienceIcon()
