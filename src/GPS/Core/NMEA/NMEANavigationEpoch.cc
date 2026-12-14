@@ -65,12 +65,19 @@ std::optional<NavigationUpdate> NavigationEpochAssembler::ingest(const Sentence&
     }
     if (joined && _complete(*joined)) {
         joined->published = true;
-        return NavigationUpdate{.type = NavigationUpdate::Type::Epoch, .epoch = joined->epoch};
+        return NavigationUpdate{.type = NavigationUpdate::Type::Epoch, .epoch = joined->epoch, .preceding = overdue};
     }
     if (overdue) {
         return NavigationUpdate{.type = NavigationUpdate::Type::Epoch, .epoch = *overdue};
     }
     return std::nullopt;
+}
+
+NavigationEpochAssembler::Talker NavigationEpochAssembler::_talkerId(std::string_view talker)
+{
+    Talker sender{};
+    talker.copy(sender.data(), sender.size());
+    return sender;
 }
 
 bool NavigationEpochAssembler::_holds(const StoredEpoch& stored, std::optional<int> timeMs)
@@ -88,8 +95,7 @@ void NavigationEpochAssembler::_resetEpoch(StoredEpoch& stored, std::optional<in
 NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_positionEpoch(std::optional<int> timeMs, Position position, std::string_view talker,
                                                                                 std::optional<NavigationEpoch>& overdue)
 {
-    Talker sender{};
-    talker.copy(sender.data(), sender.size());
+    const auto sender = _talkerId(talker);
     auto& held = _current.positions[static_cast<size_t>(position)];
     const bool sameTime = _holds(_current, timeMs);
     if (sameTime && held && *held != sender) {
@@ -177,7 +183,7 @@ NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_joinPosition(c
         epoch.altitudeMslMeters = finiteValue(ggaFix->altitude);
         epoch.geoidSeparationMeters = finiteValue(ggaFix->geoidSeparation);
         epoch.satellitesUsed = ggaFix->satellitesUsed;
-        epoch.horizontalDop = finiteValue(ggaFix->hdop);
+        addReported(epoch.horizontalDop, finiteValue(ggaFix->hdop));
         epoch.positionReceivedAtUs = receivedAtUs;
         _ggaInterval = MonotonicClock::age(_ggaReceivedAtUs, receivedAtUs).value_or(std::chrono::microseconds::zero());
         _ggaReceivedAtUs = receivedAtUs;
@@ -214,13 +220,16 @@ NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_joinAccuracy(c
     if (!timeMs) {
         return nullptr;
     }
-    // A GST of another time than the current epoch's is ahead of the GGA, RMC or GLL that begins its own. So is a
-    // second one of that time: the next report of a receiver whose time does not advance.
-    const bool current = _holds(_current, timeMs) && !_current.additions.testFlag(Addition::GST);
+    // With coarse UTC only a repeat by the same talker can start the next measurement.
+    const auto sender = _talkerId(sentence.talker());
+    const bool current = _holds(_current, timeMs) && _current.gstTalker != sender;
     auto& stored = current ? _current : _ahead;
     if (!_holds(stored, timeMs)) {
         _resetEpoch(stored, timeMs);
+    } else if (stored.gstTalker && *stored.gstTalker != sender) {
+        return nullptr;
     }
+    stored.gstTalker = sender;
     auto& epoch = stored.epoch;
     addReported(epoch.horizontalAccuracyMeters, finiteValue(accuracy->horizontalAccuracy));
     addReported(epoch.verticalAccuracyMeters, finiteValue(accuracy->verticalAccuracy));

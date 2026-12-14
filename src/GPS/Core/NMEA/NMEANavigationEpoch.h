@@ -50,6 +50,8 @@ struct NavigationUpdate
 
     Type type = Type::Epoch;
     NavigationEpoch epoch;
+    /// A GGA can end a waiting epoch and complete its own at the same time.
+    std::optional<NavigationEpoch> preceding = std::nullopt;
 };
 
 /// Publishes each GGA once, with the metadata that consistently follows it. Missing sentences cannot hold
@@ -86,12 +88,14 @@ private:
         bool active = false;
         NavigationEpoch epoch;
         std::array<std::optional<Talker>, 3> positions;
+        std::optional<Talker> gstTalker;
         Additions additions;
         Additions followers;
         bool published = false;
         bool fixLost = false;
     };
 
+    static Talker _talkerId(std::string_view talker);
     static bool _holds(const StoredEpoch& stored, std::optional<int> timeMs);
     static void _resetEpoch(StoredEpoch& stored, std::optional<int> timeMs);
     StoredEpoch* _positionEpoch(std::optional<int> timeMs, Position position, std::string_view talker, std::optional<NavigationEpoch>& overdue);
