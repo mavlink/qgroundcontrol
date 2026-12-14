@@ -110,6 +110,55 @@ void GPSCorrectionManagerTest::_partialDeliveryAndRecovery()
     QCOMPARE(fixture.spoken.last(), QStringLiteral("RTK correction stream resumed."));
 }
 
+void GPSCorrectionManagerTest::_secondLossAfterPartialRecovery()
+{
+    CorrectionFixture fixture;
+    fixture.links = {{.vehicles = {{1, true}}}, {.vehicles = {{2, true}}}};
+    const auto frame = rtcmMsmFrame(1077, 9);
+    fixture.submit(frame);
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE));
+    QCOMPARE(fixture.shown.size(), 1);
+
+    // Only vehicle 1 recovers before the next interruption.
+    fixture.links[1].rejectAt = 1;
+    fixture.submit(frame);
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE));
+    QCOMPARE(fixture.shown, QStringList({QStringLiteral("RTK correction stream stopped for vehicles 1, 2."), QStringLiteral("RTK correction stream stopped for vehicle 1.")}));
+    QCOMPARE(fixture.spoken, fixture.shown);
+
+    // The first interruption is still outstanding on vehicle 2.
+    fixture.submit(frame);
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(fixture.spoken, fixture.shown);
+    fixture.links[1].rejectAt = 0;
+    fixture.submit(frame);
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(fixture.spoken.size(), 3);
+    QCOMPARE(fixture.spoken.last(), QStringLiteral("RTK correction stream resumed."));
+}
+
+void GPSCorrectionManagerTest::_disconnectDuringPartialRecovery()
+{
+    CorrectionFixture fixture;
+    fixture.links = {{.vehicles = {{1, true}}}, {.vehicles = {{2, true}}}};
+    const auto frame = rtcmMsmFrame(1077, 9);
+    fixture.submit(frame);
+    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE));
+    fixture.links[1].rejectAt = 1;
+    fixture.submit(frame);
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(fixture.spoken, fixture.shown);
+
+    fixture.links.removeLast();
+    fixture.submit(frame);
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(fixture.spoken.size(), 2);
+    QCOMPARE(fixture.spoken.last(), QStringLiteral("RTK correction stream resumed."));
+    fixture.submit(frame);
+    QVERIFY(advanceTick(fixture.scheduler));
+    QCOMPARE(fixture.spoken.size(), 2);
+}
+
 void GPSCorrectionManagerTest::_freshInputRestartsHoldOff()
 {
     using namespace std::chrono_literals;

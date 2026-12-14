@@ -435,7 +435,7 @@ void GPSCorrectionManager::_alertOnLoss(const QList<RTCMMAVLink::Output>& output
     switch (_lossAlert.update(stream, selected, now)) {
     case GPSCorrectionLossAlert::Event::Lost: {
         QStringList ids;
-        for (const int id : _lossAlert.vehicles()) {
+        for (const int id : _lossAlert.newlyLostVehicles()) {
             ids.append(QString::number(id));
         }
         //: %1 is a vehicle ID or a comma-separated list of IDs.

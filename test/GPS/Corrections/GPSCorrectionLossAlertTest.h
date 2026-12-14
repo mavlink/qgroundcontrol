@@ -11,5 +11,6 @@ private slots:
     void _namesDependentVehicles();
     void _staysSilent_data();
     void _staysSilent();
+    void _interruptedRecovery();
     void _noRecoveryAfterDisconnect();
 };

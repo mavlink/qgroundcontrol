@@ -28,7 +28,7 @@ void GPSCorrectionLossAlertTest::_tellsOncePerInterruption()
     QCOMPARE(alert.update(Stream::Stale, selected, now += 1000), Event::None);
     QCOMPARE(alert.update(Stream::Stale, selected, now += HOLD_OFF - 1), Event::None);
     QCOMPARE(alert.update(Stream::Stale, selected, now += 1), Event::Lost);
-    QCOMPARE(alert.vehicles(), QList<int>{1});
+    QCOMPARE(alert.newlyLostVehicles(), QList<int>{1});
     QCOMPARE(alert.update(Stream::Stale, selected, now += 10 * HOLD_OFF), Event::None);
 
     alert.record({});
@@ -52,7 +52,7 @@ void GPSCorrectionLossAlertTest::_namesDependentVehicles()
     QCOMPARE(alert.update(Stream::Stale, {7, 3, 2, 4}, LOSS_START + 1000), Event::None);
     // Vehicle 7 disconnected during the hold-off and 4 lost its RTK fix while receiving frames.
     QCOMPARE(alert.update(Stream::Stale, {3, 2, 4}, LOSS_START + 1000 + HOLD_OFF), Event::Lost);
-    QCOMPARE(alert.vehicles(), QList<int>{2});
+    QCOMPARE(alert.newlyLostVehicles(), QList<int>{2});
 }
 
 void GPSCorrectionLossAlertTest::_staysSilent_data()
@@ -79,6 +79,25 @@ void GPSCorrectionLossAlertTest::_staysSilent()
     QCOMPARE(alert.update(Stream::Stale, selected, LOSS_START + interruption), Event::None);
     alert.record(RTK_VEHICLE);
     QCOMPARE(alert.update(Stream::Fresh, selected, LOSS_START + 1000 + interruption), Event::None);
+}
+
+void GPSCorrectionLossAlertTest::_interruptedRecovery()
+{
+    GPSCorrectionLossAlert alert;
+    const QSet<int> both{1, 2};
+    qint64 now = LOSS_START;
+    alert.record({{1, true}, {2, true}});
+    QCOMPARE(alert.update(Stream::Stale, both, now), Event::None);
+    QCOMPARE(alert.update(Stream::Stale, both, now += HOLD_OFF), Event::Lost);
+    alert.record(RTK_VEHICLE);
+    QCOMPARE(alert.update(Stream::Fresh, both, now += 1000), Event::None);
+
+    // A brief second gap interrupts the recovery. Both links need a frame on the new stream.
+    QCOMPARE(alert.update(Stream::Stale, both, now += 5000), Event::None);
+    alert.record({{2, true}});
+    QCOMPARE(alert.update(Stream::Fresh, both, now += 1000), Event::None);
+    alert.record(RTK_VEHICLE);
+    QCOMPARE(alert.update(Stream::Fresh, both, now += 1000), Event::Resumed);
 }
 
 void GPSCorrectionLossAlertTest::_noRecoveryAfterDisconnect()
