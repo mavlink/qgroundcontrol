@@ -43,7 +43,7 @@ public:
     /// Starts again, as for another stream.
     void clear();
 
-    const std::optional<RTCMStationPosition>& station() const { return _station; }
+    const std::optional<RTCMStationPosition>& station() const { return _station.position; }
 
     /// The constellations with observations in the WINDOW before @a nowMs, in GPSConstellation order.
     QList<Observed> observed(qint64 nowMs) const;
@@ -64,11 +64,20 @@ private:
         std::optional<qint64> observedAtMs;
         /// Of its MSM messages: when the latest arrived, its epoch, and the satellites of that epoch's messages.
         std::optional<qint64> msmAtMs;
-        uint16_t stationId = 0;
         uint32_t epochTime = 0;
         uint64_t satelliteMask = 0;
     };
 
+    struct Station
+    {
+        uint16_t id = 0;
+        std::optional<RTCMStationPosition> position;
+        qint64 positionAtMs = 0;
+        bool glonassBiases = false;
+    };
+
+    Station& _metadata(uint16_t stationId);
+    void _selectStation(uint16_t stationId);
     static constexpr size_t CONSTELLATION_COUNT = static_cast<size_t>(GPSConstellation::NavIC) + 1;
 
     static bool _within(const std::optional<qint64>& atMs, qint64 nowMs);
@@ -77,7 +86,8 @@ private:
     /// By GPSConstellation value.
     std::array<Constellation, CONSTELLATION_COUNT> _constellations{};
     std::optional<qint64> _startedAtMs;
-    std::optional<RTCMStationPosition> _station;
-    qint64 _stationReceiptMs = 0;
-    bool _glonassBiases = false;
+    std::optional<qint64> _lastObservationMs;
+    Station _station;
+    // A new base can announce its position and biases before its first observation.
+    Station _pendingStation;
 };

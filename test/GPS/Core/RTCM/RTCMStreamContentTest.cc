@@ -104,6 +104,47 @@ void RTCMStreamContentTest::_countsOnlyObservedSatellites()
     QCOMPARE(content.observed(START + WINDOW + 1), QList<Observed>({{GPSConstellation::GPS, 6}}));
 }
 
+void RTCMStreamContentTest::_stationHandover()
+{
+    using namespace GPSTest;
+    RTCMStreamContent content;
+    const auto glonass = rtcmMsmFrame(1087, 5);
+    const auto next = rtcmMsmFrame(1087, {.satelliteMask = 1, .stationId = 4095});
+    const auto firstPosition = rtcmStation1005();
+    const auto nextPosition = rtcmStation1006();
+    const auto firstBiases = rtcmMessage(1230, 8);
+    const auto nextBiases = rtcmBytes(QByteArray::fromHex("4cefff00"));
+    const auto now = START + WINDOW;
+    content.record(firstPosition, START);
+    content.record(firstBiases, START);
+    content.record(rtcmMsmFrame(1097, 6), now);
+    content.record(glonass, now);
+    QVERIFY(content.station());
+    QVERIFY(!content.glonassWithoutBiases(now));
+
+    // A single endpoint switches stations without the correction stream going stale.
+    content.record(next, now + 1);
+    QCOMPARE(content.observed(now + 1), QList<Observed>({{GPSConstellation::GLONASS, 1}}));
+    QVERIFY(!content.station());
+    QCOMPARE(content.problem(now + 1), Problem::NoStationPosition);
+    QVERIFY(content.glonassWithoutBiases(now + 1));
+    content.record(glonass, now);
+    content.record(firstBiases, now + 2);
+    content.record(firstPosition, now + 2);
+    QVERIFY(!content.station());
+    QVERIFY(content.glonassWithoutBiases(now + 2));
+    content.record(nextPosition, now + 3);
+    content.record(nextBiases, now + 3);
+    QVERIFY(content.station() && content.station()->antennaHeightMeters);
+    QVERIFY(!content.glonassWithoutBiases(now + 3));
+
+    // Legacy observations can also follow metadata that arrived before the handover.
+    content.record(rtcmMessage(1012, 20), now + 4);
+    QVERIFY(content.station() && !content.station()->antennaHeightMeters);
+    QVERIFY(!content.glonassWithoutBiases(now + 4));
+    QCOMPARE(content.observed(now + 4), QList<Observed>({{GPSConstellation::GLONASS, std::nullopt}}));
+}
+
 void RTCMStreamContentTest::_problem_data()
 {
     QTest::addColumn<QList<QByteArray>>("everySecond");

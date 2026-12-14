@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <bit>
 
+#include <QtCore/QtEndian>
+
 #include "RTCMFramer.h"
 #include "RTCMMsmHeader.h"
 #include "RTCMStationPosition.h"
@@ -25,39 +27,79 @@ GPSConstellation legacyObservationConstellation(uint16_t messageId)
 
 }  // namespace
 
+RTCMStreamContent::Station& RTCMStreamContent::_metadata(uint16_t stationId)
+{
+    if (_station.id == stationId) {
+        return _station;
+    }
+    if (_pendingStation.id != stationId) {
+        _pendingStation = {};
+        _pendingStation.id = stationId;
+    }
+    return _pendingStation;
+}
+
+void RTCMStreamContent::_selectStation(uint16_t stationId)
+{
+    if (_station.id != stationId) {
+        _station = _metadata(stationId);
+        _pendingStation = {};
+        _constellations = {};
+        _lastObservationMs.reset();
+    }
+}
+
 void RTCMStreamContent::record(QByteArrayView frame, qint64 receivedAtMs)
 {
     if (!_startedAtMs) {
         _startedAtMs = receivedAtMs;
     }
+    // DF003 follows the message number in the station, observation and bias messages handled here.
+    constexpr auto overhead = RTCMFramer::HEADER_SIZE + RTCMFramer::CRC_SIZE;
+    if (frame.size() < overhead + 3) {
+        return;
+    }
+    const uint16_t stationId = qFromBigEndian<quint16>(frame.data() + RTCMFramer::HEADER_SIZE + 1) & 0x0fff;
     const uint16_t messageId = RTCMFramer::frameMessageId(frame);
     if (messageId == STREAM_GLONASS_BIASES_MESSAGE) {
-        _glonassBiases = true;
-    } else if (const GPSConstellation legacy = legacyObservationConstellation(messageId); legacy != GPSConstellation::Unknown) {
-        auto& observed = _constellations[static_cast<size_t>(legacy)].observedAtMs;
-        observed = std::max(observed.value_or(receivedAtMs), receivedAtMs);
-    } else if (const auto header = RTCMMsmHeader::fromFrame(frame)) {
-        // A message without satellites has no observations.
-        if (header->observedMask == 0) {
-            return;
+        if (frame.size() >= overhead + 4) {
+            _metadata(stationId).glonassBiases = true;
         }
-        Constellation& constellation = _constellations[static_cast<size_t>(header->constellation)];
-        // An epoch can take several messages, each with some of its satellites.
-        if (constellation.msmAtMs && receivedAtMs < *constellation.msmAtMs) {
-            return;
-        }
-        const bool sameEpoch = _within(constellation.msmAtMs, receivedAtMs) && constellation.stationId == header->stationId && constellation.epochTime == header->epochTime;
-        constellation.stationId = header->stationId;
-        constellation.satelliteMask = header->observedMask | (sameEpoch ? constellation.satelliteMask : 0);
-        constellation.epochTime = header->epochTime;
-        constellation.msmAtMs = receivedAtMs;
-        constellation.observedAtMs = std::max(constellation.observedAtMs.value_or(receivedAtMs), receivedAtMs);
-    } else if (receivedAtMs >= _stationReceiptMs) {
-        if (const auto station = RTCMStationPosition::fromFrame(frame)) {
-            _station = station;
-            _stationReceiptMs = receivedAtMs;
-        }
+        return;
     }
+    if (const auto position = RTCMStationPosition::fromFrame(frame)) {
+        // Without recent observations, the latest position alone identifies the base.
+        if (!_within(_lastObservationMs, receivedAtMs) && receivedAtMs >= _lastObservationMs.value_or(0) && receivedAtMs >= _station.positionAtMs) {
+            _selectStation(stationId);
+        }
+        auto& station = _metadata(stationId);
+        if (receivedAtMs >= station.positionAtMs) {
+            station.position = position;
+            station.positionAtMs = receivedAtMs;
+        }
+        return;
+    }
+
+    const auto header = RTCMMsmHeader::fromFrame(frame);
+    const auto system = header ? header->constellation : legacyObservationConstellation(messageId);
+    if (system == GPSConstellation::Unknown || (header ? !header->observedMask : frame.size() < overhead + 8)) {
+        return;
+    }
+    if (_station.id != stationId && _lastObservationMs && receivedAtMs < *_lastObservationMs) {
+        return;
+    }
+    _selectStation(stationId);
+    _lastObservationMs = std::max(_lastObservationMs.value_or(receivedAtMs), receivedAtMs);
+    auto& constellation = _constellations[static_cast<size_t>(system)];
+    constellation.observedAtMs = std::max(constellation.observedAtMs.value_or(receivedAtMs), receivedAtMs);
+    if (!header || (constellation.msmAtMs && receivedAtMs < *constellation.msmAtMs)) {
+        return;
+    }
+    // Combine the signal cells of split messages from the same observation epoch.
+    const bool sameEpoch = _within(constellation.msmAtMs, receivedAtMs) && constellation.epochTime == header->epochTime;
+    constellation.satelliteMask = header->observedMask | (sameEpoch ? constellation.satelliteMask : 0);
+    constellation.epochTime = header->epochTime;
+    constellation.msmAtMs = receivedAtMs;
 }
 
 void RTCMStreamContent::clear()
@@ -100,10 +142,10 @@ RTCMStreamContent::Problem RTCMStreamContent::problem(qint64 nowMs) const
     if (std::ranges::none_of(_constellations, [nowMs](const Constellation& value) { return _within(value.observedAtMs, nowMs); })) {
         return Problem::NoObservations;
     }
-    return _station ? Problem::None : Problem::NoStationPosition;
+    return _station.position ? Problem::None : Problem::NoStationPosition;
 }
 
 bool RTCMStreamContent::glonassWithoutBiases(qint64 nowMs) const
 {
-    return _settled(nowMs) && !_glonassBiases && _within(_constellations[static_cast<size_t>(GPSConstellation::GLONASS)].observedAtMs, nowMs);
+    return _settled(nowMs) && !_station.glonassBiases && _within(_constellations[static_cast<size_t>(GPSConstellation::GLONASS)].observedAtMs, nowMs);
 }
