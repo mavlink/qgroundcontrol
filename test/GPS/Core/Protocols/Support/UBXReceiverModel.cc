@@ -388,7 +388,11 @@ bool UBXReceiverModel::_handleFrame(ScriptedReceiver& receiver, const QByteArray
     if (message == UBX::Msg::CFG_TMODE3.value() && payload.isEmpty()) {
         QByteArray response(40, '\0');
         response[2] = static_cast<char>(timeMode);
-        return _replyToReadback(receiver, CFG_TMODE3, response, TMODE_MODE);
+        const bool replied = _replyToReadback(receiver, CFG_TMODE3, response, TMODE_MODE);
+        if (replied && acknowledgeTimeModePoll) {
+            _queueAck(receiver, CFG_TMODE3, true, std::chrono::milliseconds(30));
+        }
+        return replied;
     }
     if (message == UBX::Msg::CFG_VALGET.value()) {
         if (payload.size() < 8 || payload.size() > 40 || ((payload.size() - 4) % 4) != 0 || payload.first(4) != QByteArray(4, '\0')) {
@@ -636,7 +640,10 @@ bool UBXReceiverModel::_handleLegacyFrame(ScriptedReceiver& receiver, uint16_t m
         if (mode == 1) {
             _startSurvey();
         }
-        timeMode = mode;
+        unsupported = mode == 2 && rejectFixedPosition;
+        if (!unsupported) {
+            timeMode = mode;
+        }
     }
 
     const bool reject = message == UBX::Msg::CFG_VALSET.value() || unsupported ||

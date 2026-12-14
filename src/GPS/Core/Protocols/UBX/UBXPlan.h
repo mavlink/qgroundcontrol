@@ -96,6 +96,8 @@ namespace UBX::Plan {
 inline constexpr std::chrono::milliseconds CONFIG_TIMEOUT{250};
 /// The u-blox 8 protocol has CFG commands acknowledged within one second.
 inline constexpr std::chrono::milliseconds LEGACY_REPLY_TIMEOUT{1000};
+/// Consecutive streaming services allowed to finish without settling another RTCM output.
+inline constexpr unsigned LEGACY_RTCM_STALL_LIMIT = 5;
 /// Slow factory NMEA output can delay a MON-VER response by over a second.
 inline constexpr std::chrono::milliseconds IDENTITY_TIMEOUT{2000};
 inline constexpr std::chrono::milliseconds PORT_TIMEOUT{2000};

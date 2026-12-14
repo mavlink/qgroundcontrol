@@ -819,6 +819,30 @@ void isolatedFrameAndControl(GPSTestClock& clock)
     QVERIFY(!UBX::decodeConfigurationValues(Bytes{1, 0, 0, 0, 1}));
 }
 
+void lateReadbackReplies(GPSTestClock&)
+{
+    UBX::ReceiverController controller;
+    // Two consecutive optional batches time out before the next readback starts.
+    for (const uint32_t key : {Cfg::ODO_USE_ODO.id, Cfg::NAVHPG_DGNSSMODE.id}) {
+        controller.beginReadback(std::array{key});
+        controller.finishReadback();
+    }
+    const std::array pending{Cfg::SEC_JAMDET_SENSITIVITY_HI.id};
+    controller.beginReadback(pending);
+    UBX::ConfigurationValues values;
+    values.count = 1;
+    values.values[0] = {.key = Cfg::ODO_USE_ODO.id, .value = 0};
+    controller.accept(values);
+    controller.accept(UBX::Acknowledgement{Msg::CFG_VALGET.value(), false});
+    QVERIFY(!controller.readbackRejected() && !controller.readbackReady());
+    QVERIFY(!controller.readbackReplyOutstanding());
+    values.values[0].key = pending.front();
+    controller.accept(values);
+    QVERIFY(controller.readbackReady());
+    controller.finishReadback();
+    QVERIFY(!controller.readbackReplyOutstanding());
+}
+
 void checkedWireCodecs(GPSTestClock&)
 {
     const auto fixed = []<typename T>() {
@@ -1132,6 +1156,23 @@ void rejectedOptionalBatch(GPSTestClock& clock)
     }
 }
 
+void legacyTimeModePollAck(GPSTestClock& clock)
+{
+    // The poll and the fixed-position write share a message ID. Some receivers may ACK the poll after the data.
+    for (const bool reject : {false, true}) {
+        Fixture f(clock);
+        f.receiver.model.legacy = true;
+        f.receiver.model.module = "NEO-M8P";
+        f.receiver.model.acknowledgeTimeModePoll = true;
+        f.receiver.model.rejectFixedPosition = reject;
+        f.base = {.mode = GPSBaseStationConfig::Fixed{.position = {.latitudeDegrees = 47, .longitudeDegrees = 8, .altitudeMeters = 500}, .accuracyMeters = 1}};
+        QCOMPARE(f.configure(), !reject);
+        QCOMPARE(f.driver.receiverReady(), !reject);
+        QCOMPARE(f.receiver.model.rtcmEnables > 0, !reject);
+        QCOMPARE(f.receiver.log.count<GPSSurveyReport>(), reject ? 0 : 1);
+    }
+}
+
 /// An M8 may acknowledge a CFG-MSG rate up to a second late, so an unanswered RTCM rate is polled, and the rates the
 /// poll returns for that message confirm or reject it. After a poll that expires with a reply still to come, no more
 /// rates are written, as a late reply would be taken for the next rate's: activation then needs the station position
@@ -1243,6 +1284,30 @@ void slowLegacyRTCMActivation(GPSTestClock& clock)
             QCOMPARE(f.receiver.model.messageRates.at(output.rate.message.value()), output.rate.rate);
         }
         QVERIFY(f.log.warnings().isEmpty());
+    }
+}
+
+void stalledLegacyRTCMActivation(GPSTestClock& clock)
+{
+    for (const bool answersBaseRate : {false, true}) {
+        Fixture f(clock);
+        f.receiver.model.legacy = true;
+        f.receiver.model.module = "NEO-M8P";
+        QVERIFY(f.configure());
+        if (!answersBaseRate) {
+            f.receiver.faults.rules.push_back(silence(QByteArray("\xb5\x62\x06\x08", 4)));  // CFG-RATE
+        }
+        f.receiver.faults.rules.push_back(silence(QByteArray("\xb5\x62\x06\x01", 4)));      // CFG-MSG
+        f.receiver.model.queueSurveyReply(SurveyReply::Valid);
+        // Navigation still arrives, so the worker's idle timeout cannot end this session.
+        for (unsigned attempt = 0; attempt < UBX::Plan::LEGACY_RTCM_STALL_LIMIT; ++attempt) {
+            QVERIFY(!failed(f.driver));
+            f.receiver.model.queueBytes(ubxNavigationEpoch(ubxFix3D(), 1000 + 200 * attempt));
+            QVERIFY(positionUpdated(f.driver.receive(100ms)));
+        }
+        QCOMPARE(f.driver.error(), GPSProtocolError::Protocol);
+        QCOMPARE(f.driver.errorDetail(), QStringLiteral("u-blox receiver did not start RTCM output after the survey-in"));
+        QCOMPARE(f.receiver.model.rtcmEnables, 0);
     }
 }
 
@@ -1577,6 +1642,7 @@ void reconfigureDoesNotReuseStopConfirmation(GPSTestClock& clock)
 
 constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"isolated-frame-control", isolatedFrameAndControl},
+    {"late-readback-replies", lateReadbackReplies},
     {"checked-wire-codecs", checkedWireCodecs},
     {"optional-command-write-evidence", optionalCommandWriteEvidence},
     {"legacy-rtcm-activation", legacyRTCMActivation},
@@ -1584,7 +1650,9 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"acknowledged-and-rejected-in-one-read", acknowledgedAndRejectedInOneRead},
     {"rejected-optional-batch", rejectedOptionalBatch},
     {"legacy-rtcm-rate-polls", legacyRTCMRatePolls},
+    {"legacy-time-mode-poll-ack", legacyTimeModePollAck},
     {"slow-legacy-rtcm-activation", slowLegacyRTCMActivation},
+    {"stalled-legacy-rtcm-activation", stalledLegacyRTCMActivation},
     {"integrity-original-receipts", integrityReceipts},
     {"plan-output-decoded", planOutputDecoded},
     {"antenna-states", antennaStates},
