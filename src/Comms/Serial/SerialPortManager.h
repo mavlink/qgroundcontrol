@@ -24,6 +24,7 @@ class SerialPortManager : public QObject
 
     friend class GPSReceiverConnectionPolicyTest;
     friend class LinkManagerTest;
+    friend class SerialPortManagerTest;
 
     // clang-format off
     Q_PROPERTY(QStringList serialBaudRates READ supportedBaudRates CONSTANT)
@@ -39,7 +40,8 @@ public:
         QGCSerialPortInfo::BoardType_t boardType = QGCSerialPortInfo::BoardTypeUnknown;
         QString boardName;
         bool bootloader = false;
-        /// Shared by interfaces with the same VID/PID/serial; empty when identity is unavailable.
+        /// Shared by interfaces of a USB device. Linux falls back to the current USB parent path when
+        /// there is no serial number. Empty when identity is unavailable.
         QString physicalDeviceId = {};
         QString description = {};
         QString displayName = {};
@@ -143,6 +145,9 @@ signals:
 
 private:
     static QList<Port> _enumeratePorts();
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    static QString _usbDevicePath(const QString& sysTtyPath);
+#endif
     static bool _hasPlatformAccess(const QString& name);
     static bool _requestPlatformAccess(const QString& name);
     static bool _platformAccessDenied(const QString& name);

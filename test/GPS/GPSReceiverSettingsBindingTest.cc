@@ -365,6 +365,21 @@ void GPSReceiverSettingsBindingTest::_positionReceiverFollowsUsbSocket()
     QCOMPARE(receiver.activeEndpoint(), second);
     harness.workers.current()->ready();
     QCOMPARE(settings.serialDevice()->rawValue().toString(), socket);
+
+    // Even disabled, the saved socket protects every interface of its current device from base discovery.
+    settings.enabled()->setRawValue(false);
+    harness.workers.finishRetired();
+    auto sibling = rtkPort(directory.filePath(QStringLiteral("ttyACM2")));
+    auto position = rtkPort(second);
+    auto other = rtkPort(first);
+    sibling.physicalDeviceId = position.physicalDeviceId = QStringLiteral("/sys/devices/usb3/3-1");
+    other.physicalDeviceId = QStringLiteral("/sys/devices/usb3/3-2");
+    ports.plug({sibling, position, other});
+    ScriptedGPSReceiver base(nullptr, {.serialPorts = &ports.manager});
+    base.receiver.setOtherReceiver(&receiver);
+    QCOMPARE(base.receiver.rtkReceiverPorts(), QStringList{first});
+    settings.serialDevice()->setRawValue(QString());
+    QCOMPARE(base.receiver.rtkReceiverPorts(), QStringList({sibling.systemLocation, first}));
 }
 #endif
 #endif
