@@ -405,7 +405,9 @@ GPSBaudDetection GPSCommandChannel::detectBaud(std::span<const unsigned> candida
         }
     }
     GPSBaudDetection result{.baud = baud};
+    unsigned index = 0;
     for (const unsigned candidate : order) {
+        ++index;
         result.baud = candidate;
         const GPSBaudStatus status = _setBaudrate(candidate);
         if (status == GPSBaudStatus::Unsupported && !baud) {
@@ -416,6 +418,9 @@ GPSBaudDetection GPSCommandChannel::detectBaud(std::span<const unsigned> candida
             return result;
         }
         result.probed.push_back(candidate);
+        if (_runtime._observer.baudProbeStarted) {
+            _runtime._observer.baudProbeStarted(candidate, index, static_cast<unsigned>(order.size()));
+        }
         const GPSBaudProbe outcome = probe();
         if (outcome == GPSBaudProbe::Found) {
             result.found = true;

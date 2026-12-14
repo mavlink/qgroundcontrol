@@ -38,6 +38,8 @@ struct GPSRuntimeObserver
     std::function<void(const GPSEventBatch&)> decoded{};
     /// Every completed command, during configuration and streaming alike.
     std::function<void(const GPSConfigurationEvidence&)> commandFinished{};
+    /// A supported rate is about to be probed. The index is one-based in the candidate list.
+    std::function<void(unsigned baud, unsigned index, unsigned count)> baudProbeStarted{};
 };
 
 /// Hosts one receiver family on a blocking transport. It owns the family protocol, the stream demultiplexer, the

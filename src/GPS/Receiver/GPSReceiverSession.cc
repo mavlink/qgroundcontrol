@@ -124,6 +124,7 @@ bool GPSReceiverSession::start(const GPSReceiverWorkerFactory& factory, GPSRecei
     relay(&GPSReceiverWorker::surveyInStatusUpdated, &GPSReceiverSession::_onSurvey);
     relay(&GPSReceiverWorker::connectionError, &GPSReceiverSession::ended);
     relay(&GPSReceiverWorker::receiverReady, &GPSReceiverSession::_onReady);
+    relay(&GPSReceiverWorker::baudProbeStarted, &GPSReceiverSession::_onBaudProbe);
     relay(&GPSReceiverWorker::receiverDetected, &GPSReceiverSession::_onDetected);
     relay(&GPSReceiverWorker::inputProblem, &GPSReceiverSession::inputProblem);
     worker->start();
@@ -190,8 +191,15 @@ void GPSReceiverSession::_onSurvey(const GPSSurveyReport& report)
     emit surveyInStatusUpdated(report);
 }
 
+void GPSReceiverSession::_onBaudProbe(unsigned baud, unsigned index, unsigned count)
+{
+    _baudProgress = tr("Listening at %1 baud (%2 of %3)").arg(baud).arg(index).arg(count);
+    emit baudProgressChanged();
+}
+
 void GPSReceiverSession::_onReady(const QString& identity)
 {
+    _baudProgress.clear();
     if (std::exchange(_identity, identity) != identity) {
         qCDebug(GPSReceiverSessionLog) << "Receiver identity:" << identity;
     }

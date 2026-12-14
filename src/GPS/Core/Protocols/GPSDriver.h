@@ -37,6 +37,8 @@ struct GPSDriverSinks
     /// the protocol its input carries once identified and whenever it changes: the family whose native protocol it
     /// decodes, or GPSType::passive for standard NMEA.
     std::function<void(GPSType)> onReceiverDetected;
+    /// The passive receiver has begun listening at this candidate rate.
+    std::function<void(unsigned baud, unsigned index, unsigned count)> onBaudProbeStarted;
 };
 
 /// Optional synchronous trace of the wire protocol, before the driver filters events for the sinks.

@@ -144,7 +144,9 @@ The _Passive_ role uses the receiver's existing output without configuring it or
 - Turn off **Forward receiver RTCM** to use the receiver only for the ground station position.
 - Select the connection (**Serial** with the receiver's baud rate, **TCP**, or **UDP** with the port QGC listens on).
   With the baud rate on **Auto**, QGC listens at 115200, 9600, 38400, 4800, 57600, 19200, 230400, 460800 and 921600 baud, for up to 2.2 seconds each, until NMEA, UBX, SBF, or RTCM data arrives.
-  It sends nothing to the receiver, and the receiver status shows the rate it found as _Receiver_.
+  QGC sends nothing to the receiver.
+  The status shows the current rate and its place in the list, skipping rates the link cannot use.
+  After connecting, _Receiver_ shows the rate that worked.
   When no rate carries such data, connecting fails after about 20 seconds and names the rates that were tried.
   Listening can miss a receiver that reports less often than every two seconds, so select the rate of such a receiver.
 

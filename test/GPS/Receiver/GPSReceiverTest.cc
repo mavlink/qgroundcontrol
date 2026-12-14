@@ -1237,6 +1237,7 @@ namespace {
 
 struct PassiveTransportState
 {
+    unsigned replyAt = 0;
     std::atomic_uint baud = 0;
     std::atomic_uint baudChanges = 0;
     std::atomic_uint writes = 0;
@@ -1247,12 +1248,21 @@ struct PassiveTransportState
 std::unique_ptr<GPSTransport> makePassiveTestTransport(GPSCancelToken cancelToken, const std::shared_ptr<PassiveTransportState>& state)
 {
     auto transport = std::make_unique<ScriptedReceiver>(std::move(cancelToken));
-    transport->setBaudrateHandler([state](unsigned baud) -> std::optional<bool> {
+    transport->setBaudrateHandler([state, link = transport.get()](unsigned baud) -> std::optional<bool> {
         state->baud = baud;
         ++state->baudChanges;
+        if (state->replyAt) {
+            if (baud != state->replyAt) {
+                return false;
+            }
+            link->queueReply("$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\r\n");
+        }
         return true;
     });
-    transport->setReadHandler([state](uint8_t*, int, std::chrono::milliseconds) -> std::optional<GPSReadResult> {
+    transport->setReadHandler([state, link = transport.get()](uint8_t*, int, std::chrono::milliseconds) -> std::optional<GPSReadResult> {
+        if (link->hasQueuedReadData()) {
+            return std::nullopt;
+        }
         state->reading.release();
         state->releaseRead.acquire();
         return GPSReadResult{GPSReadStatus::Cancelled};
@@ -1266,19 +1276,27 @@ std::unique_ptr<GPSTransport> makePassiveTestTransport(GPSCancelToken cancelToke
 
 }  // namespace
 
-void GPSReceiverTest::_manualPassiveBaudPreserved_data()
+void GPSReceiverTest::_passiveSerialBaud_data()
 {
     QTest::addColumn<uint>("baud");
+    QTest::newRow("auto-skips-unsupported") << 0U;
     QTest::newRow("minimum") << 1200U;
     QTest::newRow("maximum") << 4000000U;
 }
 
-void GPSReceiverTest::_manualPassiveBaudPreserved()
+void GPSReceiverTest::_passiveSerialBaud()
 {
     QFETCH(uint, baud);
     TestSerialPorts serial({serialPort(QStringLiteral("/test/passive"))});
     auto state = std::make_shared<PassiveTransportState>();
+    state->replyAt = baud ? 0U : 9600U;
+    QStringList progress;
     GPSReceiver receiver(nullptr, nullptr, {.serialPorts = &serial.manager});
+    connect(&receiver, &GPSReceiver::statusTextChanged, &receiver, [&] {
+        if (receiver.statusText().contains(QStringLiteral("baud"))) {
+            progress.append(receiver.statusText());
+        }
+    });
     auto configuration = serialConfiguration(kPassiveManufacturer, QStringLiteral("/test/passive"), baud);
     configuration.autoConnect = false;
     receiver.setConfiguration(configuration);
@@ -1287,8 +1305,16 @@ void GPSReceiverTest::_manualPassiveBaudPreserved()
     // The user's Connect claims the port through the application's serial ports.
     QVERIFY(receiver.connectReceiver());
     QTRY_VERIFY_WITH_TIMEOUT(receiver.facts()->telemetryAvailable() && state->reading.available() > 0, TestTimeout::mediumMs());
-    QCOMPARE(state->baud.load(), baud);
-    QCOMPARE(state->baudChanges.load(), 1U);
+    if (baud) {
+        QVERIFY(progress.isEmpty());
+        QCOMPARE(state->baud.load(), baud);
+        QCOMPARE(state->baudChanges.load(), 1U);
+    } else {
+        QCOMPARE(progress, QStringList{QStringLiteral("Listening at 9600 baud (2 of 9)")});
+        QCOMPARE(state->baud.load(), state->replyAt);
+        QCOMPARE(state->baudChanges.load(), 2U);
+        QVERIFY(!receiver.statusText().contains(QStringLiteral("baud")));
+    }
     QCOMPARE(state->writes.load(), 0U);
     QVERIFY(!receiver.facts()->active()->rawValue().toBool());
     QVERIFY(!receiver.facts()->valid()->rawValue().toBool());

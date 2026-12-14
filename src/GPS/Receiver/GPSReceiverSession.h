@@ -113,6 +113,8 @@ public:
 
     const QString& identity() const { return _identity; }
 
+    const QString& baudProgress() const { return _baudProgress; }
+
     /// A base with a known antenna position reports that position instead of its navigation solution.
     GPSObservation observation(const GPSPositionReport& report, quint64 receivedAtUs) const;
 
@@ -122,6 +124,7 @@ signals:
     /// Survey progress of a configured base.
     void surveyInStatusUpdated(const GPSSurveyReport& report);
     void receiverReady(const QString& identity);
+    void baudProgressChanged();
     /// The family an Automatic session detected, or the protocol a passive receiver's output carries.
     void receiverDetected(GPSType type);
     /// NoData for a silent base, or why a passive receiver has no position. None on recovery.
@@ -132,6 +135,7 @@ signals:
 private:
     void _onSurvey(const GPSSurveyReport& report);
     void _onReady(const QString& identity);
+    void _onBaudProbe(unsigned baud, unsigned index, unsigned count);
     void _onDetected(GPSType type);
     void _forwardCorrection(const QByteArray& data, qint64 receivedAtMs);
 
@@ -143,6 +147,7 @@ private:
     std::unique_ptr<GPSCorrectionSourceHandle> _correction;
     GPSPositionSourceRegistration _position;
     QString _identity;
+    QString _baudProgress;
     std::optional<GPSType> _detectedType;
     bool _retired = false;
 };

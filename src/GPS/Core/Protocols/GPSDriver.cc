@@ -151,6 +151,9 @@ bool GPSDriver::configure()
         }
     };
     observer.decoded = [this](const GPSEventBatch& batch) { _publish(batch); };
+    if (_type == GPSType::passive) {
+        observer.baudProbeStarted = _sinks.onBaudProbeStarted;
+    }
 
     unsigned baudrate = _config.baudRate ? _config.baudRate : _transport.fixedBaudrate();
     if (_config.baudRate && _transport.fixedBaudrate() && _config.baudRate != _transport.fixedBaudrate()) {
