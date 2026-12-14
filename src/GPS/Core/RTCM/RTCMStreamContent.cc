@@ -14,6 +14,16 @@ namespace {
 
 constexpr uint16_t STREAM_GLONASS_BIASES_MESSAGE = 1230;
 
+bool completeGlonassBiases(QByteArrayView payload)
+{
+    if (payload.size() < 4) {
+        return false;
+    }
+    // Each signal selected by DF422 adds one 16-bit bias. A zero mask is valid.
+    const int biases = std::popcount(static_cast<unsigned>(payload[3]) & 0x0fU);
+    return payload.size() >= 4 + 2 * biases;
+}
+
 GPSConstellation legacyObservationConstellation(uint16_t messageId, QByteArrayView payload)
 {
     constexpr std::array gpsSatelliteBits{58, 74, 101, 125};
@@ -78,7 +88,7 @@ void RTCMStreamContent::record(QByteArrayView frame, qint64 receivedAtMs)
     const uint16_t stationId = header ? header->stationId : RTCMFramer::frameStationId(frame);
     const uint16_t messageId = RTCMFramer::frameMessageId(frame);
     if (messageId == STREAM_GLONASS_BIASES_MESSAGE) {
-        if (payload.size() >= 4) {
+        if (completeGlonassBiases(payload)) {
             if (auto* station = _metadata(stationId, receivedAtMs)) {
                 station->glonassBiases = true;
             }
@@ -101,7 +111,8 @@ void RTCMStreamContent::record(QByteArrayView frame, qint64 receivedAtMs)
     if (system == GPSConstellation::Unknown || (header && !header->observedMask)) {
         return;
     }
-    if (_station.id != stationId && _lastObservationMs && receivedAtMs < *_lastObservationMs) {
+    // A position can select a new base before its first observation arrives.
+    if (_station.id != stationId && receivedAtMs < std::max(_station.positionAtMs, _lastObservationMs.value_or(0))) {
         return;
     }
     _selectStation(stationId);

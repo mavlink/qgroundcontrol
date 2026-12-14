@@ -195,6 +195,29 @@ void RTCMStreamContentTest::_interleavedStations()
     QCOMPARE(content.problem(now + 11), Problem::None);
 }
 
+void RTCMStreamContentTest::_lateObservationAfterHandover()
+{
+    using namespace GPSTest;
+    RTCMStreamContent content;
+    content.record(rtcmMsmFrame(1077, 9), START);
+    recordEachSecond(content, {STATION_FRAME}, 30);
+    const auto now = START + WINDOW;
+    content.record(rtcmStation1006(), now);
+    QVERIFY(content.station() && content.station()->antennaHeightMeters);
+
+    // An older observation dequeued after the new position cannot switch us back.
+    content.record(rtcmMsmFrame(1077, 9), now - 1);
+    QVERIFY(content.station() && content.station()->antennaHeightMeters);
+    QVERIFY(content.observed(now).isEmpty());
+    content.record(rtcmMsmFrame(1077, {.satelliteMask = 1, .stationId = 4095}), now + 1);
+    QCOMPARE(content.problem(now + 1), Problem::None);
+    QCOMPARE(content.observed(now + 1), QList<Observed>({{GPSConstellation::GPS, 1}}));
+
+    // A genuinely newer observation can still select a different station.
+    content.record(rtcmLegacyObservation(1004), now + 2);
+    QCOMPARE(content.problem(now + 2), Problem::NoStationPosition);
+}
+
 void RTCMStreamContentTest::_problem_data()
 {
     QTest::addColumn<QList<QByteArray>>("everySecond");
@@ -241,6 +264,17 @@ void RTCMStreamContentTest::_glonassWithoutBiases_data()
     QTest::newRow("glonass") << QList<QByteArray>{gps, glonass, STATION_FRAME} << true;
     QTest::newRow("older-glonass") << QList<QByteArray>{GPSTest::rtcmLegacyObservation(1012), STATION_FRAME} << true;
     QTest::newRow("glonass-with-biases") << QList<QByteArray>{gps, glonass, biases, STATION_FRAME} << false;
+    const auto biasCase = [&](const char* name, const char* payload, bool warning) {
+        QTest::newRow(name) << QList<QByteArray>{gps, glonass, STATION_FRAME, GPSTest::rtcmBytes(QByteArray::fromHex(payload))} << warning;
+    };
+    biasCase("recorded-empty-mask", "4ce00080", false);
+    biasCase("missing-mask", "4ce000", true);
+    biasCase("missing-single-bias", "4ce00088", true);
+    biasCase("single-bias", "4ce000880001", false);
+    biasCase("sparse-mask", "4ce0008900010002", false);
+    biasCase("missing-all-four-biases", "4ce0008f", true);
+    biasCase("short-last-bias", "4ce0008f00010002000300", true);
+    biasCase("all-four-biases", "4ce0008f0001000200030004", false);
     QTest::newRow("no-glonass") << QList<QByteArray>{gps, STATION_FRAME} << false;
 }
 

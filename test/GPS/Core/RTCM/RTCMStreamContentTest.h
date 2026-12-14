@@ -14,6 +14,7 @@ private slots:
     void _legacyObservations_data();
     void _legacyObservations();
     void _interleavedStations();
+    void _lateObservationAfterHandover();
     void _stationHandover();
     void _problem_data();
     void _problem();
