@@ -13,8 +13,8 @@ QGCGroupBox {
     property GPSReceiver receiver: QGroundControl.gpsManager.receiver
     property RTKSettings settings: QGroundControl.settingsManager.rtkSettings
     property SettingsFact autoConnectFact: settings.autoConnect as SettingsFact
-    property list<gpsSerialPortEntry> serialPorts: root.receiver.serialPortEntries
-    property list<int> serialBaudRates: root.receiver.serialBaudRates
+    property alias serialPorts: connection.serialPorts
+    property alias serialBaudRates: connection.serialBaudRates
     /// Hosts that already show receiver errors elsewhere can hide the inline message.
     property bool showErrorMessage: true
     property bool collapseSitePosition: false
@@ -24,13 +24,7 @@ QGCGroupBox {
     readonly property int manufacturer: settings.baseReceiverManufacturers.rawValue
     readonly property int baseMode: settings.useFixedBasePosition.rawValue
     readonly property gpsReceiverPresentation presentation: receiver.capabilitiesFor(role, manufacturer)
-    // A pending automatic reconnect keeps the saved connection; stop it before editing.
-    readonly property bool _editable: !receiver.hasReceiver && !receiver.reconnecting
-    readonly property int _connection: settings.connectionType.rawValue
-    readonly property bool _udp: receiver.effectiveConnectionType === RTKSettings.Udp
-    readonly property bool _tcp: receiver.effectiveConnectionType === RTKSettings.Tcp
-    readonly property bool _serial: receiver.effectiveConnectionType === RTKSettings.Serial
-    readonly property bool _connectionSupported: receiver.connectionSupported
+    readonly property bool _editable: connection.editable
     readonly property list<string> _baseModeNames: settings.useFixedBasePosition.enumStrings
     // Automatic detection words the Quectel notes for a receiver that may not be one.
     readonly property string _quectelOnly: presentation.automatic
@@ -75,58 +69,18 @@ QGCGroupBox {
         }
     }
 
-    GPSFactComboField {
-        fact: root.settings.connectionType
-        comboBox.objectName: "rtkConnectionType"
-        comboBox.enabled: root._editable
-
-        GPSNoteLabel {
-            objectName: "rtkTcpOnly"
-            visible: !root.receiver.serialSupported && root._connection === RTKSettings.Serial
-            text: qsTr("Serial receivers are not supported on this platform, so the receiver connects over TCP.")
-        }
-    }
-
-    GPSFactTextField {
-        objectName: "rtkTcpHost"
-        fact: root.settings.tcpHost
-        enabled: root._editable
-        shown: root._tcp
-    }
-
-    GPSFactTextField {
-        objectName: "rtkTcpPort"
-        fact: root.settings.tcpPort
-        enabled: root._editable
-        shown: root._tcp
-        note: root.presentation.passive
-              ? qsTr("Connect to a receiver or a serial-to-TCP bridge already running at the receiver's baud rate.")
-              : qsTr("Connect to a receiver's TCP port or a serial-to-TCP bridge. A bridge must already run the receiver link at 115200 baud; QGroundControl cannot change a bridge's rate.")
-    }
-
-    GPSFactTextField {
-        objectName: "rtkUdpPort"
-        fact: root.settings.udpPort
-        enabled: root._editable
-        shown: root._udp
-
-        GPSNoteLabel {
-            objectName: "rtkUdpExplanation"
-            warning: !root._connectionSupported
-            text: root._connectionSupported ? root.settings.udpPort.shortDescription
-                                            : qsTr("A configured base needs a serial or TCP connection. UDP only receives data.")
-        }
-    }
-
-    GPSReceiverSerialPort {
-        Layout.minimumWidth: 0
-        visible: root.receiver.serialSupported && root._serial
-        deviceFact: root.settings.serialDevice
-        baudFact: root.settings.serialBaudRate
-        serialPorts: root.serialPorts
-        serialBaudRates: root.serialBaudRates
+    GPSReceiverConnection {
+        id: connection
+        receiver: root.receiver
+        namePrefix: "rtk"
+        passive: root.presentation.passive
         anyDeviceLabel: root.configuredBase && root.autoConnectFact.rawValue ? qsTr("Any RTK receiver on USB") : ""
-        editable: root._editable
+        connectionType: root.settings.connectionType
+        tcpHost: root.settings.tcpHost
+        tcpPort: root.settings.tcpPort
+        udpPort: root.settings.udpPort
+        serialDevice: root.settings.serialDevice
+        serialBaudRate: root.settings.serialBaudRate
     }
 
     GPSNoteLabel {

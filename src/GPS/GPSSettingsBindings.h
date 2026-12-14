@@ -17,7 +17,6 @@ class RTKSettings;
 /// service compares with the one it runs and applies whole, and tests build without settings.
 class GPSSettingsBindings
 {
-    friend class GPSManagerTest;
     friend class GPSReceiverSettingsBindingTest;
 
 public:

@@ -12,5 +12,7 @@ private slots:
     void _showsConnectionOnceInUse();
     void _forgetsSavedDevice();
     void _connectsAndDisconnectsFromSection();
+    void _settingsDuringReconnect_data();
+    void _settingsDuringReconnect();
     void _dropDownShowsStatusWhileInUse();
 };

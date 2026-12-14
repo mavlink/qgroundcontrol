@@ -204,6 +204,12 @@ void bind(Settings settings, Configuration (*build)(Settings, FactReader&), Targ
     }
 }
 
+void bindSerialDevice(GPSReceiver* receiver, Fact* serialDevice)
+{
+    // The receiver accepts a new name for its current port without reconnecting.
+    QObject::connect(receiver, &GPSReceiver::serialDeviceRenamed, serialDevice, [serialDevice](const QString& device) { serialDevice->setRawValue(device); });
+}
+
 }  // namespace
 
 QList<Fact*> GPSSettingsBindings::_boundFacts(GPSCorrectionSettings* settings)
@@ -252,9 +258,7 @@ void GPSSettingsBindings::bindReceiver(RTKSettings* settings, GPSReceiver* recei
     if (!settings || !receiver) {
         return;
     }
-    // Stored at once: the receiver emits this at the end of its own operation, and takes another name of the port
-    // that it is connected on without changing the connection.
-    QObject::connect(receiver, &GPSReceiver::serialDeviceRenamed, receiver, [settings](const QString& device) { settings->serialDevice()->setRawValue(device); });
+    bindSerialDevice(receiver, settings->serialDevice());
     bind(settings, receiverFromSettings, receiver, &GPSReceiver::setConfiguration);
 }
 
@@ -263,7 +267,7 @@ void GPSSettingsBindings::bindPositionReceiver(PositionReceiverSettings* setting
     if (!settings || !receiver) {
         return;
     }
-    QObject::connect(receiver, &GPSReceiver::serialDeviceRenamed, receiver, [settings](const QString& device) { settings->serialDevice()->setRawValue(device); });
+    bindSerialDevice(receiver, settings->serialDevice());
     bind(settings, positionReceiverFromSettings, receiver, &GPSReceiver::setConfiguration);
     // Disabling the dedicated receiver also closes a manually opened connection.
     QObject::connect(settings->enabled(), &Fact::rawValueChanged, receiver, [receiver](const QVariant& enabled) {

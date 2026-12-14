@@ -28,6 +28,7 @@ qt_add_qml_module(
         GPSPositionReceiver.qml
         GPSPositionReceiverStatus.qml
         GPSReceiverConnectButton.qml
+        GPSReceiverConnection.qml
         GPSReceiverSerialPort.qml
         GPSReceiverSettings.qml
         GPSReceiverStatus.qml

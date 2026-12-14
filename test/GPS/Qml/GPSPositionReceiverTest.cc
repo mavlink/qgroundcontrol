@@ -2,6 +2,7 @@
 
 #include <memory>
 
+#include <QtCore/QRegularExpression>
 #include <QtQuick/QQuickItem>
 #include <QtQuickTest/quicktest.h>
 
@@ -181,6 +182,64 @@ void GPSPositionReceiverTest::_connectsAndDisconnectsFromSection()
     QVERIFY(!section.receiver.hasReceiver());
     QVERIFY(!host->isVisible());
     QTRY_VERIFY_WITH_TIMEOUT(!section.find("positionReceiverStatus"), TestTimeout::shortMs());
+}
+
+void GPSPositionReceiverTest::_settingsDuringReconnect_data()
+{
+    QTest::addColumn<bool>("disable");
+    QTest::newRow("disable-before-editing") << true;
+    QTest::newRow("external-endpoint-change") << false;
+}
+
+void GPSPositionReceiverTest::_settingsDuringReconnect()
+{
+    QFETCH(bool, disable);
+    Section section;
+    section.useTcp();
+    section.settings.enabled()->setRawValue(true);
+    QVERIFY2(section.create(), qPrintable(section.engine.lastError()));
+    auto* const toggle = section.find("positionReceiverEnabled");
+    auto* const host = section.find("positionReceiverTcpHost");
+    auto* const button = section.find("positionReceiverConnectButton");
+    QVERIFY(toggle && host && button);
+
+    section.receiver.tick();
+    auto& workers = section.scripted.workers;
+    QVERIFY(workers.current());
+    workers.current()->ready();
+    expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("session ended")));
+    workers.current()->fail(GPSConnectionError::DeviceError);
+    verifyExpectedLogMessage();
+    QVERIFY(section.receiver.reconnecting());
+    QVERIFY(!host->isEnabled());
+    QVERIFY(button->isEnabled());
+    QCOMPARE(button->property("text").toString(), QStringLiteral("Disconnect"));
+
+    if (disable) {
+        QVERIFY(QMetaObject::invokeMethod(toggle, "click"));
+        QVERIFY(!section.receiver.reconnecting());
+    }
+    // A Fact can change externally even while the form is locked. Retire the old endpoint's retry.
+    section.settings.tcpHost()->setRawValue(QStringLiteral("new.test"));
+    QVERIFY(!section.receiver.reconnecting());
+    QVERIFY(section.receiver.errorMessage().isEmpty());
+    section.settings.tcpPort()->setRawValue(3102);
+    section.receiver.tick();
+    QCOMPARE(workers.count(), 1);
+    if (disable) {
+        QVERIFY(QMetaObject::invokeMethod(toggle, "click"));
+        section.receiver.tick();
+    } else {
+        QVERIFY(host->isEnabled());
+        QCOMPARE(button->property("text").toString(), QStringLiteral("Connect"));
+        QVERIFY(QMetaObject::invokeMethod(button, "click"));
+    }
+    QCOMPARE(workers.count(), 2);
+    QCOMPARE(section.receiver.activeEndpoint(), QStringLiteral("new.test:3102"));
+    workers.finishRetired();
+    workers.current()->ready();
+    QVERIFY(section.receiver.facts()->telemetryAvailable());
+    QVERIFY(!host->isEnabled());
 }
 
 void GPSPositionReceiverTest::_dropDownShowsStatusWhileInUse()
