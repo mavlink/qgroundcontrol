@@ -208,10 +208,10 @@ inline mavlink_message_t gpsRawMessage(const GPSRawFields& fields, GPSReceiverIn
 inline void captureVehicleFrames(GPSCorrectionManager& corrections, QList<QByteArray>& frames)
 {
     corrections.rtcmMavlink()->setOutputProvider([&frames]() {
-        return QList<RTCMMAVLink::Output>{[&frames](const GPSRTCMPacket& packet) {
+        return QList<RTCMMAVLink::Output>{{.send = [&frames](const GPSRTCMPacket& packet) {
             frames.append(packet.data);
             return true;
-        }};
+        }}};
     });
 }
 

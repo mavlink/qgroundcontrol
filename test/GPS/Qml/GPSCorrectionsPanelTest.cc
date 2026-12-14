@@ -102,6 +102,14 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsVehicles()
     QCOMPARE(corrections.vehicleBytesSubmitted(), quint64(frame.size()));
     QCOMPARE(rowTexts("correctionsQueuedToVehicles"), QStringList{QStringLiteral("Queued to vehicle links: %1").arg(QGC::bigSizeToString(frame.size()))});
 
+    auto* stats = status->findChild<QQuickItem*>(QStringLiteral("correctionsLinkFrames"));
+    QVERIFY(stats && !stats->isVisible());
+    corrections.rtcmMavlink()->setOutputProvider([] { return QList<RTCMMAVLink::Output>{{.send = [](const GPSRTCMPacket&) { return false; }}}; });
+    udp->submit(frame, scheduler.nowMs());
+    QVERIFY(stats->isVisible());
+    QCOMPARE(stats->property("labelText").toString(), QStringLiteral("1 complete, 1 incomplete"));
+    QCOMPARE(corrections.vehicleBytesSubmitted(), quint64(frame.size()));
+
     // A vehicle is listed with the fix its GPS reports, once it reports one.
     vehicles.append(&first);
     QCOMPARE(rowTexts("correctionsVehicleFix"), QStringList{QStringLiteral("Vehicle fix: Not reported")});

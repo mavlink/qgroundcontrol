@@ -64,6 +64,9 @@ class GPSCorrectionManager : public QObject
     Q_PROPERTY(QString                 streamWarning          READ streamWarning          NOTIFY streamContentChanged          FINAL)
     Q_PROPERTY(QGeoCoordinate          basePosition           READ basePosition           NOTIFY basePositionChanged           FINAL)
     Q_PROPERTY(bool                    activeLinkShared       READ activeLinkShared       NOTIFY activeLinkSharedChanged       FINAL)
+    Q_PROPERTY(bool                    noVehicleOutput        READ noVehicleOutput        NOTIFY noVehicleOutputChanged        FINAL)
+    Q_PROPERTY(quint64                 completeFrames         READ completeFrames         NOTIFY vehicleFramesChanged          FINAL)
+    Q_PROPERTY(quint64                 incompleteFrames       READ incompleteFrames       NOTIFY vehicleFramesChanged          FINAL)
     Q_PROPERTY(quint64                 vehicleBytesSubmitted  READ vehicleBytesSubmitted  NOTIFY vehicleBytesSubmittedChanged  FINAL)
     Q_PROPERTY(QString                 udpInputError          READ udpInputError          NOTIFY udpInputChanged               FINAL)
     Q_PROPERTY(QString                 udpOutputError         READ udpOutputError         NOTIFY udpOutputChanged              FINAL)
@@ -115,7 +118,6 @@ public:
 
     struct Alerts
     {
-        std::function<QList<GPSCorrectionLossAlert::Vehicle>(GPSCorrectionSettings::CorrectionVehicles)> vehicles;
         std::function<void(const QString&)> showAlert;
         std::function<void(const QString&)> speak;
     };
@@ -155,6 +157,10 @@ public:
 
     bool activeLinkShared() const { return _activeLinkShared; }
 
+    bool noVehicleOutput() const { return _noVehicleOutput; }
+    quint64 completeFrames() const { return _completeFrames; }
+    quint64 incompleteFrames() const { return _incompleteFrames; }
+
     /// Bytes of the selected streams that vehicle links admitted, from every source since startup.
     quint64 vehicleBytesSubmitted() const { return _rtcmMavlink.totalBytesSubmitted(); }
 
@@ -173,6 +179,8 @@ signals:
     void streamContentChanged();
     void basePositionChanged();
     void activeLinkSharedChanged();
+    void noVehicleOutputChanged();
+    void vehicleFramesChanged();
     void vehicleBytesSubmittedChanged();
     void udpInputChanged();
     void udpOutputChanged();
@@ -227,7 +235,10 @@ private:
     UdpForwarder _udpOutput{this};
     const Alerts _alerts;
     GPSCorrectionLossAlert _lossAlert;
-    bool _receivedSinceTick = false;
+    QList<RTCMMAVLink::VehicleFix> _lastRecipients;
+    bool _noVehicleOutput = false;
+    quint64 _completeFrames = 0;
+    quint64 _incompleteFrames = 0;
     std::optional<Configuration> _configuration;
     State _state = State::Inactive;
     GPSCorrectionStream _selected;

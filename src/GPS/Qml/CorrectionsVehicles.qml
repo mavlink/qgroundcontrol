@@ -32,7 +32,7 @@ ColumnLayout {
 
     spacing: ScreenTools.defaultFontPixelHeight / 4
     Layout.fillWidth: true
-    visible: root._queued || root._vehicleCount > (root.rtkShownElsewhere ? 1 : 0)
+    visible: root._queued || root.corrections.incompleteFrames > 0 || root._vehicleCount > (root.rtkShownElsewhere ? 1 : 0)
 
     LabelledLabel {
         objectName: "correctionsQueuedToVehicles"
@@ -41,6 +41,15 @@ ColumnLayout {
         label: qsTr("Queued to vehicle links")
         labelText: QGroundControl.bigSizeToString(root.corrections.vehicleBytesSubmitted)
         labelTextFormat: Text.PlainText
+    }
+
+    GPSWrappingRow {
+        objectName: "correctionsLinkFrames"
+        Layout.fillWidth: true
+        visible: root.corrections.incompleteFrames > 0
+        label: qsTr("Link frames")
+        //: RTCM frames queued per vehicle link since startup. Incomplete includes rejected frames.
+        labelText: qsTr("%1 complete, %2 incomplete").arg(root.corrections.completeFrames).arg(root.corrections.incompleteFrames)
     }
 
     Repeater {

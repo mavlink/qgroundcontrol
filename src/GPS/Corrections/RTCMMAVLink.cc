@@ -29,7 +29,7 @@ bool acceptsCorrections(const std::shared_ptr<LinkInterface>& link)
     return config && !config->isHighLatency();
 }
 
-RTCMMAVLink::Output makeOutput(const std::shared_ptr<LinkInterface>& link)
+auto makeOutput(const std::shared_ptr<LinkInterface>& link)
 {
     // Outputs hold the link weakly so they never extend its lifetime.
     return [weakLink = std::weak_ptr<LinkInterface>(link)](const GPSRTCMPacket& packet) {
@@ -54,12 +54,13 @@ RTCMMAVLink::Output makeOutput(const std::shared_ptr<LinkInterface>& link)
     };
 }
 
-template <typename Visit>
-void visitCorrectionVehicles(GPSCorrectionSettings::CorrectionVehicles selection, Visit&& visit)
+QList<RTCMMAVLink::Output> correctionOutputs(GPSCorrectionSettings::CorrectionVehicles selection)
 {
+    QList<std::shared_ptr<LinkInterface>> links;
+    QList<RTCMMAVLink::Output> outputs;
     auto* manager = MultiVehicleManager::instance();
     if (!manager) {
-        return;
+        return {};
     }
     // Only a vehicle still on the live list can own an output, even during an active vehicle change.
     const Vehicle* const active = manager->activeVehicle();
@@ -70,22 +71,19 @@ void visitCorrectionVehicles(GPSCorrectionSettings::CorrectionVehicles selection
             continue;
         }
         const auto link = vehicle->vehicleLinkManager()->primaryLink().lock();
-        if (acceptsCorrections(link)) {
-            visit(vehicle, link);
+        if (!acceptsCorrections(link)) {
+            continue;
         }
-    }
-}
-
-QList<RTCMMAVLink::Output> correctionOutputs(GPSCorrectionSettings::CorrectionVehicles selection)
-{
-    QList<std::shared_ptr<LinkInterface>> links;
-    QList<RTCMMAVLink::Output> outputs;
-    visitCorrectionVehicles(selection, [&](const Vehicle*, const std::shared_ptr<LinkInterface>& link) {
-        if (!links.contains(link)) {
-            outputs.append(makeOutput(link));
+        auto indexOfLink = links.indexOf(link);
+        if (indexOfLink == -1) {
+            indexOfLink = links.size();
             links.append(link);
+            outputs.append({.send = makeOutput(link)});
         }
-    });
+        auto* gps = vehicle->gpsFactGroup();
+        const int fix = gps && gps->telemetryAvailable() ? gps->lock()->rawValue().toInt() : GPS_FIX_TYPE_NO_GPS;
+        outputs[indexOfLink].vehicles.append({.id = static_cast<int>(vehicle->id()), .rtkFix = fix == GPS_FIX_TYPE_RTK_FLOAT || fix == GPS_FIX_TYPE_RTK_FIXED});
+    }
     return outputs;
 }
 
@@ -100,11 +98,6 @@ RTCMMAVLink::RTCMMAVLink()
 RTCMMAVLink::~RTCMMAVLink()
 {
     qCDebug(RTCMMAVLinkLog) << this;
-}
-
-RTCMMAVLink::OutputProvider RTCMMAVLink::vehicleLinkOutputs(GPSCorrectionSettings::CorrectionVehicles selection)
-{
-    return [selection]() { return correctionOutputs(selection); };
 }
 
 bool RTCMMAVLink::activeLinkShared() const
@@ -132,42 +125,36 @@ bool RTCMMAVLink::activeLinkShared() const
     return false;
 }
 
-QList<GPSCorrectionLossAlert::Vehicle> RTCMMAVLink::vehicleFixes(GPSCorrectionSettings::CorrectionVehicles selection)
-{
-    QList<GPSCorrectionLossAlert::Vehicle> fixes;
-    visitCorrectionVehicles(selection, [&fixes](Vehicle* vehicle, const std::shared_ptr<LinkInterface>&) {
-        auto* gps = vehicle->gpsFactGroup();
-        const int fixType = gps && gps->telemetryAvailable() ? gps->lock()->rawValue().toInt() : GPS_FIX_TYPE_NO_GPS;
-        fixes.append({.id = static_cast<int>(vehicle->id()), .rtkFix = fixType == GPS_FIX_TYPE_RTK_FLOAT || fixType == GPS_FIX_TYPE_RTK_FIXED});
-    });
-    return fixes;
-}
-
 void RTCMMAVLink::setOutputProvider(OutputProvider provider)
 {
     _outputProvider = std::move(provider);
 }
 
-quint64 RTCMMAVLink::submitToOutputs(QByteArrayView data)
+RTCMMAVLink::Submission RTCMMAVLink::submitToOutputs(QByteArrayView data)
 {
+    Submission submitted;
     if (data.isEmpty()) {
-        return 0;
+        return submitted;
     }
     const auto packed = RTCMMAVLinkPacket::pack(data, _sequenceId);
     _sequenceId = packed.nextSequenceId;
-    const auto outputs = _outputProvider ? _outputProvider() : QList<Output>();
-    quint64 submitted = 0;
-    for (const auto& output : outputs) {
-        if (!output) {
-            continue;
-        }
+    const auto destinations = outputs();
+    for (const auto& output : destinations) {
+        bool complete = true;
         for (const auto& packet : packed.packets) {
-            if (!output(packet)) {
+            if (!output.send || !output.send(packet)) {
+                complete = false;
                 break;
             }
-            submitted += packet.data.size();
+            submitted.bytes += packet.data.size();
+        }
+        if (complete) {
+            ++submitted.complete;
+            submitted.vehicles.append(output.vehicles);
+        } else {
+            ++submitted.incomplete;
         }
     }
-    _submittedBytes += submitted;
+    _submittedBytes += submitted.bytes;
     return submitted;
 }

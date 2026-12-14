@@ -26,17 +26,21 @@ void RTCMMAVLinkTest::_testOutputFanout()
     int secondCalls = 0;
     sender.setOutputProvider([&]() {
         return QList<RTCMMAVLink::Output>{
-            [&](const GPSRTCMPacket&) {
-                ++firstCalls;
-                return true;
-            },
-            [&](const GPSRTCMPacket&) {
-                ++secondCalls;
-                return true;
-            },
+            {.send =
+                 [&](const GPSRTCMPacket&) {
+                     ++firstCalls;
+                     return true;
+                 }},
+            {.send =
+                 [&](const GPSRTCMPacket&) {
+                     ++secondCalls;
+                     return true;
+                 }},
         };
     });
-    sender.submitToOutputs(bytes);
+    const auto submitted = sender.submitToOutputs(bytes);
+    QCOMPARE(submitted.complete, 2ULL);
+    QCOMPARE(submitted.incomplete, 0ULL);
     // Two fragments and the zero-length terminator to each output.
     QCOMPARE(firstCalls, 3);
     QCOMPARE(secondCalls, 3);
@@ -58,8 +62,11 @@ void RTCMMAVLinkTest::_testPartialOutput()
     QFETCH(quint64, queuedBytes);
     RTCMMAVLink sender;
     int calls = 0;
-    sender.setOutputProvider([&]() { return QList<RTCMMAVLink::Output>{[&](const GPSRTCMPacket&) { return ++calls < rejectAt; }}; });
-    sender.submitToOutputs(makePayload(360));
+    sender.setOutputProvider([&]() { return QList<RTCMMAVLink::Output>{{.send = [&](const GPSRTCMPacket&) { return ++calls < rejectAt; }}}; });
+    const auto submitted = sender.submitToOutputs(makePayload(360));
+    QCOMPARE(submitted.complete, 0ULL);
+    QCOMPARE(submitted.incomplete, 1ULL);
+    QCOMPARE(submitted.bytes, queuedBytes);
     // The output gets no further packet of the frame once it refuses one.
     QCOMPARE(calls, rejectAt);
     QCOMPARE(sender.totalBytesSubmitted(), queuedBytes);
@@ -91,7 +98,7 @@ void RTCMMAVLinkTest::_testSequenceAdvances()
             return true;
         };
     };
-    sender.setOutputProvider([&]() { return QList<RTCMMAVLink::Output>{recordSequence(firstSequences), recordSequence(secondSequences)}; });
+    sender.setOutputProvider([&]() { return QList<RTCMMAVLink::Output>{{.send = recordSequence(firstSequences)}, {.send = recordSequence(secondSequences)}}; });
     const auto bytes = makePayload(360);
     for (int index = 0; index < 33; ++index) {
         sender.submitToOutputs(bytes);

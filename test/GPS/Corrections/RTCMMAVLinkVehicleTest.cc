@@ -34,27 +34,27 @@ void RTCMMAVLinkVehicleTest::_admissionFollowsLinkLifetime()
     auto* vehicle = createMockLinkAndWaitForVehicle();
     QVERIFY(vehicle);
     QTRY_VERIFY_WITH_TIMEOUT(vehicle->isInitialConnectComplete(), TestTimeout::mediumMs());
-    auto output = RTCMMAVLink::vehicleLinkOutputs();
-    const auto destinations = output();
+    RTCMMAVLink sender;
+    const auto destinations = sender.outputs();
     QCOMPARE(destinations.size(), 1);
 
     const GPSRTCMPacket packet{0, QByteArray(RTCMMAVLinkPacket::kFragmentLen, 'R')};
-    QVERIFY(destinations.first()(packet));
+    QVERIFY(destinations.first().send(packet));
     expectLogMessage("GPS.Corrections.RTCMMavlink", QtWarningMsg, QRegularExpression(QStringLiteral("RTCM packet exceeds MAVLink payload limit")));
-    QVERIFY(!destinations.first()({0, packet.data + 'R'}));
+    QVERIFY(!destinations.first().send({0, packet.data + 'R'}));
     verifyExpectedLogMessage();
 
     disconnectAllLinks();
-    QVERIFY(output().isEmpty());
-    QVERIFY(!destinations.first()(packet));
+    QVERIFY(sender.outputs().isEmpty());
+    QVERIFY(!destinations.first().send(packet));
 
     vehicle = createMockLinkAndWaitForVehicle(QStringLiteral("Replacement"));
     QVERIFY(vehicle);
     QTRY_VERIFY_WITH_TIMEOUT(vehicle->isInitialConnectComplete(), TestTimeout::mediumMs());
-    const auto replacement = output();
+    const auto replacement = sender.outputs();
     QCOMPARE(replacement.size(), 1);
-    QVERIFY(replacement.first()(packet));
-    QVERIFY(!destinations.first()(packet));
+    QVERIFY(replacement.first().send(packet));
+    QVERIFY(!destinations.first().send(packet));
 }
 
 void RTCMMAVLinkVehicleTest::_highLatencyLinkExcluded()
@@ -66,19 +66,18 @@ void RTCMMAVLinkVehicleTest::_highLatencyLinkExcluded()
     QVERIFY(link && link->linkConfiguration());
     auto* mock = qobject_cast<MockLink*>(link.get());
     QVERIFY(mock);
-    const auto outputs = RTCMMAVLink::vehicleLinkOutputs();
-    const auto previous = outputs();
+    RTCMMAVLink sender;
+    const auto previous = sender.outputs();
     QCOMPARE(previous.size(), 1);
 
-    RTCMMAVLink sender;
     const QByteArray frame(100, 'R');
     link->linkConfiguration()->setHighLatency(true);
-    QVERIFY(outputs().isEmpty());
-    QVERIFY(!previous.first()({0, frame}));
-    QCOMPARE(sender.submitToOutputs(frame), 0ULL);
+    QVERIFY(sender.outputs().isEmpty());
+    QVERIFY(!previous.first().send({0, frame}));
+    QCOMPARE(sender.submitToOutputs(frame).bytes, 0ULL);
 
     link->linkConfiguration()->setHighLatency(false);
-    QCOMPARE(sender.submitToOutputs(frame), quint64(frame.size()));
+    QCOMPARE(sender.submitToOutputs(frame).bytes, quint64(frame.size()));
     QTRY_COMPARE_WITH_TIMEOUT(mock->receivedMavlinkMessageCount(MAVLINK_MSG_ID_GPS_RTCM_DATA), 1, TestTimeout::mediumMs());
 }
 
@@ -216,11 +215,9 @@ void RTCMMAVLinkVehicleTest::_replayExcludedFromLiveAdmissions()
     replayLink->pause();
     QTRY_VERIFY_WITH_TIMEOUT(!replayLink->isPlaying(), TestTimeout::mediumMs());
 
-    const auto output = RTCMMAVLink::vehicleLinkOutputs();
     RTCMMAVLink sender;
-    sender.setOutputProvider(output);
     const QByteArray payload(360, 'R');
-    QVERIFY(output().isEmpty());
+    QVERIFY(sender.outputs().isEmpty());
     sender.submitToOutputs(payload);
     QCOMPARE(sender.totalBytesSubmitted(), 0ULL);
 
@@ -230,14 +227,14 @@ void RTCMMAVLinkVehicleTest::_replayExcludedFromLiveAdmissions()
     QCOMPARE(vehicles->vehicles()->count(), 2);
     QVERIFY(replay->isConnected());
     QCOMPARE(liveVehicle->vehicleLinkManager()->primaryLink().lock().get(), live);
-    const auto destinations = output();
+    const auto destinations = sender.outputs();
     QCOMPARE(destinations.size(), 1);
     sender.submitToOutputs(payload);
     QCOMPARE(sender.totalBytesSubmitted(), quint64(payload.size()));
 
     replay->disconnect();
     QTRY_COMPARE_WITH_TIMEOUT(vehicles->vehicles()->count(), 1, TestTimeout::mediumMs());
-    QCOMPARE(output().size(), 1);
+    QCOMPARE(sender.outputs().size(), 1);
     sender.submitToOutputs(payload);
     QCOMPARE(sender.totalBytesSubmitted(), quint64(2 * payload.size()));
 }
@@ -293,6 +290,8 @@ void RTCMMAVLinkVehicleTest::_settingSelectsVehicles()
     auto panel = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")), {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}});
     QVERIFY2(panel, qPrintable(engine.lastError()));
     auto* shared = panel->findChild<QQuickItem*>(QStringLiteral("correctionsSharedLinkWarning"));
+    auto* unavailable = panel->findChild<QQuickItem*>(QStringLiteral("correctionsNoVehicleOutput"));
+    QVERIFY(unavailable && !unavailable->isVisible());
     QVERIFY(shared && !shared->isVisible());
 
     // The active link is also a backup for another vehicle. Sending once reaches the whole link.
@@ -312,20 +311,23 @@ void RTCMMAVLinkVehicleTest::_settingSelectsVehicles()
     vehicles->setActiveVehicle(nullptr);
     QTRY_VERIFY_WITH_TIMEOUT(!vehicles->activeVehicle(), TestTimeout::mediumMs());
     QVERIFY(frameReaches(false, false));
+    QVERIFY(corrections.rtcmMavlink()->outputs().isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(unavailable->isVisible(), TestTimeout::mediumMs());
 
     settings->correctionVehicles()->setRawValue(GPSCorrectionSettings::AllVehicles);
     QVERIFY(frameReaches(true, true));
 
-    using Fix = GPSCorrectionLossAlert::Vehicle;
+    QTRY_VERIFY_WITH_TIMEOUT(!unavailable->isVisible(), TestTimeout::mediumMs());
+    using Fix = RTCMMAVLink::VehicleFix;
     const int firstId = static_cast<int>(first->id());
     const int secondId = static_cast<int>(second->id());
-    QCOMPARE(RTCMMAVLink::vehicleFixes(GPSCorrectionSettings::AllVehicles), QList<Fix>({{.id = firstId, .rtkFix = false}, {.id = secondId, .rtkFix = false}}));
-    QVERIFY(RTCMMAVLink::vehicleFixes(GPSCorrectionSettings::ActiveVehicle).isEmpty());
     second->gpsFactGroup()->handleMessage(second, GPSTest::gpsRawMessage({.fixType = GPS_FIX_TYPE_RTK_FLOAT}));
-    QCOMPARE(RTCMMAVLink::vehicleFixes(GPSCorrectionSettings::AllVehicles), QList<Fix>({{.id = firstId, .rtkFix = false}, {.id = secondId, .rtkFix = true}}));
+    const auto routes = corrections.rtcmMavlink()->outputs();
+    QCOMPARE(routes.size(), 2);
+    QCOMPARE(routes[0].vehicles, QList<Fix>({{.id = firstId, .rtkFix = false}}));
+    QCOMPARE(routes[1].vehicles, QList<Fix>({{.id = secondId, .rtkFix = true}}));
     vehicles->setActiveVehicle(first);
     QTRY_COMPARE_WITH_TIMEOUT(vehicles->activeVehicle(), first, TestTimeout::mediumMs());
-    QCOMPARE(RTCMMAVLink::vehicleFixes(GPSCorrectionSettings::ActiveVehicle), QList<Fix>({{.id = firstId, .rtkFix = false}}));
 
     second->vehicleLinkManager()->setPrimaryLinkByName(firstLink->linkConfiguration()->name());
     QCOMPARE(second->vehicleLinkManager()->primaryLink().lock().get(), firstLink);

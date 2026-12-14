@@ -43,9 +43,17 @@ QGCGroupBox {
     }
 
     GPSNoteLabel {
+        id: highLatencyWarning
         objectName: "correctionsHighLatencyWarning"
         visible: root._fresh && (root.activeVehicle?.vehicleLinkManager?.primaryLinkConfiguration?.highLatency ?? false)
         text: qsTr("The active vehicle's primary link is marked High Latency. QGroundControl does not send corrections over this link.")
+        warning: true
+    }
+
+    GPSNoteLabel {
+        objectName: "correctionsNoVehicleOutput"
+        visible: root._fresh && root.corrections.noVehicleOutput && !highLatencyWarning.visible
+        text: qsTr("No vehicle link is eligible for corrections. Check the vehicle connection and correction destination.")
         warning: true
     }
 
