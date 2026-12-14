@@ -5,7 +5,6 @@ import QtQuick.Layouts
 
 import QGroundControl
 import QGroundControl.Controls
-import QGroundControl.FactControls
 import QGroundControl.GPS
 
 QGCGroupBox {
@@ -26,8 +25,7 @@ QGCGroupBox {
     readonly property int baseMode: settings.useFixedBasePosition.rawValue
     readonly property gpsReceiverPresentation presentation: receiver.capabilitiesFor(role, manufacturer)
     // A pending automatic reconnect keeps the saved connection; stop it before editing.
-    readonly property bool _active: receiver.hasReceiver || receiver.reconnecting
-    readonly property bool _editable: !_active
+    readonly property bool _editable: !receiver.hasReceiver && !receiver.reconnecting
     readonly property int _connection: settings.connectionType.rawValue
     readonly property bool _udp: receiver.effectiveConnectionType === RTKSettings.Udp
     readonly property bool _tcp: receiver.effectiveConnectionType === RTKSettings.Tcp
@@ -40,47 +38,6 @@ QGCGroupBox {
 
     heading: qsTr("GNSS Receiver")
 
-    component Field: GPSField {
-        required property Fact fact
-        /// Shows the field when the setting itself is visible.
-        property bool shown: true
-        readonly property SettingsFact _setting: fact as SettingsFact
-
-        label: fact.label
-        visible: shown && (!_setting || _setting.userVisible)
-    }
-
-    component SettingField: Field {
-        id: textField
-        FactTextField {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            fact: textField.fact
-        }
-    }
-
-    component ComboField: Field {
-        id: comboField
-        property alias comboBox: combo
-        FactComboBox {
-            id: combo
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            fact: comboField.fact
-        }
-    }
-
-    component SwitchField: Field {
-        id: switchField
-        property alias toggle: slider
-        FactCheckBoxSlider {
-            id: slider
-            text: ""
-            Accessible.name: switchField.fact.label
-            fact: switchField.fact
-        }
-    }
-
     component ModeButton: QGCRadioButton {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
@@ -88,7 +45,7 @@ QGCGroupBox {
         wrapMode: Text.Wrap
     }
 
-    ComboField {
+    GPSFactComboField {
         fact: root.settings.receiverRole
         comboBox.objectName: "rtkReceiverRole"
         comboBox.enabled: root._editable
@@ -97,7 +54,7 @@ QGCGroupBox {
               : qsTr("QGroundControl never configures this receiver. Enable NMEA, u-blox UBX or Septentrio SBF position output using the manufacturer's tool. Auto baud listens without sending any commands. No survey-in status is inferred.")
     }
 
-    SwitchField {
+    GPSFactSwitchField {
         fact: root.settings.forwardReceiverRtcm
         note: root.settings.forwardReceiverRtcm.shortDescription
         shown: !root.configuredBase
@@ -105,7 +62,7 @@ QGCGroupBox {
         toggle.enabled: root._editable
     }
 
-    ComboField {
+    GPSFactComboField {
         fact: root.settings.baseReceiverManufacturers
         shown: root.configuredBase
         comboBox.objectName: "rtkManufacturer"
@@ -118,7 +75,7 @@ QGCGroupBox {
         }
     }
 
-    ComboField {
+    GPSFactComboField {
         fact: root.settings.connectionType
         comboBox.objectName: "rtkConnectionType"
         comboBox.enabled: root._editable
@@ -130,14 +87,14 @@ QGCGroupBox {
         }
     }
 
-    SettingField {
+    GPSFactTextField {
         objectName: "rtkTcpHost"
         fact: root.settings.tcpHost
         enabled: root._editable
         shown: root._tcp
     }
 
-    SettingField {
+    GPSFactTextField {
         objectName: "rtkTcpPort"
         fact: root.settings.tcpPort
         enabled: root._editable
@@ -147,7 +104,7 @@ QGCGroupBox {
               : qsTr("Connect to a receiver's TCP port or a serial-to-TCP bridge. A bridge must already run the receiver link at 115200 baud; QGroundControl cannot change a bridge's rate.")
     }
 
-    SettingField {
+    GPSFactTextField {
         objectName: "rtkUdpPort"
         fact: root.settings.udpPort
         enabled: root._editable
@@ -224,7 +181,7 @@ QGCGroupBox {
         text: qsTr("The selected base mode is not supported by this receiver. Choose a supported mode explicitly.")
     }
 
-    SettingField {
+    GPSFactTextField {
         fact: root.settings.receiverAveragingDuration
         shown: root.presentation.receiverAveraging && root.baseMode === BaseModeDefinition.BaseReceiverAveraging
         enabled: root._editable
@@ -267,10 +224,10 @@ QGCGroupBox {
         visible: root.baseMode === BaseModeDefinition.BaseFixed && root.presentation.rtkBase
         enabled: root._editable
 
-        SettingField { fact: root.settings.fixedBasePositionLatitude }
-        SettingField { fact: root.settings.fixedBasePositionLongitude }
-        SettingField { fact: root.settings.fixedBasePositionAltitude }
-        SettingField {
+        GPSFactTextField { fact: root.settings.fixedBasePositionLatitude }
+        GPSFactTextField { fact: root.settings.fixedBasePositionLongitude }
+        GPSFactTextField { fact: root.settings.fixedBasePositionAltitude }
+        GPSFactTextField {
             fact: root.settings.fixedBasePositionAccuracy
             shown: root.presentation.fixedBaseAccuracy
         }
@@ -283,7 +240,7 @@ QGCGroupBox {
         visible: root.baseMode === BaseModeDefinition.BaseFixed && root.presentation.rtkBase
     }
 
-    SwitchField {
+    GPSFactSwitchField {
         fact: root.settings.compactRtcmCorrections
         note: root.settings.compactRtcmCorrections.shortDescription
         shown: root.configuredBase && root.presentation.compactObservations
@@ -315,27 +272,15 @@ QGCGroupBox {
         }
     }
 
-    SwitchField {
+    GPSFactSwitchField {
         fact: root.autoConnectFact
         note: root.autoConnectFact.rawValue ? root.autoConnectFact.shortDescription : ""
         toggle.objectName: "rtkAutoConnect"
     }
 
-    QGCButton {
+    GPSReceiverConnectButton {
         objectName: "rtkConnectButton"
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        wrapMode: Text.Wrap
-        focusPolicy: Qt.StrongFocus
-        text: root._active ? qsTr("Disconnect") : qsTr("Connect")
-        enabled: root._active || root.receiver.canConnect
-        onClicked: {
-            if (root._active) {
-                root.receiver.disconnectReceiver()
-            } else {
-                root.receiver.connectReceiver()
-            }
-        }
+        receiver: root.receiver
     }
 
     GPSNoteLabel {

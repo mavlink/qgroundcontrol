@@ -161,6 +161,8 @@ ToolIndicatorPage {
                 disconnectedText: qsTr("No GNSS receiver connected. Expand for settings.")
             }
 
+            GPSPositionReceiverStatus { }
+
             CorrectionsStatus {
                 objectName: "gpsIndicatorCorrections"
                 Layout.minimumWidth: 0

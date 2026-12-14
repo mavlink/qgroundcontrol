@@ -2,6 +2,7 @@
 
 The _GNSS Receiver_ settings (**SettingsView > GNSS Receiver**) connect an external GNSS receiver over serial, TCP or UDP.
 _QGroundControl_ can configure a supported receiver as an RTK base station whose corrections reach vehicles, or use a receiver's existing output for the ground station position.
+If your RTK base stays on a tripod, you can carry a separate [position receiver](#position_receiver) for the ground station.
 Corrections from NTRIP casters and UDP are configured in [RTK Corrections](ntrip_rtk.md).
 
 ## GNSS Receiver Status {#status}
@@ -23,12 +24,14 @@ The settings are:
   A manufacturer saved by a version without receiver roles only filtered the settings shown, so it resets to _Detect automatically_.
 - **Receiver connection:** _Serial_ connects a receiver on a local port, _TCP_ a receiver's network port or a serial-to-TCP bridge, and _UDP_ listens for the output of a passive receiver.
   Builds without serial port support connect a _Serial_ selection over TCP.
-  - **Receiver host** and **Receiver TCP port:** The receiver or bridge to connect to. Set the bridge to 115200 baud for a configured base or to the existing rate for a passive receiver.
+  - Enter the **Receiver host** and **Receiver TCP port** for the receiver or bridge.
+    Set a bridge to 115200 baud for a configured base or to the existing rate for a passive receiver.
   - **Receiver UDP port:** The local port the receiver's output arrives on. The first sender is used until it stops sending.
   - **Serial device:** The receiver's port. The list names each port by its USB description, such as _u-blox GNSS receiver – /dev/ttyACM0_, and marks ports another connection, such as a vehicle link, uses as _(in use)_.
     For a configured base with **Connect automatically** on, _Any RTK receiver on USB_ connects to the first receiver whose USB adapter is a known RTK receiver.
     On Android, where you allow each USB device separately, it passes over a receiver that you have not allowed while you have allowed another.
-  - **Baud rate:** The serial rate. _Auto_ probes a configured base or listens for data from a passive receiver. _Custom_ accepts any other rate.
+  - Set **Baud rate** to _Auto_ to probe a configured base or listen for data from a passive receiver.
+    Use _Custom_ to enter another rate.
 - **Base mode** (_Configured base_ only), as the receiver supports it:
   - **Survey-In:** The receiver surveys its own position.
     **Survey-In accuracy** (u-blox) is the position accuracy the survey must reach, and **Min observation time** how long it lasts at least.
@@ -140,9 +143,8 @@ The _Passive_ role uses the receiver's existing output without configuring it or
   For NMEA, enable GGA. QGroundControl combines each fix with its speed, course and accuracy when available, even when the receiver regularly sends those sentences after GGA.
 - Turn off **Forward receiver RTCM** to use the receiver only for the ground station position.
 - Select the connection (**Serial** with the receiver's baud rate, **TCP**, or **UDP** with the port QGC listens on).
-  With the baud rate on **Auto**, QGC listens at 115200, 9600, 38400, 4800, 57600, 19200, 230400, 460800 and 921600 baud, for up to 2.2 seconds each, until NMEA, UBX, SBF or RTCM data arrives.
+  With the baud rate on **Auto**, QGC listens at 115200, 9600, 38400, 4800, 57600, 19200, 230400, 460800 and 921600 baud, for up to 2.2 seconds each, until NMEA, UBX, SBF, or RTCM data arrives.
   It sends nothing to the receiver, and the receiver status shows the rate it found as _Receiver_.
-  The status reads _Connecting to receiver..._ while QGC listens.
   When no rate carries such data, connecting fails after about 20 seconds and names the rates that were tried.
   Listening can miss a receiver that reports less often than every two seconds, so select the rate of such a receiver.
 
@@ -151,6 +153,30 @@ A u-blox receiver that QGC configured as a base station keeps its USB NMEA outpu
 
 A separate _NMEA GPS Device_ from an earlier version becomes a passive receiver, unless RTK GPS auto-connect had been turned on explicitly or an RTK receiver's serial device was saved.
 In that case the RTK base station stays the receiver; select the NMEA device again with the _Passive_ role to use it instead.
+
+## Position receiver {#position_receiver}
+
+Enable **Use a position receiver** to track the operator independently of the RTK base.
+The second receiver also works when the main receiver is disconnected.
+
+1. Use the manufacturer's tool to enable NMEA, UBX, or SBF position output.
+2. Select **Serial**, **TCP** or **UDP** and choose a different device or network endpoint from the main receiver.
+   For serial input, **Auto** listens for the [passive receiver](#passive) without sending commands.
+3. Select **Connect** and check **GCS Position**.
+   The **Using** field shows _Position receiver_ once QGC is using its fix.
+
+QGC reconnects the saved position receiver at startup and after a connection loss.
+**Disconnect** pauses reconnection and lets you edit the connection.
+The toolbar GPS dropdown shows both receivers and lets you reconnect the position receiver independently.
+
+While this option is enabled, QGC never uses the base antenna as the ground station position, even if you disconnect the position receiver.
+With **Best available**, QGC falls back to the device's own location when available.
+With **GNSS receiver**, the ground station has no usable position until the position receiver has a fresh, accurate fix.
+**This device** ignores both external receivers.
+Turn off **Use a position receiver** to let the main receiver supply the ground station position again.
+
+The position receiver never forwards RTCM to vehicles.
+For NTRIP GGA reporting, the ground station source follows **GCS Position**, while the RTK receiver source still uses the main receiver.
 
 ## GCS Position {#gcs_position}
 

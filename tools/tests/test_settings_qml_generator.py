@@ -1459,6 +1459,7 @@ class TestRealPageDefinitions:
         assert [group.component for group in receiver.groups] == [
             "GPSReceiverStatus",
             "GPSReceiverSettings",
+            "GPSPositionReceiver",
             "GcsPositionStatus",
         ]
         # The status section says so when no receiver is connected instead of showing an empty page.

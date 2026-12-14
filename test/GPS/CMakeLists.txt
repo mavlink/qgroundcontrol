@@ -61,6 +61,7 @@ set(_qgc_gps_suites
     Positioning/PositionManagerTest
     Qml/GPSCorrectionsPanelTest
     Qml/GPSIndicatorTest
+    Qml/GPSPositionReceiverTest
     Qml/GPSReceiverSettingsTest
     Receiver/GPSBaseStationSettingsTest
     Receiver/GPSReceiverConnectionPolicyTest
