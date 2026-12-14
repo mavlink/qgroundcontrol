@@ -21,6 +21,8 @@ class GPSReceiverFactGroup : public FactGroup
     // clang-format off
     Q_PROPERTY(Fact* currentDuration   READ currentDuration   CONSTANT FINAL)
     Q_PROPERTY(Fact* currentAccuracy   READ currentAccuracy   CONSTANT FINAL)
+    Q_PROPERTY(Fact* targetDuration    READ targetDuration    CONSTANT FINAL)
+    Q_PROPERTY(Fact* targetAccuracy    READ targetAccuracy    CONSTANT FINAL)
     Q_PROPERTY(Fact* valid             READ valid             CONSTANT FINAL)
     Q_PROPERTY(Fact* active            READ active            CONSTANT FINAL)
     Q_PROPERTY(Fact* numSatellites     READ numSatellites     CONSTANT FINAL)
@@ -43,6 +45,10 @@ public:
     Fact* currentDuration() { return &_currentDurationFact; }
 
     Fact* currentAccuracy() { return &_currentAccuracyFact; }
+
+    Fact* targetDuration() { return &_targetDurationFact; }
+
+    Fact* targetAccuracy() { return &_targetAccuracyFact; }
 
     Fact* valid() { return &_validFact; }
 
@@ -87,7 +93,7 @@ private:
     /// Restores the status of no receiver.
     void _reset();
 
-    void _setConfigured(bool configured) { _setTelemetryAvailable(configured); }
+    void _setConfigured(const GPSBaseStationConfig::SurveyIn& targets);
 
     void _update(quint64 generation, Fact& fact, const QVariant& value);
     void _restoreDefaults(std::initializer_list<Fact*> facts);
@@ -102,6 +108,8 @@ private:
 
     Fact _currentDurationFact = Fact(0, QStringLiteral("currentDuration"), FactMetaData::valueTypeDouble);
     Fact _currentAccuracyFact = Fact(0, QStringLiteral("currentAccuracy"), FactMetaData::valueTypeDouble);
+    Fact _targetDurationFact = Fact(0, QStringLiteral("targetDuration"), FactMetaData::valueTypeDouble);
+    Fact _targetAccuracyFact = Fact(0, QStringLiteral("targetAccuracy"), FactMetaData::valueTypeDouble);
     Fact _validFact = Fact(0, QStringLiteral("valid"), FactMetaData::valueTypeBool);
     Fact _activeFact = Fact(0, QStringLiteral("active"), FactMetaData::valueTypeBool);
     Fact _numSatellitesFact = Fact(0, QStringLiteral("numSatellites"), FactMetaData::valueTypeInt32);

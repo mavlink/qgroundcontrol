@@ -7,6 +7,7 @@
 #include <QtCore/QRegularExpression>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQuick/QQuickItem>
+#include <QtQuickTest/quicktest.h>
 
 #include "Fact.h"
 #include "Fixtures/RAIIFixtures.h"
@@ -124,6 +125,109 @@ void GPSReceiverSettingsTest::_surveySaveWorkflow()
     // The saved position starts the fixed base.
     const GPSBaseStationConfig::Mode savedPosition = GPSBaseStationConfig::Fixed{.position = kSurveyedPosition, .accuracyMeters = 0.75f};
     QVERIFY(workers.current()->capturedConfig().base.mode == savedPosition);
+}
+
+void GPSReceiverSettingsTest::_surveyProgress_data()
+{
+    QTest::addColumn<GPSType>("family");
+    QTest::addColumn<QString>("durationLabel");
+    QTest::addColumn<bool>("durationTarget");
+    QTest::addColumn<bool>("durationBar");
+    QTest::addColumn<bool>("accuracyTarget");
+    QTest::newRow("u-blox") << GPSType::ublox << "Duration" << true << true << true;
+    QTest::newRow("quectel") << GPSType::quectel << "Accepted observation time" << true << true << false;
+    QTest::newRow("trimble") << GPSType::trimble << "Averaging" << true << false << false;
+    QTest::newRow("septentrio") << GPSType::septentrio << "Averaging" << false << false << false;
+    QTest::newRow("femtomes") << GPSType::femto << "Averaging" << false << false << false;
+}
+
+void GPSReceiverSettingsTest::_surveyProgress()
+{
+    using namespace std::chrono_literals;
+    QFETCH(GPSType, family);
+    QFETCH(QString, durationLabel);
+    QFETCH(bool, durationTarget);
+    QFETCH(bool, durationBar);
+    QFETCH(bool, accuracyTarget);
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits(), UnitsSettings::HorizontalDistanceUnitsMeters);
+    ScriptedGPSReceiver harness;
+    GPSReceiver& receiver = harness.receiver;
+    receiver.facts()->setLiveUpdates(true);
+    auto config = receiverConfiguration(gpsReceiverManufacturerForType(family));
+    useTcp(config);
+    receiver.setConfiguration(config);
+    receiver.setPersistentChangesAllowed(true);
+    QVERIFY(receiver.connectReceiver());
+    auto* worker = harness.workers.current();
+    worker->ready();
+    GPSTest::QmlEngine engine;
+    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")), {{QStringLiteral("receiver"), QVariant::fromValue(&receiver)}});
+    QVERIFY2(status, qPrintable(engine.lastError()));
+    auto* duration = status->findChild<QQuickItem*>(QStringLiteral("rtkSurveyDuration"));
+    auto* accuracy = status->findChild<QQuickItem*>(QStringLiteral("rtkSurveyAccuracy"));
+    auto* timeProgress = status->findChild<QQuickItem*>(QStringLiteral("rtkSurveyDurationProgress"));
+    auto* accuracyProgress = status->findChild<QQuickItem*>(QStringLiteral("rtkSurveyAccuracyProgress"));
+    auto* text = status->findChild<QQuickItem*>(QStringLiteral("rtkReceiverStatus"));
+    QVERIFY(duration && accuracy && timeProgress && accuracyProgress && text);
+    QVERIFY(!timeProgress->isVisible() && !accuracyProgress->isVisible());
+    worker->survey({.meanAccuracyMeters = 8.0, .duration = 90s, .active = true});
+    QVERIFY(duration->isVisible());
+    QCOMPARE(duration->property("label").toString(), durationLabel);
+    QCOMPARE(duration->property("labelText").toString(), durationTarget ? QStringLiteral("90 of 180 s") : QStringLiteral("90 s"));
+    QCOMPARE(timeProgress->isVisible(), durationBar);
+    QCOMPARE(accuracyProgress->isVisible(), accuracyTarget);
+    if (durationBar) {
+        QCOMPARE(timeProgress->property("value").toDouble(), 0.5);
+    }
+    if (accuracyTarget) {
+        QCOMPARE(accuracyProgress->property("value").toDouble(), 0.25);
+        QCOMPARE(accuracy->property("labelText").toString(), QStringLiteral("8.00 m (limit 2.00 m)"));
+    } else {
+        QCOMPARE(accuracy->property("labelText").toString(), QStringLiteral("8.00 m"));
+    }
+    worker->survey({.meanAccuracyMeters = 8.0, .duration = 360s, .active = true});
+    QCOMPARE(text->property("warning").toBool(), accuracyTarget);
+    if (durationBar) {
+        QCOMPARE(timeProgress->property("value").toDouble(), 1.0);
+    }
+    worker->survey({.duration = 361s, .active = true});
+    QVERIFY(!accuracy->isVisible() && !accuracyProgress->isVisible());
+    QVERIFY(!text->property("warning").toBool());
+    worker->survey({.meanAccuracyMeters = 0.0, .duration = 362s, .active = true});
+    if (accuracyTarget) {
+        QCOMPARE(accuracyProgress->property("value").toDouble(), 1.0);
+    }
+    worker->survey({.meanAccuracyMeters = 1.25, .duration = 363s, .valid = true});
+    QVERIFY(!timeProgress->isVisible() && !accuracyProgress->isVisible());
+    QCOMPARE(duration->property("labelText").toString(), QStringLiteral("363 s"));
+    QCOMPARE(accuracy->property("labelText").toString(), QStringLiteral("1.25 m"));
+    receiver.disconnectReceiver();
+    QVERIFY(!duration->isVisible() && !accuracy->isVisible());
+}
+
+void GPSReceiverSettingsTest::_surveyProgressFitsDrawer()
+{
+    using namespace std::chrono_literals;
+    TestFixtures::SettingsFixture saved;
+    saved.setFactValue(SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits(), UnitsSettings::HorizontalDistanceUnitsFeet);
+    ScriptedGPSReceiver harness;
+    QVERIFY(connectOverTcp(harness.receiver));
+    harness.workers.current()->ready();
+    harness.workers.current()->survey({.meanAccuracyMeters = 8.0, .duration = 360s, .active = true});
+
+    constexpr int width = 200;
+    GPSTest::QmlWindowFixture window(width, 800);
+    GPSTest::QmlEngine engine;
+    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")),
+                                {{QStringLiteral("receiver"), QVariant::fromValue(&harness.receiver)}, {QStringLiteral("width"), width}});
+    QVERIFY2(status, qPrintable(engine.lastError()));
+    auto* item = qobject_cast<QQuickItem*>(status.get());
+    QVERIFY(item && window.show(item));
+    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    verifyLabelFits(item, harness.receiver.statusText(), width, true);
+    verifyLabelFits(item, QStringLiteral("360 of 180 s"), width);
+    verifyLabelFits(item, QStringLiteral("26.25 ft (limit 6.56 ft)"), width);
 }
 
 void GPSReceiverSettingsTest::_surveyCompletePrompt()

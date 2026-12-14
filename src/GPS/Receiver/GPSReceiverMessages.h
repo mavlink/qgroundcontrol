@@ -43,6 +43,7 @@ struct ReceiverStatus
     bool forwardingCorrections = false;
     int baseMode = -1;
     bool surveyActive = false;
+    bool surveyOverdue = false;
     bool correctionsWithheld = false;
 };
 

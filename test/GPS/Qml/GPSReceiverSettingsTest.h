@@ -9,6 +9,9 @@ class GPSReceiverSettingsTest : public UnitTest
 
 private slots:
     void _surveySaveWorkflow();
+    void _surveyProgress_data();
+    void _surveyProgress();
+    void _surveyProgressFitsDrawer();
     void _surveyCompletePrompt();
     void _surveyPositionReplaced();
     void _surveySaveFromObserver();

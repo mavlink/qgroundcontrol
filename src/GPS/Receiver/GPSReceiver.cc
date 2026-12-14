@@ -20,6 +20,7 @@
 #endif
 
 #include <algorithm>
+#include <cmath>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -262,8 +263,11 @@ void GPSReceiver::_onGPSConnect()
     _connection->receiverReady();
     _setPersistentChangesAllowed(false);
     GPSReceiverSession* const session = _session;
-    _facts->_setConfigured(true);
-    if (session && session == _session) {
+    if (!session) {
+        return;
+    }
+    _facts->_setConfigured(session->surveyTargets());
+    if (session == _session) {
         session->registerPosition(_positionManager, _positionHealth);
     }
     _emitChanges();
@@ -742,6 +746,20 @@ bool GPSReceiver::_correctionsWithheld() const
     return _session && gpsRequiresValidBaseForCorrections(_session->family()) && (!_facts->valid()->rawValue().toBool() || _facts->active()->rawValue().toBool());
 }
 
+bool GPSReceiver::surveyOverdue() const
+{
+    if (!_facts->telemetryAvailable() || !_facts->active()->rawValue().toBool()) {
+        return false;
+    }
+    // Use the receiver's survey duration. A pause in reports must not advance the warning.
+    static constexpr std::chrono::minutes gracePeriod{3};
+    const std::chrono::seconds minimum{_facts->targetDuration()->rawValue().toLongLong()};
+    const std::chrono::seconds duration{_facts->currentDuration()->rawValue().toLongLong()};
+    const double limit = _facts->targetAccuracy()->rawValue().toDouble();
+    const double accuracy = _facts->currentAccuracy()->rawValue().toDouble();
+    return minimum > std::chrono::seconds::zero() && duration >= minimum + gracePeriod && limit > 0 && std::isfinite(accuracy) && accuracy > limit;
+}
+
 QString GPSReceiver::statusText() const
 {
     return GPSReceiverMessages::receiverStatus(
@@ -753,6 +771,7 @@ QString GPSReceiver::statusText() const
          .forwardingCorrections = forwardingCorrections(),
          .baseMode = activeBaseMode(),
          .surveyActive = _facts->active()->rawValue().toBool(),
+         .surveyOverdue = surveyOverdue(),
          .correctionsWithheld = _correctionsWithheld()});
 }
 

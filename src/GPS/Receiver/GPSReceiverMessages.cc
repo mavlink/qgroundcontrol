@@ -169,6 +169,9 @@ QString receiverStatus(const ReceiverStatus& status)
     }
     if (status.correctionsWithheld) {
         if (status.surveyActive && status.baseMode == static_cast<int>(Mode::BaseSurveyIn)) {
+            if (status.surveyOverdue) {
+                return GPSReceiver::tr("Survey-In is still above the accuracy limit. Corrections are on hold. Check that the antenna has a clear view of the sky.");
+            }
             return GPSReceiver::tr("Survey-In active. Corrections are on hold.");
         }
         if (status.surveyActive && status.baseMode == static_cast<int>(Mode::BaseReceiverAveraging)) {

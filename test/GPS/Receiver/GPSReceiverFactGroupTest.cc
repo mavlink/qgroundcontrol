@@ -31,6 +31,43 @@ void GPSReceiverFactGroupTest::_defaultsWithoutReceiver()
     QCOMPARE(solution(facts), Solution{});
 }
 
+void GPSReceiverFactGroupTest::_surveyTargetsFollowSession()
+{
+    using namespace std::chrono_literals;
+    ScriptedGPSReceiver harness;
+    auto& receiver = harness.receiver;
+    auto& facts = *receiver.facts();
+    auto config = receiverConfiguration();
+    config.base = surveyInBase(1.25, 90s);
+    QVERIFY(connectOverTcp(receiver, config));
+
+    // Settings edited while connecting apply to the next session.
+    config = receiver.configuration();
+    config.base = surveyInBase(3.5, 600s);
+    receiver.setConfiguration(config);
+    harness.workers.current()->ready();
+    QCOMPARE(facts.targetDuration()->rawValue().toInt(), 90);
+    QCOMPARE(facts.targetAccuracy()->rawValue().toDouble(), 1.25);
+    harness.workers.current()->survey({.meanAccuracyMeters = 2.0, .duration = 270s, .active = true});
+    QVERIFY(receiver.surveyOverdue());
+    receiver.disconnectReceiver();
+    QVERIFY(!receiver.surveyOverdue());
+    QCOMPARE(facts.targetDuration()->rawValue().toInt(), 0);
+    QVERIFY(std::isnan(facts.targetAccuracy()->rawValue().toDouble()));
+
+    QVERIFY(receiver.connectReceiver());
+    harness.workers.current()->ready();
+    QCOMPARE(facts.targetDuration()->rawValue().toInt(), 600);
+    QCOMPARE(facts.targetAccuracy()->rawValue().toDouble(), 3.5);
+    receiver.disconnectReceiver();
+
+    config.base = fixedBaseAt(47, 8, 500, 0.5f);
+    QVERIFY(connectOverTcp(receiver, config));
+    harness.workers.current()->ready();
+    QCOMPARE(facts.targetDuration()->rawValue().toInt(), 0);
+    QVERIFY(std::isnan(facts.targetAccuracy()->rawValue().toDouble()));
+}
+
 void GPSReceiverFactGroupTest::_satelliteCounts_data()
 {
     // -1 is a count the report leaves out, which the Facts show as unavailable.

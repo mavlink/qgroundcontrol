@@ -11,6 +11,8 @@ GPSReceiverFactGroup::GPSReceiverFactGroup(QObject* parent)
 {
     _addFact(&_currentDurationFact);
     _addFact(&_currentAccuracyFact);
+    _addFact(&_targetDurationFact);
+    _addFact(&_targetAccuracyFact);
     _addFact(&_validFact);
     _addFact(&_activeFact);
     _addFact(&_numSatellitesFact);
@@ -43,6 +45,16 @@ void GPSReceiverFactGroup::_restoreDefaults(std::initializer_list<Fact*> facts)
     const quint64 generation = _generation;
     for (Fact* fact : facts) {
         _update(generation, *fact, fact->rawDefaultValue());
+    }
+}
+
+void GPSReceiverFactGroup::_setConfigured(const GPSBaseStationConfig::SurveyIn& targets)
+{
+    const quint64 generation = _generation;
+    _update(generation, _targetDurationFact, static_cast<qint64>(targets.duration.count()));
+    _update(generation, _targetAccuracyFact, targets.accuracyMeters > 0 ? targets.accuracyMeters : qQNaN());
+    if (generation == _generation) {
+        _setTelemetryAvailable(true);
     }
 }
 
@@ -91,8 +103,8 @@ void GPSReceiverFactGroup::_reset()
     const quint64 generation = ++_generation;
     _setCurrentBasePosition(std::nullopt);
     if (generation == _generation) {
-        _restoreDefaults({&_currentDurationFact, &_currentAccuracyFact, &_validFact, &_activeFact, &_numSatellitesFact, &_numSatellitesUsedFact, &_fixTypeFact, &_jammingStateFact,
-                          &_spoofingStateFact, &_antennaStateFact});
+        _restoreDefaults({&_currentDurationFact, &_currentAccuracyFact, &_targetDurationFact, &_targetAccuracyFact, &_validFact, &_activeFact, &_numSatellitesFact,
+                          &_numSatellitesUsedFact, &_fixTypeFact, &_jammingStateFact, &_spoofingStateFact, &_antennaStateFact});
     }
     if (generation == _generation) {
         _setTelemetryAvailable(false);

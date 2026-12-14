@@ -24,6 +24,7 @@ private slots:
     void _automaticConnection();
     void _baseCorrectionStatus_data();
     void _baseCorrectionStatus();
+    void _surveyAccuracyWarning();
     void _udpPositionOnlyReceiver();
     void _passiveForwardingRegistersCorrections_data();
     void _passiveForwardingRegistersCorrections();

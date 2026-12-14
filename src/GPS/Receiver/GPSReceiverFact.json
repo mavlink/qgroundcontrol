@@ -8,7 +8,7 @@
     "shortDesc": "Current Survey-In Accuracy",
     "longDesc": "Receiver-reported base position accuracy. Unavailable accuracy is not inferred from a valid fix and cannot be saved as fixed-base accuracy.",
     "type":             "double",
-    "decimalPlaces":    1,
+    "decimalPlaces":    2,
     "units":            "m",
     "default":          null
 },
@@ -19,6 +19,22 @@
     "decimalPlaces":    0,
     "units":            "s",
     "default":          0
+},
+{
+    "name":             "targetDuration",
+    "shortDesc": "Survey-In Minimum Duration",
+    "type":             "double",
+    "decimalPlaces":    0,
+    "units":            "s",
+    "default":          0
+},
+{
+    "name":             "targetAccuracy",
+    "shortDesc": "Survey-In Accuracy Limit",
+    "type":             "double",
+    "decimalPlaces":    2,
+    "units":            "m",
+    "default":          null
 },
 {
     "name":             "valid",

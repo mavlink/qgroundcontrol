@@ -328,6 +328,47 @@ void GPSReceiverTest::_baseCorrectionStatus()
     QCOMPARE(changes, expected);
 }
 
+void GPSReceiverTest::_surveyAccuracyWarning()
+{
+    ScriptedGPSReceiver harness;
+    GPSReceiver& receiver = harness.receiver;
+    auto config = receiverConfiguration(GPS_AUTOMATIC_MANUFACTURER);
+    config.base = surveyInBase(1.5, 60s);
+    QVERIFY(connectOverTcp(receiver, config));
+    auto* worker = harness.workers.current();
+    worker->detected(GPSType::ublox);
+    worker->ready();
+
+    const auto survey = [worker](std::chrono::seconds duration, std::optional<double> accuracy) {
+        worker->survey({.meanAccuracyMeters = accuracy, .duration = duration, .active = true});
+    };
+    survey(239s, 3.0);
+    const QString active = receiver.statusText();
+    QCOMPARE(active, GPSReceiver::tr("Survey-In active. Corrections are on hold."));
+    QSignalSpy changes(&receiver, &GPSReceiver::statusTextChanged);
+    survey(240s, 1.5);
+    survey(241s, std::nullopt);
+    survey(242s, 0.0);
+    QVERIFY(changes.isEmpty());
+
+    survey(243s, 1.51);
+    QCOMPARE(changes.size(), 1);
+    const QString warning = receiver.statusText();
+    QVERIFY(warning.contains(QStringLiteral("accuracy limit")));
+    QVERIFY(warning.contains(QStringLiteral("Corrections are on hold")));
+    survey(244s, 2.5);
+    QCOMPARE(changes.size(), 1);
+    survey(245s, 1.5);
+    QCOMPARE(receiver.statusText(), active);
+    survey(246s, 2.5);
+    QCOMPARE(receiver.statusText(), warning);
+    worker->survey({.meanAccuracyMeters = 2.5, .duration = 247s, .valid = true});
+    QCOMPARE(receiver.statusText(), GPSReceiver::tr("Receiver connected"));
+    QCOMPARE(changes.size(), 4);
+    receiver.disconnectReceiver();
+    QVERIFY(receiver.statusText().isEmpty());
+}
+
 void GPSReceiverTest::_notificationsFollowCompletedConnection()
 {
     BlockedTransportGate gate;

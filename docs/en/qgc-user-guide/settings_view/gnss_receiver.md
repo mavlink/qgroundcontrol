@@ -61,11 +61,23 @@ If the receiver stays silent or the connection fails, **Connect automatically** 
 Receiver-specific errors can end the session sooner: a Trimble base needs position messages to start setup, and a Unicore base needs status messages while averaging.
 If those messages stop for more than five seconds, other traffic does not keep the session open.
 
+#### Survey-In progress
+
+During Survey-In, open the GNSS indicator or **GNSS Receiver** settings to check progress.
+The status uses the settings from the start of the connection.
+The receiver decides when the survey is complete, even if the progress bars are full.
+
+- **u-blox** must reach both the minimum observation time and the position accuracy limit.
+  The accuracy bar fills as the reported error decreases and can move back if the estimate gets worse.
+  If the error still exceeds the limit three minutes after the minimum time, the status warns you to check the antenna's view of the sky.
+  Corrections stay on hold until the receiver confirms a valid base position.
+- **Accepted observation time** counts samples that pass the receiver's filter, so the time bar can pause while the receiver rejects samples.
+  The observation filter does not set a target for the final position accuracy.
+- **Averaging** shows elapsed time without a progress bar for receivers that report when averaging ends.
+  If the receiver supports a configurable averaging duration, the status also shows that target.
+
 ::: info
-The _Survey-In_ process is a startup procedure required by RTK GPS systems to get an accurate estimate of the base station position.
-The process takes measurements over time, leading to increasing position accuracy.
 When starting a new survey on a u-blox base, _QGroundControl_ restarts GNSS navigation so that measurements from the previous site do not carry over.
-Both of the setting conditions must be met for the Survey-In process to complete.
 A u-blox base may send its position in an RTCM message as soon as the survey completes.
 The satellite observations the rover needs for RTK can take another minute or more to arrive.
 For more information see [RTK GPS](https://docs.px4.io/main/en/gps_compass/rtk_gps.html) (PX4 docs) and [GPS- How it works](http://ardupilot.org/copter/docs/common-gps-how-it-works.html#rtk-corrections) (ArduPilot docs).

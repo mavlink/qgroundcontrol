@@ -23,6 +23,7 @@ qt_add_qml_module(
         GPSReceiverSerialPort.qml
         GPSReceiverSettings.qml
         GPSReceiverStatus.qml
+        GPSReceiverSurveyProgress.qml
         GPSWrappingRow.qml
         NTRIPConnectionStatus.qml
         NTRIPMountpointBrowser.qml

@@ -163,6 +163,18 @@ GPSObservation GPSReceiverSession::observation(const GPSPositionReport& report, 
     return observation;
 }
 
+GPSBaseStationConfig::SurveyIn GPSReceiverSession::surveyTargets() const
+{
+    const auto* survey = std::get_if<GPSBaseStationConfig::SurveyIn>(&_connection.config.base.mode);
+    const auto* descriptor = gpsReceiverDescriptor(family());
+    if (!survey || !descriptor || _connection.role != RTKSettings::ConfiguredBase) {
+        return {};
+    }
+    // An observation filter rejects individual samples and says nothing about the final position accuracy.
+    return {.accuracyMeters = descriptor->surveyAccuracy == GPSReceiverDescriptor::SurveyAccuracy::PositionAccuracy ? survey->accuracyMeters : 0.0,
+            .duration = descriptor->configurableSurveyDuration ? survey->duration : std::chrono::seconds::zero()};
+}
+
 void GPSReceiverSession::_onSurvey(const GPSSurveyReport& report)
 {
     if (_connection.role != RTKSettings::ConfiguredBase) {

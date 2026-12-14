@@ -98,6 +98,7 @@ class GPSReceiver : public QObject, private GPSReceiverConnector
     Q_PROPERTY(QString                     summaryLabel             READ summaryLabel                                               NOTIFY summaryLabelChanged             FINAL)
     /// What the receiver is doing, as a sentence; empty when no receiver is connected or being connected.
     Q_PROPERTY(QString                     statusText               READ statusText                                                 NOTIFY statusTextChanged               FINAL)
+    Q_PROPERTY(bool                        surveyOverdue            READ surveyOverdue                                              NOTIFY statusTextChanged               FINAL)
     /// The configured receiver supports the selected base mode; a passive receiver has none to support.
     Q_PROPERTY(bool                        baseModeSupported        READ baseModeSupported                                          NOTIFY configurationChanged            FINAL)
     /// Connect may start the configured receiver: a selected receiver type, base mode and connection it supports.
@@ -186,6 +187,9 @@ public:
     QString summaryLabel() const;
 
     QString statusText() const;
+
+    /// The active survey still exceeds its position accuracy limit after the minimum duration and grace period.
+    bool surveyOverdue() const;
 
     /// The saved receiver is being connected automatically, at startup or after its connection was lost.
     bool reconnecting() const;

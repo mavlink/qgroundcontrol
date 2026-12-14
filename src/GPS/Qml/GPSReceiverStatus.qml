@@ -5,7 +5,6 @@ import QtQuick.Layouts
 
 import QGroundControl
 import QGroundControl.Controls
-import QGroundControl.FactControls
 import QGroundControl.GPS
 
 /// Live GNSS receiver status, shared by the GPS indicator and the receiver settings page.
@@ -20,7 +19,6 @@ QGCGroupBox {
     property string disconnectedText: qsTr("No GNSS receiver connected.")
 
     readonly property bool _connected: root.facts.telemetryAvailable
-    readonly property gpsReceiverPresentation _presentation: root.receiver.activePresentation
     readonly property bool _surveyConnected: root.receiver.activeBaseMode === BaseModeDefinition.BaseSurveyIn
     // GPSManager can only save the position reported by its own receiver.
     readonly property bool _showSurveyPrompt: root._connected && root._surveyConnected && root.facts.canSaveCurrentBasePosition
@@ -39,6 +37,7 @@ QGCGroupBox {
 
     GPSNoteLabel {
         objectName: "rtkReceiverStatus"
+        warning: root.receiver.surveyOverdue
         text: root.receiver.statusText || root.disconnectedText
     }
 
@@ -104,18 +103,9 @@ QGCGroupBox {
         visible: root._connected && root.facts.antennaState.rawValue > 0
     }
 
-    LabelledFactLabel {
-        objectName: "rtkSurveyDuration"
-        label: root._presentation.acceptedObservationTime ? qsTr("Accepted observation time") : qsTr("Duration")
-        fact: root.facts.currentDuration
-        visible: root._connected && root._presentation.reportsSurveyDuration && root._surveyConnected
-    }
-
-    LabelledFactLabel {
-        objectName: "rtkSurveyAccuracy"
-        label: root.facts.valid.value ? qsTr("Accuracy") : qsTr("Current Accuracy")
-        fact: root.facts.currentAccuracy
-        visible: root._connected && root._surveyConnected && Number.isFinite(fact.value) && fact.value >= 0
+    GPSReceiverSurveyProgress {
+        receiver: root.receiver
+        visible: root._connected && root._surveyConnected
     }
 
     GPSNoteLabel {
