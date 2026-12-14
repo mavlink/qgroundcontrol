@@ -1,5 +1,6 @@
 #include "RAIIFixtures.h"
 
+#include <algorithm>
 #include <cstring>
 #include <memory>
 
@@ -72,10 +73,9 @@ void SettingsFixture::setFactValue(Fact* fact, const QVariant& value)
         return;
     }
 
-    // Save original value for restoration
-    _savedFacts.append({fact, fact->rawValue()});
-
-    // Set new value
+    if (std::ranges::none_of(_savedFacts, [fact](const SavedFact& saved) { return saved.fact == fact; })) {
+        _savedFacts.append({fact, fact->rawValue()});
+    }
     fact->setRawValue(value);
 }
 

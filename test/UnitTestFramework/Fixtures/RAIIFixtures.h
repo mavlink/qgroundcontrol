@@ -8,6 +8,7 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QJsonParseError>
 #include <QtCore/QList>
+#include <QtCore/QPointer>
 #include <QtCore/QString>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTemporaryFile>
@@ -51,13 +52,13 @@ public:
     /// Set offline editing vehicle type
     void setOfflineVehicleType(MAV_TYPE vehicleType);
 
-    /// Set a Fact value (will be restored on destruction)
+    /// Restore the Fact's original value on destruction if it still exists.
     void setFactValue(Fact* fact, const QVariant& value);
 
 private:
     struct SavedFact
     {
-        Fact* fact;
+        QPointer<Fact> fact;
         QVariant originalValue;
     };
 
