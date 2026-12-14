@@ -308,7 +308,7 @@ repos:
   # Formatter trials: manual-stage checks that never rewrite files.
   # Run with `prek run <id> --hook-stage manual --files <paths>`.
   - repo: https://github.com/BlankSpruce/gersemi-pre-commit
-    rev: 0.29.2
+    rev: 0.30.0
     hooks:
       - id: gersemi
         args: [--config, tools/configs/gersemirc.yaml, --check, --diff]

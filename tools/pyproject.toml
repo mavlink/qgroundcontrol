@@ -83,7 +83,7 @@ build = [
 ]
 lint = [
   {include-group = "scripts"},
-  "ruff==0.16.5",
+  "ruff==0.17.7",
   "pyright==1.1.414",
   "import-linter>=2.0",
   "jsonschema>=4.23",
