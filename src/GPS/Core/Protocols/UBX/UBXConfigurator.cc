@@ -288,14 +288,15 @@ GPSFixedBaseCheck Protocol::_checkFixedBase(GPSCommandChannel& channel, const GP
     channel.beginCommand({"UBX-NAV-PVT own position", GPSFixedBaseCheck::WAIT, false});
     _measuredPosition.reset();
     _checkingFixedBase = true;
-    const bool found = channel.receiveUntil([this] { return _measuredPosition.has_value(); }, GPSFixedBaseCheck::WAIT);
+    (void) channel.receiveUntil([this] { return _measuredPosition.has_value(); }, GPSFixedBaseCheck::WAIT);
     _checkingFixedBase = false;
     if (channel.failed()) {
         channel.finishCommand(channel.failureOutcome());
         return unchecked;
     }
-    channel.finishCommand(found ? GPSCommandOutcome::ReadbackVerified : GPSCommandOutcome::TimedOut);
-    return found ? GPSProtocolMath::checkFixedBase(position, *_measuredPosition) : unchecked;
+    const auto measured = _measuredPosition;
+    channel.finishCommand(measured ? GPSCommandOutcome::ReadbackVerified : GPSCommandOutcome::TimedOut);
+    return measured ? GPSProtocolMath::checkFixedBase(position, *measured) : unchecked;
 }
 
 bool Protocol::_disableTimeMode(GPSCommandChannel& channel, NakPolicy policy)

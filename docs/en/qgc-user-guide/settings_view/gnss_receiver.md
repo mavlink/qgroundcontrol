@@ -118,13 +118,14 @@ You can keep up to 50 sites with names of up to 64 characters.
 When you connect in **Fixed position** mode, QGroundControl compares the coordinates and ellipsoid height with an independent receiver fix when available.
 
 - **u-blox** restarts GNSS navigation to clear the previous base position, then waits up to 30 seconds for a 3D fix.
+  QGroundControl holds corrections during the check. Disconnecting cancels the check and stops setup.
   Both the horizontal and vertical accuracy estimates must be within 50 m.
   If no suitable fix arrives, the base starts with the configured position and the status says the check was unavailable.
 - The **MB-Two** uses the position it reports before QGroundControl sets the base coordinates.
 - Other receiver families skip this comparison.
 
-The GNSS receiver status shows the distance between the two positions.
-If it exceeds 50 m, the toolbar shows **RTK!**.
+The GNSS receiver status shows the distance between the two positions in your preferred distance units.
+If it exceeds 50 m (about 164 ft), the toolbar shows **RTK!**.
 Corrections still use the configured position.
 Verify the selected site, coordinate signs, and WGS84 ellipsoid height before relying on the corrections.
 The check can catch a wrong site or a typing mistake. A nearby fix does not establish survey accuracy.

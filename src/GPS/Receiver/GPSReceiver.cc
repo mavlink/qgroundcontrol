@@ -108,6 +108,8 @@ GPSReceiver::GPSReceiver(QObject* parent, RuntimeScheduler* scheduler, const Dep
     });
     _connection = std::make_unique<GPSReceiverConnectionPolicy>(static_cast<GPSReceiverConnector&>(*this), _configuration, _scheduler);
     _facts = new GPSReceiverFactGroup(this);
+    // The fixed-position distance uses the same display units as survey accuracy.
+    connect(_facts->currentAccuracy(), &Fact::cookedValuesChanged, this, &GPSReceiver::_emitChanges);
     _notified.receiver = _receiverState();
 #ifndef QGC_NO_SERIAL_LINK
     _serialTransportFactory = [](const QString& device, GPSCancelToken cancelToken) { return std::make_unique<SerialGPSTransport>(device, std::move(cancelToken)); };
@@ -799,6 +801,7 @@ QString GPSReceiver::statusText() const
          .role = activeRole(),
          .forwardingCorrections = forwardingCorrections(),
          .baseMode = activeBaseMode(),
+         .family = _session ? _session->family() : GPSType::automatic,
          .fixedCheck = _session ? _session->fixedCheck() : std::nullopt,
          .survey = surveyState(*_facts),
          .correctionsWithheld = _correctionsWithheld()});

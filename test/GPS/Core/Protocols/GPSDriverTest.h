@@ -24,6 +24,8 @@ private slots:
     void _configurationWriteEvidence();
     void _ubloxRoleTransition_data();
     void _ubloxRoleTransition();
+    void _cancelFixedBaseCheck_data();
+    void _cancelFixedBaseCheck();
     void _invalidConfiguration_data();
     void _invalidConfiguration();
     void _nativeConfigurationRejectedBeforeIo_data();

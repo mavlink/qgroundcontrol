@@ -622,6 +622,9 @@ void GPSIndicatorTest::_overdueSurvey()
 
 void GPSIndicatorTest::_fixedBaseMismatch()
 {
+    TestFixtures::SettingsFixture saved;
+    Fact* const distanceUnits = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
+    saved.setFactValue(distanceUnits, UnitsSettings::HorizontalDistanceUnitsMeters);
     ScriptedGPSReceiver harness;
     auto config = receiverConfiguration();
     config.base.mode = GPSBaseStationConfig::Fixed{.position = kSurveyedPosition, .accuracyMeters = 0.5f};
@@ -648,6 +651,9 @@ void GPSIndicatorTest::_fixedBaseMismatch()
     QCOMPARE(detail->property("text").toString(), QStringLiteral("Check site"));
     QVERIFY(message->property("warning").toBool());
     QVERIFY(message->property("text").toString().contains(QStringLiteral("250")));
+    distanceUnits->setRawValue(UnitsSettings::HorizontalDistanceUnitsFeet);
+    QVERIFY(message->property("text").toString().contains(QStringLiteral("%L1 ft").arg(820.2, 0, 'f', 1)));
+    QVERIFY(message->property("warning").toBool());
     harness.receiver.disconnectReceiver();
     QCOMPARE(label->property("text").toString(), QStringLiteral("RTK"));
     QVERIFY(!message->property("warning").toBool());

@@ -1,9 +1,17 @@
 #include "GPSReceiverMessages.h"
 
+#include "FactMetaData.h"
 #include "GPSReceiver.h"
 #include "GPSReceiverDescriptor.h"
 
 namespace {
+
+QString fixedBaseDistance(double meters)
+{
+    return QStringLiteral("%L1 %2")
+        .arg(FactMetaData::metersToAppSettingsHorizontalDistanceUnits(meters).toDouble(), 0, 'f', 1)
+        .arg(FactMetaData::appSettingsHorizontalDistanceUnitsString());
+}
 
 /// The error of a session that ended with @a error while a reconnect is pending.
 QString reconnectingMessage(GPSConnectionError error, const QString& detail)
@@ -159,6 +167,12 @@ QString receiverStatus(const ReceiverStatus& status)
 {
     using Mode = BaseModeDefinition::Mode;
     if (status.fixedCheck && status.fixedCheck->result == GPSFixedBaseCheck::Result::Waiting) {
+        if (status.family == GPSType::ublox) {
+            return GPSReceiver::tr(
+                       "Waiting for the receiver's own position. Corrections are on hold. If no suitable fix arrives within %1 seconds, the base will use the fixed position "
+                       "without checking it.")
+                .arg(GPSFixedBaseCheck::WAIT.count());
+        }
         return GPSReceiver::tr("Waiting for the receiver's own position to check the fixed base coordinates. Corrections are on hold.");
     }
     if (!status.configured) {
@@ -204,10 +218,10 @@ QString receiverStatus(const ReceiverStatus& status)
             switch (check.result) {
             case GPSFixedBaseCheck::Result::Implausible:
                 return GPSReceiver::tr(
-                           "The fixed base is %L1 m from the receiver's measured position. Check the site, coordinates and height. Corrections still use the fixed position.")
-                    .arg(check.distanceMeters, 0, 'f', 1);
+                           "The fixed base is %1 from the receiver's measured position. Check the site, coordinates and height. Corrections still use the fixed position.")
+                    .arg(fixedBaseDistance(check.distanceMeters));
             case GPSFixedBaseCheck::Result::Plausible:
-                return GPSReceiver::tr("Fixed position is %L1 m from the receiver's measured position.").arg(check.distanceMeters, 0, 'f', 1);
+                return GPSReceiver::tr("Fixed position is %1 from the receiver's measured position.").arg(fixedBaseDistance(check.distanceMeters));
             case GPSFixedBaseCheck::Result::Unchecked:
                 return GPSReceiver::tr("Using the fixed position. No independent fix was available to check it.");
             case GPSFixedBaseCheck::Result::Waiting:
