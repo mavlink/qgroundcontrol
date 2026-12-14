@@ -461,6 +461,17 @@ void GPSManagerTest::_distinctReceiverEndpoints()
     position->setConfiguration(config);
     QVERIFY(!position->connectReceiver());
     QVERIFY(!position->errorMessage().isEmpty());
+
+    // Changing the saved port or transport leaves the current session on its original endpoint.
+    auto edited = config;
+    ++edited.tcpPort;
+    ++edited.udpPort;
+    main->setConfiguration(edited);
+    QVERIFY(!position->connectReceiver());
+    edited.connectionType = tcp ? RTKSettings::Udp : RTKSettings::Tcp;
+    main->setConfiguration(edited);
+    QVERIFY(!position->connectReceiver());
+    main->setConfiguration(config);
     main->disconnectReceiver();
     workers.finishRetired();
 
@@ -469,6 +480,16 @@ void GPSManagerTest::_distinctReceiverEndpoints()
     QVERIFY(!main->errorMessage().isEmpty());
     QVERIFY(position->connectReceiver());
     QCOMPARE(workers.count(), 2);
+
+    // While the position session is active, its new settings alone do not reserve another port.
+    edited = config;
+    ++edited.tcpPort;
+    ++edited.udpPort;
+    position->setConfiguration(edited);
+    QVERIFY(!main->connectReceiver());
+    main->setConfiguration(edited);
+    QVERIFY(main->connectReceiver());
+    QCOMPARE(workers.count(), 3);
     manager.shutdown();
     QVERIFY(!position->hasReceiver());
 }

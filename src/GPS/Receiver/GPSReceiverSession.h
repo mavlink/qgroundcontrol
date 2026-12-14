@@ -63,13 +63,15 @@ public:
         QString serialDevice;
         /// Serial device or network address shown to the user.
         QString endpoint;
+        /// Transport and address used to open the link, independent of later settings edits.
+        QString sourceInstance;
     };
 
     GPSReceiverSession(quint64 id, Connection connection, QObject* parent);
     ~GPSReceiverSession() override;
 
     /// Forwards the receiver's RTCM as the local correction source when the connection asks for it.
-    void registerCorrections(GPSCorrectionManager* manager, const QString& sourceInstance);
+    void registerCorrections(GPSCorrectionManager* manager);
     /// Creates the worker, with a real worker for an empty @a factory, and starts it. False when none is created.
     bool start(const GPSReceiverWorkerFactory& factory, GPSReceiverWorker::TransportFactory transportFactory);
     /// Publishes @a producer as the position source of @a receiver. Registration observers may retire this session.
@@ -110,6 +112,8 @@ public:
     const QString& serialDevice() const { return _connection.serialDevice; }
 
     const QString& endpoint() const { return _connection.endpoint; }
+
+    const QString& sourceInstance() const { return _connection.sourceInstance; }
 
     const QString& identity() const { return _identity; }
 

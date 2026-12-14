@@ -680,54 +680,58 @@ std::optional<GPSObservation> GPSReceiver::acceptedPositionObservation(GPSObserv
     return _positionHealth->acceptedObservation(use);
 }
 
-bool GPSReceiver::_otherReceiverUses(const QString& serialDevice) const
+bool GPSReceiver::_otherReceiverUses(const QString& serialDevice, const QString& sourceInstance) const
 {
     if (!_otherReceiver) {
         return false;
     }
+    const GPSReceiverSession* const session = _otherReceiver->_session;
     const Configuration& other = _otherReceiver->configuration();
-    // USB discovery can configure a receiver. Leave the saved position device alone until explicitly forgotten,
-    // even when positioning is disabled or using a network connection.
-    const bool discovering = _otherReceiver->_positionOnly && !serialDevice.isEmpty() && _configuration.serialDevice.trimmed().isEmpty();
-    if (!discovering) {
-        if (effectiveConnectionType() != other.effectiveConnectionType()) {
+    const bool reserved = !session && _otherReceiver->_positionOnly && other.autoConnect && effectiveConnectionType() == other.effectiveConnectionType();
+    if (serialDevice.isEmpty()) {
+        // The source includes the transport and the unlocalized address the session actually opened.
+        if (session) {
+            return session->sourceInstance().compare(sourceInstance, Qt::CaseInsensitive) == 0;
+        }
+        if (!reserved) {
             return false;
         }
-        if (!_otherReceiver->hasReceiver() && !(_otherReceiver->_positionOnly && other.autoConnect)) {
-            return false;
+        if (effectiveConnectionType() == RTKSettings::Tcp) {
+            return _configuration.tcpPort == other.tcpPort && _configuration.tcpHost.trimmed().compare(other.tcpHost.trimmed(), Qt::CaseInsensitive) == 0;
         }
+        return effectiveConnectionType() == RTKSettings::Udp && _configuration.udpPort == other.udpPort;
     }
-    switch (effectiveConnectionType()) {
-    case RTKSettings::Tcp:
-        return _configuration.tcpPort == other.tcpPort && _configuration.tcpHost.trimmed().compare(other.tcpHost.trimmed(), Qt::CaseInsensitive) == 0;
-    case RTKSettings::Udp:
-        return _configuration.udpPort == other.udpPort;
-    case RTKSettings::Serial:
 #ifndef QGC_NO_SERIAL_LINK
-        if (_serialPorts) {
-            // Discovery has no saved device, and several interfaces can configure the same USB receiver.
-            const QString device = !discovering && _otherReceiver->_session ? _otherReceiver->_session->serialDevice() : other.serialDevice;
-            if (device.isEmpty()) {
-                return false;
-            }
-            if (_serialPorts->isSamePort(device, serialDevice)) {
-                return true;
-            }
-            const auto candidate = _serialPorts->port(serialDevice);
-            if (!candidate) {
-                return false;
-            }
-            // A shared stable name resolves to neither port. Discovery must skip both.
-            if (candidate->stableName == device) {
-                return true;
-            }
-            const auto reserved = _serialPorts->port(device);
-            return reserved && !reserved->physicalDeviceId.isEmpty() && reserved->physicalDeviceId == candidate->physicalDeviceId;
-        }
-#endif
-        break;
+    if (!_serialPorts) {
+        return false;
     }
+    const auto sameDevice = [this, &serialDevice](const QString& device) {
+        if (device.isEmpty()) {
+            return false;
+        }
+        if (_serialPorts->isSamePort(device, serialDevice)) {
+            return true;
+        }
+        const auto candidate = _serialPorts->port(serialDevice);
+        if (!candidate) {
+            return false;
+        }
+        // A shared stable name resolves to neither port. Discovery must skip both.
+        if (candidate->stableName == device) {
+            return true;
+        }
+        const auto saved = _serialPorts->port(device);
+        return saved && !saved->physicalDeviceId.isEmpty() && saved->physicalDeviceId == candidate->physicalDeviceId;
+    };
+    if (session && sameDevice(session->serialDevice())) {
+        return true;
+    }
+    // USB discovery can configure a receiver. Protect the saved position device even when disabled or on a network.
+    const bool discovering = _otherReceiver->_positionOnly && _configuration.serialDevice.trimmed().isEmpty();
+    return (reserved || discovering) && sameDevice(other.serialDevice);
+#else
     return false;
+#endif
 }
 
 bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate,
@@ -737,7 +741,7 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
         _setError(tr("The position receiver only supports passive input."));
         return false;
     }
-    if (_otherReceiverUses(serialDevice)) {
+    if (_otherReceiverUses(serialDevice, sourceInstance)) {
         _setError(tr("Choose a different device or network port for each GNSS receiver."));
         return false;
     }
@@ -757,9 +761,10 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
          .forwardsCorrections = !_positionOnly && (role == RTKSettings::ConfiguredBase || _configuration.forwardReceiverRtcm),
          .config = std::move(config),
          .serialDevice = serialDevice,
-         .endpoint = endpoint},
+         .endpoint = endpoint,
+         .sourceInstance = sourceInstance},
         this);
-    session->registerCorrections(_correctionManager, sourceInstance);
+    session->registerCorrections(_correctionManager);
     _session = session;
     connect(session, &GPSReceiverSession::satelliteInfoUpdated, this, &GPSReceiver::_onSatelliteInfoUpdated);
     connect(session, &GPSReceiverSession::positionUpdated, this, &GPSReceiver::_onPositionUpdated);

@@ -79,12 +79,12 @@ GPSReceiverSession::~GPSReceiverSession()
     qCDebug(GPSReceiverSessionLog) << this;
 }
 
-void GPSReceiverSession::registerCorrections(GPSCorrectionManager* manager, const QString& sourceInstance)
+void GPSReceiverSession::registerCorrections(GPSCorrectionManager* manager)
 {
     if (_retired || !_connection.forwardsCorrections || !manager) {
         return;
     }
-    _correction = manager->openSource(GPSCorrectionSettings::LocalReceiver, sourceInstance);
+    _correction = manager->openSource(GPSCorrectionSettings::LocalReceiver, _connection.sourceInstance);
 }
 
 bool GPSReceiverSession::start(const GPSReceiverWorkerFactory& factory, GPSReceiverWorker::TransportFactory transportFactory)

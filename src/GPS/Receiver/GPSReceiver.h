@@ -273,7 +273,7 @@ private:
     };
 
     int _activeManufacturer() const;
-    bool _otherReceiverUses(const QString& serialDevice) const;
+    bool _otherReceiverUses(const QString& serialDevice, const QString& sourceInstance = {}) const;
 
     void setConnectionError(const QString& message) override { _setError(message); }
 
