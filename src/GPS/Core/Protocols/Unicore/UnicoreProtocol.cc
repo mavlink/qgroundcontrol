@@ -66,8 +66,13 @@ bool validXorChecksum(std::string_view line)
     return star != std::string_view::npos && star + 3 == line.size() && NMEA::hexNumber(line.substr(star + 1)) == NMEA::checksum(line.substr(0, star));
 }
 
-/// Whether the MODE log's @a mode is the role @a reply reads back.
-bool modeMatches(std::string_view mode, Plan::Reply reply)
+bool samePosition(const GPSProtocolMath::Ecef& left, const GPSProtocolMath::Ecef& right)
+{
+    // ECEF command/readback values have four decimal places; this is not survey accuracy.
+    return GPSProtocolMath::distance(left, right) < 0.02;
+}
+
+bool modeMatches(std::string_view mode, Plan::Reply reply, const GPSProtocolMath::Ecef& fixed)
 {
     const auto starts = [mode](std::string_view name) { return mode == name || (mode.starts_with(name) && mode.size() > name.size() && mode[name.size()] == ' '); };
     switch (reply) {
@@ -75,15 +80,27 @@ bool modeMatches(std::string_view mode, Plan::Reply reply)
         return starts("MODE ROVER");
     case Plan::Reply::AveragingMode:
         return starts("MODE BASE TIME");
-    default:
-        return mode == "MODE BASE";
+    case Plan::Reply::FixedMode: {
+        // A UM980 can repeat the three commanded ECEF coordinates after the role.
+        if (mode == "MODE BASE") {
+            return true;
+        }
+        constexpr std::string_view PREFIX = "MODE BASE ";
+        if (!mode.starts_with(PREFIX)) {
+            return false;
+        }
+        std::array<std::string_view, 3> fields{};
+        if (NMEA::splitFields(mode.substr(PREFIX.size()), fields, ' ') != fields.size()) {
+            return false;
+        }
+        const auto x = NMEA::number<double>(fields[0]);
+        const auto y = NMEA::number<double>(fields[1]);
+        const auto z = NMEA::number<double>(fields[2]);
+        return x && y && z && samePosition({*x, *y, *z}, fixed);
     }
-}
-
-bool samePosition(const GPSProtocolMath::Ecef& left, const GPSProtocolMath::Ecef& right)
-{
-    // ECEF command/readback values have four decimal places; this is not survey accuracy.
-    return GPSProtocolMath::distance(left, right) < 0.02;
+    default:
+        return false;
+    }
 }
 
 /// Configures a UM980/UM982 as an RTK base: finds it at one of Plan::BAUD_RATES, or at the rate configure() gets when
@@ -104,13 +121,14 @@ public:
     QString identity() const override { return gpsReceiverIdentity(_model, _firmware); }
 
     /// The state a successful configuration for a fixed or averaging base leaves, without publishing an initial status.
-    bool armDecodeOnly(const GPSConfig& config, GPSDecodeContext&) override
+    bool armDecodeOnly(const GPSConfig& config, GPSDecodeContext& context) override
     {
         if (std::holds_alternative<GPSBaseStationConfig::SurveyIn>(config.base.mode)) {
             return false;
         }
         _setBase(config.base.mode);
         _monitorBase = true;
+        _lastBaseStatus = context.nowUs();
         _ready = true;
         return true;
     }
@@ -139,7 +157,7 @@ private:
     /// Each handler returns whether its log was valid.
     bool _handleVersion(std::string_view body, GPSDecodeContext& context);
     bool _handleMode(std::string_view body, GPSDecodeContext& context);
-    bool _handlePosition(std::string_view body, GPSDecodeContext& context);
+    bool _handlePosition(std::string_view body, std::optional<uint64_t> epoch, GPSDecodeContext& context);
     void _publishBase(GPSDecodeContext& context, bool active, bool valid);
     /// Ends readiness; @a reason becomes the error detail unless a failure is already recorded.
     void _invalidateBase(GPSDecodeContext& context, const QString& reason);
@@ -161,6 +179,7 @@ private:
     /// The coordinates a fixed base must report.
     GPSProtocolMath::Ecef _fixedECEF;
     GPSProtocolMath::Ecef _baseECEF;
+    /// While averaging, the last status log or start of monitoring. Once fixed, only a fresh solution counts.
     uint64_t _lastBaseStatus = 0;
     std::optional<uint64_t> _lastBaseEpoch;
     bool _monitorBase = false;
@@ -210,7 +229,9 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
     if (!channel.runRequired(_sequence(plan.output))) {
         return _failAttempt(channel);
     }
-    // Corrections flow while the base is valid.
+    if (_averaging && !_baseValid) {
+        _lastBaseStatus = channel.nowUs();
+    }
     _ready = true;
     _nmea.setRTCMEnabled(_baseValid);
     return true;
@@ -290,7 +311,7 @@ GPSCommandOutcome Protocol::_match(const Plan::Command& command, std::string_vie
         if (!line.starts_with("#MODE,")) {
             return GPSCommandOutcome::Pending;
         }
-        return modeMatches(_reportedMode.toStdString(), command.reply) ? GPSCommandOutcome::ReadbackVerified : GPSCommandOutcome::Rejected;
+        return modeMatches(_reportedMode.toStdString(), command.reply, _fixedECEF) ? GPSCommandOutcome::ReadbackVerified : GPSCommandOutcome::Rejected;
     case Plan::Reply::FixedPosition:
         if (!line.starts_with("#BESTNAVXYZA,") || !_reportedFixed) {
             return GPSCommandOutcome::Pending;
@@ -362,21 +383,11 @@ GPSReceiveUpdates Protocol::_decodeLine(std::string_view line, GPSDecodeContext&
         }
         const auto week = NMEA::number<uint16_t>(header[4]);
         const auto milliseconds = NMEA::number<uint32_t>(header[5]);
-        if (header[2] != "GPS" || header[3] != "FINE" || !week || !milliseconds || *milliseconds >= GPSTime::WEEK_MS) {
+        if (header[2] != "GPS" || !week || !milliseconds || *milliseconds >= GPSTime::WEEK_MS) {
             return {};
         }
-        const uint64_t epoch = GPSTime::epochMs(*week, *milliseconds);
-        if (_lastBaseEpoch && epoch < *_lastBaseEpoch) {
-            _invalidateBase(context,
-                            QStringLiteral("Unicore base status went back in time; the receiver may have "
-                                           "restarted"));
-            return GPSReceiveUpdate::Activity;
-        }
-        if (_lastBaseEpoch && epoch == *_lastBaseEpoch) {
-            return GPSReceiveUpdate::Activity;
-        }
-        _lastBaseEpoch = epoch;
-        valid = _handlePosition(body, context);
+        const auto epoch = header[3] == "FINE" ? std::optional(GPSTime::epochMs(*week, *milliseconds)) : std::nullopt;
+        valid = _handlePosition(body, epoch, context);
     }
     if (valid) {
         context.offerReply(line);
@@ -409,14 +420,20 @@ bool Protocol::_handleMode(std::string_view body, GPSDecodeContext& context)
 {
     const auto mode = body.substr(0, body.find(','));
     _reportedMode = QByteArrayView(mode).toByteArray();
-    if (_ready && !modeMatches(mode, _expectedMode)) {
+    if (_ready && !modeMatches(mode, _expectedMode, _fixedECEF)) {
         _invalidateBase(context, QStringLiteral("Unicore receiver left the configured base mode"));
     }
     return true;
 }
 
-bool Protocol::_handlePosition(std::string_view body, GPSDecodeContext& context)
+bool Protocol::_handlePosition(std::string_view body, std::optional<uint64_t> epoch, GPSDecodeContext& context)
 {
+    if (epoch && _lastBaseEpoch && *epoch <= *_lastBaseEpoch) {
+        if (*epoch < *_lastBaseEpoch) {
+            _invalidateBase(context, QStringLiteral("Unicore base status went back in time; the receiver may have restarted"));
+        }
+        return false;
+    }
     std::array<std::string_view, 28> fields{};
     if (NMEA::splitFields(body, fields) != fields.size()) {
         return false;
@@ -427,6 +444,14 @@ bool Protocol::_handlePosition(std::string_view body, GPSDecodeContext& context)
     if (!x || !y || !z) {
         return false;
     }
+    if (!epoch) {
+        // Cold-start status proves the output is running but cannot confirm a base or refresh a fine epoch.
+        if (_averaging && !_lastBaseEpoch) {
+            _lastBaseStatus = context.nowUs();
+        }
+        return false;
+    }
+    _lastBaseEpoch = epoch;
     const GPSProtocolMath::Ecef coordinates{*x, *y, *z};
     const bool fixed = fields[0] == "SOL_COMPUTED" && fields[1] == "FIXEDPOS" && GPSProtocolMath::nearEarthSurface(coordinates);
     _reportedPosition = coordinates;
@@ -464,7 +489,7 @@ void Protocol::_invalidateBase(GPSDecodeContext& context, const QString& reason)
 
 void Protocol::_expire(GPSDecodeContext& context)
 {
-    if (_ready && (context.failed() || (_baseValid && !MonotonicClock::withinAge(_lastBaseStatus, context.nowUs(), STATUS_MAX_AGE)))) {
+    if (_ready && (context.failed() || ((_averaging || _baseValid) && !MonotonicClock::withinAge(_lastBaseStatus, context.nowUs(), STATUS_MAX_AGE)))) {
         _invalidateBase(context, QStringLiteral("Unicore base status stopped arriving"));
     }
 }

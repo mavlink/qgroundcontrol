@@ -226,7 +226,8 @@ GPSReceiveUpdates Protocol::_decodeBlock(const GPSFrame& frame, GPSDecodeContext
     GPSDecodedPosition position;
     // A base reports in the WGS84/ITRS datum (0) it was configured for. Other receivers report in theirs, such as a
     // rover in its correction provider's datum (19), and are decoded as reported.
-    if (_ready && pvt.datum != 0) {
+    // With no solution, PVTGeodetic marks the datum unavailable rather than reporting another datum.
+    if (_ready && pvt.error == 0 && pvt.datum != 0) {
         position.navigation.fixType = GPSPositionReport::FixType::NoFix;
         position.navigation.timestampUs = context.nowUs();
         qCWarning(SBFProtocolLog) << "Unsupported Septentrio position datum:" << unsigned(pvt.datum);
@@ -253,15 +254,14 @@ bool Protocol::_applyPVTGeodetic(const SBF::PVTGeodetic& pvt, GPSDecodedPosition
         position.navigation.fixType = GPSPositionReport::FixType::Fix2D;
     }
 
-    // Any value beyond the specified maximum is invalid, not only the do-not-use value (-2*10^10).
-    position.velocityValid =
-        position.navigation.fixType > GPSPositionReport::FixType::NoFix && pvt.error == 0 && !(fabsf(pvt.vn) > 600.0f || fabsf(pvt.ve) > 600.0f || fabsf(pvt.vu) > 600.0f);
-
     const bool coordinatesValid = std::isfinite(pvt.latitude) && std::abs(pvt.latitude) <= std::numbers::pi / 2 && std::isfinite(pvt.longitude) &&
         std::abs(pvt.longitude) <= std::numbers::pi && std::isfinite(pvt.height) && std::abs(pvt.height) <= DNU;
     if (!coordinatesValid || !std::isfinite(pvt.undulation) || std::abs(pvt.undulation) > DNU) {
         position.navigation.fixType = GPSPositionReport::FixType::NoFix;
     }
+    // Any value beyond the specified maximum is invalid, not only the do-not-use value (-2*10^10).
+    position.velocityValid =
+        position.navigation.fixType > GPSPositionReport::FixType::NoFix && std::abs(pvt.vn) <= 600.0f && std::abs(pvt.ve) <= 600.0f && std::abs(pvt.vu) <= 600.0f;
 
     const auto satellitesUsed = gpsSatellitesUsed(pvt.nrSV);  // 255 = do not use value
     position.navigation.satellitesUsed = satellitesUsed;

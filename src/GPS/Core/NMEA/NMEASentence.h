@@ -21,6 +21,7 @@ constexpr int DECIMAL_BASE = 10;
 constexpr int HEX_BASE = 16;
 constexpr int CHECKSUM_DIGITS = 2;
 constexpr double MINUTES_PER_DEGREE = 60.0;
+constexpr double KNOTS_TO_METERS_PER_SECOND = 0.5144444444444445;
 
 namespace Field {
 
@@ -174,7 +175,7 @@ struct Sentence
 [[nodiscard]] std::optional<uint32_t> hexNumber(std::string_view digits);
 
 /// Preserve empty fields, including the final field. Return zero on storage overflow.
-size_t splitFields(std::string_view text, std::span<std::string_view> fields);
+size_t splitFields(std::string_view text, std::span<std::string_view> fields, char separator = ',');
 
 /// Views into a single wire frame; the caller owns the backing bytes.
 struct Frame

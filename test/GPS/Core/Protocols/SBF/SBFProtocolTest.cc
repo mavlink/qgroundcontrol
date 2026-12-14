@@ -155,6 +155,7 @@ void invalidCoordinates(GPSTestClock& clock)
         const auto reports = sbf.reports<GPSDecodedPosition>();
         QCOMPARE(reports.size(), previous + 1);
         QCOMPARE(reports.back().navigation.fixType, GPSPositionReport::FixType::NoFix);
+        QVERIFY(!reports.back().velocityValid);
     };
 
     struct InvalidCoordinate
@@ -179,6 +180,24 @@ void invalidCoordinates(GPSTestClock& clock)
         auto payload = bytes(fix);
         QVERIFY(LittleEndian::write(payload, 26, invalid));
         check(payload);
+    }
+}
+
+void velocityBounds(GPSTestClock& clock)
+{
+    LoggedRuntime sbf(SBF::FAMILY, makeDecoderOnlyIO(clock));
+    const auto fix = bytes({.mode = 1, .latitude = 0.5, .longitude = 1, .height = 10});
+    uint32_t tow = 1000;
+    // Vn, Ve and Vu are independent of the position fix.
+    for (const size_t offset : {30u, 34u, 38u}) {
+        for (const float speed : {-600.0f, 600.0f, NAN, INFINITY, 600.1f, -600.1f, -2e10f}) {
+            auto payload = fix;
+            QVERIFY(LittleEndian::write(payload, offset, speed));
+            QVERIFY(sbf->consume(sbfBlock(SBF::BlockId::PVT_GEODETIC, payload, tow)).testFlag(GPSReceiveUpdate::Position));
+            tow += 1000;
+            QCOMPARE(sbf.position.navigation.fixType, GPSFixQuality::Fix3D);
+            QCOMPARE(sbf.position.velocityValid, speed == 600.0f || speed == -600.0f);
+        }
     }
 }
 
@@ -354,6 +373,30 @@ void datumRejection(GPSTestClock& clock)
     }
 }
 
+void noSolutionEpoch(GPSTestClock& clock)
+{
+    Receiver peer(clock);
+    LoggedRuntime sbf(SBF::FAMILY, peer.io());
+    unsigned baud = 115200;
+    QVERIFY(sbf->configure(fixedBase(47, 8, 500), baud));
+    const auto solution = bytes({.mode = 3, .latitude = 0.5, .longitude = 1, .height = 500});
+    (void) sbf->consume(sbfBlock(SBF::BlockId::PVT_GEODETIC, solution, 1000));
+    QVERIFY(sbf.latest<GPSSurveyReport>().valid);
+
+    auto unavailable = bytes({.latitude = -2e10, .longitude = -2e10, .height = -2e10, .nrSV = UINT8_MAX});
+    unavailable[1] = 1;           // Not enough measurements.
+    unavailable[59] = UINT8_MAX;  // Datum unavailable.
+    (void) sbf->consume(sbfBlock(SBF::BlockId::PVT_GEODETIC, unavailable, 2000));
+    QCOMPARE(sbf->error(), GPSProtocolError::None);
+    QVERIFY(sbf->receiverReady());
+    QCOMPARE(sbf.position.navigation.fixType, GPSPositionReport::FixType::NoFix);
+    QVERIFY(!sbf.position.velocityValid);
+    QVERIFY(!sbf.latest<GPSSurveyReport>().valid);
+
+    (void) sbf->consume(sbfBlock(SBF::BlockId::PVT_GEODETIC, solution, 3000));
+    QVERIFY(sbf.latest<GPSSurveyReport>().valid);
+}
+
 void datumWithoutBase(GPSTestClock& clock)
 {
     // A rover reports RTK in its correction provider's datum (19) or a datum it was set to; only a base must use WGS84.
@@ -497,18 +540,13 @@ void configurationDecodesInterleavedTraffic(GPSTestClock& clock)
 }
 
 constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
-    {"malformed-messages", malformedMessages},
-    {"epoch-metadata", epochMetadata},
-    {"invalid-coordinates", invalidCoordinates},
-    {"independent-validity", independentValidity},
-    {"captured-blocks", capturedBlocks},
-    {"confirmation-policy", confirmationPolicy},
-    {"selected-port-and-precision", selectedPortAndPrecision},
-    {"datum-rejection", datumRejection},
-    {"datum-without-base", datumWithoutBase},
-    {"frame-ownership", frameOwnership},
-    {"survey-evidence", surveyEvidence},
-    {"configuration-decodes-interleaved-traffic", configurationDecodesInterleavedTraffic},
+    {"malformed-messages", malformedMessages},     {"epoch-metadata", epochMetadata},
+    {"invalid-coordinates", invalidCoordinates},   {"velocity-bounds", velocityBounds},
+    {"independent-validity", independentValidity}, {"captured-blocks", capturedBlocks},
+    {"confirmation-policy", confirmationPolicy},   {"selected-port-and-precision", selectedPortAndPrecision},
+    {"datum-rejection", datumRejection},           {"no-solution-epoch", noSolutionEpoch},
+    {"datum-without-base", datumWithoutBase},      {"frame-ownership", frameOwnership},
+    {"survey-evidence", surveyEvidence},           {"configuration-decodes-interleaved-traffic", configurationDecodesInterleavedTraffic},
 };
 
 }  // namespace

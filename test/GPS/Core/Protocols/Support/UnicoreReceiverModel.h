@@ -82,6 +82,7 @@ struct UnicoreReceiverModel : public ScriptedReceiver::Model
     std::string faultCommand;
     std::string version{UNICORE_VERSION};
     std::string role = "MODE ROVER SURVEY";
+    std::string fixedModeLog = "MODE BASE";
     std::string positionType = "SINGLE";
     std::array<double, 3> coordinates{-2160489.0276, 4383620.1006, 4084738.1110};
     size_t chunk = 7;
@@ -187,7 +188,7 @@ struct UnicoreReceiverModel : public ScriptedReceiver::Model
                 // clang-format off
                 reply += modeMismatch                  ? unicoreNative("MODE", "MODE HEADING2,")
                          : role == "MODE ROVER SURVEY" ? std::string(UNICORE_MODE_ROVER)
-                                                       : unicoreNative("MODE", role + ',');
+                                                       : unicoreNative("MODE", (role == "MODE BASE" ? fixedModeLog : role) + ',');
                 // clang-format on
             }
         } else if (command.starts_with("MODE ")) {

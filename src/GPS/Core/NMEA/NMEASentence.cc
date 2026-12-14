@@ -20,7 +20,6 @@ constexpr unsigned HOURS_PER_DAY = 24;
 constexpr unsigned MINUTES_PER_HOUR = 60;
 constexpr unsigned SECONDS_PER_MINUTE = 60;
 constexpr size_t FIRST_MILLISECOND_DIGIT_WEIGHT = 100;
-constexpr double KNOTS_TO_METERS_PER_SECOND = 0.5144444444444445;
 constexpr double KILOMETERS_PER_HOUR_TO_METERS_PER_SECOND = 1.0 / 3.6;
 
 std::optional<NMEA::UtcDate> dateFromParts(unsigned day, unsigned month, int year)
@@ -70,19 +69,19 @@ std::optional<uint32_t> hexNumber(std::string_view digits)
     return value;
 }
 
-size_t splitFields(std::string_view text, std::span<std::string_view> fields)
+size_t splitFields(std::string_view text, std::span<std::string_view> fields, char separator)
 {
     size_t count = 0;
     for (;;) {
         if (count == fields.size()) {
             return 0;
         }
-        const auto comma = text.find(',');
-        fields[count++] = text.substr(0, comma);
-        if (comma == std::string_view::npos) {
+        const auto end = text.find(separator);
+        fields[count++] = text.substr(0, end);
+        if (end == std::string_view::npos) {
             return count;
         }
-        text.remove_prefix(comma + 1);
+        text.remove_prefix(end + 1);
     }
 }
 

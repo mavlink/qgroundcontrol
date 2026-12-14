@@ -188,6 +188,73 @@ void ashtechSurveyReceipts(GPSTestClock& clock)
     QCOMPARE(receiver.peer.commands().size(), count);
 }
 
+void ashtechFailedAveraging(GPSTestClock& clock)
+{
+    for (const bool duringSetup : {false, true}) {
+        clock.reset(GPSTestClock::START_US);
+        Base receiver(clock);
+        QVERIFY(receiver.configure());
+        if (duringSetup) {
+            receiver.peer.faults.rules.push_back(reply(startsWith("$PASHS,ANP"), ashtechPacket(ASHTECH_SURVEY_FAILED) + ashtechPacket("PASHR,ACK")));
+            QVERIFY(!receiver.startSurvey());
+        } else {
+            QVERIFY(receiver.startSurvey());
+            (void) receiver.driver.consume(nmeaPacket(ASHTECH_SURVEY_FAILED));
+        }
+        QCOMPARE(receiver.driver.error(), GPSProtocolError::Protocol);
+        QVERIFY(receiver.driver.errorDetail().contains(QStringLiteral("averaging failed")));
+        QVERIFY(!receiver.driver.receiverReady());
+        QVERIFY(!receiver.surveys().empty() && surveyFlags(receiver.surveys().back()) == 0);
+        receiver.clearSurveys();
+        clock.advanceBy(2s);
+        (void) receiver.driver.consume(nmeaPacket("GPHDT,121.2,T"));
+        QVERIFY(receiver.surveys().empty());
+        QVERIFY(!receiver.peer.sent("$PASHS,RT3"));
+    }
+}
+
+void ashtechMissingPositionOutput(GPSTestClock& clock)
+{
+    constexpr std::string_view NO_FIX = "PASHR,POS,2,12,172814.0,,N,12202.2,W,18.9,0,90,10,0,1,1,1,1,";
+    constexpr std::string_view outputs[]{NO_FIX, "", "PASHR,POS,2,12", "PASHR,POS,2,12,172814.0,bad,N,12202.2,W,18.9,0,90,10,0,1,1,1,1,"};
+    for (const auto output : outputs) {
+        clock.reset(GPSTestClock::START_US);
+        Base receiver(clock);
+        QVERIFY(receiver.configure());
+        for (int second = 0; second < 6; ++second) {
+            clock.advanceBy(1s);
+            (void) receiver.driver.consume(nmeaPacket("GPGGA,123519,4700.0,N,00800.0,E,1,08,0.9,500.0,M,0,M,,"));
+            if (!output.empty()) {
+                (void) receiver.driver.consume(nmeaPacket(output));
+            }
+        }
+        if (output == NO_FIX) {
+            QVERIFY(receiver.driver.receiverReady());
+            QVERIFY(receiver.startSurvey());
+        } else {
+            QVERIFY(!receiver.driver.receiverReady());
+            QCOMPARE(receiver.driver.error(), GPSProtocolError::Protocol);
+            QVERIFY(receiver.driver.errorDetail().contains(QStringLiteral("$PASHR,POS")));
+            QVERIFY(!receiver.surveys().empty() && surveyFlags(receiver.surveys().back()) == 0);
+        }
+    }
+}
+
+void ashtechFixLoss(GPSTestClock& clock)
+{
+    LoggedRuntime driver(Ashtech::FAMILY, makeDecoderOnlyIO(clock));
+    const auto fix = nmeaPacket("PASHR,POS,2,12,172814.0,3723.4,N,12202.2,W,18.9,0,90,10,0,1,1,1,1,");
+    QVERIFY(hasPosition(driver->consume(fix)));
+    QVERIFY(hasPosition(driver->consume(nmeaPacket("PASHR,POS,0,00,172815.0" + std::string(14, ',')))));
+    QCOMPARE(driver.position.navigation.fixType, GPSFixQuality::NoFix);
+    QVERIFY(!driver.position.velocityValid);
+    QVERIFY(hasPosition(driver->consume(fix)));
+    for (const auto* malformed : {"PASHR,POS,2,12,172814.0,3723.4,,12202.2,W,18.9,0,90,10,0,1,1,1,1,", "PASHR,POS,2,12,172814.0,3723.4,N,12202.2,,18.9,0,90,10,0,1,1,1,1,"}) {
+        QVERIFY(!hasPosition(driver->consume(nmeaPacket(malformed))));
+        QCOMPARE_NE(driver.position.navigation.fixType, GPSFixQuality::NoFix);
+    }
+}
+
 void ashtechMetadata(GPSTestClock& clock)
 {
     LoggedRuntime driver(Ashtech::FAMILY, makeDecoderOnlyIO(clock));
@@ -211,6 +278,17 @@ void ashtechMetadata(GPSTestClock& clock)
     QVERIFY(hasPosition(driver->consume(nmeaPacket("PASHR,POS,2,12,172814.0,3723.4,N,12202.2,W,18.9,0,90,10,0,1,1,1,1,"))));
     QCOMPARE_EQ(driver.position.navigation.altitudeEllipsoidMeters, 18.9);
     QVERIFY(std::isnan(driver.position.navigation.altitudeMslMeters));
+    QVERIFY(driver.position.velocityValid);
+    QCOMPARE(driver.position.navigation.speedMetersPerSecond, 5.144444f);
+    QCOMPARE(driver.position.navigation.courseRadians, 1.570796f);
+    QVERIFY(hasPosition(driver->consume(nmeaPacket("PASHR,POS,2,12,172814.0,3723.4,N,12202.2,W,18.9,0,359.9,999.9,0,1,1,1,1,"))));
+    QVERIFY(driver.position.velocityValid);
+    for (const auto* velocity : {",10", "90,", "360.5,10", "-1,10", "90,-0.1", "90,1000"}) {
+        const auto body = std::string("PASHR,POS,2,12,172814.0,3723.4,N,12202.2,W,18.9,0,") + velocity + ",0,1,1,1,1,";
+        QVERIFY(hasPosition(driver->consume(nmeaPacket(body))));
+        QCOMPARE_NE(driver.position.navigation.fixType, GPSFixQuality::NoFix);
+        QVERIFY(!driver.position.velocityValid);
+    }
     for (const std::string_view missingCoordinate : {
              "PASHR,POS,2,12,172814.0,,N,12202.2,W,18.9,0,90,10,0,1,1,1,1,",
              "PASHR,POS,2,12,172814.0,3723.4,N,,W,18.9,0,90,10,0,1,1,1,1,",
@@ -218,6 +296,7 @@ void ashtechMetadata(GPSTestClock& clock)
          }) {
         QVERIFY(hasPosition(driver->consume(nmeaPacket(missingCoordinate))));
         QCOMPARE(driver.position.navigation.fixType, GPSPositionReport::FixType::NoFix);
+        QVERIFY(!driver.position.velocityValid);
     }
     QVERIFY(!hasSatellites(driver->consume(nmeaPacket("GPGSV,1,1,01,01,,,"))));
     clock.advanceBy(NMEA::SatelliteAssembler::IDLE_TIMEOUT);
@@ -336,8 +415,11 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"fixed-position-text", ashtechFixedPositionText},
     {"acknowledgement-returns-immediately", ashtechAcknowledgementReturnsImmediately},
     {"metadata", ashtechMetadata},
+    {"fix-loss", ashtechFixLoss},
     {"framing", ashtechFraming},
     {"survey-receipts", ashtechSurveyReceipts},
+    {"failed-averaging", ashtechFailedAveraging},
+    {"missing-position-output", ashtechMissingPositionOutput},
     {"other-board-is-not-a-base", ashtechOtherBoardIsNotABase},
 };
 
