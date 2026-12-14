@@ -108,6 +108,10 @@ public:
     /// network bridge cannot change it. A refused rate leaves the link usable unless fatalError() reports otherwise.
     virtual bool setBaudrate(unsigned baudrate);
 
+    /// Discard bytes buffered at an earlier rate before listening for a passive baud probe.
+    /// Transports without a serial input queue have nothing to discard.
+    virtual bool discardInput() { return true; }
+
 protected:
     /// Real links must not start an expired write. A transport on a virtual clock can use its own time base.
     virtual GPSWriteResult writeExpired(QByteArrayView) { return {GPSWriteStatus::TimedOut}; }

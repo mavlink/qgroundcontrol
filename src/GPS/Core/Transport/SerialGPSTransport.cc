@@ -154,6 +154,11 @@ qint64 SerialGPSTransport::confirmedWritten(int accepted, qint64 drained)
     return confirmed - previousAccepted;
 }
 
+bool SerialGPSTransport::discardInput()
+{
+    return !isCancelled() && !fatalError() && _serial->clear(QSerialPort::Input);
+}
+
 bool SerialGPSTransport::setBaudrate(unsigned baudrate)
 {
     if (isCancelled() || fatalError()) {

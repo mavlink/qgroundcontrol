@@ -135,11 +135,16 @@ bool GPSDriver::configure()
             deadline.untilUs == UINT64_MAX ? QDeadlineTimer(QDeadlineTimer::Forever, Qt::PreciseTimer) : QDeadlineTimer(remaining, Qt::PreciseTimer);
         return _transport.write(bytes, transportDeadline);
     };
-    io.setBaudrate = [this](unsigned baud) {
-        if (_transport.setBaudrate(baud)) {
-            return GPSBaudStatus::Configured;
+    unsigned baudrate = _config.baudRate ? _config.baudRate : _transport.fixedBaudrate();
+    io.setBaudrate = [this, scanning = _type == GPSType::passive && !baudrate](unsigned baud) {
+        if (!_transport.setBaudrate(baud)) {
+            return _transport.fatalError() ? GPSBaudStatus::Error : GPSBaudStatus::Unsupported;
         }
-        return _transport.fatalError() ? GPSBaudStatus::Error : GPSBaudStatus::Unsupported;
+        // Clear after changing rate so bytes queued at the previous rate cannot identify this one.
+        if (scanning && !_transport.discardInput()) {
+            return _transport.isCancelled() ? GPSBaudStatus::Cancelled : GPSBaudStatus::Error;
+        }
+        return GPSBaudStatus::Configured;
     };
     io.cancelToken = _transport.cancelToken();
     GPSRuntimeObserver observer;
@@ -156,7 +161,6 @@ bool GPSDriver::configure()
         observer.baudProbeStarted = _sinks.onBaudProbeStarted;
     }
 
-    unsigned baudrate = _config.baudRate ? _config.baudRate : _transport.fixedBaudrate();
     if (_config.baudRate && _transport.fixedBaudrate() && _config.baudRate != _transport.fixedBaudrate()) {
         _state->configurationError = QStringLiteral("Selected baud rate differs from the transport's fixed baud rate");
         qCWarning(GPSDriverLog) << _state->configurationError;

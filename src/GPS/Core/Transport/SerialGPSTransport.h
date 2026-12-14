@@ -29,6 +29,7 @@ public:
     bool fatalError() const override;
 
     bool setBaudrate(unsigned baudrate) override;
+    bool discardInput() override;
 
 protected:
     QIODevice* device() const override;
