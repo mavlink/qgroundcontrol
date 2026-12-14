@@ -20,6 +20,7 @@ private slots:
 #ifndef QGC_NO_SERIAL_LINK
     void _connectedSerialDeviceTakesPersistentName_data();
     void _connectedSerialDeviceTakesPersistentName();
+    void _positionReceiverKeepsActiveSerialDevice();
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
     void _positionReceiverFollowsUsbSocket();
 #endif

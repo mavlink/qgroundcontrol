@@ -328,6 +328,41 @@ void GPSReceiverSettingsBindingTest::_connectedSerialDeviceTakesPersistentName()
     QCOMPARE(harness.workers.count(), 1);
 }
 
+void GPSReceiverSettingsBindingTest::_positionReceiverKeepsActiveSerialDevice()
+{
+    const QString first = QStringLiteral("/test/tty0");
+    const QString second = QStringLiteral("/test/tty1");
+    const QString alias = QStringLiteral("usb:1546:01a9:R1");
+    PositionReceiverSettings settings;
+    TestFixtures::SettingsFixture fixture;
+    fixture.setFactValue(settings.enabled(), true);
+    fixture.setFactValue(settings.connectionType(), RTKSettings::Serial);
+    fixture.setFactValue(settings.serialDevice(), alias);
+    TestSerialPorts ports({usbPort(first, alias), serialPort(second)});
+    ScriptedGPSReceiver harness(nullptr, {.positionOnly = true, .serialPorts = &ports.manager});
+    GPSReceiver& receiver = harness.receiver;
+    GPSSettingsBindings::bindPositionReceiver(&settings, &receiver);
+    receiver.tick();
+    QCOMPARE(receiver.activeEndpoint(), first);
+    harness.workers.current()->ready();
+
+    // An external settings edit selects the next connection without unplugging this one.
+    settings.serialDevice()->setRawValue(second);
+    ports.manager.rescan();
+    receiver.tick();
+    QCOMPARE(receiver.configuration().serialDevice, second);
+    QCOMPARE(receiver.activeEndpoint(), first);
+    QVERIFY(receiver.facts()->telemetryAvailable());
+    QCOMPARE(harness.workers.count(), 1);
+
+    // The original alias moving still ends the session, even with both tty names present.
+    ports.plug({serialPort(first), usbPort(second, alias)});
+    QVERIFY(!receiver.hasReceiver());
+    harness.workers.finishRetired();
+    QVERIFY(receiver.connectReceiver());
+    QCOMPARE(receiver.activeEndpoint(), second);
+}
+
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
 void GPSReceiverSettingsBindingTest::_positionReceiverFollowsUsbSocket()
 {

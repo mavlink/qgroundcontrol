@@ -111,6 +111,10 @@ public:
 
     const QString& serialDevice() const { return _connection.serialDevice; }
 
+    /// The name that must still resolve to the open port, even after the next connection's settings change.
+    const QString& serialAlias() const { return _serialAlias; }
+    void setSerialAlias(const QString& alias) { _serialAlias = alias; }
+
     const QString& endpoint() const { return _connection.endpoint; }
 
     const QString& sourceInstance() const { return _connection.sourceInstance; }
@@ -150,6 +154,7 @@ private:
     /// The receiver's registration as the local correction source.
     std::unique_ptr<GPSCorrectionSourceHandle> _correction;
     GPSPositionSourceRegistration _position;
+    QString _serialAlias;
     QString _identity;
     QString _baudProgress;
     std::optional<GPSType> _detectedType;

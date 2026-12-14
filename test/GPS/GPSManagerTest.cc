@@ -432,14 +432,21 @@ void GPSManagerTest::_positionReceiverGga()
 
 void GPSManagerTest::_distinctReceiverEndpoints_data()
 {
-    QTest::addColumn<bool>("tcp");
-    QTest::newRow("tcp-host-case-insensitive") << true;
-    QTest::newRow("udp-listener") << false;
+    QTest::addColumn<QString>("host");
+    QTest::addColumn<QString>("equivalentHost");
+    QTest::addColumn<QString>("differentHost");
+    QTest::newRow("tcp-host-case-insensitive") << QStringLiteral("rtk.test") << QStringLiteral("RTK.TEST") << QStringLiteral("position.test");
+    QTest::newRow("tcp-ipv6") << QStringLiteral("::1") << QStringLiteral("0:0:0:0:0:0:0:1") << QStringLiteral("::2");
+    QTest::newRow("tcp-ipv6-scope") << QStringLiteral("fe80::1%2") << QStringLiteral("fe80:0:0:0:0:0:0:1%2") << QStringLiteral("fe80::1%3");
+    QTest::newRow("tcp-ipv4-mapped") << QStringLiteral("192.0.2.1") << QStringLiteral("::ffff:192.0.2.1") << QStringLiteral("192.0.2.2");
+    QTest::newRow("udp-listener") << QString() << QString() << QString();
 }
 
 void GPSManagerTest::_distinctReceiverEndpoints()
 {
-    QFETCH(bool, tcp);
+    QFETCH(QString, host);
+    QFETCH(QString, equivalentHost);
+    QFETCH(QString, differentHost);
     ManualScheduler scheduler;
     GPSManager manager(nullptr, &scheduler);
     GPSReceiver* const main = manager.receiver();
@@ -448,17 +455,20 @@ void GPSManagerTest::_distinctReceiverEndpoints()
     main->setWorkerFactory(workers.workerFactory());
     position->setWorkerFactory(workers.workerFactory());
     auto config = GPSTest::receiverConfiguration(GPSTest::kPassiveManufacturer);
+    const bool tcp = !host.isEmpty();
     if (tcp) {
         GPSTest::useTcp(config);
+        config.tcpHost = host;
     } else {
         config.connectionType = RTKSettings::Udp;
     }
     main->setConfiguration(config);
     QVERIFY(main->connectReceiver());
-    config.tcpHost = config.tcpHost.toUpper();
-    config.forwardReceiverRtcm = false;
-    config.autoConnect = true;
-    position->setConfiguration(config);
+    auto other = config;
+    other.tcpHost = equivalentHost;
+    other.forwardReceiverRtcm = false;
+    other.autoConnect = true;
+    position->setConfiguration(other);
     QVERIFY(!position->connectReceiver());
     QVERIFY(!position->errorMessage().isEmpty());
 
@@ -480,9 +490,12 @@ void GPSManagerTest::_distinctReceiverEndpoints()
     QVERIFY(!main->errorMessage().isEmpty());
     QVERIFY(position->connectReceiver());
     QCOMPARE(workers.count(), 2);
+    if (tcp) {
+        QCOMPARE(position->activeEndpoint(), equivalentHost + u':' + QString::number(other.tcpPort));
+    }
 
     // While the position session is active, its new settings alone do not reserve another port.
-    edited = config;
+    edited = other;
     ++edited.tcpPort;
     ++edited.udpPort;
     position->setConfiguration(edited);
@@ -490,6 +503,13 @@ void GPSManagerTest::_distinctReceiverEndpoints()
     main->setConfiguration(edited);
     QVERIFY(main->connectReceiver());
     QCOMPARE(workers.count(), 3);
+    if (tcp) {
+        main->disconnectReceiver();
+        workers.finishRetired();
+        config.tcpHost = differentHost;
+        main->setConfiguration(config);
+        QVERIFY(main->connectReceiver());
+    }
     manager.shutdown();
     QVERIFY(!position->hasReceiver());
 }
