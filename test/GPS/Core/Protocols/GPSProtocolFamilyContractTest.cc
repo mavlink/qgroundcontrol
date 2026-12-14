@@ -13,6 +13,7 @@
 #include "GPSProtocolRuntime.h"
 #include "GPSReceiverDescriptor.h"
 #include "GPSReceiverFamilies.h"
+#include "Protocols/Support/GPSBaseStationConfigs.h"
 #include "Protocols/Support/GPSModelViolations.h"
 #include "Protocols/Support/GPSProtocolTestBase.h"
 #include "Protocols/Support/ReceiverBench.h"
@@ -116,17 +117,9 @@ GPSConfig validConfig(const ProtocolFamily& family)
         return {};
     }
     if (capabilities(family).receiverAveraging) {
-        return {.base = {.mode = GPSBaseStationConfig::ReceiverAveraging{.maximumDuration = 60s}}};
+        return {.base = averagingBase(60s)};
     }
-    if (family.type == GPSType::quectel) {
-        return {.base = {.mode = GPSBaseStationConfig::SurveyIn{.accuracyMeters = 15, .duration = 60s}}};
-    }
-    return {.base = {.mode = GPSBaseStationConfig::SurveyIn{.accuracyMeters = 1, .duration = 60s}}};
-}
-
-GPSConfig surveyConfig()
-{
-    return {.base = {.mode = GPSBaseStationConfig::SurveyIn{.accuracyMeters = 1, .duration = 60s}}};
+    return {.base = surveyInBase(family.type == GPSType::quectel ? 15 : 1, 60s)};
 }
 
 void addFamilyRows()
@@ -203,7 +196,7 @@ void GPSProtocolFamilyContractTest::_unsupportedSurveyMode()
     GPSTestClock clock;
     auto protocol = createHost(family, makeDecoderOnlyIO(clock));
     unsigned baud = capabilities(family).passive ? 115200 : 0;
-    QVERIFY2(!protocol->configure(surveyConfig(), baud), family.name);
+    QVERIFY2(!protocol->configure({.base = surveyInBase(1, 60s)}, baud), family.name);
     QVERIFY(!protocol->receiverReady());
     // A family refuses an unsupported request with a description; GPSDriver logs it.
     QVERIFY(!protocol->errorDetail().isEmpty());
@@ -263,10 +256,9 @@ void GPSProtocolFamilyContractTest::_linkFailure()
     auto receiver = createHost(family, link.io());
     GPSConfig config{};
     if (capabilities(family).receiverAveraging) {
-        config.base.mode = GPSBaseStationConfig::ReceiverAveraging{.maximumDuration = 60s};
+        config.base = averagingBase(60s);
     } else if (!passive) {
-        std::get<GPSBaseStationConfig::SurveyIn>(config.base.mode).accuracyMeters = 1;
-        std::get<GPSBaseStationConfig::SurveyIn>(config.base.mode).duration = 60s;
+        config.base = surveyInBase(1, 60s);
     }
     unsigned baudrate = passive ? 115200 : 0;
     const bool configured = receiver->configure(config, baudrate);

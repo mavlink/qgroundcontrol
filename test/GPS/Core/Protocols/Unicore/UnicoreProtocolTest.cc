@@ -10,6 +10,7 @@
 
 #include "GPSProtocolRuntime.h"
 #include "GPSReceiverFamilies.h"
+#include "Protocols/Support/GPSBaseStationConfigs.h"
 #include "Protocols/Support/GPSProtocolTestBase.h"
 #include "Protocols/Support/ReceiverBench.h"
 #include "Protocols/Support/UnicoreReceiverModel.h"
@@ -65,10 +66,7 @@ enum class CommandFault
 
 GPSConfig baseConfig(bool fixed)
 {
-    GPSConfig config{};
-    config.base.mode = fixed ? GPSBaseStationConfig::Mode{GPSBaseStationConfig::Fixed{.position = {.latitudeDegrees = 47, .longitudeDegrees = 8, .altitudeMeters = 500}}}
-                             : GPSBaseStationConfig::Mode{GPSBaseStationConfig::ReceiverAveraging{}};
-    return config;
+    return {.base = fixed ? fixedBaseAt(47, 8, 500) : averagingBase(60s)};
 }
 
 void identityAndRole(GPSTestClock& clock)
@@ -140,10 +138,8 @@ void rejectBeforeMutation(GPSTestClock& clock)
     clock.reset();
     Receiver receiver(clock);
     GPSProtocolRuntime driver = receiver.runtime(Unicore::FAMILY);
-    auto config = baseConfig(false);
-    config.base.mode = GPSBaseStationConfig::SurveyIn{.accuracyMeters = 1, .duration = 60s};
     unsigned rate = 115200;
-    QVERIFY(!driver.configure(config, rate));
+    QVERIFY(!driver.configure({.base = surveyInBase(1, 60s)}, rate));
     QCOMPARE(transportCalls(receiver), 0);
     QVERIFY(!driver.receiverReady());
 }
@@ -188,8 +184,7 @@ void fixedBaseAndTransition(GPSTestClock& clock)
 
 void fixedModeReadback(GPSTestClock& clock)
 {
-    GPSConfig config{};
-    config.base.mode = GPSBaseStationConfig::Fixed{.position = {.latitudeDegrees = 40.09029479, .longitudeDegrees = -105.18505761, .altitudeMeters = 1560.089}};
+    const GPSConfig config{.base = fixedBaseAt(40.09029479, -105.18505761, 1560.089)};
     constexpr auto MATCHING = "MODE BASE -1280206.5680 -4716804.4030 4086665.4840";
     constexpr auto DIFFERENT = "MODE BASE -1280206.5680 -4716804.4030 4086675.4840";
     Receiver receiver(clock);

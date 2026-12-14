@@ -120,6 +120,7 @@ public:
 
 protected:
     GPSWriteResult writeData(QByteArrayView bytes, QDeadlineTimer deadline) override;
+    GPSWriteResult writeExpired(QByteArrayView bytes) override;
 
 private:
     GPSReadResult _read(std::span<uint8_t> buffer, std::chrono::milliseconds timeout, std::optional<GPSDeadline> deadline);

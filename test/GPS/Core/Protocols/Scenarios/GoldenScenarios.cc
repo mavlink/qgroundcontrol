@@ -2,6 +2,7 @@
 
 #include "Protocols/Support/AshtechReceiverModel.h"
 #include "Protocols/Support/FemtoReceiverModel.h"
+#include "Protocols/Support/GPSBaseStationConfigs.h"
 #include "Protocols/Support/QuectelReceiverModel.h"
 #include "Protocols/Support/SBFReceiverModel.h"
 #include "Protocols/Support/UBXReceiverModel.h"
@@ -82,8 +83,9 @@ QByteArray navEoe(uint32_t tow)
     return ubx(UBXWire::NAV_EOE, Payload(4).set<uint32_t>(0, tow).bytes());
 }
 
-QByteArray navSvin(uint32_t tow, uint32_t duration, bool valid, bool active)
+QByteArray navSvin(uint32_t tow, const GPSSurveyReport& survey)
 {
+    const auto duration = static_cast<uint32_t>(survey.duration.count());
     return ubx(
         UBXWire::NAV_SVIN,
         Payload(40)
@@ -92,8 +94,8 @@ QByteArray navSvin(uint32_t tow, uint32_t duration, bool valid, bool active)
             .set<int32_t>(16, 637823700)
             .set<uint32_t>(28, 25000)
             .set<uint32_t>(32, duration)
-            .set<uint8_t>(36, valid)
-            .set<uint8_t>(37, active)
+            .set<uint8_t>(36, survey.valid)
+            .set<uint8_t>(37, survey.active)
             .bytes());
 }
 
@@ -135,8 +137,8 @@ QByteArray navStatus()
 std::vector<StreamStep> ubxStream()
 {
     return {
-        {navSvin(1000, 30, false, true) + navPvt(1000) + navSat(1000) + navEoe(1000) + monRf() + navStatus(), 1500ms},
-        {navSvin(2000, 181, true, false) + navPvt(2000) + navEoe(2000), 1500ms},
+        {navSvin(1000, {.duration = 30s, .active = true}) + navPvt(1000) + navSat(1000) + navEoe(1000) + monRf() + navStatus(), 1500ms},
+        {navSvin(2000, {.duration = 181s, .valid = true}) + navPvt(2000) + navEoe(2000), 1500ms},
         {rtcm1005(), 3000ms},
     };
 }
@@ -200,19 +202,17 @@ std::vector<StreamStep> passiveStream()
 
 GPSReceiverConfig surveyIn(double accuracyMeters, int64_t seconds, uint32_t baud)
 {
-    return {.base = {.mode = GPSBaseStationConfig::SurveyIn{.accuracyMeters = accuracyMeters, .duration = std::chrono::seconds(seconds)}}, .baudRate = baud};
+    return {.base = surveyInBase(accuracyMeters, std::chrono::seconds(seconds)), .baudRate = baud};
 }
 
 GPSReceiverConfig fixedBase(double latitude, double longitude, float altitude, float accuracy, uint32_t baud)
 {
-    return {.base = {.mode = GPSBaseStationConfig::Fixed{.position = {.latitudeDegrees = latitude, .longitudeDegrees = longitude, .altitudeMeters = altitude},
-                                                         .accuracyMeters = accuracy}},
-            .baudRate = baud};
+    return {.base = fixedBaseAt(latitude, longitude, altitude, accuracy), .baudRate = baud};
 }
 
 GPSReceiverConfig averaging(int64_t seconds, uint32_t baud)
 {
-    return {.base = {.mode = GPSBaseStationConfig::ReceiverAveraging{.maximumDuration = std::chrono::seconds(seconds)}}, .baudRate = baud};
+    return {.base = averagingBase(std::chrono::seconds(seconds)), .baudRate = baud};
 }
 
 GPSReceiverConfig passiveInput(uint32_t baud)

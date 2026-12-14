@@ -17,6 +17,7 @@
 #include "NMEASatellites.h"
 #include "NMEASentence.h"
 #include "Protocols/Support/AshtechReceiverModel.h"
+#include "Protocols/Support/GPSBaseStationConfigs.h"
 #include "Protocols/Support/GPSProtocolTestBase.h"
 #include "Protocols/Support/ReceiverBench.h"
 
@@ -36,11 +37,7 @@ struct Base
     /// Configures the receiver and settles the replies; false when it does not become ready.
     [[nodiscard]] bool configure(bool fixed = false)
     {
-        GPSConfig config{};
-        config.base = {
-            .mode = fixed ? GPSBaseStationConfig::Mode{GPSBaseStationConfig::Fixed{.position = {.latitudeDegrees = 47, .longitudeDegrees = 8, .altitudeMeters = 500}}}
-                          : GPSBaseStationConfig::Mode{GPSBaseStationConfig::SurveyIn{.accuracyMeters = 1, .duration = std::chrono::seconds{100}}},
-        };
+        const GPSConfig config{.base = fixed ? fixedBaseAt(47, 8, 500) : surveyInBase(1, 100s)};
         unsigned baudrate = 115200;
         if (!driver.configure(config, baudrate) || !driver.receiverReady()) {
             return false;
@@ -186,6 +183,21 @@ void ashtechSurveyReceipts(GPSTestClock& clock)
     const auto count = receiver.peer.commands().size();
     (void) receiver.driver.receive(1ms);
     QCOMPARE(receiver.peer.commands().size(), count);
+}
+
+void ashtechCompletionDuringSetup(GPSTestClock& clock)
+{
+    Base receiver(clock);
+    QVERIFY(receiver.configure());
+    receiver.peer.faults.rules.push_back(reply(startsWith("$PASHS,ANP"), ashtechPacket(ASHTECH_SURVEY_FINISHED) + ashtechPacket("PASHR,ACK")));
+    QVERIFY(receiver.startSurvey());
+    QVERIFY(receiver.peer.sent("$PASHS,RT3"));
+    // The remaining station replies must not restart averaging after the completion receipt.
+    clock.advanceBy(2s);
+    (void) receiver.driver.consume(nmeaPacket("GPHDT,121.2,T"));
+    const auto surveys = receiver.surveys();
+    QCOMPARE(surveys.size(), 1);
+    QVERIFY(surveys.front().valid && !surveys.front().active);
 }
 
 void ashtechFailedAveraging(GPSTestClock& clock)
@@ -386,10 +398,7 @@ void ashtechAcknowledgementReturnsImmediately(GPSTestClock& clock)
     observer.commandFinished = [&](const auto& result) { completions.push_back(result); };
     GPSProtocolRuntime receiver(Ashtech::FAMILY, std::move(io), std::move(observer));
     unsigned baud = 115200;
-    GPSConfig config;
-    std::get<GPSBaseStationConfig::SurveyIn>(config.base.mode).accuracyMeters = 1;
-    std::get<GPSBaseStationConfig::SurveyIn>(config.base.mode).duration = 60s;
-    QVERIFY(!receiver.configure(config, baud));
+    QVERIFY(!receiver.configure({.base = surveyInBase(1, 60s)}, baud));
     // A decoded PRT response must not trigger a trailing timeout read.
     QVERIFY(!readAfterReply);
     QCOMPARE(writes, (std::vector<std::string>{"$PASHQ,PRT\r\n", "$PASHQ,RID\r\n"}));
@@ -418,6 +427,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"fix-loss", ashtechFixLoss},
     {"framing", ashtechFraming},
     {"survey-receipts", ashtechSurveyReceipts},
+    {"completion-during-setup", ashtechCompletionDuringSetup},
     {"failed-averaging", ashtechFailedAveraging},
     {"missing-position-output", ashtechMissingPositionOutput},
     {"other-board-is-not-a-base", ashtechOtherBoardIsNotABase},

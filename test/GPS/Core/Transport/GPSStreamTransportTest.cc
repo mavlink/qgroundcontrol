@@ -83,10 +83,13 @@ void GPSStreamTransportTest::_writePreconditions_data()
     QTest::addColumn<bool>("cancelled");
     QTest::addColumn<GPSWriteStatus>("status");
     QTest::addColumn<bool>("reachesLink");
-    QTest::newRow("valid") << 1 << false << false << GPSWriteStatus::Completed << true;
-    QTest::newRow("empty") << 0 << false << false << GPSWriteStatus::Completed << false;
-    QTest::newRow("expired") << 1 << true << false << GPSWriteStatus::TimedOut << false;
-    QTest::newRow("cancelled") << 1 << false << true << GPSWriteStatus::Cancelled << false;
+    QTest::addColumn<bool>("virtualTime");
+    QTest::newRow("valid") << 1 << false << false << GPSWriteStatus::Completed << true << false;
+    QTest::newRow("empty") << 0 << false << false << GPSWriteStatus::Completed << false << false;
+    QTest::newRow("expired") << 1 << true << false << GPSWriteStatus::TimedOut << false << false;
+    QTest::newRow("cancelled") << 1 << false << true << GPSWriteStatus::Cancelled << false << false;
+    QTest::newRow("virtual-clock") << 1 << true << false << GPSWriteStatus::Completed << true << true;
+    QTest::newRow("virtual-clock-cancelled") << 1 << true << true << GPSWriteStatus::Cancelled << false << true;
 }
 
 void GPSStreamTransportTest::_writePreconditions()
@@ -96,8 +99,13 @@ void GPSStreamTransportTest::_writePreconditions()
     QFETCH(bool, cancelled);
     QFETCH(GPSWriteStatus, status);
     QFETCH(bool, reachesLink);
+    QFETCH(bool, virtualTime);
     GPSCancelSource stop;
+    GPSTestClock clock;
     ScriptedReceiver transport(stop.token());
+    if (virtualTime) {
+        transport.setClock(&clock);
+    }
     int submissions = 0;
     transport.setWriteHandler([&](const QByteArray& bytes, const ScriptedReceiver::WriteContext&) -> std::optional<GPSWriteResult> {
         ++submissions;

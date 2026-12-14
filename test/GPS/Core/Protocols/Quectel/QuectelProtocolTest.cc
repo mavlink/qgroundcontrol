@@ -12,6 +12,7 @@
 #include "GPSProtocolRuntime.h"
 #include "GPSReceiverFamilies.h"
 #include "NMEASentence.h"
+#include "Protocols/Support/GPSBaseStationConfigs.h"
 #include "Protocols/Support/GPSProtocolTestBase.h"
 #include "Protocols/Support/QuectelReceiverModel.h"
 #include "Protocols/Support/ReceiverBench.h"
@@ -36,18 +37,12 @@ using Receiver = ModelReceiver<QuectelReceiverModel>;
 
 GPSConfig surveyConfig()
 {
-    GPSConfig config;
-    std::get<GPSBaseStationConfig::SurveyIn>(config.base.mode).duration = 60s;
-    std::get<GPSBaseStationConfig::SurveyIn>(config.base.mode).accuracyMeters = 15;
-    return config;
+    return {.base = surveyInBase(15, 60s)};
 }
 
 GPSConfig fixedConfig()
 {
-    auto config = surveyConfig();
-    config.base.mode = GPSBaseStationConfig::Fixed{};
-    std::get<GPSBaseStationConfig::Fixed>(config.base.mode).position = {.latitudeDegrees = 0, .longitudeDegrees = 90, .altitudeMeters = 100};
-    return config;
+    return {.base = fixedBaseAt(0, 90, 100)};
 }
 
 void feed(GPSProtocolRuntime& driver, std::string_view line, size_t chunk = 3)
@@ -331,8 +326,7 @@ void scheduledShortSurvey(GPSTestClock& clock)
                 captureDecoded(batch);
             };
             GPSProtocolRuntime driver(Quectel::FAMILY, receiver.io(), std::move(observer));
-            auto config = surveyConfig();
-            std::get<GPSBaseStationConfig::SurveyIn>(config.base.mode).duration = 1s;
+            const GPSConfig config{.base = surveyInBase(15, 1s)};
             unsigned baud = 460800;
             QVERIFY(driver.configure(config, baud));
             QVERIFY(savedBaseVerified);
@@ -441,8 +435,7 @@ void completedSurveyAfterClockStep(GPSTestClock& clock)
     const auto previous = surveyStatus(400000000, 2, 1, 1);
     receiver.model.queued = previous;
     GPSProtocolRuntime driver = receiver.runtime(Quectel::FAMILY);
-    auto config = surveyConfig();
-    std::get<GPSBaseStationConfig::SurveyIn>(config.base.mode).duration = 1s;
+    const GPSConfig config{.base = surveyInBase(15, 1s)};
     unsigned baud = 460800;
     QVERIFY(driver.configure(config, baud));
 
@@ -458,12 +451,21 @@ void completedSurveyAfterClockStep(GPSTestClock& clock)
     feed(driver, surveyStatus(399007000, 2, 1, 1));
     driver.consume(CORRECTION);
     QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+    // Two advancing epochs at different positions cannot confirm each other.
     clock.advanceBy(1s);
-    feed(driver, surveyStatus(399008000, 2, 1, 1));
+    feed(driver, nmeaSentence("PQTMSVINSTATUS,1,399008000,2,,11,1,1,-2005558.8481,5411823.1873,2706139.3995,1.8075"));
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+    clock.advanceBy(1s);
+    feed(driver, surveyStatus(399009000, 2, 1, 1));
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+    clock.advanceBy(1s);
+    feed(driver, surveyStatus(399010000, 2, 1, 1));
     QVERIFY(receiver.log.latest<GPSSurveyReport>().valid);
     driver.consume(CORRECTION);
     QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
-    feed(driver, surveyStatus(399009000, 0, 0, 1));
+    feed(driver, surveyStatus(399011000, 0, 0, 1));
     feed(driver, previous);
     driver.consume(CORRECTION);
     QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
@@ -600,10 +602,7 @@ void managedBaseValuesAndNoUnnecessarySaves(GPSTestClock& clock)
         receiver.model.role = 2;
         receiver.model.base = distanceSupported ? "1,60,15,0,0,0,2.5" : "0,0,0,0,0,0";
         GPSProtocolRuntime driver = receiver.runtime(Quectel::FAMILY);
-        auto config = surveyConfig();
-        config.allowPersistentChanges = true;
-        std::get<GPSBaseStationConfig::SurveyIn>(config.base.mode).duration = 3600s;
-        std::get<GPSBaseStationConfig::SurveyIn>(config.base.mode).accuracyMeters = 1.25;
+        const GPSConfig config{.base = surveyInBase(1.25, 3600s), .allowPersistentChanges = true};
         unsigned baud = 460800;
         QVERIFY(driver.configure(config, baud));
         QCOMPARE(receiver.model.saves, 1);
