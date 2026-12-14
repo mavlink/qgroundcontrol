@@ -106,7 +106,7 @@ private:
     void _update(quint64 generation, Fact& fact, const QVariant& value);
     void _restoreDefaults(std::initializer_list<Fact*> facts);
     void _setCurrentBasePosition(const std::optional<GPSBaseStationConfig::Fixed>& base, const QGeoCoordinate& position = {});
-    void _setBasePositionSaveResult(const GPSBaseStationConfig::Fixed& position, bool saved);
+    void _setBasePositionSaveResult(quint64 revision, bool saved);
     void _updateReceiverWarning();
 
     enum class SaveState
@@ -121,6 +121,8 @@ private:
     SaveState _saveState = SaveState::Unsaved;
     bool _receiverWarning = false;
     quint64 _generation = 0;
+    quint64 _surveyReportId = 0;
+    quint64 _basePositionRevision = 0;
 
     Fact _currentDurationFact = Fact(0, QStringLiteral("currentDuration"), FactMetaData::valueTypeDouble);
     Fact _currentAccuracyFact = Fact(0, QStringLiteral("currentAccuracy"), FactMetaData::valueTypeDouble);

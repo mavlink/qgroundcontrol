@@ -18,6 +18,8 @@
 /// suites.
 namespace GPSTest {
 
+inline constexpr GPSEllipsoidPosition kSurveyedPosition{.latitudeDegrees = 47.123456789, .longitudeDegrees = 8.987654321, .altitudeMeters = 512.25f};
+
 inline GPSPositionReport fixReport(GPSFixQuality fixType)
 {
     GPSPositionReport report;

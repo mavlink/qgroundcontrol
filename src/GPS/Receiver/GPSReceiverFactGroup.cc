@@ -73,6 +73,7 @@ void GPSReceiverFactGroup::_setConfigured(const GPSBaseStationConfig::SurveyIn& 
 void GPSReceiverFactGroup::_setSurvey(const GPSSurveyReport& report)
 {
     const quint64 generation = _generation;
+    const quint64 reportId = ++_surveyReportId;
     const double accuracy = report.meanAccuracyMeters.value_or(qQNaN());
     std::optional<GPSBaseStationConfig::Fixed> base;
     QGeoCoordinate position;
@@ -87,10 +88,19 @@ void GPSReceiverFactGroup::_setSurvey(const GPSSurveyReport& report)
     }
     // An observer of the first Fact can synchronously save the position.
     _setCurrentBasePosition(base, position);
-    _update(generation, _currentDurationFact, static_cast<qint64>(report.duration.count()));
-    _update(generation, _currentAccuracyFact, accuracy);
-    _update(generation, _validFact, report.valid);
-    _update(generation, _activeFact, report.active);
+    const std::pair<Fact*, QVariant> fields[] = {
+        {&_currentDurationFact, static_cast<qint64>(report.duration.count())},
+        {&_currentAccuracyFact, accuracy},
+        {&_validFact, report.valid},
+        {&_activeFact, report.active},
+    };
+    for (const auto& [fact, value] : fields) {
+        // A callback can deliver a newer survey even within the same receiver session.
+        if (reportId != _surveyReportId) {
+            return;
+        }
+        _update(generation, *fact, value);
+    }
     _publishSurvey(generation);
 }
 
@@ -152,6 +162,7 @@ void GPSReceiverFactGroup::_setCurrentBasePosition(const std::optional<GPSBaseSt
         return;
     }
     const bool notify = positionChanged || _saveState != SaveState::Unsaved || canSaveCurrentBasePosition() != base.has_value();
+    ++_basePositionRevision;
     _currentBasePosition = base;
     _surveyPosition = position;
     _saveState = SaveState::Unsaved;
@@ -160,10 +171,10 @@ void GPSReceiverFactGroup::_setCurrentBasePosition(const std::optional<GPSBaseSt
     }
 }
 
-void GPSReceiverFactGroup::_setBasePositionSaveResult(const GPSBaseStationConfig::Fixed& position, bool saved)
+void GPSReceiverFactGroup::_setBasePositionSaveResult(quint64 revision, bool saved)
 {
     const SaveState state = saved ? SaveState::Saved : SaveState::Failed;
-    if (_currentBasePosition == position && _saveState != state) {
+    if (_basePositionRevision == revision && _saveState != state) {
         _saveState = state;
         emit currentBasePositionChanged();
     }

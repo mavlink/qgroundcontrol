@@ -330,8 +330,31 @@ void GPSReceiverTest::_baseCorrectionStatus()
     QCOMPARE(changes, expected);
 }
 
+void GPSReceiverTest::_surveyAccuracyWarning_data()
+{
+    QTest::addColumn<GPSSurveyReport>("report");
+    QTest::addColumn<QString>("message");
+    QTest::addColumn<bool>("overdue");
+    const auto survey = [](std::chrono::seconds duration, std::optional<double> accuracy) {
+        return GPSSurveyReport{.meanAccuracyMeters = accuracy, .duration = duration, .active = true};
+    };
+    QTest::newRow("before-minimum") << survey(59s, 1.0) << "minimum time" << false;
+    QTest::newRow("minimum-met") << survey(60s, 3.0) << "Waiting for the survey" << false;
+    QTest::newRow("before-grace-period-ends") << survey(239s, 3.0) << "Waiting for the survey" << false;
+    QTest::newRow("missing-estimate") << survey(240s, std::nullopt) << "accuracy estimate" << false;
+    QTest::newRow("negative-estimate") << survey(240s, -1.0) << "accuracy estimate" << false;
+    QTest::newRow("zero-estimate") << survey(240s, 0.0) << "receiver confirmation" << false;
+    QTest::newRow("exact-limit") << survey(240s, 1.4) << "receiver confirmation" << false;
+    // NAV-SVIN converts 0.1 mm units by multiplication, which can round just above the configured double.
+    QTest::newRow("wire-at-limit") << survey(240s, 14000 * 1e-4) << "receiver confirmation" << false;
+    QTest::newRow("wire-above-limit") << survey(240s, 14001 * 1e-4) << "still above the accuracy limit" << true;
+}
+
 void GPSReceiverTest::_surveyAccuracyWarning()
 {
+    QFETCH(GPSSurveyReport, report);
+    QFETCH(QString, message);
+    QFETCH(bool, overdue);
     ScriptedGPSReceiver harness;
     GPSReceiver& receiver = harness.receiver;
     auto config = receiverConfiguration(GPS_AUTOMATIC_MANUFACTURER);
@@ -340,49 +363,41 @@ void GPSReceiverTest::_surveyAccuracyWarning()
     auto* worker = harness.workers.current();
     worker->detected(GPSType::ublox);
     worker->ready();
+    worker->survey(report);
+    QCOMPARE(receiver.surveyOverdue(), overdue);
+    QVERIFY2(receiver.statusText().contains(message), qPrintable(receiver.statusText()));
+    QVERIFY(receiver.statusText().contains(QStringLiteral("Corrections are on hold")));
+}
 
-    const auto survey = [worker](std::chrono::seconds duration, std::optional<double> accuracy) {
-        worker->survey({.meanAccuracyMeters = accuracy, .duration = duration, .active = true});
-    };
-    // NAV-SVIN decodes 0.1 mm units by multiplication, so this is slightly greater than the configured double.
-    constexpr double atLimit = 14000 * 1e-4;
-    survey(240s, atLimit);
-    QVERIFY(!receiver.surveyOverdue());
-    const QString confirming = receiver.statusText();
-    QVERIFY(confirming.contains(QStringLiteral("receiver confirmation")));
-    survey(1s, 1.0);
-    const QString observing = receiver.statusText();
-    QVERIFY(observing.contains(QStringLiteral("minimum time")));
-    survey(60s, 3.0);
-    const QString aboveLimit = receiver.statusText();
-    QVERIFY(aboveLimit.contains(QStringLiteral("accuracy limit")));
-    survey(239s, 3.0);
-    QCOMPARE(receiver.statusText(), aboveLimit);
-    QVERIFY(!receiver.surveyOverdue());
+void GPSReceiverTest::_surveyWarningTransitions()
+{
+    ScriptedGPSReceiver harness;
+    GPSReceiver& receiver = harness.receiver;
+    QVERIFY(connectOverTcp(receiver));
+    auto* worker = harness.workers.current();
+    worker->ready();
+    worker->survey({.meanAccuracyMeters = 3.0, .duration = 359s, .active = true});
 
     QSignalSpy changes(&receiver, &GPSReceiver::statusTextChanged);
-    survey(240s, 14001 * 1e-4);
+    worker->survey({.meanAccuracyMeters = 3.0, .duration = 360s, .active = true});
     QVERIFY(receiver.surveyOverdue());
     const QString warning = receiver.statusText();
-    QVERIFY(warning.contains(QStringLiteral("accuracy limit")));
-    QVERIFY(warning.contains(QStringLiteral("Corrections are on hold")));
-    survey(241s, 2.5);
+    worker->survey({.meanAccuracyMeters = 2.5, .duration = 361s, .active = true});
     QCOMPARE(changes.size(), 1);
-    survey(242s, std::nullopt);
+    worker->survey({.duration = 362s, .active = true});
     QVERIFY(!receiver.surveyOverdue());
-    QVERIFY(receiver.statusText().contains(QStringLiteral("accuracy estimate")));
-    survey(243s, 0.0);
-    QCOMPARE(receiver.statusText(), confirming);
-    survey(244s, atLimit);
-    QCOMPARE(receiver.statusText(), confirming);
-    survey(246s, 2.5);
+    QCOMPARE(changes.size(), 2);
+    worker->survey({.meanAccuracyMeters = 0.0, .duration = 363s, .active = true});
+    worker->survey({.meanAccuracyMeters = 2.0, .duration = 364s, .active = true});
+    QCOMPARE(changes.size(), 3);
+    worker->survey({.meanAccuracyMeters = 2.5, .duration = 365s, .active = true});
     QCOMPARE(receiver.statusText(), warning);
     worker->survey({});
     QVERIFY(!receiver.surveyOverdue());
     QVERIFY(!receiver.statusText().contains(QStringLiteral("Survey-In")));
-    survey(1s, 2.5);
-    QCOMPARE(receiver.statusText(), observing);
-    worker->survey({.meanAccuracyMeters = 2.5, .duration = 247s, .valid = true});
+    worker->survey({.meanAccuracyMeters = 2.5, .duration = 1s, .active = true});
+    QVERIFY(receiver.statusText().contains(QStringLiteral("minimum time")));
+    worker->survey({.meanAccuracyMeters = 2.5, .duration = 366s, .valid = true});
     QCOMPARE(receiver.statusText(), GPSReceiver::tr("Receiver connected"));
     QCOMPARE(changes.size(), 7);
     receiver.disconnectReceiver();

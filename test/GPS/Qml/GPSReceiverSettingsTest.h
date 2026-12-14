@@ -13,10 +13,13 @@ private slots:
     void _surveyProgress();
     void _surveyProgressFitsDrawer();
     void _surveyResult();
+    void _surveyRestartDuringCompletion();
     void _surveyCompletePrompt();
     void _surveyPositionReplaced();
     void _surveySaveFromObserver();
     void _surveySaveReentry();
+    void _saveIdenticalSurvey_data();
+    void _saveIdenticalSurvey();
     void _surveySaveOwnership();
     void _reconnectingOffersDisconnect();
     void _tcpConnectionFields();

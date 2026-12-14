@@ -126,6 +126,8 @@ void GPSIndicatorTest::_pageFitsWidth()
     QVERIFY(base.connect());
     settings.saved.setFactValue(facts->numSatellites(), 12);
     settings.saved.setFactValue(facts->numSatellitesUsed(), 7);
+    facts->numSatellites()->sendDeferredValueChangedSignal();
+    facts->numSatellitesUsed()->sendDeferredValueChangedSignal();
     QVERIFY(satellites->isVisible() && usage->isVisible());
     QVERIFY(status->property("text").toString() != disconnectedText);
     base.disconnect();
@@ -542,8 +544,6 @@ void GPSIndicatorTest::_showsReceiverWithoutVehicleGPS()
     receiver.setConfiguration(configuration);
     QVERIFY(receiver.connectReceiver());
     QCOMPARE(int(receiver.activeRole()), role);
-    GPSReceiverFactGroup& facts = *receiver.facts();
-    facts.setLiveUpdates(true);
     GPSTest::QmlWindowFixture window;
     GPSTest::QmlEngine engine;
     std::unique_ptr<QObject> indicator =

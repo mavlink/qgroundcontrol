@@ -64,7 +64,7 @@ public:
 
 /// Runs the local GPS receiver session and publishes its status Facts, corrections, and position.
 /// Public methods and report handlers update state first and emit each changed signal once at their end. The status
-/// Facts update their raw values as the receiver writes them, and notify QML of new values at most once a second.
+/// Facts notify QML of survey changes with each report and other telemetry at most once a second.
 /// Observers may stop or replace the receiver from a signal, and delete it only with deleteLater().
 class GPSReceiver : public QObject, private GPSReceiverConnector
 {

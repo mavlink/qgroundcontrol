@@ -100,6 +100,77 @@ void GPSReceiverFactGroupTest::_surveyUpdatesTogether()
     QVERIFY(satellites.isEmpty());
 }
 
+void GPSReceiverFactGroupTest::_nestedSurveyReport_data()
+{
+    QTest::addColumn<bool>("fromPosition");
+    QTest::newRow("position-changed") << true;
+    QTest::newRow("duration-changed") << false;
+}
+
+void GPSReceiverFactGroupTest::_nestedSurveyReport()
+{
+    using namespace std::chrono_literals;
+    QFETCH(bool, fromPosition);
+    ScriptedGPSReceiver harness;
+    QVERIFY(connectOverTcp(harness.receiver));
+    auto* worker = harness.workers.current();
+    worker->ready();
+    auto& facts = *harness.receiver.facts();
+    QObject observer;
+    const auto restart = [&] {
+        worker->survey({.meanAccuracyMeters = 6.0, .duration = 1s, .active = true});
+        QVERIFY(facts.active()->rawValue().toBool());
+    };
+    if (fromPosition) {
+        connect(&facts, &GPSReceiverFactGroup::currentBasePositionChanged, &observer, restart, Qt::SingleShotConnection);
+    } else {
+        connect(facts.currentDuration(), &Fact::rawValueChanged, &observer, restart, Qt::SingleShotConnection);
+    }
+
+    worker->survey({.position = kSurveyedPosition, .meanAccuracyMeters = 0.75, .duration = 210s, .valid = true});
+    QVERIFY(facts.active()->rawValue().toBool());
+    QVERIFY(!facts.valid()->rawValue().toBool());
+    QCOMPARE(facts.currentDuration()->rawValue().toInt(), 1);
+    QCOMPARE(facts.currentAccuracy()->rawValue().toDouble(), 6.0);
+    QVERIFY(!facts.canSaveCurrentBasePosition());
+    QVERIFY(!facts.surveyPosition().isValid());
+}
+
+void GPSReceiverFactGroupTest::_replaceDuringSurveyPublication()
+{
+    using namespace std::chrono_literals;
+    ScriptedGPSReceiver harness;
+    auto& receiver = harness.receiver;
+    QVERIFY(connectOverTcp(receiver));
+    auto* worker = harness.workers.current();
+    worker->ready();
+    auto& facts = *receiver.facts();
+    QObject observer;
+    connect(
+        facts.currentDuration(), &Fact::valueChanged, &observer,
+        [&] {
+            receiver.disconnectReceiver();
+            auto config = receiverConfiguration();
+            config.base = surveyInBase(1.25, 90s);
+            QVERIFY(connectOverTcp(receiver, config));
+            auto* replacement = harness.workers.current();
+            replacement->ready();
+            replacement->survey({.meanAccuracyMeters = 4.0, .duration = 7s, .active = true});
+        },
+        Qt::SingleShotConnection);
+
+    worker->survey({.position = kSurveyedPosition, .meanAccuracyMeters = 0.75, .duration = 210s, .valid = true});
+    QVERIFY(facts.telemetryAvailable());
+    QCOMPARE(facts.targetDuration()->rawValue().toInt(), 90);
+    QCOMPARE(facts.targetAccuracy()->rawValue().toDouble(), 1.25);
+    QCOMPARE(facts.currentDuration()->rawValue().toInt(), 7);
+    QCOMPARE(facts.currentAccuracy()->rawValue().toDouble(), 4.0);
+    QVERIFY(facts.active()->rawValue().toBool());
+    QVERIFY(!facts.valid()->rawValue().toBool());
+    QVERIFY(!facts.surveyPosition().isValid());
+    QVERIFY(!facts.canSaveCurrentBasePosition());
+}
+
 void GPSReceiverFactGroupTest::_satelliteCounts_data()
 {
     // -1 is a count the report leaves out, which the Facts show as unavailable.
@@ -155,7 +226,7 @@ void GPSReceiverFactGroupTest::_currentBaseSaveValidity()
     QVERIFY(connectOverTcp(harness.receiver));
     ScriptedReceiverWorker* const worker = harness.workers.current();
     GPSReceiverFactGroup& facts = *harness.receiver.facts();
-    GPSSurveyReport survey{.position = {.latitudeDegrees = 47.0, .longitudeDegrees = 8.0, .altitudeMeters = 500.0f}, .meanAccuracyMeters = 1.0};
+    GPSSurveyReport survey{.position = kSurveyedPosition, .meanAccuracyMeters = 1.0};
     worker->survey(survey);
     QVERIFY(!facts.canSaveCurrentBasePosition());
     survey.valid = true;
