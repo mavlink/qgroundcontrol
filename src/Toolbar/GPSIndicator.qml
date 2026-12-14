@@ -19,12 +19,16 @@ Item {
     property VehicleGPSFactGroup _gps2: _activeVehicle ? _activeVehicle.gps2 : null
     readonly property bool _vehicleGps: !!_gps && _gps.telemetryAvailable
     property GPSReceiver _receiver: QGroundControl.gpsManager.receiver
-    readonly property GPSReceiverFactGroup _receiverFacts: _receiver.facts
+    property GPSReceiver _positionReceiver: QGroundControl.gpsManager.positionReceiver
+    // Preserve the base summary when both are connected. Either receiver can raise a warning.
+    readonly property GPSReceiver _shownReceiver: _receiver.facts.telemetryAvailable ? _receiver : _positionReceiver
+    readonly property GPSReceiverFactGroup _receiverFacts: _shownReceiver.facts
     property bool   _receiverConnected: _receiverFacts.telemetryAvailable
-    readonly property bool _baseWarning: _receiverConnected && (_receiver.surveyOverdue || _receiver.fixedBaseMismatch)
-    readonly property bool _receiverWarning: _receiverConnected && (_receiverFacts.receiverWarning || _baseWarning)
+    readonly property bool _baseWarning: _receiver.facts.telemetryAvailable && (_receiver.surveyOverdue || _receiver.fixedBaseMismatch)
+    readonly property bool _receiverWarning: _baseWarning || (_receiver.facts.telemetryAvailable && _receiver.facts.receiverWarning)
+                                             || (_positionReceiver.facts.telemetryAvailable && _positionReceiver.facts.receiverWarning)
     readonly property int _receiverSatellites: _receiverFacts.numSatellitesUsed.rawValue
-    readonly property string _receiverDetail: _receiver.summaryLabel
+    readonly property string _receiverDetail: _shownReceiver.summaryLabel
     property int    _correctionState: QGroundControl.gpsManager.corrections.state
     readonly property bool _showRtk: _correctionState !== GPSCorrectionManager.Inactive
     readonly property bool _correctionsBlocked: control._correctionState === GPSCorrectionManager.Fresh

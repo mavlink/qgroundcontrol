@@ -28,13 +28,13 @@ QGCGroupBox {
         fact: QGroundControl.settingsManager.rtkSettings.gcsPositionSource
     }
 
-    LabelledLabel {
+    GPSWrappingRow {
         objectName: "gcsPositionSelectedSource"
         label:     qsTr("Using")
         labelText: root._positionManager.selectedSourceName
     }
 
-    LabelledLabel {
+    GPSWrappingRow {
         objectName: "gcsPositionSourceStatus"
         label:     qsTr("Status")
         labelText: root._positionManager.sourceStatusText

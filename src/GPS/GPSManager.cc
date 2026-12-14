@@ -15,6 +15,7 @@
 #include "NTRIPManager.h"
 #include "NTRIPVehicleGgaSource.h"
 #include "PositionManager.h"
+#include "PositionReceiverSettings.h"
 #include "QGCCorePlugin.h"
 #include "QGCLoggingCategory.h"
 #include "QGCNetworkAvailabilityMonitor.h"
@@ -31,27 +32,31 @@ Q_APPLICATION_STATIC(GPSManager, _gpsManager);
 
 namespace {
 
-GPSReceiver::Dependencies receiverDependencies(GPSCorrectionManager* corrections, PositionManager* positions)
+GPSReceiver::Dependencies receiverDependencies(GPSReceiver::Dependencies dependencies, SerialPortManager* serialPorts)
 {
-    GPSReceiver::Dependencies dependencies{.corrections = corrections, .positions = positions};
 #ifndef QGC_NO_SERIAL_LINK
-    dependencies.serialPorts = SerialPortManager::instance();
+    dependencies.serialPorts = serialPorts ? serialPorts : SerialPortManager::instance();
+#else
+    Q_UNUSED(serialPorts)
 #endif
     return dependencies;
 }
 
 }  // namespace
 
-GPSManager::GPSManager(QObject* parent, RuntimeScheduler* scheduler)
+GPSManager::GPSManager(QObject* parent, RuntimeScheduler* scheduler, SerialPortManager* serialPorts)
     : QObject(parent)
     , _scheduler(RuntimeScheduler::orDefault(scheduler, nullptr))
     , _corrections(new GPSCorrectionManager(this, _scheduler))
     , _positionManager(new PositionManager(this, _scheduler))
-    , _receiver(new GPSReceiver(this, _scheduler, receiverDependencies(_corrections, _positionManager)))
+    , _positionReceiver(new GPSReceiver(this, _scheduler, receiverDependencies({.positions = _positionManager, .positionOnly = true}, serialPorts)))
+    , _receiver(new GPSReceiver(this, _scheduler, receiverDependencies({.corrections = _corrections, .positions = _positionManager}, serialPorts)))
     , _ntripManager(new NTRIPManager(this, _scheduler, {.corrections = _corrections, .network = new QGCNetworkAvailabilityMonitor(this)}))
     , _vehicleGga(new NTRIPVehicleGgaSource(_scheduler, this))
 {
     qCDebug(GPSManagerLog) << this;
+    _receiver->setOtherReceiver(_positionReceiver);
+    _positionReceiver->setOtherReceiver(_receiver);
     _positionManager->setPlatformSourceFactory([](QObject* sourceParent) { return QGCCorePlugin::instance()->createPositionSource(sourceParent); });
     if (!scheduler) {
         // The last child, so the services it runs are destroyed before it.
@@ -97,14 +102,18 @@ void GPSManager::init()
         return;
     }
     _initialized = true;
-    GPSSettingsBindings::bindPosition(SettingsManager::instance()->rtkSettings(), _positionManager);
+    SettingsManager* const settings = SettingsManager::instance();
+    GPSSettingsBindings::bindPosition(settings->rtkSettings(), settings->positionReceiverSettings(), _positionManager);
     _positionManager->init();
     _initGgaSources();
-    GPSSettingsBindings::bindReceiver(SettingsManager::instance()->rtkSettings(), _receiver);
-    GPSSettingsBindings::bindCorrections(SettingsManager::instance()->gpsCorrectionSettings(), _corrections);
-    GPSSettingsBindings::bindNtrip(SettingsManager::instance()->ntripSettings(), _ntripManager);
+    GPSSettingsBindings::bindReceiver(settings->rtkSettings(), _receiver);
+    GPSSettingsBindings::bindPositionReceiver(settings->positionReceiverSettings(), _positionReceiver);
+    GPSSettingsBindings::bindCorrections(settings->gpsCorrectionSettings(), _corrections);
+    GPSSettingsBindings::bindNtrip(settings->ntripSettings(), _ntripManager);
     _ntripManager->init();
-    _receiver->startConnectionPolling([] { return LinkManager::instance()->connectionsSuspended(); });
+    const auto suspended = [] { return LinkManager::instance()->connectionsSuspended(); };
+    _receiver->startConnectionPolling(suspended);
+    _positionReceiver->startConnectionPolling(suspended);
 }
 
 void GPSManager::shutdown()
@@ -115,6 +124,7 @@ void GPSManager::shutdown()
     _shutdown = true;
     qCDebug(GPSManagerLog) << "Shutting down GPS sources and correction outputs";
     _receiver->shutdown();
+    _positionReceiver->shutdown();
     _ntripManager->shutdown();
     _corrections->shutdown();
     _positionManager->shutdown();

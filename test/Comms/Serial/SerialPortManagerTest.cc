@@ -46,6 +46,41 @@ void SerialPortManagerTest::_exclusiveReservations()
     QVERIFY(!ports.isPortReserved(QStringLiteral("/test/mavlink")));
 }
 
+void SerialPortManagerTest::_usbInterfacesWithoutSerialNumbers()
+{
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    QTemporaryDir sys;
+    QVERIFY(sys.isValid());
+    const QDir root(sys.path());
+    // Two identical receivers under one hub, the first with two interfaces.
+    for (const auto* device : {"hub", "hub/a", "hub/b"}) {
+        const QDir parent(root.filePath(QString::fromLatin1(device)));
+        QVERIFY(parent.mkpath(QStringLiteral(".")));
+        QVERIFY(QFile(parent.filePath(QStringLiteral("idVendor"))).open(QIODevice::WriteOnly));
+        QVERIFY(QFile(parent.filePath(QStringLiteral("idProduct"))).open(QIODevice::WriteOnly));
+    }
+    const auto addPort = [&root](const QString& interface, const QString& tty, const QString& name) {
+        const QDir dir(root.filePath(interface));
+        return dir.mkpath(tty) && QFile(dir.filePath(QStringLiteral("bInterfaceNumber"))).open(QIODevice::WriteOnly) && QFile::link(dir.filePath(tty), root.filePath(name));
+    };
+    QVERIFY(addPort(QStringLiteral("hub/a/if0"), QStringLiteral("tty/ttyACM0"), QStringLiteral("ttyACM0")));
+    QVERIFY(addPort(QStringLiteral("hub/a/if1"), QStringLiteral("ttyUSB0/tty/ttyUSB0"), QStringLiteral("ttyUSB0")));
+    QVERIFY(addPort(QStringLiteral("hub/b/if0"), QStringLiteral("tty/ttyACM1"), QStringLiteral("ttyACM1")));
+
+    const auto devicePath = [&root](const char* name) { return SerialPortManager::_usbDevicePath(root.filePath(QString::fromLatin1(name))); };
+    const QString first = devicePath("ttyACM0");
+    QVERIFY(!first.isEmpty());
+    QCOMPARE(devicePath("ttyUSB0"), first);
+    QVERIFY(!devicePath("ttyACM1").isEmpty());
+    QVERIFY(devicePath("ttyACM1") != first);
+    QVERIFY(devicePath("missing").isEmpty());
+    QVERIFY(QFile::remove(root.filePath(QStringLiteral("hub/a/idVendor"))));
+    QVERIFY(devicePath("ttyACM0").isEmpty());
+#else
+    QSKIP("Linux sysfs only");
+#endif
+}
+
 void SerialPortManagerTest::_stableNamesFindPortsAgain()
 {
     SerialPortManager::Port radio{QStringLiteral("/test/usb/001/004"), QStringLiteral("001/004"), QGCSerialPortInfo::BoardTypeUnknown, QString()};

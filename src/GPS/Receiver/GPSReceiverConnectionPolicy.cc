@@ -257,9 +257,8 @@ bool GPSReceiverConnectionPolicy::_connectConfigured(bool allowPersistentChanges
         _receiver.setConnectionError(tr("Select an available serial device that is not a bootloader."));
         return false;
     }
-    // Zero asks configurable receivers to detect the rate.
     const auto baud = _configuration.serialBaudRate;
-    if (!gpsValidBaudRate(baud, *type == GPSType::passive)) {
+    if (baud != 0 && !gpsValidExplicitBaudRate(baud)) {
         _receiver.setConnectionError(gpsReceiverConfigErrorText(GPSReceiverConfigError::InvalidBaudRate));
         return false;
     }

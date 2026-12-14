@@ -100,8 +100,9 @@ QGCGroupBox {
         labelText: visible ? root._basePosition.longitude.toFixed(7) : ""
     }
 
-    LabelledLabel {
+    GPSWrappingRow {
         objectName: "correctionsBaseDistance"
+        labelWrapMode: Text.WrapAnywhere
         visible: root._baseKnown && root.gcsPosition.isValid
         label: qsTr("Base distance from GCS")
         labelText: {

@@ -25,6 +25,7 @@
 #include "NTRIPSettings.h"
 #include "OfflineMapsSettings.h"
 #include "PlanViewSettings.h"
+#include "PositionReceiverSettings.h"
 #include "QGCCorePlugin.h"
 #include "QGCLoggingCategory.h"
 #include "RTKSettings.h"
@@ -72,6 +73,7 @@ void SettingsManager::init()
     _mapsSettings = new MapsSettings(this);
     _offlineMapsSettings = new OfflineMapsSettings(this);
     _planViewSettings = new PlanViewSettings(this);
+    _positionReceiverSettings = new PositionReceiverSettings(this);
     _remoteIDSettings = new RemoteIDSettings(this);
     _rtkSettings = new RTKSettings(this);
     _gpsCorrectionSettings = new GPSCorrectionSettings(this);
@@ -168,6 +170,11 @@ OfflineMapsSettings* SettingsManager::offlineMapsSettings() const
 {
     return _offlineMapsSettings;
 }
+PositionReceiverSettings* SettingsManager::positionReceiverSettings() const
+{
+    return _positionReceiverSettings;
+}
+
 PlanViewSettings* SettingsManager::planViewSettings() const
 {
     return _planViewSettings;

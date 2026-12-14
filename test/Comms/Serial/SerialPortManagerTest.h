@@ -9,6 +9,7 @@ class SerialPortManagerTest : public UnitTest
 private slots:
     void _routingExclusionsDoNotOccupyPorts();
     void _exclusiveReservations();
+    void _usbInterfacesWithoutSerialNumbers();
     void _stableNamesFindPortsAgain();
     void _claimByAStableNameHoldsOnceTheNameIsShared();
     void _linksToPortsFindThem();

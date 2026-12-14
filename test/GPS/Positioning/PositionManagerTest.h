@@ -11,6 +11,7 @@ private slots:
     void _sourcesShareAcceptance();
     void _deviceAltitudeDatum_data();
     void _deviceAltitudeDatum();
+    void _registrationReplacementAndSessions_data();
     void _registrationReplacementAndSessions();
     void _registrationDuringNotification();
     void _scopedSourceRestoresSelection();
@@ -21,6 +22,10 @@ private slots:
     void _automaticRejectionMatchesPublication_data();
     void _automaticRejectionMatchesPublication();
     void _automaticFailoverAndRecovery();
+    void _deviceSelectionIgnoresReceiverChanges();
+    void _deviceFallbackStatus();
+    void _positionReceiverIsTheOnlyReceiverSource_data();
+    void _positionReceiverIsTheOnlyReceiverSource();
     void _standbyReportsDoNotRepublish();
     void _consumerMaximumAge();
     void _policySelectionGates();

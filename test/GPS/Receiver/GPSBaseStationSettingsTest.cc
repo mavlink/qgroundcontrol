@@ -93,7 +93,7 @@ void GPSBaseStationSettingsTest::_settingsDiagnostics_data()
     QTest::newRow("excess-averaging") << GPSType::unicore << 2 << 3601U << 115200U << invalidAveraging;
     QTest::newRow("minimum-averaging") << GPSType::unicore << 2 << 1U << 115200U << QString();
     QTest::newRow("maximum-averaging") << GPSType::unicore << 2 << 3600U << 115200U << QString();
-    QTest::newRow("passive-needs-baud") << GPSType::passive << 0 << 60U << 0U << gpsReceiverConfigErrorText(Error::InvalidBaudRate);
+    QTest::newRow("passive-auto-baud") << GPSType::passive << 0 << 60U << 0U << QString();
     QTest::newRow("passive-ignores-base-settings") << GPSType::passive << 2 << 0U << 115200U << QString();
 }
 

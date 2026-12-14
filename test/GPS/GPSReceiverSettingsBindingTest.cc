@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <chrono>
 
+#include <QtCore/QFile>
 #include <QtCore/QMetaProperty>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "Fact.h"
@@ -19,6 +21,7 @@
 #include "ManualScheduler.h"
 #include "NTRIPManager.h"
 #include "NTRIPSettings.h"
+#include "PositionReceiverSettings.h"
 #include "RTKSettings.h"
 #include "Receiver/Support/GPSReceiverTestSupport.h"
 #include "SettingsManager.h"
@@ -324,6 +327,96 @@ void GPSReceiverSettingsBindingTest::_connectedSerialDeviceTakesPersistentName()
     QVERIFY(receiver.facts()->telemetryAvailable());
     QCOMPARE(harness.workers.count(), 1);
 }
+
+void GPSReceiverSettingsBindingTest::_positionReceiverKeepsActiveSerialDevice()
+{
+    const QString first = QStringLiteral("/test/tty0");
+    const QString second = QStringLiteral("/test/tty1");
+    const QString alias = QStringLiteral("usb:1546:01a9:R1");
+    PositionReceiverSettings settings;
+    TestFixtures::SettingsFixture fixture;
+    fixture.setFactValue(settings.enabled(), true);
+    fixture.setFactValue(settings.connectionType(), RTKSettings::Serial);
+    fixture.setFactValue(settings.serialDevice(), alias);
+    TestSerialPorts ports({usbPort(first, alias), serialPort(second)});
+    ScriptedGPSReceiver harness(nullptr, {.positionOnly = true, .serialPorts = &ports.manager});
+    GPSReceiver& receiver = harness.receiver;
+    GPSSettingsBindings::bindPositionReceiver(&settings, &receiver);
+    receiver.tick();
+    QCOMPARE(receiver.activeEndpoint(), first);
+    harness.workers.current()->ready();
+
+    // An external settings edit selects the next connection without unplugging this one.
+    settings.serialDevice()->setRawValue(second);
+    ports.manager.rescan();
+    receiver.tick();
+    QCOMPARE(receiver.configuration().serialDevice, second);
+    QCOMPARE(receiver.activeEndpoint(), first);
+    QVERIFY(receiver.facts()->telemetryAvailable());
+    QCOMPARE(harness.workers.count(), 1);
+
+    // The original alias moving still ends the session, even with both tty names present.
+    ports.plug({serialPort(first), usbPort(second, alias)});
+    QVERIFY(!receiver.hasReceiver());
+    harness.workers.finishRetired();
+    QVERIFY(receiver.connectReceiver());
+    QCOMPARE(receiver.activeEndpoint(), second);
+}
+
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+void GPSReceiverSettingsBindingTest::_positionReceiverFollowsUsbSocket()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto first = directory.filePath(QStringLiteral("ttyACM0"));
+    const auto second = directory.filePath(QStringLiteral("ttyACM1"));
+    const auto socket = directory.filePath(QStringLiteral("usb-position"));
+    QVERIFY(QFile(first).open(QIODevice::WriteOnly));
+    QVERIFY(QFile(second).open(QIODevice::WriteOnly));
+    QVERIFY(QFile::link(first, socket));
+
+    PositionReceiverSettings settings;
+    TestFixtures::SettingsFixture fixture;
+    fixture.setFactValue(settings.enabled(), true);
+    fixture.setFactValue(settings.connectionType(), RTKSettings::Serial);
+    fixture.setFactValue(settings.serialDevice(), first);
+    TestSerialPorts ports({rtkPort(first), rtkPort(second)});
+    ScriptedGPSReceiver harness(nullptr, {.positionOnly = true, .serialPorts = &ports.manager});
+    GPSReceiver& receiver = harness.receiver;
+    GPSSettingsBindings::bindPositionReceiver(&settings, &receiver);
+    receiver.tick();
+    QCOMPARE(receiver.activeEndpoint(), first);
+    harness.workers.current()->ready();
+    receiver._usePersistentSerialDevice(directory.path());
+    QCOMPARE(settings.serialDevice()->rawValue().toString(), socket);
+
+    // Both tty names are still listed when the next scan runs, but they now belong to opposite receivers.
+    QVERIFY(QFile::remove(socket));
+    QVERIFY(QFile::link(second, socket));
+    ports.manager.rescan();
+    QVERIFY(!receiver.hasReceiver());
+    harness.workers.finishRetired();
+    receiver.tick();
+    QCOMPARE(receiver.activeEndpoint(), second);
+    harness.workers.current()->ready();
+    QCOMPARE(settings.serialDevice()->rawValue().toString(), socket);
+
+    // Even disabled, the saved socket protects every interface of its current device from base discovery.
+    settings.enabled()->setRawValue(false);
+    harness.workers.finishRetired();
+    auto sibling = rtkPort(directory.filePath(QStringLiteral("ttyACM2")));
+    auto position = rtkPort(second);
+    auto other = rtkPort(first);
+    sibling.physicalDeviceId = position.physicalDeviceId = QStringLiteral("/sys/devices/usb3/3-1");
+    other.physicalDeviceId = QStringLiteral("/sys/devices/usb3/3-2");
+    ports.plug({sibling, position, other});
+    ScriptedGPSReceiver base(nullptr, {.serialPorts = &ports.manager});
+    base.receiver.setOtherReceiver(&receiver);
+    QCOMPARE(base.receiver.rtkReceiverPorts(), QStringList{first});
+    settings.serialDevice()->setRawValue(QString());
+    QCOMPARE(base.receiver.rtkReceiverPorts(), QStringList({sibling.systemLocation, first}));
+}
+#endif
 #endif
 
 void GPSReceiverSettingsBindingTest::_persistentConsentScope_data()
@@ -557,6 +650,8 @@ void GPSReceiverSettingsBindingTest::_settingsBindingsCoverEveryFact_data()
 
     // Only the active settings are sent to the receiver.
     SettingsManager* const settings = SettingsManager::instance();
+    QTest::newRow("PositionReceiver") << static_cast<SettingsGroup*>(settings->positionReceiverSettings())
+                                      << GPSSettingsBindings::_boundFacts(settings->positionReceiverSettings());
     QTest::newRow("RTK") << static_cast<SettingsGroup*>(settings->rtkSettings()) << GPSSettingsBindings::_boundFacts(settings->rtkSettings());
     QTest::newRow("NTRIP") << static_cast<SettingsGroup*>(settings->ntripSettings()) << GPSSettingsBindings::_boundFacts(settings->ntripSettings());
     QTest::newRow("GPSCorrection") << static_cast<SettingsGroup*>(settings->gpsCorrectionSettings()) << GPSSettingsBindings::_boundFacts(settings->gpsCorrectionSettings());

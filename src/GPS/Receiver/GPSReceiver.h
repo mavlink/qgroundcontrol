@@ -32,8 +32,10 @@ struct GPSReceiverDependencies
 {
     /// Receives a forwarding receiver's RTCM output as the local correction source.
     GPSCorrectionManager* corrections = nullptr;
-    /// Ready receivers publish their solution here as the GCS "RTK receiver" position source.
+    /// Ready receivers publish their solution here.
     PositionManager* positions = nullptr;
+    /// This receiver only supplies the operator's position and never configures a base.
+    bool positionOnly = false;
 #ifndef QGC_NO_SERIAL_LINK
     /// The serial devices a receiver may connect or discover, and their claims; without it none is available. A
     /// session holds its claim until its worker has stopped, and ends unplugged when a scan no longer lists its device.
@@ -127,6 +129,8 @@ public:
     ~GPSReceiver();
 
     void setConfiguration(const Configuration& configuration);
+    /// Prevent the two receivers from opening the same device or network endpoint.
+    void setOtherReceiver(GPSReceiver* receiver) { _otherReceiver = receiver; }
     /// Inject before connecting; an empty factory restores the real worker.
     void setWorkerFactory(WorkerFactory factory);
 
@@ -269,6 +273,7 @@ private:
     };
 
     int _activeManufacturer() const;
+    bool _otherReceiverUses(const QString& serialDevice, const QString& sourceInstance = {}) const;
 
     void setConnectionError(const QString& message) override { _setError(message); }
 
@@ -291,12 +296,12 @@ private:
     QString _serialLocation(const QString& device) const;
     /// Asks the settings to save the port by its persistent name, if the receiver is connected on the saved device
     /// and that names the port by another.
-    void _usePersistentSerialDevice();
+    void _usePersistentSerialDevice(const QString& usbPathDirectory = QStringLiteral("/dev/serial/by-path"));
     void _scanSerialPorts();
 #endif
 
     bool _connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate, bool allowPersistentChanges,
-                          const QString& serialDevice = {}, const QString& endpoint = {});
+                          const QString& endpoint, const QString& serialAlias = {});
     void _endSession(GPSConnectionError error, const QString& detail, bool portRemoved);
     /// The retired session is deleted later, so it may be retired from inside its own signals.
     void _retireSession();
@@ -309,6 +314,7 @@ private:
     void _updateOutputOverflow(uint64_t receiptUs);
     void _setPersistentChangesAllowed(bool allowed);
     void _resetStatus();
+    void _clearOutputOverflowWarning();
     bool _correctionsWithheld() const;
     /// Clears the receiver's fix, satellites, and integrity once it stops reporting position.
     void _clearStaleSolution();
@@ -322,6 +328,8 @@ private:
     QList<QPointer<GPSReceiverWorker>> _retiredWorkers;
     const QPointer<GPSCorrectionManager> _correctionManager;
     const QPointer<PositionManager> _positionManager;
+    const bool _positionOnly;
+    QPointer<GPSReceiver> _otherReceiver;
     RuntimeScheduler* const _scheduler;
     GPSSourceHealth* const _positionHealth;
     ScheduledTask _outputOverflowTask;

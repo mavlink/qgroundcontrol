@@ -7,6 +7,8 @@
 #include "Fact.h"
 #include "GPSCorrectionSettings.h"
 #include "NTRIPSettings.h"
+#include "PositionManager.h"
+#include "PositionReceiverSettings.h"
 #include "QGCLoggingCategory.h"
 #include "RTKSettings.h"
 
@@ -104,26 +106,56 @@ GPSBaseStationConfig baseStationFromSettings(RTKSettings* settings, FactReader& 
     return base;
 }
 
-ReceiverConfig receiverFromSettings(RTKSettings* settings, FactReader& read)
+template <typename Settings>
+void readConnection(ReceiverConfig& configuration, Settings* settings, FactReader& read)
 {
-    ReceiverConfig configuration;
-    configuration.receiverRole = static_cast<RTKSettings::ReceiverRole>(read(settings->receiverRole()).toInt());
-    configuration.forwardReceiverRtcm = read(settings->forwardReceiverRtcm()).toBool();
-    configuration.baseReceiverManufacturer = read(settings->baseReceiverManufacturers()).toInt();
     configuration.connectionType = static_cast<RTKSettings::ConnectionType>(read(settings->connectionType()).toInt());
     configuration.tcpHost = read(settings->tcpHost()).toString();
     configuration.tcpPort = read(settings->tcpPort()).toUInt();
     configuration.udpPort = read(settings->udpPort()).toUInt();
     configuration.serialDevice = read(settings->serialDevice()).toString();
     configuration.serialBaudRate = read(settings->serialBaudRate()).toUInt();
+}
+
+ReceiverConfig receiverFromSettings(RTKSettings* settings, FactReader& read)
+{
+    ReceiverConfig configuration;
+    configuration.receiverRole = static_cast<RTKSettings::ReceiverRole>(read(settings->receiverRole()).toInt());
+    configuration.forwardReceiverRtcm = read(settings->forwardReceiverRtcm()).toBool();
+    configuration.baseReceiverManufacturer = read(settings->baseReceiverManufacturers()).toInt();
+    readConnection(configuration, settings, read);
     configuration.base = baseStationFromSettings(settings, read);
     configuration.autoConnect = read(settings->autoConnect()).toBool();
     return configuration;
 }
 
-PositionConfig positionFromSettings(RTKSettings* settings, FactReader& read)
+ReceiverConfig positionReceiverFromSettings(PositionReceiverSettings* settings, FactReader& read)
 {
-    return {.sourceMode = static_cast<PositionManager::SourceMode>(read(settings->gcsPositionSource()).toInt())};
+    ReceiverConfig configuration;
+    configuration.receiverRole = RTKSettings::Passive;
+    configuration.forwardReceiverRtcm = false;
+    readConnection(configuration, settings, read);
+    configuration.autoConnect = read(settings->enabled()).toBool();
+    return configuration;
+}
+
+PositionManager::SourceMode sourceModeFromSettings(RTKSettings* settings, FactReader& read)
+{
+    return static_cast<PositionManager::SourceMode>(read(settings->gcsPositionSource()).toInt());
+}
+
+/// The groups the ground station position is configured in.
+struct PositionSettings
+{
+    RTKSettings* source = nullptr;
+    PositionReceiverSettings* positionReceiver = nullptr;
+};
+
+/// A position receiver in use is the receiver source, connected or not.
+PositionConfig positionFromSettings(PositionSettings settings, FactReader& read)
+{
+    return {.sourceMode = sourceModeFromSettings(settings.source, read),
+            .receiver = read(settings.positionReceiver->enabled()).toBool() ? PositionManager::Receiver::Position : PositionManager::Receiver::Rtk};
 }
 
 /// The log names whether these are set, never their values: credentials and the base station's location.
@@ -145,8 +177,9 @@ void logSetting(const Fact* fact)
     qCDebug(GPSSettingsBindingsLog).noquote() << fact->name() << "=" << shown;
 }
 
+/// @a settings is a settings group, or the groups a configuration is built from.
 template <typename Settings, typename Configuration>
-QList<Fact*> readFacts(Settings* settings, Configuration (*build)(Settings*, FactReader&))
+QList<Fact*> readFacts(Settings settings, Configuration (*build)(Settings, FactReader&))
 {
     FactReader reader;
     (void) build(settings, reader);
@@ -155,7 +188,7 @@ QList<Fact*> readFacts(Settings* settings, Configuration (*build)(Settings*, Fac
 
 /// Applies the built configuration to @a target now and whenever a Fact it reads changes, logging each value.
 template <typename Settings, typename Configuration, typename Target>
-void bind(Settings* settings, Configuration (*build)(Settings*, FactReader&), Target* target, void (Target::*setter)(const Configuration&))
+void bind(Settings settings, Configuration (*build)(Settings, FactReader&), Target* target, void (Target::*setter)(const Configuration&))
 {
     const auto apply = [settings, build, target, setter]() {
         FactReader reader;
@@ -171,6 +204,12 @@ void bind(Settings* settings, Configuration (*build)(Settings*, FactReader&), Ta
     }
 }
 
+void bindSerialDevice(GPSReceiver* receiver, Fact* serialDevice)
+{
+    // The receiver accepts a new name for its current port without reconnecting.
+    QObject::connect(receiver, &GPSReceiver::serialDeviceRenamed, serialDevice, [serialDevice](const QString& device) { serialDevice->setRawValue(device); });
+}
+
 }  // namespace
 
 QList<Fact*> GPSSettingsBindings::_boundFacts(GPSCorrectionSettings* settings)
@@ -183,9 +222,14 @@ QList<Fact*> GPSSettingsBindings::_boundFacts(NTRIPSettings* settings)
     return readFacts(settings, ntripFromSettings);
 }
 
+QList<Fact*> GPSSettingsBindings::_boundFacts(PositionReceiverSettings* settings)
+{
+    return readFacts(settings, positionReceiverFromSettings);
+}
+
 QList<Fact*> GPSSettingsBindings::_boundFacts(RTKSettings* settings)
 {
-    return readFacts(settings, receiverFromSettings) + readFacts(settings, positionFromSettings);
+    return readFacts(settings, receiverFromSettings) + readFacts(settings, sourceModeFromSettings);
 }
 
 void GPSSettingsBindings::bindCorrections(GPSCorrectionSettings* settings, GPSCorrectionManager* corrections)
@@ -214,16 +258,29 @@ void GPSSettingsBindings::bindReceiver(RTKSettings* settings, GPSReceiver* recei
     if (!settings || !receiver) {
         return;
     }
-    // Stored at once: the receiver emits this at the end of its own operation, and takes another name of the port
-    // that it is connected on without changing the connection.
-    QObject::connect(receiver, &GPSReceiver::serialDeviceRenamed, receiver, [settings](const QString& device) { settings->serialDevice()->setRawValue(device); });
+    bindSerialDevice(receiver, settings->serialDevice());
     bind(settings, receiverFromSettings, receiver, &GPSReceiver::setConfiguration);
 }
 
-void GPSSettingsBindings::bindPosition(RTKSettings* settings, PositionManager* positions)
+void GPSSettingsBindings::bindPositionReceiver(PositionReceiverSettings* settings, GPSReceiver* receiver)
 {
-    if (!settings || !positions) {
+    if (!settings || !receiver) {
         return;
     }
-    bind(settings, positionFromSettings, positions, &PositionManager::setConfiguration);
+    bindSerialDevice(receiver, settings->serialDevice());
+    bind(settings, positionReceiverFromSettings, receiver, &GPSReceiver::setConfiguration);
+    // Disabling the dedicated receiver also closes a manually opened connection.
+    QObject::connect(settings->enabled(), &Fact::rawValueChanged, receiver, [receiver](const QVariant& enabled) {
+        if (!enabled.toBool()) {
+            receiver->disconnectReceiver();
+        }
+    });
+}
+
+void GPSSettingsBindings::bindPosition(RTKSettings* settings, PositionReceiverSettings* positionReceiver, PositionManager* positions)
+{
+    if (!settings || !positionReceiver || !positions) {
+        return;
+    }
+    bind(PositionSettings{settings, positionReceiver}, positionFromSettings, positions, &PositionManager::setConfiguration);
 }

@@ -11,6 +11,16 @@ private slots:
     void _positionManagerLifecycle();
     void _sourceModeMatchesSetting();
     void _connectionPolling();
+    void _positionReceiverGivesGcsPosition_data();
+    void _positionReceiverGivesGcsPosition();
+    void _positionReceiverIgnoresCorrections();
+    void _positionReceiverReconnects_data();
+    void _positionReceiverReconnects();
+    void _positionReceiverGga_data();
+    void _positionReceiverGga();
+    void _distinctReceiverEndpoints_data();
+    void _distinctReceiverEndpoints();
+    void _discoveryLeavesPositionReceiverDevice();
     void _vehicleGpsTracking();
     void _vehicleEstimateTracking();
     void _groundStationGgaAltitude_data();

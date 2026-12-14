@@ -3,6 +3,7 @@
 #include <chrono>
 #include <functional>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include <QtCore/QByteArray>
@@ -10,8 +11,10 @@
 #include <QtCore/QVector>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtPositioning/QGeoPositionInfo>
+#include <QtTest/QTest>
 
 #include "GPSObservation.h"
+#include "NMEASentence.h"
 #include "NTRIPError.h"
 #include "NTRIPManager.h"
 #include "NTRIPTransport.h"
@@ -67,6 +70,19 @@ public:
             return;
         }
         emit correctionFrameReceived({.data = data, .messageId = RTCMFramer::frameMessageId(data), .receivedAtMs = receivedAtMs, .valid = true});
+    }
+
+    /// Checks the checksum and coordinates of one recorded GGA without discarding earlier messages.
+    void verifyGga(qsizetype index, const QGeoCoordinate& expected) const
+    {
+        QVERIFY(index >= 0 && index < sentNmea.size());
+        const auto& wire = sentNmea.at(index);
+        const auto sentence = NMEA::sentence(std::string_view(wire.constData(), wire.size()));
+        QVERIFY2(sentence, wire.constData());
+        const auto fix = NMEA::gga(*sentence);
+        QVERIFY2(fix, wire.constData());
+        QVERIFY2(qAbs(fix->latitude - expected.latitude()) < 1e-6, wire.constData());
+        QVERIFY2(qAbs(fix->longitude - expected.longitude()) < 1e-6, wire.constData());
     }
 
     bool autoConnect = true;

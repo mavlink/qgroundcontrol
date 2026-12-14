@@ -5,7 +5,6 @@ import QtQuick.Layouts
 
 import QGroundControl
 import QGroundControl.Controls
-import QGroundControl.FactControls
 import QGroundControl.GPS
 
 QGCGroupBox {
@@ -14,8 +13,8 @@ QGCGroupBox {
     property GPSReceiver receiver: QGroundControl.gpsManager.receiver
     property RTKSettings settings: QGroundControl.settingsManager.rtkSettings
     property SettingsFact autoConnectFact: settings.autoConnect as SettingsFact
-    property list<gpsSerialPortEntry> serialPorts: root.receiver.serialPortEntries
-    property list<int> serialBaudRates: root.receiver.serialBaudRates
+    property alias serialPorts: connection.serialPorts
+    property alias serialBaudRates: connection.serialBaudRates
     /// Hosts that already show receiver errors elsewhere can hide the inline message.
     property bool showErrorMessage: true
     property bool collapseSitePosition: false
@@ -25,61 +24,13 @@ QGCGroupBox {
     readonly property int manufacturer: settings.baseReceiverManufacturers.rawValue
     readonly property int baseMode: settings.useFixedBasePosition.rawValue
     readonly property gpsReceiverPresentation presentation: receiver.capabilitiesFor(role, manufacturer)
-    // A pending automatic reconnect keeps the saved connection; stop it before editing.
-    readonly property bool _active: receiver.hasReceiver || receiver.reconnecting
-    readonly property bool _editable: !_active
-    readonly property int _connection: settings.connectionType.rawValue
-    readonly property bool _udp: receiver.effectiveConnectionType === RTKSettings.Udp
-    readonly property bool _tcp: receiver.effectiveConnectionType === RTKSettings.Tcp
-    readonly property bool _serial: receiver.effectiveConnectionType === RTKSettings.Serial
-    readonly property bool _connectionSupported: receiver.connectionSupported
+    readonly property bool _editable: connection.editable
     readonly property list<string> _baseModeNames: settings.useFixedBasePosition.enumStrings
     // Automatic detection words the Quectel notes for a receiver that may not be one.
     readonly property string _quectelOnly: presentation.automatic
                                            ? qsTr("Applies only if a Quectel receiver is identified.") + " " : ""
 
     heading: qsTr("GNSS Receiver")
-
-    component Field: GPSField {
-        required property Fact fact
-        /// Shows the field when the setting itself is visible.
-        property bool shown: true
-        readonly property SettingsFact _setting: fact as SettingsFact
-
-        label: fact.label
-        visible: shown && (!_setting || _setting.userVisible)
-    }
-
-    component SettingField: Field {
-        id: textField
-        FactTextField {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            fact: textField.fact
-        }
-    }
-
-    component ComboField: Field {
-        id: comboField
-        property alias comboBox: combo
-        FactComboBox {
-            id: combo
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            fact: comboField.fact
-        }
-    }
-
-    component SwitchField: Field {
-        id: switchField
-        property alias toggle: slider
-        FactCheckBoxSlider {
-            id: slider
-            text: ""
-            Accessible.name: switchField.fact.label
-            fact: switchField.fact
-        }
-    }
 
     component ModeButton: QGCRadioButton {
         Layout.fillWidth: true
@@ -88,16 +39,16 @@ QGCGroupBox {
         wrapMode: Text.Wrap
     }
 
-    ComboField {
+    GPSFactComboField {
         fact: root.settings.receiverRole
         comboBox.objectName: "rtkReceiverRole"
         comboBox.enabled: root._editable
         note: root.configuredBase
               ? qsTr("QGroundControl configures a supported receiver as an RTK base station and forwards its RTCM corrections to vehicles.")
-              : qsTr("QGroundControl never configures this receiver. Its NMEA, u-blox UBX or Septentrio SBF position output provides the ground station position. Configure the receiver's output externally and select its existing baud rate. No survey-in status is inferred.")
+              : qsTr("QGroundControl never configures this receiver. Enable NMEA, u-blox UBX or Septentrio SBF position output using the manufacturer's tool. Auto baud listens without sending any commands. No survey-in status is inferred.")
     }
 
-    SwitchField {
+    GPSFactSwitchField {
         fact: root.settings.forwardReceiverRtcm
         note: root.settings.forwardReceiverRtcm.shortDescription
         shown: !root.configuredBase
@@ -105,7 +56,7 @@ QGCGroupBox {
         toggle.enabled: root._editable
     }
 
-    ComboField {
+    GPSFactComboField {
         fact: root.settings.baseReceiverManufacturers
         shown: root.configuredBase
         comboBox.objectName: "rtkManufacturer"
@@ -118,57 +69,18 @@ QGCGroupBox {
         }
     }
 
-    ComboField {
-        fact: root.settings.connectionType
-        comboBox.objectName: "rtkConnectionType"
-        comboBox.enabled: root._editable
-
-        GPSNoteLabel {
-            objectName: "rtkTcpOnly"
-            visible: !root.receiver.serialSupported && root._connection === RTKSettings.Serial
-            text: qsTr("Serial receivers are not supported on this platform, so the receiver connects over TCP.")
-        }
-    }
-
-    SettingField {
-        objectName: "rtkTcpHost"
-        fact: root.settings.tcpHost
-        enabled: root._editable
-        shown: root._tcp
-    }
-
-    SettingField {
-        objectName: "rtkTcpPort"
-        fact: root.settings.tcpPort
-        enabled: root._editable
-        shown: root._tcp
-        note: qsTr("Connect to a receiver's TCP port or a serial-to-TCP bridge. A bridge must already run the receiver link at 115200 baud; QGroundControl cannot change a bridge's rate.")
-    }
-
-    SettingField {
-        objectName: "rtkUdpPort"
-        fact: root.settings.udpPort
-        enabled: root._editable
-        shown: root._udp
-
-        GPSNoteLabel {
-            objectName: "rtkUdpExplanation"
-            warning: !root._connectionSupported
-            text: root._connectionSupported ? root.settings.udpPort.shortDescription
-                                            : qsTr("A configured base needs a serial or TCP connection. UDP only receives data.")
-        }
-    }
-
-    GPSReceiverSerialPort {
-        Layout.minimumWidth: 0
-        visible: root.receiver.serialSupported && root._serial
-        deviceFact: root.settings.serialDevice
-        baudFact: root.settings.serialBaudRate
-        serialPorts: root.serialPorts
-        serialBaudRates: root.serialBaudRates
+    GPSReceiverConnection {
+        id: connection
+        receiver: root.receiver
+        namePrefix: "rtk"
+        passive: root.presentation.passive
         anyDeviceLabel: root.configuredBase && root.autoConnectFact.rawValue ? qsTr("Any RTK receiver on USB") : ""
-        allowAutoBaud: !root.presentation.passive
-        editable: root._editable
+        connectionType: root.settings.connectionType
+        tcpHost: root.settings.tcpHost
+        tcpPort: root.settings.tcpPort
+        udpPort: root.settings.udpPort
+        serialDevice: root.settings.serialDevice
+        serialBaudRate: root.settings.serialBaudRate
     }
 
     GPSNoteLabel {
@@ -223,7 +135,7 @@ QGCGroupBox {
         text: qsTr("The selected base mode is not supported by this receiver. Choose a supported mode explicitly.")
     }
 
-    SettingField {
+    GPSFactTextField {
         fact: root.settings.receiverAveragingDuration
         shown: root.presentation.receiverAveraging && root.baseMode === BaseModeDefinition.BaseReceiverAveraging
         enabled: root._editable
@@ -266,10 +178,10 @@ QGCGroupBox {
         visible: root.baseMode === BaseModeDefinition.BaseFixed && root.presentation.rtkBase
         enabled: root._editable
 
-        SettingField { fact: root.settings.fixedBasePositionLatitude }
-        SettingField { fact: root.settings.fixedBasePositionLongitude }
-        SettingField { fact: root.settings.fixedBasePositionAltitude }
-        SettingField {
+        GPSFactTextField { fact: root.settings.fixedBasePositionLatitude }
+        GPSFactTextField { fact: root.settings.fixedBasePositionLongitude }
+        GPSFactTextField { fact: root.settings.fixedBasePositionAltitude }
+        GPSFactTextField {
             fact: root.settings.fixedBasePositionAccuracy
             shown: root.presentation.fixedBaseAccuracy
         }
@@ -282,7 +194,7 @@ QGCGroupBox {
         visible: root.baseMode === BaseModeDefinition.BaseFixed && root.presentation.rtkBase
     }
 
-    SwitchField {
+    GPSFactSwitchField {
         fact: root.settings.compactRtcmCorrections
         note: root.settings.compactRtcmCorrections.shortDescription
         shown: root.configuredBase && root.presentation.compactObservations
@@ -314,27 +226,15 @@ QGCGroupBox {
         }
     }
 
-    SwitchField {
+    GPSFactSwitchField {
         fact: root.autoConnectFact
         note: root.autoConnectFact.rawValue ? root.autoConnectFact.shortDescription : ""
         toggle.objectName: "rtkAutoConnect"
     }
 
-    QGCButton {
+    GPSReceiverConnectButton {
         objectName: "rtkConnectButton"
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        wrapMode: Text.Wrap
-        focusPolicy: Qt.StrongFocus
-        text: root._active ? qsTr("Disconnect") : qsTr("Connect")
-        enabled: root._active || root.receiver.canConnect
-        onClicked: {
-            if (root._active) {
-                root.receiver.disconnectReceiver()
-            } else {
-                root.receiver.connectReceiver()
-            }
-        }
+        receiver: root.receiver
     }
 
     GPSNoteLabel {

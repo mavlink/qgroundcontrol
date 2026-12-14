@@ -53,6 +53,7 @@ public:
     GPSReadResult read(std::span<uint8_t> buffer, std::chrono::milliseconds timeout) override;
     std::chrono::milliseconds configurationWriteTimeout() const override;
     bool setBaudrate(unsigned baudrate) override;
+    bool discardInput() override { return _transport && _transport->discardInput(); }
 
     /// Either file is still being written.
     [[nodiscard]] bool recording() const;

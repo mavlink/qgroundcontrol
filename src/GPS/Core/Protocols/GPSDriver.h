@@ -37,6 +37,8 @@ struct GPSDriverSinks
     /// the protocol its input carries once identified and whenever it changes: the family whose native protocol it
     /// decodes, or GPSType::passive for standard NMEA.
     std::function<void(GPSType)> onReceiverDetected;
+    /// The passive receiver has begun listening at this candidate rate.
+    std::function<void(unsigned baud, unsigned index, unsigned count)> onBaudProbeStarted;
 };
 
 /// Optional synchronous trace of the wire protocol, before the driver filters events for the sinks.
@@ -109,6 +111,7 @@ private:
     /// @a detected describes the detection that chose @a family; empty for a configured type.
     bool _configureFamily(const GPSReceiverFamily& family, GPSRuntimeIO io, GPSRuntimeObserver observer, const GPSConfig& config, unsigned baudrate, const QString& detected);
     void _publish(const GPSEventBatch& batch);
+    void _dispatch(const GPSProtocolEvent& event);
     void _handle(const GPSIntegrityReport& report);
     void _handle(const GPSDecodedPosition& report);
     void _handle(const GPSDecodedSatellites& report);

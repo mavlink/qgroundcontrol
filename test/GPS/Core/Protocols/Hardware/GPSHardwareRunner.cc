@@ -246,6 +246,9 @@ QString parseOptions(QCommandLineParser& parser, Options& options)
         options.timeoutMs = 60000;
     }
     options.config.baudRate = static_cast<uint32_t>(integer("baud", 0, 4000000));
+    if (options.passive && options.transport == "serial" && !options.config.baudRate && !parser.isSet("timeout-ms")) {
+        options.timeoutMs += static_cast<int>(Passive::LISTEN_BUDGET.count());
+    }
     options.config.allowPersistentChanges = parser.isSet("allow-save");
     options.config.base.compactObservations = parser.isSet("compact-rtcm");
     if (options.config.base.compactObservations && options.passive) {
@@ -943,7 +946,7 @@ int main(int argc, char* argv[])
          "file"},
         {"replay-baud", "Replay pacing: 0 reads the recording as fast as possible, otherwise at this line rate", "baud", "0"},
         {"device", "Explicit serial device path, or host:port for tcp", "path"},
-        {"baud", "Serial baud rate (0 for managed detection; passive requires an explicit rate)", "baud", "0"},
+        {"baud", "Serial baud rate (0 probes configured receivers or listens for passive input)", "baud", "0"},
         {"survey-duration", "Requested survey minimum seconds", "seconds", "60"},
         {"survey-accuracy", "Requested survey accuracy limit, metres", "metres", "2"},
         {"base-mode", "survey|fixed|receiver-averaging", "mode", "survey"},

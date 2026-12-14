@@ -45,13 +45,40 @@ bool SerialPortManager::isPrimaryInterface(const Port& port, QSet<QString>& seen
     return seenDevices.size() != seen;
 }
 
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+QString SerialPortManager::_usbDevicePath(const QString& sysTtyPath)
+{
+    const QString path = QFileInfo(sysTtyPath).canonicalFilePath();
+    if (path.isEmpty()) {
+        return {};
+    }
+
+    // Both ACM and USB serial drivers put the tty below the interface, at different depths.
+    // Stop at its direct parent so a missing device never groups the ports of an upstream hub.
+    QDir dir(path);
+    while (!dir.exists(QStringLiteral("bInterfaceNumber"))) {
+        if (!dir.cdUp() || dir.isRoot()) {
+            return {};
+        }
+    }
+    return dir.cdUp() && dir.exists(QStringLiteral("idVendor")) && dir.exists(QStringLiteral("idProduct")) ? dir.absolutePath() : QString();
+}
+#endif
+
 QList<SerialPortManager::Port> SerialPortManager::_enumeratePorts()
 {
     QList<Port> ports;
     for (const QGCSerialPortInfo& info : QGCSerialPortInfo::availablePorts()) {
         Port port;
-        if (info.hasVendorIdentifier() && info.hasProductIdentifier() && !info.serialNumber().isEmpty() && info.serialNumber() != QStringLiteral("0")) {
-            port.physicalDeviceId = QStringLiteral("%1:%2:%3").arg(info.vendorIdentifier()).arg(info.productIdentifier()).arg(info.serialNumber());
+        if (info.hasVendorIdentifier() && info.hasProductIdentifier()) {
+            if (!info.serialNumber().isEmpty() && info.serialNumber() != QStringLiteral("0")) {
+                port.physicalDeviceId = QStringLiteral("%1:%2:%3").arg(info.vendorIdentifier()).arg(info.productIdentifier()).arg(info.serialNumber());
+            }
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+            else {
+                port.physicalDeviceId = _usbDevicePath(QStringLiteral("/sys/class/tty/") + info.portName());
+            }
+#endif
         }
         port.description = info.description();
         port.systemLocation = info.systemLocation().trimmed();

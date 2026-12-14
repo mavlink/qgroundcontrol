@@ -19,6 +19,7 @@ public:
     bool fatalError() const override;
     unsigned fixedBaudrate() const override;
     bool setBaudrate(unsigned baudrate) override;
+    bool discardInput() override;
     GPSReadResult read(std::span<uint8_t> buffer, std::chrono::milliseconds timeout) override;
     std::chrono::milliseconds configurationWriteTimeout() const override;
 

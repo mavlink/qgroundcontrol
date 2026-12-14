@@ -253,9 +253,17 @@ def main() -> None:
         )
         assert report["requested"]["role"] == "passive"
         assert "base_mode" not in report["requested"]
+        assert report["deadlines"]["open_and_configure_ms"] == 15000
         run(binary, [*endpoint, "--family", "unicore"], 2)
         run(binary, [*endpoint, "--family", "quectel", "--base-mode", "receiver-averaging"], 2)
-        run(binary, [*endpoint, "--family", "passive", "--role", "passive"], 2)
+        # Without a rate, a passive receiver's is found by listening; a rate no receiver has is refused.
+        auto = [*endpoint, "--family", "passive", "--role", "passive"]
+        report = run(binary, auto, 0)
+        assert report["requested"]["role"] == "passive"
+        assert report["deadlines"]["open_and_configure_ms"] == 15000 + 9 * 2200
+        report = run(binary, [*auto, "--timeout-ms", "1000"], 0)
+        assert report["deadlines"]["open_and_configure_ms"] == 1000
+        run(binary, [*auto, "--baud", "100"], 2)
         run(binary, [*endpoint, "--family", "unicore", "--base-mode", "fixed"], 2)
         report = run(binary, [*endpoint, "--family", "quectel", "--allow-save"], 0)
         assert report["requested"]["allow_persistent_changes"] is True

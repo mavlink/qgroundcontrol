@@ -42,6 +42,7 @@ struct GPSDriver::State
     GPSIntegrityReport integrity;
     GPSDecodedData::SatelliteCounts satellites;
     std::optional<GPSSatelliteReport> lastSatellites;
+    std::vector<GPSProtocolEvent> initialPassiveReports;
     std::unique_ptr<GPSProtocolRuntime> runtime;
     /// Other families' signatures in the replies to a configured type, while it configures.
     std::unique_ptr<GPSReceiverSignatures> signatures;
@@ -134,11 +135,16 @@ bool GPSDriver::configure()
             deadline.untilUs == UINT64_MAX ? QDeadlineTimer(QDeadlineTimer::Forever, Qt::PreciseTimer) : QDeadlineTimer(remaining, Qt::PreciseTimer);
         return _transport.write(bytes, transportDeadline);
     };
-    io.setBaudrate = [this](unsigned baud) {
-        if (_transport.setBaudrate(baud)) {
-            return GPSBaudStatus::Configured;
+    unsigned baudrate = _config.baudRate ? _config.baudRate : _transport.fixedBaudrate();
+    io.setBaudrate = [this, scanning = _type == GPSType::passive && !baudrate](unsigned baud) {
+        if (!_transport.setBaudrate(baud)) {
+            return _transport.fatalError() ? GPSBaudStatus::Error : GPSBaudStatus::Unsupported;
         }
-        return _transport.fatalError() ? GPSBaudStatus::Error : GPSBaudStatus::Unsupported;
+        // Clear after changing rate so bytes queued at the previous rate cannot identify this one.
+        if (scanning && !_transport.discardInput()) {
+            return _transport.isCancelled() ? GPSBaudStatus::Cancelled : GPSBaudStatus::Error;
+        }
+        return GPSBaudStatus::Configured;
     };
     io.cancelToken = _transport.cancelToken();
     GPSRuntimeObserver observer;
@@ -151,8 +157,10 @@ bool GPSDriver::configure()
         }
     };
     observer.decoded = [this](const GPSEventBatch& batch) { _publish(batch); };
+    if (_type == GPSType::passive) {
+        observer.baudProbeStarted = _sinks.onBaudProbeStarted;
+    }
 
-    unsigned baudrate = _config.baudRate ? _config.baudRate : _transport.fixedBaudrate();
     if (_config.baudRate && _transport.fixedBaudrate() && _config.baudRate != _transport.fixedBaudrate()) {
         _state->configurationError = QStringLiteral("Selected baud rate differs from the transport's fixed baud rate");
         qCWarning(GPSDriverLog) << _state->configurationError;
@@ -238,7 +246,11 @@ bool GPSDriver::_configureFamily(const GPSReceiverFamily& family, GPSRuntimeIO i
         }
         _state->configurationError = error;
         _state->consentRequired = _state->runtime->error() == GPSProtocolError::ConsentRequired;
-        qCWarning(GPSDriverLog) << "Driver configuration failed for type" << family.type << error;
+        if (family.type == GPSType::passive && _state->runtime->error() == GPSProtocolError::Cancelled && _transport.isCancelled()) {
+            qCDebug(GPSDriverLog) << "Passive baud scan cancelled";
+        } else {
+            qCWarning(GPSDriverLog) << "Driver configuration failed for type" << family.type << error;
+        }
         _state->runtime.reset();
         return false;
     }
@@ -253,7 +265,15 @@ GPSReceiveResult GPSDriver::receiveOutcome(std::chrono::milliseconds timeout)
     }
     _state->cycle = {};
     _publishExpiredSatellites();
-    const GPSReceiveUpdates decoded = _state->runtime->receive(timeout);
+    GPSReceiveUpdates decoded;
+    if (_state->initialPassiveReports.empty()) {
+        decoded = _state->runtime->receive(timeout);
+    } else if (!_transport.isCancelled() && !_transport.fatalError()) {
+        _state->cycle.activity = true;
+        for (const auto& event : std::exchange(_state->initialPassiveReports, {})) {
+            _dispatch(event);
+        }
+    }
     _publishExpiredSatellites();
     if (_state->runtime->error() != GPSProtocolError::None) {
         return {.error = _state->runtime->error(), .updates = _state->cycle.updates, .detail = _state->runtime->errorDetail()};
@@ -280,8 +300,18 @@ void GPSDriver::_publish(const GPSEventBatch& batch)
         if (_observer.decoded) {
             _observer.decoded(event);
         }
-        std::visit([this](const auto& report) { _handle(report); }, event);
+        if (_state->configuring && _type == GPSType::passive) {
+            // The read that identifies the baud rate can contain the only fix. Deliver it after receiverReady.
+            _state->initialPassiveReports.push_back(event);
+        } else {
+            _dispatch(event);
+        }
     }
+}
+
+void GPSDriver::_dispatch(const GPSProtocolEvent& event)
+{
+    std::visit([this](const auto& report) { _handle(report); }, event);
 }
 
 void GPSDriver::_handle(const GPSIntegrityReport& report)
@@ -345,8 +375,12 @@ void GPSDriver::_handle(const GPSRTCMFrame& report)
 
 void GPSDriver::_handle(const GPSInputProtocol& report)
 {
-    // Satellite counts come from one protocol, as positions do.
+    // The next fix belongs to this protocol even if the previous input's diagnostics are still fresh.
+    _state->integrity = {};
     _state->satellites = {};
+    if (_state->lastSatellites) {
+        _publishSatellites({});
+    }
     if (_sinks.onReceiverDetected) {
         _sinks.onReceiverDetected(report.family);
     }

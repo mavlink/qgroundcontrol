@@ -45,18 +45,25 @@ PositionManager::~PositionManager()
     blockSignals(true);
     // Stop the borrowed backend and drop the receiver binding while the manager is still whole.
     _releaseDevice();
-    if (_receiver) {
-        _receiver->disconnect(this);
+    for (const ReceiverBinding& binding : _receivers) {
+        if (binding.health) {
+            binding.health->disconnect(this);
+        }
     }
 }
 
 void PositionManager::setConfiguration(const Configuration& configuration)
 {
     const SourceMode mode = configuration.sourceMode;
-    if (_shutdown || _configuration == configuration || (mode != SourceMode::Automatic && mode != SourceMode::ReceiverOnly && mode != SourceMode::InternalOnly)) {
+    if (_shutdown || _configuration == configuration || (mode != SourceMode::Automatic && mode != SourceMode::ReceiverOnly && mode != SourceMode::InternalOnly) ||
+        (configuration.receiver != Receiver::Rtk && configuration.receiver != Receiver::Position)) {
         return;
     }
-    _configuration = configuration;
+    const SourceMode previousMode = std::exchange(_configuration, configuration).sourceMode;
+    if (mode == SourceMode::InternalOnly && previousMode == mode) {
+        // Remember the receiver for a later mode change without dropping a stationary device's only fix.
+        return;
+    }
     _receiverUsableSinceMs.reset();
     _recoveryTask.cancel();
     _reselect = true;
@@ -155,41 +162,47 @@ void PositionManager::_setInternalPositionStatus(SourceStatus status)
     _update();
 }
 
-GPSPositionSourceRegistration PositionManager::registerReceiver(GPSSourceHealth* producer, quint64 sessionId)
+GPSPositionSourceRegistration PositionManager::registerReceiver(GPSSourceHealth* producer, quint64 sessionId, Receiver receiver)
 {
-    if (!producer) {
+    if (!producer || (receiver != Receiver::Rtk && receiver != Receiver::Position)) {
         return {};
     }
-    const quint64 token = _setReceiver(producer, sessionId);
+    const quint64 token = _setReceiver(receiver, producer, sessionId);
     // The handle points at this manager only so that it tests true; releasing it retires this binding alone.
-    return GPSPositionSourceRegistration(this, [manager = QPointer<PositionManager>(this), token](const void*) {
+    return GPSPositionSourceRegistration(this, [manager = QPointer<PositionManager>(this), receiver, token](const void*) {
         if (manager) {
-            manager->_retireReceiver(token);
+            manager->_retireReceiver(receiver, token);
         }
     });
 }
 
-quint64 PositionManager::_setReceiver(GPSSourceHealth* producer, quint64 sessionId)
+quint64 PositionManager::_setReceiver(Receiver receiver, GPSSourceHealth* producer, quint64 sessionId)
 {
-    if (_receiver) {
-        _receiver->disconnect(this);
+    ReceiverBinding& binding = _binding(receiver);
+    if (binding.health) {
+        binding.health->disconnect(this);
     }
-    _receiver = producer;
-    _receiverSession = sessionId;
-    // A selectionChanged observer can register another receiver before this call returns.
-    const quint64 token = ++_receiverToken;
+    binding.health = producer;
+    binding.session = sessionId;
+    const quint64 token = ++binding.token;
     if (producer) {
-        connect(producer, &GPSSourceHealth::positionChanged, this, [this]() { _update(SelectedSource::Receiver); });
-        connect(producer, &QObject::destroyed, this, [this]() { _setReceiver(nullptr, 0); });
+        connect(producer, &GPSSourceHealth::positionChanged, this, [this, receiver]() {
+            if (receiver == _configuration.receiver) {
+                _update(SelectedSource::Receiver);
+            }
+        });
+        connect(producer, &QObject::destroyed, this, [this, receiver]() { _setReceiver(receiver, nullptr, 0); });
     }
-    _bindingChanged(SelectedSource::Receiver);
+    if (receiver == _configuration.receiver) {
+        _bindingChanged(SelectedSource::Receiver);
+    }
     return token;
 }
 
-void PositionManager::_retireReceiver(quint64 token)
+void PositionManager::_retireReceiver(Receiver receiver, quint64 token)
 {
-    if (token == _receiverToken) {
-        _setReceiver(nullptr, 0);
+    if (token == _binding(receiver).token) {
+        _setReceiver(receiver, nullptr, 0);
     }
 }
 
@@ -335,7 +348,7 @@ PositionManager::SelectedSource PositionManager::_choose()
     if (_sourceHealth(_selectedKind)) {
         return _selectedKind;
     }
-    return _receiver ? SelectedSource::Receiver : SelectedSource::Internal;
+    return _sourceHealth(SelectedSource::Receiver) ? SelectedSource::Receiver : SelectedSource::Internal;
 }
 
 void PositionManager::_republish()
@@ -393,7 +406,7 @@ void PositionManager::_updateStatus()
 void PositionManager::_emitChanges()
 {
     // Each notified value is recorded before its signal, so a nested update never repeats an older value.
-    const Notified::Selection selection{_selectedSource, _sourceStatus, selectedSourceName()};
+    const Notified::Selection selection{_selectedSource, _sourceStatus, selectedSourceName(), _usingDeviceFallback()};
     if (std::exchange(_notified.selection, selection) != selection) {
         emit selectionChanged();
     }
@@ -436,7 +449,7 @@ std::optional<GPSObservation> PositionManager::_accepted(SelectedSource kind, GP
 {
     const GPSSourceHealth* const health = _sourceHealth(kind);
     auto observation = health ? health->acceptedObservation(use, maximumAge) : std::nullopt;
-    if (observation && kind == SelectedSource::Receiver && _receiverSession != 0 && observation->sessionId != _receiverSession) {
+    if (observation && kind == SelectedSource::Receiver && _receiverSource().session != 0 && observation->sessionId != _receiverSource().session) {
         return std::nullopt;
     }
     return observation;
@@ -446,7 +459,7 @@ GPSSourceHealth* PositionManager::_sourceHealth(SelectedSource kind) const
 {
     switch (kind) {
     case SelectedSource::Receiver:
-        return _receiver.data();
+        return _receiverSource().health.data();
     case SelectedSource::Internal:
         return _device ? _deviceHealth : nullptr;
     case SelectedSource::None:
@@ -461,11 +474,17 @@ QString PositionManager::selectedSourceName() const
     case SelectedSource::None:
         return tr("None");
     case SelectedSource::Receiver:
-        return tr("GNSS receiver");
+        return _configuration.receiver == Receiver::Position ? tr("Position receiver") : tr("GNSS receiver");
     case SelectedSource::Internal:
         return _usingPluginSource ? tr("Plugin positioning") : tr("Internal positioning");
     }
     return {};
+}
+
+bool PositionManager::_usingDeviceFallback() const
+{
+    return _configuration.sourceMode == SourceMode::Automatic && _configuration.receiver == Receiver::Position && _selectedSource == SelectedSource::Internal &&
+        _sourceStatus == SourceStatus::Active;
 }
 
 QString PositionManager::sourceStatusText() const
@@ -482,7 +501,7 @@ QString PositionManager::sourceStatusText() const
     case SourceStatus::WaitingForFix:
         return tr("Waiting for a position fix");
     case SourceStatus::Active:
-        return tr("Position is usable");
+        return _usingDeviceFallback() ? tr("Using this device until the position receiver has a stable fix") : tr("Position is usable");
     case SourceStatus::Stale:
         return tr("Position data is stale");
     case SourceStatus::InvalidFix:

@@ -347,7 +347,7 @@ void GPSReceiverConnectionPolicyTest::_connectConfiguredValidationErrors_data()
         QTest::newRow(reason) << QString::fromLatin1(reason);
     }
 #ifndef QGC_NO_SERIAL_LINK
-    for (const auto* reason : {"serial-empty", "serial-missing", "serial-bootloader", "invalid-baud", "passive-auto-baud"}) {
+    for (const auto* reason : {"serial-empty", "serial-missing", "serial-bootloader", "invalid-baud"}) {
         QTest::newRow(reason) << QString::fromLatin1(reason);
     }
 #endif
@@ -389,10 +389,6 @@ void GPSReceiverConnectionPolicyTest::_connectConfiguredValidationErrors()
         inventory.first().bootloader = true;
     } else if (reason == QStringLiteral("invalid-baud")) {
         configuration.serialBaudRate = 1000;
-    } else if (reason == QStringLiteral("passive-auto-baud")) {
-        configuration = savedSerialConfiguration(false);
-        configuration.serialBaudRate = 0;
-        inventory = {serialPort(configuration.serialDevice)};
     }
     PolicyHarness harness(configuration, inventory);
 #endif
@@ -807,16 +803,22 @@ void GPSReceiverConnectionPolicyTest::_disconnectPausesAutomaticConnection()
 void GPSReceiverConnectionPolicyTest::_savedSerialWaitsForReturningPort_data()
 {
     QTest::addColumn<bool>("autoConnect");
-    QTest::newRow("connect-automatically") << true;
-    QTest::newRow("manual-only") << false;
+    QTest::addColumn<uint>("baud");
+    QTest::newRow("connect-automatically") << true << 4800U;
+    QTest::newRow("manual-only") << false << 4800U;
+    // Without a rate, the session of a passive receiver listens for it.
+    QTest::newRow("listens-for-baud-rate") << true << 0U;
 }
 
 void GPSReceiverConnectionPolicyTest::_savedSerialWaitsForReturningPort()
 {
     QFETCH(bool, autoConnect);
+    QFETCH(uint, baud);
     const QString device = QStringLiteral("/test/saved");
     const QList<SerialPortManager::Port> present{serialPort(QStringLiteral("/test/other")), serialPort(device)};
-    PolicyHarness harness(savedSerialConfiguration(autoConnect));
+    auto configuration = savedSerialConfiguration(autoConnect);
+    configuration.serialBaudRate = baud;
+    PolicyHarness harness(configuration);
     GPSReceiver& receiver = harness.receiver;
 
     // At startup the absent receiver is waited for.
@@ -842,7 +844,7 @@ void GPSReceiverConnectionPolicyTest::_savedSerialWaitsForReturningPort()
     QVERIFY(harness.ports.isPortReserved(device));
     QVERIFY(!harness.ports.isPortReserved(QStringLiteral("/test/other")));
     QCOMPARE(harness.worker()->type(), GPSType::passive);
-    QCOMPARE(harness.worker()->capturedConfig().baudRate, 4800U);
+    QCOMPARE(harness.worker()->capturedConfig().baudRate, baud);
     QVERIFY(!harness.worker()->capturedConfig().allowPersistentChanges);
     harness.worker()->ready();
     QVERIFY(receiver.errorMessage().isEmpty());

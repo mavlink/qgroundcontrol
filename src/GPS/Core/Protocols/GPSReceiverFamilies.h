@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <chrono>
 #include <span>
 
 #include <QtCore/QLoggingCategory>
@@ -33,6 +35,13 @@ extern const GPSReceiverFamily FAMILY;
 /// Read-only input from a receiver configured elsewhere: standard NMEA, u-blox UBX or Septentrio SBF, whichever the
 /// receiver sends, and RTCM3. Configuration only sets the local link's baud rate and never sends a receiver command.
 namespace Passive {
+
+inline constexpr std::chrono::milliseconds SOURCE_TIMEOUT{3000};
+// Try common USB, NMEA and u-blox rates first.
+inline constexpr std::array<unsigned, 9> LISTEN_RATES{115200, 9600, 38400, 4800, 57600, 19200, 230400, 460800, 921600};
+// Allow a two-second reporting interval plus one complete NMEA sentence at 4800 baud.
+inline constexpr std::chrono::milliseconds LISTEN_WINDOW{2200};
+inline constexpr auto LISTEN_BUDGET = LISTEN_WINDOW * static_cast<int>(LISTEN_RATES.size());
 
 extern const GPSReceiverFamily FAMILY;
 

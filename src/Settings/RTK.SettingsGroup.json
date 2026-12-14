@@ -80,7 +80,7 @@
         {
             "name": "gcsPositionSource",
             "shortDesc": "GCS position source",
-            "longDesc": "Source of the ground station position. Best available uses the connected GNSS receiver, then this device, and switches when the preferred source loses its fix.",
+            "longDesc": "Source of the ground station position. Best available prefers a usable receiver fix and falls back to this device. When a separate position receiver is enabled, only that receiver can supply the GNSS fix.",
             "type": "uint32",
             "enumStrings": "Best available,GNSS receiver,This device",
             "enumValues": "0,1,2",
@@ -99,7 +99,7 @@
         {
             "name": "serialBaudRate",
             "shortDesc": "Baud rate",
-            "longDesc": "Serial rate for an explicitly selected receiver. Auto (0) lets configurable receivers detect the rate; passive input requires the rate already configured on the receiver.",
+            "longDesc": "Serial rate for an explicitly selected receiver. Auto (0) probes a configured base or listens for passive input at common rates without sending commands.",
             "type": "uint32",
             "default": 115200,
             "min": 0,

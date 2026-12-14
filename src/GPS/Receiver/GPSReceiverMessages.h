@@ -22,7 +22,7 @@ namespace GPSReceiverMessages {
 
 /// Why a passive receiver delivers no position, for the protocol @a detected in its output; empty when positions
 /// arrive, or when forwarding is all a corrections-only receiver needs to do.
-[[nodiscard]] QString inputProblem(GPSInputProblem problem, std::optional<GPSType> detected, const QString& endpoint, bool forwardingCorrections);
+[[nodiscard]] QString inputProblem(GPSInputProblem problem, std::optional<GPSType> detected, const QString& endpoint, bool forwardingCorrections, bool positionOnly);
 
 /// An output overflow does not identify which messages were dropped.
 [[nodiscard]] QString outputOverflow(bool correctionsEnabled, bool compactObservations);

@@ -95,12 +95,13 @@ private:
     void _setSurvey(const GPSSurveyReport& report);
     void _setSatellites(int inView, int used);
     void _setSolution(GPSFixQuality fixType, const GPSIntegrityReport& integrity);
-    /// Clears the fix, satellites, and integrity of a receiver that stopped reporting position.
+    /// Immediately retire the fix, satellites and integrity of a stale or replaced input.
     void _clearSolution();
     /// Restores the status of no receiver.
     void _reset();
 
     void _setConfigured(const GPSBaseStationConfig::SurveyIn& targets);
+    void _publish(quint64 generation, std::initializer_list<Fact*> facts);
     void _publishSurvey(quint64 generation);
 
     void _update(quint64 generation, Fact& fact, const QVariant& value);

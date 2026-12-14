@@ -61,6 +61,12 @@ bool GPSEvidenceTransport::setBaudrate(unsigned baudrate)
     return _transport.setBaudrate(baudrate);
 }
 
+bool GPSEvidenceTransport::discardInput()
+{
+    _incoming.clear();
+    return _transport.discardInput();
+}
+
 GPSReadResult GPSEvidenceTransport::read(std::span<uint8_t> buffer, std::chrono::milliseconds timeout)
 {
     const auto result = _transport.read(buffer, timeout);

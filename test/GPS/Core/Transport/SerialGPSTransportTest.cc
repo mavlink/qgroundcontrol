@@ -7,12 +7,16 @@
 #include <cstdint>
 #include <semaphore>
 #include <thread>
+#include <utility>
 
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QTimer>
 
 #include "GPSCancellation.h"
+#include "GPSDriver.h"
+#include "GPSReceiverFamilies.h"
+#include "Protocols/Support/ProtocolTestPackets.h"
 #include "SerialGPSTransport.h"
 #include "Transport/Support/PseudoTerminal.h"
 
@@ -212,6 +216,54 @@ void SerialGPSTransportTest::_consecutiveWrites()
     QVERIFY(!transport.fatalError());
 #else
     QSKIP("Serial write integration requires a Linux pseudo-terminal");
+#endif
+}
+
+void SerialGPSTransportTest::_passiveBufferedInput_data()
+{
+    QTest::addColumn<unsigned>("baudRate");
+    QTest::addColumn<int>("used");
+    QTest::newRow("scan-discards-old-rate") << 0U << 12;
+    QTest::newRow("fixed-rate-keeps-first-fix") << 9600U << 8;
+}
+
+void SerialGPSTransportTest::_passiveBufferedInput()
+{
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    QFETCH(unsigned, baudRate);
+    QFETCH(int, used);
+    PseudoTerminal terminal;
+    QVERIFY(terminal.isValid());
+    GPSCancelSource stop;
+    SerialGPSTransport transport(terminal.slavePath(), stop.token());
+    QCOMPARE(transport.open().status, GPSOpenStatus::Opened);
+    const auto sendFix = [&terminal](const QByteArray& fix) { QCOMPARE(::write(terminal.masterHandle(), fix.constData(), fix.size()), fix.size()); };
+    // The port opens at 9600. An old frame is already waiting when the first probe changes to 115200.
+    sendFix(nmeaBytes("GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,"));
+    QList<unsigned> probed;
+    QList<int> counts;
+    GPSDriverSinks sinks;
+    sinks.onBaudProbeStarted = [&](unsigned baud, unsigned index, unsigned) {
+        probed.append(baud);
+        if (index == 2) {
+            sendFix(nmeaBytes("GPGGA,123520,4807.038,N,01131.000,E,1,12,0.9,545.4,M,46.9,M,,"));
+        } else if (index > 2) {
+            stop.cancel();
+        }
+    };
+    sinks.onSatelliteInfo = [&](const auto& report) { counts.append(report.used.value_or(-1)); };
+    GPSDriver driver(GPSType::passive, transport, {.baudRate = baudRate}, std::move(sinks));
+    QVERIFY(driver.configure());
+    if (baudRate == 0) {
+        QCOMPARE(probed, QList<unsigned>({Passive::LISTEN_RATES[0], Passive::LISTEN_RATES[1]}));
+    } else {
+        QVERIFY(probed.isEmpty());
+    }
+    QCOMPARE(driver.receiveOutcome(TestTimeout::shortDuration()).liveness, GPSReceiveLiveness::Data);
+    QCOMPARE(counts, QList<int>{used});
+    QVERIFY(terminal.readAvailable().isEmpty());
+#else
+    QSKIP("Serial input buffering requires a Linux pseudo-terminal");
 #endif
 }
 
