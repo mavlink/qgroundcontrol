@@ -39,6 +39,8 @@ Row {
         height: root._diameter
         radius: root._diameter / 2
         color: modeMouseArea.pressed ? qgcPal.accent : qgcPal.windowCard
+        border.width: 1
+        border.color: qgcPal.textSecondary
 
         QGCLabel {
             anchors.centerIn: parent
@@ -65,6 +67,8 @@ Row {
         height: root._diameter
         radius: root._diameter / 2
         color: compassMouseArea.pressed ? qgcPal.accent : qgcPal.windowCard
+        border.width: 1
+        border.color: qgcPal.textSecondary
 
         // The face tilts with the camera like Google Earth, foreshortening
         // the needle as the view moves off top-down

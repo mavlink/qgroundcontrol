@@ -11,6 +11,7 @@
 #include <QtCore/QMetaObject>
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QSize>
 #include <QtCore/QTemporaryDir>
@@ -457,6 +458,26 @@ void PlanPanelUITest::_testEmptyPlanStartsOnPlanTab()
     QCOMPARE(_currentTab(), QStringLiteral("plan"));
     QVERIFY(restoreValidValue(homeAltitude, validHomeAltitude));
 
+    Vehicle* const vehicle = _planMasterController()->managerVehicle();
+    QGeoCoordinate vehicleHome = _missionController()->plannedHomePosition();
+    vehicleHome.setAltitude(488.0);
+    vehicle->_setHomePosition(vehicleHome);
+    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
+    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
+    vehicle->_setUnderway(true);
+    QVERIFY(QMetaObject::invokeMethod(settingsItem, "_terrainHeightsReceived", Q_ARG(TerrainHeights, TerrainHeights())));
+    QVERIFY(settingsItem->property("terrainQueryFailed").toBool());
+    verifyVisibility(QStringLiteral("planPanel_homeAltitude"), false, QStringLiteral("vehicle home altitude is not editable"));
+    QObject* const altitudeFact = settingsItem->property("plannedHomePositionAltitude").value<QObject*>();
+    QVERIFY(altitudeFact);
+    QCOMPARE(altitudeFact->property("rawValue").toDouble(), 488.0);
+    QQuickItem* const homeStatus = findVisibleItem(_rootItem, QLatin1String(kHomeStatus), 0);
+    QVERIFY(homeStatus);
+    const QString altitude = altitudeFact->property("valueString").toString();
+    QVERIFY(!altitude.isEmpty());
+    QVERIFY(homeStatus->property("text").toString().contains(altitude));
+    vehicle->_setUnderway(false);
+
     // Choosing no template starts manual mission editing
     QVERIFY2(clickButton(QStringLiteral("planCreator_No Template")), "Failed to click No Template");
     QVERIFY2(waitForCondition([&] { return _currentTab() == QStringLiteral("mission"); }, 2000, QStringLiteral("mission")), "No Template did not open the Mission tab");
@@ -761,6 +782,23 @@ void PlanPanelUITest::_testIncompleteItemsAreFlagged()
                  2000, QStringLiteral("summary counts incomplete")),
              "Mission summary does not report the incomplete item");
     verifyVisibility(QStringLiteral("planPanel_tabBadge_mission"), true, QStringLiteral("mission tab warning badge"));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    auto* const survey = qobject_cast<TransectStyleComplexItem*>(complexItem);
+    QVERIFY(survey);
+    survey->setWizardMode(false);
+    survey->cameraCalc()->setDistanceMode(QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain);
+    setSquareArea(survey->surveyAreaPolygon(), QGeoCoordinate(47.3977, 8.5455), 200);
+    QCOMPARE(survey->readyForSaveState(), VisualMissionItem::NotReadyForSaveTerrain);
+    QQuickItem* const row = findVisibleItem(_rootItem, rowObjectName(sequenceNumber), 0);
+    QVERIFY(row);
+    QVERIFY(!row->property("_ready").toBool());
+    survey->cameraCalc()->setDistanceMode(QGroundControlQmlGlobal::AltitudeFrameRelative);
+    QCOMPARE(survey->readyForSaveState(), VisualMissionItem::ReadyForSave);
+    QVERIFY(row->property("_ready").toBool());
+    verifyVisibility(QStringLiteral("planPanel_tabBadge_mission"), false, QStringLiteral("terrain warning cleared"));
 }
 
 void PlanPanelUITest::_testDrillInShowsListOrInspector()
@@ -1124,22 +1162,28 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem_data()
     QTest::addColumn<bool>("dragCurrentItem");
     QTest::addColumn<QString>("tab");
     QTest::addColumn<int>("modifier");
+    QTest::addColumn<bool>("vehicleHome");
 
-    QTest::newRow("current item moves") << QStringLiteral("item") << true << QStringLiteral("mission") << int(Qt::NoModifier);
-    QTest::newRow("other item pans the map") << QStringLiteral("item") << false << QStringLiteral("mission") << int(Qt::NoModifier);
-    QTest::newRow("current item off the mission layer pans the map") << QStringLiteral("item") << true << QStringLiteral("fence") << int(Qt::NoModifier);
-    QTest::newRow("shift drag of the current item orbits the map") << QStringLiteral("item") << true << QStringLiteral("mission") << int(Qt::ShiftModifier);
-    QTest::newRow("control drag of the current item looks around") << QStringLiteral("item") << true << QStringLiteral("mission") << int(Qt::ControlModifier);
-    QTest::newRow("selected home moves") << QStringLiteral("home") << true << QStringLiteral("mission") << int(Qt::NoModifier);
-    QTest::newRow("unselected home pans the map") << QStringLiteral("home") << false << QStringLiteral("mission") << int(Qt::NoModifier);
+    QTest::newRow("current item moves") << QStringLiteral("item") << true << QStringLiteral("mission") << int(Qt::NoModifier) << false;
+    QTest::newRow("other item pans the map") << QStringLiteral("item") << false << QStringLiteral("mission") << int(Qt::NoModifier) << false;
+    QTest::newRow("current item off the mission layer pans the map") << QStringLiteral("item") << true << QStringLiteral("fence") << int(Qt::NoModifier) << false;
+    QTest::newRow("shift drag of the current item orbits the map") << QStringLiteral("item") << true << QStringLiteral("mission") << int(Qt::ShiftModifier) << false;
+    QTest::newRow("control drag of the current item looks around") << QStringLiteral("item") << true << QStringLiteral("mission") << int(Qt::ControlModifier) << false;
+    QTest::newRow("selected home moves") << QStringLiteral("home") << true << QStringLiteral("mission") << int(Qt::NoModifier) << false;
+    QTest::newRow("unselected home pans the map") << QStringLiteral("home") << false << QStringLiteral("mission") << int(Qt::NoModifier) << false;
     // Home is placed on the Plan tab, where no item is selected on the map
-    QTest::newRow("home on the plan layer moves") << QStringLiteral("home") << false << QStringLiteral("plan") << int(Qt::NoModifier);
+    QTest::newRow("home on the plan layer moves") << QStringLiteral("home") << false << QStringLiteral("plan") << int(Qt::NoModifier) << false;
     // An ArduCopter takeoff climbs over the launch position and has no coordinate of its own
-    QTest::newRow("selected takeoff without a coordinate moves the launch position") << QStringLiteral("launchTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier);
+    QTest::newRow("selected takeoff without a coordinate moves the launch position")
+        << QStringLiteral("launchTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier) << false;
     // A fixed wing takeoff is its climb out point, away from the launch position that the home marker shows
-    QTest::newRow("home moves while a takeoff away from it is selected") << QStringLiteral("homeAwayFromTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier);
+    QTest::newRow("home moves while a takeoff away from it is selected")
+        << QStringLiteral("homeAwayFromTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier) << false;
     // The takeoff marker moves both
-    QTest::newRow("home under the selected takeoff pans the map") << QStringLiteral("homeUnderTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier);
+    QTest::newRow("home under the selected takeoff pans the map") << QStringLiteral("homeUnderTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier) << false;
+    QTest::newRow("vehicle home on plan layer pans the map") << QStringLiteral("home") << false << QStringLiteral("plan") << int(Qt::NoModifier) << true;
+    QTest::newRow("vehicle home selected on mission layer pans the map") << QStringLiteral("home") << true << QStringLiteral("mission") << int(Qt::NoModifier) << true;
+    QTest::newRow("vehicle-linked takeoff pans the map") << QStringLiteral("linkedTakeoff") << true << QStringLiteral("mission") << int(Qt::NoModifier) << true;
 }
 
 void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
@@ -1148,6 +1192,7 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
     QFETCH(bool, dragCurrentItem);
     QFETCH(QString, tab);
     QFETCH(int, modifier);
+    QFETCH(bool, vehicleHome);
     const auto modifiers = Qt::KeyboardModifiers(modifier);
     const bool homeAwayFromTakeoff = marker == QStringLiteral("homeAwayFromTakeoff");
     const bool homeUnderTakeoff = marker == QStringLiteral("homeUnderTakeoff");
@@ -1155,8 +1200,9 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
     const bool takeoffSelected = homeAwayFromTakeoff || homeUnderTakeoff;
     const bool homeMarker = (marker == QStringLiteral("home")) || takeoffSelected;
     const bool launchTakeoff = marker == QStringLiteral("launchTakeoff");
+    const bool linkedTakeoff = marker == QStringLiteral("linkedTakeoff");
     const bool homeOnPlanLayer = homeMarker && (tab == QStringLiteral("plan"));
-    const bool expectMove = (homeOnPlanLayer || (dragCurrentItem && (tab == QStringLiteral("mission")))) && !modifiers && !homeUnderTakeoff;
+    const bool expectMove = (homeOnPlanLayer || (dragCurrentItem && (tab == QStringLiteral("mission")))) && !modifiers && !homeUnderTakeoff && !vehicleHome;
 
     if (launchTakeoff && !apmFirmwareSupported()) {
         QSKIP("ArduPilot firmware support is not built");
@@ -1189,7 +1235,7 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
     VisualMissionItem* target = controller->currentPlanViewItem();
     if (homeMarker) {
         target = controller->visualItems()->value<VisualMissionItem*>(0);
-    } else if (launchTakeoff) {
+    } else if (launchTakeoff || linkedTakeoff) {
         target = controller->visualItems()->value<VisualMissionItem*>(1);
     } else if (!dragCurrentItem) {
         target = controller->visualItems()->value<VisualMissionItem*>(itemCount - 2);
@@ -1230,6 +1276,21 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
     QVERIFY(homeAltitudeFact);
     homeAltitudeFact->setRawValue(homeAltitudeBefore);
     QCOMPARE(controller->plannedHomePosition().altitude(), homeAltitudeBefore);
+
+    Vehicle* const vehicle = _planMasterController()->managerVehicle();
+    const auto underwayGuard = qScopeGuard([vehicle, vehicleHome] {
+        if (vehicleHome) {
+            vehicle->_setUnderway(false);
+        }
+    });
+    if (vehicleHome) {
+        QGeoCoordinate home = controller->plannedHomePosition();
+        vehicle->_setHomePosition(home);
+        ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
+        ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
+        vehicle->_setUnderway(true);
+        QVERIFY(controller->homePositionFromVehicle());
+    }
 
     const QGeoCoordinate before = markerCoordinate();
     const double altitudeBefore = target->property("amslEntryAlt").toDouble();
@@ -1287,6 +1348,21 @@ void PlanPanelUITest::_testGeoMapMarkerDragMovesOnlyTheCurrentItem()
         QVERIFY2(!controller->dirty(), "A drag that moved nothing marked the plan as changed");
     }
     QCOMPARE(controller->visualItems()->count(), itemCount);
+
+    if (vehicleHome) {
+        vehicle->_setUnderway(false);
+        QVERIFY(!controller->homePositionFromVehicle());
+        const QGeoCoordinate unlockedBefore = markerCoordinate();
+        QPoint unlockedPress = windowPoint(unlockedBefore);
+        if (homeMarker) {
+            QQuickItem* const pin = findVisibleItem(_rootItem, QLatin1String(kHomeMarker));
+            QVERIFY(pin);
+            unlockedPress = pin->mapToScene(QPointF(pin->width() / 2, pin->height() * kHomeMarkerHeadFractionY)).toPoint();
+        }
+        dragMouse(unlockedPress, unlockedPress + delta, Qt::LeftButton);
+        QVERIFY2(waitForCondition([&] { return markerCoordinate().distanceTo(unlockedBefore) > 1.0; }, 2000, QStringLiteral("unlocked item moved")),
+                 "Home or takeoff remained locked after the vehicle stopped");
+    }
 }
 
 void PlanPanelUITest::_testGeoMapLandingPatternDragMovesLandingAndTurnsApproach_data()
@@ -4588,6 +4664,52 @@ void PlanPanelUITest::_testVehicleClassComboChangesToolStrip()
     verifyVisibility(QLatin1String(kTakeoffButton), takeoffVisible, QStringLiteral("takeoff after changing vehicle"));
 }
 
+void PlanPanelUITest::_testVehicleChoiceMatchesWholePlan()
+{
+    _startPlanPanel();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    PlanMasterController* const plan = _planMasterController();
+    QVERIFY(plan);
+    const QGeoCoordinate center(47.3977, 8.5456);
+    Fact* const vehicleClass = SettingsManager::instance()->appSettings()->offlineEditingVehicleClass();
+    const QVariant savedVehicleClass = vehicleClass->rawValue();
+    const auto restoreGuard = qScopeGuard([=] { vehicleClass->setRawValue(savedVehicleClass); });
+    const auto verifySelection = [this](bool editable) {
+        verifyVisibility(QStringLiteral("planPanel_firmwareCombo"), editable, QStringLiteral("firmware choice"));
+        verifyVisibility(QStringLiteral("planPanel_vehicleTypeCombo"), editable, QStringLiteral("vehicle choice"));
+        verifyVisibility(QStringLiteral("planPanel_firmwareLabel"), !editable, QStringLiteral("firmware label"));
+        verifyVisibility(QStringLiteral("planPanel_vehicleTypeLabel"), !editable, QStringLiteral("vehicle label"));
+    };
+    verifySelection(true);
+    for (const QString& element : {QStringLiteral("fence"), QStringLiteral("return"), QStringLiteral("rally")}) {
+        if (element == QStringLiteral("fence")) {
+            plan->geoFenceController()->addInclusionCircle(center.atDistanceAndAzimuth(200, 315), center.atDistanceAndAzimuth(200, 135));
+        } else if (element == QStringLiteral("return")) {
+            plan->geoFenceController()->setBreachReturnPoint(center);
+        } else {
+            plan->rallyPointController()->addPoint(center);
+        }
+        verifySelection(false);
+        verifyEnabled(QStringLiteral("planToolbar_saveButton"), true, QStringLiteral("save whole plan"));
+        vehicleClass->setRawValue(QGCMAVLink::vehicleClass(plan->controllerVehicle()->vehicleType()) == QGCMAVLink::VehicleClassFixedWing
+                                      ? QGCMAVLink::VehicleClassMultiRotor
+                                      : QGCMAVLink::VehicleClassFixedWing);
+        verifyText(QStringLiteral("planPanel_vehicleTypeLabel"), plan->controllerVehicle()->vehicleTypeString(), QStringLiteral("locked plan type"));
+        if (QTest::currentTestFailed()) {
+            return;
+        }
+        plan->removeAll();
+        verifySelection(true);
+        verifyEnabled(QStringLiteral("planToolbar_saveButton"), false, QStringLiteral("empty plan cannot be saved"));
+        if (QTest::currentTestFailed()) {
+            return;
+        }
+    }
+}
+
 void PlanPanelUITest::_testComplexItemEditorFitsInspector()
 {
     _startPlanPanel();
@@ -4749,6 +4871,16 @@ void PlanPanelUITest::_testConnectedVehicleFixesVehicleChoiceAndEnablesVehicleAc
                 return;
             }
 
+            PlanMasterController* const plan = _planMasterController();
+            QVERIFY(plan);
+            QTRY_VERIFY_WITH_TIMEOUT(!plan->syncInProgress(), TestTimeout::longMs());
+            plan->geoFenceController()->setBreachReturnPoint(QGeoCoordinate(47.3977, 8.5456, 50.0));
+            verifyEnabled(QStringLiteral("planToolbar_uploadButton"), true, QStringLiteral("upload breach return point"));
+            if (QTest::currentTestFailed()) {
+                return;
+            }
+            plan->geoFenceController()->setBreachReturnPoint(QGeoCoordinate());
+
             _buildMission(1);
             if (QTest::currentTestFailed()) {
                 return;
@@ -4775,6 +4907,58 @@ void PlanPanelUITest::_testConnectedVehicleFixesVehicleChoiceAndEnablesVehicleAc
             QVERIFY2(waitForCondition([&] { return item->coordinate().distanceTo(vehicle->coordinate()) < 1.0; }, 2000, QStringLiteral("item moved")),
                      "Move to vehicle did not move the inspected item");
         });
+}
+
+void PlanPanelUITest::_testVehicleConnectionKeepsPlanUntilDownload()
+{
+    _startPlanPanel();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    _buildMission(1);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    PlanMasterController* const plan = _planMasterController();
+    MissionController* const mission = _missionController();
+    QVERIFY(plan && mission);
+    const int originalCount = mission->visualItems()->count();
+    const QGeoCoordinate originalWaypoint = mission->visualItems()->value<VisualMissionItem*>(originalCount - 1)->coordinate();
+    QVERIFY(plan->dirtyForSave());
+
+    Vehicle* vehicle = nullptr;
+    QPointer<MockLink> link = connectMockLinkAndWaitReady([] { return MockLink::startPX4MockLinkWithMission(); }, vehicle);
+    QVERIFY(link && vehicle);
+    const auto disconnect = qScopeGuard([this, &link] { disconnectMockLink(link); });
+    QTRY_VERIFY_WITH_TIMEOUT(vehicle->initialPlanRequestComplete(), TestTimeout::longMs());
+    QTRY_VERIFY_WITH_TIMEOUT(!plan->syncInProgress(), TestTimeout::longMs());
+    QVERIFY(!dialogVisible(QStringLiteral("Plan View")));
+    QCOMPARE(mission->visualItems()->count(), originalCount);
+    QCOMPARE(mission->visualItems()->value<VisualMissionItem*>(originalCount - 1)->coordinate(), originalWaypoint);
+    QVERIFY(plan->dirtyForSave());
+
+    const auto openDownload = [this] { return clickButton(QStringLiteral("planToolbar_hamburgerButton")) && clickButton(QStringLiteral("planToolbar_downloadButton")); };
+    QVERIFY(openDownload());
+    QVERIFY(waitForDialog(QStringLiteral("Download"), TestTimeout::mediumMs()));
+    QVERIFY(rejectDialog());
+    QCOMPARE(mission->visualItems()->count(), originalCount);
+    QCOMPARE(mission->visualItems()->value<VisualMissionItem*>(originalCount - 1)->coordinate(), originalWaypoint);
+    QVERIFY(plan->dirtyForSave());
+
+    QVERIFY(openDownload());
+    QVERIFY(waitForDialog(QStringLiteral("Download"), TestTimeout::mediumMs()));
+    QVERIFY(acceptDialog());
+    QTRY_VERIFY_WITH_TIMEOUT(!plan->syncInProgress() && !plan->dirtyForSave(), TestTimeout::longMs());
+    QCOMPARE(mission->visualItems()->count(), 4);
+    const auto* const downloadedWaypoint = mission->visualItems()->value<SimpleMissionItem*>(2);
+    QVERIFY(downloadedWaypoint);
+    QCOMPARE(downloadedWaypoint->command(), MAV_CMD_NAV_WAYPOINT);
+    QVERIFY(downloadedWaypoint->coordinate().distanceTo(originalWaypoint) > 1.0);
+
+    disconnectMockLink(link);
+    link.clear();
+    QVERIFY(!dialogVisible(QStringLiteral("Plan View")));
+    QVERIFY(mission->containsItems());
 }
 
 PlanMasterController* PlanPanelUITest::_planMasterController()

@@ -51,6 +51,7 @@ public:
     Q_PROPERTY(Vehicle*            managerVehicle             READ   managerVehicle                                                 NOTIFY managerVehicleChanged)  ///< Either active vehicle or _controllerVehicle if no active vehicle
     Q_PROPERTY(bool                offline                    READ   offline                                                        NOTIFY offlineChanged)  ///< true: controller is not connected to an active vehicle
     Q_PROPERTY(bool                containsItems              READ   containsItems                                                  NOTIFY containsItemsChanged)  ///< true: Elemement is non-empty
+    Q_PROPERTY(bool                empty                      READ   isEmpty                                                        NOTIFY emptyChanged)
     Q_PROPERTY(bool                showCreateFromTemplate     READ   showCreateFromTemplate                                         NOTIFY showCreateFromTemplateChanged)  ///< true: No plan items and not in manual-creation mode; UI should show "create new plan" template selection
     Q_PROPERTY(bool                syncInProgress             READ   syncInProgress                                                 NOTIFY syncInProgressChanged)  ///< true: Information is currently being saved/sent, false: no active save/send in progress
     Q_PROPERTY(bool                dirtyForSave               READ   dirtyForSave                                                   NOTIFY dirtyForSaveChanged)  ///< true: Unsaved changes to disk are present, false: no changes since last save to disk
@@ -73,9 +74,6 @@ public:
     /// a nightmare of circular header dependency problems.
     Q_INVOKABLE int readyForSaveState(void) const;
 
-    /// Replaces any current plan with the plan from the manager vehicle even if offline.
-    Q_INVOKABLE void showPlanFromManagerVehicle(void);
-
     /// Sends a plan to the specified file
     ///     @param[in] vehicle Vehicle we are sending a plan to
     ///     @param[in] filename Plan file to load
@@ -97,9 +95,11 @@ public:
 
     bool offline(void) const { return _offline; }
     bool containsItems(void) const;
-    bool showCreateFromTemplate(void) const { return !containsItems() && !_userSelectedManualCreation; }
+    bool showCreateFromTemplate(void) const { return isEmpty() && !_userSelectedManualCreation; }
     bool syncInProgress(void) const;
+    bool initialPlanLoadPending(void) const { return _loadSequence == SyncSequence::InitialPlanLoad; }
     bool dirtyForSave(void) const { return _dirtyForSave; }
+    bool hasUnsavedChanges(void) const { return _dirtyForSave || _elementControllersDirty(); }
     bool dirtyForUpload(void) const { return _dirtyForUpload; }
     QString fileExtension(void) const;
     QString kmlFileExtension(void) const;
@@ -127,6 +127,7 @@ public:
 
 signals:
     void containsItemsChanged();
+    void emptyChanged();
     void showCreateFromTemplateChanged();
     void syncInProgressChanged(void);
     void dirtyForSaveChanged(bool dirtyForSave);
@@ -135,7 +136,6 @@ signals:
     void currentPlanFileChanged(void);
     void planCreatorsChanged(QmlObjectListModel* planCreators);
     void managerVehicleChanged(Vehicle* managerVehicle);
-    void promptForPlanUsageOnVehicleChange(void);
     void userSelectedManualCreationChanged();
 
 private slots:
@@ -143,12 +143,13 @@ private slots:
     void _loadMissionComplete(void);
     void _loadGeoFenceComplete(void);
     void _loadRallyPointsComplete(void);
-    void _sendMissionComplete(void);
-    void _sendGeoFenceComplete(void);
-    void _sendRallyPointsComplete(void);
+    void _sendMissionComplete(bool error = false);
+    void _sendGeoFenceComplete(bool error = false);
+    void _sendRallyPointsComplete(bool error = false);
     void _updateOverallDirty(void);
     void _updateShowCreateFromTemplate(void);
     void _updatePlanCreatorsList(void);
+    void _updateFirmwareVehicleTypeTracking(void);
 
 private:
     /// Sequences the explicit loadFromVehicle/sendToVehicle chains: Mission -> GeoFence -> RallyPoints.
@@ -171,6 +172,7 @@ private:
     void _setDirtyForSave(bool dirtyForSave);
     void _setDirtyForUpload(bool dirtyForUpload);
     void _setDirtyStates(bool dirtyForSave, bool dirtyForUpload);
+    bool _elementControllersDirty(void) const;
     void _clearElementDirtyStates();
     void _clearCurrentPlanFile();
     bool _loadPlanJson(const QByteArray& bytes, QString& errorString);
@@ -195,8 +197,15 @@ private:
     bool _deleteWhenSendCompleted = false;
     bool _dirtyForSave = false;
     bool _dirtyForUpload = false;
+    bool _uploadEdited = false;
+    bool _uploadFailed = false;
+    bool _downloadEdited = false;
+    bool _downloadHomeEdited = false;
+    bool _userSetHomePosition = false;
     bool _showCreateFromTemplate = true;
     bool _suppressOverallDirtyUpdate = false;
+    bool _useOfflineEditingSettings = true;
+    bool _loadingFromFile = false;
     QmlObjectListModel* _planCreators = nullptr;
     QGCMAVLinkTypes::VehicleClass_t _planCreatorsVehicleClass = -1;
     bool _userSelectedManualCreation = false;

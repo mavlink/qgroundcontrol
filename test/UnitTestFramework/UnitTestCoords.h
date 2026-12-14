@@ -7,6 +7,15 @@
 #include <QtPositioning/QGeoCoordinate>
 #include <QtTest/QTest>
 
+namespace QTest {
+
+inline bool coordsWithinTolerance(const QGeoCoordinate& actual, const QGeoCoordinate& expected, double toleranceMeters)
+{
+    return actual.isValid() && expected.isValid() && actual.distanceTo(expected) <= toleranceMeters;
+}
+
+}  // namespace QTest
+
 /// Compare two QGeoCoordinates with meter tolerance (default 1.0m)
 #define QCOMPARE_COORDS(actual, expected, ...)                                                          \
     do {                                                                                                \
@@ -19,8 +28,9 @@
     } while (false)
 
 /// Verify coordinates are equal within tolerance (less verbose than QCOMPARE_COORDS)
-#define QVERIFY_COORDS_NEAR(actual, expected, toleranceMeters) \
-    QVERIFY2((actual).distanceTo(expected) <= (toleranceMeters), qPrintable(QString("Coordinates differ by %1m").arg((actual).distanceTo(expected))))
+#define QVERIFY_COORDS_NEAR(actual, expected, toleranceMeters)                      \
+    QVERIFY2(QTest::coordsWithinTolerance((actual), (expected), (toleranceMeters)), \
+             qPrintable(QString("Invalid coordinates or coordinates differ by %1m").arg((actual).distanceTo(expected))))
 
 namespace QTest {
 
@@ -28,10 +38,10 @@ inline bool compareCoords(const QGeoCoordinate& actual, const QGeoCoordinate& ex
 {
     const double tolerance = (toleranceMeters > 0.0) ? toleranceMeters : 1.0;
     const double distance = actual.distanceTo(expected);
-    if (distance > tolerance) {
+    if (!coordsWithinTolerance(actual, expected, tolerance)) {
         outMessage =
             QStringLiteral(
-                "Coordinates differ by %1m (tolerance: %2m)\n"
+                "Invalid coordinates or coordinates differ by %1m (tolerance: %2m)\n"
                 "  Actual:   (%3, %4, %5)\n"
                 "  Expected: (%6, %7, %8)")
                 .arg(distance, 0, 'f', 3)

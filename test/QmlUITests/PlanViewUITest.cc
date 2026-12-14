@@ -17,6 +17,7 @@
 #include "QGCFileDialogController.h"
 #include "QGCMAVLink.h"
 #include "QmlObjectListModel.h"
+#include "RallyPointController.h"
 #include "SettingsManager.h"
 #include "SimpleMissionItem.h"
 #include "Vehicle.h"
@@ -776,6 +777,7 @@ void PlanViewUITest::_testSaveAsMenu()
 
     const QString hamburgerBtn = QStringLiteral("planToolbar_hamburgerButton");
     const QString saveAsBtn = QStringLiteral("planToolbar_saveAsButton");
+    const QString saveAsKmlBtn = QStringLiteral("planToolbar_saveAsKmlButton");
 
     // ------------------------------------------------------------------
     // 2.1 Empty plan: Save as... visible but disabled
@@ -783,6 +785,20 @@ void PlanViewUITest::_testSaveAsMenu()
     QVERIFY2(clickButton(hamburgerBtn), "Failed to click hamburger button");
     QVERIFY2(findVisibleItem(_rootItem, saveAsBtn, 2000), "2.1: Save as... did not appear in drop panel");
     verifyEnabled(saveAsBtn, false, QStringLiteral("2.1 save as on empty plan"));
+    verifyEnabled(saveAsKmlBtn, false, QStringLiteral("2.1 save as KML on empty plan"));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    // A plan without mission items can be saved, but has nothing to export as KML
+    QQuickItem* const planView = findVisibleItem(_rootItem, QStringLiteral("mainView_plan"));
+    QVERIFY(planView);
+    PlanMasterController* const masterController = qvariant_cast<PlanMasterController*>(planView->property("_planMasterController"));
+    QVERIFY(masterController);
+    masterController->rallyPointController()->addPoint(QGeoCoordinate(47.3977, 8.5456));
+    verifyEnabled(saveAsBtn, true, QStringLiteral("2.1 save as with a rally point"));
+    verifyEnabled(saveAsKmlBtn, false, QStringLiteral("2.1 save as KML with a rally point"));
+    masterController->rallyPointController()->removeAll();
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -824,6 +840,7 @@ void PlanViewUITest::_testSaveAsMenu()
     QVERIFY2(clickButton(hamburgerBtn), "Failed to click hamburger button (cancelled save as)");
     QVERIFY2(findVisibleItem(_rootItem, saveAsBtn, 2000), "2.3: Save as... did not appear in drop panel");
     verifyEnabled(saveAsBtn, true, QStringLiteral("2.3 save as with plan items"));
+    verifyEnabled(saveAsKmlBtn, true, QStringLiteral("2.3 save as KML with mission items"));
     if (QTest::currentTestFailed()) {
         return;
     }

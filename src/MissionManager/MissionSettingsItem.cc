@@ -14,7 +14,6 @@ QMap<QString, FactMetaData*> MissionSettingsItem::_metaDataMap;
 
 MissionSettingsItem::MissionSettingsItem(PlanMasterController* masterController, bool flyView)
     : ComplexMissionItem(masterController, flyView)
-    , _managerVehicle(masterController->managerVehicle())
     , _plannedHomePositionAltitudeFact(0, _plannedHomePositionAltitudeName, FactMetaData::valueTypeDouble)
     , _cameraSection(masterController)
     , _speedSection(masterController)
@@ -51,8 +50,8 @@ MissionSettingsItem::MissionSettingsItem(PlanMasterController* masterController,
 
     connect(&_plannedHomePositionAltitudeFact, &Fact::rawValueChanged, this, &MissionSettingsItem::_updateAltitudeInCoordinate);
 
-    connect(_managerVehicle, &Vehicle::homePositionChanged, this, &MissionSettingsItem::_updateFlyViewHomePosition);
-    _updateFlyViewHomePosition(_managerVehicle->homePosition());
+    connect(masterController, &PlanMasterController::managerVehicleChanged, this, &MissionSettingsItem::_managerVehicleChanged);
+    _managerVehicleChanged(masterController->managerVehicle());
 }
 
 int MissionSettingsItem::lastSequenceNumber(void) const
@@ -179,6 +178,10 @@ void MissionSettingsItem::_setDirty(void)
 void MissionSettingsItem::setCoordinate(const QGeoCoordinate& coordinate)
 {
     if (_plannedHomePositionCoordinate != coordinate) {
+        // A file load moves home away and back while it is locked to the vehicle
+        if (!_homePositionFromVehicle && (coordinate.latitude() != _vehicleAltitudeHome.latitude() || coordinate.longitude() != _vehicleAltitudeHome.longitude())) {
+            _vehicleAltitudeHome = QGeoCoordinate();
+        }
         _plannedHomePositionCoordinate = coordinate;
         emit coordinateChanged(coordinate);
     }
@@ -229,6 +232,13 @@ double MissionSettingsItem::specifiedFlightSpeed(void)
 
 void MissionSettingsItem::_setHomeAltFromTerrain(double terrainAltitude)
 {
+    // The answer to a query made for the vehicle's home can arrive after the vehicle has stopped
+    const bool altitudeFromVehicle = _vehicleAltitudeHome.isValid() && _vehicleAltitudeHome.latitude() == _plannedHomePositionCoordinate.latitude() &&
+        _vehicleAltitudeHome.longitude() == _plannedHomePositionCoordinate.longitude();
+    if (_homePositionFromVehicle || altitudeFromVehicle) {
+        return;
+    }
+
     if (!qIsNaN(terrainAltitude)) {
         qCDebug(MissionSettingsItemLog) << "MissionSettingsItem::_setHomeAltFromTerrain" << terrainAltitude;
         _plannedHomePositionAltitudeFact.setRawValue(terrainAltitude);
@@ -240,9 +250,47 @@ QString MissionSettingsItem::abbreviation(void) const
     return _flyView ? tr("H") : tr("Home");
 }
 
-void MissionSettingsItem::_updateFlyViewHomePosition(const QGeoCoordinate& homePosition)
+void MissionSettingsItem::_updateHomePositionFromVehicle(const QGeoCoordinate& homePosition)
 {
     if (_flyView) {
         setCoordinate(homePosition);
+        return;
     }
+
+    const bool homePositionFromVehicle = _managerVehicle && _managerVehicle->underway() && homePosition.isValid();
+    if (homePositionFromVehicle) {
+        const QGeoCoordinate previousHome = coordinate();
+        setCoordinate(homePosition);
+        if (!qIsNaN(homePosition.altitude())) {
+            _plannedHomePositionAltitudeFact.setRawValue(homePosition.altitude());
+            _vehicleAltitudeHome = homePosition;
+        } else {
+            _vehicleAltitudeHome = QGeoCoordinate();
+        }
+        if (coordinate() != previousHome && !_masterController->isEmpty()) {
+            setDirty(true);
+        }
+    }
+
+    if (_homePositionFromVehicle != homePositionFromVehicle) {
+        _homePositionFromVehicle = homePositionFromVehicle;
+        emit homePositionFromVehicleChanged(homePositionFromVehicle);
+    }
+}
+
+void MissionSettingsItem::_managerVehicleChanged(Vehicle* vehicle)
+{
+    if (_managerVehicle) {
+        disconnect(_managerVehicle, &Vehicle::homePositionChanged, this, &MissionSettingsItem::_updateHomePositionFromVehicle);
+        disconnect(_managerVehicle, &Vehicle::underwayChanged, this, nullptr);
+    }
+    _managerVehicle = vehicle;
+    if (!_managerVehicle) {
+        qCWarning(MissionSettingsItemLog) << "Manager vehicle is unavailable";
+        _updateHomePositionFromVehicle(QGeoCoordinate());
+        return;
+    }
+    connect(_managerVehicle, &Vehicle::homePositionChanged, this, &MissionSettingsItem::_updateHomePositionFromVehicle);
+    connect(_managerVehicle, &Vehicle::underwayChanged, this, [this]() { _updateHomePositionFromVehicle(_managerVehicle->homePosition()); });
+    _updateHomePositionFromVehicle(_managerVehicle->homePosition());
 }

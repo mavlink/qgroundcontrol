@@ -22,7 +22,7 @@ RowLayout {
     property var _uploadDirty: _planMasterController.dirtyForUpload
     property var _syncInProgress: _planMasterController.syncInProgress
     property var _visualItems: _missionController.visualItems
-    property bool _hasPlanItems: _planMasterController.containsItems
+    property bool _hasPlanItems: !_planMasterController.empty
 
     readonly property real _margins: ScreenTools.defaultFontPixelWidth
 
@@ -189,9 +189,10 @@ RowLayout {
                     }
 
                     QGCButton {
+                        objectName: "planToolbar_saveAsKmlButton"
                         Layout.fillWidth: true
                         text: qsTr("Save as KML")
-                        enabled: !_syncInProgress && _hasPlanItems
+                        enabled: !_syncInProgress && _missionController.containsItems
 
                         onClicked: {
                             dropPanel.close()
@@ -200,6 +201,7 @@ RowLayout {
                     }
 
                     QGCButton {
+                        objectName: "planToolbar_downloadButton"
                         Layout.fillWidth: true
                         text: qsTr("Download")
                         enabled: !_syncInProgress && !_controllerOffline

@@ -148,7 +148,8 @@ GeoMapView {
         visible: root._plannedHomePosition.isValid
         label: qsTr("H")
         pickable: root._missionPickable || root.homeInteractive
-        draggable: root.homeInteractive || (root.missionInteractive && root._homeIsLaunchOfCurrentItem)
+        draggable: !root._missionController.homePositionFromVehicle
+                   && (root.homeInteractive || (root.missionInteractive && root._homeIsLaunchOfCurrentItem))
 
         // While home is being placed there is no mission item to select
         onClicked: {

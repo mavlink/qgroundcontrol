@@ -108,6 +108,8 @@ void GeoFenceControllerTest::_testHomeCircleVehicleRoundTrip()
     QCOMPARE(circle->radius()->rawValue().toDouble(), 75.0);
     QCOMPARE_COORDS(circle->center(), home2D());
     QVERIFY(!controller->dirty());
+    circle->radius()->setRawValue(80.0);
+    QVERIFY(controller->dirty());
 }
 
 void GeoFenceControllerTest::_testHomeCircleFollowsHomeWithoutDirty()
@@ -135,9 +137,9 @@ void GeoFenceControllerTest::_testHomeCircleFollowsHomeWithoutDirty()
 
     // PlanMasterController latches the plan dirty on any of these, even if later cleared
     QSignalSpy dirtySpy(controller, &GeoFenceController::dirtyChanged);
-    const QGeoCoordinate newHome = TestFixtures::Coord::zurich().atDistanceAndAzimuth(500, 0);
+    QGeoCoordinate newHome = TestFixtures::Coord::zurich().atDistanceAndAzimuth(500, 0);
     Vehicle* const flyVehicle = vehicle();
-    emit flyVehicle->homePositionChanged(newHome);
+    flyVehicle->_setHomePosition(newHome);
 
     QCOMPARE_COORDS(homeCircle->center(), newHome);
     QCOMPARE(fixedCircle->center(), fixedCenter);

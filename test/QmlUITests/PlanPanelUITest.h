@@ -104,10 +104,12 @@ private slots:
     void _testGeoMapCameraModeAndTiltSavedOnceSettled();
     void _testVehicleClassComboChangesToolStrip_data();
     void _testVehicleClassComboChangesToolStrip();
+    void _testVehicleChoiceMatchesWholePlan();
     void _testComplexItemEditorFitsInspector();
     void _testOpenedPlanShowsMissionTab();
     void _testOpenedPlanFitsTheFreeMapArea();
     void _testConnectedVehicleFixesVehicleChoiceAndEnablesVehicleActions();
+    void _testVehicleConnectionKeepsPlanUntilDownload();
     void _testFenceTabAddsSelectsAndEditsFences();
     void _testBreachReturnPointOnlyForArduPilotPlanes_data();
     void _testBreachReturnPointOnlyForArduPilotPlanes();

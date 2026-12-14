@@ -3,6 +3,7 @@
 #include "MultiSignalSpy.h"
 #include "PlanMasterController.h"
 #include "QGroundControlQmlGlobal.h"
+#include "TerrainElevation.h"
 #include "TerrainTest.h"
 
 void TransectStyleComplexItemTest::init()
@@ -152,6 +153,80 @@ void TransectStyleComplexItemTest::_testAltitudes()
             qCDebug(UnitTestLog) << missionItem->param7();
         }
     }
+}
+
+void TransectStyleComplexItemTest::_testStaleTerrainAnswerIsIgnored()
+{
+    _transectStyleItem->cameraCalc()->setDistanceMode(QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain);
+    _transectStyleItem->adjustSurveyAreaPolygon();
+    _transectStyleItem->terrainAnswerFailed();
+    QCOMPARE(_transectStyleItem->readyForSaveState(), VisualMissionItem::NotReadyForSaveTerrain);
+
+    QSignalSpy modeReadySpy(_transectStyleItem, &VisualMissionItem::readyForSaveStateChanged);
+    _transectStyleItem->cameraCalc()->setDistanceMode(QGroundControlQmlGlobal::AltitudeFrameRelative);
+    QCOMPARE(_transectStyleItem->readyForSaveState(), VisualMissionItem::ReadyForSave);
+    QVERIFY(!modeReadySpy.isEmpty());
+    _transectStyleItem->cameraCalc()->setDistanceMode(QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain);
+
+    const TerrainPathHeights::Segment segmentHeights{.heights = {10.0, 10.0}};
+    _transectStyleItem->terrainAnswerArrived({segmentHeights});
+    QCOMPARE(_transectStyleItem->readyForSaveState(), VisualMissionItem::ReadyForSave);
+    QSignalSpy readySpy(_transectStyleItem, &VisualMissionItem::readyForSaveStateChanged);
+    _transectStyleItem->terrainAnswerArrived({segmentHeights, segmentHeights, segmentHeights});
+    QCOMPARE(_transectStyleItem->readyForSaveState(), VisualMissionItem::ReadyForSave);
+    QCOMPARE(readySpy.count(), 0);
+
+    _transectStyleItem->cameraCalc()->setDistanceMode(QGroundControlQmlGlobal::AltitudeFrameTerrain);
+    _transectStyleItem->adjustSurveyAreaPolygon();
+    _transectStyleItem->terrainAnswerArrived({segmentHeights});
+    QVERIFY(qIsNaN(_transectStyleItem->amslEntryAlt()));
+
+    _transectStyleItem->cameraCalc()->setDistanceMode(QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain);
+    _transectStyleItem->surveyAreaPolygon()->clear();
+    _transectStyleItem->terrainAnswerFailed();
+    QCOMPARE(_transectStyleItem->_transectCount(), 0);
+    _transectStyleItem->terrainAnswerArrived({segmentHeights});
+    QCOMPARE(_transectStyleItem->terrainSegmentCount(), 0);
+}
+
+void TransectStyleComplexItemTest::_terrainRebuildCancelsOldPath_data()
+{
+    QTest::addColumn<bool>("outsideCoverage");
+    QTest::newRow("old path succeeds") << false;
+    QTest::newRow("old path fails") << true;
+}
+
+void TransectStyleComplexItemTest::_terrainRebuildCancelsOldPath()
+{
+    QFETCH(bool, outsideCoverage);
+
+    const auto square = [](const QGeoCoordinate& origin) {
+        return QList<QGeoCoordinate>{origin, origin.atDistanceAndAzimuth(100, 90), origin.atDistanceAndAzimuth(140, 135), origin.atDistanceAndAzimuth(100, 180)};
+    };
+    const QGeoCoordinate oldOrigin = outsideCoverage ? QGeoCoordinate(86.0, 10.0) : UnitTestTerrainData::flat10Region.center();
+    const QList<QGeoCoordinate> oldPath = square(oldOrigin);
+    _transectStyleItem->cameraCalc()->setDistanceMode(QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain);
+    _transectStyleItem->surveyAreaPolygon()->setPath(oldPath);
+
+    if (!outsideCoverage) {
+        std::optional<TerrainPathHeights> warmed;
+        const TerrainRequest request =
+            TerrainElevation::instance()->requestPathHeights({oldPath.first(), oldPath.at(2)}, this, [&warmed](const TerrainPathHeights& result) { warmed = result; });
+        QTRY_VERIFY_WITH_TIMEOUT(warmed.has_value(), TestTimeout::mediumMs());
+        QVERIFY(warmed->ok());
+    }
+
+    QVERIFY(QMetaObject::invokeMethod(_transectStyleItem, "_reallyQueryTransectsPathHeightInfo"));
+    _transectStyleItem->surveyAreaPolygon()->setPath(square(QGeoCoordinate(0.005, 0.005)));
+    const TerrainPathHeights::Segment currentSegment{.distanceBetween = 100.0, .heights = {100.0, 100.0}};
+    _transectStyleItem->terrainAnswerArrived({currentSegment});
+    QCOMPARE(_transectStyleItem->readyForSaveState(), VisualMissionItem::ReadyForSave);
+    const double currentAltitude = _transectStyleItem->amslEntryAlt();
+    QVERIFY(!qIsNaN(currentAltitude));
+
+    QCoreApplication::sendPostedEvents(TerrainElevation::instance(), QEvent::MetaCall);
+    QCOMPARE(_transectStyleItem->readyForSaveState(), VisualMissionItem::ReadyForSave);
+    QCOMPARE(_transectStyleItem->amslEntryAlt(), currentAltitude);
 }
 
 void TransectStyleComplexItemTest::_amslAltitudeIsUnknownWithoutTerrainHeights_data()

@@ -20,6 +20,7 @@
 #include "SettingsManager.h"
 #include "SignalEmitter.h"
 #include "UnitTest.h"
+#include "UnitTestCoords.h"
 using namespace TestFixtures;
 
 // ============================================================================
@@ -65,6 +66,43 @@ void TestFixturesTest::_testCoordEdgeCases()
     const QGeoCoordinate dateLineMinus = Coord::dateLineMinus();
     QCOMPARE(dateLineMinus.longitude(), -180.0);
     QVERIFY(dateLineMinus.isValid());
+}
+
+void TestFixturesTest::_testCoordinateComparisons_data()
+{
+    QTest::addColumn<QGeoCoordinate>("actual");
+    QTest::addColumn<QGeoCoordinate>("expected");
+    QTest::addColumn<bool>("matches");
+
+    const QGeoCoordinate origin = Coord::origin();
+    QTest::newRow("invalid actual") << QGeoCoordinate() << origin << false;
+    QTest::newRow("invalid expected") << origin << QGeoCoordinate() << false;
+    QTest::newRow("both invalid") << QGeoCoordinate() << QGeoCoordinate() << false;
+    QTest::newRow("within tolerance") << origin.atDistanceAndAzimuth(0.5, 0) << origin << true;
+    QTest::newRow("outside tolerance") << origin.atDistanceAndAzimuth(2.0, 0) << origin << false;
+}
+
+void TestFixturesTest::_testCoordinateComparisons()
+{
+    QFETCH(QGeoCoordinate, actual);
+    QFETCH(QGeoCoordinate, expected);
+    QFETCH(bool, matches);
+
+    QString message;
+    QCOMPARE(QTest::compareCoords(actual, expected, 1.0, message), matches);
+    if (!matches) {
+        QEXPECT_FAIL("", "Coordinates must not compare equal", Continue);
+    }
+    QCOMPARE_COORDS(actual, expected, 1.0);
+    if (!matches) {
+        QEXPECT_FAIL("", "Coordinates must not compare equal", Continue);
+    }
+    QVERIFY_COORDS_NEAR(actual, expected, 1.0);
+    if (matches) {
+        QCOMPARE_COORDS(actual, expected, 0.0);
+        QEXPECT_FAIL("", "Zero tolerance requires identical coordinates", Continue);
+        QVERIFY_COORDS_NEAR(actual, expected, 0.0);
+    }
 }
 
 void TestFixturesTest::_testCoordPolygon()

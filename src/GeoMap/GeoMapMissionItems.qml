@@ -217,7 +217,8 @@ Item {
                     visual.node3DOpacity = Qt.binding(() => root.opacity)
                 }
                 if (visual.draggable !== undefined) {
-                    visual.draggable = Qt.binding(() => root.interactive && object.isCurrentItem)
+                    visual.draggable = Qt.binding(() => root.interactive && object.isCurrentItem
+                                                    && !(object.homePositionFromVehicle && object.launchTakeoffAtSameLocation))
                 }
                 if (visual.hasOwnProperty("mapView")) {
                     visual.mapView = Qt.binding(() => root.mapView)
