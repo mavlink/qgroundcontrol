@@ -1,13 +1,11 @@
 #include "GPSManager.h"
 
-#include <algorithm>
+#include <optional>
 
 #include <QtCore/QApplicationStatic>
 #include <QtCore/QPointer>
 #include <QtCore/QScopedValueRollback>
-#include <QtCore/QVariant>
 
-#include "Fact.h"
 #include "GPSCorrectionManager.h"
 #include "GPSReceiver.h"
 #include "GPSReceiverFactGroup.h"
@@ -72,7 +70,7 @@ GPSManager* GPSManager::instance()
     return _gpsManager();
 }
 
-bool GPSManager::saveCurrentBasePosition()
+bool GPSManager::saveCurrentBasePosition(const QString& siteName)
 {
     auto* const facts = _receiver->facts();
     const auto base = facts->currentBasePosition();
@@ -83,28 +81,12 @@ bool GPSManager::saveCurrentBasePosition()
     // A settings observer can restart the survey and get the same coordinates and accuracy again.
     const quint64 revision = facts->_basePositionRevision;
     RTKSettings* settings = SettingsManager::instance()->rtkSettings();
-    struct Field
-    {
-        Fact* fact;
-        QVariant value;
-        QVariant previous = fact->rawValue();
-    };
-    const Field fields[] = {
-        {settings->fixedBasePositionLatitude(), base->position.latitudeDegrees},
-        {settings->fixedBasePositionLongitude(), base->position.longitudeDegrees},
-        {settings->fixedBasePositionAltitude(), static_cast<float>(base->position.altitudeMeters)},
-        {settings->fixedBasePositionAccuracy(), base->accuracyMeters},
-    };
-    for (const auto& field : fields) {
-        field.fact->setRawValue(field.value);
-    }
-    // A settings observer can change an earlier field. Avoid leaving a mix of two positions.
-    const bool saved = std::ranges::all_of(fields, [](const Field& field) { return field.fact->rawValue() == field.value; });
-    if (!saved) {
-        for (const auto& field : fields) {
-            field.fact->setRawValue(field.previous);
-        }
-    }
+    const bool saved = settings->setFixedBasePosition(
+        {.name = siteName,
+         .latitude = base->position.latitudeDegrees,
+         .longitude = base->position.longitudeDegrees,
+         .altitude = base->position.altitudeMeters,
+         .accuracy = base->accuracyMeters});
     facts->_setBasePositionSaveResult(revision, saved);
     return saved;
 }

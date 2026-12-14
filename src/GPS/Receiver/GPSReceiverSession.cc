@@ -13,7 +13,13 @@ QGC_LOGGING_CATEGORY(GPSReceiverSessionLog, "GPS.Receiver.GPSReceiverSession")
 
 void GPSBaseStationState::applySurvey(const GPSSurveyReport& report)
 {
-    if (!mode || *mode == BaseModeDefinition::Mode::BaseFixed) {
+    if (!mode) {
+        return;
+    }
+    if (*mode == BaseModeDefinition::Mode::BaseFixed) {
+        if (report.fixedCheck) {
+            fixedCheck = report.fixedCheck;
+        }
         return;
     }
     const bool located = std::isfinite(report.position.latitudeDegrees) && std::isfinite(report.position.longitudeDegrees);

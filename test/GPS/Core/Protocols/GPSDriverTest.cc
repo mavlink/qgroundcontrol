@@ -22,6 +22,7 @@
 #include "Protocols/Support/SBFReceiverModel.h"
 #include "Protocols/Support/ScriptedReceiver.h"
 #include "Protocols/Support/UBXReceiverModel.h"
+#include "UBX/UBXPlan.h"
 
 using namespace std::chrono_literals;
 using namespace GPSTest;
@@ -475,7 +476,9 @@ void GPSDriverTest::_ubloxRoleTransition()
         QCOMPARE(corrections, fixed ? 1 : 0);
         if (fixed) {
             QCOMPARE(receiver.fixedAccuracy, 0u);
-            QVERIFY(!receiver.gnssRestartedAt);
+            QVERIFY(receiver.gnssRestartedAt);
+            QVERIFY(status.fixedCheck);
+            QCOMPARE(status.fixedCheck->result, GPSFixedBaseCheck::Result::Unchecked);
         } else {
             QCOMPARE(receiver.retainedSurveyDuration, 0u);
         }
@@ -485,6 +488,56 @@ void GPSDriverTest::_ubloxRoleTransition()
     QCOMPARE(receiver.navigationModel, 2u);
     QCOMPARE(receiver.resetCommands, 0);
     QVERIFY(receiver.wireValid);
+}
+
+void GPSDriverTest::_cancelFixedBaseCheck_data()
+{
+    QTest::addColumn<UBXReceiverModel::Receiver>("model");
+    QTest::newRow("M8P") << UBXReceiverModel::Receiver::M8PBase;
+    QTest::newRow("F9P") << UBXReceiverModel::Receiver::F9P;
+}
+
+void GPSDriverTest::_cancelFixedBaseCheck()
+{
+    QFETCH(UBXReceiverModel::Receiver, model);
+    GPSTestClock clock(GPSTestClock::START_US);
+    ModelReceiver<UBXReceiverModel> transport(clock, model);
+    auto& receiver = transport.model;
+    receiver.timeMode = 2;
+    bool sentCorrection = false;
+    int writesAtCancel = -1;
+    // Let a correction arrive during the independent fix wait, then disconnect on the next read.
+    transport.setReadHandler([&](uint8_t*, int, std::chrono::milliseconds) -> std::optional<GPSReadResult> {
+        if (receiver.gnssRestartedAt && std::chrono::microseconds(clock.nowUs() - *receiver.gnssRestartedAt) >= UBX::Plan::GNSS_RESTART_SETTLE) {
+            if (!sentCorrection) {
+                transport.queueReply(GoldenScenario::rtcm1005());
+                sentCorrection = true;
+            } else if (!transport.hasQueuedReadData()) {
+                writesAtCancel = transport.writes();
+                transport.cancel();
+            }
+        }
+        return std::nullopt;
+    });
+    GPSDriverSinks sinks;
+    GPSSurveyReport status;
+    int corrections = 0;
+    sinks.onSurveyIn = [&](const auto& report) { status = report; };
+    sinks.onRTCM = [&](const auto&) { ++corrections; };
+    GPSDriver driver(GPSType::ublox, transport, {.base = fixedBaseAt(47, 8, 500, 1)}, sinks, clock.source());
+    expectLogMessage("GPS.GPSDriver", QtWarningMsg, QRegularExpression("Driver configuration failed"));
+    QVERIFY(!driver.configure());
+    verifyExpectedLogMessage();
+    QVERIFY(!driver.configurationEvidence().empty());
+    const auto& wait = driver.configurationEvidence().back();
+    QCOMPARE(wait.command, QByteArray("UBX-NAV-PVT own position"));
+    QCOMPARE(wait.outcome, GPSCommandOutcome::Cancelled);
+    QVERIFY(status.fixedCheck && status.fixedCheck->result == GPSFixedBaseCheck::Result::Waiting);
+    QVERIFY(!status.isComplete());
+    QCOMPARE(transport.writes(), writesAtCancel);
+    QCOMPARE(receiver.timeMode, 0u);
+    QCOMPARE(receiver.rtcmEnables, 0u);
+    QCOMPARE(corrections, 0);
 }
 
 void GPSDriverTest::_invalidConfiguration_data()

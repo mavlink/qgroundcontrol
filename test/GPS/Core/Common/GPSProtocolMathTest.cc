@@ -1,5 +1,6 @@
 #include "GPSProtocolMathTest.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <ctime>
@@ -48,6 +49,49 @@ void GPSProtocolMathTest::_ecefConversion()
         QVERIFY(std::abs(restored.longitudeDegrees - position.longitudeDegrees) < 1e-10);
     }
     QVERIFY(std::abs(restored.altitudeMeters - position.altitudeMeters) < 0.00001f);
+}
+
+void GPSProtocolMathTest::_fixedBaseCheck_data()
+{
+    using Result = GPSFixedBaseCheck::Result;
+    QTest::addColumn<GPSEllipsoidPosition>("fixed");
+    QTest::addColumn<GPSEllipsoidPosition>("own");
+    QTest::addColumn<Result>("result");
+    QTest::addColumn<double>("apart");
+    const GPSEllipsoidPosition fixed{47, 8, 500};
+    QTest::newRow("same") << fixed << GPSEllipsoidPosition{47, 8, 500} << Result::Plausible << 0.0;
+    QTest::newRow("within-reach") << fixed << GPSEllipsoidPosition{47, 8, 549} << Result::Plausible << 49.0;
+    QTest::newRow("beyond-reach") << fixed << GPSEllipsoidPosition{47, 8, 551} << Result::Implausible << 51.0;
+    QTest::newRow("height-below") << fixed << GPSEllipsoidPosition{47, 8, 440} << Result::Implausible << 60.0;
+    QTest::newRow("across-the-street") << fixed << GPSEllipsoidPosition{47.0004, 8, 500} << Result::Plausible << 44.472;
+    QTest::newRow("next-village") << fixed << GPSEllipsoidPosition{47.02, 8, 500} << Result::Implausible << 2223.6;
+    QTest::newRow("wrong-longitude-sign") << fixed << GPSEllipsoidPosition{47, -8, 500} << Result::Implausible << 1213041.0;
+    QTest::newRow("at-limit") << fixed << GPSEllipsoidPosition{47, 8, 550} << Result::Plausible << 50.0;
+    QTest::newRow("missing-fixed-height") << GPSEllipsoidPosition{47, 8, qQNaN()} << fixed << Result::Unchecked << qQNaN();
+    const double maxHeight = (std::numeric_limits<double>::max)();
+    QTest::newRow("distance-overflow") << GPSEllipsoidPosition{0, 0, maxHeight} << GPSEllipsoidPosition{0, 180, maxHeight} << Result::Unchecked << qQNaN();
+    QTest::newRow("invalid-latitude") << fixed << GPSEllipsoidPosition{123, 8, 500} << Result::Unchecked << qQNaN();
+    QTest::newRow("invalid-longitude") << fixed << GPSEllipsoidPosition{47, 368, 500} << Result::Unchecked << qQNaN();
+    QTest::newRow("no-position") << fixed << GPSEllipsoidPosition{} << Result::Unchecked << qQNaN();
+    QTest::newRow("antimeridian") << GPSEllipsoidPosition{0, 179.9999, 0} << GPSEllipsoidPosition{0, -179.9999, 0} << Result::Plausible << 22.264;
+    QTest::newRow("across-north-pole") << GPSEllipsoidPosition{89.9999, 0, 0} << GPSEllipsoidPosition{89.9999, 180, 0} << Result::Plausible << 22.339;
+    QTest::newRow("across-south-pole") << GPSEllipsoidPosition{-89.999, -90, 0} << GPSEllipsoidPosition{-89.999, 90, 0} << Result::Implausible << 223.388;
+}
+
+void GPSProtocolMathTest::_fixedBaseCheck()
+{
+    QFETCH(GPSEllipsoidPosition, fixed);
+    QFETCH(GPSEllipsoidPosition, own);
+    QFETCH(GPSFixedBaseCheck::Result, result);
+    QFETCH(double, apart);
+    const GPSFixedBaseCheck check = GPSProtocolMath::checkFixedBase(fixed, own);
+    QCOMPARE(check.result, result);
+    if (std::isnan(apart)) {
+        QVERIFY(std::isnan(check.distanceMeters));
+    } else {
+        // The far distances are as good as their figures.
+        QVERIFY2(std::abs(check.distanceMeters - apart) <= (std::max) (0.01, apart * 1e-4), qPrintable(QString::number(check.distanceMeters, 'f', 3)));
+    }
 }
 
 void GPSProtocolMathTest::_utcMicroseconds_data()

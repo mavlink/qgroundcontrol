@@ -108,6 +108,8 @@ GPSReceiver::GPSReceiver(QObject* parent, RuntimeScheduler* scheduler, const Dep
     });
     _connection = std::make_unique<GPSReceiverConnectionPolicy>(static_cast<GPSReceiverConnector&>(*this), _configuration, _scheduler);
     _facts = new GPSReceiverFactGroup(this);
+    // The fixed-position distance uses the same display units as survey accuracy.
+    connect(_facts->currentAccuracy(), &Fact::cookedValuesChanged, this, &GPSReceiver::_emitChanges);
     _notified.receiver = _receiverState();
 #ifndef QGC_NO_SERIAL_LINK
     _serialTransportFactory = [](const QString& device, GPSCancelToken cancelToken) { return std::make_unique<SerialGPSTransport>(device, std::move(cancelToken)); };
@@ -220,7 +222,8 @@ GPSReceiver::ReceiverState GPSReceiver::_receiverState() const
             .reconnecting = reconnecting(),
             .presentation = activePresentation(),
             .role = activeRole(),
-            .forwardingCorrections = forwardingCorrections()};
+            .forwardingCorrections = forwardingCorrections(),
+            .fixedBaseMismatch = fixedBaseMismatch()};
 }
 
 void GPSReceiver::_emitChanges()
@@ -782,6 +785,12 @@ bool GPSReceiver::surveyOverdue() const
     return surveyState(*_facts) == GPSReceiverMessages::SurveyState::Overdue;
 }
 
+bool GPSReceiver::fixedBaseMismatch() const
+{
+    const auto check = _session ? _session->fixedCheck() : std::nullopt;
+    return check && check->result == GPSFixedBaseCheck::Result::Implausible;
+}
+
 QString GPSReceiver::statusText() const
 {
     return GPSReceiverMessages::receiverStatus(
@@ -792,6 +801,8 @@ QString GPSReceiver::statusText() const
          .role = activeRole(),
          .forwardingCorrections = forwardingCorrections(),
          .baseMode = activeBaseMode(),
+         .family = _session ? _session->family() : GPSType::automatic,
+         .fixedCheck = _session ? _session->fixedCheck() : std::nullopt,
          .survey = surveyState(*_facts),
          .correctionsWithheld = _correctionsWithheld()});
 }
@@ -799,7 +810,10 @@ QString GPSReceiver::statusText() const
 QString GPSReceiver::summaryLabel() const
 {
     if (hasReceiver() && activeRole() == RTKSettings::ConfiguredBase) {
-        if (_facts->active()->rawValue().toBool()) {
+        if (fixedBaseMismatch()) {
+            return tr("Check site", "Fixed base differs from receiver position");
+        }
+        if (activeBaseMode() != static_cast<int>(BaseModeDefinition::Mode::BaseFixed) && _facts->active()->rawValue().toBool()) {
             if (surveyOverdue()) {
                 return tr("Overdue", "Survey-In still exceeds the accuracy limit");
             }

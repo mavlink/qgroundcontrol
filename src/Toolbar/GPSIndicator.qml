@@ -21,7 +21,8 @@ Item {
     property GPSReceiver _receiver: QGroundControl.gpsManager.receiver
     readonly property GPSReceiverFactGroup _receiverFacts: _receiver.facts
     property bool   _receiverConnected: _receiverFacts.telemetryAvailable
-    readonly property bool _receiverWarning: _receiverConnected && (_receiverFacts.receiverWarning || _receiver.surveyOverdue)
+    readonly property bool _baseWarning: _receiverConnected && (_receiver.surveyOverdue || _receiver.fixedBaseMismatch)
+    readonly property bool _receiverWarning: _receiverConnected && (_receiverFacts.receiverWarning || _baseWarning)
     readonly property int _receiverSatellites: _receiverFacts.numSatellitesUsed.rawValue
     readonly property string _receiverDetail: _receiver.summaryLabel
     property int    _correctionState: QGroundControl.gpsManager.corrections.state
@@ -67,8 +68,8 @@ Item {
                 id:                     gpsLabel
                 objectName:             "gpsCorrectionsLabel"
                 rotation:               90
-                text:                   control._receiver.surveyOverdue ? qsTr("RTK!") : control._showRtk ? qsTr("RTK") : qsTr("GNSS")
-                Accessible.name:        control._receiver.surveyOverdue ? control._receiver.statusText : text
+                text:                   control._baseWarning ? qsTr("RTK!") : control._showRtk ? qsTr("RTK") : qsTr("GNSS")
+                Accessible.name:        control._baseWarning ? control._receiver.statusText : text
                 color:                  control._receiverWarning || control._correctionsBlocked || control._correctionState === GPSCorrectionManager.Waiting
                                         ? qgcPal.colorOrange : qgcPal.textPrimary
                 anchors.verticalCenter: parent.verticalCenter

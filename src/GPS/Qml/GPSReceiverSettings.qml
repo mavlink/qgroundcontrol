@@ -18,6 +18,7 @@ QGCGroupBox {
     property list<int> serialBaudRates: root.receiver.serialBaudRates
     /// Hosts that already show receiver errors elsewhere can hide the inline message.
     property bool showErrorMessage: true
+    property bool collapseSitePosition: false
 
     readonly property int role: settings.receiverRole.rawValue
     readonly property bool configuredBase: role === RTKSettings.ConfiguredBase
@@ -272,6 +273,13 @@ QGCGroupBox {
             fact: root.settings.fixedBasePositionAccuracy
             shown: root.presentation.fixedBaseAccuracy
         }
+    }
+
+    GPSBaseSites {
+        settings: root.settings
+        editable: root._editable
+        collapsePosition: root.collapseSitePosition
+        visible: root.baseMode === BaseModeDefinition.BaseFixed && root.presentation.rtkBase
     }
 
     SwitchField {

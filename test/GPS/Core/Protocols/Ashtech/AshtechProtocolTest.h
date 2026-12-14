@@ -10,4 +10,6 @@ class AshtechProtocolTest : public GPSProtocolTestBase
 private slots:
     void _scenario_data();
     void _scenario();
+    void _fixedBaseCheck_data();
+    void _fixedBaseCheck();
 };

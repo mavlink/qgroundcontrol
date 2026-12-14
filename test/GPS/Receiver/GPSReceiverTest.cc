@@ -19,6 +19,7 @@
 #include "GPSCorrectionManager.h"
 #include "GPSReceiver.h"
 #include "GPSReceiverFactGroup.h"
+#include "GPSReceiverMessages.h"
 #include "GPSReceiverWorker.h"
 #include "GPSSettingsBindings.h"
 #include "GPSTransport.h"
@@ -30,8 +31,10 @@
 #include "RTKSettings.h"
 #include "Receiver/Support/GPSReceiverTestSupport.h"
 #include "Receiver/Support/ScriptedReceiverWorker.h"
+#include "SettingsManager.h"
 #include "Support/GPSTestHelpers.h"
 #include "Transport/Support/UnusedUdpPort.h"
+#include "UnitsSettings.h"
 
 using namespace std::chrono_literals;
 using namespace GPSTest;
@@ -493,6 +496,92 @@ void GPSReceiverTest::_delayedEpochKeepsPositionReceipt()
     report.navigation.timestampUs = scheduler.nowUs();
     worker->position(report);
     QVERIFY(receiver.acceptedPositionObservation(GPSObservation::PositionUse::Gga));
+}
+
+void GPSReceiverTest::_fixedBaseCheck()
+{
+    using Result = GPSFixedBaseCheck::Result;
+    TestFixtures::SettingsFixture saved;
+    auto* const units = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
+    saved.setFactValue(units, UnitsSettings::HorizontalDistanceUnitsMeters);
+    ScriptedGPSReceiver harness;
+    auto& receiver = harness.receiver;
+    auto configuration = receiverConfiguration();
+    configuration.base.mode = GPSBaseStationConfig::Fixed{.position = kSurveyedPosition, .accuracyMeters = 0.5f};
+    QVERIFY(connectOverTcp(receiver, configuration));
+    auto* worker = harness.workers.current();
+    QVERIFY(worker);
+    // u-blox waits inside configure(), before the worker announces readiness.
+    worker->survey({.fixedCheck = GPSFixedBaseCheck{}});
+    QVERIFY(receiver.statusText().contains(QStringLiteral("Waiting for the receiver")));
+    QVERIFY(receiver.statusText().contains(QStringLiteral("30 seconds")));
+    QVERIFY(receiver.statusText().contains(QStringLiteral("without checking it")));
+    QVERIFY(!receiver.fixedBaseMismatch());
+    worker->survey({.position = kSurveyedPosition, .valid = true, .fixedCheck = GPSFixedBaseCheck{Result::Implausible, 300.}});
+    worker->ready();
+    QVERIFY(receiver.fixedBaseMismatch());
+    QVERIFY(receiver.statusText().contains(QStringLiteral("300")));
+    QVERIFY(receiver.statusText().contains(QStringLiteral("Check the site")));
+    QVERIFY(receiver.errorMessage().isEmpty());
+    QCOMPARE(receiver.summaryLabel(), QStringLiteral("Check site"));
+    QVERIFY(!receiver.facts()->canSaveCurrentBasePosition());
+
+    QSignalSpy changes(&receiver, &GPSReceiver::statusTextChanged);
+    worker->survey({.position = kSurveyedPosition, .valid = true});
+    QCOMPARE(changes.size(), 0);
+    units->setRawValue(UnitsSettings::HorizontalDistanceUnitsFeet);
+    QCOMPARE(changes.size(), 1);
+    QVERIFY(receiver.statusText().contains(QStringLiteral("%L1 ft").arg(984.3, 0, 'f', 1)));
+    QVERIFY(receiver.fixedBaseMismatch());
+    receiver.disconnectReceiver();
+    QVERIFY(!receiver.fixedBaseMismatch());
+    QVERIFY(!receiver.statusText().contains(QStringLiteral("984")));
+
+    configuration.baseReceiverManufacturer = gpsReceiverManufacturerForType(GPSType::trimble);
+    QVERIFY(connectOverTcp(receiver, configuration));
+    worker = harness.workers.current();
+    worker->ready();
+    QVERIFY(!receiver.fixedBaseMismatch());
+    worker->survey({.active = true, .fixedCheck = GPSFixedBaseCheck{}});
+    QVERIFY(receiver.statusText().contains(QStringLiteral("Waiting for the receiver")));
+    QVERIFY(!receiver.statusText().contains(QStringLiteral("30 seconds")));
+    worker->survey({.valid = true, .fixedCheck = GPSFixedBaseCheck{Result::Unchecked}});
+    QVERIFY(receiver.statusText().contains(QStringLiteral("No independent fix")));
+    worker->survey({.valid = true, .fixedCheck = GPSFixedBaseCheck{Result::Plausible, 12.}});
+    QVERIFY(receiver.statusText().contains(QStringLiteral("%L1 ft").arg(39.4, 0, 'f', 1)));
+    units->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
+    QVERIFY(receiver.statusText().contains(QStringLiteral("%L1 m").arg(12., 0, 'f', 1)));
+    QVERIFY(!receiver.fixedBaseMismatch());
+    QCOMPARE(receiver.summaryLabel(), QStringLiteral("Base"));
+}
+
+void GPSReceiverTest::_fixedBaseDistance_data()
+{
+    using Result = GPSFixedBaseCheck::Result;
+    QTest::addColumn<double>("meters");
+    QTest::addColumn<Result>("result");
+    QTest::addColumn<QString>("metric");
+    QTest::addColumn<QString>("imperial");
+    QTest::newRow("below") << 49.99 << Result::Plausible << QStringLiteral("%L1 m").arg(49.99, 0, 'f', 2) << QStringLiteral("%L1 ft").arg(164.01, 0, 'f', 2);
+    QTest::newRow("at-limit") << 50. << Result::Plausible << QStringLiteral("%L1 m").arg(50., 0, 'f', 2) << QStringLiteral("%L1 ft").arg(164.04, 0, 'f', 2);
+    QTest::newRow("above") << 50.01 << Result::Implausible << QStringLiteral("%L1 m").arg(50.01, 0, 'f', 2) << QStringLiteral("%L1 ft").arg(164.07, 0, 'f', 2);
+    QTest::newRow("rounds-to-limit") << 50.0001 << Result::Implausible << QStringLiteral("over %L1 m").arg(50., 0, 'f', 2) << QStringLiteral("over %L1 ft").arg(164.04, 0, 'f', 2);
+}
+
+void GPSReceiverTest::_fixedBaseDistance()
+{
+    QFETCH(double, meters);
+    QFETCH(GPSFixedBaseCheck::Result, result);
+    QFETCH(QString, metric);
+    QFETCH(QString, imperial);
+    TestFixtures::SettingsFixture saved;
+    auto* const units = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
+    const GPSReceiverMessages::ReceiverStatus status{
+        .configured = true, .baseMode = static_cast<int>(BaseModeDefinition::Mode::BaseFixed), .fixedCheck = GPSFixedBaseCheck{result, meters}};
+    saved.setFactValue(units, UnitsSettings::HorizontalDistanceUnitsMeters);
+    QVERIFY(GPSReceiverMessages::receiverStatus(status).contains(metric));
+    units->setRawValue(UnitsSettings::HorizontalDistanceUnitsFeet);
+    QVERIFY(GPSReceiverMessages::receiverStatus(status).contains(imperial));
 }
 
 void GPSReceiverTest::_fixedBasePositionIsGcsPosition()

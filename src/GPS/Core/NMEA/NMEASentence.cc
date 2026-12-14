@@ -152,10 +152,8 @@ std::optional<double> coordinate(std::string_view field, std::string_view hemisp
     if (!value || *value < 0 || hemisphere.size() != 1) {
         return {};
     }
-    const double degrees = std::trunc(*value / DEGREE_MINUTE_SCALE);
-    const double minutes = *value - degrees * DEGREE_MINUTE_SCALE;
-    const double limit = latitude ? MAX_LATITUDE_DEGREES : MAX_LONGITUDE_DEGREES;
-    if (minutes >= MINUTES_PER_DEGREE || degrees + minutes / MINUTES_PER_DEGREE > limit) {
+    const double degrees = degreesFromDegreesMinutes(*value);
+    if (!std::isfinite(degrees) || degrees > (latitude ? MAX_LATITUDE_DEGREES : MAX_LONGITUDE_DEGREES)) {
         return {};
     }
     const char positive = latitude ? 'N' : 'E';
@@ -163,7 +161,7 @@ std::optional<double> coordinate(std::string_view field, std::string_view hemisp
     if (hemisphere[0] != positive && hemisphere[0] != negative) {
         return {};
     }
-    return (degrees + minutes / MINUTES_PER_DEGREE) * (hemisphere[0] == negative ? -1 : 1);
+    return hemisphere[0] == negative ? -degrees : degrees;
 }
 
 std::optional<GGA> gga(const Sentence& input)

@@ -60,6 +60,7 @@ struct NavPvt
     uint32_t vAcc;
     int32_t gSpeed;   ///< mm/s
     int32_t headMot;  ///< 1e-5 deg
+    uint16_t flags3;  ///< invalidLlh in bit 0
 };
 
 struct NavStatus
@@ -232,9 +233,10 @@ struct Layout<UBX::NavPvt>
     using T = UBX::NavPvt;
     static constexpr size_t SIZE = 92;
     static constexpr auto FIELDS = std::tuple{
-        Field<&T::year, 4>{},  Field<&T::month, 6>{},    Field<&T::day, 7>{},    Field<&T::hour, 8>{},    Field<&T::min, 9>{},      Field<&T::sec, 10>{}, Field<&T::valid, 11>{},
-        Field<&T::nano, 16>{}, Field<&T::fixType, 20>{}, Field<&T::flags, 21>{}, Field<&T::numSV, 23>{},  Field<&T::lon, 24>{},     Field<&T::lat, 28>{}, Field<&T::height, 32>{},
-        Field<&T::hMSL, 36>{}, Field<&T::hAcc, 40>{},    Field<&T::vAcc, 44>{},  Field<&T::gSpeed, 60>{}, Field<&T::headMot, 64>{},
+        Field<&T::year, 4>{},   Field<&T::month, 6>{},  Field<&T::day, 7>{},     Field<&T::hour, 8>{},     Field<&T::min, 9>{},
+        Field<&T::sec, 10>{},   Field<&T::valid, 11>{}, Field<&T::nano, 16>{},   Field<&T::fixType, 20>{}, Field<&T::flags, 21>{},
+        Field<&T::numSV, 23>{}, Field<&T::lon, 24>{},   Field<&T::lat, 28>{},    Field<&T::height, 32>{},  Field<&T::hMSL, 36>{},
+        Field<&T::hAcc, 40>{},  Field<&T::vAcc, 44>{},  Field<&T::gSpeed, 60>{}, Field<&T::headMot, 64>{}, Field<&T::flags3, 78>{},
     };
 };
 

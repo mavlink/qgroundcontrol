@@ -349,6 +349,38 @@ def main() -> None:
     checks = {item["name"]: item for item in absent["stages"][0]["checks"]}
     assert checks["fresh_survey"]["status"] == "inconclusive"
 
+    # The scripted receiver measures 47.4 N, 8.5 E at 500 m.
+    fixed = [
+        "--action",
+        "configure",
+        "--base-mode",
+        "fixed",
+        "--longitude",
+        "8.5",
+        "--altitude",
+        "500",
+        "--observe-ms",
+        "20",
+    ]
+    near = run(binary, [*fixed, "--latitude", "47.4001"], 3)
+    checks = {item["name"]: item for item in near["stages"][0]["checks"]}
+    assert checks["fixed_base_position"]["status"] == "passed", near
+    assert "11.1 m" in checks["fixed_base_position"]["detail"], near
+    assert "fresh_survey" not in checks, near
+    assert near["deadlines"]["open_and_configure_ms"] == 45000
+    unchecked = run(
+        binary,
+        [*fixed, "--latitude", "47.4", "--fault", "nak", "--timeout-ms", "3000"],
+        3,
+    )
+    assert unchecked["deadlines"]["open_and_configure_ms"] == 3000
+    checks = {item["name"]: item for item in unchecked["stages"][0]["checks"]}
+    assert checks["fixed_base_position"]["status"] == "inconclusive", unchecked
+    far = run(binary, [*fixed, "--latitude=-47.4"], 1)
+    checks = {item["name"]: item for item in far["stages"][0]["checks"]}
+    assert checks["fixed_base_position"]["status"] == "failed", far
+    assert far["stages"][0]["outcome"] == "failed", far
+
     for fault in ("nak", "wrong-readback", "cancel"):
         failed = run(
             binary,

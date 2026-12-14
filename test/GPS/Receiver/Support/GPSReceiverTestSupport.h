@@ -10,6 +10,7 @@
 #include "GPSReceiverFactGroup.h"
 #include "Protocols/Support/GPSBaseStationConfigs.h"
 #include "Receiver/Support/ScriptedReceiverWorker.h"
+#include "Support/RTKTestSites.h"
 #ifndef QGC_NO_SERIAL_LINK
 #include "SerialPortManager.h"
 #endif
@@ -17,8 +18,6 @@
 /// Receiver configurations, a receiver whose worker is scripted, and the serial devices it sees, shared by the receiver
 /// suites.
 namespace GPSTest {
-
-inline constexpr GPSEllipsoidPosition kSurveyedPosition{.latitudeDegrees = 47.123456789, .longitudeDegrees = 8.987654321, .altitudeMeters = 512.25f};
 
 inline GPSPositionReport fixReport(GPSFixQuality fixType)
 {

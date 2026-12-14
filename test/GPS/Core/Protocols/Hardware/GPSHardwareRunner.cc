@@ -123,6 +123,20 @@ QJsonObject check(const QString& name, const QString& status, const QString& det
     return {{"name", name}, {"status", status}, {"detail", detail}};
 }
 
+QJsonObject fixedBasePositionCheck(const std::optional<GPSFixedBaseCheck>& comparison)
+{
+    const QString name = "fixed_base_position";
+    if (!comparison) {
+        return check(name, "inconclusive", "No independent position check was reported");
+    }
+    using Result = GPSFixedBaseCheck::Result;
+    if (comparison->result == Result::Unchecked || comparison->result == Result::Waiting) {
+        return check(name, "inconclusive", "No independent position was available");
+    }
+    return check(name, comparison->result == Result::Plausible ? "passed" : "failed",
+                 QString("The measured position differs from the fixed position by %1 m").arg(comparison->distanceMeters, 0, 'f', 1));
+}
+
 QJsonObject requestedConfig(const GPSReceiverConfig& config, bool passive)
 {
     QJsonObject result{{"role", passive ? "passive" : "base"}, {"baud_rate", static_cast<qint64>(config.baudRate)}, {"allow_persistent_changes", config.allowPersistentChanges}};
@@ -248,6 +262,9 @@ QString parseOptions(QCommandLineParser& parser, Options& options)
             return "Base options do not match the selected base mode";
         }
         if (baseMode == "fixed") {
+            if (options.family == GPSType::ublox && !parser.isSet("timeout-ms")) {
+                options.timeoutMs += static_cast<int>(std::chrono::milliseconds(GPSFixedBaseCheck::WAIT).count());
+            }
             const auto coordinate = [&](const QString& name) {
                 bool ok = false;
                 const double value = parser.value(name).toDouble(&ok);
@@ -620,12 +637,20 @@ int run(const Options& options)
         report.insert("recordings", recordings);
         return std::make_unique<GPSRecordingTransport>(std::move(transport), files);
     };
-    GPSTestClock scriptedClock;
+    GPSTestClock scriptedClock(GPSTestClock::START_US);
+    GPSClock driverClock;
     std::unique_ptr<UBXReceiverModel> receiver;
     std::unique_ptr<GPSTransport> link;
     if (scripted) {
         receiver = std::make_unique<UBXReceiverModel>(options.model == "f9p" ? UBXReceiverModel::Receiver::F9P : UBXReceiverModel::Receiver::M8PBase, scriptedClock);
-        link = recorded(std::make_unique<ScriptedReceiver>(stop, receiver.get()));
+        auto peer = std::make_unique<ScriptedReceiver>(stop, receiver.get());
+        if (std::holds_alternative<GPSBaseStationConfig::Fixed>(options.config.base.mode)) {
+            // Deliver delayed NAV-PVT on the same clock as the driver's restart and position deadlines.
+            receiver->restartPositions = {{.position = {47.4, 8.5, 500}}};
+            peer->setClock(&scriptedClock);
+            driverClock = scriptedClock.source();
+        }
+        link = recorded(std::move(peer));
         if (options.fault == "nak") {
             receiver->disableReply = UBXReceiverModel::DisableReply::Nak;
         } else if (options.fault == "wrong-readback") {
@@ -678,6 +703,7 @@ int run(const Options& options)
         GPSReceiverConfig config = options.config;
         stage.insert("requested", requestedConfig(config, options.passive));
         QJsonArray surveys;
+        std::optional<GPSFixedBaseCheck> fixedCheck;
         QJsonObject lastPosition;
         int positions = 0;
         int satellites = 0;
@@ -704,6 +730,10 @@ int run(const Options& options)
             correctionBytes[messageId] += static_cast<qint64>(frame.size());
         };
         sinks.onSurveyIn = [&](const GPSSurveyReport& survey) {
+            if (survey.fixedCheck) {
+                fixedCheck = survey.fixedCheck;
+                return;
+            }
             const bool prior = survey.duration.count() > elapsed.elapsed() / 1000 + 2;
             QString observation = "indeterminate";
             if (prior) {
@@ -724,7 +754,7 @@ int run(const Options& options)
                     {"fresh_survey_proven", false}});
             }
         };
-        GPSDriver driver(options.family, evidence, config, std::move(sinks));
+        GPSDriver driver(options.family, evidence, config, std::move(sinks), driverClock);
         const bool configured = driver.configure();
         checks.append(check("configure_return", configured ? "passed" : "failed", "Facade return value only, not independent confirmation of every requested setting"));
         stage.insert("configuration_evidence", configurationEvidence(driver));
@@ -847,6 +877,9 @@ int run(const Options& options)
                 checks.append(
                     check("survey_observation", surveys.isEmpty() ? "inconclusive" : "passed", "Freshness is reported separately; retained completion is not a fresh survey"));
                 checks.append(check("fresh_survey", "inconclusive", "A short active duration is consistent with freshness, not proof of a restart"));
+            } else if (!options.passive) {
+                checks.append(fixedBasePositionCheck(fixedCheck));
+                failed = failed || (fixedCheck && fixedCheck->result == GPSFixedBaseCheck::Result::Implausible);
             }
             checks.append(check("requested_settings_readback", "inconclusive",
                                 "Review setting-specific driver evidence and raw replies; unverified values "

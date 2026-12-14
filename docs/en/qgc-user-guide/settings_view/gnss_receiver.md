@@ -58,7 +58,7 @@ Septentrio receivers are an exception: forwarding starts as soon as configuratio
 If a configured base stops sending useful data, _QGroundControl_ warns after a few seconds but keeps the connection open for up to 30 seconds.
 This lets a brief interruption pass without restarting a survey.
 If the receiver stays silent or the connection fails, **Connect automatically** reconnects and configures the base again.
-Receiver-specific errors can end the session sooner: a Trimble base needs position messages to start setup, and a Unicore base needs status messages while averaging.
+Receiver-specific errors can end the session sooner: a Trimble MB-Two base needs position messages to start setup, and a Unicore base needs status messages while averaging.
 If those messages stop for more than five seconds, other traffic does not keep the session open.
 
 #### Survey-In progress
@@ -94,6 +94,41 @@ If the receiver omits the height or accuracy, you can still see the reported coo
 Select **Fixed position** to start the base from the saved position next time.
 The values persist across QGC reboots until they are changed.
 :::
+
+#### Saved base sites
+
+If you use a base at several locations, save each one under a name.
+A site includes latitude, longitude, WGS84 ellipsoid height, and accuracy.
+You can keep up to 50 sites with names of up to 64 characters.
+
+- After a survey, enter a new **Site name** and select **Save Survey Position**.
+  Leave the name blank to update the fixed position without saving a site.
+- To save coordinates you entered, select **Fixed position**, enter a name, and select **Save Site**.
+- To overwrite a saved site from either screen, enter its name and select **Replace Site**, then **Confirm Replace**.
+  If the name, saved site, or position changes, confirm the replacement again.
+- To return to a site, select **Fixed position** and choose a saved site.
+  Review its coordinates, WGS84 ellipsoid height, and accuracy. In the toolbar drawer, select **Show saved position** to see these values.
+  The panel shows whether they match the configured fixed position. Selecting a name alone leaves the settings unchanged.
+  If the values differ, disconnect the receiver and select **Use Site** to apply them for the next connection.
+- To remove a site, choose **Delete Site**, then **Confirm Delete**.
+  Removing a site keeps the current fixed position and any active connection.
+
+#### Checking a fixed position
+
+When you connect in **Fixed position** mode, QGroundControl compares the coordinates and ellipsoid height with an independent receiver fix when available.
+
+- **u-blox** restarts GNSS navigation to clear the previous base position, then waits up to 30 seconds for a 3D fix.
+  QGroundControl holds corrections during the check. Disconnecting cancels the check and stops setup.
+  Both the horizontal and vertical accuracy estimates must be within 50 m.
+  If no suitable fix arrives, the base starts with the configured position and the status says the check was unavailable.
+- The **MB-Two** uses the position it reports before QGroundControl sets the base coordinates.
+- Other receiver families skip this comparison.
+
+The GNSS receiver status shows the distance between the two positions in your preferred distance units.
+If it exceeds 50 m (about 164 ft), the toolbar shows **RTK!**.
+Corrections still use the configured position.
+Verify the selected site, coordinate signs, and WGS84 ellipsoid height before relying on the corrections.
+The check can catch a wrong site or a typing mistake. A nearby fix does not establish survey accuracy.
 
 ### Passive Receiver {#passive}
 

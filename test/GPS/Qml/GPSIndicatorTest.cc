@@ -62,6 +62,14 @@ QColor colorOf(const QObject* item)
     return item->property("color").value<QColor>();
 }
 
+void reportRtkFix(Vehicle& vehicle)
+{
+    auto* gps = vehicle.gpsFactGroup();
+    gps->setLiveUpdates(true);
+    gps->handleMessage(&vehicle, gpsRawMessage({.fixType = GPS_FIX_TYPE_RTK_FIXED, .satellitesVisible = 12}));
+    gps->hdop()->setRawValue(0.9);
+}
+
 }  // namespace
 
 void GPSIndicatorTest::_pagePanelUsesApplicationReceiver()
@@ -154,6 +162,20 @@ void GPSIndicatorTest::_pageFitsWidth()
     QVERIFY2(qAbs(panel->width() - page->property("_settingsWidth").toReal()) <= 1, qPrintable(QStringLiteral("panel width %1").arg(panel->width())));
     QTRY_VERIFY_WITH_TIMEOUT(item->width() <= width + 1, TestTimeout::mediumMs());
     QVERIFY(panel->mapRectToItem(item, panel->boundingRect()).right() <= width + 1);
+
+    // The toolbar keeps a saved location private until the operator asks to see it.
+    settings.settings->useFixedBasePosition()->setRawValue(static_cast<int>(BaseModeDefinition::Mode::BaseFixed));
+    QVERIFY(settings.settings->saveBaseSite({.name = QStringLiteral("North"), .latitude = 47.5, .longitude = 8.25}));
+    auto* reveal = panel->findChild<QQuickItem*>(QStringLiteral("rtkShowSitePosition"));
+    auto* preview = panel->findChild<QQuickItem*>(QStringLiteral("rtkBaseSitePreview"));
+    QVERIFY(reveal && preview);
+    QVERIFY(reveal->isVisible() && !preview->isVisible());
+    QVERIFY(preview->property("text").toString().isEmpty());
+    QVERIFY(QMetaObject::invokeMethod(reveal, "click"));
+    QVERIFY(preview->isVisible());
+    QVERIFY(preview->property("text").toString().contains(QStringLiteral("47.500000000")));
+    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    QVERIFY(preview->mapRectToItem(item, preview->boundingRect()).right() <= width + 1);
 }
 
 void GPSIndicatorTest::_pageCorrectionsFitWidth_data()
@@ -592,18 +614,60 @@ void GPSIndicatorTest::_overdueSurvey()
     QCOMPARE(detail->property("text").toString(), QStringLiteral("Overdue"));
 
     Vehicle vehicle(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
-    auto* gps = vehicle.gpsFactGroup();
-    gps->setLiveUpdates(true);
-    gps->handleMessage(&vehicle, gpsRawMessage({.fixType = GPS_FIX_TYPE_RTK_FIXED, .satellitesVisible = 12}));
-    gps->hdop()->setRawValue(0.9);
+    reportRtkFix(vehicle);
     QVERIFY(indicator->setProperty("_activeVehicle", QVariant::fromValue(&vehicle)));
-    QCOMPARE(detail->property("text").toString(), gps->hdop()->cookedValueString());
+    QCOMPARE(detail->property("text").toString(), vehicle.gpsFactGroup()->hdop()->cookedValueString());
     QCOMPARE(label->property("text").toString(), QStringLiteral("RTK!"));
     worker->survey({.meanAccuracyMeters = 2.0, .duration = 361s, .active = true});
     QCOMPARE(label->property("text").toString(), QStringLiteral("RTK"));
     worker->survey({.meanAccuracyMeters = 3.0, .duration = 362s, .active = true});
     harness.receiver.disconnectReceiver();
     QCOMPARE(label->property("text").toString(), QStringLiteral("RTK"));
+}
+
+void GPSIndicatorTest::_fixedBaseMismatch()
+{
+    TestFixtures::SettingsFixture saved;
+    Fact* const distanceUnits = SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits();
+    saved.setFactValue(distanceUnits, UnitsSettings::HorizontalDistanceUnitsMeters);
+    ScriptedGPSReceiver harness;
+    auto config = receiverConfiguration();
+    config.base.mode = GPSBaseStationConfig::Fixed{.position = kSurveyedPosition, .accuracyMeters = 0.5f};
+    QVERIFY(connectOverTcp(harness.receiver, config));
+    auto* worker = harness.workers.current();
+    worker->ready();
+    GPSTest::QmlWindowFixture window;
+    GPSTest::QmlEngine engine;
+    auto indicator = createIndicator(
+        engine, window, {{QStringLiteral("_receiver"), QVariant::fromValue(&harness.receiver)}, {QStringLiteral("_correctionState"), int(GPSCorrectionManager::State::Waiting)}});
+    QVERIFY2(indicator, qPrintable(engine.lastError()));
+    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")),
+                                {{QStringLiteral("receiver"), QVariant::fromValue(&harness.receiver)}, {QStringLiteral("width"), 200}});
+    QVERIFY2(status, qPrintable(engine.lastError()));
+    auto* label = indicator->findChild<QQuickItem*>(QStringLiteral("gpsCorrectionsLabel"));
+    auto* detail = indicator->findChild<QQuickItem*>(QStringLiteral("gpsDetail"));
+    auto* message = status->findChild<QQuickItem*>(QStringLiteral("rtkReceiverStatus"));
+    QVERIFY(label && detail && message);
+    worker->survey({.active = true, .fixedCheck = GPSFixedBaseCheck{}});
+    QCOMPARE(detail->property("text").toString(), QStringLiteral("Waiting"));
+    QVERIFY(!message->property("warning").toBool());
+    worker->survey({.valid = true, .fixedCheck = GPSFixedBaseCheck{GPSFixedBaseCheck::Result::Implausible, 250.}});
+    QCOMPARE(label->property("text").toString(), QStringLiteral("RTK!"));
+    QCOMPARE(detail->property("text").toString(), QStringLiteral("Check site"));
+    QVERIFY(message->property("warning").toBool());
+    QVERIFY(message->property("text").toString().contains(QStringLiteral("250")));
+    distanceUnits->setRawValue(UnitsSettings::HorizontalDistanceUnitsFeet);
+    QVERIFY(message->property("text").toString().contains(QStringLiteral("%L1 ft").arg(820.2, 0, 'f', 1)));
+    QVERIFY(message->property("warning").toBool());
+
+    Vehicle vehicle(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
+    reportRtkFix(vehicle);
+    QVERIFY(indicator->setProperty("_activeVehicle", QVariant::fromValue(&vehicle)));
+    QCOMPARE(detail->property("text").toString(), vehicle.gpsFactGroup()->hdop()->cookedValueString());
+    QCOMPARE(label->property("text").toString(), QStringLiteral("RTK!"));
+    harness.receiver.disconnectReceiver();
+    QCOMPARE(label->property("text").toString(), QStringLiteral("RTK"));
+    QVERIFY(!message->property("warning").toBool());
 }
 
 void GPSIndicatorTest::_receiverAntennaWarning()

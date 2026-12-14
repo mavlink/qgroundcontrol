@@ -555,7 +555,7 @@ void GPSReceiverSettingsBindingTest::_settingsBindingsCoverEveryFact_data()
     QTest::addColumn<SettingsGroup*>("group");
     QTest::addColumn<QList<Fact*>>("bound");
 
-    // A new setting must be bound.
+    // Only the active settings are sent to the receiver.
     SettingsManager* const settings = SettingsManager::instance();
     QTest::newRow("RTK") << static_cast<SettingsGroup*>(settings->rtkSettings()) << GPSSettingsBindings::_boundFacts(settings->rtkSettings());
     QTest::newRow("NTRIP") << static_cast<SettingsGroup*>(settings->ntripSettings()) << GPSSettingsBindings::_boundFacts(settings->ntripSettings());
@@ -573,7 +573,12 @@ void GPSReceiverSettingsBindingTest::_settingsBindingsCoverEveryFact()
         if (property.metaType() != QMetaType::fromType<Fact*>()) {
             continue;
         }
-        QVERIFY2(bound.count(property.read(group).value<Fact*>()) == 1, qPrintable(QStringLiteral("%1 must be bound once").arg(QString::fromLatin1(property.name()))));
+        Fact* const fact = property.read(group).value<Fact*>();
+        if (fact == SettingsManager::instance()->rtkSettings()->savedBaseSites()) {
+            QVERIFY(!bound.contains(fact));
+        } else {
+            QVERIFY2(bound.count(fact) == 1, qPrintable(QStringLiteral("%1 must be bound once").arg(QString::fromLatin1(property.name()))));
+        }
     }
 }
 

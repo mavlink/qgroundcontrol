@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <utility>
 
@@ -381,6 +382,25 @@ bool UBXReceiverModel::_handleFrame(ScriptedReceiver& receiver, const QByteArray
     if (gnssHotStart) {
         if (timeMode == 0) {
             gnssRestartedAt = _clock->nowUs();
+            for (const auto& fix : std::as_const(restartPositions)) {
+                const auto& position = fix.position;
+                auto pvt = ubxFix3D();
+                pvt[20] = fix.fixType;
+                pvt[21] = fix.flags;
+                (void) LittleEndian::write<int32_t>(pvt, 24, static_cast<int32_t>(std::llround(position.longitudeDegrees * 1e7)));
+                (void) LittleEndian::write<int32_t>(pvt, 28, static_cast<int32_t>(std::llround(position.latitudeDegrees * 1e7)));
+                (void) LittleEndian::write<int32_t>(pvt, 32, static_cast<int32_t>(std::llround(position.altitudeMeters * 1e3)));
+                (void) LittleEndian::write(pvt, 40, fix.horizontalAccuracyMm);
+                (void) LittleEndian::write(pvt, 44, fix.verticalAccuracyMm);
+                (void) LittleEndian::write(pvt, 78, fix.flags3);
+                const QByteArray frame = _frame(UBX::Msg::NAV_PVT.value(), pvt);
+                if (fix.splitAt > 0 && fix.splitAt < frame.size()) {
+                    _queueResponse(receiver, Response{frame.first(fix.splitAt)}, fix.delay);
+                    _queueResponse(receiver, Response{frame.sliced(fix.splitAt)}, fix.delay + fix.tailDelay);
+                } else {
+                    _queueResponse(receiver, Response{frame}, fix.delay);
+                }
+            }
         }
         return true;
     }

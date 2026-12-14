@@ -200,6 +200,7 @@ ToolIndicatorPage {
             GPSReceiverSettings {
                 id: settingsPanel
                 objectName: "gpsReceiverSettings"
+                collapseSitePosition: true
                 width: parent.width
                 // The status column shows the error unless the compact layout hides it.
                 showErrorMessage: root._compact

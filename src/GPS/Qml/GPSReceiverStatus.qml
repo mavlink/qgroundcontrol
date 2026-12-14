@@ -38,7 +38,7 @@ QGCGroupBox {
 
     GPSNoteLabel {
         objectName: "rtkReceiverStatus"
-        warning: root.receiver.surveyOverdue
+        warning: root.receiver.surveyOverdue || root.receiver.fixedBaseMismatch
         text: root.receiver.statusText || root.disconnectedText
     }
 
@@ -112,18 +112,49 @@ QGCGroupBox {
         }
     }
 
-    QGCButton {
-        objectName: "rtkSurveySaveButton"
+    QGCTextField {
+        id: surveySiteName
+        objectName: "rtkSurveySiteName"
+
         Layout.fillWidth: true
         Layout.minimumWidth: 0
-        wrapMode: Text.Wrap
         visible: root._showSurveyPrompt && !root._surveySaved
-        text: qsTr("Save Survey Position")
-        onClicked: {
-            if (visible) {
-                QGroundControl.gpsManager.saveCurrentBasePosition()
+        maximumLength: RTKSettings.MaxBaseSiteNameLength
+        placeholderText: qsTr("Site name (optional)")
+        onVisibleChanged: {
+            if (!visible) {
+                clear()
             }
         }
+    }
+
+    GPSNoteLabel {
+        objectName: "rtkSurveySiteNotice"
+        visible: surveySiteName.visible && (surveySave.replacing || surveySave.full)
+        warning: true
+        text: surveySave.full
+              ? qsTr("The site list is full. Delete a site or leave the name blank to save only the fixed position.")
+              : qsTr("Saving will replace the site with this name.")
+    }
+
+    GPSSiteSaveButton {
+        id: surveySave
+        objectName: "rtkSurveySaveButton"
+        settings: QGroundControl.settingsManager.rtkSettings
+        siteName: surveySiteName.text
+        survey: true
+        visible: surveySiteName.visible
+        onSaveRequested: (name) => QGroundControl.gpsManager.saveCurrentBasePosition(name)
+    }
+
+    Connections {
+        target: root.facts
+        function onCurrentBasePositionChanged() { surveySave.cancelConfirmation() }
+    }
+
+    Connections {
+        target: root.facts.currentAccuracy
+        function onRawValueChanged() { surveySave.cancelConfirmation() }
     }
 
     FactRow {
