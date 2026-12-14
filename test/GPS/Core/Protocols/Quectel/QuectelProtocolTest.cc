@@ -452,8 +452,79 @@ void surveyClockStepAcrossWeek(GPSTestClock& clock)
     feed(driver, surveyStatus(0, 2, 60));
     driver.consume(CORRECTION);
     QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
-    clock.advanceBy(58s);
+    // Passing the pre-boot time of week does not make up for missed fixes.
+    clock.advanceBy(2s);
+    feed(driver, surveyStatus(2000, 1, 2));
+    clock.advanceBy(56s);
     feed(driver, surveyStatus(58000, 2, 60));
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+    clock.advanceBy(2s);
+    feed(driver, surveyStatus(60000, 2, 60));
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
+}
+
+void bufferedCompletionsAfterRestart(GPSTestClock& clock)
+{
+    Receiver receiver(clock);
+    receiver.model.role = 2;
+    receiver.model.periodicStatus = false;
+    receiver.model.queued = surveyStatus(400000000, 2, 60);
+    GPSProtocolRuntime driver = receiver.runtime(Quectel::FAMILY);
+    unsigned baud = 460800;
+    QVERIFY(driver.configure(surveyConfig(), baud));
+
+    feed(driver, surveyStatus(399000000, 2, 60));
+    clock.advanceBy(1s);
+    feed(driver, surveyStatus(399001000, 2, 60));
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+    QVERIFY(receiver.log.reports<GPSSurveyReport>().empty());
+
+    // Even the last impossible completion must not count as the first half of a confirming pair.
+    clock.advanceBy(57s);
+    feed(driver, surveyStatus(399058000, 2, 60));
+    clock.advanceBy(1s);
+    feed(driver, surveyStatus(399059000, 2, 60));
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+    clock.advanceBy(1s);
+    feed(driver, surveyStatus(399060000, 2, 60));
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
+}
+
+void surveyCountAfterSlowProgress(GPSTestClock& clock)
+{
+    Receiver receiver(clock);
+    receiver.model.role = 2;
+    receiver.model.periodicStatus = false;
+    receiver.model.queued = surveyStatus(400000000, 2, 60);
+    GPSProtocolRuntime driver = receiver.runtime(Quectel::FAMILY);
+    unsigned baud = 460800;
+    QVERIFY(driver.configure(surveyConfig(), baud));
+
+    feed(driver, surveyStatus(399000000, 1, 1));
+    clock.advanceBy(59s);
+    feed(driver, surveyStatus(399059000, 1, 2));
+    clock.advanceBy(1s);
+    feed(driver, surveyStatus(399060000, 2, 60));
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+    QCOMPARE(surveyDuration(receiver.log.latest<GPSSurveyReport>()), 2);
+
+    // Reject the completion without consuming the genuine progress epoch. Keep its count past expiry.
+    feed(driver, surveyStatus(399060000, 1, 3));
+    QCOMPARE(surveyDuration(receiver.log.latest<GPSSurveyReport>()), 3);
+    clock.advanceBy(6s);
+    feed(driver, surveyStatus(399066000, 2, 60));
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+    // This progress arrives two seconds late. On-time delivery resumes for the remaining 56 fixes.
+    feed(driver, surveyStatus(399064000, 1, 4));
+    clock.advanceBy(54s);
+    feed(driver, surveyStatus(399120000, 2, 60));
     driver.consume(CORRECTION);
     QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
 }
@@ -790,6 +861,8 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"measurement-order-and-rollover", measurementOrderAndRollover},
     {"status-order-after-restart", statusOrderAfterRestart},
     {"survey-clock-step-across-week", surveyClockStepAcrossWeek},
+    {"buffered-completions-after-restart", bufferedCompletionsAfterRestart},
+    {"survey-count-after-slow-progress", surveyCountAfterSlowProgress},
     {"replayed-completion-cannot-replace-candidate", replayedCompletionCannotReplaceCandidate},
     {"completed-survey-after-clock-step", completedSurveyAfterClockStep},
     {"cancellation-revokes-published-state", cancellationRevokesPublishedState},

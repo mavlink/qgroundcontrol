@@ -42,14 +42,23 @@ struct SurveyEpoch
     unsigned observations;
     uint64_t receivedUs;
 
-    bool plausibleAfter(const SurveyEpoch& earlier) const
+    bool plausibleSinceBoot(uint64_t bootUs) const
     {
-        // One observation per fix at most. Allow one fix interval of delivery jitter across the link.
-        const auto elapsed = MonotonicClock::age(earlier.receivedUs, receivedUs);
-        const unsigned advanceMs = (tow + GPSTime::WEEK_MS - earlier.tow) % GPSTime::WEEK_MS;
-        return elapsed && std::chrono::milliseconds(advanceMs) <= *elapsed + std::chrono::milliseconds(Plan::FIX_INTERVAL_MS) &&
-            observations <= earlier.observations + advanceMs / Plan::FIX_INTERVAL_MS;
+        // The first fix can coincide with the boot banner. Each additional fix needs a full interval.
+        const auto elapsed = MonotonicClock::age(bootUs, receivedUs);
+        return elapsed && observations <= 1 + *elapsed / std::chrono::milliseconds(Plan::FIX_INTERVAL_MS);
     }
+
+    unsigned advanceMsSince(const SurveyEpoch& earlier) const { return (tow + GPSTime::WEEK_MS - earlier.tow) % GPSTime::WEEK_MS; }
+
+    bool plausibleTimeAfter(const SurveyEpoch& earlier) const
+    {
+        // Allow one fix interval of delivery jitter across the link.
+        const auto elapsed = MonotonicClock::age(earlier.receivedUs, receivedUs);
+        return elapsed && std::chrono::milliseconds(advanceMsSince(earlier)) <= *elapsed + std::chrono::milliseconds(Plan::FIX_INTERVAL_MS);
+    }
+
+    bool plausibleCountAfter(const SurveyEpoch& earlier) const { return observations <= earlier.observations + advanceMsSince(earlier) / Plan::FIX_INTERVAL_MS; }
 };
 
 /// Configures an LG290P(03) as an RTK base: finds it at one of Plan::BAUD_RATES, or at the rate configure() gets when
@@ -142,8 +151,14 @@ private:
         SurveyEpoch epoch;
         GPSProtocolMath::Ecef position;
     };
+    struct SurveyRollback
+    {
+        SurveyEpoch first;
+        SurveyEpoch latest;
+    };
     std::optional<Completion> _pendingCompletion = std::nullopt;
-    std::optional<SurveyEpoch> _rollbackEpoch = std::nullopt;
+    std::optional<SurveyRollback> _rollback;
+    uint64_t _bootUs = 0;
     std::optional<unsigned> _preBootTow = std::nullopt;
     std::optional<unsigned> _lastTow;
     std::optional<GPSSurveyReport> _survey;
@@ -513,7 +528,7 @@ void Protocol::_stop(GPSDecodeContext& context)
 
 void Protocol::_startAttempt(GPSStreamDemux& stream)
 {
-    _rollbackEpoch.reset();
+    _rollback.reset();
     _preBootTow.reset();
     _lastTow.reset();
     _survey.reset();
@@ -589,7 +604,8 @@ GPSReceiveUpdates Protocol::_decodeLine(std::string_view line, GPSDecodeContext&
                 if (_phase == SurveyPhase::AwaitingBoot) {
                     // The receiver can resolve a different time after boot. Keep the old epoch only as a replay guard.
                     _preBootTow = std::exchange(_lastTow, std::nullopt);
-                    _rollbackEpoch.reset();
+                    _bootUs = context.nowUs();
+                    _rollback.reset();
                     _phase = SurveyPhase::Verifying;
                 }
             } else if (!_expectingBoot && (_ready || _phase != SurveyPhase::Off)) {
@@ -640,7 +656,7 @@ bool Protocol::_confirmCompletion(const SurveyEpoch& epoch, const GPSProtocolMat
             return false;
         }
         if (MonotonicClock::withinAge(previous.receivedUs, epoch.receivedUs, STATUS_MAX_AGE)) {
-            if (epoch.receivedUs <= previous.receivedUs || !epoch.plausibleAfter(previous)) {
+            if (epoch.receivedUs <= previous.receivedUs || !epoch.plausibleTimeAfter(previous) || !epoch.plausibleCountAfter(previous)) {
                 return false;
             }
             if (GPSProtocolMath::distance(position, _pendingCompletion->position) <= 0.001) {
@@ -685,7 +701,12 @@ bool Protocol::_handleSurvey(std::string_view body, GPSDecodeContext& context)
     // even if the last progress report has since expired.
     const bool observationsKnown = number(reply[6], observations) && std::chrono::seconds(observations) <= Plan::MAXIMUM_SURVEY_DURATION;
     const SurveyEpoch epoch{tow, observationsKnown ? observations : 0, context.nowUs()};
-    if (_rollbackEpoch && !epoch.plausibleAfter(*_rollbackEpoch)) {
+    const bool behindBootTime = survey && _preBootTow && !GPSTime::towAdvances(tow, *_preBootTow);
+    if ((behindBootTime || _rollback) && !epoch.plausibleSinceBoot(_bootUs)) {
+        return false;
+    }
+    // A delayed progress report narrows the remaining fix count but must not shift the clock reference.
+    if (_rollback && (!epoch.plausibleTimeAfter(_rollback->first) || !epoch.plausibleCountAfter(_rollback->latest))) {
         return false;
     }
     // Once time is established, even a revocation must prevent an older fix from restoring corrections.
@@ -711,17 +732,18 @@ bool Protocol::_handleSurvey(std::string_view body, GPSDecodeContext& context)
     const bool valid = validity == 2 && (!survey || observations >= configuredCount);
     // A short survey can finish before the first progress report. After a backwards clock step, confirm
     // its position at a second fresh epoch instead of accepting one delayed completion from before boot.
-    const bool behindBootTime = survey && _preBootTow && !GPSTime::towAdvances(tow, *_preBootTow);
     if (behindBootTime && !_lastTow && valid && !_confirmCompletion(epoch, ecef)) {
         return false;
     }
     _pendingCompletion.reset();
     // An initial no-survey status can carry uninitialized time.
     if (validity != 0) {
-        if (!behindBootTime) {
-            _rollbackEpoch.reset();
-        } else if (!_lastTow) {
-            _rollbackEpoch = epoch;
+        if (!behindBootTime && valid) {
+            _rollback.reset();
+        } else if (_rollback) {
+            _rollback->latest = epoch;
+        } else if (behindBootTime && !_lastTow) {
+            _rollback = SurveyRollback{epoch, epoch};
         }
         _lastTow = tow;
     }
