@@ -5,6 +5,7 @@
 #include <QtCore/QTimer>
 #include <QtQmlIntegration/QtQmlIntegration>
 
+#include "LinkConfiguration.h"
 #include "LinkInterface.h"
 #include "MAVLinkMessageType.h"
 
@@ -25,6 +26,8 @@ class VehicleLinkManager : public QObject
     Q_PROPERTY(bool        communicationLost        READ   communicationLost                                          NOTIFY communicationLostChanged)
     Q_PROPERTY(bool        communicationLostEnabled READ   communicationLostEnabled WRITE setCommunicationLostEnabled NOTIFY communicationLostEnabledChanged)
     Q_PROPERTY(bool        autoDisconnect           MEMBER _autoDisconnect                                            NOTIFY autoDisconnectChanged)
+
+    Q_PROPERTY(LinkConfiguration* primaryLinkConfiguration READ primaryLinkConfiguration NOTIFY primaryLinkChanged FINAL)
     // clang-format on
 
     friend class Vehicle;
@@ -39,6 +42,7 @@ public:
     void mavlinkMessageReceived(LinkInterface* link, const mavlink_message_t& message);
     bool containsLink(LinkInterface* link);
     WeakLinkInterfacePtr primaryLink() const { return _primaryLink; }
+    LinkConfiguration* primaryLinkConfiguration() const;
     QString primaryLinkName() const;
     QStringList linkNames() const;
     QStringList linkStatuses() const;

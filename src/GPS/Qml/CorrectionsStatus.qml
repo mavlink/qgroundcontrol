@@ -8,11 +8,12 @@ import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.GPS
 
-/// The correction stream vehicles receive, shared by the GPS indicator and the RTK Corrections settings page.
+/// The selected correction stream, shared by the GPS indicator and the RTK Corrections settings page.
 QGCGroupBox {
     id: root
 
     property GPSCorrectionManager corrections: QGroundControl.gpsManager.corrections
+    property Vehicle activeVehicle: QGroundControl.multiVehicleManager.activeVehicle
     /// Keep the group visible while no correction source is configured.
     property bool showWhenInactive: true
     property bool showCoordinates: true
@@ -37,6 +38,13 @@ QGCGroupBox {
         labelText: root._fresh ? root.corrections.sourceName(root._selected.source)
                    //: No fresh correction stream is available yet
                    : root._active ? qsTr("Waiting") : qsTr("None")
+    }
+
+    GPSNoteLabel {
+        objectName: "correctionsHighLatencyWarning"
+        visible: root._fresh && (root.activeVehicle?.vehicleLinkManager?.primaryLinkConfiguration?.highLatency ?? false)
+        text: qsTr("The active vehicle's primary link is marked High Latency. QGroundControl does not send corrections over this link.")
+        warning: true
     }
 
     // Stream endpoints can be long URLs, so they wrap anywhere.

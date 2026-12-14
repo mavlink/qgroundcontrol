@@ -68,4 +68,5 @@ If a UDP send fails, **Corrections Status** shows the destination and the system
 
 Vehicle links and UDP forwarding use the same selected stream.
 QGroundControl does not send corrections over links marked **High Latency** in [Communication Links](comm_links.md).
-Corrections resume when the vehicle uses a regular link.
+If corrections are arriving but the active vehicle's primary link is marked **High Latency**, **Corrections Status** shows a warning.
+Other vehicles on regular links and UDP forwarding are unaffected. Corrections resume for the active vehicle when it switches to a regular link.

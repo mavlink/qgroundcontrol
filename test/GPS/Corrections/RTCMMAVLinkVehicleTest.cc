@@ -5,16 +5,23 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtCore/QtEndian>
+#include <QtGui/QColor>
 
 #include "Fixtures/RAIIFixtures.h"
+#include "GPSCorrectionManager.h"
+#include "GPSManager.h"
 #include "LinkConfiguration.h"
 #include "LinkManager.h"
 #include "LogReplayLink.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
 #include "MultiVehicleManager.h"
+#include "Protocols/Support/ProtocolTestPackets.h"
+#include "QGCPalette.h"
 #include "QmlObjectListModel.h"
 #include "RTCMMAVLink.h"
+#include "Support/GPSQmlTestHelpers.h"
+#include "Support/GPSTestHelpers.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 
@@ -69,6 +76,67 @@ void RTCMMAVLinkVehicleTest::_highLatencyLinkExcluded()
     link->linkConfiguration()->setHighLatency(false);
     QCOMPARE(sender.submitToOutputs(frame), quint64(frame.size()));
     QTRY_COMPARE_WITH_TIMEOUT(mock->receivedMavlinkMessageCount(MAVLINK_MSG_ID_GPS_RTCM_DATA), 1, TestTimeout::mediumMs());
+}
+
+void RTCMMAVLinkVehicleTest::_mixedLatencyVehicles()
+{
+    auto* first = createMockLinkAndWaitForVehicle(QStringLiteral("First"));
+    QVERIFY(first);
+    QTRY_VERIFY_WITH_TIMEOUT(first->isInitialConnectComplete(), TestTimeout::mediumMs());
+    const auto firstLink = first->vehicleLinkManager()->primaryLink().lock();
+    auto* firstMock = qobject_cast<MockLink*>(firstLink.get());
+    QVERIFY(firstMock && firstLink->linkConfiguration());
+
+    expectAppMessage(QRegularExpression(QStringLiteral("Connected to Vehicle [0-9]+")));
+    const auto secondLink = createMockLink(QStringLiteral("Second"));
+    auto* secondMock = qobject_cast<MockLink*>(secondLink.get());
+    QVERIFY(secondMock);
+    auto* vehicles = MultiVehicleManager::instance();
+    QTRY_VERIFY_WITH_TIMEOUT(vehicles->getVehicleById(secondMock->vehicleId()), TestTimeout::mediumMs());
+    verifyExpectedLogMessage();
+    auto* second = vehicles->getVehicleById(secondMock->vehicleId());
+    QVERIFY(second && second != first);
+    QTRY_VERIFY_WITH_TIMEOUT(second->isInitialConnectComplete(), TestTimeout::mediumMs());
+    QCOMPARE(vehicles->activeVehicle(), first);
+
+    GPSTest::QmlWindowFixture window;
+    GPSTest::QmlEngine engine;
+    const QVariantMap inputs{{QStringLiteral("parent"), QVariant::fromValue(window.contentItem())}};
+    auto indicator = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("Toolbar/GPSIndicator.qml")), inputs);
+    QVERIFY2(indicator, qPrintable(engine.lastError()));
+    auto page = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("Toolbar/GPSIndicatorPage.qml")), inputs);
+    QVERIFY2(page, qPrintable(engine.lastError()));
+    auto* label = indicator->findChild<QQuickItem*>(QStringLiteral("gpsCorrectionsLabel"));
+    auto* warning = page->findChild<QQuickItem*>(QStringLiteral("correctionsHighLatencyWarning"));
+    QVERIFY(label && warning);
+
+    const QGCPalette palette;
+    auto* corrections = GPSManager::instance()->corrections();
+    const auto source = corrections->openSource(GPSCorrectionSettings::Ntrip, {});
+    firstLink->linkConfiguration()->setHighLatency(true);
+    QTRY_COMPARE_WITH_TIMEOUT(corrections->state(), GPSCorrectionManager::State::Waiting, TestTimeout::shortMs());
+    QVERIFY(!warning->isVisible());
+
+    const auto frame = GPSTest::rtcmMessage(1077);
+    const auto submitted = corrections->vehicleBytesSubmitted();
+    source->submit(frame, GPSTest::nowMs());
+    QCOMPARE(corrections->vehicleBytesSubmitted() - submitted, quint64(frame.size()));
+    QTRY_COMPARE_WITH_TIMEOUT(secondMock->receivedMavlinkMessageCount(MAVLINK_MSG_ID_GPS_RTCM_DATA), 1, TestTimeout::mediumMs());
+    QCOMPARE(firstMock->receivedMavlinkMessageCount(MAVLINK_MSG_ID_GPS_RTCM_DATA), 0);
+    QTRY_COMPARE_WITH_TIMEOUT(corrections->state(), GPSCorrectionManager::State::Fresh, TestTimeout::shortMs());
+    QVERIFY(warning->isVisible());
+    QVERIFY(label->isVisible());
+    QCOMPARE(label->property("color").value<QColor>(), palette.colorOrange());
+
+    firstLink->linkConfiguration()->setHighLatency(false);
+    QVERIFY(!warning->isVisible());
+    QCOMPARE(label->property("color").value<QColor>(), palette.textPrimary());
+    firstLink->linkConfiguration()->setHighLatency(true);
+    QVERIFY(warning->isVisible());
+    vehicles->setActiveVehicle(second);
+    QTRY_COMPARE_WITH_TIMEOUT(vehicles->activeVehicle(), second, TestTimeout::shortMs());
+    QVERIFY(!warning->isVisible());
+    QCOMPARE(label->property("color").value<QColor>(), palette.textPrimary());
 }
 
 void RTCMMAVLinkVehicleTest::_replayExcludedFromLiveAdmissions()
