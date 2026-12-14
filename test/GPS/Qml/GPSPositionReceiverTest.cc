@@ -118,6 +118,25 @@ void GPSPositionReceiverTest::_showsConnectionOnceInUse()
     QVERIFY(section.find("positionReceiverConnectButton")->isEnabled());
 }
 
+void GPSPositionReceiverTest::_forgetsSavedDevice()
+{
+    Section section;
+    QVERIFY2(section.create(), qPrintable(section.engine.lastError()));
+    auto* const forget = section.find("positionReceiverForgetDevice");
+    QVERIFY(forget && !forget->isVisible());
+    section.settings.serialDevice()->setRawValue(QStringLiteral("usb:1546:01a9:position"));
+    QCOMPARE(forget->isVisible(), section.receiver.serialSupported());
+    if (section.receiver.serialSupported()) {
+        section.settings.enabled()->setRawValue(true);
+        QVERIFY(forget->isVisible());
+        section.settings.enabled()->setRawValue(false);
+        QVERIFY(forget->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(forget, "click"));
+        QVERIFY(section.receiver.configuration().serialDevice.isEmpty());
+        QVERIFY(!forget->isVisible());
+    }
+}
+
 void GPSPositionReceiverTest::_connectsAndDisconnectsFromSection()
 {
     Section section;

@@ -315,6 +315,67 @@ void PositionManagerTest::_automaticFailoverAndRecovery()
     QCOMPARE(service.selectedSource(), Kind::Internal);
 }
 
+void PositionManagerTest::_deviceSelectionIgnoresReceiverChanges()
+{
+    ManualScheduler scheduler;
+    PositionSource device;
+    PositionManager service(nullptr, &scheduler);
+    service.setInternalPositionSource(&device, Status::WaitingForFix);
+    service.setConfiguration({.sourceMode = Mode::InternalOnly});
+    service._sourceHealth(Kind::Internal)->setFreshnessTimeout(2s);
+    const auto position = fix(scheduler).position;
+    device.publish(position);
+    QSignalSpy selections(&service, &PositionManager::selectionChanged);
+    QSignalSpy positions(&service, &PositionManager::gcsPositionChanged);
+    QSignalSpy markers(&service, &PositionManager::gcsMarkerPositionChanged);
+    QVERIFY(scheduler.advanceBy(1s));
+    for (const auto receiver : {Receiver::Position, Receiver::Rtk}) {
+        service.setConfiguration({.sourceMode = Mode::InternalOnly, .receiver = receiver});
+        QCOMPARE(service.configuration().receiver, receiver);
+        QCOMPARE(service.sourceStatus(), Status::Active);
+        QVERIFY(service.acceptedObservation());
+        QCOMPARE(service.gcsPosition(), position.coordinate());
+        QCOMPARE(service.gcsMarkerPosition(), position.coordinate());
+        QCOMPARE(service.gcsHeading(), 90);
+        QCOMPARE(service.gcsPositionHorizontalAccuracy(), 1);
+    }
+    QVERIFY(selections.isEmpty());
+    QVERIFY(positions.isEmpty());
+    QVERIFY(markers.isEmpty());
+    QVERIFY(scheduler.advanceBy(1001ms));
+    QCOMPARE(service.sourceStatus(), Status::Stale);
+    QVERIFY(!service.acceptedObservation());
+    QCOMPARE(service.gcsMarkerPosition(), position.coordinate());
+}
+
+void PositionManagerTest::_deviceFallbackStatus()
+{
+    ManualScheduler scheduler;
+    PositionSource device;
+    GPSSourceHealth position(nullptr, &scheduler);
+    PositionManager service(nullptr, &scheduler);
+    service.setInternalPositionSource(&device, Status::WaitingForFix);
+    service._sourceHealth(Kind::Internal)->setFreshnessTimeout(10s);
+    position.setFreshnessTimeout(10s);
+    device.publish(fix(scheduler).position);
+    const QString active = service.sourceStatusText();
+    QSignalSpy selections(&service, &PositionManager::selectionChanged);
+    service.setConfiguration({.receiver = Receiver::Position});
+    const QString fallback = service.sourceStatusText();
+    QVERIFY(fallback.contains(QStringLiteral("position receiver")));
+    QCOMPARE(selections.size(), 1);
+    auto registration = service.registerReceiver(&position, 0, Receiver::Position);
+    position.updateObservation(fix(scheduler, 49));
+    QCOMPARE(service.sourceStatusText(), fallback);
+    QVERIFY(scheduler.advanceBy(PositionManager::RECOVERY_DELAY));
+    QCOMPARE(service.sourceStatusText(), active);
+    position.invalidatePosition();
+    QCOMPARE(service.sourceStatusText(), fallback);
+    service.setConfiguration({.sourceMode = Mode::InternalOnly, .receiver = Receiver::Position});
+    device.publish(fix(scheduler).position);
+    QCOMPARE(service.sourceStatusText(), active);
+}
+
 void PositionManagerTest::_positionReceiverIsTheOnlyReceiverSource_data()
 {
     QTest::addColumn<Mode>("mode");

@@ -59,7 +59,11 @@ void PositionManager::setConfiguration(const Configuration& configuration)
         (configuration.receiver != Receiver::Rtk && configuration.receiver != Receiver::Position)) {
         return;
     }
-    _configuration = configuration;
+    const SourceMode previousMode = std::exchange(_configuration, configuration).sourceMode;
+    if (mode == SourceMode::InternalOnly && previousMode == mode) {
+        // Remember the receiver for a later mode change without dropping a stationary device's only fix.
+        return;
+    }
     _receiverUsableSinceMs.reset();
     _recoveryTask.cancel();
     _reselect = true;
@@ -402,7 +406,7 @@ void PositionManager::_updateStatus()
 void PositionManager::_emitChanges()
 {
     // Each notified value is recorded before its signal, so a nested update never repeats an older value.
-    const Notified::Selection selection{_selectedSource, _sourceStatus, selectedSourceName()};
+    const Notified::Selection selection{_selectedSource, _sourceStatus, selectedSourceName(), _usingDeviceFallback()};
     if (std::exchange(_notified.selection, selection) != selection) {
         emit selectionChanged();
     }
@@ -477,6 +481,12 @@ QString PositionManager::selectedSourceName() const
     return {};
 }
 
+bool PositionManager::_usingDeviceFallback() const
+{
+    return _configuration.sourceMode == SourceMode::Automatic && _configuration.receiver == Receiver::Position && _selectedSource == SelectedSource::Internal &&
+        _sourceStatus == SourceStatus::Active;
+}
+
 QString PositionManager::sourceStatusText() const
 {
     switch (_sourceStatus) {
@@ -491,7 +501,7 @@ QString PositionManager::sourceStatusText() const
     case SourceStatus::WaitingForFix:
         return tr("Waiting for a position fix");
     case SourceStatus::Active:
-        return tr("Position is usable");
+        return _usingDeviceFallback() ? tr("Using this device until the position receiver has a stable fix") : tr("Position is usable");
     case SourceStatus::Stale:
         return tr("Position data is stale");
     case SourceStatus::InvalidFix:

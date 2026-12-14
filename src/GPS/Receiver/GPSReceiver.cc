@@ -661,12 +661,16 @@ bool GPSReceiver::_otherReceiverUses(const QString& serialDevice) const
         return false;
     }
     const Configuration& other = _otherReceiver->configuration();
-    // Reserve a position receiver even between sessions. A base must never probe it while it reconnects.
-    if (!_otherReceiver->hasReceiver() && !(_otherReceiver->_positionOnly && other.autoConnect)) {
-        return false;
-    }
-    if (effectiveConnectionType() != other.effectiveConnectionType()) {
-        return false;
+    // USB discovery can configure a receiver. Leave the saved position device alone until explicitly forgotten,
+    // even when positioning is disabled or using a network connection.
+    const bool discovering = _otherReceiver->_positionOnly && !serialDevice.isEmpty() && _configuration.serialDevice.trimmed().isEmpty();
+    if (!discovering) {
+        if (effectiveConnectionType() != other.effectiveConnectionType()) {
+            return false;
+        }
+        if (!_otherReceiver->hasReceiver() && !(_otherReceiver->_positionOnly && other.autoConnect)) {
+            return false;
+        }
     }
     switch (effectiveConnectionType()) {
     case RTKSettings::Tcp:
@@ -677,7 +681,10 @@ bool GPSReceiver::_otherReceiverUses(const QString& serialDevice) const
 #ifndef QGC_NO_SERIAL_LINK
         if (_serialPorts) {
             // Discovery has no saved device, and several interfaces can configure the same USB receiver.
-            const QString device = _otherReceiver->_session ? _otherReceiver->_session->serialDevice() : other.serialDevice;
+            const QString device = !discovering && _otherReceiver->_session ? _otherReceiver->_session->serialDevice() : other.serialDevice;
+            if (device.isEmpty()) {
+                return false;
+            }
             if (_serialPorts->isSamePort(device, serialDevice)) {
                 return true;
             }
@@ -685,8 +692,6 @@ bool GPSReceiver::_otherReceiverUses(const QString& serialDevice) const
             const auto candidate = _serialPorts->port(serialDevice);
             return reserved && candidate && !reserved->physicalDeviceId.isEmpty() && reserved->physicalDeviceId == candidate->physicalDeviceId;
         }
-#else
-        Q_UNUSED(serialDevice)
 #endif
         break;
     }

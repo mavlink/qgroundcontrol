@@ -375,13 +375,13 @@ void GPSManagerTest::_discoveryLeavesPositionReceiverDevice()
     saved.setFactValue(rtk->serialDevice(), QString());
     saved.setFactValue(rtk->autoConnect(), true);
     saved.setFactValue(position->connectionType(), RTKSettings::Serial);
-    saved.setFactValue(position->serialDevice(), QStringLiteral("usb:1546:01a9:position"));
+    saved.setFactValue(position->serialDevice(), QStringLiteral("/test/position"));
     saved.setFactValue(position->enabled(), true);
     // Both receivers are RTK receivers on USB. The position receiver's has two serial interfaces and is listed
     // first, so discovery would take it.
     SerialPortManager::Port positionFirst = GPSTest::rtkPort(QStringLiteral("/test/position-first"));
     SerialPortManager::Port positionSaved = GPSTest::rtkPort(QStringLiteral("/test/position"));
-    positionSaved.stableName = position->serialDevice()->rawValue().toString();
+    positionSaved.stableName = QStringLiteral("usb:1546:01a9:position");
     positionFirst.physicalDeviceId = positionSaved.physicalDeviceId = QStringLiteral("5446:425:position");
     const SerialPortManager::Port base = GPSTest::rtkPort(QStringLiteral("/test/base"));
     GPSTest::TestSerialPorts ports({positionFirst, positionSaved, base});
@@ -413,11 +413,36 @@ void GPSManagerTest::_discoveryLeavesPositionReceiverDevice()
     QCOMPARE(positionWorkers.current()->type(), GPSType::passive);
     QCOMPARE(manager.positionReceiver()->activeEndpoint(), QStringLiteral("/test/position"));
 
-    // Out of use, its device is any other: with the base unplugged, discovery connects it.
+    // Once the receiver answers, its stable name follows it to a new port, even if another device takes the old one.
+    positionWorkers.current()->ready();
+    QCOMPARE(position->serialDevice()->rawValue().toString(), positionSaved.stableName);
+    ports.plug({base});
+    positionWorkers.finishRetired();
+    const auto replacement = GPSTest::serialPort(positionSaved.systemLocation);
+    positionSaved.systemLocation = QStringLiteral("/test/replugged");
+    positionSaved.portName = QStringLiteral("replugged");
+    ports.plug({replacement, positionFirst, positionSaved, base});
+    QVERIFY(settle());
+    QCOMPARE(positionWorkers.count(), 2);
+    QCOMPARE(manager.positionReceiver()->activeEndpoint(), positionSaved.systemLocation);
+    QCOMPARE(positionWorkers.current()->type(), GPSType::passive);
+    positionWorkers.current()->ready();
+    QCOMPARE(baseWorkers.count(), 1);
+
+    // Turning off positioning does not give discovery either interface of the receiver.
     position->enabled()->setRawValue(false);
     positionWorkers.finishRetired();
     ports.plug({positionFirst, positionSaved});
     baseWorkers.finishRetired();
+    QVERIFY(settle());
+    QCOMPARE(baseWorkers.count(), 1);
+    QVERIFY(!manager.receiver()->hasReceiver());
+    position->connectionType()->setRawValue(RTKSettings::Tcp);
+    QVERIFY(settle());
+    QCOMPARE(baseWorkers.count(), 1);
+
+    // Forgetting the saved device releases it for discovery.
+    position->serialDevice()->setRawValue(QString());
     QVERIFY(settle());
     QCOMPARE(baseWorkers.count(), 2);
     QCOMPARE(manager.receiver()->activeEndpoint(), QStringLiteral("/test/position-first"));

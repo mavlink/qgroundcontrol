@@ -53,7 +53,7 @@
         {
             "name": "serialDevice",
             "shortDesc": "Serial device",
-            "longDesc": "The position receiver's port. While the position receiver is in use, a configured base never connects to this device when it looks for an RTK receiver on USB.",
+            "longDesc": "Automatic RTK base discovery skips this USB device even when the position receiver is off. Forget the device to release it.",
             "type": "string",
             "default": "",
             "label": "Serial device"

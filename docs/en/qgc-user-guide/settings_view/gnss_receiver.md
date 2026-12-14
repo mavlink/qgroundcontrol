@@ -171,9 +171,15 @@ The toolbar GPS dropdown shows both receivers and lets you reconnect the positio
 
 While this option is enabled, QGC never uses the base antenna as the ground station position, even if you disconnect the position receiver.
 With **Best available**, QGC falls back to the device's own location when available.
+**GCS Position** shows when QGC uses this fallback.
+If the device still has a fix, QGC switches back after the position receiver has held a usable fix for five seconds.
 With **GNSS receiver**, the ground station has no usable position until the position receiver has a fresh, accurate fix.
 **This device** ignores both external receivers.
 Turn off **Use a position receiver** to let the main receiver supply the ground station position again.
+
+Automatic RTK base discovery skips the saved USB device, including its other serial interfaces, even when the position receiver is off.
+To allow discovery to use it as a base, disconnect the position receiver and select **Forget device**.
+You can also select a different serial device to replace the saved one.
 
 The position receiver never forwards RTCM to vehicles.
 For NTRIP GGA reporting, the ground station source follows **GCS Position**, while the RTK receiver source still uses the main receiver.

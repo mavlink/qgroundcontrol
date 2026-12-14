@@ -178,6 +178,7 @@ private:
     SelectedSource _choose();
     void _republish();
     void _updateStatus();
+    bool _usingDeviceFallback() const;
     void _emitChanges();
     void _setPositioningError(QGeoPositionInfoSource::Error error);
     std::optional<GPSObservation> _accepted(SelectedSource kind, GPSObservation::PositionUse use = GPSObservation::PositionUse::GroundStation,
@@ -229,6 +230,7 @@ private:
             SelectedSource source = SelectedSource::None;
             SourceStatus status = SourceStatus::NoSource;
             QString name;
+            bool deviceFallback = false;
             bool operator==(const Selection&) const = default;
         } selection;
 

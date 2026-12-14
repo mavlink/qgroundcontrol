@@ -22,6 +22,8 @@ private slots:
     void _automaticRejectionMatchesPublication_data();
     void _automaticRejectionMatchesPublication();
     void _automaticFailoverAndRecovery();
+    void _deviceSelectionIgnoresReceiverChanges();
+    void _deviceFallbackStatus();
     void _positionReceiverIsTheOnlyReceiverSource_data();
     void _positionReceiverIsTheOnlyReceiverSource();
     void _standbyReportsDoNotRepublish();
