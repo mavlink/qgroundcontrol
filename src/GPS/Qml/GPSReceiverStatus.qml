@@ -25,6 +25,9 @@ QGCGroupBox {
     // A finished survey is the moment to keep its position, so the next connection can start as a fixed base.
     readonly property bool _surveyComplete: root._connected && root._surveyConnected && !root.facts.active.value
                                             && root.facts.canSaveCurrentBasePosition
+    // GPSManager can only save the position reported by its own receiver.
+    readonly property bool _showSurveyPrompt: root._surveyComplete && root.receiver === QGroundControl.gpsManager.receiver
+                                              && root.facts === root.receiver.facts
     readonly property bool _surveySaved: root.facts.currentBasePositionSaved
 
     heading: qsTr("GNSS Receiver Status")
@@ -132,19 +135,34 @@ QGCGroupBox {
 
     GPSNoteLabel {
         objectName: "rtkSurveyCompletePrompt"
-        visible: root._surveyComplete
-        text: root._surveySaved
-              ? qsTr("Survey position saved. Select Fixed position to start from it next time.")
-              : qsTr("Survey complete. Save this position to start the base from it next time.")
+        visible: root._showSurveyPrompt
+        warning: saveSurveyButton.saveFailed
+        text: {
+            if (warning) {
+                return qsTr("The survey position could not be saved. Try again.")
+            }
+            return root._surveySaved
+                   ? qsTr("Survey position saved. Select Fixed position to start from it next time.")
+                   : qsTr("Survey complete. Save this position to start the base from it next time.")
+        }
     }
 
     QGCButton {
+        id: saveSurveyButton
+
+        property bool saveFailed: false
+
         objectName: "rtkSurveySaveButton"
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         wrapMode: Text.Wrap
-        visible: root._surveyComplete && !root._surveySaved
+        visible: root._showSurveyPrompt && !root._surveySaved
         text: qsTr("Save Survey Position")
-        onClicked: QGroundControl.gpsManager.saveCurrentBasePosition()
+        onVisibleChanged: saveFailed = false
+        onClicked: {
+            if (visible) {
+                saveFailed = !QGroundControl.gpsManager.saveCurrentBasePosition()
+            }
+        }
     }
 }

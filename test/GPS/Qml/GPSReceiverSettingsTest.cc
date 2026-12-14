@@ -5,6 +5,7 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QSignalBlocker>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQuick/QQuickItem>
 
@@ -153,10 +154,23 @@ void GPSReceiverSettingsTest::_surveyCompletePrompt()
     base.survey(0.75);
     QVERIFY(prompt->property("visible").toBool());
     QVERIFY(save->property("visible").toBool());
-    QVERIFY(QMetaObject::invokeMethod(save, "clicked"));
+    // The position becomes unavailable before the panel hears about it.
+    {
+        const QSignalBlocker block(base.facts());
+        base.survey(std::nullopt);
+    }
+    QVERIFY(QMetaObject::invokeMethod(save, "click"));
+    QVERIFY(prompt->property("warning").toBool());
+    QVERIFY(prompt->property("text").toString().contains(QStringLiteral("could not be saved")));
+    QVERIFY(save->property("visible").toBool());
+    QCOMPARE(settings.settings->fixedBasePositionLatitude()->rawValue().toDouble(), 0.0);
+
+    base.survey(0.75);
+    QVERIFY(QMetaObject::invokeMethod(save, "click"));
     QCOMPARE(settings.settings->fixedBasePositionLatitude()->rawValue().toDouble(), kSurveyedPosition.latitudeDegrees);
     QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.75);
     QVERIFY(!save->property("visible").toBool());
+    QVERIFY(!prompt->property("warning").toBool());
     QVERIFY(prompt->property("text").toString().contains(QStringLiteral("saved")));
 
     // Another view of the receiver knows the position is saved; a new survey offers saving its result again.
@@ -169,6 +183,46 @@ void GPSReceiverSettingsTest::_surveyCompletePrompt()
     base.survey(0.75);
     QVERIFY(save->property("visible").toBool());
     QVERIFY(otherSave->property("visible").toBool());
+}
+
+void GPSReceiverSettingsTest::_surveySaveOwnership_data()
+{
+    QTest::addColumn<bool>("appReceiver");
+    QTest::addColumn<bool>("appFacts");
+    QTest::newRow("other-receiver") << false << false;
+    QTest::newRow("other-facts") << true << false;
+    QTest::newRow("other-receiver-with-app-facts") << false << true;
+}
+
+void GPSReceiverSettingsTest::_surveySaveOwnership()
+{
+    QFETCH(bool, appReceiver);
+    QFETCH(bool, appFacts);
+    RTKSettingsFixture settings(gpsReceiverManufacturerForType(GPSType::ublox));
+    AppReceiver base;
+    QVERIFY(base.connect());
+    base.survey(0.75);
+    ScriptedGPSReceiver other;
+    other.receiver.facts()->setLiveUpdates(true);
+    QVERIFY(connectOverTcp(other.receiver));
+    other.workers.current()->ready();
+    other.workers.current()->survey({.position = kSurveyedPosition, .meanAccuracyMeters = 0.5, .valid = true});
+
+    GPSTest::QmlEngine engine;
+    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")),
+                                {{QStringLiteral("receiver"), QVariant::fromValue(appReceiver ? GPSManager::instance()->receiver() : &other.receiver)},
+                                 {QStringLiteral("facts"), QVariant::fromValue(appFacts ? base.facts() : other.receiver.facts())}});
+    QVERIFY2(status, qPrintable(engine.lastError()));
+    auto* accuracy = status->findChild<QQuickItem*>(QStringLiteral("rtkSurveyAccuracy"));
+    auto* prompt = status->findChild<QQuickItem*>(QStringLiteral("rtkSurveyCompletePrompt"));
+    auto* save = status->findChild<QQuickItem*>(QStringLiteral("rtkSurveySaveButton"));
+    QVERIFY(accuracy && prompt && save);
+    QVERIFY(accuracy->isVisible());
+    QVERIFY(!prompt->isVisible());
+    QVERIFY(!save->isVisible());
+    QVERIFY(QMetaObject::invokeMethod(save, "clicked"));
+    QVERIFY(!base.facts()->currentBasePositionSaved());
+    QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.0);
 }
 
 void GPSReceiverSettingsTest::_reconnectingOffersDisconnect()
