@@ -111,6 +111,7 @@ private:
     /// @a detected describes the detection that chose @a family; empty for a configured type.
     bool _configureFamily(const GPSReceiverFamily& family, GPSRuntimeIO io, GPSRuntimeObserver observer, const GPSConfig& config, unsigned baudrate, const QString& detected);
     void _publish(const GPSEventBatch& batch);
+    void _dispatch(const GPSProtocolEvent& event);
     void _handle(const GPSIntegrityReport& report);
     void _handle(const GPSDecodedPosition& report);
     void _handle(const GPSDecodedSatellites& report);

@@ -328,6 +328,74 @@ void GPSDriverTest::_passiveCorrectionsWithoutBase()
     QCOMPARE(forwarded, GoldenScenario::rtcm1005());
 }
 
+void GPSDriverTest::_passiveFirstReports()
+{
+    GPSTestClock clock(GPSTestClock::START_US);
+    ScriptedReceiver link(neverStop);
+    link.setClock(&clock);
+    const auto correction = GoldenScenario::rtcm1005();
+    const auto position = nmeaBytes("GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,");
+    send(link, correction + position);
+    QList<GPSPositionReport> fixes;
+    QList<GPSSatelliteReport> counts;
+    QList<QByteArray> frames;
+    GPSDriverSinks sinks;
+    sinks.onPosition = [&](const auto& fix) { fixes.append(fix); };
+    sinks.onSatelliteInfo = [&](const auto& report) { counts.append(report); };
+    sinks.onRTCM = [&](const auto& frame) { frames.append(frame); };
+    int decoded = 0;
+    GPSDriverObserver observer;
+    observer.decoded = [&](const auto&) { ++decoded; };
+    GPSDriver driver(GPSType::passive, link, {}, std::move(sinks), clock.source(), std::move(observer));
+    QVERIFY(driver.configure());
+    const int duringScan = decoded;
+    QVERIFY(duringScan > 0);
+    QVERIFY(fixes.isEmpty() && counts.isEmpty() && frames.isEmpty());
+    // A single read identified the rate. The receiver may send nothing else.
+    const auto reads = link.reads();
+    const auto initial = driver.receiveOutcome(1s);
+    QCOMPARE(initial.liveness, GPSReceiveLiveness::Data);
+    QVERIFY(initial.updates.testFlag(GPSReceiveUpdate::Position));
+    QVERIFY(initial.updates.testFlag(GPSReceiveUpdate::Satellites));
+    QCOMPARE(decoded, duringScan);
+    QCOMPARE(link.reads(), reads);
+    QCOMPARE(fixes.size(), 1);
+    QCOMPARE(fixes.first().navigation.fixType, GPSFixQuality::Fix3D);
+    QCOMPARE(counts.size(), 1);
+    QCOMPARE(counts.first().used, std::optional<int>{8});
+    QCOMPARE(frames, QList<QByteArray>{correction});
+    QCOMPARE(driver.receiveOutcome(1ms).liveness, GPSReceiveLiveness::Idle);
+    QCOMPARE(fixes.size(), 1);
+    QCOMPARE(counts.size(), 1);
+    QCOMPARE(frames.size(), 1);
+    QCOMPARE(link.writes(), 0);
+}
+
+void GPSDriverTest::_passiveSwitchClearsSatellites()
+{
+    GPSTestClock clock(GPSTestClock::START_US);
+    ModelReceiver<ScriptedReceiver::Model> link(clock);
+    QList<GPSSatelliteReport> counts;
+    GPSDriverSinks sinks;
+    sinks.onSatelliteInfo = [&](const auto& report) { counts.append(report); };
+    GPSDriver driver(GPSType::passive, link, {.baudRate = 115200}, std::move(sinks), clock.source());
+    QVERIFY(driver.configure());
+    const auto gga = nmeaBytes("GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,");
+    send(link, gga);
+    QCOMPARE(driver.receiveOutcome(0ms).liveness, GPSReceiveLiveness::Data);
+    QCOMPARE(counts.size(), 1);
+    QCOMPARE(counts.first().used, std::optional<int>{8});
+
+    // NAV-PVT takes over before the NMEA counts expire. It sends no NAV-SAT view.
+    clock.advanceBy(std::chrono::microseconds(Passive::SOURCE_TIMEOUT).count());
+    send(link, toByteArray(ubxNavigationEpoch(ubxFix3D(), 1000)));
+    QCOMPARE(driver.receiveOutcome(0ms).liveness, GPSReceiveLiveness::Data);
+    QCOMPARE(counts.size(), 2);
+    QVERIFY(!counts.last().used && !counts.last().inView);
+    QCOMPARE(driver.receiveOutcome(GPSDecodedData::SatelliteCounts::FRESHNESS_TIMEOUT).liveness, GPSReceiveLiveness::Idle);
+    QCOMPARE(counts.size(), 2);
+}
+
 void GPSDriverTest::_fixedTrimbleCorrectionsDuringActivation()
 {
     GPSTestClock clock(GPSTestClock::START_US);

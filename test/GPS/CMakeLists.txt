@@ -33,6 +33,7 @@ target_sources(
         NTRIP/Support/ScriptedNTRIPCaster.h
         Qml/Support/GPSPanelFixtures.h
         Receiver/Support/GPSReceiverTestSupport.h
+        Receiver/Support/PassiveSerialTransport.h
         Receiver/Support/ScriptedReceiverWorker.h
         Support/GPSQmlTestHelpers.h
         Support/GPSTestHelpers.h

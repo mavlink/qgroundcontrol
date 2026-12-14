@@ -82,6 +82,8 @@ private:
 /// every 100 ms. The link counts every write.
 struct ListenedReceiver : LoggedRuntime
 {
+    static constexpr auto READ_INTERVAL = 100ms;
+
     ListenedReceiver(GPSTestClock& testClock, unsigned receiverRate, QByteArray receiverStream)
         : LoggedRuntime(Passive::FAMILY, _link(this, testClock))
         , clock(testClock)
@@ -119,7 +121,7 @@ struct ListenedReceiver : LoggedRuntime
 private:
     static GPSRuntimeIO _link(ListenedReceiver* self, GPSTestClock& clock)
     {
-        constexpr uint64_t READ_INTERVAL_US = 100000;
+        constexpr uint64_t READ_INTERVAL_US = std::chrono::microseconds(READ_INTERVAL).count();
         clock.reset(GPSTestClock::START_US);
         GPSRuntimeIO io = makeGPSRuntimeTestIO(clock);
         io.write = [self](std::span<const uint8_t> bytes, GPSDeadline) {
@@ -151,7 +153,7 @@ private:
     }
 };
 
-const std::vector<unsigned> LISTEN_RATES{115200, 9600, 38400, 4800, 57600, 19200, 230400, 460800, 921600};
+const std::vector<unsigned> LISTEN_RATES(Passive::LISTEN_RATES.begin(), Passive::LISTEN_RATES.end());
 
 void configuration(GPSTestClock& clock)
 {
@@ -371,7 +373,7 @@ void protocolSwitch(GPSTestClock& clock)
     QCOMPARE(receiver.reports<GPSDecodedPosition>().size(), 1);
     QVERIFY(std::isnan(receiver.position.navigation.horizontalAccuracyMeters));
     receiver.events.clear();
-    receiver.clock.advanceBy(2999999);
+    receiver.clock.advanceBy(std::chrono::microseconds(Passive::SOURCE_TIMEOUT).count() - 1);
     receiver.consume(ubxNavigationEpoch(ubxFix3D(), 2000));
     QVERIFY(receiver.events.empty());
     // Silent for three seconds, it gives way to UBX, whose positions then win.
@@ -410,10 +412,12 @@ void listensForRate(GPSTestClock& clock)
         ListenedReceiver receiver(clock, sent.rate, sent.stream);
         QCOMPARE(receiver.listen(), sent.rate);
         QVERIFY(receiver.runtime.receiverReady());
-        const auto tried = std::ranges::find(LISTEN_RATES, sent.rate) - LISTEN_RATES.begin() + 1;
-        QCOMPARE(receiver.rates, std::vector<unsigned>(LISTEN_RATES.begin(), LISTEN_RATES.begin() + tried));
+        const auto found = std::ranges::find(LISTEN_RATES, sent.rate);
+        QVERIFY(found != LISTEN_RATES.end());
+        QCOMPARE(receiver.rates, std::vector<unsigned>(LISTEN_RATES.begin(), found + 1));
         // A window for each rate that only carried noise, and the read that delivered the stream.
-        QCOMPARE(receiver.elapsed, std::chrono::milliseconds((tried - 1) * 2200 + 100));
+        QCOMPARE(receiver.elapsed, (found - LISTEN_RATES.begin()) * Passive::LISTEN_WINDOW + ListenedReceiver::READ_INTERVAL);
+        QVERIFY(receiver.elapsed <= Passive::LISTEN_BUDGET);
         QCOMPARE(receiver.runtime.identity(), QStringLiteral("Found at %1 baud").arg(sent.rate));
         QCOMPARE(inputProtocols(receiver), sent.inputs);
         QCOMPARE(receiver.writes, 0);
@@ -437,7 +441,7 @@ void listensInVain(GPSTestClock& clock)
                                 "230400, 460800, 921600 baud. Select the receiver's baud rate if it reports less often "
                                 "than every two seconds"));
         QCOMPARE(receiver.rates, LISTEN_RATES);
-        QCOMPARE(receiver.elapsed, std::chrono::milliseconds(9 * 2200));
+        QCOMPARE(receiver.elapsed, Passive::LISTEN_BUDGET);
         QVERIFY(receiver.runtime.identity().isEmpty());
         QVERIFY(receiver.events.empty());
         QCOMPARE(receiver.writes, 0);
@@ -450,7 +454,7 @@ void listensInVain(GPSTestClock& clock)
         QCOMPARE(receiver.listen(), 0U);
         QCOMPARE(receiver.rates, (std::vector<unsigned>{9600, 38400, 57600, 19200, 230400, 460800}));
         QVERIFY2(receiver.runtime.errorDetail().contains(QStringLiteral("arrived at 9600, 38400, 57600, 19200, 230400, 460800 baud.")), qPrintable(receiver.runtime.errorDetail()));
-        QCOMPARE(receiver.elapsed, std::chrono::milliseconds(6 * 2200));
+        QCOMPARE(receiver.elapsed, 6 * Passive::LISTEN_WINDOW);
     }
     {
         ListenedReceiver receiver(clock, 0, {});

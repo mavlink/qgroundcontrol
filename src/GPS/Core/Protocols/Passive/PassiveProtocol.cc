@@ -80,17 +80,11 @@ constexpr GPSFrameKinds inputFrames()
 
 /// Decodes whichever protocol of INPUTS the receiver sends, each with a decode-only runtime of its own, and forwards
 /// RTCM3. Positions, satellites and integrity come from one protocol only: the first one recognised, until another
-/// delivers a position while it has delivered none for SOURCE_TIMEOUT. It never sends anything: the decode-only
+/// delivers a position while it has delivered none for Passive::SOURCE_TIMEOUT. It never sends anything: the decode-only
 /// runtimes have no transport, and configuration only sets the local link's rate.
 class PassiveProtocol final : public GPSFamilyProtocol
 {
 public:
-    static constexpr std::chrono::milliseconds SOURCE_TIMEOUT{3000};
-    // Try common USB, NMEA and u-blox rates first.
-    static constexpr std::array<unsigned, 9> LISTEN_RATES{115200, 9600, 38400, 4800, 57600, 19200, 230400, 460800, 921600};
-    // Allow a two-second reporting interval plus one complete NMEA sentence at 4800 baud.
-    static constexpr std::chrono::milliseconds LISTEN_WINDOW{2200};
-
     PassiveProtocol() { _reset(); }
 
     bool configure(GPSCommandChannel& channel, GPSConfig, unsigned& baud) override
@@ -161,11 +155,11 @@ private:
     unsigned _listenForRate(GPSCommandChannel& channel)
     {
         _listening = true;
-        const GPSBaudDetection listened = channel.detectBaud(LISTEN_RATES, 0, [this, &channel] {
+        const GPSBaudDetection listened = channel.detectBaud(Passive::LISTEN_RATES, 0, [this, &channel] {
             // What the receiver sent at another rate is noise, which may have left a framer inside a frame.
             channel.stream().reset();
             _heard = false;
-            return channel.receiveUntil([this] { return _heard; }, LISTEN_WINDOW) ? GPSBaudProbe::Found : GPSBaudProbe::TryNext;
+            return channel.receiveUntil([this] { return _heard; }, Passive::LISTEN_WINDOW) ? GPSBaudProbe::Found : GPSBaudProbe::TryNext;
         });
         _listening = false;
         if (!listened.found) {
@@ -210,7 +204,7 @@ private:
         if (batch.updates.testFlag(GPSReceiveUpdate::Position)) {
             const uint64_t now = _context->nowUs();
             _inputs[index].lastPositionUs = now;
-            if (!_followed || (*_followed != index && !MonotonicClock::fresh(_inputs[*_followed].lastPositionUs, now, SOURCE_TIMEOUT))) {
+            if (!_followed || (*_followed != index && !MonotonicClock::fresh(_inputs[*_followed].lastPositionUs, now, Passive::SOURCE_TIMEOUT))) {
                 _follow(index);
             }
         }

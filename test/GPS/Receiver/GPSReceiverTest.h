@@ -47,5 +47,6 @@ private slots:
     void _serialReservationSurvivesDelayedStop();
     void _passiveSerialBaud_data();
     void _passiveSerialBaud();
+    void _cancelPassiveScan();
 #endif
 };
