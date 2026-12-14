@@ -48,7 +48,7 @@ qt_add_resources(
 qgc_git_sparse_checkout(
     NAME ArduPilotParams
     GITHUB_REPOSITORY ArduPilot/ParameterRepository
-    GIT_TAG d1a1f9e0b68dfd95ae53ab3c7f17c7b31de4d03f
+    GIT_TAG 6a2d10be5c74e8231fec5df6a55d576d8d124437
     PATTERNS "/*/apm.pdef.json"
     SOURCE_DIR_VAR _apm_params_dir
 )
