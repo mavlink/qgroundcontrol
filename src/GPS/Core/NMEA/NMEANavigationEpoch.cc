@@ -1,8 +1,10 @@
 #include "NMEANavigationEpoch.h"
 
-#include <algorithm>
+#include <utility>
 
 #include "MonotonicClock.h"
+
+namespace NMEA {
 
 namespace {
 
@@ -13,18 +15,19 @@ std::optional<double> finiteValue(double value)
 
 std::optional<double> nonnegativeNumber(std::string_view field)
 {
-    const auto value = NMEA::number<double>(field);
+    const auto value = number<double>(field);
     return value && *value >= 0.0 ? value : std::nullopt;
 }
 
-void markReceipt(NMEA::NavigationEpoch& epoch, uint64_t receivedAtUs)
+/// A sentence adds the fields it reports: an empty one leaves what an earlier sentence of the epoch supplied.
+void addReported(std::optional<double>& value, std::optional<double> reported)
 {
-    epoch.receivedAtUs = epoch.receivedAtUs == 0 ? receivedAtUs : std::min(epoch.receivedAtUs, receivedAtUs);
+    if (reported) {
+        value = reported;
+    }
 }
 
 }  // namespace
-
-namespace NMEA {
 
 std::optional<double> NavigationEpoch::altitudeEllipsoidMeters() const
 {
@@ -38,215 +41,219 @@ void NavigationEpochAssembler::reset()
 
 std::optional<NavigationUpdate> NavigationEpochAssembler::ingest(const Sentence& sentence, uint64_t receivedAtUs)
 {
-    const auto sequence = ++_sequence;
-
-    if (const auto navigation = navigationStatus(sentence)) {
-        if (!navigation->valid) {
-            _navigationValid = false;
-            _invalidThroughSequence = sequence;
-            NavigationEpoch loss;
-            loss.timeMs = navigation->utcMilliseconds;
-            loss.receivedAtUs = receivedAtUs;
-            loss.positionReceivedAtUs = receivedAtUs;
-            loss.sequence = sequence;
-            loss.fixQuality = GPSFixQuality::NoFix;
-            if (sentence.type() == "GGA" && sentence.count > Field::GGA_SATELLITES_USED) {
-                loss.satellitesUsed = number<unsigned>(sentence.fields[Field::GGA_SATELLITES_USED]);
-            }
-            return NavigationUpdate{.type = NavigationUpdate::Type::FixLoss, .trigger = NavigationUpdate::Trigger::Position, .epoch = loss};
+    if (const auto navigation = navigationStatus(sentence); navigation && !navigation->valid) {
+        if (_repeatsFixLoss(sentence, navigation->utcMilliseconds)) {
+            return std::nullopt;
         }
-        _navigationValid = true;
+        NavigationEpoch loss;
+        loss.timeMs = navigation->utcMilliseconds;
+        loss.positionReceivedAtUs = receivedAtUs;
+        loss.fixQuality = GPSFixQuality::NoFix;
+        if (sentence.type() == "GGA" && sentence.count > Field::GGA_SATELLITES_USED) {
+            loss.satellitesUsed = number<unsigned>(sentence.fields[Field::GGA_SATELLITES_USED]);
+        }
+        return NavigationUpdate{.type = NavigationUpdate::Type::FixLoss, .epoch = loss};
     }
 
-    if (auto update = _handlePositionSentence(sentence, receivedAtUs)) {
-        return update;
+    std::optional<NavigationEpoch> overdue;
+    auto* joined = _joinPosition(sentence, receivedAtUs, overdue);
+    if (!joined) {
+        joined = _joinAccuracy(sentence, receivedAtUs);
     }
-    if (auto update = _handleAccuracy(sentence, receivedAtUs)) {
-        return update;
+    if (!joined) {
+        joined = _joinUntimed(sentence, receivedAtUs);
     }
-    return _handleUntimedMetadata(sentence, receivedAtUs);
+    if (joined && _complete(*joined)) {
+        joined->published = true;
+        return NavigationUpdate{.type = NavigationUpdate::Type::Epoch, .epoch = joined->epoch};
+    }
+    if (overdue) {
+        return NavigationUpdate{.type = NavigationUpdate::Type::Epoch, .epoch = *overdue};
+    }
+    return std::nullopt;
 }
 
-std::optional<NavigationEpoch> NavigationEpochAssembler::expireUntimedMetadata(uint64_t nowUs)
+bool NavigationEpochAssembler::_holds(const StoredEpoch& stored, std::optional<int> timeMs)
 {
-    auto* stored = _current();
-    if (!stored || !stored->epoch.verticalDopReceivedAtUs || MonotonicClock::withinAge(stored->epoch.verticalDopReceivedAtUs, nowUs, METADATA_MAX_AGE)) {
-        return std::nullopt;
-    }
-    stored->epoch.verticalDop.reset();
-    stored->epoch.verticalDopReceivedAtUs = 0;
-    return stored->epoch;
-}
-
-NavigationEpochAssembler::StoredEpoch& NavigationEpochAssembler::_find(std::optional<int> timeMs)
-{
-    if (auto* existing = _findExisting(timeMs)) {
-        return *existing;
-    }
-
-    auto oldest = _epochs.begin();
-    for (auto epoch = _epochs.begin(); epoch != _epochs.end(); ++epoch) {
-        if (!epoch->active) {
-            oldest = epoch;
-            break;
-        }
-        if (epoch->epoch.receivedAtUs < oldest->epoch.receivedAtUs) {
-            oldest = epoch;
-        }
-    }
-    _resetEpoch(*oldest, timeMs);
-    return *oldest;
-}
-
-NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_findExisting(std::optional<int> timeMs)
-{
-    const int key = timeMs.value_or(NO_TIME_KEY);
-    for (auto& epoch : _epochs) {
-        if (epoch.active && epoch.key == key) {
-            return &epoch;
-        }
-    }
-    return nullptr;
-}
-
-NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_current()
-{
-    if (!_hasCurrent) {
-        return nullptr;
-    }
-    for (auto& epoch : _epochs) {
-        if (epoch.active && epoch.key == _currentKey) {
-            return &epoch;
-        }
-    }
-    return nullptr;
+    return stored.active && stored.epoch.timeMs == timeMs;
 }
 
 void NavigationEpochAssembler::_resetEpoch(StoredEpoch& stored, std::optional<int> timeMs)
 {
     stored = {};
     stored.active = true;
-    stored.key = timeMs.value_or(NO_TIME_KEY);
     stored.epoch.timeMs = timeMs;
 }
 
-void NavigationEpochAssembler::_resetExpiredEpoch(StoredEpoch& stored, uint64_t receivedAtUs)
+NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_positionEpoch(std::optional<int> timeMs, Position position, std::string_view talker,
+                                                                                std::optional<NavigationEpoch>& overdue)
 {
-    if (stored.epoch.receivedAtUs && receivedAtUs > stored.epoch.receivedAtUs && !MonotonicClock::withinAge(stored.epoch.receivedAtUs, receivedAtUs, METADATA_MAX_AGE)) {
-        _resetEpoch(stored, stored.epoch.timeMs);
+    Talker sender{};
+    talker.copy(sender.data(), sender.size());
+    auto& held = _current.positions[static_cast<size_t>(position)];
+    const bool sameTime = _holds(_current, timeMs);
+    if (sameTime && held && *held != sender) {
+        return nullptr;
+    }
+    // A different talker repeats the fix; the same one can report faster than its UTC field advances.
+    if (!sameTime || held) {
+        if (_current.active) {
+            overdue = _end(_current);
+        }
+        if (_holds(_ahead, timeMs)) {
+            _current = _ahead;
+        } else {
+            _resetEpoch(_current, timeMs);
+        }
+        _ahead = {};
+    }
+    held = sender;
+    return &_current;
+}
+
+std::optional<NavigationEpoch> NavigationEpochAssembler::_end(StoredEpoch& stored)
+{
+    std::optional<NavigationEpoch> overdue;
+    // Without a GGA, or with one that a fix loss hid, the epoch does not show what the receiver sends after its GGA.
+    if (stored.epoch.ggaQuality && !stored.fixLost) {
+        if (!stored.published) {
+            overdue = stored.epoch;
+        }
+        _earlierFollowers = std::exchange(_previousFollowers, stored.followers);
+    }
+    stored.published = true;
+    return overdue;
+}
+
+bool NavigationEpochAssembler::_repeatsFixLoss(const Sentence& sentence, std::optional<int> timeMs)
+{
+    // GSA has no time. A receiver without a fix may also omit UTC in its other sentences.
+    const auto type = sentence.type();
+    if (type != "GSA") {
+        const auto position = type == "GGA" ? Position::GGA : type == "RMC" ? Position::RMC : Position::GLL;
+        std::optional<NavigationEpoch> discarded;
+        (void) _positionEpoch(timeMs ? timeMs : _current.epoch.timeMs, position, sentence.talker(), discarded);
+    }
+    _ahead = {};
+    return std::exchange(_current.fixLost, true);
+}
+
+void NavigationEpochAssembler::_add(StoredEpoch& stored, Addition addition, uint64_t receivedAtUs) const
+{
+    stored.additions |= addition;
+    if (!stored.epoch.ggaQuality) {
+        return;
+    }
+    // An RMC or GST names the epoch it belongs to, however late it arrives. A GSA or VTG does not, and late in the
+    // interval it may open the next epoch's burst. The first GGA has no interval: the epoch after it confirms what
+    // followed it.
+    const bool timed = addition == Addition::RMC || addition == Addition::GST;
+    const auto sinceGga = MonotonicClock::age(stored.epoch.positionReceivedAtUs, receivedAtUs);
+    if (sinceGga && (timed || _ggaInterval == std::chrono::microseconds::zero() || *sinceGga <= _ggaInterval / 2)) {
+        stored.followers |= addition;
     }
 }
 
-NavigationEpoch& NavigationEpochAssembler::_positionEpoch(std::optional<int> timeMs, uint64_t receivedAtUs)
+bool NavigationEpochAssembler::_complete(const StoredEpoch& stored) const
 {
-    auto& stored = _find(timeMs);
-    _resetExpiredEpoch(stored, receivedAtUs);
-    _currentKey = stored.key;
-    _hasCurrent = true;
-    return stored.epoch;
+    // One epoch with a follower may be a slower sentence's turn; two in a row are the receiver's order.
+    const Additions awaited = _previousFollowers & _earlierFollowers;
+    return !stored.published && stored.epoch.ggaQuality && !stored.fixLost && (stored.additions & awaited) == awaited;
 }
 
-bool NavigationEpochAssembler::_hiddenByFixLoss(const NavigationEpoch& epoch) const
-{
-    return !_navigationValid || epoch.sequence <= _invalidThroughSequence;
-}
-
-std::optional<NavigationUpdate> NavigationEpochAssembler::_handlePositionSentence(const Sentence& sentence, uint64_t receivedAtUs)
+NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_joinPosition(const Sentence& sentence, uint64_t receivedAtUs, std::optional<NavigationEpoch>& overdue)
 {
     // Position sentences reach here only with a receiver-declared valid fix; ingest() reports fix loss first.
-    NavigationEpoch* epoch = nullptr;
-    if (const auto rmcFix = rmc(sentence)) {
-        if (!rmcFix->utcMilliseconds) {
-            return std::nullopt;
+    if (const auto ggaFix = gga(sentence)) {
+        auto* const stored = _positionEpoch(utcMilliseconds(sentence.fields[Field::UTC_TIME]), Position::GGA, sentence.talker(), overdue);
+        if (!stored) {
+            return &_current;
         }
-        epoch = &_positionEpoch(rmcFix->utcMilliseconds, receivedAtUs);
-        epoch->latitude = rmcFix->latitude;
-        epoch->longitude = rmcFix->longitude;
-        epoch->speedMetersPerSecond = finiteValue(rmcFix->speedMetersPerSecond);
-        epoch->courseDegrees = finiteValue(rmcFix->courseDegrees);
-    } else if (const auto ggaFix = gga(sentence)) {
-        epoch = &_positionEpoch(utcMilliseconds(sentence.fields[Field::UTC_TIME]), receivedAtUs);
-        epoch->ggaQuality = ggaFix->quality;
-        epoch->latitude = ggaFix->latitude;
-        epoch->longitude = ggaFix->longitude;
-        epoch->altitudeMslMeters = finiteValue(ggaFix->altitude);
-        epoch->geoidSeparationMeters = finiteValue(ggaFix->geoidSeparation);
-        epoch->satellitesUsed = ggaFix->satellitesUsed;
-        epoch->horizontalDop = finiteValue(ggaFix->hdop);
-        if (!epoch->accuracyReceivedAtUs || !MonotonicClock::withinAge(epoch->accuracyReceivedAtUs, receivedAtUs, METADATA_MAX_AGE)) {
-            epoch->horizontalAccuracyMeters.reset();
-            epoch->verticalAccuracyMeters.reset();
-            epoch->accuracyReceivedAtUs = 0;
-        }
-    } else if (const auto gllFix = gll(sentence)) {
-        if (!gllFix->utcMilliseconds) {
-            return std::nullopt;
-        }
-        epoch = &_positionEpoch(gllFix->utcMilliseconds, receivedAtUs);
-        epoch->latitude = gllFix->latitude;
-        epoch->longitude = gllFix->longitude;
-    } else {
-        return std::nullopt;
+        auto& epoch = stored->epoch;
+        epoch.ggaQuality = ggaFix->quality;
+        epoch.fixQuality = fixQuality(ggaFix->quality, GPSFixQuality::Fix3D);
+        epoch.latitude = ggaFix->latitude;
+        epoch.longitude = ggaFix->longitude;
+        epoch.altitudeMslMeters = finiteValue(ggaFix->altitude);
+        epoch.geoidSeparationMeters = finiteValue(ggaFix->geoidSeparation);
+        epoch.satellitesUsed = ggaFix->satellitesUsed;
+        epoch.horizontalDop = finiteValue(ggaFix->hdop);
+        epoch.positionReceivedAtUs = receivedAtUs;
+        _ggaInterval = MonotonicClock::age(_ggaReceivedAtUs, receivedAtUs).value_or(std::chrono::microseconds::zero());
+        _ggaReceivedAtUs = receivedAtUs;
+        return stored;
     }
 
-    epoch->fixQuality = fixQuality(epoch->ggaQuality.value_or(GgaQuality::GPS), GPSFixQuality::Fix3D);
-    markReceipt(*epoch, receivedAtUs);
-    epoch->positionReceivedAtUs = receivedAtUs;
-    epoch->sequence = _sequence;
-    return NavigationUpdate{.type = NavigationUpdate::Type::Epoch, .trigger = NavigationUpdate::Trigger::Position, .epoch = *epoch};
+    const auto rmcFix = rmc(sentence);
+    std::optional<int> timeMs;
+    if (rmcFix) {
+        timeMs = rmcFix->utcMilliseconds;
+    } else if (const auto gllFix = gll(sentence)) {
+        timeMs = gllFix->utcMilliseconds;
+    }
+    if (!timeMs) {
+        return nullptr;
+    }
+    // Only the GGA's position is published.
+    auto* const stored = _positionEpoch(timeMs, rmcFix ? Position::RMC : Position::GLL, sentence.talker(), overdue);
+    if (stored && rmcFix) {
+        addReported(stored->epoch.speedMetersPerSecond, finiteValue(rmcFix->speedMetersPerSecond));
+        addReported(stored->epoch.courseDegrees, finiteValue(rmcFix->courseDegrees));
+        _add(*stored, Addition::RMC, receivedAtUs);
+    }
+    return &_current;
 }
 
-std::optional<NavigationUpdate> NavigationEpochAssembler::_handleAccuracy(const Sentence& sentence, uint64_t receivedAtUs)
+NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_joinAccuracy(const Sentence& sentence, uint64_t receivedAtUs)
 {
     const auto accuracy = gst(sentence);
     if (!accuracy) {
-        return std::nullopt;
+        return nullptr;
     }
     const auto timeMs = utcMilliseconds(sentence.fields[Field::UTC_TIME]);
     if (!timeMs) {
-        return std::nullopt;
+        return nullptr;
     }
-    auto& stored = _find(timeMs);
-    _resetExpiredEpoch(stored, receivedAtUs);
+    // A GST of another time than the current epoch's is ahead of the GGA, RMC or GLL that begins its own. So is a
+    // second one of that time: the next report of a receiver whose time does not advance.
+    const bool current = _holds(_current, timeMs) && !_current.additions.testFlag(Addition::GST);
+    auto& stored = current ? _current : _ahead;
+    if (!_holds(stored, timeMs)) {
+        _resetEpoch(stored, timeMs);
+    }
     auto& epoch = stored.epoch;
-    epoch.horizontalAccuracyMeters = finiteValue(accuracy->horizontalAccuracy);
-    epoch.verticalAccuracyMeters = finiteValue(accuracy->verticalAccuracy);
-    epoch.accuracyReceivedAtUs = receivedAtUs;
-    markReceipt(epoch, receivedAtUs);
-    if (!_hasCurrent || _currentKey != stored.key || _hiddenByFixLoss(epoch)) {
-        return std::nullopt;
-    }
-    return NavigationUpdate{.type = NavigationUpdate::Type::Epoch, .trigger = NavigationUpdate::Trigger::TimedMetadata, .epoch = epoch};
+    addReported(epoch.horizontalAccuracyMeters, finiteValue(accuracy->horizontalAccuracy));
+    addReported(epoch.verticalAccuracyMeters, finiteValue(accuracy->verticalAccuracy));
+    _add(stored, Addition::GST, receivedAtUs);
+    return &stored;
 }
 
-std::optional<NavigationUpdate> NavigationEpochAssembler::_handleUntimedMetadata(const Sentence& sentence, uint64_t receivedAtUs)
+NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_joinUntimed(const Sentence& sentence, uint64_t receivedAtUs)
 {
-    auto* stored = _current();
-    if (!stored || !stored->epoch.positionReceivedAtUs || !MonotonicClock::withinAge(stored->epoch.positionReceivedAtUs, receivedAtUs, METADATA_MAX_AGE)) {
-        return std::nullopt;
+    // Without a time of its own the sentence belongs to the current epoch, however long after its position: only a
+    // GGA, RMC or GLL begins another.
+    if (!_current.active) {
+        return nullptr;
     }
 
-    auto& epoch = stored->epoch;
+    auto& epoch = _current.epoch;
     if (sentence.type() == "GSA") {
         if (sentence.count < Field::GSA_MIN_FIELDS) {
-            return std::nullopt;
+            return nullptr;
         }
         if (!epoch.horizontalDop) {
             epoch.horizontalDop = nonnegativeNumber(sentence.fields[Field::GSA_HDOP]);
         }
-        const auto vdop = nonnegativeNumber(sentence.fields[Field::GSA_VDOP]);
-        epoch.verticalDop = vdop;
-        epoch.verticalDopReceivedAtUs = vdop ? receivedAtUs : 0;
+        addReported(epoch.verticalDop, nonnegativeNumber(sentence.fields[Field::GSA_VDOP]));
+        _add(_current, Addition::GSA, receivedAtUs);
     } else if (const auto velocity = vtg(sentence)) {
-        epoch.speedMetersPerSecond = finiteValue(velocity->speedMetersPerSecond);
-        epoch.courseDegrees = finiteValue(velocity->courseDegrees);
+        addReported(epoch.speedMetersPerSecond, finiteValue(velocity->speedMetersPerSecond));
+        addReported(epoch.courseDegrees, finiteValue(velocity->courseDegrees));
+        _add(_current, Addition::VTG, receivedAtUs);
     } else {
-        return std::nullopt;
+        return nullptr;
     }
-    if (_hiddenByFixLoss(epoch)) {
-        return std::nullopt;
-    }
-    return NavigationUpdate{.type = NavigationUpdate::Type::Epoch, .trigger = NavigationUpdate::Trigger::UntimedMetadata, .epoch = epoch};
+    return &_current;
 }
 
 }  // namespace NMEA

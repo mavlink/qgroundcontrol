@@ -134,9 +134,9 @@ void navigation(GPSTestClock& clock)
     const auto positionTime = receiver.position.navigation.timestampUs;
     receiver.clock.advanceBy(1000);
     receiver.feed(nmeaSentence("GNGST,123520,0,0,0,0,0.6,0.8,1.0"));
-    QCOMPARE(receiver.reports<GPSDecodedPosition>().size(), 2);
+    QCOMPARE(receiver.reports<GPSDecodedPosition>().size(), 1);
     QCOMPARE(receiver.position.navigation.timestampUs, positionTime);
-    QVERIFY(std::abs(receiver.position.navigation.horizontalAccuracyMeters - 1.0) < 1e-6);
+    QVERIFY(std::isnan(receiver.position.navigation.horizontalAccuracyMeters));
     receiver.events.clear();
     auto corrupt = gga;
     corrupt[10] ^= 1;

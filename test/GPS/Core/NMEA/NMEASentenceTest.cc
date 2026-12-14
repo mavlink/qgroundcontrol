@@ -173,7 +173,7 @@ void NMEASentenceTest::_lineFraming()
     QCOMPARE(parsed, expectedParsed);
 }
 
-void NMEASentenceTest::_navigationFreshnessBoundaries()
+void NMEASentenceTest::_navigationMetadataBeforePosition()
 {
     const auto rmc = ownedSentence(NMEAUtils::repairChecksum("$GPRMC,000000.000,A,5321.6802,N,00630.3372,W,0.02,31.66,280511,,,A"));
     const auto gga = ownedSentence(NMEAUtils::repairChecksum("$GPGGA,000000.000,5321.6802,N,00630.3372,W,1,8,1.03,61.7,M,55.2,M,,"));
@@ -181,28 +181,17 @@ void NMEASentenceTest::_navigationFreshnessBoundaries()
     const auto gst = ownedSentence(NMEAUtils::repairChecksum("$GPGST,000000.000,1,1,1,0,3,4,6"));
     QVERIFY(rmc && gga && gsa && gst);
 
-    constexpr quint64 maxAgeUs = NMEA::NavigationEpochAssembler::METADATA_MAX_AGE.count();
-    const auto gsaFresh = [&](quint64 ageUs) {
-        NMEA::NavigationEpochAssembler assembler;
-        if (!assembler.ingest(rmc->sentence(), 1000000) || !assembler.ingest(gga->sentence(), 1000000)) {
-            return std::optional<NMEA::NavigationUpdate>();
-        }
-        return assembler.ingest(gsa->sentence(), 1000000 + ageUs);
-    };
-    QVERIFY(gsaFresh(maxAgeUs).has_value());
-    QVERIFY(!gsaFresh(maxAgeUs + 1).has_value());
-
-    const auto gstFresh = [&](quint64 ageUs) {
-        NMEA::NavigationEpochAssembler assembler;
-        if (!assembler.ingest(rmc->sentence(), 1000000)) {
-            return false;
-        }
-        assembler.ingest(gst->sentence(), 1000000);
-        const auto update = assembler.ingest(gga->sentence(), 1000000 + ageUs);
-        return update && update->epoch.horizontalAccuracyMeters.has_value();
-    };
-    QVERIFY(gstFresh(maxAgeUs - 1));
-    QVERIFY(!gstFresh(maxAgeUs + 1));
+    NMEA::NavigationEpochAssembler assembler;
+    QVERIFY(!assembler.ingest(gst->sentence(), 1000000));
+    QVERIFY(!assembler.ingest(rmc->sentence(), 1100000));
+    QVERIFY(!assembler.ingest(gsa->sentence(), 1200000));
+    // Serialization can take longer than two seconds without changing the receiver's epoch.
+    const auto update = assembler.ingest(gga->sentence(), 3200000);
+    QVERIFY(update);
+    QCOMPARE(update->epoch.positionReceivedAtUs, quint64(3200000));
+    QCOMPARE(update->epoch.horizontalAccuracyMeters, std::optional<double>(5.0));
+    QCOMPARE(update->epoch.verticalDop, std::optional<double>(0.6));
+    QVERIFY(!assembler.ingest(gst->sentence(), 3300000));
 }
 
 void NMEASentenceTest::_navigationFixLoss_data()
@@ -222,7 +211,7 @@ void NMEASentenceTest::_navigationFixLoss()
     QVERIFY(update);
     QVERIFY(update->type == NMEA::NavigationUpdate::Type::FixLoss);
     QCOMPARE(update->epoch.fixQuality, GPSFixQuality::NoFix);
-    QCOMPARE(update->epoch.receivedAtUs, quint64(42));
+    QCOMPARE(update->epoch.positionReceivedAtUs, quint64(42));
 }
 
 void NMEASentenceTest::_utcMilliseconds_data()

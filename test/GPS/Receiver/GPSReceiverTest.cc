@@ -360,6 +360,27 @@ void GPSReceiverTest::_receiverPublishesGcsPosition()
     QVERIFY(!receiver.acceptedPositionObservation(GPSObservation::PositionUse::Gga));
 }
 
+void GPSReceiverTest::_delayedEpochKeepsPositionReceipt()
+{
+    ManualScheduler scheduler;
+    ScriptedGPSReceiver harness(&scheduler);
+    auto& receiver = harness.receiver;
+    QVERIFY(connectOverTcp(receiver, receiverConfiguration(kPassiveManufacturer)));
+    auto* worker = harness.workers.current();
+    QVERIFY(worker);
+    worker->ready();
+    auto report = fixReport(GPSFixQuality::Fix3D);
+    report.navigation.latitudeDegrees = 47.25;
+    report.navigation.longitudeDegrees = 8.5;
+    report.navigation.timestampUs = scheduler.nowUs();
+    QVERIFY(scheduler.advanceBy(6s));
+    worker->position(report);
+    QVERIFY(!receiver.acceptedPositionObservation(GPSObservation::PositionUse::Gga));
+    report.navigation.timestampUs = scheduler.nowUs();
+    worker->position(report);
+    QVERIFY(receiver.acceptedPositionObservation(GPSObservation::PositionUse::Gga));
+}
+
 void GPSReceiverTest::_fixedBasePositionIsGcsPosition()
 {
     PositionManager positions;
