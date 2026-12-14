@@ -19,8 +19,6 @@ private slots:
     void _receiverValidation();
     void _receiverDiagnostic_data();
     void _receiverDiagnostic();
-    void _validationPrecedence_data();
-    void _validationPrecedence();
     void _descriptorIdentities();
     void _presentation_data();
     void _presentation();

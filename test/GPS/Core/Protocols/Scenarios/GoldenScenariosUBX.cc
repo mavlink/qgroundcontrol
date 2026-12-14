@@ -89,7 +89,12 @@ void addUblox(Table& table)
             b.model.hardware = hardware;
         };
     };
-    table.add(type, "wire-f9p-l1l5-survey", "ZED-F9P L1/L5 firmware (FWVER=HPGL1L5), survey-in", ubxWire(module("ZED-F9P FWVER=HPGL1L5")), wireSurvey);
+    table.add(type, "wire-f9p-l1l5-survey", "NEO-F9P L1/L5 firmware (FWVER=HPGL1L5), survey-in", ubxWire([](UBXBench& b) {
+                  b.model.module = "NEO-F9P";
+                  b.model.firmwareVersion = "HPGL1L5 1.40";
+                  b.model.protocol = "27.40";
+              }),
+              wireSurvey);
     table.add(type, "wire-x20-fixed-compact", "ZED-X20P, fixed base with MSM4", ubxWire(module("ZED-X20P")), compact(wireFixed), stream);
     table.add(type, "wire-f9p-legacy-protocol", "ZED-F9P hardware reporting PROTVER 20.30", ubxWire([](UBXBench& b) {
                   b.model.legacy = true;

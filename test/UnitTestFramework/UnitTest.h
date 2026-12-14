@@ -84,11 +84,8 @@ struct TestShard
 /// Register a standalone test (only runs when explicitly requested)
 #define UT_REGISTER_TEST_STANDALONE(className, ...) static UnitTestWrapper<className> s_##className##_registration(#className, true, {__VA_ARGS__});
 
-/// Register a pure-logic test that needs no QGCApplication (no QML engine, no vehicle,
-/// no plugin scan). Such a test opts in to the lightweight harness: when the test binary
-/// is launched in lightweight mode it runs against a bare QCoreApplication, skipping the
-/// expensive full-app startup. In the default (full-app) run it behaves like any other
-/// non-standalone test, so this macro is always safe to use.
+/// Register a test that needs only QCoreApplication, without QML, vehicles or the settings toolbox.
+/// Explicitly named suites use that harness when all opt in, unless --onscreen is requested.
 /// Usage: UT_REGISTER_TEST_LIGHTWEIGHT(MyPureLogicTest, TestLabel::Unit, TestLabel::Utilities)
 #define UT_REGISTER_TEST_LIGHTWEIGHT(className, ...) \
     static UnitTestWrapper<className> s_##className##_registration(UnitTestWrapper<className>::Lightweight, #className, false, {__VA_ARGS__});
@@ -310,9 +307,7 @@ public:
     /// Returns total number of registered tests
     static int testCount();
 
-    /// Returns names of registered tests that opted in to the lightweight harness
-    /// (UT_REGISTER_TEST_LIGHTWEIGHT), optionally filtered by label. Used by the
-    /// lightweight entry point to select the bare-QCoreApplication subset.
+    /// Registered lightweight tests, optionally filtered by label.
     static QStringList registeredLightweightTests(TestLabels labelFilter = TestLabels());
 
     /// True if @a testName was registered as lightweight.

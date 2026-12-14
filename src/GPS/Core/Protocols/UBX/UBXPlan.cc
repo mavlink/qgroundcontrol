@@ -112,11 +112,10 @@ ValsetBatch interferenceMonitor()
 std::vector<ValsetBatch> messageOutput(const ReceiverProfile& profile)
 {
     return {
+        // A NEO-F9P ships with tracking disabled. The health override alone does not enable the signal.
+        {.included = profile.gpsL5, .policy = NakPolicy::Warn, .warning = "GPS L5 signal not supported by this receiver", .items = {{Cfg::SIGNAL_GPS_L5_ENA, 1}}},
         // The key is only in app note UBX-21038688, so it has a batch of its own.
-        {.included = profile.l5HealthOverride,
-         .policy = NakPolicy::Warn,
-         .warning = "GPS L5 health override not supported by this receiver",
-         .items = {{Cfg::SIGNAL_HEALTH_L5, 1}}},
+        {.included = profile.gpsL5, .policy = NakPolicy::Warn, .warning = "GPS L5 health override not supported by this receiver", .items = {{Cfg::SIGNAL_HEALTH_L5, 1}}},
         {.items = {{Cfg::MSGOUT_UBX_NAV_PVT, 1},
                    {Cfg::MSGOUT_UBX_NAV_HPPOSLLH, 1},
                    {Cfg::MSGOUT_UBX_NAV_RELPOSNED, NO_OUTPUT},

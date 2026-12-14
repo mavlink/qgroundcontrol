@@ -432,6 +432,7 @@ void Protocol::_decodeMonVer(std::span<const uint8_t> payload)
         qCWarning(UBXProtocolLog).noquote() << QStringLiteral("unknown board hw: %1").arg(QString::fromUtf8(hardware));
     }
     identity.protocol27 = UBX::receiverProfile(identity.board).protocol27;
+    bool hasL1L5Firmware = false;
     for (size_t offset = UBX::WIRE_SIZE<UBX::MonVer>; offset < payload.size(); offset += UBX::WIRE_SIZE<UBX::MonVerExtension>) {
         const auto block = Wire::decode<UBX::MonVerExtension>(payload, offset);
         const QByteArrayView extension = cString(block.extension);
@@ -442,10 +443,8 @@ void Protocol::_decodeMonVer(std::span<const uint8_t> payload)
                 identity.timeModeUnsupported = true;
             }
             identity.firmware = field.sliced(6).toByteArray();
+            hasL1L5Firmware = field.contains("HPGL1L5");
             qCDebug(UBXProtocolLog) << "u-blox firmware version:" << identity.firmware;
-            if (identity.board == UBX::Board::u_blox9 && field.contains("HPGL1L5")) {
-                identity.board = UBX::Board::u_blox9_F9P_L1L5;
-            }
         }
         // PROTVER: supported protocol version.
         if (const auto at = extension.indexOf("PROTVER="); at >= 0) {
@@ -471,13 +470,17 @@ void Protocol::_decodeMonVer(std::span<const uint8_t> payload)
             }
             identity.model = field.sliced(4).toByteArray();
             identity.isM8p = field.contains("M8P");
-            if (identity.board == UBX::Board::u_blox9 && field.contains("F9P")) {
-                identity.board = UBX::Board::u_blox9_F9P_L1L2;
-            } else if (identity.board == UBX::Board::u_blox10 && field.contains("DAN-F10N")) {
-                identity.board = UBX::Board::u_blox10_L1L5;
-            }
             qCDebug(UBXProtocolLog) << "u-blox module:" << identity.model;
         }
+    }
+
+    // MOD can precede FWVER and does not distinguish the two F9P signal profiles.
+    if (identity.board == UBX::Board::u_blox9 && hasL1L5Firmware) {
+        identity.board = UBX::Board::u_blox9_F9P_L1L5;
+    } else if (identity.board == UBX::Board::u_blox9 && identity.model.contains("F9P")) {
+        identity.board = UBX::Board::u_blox9_F9P_L1L2;
+    } else if (identity.board == UBX::Board::u_blox10 && identity.model.contains("DAN-F10N")) {
+        identity.board = UBX::Board::u_blox10_L1L5;
     }
 }
 

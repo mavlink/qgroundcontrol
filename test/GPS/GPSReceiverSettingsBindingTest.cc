@@ -1,5 +1,6 @@
 #include "GPSReceiverSettingsBindingTest.h"
 
+#include <algorithm>
 #include <chrono>
 
 #include <QtCore/QMetaProperty>
@@ -7,9 +8,11 @@
 #include <QtTest/QSignalSpy>
 
 #include "Fact.h"
+#include "FactMetaData.h"
 #include "Fixtures/RAIIFixtures.h"
 #include "GPSCorrectionSettings.h"
 #include "GPSReceiver.h"
+#include "GPSReceiverDescriptor.h"
 #include "GPSReceiverFactGroup.h"
 #include "GPSSettingsBindings.h"
 #include "GPSTransport.h"
@@ -23,6 +26,28 @@
 
 using namespace std::chrono_literals;
 using namespace GPSTest;
+
+void GPSReceiverSettingsBindingTest::_baseReceiverManufacturers()
+{
+    // The settings select each base family by its manufacturer ID; passive input is a role, not a manufacturer.
+    QObject owner;
+    const auto settings = FactMetaData::createMapFromJsonFile(QStringLiteral(":/json/RTK.SettingsGroup.json"), &owner);
+    const FactMetaData* selectable = settings.value(QStringLiteral("baseReceiverManufacturers"));
+    QVERIFY(selectable);
+    QList<int> offered;
+    for (const QVariant& value : selectable->enumValues()) {
+        offered.append(value.toInt());
+    }
+    QList<int> bases{GPS_AUTOMATIC_MANUFACTURER};
+    for (const auto& descriptor : gpsReceiverDescriptors()) {
+        if (descriptor.capabilities.rtkBase) {
+            bases.append(descriptor.manufacturerId);
+        }
+    }
+    std::ranges::sort(offered);
+    std::ranges::sort(bases);
+    QCOMPARE(offered, bases);
+}
 
 void GPSReceiverSettingsBindingTest::_capabilitiesFor_data()
 {

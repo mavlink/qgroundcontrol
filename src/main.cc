@@ -23,6 +23,12 @@ int main(int argc, char* argv[])
         return *exitCode;
     }
 
+#ifdef QGC_UNITTEST_BUILD
+    if (QGCUnitTest::canRunLightweight(args)) {
+        return QGCUnitTest::runLightweightTests(argc, argv, args);
+    }
+#endif
+
     QGCApplication app(argc, argv, args);
 
     LogManager::installHandler(args.logOutput);

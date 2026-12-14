@@ -54,7 +54,10 @@ A configured base can survey its own position, or start from a known position fo
 ::: info
 The _Survey-In_ process is a startup procedure required by RTK GPS systems to get an accurate estimate of the base station position.
 The process takes measurements over time, leading to increasing position accuracy.
+When starting a new survey on a u-blox base, _QGroundControl_ restarts GNSS navigation so that measurements from the previous site do not carry over.
 Both of the setting conditions must be met for the Survey-In process to complete.
+A u-blox base may send its position in an RTCM message as soon as the survey completes.
+The satellite observations the rover needs for RTK can take another minute or more to arrive.
 For more information see [RTK GPS](https://docs.px4.io/main/en/gps_compass/rtk_gps.html) (PX4 docs) and [GPS- How it works](http://ardupilot.org/copter/docs/common-gps-how-it-works.html#rtk-corrections) (ArduPilot docs).
 :::
 
@@ -84,6 +87,18 @@ In that case the RTK base station stays the receiver; select the NMEA device aga
 
 _QGroundControl_ will automatically use an internal GPS to display its own location on the map with a purple `Q` icon (if the GPS provides a heading, this will be also indicated by the icon).
 It may also use the GPS as a location source for _Follow Me Mode_.
+If the device stops reporting positions, for example while stationary, the map dims the icon at its last known position and hides the heading.
+The dimmed icon is for reference only. _Follow Me Mode_ and automatic home updates still require a fresh position.
+
+_Follow Me_ and [automatic home updates](fly_view.md) use the ground station's altitude only if it is known to be above mean sea level (MSL).
+If the device reports an ellipsoid height, an altitude of unknown reference, or no altitude, _QGroundControl_ uses the vehicle's home altitude instead.
+If neither altitude is available, _Follow Me_ skips the update.
+Automatic home updates wait for the vehicle to report its home altitude, then use the current ground station position if it is still fresh.
+If the vehicle was not ready to accept an earlier home update, _QGroundControl_ tries once more when the vehicle reports home.
+If the ground station moves while an automatic update is pending, _QGroundControl_ sends the latest fresh position once the vehicle accepts the previous update.
+If you select _Set home here_ while a previous home command is pending, _QGroundControl_ waits for the vehicle's response.
+If the previous command times out, _QGroundControl_ cancels your queued selection and notifies you.
+Check the vehicle's home position before trying again.
 
 A connected GNSS receiver can provide the ground station position instead; use the [Passive](#passive) role for a receiver that only does that.
 The settings are:

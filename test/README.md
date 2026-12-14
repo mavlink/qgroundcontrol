@@ -112,6 +112,12 @@ CTest `LABELS` set in `CMakeLists.txt` are a superset — some tests carry extra
 CTest-only names (e.g. `MAVLink`, `Camera`) that have no corresponding `TestLabel` enum
 value; the two lists are independent.
 
+Use `UT_REGISTER_TEST_LIGHTWEIGHT` for suites that need only `QCoreApplication`.
+CTest and explicit `--unittest:<name>` runs skip GUI, settings toolbox and map engine startup
+when **every** named suite opts in. Shards, stress iterations and JUnit output work as usual.
+Keep `UT_REGISTER_TEST` for suites that use QML, vehicles, application settings or the tile cache.
+Mixed selections, unnamed runs and `--onscreen` use the full application.
+
 ### Data-driven tests (default for permutations)
 
 For tests that repeat the same assertions across a set of literal inputs, use Qt's

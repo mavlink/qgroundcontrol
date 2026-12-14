@@ -153,7 +153,7 @@ private:
     bool _restartSurveyIn(GPSCommandChannel& channel);
     bool _restartLegacySurveyIn(GPSCommandChannel& channel);
     bool _disableTimeMode(GPSCommandChannel& channel);
-    bool _waitForSurveyStop(GPSCommandChannel& channel);
+    bool _restartNavigationForSurvey(GPSCommandChannel& channel);
     RTCMActivation _activateRTCMOutput(GPSCommandChannel& channel);
     RTCMActivation _activateLegacyRTCMOutput(GPSCommandChannel& channel);
     void _disableUnexpectedMessage(GPSCommandChannel& channel, uint16_t message);

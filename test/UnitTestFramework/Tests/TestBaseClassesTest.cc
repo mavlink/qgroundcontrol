@@ -6,6 +6,7 @@
 #include "MissionController.h"
 #include "MultiVehicleManager.h"
 #include "UnitTest.h"
+#include "UnitTestEntryPoint.h"
 #include "Vehicle.h"
 
 void TestBaseClassesTest::_testVehicleTestDerived()
@@ -76,15 +77,15 @@ void TestBaseClassesTest::_testTestFunctionNamesAndShards()
     // Matches the slots QTest runs: init/cleanup and other non-private slots are excluded
     const QStringList all = {
         QStringLiteral("_testVehicleTestDerived"),         QStringLiteral("_testOfflineMissionTestDerived"), QStringLiteral("_testCommsTestDerived"),
-        QStringLiteral("_testTestFunctionNamesAndShards"), QStringLiteral("_testTestOutputFileName"),
+        QStringLiteral("_testTestFunctionNamesAndShards"), QStringLiteral("_testTestOutputFileName"),        QStringLiteral("_testLightweightSelection"),
     };
     QCOMPARE(UnitTest::testFunctionNames(this), all);
 
     // Shards take every count-th function, so together they cover every function exactly once
     QCOMPARE(UnitTest::testFunctionNames(this, TestShard{1, 3}), QStringList({all.at(0), all.at(3)}));
     QCOMPARE(UnitTest::testFunctionNames(this, TestShard{2, 3}), QStringList({all.at(1), all.at(4)}));
-    QCOMPARE(UnitTest::testFunctionNames(this, TestShard{3, 3}), QStringList({all.at(2)}));
-    QVERIFY(UnitTest::testFunctionNames(this, TestShard{6, 6}).isEmpty());
+    QCOMPARE(UnitTest::testFunctionNames(this, TestShard{3, 3}), QStringList({all.at(2), all.at(5)}));
+    QVERIFY(UnitTest::testFunctionNames(this, TestShard{7, 7}).isEmpty());
 }
 
 void TestBaseClassesTest::_testTestOutputFileName()
@@ -95,6 +96,22 @@ void TestBaseClassesTest::_testTestOutputFileName()
     // Parallel shards given the same output path must not overwrite each other's reports
     QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results.xml"), test, TestShard{2, 3}), QStringLiteral("out/results-MyTest.2.xml"));
     QCOMPARE(UnitTest::testOutputFileName(QStringLiteral("out/results"), test, TestShard{3, 3}), QStringLiteral("out/results-MyTest.3.xml"));
+}
+
+void TestBaseClassesTest::_testLightweightSelection()
+{
+    QGCCommandLineParser::CommandLineParseResult args;
+    args.runningUnitTests = true;
+    QVERIFY(!QGCUnitTest::canRunLightweight(args));
+    args.unitTests = UnitTest::registeredLightweightTests();
+    QVERIFY(QGCUnitTest::canRunLightweight(args));
+    args.onscreen = true;
+    QVERIFY(!QGCUnitTest::canRunLightweight(args));
+    args.onscreen = false;
+    args.unitTests.append(objectName());
+    QVERIFY(!QGCUnitTest::canRunLightweight(args));
+    args.unitTests.last() = QStringLiteral("UnregisteredTest");
+    QVERIFY(!QGCUnitTest::canRunLightweight(args));
 }
 
 UT_REGISTER_TEST(TestBaseClassesTest, TestLabel::Unit)

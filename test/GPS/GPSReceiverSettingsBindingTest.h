@@ -9,6 +9,7 @@ class GPSReceiverSettingsBindingTest : public UnitTest
     Q_OBJECT
 
 private slots:
+    void _baseReceiverManufacturers();
     void _capabilitiesFor_data();
     void _capabilitiesFor();
     void _receiverSettingsMapping_data();

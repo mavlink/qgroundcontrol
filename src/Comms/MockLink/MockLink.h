@@ -157,10 +157,20 @@ public:
     {
         _receivedMavCommandCountMap.clear();
         _receivedMavCommandByCompCountMap.clear();
+        _lastReceivedMavCommandMap.clear();
         _receivedRequestMessageByCompAndMsgCountMap.clear();
     }
     int receivedMavCommandCount(MAV_CMD command) const { return _receivedMavCommandCountMap.value(command, 0); }
     int receivedMavCommandCount(MAV_CMD command, int compId) const { return _receivedMavCommandByCompCountMap.value(command).value(compId, 0); }
+    bool lastReceivedMavCommand(MAV_CMD command, mavlink_message_t& message) const
+    {
+        const auto it = _lastReceivedMavCommandMap.constFind(command);
+        if (it == _lastReceivedMavCommandMap.cend()) {
+            return false;
+        }
+        message = it.value();
+        return true;
+    }
     int receivedRequestMessageCount(int compId, int messageId) const { return _receivedRequestMessageByCompAndMsgCountMap.value(compId).value(messageId, 0); }
     void clearReceivedRequestMessageCounts()
     {
@@ -708,6 +718,7 @@ private:
 
     QMap<MAV_CMD, int> _receivedMavCommandCountMap;
     QMap<MAV_CMD, QMap<int, int>> _receivedMavCommandByCompCountMap;
+    QMap<MAV_CMD, mavlink_message_t> _lastReceivedMavCommandMap;
     QMap<uint32_t, int> _receivedRequestMessageCountMap;
     QMap<int, QMap<int, int>> _receivedRequestMessageByCompAndMsgCountMap;
     QMap<uint32_t, int> _receivedMavlinkMessageCountMap;

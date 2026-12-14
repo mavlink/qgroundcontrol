@@ -554,4 +554,4 @@ void DrapedPolygonTest::_outlineFollowsTheTerrainBeyondTheSurface()
     QVERIFY(geometry.vertexData().constData() == built.constData());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(DrapedPolygonTest, TestLabel::Unit)
+UT_REGISTER_TEST(DrapedPolygonTest, TestLabel::Unit)

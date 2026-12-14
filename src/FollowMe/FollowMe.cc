@@ -119,7 +119,7 @@ void FollowMe::_sendGCSMotionReport()
 
     motionReport.lat_int = static_cast<int>(gcsCoordinate.latitude() * 1e7);
     motionReport.lon_int = static_cast<int>(gcsCoordinate.longitude() * 1e7);
-    motionReport.altMetersAMSL = gcsCoordinate.altitude();
+    const auto altitudeMsl = observation->altitudeMslMeters();
     estimationCapabilities |= (1 << POS);
 
     if (geoPositionInfo.hasAttribute(QGeoPositionInfo::Direction)) {
@@ -131,7 +131,7 @@ void FollowMe::_sendGCSMotionReport()
         motionReport.pos_std_dev[0] = motionReport.pos_std_dev[1] = geoPositionInfo.attribute(QGeoPositionInfo::HorizontalAccuracy);
     }
 
-    if (geoPositionInfo.hasAttribute(QGeoPositionInfo::VerticalAccuracy)) {
+    if (altitudeMsl && geoPositionInfo.hasAttribute(QGeoPositionInfo::VerticalAccuracy)) {
         motionReport.pos_std_dev[2] = geoPositionInfo.attribute(QGeoPositionInfo::VerticalAccuracy);
     }
 
@@ -157,6 +157,7 @@ void FollowMe::_sendGCSMotionReport()
     for (int i = 0; i < vehicles->count(); i++) {
         Vehicle* const vehicle = vehicles->value<Vehicle*>(i);
         if (vehicle && ((_currentMode == MODE_ALWAYS) || (_isFollowFlightMode(vehicle, vehicle->flightMode())))) {
+            motionReport.altMetersAMSL = altitudeMsl.value_or(vehicle->homePosition().altitude());
             qCDebug(FollowMeLog) << "sendGCSMotionReport latInt:lonInt:altMetersAMSL" << motionReport.lat_int << motionReport.lon_int << motionReport.altMetersAMSL;
             vehicle->firmwarePlugin()->sendGCSMotionReport(vehicle, motionReport, estimationCapabilities);
         }

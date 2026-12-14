@@ -236,7 +236,7 @@ bool Protocol::_restartSurveyIn(GPSCommandChannel& channel)
     if (!_disableTimeMode(channel)) {
         return false;
     }
-    if (!_waitForSurveyStop(channel)) {
+    if (!_restartNavigationForSurvey(channel)) {
         return false;
     }
     return _transactValset(channel, Plan::surveyIn(*survey)).succeeded();
@@ -262,7 +262,7 @@ bool Protocol::_restartLegacySurveyIn(GPSCommandChannel& channel)
     if (!survey) {
         return false;
     }
-    if (!_waitForSurveyStop(channel)) {
+    if (!_restartNavigationForSurvey(channel)) {
         return false;
     }
     const auto timeMode = Wire::encode(Plan::legacySurveyIn(*survey));
@@ -304,8 +304,18 @@ bool Protocol::_disableTimeMode(GPSCommandChannel& channel)
     return result.outcome == GPSCommandOutcome::ReadbackVerified;
 }
 
-bool Protocol::_waitForSurveyStop(GPSCommandChannel& channel)
+bool Protocol::_restartNavigationForSurvey(GPSCommandChannel& channel)
 {
+    // Leaving time mode alone can leave navigation at the previous base position. CFG-RST has no reliable ACK;
+    // drain old reports until the restart takes effect, or a NEO-F9P can resume the previous survey.
+    if (!_send(channel, Msg::CFG_RST, Plan::GNSS_HOT_START, {"UBX-CFG-RST GNSS hot start", Plan::CONFIG_TIMEOUT})) {
+        return false;
+    }
+    (void) channel.receiveUntil([] { return false; }, Plan::GNSS_RESTART_SETTLE);
+    if (channel.failed()) {
+        channel.finishCommand(channel.failureOutcome());
+        return false;
+    }
     _surveyStopped = false;
     const uint64_t deadline = GPSDeadline::after(channel.nowUs(), Plan::SURVEY_STOP_TIMEOUT).untilUs;
     while (!_surveyStopped && channel.nowUs() < deadline) {

@@ -54,6 +54,7 @@ class MAVLinkEventManager;
 class FirmwarePlugin;
 class FTPManager;
 class GeoFenceManager;
+class HomePositionCoordinator;
 class ImageProtocolManager;
 class StatusTextHandler;
 class InitialConnectStateMachine;
@@ -72,7 +73,6 @@ class RetryableRequestMessageStateTest;
 class SendMavCommandWithHandlerTest;
 class SendMavCommandWithSignallingTest;
 class StandardModes;
-class TerrainQueryCoordinator;
 class TerrainProtocolHandler;
 class TrajectoryPoints;
 class VehicleObjectAvoidance;
@@ -873,7 +873,6 @@ private slots:
     void _updateMissionItemIndex();
     void _updateHeadingToNextWP();
     void _updateDistanceHeadingGCS();
-    void _updateHomepoint();
     void _updateHobbsMeter();
     void _vehicleParamLoaded(bool ready);
     void _sendQGCTimeToVehicle();
@@ -972,8 +971,6 @@ private:
     uint32_t _onboardControlSensorsEnabled = 0;
     uint32_t _onboardControlSensorsHealth = 0;
     uint32_t _onboardControlSensorsUnhealthy = 0;
-    bool _gpsRawIntMessageAvailable = false;
-    bool _gps2RawMessageAvailable = false;
     bool _globalPositionIntMessageAvailable = false;
     bool _cameraImageCapturedMessageAvailable = false;
     double _defaultCruiseSpeed = qQNaN();
@@ -1155,8 +1152,7 @@ public:
     RemoteIDManager* _remoteIDManager = nullptr;
     StandardModes* _standardModes = nullptr;
 
-    // All terrain query workflows (doSetHome, ROI, altAboveTerrain) live in the coordinator.
-    TerrainQueryCoordinator* _terrainQueryCoordinator = nullptr;
+    HomePositionCoordinator* _homePositionCoordinator = nullptr;
 
 public:
     int32_t getMessageRate(uint8_t compId, uint16_t msgId);

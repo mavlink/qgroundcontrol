@@ -19,6 +19,7 @@ private slots:
     void _testCommsTestDerived();
     void _testTestFunctionNamesAndShards();
     void _testTestOutputFileName();
+    void _testLightweightSelection();
 };
 
 /// Simple derived class to test VehicleTest base

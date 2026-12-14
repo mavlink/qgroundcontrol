@@ -629,16 +629,17 @@ Item {
     /// Ground station location
     GeoMapItem {
         id: gcsIndicator
+        objectName: "geoMapGcsIndicator"
 
         scene: geoScene
         surfaceModel: patchModel
-        coordinate: gcsIndicator._gcsPosition
+        coordinate: QGroundControl.positionManager.gcsMarkerPosition
         anchorPoint: Qt.point(gcsImage.width / 2, gcsImage.height / 2)
         width: gcsImage.width
         height: gcsImage.height
-        visible: root.showGCSLocation && gcsIndicator._gcsPosition.isValid
+        visible: root.showGCSLocation && gcsIndicator.coordinate.isValid
+        opacity: QGroundControl.positionManager.gcsPosition.isValid ? 1 : 0.5
 
-        readonly property var _gcsPosition: QGroundControl.positionManager.gcsPosition
         readonly property real _gcsHeading: QGroundControl.positionManager.gcsHeading
 
         Image {

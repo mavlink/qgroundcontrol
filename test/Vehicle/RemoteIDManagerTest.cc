@@ -1,6 +1,7 @@
 #include "RemoteIDManagerTest.h"
 
 #include <chrono>
+#include <optional>
 
 #include <QtCore/QScopeGuard>
 
@@ -23,6 +24,7 @@ constexpr const char* kValidFullOperatorID = "FIN87astrdge12k8-xyz";
 constexpr const char* kValidPublicOperatorID = "FIN87astrdge12k8";
 
 using GPSTest::PositionSource;
+using GPSTest::ScopedPositionSource;
 
 }  // namespace
 
@@ -162,21 +164,13 @@ void RemoteIDManagerTest::_liveGpsFailureDiagnostics()
     PositionSource source;
     ManualScheduler scheduler;
     GPSSourceHealth receiver(nullptr, &scheduler);
-    const auto saved = positioning->configuration();
-    const auto restore = qScopeGuard([&]() {
-        settings->locationType()->setRawValue(_savedLocationType);
-        positioning->setInternalPositionSource(nullptr, PositionManager::SourceStatus::NoSource);
-        positioning->setConfiguration(saved);
-    });
-    GPSPositionSourceRegistration registration;
+    std::optional<ScopedPositionSource> binding;
     if (stale) {
-        registration = positioning->registerReceiver(&receiver);
-        positioning->setConfiguration({.sourceMode = PositionManager::SourceMode::ReceiverOnly});
+        binding.emplace(*positioning, receiver);
     } else {
-        positioning->setConfiguration({.sourceMode = PositionManager::SourceMode::InternalOnly});
-        // The source reports ellipsoid heights, as Android's does, so the operator altitude raises no datum warning.
-        positioning->setInternalPositionSource(&source, PositionManager::SourceStatus::WaitingForFix, false, GPSAltitudeDatum::Ellipsoid);
+        binding.emplace(*positioning, source, GPSAltitudeDatum::Ellipsoid);
     }
+    const auto restore = qScopeGuard([&]() { settings->locationType()->setRawValue(_savedLocationType); });
     const auto publish = [&](const QGeoPositionInfo& fix) {
         if (!stale) {
             source.publish(fix);
@@ -282,7 +276,6 @@ void RemoteIDManagerTest::_gpsAltitudePolicy()
     auto* settings = SettingsManager::instance()->remoteIDSettings();
     auto* manager = vehicle()->remoteIDManager();
     auto* positioning = GPSManager::instance()->positionManager();
-    const auto saved = positioning->configuration();
     const auto savedLatitude = settings->latitudeFixed()->rawValue();
     const auto savedLongitude = settings->longitudeFixed()->rawValue();
     const auto savedAltitude = settings->altitudeFixed()->rawValue();
@@ -291,12 +284,10 @@ void RemoteIDManagerTest::_gpsAltitudePolicy()
         settings->latitudeFixed()->setRawValue(savedLatitude);
         settings->longitudeFixed()->setRawValue(savedLongitude);
         settings->altitudeFixed()->setRawValue(savedAltitude);
-        positioning->setConfiguration(saved);
     });
     ManualScheduler scheduler;
     GPSSourceHealth health(nullptr, &scheduler);
-    auto registration = positioning->registerReceiver(&health, 7);
-    positioning->setConfiguration({.sourceMode = PositionManager::SourceMode::ReceiverOnly});
+    const ScopedPositionSource binding(*positioning, health, 7);
     settings->region()->setRawValue(int(faa ? RemoteIDSettings::RegionOperation::FAA : RemoteIDSettings::RegionOperation::EU));
     settings->locationType()->setRawValue(fixed ? RemoteIDManager::FIXED : RemoteIDManager::LiveGNSS);
     if (fixed) {
@@ -369,16 +360,11 @@ void RemoteIDManagerTest::_liveGpsArrivalBudget()
     auto* settings = SettingsManager::instance()->remoteIDSettings();
     auto* manager = vehicle()->remoteIDManager();
     auto* positioning = GPSManager::instance()->positionManager();
-    const auto saved = positioning->configuration();
-    const auto restore = qScopeGuard([&]() {
-        settings->locationType()->setRawValue(_savedLocationType);
-        positioning->setConfiguration(saved);
-    });
+    const auto restore = qScopeGuard([&]() { settings->locationType()->setRawValue(_savedLocationType); });
     ManualScheduler scheduler;
     GPSSourceHealth health(nullptr, &scheduler);
     health.setFreshnessTimeout(60000ms);
-    auto registration = positioning->registerReceiver(&health);
-    positioning->setConfiguration({.sourceMode = PositionManager::SourceMode::ReceiverOnly});
+    const ScopedPositionSource binding(*positioning, health);
     settings->region()->setRawValue(int(RemoteIDSettings::RegionOperation::FAA));
     settings->locationType()->setRawValue(RemoteIDManager::LiveGNSS);
     GPSObservation observation;

@@ -322,4 +322,4 @@ void GeoMapProjectedPathTest::_circleCoordinates()
     QVERIFY(GeoMapProjectedPath::circleCoordinates(center, radius, 2).isEmpty());
 }
 
-UT_REGISTER_TEST_LIGHTWEIGHT(GeoMapProjectedPathTest, TestLabel::Unit)
+UT_REGISTER_TEST(GeoMapProjectedPathTest, TestLabel::Unit)

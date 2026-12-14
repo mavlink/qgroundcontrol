@@ -250,8 +250,7 @@ void GPSManagerTest::_groundStationGgaNeedsMeanSeaLevel()
     GPSTest::PositionSource source;
     GPSManager manager;
     PositionManager* const groundStation = manager.positionManager();
-    groundStation->setConfiguration({.sourceMode = PositionManager::SourceMode::InternalOnly});
-    groundStation->setInternalPositionSource(&source, PositionManager::SourceStatus::WaitingForFix, false, datum);
+    const GPSTest::ScopedPositionSource binding(*groundStation, source, datum);
     QGeoPositionInfo fix(QGeoCoordinate(47, 8, 450), QDateTime::currentDateTimeUtc());
     fix.setAttribute(QGeoPositionInfo::HorizontalAccuracy, 1);
     fix.setAttribute(QGeoPositionInfo::VerticalAccuracy, 1);

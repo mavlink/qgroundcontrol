@@ -1,11 +1,20 @@
 #include "UnitTestList.h"
 
+#include <algorithm>
+#include <cstdlib>
+
 #include <QtCore/QCoreApplication>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QSet>
+#include <QtCore/QSettings>
+#include <QtCore/QTemporaryDir>
+#include <QtGui/QGuiApplication>
 
+#include "LogManager.h"
 #include "QGCLoggingCategory.h"
+#include "QGCLoggingCategoryManager.h"
 #include "UnitTestTileGenerator.h"
+#include "qgc_version.h"
 
 QGC_LOGGING_CATEGORY(UnitTestListLog, "Test.UnitTestList")
 
@@ -44,7 +53,10 @@ int runTests(const QStringList& unitTests, int iterations, const QString& output
     // Started only after the early returns above: the worker thread must be shut down
     // before returning (see shutdownMapEngine below), so don't start it until the run
     // is definitely happening.
-    UnitTestTileGenerator::initMapEngine();
+    const bool fullApp = qobject_cast<QGuiApplication*>(QCoreApplication::instance()) != nullptr;
+    if (fullApp) {
+        UnitTestTileGenerator::initMapEngine();
+    }
 
     iterations = qMax(1, iterations);
     int result = 0;
@@ -71,57 +83,40 @@ int runTests(const QStringList& unitTests, int iterations, const QString& output
 
     // Stop the tile cache worker while the app still exists: its database teardown
     // cannot run after QApplication destruction.
-    UnitTestTileGenerator::shutdownMapEngine();
+    if (fullApp) {
+        UnitTestTileGenerator::shutdownMapEngine();
+    }
 
     return result;
 }
 
-int runLightweightTests(const QStringList& unitTests, int iterations, const QString& outputFile, TestLabels labelFilter)
+bool canRunLightweight(const QGCCommandLineParser::CommandLineParseResult& args)
 {
-    if (!QCoreApplication::instance()) {
-        qCWarning(UnitTestListLog) << "runLightweightTests called with no QCoreApplication instance";
-        return -1;
-    }
+    return args.runningUnitTests && !args.listTests && !args.simpleBootTest && !args.onscreen && !args.unitTests.isEmpty() &&
+        std::ranges::all_of(args.unitTests, UnitTest::isLightweightTest);
+}
 
-    // Serve synthetic tiles on tile cache misses so no test ever hits the network
-    UnitTestTileGenerator::install();
-
-    QStringList testsToRun;
-    if (unitTests.isEmpty()) {
-        testsToRun = UnitTest::registeredLightweightTests(labelFilter);
-    } else {
-        QStringList nonLightweight;
-        for (const QString& name : unitTests) {
-            if (UnitTest::isLightweightTest(name)) {
-                testsToRun.append(name);
-            } else {
-                nonLightweight.append(name);
-            }
-        }
-        if (!nonLightweight.isEmpty()) {
-            qCWarning(UnitTestListLog) << "Requested test(s) are not lightweight (must run on the full-app path):" << nonLightweight.join(QStringLiteral(", "));
-            return -static_cast<int>(nonLightweight.size());
-        }
+int runLightweightTests(int& argc, char* argv[], const QGCCommandLineParser::CommandLineParseResult& args)
+{
+    // UnitTest::init clears QSettings on every row. Never share that store with the app or another shard.
+    const QTemporaryDir settingsDir;
+    if (!settingsDir.isValid()) {
+        qCCritical(UnitTestListLog) << "Cannot isolate test settings:" << settingsDir.errorString();
+        return EXIT_FAILURE;
     }
+    QCoreApplication app(argc, argv);
+    QCoreApplication::setOrganizationName(QGC_ORG_NAME);
+    QCoreApplication::setOrganizationDomain(QGC_ORG_DOMAIN);
+    QCoreApplication::setApplicationName(QStringLiteral("%1_unittest_%2_%3").arg(QGC_APP_NAME, args.unitTests.first()).arg(QCoreApplication::applicationPid()));
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir.path());
 
-    if (testsToRun.isEmpty()) {
-        qCInfo(UnitTestListLog) << "No lightweight tests to run";
-        return 0;
-    }
-
-    iterations = qMax(1, iterations);
-    int result = 0;
-    for (int i = 0; i < iterations; ++i) {
-        int failures = 0;
-        for (const QString& test : testsToRun) {
-            failures += UnitTest::run(test, outputFile, labelFilter);
-        }
-        if (failures != 0) {
-            qCWarning(UnitTestListLog) << failures << "LIGHTWEIGHT TESTS FAILED!";
-            result = -failures;
-            break;
-        }
-    }
+    QGCLoggingCategoryManager::init();
+    QGCLoggingCategoryManager::instance()->installFilter(args.loggingOptions.value_or(QString()));
+    LogManager::installHandler(args.logOutput);
+    LogManager::applyEnvironmentLogLevel();
+    const int result = handleTestOptions(args);
+    delete LogManager::instance();
     return result;
 }
 

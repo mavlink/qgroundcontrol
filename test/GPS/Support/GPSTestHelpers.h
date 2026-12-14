@@ -15,6 +15,7 @@
 #include "LogManager.h"
 #include "MAVLinkLib.h"
 #include "MonotonicClock.h"
+#include "PositionManager.h"
 
 /// Fakes and helpers the GPS suites, and the vehicle, FollowMe and RemoteID suites, share.
 namespace GPSTest {
@@ -60,6 +61,43 @@ public:
 
     bool active = false;
     std::function<void()> onStop;
+};
+
+/// Pin a test source for one scope, then release it and restore the previous selection mode.
+/// The manager and source must outlive the binding. Use an unoccupied source role.
+class ScopedPositionSource
+{
+    Q_DISABLE_COPY_MOVE(ScopedPositionSource)
+
+public:
+    ScopedPositionSource(PositionManager& manager, PositionSource& device, GPSAltitudeDatum datum = GPSAltitudeDatum::Unknown)
+        : _manager(manager)
+    {
+        _manager.setConfiguration({.sourceMode = PositionManager::SourceMode::InternalOnly});
+        _manager.setInternalPositionSource(&device, PositionManager::SourceStatus::WaitingForFix, false, datum);
+    }
+
+    ScopedPositionSource(PositionManager& manager, GPSSourceHealth& receiver, quint64 sessionId = 0)
+        : _manager(manager)
+    {
+        _manager.setConfiguration({.sourceMode = PositionManager::SourceMode::ReceiverOnly});
+        _registration = _manager.registerReceiver(&receiver, sessionId);
+    }
+
+    ~ScopedPositionSource()
+    {
+        if (_registration) {
+            _registration.reset();
+        } else {
+            _manager.setInternalPositionSource(nullptr, PositionManager::SourceStatus::NoSource);
+        }
+        _manager.setConfiguration(_saved);
+    }
+
+private:
+    PositionManager& _manager;
+    const PositionManager::Configuration _saved = _manager.configuration();
+    GPSPositionSourceRegistration _registration;
 };
 
 /// Delivers the queued signals and invocations already posted on this thread, without running the event loop.

@@ -33,6 +33,7 @@ class PositionManager : public QObject
     Q_PROPERTY(QString        selectedSourceName            READ selectedSourceName            NOTIFY selectionChanged                     FINAL)
     Q_PROPERTY(QString        sourceStatusText              READ sourceStatusText              NOTIFY selectionChanged                     FINAL)
     Q_PROPERTY(QGeoCoordinate gcsPosition                   READ gcsPosition                   NOTIFY gcsPositionChanged                   FINAL)
+    Q_PROPERTY(QGeoCoordinate gcsMarkerPosition             READ gcsMarkerPosition             NOTIFY gcsMarkerPositionChanged             FINAL)
     Q_PROPERTY(qreal          gcsHeading                    READ gcsHeading                    NOTIFY gcsHeadingChanged                    FINAL)
     Q_PROPERTY(qreal          gcsPositionHorizontalAccuracy READ gcsPositionHorizontalAccuracy NOTIFY gcsPositionHorizontalAccuracyChanged FINAL)
     // clang-format on
@@ -116,6 +117,9 @@ public:
 
     QGeoCoordinate gcsPosition() const { return _published.position; }
 
+    /// For the map marker only: retains the last published device position while the source is stale.
+    QGeoCoordinate gcsMarkerPosition() const { return _published.markerPosition; }
+
     qreal gcsHeading() const { return _published.heading; }
 
     qreal gcsPositionHorizontalAccuracy() const { return _published.horizontalAccuracy; }
@@ -128,6 +132,7 @@ public:
 signals:
     void selectionChanged();
     void gcsPositionChanged(QGeoCoordinate gcsPosition);
+    void gcsMarkerPositionChanged(QGeoCoordinate position);
     void gcsHeadingChanged(qreal gcsHeading);
     void gcsPositionHorizontalAccuracyChanged(qreal gcsPositionHorizontalAccuracy);
 
@@ -135,6 +140,7 @@ private:
     struct Publication
     {
         QGeoCoordinate position;
+        QGeoCoordinate markerPosition{};
         qreal heading = qQNaN();
         qreal horizontalAccuracy = std::numeric_limits<qreal>::infinity();
     };

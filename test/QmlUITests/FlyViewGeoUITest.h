@@ -18,6 +18,7 @@ class FlyViewGeoUITest : public QmlUITestBase
 
 private slots:
     void _testEngineEnabledAtStartup();
+    void _testStationaryGcsMarker();
     void _testCameraViewRestoredAtStartup_data();
     void _testCameraViewRestoredAtStartup();
     void _testCameraViewSavedOutsidePip();

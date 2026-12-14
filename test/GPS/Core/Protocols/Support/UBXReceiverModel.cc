@@ -274,7 +274,7 @@ QByteArray UBXReceiverModel::_identityPayload()
     if (!_presetIdentity.isEmpty()) {
         return _presetIdentity;
     }
-    QByteArray version(70, '\0');
+    QByteArray version(40, '\0');
     std::memcpy(version.data(), "HPG 1.32", 8);
     // clang-format off
     const std::string hardwareVersion = hardware.empty() ? (legacy                 ? "00080000"
@@ -287,20 +287,19 @@ QByteArray UBXReceiverModel::_identityPayload()
     } else {
         wireValid = false;
     }
-    const std::string identity = "MOD=" + module;
-    if (identity.size() < 30) {
-        std::memcpy(version.data() + 40, identity.c_str(), identity.size());
-    } else {
-        wireValid = false;
-    }
+    std::vector<std::string> extensions{"MOD=" + module};
     if (!protocol.empty()) {
-        const std::string extension = "PROTVER=" + protocol;
-        if (extension.size() < 30) {
-            version.resize(100, '\0');
-            std::copy(extension.begin(), extension.end(), version.begin() + 70);
-        } else {
+        extensions.push_back("PROTVER=" + protocol);
+    }
+    if (!firmwareVersion.empty()) {
+        extensions.insert(firmwareFirst ? extensions.begin() : extensions.end(), "FWVER=" + firmwareVersion);
+    }
+    for (const auto& extension : extensions) {
+        if (extension.size() >= 30) {
             wireValid = false;
+            break;
         }
+        version.append(padded(QByteArray::fromStdString(extension), 30));
     }
     return version;
 }
@@ -372,10 +371,17 @@ bool UBXReceiverModel::_handleFrame(ScriptedReceiver& receiver, const QByteArray
         !(message == UBX::Msg::CFG_MSG.value() && payload.size() == 2)) {
         ++configurationWrites;
     }
-    if (configuration && ((message >> 8) == CFG_RST || (message >> 8) == CFG_CFG)) {
+    const bool gnssHotStart = configuration && (message >> 8) == CFG_RST && payload == QByteArray::fromHex("00000200");
+    if (configuration && !gnssHotStart && ((message >> 8) == CFG_RST || (message >> 8) == CFG_CFG)) {
         ++resetCommands;
     }
     if (receiverBaud != 0 && !usb && hostBaud != receiverBaud) {
+        return true;
+    }
+    if (gnssHotStart) {
+        if (timeMode == 0) {
+            gnssRestartedAt = _clock->nowUs();
+        }
         return true;
     }
 
@@ -539,8 +545,7 @@ bool UBXReceiverModel::_handleValset(ScriptedReceiver& receiver, uint16_t messag
             return _disableTimeMode(receiver, CFG_VALSET, apply);
         }
         if (mode->second == 1) {
-            ++starts;
-            startedAt = _clock->nowUs();
+            _startSurvey();
             startSettings = settings;
             reject = reject || rejectStart;
         }
@@ -628,6 +633,9 @@ bool UBXReceiverModel::_handleLegacyFrame(ScriptedReceiver& receiver, uint16_t m
             disabledAt = _clock->nowUs();
             return _disableTimeMode(receiver, CFG_TMODE3, [] {});
         }
+        if (mode == 1) {
+            _startSurvey();
+        }
         timeMode = mode;
     }
 
@@ -654,12 +662,20 @@ bool UBXReceiverModel::_disableTimeMode(ScriptedReceiver& receiver, uint8_t mess
     }
     if (disableReply == DisableReply::Ack || disableReply == DisableReply::Timeout || disableReply == DisableReply::WrongAck || disableReply == DisableReply::CorruptAck) {
         timeMode = 0;
-        if (!surveyStopStuck) {
-            retainedSurveyDuration = 0;
-        }
+        gnssRestartedAt.reset();
         apply();
     }
     return _replyToSetting(receiver, messageId, disableReply);
+}
+
+void UBXReceiverModel::_startSurvey()
+{
+    ++starts;
+    startedAt = _clock->nowUs();
+    // A NEO-F9P continued the old survey at 50 ms after a hot start, but started afresh at 60 ms.
+    if (gnssRestartedAt && std::chrono::microseconds(startedAt - *gnssRestartedAt) >= std::chrono::milliseconds(60)) {
+        retainedSurveyDuration = 0;
+    }
 }
 
 bool UBXReceiverModel::_replyToRatePoll(ScriptedReceiver& receiver, uint16_t output)
