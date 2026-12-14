@@ -116,26 +116,29 @@ void GPSReceiverTest::_outputOverflowWarning_data()
 {
     QTest::addColumn<int>("manufacturer");
     QTest::addColumn<bool>("compact");
+    QTest::addColumn<bool>("validBase");
     QTest::addColumn<QString>("warning");
     const int ublox = gpsReceiverManufacturerForType(GPSType::ublox);
-    QTest::newRow("base") << ublox << false
+    const QString dataWarning = QStringLiteral(
+        "The receiver reported an output buffer overflow. Some data may have been lost. "
+        "If this continues, try a higher baud rate or reduce the receiver's output.");
+    QTest::newRow("survey-in") << ublox << false << false << dataWarning;
+    QTest::newRow("base") << ublox << false << true
                           << QStringLiteral(
-                                 "The receiver produces more output than the connection carries, so corrections are "
-                                 "being lost. Use a higher baud rate or turn on Compact RTCM corrections (MSM4).");
-    QTest::newRow("compact-base") << ublox << true
+                                 "The receiver reported an output buffer overflow. Some corrections may have been lost. "
+                                 "If this continues, try a higher baud rate or turn on Compact RTCM corrections (MSM4).");
+    QTest::newRow("compact-base") << ublox << true << true
                                   << QStringLiteral(
-                                         "The receiver produces more output than the connection carries, so "
-                                         "corrections are being lost. Use a higher baud rate.");
-    QTest::newRow("passive") << kPassiveManufacturer << false
-                             << QStringLiteral(
-                                    "The receiver produces more output than the connection carries, so data is being "
-                                    "lost. Use a higher baud rate or reduce the receiver's output.");
+                                         "The receiver reported an output buffer overflow. Some corrections may have been lost. "
+                                         "If this continues, try a higher baud rate.");
+    QTest::newRow("passive") << kPassiveManufacturer << false << false << dataWarning;
 }
 
 void GPSReceiverTest::_outputOverflowWarning()
 {
     QFETCH(int, manufacturer);
     QFETCH(bool, compact);
+    QFETCH(bool, validBase);
     QFETCH(QString, warning);
     ManualScheduler scheduler;
     ScriptedGPSReceiver harness(&scheduler);
@@ -147,7 +150,13 @@ void GPSReceiverTest::_outputOverflowWarning()
     QVERIFY(receiver.connectReceiver());
     auto* worker = harness.workers.current();
     QVERIFY(worker);
-    worker->ready();
+    const auto start = [&] {
+        worker->ready();
+        if (manufacturer != kPassiveManufacturer) {
+            worker->survey({.valid = validBase, .active = !validBase});
+        }
+    };
+    start();
     QSignalSpy errors(&receiver, &GPSReceiver::errorMessageChanged);
     auto report = fixReport(GPSFixQuality::Fix3D);
     worker->position(report);
@@ -185,7 +194,7 @@ void GPSReceiverTest::_outputOverflowWarning()
     QVERIFY(receiver.connectReceiver());
     worker = harness.workers.current();
     QVERIFY(worker);
-    worker->ready();
+    start();
     errors.clear();
     report.integrity.outputOverflowUs = 0;
     worker->position(report);

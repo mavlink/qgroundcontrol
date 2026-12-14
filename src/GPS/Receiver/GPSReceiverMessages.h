@@ -24,8 +24,8 @@ namespace GPSReceiverMessages {
 /// arrive, or when forwarding is all a corrections-only receiver needs to do.
 [[nodiscard]] QString inputProblem(GPSInputProblem problem, std::optional<GPSType> detected, const QString& endpoint, bool forwardingCorrections);
 
-/// The warning that the receiver produces more output than its connection carries.
-[[nodiscard]] QString outputOverflow(RTKSettings::ReceiverRole role, bool compactObservations);
+/// An output overflow does not identify which messages were dropped.
+[[nodiscard]] QString outputOverflow(bool correctionsEnabled, bool compactObservations);
 
 /// The short label of a fix type; empty for an unknown one.
 [[nodiscard]] QString fixLabel(GPSFixQuality fixType);
