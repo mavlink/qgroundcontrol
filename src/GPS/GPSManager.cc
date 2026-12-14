@@ -97,14 +97,14 @@ bool GPSManager::saveCurrentBasePosition()
         field.fact->setRawValue(field.value);
     }
     // A settings observer can change an earlier field. Avoid leaving a mix of two positions.
-    if (std::ranges::any_of(fields, [](const Field& field) { return field.fact->rawValue() != field.value; })) {
+    const bool saved = std::ranges::all_of(fields, [](const Field& field) { return field.fact->rawValue() == field.value; });
+    if (!saved) {
         for (const auto& field : fields) {
             field.fact->setRawValue(field.previous);
         }
-        return false;
     }
-    _receiver->facts()->_markBasePositionSaved(*base);
-    return true;
+    _receiver->facts()->_setBasePositionSaveResult(*base, saved);
+    return saved;
 }
 
 void GPSManager::init()

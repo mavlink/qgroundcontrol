@@ -10,9 +10,8 @@
 #include "GPSReceiverConfig.h"
 #include "GPSReceiverReports.h"
 
-/// The local receiver's status as Facts, which its GPSReceiver writes as the receiver reports. Raw values notify when
-/// written; the values QML shows notify at most once a second. telemetryAvailable follows whether the receiver finished
-/// configuration.
+/// The local receiver's status as Facts. Raw values notify when written. QML receives survey updates with the
+/// report and other telemetry at most once a second. telemetryAvailable follows whether configuration finished.
 class GPSReceiverFactGroup : public FactGroup
 {
     Q_OBJECT
@@ -37,6 +36,7 @@ class GPSReceiverFactGroup : public FactGroup
     Q_PROPERTY(QGeoCoordinate surveyPosition READ surveyPosition NOTIFY currentBasePositionChanged FINAL)
     /// The current base position was saved to the settings since the survey that produced it started.
     Q_PROPERTY(bool currentBasePositionSaved   READ currentBasePositionSaved   NOTIFY currentBasePositionChanged FINAL)
+    Q_PROPERTY(bool basePositionSaveFailed     READ basePositionSaveFailed     NOTIFY currentBasePositionChanged FINAL)
     Q_PROPERTY(bool receiverWarning            READ receiverWarning            NOTIFY receiverWarningChanged     FINAL)
     // clang-format on
 
@@ -76,7 +76,9 @@ public:
     /// A completed report can supply coordinates even when it lacks the height or accuracy needed to save.
     QGeoCoordinate surveyPosition() const { return _surveyPosition; }
 
-    bool currentBasePositionSaved() const { return _currentBasePositionSaved; }
+    bool currentBasePositionSaved() const { return _saveState == SaveState::Saved; }
+
+    bool basePositionSaveFailed() const { return _saveState == SaveState::Failed; }
 
     /// Jamming at Warning or Critical, any spoofing indication, or an open or shorted antenna.
     bool receiverWarning() const { return _receiverWarning; }
@@ -99,16 +101,24 @@ private:
     void _reset();
 
     void _setConfigured(const GPSBaseStationConfig::SurveyIn& targets);
+    void _publishSurvey(quint64 generation);
 
     void _update(quint64 generation, Fact& fact, const QVariant& value);
     void _restoreDefaults(std::initializer_list<Fact*> facts);
     void _setCurrentBasePosition(const std::optional<GPSBaseStationConfig::Fixed>& base, const QGeoCoordinate& position = {});
-    void _markBasePositionSaved(const GPSBaseStationConfig::Fixed& position);
+    void _setBasePositionSaveResult(const GPSBaseStationConfig::Fixed& position, bool saved);
     void _updateReceiverWarning();
+
+    enum class SaveState
+    {
+        Unsaved,
+        Saved,
+        Failed,
+    };
 
     std::optional<GPSBaseStationConfig::Fixed> _currentBasePosition;
     QGeoCoordinate _surveyPosition;
-    bool _currentBasePositionSaved = false;
+    SaveState _saveState = SaveState::Unsaved;
     bool _receiverWarning = false;
     quint64 _generation = 0;
 

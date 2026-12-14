@@ -18,7 +18,7 @@ void GPSBaseStationState::applySurvey(const GPSSurveyReport& report)
     }
     const bool located = std::isfinite(report.position.latitudeDegrees) && std::isfinite(report.position.longitudeDegrees);
     const double accuracy = report.meanAccuracyMeters.value_or(surveyAccuracyLimitMeters.value_or(std::numeric_limits<double>::quiet_NaN()));
-    if (report.valid && located && std::isfinite(accuracy)) {
+    if (report.isComplete() && located && std::isfinite(accuracy)) {
         position = std::pair(report.position, accuracy);
     } else {
         position.reset();

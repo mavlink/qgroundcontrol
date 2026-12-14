@@ -68,6 +68,38 @@ void GPSReceiverFactGroupTest::_surveyTargetsFollowSession()
     QVERIFY(std::isnan(facts.targetAccuracy()->rawValue().toDouble()));
 }
 
+void GPSReceiverFactGroupTest::_surveyUpdatesTogether()
+{
+    using namespace std::chrono_literals;
+    ScriptedGPSReceiver harness;
+    QVERIFY(connectOverTcp(harness.receiver));
+    auto& facts = *harness.receiver.facts();
+    auto* worker = harness.workers.current();
+    QSignalSpy target(facts.targetDuration(), &Fact::valueChanged);
+    QSignalSpy satellites(facts.numSatellitesUsed(), &Fact::valueChanged);
+    QSignalSpy duration(facts.currentDuration(), &Fact::valueChanged);
+    worker->ready();
+    QCOMPARE(target.size(), 1);
+    worker->satellites({.inView = 12, .used = 9});
+    connect(
+        facts.currentDuration(), &Fact::valueChanged, this,
+        [&] {
+            QCOMPARE(facts.currentAccuracy()->rawValue().toDouble(), 1.25);
+            QVERIFY(facts.active()->rawValue().toBool());
+        },
+        Qt::SingleShotConnection);
+    const GPSSurveyReport report{.meanAccuracyMeters = 1.25, .duration = 60s, .active = true};
+    worker->survey(report);
+    worker->survey(report);
+    QCOMPARE(duration.size(), 1);
+    QVERIFY(satellites.isEmpty());
+    QVERIFY(facts.numSatellitesUsed()->deferredValueChangeSignal());
+    harness.receiver.disconnectReceiver();
+    QCOMPARE(target.size(), 2);
+    QCOMPARE(duration.size(), 2);
+    QVERIFY(satellites.isEmpty());
+}
+
 void GPSReceiverFactGroupTest::_satelliteCounts_data()
 {
     // -1 is a count the report leaves out, which the Facts show as unavailable.

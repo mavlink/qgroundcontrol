@@ -101,7 +101,7 @@ QGCGroupBox {
     GPSNoteLabel {
         objectName: "rtkSurveyCompletePrompt"
         visible: root._showSurveyPrompt
-        warning: saveSurveyButton.saveFailed
+        warning: root.facts.basePositionSaveFailed
         text: {
             if (warning) {
                 return qsTr("The survey position could not be saved. Try again.")
@@ -113,20 +113,15 @@ QGCGroupBox {
     }
 
     QGCButton {
-        id: saveSurveyButton
-
-        property bool saveFailed: false
-
         objectName: "rtkSurveySaveButton"
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         wrapMode: Text.Wrap
         visible: root._showSurveyPrompt && !root._surveySaved
         text: qsTr("Save Survey Position")
-        onVisibleChanged: saveFailed = false
         onClicked: {
             if (visible) {
-                saveFailed = !QGroundControl.gpsManager.saveCurrentBasePosition()
+                QGroundControl.gpsManager.saveCurrentBasePosition()
             }
         }
     }

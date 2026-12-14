@@ -545,6 +545,21 @@ void GPSReceiverTest::_surveyedBasePositionIsGcsPosition()
     deliver(fixReport(GPSFixQuality::NoFix));
     QCOMPARE(positions.gcsPositionHorizontalAccuracy(), 2.0);
 
+    // A restarted survey can retain the previous valid bit. Stop using its base position immediately.
+    survey.active = true;
+    survey.meanAccuracyMeters = 1.5;
+    worker->survey(survey);
+    deliver(fixReport(GPSFixQuality::NoFix));
+    QVERIFY(!positions.gcsPosition().isValid());
+    QVERIFY(!receiver.facts()->canSaveCurrentBasePosition());
+    QVERIFY(!receiver.facts()->surveyPosition().isValid());
+    deliver(navigating);
+    QCOMPARE(positions.gcsPosition(), QGeoCoordinate(10, 20));
+    survey.active = false;
+    worker->survey(survey);
+    deliver(fixReport(GPSFixQuality::NoFix));
+    QCOMPARE(positions.gcsPosition(), QGeoCoordinate(11, 21));
+
     survey.valid = false;
     survey.active = true;
     worker->survey(survey);

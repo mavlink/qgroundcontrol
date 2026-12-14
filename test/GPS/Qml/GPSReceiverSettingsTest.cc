@@ -153,14 +153,14 @@ void GPSReceiverSettingsTest::_surveyProgress()
     saved.setFactValue(SettingsManager::instance()->unitsSettings()->horizontalDistanceUnits(), UnitsSettings::HorizontalDistanceUnitsMeters);
     ScriptedGPSReceiver harness;
     GPSReceiver& receiver = harness.receiver;
-    receiver.facts()->setLiveUpdates(true);
+    // The application defers normal telemetry. Survey rows must still match the status on the same report.
+    QVERIFY(!receiver.facts()->active()->sendValueChangedSignals());
     auto config = receiverConfiguration(gpsReceiverManufacturerForType(family));
     useTcp(config);
     receiver.setConfiguration(config);
     receiver.setPersistentChangesAllowed(true);
     QVERIFY(receiver.connectReceiver());
     auto* worker = harness.workers.current();
-    worker->ready();
     GPSTest::QmlEngine engine;
     auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")), {{QStringLiteral("receiver"), QVariant::fromValue(&receiver)}});
     QVERIFY2(status, qPrintable(engine.lastError()));
@@ -170,13 +170,15 @@ void GPSReceiverSettingsTest::_surveyProgress()
     auto* accuracyProgress = status->findChild<QQuickItem*>(QStringLiteral("rtkSurveyAccuracyProgress"));
     auto* text = status->findChild<QQuickItem*>(QStringLiteral("rtkReceiverStatus"));
     QVERIFY(duration && accuracy && timeProgress && accuracyProgress && text);
+    worker->ready();
+    QVERIFY(duration->isVisible());
     QVERIFY(!timeProgress->isVisible() && !accuracyProgress->isVisible());
     worker->survey({.meanAccuracyMeters = 8.0, .duration = 90s, .active = true});
     QVERIFY(duration->isVisible());
     QCOMPARE(duration->property("label").toString(), durationLabel);
-    QCOMPARE(duration->property("labelText").toString(), durationTarget ? QStringLiteral("90 of 180 s") : QStringLiteral("90 s"));
     QCOMPARE(timeProgress->isVisible(), durationBar);
     QCOMPARE(accuracyProgress->isVisible(), accuracyTarget);
+    QCOMPARE(duration->property("labelText").toString(), durationTarget ? QStringLiteral("1m 30s of 3m 00s") : QStringLiteral("1m 30s"));
     if (durationBar) {
         QCOMPARE(timeProgress->property("value").toDouble(), 0.5);
     }
@@ -184,6 +186,7 @@ void GPSReceiverSettingsTest::_surveyProgress()
         QCOMPARE(accuracyProgress->property("value").toDouble(), 0.25);
         QCOMPARE(accuracy->property("labelText").toString(), QStringLiteral("8.00 m (limit 2.00 m)"));
         worker->survey({.meanAccuracyMeters = 2.0001, .duration = 180s, .active = true});
+        QCOMPARE(duration->property("labelText").toString(), QStringLiteral("3m 00s · minimum met"));
         QCOMPARE(accuracy->property("labelText").toString(), QStringLiteral("2.0001 m (limit 2.0000 m)"));
         worker->survey({.meanAccuracyMeters = 2.0, .duration = 181s, .active = true});
         QCOMPARE(accuracy->property("labelText").toString(), QStringLiteral("2.00 m (limit 2.00 m)"));
@@ -195,6 +198,9 @@ void GPSReceiverSettingsTest::_surveyProgress()
     QCOMPARE(text->property("warning").toBool(), accuracyTarget);
     if (durationBar) {
         QCOMPARE(timeProgress->property("value").toDouble(), 1.0);
+        QCOMPARE(duration->property("labelText").toString(), QStringLiteral("6m 00s · minimum met"));
+    } else if (durationTarget) {
+        QCOMPARE(duration->property("labelText").toString(), QStringLiteral("6m 00s (target 3m 00s)"));
     }
     if (family == GPSType::quectel) {
         QVERIFY(text->property("text").toString().contains(QStringLiteral("receiver confirmation")));
@@ -208,8 +214,15 @@ void GPSReceiverSettingsTest::_surveyProgress()
     }
     worker->survey({.meanAccuracyMeters = 1.25, .duration = 363s, .valid = true});
     QVERIFY(!timeProgress->isVisible() && !accuracyProgress->isVisible());
-    QCOMPARE(duration->property("labelText").toString(), QStringLiteral("363 s"));
+    QCOMPARE(duration->property("labelText").toString(), QStringLiteral("6m 03s"));
     QCOMPARE(accuracy->property("labelText").toString(), QStringLiteral("1.25 m"));
+    worker->survey({.meanAccuracyMeters = 3.0, .duration = 1s, .valid = true, .active = true});
+    QCOMPARE(timeProgress->isVisible(), durationBar);
+    QCOMPARE(accuracyProgress->isVisible(), accuracyTarget);
+    QCOMPARE(accuracy->property("label").toString(), QStringLiteral("Current Accuracy"));
+    QCOMPARE(duration->property("labelText").toString(), durationTarget ? QStringLiteral("1s of 3m 00s") : QStringLiteral("1s"));
+    worker->survey({.meanAccuracyMeters = 1.0, .duration = 25h + 61s, .valid = true});
+    QCOMPARE(duration->property("labelText").toString(), QStringLiteral("25h 01m 01s"));
     receiver.disconnectReceiver();
     QVERIFY(!duration->isVisible() && !accuracy->isVisible());
 }
@@ -234,7 +247,7 @@ void GPSReceiverSettingsTest::_surveyProgressFitsDrawer()
     QVERIFY(item && window.show(item));
     QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
     verifyLabelFits(item, harness.receiver.statusText(), width, true);
-    verifyLabelFits(item, QStringLiteral("360 of 180 s"), width);
+    verifyLabelFits(item, QStringLiteral("6m 00s · minimum met"), width);
     verifyLabelFits(item, QStringLiteral("26.25 ft (limit 6.56 ft)"), width);
 }
 
@@ -351,6 +364,20 @@ void GPSReceiverSettingsTest::_surveyCompletePrompt()
     QCOMPARE(settings.settings->fixedBasePositionAltitude()->rawValue().toDouble(), 0.0);
     QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.0);
 
+    auto other = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")));
+    QVERIFY2(other, qPrintable(engine.lastError()));
+    auto* otherPrompt = other->findChild<QObject*>(QStringLiteral("rtkSurveyCompletePrompt"));
+    auto* otherSave = other->findChild<QObject*>(QStringLiteral("rtkSurveySaveButton"));
+    QVERIFY(otherPrompt && otherSave);
+    // Repeating the failed result keeps the warning. A new result has no failed save of its own.
+    base.survey(0.75);
+    QVERIFY(prompt->property("warning").toBool());
+    QVERIFY(otherPrompt->property("warning").toBool());
+    base.survey(0.5);
+    QVERIFY(!prompt->property("warning").toBool());
+    QVERIFY(!otherPrompt->property("warning").toBool());
+    QVERIFY(save->property("visible").toBool());
+    base.survey(0.75);
     QVERIFY(QMetaObject::invokeMethod(save, "click"));
     QCOMPARE(settings.settings->fixedBasePositionLatitude()->rawValue().toDouble(), kSurveyedPosition.latitudeDegrees);
     QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.75);
@@ -359,10 +386,6 @@ void GPSReceiverSettingsTest::_surveyCompletePrompt()
     QVERIFY(prompt->property("text").toString().contains(QStringLiteral("saved")));
 
     // Both views keep the saved state for identical reports, and offer to save a revised result.
-    auto other = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")));
-    QVERIFY2(other, qPrintable(engine.lastError()));
-    auto* otherSave = other->findChild<QObject*>(QStringLiteral("rtkSurveySaveButton"));
-    QVERIFY(otherSave);
     base.survey(0.75);
     QVERIFY(!save->property("visible").toBool());
     QVERIFY(!otherSave->property("visible").toBool());
@@ -457,6 +480,22 @@ void GPSReceiverSettingsTest::_surveySaveReentry()
     QVERIFY(GPSManager::instance()->saveCurrentBasePosition());
     QVERIFY(base.facts()->currentBasePositionSaved());
     QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.5);
+
+    // If a save fails while a new report arrives, only the attempted result owns that failure.
+    base.survey(0.25);
+    connect(
+        settings.settings->fixedBasePositionAccuracy(), &Fact::rawValueChanged, &observer,
+        [&] {
+            base.survey(0.125);
+            settings.settings->fixedBasePositionLatitude()->setRawValue(1.0);
+        },
+        Qt::SingleShotConnection);
+    QVERIFY(!GPSManager::instance()->saveCurrentBasePosition());
+    QVERIFY(!base.facts()->basePositionSaveFailed());
+    QVERIFY(!base.facts()->currentBasePositionSaved());
+    QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.5);
+    QVERIFY(GPSManager::instance()->saveCurrentBasePosition());
+    QCOMPARE(settings.settings->fixedBasePositionAccuracy()->rawValue().toDouble(), 0.125);
 }
 
 void GPSReceiverSettingsTest::_surveySaveOwnership()

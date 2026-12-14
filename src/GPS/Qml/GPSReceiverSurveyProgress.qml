@@ -28,6 +28,18 @@ ColumnLayout {
 
     QGCPalette { id: surveyPalette; colorGroupEnabled: root.enabled }
 
+    function _durationText(seconds: real): string {
+        if (seconds < 60) {
+            return qsTr("%1s").arg(seconds)
+        }
+        const minutes = Math.floor(seconds / 60)
+        const remainder = String(seconds % 60).padStart(2, "0")
+        if (minutes < 60) {
+            return qsTr("%1m %2s").arg(minutes).arg(remainder)
+        }
+        return qsTr("%1h %2m %3s").arg(Math.floor(minutes / 60)).arg(String(minutes % 60).padStart(2, "0")).arg(remainder)
+    }
+
     component SurveyRow: GridLayout {
         property alias label: title.text
         property alias labelText: reading.text
@@ -72,8 +84,18 @@ ColumnLayout {
         visible: root._presentation.reportsSurveyDuration
         label: root._presentation.acceptedObservationTime ? qsTr("Accepted observation time")
                : root._measured ? qsTr("Duration") : qsTr("Averaging")
-        labelText: hasTarget ? qsTr("%1 of %2 %3").arg(current.valueString).arg(target.valueString).arg(current.units)
-                             : current.valueString + " " + current.units
+        labelText: {
+            const elapsed = root._durationText(current.value)
+            if (!hasTarget) {
+                return elapsed
+            }
+            if (current.value < target.value) {
+                return qsTr("%1 of %2").arg(elapsed).arg(root._durationText(target.value))
+            }
+            // Elapsed averaging time alone cannot confirm how much the receiver has averaged.
+            return root._measured ? qsTr("%1 · minimum met").arg(elapsed)
+                                  : qsTr("%1 (target %2)").arg(elapsed).arg(root._durationText(target.value))
+        }
     }
 
     SurveyBar {
@@ -89,7 +111,7 @@ ColumnLayout {
         current: root._facts.currentAccuracy
         target: root._facts.targetAccuracy
         visible: Number.isFinite(current.value) && current.value >= 0
-        label: root._facts.valid.value ? qsTr("Accuracy") : qsTr("Current Accuracy")
+        label: root._facts.valid.value && !root._facts.active.value ? qsTr("Accuracy") : qsTr("Current Accuracy")
         labelText: {
             if (!hasTarget) {
                 return current.valueString + " " + current.units

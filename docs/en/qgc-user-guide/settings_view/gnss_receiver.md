@@ -65,6 +65,7 @@ If those messages stop for more than five seconds, other traffic does not keep t
 
 During Survey-In, open the GNSS indicator or **GNSS Receiver** settings to check progress.
 The status uses the settings from the start of the connection.
+For a survey with a time bar, **minimum met** means the receiver has collected the required observation time.
 The receiver decides when the survey is complete, even if the progress bars are full.
 
 - **u-blox** must reach both the minimum observation time and the position accuracy limit.
