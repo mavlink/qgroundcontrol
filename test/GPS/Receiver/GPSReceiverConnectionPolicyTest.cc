@@ -8,6 +8,7 @@
 #include "GPSReceiverConnectionPolicy.h"
 #include "GPSTransport.h"
 #include "ManualScheduler.h"
+#include "PositionManager.h"
 #include "Receiver/Support/GPSReceiverTestSupport.h"
 #include "Receiver/Support/ScriptedReceiverWorker.h"
 
@@ -153,6 +154,182 @@ void GPSReceiverConnectionPolicyTest::_lostConnectionRetriesWithBackoff()
     QVERIFY(harness.scheduler.advanceBy(std::chrono::seconds(60)));
     harness.update();
     QCOMPARE(harness.attempts(), 4);
+}
+
+void GPSReceiverConnectionPolicyTest::_observerActsOnLoss_data()
+{
+    QTest::addColumn<bool>("positionRelease");
+    QTest::addColumn<bool>("reconnect");
+    QTest::newRow("status-reconnect") << false << true;
+    QTest::newRow("status-disconnect") << false << false;
+    QTest::newRow("position-reconnect") << true << true;
+    QTest::newRow("position-disconnect") << true << false;
+}
+
+void GPSReceiverConnectionPolicyTest::_observerActsOnLoss()
+{
+    QFETCH(bool, positionRelease);
+    QFETCH(bool, reconnect);
+    ManualScheduler scheduler;
+    PositionManager positions(nullptr, &scheduler);
+    ScriptedGPSReceiver scripted(&scheduler, {.positions = &positions});
+    GPSReceiver& receiver = scripted.receiver;
+    receiver.setConfiguration(tcpConfiguration());
+    QVERIFY(receiver.connectReceiver());
+    scripted.workers.current()->ready();
+    QObject observer;
+    bool acted = false;
+    const auto onLoss = [&] {
+        acted = true;
+        if (reconnect) {
+            QVERIFY(receiver.connectReceiver());
+        } else {
+            receiver.disconnectReceiver();
+        }
+    };
+    if (positionRelease) {
+        connect(&positions, &PositionManager::selectionChanged, &observer, onLoss, Qt::SingleShotConnection);
+    } else {
+        connect(receiver.facts(), &FactGroup::telemetryAvailableChanged, &observer, onLoss, Qt::SingleShotConnection);
+    }
+    const auto loseConnection = [&] {
+        expectLogMessage(kReceiverLog, QtWarningMsg, QRegularExpression(QStringLiteral("session ended")));
+        scripted.workers.current()->fail(GPSConnectionError::DeviceError);
+        verifyExpectedLogMessage();
+    };
+    loseConnection();
+    QVERIFY(acted);
+    QCOMPARE(receiver.hasReceiver(), reconnect);
+    QVERIFY(receiver.errorMessage().isEmpty());
+    QVERIFY(!receiver.reconnecting());
+    QVERIFY(!_retryPending(receiver));
+    if (reconnect) {
+        scripted.workers.current()->ready();
+        loseConnection();
+        QVERIFY(receiver.reconnecting());
+    }
+    receiver.shutdown();
+}
+
+void GPSReceiverConnectionPolicyTest::_observerReplacesDuringReport_data()
+{
+    QTest::addColumn<QByteArray>("fact");
+    for (const char* name : {"fixType", "jammingState", "currentDuration", "valid", "numSatellites"}) {
+        QTest::newRow(name) << QByteArray(name);
+    }
+}
+
+void GPSReceiverConnectionPolicyTest::_observerReplacesDuringReport()
+{
+    QFETCH(QByteArray, fact);
+    auto configuration = receiverConfiguration();
+    useTcp(configuration);
+    PolicyHarness harness(configuration);
+    GPSReceiver& receiver = harness.receiver;
+    GPSReceiverFactGroup& facts = *receiver.facts();
+    QVERIFY(receiver.connectReceiver());
+    harness.worker()->ready();
+    Fact* const observed = facts.getFact(QString::fromLatin1(fact));
+    QVERIFY(observed);
+    QObject observer;
+    connect(
+        observed, &Fact::rawValueChanged, &observer,
+        [&] {
+            receiver.disconnectReceiver();
+            QVERIFY(receiver.connectReceiver());
+        },
+        Qt::SingleShotConnection);
+
+    if (fact == "currentDuration" || fact == "valid") {
+        harness.worker()->survey(
+            {.position = {.latitudeDegrees = 47, .longitudeDegrees = 8, .altitudeMeters = 500}, .meanAccuracyMeters = 1.0, .duration = std::chrono::seconds(60), .valid = true});
+    } else if (fact == "numSatellites") {
+        harness.worker()->satellites({.inView = 12, .used = 9});
+    } else {
+        auto report = fixReport(GPSFixQuality::Fix3D);
+        report.navigation.latitudeDegrees = 47;
+        report.navigation.longitudeDegrees = 8;
+        report.navigation.horizontalAccuracyMeters = 1;
+        report.integrity.jamming.state = GPSIntegrityReport::JammingState::Warning;
+        report.integrity.spoofing.state = GPSIntegrityReport::SpoofingState::Indicated;
+        report.integrity.outputOverflowUs = 100;
+        harness.worker()->position(report);
+    }
+    QCOMPARE(harness.attempts(), 2);
+    QCOMPARE(solution(facts), Solution{});
+    QVERIFY(!facts.valid()->rawValue().toBool());
+    QVERIFY(!facts.canSaveCurrentBasePosition());
+    QVERIFY(receiver.errorMessage().isEmpty());
+    QVERIFY(!receiver.acceptedPositionObservation(GPSObservation::PositionUse::GroundStation));
+}
+
+void GPSReceiverConnectionPolicyTest::_observerReplacesReadyReceiver()
+{
+    ManualScheduler scheduler;
+    PositionManager positions(nullptr, &scheduler);
+    ScriptedGPSReceiver scripted(&scheduler, {.positions = &positions});
+    GPSReceiver& receiver = scripted.receiver;
+    receiver.setConfiguration(tcpConfiguration());
+    QVERIFY(receiver.connectReceiver());
+    connect(
+        receiver.facts(), &FactGroup::telemetryAvailableChanged, &receiver,
+        [&] {
+            receiver.disconnectReceiver();
+            QVERIFY(receiver.connectReceiver());
+        },
+        Qt::SingleShotConnection);
+    scripted.workers.current()->ready();
+    QCOMPARE(scripted.workers.count(), 2);
+    QVERIFY(!receiver.facts()->telemetryAvailable());
+    QCOMPARE(positions.selectedSource(), PositionManager::SelectedSource::None);
+    scripted.workers.current()->ready();
+    QCOMPARE(positions.selectedSource(), PositionManager::SelectedSource::Receiver);
+    receiver.shutdown();
+}
+
+void GPSReceiverConnectionPolicyTest::_observerConnectsDuringShutdown()
+{
+    PolicyHarness harness(tcpConfiguration());
+    GPSReceiver& receiver = harness.receiver;
+    QVERIFY(receiver.connectReceiver());
+    harness.worker()->ready();
+    bool refused = false;
+    connect(&receiver, &GPSReceiver::statusTextChanged, &receiver, [&] { refused = !receiver.connectReceiver(); }, Qt::SingleShotConnection);
+    receiver.shutdown();
+    QVERIFY(refused);
+    QVERIFY(!receiver.hasReceiver());
+    QVERIFY(!harness.worker());
+    QVERIFY(receiver.connectReceiver());
+}
+
+void GPSReceiverConnectionPolicyTest::_labelsFollowLostSessionOnce()
+{
+    PolicyHarness harness(tcpConfiguration());
+    GPSReceiver& receiver = harness.receiver;
+    QVERIFY(receiver.connectReceiver());
+    harness.worker()->ready();
+    harness.worker()->position(fixReport(GPSFixQuality::Fix3D));
+    QStringList statuses;
+    QStringList summaries;
+    QObject observer;
+    const auto checkState = [&] {
+        QVERIFY(!receiver.hasReceiver());
+        QVERIFY(receiver.reconnecting());
+        QVERIFY(!receiver.facts()->telemetryAvailable());
+    };
+    connect(&receiver, &GPSReceiver::statusTextChanged, &observer, [&] {
+        checkState();
+        statuses.append(receiver.statusText());
+    });
+    connect(&receiver, &GPSReceiver::summaryLabelChanged, &observer, [&] {
+        checkState();
+        summaries.append(receiver.summaryLabel());
+    });
+    expectLogMessage(kReceiverLog, QtWarningMsg, QRegularExpression(QStringLiteral("session ended")));
+    harness.worker()->fail(GPSConnectionError::DeviceError);
+    verifyExpectedLogMessage();
+    QCOMPARE(statuses, QStringList{GPSReceiver::tr("Connecting automatically...")});
+    QCOMPARE(summaries, QStringList{QString()});
 }
 
 void GPSReceiverConnectionPolicyTest::_connectConfiguredValidationErrors_data()
@@ -345,6 +522,18 @@ void GPSReceiverConnectionPolicyTest::_pollingTicksReceiver()
 }
 
 #ifndef QGC_NO_SERIAL_LINK
+
+void GPSReceiverConnectionPolicyTest::_observerDisconnectsDuringScan()
+{
+    PolicyHarness harness(savedSerialConfiguration(), {serialPort(QStringLiteral("/test/saved"))});
+    QSignalSpy scans(&harness.receiver, &GPSReceiver::serialPortEntriesChanged);
+    connect(&harness.receiver, &GPSReceiver::serialPortEntriesChanged, &harness.receiver, &GPSReceiver::disconnectReceiver, Qt::SingleShotConnection);
+    harness.update();
+    QCOMPARE(scans.size(), 1);
+    QCOMPARE(harness.attempts(), 0);
+    QVERIFY(!_retryPending(harness.receiver));
+    QVERIFY(harness.receiver.connectReceiver());
+}
 
 void GPSReceiverConnectionPolicyTest::_discoveryWaitsAndReconnects()
 {

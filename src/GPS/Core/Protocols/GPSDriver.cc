@@ -49,6 +49,7 @@ struct GPSDriver::State
     QString configurationError;
     bool consentRequired = false;
     bool configuring = false;
+    bool baseValid = false;
 
     struct ReceiveCycle
     {
@@ -60,12 +61,13 @@ struct GPSDriver::State
     ReceiveCycle cycle;
 };
 
-GPSDriver::GPSDriver(GPSType type, GPSTransport& transport, const GPSReceiverConfig& config, GPSDriverSinks sinks, GPSClock clock)
+GPSDriver::GPSDriver(GPSType type, GPSTransport& transport, const GPSReceiverConfig& config, GPSDriverSinks sinks, GPSClock clock, GPSDriverObserver observer)
     : _type(type)
     , _transport(transport)
     , _config(config)
     , _sinks(std::move(sinks))
     , _clock(std::move(clock))
+    , _observer(std::move(observer))
     , _state(std::make_unique<State>())
 {}
 
@@ -144,6 +146,9 @@ bool GPSDriver::configure()
         if (_state->configuring) {
             _state->evidence.push_back(result);
         }
+        if (_observer.commandFinished) {
+            _observer.commandFinished(result);
+        }
     };
     observer.decoded = [this](const GPSEventBatch& batch) { _publish(batch); };
 
@@ -177,6 +182,9 @@ bool GPSDriver::_configureDetected(GPSRuntimeIO io, GPSRuntimeObserver observer,
     _state->configuring = true;
     const GPSReceiverDetection detection = GPSReceiverDetector(gpsReceiverFamilies(), io, observer.commandFinished).detect(baudrate);
     _state->configuring = false;
+    if (_observer.detected) {
+        _observer.detected(detection, baudrate);
+    }
     if (!detection.found()) {
         _state->configurationError = !detection.errorDetail.isEmpty() ? detection.errorDetail
             : detection.error == GPSProtocolError::Cancelled
@@ -211,8 +219,12 @@ bool GPSDriver::_configureFamily(const GPSReceiverFamily& family, GPSRuntimeIO i
 {
     _state->runtime = std::make_unique<GPSProtocolRuntime>(family, std::move(io), std::move(observer));
     _state->configuring = true;
+    const unsigned requestedBaud = baudrate;
     const bool configured = _state->runtime->configure(config, baudrate);
     _state->configuring = false;
+    if (_observer.configured) {
+        _observer.configured(*_state->runtime, requestedBaud, baudrate);
+    }
     const auto signatures = std::exchange(_state->signatures, nullptr);
     if (!configured) {
         QString error = _state->runtime->errorDetail();
@@ -265,6 +277,9 @@ void GPSDriver::_publish(const GPSEventBatch& batch)
 {
     _state->cycle.activity |= !batch.events.empty();
     for (const auto& event : batch.events) {
+        if (_observer.decoded) {
+            _observer.decoded(event);
+        }
         std::visit([this](const auto& report) { _handle(report); }, event);
     }
 }
@@ -309,6 +324,7 @@ void GPSDriver::_handleSatellites(const GPSSatelliteReport& report)
 
 void GPSDriver::_handle(const GPSSurveyReport& report)
 {
+    _state->baseValid = report.valid && !report.active;
     _state->cycle.usefulData = true;
     if (_sinks.onSurveyIn) {
         _sinks.onSurveyIn(report);
@@ -317,8 +333,12 @@ void GPSDriver::_handle(const GPSSurveyReport& report)
 
 void GPSDriver::_handle(const GPSRTCMFrame& report)
 {
+    // A previous setup can leave RTCM running while the new base is still surveying.
+    if (_state->configuring || (!_state->baseValid && gpsRequiresValidBaseForCorrections(_state->runtime->family().type))) {
+        return;
+    }
     _state->cycle.usefulData = true;
-    if (!_state->configuring && _sinks.onRTCM) {
+    if (_sinks.onRTCM) {
         _sinks.onRTCM(report.bytes);
     }
 }

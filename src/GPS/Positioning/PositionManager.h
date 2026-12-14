@@ -148,7 +148,7 @@ private:
     void _setInternalPositionStatus(SourceStatus status);
     /// Health of the source bound for @a kind, or null when none is.
     GPSSourceHealth* _sourceHealth(SelectedSource kind) const;
-    void _setReceiver(GPSSourceHealth* producer, quint64 sessionId);
+    quint64 _setReceiver(GPSSourceHealth* producer, quint64 sessionId);
     void _retireReceiver(quint64 token);
     void _releaseDevice();
     void _setDeviceActive(bool active);

@@ -139,8 +139,8 @@ private:
     /// A rejected sentence does not advance the survey-in duration.
     GPSReceiveUpdates _decodeLine(std::string_view line, GPSDecodeContext& context) override;
 
-    /// Expires stale metadata.
-    void _expire(GPSDecodeContext& context) override { _expireMetadata(context.nowUs()); }
+    void _expire(GPSDecodeContext& context) override;
+    void _failBase(GPSDecodeContext& context, const QString& reason);
 
     void _setUpBase(GPSCommandChannel& channel);
     void _activateRTCMOutput(GPSCommandChannel& channel);
@@ -176,6 +176,7 @@ private:
     GPSSurveyClock _surveyClock;
     /// After a $PASHR,POS, GGA no longer carries positions.
     bool _receiverPositions = false;
+    uint64_t _positionOutputAtUs = 0;
     uint64_t _utcReceivedUs = 0;
     uint64_t _utcReference = 0;
     EpochReceipt _positionEpoch;
@@ -229,6 +230,7 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
 
     _nmea.setRTCMEnabled(true);
     channel.context().publishSurvey(true, false, {});
+    _positionOutputAtUs = channel.nowUs();
     _ready = true;
     return !channel.failed();
 }
@@ -264,11 +266,12 @@ void Protocol::_setUpBase(GPSCommandChannel& channel)
         if (!channel.runRequired({{Plan::fixedPositionCommand(fixed->position)}})) {
             return;
         }
+        // Corrections can arrive with the replies to the output commands.
+        context.publishSurvey(false, true, {}, fixed->position);
         _activateRTCMOutput(channel);
         if (channel.failed()) {
             return;
         }
-        context.publishSurvey(false, true, {}, fixed->position);
     } else if (const auto* survey = std::get_if<GPSBaseStationConfig::SurveyIn>(&_base.mode)) {
         // Decoding acknowledges the command from its start receipt; the matcher only sees a NAK.
         const GPSCommandSequence start{{gpsCommand(Plan::surveyStart(survey->duration), Plan::RESPONSE_TIMEOUT, &Plan::rejection)}};
@@ -285,7 +288,7 @@ void Protocol::_setUpBase(GPSCommandChannel& channel)
             return;
         }
         // A finish receipt may already have arrived with the station commands' replies.
-        if (!_rtcmActivationPending) {
+        if (_surveyReceiptRequested) {
             _surveyClock.start(context);
         }
     }
@@ -448,8 +451,8 @@ std::optional<GPSReceiveUpdates> Protocol::_handlePosition(const NMEA::Sentence&
     const auto latitude = numberOr(fields[5], 0.0);
     const auto longitude = numberOr(fields[7], 0.0);
     const auto altitude = numberOr(fields[9], 0.0);
-    const auto trackDegrees = numberOr(fields[11], 0.0);
-    const auto groundSpeedKnots = numberOr(fields[12], 0.0);
+    const auto trackDegrees = numberOr<double>(fields[11], NAN);
+    const auto groundSpeedKnots = numberOr<double>(fields[12], NAN);
     const auto horizontalDop = numberOr(fields[15], 99.9);
     const auto verticalDop = numberOr(fields[16], 99.9);
     // Time, differential age, vertical velocity, PDOP and TDOP are validated but not reported.
@@ -460,11 +463,14 @@ std::optional<GPSReceiveUpdates> Protocol::_handlePosition(const NMEA::Sentence&
     }
     const std::string_view northSouth = fields[6];
     const std::string_view eastWest = fields[8];
+    const bool latitudeSector = northSouth == "N" || northSouth == "S" || (northSouth.empty() && fields[5].empty());
+    const bool longitudeSector = eastWest == "E" || eastWest == "W" || (eastWest.empty() && fields[7].empty());
     if (!quality || *quality < 0 || *quality > 23 || !satellites || *satellites < 0 || *satellites > 255 || !latitude || *latitude < 0 || *latitude > 9000 || !longitude ||
-        *longitude < 0 || *longitude > 18000 || !altitude || !trackDegrees || !groundSpeedKnots || !horizontalDop || !verticalDop || (northSouth != "N" && northSouth != "S") ||
-        (eastWest != "E" && eastWest != "W")) {
+        *longitude < 0 || *longitude > 18000 || !altitude || !trackDegrees || !groundSpeedKnots || !horizontalDop || !verticalDop || !latitudeSector || !longitudeSector) {
         return std::nullopt;
     }
+    // A well-formed no-fix report still proves that the requested POS output is running.
+    _positionOutputAtUs = nowUs;
     const bool coordinatesFound = !fields[5].empty() && !fields[7].empty() && !fields[9].empty();
 
     auto& navigation = _nmea.position().navigation;
@@ -503,10 +509,11 @@ std::optional<GPSReceiveUpdates> Protocol::_handlePosition(const NMEA::Sentence&
     _applyMetadata(NMEA::utcMilliseconds(sentence.fields[4]), nowUs);
     navigation.satellitesUsed = gpsSatellitesUsed(static_cast<unsigned>(*satellites));
 
-    navigation.speedMetersPerSecond = static_cast<float>(*groundSpeedKnots) / 1.9438445f;
-    // Course over ground (the direction of movement, not the heading).
-    navigation.courseRadians = static_cast<float>(*trackDegrees * GPSProtocolMath::DEG_TO_RAD);
-    _nmea.position().velocityValid = true;
+    const bool velocityValid =
+        coordinatesFound && navigation.fixType != GPSFixQuality::Unknown && *trackDegrees >= 0 && *trackDegrees <= 359.9 && *groundSpeedKnots >= 0 && *groundSpeedKnots <= 999.9;
+    navigation.speedMetersPerSecond = velocityValid ? static_cast<float>(*groundSpeedKnots * NMEA::KNOTS_TO_METERS_PER_SECOND) : NAN;
+    navigation.courseRadians = velocityValid ? static_cast<float>(*trackDegrees * GPSProtocolMath::DEG_TO_RAD) : NAN;
+    _nmea.position().velocityValid = velocityValid;
     return GPSReceiveUpdate::Position;
 }
 
@@ -596,11 +603,33 @@ std::optional<GPSReceiveUpdates> Protocol::_handleSurveyReceipt(const NMEA::Sent
         context.resolveReply(failed ? GPSCommandOutcome::Rejected : GPSCommandOutcome::Acknowledged);
     }
     if (!started) {
-        // The survey receipt's height is validated but not reported.
-        _surveyClock.finish(context, !failed, {.latitudeDegrees = latitude, .longitudeDegrees = longitude});
-        _rtcmActivationPending = !failed;
+        if (failed) {
+            _failBase(context, QStringLiteral("Trimble receiver reported that position averaging failed"));
+        } else {
+            // The survey receipt's height is validated but not reported.
+            _surveyClock.finish(context, true, {.latitudeDegrees = latitude, .longitudeDegrees = longitude});
+            _rtcmActivationPending = true;
+        }
     }
     return GPSReceiveUpdates{};
+}
+
+void Protocol::_failBase(GPSDecodeContext& context, const QString& reason)
+{
+    _ready = false;
+    _nmea.setRTCMEnabled(false);
+    _surveyClock.finish(context, false);
+    context.failControl(reason);
+}
+
+void Protocol::_expire(GPSDecodeContext& context)
+{
+    const auto now = context.nowUs();
+    _expireMetadata(now);
+    // Other NMEA traffic can keep a link alive indefinitely without the POS output that starts base setup.
+    if (_ready && !_baseSetupDone && !context.failed() && !MonotonicClock::withinAge(_positionOutputAtUs, now, STATUS_MAX_AGE)) {
+        _failBase(context, QStringLiteral("Trimble receiver sent no $PASHR,POS position output required for base setup"));
+    }
 }
 
 void Protocol::_expireMetadata(uint64_t nowUs)

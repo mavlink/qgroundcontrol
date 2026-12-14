@@ -11,6 +11,7 @@
 #include "GPSObservation.h"
 #include "GPSReceiverConfig.h"
 #include "GPSReceiverConnector.h"
+#include "GPSReceiverDescriptor.h"
 #include "GPSReceiverReports.h"
 #include "GPSReceiverWorker.h"
 #include "PositionManager.h"
@@ -88,7 +89,9 @@ public:
     bool compactObservations() const { return _connection.config.base.compactObservations; }
 
     /// The detected family's once an Automatic session detected it; a passive receiver's stays passive.
-    int manufacturer() const { return gpsReceiverManufacturerForType(_connection.type == GPSType::automatic ? _detectedType.value_or(GPSType::automatic) : _connection.type); }
+    GPSType family() const { return _connection.type == GPSType::automatic ? _detectedType.value_or(GPSType::automatic) : _connection.type; }
+
+    int manufacturer() const { return gpsReceiverManufacturerForType(family()); }
 
     /// The family an Automatic session detected, or the protocol a passive receiver's output carries: the family
     /// whose native protocol it is, or GPSType::passive for standard NMEA. Empty until then and for a selected family.
@@ -114,7 +117,7 @@ signals:
     void receiverReady(const QString& identity);
     /// The family an Automatic session detected, or the protocol a passive receiver's output carries.
     void receiverDetected(GPSType type);
-    /// Why a passive receiver delivers no position; None once positions arrive.
+    /// NoData for a silent base, or why a passive receiver has no position. None on recovery.
     void inputProblem(GPSInputProblem problem);
     /// The worker failed or exited; the owner ends the session.
     void ended(GPSConnectionError error, const QString& detail);

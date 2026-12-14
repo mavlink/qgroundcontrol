@@ -109,6 +109,9 @@ public:
     virtual bool setBaudrate(unsigned baudrate);
 
 protected:
+    /// Real links must not start an expired write. A transport on a virtual clock can use its own time base.
+    virtual GPSWriteResult writeExpired(QByteArrayView) { return {GPSWriteStatus::TimedOut}; }
+
     /// Receives non-empty bytes and an unexpired, capped deadline that implementations must honor.
     virtual GPSWriteResult writeData(QByteArrayView bytes, QDeadlineTimer deadline) = 0;
 

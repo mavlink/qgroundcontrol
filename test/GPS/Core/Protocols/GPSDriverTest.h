@@ -2,7 +2,7 @@
 
 #include "Protocols/Support/GPSProtocolTestBase.h"
 
-/// The GPSDriver facade on the real clock: receiver families behind one transport, configuration deadlines and
+/// The GPSDriver facade on a scripted transport: receiver families, configuration deadlines and
 /// evidence, validation before I/O, receive outcomes, automatic detection and satellite expiry.
 class GPSDriverTest : public GPSProtocolTestBase
 {
@@ -13,6 +13,10 @@ private slots:
     void _nativeIntegrityProvenance();
     void _femtoSatelliteUsage();
     void _receiveOutcomes();
+    void _correctionsFollowBaseValidity_data();
+    void _correctionsFollowBaseValidity();
+    void _passiveCorrectionsWithoutBase();
+    void _fixedTrimbleCorrectionsDuringActivation();
     void _rtcmActivationRejected();
     void _configurationDeadline_data();
     void _configurationDeadline();
@@ -26,6 +30,7 @@ private slots:
     void _nativeConfigurationRejectedBeforeIo();
     void _automaticDetection_data();
     void _automaticDetection();
+    void _automaticFemtoFixedBase();
     void _automaticDetectionCancelled();
     void _detectionSkipsRefusedRate();
     void _mismatchHint_data();

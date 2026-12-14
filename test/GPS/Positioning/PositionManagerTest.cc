@@ -251,6 +251,25 @@ void PositionManagerTest::_registrationReplacementAndSessions()
     QVERIFY(!service.gcsPosition().isValid());
 }
 
+void PositionManagerTest::_registrationDuringNotification()
+{
+    ManualScheduler scheduler;
+    GPSSourceHealth first(nullptr, &scheduler);
+    GPSSourceHealth second(nullptr, &scheduler);
+    PositionManager service(nullptr, &scheduler);
+    GPSPositionSourceRegistration replacement;
+    connect(&service, &PositionManager::selectionChanged, &service, [&] { replacement = service.registerReceiver(&second); }, Qt::SingleShotConnection);
+
+    auto original = service.registerReceiver(&first);
+    QVERIFY(replacement);
+    original.reset();
+    second.updateObservation(fix(scheduler));
+    QCOMPARE(service.selectedSource(), Kind::Receiver);
+    QVERIFY(service.gcsPosition().isValid());
+    replacement.reset();
+    QCOMPARE(service.selectedSource(), Kind::None);
+}
+
 void PositionManagerTest::_automaticFailoverAndRecovery()
 {
     ManualScheduler scheduler;

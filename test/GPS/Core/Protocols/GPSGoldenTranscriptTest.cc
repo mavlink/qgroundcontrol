@@ -6,6 +6,7 @@
 
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QSet>
 #include <QtCore/QStringList>
 
@@ -180,6 +181,13 @@ GPSTest::Golden::Decode navigationEvents(GPSTest::Golden::Decode decode)
 
 }  // namespace
 
+void GPSGoldenTranscriptTest::init()
+{
+    GPSProtocolTestBase::init();
+    // Rejection scenarios record the driver's failure in the transcript.
+    ignoreLogMessage("GPS.GPSDriver", QtWarningMsg, QRegularExpression());
+}
+
 void GPSGoldenTranscriptTest::_scenario_data()
 {
     QTest::addColumn<int>("index");
@@ -320,6 +328,12 @@ void GPSGoldenTranscriptTest::_decodeOnlyArming()
         GPSTest::Golden::Decode actual = armed;
         std::erase_if(expected.expired, revocation);
         std::erase_if(actual.expired, revocation);
+        // A decoder armed without the driver only reports what was decoded.
+        for (auto& event : expected.events) {
+            if (auto* rtcm = std::get_if<GPSTest::Golden::RTCM>(&event)) {
+                rtcm->forwarded.reset();
+            }
+        }
         const QString title = QStringLiteral("decode/%1 %2/%3 (armed)").arg(QString::fromLatin1(decoder.name), file.directory, file.name);
         QVERIFY2(formatDecode(actual) == formatDecode(expected), qPrintable(difference(title, formatDecode(expected), formatDecode(actual))));
     }

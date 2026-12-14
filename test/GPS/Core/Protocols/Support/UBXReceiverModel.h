@@ -112,6 +112,8 @@ public:
     /// Rejects RTCM activation: the VALSET with the 1 Hz base rate, or on legacy receivers that CFG-RATE and each RTCM
     /// CFG-MSG rate.
     bool rejectRtcmActivation = false;
+    bool acknowledgeTimeModePoll = false;
+    bool rejectFixedPosition = false;
     /// Legacy receivers reject CFG-MSG rates and polls of these messages, as firmware without them does.
     std::vector<uint16_t> unsupportedMessages;
     /// Legacy receivers answer the CFG-MSG rate of this message as rateAck says.

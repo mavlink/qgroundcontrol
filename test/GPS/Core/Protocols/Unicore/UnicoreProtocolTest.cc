@@ -10,6 +10,7 @@
 
 #include "GPSProtocolRuntime.h"
 #include "GPSReceiverFamilies.h"
+#include "Protocols/Support/GPSBaseStationConfigs.h"
 #include "Protocols/Support/GPSProtocolTestBase.h"
 #include "Protocols/Support/ReceiverBench.h"
 #include "Protocols/Support/UnicoreReceiverModel.h"
@@ -65,10 +66,7 @@ enum class CommandFault
 
 GPSConfig baseConfig(bool fixed)
 {
-    GPSConfig config{};
-    config.base.mode = fixed ? GPSBaseStationConfig::Mode{GPSBaseStationConfig::Fixed{.position = {.latitudeDegrees = 47, .longitudeDegrees = 8, .altitudeMeters = 500}}}
-                             : GPSBaseStationConfig::Mode{GPSBaseStationConfig::ReceiverAveraging{}};
-    return config;
+    return {.base = fixed ? fixedBaseAt(47, 8, 500) : averagingBase(60s)};
 }
 
 void identityAndRole(GPSTestClock& clock)
@@ -140,10 +138,8 @@ void rejectBeforeMutation(GPSTestClock& clock)
     clock.reset();
     Receiver receiver(clock);
     GPSProtocolRuntime driver = receiver.runtime(Unicore::FAMILY);
-    auto config = baseConfig(false);
-    config.base.mode = GPSBaseStationConfig::SurveyIn{.accuracyMeters = 1, .duration = 60s};
     unsigned rate = 115200;
-    QVERIFY(!driver.configure(config, rate));
+    QVERIFY(!driver.configure({.base = surveyInBase(1, 60s)}, rate));
     QCOMPARE(transportCalls(receiver), 0);
     QVERIFY(!driver.receiverReady());
 }
@@ -186,6 +182,37 @@ void fixedBaseAndTransition(GPSTestClock& clock)
     QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
 }
 
+void fixedModeReadback(GPSTestClock& clock)
+{
+    const GPSConfig config{.base = fixedBaseAt(40.09029479, -105.18505761, 1560.089)};
+    constexpr auto MATCHING = "MODE BASE -1280206.5680 -4716804.4030 4086665.4840";
+    constexpr auto DIFFERENT = "MODE BASE -1280206.5680 -4716804.4030 4086675.4840";
+    Receiver receiver(clock);
+    receiver.model.fixedModeLog = MATCHING;
+    GPSProtocolRuntime driver = receiver.runtime(Unicore::FAMILY);
+    unsigned rate = 115200;
+    QVERIFY(driver.configure(config, rate));
+    consume(driver, native("MODE", std::string(MATCHING) + ','));
+    QVERIFY(driver.receiverReady());
+    driver.consume(correction());
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
+    consume(driver, native("MODE", std::string(DIFFERENT) + ','));
+    QVERIFY(!driver.receiverReady());
+    driver.consume(correction());
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
+
+    for (const auto* mode : {DIFFERENT, "MODE BASE TIME 60", "MODE BASE 1 2", "MODE BASE -1280206.5680 -4716804.4030 4086665.4840 1"}) {
+        clock.reset();
+        Receiver other(clock);
+        other.model.fixedModeLog = mode;
+        GPSProtocolRuntime rejected = other.runtime(Unicore::FAMILY);
+        QVERIFY(!rejected.configure(config, rate));
+        QCOMPARE(other.commands().back(), "MODE\r\n");
+        QCOMPARE(other.log.commands.back().outcome, GPSCommandOutcome::Rejected);
+        QVERIFY(!other.sent("RTCM"));
+    }
+}
+
 void averagingEvidenceAndRestart(GPSTestClock& clock)
 {
     clock.reset();
@@ -199,7 +226,11 @@ void averagingEvidenceAndRestart(GPSTestClock& clock)
     QVERIFY(std::isnan(receiver.log.latest<GPSSurveyReport>().position.longitudeDegrees));
     QVERIFY(std::isnan(receiver.log.latest<GPSSurveyReport>().position.altitudeMeters));
     QVERIFY(!receiver.log.latest<GPSSurveyReport>().meanAccuracyMeters.has_value() && surveyDuration(receiver.log.latest<GPSSurveyReport>()) == 0);
-    clock.advanceBy(7200000000ULL);
+    // Only the receiver can declare averaging complete. Keep sending status beyond the requested 60 s.
+    for (uint32_t second = 0; second < 120; ++second) {
+        clock.advanceBy(1s);
+        consume(driver, position("SINGLE", receiver.model.coordinates, 378118000 + second * 1000));
+    }
     driver.consume(correction());
     QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
     QCOMPARE(surveyFlags(receiver.log.latest<GPSSurveyReport>()), 2);
@@ -306,6 +337,57 @@ void corruptStatusAndExpiry(GPSTestClock& clock)
         QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
         QVERIFY(!driver.receiverReady());
         QCOMPARE(surveyFlags(receiver.log.latest<GPSSurveyReport>()), 0);
+    }
+}
+
+void averagingStatusStops(GPSTestClock& clock)
+{
+    clock.reset(GPSTestClock::START_US);
+    Receiver receiver(clock);
+    GPSProtocolRuntime driver = receiver.runtime(Unicore::FAMILY);
+    unsigned baud = 115200;
+    QVERIFY(driver.configure(baseConfig(false), baud));
+
+    // During cold start, the log is present but its time cannot establish a valid base yet.
+    std::string coarse = position("SINGLE", receiver.model.coordinates);
+    coarse.resize(coarse.find('*'));
+    coarse.replace(coarse.find("FINE"), 4, "COARSE");
+    coarse = unicoreChecked(coarse, true);
+    for (int second = 0; second < 8; ++second) {
+        clock.advanceBy(1s);
+        consume(driver, coarse);
+    }
+    QVERIFY(driver.receiverReady());
+    QCOMPARE(surveyFlags(receiver.log.latest<GPSSurveyReport>()), 2);
+
+    const auto fix = nmeaSentence("GPGGA,123519.00,4700.00000,N,00800.00000,E,1,12,0.9,450.000,M,50.000,M,,");
+    for (int second = 0; second < 6; ++second) {
+        QVERIFY(driver.receiverReady());
+        clock.advanceBy(1s);
+        consume(driver, fix);
+    }
+    QVERIFY(!driver.receiverReady());
+    QCOMPARE(driver.errorDetail(), QStringLiteral("Unicore base status stopped arriving"));
+    QCOMPARE(surveyFlags(receiver.log.latest<GPSSurveyReport>()), 0);
+    driver.consume(correction());
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+}
+
+void unusableAveragingStatus(GPSTestClock& clock)
+{
+    for (const auto& status : {native("BESTNAVXYZA", "SOL_COMPUTED,SINGLE,1,2,3"), position("SINGLE", {NAN, 2, 3}), position("SINGLE", {6378137, 0, 0})}) {
+        clock.reset(GPSTestClock::START_US);
+        Receiver receiver(clock);
+        GPSProtocolRuntime driver = receiver.runtime(Unicore::FAMILY);
+        unsigned baud = 115200;
+        QVERIFY(driver.configure(baseConfig(false), baud));
+        consume(driver, status);
+        for (int second = 0; second < 6; ++second) {
+            clock.advanceBy(1s);
+            consume(driver, status);
+        }
+        QVERIFY(!driver.receiverReady());
+        QCOMPARE(driver.errorDetail(), QStringLiteral("Unicore base status stopped arriving"));
     }
 }
 
@@ -429,9 +511,12 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"identity-and-role", identityAndRole},
     {"reject-before-mutation", rejectBeforeMutation},
     {"fixed-base-and-transition", fixedBaseAndTransition},
+    {"fixed-mode-readback", fixedModeReadback},
     {"averaging-evidence-and-restart", averagingEvidenceAndRestart},
     {"readback-failures", readbackFailures},
     {"corrupt-status-and-expiry", corruptStatusAndExpiry},
+    {"averaging-status-stops", averagingStatusStops},
+    {"unusable-averaging-status", unusableAveragingStatus},
     {"restart-and-read-errors", restartAndReadErrors},
     {"measurement-freshness-and-rollover", measurementFreshnessAndRollover},
     {"scheduled-averaging-and-boot", scheduledAveragingAndBoot},

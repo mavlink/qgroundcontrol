@@ -69,6 +69,12 @@ struct GPSReceiverDescriptor
 /// What @a type supports, for either role; unknown receiver families support nothing.
 [[nodiscard]] GPSReceiverCapabilities gpsReceiverCapabilities(GPSType type);
 
+/// Passive input has no base status. Septentrio starts corrections before its first periodic PVTGeodetic report.
+[[nodiscard]] constexpr bool gpsRequiresValidBaseForCorrections(GPSType family)
+{
+    return family != GPSType::passive && family != GPSType::septentrio;
+}
+
 /// The name of @a type's receiver family as shown to users; empty when no descriptor exists.
 [[nodiscard]] QString gpsReceiverName(GPSType type);
 

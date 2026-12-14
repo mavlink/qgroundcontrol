@@ -152,7 +152,7 @@ public:
     /// One step of automatic connection: connections due, reconnections, and USB discovery.
     void tick();
     /// Stops polling and disconnects, then waits up to SHUTDOWN_TIMEOUT for the workers of retired sessions, which
-    /// otherwise finish on their own once the event loop delivers their exit.
+    /// otherwise finish on their own once the event loop delivers their exit. Connections are refused during shutdown.
     void shutdown();
 
     /// The receiver's reported state; with no receiver, every Fact is at its metadata default.
@@ -183,9 +183,9 @@ public:
     /// receiver's output carries, such as "u-blox (UBX)" or "NMEA"; empty until detected.
     QString detectedReceiver() const;
 
-    QString summaryLabel() const { return _summaryLabel; }
+    QString summaryLabel() const;
 
-    QString statusText() const { return _statusText; }
+    QString statusText() const;
 
     /// The saved receiver is being connected automatically, at startup or after its connection was lost.
     bool reconnecting() const;
@@ -257,6 +257,8 @@ private:
         bool persistentChangesAllowed = false;
         QString errorMessage;
         ReceiverState receiver;
+        QString statusText;
+        QString summaryLabel;
     };
 
     int _activeManufacturer() const;
@@ -283,6 +285,7 @@ private:
     /// Asks the settings to save the port by its persistent name, if the receiver is connected on the saved device
     /// and that names the port by another.
     void _usePersistentSerialDevice();
+    void _scanSerialPorts();
 #endif
 
     bool _connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate, bool allowPersistentChanges,
@@ -299,7 +302,7 @@ private:
     void _updateOutputOverflow(uint64_t receiptUs);
     void _setPersistentChangesAllowed(bool allowed);
     void _resetStatus();
-    void _updateLabels();
+    bool _correctionsWithheld() const;
     /// Clears the receiver's fix, satellites, and integrity once it stops reporting position.
     void _clearStaleSolution();
     ReceiverState _receiverState() const;
@@ -318,8 +321,6 @@ private:
     ScheduledTask _pollTask;
     quint64 _sessionCount = 0;
     QString _errorMessage;
-    QString _summaryLabel;
-    QString _statusText;
     QString _outputOverflowWarning;
     uint64_t _outputOverflowUs = 0;
     std::unique_ptr<GPSReceiverConnectionPolicy> _connection;
@@ -328,6 +329,7 @@ private:
     quint64 _configurationRevision = 0;
     Notified _notified;
     bool _destroying = false;
+    bool _shuttingDown = false;
     bool _persistentChangesAllowed = false;
     QList<GPSSerialPortEntry> _serialPortEntries;
 #ifndef QGC_NO_SERIAL_LINK

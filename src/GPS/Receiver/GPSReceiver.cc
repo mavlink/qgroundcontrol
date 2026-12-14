@@ -25,6 +25,7 @@
 #include <variant>
 
 #include <QtCore/QDeadlineTimer>
+#include <QtCore/QScopedValueRollback>
 #include <QtCore/QSet>
 
 QGC_LOGGING_CATEGORY(GPSReceiverLog, "GPS.Receiver.GPSReceiver")
@@ -75,12 +76,6 @@ GPSReceiver::GPSReceiver(QObject* parent, RuntimeScheduler* scheduler, const Dep
     });
     _connection = std::make_unique<GPSReceiverConnectionPolicy>(static_cast<GPSReceiverConnector&>(*this), _configuration, _scheduler);
     _facts = new GPSReceiverFactGroup(this);
-    for (Fact* fact : {_facts->fixType(), _facts->active()}) {
-        connect(fact, &Fact::rawValueChanged, this, &GPSReceiver::_updateLabels);
-    }
-    connect(_facts, &FactGroup::telemetryAvailableChanged, this, &GPSReceiver::_updateLabels);
-    connect(this, &GPSReceiver::receiverChanged, this, &GPSReceiver::_updateLabels);
-    _updateLabels();
     _notified.receiver = _receiverState();
 #ifndef QGC_NO_SERIAL_LINK
     _serialTransportFactory = [](const QString& device, GPSCancelToken cancelToken) { return std::make_unique<SerialGPSTransport>(device, std::move(cancelToken)); };
@@ -219,14 +214,22 @@ void GPSReceiver::_emitChanges()
     if (std::exchange(_notified.receiver, receiver) != receiver) {
         emit receiverChanged();
     }
+    const QString status = statusText();
+    if (std::exchange(_notified.statusText, status) != status) {
+        emit statusTextChanged();
+    }
+    const QString label = summaryLabel();
+    if (std::exchange(_notified.summaryLabel, label) != label) {
+        emit summaryLabelChanged();
+    }
 }
 
 void GPSReceiver::_resetStatus()
 {
-    _facts->_reset();
     _outputOverflowUs = 0;
     _outputOverflowTask.cancel();
     _outputOverflowWarning.clear();
+    _facts->_reset();
 }
 
 void GPSReceiver::_clearStaleSolution()
@@ -256,10 +259,11 @@ void GPSReceiver::_onGPSConnect()
 {
     _setError();
     _connection->receiverReady();
-    _facts->_setConfigured(true);
     _setPersistentChangesAllowed(false);
-    if (_session) {
-        _session->registerPosition(_positionManager, _positionHealth);
+    GPSReceiverSession* const session = _session;
+    _facts->_setConfigured(true);
+    if (session && session == _session) {
+        session->registerPosition(_positionManager, _positionHealth);
     }
     _emitChanges();
 #ifndef QGC_NO_SERIAL_LINK
@@ -283,8 +287,6 @@ void GPSReceiver::_endSession(GPSConnectionError error, const QString& detail, b
 {
     // The family an Automatic session detected, else the selected one.
     const auto* family = _session ? gpsReceiverDescriptorForManufacturer(_session->manufacturer()) : nullptr;
-    _retireSession();
-    _resetStatus();
     _setPersistentChangesAllowed(false);
     const GPSReceiverSessionOutcome outcome = _connection->sessionEnded(portRemoved);
     if (portRemoved) {
@@ -294,14 +296,16 @@ void GPSReceiver::_endSession(GPSConnectionError error, const QString& detail, b
     if (outcome == GPSReceiverSessionOutcome::AutoRetrying && error == GPSConnectionError::ConsentRequired && !detail.isEmpty() && family) {
         qCWarning(GPSReceiverLog) << "GPS receiver did not accept configuration";
         _setError(GPSReceiverMessages::consentRefused(detail, family->type));
-        return;
+    } else {
+        if (outcome == GPSReceiverSessionOutcome::AutoRetrying || outcome == GPSReceiverSessionOutcome::Retrying) {
+            qCWarning(GPSReceiverLog) << "GPS receiver session ended:" << error << detail;
+        } else if (outcome == GPSReceiverSessionOutcome::None && !portRemoved) {
+            logConnectionError(error, detail);
+        }
+        _setError(GPSReceiverMessages::sessionEnded(outcome, error, detail, portRemoved));
     }
-    if (outcome == GPSReceiverSessionOutcome::AutoRetrying || outcome == GPSReceiverSessionOutcome::Retrying) {
-        qCWarning(GPSReceiverLog) << "GPS receiver session ended:" << error << detail;
-    } else if (outcome == GPSReceiverSessionOutcome::None && !portRemoved) {
-        logConnectionError(error, detail);
-    }
-    _setError(GPSReceiverMessages::sessionEnded(outcome, error, detail, portRemoved));
+    // Releasing registrations and resetting Facts can each trigger a new connection request.
+    _retireSession();
 }
 
 void GPSReceiver::_onGPSSurveyReport(const GPSSurveyReport& status)
@@ -311,6 +315,14 @@ void GPSReceiver::_onGPSSurveyReport(const GPSSurveyReport& status)
 }
 
 #ifndef QGC_NO_SERIAL_LINK
+void GPSReceiver::_scanSerialPorts()
+{
+    // Scan before the policy decides: portsEnumerated can trigger a connect or disconnect.
+    if (_serialPorts && !hasReceiver() && effectiveConnectionType() == RTKSettings::Serial) {
+        (void) _serialPorts->availablePorts();
+    }
+}
+
 void GPSReceiver::_onSerialPortsEnumerated(const QStringList& devices)
 {
     if (_destroying) {
@@ -529,9 +541,12 @@ GPSReceiverPresentation GPSReceiver::activePresentation() const
 
 bool GPSReceiver::connectReceiver()
 {
-    if (_destroying) {
+    if (_destroying || _shuttingDown) {
         return false;
     }
+#ifndef QGC_NO_SERIAL_LINK
+    _scanSerialPorts();
+#endif
     const bool allowed = _persistentChangesAllowed && capabilitiesFor(_configuration.receiverRole, _configuration.baseReceiverManufacturer).persistentConfiguration;
     _setPersistentChangesAllowed(false);
 #ifndef QGC_NO_SERIAL_LINK
@@ -565,7 +580,7 @@ void GPSReceiver::disconnectReceiver()
 
 void GPSReceiver::startConnectionPolling(std::function<bool()> suspended)
 {
-    if (_destroying) {
+    if (_destroying || _shuttingDown) {
         return;
     }
     (void) _pollTask.scheduleRepeating(POLL_INTERVAL, [this, suspended = std::move(suspended)]() {
@@ -577,9 +592,14 @@ void GPSReceiver::startConnectionPolling(std::function<bool()> suspended)
 
 void GPSReceiver::tick()
 {
-    if (_destroying) {
+    if (_destroying || _shuttingDown) {
         return;
     }
+#ifndef QGC_NO_SERIAL_LINK
+    if (_configuration.autoConnect) {
+        _scanSerialPorts();
+    }
+#endif
     _connection->update();
     _emitChanges();
 }
@@ -604,7 +624,6 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
         return false;
     }
     _retireSession();
-    _resetStatus();
     _setError();
     const RTKSettings::ReceiverRole role = type == GPSType::passive ? RTKSettings::Passive : RTKSettings::ConfiguredBase;
     auto* const session = new GPSReceiverSession(
@@ -647,14 +666,20 @@ void GPSReceiver::_retireSession()
         retired->deleteLater();
         retired->retire();
     }
-    _positionHealth->reset();
+    if (!_session) {
+        _positionHealth->reset();
+        if (!_destroying && !_session) {
+            _resetStatus();
+        }
+    }
 }
 
 void GPSReceiver::shutdown()
 {
-    if (_destroying) {
+    if (_destroying || _shuttingDown) {
         return;
     }
+    const QScopedValueRollback shuttingDown(_shuttingDown, true);
     _pollTask.cancel();
     _connection->reset();
     endConnection(false);
@@ -680,12 +705,11 @@ void GPSReceiver::_joinRetiredWorkers()
 
 void GPSReceiver::endConnection(bool clearError)
 {
-    _retireSession();
-    _resetStatus();
     _setPersistentChangesAllowed(false);
     if (clearError) {
         _setError();
     }
+    _retireSession();
 }
 
 void GPSReceiver::_onSatelliteInfoUpdated(const GPSSatelliteReport& msg)
@@ -702,37 +726,42 @@ void GPSReceiver::_onPositionUpdated(const GPSPositionReport& report)
     if (gpsFixQualityFromValue(_facts->fixType()->rawValue().toInt()) != report.navigation.fixType) {
         qCDebug(GPSReceiverLog) << "Receiver fix changed:" << report.navigation.fixType;
     }
-    // Drivers project integrity to Unknown once it is older than its freshness window.
-    _facts->_setSolution(report.navigation.fixType, report.integrity);
+    GPSReceiverSession* const session = _session;
     _updateOutputOverflow(report.integrity.outputOverflowUs);
-    if (_session) {
-        _positionHealth->updateObservation(_session->observation(report, _scheduler->nowUs()));
+    // A Fact observer can stop or replace the session while the report is being applied.
+    _facts->_setSolution(report.navigation.fixType, report.integrity);
+    if (session && session == _session) {
+        _positionHealth->updateObservation(session->observation(report, _scheduler->nowUs()));
     }
     _emitChanges();
 }
 
-void GPSReceiver::_updateLabels()
+bool GPSReceiver::_correctionsWithheld() const
 {
-    const QString status = GPSReceiverMessages::receiverStatus(
+    return _session && gpsRequiresValidBaseForCorrections(_session->family()) && (!_facts->valid()->rawValue().toBool() || _facts->active()->rawValue().toBool());
+}
+
+QString GPSReceiver::statusText() const
+{
+    return GPSReceiverMessages::receiverStatus(
         {.configured = _facts->telemetryAvailable(),
          .hasReceiver = hasReceiver(),
-         .identifying = activePresentation().automatic,
+         .identifying = hasReceiver() && activePresentation().automatic,
          .reconnecting = reconnecting(),
          .role = activeRole(),
          .forwardingCorrections = forwardingCorrections(),
          .baseMode = activeBaseMode(),
-         .surveyActive = _facts->active()->rawValue().toBool()});
-    if (std::exchange(_statusText, status) != status) {
-        emit statusTextChanged();
-    }
+         .surveyActive = _facts->active()->rawValue().toBool(),
+         .correctionsWithheld = _correctionsWithheld()});
+}
 
-    QString label;
+QString GPSReceiver::summaryLabel() const
+{
     if (hasReceiver() && activeRole() == RTKSettings::ConfiguredBase) {
-        label = _facts->active()->rawValue().toBool() ? tr("Survey", "Base survey-in in progress") : tr("Base");
-    } else {
-        label = GPSReceiverMessages::fixLabel(gpsFixQualityFromValue(_facts->fixType()->rawValue().toInt()));
+        if (_facts->active()->rawValue().toBool()) {
+            return tr("Survey", "Base survey-in in progress");
+        }
+        return _correctionsWithheld() ? tr("Waiting", "Base corrections withheld until the position is valid") : tr("Base");
     }
-    if (std::exchange(_summaryLabel, label) != label) {
-        emit summaryLabelChanged();
-    }
+    return GPSReceiverMessages::fixLabel(gpsFixQualityFromValue(_facts->fixType()->rawValue().toInt()));
 }

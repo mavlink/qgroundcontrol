@@ -325,17 +325,20 @@ void GPSIndicatorTest::_showsReceiverWithoutVehicleGPS_data()
     QTest::addColumn<int>("role");
     QTest::addColumn<int>("fixType");
     QTest::addColumn<bool>("surveying");
+    QTest::addColumn<bool>("valid");
     QTest::addColumn<int>("correctionState");
     QTest::addColumn<QString>("label");
     QTest::addColumn<QString>("detail");
-    QTest::newRow("passive-position-only") << int(RTKSettings::Passive) << 3 << false << int(State::Inactive) << "GNSS"
+    QTest::newRow("passive-position-only") << int(RTKSettings::Passive) << 3 << false << false << int(State::Inactive) << "GNSS"
                                            << "3D";
-    QTest::newRow("passive-float") << int(RTKSettings::Passive) << 5 << false << int(State::Waiting) << "RTK"
+    QTest::newRow("passive-float") << int(RTKSettings::Passive) << 5 << false << false << int(State::Waiting) << "RTK"
                                    << "Float";
-    QTest::newRow("base-surveying") << int(RTKSettings::ConfiguredBase) << 0 << true << int(State::Waiting) << "RTK"
+    QTest::newRow("base-surveying") << int(RTKSettings::ConfiguredBase) << 0 << true << false << int(State::Waiting) << "RTK"
                                     << "Survey";
-    QTest::newRow("base-fixed") << int(RTKSettings::ConfiguredBase) << 0 << false << int(State::Fresh) << "RTK"
+    QTest::newRow("base-fixed") << int(RTKSettings::ConfiguredBase) << 0 << false << true << int(State::Fresh) << "RTK"
                                 << "Base";
+    QTest::newRow("base-awaiting-position") << int(RTKSettings::ConfiguredBase) << 0 << false << false << int(State::Waiting) << "RTK"
+                                            << "Waiting";
 }
 
 void GPSIndicatorTest::_showsReceiverWithoutVehicleGPS()
@@ -343,6 +346,7 @@ void GPSIndicatorTest::_showsReceiverWithoutVehicleGPS()
     QFETCH(int, role);
     QFETCH(int, fixType);
     QFETCH(bool, surveying);
+    QFETCH(bool, valid);
     QFETCH(int, correctionState);
     QFETCH(QString, label);
     QFETCH(QString, detail);
@@ -370,10 +374,11 @@ void GPSIndicatorTest::_showsReceiverWithoutVehicleGPS()
     QCOMPARE(rtkLabel->property("visible").toBool(), correctionState != int(GPSCorrectionManager::State::Inactive));
     QVERIFY(!satellites->property("visible").toBool());
 
-    workers.current()->ready();
-    facts.fixType()->setRawValue(fixType);
-    facts.numSatellitesUsed()->setRawValue(9);
-    facts.active()->setRawValue(surveying);
+    auto* const worker = workers.current();
+    worker->ready();
+    worker->position(fixReport(gpsFixQualityFromValue(fixType)));
+    worker->satellites({.used = 9});
+    worker->survey({.valid = valid, .active = surveying});
     QVERIFY(rtkLabel->property("visible").toBool());
     QCOMPARE(rtkLabel->property("text").toString(), label);
     QVERIFY(satellites->property("visible").toBool());

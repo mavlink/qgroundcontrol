@@ -113,7 +113,7 @@ QByteArray rtcm1077();
 QByteArray navPvt(uint32_t tow);
 QByteArray navEoe(uint32_t tow);
 /// Synthetic mean ECEF position (0, 6378237 m, 0): latitude 0, longitude 90.
-QByteArray navSvin(uint32_t tow, uint32_t duration, bool valid, bool active);
+QByteArray navSvin(uint32_t tow, const GPSSurveyReport& survey);
 QByteArray navSat(uint32_t tow);
 QByteArray monRf();
 QByteArray navStatus();

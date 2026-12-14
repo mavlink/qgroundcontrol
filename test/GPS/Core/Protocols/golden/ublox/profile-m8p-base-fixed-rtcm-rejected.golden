@@ -52,6 +52,8 @@ configure configured=0 baud=115200->115200 failure=protocol ready=0 elapsed=20ms
   write "UBX-CFG-TMODE3" 48 acknowledged required
     b562067128000000020180a1031c00b4c40450c3000000000000102700000000
     0000000000000000000000000000a8b7
+  write "UBX-CFG-TMODE3 fixed readback" 8 readback-verified required
+    b56206710000776b
   write "UBX-CFG-RATE" 14 rejected required
     b56206080600e803010000000037
   write "UBX-CFG-MSG" 11 acknowledged required

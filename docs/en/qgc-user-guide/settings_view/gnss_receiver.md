@@ -50,6 +50,16 @@ When a u-blox receiver reports that it produces more output than its connection 
 ### RTK Base Station {#base_station}
 
 A configured base can survey its own position, or start from a known position for the base station.
+_QGroundControl_ forwards corrections only while the base reports a valid position, so output left over from an earlier survey cannot reach vehicles during a new survey.
+The receiver status shows when corrections are on hold during Survey-In, receiver-managed averaging, or while the receiver confirms a fixed position.
+The toolbar shows **Survey** during a survey or averaging, **Waiting** when corrections are otherwise on hold for a valid position, and **Base** when the position check allows forwarding.
+Septentrio receivers are an exception: forwarding starts as soon as configuration succeeds.
+
+If a configured base stops sending useful data, _QGroundControl_ warns after a few seconds but keeps the connection open for up to 30 seconds.
+This lets a brief interruption pass without restarting a survey.
+If the receiver stays silent or the connection fails, **Connect automatically** reconnects and configures the base again.
+Receiver-specific errors can end the session sooner: a Trimble base needs position messages to start setup, and a Unicore base needs status messages while averaging.
+If those messages stop for more than five seconds, other traffic does not keep the session open.
 
 ::: info
 The _Survey-In_ process is a startup procedure required by RTK GPS systems to get an accurate estimate of the base station position.

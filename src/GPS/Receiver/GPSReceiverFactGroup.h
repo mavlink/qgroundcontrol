@@ -90,8 +90,8 @@ private:
 
     void _setConfigured(bool configured) { _setTelemetryAvailable(configured); }
 
-    static void _update(Fact& fact, const QVariant& value);
-    static void _restoreDefaults(std::initializer_list<Fact*> facts);
+    void _update(quint64 generation, Fact& fact, const QVariant& value);
+    void _restoreDefaults(std::initializer_list<Fact*> facts);
     void _setCurrentBasePosition(const std::optional<GPSBaseStationConfig::Fixed>& base);
     void _setCurrentBasePositionSaved(bool saved);
     void _updateReceiverWarning();
@@ -99,6 +99,7 @@ private:
     std::optional<GPSBaseStationConfig::Fixed> _currentBasePosition;
     bool _currentBasePositionSaved = false;
     bool _receiverWarning = false;
+    quint64 _generation = 0;
 
     Fact _currentDurationFact = Fact(0, QStringLiteral("currentDuration"), FactMetaData::valueTypeDouble);
     Fact _currentAccuracyFact = Fact(0, QStringLiteral("currentAccuracy"), FactMetaData::valueTypeDouble);

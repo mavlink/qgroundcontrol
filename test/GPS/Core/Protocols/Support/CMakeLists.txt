@@ -5,11 +5,12 @@
 # test/GPS/Core; the helpers that need the unit test framework are sources of the application (../CMakeLists.txt).
 # ============================================================================
 
-add_library(
+qt_add_library(
     QGCGPSProtocolTestSupport STATIC
     AshtechReceiverModel.h
     DetectionReceiver.h
     FemtoReceiverModel.h
+    GPSBaseStationConfigs.h
     GPSEventSummary.h
     GPSModelViolations.h
     GPSProtocolTestData.h

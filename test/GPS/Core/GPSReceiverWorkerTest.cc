@@ -18,6 +18,7 @@
 #include "GPSReceiverWorker.h"
 #include "NMEASentence.h"
 #include "Protocols/Support/FemtoReceiverModel.h"
+#include "Protocols/Support/GPSBaseStationConfigs.h"
 #include "Protocols/Support/ProtocolTestPackets.h"
 #include "Protocols/Support/QuectelReceiverModel.h"
 #include "Protocols/Support/ReceiverBench.h"
@@ -373,7 +374,7 @@ void GPSReceiverWorkerTest::_satelliteExpiryDoesNotRenewLiveness()
     QCOMPARE(qvariant_cast<GPSConnectionError>(errors.first().first()), GPSConnectionError::DeviceError);
     QCOMPARE(lastPositionAtUs.load(), GPSTestClock::START_US + durationUs(ExpiringSatelliteTransport::POSITION_AT));
     // The session ends one inactivity window after the last position; an expiry credited as traffic would extend it.
-    QCOMPARE(endedAtUs.load(), lastPositionAtUs.load() + durationUs(GPSReceiverWorker::USEFUL_DATA_TIMEOUT));
+    QCOMPARE(endedAtUs.load(), lastPositionAtUs.load() + durationUs(GPSReceiverWorker::IDLE_SESSION_TIMEOUT));
 }
 
 void GPSReceiverWorkerTest::_passiveInputProblems_data()
@@ -437,13 +438,16 @@ void GPSReceiverWorkerTest::_passiveInputProblems()
 void GPSReceiverWorkerTest::_ancillaryTraffic_data()
 {
     QTest::addColumn<bool>("sendUsage");
-    QTest::newRow("rapid-ancillary-then-data") << true;
-    QTest::newRow("activity-only-expires") << false;
+    QTest::addColumn<bool>("startSilent");
+    QTest::newRow("rapid-ancillary-then-data") << true << false;
+    QTest::newRow("activity-only-expires") << false << false;
+    QTest::newRow("recover-after-silence") << true << true;
 }
 
 void GPSReceiverWorkerTest::_ancillaryTraffic()
 {
     QFETCH(bool, sendUsage);
+    QFETCH(bool, startSilent);
     GPSTestClock clock(GPSTestClock::START_US);
     auto model = std::make_shared<SBFReceiverModel>(clock);
     SBFReceiverModel* peer = model.get();
@@ -456,17 +460,29 @@ void GPSReceiverWorkerTest::_ancillaryTraffic()
             transport->setClock(&clock);
             return transport;
         },
-        GPSType::septentrio, {.base = {.mode = GPSBaseStationConfig::Fixed{.position = {.latitudeDegrees = 47, .longitudeDegrees = 8, .altitudeMeters = 500}}}}, nullptr,
-        clock.source());
+        GPSType::septentrio, {.base = fixedBaseAt(47, 8, 500)}, nullptr, clock.source());
     connect(
         &worker, &GPSReceiverWorker::receiverReady, &worker,
         [&] {
             readyAtUs = clock.nowUs();
-            peer->streaming = true;
+            peer->streaming = !startSilent;
         },
         Qt::DirectConnection);
     connect(&worker, &GPSReceiverWorker::connectionError, &worker, [&] { endedAtUs = clock.nowUs(); }, Qt::DirectConnection);
-    connect(&worker, &GPSReceiverWorker::satelliteInfoUpdated, &worker, [&](const auto&) { worker.stop(); }, Qt::DirectConnection);
+    std::vector<std::pair<GPSInputProblem, uint64_t>> reports;
+    connect(
+        &worker, &GPSReceiverWorker::inputProblem, &worker,
+        [&](GPSInputProblem problem) {
+            reports.emplace_back(problem, clock.nowUs());
+            if (problem == GPSInputProblem::None) {
+                worker.stop();
+            }
+            peer->streaming = true;
+        },
+        Qt::DirectConnection);
+    if (!startSilent) {
+        connect(&worker, &GPSReceiverWorker::satelliteInfoUpdated, &worker, [&](const auto&) { worker.stop(); }, Qt::DirectConnection);
+    }
     QSignalSpy ready(&worker, &GPSReceiverWorker::receiverReady);
     QSignalSpy satellites(&worker, &GPSReceiverWorker::satelliteInfoUpdated);
     QSignalSpy errors(&worker, &GPSReceiverWorker::connectionError);
@@ -480,6 +496,18 @@ void GPSReceiverWorkerTest::_ancillaryTraffic()
     QCOMPARE(ready.size(), 1);
     QCOMPARE(satellites.size(), sendUsage ? 1 : 0);
     QCOMPARE(errors.size(), sendUsage ? 0 : 1);
+    if (startSilent || !sendUsage) {
+        QCOMPARE(reports.size(), startSilent ? 2 : 1);
+        QCOMPARE(reports.front().first, GPSInputProblem::NoData);
+        const uint64_t silentUs = reports.front().second - readyAtUs.load();
+        QVERIFY(silentUs >= durationUs(GPSReceiverWorker::USEFUL_DATA_TIMEOUT));
+        QVERIFY(silentUs <= durationUs(GPSReceiverWorker::USEFUL_DATA_TIMEOUT + GPSReceiverWorker::RECEIVE_TIMEOUT));
+        if (startSilent) {
+            QCOMPARE(reports.back().first, GPSInputProblem::None);
+        }
+    } else {
+        QVERIFY(reports.empty());
+    }
     if (sendUsage) {
         const auto report = qvariant_cast<GPSSatelliteReport>(satellites.first().first());
         QVERIFY(!report.inView);
@@ -487,7 +515,7 @@ void GPSReceiverWorkerTest::_ancillaryTraffic()
     } else {
         // Blocks without useful data are activity, which never extends the inactivity window.
         QVERIFY(peer->streamReads > 1);
-        QCOMPARE(endedAtUs.load(), readyAtUs.load() + durationUs(GPSReceiverWorker::USEFUL_DATA_TIMEOUT));
+        QCOMPARE(endedAtUs.load(), readyAtUs.load() + durationUs(GPSReceiverWorker::IDLE_SESSION_TIMEOUT));
         QCOMPARE(qvariant_cast<GPSConnectionError>(errors.first().first()), GPSConnectionError::DeviceError);
     }
 }
@@ -495,10 +523,8 @@ void GPSReceiverWorkerTest::_ancillaryTraffic()
 void GPSReceiverWorkerTest::_configuredReceiverReportsReadyThenLoss_data()
 {
     QTest::addColumn<GPSBaseStationConfig>("config");
-    QTest::newRow("survey") << GPSBaseStationConfig{.mode = GPSBaseStationConfig::SurveyIn{2, 180s}};
-    QTest::newRow("fixed-wire-limits") << GPSBaseStationConfig{
-        .mode = GPSBaseStationConfig::Fixed{.position = {.latitudeDegrees = 47, .longitudeDegrees = 8, .altitudeMeters = 21474836.0f}, .accuracyMeters = 429496.71875f},
-    };
+    QTest::newRow("survey") << surveyInBase(2, 180s);
+    QTest::newRow("fixed-wire-limits") << fixedBaseAt(47, 8, 21474836.0f, 429496.71875f);
 }
 
 void GPSReceiverWorkerTest::_configuredReceiverReportsReadyThenLoss()
@@ -566,7 +592,7 @@ void GPSReceiverWorkerTest::_quectelConsentRefusal()
     GPSTestClock clock(GPSTestClock::START_US);
     GPSReceiverWorker worker([&clock, role, base = base.toStdString(),
                               identity = identity.toStdString()](GPSCancelToken cancelToken) { return quectelTransport(std::move(cancelToken), clock, role, base, identity); },
-                             GPSType::quectel, GPSReceiverConfig{.base = {.mode = GPSBaseStationConfig::SurveyIn{.accuracyMeters = 15, .duration = 60s}}}, nullptr, clock.source());
+                             GPSType::quectel, GPSReceiverConfig{.base = surveyInBase(15, 60s)}, nullptr, clock.source());
     QSignalSpy ready(&worker, &GPSReceiverWorker::receiverReady);
     QSignalSpy errors(&worker, &GPSReceiverWorker::connectionError);
     const QRegularExpression diagnostic(QRegularExpression::escape(detail));

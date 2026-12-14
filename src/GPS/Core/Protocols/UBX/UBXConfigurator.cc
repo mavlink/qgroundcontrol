@@ -96,6 +96,9 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
     if (!_restartSurveyIn(channel)) {
         return false;
     }
+    if (const auto* fixed = std::get_if<GPSBaseStationConfig::Fixed>(&_base.mode)) {
+        channel.context().publishSurvey(false, true, {}, fixed->position);
+    }
     _ready = true;
     _mode.navigation = true;
     return true;
@@ -253,7 +256,8 @@ bool Protocol::_restartLegacySurveyIn(GPSCommandChannel& channel)
     }
     if (fixed) {
         const auto timeMode = Wire::encode(Plan::legacyFixedBase(*fixed));
-        if (!_sendAcknowledged(channel, Msg::CFG_TMODE3, timeMode)) {
+        // A late ACK for the disabled-mode poll has the same ID as this write. Verify fixed mode before enabling RTCM.
+        if (!_sendAcknowledged(channel, Msg::CFG_TMODE3, timeMode) || !_verifyLegacyTimeMode(channel, 2)) {
             return false;
         }
         return _activateRTCMOutput(channel) == RTCMActivation::Active;
@@ -281,24 +285,26 @@ bool Protocol::_disableTimeMode(GPSCommandChannel& channel)
         return _verifyValset(channel, {"UBX-CFG-VALGET " + QByteArray::number(Cfg::TMODE_MODE.id), Plan::CONFIG_TIMEOUT}).succeeded();
     }
     const auto disabled = Wire::encode(UBX::CfgTmode3{});
-    if (!_sendAcknowledged(channel, Msg::CFG_TMODE3, disabled)) {
-        return false;
-    }
+    return _sendAcknowledged(channel, Msg::CFG_TMODE3, disabled) && _verifyLegacyTimeMode(channel, 0);
+}
+
+bool Protocol::_verifyLegacyTimeMode(GPSCommandChannel& channel, uint8_t expected)
+{
     _timeModeReadbackPending = true;
     _timeModeReadback.reset();
-    if (!_send(channel, Msg::CFG_TMODE3, {}, {"UBX-CFG-TMODE3 disabled readback", Plan::CONFIG_TIMEOUT})) {
+    const auto label = expected == 0 ? "UBX-CFG-TMODE3 disabled readback" : "UBX-CFG-TMODE3 fixed readback";
+    if (!_send(channel, Msg::CFG_TMODE3, {}, {label, Plan::CONFIG_TIMEOUT})) {
         _timeModeReadbackPending = false;
         return false;
     }
-    const auto result = channel.awaitReply([this] {
+    const auto result = channel.awaitReply([this, expected] {
         if (_controller.lateRejection()) {
             return GPSCommandOutcome::Rejected;
         }
-        // clang-format off
-        return !_timeModeReadback        ? GPSCommandOutcome::Pending
-               : *_timeModeReadback == 0 ? GPSCommandOutcome::ReadbackVerified
-                                         : GPSCommandOutcome::Rejected;
-        // clang-format on
+        if (!_timeModeReadback) {
+            return GPSCommandOutcome::Pending;
+        }
+        return *_timeModeReadback == expected ? GPSCommandOutcome::ReadbackVerified : GPSCommandOutcome::Rejected;
     });
     _timeModeReadbackPending = false;
     return result.outcome == GPSCommandOutcome::ReadbackVerified;
@@ -348,6 +354,15 @@ Protocol::RTCMActivation Protocol::_activateRTCMOutput(GPSCommandChannel& channe
 Protocol::RTCMActivation Protocol::_activateLegacyRTCMOutput(GPSCommandChannel& channel)
 {
     auto& progress = _legacyRTCM;
+    // A slow M8 can need several service windows. Bound only attempts that settle no further output.
+    const auto resumeLater = [&progress, first = progress.next] {
+        progress.stalled = progress.next == first ? progress.stalled + 1 : 0;
+        if (progress.stalled < Plan::LEGACY_RTCM_STALL_LIMIT) {
+            return RTCMActivation::Unanswered;
+        }
+        progress = {};
+        return RTCMActivation::Failed;
+    };
     const auto rate = Wire::encode(Plan::LEGACY_BASE_RATE);
     if (!_send(channel, Msg::CFG_RATE, rate, {{}, Plan::LEGACY_REPLY_TIMEOUT})) {
         progress = {};
@@ -360,7 +375,7 @@ Protocol::RTCMActivation Protocol::_activateLegacyRTCMOutput(GPSCommandChannel& 
     // base rate leaves activation to a later service; a rejected one leaves RTCM at the survey rate.
     const auto baseRate = _waitForAck(channel, Msg::CFG_RATE).outcome;
     if (baseRate == GPSCommandOutcome::TimedOut) {
-        return RTCMActivation::Unanswered;
+        return resumeLater();
     }
     if (baseRate != GPSCommandOutcome::Acknowledged && baseRate != GPSCommandOutcome::Rejected) {
         progress = {};
@@ -374,7 +389,7 @@ Protocol::RTCMActivation Protocol::_activateLegacyRTCMOutput(GPSCommandChannel& 
         // Send a rate only with time for its poll; a late reply would be credited to the next command.
         if (channel.operationDeadline().remaining(channel.nowUs()) < Plan::CONFIG_TIMEOUT + Plan::LEGACY_REPLY_TIMEOUT) {
             qCDebug(UBXProtocolLog) << "Service budget spent; RTCM activation resumes in the next service";
-            return RTCMActivation::Unanswered;
+            return resumeLater();
         }
         const auto output = progress.next < status.size() ? Plan::RTCMOutput{status[progress.next], Plan::RTCMContent::Optional} : rtcm[progress.next - status.size()];
         const auto reply = _confirmMessageRate(channel, output.rate);
@@ -401,7 +416,7 @@ Protocol::RTCMActivation Protocol::_activateLegacyRTCMOutput(GPSCommandChannel& 
         qCWarning(UBXProtocolLog) << "Receiver did not answer a CFG-MSG rate or its poll; later RTCM messages are not"
                                      " configured";
         if (!active) {
-            return RTCMActivation::Unanswered;
+            return resumeLater();
         }
     } else if (!active) {
         qCWarning(UBXProtocolLog) << "Receiver rejected the RTCM station position or every observation message";

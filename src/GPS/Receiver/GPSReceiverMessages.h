@@ -43,6 +43,7 @@ struct ReceiverStatus
     bool forwardingCorrections = false;
     int baseMode = -1;
     bool surveyActive = false;
+    bool correctionsWithheld = false;
 };
 
 /// The receiver status sentence; empty when no receiver is connected or being connected.

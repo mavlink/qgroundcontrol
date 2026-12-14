@@ -12,6 +12,7 @@
 #include "GPSReceiverConfig.h"
 #include "GPSReceiverFamilies.h"
 #include "Protocols/Support/FemtoReceiverModel.h"
+#include "Protocols/Support/GPSBaseStationConfigs.h"
 #include "Protocols/Support/GPSProtocolTestBase.h"
 #include "Protocols/Support/ReceiverBench.h"
 
@@ -58,10 +59,8 @@ void configurationDecodesInterleavedTraffic(GPSTestClock& clock)
         const auto gga = toByteArray(nmeaSentence("GPGGA,123519,4807.038,N,01131.000,E,7,08,0.9,545.4,M,46.9,M,,"));
         peer.faults.rules.push_back(latestReply("UNLOGALL", gga + QByteArray("<UNLOGALL OK\0", 13), 1, 1));
         GPSProtocolRuntime driver = peer.runtime(Femto::FAMILY);
-        GPSConfig config;
-        config.base = {.mode = GPSBaseStationConfig::SurveyIn{.accuracyMeters = 1, .duration = 60s}};
         unsigned baud = 115200;
-        QVERIFY(driver.configure(config, baud));
+        QVERIFY(driver.configure({.base = surveyInBase(1, 60s)}, baud));
         QCOMPARE(peer.log.count<GPSDecodedSatelliteUsage>(), 1);
         (void) driver.receive(10ms);
         // The fixed-quality GGA predates this configuration's survey, so it must not complete it.
@@ -130,12 +129,7 @@ void FemtoProtocolTest::_receiverMode()
         return result;
     };
     GPSProtocolRuntime driver(Femto::FAMILY, std::move(io));
-    GPSConfig config{};
-    config.base = {
-        .mode = fixed ? GPSBaseStationConfig::Mode{GPSBaseStationConfig::Fixed{
-                            .position = {.latitudeDegrees = 47.0, .longitudeDegrees = 8.0, .altitudeMeters = 500.0f}, .accuracyMeters = 1.0f}}
-                      : GPSBaseStationConfig::Mode{GPSBaseStationConfig::SurveyIn{.accuracyMeters = 1.25, .duration = 60s}},
-    };
+    const GPSConfig config{.base = fixed ? fixedBaseAt(47, 8, 500, 1) : surveyInBase(1.25, 60s)};
     unsigned baudrate = 115200;
     const bool configured = driver.configure(config, baudrate);
     if (!rejectedCommand.isEmpty()) {
