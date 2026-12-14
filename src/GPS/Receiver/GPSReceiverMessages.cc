@@ -167,14 +167,27 @@ QString receiverStatus(const ReceiverStatus& status)
     if (status.role == RTKSettings::Passive) {
         return status.forwardingCorrections ? GPSReceiver::tr("Passive receiver connected; forwarding its RTCM") : GPSReceiver::tr("Passive receiver connected; position only");
     }
+    const bool surveying = status.survey != SurveyState::Inactive;
     if (status.correctionsWithheld) {
-        if (status.surveyActive && status.baseMode == static_cast<int>(Mode::BaseSurveyIn)) {
-            if (status.surveyOverdue) {
+        if (status.baseMode == static_cast<int>(Mode::BaseSurveyIn)) {
+            switch (status.survey) {
+            case SurveyState::Observing:
+                return GPSReceiver::tr("Survey-In is collecting observations for the minimum time. Corrections are on hold.");
+            case SurveyState::AwaitingAccuracy:
+                return GPSReceiver::tr("Waiting for a survey accuracy estimate. Corrections are on hold.");
+            case SurveyState::AboveLimit:
+                return GPSReceiver::tr("Minimum time reached. Waiting for the survey to meet the accuracy limit. Corrections are on hold.");
+            case SurveyState::Overdue:
                 return GPSReceiver::tr("Survey-In is still above the accuracy limit. Corrections are on hold. Check that the antenna has a clear view of the sky.");
+            case SurveyState::Confirming:
+                return GPSReceiver::tr("Waiting for receiver confirmation that Survey-In is complete. Corrections are on hold.");
+            case SurveyState::Active:
+                return GPSReceiver::tr("Survey-In active. Corrections are on hold.");
+            case SurveyState::Inactive:
+                break;
             }
-            return GPSReceiver::tr("Survey-In active. Corrections are on hold.");
         }
-        if (status.surveyActive && status.baseMode == static_cast<int>(Mode::BaseReceiverAveraging)) {
+        if (surveying && status.baseMode == static_cast<int>(Mode::BaseReceiverAveraging)) {
             return GPSReceiver::tr("Receiver-managed averaging active. Corrections are on hold.");
         }
         return GPSReceiver::tr("Waiting for a valid base position before forwarding corrections.");
@@ -185,7 +198,7 @@ QString receiverStatus(const ReceiverStatus& status)
     if (status.baseMode == static_cast<int>(Mode::BaseFixed)) {
         return GPSReceiver::tr("Fixed position");
     }
-    return status.surveyActive ? GPSReceiver::tr("Survey-In active") : GPSReceiver::tr("Receiver connected");
+    return surveying ? GPSReceiver::tr("Survey-In active") : GPSReceiver::tr("Receiver connected");
 }
 
 }  // namespace GPSReceiverMessages

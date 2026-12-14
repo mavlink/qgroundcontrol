@@ -63,14 +63,18 @@ void GPSReceiverFactGroup::_setSurvey(const GPSSurveyReport& report)
     const quint64 generation = _generation;
     const double accuracy = report.meanAccuracyMeters.value_or(qQNaN());
     std::optional<GPSBaseStationConfig::Fixed> base;
-    if (report.valid && !report.active && std::isfinite(accuracy) && accuracy >= 0 && accuracy <= (std::numeric_limits<float>::max)()) {
-        const GPSBaseStationConfig::Fixed fixed{.position = report.position, .accuracyMeters = static_cast<float>(accuracy)};
-        if (gpsValidateBaseStationConfig({.mode = fixed}) == GPSReceiverConfigError::None) {
-            base = fixed;
+    QGeoCoordinate position;
+    if (report.valid && !report.active) {
+        position = QGeoCoordinate(report.position.latitudeDegrees, report.position.longitudeDegrees, report.position.altitudeMeters);
+        if (std::isfinite(accuracy) && accuracy >= 0 && accuracy <= (std::numeric_limits<float>::max)()) {
+            const GPSBaseStationConfig::Fixed fixed{.position = report.position, .accuracyMeters = static_cast<float>(accuracy)};
+            if (gpsValidateBaseStationConfig({.mode = fixed}) == GPSReceiverConfigError::None) {
+                base = fixed;
+            }
         }
     }
     // An observer of the first Fact can synchronously save the position.
-    _setCurrentBasePosition(base);
+    _setCurrentBasePosition(base, position);
     _update(generation, _currentDurationFact, static_cast<qint64>(report.duration.count()));
     _update(generation, _currentAccuracyFact, accuracy);
     _update(generation, _validFact, report.valid);
@@ -127,13 +131,15 @@ void GPSReceiverFactGroup::_updateReceiverWarning()
     }
 }
 
-void GPSReceiverFactGroup::_setCurrentBasePosition(const std::optional<GPSBaseStationConfig::Fixed>& base)
+void GPSReceiverFactGroup::_setCurrentBasePosition(const std::optional<GPSBaseStationConfig::Fixed>& base, const QGeoCoordinate& position)
 {
-    if (_currentBasePosition == base) {
+    const bool positionChanged = _surveyPosition != position;
+    if (_currentBasePosition == base && !positionChanged) {
         return;
     }
-    const bool notify = _currentBasePositionSaved || canSaveCurrentBasePosition() != base.has_value();
+    const bool notify = positionChanged || _currentBasePositionSaved || canSaveCurrentBasePosition() != base.has_value();
     _currentBasePosition = base;
+    _surveyPosition = position;
     _currentBasePositionSaved = false;
     if (notify) {
         emit currentBasePositionChanged();

@@ -309,7 +309,9 @@ void GPSReceiverTest::_baseCorrectionStatus()
     }
     const QString connected = GPSReceiver::tr("Receiver connected");
     const QString waiting = family == GPSType::septentrio ? connected : GPSReceiver::tr("Waiting for a valid base position before forwarding corrections.");
-    const QString active = family == GPSType::septentrio ? GPSReceiver::tr("Survey-In active") : GPSReceiver::tr("Survey-In active. Corrections are on hold.");
+    const QString active = family == GPSType::septentrio
+        ? GPSReceiver::tr("Survey-In active")
+        : GPSReceiver::tr("Survey-In is collecting observations for the minimum time. Corrections are on hold.");
     QStringList changes;
     QObject observer;
     connect(&receiver, &GPSReceiver::statusTextChanged, &observer, [&] { changes.append(receiver.statusText()); });
@@ -333,7 +335,7 @@ void GPSReceiverTest::_surveyAccuracyWarning()
     ScriptedGPSReceiver harness;
     GPSReceiver& receiver = harness.receiver;
     auto config = receiverConfiguration(GPS_AUTOMATIC_MANUFACTURER);
-    config.base = surveyInBase(1.5, 60s);
+    config.base = surveyInBase(1.4, 60s);
     QVERIFY(connectOverTcp(receiver, config));
     auto* worker = harness.workers.current();
     worker->detected(GPSType::ublox);
@@ -342,29 +344,47 @@ void GPSReceiverTest::_surveyAccuracyWarning()
     const auto survey = [worker](std::chrono::seconds duration, std::optional<double> accuracy) {
         worker->survey({.meanAccuracyMeters = accuracy, .duration = duration, .active = true});
     };
+    // NAV-SVIN decodes 0.1 mm units by multiplication, so this is slightly greater than the configured double.
+    constexpr double atLimit = 14000 * 1e-4;
+    survey(240s, atLimit);
+    QVERIFY(!receiver.surveyOverdue());
+    const QString confirming = receiver.statusText();
+    QVERIFY(confirming.contains(QStringLiteral("receiver confirmation")));
+    survey(1s, 1.0);
+    const QString observing = receiver.statusText();
+    QVERIFY(observing.contains(QStringLiteral("minimum time")));
+    survey(60s, 3.0);
+    const QString aboveLimit = receiver.statusText();
+    QVERIFY(aboveLimit.contains(QStringLiteral("accuracy limit")));
     survey(239s, 3.0);
-    const QString active = receiver.statusText();
-    QCOMPARE(active, GPSReceiver::tr("Survey-In active. Corrections are on hold."));
-    QSignalSpy changes(&receiver, &GPSReceiver::statusTextChanged);
-    survey(240s, 1.5);
-    survey(241s, std::nullopt);
-    survey(242s, 0.0);
-    QVERIFY(changes.isEmpty());
+    QCOMPARE(receiver.statusText(), aboveLimit);
+    QVERIFY(!receiver.surveyOverdue());
 
-    survey(243s, 1.51);
-    QCOMPARE(changes.size(), 1);
+    QSignalSpy changes(&receiver, &GPSReceiver::statusTextChanged);
+    survey(240s, 14001 * 1e-4);
+    QVERIFY(receiver.surveyOverdue());
     const QString warning = receiver.statusText();
     QVERIFY(warning.contains(QStringLiteral("accuracy limit")));
     QVERIFY(warning.contains(QStringLiteral("Corrections are on hold")));
-    survey(244s, 2.5);
+    survey(241s, 2.5);
     QCOMPARE(changes.size(), 1);
-    survey(245s, 1.5);
-    QCOMPARE(receiver.statusText(), active);
+    survey(242s, std::nullopt);
+    QVERIFY(!receiver.surveyOverdue());
+    QVERIFY(receiver.statusText().contains(QStringLiteral("accuracy estimate")));
+    survey(243s, 0.0);
+    QCOMPARE(receiver.statusText(), confirming);
+    survey(244s, atLimit);
+    QCOMPARE(receiver.statusText(), confirming);
     survey(246s, 2.5);
     QCOMPARE(receiver.statusText(), warning);
+    worker->survey({});
+    QVERIFY(!receiver.surveyOverdue());
+    QVERIFY(!receiver.statusText().contains(QStringLiteral("Survey-In")));
+    survey(1s, 2.5);
+    QCOMPARE(receiver.statusText(), observing);
     worker->survey({.meanAccuracyMeters = 2.5, .duration = 247s, .valid = true});
     QCOMPARE(receiver.statusText(), GPSReceiver::tr("Receiver connected"));
-    QCOMPARE(changes.size(), 4);
+    QCOMPARE(changes.size(), 7);
     receiver.disconnectReceiver();
     QVERIFY(receiver.statusText().isEmpty());
 }

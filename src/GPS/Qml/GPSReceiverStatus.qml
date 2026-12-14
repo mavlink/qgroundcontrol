@@ -16,13 +16,14 @@ QGCGroupBox {
     readonly property GPSReceiverFactGroup facts: root.receiver.facts
     /// Keep the group visible without a receiver, showing disconnectedText.
     property bool showWhenDisconnected: false
+    property bool collapseSurveyPosition: false
     property string disconnectedText: qsTr("No GNSS receiver connected.")
 
     readonly property bool _connected: root.facts.telemetryAvailable
     readonly property bool _surveyConnected: root.receiver.activeBaseMode === BaseModeDefinition.BaseSurveyIn
     // GPSManager can only save the position reported by its own receiver.
-    readonly property bool _showSurveyPrompt: root._connected && root._surveyConnected && root.facts.canSaveCurrentBasePosition
-                                              && root.receiver === QGroundControl.gpsManager.receiver
+    readonly property bool _ownSurvey: root._connected && root._surveyConnected && root.receiver === QGroundControl.gpsManager.receiver
+    readonly property bool _showSurveyPrompt: root._ownSurvey && root.facts.canSaveCurrentBasePosition
     readonly property bool _surveySaved: root.facts.currentBasePositionSaved
 
     heading: qsTr("GNSS Receiver Status")
@@ -73,39 +74,28 @@ QGCGroupBox {
         visible: root._connected && root.facts.fixType.value !== GPSFixQuality.Unknown
     }
 
-    FactRow {
-        objectName: "rtkSatellitesInView"
-        fact: root.facts.numSatellites
-        visible: root._connected && root.facts.numSatellites.value >= 0
-    }
-
-    FactRow {
-        objectName: "rtkSatellitesUsed"
-        fact: root.facts.numSatellitesUsed
-        visible: root._connected && root.facts.numSatellitesUsed.value >= 0
-    }
-
-    FactRow {
-        objectName: "rtkJamming"
-        fact: root.facts.jammingState
-        visible: root._connected && root.facts.jammingState.rawValue > 0
-    }
-
-    FactRow {
-        objectName: "rtkSpoofing"
-        fact: root.facts.spoofingState
-        visible: root._connected && root.facts.spoofingState.rawValue > 0
-    }
-
-    FactRow {
-        objectName: "rtkAntenna"
-        fact: root.facts.antennaState
-        visible: root._connected && root.facts.antennaState.rawValue > 0
-    }
-
     GPSReceiverSurveyProgress {
         receiver: root.receiver
+        collapsePosition: root.collapseSurveyPosition
         visible: root._connected && root._surveyConnected
+    }
+
+    GPSNoteLabel {
+        objectName: "rtkSurveySaveProblem"
+        visible: root._ownSurvey && root.facts.valid.rawValue && !root.facts.active.rawValue && !root.facts.canSaveCurrentBasePosition
+        warning: true
+        text: {
+            if (!root.facts.surveyPosition.isValid) {
+                return qsTr("Survey complete. Saving requires valid coordinates.")
+            }
+            if (!Number.isFinite(root.facts.surveyPosition.altitude)) {
+                return qsTr("Survey complete. Saving requires an ellipsoid height.")
+            }
+            if (!Number.isFinite(root.facts.currentAccuracy.rawValue) || root.facts.currentAccuracy.rawValue < 0) {
+                return qsTr("Survey complete. Saving requires a valid accuracy estimate.")
+            }
+            return qsTr("Survey complete. The height or accuracy is outside the supported range for a fixed base.")
+        }
     }
 
     GPSNoteLabel {
@@ -139,5 +129,35 @@ QGCGroupBox {
                 saveFailed = !QGroundControl.gpsManager.saveCurrentBasePosition()
             }
         }
+    }
+
+    FactRow {
+        objectName: "rtkSatellitesInView"
+        fact: root.facts.numSatellites
+        visible: root._connected && root.facts.numSatellites.value >= 0
+    }
+
+    FactRow {
+        objectName: "rtkSatellitesUsed"
+        fact: root.facts.numSatellitesUsed
+        visible: root._connected && root.facts.numSatellitesUsed.value >= 0
+    }
+
+    FactRow {
+        objectName: "rtkJamming"
+        fact: root.facts.jammingState
+        visible: root._connected && root.facts.jammingState.rawValue > 0
+    }
+
+    FactRow {
+        objectName: "rtkSpoofing"
+        fact: root.facts.spoofingState
+        visible: root._connected && root.facts.spoofingState.rawValue > 0
+    }
+
+    FactRow {
+        objectName: "rtkAntenna"
+        fact: root.facts.antennaState
+        visible: root._connected && root.facts.antennaState.rawValue > 0
     }
 }

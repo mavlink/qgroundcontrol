@@ -33,6 +33,37 @@ QGC_LOGGING_CATEGORY(GPSReceiverLog, "GPS.Receiver.GPSReceiver")
 
 namespace {
 
+GPSReceiverMessages::SurveyState surveyState(GPSReceiverFactGroup& facts)
+{
+    using GPSReceiverMessages::SurveyState;
+    if (!facts.telemetryAvailable() || !facts.active()->rawValue().toBool()) {
+        return SurveyState::Inactive;
+    }
+    const std::chrono::seconds minimum{facts.targetDuration()->rawValue().toLongLong()};
+    if (minimum <= std::chrono::seconds::zero()) {
+        return SurveyState::Active;
+    }
+    // Only receiver-reported survey time advances the warning, even when reports pause.
+    const std::chrono::seconds duration{facts.currentDuration()->rawValue().toLongLong()};
+    const double limit = facts.targetAccuracy()->rawValue().toDouble();
+    if (duration < minimum) {
+        return limit > 0 ? SurveyState::Observing : SurveyState::Active;
+    }
+    if (!std::isfinite(limit)) {
+        return SurveyState::Confirming;
+    }
+    const double accuracy = facts.currentAccuracy()->rawValue().toDouble();
+    if (!std::isfinite(accuracy) || accuracy < 0) {
+        return SurveyState::AwaitingAccuracy;
+    }
+    // NAV-SVIN converts 0.1 mm units to meters. The same limit can round differently in the settings.
+    if (accuracy <= limit || qFuzzyCompare(accuracy, limit)) {
+        return SurveyState::Confirming;
+    }
+    static constexpr std::chrono::minutes gracePeriod{3};
+    return duration >= minimum + gracePeriod ? SurveyState::Overdue : SurveyState::AboveLimit;
+}
+
 void logConnectionError(GPSConnectionError error, const QString& detail)
 {
     switch (error) {
@@ -748,16 +779,7 @@ bool GPSReceiver::_correctionsWithheld() const
 
 bool GPSReceiver::surveyOverdue() const
 {
-    if (!_facts->telemetryAvailable() || !_facts->active()->rawValue().toBool()) {
-        return false;
-    }
-    // Use the receiver's survey duration. A pause in reports must not advance the warning.
-    static constexpr std::chrono::minutes gracePeriod{3};
-    const std::chrono::seconds minimum{_facts->targetDuration()->rawValue().toLongLong()};
-    const std::chrono::seconds duration{_facts->currentDuration()->rawValue().toLongLong()};
-    const double limit = _facts->targetAccuracy()->rawValue().toDouble();
-    const double accuracy = _facts->currentAccuracy()->rawValue().toDouble();
-    return minimum > std::chrono::seconds::zero() && duration >= minimum + gracePeriod && limit > 0 && std::isfinite(accuracy) && accuracy > limit;
+    return surveyState(*_facts) == GPSReceiverMessages::SurveyState::Overdue;
 }
 
 QString GPSReceiver::statusText() const
@@ -770,8 +792,7 @@ QString GPSReceiver::statusText() const
          .role = activeRole(),
          .forwardingCorrections = forwardingCorrections(),
          .baseMode = activeBaseMode(),
-         .surveyActive = _facts->active()->rawValue().toBool(),
-         .surveyOverdue = surveyOverdue(),
+         .survey = surveyState(*_facts),
          .correctionsWithheld = _correctionsWithheld()});
 }
 
@@ -779,6 +800,9 @@ QString GPSReceiver::summaryLabel() const
 {
     if (hasReceiver() && activeRole() == RTKSettings::ConfiguredBase) {
         if (_facts->active()->rawValue().toBool()) {
+            if (surveyOverdue()) {
+                return tr("Overdue", "Survey-In still exceeds the accuracy limit");
+            }
             return tr("Survey", "Base survey-in in progress");
         }
         return _correctionsWithheld() ? tr("Waiting", "Base corrections withheld until the position is valid") : tr("Base");

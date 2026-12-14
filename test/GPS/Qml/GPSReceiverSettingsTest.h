@@ -12,6 +12,7 @@ private slots:
     void _surveyProgress_data();
     void _surveyProgress();
     void _surveyProgressFitsDrawer();
+    void _surveyResult();
     void _surveyCompletePrompt();
     void _surveyPositionReplaced();
     void _surveySaveFromObserver();

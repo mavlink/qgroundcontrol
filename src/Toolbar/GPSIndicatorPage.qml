@@ -156,6 +156,7 @@ ToolIndicatorPage {
 
             GPSReceiverStatus {
                 Layout.minimumWidth: 0
+                collapseSurveyPosition: true
                 showWhenDisconnected: !root._vehicleGps
                 disconnectedText: qsTr("No GNSS receiver connected. Expand for settings.")
             }

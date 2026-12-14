@@ -183,6 +183,11 @@ void GPSReceiverSettingsTest::_surveyProgress()
     if (accuracyTarget) {
         QCOMPARE(accuracyProgress->property("value").toDouble(), 0.25);
         QCOMPARE(accuracy->property("labelText").toString(), QStringLiteral("8.00 m (limit 2.00 m)"));
+        worker->survey({.meanAccuracyMeters = 2.0001, .duration = 180s, .active = true});
+        QCOMPARE(accuracy->property("labelText").toString(), QStringLiteral("2.0001 m (limit 2.0000 m)"));
+        worker->survey({.meanAccuracyMeters = 2.0, .duration = 181s, .active = true});
+        QCOMPARE(accuracy->property("labelText").toString(), QStringLiteral("2.00 m (limit 2.00 m)"));
+        QVERIFY(text->property("text").toString().contains(QStringLiteral("receiver confirmation")));
     } else {
         QCOMPARE(accuracy->property("labelText").toString(), QStringLiteral("8.00 m"));
     }
@@ -190,6 +195,9 @@ void GPSReceiverSettingsTest::_surveyProgress()
     QCOMPARE(text->property("warning").toBool(), accuracyTarget);
     if (durationBar) {
         QCOMPARE(timeProgress->property("value").toDouble(), 1.0);
+    }
+    if (family == GPSType::quectel) {
+        QVERIFY(text->property("text").toString().contains(QStringLiteral("receiver confirmation")));
     }
     worker->survey({.duration = 361s, .active = true});
     QVERIFY(!accuracy->isVisible() && !accuracyProgress->isVisible());
@@ -228,6 +236,71 @@ void GPSReceiverSettingsTest::_surveyProgressFitsDrawer()
     verifyLabelFits(item, harness.receiver.statusText(), width, true);
     verifyLabelFits(item, QStringLiteral("360 of 180 s"), width);
     verifyLabelFits(item, QStringLiteral("26.25 ft (limit 6.56 ft)"), width);
+}
+
+void GPSReceiverSettingsTest::_surveyResult()
+{
+    RTKSettingsFixture settings(gpsReceiverManufacturerForType(GPSType::ublox));
+    settings.saved.setFactValue(SettingsManager::instance()->unitsSettings()->verticalDistanceUnits(), UnitsSettings::VerticalDistanceUnitsMeters);
+    AppReceiver base;
+    QVERIFY(base.connect());
+    base.facts()->fixType()->setRawValue(static_cast<int>(GPSFixQuality::Fix3D));
+    base.facts()->numSatellitesUsed()->setRawValue(12);
+    base.facts()->antennaState()->setRawValue(static_cast<int>(GPSIntegrityReport::AntennaState::Ok));
+
+    constexpr int width = 200;
+    GPSTest::QmlWindowFixture window(width, 900);
+    GPSTest::QmlEngine engine;
+    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverStatus.qml")), {{QStringLiteral("width"), width}});
+    QVERIFY2(status, qPrintable(engine.lastError()));
+    auto* item = qobject_cast<QQuickItem*>(status.get());
+    QVERIFY(item && window.show(item));
+    const auto row = [item](const char* name) { return item->findChild<QQuickItem*>(QString::fromLatin1(name)); };
+    auto* latitude = row("rtkSurveyLatitude");
+    auto* longitude = row("rtkSurveyLongitude");
+    auto* height = row("rtkSurveyHeight");
+    auto* problem = row("rtkSurveySaveProblem");
+    auto* save = row("rtkSurveySaveButton");
+    QVERIFY(latitude && longitude && height && problem && save);
+    base.survey(0.5, true);
+    QVERIFY(!latitude->isVisible() && !problem->isVisible() && !save->isVisible());
+    base.survey(0.5);
+    QVERIFY(latitude->isVisible() && longitude->isVisible() && height->isVisible() && save->isVisible());
+    QVERIFY(!problem->isVisible());
+    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    verifyLabelFits(item, QStringLiteral("47.123456789"), width);
+    verifyLabelFits(item, QStringLiteral("8.987654321"), width);
+    verifyLabelFits(item, QStringLiteral("512.25 m"), width);
+    qreal bottom = 0;
+    for (const auto* name : {"rtkFixType", "rtkSurveyDuration", "rtkSurveyAccuracy", "rtkSurveyLatitude", "rtkSurveyLongitude", "rtkSurveyHeight", "rtkSurveyCompletePrompt",
+                             "rtkSurveySaveButton", "rtkSatellitesUsed", "rtkAntenna"}) {
+        auto* field = row(name);
+        QVERIFY2(field && field->isVisible(), name);
+        const auto bounds = field->mapRectToItem(item, field->boundingRect());
+        QVERIFY2(bounds.top() >= bottom, name);
+        bottom = bounds.bottom();
+    }
+
+    // A revised position must refresh even if both results are saveable.
+    auto revised = kSurveyedPosition;
+    revised.longitudeDegrees = -120.5;
+    base.survey(0.5, false, revised);
+    QCOMPARE(longitude->property("labelText").toString(), QStringLiteral("-120.500000000"));
+    base.survey(std::nullopt);
+    QVERIFY(latitude->isVisible() && height->isVisible() && !save->isVisible());
+    QVERIFY(problem->isVisible() && problem->property("text").toString().contains(QStringLiteral("accuracy")));
+    base.survey(std::nullopt, false, {.latitudeDegrees = 0, .longitudeDegrees = 0});
+    QVERIFY(latitude->isVisible() && longitude->isVisible() && !height->isVisible());
+    QVERIFY(problem->isVisible() && problem->property("text").toString().contains(QStringLiteral("height")));
+    base.survey(0.5, false, {});
+    QVERIFY(!latitude->isVisible() && !longitude->isVisible() && !height->isVisible());
+    QVERIFY(problem->isVisible() && problem->property("text").toString().contains(QStringLiteral("coordinates")));
+    base.survey(0.5, true);
+    QVERIFY(!latitude->isVisible() && !problem->isVisible() && !save->isVisible());
+    base.survey(0.0);
+    QVERIFY(latitude->isVisible() && save->isVisible() && !problem->isVisible());
+    base.disconnect();
+    QVERIFY(!latitude->isVisible() && !save->isVisible() && !problem->isVisible());
 }
 
 void GPSReceiverSettingsTest::_surveyCompletePrompt()

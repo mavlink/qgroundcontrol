@@ -3,6 +3,7 @@
 #include <initializer_list>
 #include <optional>
 
+#include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
 
 #include "FactGroup.h"
@@ -33,6 +34,7 @@ class GPSReceiverFactGroup : public FactGroup
     Q_PROPERTY(Fact* antennaState      READ antennaState      CONSTANT FINAL)
 
     Q_PROPERTY(bool canSaveCurrentBasePosition READ canSaveCurrentBasePosition NOTIFY currentBasePositionChanged FINAL)
+    Q_PROPERTY(QGeoCoordinate surveyPosition READ surveyPosition NOTIFY currentBasePositionChanged FINAL)
     /// The current base position was saved to the settings since the survey that produced it started.
     Q_PROPERTY(bool currentBasePositionSaved   READ currentBasePositionSaved   NOTIFY currentBasePositionChanged FINAL)
     Q_PROPERTY(bool receiverWarning            READ receiverWarning            NOTIFY receiverWarningChanged     FINAL)
@@ -71,6 +73,9 @@ public:
 
     bool canSaveCurrentBasePosition() const { return _currentBasePosition.has_value(); }
 
+    /// A completed report can supply coordinates even when it lacks the height or accuracy needed to save.
+    QGeoCoordinate surveyPosition() const { return _surveyPosition; }
+
     bool currentBasePositionSaved() const { return _currentBasePositionSaved; }
 
     /// Jamming at Warning or Critical, any spoofing indication, or an open or shorted antenna.
@@ -97,11 +102,12 @@ private:
 
     void _update(quint64 generation, Fact& fact, const QVariant& value);
     void _restoreDefaults(std::initializer_list<Fact*> facts);
-    void _setCurrentBasePosition(const std::optional<GPSBaseStationConfig::Fixed>& base);
+    void _setCurrentBasePosition(const std::optional<GPSBaseStationConfig::Fixed>& base, const QGeoCoordinate& position = {});
     void _markBasePositionSaved(const GPSBaseStationConfig::Fixed& position);
     void _updateReceiverWarning();
 
     std::optional<GPSBaseStationConfig::Fixed> _currentBasePosition;
+    QGeoCoordinate _surveyPosition;
     bool _currentBasePositionSaved = false;
     bool _receiverWarning = false;
     quint64 _generation = 0;

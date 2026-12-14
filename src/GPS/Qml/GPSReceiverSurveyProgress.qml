@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtPositioning
 
 import QGroundControl
 import QGroundControl.Controls
@@ -13,7 +14,10 @@ ColumnLayout {
     id: root
 
     required property GPSReceiver receiver
+    property bool collapsePosition: false
     readonly property GPSReceiverFactGroup _facts: receiver.facts
+    readonly property geoCoordinate _position: _facts.surveyPosition
+    readonly property bool _showPosition: _position.isValid && (!collapsePosition || showPosition.checked)
     readonly property gpsReceiverPresentation _presentation: receiver.activePresentation
     // Other families report only the end of averaging. QGC counts the elapsed time for them.
     readonly property bool _measured: _presentation.acceptedObservationTime || _facts.targetAccuracy.value > 0
@@ -25,9 +29,6 @@ ColumnLayout {
     QGCPalette { id: surveyPalette; colorGroupEnabled: root.enabled }
 
     component SurveyRow: GridLayout {
-        required property Fact current
-        required property Fact target
-        readonly property bool hasTarget: root._facts.active.value && target.value > 0
         property alias label: title.text
         property alias labelText: reading.text
 
@@ -48,6 +49,12 @@ ColumnLayout {
         }
     }
 
+    component ProgressRow: SurveyRow {
+        required property Fact current
+        required property Fact target
+        readonly property bool hasTarget: root._facts.active.value && target.value > 0
+    }
+
     component SurveyBar: ProgressBar {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
@@ -57,7 +64,7 @@ ColumnLayout {
         palette.midlight: surveyPalette.borderSubtle
     }
 
-    SurveyRow {
+    ProgressRow {
         id: duration
         objectName: "rtkSurveyDuration"
         current: root._facts.currentDuration
@@ -76,15 +83,22 @@ ColumnLayout {
         value: visible ? Math.min(1, duration.current.value / duration.target.value) : 0
     }
 
-    SurveyRow {
+    ProgressRow {
         id: accuracy
         objectName: "rtkSurveyAccuracy"
         current: root._facts.currentAccuracy
         target: root._facts.targetAccuracy
         visible: Number.isFinite(current.value) && current.value >= 0
         label: root._facts.valid.value ? qsTr("Accuracy") : qsTr("Current Accuracy")
-        labelText: hasTarget ? qsTr("%1 %2 (limit %3 %2)").arg(current.valueString).arg(current.units).arg(target.valueString)
-                             : current.valueString + " " + current.units
+        labelText: {
+            if (!hasTarget) {
+                return current.valueString + " " + current.units
+            }
+            // Two decimals can hide a real difference at the receiver's 0.1 mm resolution.
+            const close = current.valueString === target.valueString && current.value.toFixed(4) !== target.value.toFixed(4)
+            return qsTr("%1 %2 (limit %3 %2)").arg(close ? current.value.toFixed(4) : current.valueString)
+                                               .arg(current.units).arg(close ? target.value.toFixed(4) : target.valueString)
+        }
     }
 
     SurveyBar {
@@ -93,5 +107,37 @@ ColumnLayout {
         visible: accuracy.visible && accuracy.hasTarget
         // Smaller is better, including a reported accuracy of zero.
         value: !visible ? 0 : accuracy.current.value <= accuracy.target.value ? 1 : accuracy.target.value / accuracy.current.value
+    }
+
+    QGCCheckBox {
+        id: showPosition
+        objectName: "rtkShowSurveyPosition"
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        wrapMode: Text.Wrap
+        text: qsTr("Show surveyed position")
+        visible: root.collapsePosition && root._position.isValid
+        onVisibleChanged: if (!visible) checked = false
+    }
+
+    SurveyRow {
+        objectName: "rtkSurveyLatitude"
+        visible: root._showPosition
+        label: qsTr("Latitude")
+        labelText: visible ? root._position.latitude.toFixed(9) : ""
+    }
+
+    SurveyRow {
+        objectName: "rtkSurveyLongitude"
+        visible: root._showPosition
+        label: qsTr("Longitude")
+        labelText: visible ? root._position.longitude.toFixed(9) : ""
+    }
+
+    SurveyRow {
+        objectName: "rtkSurveyHeight"
+        visible: root._showPosition && Number.isFinite(root._position.altitude)
+        label: qsTr("Ellipsoid height (WGS84)")
+        labelText: visible ? QGroundControl.unitsConversion.metersToAppSettingsVerticalDistanceUnitsString(root._position.altitude, 2) : ""
     }
 }
