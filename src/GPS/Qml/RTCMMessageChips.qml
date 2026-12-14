@@ -14,15 +14,16 @@ Flow {
 
     function _chipText(message: rtcmMessageCount): string {
         const id = message.messageId === 0 ? qsTr("unknown") : message.messageId
+        const count = message.count.toFixed(0)
         const interval = message.intervalSeconds
         if (interval <= 0) {
             //: %1 is an RTCM message ID, %2 is the number received with that ID.
-            return qsTr("%1 × %2").arg(id).arg(message.count)
+            return qsTr("%1 × %2").arg(id).arg(count)
         }
         const hz = Math.round(1 / interval)
         const rate = hz >= 2 ? qsTr("%1 Hz").arg(hz) : qsTr("every %1 s").arg(Math.max(1, Math.round(interval)))
         //: %1 is an RTCM message ID, %2 the count and %3 how often it arrives.
-        return qsTr("%1 × %2, %3").arg(id).arg(message.count).arg(rate)
+        return qsTr("%1 × %2, %3").arg(id).arg(count).arg(rate)
     }
 
     spacing: ScreenTools.defaultFontPixelWidth / 2

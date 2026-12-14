@@ -225,30 +225,44 @@ void GPSCorrectionManager::_trackStream(const GPSCorrectionStream& stream)
 void GPSCorrectionManager::MessageHistory::record(qint64 receivedAtMs)
 {
     ++count;
-    if (!receipts.isEmpty() && receivedAtMs < receipts.last()) {
+    if (!batches.isEmpty() && receivedAtMs <= batches.last().receivedAtMs) {
+        if (receivedAtMs == batches.last().receivedAtMs) {
+            ++batches.last().frames;
+        }
         return;
     }
-    if (receipts.size() == WINDOW) {
-        receipts.erase(receipts.begin());
+    if (overdue(receivedAtMs)) {
+        batches.clear();
+    } else if (batches.size() == WINDOW) {
+        batches.erase(batches.begin());
     }
-    receipts.append(receivedAtMs);
+    batches.append({receivedAtMs});
 }
 
-double GPSCorrectionManager::MessageHistory::intervalSeconds(qint64 nowMs)
+bool GPSCorrectionManager::MessageHistory::overdue(qint64 nowMs) const
 {
-    if (receipts.isEmpty() || receipts.first() == receipts.last()) {
-        return 0;
+    if (batches.size() < 2) {
+        return false;
     }
-    // Frames in one read share a timestamp. Only frames after the oldest batch span a measurable interval.
-    const auto later = std::ranges::count_if(receipts, [this](qint64 time) { return time > receipts.first(); });
-    const double intervalMs = static_cast<double>(receipts.last() - receipts.first()) / later;
+    // A buffered stream can be silent between reads even when its frame rate is high.
+    const double elapsedMs = static_cast<double>(batches.last().receivedAtMs - batches.first().receivedAtMs);
+    const double batchIntervalMs = elapsedMs / static_cast<double>(batches.size() - 1);
     constexpr int MISSED_INTERVALS = 3;
     constexpr int JITTER_MARGIN_MS = 1000;
-    if (nowMs - receipts.last() > MISSED_INTERVALS * intervalMs + JITTER_MARGIN_MS) {
-        receipts.clear();
+    return static_cast<double>(nowMs - batches.last().receivedAtMs) > MISSED_INTERVALS * batchIntervalMs + JITTER_MARGIN_MS;
+}
+
+double GPSCorrectionManager::MessageHistory::intervalSeconds(qint64 nowMs) const
+{
+    if (batches.size() < 2 || overdue(nowMs)) {
         return 0;
     }
-    return intervalMs / 1000.0;
+    // Only frames after the oldest batch span a measurable interval.
+    quint64 frames = 0;
+    for (qsizetype i = 1; i < batches.size(); ++i) {
+        frames += batches[i].frames;
+    }
+    return static_cast<double>(batches.last().receivedAtMs - batches.first().receivedAtMs) / static_cast<double>(frames) / 1000.0;
 }
 
 void GPSCorrectionManager::_forwardToUdpOutput(const QByteArray& data)
@@ -295,7 +309,7 @@ void GPSCorrectionManager::_refresh()
     }
     QList<RTCMMessageCount> counts;
     counts.reserve(_messageHistory.size());
-    for (auto [id, history] : _messageHistory.asKeyValueRange()) {
+    for (auto [id, history] : std::as_const(_messageHistory).asKeyValueRange()) {
         counts.append({id, history.count, history.intervalSeconds(now)});
     }
     const bool countsChanged = _messageCounts != counts;

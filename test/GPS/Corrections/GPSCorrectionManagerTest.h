@@ -25,6 +25,8 @@ private slots:
     void _sourceTopologyDoesNotNotifyOnCounters();
     void _messageCountsFollowSelection();
     void _messageIntervalsUseReceiptTimes();
+    void _messageRateRestartsBetweenRefreshes();
+    void _messageRateForLargeBatches();
     void _udpSettingsAndShutdown();
     void _udpInputRetriesUnavailablePort();
     void _settingsOwnRouting_data();

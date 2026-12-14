@@ -589,4 +589,53 @@ void GPSCorrectionManagerTest::_messageIntervalsUseReceiptTimes()
     QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 15, 0.2}}));
 }
 
+void GPSCorrectionManagerTest::_messageRateRestartsBetweenRefreshes()
+{
+    using namespace std::chrono_literals;
+    ManualScheduler scheduler;
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, {});
+    const auto frame = rtcmMessage(1077);
+    source->submit(frame, scheduler.nowMs());
+    QVERIFY(scheduler.advanceBy(200ms));
+    source->submit(frame, scheduler.nowMs());
+    QVERIFY(advanceDiagnostics(scheduler));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 2, 0.2}}));
+
+    // Resume after the 1.6 s rate timeout but before the next one-second refresh.
+    QVERIFY(scheduler.advanceBy(1600ms));
+    source->submit(frame, scheduler.nowMs());
+    QVERIFY(advanceDiagnostics(scheduler));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 3}}));
+    QVERIFY(advanceDiagnostics(scheduler));
+    source->submit(frame, scheduler.nowMs());
+    QVERIFY(advanceDiagnostics(scheduler));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 4, 0.2}}));
+}
+
+void GPSCorrectionManagerTest::_messageRateForLargeBatches()
+{
+    using namespace std::chrono_literals;
+    ManualScheduler scheduler;
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    const auto source = corrections.openSource(GPSCorrectionSettings::Udp, {});
+    const auto frame = rtcmMessage(1077);
+    const auto batch = [&](int size) {
+        for (int i = 0; i < size; ++i) {
+            source->submit(frame, scheduler.nowMs());
+        }
+    };
+    batch(8);
+    QVERIFY(advanceDiagnostics(scheduler));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 8}}));
+    QVERIFY(scheduler.advanceBy(1900ms));
+    batch(8);
+    QVERIFY(advanceDiagnostics(scheduler));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 16, 0.25}}));
+    QVERIFY(scheduler.advanceBy(1900ms));
+    batch(12);
+    QVERIFY(advanceDiagnostics(scheduler));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 28, 0.2}}));
+}
+
 UT_REGISTER_TEST(GPSCorrectionManagerTest, TestLabel::Unit)

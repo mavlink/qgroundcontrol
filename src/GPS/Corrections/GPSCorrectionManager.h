@@ -159,11 +159,17 @@ private:
     struct MessageHistory
     {
         void record(qint64 receivedAtMs);
-        double intervalSeconds(qint64 nowMs);
+        double intervalSeconds(qint64 nowMs) const;
+        bool overdue(qint64 nowMs) const;
 
+        struct Batch
+        {
+            qint64 receivedAtMs;
+            quint64 frames = 1;
+        };
         static constexpr int WINDOW = 8;
         quint64 count = 0;
-        QVarLengthArray<qint64, WINDOW> receipts;
+        QVarLengthArray<Batch, WINDOW> batches;
     };
 
     /// See GPSCorrectionSelector::beginSource(); each source calls _endSource() before it is replaced or stops.

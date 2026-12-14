@@ -69,6 +69,7 @@ QGCGroupBox {
 
         RTCMMessageChips {
             id: messageChips
+            objectName: "correctionsMessageChips"
 
             Layout.fillWidth: true
             Layout.minimumWidth: 0
