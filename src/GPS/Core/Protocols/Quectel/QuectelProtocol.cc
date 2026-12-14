@@ -120,6 +120,14 @@ private:
     GPSProtocolMath::Ecef _fixedECEF;
     /// The firmware PQTMVERNO reported; the boot banner must name it.
     QByteArray _firmware;
+    struct Completion
+    {
+        unsigned tow;
+        uint64_t receivedUs;
+        GPSProtocolMath::Ecef position;
+    };
+    std::optional<Completion> _pendingCompletion = std::nullopt;
+    std::optional<unsigned> _preBootTow = std::nullopt;
     std::optional<unsigned> _lastTow;
     std::optional<GPSSurveyReport> _survey;
     SurveyPhase _phase = SurveyPhase::Off;
@@ -488,6 +496,7 @@ void Protocol::_stop(GPSDecodeContext& context)
 
 void Protocol::_startAttempt(GPSStreamDemux& stream)
 {
+    _preBootTow.reset();
     _lastTow.reset();
     _survey.reset();
     _phase = SurveyPhase::Off;
@@ -560,6 +569,8 @@ GPSReceiveUpdates Protocol::_decodeLine(std::string_view line, GPSDecodeContext&
             if (_expectingBoot && !_sawBoot) {
                 _sawBoot = true;
                 if (_phase == SurveyPhase::AwaitingBoot) {
+                    // The receiver can resolve a different time after boot. Keep the old epoch only as a replay guard.
+                    _preBootTow = std::exchange(_lastTow, std::nullopt);
                     _phase = SurveyPhase::Verifying;
                 }
             } else if (!_expectingBoot && (_ready || _phase != SurveyPhase::Off)) {
@@ -576,6 +587,7 @@ GPSReceiveUpdates Protocol::_decodeLine(std::string_view line, GPSDecodeContext&
 
 void Protocol::_revokeSurvey(GPSDecodeContext& context)
 {
+    _pendingCompletion.reset();
     _nmea.setRTCMEnabled(false);
     if (_survey) {
         _survey.reset();
@@ -618,33 +630,57 @@ bool Protocol::_handleSurvey(std::string_view body, GPSDecodeContext& context)
     if (_lastTow && !GPSTime::towAdvances(tow, *_lastTow)) {
         return false;
     }
-    _lastTow = tow;
     if (_phase != SurveyPhase::Verifying && _phase != SurveyPhase::Monitoring) {
+        _lastTow = tow;
         return false;
     }
-    if (!number(reply[3], validity) || validity > 2 || !reply[4].empty() || !number(reply[6], observations) || std::chrono::seconds(observations) > Plan::MAXIMUM_SURVEY_DURATION ||
+    const auto* survey = std::get_if<GPSBaseStationConfig::SurveyIn>(&_baseMode);
+    const bool validityKnown = number(reply[3], validity) && validity <= 2;
+    if (validity == 2 && _preBootTow == tow) {
+        return false;
+    }
+    // Once time is established, even a revocation must prevent an older fix from restoring corrections.
+    if (_lastTow) {
+        _lastTow = tow;
+    }
+    if (!validityKnown || !reply[4].empty() || !number(reply[6], observations) || std::chrono::seconds(observations) > Plan::MAXIMUM_SURVEY_DURATION ||
         !number(reply[7], configuredCount) || std::chrono::seconds(configuredCount) > Plan::MAXIMUM_SURVEY_DURATION || !number(reply[8], ecef.x) || !number(reply[9], ecef.y) ||
         !number(reply[10], ecef.z) || !number(reply[11], accuracy) || accuracy < 0 || accuracy > std::numeric_limits<uint32_t>::max() / 1000.0) {
         _revokeSurvey(context);
         return false;
     }
-    const bool fixed = std::holds_alternative<GPSBaseStationConfig::Fixed>(_baseMode);
-    const bool matches = fixed ? configuredCount == 0 && observations == 0 : configuredCount == std::get<GPSBaseStationConfig::SurveyIn>(_baseMode).duration.count();
+    const bool matches = survey ? configuredCount == survey->duration.count() : configuredCount == 0 && observations == 0;
     const bool coordinatesKnown = GPSProtocolMath::nearEarthSurface(ecef);
     if (!matches || (!coordinatesKnown && (validity == 2 || (validity == 1 && observations != 0)))) {
         _revokeSurvey(context);
         return false;
     }
-    if (fixed && validity == 2 && GPSProtocolMath::distance(ecef, _fixedECEF) > 0.001) {
+    if (!survey && validity == 2 && GPSProtocolMath::distance(ecef, _fixedECEF) > 0.001) {
         _revokeSurvey(context);
         return false;
     }
-    // BOOT + identity + saved-role/base readback establish this survey's session.
-    // A one-observation survey can finish before any progress notification is sent.
-    const bool valid = validity == 2 && (fixed || observations >= configuredCount);
+    const bool valid = validity == 2 && (!survey || observations >= configuredCount);
+    // A short survey can finish before the first progress report. After a backwards clock step, confirm
+    // its position at a second fresh epoch instead of accepting one delayed completion from before boot.
+    if (survey && valid && !_lastTow && _preBootTow && !GPSTime::towAdvances(tow, *_preBootTow)) {
+        const uint64_t now = context.nowUs();
+        if (!_pendingCompletion || !MonotonicClock::withinAge(_pendingCompletion->receivedUs, now, STATUS_MAX_AGE) ||
+            GPSProtocolMath::distance(ecef, _pendingCompletion->position) > 0.001) {
+            _pendingCompletion = Completion{tow, now, ecef};
+            return false;
+        }
+        if (now <= _pendingCompletion->receivedUs || !GPSTime::towAdvances(tow, _pendingCompletion->tow)) {
+            return false;
+        }
+    }
+    _pendingCompletion.reset();
+    // An initial no-survey status can carry uninitialized time.
+    if (validity != 0) {
+        _lastTow = tow;
+    }
     GPSSurveyReport report{};
     // Fixed mode's MeanAcc=0 describes supplied coordinates, not measured position uncertainty.
-    if (!fixed && validity != 0 && observations != 0 && coordinatesKnown) {
+    if (survey && validity != 0 && observations != 0 && coordinatesKnown) {
         report.meanAccuracyMeters = GPSProtocolMath::roundedToMillimeters(accuracy);
     }
     // Base positioning is fixed at 1 Hz. Gaps do not count as accepted observation seconds.

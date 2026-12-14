@@ -404,6 +404,71 @@ void measurementOrderAndRollover(GPSTestClock& clock)
     QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
 }
 
+void statusOrderAfterRestart(GPSTestClock& clock)
+{
+    clock.reset();
+    Receiver receiver(clock);
+    receiver.model.role = 2;
+    receiver.model.periodicStatus = false;
+    const auto previous = surveyStatus(400000000, 2, 60);
+    receiver.model.queued = previous;
+    GPSProtocolRuntime driver = receiver.runtime(Quectel::FAMILY);
+    unsigned baud = 460800;
+    QVERIFY(driver.configure(surveyConfig(), baud));
+    feed(driver, surveyStatus(0, 0, 0));
+    feed(driver, previous);
+    feed(driver, surveyStatus(399999000, 2, 60));
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+    feed(driver, surveyStatus(399000000, 1, 1));
+    QVERIFY(!receiver.log.reports<GPSSurveyReport>().empty());
+    QVERIFY(receiver.log.latest<GPSSurveyReport>().active);
+    feed(driver, surveyStatus(398999000, 2, 60));
+    feed(driver, previous);
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+    feed(driver, surveyStatus(399059000, 2, 60));
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
+}
+
+void completedSurveyAfterClockStep(GPSTestClock& clock)
+{
+    Receiver receiver(clock);
+    receiver.model.role = 2;
+    receiver.model.base = "1,1,15.0,0,0,0,0";
+    receiver.model.periodicStatus = false;
+    const auto previous = surveyStatus(400000000, 2, 1, 1);
+    receiver.model.queued = previous;
+    GPSProtocolRuntime driver = receiver.runtime(Quectel::FAMILY);
+    auto config = surveyConfig();
+    std::get<GPSBaseStationConfig::SurveyIn>(config.base.mode).duration = 1s;
+    unsigned baud = 460800;
+    QVERIFY(driver.configure(config, baud));
+
+    // A one-fix survey can finish before the first progress message. A replay alone is not confirmation.
+    const auto first = surveyStatus(399000000, 2, 1, 1);
+    feed(driver, previous);
+    feed(driver, first);
+    clock.advanceBy(1s);
+    feed(driver, first);
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+    clock.advanceBy(6s);
+    feed(driver, surveyStatus(399007000, 2, 1, 1));
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 0);
+    clock.advanceBy(1s);
+    feed(driver, surveyStatus(399008000, 2, 1, 1));
+    QVERIFY(receiver.log.latest<GPSSurveyReport>().valid);
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
+    feed(driver, surveyStatus(399009000, 0, 0, 1));
+    feed(driver, previous);
+    driver.consume(CORRECTION);
+    QCOMPARE(receiver.log.count<GPSRTCMFrame>(), 1);
+}
+
 void cancellationRevokesPublishedState(GPSTestClock& clock)
 {
     clock.reset();
@@ -656,6 +721,8 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"malformed-and-mixed-framing", malformedAndMixedFraming},
     {"scheduled-short-survey", scheduledShortSurvey},
     {"measurement-order-and-rollover", measurementOrderAndRollover},
+    {"status-order-after-restart", statusOrderAfterRestart},
+    {"completed-survey-after-clock-step", completedSurveyAfterClockStep},
     {"cancellation-revokes-published-state", cancellationRevokesPublishedState},
     {"restart-and-configuration-safety", restartAndConfigurationSafety},
     {"managed-changes", managedChanges},
