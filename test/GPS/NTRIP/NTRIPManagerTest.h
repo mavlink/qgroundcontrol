@@ -46,7 +46,9 @@ private slots:
     void _retiredTransportErrorCannotAffectNewSession();
     void _retryPolicy_data();
     void _retryPolicy();
-    void _httpRetryAfterReachesManager();
+    void _missingMountpointAfterCorrections();
+    void _httpRetryPolicy_data();
+    void _httpRetryPolicy();
     void _retryPublicationSuperseded();
     void _missingMountpointDoesNotStartTransport();
     void _correctionIngressKeepsSessionAndIdentity();

@@ -17,9 +17,12 @@ QGC_LOGGING_CATEGORY(NTRIPManagerLog, "GPS.NTRIPManager")
 
 namespace {
 
-bool isRetryable(NTRIPError error)
+bool isRetryable(NTRIPError error, bool streamServed)
 {
     switch (error) {
+    case NTRIPError::InvalidMountpoint:
+        // A previously working mountpoint may only be offline. Repeated requests for a typo can get a client banned.
+        return streamServed;
     case NTRIPError::AuthFailed:
     case NTRIPError::InvalidConfig:
     case NTRIPError::RequestRejected:
@@ -450,6 +453,9 @@ void NTRIPManager::_openSession()
     // Replace the generic "Connecting..." with a host-specific message.
     _statusMessage = tr("Connecting to %1:%2...").arg(connection.host).arg(connection.port);
 
+    if (connection != _running.connection) {
+        _streamServed = false;
+    }
     _running = config;
     _stats.reset();
 
@@ -514,7 +520,7 @@ void NTRIPManager::_onTransportError(const NTRIPFailure& failure)
     qCWarning(NTRIPManagerLog) << "NTRIP error:" << code << detail;
     _lastFailureDetail = detail;
 
-    if (_isEnabled() && isRetryable(code)) {
+    if (_isEnabled() && isRetryable(code, _streamServed)) {
         const auto backoffMs = _reconnectBackoff.peek(failure.retryAfter).count();
         qCDebug(NTRIPManagerLog) << "NTRIP reconnecting in" << backoffMs << "ms (attempt" << (_reconnectBackoff.attempts() + 1) << ")";
         _dispatch(Event::TransportError, tr("Reconnecting in %1s: %2").arg(backoffMs / 1000).arg(detail), failure.retryAfter);
@@ -543,13 +549,13 @@ void NTRIPManager::_setPinnedCertificate(const QString& pin)
 
 void NTRIPManager::_onCorrectionFrame(const RTCMDecodedFrame& frame)
 {
+    // Only corrections show the caster serves this stream; one that accepts and then drops must keep backing off.
+    _streamServed = true;
+    _reconnectBackoff.reset();
     if (_correctionSource) {
         _correctionSource->submit(frame.data, frame.receivedAtMs);
     }
     _stats.recordMessage(frame.data.size(), frame.messageId, frame.receivedAtMs);
-
-    // Only corrections show the caster serves this stream; one that accepts and then drops must keep backing off.
-    _reconnectBackoff.reset();
 }
 
 void NTRIPManager::_applyConfiguration()

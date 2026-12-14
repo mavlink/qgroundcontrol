@@ -25,6 +25,9 @@ Shows the NTRIP connection state with message and byte counters, the age of the 
 - **Mount Point** — the NTRIP mountpoint to connect to
 - **Browse** — fetch available mountpoints from the server and display them in a list with format, navigation system, country, bitrate, and distance information
 
+QGroundControl stops retrying if the caster redirects the request or cannot find the mountpoint.
+If the mountpoint previously delivered corrections, QGroundControl retries it in case it is temporarily offline.
+
 ## GGA Position Reporting
 
 Network RTK (VRS) casters need the rover position. Select the position QGC reports and how often.

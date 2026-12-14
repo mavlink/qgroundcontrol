@@ -579,9 +579,42 @@ void NTRIPManagerTest::_retryPolicy()
     QVERIFY(manager.statusMessage().contains(QStringLiteral("1s")));
 }
 
-void NTRIPManagerTest::_httpRetryAfterReachesManager()
+void NTRIPManagerTest::_missingMountpointAfterCorrections()
 {
-    // Compressed error bodies and authentication failures are NTRIPHttpCodecTest's and _retryPolicy's.
+    ManualScheduler scheduler;
+    NTRIPManager manager(nullptr, &scheduler);
+    auto* transport = injectMockTransport(manager, true);
+    initialize(manager);
+    transport->simulateRtcmData(rtcmMessage(1005), 1005, scheduler.nowMs());
+    deliverQueuedCalls();
+    _fail(transport, QStringLiteral("stream ended"));
+    transport = injectMockTransport(manager);
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
+    _fail(transport, QStringLiteral("source table"), NTRIPError::InvalidMountpoint);
+    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Reconnecting);
+
+    auto changed = manager.configuration();
+    changed.connection.mountpoint = QStringLiteral("OTHER");
+    transport = injectMockTransport(manager);
+    manager.setConfiguration(changed);
+    QVERIFY(scheduler.advanceBy(SettingsDebounce));
+    _fail(transport, QStringLiteral("source table"), NTRIPError::InvalidMountpoint);
+    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Error);
+}
+
+void NTRIPManagerTest::_httpRetryPolicy_data()
+{
+    QTest::addColumn<QByteArray>("status");
+    QTest::addColumn<bool>("retryable");
+    QTest::newRow("retry-after") << QByteArray("503 Unavailable") << true;
+    QTest::newRow("redirect") << QByteArray("301 Moved Permanently") << false;
+    QTest::newRow("unknown-mountpoint") << QByteArray("404 Not Found") << false;
+}
+
+void NTRIPManagerTest::_httpRetryPolicy()
+{
+    QFETCH(QByteArray, status);
+    QFETCH(bool, retryable);
     ScriptedNTRIPCaster caster;
     QVERIFY(caster.isListening());
     ManualScheduler scheduler;
@@ -593,16 +626,17 @@ void NTRIPManagerTest::_httpRetryAfterReachesManager()
     auto* connection = caster.waitForConnection(TestTimeout::shortMs());
     QVERIFY(connection && connection->peer);
     QVERIFY(connection->waitForRequest(TestTimeout::shortMs()).startsWith("GET /TEST HTTP/1.1"));
-    expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("NTRIP error:.*503")));
-    const QByteArray response = "HTTP/1.1 503 Error\r\nRetry-After: 17\r\nContent-Length: 0\r\n\r\n";
+    expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("NTRIP error:.*") + QString::fromLatin1(status.first(3))));
+    const QByteArray response = "HTTP/1.1 " + status + "\r\nRetry-After: 17\r\nContent-Length: 0\r\n\r\n";
     QCOMPARE(connection->write(response), response.size());
-    QTRY_COMPARE_WITH_TIMEOUT(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Reconnecting, TestTimeout::shortMs());
+    QTRY_VERIFY_WITH_TIMEOUT(manager.connectionStatus() != NTRIPManager::ConnectionStatus::Connecting, TestTimeout::shortMs());
     verifyExpectedLogMessage();
+    QCOMPARE(manager.connectionStatus(), retryable ? NTRIPManager::ConnectionStatus::Reconnecting : NTRIPManager::ConnectionStatus::Error);
     auto* retry = injectMockTransport(manager);
     QVERIFY(scheduler.advanceBy(std::chrono::seconds(17) - std::chrono::milliseconds(1)));
     QCOMPARE(retry->startCount, 0);
     QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(1)));
-    QCOMPARE(retry->startCount, 1);
+    QCOMPARE(retry->startCount, retryable ? 1 : 0);
 }
 
 void NTRIPManagerTest::_retryPublicationSuperseded()

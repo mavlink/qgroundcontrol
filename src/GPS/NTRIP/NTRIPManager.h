@@ -250,6 +250,7 @@ private:
     static constexpr std::chrono::milliseconds SETTINGS_DEBOUNCE{250};
     ExponentialBackoff _reconnectBackoff{std::chrono::seconds(1), 2, std::chrono::seconds(30), NTRIPFailure::MAX_RETRY_AFTER};
     QString _lastFailureDetail;  ///< The latest transport failure, for the give-up message.
+    bool _streamServed = false;
     bool _waitingForNetwork = false;
     bool _initialized = false;
     bool _shutdown = false;

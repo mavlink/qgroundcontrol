@@ -254,12 +254,20 @@ void NTRIPHttpDecoder::_lineReceived(Result& result, const QDateTime& utcNow)
         }
         if (_status.code >= 300) {
             const int status = _status.code;
+            if (status < 400) {
+                _fail(result, tr("Caster redirected the request (HTTP %1); check the caster address and mountpoint").arg(status), NTRIPError::RequestRejected);
+                return;
+            }
+            const bool missingMountpoint = _purpose == NTRIPHttpPurpose::Corrections && (status == 404 || status == 410);
             // clang-format off
             const auto code = status == 401                    ? NTRIPError::AuthFailed
+                              : missingMountpoint              ? NTRIPError::InvalidMountpoint
                               : status == 400 || status == 403 ? NTRIPError::RequestRejected
                                                                : NTRIPError::HttpError;
+            const QString detail = status == 401       ? tr("Authentication failed (401): check username and password")
+                                   : missingMountpoint ? tr("Mountpoint unavailable (HTTP %1); check the mountpoint name").arg(status)
+                                                       : tr("HTTP %1: %2").arg(status).arg(_status.reason);
             // clang-format on
-            const QString detail = status == 401 ? tr("Authentication failed (401): check username and password") : tr("HTTP %1: %2").arg(status).arg(_status.reason);
             _pendingFailure = NTRIPFailure{code, detail};
             if (_headers.values(QHttpHeaders::WellKnownHeader::RetryAfter).size() == 1) {
                 _pendingFailure->retryAfter = retryAfter(_headers, utcNow);
