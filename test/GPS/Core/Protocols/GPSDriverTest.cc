@@ -834,6 +834,7 @@ void GPSDriverTest::_satelliteExpiry()
     QVERIFY(!latest.inView);
     QCOMPARE(result.liveness, traffic);
     if (!positionTraffic) {
+        QVERIFY(!latest.used);
         QCOMPARE(result.updates, GPSReceiveUpdates{});
     }
     std::optional<GPSReadResult> readFailure;

@@ -526,11 +526,23 @@ void GPSDecodedDataTest::_satelliteUsageExpiryFallback()
     QCOMPARE(report.inView, std::optional<int>{3});
     QCOMPARE(report.used, std::optional<int>{9});
 
-    QVERIFY(!counts.expire(5'999'999));
+    // A newer view must not keep an older GGA usage count alive after the receiver goes silent.
+    QVERIFY(!counts.expire(5'499'999));
+    const auto staleUsage = counts.expire(5'500'000);
+    QVERIFY(staleUsage);
+    QCOMPARE(staleUsage->inView, std::optional<int>{3});
+    QVERIFY(!staleUsage->used);
+
+    // A fresh count survives expiry of the view until its own deadline.
+    counts.update(GPSDecodedSatelliteUsage{.timestampUs = 5'900'000, .usedCount = 7}, 5'900'000);
     const auto expired = counts.expire(6'000'000);
     QVERIFY(expired);
     QVERIFY(!expired->inView);
-    QCOMPARE(expired->used, std::optional<int>{9});
+    QCOMPARE(expired->used, std::optional<int>{7});
+    const auto silent = counts.expire(10'900'000);
+    QVERIFY(silent);
+    QVERIFY(!silent->used);
+    QVERIFY(!counts.expire(10'900'001));
 }
 
 UT_REGISTER_TEST_LIGHTWEIGHT(GPSDecodedDataTest, TestLabel::Unit)
