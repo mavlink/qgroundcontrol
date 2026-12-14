@@ -2,9 +2,11 @@
 
 #include <chrono>
 #include <memory>
+#include <string_view>
 
 #include <QtCore/QDateTime>
 #include <QtCore/QMetaEnum>
+#include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QScopeGuard>
 #include <QtPositioning/QGeoCoordinate>
@@ -278,13 +280,50 @@ void GPSManagerTest::_positionReceiverGivesGcsPosition()
     QVERIFY(scheduler.advanceBy(1s));
     QCOMPARE(corrections->state(), GPSCorrectionManager::State::Fresh);
 
+    // Read back the coordinates on the wire. Changing the caster's source must not change the GCS selection.
+    using Source = NTRIPGgaReporter::PositionSource;
+    NTRIPManager* const ntrip = manager.ntrip();
+    const QPointer<GPSTest::MockNTRIPTransport> caster = GPSTest::injectMockTransport(*ntrip, true);
+    auto stream = GPSTest::mockCasterConfiguration();
+    stream.connection.host = QStringLiteral("127.0.0.1");
+    stream.gga = {.source = Source::RTKReceiver, .interval = 1s};
+    ntrip->setConfiguration(stream);
+    const auto checkGga = [&](double expected) {
+        QVERIFY(caster);
+        caster->sentNmea.clear();
+        report();
+        QVERIFY(scheduler.advanceBy(1s));
+        QVERIFY(caster);
+        QCOMPARE(caster->startCount, 1);
+        if (qIsNaN(expected)) {
+            QVERIFY(caster->sentNmea.isEmpty());
+            QVERIFY(ntrip->ggaSource().isEmpty());
+            return;
+        }
+        QCOMPARE(caster->sentNmea.size(), 1);
+        const auto& wire = caster->sentNmea.first();
+        const auto sentence = NMEA::sentence(std::string_view(wire.constData(), wire.size()));
+        QVERIFY(sentence);
+        const auto fix = NMEA::gga(*sentence);
+        QVERIFY(fix);
+        QCOMPARE(fix->latitude, expected);
+        QCOMPARE(fix->longitude, 8.0);
+    };
+    checkGga(47.0);
+    QCOMPARE(latitude(), 49.0);
+    stream.gga.source = Source::GCSPosition;
+    ntrip->setConfiguration(stream);
+    checkGga(49.0);
+
     // The position receiver falls silent.
     reporting = false;
     run();
     QCOMPARE(latitude(), silent);
+    checkGga(silent);
     reporting = true;
     run();
     QCOMPARE(latitude(), 49.0);
+    checkGga(49.0);
 
     // Its connection is lost, and returns.
     expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("session ended")));
@@ -294,12 +333,13 @@ void GPSManagerTest::_positionReceiverGivesGcsPosition()
     reporting = false;
     report();
     QCOMPARE(latitude(), silent);
-    QVERIFY(scheduler.advanceBy(1s));
+    checkGga(silent);
     QCOMPARE(positionWorkers.count(), 2);
     positionWorkers.current()->ready();
     reporting = true;
     run();
     QCOMPARE(latitude(), 49.0);
+    checkGga(49.0);
     // Through all of it the base kept reporting, and its position was never the ground station's.
     QVERIFY2(!published.contains(47.0), "the base's antenna position was published");
 
@@ -311,6 +351,7 @@ void GPSManagerTest::_positionReceiverGivesGcsPosition()
     run();
     QCOMPARE(positionWorkers.count(), 2);
     QCOMPARE(latitude(), 47.0);
+    checkGga(47.0);
     QCOMPARE(positions->selectedSourceName(), PositionManager::tr("GNSS receiver"));
 }
 
