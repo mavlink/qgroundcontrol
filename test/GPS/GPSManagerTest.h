@@ -13,7 +13,7 @@ private slots:
     void _connectionPolling();
     void _vehicleGpsTracking();
     void _vehicleEstimateTracking();
-    void _groundStationGgaNeedsMeanSeaLevel_data();
-    void _groundStationGgaNeedsMeanSeaLevel();
+    void _groundStationGgaAltitude_data();
+    void _groundStationGgaAltitude();
     void _qmlServicesAvailableBeforeInit();
 };

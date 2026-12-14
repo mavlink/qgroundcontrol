@@ -12,7 +12,7 @@
 
 namespace {
 
-void applyNavigationEpoch(GPSDecodedPosition& report, const NMEA::NavigationEpoch& epoch)
+void applyNavigationEpoch(GPSDecodedPosition& report, const NMEA::NavigationEpoch& epoch, GPSDecodeContext& context)
 {
     report.navigation.latitudeDegrees = epoch.latitude;
     report.navigation.longitudeDegrees = epoch.longitude;
@@ -28,6 +28,7 @@ void applyNavigationEpoch(GPSDecodedPosition& report, const NMEA::NavigationEpoc
     report.navigation.speedMetersPerSecond = static_cast<float>(epoch.speedMetersPerSecond.value_or(NAN));
     report.navigation.courseRadians = epoch.courseDegrees ? static_cast<float>(*epoch.courseDegrees * GPSProtocolMath::DEG_TO_RAD) : NAN;
     report.velocityValid = epoch.speedMetersPerSecond || epoch.courseDegrees;
+    context.publishSatelliteUsage(report.navigation.satellitesUsed);
 }
 
 GPSDecodedSatellites satelliteReport(const NMEA::SatelliteSystem& system)
@@ -96,12 +97,12 @@ GPSReceiveUpdates GPSNMEAStream::_decodeStandard(std::string_view line, GPSDecod
         _position.navigation.satellitesUsed = used;
         context.publishSatelliteUsage(used);
         updates |= GPSReceiveUpdate::Position;
-    } else if (update && update->type == NMEA::NavigationUpdate::Type::Epoch && update->trigger == NMEA::NavigationUpdate::Trigger::Position && sentence->type() == "GGA") {
-        applyNavigationEpoch(_position, update->epoch);
-        context.publishSatelliteUsage(gpsSatellitesUsed(update->epoch.satellitesUsed));
-        updates |= GPSReceiveUpdate::Position;
-    } else if (update && update->type == NMEA::NavigationUpdate::Type::Epoch && update->trigger == NMEA::NavigationUpdate::Trigger::TimedMetadata) {
-        applyNavigationEpoch(_position, update->epoch);
+    } else if (update) {
+        if (update->preceding) {
+            applyNavigationEpoch(_position, *update->preceding, context);
+            context.publishPosition(_position);
+        }
+        applyNavigationEpoch(_position, update->epoch, context);
         updates |= GPSReceiveUpdate::Position;
     }
     return updates;
@@ -118,11 +119,7 @@ GPSReceiveUpdates GPSNMEAStream::_finishLine(GPSReceiveUpdates updates, GPSDecod
 
 void GPSNMEAStream::flush(GPSDecodeContext& context)
 {
-    const uint64_t now = context.nowUs();
-    if (const auto expired = _navigationAssembler.expireUntimedMetadata(now)) {
-        applyNavigationEpoch(_position, *expired);
-    }
-    _queueSatellites(_satelliteAssembler.flushDue(now));
+    _queueSatellites(_satelliteAssembler.flushDue(context.nowUs()));
     _publishSatellites(context);
 }
 

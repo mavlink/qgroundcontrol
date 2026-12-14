@@ -3,11 +3,12 @@
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <optional>
 
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
+#include <QtCore/QSet>
 #include <QtCore/QString>
-#include <QtCore/QVector>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQmlIntegration/QtQmlIntegration>
 
@@ -30,8 +31,8 @@ struct NTRIPRTCMFilterConfig
     QString whitelist;
     bool operator==(const NTRIPRTCMFilterConfig&) const = default;
 
-    /// The positive message IDs of the whitelist; entries that are not one are skipped.
-    [[nodiscard]] QVector<int> messageIds() const;
+    /// An empty set allows all IDs; an invalid filter allows none.
+    [[nodiscard]] std::optional<QSet<int>> messageIds() const;
 };
 
 /// Services an NTRIPManager uses, which must outlive it.
@@ -60,12 +61,13 @@ class NTRIPManager : public QObject
     Q_PROPERTY(NTRIPSourceTableController* sourceTableController READ sourceTableController CONSTANT FINAL)
     Q_PROPERTY(NTRIPConnectionStats*       connectionStats       READ connectionStats       CONSTANT FINAL)
 
-    Q_PROPERTY(ConnectionStatus connectionStatus     READ connectionStatus     NOTIFY connectionStatusChanged FINAL)
-    Q_PROPERTY(QString          statusMessage        READ statusMessage        NOTIFY statusMessageChanged    FINAL)
+    Q_PROPERTY(ConnectionStatus connectionStatus     READ connectionStatus     NOTIFY connectionStatusChanged   FINAL)
+    Q_PROPERTY(QString          statusMessage        READ statusMessage        NOTIFY statusMessageChanged      FINAL)
     /// Short connection state for compact views.
-    Q_PROPERTY(QString          connectionStatusText READ connectionStatusText NOTIFY connectionStatusChanged FINAL)
-    Q_PROPERTY(QString          securityWarning      READ securityWarning      NOTIFY securityWarningChanged  FINAL)
-    Q_PROPERTY(QString          ggaSource            READ ggaSource            NOTIFY ggaSourceChanged        FINAL)
+    Q_PROPERTY(QString          connectionStatusText READ connectionStatusText NOTIFY connectionStatusChanged   FINAL)
+    Q_PROPERTY(QString          securityWarning      READ securityWarning      NOTIFY securityWarningChanged    FINAL)
+    Q_PROPERTY(QString          ggaSource            READ ggaSource            NOTIFY ggaSourceChanged          FINAL)
+    Q_PROPERTY(QString          messageFilterError   READ messageFilterError   NOTIFY messageFilterErrorChanged FINAL)
     // clang-format on
 
     friend class NTRIPManagerTest;
@@ -115,8 +117,7 @@ public:
 
     /// Applies the configuration; call once the position providers are installed.
     void init();
-    /// Before init() the configuration is only stored. After it, stream changes apply after a short debounce, so
-    /// editing a field does not reconnect per keystroke, and GGA changes apply at once.
+    /// Connection changes are debounced after init(). GGA and routing filter changes apply without reconnecting.
     void setConfiguration(const Configuration& configuration);
 
     const Configuration& configuration() const { return _configuration; }
@@ -131,6 +132,8 @@ public:
     QString securityWarning() const;
 
     QString ggaSource() const { return _ggaReporter.currentSource(); }
+
+    QString messageFilterError() const { return _messageFilterError; }
 
     NTRIPSourceTableController* sourceTableController() { return &_sourceTableController; }
 
@@ -158,6 +161,7 @@ signals:
     void statusMessageChanged();
     void securityWarningChanged();
     void ggaSourceChanged();
+    void messageFilterErrorChanged();
     /// Retrying after an error turns the saved connection on.
     void enableRequested();
     /// The trusted self-signed caster certificate changed, or was forgotten (empty); the settings should store it.
@@ -218,6 +222,7 @@ private:
     void _onCertificatePinned(const QString& pin);
     void _setPinnedCertificate(const QString& pin);
     void _onCorrectionFrame(const RTCMDecodedFrame& frame);
+    void _refreshMessageFilterError();
     /// Brings the connection in line with the latest configuration.
     void _applyConfiguration();
 
@@ -241,15 +246,17 @@ private:
     const QPointer<GPSCorrectionManager> _correctionManager;
     const QPointer<QGCNetworkAvailabilityMonitor> _networkMonitor;
 
-    // Latest supplied configuration, and the one the current transport uses.
     Configuration _configuration;
-    Configuration _running;
+    NTRIPConnectionConfig _runningConnection;
+    std::optional<QSet<int>> _messageIds = QSet<int>{};
+    QString _messageFilterError;
 
     NTRIPSourceTableController _sourceTableController;
 
     static constexpr std::chrono::milliseconds SETTINGS_DEBOUNCE{250};
     ExponentialBackoff _reconnectBackoff{std::chrono::seconds(1), 2, std::chrono::seconds(30), NTRIPFailure::MAX_RETRY_AFTER};
     QString _lastFailureDetail;  ///< The latest transport failure, for the give-up message.
+    bool _streamServed = false;
     bool _waitingForNetwork = false;
     bool _initialized = false;
     bool _shutdown = false;

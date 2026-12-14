@@ -11,6 +11,7 @@ class GPSCorrectionsPanelTest : public UnitTest
 private slots:
     void _correctionsStatusShowsSelectedStream();
     void _ntripErrorActionRetries();
+    void _ntripFilterWarning();
     void _ntripConnectionActionIsIdempotent_data();
     void _ntripConnectionActionIsIdempotent();
     void _ntripMountpointLockedWhileActive();

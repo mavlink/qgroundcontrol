@@ -61,13 +61,15 @@ void NTRIPConnectionStats::recordMessage(int bytes, int messageId, qint64 receiv
     }
     _rateTracker.recordBytes(bytes);
     _messagesReceived++;
-    ++_messageCountsById[messageId];
+    auto& message = _messagesById[messageId];
+    ++message.count;
     const auto now = _now();
     const std::chrono::milliseconds receivedAt(receivedAtMs);
     if (receivedAt <= std::chrono::milliseconds::zero() || receivedAt > now) {
         qCWarning(NTRIPConnectionStatsLog) << "Invalid RTCM receipt timestamp:" << receivedAtMs;
     } else {
         _lastReceivedAt = (std::max) (_lastReceivedAt, receivedAt);
+        message.lastReceivedAt = (std::max) (message.lastReceivedAt, receivedAt);
     }
     // A stream that recovers shows it at once; the counters follow at the next second.
     if (_updateDataStale(now)) {
@@ -81,7 +83,7 @@ void NTRIPConnectionStats::reset()
     _messagesReceived = 0;
     _lastReceivedAt = std::chrono::milliseconds::zero();
     _startedAt = std::chrono::milliseconds::zero();
-    _messageCountsById.clear();
+    _messagesById.clear();
     _dataStale = false;
     emit statsChanged();
 }
@@ -89,10 +91,23 @@ void NTRIPConnectionStats::reset()
 QList<RTCMMessageCount> NTRIPConnectionStats::messageCountsById() const
 {
     QList<RTCMMessageCount> counts;
-    counts.reserve(_messageCountsById.size());
-    for (auto it = _messageCountsById.cbegin(); it != _messageCountsById.cend(); ++it) {
-        counts.append({it.key(), it.value()});
+    counts.reserve(_messagesById.size());
+    for (auto it = _messagesById.cbegin(); it != _messagesById.cend(); ++it) {
+        counts.append({it.key(), it->count});
     }
     std::ranges::sort(counts, {}, &RTCMMessageCount::messageId);
     return counts;
+}
+
+QList<int> NTRIPConnectionStats::recentMessageIds() const
+{
+    const auto now = _now();
+    QList<int> ids;
+    for (auto it = _messagesById.cbegin(); it != _messagesById.cend(); ++it) {
+        const auto age = MonotonicClock::age(it->lastReceivedAt, now);
+        if (age && *age < _staleAfter) {
+            ids.append(it.key());
+        }
+    }
+    return ids;
 }

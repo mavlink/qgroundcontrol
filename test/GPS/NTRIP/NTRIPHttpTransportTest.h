@@ -17,14 +17,10 @@ class NTRIPHttpTransportTest : public UnitTest
     static void _feed(NTRIPHttpTransport& transport, QByteArrayView bytes, qint64 receivedAtMs);
 
 private slots:
-    // RTCM framing and filtering
-    void _rtcmWhitelist_data();
-    void _rtcmWhitelist();
-    void _filterRejectsInvalidFrame_data();
-    void _filterRejectsInvalidFrame();
-    void _filterConfigurationUpdatesWithoutReconnect();
-    void _receiptTimesAndEvidence_data();
-    void _receiptTimesAndEvidence();
+    // RTCM framing
+    void _badCrcRecovery();
+    void _fragmentReceiptTimes_data();
+    void _fragmentReceiptTimes();
     void _icyPartialFrame_data();
     void _icyPartialFrame();
 
@@ -43,6 +39,8 @@ private slots:
     void _errorBodyEnds();
     void _validFrameWatchdog_data();
     void _validFrameWatchdog();
+    void _waitingForPosition_data();
+    void _waitingForPosition();
     void _silentStreamWatchdog();
 
     // Observers that stop or restart the transport

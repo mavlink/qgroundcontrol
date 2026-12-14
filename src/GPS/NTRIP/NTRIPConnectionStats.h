@@ -58,6 +58,7 @@ public:
     bool dataUsageHigh() const { return bytesReceived() > DATA_USAGE_WARNING_BYTES; }
 
     QList<RTCMMessageCount> messageCountsById() const;
+    QList<int> recentMessageIds() const;
 
 signals:
     void statsChanged();
@@ -76,5 +77,10 @@ private:
     /// Receipt times on the scheduler's clock; zero when unset.
     std::chrono::milliseconds _lastReceivedAt{0};
     std::chrono::milliseconds _startedAt{0};
-    QHash<int, quint32> _messageCountsById;
+    struct MessageStats
+    {
+        quint32 count = 0;
+        std::chrono::milliseconds lastReceivedAt{0};
+    };
+    QHash<int, MessageStats> _messagesById;
 };

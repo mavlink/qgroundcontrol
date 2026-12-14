@@ -25,13 +25,22 @@ Shows the NTRIP connection state with message and byte counters, the age of the 
 - **Mount Point** — the NTRIP mountpoint to connect to
 - **Browse** — fetch available mountpoints from the server and display them in a list with format, navigation system, country, bitrate, and distance information
 
+QGroundControl stops retrying if the caster redirects the request or cannot find the mountpoint.
+If the mountpoint previously delivered corrections, QGroundControl retries it in case it is temporarily offline.
+
 ## GGA Position Reporting
 
 Network RTK (VRS) casters need the rover position. Select the position QGC reports and how often.
+If latitude and longitude are valid but height above mean sea level is unknown, QGroundControl sends the position with an empty altitude field.
+The connection can wait for a position without reconnecting. After the first GGA, the caster has two minutes to start sending data.
+Once data arrives, the normal 30-second timeout for valid corrections applies.
 
 ## NTRIP Message Filter
 
-- **RTCM Message Filter** — whitelist of RTCM message types to forward from NTRIP (empty = forward all)
+- **RTCM Message Filter** — enter comma-separated IDs from 1 to 4095 (for example, `1005,1077,1087`), or leave blank to forward all NTRIP messages.
+
+An invalid filter stops NTRIP forwarding until corrected. If no recent messages match, the connection panel lists the IDs the caster is sending.
+The counters include all valid incoming messages. Changing the filter does not reconnect or affect local receivers or UDP input.
 
 ## UDP RTCM Input
 

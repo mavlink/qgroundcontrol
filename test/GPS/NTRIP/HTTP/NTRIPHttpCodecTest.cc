@@ -287,7 +287,10 @@ void NTRIPHttpCodecTest::_errorDiagnostics_data()
     QTest::newRow("close-delimited") << denied + "\r\n" + html << rejected << preview << 0;
     QTest::newRow("truncated-length") << denied + "Content-Length: 1000\r\n\r\n" + html << rejected << preview << 0;
     QTest::newRow("bad-request") << QByteArray("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n") << rejected << QStringLiteral("HTTP 400") << 0;
-    QTest::newRow("not-found") << QByteArray("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n") << http << QStringLiteral("HTTP 404") << 0;
+    const int missing = static_cast<int>(NTRIPError::InvalidMountpoint);
+    QTest::newRow("not-found") << QByteArray("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n") << missing << QStringLiteral("HTTP 404") << 0;
+    QTest::newRow("gone") << QByteArray("HTTP/1.1 410 Gone\r\nContent-Length: 0\r\n\r\n") << missing << QStringLiteral("HTTP 410") << 0;
+    QTest::newRow("redirect") << QByteArray("HTTP/1.1 307 Temporary Redirect\r\nLocation: /OTHER\r\n\r\n") << rejected << QStringLiteral("307") << 0;
     const QByteArray chunks = unavailable + "Transfer-Encoding: chunked\r\n\r\n" + QByteArray::number(html.size(), 16) + "\r\n" + html;
     QTest::newRow("chunked") << chunks + "\r\n0\r\n\r\n" << http << preview << 120000;
     QTest::newRow("malformed-error-chunk") << chunks + "!\n" << http << preview << 120000;
@@ -336,6 +339,14 @@ void NTRIPHttpCodecTest::_errorDiagnostics()
             QVERIFY(failure->detail.size() - separator - 3 <= NTRIPHttpDecoder::MAX_ERROR_PREVIEW_CHARS);
         }
     }
+}
+
+void NTRIPHttpCodecTest::_missingSourceTable()
+{
+    NTRIPHttpDecoder decoder(NTRIPHttpPurpose::SourceTable);
+    const auto result = decoder.feed("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n", {});
+    QVERIFY(result.failure);
+    QCOMPARE(result.failure->code, NTRIPError::HttpError);
 }
 
 void NTRIPHttpCodecTest::_errorBodyBounds()

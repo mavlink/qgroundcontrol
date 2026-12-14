@@ -137,7 +137,7 @@ void GPSCorrectionManagerTest::_sourcesShareForwarder()
     settings->correctionSource()->setRawValue(GPSCorrectionSettings::Ntrip);
     ntripSettings->ntripServerConnectEnabled()->setRawValue(true);
     QTRY_COMPARE_WITH_TIMEOUT(stream->startCount, 1, TestTimeout::mediumMs());
-    stream->simulateRtcmData(frame, 1077);
+    stream->simulateRtcmData(frame);
     expected += frame.size();
     QTRY_COMPARE_WITH_TIMEOUT(corrections.vehicleBytesSubmitted(), expected, TestTimeout::mediumMs());
     ntripSettings->ntripServerConnectEnabled()->setRawValue(false);

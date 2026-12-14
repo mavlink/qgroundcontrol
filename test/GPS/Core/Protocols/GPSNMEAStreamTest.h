@@ -13,8 +13,16 @@ private slots:
     void _limitsReceiveToSatelliteDeadline();
     void _vdopEpoch_data();
     void _vdopEpoch();
-    void _vdopReceiptIsNotRenewed();
-    void _unassociatedGsa_data();
+    void _gsaHdopFallback();
+    void _lateNavigationFields();
+    void _missingFollower();
+    void _allFollowersMissing();
+    void _duplicateTalkers();
+    void _duplicateAccuracyTalkers_data();
+    void _duplicateAccuracyTalkers();
+    void _lossWhileWaiting();
+    void _sameTimeRecovery_data();
+    void _sameTimeRecovery();
     void _unassociatedGsa();
     void _boundedFields_data();
     void _boundedFields();

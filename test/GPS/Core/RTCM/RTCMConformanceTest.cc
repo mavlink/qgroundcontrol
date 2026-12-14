@@ -4,7 +4,6 @@
 #include <span>
 
 #include <QtCore/QByteArray>
-#include <QtCore/QEvent>
 #include <QtCore/QList>
 
 #include "Checksums.h"
@@ -162,7 +161,6 @@ void RTCMConformanceTest::_sharedCorpus()
             int resultCount = 0;
             for (auto decoded = decoder.addByte(byte, 1000 + chunkIndex * chunkIntervalMs); decoded; decoded = decoder.nextFrame()) {
                 QVERIFY(++resultCount <= RTCMFramer::MAX_FRAME_SIZE);
-                QVERIFY(!decoded->filtered);
                 if (decoded->valid) {
                     decodedFrames.append(decoded->data);
                     decodedIds.append(decoded->messageId);
@@ -254,44 +252,6 @@ void RTCMConformanceTest::_frameFields()
     QVERIFY(!framer.valid());
 }
 
-void RTCMConformanceTest::_fragmentReceiptAndFiltering()
-{
-    RTCMFrameDecoder decoder;
-    decoder.setWhitelist({1077, 1077});
-    QVERIFY(!decoder.addByte(RTCMFramer::PREAMBLE, 500));
-    const auto rejected = decoder.addByte(0x04, 500);
-    QVERIFY(rejected && !rejected->valid && !rejected->filtered);
-    QVERIFY(!decoder.nextFrame());
-    for (const char byte : SHORT_FRAME.first(4)) {
-        QVERIFY(!decoder.addByte(static_cast<uint8_t>(byte), 1000));
-    }
-    std::optional<RTCMDecodedFrame> decoded;
-    for (const char byte : SHORT_FRAME.sliced(4)) {
-        decoded = decoder.addByte(static_cast<uint8_t>(byte), 8000);
-    }
-    QVERIFY(decoded && decoded->valid && decoded->filtered);
-    QCOMPARE(decoded->messageId, 1005);
-    QCOMPARE(decoded->receivedAtMs, qint64(1000));
-    QCOMPARE(decoded->data, SHORT_FRAME);
-    for (const char byte : LONG_FRAME) {
-        decoded = decoder.addByte(static_cast<uint8_t>(byte), 8500);
-    }
-    QVERIFY(decoded && decoded->valid && !decoded->filtered);
-    QCOMPARE(decoded->messageId, 1077);
-    decoder.reset();
-    for (const char byte : SHORT_FRAME) {
-        decoded = decoder.addByte(static_cast<uint8_t>(byte), 9000);
-    }
-    QVERIFY(decoded && decoded->valid && decoded->filtered);
-    QCOMPARE(decoded->receivedAtMs, qint64(9000));
-    decoder.setWhitelist({});
-    for (const char byte : SHORT_FRAME) {
-        decoded = decoder.addByte(static_cast<uint8_t>(byte), 10000);
-    }
-    QVERIFY(decoded && decoded->valid && !decoded->filtered);
-    QCOMPARE(decoded->receivedAtMs, qint64(10000));
-}
-
 void RTCMConformanceTest::_repeatedMalformedPreambles()
 {
     RTCMFrameDecoder decoder;
@@ -302,7 +262,6 @@ void RTCMConformanceTest::_repeatedMalformedPreambles()
         } else {
             QVERIFY(result);
             QVERIFY(!result->valid);
-            QVERIFY(!result->filtered);
             QCOMPARE(result->data, QByteArray::fromHex("d3d3"));
             QCOMPARE(result->receivedAtMs, index + 999);
         }
@@ -315,22 +274,6 @@ void RTCMConformanceTest::_repeatedMalformedPreambles()
     }
     QVERIFY(result && result->valid);
     QCOMPARE(result->receivedAtMs, qint64(9000));
-}
-
-void RTCMConformanceTest::_queuedResultDelivery()
-{
-    QObject receiver;
-    std::optional<RTCMDecodedFrame> received;
-    connect(this, &RTCMConformanceTest::decoded, &receiver, [&received](const RTCMDecodedFrame& result) { received = result; }, Qt::QueuedConnection);
-    emit decoded({SHORT_FRAME, 1005, 1234, true, true});
-    QVERIFY(!received);
-    QCoreApplication::sendPostedEvents(&receiver, QEvent::MetaCall);
-    QVERIFY(received);
-    QCOMPARE(received->data, SHORT_FRAME);
-    QCOMPARE(received->messageId, 1005);
-    QCOMPARE(received->receivedAtMs, qint64(1234));
-    QVERIFY(received->valid);
-    QVERIFY(received->filtered);
 }
 
 UT_REGISTER_TEST_LIGHTWEIGHT(RTCMConformanceTest, TestLabel::Unit)

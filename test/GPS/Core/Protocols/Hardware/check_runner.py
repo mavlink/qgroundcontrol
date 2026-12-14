@@ -119,9 +119,14 @@ def check_record_and_replay(binary: str) -> None:
     capture = fixtures / "synthetic-gga.nmea"
     report = run(binary, ["--replay", str(capture), *passive], 0)
     assert report["evidence_origin"] == "recording" and report["outcome"] == "replayed", report
-    assert (
-        report["positions"]["messages"] > 0 and report["positions"]["fix_types"]["rtk-fixed"] == 1
-    )
+    # All talkers in this fixture report the same time. Only the first one's position is published.
+    assert report["positions"]["fix_types"] == {"3d": 1, "none": 2}, report
+    with TemporaryDirectory(prefix="gps-fix-", dir=Path.cwd()) as directory:
+        fixed_gga = Path(directory) / "fixed.nmea"
+        sentences = capture.read_bytes().splitlines(keepends=True)
+        fixed_gga.write_bytes(next(line for line in sentences if line.startswith(b"$GAGGA,")))
+        report = run(binary, ["--replay", str(fixed_gga), *passive], 0)
+    assert report["positions"]["fix_types"]["rtk-fixed"] == 1, report
     # Summaries only: no coordinate field, and none of the synthetic fixes' coordinates.
     assert "latitude" not in json.dumps(report) and "longitude" not in json.dumps(report), report
     assert not {12.5, -12.5, 45.25, -45.25} & set(numbers(report)), report
