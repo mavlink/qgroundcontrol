@@ -265,15 +265,14 @@ void RTCMMAVLinkVehicleTest::_settingSelectsVehicles()
     // One frame is one GPS_RTCM_DATA message. The bytes admitted give the number of links it went to, and the
     // messages each vehicle received tell which.
     const auto frame = GPSTest::rtcmMessage(1077);
-    quint64 admitted = 0;
     int toFirst = 0;
     int toSecond = 0;
     const auto frameReaches = [&](bool reachesFirst, bool reachesSecond) {
         source->submit(frame, GPSTest::nowMs());
-        admitted += (int(reachesFirst) + int(reachesSecond)) * frame.size();
         toFirst += reachesFirst;
         toSecond += reachesSecond;
-        return corrections.vehicleBytesSubmitted() == admitted &&
+        const auto frames = static_cast<quint64>(toFirst + toSecond);
+        return corrections.completeFrames() == frames && corrections.incompleteFrames() == 0 && corrections.vehicleBytesSubmitted() == frames * frame.size() &&
             QTest::qWaitFor(
                    [&]() {
                        return firstLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_GPS_RTCM_DATA) == toFirst &&
@@ -324,13 +323,22 @@ void RTCMMAVLinkVehicleTest::_settingSelectsVehicles()
     second->gpsFactGroup()->handleMessage(second, GPSTest::gpsRawMessage({.fixType = GPS_FIX_TYPE_RTK_FLOAT}));
     const auto routes = corrections.rtcmMavlink()->outputs();
     QCOMPARE(routes.size(), 2);
-    QCOMPARE(routes[0].vehicles, QList<Fix>({{.id = firstId, .rtkFix = false}}));
-    QCOMPARE(routes[1].vehicles, QList<Fix>({{.id = secondId, .rtkFix = true}}));
+    const auto verifyRecipients = [firstId, secondId](const QList<Fix>& recipients) {
+        QCOMPARE(recipients.size(), 2);
+        QVERIFY(recipients.contains({.id = firstId, .rtkFix = false}));
+        QVERIFY(recipients.contains({.id = secondId, .rtkFix = true}));
+    };
+    QCOMPARE(routes.first().vehicles.size(), 1);
+    verifyRecipients(routes.first().vehicles + routes.last().vehicles);
     vehicles->setActiveVehicle(first);
     QTRY_COMPARE_WITH_TIMEOUT(vehicles->activeVehicle(), first, TestTimeout::mediumMs());
 
     second->vehicleLinkManager()->setPrimaryLinkByName(firstLink->linkConfiguration()->name());
     QCOMPARE(second->vehicleLinkManager()->primaryLink().lock().get(), firstLink);
+    second->gpsFactGroup()->handleMessage(second, GPSTest::gpsRawMessage({.fixType = GPS_FIX_TYPE_RTK_FLOAT}));
+    const auto sharedRoutes = corrections.rtcmMavlink()->outputs();
+    QCOMPARE(sharedRoutes.size(), 1);
+    verifyRecipients(sharedRoutes.first().vehicles);
     QVERIFY(frameReaches(true, false));
     QVERIFY(!shared->isVisible());
 }

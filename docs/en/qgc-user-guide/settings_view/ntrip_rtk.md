@@ -11,6 +11,7 @@ The NTRIP panel counts incoming messages separately, before filtering.
 
 **Constellations** lists satellite systems with observations in the selected stream during the last 30 seconds.
 For RTCM multiple signal messages (MSM), each number counts satellites with signals in the latest observation epoch. Older observations show the system name alone.
+QGC excludes empty or incomplete observations from these counts.
 
 After 30 seconds of continuous corrections, QGC warns if the stream has no recent observations or has never provided a valid base position (1005 or 1006).
 For GLONASS observations, QGC also checks for code-phase biases (1230).
@@ -24,8 +25,10 @@ Check **Vehicle fix** to see what each vehicle reports. A vehicle can receive da
 When available, **RTK Baseline** and **RTK Correction Rate** show the values reported by that vehicle.
 
 If a selected vehicle reports RTK float or fixed when QGC queues a complete frame to its link, QGC warns once when the stream has been stale for another 10 seconds (about 15 seconds since the last frame).
-The warning lists the affected vehicles that are still selected and connected. With speech enabled, QGC also announces the interruption and when corrections resume.
-A resumed stream does not confirm that the vehicle has regained an RTK fix.
+The warning lists the affected vehicles that are still selected and connected. QGC tracks the last complete frame for each vehicle separately.
+Fresh input restarts the timer even if a link rejects a frame. Turning off the source cancels a pending warning. QGC keeps monitoring during receiver failures and NTRIP retries.
+With speech enabled, QGC announces the interruption. It announces recovery once it queues a complete frame for each affected vehicle still selected and connected.
+Check **Vehicle fix** to confirm that a vehicle has regained an RTK fix.
 
 **Base latitude** and **Base longitude** appear when the selected stream delivers a valid RTCM 1005 or 1006 message.
 **Base distance from GCS** uses the current ground station position and your configured distance units.

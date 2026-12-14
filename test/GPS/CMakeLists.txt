@@ -26,6 +26,8 @@ target_include_directories(QGCUnitTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_sources(
     QGCUnitTests
     PRIVATE
+        Corrections/Support/CorrectionFixture.h
+        Corrections/Support/ScriptedCorrectionLink.h
         NTRIP/Support/CasterSession.h
         NTRIP/Support/MockNTRIPTransport.h
         NTRIP/Support/NTRIPTestHelpers.h

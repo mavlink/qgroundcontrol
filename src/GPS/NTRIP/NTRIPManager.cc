@@ -458,6 +458,9 @@ void NTRIPManager::_openSession()
 
     const auto connection = _configuration.connection;
 
+    if (_correctionSource && connection == _runningConnection) {
+        _correctionSource->markInterrupted();
+    }
     _correctionSource.reset();
     if (_correctionManager) {
         _correctionSource = _correctionManager->openSource(GPSCorrectionSettings::Ntrip, correctionSourceInstance(connection));

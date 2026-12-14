@@ -10,6 +10,7 @@
 #include <QtQuick/QQuickItem>
 #include <QtQuickTest/quicktest.h>
 
+#include "Corrections/Support/CorrectionFixture.h"
 #include "Fact.h"
 #include "Fixtures/RAIIFixtures.h"
 #include "GPSCorrectionManager.h"
@@ -187,16 +188,9 @@ void GPSIndicatorTest::_pageCorrectionsFitWidth_data()
 void GPSIndicatorTest::_pageCorrectionsFitWidth()
 {
     QFETCH(int, width);
-    ManualScheduler scheduler;
-    GPSCorrectionManager corrections(nullptr, &scheduler);
-    QList<QByteArray> sent;
-    captureVehicleFrames(corrections, sent);
-    const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, QStringLiteral("caster/MOUNT"));
-    source->submit(rtcmStation1005(), scheduler.nowMs());
-    for (const auto id : {1077, 1087, 1097, 1127}) {
-        source->submit(rtcmMsmFrame(id, 12), scheduler.nowMs());
-    }
-    QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(100)));
+    CorrectionFixture fixture;
+    auto& corrections = fixture.corrections;
+    QVERIFY(fixture.streamFor(std::chrono::seconds(1), {{1077, 12}, {1087, 12}, {1097, 12}, {1127, 12}, {1117, 12}, {1107, 12}, {1137, 12}}, {rtcmStation1005()}));
     QVERIFY(corrections.basePosition().isValid());
 
     GPSTest::QmlWindowFixture window(width, 800);

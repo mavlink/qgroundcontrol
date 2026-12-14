@@ -37,6 +37,7 @@ private slots:
     void _reconnectGivesUpAfterAttemptCeiling();
     void _reconnectCancelStopsTimer();
     void _reconnectBackoffResetsOnCorrections();
+    void _correctionLossDuringRetry();
     void _reconnectWaitsForNetworkAtFailure();
     void _reconnectWaitsWhenNetworkLostDuringBackoff();
     void _loopbackCasterBypassesNetworkGate_data();

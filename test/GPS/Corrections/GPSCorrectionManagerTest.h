@@ -15,6 +15,9 @@ class GPSCorrectionManagerTest : public UnitTest
 
 private slots:
     void _describesWhatTheStreamCarries();
+    void _partialDeliveryAndRecovery();
+    void _freshInputRestartsHoldOff();
+    void _closingSourceDisarmsAlerts();
     void _lossFollowsQueuedFrames();
     void _noVehicleOutputFollowsSelection();
     void _tellsUserWhenVehiclesLoseCorrections();

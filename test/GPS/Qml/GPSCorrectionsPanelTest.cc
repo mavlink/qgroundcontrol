@@ -10,6 +10,7 @@
 #include <QtQuickTest/quicktest.h>
 #include <QtTest/QSignalSpy>
 
+#include "Corrections/Support/CorrectionFixture.h"
 #include "Fact.h"
 #include "Fixtures/RAIIFixtures.h"
 #include "GPSCorrectionManager.h"
@@ -69,10 +70,8 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsVehicles()
     QVERIFY(gps && second.gpsFactGroup());
     gps->setLiveUpdates(true);
     second.gpsFactGroup()->setLiveUpdates(true);
-    ManualScheduler scheduler;
-    GPSCorrectionManager corrections(nullptr, &scheduler);
-    QList<QByteArray> sent;
-    GPSTest::captureVehicleFrames(corrections, sent);
+    GPSTest::CorrectionFixture fixture(GPSCorrectionSettings::Udp);
+    auto& corrections = fixture.corrections;
     QmlObjectListModel vehicles;
     GPSTest::QmlEngine engine;
     std::unique_ptr<QObject> status =
@@ -96,16 +95,15 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsVehicles()
     QVERIFY(rows("correctionsVehicleFix").isEmpty());
 
     // The corrections queued to vehicle links are counted whatever source they come from.
-    const auto udp = corrections.openSource(GPSCorrectionSettings::Udp, QStringLiteral("192.0.2.1"));
     const QByteArray frame = GPSTest::rtcmMsmFrame(1077, 8);
-    udp->submit(frame, scheduler.nowMs());
+    fixture.submit(frame);
     QCOMPARE(corrections.vehicleBytesSubmitted(), quint64(frame.size()));
     QCOMPARE(rowTexts("correctionsQueuedToVehicles"), QStringList{QStringLiteral("Queued to vehicle links: %1").arg(QGC::bigSizeToString(frame.size()))});
 
     auto* stats = status->findChild<QQuickItem*>(QStringLiteral("correctionsLinkFrames"));
     QVERIFY(stats && !stats->isVisible());
-    corrections.rtcmMavlink()->setOutputProvider([] { return QList<RTCMMAVLink::Output>{{.send = [](const GPSRTCMPacket&) { return false; }}}; });
-    udp->submit(frame, scheduler.nowMs());
+    fixture.links.first().rejectAt = 1;
+    fixture.submit(frame);
     QVERIFY(stats->isVisible());
     QCOMPARE(stats->property("labelText").toString(), QStringLiteral("1 complete, 1 incomplete"));
     QCOMPARE(corrections.vehicleBytesSubmitted(), quint64(frame.size()));
@@ -155,7 +153,6 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsSelectedStream()
 {
     ManualScheduler scheduler;
     GPSCorrectionManager corrections(nullptr, &scheduler);
-    const auto advanceHealthSample = [&scheduler] { return scheduler.advanceBy(std::chrono::seconds(1)); };
     GPSTest::QmlEngine engine;
     std::unique_ptr<QObject> status =
         engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")), {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}});
@@ -171,9 +168,9 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsSelectedStream()
     // A stream is listed once it delivers corrections.
     auto ntrip = corrections.openSource(GPSCorrectionSettings::Ntrip, instance);
     const auto frame = GPSTest::rtcmMessage(1005, 20);
-    QVERIFY(advanceHealthSample());
+    QVERIFY(GPSTest::advanceTick(scheduler));
     ntrip->submit(frame, scheduler.nowMs());
-    QVERIFY(advanceHealthSample());
+    QVERIFY(GPSTest::advanceTick(scheduler));
     QCOMPARE(corrections.selectedStream().source, static_cast<int>(GPSCorrectionSettings::Ntrip));
     QCOMPARE(corrections.selectedBytesPerSecond(), quint64(frame.size()));
     QCOMPARE(source->property("labelText").toString(), GPSCorrectionManager::sourceName(static_cast<int>(GPSCorrectionSettings::Ntrip)));
@@ -183,7 +180,7 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsSelectedStream()
     QCOMPARE(rate->property("labelText").toString(), QStringLiteral("%1/s").arg(QGC::bigSizeToString(frame.size())));
 
     ntrip.reset();
-    QVERIFY(advanceHealthSample());
+    QVERIFY(GPSTest::advanceTick(scheduler));
     QCOMPARE(corrections.state(), GPSCorrectionManager::State::Inactive);
     QCOMPARE(corrections.selectedBytesPerSecond(), 0ULL);
     QCOMPARE(source->property("labelText").toString(), QStringLiteral("None"));
@@ -213,17 +210,17 @@ void GPSCorrectionsPanelTest::_selectedMessageRates()
     const auto submit = [&](int id) { udp->submit(rtcmMessage(id), scheduler.nowMs()); };
     submit(1077);
     submit(1005);
-    QVERIFY(scheduler.advanceBy(100ms));
+    QVERIFY(GPSTest::advanceDiagnostics(scheduler));
     QVERIFY(types->isVisible());
     QCOMPARE(texts(), (QStringList{QStringLiteral(u"1005 \u00d7 1"), QStringLiteral(u"1077 \u00d7 1")}));
     const auto initial = chips();
     for (int i = 0; i < 10; ++i) {
-        QVERIFY(scheduler.advanceBy(100ms));
+        QVERIFY(GPSTest::advanceDiagnostics(scheduler));
         submit(1077);
-        QVERIFY(scheduler.advanceBy(100ms));
+        QVERIFY(GPSTest::advanceDiagnostics(scheduler));
     }
     submit(1005);
-    QVERIFY(scheduler.advanceBy(100ms));
+    QVERIFY(GPSTest::advanceDiagnostics(scheduler));
     QCOMPARE(chips(), initial);
     QCOMPARE(texts(), (QStringList{QStringLiteral(u"1005 \u00d7 2, every 2 s"), QStringLiteral(u"1077 \u00d7 11, 5 Hz")}));
 
@@ -256,13 +253,13 @@ void GPSCorrectionsPanelTest::_selectedBaseStation()
     const auto ntrip = corrections.openSource(GPSCorrectionSettings::Ntrip, QStringLiteral("caster/MOUNT"));
     const auto observations = rtcmMessage(1077);
     ntrip->submit(observations, scheduler.nowMs());
-    QVERIFY(scheduler.advanceBy(100ms));
+    QVERIFY(GPSTest::advanceDiagnostics(scheduler));
     QVERIFY(!latitude->isVisible() && !longitude->isVisible() && !distance->isVisible());
 
     const auto frame = rtcmStation1005();
     const auto replacement = rtcmStation1006();
     ntrip->submit(frame, scheduler.nowMs());
-    QVERIFY(scheduler.advanceBy(100ms));
+    QVERIFY(GPSTest::advanceDiagnostics(scheduler));
     QVERIFY(latitude->isVisible() && longitude->isVisible());
     QCOMPARE(latitude->property("labelText").toString(), QStringLiteral("32.0658325"));
     QCOMPARE(longitude->property("labelText").toString(), QStringLiteral("34.7738190"));
@@ -271,7 +268,7 @@ void GPSCorrectionsPanelTest::_selectedBaseStation()
     QVERIFY(qAbs(base.altitude() - 72.1342) < 0.001);
     ntrip->submit(frame, scheduler.nowMs());
     ntrip->submit(replacement, scheduler.nowMs() - 1);
-    QVERIFY(scheduler.advanceBy(100ms));
+    QVERIFY(GPSTest::advanceDiagnostics(scheduler));
     QCOMPARE(changes.size(), 1);
     QCOMPARE(corrections.basePosition(), base);
     const auto gcs = base.atDistanceAndAzimuth(2500, 90);
@@ -283,7 +280,7 @@ void GPSCorrectionsPanelTest::_selectedBaseStation()
     units->setRawValue(UnitsSettings::HorizontalDistanceUnitsMeters);
 
     ntrip->submit(replacement, scheduler.nowMs());
-    QVERIFY(scheduler.advanceBy(100ms));
+    QVERIFY(GPSTest::advanceDiagnostics(scheduler));
     QCOMPARE(changes.size(), 2);
     QCOMPARE(latitude->property("labelText").toString(), QStringLiteral("-33.8688197"));
     QCOMPARE(longitude->property("labelText").toString(), QStringLiteral("151.2092955"));
@@ -297,10 +294,10 @@ void GPSCorrectionsPanelTest::_selectedBaseStation()
     QVERIFY(scheduler.advanceBy(GPSCorrectionSelector::SWITCH_HOLD_DOWN));
     QVERIFY(distance->isVisible());
     local->submit(observations, scheduler.nowMs());
-    QVERIFY(scheduler.advanceBy(100ms));
+    QVERIFY(GPSTest::advanceDiagnostics(scheduler));
     QVERIFY(!distance->isVisible());
     local->submit(frame, scheduler.nowMs());
-    QVERIFY(scheduler.advanceBy(100ms));
+    QVERIFY(GPSTest::advanceDiagnostics(scheduler));
     QVERIFY(distance->isVisible());
     QVERIFY(scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT + 1s));
     QVERIFY(!distance->isVisible());
@@ -331,7 +328,7 @@ void GPSCorrectionsPanelTest::_sameEndpointLosesBasePosition()
     // Offset the last receipt so its expiry falls between the periodic one-second refreshes.
     QVERIFY(scheduler.advanceBy(250ms));
     source->submit(rtcmStation1005(), scheduler.nowMs());
-    QVERIFY(scheduler.advanceBy(100ms));
+    QVERIFY(GPSTest::advanceDiagnostics(scheduler));
     QVERIFY(distance->isVisible());
     if (reconnect) {
         source.reset();
@@ -341,7 +338,7 @@ void GPSCorrectionsPanelTest::_sameEndpointLosesBasePosition()
         QVERIFY(distance->isVisible());
     }
     source->submit(rtcmMessage(1077), scheduler.nowMs());
-    QVERIFY(scheduler.advanceBy(100ms));
+    QVERIFY(GPSTest::advanceDiagnostics(scheduler));
     QCOMPARE(corrections.state(), GPSCorrectionManager::State::Fresh);
     QVERIFY(!corrections.basePosition().isValid());
     QVERIFY(!distance->isVisible());
@@ -567,8 +564,8 @@ void GPSCorrectionsPanelTest::_ntripMountpointButtonsAligned()
 void GPSCorrectionsPanelTest::_correctionsStatusShowsStreamContent()
 {
     using namespace std::chrono_literals;
-    ManualScheduler scheduler;
-    GPSCorrectionManager corrections(nullptr, &scheduler);
+    GPSTest::CorrectionFixture fixture;
+    auto& corrections = fixture.corrections;
     GPSTest::QmlEngine engine;
     std::unique_ptr<QObject> status =
         engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")), {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}});
@@ -580,31 +577,27 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsStreamContent()
     QVERIFY(!warning->property("visible").toBool());
 
     // The constellations of the stream's observations, with the satellites of each.
-    const auto ntrip = corrections.openSource(GPSCorrectionSettings::Ntrip, QStringLiteral("caster/MOUNT"));
-    quint32 epoch = 0;
-    const auto observations = [&]() {
-        ++epoch;
-        ntrip->submit(GPSTest::rtcmMsmFrame(1077, 9, epoch), scheduler.nowMs());
-        ntrip->submit(GPSTest::rtcmMsmFrame(1097, 7, epoch), scheduler.nowMs());
-        return scheduler.advanceBy(1s);
-    };
-    QVERIFY(observations());
+    const QList<GPSTest::CorrectionFixture::Observation> observations{{1137, 1}, {1107, 2}, {1117, 3}, {1127, 4}, {1097, 7}, {1087, 6}, {1077, 9}};
+    const auto window = std::chrono::duration_cast<std::chrono::seconds>(RTCMStreamContent::WINDOW);
+    QVERIFY(fixture.streamFor(1s, observations));
     QVERIFY(content->property("visible").toBool());
     QCOMPARE(content->property("label").toString(), QStringLiteral("Constellations"));
-    QCOMPARE(content->property("labelText").toString(), QStringLiteral(u"GPS\u00a09, Galileo\u00a07"));
+    QCOMPARE(content->property("labelText").toString(), QStringLiteral(u"GPS\u00a09, GLONASS\u00a06, Galileo\u00a07, BeiDou\u00a04, QZSS\u00a03, SBAS\u00a02, NavIC\u00a01"));
     QVERIFY(!warning->property("visible").toBool());
 
     // A stream that never tells where its base station is gets a warning.
-    while (corrections.streamWarning().isEmpty() && epoch < 60) {
-        QVERIFY(observations());
-    }
+    QVERIFY(fixture.streamFor(window, observations));
     QVERIFY(warning->property("visible").toBool());
     QCOMPARE(warning->property("text").toString(), corrections.streamWarning());
     QVERIFY(warning->property("text").toString().contains(QStringLiteral("1005 or 1006")));
     QVERIFY(warning->property("warning").toBool());
 
+    QVERIFY(fixture.streamFor(window, {}, {GPSTest::rtcmStation1005()}));
+    QVERIFY(!content->property("visible").toBool());
+    QVERIFY(warning->property("text").toString().contains(QStringLiteral("no satellite observations")));
+
     // Nothing is said of a stream that is no longer selected.
-    QVERIFY(scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT + 1s));
+    QVERIFY(fixture.scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT + 1s));
     QVERIFY(!content->property("visible").toBool());
     QVERIFY(!warning->property("visible").toBool());
 }

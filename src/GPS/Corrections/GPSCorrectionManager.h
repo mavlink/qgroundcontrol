@@ -32,6 +32,9 @@ public:
     ~GPSCorrectionSourceHandle();
     Q_DISABLE_COPY_MOVE(GPSCorrectionSourceHandle)
 
+    /// Keep monitoring for loss when a failed connection releases the source for a retry.
+    void markInterrupted() { _interrupted = true; }
+
     /// Offers one valid RTCM frame of the source's stream, received at @a receivedAtMs on the scheduler's clock. Fresh
     /// frames of the selected stream go to vehicles and UDP forwarding. A non-empty @a instance names the frame's
     /// stream instead, for a source that names streams per frame.
@@ -44,6 +47,7 @@ private:
     const QPointer<GPSCorrectionManager> _manager;
     const GPSCorrectionSettings::CorrectionSource _source;
     const QString _instance;
+    bool _interrupted = false;
 };
 
 /// Owns the shared MAVLink sequence domain and the UDP correction input and output for all GPS sources. The selected
@@ -204,7 +208,7 @@ private:
 
     /// See GPSCorrectionSelector::beginSource(); each source calls _endSource() before it is replaced or stops.
     void _beginSource(GPSCorrectionSettings::CorrectionSource source);
-    void _endSource(GPSCorrectionSettings::CorrectionSource source);
+    void _endSource(GPSCorrectionSettings::CorrectionSource source, bool interrupted);
     /// See GPSCorrectionSelector::submit(); a selected frame goes to vehicles and UDP forwarding.
     void _submit(GPSCorrectionSettings::CorrectionSource source, const QString& instance, const QByteArray& data, qint64 receivedAtMs);
     void _forwardToUdpOutput(const QByteArray& data);
@@ -220,8 +224,8 @@ private:
     static QString _constellationName(GPSConstellation constellation);
     void _refreshStreamContent(qint64 now);
     void _scheduleRefresh();
-    void _alertOnLoss();
-    void _refresh();
+    void _alertOnLoss(const QList<RTCMMAVLink::Output>& outputs, qint64 now);
+    void _refresh(bool tick = false);
 
     RuntimeScheduler* const _scheduler;
     ScheduledTask _refreshTask;
@@ -235,7 +239,7 @@ private:
     UdpForwarder _udpOutput{this};
     const Alerts _alerts;
     GPSCorrectionLossAlert _lossAlert;
-    QList<RTCMMAVLink::VehicleFix> _lastRecipients;
+    GPSCorrectionSettings::CorrectionSource _alertSource = GPSCorrectionSettings::HighestPriority;
     bool _noVehicleOutput = false;
     quint64 _completeFrames = 0;
     quint64 _incompleteFrames = 0;

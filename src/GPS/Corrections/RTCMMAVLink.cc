@@ -4,6 +4,8 @@
 #include <memory>
 #include <utility>
 
+#include <QtCore/QHash>
+
 #include "LinkConfiguration.h"
 #include "LinkInterface.h"
 #include "MAVLinkLib.h"
@@ -56,7 +58,7 @@ auto makeOutput(const std::shared_ptr<LinkInterface>& link)
 
 QList<RTCMMAVLink::Output> correctionOutputs(GPSCorrectionSettings::CorrectionVehicles selection)
 {
-    QList<std::shared_ptr<LinkInterface>> links;
+    QHash<const LinkInterface*, qsizetype> links;
     QList<RTCMMAVLink::Output> outputs;
     auto* manager = MultiVehicleManager::instance();
     if (!manager) {
@@ -74,15 +76,13 @@ QList<RTCMMAVLink::Output> correctionOutputs(GPSCorrectionSettings::CorrectionVe
         if (!acceptsCorrections(link)) {
             continue;
         }
-        auto indexOfLink = links.indexOf(link);
-        if (indexOfLink == -1) {
-            indexOfLink = links.size();
-            links.append(link);
+        const auto [entry, inserted] = links.tryEmplace(link.get(), outputs.size());
+        if (inserted) {
             outputs.append({.send = makeOutput(link)});
         }
         auto* gps = vehicle->gpsFactGroup();
         const int fix = gps && gps->telemetryAvailable() ? gps->lock()->rawValue().toInt() : GPS_FIX_TYPE_NO_GPS;
-        outputs[indexOfLink].vehicles.append({.id = static_cast<int>(vehicle->id()), .rtkFix = fix == GPS_FIX_TYPE_RTK_FLOAT || fix == GPS_FIX_TYPE_RTK_FIXED});
+        outputs[entry.value()].vehicles.append({.id = static_cast<int>(vehicle->id()), .rtkFix = fix == GPS_FIX_TYPE_RTK_FLOAT || fix == GPS_FIX_TYPE_RTK_FIXED});
     }
     return outputs;
 }

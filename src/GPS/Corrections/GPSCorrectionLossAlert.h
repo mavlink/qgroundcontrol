@@ -4,6 +4,7 @@
 #include <optional>
 
 #include <QtCore/QList>
+#include <QtCore/QSet>
 
 /// Tracks correction interruptions for selected vehicles that reported RTK while frames were arriving.
 class GPSCorrectionLossAlert
@@ -19,8 +20,7 @@ public:
 
     enum class Stream
     {
-        Receiving,
-        Fresh,  ///< No new frames this tick, but the last one is still fresh.
+        Fresh,
         Stale,
     };
 
@@ -31,14 +31,17 @@ public:
         Resumed,
     };
 
-    [[nodiscard]] Event update(Stream stream, const QList<Vehicle>& vehicles, qint64 nowMs);
-    bool armed() const { return !_vehicles.isEmpty(); }
-    const QList<int>& vehicles() const { return _vehicles; }
+    /// Records each selected input frame, including frames no vehicle link admitted in full.
+    void record(const QList<Vehicle>& recipients);
+    [[nodiscard]] Event update(Stream stream, const QSet<int>& selected, qint64 nowMs);
+    bool armed() const { return !_armed.isEmpty() || !_lost.isEmpty() || !_recovered.isEmpty(); }
+    QList<int> vehicles() const;
 
     static constexpr std::chrono::milliseconds HOLD_OFF{10000};
 
 private:
-    QList<int> _vehicles;
+    QSet<int> _armed;
+    QSet<int> _lost;
+    QSet<int> _recovered;
     std::optional<qint64> _staleSinceMs;
-    bool _lost = false;
 };

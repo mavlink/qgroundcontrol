@@ -79,6 +79,13 @@ GPSReceiverSession::~GPSReceiverSession()
     qCDebug(GPSReceiverSessionLog) << this;
 }
 
+void GPSReceiverSession::markCorrectionsInterrupted()
+{
+    if (_correction) {
+        _correction->markInterrupted();
+    }
+}
+
 void GPSReceiverSession::registerCorrections(GPSCorrectionManager* manager)
 {
     if (_retired || !_connection.forwardsCorrections || !manager) {
