@@ -87,16 +87,9 @@ void RTCMMAVLinkVehicleTest::_mixedLatencyVehicles()
     auto* firstMock = qobject_cast<MockLink*>(firstLink.get());
     QVERIFY(firstMock && firstLink->linkConfiguration());
 
-    expectAppMessage(QRegularExpression(QStringLiteral("Connected to Vehicle [0-9]+")));
-    const auto secondLink = createMockLink(QStringLiteral("Second"));
-    auto* secondMock = qobject_cast<MockLink*>(secondLink.get());
-    QVERIFY(secondMock);
+    const auto [second, secondMock] = createAdditionalMockVehicle(QStringLiteral("Second"));
+    QVERIFY(second && second != first && secondMock);
     auto* vehicles = MultiVehicleManager::instance();
-    QTRY_VERIFY_WITH_TIMEOUT(vehicles->getVehicleById(secondMock->vehicleId()), TestTimeout::mediumMs());
-    verifyExpectedLogMessage();
-    auto* second = vehicles->getVehicleById(secondMock->vehicleId());
-    QVERIFY(second && second != first);
-    QTRY_VERIFY_WITH_TIMEOUT(second->isInitialConnectComplete(), TestTimeout::mediumMs());
     QCOMPARE(vehicles->activeVehicle(), first);
 
     GPSTest::QmlWindowFixture window;
@@ -137,6 +130,41 @@ void RTCMMAVLinkVehicleTest::_mixedLatencyVehicles()
     QTRY_COMPARE_WITH_TIMEOUT(vehicles->activeVehicle(), second, TestTimeout::shortMs());
     QVERIFY(!warning->isVisible());
     QCOMPARE(label->property("color").value<QColor>(), palette.textPrimary());
+}
+
+void RTCMMAVLinkVehicleTest::_primaryLinkLatencySwitch()
+{
+    auto* vehicle = createMockLinkAndWaitForVehicle(QStringLiteral("Regular"));
+    QVERIFY(vehicle);
+    QTRY_VERIFY_WITH_TIMEOUT(vehicle->isInitialConnectComplete(), TestTimeout::mediumMs());
+    auto* links = vehicle->vehicleLinkManager();
+    const auto backup = createMockLink(QStringLiteral("Satellite"), true, vehicle->id());
+    QVERIFY(backup);
+    QTRY_VERIFY_WITH_TIMEOUT(links->containsLink(backup.get()), TestTimeout::mediumMs());
+    QCOMPARE(links->primaryLinkName(), QStringLiteral("Regular"));
+
+    GPSTest::QmlEngine engine;
+    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")));
+    QVERIFY2(status, qPrintable(engine.lastError()));
+    auto* warning = status->findChild<QQuickItem*>(QStringLiteral("correctionsHighLatencyWarning"));
+    QVERIFY(warning);
+    auto* corrections = GPSManager::instance()->corrections();
+    const auto source = corrections->openSource(GPSCorrectionSettings::Ntrip, {});
+    const auto frame = GPSTest::rtcmMessage(1077);
+    source->submit(frame, GPSTest::nowMs());
+    QTRY_COMPARE_WITH_TIMEOUT(corrections->state(), GPSCorrectionManager::State::Fresh, TestTimeout::shortMs());
+    QVERIFY(!warning->isVisible());
+    const auto submitted = corrections->vehicleBytesSubmitted();
+
+    // Only the primary changes. Neither link's latency setting nor the active vehicle changes.
+    links->setPrimaryLinkByName(QStringLiteral("Satellite"));
+    QVERIFY(warning->isVisible());
+    source->submit(frame, GPSTest::nowMs());
+    QCOMPARE(corrections->vehicleBytesSubmitted(), submitted);
+    links->setPrimaryLinkByName(QStringLiteral("Regular"));
+    QVERIFY(!warning->isVisible());
+    source->submit(frame, GPSTest::nowMs());
+    QCOMPARE(corrections->vehicleBytesSubmitted(), submitted + quint64(frame.size()));
 }
 
 void RTCMMAVLinkVehicleTest::_replayExcludedFromLiveAdmissions()
@@ -187,21 +215,12 @@ void RTCMMAVLinkVehicleTest::_replayExcludedFromLiveAdmissions()
     sender.submitToOutputs(payload);
     QCOMPARE(sender.totalBytesSubmitted(), 0ULL);
 
-    expectAppMessage(QRegularExpression(QStringLiteral("Connected to Vehicle [0-9]+")));
-    const auto live = createMockLink(QStringLiteral("Live corrections"));
-    QVERIFY(live);
-    auto* mockLink = qobject_cast<MockLink*>(live.get());
-    QVERIFY(mockLink);
+    const auto [liveVehicle, live] = createAdditionalMockVehicle(QStringLiteral("Live corrections"));
+    QVERIFY(liveVehicle && liveVehicle != replayVehicle && live);
     auto* vehicles = MultiVehicleManager::instance();
-    QTRY_VERIFY_WITH_TIMEOUT(vehicles->getVehicleById(mockLink->vehicleId()), TestTimeout::mediumMs());
-    verifyExpectedLogMessage();
-    auto* liveVehicle = vehicles->getVehicleById(mockLink->vehicleId());
-    QVERIFY(liveVehicle);
-    QVERIFY(liveVehicle != replayVehicle);
-    QTRY_VERIFY_WITH_TIMEOUT(liveVehicle->isInitialConnectComplete(), TestTimeout::mediumMs());
     QCOMPARE(vehicles->vehicles()->count(), 2);
     QVERIFY(replay->isConnected());
-    QCOMPARE(liveVehicle->vehicleLinkManager()->primaryLink().lock(), live);
+    QCOMPARE(liveVehicle->vehicleLinkManager()->primaryLink().lock().get(), live);
     const auto destinations = output();
     QCOMPARE(destinations.size(), 1);
     sender.submitToOutputs(payload);

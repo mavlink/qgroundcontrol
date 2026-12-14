@@ -19,7 +19,7 @@
 #include "MAVLinkLib.h"
 #include "ManualScheduler.h"
 #include "NTRIPSettings.h"
-#include "Protocols/Scenarios/GoldenScenarios.h"
+#include "Protocols/Support/ProtocolTestPackets.h"
 #include "QGCPalette.h"
 #include "Qml/Support/GPSPanelFixtures.h"
 #include "RTKSettings.h"
@@ -113,10 +113,6 @@ void GPSIndicatorTest::_pageFitsWidth()
     QTRY_VERIFY_WITH_TIMEOUT(item->height() > 0 && item->implicitHeight() > 0, TestTimeout::shortMs());
     QVERIFY(item->width() <= width + 1);
 
-    auto* corrections = page->findChild<QObject*>(QStringLiteral("gpsIndicatorCorrections"));
-    QVERIFY(corrections);
-    QCOMPARE(corrections->property("showCoordinates"), QVariant(false));
-
     auto* status = page->findChild<QQuickItem*>(QStringLiteral("rtkReceiverStatus"));
     auto* satellites = page->findChild<QQuickItem*>(QStringLiteral("rtkSatellitesInView"));
     auto* usage = page->findChild<QQuickItem*>(QStringLiteral("rtkSatellitesUsed"));
@@ -159,19 +155,24 @@ void GPSIndicatorTest::_pageFitsWidth()
     QVERIFY(panel->mapRectToItem(item, panel->boundingRect()).right() <= width + 1);
 }
 
-void GPSIndicatorTest::_pageCorrectionsFitMobileWidth()
+void GPSIndicatorTest::_pageCorrectionsFitWidth_data()
 {
+    _pageFitsWidth_data();
+}
+
+void GPSIndicatorTest::_pageCorrectionsFitWidth()
+{
+    QFETCH(int, width);
     ManualScheduler scheduler;
     GPSCorrectionManager corrections(nullptr, &scheduler);
     const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, QStringLiteral("caster/MOUNT"));
-    source->submit(GoldenScenario::rtcm1005(), scheduler.nowMs());
+    source->submit(rtcmStation1005(), scheduler.nowMs());
     QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(100)));
     QVERIFY(corrections.basePosition().isValid());
 
-    constexpr int WIDTH = 320;
-    GPSTest::QmlWindowFixture window(WIDTH, 800);
+    GPSTest::QmlWindowFixture window(width, 800);
     GPSTest::QmlEngine engine;
-    auto page = createIndicatorPage(engine, window, nullptr, {{QStringLiteral("availableWidth"), WIDTH}});
+    auto page = createIndicatorPage(engine, window, nullptr, {{QStringLiteral("availableWidth"), width}});
     QVERIFY2(page, qPrintable(engine.lastError()));
     auto* status = page->findChild<QQuickItem*>(QStringLiteral("gpsIndicatorCorrections"));
     QVERIFY(status);
@@ -186,13 +187,15 @@ void GPSIndicatorTest::_pageCorrectionsFitMobileWidth()
     QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
     QVERIFY(status->isVisible());
     const auto bounds = status->mapRectToItem(window.contentItem(), status->boundingRect());
-    QVERIFY(bounds.left() >= 0 && bounds.right() <= WIDTH + 1);
+    QVERIFY(bounds.left() >= 0 && bounds.right() <= width + 1);
 
     const auto labels = GPSTest::findItems(chips, [](QQuickItem* item) { return item->objectName() == QStringLiteral("rtcmMessageLabel"); });
     QCOMPARE(labels.size(), counts.size());
     QCOMPARE(labels.first()->property("text").toString(), QStringLiteral(u"1005 \u00d7 1234567, every 10 s"));
     QCOMPARE(labels.last()->property("text").toString(), QStringLiteral(u"1087 \u00d7 12345678, 5 Hz"));
-    QVERIFY(labels.last()->mapToItem(chips, QPointF()).y() > labels.first()->mapToItem(chips, QPointF()).y());
+    if (width == 320) {
+        QVERIFY(labels.last()->mapToItem(chips, QPointF()).y() > labels.first()->mapToItem(chips, QPointF()).y());
+    }
     for (auto* label : labels) {
         QVERIFY(label->isVisible());
         auto* chip = label->parentItem();

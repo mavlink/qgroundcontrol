@@ -973,14 +973,16 @@ void NTRIPManagerTest::_filterChangesWhileStreaming()
 
     config.filter.whitelist = QStringLiteral("1077");
     manager.setConfiguration(config);
-    transport->simulateRtcmData(rtcmMessage(1005), scheduler.nowMs());
     transport->simulateRtcmData(frame, scheduler.nowMs());
+    const auto station = rtcmStation1005();
+    transport->simulateRtcmData(station, scheduler.nowMs());
     deliverQueuedCalls();
     QCOMPARE(routed, QList<QByteArray>{frame});
     QVERIFY(manager.messageFilterError().isEmpty());
     QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
     QCOMPARE(corrections.selectedStream().instanceId, QStringLiteral("ntrip://caster.example.com:2101/TEST"));
     QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 1}}));
+    QVERIFY(!corrections.basePosition().isValid());
     QCOMPARE(manager.connectionStats()->messageCountsById(), (QList<RTCMMessageCount>{{1005, 1}, {1077, 2}}));
 
     config.filter.whitelist = QStringLiteral("1077,invalid");
@@ -999,6 +1001,11 @@ void NTRIPManagerTest::_filterChangesWhileStreaming()
     QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
     QVERIFY(manager.connectionStats()->dataStale());
     QVERIFY(manager.messageFilterError().isEmpty());
+    transport->simulateRtcmData(station, scheduler.nowMs());
+    deliverQueuedCalls();
+    QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(100)));
+    QCOMPARE(routed, (QList<QByteArray>{frame, station}));
+    QVERIFY(corrections.basePosition().isValid());
     QCOMPARE(transport->startCount, 1);
     QCOMPARE(transport->stopCount, 0);
 }

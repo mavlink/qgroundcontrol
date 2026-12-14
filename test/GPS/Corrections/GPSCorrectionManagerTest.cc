@@ -336,10 +336,9 @@ void GPSCorrectionManagerTest::_udpOutputReportsSendFailure()
     QSignalSpy changes(&corrections, &GPSCorrectionManager::udpOutputChanged);
     const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, {});
 
-    // Force a local socket error without relying on a particular network or operating system message.
+    const auto* forwarding = udpForwarding(corrections);
+    QVERIFY(forwarding);
     const QByteArray oversized(70000, '\0');
-    QUdpSocket reference;
-    QCOMPARE(reference.writeDatagram(oversized, QHostAddress::LocalHost, port), qint64(-1));
     const QRegularExpression warning(QStringLiteral("UDP forward failed"));
     expectLogMessage("Utilities.UdpForwarder", QtWarningMsg, warning);
     source->submit(oversized, scheduler.nowMs());
@@ -347,7 +346,8 @@ void GPSCorrectionManagerTest::_udpOutputReportsSendFailure()
     const auto error = corrections.udpOutputError();
     QVERIFY(error.contains(QStringLiteral("127.0.0.1")));
     QVERIFY(error.contains(QString::number(port)));
-    QVERIFY(error.endsWith(reference.errorString()));
+    QVERIFY(!forwarding->errorString().isEmpty());
+    QVERIFY(error.endsWith(forwarding->errorString()));
     source->submit(oversized, scheduler.nowMs());
     QCOMPARE(changes.size(), 1);
 

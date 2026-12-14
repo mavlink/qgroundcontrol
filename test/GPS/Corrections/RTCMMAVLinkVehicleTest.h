@@ -10,5 +10,6 @@ private slots:
     void _admissionFollowsLinkLifetime();
     void _highLatencyLinkExcluded();
     void _mixedLatencyVehicles();
+    void _primaryLinkLatencySwitch();
     void _replayExcludedFromLiveAdmissions();
 };

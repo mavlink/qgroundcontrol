@@ -256,27 +256,28 @@ void RTCMConformanceTest::_frameFields()
 
 void RTCMConformanceTest::_stationPosition_data()
 {
-    QTest::addColumn<QByteArray>("payload");
+    QTest::addColumn<QByteArray>("frame");
     QTest::addColumn<double>("latitude");
     QTest::addColumn<double>("longitude");
     QTest::addColumn<double>("height");
     QTest::addColumn<double>("antennaHeight");
 
+    QTest::newRow("1005-recorded") << GPSTest::rtcmStation1005() << 32.0658325449 << 34.7738190354 << 72.1342 << qQNaN();
     // Independently encoded WGS84 positions with the neighbouring indicator bits set.
-    QTest::newRow("1005") << QByteArray::fromHex("3edfffffc9f59e882ac17f1e1b6acae0d462bd") << 47.3977419 << 8.5455938 << 488.2 << qQNaN();
-    QTest::newRow("1005-negative-y-z") << QByteArray::fromHex("3edfffffc41b2b4f31f44b7c611ff7dc44f313") << -33.4488897 << -70.6692655 << 570.0 << qQNaN();
-    QTest::newRow("1006-negative-x-z") << QByteArray::fromHex("3eeffffff52eb688dac5f1d7e7e6f7c55452398001") << -33.8688197 << 151.2092955 << 58.5 << 3.2769;
-    QTest::newRow("1006-zero-height") << QByteArray::fromHex("3eefffffced9aa7890c000000000c0000000000000") << 0.0 << 0.0 << 0.0 << 0.0;
+    QTest::newRow("1005") << GPSTest::rtcmBytes(QByteArray::fromHex("3edfffffc9f59e882ac17f1e1b6acae0d462bd")) << 47.3977419 << 8.5455938 << 488.2 << qQNaN();
+    QTest::newRow("1005-negative-y-z") << GPSTest::rtcmBytes(QByteArray::fromHex("3edfffffc41b2b4f31f44b7c611ff7dc44f313")) << -33.4488897 << -70.6692655 << 570.0 << qQNaN();
+    QTest::newRow("1006-negative-x-z") << GPSTest::rtcmStation1006() << -33.8688197 << 151.2092955 << 58.5 << 3.2769;
+    QTest::newRow("1006-zero-height") << GPSTest::rtcmBytes(QByteArray::fromHex("3eefffffced9aa7890c000000000c0000000000000")) << 0.0 << 0.0 << 0.0 << 0.0;
 }
 
 void RTCMConformanceTest::_stationPosition()
 {
-    QFETCH(QByteArray, payload);
+    QFETCH(QByteArray, frame);
     QFETCH(double, latitude);
     QFETCH(double, longitude);
     QFETCH(double, height);
     QFETCH(double, antennaHeight);
-    const auto station = RTCMStationPosition::fromFrame(GPSTest::rtcmBytes(payload));
+    const auto station = RTCMStationPosition::fromFrame(frame);
     QVERIFY(station);
     QVERIFY(std::abs(station->position.latitudeDegrees - latitude) < 1e-8);
     QVERIFY(std::abs(station->position.longitudeDegrees - longitude) < 1e-8);

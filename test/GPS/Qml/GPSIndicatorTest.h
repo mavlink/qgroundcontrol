@@ -12,7 +12,8 @@ private slots:
     void _pagePanelUsesApplicationReceiver();
     void _pageFitsWidth_data();
     void _pageFitsWidth();
-    void _pageCorrectionsFitMobileWidth();
+    void _pageCorrectionsFitWidth_data();
+    void _pageCorrectionsFitWidth();
     void _pageOffersNtripConnect();
     void _pageVehicleMeasurements();
     void _pageResilienceGroups();
