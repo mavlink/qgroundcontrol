@@ -34,8 +34,21 @@ ColumnLayout {
 
             readonly property list<string> siteNames: root.settings.baseSiteNames
 
+            // A live binding would change the preview while the operator edits the fixed position.
+            function _selectConfiguredSite() {
+                if (count > 0) {
+                    const position = root.settings.fixedBasePosition
+                    currentIndex = Math.max(0, root.settings.baseSites.findIndex(site => site.matchesPosition(position)))
+                }
+            }
+
             Layout.fillWidth: true
             Layout.minimumWidth: 0
+            onVisibleChanged: {
+                if (visible) {
+                    _selectConfiguredSite()
+                }
+            }
             // Replacing a combo box model selects the first row. Keep this panel's selection by name.
             onSiteNamesChanged: {
                 const restoredIndex = siteNames.indexOf(currentText)
@@ -48,6 +61,8 @@ ColumnLayout {
                 root._confirming = false
                 baseSiteSave.cancelConfirmation()
             }
+
+            Component.onCompleted: _selectConfiguredSite()
         }
 
         GPSNoteLabel {

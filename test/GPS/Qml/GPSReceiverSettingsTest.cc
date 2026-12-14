@@ -8,6 +8,7 @@
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQuick/QQuickItem>
 #include <QtQuickTest/quicktest.h>
+#include <QtTest/QSignalSpy>
 
 #include "Fact.h"
 #include "Fixtures/RAIIFixtures.h"
@@ -372,6 +373,48 @@ void GPSReceiverSettingsTest::_baseSitePicker()
     QVERIFY(!sites.failed->isVisible());
     QVERIFY(!settings->baseSiteNames().contains(south));
     QCOMPARE(settings->baseSiteNames().first(), north);
+}
+
+void GPSReceiverSettingsTest::_baseSiteSelectionOnOpen()
+{
+    Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));
+    auto* const settings = panel.settings.settings;
+    auto* const mode = settings->useFixedBasePosition();
+    mode->setRawValue(static_cast<int>(BaseModeDefinition::Mode::BaseFixed));
+    const auto first = sampleBaseSite();
+    QVERIFY(settings->saveBaseSite(first));
+    auto survey = sampleBaseSite(QStringLiteral("Survey"));
+    survey.accuracy = 0.022;
+    QVERIFY(settings->setFixedBasePosition(survey));
+    QVERIFY(settings->saveFixedBasePositionAsSite(QStringLiteral("Same position")));
+
+    // The first match wins even when the accuracy Fact rounded the saved survey value.
+    const QSignalSpy changed(settings, &RTKSettings::fixedBasePositionChanged);
+    QVERIFY2(panel.create(), qPrintable(panel.engine.lastError()));
+    const BaseSiteControls sites{panel};
+    QVERIFY(sites.complete());
+    QCOMPARE(sites.picker->property("currentText").toString(), survey.name);
+    QVERIFY(!sites.use->isEnabled());
+    QVERIFY(changed.isEmpty());
+
+    // Editing the position leaves the operator's preview alone until the picker reopens.
+    QVERIFY(sites.picker->setProperty("currentIndex", 2));
+    settings->fixedBasePositionLatitude()->setRawValue(42.);
+    QCOMPARE(sites.picker->property("currentIndex").toInt(), 2);
+    QVERIFY(sites.use->isEnabled());
+    mode->setRawValue(static_cast<int>(BaseModeDefinition::Mode::BaseSurveyIn));
+    mode->setRawValue(static_cast<int>(BaseModeDefinition::Mode::BaseFixed));
+    QCOMPARE(sites.picker->property("currentText").toString(), first.name);
+    QCOMPARE(settings->fixedBasePosition().latitude, 42.);
+    QVERIFY(sites.use->isEnabled());
+
+    mode->setRawValue(static_cast<int>(BaseModeDefinition::Mode::BaseSurveyIn));
+    survey.name = QStringLiteral("New survey");
+    survey.latitude = 43.;
+    QVERIFY(settings->setFixedBasePosition(survey));
+    mode->setRawValue(static_cast<int>(BaseModeDefinition::Mode::BaseFixed));
+    QCOMPARE(sites.picker->property("currentText").toString(), survey.name);
+    QVERIFY(!sites.use->isEnabled());
 }
 
 void GPSReceiverSettingsTest::_baseSiteSelectionAcrossPanels()
