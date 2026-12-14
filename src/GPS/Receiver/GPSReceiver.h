@@ -314,6 +314,7 @@ private:
     void _updateOutputOverflow(uint64_t receiptUs);
     void _setPersistentChangesAllowed(bool allowed);
     void _resetStatus();
+    void _clearOutputOverflowWarning();
     bool _correctionsWithheld() const;
     /// Clears the receiver's fix, satellites, and integrity once it stops reporting position.
     void _clearStaleSolution();

@@ -27,11 +27,7 @@ namespace {
 /// application's position receiver follows the application's. The settings start as a new installation has them.
 struct Section
 {
-    Section()
-    {
-        GPSSettingsBindings::bindPositionReceiver(&settings, &receiver);
-        receiver.facts()->setLiveUpdates(true);
-    }
+    Section() { GPSSettingsBindings::bindPositionReceiver(&settings, &receiver); }
 
     // Scripted workers never run, so the receiver's shutdown is what deletes those of its ended sessions.
     ~Section() { receiver.shutdown(); }
@@ -141,6 +137,7 @@ void GPSPositionReceiverTest::_forgetsSavedDevice()
 void GPSPositionReceiverTest::_connectsAndDisconnectsFromSection()
 {
     Section section;
+    section.receiver.facts()->setLiveUpdates(true);
     section.useTcp();
     section.settings.enabled()->setRawValue(true);
     QVERIFY2(section.create(), qPrintable(section.engine.lastError()));
@@ -182,6 +179,48 @@ void GPSPositionReceiverTest::_connectsAndDisconnectsFromSection()
     QVERIFY(!section.receiver.hasReceiver());
     QVERIFY(!host->isVisible());
     QTRY_VERIFY_WITH_TIMEOUT(!section.find("positionReceiverStatus"), TestTimeout::shortMs());
+}
+
+void GPSPositionReceiverTest::_switchProtocolClearsDisplayedSolution()
+{
+    Section section;
+    section.useTcp();
+    section.settings.enabled()->setRawValue(true);
+    QVERIFY2(section.create(), qPrintable(section.engine.lastError()));
+    auto* const detected = section.find("rtkDetectedReceiver");
+    QVERIFY(detected);
+    QVERIFY(section.receiver.connectReceiver());
+    auto* const worker = section.scripted.workers.current();
+    QVERIFY(worker);
+    worker->ready();
+    worker->detected(GPSType::ublox);
+    worker->satellites({.inView = 12, .used = 9});
+    auto fix = fixReport(GPSFixQuality::Fix3D);
+    fix.integrity.jamming.state = GPSIntegrityReport::JammingState::Critical;
+    fix.integrity.outputOverflowUs = 100;
+    worker->position(fix);
+    QVERIFY(detected->property("labelText").toString().contains(QStringLiteral("UBX")));
+    QVERIFY(!section.receiver.errorMessage().isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(section.shows("rtkSatellitesUsed"), TestTimeout::mediumMs());
+    worker->detected(GPSType::ublox);
+    QVERIFY(section.shows("rtkSatellitesInView") && section.shows("rtkJamming") && section.shows("rtkFixType"));
+
+    // The driver's empty count precedes detection. The new label must not wait a tick for the old rows to disappear.
+    worker->satellites({});
+    worker->detected(GPSType::passive);
+    QCOMPARE(detected->property("labelText").toString(), QStringLiteral("NMEA"));
+    QVERIFY(!section.shows("rtkSatellitesUsed") && !section.shows("rtkSatellitesInView"));
+    QVERIFY(!section.shows("rtkJamming") && !section.shows("rtkFixType"));
+    QVERIFY(!section.receiver.facts()->receiverWarning());
+    QVERIFY(section.receiver.errorMessage().isEmpty());
+    worker->satellites({.used = 7});
+    QVERIFY(section.receiver.facts()->numSatellitesUsed()->deferredValueChangeSignal());
+    worker->detected(GPSType::ublox);
+    worker->position(fix);
+    QVERIFY(section.receiver.errorMessage().isEmpty());
+    fix.integrity.outputOverflowUs = 200;
+    worker->position(fix);
+    QVERIFY(!section.receiver.errorMessage().isEmpty());
 }
 
 void GPSPositionReceiverTest::_settingsDuringReconnect_data()

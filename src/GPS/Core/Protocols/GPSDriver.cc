@@ -371,7 +371,8 @@ void GPSDriver::_handle(const GPSRTCMFrame& report)
 
 void GPSDriver::_handle(const GPSInputProtocol& report)
 {
-    // Satellite counts come from one protocol, as positions do.
+    // The next fix belongs to this protocol even if the previous input's diagnostics are still fresh.
+    _state->integrity = {};
     _state->satellites = {};
     if (_state->lastSatellites) {
         _publishSatellites({});

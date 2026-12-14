@@ -263,9 +263,14 @@ void GPSReceiver::_emitChanges()
 void GPSReceiver::_resetStatus()
 {
     _outputOverflowUs = 0;
+    _clearOutputOverflowWarning();
+    _facts->_reset();
+}
+
+void GPSReceiver::_clearOutputOverflowWarning()
+{
     _outputOverflowTask.cancel();
     _outputOverflowWarning.clear();
-    _facts->_reset();
 }
 
 void GPSReceiver::_clearStaleSolution()
@@ -314,6 +319,11 @@ void GPSReceiver::_onGPSConnect()
 void GPSReceiver::_onReceiverDetected()
 {
     _setPersistentChangesAllowed(false);
+    if (activeRole() == RTKSettings::Passive) {
+        // Keep the last overflow receipt so returning to UBX cannot replay the same warning.
+        _clearOutputOverflowWarning();
+        _facts->_clearSolution();
+    }
     _emitChanges();
 }
 

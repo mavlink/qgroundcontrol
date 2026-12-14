@@ -22,6 +22,7 @@
 #include "Protocols/Support/SBFReceiverModel.h"
 #include "Protocols/Support/ScriptedReceiver.h"
 #include "Protocols/Support/UBXReceiverModel.h"
+#include "UBX/UBXMessageSchema.h"
 #include "UBX/UBXPlan.h"
 
 using namespace std::chrono_literals;
@@ -394,6 +395,45 @@ void GPSDriverTest::_passiveSwitchClearsSatellites()
     QVERIFY(!counts.last().used && !counts.last().inView);
     QCOMPARE(driver.receiveOutcome(GPSDecodedData::SatelliteCounts::FRESHNESS_TIMEOUT).liveness, GPSReceiveLiveness::Idle);
     QCOMPARE(counts.size(), 2);
+}
+
+void GPSDriverTest::_passiveSwitchClearsIntegrity()
+{
+    GPSTestClock clock(GPSTestClock::START_US);
+    ModelReceiver<ScriptedReceiver::Model> link(clock);
+    QList<GPSIntegrityReport> reports;
+    GPSDriverSinks sinks;
+    sinks.onPosition = [&](const auto& fix) { reports.append(fix.integrity); };
+    GPSDriver driver(GPSType::passive, link, {.baudRate = 115200}, std::move(sinks), clock.source());
+    QVERIFY(driver.configure());
+
+    QByteArray rf(UBX::WIRE_SIZE<UBX::MonRf>, '\0');
+    rf[1] = 1;
+    rf[5] = 3;
+    rf[6] = 4;
+    QByteArray status(UBX::WIRE_SIZE<UBX::NavStatus>, '\0');
+    status[7] = 2 << 3;
+    expectLogMessage("GPS.Protocols.UBX", QtWarningMsg, QRegularExpression(QStringLiteral("txbuf alloc")));
+    send(link, ubxBytes(UBX::Msg::MON_RF.value(), rf) + ubxBytes(UBX::Msg::NAV_STATUS.value(), status) + ubxBytes(UBX::Msg::INF_WARNING.value(), "txbuf alloc"));
+    QCOMPARE(driver.receiveOutcome(0ms).liveness, GPSReceiveLiveness::Activity);
+    verifyExpectedLogMessage();
+    send(link, toByteArray(ubxNavigationEpoch(ubxFix3D(), 1000)));
+    QCOMPARE(driver.receiveOutcome(0ms).liveness, GPSReceiveLiveness::Data);
+    QCOMPARE(reports.size(), 1);
+    QCOMPARE(reports.first().jamming.state, GPSIntegrityReport::JammingState::Critical);
+    QCOMPARE(reports.first().spoofing.state, GPSIntegrityReport::SpoofingState::Indicated);
+    QCOMPARE(reports.first().antenna.state, GPSIntegrityReport::AntennaState::Open);
+    QVERIFY(reports.first().outputOverflowUs > 0);
+
+    // The UBX diagnostics are still fresh when NMEA takes over.
+    clock.advanceBy(std::chrono::microseconds(Passive::SOURCE_TIMEOUT).count());
+    send(link, nmeaBytes("GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,"));
+    QCOMPARE(driver.receiveOutcome(0ms).liveness, GPSReceiveLiveness::Data);
+    QCOMPARE(reports.size(), 2);
+    QCOMPARE(reports.last().jamming.state, GPSIntegrityReport::JammingState::Unknown);
+    QCOMPARE(reports.last().spoofing.state, GPSIntegrityReport::SpoofingState::Unknown);
+    QCOMPARE(reports.last().antenna.state, GPSIntegrityReport::AntennaState::Unknown);
+    QCOMPARE(reports.last().outputOverflowUs, 0);
 }
 
 void GPSDriverTest::_fixedTrimbleCorrectionsDuringActivation()

@@ -48,15 +48,20 @@ void GPSReceiverFactGroup::_restoreDefaults(std::initializer_list<Fact*> facts)
     }
 }
 
-void GPSReceiverFactGroup::_publishSurvey(quint64 generation)
+void GPSReceiverFactGroup::_publish(quint64 generation, std::initializer_list<Fact*> facts)
 {
-    // Keep the progress rows in step with status and save eligibility without flushing other telemetry.
-    for (Fact* fact : {&_targetDurationFact, &_targetAccuracyFact, &_currentDurationFact, &_currentAccuracyFact, &_validFact, &_activeFact}) {
+    for (Fact* fact : facts) {
         if (generation != _generation) {
             return;
         }
         fact->sendDeferredValueChangedSignal();
     }
+}
+
+void GPSReceiverFactGroup::_publishSurvey(quint64 generation)
+{
+    // Keep the progress rows in step with status and save eligibility without flushing other telemetry.
+    _publish(generation, {&_targetDurationFact, &_targetAccuracyFact, &_currentDurationFact, &_currentAccuracyFact, &_validFact, &_activeFact});
 }
 
 void GPSReceiverFactGroup::_setConfigured(const GPSBaseStationConfig::SurveyIn& targets)
@@ -122,7 +127,11 @@ void GPSReceiverFactGroup::_setSolution(GPSFixQuality fixType, const GPSIntegrit
 
 void GPSReceiverFactGroup::_clearSolution()
 {
-    _restoreDefaults({&_numSatellitesFact, &_numSatellitesUsedFact, &_fixTypeFact, &_jammingStateFact, &_spoofingStateFact, &_antennaStateFact});
+    const quint64 generation = _generation;
+    const auto solution = {&_numSatellitesFact, &_numSatellitesUsedFact, &_fixTypeFact, &_jammingStateFact, &_spoofingStateFact, &_antennaStateFact};
+    _restoreDefaults(solution);
+    // The status and detected protocol change immediately, ahead of the next telemetry tick.
+    _publish(generation, solution);
 }
 
 void GPSReceiverFactGroup::_reset()

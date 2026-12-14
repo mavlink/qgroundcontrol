@@ -208,7 +208,7 @@ void GPSReceiverSession::_onReady(const QString& identity)
 
 void GPSReceiverSession::_onDetected(GPSType type)
 {
-    if (_connection.type != GPSType::automatic && _connection.type != GPSType::passive) {
+    if (_detectedType == type || (_connection.type != GPSType::automatic && _connection.type != GPSType::passive)) {
         return;
     }
     _detectedType = type;
