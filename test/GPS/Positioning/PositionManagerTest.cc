@@ -545,15 +545,20 @@ void PositionManagerTest::_scopedSourceRestoresSelection()
     PositionManager service(nullptr, &scheduler);
     PositionSource device;
     GPSSourceHealth receiver(nullptr, &scheduler);
+    using Receiver = PositionManager::Receiver;
+    service.setConfiguration({.receiver = Receiver::Position});
     {
         const GPSTest::ScopedPositionSource internal(service, device);
         device.publish(fix(scheduler).position);
         QCOMPARE(service.selectedSource(), Kind::Internal);
-        {
-            const GPSTest::ScopedPositionSource external(service, receiver, 7);
+        for (const Receiver role : {Receiver::Rtk, Receiver::Position}) {
+            QCOMPARE(service.configuration().receiver, Receiver::Position);
+            const GPSTest::ScopedPositionSource external(service, receiver, 7, role);
+            QCOMPARE(service.configuration().receiver, role);
             receiver.updateObservation(fix(scheduler, 48, 7));
             QCOMPARE(service.gcsPosition().latitude(), 48);
         }
+        QCOMPARE(service.configuration().receiver, Receiver::Position);
         QCOMPARE(service.configuration().sourceMode, Mode::InternalOnly);
         QVERIFY(device.active);
         QVERIFY(!service.gcsPosition().isValid());

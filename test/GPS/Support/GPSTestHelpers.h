@@ -82,15 +82,15 @@ public:
     ScopedPositionSource(PositionManager& manager, PositionSource& device, GPSAltitudeDatum datum = GPSAltitudeDatum::Unknown)
         : _manager(manager)
     {
-        _manager.setConfiguration({.sourceMode = PositionManager::SourceMode::InternalOnly});
+        _manager.setConfiguration({.sourceMode = PositionManager::SourceMode::InternalOnly, .receiver = _saved.receiver});
         _manager.setInternalPositionSource(&device, PositionManager::SourceStatus::WaitingForFix, false, datum);
     }
 
-    ScopedPositionSource(PositionManager& manager, GPSSourceHealth& receiver, quint64 sessionId = 0)
+    ScopedPositionSource(PositionManager& manager, GPSSourceHealth& receiver, quint64 sessionId = 0, PositionManager::Receiver role = PositionManager::Receiver::Rtk)
         : _manager(manager)
     {
-        _manager.setConfiguration({.sourceMode = PositionManager::SourceMode::ReceiverOnly});
-        _registration = _manager.registerReceiver(&receiver, sessionId);
+        _manager.setConfiguration({.sourceMode = PositionManager::SourceMode::ReceiverOnly, .receiver = role});
+        _registration = _manager.registerReceiver(&receiver, sessionId, role);
     }
 
     ~ScopedPositionSource()

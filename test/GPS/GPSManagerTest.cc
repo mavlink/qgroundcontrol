@@ -2,7 +2,6 @@
 
 #include <chrono>
 #include <memory>
-#include <string_view>
 
 #include <QtCore/QDateTime>
 #include <QtCore/QMetaEnum>
@@ -113,246 +112,322 @@ void GPSManagerTest::_sourceModeMatchesSetting()
     }
 }
 
-void GPSManagerTest::_connectionPolling()
+namespace {
+
+using namespace std::chrono_literals;
+using Mode = PositionManager::SourceMode;
+
+constexpr double kBase = 47.0;
+constexpr double kDevice = 48.0;
+constexpr double kPosition = 49.0;
+
+/// A surveyed base, the platform location and a separate passive position receiver, with distinct latitudes.
+struct DualReceivers
 {
-    TestFixtures::SettingsFixture saved;
-    SettingsManager* const settings = SettingsManager::instance();
-    RTKSettings* const rtk = settings->rtkSettings();
-    saved.setFactValue(settings->ntripSettings()->ntripServerConnectEnabled(), false);
-    saved.setFactValue(rtk->receiverRole(), RTKSettings::Passive);
-    saved.setFactValue(rtk->connectionType(), RTKSettings::Tcp);
-    saved.setFactValue(rtk->tcpHost(), QStringLiteral("rtk.test"));
-    saved.setFactValue(rtk->tcpPort(), 2101);
-    saved.setFactValue(rtk->autoConnect(), true);
-    ManualScheduler scheduler;
-    GPSManager manager(nullptr, &scheduler);
-    manager.positionManager()->setPlatformSourceFactory([](QObject* parent) {
-        auto* const source = new GPSTest::PositionSource;
-        source->setParent(parent);
-        return source;
-    });
-    GPSTest::ScriptedReceiverWorkerFactory workers;
-    manager.receiver()->setWorkerFactory(workers.workerFactory());
-    LinkManager* const links = LinkManager::instance();
-    const auto allowConnections = qScopeGuard([links] { links->setConnectionsAllowed(); });
-    manager.init();
+    explicit DualReceivers(Mode mode = Mode::Automatic)
+    {
+        auto* const settings = SettingsManager::instance();
+        auto* const rtk = settings->rtkSettings();
+        saved.setFactValue(settings->ntripSettings()->ntripServerConnectEnabled(), false);
+        saved.setFactValue(rtk->receiverRole(), RTKSettings::ConfiguredBase);
+        saved.setFactValue(rtk->baseReceiverManufacturers(), gpsReceiverManufacturerForType(GPSType::ublox));
+        saved.setFactValue(rtk->useFixedBasePosition(), static_cast<int>(BaseModeDefinition::Mode::BaseSurveyIn));
+        saved.setFactValue(rtk->connectionType(), RTKSettings::Tcp);
+        saved.setFactValue(rtk->tcpHost(), QStringLiteral("base.test"));
+        saved.setFactValue(rtk->tcpPort(), 2101);
+        saved.setFactValue(rtk->autoConnect(), true);
+        saved.setFactValue(rtk->gcsPositionSource(), static_cast<int>(mode));
+        saved.setFactValue(position->enabled(), position->enabled()->rawDefaultValue());
+        saved.setFactValue(position->connectionType(), RTKSettings::Tcp);
+        saved.setFactValue(position->tcpHost(), QStringLiteral("position.test"));
+        saved.setFactValue(position->tcpPort(), 2102);
 
-    // The saved receiver connects at the first poll, which waits while new connections are suspended.
-    links->setConnectionsSuspended(QStringLiteral("GPSManagerTest"));
-    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
-    QCOMPARE(workers.count(), 0);
-    links->setConnectionsAllowed();
-    QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(999)));
-    QCOMPARE(workers.count(), 0);
-    QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(1)));
-    QCOMPARE(workers.count(), 1);
-    QVERIFY(manager.receiver()->hasReceiver());
+        positions->setPlatformSourceFactory([this](QObject*) { return &device; });
+        manager.receiver()->setWorkerFactory(baseWorkers.workerFactory());
+        manager.positionReceiver()->setWorkerFactory(positionWorkers.workerFactory());
+        manager.init();
+        positions->setInternalPositionSource(&device, PositionManager::SourceStatus::WaitingForFix);
+        QObject::connect(positions, &PositionManager::gcsPositionChanged, &manager, [this](const QGeoCoordinate& coordinate) {
+            if (coordinate.isValid()) {
+                published.append(coordinate.latitude());
+            }
+        });
+    }
 
-    manager.shutdown();
-    QVERIFY(!manager.receiver()->hasReceiver());
-}
-
-void GPSManagerTest::_positionReceiverGivesGcsPosition_data()
-{
-    QTest::addColumn<PositionManager::SourceMode>("mode");
-    // The latitude published while the position receiver is in use and has no position; none is NaN. The base
-    // station reports 47 all along, this device 48 and the position receiver 49.
-    QTest::addColumn<double>("silent");
-    QTest::newRow("best-available") << PositionManager::SourceMode::Automatic << 48.0;
-    QTest::newRow("receiver-only") << PositionManager::SourceMode::ReceiverOnly << qQNaN();
-}
-
-void GPSManagerTest::_positionReceiverGivesGcsPosition()
-{
-    using namespace std::chrono_literals;
-    QFETCH(PositionManager::SourceMode, mode);
-    QFETCH(double, silent);
-    TestFixtures::SettingsFixture saved;
-    SettingsManager* const settings = SettingsManager::instance();
-    RTKSettings* const rtk = settings->rtkSettings();
-    PositionReceiverSettings* const position = settings->positionReceiverSettings();
-    saved.setFactValue(settings->ntripSettings()->ntripServerConnectEnabled(), false);
-    // A base station on a tripod and the operator's receiver, each on a TCP address scripted workers never open.
-    saved.setFactValue(rtk->receiverRole(), RTKSettings::ConfiguredBase);
-    saved.setFactValue(rtk->baseReceiverManufacturers(), gpsReceiverManufacturerForType(GPSType::ublox));
-    saved.setFactValue(rtk->useFixedBasePosition(), static_cast<int>(BaseModeDefinition::Mode::BaseSurveyIn));
-    saved.setFactValue(rtk->connectionType(), RTKSettings::Tcp);
-    saved.setFactValue(rtk->tcpHost(), QStringLiteral("base.test"));
-    saved.setFactValue(rtk->tcpPort(), 2101);
-    saved.setFactValue(rtk->autoConnect(), true);
-    saved.setFactValue(rtk->gcsPositionSource(), static_cast<int>(mode));
-    // As a new installation has it: out of use.
-    saved.setFactValue(position->enabled(), position->enabled()->rawDefaultValue());
-    saved.setFactValue(position->connectionType(), RTKSettings::Tcp);
-    saved.setFactValue(position->tcpHost(), QStringLiteral("position.test"));
-    saved.setFactValue(position->tcpPort(), 2102);
-
-    GPSTest::PositionSource device;
-    // Every position published from here on, the last ones as the manager shuts down.
-    QList<double> published;
-    ManualScheduler scheduler;
-    GPSManager manager(nullptr, &scheduler);
-    PositionManager* const positions = manager.positionManager();
-    positions->setPlatformSourceFactory([&device](QObject*) { return &device; });
-    GPSTest::ScriptedReceiverWorkerFactory baseWorkers;
-    GPSTest::ScriptedReceiverWorkerFactory positionWorkers;
-    manager.receiver()->setWorkerFactory(baseWorkers.workerFactory());
-    manager.positionReceiver()->setWorkerFactory(positionWorkers.workerFactory());
-    manager.init();
-    // Whether or not the platform has granted the location permission.
-    positions->setInternalPositionSource(&device, PositionManager::SourceStatus::WaitingForFix);
-    connect(positions, &PositionManager::gcsPositionChanged, this, [&published](const QGeoCoordinate& coordinate) {
-        if (coordinate.isValid()) {
-            published.append(coordinate.latitude());
+    bool startBase()
+    {
+        if (!scheduler.advanceBy(GPSReceiver::POLL_INTERVAL) || !baseWorkers.current() || positionWorkers.count()) {
+            return false;
         }
-    });
+        baseWorkers.current()->ready();
+        baseWorkers.current()->survey({.position = {.latitudeDegrees = kBase, .longitudeDegrees = 8, .altitudeMeters = 510}, .meanAccuracyMeters = 1.0, .valid = true});
+        return runFor(PositionManager::RECOVERY_DELAY);
+    }
 
-    const auto fixAt = [](double latitude) {
-        GPSPositionReport report = GPSTest::fixReport(GPSFixQuality::Fix3D);
-        report.navigation.latitudeDegrees = latitude;
-        report.navigation.longitudeDegrees = 8;
-        report.navigation.horizontalAccuracyMeters = 1.0f;
-        return report;
-    };
-    // The base station and this device keep reporting, as they do, and the position receiver while @a reporting.
-    bool reporting = false;
-    const auto report = [&]() {
-        // A base with a surveyed position reports a time fix: its position is the antenna's.
+    bool enablePosition()
+    {
+        published.clear();
+        position->enabled()->setRawValue(true);
+        report();
+        if (latitude() == kBase || !scheduler.advanceBy(GPSReceiver::POLL_INTERVAL) || !positionWorkers.current()) {
+            return false;
+        }
+        positionWorkers.current()->ready();
+        report();
+        return true;
+    }
+
+    // The surveyed base and device keep reporting even when the position receiver falls silent.
+    void report()
+    {
         baseWorkers.current()->position(GPSTest::fixReport(GPSFixQuality::NoFix));
         if (device.active) {
-            QGeoPositionInfo fix(QGeoCoordinate(48, 8), QDateTime::currentDateTimeUtc());
+            QGeoPositionInfo fix(QGeoCoordinate(kDevice, 8), QDateTime::currentDateTimeUtc());
             fix.setAttribute(QGeoPositionInfo::HorizontalAccuracy, 1);
             device.publish(fix);
         }
         if (reporting) {
-            positionWorkers.current()->position(fixAt(49));
+            GPSPositionReport fix = GPSTest::fixReport(GPSFixQuality::Fix3D);
+            fix.navigation.latitudeDegrees = kPosition;
+            fix.navigation.longitudeDegrees = 8;
+            fix.navigation.horizontalAccuracyMeters = 1.0f;
+            positionWorkers.current()->position(fix);
         }
-    };
-    // Long enough for a receiver's last position to go stale, and for a receiver that returned while this device
-    // has a position to take over.
-    const auto run = [&]() {
-        for (int second = 0; second < 6; ++second) {
-            (void) scheduler.advanceBy(1s);
+    }
+
+    bool runFor(std::chrono::milliseconds duration)
+    {
+        report();
+        for (auto elapsed = 0ms; elapsed < duration; elapsed += 1s) {
+            if (!scheduler.advanceBy(1s)) {
+                return false;
+            }
             report();
         }
-    };
-    const auto latitude = [positions]() { return positions->acceptedObservation() ? positions->gcsPosition().latitude() : qQNaN(); };
+        return true;
+    }
 
-    // Base only, as it was: the antenna position of the base is the ground station's.
-    QVERIFY(scheduler.advanceBy(1s));
-    QCOMPARE(baseWorkers.count(), 1);
-    QCOMPARE(positionWorkers.count(), 0);
-    baseWorkers.current()->ready();
-    baseWorkers.current()->survey({.position = {.latitudeDegrees = 47, .longitudeDegrees = 8, .altitudeMeters = 510}, .meanAccuracyMeters = 1.0, .valid = true});
-    run();
-    QCOMPARE(latitude(), 47.0);
-    QCOMPARE(positions->selectedSourceName(), PositionManager::tr("GNSS receiver"));
+    double latitude() const { return positions->acceptedObservation() ? positions->gcsPosition().latitude() : qQNaN(); }
 
-    // In use, the position receiver connects by itself, as a receiver that is sent nothing. Before it has a
-    // position, the base's is already withdrawn.
-    published.clear();
-    position->enabled()->setRawValue(true);
-    report();
-    QCOMPARE(latitude(), silent);
-    QVERIFY(scheduler.advanceBy(1s));
-    QCOMPARE(positionWorkers.count(), 1);
-    QCOMPARE(positionWorkers.current()->type(), GPSType::passive);
-    positionWorkers.current()->ready();
-    report();
-    QCOMPARE(latitude(), silent);
-    QVERIFY(!manager.positionReceiver()->forwardingCorrections());
-    positionWorkers.current()->input(GPSInputProblem::CorrectionsOnly);
-    QVERIFY(manager.positionReceiver()->errorMessage().contains(QStringLiteral("GGA")));
-    positionWorkers.current()->input(GPSInputProblem::None);
-    QVERIFY(manager.positionReceiver()->errorMessage().isEmpty());
+    TestFixtures::SettingsFixture saved;
+    PositionReceiverSettings* const position = SettingsManager::instance()->positionReceiverSettings();
+    GPSTest::PositionSource device;
+    GPSTest::ScriptedReceiverWorkerFactory baseWorkers;
+    GPSTest::ScriptedReceiverWorkerFactory positionWorkers;
+    QList<double> published;
+    bool reporting = false;
+    ManualScheduler scheduler;
+    GPSManager manager{nullptr, &scheduler};
+    PositionManager* const positions = manager.positionManager();
+};
 
-    reporting = true;
-    run();
-    QCOMPARE(latitude(), 49.0);
-    QCOMPARE(positions->selectedSourceName(), PositionManager::tr("Position receiver"));
+void positionModes()
+{
+    QTest::addColumn<Mode>("mode");
+    QTest::addColumn<double>("silent");
+    QTest::newRow("best-available") << Mode::Automatic << kDevice;
+    QTest::newRow("receiver-only") << Mode::ReceiverOnly << qQNaN();
+}
 
-    // Only the base's RTCM is a correction source.
-    GPSCorrectionManager* const corrections = manager.corrections();
-    positionWorkers.current()->rtcm(GPSTest::rtcmMessage(1005, 20), scheduler.nowMs());
-    QVERIFY(scheduler.advanceBy(1s));
+}  // namespace
+
+void GPSManagerTest::_connectionPolling()
+{
+    DualReceivers pair;
+    pair.position->enabled()->setRawValue(true);
+    LinkManager* const links = LinkManager::instance();
+    const auto allowConnections = qScopeGuard([links] { links->setConnectionsAllowed(); });
+    links->setConnectionsSuspended(QStringLiteral("GPSManagerTest"));
+    QVERIFY(pair.scheduler.advanceBy(GPSReceiver::POLL_INTERVAL));
+    QCOMPARE(pair.baseWorkers.count(), 0);
+    QCOMPARE(pair.positionWorkers.count(), 0);
+    links->setConnectionsAllowed();
+    QVERIFY(pair.scheduler.advanceBy(GPSReceiver::POLL_INTERVAL - 1ms));
+    QCOMPARE(pair.baseWorkers.count(), 0);
+    QCOMPARE(pair.positionWorkers.count(), 0);
+    QVERIFY(pair.scheduler.advanceBy(1ms));
+    QCOMPARE(pair.baseWorkers.count(), 1);
+    QCOMPARE(pair.positionWorkers.count(), 1);
+    QVERIFY(pair.manager.receiver()->hasReceiver());
+    QVERIFY(pair.manager.positionReceiver()->hasReceiver());
+
+    pair.manager.shutdown();
+    QVERIFY(!pair.manager.receiver()->hasReceiver());
+    QVERIFY(!pair.manager.positionReceiver()->hasReceiver());
+    QVERIFY(pair.scheduler.advanceBy(2 * GPSReceiver::POLL_INTERVAL));
+    QCOMPARE(pair.baseWorkers.count(), 1);
+    QCOMPARE(pair.positionWorkers.count(), 1);
+}
+
+void GPSManagerTest::_positionReceiverGivesGcsPosition_data()
+{
+    positionModes();
+}
+
+void GPSManagerTest::_positionReceiverGivesGcsPosition()
+{
+    QFETCH(Mode, mode);
+    QFETCH(double, silent);
+    DualReceivers pair(mode);
+    QVERIFY(pair.startBase());
+    QCOMPARE(pair.latitude(), kBase);
+    QCOMPARE(pair.positions->selectedSourceName(), PositionManager::tr("GNSS receiver"));
+
+    QVERIFY(pair.enablePosition());
+    QCOMPARE(pair.positionWorkers.current()->type(), GPSType::passive);
+    QCOMPARE(pair.latitude(), silent);
+    pair.reporting = true;
+    QVERIFY(pair.runFor(PositionManager::RECOVERY_DELAY));
+    QCOMPARE(pair.latitude(), kPosition);
+    QCOMPARE(pair.positions->selectedSourceName(), PositionManager::tr("Position receiver"));
+
+    pair.reporting = false;
+    QVERIFY(pair.runFor(GPSSourceHealth::FRESHNESS_TIMEOUT));
+    QCOMPARE(pair.latitude(), silent);
+    pair.reporting = true;
+    QVERIFY(pair.runFor(PositionManager::RECOVERY_DELAY));
+    QCOMPARE(pair.latitude(), kPosition);
+    QVERIFY(!pair.published.contains(kBase));
+
+    pair.reporting = false;
+    pair.position->enabled()->setRawValue(false);
+    QVERIFY(!pair.manager.positionReceiver()->hasReceiver());
+    pair.positionWorkers.finishRetired();
+    QVERIFY(pair.runFor(PositionManager::RECOVERY_DELAY));
+    QCOMPARE(pair.positionWorkers.count(), 1);
+    QCOMPARE(pair.latitude(), kBase);
+    QCOMPARE(pair.positions->selectedSourceName(), PositionManager::tr("GNSS receiver"));
+}
+
+void GPSManagerTest::_positionReceiverIgnoresCorrections()
+{
+    DualReceivers pair;
+    QVERIFY(pair.startBase());
+    QVERIFY(pair.enablePosition());
+    auto* const receiver = pair.manager.positionReceiver();
+    QVERIFY(!receiver->forwardingCorrections());
+    pair.positionWorkers.current()->input(GPSInputProblem::CorrectionsOnly);
+    QVERIFY(receiver->errorMessage().contains(QStringLiteral("GGA")));
+    pair.positionWorkers.current()->input(GPSInputProblem::None);
+    QVERIFY(receiver->errorMessage().isEmpty());
+
+    const auto frame = GPSTest::rtcmMessage(1005, 20);
+    const auto* const corrections = pair.manager.corrections();
+    pair.positionWorkers.current()->rtcm(frame, pair.scheduler.nowMs());
+    QVERIFY(pair.scheduler.advanceBy(1s));
     QCOMPARE(corrections->state(), GPSCorrectionManager::State::Waiting);
-    baseWorkers.current()->rtcm(GPSTest::rtcmMessage(1005, 20), scheduler.nowMs());
-    QVERIFY(scheduler.advanceBy(1s));
+    pair.baseWorkers.current()->rtcm(frame, pair.scheduler.nowMs());
+    QVERIFY(pair.scheduler.advanceBy(1s));
     QCOMPARE(corrections->state(), GPSCorrectionManager::State::Fresh);
+}
 
-    // Read back the coordinates on the wire. Changing the caster's source must not change the GCS selection.
+void GPSManagerTest::_positionReceiverReconnects_data()
+{
+    positionModes();
+}
+
+void GPSManagerTest::_positionReceiverReconnects()
+{
+    QFETCH(Mode, mode);
+    QFETCH(double, silent);
+    DualReceivers pair(mode);
+    QVERIFY(pair.startBase());
+    QVERIFY(pair.enablePosition());
+    pair.reporting = true;
+    QVERIFY(pair.runFor(PositionManager::RECOVERY_DELAY));
+    QCOMPARE(pair.latitude(), kPosition);
+
+    pair.reporting = false;
+    expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("session ended")));
+    pair.positionWorkers.current()->fail(GPSConnectionError::DeviceError);
+    verifyExpectedLogMessage();
+    pair.positionWorkers.finishRetired();
+    pair.report();
+    QCOMPARE(pair.latitude(), silent);
+    QVERIFY(pair.scheduler.advanceBy(GPSReceiver::POLL_INTERVAL));
+    QCOMPARE(pair.positionWorkers.count(), 2);
+    pair.positionWorkers.current()->ready();
+    pair.reporting = true;
+    QVERIFY(pair.runFor(PositionManager::RECOVERY_DELAY));
+    QCOMPARE(pair.latitude(), kPosition);
+    QCOMPARE(pair.baseWorkers.count(), 1);
+    QVERIFY(!pair.published.contains(kBase));
+}
+
+void GPSManagerTest::_positionReceiverGga_data()
+{
+    positionModes();
+}
+
+void GPSManagerTest::_positionReceiverGga()
+{
+    QFETCH(Mode, mode);
+    QFETCH(double, silent);
+    DualReceivers pair(mode);
+    QVERIFY(pair.startBase());
+    QVERIFY(pair.enablePosition());
+    pair.reporting = true;
+    QVERIFY(pair.runFor(PositionManager::RECOVERY_DELAY));
+
     using Source = NTRIPGgaReporter::PositionSource;
-    NTRIPManager* const ntrip = manager.ntrip();
+    auto* const ntrip = pair.manager.ntrip();
     const QPointer<GPSTest::MockNTRIPTransport> caster = GPSTest::injectMockTransport(*ntrip, true);
     auto stream = GPSTest::mockCasterConfiguration();
     stream.connection.host = QStringLiteral("127.0.0.1");
     stream.gga = {.source = Source::RTKReceiver, .interval = 1s};
     ntrip->setConfiguration(stream);
-    const auto checkGga = [&](double expected) {
-        QVERIFY(caster);
-        caster->sentNmea.clear();
-        report();
-        QVERIFY(scheduler.advanceBy(1s));
+
+    // The caster sends once per interval, offset from the fixes by the settings debounce. Account for every
+    // message, including those sent while a source is going stale or recovering.
+    qsizetype checked = 0;
+    const auto checkInterval = [&](double expected) {
+        pair.report();
+        QVERIFY(pair.scheduler.advanceBy(stream.gga.interval));
         QVERIFY(caster);
         QCOMPARE(caster->startCount, 1);
         if (qIsNaN(expected)) {
-            QVERIFY(caster->sentNmea.isEmpty());
             QVERIFY(ntrip->ggaSource().isEmpty());
-            return;
+        } else {
+            caster->verifyGga(checked++, QGeoCoordinate(expected, 8));
         }
-        QCOMPARE(caster->sentNmea.size(), 1);
-        const auto& wire = caster->sentNmea.first();
-        const auto sentence = NMEA::sentence(std::string_view(wire.constData(), wire.size()));
-        QVERIFY(sentence);
-        const auto fix = NMEA::gga(*sentence);
-        QVERIFY(fix);
-        QCOMPARE(fix->latitude, expected);
-        QCOMPARE(fix->longitude, 8.0);
+        QCOMPARE(caster->sentNmea.size(), checked);
     };
-    checkGga(47.0);
-    QCOMPARE(latitude(), 49.0);
+    checkInterval(kBase);
+    QCOMPARE(pair.latitude(), kPosition);
     stream.gga.source = Source::GCSPosition;
     ntrip->setConfiguration(stream);
-    checkGga(49.0);
+    checkInterval(kPosition);
 
-    // The position receiver falls silent.
-    reporting = false;
-    run();
-    QCOMPARE(latitude(), silent);
-    checkGga(silent);
-    reporting = true;
-    run();
-    QCOMPARE(latitude(), 49.0);
-    checkGga(49.0);
+    pair.reporting = false;
+    for (auto age = stream.gga.interval; age < GPSSourceHealth::FRESHNESS_TIMEOUT; age += stream.gga.interval) {
+        checkInterval(kPosition);
+    }
+    checkInterval(silent);
+    const auto recover = [&] {
+        pair.reporting = true;
+        if (mode == Mode::Automatic) {
+            for (auto elapsed = 0ms; elapsed < PositionManager::RECOVERY_DELAY; elapsed += stream.gga.interval) {
+                checkInterval(kDevice);
+            }
+        }
+        checkInterval(kPosition);
+    };
+    recover();
 
-    // Its connection is lost, and returns.
+    pair.reporting = false;
     expectLogMessage("GPS.Receiver.GPSReceiver", QtWarningMsg, QRegularExpression(QStringLiteral("session ended")));
-    positionWorkers.current()->fail(GPSConnectionError::DeviceError);
+    pair.positionWorkers.current()->fail(GPSConnectionError::DeviceError);
     verifyExpectedLogMessage();
-    positionWorkers.finishRetired();
-    reporting = false;
-    report();
-    QCOMPARE(latitude(), silent);
-    checkGga(silent);
-    QCOMPARE(positionWorkers.count(), 2);
-    positionWorkers.current()->ready();
-    reporting = true;
-    run();
-    QCOMPARE(latitude(), 49.0);
-    checkGga(49.0);
-    // Through all of it the base kept reporting, and its position was never the ground station's.
-    QVERIFY2(!published.contains(47.0), "the base's antenna position was published");
+    pair.positionWorkers.finishRetired();
+    checkInterval(silent);
+    QCOMPARE(pair.positionWorkers.count(), 2);
+    pair.positionWorkers.current()->ready();
+    recover();
+    QVERIFY(!pair.published.contains(kBase));
 
-    // Out of use, the position receiver is disconnected and stays so, and the base provides the position again.
-    position->enabled()->setRawValue(false);
-    QVERIFY(!manager.positionReceiver()->hasReceiver());
-    positionWorkers.finishRetired();
-    reporting = false;
-    run();
-    QCOMPARE(positionWorkers.count(), 2);
-    QCOMPARE(latitude(), 47.0);
-    checkGga(47.0);
-    QCOMPARE(positions->selectedSourceName(), PositionManager::tr("GNSS receiver"));
+    pair.reporting = false;
+    pair.position->enabled()->setRawValue(false);
+    checkInterval(kBase);
 }
 
 void GPSManagerTest::_distinctReceiverEndpoints_data()
@@ -439,7 +514,7 @@ void GPSManagerTest::_discoveryLeavesPositionReceiverDevice()
     manager.positionReceiver()->setWorkerFactory(positionWorkers.workerFactory());
     manager.init();
     // A newly listed device settles before discovery opens it.
-    const auto settle = [&scheduler]() { return scheduler.advanceBy(SerialPortManager::NEW_PORT_SETTLE_DELAY + 2s); };
+    const auto settle = [&scheduler]() { return scheduler.advanceBy(SerialPortManager::NEW_PORT_SETTLE_DELAY + 2 * GPSReceiver::POLL_INTERVAL); };
 
     // The user disconnected the position receiver, so nothing holds its device: discovery still leaves it, and
     // its other interface, alone.

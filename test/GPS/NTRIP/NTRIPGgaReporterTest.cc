@@ -83,13 +83,7 @@ void NTRIPGgaReporterTest::_gcsObservation()
     QCOMPARE(transport.sentNmea.size(), accepted ? 1 : 0);
     QCOMPARE(provider.currentSource(), accepted ? NTRIPGgaReporter::tr("GCS Position") : QString());
     if (accepted) {
-        const auto& wire = transport.sentNmea.first();
-        const auto decoded = NMEA::sentence(std::string_view(wire.constData(), wire.size()));
-        QVERIFY(decoded);
-        const auto fix = NMEA::gga(*decoded);
-        QVERIFY(fix);
-        QVERIFY(qAbs(fix->latitude - coordinate.latitude()) < 1e-6);
-        QVERIFY(qAbs(fix->longitude - coordinate.longitude()) < 1e-6);
+        transport.verifyGga(0, coordinate);
         const auto fields = transport.sentNmea.first().split(',');
         QCOMPARE(fields.size(), 15);
         QCOMPARE(fields.at(NMEA::Field::GGA_ALTITUDE), qIsFinite(coordinate.altitude()) ? QByteArray("450.0") : QByteArray());
