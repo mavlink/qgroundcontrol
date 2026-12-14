@@ -58,6 +58,7 @@ private slots:
     void _mountpointChangeReplacesStream();
     void _messageFilter_data();
     void _messageFilter();
+    void _unmatchedFilterPreview();
     void _filterChangesWhileStreaming();
     void _transportDiagnosticsReachManager();
     void _statusCallbackStopsTransition();

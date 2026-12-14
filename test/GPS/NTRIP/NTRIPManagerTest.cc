@@ -922,6 +922,35 @@ void NTRIPManagerTest::_messageFilter()
     QCOMPARE(manager.messageFilterError().isEmpty(), !expected.isEmpty());
 }
 
+void NTRIPManagerTest::_unmatchedFilterPreview()
+{
+    ManualScheduler scheduler;
+    NTRIPManager manager(nullptr, &scheduler);
+    auto config = mockCasterConfiguration();
+    config.filter.whitelist = QStringLiteral("1006");
+    auto* transport = injectMockTransport(manager, true);
+    initialize(manager, config);
+    for (const int id : {1127, 1077, 1005, 1087, 1097, 1074, 1084, 1094, 1077}) {
+        transport->simulateRtcmData(rtcmMessage(id), scheduler.nowMs());
+    }
+    deliverQueuedCalls();
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
+    const QString ids = QStringLiteral("1005, 1074, 1077, 1084, 1087, 1094, 1097, 1127");
+    QVERIFY(manager.messageFilterError().contains(ids));
+    QVERIFY(!manager.messageFilterError().contains(QStringLiteral("...")));
+
+    transport->simulateRtcmData(rtcmMessage(1230), scheduler.nowMs());
+    deliverQueuedCalls();
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
+    QVERIFY(manager.messageFilterError().contains(ids + QStringLiteral(", ...")));
+    QVERIFY(!manager.messageFilterError().contains(QStringLiteral("1230")));
+
+    // Only the display is truncated; an ID beyond the preview still matches.
+    config.filter.whitelist = QStringLiteral("1230");
+    manager.setConfiguration(config);
+    QVERIFY(manager.messageFilterError().isEmpty());
+}
+
 void NTRIPManagerTest::_filterChangesWhileStreaming()
 {
     ManualScheduler scheduler;

@@ -194,6 +194,37 @@ void NMEASentenceTest::_navigationMetadataBeforePosition()
     QVERIFY(!assembler.ingest(gst->sentence(), 3300000));
 }
 
+void NMEASentenceTest::_malformedNavigationFollowers()
+{
+    const auto gga = ownedSentence(NMEAUtils::repairChecksum("$GPGGA,123519,5321.6802,N,00630.3372,W,1,8,1.03,61.7,M,55.2,M,,"));
+    const auto gsa = ownedSentence(NMEAUtils::repairChecksum("$GPGSA,A,3,02,,,,,,,,,,,,1.0,1.03,0.6"));
+    const auto gst = ownedSentence(NMEAUtils::repairChecksum("$GPGST,123519,1,1,1,0,3,4,6"));
+    QVERIFY(gga && gsa && gst);
+    NMEA::NavigationEpochAssembler assembler;
+    for (const quint64 receipt : {1000000, 2000000}) {
+        QVERIFY(assembler.ingest(gga->sentence(), receipt));
+        QVERIFY(!assembler.ingest(gsa->sentence(), receipt + 10000));
+        QVERIFY(!assembler.ingest(gst->sentence(), receipt + 20000));
+    }
+
+    // An invalid GST time must not match a missing GGA time. The short GSA has HDOP but no VDOP.
+    const auto untimed = ownedSentence(NMEAUtils::repairChecksum("$GPGGA,,5321.6802,N,00630.3372,W,1,8,,61.7,M,55.2,M,,"));
+    const auto badTime = ownedSentence(NMEAUtils::repairChecksum("$GPGST,240000,1,1,1,0,3,4,6"));
+    const auto truncated = ownedSentence(NMEAUtils::repairChecksum("$GPGSA,A,3,02,,,,,,,,,,,,1.0,9.9"));
+    const auto next = ownedSentence(NMEAUtils::repairChecksum("$GPRMC,123520,A,5321.6802,N,00630.3372,W,0.02,31.66,280511,,,A"));
+    QVERIFY(untimed && badTime && truncated && next);
+    QVERIFY(!assembler.ingest(untimed->sentence(), 3000000));
+    QVERIFY(!assembler.ingest(badTime->sentence(), 3010000));
+    QVERIFY(!assembler.ingest(truncated->sentence(), 3020000));
+    const auto update = assembler.ingest(next->sentence(), 4000000);
+    QVERIFY(update);
+    QCOMPARE(update->epoch.positionReceivedAtUs, quint64(3000000));
+    QVERIFY(!update->epoch.horizontalAccuracyMeters);
+    QVERIFY(!update->epoch.verticalAccuracyMeters);
+    QVERIFY(!update->epoch.horizontalDop);
+    QVERIFY(!update->epoch.verticalDop);
+}
+
 void NMEASentenceTest::_navigationFixLoss_data()
 {
     QTest::addColumn<QByteArray>("body");

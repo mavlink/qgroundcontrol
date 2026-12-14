@@ -424,14 +424,16 @@ void NTRIPHttpTransportTest::_validFrameWatchdog()
 
 void NTRIPHttpTransportTest::_waitingForPosition_data()
 {
-    QTest::addColumn<bool>("firstData");
-    QTest::newRow("repeated-gga-does-not-extend-deadline") << false;
-    QTest::newRow("first-data-restores-stall-timeout") << true;
+    QTest::addColumn<QByteArray>("firstData");
+    const auto frame = rtcmMessage(1005);
+    QTest::newRow("repeated-gga-does-not-extend-deadline") << QByteArray();
+    QTest::newRow("first-data-restores-stall-timeout") << frame;
+    QTest::newRow("first-frame-straddles-deadline") << frame.first(1);
 }
 
 void NTRIPHttpTransportTest::_waitingForPosition()
 {
-    QFETCH(bool, firstData);
+    QFETCH(QByteArray, firstData);
     CasterSession session;
     auto* connection = session.start();
     QVERIFY(connection);
@@ -449,16 +451,30 @@ void NTRIPHttpTransportTest::_waitingForPosition()
     session.transport.sendNMEA(position);
     QVERIFY(session.scheduler.advanceBy(std::chrono::seconds(30) - std::chrono::milliseconds(1)));
     QVERIFY(errors.isEmpty());
-    if (firstData) {
+    if (!firstData.isEmpty()) {
         const auto frame = rtcmMessage(1005);
-        QCOMPARE(connection->write(frame), frame.size());
-        QTRY_COMPARE_WITH_TIMEOUT(session.spy.count("correctionFrameReceived"), 1, TestTimeout::mediumMs());
+        const auto& frames = session.signal("correctionFrameReceived");
+        const auto receipt = session.scheduler.nowMs();
+        QSignalSpy body(session.transport._session.data(), &NTRIPHttpSession::bodyReceived);
+        QCOMPARE(connection->write(firstData), firstData.size());
+        if (firstData.size() < frame.size()) {
+            // The preamble must reach the decoder before the clock crosses the first-data deadline.
+            QTRY_VERIFY_WITH_TIMEOUT(!body.isEmpty(), TestTimeout::mediumMs());
+            QVERIFY(frames.isEmpty());
+            QVERIFY(session.scheduler.advanceBy(std::chrono::milliseconds(2)));
+            QVERIFY(errors.isEmpty());
+            const auto rest = frame.sliced(firstData.size());
+            QCOMPARE(connection->write(rest), rest.size());
+        }
+        QTRY_COMPARE_WITH_TIMEOUT(frames.size(), 1, TestTimeout::mediumMs());
+        QCOMPARE(frameAt(frames).data, frame);
+        QCOMPARE(frameAt(frames).receivedAtMs, receipt);
         QVERIFY(session.scheduler.advanceBy(NTRIPHttpTransport::DATA_WATCHDOG - std::chrono::milliseconds(1)));
         QVERIFY(errors.isEmpty());
         expectLogMessage("GPS.NTRIPHttpTransport", QtWarningMsg, QRegularExpression(QStringLiteral("^No data received for")));
     }
     QVERIFY(session.scheduler.advanceBy(std::chrono::milliseconds(1)));
-    if (firstData) {
+    if (!firstData.isEmpty()) {
         verifyExpectedLogMessage();
     }
     QCOMPARE(errors.size(), 1);

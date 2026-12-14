@@ -22,6 +22,7 @@ private slots:
     void _lineFraming_data();
     void _lineFraming();
     void _navigationMetadataBeforePosition();
+    void _malformedNavigationFollowers();
     void _navigationFixLoss_data();
     void _navigationFixLoss();
     void _fixQuality_data();
