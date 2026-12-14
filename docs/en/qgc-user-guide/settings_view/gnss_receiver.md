@@ -51,6 +51,10 @@ When a u-blox receiver reports that it produces more output than its connection 
 
 A configured base can survey its own position, or start from a known position for the base station.
 
+If a configured base stops sending useful data, _QGroundControl_ warns after a few seconds but keeps the connection open for up to 30 seconds.
+This lets a brief interruption pass without restarting a survey.
+If the receiver stays silent or the connection fails, **Connect automatically** reconnects and configures the base again.
+
 ::: info
 The _Survey-In_ process is a startup procedure required by RTK GPS systems to get an accurate estimate of the base station position.
 The process takes measurements over time, leading to increasing position accuracy.

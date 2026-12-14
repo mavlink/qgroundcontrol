@@ -152,7 +152,7 @@ public:
     /// One step of automatic connection: connections due, reconnections, and USB discovery.
     void tick();
     /// Stops polling and disconnects, then waits up to SHUTDOWN_TIMEOUT for the workers of retired sessions, which
-    /// otherwise finish on their own once the event loop delivers their exit.
+    /// otherwise finish on their own once the event loop delivers their exit. Connections are refused during shutdown.
     void shutdown();
 
     /// The receiver's reported state; with no receiver, every Fact is at its metadata default.
@@ -283,6 +283,7 @@ private:
     /// Asks the settings to save the port by its persistent name, if the receiver is connected on the saved device
     /// and that names the port by another.
     void _usePersistentSerialDevice();
+    void _scanSerialPorts();
 #endif
 
     bool _connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate, bool allowPersistentChanges,
@@ -328,6 +329,7 @@ private:
     quint64 _configurationRevision = 0;
     Notified _notified;
     bool _destroying = false;
+    bool _shuttingDown = false;
     bool _persistentChangesAllowed = false;
     QList<GPSSerialPortEntry> _serialPortEntries;
 #ifndef QGC_NO_SERIAL_LINK

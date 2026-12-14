@@ -25,6 +25,7 @@
 #include <variant>
 
 #include <QtCore/QDeadlineTimer>
+#include <QtCore/QScopedValueRollback>
 #include <QtCore/QSet>
 
 QGC_LOGGING_CATEGORY(GPSReceiverLog, "GPS.Receiver.GPSReceiver")
@@ -223,10 +224,10 @@ void GPSReceiver::_emitChanges()
 
 void GPSReceiver::_resetStatus()
 {
-    _facts->_reset();
     _outputOverflowUs = 0;
     _outputOverflowTask.cancel();
     _outputOverflowWarning.clear();
+    _facts->_reset();
 }
 
 void GPSReceiver::_clearStaleSolution()
@@ -256,10 +257,11 @@ void GPSReceiver::_onGPSConnect()
 {
     _setError();
     _connection->receiverReady();
-    _facts->_setConfigured(true);
     _setPersistentChangesAllowed(false);
-    if (_session) {
-        _session->registerPosition(_positionManager, _positionHealth);
+    GPSReceiverSession* const session = _session;
+    _facts->_setConfigured(true);
+    if (session && session == _session) {
+        session->registerPosition(_positionManager, _positionHealth);
     }
     _emitChanges();
 #ifndef QGC_NO_SERIAL_LINK
@@ -283,8 +285,6 @@ void GPSReceiver::_endSession(GPSConnectionError error, const QString& detail, b
 {
     // The family an Automatic session detected, else the selected one.
     const auto* family = _session ? gpsReceiverDescriptorForManufacturer(_session->manufacturer()) : nullptr;
-    _retireSession();
-    _resetStatus();
     _setPersistentChangesAllowed(false);
     const GPSReceiverSessionOutcome outcome = _connection->sessionEnded(portRemoved);
     if (portRemoved) {
@@ -294,14 +294,16 @@ void GPSReceiver::_endSession(GPSConnectionError error, const QString& detail, b
     if (outcome == GPSReceiverSessionOutcome::AutoRetrying && error == GPSConnectionError::ConsentRequired && !detail.isEmpty() && family) {
         qCWarning(GPSReceiverLog) << "GPS receiver did not accept configuration";
         _setError(GPSReceiverMessages::consentRefused(detail, family->type));
-        return;
+    } else {
+        if (outcome == GPSReceiverSessionOutcome::AutoRetrying || outcome == GPSReceiverSessionOutcome::Retrying) {
+            qCWarning(GPSReceiverLog) << "GPS receiver session ended:" << error << detail;
+        } else if (outcome == GPSReceiverSessionOutcome::None && !portRemoved) {
+            logConnectionError(error, detail);
+        }
+        _setError(GPSReceiverMessages::sessionEnded(outcome, error, detail, portRemoved));
     }
-    if (outcome == GPSReceiverSessionOutcome::AutoRetrying || outcome == GPSReceiverSessionOutcome::Retrying) {
-        qCWarning(GPSReceiverLog) << "GPS receiver session ended:" << error << detail;
-    } else if (outcome == GPSReceiverSessionOutcome::None && !portRemoved) {
-        logConnectionError(error, detail);
-    }
-    _setError(GPSReceiverMessages::sessionEnded(outcome, error, detail, portRemoved));
+    // Releasing registrations and resetting Facts can each trigger a new connection request.
+    _retireSession();
 }
 
 void GPSReceiver::_onGPSSurveyReport(const GPSSurveyReport& status)
@@ -311,6 +313,14 @@ void GPSReceiver::_onGPSSurveyReport(const GPSSurveyReport& status)
 }
 
 #ifndef QGC_NO_SERIAL_LINK
+void GPSReceiver::_scanSerialPorts()
+{
+    // Scan before the policy decides: portsEnumerated can trigger a connect or disconnect.
+    if (_serialPorts && !hasReceiver() && effectiveConnectionType() == RTKSettings::Serial) {
+        (void) _serialPorts->availablePorts();
+    }
+}
+
 void GPSReceiver::_onSerialPortsEnumerated(const QStringList& devices)
 {
     if (_destroying) {
@@ -529,9 +539,12 @@ GPSReceiverPresentation GPSReceiver::activePresentation() const
 
 bool GPSReceiver::connectReceiver()
 {
-    if (_destroying) {
+    if (_destroying || _shuttingDown) {
         return false;
     }
+#ifndef QGC_NO_SERIAL_LINK
+    _scanSerialPorts();
+#endif
     const bool allowed = _persistentChangesAllowed && capabilitiesFor(_configuration.receiverRole, _configuration.baseReceiverManufacturer).persistentConfiguration;
     _setPersistentChangesAllowed(false);
 #ifndef QGC_NO_SERIAL_LINK
@@ -565,7 +578,7 @@ void GPSReceiver::disconnectReceiver()
 
 void GPSReceiver::startConnectionPolling(std::function<bool()> suspended)
 {
-    if (_destroying) {
+    if (_destroying || _shuttingDown) {
         return;
     }
     (void) _pollTask.scheduleRepeating(POLL_INTERVAL, [this, suspended = std::move(suspended)]() {
@@ -577,9 +590,14 @@ void GPSReceiver::startConnectionPolling(std::function<bool()> suspended)
 
 void GPSReceiver::tick()
 {
-    if (_destroying) {
+    if (_destroying || _shuttingDown) {
         return;
     }
+#ifndef QGC_NO_SERIAL_LINK
+    if (_configuration.autoConnect) {
+        _scanSerialPorts();
+    }
+#endif
     _connection->update();
     _emitChanges();
 }
@@ -604,7 +622,6 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
         return false;
     }
     _retireSession();
-    _resetStatus();
     _setError();
     const RTKSettings::ReceiverRole role = type == GPSType::passive ? RTKSettings::Passive : RTKSettings::ConfiguredBase;
     auto* const session = new GPSReceiverSession(
@@ -647,14 +664,20 @@ void GPSReceiver::_retireSession()
         retired->deleteLater();
         retired->retire();
     }
-    _positionHealth->reset();
+    if (!_session) {
+        _positionHealth->reset();
+        if (!_destroying && !_session) {
+            _resetStatus();
+        }
+    }
 }
 
 void GPSReceiver::shutdown()
 {
-    if (_destroying) {
+    if (_destroying || _shuttingDown) {
         return;
     }
+    const QScopedValueRollback shuttingDown(_shuttingDown, true);
     _pollTask.cancel();
     _connection->reset();
     endConnection(false);
@@ -680,12 +703,11 @@ void GPSReceiver::_joinRetiredWorkers()
 
 void GPSReceiver::endConnection(bool clearError)
 {
-    _retireSession();
-    _resetStatus();
     _setPersistentChangesAllowed(false);
     if (clearError) {
         _setError();
     }
+    _retireSession();
 }
 
 void GPSReceiver::_onSatelliteInfoUpdated(const GPSSatelliteReport& msg)
@@ -702,11 +724,12 @@ void GPSReceiver::_onPositionUpdated(const GPSPositionReport& report)
     if (gpsFixQualityFromValue(_facts->fixType()->rawValue().toInt()) != report.navigation.fixType) {
         qCDebug(GPSReceiverLog) << "Receiver fix changed:" << report.navigation.fixType;
     }
-    // Drivers project integrity to Unknown once it is older than its freshness window.
-    _facts->_setSolution(report.navigation.fixType, report.integrity);
+    GPSReceiverSession* const session = _session;
     _updateOutputOverflow(report.integrity.outputOverflowUs);
-    if (_session) {
-        _positionHealth->updateObservation(_session->observation(report, _scheduler->nowUs()));
+    // A Fact observer can stop or replace the session while the report is being applied.
+    _facts->_setSolution(report.navigation.fixType, report.integrity);
+    if (session && session == _session) {
+        _positionHealth->updateObservation(session->observation(report, _scheduler->nowUs()));
     }
     _emitChanges();
 }

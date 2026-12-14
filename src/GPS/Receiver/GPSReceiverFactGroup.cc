@@ -26,8 +26,12 @@ GPSReceiverFactGroup::GPSReceiverFactGroup(QObject* parent)
     _reset();
 }
 
-void GPSReceiverFactGroup::_update(Fact& fact, const QVariant& value)
+void GPSReceiverFactGroup::_update(quint64 generation, Fact& fact, const QVariant& value)
 {
+    // An earlier rawValueChanged handler may have reset the receiver in the middle of this report.
+    if (generation != _generation) {
+        return;
+    }
     // Unavailable values stay NaN; rewriting NaN would report a change, as NaN never equals itself.
     if (!std::isnan(value.toDouble()) || !std::isnan(fact.rawValue().toDouble())) {
         fact.setRawValue(value);
@@ -36,18 +40,23 @@ void GPSReceiverFactGroup::_update(Fact& fact, const QVariant& value)
 
 void GPSReceiverFactGroup::_restoreDefaults(std::initializer_list<Fact*> facts)
 {
+    const quint64 generation = _generation;
     for (Fact* fact : facts) {
-        _update(*fact, fact->rawDefaultValue());
+        _update(generation, *fact, fact->rawDefaultValue());
     }
 }
 
 void GPSReceiverFactGroup::_setSurvey(const GPSSurveyReport& report)
 {
+    const quint64 generation = _generation;
     const double accuracy = report.meanAccuracyMeters.value_or(qQNaN());
-    _update(_currentDurationFact, static_cast<qint64>(report.duration.count()));
-    _update(_currentAccuracyFact, accuracy);
-    _update(_validFact, report.valid);
-    _update(_activeFact, report.active);
+    _update(generation, _currentDurationFact, static_cast<qint64>(report.duration.count()));
+    _update(generation, _currentAccuracyFact, accuracy);
+    _update(generation, _validFact, report.valid);
+    _update(generation, _activeFact, report.active);
+    if (generation != _generation) {
+        return;
+    }
     if (report.active) {
         _setCurrentBasePositionSaved(false);
     }
@@ -58,21 +67,25 @@ void GPSReceiverFactGroup::_setSurvey(const GPSSurveyReport& report)
             base = fixed;
         }
     }
-    _setCurrentBasePosition(base);
+    if (generation == _generation) {
+        _setCurrentBasePosition(base);
+    }
 }
 
 void GPSReceiverFactGroup::_setSatellites(int inView, int used)
 {
-    _update(_numSatellitesFact, inView);
-    _update(_numSatellitesUsedFact, used);
+    const quint64 generation = _generation;
+    _update(generation, _numSatellitesFact, inView);
+    _update(generation, _numSatellitesUsedFact, used);
 }
 
 void GPSReceiverFactGroup::_setSolution(GPSFixQuality fixType, const GPSIntegrityReport& integrity)
 {
-    _update(_fixTypeFact, static_cast<int>(fixType));
-    _update(_jammingStateFact, static_cast<int>(integrity.jamming.state));
-    _update(_spoofingStateFact, static_cast<int>(integrity.spoofing.state));
-    _update(_antennaStateFact, static_cast<int>(integrity.antenna.state));
+    const quint64 generation = _generation;
+    _update(generation, _fixTypeFact, static_cast<int>(fixType));
+    _update(generation, _jammingStateFact, static_cast<int>(integrity.jamming.state));
+    _update(generation, _spoofingStateFact, static_cast<int>(integrity.spoofing.state));
+    _update(generation, _antennaStateFact, static_cast<int>(integrity.antenna.state));
 }
 
 void GPSReceiverFactGroup::_clearSolution()
@@ -82,10 +95,15 @@ void GPSReceiverFactGroup::_clearSolution()
 
 void GPSReceiverFactGroup::_reset()
 {
+    const quint64 generation = ++_generation;
     _restoreDefaults({&_currentDurationFact, &_currentAccuracyFact, &_validFact, &_activeFact, &_numSatellitesFact, &_numSatellitesUsedFact, &_fixTypeFact, &_jammingStateFact,
                       &_spoofingStateFact, &_antennaStateFact});
-    _setCurrentBasePosition(std::nullopt);
-    _setTelemetryAvailable(false);
+    if (generation == _generation) {
+        _setCurrentBasePosition(std::nullopt);
+    }
+    if (generation == _generation) {
+        _setTelemetryAvailable(false);
+    }
 }
 
 void GPSReceiverFactGroup::_updateReceiverWarning()

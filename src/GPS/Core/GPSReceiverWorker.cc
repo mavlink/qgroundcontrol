@@ -82,7 +82,7 @@ void GPSReceiverWorker::_runSession()
     }
 
     GPSDeadline inactiveAt{0};
-    const auto usefulDataReceived = [this, &inactiveAt] { inactiveAt = GPSDeadline::after(_clock.nowUs(), USEFUL_DATA_TIMEOUT); };
+    const auto usefulDataReceived = [this, &inactiveAt] { inactiveAt = GPSDeadline::after(_clock.nowUs(), IDLE_SESSION_TIMEOUT); };
     const auto inactiveFor = [this, &inactiveAt] { return inactiveAt.remaining(_clock.nowUs()); };
     GPSDriverSinks sinks;
     sinks.onPosition = [this](const GPSPositionReport& message) { emit positionUpdated(message); };
@@ -112,6 +112,7 @@ void GPSReceiverWorker::_runSession()
 
     usefulDataReceived();
     GPSInputMonitor inputMonitor(_clock.nowUs(), USEFUL_DATA_TIMEOUT);
+    bool silent = false;
     bool cancelled = false;
     GPSReceiveResult failure{GPSProtocolError::Transport};
     while (!cancelToken.isCancelled() && !transport->fatalError() && (!_endsWhenIdle || inactiveFor() > std::chrono::milliseconds::zero())) {
@@ -128,7 +129,12 @@ void GPSReceiverWorker::_runSession()
             cancelled = true;
             break;
         }
-        if (!_endsWhenIdle && inputMonitor.update(result, identified, _clock.nowUs())) {
+        if (_endsWhenIdle) {
+            const bool silentNow = inactiveFor() <= IDLE_SESSION_TIMEOUT - USEFUL_DATA_TIMEOUT;
+            if (std::exchange(silent, silentNow) != silentNow) {
+                emit inputProblem(silentNow ? GPSInputProblem::NoData : GPSInputProblem::None);
+            }
+        } else if (inputMonitor.update(result, identified, _clock.nowUs())) {
             emit inputProblem(inputMonitor.problem());
         }
     }

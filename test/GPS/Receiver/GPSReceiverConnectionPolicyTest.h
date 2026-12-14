@@ -10,6 +10,12 @@ class GPSReceiverConnectionPolicyTest : public UnitTest
 
 private slots:
     void _lostConnectionRetriesWithBackoff();
+    void _observerActsOnLoss_data();
+    void _observerActsOnLoss();
+    void _observerReplacesDuringReport_data();
+    void _observerReplacesDuringReport();
+    void _observerReplacesReadyReceiver();
+    void _observerConnectsDuringShutdown();
     void _connectConfiguredValidationErrors_data();
     void _connectConfiguredValidationErrors();
     void _configurationChangeCancelsRetry_data();
@@ -18,6 +24,7 @@ private slots:
     void _sessionEndMessages();
     void _pollingTicksReceiver();
 #ifndef QGC_NO_SERIAL_LINK
+    void _observerDisconnectsDuringScan();
     void _discoveryWaitsAndReconnects();
     void _savedReceiverReplacesDiscovery_data();
     void _savedReceiverReplacesDiscovery();
