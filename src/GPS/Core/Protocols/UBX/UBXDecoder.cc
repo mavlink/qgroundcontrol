@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <string_view>
+#include <variant>
 
 #include <QtCore/QByteArrayView>
 #include <QtCore/QString>
@@ -398,7 +399,8 @@ GPSReceiveUpdates Protocol::_decodeSurveyIn(std::span<const uint8_t> payload, GP
 {
     const auto svin = Wire::decode<UBX::NavSvin>(payload);
     _surveyStopped = svin.active == 0 && svin.valid == 0;
-    if (!_mode.navigation) {
+    // NAV-SVIN describes a survey, not the position accepted in fixed mode.
+    if (!_mode.navigation || std::holds_alternative<GPSBaseStationConfig::Fixed>(_base.mode)) {
         return GPSReceiveUpdate::Activity;
     }
     GPSSurveyReport status{};
@@ -409,10 +411,10 @@ GPSReceiveUpdates Protocol::_decodeSurveyIn(std::span<const uint8_t> payload, GP
     });
     status.duration = std::chrono::seconds(svin.dur);
     status.meanAccuracyMeters = svin.meanAcc * 1e-4;
-    status.valid = (svin.valid & 1) != 0;
+    status.valid = svin.valid == 1 && svin.active == 0;
     status.active = (svin.active & 1) != 0;
     context.publishSurvey(status);
-    if (svin.valid == 1 && svin.active == 0) {
+    if (status.valid) {
         _requests.rtcmActivation = true;
     }
     return GPSReceiveUpdate::Activity;

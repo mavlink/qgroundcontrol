@@ -49,6 +49,7 @@ struct GPSDriver::State
     QString configurationError;
     bool consentRequired = false;
     bool configuring = false;
+    bool baseValid = false;
 
     struct ReceiveCycle
     {
@@ -309,6 +310,7 @@ void GPSDriver::_handleSatellites(const GPSSatelliteReport& report)
 
 void GPSDriver::_handle(const GPSSurveyReport& report)
 {
+    _state->baseValid = report.valid && !report.active;
     _state->cycle.usefulData = true;
     if (_sinks.onSurveyIn) {
         _sinks.onSurveyIn(report);
@@ -317,8 +319,14 @@ void GPSDriver::_handle(const GPSSurveyReport& report)
 
 void GPSDriver::_handle(const GPSRTCMFrame& report)
 {
+    // A previous setup can leave RTCM running while the new base is still surveying. Passive input has no
+    // base status, and Septentrio starts corrections before its first periodic PVTGeodetic report.
+    const GPSType family = _state->runtime->family().type;
+    if (_state->configuring || (!_state->baseValid && family != GPSType::passive && family != GPSType::septentrio)) {
+        return;
+    }
     _state->cycle.usefulData = true;
-    if (!_state->configuring && _sinks.onRTCM) {
+    if (_sinks.onRTCM) {
         _sinks.onRTCM(report.bytes);
     }
 }

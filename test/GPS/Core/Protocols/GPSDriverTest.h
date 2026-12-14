@@ -13,6 +13,10 @@ private slots:
     void _nativeIntegrityProvenance();
     void _femtoSatelliteUsage();
     void _receiveOutcomes();
+    void _correctionsFollowBaseValidity_data();
+    void _correctionsFollowBaseValidity();
+    void _passiveCorrectionsWithoutBase();
+    void _fixedTrimbleCorrectionsDuringActivation();
     void _rtcmActivationRejected();
     void _configurationDeadline_data();
     void _configurationDeadline();

@@ -264,11 +264,12 @@ void Protocol::_setUpBase(GPSCommandChannel& channel)
         if (!channel.runRequired({{Plan::fixedPositionCommand(fixed->position)}})) {
             return;
         }
+        // Corrections can arrive with the replies to the output commands.
+        context.publishSurvey(false, true, {}, fixed->position);
         _activateRTCMOutput(channel);
         if (channel.failed()) {
             return;
         }
-        context.publishSurvey(false, true, {}, fixed->position);
     } else if (const auto* survey = std::get_if<GPSBaseStationConfig::SurveyIn>(&_base.mode)) {
         // Decoding acknowledges the command from its start receipt; the matcher only sees a NAK.
         const GPSCommandSequence start{{gpsCommand(Plan::surveyStart(survey->duration), Plan::RESPONSE_TIMEOUT, &Plan::rejection)}};

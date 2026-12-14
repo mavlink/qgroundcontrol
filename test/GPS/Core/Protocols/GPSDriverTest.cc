@@ -11,9 +11,11 @@
 #include "GPSDriver.h"
 #include "GPSReceiverConfig.h"
 #include "GPSReceiverFamilies.h"
+#include "Protocols/Scenarios/GoldenScenarios.h"
 #include "Protocols/Support/AshtechReceiverModel.h"
 #include "Protocols/Support/FemtoReceiverModel.h"
 #include "Protocols/Support/ProtocolTestPackets.h"
+#include "Protocols/Support/QuectelReceiverModel.h"
 #include "Protocols/Support/ReceiverBench.h"
 #include "Protocols/Support/SBFReceiverModel.h"
 #include "Protocols/Support/ScriptedReceiver.h"
@@ -228,6 +230,118 @@ void GPSDriverTest::_receiveOutcomes()
     QCOMPARE(lost.detail, linkDetail);
 }
 
+void GPSDriverTest::_correctionsFollowBaseValidity_data()
+{
+    namespace G = GPSTest::GoldenScenario;
+    QTest::addColumn<GPSType>("type");
+    QTest::addColumn<G::BenchFactory>("factory");
+    QTest::addColumn<GPSReceiverConfig>("config");
+    QTest::addColumn<Golden::StreamStep>("surveying");
+    QTest::addColumn<Golden::StreamStep>("complete");
+
+    const auto ublox = G::ubxStream();
+    QTest::newRow("ublox") << GPSType::ublox << G::ubxWire() << G::surveyIn(2, 180) << ublox[0] << ublox[1];
+    const auto trimble = G::ashtechStream();
+    QTest::newRow("trimble") << GPSType::trimble << G::ashtech() << G::surveyIn(1, 100) << trimble[0] << trimble[1];
+    const auto femto = G::femtoStream();
+    QTest::newRow("femto") << GPSType::femto << G::femto() << G::surveyIn(1, 60) << femto[0] << femto[1];
+    QTest::newRow("unicore") << GPSType::unicore << G::unicore() << G::averaging(5) << Golden::StreamStep{{}, 1s} << Golden::StreamStep{{}, 7s};
+    const auto quectel = G::quectel([](G::QuectelBench& bench) {
+        bench.model.role = 2;
+        bench.model.base = "1,10,15.0,0.0000,0.0000,0.0000,0.0";
+    });
+    QTest::newRow("quectel") << GPSType::quectel << quectel << G::surveyIn(15, 10) << Golden::StreamStep{{}, 2s} << Golden::StreamStep{{}, 10s};
+}
+
+void GPSDriverTest::_correctionsFollowBaseValidity()
+{
+    QFETCH(GPSType, type);
+    QFETCH(GoldenScenario::BenchFactory, factory);
+    QFETCH(GPSReceiverConfig, config);
+    QFETCH(Golden::StreamStep, surveying);
+    QFETCH(Golden::StreamStep, complete);
+    GPSTestClock clock(GPSTestClock::START_US);
+    const auto bench = factory(clock);
+    bench->startSession();
+    GPSClock source = clock.source();
+    if (bench->wait) {
+        source.wait = bench->wait;
+    }
+    GPSSurveyReport status;
+    QList<QByteArray> forwarded;
+    GPSDriverSinks sinks;
+    sinks.onSurveyIn = [&](const auto& report) { status = report; };
+    sinks.onRTCM = [&](const auto& frame) { forwarded.append(frame); };
+    GPSDriver driver(type, *bench, config, sinks, source);
+    QVERIFY2(driver.configure(), qPrintable(driver.configurationError()));
+    const auto receive = [&](const Golden::StreamStep& step) {
+        if (!step.bytes.isEmpty()) {
+            bench->queueReply(step.bytes);
+        }
+        const auto deadline = GPSDeadline::after(clock.nowUs(), step.duration);
+        for (int i = 0; i < Golden::MAX_RECEIVE_CALLS; ++i) {
+            QVERIFY(!driver.receiveOutcome(100ms).terminal());
+            if (!bench->hasQueuedReadData() && clock.nowUs() >= deadline.untilUs) {
+                return;
+            }
+        }
+        QFAIL("Receiver did not finish the scripted step");
+    };
+
+    receive(surveying);
+    QVERIFY(status.active && !status.valid);
+    receive({GoldenScenario::rtcm1077()});
+    QVERIFY(forwarded.isEmpty());
+    receive(complete);
+    QVERIFY(status.valid && !status.active);
+    receive({GoldenScenario::rtcm1005()});
+    QCOMPARE(forwarded, QList<QByteArray>{GoldenScenario::rtcm1005()});
+    if (type == GPSType::ublox) {
+        // A new survey revokes the previous position before the next frame in the same read.
+        receive({GoldenScenario::navSvin(3000, 1, true, true) + GoldenScenario::rtcm1077()});
+        QVERIFY(status.active && !status.valid);
+        QCOMPARE(forwarded.size(), 1);
+        bench->queueReply(GoldenScenario::rtcm1077());
+        QCOMPARE(driver.receiveOutcome(100ms).liveness, GPSReceiveLiveness::Activity);
+    }
+}
+
+void GPSDriverTest::_passiveCorrectionsWithoutBase()
+{
+    GPSTestClock clock(GPSTestClock::START_US);
+    ModelReceiver<ScriptedReceiver::Model> link(clock);
+    QByteArray forwarded;
+    GPSDriverSinks sinks;
+    sinks.onRTCM = [&](const auto& frame) { forwarded = frame; };
+    GPSDriver driver(GPSType::passive, link, GoldenScenario::passiveInput(115200), sinks, clock.source());
+    QVERIFY(driver.configure());
+    send(link, GoldenScenario::rtcm1005());
+    QCOMPARE(driver.receiveOutcome(100ms).liveness, GPSReceiveLiveness::Data);
+    QCOMPARE(forwarded, GoldenScenario::rtcm1005());
+}
+
+void GPSDriverTest::_fixedTrimbleCorrectionsDuringActivation()
+{
+    GPSTestClock clock(GPSTestClock::START_US);
+    ModelReceiver<AshtechReceiverModel> link(clock);
+    link.faults.rules.push_back(reply(startsWith("$PASHS,RT3,1074"), ashtechPacket("PASHR,ACK") + rtcmMessage(1074)));
+    bool valid = false;
+    QByteArray forwarded;
+    GPSDriverSinks sinks;
+    sinks.onSurveyIn = [&](const auto& report) { valid = report.valid; };
+    sinks.onRTCM = [&](const auto& frame) {
+        QVERIFY(valid);
+        forwarded = frame;
+    };
+    GPSDriver driver(GPSType::trimble, link, GoldenScenario::fixedBase(47, 8, 500, 1), sinks, clock.source());
+    QVERIFY(driver.configure());
+    // The first position triggers the fixed-base commands and enables RTCM.
+    send(link, ashtechPacket("PASHR,POS,2,12,172814.0,3723.4,N,12202.2,W,18.9,0,90,10,0,1,1,1,1,"));
+    QVERIFY(!driver.receiveOutcome(1s).terminal());
+    QVERIFY(link.sent("$PASHS,RT3,1074"));
+    QCOMPARE(forwarded, rtcmMessage(1074));
+}
+
 void GPSDriverTest::_rtcmActivationRejected()
 {
     GPSTestClock clock(GPSTestClock::START_US);
@@ -348,9 +462,19 @@ void GPSDriverTest::_ubloxRoleTransition()
                                 .position = {.latitudeDegrees = 47.0, .longitudeDegrees = 8.0, .altitudeMeters = 500.0f}, .accuracyMeters = 0.0f}}
                           : GPSBaseStationConfig::Mode{GPSBaseStationConfig::SurveyIn{.accuracyMeters = 2.0, .duration = 180s}},
         };
-        GPSDriver base(GPSType::ublox, transport, config, {}, clock.source());
+        GPSDriverSinks sinks;
+        GPSSurveyReport status;
+        int corrections = 0;
+        sinks.onSurveyIn = [&](const auto& report) { status = report; };
+        sinks.onRTCM = [&](const auto&) { ++corrections; };
+        GPSDriver base(GPSType::ublox, transport, config, sinks, clock.source());
         QVERIFY(base.configure());
         QCOMPARE(receiver.timeMode, fixed ? 2u : 1u);
+        // An inactive NAV-SVIN says nothing about a fixed base.
+        transport.queueReply(GoldenScenario::navSvin(1000, 0, false, false) + GoldenScenario::rtcm1005());
+        QVERIFY(!base.receiveOutcome(100ms).terminal());
+        QCOMPARE(status.valid, fixed);
+        QCOMPARE(corrections, fixed ? 1 : 0);
         if (fixed) {
             QCOMPARE(receiver.fixedAccuracy, 0u);
             QVERIFY(!receiver.gnssRestartedAt);
@@ -481,7 +605,9 @@ void GPSDriverTest::_automaticDetection()
     QFETCH(QString, warning);
     AutomaticLink link(detected);
     QList<GPSType> reported;
+    int corrections = 0;
     GPSDriverSinks sinks;
+    sinks.onRTCM = [&](const auto&) { ++corrections; };
     sinks.onReceiverDetected = [&](GPSType type) {
         reported.append(type);
         link.septentrio.model.streaming = false;
@@ -500,6 +626,10 @@ void GPSDriverTest::_automaticDetection()
         // An unsupported request fails before any receiver command.
         QVERIFY(driver.configurationEvidence().empty());
         QVERIFY(link.transport.commands().isEmpty());
+    } else {
+        link.transport.queueReply(GoldenScenario::rtcm1005());
+        QVERIFY(!driver.receiveOutcome(100ms).terminal());
+        QCOMPARE(corrections, detected == GPSType::septentrio ? 1 : 0);
     }
 }
 

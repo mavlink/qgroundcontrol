@@ -28,7 +28,7 @@ struct GPSDriverSinks
 {
     std::function<void(const GPSPositionReport&)> onPosition;
     std::function<void(const GPSSatelliteReport&)> onSatelliteInfo;
-    /// One complete frame; copying it shares the receiver's buffer.
+    /// One complete frame after configuration. Except for passive and Septentrio input, the base must be valid.
     std::function<void(const QByteArray&)> onRTCM;
     std::function<void(const GPSSurveyReport&)> onSurveyIn;
     /// The family a GPSType::automatic driver detected, before it configures the receiver. A passive driver reports

@@ -96,6 +96,9 @@ bool Protocol::configure(GPSCommandChannel& channel, GPSConfig config, unsigned&
     if (!_restartSurveyIn(channel)) {
         return false;
     }
+    if (const auto* fixed = std::get_if<GPSBaseStationConfig::Fixed>(&_base.mode)) {
+        channel.context().publishSurvey(false, true, {}, fixed->position);
+    }
     _ready = true;
     _mode.navigation = true;
     return true;
