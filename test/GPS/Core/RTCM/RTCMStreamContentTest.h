@@ -11,6 +11,9 @@ private slots:
     void _listsObservedConstellations();
     void _countsTheSatellitesOfAnEpoch();
     void _countsOnlyObservedSatellites();
+    void _legacyObservations_data();
+    void _legacyObservations();
+    void _interleavedStations();
     void _stationHandover();
     void _problem_data();
     void _problem();

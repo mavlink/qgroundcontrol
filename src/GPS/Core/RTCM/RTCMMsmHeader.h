@@ -30,8 +30,7 @@ struct RTCMMsmHeader
 
     int satelliteCount() const { return std::popcount(satelliteMask); }
 
-    /// Decodes one whole RTCM frame. Empty unless it is a valid frame of an MSM message that holds the header and the
-    /// cell mask after it, which has at most MAX_CELLS cells.
+    /// Requires a valid MSM frame with at most MAX_CELLS cells and room for all measurements declared by its masks.
     [[nodiscard]] static std::optional<RTCMMsmHeader> fromFrame(QByteArrayView frame);
 
     /// The standard lets a message have this many cells, one for each of its satellites and each of its signals.

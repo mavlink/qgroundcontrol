@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <utility>
 
 #include <QtCore/QtEndian>
 
@@ -13,40 +14,54 @@ namespace {
 
 constexpr uint16_t STREAM_GLONASS_BIASES_MESSAGE = 1230;
 
-/// The constellation of the observation messages older than MSM: 1001 to 1004 are GPS and 1009 to 1012 GLONASS.
-GPSConstellation legacyObservationConstellation(uint16_t messageId)
+GPSConstellation legacyObservationConstellation(uint16_t messageId, QByteArrayView payload)
 {
-    if (messageId >= 1001 && messageId <= 1004) {
-        return GPSConstellation::GPS;
+    constexpr std::array gpsSatelliteBits{58, 74, 101, 125};
+    constexpr std::array glonassSatelliteBits{64, 79, 107, 130};
+    const bool gps = messageId >= 1001 && messageId <= 1004;
+    const bool glonass = messageId >= 1009 && messageId <= 1012;
+    if ((!gps && !glonass) || payload.size() < 8) {
+        return GPSConstellation::Unknown;
     }
-    if (messageId >= 1009 && messageId <= 1012) {
-        return GPSConstellation::GLONASS;
+    // The five-bit satellite count starts at bit 55 for GPS and bit 52 for GLONASS.
+    const int satellites = (qFromBigEndian<quint16>(payload.data() + 6) >> (gps ? 4 : 7)) & 0x1f;
+    const int bits = gps ? 64 + satellites * gpsSatelliteBits[messageId - 1001] : 61 + satellites * glonassSatelliteBits[messageId - 1009];
+    if (!satellites || payload.size() * 8 < bits) {
+        return GPSConstellation::Unknown;
     }
-    return GPSConstellation::Unknown;
+    return gps ? GPSConstellation::GPS : GPSConstellation::GLONASS;
 }
 
 }  // namespace
 
-RTCMStreamContent::Station& RTCMStreamContent::_metadata(uint16_t stationId)
+RTCMStreamContent::Station* RTCMStreamContent::_metadata(uint16_t stationId, qint64 receivedAtMs)
 {
     if (_station.id == stationId) {
-        return _station;
+        return &_station;
     }
-    if (_pendingStation.id != stationId) {
-        _pendingStation = {};
-        _pendingStation.id = stationId;
+    auto pending = std::ranges::find(_pendingStations, stationId, &Station::id);
+    if (pending == _pendingStations.end()) {
+        pending = std::ranges::min_element(_pendingStations, {}, &Station::metadataAtMs);
+        if (receivedAtMs < pending->metadataAtMs) {
+            return nullptr;
+        }
+        *pending = {};
+        pending->id = stationId;
     }
-    return _pendingStation;
+    pending->metadataAtMs = std::max(pending->metadataAtMs, receivedAtMs);
+    return &*pending;
 }
 
 void RTCMStreamContent::_selectStation(uint16_t stationId)
 {
-    if (_station.id != stationId) {
-        _station = _metadata(stationId);
-        _pendingStation = {};
-        _constellations = {};
-        _lastObservationMs.reset();
+    if (_station.id == stationId) {
+        return;
     }
+    auto pending = std::ranges::find(_pendingStations, stationId, &Station::id);
+    _station = pending != _pendingStations.end() ? std::exchange(*pending, {}) : Station{};
+    _station.id = stationId;
+    _constellations = {};
+    _lastObservationMs.reset();
 }
 
 void RTCMStreamContent::record(QByteArrayView frame, qint64 receivedAtMs)
@@ -54,16 +69,19 @@ void RTCMStreamContent::record(QByteArrayView frame, qint64 receivedAtMs)
     if (!_startedAtMs) {
         _startedAtMs = receivedAtMs;
     }
-    // DF003 follows the message number in the station, observation and bias messages handled here.
     constexpr auto overhead = RTCMFramer::HEADER_SIZE + RTCMFramer::CRC_SIZE;
     if (frame.size() < overhead + 3) {
         return;
     }
-    const uint16_t stationId = qFromBigEndian<quint16>(frame.data() + RTCMFramer::HEADER_SIZE + 1) & 0x0fff;
+    const auto payload = frame.sliced(RTCMFramer::HEADER_SIZE, frame.size() - overhead);
+    const auto header = RTCMMsmHeader::fromFrame(frame);
+    const uint16_t stationId = header ? header->stationId : RTCMFramer::frameStationId(frame);
     const uint16_t messageId = RTCMFramer::frameMessageId(frame);
     if (messageId == STREAM_GLONASS_BIASES_MESSAGE) {
-        if (frame.size() >= overhead + 4) {
-            _metadata(stationId).glonassBiases = true;
+        if (payload.size() >= 4) {
+            if (auto* station = _metadata(stationId, receivedAtMs)) {
+                station->glonassBiases = true;
+            }
         }
         return;
     }
@@ -72,17 +90,15 @@ void RTCMStreamContent::record(QByteArrayView frame, qint64 receivedAtMs)
         if (!_within(_lastObservationMs, receivedAtMs) && receivedAtMs >= _lastObservationMs.value_or(0) && receivedAtMs >= _station.positionAtMs) {
             _selectStation(stationId);
         }
-        auto& station = _metadata(stationId);
-        if (receivedAtMs >= station.positionAtMs) {
-            station.position = position;
-            station.positionAtMs = receivedAtMs;
+        if (auto* station = _metadata(stationId, receivedAtMs); station && receivedAtMs >= station->positionAtMs) {
+            station->position = position;
+            station->positionAtMs = receivedAtMs;
         }
         return;
     }
 
-    const auto header = RTCMMsmHeader::fromFrame(frame);
-    const auto system = header ? header->constellation : legacyObservationConstellation(messageId);
-    if (system == GPSConstellation::Unknown || (header ? !header->observedMask : frame.size() < overhead + 8)) {
+    const auto system = header ? header->constellation : legacyObservationConstellation(messageId, payload);
+    if (system == GPSConstellation::Unknown || (header && !header->observedMask)) {
         return;
     }
     if (_station.id != stationId && _lastObservationMs && receivedAtMs < *_lastObservationMs) {

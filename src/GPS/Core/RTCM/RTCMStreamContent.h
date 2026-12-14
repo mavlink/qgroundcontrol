@@ -22,7 +22,7 @@ public:
     {
         GPSConstellation constellation = GPSConstellation::Unknown;
         /// The satellites of its latest epoch, which MSM messages (1071 to 1137) tell. The older observation messages,
-        /// 1001 to 1004 and 1009 to 1012, are known by their numbers only.
+        /// 1001 to 1004 and 1009 to 1012, are displayed without an epoch total.
         std::optional<int> satellites;
 
         bool operator==(const Observed&) const = default;
@@ -70,13 +70,14 @@ private:
 
     struct Station
     {
-        uint16_t id = 0;
+        uint16_t id = 0xffff;  // Outside the 12-bit station ID range. Zero is a valid station.
         std::optional<RTCMStationPosition> position;
         qint64 positionAtMs = 0;
+        qint64 metadataAtMs = -1;
         bool glonassBiases = false;
     };
 
-    Station& _metadata(uint16_t stationId);
+    Station* _metadata(uint16_t stationId, qint64 receivedAtMs);
     void _selectStation(uint16_t stationId);
     static constexpr size_t CONSTELLATION_COUNT = static_cast<size_t>(GPSConstellation::NavIC) + 1;
 
@@ -88,6 +89,6 @@ private:
     std::optional<qint64> _startedAtMs;
     std::optional<qint64> _lastObservationMs;
     Station _station;
-    // A new base can announce its position and biases before its first observation.
-    Station _pendingStation;
+    // Retain the next base's announcements even when another station's metadata is interleaved.
+    std::array<Station, 2> _pendingStations{};
 };

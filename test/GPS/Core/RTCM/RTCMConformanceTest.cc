@@ -395,7 +395,13 @@ void RTCMConformanceTest::_msmHeader_data()
     }
     invalid("station-message", GPSTest::rtcmStation1005());
     invalid("sixty-five-cells", GPSTest::rtcmMsmFrame(1077, {.satelliteMask = GPSTest::rtcmMsmSatellites(13), .signalMask = 0xf8000000}));
-    invalid("cell-mask-cut-short", GPSTest::rtcmMsmFrame(1077, {.satelliteMask = GPSTest::rtcmMsmSatellites(16), .signalMask = 0xf0000000, .cellMaskBits = 40}));
+    const auto fullMask = GPSTest::rtcmMsmFrame(1077, {.satelliteMask = GPSTest::rtcmMsmSatellites(16), .signalMask = 0xf0000000});
+    invalid("cell-mask-cut-short", GPSTest::rtcmTruncatedPayload(fullMask, 27));
+    invalid("masks-without-measurements", GPSTest::rtcmTruncatedPayload(GPSTest::rtcmMsmFrame(1077, 9), 23));
+    for (uint16_t id = 1071; id <= 1077; ++id) {
+        const auto frame = GPSTest::rtcmMsmFrame(id, {.satelliteMask = 7, .signalMask = 3, .cellMask = 0b001101});
+        invalid(qPrintable(QStringLiteral("short-measurements-%1").arg(id)), GPSTest::rtcmTruncatedPayload(frame, frame.size() - 7));
+    }
     // 168 bits, one short of the header.
     invalid("header-cut-short", GPSTest::rtcmMessage(1077, 19));
     QByteArray badCrc = GPSTest::rtcmMsmFrame(1077, edges);

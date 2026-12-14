@@ -1,8 +1,8 @@
 #pragma once
 
+#include <array>
 #include <bit>
 #include <cstdint>
-#include <optional>
 
 #include <QtCore/QByteArray>
 
@@ -19,8 +19,6 @@ struct RtcmMsmFields
     uint32_t epochTime = 0;
     bool moreMessages = false;
     uint16_t stationId = 0;
-    /// The bits of the cell mask after the header; one for each satellite and signal when unset.
-    std::optional<int> cellMaskBits = std::nullopt;
     uint64_t cellMask = UINT64_MAX;
 };
 
@@ -30,8 +28,40 @@ constexpr uint64_t rtcmMsmSatellites(int count)
     return count > 0 && count <= 64 ? ~uint64_t{0} << (64 - count) : 0;
 }
 
-/// An RTCM MSM frame of message @a messageId with that header and a cell mask, without the observations after them.
-/// Every other field of the header has all its bits set, so that a field read one bit off is wrong.
+/// Recompute the length and CRC after cutting an observation payload short.
+inline QByteArray rtcmTruncatedPayload(QByteArrayView frame, qsizetype payloadBytes)
+{
+    return rtcmBytes(frame.sliced(3, payloadBytes));
+}
+
+inline QByteArray rtcmLegacyObservation(uint16_t messageId, int satellites = 1)
+{
+    constexpr std::array gpsBits{58, 74, 101, 125};
+    constexpr std::array glonassBits{64, 79, 107, 130};
+    const bool gps = messageId < 1009;
+    const int bits = gps ? 64 + satellites * gpsBits.at(messageId - 1001) : 61 + satellites * glonassBits.at(messageId - 1009);
+    QByteArray payload((bits + 7) / 8, '\0');
+    payload[0] = static_cast<char>(messageId >> 4);
+    payload[1] = static_cast<char>(messageId << 4);
+    const auto count = satellites << (gps ? 4 : 7);
+    payload[6] = static_cast<char>(count >> 8);
+    payload[7] = static_cast<char>(count);
+    return rtcmBytes(payload);
+}
+
+/// Construct the measurement blocks from the widths of the individual RTCM fields.
+constexpr int rtcmMsmMeasurementBits(int type, int satellites, int cells)
+{
+    const bool rate = type == 5 || type == 7;
+    const bool extended = type >= 6;
+    const int range = 10 + (type >= 4 ? 8 : 0) + (rate ? 4 + 14 : 0);
+    const int pseudorange = type == 2 ? 0 : (extended ? 20 : 15);
+    const int phase = type == 1 ? 0 : (extended ? 24 + 10 + 1 : 22 + 4 + 1);
+    const int strength = type < 4 ? 0 : (extended ? 10 : 6);
+    return satellites * range + cells * (pseudorange + phase + strength + (rate ? 15 : 0));
+}
+
+/// An MSM frame with complete, zero-filled measurements. Set unused header fields to catch bit offsets.
 inline QByteArray rtcmMsmFrame(uint16_t messageId, const RtcmMsmFields& fields)
 {
     QByteArray payload;
@@ -56,10 +86,16 @@ inline QByteArray rtcmMsmFrame(uint16_t messageId, const RtcmMsmFields& fields)
     put(0x7, 3);   // smoothing interval
     put(fields.satelliteMask, 64);
     put(fields.signalMask, 32);
-    const int cells = fields.cellMaskBits.value_or(std::popcount(fields.satelliteMask) * std::popcount(fields.signalMask));
+    const int satellites = std::popcount(fields.satelliteMask);
+    const int cells = satellites * std::popcount(fields.signalMask);
+    int activeCells = 0;
     for (int cell = 0; cell < cells; ++cell) {
-        put(cell < 64 ? (fields.cellMask >> cell) & 1U : 1U, 1);
+        const bool active = cell < 64 && ((fields.cellMask >> cell) & 1U);
+        put(active, 1);
+        activeCells += active;
     }
+    size += rtcmMsmMeasurementBits(messageId % 10, satellites, activeCells);
+    payload.resize((size + 7) / 8, '\0');
     return rtcmBytes(payload);
 }
 
