@@ -190,7 +190,7 @@ void GPSReceiverConnectionPolicyTest::_observerActsOnLoss()
     if (positionRelease) {
         connect(&positions, &PositionManager::selectionChanged, &observer, onLoss, Qt::SingleShotConnection);
     } else {
-        connect(&receiver, &GPSReceiver::statusTextChanged, &observer, onLoss, Qt::SingleShotConnection);
+        connect(receiver.facts(), &FactGroup::telemetryAvailableChanged, &observer, onLoss, Qt::SingleShotConnection);
     }
     const auto loseConnection = [&] {
         expectLogMessage(kReceiverLog, QtWarningMsg, QRegularExpression(QStringLiteral("session ended")));
@@ -272,7 +272,7 @@ void GPSReceiverConnectionPolicyTest::_observerReplacesReadyReceiver()
     receiver.setConfiguration(tcpConfiguration());
     QVERIFY(receiver.connectReceiver());
     connect(
-        &receiver, &GPSReceiver::statusTextChanged, &receiver,
+        receiver.facts(), &FactGroup::telemetryAvailableChanged, &receiver,
         [&] {
             receiver.disconnectReceiver();
             QVERIFY(receiver.connectReceiver());
@@ -300,6 +300,36 @@ void GPSReceiverConnectionPolicyTest::_observerConnectsDuringShutdown()
     QVERIFY(!receiver.hasReceiver());
     QVERIFY(!harness.worker());
     QVERIFY(receiver.connectReceiver());
+}
+
+void GPSReceiverConnectionPolicyTest::_labelsFollowLostSessionOnce()
+{
+    PolicyHarness harness(tcpConfiguration());
+    GPSReceiver& receiver = harness.receiver;
+    QVERIFY(receiver.connectReceiver());
+    harness.worker()->ready();
+    harness.worker()->position(fixReport(GPSFixQuality::Fix3D));
+    QStringList statuses;
+    QStringList summaries;
+    QObject observer;
+    const auto checkState = [&] {
+        QVERIFY(!receiver.hasReceiver());
+        QVERIFY(receiver.reconnecting());
+        QVERIFY(!receiver.facts()->telemetryAvailable());
+    };
+    connect(&receiver, &GPSReceiver::statusTextChanged, &observer, [&] {
+        checkState();
+        statuses.append(receiver.statusText());
+    });
+    connect(&receiver, &GPSReceiver::summaryLabelChanged, &observer, [&] {
+        checkState();
+        summaries.append(receiver.summaryLabel());
+    });
+    expectLogMessage(kReceiverLog, QtWarningMsg, QRegularExpression(QStringLiteral("session ended")));
+    harness.worker()->fail(GPSConnectionError::DeviceError);
+    verifyExpectedLogMessage();
+    QCOMPARE(statuses, QStringList{GPSReceiver::tr("Connecting automatically...")});
+    QCOMPARE(summaries, QStringList{QString()});
 }
 
 void GPSReceiverConnectionPolicyTest::_connectConfiguredValidationErrors_data()

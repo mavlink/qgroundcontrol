@@ -14,11 +14,15 @@ private slots:
     void _workerCanOutliveManager();
     void _shutdownJoinsRetiredWorkers_data();
     void _shutdownJoinsRetiredWorkers();
+    void _scriptedWorkerLifetime_data();
+    void _scriptedWorkerLifetime();
     void _notificationsFollowCompletedConnection();
     void _receiverFramesAreValidated_data();
     void _receiverFramesAreValidated();
     void _logsFixTransitionsWithoutCoordinates();
     void _automaticConnection();
+    void _baseCorrectionStatus_data();
+    void _baseCorrectionStatus();
     void _udpPositionOnlyReceiver();
     void _passiveForwardingRegistersCorrections_data();
     void _passiveForwardingRegistersCorrections();

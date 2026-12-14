@@ -16,6 +16,7 @@ private slots:
     void _observerReplacesDuringReport();
     void _observerReplacesReadyReceiver();
     void _observerConnectsDuringShutdown();
+    void _labelsFollowLostSessionOnce();
     void _connectConfiguredValidationErrors_data();
     void _connectConfiguredValidationErrors();
     void _configurationChangeCancelsRetry_data();

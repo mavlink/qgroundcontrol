@@ -320,7 +320,11 @@ void GPSReceiverSettingsTest::_automaticManufacturer()
     QCOMPARE(detected->property("labelText").toString(), QStringLiteral("Unicore"));
     QCOMPARE(text->property("text").toString(), QStringLiteral("Connecting to receiver..."));
     panel.receiver.worker()->ready();
-    QVERIFY(text->property("text").toString().contains(QStringLiteral("averaging")));
+    QCOMPARE(text->property("text").toString(), GPSReceiver::tr("Waiting for a valid base position before forwarding corrections."));
+    panel.receiver.worker()->survey({.active = true});
+    QCOMPARE(text->property("text").toString(), GPSReceiver::tr("Receiver-managed averaging active. Corrections are on hold."));
+    panel.receiver.worker()->survey({.valid = true});
+    QCOMPARE(text->property("text").toString(), GPSReceiver::tr("Receiver-managed averaging — no accuracy guarantee"));
     QVERIFY(detected->isVisible());
     receiver.disconnectReceiver();
     QVERIFY(!detected->isVisible());

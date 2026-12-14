@@ -167,6 +167,15 @@ QString receiverStatus(const ReceiverStatus& status)
     if (status.role == RTKSettings::Passive) {
         return status.forwardingCorrections ? GPSReceiver::tr("Passive receiver connected; forwarding its RTCM") : GPSReceiver::tr("Passive receiver connected; position only");
     }
+    if (status.correctionsWithheld) {
+        if (status.surveyActive && status.baseMode == static_cast<int>(Mode::BaseSurveyIn)) {
+            return GPSReceiver::tr("Survey-In active. Corrections are on hold.");
+        }
+        if (status.surveyActive && status.baseMode == static_cast<int>(Mode::BaseReceiverAveraging)) {
+            return GPSReceiver::tr("Receiver-managed averaging active. Corrections are on hold.");
+        }
+        return GPSReceiver::tr("Waiting for a valid base position before forwarding corrections.");
+    }
     if (status.baseMode == static_cast<int>(Mode::BaseReceiverAveraging)) {
         return GPSReceiver::tr("Receiver-managed averaging — no accuracy guarantee");
     }

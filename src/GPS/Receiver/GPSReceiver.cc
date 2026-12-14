@@ -76,12 +76,6 @@ GPSReceiver::GPSReceiver(QObject* parent, RuntimeScheduler* scheduler, const Dep
     });
     _connection = std::make_unique<GPSReceiverConnectionPolicy>(static_cast<GPSReceiverConnector&>(*this), _configuration, _scheduler);
     _facts = new GPSReceiverFactGroup(this);
-    for (Fact* fact : {_facts->fixType(), _facts->active()}) {
-        connect(fact, &Fact::rawValueChanged, this, &GPSReceiver::_updateLabels);
-    }
-    connect(_facts, &FactGroup::telemetryAvailableChanged, this, &GPSReceiver::_updateLabels);
-    connect(this, &GPSReceiver::receiverChanged, this, &GPSReceiver::_updateLabels);
-    _updateLabels();
     _notified.receiver = _receiverState();
 #ifndef QGC_NO_SERIAL_LINK
     _serialTransportFactory = [](const QString& device, GPSCancelToken cancelToken) { return std::make_unique<SerialGPSTransport>(device, std::move(cancelToken)); };
@@ -219,6 +213,14 @@ void GPSReceiver::_emitChanges()
     const ReceiverState receiver = _receiverState();
     if (std::exchange(_notified.receiver, receiver) != receiver) {
         emit receiverChanged();
+    }
+    const QString status = statusText();
+    if (std::exchange(_notified.statusText, status) != status) {
+        emit statusTextChanged();
+    }
+    const QString label = summaryLabel();
+    if (std::exchange(_notified.summaryLabel, label) != label) {
+        emit summaryLabelChanged();
     }
 }
 
@@ -734,28 +736,32 @@ void GPSReceiver::_onPositionUpdated(const GPSPositionReport& report)
     _emitChanges();
 }
 
-void GPSReceiver::_updateLabels()
+bool GPSReceiver::_correctionsWithheld() const
 {
-    const QString status = GPSReceiverMessages::receiverStatus(
+    return _session && gpsRequiresValidBaseForCorrections(_session->family()) && (!_facts->valid()->rawValue().toBool() || _facts->active()->rawValue().toBool());
+}
+
+QString GPSReceiver::statusText() const
+{
+    return GPSReceiverMessages::receiverStatus(
         {.configured = _facts->telemetryAvailable(),
          .hasReceiver = hasReceiver(),
-         .identifying = activePresentation().automatic,
+         .identifying = hasReceiver() && activePresentation().automatic,
          .reconnecting = reconnecting(),
          .role = activeRole(),
          .forwardingCorrections = forwardingCorrections(),
          .baseMode = activeBaseMode(),
-         .surveyActive = _facts->active()->rawValue().toBool()});
-    if (std::exchange(_statusText, status) != status) {
-        emit statusTextChanged();
-    }
+         .surveyActive = _facts->active()->rawValue().toBool(),
+         .correctionsWithheld = _correctionsWithheld()});
+}
 
-    QString label;
+QString GPSReceiver::summaryLabel() const
+{
     if (hasReceiver() && activeRole() == RTKSettings::ConfiguredBase) {
-        label = _facts->active()->rawValue().toBool() ? tr("Survey", "Base survey-in in progress") : tr("Base");
-    } else {
-        label = GPSReceiverMessages::fixLabel(gpsFixQualityFromValue(_facts->fixType()->rawValue().toInt()));
+        if (_facts->active()->rawValue().toBool()) {
+            return tr("Survey", "Base survey-in in progress");
+        }
+        return _correctionsWithheld() ? tr("Waiting", "Base corrections withheld until the position is valid") : tr("Base");
     }
-    if (std::exchange(_summaryLabel, label) != label) {
-        emit summaryLabelChanged();
-    }
+    return GPSReceiverMessages::fixLabel(gpsFixQualityFromValue(_facts->fixType()->rawValue().toInt()));
 }

@@ -185,21 +185,36 @@ void GPSReceiverFactGroupTest::_summaryLabel()
 {
     ScriptedGPSReceiver harness;
     GPSReceiver& receiver = harness.receiver;
-    GPSReceiverFactGroup& facts = *receiver.facts();
     QSignalSpy changed(&receiver, &GPSReceiver::summaryLabelChanged);
     QVERIFY(receiver.summaryLabel().isEmpty());
-    facts.fixType()->setRawValue(static_cast<int>(GPSFixQuality::RTKFixed));
+    QVERIFY(connectOverTcp(receiver, receiverConfiguration(kPassiveManufacturer)));
+    harness.workers.current()->ready();
+    harness.workers.current()->position(fixReport(GPSFixQuality::RTKFixed));
     QCOMPARE(receiver.summaryLabel(), GPSReceiver::tr("Fixed", "RTK fixed fix"));
-    facts.fixType()->setRawValue(static_cast<int>(GPSFixQuality::NoFix));
+    harness.workers.current()->position(fixReport(GPSFixQuality::NoFix));
     QCOMPARE(receiver.property("summaryLabel").toString(), GPSReceiver::tr("No fix"));
     QCOMPARE(changed.size(), 2);
+    receiver.disconnectReceiver();
+    QVERIFY(receiver.summaryLabel().isEmpty());
 
     // A configured base reports its survey state instead of its fix.
     QVERIFY(connectOverTcp(receiver));
     QCOMPARE(receiver.activeRole(), RTKSettings::ConfiguredBase);
-    QCOMPARE(receiver.summaryLabel(), GPSReceiver::tr("Base"));
-    facts.active()->setRawValue(true);
+    const QString waiting = GPSReceiver::tr("Waiting", "Base corrections withheld until the position is valid");
+    auto* const worker = harness.workers.current();
+    worker->ready();
+    QCOMPARE(receiver.summaryLabel(), waiting);
+    worker->survey({.active = true});
     QCOMPARE(receiver.summaryLabel(), GPSReceiver::tr("Survey", "Base survey-in in progress"));
+    worker->survey({.valid = true});
+    QCOMPARE(receiver.summaryLabel(), GPSReceiver::tr("Base"));
+    worker->survey({});
+    QCOMPARE(receiver.summaryLabel(), waiting);
+    QCOMPARE(changed.size(), 7);
+    receiver.disconnectReceiver();
+    QVERIFY(connectOverTcp(receiver, receiverConfiguration(gpsReceiverManufacturerForType(GPSType::septentrio))));
+    harness.workers.current()->ready();
+    QCOMPARE(receiver.summaryLabel(), GPSReceiver::tr("Base"));
 }
 
 UT_REGISTER_TEST(GPSReceiverFactGroupTest, TestLabel::Unit)

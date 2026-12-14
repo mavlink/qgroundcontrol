@@ -319,10 +319,8 @@ void GPSDriver::_handle(const GPSSurveyReport& report)
 
 void GPSDriver::_handle(const GPSRTCMFrame& report)
 {
-    // A previous setup can leave RTCM running while the new base is still surveying. Passive input has no
-    // base status, and Septentrio starts corrections before its first periodic PVTGeodetic report.
-    const GPSType family = _state->runtime->family().type;
-    if (_state->configuring || (!_state->baseValid && family != GPSType::passive && family != GPSType::septentrio)) {
+    // A previous setup can leave RTCM running while the new base is still surveying.
+    if (_state->configuring || (!_state->baseValid && gpsRequiresValidBaseForCorrections(_state->runtime->family().type))) {
         return;
     }
     _state->cycle.usefulData = true;
