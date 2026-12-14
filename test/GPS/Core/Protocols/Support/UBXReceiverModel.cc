@@ -392,6 +392,7 @@ bool UBXReceiverModel::_handleFrame(ScriptedReceiver& receiver, const QByteArray
                 (void) LittleEndian::write<int32_t>(pvt, 32, static_cast<int32_t>(std::llround(position.altitudeMeters * 1e3)));
                 (void) LittleEndian::write(pvt, 40, fix.horizontalAccuracyMm);
                 (void) LittleEndian::write(pvt, 44, fix.verticalAccuracyMm);
+                (void) LittleEndian::write(pvt, 78, fix.flags3);
                 const QByteArray frame = _frame(UBX::Msg::NAV_PVT.value(), pvt);
                 if (fix.splitAt > 0 && fix.splitAt < frame.size()) {
                     _queueResponse(receiver, Response{frame.first(fix.splitAt)}, fix.delay);

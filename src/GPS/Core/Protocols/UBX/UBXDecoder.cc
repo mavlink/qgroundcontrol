@@ -30,6 +30,7 @@ constexpr uint8_t PVT_VALID_DATE = 0x01;
 constexpr uint8_t PVT_VALID_TIME = 0x02;
 constexpr uint8_t PVT_FULLY_RESOLVED = 0x04;
 constexpr uint8_t PVT_FIX_3D = 3;
+constexpr uint16_t PVT_INVALID_LLH = 0x01;
 constexpr uint8_t FIX_OK = 0x01;
 constexpr uint8_t DIFFERENTIAL_SOLUTION = 0x02;
 
@@ -187,8 +188,8 @@ GPSReceiveUpdates Protocol::_decode(uint16_t message, std::span<const uint8_t> p
         constexpr auto MAX_ACCURACY_MM = static_cast<uint32_t>(GPSFixedBaseCheck::PLAUSIBLE_DISTANCE_METERS * 1e3);
         const double latitude = UBX::latitudeDegrees(pvt.lat);
         const double longitude = UBX::longitudeDegrees(pvt.lon);
-        if (!_measuredPosition && pvt.fixType == PVT_FIX_3D && (pvt.flags & FIX_OK) && pvt.hAcc <= MAX_ACCURACY_MM && pvt.vAcc <= MAX_ACCURACY_MM && std::isfinite(latitude) &&
-            std::isfinite(longitude)) {
+        const bool validFix = pvt.fixType == PVT_FIX_3D && (pvt.flags & FIX_OK) && !(pvt.flags3 & PVT_INVALID_LLH);
+        if (!_measuredPosition && validFix && pvt.hAcc <= MAX_ACCURACY_MM && pvt.vAcc <= MAX_ACCURACY_MM && std::isfinite(latitude) && std::isfinite(longitude)) {
             _measuredPosition = GPSEllipsoidPosition{latitude, longitude, pvt.height * 1e-3};
         }
         return GPSReceiveUpdate::Activity;

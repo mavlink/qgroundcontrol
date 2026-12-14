@@ -1771,6 +1771,13 @@ void UBXProtocolTest::_fixedBaseCheck_data()
     row("invalid-latitude", {{.position = {147, -8, 500}}}, Result::Unchecked);
     row("invalid-longitude", {{.position = {47, -181, 500}}}, Result::Unchecked);
     row("valid-after-rejected-fixes", {timeOnly, invalid, inaccurate, nearby}, Result::Plausible);
+    // invalidLlh rules out otherwise plausible coordinates. The other flags3 bits include correction age.
+    const Fix invalidNear{.position = nearby.position, .flags3 = 0x01};
+    const Fix invalidFar{.position = distant.position, .flags3 = 0x05};
+    row("invalid-llh-only", {invalidNear}, Result::Unchecked);
+    row("invalid-llh-then-far", {invalidNear, distant}, Result::Implausible);
+    row("invalid-llh-then-near", {invalidFar, nearby}, Result::Plausible);
+    row("correction-age-only", {{.position = distant.position, .flags3 = 0x04}}, Result::Implausible);
     row("horizontal-limit", {{.position = nearby.position, .horizontalAccuracyMm = 50000}}, Result::Plausible);
     row("vertical-limit", {{.position = distant.position, .verticalAccuracyMm = 50000}}, Result::Implausible);
 }

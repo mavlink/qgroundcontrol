@@ -146,6 +146,7 @@ public:
         uint8_t flags = 1;
         uint32_t horizontalAccuracyMm = 1500;
         uint32_t verticalAccuracyMm = 2500;
+        uint16_t flags3 = 0;
         qsizetype splitAt = 0;
         std::chrono::milliseconds tailDelay{0};
     };
