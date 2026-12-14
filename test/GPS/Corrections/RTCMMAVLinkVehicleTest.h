@@ -8,6 +8,7 @@ class RTCMMAVLinkVehicleTest : public CommsTest
 
 private slots:
     void _admissionFollowsLinkLifetime();
+    void _settingSelectsVehicles();
     void _highLatencyLinkExcluded();
     void _mixedLatencyVehicles();
     void _primaryLinkLatencySwitch();

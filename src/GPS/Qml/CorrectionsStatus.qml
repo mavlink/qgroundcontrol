@@ -47,6 +47,13 @@ QGCGroupBox {
         warning: true
     }
 
+    GPSNoteLabel {
+        objectName: "correctionsSharedLinkWarning"
+        visible: root.corrections.activeLinkShared
+        text: qsTr("Other vehicles share the active vehicle's link and may also receive its corrections.")
+        warning: true
+    }
+
     // Stream endpoints can be long URLs, so they wrap anywhere.
     GPSNoteLabel {
         objectName: "correctionsSelectedStream"

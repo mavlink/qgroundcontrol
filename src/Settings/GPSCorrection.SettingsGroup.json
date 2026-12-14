@@ -12,6 +12,15 @@
             "label": "Vehicle correction source"
         },
         {
+            "name": "correctionVehicles",
+            "shortDesc": "Send corrections on all eligible primary links or only the active vehicle's primary link. Other vehicles on the same link can also receive them.",
+            "type": "uint8",
+            "enumStrings": "All vehicles,Active vehicle only",
+            "enumValues": "0,1",
+            "default": 0,
+            "label": "Send corrections to"
+        },
+        {
             "name": "rtcmUdpInputEnabled",
             "shortDesc": "Receive RTCM corrections from another application over UDP.",
             "longDesc": "Listen on a UDP port for incoming RTCM3 correction data and forward it to connected vehicles via MAVLink GPS_RTCM_DATA.",

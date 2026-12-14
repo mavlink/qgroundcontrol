@@ -58,6 +58,7 @@ class GPSCorrectionManager : public QObject
     Q_PROPERTY(quint64                 selectedBytesPerSecond READ selectedBytesPerSecond NOTIFY selectedBytesPerSecondChanged FINAL)
     Q_PROPERTY(QList<RTCMMessageCount> messageCounts          READ messageCounts          NOTIFY messageCountsChanged          FINAL)
     Q_PROPERTY(QGeoCoordinate          basePosition           READ basePosition           NOTIFY basePositionChanged           FINAL)
+    Q_PROPERTY(bool                    activeLinkShared       READ activeLinkShared       NOTIFY activeLinkSharedChanged       FINAL)
     Q_PROPERTY(quint64                 vehicleBytesSubmitted  READ vehicleBytesSubmitted  NOTIFY vehicleBytesSubmittedChanged  FINAL)
     Q_PROPERTY(QString                 udpInputError          READ udpInputError          NOTIFY udpInputChanged               FINAL)
     Q_PROPERTY(QString                 udpOutputError         READ udpOutputError         NOTIFY udpOutputChanged              FINAL)
@@ -98,6 +99,8 @@ public:
     {
         /// The only source routed to vehicles, or HighestPriority to select automatically.
         GPSCorrectionSettings::CorrectionSource source = GPSCorrectionSettings::HighestPriority;
+        /// The vehicles the selected stream is sent to; UDP forwarding does not depend on it.
+        GPSCorrectionSettings::CorrectionVehicles vehicles = GPSCorrectionSettings::AllVehicles;
         /// Listens for RTCM on a UDP port as the Udp source. A port that cannot be bound is retried every second.
         UdpInputConfiguration udpInput;
         /// Forwards the selected stream to a UDP peer.
@@ -135,6 +138,8 @@ public:
     /// Invalid until the selected stream announces its antenna reference point. Altitude is WGS84 ellipsoid height.
     QGeoCoordinate basePosition() const { return _basePosition; }
 
+    bool activeLinkShared() const { return _activeLinkShared; }
+
     /// Bytes of the selected streams that vehicle links admitted, from every source since startup.
     quint64 vehicleBytesSubmitted() const { return _rtcmMavlink.totalBytesSubmitted(); }
 
@@ -151,6 +156,7 @@ signals:
     void selectedBytesPerSecondChanged();
     void messageCountsChanged();
     void basePositionChanged();
+    void activeLinkSharedChanged();
     void vehicleBytesSubmittedChanged();
     void udpInputChanged();
     void udpOutputChanged();
@@ -213,5 +219,6 @@ private:
     quint64 _selectedBytesPerSecond = 0;
     QString _udpInputError;
     QString _udpOutputError;
+    bool _activeLinkShared = false;
     bool _shutdown = false;
 };

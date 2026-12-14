@@ -5,6 +5,7 @@
 #include <QtCore/QByteArrayView>
 #include <QtCore/QList>
 
+#include "GPSCorrectionSettings.h"
 #include "RTCMMAVLinkPacket.h"
 
 class RTCMMAVLink
@@ -20,7 +21,11 @@ public:
     Q_DISABLE_COPY_MOVE(RTCMMAVLink)
 
     /// The distinct primary links of live vehicles, excluding log replay and high-latency links. Outputs hold their link weakly.
-    [[nodiscard]] static OutputProvider vehicleLinkOutputs();
+    [[nodiscard]] static OutputProvider vehicleLinkOutputs(GPSCorrectionSettings::CorrectionVehicles selection = GPSCorrectionSettings::AllVehicles);
+
+    /// GPS_RTCM_DATA is a broadcast even when we choose only the active vehicle's primary link.
+    bool activeLinkShared() const;
+    void setVehicles(GPSCorrectionSettings::CorrectionVehicles selection) { _vehicles = selection; }
 
     quint64 totalBytesSubmitted() const { return _submittedBytes; }
 
@@ -30,6 +35,7 @@ public:
     quint64 submitToOutputs(QByteArrayView data);
 
 private:
+    GPSCorrectionSettings::CorrectionVehicles _vehicles = GPSCorrectionSettings::AllVehicles;
     OutputProvider _outputProvider;
     quint64 _submittedBytes = 0;
     uint8_t _sequenceId = 0;

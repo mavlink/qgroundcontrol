@@ -9,7 +9,9 @@
 
 #include "Fixtures/RAIIFixtures.h"
 #include "GPSCorrectionManager.h"
+#include "GPSCorrectionSettings.h"
 #include "GPSManager.h"
+#include "GPSSettingsBindings.h"
 #include "LinkConfiguration.h"
 #include "LinkManager.h"
 #include "LogReplayLink.h"
@@ -20,6 +22,7 @@
 #include "QGCPalette.h"
 #include "QmlObjectListModel.h"
 #include "RTCMMAVLink.h"
+#include "SettingsManager.h"
 #include "Support/GPSQmlTestHelpers.h"
 #include "Support/GPSTestHelpers.h"
 #include "Vehicle.h"
@@ -231,6 +234,86 @@ void RTCMMAVLinkVehicleTest::_replayExcludedFromLiveAdmissions()
     QCOMPARE(output().size(), 1);
     sender.submitToOutputs(payload);
     QCOMPARE(sender.totalBytesSubmitted(), quint64(2 * payload.size()));
+}
+
+void RTCMMAVLinkVehicleTest::_settingSelectsVehicles()
+{
+    // The first vehicle to connect is the active one.
+    auto* first = createMockLinkAndWaitForVehicle(QStringLiteral("First"));
+    QVERIFY(first);
+    QTRY_VERIFY_WITH_TIMEOUT(first->isInitialConnectComplete(), TestTimeout::mediumMs());
+    auto* firstLink = qobject_cast<MockLink*>(first->vehicleLinkManager()->primaryLink().lock().get());
+    QVERIFY(firstLink);
+    const auto [second, secondLink] = createAdditionalMockVehicle(QStringLiteral("Second"));
+    QVERIFY(second && second != first && secondLink);
+    auto* vehicles = MultiVehicleManager::instance();
+    QCOMPARE(vehicles->activeVehicle(), first);
+
+    TestFixtures::SettingsFixture saved;
+    auto* settings = SettingsManager::instance()->gpsCorrectionSettings();
+    saved.setFactValue(settings->rtcmUdpInputEnabled(), false);
+    saved.setFactValue(settings->rtcmUdpOutputEnabled(), false);
+    saved.setFactValue(settings->correctionSource(), GPSCorrectionSettings::HighestPriority);
+    saved.setFactValue(settings->correctionVehicles(), GPSCorrectionSettings::AllVehicles);
+    GPSCorrectionManager corrections;
+    GPSSettingsBindings::bindCorrections(settings, &corrections);
+    const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, {});
+
+    // One frame is one GPS_RTCM_DATA message. The bytes admitted give the number of links it went to, and the
+    // messages each vehicle received tell which.
+    const auto frame = GPSTest::rtcmMessage(1077);
+    quint64 admitted = 0;
+    int toFirst = 0;
+    int toSecond = 0;
+    const auto frameReaches = [&](bool reachesFirst, bool reachesSecond) {
+        source->submit(frame, GPSTest::nowMs());
+        admitted += (int(reachesFirst) + int(reachesSecond)) * frame.size();
+        toFirst += reachesFirst;
+        toSecond += reachesSecond;
+        return corrections.vehicleBytesSubmitted() == admitted &&
+            QTest::qWaitFor(
+                   [&]() {
+                       return firstLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_GPS_RTCM_DATA) == toFirst &&
+                           secondLink->receivedMavlinkMessageCount(MAVLINK_MSG_ID_GPS_RTCM_DATA) == toSecond;
+                   },
+                   TestTimeout::mediumMs());
+    };
+    QVERIFY(frameReaches(true, true));
+
+    settings->correctionVehicles()->setRawValue(GPSCorrectionSettings::ActiveVehicle);
+    QVERIFY(frameReaches(true, false));
+
+    GPSTest::QmlEngine engine;
+    auto panel = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")), {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}});
+    QVERIFY2(panel, qPrintable(engine.lastError()));
+    auto* shared = panel->findChild<QQuickItem*>(QStringLiteral("correctionsSharedLinkWarning"));
+    QVERIFY(shared && !shared->isVisible());
+
+    // The active link is also a backup for another vehicle. Sending once reaches the whole link.
+    second->vehicleLinkManager()->mavlinkMessageReceived(firstLink, mavlink_message_t{});
+    QVERIFY(second->vehicleLinkManager()->containsLink(firstLink));
+    QCOMPARE(second->vehicleLinkManager()->primaryLink().lock().get(), secondLink);
+    QVERIFY(frameReaches(true, false));
+    QTRY_VERIFY_WITH_TIMEOUT(shared->isVisible(), TestTimeout::mediumMs());
+
+    // The corrections follow the active vehicle.
+    vehicles->setActiveVehicle(second);
+    QTRY_COMPARE_WITH_TIMEOUT(vehicles->activeVehicle(), second, TestTimeout::mediumMs());
+    QVERIFY(frameReaches(false, true));
+    QTRY_VERIFY_WITH_TIMEOUT(!shared->isVisible(), TestTimeout::mediumMs());
+
+    // Connected vehicles receive nothing while none of them is active.
+    vehicles->setActiveVehicle(nullptr);
+    QTRY_VERIFY_WITH_TIMEOUT(!vehicles->activeVehicle(), TestTimeout::mediumMs());
+    QVERIFY(frameReaches(false, false));
+
+    settings->correctionVehicles()->setRawValue(GPSCorrectionSettings::AllVehicles);
+    QVERIFY(frameReaches(true, true));
+
+    second->vehicleLinkManager()->setPrimaryLinkByName(firstLink->linkConfiguration()->name());
+    QCOMPARE(second->vehicleLinkManager()->primaryLink().lock().get(), firstLink);
+    QVERIFY(frameReaches(true, false));
+    QVERIFY(!shared->isVisible());
 }
 
 UT_REGISTER_TEST(RTCMMAVLinkVehicleTest, TestLabel::Integration, TestLabel::Vehicle)

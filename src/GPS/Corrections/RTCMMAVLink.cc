@@ -53,10 +53,45 @@ RTCMMAVLink::Output makeOutput(const std::shared_ptr<LinkInterface>& link)
     };
 }
 
+template <typename Visit>
+void visitCorrectionVehicles(GPSCorrectionSettings::CorrectionVehicles selection, Visit&& visit)
+{
+    auto* manager = MultiVehicleManager::instance();
+    if (!manager) {
+        return;
+    }
+    // Only a vehicle still on the live list can own an output, even during an active vehicle change.
+    const Vehicle* const active = manager->activeVehicle();
+    auto* vehicles = manager->vehicles();
+    for (int index = 0; index < vehicles->count(); ++index) {
+        auto* vehicle = vehicles->value<Vehicle*>(index);
+        if (!vehicle || !vehicle->vehicleLinkManager() || (selection == GPSCorrectionSettings::ActiveVehicle && vehicle != active)) {
+            continue;
+        }
+        const auto link = vehicle->vehicleLinkManager()->primaryLink().lock();
+        if (acceptsCorrections(link)) {
+            visit(vehicle, link);
+        }
+    }
+}
+
+QList<RTCMMAVLink::Output> correctionOutputs(GPSCorrectionSettings::CorrectionVehicles selection)
+{
+    QList<std::shared_ptr<LinkInterface>> links;
+    QList<RTCMMAVLink::Output> outputs;
+    visitCorrectionVehicles(selection, [&](const Vehicle*, const std::shared_ptr<LinkInterface>& link) {
+        if (!links.contains(link)) {
+            outputs.append(makeOutput(link));
+            links.append(link);
+        }
+    });
+    return outputs;
+}
+
 }  // namespace
 
 RTCMMAVLink::RTCMMAVLink()
-    : _outputProvider(vehicleLinkOutputs())
+    : _outputProvider([this]() { return correctionOutputs(_vehicles); })
 {
     qCDebug(RTCMMAVLinkLog) << this;
 }
@@ -66,30 +101,34 @@ RTCMMAVLink::~RTCMMAVLink()
     qCDebug(RTCMMAVLinkLog) << this;
 }
 
-RTCMMAVLink::OutputProvider RTCMMAVLink::vehicleLinkOutputs()
+RTCMMAVLink::OutputProvider RTCMMAVLink::vehicleLinkOutputs(GPSCorrectionSettings::CorrectionVehicles selection)
 {
-    return []() {
-        QList<std::shared_ptr<LinkInterface>> links;
-        QList<Output> outputs;
-        auto* manager = MultiVehicleManager::instance();
-        if (!manager) {
-            return outputs;
+    return [selection]() { return correctionOutputs(selection); };
+}
+
+bool RTCMMAVLink::activeLinkShared() const
+{
+    if (_vehicles != GPSCorrectionSettings::ActiveVehicle) {
+        return false;
+    }
+    auto* manager = MultiVehicleManager::instance();
+    auto* active = manager ? manager->activeVehicle() : nullptr;
+    if (!active || !manager->vehicles()->contains(active) || !active->vehicleLinkManager()) {
+        return false;
+    }
+    const auto link = active->vehicleLinkManager()->primaryLink().lock();
+    if (!acceptsCorrections(link)) {
+        return false;
+    }
+    // A vehicle can hear the broadcast even when it uses this link only as a backup.
+    auto* vehicles = manager->vehicles();
+    for (int index = 0; index < vehicles->count(); ++index) {
+        auto* other = vehicles->value<Vehicle*>(index);
+        if (other && other != active && other->vehicleLinkManager() && other->vehicleLinkManager()->containsLink(link.get())) {
+            return true;
         }
-        auto* vehicles = manager->vehicles();
-        for (int index = 0; index < vehicles->count(); ++index) {
-            auto* vehicle = vehicles->value<Vehicle*>(index);
-            if (!vehicle || !vehicle->vehicleLinkManager()) {
-                continue;
-            }
-            auto link = vehicle->vehicleLinkManager()->primaryLink().lock();
-            if (!acceptsCorrections(link) || links.contains(link)) {
-                continue;
-            }
-            outputs.append(makeOutput(link));
-            links.append(std::move(link));
-        }
-        return outputs;
-    };
+    }
+    return false;
 }
 
 void RTCMMAVLink::setOutputProvider(OutputProvider provider)

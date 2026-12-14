@@ -65,6 +65,10 @@ If a UDP send fails, **Corrections Status** shows the destination and the system
 ## Correction Routing
 
 - **Vehicle correction source** — _Highest priority_ sends one fresh stream to vehicles, preferring the local base station, then NTRIP, then UDP, and switches when the preferred stream stops. Selecting a source category uses only that category, without falling back to another. When several UDP senders deliver, QGC stays on the first fresh one.
+- **Send corrections to** — _All vehicles_ (default) sends one copy on each eligible primary link. _Active vehicle only_ follows the active vehicle and sends nothing to vehicles while none is active.
+
+MAVLink broadcasts corrections on a link. When you choose _Active vehicle only_, **Corrections Status** warns if another vehicle uses that link, even as a backup.
+Use separate links if the vehicles need different corrections. The choice of vehicles does not affect UDP forwarding.
 
 Vehicle links and UDP forwarding use the same selected stream.
 QGroundControl does not send corrections over links marked **High Latency** in [Communication Links](comm_links.md).

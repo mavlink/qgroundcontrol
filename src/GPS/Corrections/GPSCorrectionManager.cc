@@ -94,6 +94,7 @@ void GPSCorrectionManager::setConfiguration(const Configuration& configuration)
     }
     const std::optional<Configuration> previous = std::exchange(_configuration, configuration);
     _selector.configure(configuration.source, _scheduler->nowMs());
+    _rtcmMavlink.setVehicles(configuration.vehicles);
     const bool inputChanged = !previous || previous->udpInput != configuration.udpInput;
     const bool enabledChanged = (previous && previous->udpInput.enabled) != configuration.udpInput.enabled;
     const bool inputNotified = inputChanged && (_applyUdpInput() || enabledChanged);
@@ -318,6 +319,8 @@ void GPSCorrectionManager::_refresh()
     }
     const quint64 rate = static_cast<quint64>(qRound64(_selectedRate.bytesPerSec()));
     const bool rateChanged = std::exchange(_selectedBytesPerSecond, rate) != rate;
+    const bool shared = !_shutdown && _rtcmMavlink.activeLinkShared();
+    const bool sharedChanged = std::exchange(_activeLinkShared, shared) != shared;
     const bool positionChanged = std::exchange(_basePosition, _trackedBasePosition) != _trackedBasePosition;
     const bool streamChanged = std::exchange(_selected, stream) != stream;
     if (std::exchange(_state, state) != state || streamChanged) {
@@ -328,6 +331,9 @@ void GPSCorrectionManager::_refresh()
     }
     if (countsChanged) {
         emit messageCountsChanged();
+    }
+    if (sharedChanged) {
+        emit activeLinkSharedChanged();
     }
     if (positionChanged) {
         emit basePositionChanged();
