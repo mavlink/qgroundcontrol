@@ -9,7 +9,11 @@ target_sources(
         RTCMFramer.cc
         RTCMFramer.h
         RTCMMessageCount.h
+        RTCMMsmHeader.cc
+        RTCMMsmHeader.h
         RTCMStationPosition.cc
         RTCMStationPosition.h
+        RTCMStreamContent.cc
+        RTCMStreamContent.h
 )
 target_include_directories(QGCGPSCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

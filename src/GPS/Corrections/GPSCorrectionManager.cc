@@ -9,7 +9,6 @@
 
 #include "QGCLoggingCategory.h"
 #include "RTCMFramer.h"
-#include "RTCMStationPosition.h"
 #include "RuntimeScheduler.h"
 
 QGC_LOGGING_CATEGORY(GPSCorrectionManagerLog, "GPS.Corrections.GPSCorrectionManager")
@@ -195,13 +194,7 @@ void GPSCorrectionManager::_submit(GPSCorrectionSettings::CorrectionSource sourc
     if (_selector.submit(source, instance, receivedAtMs, now)) {
         _trackStream({.source = static_cast<int>(source), .instanceId = instance});
         _messageHistory[RTCMFramer::frameMessageId(data)].record(receivedAtMs);
-        if (receivedAtMs >= _basePositionReceiptMs) {
-            if (const auto station = RTCMStationPosition::fromFrame(data)) {
-                const auto& position = station->position;
-                _trackedBasePosition = QGeoCoordinate(position.latitudeDegrees, position.longitudeDegrees, position.altitudeMeters);
-                _basePositionReceiptMs = receivedAtMs;
-            }
-        }
+        _streamContent.record(data, receivedAtMs);
         _selectedRate.recordBytes(data.size());
         if (_rtcmMavlink.submitToOutputs(data) > 0) {
             emit vehicleBytesSubmittedChanged();
@@ -219,8 +212,7 @@ void GPSCorrectionManager::_trackStream(const GPSCorrectionStream& stream)
     _trackedStream = stream;
     _selectedRate.resetRate();
     _messageHistory.clear();
-    _trackedBasePosition = {};
-    _basePositionReceiptMs = 0;
+    _streamContent.clear();
 }
 
 void GPSCorrectionManager::MessageHistory::record(qint64 receivedAtMs)
@@ -321,7 +313,12 @@ void GPSCorrectionManager::_refresh()
     const bool rateChanged = std::exchange(_selectedBytesPerSecond, rate) != rate;
     const bool shared = !_shutdown && _rtcmMavlink.activeLinkShared();
     const bool sharedChanged = std::exchange(_activeLinkShared, shared) != shared;
-    const bool positionChanged = std::exchange(_basePosition, _trackedBasePosition) != _trackedBasePosition;
+    QGeoCoordinate base;
+    if (const auto& station = _streamContent.station()) {
+        const auto& position = station->position;
+        base = QGeoCoordinate(position.latitudeDegrees, position.longitudeDegrees, position.altitudeMeters);
+    }
+    const bool positionChanged = std::exchange(_basePosition, base) != base;
     const bool streamChanged = std::exchange(_selected, stream) != stream;
     if (std::exchange(_state, state) != state || streamChanged) {
         emit stateChanged();
@@ -338,6 +335,60 @@ void GPSCorrectionManager::_refresh()
     if (positionChanged) {
         emit basePositionChanged();
     }
+    _refreshStreamContent(now);
+}
+
+void GPSCorrectionManager::_refreshStreamContent(qint64 now)
+{
+    QStringList constellations;
+    for (const RTCMStreamContent::Observed& observed : _streamContent.observed(now)) {
+        const QString name = _constellationName(observed.constellation);
+        //: %1 is a satellite constellation, such as Galileo, and %2 the number of its satellites the corrections have
+        //: observations of. The space between them is a no-break space.
+        constellations.append(observed.satellites ? tr("%1\u00A0%2").arg(name).arg(*observed.satellites) : name);
+    }
+    const QString content = constellations.join(QStringLiteral(", "));
+    QString warning;
+    switch (_streamContent.problem(now)) {
+    case RTCMStreamContent::Problem::NoObservations:
+        warning = tr("The selected stream has carried no satellite observations in the last 30 seconds.");
+        break;
+    case RTCMStreamContent::Problem::NoStationPosition:
+        warning = tr("The selected stream has not provided a valid base position (RTCM 1005 or 1006).");
+        break;
+    case RTCMStreamContent::Problem::None:
+        if (_streamContent.glonassWithoutBiases(now)) {
+            warning = tr("GLONASS observations arrived without code-phase biases (RTCM 1230). Some receivers may not use them for an RTK fix.");
+        }
+        break;
+    }
+    const bool contentChanged = std::exchange(_streamContentText, content) != content;
+    if (std::exchange(_streamWarning, warning) != warning || contentChanged) {
+        emit streamContentChanged();
+    }
+}
+
+QString GPSCorrectionManager::_constellationName(GPSConstellation constellation)
+{
+    switch (constellation) {
+    case GPSConstellation::GPS:
+        return tr("GPS");
+    case GPSConstellation::GLONASS:
+        return tr("GLONASS");
+    case GPSConstellation::Galileo:
+        return tr("Galileo");
+    case GPSConstellation::BeiDou:
+        return tr("BeiDou");
+    case GPSConstellation::QZSS:
+        return tr("QZSS");
+    case GPSConstellation::SBAS:
+        return tr("SBAS");
+    case GPSConstellation::NavIC:
+        return tr("NavIC");
+    case GPSConstellation::Unknown:
+        break;
+    }
+    return {};
 }
 
 void GPSCorrectionManager::_scheduleRefresh()

@@ -15,6 +15,7 @@
 #include "GPSCorrectionSelector.h"
 #include "RTCMMAVLink.h"
 #include "RTCMMessageCount.h"
+#include "RTCMStreamContent.h"
 #include "RTCMUdpInput.h"
 #include "ScheduledTask.h"
 #include "UdpForwarder.h"
@@ -57,6 +58,8 @@ class GPSCorrectionManager : public QObject
     Q_PROPERTY(GPSCorrectionStream     selectedStream         READ selectedStream         NOTIFY stateChanged                  FINAL)
     Q_PROPERTY(quint64                 selectedBytesPerSecond READ selectedBytesPerSecond NOTIFY selectedBytesPerSecondChanged FINAL)
     Q_PROPERTY(QList<RTCMMessageCount> messageCounts          READ messageCounts          NOTIFY messageCountsChanged          FINAL)
+    Q_PROPERTY(QString                 streamContent          READ streamContent          NOTIFY streamContentChanged          FINAL)
+    Q_PROPERTY(QString                 streamWarning          READ streamWarning          NOTIFY streamContentChanged          FINAL)
     Q_PROPERTY(QGeoCoordinate          basePosition           READ basePosition           NOTIFY basePositionChanged           FINAL)
     Q_PROPERTY(bool                    activeLinkShared       READ activeLinkShared       NOTIFY activeLinkSharedChanged       FINAL)
     Q_PROPERTY(quint64                 vehicleBytesSubmitted  READ vehicleBytesSubmitted  NOTIFY vehicleBytesSubmittedChanged  FINAL)
@@ -135,6 +138,9 @@ public:
     /// Routed frames of the selected stream, grouped by RTCM message ID in ascending order.
     QList<RTCMMessageCount> messageCounts() const { return _messageCounts; }
 
+    QString streamContent() const { return _streamContentText; }
+    QString streamWarning() const { return _streamWarning; }
+
     /// Invalid until the selected stream announces its antenna reference point. Altitude is WGS84 ellipsoid height.
     QGeoCoordinate basePosition() const { return _basePosition; }
 
@@ -155,6 +161,7 @@ signals:
     void stateChanged();
     void selectedBytesPerSecondChanged();
     void messageCountsChanged();
+    void streamContentChanged();
     void basePositionChanged();
     void activeLinkSharedChanged();
     void vehicleBytesSubmittedChanged();
@@ -193,6 +200,8 @@ private:
     void _startUdpInput();
     void _retryUdpInput();
 
+    static QString _constellationName(GPSConstellation constellation);
+    void _refreshStreamContent(qint64 now);
     void _scheduleRefresh();
     void _refresh();
 
@@ -213,8 +222,9 @@ private:
     GPSCorrectionStream _trackedStream;
     QMap<int, MessageHistory> _messageHistory;
     QList<RTCMMessageCount> _messageCounts;
-    QGeoCoordinate _trackedBasePosition;
-    qint64 _basePositionReceiptMs = 0;
+    RTCMStreamContent _streamContent;
+    QString _streamContentText;
+    QString _streamWarning;
     QGeoCoordinate _basePosition;
     quint64 _selectedBytesPerSecond = 0;
     QString _udpInputError;

@@ -16,6 +16,8 @@ private slots:
     void _strictValidation();
     void _frameFields_data();
     void _frameFields();
+    void _msmHeader_data();
+    void _msmHeader();
     void _stationPosition_data();
     void _stationPosition();
     void _invalidStationPosition();

@@ -9,6 +9,13 @@ Shows the selected correction stream and its data rate, whether it comes from a 
 If a message type stops arriving, its count remains but its rate disappears. Counts reset when the stream changes or goes five seconds without corrections.
 The NTRIP panel counts incoming messages separately, before filtering.
 
+**Constellations** lists satellite systems with observations in the selected stream during the last 30 seconds.
+For RTCM multiple signal messages (MSM), each number counts satellites with signals in the latest observation epoch. Older observations show the system name alone.
+
+After 30 seconds of continuous corrections, QGC warns if the stream has no recent observations or has never provided a valid base position (1005 or 1006).
+For GLONASS observations, QGC also checks for code-phase biases (1230).
+Check the mountpoint and any NTRIP message filter if needed. These diagnostics use the messages that pass the filter and reset when the selected stream changes or goes stale.
+
 **Base latitude** and **Base longitude** appear when the selected stream delivers a valid RTCM 1005 or 1006 message.
 **Base distance from GCS** uses the current ground station position and your configured distance units.
 The base position and distance clear when the stream changes or goes stale.

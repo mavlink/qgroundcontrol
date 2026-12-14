@@ -93,6 +93,21 @@ QGCGroupBox {
         }
     }
 
+    GPSWrappingRow {
+        objectName: "correctionsStreamContent"
+        visible: root._fresh && root.corrections.streamContent !== ""
+        label: qsTr("Constellations")
+        labelText: root.corrections.streamContent
+        labelWrapMode: Text.Wrap
+    }
+
+    GPSNoteLabel {
+        objectName: "correctionsStreamWarning"
+        visible: root._fresh && root.corrections.streamWarning !== ""
+        text: root.corrections.streamWarning
+        warning: true
+    }
+
     LabelledLabel {
         objectName: "correctionsBaseLatitude"
         visible: root.showCoordinates && root._baseKnown
