@@ -168,6 +168,8 @@ The second receiver also works when the main receiver is disconnected.
    The **Using** field shows _Position receiver_ once QGC is using its fix.
 
 QGC reconnects the saved position receiver at startup and after a connection loss.
+On Linux, QGC saves the USB socket path when available after connecting.
+Use the same USB socket so QGC can find the receiver even if the serial port number changes.
 **Disconnect** pauses reconnection and lets you edit the connection.
 The toolbar GPS dropdown shows both receivers and lets you reconnect the position receiver independently.
 

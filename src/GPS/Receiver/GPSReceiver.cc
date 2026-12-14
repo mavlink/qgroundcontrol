@@ -368,9 +368,14 @@ void GPSReceiver::_onSerialPortsEnumerated(const QStringList& devices)
     if (_destroying) {
         return;
     }
-    if (_session && !_session->serialDevice().isEmpty() && !devices.contains(_session->serialDevice())) {
-        _endSession(GPSConnectionError::DeviceError, {}, true);
-        _emitChanges();
+    if (_session && !_session->serialDevice().isEmpty()) {
+        const QString& location = _session->serialDevice();
+        // Another device can take the old tty between scans while the saved USB path moves to a new one.
+        const bool moved = _positionOnly && !_configuration.serialDevice.isEmpty() && !_serialPorts->isSamePort(_configuration.serialDevice, location);
+        if (moved || !devices.contains(location)) {
+            _endSession(GPSConnectionError::DeviceError, {}, true);
+            _emitChanges();
+        }
     }
     _updateSerialPortEntries();
     _usePersistentSerialDevice();
@@ -407,12 +412,12 @@ QString GPSReceiver::_serialLocation(const QString& device) const
     return port ? port->systemLocation : device.trimmed();
 }
 
-void GPSReceiver::_usePersistentSerialDevice()
+void GPSReceiver::_usePersistentSerialDevice(const QString& usbPathDirectory)
 {
     // Only once the receiver has answered on the port: the system location that an older build saved may be
     // another device's by now. On Android the user has then let QGC open the device, if only after it was saved,
     // and a scan gives the port its stable name.
-    if (!_serialPorts || !_session || !_facts->telemetryAvailable()) {
+    if (!_serialPorts || !_session || _session->serialDevice().isEmpty() || !_facts->telemetryAvailable()) {
         return;
     }
     const QString saved = _configuration.serialDevice.trimmed();
@@ -420,7 +425,17 @@ void GPSReceiver::_usePersistentSerialDevice()
     if (!_serialPorts->isSamePort(saved, _session->serialDevice())) {
         return;
     }
-    const QString persistent = _serialPorts->persistentName(_session->serialDevice());
+    QString persistent = _serialPorts->persistentName(saved);
+    if (_positionOnly && persistent == _session->serialDevice()) {
+        // Identical receivers without serial numbers share a Linux by-id link. A by-path link follows the USB socket.
+        const auto links = _serialPorts->portLinks(usbPathDirectory);
+        for (const auto& link : links) {
+            if (_serialPorts->isSamePort(link, persistent)) {
+                persistent = link;
+                break;
+            }
+        }
+    }
     if (persistent != saved) {
         emit serialDeviceRenamed(persistent);
     }
@@ -688,9 +703,16 @@ bool GPSReceiver::_otherReceiverUses(const QString& serialDevice) const
             if (_serialPorts->isSamePort(device, serialDevice)) {
                 return true;
             }
-            const auto reserved = _serialPorts->port(device);
             const auto candidate = _serialPorts->port(serialDevice);
-            return reserved && candidate && !reserved->physicalDeviceId.isEmpty() && reserved->physicalDeviceId == candidate->physicalDeviceId;
+            if (!candidate) {
+                return false;
+            }
+            // A shared stable name resolves to neither port. Discovery must skip both.
+            if (candidate->stableName == device) {
+                return true;
+            }
+            const auto reserved = _serialPorts->port(device);
+            return reserved && !reserved->physicalDeviceId.isEmpty() && reserved->physicalDeviceId == candidate->physicalDeviceId;
         }
 #endif
         break;

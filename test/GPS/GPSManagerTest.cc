@@ -482,7 +482,15 @@ void GPSManagerTest::_discoveryLeavesPositionReceiverDevice()
     QVERIFY(settle());
     QCOMPARE(baseWorkers.count(), 1);
 
+    // A second receiver can make the saved name ambiguous. Neither candidate is safe to configure.
+    auto twin = GPSTest::rtkPort(QStringLiteral("/test/twin"));
+    twin.stableName = positionSaved.stableName;
+    ports.plug({twin, positionSaved});
+    QVERIFY(settle());
+    QCOMPARE(baseWorkers.count(), 1);
+
     // Forgetting the saved device releases it for discovery.
+    ports.plug({positionFirst, positionSaved});
     position->serialDevice()->setRawValue(QString());
     QVERIFY(settle());
     QCOMPARE(baseWorkers.count(), 2);

@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <chrono>
 
+#include <QtCore/QFile>
 #include <QtCore/QMetaProperty>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
 
 #include "Fact.h"
@@ -325,6 +327,46 @@ void GPSReceiverSettingsBindingTest::_connectedSerialDeviceTakesPersistentName()
     QVERIFY(receiver.facts()->telemetryAvailable());
     QCOMPARE(harness.workers.count(), 1);
 }
+
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+void GPSReceiverSettingsBindingTest::_positionReceiverFollowsUsbSocket()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto first = directory.filePath(QStringLiteral("ttyACM0"));
+    const auto second = directory.filePath(QStringLiteral("ttyACM1"));
+    const auto socket = directory.filePath(QStringLiteral("usb-position"));
+    QVERIFY(QFile(first).open(QIODevice::WriteOnly));
+    QVERIFY(QFile(second).open(QIODevice::WriteOnly));
+    QVERIFY(QFile::link(first, socket));
+
+    PositionReceiverSettings settings;
+    TestFixtures::SettingsFixture fixture;
+    fixture.setFactValue(settings.enabled(), true);
+    fixture.setFactValue(settings.connectionType(), RTKSettings::Serial);
+    fixture.setFactValue(settings.serialDevice(), first);
+    TestSerialPorts ports({rtkPort(first), rtkPort(second)});
+    ScriptedGPSReceiver harness(nullptr, {.positionOnly = true, .serialPorts = &ports.manager});
+    GPSReceiver& receiver = harness.receiver;
+    GPSSettingsBindings::bindPositionReceiver(&settings, &receiver);
+    receiver.tick();
+    QCOMPARE(receiver.activeEndpoint(), first);
+    harness.workers.current()->ready();
+    receiver._usePersistentSerialDevice(directory.path());
+    QCOMPARE(settings.serialDevice()->rawValue().toString(), socket);
+
+    // Both tty names are still listed when the next scan runs, but they now belong to opposite receivers.
+    QVERIFY(QFile::remove(socket));
+    QVERIFY(QFile::link(second, socket));
+    ports.manager.rescan();
+    QVERIFY(!receiver.hasReceiver());
+    harness.workers.finishRetired();
+    receiver.tick();
+    QCOMPARE(receiver.activeEndpoint(), second);
+    harness.workers.current()->ready();
+    QCOMPARE(settings.serialDevice()->rawValue().toString(), socket);
+}
+#endif
 #endif
 
 void GPSReceiverSettingsBindingTest::_persistentConsentScope_data()

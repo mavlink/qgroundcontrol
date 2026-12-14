@@ -20,6 +20,9 @@ private slots:
 #ifndef QGC_NO_SERIAL_LINK
     void _connectedSerialDeviceTakesPersistentName_data();
     void _connectedSerialDeviceTakesPersistentName();
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    void _positionReceiverFollowsUsbSocket();
+#endif
 #endif
     void _persistentConsentScope_data();
     void _persistentConsentScope();
