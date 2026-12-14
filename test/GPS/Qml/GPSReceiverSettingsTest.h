@@ -11,8 +11,11 @@ private slots:
     void _surveySaveWorkflow();
     void _surveySavedAsSite();
     void _replaceSiteFromSurvey();
+    void _namedSurveyRollback();
     void _baseSitePicker();
     void _baseSitePreviewAndReplacement();
+    void _cancelSiteConfirmation_data();
+    void _cancelSiteConfirmation();
     void _surveyProgress_data();
     void _surveyProgress();
     void _surveyProgressFitsDrawer();

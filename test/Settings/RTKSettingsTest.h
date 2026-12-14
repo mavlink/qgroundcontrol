@@ -17,6 +17,8 @@ private slots:
     void _baseSitesLoad_data();
     void _baseSitesLoad();
     void _baseSitesSaveAndRemove();
+    void _invalidBaseSite_data();
+    void _invalidBaseSite();
     void _baseSiteBecomesFixedPosition();
     void _baseSiteRollback();
 };

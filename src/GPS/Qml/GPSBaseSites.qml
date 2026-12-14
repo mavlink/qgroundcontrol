@@ -99,11 +99,8 @@ ColumnLayout {
                 focusPolicy: Qt.StrongFocus
 
                 text: root._confirming ? qsTr("Confirm Delete") : qsTr("Delete Site")
-                onActiveFocusChanged: {
-                    if (!activeFocus) {
-                        root._confirming = false
-                    }
-                }
+                onActiveFocusChanged: if (!activeFocus) root._confirming = false
+                onVisibleChanged: if (!visible) root._confirming = false
                 onClicked: {
                     if (root._confirming) {
                         root._confirming = false

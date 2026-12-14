@@ -36,6 +36,7 @@ target_sources(
         Receiver/Support/ScriptedReceiverWorker.h
         Support/GPSQmlTestHelpers.h
         Support/GPSTestHelpers.h
+        Support/RTKTestSites.h
 )
 
 set(_qgc_gps_suites

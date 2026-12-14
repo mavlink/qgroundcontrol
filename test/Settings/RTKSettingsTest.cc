@@ -9,6 +9,7 @@
 
 #include "AutoConnectSettings.h"
 #include "RTKSettings.h"
+#include "Support/RTKTestSites.h"
 
 namespace {
 
@@ -255,10 +256,9 @@ void RTKSettingsTest::_baseSitesLoad()
 
 void RTKSettingsTest::_baseSitesSaveAndRemove()
 {
-    writeGroup(QLatin1String(RTKSettings::settingsGroup), {});
     RTKSettings rtk;
     QSignalSpy changed(&rtk, &RTKSettings::baseSitesChanged);
-    const RTKBaseSite north{.name = QStringLiteral("North field"), .latitude = 47.123456789, .longitude = 8.987654321, .altitude = 512.25, .accuracy = 0.75};
+    const auto north = GPSTest::sampleBaseSite();
     RTKBaseSite south{.name = QStringLiteral(" South field "), .latitude = -33.5, .longitude = -70.25};
     QVERIFY(rtk.saveBaseSite(north));
     QVERIFY(rtk.saveBaseSite(south));
@@ -277,28 +277,14 @@ void RTKSettingsTest::_baseSitesSaveAndRemove()
     QVERIFY(rtk.saveBaseSite(moved));
     QCOMPARE(rtk.baseSites(), (QList<RTKBaseSite>{moved, south}));
 
-    const auto invalid = [&north](auto change) {
-        RTKBaseSite site = north;
-        change(site);
-        return site;
-    };
-    for (const RTKBaseSite& site :
-         {invalid([](RTKBaseSite& site) { site.name = QStringLiteral("  "); }),
-          invalid([](RTKBaseSite& site) { site.name = QString(RTKSettings::MaxBaseSiteNameLength + 1, u'n'); }), invalid([](RTKBaseSite& site) { site.latitude = -90.5; }),
-          invalid([](RTKBaseSite& site) { site.longitude = 180.5; }), invalid([](RTKBaseSite& site) { site.altitude = std::numeric_limits<double>::quiet_NaN(); }),
-          invalid([](RTKBaseSite& site) { site.altitude = std::numeric_limits<double>::max(); }), invalid([](RTKBaseSite& site) { site.accuracy = -1.; }),
-          invalid([](RTKBaseSite& site) { site.name = QStringLiteral("North\nSouth"); }), invalid([](RTKBaseSite& site) { site.altitude = 30000000.; }),
-          invalid([](RTKBaseSite& site) { site.accuracy = 500000.; }), invalid([](RTKBaseSite& site) { site.accuracy = std::numeric_limits<double>::infinity(); })}) {
-        QVERIFY(!rtk.saveBaseSite(site));
-    }
-    QCOMPARE(rtk.baseSites(), (QList<RTKBaseSite>{moved, south}));
+    changed.clear();
+    const QSignalSpy storedChanged(rtk.savedBaseSites(), &Fact::rawValueChanged);
+    QVERIFY(rtk.saveBaseSite(moved));
+    QVERIFY(changed.isEmpty());
+    QVERIFY(storedChanged.isEmpty());
 
     // A full list refuses another name, and still replaces a saved one.
-    for (qsizetype i = rtk.baseSites().size(); i < RTKSettings::MaxBaseSites; ++i) {
-        RTKBaseSite site = north;
-        site.name = QStringLiteral("Site %1").arg(i);
-        QVERIFY(rtk.saveBaseSite(site));
-    }
+    QVERIFY(GPSTest::fillBaseSites(rtk));
     RTKBaseSite other = north;
     other.name = QStringLiteral("One too many");
     QVERIFY(!rtk.saveBaseSite(other));
@@ -314,26 +300,52 @@ void RTKSettingsTest::_baseSitesSaveAndRemove()
     QVERIFY(rtk.saveBaseSite(other));
 }
 
+void RTKSettingsTest::_invalidBaseSite_data()
+{
+    QTest::addColumn<RTKBaseSite>("site");
+    const auto row = [](const char* name, auto change) {
+        auto site = GPSTest::sampleBaseSite();
+        change(site);
+        QTest::newRow(name) << site;
+    };
+    row("blank-name", [](RTKBaseSite& site) { site.name = QStringLiteral("  "); });
+    row("long-name", [](RTKBaseSite& site) { site.name = QString(RTKSettings::MaxBaseSiteNameLength + 1, u'n'); });
+    row("control-character", [](RTKBaseSite& site) { site.name = QStringLiteral("North\nSouth"); });
+    row("latitude", [](RTKBaseSite& site) { site.latitude = -90.5; });
+    row("longitude", [](RTKBaseSite& site) { site.longitude = 180.5; });
+    row("missing-height", [](RTKBaseSite& site) { site.altitude = qQNaN(); });
+    row("height-float-overflow", [](RTKBaseSite& site) { site.altitude = std::numeric_limits<double>::max(); });
+    row("height-encoding-overflow", [](RTKBaseSite& site) { site.altitude = 30000000.; });
+    row("negative-accuracy", [](RTKBaseSite& site) { site.accuracy = -1.; });
+    row("accuracy-encoding-overflow", [](RTKBaseSite& site) { site.accuracy = 500000.; });
+    row("infinite-accuracy", [](RTKBaseSite& site) { site.accuracy = qInf(); });
+}
+
+void RTKSettingsTest::_invalidBaseSite()
+{
+    QFETCH(RTKBaseSite, site);
+    RTKSettings settings;
+    const auto original = GPSTest::sampleBaseSite();
+    QVERIFY(settings.saveBaseSite(original));
+    const QSignalSpy changed(&settings, &RTKSettings::baseSitesChanged);
+    QVERIFY(!settings.saveBaseSite(site));
+    QVERIFY(changed.isEmpty());
+    QCOMPARE(settings.baseSites(), QList<RTKBaseSite>{original});
+}
+
 void RTKSettingsTest::_baseSiteBecomesFixedPosition()
 {
     RTKSettings rtk;
-    const auto setFixedPosition = [&rtk](double latitude, double longitude, double altitude, double accuracy) {
-        rtk.fixedBasePositionLatitude()->setRawValue(latitude);
-        rtk.fixedBasePositionLongitude()->setRawValue(longitude);
-        rtk.fixedBasePositionAltitude()->setRawValue(altitude);
-        rtk.fixedBasePositionAccuracy()->setRawValue(accuracy);
-    };
-    const QString name = QStringLiteral("North field");
-    setFixedPosition(47.123456789, 8.987654321, 512.25, 0.75);
-    QVERIFY(rtk.saveFixedBasePositionAsSite(name));
-    const RTKBaseSite north{.name = name, .latitude = 47.123456789, .longitude = 8.987654321, .altitude = 512.25, .accuracy = 0.75};
+    const auto north = GPSTest::sampleBaseSite();
+    QVERIFY(rtk.setFixedBasePosition(GPSTest::sampleBaseSite({})));
+    QVERIFY(rtk.saveFixedBasePositionAsSite(north.name));
     QCOMPARE(rtk.baseSites(), QList<RTKBaseSite>{north});
 
     // The fixed position stays the one the receiver is configured from; a site only replaces it when used.
-    setFixedPosition(-33.5, -70.25, 20., 2.);
+    QVERIFY(rtk.setFixedBasePosition({.name = {}, .latitude = -33.5, .longitude = -70.25, .altitude = 20., .accuracy = 2.}));
     QVERIFY(!rtk.useBaseSite(QStringLiteral("South field")));
     QCOMPARE(rtk.fixedBasePositionLatitude()->rawValue().toDouble(), -33.5);
-    QVERIFY(rtk.useBaseSite(name));
+    QVERIFY(rtk.useBaseSite(north.name));
     QCOMPARE(rtk.fixedBasePositionLatitude()->rawValue().toDouble(), north.latitude);
     QCOMPARE(rtk.fixedBasePositionLongitude()->rawValue().toDouble(), north.longitude);
     QCOMPARE(rtk.fixedBasePositionAltitude()->rawValue().toDouble(), north.altitude);
@@ -343,10 +355,10 @@ void RTKSettingsTest::_baseSiteBecomesFixedPosition()
 void RTKSettingsTest::_baseSiteRollback()
 {
     RTKSettings settings;
-    const RTKBaseSite original{.name = QStringLiteral("North"), .latitude = 42.};
-    QVERIFY(settings.saveBaseSite(original));
+    const auto original = GPSTest::sampleBaseSite();
+    QVERIFY(settings.setFixedBasePosition(original));
     const auto saved = settings.savedBaseSites()->rawValue();
-    const auto latitude = settings.fixedBasePositionLatitude()->rawValue();
+    const auto position = settings.fixedBasePosition();
     bool nested = true;
     connect(&settings, &RTKSettings::baseSitesChanged, &settings, [&] {
         if (settings.savedBaseSites()->rawValue() != saved) {
@@ -358,8 +370,7 @@ void RTKSettingsTest::_baseSiteRollback()
     QVERIFY(!nested);
     QCOMPARE(settings.savedBaseSites()->rawValue(), saved);
     QCOMPARE(settings.baseSites(), QList<RTKBaseSite>{original});
-    QCOMPARE(settings.fixedBasePositionLatitude()->rawValue(), latitude);
-    QCOMPARE(settings.fixedBasePositionLongitude()->rawValue().toDouble(), 0.);
+    QCOMPARE(settings.fixedBasePosition(), position);
 }
 
 UT_REGISTER_TEST(RTKSettingsTest, TestLabel::Unit)
