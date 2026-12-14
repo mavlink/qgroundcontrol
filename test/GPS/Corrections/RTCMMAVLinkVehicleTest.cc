@@ -7,6 +7,7 @@
 #include <QtCore/QtEndian>
 
 #include "Fixtures/RAIIFixtures.h"
+#include "LinkConfiguration.h"
 #include "LinkManager.h"
 #include "LogReplayLink.h"
 #include "MAVLinkLib.h"
@@ -43,6 +44,31 @@ void RTCMMAVLinkVehicleTest::_admissionFollowsLinkLifetime()
     QCOMPARE(replacement.size(), 1);
     QVERIFY(replacement.first()(packet));
     QVERIFY(!destinations.first()(packet));
+}
+
+void RTCMMAVLinkVehicleTest::_highLatencyLinkExcluded()
+{
+    auto* vehicle = createMockLinkAndWaitForVehicle();
+    QVERIFY(vehicle);
+    QTRY_VERIFY_WITH_TIMEOUT(vehicle->isInitialConnectComplete(), TestTimeout::mediumMs());
+    const auto link = vehicle->vehicleLinkManager()->primaryLink().lock();
+    QVERIFY(link && link->linkConfiguration());
+    auto* mock = qobject_cast<MockLink*>(link.get());
+    QVERIFY(mock);
+    const auto outputs = RTCMMAVLink::vehicleLinkOutputs();
+    const auto previous = outputs();
+    QCOMPARE(previous.size(), 1);
+
+    RTCMMAVLink sender;
+    const QByteArray frame(100, 'R');
+    link->linkConfiguration()->setHighLatency(true);
+    QVERIFY(outputs().isEmpty());
+    QVERIFY(!previous.first()({0, frame}));
+    QCOMPARE(sender.submitToOutputs(frame), 0ULL);
+
+    link->linkConfiguration()->setHighLatency(false);
+    QCOMPARE(sender.submitToOutputs(frame), quint64(frame.size()));
+    QTRY_COMPARE_WITH_TIMEOUT(mock->receivedMavlinkMessageCount(MAVLINK_MSG_ID_GPS_RTCM_DATA), 1, TestTimeout::mediumMs());
 }
 
 void RTCMMAVLinkVehicleTest::_replayExcludedFromLiveAdmissions()

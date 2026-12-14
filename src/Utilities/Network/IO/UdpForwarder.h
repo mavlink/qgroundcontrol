@@ -2,6 +2,7 @@
 
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QObject>
+#include <QtCore/QString>
 #include <QtNetwork/QHostAddress>
 #include <QtNetwork/QUdpSocket>
 
@@ -24,8 +25,12 @@ public:
 
     quint16 port() const { return _port; }
 
+    /// The last send failure, cleared by a successful send, reconfiguration or stop().
+    QString errorString() const { return _errorString; }
+
 private:
     QUdpSocket _socket{this};
     QHostAddress _address;
     quint16 _port = 0;
+    QString _errorString;
 };

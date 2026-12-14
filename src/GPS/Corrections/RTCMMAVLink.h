@@ -19,7 +19,7 @@ public:
     ~RTCMMAVLink();
     Q_DISABLE_COPY_MOVE(RTCMMAVLink)
 
-    /// The distinct primary links of live vehicles, excluding log replay. Outputs hold their link weakly.
+    /// The distinct primary links of live vehicles, excluding log replay and high-latency links. Outputs hold their link weakly.
     [[nodiscard]] static OutputProvider vehicleLinkOutputs();
 
     quint64 totalBytesSubmitted() const { return _submittedBytes; }

@@ -53,8 +53,12 @@ The counters include all valid incoming messages. Changing the filter does not r
 - **UDP output address** — destination IP for forwarded data
 - **UDP output port** — destination port for forwarded data
 
+If a UDP send fails, **Corrections Status** shows the destination and the system error until a send succeeds or you change the output settings.
+
 ## Correction Routing
 
 - **Vehicle correction source** — _Highest priority_ sends one fresh stream to vehicles, preferring the local base station, then NTRIP, then UDP, and switches when the preferred stream stops. Selecting a source category uses only that category, without falling back to another. When several UDP senders deliver, QGC stays on the first fresh one.
 
-Vehicles and UDP forwarding always receive the same stream.
+Vehicle links and UDP forwarding use the same selected stream.
+QGroundControl does not send corrections over links marked **High Latency** in [Communication Links](comm_links.md).
+Corrections resume when the vehicle uses a regular link.

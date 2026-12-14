@@ -116,7 +116,7 @@ bool GPSCorrectionManager::_applyUdpOutput()
         if (_udpInputEnabled() && output.port == _configuration->udpInput.port && reachesThisHost(QHostAddress(address))) {
             qCWarning(GPSCorrectionManagerLog) << "Not forwarding corrections to this host's own UDP input port" << output.port;
             //: %1 is an IP address, %2 a UDP port
-            error = tr("Not forwarding to %1 port %2: this computer's UDP input receives on that port.").arg(address).arg(output.port);
+            error = tr("Not forwarding to %1 port %2: this computer's UDP input receives on that port.").arg(address, QString::number(output.port));
         } else if (!_udpOutput.configure(address, output.port)) {
             error = tr("Enter an IP address and a port for UDP output.");
         }
@@ -188,9 +188,24 @@ void GPSCorrectionManager::_submit(GPSCorrectionSettings::CorrectionSource sourc
         if (_rtcmMavlink.submitToOutputs(data) > 0) {
             emit vehicleBytesSubmittedChanged();
         }
-        (void) _udpOutput.forward(data);
+        _forwardToUdpOutput(data);
     }
     _scheduleRefresh();
+}
+
+void GPSCorrectionManager::_forwardToUdpOutput(const QByteArray& data)
+{
+    if (!_udpOutput.isEnabled() || data.isEmpty()) {
+        return;
+    }
+    QString error;
+    if (_udpOutput.forward(data) == 0) {
+        //: %1 is an IP address, %2 a UDP port, %3 the system error.
+        error = tr("Not forwarding to %1 port %2: %3").arg(_udpOutput.address(), QString::number(_udpOutput.port()), _udpOutput.errorString());
+    }
+    if (std::exchange(_udpOutputError, error) != error) {
+        emit udpOutputChanged();
+    }
 }
 
 QString GPSCorrectionManager::sourceName(int source)

@@ -325,6 +325,47 @@ void GPSCorrectionManagerTest::_udpOutputForwardsSelectedStream()
     QCOMPARE(receive(), marker);
 }
 
+void GPSCorrectionManagerTest::_udpOutputReportsSendFailure()
+{
+    QUdpSocket destination;
+    QVERIFY(destination.bind(QHostAddress::LocalHost, 0));
+    const quint16 port = destination.localPort();
+    ManualScheduler scheduler;
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    corrections.setConfiguration({.udpInput = {}, .udpOutput = {.enabled = true, .address = QStringLiteral("127.0.0.1"), .port = port}});
+    QSignalSpy changes(&corrections, &GPSCorrectionManager::udpOutputChanged);
+    const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, {});
+
+    // Force a local socket error without relying on a particular network or operating system message.
+    const QByteArray oversized(70000, '\0');
+    QUdpSocket reference;
+    QCOMPARE(reference.writeDatagram(oversized, QHostAddress::LocalHost, port), qint64(-1));
+    const QRegularExpression warning(QStringLiteral("UDP forward failed"));
+    expectLogMessage("Utilities.UdpForwarder", QtWarningMsg, warning);
+    source->submit(oversized, scheduler.nowMs());
+    verifyExpectedLogMessage();
+    const auto error = corrections.udpOutputError();
+    QVERIFY(error.contains(QStringLiteral("127.0.0.1")));
+    QVERIFY(error.contains(QString::number(port)));
+    QVERIFY(error.endsWith(reference.errorString()));
+    source->submit(oversized, scheduler.nowMs());
+    QCOMPARE(changes.size(), 1);
+
+    const auto frame = rtcmMessage(1005);
+    source->submit(frame, scheduler.nowMs());
+    QVERIFY(corrections.udpOutputError().isEmpty());
+    QCOMPARE(changes.size(), 2);
+    QTRY_VERIFY_WITH_TIMEOUT(destination.hasPendingDatagrams(), TestTimeout::mediumMs());
+    QCOMPARE(destination.receiveDatagram().data(), frame);
+
+    expectLogMessage("Utilities.UdpForwarder", QtWarningMsg, warning);
+    source->submit(oversized, scheduler.nowMs());
+    verifyExpectedLogMessage();
+    corrections.setConfiguration({});
+    QVERIFY(corrections.udpOutputError().isEmpty());
+    QCOMPARE(changes.size(), 4);
+}
+
 void GPSCorrectionManagerTest::_udpOutputSkipsOwnInput()
 {
     TestFixtures::SettingsFixture saved;
@@ -384,6 +425,7 @@ void GPSCorrectionManagerTest::_udpOutputSkipsHostTargets_data()
     QTest::newRow("unspecified-ipv6") << QStringLiteral("::");
     QTest::newRow("multicast-ipv4") << QStringLiteral("239.255.0.1");
     QTest::newRow("multicast-ipv6") << QStringLiteral("ff02::1");
+    QTest::newRow("zoned-loopback") << QStringLiteral("::1%1");
 }
 
 void GPSCorrectionManagerTest::_udpOutputSkipsHostTargets()
@@ -403,7 +445,8 @@ void GPSCorrectionManagerTest::_udpOutputSkipsHostTargets()
     configureUdpOutput(saved, settings, target, port);
     verifyExpectedLogMessage();
     QVERIFY(!udpForwarding(corrections)->isEnabled());
-    QVERIFY(!corrections.udpOutputError().isEmpty());
+    const auto error = corrections.udpOutputError();
+    QVERIFY2(error.contains(target) && error.contains(QString::number(port)), qPrintable(error));
 }
 
 void GPSCorrectionManagerTest::_udpOutputEndpointChanges_data()
