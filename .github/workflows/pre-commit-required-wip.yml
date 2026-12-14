@@ -34,16 +34,6 @@ jobs:
         uses: ./.github/actions/setup-python
         with:
           groups: dev
-      - name: Check for QML changes
-        id: qml
-        run: python3 ./tools/pre_commit.py --changed --needs-qt
-      - name: Install Qt (for qmllint)
-        if: steps.qml.outputs.needs-qt == 'true'
-        uses: ./.github/actions/qt-install
-        with:
-          host: linux
-          arch: linux_gcc_64
-          archives: qtbase qtdeclarative icu
       - name: Restore prek environments
         uses: actions/cache/restore@v6
         with:

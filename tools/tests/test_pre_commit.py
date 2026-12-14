@@ -131,7 +131,6 @@ def test_build_precommit_args_places_hooks_before_options() -> None:
         (
             "required-wip",
             (
-                "qmllint",
                 "renovate-config-validator",
                 "packer-validate",
             ),
@@ -184,6 +183,7 @@ def test_hook_categories_use_expected_stages() -> None:
         "trailing-whitespace",
         "end-of-file-fixer",
         "runs-on-lint",
+        "qmllint",
     ):
         assert "pre-commit" in hooks[hook_id].get("stages", default_stages)
         assert hook_id not in pre_commit.WIP_HOOKS
@@ -725,12 +725,17 @@ def test_precommit_workflow_relies_on_step_failure_and_uploads_results() -> None
 
 
 def test_precommit_installs_qt_only_when_qml_is_checked() -> None:
-    steps = get_steps(load_workflow("pre-commit-required-wip.yml"), "pre-commit-required-wip")
+    steps = get_steps(load_workflow("pre-commit.yml"), "pre-commit")
     query = get_step(steps, "qml")
     assert query["run"] == "python3 ./tools/pre_commit.py --changed --needs-qt"
     install = get_step(steps, "Install Qt (for qmllint)")
     assert install["if"] == "steps.qml.outputs.needs-qt == 'true'"
-    assert steps.index(get_step(steps, "Setup Python")) < steps.index(query) < steps.index(install)
+    assert (
+        steps.index(get_step(steps, "Setup Python"))
+        < steps.index(query)
+        < steps.index(install)
+        < steps.index(get_step(steps, "Run pre-commit"))
+    )
     # qmllint is the only automatic hook that runs a Qt tool, and only on QML_PATHSPECS files.
     qt_hooks = {
         hook_id for hook_id, hook in _hooks_by_id().items() if "qmllint" in hook.get("entry", "")
@@ -738,6 +743,9 @@ def test_precommit_installs_qt_only_when_qml_is_checked() -> None:
     assert qt_hooks == {"qmllint"}
     assert _hooks_by_id()["qmllint"]["files"] == r"\.qml$"
     assert QT_PATHSPECS == ("*.qml",)
+    wip_steps = get_steps(load_workflow("pre-commit-required-wip.yml"), "pre-commit-required-wip")
+    assert not any(step.get("id") == "qml" for step in wip_steps)
+    assert not any(step.get("name") == "Install Qt (for qmllint)" for step in wip_steps)
 
 
 def test_precommit_workflow_runs_for_docs_and_translations() -> None:

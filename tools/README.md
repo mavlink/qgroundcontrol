@@ -289,7 +289,10 @@ hook preserves the PX4 parameter metadata copied from upstream.
 The RunsOn validator runs as a required hook on Linux, macOS, and Windows when its inputs change.
 Its `build-config.json`-pinned CLI is verified and cached in `.cache/tools/`.
 
-Manual-stage hooks include the WIP QML check, Vale, and the validators
+The required QML hook runs `qmllint` from `PATH` on selected QML files. CI installs Qt only when
+the selection includes QML.
+
+Manual-stage hooks include Vale and the validators
 `renovate-config-validator` and `packer-validate`, which the WIP workflow runs only when their
 inputs change. Packer is pinned in `build-config.json`, verified, and cached in `.cache/tools/`.
 They also include

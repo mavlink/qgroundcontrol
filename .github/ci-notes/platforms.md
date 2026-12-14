@@ -410,7 +410,7 @@ runs only build. `.devcontainer/devcontainer.json` reuses the published layers a
   uploads `pre-commit-results.json` and `pre-commit-output.txt` for the build-results comment. Pull request
   diffs come from `common.git.pr_diff_refs` (see [Change Detection](#change-detection)); pushes
   fetch full history to diff against `before`, and a base with no merge base in the fetched history
-  checks everything. The WIP workflow installs Qt only when the selection includes QML for qmllint
+  checks everything. The required workflow installs Qt only when the selection includes QML for qmllint
   (`pre_commit.py --needs-qt`). The hook categories, manual-stage validators, and the
   failure hint are described in [tools/README.md](../../tools/README.md#pre_commitpy).
 - **Whole-tree rechecks**: most hooks check only changed files, so a changed lint configuration or

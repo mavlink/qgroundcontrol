@@ -385,17 +385,16 @@ QGCPopupDialog {
             }
 
             Column {
-                id:         mainColumn
                 spacing:    ScreenTools.defaultFontPixelHeight / 2
 
                 QGCLabel {
-                    width:      rowLayout.width
+                    width:      iconRowLayout.width
                     text:       qsTr("Specify the icon you want to display based on value ranges.")
                     wrapMode:   Text.WordWrap
                 }
 
                 Row {
-                    id:         rowLayout
+                    id:         iconRowLayout
                     spacing:    _margins
 
                     Column {
@@ -490,17 +489,16 @@ QGCPopupDialog {
             }
 
             Column {
-                id:         mainColumn
                 spacing:    ScreenTools.defaultFontPixelHeight / 2
 
                 QGCLabel {
-                    width:      rowLayout.width
+                    width:      opacityRowLayout.width
                     text:       qsTr("Specify the icon opacity you want based on value ranges.")
                     wrapMode:   Text.WordWrap
                 }
 
                 Row {
-                    id:         rowLayout
+                    id:         opacityRowLayout
                     spacing:    _margins
 
                     Column {

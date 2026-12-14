@@ -12,9 +12,7 @@ SetupPage {
     id:             followPage
     pageComponent:  followPageComponent
 
-    FactPanelController {
-        id:         controller
-    }
+    FactPanelController { }
 
     Component {
         id: followPageComponent
