@@ -206,6 +206,35 @@ void GPSReceiverTest::_outputOverflowWarning()
     QCOMPARE(receiver.errorMessage(), warning);
 }
 
+void GPSReceiverTest::_outputOverflowAcrossSurveyCompletion()
+{
+    ManualScheduler scheduler;
+    ScriptedGPSReceiver harness(&scheduler);
+    GPSReceiver& receiver = harness.receiver;
+    QVERIFY(connectOverTcp(receiver));
+    auto* worker = harness.workers.current();
+    worker->ready();
+    worker->survey({.active = true});
+    auto report = fixReport(GPSFixQuality::Fix3D);
+    report.integrity.outputOverflowUs = 100;
+    worker->position(report);
+    const QString surveyWarning = receiver.errorMessage();
+    QVERIFY(surveyWarning.contains(QStringLiteral("Some data may have been lost")));
+
+    QVERIFY(scheduler.advanceBy(GPSReceiver::OUTPUT_OVERFLOW_WARNING_DURATION - 1s));
+    worker->survey({.valid = true});
+    worker->position(report);
+    QCOMPARE(receiver.errorMessage(), surveyWarning);
+    QVERIFY(scheduler.advanceBy(1s));
+    QVERIFY(receiver.errorMessage().isEmpty());
+
+    report.integrity.outputOverflowUs = 200;
+    worker->position(report);
+    QVERIFY(receiver.errorMessage().contains(QStringLiteral("Some corrections may have been lost")));
+    QVERIFY(scheduler.advanceBy(GPSReceiver::OUTPUT_OVERFLOW_WARNING_DURATION));
+    QVERIFY(receiver.errorMessage().isEmpty());
+}
+
 void GPSReceiverTest::_automaticConnection()
 {
     RTKSettings settings;

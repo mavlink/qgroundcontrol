@@ -31,7 +31,6 @@
 #include "UnitsSettings.h"
 #include "Vehicle.h"
 #include "VehicleGPSFactGroup.h"
-#include "development/mavlink_msg_gnss_integrity.h"
 
 using namespace GPSTest;
 
@@ -61,32 +60,6 @@ std::unique_ptr<QObject> createIndicatorPage(GPSTest::QmlEngine& engine, const G
 QColor colorOf(const QObject* item)
 {
     return item->property("color").value<QColor>();
-}
-
-void verifyStatusLabel(QQuickItem* panel, const QString& text, qreal width, bool expectWrap)
-{
-    const auto labels =
-        GPSTest::findItems(panel, [&](QQuickItem* child) { return child->isVisible() && child->property("text").toString() == text && child->property("lineCount").isValid(); });
-    QCOMPARE(labels.size(), 1);
-    auto* label = labels.first();
-    QVERIFY2(label->width() > 0 && label->mapRectToItem(panel, label->boundingRect()).right() <= width + 1, qPrintable(text));
-    QVERIFY2(label->property("contentWidth").toReal() <= label->width() + 1, qPrintable(text));
-    QVERIFY2(label->property("contentHeight").toReal() <= label->height() + 1, qPrintable(text));
-    if (expectWrap) {
-        QVERIFY2(label->property("lineCount").toInt() > 1, qPrintable(text));
-    }
-}
-
-void reportIntegrity(VehicleGPSFactGroup& gps, uint8_t id, VehicleGPSFactGroup::AuthenticationState authentication, uint8_t spoofing = 0, uint8_t jamming = 0)
-{
-    mavlink_gnss_integrity_t report{};
-    report.id = id;
-    report.authentication_state = static_cast<uint8_t>(authentication);
-    report.spoofing_state = spoofing;
-    report.jamming_state = jamming;
-    mavlink_message_t message{};
-    mavlink_msg_gnss_integrity_encode(1, 1, &message, &report);
-    gps.handleMessage(nullptr, message);
 }
 
 }  // namespace
@@ -314,17 +287,13 @@ void GPSIndicatorTest::_pageVehicleMeasurements()
 void GPSIndicatorTest::_pageFixLabelsFit_data()
 {
     QTest::addColumn<int>("width");
-    QTest::addColumn<bool>("vehicleFix");
-    QTest::newRow("receiver") << 640 << false;
-    QTest::newRow("receiver-narrow") << 200 << false;
-    QTest::newRow("vehicle") << 640 << true;
-    QTest::newRow("vehicle-narrow") << 200 << true;
+    QTest::newRow("wide") << 640;
+    QTest::newRow("narrow") << 200;
 }
 
 void GPSIndicatorTest::_pageFixLabelsFit()
 {
     QFETCH(int, width);
-    QFETCH(bool, vehicleFix);
     RTKSettingsFixture settings(gpsReceiverManufacturerForType(GPSType::ublox));
     AppReceiver base;
     QVERIFY(base.connect());
@@ -343,14 +312,13 @@ void GPSIndicatorTest::_pageFixLabelsFit()
     QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
     auto* item = qobject_cast<QQuickItem*>(page.get());
     QVERIFY(item);
-    const QString fix = (vehicleFix ? gps->lock() : base.facts()->fixType())->enumStringValue();
     const qreal statusWidth = qMin(static_cast<qreal>(width), page->property("_preferredStatusWidth").toReal());
-    verifyStatusLabel(item, fix, statusWidth, width == 200);
+    verifyLabelFits(item, gps->lock()->enumStringValue(), statusWidth, width == 200);
+    verifyLabelFits(item, base.facts()->fixType()->enumStringValue(), statusWidth, width == 200);
 }
 
 void GPSIndicatorTest::_pageResilienceGroups()
 {
-    using Auth = VehicleGPSFactGroup::AuthenticationState;
     Vehicle vehicle(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
     auto* gps1 = vehicle.gpsFactGroup();
     auto* gps2 = vehicle.gps2FactGroup();
@@ -368,13 +336,13 @@ void GPSIndicatorTest::_pageResilienceGroups()
     QVERIFY(!first->property("visible").toBool());
     QVERIFY(!second->property("visible").toBool());
 
-    // One reporting receiver is the vehicle's resilience status; with two, each is named.
-    reportIntegrity(*gps1, 0, Auth::Unknown, 1, 3);
+    // A primary receiver reporting alone uses the generic heading.
+    gps1->handleMessage(&vehicle, gnssIntegrityMessage({.jamming = 3, .spoofing = 1}));
     QTRY_VERIFY_WITH_TIMEOUT(first->property("visible").toBool(), TestTimeout::shortMs());
     QVERIFY(!second->property("visible").toBool());
     QCOMPARE(first->property("heading").toString(), QStringLiteral("GPS Resilience Status"));
 
-    reportIntegrity(*gps2, 1, Auth::Unknown, 2, 1);
+    gps2->handleMessage(&vehicle, gnssIntegrityMessage({.id = 1, .jamming = 1, .spoofing = 2}));
     QTRY_VERIFY_WITH_TIMEOUT(second->property("visible").toBool(), TestTimeout::shortMs());
     QVERIFY(first->property("visible").toBool());
     QCOMPARE(first->property("heading").toString(), QStringLiteral("GPS 1 Resilience"));
@@ -390,7 +358,7 @@ void GPSIndicatorTest::_pageResilienceErrors()
     QVERIFY(gps1 && gps2);
     gps1->setLiveUpdates(true);
     gps2->setLiveUpdates(true);
-    gps2->systemErrors()->setRawValue(0x7fu);
+    gps2->handleMessage(&vehicle, gnssIntegrityMessage({.id = 1, .systemErrors = 0x7f}));
 
     constexpr int width = 200;
     GPSTest::QmlWindowFixture window(width, 900);
@@ -405,18 +373,17 @@ void GPSIndicatorTest::_pageResilienceErrors()
     QVERIFY(second->isVisible());
     QCOMPARE(second->property("heading").toString(), QStringLiteral("GPS 2 Resilience"));
 
-    reportIntegrity(*gps1, 0, Auth::Initializing);
-    gps1->systemErrors()->setRawValue(8u);
+    gps1->handleMessage(&vehicle, gnssIntegrityMessage({.authentication = static_cast<uint8_t>(Auth::Initializing), .systemErrors = 8}));
     QVERIFY(first->isVisible());
     QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
-    verifyStatusLabel(first, gps1->systemErrorText(), width, false);
-    verifyStatusLabel(first, gps1->authenticationState()->enumStringValue(), width, false);
-    verifyStatusLabel(second, gps2->systemErrorText(), width, true);
+    verifyLabelFits(first, gps1->systemErrorText(), width);
+    verifyLabelFits(first, gps1->authenticationState()->enumStringValue(), width);
+    verifyLabelFits(second, gps2->systemErrorText(), width, true);
 
-    reportIntegrity(*gps2, 1, Auth::Unknown);
+    gps2->handleMessage(&vehicle, gnssIntegrityMessage({.id = 1}));
     QVERIFY(!second->isVisible());
     QVERIFY(first->isVisible());
-    reportIntegrity(*gps1, 0, Auth::Unknown);
+    gps1->handleMessage(&vehicle, gnssIntegrityMessage({}));
     QVERIFY(!first->isVisible());
 }
 
@@ -490,9 +457,9 @@ void GPSIndicatorTest::_authenticationExpiry()
     ManualScheduler scheduler;
     VehicleGPSFactGroup gps1(nullptr, &scheduler);
     VehicleGPSFactGroup gps2(nullptr, &scheduler, VehicleGPSFactGroup::ReceiverIndex::Secondary);
-    reportIntegrity(gps2, 1, Auth::Initializing);
+    gps2.handleMessage(nullptr, gnssIntegrityMessage({.id = 1, .authentication = static_cast<uint8_t>(Auth::Initializing)}));
     QVERIFY(scheduler.advanceBy(1s));
-    reportIntegrity(gps1, 0, Auth::Ok);
+    gps1.handleMessage(nullptr, gnssIntegrityMessage({.authentication = static_cast<uint8_t>(Auth::Ok)}));
 
     GPSTest::QmlWindowFixture window;
     GPSTest::QmlEngine engine;

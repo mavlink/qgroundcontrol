@@ -18,6 +18,7 @@
 #include "MonotonicClock.h"
 #include "PositionManager.h"
 #include "RTCMMessageCount.h"
+#include "development/mavlink_msg_gnss_integrity.h"
 
 /// Found by QCOMPARE through argument-dependent lookup when two message lists differ.
 inline char* toString(const RTCMMessageCount& message)
@@ -125,6 +126,30 @@ inline QStringList debugMessages(const QString& category)
         }
     }
     return messages;
+}
+
+struct GNSSIntegrityFields
+{
+    uint8_t id = 0;
+    uint8_t authentication = 0;
+    uint8_t jamming = 0;
+    uint8_t spoofing = 0;
+    uint32_t systemErrors = 0;
+    uint8_t correctionsQuality = 0;
+};
+
+inline mavlink_message_t gnssIntegrityMessage(const GNSSIntegrityFields& fields)
+{
+    mavlink_gnss_integrity_t report{};
+    report.id = fields.id;
+    report.authentication_state = fields.authentication;
+    report.jamming_state = fields.jamming;
+    report.spoofing_state = fields.spoofing;
+    report.system_errors = fields.systemErrors;
+    report.corrections_quality = fields.correctionsQuality;
+    mavlink_message_t message{};
+    mavlink_msg_gnss_integrity_encode(1, 1, &message, &report);
+    return message;
 }
 
 /// GPS_RAW_INT and GPS2_RAW fields; unset fields are zero, as in a default-initialized message.
