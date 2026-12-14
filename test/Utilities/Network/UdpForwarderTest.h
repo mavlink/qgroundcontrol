@@ -10,8 +10,7 @@ private slots:
     void testInitialState();
     void testConfigureValid();
     void testConfigureInvalid();
-    void testForward();
-    void testStop();
+    void testSendFailure();
     void testReconfigure_data();
     void testReconfigure();
 };

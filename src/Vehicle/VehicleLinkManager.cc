@@ -367,13 +367,16 @@ bool VehicleLinkManager::containsLink(LinkInterface* link)
     return (_containsLinkIndex(link) != -1);
 }
 
+LinkConfiguration* VehicleLinkManager::primaryLinkConfiguration() const
+{
+    const auto link = _primaryLink.lock();
+    return link ? link->linkConfiguration().get() : nullptr;
+}
+
 QString VehicleLinkManager::primaryLinkName() const
 {
-    if (!_primaryLink.expired()) {
-        return _primaryLink.lock()->linkConfiguration()->name();
-    }
-
-    return QString();
+    const auto* config = primaryLinkConfiguration();
+    return config ? config->name() : QString();
 }
 
 void VehicleLinkManager::setPrimaryLinkByName(const QString& name)

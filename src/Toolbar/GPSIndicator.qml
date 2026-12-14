@@ -26,6 +26,8 @@ Item {
     readonly property string _receiverDetail: _receiver.summaryLabel
     property int    _correctionState: QGroundControl.gpsManager.corrections.state
     readonly property bool _showRtk: _correctionState !== GPSCorrectionManager.Inactive
+    readonly property bool _correctionsBlocked: control._correctionState === GPSCorrectionManager.Fresh
+                                                && (control._activeVehicle?.vehicleLinkManager?.primaryLinkConfiguration?.highLatency ?? false)
     // The icons show the worse of the two receivers.
     readonly property VehicleGPSFactGroup _authenticationSource:
         _gps2 && (!_gps || _gps2.authenticationSeverity > _gps.authenticationSeverity) ? _gps2 : _gps
@@ -79,7 +81,7 @@ Item {
                 objectName:             "gpsCorrectionsLabel"
                 rotation:               90
                 text:                   control._showRtk ? qsTr("RTK") : qsTr("GNSS")
-                color:                  control._receiverWarning || control._correctionState === GPSCorrectionManager.Waiting
+                color:                  control._receiverWarning || control._correctionsBlocked || control._correctionState === GPSCorrectionManager.Waiting
                                         ? qgcPal.colorOrange : qgcPal.textPrimary
                 anchors.verticalCenter: parent.verticalCenter
                 visible:                control._receiverConnected || control._showRtk

@@ -4,6 +4,7 @@
 #include <memory>
 #include <utility>
 
+#include "LinkConfiguration.h"
 #include "LinkInterface.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
@@ -18,6 +19,15 @@ static_assert(RTCMMAVLinkPacket::kFragmentLen == MAVLINK_MSG_GPS_RTCM_DATA_FIELD
 
 namespace {
 
+bool acceptsCorrections(const std::shared_ptr<LinkInterface>& link)
+{
+    if (!link || !link->isConnected() || link->isLogReplay()) {
+        return false;
+    }
+    const auto config = link->linkConfiguration();
+    return config && !config->isHighLatency();
+}
+
 RTCMMAVLink::Output makeOutput(const std::shared_ptr<LinkInterface>& link)
 {
     // Outputs hold the link weakly so they never extend its lifetime.
@@ -27,7 +37,7 @@ RTCMMAVLink::Output makeOutput(const std::shared_ptr<LinkInterface>& link)
             return false;
         }
         const auto target = weakLink.lock();
-        if (!target || !target->isConnected() || !target->mavlinkChannelIsSet()) {
+        if (!acceptsCorrections(target) || !target->mavlinkChannelIsSet()) {
             return false;
         }
         mavlink_gps_rtcm_data_t payload{};
@@ -72,7 +82,7 @@ RTCMMAVLink::OutputProvider RTCMMAVLink::vehicleLinkOutputs()
                 continue;
             }
             auto link = vehicle->vehicleLinkManager()->primaryLink().lock();
-            if (!link || !link->isConnected() || link->isLogReplay() || links.contains(link)) {
+            if (!acceptsCorrections(link) || links.contains(link)) {
                 continue;
             }
             outputs.append(makeOutput(link));

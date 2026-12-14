@@ -10,12 +10,20 @@
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtPositioning/QGeoPositionInfoSource>
+#include <QtTest/QTest>
 
 #include "GPSCorrectionManager.h"
 #include "LogManager.h"
 #include "MAVLinkLib.h"
 #include "MonotonicClock.h"
 #include "PositionManager.h"
+#include "RTCMMessageCount.h"
+
+/// Found by QCOMPARE through argument-dependent lookup when two message lists differ.
+inline char* toString(const RTCMMessageCount& message)
+{
+    return QTest::toString(QStringLiteral("RTCM %1, count %2, interval %3 s").arg(message.messageId).arg(message.count).arg(message.intervalSeconds, 0, 'g', 15));
+}
 
 /// Fakes and helpers the GPS suites, and the vehicle, FollowMe and RemoteID suites, share.
 namespace GPSTest {

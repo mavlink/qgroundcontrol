@@ -176,6 +176,18 @@ inline QByteArray rtcmBytes(QByteArrayView payload)
     return toByteArray(rtcmPacket({reinterpret_cast<const uint8_t*>(payload.data()), size_t(payload.size())}));
 }
 
+/// Recorded u-blox station announcement from fixtures/mixed.gps.
+inline QByteArray rtcmStation1005()
+{
+    return QByteArray::fromHex("d300133ed000038a58d9493c872f34109d07d6af48205ad7f7");
+}
+
+/// Sydney reference point with a 3.2769 m antenna height and the adjacent indicator bits set.
+inline QByteArray rtcmStation1006()
+{
+    return rtcmBytes(QByteArray::fromHex("3eeffffff52eb688dac5f1d7e7e6f7c55452398001"));
+}
+
 /// An RTCM3 frame of message @a messageId whose payload carries @a extraPayloadBytes counting bytes after the ID.
 inline QByteArray rtcmMessage(uint16_t messageId, int extraPayloadBytes = 0)
 {

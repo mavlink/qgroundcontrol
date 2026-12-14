@@ -1,10 +1,12 @@
 #include "GPSIndicatorTest.h"
 
+#include <chrono>
 #include <initializer_list>
 #include <memory>
 #include <tuple>
 
 #include <QtGui/QColor>
+#include <QtPositioning/QGeoCoordinate>
 #include <QtQuick/QQuickItem>
 #include <QtQuickTest/quicktest.h>
 
@@ -15,7 +17,9 @@
 #include "GPSReceiver.h"
 #include "GPSReceiverFactGroup.h"
 #include "MAVLinkLib.h"
+#include "ManualScheduler.h"
 #include "NTRIPSettings.h"
+#include "Protocols/Support/ProtocolTestPackets.h"
 #include "QGCPalette.h"
 #include "Qml/Support/GPSPanelFixtures.h"
 #include "RTKSettings.h"
@@ -149,6 +153,65 @@ void GPSIndicatorTest::_pageFitsWidth()
     QVERIFY2(qAbs(panel->width() - page->property("_settingsWidth").toReal()) <= 1, qPrintable(QStringLiteral("panel width %1").arg(panel->width())));
     QTRY_VERIFY_WITH_TIMEOUT(item->width() <= width + 1, TestTimeout::mediumMs());
     QVERIFY(panel->mapRectToItem(item, panel->boundingRect()).right() <= width + 1);
+}
+
+void GPSIndicatorTest::_pageCorrectionsFitWidth_data()
+{
+    _pageFitsWidth_data();
+}
+
+void GPSIndicatorTest::_pageCorrectionsFitWidth()
+{
+    QFETCH(int, width);
+    ManualScheduler scheduler;
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, QStringLiteral("caster/MOUNT"));
+    source->submit(rtcmStation1005(), scheduler.nowMs());
+    QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(100)));
+    QVERIFY(corrections.basePosition().isValid());
+
+    GPSTest::QmlWindowFixture window(width, 800);
+    GPSTest::QmlEngine engine;
+    auto page = createIndicatorPage(engine, window, nullptr, {{QStringLiteral("availableWidth"), width}});
+    QVERIFY2(page, qPrintable(engine.lastError()));
+    auto* status = page->findChild<QQuickItem*>(QStringLiteral("gpsIndicatorCorrections"));
+    QVERIFY(status);
+    QVERIFY(status->setProperty("corrections", QVariant::fromValue(&corrections)));
+    QVERIFY(status->setProperty("gcsPosition", QVariant::fromValue(corrections.basePosition().atDistanceAndAzimuth(25000, 90))));
+    auto* chips = status->findChild<QQuickItem*>(QStringLiteral("correctionsMessageChips"));
+    QVERIFY(chips);
+    // Exercise a long-running stream without routing millions of frames through the test.
+    const QList<RTCMMessageCount> counts{{1005, 1234567, 10.0}, {1077, 12345678, 0.2}, {1087, 12345678, 0.2}};
+    QVERIFY(chips->setProperty("messageCounts", QVariant::fromValue(counts)));
+    QVERIFY(window.show());
+    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    QVERIFY(status->isVisible());
+    const auto bounds = status->mapRectToItem(window.contentItem(), status->boundingRect());
+    QVERIFY(bounds.left() >= 0 && bounds.right() <= width + 1);
+
+    const auto labels = GPSTest::findItems(chips, [](QQuickItem* item) { return item->objectName() == QStringLiteral("rtcmMessageLabel"); });
+    QCOMPARE(labels.size(), counts.size());
+    QCOMPARE(labels.first()->property("text").toString(), QStringLiteral(u"1005 \u00d7 1234567, every 10 s"));
+    QCOMPARE(labels.last()->property("text").toString(), QStringLiteral(u"1087 \u00d7 12345678, 5 Hz"));
+    if (width == 320) {
+        QVERIFY(labels.last()->mapToItem(chips, QPointF()).y() > labels.first()->mapToItem(chips, QPointF()).y());
+    }
+    for (auto* label : labels) {
+        QVERIFY(label->isVisible());
+        auto* chip = label->parentItem();
+        QVERIFY(chip);
+        const auto chipBounds = chip->mapRectToItem(chips, chip->boundingRect());
+        QVERIFY(chipBounds.left() >= 0 && chipBounds.right() <= chips->width() + 1);
+    }
+
+    auto* distance = status->findChild<QQuickItem*>(QStringLiteral("correctionsBaseDistance"));
+    auto* latitude = status->findChild<QQuickItem*>(QStringLiteral("correctionsBaseLatitude"));
+    auto* longitude = status->findChild<QQuickItem*>(QStringLiteral("correctionsBaseLongitude"));
+    QVERIFY(distance && latitude && longitude);
+    QVERIFY(distance->isVisible() && !distance->property("labelText").toString().isEmpty());
+    QVERIFY(distance->implicitWidth() <= distance->width() + 1);
+    QVERIFY(distance->mapRectToItem(status, distance->boundingRect()).right() <= status->width() + 1);
+    QVERIFY(!latitude->isVisible() && !longitude->isVisible());
 }
 
 void GPSIndicatorTest::_pageOffersNtripConnect()

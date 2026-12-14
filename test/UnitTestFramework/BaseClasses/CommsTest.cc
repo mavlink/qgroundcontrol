@@ -1,6 +1,7 @@
 #include "CommsTest.h"
 
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QRegularExpression>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
@@ -45,11 +46,12 @@ LinkManager* CommsTest::linkManager() const
     return LinkManager::instance();
 }
 
-SharedLinkInterfacePtr CommsTest::createMockLink(const QString& name, bool highLatency)
+SharedLinkInterfacePtr CommsTest::createMockLink(const QString& name, bool highLatency, quint32 systemId)
 {
     MockConfiguration* mockConfig = new MockConfiguration(name);
     mockConfig->setDynamic(true);
     mockConfig->setHighLatency(highLatency);
+    mockConfig->setSystemId(systemId);
 
     SharedLinkConfigurationPtr sharedConfig(mockConfig);
 
@@ -92,6 +94,27 @@ Vehicle* CommsTest::createMockLinkAndWaitForVehicle(const QString& name, MAV_AUT
     }
 
     return MultiVehicleManager::instance()->activeVehicle();
+}
+
+std::pair<Vehicle*, MockLink*> CommsTest::createAdditionalMockVehicle(const QString& name)
+{
+    expectAppMessage(QRegularExpression(QStringLiteral("Connected to Vehicle [0-9]+")));
+    const auto link = createMockLink(name);
+    auto* mock = qobject_cast<MockLink*>(link.get());
+    if (!mock) {
+        return {};
+    }
+
+    auto* vehicles = MultiVehicleManager::instance();
+    const auto connected = [vehicles, mock]() {
+        auto* vehicle = vehicles->getVehicleById(mock->vehicleId());
+        return vehicle && vehicle->isInitialConnectComplete();
+    };
+    if (!waitForCondition(connected, TestTimeout::longMs(), QStringLiteral("additional mock vehicle initial connection"))) {
+        return {};
+    }
+    verifyExpectedLogMessage();
+    return {vehicles->getVehicleById(mock->vehicleId()), mock};
 }
 
 void CommsTest::disconnectAllLinks()

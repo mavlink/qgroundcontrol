@@ -164,7 +164,9 @@ ToolIndicatorPage {
             CorrectionsStatus {
                 objectName: "gpsIndicatorCorrections"
                 Layout.minimumWidth: 0
+                activeVehicle: root.activeVehicle
                 showWhenInactive: false
+                showCoordinates: false
             }
 
             NTRIPConnectionStatus {

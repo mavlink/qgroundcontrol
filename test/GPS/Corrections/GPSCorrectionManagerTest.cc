@@ -325,6 +325,47 @@ void GPSCorrectionManagerTest::_udpOutputForwardsSelectedStream()
     QCOMPARE(receive(), marker);
 }
 
+void GPSCorrectionManagerTest::_udpOutputReportsSendFailure()
+{
+    QUdpSocket destination;
+    QVERIFY(destination.bind(QHostAddress::LocalHost, 0));
+    const quint16 port = destination.localPort();
+    ManualScheduler scheduler;
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    corrections.setConfiguration({.udpInput = {}, .udpOutput = {.enabled = true, .address = QStringLiteral("127.0.0.1"), .port = port}});
+    QSignalSpy changes(&corrections, &GPSCorrectionManager::udpOutputChanged);
+    const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, {});
+
+    const auto* forwarding = udpForwarding(corrections);
+    QVERIFY(forwarding);
+    const QByteArray oversized(70000, '\0');
+    const QRegularExpression warning(QStringLiteral("UDP forward failed"));
+    expectLogMessage("Utilities.UdpForwarder", QtWarningMsg, warning);
+    source->submit(oversized, scheduler.nowMs());
+    verifyExpectedLogMessage();
+    const auto error = corrections.udpOutputError();
+    QVERIFY(error.contains(QStringLiteral("127.0.0.1")));
+    QVERIFY(error.contains(QString::number(port)));
+    QVERIFY(!forwarding->errorString().isEmpty());
+    QVERIFY(error.endsWith(forwarding->errorString()));
+    source->submit(oversized, scheduler.nowMs());
+    QCOMPARE(changes.size(), 1);
+
+    const auto frame = rtcmMessage(1005);
+    source->submit(frame, scheduler.nowMs());
+    QVERIFY(corrections.udpOutputError().isEmpty());
+    QCOMPARE(changes.size(), 2);
+    QTRY_VERIFY_WITH_TIMEOUT(destination.hasPendingDatagrams(), TestTimeout::mediumMs());
+    QCOMPARE(destination.receiveDatagram().data(), frame);
+
+    expectLogMessage("Utilities.UdpForwarder", QtWarningMsg, warning);
+    source->submit(oversized, scheduler.nowMs());
+    verifyExpectedLogMessage();
+    corrections.setConfiguration({});
+    QVERIFY(corrections.udpOutputError().isEmpty());
+    QCOMPARE(changes.size(), 4);
+}
+
 void GPSCorrectionManagerTest::_udpOutputSkipsOwnInput()
 {
     TestFixtures::SettingsFixture saved;
@@ -384,6 +425,7 @@ void GPSCorrectionManagerTest::_udpOutputSkipsHostTargets_data()
     QTest::newRow("unspecified-ipv6") << QStringLiteral("::");
     QTest::newRow("multicast-ipv4") << QStringLiteral("239.255.0.1");
     QTest::newRow("multicast-ipv6") << QStringLiteral("ff02::1");
+    QTest::newRow("zoned-loopback") << QStringLiteral("::1%1");
 }
 
 void GPSCorrectionManagerTest::_udpOutputSkipsHostTargets()
@@ -403,7 +445,8 @@ void GPSCorrectionManagerTest::_udpOutputSkipsHostTargets()
     configureUdpOutput(saved, settings, target, port);
     verifyExpectedLogMessage();
     QVERIFY(!udpForwarding(corrections)->isEnabled());
-    QVERIFY(!corrections.udpOutputError().isEmpty());
+    const auto error = corrections.udpOutputError();
+    QVERIFY2(error.contains(target) && error.contains(QString::number(port)), qPrintable(error));
 }
 
 void GPSCorrectionManagerTest::_udpOutputEndpointChanges_data()
@@ -481,6 +524,118 @@ void GPSCorrectionManagerTest::_sourceTopologyDoesNotNotifyOnCounters()
     QCOMPARE(topology.size(), 2);
     QCOMPARE(corrections.state(), State::Inactive);
     QCOMPARE(corrections.selectedStream(), GPSCorrectionStream{});
+}
+
+void GPSCorrectionManagerTest::_messageCountsFollowSelection()
+{
+    ManualScheduler scheduler;
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    QSignalSpy changes(&corrections, &GPSCorrectionManager::messageCountsChanged);
+    auto udp = corrections.openSource(GPSCorrectionSettings::Udp, QStringLiteral("peer"));
+    const auto local = corrections.openSource(GPSCorrectionSettings::LocalReceiver, {});
+    const auto frame = rtcmMessage(1077);
+    udp->submit(frame, scheduler.nowMs());
+    udp->submit(frame, scheduler.nowMs());
+    udp->submit(rtcmMessage(1087), scheduler.nowMs(), QStringLiteral("other-peer"));
+    local->submit(rtcmMessage(1005), scheduler.nowMs());
+    QVERIFY(advanceDiagnostics(scheduler));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 2}}));
+    QCOMPARE(changes.size(), 1);
+
+    // The higher-priority receiver takes over only after the hold-down.
+    QVERIFY(scheduler.advanceBy(GPSCorrectionSelector::SWITCH_HOLD_DOWN));
+    QCOMPARE(changes.size(), 1);
+    local->submit(rtcmMessage(1005), scheduler.nowMs());
+    QVERIFY(advanceDiagnostics(scheduler));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1005, 1}}));
+    QCOMPARE(corrections.selectedBytesPerSecond(), 0ULL);
+
+    corrections.setConfiguration({.source = GPSCorrectionSettings::Udp, .udpInput = {}, .udpOutput = {}});
+    QVERIFY(corrections.messageCounts().isEmpty());
+    udp->submit(frame, scheduler.nowMs());
+    QVERIFY(advanceDiagnostics(scheduler));
+    udp.reset();
+    udp = corrections.openSource(GPSCorrectionSettings::Udp, QStringLiteral("peer"));
+    udp->submit(frame, scheduler.nowMs());
+    QVERIFY(advanceDiagnostics(scheduler));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 1}}));
+
+    // No refresh sees the intervening stale state when the same sender resumes between ticks.
+    QVERIFY(scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT - std::chrono::milliseconds(100)));
+    udp->submit(rtcmMessage(1087), scheduler.nowMs());
+    QVERIFY(advanceDiagnostics(scheduler));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1087, 1}}));
+    corrections.shutdown();
+    QVERIFY(corrections.messageCounts().isEmpty());
+}
+
+void GPSCorrectionManagerTest::_messageIntervalsUseReceiptTimes()
+{
+    ManualScheduler scheduler(nullptr, 10000000);
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, {});
+    const auto frame = rtcmMessage(1077);
+    // Each network read delivers two frames. A late fragment must not move the rate window backwards.
+    for (const int age : {4000, 4000, 2000, 2000, 0, 0, 500}) {
+        source->submit(frame, scheduler.nowMs() - age);
+    }
+    QVERIFY(advanceDiagnostics(scheduler));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 7, 1.0}}));
+    for (int i = 0; i < 8; ++i) {
+        QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(200)));
+        source->submit(frame, scheduler.nowMs());
+    }
+    QVERIFY(advanceDiagnostics(scheduler));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 15, 0.2}}));
+}
+
+void GPSCorrectionManagerTest::_messageRateRestartsBetweenRefreshes()
+{
+    using namespace std::chrono_literals;
+    ManualScheduler scheduler;
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, {});
+    const auto frame = rtcmMessage(1077);
+    source->submit(frame, scheduler.nowMs());
+    QVERIFY(scheduler.advanceBy(200ms));
+    source->submit(frame, scheduler.nowMs());
+    QVERIFY(advanceDiagnostics(scheduler));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 2, 0.2}}));
+
+    // Resume after the 1.6 s rate timeout but before the next one-second refresh.
+    QVERIFY(scheduler.advanceBy(1600ms));
+    source->submit(frame, scheduler.nowMs());
+    QVERIFY(advanceDiagnostics(scheduler));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 3}}));
+    QVERIFY(advanceDiagnostics(scheduler));
+    source->submit(frame, scheduler.nowMs());
+    QVERIFY(advanceDiagnostics(scheduler));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 4, 0.2}}));
+}
+
+void GPSCorrectionManagerTest::_messageRateForLargeBatches()
+{
+    using namespace std::chrono_literals;
+    ManualScheduler scheduler;
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    const auto source = corrections.openSource(GPSCorrectionSettings::Udp, {});
+    const auto frame = rtcmMessage(1077);
+    const auto batch = [&](int size) {
+        for (int i = 0; i < size; ++i) {
+            source->submit(frame, scheduler.nowMs());
+        }
+    };
+    batch(8);
+    QVERIFY(advanceDiagnostics(scheduler));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 8}}));
+    QVERIFY(scheduler.advanceBy(1900ms));
+    batch(8);
+    QVERIFY(advanceDiagnostics(scheduler));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 16, 0.25}}));
+    QVERIFY(scheduler.advanceBy(1900ms));
+    batch(12);
+    QVERIFY(advanceDiagnostics(scheduler));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 28, 0.2}}));
 }
 
 UT_REGISTER_TEST(GPSCorrectionManagerTest, TestLabel::Unit)

@@ -50,11 +50,6 @@ using namespace GPSTest;
 
 namespace {
 
-int rtcmMessageId(const QByteArray& frame)
-{
-    return RTCMFramer::frameMessageId(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(frame.constData()), static_cast<size_t>(frame.size())));
-}
-
 std::atomic_flag interrupted = ATOMIC_FLAG_INIT;
 
 void interruptHandler(int)
@@ -468,7 +463,7 @@ int replayRecording(const Options& options, QJsonObject report)
                         lastSurvey = decoded;
                     } else if constexpr (std::is_same_v<Event, GPSRTCMFrame>) {
                         ++correctionFrames;
-                        const int messageId = rtcmMessageId(decoded.bytes);
+                        const int messageId = RTCMFramer::frameMessageId(decoded.bytes);
                         ++correctionMessages[messageId];
                         correctionBytes[messageId] += static_cast<qint64>(decoded.bytes.size());
                     }
@@ -704,7 +699,7 @@ int run(const Options& options)
         sinks.onSatelliteInfo = [&](const GPSSatelliteReport&) { ++satellites; };
         sinks.onRTCM = [&](const QByteArray& frame) {
             ++correctionFrames;
-            const int messageId = rtcmMessageId(frame);
+            const int messageId = RTCMFramer::frameMessageId(frame);
             ++correctionMessages[messageId];
             correctionBytes[messageId] += static_cast<qint64>(frame.size());
         };

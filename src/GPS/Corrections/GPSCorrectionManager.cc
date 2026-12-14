@@ -8,6 +8,8 @@
 #include <QtNetwork/QNetworkInterface>
 
 #include "QGCLoggingCategory.h"
+#include "RTCMFramer.h"
+#include "RTCMStationPosition.h"
 #include "RuntimeScheduler.h"
 
 QGC_LOGGING_CATEGORY(GPSCorrectionManagerLog, "GPS.Corrections.GPSCorrectionManager")
@@ -81,6 +83,7 @@ std::unique_ptr<GPSCorrectionSourceHandle> GPSCorrectionManager::openSource(GPSC
 GPSCorrectionManager::~GPSCorrectionManager()
 {
     qCDebug(GPSCorrectionManagerLog) << this;
+    blockSignals(true);
     shutdown();
 }
 
@@ -116,7 +119,7 @@ bool GPSCorrectionManager::_applyUdpOutput()
         if (_udpInputEnabled() && output.port == _configuration->udpInput.port && reachesThisHost(QHostAddress(address))) {
             qCWarning(GPSCorrectionManagerLog) << "Not forwarding corrections to this host's own UDP input port" << output.port;
             //: %1 is an IP address, %2 a UDP port
-            error = tr("Not forwarding to %1 port %2: this computer's UDP input receives on that port.").arg(address).arg(output.port);
+            error = tr("Not forwarding to %1 port %2: this computer's UDP input receives on that port.").arg(address, QString::number(output.port));
         } else if (!_udpOutput.configure(address, output.port)) {
             error = tr("Enter an IP address and a port for UDP output.");
         }
@@ -183,14 +186,98 @@ void GPSCorrectionManager::_endSource(GPSCorrectionSettings::CorrectionSource so
 
 void GPSCorrectionManager::_submit(GPSCorrectionSettings::CorrectionSource source, const QString& instance, const QByteArray& data, qint64 receivedAtMs)
 {
-    if (_selector.submit(source, instance, receivedAtMs, _scheduler->nowMs())) {
+    const qint64 now = _scheduler->nowMs();
+    // A stream can expire and resume at the same endpoint between two refreshes.
+    if (!_selector.selectedStream(now)) {
+        _trackStream({});
+    }
+    if (_selector.submit(source, instance, receivedAtMs, now)) {
+        _trackStream({.source = static_cast<int>(source), .instanceId = instance});
+        _messageHistory[RTCMFramer::frameMessageId(data)].record(receivedAtMs);
+        if (receivedAtMs >= _basePositionReceiptMs) {
+            if (const auto station = RTCMStationPosition::fromFrame(data)) {
+                const auto& position = station->position;
+                _trackedBasePosition = QGeoCoordinate(position.latitudeDegrees, position.longitudeDegrees, position.altitudeMeters);
+                _basePositionReceiptMs = receivedAtMs;
+            }
+        }
         _selectedRate.recordBytes(data.size());
         if (_rtcmMavlink.submitToOutputs(data) > 0) {
             emit vehicleBytesSubmittedChanged();
         }
-        (void) _udpOutput.forward(data);
+        _forwardToUdpOutput(data);
     }
     _scheduleRefresh();
+}
+
+void GPSCorrectionManager::_trackStream(const GPSCorrectionStream& stream)
+{
+    if (_trackedStream == stream) {
+        return;
+    }
+    _trackedStream = stream;
+    _selectedRate.resetRate();
+    _messageHistory.clear();
+    _trackedBasePosition = {};
+    _basePositionReceiptMs = 0;
+}
+
+void GPSCorrectionManager::MessageHistory::record(qint64 receivedAtMs)
+{
+    ++count;
+    if (!batches.isEmpty() && receivedAtMs <= batches.last().receivedAtMs) {
+        if (receivedAtMs == batches.last().receivedAtMs) {
+            ++batches.last().frames;
+        }
+        return;
+    }
+    if (overdue(receivedAtMs)) {
+        batches.clear();
+    } else if (batches.size() == WINDOW) {
+        batches.erase(batches.begin());
+    }
+    batches.append({receivedAtMs});
+}
+
+bool GPSCorrectionManager::MessageHistory::overdue(qint64 nowMs) const
+{
+    if (batches.size() < 2) {
+        return false;
+    }
+    // A buffered stream can be silent between reads even when its frame rate is high.
+    const double elapsedMs = static_cast<double>(batches.last().receivedAtMs - batches.first().receivedAtMs);
+    const double batchIntervalMs = elapsedMs / static_cast<double>(batches.size() - 1);
+    constexpr int MISSED_INTERVALS = 3;
+    constexpr int JITTER_MARGIN_MS = 1000;
+    return static_cast<double>(nowMs - batches.last().receivedAtMs) > MISSED_INTERVALS * batchIntervalMs + JITTER_MARGIN_MS;
+}
+
+double GPSCorrectionManager::MessageHistory::intervalSeconds(qint64 nowMs) const
+{
+    if (batches.size() < 2 || overdue(nowMs)) {
+        return 0;
+    }
+    // Only frames after the oldest batch span a measurable interval.
+    quint64 frames = 0;
+    for (qsizetype i = 1; i < batches.size(); ++i) {
+        frames += batches[i].frames;
+    }
+    return static_cast<double>(batches.last().receivedAtMs - batches.first().receivedAtMs) / static_cast<double>(frames) / 1000.0;
+}
+
+void GPSCorrectionManager::_forwardToUdpOutput(const QByteArray& data)
+{
+    if (!_udpOutput.isEnabled() || data.isEmpty()) {
+        return;
+    }
+    QString error;
+    if (_udpOutput.forward(data) == 0) {
+        //: %1 is an IP address, %2 a UDP port, %3 the system error.
+        error = tr("Not forwarding to %1 port %2: %3").arg(_udpOutput.address(), QString::number(_udpOutput.port()), _udpOutput.errorString());
+    }
+    if (std::exchange(_udpOutputError, error) != error) {
+        emit udpOutputChanged();
+    }
 }
 
 QString GPSCorrectionManager::sourceName(int source)
@@ -210,25 +297,40 @@ QString GPSCorrectionManager::sourceName(int source)
 
 void GPSCorrectionManager::_refresh()
 {
-    const std::optional<GPSCorrectionStream> selected = _selector.selectedStream(_scheduler->nowMs());
+    const qint64 now = _scheduler->nowMs();
+    const auto selected = _selector.selectedStream(now);
+    const GPSCorrectionStream stream = selected.value_or(GPSCorrectionStream{});
+    _trackStream(stream);
     State state = State::Inactive;
     if (selected) {
         state = State::Fresh;
-    } else {
-        _selectedRate.resetRate();
-        if (_selector.hasSources() || _udpInputEnabled()) {
-            state = State::Waiting;
-        }
+    } else if (!_shutdown && (_selector.hasSources() || _udpInputEnabled())) {
+        state = State::Waiting;
+    }
+    QList<RTCMMessageCount> counts;
+    counts.reserve(_messageHistory.size());
+    for (auto [id, history] : std::as_const(_messageHistory).asKeyValueRange()) {
+        counts.append({id, history.count, history.intervalSeconds(now)});
+    }
+    const bool countsChanged = _messageCounts != counts;
+    if (countsChanged) {
+        _messageCounts = std::move(counts);
     }
     const quint64 rate = static_cast<quint64>(qRound64(_selectedRate.bytesPerSec()));
     const bool rateChanged = std::exchange(_selectedBytesPerSecond, rate) != rate;
-    const GPSCorrectionStream stream = selected.value_or(GPSCorrectionStream{});
+    const bool positionChanged = std::exchange(_basePosition, _trackedBasePosition) != _trackedBasePosition;
     const bool streamChanged = std::exchange(_selected, stream) != stream;
     if (std::exchange(_state, state) != state || streamChanged) {
         emit stateChanged();
     }
     if (rateChanged) {
         emit selectedBytesPerSecondChanged();
+    }
+    if (countsChanged) {
+        emit messageCountsChanged();
+    }
+    if (positionChanged) {
+        emit basePositionChanged();
     }
 }
 
@@ -252,4 +354,5 @@ void GPSCorrectionManager::shutdown()
     _udpSource.reset();
     _selector.shutdown();
     _udpInput.stop();
+    _refresh();
 }

@@ -9,6 +9,7 @@
 
 #include "ManualScheduler.h"
 #include "NTRIPConnectionStats.h"
+#include "Support/GPSTestHelpers.h"
 
 using namespace std::chrono_literals;
 

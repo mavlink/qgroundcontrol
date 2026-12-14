@@ -10,6 +10,10 @@ class GPSCorrectionsPanelTest : public UnitTest
 
 private slots:
     void _correctionsStatusShowsSelectedStream();
+    void _selectedMessageRates();
+    void _selectedBaseStation();
+    void _sameEndpointLosesBasePosition_data();
+    void _sameEndpointLosesBasePosition();
     void _ntripErrorActionRetries();
     void _ntripFilterWarning();
     void _ntripConnectionActionIsIdempotent_data();

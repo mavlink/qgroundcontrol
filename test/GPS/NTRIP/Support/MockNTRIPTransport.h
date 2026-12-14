@@ -15,7 +15,6 @@
 #include "NTRIPError.h"
 #include "NTRIPManager.h"
 #include "NTRIPTransport.h"
-#include "Protocols/Support/ProtocolTestPackets.h"
 #include "RTCMFramer.h"
 #include "Support/GPSTestHelpers.h"
 
@@ -67,7 +66,7 @@ public:
         if (!RTCMFramer::isValidFrame(data)) {
             return;
         }
-        emit correctionFrameReceived({.data = data, .messageId = RTCMFramer::frameMessageId(bytesOf(data)), .receivedAtMs = receivedAtMs, .valid = true});
+        emit correctionFrameReceived({.data = data, .messageId = RTCMFramer::frameMessageId(data), .receivedAtMs = receivedAtMs, .valid = true});
     }
 
     bool autoConnect = true;

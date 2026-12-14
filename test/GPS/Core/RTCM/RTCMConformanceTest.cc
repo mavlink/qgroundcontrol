@@ -1,5 +1,6 @@
 #include "RTCMConformanceTest.h"
 
+#include <cmath>
 #include <optional>
 #include <span>
 
@@ -9,6 +10,7 @@
 #include "Checksums.h"
 #include "Protocols/Support/ProtocolTestPackets.h"
 #include "RTCMFramer.h"
+#include "RTCMStationPosition.h"
 
 namespace {
 
@@ -250,6 +252,53 @@ void RTCMConformanceTest::_frameFields()
     QCOMPARE(framer.payloadLength(), 0);
     QCOMPARE(framer.messageId(), 0);
     QVERIFY(!framer.valid());
+}
+
+void RTCMConformanceTest::_stationPosition_data()
+{
+    QTest::addColumn<QByteArray>("frame");
+    QTest::addColumn<double>("latitude");
+    QTest::addColumn<double>("longitude");
+    QTest::addColumn<double>("height");
+    QTest::addColumn<double>("antennaHeight");
+
+    QTest::newRow("1005-recorded") << GPSTest::rtcmStation1005() << 32.0658325449 << 34.7738190354 << 72.1342 << qQNaN();
+    // Independently encoded WGS84 positions with the neighbouring indicator bits set.
+    QTest::newRow("1005") << GPSTest::rtcmBytes(QByteArray::fromHex("3edfffffc9f59e882ac17f1e1b6acae0d462bd")) << 47.3977419 << 8.5455938 << 488.2 << qQNaN();
+    QTest::newRow("1005-negative-y-z") << GPSTest::rtcmBytes(QByteArray::fromHex("3edfffffc41b2b4f31f44b7c611ff7dc44f313")) << -33.4488897 << -70.6692655 << 570.0 << qQNaN();
+    QTest::newRow("1006-negative-x-z") << GPSTest::rtcmStation1006() << -33.8688197 << 151.2092955 << 58.5 << 3.2769;
+    QTest::newRow("1006-zero-height") << GPSTest::rtcmBytes(QByteArray::fromHex("3eefffffced9aa7890c000000000c0000000000000")) << 0.0 << 0.0 << 0.0 << 0.0;
+}
+
+void RTCMConformanceTest::_stationPosition()
+{
+    QFETCH(QByteArray, frame);
+    QFETCH(double, latitude);
+    QFETCH(double, longitude);
+    QFETCH(double, height);
+    QFETCH(double, antennaHeight);
+    const auto station = RTCMStationPosition::fromFrame(frame);
+    QVERIFY(station);
+    QVERIFY(std::abs(station->position.latitudeDegrees - latitude) < 1e-8);
+    QVERIFY(std::abs(station->position.longitudeDegrees - longitude) < 1e-8);
+    QVERIFY(std::abs(station->position.altitudeMeters - height) < 0.001);
+    QCOMPARE(station->antennaHeightMeters.has_value(), !std::isnan(antennaHeight));
+    if (station->antennaHeightMeters) {
+        QCOMPARE(*station->antennaHeightMeters, antennaHeight);
+    }
+}
+
+void RTCMConformanceTest::_invalidStationPosition()
+{
+    const auto payload = QByteArray::fromHex("3edfffffc9f59e882ac17f1e1b6acae0d462bd");
+    auto badCrc = GPSTest::rtcmBytes(payload);
+    badCrc.back() ^= 1;
+    QVERIFY(!RTCMStationPosition::fromFrame(badCrc));
+    QVERIFY(!RTCMStationPosition::fromFrame({}));
+    QVERIFY(!RTCMStationPosition::fromFrame(GPSTest::rtcmBytes(payload + QByteArray(2, '\0'))));
+    QVERIFY(!RTCMStationPosition::fromFrame(GPSTest::rtcmBytes(QByteArray::fromHex("3ee0") + payload.sliced(2))));
+    QVERIFY(!RTCMStationPosition::fromFrame(GPSTest::rtcmBytes(QByteArray::fromHex("3ed0") + QByteArray(17, '\0'))));
+    QVERIFY(!RTCMStationPosition::fromFrame(GPSTest::rtcmBytes(QByteArray::fromHex("3ef0") + payload.sliced(2))));
 }
 
 void RTCMConformanceTest::_repeatedMalformedPreambles()

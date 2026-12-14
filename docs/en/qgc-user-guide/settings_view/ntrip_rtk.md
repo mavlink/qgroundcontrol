@@ -4,7 +4,14 @@ Configure where RTK corrections come from and how they reach vehicles: the built
 
 ## Corrections Status
 
-Shows the correction stream currently sent to vehicles and its data rate.
+Shows the selected correction stream and its data rate, whether it comes from a local receiver, NTRIP or UDP.
+**Message Types** lists each routed RTCM message ID and count. Once enough messages arrive, it also shows the recent rate (for example, `5 Hz` or `every 10 s`).
+If a message type stops arriving, its count remains but its rate disappears. Counts reset when the stream changes or goes five seconds without corrections.
+The NTRIP panel counts incoming messages separately, before filtering.
+
+**Base latitude** and **Base longitude** appear when the selected stream delivers a valid RTCM 1005 or 1006 message.
+**Base distance from GCS** uses the current ground station position and your configured distance units.
+The base position and distance clear when the stream changes or goes stale.
 The toolbar GNSS indicator also offers **Connect** once an NTRIP server is configured.
 
 ## NTRIP Connection
@@ -53,8 +60,13 @@ The counters include all valid incoming messages. Changing the filter does not r
 - **UDP output address** — destination IP for forwarded data
 - **UDP output port** — destination port for forwarded data
 
+If a UDP send fails, **Corrections Status** shows the destination and the system error until a send succeeds or you change the output settings.
+
 ## Correction Routing
 
 - **Vehicle correction source** — _Highest priority_ sends one fresh stream to vehicles, preferring the local base station, then NTRIP, then UDP, and switches when the preferred stream stops. Selecting a source category uses only that category, without falling back to another. When several UDP senders deliver, QGC stays on the first fresh one.
 
-Vehicles and UDP forwarding always receive the same stream.
+Vehicle links and UDP forwarding use the same selected stream.
+QGroundControl does not send corrections over links marked **High Latency** in [Communication Links](comm_links.md).
+If corrections are arriving but the active vehicle's primary link is marked **High Latency**, **Corrections Status** shows a warning.
+Other vehicles on regular links and UDP forwarding are unaffected. Corrections resume for the active vehicle when it switches to a regular link.

@@ -16,12 +16,17 @@ class GPSCorrectionManagerTest : public UnitTest
 private slots:
     void _sourcesShareForwarder();
     void _udpOutputForwardsSelectedStream();
+    void _udpOutputReportsSendFailure();
     void _udpOutputSkipsOwnInput();
     void _udpOutputSkipsHostTargets_data();
     void _udpOutputSkipsHostTargets();
     void _udpOutputEndpointChanges_data();
     void _udpOutputEndpointChanges();
     void _sourceTopologyDoesNotNotifyOnCounters();
+    void _messageCountsFollowSelection();
+    void _messageIntervalsUseReceiptTimes();
+    void _messageRateRestartsBetweenRefreshes();
+    void _messageRateForLargeBatches();
     void _udpSettingsAndShutdown();
     void _udpInputRetriesUnavailablePort();
     void _settingsOwnRouting_data();
