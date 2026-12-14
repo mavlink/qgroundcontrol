@@ -86,6 +86,10 @@ class PassiveProtocol final : public GPSFamilyProtocol
 {
 public:
     static constexpr std::chrono::milliseconds SOURCE_TIMEOUT{3000};
+    // Try common USB, NMEA and u-blox rates first.
+    static constexpr std::array<unsigned, 9> LISTEN_RATES{115200, 9600, 38400, 4800, 57600, 19200, 230400, 460800, 921600};
+    // Allow a two-second reporting interval plus one complete NMEA sentence at 4800 baud.
+    static constexpr std::chrono::milliseconds LISTEN_WINDOW{2200};
 
     PassiveProtocol() { _reset(); }
 
@@ -94,7 +98,13 @@ public:
         _ready = false;
         _reset();
         channel.stream().reset();
-        if (!channel.setBaudrate(baud)) {
+        _listenedRate = 0;
+        if (!baud) {
+            baud = _listenForRate(channel);
+            if (!baud) {
+                return false;
+            }
+        } else if (!channel.setBaudrate(baud)) {
             channel.failControl(QStringLiteral("The link cannot run at %1 baud").arg(baud));
             return false;
         }
@@ -106,6 +116,7 @@ public:
     {
         _context = &context;
         if (frame.kind == GPSFrameKind::RTCM3) {
+            _heard = true;
             context.publishRTCM(frame.bytes);
             return {};
         }
@@ -113,11 +124,13 @@ public:
         if (!input) {
             return {};
         }
+        _heard = true;
         if (!_followed) {
             _follow(*input);
         }
         (void) _inputs[*input].runtime->consumeFrame(frame);
-        return {};
+        // A frame ends the receive cycle that listens for it, whether or not its decoder reports an update.
+        return _listening ? GPSReceiveUpdates(GPSReceiveUpdate::Activity) : GPSReceiveUpdates{};
     }
 
     void flush(GPSDecodeContext& context) override
@@ -129,6 +142,8 @@ public:
     }
 
     bool receiverReady() const override { return _ready; }
+
+    QString identity() const override { return _listenedRate ? QStringLiteral("Found at %1 baud").arg(_listenedRate) : QString(); }
 
     GPSReceiveUpdates receive(GPSCommandChannel& channel, std::chrono::milliseconds timeout) override
     {
@@ -142,6 +157,29 @@ private:
         std::unique_ptr<GPSProtocolRuntime> runtime;
         uint64_t lastPositionUs = 0;
     };
+
+    unsigned _listenForRate(GPSCommandChannel& channel)
+    {
+        _listening = true;
+        const GPSBaudDetection listened = channel.detectBaud(LISTEN_RATES, 0, [this, &channel] {
+            // What the receiver sent at another rate is noise, which may have left a framer inside a frame.
+            channel.stream().reset();
+            _heard = false;
+            return channel.receiveUntil([this] { return _heard; }, LISTEN_WINDOW) ? GPSBaudProbe::Found : GPSBaudProbe::TryNext;
+        });
+        _listening = false;
+        if (!listened.found) {
+            // A link failure or a stop is already recorded, and stays.
+            channel.failControl(listened.probed.empty() ? QStringLiteral("The link cannot run at any of the supported baud rates")
+                                                        : QStringLiteral("No NMEA, UBX, SBF or RTCM output arrived at %1 baud. Select the receiver's baud "
+                                                                         "rate if it reports less often than every two seconds")
+                                                              .arg(gpsRateList(listened.probed)));
+            return 0;
+        }
+        _listenedRate = listened.baud;
+        qCDebug(PassiveProtocolLog) << "Passive input found at" << _listenedRate << "baud";
+        return _listenedRate;
+    }
 
     static std::optional<size_t> _inputOf(const GPSFrame& frame)
     {
@@ -198,6 +236,9 @@ private:
     std::optional<size_t> _followed;
     GPSDecodeContext* _context = nullptr;
     bool _ready = false;
+    bool _listening = false;
+    bool _heard = false;
+    unsigned _listenedRate = 0;
 };
 
 }  // namespace

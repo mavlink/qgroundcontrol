@@ -572,8 +572,7 @@ void GPSDriverTest::_nativeConfigurationRejectedBeforeIo_data()
     QTest::addColumn<unsigned>("fixedBaud");
     QTest::addColumn<QString>("message");
     QTest::newRow("unknown-receiver") << 255 << GPSReceiverConfig{} << 0u << QStringLiteral("Unsupported GPS receiver type");
-    QTest::newRow("passive-missing-baud") << int(GPSType::passive) << GPSReceiverConfig{} << 0u
-                                          << QStringLiteral("Select a valid serial baud rate; passive input requires an explicit rate");
+    QTest::newRow("passive-invalid-baud") << int(GPSType::passive) << GPSReceiverConfig{.baudRate = 1} << 0u << QStringLiteral("Select a valid serial baud rate");
     QTest::newRow("fixed-baud-mismatch") << int(GPSType::ublox) << GPSReceiverConfig{.base = surveyInBase(2, 180s), .baudRate = 38400} << 115200u
                                          << QStringLiteral("Selected baud rate differs from the transport's fixed baud rate");
 }

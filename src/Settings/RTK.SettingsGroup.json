@@ -99,7 +99,7 @@
         {
             "name": "serialBaudRate",
             "shortDesc": "Baud rate",
-            "longDesc": "Serial rate for an explicitly selected receiver. Auto (0) lets configurable receivers detect the rate; passive input requires the rate already configured on the receiver.",
+            "longDesc": "Serial rate for an explicitly selected receiver. Auto (0) probes a configured base or listens for passive input at common rates without sending commands.",
             "type": "uint32",
             "default": 115200,
             "min": 0,

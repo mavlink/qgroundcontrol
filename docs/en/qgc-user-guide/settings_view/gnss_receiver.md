@@ -23,12 +23,12 @@ The settings are:
   A manufacturer saved by a version without receiver roles only filtered the settings shown, so it resets to _Detect automatically_.
 - **Receiver connection:** _Serial_ connects a receiver on a local port, _TCP_ a receiver's network port or a serial-to-TCP bridge, and _UDP_ listens for the output of a passive receiver.
   Builds without serial port support connect a _Serial_ selection over TCP.
-  - **Receiver host** and **Receiver TCP port:** The receiver or bridge to connect to. A bridge must already run the receiver link at 115200 baud.
+  - **Receiver host** and **Receiver TCP port:** The receiver or bridge to connect to. Set the bridge to 115200 baud for a configured base or to the existing rate for a passive receiver.
   - **Receiver UDP port:** The local port the receiver's output arrives on. The first sender is used until it stops sending.
   - **Serial device:** The receiver's port. The list names each port by its USB description, such as _u-blox GNSS receiver – /dev/ttyACM0_, and marks ports another connection, such as a vehicle link, uses as _(in use)_.
     For a configured base with **Connect automatically** on, _Any RTK receiver on USB_ connects to the first receiver whose USB adapter is a known RTK receiver.
     On Android, where you allow each USB device separately, it passes over a receiver that you have not allowed while you have allowed another.
-  - **Baud rate:** The serial rate. _Auto_ lets a configured base detect the rate; a passive receiver needs the rate it already uses. _Custom_ accepts any other rate.
+  - **Baud rate:** The serial rate. _Auto_ probes a configured base or listens for data from a passive receiver. _Custom_ accepts any other rate.
 - **Base mode** (_Configured base_ only), as the receiver supports it:
   - **Survey-In:** The receiver surveys its own position.
     **Survey-In accuracy** (u-blox) is the position accuracy the survey must reach, and **Min observation time** how long it lasts at least.
@@ -139,7 +139,12 @@ The _Passive_ role uses the receiver's existing output without configuring it or
   When a receiver sends both NMEA and a binary protocol, positions come from the one recognized first, until it stops reporting positions.
   For NMEA, enable GGA. QGroundControl combines each fix with its speed, course and accuracy when available, even when the receiver regularly sends those sentences after GGA.
 - Turn off **Forward receiver RTCM** to use the receiver only for the ground station position.
-- Select the connection (**Serial** with the receiver's existing baud rate, **TCP**, or **UDP** with the port QGC listens on).
+- Select the connection (**Serial** with the receiver's baud rate, **TCP**, or **UDP** with the port QGC listens on).
+  With the baud rate on **Auto**, QGC listens at 115200, 9600, 38400, 4800, 57600, 19200, 230400, 460800 and 921600 baud, for up to 2.2 seconds each, until NMEA, UBX, SBF or RTCM data arrives.
+  It sends nothing to the receiver, and the receiver status shows the rate it found as _Receiver_.
+  The status reads _Connecting to receiver..._ while QGC listens.
+  When no rate carries such data, connecting fails after about 20 seconds and names the rates that were tried.
+  Listening can miss a receiver that reports less often than every two seconds, so select the rate of such a receiver.
 
 A passive receiver stays connected while it reports no position, and after a few seconds the message below the settings explains why: no data at all (wrong device, or another program uses it), data that isn't GNSS output (wrong device or baud rate), or a recognized protocol without position messages (enable NMEA GGA, u-blox NAV-PVT or Septentrio PVTGeodetic output).
 A u-blox receiver that QGC configured as a base station keeps its USB NMEA output, so it also works as a passive receiver afterwards.

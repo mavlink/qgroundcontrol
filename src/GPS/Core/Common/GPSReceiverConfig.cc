@@ -58,7 +58,7 @@ GPSReceiverConfigError validateOptions(const GPSReceiverConfig& config, const GP
     if (passive && config.base != GPSBaseStationConfig{}) {
         return GPSReceiverConfigError::UnsupportedBaseMode;
     }
-    if (!gpsValidBaudRate(config.baudRate, passive)) {
+    if (config.baudRate != 0 && !gpsValidExplicitBaudRate(config.baudRate)) {
         return GPSReceiverConfigError::InvalidBaudRate;
     }
     return GPSReceiverConfigError::None;
@@ -91,7 +91,7 @@ QString gpsReceiverConfigErrorText(GPSReceiverConfigError error)
     case GPSReceiverConfigError::InvalidReceiverAveraging:
         return QCoreApplication::translate("GPSReceiverConfig", "Enter a receiver averaging duration between 1 and 3600 seconds");
     case GPSReceiverConfigError::InvalidBaudRate:
-        return QCoreApplication::translate("GPSReceiverConfig", "Select a valid serial baud rate; passive input requires an explicit rate");
+        return QCoreApplication::translate("GPSReceiverConfig", "Select a valid serial baud rate");
     case GPSReceiverConfigError::UnsupportedPersistentConfiguration:
         return QCoreApplication::translate("GPSReceiverConfig", "This driver does not support persistent receiver configuration");
     case GPSReceiverConfigError::UnsupportedCompactObservations:

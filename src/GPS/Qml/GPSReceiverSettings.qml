@@ -94,7 +94,7 @@ QGCGroupBox {
         comboBox.enabled: root._editable
         note: root.configuredBase
               ? qsTr("QGroundControl configures a supported receiver as an RTK base station and forwards its RTCM corrections to vehicles.")
-              : qsTr("QGroundControl never configures this receiver. Its NMEA, u-blox UBX or Septentrio SBF position output provides the ground station position. Configure the receiver's output externally and select its existing baud rate. No survey-in status is inferred.")
+              : qsTr("QGroundControl never configures this receiver. Enable NMEA, u-blox UBX or Septentrio SBF position output using the manufacturer's tool. Auto baud listens without sending any commands. No survey-in status is inferred.")
     }
 
     SwitchField {
@@ -142,7 +142,9 @@ QGCGroupBox {
         fact: root.settings.tcpPort
         enabled: root._editable
         shown: root._tcp
-        note: qsTr("Connect to a receiver's TCP port or a serial-to-TCP bridge. A bridge must already run the receiver link at 115200 baud; QGroundControl cannot change a bridge's rate.")
+        note: root.presentation.passive
+              ? qsTr("Connect to a receiver or a serial-to-TCP bridge already running at the receiver's baud rate.")
+              : qsTr("Connect to a receiver's TCP port or a serial-to-TCP bridge. A bridge must already run the receiver link at 115200 baud; QGroundControl cannot change a bridge's rate.")
     }
 
     SettingField {
@@ -167,7 +169,6 @@ QGCGroupBox {
         serialPorts: root.serialPorts
         serialBaudRates: root.serialBaudRates
         anyDeviceLabel: root.configuredBase && root.autoConnectFact.rawValue ? qsTr("Any RTK receiver on USB") : ""
-        allowAutoBaud: !root.presentation.passive
         editable: root._editable
     }
 

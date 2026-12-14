@@ -943,7 +943,7 @@ int main(int argc, char* argv[])
          "file"},
         {"replay-baud", "Replay pacing: 0 reads the recording as fast as possible, otherwise at this line rate", "baud", "0"},
         {"device", "Explicit serial device path, or host:port for tcp", "path"},
-        {"baud", "Serial baud rate (0 for managed detection; passive requires an explicit rate)", "baud", "0"},
+        {"baud", "Serial baud rate (0 probes configured receivers or listens for passive input)", "baud", "0"},
         {"survey-duration", "Requested survey minimum seconds", "seconds", "60"},
         {"survey-accuracy", "Requested survey accuracy limit, metres", "metres", "2"},
         {"base-mode", "survey|fixed|receiver-averaging", "mode", "survey"},

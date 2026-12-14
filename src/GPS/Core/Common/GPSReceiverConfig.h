@@ -56,7 +56,7 @@ struct GPSBaseStationConfig
 struct GPSReceiverConfig
 {
     GPSBaseStationConfig base{};
-    /// Zero lets a configurable receiver detect the rate; passive serial input requires an explicit rate.
+    /// Zero enables baud detection. Passive receivers are detected by listening only.
     uint32_t baudRate = 0;
     /// Per-connection consent to persistent receiver settings and the required restart.
     bool allowPersistentChanges = false;
@@ -75,11 +75,10 @@ enum class GPSReceiverConfigError
     UnsupportedCompactObservations,
 };
 
-/// An explicit serial rate within the receivers' range, or zero for a configurable receiver to detect the rate.
-/// A passive receiver is never configured, so it needs its existing rate.
-[[nodiscard]] constexpr bool gpsValidBaudRate(uint32_t baudRate, bool passive)
+/// Zero requests automatic detection and is not an explicit rate.
+[[nodiscard]] constexpr bool gpsValidExplicitBaudRate(uint32_t baudRate)
 {
-    return baudRate == 0 ? !passive : baudRate >= 1200 && baudRate <= 4000000;
+    return baudRate >= 1200 && baudRate <= 4000000;
 }
 
 /// Check the selected base mode against the existing receiver wire-unit limits.

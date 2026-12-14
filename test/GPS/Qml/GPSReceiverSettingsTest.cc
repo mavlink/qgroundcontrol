@@ -1376,9 +1376,10 @@ void GPSReceiverSettingsTest::_serialSelectionTracksFacts()
     QVERIFY(QMetaObject::invokeMethod(baud, "activated", Q_ARG(int, 0)));
     QCOMPARE(settings->serialBaudRate()->rawValue().toInt(), 0);
     QCOMPARE(baud->property("currentText").toString(), QCoreApplication::translate("GPSReceiverSerialPort", "Auto"));
-    // Passive roles need the receiver's existing rate, so Auto is not offered.
+    // A passive receiver's rate is found by listening, so Auto stays selected for that role.
     settings->receiverRole()->setRawValue(RTKSettings::Passive);
-    QVERIFY(custom->property("visible").toBool());
+    QVERIFY(!custom->property("visible").toBool());
+    QCOMPARE(baud->property("currentText").toString(), QCoreApplication::translate("GPSReceiverSerialPort", "Auto"));
     settings->receiverRole()->setRawValue(RTKSettings::ConfiguredBase);
     settings->serialBaudRate()->setRawValue(230400);
     QVERIFY(receiver.connectReceiver());
