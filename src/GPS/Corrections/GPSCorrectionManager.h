@@ -3,13 +3,17 @@
 #include <memory>
 #include <optional>
 
+#include <QtCore/QList>
+#include <QtCore/QMap>
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
+#include <QtCore/QVarLengthArray>
 #include <QtQmlIntegration/QtQmlIntegration>
 
 #include "DataRateTracker.h"
 #include "GPSCorrectionSelector.h"
 #include "RTCMMAVLink.h"
+#include "RTCMMessageCount.h"
 #include "RTCMUdpInput.h"
 #include "ScheduledTask.h"
 #include "UdpForwarder.h"
@@ -48,12 +52,13 @@ class GPSCorrectionManager : public QObject
     QML_UNCREATABLE("Provided by the GPS manager")
 
     // clang-format off
-    Q_PROPERTY(State               state                  READ state                  NOTIFY stateChanged                  FINAL)
-    Q_PROPERTY(GPSCorrectionStream selectedStream         READ selectedStream         NOTIFY stateChanged                  FINAL)
-    Q_PROPERTY(quint64             selectedBytesPerSecond READ selectedBytesPerSecond NOTIFY selectedBytesPerSecondChanged FINAL)
-    Q_PROPERTY(quint64             vehicleBytesSubmitted  READ vehicleBytesSubmitted  NOTIFY vehicleBytesSubmittedChanged  FINAL)
-    Q_PROPERTY(QString             udpInputError          READ udpInputError          NOTIFY udpInputChanged               FINAL)
-    Q_PROPERTY(QString             udpOutputError         READ udpOutputError         NOTIFY udpOutputChanged              FINAL)
+    Q_PROPERTY(State                   state                  READ state                  NOTIFY stateChanged                  FINAL)
+    Q_PROPERTY(GPSCorrectionStream     selectedStream         READ selectedStream         NOTIFY stateChanged                  FINAL)
+    Q_PROPERTY(quint64                 selectedBytesPerSecond READ selectedBytesPerSecond NOTIFY selectedBytesPerSecondChanged FINAL)
+    Q_PROPERTY(QList<RTCMMessageCount> messageCounts          READ messageCounts          NOTIFY messageCountsChanged          FINAL)
+    Q_PROPERTY(quint64                 vehicleBytesSubmitted  READ vehicleBytesSubmitted  NOTIFY vehicleBytesSubmittedChanged  FINAL)
+    Q_PROPERTY(QString                 udpInputError          READ udpInputError          NOTIFY udpInputChanged               FINAL)
+    Q_PROPERTY(QString                 udpOutputError         READ udpOutputError         NOTIFY udpOutputChanged              FINAL)
     // clang-format on
 
     friend class GPSCorrectionSourceHandle;
@@ -122,6 +127,9 @@ public:
     /// Rate of the corrections sent from the selected stream.
     quint64 selectedBytesPerSecond() const { return _selectedBytesPerSecond; }
 
+    /// Routed frames of the selected stream, grouped by RTCM message ID in ascending order.
+    QList<RTCMMessageCount> messageCounts() const { return _messageCounts; }
+
     /// Bytes of the selected streams that vehicle links admitted, from every source since startup.
     quint64 vehicleBytesSubmitted() const { return _rtcmMavlink.totalBytesSubmitted(); }
 
@@ -136,17 +144,29 @@ public:
 signals:
     void stateChanged();
     void selectedBytesPerSecondChanged();
+    void messageCountsChanged();
     void vehicleBytesSubmittedChanged();
     void udpInputChanged();
     void udpOutputChanged();
 
 private:
+    struct MessageHistory
+    {
+        void record(qint64 receivedAtMs);
+        double intervalSeconds(qint64 nowMs);
+
+        static constexpr int WINDOW = 8;
+        quint64 count = 0;
+        QVarLengthArray<qint64, WINDOW> receipts;
+    };
+
     /// See GPSCorrectionSelector::beginSource(); each source calls _endSource() before it is replaced or stops.
     void _beginSource(GPSCorrectionSettings::CorrectionSource source);
     void _endSource(GPSCorrectionSettings::CorrectionSource source);
     /// See GPSCorrectionSelector::submit(); a selected frame goes to vehicles and UDP forwarding.
     void _submit(GPSCorrectionSettings::CorrectionSource source, const QString& instance, const QByteArray& data, qint64 receivedAtMs);
     void _forwardToUdpOutput(const QByteArray& data);
+    void _trackStream(const GPSCorrectionStream& stream);
 
     /// Each returns whether the input's state or the output's error changed.
     [[nodiscard]] bool _applyUdpInput();
@@ -171,6 +191,10 @@ private:
     std::optional<Configuration> _configuration;
     State _state = State::Inactive;
     GPSCorrectionStream _selected;
+    /// Frame routing can switch before the next batched publication of _selected.
+    GPSCorrectionStream _trackedStream;
+    QMap<int, MessageHistory> _messageHistory;
+    QList<RTCMMessageCount> _messageCounts;
     quint64 _selectedBytesPerSecond = 0;
     QString _udpInputError;
     QString _udpOutputError;

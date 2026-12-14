@@ -23,6 +23,8 @@ private slots:
     void _udpOutputEndpointChanges_data();
     void _udpOutputEndpointChanges();
     void _sourceTopologyDoesNotNotifyOnCounters();
+    void _messageCountsFollowSelection();
+    void _messageIntervalsUseReceiptTimes();
     void _udpSettingsAndShutdown();
     void _udpInputRetriesUnavailablePort();
     void _settingsOwnRouting_data();

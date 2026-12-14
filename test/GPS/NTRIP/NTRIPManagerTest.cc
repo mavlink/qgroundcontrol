@@ -967,6 +967,7 @@ void NTRIPManagerTest::_filterChangesWhileStreaming()
     deliverQueuedCalls();
     QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
     QVERIFY(routed.isEmpty());
+    QVERIFY(corrections.messageCounts().isEmpty());
     QVERIFY(manager.messageFilterError().contains(QStringLiteral("1077")));
     QVERIFY(!manager.connectionStats()->dataStale());
 
@@ -979,6 +980,8 @@ void NTRIPManagerTest::_filterChangesWhileStreaming()
     QVERIFY(manager.messageFilterError().isEmpty());
     QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
     QCOMPARE(corrections.selectedStream().instanceId, QStringLiteral("ntrip://caster.example.com:2101/TEST"));
+    QCOMPARE(corrections.messageCounts(), (QList<RTCMMessageCount>{{1077, 1}}));
+    QCOMPARE(manager.connectionStats()->messageCountsById(), (QList<RTCMMessageCount>{{1005, 1}, {1077, 2}}));
 
     config.filter.whitelist = QStringLiteral("1077,invalid");
     manager.setConfiguration(config);

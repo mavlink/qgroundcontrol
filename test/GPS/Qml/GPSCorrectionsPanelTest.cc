@@ -90,6 +90,52 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsSelectedStream()
     QCOMPARE(source->property("labelText").toString(), QStringLiteral("None"));
 }
 
+void GPSCorrectionsPanelTest::_selectedMessageRates()
+{
+    using namespace std::chrono_literals;
+    ManualScheduler scheduler;
+    GPSCorrectionManager corrections(nullptr, &scheduler);
+    GPSTest::QmlEngine engine;
+    auto status = engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/CorrectionsStatus.qml")), {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}});
+    QVERIFY2(status, qPrintable(engine.lastError()));
+    auto* types = status->findChild<QQuickItem*>(QStringLiteral("correctionsMessageTypes"));
+    QVERIFY(types);
+    QVERIFY(!types->isVisible());
+    const auto chips = [types]() { return GPSTest::findItems(types, [](QQuickItem* item) { return item->objectName() == QStringLiteral("rtcmMessageLabel"); }); };
+    const auto texts = [&chips]() {
+        QStringList result;
+        for (const auto* chip : chips()) {
+            result.append(chip->property("text").toString());
+        }
+        return result;
+    };
+
+    const auto udp = corrections.openSource(GPSCorrectionSettings::Udp, QStringLiteral("peer"));
+    const auto submit = [&](int id) { udp->submit(rtcmMessage(id), scheduler.nowMs()); };
+    submit(1077);
+    submit(1005);
+    QVERIFY(scheduler.advanceBy(100ms));
+    QVERIFY(types->isVisible());
+    QCOMPARE(texts(), (QStringList{QStringLiteral(u"1005 \u00d7 1"), QStringLiteral(u"1077 \u00d7 1")}));
+    const auto initial = chips();
+    for (int i = 0; i < 10; ++i) {
+        QVERIFY(scheduler.advanceBy(100ms));
+        submit(1077);
+        QVERIFY(scheduler.advanceBy(100ms));
+    }
+    submit(1005);
+    QVERIFY(scheduler.advanceBy(100ms));
+    QCOMPARE(chips(), initial);
+    QCOMPARE(texts(), (QStringList{QStringLiteral(u"1005 \u00d7 2, every 2 s"), QStringLiteral(u"1077 \u00d7 11, 5 Hz")}));
+
+    // A type can stop while the stream is still fresh.
+    QVERIFY(scheduler.advanceBy(2s));
+    QCOMPARE(texts(), (QStringList{QStringLiteral(u"1005 \u00d7 2, every 2 s"), QStringLiteral(u"1077 \u00d7 11")}));
+    QVERIFY(scheduler.advanceBy(4s));
+    QVERIFY(!types->isVisible());
+    QVERIFY(chips().isEmpty());
+}
+
 void GPSCorrectionsPanelTest::_ntripErrorActionRetries()
 {
     const auto fail = [this](MockNTRIPTransport* transport) {

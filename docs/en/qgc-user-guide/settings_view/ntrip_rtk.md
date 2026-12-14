@@ -4,7 +4,10 @@ Configure where RTK corrections come from and how they reach vehicles: the built
 
 ## Corrections Status
 
-Shows the correction stream currently sent to vehicles and its data rate.
+Shows the selected correction stream and its data rate, whether it comes from a local receiver, NTRIP or UDP.
+**Message Types** lists each routed RTCM message ID and count. Once enough messages arrive, it also shows the recent rate (for example, `5 Hz` or `every 10 s`).
+If a message type stops arriving, its count remains but its rate disappears. Counts reset when the stream changes or goes five seconds without corrections.
+The NTRIP panel counts incoming messages separately, before filtering.
 The toolbar GNSS indicator also offers **Connect** once an NTRIP server is configured.
 
 ## NTRIP Connection
