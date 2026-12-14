@@ -22,6 +22,7 @@
 #include "Protocols/Support/ProtocolTestPackets.h"
 #include "QGCPalette.h"
 #include "Qml/Support/GPSPanelFixtures.h"
+#include "RTCM/Support/RTCMTestFrames.h"
 #include "RTKSettings.h"
 #include "Receiver/Support/GPSReceiverTestSupport.h"
 #include "Receiver/Support/ScriptedReceiverWorker.h"
@@ -188,8 +189,13 @@ void GPSIndicatorTest::_pageCorrectionsFitWidth()
     QFETCH(int, width);
     ManualScheduler scheduler;
     GPSCorrectionManager corrections(nullptr, &scheduler);
+    QList<QByteArray> sent;
+    captureVehicleFrames(corrections, sent);
     const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, QStringLiteral("caster/MOUNT"));
     source->submit(rtcmStation1005(), scheduler.nowMs());
+    for (const auto id : {1077, 1087, 1097, 1127}) {
+        source->submit(rtcmMsmFrame(id, 12), scheduler.nowMs());
+    }
     QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(100)));
     QVERIFY(corrections.basePosition().isValid());
 
@@ -225,6 +231,13 @@ void GPSIndicatorTest::_pageCorrectionsFitWidth()
         QVERIFY(chip);
         const auto chipBounds = chip->mapRectToItem(chips, chip->boundingRect());
         QVERIFY(chipBounds.left() >= 0 && chipBounds.right() <= chips->width() + 1);
+    }
+
+    for (const auto& name : {QStringLiteral("correctionsStreamContent"), QStringLiteral("correctionsQueuedToVehicles")}) {
+        auto* row = status->findChild<QQuickItem*>(name);
+        QVERIFY(row && row->isVisible());
+        QVERIFY(row->mapRectToItem(status, row->boundingRect()).right() <= status->width() + 1);
+        verifyLabelFits(row, row->property("labelText").toString(), row->width());
     }
 
     auto* distance = status->findChild<QQuickItem*>(QStringLiteral("correctionsBaseDistance"));
@@ -732,6 +745,58 @@ void GPSIndicatorTest::_fixedBaseMismatch()
     harness.receiver.disconnectReceiver();
     QCOMPARE(label->property("text").toString(), QStringLiteral("RTK"));
     QVERIFY(!message->property("warning").toBool());
+}
+
+void GPSIndicatorTest::_labelFollowsVehicleFix_data()
+{
+    using State = GPSCorrectionManager::State;
+    QTest::addColumn<int>("fixType");
+    QTest::addColumn<int>("correctionState");
+    QTest::addColumn<bool>("shown");
+    QTest::addColumn<QString>("label");
+    QTest::addColumn<bool>("warning");
+    const auto row = [](const char* name, int fixType, State corrections, bool shown, const char* label, bool warning) {
+        QTest::newRow(name) << fixType << int(corrections) << shown << label << warning;
+    };
+    row("3d-without-corrections", GPS_FIX_TYPE_3D_FIX, State::Inactive, false, "GNSS", false);
+    row("3d-corrections-waiting", GPS_FIX_TYPE_3D_FIX, State::Waiting, true, "GNSS", true);
+    row("3d-corrections-fresh", GPS_FIX_TYPE_3D_FIX, State::Fresh, true, "GNSS", true);
+    row("dgps-corrections-fresh", GPS_FIX_TYPE_DGPS, State::Fresh, true, "GNSS", true);
+    row("float", GPS_FIX_TYPE_RTK_FLOAT, State::Fresh, true, "Float", false);
+    row("fixed", GPS_FIX_TYPE_RTK_FIXED, State::Fresh, true, "RTK", false);
+    // The vehicle still has its fix after the stream stopped.
+    row("fixed-corrections-waiting", GPS_FIX_TYPE_RTK_FIXED, State::Waiting, true, "RTK", true);
+    // Corrections that reach the vehicle another way.
+    row("fixed-without-corrections", GPS_FIX_TYPE_RTK_FIXED, State::Inactive, true, "RTK", false);
+}
+
+void GPSIndicatorTest::_labelFollowsVehicleFix()
+{
+    QFETCH(int, fixType);
+    QFETCH(int, correctionState);
+    QFETCH(bool, shown);
+    QFETCH(QString, label);
+    QFETCH(bool, warning);
+    Vehicle vehicle(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
+    auto* gps = vehicle.gpsFactGroup();
+    QVERIFY(gps);
+    gps->setLiveUpdates(true);
+    gps->handleMessage(&vehicle, GPSTest::gpsRawMessage({.fixType = static_cast<uint8_t>(fixType), .satellitesVisible = 12}));
+    GPSTest::QmlWindowFixture window;
+    GPSTest::QmlEngine engine;
+    auto indicator = createIndicator(engine, window, {{QStringLiteral("_gps"), QVariant::fromValue(gps)}, {QStringLiteral("_correctionState"), correctionState}});
+    QVERIFY2(indicator, qPrintable(engine.lastError()));
+    auto* fixLabel = indicator->findChild<QObject*>(QStringLiteral("gpsCorrectionsLabel"));
+    QVERIFY(fixLabel);
+    QCOMPARE(fixLabel->property("visible").toBool(), shown);
+    QCOMPARE(fixLabel->property("text").toString(), label);
+    const QGCPalette palette;
+    QCOMPARE(colorOf(fixLabel), warning ? palette.colorOrange() : palette.textPrimary());
+
+    // The label follows the fix the vehicle reports next.
+    gps->handleMessage(&vehicle, GPSTest::gpsRawMessage({.fixType = GPS_FIX_TYPE_RTK_FLOAT, .satellitesVisible = 12}));
+    QCOMPARE(fixLabel->property("text").toString(), QStringLiteral("Float"));
+    QVERIFY(fixLabel->property("visible").toBool());
 }
 
 void GPSIndicatorTest::_receiverAntennaWarning()

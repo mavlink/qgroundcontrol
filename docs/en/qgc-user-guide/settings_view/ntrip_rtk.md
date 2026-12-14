@@ -14,7 +14,15 @@ For RTCM multiple signal messages (MSM), each number counts satellites with sign
 
 After 30 seconds of continuous corrections, QGC warns if the stream has no recent observations or has never provided a valid base position (1005 or 1006).
 For GLONASS observations, QGC also checks for code-phase biases (1230).
-Check the mountpoint and any NTRIP message filter if needed. These diagnostics use the messages that pass the filter and reset when the selected stream changes or goes stale.
+Check the selected NTRIP stream and any message filter. These diagnostics use the messages that pass the filter and reset when the selected stream changes or goes stale.
+
+**Queued to vehicle links** totals the bytes QGC has queued across all eligible links since startup.
+Check **Vehicle fix** to see what each vehicle reports. A vehicle can receive data and still have a 3D fix or an RTK float fix.
+When available, **RTK Baseline** and **RTK Correction Rate** show the values reported by that vehicle.
+
+If a selected vehicle reports RTK float or fixed while corrections arrive, QGC warns once when the stream has been stale for another 10 seconds (about 15 seconds since the last frame).
+The warning lists the affected vehicles that are still selected and connected. With speech enabled, QGC also announces the interruption and when corrections resume.
+A resumed stream does not confirm that the vehicle has regained an RTK fix.
 
 **Base latitude** and **Base longitude** appear when the selected stream delivers a valid RTCM 1005 or 1006 message.
 **Base distance from GCS** uses the current ground station position and your configured distance units.
@@ -72,9 +80,9 @@ If a UDP send fails, **Corrections Status** shows the destination and the system
 ## Correction Routing
 
 - **Vehicle correction source** — _Highest priority_ sends one fresh stream to vehicles, preferring the local base station, then NTRIP, then UDP, and switches when the preferred stream stops. Selecting a source category uses only that category, without falling back to another. When several UDP senders deliver, QGC stays on the first fresh one.
-- **Send corrections to** — _All vehicles_ (default) sends one copy on each eligible primary link. _Active vehicle only_ follows the active vehicle and sends nothing to vehicles while none is active.
+- **Send corrections to** defaults to _All vehicles_. QGC sends one copy on each eligible primary link. Choose _Active vehicle only_ to follow the active vehicle and pause vehicle output when none is active.
 
-MAVLink broadcasts corrections on a link. When you choose _Active vehicle only_, **Corrections Status** warns if another vehicle uses that link, even as a backup.
+QGC broadcasts corrections on each selected link. When you target the active vehicle, **Corrections Status** warns if another vehicle uses that link, even as a backup.
 Use separate links if the vehicles need different corrections. The choice of vehicles does not affect UDP forwarding.
 
 Vehicle links and UDP forwarding use the same selected stream.

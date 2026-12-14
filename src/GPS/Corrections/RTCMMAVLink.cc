@@ -12,6 +12,7 @@
 #include "QGCLoggingCategory.h"
 #include "QmlObjectListModel.h"
 #include "Vehicle.h"
+#include "VehicleGPSFactGroup.h"
 #include "VehicleLinkManager.h"
 
 QGC_LOGGING_CATEGORY(RTCMMAVLinkLog, "GPS.Corrections.RTCMMavlink")
@@ -129,6 +130,17 @@ bool RTCMMAVLink::activeLinkShared() const
         }
     }
     return false;
+}
+
+QList<GPSCorrectionLossAlert::Vehicle> RTCMMAVLink::vehicleFixes(GPSCorrectionSettings::CorrectionVehicles selection)
+{
+    QList<GPSCorrectionLossAlert::Vehicle> fixes;
+    visitCorrectionVehicles(selection, [&fixes](Vehicle* vehicle, const std::shared_ptr<LinkInterface>&) {
+        auto* gps = vehicle->gpsFactGroup();
+        const int fixType = gps && gps->telemetryAvailable() ? gps->lock()->rawValue().toInt() : GPS_FIX_TYPE_NO_GPS;
+        fixes.append({.id = static_cast<int>(vehicle->id()), .rtkFix = fixType == GPS_FIX_TYPE_RTK_FLOAT || fixType == GPS_FIX_TYPE_RTK_FIXED});
+    });
+    return fixes;
 }
 
 void RTCMMAVLink::setOutputProvider(OutputProvider provider)

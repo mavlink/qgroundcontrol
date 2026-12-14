@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <optional>
 
@@ -12,6 +13,7 @@
 #include <QtQmlIntegration/QtQmlIntegration>
 
 #include "DataRateTracker.h"
+#include "GPSCorrectionLossAlert.h"
 #include "GPSCorrectionSelector.h"
 #include "RTCMMAVLink.h"
 #include "RTCMMessageCount.h"
@@ -111,7 +113,14 @@ public:
         bool operator==(const Configuration&) const = default;
     };
 
-    explicit GPSCorrectionManager(QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr);
+    struct Alerts
+    {
+        std::function<QList<GPSCorrectionLossAlert::Vehicle>(GPSCorrectionSettings::CorrectionVehicles)> vehicles;
+        std::function<void(const QString&)> showAlert;
+        std::function<void(const QString&)> speak;
+    };
+
+    explicit GPSCorrectionManager(QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr, const Alerts& alerts = {});
     ~GPSCorrectionManager() override;
 
     void shutdown();
@@ -203,6 +212,7 @@ private:
     static QString _constellationName(GPSConstellation constellation);
     void _refreshStreamContent(qint64 now);
     void _scheduleRefresh();
+    void _alertOnLoss();
     void _refresh();
 
     RuntimeScheduler* const _scheduler;
@@ -215,6 +225,9 @@ private:
     RTCMUdpInput _udpInput;
     std::unique_ptr<GPSCorrectionSourceHandle> _udpSource;
     UdpForwarder _udpOutput{this};
+    const Alerts _alerts;
+    GPSCorrectionLossAlert _lossAlert;
+    bool _receivedSinceTick = false;
     std::optional<Configuration> _configuration;
     State _state = State::Inactive;
     GPSCorrectionStream _selected;

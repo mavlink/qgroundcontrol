@@ -7,6 +7,8 @@
 #include <QtNetwork/QHostAddress>
 #include <QtNetwork/QNetworkInterface>
 
+#include "AppMessages.h"
+#include "AudioOutput.h"
 #include "QGCLoggingCategory.h"
 #include "RTCMFramer.h"
 #include "RuntimeScheduler.h"
@@ -26,6 +28,13 @@ bool reachesThisHost(const QHostAddress& target)
     return std::ranges::any_of(QNetworkInterface::allInterfaces(), [&matches](const QNetworkInterface& interface) {
         return std::ranges::any_of(interface.addressEntries(), [&matches](const QNetworkAddressEntry& entry) { return matches(entry.ip()) || matches(entry.broadcast()); });
     });
+}
+
+void speakCorrectionAlert(const QString& text)
+{
+    if (auto* audio = AudioOutput::instance()) {
+        audio->say(text);
+    }
 }
 
 }  // namespace
@@ -52,13 +61,16 @@ void GPSCorrectionSourceHandle::submit(const QByteArray& data, qint64 receivedAt
     }
 }
 
-GPSCorrectionManager::GPSCorrectionManager(QObject* parent, RuntimeScheduler* scheduler)
+GPSCorrectionManager::GPSCorrectionManager(QObject* parent, RuntimeScheduler* scheduler, const Alerts& alerts)
     : QObject(parent)
     , _scheduler(RuntimeScheduler::orDefault(scheduler, this))
     , _refreshTask(_scheduler, this)
     , _tickTask(_scheduler, this)
     , _selectedRate([scheduler = _scheduler]() { return scheduler->nowUs(); })
     , _udpInput(this, _scheduler)
+    , _alerts{.vehicles = alerts.vehicles ? alerts.vehicles : RTCMMAVLink::vehicleFixes,
+              .showAlert = alerts.showAlert ? alerts.showAlert : QGC::showCriticalVehicleMessage,
+              .speak = alerts.speak ? alerts.speak : speakCorrectionAlert}
 {
     qCDebug(GPSCorrectionManagerLog) << this;
     connect(&_udpInput, &RTCMUdpInput::frameReceived, this, [this](const QString& sender, const QByteArray& data, qint64 receivedAtMs) {
@@ -70,6 +82,7 @@ GPSCorrectionManager::GPSCorrectionManager(QObject* parent, RuntimeScheduler* sc
         _retryUdpInput();
         _selectedRate.refresh();
         _refresh();
+        _alertOnLoss();
     });
     _refresh();
 }
@@ -194,6 +207,7 @@ void GPSCorrectionManager::_submit(GPSCorrectionSettings::CorrectionSource sourc
     if (_selector.submit(source, instance, receivedAtMs, now)) {
         _trackStream({.source = static_cast<int>(source), .instanceId = instance});
         _messageHistory[RTCMFramer::frameMessageId(data)].record(receivedAtMs);
+        _receivedSinceTick = true;
         _streamContent.record(data, receivedAtMs);
         _selectedRate.recordBytes(data.size());
         if (_rtcmMavlink.submitToOutputs(data) > 0) {
@@ -389,6 +403,37 @@ QString GPSCorrectionManager::_constellationName(GPSConstellation constellation)
         break;
     }
     return {};
+}
+
+void GPSCorrectionManager::_alertOnLoss()
+{
+    const bool received = std::exchange(_receivedSinceTick, false);
+    if (_shutdown || (_state != State::Fresh && !_lossAlert.armed())) {
+        return;
+    }
+    const auto selection = _configuration ? _configuration->vehicles : GPSCorrectionSettings::AllVehicles;
+    const auto stream = _state != State::Fresh ? GPSCorrectionLossAlert::Stream::Stale
+        : received                             ? GPSCorrectionLossAlert::Stream::Receiving
+                                               : GPSCorrectionLossAlert::Stream::Fresh;
+    switch (_lossAlert.update(stream, _alerts.vehicles(selection), _scheduler->nowMs())) {
+    case GPSCorrectionLossAlert::Event::Lost: {
+        QStringList ids;
+        for (const int id : _lossAlert.vehicles()) {
+            ids.append(QString::number(id));
+        }
+        //: %1 is a vehicle ID or a comma-separated list of IDs.
+        const QString text =
+            (ids.size() == 1 ? tr("RTK correction stream stopped for vehicle %1.") : tr("RTK correction stream stopped for vehicles %1.")).arg(ids.join(QStringLiteral(", ")));
+        _alerts.showAlert(text);
+        _alerts.speak(text);
+        break;
+    }
+    case GPSCorrectionLossAlert::Event::Resumed:
+        _alerts.speak(tr("RTK correction stream resumed."));
+        break;
+    case GPSCorrectionLossAlert::Event::None:
+        break;
+    }
 }
 
 void GPSCorrectionManager::_scheduleRefresh()

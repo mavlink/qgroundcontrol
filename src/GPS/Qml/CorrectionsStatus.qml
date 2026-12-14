@@ -14,6 +14,8 @@ QGCGroupBox {
 
     property GPSCorrectionManager corrections: QGroundControl.gpsManager.corrections
     property Vehicle activeVehicle: QGroundControl.multiVehicleManager.activeVehicle
+    property QmlObjectListModel vehicles: QGroundControl.multiVehicleManager.vehicles
+    property bool activeVehicleStatusShown: false
     /// Keep the group visible while no correction source is configured.
     property bool showWhenInactive: true
     property bool showCoordinates: true
@@ -137,6 +139,12 @@ QGCGroupBox {
             return qsTr("%1 %2").arg(conversion.metersToAppSettingsHorizontalDistanceUnits(meters).toFixed(0))
                                 .arg(conversion.appSettingsHorizontalDistanceUnitsString)
         }
+    }
+
+    CorrectionsVehicles {
+        corrections: root.corrections
+        vehicles: root.vehicles
+        rtkShownElsewhere: root.activeVehicleStatusShown ? root.activeVehicle : null
     }
 
     // Why the UDP RTCM input cannot listen, such as a port another program uses; the input keeps retrying.

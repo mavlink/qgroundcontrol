@@ -10,6 +10,7 @@ class GPSCorrectionsPanelTest : public UnitTest
 
 private slots:
     void _correctionsStatusShowsStreamContent();
+    void _correctionsStatusShowsVehicles();
     void _correctionsStatusShowsSelectedStream();
     void _selectedMessageRates();
     void _selectedBaseStation();

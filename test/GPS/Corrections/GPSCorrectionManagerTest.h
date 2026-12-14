@@ -15,6 +15,7 @@ class GPSCorrectionManagerTest : public UnitTest
 
 private slots:
     void _describesWhatTheStreamCarries();
+    void _tellsUserWhenVehiclesLoseCorrections();
     void _sourcesShareForwarder();
     void _udpOutputForwardsSelectedStream();
     void _udpOutputReportsSendFailure();

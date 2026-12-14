@@ -43,6 +43,7 @@ target_sources(
 set(_qgc_gps_suites
     GPSManagerTest
     GPSReceiverSettingsBindingTest
+    Corrections/GPSCorrectionLossAlertTest
     Corrections/GPSCorrectionManagerTest
     Corrections/GPSCorrectionSelectorTest
     Corrections/RTCMMAVLinkPacketTest

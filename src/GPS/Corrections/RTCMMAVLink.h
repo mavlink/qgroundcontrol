@@ -5,6 +5,7 @@
 #include <QtCore/QByteArrayView>
 #include <QtCore/QList>
 
+#include "GPSCorrectionLossAlert.h"
 #include "GPSCorrectionSettings.h"
 #include "RTCMMAVLinkPacket.h"
 
@@ -22,6 +23,9 @@ public:
 
     /// The distinct primary links of live vehicles, excluding log replay and high-latency links. Outputs hold their link weakly.
     [[nodiscard]] static OutputProvider vehicleLinkOutputs(GPSCorrectionSettings::CorrectionVehicles selection = GPSCorrectionSettings::AllVehicles);
+
+    /// Primary GPS fixes of the selected vehicles with eligible links, including those sharing a link.
+    [[nodiscard]] static QList<GPSCorrectionLossAlert::Vehicle> vehicleFixes(GPSCorrectionSettings::CorrectionVehicles selection);
 
     /// GPS_RTCM_DATA is a broadcast even when we choose only the active vehicle's primary link.
     bool activeLinkShared() const;

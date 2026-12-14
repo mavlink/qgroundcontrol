@@ -95,6 +95,78 @@ quint16 GPSCorrectionManagerTest::_listenOnUnusedPort(GPSCorrectionSettings* set
     return port;
 }
 
+void GPSCorrectionManagerTest::_tellsUserWhenVehiclesLoseCorrections()
+{
+    using namespace std::chrono_literals;
+    ManualScheduler scheduler;
+    QList<GPSCorrectionLossAlert::Vehicle> vehicles{{.id = 3, .rtkFix = true}, {.id = 4, .rtkFix = false}};
+    QList<GPSCorrectionSettings::CorrectionVehicles> selections;
+    QStringList shown;
+    QStringList spoken;
+    GPSCorrectionManager corrections(
+        nullptr, &scheduler,
+        {.vehicles =
+             [&](GPSCorrectionSettings::CorrectionVehicles selection) {
+                 selections.append(selection);
+                 return vehicles;
+             },
+         .showAlert = [&shown](const QString& text) { shown.append(text); },
+         .speak = [&spoken](const QString& text) { spoken.append(text); }});
+    corrections.setConfiguration({.vehicles = GPSCorrectionSettings::ActiveVehicle, .udpInput = {}, .udpOutput = {}});
+    const auto source = corrections.openSource(GPSCorrectionSettings::Ntrip, QStringLiteral("caster/MOUNT"));
+    const auto streamFor = [&](int seconds) {
+        for (int second = 0; second < seconds; ++second) {
+            source->submit(rtcmMessage(1077, 20), scheduler.nowMs());
+            if (!advanceTick(scheduler)) {
+                return false;
+            }
+        }
+        return true;
+    };
+
+    QVERIFY(streamFor(3));
+    QCOMPARE(corrections.state(), GPSCorrectionManager::State::Fresh);
+    QVERIFY(!selections.isEmpty());
+    QCOMPARE(selections.count(GPSCorrectionSettings::ActiveVehicle), selections.size());
+
+    // A fix can degrade before QGC declares the stream stale.
+    vehicles[0].rtkFix = false;
+    QVERIFY(scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT + GPSCorrectionLossAlert::HOLD_OFF - 2s));
+    QCOMPARE(corrections.state(), GPSCorrectionManager::State::Waiting);
+    QCOMPARE(shown, QStringList());
+    QCOMPARE(spoken, QStringList());
+    QVERIFY(advanceTick(scheduler));
+    const QString lost = QStringLiteral("RTK correction stream stopped for vehicle 3.");
+    QCOMPARE(shown, QStringList{lost});
+    QCOMPARE(spoken, QStringList{lost});
+    QVERIFY(scheduler.advanceBy(60s));
+    QCOMPARE(shown.size(), 1);
+    QCOMPARE(spoken.size(), 1);
+
+    QVERIFY(streamFor(2));
+    QCOMPARE(spoken, QStringList({lost, QStringLiteral("RTK correction stream resumed.")}));
+    QCOMPARE(shown.size(), 1);
+
+    vehicles = {{.id = 4, .rtkFix = true}, {.id = 3, .rtkFix = true}};
+    QVERIFY(streamFor(2));
+    QVERIFY(scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT + GPSCorrectionLossAlert::HOLD_OFF - 2s));
+    QCOMPARE(corrections.state(), GPSCorrectionManager::State::Waiting);
+    QVERIFY(streamFor(2));
+    QCOMPARE(shown.size(), 1);
+    QCOMPARE(spoken.size(), 2);
+
+    QVERIFY(scheduler.advanceBy(GPSCorrectionSelector::FRESHNESS_TIMEOUT + GPSCorrectionLossAlert::HOLD_OFF));
+    const QString bothLost = QStringLiteral("RTK correction stream stopped for vehicles 3, 4.");
+    QCOMPARE(shown, QStringList({lost, bothLost}));
+    QCOMPARE(spoken.size(), 3);
+    QCOMPARE(spoken.constLast(), bothLost);
+
+    corrections.shutdown();
+    const qsizetype asked = selections.size();
+    QVERIFY(scheduler.advanceBy(60s));
+    QCOMPARE(selections.size(), asked);
+}
+
 void GPSCorrectionManagerTest::_sourcesShareForwarder()
 {
     TestFixtures::SettingsFixture saved;

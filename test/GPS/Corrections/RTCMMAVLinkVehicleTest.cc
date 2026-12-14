@@ -26,6 +26,7 @@
 #include "Support/GPSQmlTestHelpers.h"
 #include "Support/GPSTestHelpers.h"
 #include "Vehicle.h"
+#include "VehicleGPSFactGroup.h"
 #include "VehicleLinkManager.h"
 
 void RTCMMAVLinkVehicleTest::_admissionFollowsLinkLifetime()
@@ -120,6 +121,9 @@ void RTCMMAVLinkVehicleTest::_mixedLatencyVehicles()
     QTRY_COMPARE_WITH_TIMEOUT(secondMock->receivedMavlinkMessageCount(MAVLINK_MSG_ID_GPS_RTCM_DATA), 1, TestTimeout::mediumMs());
     QCOMPARE(firstMock->receivedMavlinkMessageCount(MAVLINK_MSG_ID_GPS_RTCM_DATA), 0);
     QTRY_COMPARE_WITH_TIMEOUT(corrections->state(), GPSCorrectionManager::State::Fresh, TestTimeout::shortMs());
+    // Isolate the high-latency warning from the warning for a vehicle still waiting for RTK.
+    first->gpsFactGroup()->setLiveUpdates(true);
+    first->gpsFactGroup()->handleMessage(first, GPSTest::gpsRawMessage({.fixType = GPS_FIX_TYPE_RTK_FIXED}));
     QVERIFY(warning->isVisible());
     QVERIFY(label->isVisible());
     QCOMPARE(label->property("color").value<QColor>(), palette.colorOrange());
@@ -131,6 +135,8 @@ void RTCMMAVLinkVehicleTest::_mixedLatencyVehicles()
     QVERIFY(warning->isVisible());
     vehicles->setActiveVehicle(second);
     QTRY_COMPARE_WITH_TIMEOUT(vehicles->activeVehicle(), second, TestTimeout::shortMs());
+    second->gpsFactGroup()->setLiveUpdates(true);
+    second->gpsFactGroup()->handleMessage(second, GPSTest::gpsRawMessage({.fixType = GPS_FIX_TYPE_RTK_FIXED}));
     QVERIFY(!warning->isVisible());
     QCOMPARE(label->property("color").value<QColor>(), palette.textPrimary());
 }
@@ -309,6 +315,17 @@ void RTCMMAVLinkVehicleTest::_settingSelectsVehicles()
 
     settings->correctionVehicles()->setRawValue(GPSCorrectionSettings::AllVehicles);
     QVERIFY(frameReaches(true, true));
+
+    using Fix = GPSCorrectionLossAlert::Vehicle;
+    const int firstId = static_cast<int>(first->id());
+    const int secondId = static_cast<int>(second->id());
+    QCOMPARE(RTCMMAVLink::vehicleFixes(GPSCorrectionSettings::AllVehicles), QList<Fix>({{.id = firstId, .rtkFix = false}, {.id = secondId, .rtkFix = false}}));
+    QVERIFY(RTCMMAVLink::vehicleFixes(GPSCorrectionSettings::ActiveVehicle).isEmpty());
+    second->gpsFactGroup()->handleMessage(second, GPSTest::gpsRawMessage({.fixType = GPS_FIX_TYPE_RTK_FLOAT}));
+    QCOMPARE(RTCMMAVLink::vehicleFixes(GPSCorrectionSettings::AllVehicles), QList<Fix>({{.id = firstId, .rtkFix = false}, {.id = secondId, .rtkFix = true}}));
+    vehicles->setActiveVehicle(first);
+    QTRY_COMPARE_WITH_TIMEOUT(vehicles->activeVehicle(), first, TestTimeout::mediumMs());
+    QCOMPARE(RTCMMAVLink::vehicleFixes(GPSCorrectionSettings::ActiveVehicle), QList<Fix>({{.id = firstId, .rtkFix = false}}));
 
     second->vehicleLinkManager()->setPrimaryLinkByName(firstLink->linkConfiguration()->name());
     QCOMPARE(second->vehicleLinkManager()->primaryLink().lock().get(), firstLink);
