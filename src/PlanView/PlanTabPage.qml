@@ -19,11 +19,10 @@ QGCFlickable {
     readonly property var   _visualItems:           _missionController.visualItems
     readonly property var   _settingsItem:          _visualItems && _visualItems.count > 0 ? _visualItems.get(0) : null
     readonly property var   _controllerVehicle:     planMasterController.controllerVehicle
-    readonly property bool  _noMissionItemsAdded:   _visualItems ? _visualItems.count <= 1 : true
     readonly property bool  _waypointsOnlyMode:     QGroundControl.corePlugin.options.missionWaypointsOnly
     readonly property bool  _multipleFirmware:      !QGroundControl.singleFirmwareSupport
     readonly property bool  _multipleVehicleTypes:  !QGroundControl.singleVehicleSupport
-    readonly property bool  _allowVehicleSelection: _noMissionItemsAdded && !globals.activeVehicle
+    readonly property bool  _allowVehicleSelection: planMasterController.empty && !globals.activeVehicle
     readonly property real  _margin:                ScreenTools.defaultFontPixelWidth
     readonly property real  _labelWidth:            ScreenTools.defaultFontPixelWidth * 12
 
@@ -166,7 +165,7 @@ QGCFlickable {
                         return qsTr("Not set. Click in the map to set it.")
                     }
                     if (root._settingsItem) {
-                        if (root._settingsItem.terrainQueryFailed) {
+                        if (root._settingsItem.terrainQueryFailed && !root._missionController.homePositionFromVehicle) {
                             return qsTr("Set, altitude (AMSL)")
                         }
                         return qsTr("Set, %1 %2 AMSL").arg(root._settingsItem.plannedHomePositionAltitude.valueString).arg(root._settingsItem.plannedHomePositionAltitude.units)
@@ -177,6 +176,7 @@ QGCFlickable {
 
             Loader {
                 active: root._missionController.homePositionSet && root._settingsItem !== null && root._settingsItem.terrainQueryFailed
+                            && !root._missionController.homePositionFromVehicle
 
                 sourceComponent: FactTextField {
                     objectName: "planPanel_homeAltitude"

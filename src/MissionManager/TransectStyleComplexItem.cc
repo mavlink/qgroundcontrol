@@ -51,6 +51,7 @@ TransectStyleComplexItem::TransectStyleComplexItem(PlanMasterController* masterC
     connect(_cameraCalc.adjustedFootprintFrontal(), &Fact::rawValueChanged, this, &TransectStyleComplexItem::_rebuildTransects);
     connect(_cameraCalc.distanceToSurface(), &Fact::rawValueChanged, this, &TransectStyleComplexItem::_rebuildTransects);
     connect(&_cameraCalc, &CameraCalc::distanceModeChanged, this, &TransectStyleComplexItem::_rebuildTransects);
+    connect(&_cameraCalc, &CameraCalc::distanceModeChanged, this, &TransectStyleComplexItem::readyForSaveStateChanged);
 
     connect(&_turnAroundDistanceFact, &Fact::valueChanged, this, &TransectStyleComplexItem::complexDistanceChanged);
     connect(&_hoverAndCaptureFact, &Fact::valueChanged, this, &TransectStyleComplexItem::complexDistanceChanged);
@@ -415,6 +416,8 @@ void TransectStyleComplexItem::_rebuildTransects(void)
         return;
     }
 
+    _terrainPathRequest.cancel();
+    _terrainPolyPathQueryTimer.stop();
     _transects.clear();
     _rgPathHeightInfo.clear();
     _rgFlightPathCoordInfo.clear();
@@ -630,6 +633,20 @@ void TransectStyleComplexItem::_queryMissionItemCoordHeights(void)
 void TransectStyleComplexItem::_polyPathTerrainData(const TerrainPathHeights& result)
 {
     qCDebug(TransectStyleComplexItemLog) << "_polyPathTerrainData" << result.ok();
+
+    if (_cameraCalc.distanceMode() != QGroundControlQmlGlobal::AltitudeFrameCalcAboveTerrain) {
+        return;
+    }
+
+    qsizetype segmentCount = -1;
+    for (const QList<CoordInfo_t>& transect : std::as_const(_transects)) {
+        segmentCount += transect.count();
+    }
+    if (result.ok() && (segmentCount < 1 || result.segments.count() != segmentCount)) {
+        qCDebug(TransectStyleComplexItemLog) << "Ignoring terrain data for a different path"
+                                             << "segments:" << result.segments.count() << "expected:" << segmentCount;
+        return;
+    }
 
     _rgPathHeightInfo.clear();
     emit readyForSaveStateChanged();

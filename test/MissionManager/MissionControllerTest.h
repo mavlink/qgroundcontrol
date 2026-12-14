@@ -68,6 +68,10 @@ private slots:
     void _testInsertNonSurveyComplexItemMixedModeNoCrash();
     void _testInsertComplexItemFromKML();
     void _testInsertValidityHomePositionGating();
+    void _testHomePositionFromUnderwayVehicleIsNotMovable();
+    void _testPlanLoadKeepsUnderwayVehicleHome_data();
+    void _testPlanLoadKeepsUnderwayVehicleHome();
+    void _testVehicleMissionDownloadKeepsUnderwayVehicleHome();
     void _testHomeMoveMarksPlanWithItemsChanged_data();
     void _testHomeMoveMarksPlanWithItemsChanged();
     void _testLandToolInsertsSingleRtl_data();

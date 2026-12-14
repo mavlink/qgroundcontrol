@@ -39,6 +39,9 @@ void TakeoffMissionItem::_init(bool forLoad)
     _editorQml = QStringLiteral("qrc:/qml/QGroundControl/PlanView/SimpleItemEditor.qml");
 
     connect(_settingsItem, &MissionSettingsItem::coordinateChanged, this, &TakeoffMissionItem::launchCoordinateChanged);
+    connect(_settingsItem, &MissionSettingsItem::homePositionFromVehicleChanged, this, &TakeoffMissionItem::homePositionFromVehicleChanged);
+    connect(_settingsItem, &MissionSettingsItem::coordinateChanged, this, &TakeoffMissionItem::_followVehicleHomePosition);
+    connect(_settingsItem, &MissionSettingsItem::homePositionFromVehicleChanged, this, &TakeoffMissionItem::_followVehicleHomePosition);
 
     if (_flyView) {
         _initLaunchTakeoffAtSameLocation();
@@ -86,7 +89,11 @@ void TakeoffMissionItem::_setLaunchTakeoffAtSameLocation(bool launchTakeoffAtSam
     if (launchTakeoffAtSameLocation != _launchTakeoffAtSameLocation) {
         _launchTakeoffAtSameLocation = launchTakeoffAtSameLocation;
         if (_launchTakeoffAtSameLocation) {
-            _setLaunchCoordinate(coordinate());
+            if (homePositionFromVehicle()) {
+                _followVehicleHomePosition();
+            } else {
+                _setLaunchCoordinate(coordinate());
+            }
         }
         emit launchTakeoffAtSameLocationChanged(_launchTakeoffAtSameLocation);
         setDirty(true);
@@ -98,8 +105,26 @@ QGeoCoordinate TakeoffMissionItem::launchCoordinate(void) const
     return _settingsItem->coordinate();
 }
 
+bool TakeoffMissionItem::homePositionFromVehicle(void) const
+{
+    return _settingsItem->homePositionFromVehicle();
+}
+
+void TakeoffMissionItem::_followVehicleHomePosition(void)
+{
+    const QGeoCoordinate homePosition = _settingsItem->coordinate();
+    if (_launchTakeoffAtSameLocation && homePositionFromVehicle() && homePosition.isValid() &&
+        (coordinate().latitude() != homePosition.latitude() || coordinate().longitude() != homePosition.longitude())) {
+        SimpleMissionItem::setCoordinate(homePosition);
+    }
+}
+
 void TakeoffMissionItem::setCoordinate(const QGeoCoordinate& coordinate)
 {
+    if (_launchTakeoffAtSameLocation && homePositionFromVehicle()) {
+        return;
+    }
+
     if (coordinate != this->coordinate()) {
         SimpleMissionItem::setCoordinate(coordinate);
         if (_launchTakeoffAtSameLocation) {
@@ -181,10 +206,12 @@ void TakeoffMissionItem::_setLaunchCoordinate(const QGeoCoordinate& launchCoordi
         return;
     }
 
-    _settingsItem->setCoordinate(launchCoordinate);
+    if (!homePositionFromVehicle()) {
+        _settingsItem->setCoordinate(launchCoordinate);
+    }
 
     if (!coordinate().isValid()) {
-        SimpleMissionItem::setCoordinate(_defaultTakeoffCoordinate(launchCoordinate));
+        SimpleMissionItem::setCoordinate(_defaultTakeoffCoordinate(_settingsItem->coordinate()));
     }
 }
 

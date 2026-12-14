@@ -26,7 +26,6 @@ Item {
     property int    _editingLayer: _layerMission
     property var    _appSettings: QGroundControl.settingsManager.appSettings
     property var    _planViewSettings: QGroundControl.settingsManager.planViewSettings
-    property bool   _promptForPlanUsageShowing: false
     property bool   _addROIOnClick: false
     property bool   _addWaypointOnClick: false
 
@@ -130,13 +129,6 @@ Item {
         Component.onCompleted: {
             _planMasterController.start()
             _missionController.setCurrentPlanViewSeqNum(0, true)
-        }
-
-        onPromptForPlanUsageOnVehicleChange: {
-            if (!_promptForPlanUsageShowing) {
-                _promptForPlanUsageShowing = true
-                promptForPlanUsageOnVehicleChangePopupFactory.open()
-            }
         }
 
         function waitingOnIncompleteDataMessage(save) {
@@ -309,6 +301,9 @@ Item {
         planMasterController: _planMasterController
         statusHint: {
             if (_editingLayer === _layerPlan) {
+                if (_missionController.homePositionFromVehicle) {
+                    return qsTr("Home is set from the vehicle and can't be moved")
+                }
                 return _missionController.homePositionSet ? qsTr("Click in map to move Home") : qsTr("Click in map to set Home")
             }
             if (_editingLayer === _layerRally) {
@@ -655,51 +650,6 @@ Item {
                 onClicked: {
                     insertVTOLMulticopterTakeoffItemAfterCurrent()
                     dropPanel.hide()
-                }
-            }
-        }
-    }
-
-    QGCPopupDialogFactory {
-        id: promptForPlanUsageOnVehicleChangePopupFactory
-
-        dialogComponent: promptForPlanUsageOnVehicleChangePopupComponent
-    }
-
-    Component {
-        id: promptForPlanUsageOnVehicleChangePopupComponent
-        QGCPopupDialog {
-            title: _planMasterController.managerVehicle.isOfflineEditingVehicle ? qsTr("Plan View - Vehicle Disconnected") : qsTr("Plan View - Vehicle Changed")
-            buttons: Dialog.NoButton
-
-            ColumnLayout {
-                QGCLabel {
-                    Layout.maximumWidth: parent.width
-                    wrapMode: QGCLabel.WordWrap
-                    text: _planMasterController.managerVehicle.isOfflineEditingVehicle ?
-                                                qsTr("The vehicle associated with the plan in the Plan View is no longer available. What would you like to do with that plan?") : qsTr("The plan being worked on in the Plan View is not from the current vehicle. What would you like to do with that plan?")
-                }
-
-                QGCButton {
-                    Layout.fillWidth: true
-                    text: (_planMasterController.dirtyForSave) ?
-                                            (_planMasterController.managerVehicle.isOfflineEditingVehicle ?
-                                                 qsTr("Discard Unsaved Changes") : qsTr("Discard Unsaved Changes, Load New Plan From Vehicle")) : qsTr("Load New Plan From Vehicle")
-                    onClicked: {
-                        _planMasterController.showPlanFromManagerVehicle()
-                        _promptForPlanUsageShowing = false
-                        close();
-                    }
-                }
-
-                QGCButton {
-                    Layout.fillWidth: true
-                    text: _planMasterController.managerVehicle.isOfflineEditingVehicle ?
-                                            qsTr("Keep Current Plan") : qsTr("Keep Current Plan, Don't Update From Vehicle")
-                    onClicked: {
-                        _promptForPlanUsageShowing = false
-                        close()
-                    }
                 }
             }
         }

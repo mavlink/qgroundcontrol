@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QtCore/QPointer>
+
 #include "CameraSection.h"
 #include "ComplexMissionItem.h"
 #include "Fact.h"
@@ -20,11 +22,13 @@ public:
     Q_PROPERTY(Fact*    plannedHomePositionAltitude READ plannedHomePositionAltitude CONSTANT)
     Q_PROPERTY(QObject* cameraSection               READ cameraSection               CONSTANT)
     Q_PROPERTY(QObject* speedSection                READ speedSection                CONSTANT)
+    Q_PROPERTY(bool     homePositionFromVehicle     READ homePositionFromVehicle     NOTIFY homePositionFromVehicleChanged)
     // clang-format on
 
     Fact* plannedHomePositionAltitude(void) { return &_plannedHomePositionAltitudeFact; }
     CameraSection* cameraSection(void) { return &_cameraSection; }
     SpeedSection* speedSection(void) { return &_speedSection; }
+    bool homePositionFromVehicle(void) const { return _homePositionFromVehicle; }
 
     /// Scans the loaded items for settings items
     bool scanForMissionSettings(QmlObjectListModel* visualItems, int scanIndex);
@@ -79,6 +83,7 @@ public:
 
 signals:
     void specifyMissionFlightSpeedChanged(bool specifyMissionFlightSpeed);
+    void homePositionFromVehicleChanged(bool homePositionFromVehicle);
 
 private slots:
     void _setDirtyAndUpdateLastSequenceNumber(void);
@@ -86,10 +91,14 @@ private slots:
     void _sectionDirtyChanged(bool dirty);
     void _updateAltitudeInCoordinate(QVariant value);
     void _setHomeAltFromTerrain(double terrainAltitude);
-    void _updateFlyViewHomePosition(const QGeoCoordinate& homePosition);
+    void _updateHomePositionFromVehicle(const QGeoCoordinate& homePosition);
+    void _managerVehicleChanged(Vehicle* vehicle);
 
 private:
-    Vehicle* _managerVehicle = nullptr;
+    QPointer<Vehicle> _managerVehicle;
+    bool _homePositionFromVehicle = false;
+    // Home whose altitude came from the vehicle rather than terrain
+    QGeoCoordinate _vehicleAltitudeHome;
     QGeoCoordinate _plannedHomePositionCoordinate;  // Does not include altitude
     Fact _plannedHomePositionAltitudeFact;
     int _sequenceNumber = 0;

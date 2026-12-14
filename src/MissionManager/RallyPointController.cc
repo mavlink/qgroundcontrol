@@ -36,6 +36,7 @@ void RallyPointController::start(bool flyView)
 
 void RallyPointController::_managerVehicleChanged(Vehicle* managerVehicle)
 {
+    _itemsRequested = false;
     if (_managerVehicle) {
         _rallyPointManager->disconnect(this);
         _managerVehicle->disconnect(this);
@@ -174,6 +175,7 @@ void RallyPointController::removeAllFromVehicle(void)
     } else if (syncInProgress()) {
         qCCritical(RallyPointControllerLog) << "RallyPointController::removeAllFromVehicle called while syncInProgress";
     } else {
+        _itemsRequested = true;
         _rallyPointManager->removeAll();
     }
 }
@@ -238,11 +240,7 @@ QString RallyPointController::editorQml(void) const
 
 void RallyPointController::_managerLoadComplete(void)
 {
-    // Fly view always reloads on _loadComplete
-    // Plan view only reloads if:
-    //  - Load was specifically requested
-    //  - There is no current Plan
-    if (_flyView || _itemsRequested || isEmpty()) {
+    if (_flyView || _itemsRequested) {
         _points.clearAndDeleteContents();
         QObjectList pointList;
         for (const RallyPointData& pointData : _rallyPointManager->points()) {
@@ -266,10 +264,10 @@ void RallyPointController::_managerSendComplete(bool error)
 
 void RallyPointController::_managerRemoveAllComplete(bool error)
 {
-    if (!error) {
-        // Remove all from vehicle so we always update
+    if (!error && (_flyView || _itemsRequested)) {
         showPlanFromManagerVehicle();
     }
+    _itemsRequested = false;
 }
 
 void RallyPointController::addPoint(QGeoCoordinate point)

@@ -119,6 +119,7 @@ private:
     Vehicle* _managerVehicle = nullptr;
     GeoFenceManager* _geoFenceManager = nullptr;
     bool _dirty = false;
+    bool _ignoreDirtyChangeSignals = false;
     QmlObjectListModel _polygons;
     QmlObjectListModel _circles;
     QGeoCoordinate _breachReturnPoint;

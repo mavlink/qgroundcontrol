@@ -16,6 +16,7 @@ public:
 private slots:
     void _testCameraSectionDirty();
     void _testSpeedSectionDirty();
+    void _testPlannedHomeFollowsUnderwayVehicle();
 
 private:
     MissionSettingsItem* _settingsItem = nullptr;

@@ -2,6 +2,7 @@
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QScopedValueRollback>
 #include <QtCore/QSignalBlocker>
 
 #include "AppSettings.h"
@@ -72,6 +73,7 @@ void GeoFenceController::setBreachReturnPoint(const QGeoCoordinate& breachReturn
 
 void GeoFenceController::_managerVehicleChanged(Vehicle* managerVehicle)
 {
+    _itemsRequested = false;
     if (_managerVehicle) {
         _geoFenceManager->disconnect(this);
         _managerVehicle->disconnect(this);
@@ -226,6 +228,7 @@ void GeoFenceController::removeAllFromVehicle(void)
     } else if (syncInProgress()) {
         qCCritical(GeoFenceControllerLog) << "GeoFenceController::removeAllFromVehicle called while syncInProgress";
     } else {
+        _itemsRequested = true;
         _geoFenceManager->removeAll();
     }
 }
@@ -268,13 +271,17 @@ bool GeoFenceController::dirty(void) const
 
 void GeoFenceController::setDirty(bool dirty)
 {
+    if (dirty && _ignoreDirtyChangeSignals) {
+        return;
+    }
+
+    if (!dirty) {
+        // Clearing the lists also clears their items; a still-dirty list would swallow the next item edit
+        _polygons.setDirty(false);
+        _circles.setDirty(false);
+    }
     if (dirty != _dirty) {
         _dirty = dirty;
-        if (!dirty) {
-            // Clearing the lists also clears their items; a still-dirty list would swallow the next item edit
-            _polygons.setDirty(false);
-            _circles.setDirty(false);
-        }
         emit dirtyChanged(dirty);
     }
 }
@@ -321,14 +328,13 @@ void GeoFenceController::_setReturnPointFromManager(QGeoCoordinate breachReturnP
 
 void GeoFenceController::_managerLoadComplete(void)
 {
-    // Fly view always reloads on _loadComplete
-    // Plan view only reloads if:
-    //  - Load was specifically requested
-    //  - There is no current Plan
-    if (_flyView || _itemsRequested || isEmpty()) {
-        _setReturnPointFromManager(_geoFenceManager->breachReturnPoint());
-        _setFenceFromManager(_geoFenceManager->polygons(), _geoFenceManager->circles());
-        setDirty(false);
+    if (_flyView || _itemsRequested) {
+        {
+            const QScopedValueRollback<bool> ignoreDirty(_ignoreDirtyChangeSignals, true);
+            _setReturnPointFromManager(_geoFenceManager->breachReturnPoint());
+            _setFenceFromManager(_geoFenceManager->polygons(), _geoFenceManager->circles());
+            setDirty(false);
+        }
         emit loadComplete();
     }
     _itemsRequested = false;
@@ -344,10 +350,10 @@ void GeoFenceController::_managerSendComplete(bool error)
 
 void GeoFenceController::_managerRemoveAllComplete(bool error)
 {
-    if (!error) {
-        // Remove all from vehicle so we always update
+    if (!error && (_flyView || _itemsRequested)) {
         showPlanFromManagerVehicle();
     }
+    _itemsRequested = false;
 }
 
 bool GeoFenceController::containsItems(void) const

@@ -98,6 +98,10 @@ File operations are located in the **Plan Toolbar** at the top of the view:
   - _Save as KML_ — Export the plan as a KML file.
   - _Download_ — Download the current plan from the vehicle (only available when connected).
 
+When a vehicle connects, its plan is loaded automatically only if the editor is empty, has no unsaved changes, and has no manually placed home position.
+Edits made while the initial download is in progress are kept, including a home position placed before any mission items are added.
+Otherwise the current plan and its firmware and vehicle type are kept, including when the vehicle changes or disconnects. Use _Download_ to replace it with the vehicle's plan.
+
 ::: info
 Before you fly a mission you must upload it to the vehicle.
 :::
@@ -127,7 +131,7 @@ While this tab is selected, clicking in the map sets the planned home position.
 The **Plan** group shows:
 
 - **File** — The name of the currently loaded plan file (`<Untitled>` if the plan has not been saved yet).
-- **Firmware** and **Vehicle** — Firmware and vehicle type selectors. When connected to a vehicle these are determined automatically; when planning offline you must set them before adding any mission items so that the correct mission commands are available.
+- **Firmware** and **Vehicle** — Firmware and vehicle type selectors. An empty editor uses the connected vehicle's type; a kept plan retains its existing type. When planning offline, set these before adding mission items, a GeoFence, or rally points so that the correct options are available.
 - **Home** — Whether the planned home position is set, and its altitude (AMSL), which is determined automatically from terrain data. If terrain data is not available you can enter the altitude. This is only the _planned_ home position for estimating mission times and drawing waypoint lines — the actual home position is set by the vehicle when it arms.
 
 #### Start from a Template
