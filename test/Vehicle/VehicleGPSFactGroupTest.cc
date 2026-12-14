@@ -158,6 +158,7 @@ void VehicleGPSFactGroupTest::_receiverDispatch_data()
 
 void VehicleGPSFactGroupTest::_receiverDispatch()
 {
+    using namespace std::chrono_literals;
     QFETCH(bool, secondary);
     ManualScheduler scheduler;
     auto gps = receiver(secondary, &scheduler);
@@ -195,6 +196,20 @@ void VehicleGPSFactGroupTest::_receiverDispatch()
     mavlink_msg_gnss_integrity_encode(1, 1, &message, &integrity);
     gps->handleMessage(nullptr, message);
     QCOMPARE(gps->jammingState()->rawValue().toInt(), 3);
+
+    // PX4 SITL also sends receiver ID 4. An unrelated report must neither replace nor refresh this receiver's data.
+    QVERIFY(scheduler.advanceBy(VehicleGPSFactGroup::GNSS_INTEGRITY_TIMEOUT - 1ms));
+    integrity.id = 4;
+    integrity.jamming_state = 1;
+    integrity.authentication_state = static_cast<uint8_t>(VehicleGPSFactGroup::AuthenticationState::Error);
+    integrity.system_errors = 8;
+    mavlink_msg_gnss_integrity_encode(1, 1, &message, &integrity);
+    gps->handleMessage(nullptr, message);
+    QCOMPARE(gps->jammingState()->rawValue().toInt(), 3);
+    QVERIFY(!gps->authenticationReported());
+    QVERIFY(gps->systemErrorText().isEmpty());
+    QVERIFY(scheduler.advanceBy(1ms));
+    QVERIFY(!gps->jammingReported());
 }
 
 void VehicleGPSFactGroupTest::_systemErrorText_data()
@@ -232,6 +247,7 @@ void VehicleGPSFactGroupTest::_resilienceSummary_data()
     constexpr int NONE = VehicleGPSFactGroup::NOT_REPORTED;
     QTest::newRow("not-reported") << NONE << NONE << NONE << 0 << 0;
     QTest::newRow("unknown") << 0 << 0 << int(Auth::Unknown) << 0 << 0;
+    QTest::newRow("unrecognized-authentication") << NONE << NONE << 5 << 0 << 1;
     QTest::newRow("worse-of-two") << 2 << 3 << int(Auth::Disabled) << 3 << 1;
     QTest::newRow("spoofing-only") << 1 << NONE << int(Auth::Initializing) << 1 << 3;
     QTest::newRow("authentication-ok") << NONE << 1 << int(Auth::Ok) << 1 << 2;

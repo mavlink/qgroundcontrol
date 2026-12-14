@@ -63,6 +63,20 @@ QColor colorOf(const QObject* item)
     return item->property("color").value<QColor>();
 }
 
+void verifyStatusLabel(QQuickItem* panel, const QString& text, qreal width, bool expectWrap)
+{
+    const auto labels =
+        GPSTest::findItems(panel, [&](QQuickItem* child) { return child->isVisible() && child->property("text").toString() == text && child->property("lineCount").isValid(); });
+    QCOMPARE(labels.size(), 1);
+    auto* label = labels.first();
+    QVERIFY2(label->width() > 0 && label->mapRectToItem(panel, label->boundingRect()).right() <= width + 1, qPrintable(text));
+    QVERIFY2(label->property("contentWidth").toReal() <= label->width() + 1, qPrintable(text));
+    QVERIFY2(label->property("contentHeight").toReal() <= label->height() + 1, qPrintable(text));
+    if (expectWrap) {
+        QVERIFY2(label->property("lineCount").toInt() > 1, qPrintable(text));
+    }
+}
+
 void reportIntegrity(VehicleGPSFactGroup& gps, uint8_t id, VehicleGPSFactGroup::AuthenticationState authentication, uint8_t spoofing = 0, uint8_t jamming = 0)
 {
     mavlink_gnss_integrity_t report{};
@@ -330,16 +344,8 @@ void GPSIndicatorTest::_pageFixLabelsFit()
     auto* item = qobject_cast<QQuickItem*>(page.get());
     QVERIFY(item);
     const QString fix = (vehicleFix ? gps->lock() : base.facts()->fixType())->enumStringValue();
-    const auto labels =
-        GPSTest::findItems(item, [&](QQuickItem* child) { return child->isVisible() && child->property("text").toString() == fix && child->property("lineCount").isValid(); });
-    QCOMPARE(labels.size(), 1);
-    auto* label = labels.first();
     const qreal statusWidth = qMin(static_cast<qreal>(width), page->property("_preferredStatusWidth").toReal());
-    QVERIFY(label->mapRectToItem(item, label->boundingRect()).right() <= statusWidth + 1);
-    QVERIFY(label->property("contentWidth").toReal() <= label->width() + 1);
-    if (width == 200) {
-        QVERIFY(label->property("lineCount").toInt() > 1);
-    }
+    verifyStatusLabel(item, fix, statusWidth, width == 200);
 }
 
 void GPSIndicatorTest::_pageResilienceGroups()
@@ -375,6 +381,45 @@ void GPSIndicatorTest::_pageResilienceGroups()
     QCOMPARE(second->property("heading").toString(), QStringLiteral("GPS 2 Resilience"));
 }
 
+void GPSIndicatorTest::_pageResilienceErrors()
+{
+    using Auth = VehicleGPSFactGroup::AuthenticationState;
+    Vehicle vehicle(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
+    auto* gps1 = vehicle.gpsFactGroup();
+    auto* gps2 = vehicle.gps2FactGroup();
+    QVERIFY(gps1 && gps2);
+    gps1->setLiveUpdates(true);
+    gps2->setLiveUpdates(true);
+    gps2->systemErrors()->setRawValue(0x7fu);
+
+    constexpr int width = 200;
+    GPSTest::QmlWindowFixture window(width, 900);
+    GPSTest::QmlEngine engine;
+    auto page = createIndicatorPage(engine, window, &vehicle, {{QStringLiteral("availableWidth"), width}});
+    QVERIFY2(page, qPrintable(engine.lastError()));
+    QVERIFY(window.show());
+    auto* first = page->findChild<QQuickItem*>(QStringLiteral("gps1Resilience"));
+    auto* second = page->findChild<QQuickItem*>(QStringLiteral("gps2Resilience"));
+    QVERIFY(first && second);
+    QVERIFY(!first->isVisible());
+    QVERIFY(second->isVisible());
+    QCOMPARE(second->property("heading").toString(), QStringLiteral("GPS 2 Resilience"));
+
+    reportIntegrity(*gps1, 0, Auth::Initializing);
+    gps1->systemErrors()->setRawValue(8u);
+    QVERIFY(first->isVisible());
+    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    verifyStatusLabel(first, gps1->systemErrorText(), width, false);
+    verifyStatusLabel(first, gps1->authenticationState()->enumStringValue(), width, false);
+    verifyStatusLabel(second, gps2->systemErrorText(), width, true);
+
+    reportIntegrity(*gps2, 1, Auth::Unknown);
+    QVERIFY(!second->isVisible());
+    QVERIFY(first->isVisible());
+    reportIntegrity(*gps1, 0, Auth::Unknown);
+    QVERIFY(!first->isVisible());
+}
+
 void GPSIndicatorTest::_resilienceIcon_data()
 {
     using Auth = VehicleGPSFactGroup::AuthenticationState;
@@ -393,6 +438,9 @@ void GPSIndicatorTest::_resilienceIcon_data()
     QTest::newRow("initializing-first") << NONE << NONE << int(Auth::Initializing) << int(Auth::Ok) << QByteArray() << QByteArrayLiteral("colorYellow");
     QTest::newRow("initializing-second") << NONE << NONE << int(Auth::Ok) << int(Auth::Initializing) << QByteArray() << QByteArrayLiteral("colorYellow");
     QTest::newRow("disabled-with-ok") << NONE << NONE << int(Auth::Disabled) << int(Auth::Ok) << QByteArray() << QByteArrayLiteral("colorGreen");
+    QTest::newRow("unrecognized-auth-first") << NONE << NONE << 5 << NONE << QByteArray() << QByteArrayLiteral("colorGrey");
+    QTest::newRow("unrecognized-auth-second") << NONE << NONE << NONE << 5 << QByteArray() << QByteArrayLiteral("colorGrey");
+    QTest::newRow("unrecognized-auth-with-ok") << NONE << NONE << 5 << int(Auth::Ok) << QByteArray() << QByteArrayLiteral("colorGreen");
     QTest::newRow("undefined-first") << 4 << 1 << NONE << NONE << QByteArrayLiteral("colorRed") << QByteArray();
     QTest::newRow("undefined-second") << 1 << 4 << NONE << NONE << QByteArrayLiteral("colorRed") << QByteArray();
 }

@@ -19,6 +19,7 @@ private slots:
     void _pageFixLabelsFit_data();
     void _pageFixLabelsFit();
     void _pageResilienceGroups();
+    void _pageResilienceErrors();
     void _resilienceIcon_data();
     void _resilienceIcon();
     void _authenticationExpiry();

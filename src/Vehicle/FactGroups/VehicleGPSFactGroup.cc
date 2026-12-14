@@ -292,9 +292,8 @@ int VehicleGPSFactGroup::interferenceState() const
 
 int VehicleGPSFactGroup::authenticationSeverity() const
 {
-    switch (static_cast<AuthenticationState>(_authenticationStateFact.rawValue().toInt())) {
-    case AuthenticationState::Disabled:
-        return 1;
+    const int state = _authenticationStateFact.rawValue().toInt();
+    switch (static_cast<AuthenticationState>(state)) {
     case AuthenticationState::Ok:
         return 2;
     case AuthenticationState::Initializing:
@@ -302,6 +301,7 @@ int VehicleGPSFactGroup::authenticationSeverity() const
     case AuthenticationState::Error:
         return 4;
     default:
-        return 0;
+        // Disabled and unrecognized reports share the grey icon and take priority over a missing report.
+        return reported(state) ? 1 : 0;
     }
 }
