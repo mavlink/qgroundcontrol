@@ -40,21 +40,6 @@ QGCGroupBox {
         labelText: fact.enumOrValueString
     }
 
-    /// A label and a value reported from outside, such as a long endpoint, which wraps instead of widening the panel.
-    component WrappingRow: RowLayout {
-        property alias label: rowLabel.text
-        property alias labelText: rowValue.text
-
-        spacing: ScreenTools.defaultFontPixelWidth * 2
-
-        QGCLabel { id: rowLabel }
-        GPSNoteLabel {
-            id: rowValue
-            horizontalAlignment: Text.AlignRight
-            wrapMode: Text.WrapAnywhere
-        }
-    }
-
     GPSNoteLabel {
         objectName: "rtkReceiverStatus"
         text: root.receiver.statusText || root.disconnectedText
@@ -68,24 +53,27 @@ QGCGroupBox {
         labelTextFormat: Text.PlainText
     }
 
-    WrappingRow {
+    GPSWrappingRow {
         objectName: "rtkReceiverIdentity"
         visible: root._connected && root.receiver.receiverIdentity.length > 0
         label: qsTr("Receiver")
         labelText: root.receiver.receiverIdentity
+        labelWrapMode: Text.WrapAnywhere
     }
 
-    WrappingRow {
+    GPSWrappingRow {
         objectName: "rtkReceiverEndpoint"
         visible: root.receiver.hasReceiver && root.receiver.activeEndpoint.length > 0
         label: qsTr("Connection")
         labelText: root.receiver.activeEndpoint
+        labelWrapMode: Text.WrapAnywhere
     }
 
     // Values the receiver does not report are not shown. Each row appears with its value, at the Facts' update rate.
-    FactRow {
+    GPSWrappingRow {
         objectName: "rtkFixType"
-        fact: root.facts.fixType
+        label: root.facts.fixType.shortDescription
+        labelText: root.facts.fixType.enumOrValueString
         visible: root._connected && root.facts.fixType.value !== GPSFixQuality.Unknown
     }
 

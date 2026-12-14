@@ -297,6 +297,51 @@ void GPSIndicatorTest::_pageVehicleMeasurements()
     QVERIFY(!vertical->property("visible").toBool());
 }
 
+void GPSIndicatorTest::_pageFixLabelsFit_data()
+{
+    QTest::addColumn<int>("width");
+    QTest::addColumn<bool>("vehicleFix");
+    QTest::newRow("receiver") << 640 << false;
+    QTest::newRow("receiver-narrow") << 200 << false;
+    QTest::newRow("vehicle") << 640 << true;
+    QTest::newRow("vehicle-narrow") << 200 << true;
+}
+
+void GPSIndicatorTest::_pageFixLabelsFit()
+{
+    QFETCH(int, width);
+    QFETCH(bool, vehicleFix);
+    RTKSettingsFixture settings(gpsReceiverManufacturerForType(GPSType::ublox));
+    AppReceiver base;
+    QVERIFY(base.connect());
+    settings.saved.setFactValue(base.facts()->fixType(), static_cast<int>(GPSFixQuality::RTKFloat));
+    Vehicle vehicle(MAV_AUTOPILOT_PX4, MAV_TYPE_QUADROTOR);
+    auto* gps = vehicle.gpsFactGroup();
+    QVERIFY(gps);
+    gps->setLiveUpdates(true);
+    gps->handleMessage(&vehicle, GPSTest::gpsRawMessage({.fixType = GPS_FIX_TYPE_RTK_FIXED, .satellitesVisible = 20}));
+
+    GPSTest::QmlWindowFixture window(width, 800);
+    GPSTest::QmlEngine engine;
+    auto page = createIndicatorPage(engine, window, &vehicle, {{QStringLiteral("availableWidth"), width}});
+    QVERIFY2(page, qPrintable(engine.lastError()));
+    QVERIFY(window.show());
+    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    auto* item = qobject_cast<QQuickItem*>(page.get());
+    QVERIFY(item);
+    const QString fix = (vehicleFix ? gps->lock() : base.facts()->fixType())->enumStringValue();
+    const auto labels =
+        GPSTest::findItems(item, [&](QQuickItem* child) { return child->isVisible() && child->property("text").toString() == fix && child->property("lineCount").isValid(); });
+    QCOMPARE(labels.size(), 1);
+    auto* label = labels.first();
+    const qreal statusWidth = qMin(static_cast<qreal>(width), page->property("_preferredStatusWidth").toReal());
+    QVERIFY(label->mapRectToItem(item, label->boundingRect()).right() <= statusWidth + 1);
+    QVERIFY(label->property("contentWidth").toReal() <= label->width() + 1);
+    if (width == 200) {
+        QVERIFY(label->property("lineCount").toInt() > 1);
+    }
+}
+
 void GPSIndicatorTest::_pageResilienceGroups()
 {
     using Auth = VehicleGPSFactGroup::AuthenticationState;

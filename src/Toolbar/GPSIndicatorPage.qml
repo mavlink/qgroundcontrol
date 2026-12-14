@@ -95,7 +95,7 @@ ToolIndicatorPage {
                     label: qsTr("Satellites")
                     labelText: root._gps?.count.valueString ?? ""
                 }
-                LabelledLabel {
+                GPSWrappingRow {
                     label: root._gps?.lock.shortDescription ?? ""
                     labelText: root._gps?.lock.enumStringValue ?? ""
                 }

@@ -16,6 +16,8 @@ private slots:
     void _pageCorrectionsFitWidth();
     void _pageOffersNtripConnect();
     void _pageVehicleMeasurements();
+    void _pageFixLabelsFit_data();
+    void _pageFixLabelsFit();
     void _pageResilienceGroups();
     void _resilienceIcon_data();
     void _resilienceIcon();
