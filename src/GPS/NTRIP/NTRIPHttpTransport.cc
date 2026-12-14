@@ -57,6 +57,8 @@ void NTRIPHttpTransport::stop()
 NTRIPHttpSession* NTRIPHttpTransport::_attachSession(NTRIPHttpSession* session)
 {
     _rtcmDecoder.reset();
+    _dataReceived = false;
+    _dataSinceValidFrame = false;
     _session = session;
     // A retired session is disconnected, and a failed attempt sets _stopped, so these run only for the live attempt.
     connect(session, &NTRIPHttpSession::certificatePinned, this, [this](const QString& pin) {
@@ -66,6 +68,11 @@ NTRIPHttpSession* NTRIPHttpTransport::_attachSession(NTRIPHttpSession* session)
     });
     connect(session, &NTRIPHttpSession::responseStarted, this, &NTRIPHttpTransport::_onResponseStarted);
     connect(session, &NTRIPHttpSession::bodyReceived, this, [this](const QByteArray& body, qint64 receivedAtMs) {
+        if (!std::exchange(_dataReceived, true)) {
+            // Replace the first-data deadline even if the first frame is incomplete.
+            _lastValidFrameMs = _nowMs();
+            _startDataWatchdog(DATA_WATCHDOG);
+        }
         _dataSinceValidFrame = true;
         _parseRtcm(body, receivedAtMs);
     });
@@ -105,7 +112,7 @@ void NTRIPHttpTransport::_startDataWatchdog(std::chrono::milliseconds delay)
         if (idle < DATA_WATCHDOG) {
             _startDataWatchdog(DATA_WATCHDOG - idle);
         } else if (_dataSinceValidFrame) {
-            _fail({NTRIPError::DataWatchdog, tr("No valid RTCM corrections received")});
+            _fail({NTRIPError::InvalidStream, tr("No valid RTCM corrections received")});
         } else {
             const auto secs = std::chrono::duration_cast<std::chrono::seconds>(DATA_WATCHDOG).count();
             qCWarning(NTRIPHttpTransportLog) << "No data received for" << secs << "seconds";
@@ -143,16 +150,8 @@ void NTRIPHttpTransport::_fail(const NTRIPFailure& failure)
 
 void NTRIPHttpTransport::_onResponseStarted()
 {
-    // Observers of connected() may stop or restart this transport.
-    const NTRIPHttpSession* const session = _session;
     _connectTimeoutTask.cancel();
     emit connected();
-    if (!_isCurrent(session)) {
-        return;
-    }
-    _lastValidFrameMs = _nowMs();
-    _dataSinceValidFrame = false;
-    _startDataWatchdog(DATA_WATCHDOG);
 }
 
 void NTRIPHttpTransport::_parseRtcm(const QByteArray& buffer, qint64 receivedAtMs)
@@ -188,6 +187,10 @@ void NTRIPHttpTransport::sendNMEA(const QByteArray& nmea)
     if (!_session->write(nmea)) {
         _fail({NTRIPError::SocketError, tr("Socket did not accept the complete NTRIP write")});
         return;
+    }
+    // VRS casters can wait for the first GGA, then take longer to compute the first corrections than a stream may stall.
+    if (!_dataReceived && !_dataWatchdogTask.active()) {
+        _dataWatchdogTask.schedule(FIRST_DATA_TIMEOUT, [this]() { _fail({NTRIPError::DataWatchdog, tr("No data received after reporting a position")}); });
     }
     qCDebug(NTRIPHttpTransportLog) << "Queued NMEA bytes:" << nmea.size();
 }

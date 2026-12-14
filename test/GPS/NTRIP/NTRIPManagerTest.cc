@@ -536,6 +536,7 @@ void NTRIPManagerTest::_retryPolicy_data()
     QTest::newRow("invalid-config-with-hint") << qint64(17000) << 0 << true << NTRIPError::InvalidConfig << 0;
     QTest::newRow("tls-certificate") << qint64(0) << 0 << true << NTRIPError::SslError << 0;
     QTest::newRow("request-rejected") << qint64(17000) << 0 << true << NTRIPError::RequestRejected << 0;
+    QTest::newRow("not-rtcm") << qint64(0) << 0 << true << NTRIPError::InvalidStream << 0;
 }
 
 void NTRIPManagerTest::_retryPolicy()
@@ -756,6 +757,25 @@ void NTRIPManagerTest::_factChangesReconfigureTransport_data()
     QTest::addColumn<QString>("setting");
     QTest::newRow("cold-whitelist") << QStringLiteral("whitelist");
     QTest::newRow("hot-mountpoint") << QStringLiteral("mountpoint");
+}
+
+void NTRIPManagerTest::_waitingForFirstCorrections()
+{
+    ManualScheduler scheduler;
+    NTRIPManager manager(nullptr, &scheduler);
+    bool available = false;
+    manager.setGgaPositionProvider(NTRIPGgaReporter::PositionSource::VehicleGPS, [&]() { return available ? ggaObservation(QGeoCoordinate(47, 8)) : std::nullopt; });
+    auto* transport = injectMockTransport(manager, true);
+    initialize(manager);
+    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connected);
+    QVERIFY(manager.statusMessage().contains(QStringLiteral("waiting for a position")));
+    available = true;
+    QVERIFY(scheduler.advanceBy(NTRIPGgaReporter::FAST_RETRY_INTERVAL));
+    QCOMPARE(transport->sentNmea.size(), 1);
+    QVERIFY(manager.statusMessage().contains(QStringLiteral("waiting for corrections")));
+    transport->simulateRtcmData(rtcmMessage(1005), 1005, scheduler.nowMs());
+    deliverQueuedCalls();
+    QCOMPARE(manager.statusMessage(), NTRIPManager::tr("Connected"));
 }
 
 void NTRIPManagerTest::_ggaSettingsUseInjectedProviders()

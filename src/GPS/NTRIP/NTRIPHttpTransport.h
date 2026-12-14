@@ -20,6 +20,7 @@ class NTRIPHttpTransport : public NTRIPTransport
 
 public:
     static constexpr std::chrono::milliseconds CONNECT_TIMEOUT{10000};
+    static constexpr std::chrono::minutes FIRST_DATA_TIMEOUT{2};
     static constexpr std::chrono::milliseconds DATA_WATCHDOG{30000};
 
     NTRIPHttpTransport(const NTRIPConnectionConfig& config, const QVector<int>& rtcmWhitelist, QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr);
@@ -54,6 +55,7 @@ private:
 
     RTCMFrameDecoder _rtcmDecoder;
     qint64 _lastValidFrameMs = 0;
+    bool _dataReceived = false;
     bool _dataSinceValidFrame = false;
     bool _stopped = false;
 };

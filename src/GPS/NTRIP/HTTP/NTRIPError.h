@@ -23,6 +23,7 @@ enum class NTRIPError
     RequestRejected,
     HeaderTooLarge,
     InvalidMountpoint,
+    InvalidStream,
     InvalidConfig,
     Unknown
 };

@@ -82,7 +82,7 @@ QGCGroupBox {
     GPSNoteLabel {
         text:           qsTr("Connected but no data received recently")
         warning:        true
-        visible:        root._stats.dataStale && root._connected
+        visible:        root._connected && root._stats.messagesReceived > 0 && root._stats.dataStale
     }
 
     LabelledLabel {

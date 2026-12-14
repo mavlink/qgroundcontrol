@@ -43,6 +43,8 @@ private slots:
     void _errorBodyEnds();
     void _validFrameWatchdog_data();
     void _validFrameWatchdog();
+    void _waitingForPosition_data();
+    void _waitingForPosition();
     void _silentStreamWatchdog();
 
     // Observers that stop or restart the transport

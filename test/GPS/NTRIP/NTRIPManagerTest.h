@@ -53,6 +53,7 @@ private slots:
     void _missingMountpointDoesNotStartTransport();
     void _correctionIngressKeepsSessionAndIdentity();
     void _ggaSettingsUseInjectedProviders();
+    void _waitingForFirstCorrections();
     void _factChangesReconfigureTransport_data();
     void _factChangesReconfigureTransport();
     void _transportDiagnosticsReachManager();

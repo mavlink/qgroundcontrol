@@ -32,6 +32,8 @@ If the mountpoint previously delivered corrections, QGroundControl retries it in
 
 Network RTK (VRS) casters need the rover position. Select the position QGC reports and how often.
 If latitude and longitude are valid but height above mean sea level is unknown, QGroundControl sends the position with an empty altitude field.
+The connection can wait for a position without reconnecting. After the first GGA, the caster has two minutes to start sending data.
+Once data arrives, the normal 30-second timeout for valid corrections applies.
 
 ## NTRIP Message Filter
 

@@ -20,6 +20,7 @@ namespace {
 bool isRetryable(NTRIPError error, bool streamServed)
 {
     switch (error) {
+    case NTRIPError::InvalidStream:
     case NTRIPError::InvalidMountpoint:
         // A previously working mountpoint may only be offline. Repeated requests for a typo can get a client banned.
         return streamServed;
@@ -74,7 +75,13 @@ NTRIPManager::NTRIPManager(QObject* parent, RuntimeScheduler* scheduler, const D
 {
     qCDebug(NTRIPManagerLog) << this;
 
-    connect(&_ggaReporter, &NTRIPGgaReporter::sourceChanged, this, &NTRIPManager::ggaSourceChanged);
+    connect(&_ggaReporter, &NTRIPGgaReporter::sourceChanged, this, [this](const QString& source) {
+        if (_connectionStatus == ConnectionStatus::Connected && !source.isEmpty() && _stats.messagesReceived() == 0) {
+            _statusMessage = tr("Connected, waiting for corrections");
+            _publish();
+        }
+        emit ggaSourceChanged();
+    });
 
     connect(&_sourceTableController, &NTRIPSourceTableController::certificatePinned, this, &NTRIPManager::_setPinnedCertificate);
 
@@ -350,8 +357,9 @@ void NTRIPManager::_onEnterState(ConnectionStatus to, std::chrono::milliseconds 
         break;
 
     case ConnectionStatus::Connected:
-        _ggaReporter.start(_transport);
         _stats.start();
+        _statusMessage = tr("Connected, waiting for a position to report");
+        _ggaReporter.start(_transport);
         break;
 
     case ConnectionStatus::Reconnecting:
@@ -555,7 +563,12 @@ void NTRIPManager::_onCorrectionFrame(const RTCMDecodedFrame& frame)
     if (_correctionSource) {
         _correctionSource->submit(frame.data, frame.receivedAtMs);
     }
+    const bool first = _stats.messagesReceived() == 0;
     _stats.recordMessage(frame.data.size(), frame.messageId, frame.receivedAtMs);
+    if (first && _connectionStatus == ConnectionStatus::Connected) {
+        _statusMessage = _defaultMessageFor(ConnectionStatus::Connected);
+        _publish();
+    }
 }
 
 void NTRIPManager::_applyConfiguration()
