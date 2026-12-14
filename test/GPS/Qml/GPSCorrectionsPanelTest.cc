@@ -136,6 +136,40 @@ void GPSCorrectionsPanelTest::_ntripErrorActionRetries()
     QCOMPARE(retry->startCount, 1);
 }
 
+void GPSCorrectionsPanelTest::_ntripFilterWarning()
+{
+    ScriptedNTRIP ntrip;
+    auto config = ntrip.manager.configuration();
+    config.filter.whitelist = QStringLiteral("1005,invalid");
+    ntrip.manager.setConfiguration(config);
+    auto* transport = ntrip.nextTransport(true);
+    ntrip.manager.init();
+    GPSTest::QmlWindowFixture window(640, 400);
+    GPSTest::QmlEngine engine;
+    Fact enabled(0, QStringLiteral("enabled"), FactMetaData::valueTypeBool);
+    enabled.setRawValue(true);
+    std::unique_ptr<QObject> panel = createConnectionPanel(engine, window, ntrip.manager, enabled);
+    QVERIFY2(panel, qPrintable(engine.lastError()));
+    QVERIFY(window.show());
+    auto* warning = panel->findChild<QQuickItem*>(QStringLiteral("ntripMessageFilterError"));
+    QVERIFY(warning);
+    QTRY_VERIFY_WITH_TIMEOUT(warning->isVisible(), TestTimeout::shortMs());
+    QVERIFY(warning->property("text").toString().contains(QStringLiteral("4095")));
+
+    config.filter.whitelist = QStringLiteral("1005");
+    ntrip.manager.setConfiguration(config);
+    QVERIFY(!warning->isVisible());
+    transport->simulateRtcmData(rtcmMessage(1077), 1077, ntrip.scheduler.nowMs());
+    deliverQueuedCalls();
+    QVERIFY(ntrip.scheduler.advanceBy(std::chrono::seconds(1)));
+    QVERIFY(warning->isVisible());
+    QVERIFY(warning->property("text").toString().contains(QStringLiteral("1077")));
+    transport->simulateRtcmData(rtcmMessage(1005), 1005, ntrip.scheduler.nowMs());
+    deliverQueuedCalls();
+    QVERIFY(ntrip.scheduler.advanceBy(std::chrono::seconds(1)));
+    QVERIFY(!warning->isVisible());
+}
+
 void GPSCorrectionsPanelTest::_ntripConnectionActionIsIdempotent_data()
 {
     QTest::addColumn<int>("status");

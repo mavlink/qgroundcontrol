@@ -37,7 +37,10 @@ Once data arrives, the normal 30-second timeout for valid corrections applies.
 
 ## NTRIP Message Filter
 
-- **RTCM Message Filter** — whitelist of RTCM message types to forward from NTRIP (empty = forward all)
+- **RTCM Message Filter** — enter comma-separated IDs from 1 to 4095 (for example, `1005,1077,1087`), or leave blank to forward all NTRIP messages.
+
+An invalid filter stops NTRIP forwarding until corrected. If no recent messages match, the connection panel lists the IDs the caster is sending.
+The counters include all valid incoming messages. Changing the filter does not reconnect or affect local receivers or UDP input.
 
 ## UDP RTCM Input
 

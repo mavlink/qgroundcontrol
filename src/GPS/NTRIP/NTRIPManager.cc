@@ -1,8 +1,10 @@
 #include "NTRIPManager.h"
 
+#include <algorithm>
 #include <chrono>
 #include <utility>
 
+#include <QtCore/QStringList>
 #include <QtCore/QUrl>
 #include <QtNetwork/QHostAddress>
 
@@ -44,17 +46,25 @@ QString correctionSourceInstance(const NTRIPConnectionConfig& connection)
 
 }  // namespace
 
-QVector<int> NTRIPRTCMFilterConfig::messageIds() const
+std::optional<QSet<int>> NTRIPRTCMFilterConfig::messageIds() const
 {
-    QVector<int> ids;
-    for (const auto& token : whitelist.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
-        bool ok = false;
-        const int id = token.trimmed().toInt(&ok);
-        if (ok && id > 0) {
-            ids.append(id);
-        }
+    QSet<int> ids;
+    if (whitelist.trimmed().isEmpty()) {
+        return ids;
     }
-    return ids;
+    for (const auto& token : whitelist.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+        const QString entry = token.trimmed();
+        if (entry.isEmpty()) {
+            continue;
+        }
+        bool ok = false;
+        const int id = entry.toInt(&ok);
+        if (!ok || id < 1 || id > 4095) {
+            return std::nullopt;
+        }
+        ids.insert(id);
+    }
+    return ids.isEmpty() ? std::nullopt : std::optional{ids};
 }
 
 // -----------------------------------------------------------------------------
@@ -75,6 +85,7 @@ NTRIPManager::NTRIPManager(QObject* parent, RuntimeScheduler* scheduler, const D
 {
     qCDebug(NTRIPManagerLog) << this;
 
+    connect(&_stats, &NTRIPConnectionStats::statsChanged, this, &NTRIPManager::_refreshMessageFilterError);
     connect(&_ggaReporter, &NTRIPGgaReporter::sourceChanged, this, [this](const QString& source) {
         if (_connectionStatus == ConnectionStatus::Connected && !source.isEmpty() && _stats.messagesReceived() == 0) {
             _statusMessage = tr("Connected, waiting for corrections");
@@ -107,7 +118,7 @@ NTRIPManager::~NTRIPManager()
 
 QString NTRIPManager::securityWarning() const
 {
-    return _connectionStatus == ConnectionStatus::Connected ? _running.connection.credentialsInClearWarning() : QString();
+    return _connectionStatus == ConnectionStatus::Connected ? _runningConnection.credentialsInClearWarning() : QString();
 }
 
 QString NTRIPManager::connectionStatusText() const
@@ -144,12 +155,12 @@ void NTRIPManager::setConfiguration(const Configuration& configuration)
         return;
     }
     const bool ggaChanged = configuration.gga != _configuration.gga;
-    // clang-format off
-    const bool streamChanged = configuration.enabled != _configuration.enabled ||
-                               configuration.connection != _configuration.connection ||
-                               configuration.filter != _configuration.filter;
-    // clang-format on
+    const bool streamChanged = configuration.enabled != _configuration.enabled || configuration.connection != _configuration.connection;
+    const bool filterChanged = configuration.filter != _configuration.filter;
     _configuration = configuration;
+    if (filterChanged) {
+        _messageIds = configuration.filter.messageIds();
+    }
     // Opting out forgets the pinned certificate, so opting in again trusts the caster's current certificate.
     QString& pin = _configuration.connection.pinnedCertificate;
     const bool pinForgotten = !_configuration.connection.allowSelfSignedCerts && !pin.isEmpty();
@@ -164,6 +175,9 @@ void NTRIPManager::setConfiguration(const Configuration& configuration)
     }
     if (pinForgotten) {
         emit certificatePinChanged(QString());
+    }
+    if (filterChanged) {
+        _refreshMessageFilterError();
     }
 }
 
@@ -345,7 +359,7 @@ void NTRIPManager::_onEnterState(ConnectionStatus to, std::chrono::milliseconds 
     case ConnectionStatus::Error:
         _cancelReconnect();
         _stopStreaming();
-        _running = {};
+        _runningConnection = {};
         if (to == ConnectionStatus::Disconnected) {
             _correctionSource.reset();
         }
@@ -442,8 +456,7 @@ void NTRIPManager::_openSession()
 {
     _stopStreaming();
 
-    const Configuration config = _configuration;
-    const auto& connection = config.connection;
+    const auto connection = _configuration.connection;
 
     _correctionSource.reset();
     if (_correctionManager) {
@@ -461,15 +474,15 @@ void NTRIPManager::_openSession()
     // Replace the generic "Connecting..." with a host-specific message.
     _statusMessage = tr("Connecting to %1:%2...").arg(connection.host).arg(connection.port);
 
-    if (connection != _running.connection) {
+    if (connection != _runningConnection) {
         _streamServed = false;
     }
-    _running = config;
+    _runningConnection = connection;
     _stats.reset();
 
     NTRIPTransport* transport = _transportFactory ? _transportFactory(_configuration, this) : nullptr;
     if (!transport) {
-        transport = new NTRIPHttpTransport(connection, config.filter.messageIds(), this, _scheduler);
+        transport = new NTRIPHttpTransport(connection, this, _scheduler);
     }
     _transport = transport;
 
@@ -541,7 +554,7 @@ void NTRIPManager::_onTransportError(const NTRIPFailure& failure)
 void NTRIPManager::_onCertificatePinned(const QString& pin)
 {
     // The running transport already trusts the certificate, so storing its pin must not reconnect.
-    _running.connection.pinnedCertificate = pin;
+    _runningConnection.pinnedCertificate = pin;
     _setPinnedCertificate(pin);
 }
 
@@ -560,7 +573,8 @@ void NTRIPManager::_onCorrectionFrame(const RTCMDecodedFrame& frame)
     // Only corrections show the caster serves this stream; one that accepts and then drops must keep backing off.
     _streamServed = true;
     _reconnectBackoff.reset();
-    if (_correctionSource) {
+    // The filter only controls routing. Every valid frame is evidence of a healthy caster stream.
+    if (_correctionSource && _messageIds && (_messageIds->isEmpty() || _messageIds->contains(frame.messageId))) {
         _correctionSource->submit(frame.data, frame.receivedAtMs);
     }
     const bool first = _stats.messagesReceived() == 0;
@@ -568,6 +582,32 @@ void NTRIPManager::_onCorrectionFrame(const RTCMDecodedFrame& frame)
     if (first && _connectionStatus == ConnectionStatus::Connected) {
         _statusMessage = _defaultMessageFor(ConnectionStatus::Connected);
         _publish();
+    }
+}
+
+void NTRIPManager::_refreshMessageFilterError()
+{
+    QString error;
+    if (!_messageIds) {
+        error = tr("No NTRIP corrections are forwarded. Enter RTCM message IDs from 1 to 4095 separated by commas, or leave the filter blank.");
+    } else if (!_messageIds->isEmpty() && _connectionStatus == ConnectionStatus::Connected) {
+        auto recent = _stats.recentMessageIds();
+        if (!recent.isEmpty() && std::ranges::none_of(recent, [this](int id) { return _messageIds->contains(id); })) {
+            std::ranges::sort(recent);
+            QStringList names;
+            constexpr qsizetype MAX_DISPLAYED_IDS = 8;
+            for (const int id : recent.first((std::min) (recent.size(), MAX_DISPLAYED_IDS))) {
+                names.append(QString::number(id));
+            }
+            if (recent.size() > names.size()) {
+                names.append(QStringLiteral("..."));
+            }
+            //: %1 is a list of RTCM message IDs received from the caster.
+            error = tr("The RTCM filter matches none of the recently received NTRIP messages (%1).").arg(names.join(QStringLiteral(", ")));
+        }
+    }
+    if (std::exchange(_messageFilterError, error) != error) {
+        emit messageFilterErrorChanged();
     }
 }
 
@@ -586,15 +626,9 @@ void NTRIPManager::_applyConfiguration()
         // Disconnected / Error / Reconnecting: start fresh. The connecting
         // path re-reads settings, so the new values take effect there.
         _start();
-    } else if (newConfig.connection != _running.connection) {
+    } else if (newConfig.connection != _runningConnection) {
         qCDebug(NTRIPManagerLog) << "NTRIP transport-affecting setting changed, reconnecting";
         _dispatch(Event::HotReconfigure);
-    } else {
-        if (newConfig.filter != _running.filter && _transport) {
-            qCDebug(NTRIPManagerLog) << "NTRIP RTCM whitelist changed, applying to live parser";
-            _transport->setRtcmWhitelist(newConfig.filter.messageIds());
-        }
-        _running = newConfig;
     }
     _publish();
 }

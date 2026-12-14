@@ -80,6 +80,13 @@ QGCGroupBox {
     }
 
     GPSNoteLabel {
+        objectName:     "ntripMessageFilterError"
+        text:           root.ntripManager.messageFilterError
+        warning:        true
+        visible:        text !== ""
+    }
+
+    GPSNoteLabel {
         text:           qsTr("Connected but no data received recently")
         warning:        true
         visible:        root._connected && root._stats.messagesReceived > 0 && root._stats.dataStale

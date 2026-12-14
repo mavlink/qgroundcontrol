@@ -56,6 +56,9 @@ private slots:
     void _waitingForFirstCorrections();
     void _factChangesReconfigureTransport_data();
     void _factChangesReconfigureTransport();
+    void _messageFilter_data();
+    void _messageFilter();
+    void _filterChangesWhileStreaming();
     void _transportDiagnosticsReachManager();
     void _statusCallbackStopsTransition();
     void _connectedCallbackStopsTransition();

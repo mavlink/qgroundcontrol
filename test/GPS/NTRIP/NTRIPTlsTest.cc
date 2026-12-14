@@ -158,7 +158,7 @@ void NTRIPTlsTest::_certificatePolicy()
     auto configuration = caster.connectionConfig();
     QVERIFY(!configuration.allowSelfSignedCerts);
     configuration.allowSelfSignedCerts = allowSelfSigned;
-    NTRIPHttpTransport transport(configuration, {});
+    NTRIPHttpTransport transport(configuration);
     MultiSignalSpy spy;
     QVERIFY(spy.init(&transport));
     const QSignalSpy& frames = *spy.spy("correctionFrameReceived");
@@ -287,7 +287,7 @@ void NTRIPTlsTest::_retireAttempt()
     QVERIFY(caster.isListening());
     auto configuration = caster.connectionConfig();
     configuration.allowSelfSignedCerts = true;
-    auto transport = std::make_unique<NTRIPHttpTransport>(configuration, QVector<int>{});
+    auto transport = std::make_unique<NTRIPHttpTransport>(configuration);
     QPointer<NTRIPHttpTransport> alive = transport.get();
     // QSignalSpy keeps its records when a row deletes the transport.
     QSignalSpy connected(transport.get(), &NTRIPTransport::connected);
@@ -349,7 +349,7 @@ void NTRIPTlsTest::_restartRetiresAttempt()
     QVERIFY(caster.isListening());
     auto configuration = caster.connectionConfig();
     configuration.allowSelfSignedCerts = true;
-    NTRIPHttpTransport transport(configuration, {});
+    NTRIPHttpTransport transport(configuration);
     MultiSignalSpy spy;
     QVERIFY(spy.init(&transport));
     const auto restart = [&]() {
@@ -413,7 +413,7 @@ void NTRIPTlsTest::_reconnectFromTlsFailure()
     QVERIFY(caster.isListening());
     auto configuration = caster.connectionConfig();
     configuration.allowSelfSignedCerts = true;
-    NTRIPHttpTransport transport(configuration, {});
+    NTRIPHttpTransport transport(configuration);
     QSignalSpy connected(&transport, &NTRIPTransport::connected);
     QSignalSpy frames(&transport, &NTRIPTransport::correctionFrameReceived);
     QSignalSpy errors(&transport, &NTRIPTransport::error);
@@ -487,7 +487,7 @@ void NTRIPTlsTest::_certificatePinning()
     const QString presentedPin = pinFor(host, rotated ? Certificate::Rotated : Certificate::Loopback);
     const bool pinsNewCertificate = accepted && presentedPin != configuration.pinnedCertificate;
 
-    NTRIPHttpTransport transport(configuration, {});
+    NTRIPHttpTransport transport(configuration);
     QSignalSpy pins(&transport, &NTRIPTransport::certificatePinned);
     QSignalSpy errors(&transport, &NTRIPTransport::error);
     _expectSelfSignedWarning();
