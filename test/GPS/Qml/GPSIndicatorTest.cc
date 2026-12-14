@@ -154,6 +154,20 @@ void GPSIndicatorTest::_pageFitsWidth()
     QVERIFY2(qAbs(panel->width() - page->property("_settingsWidth").toReal()) <= 1, qPrintable(QStringLiteral("panel width %1").arg(panel->width())));
     QTRY_VERIFY_WITH_TIMEOUT(item->width() <= width + 1, TestTimeout::mediumMs());
     QVERIFY(panel->mapRectToItem(item, panel->boundingRect()).right() <= width + 1);
+
+    // The toolbar keeps a saved location private until the operator asks to see it.
+    settings.settings->useFixedBasePosition()->setRawValue(static_cast<int>(BaseModeDefinition::Mode::BaseFixed));
+    QVERIFY(settings.settings->saveBaseSite({.name = QStringLiteral("North"), .latitude = 47.5, .longitude = 8.25}));
+    auto* reveal = panel->findChild<QQuickItem*>(QStringLiteral("rtkShowSitePosition"));
+    auto* preview = panel->findChild<QQuickItem*>(QStringLiteral("rtkBaseSitePreview"));
+    QVERIFY(reveal && preview);
+    QVERIFY(reveal->isVisible() && !preview->isVisible());
+    QVERIFY(preview->property("text").toString().isEmpty());
+    QVERIFY(QMetaObject::invokeMethod(reveal, "click"));
+    QVERIFY(preview->isVisible());
+    QVERIFY(preview->property("text").toString().contains(QStringLiteral("47.500000000")));
+    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    QVERIFY(preview->mapRectToItem(item, preview->boundingRect()).right() <= width + 1);
 }
 
 void GPSIndicatorTest::_pageCorrectionsFitWidth_data()

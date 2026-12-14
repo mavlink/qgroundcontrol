@@ -101,12 +101,15 @@ If you use a base at several locations, save each one under a name.
 A site includes latitude, longitude, WGS84 ellipsoid height, and accuracy.
 You can keep up to 50 sites with names of up to 64 characters.
 
-- After a survey, enter an optional **Site name** before selecting **Save Survey Position**.
+- After a survey, enter a new **Site name** and select **Save Survey Position**.
   Leave the name blank to update the fixed position without saving a site.
 - To save coordinates you entered, select **Fixed position**, enter a name, and select **Save Site**.
-  Using an existing name replaces that site's coordinates.
-- To return to a site, disconnect the receiver, select **Fixed position**, choose a site, and select **Use Site**.
-  Check the coordinates before reconnecting. Selecting a name alone leaves the fixed position unchanged.
+- To overwrite a saved site from either screen, enter its name and select **Replace Site**, then **Confirm Replace**.
+  If the name, saved site, or position changes, confirm the replacement again.
+- To return to a site, select **Fixed position** and choose a saved site.
+  Review its coordinates, WGS84 ellipsoid height, and accuracy. In the toolbar drawer, select **Show saved position** to see these values.
+  The panel shows whether they match the configured fixed position. Selecting a name alone leaves the settings unchanged.
+  If the values differ, disconnect the receiver and select **Use Site** to apply them for the next connection.
 - To remove a site, choose **Delete Site**, then **Confirm Delete**.
   Removing a site keeps the current fixed position and any active connection.
 

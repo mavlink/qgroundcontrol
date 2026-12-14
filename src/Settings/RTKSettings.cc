@@ -170,9 +170,19 @@ bool addOrReplaceSite(QList<RTKBaseSite>& sites, const RTKBaseSite& site)
 
 }  // namespace
 
+bool RTKBaseSite::matchesPosition(const RTKBaseSite& other) const
+{
+    // Applying a site rounds only height and accuracy to the precision of their settings Facts.
+    return latitude == other.latitude && longitude == other.longitude && static_cast<float>(altitude) == static_cast<float>(other.altitude) &&
+        static_cast<float>(accuracy) == static_cast<float>(other.accuracy);
+}
+
 DECLARE_SETTINGGROUP(RTK, "RTK")
 {
     migrateLegacySettings();
+    for (Fact* fact : {fixedBasePositionLatitude(), fixedBasePositionLongitude(), fixedBasePositionAltitude(), fixedBasePositionAccuracy()}) {
+        (void) connect(fact, &Fact::rawValueChanged, this, &RTKSettings::fixedBasePositionChanged);
+    }
     (void) connect(savedBaseSites(), &Fact::rawValueChanged, this, &RTKSettings::_loadBaseSites);
     _loadBaseSites();
 }
@@ -203,13 +213,20 @@ bool RTKSettings::saveBaseSite(RTKBaseSite site)
     return addOrReplaceSite(sites, site) && _writeBasePosition(nullptr, &sites);
 }
 
+RTKBaseSite RTKSettings::fixedBasePosition()
+{
+    return {.name = {},
+            .latitude = fixedBasePositionLatitude()->rawValue().toDouble(),
+            .longitude = fixedBasePositionLongitude()->rawValue().toDouble(),
+            .altitude = fixedBasePositionAltitude()->rawValue().toDouble(),
+            .accuracy = fixedBasePositionAccuracy()->rawValue().toDouble()};
+}
+
 bool RTKSettings::saveFixedBasePositionAsSite(const QString& siteName)
 {
-    return saveBaseSite({.name = siteName,
-                         .latitude = fixedBasePositionLatitude()->rawValue().toDouble(),
-                         .longitude = fixedBasePositionLongitude()->rawValue().toDouble(),
-                         .altitude = fixedBasePositionAltitude()->rawValue().toDouble(),
-                         .accuracy = fixedBasePositionAccuracy()->rawValue().toDouble()});
+    auto site = fixedBasePosition();
+    site.name = siteName;
+    return saveBaseSite(site);
 }
 
 bool RTKSettings::useBaseSite(const QString& siteName)
@@ -218,8 +235,7 @@ bool RTKSettings::useBaseSite(const QString& siteName)
     if (saved == _baseSites.cend()) {
         return false;
     }
-    const RTKBaseSite position = *saved;
-    return _writeBasePosition(&position, nullptr);
+    return _writeBasePosition(&*saved, nullptr);
 }
 
 bool RTKSettings::removeBaseSite(const QString& siteName)
@@ -237,7 +253,7 @@ void RTKSettings::_loadBaseSites()
     const QJsonDocument document = QJsonDocument::fromJson(saved.toUtf8());
     const QJsonArray entries = document.array();
     QList<RTKBaseSite> sites;
-    for (const QJsonValue& entry : entries) {
+    for (const auto& entry : entries) {
         const std::optional<RTKBaseSite> site = baseSiteFromJson(entry);
         if (site && sites.size() < MaxBaseSites && std::ranges::find(sites, site->name, &RTKBaseSite::name) == sites.cend()) {
             sites.append(*site);
@@ -251,7 +267,7 @@ void RTKSettings::_loadBaseSites()
                                   << static_cast<int>(MaxBaseSites);
     }
     if (sites != _baseSites) {
-        _baseSites = sites;
+        _baseSites = std::move(sites);
         emit baseSitesChanged();
     }
 }
@@ -285,12 +301,12 @@ bool RTKSettings::_writeBasePosition(const RTKBaseSite* position, const QList<RT
         const QString json = sites->isEmpty() ? QString() : QString::fromUtf8(QJsonDocument(entries).toJson(QJsonDocument::Compact));
         fields.append(Field{savedBaseSites(), json});
     }
-    for (const auto& field : fields) {
+    for (const auto& field : std::as_const(fields)) {
         field.fact->setRawValue(field.value);
     }
     // A synchronous observer can change an earlier Fact. Roll back the site and fixed position together.
     if (!std::ranges::all_of(fields, [](const Field& field) { return field.fact->rawValue() == field.value; })) {
-        for (const auto& field : fields) {
+        for (const auto& field : std::as_const(fields)) {
             field.fact->setRawValue(field.previous);
         }
         return false;

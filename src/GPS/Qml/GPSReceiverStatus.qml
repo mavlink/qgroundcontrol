@@ -116,10 +116,6 @@ QGCGroupBox {
         id: surveySiteName
         objectName: "rtkSurveySiteName"
 
-        readonly property list<string> names: QGroundControl.settingsManager.rtkSettings.baseSiteNames
-        readonly property bool replacing: names.includes(text.trim())
-        readonly property bool full: text.trim().length > 0 && !replacing && names.length >= RTKSettings.MaxBaseSites
-
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         visible: root._showSurveyPrompt && !root._surveySaved
@@ -134,26 +130,31 @@ QGCGroupBox {
 
     GPSNoteLabel {
         objectName: "rtkSurveySiteNotice"
-        visible: surveySiteName.visible && (surveySiteName.replacing || surveySiteName.full)
+        visible: surveySiteName.visible && (surveySave.replacing || surveySave.full)
         warning: true
-        text: surveySiteName.full
+        text: surveySave.full
               ? qsTr("The site list is full. Delete a site or leave the name blank to save only the fixed position.")
               : qsTr("Saving will replace the site with this name.")
     }
 
-    QGCButton {
+    GPSSiteSaveButton {
+        id: surveySave
         objectName: "rtkSurveySaveButton"
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        wrapMode: Text.Wrap
-        visible: root._showSurveyPrompt && !root._surveySaved
-        enabled: !surveySiteName.full
-        text: qsTr("Save Survey Position")
-        onClicked: {
-            if (visible && enabled) {
-                QGroundControl.gpsManager.saveCurrentBasePosition(surveySiteName.text)
-            }
-        }
+        settings: QGroundControl.settingsManager.rtkSettings
+        siteName: surveySiteName.text
+        survey: true
+        visible: surveySiteName.visible
+        onSaveRequested: (name) => QGroundControl.gpsManager.saveCurrentBasePosition(name)
+    }
+
+    Connections {
+        target: root.facts
+        function onCurrentBasePositionChanged() { surveySave.cancelConfirmation() }
+    }
+
+    Connections {
+        target: root.facts.currentAccuracy
+        function onRawValueChanged() { surveySave.cancelConfirmation() }
     }
 
     FactRow {

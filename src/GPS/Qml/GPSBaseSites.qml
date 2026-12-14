@@ -12,16 +12,20 @@ ColumnLayout {
 
     required property RTKSettings settings
     required property bool editable
+    property bool collapsePosition: false
 
+    readonly property rtkBaseSite _selected: baseSitePicker.currentIndex >= 0 && baseSitePicker.currentIndex < settings.baseSites.length
+                                            ? settings.baseSites[baseSitePicker.currentIndex] : settings.fixedBasePosition
+    readonly property bool _matches: _selected.matchesPosition(settings.fixedBasePosition)
     property bool _confirming: false
     property string _error: ""
 
     Layout.minimumWidth: 0
     spacing: ScreenTools.defaultFontPixelHeight / 2
+    onEditableChanged: baseSiteSave.cancelConfirmation()
 
     GPSField {
         label: qsTr("Saved base sites")
-        note: qsTr("Use Site replaces the base position above with the selected site.")
         visible: root.settings.baseSiteNames.length > 0
 
         QGCComboBox {
@@ -30,7 +34,43 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             model: root.settings.baseSiteNames
-            onCurrentTextChanged: root._confirming = false
+            onCurrentTextChanged: {
+                root._confirming = false
+                baseSiteSave.cancelConfirmation()
+            }
+        }
+
+        GPSNoteLabel {
+            objectName: "rtkBaseSiteMatch"
+            text: root._matches ? qsTr("This site matches the configured fixed position.")
+                                : qsTr("This site differs from the configured fixed position. Use Site applies it for the next connection.")
+        }
+
+        QGCCheckBox {
+            id: showPosition
+            objectName: "rtkShowSitePosition"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            wrapMode: Text.Wrap
+            text: qsTr("Show saved position")
+            visible: root.collapsePosition
+            onVisibleChanged: if (!visible) checked = false
+        }
+
+        GPSNoteLabel {
+            objectName: "rtkBaseSitePreview"
+            visible: !root.collapsePosition || showPosition.checked
+            text: {
+                if (!visible) {
+                    return ""
+                }
+                const site = root._selected
+                const units = QGroundControl.unitsConversion
+                return qsTr("Latitude %1\nLongitude %2\nEllipsoid height (WGS84) %3 %4\nAccuracy %5 %6")
+                       .arg(site.latitude.toFixed(9)).arg(site.longitude.toFixed(9))
+                       .arg(units.metersToAppSettingsVerticalDistanceUnits(site.altitude).toFixed(2)).arg(units.appSettingsVerticalDistanceUnitsString)
+                       .arg(units.metersToAppSettingsHorizontalDistanceUnits(site.accuracy).toFixed(2)).arg(units.appSettingsHorizontalDistanceUnitsString)
+            }
         }
 
         RowLayout {
@@ -43,7 +83,7 @@ ColumnLayout {
                 wrapMode: Text.Wrap
                 focusPolicy: Qt.StrongFocus
                 text: qsTr("Use Site")
-                enabled: root.editable
+                enabled: root.editable && !root._matches
                 onClicked: {
                     if (enabled) {
                         root._error = root.settings.useBaseSite(baseSitePicker.currentText) ? "" : qsTr("Could not apply the selected site.")
@@ -89,23 +129,15 @@ ColumnLayout {
             onTextChanged: root._error = ""
         }
 
-        QGCButton {
+        GPSSiteSaveButton {
             id: baseSiteSave
             objectName: "rtkBaseSiteSave"
-
-            readonly property bool replacing: root.settings.baseSiteNames.includes(baseSiteName.text.trim())
-            readonly property bool full: !replacing && root.settings.baseSiteNames.length >= RTKSettings.MaxBaseSites
-
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            wrapMode: Text.Wrap
-            focusPolicy: Qt.StrongFocus
-            text: replacing ? qsTr("Replace Site") : qsTr("Save Site")
-            enabled: baseSiteName.text.trim() !== "" && !full
-            onClicked: {
-                if (root.settings.saveFixedBasePositionAsSite(baseSiteName.text)) {
+            settings: root.settings
+            siteName: baseSiteName.text
+            onSaveRequested: (name) => {
+                if (root.settings.saveFixedBasePositionAsSite(name)) {
                     root._error = ""
-                    baseSitePicker.currentIndex = baseSitePicker.find(baseSiteName.text.trim())
+                    baseSitePicker.currentIndex = baseSitePicker.find(name)
                     baseSiteName.clear()
                 } else {
                     root._error = qsTr("Could not save the site. Check the fixed position and accuracy.")
@@ -115,7 +147,7 @@ ColumnLayout {
 
         GPSNoteLabel {
             objectName: "rtkBaseSiteSaveFailed"
-            visible: root._error.length > 0 || (baseSiteSave.full && baseSiteName.text.trim().length > 0)
+            visible: root._error.length > 0 || baseSiteSave.full
             warning: true
             text: root._error || qsTr("The site list is full. Delete a site or replace an existing one.")
         }

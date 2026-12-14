@@ -31,6 +31,18 @@ private:
 /// A WGS84 position in degrees with ellipsoid height and accuracy in meters.
 struct RTKBaseSite
 {
+    Q_GADGET
+    QML_VALUE_TYPE(rtkBaseSite)
+
+    // clang-format off
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(double latitude MEMBER latitude FINAL)
+    Q_PROPERTY(double longitude MEMBER longitude FINAL)
+    Q_PROPERTY(double altitude MEMBER altitude FINAL)
+    Q_PROPERTY(double accuracy MEMBER accuracy FINAL)
+    // clang-format on
+
+public:
     QString name;
     double latitude = 0.;
     double longitude = 0.;
@@ -38,6 +50,7 @@ struct RTKBaseSite
     double accuracy = 0.;
 
     bool operator==(const RTKBaseSite&) const = default;
+    Q_INVOKABLE bool matchesPosition(const RTKBaseSite& other) const;
 };
 
 class RTKSettings : public SettingsGroup
@@ -48,6 +61,8 @@ class RTKSettings : public SettingsGroup
 
     // clang-format off
     Q_PROPERTY(QStringList baseSiteNames READ baseSiteNames NOTIFY baseSitesChanged FINAL)
+    Q_PROPERTY(QList<RTKBaseSite> baseSites READ baseSites NOTIFY baseSitesChanged FINAL)
+    Q_PROPERTY(RTKBaseSite fixedBasePosition READ fixedBasePosition NOTIFY fixedBasePositionChanged FINAL)
     // clang-format on
 
 public:
@@ -80,6 +95,7 @@ public:
     QList<RTKBaseSite> baseSites() const { return _baseSites; }
 
     QStringList baseSiteNames() const;
+    RTKBaseSite fixedBasePosition();
 
     /// Apply the position to the next connection and optionally keep a named copy.
     bool setFixedBasePosition(RTKBaseSite site);
@@ -113,6 +129,7 @@ public:
 
 signals:
     void baseSitesChanged();
+    void fixedBasePositionChanged();
 
 private:
     void _loadBaseSites();

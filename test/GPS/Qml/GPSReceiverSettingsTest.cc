@@ -203,6 +203,63 @@ void GPSReceiverSettingsTest::_surveySavedAsSite()
     QCOMPARE(rtk->baseSites().last(), surveyed);
 }
 
+void GPSReceiverSettingsTest::_replaceSiteFromSurvey()
+{
+    RTKSettingsFixture settings(gpsReceiverManufacturerForType(GPSType::ublox));
+    const RTKBaseSite site{.name = QStringLiteral("North"), .latitude = 47.5, .longitude = 8.25};
+    QVERIFY(settings.settings->saveBaseSite(site));
+    AppReceiver base;
+    QVERIFY(base.connect());
+    GPSTest::QmlWindowFixture window;
+    GPSTest::QmlEngine engine;
+    auto status = createReceiverStatus(engine);
+    QVERIFY2(status, qPrintable(engine.lastError()));
+    auto* panel = qobject_cast<QQuickItem*>(status.get());
+    QVERIFY(panel);
+    panel->setParentItem(window.contentItem());
+    auto* name = status->findChild<QQuickItem*>(QStringLiteral("rtkSurveySiteName"));
+    auto* save = status->findChild<QQuickItem*>(QStringLiteral("rtkSurveySaveButton"));
+    QVERIFY(name && save);
+    base.survey(0.75);
+    QVERIFY(name->setProperty("text", QStringLiteral(" North ")));
+    QVERIFY(QMetaObject::invokeMethod(save, "click"));
+    QCOMPARE(save->property("text").toString(), QStringLiteral("Confirm Replace"));
+    QCOMPARE(settings.settings->baseSites().first(), site);
+    QCOMPARE(settings.settings->fixedBasePosition().latitude, 0.);
+    QVERIFY(!base.facts()->currentBasePositionSaved());
+
+    // A changed result, a new survey or a new connection each need their own confirmation.
+    base.survey(0.5);
+    QCOMPARE(save->property("text").toString(), QStringLiteral("Replace Site"));
+    QVERIFY(QMetaObject::invokeMethod(save, "click"));
+    auto moved = kSurveyedPosition;
+    moved.longitudeDegrees += 0.001;
+    base.survey(0.5, false, moved);
+    QCOMPARE(save->property("text").toString(), QStringLiteral("Replace Site"));
+    QVERIFY(QMetaObject::invokeMethod(save, "click"));
+    base.survey(0.5, true);
+    base.survey(0.5);
+    QVERIFY(name->property("text").toString().isEmpty());
+    QVERIFY(name->setProperty("text", site.name));
+    QVERIFY(QMetaObject::invokeMethod(save, "click"));
+    base.disconnect();
+    QVERIFY(base.connect());
+    base.survey(0.5);
+    QVERIFY(save->isVisible() && save->isEnabled());
+    QVERIFY(name->property("text").toString().isEmpty());
+    QVERIFY(name->setProperty("text", site.name));
+    QVERIFY(QMetaObject::invokeMethod(save, "click"));
+    QCOMPARE(save->property("text").toString(), QStringLiteral("Confirm Replace"));
+    QCOMPARE(settings.settings->baseSites().first(), site);
+    base.survey(0.5);
+    QCOMPARE(save->property("text").toString(), QStringLiteral("Confirm Replace"));
+    QVERIFY(QMetaObject::invokeMethod(save, "click"));
+    QVERIFY(!base.facts()->basePositionSaveFailed());
+    QVERIFY(base.facts()->currentBasePositionSaved());
+    QCOMPARE(settings.settings->baseSites().first().latitude, kSurveyedPosition.latitudeDegrees);
+    QCOMPARE(settings.settings->fixedBasePosition().accuracy, 0.5);
+}
+
 void GPSReceiverSettingsTest::_baseSitePicker()
 {
     Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));
@@ -276,6 +333,67 @@ void GPSReceiverSettingsTest::_baseSitePicker()
     QVERIFY(!failed->isVisible());
     QVERIFY(!settings->baseSiteNames().contains(south));
     QCOMPARE(settings->baseSiteNames().first(), north);
+}
+
+void GPSReceiverSettingsTest::_baseSitePreviewAndReplacement()
+{
+    Panel panel(gpsReceiverManufacturerForType(GPSType::ublox));
+    RTKSettings* const settings = panel.settings.settings;
+    auto* const units = SettingsManager::instance()->unitsSettings();
+    panel.settings.saved.setFactValue(units->horizontalDistanceUnits(), UnitsSettings::HorizontalDistanceUnitsMeters);
+    panel.settings.saved.setFactValue(units->verticalDistanceUnits(), UnitsSettings::VerticalDistanceUnitsFeet);
+    settings->useFixedBasePosition()->setRawValue(static_cast<int>(BaseModeDefinition::Mode::BaseFixed));
+    RTKBaseSite site{.name = QStringLiteral("North"), .latitude = 47.123456789, .longitude = -8.987654321, .altitude = 123.456, .accuracy = 0.3};
+    QVERIFY(settings->saveBaseSite(site));
+    QVERIFY(settings->saveBaseSite({.name = QStringLiteral("South"), .latitude = -33.5, .longitude = 8.25}));
+    QVERIFY2(panel.create(), qPrintable(panel.engine.lastError()));
+    auto* picker = panel.find("rtkBaseSitePicker");
+    auto* preview = panel.find("rtkBaseSitePreview");
+    auto* match = panel.find("rtkBaseSiteMatch");
+    auto* use = panel.find("rtkBaseSiteUse");
+    auto* name = panel.find("rtkBaseSiteName");
+    auto* save = panel.find("rtkBaseSiteSave");
+    QVERIFY(picker && preview && match && use && name && save);
+    QVERIFY(preview->isVisible() && use->isEnabled());
+    const QString text = preview->property("text").toString();
+    QVERIFY(text.contains(QStringLiteral("47.123456789")) && text.contains(QStringLiteral("-8.987654321")));
+    QVERIFY(text.contains(QStringLiteral("405.04 ft")) && text.contains(QStringLiteral("0.30 m")));
+    units->verticalDistanceUnits()->setRawValue(UnitsSettings::VerticalDistanceUnitsMeters);
+    units->horizontalDistanceUnits()->setRawValue(UnitsSettings::HorizontalDistanceUnitsFeet);
+    QVERIFY(preview->property("text").toString().contains(QStringLiteral("123.46 m")));
+    QVERIFY(preview->property("text").toString().contains(QStringLiteral("0.98 ft")));
+    QCOMPARE(settings->fixedBasePosition().latitude, 0.);
+    QVERIFY(QMetaObject::invokeMethod(use, "click"));
+    QVERIFY(!use->isEnabled());
+    QVERIFY(match->property("text").toString().contains(QStringLiteral("matches")));
+    settings->fixedBasePositionLongitude()->setRawValue(site.longitude + 0.000000001);
+    QVERIFY(use->isEnabled());
+    QVERIFY(match->property("text").toString().contains(QStringLiteral("differs")));
+
+    QVERIFY(name->setProperty("text", site.name));
+    QVERIFY(QMetaObject::invokeMethod(save, "click"));
+    QCOMPARE(save->property("text").toString(), QStringLiteral("Confirm Replace"));
+    QCOMPARE(settings->baseSites().first(), site);
+    settings->fixedBasePositionAccuracy()->setRawValue(0.75);
+    QCOMPARE(save->property("text").toString(), QStringLiteral("Replace Site"));
+    QVERIFY(QMetaObject::invokeMethod(save, "click"));
+    QVERIFY(picker->setProperty("currentIndex", 1));
+    QVERIFY(preview->property("text").toString().contains(QStringLiteral("-33.500000000")));
+    QCOMPARE(save->property("text").toString(), QStringLiteral("Replace Site"));
+    QVERIFY(QMetaObject::invokeMethod(save, "click"));
+    QVERIFY(name->setProperty("text", QStringLiteral("South")));
+    QCOMPARE(save->property("text").toString(), QStringLiteral("Replace Site"));
+    QVERIFY(name->setProperty("text", site.name));
+    QVERIFY(QMetaObject::invokeMethod(save, "click"));
+    // Another panel can replace the site without changing the list of names.
+    site.altitude = 17.;
+    QVERIFY(settings->saveBaseSite(site));
+    QVERIFY(QMetaObject::invokeMethod(save, "click"));
+    QCOMPARE(settings->baseSites().first(), site);
+    QVERIFY(QMetaObject::invokeMethod(save, "click"));
+    QCOMPARE(settings->baseSites().first().accuracy, 0.75);
+    QCOMPARE(picker->property("currentText").toString(), site.name);
+    QVERIFY(!use->isEnabled());
 }
 
 void GPSReceiverSettingsTest::_surveyProgress_data()

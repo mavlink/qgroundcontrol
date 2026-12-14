@@ -25,6 +25,7 @@ qt_add_qml_module(
         GPSReceiverSettings.qml
         GPSReceiverStatus.qml
         GPSReceiverSurveyProgress.qml
+        GPSSiteSaveButton.qml
         GPSWrappingRow.qml
         NTRIPConnectionStatus.qml
         NTRIPMountpointBrowser.qml
