@@ -87,10 +87,10 @@ public:
 
     void disconnect() { _receiver->disconnectReceiver(); }
 
-    /// Reports a valid survey at kSurveyedPosition; an unknown accuracy is unavailable.
-    void survey(std::optional<double> accuracy, bool active = false)
+    /// Reports a valid survey with the given accuracy, if known.
+    void survey(std::optional<double> accuracy, bool active = false, GPSEllipsoidPosition position = kSurveyedPosition)
     {
-        _workers.current()->survey({.position = kSurveyedPosition, .meanAccuracyMeters = accuracy, .valid = true, .active = active});
+        _workers.current()->survey({.position = position, .meanAccuracyMeters = accuracy, .valid = true, .active = active});
     }
 
 private:

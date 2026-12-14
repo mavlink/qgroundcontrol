@@ -49,16 +49,17 @@ void GPSReceiverFactGroup::_restoreDefaults(std::initializer_list<Fact*> facts)
 void GPSReceiverFactGroup::_setSurvey(const GPSSurveyReport& report)
 {
     const quint64 generation = _generation;
+    // An observer of the first Fact can try to save before the rest of the report is published.
+    if (report.active) {
+        _setCurrentBasePosition(std::nullopt);
+    }
     const double accuracy = report.meanAccuracyMeters.value_or(qQNaN());
     _update(generation, _currentDurationFact, static_cast<qint64>(report.duration.count()));
     _update(generation, _currentAccuracyFact, accuracy);
     _update(generation, _validFact, report.valid);
     _update(generation, _activeFact, report.active);
-    if (generation != _generation) {
+    if (report.active || generation != _generation) {
         return;
-    }
-    if (report.active) {
-        _setCurrentBasePositionSaved(false);
     }
     std::optional<GPSBaseStationConfig::Fixed> base;
     if (report.valid && std::isfinite(accuracy) && accuracy >= 0 && accuracy <= (std::numeric_limits<float>::max)()) {
@@ -67,9 +68,7 @@ void GPSReceiverFactGroup::_setSurvey(const GPSSurveyReport& report)
             base = fixed;
         }
     }
-    if (generation == _generation) {
-        _setCurrentBasePosition(base);
-    }
+    _setCurrentBasePosition(base);
 }
 
 void GPSReceiverFactGroup::_setSatellites(int inView, int used)
@@ -124,12 +123,13 @@ void GPSReceiverFactGroup::_updateReceiverWarning()
 
 void GPSReceiverFactGroup::_setCurrentBasePosition(const std::optional<GPSBaseStationConfig::Fixed>& base)
 {
-    const bool couldSave = canSaveCurrentBasePosition();
-    _currentBasePosition = base;
-    if (!base) {
-        _setCurrentBasePositionSaved(false);
+    if (_currentBasePosition == base) {
+        return;
     }
-    if (canSaveCurrentBasePosition() != couldSave) {
+    const bool notify = _currentBasePositionSaved || canSaveCurrentBasePosition() != base.has_value();
+    _currentBasePosition = base;
+    _currentBasePositionSaved = false;
+    if (notify) {
         emit currentBasePositionChanged();
     }
 }
