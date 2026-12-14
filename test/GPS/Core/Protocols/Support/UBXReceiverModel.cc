@@ -382,7 +382,8 @@ bool UBXReceiverModel::_handleFrame(ScriptedReceiver& receiver, const QByteArray
     if (gnssHotStart) {
         if (timeMode == 0) {
             gnssRestartedAt = _clock->nowUs();
-            const auto queuePosition = [&](const GPSEllipsoidPosition& position, const OwnPositionFix& fix, std::chrono::milliseconds delay) {
+            for (const auto& fix : std::as_const(restartPositions)) {
+                const auto& position = fix.position;
                 auto pvt = ubxFix3D();
                 pvt[20] = fix.fixType;
                 pvt[21] = fix.flags;
@@ -391,13 +392,13 @@ bool UBXReceiverModel::_handleFrame(ScriptedReceiver& receiver, const QByteArray
                 (void) LittleEndian::write<int32_t>(pvt, 32, static_cast<int32_t>(std::llround(position.altitudeMeters * 1e3)));
                 (void) LittleEndian::write(pvt, 40, fix.horizontalAccuracyMm);
                 (void) LittleEndian::write(pvt, 44, fix.verticalAccuracyMm);
-                _queueResponse(receiver, Response{_frame(UBX::Msg::NAV_PVT.value(), pvt)}, delay);
-            };
-            if (heldPosition) {
-                queuePosition(*heldPosition, {}, std::chrono::milliseconds{200});
-            }
-            if (ownPosition) {
-                queuePosition(*ownPosition, ownPositionFix, std::chrono::seconds{1});
+                const QByteArray frame = _frame(UBX::Msg::NAV_PVT.value(), pvt);
+                if (fix.splitAt > 0 && fix.splitAt < frame.size()) {
+                    _queueResponse(receiver, Response{frame.first(fix.splitAt)}, fix.delay);
+                    _queueResponse(receiver, Response{frame.sliced(fix.splitAt)}, fix.delay + fix.tailDelay);
+                } else {
+                    _queueResponse(receiver, Response{frame}, fix.delay);
+                }
             }
         }
         return true;

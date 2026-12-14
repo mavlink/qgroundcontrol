@@ -646,7 +646,7 @@ int run(const Options& options)
         auto peer = std::make_unique<ScriptedReceiver>(stop, receiver.get());
         if (std::holds_alternative<GPSBaseStationConfig::Fixed>(options.config.base.mode)) {
             // Deliver delayed NAV-PVT on the same clock as the driver's restart and position deadlines.
-            receiver->ownPosition = GPSEllipsoidPosition{47.4, 8.5, 500};
+            receiver->restartPositions = {{.position = {47.4, 8.5, 500}}};
             peer->setClock(&scriptedClock);
             driverClock = scriptedClock.source();
         }

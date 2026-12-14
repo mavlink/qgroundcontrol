@@ -347,6 +347,8 @@ bool Protocol::_restartNavigation(GPSCommandChannel& channel)
         channel.finishCommand(channel.failureOutcome());
         return false;
     }
+    // A frame that started before the restart settled can finish in the next read with the old site.
+    channel.stream().reset(GPSFrameKind::UBX);
     return true;
 }
 

@@ -34,15 +34,20 @@ struct Base
         , driver(Ashtech::FAMILY, peer.io(), peer.observer())
     {}
 
-    /// Configures the receiver and settles the replies; false when it does not become ready.
+    /// A ready base publishes one initial status before the first POS report.
     [[nodiscard]] bool configure(bool fixed = false)
     {
+        clearSurveys();
         const GPSConfig config{.base = fixed ? fixedBaseAt(47, 8, 500) : surveyInBase(1, 100s)};
         unsigned baudrate = 115200;
         if (!driver.configure(config, baudrate) || !driver.receiverReady()) {
             return false;
         }
         (void) driver.consume({});
+        if (peer.log.count<GPSSurveyReport>() != 1) {
+            return false;
+        }
+        initial = peer.log.latest<GPSSurveyReport>();
         clearSurveys();
         return true;
     }
@@ -60,6 +65,7 @@ struct Base
 
     ModelReceiver<AshtechReceiverModel> peer;
     GPSProtocolRuntime driver;
+    GPSSurveyReport initial;
 };
 
 bool hasPosition(GPSReceiveUpdates updates)
@@ -77,6 +83,7 @@ void ashtechSurveyReceipts(GPSTestClock& clock)
     clock.reset(GPSTestClock::START_US);
     Base receiver(clock);
     QVERIFY(receiver.configure());
+    QVERIFY(receiver.initial.active && !receiver.initial.fixedCheck);
     QVERIFY(receiver.startSurvey());
     QVERIFY(!receiver.surveys().empty() && surveyFlags(receiver.surveys().back()) == 2);
     receiver.clearSurveys();
@@ -363,59 +370,6 @@ void ashtechFraming(GPSTestClock& clock)
     }
 }
 
-void ashtechFixedBaseCheck(GPSTestClock& clock)
-{
-    using Result = GPSFixedBaseCheck::Result;
-
-    const struct
-    {
-        const char* position;
-        Result result;
-    } cases[] = {
-        {"PASHR,POS,5,12,172814.0,4700.0000000,N,00800.0000000,E,500.000,0,90,10,0,1,1,1,1,", Result::Unchecked},
-        {"PASHR,POS,0,0,172814.0,4700.0000000,N,00800.0000000,E,500.000,0,90,10,0,1,1,1,1,", Result::Unchecked},
-        {"PASHR,POS,0,12,172814.0,4700.0000000,N,00800.0000000,E,520.000,0,90,10,0,1,1,1,1,", Result::Plausible},
-        {"PASHR,POS,0,12,172814.0,4700.0000000,N,00800.0000000,W,500.000,0,90,10,0,1,1,1,1,", Result::Implausible},
-    };
-
-    for (const auto& scenario : cases) {
-        clock.reset(GPSTestClock::START_US);
-        Base receiver(clock);
-        GPSConfig config{};
-        config.base = fixedBaseAt(47, 8, 500);
-        unsigned baudRate = 115200;
-        QVERIFY(receiver.driver.configure(config, baudRate));
-        (void) receiver.driver.consume({});
-        // Until the first position the base waits, and says what for.
-        QCOMPARE(receiver.surveys().size(), 1U);
-        QVERIFY(receiver.surveys().back().active);
-        QVERIFY(receiver.surveys().back().fixedCheck && receiver.surveys().back().fixedCheck->result == Result::Waiting);
-
-        (void) receiver.driver.consume(nmeaPacket(scenario.position));
-        (void) receiver.driver.receive(std::chrono::milliseconds{1});
-        QCOMPARE(receiver.driver.error(), GPSProtocolError::None);
-        QVERIFY(receiver.peer.sent("$PASHS,POS,4700.00000000,N,800.00000000,E,500.00000,PC1"));
-        const GPSSurveyReport valid = receiver.surveys().back();
-        QVERIFY(valid.isComplete());
-        QVERIFY(valid.fixedCheck && valid.fixedCheck->result == scenario.result);
-        if (scenario.result == Result::Unchecked) {
-            QVERIFY(std::isnan(valid.fixedCheck->distanceMeters));
-        } else {
-            QVERIFY(scenario.result == Result::Plausible ? std::abs(valid.fixedCheck->distanceMeters - 20) < 0.001 : valid.fixedCheck->distanceMeters > 1000000);
-        }
-    }
-
-    // A base that surveys reports no check.
-    clock.reset(GPSTestClock::START_US);
-    Base survey(clock);
-    GPSConfig config{};
-    config.base = surveyInBase(1, 100s);
-    unsigned baudRate = 115200;
-    QVERIFY(survey.driver.configure(config, baudRate));
-    (void) survey.driver.consume({});
-    QVERIFY(!survey.surveys().back().fixedCheck);
-}
-
 /// Coordinates are formatted as printf does: exact ties round to even, and negative zero keeps its sign.
 void ashtechFixedPositionText(GPSTestClock&)
 {
@@ -474,7 +428,6 @@ void ashtechOtherBoardIsNotABase(GPSTestClock& clock)
 }
 
 constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
-    {"fixed-base-check", ashtechFixedBaseCheck},
     {"fixed-position-text", ashtechFixedPositionText},
     {"acknowledgement-returns-immediately", ashtechAcknowledgementReturnsImmediately},
     {"metadata", ashtechMetadata},
@@ -497,6 +450,57 @@ void AshtechProtocolTest::_scenario_data()
 void AshtechProtocolTest::_scenario()
 {
     runScenario(SCENARIOS);
+}
+
+void AshtechProtocolTest::_fixedBaseCheck_data()
+{
+    using Result = GPSFixedBaseCheck::Result;
+    QTest::addColumn<QByteArray>("fields");
+    QTest::addColumn<bool>("malformed");
+    QTest::addColumn<Result>("result");
+    QTest::newRow("dead-reckoning") << QByteArray("5,12,172814.0,4700.0,N,00800.0,E,500") << false << Result::Unchecked;
+    QTest::newRow("no-satellites") << QByteArray("0,0,172814.0,4700.0,N,00800.0,E,500") << false << Result::Unchecked;
+    QTest::newRow("near") << QByteArray("0,12,172814.0,4700.0,N,00800.0,E,520") << false << Result::Plausible;
+    QTest::newRow("wrong-sign") << QByteArray("0,12,172814.0,4700.0,N,00800.0,W,500") << false << Result::Implausible;
+    QTest::newRow("latitude-minutes") << QByteArray("0,12,172814.0,4760.0,N,00800.0,E,500") << true << Result::Implausible;
+    QTest::newRow("longitude-minutes") << QByteArray("0,12,172814.0,4700.0,N,00861.0,E,500") << true << Result::Implausible;
+}
+
+void AshtechProtocolTest::_fixedBaseCheck()
+{
+    using Result = GPSFixedBaseCheck::Result;
+    QFETCH(QByteArray, fields);
+    QFETCH(bool, malformed);
+    QFETCH(Result, result);
+    GPSTestClock clock(GPSTestClock::START_US);
+    Base receiver(clock);
+    QVERIFY(receiver.configure(true));
+    QVERIFY(receiver.initial.active);
+    QVERIFY(receiver.initial.fixedCheck && receiver.initial.fixedCheck->result == Result::Waiting);
+
+    const auto updates = receiver.driver.consume(nmeaPacket("PASHR,POS," + fields.toStdString() + ",0,90,10,0,1,1,1,1,"));
+    (void) receiver.driver.receive(1ms);
+    if (malformed) {
+        QVERIFY(!hasPosition(updates));
+        QVERIFY(!receiver.peer.sent("$PASHS,POS,"));
+        QVERIFY(!receiver.peer.sent("$PASHS,RT3,"));
+        QVERIFY(receiver.surveys().empty());
+        // The first usable position after the malformed report must still trigger the comparison.
+        (void) receiver.driver.consume(nmeaPacket("PASHR,POS,0,12,172815.0,4700.0,N,00800.0,W,500,0,90,10,0,1,1,1,1,"));
+        (void) receiver.driver.receive(1ms);
+    }
+    QCOMPARE(receiver.driver.error(), GPSProtocolError::None);
+    QVERIFY(receiver.peer.sent("$PASHS,POS,4700.00000000,N,800.00000000,E,500.00000,PC1"));
+    const auto reports = receiver.surveys();
+    QCOMPARE(reports.size(), 1U);
+    const auto& valid = reports.front();
+    QVERIFY(valid.isComplete());
+    QVERIFY(valid.fixedCheck && valid.fixedCheck->result == result);
+    if (result == Result::Unchecked) {
+        QVERIFY(std::isnan(valid.fixedCheck->distanceMeters));
+    } else {
+        QVERIFY(result == Result::Plausible ? std::abs(valid.fixedCheck->distanceMeters - 20) < 0.001 : valid.fixedCheck->distanceMeters > 1000000);
+    }
 }
 
 UT_REGISTER_TEST_LIGHTWEIGHT(AshtechProtocolTest, TestLabel::Unit)

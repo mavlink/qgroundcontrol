@@ -454,8 +454,15 @@ std::optional<GPSReceiveUpdates> Protocol::_handlePosition(const NMEA::Sentence&
     const auto& fields = sentence.fields;
     const auto quality = numberOr(fields[2], 0);
     const auto satellites = numberOr(fields[3], 0);
-    const auto latitude = numberOr(fields[5], 0.0);
-    const auto longitude = numberOr(fields[7], 0.0);
+    // A no-fix report can omit both fields or keep just the hemisphere. Validate any hemisphere it keeps.
+    const auto coordinate = [](std::string_view field, std::string_view hemisphere, bool latitude) -> std::optional<double> {
+        if (field.empty() && hemisphere.empty()) {
+            return 0.0;
+        }
+        return NMEA::coordinate(field.empty() ? "0" : field, hemisphere, latitude);
+    };
+    const auto latitude = coordinate(fields[5], fields[6], true);
+    const auto longitude = coordinate(fields[7], fields[8], false);
     const auto altitude = numberOr(fields[9], 0.0);
     const auto trackDegrees = numberOr<double>(fields[11], NAN);
     const auto groundSpeedKnots = numberOr<double>(fields[12], NAN);
@@ -467,12 +474,8 @@ std::optional<GPSReceiveUpdates> Protocol::_handlePosition(const NMEA::Sentence&
             return std::nullopt;
         }
     }
-    const std::string_view northSouth = fields[6];
-    const std::string_view eastWest = fields[8];
-    const bool latitudeSector = northSouth == "N" || northSouth == "S" || (northSouth.empty() && fields[5].empty());
-    const bool longitudeSector = eastWest == "E" || eastWest == "W" || (eastWest.empty() && fields[7].empty());
-    if (!quality || *quality < 0 || *quality > 23 || !satellites || *satellites < 0 || *satellites > 255 || !latitude || *latitude < 0 || *latitude > 9000 || !longitude ||
-        *longitude < 0 || *longitude > 18000 || !altitude || !trackDegrees || !groundSpeedKnots || !horizontalDop || !verticalDop || !latitudeSector || !longitudeSector) {
+    if (!quality || *quality < 0 || *quality > 23 || !satellites || *satellites < 0 || *satellites > 255 || !latitude || !longitude || !altitude || !trackDegrees ||
+        !groundSpeedKnots || !horizontalDop || !verticalDop) {
         return std::nullopt;
     }
     // A well-formed no-fix report still proves that the requested POS output is running.
@@ -480,8 +483,8 @@ std::optional<GPSReceiveUpdates> Protocol::_handlePosition(const NMEA::Sentence&
     const bool coordinatesFound = !fields[5].empty() && !fields[7].empty() && !fields[9].empty();
 
     auto& navigation = _nmea.position().navigation;
-    navigation.latitudeDegrees = (northSouth == "S" ? -1 : 1) * NMEA::degreesFromDegreesMinutes(*latitude);
-    navigation.longitudeDegrees = (eastWest == "W" ? -1 : 1) * NMEA::degreesFromDegreesMinutes(*longitude);
+    navigation.latitudeDegrees = *latitude;
+    navigation.longitudeDegrees = *longitude;
     navigation.altitudeEllipsoidMeters = *altitude;
     navigation.altitudeMslMeters = NAN;
     navigation.horizontalDop = static_cast<float>(*horizontalDop);

@@ -1136,96 +1136,8 @@ void rejectedOptionalBatch(GPSTestClock& clock)
     }
 }
 
-void fixedBaseCheck(GPSTestClock& clock)
+void surveyWithoutFixedCheck(GPSTestClock& clock)
 {
-    using Result = GPSFixedBaseCheck::Result;
-    using Fix = UBXReceiverModel::OwnPositionFix;
-    constexpr uint8_t TIME_ONLY = 5;
-
-    const struct
-    {
-        const char* name;
-        bool legacy;
-        std::optional<GPSEllipsoidPosition> own;
-        Fix fix;
-        Result result;
-        /// Whether the receiver's position ended the wait.
-        bool found;
-    } cases[] = {
-        {"near", false, GPSEllipsoidPosition{47, 8, 520}, {}, Result::Plausible, true},
-        {"near-legacy", true, GPSEllipsoidPosition{47, 8, 520}, {}, Result::Plausible, true},
-        // 47 degrees north and 8 degrees west: the longitude's sign.
-        {"wrong-sign", false, GPSEllipsoidPosition{47, -8, 500}, {}, Result::Implausible, true},
-        {"wrong-sign-legacy", true, GPSEllipsoidPosition{47, -8, 500}, {}, Result::Implausible, true},
-        {"no-position", false, std::nullopt, {}, Result::Unchecked, false},
-        {"no-position-legacy", true, std::nullopt, {}, Result::Unchecked, false},
-        // The position a receiver holds in time mode, and one it puts further off than the check allows, judge nothing.
-        {"time-only-fix", false, GPSEllipsoidPosition{47, -8, 500}, Fix{.fixType = TIME_ONLY}, Result::Unchecked, false},
-        {"invalid-fix", false, GPSEllipsoidPosition{47, -8, 500}, Fix{.flags = 0}, Result::Unchecked, false},
-        {"bad-height", false, GPSEllipsoidPosition{47, -8, 500}, Fix{.verticalAccuracyMm = 50001}, Result::Unchecked, false},
-        {"invalid-latitude", false, GPSEllipsoidPosition{147, -8, 500}, {}, Result::Unchecked, false},
-        {"inaccurate-fix", false, GPSEllipsoidPosition{47, -8, 500}, Fix{.horizontalAccuracyMm = 50001}, Result::Unchecked, false},
-    };
-
-    for (const auto& scenario : cases) {
-        Fixture f(clock);
-        f.receiver.model.legacy = scenario.legacy;
-        if (scenario.legacy) {
-            f.receiver.model.module = "NEO-M8P";
-        }
-        // Left in fixed mode by an earlier session with the position it is given again: it reports that position,
-        // and goes on to after it left time mode, until its navigation is restarted.
-        f.receiver.model.timeMode = 2;
-        f.receiver.model.heldPosition = GPSEllipsoidPosition{47, 8, 500};
-        f.receiver.model.ownPosition = scenario.own;
-        f.receiver.model.ownPositionFix = scenario.fix;
-        f.base = fixedBaseAt(47, 8, 500, 1);
-        const uint64_t started = clock.nowUs();
-        QVERIFY2(f.configure(), scenario.name);
-        QVERIFY2(f.driver.receiverReady(), scenario.name);
-        // Time mode is left for the receiver's own position, and the fixed position follows either way.
-        QVERIFY2(f.receiver.model.modes == std::vector<uint32_t>({0, 2}), scenario.name);
-        QVERIFY2(f.receiver.model.gnssRestartedAt, scenario.name);
-        QCOMPARE(f.receiver.model.timeMode, 2U);
-        QCOMPARE(f.receiver.model.rtcmEnables, 1U);
-        const auto statuses = f.receiver.log.reports<GPSSurveyReport>();
-        QVERIFY2(statuses.size() == 2, scenario.name);
-        // The wait is reported before it starts, the result with the valid position.
-        QVERIFY(!statuses[0].isComplete());
-        QVERIFY(statuses[0].fixedCheck && statuses[0].fixedCheck->result == Result::Waiting);
-        QVERIFY(statuses[1].isComplete());
-        QVERIFY2(statuses[1].fixedCheck && statuses[1].fixedCheck->result == scenario.result, scenario.name);
-        const auto wait = std::ranges::find(f.evidence(), QByteArray("UBX-NAV-PVT own position"), &GPSConfigurationEvidence::command);
-        QVERIFY2(wait != f.evidence().end() && !wait->required, scenario.name);
-        QVERIFY2(wait->outcome == (scenario.found ? GPSCommandOutcome::ReadbackVerified : GPSCommandOutcome::TimedOut), scenario.name);
-        const auto elapsed = std::chrono::microseconds(clock.nowUs() - started);
-        if (scenario.found) {
-            QVERIFY2(elapsed < GPSFixedBaseCheck::WAIT, scenario.name);
-            const double apart = statuses[1].fixedCheck->distanceMeters;
-            QVERIFY2(scenario.result == Result::Plausible ? std::abs(apart - 20) < 0.001 : apart > 1000000, scenario.name);
-        } else {
-            // The base waits no longer than that for a receiver without a position.
-            QVERIFY2(elapsed >= GPSFixedBaseCheck::WAIT && elapsed < GPSFixedBaseCheck::WAIT + 2s, scenario.name);
-        }
-        QVERIFY2(f.log.warnings().isEmpty(), scenario.name);
-    }
-
-    // A receiver that does not leave time mode keeps the position it holds: unchecked without a wait, and the base
-    // starts.
-    Fixture kept(clock);
-    kept.receiver.model.disableReply = UBXReceiverModel::DisableReply::Nak;
-    kept.receiver.model.timeMode = 2;
-    kept.receiver.model.ownPosition = GPSEllipsoidPosition{47, -8, 500};
-    kept.base = fixedBaseAt(47, 8, 500, 1);
-    const uint64_t started = clock.nowUs();
-    QVERIFY(kept.configure());
-    QVERIFY(std::chrono::microseconds(clock.nowUs() - started) < 1s);
-    QVERIFY(kept.receiver.log.latest<GPSSurveyReport>().isComplete());
-    QVERIFY(kept.receiver.log.latest<GPSSurveyReport>().fixedCheck);
-    QVERIFY(kept.receiver.log.latest<GPSSurveyReport>().fixedCheck->result == Result::Unchecked);
-    QVERIFY(std::ranges::find(kept.evidence(), QByteArray("UBX-NAV-PVT own position"), &GPSConfigurationEvidence::command) == kept.evidence().end());
-    QVERIFY(!kept.receiver.model.gnssRestartedAt);
-
     // A base that surveys reports no check.
     Fixture survey(clock);
     QVERIFY(survey.configure());
@@ -1785,7 +1697,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"acknowledged-and-rejected-in-one-read", acknowledgedAndRejectedInOneRead},
     {"rejected-optional-batch", rejectedOptionalBatch},
     {"legacy-rtcm-rate-polls", legacyRTCMRatePolls},
-    {"fixed-base-check", fixedBaseCheck},
+    {"survey-without-fixed-check", surveyWithoutFixedCheck},
     {"legacy-time-mode-poll-ack", legacyTimeModePollAck},
     {"legacy-fixed-readback-failure", legacyFixedReadbackFailure},
     {"slow-legacy-rtcm-activation", slowLegacyRTCMActivation},
@@ -1822,6 +1734,135 @@ void UBXProtocolTest::_scenario_data()
 void UBXProtocolTest::_scenario()
 {
     runScenario(SCENARIOS);
+}
+
+void UBXProtocolTest::_fixedBaseCheck_data()
+{
+    using Fix = UBXReceiverModel::RestartPosition;
+    using Result = GPSFixedBaseCheck::Result;
+    QTest::addColumn<bool>("legacy");
+    QTest::addColumn<QList<Fix>>("positions");
+    QTest::addColumn<Result>("result");
+    const auto row = [](const char* name, QList<Fix> positions, Result result, bool legacy = false) { QTest::newRow(name) << legacy << positions << result; };
+    const Fix nearby{.position = {47, 8, 520}};
+    const Fix distant{.position = {47, -8, 500}};
+    const Fix held{.position = {47, 8, 500}, .delay = 200ms};
+    row("near", {held, nearby}, Result::Plausible);
+    row("near-legacy", {held, nearby}, Result::Plausible, true);
+    row("wrong-sign", {held, distant}, Result::Implausible);
+    row("wrong-sign-legacy", {held, distant}, Result::Implausible, true);
+    row("no-position", {held}, Result::Unchecked);
+    row("no-position-legacy", {held}, Result::Unchecked, true);
+
+    // Both frame boundaries must follow the settle interval for this position to count.
+    const Fix split{.position = held.position, .delay = 350ms, .splitAt = 14, .tailDelay = 650ms};
+    row("split-held", {split, distant}, Result::Implausible);
+    row("split-held-legacy", {split, distant}, Result::Implausible, true);
+    row("split-held-only", {split}, Result::Unchecked);
+    row("split-valid", {{.position = nearby.position, .splitAt = 86, .tailDelay = 50ms}}, Result::Plausible);
+
+    const Fix timeOnly{.position = distant.position, .delay = 700ms, .fixType = 5};
+    const Fix invalid{.position = distant.position, .delay = 800ms, .flags = 0};
+    const Fix inaccurate{.position = distant.position, .delay = 900ms, .horizontalAccuracyMm = 50001};
+    row("time-only-fix", {timeOnly}, Result::Unchecked);
+    row("invalid-fix", {invalid}, Result::Unchecked);
+    row("inaccurate-fix", {inaccurate}, Result::Unchecked);
+    row("bad-height", {{.position = distant.position, .verticalAccuracyMm = 50001}}, Result::Unchecked);
+    row("invalid-latitude", {{.position = {147, -8, 500}}}, Result::Unchecked);
+    row("invalid-longitude", {{.position = {47, -181, 500}}}, Result::Unchecked);
+    row("valid-after-rejected-fixes", {timeOnly, invalid, inaccurate, nearby}, Result::Plausible);
+    row("horizontal-limit", {{.position = nearby.position, .horizontalAccuracyMm = 50000}}, Result::Plausible);
+    row("vertical-limit", {{.position = distant.position, .verticalAccuracyMm = 50000}}, Result::Implausible);
+}
+
+void UBXProtocolTest::_fixedBaseCheck()
+{
+    using Result = GPSFixedBaseCheck::Result;
+    QFETCH(bool, legacy);
+    QFETCH(QList<UBXReceiverModel::RestartPosition>, positions);
+    QFETCH(Result, result);
+    GPSTestClock clock;
+    Fixture f(clock);
+    auto& model = f.receiver.model;
+    if (legacy) {
+        model.legacy = true;
+        model.module = "NEO-M8P";
+    }
+    model.timeMode = 2;
+    model.restartPositions = positions;
+    f.base = fixedBaseAt(47, 8, 500, 1);
+    const uint64_t started = clock.nowUs();
+    QVERIFY(f.configure());
+    QVERIFY(f.driver.receiverReady());
+    QCOMPARE(model.modes, std::vector<uint32_t>({0, 2}));
+    QVERIFY(model.gnssRestartedAt);
+    QCOMPARE(model.timeMode, 2U);
+    QCOMPARE(model.rtcmEnables, 1U);
+    const auto statuses = f.receiver.log.reports<GPSSurveyReport>();
+    QCOMPARE(statuses.size(), 2U);
+    QVERIFY(!statuses[0].isComplete());
+    QVERIFY(statuses[0].fixedCheck && statuses[0].fixedCheck->result == Result::Waiting);
+    QVERIFY(statuses[1].isComplete());
+    QVERIFY(statuses[1].fixedCheck);
+    QCOMPARE(statuses[1].fixedCheck->result, result);
+    const auto wait = std::ranges::find(f.evidence(), QByteArray("UBX-NAV-PVT own position"), &GPSConfigurationEvidence::command);
+    QVERIFY(wait != f.evidence().end() && !wait->required);
+    const auto elapsed = std::chrono::microseconds(clock.nowUs() - started);
+    const double apart = statuses[1].fixedCheck->distanceMeters;
+    if (result == Result::Unchecked) {
+        QCOMPARE(wait->outcome, GPSCommandOutcome::TimedOut);
+        QVERIFY(elapsed >= GPSFixedBaseCheck::WAIT && elapsed < GPSFixedBaseCheck::WAIT + 2s);
+        QVERIFY(std::isnan(apart));
+    } else {
+        QCOMPARE(wait->outcome, GPSCommandOutcome::ReadbackVerified);
+        QVERIFY(elapsed < GPSFixedBaseCheck::WAIT);
+        QVERIFY(result == Result::Plausible ? std::abs(apart - 20) < 0.001 : apart > 1000000);
+    }
+    QVERIFY(f.log.warnings().isEmpty());
+}
+
+void UBXProtocolTest::_fixedBaseReadback_data()
+{
+    using Disable = UBXReceiverModel::DisableReply;
+    using Readback = UBXReceiverModel::ReadbackReply;
+    QTest::addColumn<Disable>("disable");
+    QTest::addColumn<Readback>("readback");
+    QTest::addColumn<bool>("transportFailure");
+    QTest::newRow("disable-refused") << Disable::Nak << Readback::Value << false;
+    QTest::newRow("wrong-mode") << Disable::Ack << Readback::WrongValue << false;
+    QTest::newRow("readback-timeout") << Disable::Ack << Readback::Timeout << false;
+    QTest::newRow("readback-rejected") << Disable::Ack << Readback::Nak << false;
+    QTest::newRow("readback-io-error") << Disable::Ack << Readback::ReadError << true;
+}
+
+void UBXProtocolTest::_fixedBaseReadback()
+{
+    QFETCH(UBXReceiverModel::DisableReply, disable);
+    QFETCH(UBXReceiverModel::ReadbackReply, readback);
+    QFETCH(bool, transportFailure);
+    GPSTestClock clock;
+    Fixture f(clock);
+    auto& model = f.receiver.model;
+    model.timeMode = 2;
+    model.disableReply = disable;
+    model.faultReadbackKey = Cfg::TMODE_MODE.id;
+    model.readbackReply = readback;
+    f.base = fixedBaseAt(47, 8, 500, 1);
+    const uint64_t started = clock.nowUs();
+    QCOMPARE(f.configure(), !transportFailure);
+    QVERIFY(!model.gnssRestartedAt);
+    QVERIFY(std::chrono::microseconds(clock.nowUs() - started) < 1s);
+    QVERIFY(std::ranges::find(f.evidence(), QByteArray("UBX-NAV-PVT own position"), &GPSConfigurationEvidence::command) == f.evidence().end());
+    const auto status = f.receiver.log.latest<GPSSurveyReport>();
+    QCOMPARE(status.isComplete(), !transportFailure);
+    if (transportFailure) {
+        QCOMPARE(f.driver.error(), GPSProtocolError::Transport);
+        QCOMPARE(model.rtcmEnables, 0U);
+    } else {
+        QVERIFY(status.fixedCheck && status.fixedCheck->result == GPSFixedBaseCheck::Result::Unchecked);
+        QCOMPARE(model.timeMode, 2U);
+        QCOMPARE(model.rtcmEnables, 1U);
+    }
 }
 
 void UBXProtocolTest::_surveyStop_data()
