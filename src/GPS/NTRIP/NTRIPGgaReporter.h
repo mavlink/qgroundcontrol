@@ -37,8 +37,7 @@ public:
     /// soon after a position becomes available.
     static constexpr std::chrono::milliseconds FAST_RETRY_INTERVAL{1000};
 
-    /// A fresh position for a GGA report, or none. GGA carries altitude above mean sea level, so an observation in
-    /// another datum, which has no geoid separation to convert it, is not reported.
+    /// A fresh position for a GGA report, or none. Only a known mean sea level height fills the altitude field.
     using PositionProvider = std::function<std::optional<GPSObservation>()>;
 
     struct Configuration

@@ -19,6 +19,7 @@
 #include "GPSSourceHealth.h"
 #include "LinkManager.h"
 #include "ManualScheduler.h"
+#include "NMEASentence.h"
 #include "NTRIP/Support/MockNTRIPTransport.h"
 #include "NTRIPManager.h"
 #include "NTRIPSettings.h"
@@ -234,19 +235,19 @@ void GPSManagerTest::_vehicleEstimateTracking()
     QVERIFY(!estimate());
 }
 
-void GPSManagerTest::_groundStationGgaNeedsMeanSeaLevel_data()
+void GPSManagerTest::_groundStationGgaAltitude_data()
 {
     QTest::addColumn<GPSAltitudeDatum>("datum");
-    QTest::addColumn<bool>("sent");
-    QTest::newRow("mean-sea-level") << GPSAltitudeDatum::MeanSeaLevel << true;
-    QTest::newRow("ellipsoid") << GPSAltitudeDatum::Ellipsoid << false;
-    QTest::newRow("unknown") << GPSAltitudeDatum::Unknown << false;
+    QTest::addColumn<QByteArray>("altitude");
+    QTest::newRow("mean-sea-level") << GPSAltitudeDatum::MeanSeaLevel << QByteArray("450.0");
+    QTest::newRow("ellipsoid") << GPSAltitudeDatum::Ellipsoid << QByteArray();
+    QTest::newRow("unknown") << GPSAltitudeDatum::Unknown << QByteArray();
 }
 
-void GPSManagerTest::_groundStationGgaNeedsMeanSeaLevel()
+void GPSManagerTest::_groundStationGgaAltitude()
 {
     QFETCH(GPSAltitudeDatum, datum);
-    QFETCH(bool, sent);
+    QFETCH(QByteArray, altitude);
     GPSTest::PositionSource source;
     GPSManager manager;
     PositionManager* const groundStation = manager.positionManager();
@@ -264,7 +265,11 @@ void GPSManagerTest::_groundStationGgaNeedsMeanSeaLevel()
     auto* transport = GPSTest::injectMockTransport(*ntrip, true);
     ntrip->init();
     QCOMPARE(ntrip->connectionStatus(), NTRIPManager::ConnectionStatus::Connected);
-    QCOMPARE(transport->sentNmea.size(), sent ? 1 : 0);
+    QCOMPARE(transport->sentNmea.size(), 1);
+    const auto fields = transport->sentNmea.first().split(',');
+    QCOMPARE(fields.size(), 15);
+    QCOMPARE(fields.at(NMEA::Field::GGA_ALTITUDE), altitude);
+    QVERIFY(fields.at(NMEA::Field::GGA_GEOID_SEPARATION).isEmpty());
 }
 
 void GPSManagerTest::_qmlServicesAvailableBeforeInit()

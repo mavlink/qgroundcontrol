@@ -59,8 +59,8 @@ void NTRIPGgaReporterTest::_gcsObservation_data()
     const QGeoCoordinate position(47.3977, 8.5456, 450);
     QTest::newRow("missing-vertical-accuracy") << position << 1.0 << true << true;
     QTest::newRow("missing-all-accuracy") << position << qQNaN() << true << true;
-    QTest::newRow("unknown-altitude") << QGeoCoordinate(47.3977, 8.5456) << 1.0 << true << false;
-    QTest::newRow("infinite-altitude") << QGeoCoordinate(47.3977, 8.5456, qInf()) << 1.0 << true << false;
+    QTest::newRow("unknown-altitude") << QGeoCoordinate(47.3977, 8.5456) << 1.0 << true << true;
+    QTest::newRow("infinite-altitude") << QGeoCoordinate(47.3977, 8.5456, qInf()) << 1.0 << true << true;
     QTest::newRow("zero-island") << QGeoCoordinate(0, 0, 450) << 1.0 << true << true;
     QTest::newRow("invalid-coordinate") << QGeoCoordinate() << 1.0 << true << false;
     QTest::newRow("no-fix") << position << 1.0 << false << false;
@@ -92,7 +92,7 @@ void NTRIPGgaReporterTest::_gcsObservation()
         QVERIFY(qAbs(fix->longitude - coordinate.longitude()) < 1e-6);
         const auto fields = transport.sentNmea.first().split(',');
         QCOMPARE(fields.size(), 15);
-        QCOMPARE(fields.at(NMEA::Field::GGA_ALTITUDE), QByteArray("450.0"));
+        QCOMPARE(fields.at(NMEA::Field::GGA_ALTITUDE), qIsFinite(coordinate.altitude()) ? QByteArray("450.0") : QByteArray());
         QCOMPARE(fields.at(NMEA::Field::GGA_ALTITUDE_UNITS), QByteArray("M"));
         QVERIFY(fields.at(NMEA::Field::GGA_GEOID_SEPARATION).isEmpty());
         QCOMPARE(fields.at(NMEA::Field::GGA_GEOID_UNITS), QByteArray("M"));
@@ -164,7 +164,7 @@ void NTRIPGgaReporterTest::_ggaSelectionDiagnostics()
     bool gcsAvailable = false;
     QGeoCoordinate gcsPosition(48.125, 9.25, 123.4);
     provider.setPositionProvider(Source::VehicleGPS, [&]() { return vehicleAvailable ? ggaObservation(QGeoCoordinate(47.3977, 8.5456, 450)) : std::nullopt; });
-    provider.setPositionProvider(Source::RTKReceiver, []() { return ggaObservation(QGeoCoordinate(47, 8)); });
+    provider.setPositionProvider(Source::RTKReceiver, []() { return ggaObservation(QGeoCoordinate(47, 8), GPSFixQuality::NoFix); });
     provider.setPositionProvider(Source::GCSPosition, [&]() { return gcsAvailable ? ggaObservation(gcsPosition) : std::nullopt; });
 
     provider.configure({Source::Auto, interval});
