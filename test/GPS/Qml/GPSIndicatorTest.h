@@ -19,6 +19,7 @@ private slots:
     void _pageResilienceGroups();
     void _resilienceIcon_data();
     void _resilienceIcon();
+    void _authenticationExpiry();
     void _showsReceiverWithoutVehicleGPS_data();
     void _showsReceiverWithoutVehicleGPS();
     void _receiverAntennaWarning();
