@@ -15,6 +15,7 @@
 #include "NTRIPError.h"
 #include "NTRIPManager.h"
 #include "NTRIPTransport.h"
+#include "Protocols/Support/ProtocolTestPackets.h"
 #include "RTCMFramer.h"
 #include "Support/GPSTestHelpers.h"
 
@@ -58,7 +59,7 @@ public:
     void simulateError(NTRIPError code, const QString& detail, std::chrono::milliseconds retryAfter = {}) { emit error(NTRIPFailure{code, detail, retryAfter}); }
 
     /// Like NTRIPHttpTransport, a stream reports connected() before its first frame and emits only valid frames.
-    void simulateRtcmData(const QByteArray& data, int messageId = 0, qint64 receivedAtMs = GPSTest::nowMs())
+    void simulateRtcmData(const QByteArray& data, qint64 receivedAtMs = GPSTest::nowMs())
     {
         if (!_connected) {
             simulateConnect();
@@ -66,7 +67,7 @@ public:
         if (!RTCMFramer::isValidFrame(data)) {
             return;
         }
-        emit correctionFrameReceived({.data = data, .messageId = messageId, .receivedAtMs = receivedAtMs, .valid = true});
+        emit correctionFrameReceived({.data = data, .messageId = RTCMFramer::frameMessageId(bytesOf(data)), .receivedAtMs = receivedAtMs, .valid = true});
     }
 
     bool autoConnect = true;

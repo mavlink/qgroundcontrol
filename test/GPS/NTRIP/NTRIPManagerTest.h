@@ -46,7 +46,8 @@ private slots:
     void _retiredTransportErrorCannotAffectNewSession();
     void _retryPolicy_data();
     void _retryPolicy();
-    void _missingMountpointAfterCorrections();
+    void _retryAfterCorrections_data();
+    void _retryAfterCorrections();
     void _httpRetryPolicy_data();
     void _httpRetryPolicy();
     void _retryPublicationSuperseded();
@@ -54,8 +55,7 @@ private slots:
     void _correctionIngressKeepsSessionAndIdentity();
     void _ggaSettingsUseInjectedProviders();
     void _waitingForFirstCorrections();
-    void _factChangesReconfigureTransport_data();
-    void _factChangesReconfigureTransport();
+    void _mountpointChangeReplacesStream();
     void _messageFilter_data();
     void _messageFilter();
     void _filterChangesWhileStreaming();

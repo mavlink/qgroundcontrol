@@ -62,44 +62,32 @@ protected:
 // RTCM framing
 // ---------------------------------------------------------------------------
 
-void NTRIPHttpTransportTest::_filterRejectsInvalidFrame_data()
+void NTRIPHttpTransportTest::_badCrcRecovery()
 {
-    QTest::addColumn<QByteArray>("bad");
-    // How the framer recovers from each kind of invalid frame is RTCMConformanceTest's.
-    auto badCrc = GPSTest::rtcmMessage(1005, 4);
-    badCrc.back() ^= 0xff;
-    QTest::newRow("bad-crc") << badCrc;
-}
-
-void NTRIPHttpTransportTest::_filterRejectsInvalidFrame()
-{
-    QFETCH(QByteArray, bad);
-    ManualScheduler scheduler;
-    NTRIPHttpTransport t(connectionConfig(), nullptr, &scheduler);
-
-    QSignalSpy detailed(&t, &NTRIPTransport::correctionFrameReceived);
-
+    NTRIPHttpTransport transport(connectionConfig());
+    QSignalSpy frames(&transport, &NTRIPTransport::correctionFrameReceived);
+    auto bad = GPSTest::rtcmMessage(1005, 4);
+    bad.back() ^= 0xff;
     const QByteArray good = GPSTest::rtcmMessage(1077, 2);
     expectLogMessage("GPS.NTRIPHttpTransport", QtWarningMsg, QRegularExpression(QStringLiteral("Invalid RTCM frame")));
-    _feed(t, "HTTP/1.1 200 OK\r\n\r\n" + bad + good, 123);
+    _feed(transport, "HTTP/1.1 200 OK\r\n\r\n" + bad + good, 123);
     verifyExpectedLogMessage();
 
-    // The invalid frame is dropped; the transport emits only the valid one after it.
-    QCOMPARE(detailed.size(), 1);
-    const auto recovered = frameAt(detailed, 0);
+    QCOMPARE(frames.size(), 1);
+    const auto recovered = frameAt(frames);
     QVERIFY(recovered.valid);
     QCOMPARE(recovered.data, good);
     QCOMPARE(recovered.receivedAtMs, 123);
 }
 
-void NTRIPHttpTransportTest::_receiptTimesAndEvidence_data()
+void NTRIPHttpTransportTest::_fragmentReceiptTimes_data()
 {
     QTest::addColumn<bool>("chunked");
     QTest::newRow("identity") << false;
     QTest::newRow("chunked") << true;
 }
 
-void NTRIPHttpTransportTest::_receiptTimesAndEvidence()
+void NTRIPHttpTransportTest::_fragmentReceiptTimes()
 {
     QFETCH(bool, chunked);
     NTRIPHttpTransport transport(connectionConfig());
@@ -109,13 +97,15 @@ void NTRIPHttpTransportTest::_receiptTimesAndEvidence()
     if (chunked) {
         _feed(transport, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chu", 50);
         _feed(transport, "nked\r\n\r\n1\r\n" + first.first(1), 100);
-        _feed(transport, "\r\n" + QByteArray::number(first.size() - 1 + second.size(), 16) + "\r\n" + first.sliced(1) + second + "\r\n", 200);
+        _feed(transport, "\r\n" + httpChunk(first.sliced(1) + second), 200);
     } else {
         _feed(transport, "HTTP/1.1 200 OK\r\n\r\n" + first.first(1), 100);
         _feed(transport, first.sliced(1) + second, 200);
     }
     QCOMPARE(observed.size(), 2);
+    QCOMPARE(frameAt(observed, 0).messageId, 1005);
     QCOMPARE(frameAt(observed, 0).receivedAtMs, 100);
+    QCOMPARE(frameAt(observed, 1).messageId, 1077);
     QCOMPARE(frameAt(observed, 1).receivedAtMs, 200);
 }
 
@@ -201,7 +191,7 @@ void NTRIPHttpTransportTest::_connectionWaitsForHttpResponse()
     QTRY_COMPARE_WITH_TIMEOUT(connected.size(), 1, TestTimeout::mediumMs());
     QTRY_COMPARE_WITH_TIMEOUT(frames.size(), 1, TestTimeout::mediumMs());
     const auto result = frameAt(frames);
-    QVERIFY(result.valid && !result.filtered);
+    QVERIFY(result.valid);
     QCOMPARE(result.data, frame);
     // The response cancelled the connection timeout.
     QVERIFY(session.scheduler.advanceBy(NTRIPHttpTransport::CONNECT_TIMEOUT));
@@ -645,7 +635,7 @@ void NTRIPHttpTransportTest::_bodyPublicationRetiresAttempt()
     int errors = 0;
     connect(&transport, &NTRIPTransport::error, this, [&]() { ++errors; });
     connect(&transport, &NTRIPTransport::correctionFrameReceived, this, [&](const RTCMDecodedFrame& result) {
-        QVERIFY(result.valid && !result.filtered);
+        QVERIFY(result.valid);
         QCOMPARE(result.receivedAtMs, 123);
         ++frames;
         if (restart) {

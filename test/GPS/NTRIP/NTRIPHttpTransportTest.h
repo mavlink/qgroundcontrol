@@ -18,10 +18,9 @@ class NTRIPHttpTransportTest : public UnitTest
 
 private slots:
     // RTCM framing
-    void _filterRejectsInvalidFrame_data();
-    void _filterRejectsInvalidFrame();
-    void _receiptTimesAndEvidence_data();
-    void _receiptTimesAndEvidence();
+    void _badCrcRecovery();
+    void _fragmentReceiptTimes_data();
+    void _fragmentReceiptTimes();
     void _icyPartialFrame_data();
     void _icyPartialFrame();
 

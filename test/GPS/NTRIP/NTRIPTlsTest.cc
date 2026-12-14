@@ -205,7 +205,7 @@ void NTRIPTlsTest::_certificatePolicy()
         const auto frame = frameAt(frames, index);
         QCOMPARE(frame.data, index == 0 ? first : second);
         QCOMPARE(frame.messageId, index == 0 ? 1005 : 1077);
-        QVERIFY(frame.valid && !frame.filtered);
+        QVERIFY(frame.valid);
         QVERIFY(frame.receivedAtMs > 0);
     }
     QCOMPARE(spy.count("connected"), 1);
@@ -397,7 +397,7 @@ void NTRIPTlsTest::_restartRetiresAttempt()
     QTRY_COMPARE_WITH_TIMEOUT(spy.count("correctionFrameReceived"), 1, TestTimeout::mediumMs());
     const auto frame = spy.argument<RTCMDecodedFrame>("correctionFrameReceived");
     QCOMPARE(frame.data, current);
-    QVERIFY(frame.valid && !frame.filtered);
+    QVERIFY(frame.valid);
     QCOMPARE(spy.count("connected"), 1);
     transport.stop();
     QTRY_COMPARE_WITH_TIMEOUT(peer->state(), QAbstractSocket::UnconnectedState, TestTimeout::mediumMs());

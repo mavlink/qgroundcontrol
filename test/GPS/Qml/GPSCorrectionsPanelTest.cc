@@ -159,12 +159,12 @@ void GPSCorrectionsPanelTest::_ntripFilterWarning()
     config.filter.whitelist = QStringLiteral("1005");
     ntrip.manager.setConfiguration(config);
     QVERIFY(!warning->isVisible());
-    transport->simulateRtcmData(rtcmMessage(1077), 1077, ntrip.scheduler.nowMs());
+    transport->simulateRtcmData(rtcmMessage(1077), ntrip.scheduler.nowMs());
     deliverQueuedCalls();
     QVERIFY(ntrip.scheduler.advanceBy(std::chrono::seconds(1)));
     QVERIFY(warning->isVisible());
     QVERIFY(warning->property("text").toString().contains(QStringLiteral("1077")));
-    transport->simulateRtcmData(rtcmMessage(1005), 1005, ntrip.scheduler.nowMs());
+    transport->simulateRtcmData(rtcmMessage(1005), ntrip.scheduler.nowMs());
     deliverQueuedCalls();
     QVERIFY(ntrip.scheduler.advanceBy(std::chrono::seconds(1)));
     QVERIFY(!warning->isVisible());
