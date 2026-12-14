@@ -32,8 +32,10 @@ struct GPSReceiverDependencies
 {
     /// Receives a forwarding receiver's RTCM output as the local correction source.
     GPSCorrectionManager* corrections = nullptr;
-    /// Ready receivers publish their solution here as the GCS "RTK receiver" position source.
+    /// Ready receivers publish their solution here.
     PositionManager* positions = nullptr;
+    /// This receiver only supplies the operator's position and never configures a base.
+    bool positionOnly = false;
 #ifndef QGC_NO_SERIAL_LINK
     /// The serial devices a receiver may connect or discover, and their claims; without it none is available. A
     /// session holds its claim until its worker has stopped, and ends unplugged when a scan no longer lists its device.
@@ -127,6 +129,8 @@ public:
     ~GPSReceiver();
 
     void setConfiguration(const Configuration& configuration);
+    /// Prevent the two receivers from opening the same device or network endpoint.
+    void setOtherReceiver(GPSReceiver* receiver) { _otherReceiver = receiver; }
     /// Inject before connecting; an empty factory restores the real worker.
     void setWorkerFactory(WorkerFactory factory);
 
@@ -269,6 +273,7 @@ private:
     };
 
     int _activeManufacturer() const;
+    bool _otherReceiverUses(const QString& serialDevice) const;
 
     void setConnectionError(const QString& message) override { _setError(message); }
 
@@ -322,6 +327,8 @@ private:
     QList<QPointer<GPSReceiverWorker>> _retiredWorkers;
     const QPointer<GPSCorrectionManager> _correctionManager;
     const QPointer<PositionManager> _positionManager;
+    const bool _positionOnly;
+    QPointer<GPSReceiver> _otherReceiver;
     RuntimeScheduler* const _scheduler;
     GPSSourceHealth* const _positionHealth;
     ScheduledTask _outputOverflowTask;

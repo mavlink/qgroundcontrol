@@ -102,7 +102,7 @@ QString consentRefused(const QString& detail, GPSType family)
         .arg(detail, gpsReceiverName(family));
 }
 
-QString inputProblem(GPSInputProblem problem, std::optional<GPSType> detected, const QString& endpoint, bool forwardingCorrections)
+QString inputProblem(GPSInputProblem problem, std::optional<GPSType> detected, const QString& endpoint, bool forwardingCorrections, bool positionOnly)
 {
     switch (problem) {
     case GPSInputProblem::None:
@@ -124,6 +124,9 @@ QString inputProblem(GPSInputProblem problem, std::optional<GPSType> detected, c
             return GPSReceiver::tr("Receiving NMEA data without position messages. Enable GGA output.");
         }
     case GPSInputProblem::CorrectionsOnly:
+        if (positionOnly) {
+            return GPSReceiver::tr("The position receiver is only sending RTCM corrections. Enable NMEA GGA, u-blox NAV-PVT or Septentrio PVTGeodetic output.");
+        }
         // Forwarding them is all a corrections-only receiver needs to do.
         return forwardingCorrections
             ? QString()

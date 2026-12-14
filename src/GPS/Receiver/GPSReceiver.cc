@@ -91,6 +91,7 @@ GPSReceiver::GPSReceiver(QObject* parent, RuntimeScheduler* scheduler, const Dep
     : QObject(parent)
     , _correctionManager(dependencies.corrections)
     , _positionManager(dependencies.positions)
+    , _positionOnly(dependencies.positionOnly)
     , _scheduler(RuntimeScheduler::orDefault(scheduler, this))
     , _positionHealth(new GPSSourceHealth(this, _scheduler))
     , _outputOverflowTask(_scheduler, this)
@@ -302,7 +303,7 @@ void GPSReceiver::_onGPSConnect()
     }
     _facts->_setConfigured(session->surveyTargets());
     if (session == _session) {
-        session->registerPosition(_positionManager, _positionHealth);
+        session->registerPosition(_positionManager, _positionHealth, _positionOnly ? PositionManager::Receiver::Position : PositionManager::Receiver::Rtk);
     }
     _emitChanges();
 #ifndef QGC_NO_SERIAL_LINK
@@ -318,7 +319,7 @@ void GPSReceiver::_onReceiverDetected()
 
 void GPSReceiver::_onInputProblem(GPSInputProblem problem)
 {
-    _setError(GPSReceiverMessages::inputProblem(problem, _session ? _session->detectedType() : std::nullopt, activeEndpoint(), forwardingCorrections()));
+    _setError(GPSReceiverMessages::inputProblem(problem, _session ? _session->detectedType() : std::nullopt, activeEndpoint(), forwardingCorrections(), _positionOnly));
     _emitChanges();
 }
 
@@ -382,7 +383,8 @@ bool GPSReceiver::serialPortAvailable(const QString& device) const
     }
     (void) _serialPorts->availablePorts();
     const std::optional<SerialPortManager::Port> port = _serialPorts->port(device);
-    return port && !port->bootloader;
+    // A pending discovery retry can outlive a change of the position receiver's device.
+    return port && !port->bootloader && (!_configuration.serialDevice.trimmed().isEmpty() || !_otherReceiverUses(device));
 }
 
 QString GPSReceiver::serialPortLabel(const QString& device) const
@@ -432,7 +434,7 @@ QStringList GPSReceiver::rtkReceiverPorts() const
     }
     QSet<QString> seenDevices;
     for (const auto& port : _serialPorts->availablePorts()) {
-        if (port.boardType != QGCSerialPortInfo::BoardTypeRTKGPS || port.bootloader) {
+        if (port.boardType != QGCSerialPortInfo::BoardTypeRTKGPS || port.bootloader || _otherReceiverUses(port.systemLocation)) {
             continue;
         }
         // A labelled NMEA interface remains a receiver candidate on composite GPS devices.
@@ -653,9 +655,55 @@ std::optional<GPSObservation> GPSReceiver::acceptedPositionObservation(GPSObserv
     return _positionHealth->acceptedObservation(use);
 }
 
+bool GPSReceiver::_otherReceiverUses(const QString& serialDevice) const
+{
+    if (!_otherReceiver) {
+        return false;
+    }
+    const Configuration& other = _otherReceiver->configuration();
+    // Reserve a position receiver even between sessions. A base must never probe it while it reconnects.
+    if (!_otherReceiver->hasReceiver() && !(_otherReceiver->_positionOnly && other.autoConnect)) {
+        return false;
+    }
+    if (effectiveConnectionType() != other.effectiveConnectionType()) {
+        return false;
+    }
+    switch (effectiveConnectionType()) {
+    case RTKSettings::Tcp:
+        return _configuration.tcpPort == other.tcpPort && _configuration.tcpHost.trimmed().compare(other.tcpHost.trimmed(), Qt::CaseInsensitive) == 0;
+    case RTKSettings::Udp:
+        return _configuration.udpPort == other.udpPort;
+    case RTKSettings::Serial:
+#ifndef QGC_NO_SERIAL_LINK
+        if (_serialPorts) {
+            // Discovery has no saved device, and several interfaces can configure the same USB receiver.
+            const QString device = _otherReceiver->_session ? _otherReceiver->_session->serialDevice() : other.serialDevice;
+            if (_serialPorts->isSamePort(device, serialDevice)) {
+                return true;
+            }
+            const auto reserved = _serialPorts->port(device);
+            const auto candidate = _serialPorts->port(serialDevice);
+            return reserved && candidate && !reserved->physicalDeviceId.isEmpty() && reserved->physicalDeviceId == candidate->physicalDeviceId;
+        }
+#else
+        Q_UNUSED(serialDevice)
+#endif
+        break;
+    }
+    return false;
+}
+
 bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate,
                                    bool allowPersistentChanges, const QString& serialDevice, const QString& endpoint)
 {
+    if (_positionOnly && type != GPSType::passive) {
+        _setError(tr("The position receiver only supports passive input."));
+        return false;
+    }
+    if (_otherReceiverUses(serialDevice)) {
+        _setError(tr("Choose a different device or network port for each GNSS receiver."));
+        return false;
+    }
     QString configError;
     GPSReceiverConfig config = gpsReceiverConfigFor(_configuration.base, type, baudRate, allowPersistentChanges, &configError);
     if (!configError.isEmpty()) {
@@ -669,7 +717,7 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
         ++_sessionCount,
         {.type = type,
          .role = role,
-         .forwardsCorrections = role == RTKSettings::ConfiguredBase || _configuration.forwardReceiverRtcm,
+         .forwardsCorrections = !_positionOnly && (role == RTKSettings::ConfiguredBase || _configuration.forwardReceiverRtcm),
          .config = std::move(config),
          .serialDevice = serialDevice,
          .endpoint = endpoint},

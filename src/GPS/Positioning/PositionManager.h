@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <chrono>
 #include <functional>
 #include <limits>
@@ -23,6 +24,9 @@ using GPSPositionSourceRegistration = std::shared_ptr<const void>;
 /// Automatic mode prefers a usable receiver, returning to it only after it has stayed usable for RECOVERY_DELAY; the
 /// pinned modes publish only observations made after the selection. init() requests location permission and binds the
 /// platform source; tests bind their own with setInternalPositionSource() instead. Use from the manager's thread only.
+///
+/// Only the selected receiver can supply a position. If the dedicated receiver goes silent, Automatic may use
+/// this device and ReceiverOnly publishes no position. Neither substitutes the RTK base antenna.
 class PositionManager : public QObject
 {
     Q_OBJECT
@@ -58,6 +62,16 @@ public:
     };
     Q_ENUM(SelectedSource)
 
+    /// The receivers that register their position.
+    enum class Receiver
+    {
+        /// The receiver of the GNSS Receiver settings: an RTK base station, or a passive receiver.
+        Rtk,
+        /// The position receiver, which is never configured and only provides the ground station position.
+        Position,
+    };
+    Q_ENUM(Receiver)
+
     enum class SourceStatus
     {
         NoSource,
@@ -77,6 +91,8 @@ public:
     struct Configuration
     {
         SourceMode sourceMode = SourceMode::Automatic;
+        /// Selected independently of connection state.
+        Receiver receiver = Receiver::Rtk;
         bool operator==(const Configuration&) const = default;
     };
 
@@ -112,8 +128,9 @@ public:
     void setInternalPositionSource(QGeoPositionInfoSource* source, SourceStatus status, bool custom = false, GPSAltitudeDatum altitudeDatum = GPSAltitudeDatum::Unknown);
 
     /// The receiver publishes observations through @a producer and runs independently of selection; its observations
-    /// must carry @a sessionId when it is nonzero. The binding lasts until the registration is reset.
-    GPSPositionSourceRegistration registerReceiver(GPSSourceHealth* producer, quint64 sessionId = 0);
+    /// must carry @a sessionId when it is nonzero. The binding lasts until the registration is reset, and replaces
+    /// that of the same @a receiver only.
+    GPSPositionSourceRegistration registerReceiver(GPSSourceHealth* producer, quint64 sessionId = 0, Receiver receiver = Receiver::Rtk);
 
     QGeoCoordinate gcsPosition() const { return _published.position; }
 
@@ -148,8 +165,9 @@ private:
     void _setInternalPositionStatus(SourceStatus status);
     /// Health of the source bound for @a kind, or null when none is.
     GPSSourceHealth* _sourceHealth(SelectedSource kind) const;
-    quint64 _setReceiver(GPSSourceHealth* producer, quint64 sessionId);
-    void _retireReceiver(quint64 token);
+    /// Returns the token of this binding; the observers it notifies may already have replaced it.
+    quint64 _setReceiver(Receiver receiver, GPSSourceHealth* producer, quint64 sessionId);
+    void _retireReceiver(Receiver receiver, quint64 token);
     void _releaseDevice();
     void _setDeviceActive(bool active);
     void _devicePositionUpdated(const QGeoPositionInfo& position);
@@ -168,13 +186,22 @@ private:
     void _handlePermissionStatus(Qt::PermissionStatus permissionStatus);
     void _checkPermission();
 
+    struct ReceiverBinding
+    {
+        QPointer<GPSSourceHealth> health;
+        quint64 session = 0;
+        quint64 token = 0;
+    };
+
+    ReceiverBinding& _binding(Receiver receiver) { return _receivers[static_cast<size_t>(receiver)]; }
+
+    const ReceiverBinding& _receiverSource() const { return _receivers[static_cast<size_t>(_configuration.receiver)]; }
+
     RuntimeScheduler* const _scheduler;
     ScheduledTask _recoveryTask;
     std::optional<qint64> _receiverUsableSinceMs;
 
-    QPointer<GPSSourceHealth> _receiver;
-    quint64 _receiverSession = 0;
-    quint64 _receiverToken = 0;
+    std::array<ReceiverBinding, 2> _receivers;
 
     QPointer<QGeoPositionInfoSource> _device;
     GPSSourceHealth* const _deviceHealth;

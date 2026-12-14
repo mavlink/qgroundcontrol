@@ -19,6 +19,7 @@
 #include "ManualScheduler.h"
 #include "NTRIPManager.h"
 #include "NTRIPSettings.h"
+#include "PositionReceiverSettings.h"
 #include "RTKSettings.h"
 #include "Receiver/Support/GPSReceiverTestSupport.h"
 #include "SettingsManager.h"
@@ -557,6 +558,8 @@ void GPSReceiverSettingsBindingTest::_settingsBindingsCoverEveryFact_data()
 
     // Only the active settings are sent to the receiver.
     SettingsManager* const settings = SettingsManager::instance();
+    QTest::newRow("PositionReceiver") << static_cast<SettingsGroup*>(settings->positionReceiverSettings())
+                                      << GPSSettingsBindings::_boundFacts(settings->positionReceiverSettings());
     QTest::newRow("RTK") << static_cast<SettingsGroup*>(settings->rtkSettings()) << GPSSettingsBindings::_boundFacts(settings->rtkSettings());
     QTest::newRow("NTRIP") << static_cast<SettingsGroup*>(settings->ntripSettings()) << GPSSettingsBindings::_boundFacts(settings->ntripSettings());
     QTest::newRow("GPSCorrection") << static_cast<SettingsGroup*>(settings->gpsCorrectionSettings()) << GPSSettingsBindings::_boundFacts(settings->gpsCorrectionSettings());
