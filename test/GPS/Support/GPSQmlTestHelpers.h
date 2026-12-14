@@ -112,4 +112,20 @@ inline QList<QQuickItem*> findItems(QQuickItem* root, const std::function<bool(Q
     return found;
 }
 
+/// Verify that a visible label fits its allotted width and displays all of its text.
+inline void verifyLabelFits(QQuickItem* panel, const QString& text, qreal width, bool expectWrap = false)
+{
+    const auto labels =
+        findItems(panel, [&](QQuickItem* child) { return child->isVisible() && child->property("text").toString() == text && child->property("lineCount").isValid(); });
+    QCOMPARE(labels.size(), 1);
+    auto* label = labels.first();
+    const auto bounds = label->mapRectToItem(panel, label->boundingRect());
+    QVERIFY2(bounds.width() > 0 && bounds.left() >= -1 && bounds.right() <= width + 1, qPrintable(text));
+    QVERIFY2(label->property("contentWidth").toReal() <= label->width() + 1, qPrintable(text));
+    QVERIFY2(label->property("contentHeight").toReal() <= label->height() + 1, qPrintable(text));
+    if (expectWrap) {
+        QVERIFY2(label->property("lineCount").toInt() > 1, qPrintable(text));
+    }
+}
+
 }  // namespace GPSTest

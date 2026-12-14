@@ -1,8 +1,13 @@
 #include "GPSManager.h"
 
+#include <algorithm>
+
 #include <QtCore/QApplicationStatic>
 #include <QtCore/QPointer>
+#include <QtCore/QScopedValueRollback>
+#include <QtCore/QVariant>
 
+#include "Fact.h"
 #include "GPSCorrectionManager.h"
 #include "GPSReceiver.h"
 #include "GPSReceiverFactGroup.h"
@@ -71,15 +76,34 @@ bool GPSManager::saveCurrentBasePosition()
 {
     // A copy: a settings observer may reconfigure the receiver, which rewrites the receiver Facts.
     const std::optional<GPSBaseStationConfig::Fixed> base = _receiver->facts()->currentBasePosition();
-    if (!base) {
+    if (!base || _savingBasePosition) {
         return false;
     }
-    _receiver->facts()->_setCurrentBasePositionSaved(true);
+    const QScopedValueRollback saving(_savingBasePosition, true);
     RTKSettings* settings = SettingsManager::instance()->rtkSettings();
-    settings->fixedBasePositionLatitude()->setRawValue(base->position.latitudeDegrees);
-    settings->fixedBasePositionLongitude()->setRawValue(base->position.longitudeDegrees);
-    settings->fixedBasePositionAltitude()->setRawValue(base->position.altitudeMeters);
-    settings->fixedBasePositionAccuracy()->setRawValue(base->accuracyMeters);
+    struct Field
+    {
+        Fact* fact;
+        QVariant value;
+        QVariant previous = fact->rawValue();
+    };
+    const Field fields[] = {
+        {settings->fixedBasePositionLatitude(), base->position.latitudeDegrees},
+        {settings->fixedBasePositionLongitude(), base->position.longitudeDegrees},
+        {settings->fixedBasePositionAltitude(), static_cast<float>(base->position.altitudeMeters)},
+        {settings->fixedBasePositionAccuracy(), base->accuracyMeters},
+    };
+    for (const auto& field : fields) {
+        field.fact->setRawValue(field.value);
+    }
+    // A settings observer can change an earlier field. Avoid leaving a mix of two positions.
+    if (std::ranges::any_of(fields, [](const Field& field) { return field.fact->rawValue() != field.value; })) {
+        for (const auto& field : fields) {
+            field.fact->setRawValue(field.previous);
+        }
+        return false;
+    }
+    _receiver->facts()->_markBasePositionSaved(*base);
     return true;
 }
 

@@ -51,7 +51,7 @@ class VehicleGPSFactGroup : public FactGroup
     Q_PROPERTY(bool    authenticationReported READ authenticationReported NOTIFY resilienceChanged)
     /// The worse of the reported spoofing and jamming states, or 0 when neither is reported.
     Q_PROPERTY(int     interferenceState      READ interferenceState      NOTIFY resilienceChanged)
-    /// Ranks the reported authentication state, from 0 when unreported through Disabled, Initializing and Ok to Error.
+    /// Ranks authentication from 0 when unreported through Disabled, Ok and Initializing to Error.
     Q_PROPERTY(int     authenticationSeverity READ authenticationSeverity NOTIFY resilienceChanged)
     // clang-format on
 

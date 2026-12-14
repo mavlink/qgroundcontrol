@@ -32,6 +32,7 @@ private slots:
     void _openFailureNamesCause();
     void _outputOverflowWarning_data();
     void _outputOverflowWarning();
+    void _outputOverflowAcrossSurveyCompletion();
 #ifndef QGC_NO_SERIAL_LINK
     void _serialPortEntries();
     void _serialPortEntryValue_data();

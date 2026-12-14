@@ -248,7 +248,8 @@ void GPSReceiver::_updateOutputOverflow(uint64_t receiptUs)
     if (receiptUs == 0 || std::exchange(_outputOverflowUs, receiptUs) == receiptUs) {
         return;
     }
-    _outputOverflowWarning = GPSReceiverMessages::outputOverflow(activeRole(), _session && _session->compactObservations());
+    const bool correctionsEnabled = activeRole() == RTKSettings::ConfiguredBase && !_correctionsWithheld();
+    _outputOverflowWarning = GPSReceiverMessages::outputOverflow(correctionsEnabled, _session && _session->compactObservations());
     _outputOverflowTask.schedule(OUTPUT_OVERFLOW_WARNING_DURATION, [this]() {
         _outputOverflowWarning.clear();
         _emitChanges();
