@@ -237,6 +237,11 @@ void NTRIPHttpSession::_read()
         if (bytes.isEmpty()) {
             break;
         }
+        emit dataReceived(bytes.size());
+        current = self && !_ended;
+        if (!current) {
+            break;
+        }
         _receive(bytes, receivedAtMs);
         current = self && !_ended;
     }

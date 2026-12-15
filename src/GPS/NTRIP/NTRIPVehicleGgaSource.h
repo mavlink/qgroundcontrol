@@ -24,6 +24,7 @@ public:
     /// @a scheduler stamps receipt times and must outlive this source.
     explicit NTRIPVehicleGgaSource(RuntimeScheduler* scheduler, QObject* parent = nullptr);
 
+    /// Also reports whether any live vehicle is connected for the vehicle-only streaming policy.
     /// Supplies both sources to @a ntrip, gated on a connected active vehicle, and follows MultiVehicleManager's active
     /// vehicle. Must precede NTRIPManager::init().
     void attach(NTRIPManager* ntrip);

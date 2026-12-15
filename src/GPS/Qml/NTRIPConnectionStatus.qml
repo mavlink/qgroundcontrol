@@ -91,6 +91,13 @@ QGCGroupBox {
     }
 
     LabelledLabel {
+        objectName: "ntripDataUsage"
+        label: qsTr("Session download")
+        labelText: root.ntripManager.dataUsage
+        visible: labelText !== ""
+    }
+
+    LabelledLabel {
         objectName:      "ntripMountpoint"
         label:           qsTr("Mountpoint")
         labelText:       root._mountpoint

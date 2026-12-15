@@ -191,7 +191,10 @@ void NTRIPHttpSessionTest::_answeredRequestIsNotRepeated()
     QCOMPARE(failure.code, NTRIPError::InvalidHttpResponse);
     QCOMPARE(failure.detail, disconnectedBeforeResponse());
     deliverQueuedCalls();
-    QVERIFY_ONLY_SIGNAL(spy, "failed");
+    QCOMPARE(spy.count("failed"), 1);
+    QCOMPARE(spy.count("dataReceived"), 1);
+    QCOMPARE(spy.argument<qint64>("dataReceived"), qint64(1));
+    QVERIFY(spy.notEmitted("certificatePinned", "responseStarted", "bodyReceived", "finished"));
 }
 
 void NTRIPHttpSessionTest::_casterVersionsKeepTheLatestCasters()

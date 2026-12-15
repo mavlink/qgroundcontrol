@@ -544,6 +544,7 @@ void GPSCorrectionsPanelTest::_ntripMountpointIsTheStreamsOwn()
     backup.connection.host = QStringLiteral("backup.example.com");
     backup.connection.mountpoint = QStringLiteral("BACKUP");
     configuration.failover = true;
+    configuration.dataCapMB = 5;
     configuration.savedCasters = {backup};
     ntrip.manager.setConfiguration(configuration);
     QPointer<MockNTRIPTransport> transport = ntrip.nextTransport(true);
@@ -563,6 +564,11 @@ void GPSCorrectionsPanelTest::_ntripMountpointIsTheStreamsOwn()
     QVERIFY(row->isVisible());
     QCOMPARE(row->property("labelText").toString(), configuration.connection.mountpoint);
 
+    const auto* usage = panel->findChild<QQuickItem*>(QStringLiteral("ntripDataUsage"));
+    QVERIFY(usage && usage->isVisible());
+    transport->simulateData(500000);
+    QCOMPARE(usage->property("labelText").toString(), QStringLiteral("0.50 of 5 MB"));
+
     // Failover goes on to a saved caster, whose mountpoint is another: the row follows the status beside it.
     for (int attempt = 0; attempt < 3; ++attempt) {
         expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("NTRIP error:")));
@@ -578,6 +584,7 @@ void GPSCorrectionsPanelTest::_ntripMountpointIsTheStreamsOwn()
                  return item->isVisible() && item->property("text").toString() == ntrip.manager.statusMessage();
              }).isEmpty());
     QVERIFY(row->isVisible());
+    QCOMPARE(usage->property("labelText").toString(), QStringLiteral("0.50 of 5 MB"));
     QCOMPARE(row->property("labelText").toString(), backup.connection.mountpoint);
     ntrip.manager.shutdown();
 }

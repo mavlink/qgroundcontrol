@@ -88,11 +88,8 @@ public:
     /// With @a casterVersions, a caster that accepted a version 1 request is asked in that form first, until it does
     /// not accept such a request.
     QString open(const NTRIPConnectionConfig& config, std::shared_ptr<NTRIPCasterVersions> casterVersions = {});
-    /// Sends @a bytes after the request. False unless isConnected() and the socket accepted every byte; the owner
-    /// decides how to report it.
+    /// False unless the socket accepted every byte.
     bool write(const QByteArray& bytes);
-    /// The connection is open and the request has been sent on it, so the caster reads what is written from now on
-    /// as following the request.
     bool isConnected() const;
 
     /// An error status arrived and its body is still being read.
@@ -109,6 +106,8 @@ signals:
     void certificatePinned(const QString& pin);
     /// The caster accepted the request; its body follows.
     void responseStarted();
+    /// Incoming bytes including HTTP headers and framing, before decoding.
+    void dataReceived(qint64 bytes);
     /// Body bytes, with the scheduler time at which the bytes carrying them arrived.
     void bodyReceived(const QByteArray& body, qint64 receivedAtMs);
     /// A socket, TLS or HTTP failure, including an error status with the caster's explanation.

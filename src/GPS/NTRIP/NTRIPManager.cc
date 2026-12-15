@@ -76,6 +76,7 @@ NTRIPManager::NTRIPManager(QObject* parent, RuntimeScheduler* scheduler, const D
     : QObject(parent)
     , _scheduler(RuntimeScheduler::orDefault(scheduler, this))
     , _settingsDebounceTask(_scheduler, this)
+    , _vehicleHoldTask(_scheduler, this)
     , _reconnectTask(_scheduler, this)
     , _ggaReporter(this, _scheduler)
     // The display agrees with routing, which stops using a stream after the same age.
@@ -111,7 +112,7 @@ NTRIPManager::NTRIPManager(QObject* parent, RuntimeScheduler* scheduler, const D
                 return;
             }
             _waitingForNetwork = false;
-            _dispatch(Event::ReconnectDue);
+            _dispatch(_shouldWaitForVehicle() ? Event::NoVehicle : Event::ReconnectDue);
             _publish();
         });
     }
@@ -171,6 +172,7 @@ void NTRIPManager::setConfiguration(const Configuration& configuration)
     const bool ggaChanged = configuration.gga != _configuration.gga;
     const bool failoverChanged = configuration.failover != _configuration.failover || configuration.savedCasters != _configuration.savedCasters;
     const bool streamChanged = configuration.enabled != _configuration.enabled || configuration.connection != _configuration.connection;
+    const bool policyChanged = configuration.dataCapMB != _configuration.dataCapMB || configuration.requireVehicle != _configuration.requireVehicle;
     const bool filterChanged = configuration.filter != _configuration.filter;
     const bool versionsChanged = configuration.version1Casters != _configuration.version1Casters;
     _configuration = configuration;
@@ -192,7 +194,14 @@ void NTRIPManager::setConfiguration(const Configuration& configuration)
     if (_initialized && ggaChanged) {
         _ggaReporter.configure(configuration.gga);
     }
-    if (_initialized && (streamChanged || (failoverChanged && _savedCaster))) {
+    const bool reconfigure = streamChanged || (failoverChanged && _savedCaster);
+    _reconfigureStream |= reconfigure;
+    if (_initialized && (reconfigure || policyChanged)) {
+        if (_connectionStatus == ConnectionStatus::Reconnecting && (reconfigure || _dataCapReached())) {
+            // Do not retry a removed profile or a disabled connection during the debounce interval.
+            _cancelReconnect();
+            _reconfigureStream = true;
+        }
         _settingsDebounceTask.schedule(SETTINGS_DEBOUNCE, [this]() { _applyConfiguration(); });
     }
     if (pinForgotten) {
@@ -221,6 +230,8 @@ void NTRIPManager::retryNTRIP()
     if (_shutdown || _connectionStatus != ConnectionStatus::Error) {
         return;
     }
+    _linkBytes = 0;
+    _stoppedAtCap = false;
     _configuration.enabled = true;
     _start();
     emit enableRequested();
@@ -254,16 +265,18 @@ void NTRIPManager::_start()
         return;
     }
     _settingsDebounceTask.cancel();
+    _reconfigureStream = false;
     _useEnteredCaster();
     _cancelReconnect();
     _reconnectBackoff.reset();
-    _dispatch(Event::StartRequested);
+    _dispatch(_shouldWaitForVehicle() ? Event::NoVehicle : Event::StartRequested);
     _publish();
 }
 
 void NTRIPManager::_stop()
 {
     _settingsDebounceTask.cancel();
+    _reconfigureStream = false;
     _useEnteredCaster();
     _cancelReconnect();
     _dispatch(Event::StopRequested);
@@ -276,6 +289,7 @@ void NTRIPManager::_publish()
     if (std::exchange(_notified.status, _connectionStatus) != _connectionStatus) {
         emit connectionStatusChanged();
     }
+    _publishUsage();
     if (const QString mountpoint = streamMountpoint(); std::exchange(_notified.streamMountpoint, mountpoint) != mountpoint) {
         emit streamMountpointChanged();
     }
@@ -327,6 +341,16 @@ bool NTRIPManager::_dispatch(Event ev, const QString& detail, std::chrono::milli
         {CS::Reconnecting, Event::StopRequested, CS::Disconnected},
         {CS::Reconnecting, Event::StartRequested, CS::Connecting},
 
+        {CS::Disconnected, Event::NoVehicle, CS::Reconnecting},
+        {CS::Error, Event::NoVehicle, CS::Reconnecting},
+        {CS::Connecting, Event::NoVehicle, CS::Reconnecting},
+        {CS::Connected, Event::NoVehicle, CS::Reconnecting},
+        {CS::Reconnecting, Event::NoVehicle, CS::Reconnecting},
+
+        {CS::Connecting, Event::DataCapReached, CS::Error},
+        {CS::Connected, Event::DataCapReached, CS::Error},
+        {CS::Reconnecting, Event::DataCapReached, CS::Error},
+
         // Error: user-visible fault. User retry or stop both resolve it.
         {CS::Error, Event::StartRequested, CS::Connecting},
         {CS::Error, Event::StopRequested, CS::Disconnected},
@@ -334,6 +358,10 @@ bool NTRIPManager::_dispatch(Event ev, const QString& detail, std::chrono::milli
 
     for (const auto& row : kTransitions) {
         if (row.from == _connectionStatus && row.event == ev) {
+            // Automatic failover continues the same outage even when it changes the endpoint.
+            if (ev == Event::ReconnectDue && _correctionSource) {
+                _correctionSource->markInterrupted();
+            }
             _enterState(row.to, detail, retryAfter);
             return true;
         }
@@ -385,9 +413,12 @@ void NTRIPManager::_onEnterState(ConnectionStatus to, std::chrono::milliseconds 
     case ConnectionStatus::Disconnected:
     case ConnectionStatus::Error:
         _cancelReconnect();
+        _vehicleHoldTask.cancel();
         _stopStreaming();
         _runningConnection = {};
         if (to == ConnectionStatus::Disconnected) {
+            _linkBytes = 0;
+            _stoppedAtCap = false;
             _correctionSource.reset();
         }
         break;
@@ -428,6 +459,10 @@ void NTRIPManager::_stopStreaming()
 
 void NTRIPManager::_scheduleReconnect(std::chrono::milliseconds retryAfter)
 {
+    if (_shouldWaitForVehicle()) {
+        _waitForVehicle();
+        return;
+    }
     if (_shouldWaitForNetwork()) {
         _waitForNetwork();
         return;
@@ -440,7 +475,9 @@ void NTRIPManager::_scheduleReconnect(std::chrono::milliseconds retryAfter)
     const ExponentialBackoff beforeAttempt = _reconnectBackoff;
     const auto backoff = _reconnectBackoff.next(retryAfter);
     _reconnectTask.schedule(backoff, [this, beforeAttempt]() {
-        if (_shouldWaitForNetwork()) {
+        if (_shouldWaitForVehicle()) {
+            _waitForVehicle();
+        } else if (_shouldWaitForNetwork()) {
             // The attempt never ran, so the next one keeps its delay.
             _reconnectBackoff = beforeAttempt;
             _waitForNetwork();
@@ -454,7 +491,91 @@ void NTRIPManager::_scheduleReconnect(std::chrono::milliseconds retryAfter)
 void NTRIPManager::_cancelReconnect()
 {
     _reconnectTask.cancel();
+    _waitingForVehicle = false;
     _waitingForNetwork = false;
+}
+
+bool NTRIPManager::_dataCapReached() const
+{
+    return _configuration.dataCapMB && _linkBytes >= _configuration.dataCapMB * BYTES_PER_MB;
+}
+
+QString NTRIPManager::dataUsage() const
+{
+    if (!_configuration.dataCapMB || _connectionStatus == ConnectionStatus::Disconnected) {
+        return {};
+    }
+    // Round down so a stream still under the limit cannot appear to have reached it.
+    const double used = static_cast<double>(_linkBytes / (BYTES_PER_MB / 100)) / 100.0;
+    return tr("%1 of %2 MB").arg(used, 0, 'f', 2).arg(_configuration.dataCapMB);
+}
+
+void NTRIPManager::_publishUsage()
+{
+    if (const QString usage = dataUsage(); std::exchange(_notified.dataUsage, usage) != usage) {
+        emit dataUsageChanged();
+    }
+}
+
+void NTRIPManager::_stopAtDataCap()
+{
+    const QString message = tr("Stopped at the data limit of %1 MB").arg(_configuration.dataCapMB);
+    if (_stoppedAtCap) {
+        _statusMessage = message;
+        return;
+    }
+    qCWarning(NTRIPManagerLog) << "NTRIP stopped at the data limit of" << _configuration.dataCapMB << "MB";
+    _stoppedAtCap = true;
+    _dispatch(Event::DataCapReached, message);
+}
+
+void NTRIPManager::_onDataReceived(qint64 bytes)
+{
+    if (bytes <= 0) {
+        return;
+    }
+    const quint64 previous = _linkBytes;
+    _linkBytes += static_cast<quint64>(bytes);
+    if (_dataCapReached()) {
+        _stopAtDataCap();
+        _publish();
+    } else if (_configuration.dataCapMB && previous / (BYTES_PER_MB / 100) != _linkBytes / (BYTES_PER_MB / 100)) {
+        _publishUsage();
+    }
+}
+
+void NTRIPManager::_waitForVehicle()
+{
+    _cancelReconnect();
+    _vehicleHoldTask.cancel();
+    _waitingForVehicle = true;
+    _reconnectBackoff.reset();
+    _useEnteredCaster();
+    _runningConnection = {};
+    _correctionSource.reset();
+    _statusMessage = tr("Waiting for a vehicle");
+}
+
+void NTRIPManager::setVehicleConnected(bool connected)
+{
+    if (_shutdown || std::exchange(_vehicleConnected, connected) == connected) {
+        return;
+    }
+    if (connected) {
+        _vehicleHoldTask.cancel();
+        if (_waitingForVehicle && _isEnabled() && !_dataCapReached()) {
+            _dispatch(Event::ReconnectDue);
+            _publish();
+        }
+    } else if (_configuration.requireVehicle && _connectionStatus != ConnectionStatus::Disconnected && _connectionStatus != ConnectionStatus::Error) {
+        // Keep a working stream through a short loss, without opening a new one for an absent vehicle.
+        _vehicleHoldTask.schedule(VEHICLE_HOLD, [this]() {
+            if (_shouldWaitForVehicle() && !_waitingForVehicle) {
+                _dispatch(Event::NoVehicle);
+                _publish();
+            }
+        });
+    }
 }
 
 bool NTRIPManager::_shouldWaitForNetwork() const
@@ -502,7 +623,7 @@ void NTRIPManager::_openSession()
     qCDebug(NTRIPManagerLog) << "Starting NTRIP transport: host=" << connection.host << " port=" << connection.port << " mount=" << connection.mountpoint;
 
     // Replace the generic "Connecting..." with a host-specific message.
-    _statusMessage = tr("Connecting to %1:%2...").arg(connection.host).arg(connection.port);
+    _statusMessage = tr("Connecting to %1:%2...").arg(connection.host, QString::number(connection.port));
 
     if (connection != _runningConnection) {
         _streamServed = false;
@@ -551,6 +672,13 @@ void NTRIPManager::_openSession()
         Qt::QueuedConnection);
 
     connect(transport, &NTRIPTransport::certificatePinned, this, &NTRIPManager::_onCertificatePinned);
+
+    // Stop at the read crossing the limit, before the session can read more buffered data.
+    connect(transport, &NTRIPTransport::dataReceived, this, [this, isCurrent](qint64 bytes) {
+        if (isCurrent()) {
+            _onDataReceived(bytes);
+        }
+    });
 
     transport->start();
     qCDebug(NTRIPManagerLog) << "NTRIP transport started";
@@ -718,17 +846,25 @@ void NTRIPManager::_applyConfiguration()
     if (_shutdown) {
         return;
     }
-    const Configuration& newConfig = _configuration;
+    const bool reconfigure = std::exchange(_reconfigureStream, false);
+    if (!_configuration.requireVehicle) {
+        _vehicleHoldTask.cancel();
+    }
     const bool isActive = (_connectionStatus == ConnectionStatus::Connecting || _connectionStatus == ConnectionStatus::Connected);
 
     if (!_isEnabled()) {
         _reconnectBackoff.reset();
         _stop();
-    } else if (!isActive) {
-        // Disconnected / Error / Reconnecting: start fresh. The connecting
-        // path re-reads settings, so the new values take effect there.
+    } else if (_dataCapReached()) {
+        if (_stoppedAtCap || _connectionStatus != ConnectionStatus::Error) {
+            _stopAtDataCap();
+        }
+    } else if (!isActive && (reconfigure || _stoppedAtCap || _waitingForVehicle || _connectionStatus == ConnectionStatus::Disconnected)) {
+        _stoppedAtCap = false;
         _start();
-    } else if (_savedCaster || newConfig.connection != _runningConnection) {
+    } else if (_shouldWaitForVehicle() && (isActive || _connectionStatus == ConnectionStatus::Reconnecting) && (reconfigure || !_vehicleHoldTask.active())) {
+        _dispatch(Event::NoVehicle);
+    } else if (isActive && reconfigure && (_savedCaster || _configuration.connection != _runningConnection)) {
         _useEnteredCaster();
         _reconnectBackoff.reset();
         qCDebug(NTRIPManagerLog) << "NTRIP transport-affecting setting changed, reconnecting";

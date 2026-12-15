@@ -35,52 +35,72 @@ Check **Vehicle fix** to confirm that a vehicle has regained an RTK fix.
 The base position and distance clear when the stream changes or goes stale.
 The toolbar GNSS indicator also offers **Connect** once an NTRIP server is configured.
 
-## NTRIP Connection
+## NTRIP connection
 
-Shows the NTRIP connection state with message and byte counters, the age of the last correction, and a Connect/Disconnect button.
+Select **Connect** to start receiving corrections from the configured caster.
+The panel shows the current mount point, message and byte counters, and the age of the last correction.
+Select **Disconnect** to stop streaming and edit the server settings.
 
-## NTRIP Server
+## NTRIP server
 
-- **Host address** — NTRIP caster hostname or IP
-- **Server port** — NTRIP caster port (default: 2101)
-- **Username** — NTRIP account username
-- **Password** — NTRIP account password (with show/hide toggle)
-- **Use TLS encryption** — connect with TLS 1.2 or later
-- **Accept self-signed TLS certificates** — accept a caster whose certificate is self-signed. The first successful connection records that certificate; a later connection that presents a different one fails, reporting that the caster's certificate changed. Turning the option off forgets the recorded certificate. Certificates signed by a trusted authority are never recorded.
+| Setting | What to enter or select |
+| --- | --- |
+| **Host address** | Caster hostname or IP address |
+| **Server port** | Caster port (default 2101) |
+| **Username** and **Password** | Your account details if the caster requires a login |
+| **Use TLS encryption** | Enable TLS when the caster supports it to protect your login and position reports. |
+| **Accept self-signed certificates** | Enable this for a trusted caster that uses a self-signed certificate. QGC saves the first certificate and rejects a different one on later connections. Turn this option off to forget the certificate. |
+| **Connect only with a vehicle** | Wait for a live vehicle before streaming. QGC keeps the stream open for 10 seconds after the last vehicle disconnects so a brief interruption can recover. |
+| **Data limit** | Stop the stream after downloading a specified number of MB. Enter 0 for unlimited use. |
+
+### Data limits
+
+By default, QGC can stream without a vehicle and has no data limit.
+With a limit set, **Session download** tracks incoming data across reconnects, backup casters, and waits for a vehicle.
+One MB is 1,000,000 bytes. QGC counts HTTP headers, framing, and rejected data.
+The count excludes browsing, outgoing GGA reports, and network overhead.
+QGC stops on the read that reaches the limit, so the amount received can exceed it slightly.
+
+Select **Retry**, disconnect and reconnect manually, or restart QGC to reset the count.
+Raising or removing a reached limit resumes the stream with the existing count.
+
+### Caster compatibility
 
 QGC starts with NTRIP v2. If the caster closes the connection without answering, QGC tries once with a v1 request using the same TLS and login settings.
-QGC remembers the last 16 casters that accepted v1 across restarts, for both browsing and streaming.
+QGC remembers the last 16 casters that accepted v1 across restarts. This applies to both browsing and streaming.
 If a caster refuses a v1 request, the next connection starts with v2 again.
 
 ## NTRIP Mountpoint
 
-- **Mount Point** — the NTRIP mountpoint to connect to
-- **Browse** — fetch the caster’s mountpoints. Enter part of a name or description to filter the list.
-
-QGC sorts mountpoints by distance from the active vehicle, or from the ground station when the vehicle position is unavailable.
+Enter a stream name in **Mount Point** or select **Browse** to fetch the caster’s list.
+Type part of a name or description to filter it.
+QGC sorts the list by distance from the active vehicle, or from the ground station when the vehicle position is unavailable.
 Without either position, QGC keeps the caster’s order.
-Each entry shows the details the caster provides, including carrier frequencies, navigation systems, bitrate, login and position requirements, and message IDs with intervals in seconds.
-QGC warns about incompatible formats and unsupported Digest authentication. You can still select a mountpoint if the caster’s listing is out of date.
 
-QGroundControl stops retrying if the caster redirects the request or cannot find the mountpoint.
-If the mountpoint previously delivered corrections, QGroundControl retries it in case it is temporarily offline.
+Each entry shows the details the caster provides, including carrier frequencies, navigation systems, bit rate, login and position requirements, and message IDs with intervals in seconds.
+QGC warns about incompatible formats and unsupported Digest authentication.
+You can still select a stream if the listing is out of date.
 
-## Saved Casters
+QGC stops retrying if the caster redirects the request or cannot find the requested stream.
+If the stream previously delivered corrections, QGC retries it in case it is temporarily offline.
 
-Enter a server and mountpoint, give the profile a name, and select **Save Caster**.
+## Saved casters
+
+Enter a server and mount point, give the profile a name, and select **Save Caster**.
 QGC stores up to 20 profiles in the order you first saved them. Reusing a name updates the profile in place.
-Profiles include the login, password, TLS options and any certificate trusted for that server and port. Protect your local settings and backups accordingly.
+Profiles include the username, password, TLS options, and any certificate pin for that server and port.
+Protect your local settings and backups accordingly.
 
-Disconnect before selecting **Use Caster** to copy a profile into the server and mountpoint fields.
+Disconnect before selecting **Use Caster** to copy a profile into the server and mount point fields.
 **Delete Caster** removes the profile and leaves the current fields unchanged.
 
 Enable **Fall back to saved casters** to try the next profile after three consecutive temporary failures without a valid correction.
-QGC tries saved profiles in order, then returns to the primary caster. It stays on a working backup and displays its name and mountpoint.
+QGC tries saved profiles in order, then returns to the primary caster. It stays on a working backup and displays its name and mount point.
 The primary fields stay unchanged. Disconnect and reconnect to try the primary caster again.
 
 QGC skips incomplete profiles and profiles that allow a self-signed certificate without a saved pin.
 To use such a caster as a backup, connect to it first and save the profile again after trusting its certificate.
-If the primary caster rejects your login, QGC stops so you can correct it. A backup that rejects your login is skipped for the rest of the session.
+If the primary caster rejects your login, QGC stops so you can correct it. QGC skips a backup that rejects your login for the rest of the session.
 
 ## GGA Position Reporting
 

@@ -27,7 +27,28 @@ class NTRIPManagerTest : public UnitTest
     /// Fails the attempt in progress @a times, each followed by the next attempt. False unless each was made.
     bool _failAttempts(NTRIPManager& manager, ManualScheduler& scheduler, QPointer<GPSTest::MockNTRIPTransport>& latest, int times);
 
+    void _receiveToTheLimit(GPSTest::MockNTRIPTransport* transport, qint64 bytes);
+
 private slots:
+    // Connecting only while a vehicle is connected.
+    void _vehicleGateWaitsForAVehicle();
+    void _vehicleGateHoldsThroughAShortLoss();
+    void _vehicleGateFollowsTheOption();
+    void _vehicleGateWaitsInsteadOfRetrying();
+
+    // Ending the connection at a data limit.
+    void _dataCapEndsTheConnection();
+    void _dataCapCountsOneRunOfTheConnection();
+    void _dataCapEndsWithConnectOrAHigherCap_data();
+    void _dataCapEndsWithConnectOrAHigherCap();
+    void _dataCapLoweredBelowTheCount();
+    void _correctionLossDuringFailover();
+    void _removedBackupCannotStartDuringDebounce();
+    void _limitEditedDuringBackoff();
+    void _dataCapAcrossFailover();
+    void _dataCapStopsSocketReads();
+    void _vehicleLostDuringBackoff();
+
     // Failover to the saved casters.
     void _failoverGoesOnAfterThreeFailures_data();
     void _failoverGoesOnAfterThreeFailures();

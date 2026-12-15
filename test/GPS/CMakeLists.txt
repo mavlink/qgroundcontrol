@@ -76,7 +76,7 @@ set(_qgc_gps_suites
     Receiver/GPSReceiverTest
 )
 qgc_add_gps_suites(Unit ${_qgc_gps_suites})
-qgc_add_gps_suites("Integration;Vehicle" Corrections/RTCMMAVLinkVehicleTest)
+qgc_add_gps_suites("Integration;Vehicle" Corrections/RTCMMAVLinkVehicleTest NTRIP/NTRIPConnectedVehiclesTest)
 
 add_subdirectory(Core)
 add_subdirectory(NTRIP/HTTP/Fuzz)

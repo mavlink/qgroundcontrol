@@ -41,7 +41,7 @@
         {
             "name": "ntripMountpoint",
             "shortDesc": "Mount Point",
-            "longDesc": "NTRIP mount point. Leave blank for RTCM over TCP",
+            "longDesc": "Enter the stream name or use Browse to select a mount point before connecting.",
             "type": "string",
             "default": "",
             "label": "Mount Point"
@@ -58,7 +58,7 @@
         {
             "name": "ntripUseTls",
             "shortDesc": "Use TLS encryption",
-            "longDesc": "Connect using TLS/SSL encryption (required for some SPARTN casters on port 2102)",
+            "longDesc": "Use TLS to encrypt the connection to the caster, including credentials and position reports.",
             "type": "bool",
             "default": false,
             "label": "Use TLS encryption"
@@ -120,6 +120,25 @@
             "type": "bool",
             "default": false,
             "label": "Fall back to saved casters"
+        },
+        {
+            "name": "ntripRequireVehicle",
+            "shortDesc": "Connect only while a vehicle is connected",
+            "longDesc": "Start streaming when a vehicle connects. Pause 10 seconds after the last vehicle disconnects.",
+            "type": "bool",
+            "default": false,
+            "label": "Connect only with a vehicle"
+        },
+        {
+            "name": "ntripDataCapMB",
+            "shortDesc": "Stop after downloading this many MB. Enter 0 for unlimited use.",
+            "longDesc": "End the NTRIP connection once this many megabytes have arrived from the caster since it was connected, across reconnects. 0 sets no limit. The count starts again with Connect or Retry and is not kept when the application is closed.",
+            "type": "uint32",
+            "default": 0,
+            "min": 0,
+            "max": 1000000,
+            "units": "MB",
+            "label": "Data limit"
         }
     ]
 }

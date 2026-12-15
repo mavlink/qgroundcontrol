@@ -1451,6 +1451,8 @@ class TestRealPageDefinitions:
         assert "gpsCorrectionSettings.userVisible" in qml
         # The generated NTRIP groups hide with the NTRIP settings group, as its hand-written panels do.
         assert qml.count("(QGroundControl.settingsManager.ntripSettings.userVisible)") == 3
+        assert "ntripSettings.ntripRequireVehicle" in qml
+        assert "ntripSettings.ntripDataCapMB" in qml
         assert "NTRIPPasswordField" in qml
         assert "correctionSourceInstance" not in qml
         assert "injectLocalReceiver" not in qml

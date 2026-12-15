@@ -70,6 +70,7 @@ class NTRIPManager : public QObject
     Q_PROPERTY(QString          streamMountpoint     READ streamMountpoint     NOTIFY streamMountpointChanged   FINAL)
     Q_PROPERTY(QString          securityWarning      READ securityWarning      NOTIFY securityWarningChanged    FINAL)
     Q_PROPERTY(QString          ggaSource            READ ggaSource            NOTIFY ggaSourceChanged          FINAL)
+    Q_PROPERTY(QString          dataUsage            READ dataUsage            NOTIFY dataUsageChanged          FINAL)
     Q_PROPERTY(QString          messageFilterError   READ messageFilterError   NOTIFY messageFilterErrorChanged FINAL)
     // clang-format on
 
@@ -99,6 +100,8 @@ public:
         TransportFatalError,  ///< NTRIPTransport emitted a non-retryable error.
         ReconnectDue,         ///< The reconnect delay elapsed or the network returned.
         ReconnectGaveUp,      ///< The reconnect attempt ceiling was reached.
+        NoVehicle,            ///< Vehicle-only streaming has no connected vehicle.
+        DataCapReached,       ///< Reached the configured stream download limit.
         HotReconfigure,       ///< Transport-affecting setting changed while connected; reconnect in place.
     };
     Q_ENUM(Event)
@@ -120,6 +123,8 @@ public:
         QString version1Casters = {};
         bool failover = false;
         QList<SavedCaster> savedCasters = {};
+        bool requireVehicle = false;
+        quint32 dataCapMB = 0;  ///< Incoming bytes per run in decimal megabytes. Zero disables the limit.
         bool operator==(const Configuration&) const = default;
     };
 
@@ -146,6 +151,10 @@ public:
     QString securityWarning() const;
 
     QString ggaSource() const { return _ggaReporter.currentSource(); }
+
+    /// Reports whether any vehicle is connected, independently of the active GGA source.
+    void setVehicleConnected(bool connected);
+    QString dataUsage() const;
 
     QString messageFilterError() const { return _messageFilterError; }
 
@@ -176,6 +185,7 @@ signals:
     void statusMessageChanged();
     void securityWarningChanged();
     void ggaSourceChanged();
+    void dataUsageChanged();
     void messageFilterErrorChanged();
     /// Retrying after an error turns the saved connection on.
     void enableRequested();
@@ -190,6 +200,7 @@ private:
         ConnectionStatus status = ConnectionStatus::Disconnected;
         QString message;
         QString streamMountpoint;
+        QString dataUsage;
         QString securityWarning;
     };
 
@@ -235,6 +246,15 @@ private:
     bool _goToNextCaster();
     void _useEnteredCaster();
 
+    static constexpr std::chrono::seconds VEHICLE_HOLD{10};
+    bool _shouldWaitForVehicle() const { return _configuration.requireVehicle && !_vehicleConnected; }
+    void _waitForVehicle();
+    static constexpr quint64 BYTES_PER_MB = 1'000'000;
+    bool _dataCapReached() const;
+    void _stopAtDataCap();
+    void _onDataReceived(qint64 bytes);
+    void _publishUsage();
+
     bool _shouldWaitForNetwork() const;
     bool _casterIsLoopback() const;
     void _waitForNetwork();
@@ -254,6 +274,7 @@ private:
 
     RuntimeScheduler* const _scheduler;
     ScheduledTask _settingsDebounceTask;
+    ScheduledTask _vehicleHoldTask;
     ScheduledTask _reconnectTask;
     NTRIPGgaReporter _ggaReporter;
     NTRIPConnectionStats _stats;
@@ -285,6 +306,11 @@ private:
     QStringList _castersLeftOut;
     int _casterFailures = 0;
     bool _streamServed = false;
+    quint64 _linkBytes = 0;
+    bool _vehicleConnected = false;
+    bool _waitingForVehicle = false;
+    bool _stoppedAtCap = false;
+    bool _reconfigureStream = false;
     bool _waitingForNetwork = false;
     bool _initialized = false;
     bool _shutdown = false;

@@ -5,17 +5,36 @@
 
 #include "GPSProtocolMath.h"
 #include "GPSSourceHealth.h"
+#include "LinkInterface.h"
 #include "MAVLinkLib.h"
 #include "MonotonicClock.h"
 #include "MultiVehicleManager.h"
 #include "NTRIPGgaReporter.h"
 #include "NTRIPManager.h"
+#include "QmlObjectListModel.h"
 #include "RuntimeScheduler.h"
 #include "Vehicle.h"
 #include "VehicleGPSFactGroup.h"
 #include "VehicleLinkManager.h"
 
 namespace {
+
+bool anyVehicleConnected()
+{
+    const auto* const manager = MultiVehicleManager::instance();
+    auto* const vehicles = manager ? manager->vehicles() : nullptr;
+    for (int i = 0; vehicles && i < vehicles->count(); ++i) {
+        auto* vehicle = vehicles->value<Vehicle*>(i);
+        const auto* links = vehicle ? vehicle->vehicleLinkManager() : nullptr;
+        if (links && !vehicle->isOfflineEditingVehicle() && !links->communicationLost()) {
+            const auto link = links->primaryLink().lock();
+            if (link && link->isConnected() && !link->isLogReplay()) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
 
 bool activeVehicleConnected()
 {
@@ -79,6 +98,22 @@ void NTRIPVehicleGgaSource::attach(NTRIPManager* ntrip)
     ntrip->setGgaPositionProvider(Source::VehicleEKF, gated(&NTRIPVehicleGgaSource::estimateObservation));
 
     if (auto* vehicles = MultiVehicleManager::instance()) {
+        const auto update = [ntrip]() { ntrip->setVehicleConnected(anyVehicleConnected()); };
+        const auto watch = [ntrip, update](Vehicle* vehicle) {
+            if (auto* links = vehicle ? vehicle->vehicleLinkManager() : nullptr) {
+                connect(links, &VehicleLinkManager::communicationLostChanged, ntrip, update);
+                connect(links, &VehicleLinkManager::primaryLinkChanged, ntrip, update);
+            }
+        };
+        connect(vehicles, &MultiVehicleManager::vehicleAdded, ntrip, [watch, update](Vehicle* vehicle) {
+            watch(vehicle);
+            update();
+        });
+        connect(vehicles, &MultiVehicleManager::vehicleRemoved, ntrip, update);
+        for (int i = 0; i < vehicles->vehicles()->count(); ++i) {
+            watch(vehicles->vehicles()->value<Vehicle*>(i));
+        }
+        update();
         (void) connect(vehicles, &MultiVehicleManager::activeVehicleChanged, this, &NTRIPVehicleGgaSource::setVehicle);
         setVehicle(vehicles->activeVehicle());
     }

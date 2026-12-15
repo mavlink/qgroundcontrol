@@ -74,6 +74,8 @@ NTRIPConfig ntripFromSettings(NTRIPSettings* settings, FactReader& read)
     configuration.gga.source = static_cast<NTRIPGgaReporter::PositionSource>(read(settings->ntripGgaPositionSource()).toInt());
     configuration.gga.interval = std::chrono::seconds(read(settings->ntripGgaIntervalSec()).toUInt());
     configuration.version1Casters = read(settings->ntripVersion1Casters()).toString();
+    configuration.requireVehicle = read(settings->ntripRequireVehicle()).toBool();
+    configuration.dataCapMB = read(settings->ntripDataCapMB()).toUInt();
     configuration.failover = read(settings->ntripFailoverEnabled()).toBool();
     // Read to be watched: the settings have parsed the stored list by the time a change reaches this binding.
     (void) read(settings->ntripSavedCasters());
