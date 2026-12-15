@@ -11,6 +11,20 @@ The receiver status shows the connection, the receiver's fix and satellites, and
 An identified receiver family or output protocol is shown as _Detected_.
 The **Antenna** is shown as _OK_, _Open_ or _Short_ when the receiver supervises its antenna and reports it (u-blox MON-RF or MON-HW, also from a passive receiver); an open or shorted antenna turns the GNSS indicator orange, as jamming does.
 
+### Satellite signals
+
+In the GNSS indicator or the receiver settings, **Used / In view** shows how many satellites each receiver uses for its fix and how many it sees in each constellation.
+A dash means the receiver did not report that count.
+The base and the separate position receiver each show their own satellites.
+
+Choose **Show signals** to inspect individual satellites when the receiver supplies details.
+
+- The sky plot shows north at the top and east on the right. The outer circle is the horizon, the inner rings mark 30° and 60° elevation, and the center is directly overhead.
+- Each bar shows the strongest reported signal for that satellite in dB-Hz. The signal list includes satellites below the horizon and those without a reported direction. The sky plot omits both.
+- Filled symbols mark satellites used in the fix. Select a bar or sky marker to see the satellite's constellation, number, signal, azimuth, elevation, and use. Select it again to clear the selection.
+
+If a receiver reports totals without individual satellite details, the status shows the totals and hides **Show signals**.
+
 ## GNSS Receiver {#receiver}
 
 The settings are:

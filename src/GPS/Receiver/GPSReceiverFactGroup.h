@@ -10,8 +10,8 @@
 #include "GPSReceiverConfig.h"
 #include "GPSReceiverReports.h"
 
-/// The local receiver's status as Facts. Raw values notify when written. QML receives survey updates with the
-/// report and other telemetry at most once a second. telemetryAvailable follows whether configuration finished.
+/// The local receiver's status as Facts. Raw values notify when written. QML receives survey and sky updates with
+/// their reports and other telemetry at most once a second. telemetryAvailable follows whether configuration finished.
 class GPSReceiverFactGroup : public FactGroup
 {
     Q_OBJECT
@@ -38,6 +38,9 @@ class GPSReceiverFactGroup : public FactGroup
     Q_PROPERTY(bool currentBasePositionSaved   READ currentBasePositionSaved   NOTIFY currentBasePositionChanged FINAL)
     Q_PROPERTY(bool basePositionSaveFailed     READ basePositionSaveFailed     NOTIFY currentBasePositionChanged FINAL)
     Q_PROPERTY(bool receiverWarning            READ receiverWarning            NOTIFY receiverWarningChanged     FINAL)
+
+    Q_PROPERTY(QList<GPSConstellationCount> constellations READ constellations NOTIFY constellationsChanged FINAL)
+    Q_PROPERTY(QList<GPSSatellite>          satellites     READ satellites     NOTIFY satellitesChanged     FINAL)
     // clang-format on
 
     friend class GPSReceiver;
@@ -59,6 +62,10 @@ public:
     Fact* numSatellites() { return &_numSatellitesFact; }
 
     Fact* numSatellitesUsed() { return &_numSatellitesUsedFact; }
+
+    const QList<GPSConstellationCount>& constellations() const { return _constellations; }
+
+    const QList<GPSSatellite>& satellites() const { return _satellites; }
 
     Fact* fixType() { return &_fixTypeFact; }
 
@@ -86,6 +93,8 @@ public:
 signals:
     void currentBasePositionChanged();
     void receiverWarningChanged();
+    void constellationsChanged();
+    void satellitesChanged();
 
 private:
     /// Starts with no receiver: every Fact at its metadata default.
@@ -93,7 +102,8 @@ private:
 
     // Written by GPSReceiver.
     void _setSurvey(const GPSSurveyReport& report);
-    void _setSatellites(int inView, int used);
+    void _setSatellites(const GPSSatelliteReport& report);
+    void _setSatelliteDetails(quint64 generation, const GPSSatelliteReport& report);
     void _setSolution(GPSFixQuality fixType, const GPSIntegrityReport& integrity);
     /// Immediately retire the fix, satellites and integrity of a stale or replaced input.
     void _clearSolution();
@@ -118,6 +128,8 @@ private:
     };
 
     std::optional<GPSBaseStationConfig::Fixed> _currentBasePosition;
+    QList<GPSConstellationCount> _constellations;
+    QList<GPSSatellite> _satellites;
     QGeoCoordinate _surveyPosition;
     SaveState _saveState = SaveState::Unsaved;
     bool _receiverWarning = false;

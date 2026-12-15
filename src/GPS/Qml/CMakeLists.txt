@@ -20,6 +20,7 @@ qt_add_qml_module(
         CorrectionsVehicles.qml
         GcsPositionStatus.qml
         GPSBaseSites.qml
+        GPSConstellationPalette.qml
         GPSFactComboField.qml
         GPSFactField.qml
         GPSFactSwitchField.qml
@@ -34,7 +35,10 @@ qt_add_qml_module(
         GPSReceiverSettings.qml
         GPSReceiverStatus.qml
         GPSReceiverSurveyProgress.qml
+        GPSSatelliteCharts.qml
+        GPSSatelliteView.qml
         GPSSiteSaveButton.qml
+        GPSSkyPlot.qml
         GPSWrappingRow.qml
         NTRIPConnectionStatus.qml
         NTRIPMountpointBrowser.qml

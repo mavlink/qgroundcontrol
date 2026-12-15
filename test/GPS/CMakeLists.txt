@@ -73,6 +73,7 @@ set(_qgc_gps_suites
     Qml/GPSIndicatorTest
     Qml/GPSPositionReceiverTest
     Qml/GPSReceiverSettingsTest
+    Qml/GPSSatelliteViewTest
     Qml/NTRIPMountpointBrowserTest
     Qml/NTRIPSavedCastersTest
     Receiver/GPSBaseStationSettingsTest
