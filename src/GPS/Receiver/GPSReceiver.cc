@@ -210,9 +210,14 @@ QObject* GPSReceiver::bluetoothDiscovery()
     return _bluetooth->discovery();
 }
 
+bool GPSReceiver::validBluetoothAddress(const QString& address) const
+{
+    return GPSReceiverBluetooth::validAddress(address);
+}
+
 bool GPSReceiver::bluetoothReady() const
 {
-    return bluetoothSupported() && GPSReceiverBluetooth::validAddress(_configuration.bluetoothAddress);
+    return bluetoothSupported() && validBluetoothAddress(_configuration.bluetoothAddress);
 }
 
 bool GPSReceiver::connectionSupported() const
@@ -692,8 +697,9 @@ bool GPSReceiver::connectBluetooth(GPSType type, GPSReceiverConnectionOptions op
         return false;
     }
     const QString source = bluetoothReceiverSource(address);
-    if (_otherReceiverUses({}, source)) {
-        _setError(tr("Choose a different device or network port for each GNSS receiver."));
+    const QString endpoint = name.isEmpty() ? address : QStringLiteral("%1 (%2)").arg(name, address);
+    // A rejected configuration must never reserve the device, even until the next event loop turn.
+    if (!_validatedConfig(type, source, GPSTransport::BRIDGE_BAUDRATE, options, endpoint)) {
         return false;
     }
     auto factory = _bluetooth->transportFactory(address, name);
@@ -701,7 +707,6 @@ bool GPSReceiver::connectBluetooth(GPSType type, GPSReceiverConnectionOptions op
         _setError(tr("The Bluetooth device is in use. Disconnect the other link or GNSS receiver first."));
         return false;
     }
-    const QString endpoint = name.isEmpty() ? address : QStringLiteral("%1 (%2)").arg(name, address);
     return _connectReceiver(type, std::move(factory), source, GPSTransport::BRIDGE_BAUDRATE, options, endpoint);
 }
 
@@ -1015,39 +1020,49 @@ GPSReceiverMemory GPSReceiver::_memory(bool passive, const QString& sourceInstan
     return {source.isEmpty() ? sourceInstance : source, passive};
 }
 
-bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate,
-                                   GPSReceiverConnectionOptions options, const QString& endpoint, const QString& serialAlias)
+std::optional<GPSReceiverConfig> GPSReceiver::_validatedConfig(GPSType type, const QString& sourceInstance, uint32_t baudRate, GPSReceiverConnectionOptions options,
+                                                               const QString& endpoint, const QString& serialDevice)
 {
     if (_positionOnly && type != GPSType::passive) {
         _setError(tr("The position receiver only supports passive input."));
-        return false;
+        return std::nullopt;
     }
-    const QString serialDevice = serialAlias.isEmpty() ? QString() : endpoint;
     if (_otherReceiverUses(serialDevice, sourceInstance)) {
         _setError(tr("Choose a different device or network port for each GNSS receiver."));
-        return false;
+        return std::nullopt;
     }
     if (options.surveyAction != GPSSurveyAction::Protect && (endpoint != _surveyEndpoint || (type != GPSType::ublox && type != GPSType::automatic))) {
         _setError(tr("Receiver changed. Connect again to check the survey."));
+        return std::nullopt;
+    }
+    QString configError;
+    GPSReceiverConfig config = gpsReceiverConfigFor(_configuration.base, type, baudRate, options.allowPersistentChanges, &configError);
+    if (!configError.isEmpty()) {
+        _surveyEndpoint.clear();
+        _setError(configError);
+        return std::nullopt;
+    }
+    config.surveyAction = options.surveyAction;
+    return config;
+}
+
+bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate,
+                                   GPSReceiverConnectionOptions options, const QString& endpoint, const QString& serialAlias)
+{
+    auto config = _validatedConfig(type, sourceInstance, baudRate, options, endpoint, serialAlias.isEmpty() ? QString() : endpoint);
+    if (!config) {
         return false;
     }
     _surveyEndpoint.clear();
-    QString configError;
-    GPSReceiverConfig config = gpsReceiverConfigFor(_configuration.base, type, baudRate, options.allowPersistentChanges, &configError);
-    config.surveyAction = options.surveyAction;
-    if (!configError.isEmpty()) {
-        _setError(configError);
-        return false;
-    }
     // Bind the hint to the endpoint being opened, even if settings change before the worker finishes.
     const bool passive = type == GPSType::passive;
     const GPSReceiverMemory memory = _memory(passive, sourceInstance, serialAlias);
     const auto previous = type == GPSType::automatic || !baudRate ? memory.detection(type) : GPSReceiverMemory::Detection{};
-    config.preferred = previous.hint;
-    config.setUpPosition = passive && options.setUpPosition;
+    config->preferred = previous.hint;
+    config->setUpPosition = passive && options.setUpPosition;
     if (!passive && _connection->reconnecting()) {
         // A receiver without a serial number is only known by its USB port, where another one may be plugged in now.
-        config.expected = memory.base(type);
+        config->expected = memory.base(type);
     }
     _retireSession();
     _setError();
@@ -1058,8 +1073,8 @@ bool GPSReceiver::_connectReceiver(GPSType type, GPSReceiverWorker::TransportFac
          .role = role,
          .forwardsCorrections = !_positionOnly && (role == RTKSettings::ConfiguredBase || _configuration.forwardReceiverRtcm),
          .receivesCorrections = passive && _configuration.sendCorrections && effectiveConnectionType() != RTKSettings::Udp,
-         .config = std::move(config),
-         .serialDevice = serialDevice,
+         .config = std::move(*config),
+         .serialDevice = serialAlias.isEmpty() ? QString() : endpoint,
          .endpoint = endpoint,
          .sourceInstance = sourceInstance},
         _scheduler, this);

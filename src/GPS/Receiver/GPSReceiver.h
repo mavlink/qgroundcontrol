@@ -198,6 +198,7 @@ public:
 
     bool bluetoothSupported() const;
     Q_INVOKABLE QObject* bluetoothDiscovery();
+    Q_INVOKABLE bool validBluetoothAddress(const QString& address) const;
 
     bool serialSupported() const;
 
@@ -350,6 +351,9 @@ private:
     GPSReceiverMemory _memory(bool passive, const QString& sourceInstance, const QString& serialDevice) const;
     bool _connectConfigured(GPSSurveyAction action, bool setUpPosition = false);
     void _restart(bool setUpPosition);
+    /// The session's configuration; empty when it is rejected, with the reason as the error. Reserves no device.
+    [[nodiscard]] std::optional<GPSReceiverConfig> _validatedConfig(GPSType type, const QString& sourceInstance, uint32_t baudRate, GPSReceiverConnectionOptions options,
+                                                                    const QString& endpoint, const QString& serialDevice = {});
     bool _connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate,
                           GPSReceiverConnectionOptions options, const QString& endpoint, const QString& serialAlias = {});
     void _endSession(GPSConnectionError error, const QString& detail, bool portRemoved);

@@ -3,9 +3,11 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <utility>
 
 #include <QtBluetooth/QBluetoothAddress>
 #include <QtBluetooth/QBluetoothDeviceInfo>
+#include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 
 #include "BluetoothDeviceReservation.h"
@@ -92,7 +94,7 @@ void GPSReceiverBluetoothTest::_passiveReceiverOverBluetooth()
     QCOMPARE(receiver.errorMessage(), GPSReceiver::tr("Receiver connection lost: %1. Check the device and reconnect.").arg(lost));
     // The worker is stopped, so that it does not reconnect by itself, and goes with the session's end of the link.
     QTRY_VERIFY_WITH_TIMEOUT(bluetooth.workers.last().isNull(), TestTimeout::mediumMs());
-    QVERIFY(bluetooth.asked().disconnects >= 1);
+    QCOMPARE(bluetooth.asked().disconnects, 1);
     QCOMPARE(bluetooth.asked().connects, 1);
 }
 
@@ -130,23 +132,43 @@ void GPSReceiverBluetoothTest::_openIsRefused()
     if (bluetooth.permitted) {
         // The worker's search for another service on the device, and its reconnection, are stopped.
         QTRY_VERIFY_WITH_TIMEOUT(bluetooth.workers.last().isNull(), TestTimeout::mediumMs());
-        QVERIFY(bluetooth.asked().disconnects >= 1);
+        QCOMPARE(bluetooth.asked().disconnects, 1);
     } else {
         // Without the permission no connection is asked for.
         QVERIFY(bluetooth.workers.isEmpty());
     }
 }
 
+void GPSReceiverBluetoothTest::_permissionDenialPausesRetry_data()
+{
+    QTest::addColumn<bool>("reconnecting");
+    QTest::newRow("startup") << false;
+    QTest::newRow("after-link-loss") << true;
+}
+
 void GPSReceiverBluetoothTest::_permissionDenialPausesRetry()
 {
+    QFETCH(bool, reconnecting);
     ManualScheduler scheduler;
     ScriptedBluetooth bluetooth;
-    bluetooth.permitted = false;
     bluetooth.onConnect = [](ScriptedBluetoothWorker* worker) { worker->accept(); };
     GPSReceiverBluetooth side(nullptr, bluetooth.platform());
     GPSReceiver receiver(nullptr, &scheduler, {.bluetooth = &side});
     receiver.setConfiguration(bluetoothConfiguration(true));
 
+    if (reconnecting) {
+        receiver.tick();
+        QTRY_VERIFY_WITH_TIMEOUT(receiver.facts()->telemetryAvailable(), TestTimeout::mediumMs());
+        expectLogMessage(kPassiveLog, QtWarningMsg, QRegularExpression(QStringLiteral("Receiver read failed")));
+        expectLogMessage(kReceiverLog, QtWarningMsg, QRegularExpression(QStringLiteral("session ended")));
+        bluetooth.worker()->lose(QStringLiteral("Link lost"));
+        QTRY_VERIFY_WITH_TIMEOUT(receiver.reconnecting() && !bluetooth.worker(), TestTimeout::mediumMs());
+        verifyExpectedLogMessage();
+        verifyExpectedLogMessage();
+        QVERIFY(scheduler.advanceBy(1s));
+    }
+
+    bluetooth.permitted = false;
     expectLogMessage(kReceiverLog, QtWarningMsg, QRegularExpression(QStringLiteral("Failed to open GPS receiver transport:.*permission was denied")));
     receiver.tick();
     QTRY_VERIFY_WITH_TIMEOUT(!receiver.hasReceiver(), TestTimeout::mediumMs());
@@ -154,7 +176,10 @@ void GPSReceiverBluetoothTest::_permissionDenialPausesRetry()
     QVERIFY(!receiver.reconnecting());
     QVERIFY(receiver.configuration().autoConnect);
     QVERIFY(receiver.errorMessage().contains(QStringLiteral("system settings")));
-    QVERIFY(bluetooth.records.isEmpty());
+    const int previousConnections = reconnecting ? 1 : 0;
+    QCOMPARE(bluetooth.records.size(), previousConnections);
+    const QBluetoothAddress address(receiver.configuration().bluetoothAddress);
+    QTRY_VERIFY_WITH_TIMEOUT(!BluetoothDeviceReservation::inUse(address), TestTimeout::mediumMs());
 
     bluetooth.permitted = true;
     QVERIFY(scheduler.advanceBy(60s));
@@ -163,7 +188,7 @@ void GPSReceiverBluetoothTest::_permissionDenialPausesRetry()
     QVERIFY(receiver.canConnect());
     QVERIFY(receiver.connectReceiver());
     QTRY_VERIFY_WITH_TIMEOUT(receiver.facts()->telemetryAvailable(), TestTimeout::mediumMs());
-    QCOMPARE(bluetooth.records.size(), 1);
+    QCOMPARE(bluetooth.records.size(), previousConnections + 1);
     QVERIFY(receiver.errorMessage().isEmpty());
     receiver.disconnectReceiver();
 }
@@ -256,18 +281,40 @@ void GPSReceiverBluetoothTest::_disconnectEndsLink()
     QVERIFY(receiver.errorMessage().isEmpty());
     // The stop ends the session's wait at once. With the session, the device is disconnected and its worker goes.
     QTRY_VERIFY_WITH_TIMEOUT(bluetooth.workers.last().isNull(), TestTimeout::mediumMs());
-    QVERIFY(bluetooth.asked().disconnects >= 1);
+    QCOMPARE(bluetooth.asked().disconnects, 1);
     QVERIFY(receiver.errorMessage().isEmpty());
 }
 
-void GPSReceiverBluetoothTest::_baseIsConfiguredOverBluetooth()
+void GPSReceiverBluetoothTest::_baseAndPositionReceivers_data()
 {
+    QTest::addColumn<bool>("baseStopsFirst");
+    QTest::newRow("disconnect-base") << true;
+    QTest::newRow("disconnect-position") << false;
+}
+
+void GPSReceiverBluetoothTest::_baseAndPositionReceivers()
+{
+    QFETCH(bool, baseStopsFirst);
+    auto configuration = bluetoothConfiguration();
+    configuration.receiverRole = RTKSettings::ConfiguredBase;
+    configuration.baseReceiverManufacturer = gpsReceiverManufacturerForType(GPSType::ublox);
+    auto passive = bluetoothConfiguration();
+    passive.bluetoothAddress = QStringLiteral("00:11:22:AA:BB:DD");
+    QPointer<ScriptedBluetoothWorker> baseWorker;
+    QPointer<ScriptedBluetoothWorker> positionWorker;
     GPSTestClock clock;
     UBXReceiverModel model(UBXReceiverModel::Receiver::F9P, clock);
     ScriptedReceiver device(GPSCancelSource{}, &model);
     device.setFixedBaudrate(GPSTransport::BRIDGE_BAUDRATE);
     ScriptedBluetooth bluetooth;
     bluetooth.onConnect = [&](ScriptedBluetoothWorker* worker) {
+        if (worker->record->device.address() == QBluetoothAddress(passive.bluetoothAddress)) {
+            positionWorker = worker;
+            worker->accept();
+            return;
+        }
+        QCOMPARE(worker->record->device.address(), QBluetoothAddress(configuration.bluetoothAddress));
+        baseWorker = worker;
         worker->onWrite = [&, worker](const QByteArray& data) {
             const auto result = device.write(data, QDeadlineTimer(1000));
             QCOMPARE(result.status, GPSWriteStatus::Completed);
@@ -282,18 +329,45 @@ void GPSReceiverBluetoothTest::_baseIsConfiguredOverBluetooth()
         worker->accept();
     };
     GPSReceiverBluetooth side(nullptr, bluetooth.platform());
-    GPSReceiver receiver(nullptr, nullptr, {.bluetooth = &side});
-    auto configuration = bluetoothConfiguration();
-    configuration.receiverRole = RTKSettings::ConfiguredBase;
-    configuration.baseReceiverManufacturer = gpsReceiverManufacturerForType(GPSType::ublox);
-    receiver.setConfiguration(configuration);
-    QVERIFY(receiver.connectReceiver());
-    QTRY_VERIFY_WITH_TIMEOUT(receiver.facts()->telemetryAvailable() || !receiver.hasReceiver(), TestTimeout::longMs());
-    QVERIFY2(receiver.hasReceiver(), qPrintable(receiver.errorMessage()));
-    QVERIFY(!bluetooth.asked().written.isEmpty());
+    GPSReceiver base(nullptr, nullptr, {.bluetooth = &side});
+    GPSReceiver position(nullptr, nullptr, {.positionOnly = true, .bluetooth = &side});
+    base.setOtherReceiver(&position);
+    position.setOtherReceiver(&base);
+    base.setConfiguration(configuration);
+    position.setConfiguration(passive);
+    QVERIFY(base.connectReceiver());
+    QVERIFY(position.connectReceiver());
+    QTRY_VERIFY_WITH_TIMEOUT(base.facts()->telemetryAvailable() || !base.hasReceiver(), TestTimeout::longMs());
+    QVERIFY2(base.hasReceiver(), qPrintable(base.errorMessage()));
+    QTRY_VERIFY_WITH_TIMEOUT(position.facts()->telemetryAvailable(), TestTimeout::mediumMs());
+    QVERIFY(baseWorker && positionWorker);
+    QCOMPARE(bluetooth.records.size(), 2);
+    QVERIFY(!baseWorker->record->written.isEmpty());
     QCOMPARE(model.timeMode, 1U);
-    receiver.disconnectReceiver();
-    QTRY_VERIFY_WITH_TIMEOUT(!bluetooth.worker(), TestTimeout::mediumMs());
+    QVERIFY(!position.acceptedPositionObservation(GPSObservation::PositionUse::GroundStation));
+
+    if (baseStopsFirst) {
+        base.disconnectReceiver();
+        QTRY_VERIFY_WITH_TIMEOUT(!baseWorker, TestTimeout::mediumMs());
+        QVERIFY(positionWorker && position.facts()->telemetryAvailable());
+    }
+    const QByteArray recording = dataFile(FIXTURE_DIR, QStringLiteral("navigation.ubx"));
+    QVERIFY(!recording.isEmpty());
+    positionWorker->receive(recording);
+    QTRY_VERIFY_WITH_TIMEOUT(position.acceptedPositionObservation(GPSObservation::PositionUse::GroundStation), TestTimeout::mediumMs());
+    QVERIFY(positionWorker->record->written.isEmpty());
+    position.disconnectReceiver();
+    QTRY_VERIFY_WITH_TIMEOUT(!positionWorker, TestTimeout::mediumMs());
+    if (!baseStopsFirst) {
+        QVERIFY(baseWorker && base.facts()->telemetryAvailable());
+        base.disconnectReceiver();
+        QTRY_VERIFY_WITH_TIMEOUT(!baseWorker, TestTimeout::mediumMs());
+    }
+    for (const auto& record : std::as_const(bluetooth.records)) {
+        QCOMPARE(record->disconnects, 1);
+    }
+    QVERIFY(!BluetoothDeviceReservation::inUse(QBluetoothAddress(configuration.bluetoothAddress)));
+    QVERIFY(!BluetoothDeviceReservation::inUse(QBluetoothAddress(passive.bluetoothAddress)));
 }
 
 void GPSReceiverBluetoothTest::_invalidSelection_data()
@@ -329,6 +403,30 @@ void GPSReceiverBluetoothTest::_invalidSelection()
     QVERIFY(!receiver.errorMessage().isEmpty());
     QVERIFY(bluetooth.records.isEmpty());
     QVERIFY(!bluetooth.discovery);
+}
+
+void GPSReceiverBluetoothTest::_invalidBaseDoesNotReserveDevice()
+{
+    ScriptedBluetooth bluetooth;
+    GPSReceiverBluetooth side(nullptr, bluetooth.platform());
+    ScriptedGPSReceiver base(nullptr, {.bluetooth = &side});
+    auto config = bluetoothConfiguration();
+    config.receiverRole = RTKSettings::ConfiguredBase;
+    config.baseReceiverManufacturer = gpsReceiverManufacturerForType(GPSType::ublox);
+    config.base = surveyInBase(0, 180s);
+    base.receiver.setConfiguration(config);
+    QVERIFY(!base.receiver.connectReceiver());
+    QVERIFY(!base.receiver.errorMessage().isEmpty());
+    QVERIFY(!BluetoothDeviceReservation::inUse(QBluetoothAddress(config.bluetoothAddress)));
+    QVERIFY(side.findChildren<GPSBluetoothLink*>().isEmpty());
+
+    // The corrected configuration must work immediately, before any deferred deletion.
+    config.base = surveyInBase(2, 180s);
+    base.receiver.setConfiguration(config);
+    QVERIFY(base.receiver.connectReceiver());
+    base.receiver.disconnectReceiver();
+    base.workers.finishRetired();
+    QTRY_VERIFY_WITH_TIMEOUT(!BluetoothDeviceReservation::inUse(QBluetoothAddress(config.bluetoothAddress)), TestTimeout::mediumMs());
 }
 
 void GPSReceiverBluetoothTest::_vehicleReservation()

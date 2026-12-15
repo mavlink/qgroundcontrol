@@ -27,8 +27,8 @@ ColumnLayout {
         const found = []
         const listed = root.discovery ? root.discovery.devicesModel : []
         for (let i = 0; i < listed.length; ++i) {
-            const address = String(listed[i].address || "")
-            if (address !== "" && address.toUpperCase() !== root._address.toUpperCase())
+            const address = String(listed[i].address || "").trim()
+            if (root.receiver.validBluetoothAddress(address) && address.toUpperCase() !== root._address.toUpperCase())
                 found.push({ address: address, name: String(listed[i].name || "") })
         }
         found.sort((a, b) => a.name.localeCompare(b.name) || a.address.localeCompare(b.address))
@@ -48,8 +48,9 @@ ColumnLayout {
             return qsTr("Select a device")
         // Device names come from the radio. Keep the combo box from interpreting them as rich text.
         const name = device.name.replace(/</g, "‹")
-        //: %1 is the name of a Bluetooth device and %2 its address
-        return name !== "" ? qsTr("%1 – %2").arg(name).arg(device.address) : device.address
+        // Substitute the radio name last so percent placeholders in it remain literal.
+        //: %1 is the Bluetooth address and %2 the device name
+        return name !== "" ? qsTr("%2 – %1").arg(device.address).arg(name) : device.address
     }
 
     function _stopScan() {
