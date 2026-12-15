@@ -2,6 +2,7 @@
 
 #include "AppMessages.h"
 #include "AutoConnectSettings.h"
+#include "BluetoothDeviceReservation.h"
 #include "BluetoothLink.h"
 #include "LogReplayLink.h"
 #include "MAVLinkProtocol.h"
@@ -108,6 +109,11 @@ void LinkManager::createConnectedLink(const LinkConfiguration* config)
 {
     for (SharedLinkConfigurationPtr& sharedConfig : _rgLinkConfigs) {
         if (sharedConfig.get() == config) {
+            const auto* bluetooth = qobject_cast<const BluetoothConfiguration*>(sharedConfig.get());
+            if (bluetooth && BluetoothDeviceReservation::inUse(bluetooth->device().address())) {
+                QGC::showAppMessage(tr("Cannot connect '%1'. The Bluetooth device is in use. Disconnect the other link or GNSS receiver first.").arg(config->name()));
+                return;
+            }
             sharedConfig->setAutoConnectStarted(true);
             sharedConfig->resetReconnectBackoff();
 #ifndef QGC_NO_SERIAL_LINK
@@ -271,9 +277,20 @@ bool LinkManager::createConnectedLink(SharedLinkConfigurationPtr& config)
     case LinkConfiguration::TypeTcp:
         link = std::make_shared<TCPLink>(config);
         break;
-    case LinkConfiguration::TypeBluetooth:
-        link = std::make_shared<BluetoothLink>(config);
+    case LinkConfiguration::TypeBluetooth: {
+        const auto* bluetooth = qobject_cast<const BluetoothConfiguration*>(config.get());
+        if (!bluetooth) {
+            return false;
+        }
+        const QBluetoothAddress address = bluetooth->device().address();
+        // Some platforms identify BLE peripherals only by UUID. They cannot be Classic GNSS endpoints.
+        auto reservation = BluetoothDeviceReservation::acquire(address);
+        if (!address.isNull() && !reservation) {
+            return false;
+        }
+        link = std::make_shared<BluetoothLink>(config, std::move(reservation));
         break;
+    }
     case LinkConfiguration::TypeLogReplay:
         link = std::make_shared<LogReplayLink>(config);
         break;

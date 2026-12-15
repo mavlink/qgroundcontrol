@@ -10,6 +10,7 @@
 #include "BluetoothBleWorker.h"
 #include "BluetoothClassicWorker.h"
 #include "BluetoothConfiguration.h"
+#include "BluetoothDeviceReservation.h"
 #include "BluetoothLink.h"
 #include "BluetoothWorker.h"
 
@@ -142,10 +143,11 @@ void BluetoothWorkerTest::_testLinkWorkerThreadAffinity()
     auto bluetoothConfig = std::make_shared<BluetoothConfiguration>("TestBT_workerThreadAffinity");
     bluetoothConfig->setMode(mode);
     SharedLinkConfigurationPtr config = bluetoothConfig;
-    BluetoothLink link(config);
+    BluetoothLink link(config, nullptr);
 
+    // Created here, the worker only moves to the link's thread, if it has one, once access is granted.
     QVERIFY(link._worker);
-    QCOMPARE(link._worker->thread() == QCoreApplication::instance()->thread(), onMainThread);
+    QCOMPARE(link._worker->thread(), QCoreApplication::instance()->thread());
     QCOMPARE(link._workerThread.isNull(), onMainThread);
 }
 
@@ -367,11 +369,10 @@ void BluetoothWorkerTest::_testClassicFailedAttemptDisconnectsOnce()
 
 BluetoothLinkTestWorker* BluetoothWorkerTest::_installTestWorker(BluetoothLink& link, bool threaded)
 {
-    auto* worker = new BluetoothLinkTestWorker(link._bluetoothConfig);
+    auto* worker = new BluetoothLinkTestWorker(link._bluetoothConfig, &link);
     delete link._worker.data();
     if (!threaded) {
         delete link._workerThread.data();
-        worker->setParent(&link);
     } else if (!link._workerThread) {
         link._workerThread = new QThread(&link);
     }
@@ -398,7 +399,7 @@ void BluetoothWorkerTest::_testPermissionDefersConnectionUntilGranted()
 {
     QFETCH(bool, threaded);
     SharedLinkConfigurationPtr config = std::make_shared<BluetoothConfiguration>("TestBT_permissionGranted");
-    BluetoothLink link(config);
+    BluetoothLink link(config, nullptr);
     BluetoothLinkTestWorker* worker = _installTestWorker(link, threaded);
     QThread* const workerThread = threaded ? link._workerThread.data() : QThread::currentThread();
     QSignalSpy errors(&link, &LinkInterface::communicationError);
@@ -409,8 +410,8 @@ void BluetoothWorkerTest::_testPermissionDefersConnectionUntilGranted()
     QCOMPARE(worker->connectCount.load(), 0);
     QCOMPARE(errors.count(), 0);
 
-    link._handlePermissionStatus(Qt::PermissionStatus::Granted);
-    link._handlePermissionStatus(Qt::PermissionStatus::Granted);
+    link._handlePermission(true);
+    link._handlePermission(true);
     QTRY_COMPARE_WITH_TIMEOUT(worker->connectCount.load(), 1, TestTimeout::shortMs());
     if (threaded) {
         // Drain the worker's queue so a duplicate connect would be counted.
@@ -429,15 +430,13 @@ void BluetoothWorkerTest::_testPermissionDefersConnectionUntilGranted()
 void BluetoothWorkerTest::_testPermissionDeniedTerminatesConnection()
 {
     SharedLinkConfigurationPtr config = std::make_shared<BluetoothConfiguration>("TestBT_permissionDenied");
-    BluetoothLink link(config);
+    BluetoothLink link(config, nullptr);
     BluetoothLinkTestWorker* worker = _installTestWorker(link);
     QSignalSpy errors(&link, &LinkInterface::communicationError);
     QSignalSpy disconnectedSpy(&link, &LinkInterface::disconnected);
     QVERIFY(link._connect());
-    expectLogMessage("Comms.Bluetooth.BluetoothLink", QtWarningMsg, QRegularExpression("^Bluetooth Permission Denied"));
     expectLogMessage("Comms.Bluetooth.BluetoothLink", QtWarningMsg, QRegularExpression("Communication error:.*Bluetooth Permission Denied"));
-    link._handlePermissionStatus(Qt::PermissionStatus::Denied);
-    verifyExpectedLogMessage();
+    link._handlePermission(false);
     verifyExpectedLogMessage();
     QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
     QCOMPARE(errors.count(), 1);
@@ -458,13 +457,13 @@ void BluetoothWorkerTest::_testCanceledPermissionDoesNotConnect()
 {
     QFETCH(bool, granted);
     SharedLinkConfigurationPtr config = std::make_shared<BluetoothConfiguration>("TestBT_permissionCanceled");
-    BluetoothLink link(config);
+    BluetoothLink link(config, nullptr);
     BluetoothLinkTestWorker* worker = _installTestWorker(link);
     QSignalSpy errors(&link, &LinkInterface::communicationError);
     QSignalSpy disconnectedSpy(&link, &LinkInterface::disconnected);
     QVERIFY(link._connect());
     link.disconnect();
-    link._handlePermissionStatus(granted ? Qt::PermissionStatus::Granted : Qt::PermissionStatus::Denied);
+    link._handlePermission(granted);
     QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
     QCOMPARE(disconnectedSpy.count(), 1);
     QCOMPARE(errors.count(), 0);
@@ -505,7 +504,7 @@ void BluetoothWorkerTest::_testDestroyUninitializedLink()
     SharedLinkConfigurationPtr config = bluetoothConfig;
     QPointer<BluetoothWorker> worker;
     {
-        BluetoothLink link(config);
+        BluetoothLink link(config, nullptr);
         worker = link._worker;
         QVERIFY(worker);
     }
@@ -524,13 +523,13 @@ void BluetoothWorkerTest::_testDestroyConnectedLinkReleasesWorker()
     QPointer<BluetoothWorker> worker;
     int disconnects = 0;
     {
-        BluetoothLink link(config);
+        BluetoothLink link(config, nullptr);
         worker = _installTestWorker(link, threaded);
         if (!threaded) {
             (void) connect(worker.data(), &BluetoothWorker::disconnected, this, [&disconnects]() { ++disconnects; });
         }
         QVERIFY(link._connect());
-        link._handlePermissionStatus(Qt::PermissionStatus::Granted);
+        link._handlePermission(true);
         QTRY_VERIFY_WITH_TIMEOUT(link.isConnected(), TestTimeout::shortMs());
     }
     QVERIFY(worker.isNull());

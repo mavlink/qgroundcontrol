@@ -91,6 +91,7 @@ GPSReceiverMessages::SurveyState surveyState(GPSReceiverFactGroup& facts)
 void logConnectionError(GPSConnectionError error, const QString& detail)
 {
     switch (error) {
+    case GPSConnectionError::PermissionDenied:
     case GPSConnectionError::OpenFailed:
         qCWarning(GPSReceiverLog) << "Failed to open GPS receiver transport:" << detail;
         break;
@@ -500,7 +501,7 @@ void GPSReceiver::_endSession(GPSConnectionError error, const QString& detail, b
     _setPersistentChangesAllowed(false);
     const bool protectSurvey = error == GPSConnectionError::ConsentRequired && family && family->type == GPSType::ublox;
     const bool differentReceiver = error == GPSConnectionError::DifferentReceiver;
-    const auto outcome = protectSurvey || differentReceiver ? GPSReceiverSessionOutcome::None : _connection->sessionEnded(portRemoved);
+    const auto outcome = protectSurvey || differentReceiver ? GPSReceiverSessionOutcome::None : _connection->sessionEnded(error, portRemoved);
     const auto failure = GPSReceiverMessages::sessionEnded(outcome, error, detail, portRemoved);
     if (error == GPSConnectionError::ConsentRequired || differentReceiver) {
         _history.pause(_scheduler->nowMs());
@@ -686,13 +687,22 @@ bool GPSReceiver::connectBluetooth(GPSType type, GPSReceiverConnectionOptions op
 {
     const QString address = _configuration.bluetoothAddress.trimmed().toUpper();
     const QString name = _configuration.bluetoothName.trimmed();
-    auto factory = _bluetooth->transportFactory(address, name);
-    if (!factory) {
+    if (!bluetoothReady()) {
         _setError(bluetoothSupported() ? tr("Select a Bluetooth receiver.") : tr("Bluetooth serial receivers are not supported on this platform."));
         return false;
     }
+    const QString source = bluetoothReceiverSource(address);
+    if (_otherReceiverUses({}, source)) {
+        _setError(tr("Choose a different device or network port for each GNSS receiver."));
+        return false;
+    }
+    auto factory = _bluetooth->transportFactory(address, name);
+    if (!factory) {
+        _setError(tr("The Bluetooth device is in use. Disconnect the other link or GNSS receiver first."));
+        return false;
+    }
     const QString endpoint = name.isEmpty() ? address : QStringLiteral("%1 (%2)").arg(name, address);
-    return _connectReceiver(type, std::move(factory), bluetoothReceiverSource(address), GPSTransport::BRIDGE_BAUDRATE, options, endpoint);
+    return _connectReceiver(type, std::move(factory), source, GPSTransport::BRIDGE_BAUDRATE, options, endpoint);
 }
 
 bool GPSReceiver::connectTcp(const QString& host, quint16 port, GPSType type, GPSReceiverConnectionOptions options)

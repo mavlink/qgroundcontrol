@@ -7,6 +7,8 @@
 #include <QtCore/QObject>
 #include <QtCore/QString>
 
+#include "GPSTransport.h"
+
 class GPSPipe;
 
 /// The link's side of a GPSPipe for an owner with an event loop. It hears of what the session asks on its own thread,
@@ -36,7 +38,7 @@ protected:
     bool sessionClosed() const;
     void linkOpened();
     /// The link was lost, or could not be brought up, for the reason @a detail gives the user.
-    void linkClosed(const QString& detail = {});
+    void linkClosed(const QString& detail = {}, GPSOpenStatus openFailure = GPSOpenStatus::Error);
     void linkReceived(QByteArrayView bytes);
     void linkWrote(qsizetype bytes);
 

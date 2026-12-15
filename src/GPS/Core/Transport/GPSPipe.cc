@@ -71,7 +71,7 @@ void GPSPipe::opened()
     _changed.notify_all();
 }
 
-void GPSPipe::close(const QString& detail)
+void GPSPipe::close(const QString& detail, GPSOpenStatus openFailure)
 {
     {
         const std::lock_guard lock(_mutex);
@@ -79,6 +79,7 @@ void GPSPipe::close(const QString& detail)
             return;
         }
         _link = Link::Ended;
+        _openFailure = openFailure == GPSOpenStatus::Opened ? GPSOpenStatus::Error : openFailure;
         _detail = detail;
     }
     _changed.notify_all();
@@ -196,7 +197,7 @@ GPSOpenResult GPSPipe::_open(const Session& session, std::chrono::milliseconds t
         return {GPSOpenStatus::TimedOut, QCoreApplication::translate("GPSTransport", "Receiver connection timed out")};
     }
     if (_link != Link::Open) {
-        return {GPSOpenStatus::Error, _detail};
+        return {_openFailure, _detail};
     }
     _sessionOpened = true;
     return {GPSOpenStatus::Opened};

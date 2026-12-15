@@ -9,6 +9,8 @@ target_sources(
         BluetoothClassicWorker.h
         BluetoothConfiguration.cc
         BluetoothConfiguration.h
+        BluetoothDeviceReservation.cc
+        BluetoothDeviceReservation.h
         BluetoothLink.cc
         BluetoothLink.h
         BluetoothWorker.cc

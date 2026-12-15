@@ -44,7 +44,7 @@ public:
     void opened();
     /// The link ended, or could not be brought up, for the reason @a detail gives the user. A session that waits for
     /// the link fails to open. One that reads gets the input fed before and then GPSReadStatus::Closed.
-    void close(const QString& detail = {});
+    void close(const QString& detail = {}, GPSOpenStatus openFailure = GPSOpenStatus::Error);
     /// Input from the open link, in the order it arrived.
     void feed(QByteArrayView bytes);
     /// Takes the output the session queued, for the link to send and then confirm.
@@ -105,6 +105,7 @@ private:
     bool _failureReported = false;
     bool _sessionClosed = false;
     bool _overflow = false;
+    GPSOpenStatus _openFailure = GPSOpenStatus::Error;
     QString _detail;
     QByteArray _input;
     /// Queued by the session and not taken by the link yet.

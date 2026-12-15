@@ -71,7 +71,7 @@ public:
     void retryNow();
 
     void receiverReady();
-    [[nodiscard]] GPSReceiverSessionOutcome sessionEnded(bool portRemoved);
+    [[nodiscard]] GPSReceiverSessionOutcome sessionEnded(GPSConnectionError error, bool portRemoved);
 
 private:
     /// Whose connection this is, which decides what follows once it ends or a retry is due.

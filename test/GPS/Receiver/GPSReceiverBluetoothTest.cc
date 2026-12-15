@@ -8,6 +8,7 @@
 #include <QtBluetooth/QBluetoothDeviceInfo>
 #include <QtCore/QRegularExpression>
 
+#include "BluetoothDeviceReservation.h"
 #include "GPSObservation.h"
 #include "GPSReceiver.h"
 #include "GPSReceiverFactGroup.h"
@@ -121,7 +122,10 @@ void GPSReceiverBluetoothTest::_openIsRefused()
     QTRY_VERIFY_WITH_TIMEOUT(!receiver.hasReceiver(), TestTimeout::mediumMs());
     verifyExpectedLogMessage();
     // A receiver that could not be opened was never connected, and the reason is the link's.
-    QCOMPARE(receiver.errorMessage(), GPSReceiver::tr("Failed to open the receiver: %1.").arg(reason));
+    const QString message = bluetooth.permitted
+        ? GPSReceiver::tr("Failed to open the receiver: %1.").arg(reason)
+        : GPSReceiver::tr("%1. Allow access in system settings, then select Connect.").arg(reason);
+    QCOMPARE(receiver.errorMessage(), message);
     QVERIFY(!receiver.facts()->telemetryAvailable());
     if (bluetooth.permitted) {
         // The worker's search for another service on the device, and its reconnection, are stopped.
@@ -131,6 +135,37 @@ void GPSReceiverBluetoothTest::_openIsRefused()
         // Without the permission no connection is asked for.
         QVERIFY(bluetooth.workers.isEmpty());
     }
+}
+
+void GPSReceiverBluetoothTest::_permissionDenialPausesRetry()
+{
+    ManualScheduler scheduler;
+    ScriptedBluetooth bluetooth;
+    bluetooth.permitted = false;
+    bluetooth.onConnect = [](ScriptedBluetoothWorker* worker) { worker->accept(); };
+    GPSReceiverBluetooth side(nullptr, bluetooth.platform());
+    GPSReceiver receiver(nullptr, &scheduler, {.bluetooth = &side});
+    receiver.setConfiguration(bluetoothConfiguration(true));
+
+    expectLogMessage(kReceiverLog, QtWarningMsg, QRegularExpression(QStringLiteral("Failed to open GPS receiver transport:.*permission was denied")));
+    receiver.tick();
+    QTRY_VERIFY_WITH_TIMEOUT(!receiver.hasReceiver(), TestTimeout::mediumMs());
+    verifyExpectedLogMessage();
+    QVERIFY(!receiver.reconnecting());
+    QVERIFY(receiver.configuration().autoConnect);
+    QVERIFY(receiver.errorMessage().contains(QStringLiteral("system settings")));
+    QVERIFY(bluetooth.records.isEmpty());
+
+    bluetooth.permitted = true;
+    QVERIFY(scheduler.advanceBy(60s));
+    receiver.tick();
+    QVERIFY(!receiver.hasReceiver());
+    QVERIFY(receiver.canConnect());
+    QVERIFY(receiver.connectReceiver());
+    QTRY_VERIFY_WITH_TIMEOUT(receiver.facts()->telemetryAvailable(), TestTimeout::mediumMs());
+    QCOMPARE(bluetooth.records.size(), 1);
+    QVERIFY(receiver.errorMessage().isEmpty());
+    receiver.disconnectReceiver();
 }
 
 void GPSReceiverBluetoothTest::_savedDeviceReconnects()
@@ -296,6 +331,37 @@ void GPSReceiverBluetoothTest::_invalidSelection()
     QVERIFY(!bluetooth.discovery);
 }
 
+void GPSReceiverBluetoothTest::_vehicleReservation()
+{
+    ScriptedBluetooth bluetooth;
+    GPSReceiverBluetooth side(nullptr, bluetooth.platform());
+    GPSReceiver receiver(nullptr, nullptr, {.bluetooth = &side});
+    auto config = bluetoothConfiguration();
+    const QBluetoothAddress address(config.bluetoothAddress);
+    receiver.setConfiguration(config);
+    auto vehicle = BluetoothDeviceReservation::acquire(address);
+    QVERIFY(vehicle);
+    QVERIFY(!receiver.connectReceiver());
+    QVERIFY(receiver.errorMessage().contains(QStringLiteral("in use")));
+    QVERIFY(bluetooth.records.isEmpty());
+
+    vehicle.reset();
+    QVERIFY(receiver.connectReceiver());
+    // The address is claimed before permission or connection events are delivered.
+    QVERIFY(!BluetoothDeviceReservation::acquire(address));
+    QTRY_VERIFY_WITH_TIMEOUT(bluetooth.worker(), TestTimeout::mediumMs());
+    bluetooth.worker()->accept();
+    QTRY_VERIFY_WITH_TIMEOUT(receiver.facts()->telemetryAvailable(), TestTimeout::mediumMs());
+    config.bluetoothAddress = QStringLiteral("00:11:22:AA:BB:DD");
+    receiver.setConfiguration(config);
+    QVERIFY(BluetoothDeviceReservation::acquire(QBluetoothAddress(config.bluetoothAddress)));
+    QVERIFY(!BluetoothDeviceReservation::acquire(address));
+    receiver.disconnectReceiver();
+    QVERIFY(!BluetoothDeviceReservation::acquire(address));
+    QTRY_VERIFY_WITH_TIMEOUT(!bluetooth.worker(), TestTimeout::mediumMs());
+    QVERIFY(BluetoothDeviceReservation::acquire(address));
+}
+
 void GPSReceiverBluetoothTest::_sharedDevice()
 {
     ScriptedBluetooth bluetooth;
@@ -321,6 +387,10 @@ void GPSReceiverBluetoothTest::_sharedDevice()
     // Until disconnect, it is the active device that is occupied.
     QVERIFY(!main.receiver.connectReceiver());
     position.receiver.disconnectReceiver();
+    // The session has retired but its worker still owns the device.
+    QVERIFY(!main.receiver.connectReceiver());
+    position.workers.finishRetired();
+    QTRY_VERIFY_WITH_TIMEOUT(!BluetoothDeviceReservation::inUse(QBluetoothAddress(base.bluetoothAddress.trimmed())), TestTimeout::mediumMs());
     QVERIFY(main.receiver.connectReceiver());
     QCOMPARE(main.workers.current()->capturedConfig().baudRate, GPSTransport::BRIDGE_BAUDRATE);
     QVERIFY(position.receiver.connectReceiver());
