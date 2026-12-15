@@ -12,5 +12,6 @@ private slots:
     void _rowShowsDistanceInTheDistanceUnit();
     void _rowSaysWhyAMountpointCannotWork();
     void _browseMeasuresFromTheGroundStation();
+    void _cancelBrowse();
     void _filterNarrowsTheList();
 };

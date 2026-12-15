@@ -79,6 +79,7 @@ If a caster refuses a v1 request, the next connection starts with v2 again.
 ## NTRIP mount point {#ntrip-mountpoint}
 
 Enter a stream name in **Mount Point** or select **Browse** to fetch the caster’s list.
+Select **Cancel Browse** to stop a pending request. Connecting also cancels the request.
 Type part of a name or description to filter it.
 QGC sorts the list by distance from the active vehicle, or from the ground station when the vehicle position is unavailable.
 Without either position, QGC keeps the caster’s order.

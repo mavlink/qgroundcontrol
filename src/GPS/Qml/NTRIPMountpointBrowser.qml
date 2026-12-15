@@ -50,9 +50,15 @@ QGCGroupBox {
 
         QGCButton {
             objectName: "ntripBrowseButton"
-            text:       qsTr("Browse")
-            enabled:    !root._isActive && root._ntrip.ntripServerHostAddress.rawValue.trim() !== "" && !root._fetching
-            onClicked:  root.ntripManager.fetchMountpoints(root._referencePosition())
+            text:       root._fetching ? qsTr("Cancel Browse") : qsTr("Browse")
+            enabled:    root._fetching || (!root._isActive && root._ntrip.ntripServerHostAddress.rawValue.trim() !== "")
+            onClicked: {
+                if (root._fetching) {
+                    root._sourceTable.cancel()
+                } else {
+                    root.ntripManager.fetchMountpoints(root._referencePosition())
+                }
+            }
         }
     }
 

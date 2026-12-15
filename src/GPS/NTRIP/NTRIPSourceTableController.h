@@ -67,7 +67,7 @@ public:
 
     void fetch(const NTRIPConnectionConfig& config, const QGeoCoordinate& sortCoord = {});
     void clearIfCasterChanged(NTRIPConnectionConfig caster);
-    void cancel();
+    Q_INVOKABLE void cancel();
 
 signals:
     void mountpointCountChanged();

@@ -10,6 +10,7 @@
 #include "Fixtures/RAIIFixtures.h"
 #include "ManualScheduler.h"
 #include "MultiVehicleManager.h"
+#include "NTRIP/Support/MockNTRIPTransport.h"
 #include "NTRIP/Support/ScriptedNTRIPCaster.h"
 #include "NTRIPManager.h"
 #include "NTRIPSettings.h"
@@ -210,6 +211,48 @@ void NTRIPMountpointBrowserTest::_browseMeasuresFromTheGroundStation()
     QCOMPARE(browserMountpointNames(*model), (QStringList{QStringLiteral("NEWYORK"), QStringLiteral("BERLIN"), QStringLiteral("POTSDAM")}));
     QTRY_VERIFY_WITH_TIMEOUT(listRow(list, QStringLiteral("BERLIN")), TestTimeout::mediumMs());
     QVERIFY(shownText(listRow(list, QStringLiteral("BERLIN")), "ntripMountpointDistance").isEmpty());
+}
+
+void NTRIPMountpointBrowserTest::_cancelBrowse()
+{
+    using Status = NTRIPSourceTableController::FetchStatus;
+    TestFixtures::SettingsFixture host;
+    host.setFactValue(SettingsManager::instance()->ntripSettings()->ntripServerHostAddress(), QStringLiteral("127.0.0.1"));
+    ScriptedNTRIPCaster caster;
+    ManualScheduler scheduler;
+    NTRIPManager manager(nullptr, &scheduler);
+    auto config = mockCasterConfiguration(false);
+    config.connection = caster.connectionConfig();
+    manager.setConfiguration(config);
+    manager.init();
+    auto* controller = manager.sourceTableController();
+    Fact enabled(0, QStringLiteral("enabled"), FactMetaData::valueTypeBool);
+    enabled.setRawValue(false);
+    QmlWindowFixture window(640, 600);
+    QmlEngine engine;
+    const auto browser = createBrowser(engine, window, manager, enabled, {});
+    QVERIFY2(browser, qPrintable(engine.lastError()));
+    QVERIFY(window.show());
+
+    QVERIFY(pressBrowse(browser.get()));
+    auto* first = caster.waitForConnection();
+    QVERIFY(first && !first->waitForRequest().isEmpty());
+    QCOMPARE(shownText(browser.get(), "ntripBrowseButton"), QStringLiteral("Cancel Browse"));
+    QVERIFY(pressBrowse(browser.get()));
+    QCOMPARE(controller->fetchStatus(), Status::Idle);
+    QCOMPARE(shownText(browser.get(), "ntripBrowseButton"), QStringLiteral("Browse"));
+
+    QVERIFY(pressBrowse(browser.get()));
+    auto* second = caster.waitForConnection();
+    QVERIFY(second && !second->waitForRequest().isEmpty());
+    auto* stream = injectMockTransport(manager, true);
+    config.enabled = true;
+    manager.setConfiguration(config);
+    QCOMPARE(controller->fetchStatus(), Status::Idle);
+    QVERIFY(scheduler.advanceBy(NTRIPSourceTableController::FETCH_TIMEOUT));
+    QCOMPARE(stream->startCount, 1);
+    QCOMPARE(controller->fetchStatus(), Status::Idle);
+    QVERIFY(controller->fetchError().isEmpty());
 }
 
 void NTRIPMountpointBrowserTest::_filterNarrowsTheList()

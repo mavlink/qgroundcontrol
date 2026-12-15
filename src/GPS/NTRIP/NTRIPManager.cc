@@ -190,6 +190,9 @@ void NTRIPManager::setConfiguration(const Configuration& configuration)
     }
     if (streamChanged) {
         _sourceTableController.clearIfCasterChanged(_configuration.connection);
+        if (_isEnabled()) {
+            _sourceTableController.cancel();
+        }
     }
     if (_initialized && ggaChanged) {
         _ggaReporter.configure(configuration.gga);
@@ -244,6 +247,7 @@ void NTRIPManager::retryNTRIP()
     _linkBytes = 0;
     _stoppedAtCap = false;
     _configuration.enabled = true;
+    _sourceTableController.cancel();
     _start();
     emit enableRequested();
 }
