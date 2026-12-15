@@ -94,16 +94,66 @@ void NTRIPSourceTableControllerTest::_fetchWarnsForPlaintextCredentials()
     QCOMPARE(warnings.count(), 2);
 }
 
-void NTRIPSourceTableControllerTest::_fetchAbortsOversizedSourceTable()
+void NTRIPSourceTableControllerTest::_sourceTableSizeLimit_data()
 {
+    QTest::addColumn<int>("offset");
+    QTest::newRow("below") << -1;
+    QTest::newRow("exact") << 0;
+    QTest::newRow("above") << 1;
+}
+
+void NTRIPSourceTableControllerTest::_sourceTableSizeLimit()
+{
+    using Status = NTRIPSourceTableController::FetchStatus;
+    QFETCH(int, offset);
     ScriptedNTRIPCaster caster;
     QVERIFY(caster.isListening());
     NTRIPSourceTableController ctrl;
     ctrl.fetch(caster.connectionConfig());
-    QVERIFY(caster.serveSourceTable(QString(9 * 1024 * 1024, QLatin1Char('X'))));
+    const QString suffix = QStringLiteral("\r\nSTR;ONE;Station\r\nENDSOURCETABLE\n");
+    const auto size = NTRIPSourceTableController::MAX_SOURCE_TABLE_BYTES + offset;
+    QVERIFY(caster.serveSourceTable(QString(size - suffix.size(), u'X') + suffix));
+    QTRY_VERIFY_WITH_TIMEOUT(ctrl.fetchStatus() != Status::InProgress, TestTimeout::mediumMs());
+    QCOMPARE(ctrl.fetchStatus(), offset > 0 ? Status::Error : Status::Success);
+    QCOMPARE(ctrl.fetchError().contains(QStringLiteral("too large")), offset > 0);
+    QCOMPARE(ctrl.mountpointCount(), offset > 0 ? 0 : 1);
+}
 
-    QCOMPARE_TRUE_WAIT(ctrl.fetchStatus(), NTRIPSourceTableController::FetchStatus::Error, TestTimeout::mediumMs());
-    QVERIFY(ctrl.fetchError().contains(QStringLiteral("too large")));
+void NTRIPSourceTableControllerTest::_casterChangedDuringModelReset_data()
+{
+    QTest::addColumn<bool>("refetch");
+    QTest::newRow("clear") << false;
+    QTest::newRow("replace") << true;
+}
+
+void NTRIPSourceTableControllerTest::_casterChangedDuringModelReset()
+{
+    using Status = NTRIPSourceTableController::FetchStatus;
+    QFETCH(bool, refetch);
+    ScriptedNTRIPCaster original;
+    ScriptedNTRIPCaster replacement;
+    NTRIPSourceTableController ctrl;
+    bool changed = false;
+    connect(&ctrl, &NTRIPSourceTableController::mountpointCountChanged, &ctrl, [&]() {
+        if (!changed && ctrl.mountpointCount() > 0) {
+            changed = true;
+            ctrl.clearIfCasterChanged(replacement.connectionConfig());
+            if (refetch) {
+                ctrl.fetch(replacement.connectionConfig());
+            }
+        }
+    });
+    ctrl.fetch(original.connectionConfig());
+    QVERIFY(original.serveSourceTable(kValidTable));
+    QTRY_VERIFY_WITH_TIMEOUT(changed, TestTimeout::mediumMs());
+    QCOMPARE(ctrl.fetchStatus(), refetch ? Status::InProgress : Status::Idle);
+    QVERIFY(ctrl.fetchError().isEmpty());
+    QCOMPARE(ctrl.mountpointCount(), 0);
+    if (refetch) {
+        QVERIFY(replacement.serveSourceTable(kValidTable));
+        QTRY_COMPARE_WITH_TIMEOUT(ctrl.fetchStatus(), Status::Success, TestTimeout::mediumMs());
+        QCOMPARE(ctrl.mountpointCount(), 1);
+    }
 }
 
 void NTRIPSourceTableControllerTest::_fetchErrorInvalidatesCache()
@@ -447,7 +497,6 @@ void NTRIPSourceTableControllerTest::_sourceTablePublishesSortedRowsOnce()
     auto* model = controller.mountpointModel();
     QAbstractItemModelTester tester(model, QAbstractItemModelTester::FailureReportingMode::QtTest);
     QSignalSpy resets(model, &QAbstractItemModel::modelReset);
-    QSignalSpy counts(qobject_cast<NTRIPSourceTableSortModel*>(model), &NTRIPSourceTableSortModel::countChanged);
     const auto makeRow = [](const QString& name, const QString& latitude, const QString& longitude) {
         return QStringLiteral("STR;%1;Id;RTCM 3.2;;2;GPS;NET;USA;%2;%3;0;1;gen;none;B;N;4800\r\n").arg(name, latitude, longitude);
     };
@@ -472,9 +521,7 @@ void NTRIPSourceTableControllerTest::_sourceTablePublishesSortedRowsOnce()
     QVERIFY(caster.serveSourceTable(table));
     QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success, TestTimeout::mediumMs());
     QCOMPARE(resets.size(), 1);
-    QCOMPARE(counts.size(), 1);
-    // QML reads the row count through this property.
-    QCOMPARE(model->property("count").toInt(), 5);
+    QCOMPARE(model->rowCount(), 5);
 
     // A cached table reorders for a new position without a reset; equal distances keep caster order.
     controller.fetch(caster.connectionConfig(), QGeoCoordinate(52, 13));
@@ -484,7 +531,6 @@ void NTRIPSourceTableControllerTest::_sourceTablePublishesSortedRowsOnce()
     }
     QCOMPARE(names, (QStringList{QStringLiteral("far"), QStringLiteral("near-a"), QStringLiteral("near-b"), QStringLiteral("unknown-a"), QStringLiteral("unknown-b")}));
     QCOMPARE(resets.size(), 1);
-    QCOMPARE(counts.size(), 1);
 }
 
 void NTRIPSourceTableControllerTest::_v1SourceTable_data()

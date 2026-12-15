@@ -135,7 +135,7 @@ void NTRIPSourceTableTest::_unusableRowSaysWhy()
     const NTRIPSourceTableSortModel sorted(&model);
     model.parseSourceTable(sourceTableRow(format, QStringLiteral("1005(10)"), QStringLiteral("2"), QStringLiteral("0"), authentication));
     // The row is listed either way: the caster's table may be wrong, and the name can be typed as well.
-    QCOMPARE(sorted.count(), 1);
+    QCOMPARE(sorted.rowCount(), 1);
     QCOMPARE(sorted.index(0, 0).data(NTRIPSourceTableModel::ProblemRole).toString(), problem);
 }
 
@@ -150,25 +150,20 @@ void NTRIPSourceTableTest::_nameFilterNarrowsSortedRows()
     NTRIPSourceTableModel model;
     NTRIPSourceTableSortModel sorted(&model);
     QAbstractItemModelTester tester(&sorted, QAbstractItemModelTester::FailureReportingMode::QtTest);
-    QSignalSpy counts(&sorted, &NTRIPSourceTableSortModel::countChanged);
     model.parseSourceTable(table, QGeoCoordinate(40.7, -74.0));
     const QStringList all{QStringLiteral("NEAR_MSM4"), QStringLiteral("MID_msm7"), QStringLiteral("FAR_MSM7"), QStringLiteral("NOWHERE")};
     QCOMPARE(mountpointNames(sorted), all);
-    QCOMPARE(counts.size(), 1);
 
     // Whatever the case of the name or of the filter, and in distance order as before.
     sorted.setNameFilter(QStringLiteral("Msm7"));
     QCOMPARE(sorted.nameFilter(), QStringLiteral("Msm7"));
     QCOMPARE(mountpointNames(sorted), (QStringList{QStringLiteral("MID_msm7"), QStringLiteral("FAR_MSM7")}));
-    QCOMPARE(sorted.count(), 2);
-    QCOMPARE(counts.size(), 2);
+    QCOMPARE(sorted.rowCount(), 2);
     // The caster's description of a mountpoint, usually its town, counts as its name.
     sorted.setNameFilter(QStringLiteral(" new "));
     QCOMPARE(mountpointNames(sorted), (QStringList{QStringLiteral("NEAR_MSM4"), QStringLiteral("MID_msm7")}));
-    QCOMPARE(counts.size(), 2);
     sorted.setNameFilter(QStringLiteral("no such name"));
-    QCOMPARE(sorted.count(), 0);
-    QCOMPARE(counts.size(), 3);
+    QCOMPARE(sorted.rowCount(), 0);
 
     // The filter stays for the distances of another position and for the next table.
     sorted.setNameFilter(QStringLiteral("msm"));
@@ -305,7 +300,7 @@ void NTRIPSourceTableTest::_updateDistancesAll()
     NTRIPSourceTableSortModel sorted(&model);
     QAbstractItemModelTester tester(&sorted, QAbstractItemModelTester::FailureReportingMode::QtTest);
     model.parseSourceTable(table);
-    QCOMPARE(sorted.count(), 2);
+    QCOMPARE(sorted.rowCount(), 2);
     QSignalSpy changes(&model, &QAbstractItemModel::dataChanged);
     QSignalSpy resets(&sorted, &QAbstractItemModel::modelReset);
 

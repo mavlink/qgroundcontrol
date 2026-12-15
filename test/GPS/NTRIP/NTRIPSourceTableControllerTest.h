@@ -10,7 +10,10 @@ private slots:
     void _invalidConfigReportsError_data();
     void _invalidConfigReportsError();
     void _fetchWarnsForPlaintextCredentials();
-    void _fetchAbortsOversizedSourceTable();
+    void _sourceTableSizeLimit_data();
+    void _sourceTableSizeLimit();
+    void _casterChangedDuringModelReset_data();
+    void _casterChangedDuringModelReset();
     void _fetchErrorInvalidatesCache();
     void _fetchReportsHttpError_data();
     void _fetchReportsHttpError();

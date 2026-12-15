@@ -294,15 +294,6 @@ NTRIPSourceTableSortModel::NTRIPSourceTableSortModel(NTRIPSourceTableModel* sour
     setSourceModel(source);
     setSortRole(NTRIPSourceTableModel::DistanceKmRole);
     sort(0);
-    // The table publishes its rows in one reset; the filter is the only other change of their number.
-    connect(this, &QAbstractItemModel::modelReset, this, &NTRIPSourceTableSortModel::_announceCount);
-}
-
-void NTRIPSourceTableSortModel::_announceCount()
-{
-    if (std::exchange(_announcedCount, rowCount()) != rowCount()) {
-        emit countChanged();
-    }
 }
 
 void NTRIPSourceTableSortModel::setNameFilter(const QString& text)
@@ -313,8 +304,6 @@ void NTRIPSourceTableSortModel::setNameFilter(const QString& text)
     beginFilterChange();
     _nameFilter = text;
     endFilterChange(Direction::Rows);
-    // Once, for the rows the new filter lists: the view takes rows out and puts rows in one after the other.
-    _announceCount();
 }
 
 bool NTRIPSourceTableSortModel::filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const

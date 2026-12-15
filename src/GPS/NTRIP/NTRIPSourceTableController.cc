@@ -88,8 +88,11 @@ void NTRIPSourceTableController::fetch(const NTRIPConnectionConfig& config, cons
             qCDebug(NTRIPSourceTableControllerLog) << "Source table cache hit, age:"
                                                    << std::chrono::duration_cast<std::chrono::milliseconds>(*MonotonicClock::age(*_cacheStoredAtUs, nowUs));
             _sortCoord = sortCoord;
+            const auto generation = _fetchGeneration;
             _model->updateDistances(_sortCoord);
-            _setFetchState(FetchStatus::Success, QString());
+            if (generation == _fetchGeneration) {
+                _setFetchState(FetchStatus::Success, QString());
+            }
             return;
         }
     }
@@ -151,7 +154,7 @@ void NTRIPSourceTableController::_armFetchTimeout()
 void NTRIPSourceTableController::_readReply(const QByteArray& bytes)
 {
     _armFetchTimeout();
-    if (_attempt->body.size() + bytes.size() >= MAX_SOURCE_TABLE_BYTES) {
+    if (bytes.size() > MAX_SOURCE_TABLE_BYTES - _attempt->body.size()) {
         _finishFetch(tr("Source table too large (exceeds %1 MB)").arg(MAX_SOURCE_TABLE_BYTES / (1024 * 1024)));
         return;
     }
@@ -179,7 +182,12 @@ void NTRIPSourceTableController::_finishFetch(const QString& error, bool termina
 
 void NTRIPSourceTableController::_onSourceTableReceived(const QString& table, bool terminated)
 {
+    // Model notifications can synchronously clear the caster or start another fetch.
+    const auto generation = _fetchGeneration;
     _model->parseSourceTable(table, _sortCoord);
+    if (generation != _fetchGeneration) {
+        return;
+    }
     if (_model->count() == 0) {
         // An empty list alone would look as if nothing had been fetched. Without the terminator, only a mountpoint
         // tells a table from what any other server answers.
@@ -193,8 +201,11 @@ void NTRIPSourceTableController::_onSourceTableReceived(const QString& table, bo
 void NTRIPSourceTableController::_onFetchError(const QString& error)
 {
     _cacheStoredAtUs.reset();
+    const auto generation = _fetchGeneration;
     _model->clear();
-    _setFetchState(FetchStatus::Error, error);
+    if (generation == _fetchGeneration) {
+        _setFetchState(FetchStatus::Error, error);
+    }
 }
 
 void NTRIPSourceTableController::_setFetchState(FetchStatus status, const QString& error)
@@ -211,6 +222,7 @@ void NTRIPSourceTableController::_setFetchState(FetchStatus status, const QStrin
 
 void NTRIPSourceTableController::_abortFetch()
 {
+    ++_fetchGeneration;
     if (!_attempt) {
         return;
     }
@@ -231,9 +243,14 @@ void NTRIPSourceTableController::clearIfCasterChanged(NTRIPConnectionConfig cast
     _cacheStoredAtUs.reset();
     const bool hadWarning = !securityWarning().isEmpty();
     _lastFetchConfig = {};
+    const auto generation = _fetchGeneration;
     _model->clear();
-    setMountpointFilter({});
-    _setFetchState(FetchStatus::Idle, {});
+    if (generation == _fetchGeneration) {
+        setMountpointFilter({});
+    }
+    if (generation == _fetchGeneration) {
+        _setFetchState(FetchStatus::Idle, {});
+    }
     if (hadWarning) {
         emit securityWarningChanged();
     }

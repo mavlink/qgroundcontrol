@@ -143,14 +143,8 @@ class NTRIPSourceTableSortModel : public QSortFilterProxyModel
 {
     Q_OBJECT
 
-    // clang-format off
-    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
-    // clang-format on
-
 public:
     explicit NTRIPSourceTableSortModel(NTRIPSourceTableModel* source, QObject* parent = nullptr);
-
-    int count() const { return rowCount(); }
 
     const QString& nameFilter() const { return _nameFilter; }
 
@@ -158,18 +152,11 @@ public:
     /// without anything but spaces lists them all.
     void setNameFilter(const QString& text);
 
-signals:
-    void countChanged();
-
 protected:
     bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override;
     bool lessThan(const QModelIndex& left, const QModelIndex& right) const override;
 
 private:
-    void _announceCount();
-
     NTRIPSourceTableModel* const _source;
     QString _nameFilter;
-    /// The row count the signal last announced.
-    int _announcedCount = 0;
 };

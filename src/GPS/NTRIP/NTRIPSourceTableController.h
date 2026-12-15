@@ -96,6 +96,7 @@ private:
     struct FetchAttempt;
     /// The fetch in progress; null otherwise.
     std::unique_ptr<FetchAttempt> _attempt;
+    quint64 _fetchGeneration = 0;
     RuntimeScheduler* const _scheduler;
     const std::shared_ptr<NTRIPCasterVersions> _casterVersions;
     QGeoCoordinate _sortCoord;
