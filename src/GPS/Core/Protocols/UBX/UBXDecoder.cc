@@ -143,7 +143,7 @@ std::pair<GPSConstellation, uint16_t> legacySatellite(uint8_t svid)
 template <typename Header, typename Block, typename Count, typename Assign>
 void decodeSatelliteBlocks(std::span<const uint8_t> payload, GPSDecodedSatellites& report, Count count, Assign assign)
 {
-    const auto satelliteCount = std::min<size_t>(count(Wire::decode<Header>(payload)), GPSDecodedSatellites::SAT_INFO_MAX_SATELLITES);
+    const size_t satelliteCount = count(Wire::decode<Header>(payload));
     if (satelliteCount == 0) {
         (void) report.ensureConstellation(GPSConstellation::Unknown);
     }

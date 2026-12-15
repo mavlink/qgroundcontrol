@@ -27,5 +27,7 @@ private slots:
     void _satelliteSnapshotExpiry();
     void _satelliteReceipts();
     void _satelliteUsageCombination();
+    void _partialSatelliteView();
+    void _satelliteUsageReset();
     void _satelliteUsageExpiryFallback();
 };

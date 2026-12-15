@@ -15,9 +15,8 @@ GPSPositionReport position(const GPSDecodedPosition& source, const GPSIntegrityR
 
 /// The satellite counts GPSDriver reports. Each constellation keeps its latest in-view and used counts, each with its
 /// own receipt, until FRESHNESS_TIMEOUT has passed. A full snapshot replaces every constellation; a delta replaces only
-/// the counts it carries, and never with an older receipt. The used count sums the constellations in view, and is zero
-/// when none has satellites in view; while one with satellites in view lacks a used count, a fresh count-only
-/// report stands in.
+/// the counts it carries, and never with an older receipt. A fresh receiver count stands in for the constellation
+/// sum while a system in view lacks a used count or a system in use lacks a view.
 class SatelliteCounts
 {
 public:
@@ -25,7 +24,7 @@ public:
     static constexpr std::chrono::milliseconds FRESHNESS_TIMEOUT{10000};
 
     GPSSatelliteReport update(const GPSDecodedSatellites& source, uint64_t nowUs);
-    /// Use the count-only value while the constellation sum is unavailable.
+    /// Use the count-only value while the constellation sum is unavailable. A reported zero retires earlier usage.
     GPSSatelliteReport update(const GPSDecodedSatelliteUsage& source, uint64_t nowUs);
     /// Drops the counts that expired by @a nowUs. Poll on every receive, including those without satellite reports.
     /// @return the report when a count expired.
@@ -54,6 +53,7 @@ private:
 
     std::map<GPSConstellation, Constellation> _constellations;
     Count _countOnlyUsed;
+    uint64_t _lastZeroUsageUs = 0;
     GPSSatelliteReport _lastView;
 };
 

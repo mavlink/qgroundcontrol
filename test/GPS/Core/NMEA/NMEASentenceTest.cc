@@ -533,6 +533,9 @@ void NMEASentenceTest::_repeatedGsa_data()
     QTest::newRow("split-after-views") << QByteArrayList{"GBGSV,1,1,02,01,40,083,41,13,50,090,42", beidouFirst, beidouRest} << beidou << 0 << 14 << 2;
     // A dual-band receiver repeats a system for its second signal, whose ID follows the DOP values.
     QTest::newRow("per-signal") << QByteArrayList{"GPGSA,A,3,01,02,03,04,05,,,,,,,,1.0,0.8,0.6", "GPGSA,A,3,01,03,05,,,,,,,,,,1.0,0.8,0.6,8"} << gps << 0 << 5 << 0;
+    const QByteArray noFix("GPGSA,A,1,,,,,,,,,,,,,1.0,0.8,0.6");
+    QTest::newRow("fix-lost") << QByteArrayList{"GPGSA,A,3,01,02,03,,,,,,,,,,1.0,0.8,0.6", noFix} << gps << 0 << 0 << 0;
+    QTest::newRow("fix-recovered") << QByteArrayList{"GPGSA,A,3,01,02,03,,,,,,,,,,1.0,0.8,0.6", noFix, "GPGSA,A,3,04,,,,,,,,,,,,1.0,0.8,0.6"} << gps << 0 << 1 << 0;
     // After another sentence, a GSA for a system already reported belongs to the next cycle.
     QTest::newRow("next-cycle") << QByteArrayList{"GPGSA,A,3,01,02,03,,,,,,,,,,1.0,0.8,0.6", "GPGSV,1,1,01,01,40,083,41", "GPGSA,A,3,04,05,,,,,,,,,,,1.0,0.8,0.6"} << gps << 1 << 2
                                 << 0;
@@ -561,6 +564,7 @@ void NMEASentenceTest::_repeatedGsa()
         std::find_if(epoch.begin(), epoch.end(), [constellation](const auto& report) { return report.constellation == static_cast<GPSConstellation>(constellation); });
     QVERIFY(system != epoch.end());
     QCOMPARE(system->inUse, std::optional<int>(inUse));
+    QCOMPARE(system->usedIds.size(), inUse);
     QCOMPARE(system->inView, inView);
 }
 

@@ -32,7 +32,6 @@ struct GPSDecodedPosition
 
 struct GPSDecodedSatellites
 {
-    static constexpr uint16_t SAT_INFO_MAX_SATELLITES = GPSSatelliteReport::MAX_SATELLITES;
     static constexpr uint8_t MAX_CONSTELLATIONS = 8;
 
     GPSSatelliteSystem* ensureConstellation(GPSConstellation constellation)
@@ -54,7 +53,9 @@ struct GPSDecodedSatellites
         if (auto* system = ensureConstellation(satellite.constellation)) {
             ++system->inView;
             system->inUse = system->inUse.value_or(0) + (satellite.use == GPSSatellite::Use::Used ? 1 : 0);
-            system->satellites.append(satellite);
+            if (system->satellites.size() < GPSSatelliteReport::MAX_SATELLITES) {
+                system->satellites.append(satellite);
+            }
         }
     }
 

@@ -977,8 +977,12 @@ void GPSDriverTest::_satelliteUsageSources()
     GPSTestClock clock(GPSTestClock::START_US);
     ModelReceiver<ScriptedReceiver::Model> link(clock);
     std::vector<std::optional<int>> used;
+    GPSSatelliteReport latest;
     GPSDriverSinks sinks;
-    sinks.onSatelliteInfo = [&](const GPSSatelliteReport& report) { used.push_back(report.used); };
+    sinks.onSatelliteInfo = [&](const GPSSatelliteReport& report) {
+        used.push_back(report.used);
+        latest = report;
+    };
     GPSDriver driver(GPSType::passive, link, {.baudRate = 115200}, std::move(sinks), clock.source());
     QVERIFY(driver.configure());
     // Each epoch's GGA counts twelve satellites used, while its GSA lists three.
@@ -993,6 +997,16 @@ void GPSDriverTest::_satelliteUsageSources()
     }
     // The first complete view replaces the count-only GGA fallback.
     QCOMPARE(used, (std::vector<std::optional<int>>{12, 3, 3, 3}));
+
+    // A combined no-fix sentence has no constellation ID. The old sky is still visible but no satellite is used.
+    send(link, nmeaBytes("GNGSA,A,1,,,,,,,,,,,,,1.0,0.8,0.6"));
+    QCOMPARE(driver.receiveOutcome(20ms).error, GPSProtocolError::None);
+    QCOMPARE(latest.used, std::optional<int>{0});
+    QCOMPARE(latest.inView, std::optional<int>{4});
+    QCOMPARE(latest.satellites.size(), 4);
+    for (const auto& satellite : latest.satellites) {
+        QVERIFY(!satellite.used());
+    }
 }
 
 UT_REGISTER_TEST_LIGHTWEIGHT(GPSDriverTest, TestLabel::Unit)

@@ -187,6 +187,8 @@ struct GPSSatellite
     // clang-format on
 
 public:
+    static constexpr int MAX_ID = 999;  ///< Three-digit NMEA identifiers also bound the number of distinct satellites in one system.
+
     enum class Use : uint8_t
     {
         Unknown,

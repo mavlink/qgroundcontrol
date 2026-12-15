@@ -239,9 +239,10 @@ void GPSDecodedDataTest::_satelliteCounts_data()
 {
     QTest::addColumn<int>("nativeCount");
     QTest::addColumn<int>("expectedCount");
-    constexpr int LIMIT = GPSDecodedSatellites::SAT_INFO_MAX_SATELLITES;
+    constexpr int LIMIT = GPSSatellite::MAX_ID;
     QTest::newRow("empty") << 0 << 0;
     QTest::newRow("one") << 1 << 1;
+    QTest::newRow("more-than-chart") << (GPSSatelliteReport::MAX_SATELLITES + 1) << (GPSSatelliteReport::MAX_SATELLITES + 1);
     QTest::newRow("limit") << LIMIT << LIMIT;
     QTest::newRow("above-limit") << (LIMIT + 1) << LIMIT;
     QTest::newRow("negative") << -1 << 0;
@@ -342,13 +343,13 @@ void GPSDecodedDataTest::_satelliteSnapshotBounds()
     auto* gps = full.ensureConstellation(GPSConstellation::GPS);
     QVERIFY(gps);
     gps->inViewTimestampUs = 4'294'967'296;
-    gps->inView = GPSDecodedSatellites::SAT_INFO_MAX_SATELLITES;
+    gps->inView = GPSSatelliteReport::MAX_SATELLITES;
     gps->inUseTimestampUs = gps->inViewTimestampUs;
-    gps->inUse = GPSDecodedSatellites::SAT_INFO_MAX_SATELLITES;
+    gps->inUse = GPSSatelliteReport::MAX_SATELLITES;
     for (uint16_t id = GPSSatelliteReport::MAX_SATELLITES; id > 0; --id) {
         gps->satellites.append({GPSConstellation::GPS, id});
     }
-    QCOMPARE(counts.update(full, gps->inViewTimestampUs).inView, std::optional<int>{int(GPSDecodedSatellites::SAT_INFO_MAX_SATELLITES)});
+    QCOMPARE(counts.update(full, gps->inViewTimestampUs).inView, std::optional<int>{GPSSatelliteReport::MAX_SATELLITES});
     GPSDecodedSatellites extra;
     extra.fullSnapshot = false;
     auto* galileo = extra.ensureConstellation(GPSConstellation::Galileo);
@@ -363,7 +364,7 @@ void GPSDecodedDataTest::_satelliteSnapshotBounds()
     QCOMPARE(report.satellites.first().id, 1);
     QCOMPARE(report.satellites.last().id, GPSSatelliteReport::MAX_SATELLITES);
     QCOMPARE(report.constellations.size(), 2);
-    QCOMPARE(report.inView, std::optional<int>{int(GPSDecodedSatellites::SAT_INFO_MAX_SATELLITES) + 1});
+    QCOMPARE(report.inView, std::optional<int>{GPSSatelliteReport::MAX_SATELLITES + 1});
     QCOMPARE(report.timestampUs, galileo->inViewTimestampUs);
     full = {};
     auto* emptyGps = full.ensureConstellation(GPSConstellation::GPS);
@@ -536,6 +537,63 @@ void GPSDecodedDataTest::_satelliteUsageCombination()
     report = counts.update(view, 700);
     QCOMPARE(report.inView, std::optional<int>{0});
     QCOMPARE(report.used, std::optional<int>{0});
+}
+
+void GPSDecodedDataTest::_partialSatelliteView()
+{
+    GPSDecodedData::SatelliteCounts counts;
+    counts.update(GPSDecodedSatelliteUsage{.timestampUs = 100, .usedCount = 7}, 100);
+    GPSDecodedSatellites delta;
+    delta.fullSnapshot = false;
+    delta.constellations = {
+        {.constellation = GPSConstellation::GPS, .inViewTimestampUs = 200, .inView = 9, .inUseTimestampUs = 200, .inUse = 4, .satellites = {}, .usedIds = {1, 2, 3, 4}},
+        {.constellation = GPSConstellation::Galileo, .inUseTimestampUs = 200, .inUse = 3, .satellites = {}, .usedIds = {1, 2, 3}},
+    };
+    // Galileo's GSA arrived before its GSV. The GPS subtotal is not the receiver total.
+    auto report = counts.update(delta, 200);
+    QCOMPARE(report.used, std::optional<int>{7});
+    QCOMPARE(report.inView, std::optional<int>{9});
+    QCOMPARE(report.constellations, (QList<GPSConstellationCount>{{GPSConstellation::GPS, 9, 4}}));
+
+    // A receiver-wide update still applies until the missing view arrives.
+    QCOMPARE(counts.update(GPSDecodedSatelliteUsage{.timestampUs = 300, .usedCount = 8}, 300).used, std::optional<int>{8});
+    delta.constellations = {{.constellation = GPSConstellation::Galileo, .inViewTimestampUs = 400, .inView = 6, .satellites = {}, .usedIds = {}}};
+    report = counts.update(delta, 400);
+    QCOMPARE(report.used, std::optional<int>{7});
+    QCOMPARE(report.inView, std::optional<int>{15});
+    QCOMPARE(report.constellations.size(), 2);
+
+    // Zero usage without a view (e.g. SBAS alongside GPS) does not invalidate a complete sum.
+    delta.constellations = {{.constellation = GPSConstellation::SBAS, .inUseTimestampUs = 500, .inUse = 0, .satellites = {}, .usedIds = {}}};
+    QCOMPARE(counts.update(delta, 500).used, std::optional<int>{7});
+}
+
+void GPSDecodedDataTest::_satelliteUsageReset()
+{
+    GPSDecodedData::SatelliteCounts counts;
+    counts.update(GPSDecodedSatelliteUsage{.timestampUs = 200, .usedCount = 0}, 200);
+    GPSDecodedSatellites delta;
+    delta.fullSnapshot = false;
+    auto* gps = delta.ensureConstellation(GPSConstellation::GPS);
+    QVERIFY(gps);
+    gps->inViewTimestampUs = 300;
+    gps->inView = 1;
+    gps->satellites.append({GPSConstellation::GPS, 5});
+    gps->inUseTimestampUs = 100;
+    gps->inUse = 1;
+    gps->usedIds = {5};
+    const auto lost = counts.update(delta, 300);
+    QCOMPARE(lost.used, std::optional<int>{0});
+    QCOMPARE(lost.satellites.size(), 1);
+    QCOMPARE(lost.satellites.first().use, GPSSatellite::Use::Unused);
+
+    const auto recovered = counts.update(GPSDecodedSatelliteUsage{.timestampUs = 400, .usedCount = 7}, 400);
+    QCOMPARE(recovered.used, std::optional<int>{7});
+    QCOMPARE(recovered.satellites.first().use, GPSSatellite::Use::Unknown);
+    gps->inUseTimestampUs = 500;
+    const auto fresh = counts.update(delta, 500);
+    QCOMPARE(fresh.used, std::optional<int>{1});
+    QCOMPARE(fresh.satellites.first().use, GPSSatellite::Use::Used);
 }
 
 void GPSDecodedDataTest::_satelliteUsageExpiryFallback()

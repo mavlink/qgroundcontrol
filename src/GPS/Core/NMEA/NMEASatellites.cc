@@ -16,7 +16,6 @@ constexpr int GSV_SATELLITES_PER_PAGE = 4;
 constexpr int MAX_GSV_PAGES = 64;
 constexpr int MAX_GSV_SATELLITES = MAX_GSV_PAGES * GSV_SATELLITES_PER_PAGE;
 constexpr int MAX_GSV_SIGNAL_ID = 15;
-constexpr int MAX_GSV_SATELLITE_ID = 999;
 
 bool validNavigation(const NMEA::Sentence& input)
 {
@@ -158,7 +157,7 @@ std::optional<GSV> gsv(const Sentence& input)
     }
     for (size_t index = GSV_FIRST_SATELLITE_FIELD; index < end; index += GSV_SATELLITE_FIELDS) {
         const auto id = number<int>(f[index]);
-        if (!id || *id < 1 || *id > MAX_GSV_SATELLITE_ID) {
+        if (!id || *id < 1 || *id > GPSSatellite::MAX_ID) {
             return {};
         }
         GPSSatellite satellite;
@@ -258,7 +257,7 @@ SatelliteAssembler::Update SatelliteAssembler::ingest(const Sentence& input, uin
                 continue;
             }
             const auto id = number<int>(f[index]);
-            if (!id || *id <= 0 || *id > MAX_GSV_SATELLITE_ID) {
+            if (!id || *id <= 0 || *id > GPSSatellite::MAX_ID) {
                 return update;
             }
             const auto constellation = satelliteConstellation(input.talker(), system, id);
@@ -283,7 +282,9 @@ SatelliteAssembler::Update SatelliteAssembler::ingest(const Sentence& input, uin
         }
         for (auto& [constellation, report] : reports) {
             const auto used = _used.find(constellation);
-            if (used != _used.end() && used->second.open) {
+            // A no-fix GSA ends the group even when the receiver sends no intervening time or view.
+            report.open = *fix != FixDimension::NO_FIX;
+            if (report.open && used != _used.end() && used->second.open) {
                 used->second.ids.merge(report.ids);
             } else {
                 _used[constellation] = std::move(report);

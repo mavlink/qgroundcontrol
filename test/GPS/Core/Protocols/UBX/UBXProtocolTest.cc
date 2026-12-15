@@ -17,6 +17,7 @@
 #include <QtCore/QtMessageHandler>
 
 #include "GPSCancellation.h"
+#include "GPSDecodedData.h"
 #include "GPSProtocolRuntime.h"
 #include "GPSReceiverFamilies.h"
 #include "GPSTime.h"
@@ -525,6 +526,31 @@ void navigationFixFlags(GPSTestClock& clock)
             QVERIFY(std::abs(fix.navigation.speedMetersPerSecond - 12) < 1e-5f);
         }
     }
+}
+
+void largeSatelliteView(GPSTestClock& clock)
+{
+    UBXReceiver receiver(clock);
+    GPSProtocolRuntime driver(UBX::FAMILY, ubxLink(receiver));
+    unsigned baud = 115200;
+    QVERIFY(driver.configure({.base = surveyInBase(1, 60s)}, baud));
+
+    // Only the last two blocks have the used flag. Both lie beyond the chart's detail limit.
+    constexpr uint8_t COUNT = 130;
+    Bytes payload{0, 0, 0, 0, 1, COUNT, 0, 0};
+    constexpr uint8_t SYSTEMS[] = {0, 2, 3, 6, 1};
+    for (int i = 0; i < COUNT; ++i) {
+        const uint8_t flags = i < COUNT - 2 ? 0 : 0x08;
+        payload.insert(payload.end(), {SYSTEMS[i / 32], static_cast<uint8_t>(i % 32 + 1), 34, 40, 0, 0, 0, 0, flags, 0, 0, 0});
+    }
+    const auto decoded = driver.decode(ubxFrame(Msg::NAV_SAT.value(), payload));
+    QCOMPARE(decoded.events.size(), 1);
+    GPSDecodedData::SatelliteCounts counts;
+    const auto report = counts.update(std::get<GPSDecodedSatellites>(decoded.events.front()), clock.nowUs());
+    QCOMPARE(report.inView, std::optional<int>{COUNT});
+    QCOMPARE(report.used, std::optional<int>{2});
+    QCOMPARE(report.constellations.size(), std::size(SYSTEMS));
+    QCOMPARE(report.satellites.size(), GPSSatelliteReport::MAX_SATELLITES);
 }
 
 void transactionalFrames(GPSTestClock& clock)
@@ -1780,6 +1806,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"out-of-range-coordinates", outOfRangeCoordinates},
     {"largest-fixed-accuracy", largestFixedAccuracy},
     {"navigation-fix-flags", navigationFixFlags},
+    {"large-satellite-view", largeSatelliteView},
     {"transactional-frames", transactionalFrames},
     {"reentrant-payload", reentrantPayload},
     {"reconfigure-does-not-reuse-stop-confirmation", reconfigureDoesNotReuseStopConfirmation},

@@ -31,7 +31,7 @@ GPSSatelliteReport SatelliteCounts::update(const GPSDecodedSatellites& source, u
             counts = {};
         }
     }
-    constexpr int LIMIT = GPSDecodedSatellites::SAT_INFO_MAX_SATELLITES;
+    constexpr int LIMIT = GPSSatellite::MAX_ID;
     for (const auto& native : source.constellations) {
         auto& counts = _constellations[native.constellation];
         if (_accept(counts.inView, native.inViewTimestampUs, std::clamp(native.inView, 0, LIMIT), nowUs)) {
@@ -52,8 +52,13 @@ GPSSatelliteReport SatelliteCounts::update(const GPSDecodedSatellites& source, u
 
 GPSSatelliteReport SatelliteCounts::update(const GPSDecodedSatelliteUsage& source, uint64_t nowUs)
 {
-    _accept(_countOnlyUsed, source.timestampUs, source.usedCount, nowUs);
-    if (_expire(nowUs)) {
+    const bool wasZero = _countOnlyUsed.value == 0;
+    const bool accepted = _accept(_countOnlyUsed, source.timestampUs, source.usedCount, nowUs);
+    if (accepted && source.usedCount == 0) {
+        // A combined no-fix sentence can precede publication of a previously assembled GSA.
+        _lastZeroUsageUs = source.timestampUs;
+    }
+    if (_expire(nowUs) || (accepted && (wasZero || source.usedCount == 0))) {
         _rebuildView();
     }
     return _report();
@@ -118,29 +123,37 @@ void SatelliteCounts::_rebuildView()
     int used = 0;
     bool usedKnown = true;
     for (const auto& [constellation, counts] : _constellations) {
-        if (!counts.inView.receivedAtUs) {
-            continue;
-        }
         report.timestampUs = std::max(report.timestampUs, counts.inView.receivedAtUs);
+        auto usage = counts.used.value;
+        if (_lastZeroUsageUs && counts.used.receivedAtUs <= _lastZeroUsageUs) {
+            // A recovered fix can report its total before it identifies the satellites in use.
+            usage = _countOnlyUsed.value == 0 ? std::optional<int>{0} : std::nullopt;
+        }
         const int visible = counts.inView.value.value_or(0);
-        inView += visible;
         if (visible == 0) {
+            // A GSA can precede or outlive its GSV. Don't substitute the other systems' subtotal for the receiver count.
+            if (usage.value_or(0) > 0) {
+                usedKnown = false;
+            }
             continue;
         }
-        report.constellations.append({constellation, visible, counts.used.value});
+        inView += visible;
+        report.constellations.append({constellation, visible, usage});
         for (auto satellite : counts.satellites) {
             if (report.satellites.size() == GPSSatelliteReport::MAX_SATELLITES) {
                 break;
             }
-            if (!counts.used.value) {
+            if (!usage) {
                 satellite.use = GPSSatellite::Use::Unknown;
+            } else if (*usage == 0) {
+                satellite.use = GPSSatellite::Use::Unused;
             } else if (satellite.use == GPSSatellite::Use::Unknown) {
                 satellite.use = counts.usedIds.contains(satellite.id) ? GPSSatellite::Use::Used : GPSSatellite::Use::Unused;
             }
             report.satellites.append(satellite);
         }
-        if (counts.used.value) {
-            used += *counts.used.value;
+        if (usage) {
+            used += *usage;
         } else {
             usedKnown = false;
         }
