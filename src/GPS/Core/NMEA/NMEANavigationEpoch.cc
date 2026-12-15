@@ -40,29 +40,34 @@ void NavigationEpochAssembler::reset()
     *this = {};
 }
 
-std::optional<NavigationUpdate> NavigationEpochAssembler::ingest(const Sentence& sentence, uint64_t receivedAtUs)
+std::optional<NavigationUpdate> NavigationEpochAssembler::ingest(const NavigationSentence& input, uint64_t receivedAtUs)
 {
-    if (const auto navigation = navigationStatus(sentence); navigation && !navigation->valid) {
-        if (sentence.type() == "GSA" && !_gsaAppliesToFix(sentence)) {
+    const auto& [sentence, navigation] = input;
+    if (sentence.type() == "GSA" && !navigation) {
+        return std::nullopt;
+    }
+    if (navigation && !navigation->valid) {
+        const Loss scope = _lossScope(sentence, *navigation);
+        if (scope == Loss::None) {
             return std::nullopt;
         }
-        if (_repeatsFixLoss(sentence, navigation->utcMilliseconds)) {
-            return std::nullopt;
+        if (_repeatsFixLoss(sentence, navigation->utcMilliseconds, scope)) {
+            return NavigationUpdate{.type = NavigationUpdate::Type::RepeatedLoss, .epoch = {}};
         }
         NavigationEpoch loss;
         loss.timeMs = navigation->utcMilliseconds;
         loss.positionReceivedAtUs = receivedAtUs;
         loss.fixQuality = GPSFixQuality::NoFix;
-        if (sentence.type() == "GGA" && sentence.count > Field::GGA_SATELLITES_USED) {
-            loss.satellitesUsed = number<unsigned>(sentence.fields[Field::GGA_SATELLITES_USED]);
+        if (sentence.type() == "GGA" && navigation->fix) {
+            loss.satellitesUsed = navigation->fix->satellitesUsed;
         }
         return NavigationUpdate{.type = NavigationUpdate::Type::FixLoss, .epoch = loss};
     }
 
     const auto previousCount = _current.epoch.satellitesUsed;
     std::optional<NavigationEpoch> overdue;
-    auto* joined = _joinPosition(sentence, receivedAtUs, overdue);
-    if (joined && joined->published && !joined->fixLost && joined->epoch.satellitesUsed != previousCount) {
+    auto* joined = _joinPosition(input, receivedAtUs, overdue);
+    if (joined && joined->published && joined->loss == Loss::None && joined->epoch.satellitesUsed != previousCount) {
         return NavigationUpdate{.type = NavigationUpdate::Type::SatelliteUsage, .epoch = joined->epoch};
     }
     if (!joined) {
@@ -92,7 +97,7 @@ NavigationEpochAssembler::Position NavigationEpochAssembler::_position(const Sen
 {
     const auto type = sentence.type();
     if (type == "GGA") {
-        return Position::GGA;
+        return Position::GgaFix;
     }
     if (type == "GNS") {
         return sentence.talker() == "GN" ? Position::CombinedGNS : Position::SingleGNS;
@@ -141,32 +146,43 @@ std::optional<NavigationEpoch> NavigationEpochAssembler::_end(StoredEpoch& store
 {
     std::optional<NavigationEpoch> overdue;
     // Only completed fixes teach us which sentences regularly follow a position.
-    if (stored.hasFix && !stored.fixLost) {
+    if (stored.hasFix && stored.loss == Loss::None) {
         if (!stored.published) {
             overdue = stored.epoch;
         }
         _earlierFollowers = std::exchange(_previousFollowers, stored.followers);
+        _previousCombinedFix = stored.has(Position::CombinedGNS);
     }
     stored.published = true;
     return overdue;
 }
 
-bool NavigationEpochAssembler::_gsaAppliesToFix(const Sentence& sentence) const
+NavigationEpochAssembler::Loss NavigationEpochAssembler::_lossScope(const Sentence& sentence, const NavigationStatus& status) const
 {
-    // A system ID limits GNGSA to that constellation's satellite membership.
+    if (sentence.type() != "GSA" && sentence.type() != "GNS") {
+        return Loss::Receiver;
+    }
     if (sentence.talker() == "GN") {
-        return sentence.count <= Field::GSA_SYSTEM_ID || sentence.fields[Field::GSA_SYSTEM_ID].empty();
+        return status.systemId ? Loss::None : Loss::Receiver;
     }
-    if (_current.has(Position::CombinedGNS)) {
-        return false;
+    // A single constellation can be unused while the receiver has a combined solution.
+    // The combined report may still be on its way after the first position in the burst.
+    if (_current.has(Position::CombinedGNS) || _previousCombinedFix) {
+        return Loss::None;
     }
-    // Older receivers can pair a talker-specific GSA with GNGGA or their own position sentences.
-    const bool combinedGga = _current.positions[static_cast<size_t>(Position::GGA)] == _talkerId("GN");
+    if (_current.positions[static_cast<size_t>(Position::GgaFix)] == _talkerId("GN")) {
+        // Legacy receivers also pair a zero-satellite GNGGA with a talker-specific loss.
+        return _current.epoch.satellitesUsed == 0 ? Loss::SingleSystem : Loss::None;
+    }
+    if (!_current.active && sentence.type() == "GNS") {
+        return Loss::SingleSystem;
+    }
     const auto sender = _talkerId(sentence.talker());
-    return combinedGga || std::ranges::any_of(_current.positions, [sender](const auto& source) { return source == sender; });
+    const bool matches = std::ranges::any_of(_current.positions, [sender](const auto& source) { return source == sender; });
+    return matches ? Loss::SingleSystem : Loss::None;
 }
 
-bool NavigationEpochAssembler::_repeatsFixLoss(const Sentence& sentence, std::optional<int> timeMs)
+bool NavigationEpochAssembler::_repeatsFixLoss(const Sentence& sentence, std::optional<int> timeMs, Loss scope)
 {
     // GSA has no time. A receiver without a fix may also omit UTC in its other sentences.
     if (sentence.type() != "GSA") {
@@ -174,7 +190,11 @@ bool NavigationEpochAssembler::_repeatsFixLoss(const Sentence& sentence, std::op
         (void) _positionEpoch(timeMs ? timeMs : _current.epoch.timeMs, _position(sentence), sentence.talker(), discarded);
     }
     _ahead = {};
-    return std::exchange(_current.fixLost, true);
+    const bool repeated = _current.loss != Loss::None;
+    if (!repeated || scope == Loss::Receiver) {
+        _current.loss = scope;
+    }
+    return repeated;
 }
 
 void NavigationEpochAssembler::_add(StoredEpoch& stored, Addition addition, uint64_t receivedAtUs) const
@@ -195,42 +215,55 @@ bool NavigationEpochAssembler::_complete(const StoredEpoch& stored) const
 {
     // One epoch with a follower may be a slower sentence's turn; two in a row are the receiver's order.
     const Additions awaited = _previousFollowers & _earlierFollowers;
-    return !stored.published && stored.hasFix && !stored.fixLost && (stored.additions & awaited) == awaited;
+    return !stored.published && stored.hasFix && stored.loss == Loss::None && (stored.additions & awaited) == awaited;
 }
 
-NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_joinPosition(const Sentence& sentence, uint64_t receivedAtUs, std::optional<NavigationEpoch>& overdue)
+NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_joinPosition(const NavigationSentence& input, uint64_t receivedAtUs, std::optional<NavigationEpoch>& overdue)
 {
     // Position sentences reach here only with a receiver-declared valid fix; ingest() reports fix loss first.
-    const bool isGns = sentence.type() == "GNS";
-    if (const auto fix = isGns ? gns(sentence) : gga(sentence)) {
-        // Recovery can share the loss's UTC. Keep the talker IDs so a duplicate cannot revive a lost fix.
-        if (_current.fixLost && !_current.has(Position::GGA) && !_current.has(Position::SingleGNS) && !_current.has(Position::CombinedGNS)) {
-            _current = {};
-        }
+    const auto& [sentence, status] = input;
+    if (status && status->fix) {
+        const auto& fix = *status->fix;
         const auto position = _position(sentence);
-        auto* const stored = _positionEpoch(utcMilliseconds(sentence.fields[Field::UTC_TIME]), position, sentence.talker(), overdue);
+        if (_current.loss != Loss::None) {
+            // A first combined solution can supersede a single-system loss, even at the same UTC.
+            // Remember the talkers so the next burst starts a fresh epoch even with coarse timestamps.
+            if (_current.loss == Loss::SingleSystem && position == Position::CombinedGNS && _holds(_current, status->utcMilliseconds)) {
+                const auto positions = _current.positions;
+                _resetEpoch(_current, status->utcMilliseconds);
+                _current.positions = positions;
+            } else if (!_current.has(Position::GgaFix) && !_current.has(Position::SingleGNS) && !_current.has(Position::CombinedGNS)) {
+                _current = {};
+            }
+        }
+        auto* const stored = _positionEpoch(status->utcMilliseconds, position, sentence.talker(), overdue);
         if (!stored) {
             return &_current;
         }
         auto& epoch = stored->epoch;
         if (position == Position::CombinedGNS) {
-            _add(*stored, Addition::CombinedGNS, receivedAtUs);
+            // Even a blank count completes a wait, but only usable counts teach us to wait again.
+            if (fix.satellitesUsed) {
+                _add(*stored, Addition::CombinedGNS, receivedAtUs);
+            } else {
+                stored->additions |= Addition::CombinedGNS;
+            }
         }
         if (stored->hasFix) {
             // The first fix owns the timestamp and coordinates. A combined GNS can count more than a GPS-only GGA.
-            if (fix->satellitesUsed && (!epoch.satellitesUsed || position == Position::CombinedGNS)) {
-                epoch.satellitesUsed = fix->satellitesUsed;
+            if (fix.satellitesUsed && (!epoch.satellitesUsed || position == Position::CombinedGNS)) {
+                epoch.satellitesUsed = fix.satellitesUsed;
             }
             return stored;
         }
         stored->hasFix = true;
-        epoch.fixQuality = fixQuality(fix->quality, GPSFixQuality::Fix3D);
-        epoch.latitude = fix->latitude;
-        epoch.longitude = fix->longitude;
-        epoch.altitudeMslMeters = finiteValue(fix->altitude);
-        epoch.geoidSeparationMeters = finiteValue(fix->geoidSeparation);
-        epoch.satellitesUsed = fix->satellitesUsed;
-        addReported(epoch.horizontalDop, finiteValue(fix->hdop));
+        epoch.fixQuality = fixQuality(fix.quality, GPSFixQuality::Fix3D);
+        epoch.latitude = fix.latitude;
+        epoch.longitude = fix.longitude;
+        epoch.altitudeMslMeters = finiteValue(fix.altitude);
+        epoch.geoidSeparationMeters = finiteValue(fix.geoidSeparation);
+        epoch.satellitesUsed = fix.satellitesUsed;
+        addReported(epoch.horizontalDop, finiteValue(fix.hdop));
         epoch.positionReceivedAtUs = receivedAtUs;
         _fixInterval = MonotonicClock::age(_fixReceivedAtUs, receivedAtUs).value_or(std::chrono::microseconds::zero());
         _fixReceivedAtUs = receivedAtUs;
@@ -294,9 +327,6 @@ NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_joinUntimed(co
 
     auto& epoch = _current.epoch;
     if (sentence.type() == "GSA") {
-        if (sentence.count < Field::GSA_MIN_FIELDS) {
-            return nullptr;
-        }
         if (!epoch.horizontalDop) {
             epoch.horizontalDop = nonnegativeNumber(sentence.fields[Field::GSA_HDOP]);
         }

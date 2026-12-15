@@ -45,6 +45,7 @@ struct NavigationUpdate
     {
         Epoch,
         FixLoss,
+        RepeatedLoss,    ///< Satellite membership can recover between two losses of the same fix.
         SatelliteUsage,  ///< A count received after its position was published.
     };
 
@@ -61,7 +62,7 @@ class NavigationEpochAssembler
 public:
     void reset();
     /// @return a fix loss, a late satellite count, or the epoch this sentence completed or ended.
-    std::optional<NavigationUpdate> ingest(const Sentence& sentence, uint64_t receivedAtUs);
+    std::optional<NavigationUpdate> ingest(const NavigationSentence& input, uint64_t receivedAtUs);
 
 private:
     /// The sentences that supplement a position.
@@ -78,7 +79,7 @@ private:
     /// The sentences that place an epoch in time and make it the current one.
     enum class Position : uint8_t
     {
-        GGA,
+        GgaFix,
         SingleGNS,
         CombinedGNS,
         RMC,
@@ -86,6 +87,13 @@ private:
         Count,
     };
     using Talker = std::array<char, Sentence::TALKER_LENGTH>;
+
+    enum class Loss : uint8_t
+    {
+        None,
+        SingleSystem,
+        Receiver,
+    };
 
     struct StoredEpoch
     {
@@ -97,7 +105,7 @@ private:
         Additions followers;
         bool hasFix = false;
         bool published = false;
-        bool fixLost = false;
+        Loss loss = Loss::None;
 
         bool has(Position position) const { return positions[static_cast<size_t>(position)].has_value(); }
     };
@@ -108,11 +116,11 @@ private:
     static void _resetEpoch(StoredEpoch& stored, std::optional<int> timeMs);
     StoredEpoch* _positionEpoch(std::optional<int> timeMs, Position position, std::string_view talker, std::optional<NavigationEpoch>& overdue);
     std::optional<NavigationEpoch> _end(StoredEpoch& stored);
-    bool _gsaAppliesToFix(const Sentence& sentence) const;
-    bool _repeatsFixLoss(const Sentence& sentence, std::optional<int> timeMs);
+    Loss _lossScope(const Sentence& sentence, const NavigationStatus& status) const;
+    bool _repeatsFixLoss(const Sentence& sentence, std::optional<int> timeMs, Loss scope);
     void _add(StoredEpoch& stored, Addition addition, uint64_t receivedAtUs) const;
     bool _complete(const StoredEpoch& stored) const;
-    StoredEpoch* _joinPosition(const Sentence& sentence, uint64_t receivedAtUs, std::optional<NavigationEpoch>& overdue);
+    StoredEpoch* _joinPosition(const NavigationSentence& input, uint64_t receivedAtUs, std::optional<NavigationEpoch>& overdue);
     StoredEpoch* _joinAccuracy(const Sentence& sentence, uint64_t receivedAtUs);
     StoredEpoch* _joinUntimed(const Sentence& sentence, uint64_t receivedAtUs);
 
@@ -121,6 +129,7 @@ private:
     StoredEpoch _ahead;
     Additions _previousFollowers;
     Additions _earlierFollowers;
+    bool _previousCombinedFix = false;
     uint64_t _fixReceivedAtUs = 0;
     /// Interval between the last two fixes, zero while unknown.
     std::chrono::microseconds _fixInterval{0};

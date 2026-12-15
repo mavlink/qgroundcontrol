@@ -63,17 +63,18 @@ GPSReceiveUpdates GPSNMEAStream::_decodeStandard(std::string_view line, GPSDecod
     }
     const uint64_t now = context.nowUs();
     GPSReceiveUpdates updates = GPSReceiveUpdate::Activity;
-    auto satelliteUpdate = _satelliteAssembler.ingest(*sentence, now);
+    const NMEA::NavigationSentence input{*sentence};
+    auto satelliteUpdate = _satelliteAssembler.ingest(input, now);
     _pendingSatellites = std::move(satelliteUpdate.completed);
     if (_navigation == Navigation::ReceiverSpecific || (sentence->type() == "GSA" && !satelliteUpdate.accepted)) {
         return updates;
     }
-    const auto navigation = NMEA::navigationStatus(*sentence);
-    const auto update = _navigationAssembler.ingest(*sentence, now);
-    const bool fixLost = update && update->type == NMEA::NavigationUpdate::Type::FixLoss;
-    // Navigation deduplicates losses within an epoch. GSA membership may have recovered in between.
-    const bool positionLoss = navigation && !navigation->valid && sentence->type() != "GSA";
-    if (fixLost || positionLoss || satelliteUpdate.combinedFixLoss) {
+    const auto update = _navigationAssembler.ingest(input, now);
+    if (!update) {
+        return updates;
+    }
+    const bool fixLost = update->type == NMEA::NavigationUpdate::Type::FixLoss;
+    if (fixLost || update->type == NMEA::NavigationUpdate::Type::RepeatedLoss) {
         const uint8_t used = fixLost ? gpsSatellitesUsed(update->epoch.satellitesUsed).value_or(0) : 0;
         if (fixLost) {
             _position = {};
@@ -88,9 +89,9 @@ GPSReceiveUpdates GPSNMEAStream::_decodeStandard(std::string_view line, GPSDecod
             _satelliteAssembler.clearUsage();
         }
         context.publishSatelliteUsage(used);
-    } else if (update && update->type == NMEA::NavigationUpdate::Type::SatelliteUsage) {
+    } else if (update->type == NMEA::NavigationUpdate::Type::SatelliteUsage) {
         context.publishSatelliteUsage(gpsSatellitesUsed(update->epoch.satellitesUsed));
-    } else if (update) {
+    } else {
         if (update->preceding) {
             applyNavigationEpoch(_position, *update->preceding, context);
             context.publishPosition(_position);

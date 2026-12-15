@@ -17,22 +17,15 @@ constexpr int MAX_GSV_PAGES = 64;
 constexpr int MAX_GSV_SATELLITES = MAX_GSV_PAGES * GSV_SATELLITES_PER_PAGE;
 constexpr int MAX_GSV_SIGNAL_ID = 15;
 
-bool validNavigation(const NMEA::Sentence& input)
+bool validNavigation(const NMEA::Sentence& input, const NMEA::NavigationStatus& status)
 {
-    const auto status = NMEA::navigationStatus(input);
-    if (!status) {
-        return false;
-    }
-    if (input.type() == "GGA") {
-        return !status->valid || NMEA::gga(input).has_value();
-    }
-    if (input.type() == "GNS") {
-        return !status->valid || NMEA::gns(input).has_value();
+    if (input.type() == "GGA" || input.type() == "GNS") {
+        return !status.valid || status.fix.has_value();
     }
     if (input.type() != "RMC" || input.count < NMEA::Field::RMC_MIN_FIELDS || !NMEA::rmcDate(input.fields[NMEA::Field::RMC_DATE])) {
         return false;
     }
-    return !status->valid || NMEA::rmc(input).has_value();
+    return !status.valid || NMEA::rmc(input).has_value();
 }
 
 }  // namespace
@@ -194,8 +187,9 @@ void SatelliteAssembler::clearUsage()
     _combinedUsageUs = 0;
 }
 
-SatelliteAssembler::Update SatelliteAssembler::ingest(const Sentence& input, uint64_t receivedAtUs)
+SatelliteAssembler::Update SatelliteAssembler::ingest(const NavigationSentence& navigation, uint64_t receivedAtUs)
 {
+    const auto& [input, status] = navigation;
     Update update{false, flushDue(receivedAtUs)};
     const auto complete = [&]() {
         auto epoch = flush();
@@ -206,13 +200,9 @@ SatelliteAssembler::Update SatelliteAssembler::ingest(const Sentence& input, uin
             used.open = false;
         }
     }
-    if (validNavigation(input)) {
-        const auto time = utcMilliseconds(input.fields[Field::UTC_TIME]);
-        if (time && time != _time) {
-            complete();
-            _time = time;
-        }
-        return update;
+    if (status && status->utcMilliseconds && status->utcMilliseconds != _time && validNavigation(input, *status)) {
+        complete();
+        _time = status->utcMilliseconds;
     }
     if (input.type() == "GSV") {
         const auto parsed = gsv(input);
@@ -237,19 +227,9 @@ SatelliteAssembler::Update SatelliteAssembler::ingest(const Sentence& input, uin
         report.timestamp = std::min(report.timestamp, receivedAtUs);
         ++report.next;
         update.accepted = true;
-    } else if (input.type() == "GSA" && input.count >= Field::GSA_MIN_FIELDS) {
+    } else if (input.type() == "GSA" && status) {
         const auto& f = input.fields;
-        const auto fix = number<unsigned>(f[Field::GSA_DIMENSION]);
-        if (!fix || *fix < FixDimension::NO_FIX || *fix > FixDimension::THREE_D) {
-            return update;
-        }
-        std::optional<int> system;
-        if (input.talker() == "GN" && input.count > Field::GSA_SYSTEM_ID && !f[Field::GSA_SYSTEM_ID].empty()) {
-            system = number<int>(f[Field::GSA_SYSTEM_ID], HEX_BASE);
-            if (!system) {
-                return update;
-            }
-        }
+        const auto system = status->systemId;
         const bool combined = input.talker() == "GN" && !system;
         std::map<System, Used> reports;
         const auto explicitSystem = satelliteConstellation(input.talker(), system, {});
@@ -273,13 +253,12 @@ SatelliteAssembler::Update SatelliteAssembler::ingest(const Sentence& input, uin
             }
             auto& report = reports[{constellation, combined}];
             report.timestamp = receivedAtUs;
-            if (*fix != FixDimension::NO_FIX) {
+            if (status->valid) {
                 report.ids.insert(satelliteId(constellation, *id));
             }
         }
         // An unscoped GNGSA loss ends every pending group, including those split across signals.
-        update.combinedFixLoss = combined && *fix == FixDimension::NO_FIX;
-        if (update.combinedFixLoss) {
+        if (combined && !status->valid) {
             for (const auto& [constellation, used] : _used) {
                 reports[constellation].timestamp = receivedAtUs;
             }
@@ -300,7 +279,7 @@ SatelliteAssembler::Update SatelliteAssembler::ingest(const Sentence& input, uin
         for (auto& [constellation, report] : reports) {
             const auto used = _used.find(constellation);
             // A no-fix GSA ends the group even when the receiver sends no intervening time or view.
-            report.open = *fix != FixDimension::NO_FIX;
+            report.open = status->valid;
             if (report.open && used != _used.end() && used->second.open) {
                 used->second.ids.merge(report.ids);
             } else {

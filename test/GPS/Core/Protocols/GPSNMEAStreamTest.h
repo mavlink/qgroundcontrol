@@ -20,6 +20,13 @@ private slots:
     void _gnsTalkers();
     void _gnsScopedLoss_data();
     void _gnsScopedLoss();
+    void _gnsSingleSystemLoss();
+    void _gnsRecovery_data();
+    void _gnsRecovery();
+    void _gnsCounts_data();
+    void _gnsCounts();
+    void _gnsReset();
+    void _malformedFixReports_data();
     void _malformedFixReports();
     void _gnsFixLoss();
     void _lateNavigationFields();
@@ -34,5 +41,6 @@ private slots:
     void _unassociatedGsa();
     void _boundedFields_data();
     void _boundedFields();
+    void _positionSourceEquivalence_data();
     void _positionSourceEquivalence();
 };
