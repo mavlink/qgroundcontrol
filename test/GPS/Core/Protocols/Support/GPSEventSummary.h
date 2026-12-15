@@ -57,7 +57,7 @@ inline QString summary(const GPSIntegrityReport& report)
 /// Constellation-local ID, C/N0, azimuth/elevation and use. NMEA reports GSA membership separately.
 inline QString satelliteDetails(const GPSSatelliteSystem& system)
 {
-    QString result;
+    QString result = system.combined ? QStringLiteral(",source=GN") : QString();
     if (!system.satellites.isEmpty()) {
         QStringList observations;
         for (const auto& satellite : system.satellites) {

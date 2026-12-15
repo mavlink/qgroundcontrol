@@ -45,4 +45,10 @@ private slots:
     void _satelliteUsageSources();
     void _satelliteUsageOrder_data();
     void _satelliteUsageOrder();
+    void _repeatedSatelliteLoss();
+    void _combinedSatelliteReports_data();
+    void _combinedSatelliteReports();
+    void _overlappingSatelliteReports_data();
+    void _overlappingSatelliteReports();
+    void _combinedSatelliteFallback();
 };

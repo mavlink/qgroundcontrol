@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <compare>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -84,10 +85,11 @@ public:
     {
         bool accepted = false;
         SatelliteEpoch completed;
+        bool combinedFixLoss = false;
     };
 
     void clear();
-    void clearUsage() { _used.clear(); }
+    void clearUsage();
 
     Update ingest(const Sentence& input, uint64_t receivedAtUs);
 
@@ -107,6 +109,14 @@ private:
         bool complete() const { return messages > 0 && next == messages + 1; }
     };
 
+    struct System
+    {
+        GPSConstellation constellation;
+        bool combined;
+
+        auto operator<=>(const System&) const = default;
+    };
+
     struct Used
     {
         uint64_t timestamp = 0;
@@ -115,7 +125,11 @@ private:
     };
 
     std::map<GPSConstellation, std::map<int, View>> _views;
-    std::map<GPSConstellation, Used> _used;
+    std::map<System, Used> _used;
+    // Only GN reports without a system ID replace earlier combined coverage. GSV and GSA can use different talkers.
+    std::set<GPSConstellation> _combinedViews;
+    std::set<GPSConstellation> _combinedUsage;
+    uint64_t _combinedUsageUs = 0;
     std::optional<int> _time;
     std::optional<uint64_t> _batchStartedUs;
     uint64_t _lastAcceptedUs = 0;

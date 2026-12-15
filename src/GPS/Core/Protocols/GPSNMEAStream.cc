@@ -72,20 +72,23 @@ GPSReceiveUpdates GPSNMEAStream::_decodeStandard(std::string_view line, GPSDecod
     const auto update = sentence->type() == "GSA" && navigation && navigation->valid && !satelliteUpdate.accepted
         ? std::optional<NMEA::NavigationUpdate>()
         : _navigationAssembler.ingest(*sentence, now);
-    if (update && update->type == NMEA::NavigationUpdate::Type::FixLoss) {
-        _position = {};
-        _position.navigation.timestampUs = now;
-        _position.navigation.fixType = GPSPositionReport::FixType::NoFix;
-        // Without a fix no satellite is used, unless the sentence reports a count of its own.
-        const uint8_t used = gpsSatellitesUsed(update->epoch.satellitesUsed).value_or(0);
-        _position.navigation.satellitesUsed = used;
+    const bool fixLost = update && update->type == NMEA::NavigationUpdate::Type::FixLoss;
+    // Navigation deduplicates losses within an epoch. GSA membership may have recovered in between.
+    if (fixLost || satelliteUpdate.combinedFixLoss) {
+        const uint8_t used = fixLost ? gpsSatellitesUsed(update->epoch.satellitesUsed).value_or(0) : 0;
+        if (fixLost) {
+            _position = {};
+            _position.navigation.timestampUs = now;
+            _position.navigation.fixType = GPSPositionReport::FixType::NoFix;
+            _position.navigation.satellitesUsed = used;
+            updates |= GPSReceiveUpdate::Position;
+        }
         if (used == 0) {
             // Deliver any completed epoch before the loss. Pending GSA membership belongs to the old fix too.
             _publishSatellites(context);
             _satelliteAssembler.clearUsage();
         }
         context.publishSatelliteUsage(used);
-        updates |= GPSReceiveUpdate::Position;
     } else if (update) {
         if (update->preceding) {
             applyNavigationEpoch(_position, *update->preceding, context);

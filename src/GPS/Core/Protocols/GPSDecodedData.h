@@ -13,10 +13,9 @@ namespace GPSDecodedData {
 
 GPSPositionReport position(const GPSDecodedPosition& source, const GPSIntegrityReport& diagnostic, uint64_t nowUs = 0);
 
-/// The satellite counts GPSDriver reports. Each constellation keeps its latest in-view and used counts, each with its
-/// own receipt, until FRESHNESS_TIMEOUT has passed. A full snapshot replaces every constellation; a delta replaces only
-/// the counts it carries, and never with an older receipt. A fresh receiver count stands in for the constellation
-/// sum while a system in view lacks a used count or a system in use lacks a view.
+/// The satellite counts GPSDriver reports. A full snapshot replaces all constellations. A delta updates only the
+/// counts it carries, never with an older receipt. Each constellation prefers its own fresh view and usage over
+/// combined NMEA reports, independently for each count. A fresh receiver count stands in for an incomplete sum.
 class SatelliteCounts
 {
 public:
@@ -46,12 +45,18 @@ private:
         QList<int> usedIds;
     };
 
+    struct Sources
+    {
+        Constellation scoped;
+        Constellation combined;
+    };
+
     static bool _accept(Count& count, uint64_t receivedAtUs, std::optional<int> value, uint64_t nowUs);
     bool _expire(uint64_t nowUs);
     void _rebuildView();
     GPSSatelliteReport _report() const;
 
-    std::map<GPSConstellation, Constellation> _constellations;
+    std::map<GPSConstellation, Sources> _constellations;
     Count _countOnlyUsed;
     uint64_t _lastZeroUsageUs = 0;
     GPSSatelliteReport _lastView;

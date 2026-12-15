@@ -44,7 +44,8 @@ GPSSatelliteReport SatelliteCounts::update(const GPSDecodedSatellites& source, u
     }
     constexpr int LIMIT = GPSSatellite::MAX_ID;
     for (const auto& native : source.constellations) {
-        auto& counts = _constellations[native.constellation];
+        auto& sources = _constellations[native.constellation];
+        auto& counts = native.combined ? sources.combined : sources.scoped;
         if (_accept(counts.inView, native.inViewTimestampUs, std::clamp(native.inView, 0, LIMIT), nowUs)) {
             counts.satellites = native.satellites;
             if (source.fullSnapshot) {
@@ -69,10 +70,12 @@ GPSSatelliteReport SatelliteCounts::update(const GPSDecodedSatelliteUsage& sourc
     if (accepted && source.usedCount == 0) {
         // Retire earlier events now so a following GSA in the same read can reuse this timestamp.
         _lastZeroUsageUs = source.timestampUs;
-        for (auto& [constellation, counts] : _constellations) {
-            if (counts.used.receivedAtUs && counts.used.receivedAtUs <= source.timestampUs) {
-                usageChanged = usageChanged || counts.used.value != 0;
-                counts.used = {};
+        for (auto& [constellation, sources] : _constellations) {
+            for (auto* counts : {&sources.scoped, &sources.combined}) {
+                if (counts->used.receivedAtUs && counts->used.receivedAtUs <= source.timestampUs) {
+                    usageChanged = usageChanged || counts->used.value != 0;
+                    counts->used = {};
+                }
             }
         }
     }
@@ -110,14 +113,16 @@ bool SatelliteCounts::_expire(uint64_t nowUs)
         }
     };
     expire(_countOnlyUsed);
-    for (auto& [constellation, counts] : _constellations) {
-        expire(counts.inView);
-        expire(counts.used);
-        if (!counts.inView.receivedAtUs) {
-            counts.satellites.clear();
-        }
-        if (!counts.used.receivedAtUs) {
-            counts.usedIds.clear();
+    for (auto& [constellation, sources] : _constellations) {
+        for (auto* counts : {&sources.scoped, &sources.combined}) {
+            expire(counts->inView);
+            expire(counts->used);
+            if (!counts->inView.receivedAtUs) {
+                counts->satellites.clear();
+            }
+            if (!counts->used.receivedAtUs) {
+                counts->usedIds.clear();
+            }
         }
     }
     return expired;
@@ -140,10 +145,13 @@ void SatelliteCounts::_rebuildView()
     int inView = 0;
     int used = 0;
     bool usedKnown = true;
-    for (const auto& [constellation, counts] : _constellations) {
-        report.timestampUs = std::max(report.timestampUs, counts.inView.receivedAtUs);
-        const auto usage = !counts.used.receivedAtUs && _countOnlyUsed.value == 0 ? std::optional<int>{0} : counts.used.value;
-        const int visible = counts.inView.value.value_or(0);
+    for (const auto& [constellation, sources] : _constellations) {
+        // A receiver can send dedicated views but combined membership, or vice versa.
+        const auto& view = sources.scoped.inView.receivedAtUs ? sources.scoped : sources.combined;
+        const auto& membership = sources.scoped.used.receivedAtUs ? sources.scoped : sources.combined;
+        report.timestampUs = std::max(report.timestampUs, view.inView.receivedAtUs);
+        const auto usage = !membership.used.receivedAtUs && _countOnlyUsed.value == 0 ? std::optional<int>{0} : membership.used.value;
+        const int visible = view.inView.value.value_or(0);
         if (visible == 0) {
             // A GSA can precede or outlive its GSV. Don't substitute the other systems' subtotal for the receiver count.
             if (usage.value_or(0) > 0) {
@@ -153,13 +161,13 @@ void SatelliteCounts::_rebuildView()
         }
         inView += visible;
         report.constellations.append({constellation, visible, usage});
-        for (auto satellite : counts.satellites) {
+        for (auto satellite : view.satellites) {
             if (!usage) {
                 satellite.use = GPSSatellite::Use::Unknown;
             } else if (*usage == 0) {
                 satellite.use = GPSSatellite::Use::Unused;
             } else if (satellite.use == GPSSatellite::Use::Unknown) {
-                satellite.use = counts.usedIds.contains(satellite.id) ? GPSSatellite::Use::Used : GPSSatellite::Use::Unused;
+                satellite.use = membership.usedIds.contains(satellite.id) ? GPSSatellite::Use::Used : GPSSatellite::Use::Unused;
             }
             report.satellites.append(satellite);
         }

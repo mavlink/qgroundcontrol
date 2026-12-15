@@ -229,7 +229,8 @@ struct GPSSatelliteSystem
     uint64_t inUseTimestampUs = 0;
     std::optional<int> inUse = std::nullopt;
     QList<GPSSatellite> satellites;
-    QList<int> usedIds;  ///< GSA membership when supplied separately from the signal data.
+    QList<int> usedIds;     ///< GSA membership when supplied separately from the signal data.
+    bool combined = false;  ///< Unscoped NMEA GN data expires independently of constellation-specific reports.
 };
 
 struct GPSConstellationCount
