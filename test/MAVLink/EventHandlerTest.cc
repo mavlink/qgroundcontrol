@@ -53,23 +53,26 @@ void EventHandlerTest::_testSetMetadataFailedLoad()
 {
     QFETCH(QByteArray, metadata);
 
-    // Given a metadata file that libevents rejects
+    // Given a metadata file that libevents rejects after it has read the autopilot component
     QTemporaryDir metadataDir;
     QVERIFY(metadataDir.isValid());
     const QString metadataFile = metadataDir.filePath(QStringLiteral("events.json"));
     QVERIFY(eventHandlerTestWriteFile(metadataFile, metadata));
     EventHandler handler(nullptr, QStringLiteral("dev"), [](auto) {}, [](auto&, uint32_t) {}, 255, MAV_COMP_ID_MISSIONPLANNER, 1, MAV_COMP_ID_AUTOPILOT1);
-    expectLogMessage("MAVLink.LibEvents.EventHandler", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to load events JSON metadata file")));
+    expectLogMessage("MAVLink.LibEvents.EventHandler", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to load events JSON metadata file, comp id: 1")));
 
     // When the handler loads it
     handler.setMetadata(metadataFile);
 
-    // Then QGC goes on and the log says that the load failed
+    // Then the log names the component, and nothing that libevents read before the failure is kept
     verifyExpectedLogMessage();
+    QVERIFY(!handler.healthAndArmingChecksSupported());
+    QCOMPARE(handler.getModeGroup(10), -1);
 }
 
 void EventHandlerTest::_testSetMetadataDeliversQueuedEvents_data()
 {
+    QTest::addColumn<QByteArray>("failedMetadata");
     QTest::addColumn<QByteArray>("metadata");
     QTest::addColumn<QStringList>("messages");
 
@@ -78,17 +81,20 @@ void EventHandlerTest::_testSetMetadataDeliversQueuedEvents_data()
                               R"(<a href=\"https://docs.px4.io\">the guide</a><profile name=\"dev\"> (dev)</profile>"}}})";
     const QStringList messages{QStringLiteral(R"(Check <a href="param://COM_ARM_WO_GPS">COM_ARM_WO_GPS</a> &amp; <a href="https://docs.px4.io">the guide</a>)")};
 
-    QTest::newRow("events") << eventHandlerTestMetadata(R"({"default": )" + events + "}") << messages;
-    QTest::newRow("events, then a group without any") << eventHandlerTestMetadata(R"({"default": )" + events + R"(, "empty": {}})") << messages;
-    QTest::newRow("no events") << eventHandlerTestMetadata(R"({"default": {"events": {}}})") << QStringList();
+    QTest::newRow("events") << QByteArray() << eventHandlerTestMetadata(R"({"default": )" + events + "}") << messages;
+    QTest::newRow("events, then a group without any") << QByteArray() << eventHandlerTestMetadata(R"({"default": )" + events + R"(, "empty": {}})") << messages;
+    QTest::newRow("events after a failed load") << eventHandlerTestMetadata(R"({"default": {"events": {"1": {"name": "done"}}}})")
+                                                << eventHandlerTestMetadata(R"({"default": )" + events + "}") << messages;
+    QTest::newRow("no events") << QByteArray() << eventHandlerTestMetadata(R"({"default": {"events": {}}})") << QStringList();
 }
 
 void EventHandlerTest::_testSetMetadataDeliversQueuedEvents()
 {
+    QFETCH(QByteArray, failedMetadata);
     QFETCH(QByteArray, metadata);
     QFETCH(QStringList, messages);
 
-    // Given an event that the autopilot sent before its metadata loaded
+    // Given an event that the autopilot sent before its metadata loaded, and a failed load if the row has one
     QTemporaryDir metadataDir;
     QVERIFY(metadataDir.isValid());
     const QString metadataFile = metadataDir.filePath(QStringLiteral("events.json"));
@@ -99,6 +105,13 @@ void EventHandlerTest::_testSetMetadataDeliversQueuedEvents()
         nullptr, QStringLiteral("normal"), [&delivered](std::unique_ptr<events::parser::ParsedEvent> event) { delivered.append(QString::fromStdString(event->message())); },
         [](auto&, uint32_t) {}, 255, MAV_COMP_ID_MISSIONPLANNER, 1, MAV_COMP_ID_AUTOPILOT1);
     handler.handleEvents(eventHandlerTestEvent());
+    if (!failedMetadata.isEmpty()) {
+        const QString failedMetadataFile = metadataDir.filePath(QStringLiteral("failed.json"));
+        QVERIFY(eventHandlerTestWriteFile(failedMetadataFile, failedMetadata));
+        expectLogMessage("MAVLink.LibEvents.EventHandler", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to load events JSON metadata file, comp id: 1")));
+        handler.setMetadata(failedMetadataFile);
+        verifyExpectedLogMessage();
+    }
     QVERIFY(delivered.isEmpty());
 
     // When the handler loads the metadata
