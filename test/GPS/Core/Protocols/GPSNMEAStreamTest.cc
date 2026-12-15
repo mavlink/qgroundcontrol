@@ -59,6 +59,7 @@ QByteArray syntheticEpochs()
     for (int second = 0; second < 6; ++second) {
         const std::string utc = "12000" + std::to_string(second) + ".00";
         stream += nmeaBytes("GPGGA," + utc + ",4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,");
+        stream += nmeaBytes("GNGNS," + utc + ",4807.038,N,01131.000,E,AANN,12,0.9,545.4,46.9,,");
         stream += rtcm(1005, 19);
         stream += nmeaBytes("GNGSA,A,3,01,02,03,04,,,,,,,,,1.8,0.9,1.5,1");
         stream += nmeaBytes("GNGSA,A,3,65,66,,,,,,,,,,,1.8,0.9,1.5,2");
@@ -121,6 +122,11 @@ struct NMEAReceiver
 QByteArray gga(const QByteArray& utc)
 {
     return "GPGGA," + utc + ",4807.038,N,01131.000,E,1,08,0.9,100.0,M,10.0,M,,";
+}
+
+QByteArray gns(const QByteArray& utc)
+{
+    return "GNGNS," + utc + ",4807.038,N,01131.000,E,NAAN,14,0.9,100.0,10.0,,,V";
 }
 
 constexpr auto GSA = "GPGSA,A,3,01,,,,,,,,,,,,1.0,0.8,0.6";
@@ -250,6 +256,76 @@ void GPSNMEAStreamTest::_gsaHdopFallback()
     receiver.feed(GSA);
     receiver.feed(gga("123520"));
     QCOMPARE(receiver.published->navigation.horizontalDop, 0.9f);
+}
+
+void GPSNMEAStreamTest::_gnsEpoch_data()
+{
+    QTest::addColumn<bool>("ggaFirst");
+    QTest::addColumn<bool>("ggaLast");
+    QTest::newRow("gns-only") << false << false;
+    QTest::newRow("gga-gns") << true << false;
+    QTest::newRow("gns-gga") << false << true;
+}
+
+void GPSNMEAStreamTest::_gnsEpoch()
+{
+    QFETCH(bool, ggaFirst);
+    QFETCH(bool, ggaLast);
+    NMEAReceiver receiver;
+    for (int i = 0; i < 4; ++i) {
+        const auto utc = QByteArray::number(123500 + i);
+        receiver.feed(gst(utc));
+        receiver.feed(rmc(utc));
+        const auto receipt = receiver.now;
+        if (ggaFirst) {
+            receiver.feed(gga(utc));
+            receiver.feed(gga(utc).replace(0, 2, "GA"));
+            receiver.now += 800000;
+        }
+        receiver.feed(gns(utc));
+        receiver.feed("GPGNS," + utc + ",,,,,,7,,,,5.2,23");
+        if (ggaLast) {
+            receiver.feed(gga(utc));
+        }
+        QCOMPARE(receiver.receipts.size(), i + 1);
+        const auto& navigation = receiver.published->navigation;
+        QCOMPARE(navigation.timestampUs, receipt);
+        QCOMPARE(navigation.fixType, GPSFixQuality::Fix3D);
+        QCOMPARE(navigation.altitudeMslMeters, 100.0);
+        QCOMPARE(navigation.altitudeEllipsoidMeters, 110.0);
+        QCOMPARE(navigation.horizontalAccuracyMeters, 0.5f);
+        QVERIFY(receiver.published->velocityValid);
+        // After two consistent epochs the receiver waits for a combined count that follows a GPS-only count.
+        QCOMPARE(navigation.satellitesUsed.value_or(0), ggaFirst && i < 2 ? 8 : 14);
+        receiver.now = receipt + 1000000;
+    }
+    if (ggaFirst) {
+        // An absent GNS must not hold the GGA past the next position, even when the order changes.
+        receiver.feed(gga("123504"));
+        QCOMPARE(receiver.receipts.size(), 4);
+        receiver.now += 1000000;
+        receiver.feed(gns("123505"));
+        QCOMPARE(receiver.receipts.size(), 6);
+        QCOMPARE(receiver.receipts.at(4), receiver.now - 1000000);
+        QCOMPARE(receiver.receipts.last(), receiver.now);
+        QCOMPARE(receiver.published->navigation.satellitesUsed, std::optional<uint8_t>(14));
+    }
+}
+
+void GPSNMEAStreamTest::_gnsFixLoss()
+{
+    NMEAReceiver receiver;
+    receiver.feed(gns("123519"));
+    receiver.feed("GNGNS,123520,,,,,NNNN,00,,,,,");
+    receiver.feed("GPGGA,123520,,,,,0,00,,,M,,M,,");
+    receiver.feed("GNRMC,123520,V,,,,,,,230394,,,N");
+    QCOMPARE(receiver.receipts.size(), 2);
+    QCOMPARE(receiver.published->navigation.fixType, GPSFixQuality::NoFix);
+    QCOMPARE(receiver.published->navigation.satellitesUsed, std::optional<uint8_t>(0));
+    QVERIFY(std::isnan(receiver.published->navigation.latitudeDegrees));
+    receiver.feed(gns("123520"));
+    QCOMPARE(receiver.receipts.size(), 3);
+    QCOMPARE(receiver.published->navigation.fixType, GPSFixQuality::Fix3D);
 }
 
 void GPSNMEAStreamTest::_lateNavigationFields()

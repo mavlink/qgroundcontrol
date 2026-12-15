@@ -121,11 +121,11 @@ QString inputProblem(GPSInputProblem problem, std::optional<GPSType> detected, c
                 "Receiving Septentrio SBF data without position messages. Enable PVTGeodetic or NMEA "
                 "output.");
         default:
-            return GPSReceiver::tr("Receiving NMEA data without position messages. Enable GGA output.");
+            return GPSReceiver::tr("Receiving NMEA data without position messages. Enable GGA or GNS output.");
         }
     case GPSInputProblem::CorrectionsOnly:
         if (positionOnly) {
-            return GPSReceiver::tr("The position receiver is only sending RTCM corrections. Enable NMEA GGA, u-blox NAV-PVT or Septentrio PVTGeodetic output.");
+            return GPSReceiver::tr("The position receiver is only sending RTCM corrections. Enable NMEA GGA or GNS, u-blox NAV-PVT or Septentrio PVTGeodetic output.");
         }
         // Forwarding them is all a corrections-only receiver needs to do.
         return forwardingCorrections

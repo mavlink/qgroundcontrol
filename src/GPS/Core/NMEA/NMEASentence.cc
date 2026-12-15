@@ -1,5 +1,6 @@
 #include "NMEASentence.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -164,15 +165,34 @@ std::optional<double> coordinate(std::string_view field, std::string_view hemisp
     return hemisphere[0] == negative ? -degrees : degrees;
 }
 
-std::optional<GGA> gga(const Sentence& input)
+namespace {
+
+std::optional<unsigned> gnsQuality(std::string_view modes)
 {
-    if (input.type() != "GGA" || input.count < Field::GGA_MIN_FIELDS) {
+    // A constellation can be unused even when another has RTK. P is a standalone precision fix.
+    constexpr std::string_view MODES = "RFDPAEMSN";
+    constexpr std::array QUALITIES{GgaQuality::RTK_FIXED, GgaQuality::RTK_FLOAT, GgaQuality::DIFFERENTIAL, GgaQuality::GPS,    GgaQuality::GPS,
+                                   GgaQuality::ESTIMATED, GgaQuality::MANUAL,    GgaQuality::SIMULATION,   GgaQuality::INVALID};
+    static_assert(QUALITIES.size() == MODES.size());
+    if (modes.empty()) {
         return {};
     }
+    size_t best = MODES.size();
+    for (const char mode : modes) {
+        const auto rank = MODES.find(mode);
+        if (rank == std::string_view::npos) {
+            return {};
+        }
+        best = std::min(best, rank);
+    }
+    return QUALITIES[best];
+}
+
+std::optional<GGA> fixFields(const Sentence& input, std::optional<unsigned> quality)
+{
     const auto& f = input.fields;
     const auto latitude = coordinate(f[Field::GGA_LATITUDE], f[Field::GGA_LATITUDE_HEMISPHERE], true);
     const auto longitude = coordinate(f[Field::GGA_LONGITUDE], f[Field::GGA_LONGITUDE_HEMISPHERE], false);
-    const auto quality = number<unsigned>(f[Field::GGA_QUALITY]);
     const auto satellites = number<unsigned>(f[Field::GGA_SATELLITES_USED]);
     if (!quality || *quality > GgaQuality::MAX_VALUE || (satellites && *satellites > MAX_GGA_SATELLITES)) {
         return {};
@@ -190,13 +210,32 @@ std::optional<GGA> gga(const Sentence& input)
     if (const auto hdop = number<double>(f[Field::GGA_HDOP]); hdop && *hdop >= 0) {
         result.hdop = *hdop;
     }
-    if (f[Field::GGA_ALTITUDE_UNITS] == "M") {
+    const bool isGns = input.type() == "GNS";
+    if (isGns || f[Field::GGA_ALTITUDE_UNITS] == "M") {
         result.altitude = number<double>(f[Field::GGA_ALTITUDE]).value_or(NAN);
     }
-    if (f[Field::GGA_GEOID_UNITS] == "M") {
-        result.geoidSeparation = number<double>(f[Field::GGA_GEOID_SEPARATION]).value_or(NAN);
+    if (isGns || f[Field::GGA_GEOID_UNITS] == "M") {
+        result.geoidSeparation = number<double>(f[isGns ? Field::GNS_GEOID_SEPARATION : Field::GGA_GEOID_SEPARATION]).value_or(NAN);
     }
     return result;
+}
+
+}  // namespace
+
+std::optional<GGA> gga(const Sentence& input)
+{
+    if (input.type() != "GGA" || input.count < Field::GGA_MIN_FIELDS) {
+        return {};
+    }
+    return fixFields(input, number<unsigned>(input.fields[Field::GGA_QUALITY]));
+}
+
+std::optional<GGA> gns(const Sentence& input)
+{
+    if (input.type() != "GNS" || input.count < Field::GNS_MIN_FIELDS) {
+        return {};
+    }
+    return fixFields(input, gnsQuality(input.fields[Field::GNS_MODE]));
 }
 
 std::optional<int> utcMilliseconds(std::string_view field)
@@ -341,6 +380,10 @@ std::optional<NavigationStatus> navigationStatus(const Sentence& input)
     if (type == "GGA" && input.count > Field::GGA_QUALITY) {
         const auto quality = number<unsigned>(fields[Field::GGA_QUALITY]);
         if (quality && *quality <= GgaQuality::MAX_VALUE) {
+            return NavigationStatus{*quality != GgaQuality::INVALID, utcMilliseconds(fields[Field::UTC_TIME])};
+        }
+    } else if (type == "GNS" && input.count > Field::GNS_MODE) {
+        if (const auto quality = gnsQuality(fields[Field::GNS_MODE])) {
             return NavigationStatus{*quality != GgaQuality::INVALID, utcMilliseconds(fields[Field::UTC_TIME])};
         }
     } else if (type == "GSA" && input.count > Field::GSA_DIMENSION) {

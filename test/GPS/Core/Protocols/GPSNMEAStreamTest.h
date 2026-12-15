@@ -14,6 +14,9 @@ private slots:
     void _vdopEpoch_data();
     void _vdopEpoch();
     void _gsaHdopFallback();
+    void _gnsEpoch_data();
+    void _gnsEpoch();
+    void _gnsFixLoss();
     void _lateNavigationFields();
     void _missingFollower();
     void _allFollowersMissing();

@@ -160,7 +160,10 @@ The _Passive_ role uses the receiver's existing output without configuring it or
 
 - The receiver may output standard NMEA, u-blox UBX or Septentrio SBF; QGC identifies the protocol from the data and shows it as _Detected_ in the receiver status.
   When a receiver sends both NMEA and a binary protocol, positions come from the one recognized first, until it stops reporting positions.
-  For NMEA, enable GGA. QGroundControl combines each fix with its speed, course and accuracy when available, even when the receiver regularly sends those sentences after GGA.
+  For NMEA, enable **GGA** or **GNS**. QGroundControl combines each fix with speed, course and accuracy when available.
+  For a GNS fix, QGroundControl uses the strongest mode reported across all constellations, even when GPS itself is unused.
+  If the receiver sends both sentences for the same time, QGroundControl takes the position and fix quality from the first one.
+  After two consecutive fixes where GGA arrives before GNS, QGroundControl waits for the combined satellite count from GNS.
 - Turn off **Forward receiver RTCM** to use the receiver only for the ground station position.
 - Select the connection (**Serial** with the receiver's baud rate, **TCP**, or **UDP** with the port QGC listens on).
   With the baud rate on **Auto**, QGC listens at 115200, 9600, 38400, 4800, 57600, 19200, 230400, 460800 and 921600 baud, for up to 2.2 seconds each, until NMEA, UBX, SBF, or RTCM data arrives.
@@ -170,7 +173,9 @@ The _Passive_ role uses the receiver's existing output without configuring it or
   When no rate carries such data, connecting fails after about 20 seconds and names the rates that were tried.
   Listening can miss a receiver that reports less often than every two seconds, so select the rate of such a receiver.
 
-A passive receiver stays connected while it reports no position, and after a few seconds the message below the settings explains why: no data at all (wrong device, or another program uses it), data that isn't GNSS output (wrong device or baud rate), or a recognized protocol without position messages (enable NMEA GGA, u-blox NAV-PVT or Septentrio PVTGeodetic output).
+A passive receiver stays connected while it reports no position.
+After a few seconds, the message below the settings distinguishes between no data, unrecognized data and a recognized protocol without position messages.
+Check the device, baud rate and whether another program is using the receiver. For a recognized protocol, enable NMEA GGA or GNS, u-blox NAV-PVT or Septentrio PVTGeodetic output.
 A u-blox receiver that QGC configured as a base station keeps its USB NMEA output, so it also works as a passive receiver afterwards.
 
 A separate _NMEA GPS Device_ from an earlier version becomes a passive receiver, unless RTK GPS auto-connect had been turned on explicitly or an RTK receiver's serial device was saved.

@@ -1062,6 +1062,9 @@ void GPSDriverTest::_satelliteUsageOrder_data()
     QTest::newRow("usage-then-loss") << used + loss << false;
     QTest::newRow("loss-recovery-loss") << loss + used + loss << false;
     QTest::newRow("usage-then-gga-loss") << used + nmeaBytes("GPGGA,123530,,,,,0,00,99.99,,,,,,") << false;
+    QTest::newRow("usage-then-gns-loss") << used + nmeaBytes("GNGNS,123530,,,,,NNN,00,,,,,") << false;
+    QTest::newRow("gga-loss-usage-gns-loss") << nmeaBytes("GPGGA,123530,,,,,0,00,99.99,,,,,,") + used + nmeaBytes("GNGNS,123530,,,,,NNN,00,,,,,") << false;
+    QTest::newRow("gns-loss-usage-gga-loss") << nmeaBytes("GNGNS,123530,,,,,NNN,00,,,,,") + used + nmeaBytes("GPGGA,123530,,,,,0,00,99.99,,,,,,") << false;
     QTest::newRow("usage-then-untimed-loss") << used + nmeaBytes("GPGGA,,,,,,0,00,99.99,,,,,,") << false;
 }
 

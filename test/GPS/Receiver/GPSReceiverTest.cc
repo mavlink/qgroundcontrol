@@ -932,8 +932,18 @@ void GPSReceiverTest::_receiverFramesAreValidated()
     }
 }
 
+void GPSReceiverTest::_udpPositionOnlyReceiver_data()
+{
+    QTest::addColumn<QByteArray>("position");
+    QTest::addColumn<GPSFixQuality>("quality");
+    QTest::newRow("gga") << QByteArray("$GPGGA,092750.000,5321.6802,N,00630.3372,W,1,8,1.03,61.7,M,55.2,M,,") << GPSFixQuality::Fix3D;
+    QTest::newRow("gns") << QByteArray("$GNGNS,092750.000,5321.6802,N,00630.3372,W,NFR,8,1.03,61.7,55.2,,,V") << GPSFixQuality::RTKFixed;
+}
+
 void GPSReceiverTest::_udpPositionOnlyReceiver()
 {
+    QFETCH(QByteArray, position);
+    QFETCH(GPSFixQuality, quality);
     GPSCorrectionManager corrections;
     QList<QByteArray> routed;
     captureVehiclePackets(corrections, routed);
@@ -967,8 +977,7 @@ void GPSReceiverTest::_udpPositionOnlyReceiver()
     QVERIFY(!worker->_endsWhenIdle);
 
     QByteArray stream;
-    for (const QByteArray& body : {QByteArray("$GPRMC,092750.000,A,5321.6802,N,00630.3372,W,0.02,31.66,280511,,,A"), QByteArray("$GPGST,092750.000,1,1,1,0,1,1,2"),
-                                   QByteArray("$GPGGA,092750.000,5321.6802,N,00630.3372,W,1,8,1.03,61.7,M,55.2,M,,")}) {
+    for (const QByteArray& body : {QByteArray("$GPRMC,092750.000,A,5321.6802,N,00630.3372,W,0.02,31.66,280511,,,A"), QByteArray("$GPGST,092750.000,1,1,1,0,1,1,2"), position}) {
         stream += NMEAUtils::repairChecksum(body);
     }
     stream += GPSTest::rtcmMessage(1005, 20);
@@ -979,6 +988,10 @@ void GPSReceiverTest::_udpPositionOnlyReceiver()
     const auto observation = receiver.acceptedPositionObservation(GPSObservation::PositionUse::Gga);
     QVERIFY(observation);
     QCOMPARE(observation->altitudeDatum, GPSAltitudeDatum::MeanSeaLevel);
+    QCOMPARE(observation->fixQuality, quality);
+    QCOMPARE(observation->position.coordinate().altitude(), 61.7);
+    QVERIFY(observation->altitudeEllipsoidMeters);
+    QCOMPARE(*observation->altitudeEllipsoidMeters, 116.9);
     // Position-only receivers never contribute corrections.
     QVERIFY(routed.isEmpty());
     receiver.disconnectReceiver();
@@ -1039,7 +1052,7 @@ void GPSReceiverTest::_passiveInputStatus_data()
                                 "Receiving Septentrio SBF data without position messages. Enable "
                                 "PVTGeodetic or NMEA output.");
     QTest::newRow("nmea") << GPSInputProblem::NoPositions << static_cast<int>(GPSType::passive) << true << QStringLiteral("NMEA")
-                          << QStringLiteral("Receiving NMEA data without position messages. Enable GGA output.");
+                          << QStringLiteral("Receiving NMEA data without position messages. Enable GGA or GNS output.");
     QTest::newRow("corrections-forwarded") << GPSInputProblem::CorrectionsOnly << none << true << QString() << QString();
     QTest::newRow("corrections-dropped") << GPSInputProblem::CorrectionsOnly << none << false << QString()
                                          << QStringLiteral(

@@ -305,6 +305,28 @@ void satellites(GPSTestClock& clock)
     QCOMPARE(receiver.writes, 0);
 }
 
+void gnsSatelliteBoundary(GPSTestClock& clock)
+{
+    Receiver receiver(clock);
+    const auto send = [&](const char* body) { receiver.feed(nmeaSentence(body)); };
+    send("GNGNS,123519,4807.038,N,01131.000,E,NDD,11,1.3,168.9,-39.5,,,V");
+    QCOMPARE(receiver.reports<GPSDecodedPosition>().size(), 1);
+    QCOMPARE(receiver.position.navigation.fixType, GPSFixQuality::Differential);
+    QCOMPARE(receiver.position.navigation.altitudeEllipsoidMeters, 129.4);
+    send("GLGSA,A,3,65,,,,,,,,,,,,1.0,0.8,0.6");
+    send("GLGSV,1,1,01,65,40,083,46");
+    // A per-system supplement with no mode cannot advance the epoch or declare a loss.
+    send("GPGNS,123520,,,,,,7,,,,5.2,23");
+    QVERIFY(receiver.reports<GPSDecodedSatellites>().empty());
+    QCOMPARE(receiver.reports<GPSDecodedPosition>().size(), 1);
+    send("GNGNS,123520,4807.038,N,01131.000,E,NDD,11,1.3,168.9,-39.5,,,V");
+    const auto reports = receiver.reports<GPSDecodedSatellites>();
+    QCOMPARE(reports.size(), 1);
+    QCOMPARE(reports.front().constellations.size(), 1);
+    QCOMPARE(reports.front().constellations.front().inView, 1);
+    QCOMPARE(reports.front().constellations.front().inUse, 1);
+}
+
 void satelliteEpochBoundaries(GPSTestClock& clock)
 {
     Receiver receiver(clock);
@@ -546,6 +568,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"satellites", satellites},
     {"satellite-signals", satelliteSignals},
     {"satellite-epoch-boundaries", satelliteEpochBoundaries},
+    {"gns-satellite-boundary", gnsSatelliteBoundary},
     {"satellite-batch-deadline", satelliteBatchDeadline},
     {"protocol-switch", protocolSwitch},
 };

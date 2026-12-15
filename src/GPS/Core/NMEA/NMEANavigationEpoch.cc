@@ -120,8 +120,8 @@ NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_positionEpoch(
 std::optional<NavigationEpoch> NavigationEpochAssembler::_end(StoredEpoch& stored)
 {
     std::optional<NavigationEpoch> overdue;
-    // Without a GGA, or with one that a fix loss hid, the epoch does not show what the receiver sends after its GGA.
-    if (stored.epoch.ggaQuality && !stored.fixLost) {
+    // Only completed fixes teach us which sentences regularly follow a position.
+    if (stored.hasFix && !stored.fixLost) {
         if (!stored.published) {
             overdue = stored.epoch;
         }
@@ -136,7 +136,14 @@ bool NavigationEpochAssembler::_repeatsFixLoss(const Sentence& sentence, std::op
     // GSA has no time. A receiver without a fix may also omit UTC in its other sentences.
     const auto type = sentence.type();
     if (type != "GSA") {
-        const auto position = type == "GGA" ? Position::GGA : type == "RMC" ? Position::RMC : Position::GLL;
+        Position position = Position::GLL;
+        if (type == "GGA") {
+            position = Position::GGA;
+        } else if (type == "GNS") {
+            position = Position::GNS;
+        } else if (type == "RMC") {
+            position = Position::RMC;
+        }
         std::optional<NavigationEpoch> discarded;
         (void) _positionEpoch(timeMs ? timeMs : _current.epoch.timeMs, position, sentence.talker(), discarded);
     }
@@ -147,15 +154,13 @@ bool NavigationEpochAssembler::_repeatsFixLoss(const Sentence& sentence, std::op
 void NavigationEpochAssembler::_add(StoredEpoch& stored, Addition addition, uint64_t receivedAtUs) const
 {
     stored.additions |= addition;
-    if (!stored.epoch.ggaQuality) {
+    if (!stored.hasFix) {
         return;
     }
-    // An RMC or GST names the epoch it belongs to, however late it arrives. A GSA or VTG does not, and late in the
-    // interval it may open the next epoch's burst. The first GGA has no interval: the epoch after it confirms what
-    // followed it.
-    const bool timed = addition == Addition::RMC || addition == Addition::GST;
-    const auto sinceGga = MonotonicClock::age(stored.epoch.positionReceivedAtUs, receivedAtUs);
-    if (sinceGga && (timed || _ggaInterval == std::chrono::microseconds::zero() || *sinceGga <= _ggaInterval / 2)) {
+    // Timed sentences identify their epoch even on slow links. A late GSA or VTG may start the next burst.
+    const bool timed = addition == Addition::RMC || addition == Addition::GST || addition == Addition::GNS;
+    const auto sinceFix = MonotonicClock::age(stored.epoch.positionReceivedAtUs, receivedAtUs);
+    if (sinceFix && (timed || _fixInterval == std::chrono::microseconds::zero() || *sinceFix <= _fixInterval / 2)) {
         stored.followers |= addition;
     }
 }
@@ -164,33 +169,45 @@ bool NavigationEpochAssembler::_complete(const StoredEpoch& stored) const
 {
     // One epoch with a follower may be a slower sentence's turn; two in a row are the receiver's order.
     const Additions awaited = _previousFollowers & _earlierFollowers;
-    return !stored.published && stored.epoch.ggaQuality && !stored.fixLost && (stored.additions & awaited) == awaited;
+    return !stored.published && stored.hasFix && !stored.fixLost && (stored.additions & awaited) == awaited;
 }
 
 NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_joinPosition(const Sentence& sentence, uint64_t receivedAtUs, std::optional<NavigationEpoch>& overdue)
 {
     // Position sentences reach here only with a receiver-declared valid fix; ingest() reports fix loss first.
-    if (const auto ggaFix = gga(sentence)) {
-        // Recovery can share the loss's UTC. Keep an existing GGA's talker so a duplicate cannot revive it.
-        if (_current.fixLost && !_current.positions[static_cast<size_t>(Position::GGA)]) {
+    const bool isGns = sentence.type() == "GNS";
+    if (const auto fix = isGns ? gns(sentence) : gga(sentence)) {
+        // Recovery can share the loss's UTC. Keep both talker IDs so a duplicate cannot revive a lost fix.
+        if (_current.fixLost && !_current.positions[static_cast<size_t>(Position::GGA)] && !_current.positions[static_cast<size_t>(Position::GNS)]) {
             _current = {};
         }
-        auto* const stored = _positionEpoch(utcMilliseconds(sentence.fields[Field::UTC_TIME]), Position::GGA, sentence.talker(), overdue);
+        const auto position = isGns ? Position::GNS : Position::GGA;
+        auto* const stored = _positionEpoch(utcMilliseconds(sentence.fields[Field::UTC_TIME]), position, sentence.talker(), overdue);
         if (!stored) {
             return &_current;
         }
         auto& epoch = stored->epoch;
-        epoch.ggaQuality = ggaFix->quality;
-        epoch.fixQuality = fixQuality(ggaFix->quality, GPSFixQuality::Fix3D);
-        epoch.latitude = ggaFix->latitude;
-        epoch.longitude = ggaFix->longitude;
-        epoch.altitudeMslMeters = finiteValue(ggaFix->altitude);
-        epoch.geoidSeparationMeters = finiteValue(ggaFix->geoidSeparation);
-        epoch.satellitesUsed = ggaFix->satellitesUsed;
-        addReported(epoch.horizontalDop, finiteValue(ggaFix->hdop));
+        if (isGns) {
+            _add(*stored, Addition::GNS, receivedAtUs);
+        }
+        if (stored->hasFix) {
+            // The first fix owns the timestamp and coordinates. A combined GNS can count more than a GPS-only GGA.
+            if (fix->satellitesUsed && (!epoch.satellitesUsed || (isGns && sentence.talker() == "GN"))) {
+                epoch.satellitesUsed = fix->satellitesUsed;
+            }
+            return stored;
+        }
+        stored->hasFix = true;
+        epoch.fixQuality = fixQuality(fix->quality, GPSFixQuality::Fix3D);
+        epoch.latitude = fix->latitude;
+        epoch.longitude = fix->longitude;
+        epoch.altitudeMslMeters = finiteValue(fix->altitude);
+        epoch.geoidSeparationMeters = finiteValue(fix->geoidSeparation);
+        epoch.satellitesUsed = fix->satellitesUsed;
+        addReported(epoch.horizontalDop, finiteValue(fix->hdop));
         epoch.positionReceivedAtUs = receivedAtUs;
-        _ggaInterval = MonotonicClock::age(_ggaReceivedAtUs, receivedAtUs).value_or(std::chrono::microseconds::zero());
-        _ggaReceivedAtUs = receivedAtUs;
+        _fixInterval = MonotonicClock::age(_fixReceivedAtUs, receivedAtUs).value_or(std::chrono::microseconds::zero());
+        _fixReceivedAtUs = receivedAtUs;
         return stored;
     }
 
@@ -204,7 +221,7 @@ NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_joinPosition(c
     if (!timeMs) {
         return nullptr;
     }
-    // Only the GGA's position is published.
+    // RMC and GLL identify the epoch. Only GGA and GNS supply the published position.
     auto* const stored = _positionEpoch(timeMs, rmcFix ? Position::RMC : Position::GLL, sentence.talker(), overdue);
     if (stored && rmcFix) {
         addReported(stored->epoch.speedMetersPerSecond, finiteValue(rmcFix->speedMetersPerSecond));
@@ -244,7 +261,7 @@ NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_joinAccuracy(c
 NavigationEpochAssembler::StoredEpoch* NavigationEpochAssembler::_joinUntimed(const Sentence& sentence, uint64_t receivedAtUs)
 {
     // Without a time of its own the sentence belongs to the current epoch, however long after its position: only a
-    // GGA, RMC or GLL begins another.
+    // GGA, GNS, RMC or GLL begins another.
     if (!_current.active) {
         return nullptr;
     }

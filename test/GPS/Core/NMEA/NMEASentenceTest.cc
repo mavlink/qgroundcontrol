@@ -229,6 +229,8 @@ void NMEASentenceTest::_navigationFixLoss_data()
 {
     QTest::addColumn<QByteArray>("body");
     QTest::newRow("gga-quality-zero") << QByteArray("$GPGGA,092751.000,,,,,0,0,,,,,,,");
+    QTest::newRow("gns-all-unused") << QByteArray("$GNGNS,092751.000,,,,,NNNN,00,,,0.0,,0000");
+    QTest::newRow("gns-untimed") << QByteArray("$GNGNS,,,,,,NNN,,,,,,");
     QTest::newRow("rmc-status-void") << QByteArray("$GPRMC,092751.000,V,,,,,,,280511,,,N");
 }
 
@@ -770,6 +772,68 @@ void NMEASentenceTest::_ggaValidity()
     }
 }
 
+void NMEASentenceTest::_gnsModes_data()
+{
+    QTest::addColumn<QByteArray>("modes");
+    QTest::addColumn<GPSFixQuality>("expected");
+    QTest::newRow("unused") << QByteArray("NNNN") << GPSFixQuality::NoFix;
+    QTest::newRow("autonomous") << QByteArray("AANN") << GPSFixQuality::Fix3D;
+    QTest::newRow("precise") << QByteArray("NP") << GPSFixQuality::Fix3D;
+    QTest::newRow("non-gps-differential") << QByteArray("NDD") << GPSFixQuality::Differential;
+    QTest::newRow("float") << QByteArray("ADNF") << GPSFixQuality::RTKFloat;
+    QTest::newRow("fixed") << QByteArray("RFDA") << GPSFixQuality::RTKFixed;
+    QTest::newRow("estimated") << QByteArray("NE") << GPSFixQuality::Extrapolated;
+    QTest::newRow("manual") << QByteArray("M") << GPSFixQuality::Fix3D;
+    QTest::newRow("simulator") << QByteArray("S") << GPSFixQuality::Unknown;
+}
+
+void NMEASentenceTest::_gnsModes()
+{
+    QFETCH(QByteArray, modes);
+    QFETCH(GPSFixQuality, expected);
+    const auto input = ownedSentence(NMEAUtils::frame("GNGNS,120001.25,4807.038,N,01131.000,E," + modes + ",11,1.3,168.9,39.5,,,V"));
+    QVERIFY(input);
+    const auto& sentence = input->sentence();
+    QVERIFY(!NMEA::gga(sentence));
+    const auto fix = NMEA::gns(sentence);
+    QVERIFY(fix);
+    QCOMPARE(NMEA::fixQuality(fix->quality, GPSFixQuality::Fix3D), expected);
+    const auto status = NMEA::navigationStatus(sentence);
+    QVERIFY(status);
+    QCOMPARE(status->valid, expected != GPSFixQuality::NoFix);
+    QCOMPARE(status->utcMilliseconds, std::optional<int>(43201250));
+}
+
+void NMEASentenceTest::_gnsMeasurements()
+{
+    const auto input = ownedSentence(NMEAUtils::frame("GNGNS,120001,4830.0,S,01115.0,W,NDD,11,1.3,168.9,-39.5,,,V"));
+    QVERIFY(input);
+    const auto fix = NMEA::gns(input->sentence());
+    QVERIFY(fix);
+    QCOMPARE(fix->latitude, -48.5);
+    QCOMPARE(fix->longitude, -11.25);
+    QCOMPARE(fix->altitude, 168.9);
+    QCOMPARE(fix->geoidSeparation, -39.5);
+    QCOMPARE(fix->hdop, 1.3);
+    QCOMPARE(fix->satellitesUsed, std::optional<unsigned>(11));
+
+    const auto incomplete = ownedSentence(NMEAUtils::frame("GPGNS,120002,4830.0,N,01115.0,E,AN,,-1,,,,"));
+    QVERIFY(incomplete);
+    const auto partial = NMEA::gns(incomplete->sentence());
+    QVERIFY(partial);
+    QVERIFY(!partial->satellitesUsed);
+    QVERIFY(std::isnan(partial->hdop));
+    QVERIFY(std::isnan(partial->altitude));
+    QVERIFY(std::isnan(partial->geoidSeparation));
+
+    for (const auto* body : {"GPGNS,120003,,,,,,7,,,,5.2,23", "GNGNS,120003,,,,,AN,07,1.3,10.0,1.0,,", "GNGNS,120003,4830.0,N,01115.0,E,AX,07,1.3,10.0,1.0,,",
+                             "GNGNS,120003,4830.0,N,01115.0,E,A,256,1.3,10.0,1.0,,", "GNGNS,120003,4830.0,N,01115.0,E,A,07,1.3,10.0,1.0,"}) {
+        const auto invalid = ownedSentence(NMEAUtils::frame(body));
+        QVERIFY(invalid);
+        QVERIFY2(!NMEA::gns(invalid->sentence()), body);
+    }
+}
+
 void NMEASentenceTest::_navigationStatus_data()
 {
     QTest::addColumn<QByteArray>("body");
@@ -778,6 +842,8 @@ void NMEASentenceTest::_navigationStatus_data()
     QTest::newRow("gga-no-fix") << QByteArray("GPGGA,120001,,,,,0,0,,,,,,,") << 0 << 43201000;
     QTest::newRow("gga-declared-fix") << QByteArray("GPGGA,120001,,,,,1,0,,,,,,,") << 1 << 43201000;
     QTest::newRow("gga-unknown-quality") << QByteArray("GPGGA,120001,,,,,9,0,,,,,,,") << -1 << -1;
+    QTest::newRow("gns-supplement") << QByteArray("GPGNS,120001,,,,,,7,,,,5.2,23") << -1 << -1;
+    QTest::newRow("gns-invalid-mode") << QByteArray("GNGNS,120001,,,,,RX,11,1.3,168.9,39.5,,") << -1 << -1;
     QTest::newRow("rmc-valid") << QByteArray("GPRMC,120001,A") << 1 << 43201000;
     QTest::newRow("rmc-invalid") << QByteArray("GPRMC,120001,V") << 0 << 43201000;
     QTest::newRow("rmc-invalid-time") << QByteArray("GPRMC,,V") << 0 << -1;

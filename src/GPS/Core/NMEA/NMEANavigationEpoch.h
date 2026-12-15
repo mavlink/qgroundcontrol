@@ -17,10 +17,9 @@ namespace NMEA {
 struct NavigationEpoch
 {
     std::optional<int> timeMs;
-    /// Receipt of the GGA, or of the sentence that declared a fix loss.
+    /// Receipt of the first GGA or GNS, or of the sentence that declared a fix loss.
     uint64_t positionReceivedAtUs = 0;
     GPSFixQuality fixQuality = GPSFixQuality::Unknown;
-    std::optional<unsigned> ggaQuality;
 
     double latitude = NAN;
     double longitude = NAN;
@@ -50,11 +49,11 @@ struct NavigationUpdate
 
     Type type = Type::Epoch;
     NavigationEpoch epoch;
-    /// A GGA can end a waiting epoch and complete its own at the same time.
+    /// A position can end a waiting epoch and complete its own at the same time.
     std::optional<NavigationEpoch> preceding = std::nullopt;
 };
 
-/// Publishes each GGA once, with the metadata that consistently follows it. Missing sentences cannot hold
+/// Publishes one fix per GGA/GNS epoch, with the metadata that consistently follows it. Missing sentences cannot hold
 /// a position past the next epoch. A fix loss is immediate and cancels any pending position.
 class NavigationEpochAssembler
 {
@@ -64,13 +63,14 @@ public:
     std::optional<NavigationUpdate> ingest(const Sentence& sentence, uint64_t receivedAtUs);
 
 private:
-    /// The sentences that add to an epoch's GGA.
+    /// The sentences that supplement a position.
     enum class Addition : uint8_t
     {
         RMC = 0x1,
         VTG = 0x2,
         GSA = 0x4,
         GST = 0x8,
+        GNS = 0x10,
     };
     Q_DECLARE_FLAGS(Additions, Addition)
 
@@ -78,8 +78,10 @@ private:
     enum class Position : uint8_t
     {
         GGA,
+        GNS,
         RMC,
         GLL,
+        Count,
     };
     using Talker = std::array<char, Sentence::TALKER_LENGTH>;
 
@@ -87,10 +89,11 @@ private:
     {
         bool active = false;
         NavigationEpoch epoch;
-        std::array<std::optional<Talker>, 3> positions;
+        std::array<std::optional<Talker>, static_cast<size_t>(Position::Count)> positions;
         std::optional<Talker> gstTalker;
         Additions additions;
         Additions followers;
+        bool hasFix = false;
         bool published = false;
         bool fixLost = false;
     };
@@ -108,13 +111,13 @@ private:
     StoredEpoch* _joinUntimed(const Sentence& sentence, uint64_t receivedAtUs);
 
     StoredEpoch _current;
-    /// Begun by a GST ahead of the GGA, RMC or GLL that makes its epoch the current one.
+    /// Begun by a GST ahead of the GGA, GNS, RMC or GLL that makes its epoch the current one.
     StoredEpoch _ahead;
     Additions _previousFollowers;
     Additions _earlierFollowers;
-    uint64_t _ggaReceivedAtUs = 0;
-    /// Between the receipts of the last two GGA; zero while unknown.
-    std::chrono::microseconds _ggaInterval{0};
+    uint64_t _fixReceivedAtUs = 0;
+    /// Interval between the last two fixes, zero while unknown.
+    std::chrono::microseconds _fixInterval{0};
 };
 
 }  // namespace NMEA

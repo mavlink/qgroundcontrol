@@ -74,7 +74,8 @@ GPSReceiveUpdates GPSNMEAStream::_decodeStandard(std::string_view line, GPSDecod
         : _navigationAssembler.ingest(*sentence, now);
     const bool fixLost = update && update->type == NMEA::NavigationUpdate::Type::FixLoss;
     // Navigation deduplicates losses within an epoch. GSA membership may have recovered in between.
-    if (fixLost || satelliteUpdate.combinedFixLoss) {
+    const bool positionLoss = navigation && !navigation->valid && sentence->type() != "GSA";
+    if (fixLost || positionLoss || satelliteUpdate.combinedFixLoss) {
         const uint8_t used = fixLost ? gpsSatellitesUsed(update->epoch.satellitesUsed).value_or(0) : 0;
         if (fixLost) {
             _position = {};

@@ -24,7 +24,10 @@ bool validNavigation(const NMEA::Sentence& input)
         return false;
     }
     if (input.type() == "GGA") {
-        return NMEA::gga(input).has_value() || (input.count >= NMEA::Field::GGA_MIN_FIELDS && !status->valid);
+        return input.count >= NMEA::Field::GGA_MIN_FIELDS && (!status->valid || NMEA::gga(input).has_value());
+    }
+    if (input.type() == "GNS") {
+        return input.count >= NMEA::Field::GNS_MIN_FIELDS && (!status->valid || NMEA::gns(input).has_value());
     }
     if (input.type() != "RMC" || input.count < NMEA::Field::RMC_MIN_FIELDS || !NMEA::rmcDate(input.fields[NMEA::Field::RMC_DATE])) {
         return false;

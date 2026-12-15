@@ -43,6 +43,9 @@ private slots:
     void _nmeaWireContract();
     void _ggaValidity_data();
     void _ggaValidity();
+    void _gnsModes_data();
+    void _gnsModes();
+    void _gnsMeasurements();
     void _navigationStatus_data();
     void _navigationStatus();
     void _fixtureSentences();
