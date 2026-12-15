@@ -88,19 +88,23 @@ void GPSDriverTest::_ashtechSatelliteSnapshots()
         return driver.receiveOutcome(20ms);
     };
     QCOMPARE(feed("GPGSV,1,1,01,01,10,20,30").liveness, GPSReceiveLiveness::Data);
-    // The empty SBAS scope must not clear GPS; its unchanged counts are not republished.
     QCOMPARE(snapshots.size(), size_t(1));
     QCOMPARE(snapshots[0].inView, std::optional<int>{1});
     QCOMPARE(feed("GLGSV,1,1,01,65,20,30,40").updates, GPSReceiveUpdates(GPSReceiveUpdate::Satellites));
     QCOMPARE(snapshots.back().inView, std::optional<int>{2});
     QCOMPARE(feed("GPGSV,1,1,02,01,10,20,30,33,15,25,35").liveness, GPSReceiveLiveness::Data);
     QCOMPARE(snapshots.back().inView, std::optional<int>{3});
+    QCOMPARE(snapshots.back().constellations, (QList<GPSConstellationCount>{{GPSConstellation::GPS, 1, {}}, {GPSConstellation::GLONASS, 1, {}}, {GPSConstellation::SBAS, 1, {}}}));
+    QCOMPARE(snapshots.back().satellites.size(), 3);
+    QCOMPARE(snapshots.back().satellites.last().id, 120);
+    QCOMPARE(snapshots.back().satellites.last().use, GPSSatellite::Use::Unknown);
     QCOMPARE(feed("GLGSV,1,1,00").liveness, GPSReceiveLiveness::Data);
     QCOMPARE(snapshots.back().inView, std::optional<int>{2});
     QCOMPARE(feed("GPGSV,1,1,00").liveness, GPSReceiveLiveness::Data);
-    QCOMPARE(snapshots.size(), size_t(2));
-    QCOMPARE(snapshots[0].inView, std::optional<int>{1});
-    QCOMPARE(snapshots[1].inView, std::optional<int>{0});
+    QCOMPARE(snapshots.size(), size_t(1));
+    QCOMPARE(snapshots[0].inView, std::optional<int>{0});
+    QVERIFY(snapshots[0].constellations.isEmpty());
+    QVERIFY(snapshots[0].satellites.isEmpty());
 }
 
 void GPSDriverTest::_nativeIntegrityProvenance()
@@ -926,6 +930,15 @@ void GPSDriverTest::_satelliteExpiry()
     QVERIFY(latest.timestampUs != 0);
     QCOMPARE(unavailableReports, 0);
 
+    // A slow receiver may send GSV every sixth second, followed by up to one second of assembly.
+    clock.advanceTo(receivedAtUs + 7'000'000);
+    const auto previous = latest;
+    send(link, positionTraffic ? position : QByteArray{});
+    (void) driver.receiveOutcome(0ms);
+    QCOMPARE(unavailableReports, 0);
+    QCOMPARE(latest.satellites.size(), 1);
+    QCOMPARE(latest.satellites.constData(), previous.satellites.constData());
+
     // The view lasts the shared freshness window, whether or not positions keep arriving.
     const uint64_t expiresAtUs = receivedAtUs + static_cast<uint64_t>(std::chrono::microseconds(GPSDecodedData::SatelliteCounts::FRESHNESS_TIMEOUT).count());
     const GPSReceiveLiveness traffic = positionTraffic ? GPSReceiveLiveness::Data : GPSReceiveLiveness::Idle;
@@ -938,6 +951,8 @@ void GPSDriverTest::_satelliteExpiry()
     const auto result = driver.receiveOutcome(0ms);
     QCOMPARE(unavailableReports, 1);
     QCOMPARE(latest.timestampUs, uint64_t{0});
+    QVERIFY(latest.satellites.isEmpty());
+    QVERIFY(latest.constellations.isEmpty());
     QVERIFY(!latest.inView);
     QCOMPARE(result.liveness, traffic);
     if (!positionTraffic) {
@@ -955,6 +970,29 @@ void GPSDriverTest::_satelliteExpiry()
     QCOMPARE(latest.inView, std::optional<int>{1});
     QVERIFY(latest.timestampUs != 0);
     QCOMPARE(link.writes(), 0);
+}
+
+void GPSDriverTest::_satelliteUsageSources()
+{
+    GPSTestClock clock(GPSTestClock::START_US);
+    ModelReceiver<ScriptedReceiver::Model> link(clock);
+    std::vector<std::optional<int>> used;
+    GPSDriverSinks sinks;
+    sinks.onSatelliteInfo = [&](const GPSSatelliteReport& report) { used.push_back(report.used); };
+    GPSDriver driver(GPSType::passive, link, {.baudRate = 115200}, std::move(sinks), clock.source());
+    QVERIFY(driver.configure());
+    // Each epoch's GGA counts twelve satellites used, while its GSA lists three.
+    for (int epoch = 0; epoch < 4; ++epoch) {
+        const QByteArray time = QByteArray::number(123519 + epoch);
+        for (const QByteArray& sentence : {"GPGGA," + time + ",4807.038,N,01131.000,E,1,12,0.9,545.4,M,46.9,M,,", QByteArray("GPGSA,A,3,01,02,03,,,,,,,,,,1.0,0.8,0.6"),
+                                           QByteArray("GPGSV,1,1,04,01,10,20,30,02,20,30,40,03,30,40,50,04,40,50,60")}) {
+            send(link, nmeaBytes(sentence));
+            QCOMPARE(driver.receiveOutcome(20ms).error, GPSProtocolError::None);
+        }
+        clock.advanceBy(1000000);
+    }
+    // The first complete view replaces the count-only GGA fallback.
+    QCOMPARE(used, (std::vector<std::optional<int>>{12, 3, 3, 3}));
 }
 
 UT_REGISTER_TEST_LIGHTWEIGHT(GPSDriverTest, TestLabel::Unit)

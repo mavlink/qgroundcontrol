@@ -56,9 +56,8 @@ inline QString summary(const GPSIntegrityReport& report)
 
 inline QString summary(const GPSDecodedSatellites& report)
 {
-    QString result = QStringLiteral("satellites full=%1 count=%2").arg(int(report.fullSnapshot)).arg(int(report.count));
-    for (uint8_t index = 0; index < report.count; ++index) {
-        const auto& system = report.constellations[index];
+    QString result = QStringLiteral("satellites full=%1 count=%2").arg(int(report.fullSnapshot)).arg(report.constellations.size());
+    for (const auto& system : report.constellations) {
         result += QStringLiteral(" [%1 %2/%3 %4/%5]")
                       .arg(static_cast<int>(system.constellation))
                       .arg(system.inViewTimestampUs)

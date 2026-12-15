@@ -50,9 +50,7 @@ Event eventOf(const GPSProtocolEvent& decoded)
                 return report;
             } else if constexpr (std::is_same_v<Report, GPSDecodedSatellites>) {
                 Satellites satellites{.fullSnapshot = report.fullSnapshot};
-                const size_t count = std::min<size_t>(report.count, report.constellations.size());
-                for (size_t index = 0; index < count; ++index) {
-                    const auto& system = report.constellations[index];
+                for (const auto& system : report.constellations) {
                     satellites.systems.push_back({system.constellation, system.inView, system.inUse, system.inViewTimestampUs, system.inUseTimestampUs});
                 }
                 return satellites;

@@ -1,6 +1,7 @@
 #include "GPSDecodedDataTest.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <limits>
 
@@ -344,6 +345,9 @@ void GPSDecodedDataTest::_satelliteSnapshotBounds()
     gps->inView = GPSDecodedSatellites::SAT_INFO_MAX_SATELLITES;
     gps->inUseTimestampUs = gps->inViewTimestampUs;
     gps->inUse = GPSDecodedSatellites::SAT_INFO_MAX_SATELLITES;
+    for (uint16_t id = GPSSatelliteReport::MAX_SATELLITES; id > 0; --id) {
+        gps->satellites.append({GPSConstellation::GPS, id});
+    }
     QCOMPARE(counts.update(full, gps->inViewTimestampUs).inView, std::optional<int>{int(GPSDecodedSatellites::SAT_INFO_MAX_SATELLITES)});
     GPSDecodedSatellites extra;
     extra.fullSnapshot = false;
@@ -353,7 +357,12 @@ void GPSDecodedDataTest::_satelliteSnapshotBounds()
     galileo->inView = 1;
     galileo->inUseTimestampUs = galileo->inViewTimestampUs;
     galileo->inUse = 1;
+    galileo->satellites.append({GPSConstellation::Galileo, 1});
     const auto report = counts.update(extra, galileo->inViewTimestampUs);
+    QCOMPARE(report.satellites.size(), GPSSatelliteReport::MAX_SATELLITES);
+    QCOMPARE(report.satellites.first().id, 1);
+    QCOMPARE(report.satellites.last().id, GPSSatelliteReport::MAX_SATELLITES);
+    QCOMPARE(report.constellations.size(), 2);
     QCOMPARE(report.inView, std::optional<int>{int(GPSDecodedSatellites::SAT_INFO_MAX_SATELLITES) + 1});
     QCOMPARE(report.timestampUs, galileo->inViewTimestampUs);
     full = {};
@@ -365,38 +374,45 @@ void GPSDecodedDataTest::_satelliteSnapshotBounds()
 
 void GPSDecodedDataTest::_satelliteSnapshotExpiry()
 {
+    constexpr uint64_t SECOND_US = 1'000'000;
+    constexpr uint64_t LIFETIME_US = std::chrono::microseconds(GPSDecodedData::SatelliteCounts::FRESHNESS_TIMEOUT).count();
     GPSDecodedData::SatelliteCounts state;
     GPSDecodedSatellites gps;
     gps.fullSnapshot = false;
     auto* gpsGroup = gps.ensureConstellation(GPSConstellation::GPS);
     QVERIFY(gpsGroup);
-    gpsGroup->inViewTimestampUs = 1'000'000;
+    const uint64_t gpsReceipt = SECOND_US;
+    gpsGroup->inViewTimestampUs = gpsReceipt;
     gpsGroup->inView = 1;
-    gpsGroup->inUseTimestampUs = 1'000'000;
+    gpsGroup->inUseTimestampUs = gpsReceipt;
     gpsGroup->inUse = 0;
-    state.update(gps, 1'000'000);
+    state.update(gps, gpsReceipt);
     GPSDecodedSatellites glonass;
     glonass.fullSnapshot = false;
     auto* glonassGroup = glonass.ensureConstellation(GPSConstellation::GLONASS);
     QVERIFY(glonassGroup);
-    glonassGroup->inViewTimestampUs = 4'000'000;
+    glonassGroup->inViewTimestampUs = gpsReceipt + 3 * SECOND_US;
     glonassGroup->inView = 1;
-    glonassGroup->inUseTimestampUs = 4'000'000;
+    glonassGroup->inUseTimestampUs = gpsReceipt + 3 * SECOND_US;
     glonassGroup->inUse = 1;
-    auto snapshot = state.update(glonass, 4'000'000);
+    auto snapshot = state.update(glonass, gpsReceipt + 3 * SECOND_US);
     QCOMPARE(snapshot.inView, std::optional<int>{2});
     QCOMPARE(snapshot.used, std::optional<int>{1});
+    QCOMPARE(snapshot.constellations, (QList<GPSConstellationCount>{{GPSConstellation::GPS, 1, 0}, {GPSConstellation::GLONASS, 1, 1}}));
 
-    glonassGroup->inViewTimestampUs = 6'000'000;
-    glonassGroup->inUseTimestampUs = 6'000'000;
-    snapshot = state.update(glonass, 6'000'000);
+    // A constellation leaves the list when its view expires, as it leaves the totals.
+    const uint64_t gpsExpiry = gpsReceipt + LIFETIME_US;
+    glonassGroup->inViewTimestampUs = gpsExpiry;
+    glonassGroup->inUseTimestampUs = gpsExpiry;
+    snapshot = state.update(glonass, gpsExpiry);
     QCOMPARE(snapshot.inView, std::optional<int>{1});
     QCOMPARE(snapshot.used, std::optional<int>{1});
-    QCOMPARE(state.update(gps, 6'000'000).inView, std::optional<int>{1});  // Expired receipts cannot resurrect a view.
-    gpsGroup->inViewTimestampUs = 6'000'001;
+    QCOMPARE(snapshot.constellations, (QList<GPSConstellationCount>{{GPSConstellation::GLONASS, 1, 1}}));
+    QCOMPARE(state.update(gps, gpsExpiry).inView, std::optional<int>{1});  // Expired receipts cannot resurrect a view.
+    gpsGroup->inViewTimestampUs = gpsExpiry + 1;
     gpsGroup->inUseTimestampUs = 0;
     gpsGroup->inUse.reset();
-    snapshot = state.update(gps, 6'000'001);
+    snapshot = state.update(gps, gpsExpiry + 1);
     QCOMPARE(snapshot.inView, std::optional<int>{2});
     QVERIFY(!snapshot.used);
 
@@ -404,37 +420,41 @@ void GPSDecodedDataTest::_satelliteSnapshotExpiry()
     usage.fullSnapshot = false;
     auto* usageGroup = usage.ensureConstellation(GPSConstellation::GPS);
     QVERIFY(usageGroup);
-    usageGroup->inUseTimestampUs = 7'000'000;
+    const uint64_t usageReceipt = gpsExpiry + SECOND_US;
+    usageGroup->inUseTimestampUs = usageReceipt;
     usageGroup->inUse = 1;
     GPSDecodedData::SatelliteCounts usageOnly;
-    const auto unavailableView = usageOnly.update(usage, 7'000'000);
+    const auto unavailableView = usageOnly.update(usage, usageReceipt);
     QCOMPARE(unavailableView.timestampUs, uint64_t{0});
     QVERIFY(!unavailableView.inView);
-    snapshot = state.update(usage, 7'000'000);
+    snapshot = state.update(usage, usageReceipt);
     QCOMPARE(snapshot.used, std::optional<int>{2});
-    gpsGroup->inViewTimestampUs = 7'500'000;
-    snapshot = state.update(gps, 7'500'000);
+    gpsGroup->inViewTimestampUs = usageReceipt + SECOND_US / 2;
+    snapshot = state.update(gps, usageReceipt + SECOND_US / 2);
     QCOMPARE(snapshot.used, std::optional<int>{2});
-    gpsGroup->inViewTimestampUs = 12'000'000;
-    snapshot = state.update(gps, 12'000'000);
+    gpsGroup->inViewTimestampUs = usageReceipt + LIFETIME_US;
+    snapshot = state.update(gps, usageReceipt + LIFETIME_US);
     QCOMPARE(snapshot.inView, std::optional<int>{1});
     QVERIFY(!snapshot.used);
+    // The used count expired on its own receipt, ahead of the view it belongs to.
+    QCOMPARE(snapshot.constellations, (QList<GPSConstellationCount>{{GPSConstellation::GPS, 1, std::nullopt}}));
     gpsGroup->inView = 0;
     ++gpsGroup->inViewTimestampUs;
     QCOMPARE(state.update(gps, gpsGroup->inViewTimestampUs).inView, std::optional<int>{0});
-    QVERIFY(!state.expire(gpsGroup->inViewTimestampUs + 4'999'999));
-    const auto expired = state.expire(gpsGroup->inViewTimestampUs + 5'000'000);
+    QVERIFY(!state.expire(gpsGroup->inViewTimestampUs + LIFETIME_US - 1));
+    const auto expired = state.expire(gpsGroup->inViewTimestampUs + LIFETIME_US);
     QVERIFY(expired);
     QVERIFY(!expired->inView);
-    QVERIFY(!state.expire(gpsGroup->inViewTimestampUs + 6'000'000));
+    QVERIFY(!state.expire(gpsGroup->inViewTimestampUs + LIFETIME_US + SECOND_US));
 
-    gpsGroup->inViewTimestampUs += 7'000'000;
+    gpsGroup->inViewTimestampUs += LIFETIME_US + 2 * SECOND_US;
     gpsGroup->inView = 1;
-    state.update(gps, gpsGroup->inViewTimestampUs);
-    const auto gone = state.expire(gpsGroup->inViewTimestampUs + 5'000'000);
+    QCOMPARE(state.update(gps, gpsGroup->inViewTimestampUs).constellations.size(), 1);
+    const auto gone = state.expire(gpsGroup->inViewTimestampUs + LIFETIME_US);
     QVERIFY(gone);
     QVERIFY(!gone->inView);
-    QVERIFY(!state.expire(gpsGroup->inViewTimestampUs + 5'000'001));
+    QVERIFY(gone->constellations.isEmpty());
+    QVERIFY(!state.expire(gpsGroup->inViewTimestampUs + LIFETIME_US + 1));
 }
 
 void GPSDecodedDataTest::_satelliteReceipts()
@@ -493,25 +513,34 @@ void GPSDecodedDataTest::_satelliteUsageCombination()
     QCOMPARE(report.inView, std::optional<int>{4});
     QCOMPARE(report.used, std::optional<int>{2});
 
+    // A count-only report that disagrees with the known constellation sum does not replace it.
     countOnly = counts.update(GPSDecodedSatelliteUsage{.timestampUs = 400, .usedCount = 7}, 400);
     QCOMPARE(countOnly.inView, std::optional<int>{4});
-    QCOMPARE(countOnly.used, std::optional<int>{7});
+    QCOMPARE(countOnly.used, std::optional<int>{2});
 
-    countOnly = counts.update(GPSDecodedSatelliteUsage{.timestampUs = 500}, 500);
+    // It stands in again once the constellation in view lacks its used count.
+    gps->inViewTimestampUs = 500;
+    gps->inUseTimestampUs = 500;
+    gps->inUse.reset();
+    report = counts.update(view, 500);
+    QCOMPARE(report.inView, std::optional<int>{4});
+    QCOMPARE(report.used, std::optional<int>{7});
+
+    countOnly = counts.update(GPSDecodedSatelliteUsage{.timestampUs = 600}, 600);
     QCOMPARE(countOnly.inView, std::optional<int>{4});
     QVERIFY(!countOnly.used);
 
-    gps->inViewTimestampUs = 600;
+    gps->inViewTimestampUs = 700;
     gps->inView = 0;
     gps->inUseTimestampUs = 0;
-    gps->inUse.reset();
-    report = counts.update(view, 600);
+    report = counts.update(view, 700);
     QCOMPARE(report.inView, std::optional<int>{0});
     QCOMPARE(report.used, std::optional<int>{0});
 }
 
 void GPSDecodedDataTest::_satelliteUsageExpiryFallback()
 {
+    constexpr uint64_t LIFETIME_US = std::chrono::microseconds(GPSDecodedData::SatelliteCounts::FRESHNESS_TIMEOUT).count();
     GPSDecodedData::SatelliteCounts counts;
     auto countOnly = counts.update(GPSDecodedSatelliteUsage{.timestampUs = 500'000, .usedCount = 9}, 500'000);
     QVERIFY(!countOnly.inView);
@@ -527,22 +556,22 @@ void GPSDecodedDataTest::_satelliteUsageExpiryFallback()
     QCOMPARE(report.used, std::optional<int>{9});
 
     // A newer view must not keep an older GGA usage count alive after the receiver goes silent.
-    QVERIFY(!counts.expire(5'499'999));
-    const auto staleUsage = counts.expire(5'500'000);
+    QVERIFY(!counts.expire(LIFETIME_US + 499'999));
+    const auto staleUsage = counts.expire(LIFETIME_US + 500'000);
     QVERIFY(staleUsage);
     QCOMPARE(staleUsage->inView, std::optional<int>{3});
     QVERIFY(!staleUsage->used);
 
     // A fresh count survives expiry of the view until its own deadline.
-    counts.update(GPSDecodedSatelliteUsage{.timestampUs = 5'900'000, .usedCount = 7}, 5'900'000);
-    const auto expired = counts.expire(6'000'000);
+    counts.update(GPSDecodedSatelliteUsage{.timestampUs = LIFETIME_US + 900'000, .usedCount = 7}, LIFETIME_US + 900'000);
+    const auto expired = counts.expire(LIFETIME_US + 1'000'000);
     QVERIFY(expired);
     QVERIFY(!expired->inView);
     QCOMPARE(expired->used, std::optional<int>{7});
-    const auto silent = counts.expire(10'900'000);
+    const auto silent = counts.expire(2 * LIFETIME_US + 900'000);
     QVERIFY(silent);
     QVERIFY(!silent->used);
-    QVERIFY(!counts.expire(10'900'001));
+    QVERIFY(!counts.expire(2 * LIFETIME_US + 900'001));
 }
 
 UT_REGISTER_TEST_LIGHTWEIGHT(GPSDecodedDataTest, TestLabel::Unit)

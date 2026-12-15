@@ -21,10 +21,11 @@ GPSPositionReport position(const GPSDecodedPosition& source, const GPSIntegrityR
 class SatelliteCounts
 {
 public:
-    static constexpr std::chrono::milliseconds FRESHNESS_TIMEOUT{5000};
+    // Leave time for a 5–6 second GSV cycle and multipart assembly. Position freshness is independent.
+    static constexpr std::chrono::milliseconds FRESHNESS_TIMEOUT{10000};
 
     GPSSatelliteReport update(const GPSDecodedSatellites& source, uint64_t nowUs);
-    /// Records a count-only used count. @return a report whose used count is this one.
+    /// Use the count-only value while the constellation sum is unavailable.
     GPSSatelliteReport update(const GPSDecodedSatelliteUsage& source, uint64_t nowUs);
     /// Drops the counts that expired by @a nowUs. Poll on every receive, including those without satellite reports.
     /// @return the report when a count expired.
@@ -42,14 +43,18 @@ private:
     {
         Count inView;
         Count used;
+        QList<GPSSatellite> satellites;
+        QList<int> usedIds;
     };
 
-    static void _accept(Count& count, uint64_t receivedAtUs, std::optional<int> value, uint64_t nowUs);
+    static bool _accept(Count& count, uint64_t receivedAtUs, std::optional<int> value, uint64_t nowUs);
     bool _expire(uint64_t nowUs);
-    GPSSatelliteReport _report(bool countOnlyUsed) const;
+    void _rebuildView();
+    GPSSatelliteReport _report() const;
 
     std::map<GPSConstellation, Constellation> _constellations;
     Count _countOnlyUsed;
+    GPSSatelliteReport _lastView;
 };
 
 }  // namespace GPSDecodedData

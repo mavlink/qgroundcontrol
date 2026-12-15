@@ -280,7 +280,8 @@ void ashtechMetadata(GPSTestClock& clock)
     const auto gpsSatellites = [&driver] {
         GPSDecodedSatellites latest;
         for (const auto& event : driver.events) {
-            if (const auto* report = std::get_if<GPSDecodedSatellites>(&event); report && report->count && report->constellations[0].constellation == GPSConstellation::GPS) {
+            if (const auto* report = std::get_if<GPSDecodedSatellites>(&event);
+                report && !report->constellations.isEmpty() && report->constellations[0].constellation == GPSConstellation::GPS) {
                 latest = *report;
             }
         }

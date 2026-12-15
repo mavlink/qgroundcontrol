@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <span>
 
 #include "MonotonicClock.h"
 
@@ -33,21 +32,31 @@ GPSSatelliteReport SatelliteCounts::update(const GPSDecodedSatellites& source, u
         }
     }
     constexpr int LIMIT = GPSDecodedSatellites::SAT_INFO_MAX_SATELLITES;
-    const auto reported = std::span(source.constellations).first(std::min<size_t>(source.count, source.constellations.size()));
-    for (const auto& native : reported) {
+    for (const auto& native : source.constellations) {
         auto& counts = _constellations[native.constellation];
-        _accept(counts.inView, native.inViewTimestampUs, std::clamp(native.inView, 0, LIMIT), nowUs);
-        _accept(counts.used, native.inUseTimestampUs, native.inUse ? std::optional<int>(std::clamp(*native.inUse, 0, LIMIT)) : std::nullopt, nowUs);
+        if (_accept(counts.inView, native.inViewTimestampUs, std::clamp(native.inView, 0, LIMIT), nowUs)) {
+            counts.satellites = native.satellites;
+            if (source.fullSnapshot) {
+                std::ranges::sort(counts.satellites, {}, &GPSSatellite::id);
+            }
+        }
+        const auto used = native.inUse ? std::optional<int>(std::clamp(*native.inUse, 0, LIMIT)) : std::nullopt;
+        if (_accept(counts.used, native.inUseTimestampUs, used, nowUs)) {
+            counts.usedIds = native.usedIds;
+        }
     }
     (void) _expire(nowUs);
-    return _report(false);
+    _rebuildView();
+    return _report();
 }
 
 GPSSatelliteReport SatelliteCounts::update(const GPSDecodedSatelliteUsage& source, uint64_t nowUs)
 {
     _accept(_countOnlyUsed, source.timestampUs, source.usedCount, nowUs);
-    (void) _expire(nowUs);
-    return _report(true);
+    if (_expire(nowUs)) {
+        _rebuildView();
+    }
+    return _report();
 }
 
 std::optional<GPSSatelliteReport> SatelliteCounts::expire(uint64_t nowUs)
@@ -55,14 +64,17 @@ std::optional<GPSSatelliteReport> SatelliteCounts::expire(uint64_t nowUs)
     if (!_expire(nowUs)) {
         return std::nullopt;
     }
-    return _report(false);
+    _rebuildView();
+    return _report();
 }
 
-void SatelliteCounts::_accept(Count& count, uint64_t receivedAtUs, std::optional<int> value, uint64_t nowUs)
+bool SatelliteCounts::_accept(Count& count, uint64_t receivedAtUs, std::optional<int> value, uint64_t nowUs)
 {
     if (receivedAtUs >= count.receivedAtUs && MonotonicClock::fresh(receivedAtUs, nowUs, SatelliteCounts::FRESHNESS_TIMEOUT)) {
         count = {receivedAtUs, value};
+        return true;
     }
+    return false;
 }
 
 bool SatelliteCounts::_expire(uint64_t nowUs)
@@ -78,13 +90,30 @@ bool SatelliteCounts::_expire(uint64_t nowUs)
     for (auto& [constellation, counts] : _constellations) {
         expire(counts.inView);
         expire(counts.used);
+        if (!counts.inView.receivedAtUs) {
+            counts.satellites.clear();
+        }
+        if (!counts.used.receivedAtUs) {
+            counts.usedIds.clear();
+        }
     }
     return expired;
 }
 
-GPSSatelliteReport SatelliteCounts::_report(bool countOnlyUsed) const
+GPSSatelliteReport SatelliteCounts::_report() const
 {
-    GPSSatelliteReport report;
+    // Position fixes can arrive much faster than sky reports. Share the most recent view with each count.
+    auto report = _lastView;
+    if (!report.used) {
+        report.used = _countOnlyUsed.value;
+    }
+    return report;
+}
+
+void SatelliteCounts::_rebuildView()
+{
+    _lastView = {};
+    auto& report = _lastView;
     int inView = 0;
     int used = 0;
     bool usedKnown = true;
@@ -98,23 +127,30 @@ GPSSatelliteReport SatelliteCounts::_report(bool countOnlyUsed) const
         if (visible == 0) {
             continue;
         }
-        if (counts.used.receivedAtUs && counts.used.value) {
+        report.constellations.append({constellation, visible, counts.used.value});
+        for (auto satellite : counts.satellites) {
+            if (report.satellites.size() == GPSSatelliteReport::MAX_SATELLITES) {
+                break;
+            }
+            if (!counts.used.value) {
+                satellite.use = GPSSatellite::Use::Unknown;
+            } else if (satellite.use == GPSSatellite::Use::Unknown) {
+                satellite.use = counts.usedIds.contains(satellite.id) ? GPSSatellite::Use::Used : GPSSatellite::Use::Unused;
+            }
+            report.satellites.append(satellite);
+        }
+        if (counts.used.value) {
             used += *counts.used.value;
         } else {
             usedKnown = false;
         }
     }
-    std::optional<int> viewUsed;
     if (report.timestampUs) {
         report.inView = inView;
-        if (inView == 0) {
-            viewUsed = 0;
-        } else if (usedKnown) {
-            viewUsed = used;
+        if (usedKnown) {
+            report.used = used;
         }
     }
-    report.used = countOnlyUsed || !viewUsed ? _countOnlyUsed.value : viewUsed;
-    return report;
 }
 
 }  // namespace GPSDecodedData

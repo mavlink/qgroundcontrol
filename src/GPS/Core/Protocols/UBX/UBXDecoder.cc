@@ -2,6 +2,7 @@
 #include <array>
 #include <cmath>
 #include <string_view>
+#include <utility>
 #include <variant>
 
 #include <QtCore/QByteArrayView>
@@ -33,6 +34,9 @@ constexpr uint8_t PVT_FIX_3D = 3;
 constexpr uint16_t PVT_INVALID_LLH = 0x01;
 constexpr uint8_t FIX_OK = 0x01;
 constexpr uint8_t DIFFERENTIAL_SOLUTION = 0x02;
+constexpr uint32_t NAV_SAT_USED = 0x08;
+constexpr uint8_t NAV_SVINFO_USED = 0x01;
+constexpr uint8_t UNKNOWN_GLONASS_SLOT = 255;
 
 GPSPositionReport::FixType navigationFix(uint8_t wireFix, uint8_t flags)
 {
@@ -95,6 +99,44 @@ GPSIntegrityReport::AntennaState antennaState(uint8_t status)
     default:
         return GPSIntegrityReport::AntennaState::Unknown;
     }
+}
+
+/// One satellite as NAV-SAT and NAV-SVINFO describe it. The receiver reports an elevation out of range for a
+/// satellite whose direction it does not know.
+GPSSatellite satelliteInView(GPSConstellation constellation, uint16_t id, uint8_t cno, int8_t elevation, int16_t azimuth, bool used)
+{
+    GPSSatellite satellite{.constellation = constellation, .id = id, .signalDbHz = cno, .use = used ? GPSSatellite::Use::Used : GPSSatellite::Use::Unused};
+    satellite.setDirection(elevation, azimuth);
+    return satellite;
+}
+
+/// The constellation and the number in it of a NAV-SVINFO svid, which numbers the satellites of every constellation
+/// in one range (u-blox 8 / M8 receiver description, "Satellite Numbering"); an svid outside those ranges keeps its
+/// number, in no constellation.
+std::pair<GPSConstellation, uint16_t> legacySatellite(uint8_t svid)
+{
+    struct Range
+    {
+        uint8_t first;
+        uint8_t last;
+        GPSConstellation constellation;
+        /// The number in the constellation of the range's first svid.
+        uint16_t firstId;
+    };
+
+    constexpr Range RANGES[] = {
+        {1, 32, GPSConstellation::GPS, 1},       {33, 64, GPSConstellation::BeiDou, 6}, {65, 96, GPSConstellation::GLONASS, 1},   {120, 158, GPSConstellation::SBAS, 120},
+        {159, 163, GPSConstellation::BeiDou, 1}, {193, 202, GPSConstellation::QZSS, 1}, {211, 246, GPSConstellation::Galileo, 1},
+    };
+    if (svid == UNKNOWN_GLONASS_SLOT) {
+        return {GPSConstellation::GLONASS, svid};
+    }
+    for (const Range& range : RANGES) {
+        if (svid >= range.first && svid <= range.last) {
+            return {range.constellation, static_cast<uint16_t>(svid - range.first + range.firstId)};
+        }
+    }
+    return {GPSConstellation::Unknown, svid};
 }
 
 /// Fixed-size satellite blocks follow the header, as many as the validated payload holds.
@@ -308,8 +350,7 @@ GPSReceiveUpdates Protocol::_decodeHandled(uint16_t message, std::span<const uin
     case Msg::NAV_SAT.value():
     case Msg::NAV_SVINFO.value():
         _decodeSatellites(message, payload);
-        for (uint8_t index = 0; index < _satellites.count; ++index) {
-            auto& system = _satellites.constellations[index];
+        for (auto& system : _satellites.constellations) {
             system.inViewTimestampUs = now;
             if (system.inUse) {
                 system.inUseTimestampUs = now;
@@ -510,13 +551,17 @@ void Protocol::_decodeSatellites(uint16_t message, std::span<const uint8_t> payl
         decodeSatelliteBlocks<UBX::NavSat, UBX::NavSatSatellite>(
             payload, _satellites, [](const auto& header) { return header.numSvs; },
             [&SYSTEMS](auto& report, const auto& satellite) {
-                report.addSatellite(satellite.gnssId < std::size(SYSTEMS) ? SYSTEMS[satellite.gnssId] : GPSConstellation::Unknown, (satellite.flags & 8) != 0);
+                report.addSatellite(satelliteInView(satellite.gnssId < std::size(SYSTEMS) ? SYSTEMS[satellite.gnssId] : GPSConstellation::Unknown, satellite.svId, satellite.cno,
+                                                    satellite.elev, satellite.azim, (satellite.flags & NAV_SAT_USED) != 0));
             });
         return;
     }
     decodeSatelliteBlocks<UBX::NavSvinfo, UBX::NavSvinfoChannel>(
         payload, _satellites, [](const auto& header) { return header.numCh; },
-        [](auto& report, const auto& channel) { report.addSatellite(GPSConstellation::Unknown, (channel.flags & 1) != 0); });
+        [](auto& report, const auto& channel) {
+            const auto [constellation, id] = legacySatellite(channel.svid);
+            report.addSatellite(satelliteInView(constellation, id, channel.cno, channel.elev, channel.azim, (channel.flags & NAV_SVINFO_USED) != 0));
+        });
 }
 
 }  // namespace UBX

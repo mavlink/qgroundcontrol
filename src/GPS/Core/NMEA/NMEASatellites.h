@@ -58,22 +58,7 @@ inline constexpr int SBAS_FIRST_PRN = 120;
 
 struct Sentence;
 
-struct SatelliteData
-{
-    uint16_t id = 0;
-    GPSConstellation constellation = GPSConstellation::Unknown;
-};
-
-struct SatelliteSystem
-{
-    GPSConstellation constellation = GPSConstellation::Unknown;
-    uint64_t inViewTimestampUs = 0;
-    uint64_t inUseTimestampUs = 0;
-    int inView = 0;
-    std::optional<int> inUse;
-};
-
-using SatelliteEpoch = std::vector<SatelliteSystem>;
+using SatelliteEpoch = QList<GPSSatelliteSystem>;
 
 struct GSV
 {
@@ -83,7 +68,7 @@ struct GSV
     int message = 0;
     int satelliteCount = 0;
     int signal = -1;
-    std::vector<SatelliteData> satellites = {};
+    std::vector<GPSSatellite> satellites = {};
 };
 
 [[nodiscard]] std::optional<GSV> gsv(const Sentence& input);
@@ -116,7 +101,7 @@ private:
         int count = 0;
         int next = 1;
         uint64_t timestamp = 0;
-        std::vector<SatelliteData> satellites = {};
+        std::vector<GPSSatellite> satellites = {};
 
         bool complete() const { return messages > 0 && next == messages + 1; }
     };
@@ -125,6 +110,7 @@ private:
     {
         uint64_t timestamp = 0;
         std::set<int> ids;
+        bool open = true;  ///< Consecutive GSA sentences may split one system across signals or groups of 12.
     };
 
     std::map<GPSConstellation, std::map<int, View>> _views;

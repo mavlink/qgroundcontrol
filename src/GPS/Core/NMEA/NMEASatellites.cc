@@ -1,7 +1,6 @@
 #include "NMEASatellites.h"
 
 #include <algorithm>
-#include <iterator>
 #include <utility>
 
 #include "NMEASentence.h"
@@ -162,12 +161,21 @@ std::optional<GSV> gsv(const Sentence& input)
         if (!id || *id < 1 || *id > MAX_GSV_SATELLITE_ID) {
             return {};
         }
-        SatelliteData satellite;
+        GPSSatellite satellite;
         satellite.constellation = satelliteConstellation(input.talker(), {}, *id);
         if (satellite.constellation == GPSConstellation::Unknown) {
             return {};
         }
-        satellite.id = satelliteId(satellite.constellation, *id);
+        satellite.id = static_cast<uint16_t>(satelliteId(satellite.constellation, *id));
+        const auto elevation = number<int>(f[index + 1]);
+        const auto azimuth = number<int>(f[index + 2]);
+        if (elevation && azimuth) {
+            satellite.setDirection(*elevation, *azimuth);
+        }
+        const auto signal = number<int>(f[index + 3]);
+        if (signal && *signal > 0 && *signal <= 99) {
+            satellite.signalDbHz = static_cast<uint8_t>(*signal);
+        }
         result.satellites.push_back(satellite);
     }
     return result;
@@ -187,8 +195,13 @@ SatelliteAssembler::Update SatelliteAssembler::ingest(const Sentence& input, uin
     Update update{false, flushDue(receivedAtUs)};
     const auto complete = [&]() {
         auto epoch = flush();
-        update.completed.insert(update.completed.end(), std::make_move_iterator(epoch.begin()), std::make_move_iterator(epoch.end()));
+        update.completed.append(std::move(epoch));
     };
+    if (input.type() != "GSA") {
+        for (auto& [system, used] : _used) {
+            used.open = false;
+        }
+    }
     if (validNavigation(input)) {
         const auto time = utcMilliseconds(input.fields[Field::UTC_TIME]);
         if (time && time != _time) {
@@ -245,7 +258,7 @@ SatelliteAssembler::Update SatelliteAssembler::ingest(const Sentence& input, uin
                 continue;
             }
             const auto id = number<int>(f[index]);
-            if (!id || *id <= 0) {
+            if (!id || *id <= 0 || *id > MAX_GSV_SATELLITE_ID) {
                 return update;
             }
             const auto constellation = satelliteConstellation(input.talker(), system, id);
@@ -261,11 +274,20 @@ SatelliteAssembler::Update SatelliteAssembler::ingest(const Sentence& input, uin
         if (reports.empty()) {
             return update;
         }
-        if (!_views.empty() && std::any_of(reports.begin(), reports.end(), [this](const auto& report) { return _used.contains(report.first); })) {
+        const auto beginsCycle = [this](const auto& report) {
+            const auto used = _used.find(report.first);
+            return used != _used.end() && !used->second.open;
+        };
+        if (!_views.empty() && std::any_of(reports.begin(), reports.end(), beginsCycle)) {
             complete();
         }
         for (auto& [constellation, report] : reports) {
-            _used[constellation] = std::move(report);
+            const auto used = _used.find(constellation);
+            if (used != _used.end() && used->second.open) {
+                used->second.ids.merge(report.ids);
+            } else {
+                _used[constellation] = std::move(report);
+            }
         }
         update.accepted = true;
     }
@@ -295,8 +317,8 @@ SatelliteEpoch SatelliteAssembler::flushDue(uint64_t nowUs)
 SatelliteEpoch SatelliteAssembler::flush()
 {
     _batchStartedUs.reset();
-    std::map<GPSConstellation, SatelliteSystem> systems;
-    std::map<GPSConstellation, std::set<int>> satellites;
+    std::map<GPSConstellation, GPSSatelliteSystem> systems;
+    std::map<GPSConstellation, std::map<uint16_t, GPSSatellite>> satellites;
     const auto includeView = [&systems](GPSConstellation constellation, uint64_t timestamp) {
         auto& out = systems[constellation];
         out.constellation = constellation;
@@ -316,18 +338,35 @@ SatelliteEpoch SatelliteAssembler::flush()
             }
             for (const auto& satellite : report.satellites) {
                 includeView(satellite.constellation, report.timestamp);
-                satellites[satellite.constellation].insert(satellite.id);
+                auto& listed = satellites[satellite.constellation];
+                const auto [entry, added] = listed.try_emplace(satellite.id, satellite);
+                if (!added) {
+                    // A second signal can supply a stronger reading or a missing direction.
+                    auto& known = entry->second;
+                    if (!known.directionKnown && satellite.directionKnown) {
+                        known.setDirection(satellite.elevationDegrees, satellite.azimuthDegrees);
+                    }
+                    known.signalDbHz = std::max(known.signalDbHz, satellite.signalDbHz);
+                }
             }
         }
     }
     for (auto& [system, view] : satellites) {
-        systems[system].inView = static_cast<int>(view.size());
+        auto& out = systems[system];
+        out.inView = static_cast<int>(view.size());
+        for (const auto& [id, satellite] : view) {
+            if (out.satellites.size() == GPSSatelliteReport::MAX_SATELLITES) {
+                break;
+            }
+            out.satellites.append(satellite);
+        }
     }
     for (const auto& [system, used] : _used) {
         auto& out = systems[system];
         out.constellation = system;
         out.inUseTimestampUs = used.timestamp;
         out.inUse = static_cast<int>(used.ids.size());
+        out.usedIds = QList<int>(used.ids.begin(), used.ids.end());
     }
     SatelliteEpoch result;
     for (auto& [system, report] : systems) {
