@@ -17,7 +17,7 @@ private slots:
     void _requestCompleteEmittedForGeneral();
     void _requestCompleteEmittedForParameter();
     void _sequentialRequestsReuseMachine();
-    void _requestCompletesForArduPilot();
+    UT_PARAMETERIZED_TEST(_missingMetadataDoesNotWarn);
     void _requestSkipsCompInfoOnHighLatencyLink();
     void _requestUsesCachedMetadataForParameter();
     void _slowFtpDownloadAbortsEarly();

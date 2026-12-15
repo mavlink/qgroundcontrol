@@ -15,6 +15,7 @@ class FlyViewCameraZoomUITest : public QmlUITestBase
 private slots:
     void _testZoomSliderTracksCameraWithoutEcho();
     void _testPinchOnFullSizeVideoStepsZoom();
+    UT_PARAMETERIZED_TEST(_testVirtualJoystickThrottleFollowsLayout);
 
 private:
     /// Makes MockLink's zoom camera the current camera of @p vehicle, once it has announced itself, and returns it in

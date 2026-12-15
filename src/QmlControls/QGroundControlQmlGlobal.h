@@ -79,6 +79,7 @@ public:
     Q_PROPERTY(bool                 singleVehicleSupport    READ   singleVehicleSupport    CONSTANT)
     Q_PROPERTY(bool                 px4ProFirmwareSupported READ   px4ProFirmwareSupported CONSTANT)
     Q_PROPERTY(bool                 apmFirmwareSupported    READ   apmFirmwareSupported    CONSTANT)
+    Q_PROPERTY(bool                 betaflightFirmwareSupported READ betaflightFirmwareSupported CONSTANT)
     Q_PROPERTY(double               flightMapInitialZoom    MEMBER _flightMapInitialZoom   CONSTANT)  ///< Zoom level to use when either gcs or vehicle shows up for first time
     Q_PROPERTY(QString              parameterFileExtension  READ   parameterFileExtension  CONSTANT)
     Q_PROPERTY(QString              telemetryFileExtension  READ   telemetryFileExtension  CONSTANT)
@@ -184,6 +185,7 @@ public:
     bool singleVehicleSupport();
     bool px4ProFirmwareSupported();
     bool apmFirmwareSupported();
+    bool betaflightFirmwareSupported();
 
     void setFlightMapPosition(QGeoCoordinate& coordinate);
     void setFlightMapZoom(double zoom);

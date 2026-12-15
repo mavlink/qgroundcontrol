@@ -186,6 +186,11 @@ bool QGroundControlQmlGlobal::apmFirmwareSupported()
     return FirmwarePluginManager::instance()->firmwareClassSupported(QGCMAVLink::FirmwareClassArduPilot);
 }
 
+bool QGroundControlQmlGlobal::betaflightFirmwareSupported()
+{
+    return FirmwarePluginManager::instance()->firmwareClassSupported(QGCMAVLink::FirmwareClassBetaflight);
+}
+
 QString QGroundControlQmlGlobal::bigSizeToString(quint64 size)
 {
     return QGC::bigSizeToString(size);

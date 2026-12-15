@@ -58,6 +58,7 @@ qt_add_resources(
     ${CMAKE_PROJECT_NAME} mocklink_resources
     PREFIX "/MockLink"
     FILES
+        BetaflightMockLink.params
         GenericMockLink.params
         PX4MockLink.params
         MockLink.General.MetaData.json

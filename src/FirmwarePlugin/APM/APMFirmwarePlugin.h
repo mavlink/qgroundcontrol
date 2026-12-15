@@ -57,6 +57,8 @@ public:
     void initializeVehicle(Vehicle* vehicle) override;
     bool sendHomePositionToVehicle() const override { return true; }
 
+    bool expectsComponentMetadata() const override { return false; }
+
     bool supportsFenceHomeCircle(const Vehicle* vehicle) const override;
     bool supportsFenceBreachReturnPoint(const Vehicle* vehicle) const override;
     QString missionCommandOverrides(QGCMAVLink::VehicleClass_t vehicleClass) const override;

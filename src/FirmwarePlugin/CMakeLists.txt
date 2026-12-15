@@ -22,4 +22,5 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_
 # Firmware-Specific Plugins
 # ----------------------------------------------------------------------------
 add_subdirectory(APM)
+add_subdirectory(Betaflight)
 add_subdirectory(PX4)
