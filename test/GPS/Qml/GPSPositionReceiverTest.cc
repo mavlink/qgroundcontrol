@@ -14,6 +14,7 @@
 #include "PositionReceiverSettings.h"
 #include "RTKSettings.h"
 #include "Receiver/Support/GPSReceiverTestSupport.h"
+#include "Receiver/Support/ScriptedBluetooth.h"
 #include "Receiver/Support/ScriptedReceiverWorker.h"
 #include "SettingsManager.h"
 #include "Support/GPSQmlTestHelpers.h"
@@ -26,7 +27,11 @@ namespace {
 /// application's position receiver follows the application's. The settings start as a new installation has them.
 struct Section
 {
-    Section() { GPSSettingsBindings::bindPositionReceiver(&settings, &receiver); }
+    explicit Section(GPSReceiverBluetooth* bluetooth = nullptr)
+        : scripted(nullptr, {.positionOnly = true, .bluetooth = bluetooth})
+    {
+        GPSSettingsBindings::bindPositionReceiver(&settings, &receiver);
+    }
 
     // Scripted workers never run, so the receiver's shutdown is what deletes those of its ended sessions.
     ~Section() { receiver.shutdown(); }
@@ -112,6 +117,102 @@ void GPSPositionReceiverTest::_showsConnectionOnceInUse()
     QVERIFY(!section.shows("positionReceiverTcpHost") && !section.shows("positionReceiverSerialPort"));
     // UDP only receives, which is all a receiver that is never configured needs.
     QVERIFY(section.find("positionReceiverConnectButton")->isEnabled());
+}
+
+void GPSPositionReceiverTest::_bluetoothDeviceChoice()
+{
+    ScriptedBluetooth bluetooth;
+    GPSReceiverBluetooth side(nullptr, bluetooth.platform());
+    Section section(&side);
+    section.settings.enabled()->setRawValue(true);
+    section.settings.bluetoothAddress()->setRawValue(QString());
+    section.settings.connectionType()->setRawValue(RTKSettings::Tcp);
+    QVERIFY2(section.create(), qPrintable(section.engine.lastError()));
+    auto* const picker = section.find("positionReceiverBluetoothDevice");
+    auto* const scan = section.find("positionReceiverBluetoothScan");
+    auto* const error = section.find("positionReceiverBluetoothScanError");
+    auto* const connect = section.find("positionReceiverConnectButton");
+    auto* const forget = section.find("positionReceiverBluetoothForget");
+    QVERIFY(picker && scan && error && connect && forget);
+    QVERIFY(!picker->isVisible());
+    QVERIFY(!bluetooth.discovery);
+    section.settings.connectionType()->setRawValue(RTKSettings::Bluetooth);
+    QVERIFY(picker->isVisible() && scan->isVisible());
+    QVERIFY(!section.shows("positionReceiverTcpHost") && !section.shows("positionReceiverSerialPort"));
+    QVERIFY(bluetooth.discovery);
+    QCOMPARE(bluetooth.discovery->scans, 0);
+    QVERIFY(!connect->isEnabled());
+
+    QVERIFY(QMetaObject::invokeMethod(scan, "click"));
+    bluetooth.discovery->fail(QStringLiteral("Radio off"));
+    QVERIFY(error->isVisible());
+    QCOMPARE(error->property("text").toString(), QStringLiteral("Radio off"));
+    QVERIFY(QMetaObject::invokeMethod(scan, "click"));
+    QVERIFY(!error->isVisible());
+    const QString address = QStringLiteral("00:11:22:33:44:05");
+    const QString name = QStringLiteral("Handheld");
+    bluetooth.discovery->find(name, address);
+    bluetooth.discovery->find(name, QStringLiteral("00:11:22:33:44:04"));
+    QCOMPARE(picker->property("count").toInt(), 3);
+    QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, 2)));
+    QCOMPARE(section.settings.bluetoothAddress()->rawValue().toString(), address);
+    QCOMPARE(section.settings.bluetoothName()->rawValue().toString(), name);
+    QVERIFY(!bluetooth.discovery->scanning());
+    QVERIFY(connect->isEnabled());
+
+    // A new scan clears the list of nearby devices. The saved device remains selectable.
+    QVERIFY(QMetaObject::invokeMethod(scan, "click"));
+    QCOMPARE(picker->property("count").toInt(), 1);
+    QVERIFY(picker->property("currentText").toString().contains(address));
+    QVERIFY(QMetaObject::invokeMethod(connect, "click"));
+    QCOMPARE(section.receiver.activeEndpoint(), QStringLiteral("Handheld (00:11:22:33:44:05)"));
+    QCOMPARE(section.scripted.workers.current()->type(), GPSType::passive);
+    QVERIFY(!scan->isEnabled());
+    QVERIFY(!bluetooth.discovery->scanning());
+    section.receiver.disconnectReceiver();
+    QVERIFY(forget->isVisible());
+    QVERIFY(QMetaObject::invokeMethod(forget, "click"));
+    QVERIFY(section.receiver.configuration().bluetoothAddress.isEmpty());
+    QVERIFY(section.receiver.configuration().bluetoothName.isEmpty());
+    QVERIFY(!connect->isEnabled());
+}
+
+void GPSPositionReceiverTest::_sharedBluetoothDiscovery()
+{
+    ScriptedBluetooth bluetooth;
+    GPSReceiverBluetooth side(nullptr, bluetooth.platform());
+    Section section(&side);
+    section.settings.enabled()->setRawValue(true);
+    section.settings.connectionType()->setRawValue(RTKSettings::Bluetooth);
+    QVERIFY2(section.create(), qPrintable(section.engine.lastError()));
+
+    RTKSettings settings;
+    settings.receiverRole()->setRawValue(RTKSettings::ConfiguredBase);
+    settings.connectionType()->setRawValue(RTKSettings::Bluetooth);
+    ScriptedGPSReceiver base(nullptr, {.bluetooth = &side});
+    GPSSettingsBindings::bindReceiver(&settings, &base.receiver);
+    auto panel = section.engine.create(GPSTest::sourceQmlUrl(QStringLiteral("GPS/Qml/GPSReceiverSettings.qml")),
+                                       {{QStringLiteral("receiver"), QVariant::fromValue(&base.receiver)}, {QStringLiteral("settings"), QVariant::fromValue(&settings)}});
+    QVERIFY2(panel, qPrintable(section.engine.lastError()));
+    auto* const mainScan = panel->findChild<QQuickItem*>(QStringLiteral("rtkBluetoothScan"));
+    auto* const otherScan = section.find("positionReceiverBluetoothScan");
+    QVERIFY(mainScan && mainScan->isVisible() && otherScan && otherScan->isVisible());
+    QVERIFY(QMetaObject::invokeMethod(mainScan, "click"));
+    QVERIFY(bluetooth.discovery && bluetooth.discovery->scanning());
+    QCOMPARE(mainScan->property("text"), otherScan->property("text"));
+    // Closing the other picker must leave this scan running.
+    section.settings.enabled()->setRawValue(false);
+    QVERIFY(bluetooth.discovery->scanning());
+    section.settings.enabled()->setRawValue(true);
+    QVERIFY(QMetaObject::invokeMethod(otherScan, "click"));
+    QVERIFY(!bluetooth.discovery->scanning());
+    QCOMPARE(bluetooth.discovery->scans, 1);
+    QVERIFY(QMetaObject::invokeMethod(mainScan, "click"));
+    settings.connectionType()->setRawValue(RTKSettings::Tcp);
+    QVERIFY(!bluetooth.discovery->scanning());
+    QVERIFY(QMetaObject::invokeMethod(otherScan, "click"));
+    section.item.reset();
+    QVERIFY(!bluetooth.discovery->scanning());
 }
 
 void GPSPositionReceiverTest::_forgetsSavedDevice()

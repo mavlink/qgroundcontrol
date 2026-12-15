@@ -1127,7 +1127,7 @@ void GPSReceiverSettingsTest::_roleSelectsFields()
     settings->receiverRole()->setRawValue(RTKSettings::ConfiguredBase);
     QVERIFY(udpPort->isVisible());
     QVERIFY(!connect->isEnabled());
-    QVERIFY(udpExplanation->property("text").toString().contains(QStringLiteral("serial or TCP")));
+    QVERIFY(udpExplanation->property("text").toString().contains(QStringLiteral("serial, TCP or Bluetooth")));
     settings->connectionType()->setRawValue(RTKSettings::Serial);
     QVERIFY(!udpPort->isVisible());
     QVERIFY(connect->isEnabled());

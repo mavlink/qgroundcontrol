@@ -10,6 +10,8 @@ class GPSPositionReceiverTest : public UnitTest
 
 private slots:
     void _showsConnectionOnceInUse();
+    void _bluetoothDeviceChoice();
+    void _sharedBluetoothDiscovery();
     void _forgetsSavedDevice();
     void _connectsAndDisconnectsFromSection();
     void _switchProtocolClearsDisplayedSolution();

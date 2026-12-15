@@ -32,10 +32,10 @@
         {
             "name": "connectionType",
             "shortDesc": "Receiver connection",
-            "longDesc": "Serial connects a receiver on a local port. TCP connects a receiver's network port or a serial-to-TCP bridge. UDP listens for the output of a receiver QGroundControl does not configure.",
+            "longDesc": "Bluetooth connects a Classic device using the Serial Port Profile. Serial connects a receiver on a local port. TCP connects a receiver's network port or a serial-to-TCP bridge. UDP listens for the output of a receiver QGroundControl does not configure.",
             "type": "uint8",
-            "enumStrings": "Serial,TCP,UDP",
-            "enumValues": "0,1,2",
+            "enumStrings": "Serial,TCP,UDP,Bluetooth",
+            "enumValues": "0,1,2,3",
             "default": 0,
             "label": "Receiver connection"
         },
@@ -87,6 +87,20 @@
             "default": 0,
             "label": "GCS position source",
             "keywords": "gcs position,ground station position,gps,gnss,rtk,nmea,location"
+        },
+        {
+            "name": "bluetoothAddress",
+            "shortDesc": "Bluetooth device address",
+            "label": "Bluetooth device address",
+            "type": "string",
+            "default": ""
+        },
+        {
+            "name": "bluetoothName",
+            "shortDesc": "Bluetooth device name",
+            "label": "Bluetooth device name",
+            "type": "string",
+            "default": ""
         },
         {
             "name": "serialDevice",

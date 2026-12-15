@@ -430,6 +430,15 @@ void GPSManagerTest::_positionReceiverGga()
     checkInterval(kBase);
 }
 
+void GPSManagerTest::_sharedBluetoothDiscovery()
+{
+    ManualScheduler scheduler;
+    GPSManager manager(nullptr, &scheduler);
+    auto* const discovery = manager.receiver()->bluetoothDiscovery();
+    QCOMPARE(discovery != nullptr, manager.receiver()->bluetoothSupported());
+    QCOMPARE(manager.positionReceiver()->bluetoothDiscovery(), discovery);
+}
+
 void GPSManagerTest::_distinctReceiverEndpoints_data()
 {
     QTest::addColumn<QString>("host");

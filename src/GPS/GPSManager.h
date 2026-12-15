@@ -5,6 +5,7 @@
 
 class GPSCorrectionManager;
 class GPSReceiver;
+class GPSReceiverBluetooth;
 class NTRIPManager;
 class NTRIPVehicleGgaSource;
 class PositionManager;
@@ -80,6 +81,7 @@ private:
     RuntimeScheduler* const _scheduler;
     GPSCorrectionManager* const _corrections;
     PositionManager* const _positionManager;
+    GPSReceiverBluetooth* const _bluetooth;
     GPSReceiver* const _positionReceiver;
     GPSReceiver* const _receiver;
     NTRIPManager* const _ntripManager;
