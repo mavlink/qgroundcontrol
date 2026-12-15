@@ -57,6 +57,7 @@ public:
     Q_INVOKABLE void stopScan();
     Q_INVOKABLE void setDevice(const QString& name);
     Q_INVOKABLE void setDeviceByAddress(const QString& address);
+    void setDeviceInfo(const QBluetoothDeviceInfo& info);
 
     // Pairing support (Classic Bluetooth only)
     Q_INVOKABLE void requestPairing(const QString& address);
@@ -152,7 +153,6 @@ private:
     bool _ensureLocalDevice();
     void _requestHostMode(QBluetoothLocalDevice::HostMode mode);
     void _updateDeviceList();
-    void _applySelectedDevice(const QBluetoothDeviceInfo& info);
     bool _createLocalDevice(const QBluetoothAddress& address);
     void _connectLocalDeviceSignals();
     bool _isDeviceCompatibleWithMode(const QBluetoothDeviceInfo& info) const;
@@ -162,6 +162,7 @@ private:
     QList<QBluetoothDeviceInfo> _deviceList;
     QVariantList _devicesModelCache;
     QPointer<QBluetoothDeviceDiscoveryAgent> _deviceDiscoveryAgent;
+    bool _scanPermissionPending = false;
     QPointer<QBluetoothLocalDevice> _localDevice;
     QVariantList _availableAdapters;
     QPointer<QFutureWatcher<QList<QBluetoothHostInfo>>> _adapterWatcher;
