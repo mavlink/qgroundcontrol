@@ -80,9 +80,17 @@ ColumnLayout {
                     placeholderText: qsTr("Name")
 
                     onEditingFinished: {
-                        if (text !== modelData.name) {
-                            root._update(index, "name", text)
+                        const name = text.trim()
+                        if (name === modelData.name) {
+                            text = modelData.name
+                            return
                         }
+                        // The command list drops empty and duplicate names, which would delete this command
+                        if (name === "" || root._commands.some((command, commandIndex) => commandIndex !== index && command.name === name)) {
+                            text = modelData.name
+                            return
+                        }
+                        root._update(index, "name", name)
                     }
                 }
 
