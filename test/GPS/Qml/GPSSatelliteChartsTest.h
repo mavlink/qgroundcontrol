@@ -11,6 +11,7 @@ private slots:
     void _selectionFollowsSatellite();
     void _fullSkyLayout_data();
     void _fullSkyLayout();
+    void _onlyPlottedSatellitesAffectSpacing();
     void _scrollFocusedRow();
     void _chartLimit();
 };

@@ -16,7 +16,6 @@ ColumnLayout {
     property gpsSatellite _emptySatellite
     readonly property bool _wide: root.width >= ScreenTools.defaultFontPixelWidth * 74
     readonly property real _plotSize: Math.min(_wide ? root.width * 0.42 : root.width, ScreenTools.defaultFontPixelWidth * 58)
-    readonly property bool _hasSky: root.satellites.some(s => s.directionKnown && s.elevationDegrees >= 0)
 
     function _indexOf(code: string): int {
         return code ? satellites.findIndex(s => satPalette.code(s) === code) : -1
@@ -74,7 +73,6 @@ ColumnLayout {
             Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
             Layout.preferredWidth: root._plotSize
             Layout.preferredHeight: Layout.preferredWidth
-            visible: root._hasSky
             satellites: root.satellites
             selectedIndex: root._selectedIndex
             onSelected: (index) => root._select(index)

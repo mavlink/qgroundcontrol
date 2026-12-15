@@ -14,11 +14,18 @@ Item {
     required property int selectedIndex
     property gpsSatellite _emptySatellite
     readonly property real _markerSize: ScreenTools.smallFontPixelHeight * 1.5
-    readonly property real _spacing: _radius / Math.sqrt(Math.max(1, satellites.length))
+    readonly property int _plottedCount: satellites.filter(s => root._canPlot(s)).length
+    readonly property real _spacing: _radius / Math.sqrt(Math.max(1, _plottedCount))
     readonly property bool _crowded: _spacing < _markerSize * 0.95
     readonly property real _radius: Math.max(0, Math.min(width, height) / 2 - _markerSize / 2 - ScreenTools.defaultFontPixelHeight * 1.4)
 
     signal selected(int index)
+
+    function _canPlot(satellite: gpsSatellite): bool {
+        return satellite.directionKnown && satellite.elevationDegrees >= 0
+    }
+
+    visible: _plottedCount > 0
 
     GPSConstellationPalette { id: satPalette }
 
@@ -81,7 +88,7 @@ Item {
             readonly property real bearing: satellite.azimuthDegrees * Math.PI / 180
 
             objectName: "gpsSkyPlotSatellite"
-            visible: satellite.directionKnown && satellite.elevationDegrees >= 0
+            visible: root._canPlot(satellite)
             x: root.width / 2 + distance * Math.sin(bearing) - width / 2
             y: root.height / 2 - distance * Math.cos(bearing) - height / 2
             z: highlighted ? 2 : satellite.used ? 1 : 0

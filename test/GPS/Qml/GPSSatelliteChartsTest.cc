@@ -182,6 +182,35 @@ void GPSSatelliteChartsTest::_fullSkyLayout()
     verifyItemsFit(scene.view, "gpsSkyPlotSatellite");
 }
 
+void GPSSatelliteChartsTest::_onlyPlottedSatellitesAffectSpacing()
+{
+    auto report = fullSky();
+    SatelliteDrawer scene;
+    QVERIFY2(scene.open(report), qPrintable(scene.engine.lastError()));
+    QCOMPARE(visibleItems(scene.view, "gpsSkyPlotSatellite").size(), 128);
+    for (qsizetype index = 2; index < report.satellites.size(); ++index) {
+        auto& satellite = report.satellites[index];
+        if (index % 2) {
+            satellite.directionKnown = false;
+        } else {
+            satellite.setDirection(-5, 90);
+        }
+    }
+    scene.harness.workers.current()->satellites(report);
+    QVERIFY(scene.window.waitForPolish());
+    QCOMPARE(visibleItems(scene.view, "gpsSatelliteBar").size(), 128);
+    const auto markers = visibleItems(scene.view, "gpsSkyPlotSatellite");
+    QCOMPARE(markers.size(), 2);
+    const qreal width = markers.first()->width();
+    verifyLabelFits(markers.first(), QStringLiteral("1"), width);
+
+    scene.harness.workers.current()->satellites(gpsReport({1, 2}));
+    QVERIFY(scene.window.waitForPolish());
+    const auto pair = visibleItems(scene.view, "gpsSkyPlotSatellite");
+    QCOMPARE(pair.size(), 2);
+    QCOMPARE(width, pair.first()->width());
+}
+
 void GPSSatelliteChartsTest::_scrollFocusedRow()
 {
     SatelliteDrawer scene;
