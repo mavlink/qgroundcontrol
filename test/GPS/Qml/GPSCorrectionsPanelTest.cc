@@ -14,6 +14,7 @@
 #include "Fact.h"
 #include "Fixtures/RAIIFixtures.h"
 #include "GPSCorrectionManager.h"
+#include "GPSSettingsBindings.h"
 #include "ManualScheduler.h"
 #include "NTRIP/Support/MockNTRIPTransport.h"
 #include "NTRIPManager.h"
@@ -380,7 +381,8 @@ void GPSCorrectionsPanelTest::_ntripErrorActionRetries()
     QVERIFY(!first || first->startCount == 1);
     QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connecting);
     QVERIFY(enabled.rawValue().toBool());
-    QVERIFY(!button->property("enabled").toBool());
+    QVERIFY(button->property("enabled").toBool());
+    QCOMPARE(button->property("text").toString(), QStringLiteral("Cancel connection"));
     QTRY_VERIFY_WITH_TIMEOUT(!disconnect->property("visible").toBool(), TestTimeout::shortMs());
     fail(retry);
     QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Error);
@@ -388,6 +390,43 @@ void GPSCorrectionsPanelTest::_ntripErrorActionRetries()
     QVERIFY(QMetaObject::invokeMethod(disconnect, "click"));
     QVERIFY(!enabled.rawValue().toBool());
     QCOMPARE(retry->startCount, 1);
+}
+
+void GPSCorrectionsPanelTest::_cancelPendingHandshake()
+{
+    TestFixtures::SettingsFixture saved;
+    auto* settings = SettingsManager::instance()->ntripSettings();
+    auto* enabled = settings->ntripServerConnectEnabled();
+    saved.setFactValue(settings->ntripServerHostAddress(), QStringLiteral("caster.example.com"));
+    saved.setFactValue(settings->ntripMountpoint(), QStringLiteral("TEST"));
+    saved.setFactValue(settings->ntripRequireVehicle(), false);
+    saved.setFactValue(enabled, true);
+    ScriptedNTRIP ntrip;
+    GPSSettingsBindings::bindNtrip(settings, &ntrip.manager);
+    auto* transport = ntrip.nextTransport();
+    ntrip.manager.init();
+    GPSTest::QmlWindowFixture window(640, 400);
+    GPSTest::QmlEngine engine;
+    const auto panel = createConnectionPanel(engine, window, ntrip.manager, *enabled);
+    QVERIFY2(panel, qPrintable(engine.lastError()));
+    QVERIFY(window.show());
+    auto* button = panel->findChild<QQuickItem*>(QStringLiteral("ntripConnectButton"));
+    QVERIFY(button && button->isEnabled());
+    QCOMPARE(button->property("text").toString(), QStringLiteral("Cancel connection"));
+
+    // A pending enable from Retry and a queued error must both be ignored after cancellation.
+    emit ntrip.manager.enableRequested();
+    transport->simulateError(NTRIPError::SocketError, QStringLiteral("cancelled"));
+    QVERIFY(QMetaObject::invokeMethod(button, "click"));
+    QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Disconnected);
+    QCOMPARE(transport->stopCount, 1);
+    transport->simulateConnect();
+    QVERIFY(transport->sentNmea.isEmpty());
+    deliverQueuedCalls();
+    QVERIFY(!enabled->rawValue().toBool());
+    QVERIFY(ntrip.scheduler.advanceBy(std::chrono::seconds(30)));
+    QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Disconnected);
+    QCOMPARE(button->property("text").toString(), QStringLiteral("Connect"));
 }
 
 void GPSCorrectionsPanelTest::_ntripFilterWarning()
@@ -566,6 +605,8 @@ void GPSCorrectionsPanelTest::_ntripMountpointIsTheStreamsOwn()
 
     const auto* usage = panel->findChild<QQuickItem*>(QStringLiteral("ntripDataUsage"));
     QVERIFY(usage && usage->isVisible());
+    const auto* warning = panel->findChild<QQuickItem*>(QStringLiteral("ntripDataLimitWarning"));
+    QVERIFY(warning && !warning->isVisible());
     transport->simulateData(500000);
     QCOMPARE(usage->property("labelText").toString(), QStringLiteral("0.50 of 5 MB"));
 
@@ -585,6 +626,9 @@ void GPSCorrectionsPanelTest::_ntripMountpointIsTheStreamsOwn()
              }).isEmpty());
     QVERIFY(row->isVisible());
     QCOMPARE(usage->property("labelText").toString(), QStringLiteral("0.50 of 5 MB"));
+    transport->simulateData(3500000);
+    QVERIFY(warning->isVisible());
+    QVERIFY(warning->property("text").toString().contains(QStringLiteral("80%")));
     QCOMPARE(row->property("labelText").toString(), backup.connection.mountpoint);
     ntrip.manager.shutdown();
 }

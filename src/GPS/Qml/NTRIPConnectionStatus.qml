@@ -46,14 +46,14 @@ QGCGroupBox {
         statusText: root.ntripManager.statusMessage || root.ntripManager.connectionStatusText
         buttonText: {
             switch (root._status) {
-            case NTRIPManager.Connecting:   return qsTr("Connecting…")
+            case NTRIPManager.Connecting:   return qsTr("Cancel connection")
             case NTRIPManager.Reconnecting: return qsTr("Cancel reconnect")
             case NTRIPManager.Connected:    return qsTr("Disconnect")
             case NTRIPManager.Error:        return qsTr("Retry")
             default:                        return qsTr("Connect")
             }
         }
-        buttonEnabled: root._status !== NTRIPManager.Connecting && (root._isActive || root._hasHost)
+        buttonEnabled: root._isActive || root._hasHost
         // Explicit targets keep repeated clicks idempotent while the manager debounces the setting change.
         onClicked: {
             switch (root._status) {
@@ -95,6 +95,13 @@ QGCGroupBox {
         label: qsTr("Session download")
         labelText: root.ntripManager.dataUsage
         visible: labelText !== ""
+    }
+
+    GPSNoteLabel {
+        objectName: "ntripDataLimitWarning"
+        text: qsTr("At least 80% of the data limit has been used. Corrections will stop at the limit.")
+        warning: true
+        visible: root.ntripManager.dataLimitWarning
     }
 
     LabelledLabel {
@@ -149,7 +156,7 @@ QGCGroupBox {
     GPSNoteLabel {
         text:           qsTr("Warning: Data usage: %1 — consider connection costs").arg(QGroundControl.bigSizeToString(root._stats.bytesReceived))
         warning:        true
-        visible:        root._connected && root._stats.dataUsageHigh
+        visible:        root._connected && root._stats.dataUsageHigh && !root.ntripManager.dataLimitWarning
     }
 
     LabelledLabel {

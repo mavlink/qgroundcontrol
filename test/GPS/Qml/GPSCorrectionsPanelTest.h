@@ -17,6 +17,7 @@ private slots:
     void _sameEndpointLosesBasePosition_data();
     void _sameEndpointLosesBasePosition();
     void _ntripErrorActionRetries();
+    void _cancelPendingHandshake();
     void _ntripFilterWarning();
     void _ntripConnectionActionIsIdempotent_data();
     void _ntripConnectionActionIsIdempotent();

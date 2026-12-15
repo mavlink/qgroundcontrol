@@ -71,6 +71,7 @@ class NTRIPManager : public QObject
     Q_PROPERTY(QString          securityWarning      READ securityWarning      NOTIFY securityWarningChanged    FINAL)
     Q_PROPERTY(QString          ggaSource            READ ggaSource            NOTIFY ggaSourceChanged          FINAL)
     Q_PROPERTY(QString          dataUsage            READ dataUsage            NOTIFY dataUsageChanged          FINAL)
+    Q_PROPERTY(bool             dataLimitWarning     READ dataLimitWarning     NOTIFY dataLimitWarningChanged   FINAL)
     Q_PROPERTY(QString          messageFilterError   READ messageFilterError   NOTIFY messageFilterErrorChanged FINAL)
     // clang-format on
 
@@ -156,6 +157,7 @@ public:
     void setVehicleConnected(bool connected);
     QString dataUsage() const;
 
+    bool dataLimitWarning() const;
     QString messageFilterError() const { return _messageFilterError; }
 
     NTRIPSourceTableController* sourceTableController() { return &_sourceTableController; }
@@ -186,6 +188,7 @@ signals:
     void securityWarningChanged();
     void ggaSourceChanged();
     void dataUsageChanged();
+    void dataLimitWarningChanged();
     void messageFilterErrorChanged();
     /// Retrying after an error turns the saved connection on.
     void enableRequested();
@@ -201,6 +204,7 @@ private:
         QString message;
         QString streamMountpoint;
         QString dataUsage;
+        bool dataLimitWarning = false;
         QString securityWarning;
     };
 

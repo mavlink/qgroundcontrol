@@ -37,6 +37,7 @@ private slots:
     void _vehicleGateWaitsInsteadOfRetrying();
 
     // Ending the connection at a data limit.
+    void _dataLimitWarning();
     void _dataCapEndsTheConnection();
     void _dataCapCountsOneRunOfTheConnection();
     void _dataCapEndsWithConnectOrAHigherCap_data();

@@ -267,7 +267,14 @@ void GPSSettingsBindings::bindNtrip(NTRIPSettings* settings, NTRIPManager* ntrip
     }
     // Queued: the manager emits these inside its own operation (retrying, trusting a certificate), and storing the
     // Fact applies a new configuration to it, which must wait until that returns.
-    QObject::connect(ntrip, &NTRIPManager::enableRequested, ntrip, [settings]() { settings->ntripServerConnectEnabled()->setRawValue(true); }, Qt::QueuedConnection);
+    QObject::connect(
+        ntrip, &NTRIPManager::enableRequested, ntrip,
+        [settings, ntrip]() {
+            if (ntrip->configuration().enabled) {
+                settings->ntripServerConnectEnabled()->setRawValue(true);
+            }
+        },
+        Qt::QueuedConnection);
     QObject::connect(
         ntrip, &NTRIPManager::certificatePinChanged, ntrip,
         [settings, ntrip](const QString& pin) {

@@ -38,6 +38,7 @@ The toolbar GNSS indicator also offers **Connect** once an NTRIP server is confi
 ## NTRIP connection
 
 Select **Connect** to start receiving corrections from the configured caster.
+Select **Cancel connection** to stop an attempt in progress or **Cancel reconnect** to stop automatic retries.
 The panel shows the current mount point, message and byte counters, and the age of the last correction.
 Select **Disconnect** to stop streaming and edit the server settings.
 
@@ -63,6 +64,7 @@ By default, QGC can stream without a vehicle and has no data limit.
 With a limit set, **Session download** tracks incoming data across reconnects, backup casters, and waits for a vehicle.
 One MB is 1,000,000 bytes. QGC counts HTTP headers, framing, and rejected data.
 The count excludes browsing, outgoing GGA reports, and network overhead.
+The panel warns you when the download reaches 80% of the limit.
 QGC stops on the read that reaches the limit, so the amount received can exceed it slightly.
 
 Select **Retry**, disconnect and reconnect manually, or restart QGC to reset the count.

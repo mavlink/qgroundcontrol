@@ -196,7 +196,10 @@ void NTRIPManager::setConfiguration(const Configuration& configuration)
     }
     const bool reconfigure = streamChanged || (failoverChanged && _savedCaster);
     _reconfigureStream |= reconfigure;
-    if (_initialized && (reconfigure || policyChanged)) {
+    if (!_isEnabled() && _connectionStatus == ConnectionStatus::Connecting) {
+        // Retire a cancelled handshake before it can announce a connection and start reporting GGA.
+        _stop();
+    } else if (_initialized && (reconfigure || policyChanged)) {
         if (_connectionStatus == ConnectionStatus::Reconnecting && (reconfigure || _dataCapReached())) {
             // Do not retry a removed profile or a disabled connection during the debounce interval.
             _cancelReconnect();
@@ -500,6 +503,12 @@ bool NTRIPManager::_dataCapReached() const
     return _configuration.dataCapMB && _linkBytes >= _configuration.dataCapMB * BYTES_PER_MB;
 }
 
+bool NTRIPManager::dataLimitWarning() const
+{
+    const quint64 limit = _configuration.dataCapMB * BYTES_PER_MB;
+    return _connectionStatus != ConnectionStatus::Disconnected && _connectionStatus != ConnectionStatus::Error && _linkBytes < limit && _linkBytes >= limit * 4 / 5;
+}
+
 QString NTRIPManager::dataUsage() const
 {
     if (!_configuration.dataCapMB || _connectionStatus == ConnectionStatus::Disconnected) {
@@ -512,6 +521,9 @@ QString NTRIPManager::dataUsage() const
 
 void NTRIPManager::_publishUsage()
 {
+    if (const bool warning = dataLimitWarning(); std::exchange(_notified.dataLimitWarning, warning) != warning) {
+        emit dataLimitWarningChanged();
+    }
     if (const QString usage = dataUsage(); std::exchange(_notified.dataUsage, usage) != usage) {
         emit dataUsageChanged();
     }

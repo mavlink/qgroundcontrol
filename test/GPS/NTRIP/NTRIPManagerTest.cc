@@ -1656,6 +1656,35 @@ void NTRIPManagerTest::_vehicleGateWaitsInsteadOfRetrying()
     manager.shutdown();
 }
 
+void NTRIPManagerTest::_dataLimitWarning()
+{
+    ManualScheduler scheduler;
+    NTRIPManager manager(nullptr, &scheduler);
+    Attempts attempts(manager, true);
+    initialize(manager, dataCapConfiguration(1));
+    QSignalSpy warning(&manager, &NTRIPManager::dataLimitWarningChanged);
+    receive(attempts.latest, 799999);
+    QVERIFY(!manager.dataLimitWarning());
+    QCOMPARE(warning.size(), 0);
+    receive(attempts.latest, 1);
+    QVERIFY(manager.dataLimitWarning());
+    QCOMPARE(warning.size(), 1);
+    receive(attempts.latest, 100000);
+    QCOMPARE(warning.size(), 1);
+    for (const quint32 limit : {2u, 1u, 0u, 1u}) {
+        manager.setConfiguration(dataCapConfiguration(limit));
+        QVERIFY(scheduler.advanceBy(SettingsDebounce));
+        QCOMPARE(manager.dataLimitWarning(), limit == 1);
+    }
+    QCOMPARE(attempts.hosts.size(), 1);
+    _receiveToTheLimit(attempts.latest, 100000);
+    QVERIFY(!manager.dataLimitWarning());
+    QCOMPARE(warning.size(), 6);
+    manager.retryNTRIP();
+    QVERIFY(!manager.dataLimitWarning());
+    QCOMPARE(manager.dataUsage(), QStringLiteral("0.00 of 1 MB"));
+}
+
 void NTRIPManagerTest::_dataCapEndsTheConnection()
 {
     using Status = NTRIPManager::ConnectionStatus;
@@ -1699,6 +1728,7 @@ void NTRIPManagerTest::_dataCapCountsOneRunOfTheConnection()
     receive(attempts.latest, 400000);
     manager.setVehicleConnected(false);
     QVERIFY(scheduler.advanceBy(std::chrono::seconds(10)));
+    QVERIFY(manager.dataLimitWarning());
     QCOMPARE(manager.statusMessage(), kWaitingForVehicle);
     manager.setVehicleConnected(true);
     QCOMPARE(attempts.hosts.size(), 3);
