@@ -178,6 +178,42 @@ void GPSPositionReceiverTest::_bluetoothDeviceChoice()
     QVERIFY(!connect->isEnabled());
 }
 
+void GPSPositionReceiverTest::_bluetoothDiscoveryEntries_data()
+{
+    QTest::addColumn<QString>("address");
+    QTest::addColumn<bool>("selectable");
+    QTest::newRow("empty") << QString() << false;
+    QTest::newRow("null") << QStringLiteral("00:00:00:00:00:00") << false;
+    QTest::newRow("malformed") << QStringLiteral("00:11:22:AA:BB:XX") << false;
+    QTest::newRow("literal-percent") << QStringLiteral("00:11:22:AA:BB:CC") << true;
+}
+
+void GPSPositionReceiverTest::_bluetoothDiscoveryEntries()
+{
+    QFETCH(QString, address);
+    QFETCH(bool, selectable);
+    ScriptedBluetooth bluetooth;
+    GPSReceiverBluetooth side(nullptr, bluetooth.platform());
+    Section section(&side);
+    section.settings.enabled()->setRawValue(true);
+    section.settings.bluetoothAddress()->setRawValue(QString());
+    section.settings.connectionType()->setRawValue(RTKSettings::Bluetooth);
+    QVERIFY2(section.create(), qPrintable(section.engine.lastError()));
+    auto* const picker = section.find("positionReceiverBluetoothDevice");
+    QVERIFY(picker && bluetooth.discovery);
+    const QString name = QStringLiteral("Survey %1 %2");
+    bluetooth.discovery->find(name, address);
+    QCOMPARE(picker->property("count").toInt(), selectable ? 2 : 1);
+    QCOMPARE(picker->isEnabled(), selectable);
+    if (selectable) {
+        QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, 1)));
+        const QString label = picker->property("currentText").toString();
+        QVERIFY2(label.startsWith(name) && label.endsWith(address), qPrintable(label));
+        QCOMPARE(section.receiver.configuration().bluetoothName, name);
+        QCOMPARE(section.receiver.configuration().bluetoothAddress, address);
+    }
+}
+
 void GPSPositionReceiverTest::_narrowBluetoothPicker()
 {
     constexpr int width = 320;

@@ -171,6 +171,7 @@ public:
 
     bool bluetoothSupported() const;
     Q_INVOKABLE QObject* bluetoothDiscovery();
+    Q_INVOKABLE bool validBluetoothAddress(const QString& address) const;
 
     bool serialSupported() const
     {
@@ -308,8 +309,10 @@ private:
     void _scanSerialPorts();
 #endif
 
-    bool _connectReceiver(GPSType type, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, uint32_t baudRate, bool allowPersistentChanges,
-                          const QString& endpoint, const QString& serialAlias = {});
+    [[nodiscard]] std::optional<GPSReceiverConfig> _validatedConfig(GPSType type, const QString& sourceInstance, uint32_t baudRate, bool allowPersistentChanges,
+                                                                    const QString& serialDevice = {});
+    bool _startReceiver(GPSType type, GPSReceiverConfig config, GPSReceiverWorker::TransportFactory transportFactory, const QString& sourceInstance, const QString& endpoint,
+                        const QString& serialAlias = {});
     void _endSession(GPSConnectionError error, const QString& detail, bool portRemoved);
     /// The retired session is deleted later, so it may be retired from inside its own signals.
     void _retireSession();

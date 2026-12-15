@@ -13,12 +13,15 @@ private slots:
     void _openIsRefused_data();
     void _openIsRefused();
     void _savedDeviceReconnects();
+    void _permissionDenialPausesRetry_data();
     void _permissionDenialPausesRetry();
     void _disconnectEndsLink_data();
     void _disconnectEndsLink();
-    void _baseIsConfiguredOverBluetooth();
+    void _baseAndPositionReceivers_data();
+    void _baseAndPositionReceivers();
     void _invalidSelection_data();
     void _invalidSelection();
     void _sharedDevice();
+    void _invalidBaseDoesNotReserveDevice();
     void _vehicleReservation();
 };

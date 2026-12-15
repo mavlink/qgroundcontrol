@@ -25,12 +25,17 @@ QString fixedBaseDistance(const GPSFixedBaseCheck& check)
     return distance;
 }
 
+QString permissionDeniedMessage(const QString& detail)
+{
+    return GPSReceiver::tr("%1. Allow access in system settings, then select Connect.").arg(detail.isEmpty() ? GPSReceiver::tr("Receiver access denied") : detail);
+}
+
 /// The error of a session that ended with @a error while a reconnect is pending.
 QString reconnectingMessage(GPSConnectionError error, const QString& detail)
 {
     switch (error) {
     case GPSConnectionError::PermissionDenied:
-        return GPSReceiver::tr("%1. Allow access in system settings, then select Connect.").arg(detail);
+        return permissionDeniedMessage(detail);
     case GPSConnectionError::OpenFailed:
         return detail.isEmpty() ? GPSReceiver::tr("Failed to open the receiver. Reconnecting automatically.")
                                 : GPSReceiver::tr("Failed to open the receiver: %1. Reconnecting automatically.").arg(detail);
@@ -71,7 +76,7 @@ QString sessionEnded(GPSReceiverSessionOutcome outcome, GPSConnectionError error
     }
     switch (error) {
     case GPSConnectionError::PermissionDenied:
-        return GPSReceiver::tr("%1. Allow access in system settings, then select Connect.").arg(detail);
+        return permissionDeniedMessage(detail);
     case GPSConnectionError::OpenFailed:
         return detail.isEmpty()
             ? GPSReceiver::tr(
