@@ -168,6 +168,8 @@ The _Passive_ role uses the receiver's existing output without configuring it or
   After two consecutive fixes with a late GNGNS satellite count, QGroundControl waits for that report before publishing the position.
   If a GSA or GNS sentence reports a loss for just one constellation, QGroundControl keeps the combined fix.
   A receiver-wide loss clears the fix immediately.
+  QGroundControl ignores out-of-order fixes and loss reports while the receiver clock is current.
+  After five seconds without a timed navigation message, QGroundControl accepts a change in receiver time, even if the clock moved backward.
 - Turn off **Forward receiver RTCM** to use the receiver only for the ground station position.
 - Select the connection (**Serial** with the receiver's baud rate, **TCP**, or **UDP** with the port QGC listens on).
   With the baud rate on **Auto**, QGC listens at 115200, 9600, 38400, 4800, 57600, 19200, 230400, 460800 and 921600 baud, for up to 2.2 seconds each, until NMEA, UBX, SBF, or RTCM data arrives.

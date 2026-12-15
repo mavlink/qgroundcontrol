@@ -851,6 +851,9 @@ void NMEASentenceTest::_navigationStatus_data()
     QTest::newRow("rmc-valid") << QByteArray("GPRMC,120001,A") << 1 << 43201000;
     QTest::newRow("rmc-invalid") << QByteArray("GPRMC,120001,V") << 0 << 43201000;
     QTest::newRow("rmc-invalid-time") << QByteArray("GPRMC,,V") << 0 << -1;
+    QTest::newRow("rmc-malformed-time") << QByteArray("GPRMC,999999,V") << -1 << -1;
+    QTest::newRow("gll-malformed-time") << QByteArray("GPGLL,,,,,999999,V") << -1 << -1;
+    QTest::newRow("gll-untimed") << QByteArray("GPGLL,,,,,,V") << 0 << -1;
     QTest::newRow("gll-invalid") << QByteArray("GPGLL,,,,,120001,V") << 0 << 43201000;
     QTest::newRow("gll-valid") << QByteArray("GPGLL,,,,,120001,A") << 1 << 43201000;
     QTest::newRow("gsa-truncated") << QByteArray("GPGSA,A,1") << -1 << -1;

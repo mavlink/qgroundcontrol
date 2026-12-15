@@ -64,6 +64,9 @@ GPSReceiveUpdates GPSNMEAStream::_decodeStandard(std::string_view line, GPSDecod
     const uint64_t now = context.nowUs();
     GPSReceiveUpdates updates = GPSReceiveUpdate::Activity;
     const NMEA::NavigationSentence input{*sentence};
+    if (_navigationAssembler.isDelayed(input, now)) {
+        return updates;
+    }
     auto satelliteUpdate = _satelliteAssembler.ingest(input, now);
     _pendingSatellites = std::move(satelliteUpdate.completed);
     if (_navigation == Navigation::ReceiverSpecific || (sentence->type() == "GSA" && !satelliteUpdate.accepted)) {

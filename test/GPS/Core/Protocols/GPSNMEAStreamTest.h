@@ -21,6 +21,7 @@ private slots:
     void _gnsScopedLoss_data();
     void _gnsScopedLoss();
     void _gnsSingleSystemLoss();
+    void _gnsSwitchToSingleSystem();
     void _gnsRecovery_data();
     void _gnsRecovery();
     void _gnsCounts_data();
@@ -28,6 +29,9 @@ private slots:
     void _gnsReset();
     void _malformedFixReports_data();
     void _malformedFixReports();
+    void _delayedNavigation_data();
+    void _delayedNavigation();
+    void _receiverClockReset();
     void _gnsFixLoss();
     void _lateNavigationFields();
     void _missingFollower();

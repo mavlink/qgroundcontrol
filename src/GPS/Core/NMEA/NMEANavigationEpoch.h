@@ -61,6 +61,8 @@ class NavigationEpochAssembler
 {
 public:
     void reset();
+    /// Check before updating either assembler. A delayed sentence cannot close the current satellite view.
+    bool isDelayed(const NavigationSentence& input, uint64_t receivedAtUs) const;
     /// @return a fix loss, a late satellite count, or the epoch this sentence completed or ended.
     std::optional<NavigationUpdate> ingest(const NavigationSentence& input, uint64_t receivedAtUs);
 
@@ -130,6 +132,7 @@ private:
     Additions _previousFollowers;
     Additions _earlierFollowers;
     bool _previousCombinedFix = false;
+    uint64_t _utcReceivedAtUs = 0;
     uint64_t _fixReceivedAtUs = 0;
     /// Interval between the last two fixes, zero while unknown.
     std::chrono::microseconds _fixInterval{0};

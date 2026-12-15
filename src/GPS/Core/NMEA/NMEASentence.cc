@@ -406,7 +406,11 @@ std::optional<NavigationStatus> navigationStatus(const Sentence& input)
         const auto status = type == "RMC" ? Field::RMC_STATUS : Field::GLL_STATUS;
         const auto time = type == "RMC" ? Field::UTC_TIME : Field::GLL_TIME;
         if (input.count > status && (fields[status] == "A" || fields[status] == "V")) {
-            return NavigationStatus{fields[status] == "A", utcMilliseconds(fields[time])};
+            const auto utc = utcMilliseconds(fields[time]);
+            if (!utc && !fields[time].empty()) {
+                return {};
+            }
+            return NavigationStatus{fields[status] == "A", utc};
         }
     }
     return std::nullopt;

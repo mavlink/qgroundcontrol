@@ -9,6 +9,9 @@ namespace NMEA {
 
 namespace {
 
+// If the receiver resets its clock, allow a new timeline once the last timed observation has gone stale.
+constexpr auto UTC_TIMEOUT = std::chrono::seconds(5);
+
 std::optional<double> finiteValue(double value)
 {
     return std::isfinite(value) ? std::optional<double>(value) : std::nullopt;
@@ -40,16 +43,35 @@ void NavigationEpochAssembler::reset()
     *this = {};
 }
 
+bool NavigationEpochAssembler::isDelayed(const NavigationSentence& input, uint64_t receivedAtUs) const
+{
+    if (!input.status || !input.status->utcMilliseconds || !_current.epoch.timeMs || !MonotonicClock::fresh(_utcReceivedAtUs, receivedAtUs, UTC_TIMEOUT)) {
+        return false;
+    }
+    // UTC has no date here, so take the shorter distance across midnight.
+    const auto delta = std::chrono::milliseconds(*input.status->utcMilliseconds - *_current.epoch.timeMs);
+    constexpr auto HALF_DAY = std::chrono::hours(12);
+    return (delta < std::chrono::milliseconds::zero() && delta > -HALF_DAY) || delta > HALF_DAY;
+}
+
 std::optional<NavigationUpdate> NavigationEpochAssembler::ingest(const NavigationSentence& input, uint64_t receivedAtUs)
 {
     const auto& [sentence, navigation] = input;
     if (sentence.type() == "GSA" && !navigation) {
         return std::nullopt;
     }
+    if (navigation && navigation->utcMilliseconds && !_holds(_current, navigation->utcMilliseconds) && _utcReceivedAtUs &&
+        !MonotonicClock::fresh(_utcReceivedAtUs, receivedAtUs, UTC_TIMEOUT)) {
+        // Discard pending fixes on a clock reset. A late supplement with the original UTC still belongs to its fix.
+        reset();
+    }
     if (navigation && !navigation->valid) {
         const Loss scope = _lossScope(sentence, *navigation);
         if (scope == Loss::None) {
             return std::nullopt;
+        }
+        if (navigation->utcMilliseconds) {
+            _utcReceivedAtUs = receivedAtUs;
         }
         if (_repeatsFixLoss(sentence, navigation->utcMilliseconds, scope)) {
             return NavigationUpdate{.type = NavigationUpdate::Type::RepeatedLoss, .epoch = {}};
@@ -67,6 +89,10 @@ std::optional<NavigationUpdate> NavigationEpochAssembler::ingest(const Navigatio
     const auto previousCount = _current.epoch.satellitesUsed;
     std::optional<NavigationEpoch> overdue;
     auto* joined = _joinPosition(input, receivedAtUs, overdue);
+    if (joined) {
+        // A late timed sentence confirms the receiver clock, but the fix keeps its original receipt.
+        _utcReceivedAtUs = joined->epoch.timeMs ? receivedAtUs : 0;
+    }
     if (joined && joined->published && joined->loss == Loss::None && joined->epoch.satellitesUsed != previousCount) {
         return NavigationUpdate{.type = NavigationUpdate::Type::SatelliteUsage, .epoch = joined->epoch};
     }
@@ -167,7 +193,8 @@ NavigationEpochAssembler::Loss NavigationEpochAssembler::_lossScope(const Senten
     }
     // A single constellation can be unused while the receiver has a combined solution.
     // The combined report may still be on its way after the first position in the burst.
-    if (_current.has(Position::CombinedGNS) || _previousCombinedFix) {
+    const bool sameBurst = !status.utcMilliseconds || _holds(_current, status.utcMilliseconds);
+    if (_current.has(Position::CombinedGNS) || (_previousCombinedFix && sameBurst)) {
         return Loss::None;
     }
     if (_current.positions[static_cast<size_t>(Position::GgaFix)] == _talkerId("GN")) {

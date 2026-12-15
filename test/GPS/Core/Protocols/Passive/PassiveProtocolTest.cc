@@ -231,13 +231,14 @@ void navigation(GPSTestClock& clock)
     QVERIFY(std::isnan(receiver.position.navigation.latitudeDegrees) && std::isnan(receiver.position.navigation.longitudeDegrees));
     QCOMPARE(receiver.reports<GPSDecodedSatelliteUsage>().back().usedCount, 0);
     receiver.events.clear();
-    receiver.feed(std::string(10000, 'A') + "\n" + gga);
+    const auto recovery = nmeaSentence("GNGGA,123522,4807.038,N,01131.000,E,4,00,0.9,0.0,M,,M,,");
+    receiver.feed(std::string(10000, 'A') + "\n" + recovery);
     QCOMPARE(receiver.reports<GPSDecodedPosition>().size(), 1);
     QVERIFY(receiver.reports<GPSSurveyReport>().empty());
     QVERIFY(receiver.writes == 0 && receiver.reads == 0 && receiver.baud == 0);
 
     for (const auto* body : {"GNRMC,123522,V,,,,,,,090926,,,N", "GNGLL,,,,,123522,V", "GPGSA,A,1,,,,,,,,,,,,,1.0,0.8,0.6"}) {
-        receiver.feed(gga);
+        receiver.feed(recovery);
         receiver.events.clear();
         receiver.feed(nmeaSentence(body));
         const auto invalid = receiver.reports<GPSDecodedPosition>();
