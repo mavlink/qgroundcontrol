@@ -10,9 +10,9 @@
 #include <QtCore/qnumeric.h>
 #include <QtPositioning/QGeoCoordinate>
 
-/// True once an ENDSOURCETABLE line arrives, with CRLF, LF, or no final line ending. When the first @a checkedSize
-/// bytes were already checked, only a terminator that may have completed since is searched for.
-[[nodiscard]] bool ntripSourceTableComplete(QByteArrayView body, qsizetype checkedSize = 0);
+/// Only accept a terminator without a line ending once @a ended is true. The first @a checkedSize bytes have
+/// already been searched, but a terminator may straddle the boundary.
+[[nodiscard]] bool ntripSourceTableComplete(QByteArrayView body, qsizetype checkedSize = 0, bool ended = false);
 
 /// The parsed fields of an NTRIP source-table STR row that the mountpoint list shows, sorts or filters by. All fields
 /// are immutable after parse except distanceKm, which is recomputed by updateDistances(). Each property is a model role

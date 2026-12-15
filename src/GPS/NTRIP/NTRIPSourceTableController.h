@@ -81,7 +81,7 @@ signals:
 private:
     friend class NTRIPSourceTableControllerTest;
 
-    void _onSourceTableReceived(const QString& table);
+    void _onSourceTableReceived(const QString& table, bool terminated);
     void _onFetchError(const QString& error);
     /// Commits the fetch outcome, then emits the change signals.
     void _setFetchState(FetchStatus status, const QString& error);
@@ -89,7 +89,7 @@ private:
     void _startFetch();
     void _armFetchTimeout();
     void _readReply(const QByteArray& bytes);
-    void _finishFetch(const QString& error = {});
+    void _finishFetch(const QString& error = {}, bool terminated = true);
 
     NTRIPSourceTableModel* _model = nullptr;
     NTRIPSourceTableSortModel* _sortedModel = nullptr;

@@ -125,7 +125,8 @@ void NTRIPSourceTableController::_startFetch()
     connect(session, &NTRIPHttpSession::responseStarted, this, &NTRIPSourceTableController::_armFetchTimeout);
     connect(session, &NTRIPHttpSession::bodyReceived, this, &NTRIPSourceTableController::_readReply);
     connect(session, &NTRIPHttpSession::failed, this, [this](const NTRIPFailure& failure) { _finishFetch(failure.detail); });
-    connect(session, &NTRIPHttpSession::finished, this, [this]() { _finishFetch(tr("Response does not contain a valid source table")); });
+    // Some casters omit the terminator. Only a cleanly framed response can finish that way.
+    connect(session, &NTRIPHttpSession::finished, this, [this]() { _finishFetch({}, ntripSourceTableComplete(_attempt->body, 0, true)); });
     _armFetchTimeout();
     if (const QString openError = session->open(_lastFetchConfig, _casterVersions); !openError.isEmpty()) {
         _finishFetch(openError);
@@ -137,9 +138,13 @@ void NTRIPSourceTableController::_armFetchTimeout()
     // An inactivity timeout: a large table on a slow link keeps the fetch alive while bytes arrive.
     _attempt->timeout.schedule(FETCH_TIMEOUT, [this]() {
         // A refusal the caster is still explaining ends on its own deadline.
-        if (!_attempt->session || !_attempt->session->awaitingErrorBody()) {
-            _finishFetch(tr("Source table request timed out"));
+        if (_attempt->session && _attempt->session->awaitingErrorBody()) {
+            return;
         }
+        // A caster that sent the terminator without a line ending, and since then neither more nor a close, has
+        // ended its table there.
+        const bool terminated = ntripSourceTableComplete(_attempt->body, 0, true);
+        _finishFetch(terminated ? QString() : tr("Source table request timed out"));
     });
 }
 
@@ -158,7 +163,7 @@ void NTRIPSourceTableController::_readReply(const QByteArray& bytes)
     }
 }
 
-void NTRIPSourceTableController::_finishFetch(const QString& error)
+void NTRIPSourceTableController::_finishFetch(const QString& error, bool terminated)
 {
     if (!_attempt) {
         return;
@@ -166,15 +171,21 @@ void NTRIPSourceTableController::_finishFetch(const QString& error)
     const QByteArray body = _attempt->body;
     _abortFetch();
     if (error.isEmpty()) {
-        _onSourceTableReceived(QString::fromUtf8(body));
+        _onSourceTableReceived(QString::fromUtf8(body), terminated);
     } else {
         _onFetchError(error);
     }
 }
 
-void NTRIPSourceTableController::_onSourceTableReceived(const QString& table)
+void NTRIPSourceTableController::_onSourceTableReceived(const QString& table, bool terminated)
 {
     _model->parseSourceTable(table, _sortCoord);
+    if (_model->count() == 0) {
+        // An empty list alone would look as if nothing had been fetched. Without the terminator, only a mountpoint
+        // tells a table from what any other server answers.
+        _onFetchError(terminated ? tr("The caster's source table lists no mountpoints") : tr("Response does not contain a valid source table"));
+        return;
+    }
     _cacheStoredAtUs = _scheduler->nowUs();
     _setFetchState(FetchStatus::Success, QString());
 }

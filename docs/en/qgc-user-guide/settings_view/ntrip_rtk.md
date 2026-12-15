@@ -81,6 +81,10 @@ Type part of a name or description to filter it.
 QGC sorts the list by distance from the active vehicle, or from the ground station when the vehicle position is unavailable.
 Without either position, QGC keeps the caster’s order.
 
+QGC can read a list without an end marker when the response finishes normally.
+If the caster sends an empty list, QGC reports that it lists no mount points.
+Check the server address and login, then browse again.
+
 Each entry shows the details the caster provides, including carrier frequencies, navigation systems, bit rate, login and position requirements, and message IDs with intervals in seconds.
 QGC warns about incompatible formats and unsupported Digest authentication.
 You can still select a stream if the listing is out of date.

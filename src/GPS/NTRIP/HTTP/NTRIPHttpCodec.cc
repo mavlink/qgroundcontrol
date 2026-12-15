@@ -393,6 +393,11 @@ NTRIPHttpDecoder::Result NTRIPHttpDecoder::finish()
     Result result;
     if (_pendingFailure) {
         _finishError(result);
+    } else if (_purpose == NTRIPHttpPurpose::SourceTable && _state == State::IcyHeaders && _headers.isEmpty() && _line.startsWith("STR;")) {
+        // A legacy response may consist of just the status line and a single row without a trailing newline.
+        result.body = std::exchange(_line, {});
+        _state = State::Complete;
+        result.complete = true;
     } else if ((_state == State::Identity && !_contentLength) || (_state == State::IcyHeaders && _line.isEmpty() && _headers.isEmpty()) || _state == State::Complete) {
         _state = State::Complete;
         result.complete = true;
