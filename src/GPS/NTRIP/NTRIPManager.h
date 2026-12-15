@@ -74,6 +74,7 @@ class NTRIPManager : public QObject
     Q_PROPERTY(QString          dataUsage            READ dataUsage            NOTIFY dataUsageChanged          FINAL)
     Q_PROPERTY(bool             dataLimitWarning     READ dataLimitWarning     NOTIFY dataLimitWarningChanged   FINAL)
     Q_PROPERTY(QStringList      failoverIssues       READ failoverIssues       NOTIFY failoverIssuesChanged     FINAL)
+    Q_PROPERTY(QString          activeBackup         READ activeBackup         NOTIFY activeBackupChanged       FINAL)
     Q_PROPERTY(QString          messageFilterError   READ messageFilterError   NOTIFY messageFilterErrorChanged FINAL)
     // clang-format on
 
@@ -163,6 +164,7 @@ public:
     bool dataLimitWarning() const;
     /// One reason per saved caster in priority order. Empty entries are ready for failover.
     QStringList failoverIssues() const { return _failoverIssues; }
+    QString activeBackup() const { return _connectionStatus == ConnectionStatus::Connected && _savedCaster ? _savedCaster->name : QString(); }
 
     QString messageFilterError() const { return _messageFilterError; }
 
@@ -196,6 +198,7 @@ signals:
     void dataUsageChanged();
     void dataLimitWarningChanged();
     void failoverIssuesChanged();
+    void activeBackupChanged();
     void messageFilterErrorChanged();
     /// Retrying after an error turns the saved connection on.
     void enableRequested();
@@ -210,6 +213,7 @@ private:
         ConnectionStatus status = ConnectionStatus::Disconnected;
         QString message;
         QString streamMountpoint;
+        QString activeBackup;
         QString dataUsage;
         bool dataLimitWarning = false;
         QString securityWarning;
@@ -218,6 +222,7 @@ private:
     /// Emits one change signal for each property that differs from what the signals last announced. Public operations
     /// and event handlers call it once the state machine has settled, so observers never see a half-entered state.
     void _publish();
+    void _publishStatusMessage();
     /// Starts with a fresh retry budget, unless already connecting or connected, and publishes the result.
     void _start();
     /// Stops, cancelling deferred settings work and reconnects, and publishes the result.
@@ -253,7 +258,7 @@ private:
     // Consecutive retryable failures without a correction before trying another caster.
     static constexpr int FAILOVER_ATTEMPTS = 3;
     const NTRIPConnectionConfig& _casterConnection() const;
-    QString _failoverIssue(const SavedCaster& caster) const;
+    QString _failoverIssue(qsizetype index) const;
     void _refreshFailoverIssues();
     std::chrono::milliseconds _retryDelay(const NTRIPConnectionConfig& connection) const;
     void _expireRetryDelays();
@@ -290,6 +295,7 @@ private:
     ScheduledTask _settingsDebounceTask;
     ScheduledTask _vehicleHoldTask;
     ScheduledTask _reconnectTask;
+    ScheduledTask _countdownTask;
     ScheduledTask _retryExpiryTask;
     NTRIPGgaReporter _ggaReporter;
     NTRIPConnectionStats _stats;
@@ -317,8 +323,9 @@ private:
     static constexpr std::chrono::milliseconds SETTINGS_DEBOUNCE{250};
     ExponentialBackoff _reconnectBackoff{std::chrono::seconds(1), 2, std::chrono::seconds(30), NTRIPFailure::MAX_RETRY_AFTER};
     QString _lastFailureDetail;  ///< The latest transport failure, for the give-up message.
+    qint64 _reconnectAtMs = 0;
     std::optional<SavedCaster> _savedCaster;
-    QList<SavedCaster> _castersLeftOut;
+    QList<NTRIPConnectionConfig> _castersLeftOut;
     QStringList _failoverIssues;
     QHash<QString, qint64> _retryUntilMs;
     int _casterFailures = 0;

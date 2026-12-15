@@ -265,6 +265,8 @@ void NTRIPHttpSessionTest::_casterVersionsAreSavedAndRestored_data()
     QTest::newRow("none") << QString() << QString();
     QTest::newRow("invalid") << QStringLiteral("bad http://user:pass@example.org:80/ https://example.org:443/MOUNT") << QString();
     QTest::newRow("as-saved") << plain + QLatin1Char(' ') + tls << plain + QLatin1Char(' ') + tls;
+    QTest::newRow("canonical-host") << tls + QLatin1Char(' ') + plain + QStringLiteral(" https://CASTER.example.com:443/") << plain + QLatin1Char(' ') + tls;
+    QTest::newRow("expanded-ipv6") << QStringLiteral("http://[0:0:0:0:0:0:0:1]:2101/") << QStringLiteral("http://[::1]:2101/");
     // What another hand wrote: each caster once, where it was named last.
     QTest::newRow("spaces-and-repeats") << QStringLiteral("  ") + plain + QStringLiteral("   ") + tls + QStringLiteral("\n") + plain +
             QLatin1Char(' ') << tls + QLatin1Char(' ') + plain;

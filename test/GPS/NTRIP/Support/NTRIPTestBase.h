@@ -106,6 +106,19 @@ protected:
         verifyExpectedLogMessage();
     }
 
+    /// Step past countdown updates, stopping at the actual retry within the ordinary backoff limit.
+    static bool advanceToReconnect(const NTRIPManager& manager, ManualScheduler& scheduler)
+    {
+        using namespace std::chrono_literals;
+        const auto deadline = std::chrono::microseconds(scheduler.nowUs()) + 30s;
+        while (manager.connectionStatus() == NTRIPManager::ConnectionStatus::Reconnecting) {
+            if (!scheduler.advanceToNext(deadline - std::chrono::microseconds(scheduler.nowUs()))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     bool _failAttempts(const NTRIPManager& manager, ManualScheduler& scheduler, const NTRIPAttempts& attempts, int times)
     {
         for (int attempt = 0; attempt < times; ++attempt) {
@@ -114,7 +127,7 @@ protected:
                 return false;
             }
             _fail(attempts.latest, QStringLiteral("unreachable"));
-            if (manager.connectionStatus() != NTRIPManager::ConnectionStatus::Reconnecting || !scheduler.advanceToNext(std::chrono::seconds(30)) ||
+            if (manager.connectionStatus() != NTRIPManager::ConnectionStatus::Reconnecting || !advanceToReconnect(manager, scheduler) ||
                 attempts.connections.size() != before + 1) {
                 return false;
             }

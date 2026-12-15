@@ -9,6 +9,8 @@ class NTRIPFailoverTest : public GPSTest::NTRIPTestBase
 private slots:
     void _correctionLossDuringFailover();
     void _removedBackupCannotStartDuringDebounce();
+    void _removedBackupCannotFinishHandshake();
+    void _duplicateBackupsShareRejections();
     void _failoverGoesOnAfterThreeFailures_data();
     void _failoverGoesOnAfterThreeFailures();
     void _failoverLeavesAWrongLoginToTheUser();
@@ -17,6 +19,7 @@ private slots:
     void _failoverTakesOnlyCastersItCanUse();
     void _equivalentCasterAddresses_data();
     void _equivalentCasterAddresses();
+    void _failoverDropsAnotherCastersRetryAfter_data();
     void _failoverDropsAnotherCastersRetryAfter();
     void _retryAfterSurvivesFailover();
     void _retryAfterSurvivesResuming_data();

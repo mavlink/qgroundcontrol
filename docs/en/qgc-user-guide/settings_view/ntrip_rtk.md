@@ -39,6 +39,7 @@ The toolbar GNSS indicator also offers **Connect** once an NTRIP server is confi
 
 Select **Connect** to start receiving corrections from the configured caster.
 Select **Cancel connection** to stop an attempt in progress or **Cancel reconnect** to stop automatic retries.
+When a retry is scheduled, the connection panel counts down the seconds until the next attempt.
 The panel shows the current mount point, message and byte counters, and the age of the last correction.
 Select **Disconnect** to stop streaming and edit the server settings.
 
@@ -105,7 +106,7 @@ Protect your local settings and backups accordingly.
 Disconnect before selecting **Use Caster** to copy a profile into the server and mount point fields.
 Select **Delete Caster** and then **Confirm Delete** to remove a profile. The current server fields stay unchanged.
 Reordering profiles or editing a different profile keeps the current backup connected.
-Replacing or deleting the active backup returns QGC to the primary caster.
+Replacing or deleting the active backup returns QGC to the primary caster, even during a connection attempt.
 
 Enable **Fall back to saved casters** to try the next profile after three consecutive temporary failures without a valid correction.
 QGC tries saved profiles in order, then returns to the primary caster. It stays on a working backup and displays its name and mount point.
@@ -113,7 +114,8 @@ The primary fields stay unchanged. Disconnect and reconnect to try the primary c
 
 When a caster asks QGC to wait before retrying, QGC remembers that delay for up to five minutes.
 The delay applies to all profiles that share the same host, port, and TLS mode, including other mount points.
-QGC can try another available caster during the wait. If all eligible casters are waiting, QGC waits for the earliest retry time.
+With failover enabled, QGC can try another available caster on the next retry, even on the first such failure.
+If all eligible casters are waiting, QGC waits for the earliest retry time.
 
 With failover enabled, select a saved profile to see why QGC would skip it.
 The panel also warns when no backup is available.
@@ -121,6 +123,7 @@ QGC skips profiles that match the primary connection, incomplete profiles, and p
 To use a self-signed certificate with a backup, connect to that caster first and save the profile again after trusting its certificate.
 If the primary caster rejects your login, QGC stops so you can correct it. QGC skips a backup that rejects your login until you update that profile or reconnect.
 
+For identical backup connections, QGC uses the first profile in the list. Different accounts and mount points remain separate choices.
 ## GGA position reporting
 
 Network RTK (VRS) casters need the rover position. Select the position QGC reports and how often.

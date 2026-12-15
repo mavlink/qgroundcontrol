@@ -36,6 +36,8 @@ void NTRIPFailoverTest::_failoverGoesOnAfterThreeFailures()
         QVERIFY(manager.statusMessage().contains(QStringLiteral("in %1s: unreachable").arg(seconds)));
         QVERIFY(scheduler.advanceBy(std::chrono::seconds(seconds) - std::chrono::milliseconds(1)));
         QCOMPARE(manager.connectionStatus(), Status::Reconnecting);
+        QVERIFY(manager.statusMessage().contains(QStringLiteral("in 1s: unreachable")));
+        QCOMPARE(manager.statusMessage().endsWith(suffix), failover && seconds == 4);
         QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(1)));
         QCOMPARE(manager.connectionStatus(), Status::Connecting);
     }
@@ -97,7 +99,7 @@ void NTRIPFailoverTest::_failoverLeavesOutASavedCasterThatRefuses()
     verifyExpectedLogMessage();
     QCOMPARE(manager.connectionStatus(), Status::Reconnecting);
     QVERIFY(manager.statusMessage().endsWith(QStringLiteral("check username and password (saved caster Third)")));
-    QVERIFY(scheduler.advanceToNext(std::chrono::seconds(30)));
+    QVERIFY(advanceToReconnect(manager, scheduler));
     QCOMPARE(attempts.hosts.last(), third);
 
     // After the last saved caster comes the entered one again, and then the saved casters without the one left out.
@@ -230,21 +232,70 @@ void NTRIPFailoverTest::_equivalentCasterAddresses()
     QCOMPARE(attempts.connections.last(), equivalent ? account.connection : backup.connection);
 }
 
-void NTRIPFailoverTest::_failoverDropsAnotherCastersRetryAfter()
+void NTRIPFailoverTest::_duplicateBackupsShareRejections()
 {
     ManualScheduler scheduler;
     NTRIPManager manager(nullptr, &scheduler);
     NTRIPAttempts attempts(manager);
+    const auto first = savedCaster(QStringLiteral("First"));
+    auto alias = savedCaster(QStringLiteral("Alias"), kBackupHost.toUpper());
+    auto other = first;
+    other.name = QStringLiteral("Other account");
+    other.connection.username = QStringLiteral("other");
+    auto config = failoverConfiguration({first, alias, other});
+    initialize(manager, config);
+    QVERIFY(manager.failoverIssues().at(0).isEmpty());
+    QVERIFY(manager.failoverIssues().at(1).contains(QStringLiteral("duplicates")));
+    QVERIFY(manager.failoverIssues().at(2).isEmpty());
+    QVERIFY(_failAttempts(manager, scheduler, attempts, 3));
+    QCOMPARE(attempts.connections.last(), first.connection);
+    expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("NTRIP error:")));
+    expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("Leaving out saved caster")));
+    attempts.latest->simulateError(NTRIPError::AuthFailed, QStringLiteral("bad login"));
+    deliverQueuedCalls();
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
+    QVERIFY(scheduler.advanceBy(std::chrono::seconds(8)));
+    QCOMPARE(attempts.connections.last(), other.connection);
+    config.savedCasters.removeFirst();
+    manager.setConfiguration(config);
+    QVERIFY(manager.failoverIssues().first().contains(QStringLiteral("rejected")));
+    config.savedCasters.first().connection.password = QStringLiteral("changed");
+    manager.setConfiguration(config);
+    QVERIFY(manager.failoverIssues().first().isEmpty());
+}
+
+void NTRIPFailoverTest::_failoverDropsAnotherCastersRetryAfter_data()
+{
+    QTest::addColumn<int>("priorFailures");
+    QTest::newRow("first-failure") << 0;
+    QTest::newRow("second-failure") << 1;
+    QTest::newRow("third-failure") << 2;
+}
+
+void NTRIPFailoverTest::_failoverDropsAnotherCastersRetryAfter()
+{
+    using namespace std::chrono_literals;
+    QFETCH(int, priorFailures);
+    ManualScheduler scheduler;
+    NTRIPManager manager(nullptr, &scheduler);
+    NTRIPAttempts attempts(manager);
     initialize(manager, failoverConfiguration({savedCaster(QStringLiteral("Backup"))}));
-    QVERIFY(_failAttempts(manager, scheduler, attempts, 2));
+    QVERIFY(_failAttempts(manager, scheduler, attempts, priorFailures));
+    const auto backoff = std::chrono::seconds(1 << priorFailures);
     // The entered caster asks to be left alone for five minutes, which says nothing of the next caster.
     _fail(attempts.latest, QStringLiteral("busy"), NTRIPError::HttpError, std::chrono::seconds(300));
-    QVERIFY(manager.statusMessage().contains(QStringLiteral("in 4s: busy")));
-    QVERIFY(scheduler.advanceBy(std::chrono::seconds(4)));
+    QVERIFY(scheduler.advanceBy(backoff - 1ms));
+    QCOMPARE(attempts.hosts.size(), priorFailures + 1);
+    QVERIFY(scheduler.advanceBy(1ms));
     QCOMPARE(attempts.hosts.last(), kBackupHost);
-    // On the caster that asks, it still holds.
+    // Both are busy. The primary becomes available first.
     _fail(attempts.latest, QStringLiteral("busy too"), NTRIPError::HttpError, std::chrono::seconds(300));
-    QVERIFY(manager.statusMessage().contains(QStringLiteral("in 300s: busy too")));
+    QVERIFY(scheduler.advanceBy(300s - backoff - 1ms));
+    QCOMPARE(attempts.hosts.size(), priorFailures + 2);
+    QVERIFY(scheduler.advanceBy(1ms));
+    QCOMPARE(attempts.hosts.last(), mockCasterConfiguration().connection.host);
+    QVERIFY(!manager.failoverIssues().first().isEmpty());
     manager.shutdown();
 }
 
@@ -460,6 +511,31 @@ void NTRIPFailoverTest::_removedBackupCannotStartDuringDebounce()
     QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
     QCOMPARE(attempts.hosts.size(), 4);
     QVERIFY(!attempts.hosts.contains(kBackupHost));
+}
+
+void NTRIPFailoverTest::_removedBackupCannotFinishHandshake()
+{
+    ManualScheduler scheduler;
+    NTRIPManager manager(nullptr, &scheduler);
+    NTRIPAttempts attempts(manager);
+    auto config = failoverConfiguration({savedCaster(QStringLiteral("Backup"))});
+    initialize(manager, config);
+    QVERIFY(_failAttempts(manager, scheduler, attempts, 3));
+    const auto removed = attempts.latest;
+    QCOMPARE(attempts.hosts.last(), kBackupHost);
+    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connecting);
+    config.savedCasters.clear();
+    manager.setConfiguration(config);
+    QVERIFY(!removed || removed->stopCount == 1);
+    if (removed) {
+        removed->simulateRtcmData(GPSTest::rtcmMessage(1005), scheduler.nowMs());
+        deliverQueuedCalls();
+    }
+    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connecting);
+    QCOMPARE(manager.connectionStats()->messagesReceived(), 0U);
+    QCOMPARE(attempts.hosts.last(), config.connection.host);
+    QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
+    QCOMPARE(attempts.hosts.size(), 5);
 }
 
 UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPFailoverTest, TestLabel::Unit)

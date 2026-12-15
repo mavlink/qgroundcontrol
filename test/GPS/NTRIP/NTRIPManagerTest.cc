@@ -306,7 +306,7 @@ void NTRIPManagerTest::_reconnectGivesUpAfterAttemptCeiling()
         _fail(transport, QStringLiteral("refused"));
         QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Reconnecting);
         transport = ntrip.nextTransport();
-        QVERIFY(ntrip.scheduler.advanceToNext(std::chrono::seconds(30)));
+        QVERIFY(advanceToReconnect(ntrip.manager, ntrip.scheduler));
         QCOMPARE(transport->startCount, 1);
     }
     _fail(transport, QStringLiteral("last refusal"));
@@ -316,15 +316,22 @@ void NTRIPManagerTest::_reconnectGivesUpAfterAttemptCeiling()
 
 void NTRIPManagerTest::_reconnectCancelStopsTimer()
 {
+    using namespace std::chrono_literals;
     ManualScheduler scheduler;
     NTRIPManager mgr(nullptr, &scheduler);
     auto* transport = injectMockTransport(mgr);
     initialize(mgr);
-    _fail(transport, QStringLiteral("cancel"));
+    _fail(transport, QStringLiteral("busy"), NTRIPError::HttpError, 5s);
     auto* retry = injectMockTransport(mgr);
+    QSignalSpy changes(&mgr, &NTRIPManager::statusMessageChanged);
+    QVERIFY(scheduler.advanceBy(1s));
+    QCOMPARE(changes.size(), 1);
+    QVERIFY(mgr.statusMessage().contains(QStringLiteral("in 4s: busy")));
     mgr._stop();
     QCOMPARE(mgr.connectionStatus(), NTRIPManager::ConnectionStatus::Disconnected);
-    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
+    changes.clear();
+    QVERIFY(scheduler.advanceBy(5s));
+    QVERIFY(changes.isEmpty());
     QCOMPARE(retry->startCount, 0);
 }
 

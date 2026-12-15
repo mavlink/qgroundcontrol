@@ -46,8 +46,9 @@ void NTRIPCasterVersions::restore(const QString& saved)
             (url.scheme() != QStringLiteral("http") && url.scheme() != QStringLiteral("https"))) {
             continue;
         }
-        casters.removeAll(caster);
-        casters.append(caster);
+        const QString endpoint = url.toString();
+        casters.removeAll(endpoint);
+        casters.append(endpoint);
         if (casters.size() > MAX_CASTERS) {
             casters.removeFirst();
         }
