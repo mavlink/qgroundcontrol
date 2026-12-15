@@ -8,7 +8,6 @@
 #include <QtGui/QColor>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQuick/QQuickItem>
-#include <QtQuickTest/quicktest.h>
 
 #include "Corrections/Support/CorrectionFixture.h"
 #include "Fact.h"
@@ -160,7 +159,7 @@ void GPSIndicatorTest::_pageFitsWidth()
     QTRY_VERIFY_WITH_TIMEOUT(panel->width() > 0, TestTimeout::mediumMs());
     // Once laid out, the panel has the width the page reserves for it, not the much smaller width its wrapped notes
     // report.
-    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    QVERIFY(window.waitForPolish());
     QVERIFY2(qAbs(panel->width() - page->property("_settingsWidth").toReal()) <= 1, qPrintable(QStringLiteral("panel width %1").arg(panel->width())));
     QTRY_VERIFY_WITH_TIMEOUT(item->width() <= width + 1, TestTimeout::mediumMs());
     QVERIFY(panel->mapRectToItem(item, panel->boundingRect()).right() <= width + 1);
@@ -176,7 +175,7 @@ void GPSIndicatorTest::_pageFitsWidth()
     QVERIFY(QMetaObject::invokeMethod(reveal, "click"));
     QVERIFY(preview->isVisible());
     QVERIFY(preview->property("text").toString().contains(QStringLiteral("47.500000000")));
-    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    QVERIFY(window.waitForPolish());
     QVERIFY(preview->mapRectToItem(item, preview->boundingRect()).right() <= width + 1);
 }
 
@@ -207,7 +206,7 @@ void GPSIndicatorTest::_pageCorrectionsFitWidth()
     const QList<RTCMMessageCount> counts{{1005, 1234567, 10.0}, {1077, 12345678, 0.2}, {1087, 12345678, 0.2}};
     QVERIFY(chips->setProperty("messageCounts", QVariant::fromValue(counts)));
     QVERIFY(window.show());
-    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    QVERIFY(window.waitForPolish());
     QVERIFY(status->isVisible());
     const auto bounds = status->mapRectToItem(window.contentItem(), status->boundingRect());
     QVERIFY(bounds.left() >= 0 && bounds.right() <= width + 1);
@@ -341,7 +340,7 @@ void GPSIndicatorTest::_pageFixLabelsFit()
     auto page = createIndicatorPage(engine, window, &vehicle, {{QStringLiteral("availableWidth"), width}});
     QVERIFY2(page, qPrintable(engine.lastError()));
     QVERIFY(window.show());
-    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    QVERIFY(window.waitForPolish());
     auto* item = qobject_cast<QQuickItem*>(page.get());
     QVERIFY(item);
     const qreal statusWidth = qMin(static_cast<qreal>(width), page->property("_preferredStatusWidth").toReal());
@@ -432,7 +431,7 @@ void GPSIndicatorTest::_pageResilienceErrors()
 
     gps1->handleMessage(&vehicle, gnssIntegrityMessage({.authentication = static_cast<uint8_t>(Auth::Initializing), .systemErrors = 8}));
     QVERIFY(first->isVisible());
-    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    QVERIFY(window.waitForPolish());
     verifyLabelFits(first, gps1->systemErrorText(), width);
     verifyLabelFits(first, gps1->authenticationState()->enumStringValue(), width);
     verifyLabelFits(second, gps2->systemErrorText(), width, true);

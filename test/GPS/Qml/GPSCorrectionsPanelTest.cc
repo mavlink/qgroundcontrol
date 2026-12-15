@@ -7,7 +7,6 @@
 #include <QtCore/QRegularExpression>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQuick/QQuickItem>
-#include <QtQuickTest/quicktest.h>
 #include <QtTest/QSignalSpy>
 
 #include "Corrections/Support/CorrectionFixture.h"
@@ -68,9 +67,7 @@ void GPSCorrectionsPanelTest::_correctionsStatusShowsVehicles()
                       {{QStringLiteral("corrections"), QVariant::fromValue(&corrections)}, {QStringLiteral("vehicles"), QVariant::fromValue(&vehicles)}});
     QVERIFY2(status, qPrintable(engine.lastError()));
     auto* panel = qobject_cast<QQuickItem*>(status.get());
-    const auto rows = [panel](const char* name) {
-        return GPSTest::findItems(panel, [name](QQuickItem* item) { return item->objectName() == QLatin1String(name) && item->property("visible").toBool(); });
-    };
+    const auto rows = [panel](const char* name) { return GPSTest::visibleItems(panel, name); };
     const auto rowTexts = [&rows](const char* name) {
         QStringList texts;
         for (const QQuickItem* row : rows(name)) {
@@ -550,7 +547,7 @@ void GPSCorrectionsPanelTest::_ntripLongStatusWrapsWithinPanel()
         return labels.isEmpty() ? nullptr : labels.first();
     };
     QTRY_VERIFY_WITH_TIMEOUT(statusLabel(), TestTimeout::mediumMs());
-    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    QVERIFY(window.waitForPolish());
     // The message wraps inside the panel instead of widening every settings group on the page.
     QCOMPARE(panelItem->implicitWidth(), shortWidth);
     QVERIFY(statusLabel()->property("lineCount").toInt() > 1);

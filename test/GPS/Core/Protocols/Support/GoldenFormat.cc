@@ -14,6 +14,8 @@
 #include <QtCore/QFileInfo>
 #include <QtCore/QMetaEnum>
 
+#include "Protocols/Support/GPSEventSummary.h"
+
 namespace GPSTest::Golden {
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -363,10 +365,10 @@ QString formatEvent(const Event& event)
             } else if constexpr (std::is_same_v<Report, Satellites>) {
                 QStringList parts{QStringLiteral("satellites full=") + flag(report.fullSnapshot)};
                 for (const auto& system : report.systems) {
-                    parts << QStringLiteral("%1:view=%2/%3,use=%4/%5")
+                    parts << QStringLiteral("%1:view=%2/%3,use=%4/%5%6")
                                  .arg(nameOf(system.constellation))
                                  .arg(system.inView)
-                                 .arg(receipt(system.inViewTimestampUs), optionalNumber(system.inUse), receipt(system.inUseTimestampUs));
+                                 .arg(receipt(system.inViewTimestampUs), optionalNumber(system.inUse), receipt(system.inUseTimestampUs), satelliteDetails(system));
                 }
                 return parts.join(u' ');
             } else if constexpr (std::is_same_v<Report, SatelliteUsage>) {

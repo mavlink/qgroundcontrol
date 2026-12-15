@@ -80,7 +80,6 @@ private:
     /// position. @return @a updates.
     GPSReceiveUpdates _finishLine(GPSReceiveUpdates updates, GPSDecodeContext& context);
 
-    void _queueSatellites(const NMEA::SatelliteEpoch& epoch);
     void _publishSatellites(GPSDecodeContext& context);
 
     GPSDecodedPosition _position;

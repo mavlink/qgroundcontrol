@@ -869,7 +869,7 @@ void GPSReceiver::_onSatelliteInfoUpdated(const GPSSatelliteReport& msg)
     const int inView = msg.inView.value_or(-1);
     const int used = msg.used.value_or(-1);
     qCDebug(GPSReceiverLog) << QStringLiteral("%1 in view, %2 used").arg(inView).arg(msg.used ? QString::number(used) : QStringLiteral("unknown"));
-    _facts->_setSatellites(inView, used);
+    _facts->_setSatellites(msg);
     _emitChanges();
 }
 

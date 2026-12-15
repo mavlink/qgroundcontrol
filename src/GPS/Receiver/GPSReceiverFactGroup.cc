@@ -109,11 +109,34 @@ void GPSReceiverFactGroup::_setSurvey(const GPSSurveyReport& report)
     _publishSurvey(generation);
 }
 
-void GPSReceiverFactGroup::_setSatellites(int inView, int used)
+void GPSReceiverFactGroup::_setSatellites(const GPSSatelliteReport& report)
 {
     const quint64 generation = _generation;
-    _update(generation, _numSatellitesFact, inView);
-    _update(generation, _numSatellitesUsedFact, used);
+    _update(generation, _numSatellitesFact, report.inView.value_or(-1));
+    _update(generation, _numSatellitesUsedFact, report.used.value_or(-1));
+    _setSatelliteDetails(generation, report);
+}
+
+void GPSReceiverFactGroup::_setSatelliteDetails(quint64 generation, const GPSSatelliteReport& report)
+{
+    if (generation != _generation) {
+        return;
+    }
+    const bool systemsChanged = _constellations != report.constellations;
+    const bool skyChanged = _satellites != report.satellites;
+    _constellations = report.constellations;
+    _satellites = report.satellites;
+    if (systemsChanged) {
+        // Show the totals with their breakdown even between telemetry ticks.
+        _publish(generation, {&_numSatellitesFact, &_numSatellitesUsedFact});
+        if (generation != _generation) {
+            return;
+        }
+        emit constellationsChanged();
+    }
+    if (skyChanged && generation == _generation) {
+        emit satellitesChanged();
+    }
 }
 
 void GPSReceiverFactGroup::_setSolution(GPSFixQuality fixType, const GPSIntegrityReport& integrity)
@@ -130,6 +153,7 @@ void GPSReceiverFactGroup::_clearSolution()
     const quint64 generation = _generation;
     const auto solution = {&_numSatellitesFact, &_numSatellitesUsedFact, &_fixTypeFact, &_jammingStateFact, &_spoofingStateFact, &_antennaStateFact};
     _restoreDefaults(solution);
+    _setSatelliteDetails(generation, {});
     // The status and detected protocol change immediately, ahead of the next telemetry tick.
     _publish(generation, solution);
 }
@@ -141,6 +165,7 @@ void GPSReceiverFactGroup::_reset()
     if (generation == _generation) {
         _restoreDefaults({&_currentDurationFact, &_currentAccuracyFact, &_targetDurationFact, &_targetAccuracyFact, &_validFact, &_activeFact, &_numSatellitesFact,
                           &_numSatellitesUsedFact, &_fixTypeFact, &_jammingStateFact, &_spoofingStateFact, &_antennaStateFact});
+        _setSatelliteDetails(generation, {});
         _publishSurvey(generation);
     }
     if (generation == _generation) {

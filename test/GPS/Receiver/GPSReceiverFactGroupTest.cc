@@ -304,7 +304,21 @@ void GPSReceiverFactGroupTest::_silentReceiverClearsSolution()
     GPSSatelliteReport satellites;
     satellites.inView = 12;
     satellites.used = 9;
+    satellites.constellations = {{GPSConstellation::GPS, 12, 9}};
+    satellites.satellites = {{GPSConstellation::GPS, 4, 90, 45, true, 35, GPSSatellite::Use::Used}};
+    QSignalSpy countsChanged(&facts, &GPSReceiverFactGroup::constellationsChanged);
+    QSignalSpy skyChanged(&facts, &GPSReceiverFactGroup::satellitesChanged);
     worker->satellites(satellites);
+    ++satellites.timestampUs;
+    worker->satellites(satellites);
+    QCOMPARE(countsChanged.size(), 1);
+    QCOMPARE(skyChanged.size(), 1);
+    satellites.satellites.first().signalDbHz = 42;
+    worker->satellites(satellites);
+    QCOMPARE(facts.constellations(), satellites.constellations);
+    QCOMPARE(facts.satellites(), satellites.satellites);
+    QCOMPARE(countsChanged.size(), 1);
+    QCOMPARE(skyChanged.size(), 2);
     auto report = fixReport(GPSFixQuality::Fix3D);
     report.integrity.jamming.state = GPSIntegrityReport::JammingState::Warning;
     report.integrity.antenna.state = GPSIntegrityReport::AntennaState::Open;
@@ -319,6 +333,10 @@ void GPSReceiverFactGroupTest::_silentReceiverClearsSolution()
     // Passive and position-only links stay connected while silent; their last solution must not linger.
     QVERIFY(scheduler.advanceBy(std::chrono::seconds(6)));
     QCOMPARE(solution(facts), Solution{});
+    QVERIFY(facts.satellites().isEmpty());
+    QVERIFY(facts.constellations().isEmpty());
+    QCOMPARE(countsChanged.size(), 2);
+    QCOMPARE(skyChanged.size(), 3);
 }
 
 void GPSReceiverFactGroupTest::_summaryLabel()

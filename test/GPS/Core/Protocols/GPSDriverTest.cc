@@ -12,6 +12,7 @@
 #include "GPSDriver.h"
 #include "GPSReceiverConfig.h"
 #include "GPSReceiverFamilies.h"
+#include "NMEASatellites.h"
 #include "Protocols/Scenarios/GoldenScenarios.h"
 #include "Protocols/Support/AshtechReceiverModel.h"
 #include "Protocols/Support/FemtoReceiverModel.h"
@@ -38,6 +39,35 @@ void send(ScriptedReceiver& link, const QByteArray& bytes)
     link.clearReplies();
     link.queueReply(bytes);
 }
+
+struct SatelliteStream
+{
+    GPSTestClock clock{GPSTestClock::START_US};
+    ModelReceiver<ScriptedReceiver::Model> link{clock};
+    GPSSatelliteReport latest;
+    int positions = 0;
+    GPSDriver driver{GPSType::passive, link, {.baudRate = 115200}, _sinks(), clock.source()};
+
+    void epoch(const QByteArray& bytes)
+    {
+        send(link, bytes);
+        for (qsizetype offset = 0; offset < bytes.size() && link.hasQueuedReadData(); offset += GPSCommandChannel::READ_CHUNK_SIZE) {
+            QCOMPARE(driver.receiveOutcome(20ms).error, GPSProtocolError::None);
+        }
+        QVERIFY(!link.hasQueuedReadData());
+        clock.advanceBy(NMEA::SatelliteAssembler::IDLE_TIMEOUT);
+        QCOMPARE(driver.receiveOutcome(0ms).error, GPSProtocolError::None);
+    }
+
+private:
+    GPSDriverSinks _sinks()
+    {
+        GPSDriverSinks result;
+        result.onSatelliteInfo = [this](const GPSSatelliteReport& report) { latest = report; };
+        result.onPosition = [this](const GPSPositionReport&) { ++positions; };
+        return result;
+    }
+};
 
 class ConfigurationProbeTransport
 {
@@ -88,19 +118,23 @@ void GPSDriverTest::_ashtechSatelliteSnapshots()
         return driver.receiveOutcome(20ms);
     };
     QCOMPARE(feed("GPGSV,1,1,01,01,10,20,30").liveness, GPSReceiveLiveness::Data);
-    // The empty SBAS scope must not clear GPS; its unchanged counts are not republished.
     QCOMPARE(snapshots.size(), size_t(1));
     QCOMPARE(snapshots[0].inView, std::optional<int>{1});
     QCOMPARE(feed("GLGSV,1,1,01,65,20,30,40").updates, GPSReceiveUpdates(GPSReceiveUpdate::Satellites));
     QCOMPARE(snapshots.back().inView, std::optional<int>{2});
     QCOMPARE(feed("GPGSV,1,1,02,01,10,20,30,33,15,25,35").liveness, GPSReceiveLiveness::Data);
     QCOMPARE(snapshots.back().inView, std::optional<int>{3});
+    QCOMPARE(snapshots.back().constellations, (QList<GPSConstellationCount>{{GPSConstellation::GPS, 1, {}}, {GPSConstellation::GLONASS, 1, {}}, {GPSConstellation::SBAS, 1, {}}}));
+    QCOMPARE(snapshots.back().satellites.size(), 3);
+    QCOMPARE(snapshots.back().satellites.last().id, 120);
+    QCOMPARE(snapshots.back().satellites.last().use, GPSSatellite::Use::Unknown);
     QCOMPARE(feed("GLGSV,1,1,00").liveness, GPSReceiveLiveness::Data);
     QCOMPARE(snapshots.back().inView, std::optional<int>{2});
     QCOMPARE(feed("GPGSV,1,1,00").liveness, GPSReceiveLiveness::Data);
-    QCOMPARE(snapshots.size(), size_t(2));
-    QCOMPARE(snapshots[0].inView, std::optional<int>{1});
-    QCOMPARE(snapshots[1].inView, std::optional<int>{0});
+    QCOMPARE(snapshots.size(), size_t(1));
+    QCOMPARE(snapshots[0].inView, std::optional<int>{0});
+    QVERIFY(snapshots[0].constellations.isEmpty());
+    QVERIFY(snapshots[0].satellites.isEmpty());
 }
 
 void GPSDriverTest::_nativeIntegrityProvenance()
@@ -926,6 +960,15 @@ void GPSDriverTest::_satelliteExpiry()
     QVERIFY(latest.timestampUs != 0);
     QCOMPARE(unavailableReports, 0);
 
+    // A slow receiver may send GSV every sixth second, followed by up to one second of assembly.
+    clock.advanceTo(receivedAtUs + 7'000'000);
+    const auto previous = latest;
+    send(link, positionTraffic ? position : QByteArray{});
+    (void) driver.receiveOutcome(0ms);
+    QCOMPARE(unavailableReports, 0);
+    QCOMPARE(latest.satellites.size(), 1);
+    QCOMPARE(latest.satellites.constData(), previous.satellites.constData());
+
     // The view lasts the shared freshness window, whether or not positions keep arriving.
     const uint64_t expiresAtUs = receivedAtUs + static_cast<uint64_t>(std::chrono::microseconds(GPSDecodedData::SatelliteCounts::FRESHNESS_TIMEOUT).count());
     const GPSReceiveLiveness traffic = positionTraffic ? GPSReceiveLiveness::Data : GPSReceiveLiveness::Idle;
@@ -938,6 +981,8 @@ void GPSDriverTest::_satelliteExpiry()
     const auto result = driver.receiveOutcome(0ms);
     QCOMPARE(unavailableReports, 1);
     QCOMPARE(latest.timestampUs, uint64_t{0});
+    QVERIFY(latest.satellites.isEmpty());
+    QVERIFY(latest.constellations.isEmpty());
     QVERIFY(!latest.inView);
     QCOMPARE(result.liveness, traffic);
     if (!positionTraffic) {
@@ -955,6 +1000,228 @@ void GPSDriverTest::_satelliteExpiry()
     QCOMPARE(latest.inView, std::optional<int>{1});
     QVERIFY(latest.timestampUs != 0);
     QCOMPARE(link.writes(), 0);
+}
+
+void GPSDriverTest::_satelliteUsageSources()
+{
+    GPSTestClock clock(GPSTestClock::START_US);
+    ModelReceiver<ScriptedReceiver::Model> link(clock);
+    std::vector<std::optional<int>> used;
+    GPSSatelliteReport latest;
+    GPSDriverSinks sinks;
+    sinks.onSatelliteInfo = [&](const GPSSatelliteReport& report) {
+        used.push_back(report.used);
+        latest = report;
+    };
+    GPSDriver driver(GPSType::passive, link, {.baudRate = 115200}, std::move(sinks), clock.source());
+    QVERIFY(driver.configure());
+    // Each epoch's GGA counts twelve satellites used, while its GSA lists three.
+    for (int epoch = 0; epoch < 4; ++epoch) {
+        const QByteArray time = QByteArray::number(123519 + epoch);
+        for (const QByteArray& sentence : {"GPGGA," + time + ",4807.038,N,01131.000,E,1,12,0.9,545.4,M,46.9,M,,", QByteArray("GPGSA,A,3,01,02,03,,,,,,,,,,1.0,0.8,0.6"),
+                                           QByteArray("GPGSV,1,1,04,01,10,20,30,02,20,30,40,03,30,40,50,04,40,50,60")}) {
+            send(link, nmeaBytes(sentence));
+            QCOMPARE(driver.receiveOutcome(20ms).error, GPSProtocolError::None);
+        }
+        clock.advanceBy(1000000);
+    }
+    // The first complete view replaces the count-only GGA fallback.
+    QCOMPARE(used, (std::vector<std::optional<int>>{12, 3, 3, 3}));
+
+    // Lose and regain the fix within one GSA burst, with no constellation ID on the loss.
+    send(link, nmeaBytes("GPGSA,A,3,01,02,03,,,,,,,,,,1.0,0.8,0.6"));
+    QCOMPARE(driver.receiveOutcome(20ms).error, GPSProtocolError::None);
+    clock.advanceBy(10ms);
+    send(link, nmeaBytes("GNGSA,A,1,,,,,,,,,,,,,1.0,0.8,0.6"));
+    QCOMPARE(driver.receiveOutcome(20ms).error, GPSProtocolError::None);
+    QCOMPARE(latest.used, std::optional<int>{0});
+    QCOMPARE(latest.inView, std::optional<int>{4});
+    QCOMPARE(latest.satellites.size(), 4);
+    for (const auto& satellite : latest.satellites) {
+        QVERIFY(!satellite.used());
+    }
+    clock.advanceBy(10ms);
+    send(link, nmeaBytes("GPGSA,A,3,04,,,,,,,,,,,,1.0,0.8,0.6"));
+    QCOMPARE(driver.receiveOutcome(20ms).error, GPSProtocolError::None);
+    clock.advanceBy(NMEA::SatelliteAssembler::IDLE_TIMEOUT);
+    QCOMPARE(driver.receiveOutcome(0ms).error, GPSProtocolError::None);
+    QCOMPARE(latest.used, std::optional<int>{1});
+    QCOMPARE(latest.satellites.size(), 4);
+    for (const auto& satellite : latest.satellites) {
+        QCOMPARE(satellite.used(), satellite.id == 4);
+    }
+}
+
+void GPSDriverTest::_satelliteUsageOrder_data()
+{
+    QTest::addColumn<QByteArray>("burst");
+    QTest::addColumn<bool>("recovered");
+    const auto used = nmeaBytes("GPGSA,A,3,02,,,,,,,,,,,,1.0,0.8,0.6");
+    const auto loss = nmeaBytes("GNGSA,A,1,,,,,,,,,,,,,1.0,0.8,0.6");
+    QTest::newRow("loss-then-usage") << loss + used << true;
+    QTest::newRow("usage-then-loss") << used + loss << false;
+    QTest::newRow("loss-recovery-loss") << loss + used + loss << false;
+    QTest::newRow("usage-then-gga-loss") << used + nmeaBytes("GPGGA,123530,,,,,0,00,99.99,,,,,,") << false;
+    QTest::newRow("usage-then-untimed-loss") << used + nmeaBytes("GPGGA,,,,,,0,00,99.99,,,,,,") << false;
+}
+
+void GPSDriverTest::_satelliteUsageOrder()
+{
+    QFETCH(QByteArray, burst);
+    QFETCH(bool, recovered);
+    SatelliteStream stream;
+    QVERIFY(stream.driver.configure());
+    stream.epoch(nmeaBytes("GPGSV,1,1,02,01,10,20,30,02,20,30,40") + burst);
+    const auto& latest = stream.latest;
+    QCOMPARE(latest.used, std::optional<int>{recovered ? 1 : 0});
+    QCOMPARE(latest.satellites.size(), 2);
+    QCOMPARE(latest.satellites.first().use, GPSSatellite::Use::Unused);
+    QCOMPARE(latest.satellites.last().use, recovered ? GPSSatellite::Use::Used : GPSSatellite::Use::Unused);
+}
+
+void GPSDriverTest::_repeatedSatelliteLoss()
+{
+    SatelliteStream stream;
+    QVERIFY(stream.driver.configure());
+    const auto loss = nmeaBytes("GNGSA,A,1,,,,,,,,,,,,,1.0,0.8,0.6");
+    const auto recovery = nmeaBytes("GPGSA,A,3,02,,,,,,,,,,,,1.0,0.8,0.6");
+    const auto epoch = [&](const QByteArray& bytes, int used) {
+        stream.epoch(bytes);
+        const auto& latest = stream.latest;
+        QCOMPARE(latest.used, std::optional<int>{used});
+        QCOMPARE(latest.satellites.size(), 1);
+        QCOMPARE(latest.satellites.first().use, used ? GPSSatellite::Use::Used : GPSSatellite::Use::Unused);
+    };
+    epoch(nmeaBytes("GPGSV,1,1,01,02,20,30,40") + recovery, 1);
+    epoch(loss, 0);
+    epoch(recovery, 1);
+    epoch(loss, 0);
+    epoch(loss, 0);
+    // GSA membership can recover without a new navigation epoch.
+    QCOMPARE(stream.positions, 1);
+}
+
+void GPSDriverTest::_combinedSatelliteReports_data()
+{
+    QTest::addColumn<QByteArrayList>("epochs");
+    QTest::addColumn<int>("gpsUsed");
+    QTest::addColumn<int>("glonassUsed");
+    QTest::addColumn<int>("inView");
+
+    const auto both = nmeaBytes("GNGSV,1,1,02,01,10,010,38,65,30,010,22");
+    const auto gps = nmeaBytes("GNGSV,1,1,01,01,10,010,38");
+    const auto empty = nmeaBytes("GNGSV,1,1,00");
+    const auto glonass = nmeaBytes("GLGSV,1,1,01,65,30,010,22");
+    const auto used = nmeaBytes("GNGSA,A,3,01,65,,,,,,,,,,,1.0,0.8,0.6");
+    const auto usedGps = nmeaBytes("GNGSA,A,3,01,,,,,,,,,,,,1.0,0.8,0.6");
+    const auto onlyGlonass = nmeaBytes("GNGSA,A,3,65,,,,,,,,,,,,1.0,0.8,0.6");
+    const auto noneUsed = nmeaBytes("GNGSA,A,3,,,,,,,,,,,,,1.0,0.8,0.6");
+    const auto usedGlonass = nmeaBytes("GLGSA,A,3,65,,,,,,,,,,,,1.0,0.8,0.6");
+    const auto scoped = nmeaBytes("GNGSA,A,3,65,,,,,,,,,,,,1.0,0.8,0.6,2");
+    QTest::newRow("shorter-view") << QByteArrayList{both, gps} << -1 << -1 << 1;
+    QTest::newRow("empty-view") << QByteArrayList{both, empty} << -1 << -1 << 0;
+    QTest::newRow("initial-empty-view") << QByteArrayList{empty} << -1 << -1 << 0;
+    QTest::newRow("partial-view") << QByteArrayList{both, nmeaBytes("GNGSV,2,1,05,01,10,010,38,02,20,030,40,03,30,040,50,04,40,050,60")} << -1 << -1 << 2;
+    QTest::newRow("incomplete-second-signal")
+        << QByteArrayList{both, nmeaBytes("GNGSV,1,1,01,01,10,010,38,1") + nmeaBytes("GNGSV,2,1,05,65,30,010,22,66,20,110,48,67,20,110,48,68,20,110,48,6")} << -1 << -1 << 2;
+    QTest::newRow("different-signals") << QByteArrayList{both, nmeaBytes("GNGSV,1,1,01,01,10,010,38,1") + nmeaBytes("GNGSV,1,1,01,65,30,010,22,6")} << -1 << -1 << 2;
+    QTest::newRow("shorter-usage") << QByteArrayList{both + used, usedGps} << 1 << 0 << 2;
+    QTest::newRow("empty-usage") << QByteArrayList{both + used, noneUsed} << 0 << 0 << 2;
+    QTest::newRow("split-usage") << QByteArrayList{both + used, usedGps + onlyGlonass} << 1 << 1 << 2;
+    QTest::newRow("disjoint-usage-next-cycle") << QByteArrayList{usedGps + both + onlyGlonass} << 0 << 1 << 2;
+    QTest::newRow("empty-usage-next-cycle") << QByteArrayList{used + both + noneUsed} << 0 << 0 << 2;
+    QTest::newRow("independent-view") << QByteArrayList{both, glonass, gps} << -1 << -1 << 2;
+    QTest::newRow("independent-usage") << QByteArrayList{both + used, usedGlonass, usedGps} << 1 << 1 << 2;
+    QTest::newRow("system-id") << QByteArrayList{both + used, scoped, usedGps} << 1 << 1 << 2;
+    QTest::newRow("mixed-same-epoch") << QByteArrayList{both + used + glonass + usedGlonass, gps + usedGps} << 1 << 1 << 2;
+    QTest::newRow("view-and-usage-independent") << QByteArrayList{both + used, glonass, gps + usedGps} << 1 << 0 << 2;
+}
+
+void GPSDriverTest::_combinedSatelliteReports()
+{
+    QFETCH(QByteArrayList, epochs);
+    QFETCH(int, gpsUsed);
+    QFETCH(int, glonassUsed);
+    QFETCH(int, inView);
+    SatelliteStream stream;
+    QVERIFY(stream.driver.configure());
+    for (const auto& bytes : epochs) {
+        stream.epoch(bytes);
+    }
+    const auto& latest = stream.latest;
+    QCOMPARE(latest.inView, std::optional<int>{inView});
+    QCOMPARE(latest.satellites.size(), inView);
+    QCOMPARE(latest.constellations.size(), inView);
+    if (gpsUsed >= 0) {
+        QCOMPARE(latest.used, std::optional<int>{gpsUsed + glonassUsed});
+    }
+    for (int index = 0; index < inView; ++index) {
+        const auto& satellite = latest.satellites[index];
+        QCOMPARE(satellite.constellation, index == 0 ? GPSConstellation::GPS : GPSConstellation::GLONASS);
+        const int expected = index == 0 ? gpsUsed : glonassUsed;
+        QCOMPARE(latest.constellations[index].usedCount(), expected);
+        QCOMPARE(satellite.useKnown(), expected >= 0);
+        QCOMPARE(satellite.used(), expected > 0);
+    }
+}
+
+void GPSDriverTest::_overlappingSatelliteReports_data()
+{
+    QTest::addColumn<bool>("sameEpoch");
+    QTest::newRow("same-epoch") << true;
+    QTest::newRow("separate-epochs") << false;
+}
+
+void GPSDriverTest::_overlappingSatelliteReports()
+{
+    QFETCH(bool, sameEpoch);
+    SatelliteStream stream;
+    QVERIFY(stream.driver.configure());
+    const auto scoped = nmeaBytes("GLGSV,1,1,01,66,20,110,48") + nmeaBytes("GLGSA,A,3,66,,,,,,,,,,,,1.0,0.8,0.6");
+    const auto combined = nmeaBytes("GNGSV,1,1,02,01,10,010,38,65,30,010,22") + nmeaBytes("GNGSA,A,3,01,65,,,,,,,,,,,1.0,0.8,0.6");
+    const auto start = stream.clock.nowUs();
+    if (sameEpoch) {
+        stream.epoch(scoped + combined);
+    } else {
+        stream.epoch(scoped);
+        stream.epoch(combined);
+    }
+    const auto& latest = stream.latest;
+    QCOMPARE(latest.inView, std::optional<int>{2});
+    QCOMPARE(latest.used, std::optional<int>{2});
+    QCOMPARE(latest.satellites.size(), 2);
+    QCOMPARE(latest.satellites.last().id, 2);
+    stream.epoch(nmeaBytes("GNGSV,1,1,01,01,10,010,38") + nmeaBytes("GNGSA,A,3,01,,,,,,,,,,,,1.0,0.8,0.6"));
+    QCOMPARE(latest.inView, std::optional<int>{2});
+    QCOMPARE(latest.used, std::optional<int>{2});
+    QCOMPARE(latest.satellites.size(), 2);
+    QCOMPARE(latest.satellites.last().constellation, GPSConstellation::GLONASS);
+    QCOMPARE(latest.satellites.last().id, 2);
+    QVERIFY(latest.satellites.last().used());
+
+    // The later combined report must not extend the lifetime of the independent observation.
+    stream.clock.advanceTo(start + std::chrono::microseconds(GPSDecodedData::SatelliteCounts::FRESHNESS_TIMEOUT).count());
+    QCOMPARE(stream.driver.receiveOutcome(0ms).error, GPSProtocolError::None);
+    QCOMPARE(latest.inView, std::optional<int>{1});
+    QCOMPARE(latest.used, std::optional<int>{1});
+    QCOMPARE(latest.satellites.size(), 1);
+    QCOMPARE(latest.satellites.first().constellation, GPSConstellation::GPS);
+}
+
+void GPSDriverTest::_combinedSatelliteFallback()
+{
+    SatelliteStream stream;
+    QVERIFY(stream.driver.configure());
+    const auto start = stream.clock.nowUs();
+    stream.epoch(nmeaBytes("GLGSV,1,1,01,66,20,110,48") + nmeaBytes("GLGSA,A,3,66,,,,,,,,,,,,1.0,0.8,0.6"));
+    stream.epoch(nmeaBytes("GNGSV,1,1,01,65,30,010,22") + nmeaBytes("GNGSA,A,3,65,,,,,,,,,,,,1.0,0.8,0.6"));
+    QCOMPARE(stream.latest.satellites.size(), 1);
+    QCOMPARE(stream.latest.satellites.first().id, 2);
+    stream.clock.advanceTo(start + std::chrono::microseconds(GPSDecodedData::SatelliteCounts::FRESHNESS_TIMEOUT).count());
+    QCOMPARE(stream.driver.receiveOutcome(0ms).error, GPSProtocolError::None);
+    QCOMPARE(stream.latest.satellites.size(), 1);
+    QCOMPARE(stream.latest.satellites.first().id, 1);
+    QVERIFY(stream.latest.satellites.first().used());
 }
 
 UT_REGISTER_TEST_LIGHTWEIGHT(GPSDriverTest, TestLabel::Unit)

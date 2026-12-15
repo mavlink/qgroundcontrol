@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <compare>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -58,22 +59,7 @@ inline constexpr int SBAS_FIRST_PRN = 120;
 
 struct Sentence;
 
-struct SatelliteData
-{
-    uint16_t id = 0;
-    GPSConstellation constellation = GPSConstellation::Unknown;
-};
-
-struct SatelliteSystem
-{
-    GPSConstellation constellation = GPSConstellation::Unknown;
-    uint64_t inViewTimestampUs = 0;
-    uint64_t inUseTimestampUs = 0;
-    int inView = 0;
-    std::optional<int> inUse;
-};
-
-using SatelliteEpoch = std::vector<SatelliteSystem>;
+using SatelliteEpoch = QList<GPSSatelliteSystem>;
 
 struct GSV
 {
@@ -83,7 +69,7 @@ struct GSV
     int message = 0;
     int satelliteCount = 0;
     int signal = -1;
-    std::vector<SatelliteData> satellites = {};
+    std::vector<GPSSatellite> satellites = {};
 };
 
 [[nodiscard]] std::optional<GSV> gsv(const Sentence& input);
@@ -99,9 +85,11 @@ public:
     {
         bool accepted = false;
         SatelliteEpoch completed;
+        bool combinedFixLoss = false;
     };
 
     void clear();
+    void clearUsage();
 
     Update ingest(const Sentence& input, uint64_t receivedAtUs);
 
@@ -116,19 +104,32 @@ private:
         int count = 0;
         int next = 1;
         uint64_t timestamp = 0;
-        std::vector<SatelliteData> satellites = {};
+        std::vector<GPSSatellite> satellites = {};
 
         bool complete() const { return messages > 0 && next == messages + 1; }
+    };
+
+    struct System
+    {
+        GPSConstellation constellation;
+        bool combined;
+
+        auto operator<=>(const System&) const = default;
     };
 
     struct Used
     {
         uint64_t timestamp = 0;
         std::set<int> ids;
+        bool open = true;  ///< Consecutive GSA sentences may split one system across signals or groups of 12.
     };
 
     std::map<GPSConstellation, std::map<int, View>> _views;
-    std::map<GPSConstellation, Used> _used;
+    std::map<System, Used> _used;
+    // Only GN reports without a system ID replace earlier combined coverage. GSV and GSA can use different talkers.
+    std::set<GPSConstellation> _combinedViews;
+    std::set<GPSConstellation> _combinedUsage;
+    uint64_t _combinedUsageUs = 0;
     std::optional<int> _time;
     std::optional<uint64_t> _batchStartedUs;
     uint64_t _lastAcceptedUs = 0;

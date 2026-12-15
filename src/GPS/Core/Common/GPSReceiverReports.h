@@ -5,6 +5,7 @@
 #include <limits>
 #include <optional>
 
+#include <QtCore/QList>
 #include <QtCore/QObject>
 
 #include "GPSReceiverConfig.h"
@@ -38,6 +39,10 @@ using GPSFixQuality = GPSFixQualities::GPSFixQuality;
         : GPSFixQuality::Unknown;
 }
 
+namespace GPSConstellations {
+
+Q_NAMESPACE
+
 enum class GPSConstellation
 {
     Unknown,
@@ -49,6 +54,11 @@ enum class GPSConstellation
     SBAS,
     NavIC
 };
+Q_ENUM_NS(GPSConstellation)
+
+}  // namespace GPSConstellations
+
+using GPSConstellation = GPSConstellations::GPSConstellation;
 
 struct GPSIntegrityReport
 {
@@ -161,12 +171,98 @@ struct GPSPositionReport
     GPSIntegrityReport integrity{};
 };
 
+struct GPSSatellite
+{
+    Q_GADGET
+
+    // clang-format off
+    Q_PROPERTY(GPSConstellation constellation    MEMBER constellation    CONSTANT FINAL)
+    Q_PROPERTY(quint16          satelliteId      MEMBER id               CONSTANT FINAL)
+    Q_PROPERTY(quint16          azimuthDegrees   MEMBER azimuthDegrees   CONSTANT FINAL)
+    Q_PROPERTY(qint8            elevationDegrees MEMBER elevationDegrees CONSTANT FINAL)
+    Q_PROPERTY(bool             directionKnown   MEMBER directionKnown   CONSTANT FINAL)
+    Q_PROPERTY(quint8           signalDbHz       MEMBER signalDbHz       CONSTANT FINAL)
+    Q_PROPERTY(bool             used             READ   used             CONSTANT FINAL)
+    Q_PROPERTY(bool             useKnown         READ   useKnown         CONSTANT FINAL)
+    // clang-format on
+
+public:
+    static constexpr int MAX_ID = 999;  ///< Three-digit NMEA identifiers also bound the number of distinct satellites in one system.
+
+    enum class Use : uint8_t
+    {
+        Unknown,
+        Unused,
+        Used,
+    };
+
+    GPSConstellation constellation = GPSConstellation::Unknown;
+    uint16_t id = 0;  ///< Constellation-local number or SBAS PRN.
+    uint16_t azimuthDegrees = 0;
+    int8_t elevationDegrees = 0;
+    bool directionKnown = false;
+    uint8_t signalDbHz = 0;  ///< Strongest reported C/N0, zero if unavailable.
+    Use use = Use::Unknown;
+
+    bool used() const { return use == Use::Used; }
+    bool useKnown() const { return use != Use::Unknown; }
+
+    void setDirection(int elevation, int azimuth)
+    {
+        // Some receivers encode unknown elevation as -91 and north as 360.
+        directionKnown = elevation >= -90 && elevation <= 90 && azimuth >= 0 && azimuth <= 360;
+        if (directionKnown) {
+            elevationDegrees = static_cast<int8_t>(elevation);
+            azimuthDegrees = static_cast<uint16_t>(azimuth % 360);
+        }
+    }
+
+    bool operator==(const GPSSatellite&) const = default;
+};
+
+/// A decoded constellation. NMEA can report the satellites in use independently of its view.
+struct GPSSatelliteSystem
+{
+    GPSConstellation constellation = GPSConstellation::Unknown;
+    uint64_t inViewTimestampUs = 0;
+    int inView = 0;
+    uint64_t inUseTimestampUs = 0;
+    std::optional<int> inUse = std::nullopt;
+    QList<GPSSatellite> satellites;
+    QList<int> usedIds;     ///< GSA membership when supplied separately from the signal data.
+    bool combined = false;  ///< Unscoped NMEA GN data expires independently of constellation-specific reports.
+};
+
+struct GPSConstellationCount
+{
+    Q_GADGET
+
+    // clang-format off
+    Q_PROPERTY(GPSConstellation constellation MEMBER constellation CONSTANT FINAL)
+    Q_PROPERTY(int              inView        MEMBER inView        CONSTANT FINAL)
+    Q_PROPERTY(int              used          READ   usedCount     CONSTANT FINAL)
+    // clang-format on
+
+public:
+    GPSConstellation constellation = GPSConstellation::Unknown;
+    int inView = 0;
+    std::optional<int> used = std::nullopt;
+
+    int usedCount() const { return used.value_or(-1); }
+
+    bool operator==(const GPSConstellationCount&) const = default;
+};
+
 struct GPSSatelliteReport
 {
     // Latest accepted view receipt. Zero plus absent inView means no view coverage.
     uint64_t timestampUs = 0;
     std::optional<int> inView = std::nullopt;
     std::optional<int> used = std::nullopt;
+
+    /// Sorted by constellation, then satellite number. Preserve all observations for display filters.
+    QList<GPSConstellationCount> constellations{};
+    QList<GPSSatellite> satellites{};
 
     bool operator==(const GPSSatelliteReport&) const = default;
 };

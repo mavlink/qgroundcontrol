@@ -396,7 +396,7 @@ void GPSDriver::_publishExpiredSatellites()
 
 void GPSDriver::_publishSatellites(const GPSSatelliteReport& report)
 {
-    // Count-only usage can repeat every fix; consumers only need changed counts.
+    // Count-only usage can repeat every fix while the satellite view stays unchanged.
     if (_state->lastSatellites == report) {
         return;
     }

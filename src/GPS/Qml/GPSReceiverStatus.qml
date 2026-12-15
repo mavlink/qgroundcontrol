@@ -186,4 +186,10 @@ QGCGroupBox {
         fact: root.facts.antennaState
         visible: root._connected && root.facts.antennaState.rawValue > 0
     }
+
+    GPSSatelliteView {
+        objectName: "gpsSatelliteView"
+        facts: root.facts
+        visible: root._connected && root.facts.constellations.length > 0
+    }
 }

@@ -17,6 +17,7 @@
 #include <QtCore/QtMessageHandler>
 
 #include "GPSCancellation.h"
+#include "GPSDecodedData.h"
 #include "GPSProtocolRuntime.h"
 #include "GPSReceiverFamilies.h"
 #include "GPSTime.h"
@@ -527,6 +528,32 @@ void navigationFixFlags(GPSTestClock& clock)
     }
 }
 
+void largeSatelliteView(GPSTestClock& clock)
+{
+    UBXReceiver receiver(clock);
+    GPSProtocolRuntime driver(UBX::FAMILY, ubxLink(receiver));
+    unsigned baud = 115200;
+    QVERIFY(driver.configure({.base = surveyInBase(1, 60s)}, baud));
+
+    // Only the last two blocks have the used flag. Both lie beyond the chart's detail limit.
+    constexpr uint8_t COUNT = 130;
+    Bytes payload{0, 0, 0, 0, 1, COUNT, 0, 0};
+    constexpr uint8_t SYSTEMS[] = {0, 2, 3, 6, 1};
+    for (int i = 0; i < COUNT; ++i) {
+        const uint8_t flags = i < COUNT - 2 ? 0 : 0x08;
+        payload.insert(payload.end(), {SYSTEMS[i / 32], static_cast<uint8_t>(i % 32 + 1), 34, 40, 0, 0, 0, 0, flags, 0, 0, 0});
+    }
+    const auto decoded = driver.decode(ubxFrame(Msg::NAV_SAT.value(), payload));
+    QCOMPARE(decoded.events.size(), 1);
+    GPSDecodedData::SatelliteCounts counts;
+    const auto report = counts.update(std::get<GPSDecodedSatellites>(decoded.events.front()), clock.nowUs());
+    QCOMPARE(report.inView, std::optional<int>{COUNT});
+    QCOMPARE(report.used, std::optional<int>{2});
+    QCOMPARE(report.constellations.size(), std::size(SYSTEMS));
+    QCOMPARE(report.satellites.size(), COUNT);
+    QCOMPARE(std::ranges::count_if(report.satellites, &GPSSatellite::used), 2);
+}
+
 void transactionalFrames(GPSTestClock& clock)
 {
     const GPSProtocolLogCapture log;
@@ -557,6 +584,24 @@ void transactionalFrames(GPSTestClock& clock)
     const auto empty = driver.decode(ubxFrame(Msg::NAV_SAT.value(), Bytes{0, 0, 0, 0, 1, 0, 0, 0}));
     QCOMPARE(empty.events.size(), 1);
     QCOMPARE(std::get<GPSDecodedSatellites>(empty.events.front()).constellations[0].inView, 0);
+    // NAV-SVINFO uses one identifier space for every constellation, including two disjoint BeiDou ranges.
+    Bytes legacy(8, 0);
+    legacy[4] = 3;
+    for (const uint8_t id : {159, 33, 65}) {
+        legacy.insert(legacy.end(), {0, id, 1, 0, 42, 30, 0x0e, 0x01, 0, 0, 0, 0});
+    }
+    const auto channels = driver.decode(ubxFrame(Msg::NAV_SVINFO.value(), legacy));
+    QCOMPARE(channels.events.size(), 1);
+    const auto& systems = std::get<GPSDecodedSatellites>(channels.events.front()).constellations;
+    QCOMPARE(systems.size(), 2);
+    QCOMPARE(systems[0].constellation, GPSConstellation::BeiDou);
+    QCOMPARE(systems[0].satellites.size(), 2);
+    QCOMPARE(systems[0].satellites[0].id, 1);
+    QCOMPARE(systems[0].satellites[1].id, 6);
+    QCOMPARE(systems[1].constellation, GPSConstellation::GLONASS);
+    QCOMPARE(systems[1].satellites.size(), 1);
+    QCOMPARE(systems[1].satellites.first(), (GPSSatellite{GPSConstellation::GLONASS, 1, 270, 30, true, 42, GPSSatellite::Use::Used}));
+
     const QString originalIdentity = driver.identity();
     Bytes version(70, 0);
     const std::string module = "MOD=NEO-M9N";
@@ -1630,15 +1675,26 @@ void independentSequences(GPSTestClock& clock)
     QVERIFY(std::abs(position.navigation.longitudeDegrees - expectedPosition.longitude) < 1e-8);
     QVERIFY(std::abs(position.navigation.altitudeMslMeters - expectedPosition.altitude) < 1e-6);
     const auto satellites = decoder.latest<GPSDecodedSatellites>();
-    int satelliteCount = 0;
+    size_t satelliteCount = 0;
     constexpr GPSConstellation systems[] = {GPSConstellation::GPS,     GPSConstellation::SBAS, GPSConstellation::Galileo, GPSConstellation::BeiDou,
                                             GPSConstellation::Unknown, GPSConstellation::QZSS, GPSConstellation::GLONASS};
-    for (uint8_t i = 0; i < satellites.count; ++i) {
-        const auto& actual = satellites.constellations[i];
-        satelliteCount += actual.inView;
-        QVERIFY(std::any_of(std::begin(systems), std::end(systems), [&](GPSConstellation constellation) { return constellation == actual.constellation; }));
+    for (const auto& actual : satellites.constellations) {
+        QCOMPARE(actual.satellites.size(), actual.inView);
+        for (const auto& satellite : actual.satellites) {
+            QVERIFY(satelliteCount < std::size(GPSFixture::satellites));
+            const auto& expected = GPSFixture::satellites[satelliteCount++];
+            QVERIFY(expected.gnss < std::size(systems));
+            QCOMPARE(actual.constellation, systems[expected.gnss]);
+            QCOMPARE(satellite.constellation, actual.constellation);
+            QCOMPARE(satellite.id, expected.id);
+            QCOMPARE(satellite.signalDbHz, expected.signal);
+            QVERIFY(satellite.directionKnown);
+            QCOMPARE(satellite.elevationDegrees, expected.elevation);
+            QCOMPARE(satellite.azimuthDegrees, expected.azimuth);
+            QCOMPARE(satellite.use, expected.used ? GPSSatellite::Use::Used : GPSSatellite::Use::Unused);
+        }
     }
-    QCOMPARE(satelliteCount, static_cast<int>(std::size(GPSFixture::satellites)));
+    QCOMPARE(satelliteCount, std::size(GPSFixture::satellites));
 
     const auto mixedFixture = fixtureBytes("mixed.gps");
     QVERIFY(mixedFixture);
@@ -1704,8 +1760,8 @@ void recordedNavigation(GPSTestClock& clock)
     ubx.consume(*recordedSatellites);
     const auto satellites = decoder.latest<GPSDecodedSatellites>();
     int satelliteCount = 0;
-    for (uint8_t index = 0; index < satellites.count; ++index) {
-        satelliteCount += satellites.constellations[index].inView;
+    for (const auto& system : satellites.constellations) {
+        satelliteCount += system.inView;
     }
     QCOMPARE(satelliteCount, 43);
     const auto timestamp = position.navigation.timestampUs;
@@ -1751,6 +1807,7 @@ constexpr GPSTest::ProtocolScenario SCENARIOS[] = {
     {"out-of-range-coordinates", outOfRangeCoordinates},
     {"largest-fixed-accuracy", largestFixedAccuracy},
     {"navigation-fix-flags", navigationFixFlags},
+    {"large-satellite-view", largeSatelliteView},
     {"transactional-frames", transactionalFrames},
     {"reentrant-payload", reentrantPayload},
     {"reconfigure-does-not-reuse-stop-confirmation", reconfigureDoesNotReuseStopConfirmation},

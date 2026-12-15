@@ -23,9 +23,16 @@ private slots:
     void _satelliteCounts_data();
     void _satelliteCounts();
     void _satelliteSnapshotScopes();
+    void _satelliteSnapshotReceipts_data();
+    void _satelliteSnapshotReceipts();
+    void _invalidSatelliteSnapshot();
     void _satelliteSnapshotBounds();
     void _satelliteSnapshotExpiry();
     void _satelliteReceipts();
     void _satelliteUsageCombination();
+    void _partialSatelliteView();
+    void _satelliteUsageReset();
+    void _satelliteUsageOrder();
+    void _repeatedZeroUsage();
     void _satelliteUsageExpiryFallback();
 };

@@ -36,6 +36,7 @@
 
 #include <QtCore/QByteArray>
 #include <QtCore/QByteArrayView>
+#include <QtCore/QList>
 #include <QtCore/QString>
 
 #include "GPSCommand.h"
@@ -119,17 +120,8 @@ struct Position
 
 struct Satellites
 {
-    struct System
-    {
-        GPSConstellation constellation = GPSConstellation::Unknown;
-        int inView = 0;
-        std::optional<int> inUse = std::nullopt;
-        uint64_t inViewTimestampUs = 0;
-        uint64_t inUseTimestampUs = 0;
-    };
-
     bool fullSnapshot = true;
-    std::vector<System> systems{};
+    QList<GPSSatelliteSystem> systems{};
 };
 
 struct SatelliteUsage
