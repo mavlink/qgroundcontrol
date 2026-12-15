@@ -68,6 +68,8 @@ ColumnLayout {
 
         QGCComboBox {
             objectName: root.namePrefix + "BluetoothDevice"
+            labelElide: Text.ElideMiddle
+            popupElide: Text.ElideMiddle
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             enabled: root.editable && root._found.length > 0
