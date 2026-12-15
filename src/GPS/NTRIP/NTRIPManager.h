@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 
+#include <QtCore/QHash>
 #include <QtCore/QList>
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
@@ -72,6 +73,7 @@ class NTRIPManager : public QObject
     Q_PROPERTY(QString          ggaSource            READ ggaSource            NOTIFY ggaSourceChanged          FINAL)
     Q_PROPERTY(QString          dataUsage            READ dataUsage            NOTIFY dataUsageChanged          FINAL)
     Q_PROPERTY(bool             dataLimitWarning     READ dataLimitWarning     NOTIFY dataLimitWarningChanged   FINAL)
+    Q_PROPERTY(QStringList      failoverIssues       READ failoverIssues       NOTIFY failoverIssuesChanged     FINAL)
     Q_PROPERTY(QString          messageFilterError   READ messageFilterError   NOTIFY messageFilterErrorChanged FINAL)
     // clang-format on
 
@@ -158,6 +160,9 @@ public:
     QString dataUsage() const;
 
     bool dataLimitWarning() const;
+    /// One reason per saved caster in priority order. Empty entries are ready for failover.
+    QStringList failoverIssues() const { return _failoverIssues; }
+
     QString messageFilterError() const { return _messageFilterError; }
 
     NTRIPSourceTableController* sourceTableController() { return &_sourceTableController; }
@@ -189,6 +194,7 @@ signals:
     void ggaSourceChanged();
     void dataUsageChanged();
     void dataLimitWarningChanged();
+    void failoverIssuesChanged();
     void messageFilterErrorChanged();
     /// Retrying after an error turns the saved connection on.
     void enableRequested();
@@ -246,8 +252,11 @@ private:
     // Consecutive retryable failures without a correction before trying another caster.
     static constexpr int FAILOVER_ATTEMPTS = 3;
     const NTRIPConnectionConfig& _casterConnection() const;
-    bool _usableForFailover(const SavedCaster& caster) const;
-    bool _goToNextCaster();
+    QString _failoverIssue(const SavedCaster& caster) const;
+    void _refreshFailoverIssues();
+    std::chrono::milliseconds _retryDelay(const NTRIPConnectionConfig& connection) const;
+    void _expireRetryDelays();
+    void _goToNextCaster();
     void _useEnteredCaster();
 
     static constexpr std::chrono::seconds VEHICLE_HOLD{10};
@@ -280,6 +289,7 @@ private:
     ScheduledTask _settingsDebounceTask;
     ScheduledTask _vehicleHoldTask;
     ScheduledTask _reconnectTask;
+    ScheduledTask _retryExpiryTask;
     NTRIPGgaReporter _ggaReporter;
     NTRIPConnectionStats _stats;
 
@@ -307,7 +317,9 @@ private:
     ExponentialBackoff _reconnectBackoff{std::chrono::seconds(1), 2, std::chrono::seconds(30), NTRIPFailure::MAX_RETRY_AFTER};
     QString _lastFailureDetail;  ///< The latest transport failure, for the give-up message.
     std::optional<SavedCaster> _savedCaster;
-    QStringList _castersLeftOut;
+    QList<SavedCaster> _castersLeftOut;
+    QStringList _failoverIssues;
+    QHash<QString, qint64> _retryUntilMs;
     int _casterFailures = 0;
     bool _streamServed = false;
     quint64 _linkBytes = 0;

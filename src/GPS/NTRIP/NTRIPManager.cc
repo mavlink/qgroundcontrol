@@ -78,6 +78,7 @@ NTRIPManager::NTRIPManager(QObject* parent, RuntimeScheduler* scheduler, const D
     , _settingsDebounceTask(_scheduler, this)
     , _vehicleHoldTask(_scheduler, this)
     , _reconnectTask(_scheduler, this)
+    , _retryExpiryTask(_scheduler, this)
     , _ggaReporter(this, _scheduler)
     // The display agrees with routing, which stops using a stream after the same age.
     , _stats(GPSCorrectionSelector::FRESHNESS_TIMEOUT, this, _scheduler)
@@ -194,7 +195,12 @@ void NTRIPManager::setConfiguration(const Configuration& configuration)
     if (_initialized && ggaChanged) {
         _ggaReporter.configure(configuration.gga);
     }
-    const bool reconfigure = streamChanged || (failoverChanged && _savedCaster);
+    if (failoverChanged) {
+        _castersLeftOut.removeIf([&configuration](const SavedCaster& caster) { return !configuration.savedCasters.contains(caster); });
+    }
+    // A profile keeps its identity when another profile changes or the user reorders the list.
+    const bool backupRemoved = _savedCaster && (!configuration.failover || !configuration.savedCasters.contains(*_savedCaster));
+    const bool reconfigure = streamChanged || backupRemoved;
     _reconfigureStream |= reconfigure;
     if (!_isEnabled() && _connectionStatus == ConnectionStatus::Connecting) {
         // Retire a cancelled handshake before it can announce a connection and start reporting GGA.
@@ -206,6 +212,9 @@ void NTRIPManager::setConfiguration(const Configuration& configuration)
             _reconfigureStream = true;
         }
         _settingsDebounceTask.schedule(SETTINGS_DEBOUNCE, [this]() { _applyConfiguration(); });
+    }
+    if (streamChanged || failoverChanged) {
+        _refreshFailoverIssues();
     }
     if (pinForgotten) {
         emit certificatePinChanged(QString());
@@ -292,6 +301,7 @@ void NTRIPManager::_publish()
     if (std::exchange(_notified.status, _connectionStatus) != _connectionStatus) {
         emit connectionStatusChanged();
     }
+    _refreshFailoverIssues();
     _publishUsage();
     if (const QString mountpoint = streamMountpoint(); std::exchange(_notified.streamMountpoint, mountpoint) != mountpoint) {
         emit streamMountpointChanged();
@@ -420,6 +430,8 @@ void NTRIPManager::_onEnterState(ConnectionStatus to, std::chrono::milliseconds 
         _stopStreaming();
         _runningConnection = {};
         if (to == ConnectionStatus::Disconnected) {
+            _retryExpiryTask.cancel();
+            _retryUntilMs.clear();
             _linkBytes = 0;
             _stoppedAtCap = false;
             _correctionSource.reset();
@@ -618,6 +630,12 @@ void NTRIPManager::_openSession()
 
     const auto connection = _casterConnection();
 
+    // A vehicle, network or settings change can resume the session before the retry timer fires.
+    if (const auto delay = _retryDelay(connection); delay.count() > 0) {
+        _dispatch(Event::TransportError, tr("Waiting to retry %1").arg(connection.endpoint()), delay);
+        return;
+    }
+
     if (_correctionSource && connection == _runningConnection) {
         _correctionSource->markInterrupted();
     }
@@ -723,16 +741,19 @@ void NTRIPManager::_onTransportError(const NTRIPFailure& failure)
         _publish();
         return;
     }
-    bool nextCaster = false;
-    if (!retryable) {
-        qCWarning(NTRIPManagerLog) << "Leaving out saved caster" << _savedCaster->name << "until the next start";
-        _castersLeftOut.append(_savedCaster->name);
-        nextCaster = _goToNextCaster();
-    } else if (++_casterFailures >= FAILOVER_ATTEMPTS && _configuration.failover) {
-        nextCaster = _goToNextCaster();
+    if (retryable && failure.retryAfter.count() > 0) {
+        const auto delay = (std::min) (failure.retryAfter, NTRIPFailure::MAX_RETRY_AFTER);
+        _retryUntilMs.insert(_runningConnection.url(false).toString(), _scheduler->nowMs() + delay.count());
+        _expireRetryDelays();
     }
-    // A caster's Retry-After says nothing of another caster.
-    const auto retryAfter = nextCaster ? std::chrono::milliseconds{} : failure.retryAfter;
+    if (!retryable) {
+        qCWarning(NTRIPManagerLog) << "Leaving out saved caster" << _savedCaster->name << "until it is updated or the connection restarts";
+        _castersLeftOut.append(*_savedCaster);
+        _goToNextCaster();
+    } else if (++_casterFailures >= FAILOVER_ATTEMPTS && _configuration.failover) {
+        _goToNextCaster();
+    }
+    const auto retryAfter = _retryDelay(_casterConnection());
     const auto backoffMs = _reconnectBackoff.peek(retryAfter).count();
     qCDebug(NTRIPManagerLog) << "NTRIP reconnecting in" << backoffMs << "ms (attempt" << (_reconnectBackoff.attempts() + 1) << ")";
     _dispatch(Event::TransportError, tr("Reconnecting in %1s: %2").arg(backoffMs / 1000).arg(detail), retryAfter);
@@ -744,39 +765,102 @@ const NTRIPConnectionConfig& NTRIPManager::_casterConnection() const
     return _savedCaster ? _savedCaster->connection : _configuration.connection;
 }
 
-bool NTRIPManager::_usableForFailover(const SavedCaster& caster) const
+QString NTRIPManager::_failoverIssue(const SavedCaster& caster) const
 {
     NTRIPConnectionConfig saved = caster.connection;
-    NTRIPConnectionConfig entered = _configuration.connection;
-    // Its certificate could be any: none was trusted for it to compare with.
-    const bool unchecked = saved.useTls && saved.allowSelfSignedCerts && !saved.pinnedCertificate.startsWith(saved.endpoint() + QLatin1Char('|'));
-    saved.pinnedCertificate.clear();
-    entered.pinnedCertificate.clear();
-    return saved != entered && !unchecked && saved.streamValidationError().isEmpty() && saved.url().isValid() && !_castersLeftOut.contains(caster.name);
-}
-
-bool NTRIPManager::_goToNextCaster()
-{
-    const QList<SavedCaster>& casters = _configuration.savedCasters;
-    // After the saved caster in use, or from the first one after the entered caster.
-    qsizetype next = 0;
-    if (_savedCaster) {
-        const auto inUse = std::ranges::find(casters, _savedCaster->name, &SavedCaster::name);
-        next = inUse == casters.cend() ? casters.size() : std::distance(casters.cbegin(), inUse) + 1;
+    if (const QString error = saved.streamValidationError(); !error.isEmpty()) {
+        return error;
     }
-    for (; next < casters.size(); ++next) {
-        if (_usableForFailover(casters.at(next))) {
-            break;
+    if (const QUrl url = saved.url(); !url.isValid() || url.host().isEmpty()) {
+        return tr("Invalid caster address.");
+    }
+    if (saved.useTls && saved.allowSelfSignedCerts) {
+        const QString prefix = saved.endpoint() + QLatin1Char('|');
+        if (!saved.pinnedCertificate.startsWith(prefix) || saved.pinnedCertificate.size() != prefix.size() + 64) {
+            return tr("Connect to this caster first and save it again after trusting its certificate.");
         }
     }
-    // The entered caster follows the last saved one.
-    if (next >= casters.size() && !_savedCaster) {
-        return false;
+    NTRIPConnectionConfig entered = _configuration.connection;
+    saved.pinnedCertificate.clear();
+    entered.pinnedCertificate.clear();
+    if (saved == entered) {
+        return tr("This profile matches the primary connection.");
     }
-    _savedCaster = next < casters.size() ? std::optional(casters.at(next)) : std::nullopt;
+    if (_castersLeftOut.contains(caster)) {
+        return tr("This caster rejected the connection. Update its settings or reconnect to try again.");
+    }
+    return {};
+}
+
+void NTRIPManager::_refreshFailoverIssues()
+{
+    QStringList issues;
+    for (const auto& caster : std::as_const(_configuration.savedCasters)) {
+        QString reason = _failoverIssue(caster);
+        if (reason.isEmpty() && _retryDelay(caster.connection).count() > 0) {
+            reason = tr("The caster asked QGC to wait before retrying.");
+        }
+        issues.append(reason);
+    }
+    if (_failoverIssues != issues) {
+        _failoverIssues = std::move(issues);
+        emit failoverIssuesChanged();
+    }
+}
+
+std::chrono::milliseconds NTRIPManager::_retryDelay(const NTRIPConnectionConfig& connection) const
+{
+    // All accounts and mountpoints on this endpoint share the caster's Retry-After.
+    if (_retryUntilMs.isEmpty()) {
+        return {};
+    }
+    const qint64 deadline = _retryUntilMs.value(connection.url(false).toString());
+    return std::chrono::milliseconds{(std::max<qint64>) (0, deadline - _scheduler->nowMs())};
+}
+
+void NTRIPManager::_expireRetryDelays()
+{
+    const qint64 now = _scheduler->nowMs();
+    _retryUntilMs.removeIf([now](auto it) { return it.value() <= now; });
+    if (!_retryUntilMs.isEmpty()) {
+        const auto first = std::min_element(_retryUntilMs.cbegin(), _retryUntilMs.cend());
+        _retryExpiryTask.schedule(std::chrono::milliseconds{*first - now}, [this]() {
+            _expireRetryDelays();
+            _refreshFailoverIssues();
+        });
+    }
+}
+
+void NTRIPManager::_goToNextCaster()
+{
+    // The primary is at -1. Walk one full cycle in priority order, including the current caster last.
+    const auto& casters = _configuration.savedCasters;
+    const qsizetype current = _savedCaster ? casters.indexOf(*_savedCaster) : -1;
+    qsizetype best = current;
+    auto shortest = std::chrono::milliseconds::max();
+    qsizetype next = current;
+    do {
+        next = next + 1 == casters.size() ? -1 : next + 1;
+        if (next >= 0 && !_failoverIssue(casters.at(next)).isEmpty()) {
+            continue;
+        }
+        const auto delay = _retryDelay(next < 0 ? _configuration.connection : casters.at(next).connection);
+        if (delay < shortest) {
+            best = next;
+            shortest = delay;
+            if (delay.count() == 0) {
+                break;
+            }
+        }
+    } while (next != current);
+
+    const auto selected = best < 0 ? std::nullopt : std::optional(casters.at(best));
+    if (_savedCaster == selected) {
+        return;
+    }
+    _savedCaster = selected;
     _casterFailures = 0;
     _streamServed = false;
-    return true;
 }
 
 void NTRIPManager::_useEnteredCaster()

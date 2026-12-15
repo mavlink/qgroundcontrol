@@ -58,6 +58,10 @@ private slots:
     void _failoverTakesOnlyCastersItCanUse_data();
     void _failoverTakesOnlyCastersItCanUse();
     void _failoverDropsAnotherCastersRetryAfter();
+    void _retryAfterSurvivesFailover();
+    void _retryAfterSurvivesResuming_data();
+    void _retryAfterSurvivesResuming();
+    void _unrelatedChangesKeepBackup();
     void _failoverStartsAgainFromTheEnteredCaster_data();
     void _failoverStartsAgainFromTheEnteredCaster();
 

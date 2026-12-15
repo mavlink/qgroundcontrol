@@ -108,9 +108,13 @@ Enable **Fall back to saved casters** to try the next profile after three consec
 QGC tries saved profiles in order, then returns to the primary caster. It stays on a working backup and displays its name and mount point.
 The primary fields stay unchanged. Disconnect and reconnect to try the primary caster again.
 
+When a caster asks QGC to wait before retrying, QGC remembers that delay for up to five minutes.
+The delay applies to all profiles that share the same host, port, and TLS mode, including other mount points.
+QGC can try another available caster during the wait. If all eligible casters are waiting, QGC waits for the earliest retry time.
+
 QGC skips incomplete profiles and profiles that allow a self-signed certificate without a saved pin.
 To use such a caster as a backup, connect to it first and save the profile again after trusting its certificate.
-If the primary caster rejects your login, QGC stops so you can correct it. QGC skips a backup that rejects your login for the rest of the session.
+If the primary caster rejects your login, QGC stops so you can correct it. QGC skips a backup that rejects your login until you update that profile or reconnect.
 
 ## GGA Position Reporting
 
