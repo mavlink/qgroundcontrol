@@ -53,6 +53,10 @@ Select **Disconnect** to stop streaming and edit the server settings.
 | **Connect only with a vehicle** | Wait for a live vehicle before streaming. QGC keeps the stream open for 10 seconds after the last vehicle disconnects so a brief interruption can recover. |
 | **Data limit** | Stop the stream after downloading a specified number of MB. Enter 0 for unlimited use. |
 
+Enter an IPv6 address with or without brackets, for example `2001:db8::1`.
+For a link-local address, include the local interface, for example `fe80::1%eth0`.
+QGC keeps the interface name local and displays the address in brackets beside its port.
+
 ### Data limits
 
 By default, QGC can stream without a vehicle and has no data limit.

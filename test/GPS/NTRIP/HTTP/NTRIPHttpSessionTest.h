@@ -23,4 +23,6 @@ private slots:
     void _acceptedVersion2RequestForgetsVersion1();
     void _abortIsSilent();
     void _retireFromDeliveryDetachesOwner();
+    void _connectsToAnIPv6Literal_data();
+    void _connectsToAnIPv6Literal();
 };

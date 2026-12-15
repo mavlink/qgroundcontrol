@@ -96,6 +96,11 @@ void NTRIPHttpCodecTest::_buildRequestAuthority_data()
     QTest::newRow("hostname") << QStringLiteral("Caster.Example.com") << 2101 << QByteArray("caster.example.com:2101");
     QTest::newRow("ipv4") << QStringLiteral("127.0.0.1") << 8080 << QByteArray("127.0.0.1:8080");
     QTest::newRow("ipv6") << QStringLiteral("::1") << 2101 << QByteArray("[::1]:2101");
+    QTest::newRow("ipv6-long-form") << QStringLiteral("2001:DB8:0:0:0:0:0:1") << 2101 << QByteArray("[2001:db8::1]:2101");
+    // The zone of a link-local address says which interface of this computer leads there, and nothing to the caster.
+    QTest::newRow("ipv6-zone") << QStringLiteral("fe80::1%eth0") << 2101 << QByteArray("[fe80::1]:2101");
+    QTest::newRow("ipv6-zone-index") << QStringLiteral("fe80::1%2") << 2101 << QByteArray("[fe80::1]:2101");
+    QTest::newRow("ipv6-bracketed-zone") << QStringLiteral("[fe80::1%2]") << 2101 << QByteArray("[fe80::1]:2101");
 }
 
 void NTRIPHttpCodecTest::_buildRequestAuthority()

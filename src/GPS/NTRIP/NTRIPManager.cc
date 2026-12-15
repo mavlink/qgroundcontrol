@@ -585,7 +585,7 @@ bool NTRIPManager::_shouldWaitForNetwork() const
 
 bool NTRIPManager::_casterIsLoopback() const
 {
-    const QString host = _casterConnection().host.trimmed();
+    const QString host = _casterConnection().socketHost().trimmed();
     if (host.compare(QStringLiteral("localhost"), Qt::CaseInsensitive) == 0) {
         return true;
     }
@@ -623,7 +623,7 @@ void NTRIPManager::_openSession()
     qCDebug(NTRIPManagerLog) << "Starting NTRIP transport: host=" << connection.host << " port=" << connection.port << " mount=" << connection.mountpoint;
 
     // Replace the generic "Connecting..." with a host-specific message.
-    _statusMessage = tr("Connecting to %1:%2...").arg(connection.host, QString::number(connection.port));
+    _statusMessage = tr("Connecting to %1...").arg(connection.endpoint());
 
     if (connection != _runningConnection) {
         _streamServed = false;
@@ -737,8 +737,7 @@ bool NTRIPManager::_usableForFailover(const SavedCaster& caster) const
     NTRIPConnectionConfig saved = caster.connection;
     NTRIPConnectionConfig entered = _configuration.connection;
     // Its certificate could be any: none was trusted for it to compare with.
-    const bool unchecked =
-        saved.useTls && saved.allowSelfSignedCerts && !saved.pinnedCertificate.startsWith(saved.host + QLatin1Char(':') + QString::number(saved.port) + QLatin1Char('|'));
+    const bool unchecked = saved.useTls && saved.allowSelfSignedCerts && !saved.pinnedCertificate.startsWith(saved.endpoint() + QLatin1Char('|'));
     saved.pinnedCertificate.clear();
     entered.pinnedCertificate.clear();
     return saved != entered && !unchecked && saved.streamValidationError().isEmpty() && saved.url().isValid() && !_castersLeftOut.contains(caster.name);

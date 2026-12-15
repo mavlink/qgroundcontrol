@@ -46,11 +46,26 @@ QString NTRIPConnectionConfig::streamValidationError() const
     return {};
 }
 
+QString NTRIPConnectionConfig::socketHost() const
+{
+    if (host.startsWith(QLatin1Char('[')) && host.endsWith(QLatin1Char(']')) && host.contains(QLatin1Char(':'))) {
+        return host.sliced(1, host.size() - 2);
+    }
+    return host;
+}
+
+QString NTRIPConnectionConfig::endpoint() const
+{
+    const QString address = socketHost();
+    // Concatenate to preserve numeric interface identifiers such as %2.
+    return (address.contains(QLatin1Char(':')) ? QLatin1Char('[') + address + QLatin1Char(']') : address) + QLatin1Char(':') + QString::number(port);
+}
+
 QUrl NTRIPConnectionConfig::url(bool withMountpoint) const
 {
     QUrl url;
     url.setScheme(useTls ? QStringLiteral("https") : QStringLiteral("http"));
-    url.setHost(host);
+    url.setHost(socketHost());
     url.setPort(port);
     url.setPath(QLatin1Char('/') + (withMountpoint ? mountpoint : QString()));
     return url;

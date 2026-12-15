@@ -86,7 +86,7 @@ QString NTRIPHttpSession::open(const NTRIPConnectionConfig& config, std::shared_
     _version = version;
     _config = config;
     _casterVersions = std::move(casterVersions);
-    _endpoint = config.host + QLatin1Char(':') + QString::number(config.port);
+    _endpoint = config.endpoint();
     _connect();
     return {};
 }
@@ -94,18 +94,19 @@ QString NTRIPHttpSession::open(const NTRIPConnectionConfig& config, std::shared_
 void NTRIPHttpSession::_connect()
 {
     const auto port = static_cast<quint16>(_config.port);
-    qCDebug(NTRIPHttpSessionLog) << "connectToHost" << _config.host << ":" << _config.port << "TLS" << _config.useTls;
+    const QString host = _config.socketHost();
+    qCDebug(NTRIPHttpSessionLog) << "connectToHost" << _endpoint << "TLS" << _config.useTls;
     if (!_config.useTls) {
         auto* socket = new QTcpSocket(this);
         _attach(socket);
-        socket->connectToHost(_config.host, port);
+        socket->connectToHost(host, port);
         return;
     }
     auto* socket = new QSslSocket(this);
     // No ALPN: NTRIP 1.0 casters do not speak HTTP/1.1, and a strict ALPN server may reject an unknown protocol.
     socket->setSslConfiguration(QGCNetworkHelper::createSslConfig());
     _attach(socket);
-    socket->connectToHostEncrypted(_config.host, port, _config.host);
+    socket->connectToHostEncrypted(host, port, host.section(QLatin1Char('%'), 0, 0));
 }
 
 void NTRIPHttpSession::_attach(QTcpSocket* socket)

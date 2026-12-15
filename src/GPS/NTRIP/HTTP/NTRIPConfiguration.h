@@ -22,6 +22,10 @@ public:
     bool operator==(const NTRIPConnectionConfig&) const = default;
     [[nodiscard]] QString validationError() const;
     [[nodiscard]] QString streamValidationError() const;
+    /// Host without IPv6 brackets, retaining the local interface for scoped addresses.
+    [[nodiscard]] QString socketHost() const;
+    /// Host and port for display and certificate pins, e.g. [fe80::1%2]:2101.
+    [[nodiscard]] QString endpoint() const;
     /// The caster's HTTP(S) URL, with the mountpoint as its path when @a withMountpoint is set, else "/".
     [[nodiscard]] QUrl url(bool withMountpoint = true) const;
     /// Credentials go to the caster without TLS.

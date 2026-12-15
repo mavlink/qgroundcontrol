@@ -8,6 +8,7 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 
+#include "NTRIPConfiguration.h"
 #include "QGCLoggingCategory.h"
 
 QGC_LOGGING_CATEGORY(NTRIPSettingsLog, "GPS.Settings.NTRIPSettings")
@@ -29,7 +30,25 @@ constexpr QLatin1StringView kCasterPin("pinnedCertificate");
 /// as NTRIPConnectionConfig::endpoint() writes them.
 bool pinNamesCaster(const QString& pin, const NTRIPSavedCaster& caster)
 {
-    return pin.startsWith(caster.host + QLatin1Char(':') + QString::number(caster.port) + QLatin1Char('|'));
+    NTRIPConnectionConfig connection;
+    connection.host = caster.host;
+    connection.port = caster.port;
+    return pin.startsWith(connection.endpoint() + QLatin1Char('|'));
+}
+
+// Older settings wrote IPv6 addresses without brackets. The final colon before the digest separates the port.
+QString pinWithLiteralInBrackets(const QString& pin)
+{
+    const qsizetype digest = pin.lastIndexOf(QLatin1Char('|'));
+    const qsizetype port = digest < 0 ? -1 : pin.lastIndexOf(QLatin1Char(':'), digest);
+    if (port < 0) {
+        return pin;
+    }
+    const QString host = pin.first(port);
+    if (!host.contains(QLatin1Char(':')) || host.startsWith(QLatin1Char('['))) {
+        return pin;
+    }
+    return QLatin1Char('[') + host + QLatin1Char(']') + pin.sliced(port);
 }
 
 bool validSavedCaster(const NTRIPSavedCaster& caster)
@@ -46,6 +65,7 @@ bool validSavedCaster(const NTRIPSavedCaster& caster)
 NTRIPSavedCaster savedCasterAsStored(NTRIPSavedCaster caster)
 {
     caster.name = caster.name.trimmed();
+    caster.pinnedCertificate = pinWithLiteralInBrackets(caster.pinnedCertificate);
     if (!caster.allowSelfSignedCerts || !pinNamesCaster(caster.pinnedCertificate, caster)) {
         caster.pinnedCertificate.clear();
     }
@@ -105,6 +125,8 @@ DECLARE_SETTINGGROUP(NTRIP, "NTRIP")
 {
     (void) connect(ntripSavedCasters(), &Fact::rawValueChanged, this, &NTRIPSettings::_loadSavedCasters);
     _loadSavedCasters();
+    (void) connect(ntripPinnedCertificate(), &Fact::rawValueChanged, this, &NTRIPSettings::_bracketPinnedLiteral);
+    _bracketPinnedLiteral();
 }
 
 bool NTRIPSettings::saveCaster(const NTRIPSavedCaster& caster)
@@ -174,6 +196,14 @@ bool NTRIPSettings::removeSavedCaster(const QString& casterName)
     }
     _storeSavedCasters(casters);
     return true;
+}
+
+void NTRIPSettings::_bracketPinnedLiteral()
+{
+    const QString pin = ntripPinnedCertificate()->rawValue().toString();
+    if (const QString current = pinWithLiteralInBrackets(pin); current != pin) {
+        ntripPinnedCertificate()->setRawValue(current);
+    }
 }
 
 void NTRIPSettings::_loadSavedCasters()

@@ -113,6 +113,7 @@ signals:
 private:
     /// Reads the casters from ntripSavedCasters, dropping the entries that are not valid.
     void _loadSavedCasters();
+    void _bracketPinnedLiteral();
     void _storeSavedCasters(const QList<NTRIPSavedCaster>& casters);
 
     QList<NTRIPSavedCaster> _savedCasters;

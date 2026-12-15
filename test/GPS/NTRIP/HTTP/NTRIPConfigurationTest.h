@@ -9,4 +9,6 @@ class NTRIPConfigurationTest : public UnitTest
 private slots:
     void _validity_data();
     void _validity();
+    void _endpointJoinsHostAndPort_data();
+    void _endpointJoinsHostAndPort();
 };

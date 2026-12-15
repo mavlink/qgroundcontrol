@@ -429,4 +429,37 @@ void NTRIPHttpSessionTest::_retireFromDeliveryDetachesOwner()
     QCOMPARE(ownerCallbacks, 0);
 }
 
+void NTRIPHttpSessionTest::_connectsToAnIPv6Literal_data()
+{
+    QTest::addColumn<QString>("host");
+    QTest::newRow("bare") << QStringLiteral("::1");
+    QTest::newRow("bracketed") << QStringLiteral("[::1]");
+}
+
+void NTRIPHttpSessionTest::_connectsToAnIPv6Literal()
+{
+    ScriptedNTRIPCaster caster(ScriptedNTRIPCaster::Transport::Tcp, ScriptedNTRIPCaster::Certificate::Loopback, QHostAddress::LocalHostIPv6);
+    if (!caster.isListening()) {
+        QSKIP("This host has no IPv6 loopback address");
+    }
+    QFETCH(QString, host);
+    auto config = caster.connectionConfig();
+    config.host = host;
+    QCOMPARE(config.socketHost(), QStringLiteral("::1"));
+    NTRIPHttpSession session;
+    QSignalSpy started(&session, &NTRIPHttpSession::responseStarted);
+    QSignalSpy failed(&session, &NTRIPHttpSession::failed);
+    QVERIFY(session.open(config).isEmpty());
+    auto* connection = caster.waitForConnection();
+    QVERIFY(connection && connection->peer);
+    // The request names the literal in brackets, which keep its port apart from it.
+    const QByteArray request = connection->waitForRequest();
+    QVERIFY2(request.contains("\r\nHost: [::1]:" + QByteArray::number(caster.port()) + "\r\n"), request.constData());
+    const QByteArray response = "ICY 200 OK\r\n\r\n";
+    QCOMPARE(connection->write(response), response.size());
+    QTRY_COMPARE_WITH_TIMEOUT(started.size(), 1, TestTimeout::mediumMs());
+    QVERIFY(failed.isEmpty());
+    session.abort();
+}
+
 UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPHttpSessionTest, TestLabel::Unit)
