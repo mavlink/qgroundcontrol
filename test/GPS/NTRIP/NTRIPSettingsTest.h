@@ -14,6 +14,7 @@ private slots:
     void _savedCasterPriority();
     void _savedCastersSaveAndRemove();
     void _savedCasterBecomesConnection();
+    void _savedCasterRemovedWhileApplying();
     void _savedCasterKeepsItsOwnCertificate_data();
     void _savedCasterKeepsItsOwnCertificate();
     void _malformedCertificatePin_data();

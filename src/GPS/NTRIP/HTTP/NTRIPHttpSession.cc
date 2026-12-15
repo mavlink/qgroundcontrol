@@ -40,7 +40,8 @@ QString NTRIPCasterVersions::saved() const
 void NTRIPCasterVersions::restore(const QString& saved)
 {
     QStringList casters;
-    for (const QString& caster : saved.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts)) {
+    const QStringList endpoints = saved.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    for (const QString& caster : endpoints) {
         const QUrl url(caster);
         if (!url.isValid() || url.host().isEmpty() || url.port() < 1 || !url.userInfo().isEmpty() || url.hasQuery() || url.hasFragment() || url.path() != QStringLiteral("/") ||
             (url.scheme() != QStringLiteral("http") && url.scheme() != QStringLiteral("https"))) {

@@ -71,7 +71,8 @@ NTRIPConfig ntripFromSettings(NTRIPSettings* settings, FactReader& read)
     configuration.failover = read(settings->ntripFailoverEnabled()).toBool();
     // Read to be watched: the settings have parsed the stored list by the time a change reaches this binding.
     (void) read(settings->ntripSavedCasters());
-    for (const NTRIPSavedCaster& saved : settings->savedCasters()) {
+    const auto savedCasters = settings->savedCasters();
+    for (const NTRIPSavedCaster& saved : savedCasters) {
         configuration.savedCasters.append({saved.name, saved.connection()});
     }
     return configuration;

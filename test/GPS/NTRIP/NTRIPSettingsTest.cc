@@ -12,7 +12,8 @@ namespace {
 QStringList casterNames(const NTRIPSettings& settings)
 {
     QStringList names;
-    for (const NTRIPSavedCaster& caster : settings.savedCasters()) {
+    const auto casters = settings.savedCasters();
+    for (const NTRIPSavedCaster& caster : casters) {
         names.append(caster.name);
     }
     return names;
@@ -265,6 +266,17 @@ void NTRIPSettingsTest::_savedCasterBecomesConnection()
     QVERIFY(settings.useSavedCaster(kNorth.name));
     QCOMPARE(enteredCaster(settings, kNorth.name), kNorth);
     QVERIFY(!settings.ntripServerConnectEnabled()->rawValue().toBool());
+}
+
+void NTRIPSettingsTest::_savedCasterRemovedWhileApplying()
+{
+    NTRIPSettings settings;
+    QVERIFY(settings.saveCaster(kNorth));
+    connect(settings.ntripServerHostAddress(), &Fact::rawValueChanged, &settings, [&settings]() { settings.removeSavedCaster(kNorth.name); });
+
+    QVERIFY(settings.useSavedCaster(kNorth.name));
+    QVERIFY(settings.savedCasters().isEmpty());
+    QCOMPARE(enteredCaster(settings, kNorth.name), kNorth);
 }
 
 void NTRIPSettingsTest::_savedCasterKeepsItsOwnCertificate_data()

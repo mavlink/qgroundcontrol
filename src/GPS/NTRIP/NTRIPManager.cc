@@ -566,7 +566,7 @@ QString NTRIPManager::dataUsage() const
         return {};
     }
     // Round down so a stream still under the limit cannot appear to have reached it.
-    const double used = static_cast<double>(_linkBytes / (BYTES_PER_MB / 100)) / 100.0;
+    const double used = static_cast<double>(_hundredthsOfMB(_linkBytes)) / 100.0;
     return tr("%1 of %2 MB").arg(used, 0, 'f', 2).arg(_configuration.dataCapMB);
 }
 
@@ -602,7 +602,7 @@ void NTRIPManager::_onDataReceived(qint64 bytes)
     if (_dataCapReached()) {
         _stopAtDataCap();
         _publish();
-    } else if (_configuration.dataCapMB && previous / (BYTES_PER_MB / 100) != _linkBytes / (BYTES_PER_MB / 100)) {
+    } else if (_configuration.dataCapMB && _hundredthsOfMB(previous) != _hundredthsOfMB(_linkBytes)) {
         _publishUsage();
     }
 }

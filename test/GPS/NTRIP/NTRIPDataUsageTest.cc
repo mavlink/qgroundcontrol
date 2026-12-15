@@ -77,9 +77,11 @@ void NTRIPDataUsageTest::_dataCapEndsTheConnection()
     // What arrives counts whether or not it holds a correction: the limit is on what the link carries.
     receive(stream, MB - 1);
     QCOMPARE(manager.connectionStatus(), Status::Connected);
+    QCOMPARE(manager.dataUsage(), QStringLiteral("0.99 of 1 MB"));
     QCOMPARE(manager.connectionStats()->bytesReceived(), quint64(0));
     _receiveToTheLimit(stream, 1);
     QCOMPARE(manager.connectionStatus(), Status::Error);
+    QCOMPARE(manager.dataUsage(), QStringLiteral("1.00 of 1 MB"));
     QCOMPARE(manager.statusMessage(), kStoppedAtOneMB);
     QVERIFY(!stream || stream->stopCount == 1);
 

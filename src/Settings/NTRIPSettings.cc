@@ -63,9 +63,8 @@ NTRIPSavedCaster savedCasterAsStored(NTRIPSavedCaster caster)
 }
 
 /// The caster a saved entry holds; empty for an entry that is not a valid caster.
-std::optional<NTRIPSavedCaster> savedCasterFromJson(const QJsonValue& entry)
+std::optional<NTRIPSavedCaster> savedCasterFromJson(const QJsonObject& object)
 {
-    const QJsonObject object = entry.toObject();
     const QJsonValue name = object.value(kCasterName);
     const QJsonValue host = object.value(kCasterHost);
     const QJsonValue port = object.value(kCasterPort);
@@ -162,12 +161,13 @@ bool NTRIPSettings::saveConnectionAsCaster(const QString& casterName)
 
 bool NTRIPSettings::useSavedCaster(const QString& casterName)
 {
-    const auto saved = std::ranges::find(std::as_const(_savedCasters), casterName, &NTRIPSavedCaster::name);
-    if (saved == _savedCasters.cend() || ntripServerConnectEnabled()->rawValue().toBool()) {
+    // Keep a snapshot because a connection Fact observer can remove the selected caster.
+    const auto casters = savedCasters();
+    const auto saved = std::ranges::find(casters, casterName, &NTRIPSavedCaster::name);
+    if (saved == casters.cend() || ntripServerConnectEnabled()->rawValue().toBool()) {
         return false;
     }
-    // A copy: an observer of the connection Facts may change the casters.
-    const NTRIPSavedCaster caster = *saved;
+    const NTRIPSavedCaster& caster = *saved;
     QString pin;
     if (caster.allowSelfSignedCerts) {
         const QString trusted = ntripPinnedCertificate()->rawValue().toString();
@@ -233,8 +233,8 @@ void NTRIPSettings::_loadSavedCasters()
     const QJsonDocument document = QJsonDocument::fromJson(saved.toUtf8());
     const QJsonArray entries = document.array();
     QList<NTRIPSavedCaster> casters;
-    for (const QJsonValue& entry : entries) {
-        const std::optional<NTRIPSavedCaster> caster = savedCasterFromJson(entry);
+    for (const auto& entry : entries) {
+        const std::optional<NTRIPSavedCaster> caster = savedCasterFromJson(entry.toObject());
         if (caster && casters.size() < MaxSavedCasters && std::ranges::find(casters, caster->name, &NTRIPSavedCaster::name) == casters.cend()) {
             casters.append(*caster);
         }
@@ -247,7 +247,7 @@ void NTRIPSettings::_loadSavedCasters()
                                     << static_cast<int>(MaxSavedCasters);
     }
     if (casters != _savedCasters) {
-        _savedCasters = casters;
+        _savedCasters = std::move(casters);
         emit savedCastersChanged();
     }
 }

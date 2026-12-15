@@ -270,6 +270,7 @@ private:
     bool _deferReconnect();
     void _resumeReconnect();
     static constexpr quint64 BYTES_PER_MB = 1'000'000;
+    static constexpr quint64 _hundredthsOfMB(quint64 bytes) { return bytes / (BYTES_PER_MB / 100); }
     bool _dataCapReached() const;
     void _stopAtDataCap();
     void _onDataReceived(qint64 bytes);
