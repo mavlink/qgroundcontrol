@@ -78,6 +78,8 @@ public:
     /// otherwise replaced by the one saved with the caster, or cleared: the certificate of the caster used before
     /// never goes on to another.
     Q_INVOKABLE bool useSavedCaster(const QString& casterName);
+    /// Moves a named profile to a zero-based position in the failover order.
+    Q_INVOKABLE bool moveSavedCaster(const QString& casterName, int destination);
     /// Returns false when no caster has that name.
     Q_INVOKABLE bool removeSavedCaster(const QString& casterName);
 

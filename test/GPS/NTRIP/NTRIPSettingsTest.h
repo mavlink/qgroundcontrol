@@ -11,6 +11,7 @@ class NTRIPSettingsTest : public UnitTest
 private slots:
     void _savedCastersLoad_data();
     void _savedCastersLoad();
+    void _savedCasterPriority();
     void _savedCastersSaveAndRemove();
     void _savedCasterBecomesConnection();
     void _savedCasterKeepsItsOwnCertificate_data();

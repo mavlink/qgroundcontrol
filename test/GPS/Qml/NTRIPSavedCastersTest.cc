@@ -6,6 +6,8 @@
 
 #include "Fact.h"
 #include "Fixtures/RAIIFixtures.h"
+#include "GPSSettingsBindings.h"
+#include "NTRIPManager.h"
 #include "NTRIPSettings.h"
 #include "SettingsManager.h"
 #include "Support/GPSQmlTestHelpers.h"
@@ -97,6 +99,12 @@ void NTRIPSavedCastersTest::_savesAndUsesTheEnteredCaster()
     QCOMPARE(settings->ntripPassword()->rawValue().toString(), field.password);
 
     QVERIFY(press(group, "ntripSavedCasterDelete"));
+    QCOMPARE(settings->savedCasters().size(), 1);
+    QVERIFY(press(group, "ntripSavedCasterCancel"));
+    QVERIFY(!shown(group, "ntripSavedCasterConfirm"));
+    QCOMPARE(settings->savedCasters().first(), field);
+    QVERIFY(press(group, "ntripSavedCasterDelete"));
+    QVERIFY(press(group, "ntripSavedCasterConfirm"));
     QVERIFY(settings->savedCasters().isEmpty());
     QVERIFY(!shown(group, "ntripSavedCasterPicker"));
     // Deleting a saved caster leaves the one that is entered.
@@ -166,9 +174,97 @@ void NTRIPSavedCastersTest::_saveSaysWhenItCannot()
     QCOMPARE(settings->savedCasters().size(), NTRIPSettings::MaxSavedCasters);
     QVERIFY(shown(group, "ntripSavedCasterSaveFailed"));
     QVERIFY(press(group, "ntripSavedCasterDelete"));
+    QVERIFY(press(group, "ntripSavedCasterConfirm"));
     QVERIFY(!shown(group, "ntripSavedCasterSaveFailed"));
     QVERIFY(press(group, "ntripSavedCasterSave"));
     QCOMPARE(settings->savedCasters().constLast().name, QStringLiteral("One more"));
+}
+
+void NTRIPSavedCastersTest::_confirmReplacement()
+{
+    EnteredCaster entered;
+    auto* settings = entered.settings;
+    QVERIFY(settings->saveConnectionAsCaster(QStringLiteral("North")));
+    settings->ntripPassword()->setRawValue(QStringLiteral("updated"));
+    GPSTest::QmlWindowFixture window(640, 800);
+    GPSTest::QmlEngine engine;
+    const auto group = createGroup(engine, window);
+    QVERIFY2(group, qPrintable(engine.lastError()));
+    QVERIFY(window.show());
+    auto* name = part(group, "ntripSavedCasterName");
+    QVERIFY(name && name->setProperty("text", QStringLiteral(" North ")));
+    QVERIFY(press(group, "ntripSavedCasterSave"));
+    QCOMPARE(settings->savedCasters().first().password, QStringLiteral("field-secret"));
+    QVERIFY(press(group, "ntripSavedCasterCancel"));
+    QVERIFY(!press(group, "ntripSavedCasterConfirm"));
+    QVERIFY(press(group, "ntripSavedCasterSave"));
+    QVERIFY(name->setProperty("text", QStringLiteral("North")));
+    QVERIFY(!press(group, "ntripSavedCasterConfirm"));
+    QVERIFY(press(group, "ntripSavedCasterSave"));
+    QCOMPARE(settings->savedCasters().first().password, QStringLiteral("field-secret"));
+    QVERIFY(press(group, "ntripSavedCasterConfirm"));
+    QCOMPARE(settings->savedCasters().size(), 1);
+    QCOMPARE(settings->savedCasters().first().password, QStringLiteral("updated"));
+    QVERIFY(!shown(group, "ntripSavedCasterConfirm"));
+}
+
+void NTRIPSavedCastersTest::_priorityAndEligibility()
+{
+    EnteredCaster entered;
+    auto* settings = entered.settings;
+    settings->ntripFailoverEnabled()->setRawValue(true);
+    QVERIFY(settings->saveConnectionAsCaster(QStringLiteral("Primary")));
+    NTRIPManager manager;
+    GPSSettingsBindings::bindNtrip(settings, &manager);
+    GPSTest::QmlWindowFixture window(640, 800);
+    GPSTest::QmlEngine engine;
+    const auto group = createGroup(engine, window);
+    QVERIFY2(group, qPrintable(engine.lastError()));
+    QVERIFY(group->setProperty("ntripManager", QVariant::fromValue(&manager)));
+    QVERIFY(window.show());
+    auto* picker = part(group, "ntripSavedCasterPicker");
+    auto* issue = part(group, "ntripSavedCasterIssue");
+    QVERIFY(issue && picker);
+    QVERIFY(shown(group, "ntripNoBackup"));
+    QVERIFY(issue->isVisible());
+    QVERIFY(issue->property("text").toString().contains(QStringLiteral("primary")));
+    QVERIFY(!shown(group, "ntripSavedCasterDown"));
+
+    auto backup = settings->savedCasters().first();
+    backup.name = QStringLiteral("Backup");
+    backup.host = QStringLiteral("backup.example.com");
+    backup.mountpoint.clear();
+    QVERIFY(settings->saveCaster(backup));
+    QVERIFY(picker->setProperty("currentIndex", 1));
+    QVERIFY(issue->property("text").toString().contains(QStringLiteral("mountpoint")));
+    backup.mountpoint = QStringLiteral("BACKUP");
+    backup.useTls = true;
+    backup.allowSelfSignedCerts = true;
+    QVERIFY(settings->saveCaster(backup));
+    QVERIFY(picker->setProperty("currentIndex", 1));
+    QVERIFY(issue->property("text").toString().contains(QStringLiteral("certificate")));
+    QVERIFY(!issue->property("text").toString().contains(backup.password));
+    backup.pinnedCertificate = QStringLiteral("backup.example.com:2101|") + QString(64, u'a');
+    QVERIFY(settings->saveCaster(backup));
+    QVERIFY(picker->setProperty("currentIndex", 1));
+    QVERIFY(!issue->isVisible());
+    QVERIFY(!shown(group, "ntripNoBackup"));
+
+    QVERIFY(!press(group, "ntripSavedCasterDown"));
+    QVERIFY(press(group, "ntripSavedCasterUp"));
+    QCOMPARE(picker->property("currentText").toString(), backup.name);
+    QCOMPARE(manager.configuration().savedCasters.first().name, backup.name);
+    QVERIFY(!press(group, "ntripSavedCasterUp"));
+    QVERIFY(press(group, "ntripSavedCasterDown"));
+    QCOMPARE(picker->property("currentText").toString(), backup.name);
+    QCOMPARE(settings->savedCasters().last(), backup);
+    QVERIFY(press(group, "ntripSavedCasterDelete"));
+    QVERIFY(picker->setProperty("currentIndex", 0));
+    QVERIFY(!press(group, "ntripSavedCasterConfirm"));
+    QCOMPARE(settings->savedCasters().size(), 2);
+    QVERIFY(issue->isVisible());
+    settings->ntripFailoverEnabled()->setRawValue(false);
+    QVERIFY(!issue->isVisible());
 }
 
 void NTRIPSavedCastersTest::_failoverSwitchSetsTheSetting()

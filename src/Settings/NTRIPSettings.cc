@@ -188,6 +188,24 @@ bool NTRIPSettings::useSavedCaster(const QString& casterName)
     return true;
 }
 
+bool NTRIPSettings::moveSavedCaster(const QString& casterName, int destination)
+{
+    if (destination < 0 || destination >= _savedCasters.size()) {
+        return false;
+    }
+    const auto found = std::ranges::find(std::as_const(_savedCasters), casterName, &NTRIPSavedCaster::name);
+    if (found == _savedCasters.cend()) {
+        return false;
+    }
+    const qsizetype source = std::distance(_savedCasters.cbegin(), found);
+    if (source != destination) {
+        QList<NTRIPSavedCaster> casters = _savedCasters;
+        casters.move(source, destination);
+        _storeSavedCasters(casters);
+    }
+    return true;
+}
+
 bool NTRIPSettings::removeSavedCaster(const QString& casterName)
 {
     QList<NTRIPSavedCaster> casters = _savedCasters;

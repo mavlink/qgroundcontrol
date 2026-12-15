@@ -12,5 +12,7 @@ private slots:
     void _savesAndUsesTheEnteredCaster();
     void _usingWaitsForADisconnect();
     void _saveSaysWhenItCannot();
+    void _confirmReplacement();
+    void _priorityAndEligibility();
     void _failoverSwitchSetsTheSetting();
 };

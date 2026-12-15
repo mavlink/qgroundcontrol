@@ -97,12 +97,15 @@ If the stream previously delivered corrections, QGC retries it in case it is tem
 ## Saved casters
 
 Enter a server and mount point, give the profile a name, and select **Save Caster**.
-QGC stores up to 20 profiles in the order you first saved them. Reusing a name updates the profile in place.
+QGC stores up to 20 profiles. Select **Move Up** or **Move Down** to change the order in which QGC tries them.
+Reusing a name prompts you to **Confirm Replace** before updating the profile and its credentials in place.
 Profiles include the username, password, TLS options, and any certificate pin for that server and port.
 Protect your local settings and backups accordingly.
 
 Disconnect before selecting **Use Caster** to copy a profile into the server and mount point fields.
-**Delete Caster** removes the profile and leaves the current fields unchanged.
+Select **Delete Caster** and then **Confirm Delete** to remove a profile. The current server fields stay unchanged.
+Reordering profiles or editing a different profile keeps the current backup connected.
+Replacing or deleting the active backup returns QGC to the primary caster.
 
 Enable **Fall back to saved casters** to try the next profile after three consecutive temporary failures without a valid correction.
 QGC tries saved profiles in order, then returns to the primary caster. It stays on a working backup and displays its name and mount point.
@@ -112,7 +115,9 @@ When a caster asks QGC to wait before retrying, QGC remembers that delay for up 
 The delay applies to all profiles that share the same host, port, and TLS mode, including other mount points.
 QGC can try another available caster during the wait. If all eligible casters are waiting, QGC waits for the earliest retry time.
 
-QGC skips incomplete profiles and profiles that allow a self-signed certificate without a saved pin.
+With failover enabled, select a saved profile to see why QGC would skip it.
+The panel also warns when no backup is available.
+QGC skips profiles that match the primary connection, incomplete profiles, and profiles that allow a self-signed certificate without a saved pin.
 To use such a caster as a backup, connect to it first and save the profile again after trusting its certificate.
 If the primary caster rejects your login, QGC stops so you can correct it. QGC skips a backup that rejects your login until you update that profile or reconnect.
 

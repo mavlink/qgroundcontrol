@@ -157,6 +157,29 @@ void NTRIPSettingsTest::_savedCastersLoad()
         whole ? savedCaster(names.first(), host, 2101, QStringLiteral("MOUNT"), QStringLiteral("user"), QStringLiteral("secret"), true) : savedCaster(names.first(), host, 2101));
 }
 
+void NTRIPSettingsTest::_savedCasterPriority()
+{
+    NTRIPSettings settings;
+    auto north = kNorth;
+    north.pinnedCertificate = pinFor(north.host, north.port);
+    const auto south = savedCaster(QStringLiteral("South"), QStringLiteral("192.0.2.7"), 80);
+    QVERIFY(settings.saveCaster(north));
+    QVERIFY(settings.saveCaster(south));
+    QSignalSpy changed(&settings, &NTRIPSettings::savedCastersChanged);
+    QVERIFY(!settings.moveSavedCaster(north.name, -1));
+    QVERIFY(!settings.moveSavedCaster(north.name, 2));
+    QVERIFY(!settings.moveSavedCaster(QStringLiteral("Missing"), 1));
+    QVERIFY(settings.moveSavedCaster(north.name, 0));
+    QVERIFY(changed.isEmpty());
+    QVERIFY(settings.moveSavedCaster(north.name, 1));
+    QCOMPARE(changed.size(), 1);
+    NTRIPSettings restored;
+    restored.ntripSavedCasters()->setRawValue(settings.ntripSavedCasters()->rawValue());
+    QCOMPARE(restored.savedCasters(), (QList<NTRIPSavedCaster>{south, north}));
+    QVERIFY(restored.moveSavedCaster(north.name, 0));
+    QCOMPARE(restored.savedCasters(), (QList<NTRIPSavedCaster>{north, south}));
+}
+
 void NTRIPSettingsTest::_savedCastersSaveAndRemove()
 {
     NTRIPSettings settings;
