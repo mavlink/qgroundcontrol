@@ -54,9 +54,19 @@ std::chrono::milliseconds retryAfter(const QHttpHeaders& headers, const QDateTim
     return std::chrono::milliseconds{std::clamp(utcNow.msecsTo(*deadline), qint64(0), maxMs)};
 }
 
+// The IPv6 zone selects a local interface and must stay out of the HTTP request.
+QByteArray hostField(QUrl url)
+{
+    const QString host = url.host();
+    if (const qsizetype zone = host.indexOf(QLatin1Char('%')); zone >= 0) {
+        url.setHost(host.first(zone));
+    }
+    return url.authority(QUrl::FullyEncoded).toLatin1();
+}
+
 }  // namespace
 
-NTRIPHttpRequest NTRIPHttpRequest::build(const NTRIPConnectionConfig& config, NTRIPHttpPurpose purpose)
+NTRIPHttpRequest NTRIPHttpRequest::build(const NTRIPConnectionConfig& config, NTRIPHttpPurpose purpose, NTRIPVersion version)
 {
     NTRIPHttpRequest result;
     result.error = purpose == NTRIPHttpPurpose::Corrections ? config.streamValidationError() : config.validationError();
@@ -72,8 +82,14 @@ NTRIPHttpRequest NTRIPHttpRequest::build(const NTRIPConnectionConfig& config, NT
 
     // Some legacy casters match these header spellings case-sensitively. The fully encoded URL parts and the
     // Base64 credentials are always valid field values.
-    result.bytes = "GET " + url.path(QUrl::FullyEncoded).toLatin1() + " HTTP/1.1\r\n" + "Host: " + url.authority(QUrl::FullyEncoded).toLatin1() + "\r\n" +
-        "Ntrip-Version: Ntrip/2.0\r\nUser-Agent: NTRIP " + QGCNetworkHelper::defaultUserAgent().toLatin1() + "\r\n";
+    result.bytes = "GET " + url.path(QUrl::FullyEncoded).toLatin1();
+    if (version == NTRIPVersion::Version1) {
+        // The request of RTKLIB's client (reqntrip_c): its caster up to 2.4.3 b33 takes no other request line.
+        result.bytes += " HTTP/1.0\r\n";
+    } else {
+        result.bytes += " HTTP/1.1\r\nHost: " + hostField(url) + "\r\nNtrip-Version: Ntrip/2.0\r\n";
+    }
+    result.bytes += "User-Agent: NTRIP " + QGCNetworkHelper::defaultUserAgent().toLatin1() + "\r\n";
     if (!config.username.isEmpty() || !config.password.isEmpty()) {
         result.bytes += "Authorization: Basic " + QGCNetworkHelper::createBasicAuthCredentials(config.username, config.password).toLatin1() + "\r\n";
     }
@@ -377,6 +393,11 @@ NTRIPHttpDecoder::Result NTRIPHttpDecoder::finish()
     Result result;
     if (_pendingFailure) {
         _finishError(result);
+    } else if (_purpose == NTRIPHttpPurpose::SourceTable && _state == State::IcyHeaders && _headers.isEmpty() && _line.startsWith("STR;")) {
+        // A legacy response may consist of just the status line and a single row without a trailing newline.
+        result.body = std::exchange(_line, {});
+        _state = State::Complete;
+        result.complete = true;
     } else if ((_state == State::Identity && !_contentLength) || (_state == State::IcyHeaders && _line.isEmpty() && _headers.isEmpty()) || _state == State::Complete) {
         _state = State::Complete;
         result.complete = true;

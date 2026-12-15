@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <memory>
 
 #include <QtCore/QPointer>
 #include <QtCore/QString>
@@ -11,6 +12,7 @@
 #include "ScheduledTask.h"
 
 class NTRIPHttpSession;
+class NTRIPCasterVersions;
 class RuntimeScheduler;
 
 class NTRIPHttpTransport : public NTRIPTransport
@@ -23,7 +25,8 @@ public:
     static constexpr std::chrono::minutes FIRST_DATA_TIMEOUT{2};
     static constexpr std::chrono::milliseconds DATA_WATCHDOG{30000};
 
-    explicit NTRIPHttpTransport(const NTRIPConnectionConfig& config, QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr);
+    explicit NTRIPHttpTransport(const NTRIPConnectionConfig& config, QObject* parent = nullptr, RuntimeScheduler* scheduler = nullptr,
+                                std::shared_ptr<NTRIPCasterVersions> casterVersions = {});
     ~NTRIPHttpTransport() override;
 
     void start() override;
@@ -48,6 +51,7 @@ private:
 
     QPointer<NTRIPHttpSession> _session;
     RuntimeScheduler* const _scheduler;
+    const std::shared_ptr<NTRIPCasterVersions> _casterVersions;
     ScheduledTask _connectTimeoutTask;
     ScheduledTask _dataWatchdogTask;
 

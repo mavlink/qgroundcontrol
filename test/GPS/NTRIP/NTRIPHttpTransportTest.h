@@ -32,6 +32,7 @@ private slots:
     void _writeAdmissionFailure_data();
     void _writeAdmissionFailure();
     void _handshakeTimeoutClosesSocket();
+    void _reportsEverythingTheCasterSends();
     void _remoteCloseEmitsSingleError();
     void _socketTermination_data();
     void _socketTermination();

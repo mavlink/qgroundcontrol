@@ -4,6 +4,7 @@
 #include <memory>
 
 #include <QtCore/QAbstractItemModel>
+#include <QtCore/QCoreApplication>
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtNetwork/QAbstractSocket>
@@ -26,6 +27,10 @@ static const QString kValidTable = QStringLiteral(
     "SOURCETABLE 200 OK\r\n"
     "STR;MP1;Id1;RTCM 3.2;details;2;GPS;NET;USA;40.0;-74.0;0;1;gen;none;B;N;4800;misc\r\n"
     "ENDSOURCETABLE\r\n");
+
+static const QByteArray kLongerLineTable =
+    "STR;BASE1;Rooftop antenna\r\nENDSOURCETABLES;not the end\r\n"
+    "STR;BASE2;Field station\r\nENDSOURCETABLE\r\nSTR;AFTER;Ignored\r\n";
 
 namespace {
 
@@ -89,16 +94,66 @@ void NTRIPSourceTableControllerTest::_fetchWarnsForPlaintextCredentials()
     QCOMPARE(warnings.count(), 2);
 }
 
-void NTRIPSourceTableControllerTest::_fetchAbortsOversizedSourceTable()
+void NTRIPSourceTableControllerTest::_sourceTableSizeLimit_data()
 {
+    QTest::addColumn<int>("offset");
+    QTest::newRow("below") << -1;
+    QTest::newRow("exact") << 0;
+    QTest::newRow("above") << 1;
+}
+
+void NTRIPSourceTableControllerTest::_sourceTableSizeLimit()
+{
+    using Status = NTRIPSourceTableController::FetchStatus;
+    QFETCH(int, offset);
     ScriptedNTRIPCaster caster;
     QVERIFY(caster.isListening());
     NTRIPSourceTableController ctrl;
     ctrl.fetch(caster.connectionConfig());
-    QVERIFY(caster.serveSourceTable(QString(9 * 1024 * 1024, QLatin1Char('X'))));
+    const QString suffix = QStringLiteral("\r\nSTR;ONE;Station\r\nENDSOURCETABLE\n");
+    const auto size = NTRIPSourceTableController::MAX_SOURCE_TABLE_BYTES + offset;
+    QVERIFY(caster.serveSourceTable(QString(size - suffix.size(), u'X') + suffix));
+    QTRY_VERIFY_WITH_TIMEOUT(ctrl.fetchStatus() != Status::InProgress, TestTimeout::mediumMs());
+    QCOMPARE(ctrl.fetchStatus(), offset > 0 ? Status::Error : Status::Success);
+    QCOMPARE(ctrl.fetchError().contains(QStringLiteral("too large")), offset > 0);
+    QCOMPARE(ctrl.mountpointCount(), offset > 0 ? 0 : 1);
+}
 
-    QCOMPARE_TRUE_WAIT(ctrl.fetchStatus(), NTRIPSourceTableController::FetchStatus::Error, TestTimeout::mediumMs());
-    QVERIFY(ctrl.fetchError().contains(QStringLiteral("too large")));
+void NTRIPSourceTableControllerTest::_casterChangedDuringModelReset_data()
+{
+    QTest::addColumn<bool>("refetch");
+    QTest::newRow("clear") << false;
+    QTest::newRow("replace") << true;
+}
+
+void NTRIPSourceTableControllerTest::_casterChangedDuringModelReset()
+{
+    using Status = NTRIPSourceTableController::FetchStatus;
+    QFETCH(bool, refetch);
+    ScriptedNTRIPCaster original;
+    ScriptedNTRIPCaster replacement;
+    NTRIPSourceTableController ctrl;
+    bool changed = false;
+    connect(&ctrl, &NTRIPSourceTableController::mountpointCountChanged, &ctrl, [&]() {
+        if (!changed && ctrl.mountpointCount() > 0) {
+            changed = true;
+            ctrl.clearIfCasterChanged(replacement.connectionConfig());
+            if (refetch) {
+                ctrl.fetch(replacement.connectionConfig());
+            }
+        }
+    });
+    ctrl.fetch(original.connectionConfig());
+    QVERIFY(original.serveSourceTable(kValidTable));
+    QTRY_VERIFY_WITH_TIMEOUT(changed, TestTimeout::mediumMs());
+    QCOMPARE(ctrl.fetchStatus(), refetch ? Status::InProgress : Status::Idle);
+    QVERIFY(ctrl.fetchError().isEmpty());
+    QCOMPARE(ctrl.mountpointCount(), 0);
+    if (refetch) {
+        QVERIFY(replacement.serveSourceTable(kValidTable));
+        QTRY_COMPARE_WITH_TIMEOUT(ctrl.fetchStatus(), Status::Success, TestTimeout::mediumMs());
+        QCOMPARE(ctrl.mountpointCount(), 1);
+    }
 }
 
 void NTRIPSourceTableControllerTest::_fetchErrorInvalidatesCache()
@@ -117,7 +172,12 @@ void NTRIPSourceTableControllerTest::_fetchErrorInvalidatesCache()
     // A failed refresh discards the cached table, so the next fetch asks the caster again.
     QVERIFY(scheduler.advanceBy(NTRIPSourceTableController::CACHE_TTL + std::chrono::milliseconds(1)));
     ctrl.fetch(config);
-    QVERIFY(caster.dropNextRequest());
+    expectLogMessage("GPS.NTRIP.NTRIPHttpSession", QtWarningMsg, repeatedInVersion1());
+    auto* retry = caster.waitForVersion1Request();
+    QVERIFY(retry);
+    verifyExpectedLogMessage();
+    QCOMPARE(caster.requestLines().last(), QByteArray("GET / HTTP/1.0"));
+    retry->disconnectFromHost();
     QTRY_COMPARE_WITH_TIMEOUT(ctrl.fetchStatus(), NTRIPSourceTableController::FetchStatus::Error, TestTimeout::mediumMs());
     QCOMPARE(ctrl.mountpointModel()->rowCount(), 0);
 
@@ -264,10 +324,171 @@ void NTRIPSourceTableControllerTest::_sourceTableSuccessAndCache()
 
     auto invalid = configuration;
     invalid.mountpoint = QStringLiteral("invalid\r\nmount");
+    // Browsing requests the root, even when replacing an invalid mountpoint.
+    controller.fetch(invalid);
+    QCOMPARE(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success);
+    QCOMPARE(controller.mountpointModel()->rowCount(), 2);
+    invalid.host.clear();
     controller.fetch(invalid);
     QCOMPARE(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Error);
     QVERIFY(!controller._cacheStoredAtUs.has_value());
     QCOMPARE(controller.mountpointModel()->rowCount(), 0);
+}
+
+void NTRIPSourceTableControllerTest::_tableWithoutMountpoints_data()
+{
+    QTest::addColumn<QString>("table");
+    QTest::newRow("empty") << QStringLiteral("ENDSOURCETABLE\r\n");
+    QTest::newRow("empty-without-line-ending") << QStringLiteral("ENDSOURCETABLE");
+    QTest::newRow("no-stream-records") << QStringLiteral("CAS;caster.example.com;2101;desc;op;0;USA;0;0;0;0;0;0;misc\r\nENDSOURCETABLE\r\n");
+    QTest::newRow("unnamed-stream") << QStringLiteral("STR;;Rooftop antenna;RTCM 3.2\r\nENDSOURCETABLE\r\n");
+}
+
+void NTRIPSourceTableControllerTest::_tableWithoutMountpoints()
+{
+    QFETCH(QString, table);
+    ScriptedNTRIPCaster caster;
+    QVERIFY(caster.isListening());
+    NTRIPSourceTableController controller;
+    controller.fetch(caster.connectionConfig(QString()));
+    QVERIFY(caster.serveSourceTable(table));
+    QTRY_VERIFY_WITH_TIMEOUT(controller.fetchStatus() != NTRIPSourceTableController::FetchStatus::InProgress, TestTimeout::mediumMs());
+    // An empty list alone would look like a fetch that never happened.
+    QCOMPARE(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Error);
+    QCOMPARE(controller.fetchError(), NTRIPSourceTableController::tr("The caster's source table lists no mountpoints"));
+    QCOMPARE(controller.mountpointModel()->rowCount(), 0);
+}
+
+void NTRIPSourceTableControllerTest::_tableWithoutTerminator_data()
+{
+    // What the caster sends, and whether it then closes the connection.
+    QTest::addColumn<QByteArray>("response");
+    QTest::addColumn<bool>("close");
+    // The error reported; none when the table is listed.
+    QTest::addColumn<QString>("error");
+    QTest::addColumn<int>("mountpoints");
+    // RTKLIB's caster up to 2.4.3 b33 sends its operator's table file as it is, often without ENDSOURCETABLE.
+    const QByteArray table = "STR;BASE1;Rooftop antenna\r\nSTR;BASE2;Field station\r\n";
+    const QByteArray length = "Content-Length: " + QByteArray::number(table.size()) + "\r\n";
+    const QByteArray rtklibHeaders = "SOURCETABLE 200 OK\r\nServer: RTKLIB 2.4.3 b33\r\nConnection: close\r\nContent-Type: text/plain\r\n";
+    const QString listed;
+    QTest::newRow("content-length") << rtklibHeaders + length + "\r\n" + table << false << listed << 2;
+    QTest::newRow("content-length-and-close") << rtklibHeaders + length + "\r\n" + table << true << listed << 2;
+    QTest::newRow("close") << "SOURCETABLE 200 OK\r\n" + table << true << listed << 2;
+    // Neither a header field nor a line ending: the close ends the only line of the answer.
+    QTest::newRow("close-after-unterminated-row") << QByteArray("SOURCETABLE 200 OK\r\nSTR;BASE1;Rooftop antenna") << true << listed << 1;
+    QTest::newRow("chunked") << okChunkedResponse(table) << false << listed << 2;
+    // A table that stops before its announced length or its last chunk may lack rows.
+    QTest::newRow("cut-off-before-content-length") << rtklibHeaders + length + "\r\n" + table.first(table.size() / 2) << true
+                                                   << QCoreApplication::translate("NTRIPHttpTransport", "Caster closed the connection mid-transfer") << 0;
+    QTest::newRow("cut-off-before-last-chunk") << okChunkedResponse(table, false) << true
+                                               << QCoreApplication::translate("NTRIPHttpTransport", "Caster closed the connection mid-transfer") << 0;
+    QTest::newRow("not-a-table") << okResponse("<html><body>It works!</body></html>") << false << NTRIPSourceTableController::tr("Response does not contain a valid source table")
+                                 << 0;
+}
+
+void NTRIPSourceTableControllerTest::_tableWithoutTerminator()
+{
+    QFETCH(QByteArray, response);
+    QFETCH(bool, close);
+    QFETCH(QString, error);
+    QFETCH(int, mountpoints);
+    ScriptedNTRIPCaster caster;
+    QVERIFY(caster.isListening());
+    NTRIPSourceTableController controller;
+    controller.fetch(caster.connectionConfig(QString()));
+    auto* connection = caster.waitForConnection();
+    QVERIFY(connection && connection->peer);
+    QVERIFY(connection->waitForRequest().startsWith("GET / HTTP/1.1"));
+    QCOMPARE(connection->write(response), response.size());
+    if (close) {
+        connection->disconnectFromHost();
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(controller.fetchStatus() != NTRIPSourceTableController::FetchStatus::InProgress, TestTimeout::mediumMs());
+    QCOMPARE(controller.fetchError(), error);
+    QCOMPARE(controller.fetchStatus(), error.isEmpty() ? NTRIPSourceTableController::FetchStatus::Success : NTRIPSourceTableController::FetchStatus::Error);
+    QCOMPARE(controller.mountpointModel()->rowCount(), mountpoints);
+}
+
+void NTRIPSourceTableControllerTest::_terminatorIsAWholeLine_data()
+{
+    // Where the caster's answer is split in two; nowhere when negative.
+    QTest::addColumn<int>("split");
+    const int word = static_cast<int>(kLongerLineTable.indexOf("ENDSOURCETABLES") + qstrlen("ENDSOURCETABLE"));
+    QTest::newRow("whole") << -1;
+    QTest::newRow("after-the-word") << word;
+    QTest::newRow("after-the-next-byte") << word + 1;
+    QTest::newRow("inside-the-word") << word - 3;
+}
+
+void NTRIPSourceTableControllerTest::_terminatorIsAWholeLine()
+{
+    QFETCH(int, split);
+    ScriptedNTRIPCaster caster;
+    QVERIFY(caster.isListening());
+    NTRIPSourceTableController controller;
+    controller.fetch(caster.connectionConfig(QString()));
+    auto* connection = caster.waitForConnection();
+    QVERIFY(connection && connection->peer);
+    QVERIFY(connection->waitForRequest().startsWith("GET / HTTP/1.1"));
+    const QByteArray response = "HTTP/1.1 200 OK\r\n\r\n" + kLongerLineTable;
+    const qsizetype bodyStart = response.size() - kLongerLineTable.size();
+    if (split >= 0) {
+        // The controller reads the first part before the caster sends the second.
+        qsizetype received = 0;
+        // The count is this block's, and so is the connection: the rest of the answer arrives after it.
+        QObject counting;
+        connect(activeSession(controller).data(), &NTRIPHttpSession::bodyReceived, &counting, [&received](const QByteArray& body) { received += body.size(); });
+        QCOMPARE(connection->write(response.first(bodyStart + split)), bodyStart + split);
+        QTRY_COMPARE_WITH_TIMEOUT(received, qsizetype(split), TestTimeout::mediumMs());
+        connection->write(response.sliced(bodyStart + split));
+    } else {
+        QCOMPARE(connection->write(response), response.size());
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(controller.fetchStatus() != NTRIPSourceTableController::FetchStatus::InProgress, TestTimeout::mediumMs());
+    // A line that only starts with the terminator does not end the table, wherever the answer is split: both
+    // mountpoints are listed.
+    QCOMPARE(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success);
+    QCOMPARE(controller.mountpointModel()->rowCount(), 2);
+}
+
+void NTRIPSourceTableControllerTest::_terminatorWithoutLineEnding_data()
+{
+    // Whether the caster closes the connection after its table.
+    QTest::addColumn<bool>("close");
+    QTest::newRow("close") << true;
+    QTest::newRow("silence") << false;
+}
+
+void NTRIPSourceTableControllerTest::_terminatorWithoutLineEnding()
+{
+    QFETCH(bool, close);
+    ScriptedNTRIPCaster caster;
+    QVERIFY(caster.isListening());
+    ManualScheduler scheduler;
+    NTRIPSourceTableController controller(nullptr, &scheduler);
+    controller.fetch(caster.connectionConfig(QString()));
+    auto* connection = caster.waitForConnection();
+    QVERIFY(connection && connection->peer);
+    QVERIFY(connection->waitForRequest().startsWith("GET / HTTP/1.1"));
+    const QByteArray table = "STR;BASE1;Rooftop antenna\r\nENDSOURCETABLE";
+    qsizetype received = 0;
+    connect(activeSession(controller).data(), &NTRIPHttpSession::bodyReceived, this, [&received](const QByteArray& body) { received += body.size(); });
+    const QByteArray response = "HTTP/1.1 200 OK\r\n\r\n" + table;
+    QCOMPARE(connection->write(response), response.size());
+    QTRY_COMPARE_WITH_TIMEOUT(received, table.size(), TestTimeout::mediumMs());
+    // More of the line could follow, so the word alone does not end the table.
+    QCOMPARE(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::InProgress);
+    if (close) {
+        connection->disconnectFromHost();
+        QTRY_VERIFY_WITH_TIMEOUT(controller.fetchStatus() != NTRIPSourceTableController::FetchStatus::InProgress, TestTimeout::mediumMs());
+    } else {
+        // A caster that neither ends the line nor closes has ended its table once the fetch has waited in vain.
+        QVERIFY(scheduler.advanceBy(NTRIPSourceTableController::FETCH_TIMEOUT));
+    }
+    QCOMPARE(controller.fetchError(), QString());
+    QCOMPARE(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success);
+    QCOMPARE(controller.mountpointModel()->rowCount(), 1);
 }
 
 void NTRIPSourceTableControllerTest::_sourceTablePublishesSortedRowsOnce()
@@ -276,7 +497,6 @@ void NTRIPSourceTableControllerTest::_sourceTablePublishesSortedRowsOnce()
     auto* model = controller.mountpointModel();
     QAbstractItemModelTester tester(model, QAbstractItemModelTester::FailureReportingMode::QtTest);
     QSignalSpy resets(model, &QAbstractItemModel::modelReset);
-    QSignalSpy counts(qobject_cast<NTRIPSourceTableSortModel*>(model), &NTRIPSourceTableSortModel::countChanged);
     const auto makeRow = [](const QString& name, const QString& latitude, const QString& longitude) {
         return QStringLiteral("STR;%1;Id;RTCM 3.2;;2;GPS;NET;USA;%2;%3;0;1;gen;none;B;N;4800\r\n").arg(name, latitude, longitude);
     };
@@ -301,9 +521,7 @@ void NTRIPSourceTableControllerTest::_sourceTablePublishesSortedRowsOnce()
     QVERIFY(caster.serveSourceTable(table));
     QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success, TestTimeout::mediumMs());
     QCOMPARE(resets.size(), 1);
-    QCOMPARE(counts.size(), 1);
-    // QML reads the row count through this property.
-    QCOMPARE(model->property("count").toInt(), 5);
+    QCOMPARE(model->rowCount(), 5);
 
     // A cached table reorders for a new position without a reset; equal distances keep caster order.
     controller.fetch(caster.connectionConfig(), QGeoCoordinate(52, 13));
@@ -313,7 +531,6 @@ void NTRIPSourceTableControllerTest::_sourceTablePublishesSortedRowsOnce()
     }
     QCOMPARE(names, (QStringList{QStringLiteral("far"), QStringLiteral("near-a"), QStringLiteral("near-b"), QStringLiteral("unknown-a"), QStringLiteral("unknown-b")}));
     QCOMPARE(resets.size(), 1);
-    QCOMPARE(counts.size(), 1);
 }
 
 void NTRIPSourceTableControllerTest::_v1SourceTable_data()
@@ -526,6 +743,36 @@ void NTRIPSourceTableControllerTest::_fetchNotificationReentry()
     }
     QCOMPARE(controller->fetchStatus(), NTRIPSourceTableController::FetchStatus::Error);
     QVERIFY(!activeSession(*controller));
+}
+
+void NTRIPSourceTableControllerTest::_mountpointFilterNarrowsTheModel()
+{
+    ScriptedNTRIPCaster caster;
+    QVERIFY(caster.isListening());
+    NTRIPSourceTableController controller;
+    QSignalSpy filters(&controller, &NTRIPSourceTableController::mountpointFilterChanged);
+    QSignalSpy counts(&controller, &NTRIPSourceTableController::mountpointCountChanged);
+    controller.fetch(caster.connectionConfig());
+    QVERIFY(caster.serveSourceTable(QStringLiteral("STR;BASE1;Rooftop antenna\r\nSTR;BASE2;Field station\r\nENDSOURCETABLE\r\n")));
+    QTRY_COMPARE_WITH_TIMEOUT(controller.fetchStatus(), NTRIPSourceTableController::FetchStatus::Success, TestTimeout::mediumMs());
+    QCOMPARE(controller.property("mountpointCount").toInt(), 2);
+    QCOMPARE(counts.size(), 1);
+
+    // The panel writes the property. The filter narrows what the model lists, not what the caster has.
+    QVERIFY(controller.setProperty("mountpointFilter", QStringLiteral("field")));
+    QCOMPARE(controller.mountpointFilter(), QStringLiteral("field"));
+    QCOMPARE(filters.size(), 1);
+    auto* model = controller.mountpointModel();
+    QCOMPARE(model->rowCount(), 1);
+    QCOMPARE(model->index(0, 0).data(NTRIPSourceTableModel::MountpointRole).toString(), QStringLiteral("BASE2"));
+    QCOMPARE(controller.mountpointCount(), 2);
+    QCOMPARE(counts.size(), 1);
+
+    controller.setMountpointFilter(QStringLiteral("field"));
+    QCOMPARE(filters.size(), 1);
+    controller.setMountpointFilter(QString());
+    QCOMPARE(filters.size(), 2);
+    QCOMPARE(model->rowCount(), 2);
 }
 
 UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPSourceTableControllerTest, TestLabel::Unit)

@@ -46,11 +46,33 @@ QString NTRIPConnectionConfig::streamValidationError() const
     return {};
 }
 
+QString NTRIPConnectionConfig::socketHost() const
+{
+    if (host.startsWith(QLatin1Char('[')) && host.endsWith(QLatin1Char(']')) && host.contains(QLatin1Char(':'))) {
+        return host.sliced(1, host.size() - 2);
+    }
+    return host;
+}
+
+QString NTRIPConnectionConfig::endpoint() const
+{
+    const QString address = socketHost();
+    // Concatenate to preserve numeric interface identifiers such as %2.
+    return (address.contains(QLatin1Char(':')) ? QLatin1Char('[') + address + QLatin1Char(']') : address) + QLatin1Char(':') + QString::number(port);
+}
+
+bool NTRIPConnectionConfig::validCertificatePin(const QString& pin) const
+{
+    const QString prefix = endpoint() + QLatin1Char('|');
+    return pin.size() == prefix.size() + 64 && pin.startsWith(prefix) &&
+        std::ranges::all_of(QStringView(pin).last(64), [](QChar c) { return (c >= u'0' && c <= u'9') || (c >= u'a' && c <= u'f'); });
+}
+
 QUrl NTRIPConnectionConfig::url(bool withMountpoint) const
 {
     QUrl url;
     url.setScheme(useTls ? QStringLiteral("https") : QStringLiteral("http"));
-    url.setHost(host);
+    url.setHost(socketHost());
     url.setPort(port);
     url.setPath(QLatin1Char('/') + (withMountpoint ? mountpoint : QString()));
     return url;

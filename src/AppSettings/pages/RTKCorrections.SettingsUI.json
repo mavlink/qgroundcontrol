@@ -19,7 +19,7 @@
         {
             "heading": "NTRIP Server",
             "showWhen": "QGroundControl.settingsManager.ntripSettings.userVisible",
-            "keywords": ["ntrip server", "rtk", "caster", "host", "port", "username", "password", "tls"],
+            "keywords": ["ntrip server", "rtk", "caster", "host", "port", "username", "password", "tls", "vehicle", "data limit", "metered"],
             "controls": [
                 {
                     "setting": "ntripSettings.ntripServerHostAddress",
@@ -45,6 +45,12 @@
                 {
                     "setting": "ntripSettings.ntripAllowSelfSignedCerts",
                     "enableWhen": "!ntripActive && QGroundControl.settingsManager.ntripSettings.ntripUseTls.rawValue"
+                },
+                {
+                    "setting": "ntripSettings.ntripRequireVehicle"
+                },
+                {
+                    "setting": "ntripSettings.ntripDataCapMB"
                 }
             ]
         },
@@ -52,6 +58,11 @@
             "component": "NTRIPMountpointBrowser",
             "sectionName": "NTRIP Mountpoint",
             "keywords": ["mountpoint", "browse", "stream", "source table"]
+        },
+        {
+            "component": "NTRIPSavedCasters",
+            "sectionName": "Saved Casters",
+            "keywords": ["ntrip", "caster", "profile", "backup", "failover"]
         },
         {
             "heading": "GGA Position Reporting",

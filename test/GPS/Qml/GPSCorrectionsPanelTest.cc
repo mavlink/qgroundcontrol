@@ -14,6 +14,7 @@
 #include "Fact.h"
 #include "Fixtures/RAIIFixtures.h"
 #include "GPSCorrectionManager.h"
+#include "GPSSettingsBindings.h"
 #include "ManualScheduler.h"
 #include "NTRIP/Support/MockNTRIPTransport.h"
 #include "NTRIPManager.h"
@@ -34,18 +35,6 @@
 using namespace GPSTest;
 
 namespace {
-
-/// An NTRIP manager whose caster connections are scripted; reconnect timers fire only when a test advances them.
-struct ScriptedNTRIP
-{
-    ScriptedNTRIP() { manager.setConfiguration(mockCasterConfiguration()); }
-
-    /// The transport the next connection attempt opens.
-    MockNTRIPTransport* nextTransport(bool autoConnect = false) { return injectMockTransport(manager, autoConnect); }
-
-    ManualScheduler scheduler;
-    NTRIPManager manager{nullptr, &scheduler};
-};
 
 /// The NTRIP connection panel for @a manager inside @a window; null on failure, with the reason in lastError().
 std::unique_ptr<QObject> createConnectionPanel(GPSTest::QmlEngine& engine, const GPSTest::QmlWindowFixture& window, NTRIPManager& manager, Fact& enabled)
@@ -380,7 +369,8 @@ void GPSCorrectionsPanelTest::_ntripErrorActionRetries()
     QVERIFY(!first || first->startCount == 1);
     QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connecting);
     QVERIFY(enabled.rawValue().toBool());
-    QVERIFY(!button->property("enabled").toBool());
+    QVERIFY(button->property("enabled").toBool());
+    QCOMPARE(button->property("text").toString(), QStringLiteral("Cancel connection"));
     QTRY_VERIFY_WITH_TIMEOUT(!disconnect->property("visible").toBool(), TestTimeout::shortMs());
     fail(retry);
     QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Error);
@@ -388,6 +378,43 @@ void GPSCorrectionsPanelTest::_ntripErrorActionRetries()
     QVERIFY(QMetaObject::invokeMethod(disconnect, "click"));
     QVERIFY(!enabled.rawValue().toBool());
     QCOMPARE(retry->startCount, 1);
+}
+
+void GPSCorrectionsPanelTest::_cancelPendingHandshake()
+{
+    TestFixtures::SettingsFixture saved;
+    auto* settings = SettingsManager::instance()->ntripSettings();
+    auto* enabled = settings->ntripServerConnectEnabled();
+    saved.setFactValue(settings->ntripServerHostAddress(), QStringLiteral("caster.example.com"));
+    saved.setFactValue(settings->ntripMountpoint(), QStringLiteral("TEST"));
+    saved.setFactValue(settings->ntripRequireVehicle(), false);
+    saved.setFactValue(enabled, true);
+    ScriptedNTRIP ntrip;
+    GPSSettingsBindings::bindNtrip(settings, &ntrip.manager);
+    auto* transport = ntrip.nextTransport();
+    ntrip.manager.init();
+    GPSTest::QmlWindowFixture window(640, 400);
+    GPSTest::QmlEngine engine;
+    const auto panel = createConnectionPanel(engine, window, ntrip.manager, *enabled);
+    QVERIFY2(panel, qPrintable(engine.lastError()));
+    QVERIFY(window.show());
+    auto* button = panel->findChild<QQuickItem*>(QStringLiteral("ntripConnectButton"));
+    QVERIFY(button && button->isEnabled());
+    QCOMPARE(button->property("text").toString(), QStringLiteral("Cancel connection"));
+
+    // A pending enable from Retry and a queued error must both be ignored after cancellation.
+    emit ntrip.manager.enableRequested();
+    transport->simulateError(NTRIPError::SocketError, QStringLiteral("cancelled"));
+    QVERIFY(QMetaObject::invokeMethod(button, "click"));
+    QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Disconnected);
+    QCOMPARE(transport->stopCount, 1);
+    transport->simulateConnect();
+    QVERIFY(transport->sentNmea.isEmpty());
+    deliverQueuedCalls();
+    QVERIFY(!enabled->rawValue().toBool());
+    QVERIFY(ntrip.scheduler.advanceBy(std::chrono::seconds(30)));
+    QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Disconnected);
+    QCOMPARE(button->property("text").toString(), QStringLiteral("Connect"));
 }
 
 void GPSCorrectionsPanelTest::_ntripFilterWarning()
@@ -531,6 +558,60 @@ void GPSCorrectionsPanelTest::_ntripLongStatusWrapsWithinPanel()
     QCOMPARE(buttons.size(), 1);
     const QPointF buttonRight = buttons.first()->mapToItem(panelItem, QPointF(buttons.first()->width(), 0));
     QVERIFY2(buttonRight.x() <= panelItem->width(), qPrintable(QString::number(buttonRight.x())));
+}
+
+void GPSCorrectionsPanelTest::_ntripMountpointIsTheStreamsOwn()
+{
+    using Status = NTRIPManager::ConnectionStatus;
+    ScriptedNTRIP ntrip;
+    NTRIPManager::Configuration configuration = ntrip.manager.configuration();
+    NTRIPManager::SavedCaster backup;
+    backup.name = QStringLiteral("Backup");
+    backup.connection = configuration.connection;
+    backup.connection.host = QStringLiteral("backup.example.com");
+    backup.connection.mountpoint = QStringLiteral("BACKUP");
+    configuration.failover = true;
+    configuration.dataCapMB = 5;
+    configuration.savedCasters = {backup};
+    ntrip.manager.setConfiguration(configuration);
+    NTRIPAttempts attempts(ntrip.manager, true);
+    ntrip.manager.init();
+    QCOMPARE(ntrip.manager.connectionStatus(), Status::Connected);
+
+    GPSTest::QmlWindowFixture window(640, 400);
+    GPSTest::QmlEngine engine;
+    Fact enabled(0, QStringLiteral("enabled"), FactMetaData::valueTypeBool);
+    enabled.setRawValue(true);
+    const std::unique_ptr<QObject> panel = createConnectionPanel(engine, window, ntrip.manager, enabled);
+    QVERIFY2(panel, qPrintable(engine.lastError()));
+    QVERIFY(window.show());
+    const auto* const row = panel->findChild<QQuickItem*>(QStringLiteral("ntripMountpoint"));
+    QVERIFY(row);
+    // The row names the mountpoint of the stream the panel's connection receives.
+    QVERIFY(row->isVisible());
+    QCOMPARE(row->property("labelText").toString(), configuration.connection.mountpoint);
+
+    const auto* usage = panel->findChild<QQuickItem*>(QStringLiteral("ntripDataUsage"));
+    QVERIFY(usage && usage->isVisible());
+    const auto* warning = panel->findChild<QQuickItem*>(QStringLiteral("ntripDataLimitWarning"));
+    QVERIFY(warning && !warning->isVisible());
+    attempts.latest->simulateData(500000);
+    QCOMPARE(usage->property("labelText").toString(), QStringLiteral("0.50 of 5 MB"));
+
+    // Failover goes on to a saved caster, whose mountpoint is another: the row follows the status beside it.
+    QVERIFY(_failAttempts(ntrip.manager, ntrip.scheduler, attempts, 3));
+    QCOMPARE(ntrip.manager.connectionStatus(), Status::Connected);
+    QVERIFY(ntrip.manager.statusMessage().endsWith(QStringLiteral("(saved caster Backup)")));
+    QVERIFY(!GPSTest::findItems(qobject_cast<QQuickItem*>(panel.get()), [&](QQuickItem* item) {
+                 return item->isVisible() && item->property("text").toString() == ntrip.manager.statusMessage();
+             }).isEmpty());
+    QVERIFY(row->isVisible());
+    QCOMPARE(usage->property("labelText").toString(), QStringLiteral("0.50 of 5 MB"));
+    attempts.latest->simulateData(3500000);
+    QVERIFY(warning->isVisible());
+    QVERIFY(warning->property("text").toString().contains(QStringLiteral("80%")));
+    QCOMPARE(row->property("labelText").toString(), backup.connection.mountpoint);
+    ntrip.manager.shutdown();
 }
 
 void GPSCorrectionsPanelTest::_ntripMountpointButtonsAligned()

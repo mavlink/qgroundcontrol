@@ -19,6 +19,8 @@
 #include "GPSSettingsBindings.h"
 #include "GPSTransport.h"
 #include "ManualScheduler.h"
+#include "NTRIP/Support/MockNTRIPTransport.h"
+#include "NTRIP/Support/NTRIPTestBase.h"
 #include "NTRIPManager.h"
 #include "NTRIPSettings.h"
 #include "PositionReceiverSettings.h"
@@ -569,9 +571,12 @@ void GPSReceiverSettingsBindingTest::_ntripSettingsBinding()
                        .mountpoint = QStringLiteral("MOUNT"),
                        .useTls = true,
                        .allowSelfSignedCerts = true,
-                       .pinnedCertificate = QStringLiteral("caster.example.com:443|00ff")},
+                       .pinnedCertificate = QStringLiteral("caster.example.com:443|") + QString(64, u'a')},
         .filter = {.whitelist = QStringLiteral("1005,1077")},
-        .gga = {.source = NTRIPGgaReporter::PositionSource::GCSPosition, .interval = std::chrono::seconds(7)}};
+        .gga = {.source = NTRIPGgaReporter::PositionSource::GCSPosition, .interval = std::chrono::seconds(7)},
+        .version1Casters = QStringLiteral("https://caster.example.com:443/"),
+        .requireVehicle = true,
+        .dataCapMB = 32};
     saved.setFactValue(settings->ntripServerHostAddress(), expected.connection.host);
     saved.setFactValue(settings->ntripServerPort(), expected.connection.port);
     saved.setFactValue(settings->ntripUsername(), expected.connection.username);
@@ -582,6 +587,11 @@ void GPSReceiverSettingsBindingTest::_ntripSettingsBinding()
     saved.setFactValue(settings->ntripPinnedCertificate(), expected.connection.pinnedCertificate);
     saved.setFactValue(settings->ntripWhitelist(), expected.filter.whitelist);
     saved.setFactValue(settings->ntripGgaPositionSource(), static_cast<int>(expected.gga.source));
+    saved.setFactValue(settings->ntripRequireVehicle(), expected.requireVehicle);
+    saved.setFactValue(settings->ntripDataCapMB(), expected.dataCapMB);
+    saved.setFactValue(settings->ntripFailoverEnabled(), false);
+    saved.setFactValue(settings->ntripSavedCasters(), QString());
+    saved.setFactValue(settings->ntripVersion1Casters(), expected.version1Casters);
     saved.setFactValue(settings->ntripGgaIntervalSec(), 7);
 
     NTRIPManager manager;
@@ -589,8 +599,65 @@ void GPSReceiverSettingsBindingTest::_ntripSettingsBinding()
     const NTRIPManager::Configuration configuration = manager.configuration();
     QVERIFY(!configuration.enabled);
     QCOMPARE(configuration, expected);
+    // The manager is given the saved casters to go on to, as they are when the list changes, and whether it may.
+    settings->ntripServerConnectEnabled()->setRawValue(false);
+    QVERIFY(settings->saveConnectionAsCaster(QStringLiteral("Backup")));
+    settings->ntripFailoverEnabled()->setRawValue(true);
+    QVERIFY(manager.configuration().failover);
+    QCOMPARE(manager.configuration().savedCasters.size(), 1);
+    const NTRIPManager::SavedCaster backup = manager.configuration().savedCasters.constFirst();
+    QCOMPARE(backup.name, QStringLiteral("Backup"));
+    QCOMPARE(backup.connection, expected.connection);
+    QVERIFY(settings->removeSavedCaster(backup.name));
+    QVERIFY(manager.configuration().savedCasters.isEmpty());
+
+    emit manager.version1CastersChanged(QString());
+    QVERIFY(settings->ntripVersion1Casters()->rawValue().toString().isEmpty());
     settings->ntripServerConnectEnabled()->setRawValue(true);
     QVERIFY(manager.configuration().enabled);
+}
+
+void GPSReceiverSettingsBindingTest::_certificatePinWriteBackKeepsConnection()
+{
+    ManualScheduler scheduler;
+    NTRIPManager manager(nullptr, &scheduler);
+    NTRIPSettings settings;
+    settings.ntripServerHostAddress()->setRawValue(QStringLiteral("caster.example.com"));
+    settings.ntripServerPort()->setRawValue(2101);
+    settings.ntripMountpoint()->setRawValue(QStringLiteral("TEST"));
+    settings.ntripUseTls()->setRawValue(true);
+    settings.ntripAllowSelfSignedCerts()->setRawValue(true);
+    settings.ntripServerConnectEnabled()->setRawValue(true);
+    GPSSettingsBindings::bindNtrip(&settings, &manager);
+    auto* transport = injectMockTransport(manager, true);
+    manager.init();
+    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connected);
+    auto* replacement = injectMockTransport(manager, true);
+    QSignalSpy pins(&manager, &NTRIPManager::certificatePinChanged);
+
+    const QString pin = QStringLiteral("caster.example.com:2101|") + QString(64, QLatin1Char('a'));
+    emit transport->certificatePinned(pin);
+    QCOMPARE(pins.size(), 1);
+    QCOMPARE(pins.first().first().toString(), pin);
+
+    // An unrelated Fact rebuilds the configuration before any queued write-back could run.
+    settings.ntripDataCapMB()->setRawValue(100);
+    deliverQueuedCalls();
+    QCOMPARE(settings.ntripPinnedCertificate()->rawValue().toString(), pin);
+    QCOMPARE(manager.configuration().connection.pinnedCertificate, pin);
+    QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
+    QCOMPARE(pins.size(), 1);
+    QCOMPARE(transport->stopCount, 0);
+    QCOMPARE(replacement->startCount, 0);
+    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connected);
+    settings.ntripServerHostAddress()->setRawValue(QStringLiteral("other.example.com"));
+    QVERIFY(!manager.configuration().connection.validCertificatePin(pin));
+    settings.ntripAllowSelfSignedCerts()->setRawValue(false);
+    settings.ntripAllowSelfSignedCerts()->setRawValue(true);
+    deliverQueuedCalls();
+    QVERIFY(settings.ntripPinnedCertificate()->rawValue().toString().isEmpty());
+    QVERIFY(manager.configuration().connection.pinnedCertificate.isEmpty());
+    manager.shutdown();
 }
 
 void GPSReceiverSettingsBindingTest::_settingsLogRedactsSecrets_data()
@@ -602,6 +669,11 @@ void GPSReceiverSettingsBindingTest::_settingsLogRedactsSecrets_data()
     NTRIPSettings* const ntrip = SettingsManager::instance()->ntripSettings();
     RTKSettings* const rtk = SettingsManager::instance()->rtkSettings();
     QTest::newRow("ntrip-password") << ntrip->ntripPassword() << QVariant(QStringLiteral("private-password")) << QVariant(QStringLiteral("changed-password")) << true;
+    // The saved casters are stored with their passwords.
+    const auto casters = [](const char* password) {
+        return QVariant(QStringLiteral(R"([{"name":"Backup","host":"backup.example.com","port":2101,"password":"%1"}])").arg(QLatin1String(password)));
+    };
+    QTest::newRow("ntrip-saved-casters") << ntrip->ntripSavedCasters() << casters("private-password") << casters("changed-password") << true;
     QTest::newRow("ntrip-mountpoint") << ntrip->ntripMountpoint() << QVariant(QStringLiteral("MOUNT")) << QVariant(QStringLiteral("OTHER")) << false;
     QTest::newRow("base-latitude") << rtk->fixedBasePositionLatitude() << QVariant(12.3456789) << QVariant(12.5678) << true;
     QTest::newRow("base-longitude") << rtk->fixedBasePositionLongitude() << QVariant(98.7654321) << QVariant(98.1234) << true;

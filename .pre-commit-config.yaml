@@ -90,6 +90,7 @@ repos:
             .*\.patch$|
             .*\.ambr$|
             src/Utilities/Geo/Formats/ogckml22\.xsd$|
+            test/GPS/NTRIP/fixtures/.*\.cap$|
             test/GPS/Core/Protocols/(corpus|fixtures)/.*\.(bin|gps|nmea|sbf|ubx)$
           )
       # PX4 parameter metadata is copied from upstream unchanged.
@@ -99,12 +100,18 @@ repos:
             src/MAVLink/.*\.patch|
             translations/.*\.ts|
             .*\.(ambr|png|jpg|jpeg|gif|svg|ico|bin|dat)|
+            test/GPS/NTRIP/fixtures/.*\.cap|
             test/GPS/Core/Protocols/(corpus|fixtures)/.*\.(gps|nmea|sbf|ubx)|
             src/FirmwarePlugin/PX4/PX4ParameterFactMetaData\.json
           )$
       - id: mixed-line-ending
         args: ['--fix=lf']
-        exclude: (\.(ambr|bat|ps1)$|^test/GPS/Core/Protocols/(corpus|fixtures)/.*\.(bin|gps|nmea|sbf|ubx)$)
+        exclude: >-
+          (?x)(
+            \.(ambr|bat|ps1)$|
+            ^test/GPS/NTRIP/fixtures/.*\.cap$|
+            ^test/GPS/Core/Protocols/(corpus|fixtures)/.*\.(bin|gps|nmea|sbf|ubx)$
+          )
 
   # Enforces .editorconfig. tools/configs/editorconfig-checker.json skips binary, generated, and
   # legacy files that predate the hook, and disables indent_size (continuation lines align to their
