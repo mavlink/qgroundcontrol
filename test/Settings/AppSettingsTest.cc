@@ -25,9 +25,15 @@ void AppSettingsTest::_verifyFirmwareClassEnumFiltered(Fact* fact)
     QCOMPARE(fact->enumStrings().count(), enumValues.count());
     QVERIFY(!enumValues.isEmpty());
 
+    bool betaflightListed = false;
     for (const QVariant& enumValue : enumValues) {
         const auto firmwareClass = static_cast<QGCMAVLink::FirmwareClass_t>(enumValue.toUInt());
         QVERIFY2(supportedClasses.contains(firmwareClass), qPrintable(QStringLiteral("%1 enum offers unsupported firmware class %2").arg(fact->name()).arg(enumValue.toUInt())));
+        betaflightListed |= firmwareClass == QGCMAVLink::FirmwareClassBetaflight;
+    }
+
+    if (supportedClasses.contains(QGCMAVLink::FirmwareClassBetaflight)) {
+        QVERIFY(betaflightListed);
     }
 
     QVERIFY2(supportedClasses.contains(static_cast<QGCMAVLink::FirmwareClass_t>(fact->rawValue().toUInt())),

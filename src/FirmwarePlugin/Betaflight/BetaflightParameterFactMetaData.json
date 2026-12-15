@@ -74,7 +74,7 @@
             "category": "Standard",
             "default": 0,
             "group": "Autopilot",
-            "longDesc": "CLI setting ap_max_distance_from_home. 0 disables the geofence.",
+            "longDesc": "CLI setting ap_max_distance_from_home. Only checked while the vehicle flies a mission. 0 disables the geofence.",
             "max": 10000,
             "min": 0,
             "name": "AP_MAX_DIST",
