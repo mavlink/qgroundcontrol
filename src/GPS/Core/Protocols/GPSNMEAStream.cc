@@ -79,6 +79,11 @@ GPSReceiveUpdates GPSNMEAStream::_decodeStandard(std::string_view line, GPSDecod
         // Without a fix no satellite is used, unless the sentence reports a count of its own.
         const uint8_t used = gpsSatellitesUsed(update->epoch.satellitesUsed).value_or(0);
         _position.navigation.satellitesUsed = used;
+        if (used == 0) {
+            // Deliver any completed epoch before the loss. Pending GSA membership belongs to the old fix too.
+            _publishSatellites(context);
+            _satelliteAssembler.clearUsage();
+        }
         context.publishSatelliteUsage(used);
         updates |= GPSReceiveUpdate::Position;
     } else if (update) {

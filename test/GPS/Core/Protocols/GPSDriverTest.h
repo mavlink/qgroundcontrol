@@ -43,4 +43,6 @@ private slots:
     void _satelliteExpiry_data();
     void _satelliteExpiry();
     void _satelliteUsageSources();
+    void _satelliteUsageOrder_data();
+    void _satelliteUsageOrder();
 };

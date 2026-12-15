@@ -27,6 +27,17 @@ GPSPositionReport position(const GPSDecodedPosition& source, const GPSIntegrityR
 GPSSatelliteReport SatelliteCounts::update(const GPSDecodedSatellites& source, uint64_t nowUs)
 {
     if (source.fullSnapshot) {
+        // A snapshot retires omitted systems too. Validate the entire replacement before dropping any of them.
+        const auto valid = [this, nowUs](const GPSSatelliteSystem& system) {
+            return system.inViewTimestampUs >= _lastView.timestampUs && MonotonicClock::fresh(system.inViewTimestampUs, nowUs, FRESHNESS_TIMEOUT) &&
+                (!system.inUseTimestampUs || MonotonicClock::fresh(system.inUseTimestampUs, nowUs, FRESHNESS_TIMEOUT));
+        };
+        if (source.constellations.isEmpty() || !std::ranges::all_of(source.constellations, valid)) {
+            if (_expire(nowUs)) {
+                _rebuildView();
+            }
+            return _report();
+        }
         for (auto& [constellation, counts] : _constellations) {
             counts = {};
         }
@@ -41,7 +52,7 @@ GPSSatelliteReport SatelliteCounts::update(const GPSDecodedSatellites& source, u
             }
         }
         const auto used = native.inUse ? std::optional<int>(std::clamp(*native.inUse, 0, LIMIT)) : std::nullopt;
-        if (_accept(counts.used, native.inUseTimestampUs, used, nowUs)) {
+        if (native.inUseTimestampUs >= _lastZeroUsageUs && _accept(counts.used, native.inUseTimestampUs, used, nowUs)) {
             counts.usedIds = native.usedIds;
         }
     }
@@ -54,11 +65,18 @@ GPSSatelliteReport SatelliteCounts::update(const GPSDecodedSatelliteUsage& sourc
 {
     const bool wasZero = _countOnlyUsed.value == 0;
     const bool accepted = _accept(_countOnlyUsed, source.timestampUs, source.usedCount, nowUs);
+    bool usageChanged = accepted && (wasZero != (source.usedCount == 0));
     if (accepted && source.usedCount == 0) {
-        // A combined no-fix sentence can precede publication of a previously assembled GSA.
+        // Retire earlier events now so a following GSA in the same read can reuse this timestamp.
         _lastZeroUsageUs = source.timestampUs;
+        for (auto& [constellation, counts] : _constellations) {
+            if (counts.used.receivedAtUs && counts.used.receivedAtUs <= source.timestampUs) {
+                usageChanged = usageChanged || counts.used.value != 0;
+                counts.used = {};
+            }
+        }
     }
-    if (_expire(nowUs) || (accepted && (wasZero || source.usedCount == 0))) {
+    if (_expire(nowUs) || usageChanged) {
         _rebuildView();
     }
     return _report();
@@ -124,11 +142,7 @@ void SatelliteCounts::_rebuildView()
     bool usedKnown = true;
     for (const auto& [constellation, counts] : _constellations) {
         report.timestampUs = std::max(report.timestampUs, counts.inView.receivedAtUs);
-        auto usage = counts.used.value;
-        if (_lastZeroUsageUs && counts.used.receivedAtUs <= _lastZeroUsageUs) {
-            // A recovered fix can report its total before it identifies the satellites in use.
-            usage = _countOnlyUsed.value == 0 ? std::optional<int>{0} : std::nullopt;
-        }
+        const auto usage = !counts.used.receivedAtUs && _countOnlyUsed.value == 0 ? std::optional<int>{0} : counts.used.value;
         const int visible = counts.inView.value.value_or(0);
         if (visible == 0) {
             // A GSA can precede or outlive its GSV. Don't substitute the other systems' subtotal for the receiver count.

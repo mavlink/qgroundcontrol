@@ -87,6 +87,7 @@ public:
     };
 
     void clear();
+    void clearUsage() { _used.clear(); }
 
     Update ingest(const Sentence& input, uint64_t receivedAtUs);
 

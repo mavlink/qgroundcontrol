@@ -1023,4 +1023,37 @@ void GPSDriverTest::_satelliteUsageSources()
     }
 }
 
+void GPSDriverTest::_satelliteUsageOrder_data()
+{
+    QTest::addColumn<QByteArray>("burst");
+    QTest::addColumn<bool>("recovered");
+    const auto used = nmeaBytes("GPGSA,A,3,02,,,,,,,,,,,,1.0,0.8,0.6");
+    const auto loss = nmeaBytes("GNGSA,A,1,,,,,,,,,,,,,1.0,0.8,0.6");
+    QTest::newRow("loss-then-usage") << loss + used << true;
+    QTest::newRow("usage-then-loss") << used + loss << false;
+    QTest::newRow("usage-then-gga-loss") << used + nmeaBytes("GPGGA,123530,,,,,0,00,99.99,,,,,,") << false;
+    QTest::newRow("usage-then-untimed-loss") << used + nmeaBytes("GPGGA,,,,,,0,00,99.99,,,,,,") << false;
+}
+
+void GPSDriverTest::_satelliteUsageOrder()
+{
+    QFETCH(QByteArray, burst);
+    QFETCH(bool, recovered);
+    GPSTestClock clock(GPSTestClock::START_US);
+    ModelReceiver<ScriptedReceiver::Model> link(clock);
+    GPSSatelliteReport latest;
+    GPSDriverSinks sinks;
+    sinks.onSatelliteInfo = [&](const GPSSatelliteReport& report) { latest = report; };
+    GPSDriver driver(GPSType::passive, link, {.baudRate = 115200}, std::move(sinks), clock.source());
+    QVERIFY(driver.configure());
+    send(link, nmeaBytes("GPGSV,1,1,02,01,10,20,30,02,20,30,40") + burst);
+    QCOMPARE(driver.receiveOutcome(20ms).error, GPSProtocolError::None);
+    clock.advanceBy(NMEA::SatelliteAssembler::IDLE_TIMEOUT);
+    QCOMPARE(driver.receiveOutcome(0ms).error, GPSProtocolError::None);
+    QCOMPARE(latest.used, std::optional<int>{recovered ? 1 : 0});
+    QCOMPARE(latest.satellites.size(), 2);
+    QCOMPARE(latest.satellites.first().use, GPSSatellite::Use::Unused);
+    QCOMPARE(latest.satellites.last().use, recovered ? GPSSatellite::Use::Used : GPSSatellite::Use::Unused);
+}
+
 UT_REGISTER_TEST_LIGHTWEIGHT(GPSDriverTest, TestLabel::Unit)

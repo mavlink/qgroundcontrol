@@ -336,6 +336,66 @@ void GPSDecodedDataTest::_satelliteSnapshotScopes()
     QCOMPARE(report.used, std::optional<int>{0});
 }
 
+void GPSDecodedDataTest::_satelliteSnapshotReceipts_data()
+{
+    QTest::addColumn<uint64_t>("receipt");
+    QTest::addColumn<bool>("accepted");
+    QTest::newRow("missing") << uint64_t{0} << false;
+    QTest::newRow("older") << uint64_t{199} << false;
+    QTest::newRow("same-read") << uint64_t{200} << true;
+    QTest::newRow("newer") << uint64_t{201} << true;
+    QTest::newRow("future") << uint64_t{202} << false;
+}
+
+void GPSDecodedDataTest::_satelliteSnapshotReceipts()
+{
+    QFETCH(uint64_t, receipt);
+    QFETCH(bool, accepted);
+    GPSDecodedData::SatelliteCounts counts;
+    GPSDecodedSatellites initial;
+    initial.constellations = {
+        {.constellation = GPSConstellation::GPS,
+         .inViewTimestampUs = 200,
+         .inView = 1,
+         .inUseTimestampUs = 200,
+         .inUse = 1,
+         .satellites = {{GPSConstellation::GPS, 5}},
+         .usedIds = {5}},
+    };
+    const auto before = counts.update(initial, 200);
+    GPSDecodedSatellites replacement;
+    replacement.constellations = {
+        {.constellation = GPSConstellation::Galileo, .inViewTimestampUs = receipt, .inView = 2, .satellites = {}, .usedIds = {}},
+    };
+    const auto after = counts.update(replacement, 201);
+    if (accepted) {
+        QCOMPARE(after.timestampUs, receipt);
+        QCOMPARE(after.inView, std::optional<int>{2});
+        QCOMPARE(after.constellations, (QList<GPSConstellationCount>{{GPSConstellation::Galileo, 2, std::nullopt}}));
+    } else {
+        QCOMPARE(after, before);
+    }
+}
+
+void GPSDecodedDataTest::_invalidSatelliteSnapshot()
+{
+    GPSDecodedData::SatelliteCounts counts;
+    GPSDecodedSatellites snapshot;
+    snapshot.constellations = {
+        {.constellation = GPSConstellation::GPS, .inViewTimestampUs = 100, .inView = 1, .satellites = {{GPSConstellation::GPS, 2}}, .usedIds = {}},
+    };
+    const auto before = counts.update(snapshot, 100);
+    QCOMPARE(counts.update(GPSDecodedSatellites{}, 101), before);
+
+    // An invalid receipt on the second system must not leave a partial replacement.
+    snapshot.constellations.first().inViewTimestampUs = 101;
+    snapshot.constellations.append(
+        {.constellation = GPSConstellation::Galileo, .inViewTimestampUs = 101, .inView = 2, .inUseTimestampUs = 102, .inUse = 1, .satellites = {}, .usedIds = {1}});
+    QCOMPARE(counts.update(snapshot, 101), before);
+    constexpr uint64_t LIFETIME_US = std::chrono::microseconds(GPSDecodedData::SatelliteCounts::FRESHNESS_TIMEOUT).count();
+    QCOMPARE(counts.update(snapshot, 102 + LIFETIME_US), GPSSatelliteReport{});
+}
+
 void GPSDecodedDataTest::_satelliteSnapshotBounds()
 {
     constexpr int COUNT = 129;
@@ -596,6 +656,50 @@ void GPSDecodedDataTest::_satelliteUsageReset()
     const auto fresh = counts.update(delta, 500);
     QCOMPARE(fresh.used, std::optional<int>{1});
     QCOMPARE(fresh.satellites.first().use, GPSSatellite::Use::Used);
+}
+
+void GPSDecodedDataTest::_satelliteUsageOrder()
+{
+    GPSDecodedData::SatelliteCounts counts;
+    GPSDecodedSatellites delta;
+    delta.fullSnapshot = false;
+    delta.constellations = {
+        {.constellation = GPSConstellation::GPS,
+         .inViewTimestampUs = 100,
+         .inView = 1,
+         .inUseTimestampUs = 100,
+         .inUse = 1,
+         .satellites = {{GPSConstellation::GPS, 5}},
+         .usedIds = {5}},
+    };
+    const GPSDecodedSatelliteUsage loss{.timestampUs = 100, .usedCount = 0};
+    QCOMPARE(counts.update(delta, 100).used, std::optional<int>{1});
+    QCOMPARE(counts.update(loss, 100).used, std::optional<int>{0});
+    const auto recovered = counts.update(delta, 100);
+    QCOMPARE(recovered.used, std::optional<int>{1});
+    QCOMPARE(recovered.satellites.first().use, GPSSatellite::Use::Used);
+    const auto lost = counts.update(loss, 100);
+    QCOMPARE(lost.used, std::optional<int>{0});
+    QCOMPARE(lost.satellites.first().use, GPSSatellite::Use::Unused);
+}
+
+void GPSDecodedDataTest::_repeatedZeroUsage()
+{
+    GPSDecodedData::SatelliteCounts counts;
+    GPSDecodedSatellites view;
+    view.constellations = {
+        {.constellation = GPSConstellation::GPS, .inViewTimestampUs = 100, .inView = 1, .satellites = {{GPSConstellation::GPS, 5}}, .usedIds = {}},
+    };
+    counts.update(view, 100);
+    const auto lost = counts.update(GPSDecodedSatelliteUsage{.timestampUs = 101, .usedCount = 0}, 101);
+    const auto repeated = counts.update(GPSDecodedSatelliteUsage{.timestampUs = 102, .usedCount = 0}, 102);
+    QCOMPARE(repeated.satellites.size(), 1);
+    QVERIFY(repeated.satellites.isSharedWith(lost.satellites));
+    constexpr uint64_t LIFETIME_US = std::chrono::microseconds(GPSDecodedData::SatelliteCounts::FRESHNESS_TIMEOUT).count();
+    const auto expired = counts.expire(101 + LIFETIME_US);
+    QVERIFY(expired);
+    QVERIFY(!expired->inView);
+    QCOMPARE(expired->used, std::optional<int>{0});
 }
 
 void GPSDecodedDataTest::_satelliteUsageExpiryFallback()
