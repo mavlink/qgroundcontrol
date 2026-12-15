@@ -44,6 +44,7 @@ private slots:
     void _satelliteExpiry();
     void _satelliteUsageSources();
     void _gnsSatelliteUsage();
+    void _unchangedSatelliteCountAfterSilence();
     void _satelliteUsageOrder_data();
     void _satelliteUsageOrder();
     void _repeatedSatelliteLoss();

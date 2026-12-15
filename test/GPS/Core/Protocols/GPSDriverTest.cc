@@ -45,6 +45,7 @@ struct SatelliteStream
     GPSTestClock clock{GPSTestClock::START_US};
     ModelReceiver<ScriptedReceiver::Model> link{clock};
     GPSSatelliteReport latest;
+    int satelliteReports = 0;
     int positions = 0;
     GPSDriver driver{GPSType::passive, link, {.baudRate = 115200}, _sinks(), clock.source()};
 
@@ -63,7 +64,10 @@ private:
     GPSDriverSinks _sinks()
     {
         GPSDriverSinks result;
-        result.onSatelliteInfo = [this](const GPSSatelliteReport& report) { latest = report; };
+        result.onSatelliteInfo = [this](const GPSSatelliteReport& report) {
+            latest = report;
+            ++satelliteReports;
+        };
         result.onPosition = [this](const GPSPositionReport&) { ++positions; };
         return result;
     }
@@ -1080,6 +1084,30 @@ void GPSDriverTest::_gnsSatelliteUsage()
     QCOMPARE(stream.latest.satellites.size(), 2);
     QCOMPARE(stream.latest.satellites.first().use, GPSSatellite::Use::Unused);
     QCOMPARE(stream.latest.satellites.last().use, GPSSatellite::Use::Used);
+}
+
+void GPSDriverTest::_unchangedSatelliteCountAfterSilence()
+{
+    SatelliteStream stream;
+    QVERIFY(stream.driver.configure());
+    const auto start = stream.clock.nowUs();
+    const auto fix = [&](int seconds) {
+        stream.clock.advanceTo(start + std::chrono::microseconds(std::chrono::seconds(seconds)).count());
+        stream.epoch(nmeaBytes("GNGNS," + QByteArray::number(123500 + seconds) + ",4807.038,N,01131.000,E,AAAANN,32,0.9,100.0,10.0,,"));
+    };
+    fix(0);
+    fix(4);
+    fix(8);
+    QCOMPARE(stream.satelliteReports, 1);
+    QCOMPARE(stream.latest.used, std::optional<int>{32});
+
+    // Seven seconds clears the receiver display while the driver's satellite cache is still fresh.
+    fix(15);
+    QCOMPARE(stream.satelliteReports, 2);
+    QCOMPARE(stream.latest.used, std::optional<int>{32});
+    fix(16);
+    QCOMPARE(stream.satelliteReports, 2);
+    QCOMPARE(stream.positions, 5);
 }
 
 void GPSDriverTest::_satelliteUsageOrder_data()

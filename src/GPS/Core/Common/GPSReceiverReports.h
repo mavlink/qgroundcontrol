@@ -167,6 +167,8 @@ struct GPSPositionReport
 {
     using FixType = GPSNavigationValues::FixType;
 
+    static constexpr std::chrono::milliseconds FRESHNESS_TIMEOUT{5000};
+
     GPSNavigationValues navigation{};
     GPSIntegrityReport integrity{};
 };
