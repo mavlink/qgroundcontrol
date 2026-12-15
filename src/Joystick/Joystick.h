@@ -660,6 +660,8 @@ private:
     AxisMixInputs_t _axisMixInputsForFunction(AxisFunction_t function) const;
     /// @return true if @p function has an assigned axis or a mix
     bool _axisFunctionAvailable(AxisFunction_t function) const;
+    /// @return true if @p function has no mix and its assigned axis is one-sided (0:1, like a pedal)
+    bool _axisFunctionOneSidedAxis(AxisFunction_t function) const;
     /// Value of @p function: its mix when it has one, otherwise its calibrated axis (0 when it has neither)
     float _axisFunctionValue(AxisFunction_t function, bool withDeadbands);
     uint16_t _axisFunctionRcOverridePwm(AxisFunction_t function, bool withDeadbands);

@@ -177,6 +177,37 @@ void JoystickVehicleTest::_assignedAxesTest()
     QCOMPARE(manualControl.z, static_cast<int16_t>(0));
 }
 
+void JoystickVehicleTest::_oneSidedThrottleTest()
+{
+    // The gas pedal assigned directly to a non-centered throttle: released is idle, not half throttle
+    _wheel->_setJoystickAxisForAxisFunction(Joystick::throttleFunction, WheelJoystick::kGasAxis);
+    mavlink_manual_control_t manualControl{};
+    QVERIFY(_sendAxes(manualControl));
+    QCOMPARE(manualControl.z, static_cast<int16_t>(0));
+
+    _wheel->setPosition(0, WheelJoystick::kPedalFloored, WheelJoystick::kPedalReleased);
+    QVERIFY(_sendAxes(manualControl));
+    QCOMPARE(manualControl.z, static_cast<int16_t>(1000));
+}
+
+void JoystickVehicleTest::_unassignedThrottleSmoothingTest()
+{
+    // Smoothing integrates the throttle input: once the gas pedal has run it up, unassigning the
+    // throttle must not keep that thrust nor start winding it down from there
+    _wheel->settings()->throttleSmoothing()->setRawValue(true);
+    _wheel->_setJoystickAxisForAxisFunction(Joystick::throttleFunction, WheelJoystick::kGasAxis);
+    _wheel->setPosition(0, WheelJoystick::kPedalFloored, WheelJoystick::kPedalReleased);
+    mavlink_manual_control_t manualControl{};
+    for (int i = 0; i < 60; i++) {
+        QVERIFY(_sendAxes(manualControl));
+    }
+    QCOMPARE(manualControl.z, static_cast<int16_t>(1000));
+
+    _wheel->_axisFunctionToJoystickAxisMap.remove(Joystick::throttleFunction);
+    QVERIFY(_sendAxes(manualControl));
+    QCOMPARE(manualControl.z, static_cast<int16_t>(0));
+}
+
 void JoystickVehicleTest::_auxAxesManualControlTest()
 {
     JoystickSettings* const settings = _wheel->settings();
