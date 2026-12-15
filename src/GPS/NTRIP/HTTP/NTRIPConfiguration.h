@@ -26,6 +26,8 @@ public:
     [[nodiscard]] QString socketHost() const;
     /// Host and port for display and certificate pins, e.g. [fe80::1%2]:2101.
     [[nodiscard]] QString endpoint() const;
+    /// A pin must name this endpoint and contain the lowercase SHA-256 digest written by the TLS session.
+    [[nodiscard]] bool validCertificatePin(const QString& pin) const;
     /// The caster's HTTP(S) URL, with the mountpoint as its path when @a withMountpoint is set, else "/".
     [[nodiscard]] QUrl url(bool withMountpoint = true) const;
     /// Credentials go to the caster without TLS.

@@ -16,6 +16,8 @@ private slots:
     void _savedCasterBecomesConnection();
     void _savedCasterKeepsItsOwnCertificate_data();
     void _savedCasterKeepsItsOwnCertificate();
+    void _malformedCertificatePin_data();
+    void _malformedCertificatePin();
     void _pinNamesAnIPv6CasterInBrackets_data();
     void _pinNamesAnIPv6CasterInBrackets();
 };

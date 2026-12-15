@@ -26,16 +26,6 @@ constexpr QLatin1StringView kCasterUseTls("useTls");
 constexpr QLatin1StringView kCasterAllowSelfSigned("allowSelfSignedCerts");
 constexpr QLatin1StringView kCasterPin("pinnedCertificate");
 
-/// Whether @a pin is the trusted certificate of @a caster: a pin starts with the host and port it was trusted for,
-/// as NTRIPConnectionConfig::endpoint() writes them.
-bool pinNamesCaster(const QString& pin, const NTRIPSavedCaster& caster)
-{
-    NTRIPConnectionConfig connection;
-    connection.host = caster.host;
-    connection.port = caster.port;
-    return pin.startsWith(connection.endpoint() + QLatin1Char('|'));
-}
-
 // Older settings wrote IPv6 addresses without brackets. The final colon before the digest separates the port.
 QString pinWithLiteralInBrackets(const QString& pin)
 {
@@ -66,7 +56,7 @@ NTRIPSavedCaster savedCasterAsStored(NTRIPSavedCaster caster)
 {
     caster.name = caster.name.trimmed();
     caster.pinnedCertificate = pinWithLiteralInBrackets(caster.pinnedCertificate);
-    if (!caster.allowSelfSignedCerts || !pinNamesCaster(caster.pinnedCertificate, caster)) {
+    if (!caster.allowSelfSignedCerts || !caster.pinnedCertificate.startsWith(caster.connection().endpoint() + QLatin1Char('|'))) {
         caster.pinnedCertificate.clear();
     }
     return caster;
@@ -121,6 +111,18 @@ QJsonObject savedCasterToJson(const NTRIPSavedCaster& caster)
 
 }  // namespace
 
+NTRIPConnectionConfig NTRIPSavedCaster::connection() const
+{
+    return {.host = host,
+            .port = port,
+            .username = username,
+            .password = password,
+            .mountpoint = mountpoint,
+            .useTls = useTls,
+            .allowSelfSignedCerts = allowSelfSignedCerts,
+            .pinnedCertificate = pinnedCertificate};
+}
+
 DECLARE_SETTINGGROUP(NTRIP, "NTRIP")
 {
     (void) connect(ntripSavedCasters(), &Fact::rawValueChanged, this, &NTRIPSettings::_loadSavedCasters);
@@ -132,7 +134,7 @@ DECLARE_SETTINGGROUP(NTRIP, "NTRIP")
 bool NTRIPSettings::saveCaster(const NTRIPSavedCaster& caster)
 {
     const NTRIPSavedCaster saved = savedCasterAsStored(caster);
-    if (!validSavedCaster(saved)) {
+    if (!validSavedCaster(saved) || (!saved.pinnedCertificate.isEmpty() && !saved.connection().validCertificatePin(saved.pinnedCertificate))) {
         return false;
     }
     QList<NTRIPSavedCaster> casters = _savedCasters;
@@ -150,16 +152,7 @@ bool NTRIPSettings::saveCaster(const NTRIPSavedCaster& caster)
 
 bool NTRIPSettings::saveConnectionAsCaster(const QString& casterName)
 {
-    return saveCaster(
-        {.name = casterName,
-         .host = ntripServerHostAddress()->rawValue().toString(),
-         .port = ntripServerPort()->rawValue().toInt(),
-         .username = ntripUsername()->rawValue().toString(),
-         .password = ntripPassword()->rawValue().toString(),
-         .mountpoint = ntripMountpoint()->rawValue().toString(),
-         .useTls = ntripUseTls()->rawValue().toBool(),
-         .allowSelfSignedCerts = ntripAllowSelfSignedCerts()->rawValue().toBool(),
-         .pinnedCertificate = ntripPinnedCertificate()->rawValue().toString()});
+    return saveCaster(readCaster(casterName, [](Fact* fact) { return fact->rawValue(); }));
 }
 
 bool NTRIPSettings::useSavedCaster(const QString& casterName)
@@ -173,7 +166,12 @@ bool NTRIPSettings::useSavedCaster(const QString& casterName)
     QString pin;
     if (caster.allowSelfSignedCerts) {
         const QString trusted = ntripPinnedCertificate()->rawValue().toString();
-        pin = pinNamesCaster(trusted, caster) ? trusted : caster.pinnedCertificate;
+        const auto connection = caster.connection();
+        pin = trusted.startsWith(connection.endpoint() + QLatin1Char('|')) ? trusted : caster.pinnedCertificate;
+        if (!pin.isEmpty() && !connection.validCertificatePin(pin)) {
+            // Do not silently replace a damaged trust record with a first-use connection.
+            return false;
+        }
     }
     // The caster and whether its certificate may be self-signed come before the pin, so that no reader of the
     // settings sees the pin beside a caster or a choice it does not belong to.

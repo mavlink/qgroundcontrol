@@ -310,6 +310,34 @@ void NTRIPSettingsTest::_savedCasterKeepsItsOwnCertificate()
     QCOMPARE(settings.ntripServerHostAddress()->rawValue().toString(), north.host);
 }
 
+void NTRIPSettingsTest::_malformedCertificatePin_data()
+{
+    QTest::addColumn<QString>("digest");
+    QTest::newRow("short") << QString(63, u'a');
+    QTest::newRow("long") << QString(65, u'b');
+    QTest::newRow("non-hex") << QString(64, u'z');
+}
+
+void NTRIPSettingsTest::_malformedCertificatePin()
+{
+    QFETCH(QString, digest);
+    NTRIPSettings settings;
+    auto caster = kNorth;
+    caster.pinnedCertificate = caster.connection().endpoint() + QLatin1Char('|') + digest;
+    QVERIFY(!settings.saveCaster(caster));
+    QVERIFY(settings.savedCasters().isEmpty());
+    // Keep a damaged stored profile visible for replacement without discarding its trust record.
+    const QString entry = casterJson(caster.name, caster.host, QString::number(caster.port), QStringLiteral(",\"pinnedCertificate\":\"%1\"").arg(caster.pinnedCertificate));
+    settings.ntripSavedCasters()->setRawValue(QStringLiteral("[%1]").arg(entry));
+    QCOMPARE(settings.savedCasters().size(), 1);
+    QCOMPARE(settings.savedCasters().first().pinnedCertificate, caster.pinnedCertificate);
+    QVERIFY(!settings.useSavedCaster(caster.name));
+    QVERIFY(settings.saveCaster(kNorth));
+    settings.ntripPinnedCertificate()->setRawValue(caster.pinnedCertificate);
+    QVERIFY(!settings.useSavedCaster(kNorth.name));
+    QCOMPARE(settings.ntripPinnedCertificate()->rawValue().toString(), caster.pinnedCertificate);
+}
+
 void NTRIPSettingsTest::_pinNamesAnIPv6CasterInBrackets_data()
 {
     QTest::addColumn<QString>("host");

@@ -61,15 +61,7 @@ NTRIPConfig ntripFromSettings(NTRIPSettings* settings, FactReader& read)
 {
     NTRIPConfig configuration;
     configuration.enabled = read(settings->ntripServerConnectEnabled()).toBool();
-    NTRIPConnectionConfig& connection = configuration.connection;
-    connection.host = read(settings->ntripServerHostAddress()).toString();
-    connection.port = read(settings->ntripServerPort()).toInt();
-    connection.username = read(settings->ntripUsername()).toString();
-    connection.password = read(settings->ntripPassword()).toString();
-    connection.mountpoint = read(settings->ntripMountpoint()).toString();
-    connection.useTls = read(settings->ntripUseTls()).toBool();
-    connection.allowSelfSignedCerts = read(settings->ntripAllowSelfSignedCerts()).toBool();
-    connection.pinnedCertificate = read(settings->ntripPinnedCertificate()).toString();
+    configuration.connection = settings->readCaster({}, read).connection();
     configuration.filter.whitelist = read(settings->ntripWhitelist()).toString();
     configuration.gga.source = static_cast<NTRIPGgaReporter::PositionSource>(read(settings->ntripGgaPositionSource()).toInt());
     configuration.gga.interval = std::chrono::seconds(read(settings->ntripGgaIntervalSec()).toUInt());
@@ -80,16 +72,7 @@ NTRIPConfig ntripFromSettings(NTRIPSettings* settings, FactReader& read)
     // Read to be watched: the settings have parsed the stored list by the time a change reaches this binding.
     (void) read(settings->ntripSavedCasters());
     for (const NTRIPSavedCaster& saved : settings->savedCasters()) {
-        NTRIPConnectionConfig caster;
-        caster.host = saved.host;
-        caster.port = saved.port;
-        caster.username = saved.username;
-        caster.password = saved.password;
-        caster.mountpoint = saved.mountpoint;
-        caster.useTls = saved.useTls;
-        caster.allowSelfSignedCerts = saved.allowSelfSignedCerts;
-        caster.pinnedCertificate = saved.pinnedCertificate;
-        configuration.savedCasters.append({saved.name, caster});
+        configuration.savedCasters.append({saved.name, saved.connection()});
     }
     return configuration;
 }
@@ -265,8 +248,7 @@ void GPSSettingsBindings::bindNtrip(NTRIPSettings* settings, NTRIPManager* ntrip
     if (!settings || !ntrip) {
         return;
     }
-    // Queued: the manager emits these inside its own operation (retrying, trusting a certificate), and storing the
-    // Fact applies a new configuration to it, which must wait until that returns.
+    // Let retry finish before a change to the enable Fact can reconfigure the manager.
     QObject::connect(
         ntrip, &NTRIPManager::enableRequested, ntrip,
         [settings, ntrip]() {
@@ -275,14 +257,12 @@ void GPSSettingsBindings::bindNtrip(NTRIPSettings* settings, NTRIPManager* ntrip
             }
         },
         Qt::QueuedConnection);
-    QObject::connect(
-        ntrip, &NTRIPManager::certificatePinChanged, ntrip,
-        [settings, ntrip](const QString& pin) {
-            if (pin == ntrip->configuration().connection.pinnedCertificate) {
-                settings->ntripPinnedCertificate()->setRawValue(pin);
-            }
-        },
-        Qt::QueuedConnection);
+    // The manager has already applied the pin. Store it before another Fact can replay the old value.
+    QObject::connect(ntrip, &NTRIPManager::certificatePinChanged, ntrip, [settings, ntrip](const QString& pin) {
+        if (pin == ntrip->configuration().connection.pinnedCertificate) {
+            settings->ntripPinnedCertificate()->setRawValue(pin);
+        }
+    });
     QObject::connect(ntrip, &NTRIPManager::version1CastersChanged, ntrip, [settings](const QString& casters) { settings->ntripVersion1Casters()->setRawValue(casters); });
     bind(settings, ntripFromSettings, ntrip, &NTRIPManager::setConfiguration);
 }

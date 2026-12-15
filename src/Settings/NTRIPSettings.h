@@ -6,6 +6,8 @@
 
 #include "SettingsGroup.h"
 
+struct NTRIPConnectionConfig;
+
 /// A caster connection saved under a name, which the NTRIP connection settings can be filled from.
 struct NTRIPSavedCaster
 {
@@ -33,6 +35,7 @@ public:
     /// empty when none was.
     QString pinnedCertificate;
 
+    [[nodiscard]] NTRIPConnectionConfig connection() const;
     bool operator==(const NTRIPSavedCaster&) const = default;
 };
 
@@ -61,18 +64,32 @@ public:
 
     QList<NTRIPSavedCaster> savedCasters() const { return _savedCasters; }
 
+    /// Read through the binding's Fact reader so all connection fields are watched as well as saved.
+    template <typename Reader>
+    NTRIPSavedCaster readCaster(const QString& casterName, Reader&& read)
+    {
+        return {.name = casterName,
+                .host = read(ntripServerHostAddress()).toString(),
+                .port = read(ntripServerPort()).toInt(),
+                .username = read(ntripUsername()).toString(),
+                .password = read(ntripPassword()).toString(),
+                .mountpoint = read(ntripMountpoint()).toString(),
+                .useTls = read(ntripUseTls()).toBool(),
+                .allowSelfSignedCerts = read(ntripAllowSelfSignedCerts()).toBool(),
+                .pinnedCertificate = read(ntripPinnedCertificate()).toString()};
+    }
+
     /// Saves @a caster under its name without surrounding spaces, replacing the caster of that name. Returns false,
     /// saving nothing, for a name that is empty or longer than MaxSavedCasterNameLength, a caster without a host or
     /// with a host that holds a space or a control character, a port outside 1 to 65535, a text longer than
-    /// MaxSavedCasterTextLength, or a new name when MaxSavedCasters casters are saved. A pin that does not name the
-    /// caster's host and port is not kept.
+    /// MaxSavedCasterTextLength, a malformed pin for the caster, or a new name when MaxSavedCasters casters are
+    /// saved. A pin for another host or port is not kept.
     bool saveCaster(const NTRIPSavedCaster& caster);
     /// Saves the caster of the connection settings under @a casterName, as saveCaster() does, with the trusted
     /// certificate when that is this caster's.
     Q_INVOKABLE bool saveConnectionAsCaster(const QString& casterName);
     /// Makes the caster saved under @a casterName the caster of the connection settings. Returns false, changing
-    /// nothing, when no caster has that name and while the connection is turned on, as the page locks the settings
-    /// it would write.
+    /// nothing, when the name is unknown, the selected pin is malformed or the connection is turned on.
     ///
     /// The trusted certificate setting belongs to one host and port. It is kept when it is this caster's, and
     /// otherwise replaced by the one saved with the caster, or cleared: the certificate of the caster used before

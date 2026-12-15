@@ -61,6 +61,13 @@ QString NTRIPConnectionConfig::endpoint() const
     return (address.contains(QLatin1Char(':')) ? QLatin1Char('[') + address + QLatin1Char(']') : address) + QLatin1Char(':') + QString::number(port);
 }
 
+bool NTRIPConnectionConfig::validCertificatePin(const QString& pin) const
+{
+    const QString prefix = endpoint() + QLatin1Char('|');
+    return pin.size() == prefix.size() + 64 && pin.startsWith(prefix) &&
+        std::ranges::all_of(QStringView(pin).last(64), [](QChar c) { return (c >= u'0' && c <= u'9') || (c >= u'a' && c <= u'f'); });
+}
+
 QUrl NTRIPConnectionConfig::url(bool withMountpoint) const
 {
     QUrl url;

@@ -569,7 +569,7 @@ void GPSReceiverSettingsBindingTest::_ntripSettingsBinding()
                        .mountpoint = QStringLiteral("MOUNT"),
                        .useTls = true,
                        .allowSelfSignedCerts = true,
-                       .pinnedCertificate = QStringLiteral("caster.example.com:443|00ff")},
+                       .pinnedCertificate = QStringLiteral("caster.example.com:443|") + QString(64, u'a')},
         .filter = {.whitelist = QStringLiteral("1005,1077")},
         .gga = {.source = NTRIPGgaReporter::PositionSource::GCSPosition, .interval = std::chrono::seconds(7)},
         .version1Casters = QStringLiteral("https://caster.example.com:443/"),
