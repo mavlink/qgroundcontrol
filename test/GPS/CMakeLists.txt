@@ -30,6 +30,7 @@ target_sources(
         Qml/Support/GPSPanelFixtures.h
         Receiver/Support/GPSReceiverTestSupport.h
         Receiver/Support/PassiveSerialTransport.h
+        Receiver/Support/ScriptedBluetooth.h
         Receiver/Support/ScriptedReceiverWorker.h
         Support/GPSQmlTestHelpers.h
         Support/GPSTestHelpers.h
@@ -72,6 +73,8 @@ set(_qgc_gps_suites
     Qml/NTRIPMountpointBrowserTest
     Qml/NTRIPSavedCastersTest
     Receiver/GPSBaseStationSettingsTest
+    Receiver/GPSBluetoothLinkTest
+    Receiver/GPSReceiverBluetoothTest
     Receiver/GPSReceiverConnectionPolicyTest
     Receiver/GPSReceiverDiagnosticsTest
     Receiver/GPSReceiverFactGroupTest

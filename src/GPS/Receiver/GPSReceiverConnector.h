@@ -27,6 +27,8 @@ struct GPSReceiverConfiguration
     QString tcpHost;
     uint32_t tcpPort = 0;
     uint32_t udpPort = 0;
+    QString bluetoothAddress;
+    QString bluetoothName;
     QString serialDevice;
     uint32_t serialBaudRate = 0;
     GPSBaseStationConfig base;
@@ -37,6 +39,9 @@ struct GPSReceiverConfiguration
     /// The connection this configuration uses; builds without serial links connect a serial selection over TCP.
     [[nodiscard]] RTKSettings::ConnectionType effectiveConnectionType() const
     {
+        if (connectionType == RTKSettings::Bluetooth) {
+            return connectionType;
+        }
 #ifdef QGC_NO_SERIAL_LINK
         return connectionType == RTKSettings::Udp ? RTKSettings::Udp : RTKSettings::Tcp;
 #else
@@ -50,7 +55,7 @@ struct GPSReceiverConfiguration
     {
         return receiverRole == other.receiverRole && baseReceiverManufacturer == other.baseReceiverManufacturer && base.mode.index() == other.base.mode.index() &&
             connectionType == other.connectionType && serialDevice == other.serialDevice && serialBaudRate == other.serialBaudRate && tcpHost == other.tcpHost &&
-            tcpPort == other.tcpPort && udpPort == other.udpPort;
+            tcpPort == other.tcpPort && udpPort == other.udpPort && bluetoothAddress.trimmed().compare(other.bluetoothAddress.trimmed(), Qt::CaseInsensitive) == 0;
     }
 };
 
@@ -77,6 +82,8 @@ public:
     virtual bool hasReceiver() const = 0;
     virtual void setConnectionError(const QString& message) = 0;
     virtual void endConnection(bool clearError) = 0;
+    virtual bool bluetoothReady() const = 0;
+    virtual bool connectBluetooth(GPSType type, GPSReceiverConnectionOptions options) = 0;
     virtual bool connectTcp(const QString& host, quint16 port, GPSType type, GPSReceiverConnectionOptions options) = 0;
     virtual bool connectUdp(quint16 port, GPSType type) = 0;
     virtual bool connectSerial(const QString& device, GPSType type, uint32_t baudRate, GPSReceiverConnectionOptions options, GPSSerialClaim claim) = 0;

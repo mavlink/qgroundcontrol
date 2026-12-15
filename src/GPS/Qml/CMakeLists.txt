@@ -45,6 +45,7 @@ qt_add_qml_module(
         Receiver/GPSDuration.js
         Receiver/GPSPositionReceiver.qml
         Receiver/GPSPositionReceiverStatus.qml
+        Receiver/GPSReceiverBluetoothDevice.qml
         Receiver/GPSReceiverConnectButton.qml
         Receiver/GPSReceiverConnection.qml
         Receiver/GPSReceiverRecording.qml

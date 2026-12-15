@@ -12,6 +12,7 @@
 #include <QtNetwork/QHostAddress>
 
 #include "GPSCorrectionManager.h"
+#include "GPSReceiverBluetooth.h"
 #include "GPSReceiverConfig.h"
 #include "GPSReceiverConnectionPolicy.h"
 #include "GPSReceiverDescriptor.h"
@@ -35,6 +36,11 @@
 QGC_LOGGING_CATEGORY(GPSReceiverLog, "GPS.Receiver.GPSReceiver")
 
 namespace {
+
+QString bluetoothReceiverSource(const QString& address)
+{
+    return QStringLiteral("bluetooth:%1").arg(address.trimmed().toUpper());
+}
 
 QString tcpReceiverSource(const QString& host, uint32_t port)
 {
@@ -114,6 +120,7 @@ GPSReceiver::GPSReceiver(QObject* parent, RuntimeScheduler* scheduler, const Dep
     , _correctionManager(dependencies.corrections)
     , _positionManager(dependencies.positions)
     , _positionOnly(dependencies.positionOnly)
+    , _bluetooth(dependencies.bluetooth ? dependencies.bluetooth : new GPSReceiverBluetooth(this))
     , _scheduler(RuntimeScheduler::orDefault(scheduler, this))
     , _positionHealth(new GPSSourceHealth(this, _scheduler))
     , _outputOverflowTask(_scheduler, this)
@@ -192,8 +199,26 @@ void GPSReceiver::_setPersistentChangesAllowed(bool allowed)
     }
 }
 
+bool GPSReceiver::bluetoothSupported() const
+{
+    return _bluetooth->supported();
+}
+
+QObject* GPSReceiver::bluetoothDiscovery()
+{
+    return _bluetooth->discovery();
+}
+
+bool GPSReceiver::bluetoothReady() const
+{
+    return bluetoothSupported() && GPSReceiverBluetooth::validAddress(_configuration.bluetoothAddress);
+}
+
 bool GPSReceiver::connectionSupported() const
 {
+    if (effectiveConnectionType() == RTKSettings::Bluetooth) {
+        return bluetoothSupported();
+    }
     return _configuration.receiverRole != RTKSettings::ConfiguredBase || effectiveConnectionType() != RTKSettings::Udp;
 }
 
@@ -218,6 +243,9 @@ bool GPSReceiver::baseModeSupported() const
 
 bool GPSReceiver::canConnect() const
 {
+    if (effectiveConnectionType() == RTKSettings::Bluetooth && !bluetoothReady()) {
+        return false;
+    }
     const GPSReceiverPresentation presentation = capabilitiesFor(_configuration.receiverRole, _configuration.baseReceiverManufacturer);
     return (presentation.specificReceiver || presentation.automatic) && baseModeSupported() && connectionSupported();
 }
@@ -654,6 +682,19 @@ bool GPSReceiver::connectSerial(const QString& device, GPSType type, uint32_t ba
     return _connectReceiver(type, _serial->transportFactory(endpoint, std::move(claim)), QStringLiteral("serial:%1").arg(endpoint), baudRate, options, endpoint, device);
 }
 
+bool GPSReceiver::connectBluetooth(GPSType type, GPSReceiverConnectionOptions options)
+{
+    const QString address = _configuration.bluetoothAddress.trimmed().toUpper();
+    const QString name = _configuration.bluetoothName.trimmed();
+    auto factory = _bluetooth->transportFactory(address, name);
+    if (!factory) {
+        _setError(bluetoothSupported() ? tr("Select a Bluetooth receiver.") : tr("Bluetooth serial receivers are not supported on this platform."));
+        return false;
+    }
+    const QString endpoint = name.isEmpty() ? address : QStringLiteral("%1 (%2)").arg(name, address);
+    return _connectReceiver(type, std::move(factory), bluetoothReceiverSource(address), GPSTransport::BRIDGE_BAUDRATE, options, endpoint);
+}
+
 bool GPSReceiver::connectTcp(const QString& host, quint16 port, GPSType type, GPSReceiverConnectionOptions options)
 {
     const QString endpoint = QStringLiteral("%1:%2").arg(host, QString::number(port));
@@ -941,6 +982,9 @@ bool GPSReceiver::_otherReceiverUses(const QString& serialDevice, const QString&
         }
         if (!reserved) {
             return false;
+        }
+        if (effectiveConnectionType() == RTKSettings::Bluetooth) {
+            return bluetoothReceiverSource(other.bluetoothAddress) == sourceInstance;
         }
         if (effectiveConnectionType() == RTKSettings::Tcp) {
             return tcpReceiverSource(other.tcpHost, other.tcpPort) == sourceInstance;

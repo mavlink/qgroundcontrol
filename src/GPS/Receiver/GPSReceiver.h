@@ -20,6 +20,7 @@
 #include "ScheduledTask.h"
 
 class GPSCorrectionManager;
+class GPSReceiverBluetooth;
 class GPSReceiverConnectionPolicy;
 class GPSReceiverFactGroup;
 class GPSReceiverMemory;
@@ -45,6 +46,7 @@ struct GPSReceiverDependencies
     /// The serial devices a receiver may connect or discover, and their claims; without it none is available. A
     /// session holds its claim until its worker has stopped, and ends unplugged when a scan no longer lists its device.
     SerialPortManager* serialPorts = nullptr;
+    GPSReceiverBluetooth* bluetooth = nullptr;
 };
 
 /// Runs the local GPS receiver session and publishes its status Facts, corrections, and position.
@@ -67,6 +69,7 @@ class GPSReceiver : public QObject, private GPSReceiverConnector
     Q_PROPERTY(GPSReceiverRecorder*  recorder        READ recorder        CONSTANT FINAL)
     Q_PROPERTY(GPSSolutionHistory*   solutionHistory READ solutionHistory CONSTANT FINAL)
     Q_PROPERTY(QList<int>            serialBaudRates READ serialBaudRates CONSTANT FINAL)
+    Q_PROPERTY(bool                  bluetoothSupported READ bluetoothSupported CONSTANT FINAL)
     Q_PROPERTY(bool                  serialSupported READ serialSupported CONSTANT FINAL)
 
     Q_PROPERTY(QList<GPSSerialPortEntry>   serialPortEntries        READ serialPortEntries                                          NOTIFY serialPortEntriesChanged        FINAL)
@@ -193,6 +196,9 @@ public:
     /// Disconnect also cancels pending retries for saved and automatically discovered receivers.
     bool canDisconnect() const;
 
+    bool bluetoothSupported() const;
+    Q_INVOKABLE QObject* bluetoothDiscovery();
+
     bool serialSupported() const;
 
     /// The connection or input problem, else a recent report that the receiver dropped output.
@@ -200,7 +206,7 @@ public:
 
     int activeBaseMode() const;
 
-    /// Serial device or TCP host:port of the active receiver.
+    /// Device or network endpoint of the active receiver.
     QString activeEndpoint() const;
 
     QString receiverIdentity() const;
@@ -247,7 +253,7 @@ public:
 
     RTKSettings::ConnectionType effectiveConnectionType() const { return _configuration.effectiveConnectionType(); }
 
-    /// UDP only receives, so a receiver QGroundControl configures needs serial or TCP.
+    /// UDP only receives, so a receiver QGroundControl configures needs serial, TCP or Bluetooth.
     bool connectionSupported() const;
 
     bool baseModeSupported() const;
@@ -320,6 +326,8 @@ private:
     void setConnectionError(const QString& message) override { _setError(message); }
 
     void endConnection(bool clearError) override;
+    bool bluetoothReady() const override;
+    bool connectBluetooth(GPSType type, GPSReceiverConnectionOptions options) override;
     bool connectTcp(const QString& host, quint16 port, GPSType type, GPSReceiverConnectionOptions options) override;
     bool connectUdp(quint16 port, GPSType type) override;
     bool connectSerial(const QString& device, GPSType type, uint32_t baudRate, GPSReceiverConnectionOptions options, GPSSerialClaim claim) override;
@@ -374,6 +382,7 @@ private:
     const QPointer<GPSCorrectionManager> _correctionManager;
     const QPointer<PositionManager> _positionManager;
     const bool _positionOnly;
+    GPSReceiverBluetooth* const _bluetooth;
     QPointer<GPSReceiver> _otherReceiver;
     RuntimeScheduler* const _scheduler;
     GPSSourceHealth* const _positionHealth;

@@ -9,6 +9,7 @@
 
 #include "GPSCorrectionManager.h"
 #include "GPSReceiver.h"
+#include "GPSReceiverBluetooth.h"
 #include "GPSReceiverFactGroup.h"
 #include "GPSSettingsBindings.h"
 #include "LinkManager.h"
@@ -50,8 +51,10 @@ GPSManager::GPSManager(QObject* parent, RuntimeScheduler* scheduler, SerialPortM
     , _scheduler(RuntimeScheduler::orDefault(scheduler, nullptr))
     , _corrections(new GPSCorrectionManager(this, _scheduler))
     , _positionManager(new PositionManager(this, _scheduler))
-    , _positionReceiver(new GPSReceiver(this, _scheduler, receiverDependencies({.corrections = _corrections, .positions = _positionManager, .positionOnly = true}, serialPorts)))
-    , _receiver(new GPSReceiver(this, _scheduler, receiverDependencies({.corrections = _corrections, .positions = _positionManager}, serialPorts)))
+    , _bluetooth(new GPSReceiverBluetooth(this))
+    , _positionReceiver(new GPSReceiver(
+          this, _scheduler, receiverDependencies({.corrections = _corrections, .positions = _positionManager, .positionOnly = true, .bluetooth = _bluetooth}, serialPorts)))
+    , _receiver(new GPSReceiver(this, _scheduler, receiverDependencies({.corrections = _corrections, .positions = _positionManager, .bluetooth = _bluetooth}, serialPorts)))
     , _ntripManager(new NTRIPManager(this, _scheduler, {.corrections = _corrections, .network = new QGCNetworkAvailabilityMonitor(this)}))
     , _vehicleGga(new NTRIPVehicleGgaSource(_scheduler, this))
 {
