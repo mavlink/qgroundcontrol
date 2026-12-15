@@ -66,6 +66,7 @@ private:
     QString _downloadCompleteJsonWorker(const QString& jsonFileName, const QString& cacheFileTag, bool crcValid);
     void _ftpDownloadProgress(float progress);
     static bool _uriIsMAVLinkFTP(const QString& uri);
+    static QString _uriForLogging(const QString& uri);
 
     // What a state that is left gives up, so that nothing of it reaches a later state
     void _cancelMessageRequest();

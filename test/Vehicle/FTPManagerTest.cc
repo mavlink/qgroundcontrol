@@ -22,31 +22,55 @@ const FTPManagerTest::TestCase_t FTPManagerTest::_rgTestCases[] = {
     {"/general.json"},
 };
 
-void FTPManagerTest::_testDownloadExplicitFileNameIsBasename()
+void FTPManagerTest::_testDownloadLocalNameIsBasename_data()
 {
-    // An explicit fileName can come from the vehicle: a ListDirectory entry is surfaced to
-    // QML and passed straight back as the local name. It must not be usable as a path.
+    QTest::addColumn<QString>("uri");
+    QTest::addColumn<QString>("fileName");
+    QTest::addColumn<QString>("expectedName");  // Empty: the download is refused
+
+    const QString servedFile = _rgTestCases[0].file;
+    QTest::newRow("explicit name with slashes") << servedFile << "../../QGC03_escaped.bin" << "QGC03_escaped.bin";
+    QTest::newRow("explicit name with backslashes") << servedFile << "..\\..\\QGC03_escaped.bin" << "QGC03_escaped.bin";
+    QTest::newRow("explicit name is the parent directory") << servedFile << ".." << QString();
+    QTest::newRow("explicit name has a drive specifier") << servedFile << "C:QGC03_escaped.bin" << QString();
+    QTest::newRow("URI names no file") << "/directory/" << QString() << QString();
+    QTest::newRow("URI names the parent directory") << "..\\.." << QString() << QString();
+}
+
+// The local name can come from the vehicle: the URI does, and so does an explicit fileName, which is a
+// ListDirectory entry surfaced to QML and passed straight back. It must not be usable as a path.
+void FTPManagerTest::_testDownloadLocalNameIsBasename()
+{
+    QFETCH(QString, uri);
+    QFETCH(QString, fileName);
+    QFETCH(QString, expectedName);
+
     _connectMockLinkNoInitialConnectSequence();
     FTPManager* ftpManager = _vehicle->ftpManager();
     QSignalSpy spyDownloadComplete(ftpManager, &FTPManager::downloadComplete);
 
     QTemporaryDir tempDir;
     QVERIFY(tempDir.isValid());
+    const QDir root(tempDir.path());
 
-    ftpManager->download(MAV_COMP_ID_AUTOPILOT1, _rgTestCases[0].file, tempDir.path(), QStringLiteral("../../QGC03_escaped.bin"));
-    QVERIFY_SIGNAL_WAIT(spyDownloadComplete, TestTimeout::longMs());
-    QCOMPARE(spyDownloadComplete.count(), 1);
+    if (expectedName.isEmpty()) {
+        expectLogMessage("Vehicle.FTPManager", QtWarningMsg, QRegularExpression("does not name a file"));
+        QVERIFY(!ftpManager->download(MAV_COMP_ID_AUTOPILOT1, uri, tempDir.path(), fileName));
+        verifyExpectedLogMessage();
+        QCOMPARE(spyDownloadComplete.count(), 0);
+    } else {
+        QVERIFY(ftpManager->download(MAV_COMP_ID_AUTOPILOT1, uri, tempDir.path(), fileName));
+        QVERIFY_SIGNAL_WAIT(spyDownloadComplete, TestTimeout::longMs());
+        QCOMPARE(spyDownloadComplete.count(), 1);
 
-    const QList<QVariant> arguments = spyDownloadComplete.takeFirst();
-    QVERIFY2(arguments[1].toString().isEmpty(), qPrintable(arguments[1].toString()));
+        const QList<QVariant> arguments = spyDownloadComplete.takeFirst();
+        QVERIFY2(arguments[1].toString().isEmpty(), qPrintable(arguments[1].toString()));
+        QCOMPARE(QDir::cleanPath(QFileInfo(arguments[0].toString()).absoluteFilePath()), QDir::cleanPath(root.absoluteFilePath(expectedName)));
+        QVERIFY(!QFile::exists(root.filePath(QStringLiteral("../../QGC03_escaped.bin"))));
+    }
+    const QStringList expectedFiles = expectedName.isEmpty() ? QStringList{} : QStringList{expectedName};
+    QCOMPARE(root.entryList(QDir::Files | QDir::Hidden), expectedFiles);
 
-    const QString downloaded = QDir::cleanPath(QFileInfo(arguments[0].toString()).absoluteFilePath());
-    const QString root = QDir::cleanPath(QDir(tempDir.path()).absolutePath());
-    QVERIFY2(downloaded.startsWith(root + QLatin1Char('/')), qPrintable(downloaded));
-    QCOMPARE(QFileInfo(downloaded).fileName(), QStringLiteral("QGC03_escaped.bin"));
-    QVERIFY(!QFile::exists(QDir(root).filePath(QStringLiteral("../../QGC03_escaped.bin"))));
-
-    QFile::remove(downloaded);
     _disconnectMockLink();
 }
 

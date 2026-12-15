@@ -3,6 +3,8 @@
 /// @file QGCFileDownload.h
 /// @brief Unified file download utility with decompression, verification, and QML support
 
+#include <memory>
+
 #include <QtCore/QObject>
 #include <QtCore/QUrl>
 #include <QtNetwork/QNetworkReply>
@@ -13,7 +15,8 @@
 class QNetworkAccessManager;
 class QAbstractNetworkCache;
 class QGCCompressionJob;
-class QFile;
+class QCryptographicHash;
+class QSaveFile;
 
 /// \brief File download with progress, decompression, and hash verification
 ///
@@ -130,6 +133,10 @@ public:
     /// Get the network access manager (for advanced configuration)
     QNetworkAccessManager* networkManager() const { return _networkManager; }
 
+    /// File name a download of @a remoteUrl is saved under when no output path is set. The URL may come from an
+    /// untrusted peer, so the result is always a single path segment: it names the file, never its directory.
+    static QString outputFileName(const QString& remoteUrl);
+
 public slots:
     /// Start downloading a file
     /// @param remoteUrl URL or file path to download
@@ -213,7 +220,8 @@ private:
     QNetworkAccessManager* _networkManager = nullptr;
     QNetworkReply* _currentReply = nullptr;
     QGCCompressionJob* _decompressionJob = nullptr;
-    QFile* _outputFile = nullptr;
+    QSaveFile* _outputFile = nullptr;
+    std::unique_ptr<QCryptographicHash> _receivedHash;
 
     QUrl _url;
     QString _localPath;

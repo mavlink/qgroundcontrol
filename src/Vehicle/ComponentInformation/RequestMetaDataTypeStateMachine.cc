@@ -8,6 +8,7 @@
 #include "QGCCachedFileDownload.h"
 #include "QGCCompression.h"
 #include "QGCLoggingCategory.h"
+#include "QGCNetworkHelper.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 
@@ -392,8 +393,8 @@ void RequestMetaDataTypeStateMachine::_completeRequest()
             qCDebug(RequestMetaDataTypeStateMachineLog) << typeToString() << ":" << _metadataSourceToString(_metadataSource) << sourceLabel << _metadataUri;
         }
     } else {
-        const QString failureMsg =
-            QStringLiteral("%1 : failed to load metadata (primary and fallback) %2").arg(typeToString(), _metadataUri.isEmpty() ? _compInfo->uriMetaData() : _metadataUri);
+        const QString failureMsg = QStringLiteral("%1 : failed to load metadata (primary and fallback) %2")
+                                       .arg(typeToString(), _uriForLogging(_metadataUri.isEmpty() ? _compInfo->uriMetaData() : _metadataUri));
         if (_compInfo->vehicle->apmFirmware()) {
             // ArduPilot doesn't support the component metadata protocol, so failure is expected
             qCDebug(RequestMetaDataTypeStateMachineLog).noquote() << failureMsg;
@@ -425,6 +426,13 @@ void RequestMetaDataTypeStateMachine::_requestFile(CompletionWaitState* state, c
 
     if (!_compInfo->available() || uri.isEmpty()) {
         qCDebug(RequestMetaDataTypeStateMachineLog) << typeToString() << ": metadata not available, skipping download";
+        state->complete();
+        return;
+    }
+
+    // The URI comes from the vehicle, and QGCFileDownload reads anything that is not an HTTP URL as a local file
+    if (!_uriIsMAVLinkFTP(uri) && !QGCNetworkHelper::isValidHttpUrl(uri)) {
+        qCWarning(RequestMetaDataTypeStateMachineLog) << typeToString() << ": unsupported or malformed URI, skipping download" << _uriForLogging(uri);
         state->complete();
         return;
     }
@@ -571,6 +579,12 @@ void RequestMetaDataTypeStateMachine::_ftpDownloadProgress(float progress)
         qCDebug(RequestMetaDataTypeStateMachineLog) << "Slow download, aborting. Total time (s):" << totalDownloadTime;
         _compInfo->vehicle->ftpManager()->cancelDownload();
     }
+}
+
+QString RequestMetaDataTypeStateMachine::_uriForLogging(const QString& uri)
+{
+    // A MAVLink FTP URI has no credentials to hide, and is not a URL that the redaction can parse
+    return _uriIsMAVLinkFTP(uri) ? uri : QGCNetworkHelper::redactedUrlForLogging(uri);
 }
 
 bool RequestMetaDataTypeStateMachine::_uriIsMAVLinkFTP(const QString& uri)

@@ -33,6 +33,7 @@ private slots:
     void _testIsValidUrl();
     void _testIsHttpUrl();
     void _testIsHttpsUrl();
+    UT_PARAMETERIZED_TEST(_testIsValidHttpUrl);
     void _testNormalizeUrl();
     void _testEnsureScheme();
     void _testBuildUrlFromMap();

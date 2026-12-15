@@ -264,6 +264,33 @@ void QGCNetworkHelperTest::_testIsHttpsUrl()
     QVERIFY(!QGCNetworkHelper::isHttpsUrl(QUrl()));
 }
 
+void QGCNetworkHelperTest::_testIsValidHttpUrl_data()
+{
+    QTest::addColumn<QString>("url");
+    QTest::addColumn<bool>("valid");
+
+    QTest::newRow("http") << "http://example.com/file.json" << true;
+    QTest::newRow("upper-case https") << "HTTPS://EXAMPLE.COM/file.json" << true;
+    QTest::newRow("port and query") << "https://example.com:8080/file.json?version=1" << true;
+    QTest::newRow("empty") << "" << false;
+    QTest::newRow("local path") << "/etc/hosts" << false;
+    QTest::newRow("file URL") << "file:///etc/hosts" << false;
+    QTest::newRow("Qt resource") << ":/unittest/file.json" << false;
+    QTest::newRow("other scheme") << "ftp://example.com/file.json" << false;
+    // These report the http scheme although they do not parse
+    QTest::newRow("malformed host") << "http://bad host/../../etc/hosts" << false;
+    QTest::newRow("malformed port") << "https://example.com:99999/file.json" << false;
+    QTest::newRow("no host") << "http:/etc/hosts" << false;
+}
+
+void QGCNetworkHelperTest::_testIsValidHttpUrl()
+{
+    QFETCH(QString, url);
+    QFETCH(bool, valid);
+
+    QCOMPARE(QGCNetworkHelper::isValidHttpUrl(url), valid);
+}
+
 void QGCNetworkHelperTest::_testNormalizeUrl()
 {
     // Lowercase scheme and host
