@@ -16,7 +16,7 @@ Colored dots distinguish warning, return, and land actions.
 - **Link loss**: what the vehicle does when the radio link is lost while it flies a mission. _DISABLE_ uses the ground station loss action, or the standard Betaflight failsafe when that action is _OFF_. _CONTINUE_ finishes the mission. _LAND_ lands where the vehicle is.
 - **Landing altitude**: the altitude at which the vehicle starts its final landing.
 - **Landing descent rate**: how fast the vehicle descends when landing.
-- **Maximum distance from home**: how far the vehicle may fly from home. _0_ turns the geofence off.
+- **Maximum distance from home**: how far the vehicle may fly from home while it flies a mission. It is not checked in any other flight mode, including Guided. _0_ turns the geofence off.
 - **Geofence action**: what the vehicle does when it reaches the maximum distance from home: _LAND_ or _RTH_ (return to home).
 
 The [Overview](../summary.md) page shows the ground station loss action, the link loss action, and the geofence status and action.

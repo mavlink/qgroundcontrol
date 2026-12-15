@@ -81,25 +81,41 @@ void BetaflightFirmwarePluginTest::_setFlightModeSendsCustomMode()
     QCOMPARE(mockLink()->receivedMavCommandCount(MAV_CMD_DO_SET_MODE), 1);
 }
 
-void BetaflightFirmwarePluginTest::_startMissionArmsThenSendsMissionStart()
+void BetaflightFirmwarePluginTest::_startMissionOnGroundSendsMissionStartWithoutArming()
 {
     QVERIFY(!vehicle()->armed());
     vehicle()->startMission();
 
-    QVERIFY(vehicle()->armed());
     QVERIFY_TRUE_WAIT(mockLink()->receivedMavCommandCount(MAV_CMD_MISSION_START) == 1, TestTimeout::mediumMs());
+    QCOMPARE(mockLink()->receivedMavCommandCount(MAV_CMD_COMPONENT_ARM_DISARM), 0);
     QCOMPARE(mockLink()->receivedMavCommandCount(MAV_CMD_DO_SET_MODE), 0);
 }
 
-void BetaflightFirmwarePluginTest::_takeoffArmsThenSendsAmslAltitude()
+void BetaflightFirmwarePluginTest::_startMissionWhileFlyingSwitchesToAutopilot()
+{
+    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
+    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg, QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
+    QVERIFY_TRUE_WAIT(!qIsNaN(vehicle()->altitudeAMSL()->rawValue().toDouble()), TestTimeout::mediumMs());
+    vehicle()->guidedModeTakeoff(10.0);
+    QVERIFY_TRUE_WAIT(vehicle()->underway(), TestTimeout::mediumMs());
+
+    vehicle()->startMission();
+
+    QCOMPARE(vehicle()->flightMode(), QStringLiteral("Autopilot"));
+    _flushCommandQueue();
+    QCOMPARE(mockLink()->receivedMavCommandCount(MAV_CMD_MISSION_START), 0);
+}
+
+void BetaflightFirmwarePluginTest::_takeoffSendsAmslAltitudeWithoutArming()
 {
     QVERIFY_TRUE_WAIT(!qIsNaN(vehicle()->altitudeAMSL()->rawValue().toDouble()), TestTimeout::mediumMs());
     const double altitudeAMSL = vehicle()->altitudeAMSL()->rawValue().toDouble();
 
+    QVERIFY(!vehicle()->armed());
     vehicle()->guidedModeTakeoff(10.0);
 
-    QVERIFY(vehicle()->armed());
     QVERIFY_TRUE_WAIT(mockLink()->receivedMavCommandCount(MAV_CMD_NAV_TAKEOFF) == 1, TestTimeout::mediumMs());
+    QCOMPARE(mockLink()->receivedMavCommandCount(MAV_CMD_COMPONENT_ARM_DISARM), 0);
 
     mavlink_message_t message;
     QVERIFY(mockLink()->lastReceivedMavlinkMessage(MAVLINK_MSG_ID_COMMAND_LONG, message));

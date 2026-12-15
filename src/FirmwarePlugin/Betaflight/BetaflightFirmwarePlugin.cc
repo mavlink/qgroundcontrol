@@ -146,11 +146,6 @@ void BetaflightFirmwarePlugin::guidedModeTakeoff(Vehicle* vehicle, double takeof
         return;
     }
 
-    if (!vehicle->armed() && !_armVehicleAndValidate(vehicle)) {
-        QGC::showAppMessage(tr("Unable to takeoff: Vehicle rejected arming."));
-        return;
-    }
-
     vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, true, NAN, NAN, 0.0f, NAN, NAN, NAN, static_cast<float>(vehicleAltitudeAMSL + takeoffAltRel));
 }
 
@@ -196,8 +191,10 @@ void BetaflightFirmwarePlugin::guidedModeChangeGroundSpeedMetersSecond(Vehicle* 
 
 void BetaflightFirmwarePlugin::startMission(Vehicle* vehicle) const
 {
-    if (!vehicle->armed() && !_armVehicleAndValidate(vehicle)) {
-        QGC::showAppMessage(tr("Unable to start mission: Vehicle rejected arming."));
+    if (vehicle->underway()) {
+        if (!_setFlightModeAndValidate(vehicle, missionFlightMode())) {
+            QGC::showAppMessage(tr("Unable to continue mission: Vehicle not changing to %1 flight mode.").arg(missionFlightMode()));
+        }
         return;
     }
 

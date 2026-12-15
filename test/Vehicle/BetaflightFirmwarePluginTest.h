@@ -16,8 +16,9 @@ private slots:
     void _pluginSelectedForBetaflight();
     void _flightModesUseBetaflightNames();
     void _setFlightModeSendsCustomMode();
-    void _startMissionArmsThenSendsMissionStart();
-    void _takeoffArmsThenSendsAmslAltitude();
+    void _startMissionOnGroundSendsMissionStartWithoutArming();
+    void _startMissionWhileFlyingSwitchesToAutopilot();
+    void _takeoffSendsAmslAltitudeWithoutArming();
     void _parameterMetaDataLoaded();
     void _parameterChangeIsSaved();
     void _parameterChangeWhileArmedIsSavedOnDisarm();
