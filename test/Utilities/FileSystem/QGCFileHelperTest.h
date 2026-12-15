@@ -73,4 +73,5 @@ private slots:
     void _testMoveFileOrCopyFile();
     void _testMoveFileOrCopyDirectory();
     void _testReplaceFileFromTempInvalidArgs();
+    UT_PARAMETERIZED_TEST(_safeFileNameIsASingleSegment);
 };

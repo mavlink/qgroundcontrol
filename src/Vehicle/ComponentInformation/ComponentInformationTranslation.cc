@@ -11,6 +11,7 @@
 #include "QGCCachedFileDownload.h"
 #include "QGCCompression.h"
 #include "QGCLoggingCategory.h"
+#include "QGCNetworkHelper.h"
 
 QGC_LOGGING_CATEGORY(ComponentInformationTranslationLog, "ComponentInformation.ComponentInformationTranslation")
 
@@ -65,6 +66,14 @@ QString ComponentInformationTranslation::getUrlFromSummaryJson(const QString& su
     QString url = localeObj["url"].toString();
     if (url.isEmpty()) {
         qCWarning(ComponentInformationTranslationLog) << "Locale" << locale << "has no url in translation json for" << componentName;
+        return url;
+    }
+
+    // The summary comes from the vehicle, and QGCFileDownload reads anything that is not an HTTP URL as a local file
+    if (!QGCNetworkHelper::isValidHttpUrl(url)) {
+        qCWarning(ComponentInformationTranslationLog) << "Translation url for locale" << locale << "is not an HTTP URL for" << componentName << ":"
+                                                      << QGCNetworkHelper::redactedUrlForLogging(url);
+        return "";
     }
     return url;
 }

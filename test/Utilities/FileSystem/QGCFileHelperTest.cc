@@ -712,4 +712,37 @@ void QGCFileHelperTest::_testReplaceFileFromTempInvalidArgs()
     verifyExpectedLogMessage();
 }
 
+void QGCFileHelperTest::_safeFileNameIsASingleSegment_data()
+{
+    QTest::addColumn<QString>("nameOrPath");
+    QTest::addColumn<QString>("expected");
+
+    QTest::newRow("name") << "file.json" << "file.json";
+    QTest::newRow("path") << "/dir/file.json" << "file.json";
+    QTest::newRow("relative path") << "../../file.json" << "file.json";
+    QTest::newRow("backslashes") << "..\\..\\Startup\\file.bat" << "file.bat";
+    QTest::newRow("drive") << "C:\\Windows\\file.bat" << "file.bat";
+    QTest::newRow("mixed separators") << "dir\\sub/file.bin" << "file.bin";
+    QTest::newRow("mixed separators reversed") << "dir/sub\\file.bin" << "file.bin";
+    QTest::newRow("empty") << "" << "";
+    QTest::newRow("slash last") << "dir/" << "";
+    QTest::newRow("backslash last") << "dir\\" << "";
+    QTest::newRow("current directory") << "dir/." << "";
+    QTest::newRow("parent directory") << ".." << "";
+    QTest::newRow("parent directory after backslash") << "dir\\.." << "";
+    // Windows resolves these against a drive, or as a Qt resource, and not against the directory they are joined to
+    QTest::newRow("drive specifier") << "C:escaped.bin" << "";
+    QTest::newRow("drive specifier after separator") << "dir/c:escaped.bin" << "";
+    QTest::newRow("colon first") << ":escaped.bin" << "";
+    QTest::newRow("colons elsewhere") << "12:34:56.ulg" << "12:34:56.ulg";
+}
+
+void QGCFileHelperTest::_safeFileNameIsASingleSegment()
+{
+    QFETCH(QString, nameOrPath);
+    QFETCH(QString, expected);
+
+    QCOMPARE(QGCFileHelper::safeFileName(nameOrPath), expected);
+}
+
 UT_REGISTER_TEST(QGCFileHelperTest, TestLabel::Unit, TestLabel::Utilities)

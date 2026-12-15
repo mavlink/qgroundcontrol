@@ -127,6 +127,11 @@ bool isHttpUrl(const QUrl& url);
 /// Check if URL uses secure HTTPS scheme
 bool isHttpsUrl(const QUrl& url);
 
+/// Check that @a url, as received from an untrusted peer, parses as an HTTP or HTTPS URL that names a host.
+/// Parsing is tolerant, as it is in QGCFileDownload: characters that a URL must encode are accepted in the path.
+/// A string that has the scheme but does not parse, or names no host, is not one.
+bool isValidHttpUrl(const QString& url);
+
 /// Normalize URL (lowercase scheme/host, remove default ports, trailing slashes)
 QUrl normalizeUrl(const QUrl& url);
 

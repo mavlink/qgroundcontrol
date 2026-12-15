@@ -279,6 +279,12 @@ bool isHttpsUrl(const QUrl& url)
     return url.scheme().toLower() == QLatin1String("https");
 }
 
+bool isValidHttpUrl(const QString& url)
+{
+    const QUrl parsed(url);
+    return parsed.isValid() && isHttpUrl(parsed) && !parsed.host().isEmpty();
+}
+
 QUrl normalizeUrl(const QUrl& url)
 {
     if (!url.isValid()) {

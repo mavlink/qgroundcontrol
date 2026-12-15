@@ -24,6 +24,7 @@
 #include "FTPManager.h"
 #include "FactMetaData.h"
 #include "LinkManager.h"
+#include "LocalHttpTestServer.h"
 #include "MockConfiguration.h"
 #include "MockLink.h"
 #include "MockLinkFTP.h"
@@ -341,7 +342,7 @@ void RequestMetaDataTypeStateMachineTest::_metadataUriFillsItsField()
     for (char& character : uri) {
         character = 'u';
     }
-    ignoreLogMessage("Utilities.QGCFileDownload", QtWarningMsg, QRegularExpression("Download error"));
+    ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg, QRegularExpression("unsupported or malformed URI"));
     ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg, QRegularExpression("failed to load metadata"));
 
     CompInfoGeneral general(MAV_COMP_ID_AUTOPILOT1, vehicle());
@@ -502,26 +503,76 @@ void RequestMetaDataTypeStateMachineTest::_downloadThatCannotStartLeavesTheOneIn
     QVERIFY(downloadCompleteSpy.first().at(1).toString().isEmpty());
 }
 
-void RequestMetaDataTypeStateMachineTest::_setUpTranslatedParameterMetadata(const QString& directory, const QString& translationUrl)
+void RequestMetaDataTypeStateMachineTest::_metadataUriNamingALocalFileIsNotRead_data()
 {
-    const QDir dir(directory);
-    const QString metadataFile = dir.filePath(QStringLiteral("parameter.json"));
-    const QString summaryFile = dir.filePath(QStringLiteral("summary.json"));
-    const QString generalFile = dir.filePath(QStringLiteral("general.json"));
+    QTest::addColumn<QString>("uriForFile");
 
-    QVERIFY(writeRequestMetaDataTestFile(metadataFile,
-                                         R"({"version":1,"translation":{"items":{"parameters":{"list":{"key":"name","translate":["shortDesc"]}}}},)"
-                                         R"("parameters":[{"name":"TRANSLATED_PARAM","type":"Float","shortDesc":"In English"}]})"));
+    QTest::newRow("path") << "%1";
+    QTest::newRow("file URL") << "file://%1";
+    // Not a URL that can be fetched, although it has the scheme
+    QTest::newRow("malformed HTTP URL") << "http://bad host/..%1";
+    QTest::newRow("credentials are not reported") << "https://user:secret@host:99999%1";
+}
+
+// The URI comes from the vehicle, and the downloader reads anything that is neither MAVLink FTP nor HTTP as a
+// local file
+void RequestMetaDataTypeStateMachineTest::_metadataUriNamingALocalFileIsNotRead()
+{
+    QFETCH(QString, uriForFile);
+
+    auto* manager = vehicle()->compInfoManager();
+    QVERIFY(manager);
+    QVERIFY_TRUE_WAIT(!manager->inProgress(), TestTimeout::mediumMs());
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString metadataFile = directory.filePath(QStringLiteral("parameter.json"));
+    QVERIFY(writeRequestMetaDataTestFile(metadataFile, R"({"version":1,"parameters":[{"name":"LOCAL_FILE_PARAM","type":"Float","shortDesc":"From a local file"}]})"));
+
+    auto* param = manager->compInfoParam(MAV_COMP_ID_AUTOPILOT1);
+    QVERIFY(param);
+    // Random CRC so the file cache cannot satisfy the request
+    param->setUriMetaData(uriForFile.arg(metadataFile), QRandomGenerator::global()->generate());
+
+    const char* category = "ComponentInformation.RequestMetaDataTypeStateMachine";
+    expectLogMessage(category, QtWarningMsg, QRegularExpression("unsupported or malformed URI(?!.*secret)"));
+    expectLogMessage(category, QtWarningMsg, QRegularExpression("failed to load metadata(?!.*secret)"));
+    RequestMetaDataTypeStateMachine requestMachine(manager, this);
+    QSignalSpy completeSpy(&requestMachine, &RequestMetaDataTypeStateMachine::requestComplete);
+    QVERIFY(completeSpy.isValid());
+
+    requestMachine.request(param);
+    QVERIFY(UnitTest::waitForSignal(completeSpy, TestTimeout::mediumMs(), QStringLiteral("requestComplete")));
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
+
+    FactMetaData* metadata = param->factMetaDataForName(QStringLiteral("LOCAL_FILE_PARAM"), FactMetaData::valueTypeFloat);
+    QVERIFY(metadata);
+    QVERIFY(metadata->shortDescription() != QStringLiteral("From a local file"));
+}
+
+void RequestMetaDataTypeStateMachineTest::_setUpTranslatedParameterMetadata(TestFixtures::LocalHttpTestServer& metadataServer, TestFixtures::LocalHttpTestServer& summaryServer,
+                                                                            const QString& translationUrl)
+{
+    QVERIFY2(metadataServer.listen() && summaryServer.listen(), "Could not start local test HTTP server");
+    const QString metadataUrl = metadataServer.url(QStringLiteral("/parameter.json"));
+    const QString summaryUrl = summaryServer.url(QStringLiteral("/summary.json"));
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString generalFile = directory.filePath(QStringLiteral("general.json"));
+
+    metadataServer.installHttpResponder(R"({"version":1,"translation":{"items":{"parameters":{"list":{"key":"name","translate":["shortDesc"]}}}},)"
+                                        R"("parameters":[{"name":"TRANSLATED_PARAM","type":"Float","shortDesc":"In English"}]})");
 
     const QJsonObject summary{{QLocale::system().name(), QJsonObject{{QStringLiteral("url"), translationUrl}}}};
-    QVERIFY(writeRequestMetaDataTestFile(summaryFile, QJsonDocument(summary).toJson()));
+    summaryServer.installHttpResponder(QJsonDocument(summary).toJson());
 
     // Random CRC so the file cache cannot satisfy the request
     const QJsonObject parameterType{
         {QStringLiteral("type"), COMP_METADATA_TYPE_PARAMETER},
-        {QStringLiteral("uri"), metadataFile},
+        {QStringLiteral("uri"), metadataUrl},
         {QStringLiteral("fileCrc"), static_cast<qint64>(QRandomGenerator::global()->generate())},
-        {QStringLiteral("translationUri"), summaryFile},
+        {QStringLiteral("translationUri"), summaryUrl},
     };
     const QJsonObject generalMetadata{
         {QStringLiteral("version"), 1},
@@ -535,7 +586,7 @@ void RequestMetaDataTypeStateMachineTest::_setUpTranslatedParameterMetadata(cons
     auto* const param = vehicle()->compInfoManager()->compInfoParam(MAV_COMP_ID_AUTOPILOT1);
     QVERIFY(param);
     general.setUris(*param);
-    QCOMPARE(param->uriTranslation(), summaryFile);
+    QCOMPARE(param->uriTranslation(), summaryUrl);
 }
 
 void RequestMetaDataTypeStateMachineTest::_metadataIsTranslatedForSystemLocale_data()
@@ -568,25 +619,25 @@ void RequestMetaDataTypeStateMachineTest::_metadataIsTranslatedForSystemLocale()
         ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg, QRegularExpression("Metadata translation failed"));
     }
 
-    QTemporaryDir directory;
-    QVERIFY(directory.isValid());
-    const QString translationFile = directory.filePath(QStringLiteral("translation.ts"));
-    QVERIFY(writeRequestMetaDataTestFile(
-        translationFile,
-        R"(<?xml version="1.0" encoding="utf-8"?><!DOCTYPE TS><TS version="2.1"><context>)"
-        R"(<name>/parameters/TRANSLATED_PARAM/shortDesc</name>)"
-        R"(<message><source>In English</source><translation>Translated</translation></message>)"
-        R"(</context></TS>)"));
+    TestFixtures::LocalHttpTestServer metadataServer;
+    TestFixtures::LocalHttpTestServer summaryServer;
+    TestFixtures::LocalHttpTestServer translationServer;
     QString translationUrl;
     if (translationNamed && translationReachable) {
-        translationUrl = translationFile;
+        QVERIFY2(translationServer.listen(), "Could not start local test HTTP server");
+        translationServer.installHttpResponder(
+            R"(<?xml version="1.0" encoding="utf-8"?><!DOCTYPE TS><TS version="2.1"><context>)"
+            R"(<name>/parameters/TRANSLATED_PARAM/shortDesc</name>)"
+            R"(<message><source>In English</source><translation>Translated</translation></message>)"
+            R"(</context></TS>)");
+        translationUrl = translationServer.url(QStringLiteral("/translation.ts"));
     } else if (translationNamed) {
         // A port that nothing listens on
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost));
         translationUrl = QStringLiteral("http://127.0.0.1:%1/translation.ts").arg(server.serverPort());
     }
-    _setUpTranslatedParameterMetadata(directory.path(), translationUrl);
+    _setUpTranslatedParameterMetadata(metadataServer, summaryServer, translationUrl);
     if (QTest::currentTestFailed()) {
         return;
     }
@@ -624,9 +675,9 @@ void RequestMetaDataTypeStateMachineTest::_translationDownloadEndsWithItsState()
     QVERIFY(server.listen(QHostAddress::LocalHost));
     QSignalSpy connectionSpy(&server, &QTcpServer::newConnection);
 
-    QTemporaryDir directory;
-    QVERIFY(directory.isValid());
-    _setUpTranslatedParameterMetadata(directory.path(), QStringLiteral("http://127.0.0.1:%1/translation.ts").arg(server.serverPort()));
+    TestFixtures::LocalHttpTestServer metadataServer;
+    TestFixtures::LocalHttpTestServer summaryServer;
+    _setUpTranslatedParameterMetadata(metadataServer, summaryServer, QStringLiteral("http://127.0.0.1:%1/translation.ts").arg(server.serverPort()));
     if (QTest::currentTestFailed()) {
         return;
     }

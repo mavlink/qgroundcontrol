@@ -93,6 +93,24 @@ QString joinPath(const QString& dir, const QString& name)
     return dir + QLatin1Char('/') + name;
 }
 
+QString safeFileName(const QString& nameOrPath)
+{
+    const qsizetype separatorIndex = qMax(nameOrPath.lastIndexOf(QLatin1Char('/')), nameOrPath.lastIndexOf(QLatin1Char('\\')));
+    QString fileName = nameOrPath.mid(separatorIndex + 1);
+    if (fileName == QLatin1String(".") || fileName == QLatin1String("..")) {
+        return {};
+    }
+
+    // Windows resolves a name with a drive specifier ("C:name") against that drive's current directory, and Qt a
+    // name with a leading colon as a resource: neither stays in the directory it is joined to
+    const QChar first = fileName.isEmpty() ? QChar() : fileName.at(0);
+    const bool driveSpecifier = (fileName.size() >= 2) && (fileName.at(1) == QLatin1Char(':')) && (first.unicode() < 128) && first.isLetter();
+    if (driveSpecifier || (first == QLatin1Char(':'))) {
+        return {};
+    }
+    return fileName;
+}
+
 bool ensureDirectoryExists(const QString& path)
 {
     QDir dir(path);

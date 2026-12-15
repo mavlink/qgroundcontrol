@@ -49,6 +49,13 @@ bool exists(const QString& path);
 /// @return Combined path (dir + "/" + name)
 QString joinPath(const QString& dir, const QString& name);
 
+/// Reduce a file name or path that an untrusted peer supplied to its last segment, so that it names a file and never
+/// a directory. Both '/' and '\\' separate segments, whichever the host uses.
+/// @param nameOrPath File name or path as received
+/// @return The file name, or an empty string when the input is empty, ends with a separator, or has a last segment
+///         that is "." or "..", or starts with a drive specifier ("C:") or a colon
+QString safeFileName(const QString& nameOrPath);
+
 /// Ensure directory exists, creating it if necessary
 /// @param path Directory path to ensure exists
 /// @return true if directory exists or was created successfully
