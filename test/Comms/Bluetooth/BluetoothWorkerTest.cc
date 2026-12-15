@@ -1,10 +1,14 @@
 #include "BluetoothWorkerTest.h"
 
+#include <memory>
+#include <utility>
+
 #include <QtBluetooth/QBluetoothServiceDiscoveryAgent>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QTimer>
 #include <QtTest/QSignalSpy>
 
+#include "Bluetooth/Support/ScriptedBluetoothWorker.h"
 #include "BluetoothBleWorker.h"
 #include "BluetoothClassicWorker.h"
 #include "BluetoothConfiguration.h"
@@ -19,31 +23,6 @@ static QTimer* _findServiceDiscoveryTimer(const BluetoothWorker* worker)
     }
 
     return nullptr;
-}
-
-void BluetoothWorkerTest::init()
-{
-    UnitTest::init();
-
-    // Qt's Bluetooth stack and the QGC workers emit environment-dependent warnings when
-    // BlueZ is unavailable or no adapter is present (e.g. headless CI). These are
-    // infrastructure noise, not behavior under test.
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("Cannot find a compatible running Bluez")));
-    ignoreLogMessage("qt.bluetooth", QtWarningMsg, QRegularExpression(QStringLiteral("LE controller has invalid adapter")));
-    ignoreLogMessage("qt.bluetooth.bluez", QtInfoMsg, QRegularExpression(QStringLiteral("Missing CAP_NET_ADMIN")));
-    ignoreLogMessage(
-        "qt.bluetooth.bluez", QtWarningMsg,
-        QRegularExpression(QStringLiteral(
-            "Cannot open HCI socket|Cannot determine bluetoothd version|"
-            "Disabling Qt Bluetooth LE feature|Cannot find Bluez 5 adapter|"
-            "Invalid address to remote address passed|"
-            // A host with Bluetooth sockets but no adapter
-            "HCIGETCONNLIST|Cannot find hci dev")));
-    ignoreLogMessage("qt.bluetooth.darwin", QtWarningMsg, QRegularExpression(QStringLiteral("no valid device found|Default Bluetooth controller is OFF")));
-    ignoreLogMessage("Comms.Bluetooth.BluetoothBleWorker", QtWarningMsg, QRegularExpression(QStringLiteral("BLE Controller error")));
-    ignoreLogMessage("Comms.Bluetooth.BluetoothClassicWorker", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Cannot find valid Bluetooth adapter|Socket error|No suitable classic service found|"
-                                                       "Device is powered off")));
 }
 
 void BluetoothWorkerTest::_testFactoryCreatesClassicWorker()
@@ -106,37 +85,44 @@ void BluetoothWorkerTest::_testWriteWhileDisconnectedEmitsError()
 
 void BluetoothWorkerTest::_testConnectWhileConnectedWarns()
 {
-    BluetoothConfiguration config("TestBT_doubleConnect");
-
-    // Use BLE worker — Classic would attempt a real socket
-    config.setMode(BluetoothConfiguration::BluetoothMode::ModeLowEnergy);
-    std::unique_ptr<BluetoothWorker> worker(BluetoothWorker::create(&config));
-
-    // Force _connected = true via connectLink/disconnect cycle isn't possible without
-    // real hardware, but we can verify the guard path doesn't crash.
-    // First connect attempt will fail (no device), but should not crash.
+    std::unique_ptr<BluetoothTest::ScriptedBluetoothWorker> worker(BluetoothTest::ScriptedBluetoothWorker::create({}, nullptr));
     worker->connectLink();
-    // Second call exercises the "already connected" guard when _connected is false —
-    // it just proceeds, which is fine.
+    worker->accept();
+    QVERIFY(worker->isConnected());
+    expectLogMessage("Comms.Bluetooth.BluetoothWorker", QtWarningMsg, QRegularExpression("Already connected"));
     worker->connectLink();
-
-    QVERIFY2(true, "double connectLink must not crash");
+    verifyExpectedLogMessage();
+    QCOMPARE(worker->record->connects, 1);
+    QVERIFY(worker->isConnected());
 }
 
 void BluetoothWorkerTest::_testDisconnectResetsReconnectState()
 {
-    BluetoothConfiguration config("TestBT_disconnectReset");
+    std::unique_ptr<BluetoothTest::ScriptedBluetoothWorker> worker(BluetoothTest::ScriptedBluetoothWorker::create({}, nullptr));
+    const int baseInterval = worker->reconnectTimer()->interval();
+    worker->retry();
+    worker->retry();
+    QCOMPARE(worker->reconnectAttempts(), 2);
+    QVERIFY(worker->reconnectTimer()->interval() > baseInterval);
+    worker->reconnectTimer()->start();
+    worker->discoveryTimer()->start();
+    QVERIFY(worker->reconnectTimer()->isActive() && worker->discoveryTimer()->isActive());
 
-    std::unique_ptr<BluetoothWorker> worker(BluetoothWorker::create(&config));
-
-    // Call connectLink to set intentionalDisconnect = false internally
-    worker->connectLink();
-
-    // Now disconnect — should reset state cleanly
+    worker->accept();
+    QVERIFY(worker->isConnected());
     worker->disconnectLink();
-
-    // Verify worker is not connected
     QVERIFY(!worker->isConnected());
+    QVERIFY(!worker->reconnectTimer()->isActive());
+    QVERIFY(!worker->discoveryTimer()->isActive());
+    QCOMPARE(worker->reconnectTimer()->interval(), baseInterval);
+    QCOMPARE(worker->reconnectAttempts(), 0);
+    // A queued retry and repeated teardown must leave the worker stopped.
+    worker->retry();
+    worker->disconnectLink();
+    QCOMPARE(worker->record->connects, 2);
+    QCOMPARE(worker->record->disconnects, 1);
+    worker->connectLink();
+    QCOMPARE(worker->record->connects, 3);
 }
 
 void BluetoothWorkerTest::_testClassicDiscoveryTimerStopsOnFinished()
@@ -200,30 +186,55 @@ void BluetoothWorkerTest::_testClassicDiscoveryTimerStopsOnError()
     QVERIFY(!serviceTimer->isActive());
 }
 
-void BluetoothWorkerTest::_testDestroyClassicWorker()
+void BluetoothWorkerTest::_testStoppedClassicWorkerIgnoresLateEvents()
 {
-    BluetoothConfiguration config("TestBT_destroyClassic");
-    config.setMode(BluetoothConfiguration::BluetoothMode::ModeClassic);
+    BluetoothConfiguration config(QStringLiteral("Cancelled discovery"));
+    BluetoothClassicWorker worker(&config);
+    QSignalSpy errors(&worker, &BluetoothWorker::errorOccurred);
+    QSignalSpy disconnected(&worker, &BluetoothWorker::disconnected);
+    worker.disconnectLink();
 
-    {
-        std::unique_ptr<BluetoothWorker> worker(BluetoothWorker::create(&config));
-        worker->setupConnection();
-        // destroyed here — must not crash
+    QVERIFY(QMetaObject::invokeMethod(
+        &worker, "_onSocketErrorOccurred", Qt::DirectConnection, Q_ARG(QBluetoothSocket::SocketError, QBluetoothSocket::SocketError::ServiceNotFoundError)));
+    QVERIFY(QMetaObject::invokeMethod(&worker, "_onClassicServiceDiscoveryFinished", Qt::DirectConnection));
+    QVERIFY(QMetaObject::invokeMethod(
+        &worker, "_onClassicServiceDiscoveryError", Qt::DirectConnection, Q_ARG(QBluetoothServiceDiscoveryAgent::Error, QBluetoothServiceDiscoveryAgent::Error::UnknownError)));
+    QVERIFY(errors.isEmpty());
+    QVERIFY(disconnected.isEmpty());
+    QVERIFY(!worker.findChild<QBluetoothServiceDiscoveryAgent*>());
+    QVERIFY(!worker.findChild<QBluetoothSocket*>());
+    for (auto* timer : worker.findChildren<QTimer*>()) {
+        QVERIFY(!timer->isActive());
     }
-    QVERIFY2(true, "classic worker destruction must not crash");
 }
 
-void BluetoothWorkerTest::_testDestroyBleWorker()
+void BluetoothWorkerTest::_testDestroyWorker_data()
 {
-    BluetoothConfiguration config("TestBT_destroyBle");
-    config.setMode(BluetoothConfiguration::BluetoothMode::ModeLowEnergy);
+    QTest::addColumn<bool>("ble");
+    QTest::newRow("classic") << false;
+    QTest::newRow("ble") << true;
+}
 
-    {
-        std::unique_ptr<BluetoothWorker> worker(BluetoothWorker::create(&config));
-        worker->setupConnection();
-        // destroyed here — must not crash
+void BluetoothWorkerTest::_testDestroyWorker()
+{
+    QFETCH(bool, ble);
+    BluetoothConfiguration config(QStringLiteral("Destroy worker"));
+    if (ble) {
+        config.setMode(BluetoothConfiguration::BluetoothMode::ModeLowEnergy);
     }
-    QVERIFY2(true, "BLE worker destruction must not crash");
+    auto owner = std::make_unique<QObject>();
+    QPointer<BluetoothWorker> worker = BluetoothWorker::create(&config, owner.get());
+    QList<QPointer<QTimer>> timers;
+    for (auto* timer : worker->findChildren<QTimer*>()) {
+        timer->start();
+        timers.append(timer);
+    }
+    QVERIFY(!timers.isEmpty());
+    owner.reset();
+    QVERIFY(!worker);
+    for (const auto& timer : std::as_const(timers)) {
+        QVERIFY(!timer);
+    }
 }
 
 UT_REGISTER_TEST(BluetoothWorkerTest, TestLabel::Unit, TestLabel::Comms)

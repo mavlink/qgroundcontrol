@@ -15,7 +15,6 @@ public:
     ~BluetoothClassicWorker() override;
 
 protected:
-    void onSetupConnection() override;
     void onConnectLink() override;
     void onDisconnectLink() override;
     void onWriteData(const QByteArray& data) override;

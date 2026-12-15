@@ -15,22 +15,6 @@
 #include "LinkConfiguration.h"
 #include "LinkManager.h"
 
-void BluetoothConfigurationTest::init()
-{
-    UnitTest::init();
-
-    // Qt's Bluetooth stack emits environment-dependent warnings when BlueZ is
-    // unavailable or no adapter is present (e.g. headless CI). These are infrastructure
-    // noise, not behavior under test.
-    ignoreLogMessage("default", QtWarningMsg, QRegularExpression(QStringLiteral("Cannot find a compatible running Bluez")));
-    ignoreLogMessage("qt.bluetooth", QtWarningMsg, QRegularExpression(QStringLiteral("LE controller has invalid adapter")));
-    ignoreLogMessage("qt.bluetooth.bluez", QtInfoMsg, QRegularExpression(QStringLiteral("Missing CAP_NET_ADMIN")));
-    ignoreLogMessage("qt.bluetooth.bluez", QtWarningMsg,
-                     QRegularExpression(QStringLiteral("Cannot open HCI socket|Cannot determine bluetoothd version|"
-                                                       "Disabling Qt Bluetooth LE feature|Cannot find Bluez 5 adapter")));
-    ignoreLogMessage("qt.bluetooth.darwin", QtWarningMsg, QRegularExpression(QStringLiteral("no valid device found|Default Bluetooth controller is OFF")));
-}
-
 void BluetoothConfigurationTest::_testConstruction()
 {
     BluetoothConfiguration config("TestBT_construct");
@@ -208,84 +192,6 @@ void BluetoothConfigurationTest::_testBleAddressRotationUpdatesSelectedDevice()
     QCOMPARE(selectedRssiSpy.count(), 1);
 }
 
-void BluetoothConfigurationTest::_testClassicDiscoveryWithZeroRssiIsListed()
-{
-    qRegisterMetaType<QBluetoothDeviceInfo>("QBluetoothDeviceInfo");
-
-    BluetoothConfiguration config("TestBT_classicZeroRssi");
-    config.setMode(BluetoothConfiguration::BluetoothMode::ModeClassic);
-
-    QSignalSpy modelSpy(&config, &BluetoothConfiguration::devicesModelChanged);
-
-    const QBluetoothAddress address(QStringLiteral("12:34:56:78:9A:BC"));
-    QVERIFY(!address.isNull());
-
-    QBluetoothDeviceInfo info(address, QString(), 0);
-    info.setCoreConfigurations(QBluetoothDeviceInfo::BaseRateCoreConfiguration);
-    info.setRssi(0);
-
-    QVERIFY(QMetaObject::invokeMethod(&config, "_deviceDiscovered", Qt::DirectConnection, Q_ARG(QBluetoothDeviceInfo, info)));
-
-    const QVariantList model = config.devicesModel();
-    QCOMPARE(model.size(), 1);
-    const QVariantMap first = model.first().toMap();
-    QCOMPARE(first.value(QStringLiteral("address")).toString(), address.toString());
-    QVERIFY(!first.contains(QStringLiteral("rssi")));
-    QVERIFY(modelSpy.count() >= 1);
-}
-
-void BluetoothConfigurationTest::_testBleDiscoveryWithZeroRssiIsListed()
-{
-    qRegisterMetaType<QBluetoothDeviceInfo>("QBluetoothDeviceInfo");
-
-    BluetoothConfiguration config("TestBT_bleZeroRssi");
-    config.setMode(BluetoothConfiguration::BluetoothMode::ModeLowEnergy);
-
-    QSignalSpy modelSpy(&config, &BluetoothConfiguration::devicesModelChanged);
-
-    const QBluetoothAddress address(QStringLiteral("AA:BB:CC:DD:EE:01"));
-    QVERIFY(!address.isNull());
-
-    QBluetoothDeviceInfo info(address, QStringLiteral("BLEZero"), 0);
-    info.setCoreConfigurations(QBluetoothDeviceInfo::LowEnergyCoreConfiguration);
-    info.setRssi(0);
-
-    QVERIFY(QMetaObject::invokeMethod(&config, "_deviceDiscovered", Qt::DirectConnection, Q_ARG(QBluetoothDeviceInfo, info)));
-
-    const QVariantList model = config.devicesModel();
-    QCOMPARE(model.size(), 1);
-    const QVariantMap first = model.first().toMap();
-    QCOMPARE(first.value(QStringLiteral("name")).toString(), QStringLiteral("BLEZero"));
-    QCOMPARE(first.value(QStringLiteral("address")).toString(), address.toString());
-    QVERIFY(modelSpy.count() >= 1);
-}
-
-void BluetoothConfigurationTest::_testBleDiscoveryWithUnknownCoreConfigIsListed()
-{
-    qRegisterMetaType<QBluetoothDeviceInfo>("QBluetoothDeviceInfo");
-
-    BluetoothConfiguration config("TestBT_bleUnknownCore");
-    config.setMode(BluetoothConfiguration::BluetoothMode::ModeLowEnergy);
-
-    QSignalSpy modelSpy(&config, &BluetoothConfiguration::devicesModelChanged);
-
-    const QBluetoothAddress address(QStringLiteral("AA:BB:CC:DD:EE:02"));
-    QVERIFY(!address.isNull());
-
-    QBluetoothDeviceInfo info(address, QStringLiteral("BLEUnknownCore"), 0);
-    // Leave core configuration as unknown on purpose.
-    info.setRssi(-65);
-
-    QVERIFY(QMetaObject::invokeMethod(&config, "_deviceDiscovered", Qt::DirectConnection, Q_ARG(QBluetoothDeviceInfo, info)));
-
-    const QVariantList model = config.devicesModel();
-    QCOMPARE(model.size(), 1);
-    const QVariantMap first = model.first().toMap();
-    QCOMPARE(first.value(QStringLiteral("name")).toString(), QStringLiteral("BLEUnknownCore"));
-    QCOMPARE(first.value(QStringLiteral("address")).toString(), address.toString());
-    QVERIFY(modelSpy.count() >= 1);
-}
-
 void BluetoothConfigurationTest::_testAdapterDiscoverablePropertyMeta()
 {
     BluetoothConfiguration config("TestBT_discoverableMeta");
@@ -303,13 +209,14 @@ void BluetoothConfigurationTest::_testAdapterDiscoverablePropertyMeta()
 
 void BluetoothConfigurationTest::_testDestroyDuringAsyncRefresh()
 {
-    // Test that destruction with pending async operations doesn't crash
-    {
-        BluetoothConfiguration config("TestBT_destroy");
-        config.getAllAvailableAdapters();  // triggers async refresh
-        // config destroyed here with potential in-flight QtConcurrent task
-    }
-    QVERIFY2(true, "destruction during async refresh must not crash");
+    auto config = std::make_unique<BluetoothConfiguration>(QStringLiteral("Async refresh"));
+    config->getAllAvailableAdapters();
+    QVERIFY(config->_adapterWatcher);
+    const auto watcher = config->_adapterWatcher;
+    const auto refresh = watcher->future();
+    config.reset();
+    QVERIFY(!watcher);
+    QVERIFY(refresh.isFinished());
 }
 
 void BluetoothConfigurationTest::_testDiscoveryModes_data()
@@ -331,9 +238,12 @@ void BluetoothConfigurationTest::_testDiscoveryModes()
     QFETCH(bool, lowEnergy);
     QFETCH(int, capabilities);
     QFETCH(bool, accepted);
-    const QBluetoothDeviceInfo unknown(QBluetoothAddress(QStringLiteral("00:11:22:AA:BB:CC")), QStringLiteral("Receiver"), 0);
-    QBluetoothDeviceInfo known = unknown;
+    const QBluetoothAddress address(QStringLiteral("00:11:22:AA:BB:CC"));
+    QBluetoothDeviceInfo unknown(address, QStringLiteral("Receiver"), 0);
+    unknown.setRssi(-65);
+    QBluetoothDeviceInfo known(address, capabilities == QBluetoothDeviceInfo::BaseRateCoreConfiguration ? QString() : unknown.name(), 0);
     known.setCoreConfigurations(QBluetoothDeviceInfo::CoreConfigurations::fromInt(capabilities));
+    known.setRssi(capabilities == QBluetoothDeviceInfo::UnknownCoreConfiguration ? -65 : 0);
     for (const bool update : {false, true}) {
         BluetoothConfiguration config(QStringLiteral("Discovery"));
         if (lowEnergy) {
@@ -346,8 +256,16 @@ void BluetoothConfigurationTest::_testDiscoveryModes()
                 config._deviceDiscovered(info);
             }
         };
+        QSignalSpy changed(&config, &BluetoothConfiguration::devicesModelChanged);
         report(known);
         QCOMPARE(config.devicesModel().size(), accepted ? 1 : 0);
+        QCOMPARE(changed.size(), accepted ? 1 : 0);
+        if (accepted) {
+            const auto entry = config.devicesModel().first().toMap();
+            QCOMPARE(entry.value("address").toString(), address.toString());
+            QCOMPARE(entry.value("name").toString(), known.name());
+            QCOMPARE(entry.contains("rssi"), known.rssi() != 0);
+        }
         config._deviceDiscovered(unknown);
         QCOMPARE(config.devicesModel().size(), 1);
         report(known);
@@ -355,19 +273,63 @@ void BluetoothConfigurationTest::_testDiscoveryModes()
     }
 }
 
+void BluetoothConfigurationTest::_testPartialDeviceUpdates()
+{
+    using Field = QBluetoothDeviceInfo::Field;
+    const QBluetoothAddress address(QStringLiteral("00:11:22:AA:BB:CC"));
+    BluetoothConfiguration config(QStringLiteral("Updates"));
+    QBluetoothDeviceInfo original(address, QStringLiteral("Survey receiver"), 0);
+    original.setRssi(-70);
+    original.setManufacturerData(1, "original");
+    config._deviceDiscovered(original);
+    config.setDeviceByAddress(address.toString());
+    QSignalSpy rssi(&config, &BluetoothConfiguration::selectedRssiChanged);
+
+    QBluetoothDeviceInfo update(address, QString(), 0);
+    update.setRssi(-40);
+    config._deviceUpdated(update, Field::RSSI);
+    QCOMPARE(config.selectedRssi(), -40);
+    QCOMPARE(rssi.size(), 1);
+    QCOMPARE(config.devicesModel().first().toMap().value("name").toString(), original.name());
+
+    const QBluetoothUuid service(quint16(0x1800));
+    update.setRssi(-80);
+    update.setManufacturerData(2, "extra");
+    update.setServiceData(service, "service");
+    config._deviceUpdated(update, QBluetoothDeviceInfo::Fields(Field::ManufacturerData) | Field::ServiceData);
+    QCOMPARE(rssi.size(), 1);
+    config.setDeviceByAddress(address.toString());
+    QCOMPARE(config.selectedRssi(), -40);
+    QCOMPARE(config.device().manufacturerData(1), QByteArray("original"));
+    QCOMPARE(config.device().manufacturerData(2), QByteArray("extra"));
+    QCOMPARE(config.device().serviceData(service), QByteArray("service"));
+
+    config._deviceUpdated(update, Field::All);
+    config.setDeviceByAddress(address.toString());
+    QCOMPARE(config.selectedRssi(), -80);
+    QVERIFY(config.device().manufacturerData(1).isEmpty());
+    QVERIFY(config.device().name().isEmpty());
+
+    rssi.clear();
+    update.setCoreConfigurations(QBluetoothDeviceInfo::LowEnergyCoreConfiguration);
+    config._deviceUpdated(update, Field::RSSI);
+    QVERIFY(config.devicesModel().isEmpty());
+    QCOMPARE(config.selectedRssi(), 0);
+    QCOMPARE(rssi.size(), 1);
+}
+
 void BluetoothConfigurationTest::_testCancelledScanPermission()
 {
-    BluetoothConfiguration config(QStringLiteral("Discovery"));
-    QSignalSpy errors(&config, &BluetoothConfiguration::errorOccurred);
     QList<std::function<void(bool)>> answers;
-    const auto request = [&](QObject*, std::function<void(bool)> answer) { answers.append(std::move(answer)); };
-    config._startScan(request);
-    config._startScan(request);
+    BluetoothConfiguration config(QStringLiteral("Discovery"), nullptr, [&](QObject*, std::function<void(bool)> answer) { answers.append(std::move(answer)); });
+    QSignalSpy errors(&config, &BluetoothConfiguration::errorOccurred);
+    config.startScan();
+    config.startScan();
     QCOMPARE(answers.size(), 1);
     QVERIFY(config.scanning());
     config.stopScan();
     QVERIFY(!config.scanning());
-    config._startScan(request);
+    config.startScan();
     QCOMPARE(answers.size(), 2);
     answers[0](true);
     QVERIFY(config.scanning());

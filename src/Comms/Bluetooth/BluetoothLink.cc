@@ -137,7 +137,7 @@ void BluetoothLink::_writeBytes(const QByteArray& bytes)
 void BluetoothLink::_checkPermission()
 {
     if (!_disconnectedEmitted) {
-        BluetoothConfiguration::requestPermission(this, [this](bool granted) { _handlePermission(granted); });
+        _bluetoothConfig->requestPermission(this, [this](bool granted) { _handlePermission(granted); });
     }
 }
 
@@ -162,6 +162,5 @@ void BluetoothLink::_handlePermission(bool granted)
     _worker->setParent(nullptr);
     _worker->moveToThread(_workerThread.data());
     (void) connect(_workerThread.data(), &QThread::finished, _worker.data(), &QObject::deleteLater);
-    (void) QMetaObject::invokeMethod(_worker.data(), &BluetoothWorker::setupConnection, Qt::QueuedConnection);
     (void) QMetaObject::invokeMethod(_worker.data(), &BluetoothWorker::connectLink, Qt::QueuedConnection);
 }

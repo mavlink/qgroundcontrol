@@ -18,14 +18,16 @@ QGC_LOGGING_CATEGORY(BluetoothConfigurationVerboseLog, "Comms.Bluetooth.Bluetoot
 
 /*===========================================================================*/
 
-BluetoothConfiguration::BluetoothConfiguration(const QString& name, QObject* parent)
+BluetoothConfiguration::BluetoothConfiguration(const QString& name, QObject* parent, PermissionRequest request)
     : LinkConfiguration(name, parent)
+    , _requestPermission(std::move(request))
 {
     qCDebug(BluetoothConfigurationLog) << this;
 }
 
 BluetoothConfiguration::BluetoothConfiguration(const BluetoothConfiguration* copy, QObject* parent)
     : LinkConfiguration(copy, parent)
+    , _requestPermission(copy->_requestPermission)
     , _mode(copy->mode())
     , _device(copy->device())
     , _connectedRssi(copy->connectedRssi())
@@ -202,42 +204,40 @@ void BluetoothConfiguration::_deviceUpdated(const QBluetoothDeviceInfo& info, QB
         return;
     }
 
-    bool found = false;
-    for (QBluetoothDeviceInfo& dev : _deviceList) {
-        if (dev.address() == info.address()) {
-            found = true;
-            if (updatedFields & QBluetoothDeviceInfo::Field::RSSI) {
-                dev.setRssi(info.rssi());
-            }
-            if (updatedFields & QBluetoothDeviceInfo::Field::ManufacturerData) {
-                const QMultiHash<quint16, QByteArray> data = info.manufacturerData();
-                for (quint16 id : info.manufacturerIds()) {
-                    dev.setManufacturerData(id, data.value(id));
-                }
-            }
-            if (updatedFields & QBluetoothDeviceInfo::Field::ServiceData) {
-                const QMultiHash<QBluetoothUuid, QByteArray> data = info.serviceData();
-                for (const QBluetoothUuid& uuid : info.serviceIds()) {
-                    dev.setServiceData(uuid, data.value(uuid));
-                }
-            }
-            if (updatedFields & QBluetoothDeviceInfo::Field::All) {
-                dev = info;
-            }
-            _updateDeviceList();
-            if (_device.address() == dev.address()) {
-                emit selectedRssiChanged();
-            }
-            break;
+    using Field = QBluetoothDeviceInfo::Field;
+    for (QBluetoothDeviceInfo& device : _deviceList) {
+        if (device.address() != info.address()) {
+            continue;
         }
-    }
-
-    if (!found) {
-        _deviceList.append(info);
+        // Field::All is a mask that overlaps every individual update.
+        if (updatedFields.testFlag(Field::All)) {
+            device = info;
+        } else {
+            if (updatedFields.testFlag(Field::RSSI)) {
+                device.setRssi(info.rssi());
+            }
+            if (updatedFields.testFlag(Field::ManufacturerData)) {
+                for (quint16 id : info.manufacturerIds()) {
+                    device.setManufacturerData(id, info.manufacturerData(id));
+                }
+            }
+            if (updatedFields.testFlag(Field::ServiceData)) {
+                for (const QBluetoothUuid& uuid : info.serviceIds()) {
+                    device.setServiceData(uuid, info.serviceData(uuid));
+                }
+            }
+        }
         _updateDeviceList();
-        if (_device.address() == info.address()) {
+        if (updatedFields.testFlag(Field::RSSI) && _device.address() == info.address()) {
             emit selectedRssiChanged();
         }
+        return;
+    }
+
+    _deviceList.append(info);
+    _updateDeviceList();
+    if (_device.address() == info.address()) {
+        emit selectedRssiChanged();
     }
 }
 
@@ -251,6 +251,9 @@ bool BluetoothConfiguration::_acceptDiscovery(const QBluetoothDeviceInfo& info)
     // A later report can resolve a device initially listed with unknown capabilities.
     if (!info.address().isNull() && _deviceList.removeIf([&info](const QBluetoothDeviceInfo& device) { return device.address() == info.address(); })) {
         _updateDeviceList();
+        if (_device.address() == info.address()) {
+            emit selectedRssiChanged();
+        }
     }
     return false;
 }
@@ -421,7 +424,7 @@ void BluetoothConfiguration::setWriteUuid(const QString& uuid)
     }
 }
 
-void BluetoothConfiguration::requestPermission(QObject* context, std::function<void(bool)> answer)
+void BluetoothConfiguration::requestSystemPermission(QObject* context, std::function<void(bool)> answer)
 {
     QBluetoothPermission permission;
     permission.setCommunicationModes(QBluetoothPermission::Access);
@@ -439,19 +442,19 @@ void BluetoothConfiguration::requestPermission(QObject* context, std::function<v
     }
 }
 
-void BluetoothConfiguration::startScan()
+void BluetoothConfiguration::requestPermission(QObject* context, std::function<void(bool)> answer) const
 {
-    _startScan(requestPermission);
+    _requestPermission(context, std::move(answer));
 }
 
-void BluetoothConfiguration::_startScan(const std::function<void(QObject*, std::function<void(bool)>)>& request)
+void BluetoothConfiguration::startScan()
 {
     if (scanning()) {
         return;
     }
     _scanPermissionPending = true;
     const quint64 id = ++_scanRequest;
-    request(this, [this, id](bool granted) {
+    requestPermission(this, [this, id](bool granted) {
         // Another picker may have started a new scan while the first permission prompt was open.
         if (!_scanPermissionPending || id != _scanRequest) {
             return;

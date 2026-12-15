@@ -15,6 +15,7 @@
 #include "AutoConnectSettings.h"
 #include "BluetoothConfiguration.h"
 #include "BluetoothDeviceReservation.h"
+#include "BluetoothWorker.h"
 #include "LinkManager.h"
 #include "MavlinkSettings.h"
 #include "MockLink.h"
@@ -98,6 +99,64 @@ void LinkManagerTest::_testBluetoothReservationFollowsLink()
     QVERIFY(!BluetoothDeviceReservation::acquire(address));
     linkManager()->disconnectLinkConfiguration(config.get());
     QVERIFY(!config->link());
+    QVERIFY(BluetoothDeviceReservation::acquire(address));
+}
+
+void LinkManagerTest::_testBluetoothPermission_data()
+{
+    QTest::addColumn<bool>("immediate");
+    QTest::addColumn<bool>("cancel");
+    QTest::newRow("already-denied") << true << false;
+    QTest::newRow("denied-at-prompt") << false << false;
+    QTest::newRow("grant-after-disconnect") << false << true;
+}
+
+void LinkManagerTest::_testBluetoothPermission()
+{
+    QFETCH(bool, immediate);
+    QFETCH(bool, cancel);
+    const QBluetoothAddress address(QStringLiteral("00:11:22:AA:BB:CC"));
+    std::function<void(bool)> reply;
+    const auto request = [&](QObject*, std::function<void(bool)> answer) {
+        if (immediate) {
+            answer(false);
+        } else {
+            reply = std::move(answer);
+        }
+    };
+    auto bluetooth = std::make_shared<BluetoothConfiguration>(QStringLiteral("Vehicle"), nullptr, request);
+    bluetooth->setDeviceInfo(QBluetoothDeviceInfo(address, QStringLiteral("Receiver"), 0));
+    SharedLinkConfigurationPtr config = bluetooth;
+    QVERIFY(linkManager()->createConnectedLink(config));
+    // Keep the callback context alive so a late grant reaches the cancelled link.
+    auto link = linkManager()->sharedLinkInterfacePointerForLink(config->link());
+    QVERIFY(link);
+    QSignalSpy disconnected(link.get(), &LinkInterface::disconnected);
+    QSignalSpy errors(link.get(), &LinkInterface::communicationError);
+    QPointer<BluetoothWorker> worker = link->findChild<BluetoothWorker*>();
+    QVERIFY(worker);
+    if (!cancel) {
+        expectLogMessage("Comms.Bluetooth.BluetoothLink", QtWarningMsg, QRegularExpression("Bluetooth Permission Denied"));
+        expectAppMessage(QRegularExpression("Vehicle.*Bluetooth Permission Denied"));
+    }
+    if (!immediate) {
+        QTRY_VERIFY_WITH_TIMEOUT(reply, TestTimeout::mediumMs());
+        QVERIFY(BluetoothDeviceReservation::inUse(address));
+        if (cancel) {
+            linkManager()->disconnectLinkConfiguration(config.get());
+        }
+        reply(cancel);
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(disconnected.size(), 1, TestTimeout::mediumMs());
+    QCOMPARE(errors.size(), cancel ? 0 : 1);
+    if (!cancel) {
+        verifyExpectedLogMessage();
+        verifyExpectedLogMessage();
+    }
+    QVERIFY(!config->link());
+    QVERIFY(worker && worker->parent() == link.get());
+    link.reset();
+    QVERIFY(!worker);
     QVERIFY(BluetoothDeviceReservation::acquire(address));
 }
 
