@@ -2,6 +2,10 @@ decoder type=trimble role=rtk-base mode=survey-in accuracy=1.0000m duration=100s
 file corpus/gga.nmea bytes=88
     position fix=differential lat=37.39109795 lon=-122.03782631 msl=18.8930 ellipsoid=-6.7760 hacc=nan vacc=nan hdop=1.200 vdop=nan speed=nan course=nan used=6 utc=0 velocity=0 receipt=1
     expired survey active=0 valid=0 duration=0s accuracy=- lat=nan lon=nan alt=nan receipt=1
+file corpus/gns.nmea bytes=428
+    position fix=3d lat=-48.50000000 lon=-11.25000000 msl=100.0000 ellipsoid=90.0000 hacc=nan vacc=nan hdop=0.900 vdop=nan speed=nan course=nan used=5 utc=0 velocity=0 receipt=1
+    satellites full=0 gps:view=0/0,use=0/1 sbas:view=0/0,use=0/1
+    expired survey active=0 valid=0 duration=0s accuracy=- lat=nan lon=nan alt=nan receipt=1
 file corpus/gsv.nmea bytes=30
     expired survey active=0 valid=0 duration=0s accuracy=- lat=nan lon=nan alt=nan receipt=1
     expired satellites full=0 gps:view=1/1,use=-/0,sv=[1:42@120/35:?] sbas:view=0/1,use=-/0

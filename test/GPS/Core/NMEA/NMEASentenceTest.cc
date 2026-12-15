@@ -842,6 +842,9 @@ void NMEASentenceTest::_navigationStatus_data()
     QTest::newRow("gga-no-fix") << QByteArray("GPGGA,120001,,,,,0,0,,,,,,,") << 0 << 43201000;
     QTest::newRow("gga-declared-fix") << QByteArray("GPGGA,120001,,,,,1,0,,,,,,,") << 1 << 43201000;
     QTest::newRow("gga-unknown-quality") << QByteArray("GPGGA,120001,,,,,9,0,,,,,,,") << -1 << -1;
+    QTest::newRow("gga-bad-time") << QByteArray("GPGGA,120060,,,,,0,0,,,,,,,") << -1 << -1;
+    QTest::newRow("gns-truncated") << QByteArray("GNGNS,120001,,,,,NNN") << -1 << -1;
+    QTest::newRow("gns-bad-time") << QByteArray("GNGNS,246100,,,,,NNN,00,,,,,") << -1 << -1;
     QTest::newRow("gns-supplement") << QByteArray("GPGNS,120001,,,,,,7,,,,5.2,23") << -1 << -1;
     QTest::newRow("gns-invalid-mode") << QByteArray("GNGNS,120001,,,,,RX,11,1.3,168.9,39.5,,") << -1 << -1;
     QTest::newRow("rmc-valid") << QByteArray("GPRMC,120001,A") << 1 << 43201000;
@@ -849,10 +852,11 @@ void NMEASentenceTest::_navigationStatus_data()
     QTest::newRow("rmc-invalid-time") << QByteArray("GPRMC,,V") << 0 << -1;
     QTest::newRow("gll-invalid") << QByteArray("GPGLL,,,,,120001,V") << 0 << 43201000;
     QTest::newRow("gll-valid") << QByteArray("GPGLL,,,,,120001,A") << 1 << 43201000;
-    QTest::newRow("gsa-invalid") << QByteArray("GPGSA,A,1") << 0 << -1;
-    QTest::newRow("gsa-two-dimensional") << QByteArray("GPGSA,A,2") << 1 << -1;
-    QTest::newRow("gsa-three-dimensional") << QByteArray("GPGSA,A,3") << 1 << -1;
-    QTest::newRow("gsa-unknown") << QByteArray("GPGSA,A,4") << -1 << -1;
+    QTest::newRow("gsa-truncated") << QByteArray("GPGSA,A,1") << -1 << -1;
+    QTest::newRow("gsa-invalid") << QByteArray("GPGSA,A,1,,,,,,,,,,,,,1.0,0.8,0.6") << 0 << -1;
+    QTest::newRow("gsa-two-dimensional") << QByteArray("GPGSA,A,2,02,,,,,,,,,,,,1.0,0.8,0.6") << 1 << -1;
+    QTest::newRow("gsa-three-dimensional") << QByteArray("GPGSA,A,3,02,,,,,,,,,,,,1.0,0.8,0.6") << 1 << -1;
+    QTest::newRow("gsa-unknown") << QByteArray("GPGSA,A,4,02,,,,,,,,,,,,1.0,0.8,0.6") << -1 << -1;
     QTest::newRow("rmc-unknown") << QByteArray("GPRMC,120001,X") << -1 << -1;
 }
 

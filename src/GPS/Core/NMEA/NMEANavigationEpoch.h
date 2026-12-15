@@ -45,6 +45,7 @@ struct NavigationUpdate
     {
         Epoch,
         FixLoss,
+        SatelliteUsage,  ///< A count received after its position was published.
     };
 
     Type type = Type::Epoch;
@@ -59,7 +60,7 @@ class NavigationEpochAssembler
 {
 public:
     void reset();
-    /// @return a fix loss as soon as a sentence declares it, or the epoch this sentence completed or ended.
+    /// @return a fix loss, a late satellite count, or the epoch this sentence completed or ended.
     std::optional<NavigationUpdate> ingest(const Sentence& sentence, uint64_t receivedAtUs);
 
 private:
@@ -70,7 +71,7 @@ private:
         VTG = 0x2,
         GSA = 0x4,
         GST = 0x8,
-        GNS = 0x10,
+        CombinedGNS = 0x10,
     };
     Q_DECLARE_FLAGS(Additions, Addition)
 
@@ -78,7 +79,8 @@ private:
     enum class Position : uint8_t
     {
         GGA,
-        GNS,
+        SingleGNS,
+        CombinedGNS,
         RMC,
         GLL,
         Count,
@@ -96,13 +98,17 @@ private:
         bool hasFix = false;
         bool published = false;
         bool fixLost = false;
+
+        bool has(Position position) const { return positions[static_cast<size_t>(position)].has_value(); }
     };
 
     static Talker _talkerId(std::string_view talker);
+    static Position _position(const Sentence& sentence);
     static bool _holds(const StoredEpoch& stored, std::optional<int> timeMs);
     static void _resetEpoch(StoredEpoch& stored, std::optional<int> timeMs);
     StoredEpoch* _positionEpoch(std::optional<int> timeMs, Position position, std::string_view talker, std::optional<NavigationEpoch>& overdue);
     std::optional<NavigationEpoch> _end(StoredEpoch& stored);
+    bool _gsaAppliesToFix(const Sentence& sentence) const;
     bool _repeatsFixLoss(const Sentence& sentence, std::optional<int> timeMs);
     void _add(StoredEpoch& stored, Addition addition, uint64_t receivedAtUs) const;
     bool _complete(const StoredEpoch& stored) const;

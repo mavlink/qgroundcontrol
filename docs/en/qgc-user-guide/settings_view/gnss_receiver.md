@@ -163,7 +163,9 @@ The _Passive_ role uses the receiver's existing output without configuring it or
   For NMEA, enable **GGA** or **GNS**. QGroundControl combines each fix with speed, course and accuracy when available.
   For a GNS fix, QGroundControl uses the strongest mode reported across all constellations, even when GPS itself is unused.
   If the receiver sends both sentences for the same time, QGroundControl takes the position and fix quality from the first one.
-  After two consecutive fixes where GGA arrives before GNS, QGroundControl waits for the combined satellite count from GNS.
+  A combined GNS report (GNGNS) updates the satellite count even if a single constellation reports first.
+  After two consecutive fixes with a late GNGNS report, QGroundControl waits for that report before publishing the position.
+  A GSA sentence that reports a loss for just one constellation clears that constellation's satellite usage and preserves the combined GNS position.
 - Turn off **Forward receiver RTCM** to use the receiver only for the ground station position.
 - Select the connection (**Serial** with the receiver's baud rate, **TCP**, or **UDP** with the port QGC listens on).
   With the baud rate on **Auto**, QGC listens at 115200, 9600, 38400, 4800, 57600, 19200, 230400, 460800 and 921600 baud, for up to 2.2 seconds each, until NMEA, UBX, SBF, or RTCM data arrives.

@@ -65,13 +65,11 @@ GPSReceiveUpdates GPSNMEAStream::_decodeStandard(std::string_view line, GPSDecod
     GPSReceiveUpdates updates = GPSReceiveUpdate::Activity;
     auto satelliteUpdate = _satelliteAssembler.ingest(*sentence, now);
     _pendingSatellites = std::move(satelliteUpdate.completed);
-    if (_navigation == Navigation::ReceiverSpecific) {
+    if (_navigation == Navigation::ReceiverSpecific || (sentence->type() == "GSA" && !satelliteUpdate.accepted)) {
         return updates;
     }
     const auto navigation = NMEA::navigationStatus(*sentence);
-    const auto update = sentence->type() == "GSA" && navigation && navigation->valid && !satelliteUpdate.accepted
-        ? std::optional<NMEA::NavigationUpdate>()
-        : _navigationAssembler.ingest(*sentence, now);
+    const auto update = _navigationAssembler.ingest(*sentence, now);
     const bool fixLost = update && update->type == NMEA::NavigationUpdate::Type::FixLoss;
     // Navigation deduplicates losses within an epoch. GSA membership may have recovered in between.
     const bool positionLoss = navigation && !navigation->valid && sentence->type() != "GSA";
@@ -90,6 +88,8 @@ GPSReceiveUpdates GPSNMEAStream::_decodeStandard(std::string_view line, GPSDecod
             _satelliteAssembler.clearUsage();
         }
         context.publishSatelliteUsage(used);
+    } else if (update && update->type == NMEA::NavigationUpdate::Type::SatelliteUsage) {
+        context.publishSatelliteUsage(gpsSatellitesUsed(update->epoch.satellitesUsed));
     } else if (update) {
         if (update->preceding) {
             applyNavigationEpoch(_position, *update->preceding, context);

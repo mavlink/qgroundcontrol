@@ -16,6 +16,11 @@ private slots:
     void _gsaHdopFallback();
     void _gnsEpoch_data();
     void _gnsEpoch();
+    void _gnsTalkers_data();
+    void _gnsTalkers();
+    void _gnsScopedLoss_data();
+    void _gnsScopedLoss();
+    void _malformedFixReports();
     void _gnsFixLoss();
     void _lateNavigationFields();
     void _missingFollower();
