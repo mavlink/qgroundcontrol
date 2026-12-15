@@ -16,6 +16,7 @@ void QGCMAVLinkTest::_testFirmwareClassClassification()
     QVERIFY(QGCMAVLink::isArduPilotFirmwareClass(MAV_AUTOPILOT_ARDUPILOTMEGA));
     QVERIFY(!QGCMAVLink::isPX4FirmwareClass(MAV_AUTOPILOT_ARDUPILOTMEGA));
 
+    QVERIFY(!QGCMAVLink::isGenericFirmwareClass(MAV_AUTOPILOT_BETAFLIGHT));
     QVERIFY(QGCMAVLink::isGenericFirmwareClass(MAV_AUTOPILOT_GENERIC));
     QVERIFY(QGCMAVLink::isGenericFirmwareClass(MAV_AUTOPILOT_INVALID));
 }
@@ -25,12 +26,16 @@ void QGCMAVLinkTest::_testFirmwareClassRoundTrip()
     QCOMPARE(QGCMAVLink::firmwareClass(MAV_AUTOPILOT_PX4), QGCMAVLink::FirmwareClassPX4);
     QCOMPARE(QGCMAVLink::firmwareClass(MAV_AUTOPILOT_ARDUPILOTMEGA), QGCMAVLink::FirmwareClassArduPilot);
     QCOMPARE(QGCMAVLink::firmwareClass(MAV_AUTOPILOT_GENERIC), QGCMAVLink::FirmwareClassGeneric);
+    QCOMPARE(QGCMAVLink::firmwareClass(MAV_AUTOPILOT_BETAFLIGHT), QGCMAVLink::FirmwareClassBetaflight);
 
     // Round trip through string form
     const QString px4Str = QGCMAVLink::firmwareClassToString(QGCMAVLink::FirmwareClassPX4);
     const QString apmStr = QGCMAVLink::firmwareClassToString(QGCMAVLink::FirmwareClassArduPilot);
     QCOMPARE(QGCMAVLink::firmwareTypeFromString(px4Str), MAV_AUTOPILOT_PX4);
     QCOMPARE(QGCMAVLink::firmwareTypeFromString(apmStr), MAV_AUTOPILOT_ARDUPILOTMEGA);
+    const QString betaflightStr = QGCMAVLink::firmwareClassToString(QGCMAVLink::FirmwareClassBetaflight);
+    QCOMPARE(QGCMAVLink::firmwareTypeFromString(betaflightStr), MAV_AUTOPILOT_BETAFLIGHT);
+    QCOMPARE(QGCMAVLink::firmwareClassToCanonicalString(QGCMAVLink::FirmwareClassBetaflight), "Betaflight");
     QCOMPARE(QGCMAVLink::firmwareTypeFromString(QStringLiteral("not-a-firmware")), MAV_AUTOPILOT_GENERIC);
 }
 
@@ -285,9 +290,10 @@ void QGCMAVLinkTest::_testIsValidChannel()
 void QGCMAVLinkTest::_testAllFirmwareClasses()
 {
     const auto classes = QGCMAVLink::allFirmwareClasses();
-    QCOMPARE(classes.size(), 3);
+    QCOMPARE(classes.size(), 4);
     QVERIFY(classes.contains(QGCMAVLink::FirmwareClassPX4));
     QVERIFY(classes.contains(QGCMAVLink::FirmwareClassArduPilot));
+    QVERIFY(classes.contains(QGCMAVLink::FirmwareClassBetaflight));
     QVERIFY(classes.contains(QGCMAVLink::FirmwareClassGeneric));
 }
 

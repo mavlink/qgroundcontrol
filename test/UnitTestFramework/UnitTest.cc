@@ -858,6 +858,11 @@ bool UnitTest::apmFirmwareSupported()
     return FirmwarePluginManager::instance()->firmwareClassSupported(QGCMAVLink::FirmwareClassArduPilot);
 }
 
+bool UnitTest::betaflightFirmwareSupported()
+{
+    return FirmwarePluginManager::instance()->firmwareClassSupported(QGCMAVLink::FirmwareClassBetaflight);
+}
+
 void UnitTest::init()
 {
     _initCalled = true;

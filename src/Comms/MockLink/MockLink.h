@@ -13,6 +13,7 @@
 #include <QtCore/QSet>
 #include <QtPositioning/QGeoCoordinate>
 
+#include "BetaflightCustomMode.h"
 #include "LinkInterface.h"
 #include "MAVLinkEnums.h"
 #include "MAVLinkMessageType.h"
@@ -292,6 +293,8 @@ public:
     /// the simulated airframe doesn't change.
     void setResetSysAutostartOnParamReset(bool reset) { _resetSysAutostartOnParamReset = reset; }
 
+    void setStorageCommandNoAck(bool noAck) { _storageCommandNoAck = noAck; }
+
     /// Returns the number of standalone PARAM_REQUEST_READ requests for _HASH_CHECK received
     int hashCheckRequestCount() const { return _hashCheckRequestCount; }
     /// Index-based PARAM_REQUEST_READs received, in arrival order: (componentId, paramIndex)
@@ -359,6 +362,8 @@ public:
     static MockLink* startMockLink(MockConfiguration* mockConfig) { return _startMockLink(mockConfig); }
     static MockLink* startPX4MockLinkWithMission(MockConfiguration::Options options = MockConfiguration::OptionNone,
                                                  MockConfiguration::FailureMode_t failureMode = MockConfiguration::FailNone);
+    static MockLink* startBetaflightMockLink(MockConfiguration::Options options = MockConfiguration::OptionNone,
+                                             MockConfiguration::FailureMode_t failureMode = MockConfiguration::FailNone);
     static MockLink* startGenericMockLink(MockConfiguration::Options options = MockConfiguration::OptionNone,
                                           MockConfiguration::FailureMode_t failureMode = MockConfiguration::FailNone,
                                           MockConfiguration::VideoStreamType videoStreamType = MockConfiguration::VideoStreamNone);
@@ -675,6 +680,7 @@ private:
     QList<int> _paramRequestListTargetLog;
     bool _paramRequestListHashCheckSent = false;
     bool _resetSysAutostartOnParamReset = false;
+    std::atomic<bool> _storageCommandNoAck = false;
 
     // Periodic OPEN_DRONE_ID_ARM_STATUS content (overridable via setRemoteIDArmStatus).
     // Written by the test (main) thread, read by the 1Hz worker: guarded by _remoteIDArmStatusMutex.
@@ -773,6 +779,7 @@ private:
     static QList<FlightMode_t> _apmPlaneAvailableFlightModes;
     static QList<FlightMode_t> _apmRoverAvailableFlightModes;
     static QList<FlightMode_t> _apmSubAvailableFlightModes;
+    static QList<FlightMode_t> _betaflightAvailableFlightModes;
 
     /// Returns the flight mode list appropriate for the simulated firmware/vehicle type
     const QList<FlightMode_t>& _flightModeList() const;

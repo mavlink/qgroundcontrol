@@ -74,6 +74,9 @@ Rectangle {
                         entries.push({ name: qsTr("APM ArduSub Vehicle"), linkName: "ArduSub MockLink", firmware: MAVLinkEnums.MAV_AUTOPILOT_ARDUPILOTMEGA, vehicle: MAVLinkEnums.MAV_TYPE_SUBMARINE })
                         entries.push({ name: qsTr("APM ArduRover Vehicle"), linkName: "ArduRover MockLink", firmware: MAVLinkEnums.MAV_AUTOPILOT_ARDUPILOTMEGA, vehicle: MAVLinkEnums.MAV_TYPE_GROUND_ROVER })
                     }
+                    if (QGroundControl.betaflightFirmwareSupported) {
+                        entries.push({ name: qsTr("Betaflight Vehicle"), linkName: "Betaflight MockLink", firmware: MAVLinkEnums.MAV_AUTOPILOT_BETAFLIGHT, vehicle: MAVLinkEnums.MAV_TYPE_QUADROTOR })
+                    }
                     entries.push({ name: qsTr("Generic Vehicle"), linkName: "Generic MockLink", firmware: MAVLinkEnums.MAV_AUTOPILOT_GENERIC, vehicle: MAVLinkEnums.MAV_TYPE_QUADROTOR })
                     return entries
                 }

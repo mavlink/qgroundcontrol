@@ -26,6 +26,9 @@ void VehicleTest::init()
     if ((_autopilotType == MAV_AUTOPILOT_ARDUPILOTMEGA) && !apmFirmwareSupported()) {
         QSKIP("ArduPilot support not registered in this build");
     }
+    if ((_autopilotType == MAV_AUTOPILOT_BETAFLIGHT) && !betaflightFirmwareSupported()) {
+        QSKIP("Betaflight support not registered in this build");
+    }
 
     UnitTest::init();
 
@@ -150,6 +153,9 @@ void VehicleTest::_connectMockLink(MAV_AUTOPILOT autopilot, MockConfiguration::F
         break;
     case MAV_AUTOPILOT_ARDUPILOTMEGA:
         _mockLink = MockLink::startAPMArduCopterMockLink(options, failureMode);
+        break;
+    case MAV_AUTOPILOT_BETAFLIGHT:
+        _mockLink = MockLink::startBetaflightMockLink(options, failureMode);
         break;
     case MAV_AUTOPILOT_GENERIC:
         _mockLink = MockLink::startGenericMockLink(options, failureMode);

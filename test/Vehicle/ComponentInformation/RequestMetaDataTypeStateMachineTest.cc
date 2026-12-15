@@ -143,10 +143,22 @@ void RequestMetaDataTypeStateMachineTest::_sequentialRequestsReuseMachine()
     QVERIFY(!requestMachine.inProgress());
 }
 
-void RequestMetaDataTypeStateMachineTest::_requestCompletesForArduPilot()
+void RequestMetaDataTypeStateMachineTest::_missingMetadataDoesNotWarn_data()
 {
+    QTest::addColumn<MAV_AUTOPILOT>("autopilot");
+    QTest::newRow("ArduPilot") << MAV_AUTOPILOT_ARDUPILOTMEGA;
+    QTest::newRow("Betaflight") << MAV_AUTOPILOT_BETAFLIGHT;
+}
+
+void RequestMetaDataTypeStateMachineTest::_missingMetadataDoesNotWarn()
+{
+    QFETCH(MAV_AUTOPILOT, autopilot);
+    if ((autopilot == MAV_AUTOPILOT_ARDUPILOTMEGA && !apmFirmwareSupported()) || (autopilot == MAV_AUTOPILOT_BETAFLIGHT && !betaflightFirmwareSupported())) {
+        QSKIP("Firmware support not registered in this build");
+    }
+
     _disconnectMockLink();
-    _connectMockLink(MAV_AUTOPILOT_ARDUPILOTMEGA);
+    _connectMockLink(autopilot);
 
     auto* manager = vehicle()->compInfoManager();
     QVERIFY(manager);

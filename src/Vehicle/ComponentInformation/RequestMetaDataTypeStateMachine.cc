@@ -5,6 +5,7 @@
 #include "ComponentInformationManager.h"
 #include "ComponentInformationTranslation.h"
 #include "FTPManager.h"
+#include "FirmwarePlugin.h"
 #include "QGCCachedFileDownload.h"
 #include "QGCCompression.h"
 #include "QGCLoggingCategory.h"
@@ -395,8 +396,8 @@ void RequestMetaDataTypeStateMachine::_completeRequest()
     } else {
         const QString failureMsg = QStringLiteral("%1 : failed to load metadata (primary and fallback) %2")
                                        .arg(typeToString(), _uriForLogging(_metadataUri.isEmpty() ? _compInfo->uriMetaData() : _metadataUri));
-        if (_compInfo->vehicle->apmFirmware()) {
-            // ArduPilot doesn't support the component metadata protocol, so failure is expected
+        const FirmwarePlugin* const firmwarePlugin = _compInfo->vehicle->firmwarePlugin();
+        if (firmwarePlugin && !firmwarePlugin->expectsComponentMetadata()) {
             qCDebug(RequestMetaDataTypeStateMachineLog).noquote() << failureMsg;
         } else {
             qCWarning(RequestMetaDataTypeStateMachineLog).noquote() << failureMsg;

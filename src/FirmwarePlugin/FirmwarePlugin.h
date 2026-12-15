@@ -268,6 +268,9 @@ public:
     /// setup page. Returns true by default.
     virtual bool supportsRadio() const { return true; }
 
+    /// Returns whether the firmware is expected to provide component metadata.
+    virtual bool expectsComponentMetadata() const { return true; }
+
     /// Returns true if the firmware supports the AP_JSButton library, which allows joystick buttons
     /// to be assigned via parameters in firmware. Default is false.
     virtual bool supportsJSButton() const { return false; }

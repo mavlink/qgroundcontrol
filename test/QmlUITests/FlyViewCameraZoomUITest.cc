@@ -9,9 +9,11 @@
 
 #include "AppSettings.h"
 #include "Fact.h"
+#include "FirmwarePluginManager.h"
 #include "MavlinkCameraControlInterface.h"
 #include "MockLink.h"
 #include "QGCCameraManager.h"
+#include "QGCMAVLink.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
 #include "VideoSettings.h"
@@ -216,5 +218,67 @@ void FlyViewCameraZoomUITest::_testPinchOnFullSizeVideoStepsZoom()
                             touch.release(2, finger).commit();
                         }
                         QTRY_VERIFY(!mouseArea->property("pressed").toBool());
+                    });
+}
+
+void FlyViewCameraZoomUITest::_testVirtualJoystickThrottleFollowsLayout_data()
+{
+    QTest::addColumn<bool>("setting");
+    QTest::addColumn<bool>("centers");
+    QTest::newRow("auto-center") << true << true;
+    QTest::newRow("hold-throttle") << false << false;
+}
+
+void FlyViewCameraZoomUITest::_testVirtualJoystickThrottleFollowsLayout()
+{
+    QFETCH(bool, setting);
+    QFETCH(bool, centers);
+    if (!FirmwarePluginManager::instance()->firmwareClassSupported(QGCMAVLink::FirmwareClassPX4)) {
+        QSKIP("PX4 support not registered in this build");
+    }
+
+    AppSettings* const settings = SettingsManager::instance()->appSettings();
+    Fact* const virtualJoystick = settings->virtualJoystick();
+    Fact* const leftHanded = settings->virtualJoystickLeftHandedMode();
+    Fact* const autoCenter = settings->virtualJoystickAutoCenterThrottle();
+    const auto restoreSettings = qScopeGuard(
+        [virtualJoystick, leftHanded, autoCenter, joystickValue = virtualJoystick->rawValue(), handedValue = leftHanded->rawValue(), centerValue = autoCenter->rawValue()] {
+            virtualJoystick->setRawValue(joystickValue);
+            leftHanded->setRawValue(handedValue);
+            autoCenter->setRawValue(centerValue);
+        });
+    virtualJoystick->setRawValue(true);
+    autoCenter->setRawValue(setting);
+
+    runWithMockLink([] { return MockLink::startPX4MockLink(); },
+                    [this, leftHanded, centers](QPointer<MockLink>, Vehicle*) {
+                        QList<QQuickItem*> pads;
+                        QVERIFY_TRUE_WAIT(([&] {
+                                              pads.clear();
+                                              collectVirtualJoystickPads(_rootItem, pads);
+                                              return pads.size() == 2;
+                                          })(),
+                                          TestTimeout::mediumMs());
+
+                        for (const bool leftHandedMode : {false, true}) {
+                            leftHanded->setRawValue(leftHandedMode);
+                            QQuickItem* const throttle = pads.at(leftHandedMode ? 1 : 0);
+                            QQuickItem* const pitch = pads.at(leftHandedMode ? 0 : 1);
+                            QTRY_COMPARE(throttle->property("yAxisReCenter").toBool(), centers);
+                            QTRY_VERIFY(pitch->property("yAxisReCenter").toBool());
+
+                            QVERIFY(throttle->setProperty("stickPositionY", throttle->height() * 0.25));
+                            QVERIFY(pitch->setProperty("stickPositionY", pitch->height() * 0.25));
+                            QVERIFY(QMetaObject::invokeMethod(throttle, "reCenter"));
+                            QVERIFY(QMetaObject::invokeMethod(pitch, "reCenter"));
+                            QCOMPARE(throttle->property("yAxis").toDouble(), centers ? 0.5 : 0.75);
+                            QCOMPARE(pitch->property("yAxis").toDouble(), 0.0);
+
+                            QQuickItem* const joystick = throttle->parentItem();
+                            QVERIFY(joystick);
+                            QTRY_COMPARE(joystick->property("throttleYAxisValue").toDouble(), centers ? 0.5 : 0.75);
+                            QVERIFY(QMetaObject::invokeMethod(joystick, "keepYAxisWhileChanged"));
+                            QCOMPARE(throttle->property("stickPositionY").toDouble(), throttle->height() * (centers ? 0.5 : 0.25));
+                        }
                     });
 }

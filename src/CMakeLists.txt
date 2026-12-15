@@ -150,6 +150,7 @@ target_link_libraries(
 # Optional/Conditional Modules
 # ----------------------------------------------------------------------------
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE AutoPilotPluginsAPMModule)
+target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE AutoPilotPluginsBetaflightModule)
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE AutoPilotPluginsPX4Module)
 
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Viewer3DModule)
@@ -190,7 +191,8 @@ set_target_properties(
 # because clang's PCH validator requires matching link-set-derived defines.
 target_precompile_headers(${CMAKE_PROJECT_NAME} PRIVATE pch.h)
 
-# Side-effect-free (no qt_add_qml_module / qt_add_resources / static-init registration) — link-interface pruning is safe.
+# Side-effect-free (no qt_add_qml_module / qt_add_resources / static-init registration) — link-interface
+# pruning is safe.
 set_target_properties(
     QGCFileSystem
     QGCSensors

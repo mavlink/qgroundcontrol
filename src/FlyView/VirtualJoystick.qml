@@ -11,10 +11,12 @@ Item {
     id: virtualJoysticks
 
     readonly property bool stickActive:       leftStick.touchActive || rightStick.touchActive
+    readonly property var _throttleStick:     leftHandedMode ? rightStick : leftStick
+    readonly property var _pitchStick:        leftHandedMode ? leftStick : rightStick
 
     property var   _activeVehicle:            QGroundControl.multiVehicleManager.activeVehicle
     property bool  _initialConnectComplete:   _activeVehicle ? _activeVehicle.initialConnectComplete : false
-    property real  leftYAxisValue:            autoCenterThrottle ? height / 2 : height
+    property real  throttleYAxisValue:        autoCenterThrottle ? height / 2 : height
     property var   calibration:               false
     property real  uiTotalWidth:           0
     property real  uiRealX:                 0
@@ -27,7 +29,7 @@ Item {
             if (_activeVehicle && _initialConnectComplete) {
                 leftHandedMode ? _activeVehicle.virtualTabletJoystickValue(leftStick.xAxis, leftStick.yAxis, rightStick.xAxis, rightStick.yAxis) : _activeVehicle.virtualTabletJoystickValue(rightStick.xAxis, rightStick.yAxis, leftStick.xAxis, leftStick.yAxis)
             }
-            leftYAxisValue = leftStick.yAxis // We keep Y axis value from the throttle stick for using it while there is a resize
+            throttleYAxisValue = _throttleStick.yAxis
         }
     }
 
@@ -38,14 +40,14 @@ Item {
     function calibrateJoysticks() {
         if( virtualJoysticks.visible ) {
         keepXAxisWhileChanged()
-        leftYAxisValue = leftStick.yAxisReCentered() // Keep track of the correct leftYAxisValue while the width is adjusted at first start up
+        throttleYAxisValue = _throttleStick.yAxisReCentered()
         }
     }
 
     function keepYAxisWhileChanged () {
         if( virtualJoysticks.visible ) {
-            leftStick.resize( leftYAxisValue )
-            rightStick.reCenter()
+            _throttleStick.resize( throttleYAxisValue )
+            _pitchStick.reCenter()
         }
     }
 
@@ -65,7 +67,7 @@ Item {
         width:                  parent.height
         height:                 parent.height
         yAxisPositiveRangeOnly: _activeVehicle && !_activeVehicle.rover && !leftHandedMode
-        yAxisReCenter:          autoCenterThrottle
+        yAxisReCenter:          leftHandedMode || autoCenterThrottle
     }
 
     JoystickThumbPad {
@@ -77,6 +79,6 @@ Item {
         width:                  parent.height
         height:                 parent.height
         yAxisPositiveRangeOnly: _activeVehicle && !_activeVehicle.rover && leftHandedMode
-        yAxisReCenter:          true
+        yAxisReCenter:          !leftHandedMode || autoCenterThrottle
     }
 }

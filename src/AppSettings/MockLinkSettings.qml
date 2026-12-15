@@ -118,6 +118,9 @@ ColumnLayout {
             if (QGroundControl.apmFirmwareSupported) {
                 entries.push({ value: MAVLinkEnums.MAV_AUTOPILOT_ARDUPILOTMEGA, name: qsTr("ArduPilot") })
             }
+            if (QGroundControl.betaflightFirmwareSupported) {
+                entries.push({ value: MAVLinkEnums.MAV_AUTOPILOT_BETAFLIGHT, name: qsTr("Betaflight") })
+            }
             entries.push({ value: MAVLinkEnums.MAV_AUTOPILOT_GENERIC, name: qsTr("Generic MAVLink") })
             return entries
         }
