@@ -50,9 +50,9 @@ void GPSPipeLink::linkOpened()
     _pipe->opened();
 }
 
-void GPSPipeLink::linkClosed(const QString& detail)
+void GPSPipeLink::linkClosed(const QString& detail, GPSOpenStatus openFailure)
 {
-    _pipe->close(detail);
+    _pipe->close(detail, openFailure);
 }
 
 void GPSPipeLink::linkReceived(QByteArrayView bytes)

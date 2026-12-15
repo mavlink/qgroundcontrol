@@ -16,7 +16,8 @@ enum class GPSOpenStatus
     TimedOut,
     Cancelled,
     Error,
-    Unsupported
+    Unsupported,
+    PermissionDenied
 };
 
 enum class GPSReadStatus

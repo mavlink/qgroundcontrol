@@ -2,10 +2,8 @@
 
 #include <utility>
 
-#include <QtCore/QCoreApplication>
-#include <QtCore/QPermissions>
-
 #include "BluetoothConfiguration.h"
+#include "BluetoothDeviceReservation.h"
 #include "BluetoothWorker.h"
 #include "QGCLoggingCategory.h"
 
@@ -25,24 +23,6 @@ BluetoothWorker* createBluetoothWorker(const QBluetoothDeviceInfo& device, QObje
     return BluetoothWorker::create(&configuration, parent);
 }
 
-void requestBluetoothPermission(QObject* context, std::function<void(bool)> answer)
-{
-    QBluetoothPermission permission;
-    permission.setCommunicationModes(QBluetoothPermission::Access);
-    switch (QCoreApplication::instance()->checkPermission(permission)) {
-    case Qt::PermissionStatus::Undetermined:
-        QCoreApplication::instance()->requestPermission(
-            permission, context, [answer = std::move(answer)](const QPermission& asked) { answer(asked.status() == Qt::PermissionStatus::Granted); });
-        break;
-    case Qt::PermissionStatus::Granted:
-        answer(true);
-        break;
-    case Qt::PermissionStatus::Denied:
-        answer(false);
-        break;
-    }
-}
-
 }  // namespace
 
 GPSBluetoothPlatform GPSBluetoothPlatform::system()
@@ -56,19 +36,23 @@ GPSBluetoothPlatform GPSBluetoothPlatform::system()
 #endif
         .createDiscovery = createBluetoothDiscovery,
         .createWorker = createBluetoothWorker,
-        .requestPermission = requestBluetoothPermission};
+        .requestPermission = BluetoothConfiguration::requestPermission};
 }
 
-GPSBluetoothLink::GPSBluetoothLink(std::shared_ptr<GPSPipe> pipe, QBluetoothDeviceInfo device, GPSBluetoothPlatform platform, QObject* parent)
+GPSBluetoothLink::GPSBluetoothLink(std::shared_ptr<GPSPipe> pipe, QBluetoothDeviceInfo device, GPSBluetoothPlatform platform,
+                                   std::unique_ptr<BluetoothDeviceReservation> reservation, QObject* parent)
     : GPSPipeLink(std::move(pipe), parent)
     , _device(std::move(device))
     , _platform(std::move(platform))
+    , _reservation(std::move(reservation))
 {
     qCDebug(GPSBluetoothLinkLog) << this;
 }
 
 GPSBluetoothLink::~GPSBluetoothLink()
 {
+    // Destroy the socket before releasing its address.
+    delete _worker.data();
     qCDebug(GPSBluetoothLinkLog) << this;
 }
 
@@ -79,20 +63,20 @@ void GPSBluetoothLink::openLink()
         return;
     }
     _platform.requestPermission(this, [this](bool granted) {
+        if (_ended || sessionClosed()) {
+            return;
+        }
         if (granted) {
             _connect();
         } else {
-            _end(tr("Bluetooth permission was denied"));
+            _ended = true;
+            linkClosed(tr("Bluetooth permission was denied"), GPSOpenStatus::PermissionDenied);
         }
     });
 }
 
 void GPSBluetoothLink::_connect()
 {
-    // The session may have ended while the user was asked for the permission.
-    if (_ended || sessionClosed()) {
-        return;
-    }
     _worker = _platform.createWorker ? _platform.createWorker(_device, this) : nullptr;
     if (!_worker) {
         _end(tr("Bluetooth is not available"));

@@ -65,7 +65,7 @@ public:
     bool reconnecting() const { return _keepConnected && !_receiver.hasReceiver(); }
 
     void receiverReady();
-    [[nodiscard]] GPSReceiverSessionOutcome sessionEnded(bool portRemoved);
+    [[nodiscard]] GPSReceiverSessionOutcome sessionEnded(GPSConnectionError error, bool portRemoved);
 
 private:
     enum class Owner

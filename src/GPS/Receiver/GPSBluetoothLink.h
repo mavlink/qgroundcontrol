@@ -11,6 +11,7 @@
 
 #include "GPSPipeLink.h"
 
+class BluetoothDeviceReservation;
 class BluetoothWorker;
 class GPSPipe;
 
@@ -33,7 +34,8 @@ class GPSBluetoothLink : public GPSPipeLink
     Q_OBJECT
 
 public:
-    GPSBluetoothLink(std::shared_ptr<GPSPipe> pipe, QBluetoothDeviceInfo device, GPSBluetoothPlatform platform, QObject* parent = nullptr);
+    GPSBluetoothLink(std::shared_ptr<GPSPipe> pipe, QBluetoothDeviceInfo device, GPSBluetoothPlatform platform, std::unique_ptr<BluetoothDeviceReservation> reservation,
+                     QObject* parent = nullptr);
     ~GPSBluetoothLink() override;
 
 protected:
@@ -47,6 +49,7 @@ private:
 
     const QBluetoothDeviceInfo _device;
     const GPSBluetoothPlatform _platform;
+    const std::unique_ptr<BluetoothDeviceReservation> _reservation;
     QPointer<BluetoothWorker> _worker;
     bool _ended = false;
 };

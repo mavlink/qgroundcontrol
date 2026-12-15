@@ -29,6 +29,8 @@ QString fixedBaseDistance(const GPSFixedBaseCheck& check)
 QString reconnectingMessage(GPSConnectionError error, const QString& detail)
 {
     switch (error) {
+    case GPSConnectionError::PermissionDenied:
+        return GPSReceiver::tr("%1. Allow access in system settings, then select Connect.").arg(detail);
     case GPSConnectionError::OpenFailed:
         return detail.isEmpty() ? GPSReceiver::tr("Failed to open the receiver. Reconnecting automatically.")
                                 : GPSReceiver::tr("Failed to open the receiver: %1. Reconnecting automatically.").arg(detail);
@@ -68,6 +70,8 @@ QString sessionEnded(GPSReceiverSessionOutcome outcome, GPSConnectionError error
         return GPSReceiver::tr("Receiver unplugged. Select a device and reconnect.");
     }
     switch (error) {
+    case GPSConnectionError::PermissionDenied:
+        return GPSReceiver::tr("%1. Allow access in system settings, then select Connect.").arg(detail);
     case GPSConnectionError::OpenFailed:
         return detail.isEmpty()
             ? GPSReceiver::tr(

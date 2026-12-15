@@ -149,7 +149,7 @@ void GPSBluetoothLinkTest::_linkRefusesToOpen()
 
     // The session's open fails with the reason, at once instead of when its wait for the link runs out.
     QTRY_VERIFY_WITH_TIMEOUT(done.available() > 0, TestTimeout::mediumMs());
-    QCOMPARE(opened.status, GPSOpenStatus::Error);
+    QCOMPARE(opened.status, bluetooth.permitted ? GPSOpenStatus::Error : GPSOpenStatus::PermissionDenied);
     QCOMPARE(opened.detail, reason);
     QVERIFY(fatal);
     // The end of the link goes with the session, and a worker that tried is stopped first.

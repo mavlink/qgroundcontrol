@@ -6,6 +6,7 @@
 #include <QtBluetooth/QBluetoothAddress>
 #include <QtBluetooth/QBluetoothDeviceInfo>
 
+#include "BluetoothDeviceReservation.h"
 #include "GPSPipe.h"
 #include "GPSPipeTransport.h"
 
@@ -38,8 +39,12 @@ GPSReceiverWorker::TransportFactory GPSReceiverBluetooth::transportFactory(const
         return {};
     }
     const QBluetoothAddress device(address.trimmed());
+    auto reservation = BluetoothDeviceReservation::acquire(device);
+    if (!reservation) {
+        return {};
+    }
     auto pipe = std::make_shared<GPSPipe>();
     // The link deletes itself once its session is over; as a child it also ends at shutdown.
-    (void) new GPSBluetoothLink(pipe, QBluetoothDeviceInfo(device, name, 0), _platform, this);
+    (void) new GPSBluetoothLink(pipe, QBluetoothDeviceInfo(device, name, 0), _platform, std::move(reservation), this);
     return GPSPipeTransport::factory(std::move(pipe), {.open = OPEN_TIMEOUT, .write = WRITE_TIMEOUT});
 }

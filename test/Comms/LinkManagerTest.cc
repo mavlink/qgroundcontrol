@@ -13,6 +13,8 @@
 #include <QtTest/QTest>
 
 #include "AutoConnectSettings.h"
+#include "BluetoothConfiguration.h"
+#include "BluetoothDeviceReservation.h"
 #include "LinkManager.h"
 #include "MavlinkSettings.h"
 #include "MockLink.h"
@@ -57,6 +59,46 @@ void LinkManagerTest::_verifyUdpBindFailureLogs()
     for (int i = 0; i < 3; i++) {
         verifyExpectedLogMessage();
     }
+}
+
+void LinkManagerTest::_testReservedBluetoothDeviceNotOpened()
+{
+    const QBluetoothAddress address(QStringLiteral("00:11:22:AA:BB:CC"));
+    const auto receiver = BluetoothDeviceReservation::acquire(address);
+    QVERIFY(receiver);
+    auto* const bluetooth = new BluetoothConfiguration(QStringLiteral("Manual Bluetooth link"));
+    bluetooth->setDeviceInfo(QBluetoothDeviceInfo(address, QStringLiteral("Receiver"), 0));
+    auto config = linkManager()->addConfiguration(bluetooth);
+    const auto remove = qScopeGuard([&] { linkManager()->_removeConfiguration(config.get()); });
+
+    // Automatic attempts fail quietly. Manual requests explain how to free the device.
+    QVERIFY(!linkManager()->createConnectedLink(config));
+    QVERIFY(!config->link());
+    expectAppMessage(QRegularExpression(QStringLiteral("Cannot connect 'Manual Bluetooth link'.*Bluetooth device is in use")));
+    linkManager()->createConnectedLink(config.get());
+    verifyExpectedLogMessage();
+    QVERIFY(!config->link());
+    QVERIFY(BluetoothDeviceReservation::inUse(address));
+}
+
+void LinkManagerTest::_testBluetoothReservationFollowsLink()
+{
+    const QBluetoothAddress address(QStringLiteral("00:11:22:AA:BB:CC"));
+    auto bluetooth = std::make_shared<BluetoothConfiguration>(QStringLiteral("Vehicle"));
+    bluetooth->setDeviceInfo(QBluetoothDeviceInfo(address, QStringLiteral("Receiver"), 0));
+    SharedLinkConfigurationPtr config = bluetooth;
+    QVERIFY(linkManager()->createConnectedLink(config));
+    QVERIFY(config->link());
+    QVERIFY(!BluetoothDeviceReservation::acquire(address));
+
+    // Edit the saved selection and disconnect before the queued permission check runs.
+    const QBluetoothAddress other(QStringLiteral("00:11:22:AA:BB:DD"));
+    bluetooth->setDeviceInfo(QBluetoothDeviceInfo(other, QStringLiteral("Receiver"), 0));
+    QVERIFY(BluetoothDeviceReservation::acquire(other));
+    QVERIFY(!BluetoothDeviceReservation::acquire(address));
+    linkManager()->disconnectLinkConfiguration(config.get());
+    QVERIFY(!config->link());
+    QVERIFY(BluetoothDeviceReservation::acquire(address));
 }
 
 void LinkManagerTest::_testReconnectsDroppedAutoConnectLink()

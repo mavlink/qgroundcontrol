@@ -94,8 +94,13 @@ void GPSReceiverConnectionPolicy::receiverReady()
     _retryBackoff.reset();
 }
 
-GPSReceiverSessionOutcome GPSReceiverConnectionPolicy::sessionEnded(bool portRemoved)
+GPSReceiverSessionOutcome GPSReceiverConnectionPolicy::sessionEnded(GPSConnectionError error, bool portRemoved)
 {
+    if (error == GPSConnectionError::PermissionDenied) {
+        reset();
+        _paused = true;
+        return GPSReceiverSessionOutcome::None;
+    }
     if (_owner == Owner::Discovered && _discoveryEnabled()) {
         if (portRemoved) {
             // Discovery connects the receiver again when it returns.

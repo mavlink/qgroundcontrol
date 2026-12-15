@@ -1,9 +1,10 @@
 #include "BluetoothLink.h"
 
-#include <QtCore/QCoreApplication>
-#include <QtCore/QPermissions>
+#include <utility>
+
 #include <QtCore/QThread>
 
+#include "BluetoothDeviceReservation.h"
 #include "BluetoothWorker.h"
 #include "QGCLoggingCategory.h"
 
@@ -11,8 +12,9 @@ QGC_LOGGING_CATEGORY(BluetoothLinkLog, "Comms.Bluetooth.BluetoothLink")
 
 /*===========================================================================*/
 
-BluetoothLink::BluetoothLink(SharedLinkConfigurationPtr& config, QObject* parent)
+BluetoothLink::BluetoothLink(SharedLinkConfigurationPtr& config, std::unique_ptr<BluetoothDeviceReservation> reservation, QObject* parent)
     : LinkInterface(config, parent)
+    , _reservation(std::move(reservation))
     , _bluetoothConfig(qobject_cast<BluetoothConfiguration*>(config.get()))
     , _workerThread(new QThread(this))
 {
@@ -21,17 +23,12 @@ BluetoothLink::BluetoothLink(SharedLinkConfigurationPtr& config, QObject* parent
         return;
     }
 
-    _worker = BluetoothWorker::create(_bluetoothConfig);
+    _worker = BluetoothWorker::create(_bluetoothConfig, this);
 
     qCDebug(BluetoothLinkLog) << this;
 
     const QString threadName = (_bluetoothConfig->mode() == BluetoothConfiguration::BluetoothMode::ModeLowEnergy) ? QStringLiteral("BLE_%1") : QStringLiteral("Bluetooth_%1");
     _workerThread->setObjectName(threadName.arg(_bluetoothConfig->name()));
-
-    _worker->moveToThread(_workerThread.data());
-
-    (void) connect(_workerThread.data(), &QThread::started, _worker.data(), &BluetoothWorker::setupConnection);
-    (void) connect(_workerThread.data(), &QThread::finished, _worker.data(), &QObject::deleteLater);
 
     (void) connect(_worker.data(), &BluetoothWorker::connected, this, &BluetoothLink::_onConnected, Qt::QueuedConnection);
     (void) connect(_worker.data(), &BluetoothWorker::disconnected, this, &BluetoothLink::_onDisconnected, Qt::QueuedConnection);
@@ -41,8 +38,6 @@ BluetoothLink::BluetoothLink(SharedLinkConfigurationPtr& config, QObject* parent
     (void) connect(_worker.data(), &BluetoothWorker::rssiUpdated, this, &BluetoothLink::_onRssiUpdated, Qt::QueuedConnection);
 
     (void) connect(_bluetoothConfig, &BluetoothConfiguration::errorOccurred, this, &BluetoothLink::_onErrorOccurred);
-
-    _checkPermission();
 }
 
 BluetoothLink::~BluetoothLink()
@@ -71,11 +66,16 @@ bool BluetoothLink::_connect()
     if (_bluetoothConfig) {
         _bluetoothConfig->stopScan();
     }
-    return QMetaObject::invokeMethod(_worker.data(), "connectLink", Qt::QueuedConnection);
+    // LinkManager must register the link before a synchronous denial can report disconnection.
+    return QMetaObject::invokeMethod(this, &BluetoothLink::_checkPermission, Qt::QueuedConnection);
 }
 
 void BluetoothLink::disconnect()
 {
+    if (!_workerThread->isRunning()) {
+        _onDisconnected();
+        return;
+    }
     if (_worker) {
         (void) QMetaObject::invokeMethod(_worker.data(), "disconnectLink", Qt::QueuedConnection);
     }
@@ -129,42 +129,39 @@ void BluetoothLink::_onRssiUpdated(qint16 rssi)
 
 void BluetoothLink::_writeBytes(const QByteArray& bytes)
 {
-    if (_worker) {
+    if (_worker && _workerThread->isRunning()) {
         (void) QMetaObject::invokeMethod(_worker.data(), "writeData", Qt::QueuedConnection, Q_ARG(QByteArray, bytes));
     }
 }
 
 void BluetoothLink::_checkPermission()
 {
-    QBluetoothPermission permission;
-    permission.setCommunicationModes(QBluetoothPermission::Access);
-
-    const Qt::PermissionStatus permissionStatus = QCoreApplication::instance()->checkPermission(permission);
-    if (permissionStatus == Qt::PermissionStatus::Undetermined) {
-        QCoreApplication::instance()->requestPermission(permission, this, [this](const QPermission& perm) { _handlePermissionStatus(perm.status()); });
-    } else {
-        _handlePermissionStatus(permissionStatus);
+    if (!_disconnectedEmitted) {
+        BluetoothConfiguration::requestPermission(this, [this](bool granted) { _handlePermission(granted); });
     }
 }
 
-void BluetoothLink::_handlePermissionStatus(Qt::PermissionStatus permissionStatus)
+void BluetoothLink::_handlePermission(bool granted)
 {
-    if (permissionStatus != Qt::PermissionStatus::Granted) {
-        qCWarning(BluetoothLinkLog) << "Bluetooth Permission Denied";
+    if (_disconnectedEmitted || !_worker) {
+        return;
+    }
+    if (!granted) {
         _onErrorOccurred(tr("Bluetooth Permission Denied"));
         _onDisconnected();
         return;
     }
 
-    qCDebug(BluetoothLinkLog) << "Bluetooth Permission Granted";
-
-    if (_workerThread && !_workerThread->isRunning()) {
-        _workerThread->start();
-        if (!_workerThread->isRunning()) {
-            qCCritical(BluetoothLinkLog) << "Failed to start worker thread";
-            _onErrorOccurred(tr("Failed to start Bluetooth worker thread"));
-            _worker->deleteLater();
-            _worker = nullptr;
-        }
+    // Keep ownership here until the worker thread can process deferred deletion.
+    _workerThread->start();
+    if (!_workerThread->isRunning()) {
+        _onErrorOccurred(tr("Failed to start Bluetooth worker thread"));
+        _onDisconnected();
+        return;
     }
+    _worker->setParent(nullptr);
+    _worker->moveToThread(_workerThread.data());
+    (void) connect(_workerThread.data(), &QThread::finished, _worker.data(), &QObject::deleteLater);
+    (void) QMetaObject::invokeMethod(_worker.data(), &BluetoothWorker::setupConnection, Qt::QueuedConnection);
+    (void) QMetaObject::invokeMethod(_worker.data(), &BluetoothWorker::connectLink, Qt::QueuedConnection);
 }
