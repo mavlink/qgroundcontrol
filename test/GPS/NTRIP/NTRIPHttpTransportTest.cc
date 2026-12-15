@@ -309,7 +309,12 @@ void NTRIPHttpTransportTest::_remoteCloseEmitsSingleError()
     const QSignalSpy& errors = session.signal("error");
     auto* connection = session.start();
     QVERIFY(connection);
+    expectLogMessage("GPS.NTRIP.NTRIPHttpSession", QtWarningMsg, repeatedInVersion1());
     connection->disconnectFromHost();
+    auto* retry = session.caster.waitForVersion1Request();
+    QVERIFY(retry);
+    verifyExpectedLogMessage();
+    retry->disconnectFromHost();
     QTRY_COMPARE_WITH_TIMEOUT(errors.size(), 1, TestTimeout::mediumMs());
     deliverQueuedCalls();
     QCOMPARE(errors.size(), 1);

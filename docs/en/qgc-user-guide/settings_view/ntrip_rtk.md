@@ -48,6 +48,10 @@ Shows the NTRIP connection state with message and byte counters, the age of the 
 - **Use TLS encryption** — connect with TLS 1.2 or later
 - **Accept self-signed TLS certificates** — accept a caster whose certificate is self-signed. The first successful connection records that certificate; a later connection that presents a different one fails, reporting that the caster's certificate changed. Turning the option off forgets the recorded certificate. Certificates signed by a trusted authority are never recorded.
 
+QGC starts with NTRIP v2. If the caster closes the connection without answering, QGC tries once with a v1 request using the same TLS and login settings.
+QGC remembers the last 16 casters that accepted v1 across restarts, for both browsing and streaming.
+If a caster refuses a v1 request, the next connection starts with v2 again.
+
 ## NTRIP Mountpoint
 
 - **Mount Point** — the NTRIP mountpoint to connect to

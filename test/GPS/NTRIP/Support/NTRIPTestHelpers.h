@@ -13,6 +13,11 @@
 /// payloads, and exact log expectations.
 namespace GPSTest {
 
+inline QRegularExpression repeatedInVersion1()
+{
+    return QRegularExpression(QStringLiteral("repeating the request in NTRIP version 1 form"));
+}
+
 /// Plain-TCP configuration for a caster on 127.0.0.1 serving @a mountpoint.
 inline NTRIPConnectionConfig connectionConfig(int port = 2101, const QString& mountpoint = QStringLiteral("TEST"))
 {

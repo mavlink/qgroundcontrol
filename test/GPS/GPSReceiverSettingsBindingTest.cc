@@ -571,7 +571,8 @@ void GPSReceiverSettingsBindingTest::_ntripSettingsBinding()
                        .allowSelfSignedCerts = true,
                        .pinnedCertificate = QStringLiteral("caster.example.com:443|00ff")},
         .filter = {.whitelist = QStringLiteral("1005,1077")},
-        .gga = {.source = NTRIPGgaReporter::PositionSource::GCSPosition, .interval = std::chrono::seconds(7)}};
+        .gga = {.source = NTRIPGgaReporter::PositionSource::GCSPosition, .interval = std::chrono::seconds(7)},
+        .version1Casters = QStringLiteral("https://caster.example.com:443/")};
     saved.setFactValue(settings->ntripServerHostAddress(), expected.connection.host);
     saved.setFactValue(settings->ntripServerPort(), expected.connection.port);
     saved.setFactValue(settings->ntripUsername(), expected.connection.username);
@@ -582,6 +583,7 @@ void GPSReceiverSettingsBindingTest::_ntripSettingsBinding()
     saved.setFactValue(settings->ntripPinnedCertificate(), expected.connection.pinnedCertificate);
     saved.setFactValue(settings->ntripWhitelist(), expected.filter.whitelist);
     saved.setFactValue(settings->ntripGgaPositionSource(), static_cast<int>(expected.gga.source));
+    saved.setFactValue(settings->ntripVersion1Casters(), expected.version1Casters);
     saved.setFactValue(settings->ntripGgaIntervalSec(), 7);
 
     NTRIPManager manager;
@@ -589,6 +591,8 @@ void GPSReceiverSettingsBindingTest::_ntripSettingsBinding()
     const NTRIPManager::Configuration configuration = manager.configuration();
     QVERIFY(!configuration.enabled);
     QCOMPARE(configuration, expected);
+    emit manager.version1CastersChanged(QString());
+    QVERIFY(settings->ntripVersion1Casters()->rawValue().toString().isEmpty());
     settings->ntripServerConnectEnabled()->setRawValue(true);
     QVERIFY(manager.configuration().enabled);
 }

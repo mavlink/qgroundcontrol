@@ -20,6 +20,8 @@ class NTRIPManagerTest : public UnitTest
     void _fail(GPSTest::MockNTRIPTransport* transport, const QString& detail, NTRIPError code = NTRIPError::SocketError, std::chrono::milliseconds retryAfter = {});
 
 private slots:
+    void _version1CasterIsRemembered();
+    void _savedVersion1CasterIsAskedInThatFormAtOnce();
     void _stopFromIdleIsNoop();
     void _transportFactory();
     void _stopCancelsDeferredSettings_data();

@@ -29,4 +29,5 @@ public:
     DEFINE_SETTINGFACT(ntripPinnedCertificate)
     DEFINE_SETTINGFACT(ntripGgaPositionSource)
     DEFINE_SETTINGFACT(ntripGgaIntervalSec)
+    DEFINE_SETTINGFACT(ntripVersion1Casters)
 };

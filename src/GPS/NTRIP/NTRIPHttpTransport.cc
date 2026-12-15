@@ -10,10 +10,11 @@
 
 QGC_LOGGING_CATEGORY(NTRIPHttpTransportLog, "GPS.NTRIPHttpTransport")
 
-NTRIPHttpTransport::NTRIPHttpTransport(const NTRIPConnectionConfig& config, QObject* parent, RuntimeScheduler* scheduler)
+NTRIPHttpTransport::NTRIPHttpTransport(const NTRIPConnectionConfig& config, QObject* parent, RuntimeScheduler* scheduler, std::shared_ptr<NTRIPCasterVersions> casterVersions)
     : NTRIPTransport(parent)
     , _config(config)
     , _scheduler(RuntimeScheduler::orDefault(scheduler, this))
+    , _casterVersions(std::move(casterVersions))
     , _connectTimeoutTask(_scheduler, this)
     , _dataWatchdogTask(_scheduler, this)
 {}
@@ -29,7 +30,7 @@ void NTRIPHttpTransport::start()
     _retireSession();
     _stopped = false;
     NTRIPHttpSession* const session = _attachSession(new NTRIPHttpSession(this, _scheduler));
-    if (const QString error = session->open(_config); !error.isEmpty()) {
+    if (const QString error = session->open(_config, _casterVersions); !error.isEmpty()) {
         _retireSession();
         _fail({NTRIPError::InvalidConfig, error});
         return;

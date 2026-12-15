@@ -520,6 +520,43 @@ void NTRIPTlsTest::_certificatePinning()
     transport.stop();
 }
 
+void NTRIPTlsTest::_version1RetryKeepsTlsAndPin()
+{
+    ScriptedNTRIPCaster caster(ScriptedNTRIPCaster::Transport::Tls);
+    QVERIFY(caster.isListening());
+    auto config = caster.connectionConfig();
+    config.allowSelfSignedCerts = true;
+    auto versions = std::make_shared<NTRIPCasterVersions>();
+    NTRIPHttpSession session;
+    QSignalSpy pins(&session, &NTRIPHttpSession::certificatePinned);
+    QSignalSpy started(&session, &NTRIPHttpSession::responseStarted);
+
+    _expectTlsWarnings(true);
+    QVERIFY(session.open(config, versions).isEmpty());
+    auto* connection = caster.waitForConnection();
+    QVERIFY(connection && connection->peer);
+    QVERIFY(connection->waitForRequest().startsWith("GET /TEST HTTP/1.1\r\n"));
+    _verifyTlsWarnings();
+    QCOMPARE(pins.size(), 1);
+
+    expectLogMessage("GPS.NTRIP.NTRIPHttpSession", QtWarningMsg, repeatedInVersion1());
+    _expectSelfSignedWarning();
+    connection->disconnectFromHost();
+    auto* retry = caster.waitForConnection();
+    QVERIFY(retry && retry->peer);
+    auto* peer = qobject_cast<QSslSocket*>(retry->peer);
+    QVERIFY(peer && peer->isEncrypted());
+    QVERIFY(retry->waitForRequest().startsWith("GET /TEST HTTP/1.0\r\n"));
+    _verifyTlsWarnings();
+    QCOMPARE(pins.size(), 1);
+    const QByteArray response = "ICY 200 OK\r\n" + GPSTest::rtcmMessage(1005);
+    QCOMPARE(retry->write(response), response.size());
+    QTRY_COMPARE_WITH_TIMEOUT(started.size(), 1, TestTimeout::mediumMs());
+    QCOMPARE(versions->versionFor(config), NTRIPVersion::Version1);
+    config.useTls = false;
+    QCOMPARE(versions->versionFor(config), NTRIPVersion::Version2);
+}
+
 void NTRIPTlsTest::_plaintextCasterFailsAsTlsError()
 {
     // TLS enabled against a plaintext caster port fails the same way on every attempt, so it must not be retried.

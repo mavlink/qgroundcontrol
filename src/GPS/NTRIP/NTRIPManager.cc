@@ -10,6 +10,7 @@
 
 #include "GPSCorrectionManager.h"
 #include "NTRIPError.h"
+#include "NTRIPHttpSession.h"
 #include "NTRIPHttpTransport.h"
 #include "QGCLoggingCategory.h"
 #include "QGCNetworkAvailabilityMonitor.h"
@@ -81,7 +82,8 @@ NTRIPManager::NTRIPManager(QObject* parent, RuntimeScheduler* scheduler, const D
     , _stats(GPSCorrectionSelector::FRESHNESS_TIMEOUT, this, _scheduler)
     , _correctionManager(dependencies.corrections)
     , _networkMonitor(dependencies.network)
-    , _sourceTableController(this, _scheduler)
+    , _casterVersions(std::make_shared<NTRIPCasterVersions>())
+    , _sourceTableController(this, _scheduler, _casterVersions)
 {
     qCDebug(NTRIPManagerLog) << this;
 
@@ -95,6 +97,13 @@ NTRIPManager::NTRIPManager(QObject* parent, RuntimeScheduler* scheduler, const D
     });
 
     connect(&_sourceTableController, &NTRIPSourceTableController::certificatePinned, this, &NTRIPManager::_setPinnedCertificate);
+
+    connect(_casterVersions.get(), &NTRIPCasterVersions::changed, this, [this]() {
+        const QString saved = _casterVersions->saved();
+        if (std::exchange(_configuration.version1Casters, saved) != saved) {
+            emit version1CastersChanged(saved);
+        }
+    });
 
     if (_networkMonitor) {
         connect(_networkMonitor, &QGCNetworkAvailabilityMonitor::availableChanged, this, [this](bool available) {
@@ -157,7 +166,11 @@ void NTRIPManager::setConfiguration(const Configuration& configuration)
     const bool ggaChanged = configuration.gga != _configuration.gga;
     const bool streamChanged = configuration.enabled != _configuration.enabled || configuration.connection != _configuration.connection;
     const bool filterChanged = configuration.filter != _configuration.filter;
+    const bool versionsChanged = configuration.version1Casters != _configuration.version1Casters;
     _configuration = configuration;
+    if (versionsChanged) {
+        _casterVersions->restore(configuration.version1Casters);
+    }
     if (filterChanged) {
         _messageIds = configuration.filter.messageIds();
     }
@@ -485,7 +498,7 @@ void NTRIPManager::_openSession()
 
     NTRIPTransport* transport = _transportFactory ? _transportFactory(_configuration, this) : nullptr;
     if (!transport) {
-        transport = new NTRIPHttpTransport(connection, this, _scheduler);
+        transport = new NTRIPHttpTransport(connection, this, _scheduler, _casterVersions);
     }
     _transport = transport;
 

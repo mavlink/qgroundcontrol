@@ -107,6 +107,7 @@ public:
         NTRIPConnectionConfig connection;
         NTRIPRTCMFilterConfig filter;
         NTRIPGgaReporter::Configuration gga;
+        QString version1Casters;
         bool operator==(const Configuration&) const = default;
     };
 
@@ -166,6 +167,7 @@ signals:
     void enableRequested();
     /// The trusted self-signed caster certificate changed, or was forgotten (empty); the settings should store it.
     void certificatePinChanged(const QString& pin);
+    void version1CastersChanged(const QString& casters);
 
 private:
     /// What the change signals last announced.
@@ -251,6 +253,7 @@ private:
     std::optional<QSet<int>> _messageIds = QSet<int>{};
     QString _messageFilterError;
 
+    const std::shared_ptr<NTRIPCasterVersions> _casterVersions;
     NTRIPSourceTableController _sourceTableController;
 
     static constexpr std::chrono::milliseconds SETTINGS_DEBOUNCE{250};

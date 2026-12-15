@@ -117,7 +117,12 @@ void NTRIPSourceTableControllerTest::_fetchErrorInvalidatesCache()
     // A failed refresh discards the cached table, so the next fetch asks the caster again.
     QVERIFY(scheduler.advanceBy(NTRIPSourceTableController::CACHE_TTL + std::chrono::milliseconds(1)));
     ctrl.fetch(config);
-    QVERIFY(caster.dropNextRequest());
+    expectLogMessage("GPS.NTRIP.NTRIPHttpSession", QtWarningMsg, repeatedInVersion1());
+    auto* retry = caster.waitForVersion1Request();
+    QVERIFY(retry);
+    verifyExpectedLogMessage();
+    QCOMPARE(caster.requestLines().last(), QByteArray("GET / HTTP/1.0"));
+    retry->disconnectFromHost();
     QTRY_COMPARE_WITH_TIMEOUT(ctrl.fetchStatus(), NTRIPSourceTableController::FetchStatus::Error, TestTimeout::mediumMs());
     QCOMPARE(ctrl.mountpointModel()->rowCount(), 0);
 

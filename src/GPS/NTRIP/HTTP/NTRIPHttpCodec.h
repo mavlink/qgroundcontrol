@@ -19,12 +19,19 @@ enum class NTRIPHttpPurpose
     SourceTable,
 };
 
+enum class NTRIPVersion
+{
+    Version1,
+    Version2,
+};
+
 struct NTRIPHttpRequest
 {
     QByteArray bytes;
     QString error;
 
-    [[nodiscard]] static NTRIPHttpRequest build(const NTRIPConnectionConfig& config, NTRIPHttpPurpose purpose = NTRIPHttpPurpose::Corrections);
+    [[nodiscard]] static NTRIPHttpRequest build(const NTRIPConnectionConfig& config, NTRIPHttpPurpose purpose = NTRIPHttpPurpose::Corrections,
+                                                NTRIPVersion version = NTRIPVersion::Version2);
 };
 
 /// Private transport parser; buffers framing, never correction payloads.
