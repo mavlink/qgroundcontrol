@@ -1,10 +1,10 @@
 #pragma once
 
-#include "UnitTest.h"
+#include "NTRIP/Support/NTRIPTestBase.h"
 
 /// The panels of the RTK Corrections settings page, loaded outside the main window: correction status and the NTRIP
 /// connection and mountpoint controls.
-class GPSCorrectionsPanelTest : public UnitTest
+class GPSCorrectionsPanelTest : public GPSTest::NTRIPTestBase
 {
     Q_OBJECT
 

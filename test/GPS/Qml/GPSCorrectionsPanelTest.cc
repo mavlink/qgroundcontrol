@@ -36,18 +36,6 @@ using namespace GPSTest;
 
 namespace {
 
-/// An NTRIP manager whose caster connections are scripted; reconnect timers fire only when a test advances them.
-struct ScriptedNTRIP
-{
-    ScriptedNTRIP() { manager.setConfiguration(mockCasterConfiguration()); }
-
-    /// The transport the next connection attempt opens.
-    MockNTRIPTransport* nextTransport(bool autoConnect = false) { return injectMockTransport(manager, autoConnect); }
-
-    ManualScheduler scheduler;
-    NTRIPManager manager{nullptr, &scheduler};
-};
-
 /// The NTRIP connection panel for @a manager inside @a window; null on failure, with the reason in lastError().
 std::unique_ptr<QObject> createConnectionPanel(GPSTest::QmlEngine& engine, const GPSTest::QmlWindowFixture& window, NTRIPManager& manager, Fact& enabled)
 {
@@ -586,7 +574,7 @@ void GPSCorrectionsPanelTest::_ntripMountpointIsTheStreamsOwn()
     configuration.dataCapMB = 5;
     configuration.savedCasters = {backup};
     ntrip.manager.setConfiguration(configuration);
-    QPointer<MockNTRIPTransport> transport = ntrip.nextTransport(true);
+    NTRIPAttempts attempts(ntrip.manager, true);
     ntrip.manager.init();
     QCOMPARE(ntrip.manager.connectionStatus(), Status::Connected);
 
@@ -607,18 +595,11 @@ void GPSCorrectionsPanelTest::_ntripMountpointIsTheStreamsOwn()
     QVERIFY(usage && usage->isVisible());
     const auto* warning = panel->findChild<QQuickItem*>(QStringLiteral("ntripDataLimitWarning"));
     QVERIFY(warning && !warning->isVisible());
-    transport->simulateData(500000);
+    attempts.latest->simulateData(500000);
     QCOMPARE(usage->property("labelText").toString(), QStringLiteral("0.50 of 5 MB"));
 
     // Failover goes on to a saved caster, whose mountpoint is another: the row follows the status beside it.
-    for (int attempt = 0; attempt < 3; ++attempt) {
-        expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("NTRIP error:")));
-        transport->simulateError(NTRIPError::SocketError, QStringLiteral("unreachable"));
-        deliverQueuedCalls();
-        verifyExpectedLogMessage();
-        transport = ntrip.nextTransport(true);
-        QVERIFY(ntrip.scheduler.advanceBy(std::chrono::seconds(30)));
-    }
+    QVERIFY(_failAttempts(ntrip.manager, ntrip.scheduler, attempts, 3));
     QCOMPARE(ntrip.manager.connectionStatus(), Status::Connected);
     QVERIFY(ntrip.manager.statusMessage().endsWith(QStringLiteral("(saved caster Backup)")));
     QVERIFY(!GPSTest::findItems(qobject_cast<QQuickItem*>(panel.get()), [&](QQuickItem* item) {
@@ -626,7 +607,7 @@ void GPSCorrectionsPanelTest::_ntripMountpointIsTheStreamsOwn()
              }).isEmpty());
     QVERIFY(row->isVisible());
     QCOMPARE(usage->property("labelText").toString(), QStringLiteral("0.50 of 5 MB"));
-    transport->simulateData(3500000);
+    attempts.latest->simulateData(3500000);
     QVERIFY(warning->isVisible());
     QVERIFY(warning->property("text").toString().contains(QStringLiteral("80%")));
     QCOMPARE(row->property("labelText").toString(), backup.connection.mountpoint);

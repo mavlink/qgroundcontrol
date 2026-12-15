@@ -78,6 +78,7 @@ class NTRIPManager : public QObject
     // clang-format on
 
     friend class NTRIPManagerTest;
+    friend class NTRIPDataUsageTest;
 
 public:
     /// Public connection status. Numeric values are stable — QML binds against them.
@@ -261,7 +262,8 @@ private:
 
     static constexpr std::chrono::seconds VEHICLE_HOLD{10};
     bool _shouldWaitForVehicle() const { return _configuration.requireVehicle && !_vehicleConnected; }
-    void _waitForVehicle();
+    bool _deferReconnect();
+    void _resumeReconnect();
     static constexpr quint64 BYTES_PER_MB = 1'000'000;
     bool _dataCapReached() const;
     void _stopAtDataCap();
@@ -270,7 +272,6 @@ private:
 
     bool _shouldWaitForNetwork() const;
     bool _casterIsLoopback() const;
-    void _waitForNetwork();
 
     bool _reconnectExhausted() const { return _reconnectBackoff.attempts() >= MAX_RECONNECT_ATTEMPTS; }
 

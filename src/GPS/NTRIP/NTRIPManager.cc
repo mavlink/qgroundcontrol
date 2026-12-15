@@ -112,8 +112,7 @@ NTRIPManager::NTRIPManager(QObject* parent, RuntimeScheduler* scheduler, const D
             if (!available || _shutdown || _connectionStatus != ConnectionStatus::Reconnecting || !_waitingForNetwork) {
                 return;
             }
-            _waitingForNetwork = false;
-            _dispatch(_shouldWaitForVehicle() ? Event::NoVehicle : Event::ReconnectDue);
+            _resumeReconnect();
             _publish();
         });
     }
@@ -278,6 +277,7 @@ void NTRIPManager::_start()
     }
     _settingsDebounceTask.cancel();
     _reconfigureStream = false;
+    _castersLeftOut.clear();
     _useEnteredCaster();
     _cancelReconnect();
     _reconnectBackoff.reset();
@@ -289,6 +289,7 @@ void NTRIPManager::_stop()
 {
     _settingsDebounceTask.cancel();
     _reconfigureStream = false;
+    _castersLeftOut.clear();
     _useEnteredCaster();
     _cancelReconnect();
     _dispatch(Event::StopRequested);
@@ -474,15 +475,9 @@ void NTRIPManager::_stopStreaming()
 
 void NTRIPManager::_scheduleReconnect(std::chrono::milliseconds retryAfter)
 {
-    if (_shouldWaitForVehicle()) {
-        _waitForVehicle();
+    if (_deferReconnect()) {
         return;
     }
-    if (_shouldWaitForNetwork()) {
-        _waitForNetwork();
-        return;
-    }
-
     if (_reconnectExhausted()) {
         _dispatch(Event::ReconnectGaveUp, tr("Gave up after %1 reconnect attempts: %2").arg(MAX_RECONNECT_ATTEMPTS).arg(_lastFailureDetail));
         return;
@@ -490,14 +485,11 @@ void NTRIPManager::_scheduleReconnect(std::chrono::milliseconds retryAfter)
     const ExponentialBackoff beforeAttempt = _reconnectBackoff;
     const auto backoff = _reconnectBackoff.next(retryAfter);
     _reconnectTask.schedule(backoff, [this, beforeAttempt]() {
-        if (_shouldWaitForVehicle()) {
-            _waitForVehicle();
-        } else if (_shouldWaitForNetwork()) {
+        if (!_deferReconnect()) {
+            _dispatch(Event::ReconnectDue);
+        } else if (_waitingForNetwork) {
             // The attempt never ran, so the next one keeps its delay.
             _reconnectBackoff = beforeAttempt;
-            _waitForNetwork();
-        } else {
-            _dispatch(Event::ReconnectDue);
         }
         _publish();
     });
@@ -568,16 +560,33 @@ void NTRIPManager::_onDataReceived(qint64 bytes)
     }
 }
 
-void NTRIPManager::_waitForVehicle()
+void NTRIPManager::_resumeReconnect()
 {
-    _cancelReconnect();
-    _vehicleHoldTask.cancel();
-    _waitingForVehicle = true;
-    _reconnectBackoff.reset();
-    _useEnteredCaster();
-    _runningConnection = {};
-    _correctionSource.reset();
-    _statusMessage = tr("Waiting for a vehicle");
+    if (!_deferReconnect()) {
+        _dispatch(Event::ReconnectDue);
+    }
+}
+
+bool NTRIPManager::_deferReconnect()
+{
+    if (_shouldWaitForVehicle()) {
+        _cancelReconnect();
+        _vehicleHoldTask.cancel();
+        _waitingForVehicle = true;
+        _reconnectBackoff.reset();
+        _useEnteredCaster();
+        _runningConnection = {};
+        _correctionSource.reset();
+        _statusMessage = tr("Waiting for a vehicle");
+        return true;
+    }
+    if (_shouldWaitForNetwork()) {
+        _waitingForVehicle = false;
+        _waitingForNetwork = true;
+        _statusMessage = tr("Waiting for network");
+        return true;
+    }
+    return false;
 }
 
 void NTRIPManager::setVehicleConnected(bool connected)
@@ -588,7 +597,7 @@ void NTRIPManager::setVehicleConnected(bool connected)
     if (connected) {
         _vehicleHoldTask.cancel();
         if (_waitingForVehicle && _isEnabled() && !_dataCapReached()) {
-            _dispatch(Event::ReconnectDue);
+            _resumeReconnect();
             _publish();
         }
     } else if (_configuration.requireVehicle && _connectionStatus != ConnectionStatus::Disconnected && _connectionStatus != ConnectionStatus::Error) {
@@ -616,12 +625,6 @@ bool NTRIPManager::_casterIsLoopback() const
 
     QHostAddress address;
     return address.setAddress(host) && address.isLoopback();
-}
-
-void NTRIPManager::_waitForNetwork()
-{
-    _waitingForNetwork = true;
-    _statusMessage = tr("Waiting for network");
 }
 
 void NTRIPManager::_openSession()
@@ -767,23 +770,19 @@ const NTRIPConnectionConfig& NTRIPManager::_casterConnection() const
 
 QString NTRIPManager::_failoverIssue(const SavedCaster& caster) const
 {
-    NTRIPConnectionConfig saved = caster.connection;
+    const auto& saved = caster.connection;
     if (const QString error = saved.streamValidationError(); !error.isEmpty()) {
         return error;
     }
-    if (const QUrl url = saved.url(); !url.isValid() || url.host().isEmpty()) {
+    const QUrl url = saved.url();
+    if (!url.isValid() || url.host().isEmpty()) {
         return tr("Invalid caster address.");
     }
-    if (saved.useTls && saved.allowSelfSignedCerts) {
-        const QString prefix = saved.endpoint() + QLatin1Char('|');
-        if (!saved.pinnedCertificate.startsWith(prefix) || saved.pinnedCertificate.size() != prefix.size() + 64) {
-            return tr("Connect to this caster first and save it again after trusting its certificate.");
-        }
+    if (saved.useTls && saved.allowSelfSignedCerts && !saved.validCertificatePin(saved.pinnedCertificate)) {
+        return tr("Connect to this caster first and save it again after trusting its certificate.");
     }
-    NTRIPConnectionConfig entered = _configuration.connection;
-    saved.pinnedCertificate.clear();
-    entered.pinnedCertificate.clear();
-    if (saved == entered) {
+    const auto& entered = _configuration.connection;
+    if (url == entered.url() && saved.username == entered.username && saved.password == entered.password && saved.allowSelfSignedCerts == entered.allowSelfSignedCerts) {
         return tr("This profile matches the primary connection.");
     }
     if (_castersLeftOut.contains(caster)) {
@@ -866,7 +865,6 @@ void NTRIPManager::_goToNextCaster()
 void NTRIPManager::_useEnteredCaster()
 {
     _savedCaster.reset();
-    _castersLeftOut.clear();
     _casterFailures = 0;
     _streamServed = false;
 }
@@ -954,9 +952,11 @@ void NTRIPManager::_applyConfiguration()
         if (_stoppedAtCap || _connectionStatus != ConnectionStatus::Error) {
             _stopAtDataCap();
         }
-    } else if (!isActive && (reconfigure || _stoppedAtCap || _waitingForVehicle || _connectionStatus == ConnectionStatus::Disconnected)) {
+    } else if (!isActive && (reconfigure || _stoppedAtCap || _connectionStatus == ConnectionStatus::Disconnected)) {
         _stoppedAtCap = false;
         _start();
+    } else if (_waitingForVehicle) {
+        _resumeReconnect();
     } else if (_shouldWaitForVehicle() && (isActive || _connectionStatus == ConnectionStatus::Reconnecting) && (reconfigure || !_vehicleHoldTask.active())) {
         _dispatch(Event::NoVehicle);
     } else if (isActive && reconfigure && (_savedCaster || _configuration.connection != _runningConnection)) {

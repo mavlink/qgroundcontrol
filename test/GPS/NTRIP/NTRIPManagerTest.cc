@@ -11,6 +11,7 @@
 
 #include "Corrections/Support/CorrectionFixture.h"
 #include "GPSCorrectionManager.h"
+#include "GPSSettingsBindings.h"
 #include "ManualScheduler.h"
 #include "NMEASentence.h"
 #include "NTRIP/Support/MockNTRIPTransport.h"
@@ -18,110 +19,12 @@
 #include "NTRIP/Support/ScriptedNTRIPCaster.h"
 #include "NTRIPHttpSession.h"
 #include "NTRIPManager.h"
+#include "NTRIPSettings.h"
 #include "Protocols/Support/ProtocolTestPackets.h"
-#include "QGCNetworkAvailabilityMonitor.h"
 #include "RTCMFramer.h"
 #include "Support/GPSTestHelpers.h"
 
 using namespace GPSTest;
-
-namespace {
-
-constexpr std::chrono::milliseconds SettingsDebounce{250};
-
-void initialize(NTRIPManager& manager, const NTRIPManager::Configuration& configuration = mockCasterConfiguration())
-{
-    manager.setConfiguration(configuration);
-    manager.init();
-}
-
-/// The casters a manager's connection attempts go to, in order, each attempt a mock transport.
-class Attempts
-{
-public:
-    explicit Attempts(NTRIPManager& manager, bool autoConnect = false)
-    {
-        manager.setTransportFactory([this, autoConnect](const NTRIPManager::Configuration& configuration, QObject* parent) {
-            hosts.append(configuration.connection.host);
-            latest = new MockNTRIPTransport(parent);
-            latest->autoConnect = autoConnect;
-            return latest;
-        });
-    }
-
-    QStringList hosts;
-    QPointer<MockNTRIPTransport> latest;
-};
-
-const QString kBackupHost = QStringLiteral("backup.example.com");
-
-/// A saved caster at @a host, which differs from mockCasterConfiguration()'s.
-NTRIPManager::SavedCaster savedCaster(const QString& name, const QString& host = kBackupHost)
-{
-    NTRIPManager::SavedCaster caster;
-    caster.name = name;
-    caster.connection = mockCasterConfiguration().connection;
-    caster.connection.host = host;
-    return caster;
-}
-
-/// mockCasterConfiguration() with @a casters saved and failover on.
-NTRIPManager::Configuration failoverConfiguration(const QList<NTRIPManager::SavedCaster>& casters)
-{
-    NTRIPManager::Configuration configuration = mockCasterConfiguration();
-    configuration.failover = true;
-    configuration.savedCasters = casters;
-    return configuration;
-}
-
-const QString kWaitingForVehicle = QStringLiteral("Waiting for a vehicle");
-constexpr std::chrono::seconds VehicleHold{10};
-
-/// mockCasterConfiguration() for a connection that runs only while a vehicle is connected.
-NTRIPManager::Configuration vehicleGateConfiguration()
-{
-    NTRIPManager::Configuration configuration = mockCasterConfiguration();
-    configuration.requireVehicle = true;
-    return configuration;
-}
-
-constexpr qint64 MB = 1'000'000;
-const QString kStoppedAtOneMB = QStringLiteral("Stopped at the data limit of 1 MB");
-
-/// mockCasterConfiguration() for a connection that may use @a megabytes.
-NTRIPManager::Configuration dataCapConfiguration(quint32 megabytes)
-{
-    NTRIPManager::Configuration configuration = mockCasterConfiguration();
-    configuration.dataCapMB = megabytes;
-    return configuration;
-}
-
-/// @a bytes arrive over @a transport and reach its manager.
-void receive(MockNTRIPTransport* transport, qint64 bytes)
-{
-    transport->simulateData(bytes);
-    deliverQueuedCalls();
-}
-
-class FakeNetworkMonitor : public QGCNetworkAvailabilityMonitor
-{
-public:
-    explicit FakeNetworkMonitor(bool hasNetwork)
-        : QGCNetworkAvailabilityMonitor(hasNetwork, nullptr)
-    {}
-
-    void setHasNetwork(bool hasNetwork) { _setAvailable(hasNetwork); }
-};
-
-}  // namespace
-
-void NTRIPManagerTest::_fail(MockNTRIPTransport* transport, const QString& detail, NTRIPError code, std::chrono::milliseconds retryAfter)
-{
-    expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("NTRIP error:.*") + QRegularExpression::escape(detail)));
-    transport->simulateError(code, detail, retryAfter);
-    deliverQueuedCalls();
-    verifyExpectedLogMessage();
-}
 
 void NTRIPManagerTest::_stopFromIdleIsNoop()
 {
@@ -179,12 +82,12 @@ void NTRIPManagerTest::_stopCancelsDeferredSettings()
         manager._stop();
     }
     QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Disconnected);
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
+    QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
     QCOMPARE(replacement->startCount, 0);
     if (shutdown) {
         changed.connection.mountpoint = QStringLiteral("AFTER_SHUTDOWN");
         manager.setConfiguration(changed);
-        QVERIFY(scheduler.advanceBy(SettingsDebounce));
+        QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
         QCOMPARE(replacement->startCount, 0);
     }
     manager._start();
@@ -232,10 +135,10 @@ void NTRIPManagerTest::_newSessionRetryBudget()
         manager._start();
     } else if (action == 1) {
         manager.setConfiguration(mockCasterConfiguration(false));
-        QVERIFY(scheduler.advanceBy(SettingsDebounce));
+        QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
         transport = injectMockTransport(manager);
         manager.setConfiguration(mockCasterConfiguration(true));
-        QVERIFY(scheduler.advanceBy(SettingsDebounce));
+        QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
     } else if (action == 2) {
         failWithExpectedDelay(std::chrono::seconds(4));
     } else {
@@ -330,11 +233,16 @@ void NTRIPManagerTest::_certificatePinWriteBackKeepsConnection()
 {
     ManualScheduler scheduler;
     NTRIPManager manager(nullptr, &scheduler);
-    auto configuration = mockCasterConfiguration();
-    configuration.connection.useTls = true;
-    configuration.connection.allowSelfSignedCerts = true;
+    NTRIPSettings settings;
+    settings.ntripServerHostAddress()->setRawValue(QStringLiteral("caster.example.com"));
+    settings.ntripServerPort()->setRawValue(2101);
+    settings.ntripMountpoint()->setRawValue(QStringLiteral("TEST"));
+    settings.ntripUseTls()->setRawValue(true);
+    settings.ntripAllowSelfSignedCerts()->setRawValue(true);
+    settings.ntripServerConnectEnabled()->setRawValue(true);
+    GPSSettingsBindings::bindNtrip(&settings, &manager);
     auto* transport = injectMockTransport(manager, true);
-    initialize(manager, configuration);
+    manager.init();
     QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connected);
     auto* replacement = injectMockTransport(manager, true);
     QSignalSpy pins(&manager, &NTRIPManager::certificatePinChanged);
@@ -344,14 +252,23 @@ void NTRIPManagerTest::_certificatePinWriteBackKeepsConnection()
     QCOMPARE(pins.size(), 1);
     QCOMPARE(pins.first().first().toString(), pin);
 
-    // The settings store the pin and apply it back; the connection that trusted the certificate stays up.
-    configuration.connection.pinnedCertificate = pin;
-    manager.setConfiguration(configuration);
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
+    // An unrelated Fact rebuilds the configuration before any queued write-back could run.
+    settings.ntripDataCapMB()->setRawValue(100);
+    deliverQueuedCalls();
+    QCOMPARE(settings.ntripPinnedCertificate()->rawValue().toString(), pin);
+    QCOMPARE(manager.configuration().connection.pinnedCertificate, pin);
+    QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
     QCOMPARE(pins.size(), 1);
     QCOMPARE(transport->stopCount, 0);
     QCOMPARE(replacement->startCount, 0);
     QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connected);
+    settings.ntripServerHostAddress()->setRawValue(QStringLiteral("other.example.com"));
+    QVERIFY(!manager.configuration().connection.validCertificatePin(pin));
+    settings.ntripAllowSelfSignedCerts()->setRawValue(false);
+    settings.ntripAllowSelfSignedCerts()->setRawValue(true);
+    deliverQueuedCalls();
+    QVERIFY(settings.ntripPinnedCertificate()->rawValue().toString().isEmpty());
+    QVERIFY(manager.configuration().connection.pinnedCertificate.isEmpty());
     manager._stop();
 }
 
@@ -378,28 +295,23 @@ void NTRIPManagerTest::_optingOutForgetsCertificatePin()
     QCOMPARE(manager.configuration().connection.pinnedCertificate.isEmpty(), !allowSelfSigned);
 }
 
-// ---------------------------------------------------------------------------
-// Reconnect backoff (migrated from NTRIPReconnectPolicyTest)
-// ---------------------------------------------------------------------------
-
 void NTRIPManagerTest::_reconnectGivesUpAfterAttemptCeiling()
 {
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    auto* transport = injectMockTransport(manager);
-    initialize(manager);
+    ScriptedNTRIP ntrip;
+    auto* transport = ntrip.nextTransport();
+    ntrip.manager.init();
 
     constexpr int ATTEMPTS = 100;
     for (int attempt = 1; attempt <= ATTEMPTS; ++attempt) {
         _fail(transport, QStringLiteral("refused"));
-        QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Reconnecting);
-        transport = injectMockTransport(manager);
-        QVERIFY(scheduler.advanceBy(std::chrono::seconds(30)));
+        QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Reconnecting);
+        transport = ntrip.nextTransport();
+        QVERIFY(ntrip.scheduler.advanceToNext(std::chrono::seconds(30)));
         QCOMPARE(transport->startCount, 1);
     }
     _fail(transport, QStringLiteral("last refusal"));
-    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Error);
-    QCOMPARE(manager.statusMessage(), QStringLiteral("Gave up after %1 reconnect attempts: last refusal").arg(ATTEMPTS));
+    QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Error);
+    QCOMPARE(ntrip.manager.statusMessage(), QStringLiteral("Gave up after %1 reconnect attempts: last refusal").arg(ATTEMPTS));
 }
 
 void NTRIPManagerTest::_reconnectCancelStopsTimer()
@@ -708,7 +620,7 @@ void NTRIPManagerTest::_retryAfterCorrections()
     changed.connection.mountpoint = QStringLiteral("OTHER");
     transport = injectMockTransport(manager);
     manager.setConfiguration(changed);
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
+    QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
     _fail(transport, QStringLiteral("stream unavailable"), code);
     QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Error);
 }
@@ -958,7 +870,7 @@ void NTRIPManagerTest::_mountpointChangeReplacesStream()
     auto changed = configuration;
     changed.connection.mountpoint = QStringLiteral("REPLACEMENT");
     mgr.setConfiguration(changed);
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
+    QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
     QCOMPARE(stops, 1);
     QCOMPARE(second->startCount, 1);
     QCOMPARE(second->stopCount, 0);
@@ -972,7 +884,7 @@ void NTRIPManagerTest::_mountpointChangeReplacesStream()
     changed.enabled = false;
     mgr.setConfiguration(changed);
     mgr.setConfiguration(changed);
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
+    QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
     QCOMPARE(mgr.connectionStatus(), NTRIPManager::ConnectionStatus::Disconnected);
     QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(100)));
     QCOMPARE(corrections.state(), GPSCorrectionManager::State::Inactive);
@@ -1251,392 +1163,6 @@ void NTRIPManagerTest::_savedVersion1CasterIsAskedInThatFormAtOnce()
     manager.shutdown();
 }
 
-void NTRIPManagerTest::_receiveToTheLimit(MockNTRIPTransport* transport, qint64 bytes)
-{
-    expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("stopped at the data limit")));
-    receive(transport, bytes);
-    verifyExpectedLogMessage();
-}
-
-bool NTRIPManagerTest::_failAttempts(NTRIPManager& manager, ManualScheduler& scheduler, QPointer<MockNTRIPTransport>& latest, int times)
-{
-    for (int attempt = 0; attempt < times; ++attempt) {
-        const MockNTRIPTransport* const failed = latest;
-        _fail(latest, QStringLiteral("unreachable"));
-        // No delay between attempts is longer.
-        if (manager.connectionStatus() != NTRIPManager::ConnectionStatus::Reconnecting || !scheduler.advanceBy(std::chrono::seconds(30)) || latest == failed) {
-            return false;
-        }
-    }
-    return true;
-}
-
-void NTRIPManagerTest::_failoverGoesOnAfterThreeFailures_data()
-{
-    QTest::addColumn<bool>("failover");
-    QTest::newRow("on") << true;
-    // Saved casters alone change nothing: the entered caster is retried as before.
-    QTest::newRow("off") << false;
-}
-
-void NTRIPManagerTest::_failoverGoesOnAfterThreeFailures()
-{
-    using Status = NTRIPManager::ConnectionStatus;
-    QFETCH(bool, failover);
-    const QString entered = mockCasterConfiguration().connection.host;
-    const QString suffix = QStringLiteral(" (saved caster Backup)");
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    Attempts attempts(manager);
-    auto configuration = failoverConfiguration({savedCaster(QStringLiteral("Backup"))});
-    configuration.failover = failover;
-    initialize(manager, configuration);
-
-    // The delays between attempts are those of a single caster, whichever caster the next attempt goes to.
-    for (const int seconds : {1, 2, 4}) {
-        QVERIFY(!manager.statusMessage().endsWith(suffix));
-        _fail(attempts.latest, QStringLiteral("unreachable"));
-        QCOMPARE(manager.connectionStatus(), Status::Reconnecting);
-        QVERIFY(manager.statusMessage().contains(QStringLiteral("in %1s: unreachable").arg(seconds)));
-        QVERIFY(scheduler.advanceBy(std::chrono::seconds(seconds) - std::chrono::milliseconds(1)));
-        QCOMPARE(manager.connectionStatus(), Status::Reconnecting);
-        QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(1)));
-        QCOMPARE(manager.connectionStatus(), Status::Connecting);
-    }
-    // Three failed attempts without corrections leave the entered caster for the next saved one.
-    const QString fourth = failover ? kBackupHost : entered;
-    QCOMPARE(attempts.hosts, (QStringList{entered, entered, entered, fourth}));
-    // The status says so for as long as the caster in use is not the one entered.
-    QCOMPARE(manager.statusMessage().endsWith(suffix), failover);
-    QVERIFY(manager.statusMessage().contains(fourth));
-    attempts.latest->simulateRtcmData(GPSTest::rtcmMessage(1005), scheduler.nowMs());
-    deliverQueuedCalls();
-    QCOMPARE(manager.connectionStatus(), Status::Connected);
-    QCOMPARE(manager.statusMessage(), failover ? NTRIPManager::tr("Connected") + suffix : NTRIPManager::tr("Connected"));
-
-    // A caster that served is kept: it has three attempts again before the next one is tried.
-    _fail(attempts.latest, QStringLiteral("dropped"), NTRIPError::ServerDisconnected);
-    QCOMPARE(manager.statusMessage().endsWith(suffix), failover);
-    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
-    QCOMPARE(attempts.hosts.last(), fourth);
-    manager.shutdown();
-}
-
-void NTRIPManagerTest::_failoverLeavesAWrongLoginToTheUser()
-{
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    Attempts attempts(manager);
-    initialize(manager, failoverConfiguration({savedCaster(QStringLiteral("Backup"))}));
-    // What is wrong with the caster that is entered is for the user to see, not to be hidden by another caster.
-    _fail(attempts.latest, QStringLiteral("check username and password"), NTRIPError::AuthFailed);
-    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Error);
-    QCOMPARE(manager.statusMessage(), QStringLiteral("check username and password"));
-    QVERIFY(scheduler.advanceBy(NTRIPFailure::MAX_RETRY_AFTER));
-    QCOMPARE(attempts.hosts.size(), 1);
-}
-
-void NTRIPManagerTest::_failoverLeavesOutASavedCasterThatRefuses()
-{
-    using Status = NTRIPManager::ConnectionStatus;
-    const QString entered = mockCasterConfiguration().connection.host;
-    const QString third = QStringLiteral("third.example.com");
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    Attempts attempts(manager);
-    initialize(manager, failoverConfiguration({savedCaster(QStringLiteral("Backup")), savedCaster(QStringLiteral("Third"), third)}));
-    QVERIFY(_failAttempts(manager, scheduler, attempts.latest, 3));
-    QCOMPARE(attempts.hosts.last(), kBackupHost);
-
-    // A saved caster that refuses the login would refuse it again: the next one is tried, and the connection goes
-    // on instead of ending with an error about a caster that is not the one entered.
-    expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("NTRIP error:")));
-    expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("Leaving out saved caster \"Backup\"")));
-    attempts.latest->simulateError(NTRIPError::AuthFailed, QStringLiteral("check username and password"));
-    deliverQueuedCalls();
-    verifyExpectedLogMessage();
-    verifyExpectedLogMessage();
-    QCOMPARE(manager.connectionStatus(), Status::Reconnecting);
-    QVERIFY(manager.statusMessage().endsWith(QStringLiteral("check username and password (saved caster Third)")));
-    QVERIFY(scheduler.advanceBy(std::chrono::seconds(30)));
-    QCOMPARE(attempts.hosts.last(), third);
-
-    // After the last saved caster comes the entered one again, and then the saved casters without the one left out.
-    QVERIFY(_failAttempts(manager, scheduler, attempts.latest, 3));
-    QCOMPARE(attempts.hosts.last(), entered);
-    QVERIFY(!manager.statusMessage().contains(QStringLiteral("saved caster")));
-    QVERIFY(_failAttempts(manager, scheduler, attempts.latest, 3));
-    QCOMPARE(attempts.hosts.last(), third);
-    QVERIFY(manager.failoverIssues().first().contains(QStringLiteral("rejected")));
-    auto updated = manager.configuration();
-    updated.savedCasters.first().connection.password = QStringLiteral("new");
-    manager.setConfiguration(updated);
-    QVERIFY(manager.failoverIssues().first().isEmpty());
-    QCOMPARE(attempts.hosts.count(kBackupHost), 1);
-    manager.shutdown();
-}
-
-void NTRIPManagerTest::_failoverTakesOnlyCastersItCanUse_data()
-{
-    QTest::addColumn<NTRIPManager::SavedCaster>("caster");
-    QTest::addColumn<bool>("used");
-    const auto changed = [](auto change) {
-        NTRIPManager::SavedCaster caster = savedCaster(QStringLiteral("Backup"));
-        change(caster.connection);
-        return caster;
-    };
-    QTest::newRow("another-host") << changed([](NTRIPConnectionConfig&) {}) << true;
-    // The caster that is entered, saved: only its trusted certificate may differ.
-    QTest::newRow("the-entered-caster") << changed([](NTRIPConnectionConfig& connection) {
-        connection.host = mockCasterConfiguration().connection.host;
-        connection.pinnedCertificate = QStringLiteral("caster.example.com:2101|") + QString(64, u'a');
-    }) << false;
-    QTest::newRow("another-mountpoint-of-the-entered-caster") << changed([](NTRIPConnectionConfig& connection) {
-        connection.host = mockCasterConfiguration().connection.host;
-        connection.mountpoint = QStringLiteral("OTHER");
-    }) << true;
-    QTest::newRow("no-mountpoint") << changed([](NTRIPConnectionConfig& connection) { connection.mountpoint.clear(); }) << false;
-    // A self-signed certificate is accepted only against the one trusted before.
-    QTest::newRow("self-signed-never-trusted") << changed([](NTRIPConnectionConfig& connection) {
-        connection.useTls = true;
-        connection.allowSelfSignedCerts = true;
-    }) << false;
-    QTest::newRow("self-signed-other-endpoint") << changed([](NTRIPConnectionConfig& connection) {
-        connection.useTls = true;
-        connection.allowSelfSignedCerts = true;
-        connection.pinnedCertificate = QStringLiteral("example.net:2101|") + QString(64, u'a');
-    }) << false;
-    QTest::newRow("self-signed-missing-digest") << changed([](NTRIPConnectionConfig& connection) {
-        connection.useTls = true;
-        connection.allowSelfSignedCerts = true;
-        connection.pinnedCertificate = connection.endpoint() + QLatin1Char('|');
-    }) << false;
-    QTest::newRow("self-signed-ipv6") << changed([](NTRIPConnectionConfig& connection) {
-        connection.host = QStringLiteral("fe80::1%2");
-        connection.useTls = true;
-        connection.allowSelfSignedCerts = true;
-        connection.pinnedCertificate = QStringLiteral("[fe80::1%2]:2101|") + QString(64, u'a');
-    }) << true;
-    QTest::newRow("self-signed-trusted") << changed([](NTRIPConnectionConfig& connection) {
-        connection.useTls = true;
-        connection.allowSelfSignedCerts = true;
-        connection.pinnedCertificate = connection.host + QLatin1Char(':') + QString::number(connection.port) + QLatin1Char('|') + QString(64, u'a');
-    }) << true;
-}
-
-void NTRIPManagerTest::_failoverTakesOnlyCastersItCanUse()
-{
-    QFETCH(NTRIPManager::SavedCaster, caster);
-    QFETCH(bool, used);
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    QList<NTRIPConnectionConfig> attempted;
-    QPointer<MockNTRIPTransport> latest;
-    manager.setTransportFactory([&](const NTRIPManager::Configuration& configuration, QObject* parent) {
-        attempted.append(configuration.connection);
-        latest = new MockNTRIPTransport(parent);
-        return latest.data();
-    });
-    const auto configuration = failoverConfiguration({caster});
-    initialize(manager, configuration);
-    QVERIFY(_failAttempts(manager, scheduler, latest, 3));
-    QCOMPARE(manager.failoverIssues().size(), 1);
-    QCOMPARE(manager.failoverIssues().first().isEmpty(), used);
-    QCOMPARE(attempted.size(), 4);
-    QCOMPARE(attempted.last(), used ? caster.connection : configuration.connection);
-    QCOMPARE(manager.statusMessage().endsWith(QStringLiteral("(saved caster Backup)")), used);
-    manager.shutdown();
-}
-
-void NTRIPManagerTest::_failoverDropsAnotherCastersRetryAfter()
-{
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    Attempts attempts(manager);
-    initialize(manager, failoverConfiguration({savedCaster(QStringLiteral("Backup"))}));
-    QVERIFY(_failAttempts(manager, scheduler, attempts.latest, 2));
-    // The entered caster asks to be left alone for five minutes, which says nothing of the next caster.
-    _fail(attempts.latest, QStringLiteral("busy"), NTRIPError::HttpError, std::chrono::seconds(300));
-    QVERIFY(manager.statusMessage().contains(QStringLiteral("in 4s: busy")));
-    QVERIFY(scheduler.advanceBy(std::chrono::seconds(4)));
-    QCOMPARE(attempts.hosts.last(), kBackupHost);
-    // On the caster that asks, it still holds.
-    _fail(attempts.latest, QStringLiteral("busy too"), NTRIPError::HttpError, std::chrono::seconds(300));
-    QVERIFY(manager.statusMessage().contains(QStringLiteral("in 300s: busy too")));
-    manager.shutdown();
-}
-
-void NTRIPManagerTest::_retryAfterSurvivesFailover()
-{
-    using namespace std::chrono_literals;
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    Attempts attempts(manager);
-    auto alias = savedCaster(QStringLiteral("Other stream"), mockCasterConfiguration().connection.host);
-    alias.connection.mountpoint = QStringLiteral("OTHER");
-    alias.connection.username = QStringLiteral("other");
-    initialize(manager, failoverConfiguration({alias, savedCaster(QStringLiteral("Backup"))}));
-    QVERIFY(_failAttempts(manager, scheduler, attempts.latest, 2));
-    QSignalSpy issues(&manager, &NTRIPManager::failoverIssuesChanged);
-    _fail(attempts.latest, QStringLiteral("busy"), NTRIPError::HttpError, 300s);
-    QCOMPARE(issues.size(), 1);
-    QVERIFY(manager.failoverIssues().first().contains(QStringLiteral("wait")));
-    QVERIFY(manager.failoverIssues().last().isEmpty());
-    QVERIFY(scheduler.advanceBy(4s));
-    QCOMPARE(attempts.hosts.last(), kBackupHost);
-    _fail(attempts.latest, QStringLiteral("offline"));
-    QVERIFY(scheduler.advanceBy(8s));
-    _fail(attempts.latest, QStringLiteral("offline"));
-    QVERIFY(scheduler.advanceBy(16s));
-    // Both endpoints are busy. The primary becomes available first, 28 seconds into its original delay.
-    _fail(attempts.latest, QStringLiteral("also busy"), NTRIPError::HttpError, 300s);
-    QVERIFY(!manager.failoverIssues().last().isEmpty());
-    QVERIFY(scheduler.advanceBy(272s - 1ms));
-    QCOMPARE(attempts.hosts.size(), 6);
-    QVERIFY(scheduler.advanceBy(1ms));
-    QCOMPARE(attempts.hosts.size(), 7);
-    QCOMPARE(attempts.hosts.last(), alias.connection.host);
-    QCOMPARE(manager.streamMountpoint(), mockCasterConfiguration().connection.mountpoint);
-    QVERIFY(manager.failoverIssues().first().isEmpty());
-    QVERIFY(!manager.failoverIssues().last().isEmpty());
-    QVERIFY(scheduler.advanceBy(28s));
-    QVERIFY(manager.failoverIssues().last().isEmpty());
-    QCOMPARE(issues.size(), 4);
-}
-
-void NTRIPManagerTest::_retryAfterSurvivesResuming_data()
-{
-    QTest::addColumn<bool>("vehicle");
-    QTest::newRow("network-returns") << false;
-    QTest::newRow("vehicle-returns") << true;
-}
-
-void NTRIPManagerTest::_retryAfterSurvivesResuming()
-{
-    using namespace std::chrono_literals;
-    QFETCH(bool, vehicle);
-    ManualScheduler scheduler;
-    FakeNetworkMonitor network(true);
-    NTRIPManager manager(nullptr, &scheduler, {.network = &network});
-    Attempts attempts(manager);
-    manager.setVehicleConnected(true);
-    initialize(manager, vehicleGateConfiguration());
-    if (vehicle) {
-        manager.setVehicleConnected(false);
-    } else {
-        network.setHasNetwork(false);
-    }
-    _fail(attempts.latest, QStringLiteral("busy"), NTRIPError::HttpError, 60s);
-    QVERIFY(scheduler.advanceBy(5s));
-    manager.setVehicleConnected(true);
-    network.setHasNetwork(true);
-    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Reconnecting);
-    QVERIFY(scheduler.advanceBy(55s - 1ms));
-    QCOMPARE(attempts.hosts.size(), 1);
-    QVERIFY(scheduler.advanceBy(1ms));
-    QCOMPARE(attempts.hosts.size(), 2);
-}
-
-void NTRIPManagerTest::_unrelatedChangesKeepBackup()
-{
-    using namespace std::chrono_literals;
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    Attempts attempts(manager, true);
-    auto config = failoverConfiguration({savedCaster(QStringLiteral("Backup"))});
-    initialize(manager, config);
-    QVERIFY(_failAttempts(manager, scheduler, attempts.latest, 2));
-    _fail(attempts.latest, QStringLiteral("offline"));
-    config.savedCasters.prepend(savedCaster(QStringLiteral("Third"), QStringLiteral("third.example.com")));
-    manager.setConfiguration(config);
-    QVERIFY(scheduler.advanceBy(4s - 1ms));
-    QCOMPARE(attempts.hosts.size(), 3);
-    QVERIFY(scheduler.advanceBy(1ms));
-    QCOMPARE(attempts.hosts.last(), kBackupHost);
-    const auto active = attempts.latest;
-    config.savedCasters.first().connection.mountpoint = QStringLiteral("UPDATED");
-    manager.setConfiguration(config);
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
-    config.savedCasters.move(0, 1);
-    manager.setConfiguration(config);
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
-    config.savedCasters.removeLast();
-    manager.setConfiguration(config);
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
-    QCOMPARE(attempts.hosts.size(), 4);
-    QCOMPARE(attempts.latest, active);
-    QCOMPARE(active->stopCount, 0);
-}
-
-void NTRIPManagerTest::_failoverStartsAgainFromTheEnteredCaster_data()
-{
-    QTest::addColumn<int>("action");
-    QTest::newRow("disconnect-and-connect") << 0;
-    QTest::newRow("active-backup-removed") << 1;
-    QTest::newRow("active-backup-edited") << 4;
-    QTest::newRow("failover-turned-off") << 2;
-    QTest::newRow("mountpoint-change") << 3;
-}
-
-void NTRIPManagerTest::_failoverStartsAgainFromTheEnteredCaster()
-{
-    using Status = NTRIPManager::ConnectionStatus;
-    QFETCH(int, action);
-    const QString entered = mockCasterConfiguration().connection.host;
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    Attempts attempts(manager, true);
-    auto configuration = failoverConfiguration({savedCaster(QStringLiteral("Backup"))});
-    initialize(manager, configuration);
-    QCOMPARE(manager.connectionStatus(), Status::Connected);
-
-    // While the entered caster is in use, the saved casters can change without a word to the stream.
-    configuration.savedCasters.append(savedCaster(QStringLiteral("Third"), QStringLiteral("third.example.com")));
-    manager.setConfiguration(configuration);
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
-    QCOMPARE(attempts.hosts, QStringList{entered});
-
-    QVERIFY(_failAttempts(manager, scheduler, attempts.latest, 3));
-    QCOMPARE(attempts.hosts.last(), kBackupHost);
-    QCOMPARE(manager.connectionStatus(), Status::Connected);
-    QVERIFY(manager.statusMessage().endsWith(QStringLiteral("(saved caster Backup)")));
-    // The certificate setting is the entered caster's: nothing a saved caster's connection reports is stored in it.
-    QSignalSpy pins(&manager, &NTRIPManager::certificatePinChanged);
-    emit attempts.latest->certificatePinned(QStringLiteral("backup.example.com:2101|") + QString(64, u'b'));
-    QVERIFY(pins.isEmpty());
-    QVERIFY(manager.configuration().connection.pinnedCertificate.isEmpty());
-
-    const qsizetype before = attempts.hosts.size();
-    switch (action) {
-    case 0:
-        configuration.enabled = false;
-        manager.setConfiguration(configuration);
-        QVERIFY(scheduler.advanceBy(SettingsDebounce));
-        QCOMPARE(manager.statusMessage(), NTRIPManager::tr("Disconnected"));
-        configuration.enabled = true;
-        break;
-    case 1:
-        configuration.savedCasters.removeFirst();
-        break;
-    case 2:
-        configuration.failover = false;
-        break;
-    case 4:
-        configuration.savedCasters.first().connection.password = QStringLiteral("new");
-        break;
-    default:
-        configuration.connection.mountpoint = QStringLiteral("OTHER");
-        break;
-    }
-    manager.setConfiguration(configuration);
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
-    QCOMPARE(attempts.hosts.size(), before + 1);
-    QCOMPARE(attempts.hosts.last(), entered);
-    QCOMPARE(manager.connectionStatus(), Status::Connected);
-    QVERIFY(!manager.statusMessage().contains(QStringLiteral("saved caster")));
-    manager.shutdown();
-}
-
 void NTRIPManagerTest::_casterChangeClearsListAndPendingFetch()
 {
     ScriptedNTRIPCaster caster;
@@ -1666,412 +1192,6 @@ void NTRIPManagerTest::_casterChangeClearsListAndPendingFetch()
     config.connection.username = QStringLiteral("another");
     manager.setConfiguration(config);
     QCOMPARE(controller->fetchStatus(), NTRIPSourceTableController::FetchStatus::Idle);
-}
-
-void NTRIPManagerTest::_vehicleGateWaitsForAVehicle()
-{
-    using Status = NTRIPManager::ConnectionStatus;
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    Attempts attempts(manager, true);
-    initialize(manager, vehicleGateConfiguration());
-
-    // The connection is on and says what it waits for; it can be stopped like a reconnect that is due.
-    QCOMPARE(manager.connectionStatus(), Status::Reconnecting);
-    QCOMPARE(manager.statusMessage(), kWaitingForVehicle);
-    QVERIFY(scheduler.advanceBy(std::chrono::minutes(10)));
-    QVERIFY(attempts.hosts.isEmpty());
-
-    manager.setVehicleConnected(true);
-    QCOMPARE(attempts.hosts.size(), 1);
-    QCOMPARE(manager.connectionStatus(), Status::Connected);
-    manager.shutdown();
-}
-
-void NTRIPManagerTest::_vehicleGateHoldsThroughAShortLoss()
-{
-    using Status = NTRIPManager::ConnectionStatus;
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    manager.setVehicleConnected(true);
-    Attempts attempts(manager, true);
-    initialize(manager, vehicleGateConfiguration());
-    QCOMPARE(manager.connectionStatus(), Status::Connected);
-    const QPointer<MockNTRIPTransport> stream = attempts.latest;
-
-    // A link that drops and comes back does not restart the stream.
-    manager.setVehicleConnected(false);
-    QVERIFY(scheduler.advanceBy(VehicleHold - std::chrono::milliseconds(1)));
-    QCOMPARE(manager.connectionStatus(), Status::Connected);
-    manager.setVehicleConnected(true);
-    QVERIFY(scheduler.advanceBy(std::chrono::minutes(1)));
-    QCOMPARE(manager.connectionStatus(), Status::Connected);
-    QCOMPARE(stream->stopCount, 0);
-    QCOMPARE(attempts.hosts.size(), 1);
-
-    // Without a vehicle for the whole hold, counted from when the last one left, the stream ends.
-    manager.setVehicleConnected(false);
-    QVERIFY(scheduler.advanceBy(VehicleHold - std::chrono::milliseconds(1)));
-    QCOMPARE(manager.connectionStatus(), Status::Connected);
-    QVERIFY(scheduler.advanceBy(std::chrono::milliseconds(1)));
-    QCOMPARE(manager.connectionStatus(), Status::Reconnecting);
-    QCOMPARE(manager.statusMessage(), kWaitingForVehicle);
-    QVERIFY(!stream || stream->stopCount == 1);
-    QVERIFY(scheduler.advanceBy(std::chrono::minutes(10)));
-    QCOMPARE(attempts.hosts.size(), 1);
-
-    manager.setVehicleConnected(true);
-    QCOMPARE(attempts.hosts.size(), 2);
-    QCOMPARE(manager.connectionStatus(), Status::Connected);
-    manager.shutdown();
-}
-
-void NTRIPManagerTest::_vehicleGateFollowsTheOption()
-{
-    using Status = NTRIPManager::ConnectionStatus;
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    Attempts attempts(manager, true);
-    auto configuration = mockCasterConfiguration();
-    initialize(manager, configuration);
-    QCOMPARE(manager.connectionStatus(), Status::Connected);
-
-    // Turned on without a vehicle, it ends the stream as any settings change does: the hold is for a lost link.
-    configuration.requireVehicle = true;
-    manager.setConfiguration(configuration);
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
-    QCOMPARE(manager.connectionStatus(), Status::Reconnecting);
-    QCOMPARE(manager.statusMessage(), kWaitingForVehicle);
-    QCOMPARE(attempts.hosts.size(), 1);
-
-    configuration.requireVehicle = false;
-    manager.setConfiguration(configuration);
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
-    QCOMPARE(manager.connectionStatus(), Status::Connected);
-    QCOMPARE(attempts.hosts.size(), 2);
-    manager.shutdown();
-}
-
-void NTRIPManagerTest::_vehicleGateWaitsInsteadOfRetrying()
-{
-    using Status = NTRIPManager::ConnectionStatus;
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    manager.setVehicleConnected(true);
-    Attempts attempts(manager);
-    initialize(manager, vehicleGateConfiguration());
-    _fail(attempts.latest, QStringLiteral("unreachable"));
-    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
-    QCOMPARE(attempts.hosts.size(), 2);
-
-    // A connection that fails while no vehicle is connected is not opened again for none.
-    manager.setVehicleConnected(false);
-    _fail(attempts.latest, QStringLiteral("unreachable"));
-    QCOMPARE(manager.connectionStatus(), Status::Reconnecting);
-    QCOMPARE(manager.statusMessage(), kWaitingForVehicle);
-    QVERIFY(scheduler.advanceBy(std::chrono::minutes(10)));
-    QCOMPARE(attempts.hosts.size(), 2);
-
-    // The next vehicle starts the connection anew, with the first delay after a failure.
-    manager.setVehicleConnected(true);
-    QCOMPARE(attempts.hosts.size(), 3);
-    _fail(attempts.latest, QStringLiteral("unreachable"));
-    QVERIFY(manager.statusMessage().contains(QStringLiteral("in 1s: unreachable")));
-    manager.shutdown();
-}
-
-void NTRIPManagerTest::_dataLimitWarning()
-{
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    Attempts attempts(manager, true);
-    initialize(manager, dataCapConfiguration(1));
-    QSignalSpy warning(&manager, &NTRIPManager::dataLimitWarningChanged);
-    receive(attempts.latest, 799999);
-    QVERIFY(!manager.dataLimitWarning());
-    QCOMPARE(warning.size(), 0);
-    receive(attempts.latest, 1);
-    QVERIFY(manager.dataLimitWarning());
-    QCOMPARE(warning.size(), 1);
-    receive(attempts.latest, 100000);
-    QCOMPARE(warning.size(), 1);
-    for (const quint32 limit : {2u, 1u, 0u, 1u}) {
-        manager.setConfiguration(dataCapConfiguration(limit));
-        QVERIFY(scheduler.advanceBy(SettingsDebounce));
-        QCOMPARE(manager.dataLimitWarning(), limit == 1);
-    }
-    QCOMPARE(attempts.hosts.size(), 1);
-    _receiveToTheLimit(attempts.latest, 100000);
-    QVERIFY(!manager.dataLimitWarning());
-    QCOMPARE(warning.size(), 6);
-    manager.retryNTRIP();
-    QVERIFY(!manager.dataLimitWarning());
-    QCOMPARE(manager.dataUsage(), QStringLiteral("0.00 of 1 MB"));
-}
-
-void NTRIPManagerTest::_dataCapEndsTheConnection()
-{
-    using Status = NTRIPManager::ConnectionStatus;
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    Attempts attempts(manager, true);
-    initialize(manager, dataCapConfiguration(1));
-    const QPointer<MockNTRIPTransport> stream = attempts.latest;
-
-    // What arrives counts whether or not it holds a correction: the limit is on what the link carries.
-    receive(stream, MB - 1);
-    QCOMPARE(manager.connectionStatus(), Status::Connected);
-    QCOMPARE(manager.connectionStats()->bytesReceived(), quint64(0));
-    _receiveToTheLimit(stream, 1);
-    QCOMPARE(manager.connectionStatus(), Status::Error);
-    QCOMPARE(manager.statusMessage(), kStoppedAtOneMB);
-    QVERIFY(!stream || stream->stopCount == 1);
-
-    // It stays ended: nothing reconnects.
-    QVERIFY(scheduler.advanceBy(std::chrono::hours(1)));
-    QCOMPARE(attempts.hosts.size(), 1);
-    QCOMPARE(manager.connectionStatus(), Status::Error);
-}
-
-void NTRIPManagerTest::_dataCapCountsOneRunOfTheConnection()
-{
-    using Status = NTRIPManager::ConnectionStatus;
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    manager.setVehicleConnected(true);
-    Attempts attempts(manager, true);
-    auto configuration = dataCapConfiguration(1);
-    configuration.requireVehicle = true;
-    initialize(manager, configuration);
-
-    // A reconnect is the same run of the connection, and so is the wait for the next vehicle.
-    receive(attempts.latest, 400000);
-    _fail(attempts.latest, QStringLiteral("dropped"), NTRIPError::ServerDisconnected);
-    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
-    QCOMPARE(attempts.hosts.size(), 2);
-    receive(attempts.latest, 400000);
-    manager.setVehicleConnected(false);
-    QVERIFY(scheduler.advanceBy(std::chrono::seconds(10)));
-    QVERIFY(manager.dataLimitWarning());
-    QCOMPARE(manager.statusMessage(), kWaitingForVehicle);
-    manager.setVehicleConnected(true);
-    QCOMPARE(attempts.hosts.size(), 3);
-    QCOMPARE(manager.connectionStatus(), Status::Connected);
-    receive(attempts.latest, 200000 - 1);
-    QCOMPARE(manager.connectionStatus(), Status::Connected);
-    _receiveToTheLimit(attempts.latest, 1);
-    QCOMPARE(manager.connectionStatus(), Status::Error);
-    QCOMPARE(manager.statusMessage(), kStoppedAtOneMB);
-}
-
-void NTRIPManagerTest::_dataCapEndsWithConnectOrAHigherCap_data()
-{
-    // What is done once the connection has ended at 1 MB, and how much more may then arrive: -1 when it stays ended
-    // and 0 without a limit.
-    QTest::addColumn<int>("action");
-    QTest::addColumn<qint64>("allowance");
-    QTest::newRow("retry") << 0 << MB;
-    QTest::newRow("off-and-on") << 1 << MB;
-    // What has arrived stays counted: a limit of 3 MB leaves two more.
-    QTest::newRow("limit-raised") << 2 << 2 * MB;
-    QTest::newRow("limit-removed") << 3 << qint64(0);
-    QTest::newRow("another-setting") << 4 << qint64(-1);
-}
-
-void NTRIPManagerTest::_dataCapEndsWithConnectOrAHigherCap()
-{
-    using Status = NTRIPManager::ConnectionStatus;
-    QFETCH(int, action);
-    QFETCH(qint64, allowance);
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    Attempts attempts(manager, true);
-    auto configuration = dataCapConfiguration(1);
-    initialize(manager, configuration);
-    _receiveToTheLimit(attempts.latest, MB);
-    QCOMPARE(manager.connectionStatus(), Status::Error);
-
-    switch (action) {
-    case 0:
-        manager.retryNTRIP();
-        break;
-    case 1:
-        configuration.enabled = false;
-        manager.setConfiguration(configuration);
-        QVERIFY(scheduler.advanceBy(SettingsDebounce));
-        QCOMPARE(manager.connectionStatus(), Status::Disconnected);
-        configuration.enabled = true;
-        break;
-    case 2:
-        configuration.dataCapMB = 3;
-        break;
-    case 3:
-        configuration.dataCapMB = 0;
-        break;
-    default:
-        configuration.connection.mountpoint = QStringLiteral("OTHER");
-        break;
-    }
-    manager.setConfiguration(configuration);
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
-    if (allowance < 0) {
-        QCOMPARE(manager.connectionStatus(), Status::Error);
-        QCOMPARE(manager.statusMessage(), kStoppedAtOneMB);
-        QCOMPARE(attempts.hosts.size(), 1);
-        return;
-    }
-    QCOMPARE(manager.connectionStatus(), Status::Connected);
-    QCOMPARE(attempts.hosts.size(), 2);
-    if (allowance == 0) {
-        receive(attempts.latest, 100 * MB);
-        QCOMPARE(manager.connectionStatus(), Status::Connected);
-    } else {
-        receive(attempts.latest, allowance - 1);
-        QCOMPARE(manager.connectionStatus(), Status::Connected);
-        _receiveToTheLimit(attempts.latest, 1);
-        QCOMPARE(manager.connectionStatus(), Status::Error);
-    }
-    manager.shutdown();
-}
-
-void NTRIPManagerTest::_dataCapLoweredBelowTheCount()
-{
-    using Status = NTRIPManager::ConnectionStatus;
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    Attempts attempts(manager, true);
-    auto configuration = dataCapConfiguration(0);
-    initialize(manager, configuration);
-    receive(attempts.latest, 2 * MB);
-    QCOMPARE(manager.connectionStatus(), Status::Connected);
-
-    // A limit set below what has arrived ends the connection as it would have.
-    configuration.dataCapMB = 1;
-    manager.setConfiguration(configuration);
-    expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("stopped at the data limit")));
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
-    verifyExpectedLogMessage();
-    QCOMPARE(manager.connectionStatus(), Status::Error);
-    QCOMPARE(manager.statusMessage(), kStoppedAtOneMB);
-    QCOMPARE(attempts.hosts.size(), 1);
-}
-
-void NTRIPManagerTest::_dataCapAcrossFailover()
-{
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    Attempts attempts(manager, true);
-    auto config = failoverConfiguration({savedCaster(QStringLiteral("Backup"))});
-    config.dataCapMB = 1;
-    initialize(manager, config);
-    receive(attempts.latest, MB / 2);
-    QCOMPARE(manager.dataUsage(), QStringLiteral("0.50 of 1 MB"));
-    QVERIFY(_failAttempts(manager, scheduler, attempts.latest, 3));
-    QCOMPARE(attempts.hosts.last(), kBackupHost);
-    _receiveToTheLimit(attempts.latest, MB / 2);
-    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Error);
-    QCOMPARE(manager.dataUsage(), QStringLiteral("1.00 of 1 MB"));
-    manager.retryNTRIP();
-    QCOMPARE(attempts.hosts.last(), config.connection.host);
-    QCOMPARE(manager.dataUsage(), QStringLiteral("0.00 of 1 MB"));
-}
-
-void NTRIPManagerTest::_dataCapStopsSocketReads()
-{
-    ScriptedNTRIPCaster caster;
-    QVERIFY(caster.isListening());
-    NTRIPManager manager;
-    auto config = dataCapConfiguration(1);
-    config.connection = caster.connectionConfig();
-    initialize(manager, config);
-    auto* connection = caster.waitForConnection();
-    QVERIFY(connection && connection->peer);
-    QVERIFY(connection->waitForRequest().endsWith("\r\n\r\n"));
-    expectLogMessage("GPS.NTRIPManager", QtWarningMsg, QRegularExpression(QStringLiteral("stopped at the data limit")));
-    const QByteArray response = "HTTP/1.1 200 OK\r\n\r\n" + QByteArray(2 * MB, 'x');
-    QCOMPARE(connection->write(response), response.size());
-    QTRY_COMPARE_WITH_TIMEOUT(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Error, TestTimeout::mediumMs());
-    verifyExpectedLogMessage();
-    QCOMPARE(manager.connectionStats()->messagesReceived(), 0U);
-    QVERIFY(manager._linkBytes >= MB);
-    QVERIFY(manager._linkBytes < MB + NTRIPHttpSession::READ_CHUNK_BYTES);
-}
-
-void NTRIPManagerTest::_vehicleLostDuringBackoff()
-{
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    manager.setVehicleConnected(true);
-    Attempts attempts(manager, true);
-    initialize(manager, vehicleGateConfiguration());
-    _fail(attempts.latest, QStringLiteral("unreachable"));
-    manager.setVehicleConnected(false);
-    QVERIFY(scheduler.advanceBy(std::chrono::seconds(1)));
-    QCOMPARE(manager.statusMessage(), kWaitingForVehicle);
-    QCOMPARE(attempts.hosts.size(), 1);
-    manager.setVehicleConnected(true);
-    QCOMPARE(attempts.hosts.size(), 2);
-}
-
-void NTRIPManagerTest::_correctionLossDuringFailover()
-{
-    CorrectionFixture fixture(std::nullopt);
-    fixture.links.first().vehicles = {{1, true}};
-    NTRIPManager manager(nullptr, &fixture.scheduler, {.corrections = &fixture.corrections});
-    Attempts attempts(manager, true);
-    initialize(manager, failoverConfiguration({savedCaster(QStringLiteral("Backup"))}));
-    const auto frame = rtcmMsmFrame(1077, 9);
-    attempts.latest->simulateRtcmData(frame, fixture.scheduler.nowMs());
-    deliverQueuedCalls();
-    QCOMPARE(fixture.corrections.completeFrames(), 1ULL);
-
-    for (int delay : {1, 2, 4}) {
-        _fail(attempts.latest, QStringLiteral("unreachable"));
-        QVERIFY(fixture.scheduler.advanceBy(std::chrono::seconds(delay)));
-    }
-    QCOMPARE(attempts.hosts.last(), kBackupHost);
-    QVERIFY(fixture.scheduler.advanceBy(CorrectionFixture::OUTAGE));
-    QCOMPARE(fixture.shown.size(), 1);
-    attempts.latest->simulateRtcmData(frame, fixture.scheduler.nowMs());
-    deliverQueuedCalls();
-    QVERIFY(advanceTick(fixture.scheduler));
-    QCOMPARE(fixture.spoken.last(), QStringLiteral("RTK correction stream resumed."));
-    QCOMPARE(fixture.corrections.selectedStream().instanceId, QStringLiteral("ntrip://backup.example.com:2101/TEST"));
-}
-
-void NTRIPManagerTest::_removedBackupCannotStartDuringDebounce()
-{
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    Attempts attempts(manager);
-    auto configuration = failoverConfiguration({savedCaster(QStringLiteral("Backup"))});
-    initialize(manager, configuration);
-    QVERIFY(_failAttempts(manager, scheduler, attempts.latest, 2));
-    _fail(attempts.latest, QStringLiteral("unreachable"));
-    QVERIFY(scheduler.advanceBy(std::chrono::seconds(4) - std::chrono::milliseconds(1)));
-    configuration.savedCasters.clear();
-    manager.setConfiguration(configuration);
-    QVERIFY(scheduler.advanceBy(SettingsDebounce));
-    QCOMPARE(attempts.hosts.size(), 4);
-    QVERIFY(!attempts.hosts.contains(kBackupHost));
-}
-
-void NTRIPManagerTest::_limitEditedDuringBackoff()
-{
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    Attempts attempts(manager, true);
-    auto configuration = dataCapConfiguration(0);
-    initialize(manager, configuration);
-    receive(attempts.latest, 2 * MB);
-    _fail(attempts.latest, QStringLiteral("unreachable"));
-    configuration.dataCapMB = 1;
-    manager.setConfiguration(configuration);
-    configuration.dataCapMB = 10;
-    manager.setConfiguration(configuration);
-    QVERIFY(scheduler.advanceBy(std::chrono::seconds(2)));
-    QCOMPARE(attempts.hosts.size(), 2);
-    QCOMPARE(manager.dataUsage(), QStringLiteral("2.00 of 10 MB"));
 }
 
 UT_REGISTER_TEST_LIGHTWEIGHT(NTRIPManagerTest, TestLabel::Unit)

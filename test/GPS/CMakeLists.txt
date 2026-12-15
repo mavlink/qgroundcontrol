@@ -30,6 +30,7 @@ target_sources(
         Corrections/Support/ScriptedCorrectionLink.h
         NTRIP/Support/CasterSession.h
         NTRIP/Support/MockNTRIPTransport.h
+        NTRIP/Support/NTRIPTestBase.h
         NTRIP/Support/NTRIPTestHelpers.h
         NTRIP/Support/NTRIPTlsTestFixtures.h
         NTRIP/Support/ScriptedNTRIPCaster.h
@@ -55,7 +56,10 @@ set(_qgc_gps_suites
     NTRIP/HTTP/NTRIPHttpCodecTest
     NTRIP/HTTP/NTRIPHttpSessionTest
     NTRIP/NTRIPCaptureTest
+    NTRIP/NTRIPConnectionPolicyTest
     NTRIP/NTRIPConnectionStatsTest
+    NTRIP/NTRIPDataUsageTest
+    NTRIP/NTRIPFailoverTest
     NTRIP/NTRIPGgaReporterTest
     NTRIP/NTRIPHttpTransportTest
     NTRIP/NTRIPManagerTest
