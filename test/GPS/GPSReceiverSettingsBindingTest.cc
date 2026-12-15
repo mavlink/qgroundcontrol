@@ -19,6 +19,8 @@
 #include "GPSSettingsBindings.h"
 #include "GPSTransport.h"
 #include "ManualScheduler.h"
+#include "NTRIP/Support/MockNTRIPTransport.h"
+#include "NTRIP/Support/NTRIPTestBase.h"
 #include "NTRIPManager.h"
 #include "NTRIPSettings.h"
 #include "PositionReceiverSettings.h"
@@ -613,6 +615,49 @@ void GPSReceiverSettingsBindingTest::_ntripSettingsBinding()
     QVERIFY(settings->ntripVersion1Casters()->rawValue().toString().isEmpty());
     settings->ntripServerConnectEnabled()->setRawValue(true);
     QVERIFY(manager.configuration().enabled);
+}
+
+void GPSReceiverSettingsBindingTest::_certificatePinWriteBackKeepsConnection()
+{
+    ManualScheduler scheduler;
+    NTRIPManager manager(nullptr, &scheduler);
+    NTRIPSettings settings;
+    settings.ntripServerHostAddress()->setRawValue(QStringLiteral("caster.example.com"));
+    settings.ntripServerPort()->setRawValue(2101);
+    settings.ntripMountpoint()->setRawValue(QStringLiteral("TEST"));
+    settings.ntripUseTls()->setRawValue(true);
+    settings.ntripAllowSelfSignedCerts()->setRawValue(true);
+    settings.ntripServerConnectEnabled()->setRawValue(true);
+    GPSSettingsBindings::bindNtrip(&settings, &manager);
+    auto* transport = injectMockTransport(manager, true);
+    manager.init();
+    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connected);
+    auto* replacement = injectMockTransport(manager, true);
+    QSignalSpy pins(&manager, &NTRIPManager::certificatePinChanged);
+
+    const QString pin = QStringLiteral("caster.example.com:2101|") + QString(64, QLatin1Char('a'));
+    emit transport->certificatePinned(pin);
+    QCOMPARE(pins.size(), 1);
+    QCOMPARE(pins.first().first().toString(), pin);
+
+    // An unrelated Fact rebuilds the configuration before any queued write-back could run.
+    settings.ntripDataCapMB()->setRawValue(100);
+    deliverQueuedCalls();
+    QCOMPARE(settings.ntripPinnedCertificate()->rawValue().toString(), pin);
+    QCOMPARE(manager.configuration().connection.pinnedCertificate, pin);
+    QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
+    QCOMPARE(pins.size(), 1);
+    QCOMPARE(transport->stopCount, 0);
+    QCOMPARE(replacement->startCount, 0);
+    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connected);
+    settings.ntripServerHostAddress()->setRawValue(QStringLiteral("other.example.com"));
+    QVERIFY(!manager.configuration().connection.validCertificatePin(pin));
+    settings.ntripAllowSelfSignedCerts()->setRawValue(false);
+    settings.ntripAllowSelfSignedCerts()->setRawValue(true);
+    deliverQueuedCalls();
+    QVERIFY(settings.ntripPinnedCertificate()->rawValue().toString().isEmpty());
+    QVERIFY(manager.configuration().connection.pinnedCertificate.isEmpty());
+    manager.shutdown();
 }
 
 void GPSReceiverSettingsBindingTest::_settingsLogRedactsSecrets_data()

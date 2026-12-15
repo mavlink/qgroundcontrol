@@ -33,6 +33,7 @@ private slots:
     void _effectiveConnection();
     void _runtimeSettingsDoNotRequireAppRestart();
     void _ntripSettingsBinding();
+    void _certificatePinWriteBackKeepsConnection();
     void _settingsLogRedactsSecrets_data();
     void _settingsLogRedactsSecrets();
     void _settingsBindingsCoverEveryFact_data();

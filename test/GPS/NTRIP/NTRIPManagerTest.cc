@@ -11,7 +11,6 @@
 
 #include "Corrections/Support/CorrectionFixture.h"
 #include "GPSCorrectionManager.h"
-#include "GPSSettingsBindings.h"
 #include "ManualScheduler.h"
 #include "NMEASentence.h"
 #include "NTRIP/Support/MockNTRIPTransport.h"
@@ -19,7 +18,6 @@
 #include "NTRIP/Support/ScriptedNTRIPCaster.h"
 #include "NTRIPHttpSession.h"
 #include "NTRIPManager.h"
-#include "NTRIPSettings.h"
 #include "Protocols/Support/ProtocolTestPackets.h"
 #include "RTCMFramer.h"
 #include "Support/GPSTestHelpers.h"
@@ -227,49 +225,6 @@ void NTRIPManagerTest::_plaintextCredentialWarningIsVisibleState()
     mgr._stop();
     QCOMPARE(warningSpy.count(), tls ? 0 : 2);
     QVERIFY(mgr.securityWarning().isEmpty());
-}
-
-void NTRIPManagerTest::_certificatePinWriteBackKeepsConnection()
-{
-    ManualScheduler scheduler;
-    NTRIPManager manager(nullptr, &scheduler);
-    NTRIPSettings settings;
-    settings.ntripServerHostAddress()->setRawValue(QStringLiteral("caster.example.com"));
-    settings.ntripServerPort()->setRawValue(2101);
-    settings.ntripMountpoint()->setRawValue(QStringLiteral("TEST"));
-    settings.ntripUseTls()->setRawValue(true);
-    settings.ntripAllowSelfSignedCerts()->setRawValue(true);
-    settings.ntripServerConnectEnabled()->setRawValue(true);
-    GPSSettingsBindings::bindNtrip(&settings, &manager);
-    auto* transport = injectMockTransport(manager, true);
-    manager.init();
-    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connected);
-    auto* replacement = injectMockTransport(manager, true);
-    QSignalSpy pins(&manager, &NTRIPManager::certificatePinChanged);
-
-    const QString pin = QStringLiteral("caster.example.com:2101|") + QString(64, QLatin1Char('a'));
-    emit transport->certificatePinned(pin);
-    QCOMPARE(pins.size(), 1);
-    QCOMPARE(pins.first().first().toString(), pin);
-
-    // An unrelated Fact rebuilds the configuration before any queued write-back could run.
-    settings.ntripDataCapMB()->setRawValue(100);
-    deliverQueuedCalls();
-    QCOMPARE(settings.ntripPinnedCertificate()->rawValue().toString(), pin);
-    QCOMPARE(manager.configuration().connection.pinnedCertificate, pin);
-    QVERIFY(scheduler.advanceBy(SETTINGS_DEBOUNCE));
-    QCOMPARE(pins.size(), 1);
-    QCOMPARE(transport->stopCount, 0);
-    QCOMPARE(replacement->startCount, 0);
-    QCOMPARE(manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connected);
-    settings.ntripServerHostAddress()->setRawValue(QStringLiteral("other.example.com"));
-    QVERIFY(!manager.configuration().connection.validCertificatePin(pin));
-    settings.ntripAllowSelfSignedCerts()->setRawValue(false);
-    settings.ntripAllowSelfSignedCerts()->setRawValue(true);
-    deliverQueuedCalls();
-    QVERIFY(settings.ntripPinnedCertificate()->rawValue().toString().isEmpty());
-    QVERIFY(manager.configuration().connection.pinnedCertificate.isEmpty());
-    manager._stop();
 }
 
 void NTRIPManagerTest::_optingOutForgetsCertificatePin_data()

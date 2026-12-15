@@ -18,7 +18,6 @@ private slots:
     void _newSessionRetryBudget();
     void _plaintextCredentialWarningIsVisibleState_data();
     void _plaintextCredentialWarningIsVisibleState();
-    void _certificatePinWriteBackKeepsConnection();
     void _optingOutForgetsCertificatePin_data();
     void _optingOutForgetsCertificatePin();
     void _reconnectGivesUpAfterAttemptCeiling();
