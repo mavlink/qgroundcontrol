@@ -82,7 +82,11 @@ GPSSatelliteReport SatelliteCounts::update(const GPSDecodedSatelliteUsage& sourc
     if (_expire(nowUs) || usageChanged) {
         _rebuildView();
     }
-    return _report();
+    auto report = _report();
+    if (accepted && source.positionTimestampUs && source.usedCount) {
+        report.positionUsage = GPSSatelliteReport::PositionUsage{source.positionTimestampUs, *source.usedCount};
+    }
+    return report;
 }
 
 std::optional<GPSSatelliteReport> SatelliteCounts::expire(uint64_t nowUs)

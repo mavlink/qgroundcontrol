@@ -10,6 +10,7 @@ private slots:
     void _retiredWorkerCannotUpdateReplacement();
     void _receiverPublishesGcsPosition();
     void _delayedEpochKeepsPositionReceipt();
+    void _lateSatelliteCount();
     void _fixedBaseCheck();
     void _fixedBaseDistance_data();
     void _fixedBaseDistance();

@@ -1056,11 +1056,16 @@ void GPSDriverTest::_gnsSatelliteUsage()
 {
     SatelliteStream stream;
     QVERIFY(stream.driver.configure());
+    const auto receipt = stream.clock.nowUs();
     stream.epoch(nmeaBytes("GPGNS,123519,4807.038,N,01131.000,E,AN,05,0.9,100.0,10.0,,"));
     QCOMPARE(stream.latest.used, std::optional<int>{5});
+    QVERIFY(!stream.latest.positionUsage);
     // The first position has already been published when the combined count arrives.
     stream.epoch(nmeaBytes("GNGNS,123519,4807.038,N,01131.000,E,AA,14,0.9,100.0,10.0,,"));
     QCOMPARE(stream.latest.used, std::optional<int>{14});
+    QVERIFY(stream.latest.positionUsage);
+    QCOMPARE(stream.latest.positionUsage->positionTimestampUs, receipt);
+    QCOMPARE(stream.latest.positionUsage->satellitesUsed, 14);
     QCOMPARE(stream.positions, 1);
 
     const auto views = nmeaBytes("GNGSV,1,1,02,01,10,010,38,65,30,010,22");
@@ -1068,6 +1073,7 @@ void GPSDriverTest::_gnsSatelliteUsage()
     const auto glonass = nmeaBytes("GNGSA,A,3,65,,,,,,,,,,,,1.0,0.8,0.6,2");
     stream.epoch(views + gps + glonass);
     QCOMPARE(stream.latest.used, std::optional<int>{2});
+    QVERIFY(!stream.latest.positionUsage);
     stream.epoch(nmeaBytes("GNGSA,A,1,,,,,,,,,,,,,99.99,99.99,99.99,1"));
     QCOMPARE(stream.positions, 1);
     QCOMPARE(stream.latest.used, std::optional<int>{1});

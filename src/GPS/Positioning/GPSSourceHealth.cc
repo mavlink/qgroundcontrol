@@ -60,6 +60,16 @@ void GPSSourceHealth::updateObservation(const GPSObservation& observation)
     emit positionChanged();
 }
 
+void GPSSourceHealth::updateSatellitesUsed(quint64 positionTimestampUs, int satellitesUsed)
+{
+    auto& observation = _position.observation;
+    if (_position.invalidated || observation.monotonicTimestampUs != positionTimestampUs || !observation.hasNavigationSolution() ||
+        _remaining(positionTimestampUs) == std::chrono::microseconds::zero()) {
+        return;
+    }
+    observation.satellitesUsed = satellitesUsed;
+}
+
 void GPSSourceHealth::_schedulePositionExpiry()
 {
     _positionTask.cancel();

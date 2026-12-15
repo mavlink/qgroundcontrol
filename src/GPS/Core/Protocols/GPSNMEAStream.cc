@@ -90,7 +90,7 @@ GPSReceiveUpdates GPSNMEAStream::_decodeStandard(std::string_view line, GPSDecod
         }
         context.publishSatelliteUsage(used);
     } else if (update->type == NMEA::NavigationUpdate::Type::SatelliteUsage) {
-        context.publishSatelliteUsage(gpsSatellitesUsed(update->epoch.satellitesUsed));
+        context.publishSatelliteUsage(gpsSatellitesUsed(update->epoch.satellitesUsed), update->epoch.positionReceivedAtUs);
     } else {
         if (update->preceding) {
             applyNavigationEpoch(_position, *update->preceding, context);
