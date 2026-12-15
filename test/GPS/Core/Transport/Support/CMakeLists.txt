@@ -11,6 +11,7 @@ qt_add_library(
     PipeTransportChecks.cc
     PipeTransportChecks.h
     PseudoTerminal.h
+    SessionThread.h
     UnreachableProxy.h
     UnusedUdpPort.h
 )
