@@ -277,3 +277,41 @@ void LogViewerMapUITest::_tallPathFittedInViewOnce()
 
     stopUI();
 }
+
+void LogViewerMapUITest::_smallPathFittedNoNearerThanMapDetail_data()
+{
+    QTest::addColumn<double>("climb");
+
+    // Neither path has ground under it to fit, nor a height which keeps the camera away (issue #15439)
+    QTest::newRow("stationary on the ground") << 0.0;
+    QTest::newRow("low hover") << 2.0;
+}
+
+void LogViewerMapUITest::_smallPathFittedNoNearerThanMapDetail()
+{
+    QFETCH(double, climb);
+
+    const QGeoCoordinate start = _logPath.first();
+    const QList<QGeoCoordinate> smallPath = {
+        start,
+        QGeoCoordinate(start.latitude() + 0.000001, start.longitude(), start.altitude() + climb),
+        QGeoCoordinate(start.latitude(), start.longitude(), start.altitude()),
+    };
+
+    QQuickItem* const map = _openLogOnMapTab(true /* takesOff */, smallPath);
+    if (!map) {
+        return;
+    }
+    GeoMapCamera* const camera = _mapCamera(map);
+    QVERIFY2(camera, "GeoMapCamera not found");
+
+    QTRY_VERIFY_WITH_TIMEOUT(camera->center().distanceTo(start) < 50.0, TestTimeout::mediumMs());
+
+    // Same value as _maxFitZoomLevel of LogViewerMap.qml, repeated here so that a change to it is a deliberate
+    // one: the fit stops at this zoom level rather than at the nearest the camera goes
+    constexpr double kMaxFitZoomLevel = 19.0;
+    const double zoomLevel = camera->zoomLevelForDistance(camera->distance());
+    QVERIFY2(qAbs(zoomLevel - kMaxFitZoomLevel) < 0.01, qPrintable(QStringLiteral("fitted at zoom level %1 from %2 m away").arg(zoomLevel).arg(camera->distance())));
+
+    stopUI();
+}
