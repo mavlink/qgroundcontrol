@@ -63,6 +63,8 @@ ColumnLayout {
         columns: root._wide ? 2 : 1
         columnSpacing: ScreenTools.defaultFontPixelWidth * 2
         rowSpacing: root.spacing
+        // The selected satellite's description can wrap and move the entire grid.
+        onYChanged: Qt.callLater(barFlow.revealFocus)
 
         GPSSkyPlot {
             objectName: "gpsSkyPlot"
@@ -90,12 +92,48 @@ ColumnLayout {
             }
 
             Flow {
+                id: barFlow
+
+                readonly property real barWidth: ScreenTools.smallFontPixelWidth * 5.5
+                readonly property int columns: Math.max(1, Math.floor((width + spacing) / (barWidth + spacing)))
+                property int tabIndex: 0
+
+                function focusBar(index: int) {
+                    const target = bars.itemAt(index)
+                    if (target) {
+                        target.forceActiveFocus(Qt.TabFocusReason)
+                    }
+                }
+
+                function revealFocus() {
+                    const bar = bars.itemAt(tabIndex)
+                    if (!bar || !bar.activeFocus) {
+                        return
+                    }
+                    for (let item = parent; item; item = item.parent) {
+                        const viewport = item as Flickable
+                        if (!viewport) {
+                            continue
+                        }
+                        const top = bar.mapToItem(viewport.contentItem, 0, 0).y
+                        const bottom = top + bar.height
+                        if (top < viewport.contentY) {
+                            viewport.contentY = top
+                        } else if (bottom > viewport.contentY + viewport.height) {
+                            viewport.contentY = bottom - viewport.height
+                        }
+                        break
+                    }
+                }
+
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 Layout.preferredWidth: 0
                 spacing: ScreenTools.defaultFontPixelWidth / 2
 
                 Repeater {
+                    id: bars
+
                     // Preserve the delegates across signal updates. Satellite codes keep the selection stable when rows move.
                     model: root.satellites.length
 
@@ -109,9 +147,25 @@ ColumnLayout {
                         readonly property bool highlighted: root._selection === code
 
                         objectName: "gpsSatelliteBar"
-                        width: ScreenTools.smallFontPixelWidth * 5.5
+                        width: barFlow.barWidth
+                        activeFocusOnTab: index === Math.min(barFlow.tabIndex, bars.count - 1)
+                        onActiveFocusChanged: {
+                            if (activeFocus) {
+                                barFlow.tabIndex = index
+                                barFlow.revealFocus()
+                            }
+                        }
+                        Keys.onLeftPressed: barFlow.focusBar(index - 1)
+                        Keys.onRightPressed: barFlow.focusBar(index + 1)
+                        Keys.onUpPressed: barFlow.focusBar(index - barFlow.columns)
+                        Keys.onDownPressed: barFlow.focusBar(index + barFlow.columns)
+                        Keys.onSpacePressed: root._select(code)
+                        Keys.onReturnPressed: root._select(code)
+                        Keys.onEnterPressed: root._select(code)
                         Accessible.role: Accessible.Button
                         Accessible.name: root._description(satellite)
+                        Accessible.checkable: true
+                        Accessible.checked: highlighted
                         Accessible.onPressAction: root._select(code)
 
                         QGCLabel {
@@ -145,6 +199,8 @@ ColumnLayout {
                             width: parent.width
                             height: satelliteLabel.implicitHeight + ScreenTools.defaultFontPixelHeight / 4
                             color: bar.highlighted ? satPalette.accent : "transparent"
+                            border.width: bar.activeFocus ? 2 : 0
+                            border.color: satPalette.textPrimary
                             radius: height / 4
 
                             QGCLabel {

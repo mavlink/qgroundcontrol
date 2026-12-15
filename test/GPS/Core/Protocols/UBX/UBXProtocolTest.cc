@@ -550,7 +550,8 @@ void largeSatelliteView(GPSTestClock& clock)
     QCOMPARE(report.inView, std::optional<int>{COUNT});
     QCOMPARE(report.used, std::optional<int>{2});
     QCOMPARE(report.constellations.size(), std::size(SYSTEMS));
-    QCOMPARE(report.satellites.size(), GPSSatelliteReport::MAX_SATELLITES);
+    QCOMPARE(report.satellites.size(), COUNT);
+    QCOMPARE(std::ranges::count_if(report.satellites, &GPSSatellite::used), 2);
 }
 
 void transactionalFrames(GPSTestClock& clock)

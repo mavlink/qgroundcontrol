@@ -361,10 +361,8 @@ SatelliteEpoch SatelliteAssembler::flush()
     for (auto& [system, view] : satellites) {
         auto& out = systems[system];
         out.inView = static_cast<int>(view.size());
+        out.satellites.reserve(out.inView);
         for (const auto& [id, satellite] : view) {
-            if (out.satellites.size() == GPSSatelliteReport::MAX_SATELLITES) {
-                break;
-            }
             out.satellites.append(satellite);
         }
     }

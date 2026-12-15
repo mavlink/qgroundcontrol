@@ -40,6 +40,7 @@ ColumnLayout {
             objectName: "gpsSatelliteViewToggle"
             visible: root.facts.satellites.length > 0
             checkable: true
+            focusPolicy: Qt.StrongFocus
             text: checked ? qsTr("Hide signals") : qsTr("Show signals")
         }
     }
@@ -101,6 +102,20 @@ ColumnLayout {
         onActiveChanged: if (!active) root._constellation = -1
 
         sourceComponent: ColumnLayout {
+            id: panel
+
+            readonly property int chartLimit: 128
+            readonly property bool filtering: root._constellation >= 0 || usedOnly.checked
+            readonly property list<gpsSatellite> matches: {
+                const all = root.facts.satellites
+                if (!filtering) {
+                    return all
+                }
+                const system = root._constellation
+                const used = usedOnly.checked
+                return all.filter(s => (system < 0 || s.constellation === system) && (!used || s.used))
+            }
+
             spacing: root.spacing
 
             QGCCheckBox {
@@ -110,28 +125,28 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 wrapMode: Text.Wrap
+                focusPolicy: Qt.StrongFocus
                 text: qsTr("Used in fix only")
             }
 
             GPSNoteLabel {
+                objectName: "gpsSatelliteFilterCount"
+                visible: panel.filtering
+                text: qsTr("Filter matches %1 of %2.").arg(panel.matches.length).arg(root.facts.satellites.length)
+                color: satPalette.textSecondary
+            }
+
+            GPSNoteLabel {
                 objectName: "gpsSatelliteDetailLimit"
-                visible: root.facts.numSatellites.rawValue > root.facts.satellites.length
-                text: qsTr("Details available for %1 of %2 satellites in view.").arg(root.facts.satellites.length).arg(root.facts.numSatellites.rawValue)
+                visible: panel.matches.length > panel.chartLimit
+                text: qsTr("Showing the first %1 of %2 satellites.").arg(panel.chartLimit).arg(panel.matches.length)
                 color: satPalette.textSecondary
             }
 
             GPSSatelliteCharts {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                satellites: {
-                    const all = root.facts.satellites
-                    const system = root._constellation
-                    const used = usedOnly.checked
-                    if (system < 0 && !used) {
-                        return all
-                    }
-                    return all.filter(s => (system < 0 || s.constellation === system) && (!used || s.used))
-                }
+                satellites: panel.matches.length > panel.chartLimit ? panel.matches.slice(0, panel.chartLimit) : panel.matches
             }
         }
     }

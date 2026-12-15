@@ -36,6 +36,32 @@ void clickItem(QQuickItem* item)
     QTest::mouseClick(item->window(), Qt::LeftButton, Qt::NoModifier, item->mapToScene(item->boundingRect().center()).toPoint());
 }
 
+void checkKeyboard(QQuickItem* view)
+{
+    auto* window = view->window();
+    auto* usedOnly = view->findChild<QQuickItem*>(QStringLiteral("gpsSatellitesUsedOnly"));
+    auto* details = view->findChild<QQuickItem*>(QStringLiteral("gpsSatelliteDetails"));
+    const auto bars = visibleItems(view, "gpsSatelliteBar");
+    QVERIFY(usedOnly && details);
+    QCOMPARE(bars.size(), 6);
+    usedOnly->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Tab);
+    QVERIFY(bars[0]->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Right);
+    QVERIFY(bars[1]->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QVERIFY(details->property("text").toString().contains(QStringLiteral("GPS 5")));
+    QVERIFY(bars[1]->property("highlighted").toBool());
+    QTest::keyClick(window, Qt::Key_Left);
+    QTest::keyClick(window, Qt::Key_Return);
+    QVERIFY(details->property("text").toString().contains(QStringLiteral("GPS 2")));
+    QTest::keyClick(window, Qt::Key_Enter);
+    QVERIFY(!bars[0]->property("highlighted").toBool());
+    QTest::keyClick(window, Qt::Key_Right);
+    QTest::keyClick(window, Qt::Key_Backtab);
+    QVERIFY(usedOnly->hasActiveFocus());
+}
+
 void checkFilters(QQuickItem* view)
 {
     const auto chips = visibleItems(view, "gpsConstellationCount");
@@ -47,6 +73,11 @@ void checkFilters(QQuickItem* view)
         QCOMPARE(visibleItems(view, "gpsSatelliteBar").size(), bars);
         QCOMPARE(visibleItems(view, "gpsSkyPlotSatellite").size(), markers);
         QCOMPARE(visibleItems(view, "gpsConstellationCount").size(), 4);
+        if (bars < 6) {
+            verifyLabelFits(view, QStringLiteral("Filter matches %1 of 6.").arg(bars), view->width());
+        } else {
+            QVERIFY(visibleItems(view, "gpsSatelliteFilterCount").isEmpty());
+        }
     };
 
     clickItem(chips[0]);
@@ -133,6 +164,7 @@ void GPSSatelliteViewTest::_receiverStatus()
     QVERIFY(markers[0]->property("radius").toReal() > 0);
     QCOMPARE(markers[3]->property("radius").toReal(), 0);
     verifyLabelFits(view, QStringLiteral("E11?"), view->width());
+    checkKeyboard(view);
 
     const auto bars = visibleItems(view, "gpsSatelliteBar");
     QCOMPARE(bars.size(), 6);
@@ -199,41 +231,86 @@ void GPSSatelliteViewTest::_fullSky()
     harness.workers.current()->ready();
     GPSSatelliteReport report;
     for (const auto system : {GPSConstellation::GPS, GPSConstellation::GLONASS, GPSConstellation::Galileo, GPSConstellation::BeiDou}) {
-        report.constellations.append({system, 32, 16});
+        report.constellations.append({system, 32, 0});
         for (uint16_t id = 1; id <= 32; ++id) {
-            GPSSatellite satellite{.constellation = system, .id = id, .signalDbHz = static_cast<uint8_t>(id + 15), .use = id % 2 ? Use::Used : Use::Unused};
+            GPSSatellite satellite{.constellation = system, .id = id, .signalDbHz = static_cast<uint8_t>(id + 15), .use = Use::Unused};
             satellite.setDirection(id * 2, (id * 67 + static_cast<int>(system) * 90) % 360);
             report.satellites.append(satellite);
         }
     }
     report.inView = report.satellites.size();
-    report.used = report.satellites.size() / 2;
+    report.used = 0;
     harness.workers.current()->satellites(report);
     QmlWindowFixture window(780, 780);
     QmlEngine engine;
+    auto drawer = engine.create(QByteArray("import QtQuick\nFlickable { width: 780; height: 320; clip: true; contentHeight: contentItem.childrenRect.height }"));
+    auto* viewport = qobject_cast<QQuickItem*>(drawer.get());
+    QVERIFY2(viewport, qPrintable(engine.lastError()));
     auto charts = engine.create(
         sourceQmlUrl(QStringLiteral("GPS/Qml/GPSSatelliteView.qml")), {{QStringLiteral("facts"), QVariant::fromValue(harness.receiver.facts())}, {QStringLiteral("width"), 780}});
     QVERIFY2(charts, qPrintable(engine.lastError()));
     auto* view = qobject_cast<QQuickItem*>(charts.get());
-    QVERIFY(view && window.show(view));
+    QVERIFY(view);
+    view->setParentItem(viewport->property("contentItem").value<QQuickItem*>());
+    QVERIFY(window.show(viewport));
     auto* toggle = view->findChild<QQuickItem*>(QStringLiteral("gpsSatelliteViewToggle"));
     QVERIFY(toggle && toggle->setProperty("checked", true));
     for (int width : {780, 200}) {
         view->setWidth(width);
         QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
-        QCOMPARE(visibleItems(view, "gpsSatelliteBar").size(), GPSSatelliteReport::MAX_SATELLITES);
+        QCOMPARE(visibleItems(view, "gpsSatelliteBar").size(), 128);
         checkBounds(view, "gpsConstellationCount");
         checkBounds(view, "gpsSatelliteBar");
         checkBounds(view, "gpsSkyPlotSatellite");
     }
+    // In the narrow drawer a wrapped description pushes the focused row down.
+    auto* usedOnly = view->findChild<QQuickItem*>(QStringLiteral("gpsSatellitesUsedOnly"));
+    QVERIFY(usedOnly);
+    usedOnly->forceActiveFocus();
+    QTest::keyClick(window.window(), Qt::Key_Tab);
+    auto* first = window.window()->activeFocusItem();
+    QVERIFY(first && first->objectName() == QStringLiteral("gpsSatelliteBar"));
+    QTest::keyClick(window.window(), Qt::Key_Down);
+    auto* next = window.window()->activeFocusItem();
+    QVERIFY(next && next->y() > first->y());
+    QCOMPARE(next->x(), first->x());
+    const auto bottom = [next, viewport]() { return next->mapRectToItem(viewport, next->boundingRect()).bottom(); };
+    QVERIFY(bottom() <= viewport->height() + 1);
+    QTest::keyClick(window.window(), Qt::Key_Return);
+    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    QTRY_VERIFY_WITH_TIMEOUT(bottom() <= viewport->height() + 1, TestTimeout::shortMs());
+    QTest::keyClick(window.window(), Qt::Key_Up);
+    QVERIFY(first->hasActiveFocus());
+    usedOnly->forceActiveFocus();
+    viewport->setProperty("contentY", 0);
     auto* notice = view->findChild<QQuickItem*>(QStringLiteral("gpsSatelliteDetailLimit"));
     QVERIFY(notice && !notice->isVisible());
-    report.constellations.append({GPSConstellation::SBAS, 2, 0});
+    // The two satellites used in the fix both fall beyond the initial chart limit.
+    report.constellations.append({GPSConstellation::SBAS, 2, 2});
+    report.satellites.append({GPSConstellation::SBAS, 120, 10, 40, true, 34, Use::Used});
+    report.satellites.append({GPSConstellation::SBAS, 121, 90, 60, true, 37, Use::Used});
+    report.used = 2;
     report.inView = *report.inView + 2;
     harness.workers.current()->satellites(report);
     QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
-    verifyLabelFits(view, QStringLiteral("Details available for 128 of 130 satellites in view."), view->width());
-    QCOMPARE(visibleItems(view, "gpsSatelliteBar").size(), GPSSatelliteReport::MAX_SATELLITES);
+    QCOMPARE(visibleItems(view, "gpsSatelliteBar").size(), 128);
+    QCOMPARE(visibleItems(view, "gpsSkyPlotSatellite").size(), 128);
+    verifyLabelFits(view, QStringLiteral("Showing the first 128 of 130 satellites."), view->width());
+    clickItem(usedOnly);
+    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    QVERIFY(!notice->isVisible());
+    const auto filtered = visibleItems(view, "gpsSatelliteBar");
+    QCOMPARE(filtered.size(), 2);
+    QCOMPARE(filtered.first()->property("code").toString(), QStringLiteral("S120"));
+    QCOMPARE(visibleItems(view, "gpsSkyPlotSatellite").size(), 2);
+    verifyLabelFits(view, QStringLiteral("Filter matches 2 of 130."), view->width());
+    clickItem(usedOnly);
+    const auto chips = visibleItems(view, "gpsConstellationCount");
+    QCOMPARE(chips.size(), 5);
+    clickItem(chips.last());
+    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    QCOMPARE(visibleItems(view, "gpsSatelliteBar").size(), 2);
+    verifyLabelFits(view, QStringLiteral("Filter matches 2 of 130."), view->width());
     QCOMPARE(harness.receiver.facts()->numSatellites()->rawValue().toInt(), 130);
 }
 

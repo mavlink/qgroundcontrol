@@ -53,9 +53,7 @@ struct GPSDecodedSatellites
         if (auto* system = ensureConstellation(satellite.constellation)) {
             ++system->inView;
             system->inUse = system->inUse.value_or(0) + (satellite.use == GPSSatellite::Use::Used ? 1 : 0);
-            if (system->satellites.size() < GPSSatelliteReport::MAX_SATELLITES) {
-                system->satellites.append(satellite);
-            }
+            system->satellites.append(satellite);
         }
     }
 

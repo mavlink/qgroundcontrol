@@ -242,7 +242,7 @@ void GPSDecodedDataTest::_satelliteCounts_data()
     constexpr int LIMIT = GPSSatellite::MAX_ID;
     QTest::newRow("empty") << 0 << 0;
     QTest::newRow("one") << 1 << 1;
-    QTest::newRow("more-than-chart") << (GPSSatelliteReport::MAX_SATELLITES + 1) << (GPSSatelliteReport::MAX_SATELLITES + 1);
+    QTest::newRow("three-digits") << 129 << 129;
     QTest::newRow("limit") << LIMIT << LIMIT;
     QTest::newRow("above-limit") << (LIMIT + 1) << LIMIT;
     QTest::newRow("negative") << -1 << 0;
@@ -338,18 +338,19 @@ void GPSDecodedDataTest::_satelliteSnapshotScopes()
 
 void GPSDecodedDataTest::_satelliteSnapshotBounds()
 {
+    constexpr int COUNT = 129;
     GPSDecodedData::SatelliteCounts counts;
     GPSDecodedSatellites full;
     auto* gps = full.ensureConstellation(GPSConstellation::GPS);
     QVERIFY(gps);
     gps->inViewTimestampUs = 4'294'967'296;
-    gps->inView = GPSSatelliteReport::MAX_SATELLITES;
+    gps->inView = COUNT;
     gps->inUseTimestampUs = gps->inViewTimestampUs;
-    gps->inUse = GPSSatelliteReport::MAX_SATELLITES;
-    for (uint16_t id = GPSSatelliteReport::MAX_SATELLITES; id > 0; --id) {
+    gps->inUse = COUNT;
+    for (uint16_t id = COUNT; id > 0; --id) {
         gps->satellites.append({GPSConstellation::GPS, id});
     }
-    QCOMPARE(counts.update(full, gps->inViewTimestampUs).inView, std::optional<int>{GPSSatelliteReport::MAX_SATELLITES});
+    QCOMPARE(counts.update(full, gps->inViewTimestampUs).inView, std::optional<int>{COUNT});
     GPSDecodedSatellites extra;
     extra.fullSnapshot = false;
     auto* galileo = extra.ensureConstellation(GPSConstellation::Galileo);
@@ -360,11 +361,12 @@ void GPSDecodedDataTest::_satelliteSnapshotBounds()
     galileo->inUse = 1;
     galileo->satellites.append({GPSConstellation::Galileo, 1});
     const auto report = counts.update(extra, galileo->inViewTimestampUs);
-    QCOMPARE(report.satellites.size(), GPSSatelliteReport::MAX_SATELLITES);
+    QCOMPARE(report.satellites.size(), COUNT + 1);
     QCOMPARE(report.satellites.first().id, 1);
-    QCOMPARE(report.satellites.last().id, GPSSatelliteReport::MAX_SATELLITES);
+    QCOMPARE(report.satellites[COUNT - 1].id, COUNT);
+    QCOMPARE(report.satellites.last().constellation, GPSConstellation::Galileo);
     QCOMPARE(report.constellations.size(), 2);
-    QCOMPARE(report.inView, std::optional<int>{GPSSatelliteReport::MAX_SATELLITES + 1});
+    QCOMPARE(report.inView, std::optional<int>{COUNT + 1});
     QCOMPARE(report.timestampUs, galileo->inViewTimestampUs);
     full = {};
     auto* emptyGps = full.ensureConstellation(GPSConstellation::GPS);

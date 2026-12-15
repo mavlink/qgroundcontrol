@@ -140,9 +140,6 @@ void SatelliteCounts::_rebuildView()
         inView += visible;
         report.constellations.append({constellation, visible, usage});
         for (auto satellite : counts.satellites) {
-            if (report.satellites.size() == GPSSatelliteReport::MAX_SATELLITES) {
-                break;
-            }
             if (!usage) {
                 satellite.use = GPSSatellite::Use::Unknown;
             } else if (*usage == 0) {

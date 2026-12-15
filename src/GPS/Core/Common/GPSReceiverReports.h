@@ -254,14 +254,12 @@ public:
 
 struct GPSSatelliteReport
 {
-    static constexpr int MAX_SATELLITES = 128;
-
     // Latest accepted view receipt. Zero plus absent inView means no view coverage.
     uint64_t timestampUs = 0;
     std::optional<int> inView = std::nullopt;
     std::optional<int> used = std::nullopt;
 
-    /// Sorted by constellation, then satellite number. The totals include satellites beyond the detail limit.
+    /// Sorted by constellation, then satellite number. Preserve all observations for display filters.
     QList<GPSConstellationCount> constellations{};
     QList<GPSSatellite> satellites{};
 
