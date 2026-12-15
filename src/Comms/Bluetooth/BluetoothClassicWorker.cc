@@ -11,11 +11,6 @@ BluetoothClassicWorker::BluetoothClassicWorker(const BluetoothConfiguration* con
     : BluetoothWorker(config, parent)
 {}
 
-void BluetoothClassicWorker::onSetupConnection()
-{
-    _setupClassicSocket();
-}
-
 void BluetoothClassicWorker::onConnectLink()
 {
     qCDebug(BluetoothClassicWorkerLog) << "Attempting to connect to" << _device.name() << "Mode: Classic";
@@ -78,7 +73,6 @@ void BluetoothClassicWorker::onResetAfterConsecutiveFailures()
 
 BluetoothClassicWorker::~BluetoothClassicWorker()
 {
-    _intentionalDisconnect = true;
     disconnectLink();
 
     if (_socket) {
@@ -180,6 +174,10 @@ void BluetoothClassicWorker::_onSocketBytesWritten(qint64 bytes)
 
 void BluetoothClassicWorker::_onSocketErrorOccurred(QBluetoothSocket::SocketError socketError)
 {
+    // A late service error must not restart discovery after an explicit disconnect.
+    if (_intentionalDisconnect) {
+        return;
+    }
     QString errorString;
     if (_socket) {
         errorString = _socket->errorString();
@@ -306,6 +304,9 @@ void BluetoothClassicWorker::_onClassicServiceDiscoveryError(QBluetoothServiceDi
 {
     if (_serviceDiscoveryTimer) {
         _serviceDiscoveryTimer->stop();
+    }
+    if (_intentionalDisconnect) {
+        return;
     }
 
     const QString e = _classicDiscovery ? _classicDiscovery->errorString() : tr("Service discovery error: %1").arg(error);

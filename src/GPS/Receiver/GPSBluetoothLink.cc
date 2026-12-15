@@ -36,7 +36,7 @@ GPSBluetoothPlatform GPSBluetoothPlatform::system()
 #endif
         .createDiscovery = createBluetoothDiscovery,
         .createWorker = createBluetoothWorker,
-        .requestPermission = BluetoothConfiguration::requestPermission};
+        .requestPermission = BluetoothConfiguration::requestSystemPermission};
 }
 
 GPSBluetoothLink::GPSBluetoothLink(std::shared_ptr<GPSPipe> pipe, QBluetoothDeviceInfo device, GPSBluetoothPlatform platform,
@@ -115,8 +115,7 @@ void GPSBluetoothLink::writeLink(const QByteArray& bytes)
 
 void GPSBluetoothLink::closeLink()
 {
-    _ended = true;
-    if (_worker) {
+    if (!std::exchange(_ended, true) && _worker) {
         _worker->disconnectLink();
     }
 }

@@ -1,17 +1,15 @@
 #pragma once
 
-#include "UnitTest.h"
+#include "Bluetooth/Support/BluetoothTestBase.h"
 
 class BluetoothLink;
 class BluetoothLinkTestWorker;
 
-class BluetoothWorkerTest : public UnitTest
+class BluetoothWorkerTest : public BluetoothTestBase
 {
     Q_OBJECT
 
 private slots:
-    void init() override;
-
     void _testFactoryCreatesClassicWorker();
     void _testFactoryCreatesBleWorker();
     void _testLinkWorkerThreadAffinity_data();
@@ -35,11 +33,12 @@ private slots:
     void _testDestroyConnectedLinkReleasesWorker_data();
     void _testDestroyConnectedLinkReleasesWorker();
     void _testClassicSocketErrorHasDescription();
-    void _testDestroyClassicWorker();
-    void _testDestroyBleWorker();
+    void _testStoppedClassicWorkerIgnoresLateEvents();
+    void _testDestroyWorker_data();
+    void _testDestroyWorker();
 
 private:
-    /// Replaces the link's worker with a fake and leaves a permission request outstanding.
+    /// Replaces the link's worker with a fake.
     BluetoothLinkTestWorker* _installTestWorker(BluetoothLink& link, bool threaded = false);
     void _addWorkerThreadingRows();
 };

@@ -1,14 +1,12 @@
 #pragma once
 
-#include "UnitTest.h"
+#include "Bluetooth/Support/BluetoothTestBase.h"
 
-class BluetoothLiveAdapterTest : public UnitTest
+class BluetoothLiveAdapterTest : public BluetoothTestBase
 {
     Q_OBJECT
 
 private slots:
-    void init() override;
-
     void _testLiveAdapterSelectionAndState();
     void _testLiveAdapterQueryApis();
     void _testLiveScanLifecycle();

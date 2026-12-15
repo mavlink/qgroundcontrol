@@ -58,11 +58,6 @@ BluetoothWorker* BluetoothWorker::create(const BluetoothConfiguration* config, Q
     return new BluetoothClassicWorker(config, parent);
 }
 
-void BluetoothWorker::setupConnection()
-{
-    onSetupConnection();
-}
-
 void BluetoothWorker::connectLink()
 {
     _intentionalDisconnect = false;
@@ -77,7 +72,9 @@ void BluetoothWorker::connectLink()
 
 void BluetoothWorker::disconnectLink()
 {
-    _intentionalDisconnect = true;
+    if (_intentionalDisconnect.exchange(true)) {
+        return;
+    }
 
     if (_reconnectTimer) {
         _reconnectTimer->stop();
@@ -87,6 +84,7 @@ void BluetoothWorker::disconnectLink()
         _serviceDiscoveryTimer->stop();
     }
     _reconnectAttempts = 0;
+    _consecutiveFailures = 0;
 
     onDisconnectLink();
 }

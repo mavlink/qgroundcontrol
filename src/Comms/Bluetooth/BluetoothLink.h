@@ -44,7 +44,6 @@ private:
     QPointer<BluetoothWorker> _worker;
     QPointer<QThread> _workerThread;
     bool _connectPending = false;
-    bool _permissionRequestPending = false;
     bool _workerReady = false;
     std::atomic<bool> _connectedCache{false};
     std::atomic<bool> _disconnectedEmitted{false};

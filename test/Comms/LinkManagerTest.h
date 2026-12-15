@@ -12,6 +12,8 @@ class LinkManagerTest : public CommsTest
 private slots:
     void _testReservedBluetoothDeviceNotOpened();
     void _testBluetoothReservationFollowsLink();
+    void _testBluetoothPermission_data();
+    void _testBluetoothPermission();
 #ifndef QGC_NO_SERIAL_LINK
     void _testOccupiedSerialAutoConnectRecovers();
     void _testReservedSerialPortNotOpened();

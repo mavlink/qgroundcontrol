@@ -44,7 +44,8 @@ class BluetoothConfiguration : public LinkConfiguration
     // clang-format on
 
 public:
-    explicit BluetoothConfiguration(const QString& name, QObject* parent = nullptr);
+    using PermissionRequest = std::function<void(QObject*, std::function<void(bool)>)>;
+    explicit BluetoothConfiguration(const QString& name, QObject* parent = nullptr, PermissionRequest request = requestSystemPermission);
     explicit BluetoothConfiguration(const BluetoothConfiguration* copy, QObject* parent = nullptr);
     ~BluetoothConfiguration() override;
 
@@ -55,7 +56,8 @@ public:
     };
     Q_ENUM(BluetoothMode)
 
-    static void requestPermission(QObject* context, std::function<void(bool)> answer);
+    static void requestSystemPermission(QObject* context, std::function<void(bool)> answer);
+    void requestPermission(QObject* context, std::function<void(bool)> answer) const;
     Q_INVOKABLE void startScan();
     Q_INVOKABLE void stopScan();
     Q_INVOKABLE void setDevice(const QString& name);
@@ -151,7 +153,6 @@ private slots:
 
 private:
     friend class BluetoothConfigurationTest;
-    void _startScan(const std::function<void(QObject*, std::function<void(bool)>)>& request);
     void _initDeviceDiscoveryAgent();
     void _refreshAvailableAdaptersAsync();
     void _updateAvailableAdapters(const QList<QBluetoothHostInfo>& hosts);
@@ -162,6 +163,7 @@ private:
     void _connectLocalDeviceSignals();
     bool _acceptDiscovery(const QBluetoothDeviceInfo& info);
 
+    const PermissionRequest _requestPermission;
     BluetoothMode _mode = BluetoothMode::ModeClassic;
     QBluetoothDeviceInfo _device;
     QList<QBluetoothDeviceInfo> _deviceList;
