@@ -4,7 +4,6 @@
 
 #include <QtCore/QRegularExpression>
 #include <QtQuick/QQuickItem>
-#include <QtQuickTest/quicktest.h>
 
 #include "Fact.h"
 #include "Fixtures/RAIIFixtures.h"
@@ -295,10 +294,7 @@ void GPSPositionReceiverTest::_dropDownShowsStatusWhileInUse()
          {QStringLiteral("availableWidth"), 640}});
     QVERIFY2(page, qPrintable(engine.lastError()));
     QVERIFY(window.show());
-    const auto connectButtons = [&page]() {
-        return GPSTest::findItems(
-            qobject_cast<QQuickItem*>(page.get()), [](QQuickItem* item) { return item->isVisible() && item->objectName() == QLatin1String("positionReceiverConnectButton"); });
-    };
+    const auto connectButtons = [&page]() { return GPSTest::visibleItems(qobject_cast<QQuickItem*>(page.get()), "positionReceiverConnectButton"); };
 
     // Out of use, the drop-down has the GNSS receiver's status and Connect alone.
     QVERIFY(!page->findChild<QQuickItem*>(QStringLiteral("positionReceiverStatus")));
@@ -312,7 +308,7 @@ void GPSPositionReceiverTest::_dropDownShowsStatusWhileInUse()
     QCOMPARE(status->property("heading").toString(), QStringLiteral("Position Receiver Status"));
     QCOMPARE(connectButtons().size(), 1);
     // It is laid out as the other groups of the status column are: as wide, and above the last of them.
-    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    QVERIFY(window.waitForPolish());
     auto* const gcsPosition = page->findChild<QQuickItem*>(QStringLiteral("gpsIndicatorGcsPosition"));
     QVERIFY(gcsPosition && gcsPosition->width() > 0);
     auto* const sourceStatus = gcsPosition->findChild<QQuickItem*>(QStringLiteral("gcsPositionSourceStatus"));

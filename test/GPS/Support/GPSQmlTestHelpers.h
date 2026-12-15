@@ -11,6 +11,7 @@
 #include <QtQml/QQmlEngine>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
+#include <QtQuickTest/quicktest.h>
 #include <QtTest/QTest>
 
 #include "ColoredSvgImageProvider.h"
@@ -78,6 +79,8 @@ public:
 
     QQuickWindow* window() { return &_window; }
 
+    [[nodiscard]] bool waitForPolish() { return QQuickTest::qWaitForPolish(&_window, TestTimeout::mediumMs()); }
+
     /// The parent for items created inside the window, through their initial "parent" property.
     QQuickItem* contentItem() const { return _window.contentItem(); }
 
@@ -110,6 +113,28 @@ inline QList<QQuickItem*> findItems(QQuickItem* root, const std::function<bool(Q
         found.append(findItems(child, predicate));
     }
     return found;
+}
+
+/// Includes visible Repeater delegates in display order.
+inline QList<QQuickItem*> visibleItems(QQuickItem* root, const char* name)
+{
+    return findItems(root, [name](QQuickItem* item) { return item->isVisible() && item->objectName() == QLatin1StringView(name); });
+}
+
+inline void clickItem(QQuickItem* item)
+{
+    QVERIFY(item && item->window() && item->isVisible());
+    QTest::mouseClick(item->window(), Qt::LeftButton, Qt::NoModifier, item->mapToScene(item->boundingRect().center()).toPoint());
+}
+
+inline void verifyItemsFit(QQuickItem* panel, const char* name)
+{
+    const auto items = visibleItems(panel, name);
+    QVERIFY(!items.isEmpty());
+    for (const auto* item : items) {
+        const auto bounds = item->mapRectToItem(panel, item->boundingRect());
+        QVERIFY2(bounds.width() > 0 && bounds.height() > 0 && bounds.left() >= -1 && bounds.right() <= panel->width() + 1, name);
+    }
 }
 
 /// Verify that a visible label fits its allotted width and displays all of its text.

@@ -11,14 +11,14 @@ Item {
     id: root
 
     required property list<gpsSatellite> satellites
-    required property string selectedCode
+    required property int selectedIndex
     property gpsSatellite _emptySatellite
     readonly property real _markerSize: ScreenTools.smallFontPixelHeight * 1.5
     readonly property real _spacing: _radius / Math.sqrt(Math.max(1, satellites.length))
     readonly property bool _crowded: _spacing < _markerSize * 0.95
     readonly property real _radius: Math.max(0, Math.min(width, height) / 2 - _markerSize / 2 - ScreenTools.defaultFontPixelHeight * 1.4)
 
-    signal selected(string code)
+    signal selected(int index)
 
     GPSConstellationPalette { id: satPalette }
 
@@ -75,8 +75,7 @@ Item {
 
             required property int index
             readonly property gpsSatellite satellite: index >= 0 && index < root.satellites.length ? root.satellites[index] : root._emptySatellite
-            readonly property string code: satPalette.code(satellite)
-            readonly property bool highlighted: code === root.selectedCode
+            readonly property bool highlighted: index === root.selectedIndex
             readonly property color tint: satPalette.tint(satellite.constellation)
             readonly property real distance: root._radius * (90 - satellite.elevationDegrees) / 90
             readonly property real bearing: satellite.azimuthDegrees * Math.PI / 180
@@ -118,7 +117,7 @@ Item {
 
             TapHandler {
                 gesturePolicy: TapHandler.WithinBounds
-                onTapped: root.selected(marker.code)
+                onTapped: root.selected(marker.index)
             }
         }
     }

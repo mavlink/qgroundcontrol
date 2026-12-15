@@ -9,5 +9,12 @@ class GPSSatelliteViewTest : public UnitTest
 private slots:
     void _receiverStatus_data();
     void _receiverStatus();
-    void _fullSky();
+    void _skyPlot_data();
+    void _skyPlot();
+    void _selection_data();
+    void _selection();
+    void _filters_data();
+    void _filters();
+    void _dualReceivers_data();
+    void _dualReceivers();
 };

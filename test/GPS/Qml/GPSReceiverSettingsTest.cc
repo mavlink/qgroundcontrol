@@ -7,7 +7,6 @@
 #include <QtCore/QRegularExpression>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtQuick/QQuickItem>
-#include <QtQuickTest/quicktest.h>
 #include <QtTest/QSignalSpy>
 
 #include "Fact.h"
@@ -678,7 +677,7 @@ void GPSReceiverSettingsTest::_surveyProgressFitsDrawer()
     QVERIFY2(status, qPrintable(engine.lastError()));
     auto* item = qobject_cast<QQuickItem*>(status.get());
     QVERIFY(item && window.show(item));
-    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    QVERIFY(window.waitForPolish());
     verifyLabelFits(item, harness.receiver.statusText(), width, true);
     verifyLabelFits(item, QStringLiteral("6m 00s · minimum met"), width);
     verifyLabelFits(item, QStringLiteral("26.25 ft (limit 6.56 ft)"), width);
@@ -713,7 +712,7 @@ void GPSReceiverSettingsTest::_surveyResult()
     base.survey(0.5);
     QVERIFY(latitude->isVisible() && longitude->isVisible() && height->isVisible() && save->isVisible());
     QVERIFY(!problem->isVisible());
-    QVERIFY(QQuickTest::qWaitForPolish(window.window(), TestTimeout::mediumMs()));
+    QVERIFY(window.waitForPolish());
     verifyLabelFits(item, QStringLiteral("47.123456789"), width);
     verifyLabelFits(item, QStringLiteral("8.987654321"), width);
     verifyLabelFits(item, QStringLiteral("512.25 m"), width);
