@@ -8,4 +8,5 @@ class NTRIPConnectedVehiclesTest : public CommsTest
 
 private slots:
     void _streamFollowsLiveVehicles();
+    void _lastLiveVehicleControlsStreaming();
 };

@@ -18,6 +18,8 @@
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
 #include "MultiVehicleManager.h"
+#include "NTRIP/Support/NTRIPTestBase.h"
+#include "NTRIPVehicleGgaSource.h"
 #include "Protocols/Support/ProtocolTestPackets.h"
 #include "QGCPalette.h"
 #include "QmlObjectListModel.h"
@@ -215,6 +217,14 @@ void RTCMMAVLinkVehicleTest::_replayExcludedFromLiveAdmissions()
     replayLink->pause();
     QTRY_VERIFY_WITH_TIMEOUT(!replayLink->isPlaying(), TestTimeout::mediumMs());
 
+    GPSTest::ScriptedNTRIP ntrip;
+    NTRIPVehicleGgaSource source(&ntrip.scheduler);
+    source.attach(&ntrip.manager);
+    GPSTest::NTRIPAttempts attempts(ntrip.manager, true);
+    GPSTest::initialize(ntrip.manager, GPSTest::vehicleGateConfiguration());
+    QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Reconnecting);
+    QVERIFY(attempts.hosts.isEmpty());
+
     RTCMMAVLink sender;
     const QByteArray payload(360, 'R');
     QVERIFY(sender.outputs().isEmpty());
@@ -227,6 +237,8 @@ void RTCMMAVLinkVehicleTest::_replayExcludedFromLiveAdmissions()
     QCOMPARE(vehicles->vehicles()->count(), 2);
     QVERIFY(replay->isConnected());
     QCOMPARE(liveVehicle->vehicleLinkManager()->primaryLink().lock().get(), live);
+    QCOMPARE(ntrip.manager.connectionStatus(), NTRIPManager::ConnectionStatus::Connected);
+    QCOMPARE(attempts.hosts.size(), 1);
     const auto destinations = sender.outputs();
     QCOMPARE(destinations.size(), 1);
     sender.submitToOutputs(payload);
