@@ -286,6 +286,20 @@ void JoystickSetupUITest::_editCommands()
                         QVERIFY(_enterText(QStringLiteral("joystickCommands_command_0"), commandLine));
                         QTRY_COMPARE(command().value("command").toString(), commandLine);
 
+                        // Clearing a name or giving it another command's name keeps the command as it was
+                        QVERIFY(_click(QStringLiteral("joystickCommands_add")));
+                        QTRY_COMPARE(manager->commandActions().count(), 2);
+                        const auto secondName = [manager]() { return manager->commandActions().value(1).toMap().value("name").toString(); };
+                        QCOMPARE(secondName(), QStringLiteral("Command 1"));
+                        for (const QString& rejectedName : {QStringLiteral("Lights"), QStringLiteral("  ")}) {
+                            QVERIFY(_enterText(QStringLiteral("joystickCommands_name_1"), rejectedName));
+                            QCOMPARE(manager->commandActions().count(), 2);
+                            QCOMPARE(secondName(), QStringLiteral("Command 1"));
+                            QCOMPARE(findVisibleItem(_rootItem, QStringLiteral("joystickCommands_name_1"))->property("text").toString(), QStringLiteral("Command 1"));
+                        }
+                        QVERIFY(_trigger(QStringLiteral("joystickCommands_remove_1")));
+                        QTRY_COMPARE(manager->commandActions().count(), 1);
+
                         QVERIFY(_trigger(QStringLiteral("joystickCommands_remove_0")));
                         QTRY_VERIFY(manager->commandActions().isEmpty());
                         QVERIFY(!joystick->assignableActionTitles().contains(QStringLiteral("Command: Lights")));
