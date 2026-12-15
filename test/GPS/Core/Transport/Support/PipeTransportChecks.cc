@@ -6,7 +6,6 @@
 #include <functional>
 #include <map>
 #include <memory>
-#include <thread>
 #include <utility>
 
 #include <QtCore/QByteArray>
@@ -25,6 +24,7 @@
 #include "GPSPipeLink.h"
 #include "GPSPipeTransport.h"
 #include "Protocols/Support/GPSTestClock.h"
+#include "SessionThread.h"
 
 using namespace std::chrono_literals;
 
@@ -95,35 +95,6 @@ private:
     QSemaphore _notified;
 };
 
-/// Runs a session's body as a receiver worker runs its transport: on a thread of its own. Destruction stops the
-/// session and joins the thread, so a check that fails leaves no thread waiting.
-class SessionThread
-{
-public:
-    SessionThread(GPSCancelSource stop, std::function<void()> body)
-        : _stop(std::move(stop))
-        , _thread([this, body = std::move(body)] {
-            body();
-            _finished.release();
-        })
-    {}
-
-    ~SessionThread()
-    {
-        _stop.cancel();
-        _thread.join();
-    }
-
-    Q_DISABLE_COPY_MOVE(SessionThread)
-
-    bool finished() { return _finished.tryAcquire(1, WATCHDOG_MS); }
-
-private:
-    GPSCancelSource _stop;
-    QSemaphore _finished;
-    std::thread _thread;
-};
-
 enum class Wake
 {
     Input,
@@ -154,7 +125,7 @@ QString threadsOpenFollowsLink()
             } else {
                 stop.cancel();
             }
-            PIPE_CHECK(session.finished());
+            PIPE_CHECK(session.wait(WATCHDOG_MS));
             PIPE_CHECK(opened.status == answer);
             PIPE_CHECK(opened.detail == (answer == GPSOpenStatus::Error ? QStringLiteral("refused") : QString()));
             PIPE_CHECK(fatal == (answer != GPSOpenStatus::Opened));
@@ -204,7 +175,7 @@ QString threadsReadWakes()
                 stop.cancel();
                 break;
             }
-            PIPE_CHECK(session.finished());
+            PIPE_CHECK(session.wait(WATCHDOG_MS));
             switch (wake) {
             case Wake::Input:
                 PIPE_CHECK(read.status == GPSReadStatus::Data);
@@ -257,7 +228,7 @@ QString threadsWriteWaitsForLink()
             pipe->confirmWritten(chunk.size() / 2);
             pipe->confirmWritten(chunk.size() - chunk.size() / 2);
         }
-        PIPE_CHECK(session.finished());
+        PIPE_CHECK(session.wait(WATCHDOG_MS));
         PIPE_CHECK(written.status == GPSWriteStatus::Completed);
         PIPE_CHECK(written.acceptedBytes == payload.size() && written.writtenBytes == payload.size());
         PIPE_CHECK(sent == payload);
@@ -294,7 +265,7 @@ QString threadsWriteEndsWithLinkOrStop()
             } else {
                 stop.cancel();
             }
-            PIPE_CHECK(session.finished());
+            PIPE_CHECK(session.wait(WATCHDOG_MS));
             const bool lost = wake == Wake::LinkClosed;
             PIPE_CHECK(written.status == (lost ? GPSWriteStatus::Error : GPSWriteStatus::Cancelled));
             PIPE_CHECK(written.acceptedBytes == command.size() && written.writtenBytes == 0);
@@ -360,7 +331,7 @@ QString threadsBytesCrossInOrder()
         pipe->feed(chunk);
         echoed += chunk.size();
     }
-    PIPE_CHECK(session.finished());
+    PIPE_CHECK(session.wait(WATCHDOG_MS));
     PIPE_CHECK(ordered);
     return {};
 }
@@ -764,7 +735,7 @@ QString linkServesSessionOnItsThread()
         (void) QMetaObject::invokeMethod(&loop, &QEventLoop::quit, Qt::QueuedConnection);
     });
     PIPE_CHECK(runUntilQuit(loop));
-    PIPE_CHECK(session.finished());
+    PIPE_CHECK(session.wait(WATCHDOG_MS));
     PIPE_CHECK(opened.status == GPSOpenStatus::Opened);
     PIPE_CHECK(written.status == GPSWriteStatus::Completed && written.writtenBytes == 7);
     PIPE_CHECK(read.status == GPSReadStatus::Data && reply == "reply");
@@ -800,7 +771,7 @@ QString linkEndsWithItsOwner()
         });
         PIPE_CHECK(runUntilQuit(loop));
         delete link;
-        PIPE_CHECK(session.finished());
+        PIPE_CHECK(session.wait(WATCHDOG_MS));
         PIPE_CHECK(read.status == GPSReadStatus::Closed);
     }
     {
