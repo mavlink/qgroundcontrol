@@ -10,6 +10,8 @@ private slots:
     void _sourceClearedOnStopAndFreshStart();
     void _providerMetadata_data();
     void _providerMetadata();
+    void _gnsReceiver_data();
+    void _gnsReceiver();
     void _gcsObservation_data();
     void _gcsObservation();
     void _ggaSourceSelection();
