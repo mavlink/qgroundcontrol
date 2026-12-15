@@ -103,13 +103,16 @@ Reusing a name prompts you to **Confirm Replace** before updating the profile an
 Profiles include the username, password, TLS options, and any certificate pin for that server and port.
 Protect your local settings and backups accordingly.
 
-Disconnect before selecting **Use Caster** to copy a profile into the server and mount point fields.
+Select a profile to preview its host, port, mount point, and TLS setting.
+Disconnect before selecting **Use Caster** to copy the profile into the server and mount point fields.
+If QGC cannot use a profile because its certificate pin is damaged, verify the caster and save the profile again with a trusted certificate.
 Select **Delete Caster** and then **Confirm Delete** to remove a profile. The current server fields stay unchanged.
 Reordering profiles or editing a different profile keeps the current backup connected.
 Replacing or deleting the active backup returns QGC to the primary caster, even during a connection attempt.
 
 Enable **Fall back to saved casters** to try the next profile after three consecutive temporary failures without a valid correction.
 QGC tries saved profiles in order, then returns to the primary caster. It stays on a working backup and displays its name and mount point.
+**Saved Casters** identifies the connected backup even when you select a different profile to preview.
 The primary fields stay unchanged. Disconnect and reconnect to try the primary caster again.
 
 When a caster asks QGC to wait before retrying, QGC remembers that delay for up to five minutes.
@@ -120,10 +123,10 @@ If all eligible casters are waiting, QGC waits for the earliest retry time.
 With failover enabled, select a saved profile to see why QGC would skip it.
 The panel also warns when no backup is available.
 QGC skips profiles that match the primary connection, incomplete profiles, and profiles that allow a self-signed certificate without a saved pin.
+For identical backup connections, QGC uses the first profile in the list. Different accounts and mount points remain separate choices.
 To use a self-signed certificate with a backup, connect to that caster first and save the profile again after trusting its certificate.
 If the primary caster rejects your login, QGC stops so you can correct it. QGC skips a backup that rejects your login until you update that profile or reconnect.
 
-For identical backup connections, QGC uses the first profile in the list. Different accounts and mount points remain separate choices.
 ## GGA position reporting
 
 Network RTK (VRS) casters need the rover position. Select the position QGC reports and how often.

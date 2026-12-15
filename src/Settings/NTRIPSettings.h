@@ -19,6 +19,8 @@ struct NTRIPSavedCaster
     Q_PROPERTY(QString host       MEMBER host       FINAL)
     Q_PROPERTY(int     port       MEMBER port       FINAL)
     Q_PROPERTY(QString mountpoint MEMBER mountpoint FINAL)
+    Q_PROPERTY(QString endpoint   READ   endpoint   FINAL)
+    Q_PROPERTY(bool    useTls     MEMBER useTls     FINAL)
     // clang-format on
 
 public:
@@ -36,6 +38,7 @@ public:
     QString pinnedCertificate;
 
     [[nodiscard]] NTRIPConnectionConfig connection() const;
+    [[nodiscard]] QString endpoint() const;
     bool operator==(const NTRIPSavedCaster&) const = default;
 };
 

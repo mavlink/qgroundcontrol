@@ -86,6 +86,13 @@ void NTRIPSavedCastersTest::_savesAndUsesTheEnteredCaster()
     QCOMPARE(field.host, QStringLiteral("field.example.com"));
     QCOMPARE(field.mountpoint, QStringLiteral("FIELD"));
     QCOMPARE(field.password, QStringLiteral("field-secret"));
+    QVERIFY(shown(group, "ntripSavedCasterPreview"));
+    const auto preview = part(group, "ntripSavedCasterPreview")->property("text").toString();
+    QVERIFY(preview.contains(QStringLiteral("field.example.com:2101")));
+    QVERIFY(preview.contains(field.mountpoint));
+    QVERIFY(preview.contains(QStringLiteral("No TLS")));
+    QVERIFY(!preview.contains(field.username));
+    QVERIFY(!preview.contains(field.password));
     QVERIFY(shown(group, "ntripSavedCasterPicker"));
     QCOMPARE(part(group, "ntripSavedCasterPicker")->property("currentText").toString(), field.name);
 
@@ -265,6 +272,66 @@ void NTRIPSavedCastersTest::_priorityAndEligibility()
     QVERIFY(issue->isVisible());
     settings->ntripFailoverEnabled()->setRawValue(false);
     QVERIFY(!issue->isVisible());
+}
+
+void NTRIPSavedCastersTest::_invalidPinShowsUseFailure()
+{
+    EnteredCaster entered;
+    auto* settings = entered.settings;
+    settings->ntripSavedCasters()->setRawValue(
+        QStringLiteral(R"([{"name":"North","host":"fe80::1%2","port":443,"useTls":true,"allowSelfSignedCerts":true,"pinnedCertificate":"[fe80::1%2]:443|bad"}])"));
+    QVERIFY(settings->saveConnectionAsCaster(QStringLiteral("Field")));
+    GPSTest::QmlWindowFixture window(640, 800);
+    GPSTest::QmlEngine engine;
+    const auto group = createGroup(engine, window);
+    QVERIFY2(group, qPrintable(engine.lastError()));
+    QVERIFY(window.show());
+    const auto preview = part(group, "ntripSavedCasterPreview")->property("text").toString();
+    QVERIFY(preview.contains(QStringLiteral("[fe80::1%2]:443")));
+    QVERIFY(preview.contains(QStringLiteral("No mountpoint")));
+    QVERIFY(preview.endsWith(QStringLiteral("TLS")));
+    QVERIFY(!preview.contains(QStringLiteral("bad")));
+    QVERIFY(press(group, "ntripSavedCasterUse"));
+    QVERIFY(shown(group, "ntripSavedCasterUseFailed"));
+    QCOMPARE(entered.host(), QStringLiteral("field.example.com"));
+    QVERIFY(part(group, "ntripSavedCasterPicker")->setProperty("currentIndex", 1));
+    QVERIFY(!shown(group, "ntripSavedCasterUseFailed"));
+    QVERIFY(press(group, "ntripSavedCasterUse"));
+    QVERIFY(!shown(group, "ntripSavedCasterUseFailed"));
+}
+
+void NTRIPSavedCastersTest::_activeBackupFollowsConnection()
+{
+    EnteredCaster entered;
+    auto* settings = entered.settings;
+    QVERIFY(settings->saveConnectionAsCaster(QStringLiteral("Primary")));
+    auto backup = settings->savedCasters().first();
+    backup.name = QStringLiteral("Backup");
+    backup.host = GPSTest::kBackupHost;
+    QVERIFY(settings->saveCaster(backup));
+    settings->ntripFailoverEnabled()->setRawValue(true);
+    settings->ntripServerConnectEnabled()->setRawValue(true);
+    ManualScheduler scheduler;
+    NTRIPManager manager(nullptr, &scheduler);
+    GPSTest::NTRIPAttempts attempts(manager);
+    GPSSettingsBindings::bindNtrip(settings, &manager);
+    manager.init();
+    GPSTest::QmlWindowFixture window(640, 800);
+    GPSTest::QmlEngine engine;
+    const auto group = createGroup(engine, window);
+    QVERIFY2(group, qPrintable(engine.lastError()));
+    QVERIFY(group->setProperty("ntripManager", QVariant::fromValue(&manager)));
+    QVERIFY(window.show());
+    QVERIFY(_failAttempts(manager, scheduler, attempts, 3));
+    QVERIFY(!shown(group, "ntripActiveBackup"));
+    attempts.latest->simulateConnect();
+    QVERIFY(shown(group, "ntripActiveBackup"));
+    QVERIFY(part(group, "ntripActiveBackup")->property("text").toString().contains(backup.name));
+    QCOMPARE(part(group, "ntripSavedCasterPicker")->property("currentText").toString(), QStringLiteral("Primary"));
+    QVERIFY(settings->moveSavedCaster(backup.name, 0));
+    QVERIFY(shown(group, "ntripActiveBackup"));
+    QVERIFY(settings->removeSavedCaster(backup.name));
+    QVERIFY(!shown(group, "ntripActiveBackup"));
 }
 
 void NTRIPSavedCastersTest::_failoverSwitchSetsTheSetting()

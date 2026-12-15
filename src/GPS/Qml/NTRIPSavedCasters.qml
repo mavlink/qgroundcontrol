@@ -14,6 +14,7 @@ QGCGroupBox {
     property NTRIPManager ntripManager: QGroundControl.gpsManager.ntrip
     property string _pendingName: ""
     property bool _pendingDelete: false
+    property bool _useFailed: false
     readonly property bool _failover: root._ntrip.ntripFailoverEnabled.rawValue
     readonly property list<string> _issues: root.ntripManager.failoverIssues
     readonly property string _selectedIssue: root._issues[casterPicker.currentIndex] ?? ""
@@ -47,7 +48,10 @@ QGCGroupBox {
     visible: root._ntrip.userVisible
 
     onVisibleChanged: if (!visible) _pendingName = ""
-    on_IsActiveChanged: _pendingName = ""
+    on_IsActiveChanged: {
+        _pendingName = ""
+        _useFailed = false
+    }
 
     GPSField {
         objectName: "ntripSavedCasterList"
@@ -64,7 +68,36 @@ QGCGroupBox {
             Layout.minimumWidth: 0
             model: root._ntrip.savedCasters
             textRole: "name"
-            onCurrentTextChanged: root._pendingName = ""
+            onCurrentTextChanged: {
+                root._pendingName = ""
+                root._useFailed = false
+            }
+        }
+
+        GPSNoteLabel {
+            objectName: "ntripSavedCasterPreview"
+            visible: text !== ""
+            text: {
+                const caster = root._ntrip.savedCasters[casterPicker.currentIndex]
+                if (!caster) {
+                    return ""
+                }
+                const mountpoint = caster.mountpoint || qsTr("No mountpoint")
+                return [caster.endpoint, mountpoint, caster.useTls ? qsTr("TLS") : qsTr("No TLS")].join(" · ")
+            }
+        }
+
+        GPSNoteLabel {
+            objectName: "ntripActiveBackup"
+            visible: root.ntripManager.activeBackup !== ""
+            text: qsTr("Using backup “%1”").arg(root.ntripManager.activeBackup)
+        }
+
+        GPSNoteLabel {
+            objectName: "ntripSavedCasterUseFailed"
+            visible: root._useFailed
+            warning: true
+            text: qsTr("Could not use this caster. Check the trusted certificate and save the profile again.")
         }
 
         GPSNoteLabel {
@@ -83,7 +116,7 @@ QGCGroupBox {
                 enabled: !root._isActive && casterPicker.currentIndex >= 0
                 onClicked: {
                     root._pendingName = ""
-                    root._ntrip.useSavedCaster(casterPicker.currentText)
+                    root._useFailed = !root._ntrip.useSavedCaster(casterPicker.currentText)
                 }
             }
 
@@ -211,6 +244,7 @@ QGCGroupBox {
         target: root._ntrip
         function onSavedCastersChanged() {
             root._pendingName = ""
+            root._useFailed = false
             casterSave.failed = false
         }
     }

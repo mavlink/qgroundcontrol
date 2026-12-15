@@ -123,6 +123,11 @@ NTRIPConnectionConfig NTRIPSavedCaster::connection() const
             .pinnedCertificate = pinnedCertificate};
 }
 
+QString NTRIPSavedCaster::endpoint() const
+{
+    return connection().endpoint();
+}
+
 DECLARE_SETTINGGROUP(NTRIP, "NTRIP")
 {
     (void) connect(ntripSavedCasters(), &Fact::rawValueChanged, this, &NTRIPSettings::_loadSavedCasters);
