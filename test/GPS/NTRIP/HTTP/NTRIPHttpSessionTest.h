@@ -7,6 +7,7 @@ class NTRIPHttpSessionTest : public UnitTest
     Q_OBJECT
 
 private slots:
+    void _scriptedCasterReadsOnlyCompleteHeaders();
     void _responseEndsWithFinished();
     void _invalidConfigDoesNotConnect();
     void _refusedConnectionFailsOnce();

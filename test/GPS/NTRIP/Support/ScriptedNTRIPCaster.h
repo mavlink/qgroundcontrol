@@ -4,6 +4,7 @@
 #include <memory>
 #include <vector>
 
+#include <QtCore/QDeadlineTimer>
 #include <QtCore/QPointer>
 #include <QtNetwork/QHostAddress>
 #include <QtNetwork/QSslCertificate>
@@ -48,16 +49,23 @@ public:
 
         QByteArray waitForRequest(int timeoutMs = TestTimeout::mediumMs())
         {
-            if (!peer) {
+            if (!request.isEmpty()) {
                 return request;
             }
+            // A GGA may already follow the header in the same TCP read. Leave it on the socket.
+            qsizetype end = -1;
             const bool complete = QTest::qWaitFor(
                 [&]() {
-                    request += peer->readAll();
-                    return request.endsWith("\r\n\r\n");
+                    if (!peer) {
+                        return true;
+                    }
+                    end = peer->peek(peer->bytesAvailable()).indexOf("\r\n\r\n");
+                    return end >= 0;
                 },
                 timeoutMs);
-            Q_UNUSED(complete);
+            if (complete && peer && end >= 0) {
+                request = peer->read(end + 4);
+            }
             return request;
         }
 
@@ -126,8 +134,9 @@ public:
     /// Answers the next source-table request with @a table. @return whether a request arrived and was answered.
     bool serveSourceTable(const QString& table, int timeoutMs = TestTimeout::mediumMs())
     {
+        const QDeadlineTimer deadline(timeoutMs);
         Connection* connection = waitForConnection(timeoutMs);
-        if (!connection || connection->waitForRequest(timeoutMs).isEmpty()) {
+        if (!connection || connection->waitForRequest(deadline.remainingTime()).isEmpty()) {
             return false;
         }
         const QByteArray response = okResponse(table.toUtf8());
@@ -139,8 +148,13 @@ public:
     /// @return the connection of the next version 1 request, for the test to answer, or null when none arrives.
     Connection* waitForVersion1Request(int timeoutMs = TestTimeout::mediumMs())
     {
-        while (Connection* connection = waitForConnection(timeoutMs)) {
-            const QByteArray request = connection->waitForRequest(timeoutMs);
+        const QDeadlineTimer deadline(timeoutMs);
+        while (!deadline.hasExpired()) {
+            auto* connection = waitForConnection(deadline.remainingTime());
+            if (!connection) {
+                return nullptr;
+            }
+            const QByteArray request = connection->waitForRequest(deadline.remainingTime());
             if (request.startsWith("GET ") && request.first(request.indexOf("\r\n") + 2).endsWith(" HTTP/1.0\r\n") && request.contains("\r\nUser-Agent:")) {
                 return connection;
             }

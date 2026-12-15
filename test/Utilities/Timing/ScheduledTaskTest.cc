@@ -35,6 +35,30 @@ void ScheduledTaskTest::_replacementAndReentrantScheduling()
     QCOMPARE(delivered, QList<int>({1, 2, 3}));
 }
 
+void ScheduledTaskTest::_advanceToNextLiveDeadline()
+{
+    using namespace std::chrono_literals;
+    ManualScheduler scheduler;
+    const auto start = scheduler.nowUs();
+    QVERIFY(!scheduler.advanceToNext(10ms));
+    {
+        QObject expired;
+        QVERIFY(scheduler.schedule(&expired, 1ms, []() { QFAIL("Expired context ran"); }));
+    }
+    QList<int> calls;
+    QVERIFY(scheduler.schedule(this, 5ms, [&]() { calls.append(1); }));
+    QVERIFY(scheduler.schedule(this, 5ms, [&]() { calls.append(2); }));
+    QVERIFY(scheduler.schedule(this, 6ms, [&]() { calls.append(3); }));
+    QVERIFY(!scheduler.advanceToNext(4ms));
+    QCOMPARE(scheduler.nowUs(), start);
+    QVERIFY(scheduler.advanceToNext(5ms));
+    QCOMPARE(scheduler.nowUs(), start + 5000);
+    QCOMPARE(calls, (QList<int>{1, 2}));
+    QVERIFY(scheduler.advanceToNext(10ms));
+    QCOMPARE(scheduler.nowUs(), start + 6000);
+    QCOMPARE(calls.last(), 3);
+}
+
 void ScheduledTaskTest::_repeatingRunsUntilCancelled()
 {
     ManualScheduler scheduler;

@@ -31,6 +31,25 @@ QString disconnectedBeforeResponse()
 
 }  // namespace
 
+void NTRIPHttpSessionTest::_scriptedCasterReadsOnlyCompleteHeaders()
+{
+    ScriptedNTRIPCaster caster;
+    QTcpSocket client;
+    client.connectToHost(QHostAddress::LocalHost, caster.port());
+    auto* connection = caster.waitForConnection();
+    QVERIFY(connection && connection->peer);
+    const QByteArray partial = "GET / HTTP/1.0\r\nUser-Agent: test\r\n";
+    QCOMPARE(client.write(partial), partial.size());
+    QTRY_COMPARE_WITH_TIMEOUT(connection->peer->bytesAvailable(), partial.size(), TestTimeout::shortMs());
+    QVERIFY(connection->waitForRequest(0).isEmpty());
+    const QByteArray gga = "$GPGGA,123456\r\n";
+    const QByteArray rest = "\r\n" + gga;
+    QCOMPARE(client.write(rest), rest.size());
+    QTRY_COMPARE_WITH_TIMEOUT(connection->peer->bytesAvailable(), partial.size() + rest.size(), TestTimeout::shortMs());
+    QCOMPARE(connection->waitForRequest(), partial + "\r\n");
+    QCOMPARE(connection->peer->readAll(), gga);
+}
+
 void NTRIPHttpSessionTest::_responseEndsWithFinished()
 {
     ScriptedNTRIPCaster caster;
