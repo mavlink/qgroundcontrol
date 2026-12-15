@@ -32,12 +32,20 @@ ColumnLayout {
     }
 
     spacing: ScreenTools.defaultFontPixelHeight / 2
+    onSatellitesChanged: {
+        if (_selection && !satellites.some(s => satPalette.code(s) === _selection)) {
+            _selection = ""
+        }
+    }
 
     GPSConstellationPalette { id: satPalette }
 
     GPSNoteLabel {
         objectName: "gpsSatelliteDetails"
         text: {
+            if (!root.satellites.length) {
+                return qsTr("No satellites match the filters.")
+            }
             if (root._selection) {
                 const selected = root.satellites.find(s => satPalette.code(s) === root._selection)
                 if (selected) {
@@ -51,6 +59,7 @@ ColumnLayout {
     GridLayout {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
+        visible: root.satellites.length > 0
         columns: root._wide ? 2 : 1
         columnSpacing: ScreenTools.defaultFontPixelWidth * 2
         rowSpacing: root.spacing
@@ -73,7 +82,9 @@ ColumnLayout {
             Layout.alignment: Qt.AlignTop
 
             GPSNoteLabel {
-                text: qsTr("Signal (dB-Hz) · Filled = used in fix")
+                text: root.satellites.some(s => !s.useKnown)
+                      ? qsTr("Signal (dB-Hz) · Filled = used · Outline = unused · Square marker or ? = use unknown")
+                      : qsTr("Signal (dB-Hz) · Filled = used · Outline = unused")
                 color: satPalette.textSecondary
                 font.pointSize: ScreenTools.smallFontPointSize
             }
@@ -142,7 +153,7 @@ ColumnLayout {
                                 anchors.centerIn: parent
                                 width: parent.width
                                 horizontalAlignment: Text.AlignHCenter
-                                text: bar.code
+                                text: bar.satellite.useKnown ? bar.code : qsTr("%1?").arg(bar.code)
                                 color: bar.highlighted ? satPalette.accentText : satPalette.textPrimary
                                 font.pointSize: ScreenTools.smallFontPointSize
                                 fontSizeMode: Text.HorizontalFit

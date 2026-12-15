@@ -13,10 +13,16 @@ ColumnLayout {
     required property GPSReceiverFactGroup facts
     readonly property list<gpsConstellationCount> _systems: root.facts.constellations
     property gpsConstellationCount _emptySystem
+    property int _constellation: -1
 
     Layout.fillWidth: true
     Layout.minimumWidth: 0
     spacing: ScreenTools.defaultFontPixelHeight / 3
+    on_SystemsChanged: {
+        if (_constellation >= 0 && !_systems.some(s => s.constellation === _constellation)) {
+            _constellation = -1
+        }
+    }
 
     GPSConstellationPalette { id: satPalette }
 
@@ -47,39 +53,40 @@ ColumnLayout {
         Repeater {
             model: root._systems.length
 
-            delegate: Rectangle {
+            delegate: QGCButton {
                 id: chip
 
                 required property int index
                 readonly property gpsConstellationCount system: index >= 0 && index < root._systems.length ? root._systems[index] : root._emptySystem
 
-                implicitWidth: content.implicitWidth + ScreenTools.defaultFontPixelWidth * 1.5
-                implicitHeight: content.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.4
-                radius: implicitHeight / 2
-                color: satPalette.windowCard
-                border.color: satPalette.borderSubtle
+                objectName: "gpsConstellationCount"
+                text: qsTr("%1 %2/%3").arg(satPalette.nameOf(chip.system.constellation))
+                                       .arg(chip.system.used < 0 ? "–" : String(chip.system.used)).arg(chip.system.inView)
+                small: true
+                pointSize: ScreenTools.defaultFontPointSize
+                backRadius: height / 2
+                implicitWidth: implicitContentWidth + leftPadding + rightPadding
+                leftPadding: dot.width + ScreenTools.defaultFontPixelWidth * 1.25
+                rightPadding: ScreenTools.defaultFontPixelWidth * 0.75
+                enabled: toggle.visible
+                focusPolicy: Qt.StrongFocus
+                primary: root._constellation === chip.system.constellation
+                Accessible.checkable: true
+                Accessible.checked: primary
+                onClicked: {
+                    root._constellation = primary ? -1 : chip.system.constellation
+                    toggle.checked = true
+                }
 
-                Row {
-                    id: content
+                Rectangle {
+                    id: dot
 
-                    anchors.centerIn: parent
-                    spacing: ScreenTools.defaultFontPixelWidth / 2
-
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: ScreenTools.smallFontPixelHeight * 0.6
-                        height: width
-                        radius: width / 2
-                        color: satPalette.tint(chip.system.constellation)
-                    }
-
-                    QGCLabel {
-                        objectName: "gpsConstellationCount"
-                        text: qsTr("%1 %2/%3").arg(satPalette.nameOf(chip.system.constellation))
-                                               .arg(chip.system.used < 0 ? "–" : String(chip.system.used)).arg(chip.system.inView)
-                        textFormat: Text.PlainText
-                        font.pointSize: ScreenTools.defaultFontPointSize
-                    }
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: ScreenTools.defaultFontPixelWidth * 0.75
+                    width: ScreenTools.smallFontPixelHeight * 0.6
+                    height: width
+                    radius: width / 2
+                    color: satPalette.tint(chip.system.constellation)
                 }
             }
         }
@@ -91,9 +98,41 @@ ColumnLayout {
         Layout.preferredWidth: 0
         active: toggle.visible && toggle.checked
         visible: active
+        onActiveChanged: if (!active) root._constellation = -1
 
-        sourceComponent: GPSSatelliteCharts {
-            satellites: root.facts.satellites
+        sourceComponent: ColumnLayout {
+            spacing: root.spacing
+
+            QGCCheckBox {
+                id: usedOnly
+
+                objectName: "gpsSatellitesUsedOnly"
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                wrapMode: Text.Wrap
+                text: qsTr("Used in fix only")
+            }
+
+            GPSNoteLabel {
+                objectName: "gpsSatelliteDetailLimit"
+                visible: root.facts.numSatellites.rawValue > root.facts.satellites.length
+                text: qsTr("Details available for %1 of %2 satellites in view.").arg(root.facts.satellites.length).arg(root.facts.numSatellites.rawValue)
+                color: satPalette.textSecondary
+            }
+
+            GPSSatelliteCharts {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                satellites: {
+                    const all = root.facts.satellites
+                    const system = root._constellation
+                    const used = usedOnly.checked
+                    if (system < 0 && !used) {
+                        return all
+                    }
+                    return all.filter(s => (system < 0 || s.constellation === system) && (!used || s.used))
+                }
+            }
         }
     }
 }

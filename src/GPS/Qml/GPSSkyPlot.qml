@@ -88,7 +88,7 @@ Item {
             z: highlighted ? 2 : satellite.used ? 1 : 0
             width: root._crowded && !highlighted ? Math.max(root._markerSize * 0.4, root._spacing * 0.85) : root._markerSize
             height: width
-            radius: width / 2
+            radius: satellite.useKnown ? width / 2 : 0
             color: satellite.used ? tint : satPalette.windowInset
             border.color: tint
             border.width: 2
