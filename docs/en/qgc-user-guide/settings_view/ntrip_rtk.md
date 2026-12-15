@@ -2,9 +2,9 @@
 
 Configure where RTK corrections come from and how they reach vehicles: the built-in NTRIP client, a local base station, or RTCM received over UDP.
 
-## Corrections Status
+## Corrections status
 
-Shows the selected correction stream and its data rate, whether it comes from a local receiver, NTRIP or UDP.
+Shows the selected correction stream and its data rate, whether it comes from a local receiver, NTRIP, or UDP.
 **Message Types** lists each routed RTCM message ID and count. Once enough messages arrive, it also shows the recent rate (for example, `5 Hz` or `every 10 s`).
 If a message type stops arriving, its count remains but its rate disappears. Counts reset when the stream changes or goes five seconds without corrections.
 The NTRIP panel counts incoming messages separately, before filtering.
@@ -76,16 +76,15 @@ QGC starts with NTRIP v2. If the caster closes the connection without answering,
 QGC remembers the last 16 casters that accepted v1 across restarts. This applies to both browsing and streaming.
 If a caster refuses a v1 request, the next connection starts with v2 again.
 
-## NTRIP Mountpoint
+## NTRIP mount point {#ntrip-mountpoint}
 
 Enter a stream name in **Mount Point** or select **Browse** to fetch the caster’s list.
 Type part of a name or description to filter it.
 QGC sorts the list by distance from the active vehicle, or from the ground station when the vehicle position is unavailable.
 Without either position, QGC keeps the caster’s order.
 
-QGC can read a list without an end marker when the response finishes normally.
-If the caster sends an empty list, QGC reports that it lists no mount points.
-Check the server address and login, then browse again.
+QGC accepts a list without an end marker if the caster sends at least one valid mount point and completes the response.
+If QGC reports that the list has no mount points, check the server address and login, then browse again.
 
 Each entry shows the details the caster provides, including carrier frequencies, navigation systems, bit rate, login and position requirements, and message IDs with intervals in seconds.
 QGC warns about incompatible formats and unsupported Digest authentication.
@@ -118,39 +117,39 @@ QGC can try another available caster during the wait. If all eligible casters ar
 With failover enabled, select a saved profile to see why QGC would skip it.
 The panel also warns when no backup is available.
 QGC skips profiles that match the primary connection, incomplete profiles, and profiles that allow a self-signed certificate without a saved pin.
-To use such a caster as a backup, connect to it first and save the profile again after trusting its certificate.
+To use a self-signed certificate with a backup, connect to that caster first and save the profile again after trusting its certificate.
 If the primary caster rejects your login, QGC stops so you can correct it. QGC skips a backup that rejects your login until you update that profile or reconnect.
 
-## GGA Position Reporting
+## GGA position reporting
 
 Network RTK (VRS) casters need the rover position. Select the position QGC reports and how often.
 If latitude and longitude are valid but height above mean sea level is unknown, QGroundControl sends the position with an empty altitude field.
 The connection can wait for a position without reconnecting. After the first GGA, the caster has two minutes to start sending data.
 Once data arrives, the normal 30-second timeout for valid corrections applies.
 
-## NTRIP Message Filter
+## NTRIP message filter
 
-- **RTCM Message Filter** — enter comma-separated IDs from 1 to 4095 (for example, `1005,1077,1087`), or leave blank to forward all NTRIP messages.
+Enter comma-separated IDs from 1 to 4095 in **RTCM Message Filter** (for example, `1005,1077,1087`). Leave the field blank to forward all NTRIP messages.
 
 An invalid filter stops NTRIP forwarding until corrected. If no recent messages match, the connection panel lists the IDs the caster is sending.
 The counters include all valid incoming messages. Changing the filter does not reconnect or affect local receivers or UDP input.
 
-## UDP RTCM Input
+## UDP RTCM input
 
-- **Enable UDP RTCM input** — receive RTCM corrections over UDP, for example from another application. UDP input is used alongside NTRIP and a local base station, and incoming data is always checked to be valid RTCM.
-- **UDP RTCM input port** — port to listen on (default: 13320, range: 1024–65535)
+- **Enable UDP RTCM input**—receive RTCM corrections over UDP, for example from another app. UDP input is used alongside NTRIP and a local base station, and incoming data is always checked to be valid RTCM.
+- **UDP RTCM input port**—port to listen on (default: 13320, range: 1024–65535)
 
-## UDP Forwarding
+## UDP forwarding
 
-- **Forward corrections over UDP** — forward the stream selected for vehicles to another device or application
-- **UDP output address** — destination IP for forwarded data
-- **UDP output port** — destination port for forwarded data
+- **Forward corrections over UDP**—forward the stream selected for vehicles to another device or app
+- **UDP output address**—destination IP for forwarded data
+- **UDP output port**—destination port for forwarded data
 
 If a UDP send fails, **Corrections Status** shows the destination and the system error until a send succeeds or you change the output settings.
 
-## Correction Routing
+## Correction routing
 
-- **Vehicle correction source** — _Highest priority_ sends one fresh stream to vehicles, preferring the local base station, then NTRIP, then UDP, and switches when the preferred stream stops. Selecting a source category uses only that category, without falling back to another. When several UDP senders deliver, QGC stays on the first fresh one.
+- **Vehicle correction source**—_Highest priority_ sends one fresh stream to vehicles, preferring the local base station, then NTRIP, then UDP, and switches when the preferred stream stops. Selecting a source category uses only that category, without falling back to another. When several UDP senders deliver, QGC stays on the first fresh one.
 - **Send corrections to** defaults to _All vehicles_. QGC sends one copy on each eligible primary link. Choose _Active vehicle only_ to follow the active vehicle and pause vehicle output when none is active.
 
 If corrections arrive with no eligible vehicle link, **Corrections Status** warns you. Check the connection and select a vehicle if you chose to target the active vehicle.
