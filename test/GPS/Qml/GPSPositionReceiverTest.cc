@@ -3,6 +3,7 @@
 #include <memory>
 
 #include <QtCore/QRegularExpression>
+#include <QtGui/QFontMetricsF>
 #include <QtQuick/QQuickItem>
 
 #include "Fact.h"
@@ -175,6 +176,53 @@ void GPSPositionReceiverTest::_bluetoothDeviceChoice()
     QVERIFY(section.receiver.configuration().bluetoothAddress.isEmpty());
     QVERIFY(section.receiver.configuration().bluetoothName.isEmpty());
     QVERIFY(!connect->isEnabled());
+}
+
+void GPSPositionReceiverTest::_narrowBluetoothPicker()
+{
+    constexpr int width = 320;
+    QmlWindowFixture window(width, 800);
+    ScriptedBluetooth bluetooth;
+    GPSReceiverBluetooth side(nullptr, bluetooth.platform());
+    Section section(&side);
+    const QString name = QStringLiteral("Survey receiver with a long manufacturer name and model number");
+    const QString address = QStringLiteral("00:11:22:AA:BB:CC");
+    const QString other = QStringLiteral("00:11:22:AA:BB:DD");
+    section.settings.enabled()->setRawValue(true);
+    section.settings.connectionType()->setRawValue(RTKSettings::Bluetooth);
+    section.settings.bluetoothName()->setRawValue(name);
+    section.settings.bluetoothAddress()->setRawValue(address);
+    QVERIFY2(section.create(), qPrintable(section.engine.lastError()));
+    auto* const root = qobject_cast<QQuickItem*>(section.item.get());
+    QVERIFY(root);
+    root->setWidth(width);
+    QVERIFY(window.show(root));
+    QVERIFY(bluetooth.discovery);
+    bluetooth.discovery->find(name, other);
+    auto* const picker = section.find("positionReceiverBluetoothDevice");
+    QVERIFY(picker && picker->isEnabled());
+    auto* const label = picker->property("contentItem").value<QQuickItem*>();
+    QVERIFY(label);
+    QTRY_VERIFY_WITH_TIMEOUT(label->width() > 0 && picker->width() <= width, TestTimeout::mediumMs());
+
+    const auto verifyLabel = [](const QQuickItem* item, const QString& expectedAddress) {
+        QVERIFY(item->implicitWidth() > item->width());
+        QCOMPARE(item->property("elide").toInt(), int(Qt::ElideMiddle));
+        const QFontMetricsF metrics(item->property("font").value<QFont>());
+        const auto shown = metrics.elidedText(item->property("text").toString(), Qt::ElideMiddle, item->width());
+        QVERIFY2(shown.startsWith(QStringLiteral("Survey")) && shown.endsWith(expectedAddress.right(5)), qPrintable(shown));
+    };
+    verifyLabel(label, address);
+    auto* const popup = picker->property("popup").value<QObject*>();
+    QVERIFY(popup && QMetaObject::invokeMethod(popup, "open"));
+    QTRY_VERIFY_WITH_TIMEOUT(popup->property("opened").toBool(), TestTimeout::mediumMs());
+    auto* const content = popup->property("contentItem").value<QQuickItem*>();
+    QVERIFY(content);
+    for (const auto& device : {address, other}) {
+        const auto entries = findItems(content, [&device](QQuickItem* item) { return item->inherits("QQuickText") && item->property("text").toString().endsWith(device); });
+        QCOMPARE(entries.size(), 1);
+        verifyLabel(entries.first(), device);
+    }
 }
 
 void GPSPositionReceiverTest::_sharedBluetoothDiscovery()

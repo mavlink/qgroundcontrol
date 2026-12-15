@@ -48,6 +48,8 @@ ColumnLayout {
 
         QGCComboBox {
             objectName: "rtkSerialDevice"
+            labelElide: Text.ElideMiddle
+            popupElide: Text.ElideMiddle
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             enabled: root.editable && (root.serialPorts.length > 0 || root.anyDeviceLabel !== "")
