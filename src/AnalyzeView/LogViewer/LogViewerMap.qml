@@ -50,6 +50,10 @@ GeoMapView {
     }
 
     property real _fitDistance: 0       // Camera distance which fits the ground under the path
+    // The ground under the path is fitted no nearer than this zoom level: a path which goes nowhere on the ground
+    // would be fitted from as near as the camera goes, past where map imagery usually has detail. A fixed value,
+    // not the limit of the map provider in use.
+    readonly property real _maxFitZoomLevel: 19
     // Camera distance this map last chose. The camera still at it has not been moved by the user, and follows the
     // path height as terrain data loads.
     property real _autoDistance: NaN
@@ -137,7 +141,7 @@ GeoMapView {
         setVisibleRegion(QtPositioning.rectangle(QtPositioning.coordinate(maxLat, minLon),
                                                  QtPositioning.coordinate(minLat, maxLon)))
         // The fit is to the ground under the path only
-        _fitDistance = camera.distance
+        _fitDistance = Math.max(camera.distance, camera.distanceForZoomLevel(_maxFitZoomLevel))
         _setAutoDistance(Math.max(_fitDistance, _minCameraDistance))
     }
 

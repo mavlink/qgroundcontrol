@@ -25,6 +25,8 @@ private slots:
     void _pathRaisedToTerrainOnlyAtLoggedGroundPoint();
     void _tallPathFittedInViewOnce_data();
     void _tallPathFittedInViewOnce();
+    void _smallPathFittedNoNearerThanMapDetail_data();
+    void _smallPathFittedNoNearerThanMapDetail();
 
 private:
     /// Starts the UI, loads a DataFlash log of \a logPath in the Log Viewer and shows its Map tab. Returns the map,
