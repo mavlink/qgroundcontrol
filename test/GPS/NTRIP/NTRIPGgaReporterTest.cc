@@ -8,12 +8,14 @@
 #include <QtTest/QTest>
 
 #include "Fixtures/RAIIFixtures.h"
+#include "GPSReceiverFamilies.h"
 #include "ManualScheduler.h"
 #include "NMEASentence.h"
 #include "NTRIP/Support/MockNTRIPTransport.h"
 #include "NTRIP/Support/NTRIPTestHelpers.h"
 #include "NTRIPGgaReporter.h"
 #include "Protocols/Support/ProtocolTestPackets.h"
+#include "Protocols/Support/ReceiverBench.h"
 #include "Support/GPSTestHelpers.h"
 
 using namespace GPSTest;
@@ -120,6 +122,48 @@ void NTRIPGgaReporterTest::_providerMetadata()
     QCOMPARE(fields.at(NMEA::Field::GGA_QUALITY).toUInt(), expectedQuality);
     QCOMPARE(fields.at(NMEA::Field::GGA_SATELLITES_USED).toUInt(), 18u);
     QCOMPARE(fields.at(NMEA::Field::GGA_HDOP).toDouble(), 0.7);
+}
+
+void NTRIPGgaReporterTest::_gnsReceiver_data()
+{
+    QTest::addColumn<QByteArray>("mode");
+    QTest::addColumn<unsigned>("quality");
+    QTest::addColumn<QByteArray>("separation");
+    QTest::newRow("fixed-negative") << QByteArray("NFR") << NMEA::GgaQuality::RTK_FIXED << QByteArray("-39.5");
+    QTest::newRow("float-positive") << QByteArray("ANF") << NMEA::GgaQuality::RTK_FLOAT << QByteArray("10.5");
+    QTest::newRow("missing") << QByteArray("NDD") << NMEA::GgaQuality::DIFFERENTIAL << QByteArray();
+}
+
+void NTRIPGgaReporterTest::_gnsReceiver()
+{
+    QFETCH(QByteArray, mode);
+    QFETCH(unsigned, quality);
+    QFETCH(QByteArray, separation);
+    GPSTestClock clock(GPSTestClock::START_US);
+    LoggedRuntime receiver(Passive::FAMILY, makeDecoderOnlyIO(clock));
+    const auto sentence = nmeaBytes("GNGNS,120000,4830.0,S,01115.0,W," + mode + ",14,0.8,168.9," + separation + ",,");
+    (void) receiver->consume(bytesOf(sentence));
+    QCOMPARE(receiver.count<GPSDecodedPosition>(), 1);
+
+    MockNTRIPTransport transport;
+    NTRIPGgaReporter provider;
+    provider.configure({Source::RTKReceiver});
+    provider.setPositionProvider(
+        Source::RTKReceiver, [&]() { return GPSObservation::fromNavigation(receiver.position.navigation, clock.nowUs()).projected(GPSObservation::PositionUse::Gga); });
+    provider.start(&transport);
+    QCOMPARE(transport.sentNmea.size(), 1);
+    transport.verifyGga(0, QGeoCoordinate(-48.5, -11.25));
+    const auto fields = transport.sentNmea.first().split(',');
+    QCOMPARE(fields.at(NMEA::Field::GGA_QUALITY).toUInt(), quality);
+    QCOMPARE(fields.at(NMEA::Field::GGA_SATELLITES_USED).toUInt(), 14u);
+    QCOMPARE(fields.at(NMEA::Field::GGA_HDOP), QByteArray("0.8"));
+    QCOMPARE(fields.at(NMEA::Field::GGA_ALTITUDE), QByteArray("168.9"));
+    QCOMPARE(fields.at(NMEA::Field::GGA_GEOID_SEPARATION), separation);
+
+    (void) receiver->consume(bytesOf(nmeaBytes("GNGNS,120001,,,,,NNN,00,,,,,")));
+    provider.start(&transport);
+    QCOMPARE(transport.sentNmea.size(), 1);
+    QVERIFY(provider.currentSource().isEmpty());
 }
 
 void NTRIPGgaReporterTest::_ggaSourceSelection()

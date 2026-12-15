@@ -152,10 +152,13 @@ void NTRIPGgaReporter::_sendGGA()
 
     const GPSObservation& position = *selection.position;
     const QGeoCoordinate coordinate = position.position.coordinate();
+    const double altitude = position.altitudeMslMeters().value_or(qQNaN());
+    const double ellipsoid = position.altitudeEllipsoidMeters.value_or(qQNaN());
     const NMEA::GGA fix{
         .latitude = coordinate.latitude(),
         .longitude = coordinate.longitude(),
-        .altitude = position.altitudeMslMeters().value_or(qQNaN()),
+        .altitude = altitude,
+        .geoidSeparation = qIsFinite(ellipsoid) ? ellipsoid - altitude : qQNaN(),
         .hdop = position.horizontalDop && qIsFinite(*position.horizontalDop) && *position.horizontalDop >= 0 ? *position.horizontalDop : qQNaN(),
         .quality = ggaQuality(position.fixQuality),
         .satellitesUsed = position.satellitesUsed && *position.satellitesUsed >= 0 ? std::optional<unsigned>(static_cast<unsigned>(*position.satellitesUsed)) : std::nullopt,

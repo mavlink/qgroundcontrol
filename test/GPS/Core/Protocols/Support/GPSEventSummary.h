@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <optional>
+#include <span>
 #include <variant>
 
 #include <QtCore/QString>
@@ -117,13 +118,21 @@ inline QString summary(const GPSInputProtocol& input)
     return QStringLiteral("input %1").arg(static_cast<int>(input.family));
 }
 
+/// One line per event, independent of how the runtime grouped the input.
+inline QStringList eventSummaries(std::span<const GPSProtocolEvent> events)
+{
+    QStringList lines;
+    for (const auto& event : events) {
+        lines.append(std::visit([](const auto& report) { return summary(report); }, event));
+    }
+    return lines;
+}
+
 /// One line per event, with the batch's update flags first.
 inline QStringList summary(const GPSEventBatch& batch)
 {
-    QStringList lines{QStringLiteral("batch updates=%1").arg(batch.updates.toInt())};
-    for (const auto& event : batch.events) {
-        lines.append(std::visit([](const auto& report) { return summary(report); }, event));
-    }
+    auto lines = eventSummaries(batch.events);
+    lines.prepend(QStringLiteral("batch updates=%1").arg(batch.updates.toInt()));
     return lines;
 }
 

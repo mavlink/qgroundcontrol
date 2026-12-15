@@ -45,6 +45,7 @@ struct SatelliteStream
     GPSTestClock clock{GPSTestClock::START_US};
     ModelReceiver<ScriptedReceiver::Model> link{clock};
     GPSSatelliteReport latest;
+    int satelliteReports = 0;
     int positions = 0;
     GPSDriver driver{GPSType::passive, link, {.baudRate = 115200}, _sinks(), clock.source()};
 
@@ -63,7 +64,10 @@ private:
     GPSDriverSinks _sinks()
     {
         GPSDriverSinks result;
-        result.onSatelliteInfo = [this](const GPSSatelliteReport& report) { latest = report; };
+        result.onSatelliteInfo = [this](const GPSSatelliteReport& report) {
+            latest = report;
+            ++satelliteReports;
+        };
         result.onPosition = [this](const GPSPositionReport&) { ++positions; };
         return result;
     }
@@ -1052,6 +1056,60 @@ void GPSDriverTest::_satelliteUsageSources()
     }
 }
 
+void GPSDriverTest::_gnsSatelliteUsage()
+{
+    SatelliteStream stream;
+    QVERIFY(stream.driver.configure());
+    const auto receipt = stream.clock.nowUs();
+    stream.epoch(nmeaBytes("GPGNS,123519,4807.038,N,01131.000,E,AN,05,0.9,100.0,10.0,,"));
+    QCOMPARE(stream.latest.used, std::optional<int>{5});
+    QVERIFY(!stream.latest.positionUsage);
+    // The first position has already been published when the combined count arrives.
+    stream.epoch(nmeaBytes("GNGNS,123519,4807.038,N,01131.000,E,AA,14,0.9,100.0,10.0,,"));
+    QCOMPARE(stream.latest.used, std::optional<int>{14});
+    QVERIFY(stream.latest.positionUsage);
+    QCOMPARE(stream.latest.positionUsage->positionTimestampUs, receipt);
+    QCOMPARE(stream.latest.positionUsage->satellitesUsed, 14);
+    QCOMPARE(stream.positions, 1);
+
+    const auto views = nmeaBytes("GNGSV,1,1,02,01,10,010,38,65,30,010,22");
+    const auto gps = nmeaBytes("GNGSA,A,3,01,,,,,,,,,,,,1.0,0.8,0.6,1");
+    const auto glonass = nmeaBytes("GNGSA,A,3,65,,,,,,,,,,,,1.0,0.8,0.6,2");
+    stream.epoch(views + gps + glonass);
+    QCOMPARE(stream.latest.used, std::optional<int>{2});
+    QVERIFY(!stream.latest.positionUsage);
+    stream.epoch(nmeaBytes("GNGSA,A,1,,,,,,,,,,,,,99.99,99.99,99.99,1"));
+    QCOMPARE(stream.positions, 1);
+    QCOMPARE(stream.latest.used, std::optional<int>{1});
+    QCOMPARE(stream.latest.satellites.size(), 2);
+    QCOMPARE(stream.latest.satellites.first().use, GPSSatellite::Use::Unused);
+    QCOMPARE(stream.latest.satellites.last().use, GPSSatellite::Use::Used);
+}
+
+void GPSDriverTest::_unchangedSatelliteCountAfterSilence()
+{
+    SatelliteStream stream;
+    QVERIFY(stream.driver.configure());
+    const auto start = stream.clock.nowUs();
+    const auto fix = [&](int seconds) {
+        stream.clock.advanceTo(start + std::chrono::microseconds(std::chrono::seconds(seconds)).count());
+        stream.epoch(nmeaBytes("GNGNS," + QByteArray::number(123500 + seconds) + ",4807.038,N,01131.000,E,AAAANN,32,0.9,100.0,10.0,,"));
+    };
+    fix(0);
+    fix(4);
+    fix(8);
+    QCOMPARE(stream.satelliteReports, 1);
+    QCOMPARE(stream.latest.used, std::optional<int>{32});
+
+    // Seven seconds clears the receiver display while the driver's satellite cache is still fresh.
+    fix(15);
+    QCOMPARE(stream.satelliteReports, 2);
+    QCOMPARE(stream.latest.used, std::optional<int>{32});
+    fix(16);
+    QCOMPARE(stream.satelliteReports, 2);
+    QCOMPARE(stream.positions, 5);
+}
+
 void GPSDriverTest::_satelliteUsageOrder_data()
 {
     QTest::addColumn<QByteArray>("burst");
@@ -1062,6 +1120,9 @@ void GPSDriverTest::_satelliteUsageOrder_data()
     QTest::newRow("usage-then-loss") << used + loss << false;
     QTest::newRow("loss-recovery-loss") << loss + used + loss << false;
     QTest::newRow("usage-then-gga-loss") << used + nmeaBytes("GPGGA,123530,,,,,0,00,99.99,,,,,,") << false;
+    QTest::newRow("usage-then-gns-loss") << used + nmeaBytes("GNGNS,123530,,,,,NNN,00,,,,,") << false;
+    QTest::newRow("gga-loss-usage-gns-loss") << nmeaBytes("GPGGA,123530,,,,,0,00,99.99,,,,,,") + used + nmeaBytes("GNGNS,123530,,,,,NNN,00,,,,,") << false;
+    QTest::newRow("gns-loss-usage-gga-loss") << nmeaBytes("GNGNS,123530,,,,,NNN,00,,,,,") + used + nmeaBytes("GPGGA,123530,,,,,0,00,99.99,,,,,,") << false;
     QTest::newRow("usage-then-untimed-loss") << used + nmeaBytes("GPGGA,,,,,,0,00,99.99,,,,,,") << false;
 }
 

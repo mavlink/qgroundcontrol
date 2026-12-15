@@ -168,7 +168,7 @@ void GPSReceiverSession::retire()
 
 GPSObservation GPSReceiverSession::observation(const GPSPositionReport& report, quint64 receivedAtUs) const
 {
-    // Late NMEA metadata can complete a position, but cannot make the original GGA fresh again.
+    // Late NMEA metadata can complete a position, but cannot make the original fix fresh again.
     const quint64 positionUs = report.navigation.timestampUs ? report.navigation.timestampUs : receivedAtUs;
     auto observation = _base.position
         ? GPSObservation::fromSurveyedPosition(_base.position->first, _base.position->second, receivedAtUs)

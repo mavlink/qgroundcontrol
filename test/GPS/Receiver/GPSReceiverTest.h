@@ -10,6 +10,7 @@ private slots:
     void _retiredWorkerCannotUpdateReplacement();
     void _receiverPublishesGcsPosition();
     void _delayedEpochKeepsPositionReceipt();
+    void _lateSatelliteCount();
     void _fixedBaseCheck();
     void _fixedBaseDistance_data();
     void _fixedBaseDistance();
@@ -31,6 +32,7 @@ private slots:
     void _surveyAccuracyWarning_data();
     void _surveyAccuracyWarning();
     void _surveyWarningTransitions();
+    void _udpPositionOnlyReceiver_data();
     void _udpPositionOnlyReceiver();
     void _passiveForwardingRegistersCorrections_data();
     void _passiveForwardingRegistersCorrections();

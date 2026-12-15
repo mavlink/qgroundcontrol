@@ -27,6 +27,8 @@
 #include "GPSTransport.h"
 #include "ManualScheduler.h"
 #include "NMEASentence.h"
+#include "NTRIP/Support/MockNTRIPTransport.h"
+#include "NTRIPGgaReporter.h"
 #include "PositionManager.h"
 #include "Protocols/Support/ProtocolTestPackets.h"
 #include "RTKSettings.h"
@@ -500,6 +502,48 @@ void GPSReceiverTest::_delayedEpochKeepsPositionReceipt()
     QVERIFY(receiver.acceptedPositionObservation(GPSObservation::PositionUse::Gga));
 }
 
+void GPSReceiverTest::_lateSatelliteCount()
+{
+    ManualScheduler scheduler;
+    ScriptedGPSReceiver harness(&scheduler);
+    auto& receiver = harness.receiver;
+    QVERIFY(connectOverTcp(receiver, receiverConfiguration(kPassiveManufacturer)));
+    auto* worker = harness.workers.current();
+    QVERIFY(worker);
+    worker->ready();
+    auto report = fixReport(GPSFixQuality::Fix3D);
+    report.navigation.latitudeDegrees = 47.25;
+    report.navigation.longitudeDegrees = 8.5;
+    report.navigation.satellitesUsed = 8;
+    const auto first = scheduler.nowUs();
+    report.navigation.timestampUs = first;
+    worker->position(report);
+    QVERIFY(scheduler.advanceBy(1s));
+    const auto second = scheduler.nowUs();
+    report.navigation.timestampUs = second;
+    worker->position(report);
+
+    QSignalSpy changed(receiver._positionHealth, &GPSSourceHealth::positionChanged);
+    const auto accepted = [&receiver]() { return receiver.acceptedPositionObservation(GPSObservation::PositionUse::Gga); };
+    worker->satellites({.used = 6});
+    worker->satellites({.used = 12, .positionUsage = GPSSatelliteReport::PositionUsage{first, 12}});
+    const auto unchanged = accepted();
+    QVERIFY(unchanged);
+    QCOMPARE(unchanged->satellitesUsed, std::optional<int>(8));
+
+    QVERIFY(scheduler.advanceBy(GPSSourceHealth::FRESHNESS_TIMEOUT - 1ms));
+    worker->satellites({.used = 0, .positionUsage = GPSSatelliteReport::PositionUsage{second, 0}});
+    const auto corrected = accepted();
+    QVERIFY(corrected);
+    QCOMPARE(corrected->satellitesUsed, std::optional<int>(0));
+    QCOMPARE(corrected->monotonicTimestampUs, second);
+    QCOMPARE(changed.count(), 0);
+    QVERIFY(scheduler.advanceBy(1ms));
+    worker->satellites({.used = 14, .positionUsage = GPSSatelliteReport::PositionUsage{second, 14}});
+    QVERIFY(!accepted());
+    QCOMPARE(changed.count(), 1);
+}
+
 void GPSReceiverTest::_fixedBaseCheck()
 {
     using Result = GPSFixedBaseCheck::Result;
@@ -932,8 +976,18 @@ void GPSReceiverTest::_receiverFramesAreValidated()
     }
 }
 
+void GPSReceiverTest::_udpPositionOnlyReceiver_data()
+{
+    QTest::addColumn<QByteArray>("position");
+    QTest::addColumn<GPSFixQuality>("quality");
+    QTest::newRow("gga") << QByteArray("$GPGGA,092750.000,5321.6802,N,00630.3372,W,1,8,1.03,61.7,M,55.2,M,,") << GPSFixQuality::Fix3D;
+    QTest::newRow("gns") << QByteArray("$GNGNS,092750.000,5321.6802,N,00630.3372,W,NFR,8,1.03,61.7,55.2,,,V") << GPSFixQuality::RTKFixed;
+}
+
 void GPSReceiverTest::_udpPositionOnlyReceiver()
 {
+    QFETCH(QByteArray, position);
+    QFETCH(GPSFixQuality, quality);
     GPSCorrectionManager corrections;
     QList<QByteArray> routed;
     captureVehiclePackets(corrections, routed);
@@ -967,18 +1021,41 @@ void GPSReceiverTest::_udpPositionOnlyReceiver()
     QVERIFY(!worker->_endsWhenIdle);
 
     QByteArray stream;
-    for (const QByteArray& body : {QByteArray("$GPRMC,092750.000,A,5321.6802,N,00630.3372,W,0.02,31.66,280511,,,A"), QByteArray("$GPGST,092750.000,1,1,1,0,1,1,2"),
-                                   QByteArray("$GPGGA,092750.000,5321.6802,N,00630.3372,W,1,8,1.03,61.7,M,55.2,M,,")}) {
+    for (const QByteArray& body : {QByteArray("$GPRMC,092750.000,A,5321.6802,N,00630.3372,W,0.02,31.66,280511,,,A"), QByteArray("$GPGST,092750.000,1,1,1,0,1,1,2"), position}) {
         stream += NMEAUtils::repairChecksum(body);
     }
     stream += GPSTest::rtcmMessage(1005, 20);
     QUdpSocket sender;
-    QTRY_VERIFY_WITH_TIMEOUT(
-        sender.writeDatagram(stream, QHostAddress::LocalHost, port) == stream.size() && receiver.acceptedPositionObservation(GPSObservation::PositionUse::GroundStation),
-        TestTimeout::mediumMs());
+    QCOMPARE(sender.writeDatagram(stream, QHostAddress::LocalHost, port), stream.size());
+    QTRY_VERIFY_WITH_TIMEOUT(receiver.acceptedPositionObservation(GPSObservation::PositionUse::GroundStation), TestTimeout::mediumMs());
     const auto observation = receiver.acceptedPositionObservation(GPSObservation::PositionUse::Gga);
     QVERIFY(observation);
     QCOMPARE(observation->altitudeDatum, GPSAltitudeDatum::MeanSeaLevel);
+    QCOMPARE(observation->fixQuality, quality);
+    QCOMPARE(observation->position.coordinate().altitude(), 61.7);
+    QVERIFY(observation->altitudeEllipsoidMeters);
+    QCOMPARE(*observation->altitudeEllipsoidMeters, 116.9);
+    QCOMPARE(observation->satellitesUsed, std::optional<int>(8));
+    if (position.startsWith("$GPGGA")) {
+        const auto revision = receiver._positionHealth->observationRevision();
+        const auto combined = nmeaBytes("GNGNS,092750.000,5321.6802,N,00630.3372,W,AA,14,1.03,61.7,55.2,,");
+        QCOMPARE(sender.writeDatagram(combined, QHostAddress::LocalHost, port), combined.size());
+        QTRY_COMPARE_WITH_TIMEOUT(receiver.facts()->numSatellitesUsed()->rawValue().toInt(), 14, TestTimeout::mediumMs());
+        QCOMPARE(receiver._positionHealth->observationRevision(), revision);
+        const auto updated = receiver.acceptedPositionObservation(GPSObservation::PositionUse::Gga);
+        QVERIFY(updated);
+        QCOMPARE(updated->monotonicTimestampUs, observation->monotonicTimestampUs);
+        QCOMPARE(updated->satellitesUsed, std::optional<int>(14));
+
+        using Source = NTRIPGgaReporter::PositionSource;
+        MockNTRIPTransport transport;
+        NTRIPGgaReporter reporter;
+        reporter.configure({Source::RTKReceiver});
+        reporter.setPositionProvider(Source::RTKReceiver, [&receiver]() { return receiver.acceptedPositionObservation(GPSObservation::PositionUse::Gga); });
+        reporter.start(&transport);
+        QCOMPARE(transport.sentNmea.size(), 1);
+        QCOMPARE(transport.sentNmea.first().split(',').at(NMEA::Field::GGA_SATELLITES_USED), QByteArray("14"));
+    }
     // Position-only receivers never contribute corrections.
     QVERIFY(routed.isEmpty());
     receiver.disconnectReceiver();
@@ -1039,7 +1116,7 @@ void GPSReceiverTest::_passiveInputStatus_data()
                                 "Receiving Septentrio SBF data without position messages. Enable "
                                 "PVTGeodetic or NMEA output.");
     QTest::newRow("nmea") << GPSInputProblem::NoPositions << static_cast<int>(GPSType::passive) << true << QStringLiteral("NMEA")
-                          << QStringLiteral("Receiving NMEA data without position messages. Enable GGA output.");
+                          << QStringLiteral("Receiving NMEA data without position messages. Enable GGA or GNS output.");
     QTest::newRow("corrections-forwarded") << GPSInputProblem::CorrectionsOnly << none << true << QString() << QString();
     QTest::newRow("corrections-dropped") << GPSInputProblem::CorrectionsOnly << none << false << QString()
                                          << QStringLiteral(

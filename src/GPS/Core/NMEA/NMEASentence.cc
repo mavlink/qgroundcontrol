@@ -1,5 +1,6 @@
 #include "NMEASentence.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -12,7 +13,7 @@ namespace {
 constexpr double DEGREE_MINUTE_SCALE = 100.0;
 constexpr double MAX_LATITUDE_DEGREES = 90.0;
 constexpr double MAX_LONGITUDE_DEGREES = 180.0;
-constexpr unsigned MAX_GGA_SATELLITES = std::numeric_limits<uint8_t>::max();
+constexpr unsigned UNKNOWN_SATELLITE_COUNT = std::numeric_limits<uint8_t>::max();
 constexpr size_t UTC_COMPONENT_DIGITS = 2;
 constexpr size_t UTC_INTEGER_DIGITS = 3 * UTC_COMPONENT_DIGITS;
 constexpr size_t UTC_FRACTION_OFFSET = UTC_INTEGER_DIGITS + 1;
@@ -164,39 +165,77 @@ std::optional<double> coordinate(std::string_view field, std::string_view hemisp
     return hemisphere[0] == negative ? -degrees : degrees;
 }
 
-std::optional<GGA> gga(const Sentence& input)
+namespace {
+
+std::optional<unsigned> gnsQuality(std::string_view modes)
 {
-    if (input.type() != "GGA" || input.count < Field::GGA_MIN_FIELDS) {
+    // A constellation can be unused even when another has RTK. P is a standalone precision fix.
+    constexpr std::string_view MODES = "RFDPAEMSN";
+    constexpr std::array QUALITIES{GgaQuality::RTK_FIXED, GgaQuality::RTK_FLOAT, GgaQuality::DIFFERENTIAL, GgaQuality::GPS,    GgaQuality::GPS,
+                                   GgaQuality::ESTIMATED, GgaQuality::MANUAL,    GgaQuality::SIMULATION,   GgaQuality::INVALID};
+    static_assert(QUALITIES.size() == MODES.size());
+    if (modes.empty()) {
         return {};
     }
+    size_t best = MODES.size();
+    for (const char mode : modes) {
+        const auto rank = MODES.find(mode);
+        if (rank == std::string_view::npos) {
+            return {};
+        }
+        best = std::min(best, rank);
+    }
+    return QUALITIES[best];
+}
+
+std::optional<Fix> fixFields(const Sentence& input, unsigned quality)
+{
     const auto& f = input.fields;
     const auto latitude = coordinate(f[Field::GGA_LATITUDE], f[Field::GGA_LATITUDE_HEMISPHERE], true);
     const auto longitude = coordinate(f[Field::GGA_LONGITUDE], f[Field::GGA_LONGITUDE_HEMISPHERE], false);
-    const auto quality = number<unsigned>(f[Field::GGA_QUALITY]);
-    const auto satellites = number<unsigned>(f[Field::GGA_SATELLITES_USED]);
-    if (!quality || *quality > GgaQuality::MAX_VALUE || (satellites && *satellites > MAX_GGA_SATELLITES)) {
+    auto satellites = number<unsigned>(f[Field::GGA_SATELLITES_USED]);
+    if (satellites && *satellites > UNKNOWN_SATELLITE_COUNT) {
         return {};
+    }
+    if (satellites == UNKNOWN_SATELLITE_COUNT) {
+        satellites.reset();
     }
     const auto latitudeHemisphere = f[Field::GGA_LATITUDE_HEMISPHERE];
     const auto longitudeHemisphere = f[Field::GGA_LONGITUDE_HEMISPHERE];
     const bool missingLatitude = f[Field::GGA_LATITUDE].empty() && (latitudeHemisphere.empty() || latitudeHemisphere == "N" || latitudeHemisphere == "S");
     const bool missingLongitude = f[Field::GGA_LONGITUDE].empty() && (longitudeHemisphere.empty() || longitudeHemisphere == "E" || longitudeHemisphere == "W");
-    if ((!latitude && !(*quality == GgaQuality::INVALID && missingLatitude)) || (!longitude && !(*quality == GgaQuality::INVALID && missingLongitude))) {
+    const bool noFix = quality == GgaQuality::INVALID;
+    if ((!latitude && !(noFix && missingLatitude)) || (!longitude && !(noFix && missingLongitude))) {
         return {};
     }
-    GGA result{latitude.value_or(NAN), longitude.value_or(NAN)};
-    result.quality = *quality;
+    Fix result{latitude.value_or(NAN), longitude.value_or(NAN)};
+    result.quality = quality;
     result.satellitesUsed = satellites;
     if (const auto hdop = number<double>(f[Field::GGA_HDOP]); hdop && *hdop >= 0) {
         result.hdop = *hdop;
     }
-    if (f[Field::GGA_ALTITUDE_UNITS] == "M") {
+    const bool isGns = input.type() == "GNS";
+    if (isGns || f[Field::GGA_ALTITUDE_UNITS] == "M") {
         result.altitude = number<double>(f[Field::GGA_ALTITUDE]).value_or(NAN);
     }
-    if (f[Field::GGA_GEOID_UNITS] == "M") {
-        result.geoidSeparation = number<double>(f[Field::GGA_GEOID_SEPARATION]).value_or(NAN);
+    if (isGns || f[Field::GGA_GEOID_UNITS] == "M") {
+        result.geoidSeparation = number<double>(f[isGns ? Field::GNS_GEOID_SEPARATION : Field::GGA_GEOID_SEPARATION]).value_or(NAN);
     }
     return result;
+}
+
+}  // namespace
+
+std::optional<GGA> gga(const Sentence& input)
+{
+    const auto status = input.type() == "GGA" ? navigationStatus(input) : std::nullopt;
+    return status ? status->fix : std::nullopt;
+}
+
+std::optional<Fix> gns(const Sentence& input)
+{
+    const auto status = input.type() == "GNS" ? navigationStatus(input) : std::nullopt;
+    return status ? status->fix : std::nullopt;
 }
 
 std::optional<int> utcMilliseconds(std::string_view field)
@@ -338,21 +377,40 @@ std::optional<NavigationStatus> navigationStatus(const Sentence& input)
 {
     const auto type = input.type();
     const auto& fields = input.fields;
-    if (type == "GGA" && input.count > Field::GGA_QUALITY) {
-        const auto quality = number<unsigned>(fields[Field::GGA_QUALITY]);
-        if (quality && *quality <= GgaQuality::MAX_VALUE) {
-            return NavigationStatus{*quality != GgaQuality::INVALID, utcMilliseconds(fields[Field::UTC_TIME])};
+    if (type == "GGA" || type == "GNS") {
+        const bool isGns = type == "GNS";
+        if (input.count < (isGns ? Field::GNS_MIN_FIELDS : Field::GGA_MIN_FIELDS)) {
+            return {};
         }
-    } else if (type == "GSA" && input.count > Field::GSA_DIMENSION) {
+        const auto quality = isGns ? gnsQuality(fields[Field::GNS_MODE]) : number<unsigned>(fields[Field::GGA_QUALITY]);
+        const auto time = utcMilliseconds(fields[Field::UTC_TIME]);
+        // A receiver can omit UTC. A malformed timestamp must not start a new untimed epoch.
+        if (!quality || *quality > GgaQuality::MAX_VALUE || (!time && !fields[Field::UTC_TIME].empty())) {
+            return {};
+        }
+        return NavigationStatus{*quality != GgaQuality::INVALID, time, fixFields(input, *quality)};
+    } else if (type == "GSA" && input.count >= Field::GSA_MIN_FIELDS) {
         const auto dimension = number<unsigned>(fields[Field::GSA_DIMENSION]);
-        if (dimension && *dimension >= FixDimension::NO_FIX && *dimension <= FixDimension::THREE_D) {
-            return NavigationStatus{*dimension != FixDimension::NO_FIX, std::nullopt};
+        if (!dimension || *dimension < FixDimension::NO_FIX || *dimension > FixDimension::THREE_D) {
+            return {};
         }
+        NavigationStatus status{*dimension != FixDimension::NO_FIX, std::nullopt};
+        if (input.talker() == "GN" && input.count > Field::GSA_SYSTEM_ID && !fields[Field::GSA_SYSTEM_ID].empty()) {
+            status.systemId = number<int>(fields[Field::GSA_SYSTEM_ID], HEX_BASE);
+            if (!status.systemId) {
+                return {};
+            }
+        }
+        return status;
     } else if (type == "RMC" || type == "GLL") {
         const auto status = type == "RMC" ? Field::RMC_STATUS : Field::GLL_STATUS;
         const auto time = type == "RMC" ? Field::UTC_TIME : Field::GLL_TIME;
         if (input.count > status && (fields[status] == "A" || fields[status] == "V")) {
-            return NavigationStatus{fields[status] == "A", utcMilliseconds(fields[time])};
+            const auto utc = utcMilliseconds(fields[time]);
+            if (!utc && !fields[time].empty()) {
+                return {};
+            }
+            return NavigationStatus{fields[status] == "A", utc};
         }
     }
     return std::nullopt;

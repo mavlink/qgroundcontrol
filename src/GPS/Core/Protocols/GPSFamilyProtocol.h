@@ -91,10 +91,10 @@ public:
         _batch.events.emplace_back(report);
     }
 
-    void publishSatelliteUsage(std::optional<int> count)
+    void publishSatelliteUsage(std::optional<int> count, uint64_t positionTimestampUs = 0)
     {
         _batch.updates |= GPSReceiveUpdate::Satellites;
-        _batch.events.emplace_back(GPSDecodedSatelliteUsage{nowUs(), count});
+        _batch.events.emplace_back(GPSDecodedSatelliteUsage{nowUs(), count, positionTimestampUs});
     }
 
     /// Stamps the family's working @a report with the receipt time and publishes a copy.

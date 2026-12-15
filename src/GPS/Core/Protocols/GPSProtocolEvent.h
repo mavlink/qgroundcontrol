@@ -66,6 +66,8 @@ struct GPSDecodedSatelliteUsage
 {
     uint64_t timestampUs = 0;
     std::optional<int> usedCount = std::nullopt;
+    /// Original receipt of the fix this count amends, zero for ordinary satellite reports.
+    uint64_t positionTimestampUs = 0;
 };
 
 /// A reported used-satellite count; receivers report UINT8_MAX and above when the count is unknown.

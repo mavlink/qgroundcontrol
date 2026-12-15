@@ -58,6 +58,7 @@ inline constexpr int SBAS_FIRST_PRN = 120;
 [[nodiscard]] GPSConstellation satelliteConstellation(std::string_view talker, std::optional<int> systemId, std::optional<int> satelliteId);
 
 struct Sentence;
+struct NavigationSentence;
 
 using SatelliteEpoch = QList<GPSSatelliteSystem>;
 
@@ -85,13 +86,12 @@ public:
     {
         bool accepted = false;
         SatelliteEpoch completed;
-        bool combinedFixLoss = false;
     };
 
     void clear();
     void clearUsage();
 
-    Update ingest(const Sentence& input, uint64_t receivedAtUs);
+    Update ingest(const NavigationSentence& navigation, uint64_t receivedAtUs);
 
     SatelliteEpoch flush();
     SatelliteEpoch flushDue(uint64_t nowUs);

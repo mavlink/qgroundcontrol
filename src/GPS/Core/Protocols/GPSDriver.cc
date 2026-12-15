@@ -42,6 +42,7 @@ struct GPSDriver::State
     GPSIntegrityReport integrity;
     GPSDecodedData::SatelliteCounts satellites;
     std::optional<GPSSatelliteReport> lastSatellites;
+    uint64_t lastUsageUs = 0;
     std::vector<GPSProtocolEvent> initialPassiveReports;
     std::unique_ptr<GPSProtocolRuntime> runtime;
     /// Other families' signatures in the replies to a configured type, while it configures.
@@ -341,6 +342,11 @@ void GPSDriver::_handle(const GPSDecodedSatellites& report)
 void GPSDriver::_handle(const GPSDecodedSatelliteUsage& report)
 {
     if (!_state->configuring) {
+        // A stale position clears the displayed count before the slower satellite view expires.
+        const auto previousUs = std::exchange(_state->lastUsageUs, report.timestampUs);
+        if (previousUs && report.usedCount && !MonotonicClock::fresh(previousUs, report.timestampUs, GPSPositionReport::FRESHNESS_TIMEOUT)) {
+            _state->lastSatellites.reset();
+        }
         _handleSatellites(_state->satellites.update(report, _clock.nowUs()));
     }
 }
@@ -378,6 +384,7 @@ void GPSDriver::_handle(const GPSInputProtocol& report)
     // The next fix belongs to this protocol even if the previous input's diagnostics are still fresh.
     _state->integrity = {};
     _state->satellites = {};
+    _state->lastUsageUs = 0;
     if (_state->lastSatellites) {
         _publishSatellites({});
     }

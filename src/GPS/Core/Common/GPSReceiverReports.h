@@ -167,6 +167,8 @@ struct GPSPositionReport
 {
     using FixType = GPSNavigationValues::FixType;
 
+    static constexpr std::chrono::milliseconds FRESHNESS_TIMEOUT{5000};
+
     GPSNavigationValues navigation{};
     GPSIntegrityReport integrity{};
 };
@@ -255,6 +257,14 @@ public:
 
 struct GPSSatelliteReport
 {
+    struct PositionUsage
+    {
+        uint64_t positionTimestampUs;
+        int satellitesUsed;
+
+        bool operator==(const PositionUsage&) const = default;
+    };
+
     // Latest accepted view receipt. Zero plus absent inView means no view coverage.
     uint64_t timestampUs = 0;
     std::optional<int> inView = std::nullopt;
@@ -263,6 +273,9 @@ struct GPSSatelliteReport
     /// Sorted by constellation, then satellite number. Preserve all observations for display filters.
     QList<GPSConstellationCount> constellations{};
     QList<GPSSatellite> satellites{};
+
+    /// A late count for one published fix. The sky view can have a different count and receipt time.
+    std::optional<PositionUsage> positionUsage = std::nullopt;
 
     bool operator==(const GPSSatelliteReport&) const = default;
 };

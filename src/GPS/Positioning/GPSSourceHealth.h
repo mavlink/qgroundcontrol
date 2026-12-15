@@ -29,7 +29,7 @@ public:
     ~GPSSourceHealth() override;
 
     /// Default position age at which health becomes Stale and the position stops being usable.
-    static constexpr std::chrono::milliseconds FRESHNESS_TIMEOUT{5000};
+    static constexpr auto FRESHNESS_TIMEOUT = GPSPositionReport::FRESHNESS_TIMEOUT;
 
     void setFreshnessTimeout(std::chrono::milliseconds timeout);
 
@@ -41,6 +41,8 @@ public:
                                                       std::optional<std::chrono::milliseconds> maximumAge = std::nullopt) const;
 
     void updateObservation(const GPSObservation& observation);
+    /// Amend a published observation without signalling a new position or extending its lifetime.
+    void updateSatellitesUsed(quint64 positionTimestampUs, int satellitesUsed);
     void invalidatePosition();
     void reset();
 

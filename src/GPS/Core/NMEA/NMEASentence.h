@@ -38,6 +38,10 @@ constexpr size_t GGA_ALTITUDE_UNITS = 10;
 constexpr size_t GGA_GEOID_SEPARATION = 11;
 constexpr size_t GGA_GEOID_UNITS = 12;
 constexpr size_t GGA_MIN_FIELDS = GGA_GEOID_UNITS + 1;
+// GNS shares the GGA coordinates, satellite count, HDOP and altitude, but omits the unit fields.
+constexpr size_t GNS_MODE = 6;
+constexpr size_t GNS_GEOID_SEPARATION = 10;
+constexpr size_t GNS_MIN_FIELDS = 13;  ///< Through the reference station ID, which may be empty.
 constexpr size_t RMC_STATUS = 2;
 constexpr size_t RMC_LATITUDE = 3;
 constexpr size_t RMC_LATITUDE_HEMISPHERE = 4;
@@ -85,7 +89,8 @@ constexpr unsigned RTK_FLOAT = 5;
 constexpr unsigned ESTIMATED = 6;
 /// Manual input: the position a base station was fixed at.
 constexpr unsigned MANUAL = 7;
-constexpr unsigned MAX_VALUE = 8;
+constexpr unsigned SIMULATION = 8;
+constexpr unsigned MAX_VALUE = SIMULATION;
 
 }  // namespace GgaQuality
 
@@ -200,7 +205,7 @@ struct Frame
 
 [[nodiscard]] std::optional<double> coordinate(std::string_view field, std::string_view hemisphere, bool latitude);
 
-struct GGA
+struct Fix
 {
     double latitude = NAN;
     double longitude = NAN;
@@ -211,8 +216,13 @@ struct GGA
     std::optional<unsigned> satellitesUsed = std::nullopt;
 };
 
+using GGA = Fix;
+
 /// Quality zero is a valid fix-loss observation with empty coordinates and optional hemisphere fields.
 [[nodiscard]] std::optional<GGA> gga(const Sentence& input);
+
+/// A GNS fix in GGA units, with the strongest mode across constellations. A mode-less supplement carries no fix.
+[[nodiscard]] std::optional<Fix> gns(const Sentence& input);
 
 std::optional<int> utcMilliseconds(std::string_view field);
 
@@ -265,11 +275,20 @@ struct NavigationStatus
 {
     bool valid = false;
     std::optional<int> utcMilliseconds;
+    std::optional<Fix> fix = std::nullopt;
+    std::optional<int> systemId = std::nullopt;
 };
 
 /// Receiver-declared validity, independent of coordinate availability. A valid flag alone is not a usable fix.
 /// GSA is untimed; malformed/unsupported status fields return no observation.
 [[nodiscard]] std::optional<NavigationStatus> navigationStatus(const Sentence& input);
+
+/// Both assemblers consume the same parsed fix and receiver status during one input line.
+struct NavigationSentence
+{
+    const Sentence& sentence;
+    std::optional<NavigationStatus> status = navigationStatus(sentence);
+};
 
 struct GST
 {
