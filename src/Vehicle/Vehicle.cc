@@ -1928,6 +1928,11 @@ void Vehicle::startMission()
     _firmwarePlugin->startMission(this);
 }
 
+void Vehicle::startMissionArmed()
+{
+    _firmwarePlugin->startMissionArmed(this);
+}
+
 bool Vehicle::guidedModeGotoLocation(const QGeoCoordinate& gotoCoord, double forwardFlightLoiterRadius)
 {
     if (!_vehicleSupports->guidedMode()) {

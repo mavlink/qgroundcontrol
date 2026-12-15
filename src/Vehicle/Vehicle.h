@@ -350,6 +350,7 @@ public:
     Q_INVOKABLE void startTakeoff();
 
     Q_INVOKABLE void startMission();
+    Q_INVOKABLE void startMissionArmed();
 
     /// Alter the current mission item on the vehicle
     Q_INVOKABLE void setCurrentMissionSequence(int seq);

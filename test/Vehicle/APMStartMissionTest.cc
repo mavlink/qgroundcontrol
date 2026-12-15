@@ -156,10 +156,60 @@ void APMStartMissionTest::_pauseSendsPauseMode()
         return;
     }
 
+    const QString modeBefore = vehicle()->flightMode();
+    QVERIFY(modeBefore != vehicle()->firmwarePlugin()->pauseFlightMode());
+
     vehicle()->pauseVehicle();
 
-    // Pause returns before the heartbeat reports the mode. The command itself must still go out.
+    // A blocking pause would already be in the pause mode here, because it pumps events until the heartbeat.
+    QCOMPARE(vehicle()->flightMode(), modeBefore);
     QCOMPARE_TRUE_WAIT(vehicle()->flightMode(), vehicle()->firmwarePlugin()->pauseFlightMode(),
                        TestTimeout::mediumMs());
     QVERIFY(mockLink()->receivedMavCommandCount(MAV_CMD_DO_SET_MODE) >= 1);
+}
+
+void APMStartMissionTest::_armedCopterStartMissionArmedSendsMissionStart()
+{
+    _connectAPMVehicle(false /* plane */);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    _setArmedOnGround();
+    const QString modeBefore = vehicle()->flightMode();
+    mockLink()->clearReceivedMavCommandCounts();
+
+    vehicle()->startMissionArmed();
+
+    QCOMPARE(vehicle()->flightMode(), modeBefore);
+    QVERIFY_TRUE_WAIT(mockLink()->receivedMavCommandCount(MAV_CMD_MISSION_START) == 1, TestTimeout::mediumMs());
+    QCOMPARE(mockLink()->receivedMavCommandCount(MAV_CMD_DO_SET_MODE), 0);
+}
+
+void APMStartMissionTest::_flyingCopterStartMissionArmedChangesModeWithoutWaiting()
+{
+    _connectAPMVehicle(false /* plane */);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Failed to connect to pressure backend")));
+    ignoreLogMessage("Utilities.QGCSensors", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Error Initializing Pressure Sensor")));
+    mockLink()->setArmed(true);
+    vehicle()->sendMavCommand(vehicle()->defaultComponentId(), MAV_CMD_NAV_TAKEOFF, false /* showError */, 0.0f, 0.0f,
+                              0.0f, 0.0f, 0.0f, 0.0f, 10.0f /* altitude */);
+    QVERIFY_TRUE_WAIT(vehicle()->underway(), TestTimeout::mediumMs());
+
+    const QString modeBefore = vehicle()->flightMode();
+    QVERIFY(modeBefore != vehicle()->firmwarePlugin()->missionFlightMode());
+    mockLink()->clearReceivedMavCommandCounts();
+
+    vehicle()->startMissionArmed();
+
+    QCOMPARE(vehicle()->flightMode(), modeBefore);
+    QCOMPARE_TRUE_WAIT(vehicle()->flightMode(), vehicle()->firmwarePlugin()->missionFlightMode(),
+                       TestTimeout::mediumMs());
+    _verifyNoMissionStartSent();
 }

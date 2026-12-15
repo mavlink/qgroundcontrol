@@ -623,6 +623,13 @@ void PX4FirmwarePlugin::startMission(Vehicle* vehicle) const
     }
 }
 
+void PX4FirmwarePlugin::startMissionArmed(Vehicle* vehicle) const
+{
+    if (vehicle->flightMode() != missionFlightMode()) {
+        vehicle->setFlightMode(missionFlightMode());
+    }
+}
+
 void PX4FirmwarePlugin::setGuidedMode(Vehicle* vehicle, bool guidedMode) const
 {
     if (guidedMode) {

@@ -238,6 +238,10 @@ public:
     /// Command the vehicle to start the mission
     virtual void startMission(Vehicle *vehicle) const;
 
+    /// Group Start for a vehicle that is already armed. Same command as startMission() for that
+    /// state, without waiting on the UI thread for the mode heartbeat.
+    virtual void startMissionArmed(Vehicle* vehicle) const;
+
     /// Command vehicle to move to specified location (altitude is ignored, vehicle uses current altitude)
     /// @return true: goto command accepted, false: goto failed (vehicle not moved)
     virtual bool guidedModeGotoLocation(Vehicle *vehicle, const QGeoCoordinate &gotoCoord, double forwardFlightLoiterRadius = 0.0) const;

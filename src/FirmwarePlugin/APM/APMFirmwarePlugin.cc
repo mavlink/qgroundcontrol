@@ -1143,6 +1143,20 @@ void APMFirmwarePlugin::startMission(Vehicle *vehicle) const
     }
 }
 
+void APMFirmwarePlugin::startMissionArmed(Vehicle* vehicle) const
+{
+    // Same branches as startMission() once the vehicle is already armed. The mode changes there wait
+    // for a heartbeat; this sends them and returns. MISSION_START was already non-blocking.
+    if (vehicle->underway() || vehicle->fixedWing() || vehicle->vtol()) {
+        if (vehicle->flightMode() != missionFlightMode()) {
+            vehicle->setFlightMode(missionFlightMode());
+        }
+        return;
+    }
+
+    vehicle->sendMavCommand(vehicle->defaultComponentId(), MAV_CMD_MISSION_START, true /* show error */);
+}
+
 QString APMFirmwarePlugin::_getLatestVersionFileUrl(Vehicle *vehicle) const
 {
     const static QString baseUrl("http://firmware.ardupilot.org/%1/stable/Pixhawk1/git-version.txt");

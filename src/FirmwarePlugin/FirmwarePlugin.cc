@@ -231,6 +231,11 @@ void FirmwarePlugin::startMission(Vehicle*) const
     QGC::showAppMessage(guided_mode_not_supported_by_vehicle);
 }
 
+void FirmwarePlugin::startMissionArmed(Vehicle* vehicle) const
+{
+    startMission(vehicle);
+}
+
 const FirmwarePlugin::remapParamNameMajorVersionMap_t &FirmwarePlugin::paramNameRemapMajorVersionMap(void) const
 {
     static const remapParamNameMajorVersionMap_t remap;
